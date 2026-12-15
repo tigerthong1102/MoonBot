@@ -7,6 +7,8 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 import { removeTempDir, waitForExit } from "./testing/cleanup.ts";
 import { SessionRegistry } from "./sessions.ts";
 import { freePortBlock } from "./testing/ports.ts";
+import { waitForFixtureServer } from "./testing/fixture-health.ts";
+import { hostTimeout } from "./testing/host-timeout.ts";
 
 let home: string;
 let child: ChildProcess;
@@ -30,7 +32,8 @@ function call(path: string, local = false, token?: string) {
 }
 
 beforeAll(async () => {
-  port = await freePortBlock([0, 1], 35_000, 5_000);
+  // Keep both listeners below the usual Linux ephemeral range while the child boots.
+  port = await freePortBlock([0, 1]);
   home = mkdtempSync(join(tmpdir(), "omb-hosted-oss-"));
   pairedToken = new SessionRegistry({ file: join(home, ".startupbot", "sessions.json") }).issue({ label: "fixture", scopes: ["admin", "client"] }).token;
   child = spawn(process.execPath, [join(import.meta.dirname, "index.ts")], { env: {
@@ -43,13 +46,8 @@ beforeAll(async () => {
   }, stdio: ["ignore", "pipe", "pipe"] });
   child.stdout?.on("data", (chunk) => log += chunk);
   child.stderr?.on("data", (chunk) => log += chunk);
-  const deadline = Date.now() + 20_000;
-  while (Date.now() < deadline) {
-    try { if ((await call("/api/health", true)).status === 200) return; } catch {}
-    await new Promise((resolve) => setTimeout(resolve, 100));
-  }
-  throw new Error(`Isolated OSS server failed to start: ${log}`);
-}, 30_000);
+  await waitForFixtureServer(child, `http://127.0.0.1:${port}`, hostTimeout(20_000), () => log);
+}, hostTimeout(30_000));
 
 afterAll(async () => {
   if (child) await waitForExit(child, { signal: "SIGTERM" });

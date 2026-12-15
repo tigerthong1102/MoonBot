@@ -183,7 +183,7 @@ describe("CI path scope", () => {
   it("runs the locale tests alone for translations, their tests and their hashes", () => {
     expect(selectCiScope(["src/locales/de.json", "src/locales/source-hashes.json", "src/locales/words.test.ts"]))
       .toEqual({ areas: ["locales"], checks: ["build", "locale-tests"] });
-    expect(selectCiScope(["src/locales/index.ts"]).areas).toEqual(["web-shared"]);
+    expect(selectCiScope(["src/locales/index.ts"])).toEqual({ areas: ["server"], checks: checks("server") });
   });
 
   it.each([
@@ -270,6 +270,7 @@ describe("CI outputs", () => {
     expect(out.jobs).toEqual(["build", "vitest"]);
     expect(VITEST_SUBSETS["locale-tests"].files).toEqual([
       "src/",
+      "electron/opc-",
       "electron/cua-launch.test.mjs",
       "electron/cua-watch-restart.test.mjs",
       "electron/cua-windows-isolation.test.mjs",

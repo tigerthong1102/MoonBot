@@ -385,19 +385,23 @@ export async function waitForSettlement({ result, active, current, status, show,
 
 export function populateModels(select, account) {
   const prior = select.value;
-  const models = account?.models ?? [];
-  const choose = select.options.length > 0 && !models.includes(prior);
+  const enabled = new Set(account?.models);
+  const prices = new Map(account?.rates?.map(r => [r.id, r]));
+  const all = new Set([...enabled, ...(account?.inventory ?? [])]);
   select.replaceChildren();
-  if (choose) {
-    const prompt = document.createElement("option");
-    prompt.textContent = "Chọn mô hình";
-    prompt.value = "";
-    select.append(prompt);
-  }
-  for (const id of models) {
+  const add = (value, text, disabled) => {
     const option = document.createElement("option");
-    option.value = option.textContent = id;
+    option.textContent = text;
+    option.value = value;
+    option.disabled = disabled;
     select.append(option);
+  };
+  add("", "Chọn mô hình", false);
+  for (const id of all) {
+    const price = prices.get(id);
+    const suffix = !enabled.has(id) ? " · Chưa khả dụng" :
+      price ? " · USD/1M token ↑ " + price.prompt + " ↓ " + price.completion : "";
+    add(id, id + suffix, !enabled.has(id));
   }
-  select.value = choose ? "" : prior || models[0] || "";
+  select.value = enabled.has(prior) ? prior : "";
 }

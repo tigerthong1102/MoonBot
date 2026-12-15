@@ -1,5 +1,5 @@
+import { commercialUsage, showConfirmedResults } from "./mobile-commercial-ui.js";
 import { personalPicker } from "./mobile-model-picker.js";
-import { commercialUsage } from "./mobile-commercial-ui.js";
 import { installCompany } from "./opc-ui.js";
 import { installDeletion } from "./mobile-account-deletion-ui.js";
 import { installAiRoutines } from "./mobile-ai-routine-ui.js";
@@ -426,6 +426,12 @@ async function showUsage() {
   if (!el("usage").open) return;
   const initiatingAccount = account;
   const session = paidDraft;
+  const current = () => session === paidDraft && version === usageVersion &&
+    account === initiatingAccount && el("usage").open;
+  showConfirmedResults(el("usageReview"), session, current, t);
+  session.refresh = () => {
+    if (session === paidDraft && account === initiatingAccount && el("usage").open) void showUsage();
+  };
   const completed = session.completed;
   const review = session.uncertain;
   try {
@@ -437,11 +443,10 @@ async function showUsage() {
       t("byokUsage") + " · " + usd(usage.byokTodayUTC.settled) + " / " + usd(usage.byokTodayUTC.pending),
       usage.byokPendingBeforeTodayUTC > 0 && t("byokCarried") + " · " + usd(usage.byokPendingBeforeTodayUTC)].filter(Boolean).join("\n");
     if (review && !session.pending) session.uncertain = false;
-    const latest = completed !== session.completed && session.completed?.period === usage.commercial?.period
-      ? session.completed : usage.commercial;
-    commercialUsage(el("usageReview"),latest,{t,usd,locale,api,session,
-      authorized:()=>session===paidDraft && account===initiatingAccount,
-      current:()=>version===usageVersion && account===initiatingAccount && el("usage").open});
+    if (completed !== session.completed) return session.refresh();
+    el("usageReview").replaceChildren();
+    commercialUsage(el("usageReview"),usage.commercial,{t,usd,locale,api,session,current,
+      authorized:()=>session===paidDraft && account===initiatingAccount});
     for (const item of usage.byokReview ?? []) {
       const button = document.createElement("button");
       button.type = "button";

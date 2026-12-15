@@ -1,3 +1,4 @@
+import { SandboxInvitations, stagingAudience } from "./enrollment.mjs";
 import { payosApi } from "./payos-api.mjs";
 import { recurring } from "./recurring.mjs";
 import { enabledModels } from "./allowance.mjs";
@@ -6,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { acquireLedger } from "../restore-guard.mjs";
 import { periods, requireState } from "./periods.mjs";
 import { billing } from "./paddle.mjs";
-import { inference, availableRoutes } from "./inference.mjs";
+import { inference } from "./inference.mjs";
 import { accountServer } from "./account.mjs";
 
 import { consumption, bindIssuer } from "./consumption.mjs";
@@ -25,16 +26,13 @@ export function serveCommercial(env, mobile) {
   requireState(env.PADDLE_ENVIRONMENT === "sandbox", "sandbox_only");
   const authority = acquireLedger(env.AI_EXPORT, env.AI_AUTHORITY, "serve");
   try {
-    const s = periods(authority.ledger, env.PADDLE_ENVIRONMENT);
-    const config = JSON.parse(readFileSync(env.AI_CONFIG, "utf8"));
-    requireState(
-      config.environment === "sandbox" &&
-        config.admin &&
-        config.owners.every((x) => typeof x === "string" && x) &&
-        env.PADDLE_WEBHOOK_SECRET?.startsWith("pdl_ntfset_"),
-    );
-    requireState(typeof config.admin === "string" && !config.owners.includes(config.admin), "admin_identity");
-    bindIssuer(s, config.accounts);
+    const s = periods(authority.ledger, env.PADDLE_ENVIRONMENT, { followWorkspace: true });
+    const raw = JSON.parse(readFileSync(env.AI_CONFIG, "utf8"));
+    requireState(raw.environment === "sandbox" && env.PADDLE_WEBHOOK_SECRET?.startsWith("pdl_ntfset_"));
+    stagingAudience(raw);
+    bindIssuer(s, raw.accounts);
+    const { invitedEmails, ...config } = raw;
+    if (invitedEmails) config.owners = new SandboxInvitations(s, raw);
     const payments = billing(s, {
       ...config,
       apiKey: env.PADDLE_API_KEY,
@@ -56,23 +54,25 @@ export function serveCommercial(env, mobile) {
     };
     let checking;
     const update = () => {
-      checking ??= availableRoutes()
-        .then(remember, () => remember([]))
+      checking ??= ai.refreshRoutes(remember)
+        .catch(() => remember([]))
         .finally(() => {
           checking = undefined;
         });
     };
     const verify = async (plan, owner) => {
-      const result = await preflight(config, env);
-      remember(result.routes);
+      const result = await preflight(raw, env, undefined, s.catalog, ids => {
+        const contract = plan && s.contract(owner);
+        const revision = contract && !s.restartable(contract) ? contract.revision : undefined;
+        const offer = s.catalog.read(revision).plans.find(p => p.id === plan);
+        return enabledModels(s, plan ? offer?.models ?? [] : ids, ids);
+      }, snapshot => ai.installRoutes(snapshot, remember));
       if (plan) {
         const contract = s.contract(owner);
         const pinned = contract && !s.restartable(contract) ? contract.revision : undefined;
+        const offer = s.catalog.read(pinned).plans.find((p) => p.id === plan);
         requireState(
-          s.catalog
-            .read(pinned)
-            .plans.find((p) => p.id === plan)
-            ?.models.some((m) => enabledModels(s, [m], result.routes).length),
+          offer && enabledModels(s, offer.models, result.routes).length,
           "model_unavailable",
         );
       }

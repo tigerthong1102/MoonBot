@@ -6,18 +6,22 @@ import { afterEach, expect, it, vi } from "vitest";
 const el = id => document.getElementById(id);
 const idle = () => vi.waitFor(() => expect(el("send").disabled).toBe(false));
 
-async function open(path, connected, usage, failRefresh = false, waitForDraft, workResponse) {
-  vi.resetModules();
-  history.replaceState(null, "", path);
-  document.documentElement.lang = "en";
-  document.body.innerHTML = renderMobilePage(html, mobileCatalog("en")).split("<body>")[1].split('<script type="module"')[0];
-  vi.stubGlobal("BroadcastChannel", undefined);
+function installOption() {
   vi.stubGlobal("Option", function Option(text, value) {
     const node = document.createElement("option");
     node.textContent = text;
     node.value = value;
     return node;
   });
+}
+
+async function open(path, connected, usage, failRefresh = false, waitForDraft, workResponse) {
+  vi.resetModules();
+  history.replaceState(null, "", path);
+  document.documentElement.lang = "en";
+  document.body.innerHTML = renderMobilePage(html, mobileCatalog("en")).split("<body>")[1].split('<script type="module"')[0];
+  vi.stubGlobal("BroadcastChannel", undefined);
+  installOption();
   const requests = [];
   vi.stubGlobal("fetch", async (url, init) => {
     if (url === "/mobile/account-usage" && usage) {
@@ -33,8 +37,9 @@ async function open(path, connected, usage, failRefresh = false, waitForDraft, w
     if (url === "/mobile/commercial-draft" && usage?.commercial) {
       const data=JSON.parse(init.body);
       requests.push(data);
+      const snapshot = { ...usage.commercial, remaining: 900000 };
       await waitForDraft;
-      return Response.json({id:data.id,reply:"example reply",commercial:{...usage.commercial,remaining:900000}});
+      return Response.json({id:data.id,reply:"example reply",commercial:snapshot});
     }
     if (url === "/mobile/provider/reconcile" && usage) {
       requests.push(JSON.parse(init.body));
@@ -114,6 +119,12 @@ it("keeps a confirmed receipt and clears stale balances when refresh fails", asy
   expect(requests).toHaveLength(1);
 });
 
+function choosePaidModel(root, value = "fixture/text") {
+  const select = root.querySelector("select");
+  select.value = value;
+  select.dispatchEvent(new Event("change"));
+}
+
 it("uses a paid reply explicitly without redirecting personal or pilot chat",async()=>{
   const requests=await open("/mobile",true,{available:0,byokTodayUTC:{settled:0,pending:0},
     commercial:{active:true,name:"StartupBot Plus",models:["fixture/text"],remaining:1000000,
@@ -122,6 +133,7 @@ it("uses a paid reply explicitly without redirecting personal or pilot chat",asy
   await vi.waitFor(()=>expect(el("usageReview").querySelector("textarea")).toBeTruthy());
   const root=el("usageReview");
   expect(root.querySelector("a")).toBeNull();
+  choosePaidModel(root);
   root.querySelector("textarea").value="Thanks";
   root.querySelector("button").click();
   await vi.waitFor(()=>expect(root.textContent).toContain("example reply"));
@@ -141,6 +153,7 @@ it.each([true,false])("preserves paid replies across panel toggles, reopen befor
     await vi.waitFor(()=>expect(root.querySelector("textarea")).toBeTruthy());
   };
   await show();
+  choosePaidModel(root);
   root.querySelector("textarea").value="Thanks";
   root.querySelector("button").click();
   el("usage").open=false;
@@ -184,6 +197,8 @@ it("uses the plan for two explicit chat steps across usage panel reopens",async(
  const send=async n=>{
     el("usage").open=true;
     await vi.waitFor(()=>expect(el("usageReview").querySelector("details textarea")).toBeTruthy());
+    if (!n) choosePaidModel(el("usageReview"));
+    else expect(el("usageReview").querySelector("select").value).toBe("fixture/text");
     const box=el("usageReview").querySelector("details");
     box.open=true;
     const text=box.querySelector("textarea");
@@ -207,6 +222,7 @@ it.each([true,false])("keeps same-period results readable after exhaustion (acti
  el("usage").open=true;
  const root=el("usageReview");
  await vi.waitFor(()=>expect(root.querySelector("details textarea")).toBeTruthy());
+ choosePaidModel(root);
  const box=root.querySelector("details");
  const field=box.querySelector("textarea"),send=box.querySelector("button");
  box.open=true;
@@ -225,7 +241,7 @@ it.each([true,false])("keeps same-period results readable after exhaustion (acti
  el("usage").open=false;
  await vi.waitFor(()=>expect(root.children).toHaveLength(0));
  el("usage").open=true;
- await vi.waitFor(()=>expect(root.textContent).toContain("turn-0"));
+ await vi.waitFor(()=>expect(root.querySelector("details")?.textContent).toContain("turn-0"));
  expect(root.querySelector("details button").disabled).toBe(true);
  expect(root.querySelector("details button:last-of-type").hidden).toBe(false);
  expect(requests).toHaveLength(1);
@@ -243,6 +259,145 @@ it("shows the full grant separately and does not offer a new paid request at the
  expect(requests).toHaveLength(0);
 });
 
+it("requires an explicit choice, shows both rolling limits and never falls back when Luna is removed", async () => {
+  const luna = "openai/gpt-6-luna";
+  const other = "fixture/other";
+  const commercial = {
+    active: true, name: "Plus", models: [other, luna], remaining: 1000000,
+    period: "p", end: Date.now() + 100000, pending: 0, allowance: 10000000,
+    windows: [
+      { hours: 5, limit: 500000, remaining: 400000, nextAt: Date.now() + 10000 },
+      { hours: 168, limit: 2500000, remaining: 2000000, nextAt: null },
+    ],
+  };
+  const requests = await open("/mobile", true, { available: 0, byokTodayUTC: { settled: 0, pending: 0 }, commercial });
+  el("usage").open = true;
+  const root = el("usageReview");
+  await vi.waitFor(() => expect(root.querySelector("details textarea")).toBeTruthy());
+  expect(root.textContent).toContain("5 hours");
+  expect(root.textContent).toContain("7 days");
+  expect(root.textContent).toContain("Next partial reset");
+  const select = root.querySelector("select");
+  const draft = root.querySelector("button");
+  const step = root.querySelector("details button");
+  const text = root.querySelector("details textarea");
+  text.value = "Prepare a draft";
+  text.dispatchEvent(new Event("input"));
+  root.querySelector("textarea").value = "Summarize";
+  expect(select.value).toBe("");
+  expect(draft.disabled).toBe(true);
+  expect(step.disabled).toBe(true);
+  choosePaidModel(root, luna);
+  expect(step.disabled).toBe(false);
+  commercial.models = [other];
+  draft.click();
+  await vi.waitFor(() => expect(root.textContent).toContain("example reply"));
+  expect(requests[0].model).toBe(luna);
+  expect(select.value).toBe("");
+  expect(draft.disabled).toBe(true);
+  expect(step.disabled).toBe(true);
+  step.click();
+  expect(requests).toHaveLength(1);
+});
+
+it.each([false, true])("keeps both replies when a late draft needs a refresh, failure %s", async (failRefresh) => {
+  let finish;
+  const wait = new Promise((resolve) => { finish = resolve; });
+  const luna = "openai/gpt-6-luna";
+  const commercial = {
+    active: true, name: "Plus", models: [luna], remaining: 1000000,
+    period: "p", end: Date.now() + 100000, pending: 0, allowance: 10000000,
+    windows: [{ hours: 5, limit: 500000, remaining: 500000, nextAt: null }],
+  };
+  const requests = await open("/mobile", true, { available: 0, byokTodayUTC: { settled: 0, pending: 0 }, commercial }, failRefresh, wait);
+  el("usage").open = true;
+  const root = el("usageReview");
+  await vi.waitFor(() => expect(root.querySelector("details textarea")).toBeTruthy());
+  choosePaidModel(root, luna);
+  root.querySelector("textarea").value = "Draft";
+  root.querySelector("button").click();
+  await vi.waitFor(() => expect(requests).toHaveLength(1));
+  commercial.models = ["fixture/other"];
+  commercial.windows = [{ hours: 5, limit: 500000, remaining: 10000, nextAt: null }];
+  const text = root.querySelector("details textarea");
+  text.value = "Work";
+  text.dispatchEvent(new Event("input"));
+  root.querySelector("details button").click();
+  await vi.waitFor(() => expect(root.textContent).toContain("turn-0"));
+  expect(root.querySelector("select").value).toBe("");
+  finish();
+  await vi.waitFor(() => expect(root.textContent).toContain("example reply"));
+  expect(root.textContent).toContain("turn-0");
+  if (failRefresh) {
+    await vi.waitFor(() => expect(el("status").textContent).not.toBe(""));
+    expect(root.textContent).not.toContain("$0.50");
+    expect(root.querySelector("select")).toBeNull();
+    expect(root.querySelectorAll("button")).toHaveLength(1);
+    expect(root.querySelector("button").textContent).toBe(mobileCatalog("en").messages.commercialSave);
+    expect(requests).toHaveLength(2);
+    return;
+  }
+  await vi.waitFor(() => expect(root.textContent).toContain("$0.01 / $0.50"));
+  expect(root.querySelector("button").disabled).toBe(true);
+  expect(root.querySelector("select").value).toBe("");
+  expect(requests).toHaveLength(2);
+  commercial.models = [luna];
+  el("usage").open = false;
+  await vi.waitFor(() => expect(root.children).toHaveLength(0));
+  el("usage").open = true;
+  await vi.waitFor(() => expect(root.querySelector("select")?.value).toBe(""));
+  expect(root.querySelector("button").disabled).toBe(true);
+});
+
+it.each([
+  [5001, undefined, 49, ""], [5000, undefined, 50, "50%"], [2000, null, 80, "80%"],
+  [500, undefined, 95, "95%"], [0, 0, 100, "entire allowance"],
+  [4000, 25, 60, "25%"], [500, 0, 95, ""], [500, 97, 95, "95%"],
+  [1, undefined, 99, "95%"],
+])("shows the period warning with remaining %s and threshold %s even while temporarily limited", async (remaining, noticeAt, percent, warning) => {
+  const commercial = { period:"p", name:"Plus", active:true, models:["fixture/text"], end:Date.now()+60000,
+    allowance:10000, pending:100, remaining, spendable:0, noticeAt };
+  const requests = await open("/mobile",true,{ available:0, byokTodayUTC:{settled:0,pending:0}, commercial });
+  el("usage").open = true;
+  const root = el("usageReview");
+  await vi.waitFor(() => expect(root.textContent).toContain("Used or reserved " + percent + "%"));
+  if (warning === "") expect(root.textContent).not.toContain("Usage alert");
+  else if (remaining === 0) expect(root.textContent).toContain(warning);
+  else expect(root.textContent).toContain("Usage alert · " + warning);
+  expect(root.querySelector("textarea")).toBeNull();
+  expect(requests).toHaveLength(0);
+});
+
+it("replaces a custom warning in place when a new usage snapshot arrives", async () => {
+  installOption();
+  const { commercialUsage } = await import("../../apps/ai-pilot/mobile-commercial-ui.js");
+  const root = document.createElement("div");
+  const session = {};
+  const messages = mobileCatalog("vi").messages;
+  const usage = { period:"p", name:"Plus", active:true, models:["fixture/text"], end:Date.now()+60000,
+    allowance:10000, pending:100, remaining:2000, noticeAt:25 };
+  const api = vi.fn();
+  commercialUsage(root, usage, { t: key=>messages[key], usd:String, current:()=>true,
+    authorized:()=>true, api, locale:"vi", session });
+  expect(root.textContent).toContain("Cảnh báo hạn mức · 25%");
+  session.render({...usage,noticeAt:70});
+  expect(root.textContent).not.toContain("25%");
+  expect(root.textContent).toContain("Cảnh báo hạn mức · 70%");
+  session.render({...usage,noticeAt:0});
+  expect(root.textContent).not.toContain("Cảnh báo hạn mức");
+  expect(api).not.toHaveBeenCalled();
+});
+
+it("refreshes overlapping usage snapshots even if the second request finishes last", async () => {
+  const { beginUsage } = await import("../../apps/ai-pilot/mobile-work.js");
+  const session = { render: vi.fn(), refresh: vi.fn() };
+  const work = beginUsage(session);
+  const draft = beginUsage(session);
+  work({ models: ["openai/gpt-6-luna"], spendable: 0 });
+  draft({ models: ["openai/gpt-6-luna"], spendable: 100 });
+  expect(session.completed.spendable).toBe(0);
+  expect(session.refresh).toHaveBeenCalledOnce();
+});
 async function openPendingWork(kind, statusResponse) {
   const commercial = {active:true, name:"Plus", models:["fixture/text"], remaining:1000000,
     period:"p", end:Date.now()+600000, pending:100, allowance:10000000};
@@ -256,6 +411,7 @@ async function openPendingWork(kind, statusResponse) {
   el("usage").open = true;
   const root = el("usageReview");
   await vi.waitFor(() => expect(root.querySelector("details textarea")).toBeTruthy());
+  choosePaidModel(root);
   const box = root.querySelector("details");
   box.open = true;
   const mode = box.querySelector("select"), text = box.querySelector("textarea");
@@ -404,6 +560,7 @@ it("rechecks settlement when returning to a saved task without losing the displa
   el("usage").open = true;
   const root = el("usageReview");
   await vi.waitFor(() => expect(root.querySelector("details textarea")).toBeTruthy());
+  choosePaidModel(root);
   const box = root.querySelector("details");
   box.open = true;
   const text = box.querySelector("textarea");

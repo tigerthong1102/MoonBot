@@ -13,6 +13,8 @@ import { periods } from "./periods.mjs";
 
 test("account session, sign out, revoked issuer and administrator boundaries", async (t) => {
   const s = periods(new Ledger(":memory:"), "sandbox");
+  s.db.exec("DROP TABLE ai_usage_notices");
+  assert.deepEqual(periods(s.ledger, "sandbox").noticePolicy(), { version: 1, thresholds: [50, 80, 95] });
   const config = {
     admin: "admin",
     origin: "https://stage.example.org",
@@ -97,6 +99,25 @@ test("account session, sign out, revoked issuer and administrator boundaries", a
   assert.equal((await post("/account", b)).status, 200);
   const dashboard = await (await post("/admin", admin)).json();
   assert.deepEqual(dashboard.payosRates.prices, { plus: 0, super: 0, ultra: 0 });
+  assert.deepEqual(dashboard.notices, { version: 1, thresholds: [50, 80, 95] });
+  const alert = { action: "notices", subject: 1, confirm: "notices:1", thresholds: [25, 60, 90] };
+  assert.equal((await post("/admin", a, alert)).status, 403);
+  assert.equal((await post("/admin", admin, { ...alert, confirm: "notices:2" })).status, 409);
+  for (const thresholds of [null, "25,60,90", [0, 80, 95], [10, 10, 90], [10, 90, 20], [15, 85, 100],
+    [25.5, 50, 90], ["5", 80, 90], [10, 20], [5, 10, 15, 20]]) {
+    const response = await post("/admin", admin, { ...alert, thresholds });
+    assert.equal((await response.json()).error, "invalid_notices");
+  }
+  const concurrent = await Promise.all([post("/admin", admin, alert), post("/admin", admin, alert)]);
+  assert.deepEqual(concurrent.map(r => r.status).sort(), [200, 409]);
+  assert.equal((await concurrent.find(r => r.status === 409).json()).error, "stale_notices");
+  const saved = await concurrent.find(r => r.status === 200).json();
+  assert.deepEqual(saved.notices, { version: 2, thresholds: alert.thresholds });
+  assert.deepEqual(saved.catalog, dashboard.catalog);
+  assert.deepEqual(saved.payosRates, dashboard.payosRates);
+  const log = s.all("SELECT * FROM ai_history WHERE action='notices'");
+  assert.equal(log.length, 1);
+  assert.deepEqual(JSON.parse(log[0].detail), { actor: "admin", previous: [50, 80, 95], thresholds: alert.thresholds });
   const domestic = {
     action: "payosRates",
     subject: 0,
@@ -164,6 +185,24 @@ test("account session, sign out, revoked issuer and administrator boundaries", a
   const revised = await (await post("/account", b)).json();
   assert.equal(revised.revision, 2);
   assert.equal(revised.plans[0].daily, 100000);
+  await post("/admin", admin, { action: "pause", subject: "checkout", confirm: "pause:checkout" });
+  billing.preflight = async () => s.catalog.publish("admin", 2, s.catalog.read().plans);
+  assert.equal((await (await post("/admin", admin, openCheckout)).json()).error, "stale_catalog");
+  assert.equal(s.get("SELECT paused FROM ai_controls WHERE scope='checkout'").paused, 1);
+  s.run("UPDATE ai_controls SET paused=0 WHERE scope='checkout'");
+  s.order("b", "plus", s.catalog.read().revision);
+  s.run("UPDATE ai_customers SET customer='b' WHERE owner='b'");
+  s.run("UPDATE orders SET session='notices-fixture' WHERE owner='b'");
+  s.run("UPDATE ai_contracts SET state='active' WHERE owner='b'");
+  const start = Date.now() - 10000;
+  s.grant(s.contract("b"), {
+    payment: "notices-fixture", subscription: "sub", plan: "plus", start, end: start + 30 * 86400000,
+    fee: null, tax: 0, invoice: null,
+  });
+  s.run("UPDATE grants SET spent=2500000 WHERE owner='b'");
+  const current = await (await post("/account", b)).json();
+  assert.equal(current.period.noticeAt, 25);
+  assert.equal(current.period.remaining, 7500000);
   assert.equal((await post("/logout", a)).status, 200);
   assert.equal((await post("/account", a)).status, 401);
   assert.equal((await post("/account", b)).status, 200);
@@ -201,9 +240,11 @@ test(
       invoice: null,
     });
     s.reserve("a", grant, "r", "openai/gpt-4.1-nano", 1000, 2000);
+    s.publishNotices("admin", 1, [25, 60, 90]);
     original.finish();
     const next = boot("serve");
     const restored = periods(next.ledger, "sandbox");
+    assert.deepEqual(restored.noticePolicy(), { version: 2, thresholds: [25, 60, 90] });
     assert.equal(restored.current("a").pending, 1000);
     assert.throws(
       () => restored.reserve("a", grant, "r2", "openai/gpt-4.1-nano", 100, 2000),

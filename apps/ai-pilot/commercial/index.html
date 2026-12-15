@@ -16,23 +16,27 @@
       <div id="preview" hidden>
         <h1>Soạn phản hồi cho khách bằng AI</h1>
         <p>
-          Chọn mô hình, tạo bản nháp rồi tự kiểm tra trước khi gửi. Chỉ tài khoản được mời mới có thể dùng bản thử.
+          Chọn mô hình, tạo bản nháp rồi tự kiểm tra trước khi gửi.<!--sandbox--> Chỉ tài khoản được mời mới có thể dùng bản thử.<!--end-sandbox-->
         </p>
         <div id="offers" class="cards"></div>
         <p>
           Giá USD chưa gồm thuế. Gói tự gia hạn hằng tháng đến khi bạn hủy. Hạn mức dùng cho AI trong StartupBot,
-          hết hạn cuối kỳ, không chuyển nhượng và không bao gồm máy chủ đám mây. Bản thử giới hạn thêm $0,20 mỗi
-          khóa và 10 yêu cầu mỗi phút.
+          hết hạn cuối kỳ, không chuyển nhượng và không bao gồm máy chủ đám mây.<!--sandbox--> Bản thử giới hạn thêm $0,20 mỗi
+          khóa và 10 yêu cầu mỗi phút.<!--end-sandbox-->
         </p>
       </div>
       <section id="login">
         <h1>Đăng nhập StartupBot</h1>
+        <p>Nhập email được mời. Nếu đây là lần đầu, StartupBot sẽ tạo tài khoản khi bạn xác nhận mã.</p>
         <form id="sign">
           <label>Email<input type="email" required name="email" autocomplete="email" /></label>
           <label hidden id="code"
-            >Mã 8 chữ số<input name="otp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{8}"
+            >Mã 8 chữ số<input name="otp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{8}" maxlength="8"
           /></label>
+          <p id="loginStatus" role="status"></p>
           <button id="submit">Nhận mã</button>
+          <button id="resend" type="button" hidden>Gửi lại mã</button>
+          <button id="editEmail" type="button" hidden>Đổi email</button>
         </form>
       </section>
       <article id="member" hidden>
@@ -61,7 +65,7 @@
                 <option value="sheet">Tính và báo cáo một cột số nguyên · 2 bước</option>
               </select></label
             >
-            <label>Mô hình<select name="model"></select></label>
+            <label>Mô hình<select name="model" required></select></label>
             <label
               >Chi tối đa cho việc này (USD)<input
                 name="budget"
@@ -106,7 +110,7 @@
                 <option value="plan">Lập kế hoạch</option>
               </select></label
             >
-            <label>Mô hình<select name="model"></select></label>
+            <label>Mô hình<select name="model" required></select></label>
             <label
               >Nội dung hoặc yêu cầu chỉnh sửa<textarea
                 name="text"
@@ -123,6 +127,7 @@
           <summary>Lên lịch cho AI</summary>
           <p id="scheduleInfo"></p>
           <form id="schedule">
+            <label>Mô hình cho lịch này<select name="model" required></select></label>
             <label
               >Việc cần làm mỗi ngày<textarea name="instruction" required rows="3" maxlength="2000"></textarea>
             </label>
@@ -136,15 +141,15 @@
         </details>
         <h2>Chọn gói hằng tháng</h2>
         <p>
-          Thanh toán thử qua Paddle tính bằng USD chưa gồm thuế và tự gia hạn hằng tháng cho đến khi hủy. Nếu payOS được bật cho gói,
-          giá hiển thị bằng VND và thanh toán một lần cho một tháng, không tự gia hạn. Hạn mức chỉ dùng cho tính năng
+          Thanh toán<!--sandbox--> thử<!--end-sandbox--> qua Paddle tính bằng USD chưa gồm thuế và tự gia hạn hằng tháng cho đến khi hủy.<!--sandbox--> Nếu payOS được bật cho gói,
+          giá hiển thị bằng VND và thanh toán một lần cho một tháng, không tự gia hạn.<!--end-sandbox--> Hạn mức chỉ dùng cho tính năng
           AI trong StartupBot, không chuyển nhượng, không cộng dồn và không bao gồm máy chủ đám mây.
         </p>
         <div id="plans" class="cards"></div>
         <p>
           Hết hạn mức? Chờ kỳ đã thanh toán tiếp theo hoặc tự chọn kết nối cá nhân hay mô hình cục bộ trong ứng
-          dụng. Không tự chuyển nguồn thanh toán. Bản thử giới hạn thêm $0,20 mỗi khóa, 10 yêu cầu mỗi phút và số
-          lượt đồng thời ghi ở từng gói.
+          dụng. Không tự chuyển nguồn thanh toán.<!--sandbox--> Bản thử giới hạn thêm $0,20 mỗi khóa, 10 yêu cầu mỗi phút và số
+          lượt đồng thời ghi ở từng gói.<!--end-sandbox-->
         </p>
         <section>
           <h2>Giới thiệu bạn bè</h2>

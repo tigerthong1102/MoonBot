@@ -73,6 +73,8 @@ it("resumes web work on a phone and returns to web without a second charge for r
   try {
     const form = el("work");
     expect(form.elements.saveProgress.checked).toBe(false);
+    expect(form.elements.model.value).toBe("");
+    form.elements.model.value = s.catalog.read().plans[0].models[0];
     form.elements.saveProgress.checked = true;
     form.elements.text.value = "test task";
     form.dispatchEvent(new Event("submit", { cancelable: true }));
@@ -119,6 +121,7 @@ it("preserves displaced drafts in both clients and clears navigation on sign out
     const confirm = vi.fn(() => false);
     vi.stubGlobal("confirm", confirm);
     const form = el("work");
+    form.elements.model.value = s.catalog.read().plans[0].models[0];
     form.elements.saveProgress.checked = true;
     form.elements.text.value = "saved question";
     form.dispatchEvent(new Event("submit", { cancelable: true }));
@@ -162,6 +165,8 @@ it("reopens paid controls when a saved task returns updated headroom without tou
   try {
     const form = el("work");
     form.elements.saveProgress.checked = true;
+    expect(form.elements.model.value).toBe("");
+    form.elements.model.value = s.catalog.read().plans[0].models[0];
     form.elements.text.value = "saved request";
     form.dispatchEvent(new Event("submit", { cancelable: true }));
     await vi.waitFor(() => expect(el("workLog").textContent).toContain("saved request"));
@@ -188,6 +193,7 @@ it.each(["limit", "no routes"])("opens saved results on a fresh mobile session a
   const { s, calls, root, click, mobile, controls } = setup();
   try {
     const form = el("work");
+    form.elements.model.value = s.catalog.read().plans[0].models[0];
     form.elements.saveProgress.checked = true;
     form.elements.text.value = "readable";
     form.dispatchEvent(new Event("submit", { cancelable: true }));

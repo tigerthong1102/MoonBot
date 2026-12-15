@@ -12,7 +12,7 @@ export function requireState(ok, code = "review_required") {
 const contractsSchema = `CREATE TABLE IF NOT EXISTS ai_contracts(orderId TEXT PRIMARY KEY REFERENCES orders(id), owner TEXT NOT NULL, retired INTEGER NOT NULL DEFAULT 0,
         subscription TEXT UNIQUE, updated INTEGER DEFAULT 0, state TEXT NOT NULL, nextPlan TEXT, renew INTEGER, nextAt INTEGER,revision INTEGER NOT NULL DEFAULT 1);`;
 
-export function periods(ledger, environment) {
+export function periods(ledger, environment, { followWorkspace = false } = {}) {
   const { db } = ledger;
   const get = (sql, ...args) => db.prepare(sql).get(...args);
   const run = (sql, ...args) => db.prepare(sql).run(...args);
@@ -30,6 +30,10 @@ export function periods(ledger, environment) {
   ledger.tx(() => {
     db.exec(`
       CREATE TABLE IF NOT EXISTS ai_authority(singleton INTEGER PRIMARY KEY CHECK(singleton=1), environment TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS ai_usage_notices(version INTEGER PRIMARY KEY, first INTEGER NOT NULL,
+        second INTEGER NOT NULL, third INTEGER NOT NULL,
+        CHECK(first>0 AND first<second AND second<third AND third<100));
+      INSERT OR IGNORE INTO ai_usage_notices VALUES(1,50,80,95);
       CREATE TABLE IF NOT EXISTS ai_controls(scope TEXT PRIMARY KEY, paused INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS ai_history(id INTEGER PRIMARY KEY, at INTEGER, action TEXT, subject TEXT, detail TEXT);
       CREATE TABLE IF NOT EXISTS ai_customers(owner TEXT PRIMARY KEY REFERENCES users(id), customer TEXT UNIQUE);
@@ -49,6 +53,8 @@ export function periods(ledger, environment) {
       CREATE TABLE IF NOT EXISTS ai_adjustment_holds(payment TEXT, event TEXT PRIMARY KEY);
       CREATE TABLE IF NOT EXISTS ai_events(id TEXT PRIMARY KEY, kind TEXT, resource TEXT, occurred TEXT,
         hash TEXT, state TEXT, attempts INTEGER DEFAULT 0, nextAt INTEGER DEFAULT 0);
+      CREATE INDEX IF NOT EXISTS ai_event_payment ON ai_events(resource)
+        WHERE kind IN ('transaction.paid','transaction.completed');
     `);
     if (!all("PRAGMA table_info(ai_contracts)").some((column) => column.name === "updated"))
       db.exec("ALTER TABLE ai_contracts ADD COLUMN updated INTEGER DEFAULT 0");
@@ -77,9 +83,22 @@ export function periods(ledger, environment) {
         run("INSERT INTO ai_controls VALUES(?,1)", control);
     }
     requireState(get("SELECT environment FROM ai_authority").environment === environment, "wrong_environment");
+    if (!get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='ai_payment_observations'")) {
+      db.exec(`
+        CREATE TABLE ai_payment_observations(payment TEXT PRIMARY KEY, status TEXT, observed INTEGER);
+        UPDATE ai_events SET state='review'
+          WHERE state='processed' AND kind IN ('transaction.paid','transaction.completed')
+            AND resource IN (
+              SELECT o.session FROM orders o JOIN ai_contracts c ON c.orderId=o.id
+              WHERE o.currency='USD' AND c.state='pending' AND c.retired=0 AND c.subscription IS NULL
+                AND o.state='dispatching' AND o.session IS NOT NULL
+                AND NOT EXISTS (SELECT 1 FROM grants g WHERE g.orderId=o.id OR g.payment=o.session)
+            );
+      `);
+    }
   });
 
-  const catalog = offers({ ledger, get, run, audit });
+  const catalog = offers({ ledger, get, run, audit, followWorkspace });
   const referrals = commissions({ ledger, get, run, audit });
   const contract = (owner, orderId = null) =>
     get(
@@ -302,7 +321,35 @@ export function periods(ledger, environment) {
       run("UPDATE grants SET spent=spent+? WHERE id=?", amount, g.id);
     });
   }
+  function noticePolicy() {
+    const { version, first, second, third } = get("SELECT * FROM ai_usage_notices ORDER BY version DESC LIMIT 1");
+    return { version, thresholds: [first, second, third] };
+  }
+  function publishNotices(actor, expected, thresholds) {
+    ledger.tx(() => {
+      const previous = noticePolicy();
+      requireState(previous.version === expected, "stale_notices");
+      requireState(
+        Array.isArray(thresholds) && thresholds.length === 3 &&
+          thresholds.every((n, i) => Number.isInteger(n) && n > (i ? thresholds[i - 1] : 0) && n < 100),
+        "invalid_notices",
+      );
+      if (previous.thresholds.every((n, i) => n === thresholds[i])) return;
+      const version = expected + 1;
+      run("INSERT INTO ai_usage_notices VALUES(?,?,?,?)", version, ...thresholds);
+      audit("notices", String(version), { actor, previous: previous.thresholds, thresholds });
+    });
+  }
+  function noticeAt(g) {
+    const { thresholds } = noticePolicy();
+    if (thresholds[0] === 50 && thresholds[1] === 80 && thresholds[2] === 95) return undefined;
+    if (g.spent >= g.credits) return 100;
+    return thresholds.findLast((n) => BigInt(g.spent) * 100n >= BigInt(g.credits) * BigInt(n)) ?? 0;
+  }
   const store = {
+    noticePolicy,
+    publishNotices,
+    noticeAt,
     ledger,
     db,
     get,

@@ -8,6 +8,7 @@ import { budgetExposure } from "./managed-budget.mjs";
 
 const uuid = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i;
 const day = 86_400_000;
+const claimLifetime = 300_000;
 function localDay(at,timeZone) {
   return new Intl.DateTimeFormat("en-CA",{timeZone,year:"numeric",month:"2-digit",day:"2-digit"}).format(at);
 }
@@ -26,6 +27,7 @@ function input(body,config,owner,quote) {
 
 export function mobileAiRoutines(ledger,gateway,readConfig,issuer,monotonic=()=>performance.now()) {
   const {db}=ledger;
+  const settingsFor = model => gateway.commercialPeriod === true ? readConfig(model) : readConfig();
   db.exec(`CREATE TABLE IF NOT EXISTS ai_schedule_generations(owner TEXT PRIMARY KEY,generation INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS ai_schedule_quotes(owner TEXT NOT NULL,id TEXT NOT NULL,fingerprint TEXT NOT NULL,
     firstAt INTEGER NOT NULL,expires INTEGER NOT NULL,validUntil INTEGER NOT NULL,PRIMARY KEY(owner,id));
@@ -50,18 +52,25 @@ export function mobileAiRoutines(ledger,gateway,readConfig,issuer,monotonic=()=>
   });
   const schedule=db.prepare("SELECT * FROM ai_schedules WHERE owner=? AND id=?");
   function listing(owner) {
-    return {schedules:db.prepare("SELECT id,prompt,time,timeZone,model,cap,remaining,nextAt,expires,version,active FROM ai_schedules WHERE owner=? ORDER BY rowid DESC LIMIT 32").all(owner),
-      runs:db.prepare(`SELECT j.routine,j.due,j.finished,CASE WHEN j.status='received' AND r.state='settled' THEN 'completed'
+    const now=Date.now(), cutoff=now-claimLifetime;
+    const schedules=db.prepare("SELECT id,prompt,time,timeZone,model,cap,remaining,nextAt,expires,version,active FROM ai_schedules WHERE owner=? ORDER BY rowid DESC LIMIT 32").all(owner);
+    if (gateway.commercialPeriod) {
+      const pending=db.prepare(`SELECT 1 FROM ai_schedule_runs WHERE owner=? AND routine=? AND version=?
+        AND status IN ('planned','reserved') AND claimed>=? LIMIT 1`);
+      for (const row of schedules)
+        if (row.active && row.expires>now) row.pendingDispatch=Boolean(pending.get(owner,row.id,row.version,cutoff));
+    }
+    return {schedules, runs:db.prepare(`SELECT j.routine,j.due,j.finished,CASE WHEN j.status='received' AND r.state='settled' THEN 'completed'
         WHEN j.status IN ('planned','reserved') AND j.claimed<? THEN 'skipped'
         WHEN j.status='dispatched' AND j.claimed<? THEN 'unconfirmed' ELSE j.status END status,
         CASE WHEN j.status='received' AND r.state='settled' THEN j.output END output FROM ai_schedule_runs j LEFT JOIN requests r USING(owner,id)
-        WHERE j.owner=? ORDER BY j.due DESC LIMIT 32`).all(Date.now()-300000,Date.now()-300000,owner)};
+        WHERE j.owner=? ORDER BY j.due DESC LIMIT 32`).all(cutoff,cutoff,owner)};
   }
   function edit(owner,op,body,issuerProof,binding=null) {
     const persistent=issuerProof?.afterLogout===true;
     if (op==="list") return listing(owner);
     if (op==="quote") {
-      const {model,perRunMicros,totalMicros,nextAt}=input(body,readConfig(),owner,gateway.routineQuote);
+      const {model,perRunMicros,totalMicros,nextAt}=input(body,settingsFor(body.model),owner,gateway.routineQuote);
       const now=Date.now(),expires=Math.min(now+31*day,issuerProof?.expiresAt ?? 0),quoteId=randomUUID();
       if (!Number.isSafeInteger(expires) || expires<=now || nextAt>=expires) throw new Fault(409,"routine_changed");
       db.prepare("DELETE FROM ai_schedule_quotes WHERE validUntil<=?").run(now);
@@ -79,7 +88,7 @@ export function mobileAiRoutines(ledger,gateway,readConfig,issuer,monotonic=()=>
       db.prepare("UPDATE ai_schedules SET active=0,version=version+1 WHERE owner=? AND id=?").run(owner,body.id);
       return listing(owner);
     }
-    const {model,perRunMicros,totalMicros,nextAt}=input(body,readConfig(),owner,gateway.routineQuote);
+    const {model,perRunMicros,totalMicros,nextAt}=input(body,settingsFor(body.model),owner,gateway.routineQuote);
     if (op!=="enable" || body.consent!==(persistent?"schedule-managed-ai-account":"schedule-managed-ai") || body.model!==model ||
       body.perRunMicros!==perRunMicros || body.totalMicros!==totalMicros) throw changed();
     const intent=digest(JSON.stringify([body.prompt,body.time,body.timeZone,body.runs]));
@@ -144,7 +153,7 @@ export function mobileAiRoutines(ledger,gateway,readConfig,issuer,monotonic=()=>
       db.prepare("INSERT INTO ai_schedule_runs VALUES (?,?,?,?,?,?,'planned',NULL,NULL,NULL)").run(row.owner,run,row.id,row.version,row.nextAt,now);
       db.prepare("UPDATE ai_schedules SET remaining=remaining-1,nextAt=? WHERE owner=? AND id=?")
         .run(next,row.owner,row.id);
-      return {...row,run};
+      return {...row,run,claimed:now};
     });
   }
   async function recover() {
@@ -169,8 +178,9 @@ export function mobileAiRoutines(ledger,gateway,readConfig,issuer,monotonic=()=>
     if (row.advanced) return true;
     const {owner,run}=row;
     function authorized(amount) {
+      if (gateway.commercialPeriod && row.claimed<Date.now()-claimLifetime) return false;
       const current=schedule.get(owner,row.id);
-      const config=readConfig(),limits=config.managedLimits;
+      const config=settingsFor(row.model),limits=config.managedLimits;
       return localDay(Date.now(),row.timeZone)===localDay(row.nextAt,row.timeZone) && current?.active && current.version===row.version && current.expires>Date.now() &&
         config.model===row.model && limits?.enabled && !config.disabledMobileSkills?.includes("chat") && amount<=row.cap &&
         !db.prepare("SELECT 1 FROM managed_suspensions WHERE owner=?").get(owner);
@@ -181,18 +191,20 @@ export function mobileAiRoutines(ledger,gateway,readConfig,issuer,monotonic=()=>
     let hold, issuerVerifiedAt;
     try {
       if (!issuer || !await issuer.check(row.issuerProof,owner)) throw changed();
-      const config=readConfig();
+      const config=settingsFor(row.model);
       const prompt=gateway.routinePrompt ? gateway.routinePrompt(row) : row.prompt;
-      const {request}=input({...row,prompt,runs:1},config,owner,gateway.routineQuote);
+      const executionQuote=gateway.commercialPeriod ? () => row.cap : gateway.routineQuote;
+      const {request}=input({...row,prompt,runs:1},config,owner,executionQuote);
       await gateway.run(owner,run,request,config,undefined,{
         async verifyIssuer() { if (!await issuer.check(row.issuerProof,owner)) throw changed(); issuerVerifiedAt={mono:monotonic(),wall:Date.now()}; },
         reserve(amount) {
+          if (gateway.commercialPeriod && amount>row.cap && authorized(0)) throw new Fault(409,"routine_cap_exceeded");
           if (!authorized(amount) || !transition("planned","reserved")) throw changed();
           if (gateway.commercialPeriod !== true) ledger.claimMobileTrialInTransaction(owner,readConfig());
           hold=amount;
         },
         dispatch() {
-          const limits=readConfig().managedLimits;
+          const limits=settingsFor(row.model).managedLimits;
           const age=monotonic()-issuerVerifiedAt?.mono,wallAge=Date.now()-issuerVerifiedAt?.wall;
           if (!Number.isFinite(age) || age<0 || age>5000 || !Number.isFinite(wallAge) || wallAge<0 || wallAge>5000 || !authorized(hold) || !limits) return false;
           const active=db.prepare("SELECT count(*) n FROM active_requests WHERE owner=? AND expires>?").get(owner,Date.now()).n;
@@ -218,8 +230,15 @@ export function mobileAiRoutines(ledger,gateway,readConfig,issuer,monotonic=()=>
           else transition("dispatched","incomplete");
         }
       });
-    } catch {
+    } catch (error) {
       ledger.tx(()=>{
+        const pause = error instanceof Fault && gateway.pauseReason?.(error.message);
+        if (pause && transition("planned",pause)) {
+          const paused=db.prepare(`UPDATE ai_schedules SET active=0,version=version+1,remaining=remaining+1
+            WHERE owner=? AND id=? AND version=? AND active=1`).run(owner,row.id,row.version);
+          if (!paused.changes) transition(pause,"skipped");
+          return;
+        }
         transition("planned","skipped");
         transition("reserved","skipped");
         transition("dispatched","unconfirmed");

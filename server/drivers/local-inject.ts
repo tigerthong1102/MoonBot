@@ -204,7 +204,7 @@ function readUnslothKey(env: Record<string, string | undefined>): string | null 
   }
 }
 
-function idsFromModelsPayload(payload: unknown, ownedBy?: string): string[] {
+export function idsFromModelsPayload(payload: unknown, ownedBy?: string): string[] {
   const records = Array.isArray(payload)
     ? payload
     : payload && typeof payload === "object" && Array.isArray((payload as { data?: unknown }).data)
@@ -383,13 +383,9 @@ export function lmStudioV1Catalog(
   return { ids, loaded, windows };
 }
 
-export async function probeLocalInjects(
-  env: Record<string, string | undefined> = process.env,
-  fetchImpl: typeof fetch = fetch,
-  platform: NodeJS.Platform = process.platform,
-): Promise<InjectedModel[]> {
+export function localHosts(platform: NodeJS.Platform = process.platform) {
   const seenHosts = new Set<string>();
-  const hosts = LOCAL_HOSTS.filter((host) => {
+  return LOCAL_HOSTS.filter((host) => {
     // Rapid-MLX runs only on a Mac, so nothing else asks port 8000 (a common port for other local servers).
     if (host.id === "rapid_mlx" && platform !== "darwin") return false;
     const key = host.baseUrl.replace(/\/$/, "");
@@ -397,6 +393,14 @@ export async function probeLocalInjects(
     seenHosts.add(key);
     return true;
   });
+}
+
+export async function probeLocalInjects(
+  env: Record<string, string | undefined> = process.env,
+  fetchImpl: typeof fetch = fetch,
+  platform: NodeJS.Platform = process.platform,
+): Promise<InjectedModel[]> {
+  const hosts = localHosts(platform);
   const found: InjectedModel[] = [];
   const pages = await Promise.all(
     hosts.map(async (host) => {

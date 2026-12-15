@@ -1,6 +1,6 @@
 // ~/.startupbot/config.json, with env vars overriding its credentials.
 import { readFileSync, mkdirSync } from "node:fs";
-import { addDesktopOllama, DIRECT_OLLAMA } from "./desktop-ollama.ts";
+import { addDesktopLocals, desktopLocalHost } from "./desktop-local.ts";
 import { defaultDataDir } from "./data-dir.ts";
 import { signInFromEnv } from "./sign-in-env.ts";
 export { signInFromEnv }; import { boatSignInUsed } from "./boat-sign-in-use.ts";
@@ -987,7 +987,7 @@ export function withInstanceCli(
 export function persistableInstanceConfigs(cfg: AppConfig, editingId?: string): InstanceConfigMap {
   const map = instanceConfigs(cfg);
   for (const [id, entry] of Object.entries(map)) {
-    if (id === DIRECT_OLLAMA && !cfg.instances?.[id]) {
+    if (!cfg.instances?.[id] && desktopLocalHost(id, entry.config)) {
       if (editingId !== id) delete map[id];
       continue;
     }
@@ -1156,7 +1156,7 @@ export function instanceConfigs(cfg: AppConfig): InstanceConfigMap {
       }
     }
   }
-  addDesktopOllama(map);
+  addDesktopLocals(map);
   return map;
 }
 

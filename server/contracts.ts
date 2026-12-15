@@ -692,6 +692,7 @@ export interface VerifiedTextTransport {
 }
 
 export interface ProviderInstance {
+  readonly localModel?: boolean;
   /** Destination of an isolated HTTP text call that rejects redirects. */
   readonly isolatedTextOrigin?: string;
   readonly instanceId: InstanceId;

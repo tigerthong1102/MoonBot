@@ -1,4 +1,4 @@
-import { DIRECT_OLLAMA } from "../desktop-ollama.ts";
+import { desktopLocalHost } from "../desktop-local.ts";
 import { isIP } from "node:net";
 
 // Transcript-replay driver for OpenRouter, Groq, Together, llama.cpp, and
@@ -7,7 +7,7 @@ import { titleCaseModelId, type ModelCatalog, type ProviderDriver } from "../con
 import { onWorkspaceServer, operatorEnvKey } from "../credential-env.ts";
 import { isLoopback } from "../provider-key-check.ts";
 import { isGlmOrigin } from "../../shared/glm-provider.ts";
-import { lmStudioV1Catalog } from "./local-inject.ts";
+import { idsFromModelsPayload, lmStudioV1Catalog } from "./local-inject.ts";
 import { isContextName, isOllama, pickedName, serveWithWindow } from "./ollama-context.ts";
 import { isOllamaServer, OLLAMA_PLACEHOLDER_KEY, ollamaOrigin, ollamaUnavailable, onOllamaPort, probeOllama, thinkingEffort, type OllamaModel, type OllamaStatus } from "./ollama.ts";
 import { createOpenAIChatRuntime } from "./openai-chat.ts";
@@ -241,6 +241,8 @@ export const OpenAICompatDriver: ProviderDriver<OpenAICompatConfig> = {
 
   async create(input) {
     const { config } = input;
+    const desktopHost = desktopLocalHost(input.instanceId, config);
+    const directCatalog = desktopHost && desktopHost.id !== "ollama" && !config.managedModels && !config.model;
     // An instance naming its own key variable reads only that one: the workspace key must not reach its host.
     const ownKeyVariable = config.apiKeyEnv !== DEFAULT_KEY_ENV;
     const savedKey =
@@ -251,7 +253,7 @@ export const OpenAICompatDriver: ProviderDriver<OpenAICompatConfig> = {
       (ownKeyVariable ? undefined : operatorEnvKey(DEFAULT_KEY_ENV)) ??
       "";
     // A server someone gave a fixed model list to is not asked what else it might be, unless it is on Ollama's own port.
-    const ollamaCandidate = config.catalog === "ollama" || (config.catalog === undefined && (onOllamaPort(config.url) || (onThisNetwork(config.url) && !config.managedModels)));
+    const ollamaCandidate = !directCatalog && (config.catalog === "ollama" || (config.catalog === undefined && (onOllamaPort(config.url) || (onThisNetwork(config.url) && !config.managedModels))));
     // Another server on this network is only asked for Ollama's model list once it has answered Ollama's version route.
     const answersAsOllama = () => isOllamaServer(config) || isOllama(ollamaOrigin(config.url));
     if (!savedKey && ollamaCandidate && !isOllamaServer(config) && await answersAsOllama()) await probeOllama(config.url, { timeoutMs: 1_500 });
@@ -263,7 +265,7 @@ export const OpenAICompatDriver: ProviderDriver<OpenAICompatConfig> = {
       ? "No API key — open Settings → AI → Providers."
       : `no API key — set ${config.apiKeyEnv} or add it to the instance config`;
     const glm = isGlmOrigin(config.url);
-    const seeded = config.catalog === "openai" ? OPENAI_MODELS : isOllamaServer(config) || glm ? NO_MODELS : DEFAULT_MODELS;
+    const seeded = config.catalog === "openai" ? OPENAI_MODELS : isOllamaServer(config) || glm || directCatalog ? NO_MODELS : DEFAULT_MODELS;
     let catalog: ModelCatalog = config.managedModels
       ? { default: config.managedModels[0], options: config.managedModels.map(id => ({ id, label: id })) }
       : config.model
@@ -353,7 +355,9 @@ export const OpenAICompatDriver: ProviderDriver<OpenAICompatConfig> = {
     };
 
     const clearAccountCatalog = (request: number) => {
-      if (!openRouter || request !== generation) return;
+      if (request !== generation) return;
+      if (directCatalog) { catalog = NO_MODELS; return; }
+      if (!openRouter) return;
       const pin = blockedPin();
       catalog = pin ? { default: "", options: [], otherModels: [pin] }
         : config.model ? { default: config.model, options: [{ id: config.model, label: config.model, custom: true }] } : NO_MODELS;
@@ -371,6 +375,7 @@ export const OpenAICompatDriver: ProviderDriver<OpenAICompatConfig> = {
         if (nativeUrl) {
           try {
             const native = await fetch(nativeUrl, {
+              redirect: "error",
               headers: { authorization: `Bearer ${apiKey}` },
               signal: AbortSignal.timeout(8_000),
             });
@@ -396,7 +401,7 @@ export const OpenAICompatDriver: ProviderDriver<OpenAICompatConfig> = {
           }
         }
         const response = await fetch(openRouter ? `${config.url}/models/user` : `${config.url}/models`, {
-          ...(openRouter ? { redirect: "error" as const } : {}),
+          ...(openRouter || directCatalog ? { redirect: "error" as const } : {}),
           headers: { authorization: `Bearer ${apiKey}` },
           signal: AbortSignal.timeout(8_000),
         });
@@ -405,6 +410,10 @@ export const OpenAICompatDriver: ProviderDriver<OpenAICompatConfig> = {
         const json = await response.json() as { data?: Row[] } | Row[];
         let rows = Array.isArray(json) ? json : Array.isArray(json.data) ? json.data : [];
         if (request !== generation) return;
+        if (directCatalog) {
+          const chat = new Set(idsFromModelsPayload(rows, desktopHost.id === "rapid_mlx" ? "rapid-mlx" : undefined));
+          rows = rows.filter(row => typeof row?.id === "string" && chat.has(row.id));
+        }
         const otherModels = new Map<string, { id: string; label: string; custom?: boolean }>();
         const markOther = (row: Row, id: string) => {
           const label = typeof row.name === "string" && row.name.trim() ? row.name : id;
@@ -490,15 +499,15 @@ export const OpenAICompatDriver: ProviderDriver<OpenAICompatConfig> = {
       if (!model.trim() || batchOnly(model) || unavailable(model, (id) => Boolean(catalog.otherModels?.some((item) => item.id === id)))) {
         throw new Error("No compatible model selected. Choose a chat model from this connection.");
       }
-      if (!origin || !await isOllama(origin)) return model;
-      const served = await serveWithWindow(origin, model, fetch, undefined, input.instanceId === DIRECT_OLLAMA ? requestTokens : undefined);
+      if (directCatalog || !origin || !await isOllama(origin)) return model;
+      const served = await serveWithWindow(origin, model, fetch, undefined, requestTokens);
       const option = served.window ? catalog.options.find((entry) => entry.id === model) : undefined;
       if (option) option.contextWindow = served.capacity ?? served.window;
       return served.model;
     };
 
     // The first list says which models can call tools, and is what the engine list shows right after adding Ollama.
-    if (loading && isOllamaServer(config)) await Promise.race([loading, new Promise((done) => { setTimeout(done, OLLAMA_FIRST_LIST_MS).unref(); })]);
+    if (loading && (directCatalog || isOllamaServer(config))) await Promise.race([loading, new Promise((done) => { setTimeout(done, OLLAMA_FIRST_LIST_MS).unref(); })]);
     let firstGlmList: Promise<unknown> | null = glm && loading ? loading.finally(() => { firstGlmList = null; }) : null;
 
     const runtime = createOpenAIChatRuntime({
@@ -512,7 +521,7 @@ export const OpenAICompatDriver: ProviderDriver<OpenAICompatConfig> = {
       textOnly: apiKey.startsWith("sbpilot_engine_"),
       nudgeAnnouncedAction: true,
       models: () => reasoningCatalog(catalog, reasoningFor),
-      prepareTurn: (turn, signal) => loading && (turn.variant || isOllamaServer(config)) ? waitForCatalog(loading, signal) : undefined,
+      prepareTurn: (turn, signal) => loading && (turn.variant || directCatalog || isOllamaServer(config)) ? waitForCatalog(loading, signal) : undefined,
       selectedReasoning: (model, variant) => Boolean(variant && fact(model)?.thinking?.choices.includes(variant)),
       refreshModels: async () => { if (firstGlmList) {
           await firstGlmList;
@@ -522,7 +531,9 @@ export const OpenAICompatDriver: ProviderDriver<OpenAICompatConfig> = {
       imageInput: (model) => fact(model)?.vision ?? !textOnly.has(model),
       ...(gemini ? { videoBytes: GEMINI_VIDEO_BYTES } : {}),
       toolUse: (model) => fact(model)?.tools ?? true,
-      ...(ollamaCandidate ? {
+      ...(directCatalog ? {
+        serverUnavailable: async () => catalog.options.length ? null : { reason: "No local chat models available." },
+      } : ollamaCandidate ? {
         serverUnavailable: async () => {
           if (!isOllamaServer(config)) return null;
           const status = await checkOllama();

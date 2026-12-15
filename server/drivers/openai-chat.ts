@@ -925,9 +925,8 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
     driverKind: options.driverKind,
     displayName: input.displayName,
     enabled: input.enabled,
-    get models() {
-      return options.models();
-    },
+    ...(options.localModel ? { localModel: true } : {}),
+    get models() { return options.models(); },
     ...(options.refreshModels ? { refreshModels: options.refreshModels } : {}),
     snapshot: async () => {
       const down = await options.serverUnavailable?.();

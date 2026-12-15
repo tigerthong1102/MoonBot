@@ -56,6 +56,11 @@ export function goalUsage(state) {
     if (group(previous) === key) totals = accumulate(totals, previous);
   }
   const { lastEstimate: _previous, ...goalUsage } = accumulate(totals, job);
+  const saved = job.costReview;
+  if (saved && Object.keys(goalUsage).some(k => k !== "reused" && goalUsage[k] !== saved.usage?.[k])) {
+    const { costReview, ...objective } = job;
+    return { goalUsage, objective: { ...objective, previousCostReview: costReview } };
+  }
   return { goalUsage };
 }
 

@@ -109,8 +109,6 @@ function unsupportedAttribution(value,sources) {
   const normalize=s=>s.normalize("NFKC").toLowerCase().trim();
   const claim=normalize(value);
   if (sources.some(s=>typeof s==="string" && normalize(s)===claim)) return false;
-  // Match a complete factual clause, including its object. A shared prefix
-  // ("customers enter wrong ...") or a question is not evidence of blame.
   const clauses=s=>s.split(/[.!。！;；\n]|(?<=[?？])/u).map(x=>x.trim().replace(/\s+/gu," "));
   const reported=new Set(sources.filter(s=>typeof s==="string").flatMap(s=>clauses(normalize(s))));
   return clauses(claim).some(sentence=>{

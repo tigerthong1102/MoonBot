@@ -113,7 +113,11 @@ jobs:
           simulator=$(xcrun simctl create StartupBot-Vietnamese "$device" "$runtime")
           command -v xcodegen || brew install xcodegen
           xcodegen generate
+          pins=StartupBot.xcodeproj/project.xcworkspace/xcshareddata/swiftpm
+          mkdir -p "$pins"
+          cp Package.resolved "$pins/"
           settings=(-project StartupBot.xcodeproj -scheme StartupBot -configuration Debug
+            -skipPackageUpdates -onlyUsePackageVersionsFromResolvedFile
             -destination "platform=iOS Simulator,id=$simulator" -derivedDataPath "$RUNNER_TEMP/DerivedData"
             COMPILER_INDEX_STORE_ENABLE=NO STARTUPBOT_MOBILE_ORIGIN=https://mobile.example.invalid
             'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) DEBUG MOBILE_CHAT_FIXTURE'

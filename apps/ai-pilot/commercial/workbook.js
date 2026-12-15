@@ -34,7 +34,6 @@ export function localMetrics(name, deltas) {
   }
 }
 
-// Render the same fixed, numeric disclosure for the user and the model.
 export function metricText(name, values, language) {
   if (!Array.isArray(values) || values.length !== 5 ||
       !values.every((n) => Number.isSafeInteger(n) && n >= 0 && n < 1e15)) return;

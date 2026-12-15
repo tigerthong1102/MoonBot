@@ -140,6 +140,29 @@ describe("OpenAICompatDriver", () => {
     }
   });
 
+  it("does not turn an omitted OpenAI embedding into a custom chat model", async () => {
+    const model = "text-embedding-3-large";
+    const data = [{ id: "gpt-5" }, { id: model }];
+    const http = vi.fn(async () => Response.json({ data }));
+    vi.stubGlobal("fetch", http);
+    const instance = await OpenAICompatDriver.create({
+      instanceId: "openai", displayName: "OpenAI", enabled: true,
+      config: OpenAICompatDriver.decodeConfig({ url: "https://api.openai.com/v1", apiKeyEnv: "OMB_OPENAI_API_KEY", catalog: "openai", model }),
+      environment: { OMB_OPENAI_API_KEY: "sk-fixture" },
+    });
+    try {
+      await instance.refreshModels?.();
+      expect(instance.models.default).toBe("");
+      data.pop();
+      await instance.refreshModels?.();
+      expect(instance.models.options.map(row => row.id)).toEqual(["gpt-5"]);
+      expect(instance.models.default).toBe("");
+      const count = http.mock.calls.length;
+      await expect(instance.generateText!("hello", { model })).rejects.toThrow(/choose a chat model/i);
+      expect(http).toHaveBeenCalledTimes(count);
+    } finally { await instance.dispose(); }
+  });
+
   it("lists only OpenAI's chat models, newest first", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ data: [
       { id: "gpt-4.1", created: 1 },
@@ -157,6 +180,7 @@ describe("OpenAICompatDriver", () => {
     });
     await vi.waitFor(() => expect(inst.models.options.map((option) => option.id)).toEqual(["gpt-5", "o3", "gpt-4.1"]));
     expect(inst.models.options.every((option) => !option.custom)).toBe(true);
+    expect(inst.models.otherModels?.map(({ id }) => id)).toEqual(["text-embedding-3-large", "gpt-4o-realtime-preview", "dall-e-3", "gpt-5-codex"]);
     await inst.dispose();
   });
 
@@ -219,6 +243,9 @@ describe("OpenAICompatDriver", () => {
       environment: {},
     });
     await vi.waitFor(() => expect(inst.models.options.map((option) => option.id)).toEqual(["gemini-2.5-pro", "gemini-2.5-flash"]));
+    expect(inst.models.otherModels?.map(({ id }) => id)).toEqual([
+      "gemini-embedding-001", "gemini-2.5-flash-preview-tts", "imagen-4.0-generate-001", "gemini-2.5-flash-image", "gemini-live-2.5-flash-preview",
+    ]);
     expect(fetchMock).toHaveBeenCalledWith("https://generativelanguage.googleapis.com/v1beta/openai/models", expect.anything());
     await inst.dispose();
   });
@@ -443,7 +470,28 @@ describe("OpenAICompatDriver", () => {
     await inst.dispose();
   });
 
-  it("lists LM Studio chat keys from the native catalog and skips the OpenAI variant id", async () => {
+  it("leaves a blocked local LM Studio selection visible without promoting it to chat", async () => {
+    const model = "acme/vectors";
+    const models = [{ type: "llm", key: "acme/chat" }, { type: "embedding", key: model }];
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ models })));
+    const instance = await OpenAICompatDriver.create({
+      instanceId: "lm-studio", displayName: "LM Studio", enabled: true,
+      config: { url: "http://127.0.0.1:1234/v1", key: "lm-studio", apiKeyEnv: "OPENAI_COMPAT_API_KEY", catalog: "lmstudio", model },
+      environment: {},
+    });
+    try {
+      await instance.refreshModels?.();
+      expect(instance.models.options.map(({ id }) => id)).toEqual(["acme/chat"]);
+      expect(instance.models.otherModels?.map(({ id }) => id)).toEqual([model]);
+      expect(instance.models.default).toBe("");
+      models.pop();
+      await instance.refreshModels?.();
+      expect(instance.models.options.map(({ id }) => id)).toEqual(["acme/chat"]);
+      expect(instance.models.default).toBe("");
+    } finally { await instance.dispose(); }
+  });
+
+  it.each([undefined, "acme/vector-model"])("lists LM Studio chat keys separately from embeddings with pin %s", async (model) => {
     const fetchMock = vi.fn(async (input: string | URL | Request) => {
       const url = String(input);
       if (url.endsWith("/api/v1/models")) {
@@ -463,11 +511,13 @@ describe("OpenAICompatDriver", () => {
       instanceId: "lm-studio",
       displayName: "LM Studio",
       enabled: true,
-      config: { url: "http://127.0.0.1:1234/v1", key: "lm-studio", apiKeyEnv: "OPENAI_COMPAT_API_KEY", catalog: "lmstudio" },
+      config: { url: "http://127.0.0.1:1234/v1", key: "lm-studio", apiKeyEnv: "OPENAI_COMPAT_API_KEY", catalog: "lmstudio", model },
       environment: {},
     });
     await inst.refreshModels?.();
     expect(inst.models.options.map((option) => option.id)).toEqual(["google/gemma-4-26b-a4b"]);
+    expect(inst.models.default).toBe(model ? "" : "google/gemma-4-26b-a4b");
+    expect(inst.models.otherModels?.map(({ id }) => id)).toEqual(["acme/vector-model", "acme/router"]);
     expect(fetchMock.mock.calls.some((call) => {
       const url = String(call[0]);
       return url.endsWith("/v1/models") && !url.includes("/api/v1/");
@@ -1608,3 +1658,20 @@ describe("opt-in custom OpenAI-compatible request headers", () => {
   }, 20_000);
 });
 
+
+it("uses the base capability of listed OpenAI fine-tunes, independent of the owner's suffix", async () => {
+  const model = "ft:gpt-4.1-mini-2025-04-14:org:image:fixture";
+  const other = "ft:gpt-image-1:org:chat:fixture";
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({data:[{id:model},{id:other}]})));
+  const instance = await OpenAICompatDriver.create({
+    instanceId: "openai", displayName: "OpenAI", enabled: true,
+    config: OpenAICompatDriver.decodeConfig({url:"https://api.openai.com/v1",apiKeyEnv:"OMB_OPENAI_API_KEY",catalog:"openai",model}),
+    environment: { OMB_OPENAI_API_KEY:"sk-fixture" },
+  });
+  try {
+    await instance.refreshModels?.();
+    expect(instance.models.default).toBe(model);
+    expect(instance.models.options.map(row=>row.id)).toEqual([model]);
+    expect(instance.models.otherModels?.map(row=>row.id)).toContain(other);
+  } finally { await instance.dispose(); }
+});

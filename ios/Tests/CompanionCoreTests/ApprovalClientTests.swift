@@ -85,10 +85,12 @@ final class ApprovalClientTests: XCTestCase {
         XCTAssertEqual(index.companies.first?.name, "Studio")
         ApprovalRequestStub.responseBody = Data("""
         {"id":"studio","revision":3,"name":"Studio","paused":false,"revoked":false,"stale":false,
-         "available":[],"tasks":[{"id":"task","kind":"brief","output":"Draft","status":"review"}]}
+         "available":[],"tasks":[{"id":"task","kind":"brief","output":"Draft","status":"review","modelCalls":0,"providerCostMicros":0}]}
         """.utf8)
         let record = try await mobile.company(account: "alice", action: .visit("studio"))
         let draft = try XCTUnwrap(record.tasks.first)
+        XCTAssertEqual(draft.modelCalls, 0)
+        XCTAssertEqual(draft.providerCostMicros, 0)
         _ = try await mobile.company(account: "alice", action: .decide(record, task: draft.id, accept: false))
         XCTAssertEqual(ApprovalRequestStub.capturedRequest?.url?.path, "/api/opc")
         let body = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(ApprovalRequestStub.capturedBody)) as? [String: Any])
@@ -222,6 +224,26 @@ final class ApprovalClientTests: XCTestCase {
         XCTAssertEqual(ApprovalRequestStub.capturedRequest?.url?.path, "/api/bots/bot/messages")
     }
 
+    func testCommercialUsageAndDraft() async throws {
+        let plan = #"{"period":"p","name":"Plus","end":1234,"allowance":100,"used":30,"pending":5,"remaining":65,"active":true,"models":["small"]}"#
+        let body = #"{"account":"alice","unit":"microUSD","available":0,"expires":null,"byokTodayUTC":{"settled":0,"pending":0},"commercial":"# + plan + "}"
+        ApprovalRequestStub.responseBody = Data(body.utf8)
+        let usage = try await client.accountUsage("alice")
+        let grant = try XCTUnwrap(usage.commercial)
+        XCTAssertEqual(grant.remaining, 65)
+        let reply = #"{"id":"r","account":"alice","reply":"OK","commercial":"# + plan + "}"
+        ApprovalRequestStub.responseBody = Data(reply.utf8)
+        let result = try await client.planReply(account: "alice", plan: grant, model: "small", text: "Hello", id: "r")
+        XCTAssertEqual(result.reply, "OK")
+        XCTAssertEqual(ApprovalRequestStub.capturedRequest?.url?.path, "/api/commercial-draft")
+        XCTAssertEqual(ApprovalRequestStub.capturedRequest?.timeoutInterval, 300)
+        ApprovalRequestStub.responseBody = Data(reply.replacingOccurrences(of: "alice", with: "bob").utf8)
+        do {
+            _ = try await client.planReply(account: "alice", plan: grant, model: "small", text: "Hello", id: "r")
+            XCTFail("Mismatched owner")
+        } catch is URLError {}
+    }
+
     func testAccountUsageRequiresOwnerUnitsAndCompleteAmounts() async throws {
         let body = #"{"account":"alice","unit":"microUSD","available":-1,"expires":null,"byokTodayUTC":{"settled":0,"pending":1234567}}"#
         ApprovalRequestStub.responseBody = Data(body.utf8)
@@ -348,5 +370,71 @@ final class ApprovalClientTests: XCTestCase {
         ApprovalRequestStub.responseBody = Data(#"{"activeLeafId":"message-a"}"#.utf8)
         _ = try await client.setActiveBranch(botId: "bot-1", messageId: "message-a", threadId: "thread-a")
         try assertTarget("/api/bots/bot-1/active-branch")
+    }
+}
+
+extension ApprovalClientTests {
+    func testFullPersonalCatalogBindsSelectionAndReceipt() async throws {
+        let origin = "https://mobile.example.invalid"
+        var connection = try XCTUnwrap(Connection.parse(origin))
+        connection.serverEnvironmentId = "startupbot-mobile:" + origin
+        let mobile = CompanionClient(connection: connection, token: "sb_mobile_fixture", session: session)
+        ApprovalRequestStub.environmentBody = Data("""
+        {"environmentId":"startupbot-mobile:\(origin)","label":"Studio"}
+        """.utf8)
+        let quote = String(repeating: "a", count: 64)
+        let model = "openai/gpt-6.3-astra"
+        var rows: [[String: Any]] = (0..<512).map { ["model": "vendor/image-\($0)", "unavailable": true] }
+        rows.append(["model": model, "quote": quote, "maxPromptUsdPerMillion": 8,
+                     "maxOutputUsdPerMillion": 40, "maxOutput": 512])
+        let base = ["account": "alice", "provider": "openrouter", "payer": "personal"] as [String: Any]
+        func payload(_ fields: [String: Any]) throws -> Data {
+            try JSONSerialization.data(withJSONObject: base.merging(fields) { _, new in new })
+        }
+        ApprovalRequestStub.responseBody = try payload(["enabled": true, "connected": true, "models": rows, "historyGeneration": 4])
+        let catalog = try await mobile.personalRouter(account: "alice", operation: .models)
+        XCTAssertEqual(catalog.models?.count, 513)
+        XCTAssertEqual(catalog.models?.first?.selectable, false)
+        let choice = try XCTUnwrap(catalog.models?.last)
+        XCTAssertTrue(choice.selectable)
+        let id = UUID()
+        let request = PersonalRouter.Operation.ask(choice, generation: 4, prompt: "Draft", id: id)
+        var reply: [String: Any] = ["model": model, "id": id.uuidString.lowercased(), "threadId": UUID().uuidString,
+                                     "answer": "Hello", "state": "complete", "cost": NSNull(), "reserved": 1234]
+        ApprovalRequestStub.responseBody = try payload(reply)
+        let result = try await mobile.personalRouter(account: "alice", operation: request)
+        XCTAssertNil(result.cost)
+        XCTAssertEqual(result.reserved, 1234)
+        XCTAssertEqual(ApprovalRequestStub.capturedRequest?.httpMethod, "POST")
+        XCTAssertEqual(ApprovalRequestStub.capturedRequest?.url?.path, "/api/mobile-openrouter")
+        let body = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(ApprovalRequestStub.capturedBody)) as? [String: Any])
+        XCTAssertEqual(body["model"] as? String, model)
+        XCTAssertEqual(body["modelQuote"] as? String, quote)
+        XCTAssertEqual(body["payer"] as? String, "personal")
+        XCTAssertEqual(body["historyGeneration"] as? Int, 4)
+        XCTAssertThrowsError(try result.validate(request, owner: "bob", origin: origin))
+        for key in ["id", "model", "payer"] {
+            let saved = reply[key]
+            reply[key] = "different"
+            let changed = try JSONDecoder().decode(PersonalRouter.self, from: payload(reply))
+            XCTAssertThrowsError(try changed.validate(request, owner: "alice", origin: origin))
+            reply[key] = saved
+        }
+    }
+
+    func testPersonalAuthorizationRequiresSameStateAndReturnURL() throws {
+        let origin = "https://mobile.example.invalid"
+        let state = String(repeating: "a", count: 43)
+        let start = try XCTUnwrap(URL(string: "https://openrouter.ai/auth?callback_url=\(origin)/mobile/openrouter-return&state=\(state)&code_challenge=\(state)&code_challenge_method=S256"))
+        let callback = "startupbot-openrouter://oauth/complete?state=\(state)&code=fixture"
+        func finish(_ value: String, host: String) throws -> [String: Any] {
+            try PersonalRouter.request(.complete(authorization: start, callback: XCTUnwrap(URL(string: value))),
+                                       account: "alice", origin: host)
+        }
+        XCTAssertEqual(try finish(callback, host: origin)["code"] as? String, "fixture")
+        XCTAssertThrowsError(try finish(callback, host: "https://other.invalid"))
+        XCTAssertThrowsError(try finish(callback + "&state=\(state)", host: origin))
+        XCTAssertThrowsError(try finish(callback.replacingOccurrences(of: state, with: "other"), host: origin))
+        XCTAssertThrowsError(try finish(callback.replacingOccurrences(of: "oauth", with: "other"), host: origin))
     }
 }

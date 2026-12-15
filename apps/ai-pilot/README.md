@@ -88,12 +88,22 @@ Trong từng tuyến, hiển thị riêng `provider`, `payer`, `auth`, `credenti
 `capabilities`, `defaultModel` và `models` cùng giới hạn. Hai engine có thể
 trùng tên model. Không ghép model của tuyến này với nguồn tiền của tuyến khác.
 
-Danh mục v2 có tối đa 64 instance, 64 tuyến mỗi instance và 128 model mỗi
-tuyến. Nhãn dài tối đa 256 đơn vị UTF-16. Máy chủ từ chối mã trùng nhau
+Danh mục v2 có tối đa 64 instance và 64 tuyến mỗi instance. Mỗi tuyến có tối đa
+128 model, riêng tuyến OpenRouter OAuth cá nhân nhận tối đa 8.192 model.
+Tuyến cá nhân chưa kết nối trả về danh sách rỗng và `defaultModel` bằng null.
+Web đọc `GET /mobile/provider/models` để tìm theo mã, xem giá và chọn model.
+Các mục chỉ chạy theo lô hoặc thiếu giá dùng được vẫn hiện và bị khóa trong chat.
+Danh mục riêng được lấy từ `/models/user` và lưu trong bộ nhớ tối đa 60 giây.
+Khi gửi, web đính kèm `model` và `modelQuote`. Máy chủ đối chiếu phiên, kết nối,
+mã model, trần giá và giới hạn đầu ra. Thiếu xác nhận hợp lệ sẽ chặn lựa chọn
+mở rộng. Client cũ vẫn dùng được danh mục tĩnh với các trần giá đã có.
+Chuyển về ví yêu cầu model hiện tại có trong gói và người dùng xác nhận.
+
+Nhãn dài tối đa 256 đơn vị UTF-16. Máy chủ từ chối mã trùng nhau
 sau chuẩn hóa NFC để tránh nhập nhằng trên iOS, nhưng giữ nguyên mã gốc
 khi trả về và khi đối chiếu lựa chọn.
 
-Hai trần giá phải là số JSON dương, hữu hạn. Để iOS đọc đúng bằng
+Hai trần giá là số JSON dương, hữu hạn. Tuyến cá nhân chấp nhận cả giá bằng 0. Để iOS đọc đúng bằng
 `Decimal`, số mũ cơ số 10 sau khi chuyển phần định trị thành số nguyên
 phải nằm trong khoảng từ −128 đến 127. Ví dụ `1e-128` đọc được,
 `1.1e-128` bị từ chối vì cần biểu diễn thành `11e-129`. Máy chủ không
@@ -101,7 +111,21 @@ làm tròn để ép giá vào khoảng này. Đây là giới hạn định d�
 OpenRouter hiện vẫn kiểm tra trần 100 USD trên một triệu token trong
 catalog. Mỗi nhà cung cấp cần chứng cứ giá và chính sách riêng.
 
-Hiện gateway chỉ đăng ký chat văn bản qua OpenRouter. Native chỉ có ví tài khoản.
+Danh mục native v1 và v2 tiếp tục trả danh sách ví để tương thích. Với OAuth
+OpenRouter đã bật, app có thể dùng riêng `POST /api/mobile-openrouter` trong
+phiên hiện tại. Các thao tác `status`, `start`, `complete`, `disconnect` và `models`
+đều yêu cầu đúng tài khoản. Chuyển tiếp cả `GET /mobile/openrouter-return`
+trên cùng tên miền HTTPS. Bỏ chuỗi truy vấn callback khỏi nhật ký proxy.
+Trình duyệt trả mã một lần về `startupbot-openrouter://oauth/complete`.
+Ứng dụng đối chiếu state và chỉ gửi mã cho gateway đã mở phiên. Khóa cá nhân
+không đi qua ứng dụng.
+
+`ask` cần đồng ý lưu hội thoại mới, mã yêu cầu riêng, phiên bản lịch sử hiện
+tại, `provider=openrouter`, `payer=personal`, model và báo giá của phiên đó.
+Mỗi câu hỏi mở một hội thoại mới. Mô hình chỉ nhận câu hỏi hiện tại và chỉ dẫn
+của hệ thống. Không gửi lại tự động nếu kết quả chưa rõ. Chi phí và khoản tạm
+giữ tính bằng phần triệu USD. Khi chi phí là null, khoản tạm giữ chưa đối soát.
+
 Web có thêm OAuth cá nhân khi được bật. `reviewWallet` nhắc kiểm tra nguồn tiền,
 `connect` nhắc kết nối và `reviewConnection` nhắc kiểm tra kết nối hiện tại.
 `selection=reviewRequired` cho phép xem xét lựa chọn trước khi xin xác nhận.
@@ -225,6 +249,43 @@ Sau khi thẻ hết hạn, thử lại đúng `sendId`, luồng và nội dung q
 Khi `STARTUPBOT_ACCOUNT_CHAT_ORIGIN` trùng địa chỉ HTTPS của `OMB_CONTROL_PLANE_URL`, chọn **Tài khoản di động** trong menu StartupBot trên Mac hoặc menu Tệp trên Windows và Linux. Cửa sổ này chỉ mở khi chọn. Đổi tài khoản sẽ đóng cửa sổ cũ.
 
 Bật `STARTUPBOT_MOBILE_ACCOUNT_CHAT=1` ở gateway để iPhone và máy tính đọc cùng hội thoại sau khi đăng nhập. Khi cửa sổ đang hiển thị, danh sách hội thoại và nội dung mới được cập nhật tự động. Yêu cầu cần ứng dụng trên máy tính hiện một thông báo trong hội thoại và có thể đọc lại khi máy lên mạng. Khi đồng thời bật chuyển bản nháp và kỹ năng desktop, người dùng web có thể chọn **Chuyển bản nháp đến máy tính** ngay bên dưới thông báo. Trong ứng dụng native, thẻ lựa chọn hiện khi phiên hiện tại đã cho phép chuyển bản nháp. Dù chỉ có một máy, người dùng vẫn chọn đúng tên và mã phiên. Gateway kiểm tra lại máy đang nhận trước khi gửi gói mã hóa. Sau khi mất xác nhận, thử lại cùng yêu cầu chỉ đọc trạng thái của lần gửi trước. Dòng xác nhận trên điện thoại ghi nhận bản nháp đã mở; việc thực thi vẫn cần một lần nhấn **Gửi** trên desktop. Trong pilot Electron, đặt `STARTUPBOT_ACCOUNT_CHAT_ORIGIN` bằng origin HTTPS đã cấu hình trong `OMB_CONTROL_PLANE_URL` để mở chat tài khoản bằng phiên đăng nhập desktop hiện tại.
+
+### Mở lịch sử chat điện thoại trên máy tính bằng email
+
+Bản desktop có thể mở **Tài khoản di động** và dùng cùng email với điện thoại.
+Chỉ lịch sử lưu trên tài khoản được đồng bộ. Tệp, quyền điều khiển và tác vụ
+trên máy riêng vẫn cần ghép đôi. Điện thoại dùng độc lập khi máy tính tắt.
+
+Đặt biến đóng gói `STARTUPBOT_PACKAGE_MOBILE_ORIGIN` trong bản dựng desktop
+hoặc biến kho cùng tên cho quy trình đóng gói. Chỉ dùng địa chỉ HTTPS đã
+xác minh có cùng dịch vụ xác thực và dữ liệu với bản mobile. Địa chỉ đóng
+gói được ưu tiên. Bản thử chưa gắn địa chỉ có thể đặt
+`STARTUPBOT_ACCOUNT_CHAT_SIGN_IN=email` và `STARTUPBOT_ACCOUNT_CHAT_ORIGIN`.
+Nếu không có địa chỉ, mục này ẩn. Chế độ đăng nhập bằng tài khoản desktop
+cũ vẫn hoạt động riêng khi không chọn email và không gắn địa chỉ đóng gói.
+
+Đăng nhập email dùng ứng dụng cục bộ, `/mobile/code`, `/mobile/login` với
+`client=companion` và API native. Không mở trang web `/mobile`, không dùng
+token desktop, không chuyển bản nháp sang máy tính. Kết nối lại chỉ tải dữ
+liệu. Khi chưa rõ kết quả gửi, làm mới rồi thử lại cùng nội dung trong cùng
+cửa sổ. Sau khi mở lại cửa sổ, kiểm tra lịch sử trước khi gửi lại.
+
+Xem 50 tin gần nhất và chọn **Tin nhắn trước** để tải tiếp. Các thao tác đặc
+biệt và gửi bằng khóa OpenAI trực tiếp cần thực hiện trên điện thoại.
+Đóng cửa sổ xóa phiên và bản nháp khỏi bộ nhớ cục bộ. Phiên phía máy chủ
+vẫn có thời hạn riêng. Các lịch đã được cấp quyền theo tài khoản tiếp tục
+chạy sau khi đăng xuất thông thường trên dịch vụ hỗ trợ quyền này.
+Trên dịch vụ cũ, đăng xuất có thể tạm dừng cả lịch trên thiết bị khác.
+Hãy kiểm tra trên điện thoại những lịch cần duyệt lại.
+Để tắt tính năng trên bản phát hành sau, bỏ biến đóng gói và dựng lại.
+
+Chạy thử cục bộ với tài khoản, đường truyền và nhà cung cấp AI mô phỏng.
+Cả hai lệnh dùng cửa sổ Electron và máy chủ StartupBot thật trong môi trường thử.
+
+```sh
+pnpm exec electron scripts/testing/mobile-account-window.smoke.mjs --email
+pnpm exec electron scripts/testing/mobile-account-window.smoke.mjs
+```
 
 ### Native personal OpenAI text pilot (disabled by default)
 

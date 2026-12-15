@@ -257,8 +257,10 @@ Rules:
   as Simple.
 - **Three weights:** 415 for text (`font-normal`), 500 for names, labels and
   timestamps, 600 for titles and for speaker names in transcripts. No 700.
-- **Sentence case everywhere.** Titles, buttons, menu items and labels.
-  No ALL CAPS labels and no Title Case.
+- **Sentence case for UI copy.** Titles, buttons, menu items and labels.
+  Keep the official English StartupBot slogan “Build Your AI Team” in title
+  case when displayed as branding. Follow local conventions in translations.
+  Avoid all caps and title case in other labels.
 - **One line for titles and rows.** Truncate with `truncate` and keep the
   full text reachable (a `title` or the opened view). Let body text wrap.
 - **Numbers that change in place** (timers, counts, usage) use

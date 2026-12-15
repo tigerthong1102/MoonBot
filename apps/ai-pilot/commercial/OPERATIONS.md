@@ -1,0 +1,106 @@
+# Vận hành AI V1 trên môi trường thử riêng
+
+Chưa cho phép bán thật. Máy chủ từ chối cấu hình live. Không dùng dữ liệu, khóa hay thẻ thật của khách. Chỉ thao tác trong workspace thử và Paddle Sandbox. Không dùng lệnh pilot trên sổ thương mại.
+
+## Chuẩn bị
+
+1. Trong [OpenRouter Workspaces](https://openrouter.ai/workspaces), chọn StartupBot AI V1 Staging. Kiểm tra Lifetime 1 USD, không tự nạp, ghi UUID workspace trong Settings. Trong Guardrails chọn StartupBot AI V1 staging drafts. Kiểm tra Only allow, OpenAI, GPT-4.1 Nano và Mini bản 2025-04-14. Lấy UUID cuối đường dẫn. Không thay chính sách workspace mặc định.
+2. Vào [Management keys](https://openrouter.ai/settings/management-keys), tạo khóa giới hạn ở workspace thử cho máy chủ, chỉ cấp quyền quản lý khóa, xem chính sách và gán chính sách cần thiết. Nếu giao diện chỉ cấp quyền toàn tổ chức, dừng để chủ tài khoản cân nhắc. Dùng kho bí mật của máy chủ. Không chụp màn hình, không gửi khóa qua chat. Nếu mất phản hồi tạo khóa, đối chiếu danh sách trước khi làm tiếp.
+3. Đăng nhập [Paddle Sandbox](https://sandbox-vendors.paddle.com/). Trong Developer tools, Authentication tạo API key sandbox cho sản phẩm, giá, khách hàng, giao dịch, đăng ký, đọc điều chỉnh, đọc cấu hình thông báo và tạo phiên portal. Tạo client-side token thử riêng. Đặt default payment link ở đường dẫn /checkout trên tên miền HTTPS thử đã được chấp nhận. Tạo notification destination tại /webhooks/paddle. Chọn các sự kiện giao dịch, đăng ký, khách hàng và điều chỉnh trong danh sách hiện hành. Chọn nguồn platform, phiên bản API 1, tắt dữ liệu nhạy cảm. Tách riêng simulator. Ghi lại ID ntfset của đích thông báo. Lưu endpoint secret, giữ nguyên byte gốc qua proxy.
+4. Cài Node 24.2+ trên máy POSIX. Dùng một tiến trình, ổ cục bộ bền vững, quyền thư mục 0700, bản sao lưu mã hóa ở nơi riêng. Chỉ chuyển tiếp HTTPS tới 127.0.0.1:8719. Hạn chế truy cập staging, giới hạn tần suất gửi OTP, cho phép Paddle gửi webhook đã ký. Không ghi header, cookie, request body hay URL portal vào log.
+5. Tạo riêng ba tài khoản thử bằng dịch vụ tài khoản StartupBot và xác nhận email. Lấy ID bất biến từ quản trị tài khoản. Cấu hình người quản trị riêng. Không thêm email thay ID.
+
+## Cấu hình
+
+Chạy trong thư mục chứa tài liệu này. Dùng trình quản lý bí mật để đưa PADDLE_API_KEY, PADDLE_WEBHOOK_SECRET, OPENROUTER_MANAGEMENT_KEY và STARTUPBOT_AI_ENCRYPTION_KEY (32 byte ngẫu nhiên mã hóa base64, lưu bền vững) vào môi trường của dịch vụ. Không tạo lại khóa mã hóa mỗi lần khởi động. Không ghi các giá trị này vào Git, cấu hình trình duyệt hay lịch sử shell.
+
+```sh
+umask 077
+export PADDLE_ENVIRONMENT=sandbox
+export AI_CONFIG="$HOME/.startupbot-staging/config.json"
+export AI_AUTHORITY="$HOME/.startupbot-staging/authority"
+export AI_EXPORT="$HOME/.startupbot-staging/export.sqlite"
+mkdir -p "$HOME/.startupbot-staging"
+node sandbox-catalog.mjs create
+node sandbox-catalog.mjs
+```
+
+Đối chiếu kết quả hai lần. Script chỉ tạo mục còn thiếu khi có đối số create, dừng nếu tên, giá, thuế hoặc số lượng không khớp. Nếu mạng lỗi, kiểm tra dashboard và chạy chế độ đọc trước. Mẫu AI_CONFIG chỉ chứa thông tin không bí mật, thay toàn bộ giá trị ví dụ và dùng ba cặp ID từ script.
+
+```json
+{
+  "environment":"sandbox",
+  "origin":"https://staging.example.org",
+  "accounts":"https://accounts.example.org",
+  "workspace":"UUID", "guardrail":"UUID",
+  "admin":"ID-quan-tri", "owners":["ID-1","ID-2","ID-3"],
+  "clientToken":"test_PUBLIC", "notification":"ntfset_...",
+  "plus":{"product":"pro_...","price":"pri_..."},
+  "super":{"product":"pro_...","price":"pri_..."},
+  "ultra":{"product":"pro_...","price":"pri_..."}
+}
+```
+
+```sh
+node check-staging.mjs
+node service.mjs init-empty
+node service.mjs serve
+```
+
+Chỉ dùng init-empty đúng một lần cho môi trường chưa có lịch sử. Khi khởi động lại chỉ chạy serve. Kiểm tra /health và đăng nhập bằng tài khoản quản trị. Các nút checkout, provision và inference bắt đầu ở trạng thái dừng. Xác nhận đúng tên thao tác và đối tượng. Không bật nếu chưa kiểm tra giới hạn, nguồn tiền và chính sách. Bật checkout trước, xác minh giá, thuế và thông báo đã ký, sau đó bật provision và inference. Không đổi giá bản v1. Gói mới phải có phiên bản mới, được duyệt và đối chiếu Paddle trước khi sử dụng.
+
+## Nghiệm thu và sự cố
+
+- Mỗi tài khoản mua đúng một gói bằng [phương thức thử Paddle](https://developer.paddle.com/concepts/payment-methods/credit-debit-card/). Xác minh ID giao dịch trong dashboard, thông báo completed, kỳ, giá và hạn mức. Kiểm tra $10, $70 và $150. Không coi chuyển trang là thanh toán. Nếu còn chờ hãy bấm Cập nhật.
+- Gửi bản nháp ngắn không có dữ liệu khách. So sánh từng khóa với Activity, chi phí và lịch sử nội bộ. Kiểm tra hai tài khoản còn lại không đổi. Sau đó thử đổi mô hình. Mỗi khóa tối đa $0,20, cả sổ thử tối đa $0,60. Không khởi tạo sổ mới để vượt giới hạn. Kiểm tra phí đang chờ trong Activity trước khi kết luận.
+- Hủy ở cuối kỳ, đổi gói kỳ sau, kiểm tra gia hạn thành công và thất bại, hoàn toàn phần, một phần và tranh chấp. Đối chiếu [Paddle webhooks](https://developer.paddle.com/webhooks/about/how-webhooks-work/) và [chữ ký](https://developer.paddle.com/webhooks/signature-verification/). Ghi riêng bằng chứng simulator. Mở mục Hoàn tiền và tranh chấp để đối chiếu mã giao dịch, số tiền sau điều chỉnh, hoa hồng đủ điều kiện và số đã chi. Khi còn tranh chấp, chờ duyệt, thiếu bằng chứng hoặc đã hoàn hết, giữ khóa kỳ đó. Khi Paddle từ chối hoặc đảo giao dịch điều chỉnh và số tiền đã khớp, hệ thống khôi phục kỳ cũ, giữ nguyên số đã dùng. Nếu hoàn một phần, chỉ chọn giữ nguyên hạn mức khi đã duyệt chi phí còn lại và quyền lợi bằng văn bản. Cần duyệt lại hoa hồng. Ước tính lợi nhuận tạm ẩn khi chưa đối soát phí điều chỉnh. Chưa duyệt trả hoa hồng thật.
+- Khi chi phí bất thường, dừng inference và provision, dừng checkout nếu cần. Yêu cầu đã gửi có thể vẫn tính phí. Tạm dừng owner theo ID hoặc model theo ID mô hình. Dùng disable theo mã giao dịch để vô hiệu hóa đúng khóa đã xác minh. Dùng recover cho lần tạo mất phản hồi. Không tìm thấy hoặc có nhiều kết quả thì giữ nguyên trạng thái chờ. Không xóa khóa khác. Dùng reconcile theo mã generation đã lưu. Không tự trả lại tiền giữ khi thiếu bằng chứng.
+- Đổi khóa quản trị bằng cách tạo khóa thay thế đúng phạm vi, thay trong kho bí mật, chạy kiểm tra đọc rồi thu hồi khóa cũ. Khi nghi ngờ lộ khóa suy luận, dừng và vô hiệu hóa ngay. Chưa có luồng cấp lại tự động. Chưa đổi khóa mã hóa nếu chưa có quy trình mã hóa lại và kiểm tra phục hồi với cả hai phiên bản khóa.
+- Dừng sạch bằng SIGTERM, chờ tiến trình thoát rồi sao lưu AI_EXPORT và giữ khóa mã hóa riêng. Nếu bị ngắt, giữ nguyên AI_AUTHORITY, đổi AI_EXPORT sang đường dẫn **chưa tồn tại** và chạy node service.mjs recover-interrupted. Nếu chỉ mất bản xuất, dùng restore-new với đường dẫn mới. Hai lệnh đều dùng sổ gốc còn nguyên. Mất sổ gốc phải đóng dịch vụ và đối chiếu lại theo DESIGN.md, không khôi phục bản cũ để tiếp tục chi tiêu.
+- Trước khi bán cần duyệt merchant, sản phẩm, miền, chính sách hoàn tiền, hỗ trợ, quyền riêng tư, điều khoản mô hình, chi phí thật, môi trường live riêng, kiểm tra bản ký và ủy quyền rõ số tiền giao dịch thật. Không có lệnh mở bán trong phiên bản này.
+
+## Chính sách giới thiệu trong bản thử
+
+Vào Quản lý thử nghiệm → Chính sách giới thiệu. Một kỳ là chỉ lần đầu, từ hai kỳ trở lên tính cả gia hạn trong số kỳ đã chọn. Kỳ không đủ điều kiện vẫn tính vào thời hạn. Mặc định 10% trước thuế, kỳ đầu, chờ 30 ngày, duyệt thủ công và chưa cho ghi nhận phương thức chi nào. Điều chỉnh ngày chờ, các gói, yêu cầu rà soát, ngưỡng theo cent USD và phương thức rồi xác nhận lưu. Phiên bản mới áp dụng cho lượt xác nhận mới. Hệ thống chặn phương thức đã tắt kể cả cho đợt cũ.
+
+Chỉ dùng dữ liệu thử. Nhập mã giao dịch đã kiểm tra rồi chọn approve. Để ghi nhận đợt chi mô phỏng, nhập các mã giao dịch cùng người và cùng phiên bản chính sách, cách nhau bằng dấu phẩy, chọn paid, điền phương thức, tổng cent và mã tham chiếu duy nhất. Không ghi số tài khoản ngân hàng vào mã tham chiếu. Lệnh không chuyển tiền. Khi có hoàn tiền hoặc tranh chấp, khoản chưa chi bị giữ, khoản đã ghi chi chuyển sang cần xem xét thu hồi và giữ nguyên lịch sử.
+
+## Phiên bản gói
+
+Trong Quản lý thử nghiệm, mở Danh mục gói. Kiểm tra tên, trạng thái bán, mô hình và giới hạn trước khi lưu. Giữ một yêu cầu đồng thời trong giai đoạn nghiệm thu. Giới hạn bổ sung là chi phí USD trong 24 giờ hoặc 7 ngày gần nhất thuộc cùng kỳ, gồm cả khoản đang giữ. Để trống nếu chỉ muốn áp dụng trần tháng. Mỗi lần lưu thêm một phiên bản và ghi người thao tác. Muốn quay lại thì nhập lại thông số cũ thành phiên bản mới.
+
+Hợp đồng giữ phiên bản tại thời điểm tạo đơn cho cả gia hạn và đổi gói. Tạm dừng bán chặn đơn mới và chuyển vào gói. Lệnh này không hủy đường dẫn Paddle đã phát hành. Dùng nút dừng mô hình khi cần chặn cho mọi phiên bản. Ba mức giá, tiền tệ, chu kỳ và hạn mức v1 được khóa. Muốn thay đổi phải duyệt bộ giá Paddle mới và cách chuyển đổi quyền lợi trước khi triển khai. Cloud vẫn tắt.
+
+## Sử dụng gói trên thiết bị đã đăng nhập
+
+Chỉ dùng trên máy chủ thử tách biệt. Chuẩn bị riêng hai cặp đường dẫn sổ cho dịch vụ mobile và thương mại. Giữ nguyên quy trình khởi tạo của từng dịch vụ. Dùng cùng địa chỉ xác minh tài khoản HTTPS trong AI_CONFIG.accounts và STARTUPBOT_PILOT_ACCOUNT_ORIGIN. Tách tên miền STARTUPBOT_MOBILE_ORIGIN và AI_CONFIG.origin. Sao lưu cả hai sổ trước khi kết nối. Lần đầu gắn địa chỉ xác minh phải đối chiếu với lịch sử đăng nhập của sổ cũ.
+
+Đặt STARTUPBOT_COMMERCIAL_SANDBOX=1 và AI_COMMERCIAL_PORT=8719 cho tiến trình node apps/ai-pilot/server.mjs serve của mobile, kèm biến thương mại như trên. Tiến trình này mở luôn dịch vụ thương mại ở cổng riêng. Không chạy thêm service.mjs serve cùng sổ. Nếu tắt cờ, giao diện mobile trở về các lựa chọn trước đây. Đặt hai cổng sau HTTPS đúng miền tương ứng. Không đưa biến khóa thương mại vào cấu hình pilot hay trình cài. Dừng bằng SIGTERM và kiểm tra hoàn tất cả hai bản xuất.
+
+Đăng nhập bằng tài khoản đã có gói, mở Số dư và mức sử dụng AI, chọn mô hình, nhập tin đã bỏ dữ liệu nhạy cảm rồi bấm Soạn phản hồi bằng hạn mức gói. Không tự gửi. Kiểm tra số đã dùng trên trang tài khoản. Khi mất kết nối, kiểm tra chi phí trước khi soạn lại. Mục này dùng được trong web mobile và cửa sổ tài khoản desktop dùng cùng trang. Các lựa chọn chat cũ vẫn dùng nguồn chi phí riêng. Không có nút mua gói ở đây. Cần kiểm tra trên bản đóng gói trước khi phát hành.
+
+## Theo dõi nguồn tiền
+
+Trong Quản lý thử nghiệm, bấm Kiểm tra ngân sách thử. Đọc trần toàn thời gian của đúng workspace và tình trạng số dư nếu có quyền. Trần này không phải số tiền còn lại. Giá trị toàn tài khoản có thể thay đổi do các sản phẩm khác. Không cấp thêm quyền chỉ để hiển thị số dư. Khi kết quả không xác định, kiểm tra trực tiếp Activity và Credits. Máy chủ yêu cầu xác nhận trần dương không quá 1 USD trước mỗi lượt suy luận thử. Không tự nạp tiền. Xem [OpenRouter OpenAPI](https://openrouter.ai/openapi.json).
+
+Sau một phút, mỗi khoản giữ có mã generation được kiểm tra lại tối đa tám lần, giãn dần tới một giờ giữa các lần. Tác vụ chỉ đọc bằng chứng chi phí, không gửi lại nội dung. Khi không có mã, hết lần thử hoặc chi phí không khớp, kiểm tra theo mã yêu cầu, tài khoản và thời gian trong Chờ đối soát. Không tự giải phóng phần giữ hay cấp thêm hạn mức.
+
+## Hết kỳ và đăng ký lại
+
+Khi đã hủy tự gia hạn, khách vẫn dùng đến cuối kỳ đã trả nếu đăng ký còn hoạt động. Không cấp thêm ngày dùng AI khi thanh toán quá hạn. Khách có thể kiểm tra Portal, hóa đơn, dữ liệu và các kết nối riêng. Chỉ cho đăng ký lại khi Paddle xác nhận đã hủy và không còn kỳ đã trả hiện tại hoặc tương lai. Đơn mới áp dụng danh mục hiện hành và giữ lịch sử các kỳ trước. Khoản điều chỉnh đến muộn gắn với đúng thanh toán cũ. Không tính lại ưu đãi giới thiệu kỳ đầu.
+
+Trước nâng cấp, dừng dịch vụ, kiểm tra và lưu bản xuất cùng sổ gốc. Khi chạy lần đầu, máy chủ chuyển bảng hợp đồng sang lưu cả hợp đồng cũ trong một giao dịch. Không chạy phiên bản cũ trên sổ đã có nhiều hợp đồng. Khi cần dừng tính năng, dừng checkout và giữ máy chủ xử lý thông báo trên phiên bản hiểu dữ liệu mới.
+
+## Kiểm tra triển khai
+
+Chạy `node deployment.mjs check-only` để đọc Paddle. Lệnh chỉ gửi GET, đối chiếu ba sản phẩm, giá và đích nhận thông báo. Xem [cấu hình thông báo Paddle](https://developer.paddle.com/api-reference/notification-settings/get-notification-setting/). Trong sandbox, chạy thêm `node check-staging.mjs`. Khi bật checkout và trước mỗi lần tạo đơn thử, hệ thống kiểm tra lại cấu hình. Lệnh tạm dừng luôn có hiệu lực nếu bấm trong lúc kiểm tra.
+
+Đích phải đăng ký ít nhất các sự kiện sau.
+
+- transaction.completed, transaction.payment_failed, transaction.past_due, transaction.updated
+- subscription.created, subscription.updated, subscription.past_due, subscription.activated, subscription.paused, subscription.resumed, subscription.canceled
+- adjustment.created, adjustment.updated
+
+**Môi trường thật luôn đóng.** Chỉ sau khi có phê duyệt và ID sản phẩm thật, tạo cấu hình riêng theo mẫu trên ở kho production, với environment và PADDLE_ENVIRONMENT là live. Đặt clientToken là token công khai live, origin là miền HTTPS được duyệt, accounts là dịch vụ tài khoản thật, notification là ID đích live. Tách hoàn toàn khóa API chỉ đọc, bí mật webhook, tài khoản quản trị, workspace, chính sách, khóa mã hóa, thư mục authority và bản xuất khỏi sandbox. Chạy lệnh check-only trong môi trường riêng. Không chạy service.mjs với live. Không sử dụng danh sách khách thử trên production.
+
+Kiểm tra này không xác nhận merchant, phê duyệt miền, liên kết token phía trình duyệt, khả năng giao webhook, quyền phân phối sản phẩm, chính sách thuế hay giao dịch thật. Cần kiểm tra từng mục trong dashboard và bằng thử nghiệm giao dịch có giới hạn được duyệt riêng. Không mở checkout công khai dựa trên kết quả lệnh.

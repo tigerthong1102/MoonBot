@@ -3,6 +3,9 @@ import { catalogLanguage, catalogTranslator } from "../../cloudflare/control-pla
 import languageNames from "../../shared/app-language-names.json" with { type: "json" };
 
 const sharedKeys = {
+  chooseModel: "model.choose",
+  findModel: "model.search",
+  refreshModels: "model.refreshTitle",
   model_unavailable: "knowledge.answerProviderUnavailable",
   invalid_model: "knowledge.answerProviderUnavailable",
   transcript: "settings.appearance.chat",

@@ -55,6 +55,8 @@ files:
   - "!electron/resources/recorder-helper-Info.plist"
   - "!electron/resources/OpenMausBot Recorder.app/**"
   - "!**/node_modules/**"
+  - src/styles.css
+  - cloudflare/control-plane/inbox/skin-css.mjs
   - src/locales/*.json
   - "!src/locales/source-hashes.json"
   - package.json

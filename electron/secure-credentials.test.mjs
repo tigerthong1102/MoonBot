@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { installCredentialStoreIpc, readSecureCredentials, resetUnreadableCredentials } from "./secure-credentials.mjs";
+import { secureStoreAvailable, installCredentialStoreIpc, readSecureCredentials, resetUnreadableCredentials } from "./secure-credentials.mjs";
 
 const transient = () =>
   new Error("safeStorage.decryptStringAsync is temporarily unavailable. Please try again.");
@@ -199,5 +199,27 @@ describe("installCredentialStoreIpc", () => {
     await expect(handlers.get("credential-store:reset")({ sender: {} })).resolves.toBe("failed");
     expect(deps.dialog.showMessageBox).toHaveBeenLastCalledWith(expect.objectContaining({ type: "error", message: "native.dialog.resetSavedKeys.failed", detail: busy.message }));
     expect(deps.relaunch).not.toHaveBeenCalled();
+  });
+});
+
+describe("secureStoreAvailable", () => {
+  it("rejects fallback, unrecognized and unavailable Linux key stores", async () => {
+    for (const backend of ["basic_text", "unknown", undefined, "future"]) {
+      expect(await secureStoreAvailable({
+        isAsyncEncryptionAvailable: async () => true, getSelectedStorageBackend: () => backend,
+      }, "linux")).toBe(false);
+    }
+    expect(await secureStoreAvailable({ isAsyncEncryptionAvailable: async () => false }, "linux")).toBe(false);
+  });
+
+  it("accepts native backends after initialization", async () => {
+    for (const backend of ["gnome_libsecret", "kwallet", "kwallet5", "kwallet6"]) {
+      expect(await secureStoreAvailable({
+        isAsyncEncryptionAvailable: async () => true, getSelectedStorageBackend: () => backend,
+      }, "linux")).toBe(true);
+    }
+    for (const platform of ["darwin", "win32"]) {
+      expect(await secureStoreAvailable({ isAsyncEncryptionAvailable: async () => true }, platform)).toBe(true);
+    }
   });
 });

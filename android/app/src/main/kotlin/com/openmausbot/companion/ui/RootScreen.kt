@@ -17,6 +17,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -221,7 +222,7 @@ fun CompanionRoot(
                             )
                         }
 
-                        OnboardingRoute.CHATS -> {
+                        OnboardingRoute.CHATS -> key(connection?.id) {
                             PairedScreen(
                                 resolution = resolution,
                                 bondGeneration = bondGeneration,

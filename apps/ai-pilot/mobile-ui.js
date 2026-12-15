@@ -1,3 +1,5 @@
+import { personalPicker } from "./mobile-model-picker.js";
+import { commercialUsage } from "./mobile-commercial-ui.js";
 import { installCompany } from "./opc-ui.js";
 import { installDeletion } from "./mobile-account-deletion-ui.js";
 import { installAiRoutines } from "./mobile-ai-routine-ui.js";
@@ -26,6 +28,7 @@ let transferFromHistory = false;
 let historyGeneration, account, thread, busy = false, active, pending, connection;
 let conversations = [], before, newThread, syncRevision, syncTimer, syncing = false, viewVersion = 0, explicitNew = false;
 let usageVersion = 0;
+let paidDraft = {};
 const drafts = new Map();
 const channel = typeof BroadcastChannel === "function" ? new BroadcastChannel("startupbot-account") : null;
 channel?.addEventListener("message", () => location.reload());
@@ -42,11 +45,13 @@ function status(message = "", announcement = message) {
   const live = el("announcement");
   if (live.textContent !== announcement) live.textContent = announcement;
 }
+const picker = personalPicker({el,t,api,status});
 const clearAiRoutines=installAiRoutines({el,t,api,action,owner:()=>account,locale,status});
 const company = installCompany({el,api,owner:()=>account,locale,languageNames:catalog?.languageNames});
 const clearReminders = installReminders({el,t,api,action,owner:()=>account,locale,status});
 const clearDeletion=installDeletion({el,t,api,action,status,signedOut,channel});
 function signedOut() {
+  picker.clear();
   clearDeletion();
   el("deletionOwner").textContent="";
   el("deletionPanel").hidden=true;
@@ -76,6 +81,7 @@ function signedOut() {
   el("loginButton").textContent = t("code");
   el("transcript").replaceChildren();
   usageVersion++;
+  paidDraft = {};
   el("usage").open = false;
   el("usageReceipt").textContent = "";
   el("usageText").textContent = "";
@@ -133,14 +139,17 @@ function applyList(data) {
   payer();
   return data.threads;
 }
-function payer() {
+function payer(force = false) {
   const saved = conversations.find(item => item.id === thread);
   el("billing").hidden = !connection?.connected && saved?.provider !== "openrouter" && el("provider").value !== "openrouter";
   if (el("useWallet")) el("useWallet").hidden = saved?.provider !== "openrouter";
   el("provider").disabled = Boolean(saved);
   if (saved) el("provider").value = saved.provider;
   el("provider").options[1].disabled = !connection?.connected;
+  void picker.show({account,thread,connected:connection?.connected,model:drafts.get(thread)?.model ?? saved?.model},force);
 }
+el("provider").onchange = () => payer();
+el("refreshModels").onclick = () => payer(true);
 function bubble(speaker, text, container = el("transcript")) {
   const block = document.createElement("article"), label = document.createElement("small");
   const bubble = document.createElement("div"), paragraph = document.createElement("pre");
@@ -192,7 +201,7 @@ async function show(id) {
   el("handoffTargets").hidden = true;
   if (thread) {
     const prompt = el("prompt").value;
-    if (prompt || pending) drafts.set(thread, { prompt, skill:el("skill").value, provider:el("provider").value, pending });
+    if (prompt || pending) drafts.set(thread, { prompt, skill:el("skill").value, provider:el("provider").value, model:picker.selected(), pending });
     else drafts.delete(thread);
   }
   if (!id && !newThread) newThread = crypto.randomUUID();
@@ -327,6 +336,7 @@ async function refreshAccountChat() {
       explicitNew = true;
       el("prompt").value = prompt;
       el("provider").value = provider;
+      payer();
       el("skill").value = skill;
     } else if (!known && !pending && !el("prompt").value && !explicitNew && (selected || conversations.length)) {
       await show(conversations[0]?.id || "");
@@ -421,6 +431,9 @@ async function showUsage() {
   el("usageReview").replaceChildren();
   if (!el("usage").open) return;
   const initiatingAccount = account;
+  const session = paidDraft;
+  const completed = session.completed;
+  const review = session.uncertain;
   try {
     const usage = await (await api("account-usage", {})).json();
     if (version !== usageVersion || !account || account !== initiatingAccount || !el("usage").open) return;
@@ -429,6 +442,12 @@ async function showUsage() {
       usage.expires && t("expires") + " · " + new Date(usage.expires).toLocaleDateString(locale),
       t("byokUsage") + " · " + usd(usage.byokTodayUTC.settled) + " / " + usd(usage.byokTodayUTC.pending),
       usage.byokPendingBeforeTodayUTC > 0 && t("byokCarried") + " · " + usd(usage.byokPendingBeforeTodayUTC)].filter(Boolean).join("\n");
+    if (review && !session.pending) session.uncertain = false;
+    const latest = completed !== session.completed && session.completed?.period === usage.commercial?.period
+      ? session.completed : usage.commercial;
+    commercialUsage(el("usageReview"),latest,{t,usd,locale,api,session,
+      authorized:()=>session===paidDraft && account===initiatingAccount,
+      current:()=>version===usageVersion && account===initiatingAccount && el("usage").open});
     for (const item of usage.byokReview ?? []) {
       const button = document.createElement("button");
       button.type = "button";
@@ -540,7 +559,10 @@ el("compose").onsubmit = event => {
     if (!prompt) return;
     const skill = el("skill").value;
     const provider = el("provider").value;
-    if (!pending || pending.thread !== thread || pending.prompt !== prompt || pending.skill !== skill || pending.provider !== provider) pending = { thread, prompt, skill, provider, id:crypto.randomUUID() };
+    const choice = provider === "openrouter" && skill !== "desktop" ? picker.choice() : {};
+    if (!pending || pending.thread !== thread || pending.prompt !== prompt || pending.skill !== skill ||
+        pending.provider !== provider || pending.modelQuote !== choice.modelQuote)
+      pending = { thread, prompt, skill, provider, ...choice, id:crypto.randomUUID() };
     const id = pending.id;
     active = new AbortController();
     el("stop").hidden = false;
@@ -548,7 +570,7 @@ el("compose").onsubmit = event => {
     status(t("waiting"));
     let refreshThreads = true;
     try {
-      const response = await api("send", { thread, id, prompt, provider, language:locale, target:pending.target, runtime:skill === "desktop" ? "desktop" : "text", skill, save:true }, active.signal);
+      const response = await api("send", { thread, id, prompt, provider, ...choice, language:locale, target:pending.target, runtime:skill === "desktop" ? "desktop" : "text", skill, save:true }, active.signal);
       if (response.headers.get("content-type")?.includes("application/json")) {
         refreshThreads = false;
         el("stop").hidden = true;

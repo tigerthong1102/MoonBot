@@ -118,18 +118,21 @@ describe("ModelGo provider", () => {
     ] };
     const instance = await create({ url: base });
     await instance.refreshModels?.();
-    expect(instance.models).toEqual({ default: "fixture-b", options: [
+    expect(instance.models).toEqual({ otherModels: ["fixture-painter", "fixture-film", "fixture-voice", "fixture-nano", "fixture-realtime", "fixture-unknown"].map(id => ({ id, label: id })), default: "fixture-b", options: [
       { id: "fixture-b", label: "fixture-b", contextWindow: 262144 },
       { id: "fixture-a", label: "fixture-a" },
       { id: "fixture-vision", label: "fixture-vision" },
     ] });
     expect(requests.every(request => request.path === "/v1/models" && request.authorization === `Bearer ${fixtureKey}`)).toBe(true);
     const previous = instance.models;
-    for (const malformed of [null, { data: "wrong" }, { data: [] }, { data: [{ id: "fixture-painter", output_modalities: ["image"] }] }]) {
+    for (const malformed of [null, { data: "wrong" }, { data: [] }]) {
       models = malformed;
       await instance.refreshModels?.();
       expect(instance.models).toEqual(previous);
     }
+    models = { data: [{ id: "fixture-painter", output_modalities: ["image"] }] };
+    await instance.refreshModels?.();
+    expect(instance.models).toEqual({ default: "", options: [], otherModels: [{ id: "fixture-painter", label: "fixture-painter" }] });
   });
 
   it("says plainly when the key lists no models", async () => {

@@ -1,0 +1,190 @@
+import { randomUUID } from "node:crypto";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { startMobileFixture } from "../scripts/testing/mobile-chat-fixture.mjs";
+import { accountOrigin, nativeAccount } from "./native-mobile-account.mjs";
+
+const origin = "https://mobile.example.test";
+let f, app, loseResponse, requests, notify, authorized;
+const email = "alice@example.test";
+beforeEach(async () => {
+  f = await startMobileFixture();
+  f.grant("alice");
+  loseResponse = false;
+  requests = [];
+  notify = vi.fn();
+  app = nativeAccount(origin, notify, async (url, init) => {
+    const path = new URL(url).pathname;
+    expect(new URL(url).origin).toBe(origin);
+    expect(init.redirect).toBe("error");
+    expect(init.credentials).toBe("omit");
+    const body = init.body && JSON.parse(init.body);
+    requests.push({ path, body });
+    if (path.startsWith("/mobile/")) {
+      expect(init.headers.authorization).toBeUndefined();
+      expect(body.client).toBe("companion");
+    } else {
+      authorized = init.headers.authorization;
+      expect(authorized).toMatch(/^Bearer sb_mobile_/);
+    }
+    const reply = await fetch(f.url + url.slice(origin.length), init);
+    if (loseResponse && path.endsWith("/scoped-messages")) {
+      loseResponse = false;
+      await reply.text();
+      throw Error("fixture response lost");
+    }
+    return reply;
+  });
+});
+afterEach(async () => {
+  app.dispose();
+  await f.close();
+});
+async function login() {
+  expect(await app.run("code", { email })).toEqual({ ok: true });
+  expect(await app.run("login", { otp: "12345678", save: true })).toEqual({ ok: true });
+  return app.run("read");
+}
+function message(view, text = "A synthetic test") {
+  return { viewId: view.viewId, threadId: view.id, consent: true, text };
+}
+
+it("rejects untrusted configuration and prevents sign-in without consent", async () => {
+  for (const url of [
+    "http://localhost",
+    "https://user@host",
+    "https://example.com/a",
+    "https://a.openmausbot.com",
+    "https://openmausbot.com.",
+  ])
+    expect(accountOrigin(url)).toBeNull();
+  await app.run("code", { email });
+  expect(await app.run("login", { otp: "12345678" })).toEqual({ error: "invalid" });
+  expect(await app.run("send", {})).toEqual({ error: "invalid" });
+  expect(requests.map((r) => r.path)).toEqual(["/mobile/code"]);
+});
+
+it("uses only account history and rejects unconfirmed, stale and concurrent sends", async () => {
+  const view = await login();
+  expect(view.messages).toEqual([]);
+  expect(requests[1].body.desktopDrafts).toBe("deny");
+  expect(JSON.stringify(view)).not.toMatch(/sb_mobile_|alice@|threadInstance/);
+  for (const args of [{ consent: false }, { threadId: randomUUID() }, { viewId: randomUUID() }, { text: " " }])
+    expect(await app.run("send", { ...message(view), ...args })).toEqual({ error: "invalid" });
+  const operation = app.run("send", message(view));
+  expect(await app.run("send", message(view))).toEqual({ error: "busy" });
+  expect(await operation).toEqual({ ok: true });
+  expect((await app.run("read", { threadId: view.id })).messages.map((m) => m.text)).toEqual([
+    "A synthetic test",
+    "Xin chào",
+  ]);
+  expect(f.generations).toHaveLength(1);
+});
+
+it("rejects oversized UTF-8 before reserving a send and accepts an edit at the byte limit", async () => {
+  const view = await login();
+  const atLimit = "ế💡".repeat(1170) + "é";
+  expect(Buffer.byteLength(atLimit)).toBe(8192);
+  for (const text of ["é".repeat(4097), atLimit + "a", "a".repeat(8193)]) {
+    expect(await app.run("send", message(view, text))).toEqual({ error: "tooLong" });
+  }
+  expect(requests.some((r) => r.path.endsWith("/scoped-messages"))).toBe(false);
+  expect(f.generations).toHaveLength(0);
+  expect(await app.run("send", message(view, atLimit))).toEqual({ ok: true });
+  expect(f.generations).toHaveLength(1);
+});
+
+it("reuses the identical send ID after a lost receipt without a second generation", async () => {
+  const view = await login();
+  loseResponse = true;
+  expect(await app.run("send", message(view))).toEqual({ error: "uncertain" });
+  expect(await app.run("send", message(view, "different"))).toEqual({ error: "uncertain" });
+  expect(await app.run("send", message(view))).toEqual({ ok: true });
+  const sends = requests.filter((r) => r.path.endsWith("/scoped-messages"));
+  expect(sends).toHaveLength(2);
+  expect(sends[1].body).toEqual(sends[0].body);
+  expect(f.generations).toHaveLength(1);
+});
+
+it("rejects a removed conversation and stops the client after revocation", async () => {
+  const view = await login();
+  const cookie = await f.login("alice");
+  expect((await f.call("/delete", cookie, { account: "alice", thread: view.id })).ok).toBe(true);
+  expect(await app.run("read", { threadId: view.id })).toEqual({ error: "removed" });
+  expect(await app.run("send", message(view))).toEqual({ error: "invalid" });
+  expect(f.generations).toHaveLength(0);
+  const logout = await fetch(f.url + "/api/auth/logout", {
+    method: "POST",
+    headers: { authorization: authorized, "content-type": "application/json" },
+    body: "{}",
+  });
+  expect(logout.ok).toBe(true);
+  expect(await app.run("read")).toEqual({ error: "expired" });
+  const count = requests.length;
+  expect(await app.run("read")).toEqual({ error: "expired" });
+  expect(requests).toHaveLength(count);
+});
+
+it("never authenticates against a mismatched native environment or retries on web", async () => {
+  const http = vi.fn(async () =>
+    Response.json({
+      environment: { environmentId: "startupbot-mobile:https://other.test" },
+      token: "sb_mobile_" + "a".repeat(43),
+    }),
+  );
+  const client = nativeAccount(origin, notify, http);
+  await client.run("code", { email });
+  expect(await client.run("login", { otp: "12345678", save: true })).toEqual({ error: "invalid" });
+  expect(await client.run("read")).toEqual({ error: "invalid" });
+  expect(http).toHaveBeenCalledTimes(2);
+  client.dispose();
+});
+
+it("reports the shared allowance and rejects work before inference", async () => {
+  const view = await login();
+  f.config.managedLimits.dailyMicros = 1;
+  f.save();
+  expect(await app.run("send", message(view))).toEqual({ error: "budget" });
+  expect(f.generations).toHaveLength(0);
+  expect((await app.run("read")).messages).toEqual([]);
+});
+
+it("reconciles an ambiguous send from history without a resend", async () => {
+  const view = await login();
+  loseResponse = true;
+  expect(await app.run("send", message(view))).toEqual({ error: "uncertain" });
+  expect((await app.run("read")).delivered).toBe(true);
+  expect((await app.run("read")).delivered).toBe(false);
+  expect(f.generations).toHaveLength(1);
+});
+
+it("keeps new chats distinct and rejects commands from the previous view", async () => {
+  const view = await login();
+  expect(await app.run("create", { viewId: randomUUID() })).toEqual({ error: "invalid" });
+  const next = await app.run("create", { viewId: view.viewId });
+  expect(next.id).toBeTruthy();
+  const chat = await app.run("read", { threadId: next.id });
+  expect(chat.id).not.toBe(view.id);
+  expect(chat.viewId).not.toBe(view.viewId);
+  expect(await app.run("send", message(view))).toEqual({ error: "invalid" });
+  expect(f.generations).toHaveLength(0);
+});
+
+it("uses only issued cursors even when live updates arrive between earlier pages", async () => {
+  const view = await login();
+  const add = f.ledger.db.prepare(
+    "INSERT INTO mobile_turns(owner,thread,id,prompt,answer,state,created) VALUES (?,?,?,?,?,'complete',?)",
+  );
+  for (let n = 0; n < 57; n++) add.run("alice",view.id,randomUUID(),"Question "+n,"Reply "+n,n+1);
+  const recent = await app.run("read");
+  expect(recent.messages).toHaveLength(50);
+  const previous = await app.run("read",{threadId:view.id,before:recent.before});
+  expect(previous.messages).toHaveLength(50);
+  await app.run("read");
+  expect(await app.run("read",{threadId:view.id,before:randomUUID()})).toEqual({error:"invalid"});
+  const oldest = await app.run("read",{threadId:view.id,before:previous.before});
+  expect(oldest.before).toBeUndefined();
+  const messages = [...oldest.messages,...previous.messages,...recent.messages];
+  expect(new Set(messages.map(m=>m.id)).size).toBe(114);
+  expect(messages[0].text).toBe("Question 0");
+  expect(messages.at(-1).text).toBe("Reply 56");
+});

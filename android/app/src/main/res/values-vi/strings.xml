@@ -39,4 +39,5 @@
     <string name="settings_removed">Điện thoại này đã bị xóa khỏi máy tính. Hãy ghép đôi lại để kết nối.</string>
     <string name="settings_unpaired">Điện thoại này chưa ghép đôi với máy tính nào.</string>
     <string name="settings_always_on">Luôn bật</string>
+    <string name="usage_plan_draft">Soạn phản hồi bằng hạn mức gói</string>
 </resources>

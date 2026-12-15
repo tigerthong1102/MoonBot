@@ -1,3 +1,5 @@
+import nativeText from "./native-text.cjs";
+import languages from "../shared/app-language-names.json" with { type: "json" };
 import { EventEmitter } from "node:events";
 import { afterEach, expect, it, vi } from "vitest";
 import { createMobileAccountChatWindow } from "./mobile-account-chat-window.mjs";
@@ -5,7 +7,8 @@ import { createMobileAccountChatWindow } from "./mobile-account-chat-window.mjs"
 const windows = vi.hoisted(() => []);
 vi.mock("electron", () => ({
   BrowserWindow: class extends EventEmitter {
-    webContents = Object.assign(new EventEmitter(), { setWindowOpenHandler() {} });
+    webContents = Object.assign(new EventEmitter(), { setWindowOpenHandler() {}, send: vi.fn(), ipc: { handle: vi.fn() } });
+    setBackgroundColor = vi.fn();
     show = vi.fn();
     focus = vi.fn();
     loadURL = vi.fn(async () => {});
@@ -14,7 +17,7 @@ vi.mock("electron", () => ({
     constructor() { super(); windows.push(this); }
   },
   session: { fromPartition: () => ({
-    setPermissionRequestHandler() {}, setPermissionCheckHandler() {}, async clearStorageData() {},
+    on() {}, setPermissionRequestHandler() {}, setPermissionCheckHandler() {}, async clearStorageData() {},
   }) },
 }));
 const origin = "https://company.example.test";
@@ -67,4 +70,147 @@ it("does not schedule a surprise window after an unreachable service",async () =
   await vi.waitFor(()=>expect(failed).toHaveBeenCalledOnce());
   expect(windows[0].closed).toBe(true);
   expect(createMobileAccountChatWindow({}).open).toBeUndefined();
+});
+
+it.each(Object.keys(languages))("uses the desktop choice %s for the account window", language => {
+  const text = nativeText.createNativeText({ saved: language, system: () => "vi-VN" });
+  const chat = createMobileAccountChatWindow(env, vi.fn());
+  chat.open({}, text.language());
+  expect(windows[0].loadURL).toHaveBeenCalledWith(origin + "/mobile?lang=" + language);
+});
+
+it("preserves an open draft and takes the current language on the next open", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => ({ status: 401 })));
+  const text = nativeText.createNativeText({ system: () => "zh-Hant-TW" });
+  const chat = createMobileAccountChatWindow(env, vi.fn());
+  chat.open(user, text.language());
+  await vi.waitFor(() => expect(windows[0].loadURL).toHaveBeenCalledWith(origin + "/mobile?lang=zh-tw"));
+  text.set("ja");
+  chat.open(user, text.language());
+  expect(windows).toHaveLength(1);
+  expect(windows[0].loadURL).toHaveBeenCalledTimes(1);
+  windows[0].destroy();
+  chat.open({}, text.language());
+  expect(windows[1].loadURL).toHaveBeenCalledWith(origin + "/mobile?lang=ja");
+});
+
+it("uses gateway language negotiation when no desktop choice is supplied", () => {
+  createMobileAccountChatWindow(env, vi.fn()).open({});
+  expect(windows[0].loadURL).toHaveBeenCalledWith(origin + "/mobile");
+});
+
+it.each([undefined, "https://mobile.example.test"])("isolates only the active account window (%s)", packaged => {
+  const chat = createMobileAccountChatWindow(env, vi.fn(), packaged);
+  const desktop = {};
+  expect(chat.owns(desktop)).toBe(false);
+  chat.open({});
+  const first = windows[0];
+  expect(chat.owns(first)).toBe(true);
+  expect(chat.owns(desktop)).toBe(false);
+  first.destroy();
+  expect(chat.owns(first)).toBe(false);
+  chat.open({});
+  expect(chat.owns(first)).toBe(false);
+  expect(chat.owns(windows[1])).toBe(true);
+  windows[1].destroy();
+});
+
+it.each(Object.keys(languages))("reads the packaged account labels from the %s desktop catalog", async language => {
+  const chat = createMobileAccountChatWindow({}, vi.fn(), origin);
+  chat.open({}, language);
+  const win = windows[0];
+  const senderFrame = win.webContents.mainFrame = { url: win.loadURL.mock.calls[0][0] };
+  const [,handle] = win.webContents.ipc.handle.mock.calls[0];
+  const info = handle({ senderFrame }, "info");
+  const { readFileSync } = await import("node:fs");
+  const pack = JSON.parse(readFileSync(new URL(`../src/locales/${language}.json`, import.meta.url), "utf8"));
+  expect(info.language.toLowerCase()).toBe(language);
+  expect(info.labels).toMatchObject({ terms: expect.any(String), confirm: expect.any(String), emailLabel: expect.any(String) });
+  for (const [key, value] of Object.entries(info.labels)) {
+    expect(value).toBe(pack["native.accountChat." + key]);
+    expect(value.trim()).not.toBe("");
+  }
+  win.destroy();
+});
+
+it("shares validated desktop skins with the local account frame only", () => {
+  const chat = createMobileAccountChatWindow({}, vi.fn(), origin);
+  chat.applySkin("lagoon");
+  chat.open({});
+  const win = windows[0];
+  const senderFrame = win.webContents.mainFrame = { url: win.loadURL.mock.calls[0][0] };
+  const [,handle] = win.webContents.ipc.handle.mock.calls[0];
+  const info = handle({ senderFrame }, "info");
+  expect(info.skin).toBe("lagoon");
+  expect(info.styles).toContain(':root[data-skin="lagoon"]');
+  expect(info.styles).toContain("--color-focus:");
+  chat.applySkin("bad-skin");
+  expect(win.webContents.send).not.toHaveBeenCalled();
+  chat.applySkin("graphite");
+  expect(win.webContents.send).toHaveBeenCalledWith("account-update", { skin:"graphite" });
+  win.destroy();
+  chat.applySkin("daylight");
+  expect(win.webContents.send).toHaveBeenCalledOnce();
+  const sso = createMobileAccountChatWindow(env, vi.fn());
+  sso.open({});
+  sso.applySkin("daylight");
+  expect(windows[1].webContents.send).not.toHaveBeenCalled();
+  windows[1].destroy();
+});
+
+it("pins the packaged host, refuses subframes and never supplies desktop credentials", async () => {
+  const fetch = vi.fn();
+  vi.stubGlobal("fetch", fetch);
+  const chat = createMobileAccountChatWindow(env, vi.fn(), "https://mobile.example.test");
+  chat.open(user, "vi");
+  const win = windows[0];
+  const page = win.loadURL.mock.calls[0][0];
+  expect(page).toMatch(/^file:.*mobile-chat\/index\.html$/);
+  const frame = win.webContents.mainFrame = { url:page };
+  const [,handle] = win.webContents.ipc.handle.mock.calls[0];
+  expect(handle({senderFrame:{url:page}}, "info")).toEqual({error:"denied"});
+  expect(handle({senderFrame:frame}, "info")).toMatchObject({language:"vi",host:"mobile.example.test",labels:{send:"Gửi"}});
+  frame.url = origin;
+  expect(handle({senderFrame:frame}, "info")).toEqual({error:"denied"});
+  expect(fetch).not.toHaveBeenCalled();
+  frame.url = page;
+  chat.sync({});
+  expect(win.closed).toBe(true);
+  expect(handle({senderFrame:frame}, "info")).toEqual({error:"denied"});
+});
+const emailOnly = { STARTUPBOT_ACCOUNT_CHAT_ORIGIN: origin, STARTUPBOT_ACCOUNT_CHAT_SIGN_IN: "email" };
+
+it("keeps desktop SSO pinned and requires explicit email mode for a standalone gateway", () => {
+  for (const config of [
+    { STARTUPBOT_ACCOUNT_CHAT_ORIGIN:origin },
+    { ...env, OMB_CONTROL_PLANE_URL:"https://other.example.test" },
+    { ...env, STARTUPBOT_ACCOUNT_CHAT_SIGN_IN:"emali" },
+    { ...emailOnly, STARTUPBOT_ACCOUNT_CHAT_ORIGIN:"http://company.example.test" },
+    { ...emailOnly, STARTUPBOT_ACCOUNT_CHAT_ORIGIN:origin+"/elsewhere" },
+  ]) expect(() => createMobileAccountChatWindow(config,vi.fn())).toThrow();
+});
+
+it("aborts a late native request on desktop account change and closes on reload", async () => {
+  const pending = Promise.withResolvers();
+  const fetch = vi.fn(() => pending.promise);
+  vi.stubGlobal("fetch",fetch);
+  const chat = createMobileAccountChatWindow(emailOnly, vi.fn());
+  chat.open(user, "vi");
+  const win = windows[0];
+  const frame = win.webContents.mainFrame = {url:win.loadURL.mock.calls[0][0]};
+  const [,handle] = win.webContents.ipc.handle.mock.calls[0];
+  const reply = handle({senderFrame:frame}, "code", {email:"alice@example.test"});
+  expect(fetch.mock.calls[0][0]).toBe(origin+"/mobile/code");
+  const init = fetch.mock.calls[0][1];
+  expect(init.headers.authorization).toBeUndefined();
+  expect(init.body).not.toContain("fixture");
+  chat.sync({});
+  expect(init.signal.aborted).toBe(true);
+  pending.resolve(Response.json({ok:true}));
+  expect(await reply).toEqual({error:"expired"});
+  chat.open(user);
+  const next = windows[1];
+  next.webContents.emit("did-finish-load");
+  next.webContents.emit("did-start-navigation");
+  expect(next.closed).toBe(true);
 });

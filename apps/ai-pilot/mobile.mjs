@@ -24,6 +24,7 @@ import { personalUsage } from "./mobile-byok-ledger.mjs";
 import { personalText } from "./mobile-personal-text.mjs";
 import { providerRegistry } from "./mobile-provider-registry.mjs";
 import { mobileOpenRouter } from "./mobile-openrouter.mjs";
+import { shortAnswerFormat } from "./mobile-short-answer.mjs";
 import { mobileTextSkills } from "./mobile-text-skills.mjs";
 import { mobileCatalog, preferredMobileLanguage, renderMobilePage } from "./mobile-catalog.mjs";
 import { mobileHandoff } from "./mobile-handoff.mjs";
@@ -912,6 +913,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
         mobileThread:thread, signal:controller.signal, requireCurrentSession,
         phoneClock: companion ? phoneClock(req.headers) : null,
         onPreparingReleased() { preparingReleased = true; },
+        shortAnswer:skill === "chat" ? shortAnswerFormat(body.prompt) : undefined,
         delta:text => nativeTurn ? nativeTurn.append(text) : frame({ text }),
       };
       const inference = { model:policy.model, messages };

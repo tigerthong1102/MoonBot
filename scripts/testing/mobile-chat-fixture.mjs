@@ -125,12 +125,12 @@ export async function startMobileFixture({ mobileOrigin = "https://mobile.exampl
     const stream = new ReadableStream({
       start(controller) {
         const emit = (payload) => controller.enqueue(encoder.encode("data: " + JSON.stringify({ id, ...payload }) + "\r\n\r\n"));
-        if (!behavior.deferFirstDelta) emit({ choices:[{ delta:{ content:"Xin " } }] });
+        if (!behavior.deferFirstDelta) emit({ choices:[{ delta:{ content:behavior.firstText ?? "Xin " } }] });
         const finish = () => {
           if (cancelled || finished) return;
           finished = true;
           if (!behavior.disconnect) {
-            const choices = [{ delta:{ content:"chào" }, finish_reason:behavior.finish }];
+            const choices = [{ delta:{ content:behavior.lastText ?? "chào" }, finish_reason:behavior.finish }];
             const usage = { cost:0.0001, is_byok:false, prompt_tokens:20, completion_tokens:3, ...behavior.usage };
             if (behavior.usageFrames) {
               emit({choices});

@@ -106,5 +106,14 @@ jobs:
           xcodegen generate
           xcrun simctl bootstatus "$simulator" -b
           xcodebuild test -project StartupBot.xcodeproj -scheme StartupBot COMPILER_INDEX_STORE_ENABLE=NO \
+            -resultBundlePath "$RUNNER_TEMP/StartupBot.xcresult" \
             -destination "platform=iOS Simulator,id=$simulator" -parallel-testing-enabled NO \
             STARTUPBOT_MOBILE_ORIGIN=https://mobile.example.invalid 'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) DEBUG MOBILE_CHAT_FIXTURE' CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=
+      - name: Preserve failed simulator results
+        if: failure() && !cancelled()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: startupbot-simulator-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/StartupBot.xcresult
+          if-no-files-found: warn
+          retention-days: 2

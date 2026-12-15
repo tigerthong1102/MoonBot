@@ -11,13 +11,16 @@ export function widgetKey(env: Env & Config) {
   const key = env.TURNSTILE_SITE_KEY;
   if (!key && !env.TURNSTILE_SECRET && env.STARTUPBOT_REQUIRE_TURNSTILE !== "on") return "";
   if (!key || !/^[\w-]{1,100}$/.test(key) || !env.TURNSTILE_SECRET)
-    throw new HTTPError(503, "verification_unavailable");
+    return null;
   return key;
 }
 
 export async function checkTurnstile(req: Request, env: Env & Config, send: typeof fetch = fetch) {
   const url = new URL(req.url);
-  if (req.method !== "POST" || !protectedPaths.has(url.pathname) || !widgetKey(env)) return;
+  if (req.method !== "POST" || !protectedPaths.has(url.pathname)) return;
+  const key = widgetKey(env);
+  if (key === null) throw new HTTPError(503, "verification_unavailable");
+  if (!key) return;
   const response = req.headers.get("x-startupbot-challenge");
   if (!response || response.length > 2048) throw new HTTPError(403, "verification_required");
   let check;

@@ -1,8 +1,8 @@
 import { accountSession, createAuth } from "../control-plane/src/auth";
 import { handleAccountAuth, checkScheduleProof, issueScheduleProof } from "../control-plane/src/mobile-schedule-authority";
 import { errorResponse, HTTPError, json, withBoundedRequestBody } from "../control-plane/src/http";
-import { handleSecurity } from "./security";
-import { handleExtension } from "./extension";
+import { handleSecurity, isSecurityRoute } from "./security";
+import { handleExtension, isExtensionRoute } from "./extension";
 
 const methods = new Map([
   ["/api/auth/sign-out","POST"], ["/api/auth/revoke-sessions","POST"],
@@ -19,6 +19,9 @@ export default {
       if (url.origin !== env.BETTER_AUTH_URL) return errorResponse(404,"not_found");
       if (input.headers.has("Origin") && input.headers.get("Origin") !== url.origin) return errorResponse(403,"origin_denied");
       if (input.method === "POST" && input.headers.get("sec-fetch-site") === "cross-site") return errorResponse(403,"origin_denied");
+      if (methods.get(url.pathname) !== input.method &&
+          !isSecurityRoute(url.pathname, input.method) && !isExtensionRoute(url.pathname, input.method))
+        return errorResponse(404, "not_found");
       const req = await withBoundedRequestBody(input);
       const auth = createAuth(env,ctx,{authBaseURL:url.origin,allowedOrigins:new Set([url.origin]),emailFrom:env.EMAIL_FROM},crypto.randomUUID(),"StartupBot","vi");
       const extension = await handleExtension(req,env,auth);

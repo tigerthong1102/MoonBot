@@ -55,15 +55,29 @@ export async function passkey(
   if (action === "login-options") {
     return begin(db, await generateAuthenticationOptions({ rpID, userVerification: "required" }), null);
   }
+  // Select the HttpOnly nonce belonging to this challenge. The client data
+  // is only a selector until the WebAuthn verifier checks it below.
+  const responseData = body.response;
+  if (!responseData || typeof responseData !== "object" || Array.isArray(responseData)) return reject();
+  const clientData = responseData.clientDataJSON;
+  if (typeof clientData !== "string" || clientData.length > 8192) return reject();
+  let challenge: unknown;
+  try {
+    challenge = JSON.parse(atob(clientData.replaceAll("-", "+").replaceAll("_", "/"))).challenge;
+  } catch {
+    return reject();
+  }
+  if (typeof challenge !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(challenge)) return reject();
+  const prefix = cookie + "-" + challenge + "=";
   const nonce = request.headers
     .get("cookie")
     ?.split(/;\s*/)
-    .find((s) => s.startsWith(cookie + "="))
-    ?.slice(cookie.length + 1);
+    .find((s) => s.startsWith(prefix))
+    ?.slice(prefix.length);
   if (!nonce || typeof body.id !== "string" || body.id.length > 1400) return reject();
   const state = await db
-    .prepare("DELETE FROM sb_ceremony WHERE nonce=? AND expires>? AND sessionId IS ? RETURNING challenge")
-    .bind(nonce, now, session?.session.id ?? null)
+    .prepare("DELETE FROM sb_ceremony WHERE nonce=? AND challenge=? AND expires>? AND sessionId IS ? RETURNING challenge")
+    .bind(nonce, challenge, now, session?.session.id ?? null)
     .first<{ challenge: string }>();
   if (!state) return reject();
   const expected = {
@@ -130,7 +144,7 @@ async function begin(db: D1Database, options: { challenge: string }, sessionId: 
   return new Response(JSON.stringify(options), {
     headers: {
       ...JSON_HEADERS,
-      "set-cookie": cookie + "=" + nonce + "; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=180",
+      "set-cookie": cookie + "-" + options.challenge + "=" + nonce + "; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=180",
     },
   });
 }

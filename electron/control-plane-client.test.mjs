@@ -463,3 +463,21 @@ describe("control-plane desktop client", () => {
     });
   });
 });
+
+it("reuses the same private poll retry key only for an interrupted exchange", async () => {
+  const keys = [];
+  const client = createControlPlaneClient({
+    baseURL: "https://accounts.example.test",
+    fetchImpl: async (_url, options) => {
+      keys.push(options.headers.get("idempotency-key"));
+      if (keys.length === 1) throw Error("lost response");
+      return jsonResponse({pending:true},{status:202});
+    },
+  });
+  const grant = {email:"me@example.test", code:"123456ABCD", secret:"a".repeat(64)};
+  expect(await client.pollDevice(grant)).toBeNull();
+  expect(keys[0]).toMatch(/^[0-9a-f-]{36}$/);
+  expect(keys[1]).toBe(keys[0]);
+  expect(await client.pollDevice(grant)).toBeNull();
+  expect(keys[2]).not.toBe(keys[0]);
+});

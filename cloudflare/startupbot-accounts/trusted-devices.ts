@@ -15,14 +15,19 @@ export async function trusted(req: Request, env: Env, userId: string, revision: 
 }
 
 export async function remember(req: Request, response: Response, env: Env, userId: string, revision: string) {
-  const value = generateRandomString(40);
-  const hash = await digest(env, "trusted", userId, revision, value);
-  const agent = req.headers.get("user-agent")?.slice(0, 256) ?? "";
-  await env.DB.prepare(`INSERT INTO sb_trusted_device (id,userId,digest,userAgent,expiresAt)
-    SELECT ?,userId,?,?,? FROM sb_security WHERE userId=? AND revision=? AND totp IS NULL`)
-    .bind(crypto.randomUUID(), hash, agent, Date.now() + trustSeconds * 1000, userId, revision).run();
-  response.headers.append("set-cookie",
-    `${trustedCookie}=${value}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=${trustSeconds}`);
+  try {
+    const value = generateRandomString(40);
+    const hash = await digest(env, "trusted", userId, revision, value);
+    const agent = req.headers.get("user-agent")?.slice(0, 256) ?? "";
+    const stored = await env.DB.prepare(`INSERT INTO sb_trusted_device (id,userId,digest,userAgent,expiresAt)
+      SELECT ?,userId,?,?,? FROM sb_security WHERE userId=? AND revision=? AND totp IS NULL`)
+      .bind(crypto.randomUUID(), hash, agent, Date.now() + trustSeconds * 1000, userId, revision).run();
+    if (!stored.meta.changes) return response;
+    response.headers.append("set-cookie",
+      `${trustedCookie}=${value}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=${trustSeconds}`);
+  } catch {
+    // Authentication already committed. Without a trust cookie the next login needs a code.
+  }
   return response;
 }
 

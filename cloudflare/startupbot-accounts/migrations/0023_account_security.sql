@@ -67,3 +67,8 @@ CREATE TRIGGER sb_mfa_reauthenticate AFTER INSERT ON sb_require_mfa BEGIN
   DELETE FROM sb_trusted_device WHERE userId=NEW.userId;
   DELETE FROM mobile_schedule_sessions WHERE owner=NEW.userId;
 END;
+
+-- A failed compare-and-swap must abort the entire D1 batch, including any code consumption.
+CREATE TABLE sb_auth_guard (
+  affected INTEGER NOT NULL CONSTRAINT sb_expected_single_write CHECK (affected = 1)
+);

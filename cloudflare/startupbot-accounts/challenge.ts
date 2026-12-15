@@ -4,7 +4,7 @@ import { constantTimeEqual, digest, generateRandomString } from "../control-plan
 
 const minute = 60_000;
 type Purpose = "signup" | "reset" | "email-otp" | "totp";
-interface Challenge {
+export interface Challenge {
   subject: string;
   challengeId: string;
   purpose: Purpose;
@@ -41,9 +41,9 @@ export async function challenge(env: Env, ctx: ExecutionContext, purpose: Purpos
     await limit(env, "send", email, 1);
     await limit(env, "mail", email, 3, 15 * minute);
   }
-  const subject = await digest(env, purpose, email);
   const challengeId = generateRandomString(40);
   const id = await digest(env, "challenge", challengeId);
+  const subject = purpose === "signup" || purpose === "reset" ? await digest(env, purpose, email) : id;
   const otp = mail ? generateRandomString(8, "0-9") : "";
   const hash = mail ? await digest(env, "otp", subject, id, otp) : null;
   // Even ineligible addresses take the same path, with an unusable challenge.
@@ -79,15 +79,35 @@ export async function attempt(env: Env, input: { purpose: "signup" | "reset"; em
     WHERE ${byId ? "challengeId" : "subject"}=? AND expires>? AND attempts<5 RETURNING *`)
     .bind(key, Date.now()).first<Challenge>();
   if (!row || (byId && row.purpose !== "email-otp" && row.purpose !== "totp")) invalid();
-  if (row.digest) {
+  if (row.purpose !== "totp") {
     const hash = await digest(env, "otp", row.subject, row.challengeId, code);
-    if (!constantTimeEqual(hash, row.digest)) invalid();
+    if (!row.digest || !constantTimeEqual(hash, row.digest)) invalid();
   }
   return row;
 }
 
-export async function consume(env: Env, row: Challenge) {
-  const result = await env.DB.prepare("DELETE FROM sb_challenge WHERE challengeId=? AND expires>?")
-    .bind(row.challengeId, Date.now()).run();
-  if (!result.meta.changes) invalid();
+// The initial reservation bounds parallel guesses. A verified OTP must survive a failed final write,
+// even when four incorrect attempts preceded it. Only the transactional DELETE spends the code.
+export async function releaseValidAttempt(env: Env, row: Challenge) {
+  await env.DB.prepare("UPDATE sb_challenge SET attempts=attempts-1 WHERE challengeId=? AND attempts>0")
+    .bind(row.challengeId).run();
+}
+
+export function consume(env: Env, row: Challenge) {
+  return env.DB.prepare("DELETE FROM sb_challenge WHERE challengeId=? AND expires>?")
+    .bind(row.challengeId, Date.now());
+}
+
+// D1 batch only rolls back on SQL errors. A losing guard must fail inside the transaction.
+export async function commit(env: Env, required: D1PreparedStatement[], cleanup: D1PreparedStatement[] = []) {
+  const statements = required.flatMap(write => [
+    write,
+    env.DB.prepare("INSERT INTO sb_auth_guard SELECT changes() WHERE changes() <> 1"),
+  ]);
+  try {
+    await env.DB.batch([...statements, ...cleanup]);
+  } catch (error) {
+    if (error instanceof Error && error.message.includes("sb_expected_single_write")) invalid();
+    throw error;
+  }
 }

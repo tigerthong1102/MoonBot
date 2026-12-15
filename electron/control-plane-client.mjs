@@ -232,9 +232,10 @@ export function createControlPlaneClient({
 
   const request = async (
     path,
-    { method = "GET", token, body, allowEmpty = false, deadlineMs = timeoutMs } = {},
+    { method = "GET", token, body, idempotencyKey, allowEmpty = false, deadlineMs = timeoutMs } = {},
   ) => {
     const headers = new Headers({ accept: "application/json" });
+    if (idempotencyKey) headers.set("idempotency-key", idempotencyKey);
     if (token) headers.set("authorization", `Bearer ${token}`);
     // Node's fetch sends `Sec-Fetch-Mode: cors`, which Better Auth 1.7 treats as a browser request needing a trusted Origin.
     // Send the validated origin to Better Auth routes only, rather than weakening the server's CSRF checks.
@@ -337,8 +338,13 @@ export function createControlPlaneClient({
     async pollDevice({ email: rawEmail, code, secret }) {
       const email = normalizeAccountEmail(rawEmail);
       if (!email || !validDeviceGrant({ code, secret })) throw new ControlPlaneError("invalid_request");
-      const { response } = await request("/v1/device/poll", {
-        method: "POST", body: { code, secret }, allowEmpty: true,
+      const idempotencyKey = crypto.randomUUID();
+      const poll = () => request("/v1/device/poll", {
+        method: "POST", body: { code, secret }, allowEmpty: true, idempotencyKey,
+      });
+      const { response } = await poll().catch(error => {
+        if (error.code !== "network_unavailable") throw error;
+        return poll();
       });
       if (response.status === 202) return null;
       const accountToken = boundedSecret(response.headers.get("set-auth-token"));

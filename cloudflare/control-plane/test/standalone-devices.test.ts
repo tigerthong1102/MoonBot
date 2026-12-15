@@ -83,14 +83,26 @@ it("binds passkey options to the browser and consumes even failed challenges", a
   const { jar } = await fixture();
   const res = await call("/v1/passkey/register-options", {}, jar);
   expect(res.status).toBe(200);
-  expect(await res.json()).toMatchObject({
+  const first = await res.json<{ challenge: string }>();
+  expect(first).toMatchObject({
     rp: { id: new URL(origin).hostname },
     authenticatorSelection: { residentKey: "required", userVerification: "required" },
   });
   const count = () => env.DB.prepare("SELECT count(*) n FROM sb_ceremony WHERE sessionId IS NOT NULL").first("n");
-  expect((await call("/v1/passkey/register", { id: "invalid" }, jar)).status).toBe(400);
+  const invalid = (challenge: string) => ({
+    id: "invalid", response: { clientDataJSON: Buffer.from(JSON.stringify({challenge})).toString("base64url") },
+  });
+  expect((await call("/v1/passkey/register", invalid(first.challenge), jar)).status).toBe(400);
   expect(await count()).toBe(1);
-  expect((await call("/v1/passkey/register", { id: "invalid" }, jar + "; " + cookie(res))).status).toBe(400);
+  const other = await call("/v1/passkey/register-options", {}, jar);
+  const second = await other.json<{ challenge: string }>();
+  const cookies = [jar, cookie(other), cookie(res)].join("; ");
+  expect(await count()).toBe(2);
+  expect((await call("/v1/passkey/register", invalid(first.challenge), cookies)).status).toBe(400);
+  expect(await count()).toBe(1);
+  expect((await call("/v1/passkey/register", invalid(first.challenge), cookies)).status).toBe(400);
+  expect(await count()).toBe(1);
+  expect((await call("/v1/passkey/register", invalid(second.challenge), cookies)).status).toBe(400);
   expect(await count()).toBe(0);
 });
 
@@ -184,7 +196,12 @@ it("keeps mandatory verification closed if deployment loses the widget configura
   for (const bindings of [{}, { TURNSTILE_SITE_KEY: "site" }, { TURNSTILE_SECRET: "secret" }]) {
     const settings = { ...env, STARTUPBOT_REQUIRE_TURNSTILE: "on", ...bindings };
     const page = await worker.fetch(new Request(origin + "/account"), settings, createExecutionContext());
-    expect(page.status).toBe(503);
+    expect(page.status).toBe(200);
+    expect(await page.text()).toContain('data-verification-unavailable="true"');
+    const options = new Request(origin + "/v1/passkey/login-options", {
+      method: "POST", headers: { origin, "content-type": "application/json" }, body: "{}",
+    });
+    expect((await worker.fetch(options, settings, createExecutionContext())).status).toBe(200);
     for (const path of ["email-otp/send-verification-otp", "email-otp/request-password-reset", "sign-in/email"]) {
       const req = new Request(origin + "/api/auth/" + path, { method: "POST" });
       expect((await worker.fetch(req, settings, createExecutionContext())).status).toBe(503);
@@ -282,4 +299,40 @@ it("keeps the verified identity stable from first browser enrollment through app
   const login = await web("/api/auth/sign-in/email", { email, password }, remembered);
   expect(await login.json()).toMatchObject({ user: { id: identity.user.id, email } });
   expect(inbox).toHaveLength(1);
+});
+
+it("rejects retired routes before buffering and limits polls at the edge", async () => {
+  const large = { data: "x".repeat(20000) };
+  expect((await call("/api/auth/retired", large)).status).toBe(404);
+  expect((await call("/v1/device/start", large)).status).toBe(413);
+  const req = new Request(origin + "/v1/device/poll", {
+    method: "POST", headers: { "cf-connecting-ip": "192.0.2.2", "content-type": "application/json" }, body: "{}",
+  });
+  const seen: string[] = [];
+  const settings = { ...env, DEVICE_POLL_LIMITER: { async limit({key}: {key:string}) {
+    seen.push(key);
+    return {success:false};
+  } } };
+  expect((await worker.fetch(req, settings, createExecutionContext())).status).toBe(429);
+  expect(seen).toEqual(["192.0.2.2"]);
+});
+
+it("only retries the original exchange with both secrets while the same delegated session is active", async () => {
+  const { jar } = await fixture();
+  const attempt = await (await call("/v1/device/start", { email })).json<{code:string;secret:string}>();
+  expect((await call("/v1/device/approve", {code:attempt.code}, jar)).status).toBe(200);
+  const key = crypto.randomUUID();
+  const poll = (id = key) => call("/v1/device/poll", attempt, "", {"idempotency-key": id});
+  const first = await poll();
+  expect(first.status).toBe(200);
+  expect((await call("/v1/device/poll", attempt)).status).toBe(410);
+  expect((await poll(crypto.randomUUID())).status).toBe(410);
+  const retry = await poll();
+  expect(retry.status).toBe(200);
+  expect(retry.headers.get("set-auth-token")).toBe(first.headers.get("set-auth-token"));
+  const { sessions } = await (await call("/v1/sessions", undefined, jar)).json<{sessions:{id:string;current:boolean}[]}>();
+  expect(sessions).toHaveLength(2);
+  const id = sessions.find(s=>!s.current)!.id;
+  expect((await call("/v1/sessions",{id},jar)).status).toBe(200);
+  expect((await poll()).status).toBe(410);
 });

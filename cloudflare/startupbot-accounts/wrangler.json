@@ -15,6 +15,9 @@
       "database_id": "19a2f59d-17db-4a92-9c8f-d163f0fe3509"
     }
   ],
+  "ratelimits": [
+    { "name": "DEVICE_POLL_LIMITER", "namespace_id": "8261715", "simple": { "limit": 120, "period": 60 } }
+  ],
   "send_email": [
     {
       "name": "EMAIL"

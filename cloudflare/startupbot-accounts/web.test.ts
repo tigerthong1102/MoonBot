@@ -69,8 +69,9 @@ async function fixture(
   handler: (
     path: string,
     body: Record<string, string>,
-  ) => { status?: number; data: unknown },
+  ) => { status?: number; data: unknown } | Promise<{ status?: number; data: unknown }>,
   fragment = "",
+  options: { verificationUnavailable?: boolean; savedDevice?: string } = {},
 ) {
   const window = new Window({
     url: "https://accounts.example/account" + fragment,
@@ -84,13 +85,14 @@ async function fixture(
     const body = options?.body ? JSON.parse(String(options.body)) : {};
     assert.equal(new Headers(options?.headers).get("X-StartupBot-Web"), "1");
     calls.push({ path: url, body });
-    const result = handler(url, body);
+    const result = await handler(url, body);
     return new window.Response(JSON.stringify(result.data), {
       status: result.status ?? 200,
       headers: { "content-type": "application/json" },
     });
   }) as typeof window.fetch;
-  const html = await accountPage().text();
+  const html = await accountPage("", options.verificationUnavailable).text();
+  if (options.savedDevice) window.sessionStorage.setItem("startupbot.pending-device", options.savedDevice);
   const script = html.match(/<script[^>]*>([\s\S]*?)<\/script>/)![1];
   window.document.write(html.replace(/<script[^>]*>[\s\S]*?<\/script>/, ""));
   window.eval(script);
@@ -260,4 +262,88 @@ test("new password guidance rejects repeated and email-local passwords", async (
   assert.equal(input.validity.customError, false);
   assert.equal(meter.getAttribute("value"), "2");
   await f.close();
+});
+
+test("pending device approval survives reload and clears on expiration", async () => {
+  const handler = (path: string) => {
+    if (path === "/api/auth/get-session") return { data: { user: { email: "test@example.com" } } };
+    if (path === "/api/auth/security") return { data: { hasPassword: true } };
+    if (path === "/v1/device/approve") return { status: 410, data: { error: "expired" } };
+    return { data: {} };
+  };
+  const first = await fixture(handler, "#code=ABCDEF1234");
+  const savedDevice = first.window.sessionStorage.getItem("startupbot.pending-device")!;
+  assert.ok(savedDevice);
+  assert.equal(first.window.location.hash, "");
+  await first.close();
+  const reloaded = await fixture(handler, "", { savedDevice });
+  assert.ok(reloaded.window.document.body.textContent.includes("Confirm device code"));
+  await reloaded.submit({ match: "ABCDEF1234" });
+  assert.ok(reloaded.window.document.body.textContent.includes("start a new device request"));
+  assert.equal(reloaded.window.sessionStorage.getItem("startupbot.pending-device"), null);
+  assert.ok(!reloaded.window.document.querySelector("form"));
+  await reloaded.close();
+  const expired = await fixture(handler, "", { savedDevice: JSON.stringify({ code: "ABCDEF1234", expires: 1 }) });
+  assert.equal(expired.window.sessionStorage.getItem("startupbot.pending-device"), null);
+  assert.ok(expired.window.document.body.textContent.includes("Device request expired"));
+  await expired.close();
+});
+
+test("late sign-in responses cannot replace the recovery page", async () => {
+  let resolveLogin!: (value: { data: unknown }) => void;
+  const pending = new Promise<{ data: unknown }>(resolve => { resolveLogin = resolve; });
+  const f = await fixture(path => path === "/api/auth/sign-in/email" ? pending :
+    { data: path === "/api/auth/get-session" ? null : {} });
+  const form = f.window.document.querySelector("form")!;
+  form.dispatchEvent(new f.window.Event("submit", { bubbles: true, cancelable: true }));
+  const forgot = [...f.window.document.querySelectorAll("button")].find(b => b.textContent === "Forgot password?")!;
+  forgot.click();
+  resolveLogin({ data: { challenge: "email-otp", challengeId: "old" } });
+  await f.window.happyDOM.waitUntilComplete();
+  assert.ok(f.window.document.body.textContent.includes("Reset password"));
+  assert.ok(!f.window.document.body.textContent.includes("Verify this device"));
+  await f.close();
+});
+
+test("language changes restore fields to their original authenticator form", async () => {
+  const f = await fixture(path => ({ data: path === "/api/auth/get-session"
+    ? { user: { email: "test@example.com" } } : { hasPassword: true, twoFactorEnabled: true } }));
+  await f.click("Authenticator");
+  const forms = [...f.window.document.querySelectorAll("form")];
+  assert.equal(forms.length, 2);
+  const password = forms[1].querySelector('input[name="password"]');
+  const code = forms[1].querySelector('input[name="code"]');
+  assert.ok(password instanceof f.window.HTMLInputElement);
+  assert.ok(code instanceof f.window.HTMLInputElement);
+  password.value = "second form password";
+  code.value = "123456";
+  await f.click("Tiếng Việt");
+  const restored = [...f.window.document.querySelectorAll("form")];
+  const value = (form: typeof restored[number], name: string) => {
+    const input = form.querySelector(`input[name="${name}"]`);
+    assert.ok(input instanceof f.window.HTMLInputElement);
+    return input.value;
+  };
+  assert.equal(value(restored[0], "password"), "");
+  assert.equal(value(restored[1], "password"), "second form password");
+  assert.equal(value(restored[1], "code"), "123456");
+  await f.close();
+});
+
+test("missing verification settings leave passkeys and existing sessions accessible", async () => {
+  const f = await fixture(path => ({ data: path === "/api/auth/get-session" ? null : {} }), "", { verificationUnavailable: true });
+  const submit = f.window.document.querySelector('button[type="submit"]');
+  assert.ok(submit instanceof f.window.HTMLButtonElement && submit.disabled);
+  assert.ok(f.window.document.body.textContent.includes("temporarily unavailable"));
+  const passkey = [...f.window.document.querySelectorAll("button")].find(b => b.textContent === "Sign in with a passkey");
+  assert.ok(passkey && !passkey.disabled);
+  await f.click("Forgot password?");
+  assert.ok(!f.calls.some(c => c.path === "/api/auth/email-otp/request-password-reset"));
+  await f.close();
+  const signed = await fixture(path => ({ data: path === "/api/auth/get-session"
+    ? { user: { email: "test@example.com" } } : path === "/v1/sessions"
+      ? { sessions: [{ id: "one", current: true }] } : { hasPassword: true } }), "", { verificationUnavailable: true });
+  await signed.click("Sessions");
+  assert.ok(signed.window.document.body.textContent.includes("This session"));
+  await signed.close();
 });

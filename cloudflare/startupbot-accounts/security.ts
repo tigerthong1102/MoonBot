@@ -3,7 +3,7 @@ import { HTTPError, json, readBoundedJSON } from "../control-plane/src/http";
 import {
   constantTimeEqual, digest, enrollment, hashPassword, matchingCounter, recoveryCodes, verifyPassword, z,
 } from "../control-plane/src/standalone-crypto";
-import { attempt, challenge, cleanup, consume, invalid, limit } from "./challenge";
+import { type Challenge, attempt, challenge, cleanup, commit, consume, invalid, limit, releaseValidAttempt } from "./challenge";
 import { issueSession } from "./session";
 import { trusted, remember, trustedDevices } from "./trusted-devices";
 import { type AccountEnv, checkBreach, validatePassword } from "./password";
@@ -14,6 +14,12 @@ const paths = new Set([
   "email-otp/request-password-reset", "email-otp/reset-password", "set-password", "change-password",
   "two-factor/enable", "two-factor/verify-totp", "two-factor/disable", "two-factor/generate-backup-codes",
 ]);
+export function isSecurityRoute(path: string, method: string): boolean {
+  if (path === "/api/auth/trusted-devices") return method === "GET" || method === "POST";
+  if (path === "/api/auth/security") return method === "GET";
+  return method === "POST" && path.startsWith("/api/auth/") && paths.has(path.slice("/api/auth/".length));
+}
+
 const requestSchema = z.object({
   email: z.string().trim().toLowerCase().max(254).pipe(z.email()).optional(),
   name: z.string().trim().max(128).optional(),
@@ -99,50 +105,44 @@ async function passwordMatches(env: Env, email: string, account: Security | null
   return account;
 }
 
-async function factor(env: Env, account: Security, code?: string) {
+async function prepareFactor(env: Env, account: Security, code?: string) {
   const { userId, revision, totp, backups } = account;
   if (!totp || !code) invalid();
   await limit(env, "factor", userId, 10, 5 * 60_000);
   if (/^\d{6}$/.test(code)) {
     const counter = await matchingCounter(env, userId, totp, code);
-    const result = await env.DB.prepare(`UPDATE sb_security SET lastCounter=?
-      WHERE userId=? AND revision=? AND lastCounter<?`).bind(counter, userId, revision, counter).run();
-    if (!result.meta.changes) invalid();
-    return;
+    if (counter < 0) invalid();
+    return env.DB.prepare(`UPDATE sb_security SET lastCounter=?
+      WHERE userId=? AND revision=? AND lastCounter<?`).bind(counter, userId, revision, counter);
   }
   if (!backups) invalid();
   const hashes: string[] = JSON.parse(backups);
   const candidate = await digest(env, "backup", userId, code);
   const rest = hashes.filter(hash => !constantTimeEqual(hash, candidate));
   if (rest.length === hashes.length) invalid();
-  const result = await env.DB.prepare(`UPDATE sb_security SET backups=?
-    WHERE userId=? AND revision=? AND backups=?`).bind(JSON.stringify(rest), userId, revision, backups).run();
-  if (!result.meta.changes) invalid();
+  return env.DB.prepare(`UPDATE sb_security SET backups=?
+    WHERE userId=? AND revision=? AND backups=?`).bind(JSON.stringify(rest), userId, revision, backups);
 }
 
-// Each cleanup runs in the same D1 transaction and only if the guarded write won.
-async function rotate(env: Env, userId: string, revision: string, write: D1PreparedStatement,
-  keepSession = "", recovery = false) {
-  const guard = " AND EXISTS (SELECT 1 FROM sb_security WHERE userId=? AND revision=?)";
-  const remove = (sql: string, ...args: string[]) => env.DB.prepare(sql + guard).bind(...args, userId, revision);
-  const [change] = await env.DB.batch([
-    write,
-    remove("DELETE FROM session WHERE userId=? AND id<>?", userId, keepSession),
-    remove("DELETE FROM mobile_schedule_sessions WHERE owner=?", userId),
-    remove("DELETE FROM sb_device WHERE approvedBy=?", userId),
-    remove("DELETE FROM sb_trusted_device WHERE userId=?", userId),
-    remove("DELETE FROM sb_password_failure WHERE userId=?", userId),
-    ...(recovery ? [remove("DELETE FROM sb_passkey WHERE userId=?", userId)] : []),
+async function rotate(env: Env, userId: string, writes: D1PreparedStatement[],
+  options: { replacement?: { previous: string; next: string }; recovery?: boolean } = {}) {
+  const { replacement, recovery } = options;
+  await commit(env, writes, [
+    ...(replacement ? [env.DB.prepare(`INSERT INTO sb_auth_guard SELECT 0
+      WHERE (SELECT count(*) FROM session WHERE userId=? AND id IN (?,?)) <> 2`)
+      .bind(userId, replacement.previous, replacement.next)] : []),
+    env.DB.prepare("DELETE FROM session WHERE userId=? AND id<>?").bind(userId, replacement?.next ?? ""),
+    env.DB.prepare("DELETE FROM mobile_schedule_sessions WHERE owner=?").bind(userId),
+    env.DB.prepare("DELETE FROM sb_device WHERE approvedBy=?").bind(userId),
+    env.DB.prepare("DELETE FROM sb_trusted_device WHERE userId=?").bind(userId),
+    env.DB.prepare("DELETE FROM sb_password_failure WHERE userId=?").bind(userId),
+    ...(recovery ? [env.DB.prepare("DELETE FROM sb_passkey WHERE userId=?").bind(userId)] : []),
   ]);
-  if (!change.meta.changes) invalid();
 }
 
-async function enrollPassword(env: Env, userId: string, password: string) {
-  const revision = crypto.randomUUID();
-  const write = env.DB.prepare("INSERT OR IGNORE INTO sb_security (userId,password,revision) VALUES (?,?,?)")
-    .bind(userId, await hashPassword(password), revision);
-  await rotate(env, userId, revision, write);
-  return revision;
+function credentials(env: Env, userId: string, hash: string, revision: string) {
+  return env.DB.prepare("INSERT OR IGNORE INTO sb_security (userId,password,revision) VALUES (?,?,?)")
+    .bind(userId, hash, revision);
 }
 
 async function signup(req: Request, env: AccountEnv, auth: ControlPlaneAuth, body: Body) {
@@ -155,34 +155,34 @@ async function signup(req: Request, env: AccountEnv, auth: ControlPlaneAuth, bod
   const { internalAdapter } = await auth.$context;
   const existing = await internalAdapter.findUserByEmail(email);
   if (!existing && !password && env.STARTUPBOT_REQUIRE_PASSWORD === "on") throw new HTTPError(400, "password_required");
-  await consume(env, row);
-  if (!existing && password) {
-    // Never leave a new OTP-only account behind if password enrollment fails.
-    const userId = crypto.randomUUID();
-    const revision = crypto.randomUUID();
+  if (existing && !existing.user.emailVerified) invalid();
+  const userId = existing?.user.id ?? crypto.randomUUID();
+  await releaseValidAttempt(env, row);
+  const hash = password ? await hashPassword(password) : null;
+  const revision = hash ? crypto.randomUUID() : null;
+  const writes = [consume(env, row)];
+  if (!existing) {
     const now = new Date().toISOString();
-    await env.DB.batch([
-      env.DB.prepare('INSERT INTO "user" (id,name,email,emailVerified,createdAt,updatedAt) VALUES (?,?,?,1,?,?)')
-        .bind(userId, body.name ?? "", email, now, now),
-      env.DB.prepare("INSERT INTO sb_security (userId,password,revision) VALUES (?,?,?)")
-        .bind(userId, await hashPassword(password), revision),
-    ]);
-    return login(req, env, auth, userId, revision, true);
+    writes.push(env.DB.prepare('INSERT OR IGNORE INTO "user" (id,name,email,emailVerified,createdAt,updatedAt) VALUES (?,?,?,1,?,?)')
+      .bind(userId, body.name ?? "", email, now, now));
   }
-  const user = existing?.user ?? await internalAdapter.createUser({
-    email, emailVerified: true, name: body.name ?? "", image: null,
-  }, { method: "email-otp" });
-  if (!user.emailVerified) invalid();
-  const revision = password ? await enrollPassword(env, user.id, password) : null;
-  return login(req, env, auth, user.id, revision, true);
+  if (hash && revision) writes.push(credentials(env, userId, hash, revision));
+  if (existing && revision) await rotate(env, userId, writes);
+  else await commit(env, writes);
+  return login(req, env, auth, userId, revision, true);
 }
 
-async function reset(req: Request, env: Env, account: Security, password: string, recovery: boolean) {
+async function reset(req: Request, env: Env, account: Security, password: string, code?: string,
+  recovery?: Challenge) {
   const revision = crypto.randomUUID();
-  const write = env.DB.prepare(`UPDATE sb_security SET password=?, revision=?,
+  const writes = account.totp ? [await prepareFactor(env, account, code)] : [];
+  if (recovery) await releaseValidAttempt(env, recovery);
+  const hash = await hashPassword(password);
+  if (recovery) writes.push(consume(env, recovery));
+  writes.push(env.DB.prepare(`UPDATE sb_security SET password=?, revision=?,
     pendingTotp=NULL, pendingBackups=NULL, pendingSession=NULL, pendingExpiry=NULL
-    WHERE userId=? AND revision=?`).bind(await hashPassword(password), revision, account.userId, account.revision);
-  await rotate(env, account.userId, revision, write, "", recovery);
+    WHERE userId=? AND revision=?`).bind(hash, revision, account.userId, account.revision));
+  await rotate(env, account.userId, writes, { recovery: !!recovery });
   const response = json({ success: true });
   return account.totp ? response : remember(req, response, env, account.userId, revision);
 }
@@ -197,7 +197,8 @@ async function settings(req: Request, env: Env, auth: ControlPlaneAuth, path: st
     if (account || !body.newPassword) badRequest();
     validatePassword(body.newPassword, email);
     await checkBreach(env, body.newPassword);
-    const revision = await enrollPassword(env, userId, body.newPassword);
+    const revision = crypto.randomUUID();
+    await rotate(env, userId, [credentials(env, userId, await hashPassword(body.newPassword), revision)]);
     return login(req, env, auth, userId, revision, true);
   }
   if (!account) invalid();
@@ -208,8 +209,7 @@ async function settings(req: Request, env: Env, auth: ControlPlaneAuth, path: st
     if (!body.newPassword) badRequest();
     validatePassword(body.newPassword, email);
     await checkBreach(env, body.newPassword);
-    if (account.totp) await factor(env, account, body.code);
-    return reset(req, env, account, body.newPassword, false);
+    return reset(req, env, account, body.newPassword, body.code);
   }
   if (path === "two-factor/enable") {
     if (account.totp) badRequest();
@@ -221,6 +221,13 @@ async function settings(req: Request, env: Env, auth: ControlPlaneAuth, path: st
     return json({ totpURI, backupCodes });
   }
   const revision = crypto.randomUUID();
+  // Persistent schedule proofs bind to the session ID. Reusing it would revive old proofs on regrant.
+  function replaceSession(writes: D1PreparedStatement[], result: Record<string, unknown>) {
+    return issueSession(req, auth, userId, result, async next => {
+      await rotate(env, userId, writes, { replacement: { previous: sessionId, next } });
+      return true;
+    });
+  }
   if (path === "two-factor/verify-totp") {
     if (!account.pendingTotp || account.pendingSession !== sessionId || !account.pendingExpiry ||
         account.pendingExpiry <= Date.now() || !body.code) invalid();
@@ -231,41 +238,38 @@ async function settings(req: Request, env: Env, auth: ControlPlaneAuth, path: st
       pendingTotp=NULL,pendingBackups=NULL,pendingSession=NULL,pendingExpiry=NULL,revision=?,lastCounter=?
       WHERE userId=? AND revision=? AND pendingTotp=? AND pendingExpiry>?`)
       .bind(revision, counter, userId, account.revision, account.pendingTotp, Date.now());
-    await rotate(env, userId, revision, write, sessionId);
-    return json({ success: true });
+    return replaceSession([write], { success: true });
   }
   if (path === "two-factor/disable" && account.required) throw new HTTPError(403, "mfa_required");
-  await factor(env, account, body.code);
+  const factor = await prepareFactor(env, account, body.code);
   if (path === "two-factor/generate-backup-codes") {
     const { backupCodes, backups } = await recoveryCodes(env, userId);
     const write = env.DB.prepare("UPDATE sb_security SET backups=?,revision=? WHERE userId=? AND revision=?")
       .bind(backups, revision, userId, account.revision);
-    await rotate(env, userId, revision, write, sessionId);
-    return json({ backupCodes });
+    return replaceSession([factor, write], { backupCodes });
   }
   if (path !== "two-factor/disable") badRequest();
   const write = env.DB.prepare(`UPDATE sb_security SET totp=NULL,backups=NULL,lastCounter=-1,revision=?
     WHERE userId=? AND revision=?`).bind(revision, userId, account.revision);
-  await rotate(env, userId, revision, write, sessionId);
-  return remember(req, json({ success: true }), env, userId, revision);
+  const response = await replaceSession([factor, write], { success: true });
+  return remember(req, response, env, userId, revision);
 }
 
 export async function handleSecurity(req: Request, env: Env, auth: ControlPlaneAuth, ctx: ExecutionContext) {
   const pathname = new URL(req.url).pathname;
-  if (!pathname.startsWith("/api/auth/")) return null;
+  if (!isSecurityRoute(pathname, req.method)) return null;
   const path = pathname.slice("/api/auth/".length);
-  if (path === "trusted-devices" && (req.method === "GET" || req.method === "POST")) {
+  if (path === "trusted-devices") {
     const session = await requireSecureSession(req, env, auth);
     if (!session) throw new HTTPError(403, "reauthenticate");
     return trustedDevices(req, env, session.user.id);
   }
-  if (path === "security" && req.method === "GET") {
+  if (path === "security") {
     const session = await current(req, auth);
     if (!session) throw new HTTPError(401, "unauthorized");
     const account = await security(env, session.user.email);
     return json({ hasPassword: !!account, twoFactorEnabled: !!account?.totp, twoFactorRequired: !!account?.required });
   }
-  if (req.method !== "POST" || !paths.has(path)) return null;
   const result = requestSchema.safeParse(await readBoundedJSON(req));
   if (!result.success) badRequest();
   const body = result.data;
@@ -296,8 +300,8 @@ export async function handleSecurity(req: Request, env: Env, auth: ControlPlaneA
       const row = await attempt(env, { challengeId }, code);
       const account = await security(env, row.email);
       if (!account || row.revision !== account.revision || !!account.totp !== (row.purpose === "totp")) invalid();
-      if (account.totp) await factor(env, account, code);
-      await consume(env, row);
+      const checks = account.totp ? [await prepareFactor(env, account, code)] : [];
+      await commit(env, [...checks, consume(env, row)]);
       return login(req, env, auth, account.userId, account.revision, !account.totp);
     }
     case "email-otp/reset-password": {
@@ -307,9 +311,7 @@ export async function handleSecurity(req: Request, env: Env, auth: ControlPlaneA
       const account = await security(env, email);
       if (!account || row.revision !== account.revision) invalid();
       await checkBreach(env, password);
-      if (account.totp) await factor(env, account, code);
-      await consume(env, row);
-      return reset(req, env, account, password, true);
+      return reset(req, env, account, password, code, row);
     }
     default:
       return settings(req, env, auth, path, body);

@@ -4,6 +4,7 @@ CREATE TABLE sb_device (
   email TEXT NOT NULL,
   expires INTEGER NOT NULL,
   approvedBy TEXT REFERENCES user(id) ON DELETE CASCADE,
+  completedSession TEXT REFERENCES session(id) ON DELETE CASCADE,
   approvedSession TEXT REFERENCES session(id) ON DELETE CASCADE
 );
 CREATE INDEX sb_device_expires ON sb_device(expires);

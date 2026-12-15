@@ -9,7 +9,7 @@ export async function issueSession(
   extra: Record<string, unknown> = {},
   authorize?: (sessionId: string) => Promise<boolean>,
 ) {
-  const { internalAdapter, authCookies, secret } = await auth.$context;
+  const { internalAdapter } = await auth.$context;
   const user = await internalAdapter.findUserById(userId);
   if (!user?.emailVerified) throw new HTTPError(401, "unauthorized");
   const session = await internalAdapter.createSession(userId, false, {
@@ -18,19 +18,26 @@ export async function issueSession(
   });
   try {
     if (authorize && !(await authorize(session.id))) throw new HTTPError(403, "authorization_expired");
-    const { name, attributes } = authCookies.sessionToken;
-    const cookie = await serializeSignedCookie(name, session.token, secret, attributes);
-    const signed = cookie.slice(name.length + 1).split(";")[0];
-    if (request.headers.get("x-startupbot-web") === "1") {
-      return new Response(JSON.stringify({ ...extra, user }), {
-        headers: { ...JSON_HEADERS, "set-cookie": cookie },
-      });
-    }
-    return new Response(JSON.stringify({ ...extra, user, token: session.token }), {
-      headers: { ...JSON_HEADERS, "set-cookie": cookie, "set-auth-token": signed },
-    });
+    return await sessionResponse(request, auth, user, session.token, extra);
   } catch (error) {
     await internalAdapter.deleteSession(session.token);
     throw error;
   }
+}
+
+export async function sessionResponse(
+  request: Request, auth: ControlPlaneAuth, user: object, token: string, extra: Record<string, unknown> = {},
+) {
+  const { authCookies, secret } = await auth.$context;
+  const { name, attributes } = authCookies.sessionToken;
+  const cookie = await serializeSignedCookie(name, token, secret, attributes);
+  const signed = cookie.slice(name.length + 1).split(";")[0];
+  if (request.headers.get("x-startupbot-web") === "1") {
+    return new Response(JSON.stringify({ ...extra, user }), {
+      headers: { ...JSON_HEADERS, "set-cookie": cookie },
+    });
+  }
+  return new Response(JSON.stringify({ ...extra, user, token }), {
+    headers: { ...JSON_HEADERS, "set-cookie": cookie, "set-auth-token": signed },
+  });
 }

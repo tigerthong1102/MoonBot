@@ -24,7 +24,7 @@ async function call(path: string, data?: unknown, cookie = "", overrides = {}, r
   const ctx = createExecutionContext();
   const headers = new Headers({ origin, "content-type": "application/json", ...overrides });
   if (cookie) headers.set("cookie", cookie);
-  const req = new Request(origin + "/api/auth/" + path, {
+  const req = new Request(origin + (path.startsWith("/v1/") ? path : "/api/auth/" + path), {
     method: data ? "POST" : "GET", headers, body: JSON.stringify(data),
   });
   const testEnv = { ...env, STARTUPBOT_REQUIRE_PASSWORD: requirePassword ? "on" : "", EMAIL: { async send(message: { text: string }) { messages.push(message.text); } } } as unknown as Env;
@@ -72,12 +72,13 @@ async function totpSetup(cookie: string) {
   const { totpURI, backupCodes } = await res.json<{ totpURI: string; backupCodes: string[] }>();
   const secret = new TextDecoder().decode(base32.decode(new URL(totpURI).searchParams.get("secret")!));
   const code = await createOTP(secret).totp();
-  expect((await call("two-factor/verify-totp", { code }, cookie)).status).toBe(200);
+  const verified = await call("two-factor/verify-totp", { code }, cookie);
+  expect(verified.status).toBe(200);
   const stored = JSON.stringify(await env.DB.prepare("SELECT * FROM sb_security").first());
   expect(stored).not.toContain(secret);
   expect(stored).not.toContain(backupCodes[0]);
   expect(stored).not.toContain(password);
-  return { code, backupCodes, secret };
+  return { code, backupCodes, secret, verified };
 }
 
 describe("standalone account protection", () => {
@@ -90,10 +91,13 @@ describe("standalone account protection", () => {
     for (let n = 0; n < 5; n++) expect((await call("sign-in/email-otp", { email, otp: wrong })).status).toBe(401);
     expect((await call("sign-in/email-otp", { email, otp: valid })).status).toBe(401);
     await expireCooldown();
-    await requestCode();
-    await env.DB.prepare("UPDATE sb_challenge SET expires=0").run();
-    expect((await call("sign-in/email-otp", { email, otp: otp() })).status).toBe(401);
-    expect((await call("sign-in/email-otp", { email, otp: otp() }, "", { origin: "https://other.test" })).status).toBe(403);
+    expect((await requestCode()).status).toBe(200);
+    expect(messages).toHaveLength(2);
+    const freshCode = otp();
+    const expired = await env.DB.prepare("UPDATE sb_challenge SET expires=0 WHERE attempts=0 AND expires>?").bind(Date.now()).run();
+    expect(expired.meta.changes).toBe(1);
+    expect((await call("sign-in/email-otp", { email, otp: freshCode })).status).toBe(401);
+    expect((await call("sign-in/email-otp", { email, otp: freshCode }, "", { origin: "https://other.test" })).status).toBe(403);
   });
 
   it("requires a password after enrollment and verifies a new device before issuing a session", async () => {
@@ -130,7 +134,7 @@ describe("standalone account protection", () => {
 
   it("rejects replayed TOTP and consumes recovery codes exactly once, even on trusted devices", async () => {
     const cookie = await signup();
-    const { code, backupCodes } = await totpSetup(cookie);
+    const { code, backupCodes, verified } = await totpSetup(cookie);
     const res = await call("sign-in/email", { email, password }, cookie);
     const { challenge, challengeId } = await res.json<{ challenge: string; challengeId: string }>();
     expect(challenge).toBe("totp");
@@ -139,16 +143,16 @@ describe("standalone account protection", () => {
     expect(attempts.map(r => r.status).sort()).toEqual([200, 401]);
     const next = await beginLogin();
     expect((await call("two-factor/verify", { challengeId: next.challengeId, code: backupCodes[0] })).status).toBe(401);
-    const replacement = await call("two-factor/generate-backup-codes", { password, code: backupCodes[1] }, cookie);
+    const replacement = await call("two-factor/generate-backup-codes", { password, code: backupCodes[1] }, cookies(verified));
     expect(replacement.status).toBe(200);
     const regenerated = await replacement.json<{ backupCodes: string[] }>();
-    expect((await call("two-factor/disable", { password, code: backupCodes[2] }, cookie)).status).toBe(401);
-    expect((await call("two-factor/disable", { password, code: regenerated.backupCodes[0] }, cookie)).status).toBe(200);
+    expect((await call("two-factor/disable", { password, code: backupCodes[2] }, cookies(replacement))).status).toBe(401);
+    expect((await call("two-factor/disable", { password, code: regenerated.backupCodes[0] }, cookies(replacement))).status).toBe(200);
   });
 
   it("requires both factors for password recovery and revokes sessions, challenges, passkeys and schedules", async () => {
     const cookie = await signup();
-    const { backupCodes } = await totpSetup(cookie);
+    const { backupCodes, verified } = await totpSetup(cookie);
     const { challengeId } = await beginLogin();
     await env.DB.prepare("INSERT INTO sb_passkey SELECT 'k', id, x'11', 0, 0 FROM user").run();
     await env.DB.prepare("INSERT INTO mobile_schedule_sessions SELECT id, userId, 9999999999999 FROM session").run();
@@ -157,7 +161,7 @@ describe("standalone account protection", () => {
     const body = { email, otp: otp(), password: newPassword };
     expect((await call("email-otp/reset-password", body)).status).toBe(401);
     expect((await call("email-otp/reset-password", { ...body, code: backupCodes[0] })).status).toBe(200);
-    expect((await call("security", undefined, cookie)).status).toBe(401);
+    expect((await call("security", undefined, cookies(verified))).status).toBe(401);
     expect((await call("two-factor/verify", { challengeId, code: backupCodes[1] })).status).toBe(401);
     expect(await env.DB.prepare("SELECT * FROM sb_passkey").first()).toBeNull();
     expect(await env.DB.prepare("SELECT * FROM mobile_schedule_sessions").first()).toBeNull();
@@ -269,10 +273,10 @@ describe("issuer policy", () => {
     const cookie = await signup();
     const assign = () => env.DB.prepare("INSERT INTO sb_require_mfa SELECT id FROM user").run();
     await expect(assign()).rejects.toThrow(/totp_enrollment_required/);
-    const { backupCodes, secret } = await totpSetup(cookie);
+    const { backupCodes, secret, verified } = await totpSetup(cookie);
     const old = await beginLogin();
     await assign();
-    expect((await call("security", undefined, cookie)).status).toBe(401);
+    expect((await call("security", undefined, cookies(verified))).status).toBe(401);
     expect((await call("two-factor/verify", { challengeId: old.challengeId, code: backupCodes[0] })).status).toBe(401);
     const { challengeId, challenge } = await beginLogin();
     expect(challenge).toBe("totp");
@@ -303,4 +307,140 @@ describe("issuer policy", () => {
     expect(await third.json()).toMatchObject({ challenge: "email-otp" });
     expect(third.headers.has("set-auth-token")).toBe(false);
   });
+});
+
+async function withRejectedWrite(on: string, action: () => Promise<Response>, ignore = false) {
+  const fail = ignore ? "RAISE(IGNORE)" : "RAISE(ABORT, 'fixture write failure')";
+  await env.DB.prepare(`CREATE TRIGGER fixture_fail BEFORE ${on} BEGIN SELECT ${fail}; END`).run();
+  try {
+    return await action();
+  } finally {
+    await env.DB.prepare("DROP TRIGGER fixture_fail").run();
+  }
+}
+
+describe("transactional credential changes", () => {
+  it.each([true, false])("preserves a signup code after a failed insert (legacy=%s)", async legacy => {
+    expect((await requestCode()).status).toBe(200);
+    const data = { email, otp: otp(), password: legacy ? undefined : password };
+    const submit = () => call("sign-in/email-otp", data);
+    await env.DB.prepare("UPDATE sb_challenge SET attempts=4").run();
+    const failed = await withRejectedWrite(legacy ? "INSERT ON user" : "INSERT ON sb_security", submit);
+    expect(failed.status).toBe(500);
+    expect(await env.DB.prepare("SELECT 1 FROM user").first()).toBeNull();
+    const replies = await Promise.all([submit(), submit()]);
+    expect(replies.map(r => r.status).sort()).toEqual([200, 401]);
+    expect(await env.DB.prepare("SELECT count(*) FROM session").first("count(*)")).toBe(1);
+    expect(await env.DB.prepare("SELECT 1 FROM sb_challenge").first()).toBeNull();
+  });
+
+  it("keeps both the email OTP and final recovery code after a failed reset", async () => {
+    const { backupCodes, verified } = await totpSetup(await signup());
+    await env.DB.prepare("UPDATE sb_security SET backups=json_array(json_extract(backups,'$[0]'))").run();
+    await expireCooldown();
+    expect((await call("email-otp/request-password-reset", { email })).status).toBe(200);
+    const data = { email, otp: otp(), password: newPassword, code: backupCodes[0] };
+    const submit = () => call("email-otp/reset-password", data);
+    await env.DB.prepare("UPDATE sb_challenge SET attempts=4").run();
+    const failed = await withRejectedWrite("DELETE ON session", submit);
+    expect(failed.status).toBe(500);
+    expect((await call("security", undefined, cookies(verified))).status).toBe(200);
+    const replies = await Promise.all([submit(), submit()]);
+    expect(replies.map(r => r.status).sort()).toEqual([200, 401]);
+    expect(await env.DB.prepare("SELECT backups FROM sb_security").first("backups")).toBe("[]");
+    expect(await env.DB.prepare("SELECT 1 FROM sb_challenge").first()).toBeNull();
+  });
+
+  it.each(["change-password", "two-factor/generate-backup-codes", "two-factor/disable"])(
+    "allows retry with the same factor when the guarded write loses for %s", async path => {
+      const { backupCodes, verified } = await totpSetup(await signup());
+      const data = path === "change-password"
+        ? { currentPassword: password, newPassword, code: backupCodes[0] }
+        : { password, code: backupCodes[0] };
+      const submit = () => call(path, data, cookies(verified));
+      const failed = await withRejectedWrite("UPDATE OF revision ON sb_security", submit, true);
+      expect(failed.status).toBe(401);
+      expect(await env.DB.prepare("SELECT count(*) FROM session").first("count(*)")).toBe(1);
+      const retry = await submit();
+      expect(retry.status).toBe(200);
+      expect((await call("security", undefined, cookies(verified))).status).toBe(401);
+      if (path !== "change-password") expect((await call("security", undefined, cookies(retry))).status).toBe(200);
+    },
+  );
+
+  it("returns the committed result without a device cookie if optional trust storage fails", async () => {
+    expect((await requestCode()).status).toBe(200);
+    const signed = await withRejectedWrite("INSERT ON sb_trusted_device",
+      () => call("sign-in/email-otp", { email, otp: otp(), password }));
+    expect(signed.status).toBe(200);
+    expect(cookies(signed)).not.toContain("__Host-startupbot-device");
+    const { verified, backupCodes } = await totpSetup(cookies(signed));
+    const disabled = await withRejectedWrite("INSERT ON sb_trusted_device",
+      () => call("two-factor/disable", { password, code: backupCodes[0] }, cookies(verified)), true);
+    expect(disabled.status).toBe(200);
+    expect(cookies(disabled)).not.toContain("__Host-startupbot-device");
+    const changed = await withRejectedWrite("INSERT ON sb_trusted_device",
+      () => call("change-password", { currentPassword: password, newPassword }, cookies(disabled)));
+    expect(changed.status).toBe(200);
+    expect(cookies(changed)).toBe("");
+    await expireCooldown();
+    const login = await call("sign-in/email", { email, password: newPassword });
+    expect(await login.json()).toMatchObject({ challenge: "email-otp" });
+  });
+});
+
+describe("independent password challenges", () => {
+  it("supports two pending TOTP prompts and spends a challenge and code together", async () => {
+    const { backupCodes } = await totpSetup(await signup());
+    const [one, two] = await Promise.all([beginLogin(), beginLogin()]);
+    expect(one.challengeId).not.toBe(two.challengeId);
+    const verify = (challengeId: string, code: string) => call("two-factor/verify", { challengeId, code });
+    expect((await verify(one.challengeId, backupCodes[0])).status).toBe(200);
+    expect((await verify(one.challengeId, backupCodes[1])).status).toBe(401);
+    expect((await verify(two.challengeId, backupCodes[1])).status).toBe(200);
+  });
+
+  it("allows a second email login after cooldown without losing the first", async () => {
+    await signup();
+    await expireCooldown();
+    const first = await beginLogin();
+    const firstCode = otp();
+    await expireCooldown();
+    const second = await beginLogin();
+    expect(messages).toHaveLength(3);
+    expect((await call("two-factor/verify", { challengeId: first.challengeId, code: firstCode })).status).toBe(200);
+    expect((await call("two-factor/verify", { challengeId: second.challengeId, code: otp() })).status).toBe(200);
+  });
+});
+
+it("never reactivates an older persistent proof after MFA setup, code rotation or disable", async () => {
+  async function grant(response: Response) {
+    const authorization = "Bearer " + response.headers.get("set-auth-token");
+    const issued = await call("/v1/mobile-schedule-proof", { afterLogout: true }, "", { authorization });
+    expect(issued.status).toBe(200);
+    return (await issued.json<{ proof: string }>()).proof;
+  }
+  async function active(proof: string) {
+    const check = await call("/v1/mobile-schedule-proof/check", { proof });
+    expect(check.status).toBe(200);
+    return (await check.json<{ active: boolean }>()).active;
+  }
+  expect((await requestCode()).status).toBe(200);
+  const signed = await call("sign-in/email-otp", { email, password, otp: otp() });
+  const initial = await grant(signed);
+  expect(await active(initial)).toBe(true);
+  const { verified, backupCodes } = await totpSetup(cookies(signed));
+  const enabled = await grant(verified);
+  expect(await active(initial)).toBe(false);
+  expect(await active(enabled)).toBe(true);
+  const rotated = await call("two-factor/generate-backup-codes", { password, code: backupCodes[0] }, cookies(verified));
+  expect(await active(enabled)).toBe(false);
+  const replacement = await grant(rotated);
+  expect(await active(enabled)).toBe(false);
+  expect(await active(replacement)).toBe(true);
+  const regenerated = await rotated.json<{ backupCodes: string[] }>();
+  const disabled = await call("two-factor/disable", { password, code: regenerated.backupCodes[0] }, cookies(rotated));
+  const final = await grant(disabled);
+  expect(await active(replacement)).toBe(false);
+  expect(await active(final)).toBe(true);
 });

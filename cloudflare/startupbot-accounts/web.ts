@@ -288,7 +288,29 @@ let page = "login",
   recoveryCodes = [];
 const fragmentCode =
   new URLSearchParams(location.hash.slice(1)).get("code") || "";
-let deviceCode = /^[A-F0-9]{10}$/.test(fragmentCode) ? fragmentCode : "";
+const deviceStorageKey = "startupbot.pending-device";
+const deviceLifetime = 10 * 60 * 1000;
+let deviceCode = "";
+let deviceExpired = false;
+function clearDevice() {
+  deviceCode = "";
+  try { sessionStorage.removeItem(deviceStorageKey); } catch {}
+}
+try {
+  if (location.hash) {
+    clearDevice();
+    if (/^[A-F0-9]{10}$/.test(fragmentCode)) {
+      deviceCode = fragmentCode;
+      sessionStorage.setItem(deviceStorageKey, JSON.stringify({ code: deviceCode, expires: Date.now() + deviceLifetime }));
+    }
+  } else {
+    const saved = JSON.parse(sessionStorage.getItem(deviceStorageKey) || "null");
+    if (saved && /^[A-F0-9]{10}$/.test(saved.code) && Number.isFinite(saved.expires)) {
+      if (saved.expires > Date.now()) deviceCode = saved.code;
+      else { deviceExpired = true; clearDevice(); }
+    } else if (saved) clearDevice();
+  }
+} catch {}
 if (location.hash)
   history.replaceState(null, "", location.pathname + location.search);
 const t = (en, vi) => (lang === "vi" ? vi : en);
@@ -308,7 +330,13 @@ function button(label, fn, cls = "secondary") {
   b.onclick = fn;
   return b;
 }
+let viewEpoch = 0;
+const staleOperation = new Error("Stale view");
+function current(epoch) {
+  if (epoch !== viewEpoch) throw staleOperation;
+}
 function go(next) {
+  viewEpoch++;
   page = next;
   status.textContent = "";
   render();
@@ -404,21 +432,30 @@ function form(label, fn) {
   submit.type = "submit";
   f.onsubmit = async (e) => {
     e.preventDefault();
+    const epoch = ++viewEpoch;
     const data = Object.fromEntries(new FormData(f));
     submit.disabled = true;
     status.textContent = "";
     try {
       await fn(data);
     } catch (err) {
-      showError(err);
+      if (epoch === viewEpoch) showError(err);
     } finally {
-      submit.disabled = false;
+      submit.disabled = f.dataset.verificationUnavailable === "true";
     }
   };
-  return [f, () => f.append(submit)];
+  return [f, () => {
+    submit.disabled = f.dataset.verificationUnavailable === "true";
+    f.append(submit);
+  }];
 }
 let widgetId;
 function challengeWidget(f) {
+  if (document.body.dataset.verificationUnavailable === "true") {
+    f.dataset.verificationUnavailable = "true";
+    note(f, t("Password sign-in and email codes are temporarily unavailable. You can still sign in with a passkey.", "Tạm thời không thể đăng nhập bằng mật khẩu hoặc dùng mã email. Bạn vẫn có thể đăng nhập bằng khóa truy cập."));
+    return;
+  }
   const sitekey = document.body.dataset.sitekey;
   if (!sitekey) return;
   const box = el("div");
@@ -431,7 +468,11 @@ function challengeWidget(f) {
   if (window.turnstile) queueMicrotask(renderWidget);
   else document.getElementById("turnstile").addEventListener("load", renderWidget, {once:true});
 }
-async function api(path, body) {
+const protectedPaths = ["/api/auth/sign-in/email", "/api/auth/email-otp/send-verification-otp", "/api/auth/email-otp/request-password-reset"];
+async function api(path, body, guard = true) {
+  const epoch = viewEpoch;
+  if (document.body.dataset.verificationUnavailable === "true" && protectedPaths.includes(path))
+    throw Error(t("Security verification is temporarily unavailable. Use a passkey or try again later.", "Kiểm tra bảo mật tạm thời không khả dụng. Hãy dùng khóa truy cập hoặc thử lại sau."));
   const challengeHeaders = {};
   if (document.body.dataset.sitekey && ["/api/auth/sign-in/email", "/api/auth/email-otp/send-verification-otp",
     "/api/auth/email-otp/request-password-reset"].includes(path)) {
@@ -450,6 +491,7 @@ async function api(path, body) {
       cache: "no-store",
     });
   } catch {
+    if (guard) current(epoch);
     throw Error(
       t(
         "Could not connect. Check your connection and try again.",
@@ -461,7 +503,13 @@ async function api(path, body) {
   try {
     data = await r.json();
   } catch {}
+  if (guard) current(epoch);
   if (!r.ok) {
+    if (r.status === 410 && path === "/v1/device/approve") {
+      const error = Error(t("This device request expired. Start a new request in StartupBot.", "Yêu cầu thiết bị này đã hết hạn. Hãy tạo yêu cầu mới trong StartupBot."));
+      error.deviceExpired = true;
+      throw error;
+    }
     if (data.error === "weak_password")
       throw Error(t("Use a unique password of at least 15 characters. Common or exposed passwords are rejected.", "Hãy chọn mật khẩu riêng dài ít nhất 15 ký tự. Không dùng mật khẩu phổ biến hoặc đã bị lộ."));
     if (data.error === "password_check_unavailable" || data.error === "verification_unavailable")
@@ -474,7 +522,8 @@ async function api(path, body) {
       setup = null;
       recoveryCodes = [];
       go("login");
-      throw Error(t("Your session ended. Sign in again.", "Phiên đã kết thúc. Hãy đăng nhập lại."));
+      showError(Error(t("Your session ended. Sign in again.", "Phiên đã kết thúc. Hãy đăng nhập lại.")));
+      throw staleOperation;
     }
     if (data.error === "reauthenticate" || data.error === "reauth_required") {
       const error = Error(t("Sign in again to make this change.", "Hãy đăng nhập lại để thực hiện thay đổi này."));
@@ -513,10 +562,12 @@ async function signed() {
         "Phiên đã kết thúc. Hãy đăng nhập lại.",
       ),
     );
+  const accountSecurity = await api("/api/auth/security");
   user = me.user;
-  security = await api("/api/auth/security");
+  security = accountSecurity;
   setup = null;
-  const next = !security.hasPassword ? "password" : deviceCode ? "device" : returnPage || "account";
+  const next = !security.hasPassword ? "password" : deviceCode ? "device" : deviceExpired ? "deviceExpired" : returnPage || "account";
+  if (next === "deviceExpired") deviceExpired = false;
   returnPage = "";
   go(next);
 }
@@ -721,7 +772,7 @@ function render() {
         if (d.match.trim().toUpperCase() !== deviceCode)
           throw Error(t("The codes do not match.", "Hai mã không trùng nhau."));
         await api("/v1/device/approve", { code: deviceCode });
-        deviceCode = "";
+        clearDevice();
         go("account");
         status.className = "muted";
         status.textContent = t("Device approved. Return to StartupBot and select Sign in.", "Đã duyệt thiết bị. Quay lại StartupBot và chọn Đăng nhập.");
@@ -739,7 +790,7 @@ function render() {
       [
         t("Cancel", "Hủy"),
         () => {
-          deviceCode = "";
+          clearDevice();
           go("account");
         },
       ],
@@ -751,12 +802,15 @@ function render() {
             user = null;
             go("login");
           } catch (e) {
-            status.className = "error";
-            status.textContent = e.message;
+            showError(e);
           }
         },
       ],
     ]);
+  } else if (page === "deviceExpired") {
+    p.append(el("h2", t("Device request expired", "Yêu cầu thiết bị đã hết hạn")));
+    note(p, t("Return to StartupBot and start a new device request.", "Quay lại StartupBot và tạo yêu cầu thiết bị mới."));
+    back(p);
   } else if (page === "account") {
     p.append(
       el("h2", t("Account", "Tài khoản")),
@@ -785,8 +839,7 @@ function render() {
           security = {};
           go("login");
         } catch (e) {
-          status.className = "error";
-          status.textContent = e.message;
+          showError(e);
         }
       }),
     );
@@ -923,6 +976,7 @@ function render() {
   }
 }
 async function passkeyAction(action) {
+  const epoch = viewEpoch;
   if (!window.PublicKeyCredential || !navigator.credentials)
     throw Error(
       t(
@@ -965,6 +1019,7 @@ async function passkeyAction(action) {
         "Hãy cập nhật trình duyệt để dùng khóa truy cập.",
       ),
     );
+  current(epoch);
   await api("/v1/passkey/" + action, credential.toJSON());
   if (registering) go("passkeys");
   else await signed();
@@ -973,12 +1028,13 @@ function actionButton(label, fn, cls = "secondary") {
   const b = button(
     label,
     async () => {
+      const epoch = ++viewEpoch;
       b.disabled = true;
       status.textContent = "";
       try {
         await fn();
       } catch (e) {
-        showError(e);
+        if (epoch === viewEpoch) showError(e);
       } finally {
         b.disabled = false;
       }
@@ -1010,7 +1066,7 @@ async function loadManage(p, view) {
       ),
     );
   try {
-    const data = await api(sessions ? "/v1/sessions" : trusted ? "/api/auth/trusted-devices" : "/v1/passkey/list");
+    const data = await api(sessions ? "/v1/sessions" : trusted ? "/api/auth/trusted-devices" : "/v1/passkey/list", undefined, false);
     if (!p.isConnected) return;
     list.replaceChildren();
     const entries = sessions ? data.sessions : trusted ? data.devices : data.passkeys;
@@ -1067,6 +1123,7 @@ async function loadManage(p, view) {
       list.append(row);
     }
   } catch (e) {
+    if (e === staleOperation || !p.isConnected) return;
     list.replaceChildren(
       el("p", e.message, "error"),
       button(t("Retry", "Thử lại"), () => go(view), "quiet"),
@@ -1074,6 +1131,12 @@ async function loadManage(p, view) {
   }
 }
 function showError(error) {
+  if (error === staleOperation) return;
+  if (error.deviceExpired) {
+    clearDevice();
+    go("deviceExpired");
+    return;
+  }
   status.className = "error";
   status.textContent = error.message || t("Try again.", "Hãy thử lại.");
   if (error.reauthenticate) {
@@ -1087,7 +1150,7 @@ function showError(error) {
         recoveryCodes = [];
         go("login");
       } catch (err) {
-        status.textContent = err.message;
+        showError(err);
       }
     }, "quiet"));
   }
@@ -1096,19 +1159,20 @@ function back(p, fn = () => go("account")) {
   p.append(button(t("Back to account", "Quay lại tài khoản"), fn, "quiet"));
 }
 langButton.onclick = () => {
-  const values = [...root.querySelectorAll("input")].map((i) => [
-    i.name,
-    i.value,
-  ]);
+  const values = [...root.querySelectorAll("form")].map(f =>
+    [...f.querySelectorAll("input")].map(i => [i.name, i.value]));
+  viewEpoch++;
   lang = lang === "vi" ? "en" : "vi";
   render();
-  for (const [name, value] of values) {
-    const input = [...root.querySelectorAll("input")].find(
-      (i) => i.name === name,
-    );
-    if (input) {
-      input.value = value;
-      input.updatePasswordGuidance?.();
+  const forms = [...root.querySelectorAll("form")];
+  for (const [index, fields] of values.entries()) {
+    const inputs = [...(forms[index]?.querySelectorAll("input") || [])];
+    for (const [name, value] of fields) {
+      const input = inputs.find(i => i.name === name);
+      if (input) {
+        input.value = value;
+        input.updatePasswordGuidance?.();
+      }
     }
   }
 };
@@ -1125,15 +1189,15 @@ async function init() {
 init();
 `;
 
-const html = (nonce: string, key:string) => `<!doctype html>
+const html = (nonce: string, key: string, verificationUnavailable: boolean) => `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="no-referrer"><title>StartupBot account</title><style nonce="${nonce}">${styles}</style></head>
-<body data-sitekey="${key}">${key ? `<script id="turnstile" nonce="${nonce}" src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async></script>` : ""}<header><div class="brand"><span class="mark" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8h10a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3v-6a3 3 0 0 1 3-3Z"/><path d="M12 8V4m-3 10h.01m6 0h.01M9 17h6"/></svg></span>StartupBot</div><button id="language" class="lang" type="button">Tiếng Việt</button></header>
+<body data-sitekey="${key}" data-verification-unavailable="${verificationUnavailable}">${key ? `<script id="turnstile" nonce="${nonce}" src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async></script>` : ""}<header><div class="brand"><span class="mark" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8h10a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3v-6a3 3 0 0 1 3-3Z"/><path d="M12 8V4m-3 10h.01m6 0h.01M9 17h6"/></svg></span>StartupBot</div><button id="language" class="lang" type="button">Tiếng Việt</button></header>
 <main><div class="intro"><p class="eyebrow">StartupBot ID</p><h1 id="heading">StartupBot account</h1><p class="muted" id="subtitle">Build Your AI Team</p></div><div id="status" role="status" aria-live="polite"></div><div id="content"></div><p class="foot">StartupBot</p></main>
 <script nonce="${nonce}">${script}</script></body></html>`;
 
-export function accountPage(key = ""): Response {
+export function accountPage(key = "", verificationUnavailable = false): Response {
   const nonce = crypto.randomUUID();
-  return new Response(html(nonce, /^[\w-]{1,100}$/.test(key) ? key : ""), {
+  return new Response(html(nonce, /^[\w-]{1,100}$/.test(key) ? key : "", verificationUnavailable), {
     headers: {
       "Content-Type": "text/html; charset=utf-8",
       "Cache-Control": "no-store",

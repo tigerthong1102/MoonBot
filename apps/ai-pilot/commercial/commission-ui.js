@@ -46,7 +46,7 @@ export function commissionQueue(root, { node, action, bind, api, control, cents 
     if (row.reference)
       node(card, "p", t("Đã ghi nhận ", "Recorded ") + row.reference + (row.recorded == null ? "" : " · " + cents(row.recorded)));
     if (state === "pending") {
-      node(card, "p", t("Có thể xét từ ", "Review from ") + new Date(row.releaseAt).toLocaleString(t("vi-VN", "en-US")));
+      node(card, "p", t("Có thể xét từ ", "Eligible for review on ") + new Date(row.releaseAt).toLocaleString(t("vi-VN", "en-US")));
       if (row.releaseAt <= now && row.amount > 0)
         action(card, t("Duyệt ", "Approve ") + row.payment, () => control("approve", row.payment, { expected: row }));
     }

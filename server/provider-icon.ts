@@ -13,7 +13,7 @@ export const providerIconPatchSchema = z.object({ icon: iconSchema.nullable() })
 
 export function withInstanceIcon(cfg: AppConfig, instanceId: string, icon: ProviderIcon | null) {
   const next: AppConfig = structuredClone(cfg);
-  const instances = persistableInstanceConfigs(next);
+  const instances = persistableInstanceConfigs(next, instanceId);
   if (!Object.hasOwn(instances, instanceId)) return { ok: false as const, config: cfg, instances };
   if (icon) instances[instanceId].icon = icon;
   else delete instances[instanceId].icon;

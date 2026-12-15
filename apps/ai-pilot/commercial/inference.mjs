@@ -486,6 +486,8 @@ export function inference(s, config, api = openRouter()) {
         maxOutputUsdPerMillion: candidate.completion,
       };
       const body = boundedRequest({ model, ...content }, limits, owner);
+      if (record?.kenHandoff && candidate.handoffEffort)
+        body.reasoning = { effort: candidate.handoffEffort };
       Object.assign(body.provider, {
         only: [candidate.tag],
         allow_fallbacks: false,

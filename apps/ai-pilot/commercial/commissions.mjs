@@ -48,6 +48,7 @@ export function commissions({ ledger, get, run, audit }) {
   const { code } = opc(1);
   ledger.tx(() => {
     db.exec(`
+      CREATE INDEX IF NOT EXISTS ai_commission_review ON ai_commissions(state, releaseAt, payment);
       CREATE TABLE IF NOT EXISTS ai_referral_terms(
         version INTEGER PRIMARY KEY REFERENCES opc_referral_policies(version), settings TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS ai_payouts(
@@ -108,12 +109,33 @@ export function commissions({ ledger, get, run, audit }) {
     );
     audit("commission", payment, { amount, ordinal, policy: row.policy });
   }
-  function approve(actor, payment, reviewed) {
+  function queue({ state, cursor }) {
+    requireValid(["pending", "recover", "approved", "withheld", "paid"].includes(state));
+    if (cursor !== undefined)
+      requireValid(cursor?.state === state && Number.isSafeInteger(cursor.releaseAt) &&
+        typeof cursor.payment === "string" && cursor.payment.length > 0 && cursor.payment.length <= 100);
+    const now = Date.now();
+    const rows = db.prepare(
+      `SELECT c.payment,c.affiliate,c.policy,c.eligible,c.amount,c.releaseAt,
+       coalesce(i.reference,c.payout) AS reference,i.amount AS recorded
+       FROM ai_commissions c LEFT JOIN ai_payout_items i ON i.payment=c.payment
+       WHERE c.state=? ${cursor ? "AND (c.releaseAt,c.payment)>(?,?)" : ""}
+       ORDER BY c.releaseAt,c.payment LIMIT 26`,
+    ).all(state, ...(cursor ? [cursor.releaseAt, cursor.payment] : []));
+    const more = rows.length > 25;
+    if (more) rows.pop();
+    const last = rows.at(-1);
+    return { rows, now, next: more ? { state, releaseAt: last.releaseAt, payment: last.payment } : null };
+  }
+  function approve(actor, payment, reviewed, expected) {
     ledger.tx(() => {
       const row = get("SELECT * FROM ai_commissions WHERE payment=?", payment);
       requireValid(
         row?.state === "pending" && row.amount > 0 && row.releaseAt <= Date.now() && row.affiliate !== actor,
       );
+      if (expected !== undefined)
+        requireValid(expected?.amount === row.amount && expected.eligible === row.eligible &&
+          expected.policy === row.policy && expected.affiliate === row.affiliate, "commission_changed");
       ledger.requireOpen(row.affiliate);
       requireValid(!policy(row.policy).fraudReview || reviewed === true, "fraud_review_required");
       run("UPDATE ai_commissions SET state='approved' WHERE payment=?", payment);
@@ -196,5 +218,5 @@ export function commissions({ ledger, get, run, audit }) {
       audit("paid", reference, { actor, amount, method, count: rows.length });
     });
   }
-  return { code, attribute, policy, publish, accrue, approve, statement, record };
+  return { code, attribute, policy, publish, accrue, approve, queue, statement, record };
 }

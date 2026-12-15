@@ -1,3 +1,4 @@
+import { commissionQueue } from "./commission-ui.js";
 import { billingLogin } from "./billing-login.js";
 import { rateEditor } from "./rate-ui.js";
 import { billingLanguage, t } from "./billing-language.js";
@@ -46,6 +47,8 @@ const errors = {
   five_hour_limit: t("Đã chạm giới hạn 5 giờ của Plus. Kiểm tra lúc hạn mức bắt đầu phục hồi.", "You reached the Plus five-hour limit. Check when usage recovers."),
   daily_limit: t("Đã chạm giới hạn trong 24 giờ gần nhất của kỳ này.", "You reached the 24-hour limit for this period."),
   weekly_limit: t("Đã chạm giới hạn trong 7 ngày gần nhất của kỳ này.", "You reached the 7-day limit for this period."),
+  commission_changed: t("Số liệu đã thay đổi. Hãy tải lại danh sách trước khi duyệt.", "The amounts changed. Refresh before approving."),
+  commission_review: t("Kiểm tra lại điều kiện và trạng thái hoa hồng.", "Check the commission status and eligibility."),
   stale_referral_policy: "Chính sách đã thay đổi. Hãy cập nhật và kiểm tra lại trước khi xác nhận.",
   payout_method: "Phương thức chưa được phê duyệt cho khoản này.",
   payout_amount: "Tổng tiền không khớp hoặc chưa đạt ngưỡng.",
@@ -577,10 +580,13 @@ function renderAdmin(data) {
   catalogSettings(root, data, control);
   if (data.payosRates) payosRateSettings(root, data.payosRates, data.catalog.revision, control, node, action);
   if (data.notices) noticeSettings(root, data.notices, { node, action, control });
-  referralSettings(root, data.policy, control);
+  if (data.environment !== "live" && data.policy) {
+    referralSettings(root, data.policy, control);
+    commissionQueue(root, { node, action, bind, api, control, cents });
+  }
   const subject = node(root, "input", "");
   subject.placeholder = "owner:ID, model:ID, mã giao dịch hoặc mã lần chạy";
-  for (const op of ["pause", "resume", "disable", "recover", "reconcile", "approve", "paid"])
+  for (const op of ["pause", "resume", "disable", "recover", "reconcile"])
     action(root, op, () => control(op, subject.value));
   async function control(op, target, extra = {}) {
     if (op === "approve") {
@@ -588,7 +594,6 @@ function renderAdmin(data) {
       if (!extra.reviewed) return;
     }
     if (op === "paid") {
-      extra.payments = target.split(",").map((p) => p.trim());
       extra.method = window.prompt("Phương thức đã dùng · bank_transfer hoặc paypal");
       extra.amount = Number(window.prompt("Tổng tiền đã chuyển ngoài hệ thống, tính bằng cent USD"));
       target = extra.reference = window.prompt("Mã thanh toán đã thực hiện bên ngoài");
@@ -619,7 +624,6 @@ function renderAdmin(data) {
     holds: "Chờ đối soát",
     events: "Thông báo Paddle cần xử lý",
     adjustments: "Hoàn tiền và tranh chấp · số tiền tính bằng cent, chi phí AI tính bằng phần triệu USD",
-    commissions: "Hoa hồng",
     payouts: "Đợt chi đã ghi nhận, không tự động chuyển tiền",
     history: "Nhật ký thao tác",
   })) {

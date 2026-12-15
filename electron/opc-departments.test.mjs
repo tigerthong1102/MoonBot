@@ -1913,3 +1913,15 @@ it.each([
   expect(calls[0].data.businessType).toBe(company.businessLabel);
   expect(job.summary.decision===answer).toBe(ok);
 });
+
+it("uses the selected local model once to interpret constraints and computes the recommendation separately",async()=>{
+  const request="Maximize benefit. Seats/time caps 5/9. X 3/4/6 Y 4/2/7 Z 2/5/5.";
+  const {job,calls}=await setup("ken",request,undefined,undefined,{direct:true});
+  expect(job.status).toBe("review");
+  expect(job.summary.decision).toContain("X + Z");
+  expect(job.summary.decision).toContain("Fully used");
+  expect(calls).toHaveLength(1);
+  expect(calls[0].model).toBe(model);
+  expect(calls[0].keys).toEqual(["rule0"]);
+  expect(job.providerCostMicros).toBe(0);
+});

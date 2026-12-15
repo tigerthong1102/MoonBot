@@ -170,3 +170,44 @@ test("order currency stays independent from the AI budget and a new period does 
   );
   assert.equal(last.next, null);
 });
+
+test("founder reviews the oldest commissions, including ties, against the displayed amounts", async (t) => {
+  const { s, admin, sign, base } = await setup(t);
+  const list = { action: "commissionQueue", state: "pending" };
+  const buyer = await sign("b");
+  assert.equal((await buyer(list)).status, 403);
+  assert.equal((await fetch(base + "/commission-ui.js")).status, 200);
+  const now = Date.now();
+  for (let i = 0; i < 109; i++)
+    s.run("INSERT INTO ai_commissions VALUES(?, 'a', 1, 1900, 190, 'pending', ?, NULL)",
+      "txn_" + i, i === 0 ? now - 100 : i === 1 ? now + 86400000 : now);
+  const page = async (cursor) => {
+    const result = await admin({ ...list, cursor });
+    assert.equal(result.status, 200);
+    return result.json();
+  };
+  const first = await page();
+  assert.equal(first.rows.length, 25);
+  assert.equal(first.rows[0].payment, "txn_0");
+  assert.equal((await admin({ ...list, state: "approved", cursor: first.next })).status, 409);
+  assert.equal((await admin({ ...list, state: "unknown" })).status, 409);
+  const approve = { action: "approve", subject: "txn_0", reviewed: true, confirm: "approve:txn_0" };
+  assert.equal((await admin(approve)).status, 409);
+  const expected = first.rows[0];
+  s.run("UPDATE ai_commissions SET eligible=1000,amount=100 WHERE payment='txn_0'");
+  assert.equal((await (await admin({ ...approve, expected })).json()).error, "commission_changed");
+  assert.equal((await admin({ ...approve, expected: (await page()).rows[0] })).status, 200);
+  const all = [...first.rows];
+  let cursor = first.next;
+  while (cursor) {
+    const next = await page(cursor);
+    all.push(...next.rows);
+    cursor = next.next;
+    assert.ok(all.length <= 109);
+  }
+  assert.equal(new Set(all.map(r => r.payment)).size, 109);
+  assert.equal(all.at(-1).payment, "txn_1");
+  assert.ok(all.at(-1).releaseAt > first.now);
+  const approved = await (await admin({ ...list, state: "approved" })).json();
+  assert.deepEqual(approved.rows.map(r => [r.payment, r.amount]), [["txn_0", 100]]);
+});

@@ -529,3 +529,14 @@ test("billing keeps the email form for issuers without device approval", async (
   client.startDevice = async () => { throw new ControlPlaneError("unavailable", 503); };
   assert.equal((await start()).status, 503);
 });
+
+test("the referral review queue stays closed on live accounts", async (t) => {
+  const { c, serve } = liveFixture(t);
+  const { post, login } = await serve();
+  const cookie = (await login(c.admin)).headers.get("set-cookie").split(";")[0];
+  const { view, admin } = await (await post("/account", cookie)).json();
+  assert.equal(admin, true);
+  const result = await post("/admin", cookie, { view, action: "commissionQueue", state: "pending" });
+  assert.equal(result.status, 403);
+  assert.equal((await result.json()).error, "not_available");
+});

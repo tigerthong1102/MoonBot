@@ -218,6 +218,7 @@ function createAccount(
     ["/", "index.html"],
     ["/account.js", "account.js"],
     ["/billing-login.js", "billing-login.js"],
+    ["/commission-ui.js", "commission-ui.js"],
     ["/account-lookup-ui.js", "account-lookup-ui.js"],
     ["/billing-language.js", "billing-language.js"],
     ["/payos-ui.js", "payos-ui.js"],
@@ -458,6 +459,10 @@ function createAccount(
       }
       if (path === "/admin") {
         if (owner !== config.admin) throw new Fault(403, "admin_only");
+        if (body.action === "commissionQueue") {
+          if (live) throw new Fault(403, "not_available");
+          return json(s.referrals.queue(body));
+        }
         if (body.action === "lookup") return json(lookupAccounts(s, body));
         if (body.action === "funding") {
           const result = await ai.funding();
@@ -538,7 +543,7 @@ function createAccount(
           } else if (action === "policy") {
             s.referrals.publish(owner, subject, body.terms);
           } else if (action === "approve") {
-            s.referrals.approve(owner, subject, body.reviewed);
+            s.referrals.approve(owner, subject, body.reviewed, body.expected ?? null);
           } else if (action === "paid") {
             check(subject === body.reference);
             s.referrals.record(owner, body);

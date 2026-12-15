@@ -1,3 +1,4 @@
+import { t } from "./billing-language.js";
 import { localMetrics, metricText } from "./workbook.js";
 
 export function sheetPanel(form, status, display) {
@@ -57,7 +58,7 @@ export function sheetPanel(form, status, display) {
       ticket.cancel();
       reading = undefined;
       if (!data) {
-        status.textContent = "Không đọc được dữ liệu. Kiểm tra tệp, cột, dòng ẩn và công thức.";
+        status.textContent = t("Không đọc được dữ liệu. Kiểm tra tệp, cột, dòng ẩn và công thức.", "Could not read the data. Check the file, columns, hidden rows and formulas.");
       } else if (compare) {
         const blob = new Blob([data.report], {
           type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -68,14 +69,14 @@ export function sheetPanel(form, status, display) {
         summary = data.summary;
         preview.textContent = summary;
         el("compareResult").hidden = false;
-        status.textContent = "Đã đối chiếu tại máy. Chưa tính phí AI.";
+        status.textContent = t("Đã đối chiếu tại máy. Chưa tính phí AI.", "Compared locally. No AI charges.");
       } else {
         text.value = data;
-        status.textContent = "Đã đọc " + data.split("\n").length + " dòng. Kiểm tra toàn bộ số liệu trước khi gửi.";
+        status.textContent = t("Đã đọc ", "Rows read · ") + data.split("\n").length + t(" dòng. Kiểm tra toàn bộ số liệu trước khi gửi.", ". Review all numbers before sending.");
       }
       display();
     }
-    status.textContent = "Đang đọc bảng tính tại máy…";
+    status.textContent = t("Đang đọc bảng tính tại máy…", "Reading the spreadsheet locally…");
     display();
     if (
       !file || file.size > 2000000 || !file.name.toLowerCase().endsWith(".xlsx") ||
@@ -88,7 +89,7 @@ export function sheetPanel(form, status, display) {
       reader = new Worker("/sheet-worker.js");
       reader.onmessage = ({ data }) => finish(data);
       reader.onerror = () => finish(null);
-      reader.postMessage({ bytes, column: first, against: second, ...(analyzing() ? { analyze: true } : {}) }, [bytes]);
+      reader.postMessage({ bytes, column: first, against: second, language: t("vi", "en"), ...(analyzing() ? { analyze: true } : {}) }, [bytes]);
     } catch {
       finish(null);
     }
@@ -98,8 +99,8 @@ export function sheetPanel(form, status, display) {
     analyze(name) {
       if (!analyzing() || !deltas) return;
       metrics = localMetrics(name, deltas);
-      const content = metricText(name, metrics);
-      if (!content) throw new Error("Không xác định được phép phân tích.");
+      const content = metricText(name, metrics, t("vi", "en"));
+      if (!content) throw new Error(t("Không xác định được phép phân tích.", "Could not determine the calculation."));
       approveMetrics.checked = false;
       el("analysisPreview").textContent = content;
       el("analysisResult").hidden = false;
@@ -125,7 +126,7 @@ export function sheetPanel(form, status, display) {
       book.disabled = column.disabled = busy || !!step || !visible;
       against.disabled = busy || !!step || !compare;
       shareSummary.disabled = busy || !!step;
-      text.placeholder = compare && !step ? "Ví dụ, tôi nên kiểm tra chênh lệch nào trước?" : "";
+      text.placeholder = compare && !step ? t("Ví dụ, tôi nên kiểm tra chênh lệch nào trước?", "Which discrepancies should I check first?") : "";
     },
   };
 }

@@ -398,3 +398,31 @@ it("asks before cancelling an unpaid order in English and makes no request on re
   expect(calls).toEqual(["/account"]);
   expect(get("choose").hidden).toBe(true);
 });
+
+it("explains what leaves the device and requires fresh approval when changing models", async () => {
+  await start({ profile: { ...subscriber, models: ["first", "second"] } });
+  const work = get("work").elements;
+  const note = get("memoryExtract").elements;
+  expect(get("compareConsent").textContent).toContain("individual rows stay on this device");
+  expect(work.approveMetrics.closest("label").textContent).toContain("my original question");
+  expect(get("memoryPanel").textContent).toContain("within my selected spending limit");
+  for (const form of [work, note]) {
+    expect(Array.from(form.model.options, option => option.value)).toEqual(["", "first", "second"]);
+    form.model.value = "first";
+    form.model.dispatchEvent(new Event("change"));
+  }
+  get("memoryText").value = "Unsent private note";
+  get("memoryText").dispatchEvent(new Event("input"));
+  note.approved.click();
+  expect(get("memorySubmit").disabled).toBe(false);
+  work.shareSummary.checked = work.approveMetrics.checked = true;
+  for (const form of [work, note]) {
+    form.model.value = "second";
+    form.model.dispatchEvent(new Event("change"));
+    expect(form.model.value).toBe("second");
+  }
+  expect(note.approved.checked).toBe(false);
+  expect(get("memorySubmit").disabled).toBe(true);
+  expect(work.shareSummary.checked).toBe(false);
+  expect(work.approveMetrics.checked).toBe(false);
+});

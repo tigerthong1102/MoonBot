@@ -192,7 +192,7 @@ export function workEngine(s, master, generate, readCapacity) {
     validate();
     const scope = (n) => JSON.stringify(["work-v1", s.environment, owner, period, task, kind, budget, n]);
     let state = { text: input.text, history: [] };
-    if (kind === "sheet" && !step && input.reportLanguage !== undefined) {
+    if (["sheet", "workbook"].includes(kind) && !step && input.reportLanguage !== undefined) {
       check(["vi", "en"].includes(input.reportLanguage), "invalid_work");
       state.reportLanguage = input.reportLanguage;
     }
@@ -214,7 +214,7 @@ export function workEngine(s, master, generate, readCapacity) {
       check(!step || state.history.length >= 2, "invalid_work");
     }
     const { role, body } = kind === "workbook"
-      ? workbookTurn(text, state.history, input)
+      ? workbookTurn(text, state.history, input, state.reportLanguage)
       : turn(kind, step, text, state.history, options);
     check(bodySize(body) <= maxBodyBytes, "invalid_work");
     if (kind === "team" && !step) {
@@ -292,7 +292,7 @@ export function workEngine(s, master, generate, readCapacity) {
       const selection = workbookSelection(result.calls);
       state.history = selection.history;
       analysis = selection.tool.name;
-      reply = selection.tool.label;
+      reply = state.reportLanguage === "en" ? selection.tool.englishLabel : selection.tool.label;
     } else if (kind === "sheet" && !step) {
       const call = result.calls?.[0];
       check(

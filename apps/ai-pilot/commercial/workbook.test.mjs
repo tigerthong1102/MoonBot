@@ -93,3 +93,19 @@ test("only one argument-free workbook tool can reach the device", async () => {
   assert.equal(calls.length, 1);
   assert.equal(s.active("a").spent, 4);
 });
+
+test("the approved English preview reaches the model unchanged, even if the next request changes language", async () => {
+  for (const name of ["rank_gaps", "split_changes"]) {
+    const { send, calls } = setup(name);
+    await assert.rejects(send({ reportLanguage: "invalid" }), /invalid_work/);
+    assert.equal(calls.length, 0);
+    const first = await send({ reportLanguage: "en" });
+    assert.match(first.reply, /changes|differences/);
+    const metrics = localMetrics(name, [-4, 2, 8]);
+    const preview = metricText(name, metrics, "en");
+    assert.match(preview, /Rows: 3/);
+    assert.match(preview, name === "rank_gaps" ? /Total absolute difference: 14/ : /Net change: 6/);
+    await send({ step: 1, continuation: first.continuation, metrics, approved: true, text: undefined, reportLanguage: "vi" });
+    assert.equal(calls[1].body.messages.at(-1).content, preview);
+  }
+});

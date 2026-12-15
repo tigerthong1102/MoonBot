@@ -68,7 +68,7 @@ export function workPanel({ api, usd, refresh, bind }) {
     reset.hidden = !job && !busy && !text.value && !sheet.hasFile();
     reset.disabled = busy;
     send.textContent = job && job.kind !== "chat" ? t("Tiếp tục", "Continue") : t("Gửi cho AI", "Send to AI");
-    if (workbook) send.textContent = job?.step ? "Gửi số liệu và viết báo cáo" : "Gửi câu hỏi để AI chọn cách tính";
+    if (workbook) send.textContent = job?.step ? t("Gửi số liệu và viết báo cáo", "Send numbers and write report") : t("Gửi câu hỏi để AI chọn cách tính", "Send question to select a calculation");
     save.hidden = !output.textContent;
   }
   function clear() {
@@ -82,8 +82,11 @@ export function workPanel({ api, usd, refresh, bind }) {
     busy = false;
     display();
   }
-  model.onchange = display;
-  const names = { chat: t("Trò chuyện", "Chat"), team: t("Nhóm phân tích", "Team review"), sheet: t("Báo cáo bảng tính", "Spreadsheet report") };
+  model.onchange = () => {
+    form.elements.approveMetrics.checked = form.elements.shareSummary.checked = false;
+    display();
+  };
+  const names = { compare: t("Đối chiếu", "Compare"), chat: t("Trò chuyện", "Chat"), team: t("Nhóm phân tích", "Team review"), sheet: t("Báo cáo bảng tính", "Spreadsheet report") };
   function restoreModel(id) {
     model.value = Array.from(model.options).some((o) => !o.disabled && o.value === id) ? id : "";
   }
@@ -120,7 +123,7 @@ export function workPanel({ api, usd, refresh, bind }) {
     parallel.checked = !!target.parallel;
     output.textContent = target.log;
     progress.textContent = ["compare", "workbook"].includes(target.kind)
-      ? "Chọn lại tệp và kiểm tra phần tổng hợp trước khi gửi."
+      ? t("Chọn lại tệp và kiểm tra phần tổng hợp trước khi gửi.", "Choose the file again and review the summary before sending.")
       : target.progress;
     display();
   });
@@ -279,7 +282,7 @@ export function workPanel({ api, usd, refresh, bind }) {
     async () => {
       if (form.hidden || busy || job?.done || !text.value.trim() || !period || !model.value || !sheet.ready(job?.step)) return;
       if (new TextEncoder().encode(sheet.question(job?.step)).byteLength > 6000) {
-        progress.textContent = "Rút ngắn nội dung gửi cho AI. Mỗi lượt tối đa 6.000 byte, kể cả phần tổng hợp.";
+        progress.textContent = t("Rút ngắn nội dung gửi cho AI. Mỗi lượt tối đa 6.000 byte, kể cả phần tổng hợp.", "Shorten the message. Each request allows 6,000 bytes including the summary.");
         return;
       }
       const selected = model.value;
@@ -288,7 +291,7 @@ export function workPanel({ api, usd, refresh, bind }) {
         period,
         task: crypto.randomUUID(),
         kind: kind.value === "compare" ? "chat" : kind.value,
-        ...(kind.value === "sheet" ? { reportLanguage: t("vi", "en") } : {}),
+        ...(["sheet", "workbook"].includes(kind.value) ? { reportLanguage: t("vi", "en") } : {}),
         budget: Math.round(budget.valueAsNumber * 1e6),
         saveProgress: saveProgress.checked,
         parallel: canParallel && kind.value === "team" && parallel.checked,
@@ -302,7 +305,7 @@ export function workPanel({ api, usd, refresh, bind }) {
           if (model.value !== selected) throw new Error(t("Mô hình đã thay đổi. Vui lòng chọn lại.", "The model changed. Select it again."));
           progress.textContent =
             active.parallel && !active.step
-              ? t("Đang chờ 5 vai trò phân tích…", "Waiting for five reviewers…")
+              ? t("Đang chờ 5 vai trò phân tích…", "Waiting for five reviews…")
               : t("Đang xử lý bước ", "Running step ") + (active.step + 1) + "…";
           const question = sheet.question(active.step);
           const stream = active.kind === "chat";
@@ -353,15 +356,15 @@ export function workPanel({ api, usd, refresh, bind }) {
             usd(totals.pending) +
             (totals.pending ? t(" · Đang đối soát. Kiểm tra mức dùng trước khi tiếp tục.", " · Final cost pending. Check usage before continuing.") : "");
           if (totals.stopped)
-            progress.textContent += " · Đã dừng trước khi tổng hợp. Kiểm tra các bước đã tính phí.";
+            progress.textContent += t(" · Đã dừng trước khi tổng hợp. Kiểm tra các bước đã tính phí.", " · Stopped before the summary. Check billed steps.");
           if (workbook && !active.done && !totals.pending)
-            progress.textContent += " · Đã tính tại máy. Kiểm tra số liệu trước khi gửi.";
+            progress.textContent += t(" · Đã tính tại máy. Kiểm tra số liệu trước khi gửi.", " · Calculated locally. Review the numbers before sending.");
           if (totals.pending || active.kind === "chat" || workbook) break;
         } while (!active.done && ticket === epoch);
         if (ticket === epoch) await refresh();
       } catch (error) {
         if (ticket !== epoch) return;
-        progress.textContent = error.message + " Kiểm tra mức dùng trước khi tiếp tục.";
+        progress.textContent = error.message + t(" Kiểm tra mức dùng trước khi tiếp tục.", " Check usage before continuing.");
         if (error.code === "tool_result") {
           active.done = true;
           await refresh();

@@ -20,14 +20,14 @@ const node = (parent, tag, text) => {
   return e;
 };
 const errors = {
-  team_capacity: "Gói hiện tại chưa bật năm lượt đồng thời. Chọn nhóm tuần tự.",
-  tool_result: "AI không chọn được phép tính hợp lệ. Lượt này có thể đã tính phí. Chọn Việc mới để bắt đầu lại.",
   subscription_changed: t("Thông tin thuê bao đã thay đổi. Hãy cập nhật và xem lại trước khi xác nhận.", "Your subscription changed. Refresh and review it before confirming."),
   stale_notices: t("Mốc cảnh báo vừa thay đổi. Hãy tải lại trước khi lưu.", "Your alert thresholds changed. Refresh before saving."),
   invalid_notices: t("Nhập ba số nguyên tăng dần từ 1 đến 99.", "Enter three increasing whole numbers from 1 to 99."),
   invalid_otp: t("Mã không đúng hoặc đã hết hạn. Kiểm tra mã mới nhất hoặc gửi lại mã.", "This code is incorrect or expired. Check your latest email or request another code."),
   invalid_email: t("Kiểm tra lại địa chỉ email.", "Check your email address."),
   otp_limited: t("Bạn đã yêu cầu mã nhiều lần. Vui lòng chờ một phút rồi thử lại.", "Please wait a minute before requesting another code."),
+  team_capacity: t("Gói hiện tại chưa bật năm lượt đồng thời. Chọn nhóm tuần tự.", "Your plan does not support five simultaneous requests. Run the team sequentially."),
+  tool_result: t("AI không chọn được phép tính hợp lệ. Lượt này có thể đã tính phí. Chọn Việc mới để bắt đầu lại.", "AI could not select a valid calculation. This request may have incurred a charge. Choose New task to start over."),
   opc_busy: t("Máy chủ đang bận. Bước này chưa gọi AI. Có thể tiếp tục sau.", "The service is busy. No AI request was sent for this step. Try again later."),
   invalid_column: t("Mỗi dòng cần một số nguyên, tối đa 500 dòng.", "Enter one whole number per row, up to 500 rows."),
   invalid_work: t("Kiểm tra độ dài nội dung, số bước và ngân sách.", "Check your input length, number of steps and task budget."),

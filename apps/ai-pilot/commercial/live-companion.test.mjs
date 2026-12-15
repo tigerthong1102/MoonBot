@@ -179,5 +179,8 @@ test("commercial companion exchanges browser approval only through the configure
   const result = await device("poll", { email, code, secret });
   assert.ok(result.token && result.token !== signed);
   assert.equal(result.environment.environmentId, "startupbot-mobile:" + mobileOrigin);
-  assert.ok(retries[0] && retries[0] === retries[1]);
+  const retry = await device("poll", { email, code, secret });
+  assert.equal(retry.token, result.token);
+  assert.equal(retries.length, 3);
+  assert.ok(retries[0] && retries.every(key => key === retries[0]));
 });

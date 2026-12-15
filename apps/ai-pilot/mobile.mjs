@@ -362,12 +362,12 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
         }
         const login = device ? await accounts.pollDevice(body) : await accounts.verifyOTP(body.email, body.otp);
         if (!login) return json(202, { pending: true });
-        const { accountToken, user } = login;
+        const { accountToken, user, receipt } = login;
         if (body.client === "companion") {
-          const token = issueSession(res, user.id, accountToken, true, settings.mobileDesktopHandoff && body.desktopDrafts === "allow");
+          const token = issueSession(res, user.id, accountToken, true, settings.mobileDesktopHandoff && body.desktopDrafts === "allow", receipt);
           return json(200, { token, connectionId:"mobile-" + digest(JSON.stringify([origin.origin,user.id])), environment: native.environment });
         }
-        issueSession(res, user.id, accountToken);
+        issueSession(res, user.id, accountToken, false, false, receipt);
         return json(200, { ok: true });
       }
       if (method==="POST" && deletionRoute) {

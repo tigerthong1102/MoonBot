@@ -504,5 +504,34 @@ it("keeps the completed poll recoverable through a transient profile lookup fail
   expect(await client.pollDevice(grant)).toMatchObject({ accountToken: ACCOUNT, user: {id:user.id} });
   expect(keys[0]).toBe(keys[1]);
   await expect(client.pollDevice(grant)).rejects.toMatchObject({status:410});
-  expect(keys[2]).not.toBe(keys[0]);
+  expect(keys[2]).toBe(keys[0]);
+  await client.pollDevice(grant);
+  expect(keys[3]).not.toBe(keys[0]);
+});
+
+it("recovers a lost gateway response for 30 seconds without sliding the deadline", async () => {
+  const user = { id:"test", email:"phone@example.test", emailVerified:true };
+  const grant = { email:user.email, code:"123456ABCD", secret:"c".repeat(64) };
+  const clock = vi.spyOn(Date, "now").mockReturnValue(10_000);
+  const keys = [];
+  try {
+    const client = createControlPlaneClient({
+      baseURL:"https://accounts.example.test",
+      fetchImpl: async (url, options) => {
+        if (url.endsWith("/v1/me")) return jsonResponse({ user });
+        keys.push(options.headers.get("idempotency-key"));
+        if (keys[0] !== keys.at(-1)) return jsonResponse({}, {status:410});
+        return jsonResponse({}, {headers:{"set-auth-token":ACCOUNT}});
+      },
+    });
+    const issued = await client.pollDevice(grant);
+    clock.mockReturnValue(39_999);
+    expect((await client.pollDevice(grant)).receipt).toBe(issued.receipt);
+    clock.mockReturnValue(40_000);
+    await expect(client.pollDevice(grant)).rejects.toMatchObject({status:410});
+    expect(keys[1]).toBe(keys[0]);
+    expect(keys[2]).not.toBe(keys[0]);
+  } finally {
+    clock.mockRestore();
+  }
 });

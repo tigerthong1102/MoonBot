@@ -289,17 +289,25 @@ export function createControlPlaneClient({
     )).join(".");
     const now = Date.now();
     for (const [id, entry] of exchanges) {
-      if (entry.expires > now) break;
-      exchanges.delete(id);
+      if (entry.expires <= now) exchanges.delete(id);
     }
     if (!exchanges.has(fingerprint)) {
       if (exchanges.size >= 2048) exchanges.delete(exchanges.keys().next().value);
-      exchanges.set(fingerprint, { idempotencyKey: crypto.randomUUID(), expires: now + 600_000 });
+      exchanges.set(fingerprint, { idempotencyKey: crypto.randomUUID(), expires: now + 600_000, receipt: {} });
     }
     const entry = exchanges.get(fingerprint);
-    return { idempotencyKey: entry.idempotencyKey, finish() {
-      if (exchanges.get(fingerprint) === entry) exchanges.delete(fingerprint);
-    } };
+    return {
+      idempotencyKey: entry.idempotencyKey,
+      complete() {
+        // The gateway response can be lost after the issuer has returned success.
+        // Do not extend the recovery window on another successful delivery.
+        entry.expires = Math.min(entry.expires, Date.now() + 30_000);
+        return entry.receipt;
+      },
+      finish() {
+        if (exchanges.get(fingerprint) === entry) exchanges.delete(fingerprint);
+      },
+    };
   }
 
   async function activeAccountSessions(token) {
@@ -360,7 +368,7 @@ export function createControlPlaneClient({
     async pollDevice({ email: rawEmail, code, secret }) {
       const email = normalizeAccountEmail(rawEmail);
       if (!email || !validDeviceGrant({ code, secret })) throw new ControlPlaneError("invalid_request");
-      const { idempotencyKey, finish } = await exchangeFor(email, code, secret);
+      const { idempotencyKey, complete, finish } = await exchangeFor(email, code, secret);
       try {
         const poll = () => request("/v1/device/poll", {
           method: "POST", body: { code, secret }, allowEmpty: true, idempotencyKey,
@@ -374,8 +382,7 @@ export function createControlPlaneClient({
         if (response.status !== 200 || !accountToken) throw new ControlPlaneError("invalid_response");
         const user = await this.me(accountToken, { requireVerifiedEmail: true });
         if (user.email !== email) throw new ControlPlaneError("signed_out", 401);
-        finish();
-        return { accountToken, user };
+        return { accountToken, user, receipt: complete() };
       } catch (error) {
         if ([400, 401, 403, 410].includes(error.status)) finish();
         throw error;

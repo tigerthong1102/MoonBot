@@ -81,6 +81,9 @@ export function workPanel({ api, usd, refresh, bind }) {
   }
   model.onchange = display;
   const names = { chat: "Trò chuyện", team: "Nhóm phân tích", sheet: "Báo cáo bảng tính" };
+  function restoreModel(id) {
+    model.value = Array.from(model.options).some((o) => !o.disabled && o.value === id) ? id : "";
+  }
   function capture() {
     if (job?.kind === "workbook") return;
     if (!job && !text.value && !output.textContent && !sheet.hasFile()) return;
@@ -105,7 +108,7 @@ export function workPanel({ api, usd, refresh, bind }) {
     clear();
     job = target.job;
     kind.value = target.kind;
-    if (Array.from(model.options).some((o) => o.value === target.model)) model.value = target.model;
+    restoreModel(target.model);
     budget.value = target.budget;
     text.value = target.text;
     column.value = target.column;
@@ -173,7 +176,7 @@ export function workPanel({ api, usd, refresh, bind }) {
           budget.value = String(item.budget / 1000000);
           saveProgress.checked = true;
           const last = state.log.at(-1);
-          if (last && Array.from(model.options).some((o) => !o.disabled && o.value === last.model)) model.value = last.model;
+          restoreModel(last?.model);
           job = {
             ...info,
             step: state.steps,
@@ -233,14 +236,31 @@ export function workPanel({ api, usd, refresh, bind }) {
     recent.replaceChildren();
     display();
   };
+  const firstSteps = new WeakMap();
+  async function persistStop(current) {
+    const pending = !current.step && firstSteps.get(current);
+    const stopWork = () => api("work", { ...current, operation: "stop", continuation: undefined });
+    try {
+      await stopWork();
+    } catch (error) {
+      if (!pending) throw error;
+      await Promise.allSettled([pending]);
+      if (job === current) await stopWork();
+    }
+  }
   bind(stop, async () => {
-    if (!job) return;
+    if (!job || job.done) return;
     const current = job;
     current.done = true;
-    progress.textContent = "Đã dừng các bước tiếp theo. Bước đã gửi vẫn có thể tính phí.";
+    progress.textContent = "Đang yêu cầu dừng. Bước đã gửi vẫn có thể tính phí.";
     display();
-    if (current.step || current.parallel)
-      await api("work", { ...current, operation: "stop", continuation: undefined });
+    try {
+      await persistStop(current);
+      if (job === current) progress.textContent = "Đã dừng các bước tiếp theo. Bước đã gửi vẫn có thể tính phí.";
+    } catch (error) {
+      if (job === current) progress.textContent = "Chưa xác nhận dừng. Kiểm tra việc đã lưu trước khi tiếp tục.";
+      throw error;
+    }
   });
   bind(save, () => {
     const link = document.createElement("a");
@@ -283,7 +303,7 @@ export function workPanel({ api, usd, refresh, bind }) {
           const workbook = active.kind === "workbook";
           const content = workbook && active.step ? sheet.disclosure() : { text: question };
           let draft = "";
-          const result = await api(
+          const request = api(
             "work",
             { ...active, operation: "step", model: selected, ...content, stream },
             stream
@@ -294,6 +314,8 @@ export function workPanel({ api, usd, refresh, bind }) {
                 }
               : undefined,
           );
+          if (!active.step) firstSteps.set(active, request);
+          const result = await request;
           if (ticket !== epoch) return;
           if (!active.step || active.kind === "chat") output.textContent += "Bạn\n" + question + "\n\n";
           for (const item of result.reviews ?? [result])
@@ -301,7 +323,8 @@ export function workPanel({ api, usd, refresh, bind }) {
           output.scrollTop = output.scrollHeight;
           active.step = result.steps;
           active.continuation = result.continuation;
-          active.done ||= result.done;
+          if (active.done) break;
+          active.done = result.done;
           if (workbook && !active.done && active.step === 1) sheet.analyze(result.analysis);
           if (active.kind === "chat") text.value = "";
           const totals = await waitForSettlement({
@@ -338,6 +361,7 @@ export function workPanel({ api, usd, refresh, bind }) {
           await refresh();
         }
       } finally {
+        firstSteps.delete(active);
         if (ticket === epoch) {
           busy = false;
           display();

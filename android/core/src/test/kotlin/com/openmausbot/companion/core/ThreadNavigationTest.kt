@@ -19,6 +19,14 @@ class ThreadNavigationTest {
     private val closer = ThreadCloser("helper", "Helper", 4.0)
 
     @Test
+    fun loadingWorkShowsSelectedAndBackgroundWorkWithoutHiddenOrRoutineThreads() {
+        val visible = bot.copy(tasks = listOf(task("current"), task("idle"), task("queued").copy(activity = "queued"),
+            task("working").copy(busy = true), task("private").copy(busy = true, routineRunId = "run")))
+        val fleet = Fleet(listOf(visible, bot.copy(hidden = true, name = "Hidden")), emptyList())
+        assertEquals(listOf("Scout · current", "Scout · queued", "Scout · working"), fleet.loadingWork())
+    }
+
+    @Test
     fun savedFolderAndThreadOrderSurviveDuplicatesEmptyAndMissingFolders() {
         val folders = listOf(
             BotProject("second", "Second", "📚"), BotProject("first", "First"),

@@ -37,6 +37,12 @@ test("companion and web consume one paid allowance without changing personal or 
   assert.equal((await native({ ...body, account: "b" })).status, 409);
   assert.equal((await native({ ...body, period: "expired" })).status, 409);
   assert.equal(calls.length, 0);
+  for (const extra of [
+    { tools: [] }, { stream: true }, { provider: "other" }, { messages: [] },
+    { usage: 0 }, { execution: "schedule" }, { model: [models[0]] },
+  ]) assert.equal((await native({ ...body, ...extra })).status, 400);
+  assert.equal(calls.length, 0);
+  assert.equal(s.active("a").pending, 0);
   const response = await native(body);
   const result = await response.json();
   assert.equal(response.status, 200, JSON.stringify(result));
@@ -47,6 +53,19 @@ test("companion and web consume one paid allowance without changing personal or 
   assert.equal(s.active("b").spent, 0);
   assert.notEqual((await f.call("/commercial-draft", cookie, body)).status, 200);
   assert.equal(calls.length, 1);
+  const browser = { ...body, id: randomUUID(), historyGeneration: 0 };
+  const send = extra => f.call("/commercial-draft", cookie, { ...browser, ...extra });
+  assert.equal((await native(browser)).status, 400);
+  assert.equal((await send({ tools: [] })).status, 400);
+  assert.equal((await send({ historyGeneration: "0" })).status, 409);
+  assert.equal((await send({ historyGeneration: 1 })).status, 409);
+  assert.equal(calls.length, 1);
+  assert.equal(s.active("a").pending, 0);
+  const reply = await send({});
+  assert.equal(reply.status, 200);
+  const browserResult = await reply.json();
+  assert.equal(browserResult.commercial.used, (await (await native()).json()).commercial.used);
+  assert.equal(calls.length, 2);
   const work = (payload) =>
     fetch(f.url + "/api/commercial-work", {
       method: "POST",
@@ -58,13 +77,56 @@ test("companion and web consume one paid allowance without changing personal or 
   const response2 = await work(job);
   const result2 = await response2.json();
   assert.equal(response2.status, 200, JSON.stringify(result2));
-  assert.equal(result2.commercial.used, result.commercial.used + result2.cost);
+  assert.equal(result2.commercial.used, browserResult.commercial.used + result2.cost);
   assert.equal((await web()).commercial.used, result2.commercial.used);
   assert.equal((await work(job)).status, 409);
   f.tokens.clear();
   assert.equal((await native({ ...body, id: randomUUID() })).status, 401);
   assert.equal((await work({ ...job, operation: "status" })).status, 401);
-  assert.equal(calls.length, 2);
+  assert.equal(calls.length, 3);
+});
+
+test("erasing browser history invalidates stale paid work before any dispatch or reservation", async (t) => {
+  const f = await startMobileFixture();
+  const { s, ai, calls } = inferenceFixture();
+  t.after(async () => {
+    await f.close();
+    s.db.close();
+  });
+  bindIssuer(s, f.settings.accountOrigin);
+  const commercial = consumption(s, ai, ["a", "b", "c"]);
+  let dispatched = 0;
+  f.settings.commercial = { ...commercial, work(...args) {
+    dispatched++;
+    return commercial.work(...args);
+  } };
+  const cookie = await f.login("a");
+  const { period, models } = commercial.usage("a");
+  const job = { account: "a", period, model: models[0], id: randomUUID(), text: "Help with reply",
+    kind: "chat", task: randomUUID(), step: 0, budget: 50000, operation: "step" };
+  const erase = await f.call("/history/erase", cookie, {
+    account: "a", historyGeneration: 0, confirm: "erase-standalone-history",
+  });
+  assert.equal(erase.status, 200);
+  const { historyGeneration } = await erase.json();
+  assert.equal(historyGeneration, 1);
+  const send = extra => f.call("/commercial-work", cookie, { ...job, ...extra });
+  for (const operation of ["step", "recent", "restore", "forget", "stop", "status"]) {
+    const stale = await send({ historyGeneration: 0, operation });
+    assert.equal(stale.status, 409, operation);
+    assert.equal((await stale.json()).error.code, "history_changed");
+  }
+  assert.equal((await send({})).status, 409);
+  assert.equal((await send({ historyGeneration: "1" })).status, 409);
+  const draft = { account: job.account, id: randomUUID(), period, text: job.text, model: job.model };
+  assert.equal((await f.call("/commercial-draft", cookie, draft)).status, 409);
+  assert.equal((await f.call("/commercial-draft", cookie, { ...draft, historyGeneration: 0 })).status, 409);
+  assert.equal(dispatched, 0);
+  assert.equal(calls.length, 0);
+  assert.equal(s.active("a").pending, 0);
+  assert.equal((await send({ historyGeneration })).status, 200);
+  assert.equal(dispatched, 1);
+  assert.equal(calls.length, 1);
 });
 
 test("displayed spending headroom includes the staging key, customer ceiling, holds, windows and suspensions", async () => {

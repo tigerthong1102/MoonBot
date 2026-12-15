@@ -107,7 +107,7 @@ const labels = {
   next:["Next check on opening, shown in your time zone","Lần kiểm tra tiếp theo khi mở, theo giờ thiết bị"],unschedule:["Cancel check","Hủy lịch kiểm tra"],
   opc_renew:["Sign in again to authorize the next check.","Đăng nhập lại để cho phép lần kiểm tra tiếp theo."],
   hosted:["Run on the pilot server while the app is closed","Chạy trên máy chủ thử nghiệm khi đóng ứng dụng"],
-  hostPolicy:["Checks the account and fresh inputs. One catch-up check after downtime. No AI, sending or charges. Authorize again after sign-out or expiry.","Kiểm tra tài khoản và dữ liệu mới. Kiểm tra bù một lần sau gián đoạn. Không gọi AI, gửi tin hay tính phí. Cần bật lại khi đăng xuất hoặc hết hạn."],
+  hostPolicy:["Checks the account and fresh inputs. One catch-up check after downtime. No AI, sending or charges. Checks continue after sign-out for up to 31 days. Renew when authorization expires.","Kiểm tra tài khoản và dữ liệu mới. Kiểm tra bù một lần sau gián đoạn. Không gọi AI, gửi tin hay tính phí. Lịch vẫn chạy sau khi đăng xuất, tối đa 31 ngày. Hãy cấp quyền lại khi hết hạn."],
   nextHosted:["Server check","Lịch máy chủ"],
   briefPrepared:["Draft prepared","Đã tạo bản nháp"],
   unchanged:["No new input","Không có dữ liệu mới"],

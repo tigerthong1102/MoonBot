@@ -15,6 +15,18 @@ import { extractHandoffMedia } from "../turn-images.ts";
 import { verifyPortableFiles } from "../work-bot-upload-context.ts";
 import { workBotQueuedMessage, workBotQueuedFollowups, safeWorkBotFollowups } from "../steer-queue.ts";
 
+// The built-in CEO returns a pending card before the bot exists. Report
+// any Starter pause when approval actually creates the bot, including
+// when a suspended turn resumes from its saved decision.
+export function setupPauseNotice(request: TeamSetupRequest, createdPaused: (id: string) => string | null): string {
+  if (request.result?.state !== "applied") return "";
+  return request.result.bots
+    .filter(bot => bot.action === "created")
+    .map(bot => createdPaused(bot.id))
+    .filter(Boolean)
+    .join("\n");
+}
+
 export function createTeamSetupResponder(deps: {
   store: Store;
   availableData(botId: string, cardId: string): boolean;
@@ -31,6 +43,7 @@ export function createTeamSetupResponder(deps: {
   dataDir: string;
   answerCardNode(threadId: string, messageId: string, text: string): boolean;
   teamSetupDecisionText(request: TeamSetupRequest): string;
+  createdPaused(botId: string): string | null;
 }) {
   const { store, workBotChoiceLocks, assertAvailable, cloudTeam, sharedNonTeam, teamHost, threadLanguage, assertTeamComputerChangeIdle, teamSetupRequests, workBotRouter, dataDir, answerCardNode, teamSetupDecisionText } = deps;
 async function resolveAndSendTeamSetup(res: ServerResponse, args: { botId: string; threadId: string; requestId: string; behavior: string }, ownerReview: boolean): Promise<boolean> {
@@ -118,9 +131,10 @@ async function resolveAndSendTeamSetup(res: ServerResponse, args: { botId: strin
       store.patchMessage(args.threadId, current.id, { card: { ...current.card, teamSetupRequest: { ...current.card.teamSetupRequest, resumed: true } } });
     }
   }
+  const paused = setupPauseNotice(resolved.request, deps.createdPaused);
   const cleanupFailed = Boolean(sourceMessageId && workBotRouter.hasCleanupFailure(args.threadId, sourceMessageId));
   const routingState = sourceMessageId ? (cleanupFailed ? "interrupted" : store.messagesFor(args.threadId).find(row => row.id === sourceMessageId)?.workBotRouting?.state) : undefined;
-  json(res, 200, { ok: true, outcome: resolved.result.state === "applied" ? "allowed-once" : "rejected", result: resolved.result, alreadySettled: resolved.duplicate, ...(routingState ? { routingState } : {}), ...(cleanupFailed ? { settlementPending: true, message: serverLine(threadLanguage(args.threadId), "server.workBot.restartToRecover") } : {}) });
+  json(res, 200, { ok: true, outcome: resolved.result.state === "applied" ? "allowed-once" : "rejected", result: resolved.result, alreadySettled: resolved.duplicate, ...(paused ? { paused } : {}), ...(routingState ? { routingState } : {}), ...(cleanupFailed ? { settlementPending: true, message: serverLine(threadLanguage(args.threadId), "server.workBot.restartToRecover") } : {}) });
   return true;
   } finally { if (shouldLock) workBotChoiceLocks.delete(args.threadId); }
 }

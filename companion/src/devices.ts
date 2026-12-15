@@ -14,11 +14,10 @@ export interface DeviceRecord {
   tokenHash: string;
   createdAt: number;
   lastSeenAt: number;
-  /** Off on every new and migrated device until the computer owner enables it. */
+  /** Only a host-approved pairing window or a later host action can grant access. */
   cloudDesktopAccess: boolean;
   /** A separate grant from cloudDesktopAccess: a browser signed into the
-   * person's real accounts is a different risk from a disposable VM. Off on
-   * every new and migrated device until the computer owner enables it. */
+   * person's real accounts is a different risk from a disposable VM. */
   browserControlAccess: boolean;
   /** "local": Wi-Fi and Tailscale only. The relay never admits it and its psk is never tried there. */
   routes: DeviceRoutes;
@@ -40,6 +39,7 @@ export interface PairingRefusal {
  * persisted. `code` is six digits, so it lives two minutes and dies after a
  * few wrong guesses. Redeeming either burns both. */
 export interface PairingWindow {
+  access?: Pick<DeviceRecord, "cloudDesktopAccess" | "browserControlAccess">;
   code: string;
   token: string;
   expiresAt: number;
@@ -227,7 +227,7 @@ export class DeviceRegistry {
   /** A fresh code while the pairing screen stays open; the one before keeps its remaining time. */
   renewPairing(): PairingWindow {
     const current = this.pairing();
-    const next = this.newWindow();
+    const next = this.newWindow(current?.access);
     this.previousWindow = current;
     this.window = next;
     this.changed();
@@ -235,8 +235,9 @@ export class DeviceRegistry {
   }
 
   /** `randomInt`, not `Math.random`: the code is a credential. */
-  private newWindow(): PairingWindow {
+  private newWindow(access?: PairingWindow["access"]): PairingWindow {
     return {
+      ...(access && { access: { ...access } }),
       code: String(randomInt(0, 1_000_000)).padStart(6, "0"),
       token: `omb_pair_${randomBytes(32).toString("base64url")}`,
       expiresAt: Date.now() + PAIRING_TTL_MS,
@@ -245,10 +246,10 @@ export class DeviceRegistry {
   }
 
   /** Replaces any open window. */
-  openPairing(): PairingWindow {
+  openPairing(access?: PairingWindow["access"]): PairingWindow {
     this.clearReplay();
     this.previousWindow = null;
-    this.window = this.newWindow();
+    this.window = this.newWindow(access);
     this.changed();
     return this.window;
   }
@@ -347,9 +348,9 @@ export class DeviceRegistry {
       tokenHash: sha256(token),
       createdAt: Date.now(),
       lastSeenAt: Date.now(),
-      cloudDesktopAccess: false,
-      browserControlAccess: false,
-      // The owner's restriction carries over; a grant never does.
+      cloudDesktopAccess: window.access?.cloudDesktopAccess === true,
+      browserControlAccess: window.access?.browserControlAccess === true,
+      // The owner's route restriction carries over. Only this window can grant control.
       routes: replaced?.routes ?? "any",
     };
     const previous = this.devices;

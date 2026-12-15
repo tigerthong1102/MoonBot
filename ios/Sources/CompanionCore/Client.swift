@@ -738,10 +738,10 @@ public struct CompanionClient: Sendable {
         try await aiScheduleRequest("receipt",account,nil,["id":id],as:AiReceipt.self)
     }
     public func aiQuote(_ account: String, input: AiInstruction) async throws -> AiQuote {
-        try await aiScheduleRequest("quote",account,input,as:AiQuote.self)
+        try await aiScheduleRequest("quote",account,input,["afterLogout":true],as:AiQuote.self)
     }
     public func enableAiSchedule(_ account: String,input: AiInstruction,id: String,quote: AiQuote) async throws -> AiScheduleList {
-        try await aiScheduleRequest("enable",account,input,["id":id,"consent":"schedule-managed-ai","model":quote.model,
+        try await aiScheduleRequest("enable",account,input,["id":id,"consent":"schedule-managed-ai-account","model":quote.model,
           "perRunMicros":quote.perRunMicros,"totalMicros":quote.totalMicros,"nextAt":quote.nextAt,"expires":quote.expires,
           "quoteId":quote.quoteId],as:AiScheduleList.self)
     }
@@ -1028,6 +1028,10 @@ public struct CompanionClient: Sendable {
     ) {
         try Task.checkCancellation()
         let fleet = try await fleet(messages: limit)
+        return (fleet, try await waitingPages(for: fleet, limit: limit))
+    }
+
+    public func waitingPages(for fleet: Fleet, limit: Int) async throws -> [String: ThreadPage] {
         var waitingThreads: [String: ThreadPage] = [:]
         let owners = fleet.bots.map { ($0.threadId, $0.tasks ?? []) }
             + fleet.groups.map { ($0.threadId, $0.tasks ?? []) }
@@ -1039,7 +1043,7 @@ public struct CompanionClient: Sendable {
             }
         }
         try Task.checkCancellation()
-        return (fleet, waitingThreads)
+        return waitingThreads
     }
 
     public struct ScopedSendRefusal: LocalizedError, Sendable {

@@ -10,7 +10,7 @@ import { mobileWork } from "../../apps/ai-pilot/mobile-work.js";
 const el = (id) => document.getElementById(id);
 const allow = async () => {};
 const usd = String;
-function setup() {
+function setup(stepGate) {
   vi.stubGlobal("Option", function Option(text, value) {
     const node = document.createElement("option");
     node.textContent = text;
@@ -25,7 +25,8 @@ function setup() {
   const api = async (path, body) => {
     expect(path).toBe("work");
     jobs.push(body);
-    return ai.work("a", body, allow);
+    const run = () => ai.work("a", body, allow);
+    return body.operation === "step" && stepGate ? stepGate(run) : run();
   };
   const panel = workPanel({
     api,
@@ -56,7 +57,7 @@ function setup() {
     },
   };
   const model = document.createElement("select");
-  model.append(new Option("openai/gpt-4.1-mini", "openai/gpt-4.1-mini"));
+  for (const id of mobile.usage("a").models) model.append(new Option(id, id));
   function phone() {
     mobileWork(root, mobile.usage("a"), controls, model);
   }
@@ -93,6 +94,7 @@ it("resumes web work on a phone and returns to web without a second charge for r
     text.dispatchEvent(new Event("input"));
     click("send");
     await vi.waitFor(() => expect(session.work.job.step).toBe(2));
+    expect(calls[1].body.model).toBe(calls[0].body.model);
     expect(calls[1].body.messages[1].content).toBe("test task");
     show();
     el("savedRefresh").click();
@@ -498,6 +500,125 @@ it("allows web recovery, export and deletion without a routable model and preven
     panel({state:"active",period:{...period, frozen:true},models:[]});
     expect(el("workspace").hidden).toBe(true);
   } finally {
+    s.db.close();
+  }
+});
+
+it("requires a new model choice after restoring an unavailable selection or returning to it", async () => {
+  const { s, calls, panel } = setup();
+  try {
+    const form = el("work");
+    const { model, saveProgress, text } = form.elements;
+    const [saved, replacement] = s.catalog.read().plans[0].models;
+    const period = { id: s.active("a").id };
+    model.value = saved;
+    saveProgress.checked = true;
+    text.value = "first question";
+    form.dispatchEvent(new Event("submit", { cancelable: true }));
+    await vi.waitFor(() => expect(el("workLog").textContent).toContain("first question"));
+    panel();
+    model.replaceChildren();
+    panel({ state: "active", period, models: [replacement] });
+    model.value = replacement;
+    text.value = "unrelated draft";
+    el("savedRefresh").click();
+    await vi.waitFor(() => expect(el("savedJobs").querySelector("button")).toBeTruthy());
+    el("savedJobs").querySelector("button").click();
+    await vi.waitFor(() => expect(el("workLog").textContent).toContain("first question"));
+    expect(model.value).toBe("");
+    expect(el("runWork").disabled).toBe(true);
+    text.value = "do not charge";
+    form.dispatchEvent(new Event("submit", { cancelable: true }));
+    el("backWork").click();
+    expect(model.value).toBe(replacement);
+    expect(text.value).toBe("unrelated draft");
+    panel({ state: "active", period, models: [saved] });
+    el("backWork").click();
+    el("backWork").click();
+    expect(model.value).toBe("");
+    expect(el("runWork").disabled).toBe(true);
+    expect(calls).toHaveLength(1);
+  } finally {
+    s.db.close();
+  }
+});
+
+it("does not charge the only remaining phone model when opening work from a removed model", async () => {
+  const { s, calls, root, click, mobile, controls, session } = setup();
+  try {
+    const form = el("work");
+    const [saved, replacement] = s.catalog.read().plans[0].models;
+    form.elements.model.value = saved;
+    form.elements.saveProgress.checked = true;
+    form.elements.text.value = "first question";
+    form.dispatchEvent(new Event("submit", { cancelable: true }));
+    await vi.waitFor(() => expect(el("workLog").textContent).toContain("first question"));
+    s.availableModels = () => [replacement];
+    commercialUsage(root, mobile.usage("a"), controls);
+    const model = root.querySelector("select");
+    model.value = replacement;
+    model.dispatchEvent(new Event("change"));
+    const text = root.querySelector("details textarea");
+    text.value = "other draft";
+    text.dispatchEvent(new Event("input"));
+    click("commercialSaved");
+    await vi.waitFor(() => expect(root.textContent).toContain("commercialOpen"));
+    click("commercialOpen");
+    await vi.waitFor(() => expect(root.querySelector("pre").textContent).toContain("first question"));
+    expect(model.value).toBe("");
+    expect(session.model).toBe("");
+    text.value = "not yet";
+    text.dispatchEvent(new Event("input"));
+    const send = [...root.querySelectorAll("details button")].find((b) => b.textContent === "send");
+    expect(send.disabled).toBe(true);
+    click("commercialBack");
+    expect(model.value).toBe(replacement);
+    expect(text.value).toBe("other draft");
+    click("commercialBack");
+    expect(model.value).toBe("");
+    model.value = replacement;
+    model.dispatchEvent(new Event("change"));
+    expect(send.disabled).toBe(false);
+    expect(calls).toHaveLength(1);
+  } finally {
+    s.db.close();
+  }
+});
+
+it.each(["before reservation", "before response"])("persists a stop on the first saved step %s", async (timing) => {
+  const gate = Promise.withResolvers();
+  const paused = Promise.withResolvers();
+  const { s, calls, jobs, mobile } = setup(async (run) => {
+    if (timing === "before reservation") {
+      paused.resolve();
+      await gate.promise;
+    }
+    const result = await run();
+    paused.resolve();
+    await gate.promise;
+    return result;
+  });
+  try {
+    const form = el("work");
+    form.elements.model.value = s.catalog.read().plans[0].models[0];
+    form.elements.saveProgress.checked = true;
+    form.elements.text.value = "first and only request";
+    form.dispatchEvent(new Event("submit", { cancelable: true }));
+    await paused.promise;
+    expect(el("stopWork").hidden).toBe(false);
+    el("stopWork").click();
+    gate.resolve();
+    await vi.waitFor(() => expect(s.get("SELECT stopped FROM ai_work WHERE owner='a'")?.stopped).toBe(1));
+    const { task, period, kind, budget } = jobs[0];
+    const restored = await mobile.work("a", { account: "a", operation: "restore", task, period, kind, budget }, allow);
+    expect(restored).toMatchObject({ stopped: true, done: true, steps: 1 });
+    expect(restored.continuation).toBeUndefined();
+    expect(jobs.filter((body) => body.operation === "step")).toHaveLength(1);
+    expect(calls).toHaveLength(1);
+    expect(s.active("a").spent).toBe(4);
+    expect(s.active("b").spent).toBe(0);
+  } finally {
+    gate.resolve();
     s.db.close();
   }
 });

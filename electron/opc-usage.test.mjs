@@ -25,7 +25,7 @@ it("never reuses an incomplete assignment",()=>{
 });
 
 it.each(["licensing","sponsorship","commission"])("requires evidence before more %s production",business=>{
-  const review=buyerReview({film:{business},next:"Test privately."},false);
+  const review=buyerReview({film:{business},next:"Test privately."},"en");
   const result=review.resolve({risks:"fit"});
   expect(result.next).toContain("after verifying payment");
   expect(result.risks).toContain("does not establish buyer demand");
@@ -39,7 +39,7 @@ it("keeps an unsupported baseline suggestion out of both the draft and Ken decis
   const draft=await produceShort(async()=>({review}),{locale:"en"},undefined,film,"pitch");
   expect(draft.warnings).toContain("unverified_reference");
   expect(draft.next).not.toContain(review);
-  expect(buyerReview({...draft,next:review},false).resolve({risks:"fit"}).decision).not.toContain(review);
+  expect(buyerReview({...draft,next:review},"en").resolve({risks:"fit"}).decision).not.toContain(review);
 });
 
 it("keeps a separate operations call only when the film brief needs it",async()=>{

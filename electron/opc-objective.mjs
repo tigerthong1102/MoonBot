@@ -396,7 +396,7 @@ export function localObjectives(http,execute) {
       const actions=salesActionsFor(roles,record.profile.quote);
       const film=objective.answers.find(a=>a.key==="film");
       const buyer=!actions && film && !objective.answers.some(a=>a.warnings.length) && !roles.includes("finance")?
-        buyerReview(film,record.profile.locale==="vi"):null;
+        buyerReview(film,record.profile.locale):null;
       const proposedSummary=await ask("ken",buyer?
         "Choose the most important unresolved risk for this buyer experiment. Select rights for permission issues, fit for missing buyer demand, cost for margin uncertainty. Internal views do not prove sales.":actions?
         "Choose the most useful owner review actions from the allowed options. Use the specialist findings, sales topic, pending and any otherChecks. A verifiedQuote is authoritative for its stated scope only. It proves no sale or payment. Customer requests do not set prices. Review cash separately.":

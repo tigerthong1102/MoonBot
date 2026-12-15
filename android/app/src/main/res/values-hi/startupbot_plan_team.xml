@@ -1,0 +1,23 @@
+<resources>
+    <string name="team_title">टीम की समीक्षा</string>
+    <string name="team_start">टीम की समीक्षा शुरू करें</string>
+    <string name="team_next">अगला चरण</string>
+    <string name="team_check">स्थिति जाँचें</string>
+    <string name="team_stop">आगे के चरण रोकें</string>
+    <string name="team_progress">चरण</string>
+    <string name="team_cost">लागत</string>
+    <string name="team_pending">लंबित</string>
+    <string name="team_uncertain">डिलीवरी की पुष्टि नहीं हुई। फिर से शुरू करने से पहले उपयोग जाँचें।</string>
+    <string name="team_changed">खाता या प्लान बदल गया है। उपयोग रीफ़्रेश करें।</string>
+    <string name="team_chief">रणनीति</string>
+    <string name="team_sales_desk">बिक्री</string>
+    <string name="team_finance">वित्त</string>
+    <string name="team_growth">मार्केटिंग</string>
+    <string name="team_operations">संचालन</string>
+    <string name="team_coordinator">सारांश</string>
+    <string name="team_stopped">रोक दिया गया</string>
+    <string name="team_clear">समीक्षा साफ़ करें</string>
+    <string name="team_completed">पूरा हुआ</string>
+    <string name="team_wait">काम जारी है…</string>
+    <string name="team_note">पाँच समीक्षाएँ और एक सारांश। हर चरण खुद शुरू करें।</string>
+</resources>

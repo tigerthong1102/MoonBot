@@ -1,6 +1,8 @@
 import type { PairingE2EDescriptor } from "../../shared/pairing-link";
 import type { CompanionEndpoint } from "./companion-pairing";
 
+export type PhoneAccess = Required<Pick<PhoneDevice, "cloudDesktopAccess" | "browserControlAccess">>;
+
 export interface PhoneDevice {
   id: string;
   name: string;
@@ -93,6 +95,7 @@ export type CompanionBridge = {
   setTailscaleComputers?: (on: boolean) => Promise<CompanionState>;
   setRoute?: (route: CompanionRoute, on: boolean) => Promise<CompanionState>;
   dismissNotice?: (route: CompanionRoute) => Promise<CompanionState>;
+  pairingWithAccess?: (access: PhoneAccess) => Promise<CompanionState>;
   pairing: (open: boolean, expectedToken?: string) => Promise<CompanionState>;
   cloudDesktop: (deviceId: string, allowed: boolean) => Promise<CompanionState>;
   browserControl: (deviceId: string, allowed: boolean) => Promise<CompanionState>;

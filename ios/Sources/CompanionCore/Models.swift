@@ -651,6 +651,7 @@ public struct ModelOption: Codable, Hashable, Identifiable, Sendable {
 public struct ModelCatalog: Codable, Hashable, Sendable {
     public var `default`: String
     public var options: [ModelOption]
+    public var otherModels: [ModelOption]?
 }
 
 /// The small, phone-safe part of an engine's capabilities needed by bot

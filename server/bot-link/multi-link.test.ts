@@ -287,7 +287,9 @@ describe("one place holds several links", () => {
     await computer.handOff("writer", call(["Builder"], "Build the page"));
     await server.handOff("builder", call(["Analyst"], "Count the orders"));
     await until(() => computer.results.length === 1 && server.results.length === 1, "both results are back");
-    expect(server.runs[0]).toEqual({ botId: "builder", text: "Build the page" });
+    expect(server.runs.filter((run) => run.text === "Build the page")).toEqual([{ botId: "builder", text: "Build the page" }]);
+    expect(computer.results[0]?.result).toBe("builder on server did: Build the page");
+    expect(server.results[0]?.result).toBe("analyst on cloud did: Count the orders");
     expect(cloud.runs).toEqual([{ botId: "analyst", text: "Count the orders" }]);
     expect(computer.runs.map((run) => run.botId)).not.toContain("analyst");
 

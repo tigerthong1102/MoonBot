@@ -417,3 +417,35 @@ describe("originIsLoopback", () => {
     expect(originIsLoopback("https://localhost.evil.example")).toBe(false);
   });
 });
+
+describe("host-selected phone permissions", () => {
+  const path = "/pairing/with-access";
+  const grants = { cloudDesktopAccess: true, browserControlAccess: true };
+
+  it("requires an authenticated, same-origin host and both explicit booleans", async () => {
+    const body = JSON.stringify(grants);
+    expect((await ask("POST", path, {}, body, {})).status).toBe(403);
+    expect((await ask("POST", path, { origin: "https://elsewhere.invalid" }, body)).status).toBe(403);
+    for (const invalid of ["{", "null", "{}", JSON.stringify({ ...grants, browserControlAccess: "false" })]) {
+      expect((await ask("POST", path, {}, invalid)).status).toBe(400);
+    }
+  });
+
+  it.each([[true, true], [true, false], [false, true], [false, false]])(
+    "limits desktop %s and browser %s to one window and its renewal", async (cloudDesktopAccess, browserControlAccess) => {
+      const access = { cloudDesktopAccess, browserControlAccess };
+      const opened = await ask("POST", path, {}, JSON.stringify(access));
+      expect(opened.status).toBe(201);
+      const renewed = await ask("POST", "/pairing/renew");
+      const result = devices.redeem(renewed.body.pairing.token, "Phone");
+      if ("error" in result) throw new Error(result.code);
+      expect(devices.authenticate(result.token)).toMatchObject(access);
+      expect(devices.redeem(opened.body.pairing.token, "Other")).toHaveProperty("error");
+      const old = devices.redeem(devices.openPairing().code, "Legacy");
+      if ("error" in old) throw new Error(old.code);
+      expect(old.device).toMatchObject({ cloudDesktopAccess: false, browserControlAccess: false });
+      devices.revoke(result.device.id);
+      devices.revoke(old.device.id);
+    },
+  );
+});

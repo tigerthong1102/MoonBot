@@ -60,6 +60,7 @@ describe("Mistral provider", () => {
     const instance = await create();
     await instance.refreshModels?.();
     expect(instance.models.default).toBe("mistral-large-latest");
+    expect(instance.models.otherModels?.map(m => m.id)).toEqual(["embed", "archived"]);
     expect(instance.models.options).toEqual([
       { id: "mistral-large-2512", label: "Mistral Large 3", contextWindow: 262144 },
       { id: "mistral-large-latest", label: "mistral-large-latest", contextWindow: 262144 },
@@ -70,6 +71,14 @@ describe("Mistral provider", () => {
     data = { error: "offline" };
     await instance.refreshModels?.();
     expect(instance.models.options).toHaveLength(2);
+    await instance.dispose();
+  });
+
+  it("keeps a media-only catalog visible even when its ID was pinned for chat", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json([{ id: "media", capabilities: { completion_chat: false } }])));
+    const instance = await create({ model: "media" });
+    await instance.refreshModels?.();
+    expect(instance.models).toEqual({ default: "", options: [], otherModels: [{ id: "media", label: "media" }] });
     await instance.dispose();
   });
 

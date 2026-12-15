@@ -157,6 +157,7 @@ function currentRow(input: SimpleMenuInput): MenuCurrent {
   const row = { instance: active, label: modelName(active, selection.model, selection.variant), title: `${active ? `${engineDisplayName(active)} · ${name}${variantSuffix(active, selection.model, selection.variant)}` : name}${detail ? ` · ${detail}` : ""}`, warning: false, pending: false };
   if (!active) return loading ? { ...row, pending: true } : { ...row, meta: t("model.simple.unavailable"), warning: true };
   if (!option && input.refreshing === active.instanceId) return { ...row, pending: true };
+  if (option?.unavailableInChat) return { ...row, meta: t("model.simple.unavailable"), warning: true, blocked: true };
   if (option?.orgBlocked) return { ...row, meta: t("model.orgBlocked"), warning: true, blocked: true };
   if (option?.needsCliUpdate) return { ...row, meta: t("engines.updateClaude"), warning: true, blocked: true };
   if (active.policy) return { ...row, meta: t("policy.managedBy", { organization: active.policy.organizationName }), warning: true };
@@ -199,7 +200,7 @@ export function simpleModelMenu(input: SimpleMenuInput): SimpleMenu {
         ...(repeated.has(option.label) && option.provider ? { route: option.provider } : {}),
         ...(detail ? { detail } : {}),
         current: currentSelection ? choiceIsSelected(option, currentSelection) : false,
-        blocked: option.orgBlocked === true || option.needsCliUpdate !== undefined,
+        blocked: option.unavailableInChat === true || option.orgBlocked === true || option.needsCliUpdate !== undefined,
       };
     };
     const mixed = own.length > 0 && own.length < all.length;

@@ -42,7 +42,7 @@ extension CompanionState {
                 guard seen.insert(chat.conversationID).inserted else { continue }
                 if task.activity == "waiting-on-you" {
                     out.append(ChatUpdate(chat: chat, kind: .needsYou, line: "Waiting on you", card: nil))
-                } else if task.activity == "queued" || projected.busy == true {
+                } else if task.activity == "queued" || task.activity == "working" || projected.busy == true {
                     out.append(ChatUpdate(chat: chat, kind: .working,
                         line: task.activity == "queued" ? "Queued — waiting for an available slot" : workingLine(threadId: task.threadId), card: nil))
                 } else if projected.unread {
@@ -56,7 +56,10 @@ extension CompanionState {
                 guard let projected = room.projected(forThread: thread) else { continue }
                 let chat = Chat.room(projected)
                 guard seen.insert(chat.conversationID).inserted else { continue }
-                if projected.busyBotId != nil {
+                let task = room.tasks?.first { $0.threadId == thread }
+                if task?.activity == "waiting-on-you" {
+                    out.append(ChatUpdate(chat: chat, kind: .needsYou, line: "Waiting on you", card: nil))
+                } else if projected.busyBotId != nil || task?.busy == true || task?.activity == "working" || task?.activity == "queued" {
                     out.append(ChatUpdate(chat: chat, kind: .working, line: workingLine(threadId: thread), card: nil))
                 } else if projected.unread {
                     out.append(ChatUpdate(chat: chat, kind: .toReview, line: lastLine(threadId: thread), card: nil))

@@ -37,6 +37,10 @@ private struct UsageSnapshot: View {
     var body: some View {
         List {
             if let usage {
+                if let plan = usage.commercial {
+                    PlanDraft(connectionID: connectionID, revision: revision, account: usage.account, plan: plan)
+                        .id(plan.period)
+                }
                 LabeledContent {
                     Text(verbatim: usageAmount(usage.available, locale: locale))
                 } label: { Text("Available for AI", tableName: "StartupBotMobile") }
@@ -81,6 +85,64 @@ private struct UsageSnapshot: View {
                 loading = false
                 try? await Task.sleep(for: .seconds(60))
             }
+        }
+    }
+}
+
+private struct PlanDraft: View {
+    @EnvironmentObject private var session: Session
+    @Environment(\.locale) private var locale
+    let connectionID: String
+    let revision: UUID
+    let account: String
+    let plan: CompanionClient.PlanUsage
+    @State private var selected: String?
+    @State private var message = ""
+    @State private var reply = ""
+    @State private var requestID: String?
+    private var sending: Bool { requestID != nil }
+    @State private var failed = false
+    @State private var latest: CompanionClient.PlanUsage?
+
+    var body: some View {
+        let current = latest ?? plan
+        let model = selected ?? plan.models[0]
+        Section {
+            LabeledContent {
+                Text(verbatim: usageAmount(current.remaining, locale: locale) + " / " + usageAmount(current.allowance, locale: locale))
+            } label: { Text("Available for AI", tableName: "StartupBotMobile") }
+            LabeledContent {
+                Text(verbatim: usageAmount(current.pending, locale: locale))
+            } label: { Text("Pending reservation", tableName: "StartupBotMobile") }
+            if current.active && current.remaining > 0 {
+                Picker("Model", selection: Binding(get: { model }, set: { selected = $0 })) {
+                    ForEach(plan.models, id: \.self) { Text(verbatim: $0).tag($0) }
+                }.disabled(sending)
+                TextField("Message", text: $message, axis: .vertical).lineLimit(2...6).disabled(sending)
+                Button { requestID = UUID().uuidString } label: {
+                    Text("Draft a reply using plan allowance", tableName: "StartupBotMobile")
+                }.disabled(sending || failed || message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || message.utf8.count > 12000)
+            }
+            if sending { ProgressView() }
+            if failed { Text("Refresh balance and usage", tableName: "StartupBotMobile") }
+            if !reply.isEmpty { Text(verbatim: reply).textSelection(.enabled) }
+        } header: { Text(verbatim: plan.name) }
+        .onChange(of: plan.used) { latest = nil }
+        .onChange(of: plan.pending) { latest = nil }
+        .onChange(of: plan.active) { latest = nil }
+        .task(id: requestID) {
+            guard let id = requestID, revision == session.clientRevision else { return }
+            defer { if id == requestID { requestID = nil } }
+            reply = ""
+            do {
+                try Task.checkCancellation()
+                let result = try await session.mobileAccountRequest(connectionID: connectionID) { client in
+                    try await client.planReply(account: account, plan: plan, model: model, text: message, id: id)
+                }
+                guard revision == session.clientRevision, !Task.isCancelled else { return }
+                latest = result.commercial
+                reply = result.reply
+            } catch { failed = true }
         }
     }
 }

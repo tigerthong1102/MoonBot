@@ -1,0 +1,374 @@
+import { adjustments } from "./adjustments.mjs";
+import { createHmac, timingSafeEqual } from "node:crypto";
+import { Fault, digest } from "../ledger.mjs";
+import { plans, planFor } from "./catalog.mjs";
+import { requireState as check } from "./periods.mjs";
+
+function id(value, prefix) {
+  check(typeof value === "string" && new RegExp("^" + prefix + "_[a-z0-9]{26}$").test(value), "paddle_id");
+  return value;
+}
+function minor(value) {
+  check(typeof value === "string" && /^(0|[1-9][0-9]{0,8})$/.test(value), "invalid_total");
+  return Number(value);
+}
+export function verifyEvent(raw, header, secret) {
+  const parts = header?.split(";").map((t) => t.trim()) ?? [];
+  const ts = parts.filter((p) => p.startsWith("ts="));
+  if (
+    !secret ||
+    ts.length !== 1 ||
+    !/^ts=\d{10}$/.test(ts[0]) ||
+    Math.abs(Math.floor(Date.now() / 1000) - Number(ts[0].slice(3))) > 5
+  )
+    throw new Fault(401, "invalid_signature");
+  const expected = createHmac("sha256", secret)
+    .update(ts[0].slice(3) + ":")
+    .update(raw)
+    .digest();
+  if (!parts.some((p) => /^h1=[0-9a-f]{64}$/.test(p) && timingSafeEqual(expected, Buffer.from(p.slice(3), "hex"))))
+    throw new Fault(401, "invalid_signature");
+  const event = JSON.parse(raw.toString("utf8"));
+  id(event.event_id, "evt");
+  check(
+    Number.isFinite(Date.parse(event.occurred_at)) &&
+      /^(transaction|subscription|adjustment|customer)\.[a-z_]+$/.test(event.event_type),
+  );
+  const family = event.event_type.split(".")[0];
+  id(event.data?.id, { transaction: "txn", subscription: "sub", adjustment: "adj", customer: "ctm" }[family]);
+  return event;
+}
+export function paddleApi(environment, key, http = fetch) {
+  check(
+    ["sandbox", "live"].includes(environment) &&
+      key?.startsWith("pdl_" + (environment === "sandbox" ? "sdbx" : "live") + "_apikey_"),
+    "paddle_environment",
+  );
+  const host = environment === "sandbox" ? "https://sandbox-api.paddle.com" : "https://api.paddle.com";
+  return async (path, body, method = body ? "POST" : "GET") => {
+    const response = await http(host + path, {
+      method,
+      headers: { Authorization: "Bearer " + key, "Content-Type": "application/json", "Paddle-Version": "1" },
+      redirect: "error",
+      signal: AbortSignal.timeout(12000),
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    if (!response.ok) throw new Fault(503, "paddle_" + response.status);
+    const result = await response.json();
+    check(!result.meta?.pagination?.has_more, "pagination_review");
+    return result.data;
+  };
+}
+export function validatePrice(price, p, product) {
+  check(
+    price?.product_id === id(product, "pro") &&
+      price.status === "active" &&
+      price.billing_cycle?.interval === "month" &&
+      price.billing_cycle.frequency === 1 &&
+      price.unit_price?.currency_code === "USD" &&
+      minor(price.unit_price.amount) === p.amount &&
+      !price.trial_period &&
+      !price.unit_price_overrides?.length &&
+      price.tax_mode === "external" &&
+      price.quantity?.minimum === 1 &&
+      price.quantity.maximum === 1,
+    "price_review",
+  );
+}
+export function billing(s, config, api = paddleApi(s.environment, config.apiKey)) {
+  check(config.environment === s.environment);
+  const adjustment = adjustments(s);
+  const catalog = plans.map((p) => ({
+    ...p,
+    price: id(config[p.id]?.price, "pri"),
+    product: id(config[p.id]?.product, "pro"),
+  }));
+  check(new Set(catalog.map((p) => p.price)).size === 3 && new Set(catalog.map((p) => p.product)).size === 3);
+  const item = (p) => [{ price_id: p.price, quantity: 1 }];
+  async function offer(name) {
+    const p = catalog.find((x) => x.id === planFor(name).id);
+    const price = await api("/prices/" + p.price);
+    check(price.id === p.price);
+    validatePrice(price, p, p.product);
+    return p;
+  }
+  const running = new Set();
+  async function checkout(owner, email, name, authorize, revision) {
+    check(!running.has(owner), "checkout_in_review");
+    running.add(owner);
+    try {
+      return await startCheckout(owner, email, name, authorize, revision);
+    } finally {
+      running.delete(owner);
+    }
+  }
+  async function startCheckout(owner, email, name, authorize, revision) {
+    const p = await offer(name);
+    const prior = s.contract(owner);
+    let restart = null;
+    if (s.restartable(prior)) {
+      const sub = await refresh(prior);
+      check(sub.status === "canceled", "subscription_changed");
+      restart = prior.orderId;
+    }
+    await authorize();
+    const c = s.order(owner, p.id, revision, restart);
+    if (c.url) return c.url;
+    let customer = c.customer;
+    if (!customer) {
+      const result = await api("/customers", { email, custom_data: { order: c.orderId } });
+      check(result.email === email);
+      customer = id(result.id, "ctm");
+      s.run("UPDATE ai_customers SET customer=? WHERE owner=? AND customer IS NULL", customer, owner);
+    }
+    await authorize();
+    s.enabled("checkout", owner);
+    s.catalog.sale(p.id, revision ?? 1);
+    check(
+      s.run("UPDATE orders SET state='dispatching' WHERE id=? AND state='pending' AND session IS NULL", c.orderId)
+        .changes,
+      "checkout_in_review",
+    );
+    const txn = await api("/transactions", {
+      items: item(p),
+      customer_id: customer,
+      currency_code: "USD",
+      collection_mode: "automatic",
+      custom_data: { order: c.orderId },
+    });
+    check(txn.customer_id === customer && txn.checkout?.url);
+    const url = new URL(txn.checkout.url);
+    check(
+      url.protocol === "https:" &&
+        url.origin === config.origin &&
+        url.searchParams.get("_ptxn") === id(txn.id, "txn"),
+      "checkout_domain",
+    );
+    check(
+      s.run("UPDATE orders SET session=?,url=? WHERE id=? AND session IS NULL", txn.id, url.href, c.orderId)
+        .changes === 1,
+    );
+    return url.href;
+  }
+  function accept(raw, header) {
+    const e = verifyEvent(raw, header, config.webhookSecret);
+    s.ledger.tx(() => {
+      const inserted = s.run(
+        "INSERT OR IGNORE INTO ai_events(id,kind,resource,occurred,hash,state) VALUES(?,?,?,?,?,'queued')",
+        e.event_id,
+        e.event_type,
+        e.data.id,
+        e.occurred_at,
+        digest(raw),
+      );
+      if (inserted.changes && e.event_type.startsWith("adjustment.")) {
+        const payment = id(e.data.transaction_id, "txn");
+        s.run("INSERT OR IGNORE INTO ai_adjustment_holds VALUES(?,?)", payment, e.event_id);
+        s.run(
+          "INSERT INTO ai_adjustment_notifications VALUES(?,?,?)",
+          e.event_id,
+          e.data.status ?? null,
+          e.data.updated_at ?? null,
+        );
+        s.freezeInTransaction(payment, e.event_type);
+      }
+    });
+  }
+  function lookup(field, value) {
+    const row = s.get("SELECT owner,orderId FROM ai_contracts WHERE " + field + "=?", value);
+    check(row, "awaiting_order");
+    return s.contract(row.owner, row.orderId);
+  }
+  async function refresh(c) {
+    const sub = await api("/subscriptions/" + id(c.subscription, "sub"));
+    check(sub.id === c.subscription && sub.customer_id === c.customer);
+    const updated = Date.parse(sub.updated_at);
+    check(Number.isSafeInteger(updated));
+    const renew = sub.status === "active" && !sub.scheduled_change;
+    s.run(
+      "UPDATE ai_contracts SET state=?,renew=?,nextAt=?,updated=? WHERE subscription=? AND updated<=?",
+      sub.status,
+      +renew,
+      sub.next_billed_at ? Date.parse(sub.next_billed_at) : null,
+      updated,
+      c.subscription,
+      updated,
+    );
+    return sub;
+  }
+  async function resolveChange(c) {
+    const sub = await refresh(c);
+    const remote = catalog.find((p) => p.price === sub.items?.[0]?.price?.id);
+    const previous = s.get(
+      "SELECT plan FROM ai_periods JOIN grants ON grants.id=grantId WHERE orderId=? ORDER BY end DESC LIMIT 1",
+      c.orderId,
+    );
+    check(
+      sub.items?.length === 1 &&
+        remote &&
+        sub.items[0].quantity === 1 &&
+        [previous?.plan, c.nextPlan].includes(remote.id),
+      "change_review",
+    );
+    if (remote.id === previous.plan) {
+      s.run(
+        "UPDATE ai_contracts SET nextPlan=NULL WHERE orderId=? AND nextPlan=? AND updated=?",
+        c.orderId,
+        c.nextPlan,
+        Date.parse(sub.updated_at),
+      );
+      return false;
+    }
+    return true;
+  }
+  async function reconcile(payment, expected) {
+    const t = await api("/transactions/" + id(payment, "txn") + "?include=adjustments");
+    check(t.id === payment);
+    if (t.status !== "completed") {
+      check(!expected, "adjustment_incomplete");
+      return false;
+    }
+    const sub = id(t.subscription_id, "sub");
+    const first = s.get("SELECT id,owner FROM orders WHERE session=?", payment);
+    const c = first ? s.contract(first.owner, first.id) : lookup("subscription", sub);
+    const one = t.items?.[0],
+      totals = t.details?.totals;
+    const p = catalog.find((x) => x.price === one?.price?.id);
+    check(
+      p &&
+        t.items.length === 1 &&
+        one.quantity === 1 &&
+        one.price.product_id === p.product &&
+        t.customer_id === c.customer &&
+        t.collection_mode === "automatic" &&
+        t.currency_code === "USD" &&
+        (first ? t.custom_data?.order === c.orderId : t.origin === "subscription_recurring") &&
+        !t.discount_id &&
+        minor(totals.discount) === 0 &&
+        minor(totals.subtotal) === p.amount &&
+        minor(totals.total) === p.amount + minor(totals.tax) &&
+        totals.grand_total === totals.total &&
+        minor(totals.balance) === 0 &&
+        minor(totals.credit) === 0,
+      "payment_review",
+    );
+    const period = t.billing_period ?? t.details.line_items?.[0]?.billing_period;
+    const start = Date.parse(period?.starts_at),
+      end = Date.parse(period?.ends_at);
+    check(start <= Date.now() + 300000 && Array.isArray(t.adjustments ?? []));
+    if (t.adjustments?.length)
+      s.ledger.tx(() => {
+        s.run("INSERT OR IGNORE INTO ai_adjustment_holds VALUES(?,?)", payment, "readback:" + payment);
+      });
+
+    s.grant(c, {
+      payment,
+      subscription: sub,
+      plan: p.id,
+      start,
+      end,
+      fee: totals.fee == null ? null : minor(totals.fee),
+      tax: minor(totals.tax),
+      invoice: t.invoice_number ?? null,
+    });
+    if (t.adjustments?.length) {
+      try {
+        adjustment.apply(t, p, expected);
+      } catch (error) {
+        s.freeze(payment, "adjustment_review");
+        throw error;
+      }
+    } else if (s.get("SELECT 1 FROM ai_adjustment_holds WHERE payment=?", payment)) {
+      s.freeze(payment, "adjustment_review");
+      check(!expected, "adjustment_incomplete");
+    }
+    await refresh(s.contract(c.owner, c.orderId));
+    return !!t.adjustments?.length;
+  }
+  async function release(payment, evidence, operator, authorize) {
+    check(await reconcile(payment), "adjustment_incomplete");
+    await authorize();
+    adjustment.release(payment, evidence, operator);
+  }
+  let busy = false;
+  async function drain() {
+    if (busy) return;
+    const e = s.get(
+      "SELECT * FROM ai_events WHERE state='queued' AND nextAt<=? ORDER BY rowid LIMIT 1",
+      Date.now(),
+    );
+    if (!e) return;
+    busy = true;
+    try {
+      if (e.kind.startsWith("transaction.")) await reconcile(e.resource);
+      if (e.kind.startsWith("subscription.")) await refresh(lookup("subscription", e.resource));
+      if (e.kind.startsWith("adjustment.")) {
+        const a = await api("/adjustments/" + e.resource);
+        check(a.id === e.resource);
+        const payment = id(a.transaction_id, "txn");
+        check(s.get("SELECT payment FROM ai_adjustment_holds WHERE event=?", e.id)?.payment === payment);
+        await reconcile(payment, a);
+      }
+      s.run("UPDATE ai_events SET state='processed' WHERE id=?", e.id);
+    } catch {
+      s.run(
+        "UPDATE ai_events SET attempts=attempts+1,nextAt=?,state=? WHERE id=?",
+        Date.now() + Math.min(3600000, 1000 * 2 ** e.attempts),
+        e.attempts >= 15 ? "review" : "queued",
+        e.id,
+      );
+    } finally {
+      busy = false;
+    }
+  }
+  async function manage(owner, action, name, authorize, revision = 1) {
+    let c = s.contract(owner);
+    if (action === "portal" && !c?.subscription) {
+      const prior = s.get(
+        "SELECT orderId FROM ai_contracts WHERE owner=? AND retired=1 ORDER BY rowid DESC LIMIT 1",
+        owner,
+      );
+      if (prior) c = s.contract(owner, prior.orderId);
+    }
+    check(c?.subscription);
+    const path = "/subscriptions/" + id(c.subscription, "sub");
+    if (action === "portal") {
+      await authorize();
+      const session = await api("/customers/" + id(c.customer, "ctm") + "/portal-sessions", {
+        subscription_ids: [c.subscription],
+      });
+      const url = new URL(session.urls.general.overview);
+      check(url.protocol === "https:" && url.hostname.endsWith(".paddle.com"));
+      await authorize();
+      return url.href;
+    }
+    if (action === "cancel") {
+      await authorize();
+      await api(path + "/cancel", { effective_from: "next_billing_period" });
+    } else {
+      check(action === "change" && c.state === "active" && c.renew);
+      const p = await offer(name);
+      await authorize();
+      s.enabled("checkout", owner);
+      s.catalog.sale(p.id, revision);
+      check(
+        s.run(
+          "UPDATE ai_contracts SET nextPlan=? WHERE orderId=? AND retired=0 AND state='active' AND renew=1 AND nextPlan IS NULL",
+          p.id,
+          c.orderId,
+        ).changes,
+      );
+      try {
+        await api(path, { items: item(p), proration_billing_mode: "do_not_bill" }, "PATCH");
+      } catch (error) {
+        if (/^paddle_4(00|01|03|04|22)$/.test(error.message)) {
+          s.run("UPDATE ai_contracts SET nextPlan=NULL WHERE orderId=? AND nextPlan=?", c.orderId, p.id);
+          throw error;
+        }
+        if (!(await resolveChange({ ...c, nextPlan: p.id }))) throw error;
+      }
+    }
+    await refresh(c);
+  }
+  return { checkout, accept, drain, reconcile, manage, refresh, release };
+}

@@ -6,7 +6,7 @@ import { afterEach, expect, it, vi } from "vitest";
 const el = id => document.getElementById(id);
 const idle = () => vi.waitFor(() => expect(el("send").disabled).toBe(false));
 
-async function open(path, connected, usage, failRefresh = false) {
+async function open(path, connected, usage, failRefresh = false, waitForDraft) {
   vi.resetModules();
   history.replaceState(null, "", path);
   document.documentElement.lang = "en";
@@ -24,12 +24,20 @@ async function open(path, connected, usage, failRefresh = false) {
       if (failRefresh && requests.length) return Response.json({error:{code:"account_unavailable"}},{status:503});
       return Response.json(usage);
     }
+    if (url === "/mobile/commercial-draft" && usage?.commercial) {
+      const data=JSON.parse(init.body);
+      requests.push(data);
+      await waitForDraft;
+      return Response.json({id:data.id,reply:"example reply",commercial:{...usage.commercial,remaining:900000}});
+    }
     if (url === "/mobile/provider/reconcile" && usage) {
       requests.push(JSON.parse(init.body));
       usage.byokReview = [];
       usage.byokPendingBeforeTodayUTC = 0;
       return Response.json({costMicros:30000});
     }
+    if (url === "/mobile/provider/models") return Response.json({account:"fixture",payer:"personal",provider:"openrouter",
+      models:[{model:"unpriced",unavailable:true},{model:"openai/gpt-6.3-astra",quote:"bound",maxPromptUsdPerMillion:8,maxOutputUsdPerMillion:40}]});
     if (url === "/mobile/threads") return Response.json({ account:"fixture", threads:[], provider:{ enabled:true, connected } });
     if (url === "/mobile/provider/complete") return Response.json({ error:{ code:"provider_denied" } }, { status:400 });
     if (url === "/mobile/provider/disconnect") { connected = false; return Response.json({ ok:true }); }
@@ -98,4 +106,67 @@ it("keeps a confirmed receipt and clears stale balances when refresh fails", asy
   expect(el("usageText").textContent).toBe("");
   expect(el("usageReview").children).toHaveLength(0);
   expect(requests).toHaveLength(1);
+});
+
+it("uses a paid reply explicitly without redirecting personal or pilot chat",async()=>{
+  const requests=await open("/mobile",true,{available:0,byokTodayUTC:{settled:0,pending:0},
+    commercial:{active:true,name:"StartupBot Plus",models:["fixture/text"],remaining:1000000,
+      period:"p",end:Date.now()+10000,pending:0,allowance:10000000}});
+  el("usage").open=true;
+  await vi.waitFor(()=>expect(el("usageReview").querySelector("textarea")).toBeTruthy());
+  const root=el("usageReview");
+  expect(root.querySelector("a")).toBeNull();
+  root.querySelector("textarea").value="Thanks";
+  root.querySelector("button").click();
+  await vi.waitFor(()=>expect(root.textContent).toContain("example reply"));
+  expect(root.textContent).toContain("$0.90");
+  expect(requests).toMatchObject([{period:"p",text:"Thanks",model:"fixture/text",account:"fixture"}]);
+});
+
+it.each([true,false])("preserves paid replies across panel toggles, reopen before response %s",async(early)=>{
+  let release;
+  const wait=new Promise(resolve=>{release=resolve});
+  const requests=await open("/mobile",true,{available:0,byokTodayUTC:{settled:0,pending:0},
+    commercial:{active:true,name:"Plus",models:["fixture/text"],remaining:1000000,
+      period:"p",end:Date.now()+10000,pending:0,allowance:10000000}},false,wait);
+  const root=el("usageReview");
+  const show=async()=>{
+    el("usage").open=true;
+    await vi.waitFor(()=>expect(root.querySelector("textarea")).toBeTruthy());
+  };
+  await show();
+  root.querySelector("textarea").value="Thanks";
+  root.querySelector("button").click();
+  el("usage").open=false;
+  await vi.waitFor(()=>expect(root.children).toHaveLength(0));
+  if(early){
+    await show();
+    expect(root.querySelector("button").disabled).toBe(true);
+    root.querySelector("button").click();
+  }
+  release();
+  if(!early)await show();
+  await vi.waitFor(()=>expect(root.textContent).toContain("example reply"));
+  expect(requests).toHaveLength(1);
+  expect(root.querySelector("textarea").value).toBe("Thanks");
+});
+
+it("requires the selected personal model and sends its quote without changing payer",async()=>{
+  const sends = await open("/mobile",true);
+  el("provider").value = "openrouter";
+  el("provider").dispatchEvent(new Event("change"));
+  await vi.waitFor(() => expect(el("personalModel").options.length).toBe(3));
+  expect(el("personalModel").options[1].disabled).toBe(true);
+  el("prompt").value = "hello";
+  el("compose").dispatchEvent(new Event("submit",{cancelable:true}));
+  await idle();
+  expect(sends).toHaveLength(0);
+  el("findModel").value = "ASTRA";
+  el("findModel").dispatchEvent(new Event("input"));
+  expect(el("personalModel").options.length).toBe(2);
+  el("personalModel").value = "openai/gpt-6.3-astra";
+  el("personalModel").dispatchEvent(new Event("change"));
+  el("compose").dispatchEvent(new Event("submit",{cancelable:true}));
+  await idle();
+  expect(sends[0]).toMatchObject({provider:"openrouter",model:"openai/gpt-6.3-astra",modelQuote:"bound"});
 });

@@ -13,7 +13,7 @@ function server(rows: unknown[]) {
   const chats: Array<Record<string, unknown>> = [];
   vi.stubGlobal("fetch", vi.fn<typeof fetch>(async (url, init) => {
     const path = new URL(String(url)).pathname;
-    if (path.endsWith("/models")) return json({ data: rows });
+    if (path.endsWith("/models") || path.endsWith("/models/user")) return json({ data: rows });
     if (path.endsWith("/chat/completions")) {
       chats.push(JSON.parse(String(init!.body)) as Record<string, unknown>);
       return new Response(`data: ${JSON.stringify({ choices: [{ index: 0, delta: { content: "Hi." }, finish_reason: "stop" }] })}\n\ndata: [DONE]\n\n`, { headers: { "content-type": "text/event-stream" } });

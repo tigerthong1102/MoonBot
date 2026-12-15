@@ -297,7 +297,7 @@ test("a long decision keeps the entire brief, corrections and answers without ch
   assert.equal(context.brief,state.text);
   assert.deepEqual(context.corrections,state.corrections);
   assert.equal(context.focus,undefined);
-  const {task, ...result} = saved.history[0];
+  const {task: _task, ...result} = saved.history[0];
   assert.deepEqual(context.handoffs,[result]);
   assert.deepEqual(state,saved);
 });

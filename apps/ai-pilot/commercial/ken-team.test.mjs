@@ -356,7 +356,6 @@ test("automatic reviews prefer a complete reasoning allowance over a clipped hig
     scores:id===top?{intelligence:62}:{intelligence:secondaryScore},
   });
   for (const role of ["audit","coordinator"]) {
-    // Audit targets half the unreserved budget above the ordinary allowance.
     rates[0].completion = 18;
     const target = input * 3 + 4096 * rates[0].completion;
     const balance = role==="audit" ? 2*target+reserve : target;

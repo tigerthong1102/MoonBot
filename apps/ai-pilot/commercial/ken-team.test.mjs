@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import test from "node:test";
 import { consumption } from "./consumption.mjs";
 import { inferenceFixture, routeFixture } from "./inference-fixture.mjs";
-import { chooseTeamModel, teamOptions } from "./ken-team.mjs";
+import { chooseTeamModel, kenTurn, teamOptions } from "./ken-team.mjs";
 
 const roles = [
   {name:"Capacity",task:"Find the bottleneck",level:"analysis"},
@@ -242,6 +242,7 @@ test("task memory preserves original instructions, corrections in order and assi
   const {run,calls,s} = await setup(t);
   let result = await run({...start, saveProgress:true},proposal());
   const next = () => ({operation:"step",step:result.steps,continuation:result.continuation});
+  await assert.rejects(run({...next(),text:"Replace the brief"}), /invalid_work/);
   await assert.rejects(run({...next(),correction:" "}), /invalid_work/);
   await assert.rejects(run({...next(),correction:"à".repeat(301)}), /invalid_work/);
   const first = "Capacity is now 90 units.";
@@ -272,4 +273,24 @@ test("task memory preserves original instructions, corrections in order and assi
   await run({...start,task:randomUUID(),text:"New task"},proposal([]));
   assert.ok(!JSON.stringify(calls.at(-1).body).includes(first));
   assert.equal(s.get("SELECT count(*) n FROM ai_saved_result").n,0);
+});
+
+test("a long decision keeps the entire brief, corrections and answers without changing saved work", () => {
+  const state = {
+    text: "Reconcile my order. Keep the deadline.",
+    corrections: [{beforeStep:3, text:"Use 76 instead of 90."}],
+    focus: "f".repeat(1400),
+    roles: [roles[0]],
+    history: [{role:"specialist",name:"Quant",task:"t".repeat(560),model:"vendor/basic",answer:"a".repeat(9800)}],
+  };
+  const saved = structuredClone(state);
+  const {body} = kenTurn(state, 3);
+  const context = JSON.parse(body.messages.at(-1).content);
+  assert.ok(Buffer.byteLength(JSON.stringify(body)) <= 13000);
+  assert.equal(context.brief,state.text);
+  assert.deepEqual(context.corrections,state.corrections);
+  assert.equal(context.focus,undefined);
+  const {task, ...result} = saved.history[0];
+  assert.deepEqual(context.handoffs,[result]);
+  assert.deepEqual(state,saved);
 });

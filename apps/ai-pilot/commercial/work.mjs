@@ -209,6 +209,7 @@ export function workEngine(s, master, generate, readCapacity) {
         check(false, "work_changed");
       }
     }
+    if (adaptive && step) check(input.text === undefined, "invalid_work");
     if (input.correction !== undefined) {
       const value = input.correction;
       check(adaptive && step > 0 && typeof value === "string" && value.trim() &&

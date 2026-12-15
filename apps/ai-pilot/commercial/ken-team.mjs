@@ -48,10 +48,20 @@ export function kenTurn(state, step, options = []) {
   const instruction = !step ? plan : job
     ? "Deliver the assigned work now, using earlier handoffs only where relevant. Verify numbers independently. Do only this assignment. Use only verified brief facts for claims, even in creative copy. Omit unsupported features, availability and promises. Never invent fees, allocations or attribution. Name the key uncertainty and a stop condition. Plain text, under 120 words."
     : role === "audit" ? audit : decide;
-  const body = { messages: [
+  const context = {
+    brief, corrections:state.corrections, focus:state.focus,
+    assignment:job && {name:job.name,task:job.task}, handoffs:history, options:step ? undefined : options,
+  };
+  const build = () => ({ messages: [
     { role: "system", content: guard + (step ? execution : "") + instruction },
-    { role: "user", content: JSON.stringify({ brief, corrections:state.corrections, focus:state.focus, assignment: job && { name: job.name, task: job.task }, handoffs: history, options: step ? undefined : options }) },
-  ] };
+    { role: "user", content: JSON.stringify(context) },
+  ] });
+  let body = build();
+  if (step && Buffer.byteLength(JSON.stringify(body)) > maxTeamBody) {
+    delete context.focus;
+    context.handoffs = history.map(({role,name,model,answer}) => ({role,name,model,answer}));
+    body = build();
+  }
   return { role, body, job, options };
 }
 

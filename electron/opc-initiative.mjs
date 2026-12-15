@@ -80,21 +80,32 @@ function stopRules(goal) {
   return [...new Set(lines.filter(line=>stop.test(line)))];
 }
 
-function separateRows(value) {
-  return value.replace(/(_{2,})[ \t]*[;；][ \t]*(?=[^\n]+)/gu,"$1\n");
+const rowKey=s=>s.normalize("NFC").toLowerCase().replace(/\s+/gu," ").trim();
+
+function separateRows(value,rows) {
+  const separated=value.replace(/(_{2,})[ \t]*[;；][ \t]*(?=[^\n]+)/gu,"$1\n");
+  return separated.split("\n").map(line=>{
+    const fields=line.split(/(?<=__)[ \t]+(?=\S)/u);
+    if (fields.length<2 || fields.length>rows.length) return line;
+    const expected=new Set(rows.map(rowKey));
+    for (const field of fields) {
+      const label=field.match(/^\s*([^_:：]+?)\s*[:：]\s*_{2,}\s*$/u)?.[1];
+      if (!label || !expected.delete(rowKey(label))) return line;
+    }
+    return fields.join("\n");
+  }).join("\n");
 }
 
 function coversRows(value,rows,rules) {
-  const normalize=s=>s.normalize("NFC").toLowerCase().replace(/\s+/gu," ").trim();
-  const missing=new Set(rows.map(normalize));
+  const missing=new Set(rows.map(rowKey));
   for (const line of value.split(/\r?\n/)) {
     const field=line.match(/^\s*(?:[-*•]\s*|(?:\([1-9]\)|[1-9][.)])\s+)?(.+?)\s*[:：]?\s*_{2,}\s*$/u)?.[1];
     if (!field) continue;
-    const label=normalize(field);
+    const label=rowKey(field);
     if (!missing.delete(label)) missing.delete(label.replace(/\s+\([^()_]{1,80}\)$/u,""));
   }
-  const lines=value.split(/\r?\n/).map(line=>normalize(line).replace(/[.!?。！？]+$/u,""));
-  return missing.size===0 && rules.every(rule=>lines.includes(normalize(rule)));
+  const lines=value.split(/\r?\n/).map(line=>rowKey(line).replace(/[.!?。！？]+$/u,""));
+  return missing.size===0 && rules.every(rule=>lines.includes(rowKey(rule)));
 }
 
 function ownerStatements(goal) {
@@ -260,7 +271,7 @@ export async function leadCompany({profile,readJob,ask,save,mentionsOffer}) {
     vi?"Viết work dùng ngay cho người đọc cuối. Nếu là biểu mẫu, mỗi nội dung được yêu cầu trong goal phải có một dòng riêng kèm ô trống. Không thêm mục thông tin khách hàng hay liên hệ. Nếu cần dữ liệu chưa có, dùng chỗ trống ___ để điền sau. Nếu cần hình ảnh, viết mẫu văn bản thay thế. Không nói thiếu dữ liệu, không mô tả công việc, không thêm chữ số. Trong assumption nêu một giả định phải kiểm chứng.":
     "You are the assigned specialist. Produce the actual ready-to-review artifact for assignment, not a plan or a description. Write the final copy or checklist, not instructions to create it. Write only words for the audience. Omit all customer identification and contact fields. No new materials. No digits, deadlines or fabricated claims. Use blanks for missing information. Replace unavailable materials with a usable text prototype. State the assumption most likely to break it.")+grounding+pivot+limits+boundary,
     {...context,role:plan.authorTitle,change:plan.change,assignment:plan.assignment},["work","assumption"],undefined,form?{work:form}:undefined);
-  if (rows && typeof draft?.work==="string") draft.work=separateRows(draft.work);
+  if (rows && typeof draft?.work==="string") draft.work=separateRows(draft.work,rows);
   if (draft!==null) checkDraft(draft);
   const hasFillableBlanks=value=>/_{2,}/u.test(value);
   const decisionWords=s=>s.normalize("NFKC").toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu)??[];
@@ -317,7 +328,7 @@ export async function leadCompany({profile,readJob,ask,save,mentionsOffer}) {
   }
   if (rows && !extend) {
     requireValue(candidates.includes(review.risk) && text(review.final,1200),"opc_trial_hold");
-    review.final=separateRows(review.final);
+    review.final=separateRows(review.final,rows);
     review.risk=specialistText(profile.locale)("kenGoal.lead.fieldMismatch",{field:review.risk});
   }
   if (extend) {

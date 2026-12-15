@@ -196,7 +196,7 @@ export function localObjectives(http,execute) {
             check(digest===activeModel.digest,"opc_local_failed");
             check(!closed && !signal.aborted);
           }
-          objective={id:randomUUID(),goal,roles:[],model,digest,locality:localBrief(record.location,record.profile.locale==="vi"),source:record.profile.updatedAt,createdAt:Date.now(),
+          objective={id:randomUUID(),goal,roles:[],model,digest,locality:localBrief(record.location,record.profile.locale),source:record.profile.updatedAt,createdAt:Date.now(),
             autoTeam:true,outcome,priorVariable,baseline,reuse,campaignBaseline,heldFilm,replaces:body.followUp,status:"planning",calls:[],limit:reuse || direct?1:2,answers:[],providerCostMicros:0};
         } else {
           check(!objective && plain(goal,400) && Array.isArray(roles) && roles.length>0 && roles.length<=5 &&
@@ -342,18 +342,14 @@ export function localObjectives(http,execute) {
           {goal,product,audience,stage,roles,locality:objective.locality,found:objective.found,outcome:objective.outcome,covered:covered.length?covered:undefined,scope:assignments.filter(role=>!delegate || role!=="operations").map(role=>({role,task:assignmentFor(role)}))},[change?"variable":"strategy","questions",...assignments],undefined,change?{variable:change,questions}:undefined);
         if (questions) {
           check(questions.enum.includes(plan.questions),"opc_local_failed");
-          plan.questions=buyerQuestion(plan.questions,record.profile.locale==="vi");
+          plan.questions=buyerQuestion(plan.questions,record.profile.locale);
         }
-        if (objective.heldFilm) plan.film=record.profile.locale==="vi"?
-          "Giữ nguyên phim đã duyệt để thử nhu cầu. Không gọi lại model sản xuất.":
-          "Keep the approved film unchanged for the demand test. No production model call.";
-        if (change) objective={...objective,variable:adjust(plan,objective.outcome,objective.priorVariable,record.profile.locale==="vi")};
-        if (objective.heldFilm) plan.marketing=record.profile.locale==="vi"?
-          (objective.variable==="pitch"?"Chỉ đổi câu mời báo giá. Giữ kênh và thời điểm.":"Giữ nguyên bài, kênh và thời điểm. Chỉ đổi nhóm người mua."):
-          (objective.variable==="pitch"?"Change only the quote invitation. Keep channel and timing.":"Keep copy, channel and timing. Change only the buyer group.");
         if (objective.reuse?.draft) plan.draft=objective.reuse.draft;
-        const constrained=[];
         const t=specialistText(record.profile.locale);
+        if (objective.heldFilm) plan.film=t("kenGoal.experiment.unchanged");
+        if (change) objective={...objective,variable:adjust(plan,objective.outcome,objective.priorVariable,record.profile.locale)};
+        if (objective.heldFilm) plan.marketing=t(objective.variable==="pitch"?"kenGoal.experiment.pitchOnly":"kenGoal.experiment.groupOnly");
+        const constrained=[];
         if (policy) plan.research=t("kenGoal.policy");
         if (matched && preview) plan.film+=" · "+previewSeconds+(record.profile.locale==="vi"?" giây, không lời thoại":" seconds, silent");
         for (const key of Object.keys(plan)) {
@@ -432,7 +428,7 @@ export function localObjectives(http,execute) {
             save({...objective,answers:correction?objective.answers.map(a=>a.key===key?result:a):[...objective.answers,result]});
             return {ran:true,outcome:"settled",replyText:result.deliverable};
           }
-          const fields=objective.independent?{locale:taskProfile.locale,goal}:objectiveFields(key,taskProfile);
+          const fields=objective.independent?{locale:taskProfile.locale,goal}:objectiveFields(key,taskProfile,specialistText(taskProfile.locale));
           if (Object.hasOwn(fields,"goal")) fields.goal=goal;
           fields.seller=fields.name;
           delete fields.name;
@@ -478,7 +474,7 @@ export function localObjectives(http,execute) {
           }
           const short=key==="marketing"?objective.answers.find(a=>a.key==="film"):undefined;
           if (key==="marketing" && (objective.variable==="audience" || (objective.heldFilm && objective.variable==="pitch")) && objective.campaignBaseline) {
-            const test=await (objective.variable==="pitch"?pitchTest:audienceTest)(ask,objective.campaignBaseline,fields.audience,fields.locale==="vi",
+            const test=await (objective.variable==="pitch"?pitchTest:audienceTest)(ask,objective.campaignBaseline,fields.audience,fields.locale,
               [reference?.task,short?.task].filter(Boolean),correction?.feedback,short?.film.business);
             if (short?.warnings.length) test.warnings.push("stale_film");
             const result={...test,key,source,evidence,task:objective.calls.at(-1).id};
@@ -489,7 +485,7 @@ export function localObjectives(http,execute) {
           const previous=prior?.deliverable;
           const finance=key==="finance",sales=key==="sales",campaign=key==="marketing";
           const policyCheck=policy && key==="research";
-          const invitation=policy && short && !short.warnings.length?filmInvitation(short.film.business,fields.locale==="vi"):undefined;
+          const invitation=policy && short && !short.warnings.length?filmInvitation(short.film.business,fields.locale):undefined;
           const prompt=policy && campaign && short?
             "Write one enticing sentence about the film. Include the exact title from film[0] and a story detail from the other captions. No claims of uniqueness, exclusivity, rights, earnings, availability or compliance. No invitations, digits, prices, links or calls to action in deliverable. Choose channel and timing after approval."+(invitation?"":" Choose cta."):
             policyCheck?"Using the YouTube excerpt, suggest one specific originality check for the owner before publication. No claims of eligibility or revenue.":
@@ -510,10 +506,9 @@ export function localObjectives(http,execute) {
               deliverable:{enum:fields.direction==="in"?["payment"]:["invoice","receipt"]}}:
               sales?salesSchema(fields):campaign?campaignSchema:key==="operations"?operationsSchema:undefined);
           if (policyCheck) {
-            answer.deliverable=fields.locale==="vi"?
-              "YouTube yêu cầu nội dung nguyên bản. Nếu dùng tư liệu của người khác, cần biến đổi đáng kể.":
-              "YouTube calls for original work and substantial changes to any borrowed material.";
-            answer.basis=fields.locale==="vi"?"Trích đoạn này chưa chứng minh kênh được phép kiếm tiền.":"This excerpt does not establish channel eligibility.";
+            const text=specialistText(fields.locale);
+            answer.deliverable=text("kenGoal.experiment.original");
+            answer.basis=text("kenGoal.experiment.eligibility");
           }
           const warnings=[];
           if (short?.warnings.length || experimentSource?.warnings.length) warnings.push("stale_film");
@@ -541,8 +536,7 @@ export function localObjectives(http,execute) {
           if (campaign) {
             if (!linked) answer.basis=fields.product;
             if (policy) {
-              answer.basis=fields.locale==="vi"?"YouTube · Cần rà soát quyền sử dụng và tính nguyên bản trước khi đăng. Chưa có xác nhận kiếm tiền.":
-                "YouTube · Check rights and originality before publishing. Monetization is unconfirmed.";
+              answer.basis=specialistText(fields.locale)("kenGoal.experiment.rights");
               if (/độc (?:quyền|bản|nhất)|đủ điều kiện|đáp ứng|tuân thủ|exclusive|unique|one.of.a.kind|eligible|compli(?:ant|es)/iu.test(answer.deliverable))
                 warnings.push("unverified_reference");
             }
@@ -562,7 +556,7 @@ export function localObjectives(http,execute) {
       const actions=salesActionsFor(roles,taskProfile.quote);
       const film=objective.answers.find(a=>a.key==="film");
       const buyer=!actions && film && !objective.answers.some(a=>a.warnings.length) && !roles.includes("finance")?
-        buyerReview(record.profile.locale==="vi"):null;
+        buyerReview(record.profile.locale):null;
       const campaign=buyer && objective.answers.find(a=>a.key==="marketing");
       const distribution=campaign?.next?{audience:taskProfile.audience,channel:campaign.next}:undefined;
       const separate=objective.independent && roles.includes("draft") && roles.includes("operations");

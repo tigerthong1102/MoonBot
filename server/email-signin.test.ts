@@ -8,6 +8,9 @@ import { createHash, randomBytes } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { removeTempDir, waitForExit } from "./testing/cleanup.ts";
+import { noHostContainerEnv } from "./testing/container-env.ts";
+import { waitForFixtureServer } from "./testing/fixture-health.ts";
+import { hostTimeout } from "./testing/host-timeout.ts";
 import { startControlPlaneStub, type ControlPlaneStub } from "./testing/control-plane-stub.ts";
 import { openSse } from "./testing/sse.ts";
 import { workerPort } from "./testing/worker-port.ts";
@@ -106,6 +109,9 @@ beforeAll(async () => {
       ...(process.env.NODE_COMPILE_CACHE ? { NODE_COMPILE_CACHE: process.env.NODE_COMPILE_CACHE } : {}),
       ...(process.env.PATH ? { PATH: process.env.PATH } : {}),
       ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
+      ...noHostContainerEnv(home),
+      OMB_DISABLE_MODEL_MANIFEST_FETCH: "1",
+      OMB_DISABLE_ANNOUNCEMENTS: "1",
       HOME: home,
       USERPROFILE: home,
       OMB_PORT: String(PORT),
@@ -120,18 +126,10 @@ beforeAll(async () => {
     },
     stdio: ["ignore", "pipe", "pipe"],
   });
-  child.stderr?.on("data", (chunk) => (stderr += String(chunk)));
-  const deadline = Date.now() + 20_000;
-  while (Date.now() < deadline) {
-    try {
-      const res = await fetch(`http://127.0.0.1:${PORT}/api/health`);
-      if (res.ok) return;
-    } catch {
-    }
-    await new Promise((r) => setTimeout(r, 100));
-  }
-  throw new Error(`server did not start:\n${stderr}`);
-}, 30_000);
+  child.stdout?.resume();
+  child.stderr?.on("data", (chunk) => { stderr = (stderr + chunk).slice(-16_384); });
+  await waitForFixtureServer(child, `http://127.0.0.1:${PORT}`, hostTimeout(20_000), () => stderr);
+}, hostTimeout(30_000));
 
 afterAll(async () => {
   await waitForExit(child, { signal: "SIGTERM" });

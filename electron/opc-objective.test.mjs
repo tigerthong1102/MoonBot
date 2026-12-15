@@ -353,11 +353,11 @@ it("keeps the numeric scope and exclusions supplied by the owner without accepti
 });
 
 it("offers finance only recorded costs and blocks a fabricated subscription category",async()=>{
-  const {store,plan,next,prompts}=await setup(n=>n===2?{basis:"Other subscriptions",deliverable:"Which receipt supports this subscription?"}:{},
+  const {store,plan,next,prompts}=await setup(n=>n===2?{basis:"subscription",deliverable:"Which receipt supports this subscription?"}:{},
     {cashSource:"Private",cash:"2026-12,USD,5.00,4.10\n2026-12-02,t1,ai,0.30\n2026-12-07,t2,cloud,0.60"});
   const proposed=(await store.run({...plan,roles:["finance"]})).data;
   const [answer]=(await store.run(next(proposed))).data.objective.answers;
-  expect(prompts[1].fields.entries).toEqual([{category:"AI"},{category:"Cloud"}]);
+  expect(prompts[1].fields.entries).toEqual([{category:"ai"},{category:"cloud"}]);
   expect(JSON.stringify(prompts)).not.toMatch(/0\.30 USD|0\.60 USD|0\.90 USD/);
   expect(answer.deliverable).toContain("-0.90 USD");
   expect(answer.deliverable).not.toContain("subscription");
@@ -366,7 +366,7 @@ it("offers finance only recorded costs and blocks a fabricated subscription cate
 
 it("does not put customer names, private questions or draft assumptions into the owner's ledger review",async()=>{
   const {store,plan,next,prompts}=await setup(n=>n===2?{deliverable:"workflow",pending:"scope"}:
-    n===3?{basis:"AI",deliverable:"receipt"}:
+    n===3?{basis:"ai",deliverable:"receipt"}:
     n===4?{next:"Buyer Grey should review internal costs."}:{},
     {cashSource:"Private",cash:"2026-12,USD,5.00,4.70\n2026-12-02,t1,ai,0.30"});
   const proposal=(await store.run({...plan,roles:["sales","finance"]})).data;
@@ -413,7 +413,7 @@ it("cannot turn a quote into profit or payment through a mixed review",async()=>
 });
 
 it("asks for incoming payment evidence on an income-only ledger",async()=>{
-  const {store,plan,next,prompts}=await setup(n=>n===2?{basis:"Cash in",deliverable:"Which receipt supports this cost?"}:{},
+  const {store,plan,next,prompts}=await setup(n=>n===2?{basis:"in",deliverable:"Which receipt supports this cost?"}:{},
     {cashSource:"Bank",cash:"2026-12,USD,1.00,1.25\n2026-12-01,t1,in,0.25"});
   const proposal=(await store.run({...plan,roles:["finance"]})).data;
   const [a]=(await store.run(next(proposal))).data.objective.answers;

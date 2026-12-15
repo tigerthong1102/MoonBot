@@ -1,3 +1,4 @@
+import {specialistText} from "./opc-choices.mjs";
 export function compactInput(data) {
   const {fields,evidence,reference,found,locality,...rest}=data;
   if (fields) {
@@ -50,77 +51,53 @@ export function reusableTeam(previous) {
     digests:Object.fromEntries(roles.map(key=>[key,previous.team[key].digest]))};
 }
 
-const splits={
-  role:["Compare budget owners with other reviewers in the same market.","So sánh nhóm có quyền duyệt ngân sách với nhóm đánh giá nội dung cùng thị trường."],
-  market:["Compare the same buyer role in two different markets.","So sánh cùng một vai trò mua hàng ở hai thị trường khác nhau."],
-  history:["Compare first-time buyers with prior buyers of this type of work.","So sánh người mua lần đầu với người từng mua sản phẩm cùng loại."],
-};
+const splits=["role","market","history"];
+const splitLabel=(key,locale)=>specialistText(locale)("kenGoal.experiment.splits."+key);
 
 export function campaignForTest({deliverable,next,split,basis}) {
-  const approved=Object.hasOwn(splits,split)?split:Object.keys(splits).find(key=>splits[key].includes(basis));
+  const approved=splits.includes(split)?split:splits.find(key=>["en","vi"].some(locale=>splitLabel(key,locale)===basis));
   return {deliverable,next,split:approved};
 }
 
-export async function audienceTest(ask,previous,audience,vi,dependencies,feedback) {
-  const choices=Object.keys(splits).filter(key=>key!==previous.split);
-  const {split}=await ask("marketing","Choose one audience split to test the unchanged offer. No customer data or contact.",
-    {audience,feedback},["split"],dependencies,{split:{enum:choices}});
+export async function audienceTest(ask,previous,audience,locale,dependencies,feedback) {
+  const previousSplit=previous.split;
+  const choices=splits.filter(key=>key!==previousSplit);
+  const {split}=await ask("marketing","Choose a different audience split to test the unchanged offer. No customer data or contact.",
+    {audience,previousSplit,feedback},["split"],dependencies,{split:{enum:choices}});
   const valid=choices.includes(split);
   return {deliverable:previous.deliverable,next:previous.next,
-    split:valid?split:undefined,basis:valid?splits[split][Number(vi)]:"",warnings:valid?[]:["unverified_reference"]};
+    split:valid?split:undefined,basis:valid?splitLabel(split,locale):"",warnings:valid?[]:["unverified_reference"]};
 }
 
-const offers={
-  licensing:[
-    ["Which territory and term should we quote for licensing?", "Bạn muốn nhận báo giá cấp phép cho khu vực và thời hạn nào?"],
-    ["Which channels would you like us to quote for distribution?", "Bạn muốn nhận báo giá quyền phân phối phim trên những kênh nào?"],
-    ["What use of the film would you like a licensing quote for?", "Bạn muốn nhận báo giá cấp phép cho mục đích sử dụng nào?"]],
-  sponsorship:[
-    ["Which audience should we include in a sponsorship proposal?", "Bạn muốn tiếp cận nhóm khán giả nào trong đề xuất tài trợ?"],
-    ["Which episode would you like us to quote for sponsorship?", "Bạn muốn nhận báo giá tài trợ cho tập phim nào?"],
-    ["Which sponsorship deliverables would you like us to quote?", "Bạn muốn nhận báo giá tài trợ cho những hạng mục nào?"]],
-  commission:[
-    ["What custom film brief would you like us to quote?", "Bạn muốn nhận báo giá làm phim theo yêu cầu nào?"],
-    ["What duration should we quote for your custom film?", "Bạn muốn nhận báo giá làm phim theo yêu cầu với thời lượng bao lâu?"],
-    ["Which film format should we prepare a quote for?", "Bạn muốn nhận báo giá sản xuất phim theo định dạng nào?"]],
-};
-
-export function filmInvitation(business,vi) {
-  return Object.hasOwn(offers,business)?offers[business][0][Number(vi)]:undefined;
+const businesses=["commission","licensing","sponsorship"];
+export function filmInvitation(business,locale) {
+  if (businesses.includes(business)) return specialistText(locale)("kenGoal.experiment.offers."+business+"0");
 }
 
-export async function pitchTest(ask,previous,audience,vi,dependencies,feedback,business) {
-  const index=Number(vi);
+export async function pitchTest(ask,previous,audience,locale,dependencies,feedback,business) {
+  const t=specialistText(locale);
   const lines=previous.deliverable.split("\n"),original=lines.pop();
-  const choices=offers[business].map(pair=>pair[index]).filter(text=>text!==original);
+  const choices=[0,1,2].map(i=>t("kenGoal.experiment.offers."+business+i)).filter(text=>text!==original);
   const split=previous.split;
-  const segment=Object.hasOwn(splits,split)?splits[split][index]:undefined;
+  const segment=splits.includes(split)?splitLabel(split,locale):undefined;
   const {invitation}=await ask("marketing","Choose one invitation for a qualified buyer. Keep the film, audience, copy, timing and channel fixed.",
     {audience,segment,choices,feedback},["invitation"],dependencies,{invitation:{enum:choices.map((_,i)=>String(i))}});
   const chosen=choices.find((_,i)=>String(i)===invitation);
   const valid=chosen && original && lines.join("").trim();
   return {deliverable:valid?[...lines,chosen].join("\n"):previous.deliverable,next:previous.next,
     split:segment?split:undefined,
-    basis:[segment,vi?"Chỉ đổi câu mời nhận báo giá. Đếm yêu cầu cụ thể.":"Change only the invitation. Count specific requests for a quote."].filter(Boolean).join(" "),
+    basis:[segment,t("kenGoal.experiment.invitation")].filter(Boolean).join(" "),
     warnings:valid?[]:["unverified_reference"]};
 }
 
-const buyerQuestions={
-  budget:["Who can approve a budget for the film?","Ai có quyền duyệt ngân sách cho phim?"],
-  exposure:["How many prospective buyers saw each version?","Mỗi phiên bản đã tiếp cận bao nhiêu người có khả năng mua?"],
-  commission:["Which format and duration does the buyer need quoted?","Khách cần báo giá phim có định dạng và thời lượng nào?"],
-  licensing:["Which territory and usage term does the distributor need quoted?","Bên phân phối muốn báo giá cho khu vực và thời hạn sử dụng nào?"],
-  sponsorship:["Which deliverables would the sponsor pay for?","Nhãn hàng sẵn sàng trả tiền cho hạng mục tài trợ nào?"],
-};
-
 export function buyerQuestionsFor(business,reach) {
   const options=reach>0?["budget"]:["budget","exposure"];
-  if (["commission","licensing","sponsorship"].includes(business)) options.push(business);
+  if (businesses.includes(business)) options.push(business);
   return {enum:options};
 }
 
-export function buyerQuestion(key,vi) {
-  return buyerQuestions[key][Number(vi)];
+export function buyerQuestion(key,locale) {
+  return specialistText(locale)("kenGoal.experiment.buyerQuestions."+key);
 }
 
 export function approvedPolicyCheck(prior,job,evidence) {

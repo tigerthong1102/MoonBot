@@ -41,7 +41,6 @@ export function validTitle(key,title) { return sources[key][1].test(title); }
 
 export function placeEditor({box,location,t,node,button,request,scope,companySelect}) {
   const panel=node("details");
-  panel.open=!location;
   panel.append(node("summary",t("kenGoal.where")));
   const status=node("label",t("kenGoal.formation"));
   const formation=companySelect(t("kenGoal.formation"),["unknown","registered","planned"].map(value=>

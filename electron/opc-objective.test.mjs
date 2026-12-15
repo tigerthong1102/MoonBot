@@ -565,6 +565,10 @@ it.each([
   ["vi","Gửi yêu cầu đến máy chủ thử nghiệm, rồi gọi cho khách."],
   ["vi","Lập danh sách rồi nhắn tin cho từng studio."],
   ["en","Call each customer and request permission to send a sample."],
+  ["en","Ask customers to confirm their bookings by email."],
+  ["en","Invite the clients to participate in the trial."],
+  ["vi","Liên hệ studio ảnh tại Huế để thử nghiệm đặt lịch."],
+  ["vi","Nhờ các học viên xác nhận lịch."],
 ])("requires an internal alternative before accepting an outreach instruction in %s",async (locale,deliverable)=>{
   const {store,plan,next,prompts}=await setup(n=>n===2?{deliverable,metric:"passed"}:{},{locale});
   const proposal=(await store.run({...plan,roles:["operations"]})).data;
@@ -581,6 +585,10 @@ it.each([
   "Send a fictional booking request to the local test endpoint and verify that conflicting slots are rejected.",
   "Call the mock API with a fictional booking.",
   "Record the result and do not call customers.",
+  "Check the booking log without asking clients to respond.",
+  "Do not ask customers to confirm their bookings.",
+  "Đối chiếu nội bộ, không liên hệ studio.",
+  "Kiểm tra hồ sơ, không nhờ học viên phản hồi.",
   "Check for duplicate requests without calling customers.",
   "Gửi yêu cầu đặt lịch đến máy chủ thử nghiệm.",
   "Dùng dữ liệu mẫu, không gọi cho khách.",
@@ -696,7 +704,7 @@ it.each([
   ["en","California requires an annual filing fee."],
   ["vi","Bạn phải nộp lệ phí đăng ký."],
 ])("withholds unsupported local rules from both the plan and the assigned worker · %s",async(locale,claim)=>{
-  const {store,plan,prompts}=await setup(n=>n===1?{lead:"operations"}:n===2?
+  const {store,plan,prompts}=await setup(n=>n===1?{intent:"produce",company:"use",tools:["operations"],reference:"none"}:n===2?
     {strategy:claim,operations:claim,questions:"What would change the decision?"}:{},{locale});
   const {id,confirm,revision,model}=plan;
   const place={country:"US",state:"California",city:"San Francisco",form:"LLC",operates:"Online"};

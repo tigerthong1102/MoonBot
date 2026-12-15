@@ -41,8 +41,6 @@ describe("routine review gate", () => {
   });
 
   describe.sequential("remembers every routine reviewed today across a restart, however many", () => {
-    // Keep all 501 durable claims on one live gate. Check recovery in batches so
-    // a single test does not have to finish 501 synchronous disk flushes.
     const now = () => new Date(2026, 11, 4, 9, 0).getTime();
     let dir: string;
     let statePath: string;

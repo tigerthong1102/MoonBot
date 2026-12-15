@@ -532,3 +532,20 @@ it("keeps additional checklist content with required blanks through reassignment
   expect(second.status).toBe("review");
   expect(second.initiative.review.final).toBe(final+"\n"+safeguard);
 });
+
+it.each([
+  ["Phiếu có 3 ô trống theo đúng yêu cầu.", "review"],
+  ["The form has 3 blank fields.", "review"],
+  ["The form has 2 blank fields.", "blocked"],
+  ["The form has 3 blank fields. Pay $300.", "blocked"],
+])("checks counts against the real form after separating inline fields · %s",async(check,status)=>{
+  const goal="Use blank fields for part, material and revision.";
+  const final="part: ___; material: ___； revision: ___";
+  const {store,start}=await setup(i=>i===1?{...draft,work:final}:i===2?{...audit,final,check}:proposal);
+  const {objective}=(await store.run({...start,goal})).data;
+  expect(objective.status).toBe(status);
+  if (status==="review") {
+    expect(objective.initiative.review.final).toBe("part: ___\nmaterial: ___\nrevision: ___");
+    expect(objective.initiative.maker.work).toBe(objective.initiative.review.final);
+  }
+});

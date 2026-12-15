@@ -79,6 +79,10 @@ function stopRules(goal) {
   return [...new Set(lines.filter(line=>stop.test(line)))];
 }
 
+function separateRows(value) {
+  return value.replace(/(_{2,})[ \t]*[;；][ \t]*(?=[^\n]+)/gu,"$1\n");
+}
+
 function coversRows(value,rows,rules) {
   const normalize=s=>s.normalize("NFC").toLowerCase().replace(/\s+/gu," ").trim();
   const missing=new Set(rows.map(normalize));
@@ -134,6 +138,11 @@ export async function leadCompany({profile,readJob,ask,save,mentionsOffer}) {
     const draftSize=listSize(answer.final??"");
     function prose(value,key) {
       if (key==="assignment") value=value.replace(/(^|[\s:])([1-9]) (?=câu hỏi|questions?(?!\p{L}))/giu,"$1");
+      if (key==="check" && rows && typeof answer.final==="string" &&
+          (answer.final.match(/_{2,}/gu)??[]).length===rows.length && coversRows(answer.final,rows,rules)) {
+        value=value.replace(/(^|\s)((?:phiếu|mẫu) có|(?:the )?form has) (10|[1-9]) (?=(?:ô trống|blank fields)(?!\p{L}))/giu,
+          (phrase,gap,prefix,n)=>Number(n)===rows.length?gap+prefix+" ":phrase);
+      }
       const size=listSize(value);
       const count=size || (key==="check"?draftSize:0);
       if (key==="check" && draftSize) {
@@ -235,6 +244,7 @@ export async function leadCompany({profile,readJob,ask,save,mentionsOffer}) {
     vi?"Viết work dùng ngay cho người đọc cuối. Nếu là biểu mẫu, mỗi nội dung được yêu cầu trong goal phải có một dòng riêng kèm ô trống. Không thêm mục thông tin khách hàng hay liên hệ. Nếu cần dữ liệu chưa có, dùng chỗ trống ___ để điền sau. Nếu cần hình ảnh, viết mẫu văn bản thay thế. Không nói thiếu dữ liệu, không mô tả công việc, không thêm chữ số. Trong assumption nêu một giả định phải kiểm chứng.":
     "You are the assigned specialist. Produce the actual ready-to-review artifact for assignment, not a plan or a description. Write the final copy or checklist, not instructions to create it. Write only words for the audience. Omit all customer identification and contact fields. No new materials. No digits, deadlines or fabricated claims. Use blanks for missing information. Replace unavailable materials with a usable text prototype. State the assumption most likely to break it.")+grounding+pivot+limits+boundary,
     {...context,role:plan.authorTitle,change:plan.change,assignment:plan.assignment},["work","assumption"],undefined,form?{work:form}:undefined);
+  if (rows && typeof draft?.work==="string") draft.work=separateRows(draft.work);
   if (draft!==null) checkDraft(draft);
   const hasFillableBlanks=value=>/_{2,}/u.test(value);
   const decisionWords=s=>s.normalize("NFKC").toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu)??[];
@@ -290,7 +300,8 @@ export async function leadCompany({profile,readJob,ask,save,mentionsOffer}) {
     return save({...readJob(),status:"blocked",reason:"opc_trial_hold",initiative:cycle,finishedAt:Date.now()});
   }
   if (rows && !extend) {
-    requireValue(candidates.includes(review.risk),"opc_trial_hold");
+    requireValue(candidates.includes(review.risk) && text(review.final,1200),"opc_trial_hold");
+    review.final=separateRows(review.final);
     review.risk=specialistText(profile.locale)("kenGoal.lead.fieldMismatch",{field:review.risk});
   }
   if (extend) {

@@ -59,8 +59,6 @@ test("new billable provider operations require explicit accounting support", asy
   assert.equal(sent, 1);
 });
 
-// Keep the commercial module's network entry points reviewable. This is a source regression
-// signal, not a claim about dynamic calls or the separate local and BYOK engines.
 test("managed modules add no unreviewed provider transports or external SDK imports", () => {
   const base = new URL("./", import.meta.url);
   const transports = [];

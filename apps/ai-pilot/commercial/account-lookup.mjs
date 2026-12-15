@@ -14,8 +14,7 @@ const valid = (value) =>
   value.trim().length > 0 &&
   !/\p{Cc}/u.test(value);
 
-// Called after the issuer, account view and admin checks. Never return raw
-// ledger rows: checkout URLs, sessions, key material and prompts stay private.
+// Even an administrator must never receive raw ledger rows, checkout URLs, sessions, keys or prompts.
 export function lookupAccounts(s, { field, value, cursor }) {
   const column = fields.get(field);
   if (

@@ -13,8 +13,7 @@ function audience(s, config) {
   else check(liveAccess === "listed" && Array.isArray(owners) && owners.length &&
     owners.every((id) => identity(id) && id !== admin) && new Set(owners).size === owners.length, "live_accounts");
   const enrolled = (id) => identity(id) && id !== admin && (everyone || owners.includes(id));
-  // The issuer verifies email and ownership on each request. Existing customers
-  // must still be able to access their contracts if registration is restricted.
+  // Existing customers must retain access to their contracts when registration is restricted.
   return {
     includes(id) {
       return enrolled(id) || (identity(id) && id !== admin &&

@@ -10,8 +10,7 @@ import { recurring } from "./recurring.mjs";
 import { startWorkers } from "./runtime.mjs";
 
 export async function inspectDelivery(s, ai) {
-  // Merchant and destination checks already passed. An AI provider outage
-  // must not suppress signed billing notifications or customer cancellations.
+  // Signed billing notifications and customer cancellations must remain available during AI outages.
   let routes = [], expires = 0;
   try {
     routes = await ai.refreshRoutes();
@@ -55,8 +54,7 @@ export function liveSettings(env) {
   return { config, management, master, port, native: companionSettings(config, env, port) };
 }
 
-// Reuse the existing verified account and inference boundaries. A release
-// assembled without the Live account or funding module must stay offline.
+// A release missing the Live account or funding module must stay offline.
 export async function openLive(env, command) {
   check(["check-live", "serve-live"].includes(command), "live_command");
   const { config, management, master, port, native } = liveSettings(env);

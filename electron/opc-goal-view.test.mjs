@@ -381,3 +381,32 @@ it("keeps a missing department assignment unapproved until the owner chooses ano
   approve.click();
   expect(request).toHaveBeenCalledWith("kenApprove",expect.objectContaining({departmentModels:{marketing:"org/worker:3b"}}));
 });
+
+it("replays a stored film once opened without regenerating it or displaying a flagged preview",()=>{
+  const film={palette:"plum",hero:"firefly",ending:"lighthouse",captions:["Title","Opening","Turn","Finish"]};
+  const draft={key:"film",deliverable:film.captions.join("\n"),film,warnings:[]};
+  const previousGoals=[{goal:"Film",model:"local",calls:[],answers:[draft,{...draft,warnings:["stale_film"]}]}];
+  const api=vi.fn();
+  const context=new Proxy({measureText:()=>({width:1})},{get:(target,key)=>target[key]??(()=>({addColorStop(){}}))});
+  const canvas=vi.spyOn(HTMLCanvasElement.prototype,"getContext").mockReturnValue(context);
+  const frame=vi.spyOn(window,"requestAnimationFrame").mockReturnValue(1);
+  try {
+    const view=goalView({previousGoals,paused:true},{node,locale:"en",t:key=>key,api});
+    const archive=view.querySelector("details");
+    expect(archive.textContent).toContain(draft.deliverable);
+    expect(canvas).not.toHaveBeenCalled();
+    for (const open of [true,false,true]) {
+      archive.open=open;
+      archive.dispatchEvent(new Event("toggle"));
+    }
+    expect(archive.querySelectorAll("canvas")).toHaveLength(1);
+    expect(archive.querySelector("canvas").getAttribute("aria-label")).toBe("Title");
+    expect(frame).not.toHaveBeenCalled();
+    archive.querySelector("button").click();
+    expect(frame).toHaveBeenCalledOnce();
+    expect(api).not.toHaveBeenCalled();
+  } finally {
+    frame.mockRestore();
+    canvas.mockRestore();
+  }
+});

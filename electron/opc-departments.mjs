@@ -1,3 +1,4 @@
+import {specialistText} from "./opc-choices.mjs";
 import {objectiveContract,specialistIds} from "../apps/ai-pilot/opc-objective.js";
 import {localInventory,query} from "./opc-ollama.mjs";
 import {Fault} from "../apps/ai-pilot/ledger.mjs";
@@ -98,40 +99,23 @@ export function observe(job,body) {
 }
 
 const experiments={
-  leads:{
-    pitch:["Keep the audience fixed. Change only the invitation to request a proposal. Count qualified replies for equal exposure.",
-      "Giữ nguyên nhóm khách. Chỉ đổi lời mời nhận đề xuất cụ thể. Đếm phản hồi đủ điều kiện trên cùng số lượt tiếp cận."],
-    audience:["Keep the pitch fixed. Compare two buyer segments with equal exposure and count qualified inquiries.",
-      "Giữ nguyên lời mời. Thử với hai nhóm khách có số lượt tiếp cận bằng nhau và đếm yêu cầu đủ điều kiện."],
-  },
-  views:{
-    opening:["Change only the opening hook. Compare views over equal time windows.","Chỉ đổi đoạn mở đầu. So sánh lượt xem trong hai khoảng thời gian bằng nhau."],
-    title:["Keep the content fixed. Compare two titles for equal exposure.","Giữ nguyên nội dung. So sánh hai tiêu đề với cùng số lượt hiển thị."],
-  },
-  orders:{
-    scope:["Keep price fixed. Clarify what is included and count confirmed orders for equal exposure.",
-      "Giữ nguyên giá. Làm rõ phạm vi cung cấp và đếm đơn xác nhận trên cùng số lượt tiếp cận."],
-    checkout:["Test a simpler ordering instruction with equal exposure. Count confirmed orders, excluding inquiries.",
-      "Thử hướng dẫn đặt hàng đơn giản hơn với cùng số lượt tiếp cận. Chỉ đếm đơn đã xác nhận."],
-  },
-  tests:{
-    input:["Isolate one failing input and rerun the same test set.","Tách một đầu vào gây lỗi và chạy lại cùng bộ kiểm thử."],
-    step:["Change one failed step and compare passes on the original test cases.","Đổi một bước bị lỗi và so sánh số ca đạt trên cùng bộ kiểm thử."],
-  },
+  leads:["pitch","audience"],
+  views:["opening","title"],
+  orders:["scope","checkout"],
+  tests:["input","step"],
 };
 export function intervention(metric,previous) {
-  const options=Object.keys(experiments[metric]).filter(key=>key!==previous);
+  const options=experiments[metric].filter(key=>key!==previous);
   return {enum:options};
 }
 
-export function adjust(plan,outcome,previous,vi) {
+export function adjust(plan,outcome,previous,locale) {
   const variable=plan.variable;
   delete plan.variable;
   if (!intervention(outcome.metric,previous).enum.includes(variable)) invalid();
-  const change=experiments[outcome.metric][variable][Number(vi)];
-  const caution=outcome.metric==="tests"?"":vi?" Chưa có lượt tiếp cận thì chưa thể kết luận về nhu cầu.":
-    " Without exposure, demand remains unknown.";
-  const stop=vi?" Dừng khi đạt mục tiêu hoặc hết phạm vi đã duyệt.":" Stop at the target or the approved limit.";
-  plan.strategy=change+caution+stop;
+  const t=specialistText(locale);
+  const change=t("kenGoal.experiment.change."+variable);
+  const caution=outcome.metric==="tests"?"":t("kenGoal.experiment.caution");
+  plan.strategy=[change,caution,t("kenGoal.experiment.stop")].filter(Boolean).join(" ");
   return variable;
 }

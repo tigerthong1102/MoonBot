@@ -24,6 +24,7 @@ async function setup(lead="film",request=goal,post,planner=model) {
   const dir=mkdtempSync(join(tmpdir(),"ken-"));
   const row=(name,digit,size)=>({name,model:name,size,digest:digit.repeat(64),details:{format:"gguf"}});
   const tags=[row(planner,"a",9000),row(small,"b",3000),row("remote:cloud","c",1)];
+  const chatAvailable=vi.fn(()=>true);
   const store=openLocalCompany(dir,async(url,opts)=>{
     if (url===videoSource) {
       sources.push(url);
@@ -32,6 +33,7 @@ async function setup(lead="film",request=goal,post,planner=model) {
     }
     expect(url.startsWith("http://127.0.0.1:11434/api/")).toBe(true);
     if (url.endsWith("tags")) return Response.json({models:tags});
+    if (url.endsWith("chat") && !(await chatAvailable())) return new Response(null,{status:503});
     const input=JSON.parse(opts.body);
     if (url.endsWith("show")) return Response.json({details:{format:"gguf"},model_info:{"general.architecture":"llama"}});
     const data=JSON.parse(input.messages[1].content);
@@ -52,7 +54,7 @@ async function setup(lead="film",request=goal,post,planner=model) {
   const job=proposal.objective;
   const execute={id,confirm:id,action:"kenApprove",objective:job.id,revision:proposal.revision,model:planner,
     limit:job.limit,publicResearch:true,departmentModels:Object.fromEntries(job.roles.map(k=>[k,k==="marketing"?small:planner]))};
-  return {store,calls,sources,tags,plan,execute,job};
+  return {store,calls,sources,tags,plan,execute,job,chatAvailable};
 }
 
 it("checks memory again between team approval and the first specialist",async()=>{
@@ -116,6 +118,48 @@ it("asks for missing sales data without releasing customer records",async()=>{
   expect(job.status).toBe("blocked");
   expect(calls).toHaveLength(1);
   expect(JSON.stringify(calls)).not.toContain("Private");
+});
+
+it.each(["blocked","stopped"])("restores a measured run after archiving a %s follow-up and requires fresh approval",async status=>{
+  const {store,execute,plan,calls,chatAvailable}=await setup();
+  const review=(await store.run(execute)).data;
+  const accepted=(await store.run({...execute,revision:review.revision,action:"kenAccept",checkedFacts:true})).data;
+  const measured=(await store.run({...execute,revision:accepted.revision,action:"kenMeasure",
+    metric:"leads",target:3,actual:1,source:"private measurement",confirmMeasurement:true})).data;
+  const adapt={...plan,revision:measured.revision,followUp:measured.objective.id};
+  let interrupted;
+  if (status==="stopped") {
+    const entered=Promise.withResolvers(),reply=Promise.withResolvers();
+    chatAvailable.mockImplementationOnce(()=>{entered.resolve();return reply.promise;});
+    const active=store.run(adapt);
+    await entered.promise;
+    const pending=(await store.run({action:"read",id:plan.id})).data;
+    interrupted=(await store.run({...plan,action:"kenStop",revision:pending.revision,
+      objective:pending.objective.id,attempt:pending.objective.attempt})).data;
+    reply.resolve(true);
+    await active;
+    expect((await store.run({action:"read",id:plan.id})).data.objective).toEqual(interrupted.objective);
+  } else {
+    chatAvailable.mockReturnValueOnce(false);
+    interrupted=(await store.run(adapt)).data;
+  }
+  expect(interrupted.objective.status).toBe(status);
+  expect(interrupted.previousGoals[0].id).toBe(measured.objective.id);
+  expect((await store.run(adapt)).error).toBe("opc_changed");
+  const restored=(await store.run({...plan,action:"kenDiscard",revision:interrupted.revision,objective:interrupted.objective.id})).data;
+  expect(restored.objective).toEqual(measured.objective);
+  expect(restored.previousGoals[0].id).toBe(interrupted.objective.id);
+  expect(restored.previousGoals.some(run=>run.id===measured.objective.id)).toBe(false);
+  expect(restored.previousGoals[0].calls).toMatchObject([{role:"ken",status:"unknown"}]);
+  const retry=(await store.run({...adapt,revision:restored.revision})).data;
+  expect(retry.objective.status).toBe("proposed");
+  expect(retry.objective.approvedAt).toBeUndefined();
+  expect(retry.previousGoals[0].id).toBe(measured.objective.id);
+  expect(calls.at(-1).data.outcome).toEqual({actual:1,target:3,metric:"leads",gap:2,reported:true});
+  expect(JSON.stringify(calls)).not.toContain("private measurement");
+  const discarded=(await store.run({...plan,action:"kenDiscard",revision:retry.revision,objective:retry.objective.id})).data;
+  expect(discarded.objective).toBeUndefined();
+  expect(discarded.previousGoals[0].id).toBe(retry.objective.id);
 });
 
 it("replans from an observed gap, archives the accepted run and requires a new approval",async()=>{

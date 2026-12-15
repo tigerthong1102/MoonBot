@@ -1,4 +1,4 @@
-export function reconcileCash(sheet,locale) {
+export function reconcileCash(sheet,locale,t) {
   const vi = locale === "vi";
   const bad = line => ({error:"opc_cash_invalid",line});
   if (typeof sheet !== "string" || sheet.length > 24000) return bad(1);
@@ -36,16 +36,16 @@ export function reconcileCash(sheet,locale) {
   const expenses = other+ai+cloud+subscription;
   const net = income-expenses;
   if (opening+net!==closing) return {error:"opc_cash_difference",delta:money(opening+net-closing)};
-  const labels = vi ? ["Đầu kỳ","Thu","Chi","Trong đó chi cho AI","Hạ tầng đám mây","Thuê bao khác","Dòng tiền ròng","Cuối kỳ"]
+  const labels = t ? ["opening","in","totalOut","aiShare","cloud","subscription","net","closing"].map(key=>t("kenGoal.cash."+key))
+    : vi ? ["Đầu kỳ","Thu","Chi","Trong đó chi cho AI","Hạ tầng đám mây","Thuê bao khác","Dòng tiền ròng","Cuối kỳ"]
     : ["Opening","Cash in","Cash out","Of which AI","Cloud","Other subscriptions","Net cash flow","Closing"];
   const text = [
-    month+" · "+rows.length+(vi ? " giao dịch" : " transactions"),
+    t ? month+" · "+t("kenGoal.cash.count",{count:rows.length}) : month+" · "+rows.length+(vi ? " giao dịch" : " transactions"),
     ...[opening,income,expenses,ai,cloud,subscription,net,closing].map((value,i)=>labels[i]+" · "+
-      (i>=3 && i<=5 && value===0n ? (vi ? "Không có dòng tương ứng" : "No matching entries") : money(value))),
-    vi ? "Số dư khớp với các dòng đã nhập. Chưa xác minh tính đầy đủ, doanh thu hoặc lợi nhuận."
+      (i>=3 && i<=5 && value===0n ? (t ? t("kenGoal.cash.empty") : vi ? "Không có dòng tương ứng" : "No matching entries") : money(value))),
+    t ? t("kenGoal.cash.caution") : vi ? "Số dư khớp với các dòng đã nhập. Chưa xác minh tính đầy đủ, doanh thu hoặc lợi nhuận."
        : "Balances match the entered rows. Completeness, revenue and profit are unverified.",
   ].join("\n");
-  const categories = vi ? ["Chi khác","AI","Hạ tầng đám mây","Thuê bao khác"] : ["Other expenses","AI","Cloud","Other subscriptions"];
-  const costs=[other,ai,cloud,subscription].flatMap((value,i)=>value?[{category:categories[i],amount:money(value)}]:[]);
+  const costs=[...totals].flatMap(([category,value])=>category!=="in" && value?[{category,amount:money(value)}]:[]);
   return {text,costs,net:money(net),income:money(income)};
 }

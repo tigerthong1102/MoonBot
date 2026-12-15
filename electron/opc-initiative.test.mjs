@@ -284,6 +284,8 @@ it.each([
   ["Fields on the card. Blank fields: item, defect, action, status.", "1. Item: __\n2. Defect: __\n3. Action (start with a verb): __\n4. Status: __"],
   ["空欄：教材、課題、修正、確認者。","教材：___\n課題：___\n修正：___\n確認者：___"],
   ["فیلدهای خالی: درس، موضوع، اصلاح، تأیید.","درس: ___\nموضوع: ___\nاصلاح: ___\nتأیید: ___"],
+  ["Use blank spaces for job ID, size, quantity and approval. Hold if incomplete.", "Job ID: ___\nSize: ___\nQuantity: ___\nApproval: ___\nHold if incomplete."],
+  ["Tạo mẫu có chỗ trống cho mã việc, quy cách, số lượng và duyệt mẫu. Dừng nếu thiếu thông tin.", "Mã việc: ___\nQuy cách: ___\nSố lượng: ___\nDuyệt mẫu: ___\nDừng nếu thiếu thông tin."],
   ["Use blank fields for part, finish, last change and approval.", "Part: ___\nFinish: ___\nLast change: ___\nApproval: ___"],
   ["Tạo phiếu có ô trống cho bài học, lỗi, cách sửa và người duyệt.", "Bài học: ___\nLỗi: ___\nCách sửa: ___\nNgười duyệt: ___"],
 ])("preserves the owner's list through both handoffs for %s",async(goal,final)=>{
@@ -293,8 +295,46 @@ it.each([
   expect(job.initiative.maker).toMatchObject({withheld:true});
   expect(job.initiative.review.final).toBe(final);
   expect(calls).toHaveLength(3);
-  for (const payload of calls.slice(1)) expect(JSON.parse(payload.messages[1].content).requiredRows).toHaveLength(4);
+  for (const payload of calls.slice(1)) {
+    const rows=JSON.parse(payload.messages[1].content).requiredRows;
+    expect(rows).toHaveLength(final.split("\n").length);
+    expect(rows.slice(0,4).every(line=>line.endsWith(": ___"))).toBe(true);
+    if (goal.includes("job ID")) expect(rows).toEqual(["job ID: ___","size: ___","quantity: ___","approval: ___","Hold if incomplete"]);
+  }
   expect(JSON.parse(calls[2].messages[1].content)).not.toHaveProperty("draft");
+});
+
+it.each(["", "Hold if complete.", "Hold if size exceeds zero."])(
+  "holds a form that drops or changes a stop condition (%s)",async(line)=>{
+    const goal="Use blank spaces for size, color and finish. Hold if incomplete.";
+    const final="Size: ___\nColor: ___\nFinish: ___\n"+line;
+    const {store,start}=await setup(i=>i===2?{...audit,final}:replies[i]);
+    const job=(await store.run({...start,goal})).data.objective;
+    expect(job).toMatchObject({status:"blocked",reason:"opc_trial_hold"});
+    expect(job.initiative.review).toBeUndefined();
+  },
+);
+
+it.each([
+  ["Compare the marked size with the original pattern before cutting.", "review"],
+  ["Hold if incomplete", "blocked"],
+  ["Validate that filled fields contain non-empty text before release.", "blocked"],
+  ["Size: ___", "blocked"],
+  ["Verify customer name: ___", "blocked"],
+  ["Compare the size against https://example.org", "blocked"],
+])("retains required form rows on a missed target and checks the added safeguard %s",async(safeguard,status)=>{
+  const goal="Use blank spaces for size, color and finish. Hold if incomplete.";
+  const final="Size: ___\nColor: ___\nFinish: ___\nHold if incomplete.";
+  const {store,start,report,accept,calls}=await setup(i=>i===2?{...audit,final}:
+    i===5?{risk:audit.risk,field:"size",safeguard,check:audit.check,verdict:"ready"}:replies[i]);
+  const approved=(await accept((await store.run({...start,goal})).data)).data;
+  const job=(await store.run(report(approved,5))).data.objective;
+  expect(job.status).toBe(status);
+  expect(calls).toHaveLength(6);
+  if (status==="review") {
+    expect(job.initiative.review.final).toBe("size: ___\ncolor: ___\nfinish: ___\nHold if incomplete\n"+safeguard);
+    expect(job.initiative.review).not.toHaveProperty("safeguard");
+  } else expect(job.initiative.review).toBeUndefined();
 });
 
 it.each(["", "Last change", "Change: ___", "Last change: confirmed", "Last change and color: ___"])(

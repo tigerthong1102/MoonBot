@@ -1,0 +1,10 @@
+{
+  "name": "startupbot-phone-preview",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-08-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": { "enabled": false },
+  "durable_objects": { "bindings": [{ "name": "HOST", "class_name": "PreviewHost" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["PreviewHost"] }]
+}

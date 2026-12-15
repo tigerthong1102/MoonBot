@@ -20,4 +20,7 @@
     <string name="team_completed">Selesai</string>
     <string name="team_wait">Memproses…</string>
     <string name="team_note">Lima analisis dan satu ringkasan. Mulai setiap langkah secara manual.</string>
+    <string name="team_auto">Ken memilih tim dan model</string>
+    <string name="team_auto_note">Setujui setiap langkah. Maksimal tujuh langkah.</string>
+    <string name="team_audit">Pemeriksaan independen</string>
 </resources>

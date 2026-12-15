@@ -22,4 +22,15 @@ class PlanTeamRequestTest {
             PlanTeamRequest("a", "p", task, "step", 1, "m", "brief", "sealed")
         }
     }
+
+    @Test
+    fun automaticTeamKeepsItsBudgetWithoutOverridingAPin() {
+        val input = PlanTeamRequest("a", "p", task, "step", 0, text = "brief", adaptive = true)
+        val status = PlanTeamRequest("a", "p", task, "status", adaptive = true)
+        assertEquals(input.toJson()["budget"], status.toJson()["budget"])
+        assertEquals("200000", input.toJson()["budget"].toString())
+        assertEquals("kenTeam", input.toJson()["kind"].toString().trim('"'))
+        assertFalse("model" in input.toJson())
+        assertFailsWith<IllegalArgumentException> { input.copy(model = "m") }
+    }
 }

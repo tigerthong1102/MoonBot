@@ -1,0 +1,135 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import test from "node:test";
+import { consumption } from "./consumption.mjs";
+import { inferenceFixture, routeFixture } from "./inference-fixture.mjs";
+import { chooseTeamModel } from "./ken-team.mjs";
+
+const roles = [
+  {name:"Capacity",task:"Find the bottleneck",level:"analysis"},
+  {name:"Editorial",task:"Draft an internal handoff",level:"draft"},
+];
+const start = {operation:"step",step:0,text:"Reconcile the capacity plan. Do not contact anyone."};
+const proposal = (team=roles) => JSON.stringify({focus:"Optimize output",team});
+async function setup(t) {
+  const {s,ai,options,calls} = inferenceFixture(undefined,undefined,true);
+  t.after(()=>s.db.close());
+  const rows = ["vendor/large","vendor/basic"].map((id,i)=>({
+    id,canonical_slug:id,context_length:32000,top_provider:{max_completion_tokens:4096},
+    architecture:{input_modalities:["text"],output_modalities:["text"]},
+    supported_parameters:i?["max_tokens"]:["max_tokens","reasoning"],
+    pricing:{prompt:"0.0000001",completion:i?"0.0000002":"0.0000004"},
+  }));
+  options.rows=rows;
+  options.endpointFor=id=>{
+    const endpoint=routeFixture(id);
+    endpoint.endpoints[0].pricing=rows.find(row=>row.id===id).pricing;
+    endpoint.endpoints[0].max_completion_tokens=4096;
+    return endpoint;
+  };
+  const models=await ai.refreshRoutes();
+  s.availableModels=()=>models;
+  const c=consumption(s,ai,["a","b"]);
+  const scope={account:"a",period:c.usage("a").period,kind:"kenTeam",budget:200000,task:randomUUID()};
+  const run=(body,reply="OK")=>{
+    options.reply=reply;
+    return c.work("a",{...scope,...body},async()=>{});
+  };
+  return {s,run,options,calls};
+}
+
+test("Ken delegates work, routes each assignment and audits the handoffs before deciding",async t=>{
+  const {run,calls,s}=await setup(t);
+  let response=await run(start,proposal());
+  assert.equal(response.total,5);
+  assert.match(response.reply,/Capacity/);
+  const next=()=>({operation:"step",step:response.steps,continuation:response.continuation});
+  const replay=next();
+  for(const [index,role] of ["specialist","specialist","audit","coordinator"].entries()){
+    response=await run(next(),"result-"+index);
+    assert.equal(response.role,role);
+    assert.equal(response.model,index===1?"vendor/basic":"vendor/large");
+    assert.equal(response.department,roles[index]?.name);
+    assert.equal(response.done,index===3);
+    assert.equal(response.cost,4*(index+2));
+    assert.equal(response.pending,0);
+  }
+  assert.equal(response.continuation,undefined);
+  assert.equal(calls[0].body.model,"vendor/large");
+  assert.equal(calls[0].body.max_tokens,3072);
+  assert.match(calls.at(-1).body.messages.at(-1).content,/result-2/);
+  const final = calls.at(-1).body.messages;
+  assert.match(final[0].content,/Team formation is complete/);
+  assert.deepEqual(JSON.parse(final.at(-1).content).handoffs.map(row => row.model),["vendor/large","vendor/basic","vendor/large"]);
+  await assert.rejects(run(replay),/work_changed/);
+  assert.equal(calls.length,5);
+  assert.equal(s.active("b").spent,0);
+});
+
+test("a simple answer requires just one call and no departments",async t=>{
+  const {run,calls}=await setup(t);
+  const result=await run(start,proposal([]));
+  assert.equal(result.done,true);
+  assert.equal(result.total,1);
+  assert.equal(result.continuation,undefined);
+  assert.equal(calls.length,1);
+});
+
+for(const reply of ["invalid",proposal([roles[0],roles[0]]),proposal([{...roles[0],level:"free"}]),proposal(Array(5).fill(roles[0])),"truncated"]){
+  test("stop with a paid receipt for incomplete team output "+reply.slice(0,55),async t=>{
+    const {run,calls,options}=await setup(t);
+    options.truncated=reply==="truncated";
+    const result=await run(start,options.truncated?proposal():reply);
+    assert.equal(result.stopped,true);
+    assert.equal(result.incomplete,true);
+    assert.equal(result.cost,4);
+    assert.equal(result.continuation,undefined);
+    assert.equal((await run({operation:"status"})).stopped,true);
+    assert.equal(calls.length,1);
+  });
+}
+
+test("do not substitute manual choices, overspend or run past a stop",async t=>{
+  const {run,calls}=await setup(t);
+  await assert.rejects(run({...start,model:"vendor/basic"}),/invalid_work/);
+  await assert.rejects(run({...start,parallel:true}),/invalid_work/);
+  await assert.rejects(run({...start,budget:2}),/model_unavailable/);
+  const result=await run(start,proposal());
+  const next={operation:"step",step:1,continuation:result.continuation};
+  await assert.rejects(run({...next,task:randomUUID()}),/work_changed/);
+  await run({operation:"stop"});
+  await assert.rejects(run(next),/work_changed/);
+  assert.equal(calls.length,1);
+});
+
+test("only models proposed in the current catalog can be delegated, without silent changes", async t => {
+  const {run,calls,s} = await setup(t);
+  const first = await run(start, proposal([{...roles[0],model:"vendor/basic",reason:"Routine formatting"}]));
+  assert.match(first.reply,/vendor\/basic/);
+  assert.deepEqual(JSON.parse(calls[0].body.messages.at(-1).content).options.map(row=>row.id),["vendor/large","vendor/basic"]);
+  s.availableModels=()=>["vendor/large"];
+  await assert.rejects(run({operation:"step",step:1,continuation:first.continuation}), /model_unavailable/);
+  assert.equal(calls.length,1);
+});
+
+test("a proposed outside model stops the task before any work is sent to it", async t => {
+  const {run,calls} = await setup(t);
+  const result = await run(start, proposal([{...roles[0],model:"unknown/model",reason:"Proposed"}]));
+  assert.equal(result.stopped,true);
+  assert.equal(result.continuation,undefined);
+  assert.equal(calls.length,1);
+});
+
+test("leave room for a specialist answer while retaining the strongest affordable coordinator", async t => {
+  const {s} = await setup(t);
+  const id = "vendor/large";
+  const caps = s.kenCapabilities(id);
+  s.kenCapabilities = model => model === id ? {...caps, maxOutput: 16384} : undefined;
+  const turn = {body: {messages: []}, job: {level:"analysis",model:id}};
+  assert.deepEqual(chooseTeamModel(s, "a", 200000, turn), {model:id,output:6144});
+  s.modelRates = () => [{id, prompt:8, completion:40}];
+  const input = Buffer.byteLength(JSON.stringify(turn.body)) + 1200;
+  const balance = input * 8 + 2048 * 40;
+  assert.deepEqual(chooseTeamModel(s, "a", balance, {body:turn.body}), {model:id,output:2048});
+  assert.throws(() => chooseTeamModel(s, "a", input * 8 + 1536 * 40 - 1, turn), /model_unavailable/);
+});

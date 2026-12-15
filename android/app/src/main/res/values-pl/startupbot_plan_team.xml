@@ -20,4 +20,7 @@
     <string name="team_completed">Ukończono</string>
     <string name="team_wait">Przetwarzanie…</string>
     <string name="team_note">Pięć analiz i podsumowanie. Każdy krok uruchamiasz samodzielnie.</string>
+    <string name="team_auto">Ken wybiera zespół i modele</string>
+    <string name="team_auto_note">Zatwierdzaj każdy krok. Maksymalnie siedem kroków.</string>
+    <string name="team_audit">Niezależna weryfikacja</string>
 </resources>

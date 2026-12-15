@@ -170,7 +170,7 @@ private fun PlanDraft(
     if (current.active && current.availableNow > 0) {
         Text(stringResource(R.string.ui_model))
         for (option in current.models) {
-            FilterChip(selected = model == option, onClick = { model = option }, label = { Text(option) }, enabled = !sending && !teamActive && !teamBusy)
+            FilterChip(selected = model == option, onClick = { model = if (model == option) "" else option }, label = { Text(option) }, enabled = !sending && !teamActive && !teamBusy)
         }
         OutlinedTextField(value = text, onValueChange = { text = it }, enabled = !sending && !teamActive && !teamBusy,
             label = { Text(stringResource(R.string.ui_message)) }, maxLines = 6, modifier = Modifier.fillMaxWidth())

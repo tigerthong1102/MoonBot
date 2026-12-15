@@ -20,4 +20,7 @@
     <string name="team_completed">Terminé</string>
     <string name="team_wait">En cours…</string>
     <string name="team_note">Cinq analyses et une synthèse. Vous lancez chaque étape.</string>
+    <string name="team_auto">Ken choisit l’équipe et les modèles</string>
+    <string name="team_auto_note">Validez chaque étape. Sept étapes au maximum.</string>
+    <string name="team_audit">Vérification indépendante</string>
 </resources>

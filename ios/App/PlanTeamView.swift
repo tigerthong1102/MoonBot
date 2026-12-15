@@ -20,14 +20,24 @@ struct PlanTeamView: View {
         if let review {
             details(review)
             actions(review)
+            answers(review)
         } else {
-            let start = PlanTeamReview(account: account, plan: plan, model: model, brief: brief)
+            let start = PlanTeamReview(account: account, plan: plan, model: model, brief: brief, adaptive: model.isEmpty)
             Button { run(start, .step) } label: {
                 VStack(alignment: .leading) {
-                    Text("Start team review", tableName: "StartupBotMobile")
-                    Text(verbatim: "≤ " + usageAmount(PlanTeamReview.budget, locale: locale))
-                    Text("Five reviews and a summary. Start each step yourself.", tableName: "StartupBotMobile")
-                        .font(.footnote)
+                    if start.adaptive {
+                        Text("Ken chooses the team and models", tableName: "StartupBotMobile")
+                    } else {
+                        Text("Start team review", tableName: "StartupBotMobile")
+                    }
+                    Text(verbatim: "≤ " + usageAmount(start.limit, locale: locale))
+                    if start.adaptive {
+                        Text("Approve each step. Up to seven steps.", tableName: "StartupBotMobile")
+                            .font(.footnote)
+                    } else {
+                        Text("Five reviews and a summary. Start each step yourself.", tableName: "StartupBotMobile")
+                            .font(.footnote)
+                    }
                 }
             }
             .disabled(blocked || !start.canAdvance(using: plan))
@@ -37,25 +47,22 @@ struct PlanTeamView: View {
 
     @ViewBuilder private func details(_ team: PlanTeamReview) -> some View {
         LabeledContent {
-            Text(verbatim: team.model)
+            if team.adaptive { Text("Ken chooses the team and models", tableName: "StartupBotMobile") }
+            else { Text(verbatim: team.model) }
         } label: { Text("Team review", tableName: "StartupBotMobile") }
-        Text(verbatim: team.brief).textSelection(.enabled)
+        DisclosureGroup {
+            Text(verbatim: team.brief).textSelection(.enabled)
+        } label: { Text("Message") }
         LabeledContent {
-            Text(verbatim: "\(team.steps) / \(PlanTeamReview.Role.allCases.count)")
+            Text(verbatim: "\(team.steps) / \(team.total)")
         } label: { Text("Steps", tableName: "StartupBotMobile") }
         if team.steps > 0 {
             LabeledContent {
-                Text(verbatim: usageAmount(team.cost, locale: locale) + " / " + usageAmount(PlanTeamReview.budget, locale: locale))
+                Text(verbatim: usageAmount(team.cost, locale: locale) + " / " + usageAmount(team.limit, locale: locale))
             } label: { Text("Cost", tableName: "StartupBotMobile") }
             LabeledContent {
                 Text(verbatim: usageAmount(team.pending, locale: locale))
             } label: { Text("Pending reservation", tableName: "StartupBotMobile") }
-        }
-        ForEach(team.answers, id: \.role) { answer in
-            VStack(alignment: .leading) {
-                Text(label(answer.role), tableName: "StartupBotMobile").font(.headline)
-                Text(verbatim: answer.text).textSelection(.enabled)
-            }
         }
         if running != nil { ProgressView { Text("Working…", tableName: "StartupBotMobile") } }
         if team.stopped {
@@ -65,6 +72,18 @@ struct PlanTeamView: View {
         }
         if failed || team.uncertain {
             Text("Delivery unconfirmed. Check usage before starting again.", tableName: "StartupBotMobile")
+        }
+    }
+
+    @ViewBuilder private func answers(_ team: PlanTeamReview) -> some View {
+        ForEach(Array(team.answers.indices.reversed()), id: \.self) { index in
+            let answer = team.answers[index]
+            VStack(alignment: .leading) {
+                if let name = answer.department { Text(verbatim: name).font(.headline) }
+                else { Text(label(answer.role), tableName: "StartupBotMobile").font(.headline) }
+                if let model = answer.usedModel { Text(verbatim: model).font(.caption) }
+                Text(verbatim: answer.text).textSelection(.enabled)
+            }
         }
     }
 
@@ -125,6 +144,8 @@ struct PlanTeamView: View {
         case .growth: "Marketing"
         case .operations: "Operations"
         case .coordinator: "Summary"
+        case .specialist: "Team review"
+        case .audit: "Independent check"
         }
     }
 }

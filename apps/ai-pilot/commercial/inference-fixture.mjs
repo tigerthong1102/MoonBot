@@ -46,8 +46,10 @@ export function inferenceFixture(store, master = randomBytes(32), live = false, 
         data: { workspace_id: config.workspace, reset_interval: null, limit_usd: options.limit ?? 1 },
       };
     if (path === "credits" && options.credits) return { data: options.credits };
-    if (path.endsWith("/endpoints"))
-      return { data: options.endpoint ?? routeFixture(path.split("/").slice(1, -1).join("/"), options.provider) };
+    if (path.endsWith("/endpoints")) {
+      const id = path.split("/").slice(1, -1).join("/");
+      return { data: options.endpointFor?.(id) ?? options.endpoint ?? routeFixture(id, options.provider) };
+    }
     if (path === "models")
       return {
         data: options.rows ?? models.map((id) => ({

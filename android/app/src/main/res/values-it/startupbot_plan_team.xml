@@ -20,4 +20,7 @@
     <string name="team_completed">Completato</string>
     <string name="team_wait">In corso…</string>
     <string name="team_note">Cinque analisi e una sintesi. Avvia ogni passaggio manualmente.</string>
+    <string name="team_auto">Ken sceglie il team e i modelli</string>
+    <string name="team_auto_note">Approva ogni passaggio. Fino a sette passaggi.</string>
+    <string name="team_audit">Verifica indipendente</string>
 </resources>

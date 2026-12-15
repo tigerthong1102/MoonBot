@@ -288,6 +288,45 @@ class AndroidThreadNavigationTest {
     }
 
     @Test
+    fun accountUsageKenTeamStartsWithExplicitBudgetAndKeepsItsChosenModel() {
+        fun plan(used: Int) = """{"period":"p","name":"Plus","end":2100000000000,"allowance":1000000,
+            "used":$used,"pending":0,"remaining":${1000000 - used},"active":true,"models":["mini"]}"""
+        answerAction = { request ->
+            if (request.path == "/api/account-usage") {
+                json("""{"account":"alice","unit":"microUSD","available":0,"expires":null,
+                    "byokTodayUTC":{"settled":0,"pending":0},"commercial":${plan(0)}}""")
+            } else {
+                val input = org.json.JSONObject(request.body.clone().readUtf8())
+                val result = when (input.getString("operation")) {
+                    "step" -> """"role":"chief","total":4,"model":"mini","stopped":false,"reply":"Cutting capacity","continuation":"sealed","done":false"""
+                    "status" -> """"stopped":false"""
+                    else -> """"stopped":true"""
+                }
+                json("""{"account":"alice","task":"${input.getString("task")}","steps":1,"cost":10000,
+                    "pending":0,"commercial":${plan(10000)},$result}""")
+            }
+        }
+        mount(mobile = true) { AccountUsageButton(scene.session, "thread-fixture") }
+        fun awaitText(label: String) = compose.waitUntil(10_000) {
+            compose.onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Balance and usage").performClick()
+        awaitText("mini")
+        compose.onNodeWithText("Message").performScrollTo().performTextInput("Plan a launch")
+        compose.onNodeWithText("Ken chooses the team and models", substring = true).performScrollTo().performClick()
+        awaitText("Cutting capacity")
+        compose.onNodeWithText("1%").assertExists()
+        compose.onNodeWithText("Next step").assertIsEnabled()
+        compose.onNodeWithText("Stop future steps").performScrollTo().performClick()
+        awaitText("Stopped")
+        compose.onNodeWithText("Next step").assertDoesNotExist()
+        val calls = requests.filter { it.path == "/api/commercial-work" }.map { org.json.JSONObject(it.body.readUtf8()) }
+        assertEquals(listOf("step", "stop"), calls.map { it.getString("operation") })
+        assertEquals(1, calls.map { it.getString("task") }.distinct().size)
+        assertTrue(calls.all { it.getInt("budget") == 200000 && it.getString("kind") == "kenTeam" && !it.has("model") })
+    }
+
+    @Test
     fun accountUsageRequiresReselectionAfterPaidModelDisappears() {
         val reads = AtomicInteger()
         answerAction = {

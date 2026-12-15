@@ -30,6 +30,7 @@ import kotlinx.coroutines.launch
 private class TeamAccountChanged : Exception()
 
 private fun teamRole(role: String): Int = when (role) {
+    "audit" -> R.string.team_audit
     "chief" -> R.string.team_chief
     "salesDesk" -> R.string.team_sales_desk
     "finance" -> R.string.team_finance
@@ -75,9 +76,9 @@ internal fun PlanTeamPanel(
                     val active = previous ?: PlanTeamState(task, account, plan.period, identity.historyGeneration, question, selected)
                     if (previous == null) job = active
                     val request = if (operation == "step") PlanTeamRequest(
-                        account, active.period, task, operation, active.steps, selected,
-                        if (active.steps == 0) question else null, active.continuation,
-                    ) else PlanTeamRequest(account, active.period, task, operation)
+                        account, active.period, task, operation, active.steps, selected.takeUnless { active.adaptive },
+                        if (active.steps == 0) question else null, active.continuation, active.adaptive,
+                    ) else PlanTeamRequest(account, active.period, task, operation, adaptive = active.adaptive)
                     client.planTeam(request)
                 }
                 currentCoroutineContext().ensureActive()
@@ -107,31 +108,33 @@ internal fun PlanTeamPanel(
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(R.string.team_title), style = MaterialTheme.typography.titleMedium)
-        Text(stringResource(R.string.team_note))
+        val adaptive = job?.adaptive ?: model.isEmpty()
+        Text(stringResource(if (adaptive) R.string.team_auto_note else R.string.team_note))
         val active = job
         if (active == null) {
             if (changed) Text(stringResource(R.string.team_changed))
             if (plan.active && plan.availableNow > 0) {
                 Button(
                     onClick = { run("step") },
-                    enabled = !busy && canStart && model in plan.models && brief.isNotBlank() && brief.toByteArray().size <= 6000 && plan.pending == 0L,
-                ) { Text(stringResource(R.string.team_start) + " · ≤ " + usageAmount(50000, locale)) }
+                    enabled = !busy && canStart && (if (adaptive) plan.models.isNotEmpty() else model in plan.models) && brief.isNotBlank() && brief.toByteArray().size <= 6000 && plan.pending == 0L,
+                ) { Text(stringResource(if (adaptive) R.string.team_auto else R.string.team_start) + " · ≤ " + usageAmount(if (adaptive) 200000L else 50000L, locale)) }
             }
         } else {
-            Text(stringResource(R.string.team_progress) + " · " + active.steps + " / 6")
+            Text(stringResource(R.string.team_progress) + " · " + active.steps + " / " + active.total)
             Text(stringResource(R.string.team_cost) + " " + usageAmount(active.cost, locale) + " · " +
                 stringResource(R.string.team_pending) + " " + usageAmount(active.pending, locale))
             SelectionContainer {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for ((role, reply) in active.replies) {
-                        Text(stringResource(teamRole(role)), style = MaterialTheme.typography.titleMedium)
+                    active.replies.forEachIndexed { i, (role, reply) ->
+                        Text(active.departments.getOrNull(i) ?: stringResource(teamRole(role)), style = MaterialTheme.typography.titleMedium)
+                        if (adaptive) Text(active.usedModels[i], style = MaterialTheme.typography.bodySmall)
                         Text(reply)
                     }
                 }
             }
             if (active.uncertain) Text(stringResource(R.string.team_uncertain))
             if (active.done) Text(stringResource(if (active.stopped) R.string.team_stopped else R.string.team_completed))
-            if (active.canContinue && plan.active && plan.availableNow > 0 && plan.pending == 0L && active.model in plan.models) {
+            if (active.canContinue && plan.active && plan.availableNow > 0 && plan.pending == 0L && (if (adaptive) plan.models.isNotEmpty() else active.model in plan.models)) {
                 Button(onClick = { run("step") }, enabled = !busy) { Text(stringResource(R.string.team_next)) }
             }
             if (!active.done || active.pending > 0L) {

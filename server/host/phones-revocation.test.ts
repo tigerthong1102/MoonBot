@@ -8,6 +8,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import * as atomic from "../atomic.ts";
 import { flushDecisionLog } from "../decision-log.ts";
 import { json, readBody } from "../harness/http.ts";
+import { PhoneJobs } from "../phones/jobs.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import { dispatchRoutes } from "../routes/table.ts";
 import { SessionRegistry } from "../sessions.ts";
@@ -32,8 +33,6 @@ async function fixture() {
     cloudLendingRefusal: () => null, cloudLendingTurn: () => { throw new Error("unused on Cloud home"); },
     originIsUser: () => true, request: () => undefined, nudge: () => {}, mint: () => "fixture-token", harnessUrl: "http://127.0.0.1:1", active: () => true,
   });
-  let pollStarted!: () => void;
-  const polling = new Promise<void>(resolve => { pollStarted = resolve; });
   const server = createServer(async (req, res) => {
     const session = sessions.authenticate(req.headers.authorization?.replace(/^Bearer /, ""));
     if (!session) return json(res, 401, { error: "Session expired" });
@@ -41,7 +40,6 @@ async function fixture() {
     const url = new URL(req.url ?? "/", "http://localhost");
     try {
       const dispatched = dispatchRoutes([phones.routes], { req, res, url, path: url.pathname, method: req.method ?? "GET", auth, json, readBody });
-      if (url.pathname === "/api/phones/self/jobs") pollStarted();
       await dispatched;
     } catch (error) { json(res, (error as { status?: number }).status ?? 500, { error: (error as Error).message }); }
   });
@@ -53,11 +51,16 @@ async function fixture() {
   await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   const call = async (method: string, path: string, body?: unknown) => {
-    const response = await fetch(base + path, {
-      method, headers: { authorization: `Bearer ${paired.token}`, "content-type": "application/json" },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }), signal: AbortSignal.timeout(3000),
-    });
-    return { status: response.status, body: await response.json() as any };
+    const start = performance.now();
+    try {
+      const response = await fetch(base + path, {
+        method, headers: { authorization: `Bearer ${paired.token}`, "content-type": "application/json" },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }), signal: AbortSignal.timeout(3000),
+      });
+      return { status: response.status, body: await response.json() as any };
+    } catch (cause) {
+      throw new Error(`${method} ${path} failed after ${Math.round(performance.now() - start)}ms`, { cause });
+    }
   };
   expect((await call("PUT", "/api/phones/self", {
     installId: "install-0001", name: "Fixture phone", platform: "ios", appVersion: "1.0.0", timeZone: "UTC", capabilities: { calendar: "full" },
@@ -65,14 +68,27 @@ async function fixture() {
   const request = () => phones.handle({ method: "tools/call", params: {
     name: "PHONE_CREATE_EVENT", arguments: { title: "Private appointment", start: "2026-10-28T10:00:00Z", end: "2026-10-28T11:00:00Z" },
   } }, { botId: bot.id, threadId: "thread-1", generation: "gen-1" }, () => {});
-  return { dir, phones, sessions, paired, session, call, polling, request };
+  return { dir, phones, sessions, paired, session, call, request };
 }
 
 it("revoking a session removes its phone and ends its pending poll before a later job", async () => {
   const h = await fixture();
+  let registered!: (jobs: PhoneJobs) => void;
+  const started = new Promise<PhoneJobs>(resolve => { registered = resolve; });
+  const realPoll = PhoneJobs.prototype.poll;
+  const key = "session:" + h.paired.session.id;
+  vi.spyOn(PhoneJobs.prototype, "poll").mockImplementation(function (this: PhoneJobs, phone, gone) {
+    const pending = realPoll.call(this, phone, gone);
+    if (phone === key && this.polling(key)) registered(this);
+    return pending;
+  });
   const poll = h.call("GET", "/api/phones/self/jobs");
-  await h.polling;
+  const jobs = await Promise.race([started, poll.then(response => {
+    throw new Error("Poll ended before revocation with HTTP " + response.status);
+  })]);
+  expect(jobs.polling(key)).toBe(true);
   expect(h.sessions.revoke(h.paired.session.id)).toBe(true);
+  expect(jobs.polling(key)).toBe(false);
   const later = h.request();
   expect(await poll).toMatchObject({ status: 401 });
   expect(await later).toMatchObject({ isError: true });

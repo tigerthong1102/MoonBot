@@ -7,6 +7,9 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { SessionRegistry } from "./sessions.ts";
 import { removeTempDir, waitForExit } from "./testing/cleanup.ts";
+import { noHostContainerEnv } from "./testing/container-env.ts";
+import { waitForFixtureServer } from "./testing/fixture-health.ts";
+import { hostTimeout } from "./testing/host-timeout.ts";
 import { freePortBlock } from "./testing/ports.ts";
 import { openSse } from "./testing/sse.ts";
 
@@ -118,21 +121,17 @@ await import(${JSON.stringify(pathToFileURL(join(SERVER_DIR, "testing", "fake-cl
       PATH: process.env.PATH,
       ...(process.env.PATHEXT ? { PATHEXT: process.env.PATHEXT } : {}),
       ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
+      ...noHostContainerEnv(home),
       HOME: home, USERPROFILE: home, OMB_DATA_DIR: dataDir,
+      OMB_DISABLE_MODEL_MANIFEST_FETCH: "1", OMB_DISABLE_ANNOUNCEMENTS: "1",
       OMB_PORT: String(port), OMB_WEBHOOK_PORT: String(port + 1), OMB_SSE_HEARTBEAT_MS: "50",
     },
     stdio: ["ignore", "pipe", "pipe"],
   });
   child.stdout?.resume();
   child.stderr?.on("data", chunk => { stderr = (stderr + chunk).slice(-16_384); });
-  const deadline = Date.now() + 20_000;
-  for (;;) {
-    if (child.exitCode !== null) throw new Error(`fixture exited: ${stderr}`);
-    try { if ((await api("GET", "/api/health")).body.pid === child.pid) break; } catch {}
-    if (Date.now() > deadline) throw new Error(`fixture did not start: ${stderr}`);
-    await new Promise(resolve => setTimeout(resolve, 100));
-  }
-}, 30_000);
+  await waitForFixtureServer(child, base, hostTimeout(20_000), () => stderr);
+}, hostTimeout(30_000));
 
 afterAll(async () => {
   await waitForExit(child, { signal: "SIGTERM" });

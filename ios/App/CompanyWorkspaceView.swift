@@ -12,9 +12,12 @@ struct CompanyWorkspaceView: View {
     @State private var index: CompanyIndex?
     @State private var record: CompanyRecord?
     @State private var setup = CompanySetup()
+    @State private var companyLanguage: AppLanguage = .system
     @State private var editing = false
     @State private var preview = false
     @State private var failed = false
+    @State private var kenLimited = false
+    @State private var kenTooLong = false
     @State private var busy = false
     @State private var ticket = UUID()
     @State private var preparedID: String?
@@ -39,13 +42,19 @@ struct CompanyWorkspaceView: View {
                             ForEach(index.companies) { entry in
                                 Button { run(.visit(entry.id)) } label: { Text(verbatim: entry.name) }
                             }
-                            if index.companies.count < 8 {
-                                Button("Create") { editing = true }
+                            if index.reviewOnly == true {
+                                Text("Ken is temporarily unavailable. Check your allowance or try again later.")
+                            } else if index.companies.count < 8 {
+                                Button("Create") {
+                                    if companyLanguage == .system { companyLanguage = .companyDefault(for: locale) }
+                                    editing = true
+                                }
                             } else { Text("Limit of 8 companies reached.") }
                         }
                         if busy { ProgressView() }
                     }
                 }
+                .scrollDismissesKeyboard(.immediately)
                 .onChange(of: preparedID) { _, id in
                     if let id { reader.scrollTo(id, anchor: .top) }
                 }
@@ -67,12 +76,20 @@ struct CompanyWorkspaceView: View {
                 }
             }
         }
+        .alert("Ken is temporarily unavailable. Check your allowance or try again later.", isPresented: $kenLimited) {
+            Button("OK", role: .cancel) { }
+        }
+        .alert("Shorten your question or remove an attachment.", isPresented: $kenTooLong) {
+            Button("OK", role: .cancel) { }
+        }
         .interactiveDismissDisabled(busy)
         .onChange(of: current, initial: true) { _, valid in if !valid { dismiss() } }
         .onChange(of: phase, initial: true) { _, value in
             if value == .active {
                 if current && !editing && !failed { run(nil) }
             } else {
+                kenLimited = false
+                kenTooLong = false
                 ticket = UUID()
                 if busy { failed = true; editing = false; preview = false }
                 busy = false
@@ -88,6 +105,7 @@ struct CompanyWorkspaceView: View {
         if preview {
             Section {
                 LabeledContent("Name", value: setup.name)
+                LabeledContent("Language") { Text(companyLanguage.label) }
                 LabeledContent("Business stage") { Text(setup.stage == "existing" ? "Operating" : "Testing an idea") }
                 LabeledContent("Business type") {
                     if setup.template == "saas" { Text(verbatim: "SaaS") }
@@ -99,11 +117,17 @@ struct CompanyWorkspaceView: View {
                 LabeledContent("Source", value: setup.source)
             }
             Button("Save") {
-                run(.create(setup, version: index.version, language: locale.language.languageCode?.identifier ?? "en"))
+                run(.create(setup, version: index.version, language: companyLanguage.companyCode))
             }
         } else {
             Section {
                 TextField("Name", text: $setup.name)
+                Picker("Language", selection: $companyLanguage) {
+                    ForEach(AppLanguage.companyChoices) { language in
+                        Text(language.label).tag(language)
+                    }
+                }
+                .accessibilityIdentifier("company-language")
                 Picker("Business stage", selection: $setup.stage) {
                     Text(verbatim: "—").tag("")
                     Text("Testing an idea").tag("new")
@@ -129,6 +153,9 @@ struct CompanyWorkspaceView: View {
     @ViewBuilder private func company(_ value: CompanyRecord) -> some View {
         Section {
             Text(verbatim: value.name).font(.headline)
+            if let language = AppLanguage.companyChoices.first(where: { $0.companyCode == value.locale }) {
+                LabeledContent("Language") { Text(language.label) }
+            }
             if let goal = value.goal { Text(verbatim: goal) }
             if let priority = value.priority, !priority.isEmpty { Text(verbatim: priority).bold() }
             if let deadline = value.deadline, !deadline.isEmpty { LabeledContent("Deadline", value: deadline) }
@@ -158,14 +185,26 @@ struct CompanyWorkspaceView: View {
             }
         }
         if !value.revoked {
+            if let offer = value.ken, !value.tasks.contains(where: { $0.ken == true }), !value.stale, !value.paused {
+                KenPlanSection(offer: offer, revision: value.revision, goal: value.goal) { model, question, contextFrom, includeOutcome in
+                    run(.kenPlan(value, model: model, question: question, contextFrom: contextFrom, includeOutcome: includeOutcome))
+                }
+                    .id([value.id, offer.period, String(value.revision)])
+            }
             Section {
                 Text("Internal drafts only. No paid AI or sending.")
                 ForEach(value.available, id: \.self) { kind in
                     Button(title(kind)) { run(.draft(value, kind: kind)) }
                 }
             }
+            if value.kenFull == true {
+                Text("This goal has reached its Ken draft limit.")
+            }
             ForEach(value.tasks) { draft in
                 Section {
+                    if let question = draft.question {
+                        Text(verbatim: question).font(.subheadline).bold().textSelection(.enabled)
+                    }
                     Text(verbatim: draft.output).textSelection(.enabled).id(draft.id)
                     if let calls = draft.modelCalls, calls >= 0, let micros = draft.providerCostMicros, micros >= 0 {
                         let amount = (Decimal(micros) / 1_000_000).formatted(.number.locale(locale).precision(.fractionLength(2...6)))
@@ -173,14 +212,46 @@ struct CompanyWorkspaceView: View {
                             .font(.footnote).foregroundStyle(.secondary)
                             .accessibilityIdentifier("company-draft-usage")
                     }
+                    if draft.outcomeFrom != nil { Label("Includes your reported result", systemImage: "checkmark.circle") }
                     if draft.status == "review" {
                         if !value.stale {
-                            Button("Accept draft") { run(.decide(value, task: draft.id, accept: true)) }
+                            Button {
+                                run(.decide(value, task: draft.id, accept: true))
+                            } label: {
+                                HStack {
+                                    Text("Accept draft")
+                                    if draft.ken == true { Text(verbatim: "· Ken") }
+                                }
+                            }
+                            .accessibilityIdentifier("company-accept-" + draft.kind)
                         }
-                        Button("Reject draft", role: .destructive) { run(.decide(value, task: draft.id, accept: false)) }
+                        Button(role: .destructive) {
+                            run(.decide(value, task: draft.id, accept: false))
+                        } label: {
+                            HStack {
+                                Text("Reject draft")
+                                if draft.ken == true { Text(verbatim: "· Ken") }
+                            }
+                        }
+                        .accessibilityIdentifier("company-reject-" + draft.kind)
                     } else if draft.status == "accepted" { Text("Accepted") }
                     else if draft.status == "rejected" { Text("Rejected") }
-                } header: { Text(title(draft.kind)) }
+                    if let outcome = draft.outcome {
+                        Text("Your reported result").font(.subheadline).bold()
+                        Text(verbatim: outcome).textSelection(.enabled)
+                    } else if value.kenReportFor == draft.id, draft.status == "accepted" {
+                        KenResultEditor { run(.kenOutcome(value, task: draft.id, text: $0)) }
+                    }
+                } header: {
+                    if draft.ken == true { Text(verbatim: "Ken · " + (draft.model ?? "")) }
+                    else { Text(title(draft.kind)) }
+                }
+                if draft.ken == true, !value.paused, !value.stale, let offer = value.kenNext, offer.after == draft.id {
+                    KenPlanSection(offer: offer, revision: value.revision, goal: value.goal, previous: draft) { model, question, contextFrom, includeOutcome in
+                        run(.kenPlan(value, model: model, question: question, contextFrom: contextFrom, includeOutcome: includeOutcome))
+                    }
+                    .id([value.id, offer.period, draft.id])
+                }
             }
         }
     }
@@ -211,8 +282,12 @@ struct CompanyWorkspaceView: View {
                         try await $0.company(account: account, action: action)
                     }
                     guard ticket == request, current else { return }
-                    if case .create = action { setup = CompanySetup() }
+                    if case .create = action {
+                        setup = CompanySetup()
+                        companyLanguage = .system
+                    }
                     record = next
+                    if case .kenPlan = action { preparedID = next.tasks.first(where: { $0.ken == true })?.id }
                     if case let .draft(_, kind) = action {
                         preparedID = next.tasks.first(where: { $0.kind == kind })?.id
                     }
@@ -227,12 +302,219 @@ struct CompanyWorkspaceView: View {
                 }
             } catch {
                 guard ticket == request, current else { return }
+                if case .kenPlan = action, case APIError.status(code: 409, message: "invalid_work") = error {
+                    kenTooLong = true
+                    return
+                }
+                if case .kenPlan = action, case APIError.status(code: 429, message: _) = error {
+                    kenLimited = true
+                    return
+                }
                 record = nil
                 index = nil
                 failed = true
             }
             editing = false
             preview = false
+        }
+    }
+}
+
+private struct KenResultEditor: View {
+    let save: (String) -> Void
+    @State private var text = ""
+    @State private var confirming = false
+    @FocusState private var editing: Bool
+
+    var body: some View {
+        DisclosureGroup {
+            TextField("What happened?", text: $text, axis: .vertical)
+                .lineLimit(1...5)
+                .focused($editing)
+                .accessibilityIdentifier("ken-result-text")
+            Text(verbatim: "\(text.utf16.count)/600").font(.caption)
+            Button("Save result") {
+                editing = false
+                confirming = true
+            }
+            .disabled(!CompanyAction.validQuestion(text))
+            .accessibilityIdentifier("ken-result-save")
+            .confirmationDialog("Save once to this company without calling AI?", isPresented: $confirming, titleVisibility: .visible) {
+                Button("Save result") { save(text) }
+                Button("Cancel", role: .cancel) {}
+            } message: { Text(verbatim: text) }
+        } label: { Text("Your reported result") }
+    }
+}
+
+private struct KenPlanSection: View {
+    @Environment(\.locale) private var locale
+    let offer: CompanyRecord.KenOffer
+    let revision: Int
+    let goal: String?
+    var previous: CompanyRecord.Draft? = nil
+    let approve: (String, String?, String?, Bool) -> Void
+    @State private var includeOutcome = false
+    @State private var confirmedOutcome: String?
+    private var canShareResult: Bool {
+        guard let previous, previous.status == "accepted", previous.outcome != nil else { return false }
+        return contextFrom != nil || previous.canShareResult(in: offer)
+    }
+    private var sharedOutcome: String? { includeOutcome && canShareResult ? previous?.outcome : nil }
+    @State private var includePrevious = false
+    @State private var confirmedContext: String?
+    private var contextFrom: String? {
+        guard includePrevious, let previous, previous.canInclude(in: offer) else { return nil }
+        return previous.id
+    }
+    private var confirmationText: String {
+        var lines = [confirmedModel + " · ≤ " + usageAmount(confirmedLimit, locale: locale)]
+        lines += [confirmedQuestion, goal].compactMap { $0 }
+        if let confirmedOutcome {
+            lines += [String(localized: "Your reported result"), confirmedOutcome]
+        }
+        if confirmedContext != nil, let previous {
+            lines.append(String(localized: "Include the previous draft and its question"))
+            lines += [previous.question, previous.output].compactMap { $0 }
+        }
+        return lines.joined(separator: "\n\n")
+    }
+    @FocusState private var editingQuestion: Bool
+    @State private var question = ""
+    @State private var confirmedQuestion: String?
+    private var request: String? { question.isEmpty ? nil : question }
+    private var fits: Bool {
+        guard let goal else { return true }
+        return CompanyAction.fitsContext(goal: goal, question: question,
+                                         draft: contextFrom == nil ? nil : previous, outcome: sharedOutcome)
+    }
+    private var ready: Bool {
+        guard fits else { return false }
+        if let request { return CompanyAction.validQuestion(request) && (offer.slots ?? 0) > 0 }
+        return offer.after == nil
+    }
+    @State private var selected = ""
+    @State private var confirming = false
+    @State private var confirmedLimit: Int64 = 0
+    @State private var confirmedModel = ""
+    private var ceiling: Int64 { offer.ceiling(for: selected) }
+
+    var body: some View {
+        if offer.isConsistent {
+            plan
+        } else {
+            Text("Unable to verify the AI allowance. Refresh before asking Ken for a plan.")
+        }
+    }
+
+    private var plan: some View {
+        Section {
+            if offer.retryOf != nil {
+                Text("The provider declined the last request at no charge. Approve a new call to try again.")
+                    .accessibilityIdentifier("ken-retry")
+            }
+            if let slots = offer.slots, goal != nil {
+                TextField("Question for Ken", text: $question, axis: .vertical)
+                    .lineLimit(1...5)
+                    .focused($editingQuestion)
+                    .accessibilityIdentifier("ken-question")
+                if let previous, previous.canInclude(in: offer) {
+                    Button {
+                        if !previous.canShareResult(in: offer) { includeOutcome = false }
+                        includePrevious.toggle()
+                    } label: {
+                        Label("Include the previous draft and its question",
+                              systemImage: includePrevious ? "checkmark.circle.fill" : "circle")
+                    }
+                    .accessibilityAddTraits(includePrevious ? .isSelected : [])
+                    .accessibilityIdentifier("ken-include-previous")
+                }
+                if !fits {
+                    Text("Shorten your question or remove an attachment.").foregroundStyle(.red)
+                }
+                if canShareResult {
+                    Button { includeOutcome.toggle() } label: {
+                        Label("Also send my reported result to AI", systemImage: includeOutcome ? "checkmark.circle.fill" : "circle")
+                    }
+                    .accessibilityAddTraits(includeOutcome ? .isSelected : [])
+                    .accessibilityIdentifier("ken-include-result")
+                }
+                if contextFrom != nil {
+                    Text("AI receives the goal, your new question and the previous draft with its question, if any. Your new question is saved with the draft.")
+                        .font(.footnote)
+                } else if sharedOutcome != nil {
+                    Text("AI receives only your goal, new question and reported result. The new question is saved with the draft.")
+                        .font(.footnote)
+                } else if offer.after != nil || request != nil {
+                    Text("Only the goal and this question are sent to AI. Include any details Ken needs again. The question is saved with the draft.")
+                        .font(.footnote)
+                } else {
+                    Text("Ken sends only the displayed goal for one Managed AI plan. Review it before use.")
+                }
+                HStack {
+                    Text("Drafts left for this goal")
+                    Text(verbatim: String(slots))
+                    Spacer()
+                    Text(verbatim: "\(question.utf16.count)/600").foregroundStyle(question.utf16.count > 600 ? Color.red : Color.secondary)
+                }.font(.caption)
+            } else {
+                Text("Ken sends only the displayed goal for one Managed AI plan. Review it before use.")
+            }
+            LabeledContent {
+                Text(verbatim: usageAmount(offer.available, locale: locale))
+            } label: { Text("Available for AI", tableName: "StartupBotMobile") }
+            PlanWindowRows(windows: offer.windows)
+            Picker("Model", selection: Binding(get: { selected }, set: { model in
+                if model != selected {
+                    includePrevious = false
+                    includeOutcome = false
+                }
+                selected = model
+            })) {
+                Text(verbatim: "—").tag("")
+                ForEach(offer.models, id: \.self) { Text(verbatim: $0).tag($0) }
+            }.accessibilityIdentifier("ken-model")
+            Button {
+                editingQuestion = false
+                confirmedQuestion = request
+                confirmedContext = contextFrom
+                confirmedOutcome = sharedOutcome
+                confirmedLimit = ceiling
+                confirmedModel = selected
+                confirming = true
+            } label: {
+                HStack {
+                    if request != nil || offer.after != nil { Text("Ask Ken") }
+                    else { Text("Ask Ken for a plan") }
+                    if !selected.isEmpty { Text(verbatim: "≤ " + usageAmount(ceiling, locale: locale)) }
+                }
+            }
+            .accessibilityIdentifier("ken-plan")
+            .disabled(!ready || selected.isEmpty || ceiling <= 0 || offer.available < ceiling)
+            .confirmationDialog("Use plan allowance?", isPresented: $confirming, titleVisibility: .visible) {
+                Button("Approve one call") {
+                    if ready && confirmedQuestion == request && confirmedContext == contextFrom && confirmedModel == selected &&
+                        confirmedOutcome == sharedOutcome && confirmedLimit == ceiling && ceiling > 0 && offer.available >= ceiling {
+                        approve(confirmedModel, confirmedQuestion, confirmedContext, confirmedOutcome != nil)
+                    }
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text(verbatim: confirmationText)
+            }
+        } header: { Text(verbatim: "Ken · Managed AI") }
+        .onChange(of: revision) { _, _ in
+            confirming = false
+            includePrevious = false
+            includeOutcome = false
+            confirmedOutcome = nil
+            confirmedContext = nil
+            if !offer.models.contains(selected) { selected = "" }
+        }
+        .onAppear {
+            if selected.isEmpty, let previousModel = previous?.model, offer.models.contains(previousModel) {
+                selected = previousModel
+            }
         }
     }
 }

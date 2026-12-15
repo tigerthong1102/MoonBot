@@ -159,8 +159,7 @@
     <string name="ui_onboardingcopy_unpaired_home_hint">컴퓨터에서 → StartupBot → 설정 → 휴대폰</string>
     <string name="ui_onboardingcopy_unpaired_home_title">준비되면 연결하세요</string>
     <string name="ui_onboardingcopy_welcome_connect">내 컴퓨터 연결</string>
-    <string name="ui_onboardingcopy_welcome_subtitle">휴대폰에서 채팅을 열고 작업을 승인하거나 새 일을 맡기세요.</string>
-    <string name="ui_onboardingcopy_welcome_title">StartupBot에 오신 것을 환영합니다</string>
+    <string name="ui_onboardingcopy_welcome_subtitle">나만의 AI 팀을 만드세요</string>
     <string name="ui_one_time">한 번은</string>
     <string name="ui_open">열기</string>
     <string name="ui_open_desktop">데스크톱 열기</string>

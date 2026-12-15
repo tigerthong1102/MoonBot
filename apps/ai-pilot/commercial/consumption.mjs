@@ -1,3 +1,4 @@
+import {kenPlanning} from "./ken.mjs";
 import { spendable, enabledModels, windowsFor } from "./allowance.mjs";
 import { requireState as check } from "./periods.mjs";
 
@@ -61,5 +62,5 @@ export function consumption(s, ai, owners) {
     await authorize();
     return { ...result, account: owner, task: body.task, commercial: usage(owner) };
   }
-  return { usage, draft, work };
+  return { usage, draft, work, ken:kenPlanning(s,ai,usage) };
 }

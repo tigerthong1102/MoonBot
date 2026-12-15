@@ -1,0 +1,10 @@
+<resources>
+    <string name="usage_window">%1$d Std. · %2$s / %3$s</string>
+    <string name="usage_recovery">Nächste Teilfreigabe · %1$s</string>
+    <string name="usage_committed">Genutzt oder reserviert</string>
+    <string name="usage_half">Mindestens die Hälfte des Kontingents ist genutzt oder reserviert.</string>
+    <string name="usage_low">Nur noch wenig Kontingent verfügbar.</string>
+    <string name="usage_critical">Das Kontingent ist fast aufgebraucht.</string>
+    <string name="usage_full">Das gesamte Kontingent ist genutzt oder reserviert.</string>
+    <string name="usage_alert">Nutzungswarnung</string>
+</resources>

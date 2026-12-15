@@ -350,25 +350,35 @@ test("automatic reviews prefer a complete reasoning allowance over a clipped hig
   const reserve = 14200 + 1536 * 10;
   const rates = [{id:top,prompt:3,completion:30},{id:other,prompt:1,completion:10}];
   s.modelRates = () => rates;
-  let context = 32000, measured = true;
+  let context = 32000, secondaryScore = 57;
   s.kenCapabilities = id => ({
     ...caps,context:id===top?context:32000,
-    scores:id===top?{intelligence:62}:measured?{intelligence:57}:{},
+    scores:id===top?{intelligence:62}:{intelligence:secondaryScore},
   });
   for (const role of ["audit","coordinator"]) {
-    const balance = input * 3 + 3072 * 30 + (role==="audit"?reserve:0);
+    // Audit targets half the unreserved budget above the ordinary allowance.
+    rates[0].completion = 18;
+    const target = input * 3 + 4096 * rates[0].completion;
+    const balance = role==="audit" ? 2*target+reserve : target;
     const choose = amount => chooseTeamModel(s,"a",amount,{body,role});
     assert.equal(choose(balance).model,top);
     assert.equal(choose(balance-1).model,other);
-    assert.ok(choose(balance-1).output>=3072);
-    assert.equal(choose(balance-315*30).model,other);
+    assert.ok(choose(balance-1).output>=4096);
+    rates[0].completion = 30;
+    for (const tokens of [3072,2757]) {
+      const left = input * 3 + tokens * 30 + (role==="audit"?reserve:0);
+      assert.equal(choose(left).model,other);
+    }
+    rates[0].completion = 18;
     context = input+2757;
     assert.equal(choose(balance).model,other);
-    measured = false;
-    assert.deepEqual(choose(balance),{model:top,output:2757});
-    measured = true;
+    for (secondaryScore of [undefined,18]) {
+      assert.deepEqual(choose(balance),{model:top,output:2757});
+    }
+    secondaryScore = 57;
     context = 32000;
   }
+  rates[0].completion = 30;
   const remaining = input*3 + 2757*30;
   assert.equal(chooseTeamModel(s,"a",remaining,{body,role:"chief"}).model,top);
   const job = {level:"analysis",model:top};

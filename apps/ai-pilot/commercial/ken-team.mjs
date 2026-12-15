@@ -142,15 +142,18 @@ export function chooseTeamModel(s, owner, remaining, { body, job, role, speciali
   const model = kenRecommendation(offers, { budget, decision: job?.level !== "draft", selected: job?.model });
   check(model, "model_unavailable");
   const preferred = offers.find(row => row.id === model);
-  // Reasoning and visible text share the output cap. A higher benchmark is
-  // little help if the review runs out of room before returning a verdict.
-  if (!job && (role === "audit" || role === "coordinator") &&
-      preferred.reasoning && preferred.output < kenOutput(preferred)) {
-    const measured = Number.isFinite(preferred.scores?.intelligence);
-    const full = offers.filter(row => row.reasoning && row.output >= kenOutput(preferred) &&
-      (!measured || Number.isFinite(row.scores?.intelligence)));
-    const alternative = kenRecommendation(full, { budget });
-    if (alternative) return { model:alternative, output:full.find(row => row.id === alternative).output };
+  // A review can exhaust even a full reasoning allowance before emitting
+  // text. Prefer room for the standard 3072 plus a 1024-token verdict.
+  // Avoid trading a measured lead for an unknown or much weaker reviewer.
+  if (!job && (role === "audit" || role === "coordinator") && preferred.reasoning) {
+    const score = preferred.scores?.intelligence;
+    for (const size of [4096, 3072]) {
+      if (preferred.output >= size) break;
+      const full = offers.filter(row => row.reasoning && row.output >= size &&
+        (!Number.isFinite(score) || row.scores?.intelligence >= 0.9 * score));
+      const alternative = kenRecommendation(full, { budget });
+      if (alternative) return { model:alternative, output:full.find(row => row.id === alternative).output };
+    }
   }
   return { model, output:preferred.output };
 }

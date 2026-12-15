@@ -12,6 +12,11 @@ struct PlanTeamView: View {
     let blocked: Bool
     @Binding var review: PlanTeamReview?
     @Binding var latest: CompanionClient.PlanUsage?
+    @Binding var archiveBusy: Bool
+    @State private var remember = false
+    @State private var saved: [PlanTeamReview.Saved]?
+    @State private var deleting: PlanTeamReview.Saved?
+    @State private var archiveError = false
     @State private var running: PlanTeamReview.Operation?
     @State private var stopRequested = false
     @State private var failed = false
@@ -38,9 +43,12 @@ struct PlanTeamView: View {
             answers(review)
         } else {
             if model.isEmpty {
+                archive
+                Toggle("business.remember", isOn: $remember)
+                    .accessibilityIdentifier("ken-save-progress")
                 BusinessTypePicker(selection: $business, custom: $custom, optional: true)
             }
-            let start = PlanTeamReview(account: account, plan: plan, model: model, brief: typedBrief, adaptive: model.isEmpty)
+            let start = PlanTeamReview(account: account, plan: plan, model: model, brief: typedBrief, adaptive: model.isEmpty, saveProgress: remember)
             Button { run(start, .step) } label: {
                 VStack(alignment: .leading) {
                     if start.adaptive {
@@ -131,9 +139,61 @@ struct PlanTeamView: View {
         Button { run(team, .status) } label: { Text("Check status", tableName: "StartupBotMobile") }
             .disabled(running != nil)
             .accessibilityIdentifier("managed-team-status")
-        if team.stopped || team.completed || team.uncertain {
-            Button { review = nil; failed = false; business = ""; custom = ""; amendment = "" } label: { Text("Clear review", tableName: "StartupBotMobile") }
+        if team.stopped || team.completed || team.uncertain || team.saveProgress {
+            Button { review = nil; failed = false; business = ""; custom = ""; amendment = ""; remember = false; saved = nil } label: { Text("Clear review", tableName: "StartupBotMobile") }
                 .disabled(running != nil)
+        }
+    }
+
+    @ViewBuilder private var archive: some View {
+        Button("business.saved") { load() }
+            .disabled(blocked).accessibilityIdentifier("ken-saved")
+            .confirmationDialog("business.forget", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), presenting: deleting) { item in
+                Button("Delete", role: .destructive) { load(item, remove: true) }
+                Button("Cancel", role: .cancel) {}
+            }
+        if archiveError { Text("business.unavailable") }
+        if let saved {
+            if saved.isEmpty { Text("business.empty") }
+            ForEach(saved) { item in
+                HStack {
+                    Button {
+                        load(item)
+                    } label: {
+                        VStack(alignment: .leading) {
+                            if let preview = item.preview { Text(verbatim: preview).lineLimit(2) }
+                            Text(verbatim: String(item.task.prefix(8)) + " · " + usageAmount(item.cost, locale: locale))
+                            HStack { Text("business.expires"); Text(Date(timeIntervalSince1970: Double(item.expires) / 1000), format: .dateTime.day().month().hour().minute()) }
+                        }
+                    }.accessibilityIdentifier("ken-restore")
+                    Spacer()
+                    Button(role: .destructive) { deleting = item } label: { Label("Delete", systemImage: "trash").labelStyle(.iconOnly) }
+                }.buttonStyle(.borderless).disabled(blocked)
+            }
+        }
+    }
+
+    @MainActor private func load(_ item: PlanTeamReview.Saved? = nil, remove: Bool = false) {
+        guard !blocked, review == nil, session.clientRevision == revision, session.connection?.id == connectionID else { return }
+        archiveBusy = true
+        archiveError = false
+        Task { @MainActor in
+            defer { archiveBusy = false }
+            do {
+                if let item, !remove {
+                    let job = try await session.mobileAccountRequest(connectionID: connectionID) { client in
+                        try await client.openTeam(item, account: account, period: plan.period)
+                    }
+                    latest = job.plan
+                    review = job
+                    amendment = ""
+                } else {
+                    saved = try await session.mobileAccountRequest(connectionID: connectionID) { client in
+                        if let item { try await client.deleteTeam(item, account: account, period: plan.period) }
+                        return try await client.savedTeams(account: account, period: plan.period)
+                    }
+                }
+            } catch { archiveError = true }
         }
     }
 

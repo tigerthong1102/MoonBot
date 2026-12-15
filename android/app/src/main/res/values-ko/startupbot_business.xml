@@ -30,4 +30,10 @@
         <item>비영리 및 지역사회</item>
     </string-array>
     <string name="ken_correction">이후 단계에 반영할 수정 사항(선택 사항)</string>
+    <string name="ken_remember">이 작업을 암호화하여 내 계정에 최대 24시간 저장</string>
+    <string name="ken_saved">Ken의 저장된 작업</string>
+    <string name="ken_empty">저장된 작업 없음</string>
+    <string name="ken_expires">만료</string>
+    <string name="ken_forget">저장된 사본을 삭제하고 이후 단계를 중지할까요?</string>
+    <string name="ken_unavailable">저장된 작업을 열 수 없습니다. 새로고침 후 다시 시도하세요.</string>
 </resources>

@@ -30,4 +30,10 @@
         <item>Некоммерческие и общественные проекты</item>
     </string-array>
     <string name="ken_correction">Уточнение для следующих шагов (необязательно)</string>
+    <string name="ken_remember">Сохранить задачу в аккаунте в зашифрованном виде на срок до 24 часов</string>
+    <string name="ken_saved">Сохранённые задачи Ken</string>
+    <string name="ken_empty">Нет сохранённых задач</string>
+    <string name="ken_expires">Срок хранения до</string>
+    <string name="ken_forget">Удалить сохранённую копию и остановить следующие шаги?</string>
+    <string name="ken_unavailable">Не удалось открыть задачу. Обновите и повторите попытку.</string>
 </resources>

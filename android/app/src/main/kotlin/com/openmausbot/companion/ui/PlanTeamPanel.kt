@@ -3,6 +3,8 @@ package com.openmausbot.companion.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.CircularProgressIndicator
@@ -21,6 +23,9 @@ import com.openmausbot.companion.R
 import com.openmausbot.companion.core.CompanionClient
 import com.openmausbot.companion.core.PlanTeamRequest
 import com.openmausbot.companion.core.Session
+import com.openmausbot.companion.core.SavedTeam
+import java.text.DateFormat
+import java.util.Date
 import java.util.Locale
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
@@ -44,7 +49,7 @@ private fun teamRole(role: String): Int = when (role) {
 @Composable
 internal fun PlanTeamPanel(
     session: Session, connectionId: String, plan: CompanionClient.PlanUsage, locale: Locale, isOpen: () -> Boolean,
-    model: String, brief: String, canStart: Boolean,
+    model: String, brief: String, canStart: Boolean, canLoad: Boolean,
     onUsage: (CompanionClient.PlanUsage) -> Unit, onActive: (Boolean) -> Unit, onBusy: (Boolean) -> Unit,
     onChanged: () -> Unit,
 ) {
@@ -56,6 +61,54 @@ internal fun PlanTeamPanel(
     val business = remember(connectionId, plan.period, model) { BusinessSelection() }
     var amendment by remember(connectionId, plan.period) { mutableStateOf("") }
     val taskBrief = if (model.isEmpty()) business.withBrief(brief) else brief
+
+    var save by remember(connectionId, plan.period, model) { mutableStateOf(false) }
+    var saved by remember(connectionId, plan.period) { mutableStateOf<List<SavedTeam>?>(null) }
+    var owner by remember(connectionId, plan.period) { mutableStateOf<CompanionClient.MobileHistoryScope?>(null) }
+    var deleting by remember(connectionId, plan.period) { mutableStateOf<SavedTeam?>(null) }
+    var unavailable by remember(connectionId, plan.period) { mutableStateOf(false) }
+
+    fun load(item: SavedTeam? = null, remove: Boolean = false) {
+        if (busy || !canLoad || job != null || !isOpen() || guard?.invoke() != true) return
+        busy = true
+        onBusy(true)
+        unavailable = false
+        scope.launch {
+            try {
+                val result = session.mobileAccountRequest(connectionId) { client ->
+                    val identity = client.mobileHistoryScope()
+                    currentCoroutineContext().ensureActive()
+                    if (!isOpen() || guard?.invoke() != true) throw CancellationException()
+                    if (item != null && identity != owner) throw TeamAccountChanged()
+                    if (item != null && !remove) {
+                        val reply = client.openTeam(identity.account, plan.period, item)
+                        Triple(identity, null, reply)
+                    } else {
+                        if (item != null) client.deleteTeam(identity.account, plan.period, item)
+                        Triple(identity, client.savedTeams(identity.account, plan.period), null)
+                    }
+                } ?: throw IllegalStateException()
+                currentCoroutineContext().ensureActive()
+                if (!isOpen() || guard?.invoke() != true) return@launch
+                owner = result.first
+                saved = result.second
+                result.third?.let { receipt ->
+                    job = restoreTeam(requireNotNull(item), receipt, result.first.account, plan.period, result.first.historyGeneration)
+                    amendment = ""
+                    onActive(true)
+                    onUsage(requireNotNull(receipt.commercial))
+                }
+            } catch (error: Exception) {
+                currentCoroutineContext().ensureActive()
+                saved = null
+                unavailable = true
+                if (error is TeamAccountChanged) onChanged()
+            } finally {
+                busy = false
+                onBusy(false)
+            }
+        }
+    }
 
     fun run(operation: String) {
         if (busy || !isOpen() || guard?.invoke() != true) return
@@ -83,6 +136,7 @@ internal fun PlanTeamPanel(
                     val request = if (operation == "step") PlanTeamRequest(
                         account, active.period, task, operation, active.steps, selected.takeUnless { active.adaptive },
                         if (active.steps == 0) question else null, active.continuation, active.adaptive, correction,
+                        saveProgress = save && active.adaptive && active.steps == 0,
                     ) else PlanTeamRequest(account, active.period, task, operation, adaptive = active.adaptive)
                     client.planTeam(request)
                 }
@@ -121,7 +175,30 @@ internal fun PlanTeamPanel(
         val active = job
         if (active == null) {
             if (changed) Text(stringResource(R.string.team_changed))
+            if (adaptive && plan.active) {
+                TextButton(onClick = { load() }, enabled = canLoad && !busy) { Text(stringResource(R.string.ken_saved)) }
+                if (unavailable) Text(stringResource(R.string.ken_unavailable))
+                saved?.let { rows ->
+                    if (rows.isEmpty()) Text(stringResource(R.string.ken_empty))
+                    rows.forEach { item ->
+                        val format = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT, locale)
+                        TextButton(onClick = { load(item) }, enabled = canLoad && !busy) {
+                            Text(item.preview?.let { "$it\n" }.orEmpty() + item.task.take(8) + " · " + usageAmount(item.cost, locale) + " · " +
+                                stringResource(R.string.ken_expires) + " " + format.format(Date(item.expires)))
+                        }
+                        TextButton(onClick = { deleting = item }, enabled = canLoad && !busy) {
+                            Text(stringResource(R.string.ui_delete_14, item.task.take(8)))
+                        }
+                    }
+                }
+                deleting?.let { item ->
+                    AlertDialog(onDismissRequest = { deleting = null }, title = { Text(stringResource(R.string.ken_forget)) },
+                        confirmButton = { TextButton(onClick = { deleting = null; load(item, true) }) { Text(stringResource(R.string.ui_delete_9)) } },
+                        dismissButton = { TextButton(onClick = { deleting = null }) { Text(stringResource(R.string.ui_cancel)) } })
+                }
+            }
             if (plan.active && plan.availableNow > 0) {
+                if (adaptive) FilterChip(selected = save, enabled = !busy, onClick = { save = !save }, label = { Text(stringResource(R.string.ken_remember)) })
                 if (adaptive) BusinessPicker(business, !busy)
                 Button(
                     onClick = { run("step") },
@@ -134,6 +211,7 @@ internal fun PlanTeamPanel(
                 stringResource(R.string.team_pending) + " " + usageAmount(active.pending, locale))
             SelectionContainer {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (adaptive) Text(active.text)
                     active.corrections.forEach { Text(it) }
                     active.replies.forEachIndexed { i, (role, reply) ->
                         Text(active.departments.getOrNull(i) ?: stringResource(teamRole(role)), style = MaterialTheme.typography.titleMedium)
@@ -159,7 +237,7 @@ internal fun PlanTeamPanel(
             if (!active.done) {
                 TextButton(onClick = { run("stop") }, enabled = !busy) { Text(stringResource(R.string.team_stop)) }
             }
-            TextButton(onClick = { job = null; changed = false; business.reset(); amendment = ""; onActive(false) }, enabled = !busy) {
+            TextButton(onClick = { job = null; changed = false; saved = null; save = false; business.reset(); amendment = ""; onActive(false) }, enabled = !busy) {
                 Text(stringResource(R.string.team_clear))
             }
         }

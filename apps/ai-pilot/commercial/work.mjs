@@ -146,7 +146,7 @@ export function workEngine(s, master, generate, readCapacity) {
     const { task, kind, period, step, budget: requested, operation } = input;
     const adaptive = kind === "kenTeam";
     await authorize();
-    if (operation === "recent") return recovery.recent(owner, period);
+    if (operation === "recent") return recovery.recent(owner, period, adaptive, input.showBrief === true);
     check(typeof task === "string" && uuid.test(task) && recipe.has(kind), "invalid_work");
     if (adaptive) check(input.model === undefined && !input.parallel, "invalid_work");
     const requiresLimit = adaptive || kind === "memory";

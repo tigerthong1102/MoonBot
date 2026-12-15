@@ -248,7 +248,14 @@ test("task memory preserves original instructions, corrections in order and assi
   const first = "Capacity is now 90 units.";
   const second = "Correction. Capacity is 76. Keep the deadline.";
   result = await run({...next(),correction:first},"Use 90 units.");
+  const listed = await run({operation:"recent"});
+  assert.equal(listed.jobs.length, 1);
+  assert.equal(listed.jobs[0].steps, 2);
+  assert.equal(listed.jobs[0].preview,undefined);
+  assert.equal((await run({operation:"recent",showBrief:true})).jobs[0].preview,start.text);
+  assert.equal((await run({operation:"recent",kind:"team"})).jobs.length, 0);
   const restored = await run({operation:"restore"});
+  assert.equal(restored.canCorrect, true);
   assert.equal(restored.continuation,result.continuation);
   assert.equal(restored.log[1].question,first);
   assert.equal(restored.log[1].department,roles[0].name);

@@ -30,4 +30,10 @@
         <item>องค์กรไม่แสวงหากำไรและชุมชน</item>
     </string-array>
     <string name="ken_correction">แก้ไขข้อมูลสำหรับขั้นตอนถัดไป (ไม่บังคับ)</string>
+    <string name="ken_remember">บันทึกงานนี้แบบเข้ารหัสในบัญชีของฉันนานสูงสุด 24 ชั่วโมง</string>
+    <string name="ken_saved">งานที่บันทึกไว้ของ Ken</string>
+    <string name="ken_empty">ไม่มีงานที่บันทึกไว้</string>
+    <string name="ken_expires">หมดอายุ</string>
+    <string name="ken_forget">ลบสำเนาที่บันทึกไว้และหยุดขั้นตอนถัดไปไหม</string>
+    <string name="ken_unavailable">เปิดงานที่บันทึกไว้ไม่ได้ โปรดรีเฟรชแล้วลองอีกครั้ง</string>
 </resources>

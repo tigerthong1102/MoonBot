@@ -30,4 +30,10 @@
         <item>非営利・地域活動</item>
     </string-array>
     <string name="ken_correction">以降の手順への訂正（任意）</string>
+    <string name="ken_remember">この作業を暗号化してアカウントに最長24時間保存</string>
+    <string name="ken_saved">Ken の保存済みの作業</string>
+    <string name="ken_empty">保存済みの作業はありません</string>
+    <string name="ken_expires">有効期限</string>
+    <string name="ken_forget">保存したデータを削除し、以降の手順を停止しますか？</string>
+    <string name="ken_unavailable">保存済みの作業を開けません。更新してから再試行してください。</string>
 </resources>

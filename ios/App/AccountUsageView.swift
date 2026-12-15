@@ -111,7 +111,8 @@ private struct PlanDraft: View {
     @State private var prior: CompanionClient.PlanTurn?
     @State private var team: PlanTeamReview?
     @State private var requestID: String?
-    private var sending: Bool { requestID != nil }
+    @State private var archiveBusy = false
+    private var sending: Bool { requestID != nil || archiveBusy }
     @State private var failed = false
     @State private var latest: CompanionClient.PlanUsage?
 
@@ -168,9 +169,10 @@ private struct PlanDraft: View {
                     Button("New thread") { prior = nil; reply = ""; message = ""; failed = false }.disabled(sending)
                 }
             }
-            if team != nil || (prior == nil && current.active && current.availableNow > 0) {
+            if team != nil || (prior == nil && current.active) {
                 PlanTeamView(connectionID: connectionID, revision: revision, account: account, plan: current,
-                             model: model, brief: message, blocked: sending || failed, review: $team, latest: $latest)
+                             model: model, brief: message, blocked: sending || failed, review: $team, latest: $latest, archiveBusy: $archiveBusy)
+                    .id(current.period)
             }
             if sending { ProgressView() }
             if failed { Text("Refresh balance and usage", tableName: "StartupBotMobile") }

@@ -30,4 +30,10 @@
         <item>Nonprofit and community</item>
     </string-array>
     <string name="ken_correction">Correction for the next steps (optional)</string>
+    <string name="ken_remember">Save this task encrypted in my account for up to 24 hours</string>
+    <string name="ken_saved">Saved Ken tasks</string>
+    <string name="ken_empty">No saved tasks</string>
+    <string name="ken_expires">Expires</string>
+    <string name="ken_forget">Delete the saved copy and stop further steps?</string>
+    <string name="ken_unavailable">Unable to open saved work. Refresh and try again.</string>
 </resources>

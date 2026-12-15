@@ -30,4 +30,10 @@
         <item>Entidades sin ánimo de lucro y comunidad</item>
     </string-array>
     <string name="ken_correction">Corrección para los siguientes pasos (opcional)</string>
+    <string name="ken_remember">Guardar esta tarea cifrada en mi cuenta hasta 24 horas</string>
+    <string name="ken_saved">Tareas guardadas de Ken</string>
+    <string name="ken_empty">No hay tareas guardadas</string>
+    <string name="ken_expires">Caduca</string>
+    <string name="ken_forget">¿Eliminar la copia guardada y detener los pasos siguientes?</string>
+    <string name="ken_unavailable">No se puede abrir la tarea guardada. Actualiza y vuelve a intentarlo.</string>
 </resources>

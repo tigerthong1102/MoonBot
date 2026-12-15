@@ -30,4 +30,10 @@
         <item>Phi lợi nhuận và cộng đồng</item>
     </string-array>
     <string name="ken_correction">Đính chính cho các bước tiếp theo (tuỳ chọn)</string>
+    <string name="ken_remember">Lưu mã hóa việc này trong tài khoản của tôi tối đa 24 giờ</string>
+    <string name="ken_saved">Việc đã lưu của Ken</string>
+    <string name="ken_empty">Chưa có việc đã lưu</string>
+    <string name="ken_expires">Hết hạn</string>
+    <string name="ken_forget">Xóa bản lưu và dừng các bước tiếp theo?</string>
+    <string name="ken_unavailable">Không thể mở việc đã lưu. Hãy làm mới rồi thử lại.</string>
 </resources>

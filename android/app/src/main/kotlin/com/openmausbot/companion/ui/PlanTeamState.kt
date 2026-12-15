@@ -1,6 +1,7 @@
 package com.openmausbot.companion.ui
 
 import com.openmausbot.companion.core.PlanTeamReceipt
+import com.openmausbot.companion.core.SavedTeam
 
 internal data class PlanTeamState(
     val task: String,
@@ -80,4 +81,33 @@ internal data class PlanTeamState(
     }
 
     val canContinue: Boolean get() = !done && !uncertain && pending == 0L && cost < limit && steps in 1 until total && !continuation.isNullOrBlank()
+}
+
+internal fun restoreTeam(item: SavedTeam, r: PlanTeamReceipt, account: String, period: String, generation: Long): PlanTeamState {
+    require(item.valid && r.task == item.task && r.account == account && r.commercial?.period == period)
+    require(r.incomplete == false && r.cost in item.cost..item.budget && r.pending in 0..(item.budget - r.cost))
+    val entries = requireNotNull(r.log)
+    val count = entries.first().total
+    val brief = requireNotNull(entries.first().question)
+    require(brief.isNotBlank() && brief.toByteArray().size <= 6000)
+    require((count == 1 || count in 4..7) && entries.size == r.steps && r.steps in item.steps..count)
+    val stopped = requireNotNull(r.stopped)
+    val done = requireNotNull(r.done)
+    require(done == (stopped || r.steps == count))
+    require(if (done) r.continuation == null else !r.continuation.isNullOrBlank())
+    entries.forEachIndexed { i, turn ->
+        val role = when (i) {
+            0 -> "chief"
+            count - 1 -> "coordinator"
+            count - 2 -> "audit"
+            else -> "specialist"
+        }
+        require(turn.role == role && turn.total == count && turn.reply.isNotBlank() && turn.model.isNotBlank())
+        require(role != "specialist" || !turn.department.isNullOrBlank())
+    }
+    return PlanTeamState(item.task, account, period, generation, brief, "", steps = r.steps, continuation = r.continuation,
+        cost = r.cost, pending = r.pending, total = count, done = done, stopped = stopped,
+        replies = entries.map { it.role to it.reply }, departments = entries.map { it.department },
+        usedModels = entries.map { it.model }, canCorrect = !done && r.canCorrect == true,
+        corrections = entries.drop(1).mapNotNull { it.question })
 }

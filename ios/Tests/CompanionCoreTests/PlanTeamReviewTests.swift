@@ -94,4 +94,27 @@ final class PlanTeamReviewTests: XCTestCase {
         }
         XCTAssertFalse(team.canAdvance(using: plan))
     }
+
+    func testSavedTeamRestoresCorrectionsAndContinuesWithoutReplaying() throws {
+        let plan = try usage()
+        let initial = PlanTeamReview(account: "alice", plan: plan, model: "", brief: "Order", adaptive: true, saveProgress: true)
+        XCTAssertEqual(try initial.body(.step, account: "alice", plan: plan)["saveProgress"] as? Bool, true)
+        let saved = PlanTeamReview.Saved(task: initial.task, kind: "kenTeam", budget: 200000, expires: 1234, cost: 4, steps: 2)
+        func snapshot(_ incomplete: Bool = false) -> PlanTeamReview.Archive {
+            .init(account: "alice", commercial: plan, task: initial.task, jobs: nil, log: [
+                .init(role: .chief, model: "small", reply: "Plan", question: "Order", department: nil, total: 4),
+                .init(role: .specialist, model: "small", reply: "76", question: "Use 76", department: "Capacity", total: 4),
+            ], steps: 2, cost: 4, pending: 0, done: false, stopped: false, incomplete: incomplete, canCorrect: true, continuation: "sealed")
+        }
+        let job = try PlanTeamReview.restored(snapshot(), owner: "alice", period: "p", saved: saved)
+        XCTAssertEqual(job.brief, "Order")
+        XCTAssertEqual(job.corrections, ["Use 76"])
+        XCTAssertEqual(job.answers.last?.department, "Capacity")
+        let next = try job.body(.step, account: "alice", plan: plan, correction: "Use 75")
+        XCTAssertEqual(next["continuation"] as? String, "sealed")
+        XCTAssertEqual(next["step"] as? Int, 2)
+        XCTAssertNil(next["saveProgress"])
+        XCTAssertThrowsError(try PlanTeamReview.restored(snapshot(), owner: "bob", period: "p", saved: saved))
+        XCTAssertThrowsError(try PlanTeamReview.restored(snapshot(true), owner: "alice", period: "p", saved: saved))
+    }
 }

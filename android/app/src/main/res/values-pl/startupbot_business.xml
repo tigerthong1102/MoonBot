@@ -30,4 +30,10 @@
         <item>Organizacje społeczne i non profit</item>
     </string-array>
     <string name="ken_correction">Korekta do kolejnych kroków (opcjonalnie)</string>
+    <string name="ken_remember">Zapisz to zadanie w postaci zaszyfrowanej na moim koncie na maksymalnie 24 godziny</string>
+    <string name="ken_saved">Zapisane zadania Kena</string>
+    <string name="ken_empty">Brak zapisanych zadań</string>
+    <string name="ken_expires">Wygasa</string>
+    <string name="ken_forget">Usunąć zapisaną kopię i zatrzymać kolejne kroki?</string>
+    <string name="ken_unavailable">Nie można otworzyć zapisanego zadania. Odśwież i spróbuj ponownie.</string>
 </resources>

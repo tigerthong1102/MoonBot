@@ -22,7 +22,7 @@ it.each(Object.keys(names))("provides every business choice and task correction 
   const android=read("android/app/src/main/res/values"+suffix+"/startupbot_business.xml");
   const ios=key=>apple["business."+key].localizations[language].stringUnit.value;
   expect([...android.matchAll(/<item>([^<]+)<\/item>/gu)].map(m=>m[1])).toEqual(businessTypes.map(ios));
-  expect(android).toContain(ios("correction"));
+  for (const key of ["correction","remember","saved","empty","expires","forget","unavailable"]) expect(android).toContain(ios(key));
   for (const key of [...businessTypes,"businessLabel","useBusiness"]) {
     const label=mac["kenGoal.company."+key];
     expect(label?.trim()).toBeTruthy();

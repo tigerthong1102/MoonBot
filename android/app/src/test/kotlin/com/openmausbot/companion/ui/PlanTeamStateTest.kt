@@ -2,6 +2,8 @@ package com.openmausbot.companion.ui
 
 import com.openmausbot.companion.core.CompanionClient
 import com.openmausbot.companion.core.PlanTeamReceipt
+import com.openmausbot.companion.core.SavedTeam
+import com.openmausbot.companion.core.SavedTeamEntry
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -53,5 +55,23 @@ class PlanTeamStateTest {
         assertFalse(done.stopped)
         assertFalse(done.canContinue)
         assertEquals("Supply", done.departments[1])
+    }
+
+    @Test
+    fun recoveryKeepsTheBriefAndCorrectionWithoutReplaying() {
+        val item = SavedTeam("00000000-0000-4000-8000-000000000001", "kenTeam", 2, 100, 200000, 1000)
+        val receipt = first.copy(task = item.task, steps = 2, stopped = false, incomplete = false, canCorrect = true, log = listOf(
+            SavedTeamEntry("chief", "m", "Plan", 4, "Order"),
+            SavedTeamEntry("specialist", "m", "76", 4, "Use 76", "Capacity"),
+        ))
+        val job = restoreTeam(item, receipt, "account", "p", 2)
+        assertEquals("Order", job.text)
+        assertEquals(listOf("Use 76"), job.corrections)
+        assertEquals("Capacity", job.departments.last())
+        assertEquals(2, job.steps)
+        assertEquals("sealed", job.continuation)
+        assertTrue(job.canContinue && job.canCorrect)
+        assertFailsWith<IllegalArgumentException> { restoreTeam(item, receipt, "bob", "p", 2) }
+        assertFailsWith<IllegalArgumentException> { restoreTeam(item, receipt.copy(incomplete = true), "account", "p", 2) }
     }
 }

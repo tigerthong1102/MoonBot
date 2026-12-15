@@ -30,4 +30,10 @@
         <item>Неприбуткові та громадські проєкти</item>
     </string-array>
     <string name="ken_correction">Уточнення для наступних кроків (необов’язково)</string>
+    <string name="ken_remember">Зберегти це завдання зашифрованим у моєму обліковому записі до 24 годин</string>
+    <string name="ken_saved">Збережені завдання Ken</string>
+    <string name="ken_empty">Немає збережених завдань</string>
+    <string name="ken_expires">Дійсне до</string>
+    <string name="ken_forget">Видалити збережену копію та зупинити подальші кроки?</string>
+    <string name="ken_unavailable">Не вдалося відкрити завдання. Оновіть і спробуйте ще раз.</string>
 </resources>

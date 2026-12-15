@@ -30,4 +30,10 @@
         <item>Terzo settore e comunità</item>
     </string-array>
     <string name="ken_correction">Correzione per i prossimi passaggi (facoltativa)</string>
+    <string name="ken_remember">Salva questa attività cifrata nel mio account per un massimo di 24 ore</string>
+    <string name="ken_saved">Attività salvate di Ken</string>
+    <string name="ken_empty">Nessuna attività salvata</string>
+    <string name="ken_expires">Scadenza</string>
+    <string name="ken_forget">Eliminare la copia salvata e interrompere i passaggi successivi?</string>
+    <string name="ken_unavailable">Impossibile aprire l’attività salvata. Aggiorna e riprova.</string>
 </resources>

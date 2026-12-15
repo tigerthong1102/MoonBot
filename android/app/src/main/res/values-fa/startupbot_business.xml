@@ -30,4 +30,10 @@
         <item>غیرانتفاعی و اجتماعی</item>
     </string-array>
     <string name="ken_correction">اصلاح برای مراحل بعدی (اختیاری)</string>
+    <string name="ken_remember">این کار را تا ۲۴ ساعت به‌صورت رمزگذاری‌شده در حسابم ذخیره کن</string>
+    <string name="ken_saved">کارهای ذخیره‌شدهٔ Ken</string>
+    <string name="ken_empty">کاری ذخیره نشده است</string>
+    <string name="ken_expires">انقضا</string>
+    <string name="ken_forget">نسخهٔ ذخیره‌شده حذف و مراحل بعدی متوقف شود؟</string>
+    <string name="ken_unavailable">کار ذخیره‌شده باز نشد. صفحه را تازه و دوباره تلاش کنید.</string>
 </resources>

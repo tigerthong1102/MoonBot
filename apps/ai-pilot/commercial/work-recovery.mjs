@@ -37,7 +37,18 @@ export function workRecovery(s, master, usage) {
     if (Buffer.byteLength(text) > 96000) return;
     s.run("INSERT INTO ai_saved_result VALUES(?,?,?,?)", owner, task, step, seal(master, scope(r, step), text));
   }
-  function recent(owner, period) {
+  function preview(owner, period, job) {
+    const data = s.get("SELECT content FROM ai_saved_result WHERE owner=? AND task=? AND step=0", owner, job.task);
+    if (!data) return;
+    try {
+      const { question } = JSON.parse(open(master, scope({ ...job, owner, period }, 0), data.content));
+      const text = [...question.trim().replace(/\s+/gu, " ")];
+      return text.slice(0, 120).join("") + (text.length > 120 ? "…" : "");
+    } catch {
+      return;
+    }
+  }
+  function recent(owner, period, adaptive, showBrief) {
     check(s.active(owner).id === period, "period_changed");
     prune();
     const jobs = s.all(
@@ -46,7 +57,10 @@ export function workRecovery(s, master, usage) {
       owner,
       period,
     );
-    return { jobs: jobs.map((j) => ({ ...j, budget: j.budget === 0 ? null : j.budget, stopped: Boolean(j.stopped), ...usage(owner, j.task) })) };
+    return { jobs: jobs.filter(j => (j.kind === "kenTeam") === adaptive).map(j => ({
+      ...j, budget: j.budget === 0 ? null : j.budget, stopped: Boolean(j.stopped), ...usage(owner, j.task),
+      ...(adaptive && showBrief ? { preview: preview(owner, period, j) } : {}),
+    })) };
   }
   function restore(owner, task, period) {
     check(s.active(owner).id === period, "period_changed");
@@ -80,6 +94,7 @@ export function workRecovery(s, master, usage) {
       log,
       done,
       incomplete,
+      ...(r.kind === "kenTeam" ? {canCorrect: !done} : {}),
       stopped: Boolean(r.stopped),
       continuation: done ? undefined : continuation,
     };

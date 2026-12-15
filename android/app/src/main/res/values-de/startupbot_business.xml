@@ -30,4 +30,10 @@
         <item>Gemeinnützige und soziale Arbeit</item>
     </string-array>
     <string name="ken_correction">Korrektur für die nächsten Schritte (optional)</string>
+    <string name="ken_remember">Diese Aufgabe bis zu 24 Stunden verschlüsselt in meinem Konto speichern</string>
+    <string name="ken_saved">Gespeicherte Aufgaben von Ken</string>
+    <string name="ken_empty">Keine gespeicherten Aufgaben</string>
+    <string name="ken_expires">Gültig bis</string>
+    <string name="ken_forget">Gespeicherte Kopie löschen und weitere Schritte stoppen?</string>
+    <string name="ken_unavailable">Gespeicherte Aufgabe nicht verfügbar. Aktualisiere die Ansicht und versuche es erneut.</string>
 </resources>

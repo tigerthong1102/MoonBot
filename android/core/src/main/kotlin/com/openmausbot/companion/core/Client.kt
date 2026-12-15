@@ -884,6 +884,37 @@ class CompanionClient(
         return result
     }
 
+    private fun archiveRequest(account: String, period: String, operation: String, item: SavedTeam?) =
+        makeRequest("POST", "/api/commercial-work", body = buildJsonObject {
+            put("account", account)
+            put("period", period)
+            put("operation", operation)
+            put("kind", "kenTeam")
+            if (operation == "recent") put("showBrief", true)
+            if (item != null) {
+                require(item.valid)
+                put("task", item.task)
+                put("budget", item.budget)
+            }
+        })
+
+    suspend fun savedTeams(account: String, period: String): List<SavedTeam> {
+        val r: SavedTeams = send(archiveRequest(account, period, "recent", null))
+        require(r.account == account && r.commercial.period == period)
+        return requireNotNull(r.jobs).filter { it.valid }
+    }
+
+    suspend fun openTeam(account: String, period: String, item: SavedTeam): PlanTeamReceipt {
+        val r: PlanTeamReceipt = send(archiveRequest(account, period, "restore", item))
+        require(r.account == account && r.commercial?.period == period && r.task == item.task)
+        return r
+    }
+
+    suspend fun deleteTeam(account: String, period: String, item: SavedTeam) {
+        val r: SavedTeams = send(archiveRequest(account, period, "forget", item))
+        require(r.account == account && r.commercial.period == period && r.task == item.task && r.stopped == true)
+    }
+
     suspend fun planTeam(input: PlanTeamRequest): PlanTeamReceipt {
         val request = makeRequest("POST", "/api/commercial-work", body = input.toJson())
         val result: PlanTeamReceipt = send(request, twinRequestClient(300).newBuilder().retryOnConnectionFailure(false).build())

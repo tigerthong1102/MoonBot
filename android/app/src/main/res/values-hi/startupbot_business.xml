@@ -30,4 +30,10 @@
         <item>गैर-लाभकारी और सामुदायिक कार्य</item>
     </string-array>
     <string name="ken_correction">अगले चरणों के लिए सुधार (वैकल्पिक)</string>
+    <string name="ken_remember">इस काम को मेरे खाते में 24 घंटे तक एन्क्रिप्ट करके सहेजें</string>
+    <string name="ken_saved">Ken के सहेजे गए काम</string>
+    <string name="ken_empty">कोई काम सहेजा नहीं गया</string>
+    <string name="ken_expires">समाप्ति</string>
+    <string name="ken_forget">सहेजी गई प्रति मिटाएँ और आगे के चरण रोकें?</string>
+    <string name="ken_unavailable">सहेजा गया काम नहीं खुला। रीफ़्रेश करके फिर कोशिश करें।</string>
 </resources>

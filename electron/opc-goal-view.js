@@ -1,3 +1,4 @@
+import {costPanel,showEstimate} from "./opc-cost-view.js";
 import {marginPanel} from "./opc-margin.js";
 import {roomPanel} from "./opc-room-view.js";
 import {placeEditor,displayPlace} from "./opc-place.js";
@@ -30,7 +31,7 @@ export function localModelPicker({node,t,api,initial=""}) {
     refresh.disabled=true;
     select.lock();
     status.textContent=t("loading");
-    const previous=select.value;
+    const previous=select.value || initial;
     changed();
     try {
       const rows=await (await api("opc",{action:"localModels"})).json();
@@ -40,6 +41,7 @@ export function localModelPicker({node,t,api,initial=""}) {
       if (previous && !rows.some(row=>row.id===previous))
         options.push({label:previous+" · "+t("kenGoal.localUnavailable"),value:previous,disabled:true});
       select.update(options,previous);
+      initial="";
       status.textContent=!rows.length?t("kenGoal.localEmpty"):previous && !selected()?t("kenGoal.localUnavailable"):"";
     } catch {
       status.textContent=t("kenGoal.localOffline");
@@ -54,7 +56,7 @@ export function localModelPicker({node,t,api,initial=""}) {
   refresh.onclick=load;
   select.onchange=()=>{if (selected()) status.textContent="";};
   void load();
-  return {select,refresh,status,selected};
+  return {select,refresh,status,selected,draftModel:()=>select.value || initial};
 }
 
 export function goalView(data,{node,t:companyLabel,request,locale,api,notice,show,goalDraft}) {
@@ -136,6 +138,7 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice,sho
     line(t("kenGoal.previous"),previous.summary?.decision,history);
     for (const m of previous.measurements??[]) line(t("kenGoal.reported"),t("kenGoal."+m.metric)+" · "+m.actual+"/"+m.target+" · "+m.source,history);
     history.append(node("p",previous.model+" · "+previous.calls.length+" "+t("kenGoal.calls")));
+    if (previous.costReview) showEstimate(history,previous.costReview,{node,t,locale});
     box.append(history);
   }
   if (data.location) displayPlace(data.location,{line,t,box,node});
@@ -147,7 +150,7 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice,sho
     const goal=node("textarea");
     const checks=new Map();
     function savePlace(action,fields) {
-      const draft={goal:goal.value,model:model.value,roles:specialistIds.filter(k=>checks.get(k).checked)};
+      const draft={goal:goal.value,model:draftModel(),roles:specialistIds.filter(k=>checks.get(k).checked)};
       return request(action,fields,saved=>{
         const same=saved.id===id && saved.revision===revision+1 && saved.profile.updatedAt===profile.updatedAt;
         show(saved,same?draft:undefined);
@@ -158,7 +161,7 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice,sho
     goal.maxLength=400;
     const description=node("label",t("kenGoal.goal"));
     description.append(goal);
-    const {select:model,refresh,status,selected}=localModelPicker({node,t,api,initial:goalDraft?.model});
+    const {select:model,refresh,status,selected,draftModel}=localModelPicker({node,t,api,initial:goalDraft?.model});
     const field=node("label",t("kenGoal.installedModel"));
     field.append(model);
     box.append(description,field,node("p",t("kenGoal.quoteDisclosure")));
@@ -189,12 +192,13 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice,sho
   }
   line(t("goalField"),o.goal);
   if (o.autoTeam) line(t("kenGoal.locationStep"),o.locality?.check??t("kenGoal.noArea"));
-  const tokens=o.calls.reduce((n,c)=>n+(c.input??0)+(c.output??0),0);
-  box.append(node("p",o.model+" · "+o.calls.length+"/"+o.limit+" · "+tokens+" "+t("kenGoal.tokens")+" · "+t("costs")));
+  const tokens=o.calls.reduce((n,c)=>n+[c.input,c.output].filter(x=>Number.isSafeInteger(x) && x>0).reduce((a,b)=>a+b,0),0);
+  box.append(node("p",o.model+" · "+o.calls.length+"/"+o.limit+" · "+tokens+" "+t("kenGoal.tokens")+" · "+t("kenGoal.localFee")));
+  if (data.goalUsage) box.append(costPanel(data,{node,t,locale,button,scope,request}));
   if (o.outcome) line(t("kenGoal.reported"),t("kenGoal."+o.outcome.metric)+" · "+o.outcome.actual+"/"+o.outcome.target);
   if (o.missing?.length) line(t("kenGoal.missing"),o.missing.map(k=>names[k]).join(", "));
   if (o.found?.length) line(t("kenGoal.found"),o.found.map(x=>x.text).join("\n"));
-  const modelFields=new Map();
+  const modelFields=new Map(),changedModels=new Map();
   if (o.plan) {
     if (o.constrained?.length) box.append(node("p",t("kenGoal.unsupportedPlan")+" · "+o.constrained.map(k=>names[k]||k).join(", ")));
     line(t("kenGoal.approach"),o.plan.strategy);
@@ -205,13 +209,16 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice,sho
       else if (o.roster && o.status==="proposed") {
         const label=node("label",names[k]+" · "+t("kenGoal.recommend")+" "+o.roster.recommended[k]);
         const pinned=o.reuse?.models?.[k]??o.model;
+        const expected=o.reuse?.digests?.[k];
         const choices=o.roster.choices;
         const unavailable=o.roster.unavailable??[];
+        const changed=expected && !choices.some(c=>c.name===pinned && c.digest===expected);
+        if (changed) changedModels.set(k,pinned);
         const options=choices.map(({name})=>({label:name,value:name}));
         for (const name of unavailable)
           options.push({label:name+" · "+t("kenGoal.localUnavailable"),value:name,disabled:true});
-        const missing=!choices.some(c=>c.name===pinned);
-        if (missing) options.unshift({label:pinned+" · "+t("kenGoal.notChecked"),value:"",disabled:true});
+        const missing=changed || !choices.some(c=>c.name===pinned);
+        if (missing) options.unshift({label:pinned+" · "+t("kenGoal.reselect"),value:"",disabled:true});
         const select=companySelect(names[k],options,missing?"":pinned);
         label.append(select);
         box.append(label);
@@ -227,7 +234,11 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice,sho
       else box.append(node("p","https://n8n.io/pricing/"));
       if (!o.autoTeam && o.roles.includes("marketing")) box.append(node("p",t("kenGoal.sameSnapshot")));
     }
+    const confirmations=()=>Object.fromEntries([...changedModels]
+      .filter(([k,pinned])=>modelFields.get(k).value===pinned)
+      .map(([k,pinned])=>[k,o.roster.choices.find(c=>c.name===pinned)?.digest]));
     const approve=button(t("kenGoal.approve"),()=>launch("kenApprove",{model:o.model,limit:o.limit,
+      ...(changedModels.size?{confirmedModels:confirmations()}:{}),
       ...(o.autoTeam?{publicResearch:!!allow?.checked,departmentModels:Object.fromEntries([...modelFields].map(([k,field])=>[k,field.value]))}:{})}));
     const updateApproval=()=>{approve.disabled=!!(allow && !allow.checked) || [...modelFields.values()].some(x=>!x.value);};
     if (allow) allow.onchange=updateApproval;
@@ -332,6 +343,7 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice,sho
     if (last) panel.open=true;
     if (last && !last.gap) box.append(node("p",t("kenGoal.targetMet")));
     if (last?.gap>0) {
+      if (o.costReview?.estimate.estimatedSavingsPerOutcome<0) box.append(node("p",t("kenGoal.simplify")));
       box.append(node("p",t(o.autoTeam && o.team && !o.missing?.length?"kenGoal.reuse":"kenGoal.scope")));
       button(t("kenGoal.adapt"),()=>launch("kenPlan",{autoTeam:true,goal:o.goal,followUp:o.id,model:o.model}));
     }

@@ -1,7 +1,7 @@
 import {expect,it} from "vitest";
 import {readFileSync} from "node:fs";
 import languages from "../shared/app-language-names.json" with {type:"json"};
-import {audienceTest,buyerQuestion,buyerQuestionsFor,campaignForTest,pitchTest} from "./opc-usage.mjs";
+import {audienceTest,buyerQuestion,buyerQuestionsFor,campaignForTest,filmInvitation,pitchTest} from "./opc-usage.mjs";
 import {adjust,intervention} from "./opc-departments.mjs";
 import {localBrief} from "./opc-jurisdiction.mjs";
 import {buyerStep} from "./opc-room.mjs";
@@ -21,6 +21,7 @@ it.each(Object.keys(languages))("keeps %s experiment copy in the owner's catalog
     for (const business of ["commission","licensing","sponsorship"]) {
       for (const key of buyerQuestionsFor(business).enum) expect(buyerQuestion(key,locale)).toBe(text("buyerQuestions."+key));
       const change=async baseline=>pitchTest(async()=>({invitation:"0"}),baseline,"Studios",locale,[],undefined,business);
+      expect(filmInvitation(business,locale)).toBe(text("offers."+business+"0"));
       const draft=await change(previous);
       expect(draft).toMatchObject({deliverable:"Approved copy\n"+text("offers."+business+"0"),split,
         next:before.next,basis:answer.basis+" "+text("invitation"),warnings:[]});

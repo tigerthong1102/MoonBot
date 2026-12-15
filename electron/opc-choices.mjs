@@ -110,16 +110,25 @@ export function salesActionsFor(roles,quote) {
   };
 }
 
-export function campaignReview(fields,answer,warnings) {
+export function usableFilmCopy(text,title) {
+  const normalize=value=>value.normalize("NFC").toLowerCase().replace(/\s+/gu," ").trim();
+  const copy=normalize(text),name=normalize(title);
+  if (!name || !copy.includes(name) || copy.replace(name,"").trim().length<10) return false;
+  const refusal=/\b(?:i|we) (?:cannot|can['’]t|refuse to|(?:am |are )?unable to) (?:write|comply|fulfil[l]?|assist|provide|help|complete|create|generate|respond|process)\b/u;
+  const rejected=/(?:không thể (?:thực hiện|đáp ứng|xử lý) (?:được )?yêu cầu|(?:tôi|chúng tôi|mình) không thể (?:hỗ trợ|giúp|cung cấp|viết|tạo)|dữ liệu đầu vào.{0,80}vi phạm chính sách)/u;
+  return !refusal.test(copy) && !rejected.test(copy);
+}
+
+export function campaignReview(fields,answer,warnings,invitation) {
   const t=specialistText(fields.locale);
   const extra=answer.deliverable.normalize("NFC").replaceAll(fields.product.normalize("NFC"),"");
   if (/(?:mới|đã|vừa)\s+(?:chính thức\s+)?(?:ra mắt|phát hành|có mặt)|(?:thử|sử dụng|dùng|đăng ký|tải) ngay|\b(?:just launched|now available|available now|already released|try (?:it )?now|sign up today)\b/iu.test(extra))
     warnings.push("availability");
-  const cta=pick(invitations,answer.cta,t);
+  const cta=invitation??pick(invitations,answer.cta,t);
   const channel=pick(channels,answer.channel,t);
   const when=pick(timing,answer.next,t);
   if (!cta || !channel || !when) warnings.push("incomplete");
-  if (cta) answer.deliverable=answer.deliverable.trim()+"\n"+cta;
+  if (cta && !warnings.length) answer.deliverable=answer.deliverable.trim()+"\n"+cta;
   answer.next=channel && when?t("kenGoal.campaignChannel",{channel,when}):"";
   delete answer.channel;
   delete answer.cta;

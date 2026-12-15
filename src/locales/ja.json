@@ -14169,7 +14169,7 @@
   "kenGoal.experiment.offers.commission0": "どのような内容の映像制作についてお見積もりをご希望ですか？",
   "kenGoal.experiment.offers.commission1": "どの映画形式について見積もりを準備しますか？",
   "kenGoal.experiment.invitation": "案内文だけを変え、具体的な見積もり依頼の件数を数えます。",
-  "kenGoal.experiment.change.pitch": "対象者を固定し、一般的な紹介文と具体的に提案を求める案内文を比較します。表示回数をそろえ、条件を満たす返信を数えます。",
+  "kenGoal.experiment.change.pitch": "対象者を固定し、提案を依頼するよう促す文だけを変更します。表示回数をそろえ、条件を満たす返信を数えます。",
   "kenGoal.experiment.change.audience": "提案内容は変えずに二つの購入者層で表示回数をそろえ、条件を満たす問い合わせを数えます。",
   "kenGoal.experiment.change.opening": "冒頭のつかみだけを変え、同じ長さの期間で視聴回数を比較します。",
   "kenGoal.experiment.change.title": "内容と表示回数をそろえ、二つのタイトルを比較します。",

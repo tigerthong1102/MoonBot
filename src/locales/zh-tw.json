@@ -14425,7 +14425,7 @@
   "kenGoal.experiment.offers.commission0": "您希望我們依照哪些影片製作需求報價？",
   "kenGoal.experiment.offers.commission1": "我們應為哪種影片格式準備報價？",
   "kenGoal.experiment.invitation": "僅修改邀請內容。統計特定報價請求。",
-  "kenGoal.experiment.change.pitch": "保持受眾不變。比較一般介紹與具體提案請求邀請，並統計同等曝光下的合格回覆。",
+  "kenGoal.experiment.change.pitch": "維持相同的受眾。只修改邀請對方索取提案的說法。統計曝光次數相同時符合條件的回覆數。",
   "kenGoal.experiment.change.audience": "維持相同的推介內容。讓兩組買家看到相同次數的訊息，並比較符合條件的詢問數。",
   "kenGoal.experiment.change.opening": "僅修改開場鉤子。比較相同時間窗內的觀看次數。",
   "kenGoal.experiment.change.title": "保持內容不變。比較兩個標題在同等曝光下的表現。",

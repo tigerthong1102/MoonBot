@@ -1,4 +1,5 @@
 import nextCronRuns from "./daily-cron.cjs";
+import {compactGoal,goalUsage} from "./opc-ken-history.mjs";
 import {outcomeHistory} from "./opc-history.mjs";
 import {roleFor,workKinds} from "./opc-roles.js";
 import {hostCapacity,planWork,remaining,requireFresh} from "./opc-work.mjs";
@@ -57,7 +58,8 @@ function retireObjective(state) {
   if (!job) return;
   const calls=job.calls.map(c=>c.status==="running"?{...c,status:"unknown"}:c);
   const archived={...job,calls,archivedAt:Date.now()};
-  state.previousGoals=[archived,...state.previousGoals??[]].slice(0,5);
+  state.previousGoals=[archived,...state.previousGoals??[]];
+  while (state.previousGoals.length>5) compactGoal(state,state.previousGoals.pop());
   delete state.objective;
 }
 
@@ -73,6 +75,7 @@ function discardObjective(state) {
   if (restore) {
     state.objective={...previous};
     delete state.objective.archivedAt;
+    state.objective=goalUsage(state).objective??state.objective;
   }
 }
 
@@ -126,7 +129,7 @@ export function companyStore(db, {localOnly = false} = {}) {
     const row = read.get(owner,id);
     if (!row) throw new Fault(404,"opc_missing");
     const state = JSON.parse(row.state);
-    const view = current => ({id,revision:current,...state,...history.summary(owner,id),...(state.plan ? {workLimit:hostCapacity(),remaining:remaining(state)} : {}),stale:now-state.profile.updatedAt >= 86400000});
+    const view = current => ({id,revision:current,...state,...(localOnly?goalUsage(state):{}),...history.summary(owner,id),...(state.plan ? {workLimit:hostCapacity(),remaining:remaining(state)} : {}),stale:now-state.profile.updatedAt >= 86400000});
     if (action === "read") return view(row.revision);
     if (action === "visit") {
       const plan = state.schedule;
@@ -217,6 +220,7 @@ export function companyStore(db, {localOnly = false} = {}) {
       delete state.checks;
       delete state.objective;
       delete state.previousGoals;
+      delete state.olderGoalUsage;
       delete state.location;
       history.clear(owner,id);
       state.history = [];

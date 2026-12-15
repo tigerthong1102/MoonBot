@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { CHAT_PUNCTUATION } from "../../shared/chat-punctuation.ts";
 
 function catalogSection(name, first, next) {
   const file = new URL("../../skills/catalog/" + name + "/SKILL.md", import.meta.url);
@@ -11,7 +12,8 @@ function catalogSection(name, first, next) {
 
 export function mobileTextSkills() {
   return new Map([
-    ["chat", ""], ["write", "Help draft the requested text."],
+    ["chat", "Answer directly. Ask a follow-up only when essential information is missing. " + CHAT_PUNCTUATION],
+    ["write", "Help draft the requested text."],
     ["translate", "Translate only the supplied text into the language requested. Ask for the target language when missing."],
     ["summarize", "Summarize only the text supplied by the user. Ask for the text when missing."],
     ["campaign-plan", catalogSection("campaign-plan", "Inputs", "Planning Reference")],

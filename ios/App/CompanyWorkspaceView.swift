@@ -200,7 +200,11 @@ struct CompanyWorkspaceView: View {
                     if let question = draft.question {
                         Text(verbatim: question).font(.subheadline).bold().textSelection(.enabled)
                     }
-                    Text(verbatim: draft.output).textSelection(.enabled).id(draft.id)
+                    if draft.ken == true {
+                        KenReading(source: draft.output).id(draft.id)
+                    } else {
+                        Text(verbatim: draft.output).textSelection(.enabled).id(draft.id)
+                    }
                     if let calls = draft.modelCalls, calls >= 0, let micros = draft.providerCostMicros, micros >= 0 {
                         let amount = (Decimal(micros) / 1_000_000).formatted(.number.locale(locale).precision(.fractionLength(2...6)))
                         Text("AI calls \(calls) · Provider cost USD \(amount)")

@@ -209,16 +209,20 @@ internal fun PlanTeamPanel(
             Text(stringResource(R.string.team_progress) + " · " + active.steps + " / " + active.total)
             Text(stringResource(R.string.team_cost) + " " + usageAmount(active.cost, locale) + " · " +
                 stringResource(R.string.team_pending) + " " + usageAmount(active.pending, locale))
-            SelectionContainer {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (adaptive) Text(active.text)
-                    active.corrections.forEach { Text(it) }
-                    active.replies.forEachIndexed { i, (role, reply) ->
-                        Text(active.departments.getOrNull(i) ?: stringResource(teamRole(role)), style = MaterialTheme.typography.titleMedium)
-                        if (adaptive) Text(active.usedModels[i], style = MaterialTheme.typography.bodySmall)
-                        Text(reply)
+            if (adaptive) {
+                var expanded by remember(active.task) { mutableStateOf(false) }
+                TextButton(onClick = { expanded = !expanded }) {
+                    Text(stringResource(R.string.ui_message) + if (expanded) " −" else " +")
+                }
+                if (expanded) SelectionContainer {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(active.text)
+                        active.corrections.forEach { Text(it) }
                     }
                 }
+            }
+            for (index in active.replies.indices.reversed()) {
+                KenReport(active, index, stringResource(teamRole(active.replies[index].first)), locale)
             }
             if (active.uncertain) Text(stringResource(R.string.team_uncertain))
             if (active.done) Text(stringResource(if (active.stopped) R.string.team_stopped else R.string.team_completed))

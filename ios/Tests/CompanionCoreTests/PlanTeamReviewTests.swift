@@ -117,4 +117,19 @@ final class PlanTeamReviewTests: XCTestCase {
         XCTAssertThrowsError(try PlanTeamReview.restored(snapshot(), owner: "bob", period: "p", saved: saved))
         XCTAssertThrowsError(try PlanTeamReview.restored(snapshot(true), owner: "alice", period: "p", saved: saved))
     }
+
+    func testReadingKeepsFiguresAndSeparatesLongParagraphsWithoutActivatingLinks() {
+        let intro = "Chi phí: " + String(repeating: "tính cả phí ", count: 10) + "0,25 USD."
+        let body = KenParagraph.read(intro + " Giữ trần 1.25 USD.\n\n**Kết luận** giữ nguyên.\nhttps://example.test")
+        XCTAssertEqual(body.map { $0.label + $0.body }, [intro, "Giữ trần 1.25 USD.", "Kết luận giữ nguyên.", "https://example.test"])
+        XCTAssertEqual(body.map(\.label), ["Chi phí:", "", "Kết luận", ""])
+    }
+
+    func testBudgetReportSeparatesTablesFromListsAndKeepsEmptyValues() {
+        let report = KenParagraph.read("## Budget\n- **Risk:** 10%\n|A|B|C|\n|:---|---|---:|\n|X||−30|\n|Y|8|1.25|\nEnd")
+        XCTAssertEqual(report.map(\.label), ["Budget", "• Risk:", "", ""])
+        XCTAssertEqual(report[2].rows, [["A","B","C"], ["X","","−30"], ["Y","8","1.25"]])
+        XCTAssertEqual(report[3].body, "End")
+        XCTAssertEqual(KenParagraph.read("Talk | sales\nweeks | peak | average").first?.body, "Talk | sales")
+    }
 }

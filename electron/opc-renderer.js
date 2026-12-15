@@ -1,3 +1,4 @@
+import {reading} from "./opc-reading.js";
 import languageNames from "../shared/app-language-names.json" with {type:"json"};
 import {catalogLanguage} from "../cloudflare/control-plane/inbox/public/catalog-i18n.js";
 import {companySelect} from "./opc-select.js";
@@ -30,7 +31,7 @@ function workspace(locale,sample) {
     if (result.error) throw Object.assign(new Error(), {code:result.error});
     return {json:async () => result.data};
   }
-  const reset = installCompany({el,api,locale,languageNames,companySelect,owner:()=>"desktop",localOnly:true,privateProfile:!sample,goalView,goalText,localModelPicker});
+  const reset = installCompany({el,api,locale,languageNames,companySelect,owner:()=>"desktop",localOnly:true,privateProfile:!sample,goalView,goalText,localModelPicker,reading});
   if (typeof window.company?.run !== "function") throw new Error("Local company preview unavailable");
   reset("pilot");
   el("loadError").hidden = true;

@@ -74,4 +74,22 @@ class PlanTeamStateTest {
         assertFailsWith<IllegalArgumentException> { restoreTeam(item, receipt, "bob", "p", 2) }
         assertFailsWith<IllegalArgumentException> { restoreTeam(item, receipt.copy(incomplete = true), "account", "p", 2) }
     }
+
+    @Test
+    fun reportSeparatesParagraphsAndKeepsUnitsAndLinksLiteral() {
+        val start = "Chi phí: " + "tính cả phí ".repeat(10) + "0,25 USD."
+        val parts = kenParagraphs("$start Giữ trần 1.25 USD.\n\n**Kết luận** giữ nguyên.\nhttps://example.test")
+        assertEquals(listOf(start, "Giữ trần 1.25 USD.", "Kết luận giữ nguyên.", "https://example.test"),
+            parts.map { it.label + it.body })
+        assertEquals(listOf("Chi phí:", "", "Kết luận", ""), parts.map { it.label })
+    }
+
+    @Test
+    fun reportSeparatesTablesAndKeepsEmptyValues() {
+        val report = kenParagraphs("## Budget\n- **Risk:** 10%\n|A|B|C|\n|:---|---|---:|\n|X||−30|\n|Y|8|1.25|\nEnd")
+        assertEquals(listOf("Budget", "• Risk:", "", ""), report.map { it.label })
+        assertEquals(listOf(listOf("A", "B", "C"), listOf("X", "", "−30"), listOf("Y", "8", "1.25")), report[2].rows)
+        assertEquals("End", report[3].body)
+        assertEquals("Talk | sales", kenParagraphs("Talk | sales\nweeks | peak | average").first().body)
+    }
 }

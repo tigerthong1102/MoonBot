@@ -2,6 +2,12 @@ export function showTrial(round,parent,{t,node,line,locale}) {
   const amount=n=>n.toLocaleString(locale,{maximumSignificantDigits:16});
   const label=key=>t("kenGoal.lead."+key);
   const {plan,maker,review,result}=round;
+  if (review?.verdict==="ready" && plan) {
+    const report=node("section");
+    report.dataset.kenDecision="";
+    line(label("draft"),review.final,report);
+    parent.append(report);
+  }
   if (plan) {
     line(label("opportunity"),plan.opportunity,parent);
     const prior=round.previous?.result;
@@ -16,8 +22,7 @@ export function showTrial(round,parent,{t,node,line,locale}) {
     line(plan.auditTitle,plan.challenge,parent);
     if (review) {
       line(t("kenGoal.review"),review.risk+"\n"+review.check,parent);
-      if (review.verdict==="ready") line(label("draft"),review.final,parent);
-      else parent.append(node("p",label("hold")));
+      if (review.verdict!=="ready") parent.append(node("p",label("hold")));
     }
   }
   if (result) {

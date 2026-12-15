@@ -4,7 +4,7 @@ import {runPlan,workControls} from "./opc-plan.js";
 import { reconcileCash } from "./opc-cash.js";
 import { companyText } from "./opc-copy.js";
 
-export function installCompany({el,api,owner,locale,languageNames,companySelect,localOnly=false,privateProfile=false,goalView,goalText,localModelPicker}) {
+export function installCompany({el,api,owner,locale,languageNames,companySelect,localOnly=false,privateProfile=false,goalView,goalText,localModelPicker,reading}) {
   const panel = el("opc"), content = el("opcContent"), notice = el("opcStatus");
   const copy = companyText(locale);
   const label = key => (localOnly && goalText?.(locale,"kenGoal.company."+key)) || copy(key);
@@ -445,7 +445,7 @@ export function installCompany({el,api,owner,locale,languageNames,companySelect,
         content.append(item);
         continue;
       }
-      item.append(node("summary",draftTitle(task,tasks,t)+" · "+t(task.status)),node("pre",task.output));
+      item.append(node("summary",draftTitle(task,tasks,t)+" · "+t(task.status)),localOnly && task.ken && reading ? reading(node,task.output) : node("pre",task.output));
       if (task.local) {
         const {model,input,output,ms}=task.local;
         item.append(node("p",t("localGenerated")+" · "+model+" · "+input+" / "+output+" tokens · "+ms+" ms"));

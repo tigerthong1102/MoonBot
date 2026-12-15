@@ -192,3 +192,90 @@ extension PlanTeamReview {
         return job
     }
 }
+
+public struct KenParagraph: Equatable, Sendable {
+    public let label, body: String
+    public let rows: [[String]]
+
+    private init(rows: [[String]]) {
+        self.rows = rows
+        label = ""
+        body = ""
+    }
+
+    private static func cells(_ line: String) -> [String] {
+        guard line.contains("|") else { return [] }
+        var content = line[...]
+        if content.first == "|" { content.removeFirst() }
+        if content.last == "|" { content.removeLast() }
+        let cells = content.split(separator: "|", omittingEmptySubsequences: false)
+        guard (2...12).contains(cells.count), cells.allSatisfy({ $0.utf16.count <= 96 }) else { return [] }
+        return cells.map { $0.trimmingCharacters(in: .whitespaces) }
+    }
+
+    public static func read(_ source: String) -> [Self] {
+        var parts: [Self] = []
+        let lines = source.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+        var index = 0
+        while index < lines.count {
+            let line = lines[index]
+            index += 1
+            let header = cells(line)
+            if !header.isEmpty, header.allSatisfy({ !$0.isEmpty }) {
+                var rows = [header]
+                for next in lines[index...].prefix(60) {
+                    let row = cells(next)
+                    guard row.count == header.count else { break }
+                    rows.append(row)
+                }
+                if rows.count >= 3 {
+                    index += rows.count - 1
+                    if rows[1].allSatisfy({ $0.range(of: #"^:?-{3,}:?$"#, options: .regularExpression) != nil }) {
+                        rows.remove(at: 1)
+                    }
+                    parts.append(Self(rows: rows))
+                    continue
+                }
+            }
+            if line.isEmpty { continue }
+            var fragment = ""
+            var length = 0
+            for char in line {
+                if length >= 96, let end = fragment.last, ".?!。！？".contains(end),
+                   char.isWhitespace || "。！？".contains(end) {
+                    parts.append(Self(fragment))
+                    fragment = ""
+                    length = 0
+                    if char.isWhitespace { continue }
+                }
+                fragment.append(char)
+                length += char.utf16.count
+            }
+            if !fragment.isEmpty { parts.append(Self(fragment)) }
+        }
+        return parts
+    }
+
+    private init(_ raw: String) {
+        rows = []
+        let bullet = ["- ", "* ", "• "].contains(String(raw.prefix(2)))
+        let prefix = bullet ? "• " : ""
+        let line = bullet ? String(raw.dropFirst(2)) : raw
+        var title = ""
+        var rest = prefix + line
+        if let heading = line.range(of: #"^#{1,4} (?=\S)"#, options: .regularExpression) {
+            title = prefix + String(line[heading.upperBound...])
+            rest = ""
+        } else if line.hasPrefix("**"), let marker = line.dropFirst(2).range(of: "**"), marker.lowerBound > line.index(line.startIndex, offsetBy: 2) {
+            title = prefix + String(line[line.index(line.startIndex, offsetBy: 2)..<marker.lowerBound])
+            rest = String(line[marker.upperBound...])
+        } else if let match = line.range(of: #"^[^:\n：]{1,44}(?:[:：](?!/)| — )"#, options: .regularExpression),
+                  line[match].contains(where: \.isLetter) {
+            title = prefix + String(line[match])
+            rest = String(line[match.upperBound...])
+        }
+        label = title
+        body = rest
+    }
+}

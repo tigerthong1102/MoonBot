@@ -38,9 +38,10 @@ struct PlanTeamView: View {
 
     var body: some View {
         if let review {
+            if review.completed { answers(review) }
             details(review)
             actions(review)
-            answers(review)
+            if !review.completed { answers(review) }
         } else {
             if model.isEmpty {
                 archive
@@ -107,12 +108,8 @@ struct PlanTeamView: View {
     @ViewBuilder private func answers(_ team: PlanTeamReview) -> some View {
         ForEach(Array(team.answers.indices.reversed()), id: \.self) { index in
             let answer = team.answers[index]
-            VStack(alignment: .leading) {
-                if let name = answer.department { Text(verbatim: name).font(.headline) }
-                else { Text(label(answer.role), tableName: "StartupBotMobile").font(.headline) }
-                if let model = answer.usedModel { Text(verbatim: model).font(.caption) }
-                Text(verbatim: answer.text).textSelection(.enabled)
-            }
+            KenReport(position: index + 1, title: label(answer.role), answer: answer,
+                      latest: index == team.answers.count - 1).id(index)
         }
     }
 

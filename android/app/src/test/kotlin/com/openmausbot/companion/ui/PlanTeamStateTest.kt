@@ -1,0 +1,38 @@
+package com.openmausbot.companion.ui
+
+import com.openmausbot.companion.core.CompanionClient
+import com.openmausbot.companion.core.PlanTeamReceipt
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+class PlanTeamStateTest {
+    private val plan = CompanionClient.PlanUsage("p", "Plus", 10, 100, 0, 0, 100, true, listOf("m"))
+    private val initial = PlanTeamState("task", "account", "p", 0, "brief", "m")
+    private val first = PlanTeamReceipt("account", "task", 1, 100, 0, plan,
+        "reply", "chief", "sealed", false)
+
+    @Test
+    fun onlyVerifiedSequentialRepliesCanAdvance() {
+        val next = initial.accept(first, "step")
+        assertTrue(next.canContinue)
+        assertEquals(listOf("chief" to "reply"), next.replies)
+        assertFailsWith<IllegalArgumentException> { initial.accept(first.copy(account = "other"), "step") }
+        assertFailsWith<IllegalArgumentException> { initial.accept(first.copy(role = "finance"), "step") }
+        assertFailsWith<IllegalArgumentException> { next.accept(first, "step") }
+        assertFalse(initial.accept(first.copy(cost = 50000, pending = 1), "step").canContinue)
+    }
+
+    @Test
+    fun uncertainDeliveryCannotBeRetriedEvenAfterStatus() {
+        val uncertain = initial.copy(uncertain = true)
+        val checked = uncertain.accept(first.copy(stopped = false), "status")
+        assertTrue(checked.uncertain)
+        assertFalse(checked.canContinue)
+        val stopped = checked.accept(first.copy(stopped = true), "stop")
+        assertTrue(stopped.stopped)
+        assertFalse(stopped.canContinue)
+    }
+}

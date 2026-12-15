@@ -135,6 +135,8 @@ private fun PlanDraft(
     var prior by remember { mutableStateOf<CompanionClient.PlanTurn?>(null) }
     var text by remember { mutableStateOf("") }
     var sending by remember { mutableStateOf(false) }
+    var teamActive by remember { mutableStateOf(false) }
+    var teamBusy by remember { mutableStateOf(false) }
     var failed by remember(loaded) { mutableStateOf(false) }
     var reply by remember { mutableStateOf("") }
     var current by remember(plan, loaded) { mutableStateOf(plan) }
@@ -168,13 +170,13 @@ private fun PlanDraft(
     if (current.active && current.availableNow > 0) {
         Text(stringResource(R.string.ui_model))
         for (option in current.models) {
-            FilterChip(selected = model == option, onClick = { model = option }, label = { Text(option) }, enabled = !sending)
+            FilterChip(selected = model == option, onClick = { model = option }, label = { Text(option) }, enabled = !sending && !teamActive && !teamBusy)
         }
-        OutlinedTextField(value = text, onValueChange = { text = it }, enabled = !sending,
+        OutlinedTextField(value = text, onValueChange = { text = it }, enabled = !sending && !teamActive && !teamBusy,
             label = { Text(stringResource(R.string.ui_message)) }, maxLines = 6, modifier = Modifier.fillMaxWidth())
-        val ready = model in current.models && !sending && !failed && current.pending == 0L && text.isNotBlank()
+        val ready = model in current.models && !sending && !teamActive && !teamBusy && !failed && current.pending == 0L && text.isNotBlank()
         Button(enabled = ready && prior?.done != true && text.toByteArray().size <= 6000, onClick = {
-            if (sending || !isOpen()) return@Button
+            if (sending || teamActive || teamBusy || !isOpen()) return@Button
             sending = true
             val question = text
             val selected = model
@@ -200,11 +202,11 @@ private fun PlanDraft(
             }
         }) { Text(stringResource(R.string.ui_chat) + " · " + plan.name + " · ≤ " + usageAmount(50000, locale)) }
         if (prior != null) {
-            TextButton(enabled = !sending, onClick = { prior = null; text = ""; reply = ""; failed = false }) {
+            TextButton(enabled = !sending && !teamActive && !teamBusy, onClick = { prior = null; text = ""; reply = ""; failed = false }) {
                 Text(stringResource(R.string.ui_new_thread))
             }
         } else Button(enabled = ready && text.toByteArray().size <= 12000, onClick = {
-            if (sending || !isOpen()) return@Button
+            if (sending || teamActive || teamBusy || !isOpen()) return@Button
             sending = true
             reply = ""
             val id = UUID.randomUUID().toString()
@@ -229,6 +231,14 @@ private fun PlanDraft(
             }
         }) { Text(stringResource(R.string.usage_plan_draft)) }
     }
+    PlanTeamPanel(
+        session, connectionId, current, locale, isOpen, model, text,
+        canStart = prior == null && !sending && !failed && current.pending == 0L,
+        onUsage = { current = it },
+        onActive = { teamActive = it },
+        onBusy = { teamBusy = it },
+        onChanged = { model = ""; text = ""; prior = null; reply = ""; failed = true },
+    )
     if (sending) CircularProgressIndicator()
     if (failed) Text(stringResource(R.string.usage_refresh))
     if (reply.isNotEmpty()) androidx.compose.foundation.text.selection.SelectionContainer { Text(reply) }

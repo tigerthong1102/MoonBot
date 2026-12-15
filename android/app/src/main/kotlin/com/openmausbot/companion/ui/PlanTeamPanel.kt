@@ -1,0 +1,149 @@
+package com.openmausbot.companion.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.openmausbot.companion.R
+import com.openmausbot.companion.core.CompanionClient
+import com.openmausbot.companion.core.PlanTeamRequest
+import com.openmausbot.companion.core.Session
+import java.util.Locale
+import java.util.UUID
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
+
+private class TeamAccountChanged : Exception()
+
+private fun teamRole(role: String): Int = when (role) {
+    "chief" -> R.string.team_chief
+    "salesDesk" -> R.string.team_sales_desk
+    "finance" -> R.string.team_finance
+    "growth" -> R.string.team_growth
+    "operations" -> R.string.team_operations
+    "coordinator" -> R.string.team_coordinator
+    else -> R.string.team_title
+}
+
+@Composable
+internal fun PlanTeamPanel(
+    session: Session, connectionId: String, plan: CompanionClient.PlanUsage, locale: Locale, isOpen: () -> Boolean,
+    model: String, brief: String, canStart: Boolean,
+    onUsage: (CompanionClient.PlanUsage) -> Unit, onActive: (Boolean) -> Unit, onBusy: (Boolean) -> Unit,
+    onChanged: () -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    val guard = remember(session, connectionId) { session.mobileDraftGuard(connectionId) }
+    var job by remember { mutableStateOf<PlanTeamState?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var changed by remember { mutableStateOf(false) }
+
+    fun run(operation: String) {
+        if (busy || !isOpen() || guard?.invoke() != true) return
+        val previous = job
+        if (operation == "step" && previous != null && !previous.canContinue) return
+        val task = previous?.task ?: UUID.randomUUID().toString()
+        val selected = previous?.model ?: model
+        val question = previous?.text ?: brief
+        busy = true
+        onBusy(true)
+        onActive(true)
+        changed = false
+        scope.launch {
+            try {
+                val result = session.mobileAccountRequest(connectionId) { client ->
+                    val identity = client.mobileHistoryScope()
+                    val account = identity.account
+                    currentCoroutineContext().ensureActive()
+                    if (!isOpen() || guard?.invoke() != true) throw CancellationException()
+                    if (previous != null && (previous.account != account || previous.historyGeneration != identity.historyGeneration))
+                        throw TeamAccountChanged()
+                    val active = previous ?: PlanTeamState(task, account, plan.period, identity.historyGeneration, question, selected)
+                    if (previous == null) job = active
+                    val request = if (operation == "step") PlanTeamRequest(
+                        account, active.period, task, operation, active.steps, selected,
+                        if (active.steps == 0) question else null, active.continuation,
+                    ) else PlanTeamRequest(account, active.period, task, operation)
+                    client.planTeam(request)
+                }
+                currentCoroutineContext().ensureActive()
+                if (!isOpen() || guard?.invoke() != true) return@launch
+                if (result == null) throw IllegalStateException()
+                val active = job ?: throw IllegalStateException()
+                job = active.accept(result, operation)
+                onUsage(requireNotNull(result.commercial))
+            } catch (error: TeamAccountChanged) {
+                job = null
+                changed = true
+                onChanged()
+            } catch (error: CancellationException) {
+                currentCoroutineContext().ensureActive()
+                job = job?.copy(uncertain = true)
+                changed = job == null
+            } catch (_: Exception) {
+                job = job?.copy(uncertain = true)
+                changed = job == null
+            } finally {
+                busy = false
+                onBusy(false)
+                if (job == null) onActive(false)
+            }
+        }
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(R.string.team_title), style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.team_note))
+        val active = job
+        if (active == null) {
+            if (changed) Text(stringResource(R.string.team_changed))
+            if (plan.active && plan.availableNow > 0) {
+                Button(
+                    onClick = { run("step") },
+                    enabled = !busy && canStart && model in plan.models && brief.isNotBlank() && brief.toByteArray().size <= 6000 && plan.pending == 0L,
+                ) { Text(stringResource(R.string.team_start) + " · ≤ " + usageAmount(50000, locale)) }
+            }
+        } else {
+            Text(stringResource(R.string.team_progress) + " · " + active.steps + " / 6")
+            Text(stringResource(R.string.team_cost) + " " + usageAmount(active.cost, locale) + " · " +
+                stringResource(R.string.team_pending) + " " + usageAmount(active.pending, locale))
+            SelectionContainer {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for ((role, reply) in active.replies) {
+                        Text(stringResource(teamRole(role)), style = MaterialTheme.typography.titleMedium)
+                        Text(reply)
+                    }
+                }
+            }
+            if (active.uncertain) Text(stringResource(R.string.team_uncertain))
+            if (active.done) Text(stringResource(if (active.stopped) R.string.team_stopped else R.string.team_completed))
+            if (active.canContinue && plan.active && plan.availableNow > 0 && plan.pending == 0L && active.model in plan.models) {
+                Button(onClick = { run("step") }, enabled = !busy) { Text(stringResource(R.string.team_next)) }
+            }
+            if (!active.done || active.pending > 0L) {
+                TextButton(onClick = { run("status") }, enabled = !busy) { Text(stringResource(R.string.team_check)) }
+            }
+            if (!active.done) {
+                TextButton(onClick = { run("stop") }, enabled = !busy) { Text(stringResource(R.string.team_stop)) }
+            }
+            TextButton(onClick = { job = null; changed = false; onActive(false) }, enabled = !busy) {
+                Text(stringResource(R.string.team_clear))
+            }
+        }
+        if (busy) CircularProgressIndicator()
+    }
+}

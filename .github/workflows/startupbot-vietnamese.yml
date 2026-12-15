@@ -42,7 +42,7 @@ jobs:
       - name: Test standalone mobile session restoration
         run: |
           export JAVA_HOME="$JAVA_HOME_17_X64"
-          ./gradlew :app:testDebugUnitTest --tests '*MobileSessionRestartTest'
+          ./gradlew :app:testDebugUnitTest --tests '*MobileSessionRestartTest' --tests '*PlanTeamStateTest'
       - name: Save the installable Android pilot
         if: vars.STARTUPBOT_MOBILE_PILOT_ORIGIN != '' && github.event.pull_request.head.repo.full_name == github.repository
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
@@ -75,6 +75,7 @@ jobs:
           swift test --filter MobileTextDraftTests
           swift test --filter 'testNativeToday|testStandaloneScheduleCarriesOwnerConsentAndExactQuoteAndResolvesReceipt'
           swift test --filter ApprovalClientTests
+          swift test --filter PlanTeamReviewTests
           swift test --filter BotActivityContentTests
           swift test --filter testMobileReconnectReplaysOnlyTheCurrentTurnPrefix
       - name: Generate the app and test it on an iPhone simulator

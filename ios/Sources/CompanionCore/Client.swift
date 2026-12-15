@@ -859,6 +859,15 @@ public struct CompanionClient: Sendable {
         return turn
     }
 
+    public func teamReview(_ review: PlanTeamReview, operation: PlanTeamReview.Operation,
+                           account: String, plan: PlanUsage) async throws -> PlanTeamReview {
+        let body = try review.body(operation, account: account, plan: plan)
+        var request = try makeRequest("POST", "/api/commercial-work", body: body)
+        if operation == .step { request.timeoutInterval = 300 }
+        let result = try await send(request, as: PlanTeamReview.Response.self)
+        return try review.applying(result, operation: operation)
+    }
+
     public struct PlanReply: Decodable, Sendable {
         let account, id: String
         public let reply: String

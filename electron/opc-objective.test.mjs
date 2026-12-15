@@ -793,3 +793,33 @@ it.each([["ja","Japanese"],["pt-br","(?:Brazilian )?Portuguese"],["zh-tw","Tradi
     expect(result.error).toBeUndefined();
     expect(instructions[0]).toMatch(new RegExp("Write all prose in "+language));
   });
+
+it.each([
+  ["For n8n automation, compare implementation effort.", true],
+  ["For N8N automation, compare implementation effort.", true],
+  ["For n8n automation, compare 8 implementations.", false],
+  ["For n8n automation, earn $8.", false],
+  ["For n8n consulting, compare implementation effort.", false],
+  ["For n8n automation, try another n8n tool.", false],
+])("checks references outside an approved label in advice · %s", async (answer,kept)=>{
+  const {reviewAdvice}=await import("./opc-results.mjs");
+  const goal="Improve margin";
+  const businessType="n8n automation";
+  const company={...profile,template:"custom",businessLabel:businessType,product:"Workflow services"};
+  const assess=options=>reviewAdvice({answer},false,()=>false,goal,company,undefined,goal,undefined,options);
+  expect(assess({businessType}).decision===answer).toBe(kept);
+  expect(assess({}).decision).not.toBe(answer);
+});
+
+it.each([
+  ["Compare n8n automation workflows.",true],
+  ["Compare n8n consulting workflows.",false],
+])("keeps only the approved reference in both strategy and summary · %s",async(value,kept)=>{
+  const {store,plan,next,prompts}=await setup(n=>n===1?{strategy:value}:n===3?{decision:value}:{},
+    {template:"custom",businessLabel:"n8n automation",product:"Workflow services"});
+  const proposed=(await store.run({...plan,roles:["marketing"]})).data;
+  expect(proposed.objective.plan.strategy===value).toBe(kept);
+  const review=(await store.run(next(proposed))).data;
+  expect(review.objective.summary.decision===value).toBe(kept);
+  expect(prompts.map(input=>input.businessType)).toEqual(["n8n automation",undefined,"n8n automation"]);
+});

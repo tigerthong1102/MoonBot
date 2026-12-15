@@ -10,7 +10,7 @@ import {canRevise} from "./opc-revisions.js";
 import {adjust,intervention,assemble,companySearch,privatePlan,assignmentParts,matchAssignments,rehearse,approveTeam,observe,roster,videoSource} from "./opc-departments.mjs";
 import {buyerReview,exceedsPreview,previewSeconds,produceShort} from "./opc-film.mjs";
 import {specialistText,declinesWork,proposesOutreach,usableFilmCopy,campaignReview,campaignSchema,salesActionsFor,operationsSchema,operationsReview,salesReview,salesSchema} from "./opc-choices.mjs";
-import {calendarDate,financeReview,reviewAdvice,reviewInput,reviewSummary} from "./opc-results.mjs";
+import {calendarDate,unrequestedN8n,financeReview,reviewAdvice,reviewInput,reviewSummary} from "./opc-results.mjs";
 import {companyLanguageName,companyLanguageRule} from "../apps/ai-pilot/opc-language.mjs";
 import {randomUUID,createHash} from "node:crypto";
 import {totalmem} from "node:os";
@@ -430,7 +430,7 @@ export function localObjectives(http,execute,skillRoot) {
           const localRule=objective.locality && requiresLocalReview(plan[key]);
           const tooLong=preview && ["film","operations","strategy"].includes(key) && exceedsPreview(plan[key]);
           if (!tooLong && !localRule && !offer(plan[key]) && !calendarDate(plan[key]) &&
-              !(key!=="research" && /n8n/i.test(plan[key]) && !/n8n/i.test(goal+" "+product))) continue;
+              !(key!=="research" && unrequestedN8n(plan[key],goal,product,sharedBusinessType))) continue;
           constrained.push(key);
           plan[key]=({
             film:t("kenGoal.film"),
@@ -656,7 +656,7 @@ export function localObjectives(http,execute,skillRoot) {
         "Tiêu chí thử là giả định. Đối chiếu từng mẫu với quy định đã duyệt trước khi áp dụng.":
         "The test criteria are provisional. Check each example against the approved rules before applying them.";
       const unsupported=value=>offer(value) || (preview && exceedsPreview(value)) || ((distribution || roles.includes("draft")) && proposesOutreach(value));
-      const summary=reviewSummary(buyer?buyer.resolve(proposedSummary):proposedSummary,record.profile.locale==="vi",unsupported,goal,taskProfile,roles);
+      const summary=reviewSummary(buyer?buyer.resolve(proposedSummary):proposedSummary,record.profile.locale==="vi",unsupported,goal,taskProfile,roles,sharedBusinessType);
       if (ledgerOnly) summary.next=objective.answers[0].next;
       return save({...objective,status:"review",summary,finishedAt:Date.now()});
     } catch(error) {

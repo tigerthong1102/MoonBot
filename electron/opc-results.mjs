@@ -90,12 +90,17 @@ function changedWeekdayBoundary(answer, request) {
   return false;
 }
 
+export function unrequestedN8n(value,goal,product,businessType) {
+  return /n8n/i.test(value) && !/n8n/i.test(goal+" "+product) &&
+    /n8n/i.test(outsideBusinessLabel(value,businessType));
+}
+
 export function reviewAdvice({answer},vi,offer,goal,profile,outcome,ownerRequest=goal,location,{allowBudget=true,businessType}={}) {
   const sources=outcome?[]:[goal,profile.product,profile.audience];
   const unsupported=value=>offer(value) || changedWeekdayBoundary(value,ownerRequest) || unsupportedFigure(outsideBusinessLabel(outcome?value:outsideLocation(value,location),businessType),sources) || /(?:…|\.{3})\s*$/u.test(value);
   const commercialClaim=/(?:^|[^\p{L}])(?:offer(?:ing|ed|s)?|charg(?:e|es|ed|ing)|quot(?:e|es|ed|ing)|sell(?:s|ing)?|sold|pric(?:e|es|ed|ing)|revenue|profit|doanh thu|lợi nhuận|bán|báo giá|chào giá|thu phí|giá bán)(?!\p{L})/iu;
   const budgets=new Set(allowBudget && !outcome && ownerRequest && !commercialClaim.test(answer)?figures(ownerRequest):[]);
-  const summary=reviewNarrative({decision:answer},vi,unsupported,goal,profile,{checkedPercentages:true,budgets,ownerRequest});
+  const summary=reviewNarrative({decision:answer},vi,unsupported,goal,profile,{checkedPercentages:true,budgets,ownerRequest,businessType});
   if (summary.replaced) summary.decision=vi?
     "Ken đã ẩn câu trả lời vì chưa thể xác minh nội dung. Hãy bổ sung dữ kiện hoặc yêu cầu Ken so sánh các phương án bằng lời.":
     "Ken hid this answer because it could not be verified. Add supporting facts or ask for a qualitative comparison.";
@@ -109,13 +114,13 @@ function requestsRecords(value) {
     /\b(?:records?|receipts?|invoices?|ledgers?|documents?|files?|statements?|copies|copy|screenshots?|figures|it|them|these|those)\b|chứng từ|sổ sách|sổ (?:cái|gốc|quỹ)|hoá đơn|hóa đơn|biên lai|thu chi|bản sao|tài liệu|tệp|sao kê|số liệu|dữ liệu|hồ sơ|ảnh chụp|chúng|cho tôi/u.test(text);
 }
 
-export function reviewSummary(summary,vi,offer,goal,profile,roles) {
+export function reviewSummary(summary,vi,offer,goal,profile,roles,businessType) {
   const actions=salesActionsFor(roles,profile.quote);
   if (actions) return actions.resolve(summary,profile.locale??(vi?"vi":"en"));
-  return reviewNarrative(summary,vi,offer,goal,profile,{roles});
+  return reviewNarrative(summary,vi,offer,goal,profile,{roles,businessType});
 }
 
-export function reviewNarrative(summary,vi,offer,goal,{product,customer,name,locale},{checkedPercentages=false,budgets,ownerRequest,roles=[]}={}) {
+export function reviewNarrative(summary,vi,offer,goal,{product,customer,name,locale},{checkedPercentages=false,budgets,ownerRequest,businessType,roles=[]}={}) {
   const replaced=[];
   const t=specialistText(locale??(vi?"vi":"en"));
   const fallback={
@@ -135,7 +140,7 @@ export function reviewNarrative(summary,vi,offer,goal,{product,customer,name,loc
     const checked=budgets?.size?value.normalize("NFKC").replace(moneyPattern,
       token=>budgets.has(normalizeFigure(token))?" ":token):value;
     const amounts=checkedPercentages?checked.normalize("NFKC").replace(/(\p{Nd})[ \t]*%/gu,"$1"):checked;
-    if ((roles.includes("finance") && requestsRecords(value)) || mentionsCustomer || /verifiedQuote|needsRevision/i.test(value) || offer(value) || calendarDate(value) || (/n8n/i.test(value) && !/n8n/i.test(goal+" "+product)) ||
+    if ((roles.includes("finance") && requestsRecords(value)) || mentionsCustomer || /verifiedQuote|needsRevision/i.test(value) || offer(value) || calendarDate(value) || unrequestedN8n(value,goal,product,businessType) ||
         amounts.search(moneyPattern)>=0 || /[$€₫%]|\b(?:USD|EUR|VND)\b|\d\s*(?:triệu|đồng)/iu.test(amounts)) {
       replaced.push(key);
       summary[key]=fallback[key];

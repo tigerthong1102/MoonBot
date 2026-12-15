@@ -51,7 +51,6 @@ export interface ServedModel {
   model: string;
   /** Known only once decided; absent leaves the catalog's own figure. */
   window?: number;
-  /** Larger turns can grow to this size before history has to be compacted. */
   capacity?: number;
 }
 
@@ -99,7 +98,6 @@ const forgetLater = (forget: () => void) => { setTimeout(forget, RETRY_AFTER_MS)
  * model as it was for a minute, then tries again. */
 export function serveWithWindow(origin: string, model: string, fetchImpl: typeof fetch = fetch, memoryBytes?: number, requestTokens?: number): Promise<ServedModel> {
   if (isContextName(model)) return Promise.resolve({ model });
-  // Size the allocation for input plus output headroom. A later turn can request a larger window.
   const requested = requestTokens === undefined ? undefined
     : Math.min(MAX_WINDOW, Math.max(MIN_WINDOW, 2 ** Math.ceil(Math.log2(requestTokens * 1.5 + 8192))));
   const key = cacheKey(origin, model) + (requested ? "\n" + requested : "");

@@ -19,6 +19,10 @@ it("offers local inference only for the desktop product fleet and respects custo
   const existing = { ...map, custom: saved };
   addDesktopOllama(existing);
   expect(existing).toEqual({ ...fleet(), custom: saved });
+  const withEndpoint: InstanceConfigMap = { ...fleet(), custom: { ...saved, enabled: true } };
+  addDesktopOllama(withEndpoint);
+  expect(withEndpoint[DIRECT_OLLAMA]?.driver).toBe("openai-compat");
+  expect(withEndpoint.custom.config).toEqual(saved.config);
   addDesktopOllama(map);
   expect(map[DIRECT_OLLAMA].config).toMatchObject({ url: "http://127.0.0.1:11434/v1", key: "ollama" });
   map[DIRECT_OLLAMA] = saved;

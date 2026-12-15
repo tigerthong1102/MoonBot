@@ -7,8 +7,7 @@ export const DIRECT_OLLAMA = "desktopOllama";
 export function addDesktopOllama(map: InstanceConfigMap) {
   if (process.env.OMB_DESKTOP_PARENT !== "1" || Object.hasOwn(map, DIRECT_OLLAMA)) return;
   if (map.codex?.driver !== "codex" && map.grok?.driver !== "grokAgent") return;
-  // Respect an existing connection (including a disabled one).
-  if (Object.values(map).some(({ driver, config }) => driver === "openai-compat" &&
+  if (Object.values(map).some(({ driver, config, enabled }) => enabled === false && driver === "openai-compat" &&
       config && typeof config === "object" && "url" in config && typeof config.url === "string" &&
       /^http:\/\/(?:127\.0\.0\.1|localhost):11434(?:\/v1)?\/?$/.test(config.url))) return;
   map[DIRECT_OLLAMA] = {
@@ -17,8 +16,6 @@ export function addDesktopOllama(map: InstanceConfigMap) {
   };
 }
 
-// Keep the provider catalogs intact for saved selections. Offer new picks through
-// the native local driver, without CLI tool schemas or a subscription model check.
 export function desktopModelChoices<T extends SelectableInstance>(instances: T[], configs: InstanceConfigMap): T[] {
   const local = instances.find(row => row.instanceId === DIRECT_OLLAMA);
   const config = configs[DIRECT_OLLAMA]?.config;
@@ -39,6 +36,10 @@ export function desktopModelChoices<T extends SelectableInstance>(instances: T[]
     const chosen = options.some(o => o.id === row.models.default) ? row.models.default : options[0]?.id ?? "";
     return { ...row, models: { ...row.models, options, default: chosen } };
   });
+}
+
+export function plainDesktopReply(instance: { instanceId: string; driverKind: string }, message: string) {
+  return instance.instanceId === DIRECT_OLLAMA && instance.driverKind === "openai-compat" && requestsPlainReply(message);
 }
 
 export function requestsPlainReply(message: string) {

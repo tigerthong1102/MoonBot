@@ -28,6 +28,16 @@ beforeEach(() => {
   });
 });
 
+it("shows translated account actions on the phone", () => {
+  const { messages } = mobileCatalog("vi");
+  expect(messages.deviceLogin).toBe("Đăng ký hoặc đăng nhập");
+  expect(messages.accountSecurity).toBe("Bảo mật tài khoản");
+  for (const key of ["legacyCode", "devicePending", "deviceMatch", "browserOpen"]) {
+    expect(messages[key]).toBeTruthy();
+    expect(messages[key]).not.toBe(mobileCatalog("en").messages[key]);
+  }
+});
+
 it("keeps the polling secret out of browser links and requires device approval", async () => {
   const issuer = "https://account.example.test", secret = "a".repeat(64), code = "12AB34CD56";
   const email = "alice@example.test";

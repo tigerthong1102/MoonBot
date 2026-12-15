@@ -75,6 +75,7 @@ function discardObjective(state) {
   if (restore) {
     state.objective={...previous};
     delete state.objective.archivedAt;
+    state.objective=goalUsage(state).objective??state.objective;
   }
 }
 

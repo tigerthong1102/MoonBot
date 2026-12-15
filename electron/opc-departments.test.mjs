@@ -126,7 +126,11 @@ it.each(["blocked","stopped"])("restores a measured run after archiving a %s fol
   const accepted=(await store.run({...execute,revision:review.revision,action:"kenAccept",checkedFacts:true})).data;
   const measured=(await store.run({...execute,revision:accepted.revision,action:"kenMeasure",
     metric:"leads",target:3,actual:1,source:"private measurement",confirmMeasurement:true})).data;
-  const adapt={...plan,revision:measured.revision,followUp:measured.objective.id};
+  const prices={...execute,action:"kenCost",unit:"USD-cent",reviewMinutes:2,correctionMinutes:0,
+    hourlyRate:300,manualMinutesPerOutcome:1,startupBotAllocation:100,aiSubscriptionAllocation:0,infrastructure:0,tools:0};
+  const priced=(await store.run({...prices,revision:measured.revision})).data;
+  expect(priced.objective.costReview.estimate.perAccepted).toBe(110);
+  const adapt={...plan,revision:priced.revision,followUp:measured.objective.id};
   let interrupted;
   if (status==="stopped") {
     const entered=Promise.withResolvers(),reply=Promise.withResolvers();
@@ -147,11 +151,17 @@ it.each(["blocked","stopped"])("restores a measured run after archiving a %s fol
   expect(interrupted.previousGoals[0].id).toBe(measured.objective.id);
   expect((await store.run(adapt)).error).toBe("opc_changed");
   const restored=(await store.run({...plan,action:"kenDiscard",revision:interrupted.revision,objective:interrupted.objective.id})).data;
-  expect(restored.objective).toEqual(measured.objective);
+  expect(restored.objective).toEqual({...measured.objective,previousCostReview:priced.objective.costReview});
+  expect(restored.objective.costReview).toBeUndefined();
+  expect(restored.goalUsage.unknown).toBe(1);
+  expect((await store.run({action:"read",id:plan.id})).data.objective).toEqual(restored.objective);
+  const revised=(await store.run({...prices,revision:restored.revision})).data;
+  expect(revised.objective.costReview.estimate).toMatchObject({knownSubtotal:110,total:null,perAccepted:null});
+  expect(revised.objective.previousCostReview).toBeUndefined();
   expect(restored.previousGoals[0].id).toBe(interrupted.objective.id);
   expect(restored.previousGoals.some(run=>run.id===measured.objective.id)).toBe(false);
   expect(restored.previousGoals[0].calls).toMatchObject([{role:"ken",status:"unknown"}]);
-  const retry=(await store.run({...adapt,revision:restored.revision})).data;
+  const retry=(await store.run({...adapt,revision:revised.revision})).data;
   expect(retry.objective.status).toBe("proposed");
   expect(retry.objective.approvedAt).toBeUndefined();
   expect(retry.previousGoals[0].id).toBe(measured.objective.id);

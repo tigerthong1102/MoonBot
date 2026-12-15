@@ -549,3 +549,19 @@ it.each([
     expect(objective.initiative.maker.work).toBe(objective.initiative.review.final);
   }
 });
+
+it.each([
+  ["Could customers enter wrong sizes?", "review"],
+  ["If customers enter wrong sizes, can we catch it privately?", "review"],
+  ["Nếu khách ghi sai thì phát hiện thế nào?", "review"],
+  ["Liệu khách nhập sai không?", "review"],
+  ["Customers enter wrong sizes. Can we check?", "blocked"],
+  ["Do customers enter wrong sizes? Staff give wrong details.", "blocked"],
+  ["If customers enter wrong sizes, staff give wrong details.", "blocked"],
+  ["Is it time to fix this? Customers enter wrong sizes.", "blocked"],
+])("separates a hypothetical check from a separate unsupported assertion · %s",async(challenge,status)=>{
+  const {store,start,calls}=await setup(i=>i===0?{...proposal,challenge}:replies[i]);
+  const {objective}=(await store.run(start)).data;
+  expect(objective.status).toBe(status);
+  expect(calls).toHaveLength(status==="review"?3:1);
+});

@@ -108,7 +108,18 @@ function unsupportedAttribution(value,sources) {
   const en=/\b(?:customers?|clients?|users?|staff|employees?|suppliers?|buyers?)\s+(?:(?:may|might|can|often|keep|keeps|always|could|have|has)\s+)*(?:(?:giv\w+|enter\w*|send\w*|submit\w*|provid\w+|select\w*|choos\w+)\s+(?:the\s+)?)?(?:wrong|incorrect|inaccurate|false|mistak\w*|mis(?:read|report|enter|type|select)\w*|forget\w*|forgot|caus\w+|confus\w+)\b/iu;
   const normalize=s=>s.normalize("NFKC").toLowerCase().trim();
   const claim=normalize(value);
-  return (vi.test(claim) || en.test(claim)) && !sources.some(s=>typeof s==="string" && normalize(s)===claim);
+  if (sources.some(s=>typeof s==="string" && normalize(s)===claim)) return false;
+  return claim.split(/[.!。！;\n]|(?<=[?？])/u).some(sentence=>{
+    for (const pattern of [vi,en]) {
+      for (const hit of sentence.matchAll(new RegExp(pattern,"giu"))) {
+        const before=sentence.slice(0,hit.index).trimEnd();
+        if (/(?:^|\s)(?:if|unless|suppose|assuming|nếu|giả sử|giả định)$/u.test(before)) continue;
+        if (/[?？]$/u.test(sentence.trim()) && /(?:^|\s)(?:can|could|might|do|does|did|would|will|may|liệu|có phải)$/u.test(before)) continue;
+        return true;
+      }
+    }
+    return false;
+  });
 }
 
 export async function leadCompany({profile,readJob,ask,save,mentionsOffer}) {

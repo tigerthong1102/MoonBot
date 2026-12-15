@@ -267,9 +267,14 @@ class AndroidThreadNavigationTest {
     @Test
     fun `managed schedule displays the exact quote and sends consent only on confirmation`() {
         val empty = """{"schedules":[],"runs":[]}"""
+        val quoteCount = AtomicInteger()
         answerAction = { request ->
             when(request.path) {
-                "/api/ai-routines/quote" -> json("""{"model":"fixture-model","quoteId":"grant-quote","perRunMicros":12500,"totalMicros":12500,"nextAt":20000,"expires":90000}""")
+                "/api/ai-routines/quote" -> {
+                    val revision = quoteCount.incrementAndGet()
+                    val cost = 12500 * revision
+                    json("""{"model":"fixture-model","quoteId":"quote-$revision","perRunMicros":$cost,"totalMicros":$cost,"nextAt":20000,"expires":90000}""")
+                }
                 "/api/ai-routines/receipt" -> json("""{"schedule":null}""")
                 else -> json(empty)
             }
@@ -288,12 +293,13 @@ class AndroidThreadNavigationTest {
         assertTrue(requests.none {it.path=="/api/ai-routines/enable"})
         compose.onNodeWithText("Review schedule and cost").performScrollTo().performClick()
         compose.waitUntil(10000) { compose.onAllNodesWithText("Authorize schedule").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Maximum total: USD 0.025").assertExists()
         compose.onNodeWithText("Authorize schedule").performClick()
         compose.waitUntil(10000) { requests.any {it.path=="/api/ai-routines/enable"} }
         val saved=org.json.JSONObject(requests.single {it.path=="/api/ai-routines/enable"}.body.readUtf8())
         assertEquals("alice",saved.getString("account"))
         val quotes = requests.filter { it.path == "/api/ai-routines/quote" }
-        assertTrue(quotes.isNotEmpty())
+        assertEquals(2, quotes.size)
         quotes.forEach {
             val input = org.json.JSONObject(it.body.clone().readUtf8())
             assertEquals("alice", input.getString("account"))
@@ -301,9 +307,9 @@ class AndroidThreadNavigationTest {
             assertFalse(input.has("consent"))
         }
         assertEquals("schedule-managed-ai-account",saved.getString("consent"))
-        assertEquals(12500, saved.getInt("perRunMicros"))
-        assertEquals(12500, saved.getInt("totalMicros"))
-        assertEquals("grant-quote",saved.getString("quoteId"))
+        assertEquals(25000, saved.getInt("perRunMicros"))
+        assertEquals(25000, saved.getInt("totalMicros"))
+        assertEquals("quote-2",saved.getString("quoteId"))
         assertEquals(90000,saved.getInt("expires"))
     }
 

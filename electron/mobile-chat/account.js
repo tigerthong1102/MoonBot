@@ -25,12 +25,12 @@ function expire() {
   receipts.clear();
   main.remove();
   $("login").remove();
-  $("logout").hidden = true;
+  $("accountSecurity").hidden = $("logout").hidden = true;
   status("expired");
 }
 function controls() {
   if (ended) return;
-  for (const id of ["loginButton", "logout", "change", "threads", "refresh", "older", "otp", "save"])
+  for (const id of ["loginButton", "legacyCode", "browserOpen", "accountSecurity", "logout", "change", "threads", "refresh", "older", "otp", "save"])
     $(id).disabled = busy;
   $("email").readOnly = busy || !$("verify").hidden;
   $("loginButton").disabled = busy || (!$("verify").hidden && !$("save").checked);
@@ -58,6 +58,7 @@ async function run(work, silent = false) {
   } catch (err) {
     if (ended) return;
     if (err.message === "expired") return expire();
+    if (err.message === "deviceExpired") resetLogin();
     if (err.message === "removed") {
       sendError = undefined;
       drafts.clear();
@@ -137,35 +138,44 @@ async function read(threadId, before) {
   if (sendError) return status(sendError);
   status(data.threads.find((row) => row.id === data.id)?.busy ? "waiting" : data.messages.length ? "" : "empty");
 }
+$("browserOpen").onclick = () => run(async () => { await call("browser"); status(); });
+$("accountSecurity").onclick = () => run(async () => { await call("security"); status(); });
 $("login").onsubmit = (event) => {
   event.preventDefault();
   run(async () => {
     if ($("verify").hidden) {
-      await call("code", { email: $("email").value.trim() });
+      const legacy = event.submitter === $("legacyCode");
+      const result = await call(legacy ? "code" : "device", { email: $("email").value.trim() });
       $("verify").hidden = $("change").hidden = false;
-      $("otp").required = true;
+      $("legacyCode").hidden = true;
+      $("device").hidden = $("otp").required = legacy;
+      $("deviceCode").textContent = legacy ? "" : result.code;
+      $("otp").hidden = $("codeLabel").hidden = !legacy;
       $("loginButton").textContent = t("sign");
       status();
-      requestAnimationFrame(() => $("otp").focus());
+      requestAnimationFrame(() => $(legacy ? "otp" : "browserOpen").focus());
     } else {
       await call("login", { otp: $("otp").value.trim(), save: $("save").checked });
       $("otp").value = $("email").value = "";
       signed = true;
       $("login").hidden = true;
-      main.hidden = $("logout").hidden = false;
+      main.hidden = $("accountSecurity").hidden = $("logout").hidden = false;
       await read();
     }
   });
 };
-$("change").onclick = () => {
+$("change").onclick = resetLogin;
+function resetLogin() {
+  $("deviceCode").textContent = "";
   $("verify").hidden = $("change").hidden = true;
   $("otp").required = $("save").checked = false;
   $("otp").value = "";
-  $("loginButton").textContent = t("loginButton");
+  $("legacyCode").hidden = false;
+  $("loginButton").textContent = t("deviceLogin");
   status();
   controls();
   $("email").focus();
-};
+}
 $("compose").onsubmit = (event) => {
   event.preventDefault();
   if ($("send").disabled) return;
@@ -246,6 +256,7 @@ call("info").then(({ language, host, labels: catalog, skin, styles, maxMessageBy
   }
   $("prompt").placeholder = t("prompt");
   $("host").textContent = host;
+  $("loginButton").textContent = t("deviceLogin");
   $("login").hidden = false;
   controls();
   $("email").focus();

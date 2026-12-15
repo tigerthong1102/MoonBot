@@ -34,6 +34,82 @@ describe("StartupBot shared email account", () => {
     for (const [, options] of storage.fetch.mock.calls) expect(options).toMatchObject({ credentials: "include", redirect: "error" });
   });
 
+  it("binds browser approval to the expected email and only exposes the comparison code", async () => {
+    const { storage, account } = fixture();
+    const code = "123456ABCD", secret = "a".repeat(64);
+    storage.fetch.mockResolvedValueOnce(Response.json({ code, secret, extra: "forbidden" }))
+      .mockResolvedValueOnce(Response.json({ pending: true }, { status: 202 }))
+      .mockResolvedValueOnce(Response.json({ user, token: "private" }))
+      .mockResolvedValueOnce(Response.json({ user, session: { userId: user.id } }));
+    storage.cookies.get.mockResolvedValueOnce([]).mockResolvedValueOnce([]).mockResolvedValueOnce([]).mockResolvedValue([{}]);
+    expect(await account.device(email)).toEqual({ code });
+    expect(account.browserURL(code)).toBe(origin + "/account#code=" + code);
+    expect(account.browserURL()).toBe(origin + "/account");
+    expect(() => account.browserURL("https://attacker.test")).toThrow();
+    expect(await account.device("other@example.test", code)).toBe("invalid");
+    expect(await account.device(email, code)).toBe("pending");
+    expect(await account.device(email, code)).toBe("ok");
+    expect(await account.device(email, code)).toBe("invalid");
+    expect(storage.fetch.mock.calls[1][0]).toBe(origin + "/v1/device/poll");
+    expect(JSON.parse(storage.fetch.mock.calls[1][1].body)).toEqual({ code, secret });
+  });
+
+  it("retains a completed approval while session lookup is unavailable, without repolling", async () => {
+    const { storage, account } = fixture();
+    const code = "123456ABCD";
+    storage.cookies.get.mockResolvedValueOnce([]).mockResolvedValueOnce([]).mockResolvedValue([{}]);
+    storage.fetch.mockResolvedValueOnce(Response.json({ code, secret: "a".repeat(64) }))
+      .mockResolvedValueOnce(Response.json({ user, token: "private" }))
+      .mockResolvedValueOnce(new Response(null, { status: 503 }))
+      .mockRejectedValueOnce(Error("timeout"))
+      .mockResolvedValueOnce(Response.json({ user, session: { userId: user.id } }));
+    expect(await account.device(email)).toEqual({ code });
+    expect(await account.device(email, code)).toBe("unavailable");
+    expect(await account.device(email, code)).toBe("unavailable");
+    expect(await account.device(email, code)).toBe("ok");
+    expect(storage.fetch.mock.calls.filter(([url]) => url.endsWith("/poll"))).toHaveLength(1);
+    expect(storage.clearStorageData).not.toHaveBeenCalled();
+  });
+
+  it("uses one private retry key per grant and forgets expired approvals", async () => {
+    const { storage, account } = fixture();
+    const code = "123456ABCD", grant = { code, secret: "a".repeat(64) };
+    storage.fetch.mockResolvedValueOnce(Response.json(grant))
+      .mockRejectedValueOnce(Error("timeout"))
+      .mockResolvedValueOnce(new Response(null, { status: 410 }))
+      .mockResolvedValueOnce(Response.json(grant))
+      .mockResolvedValueOnce(new Response(null, { status: 202 }));
+    expect(await account.device(email)).toEqual({ code });
+    expect(await account.device(email, code)).toBe("unavailable");
+    expect(await account.device(email, code)).toBe("invalid");
+    expect(() => account.browserURL(code)).toThrow();
+    expect(await account.device(email)).toEqual({ code });
+    expect(await account.device(email, code)).toBe("pending");
+    const keys = storage.fetch.mock.calls.map(([, init]) => init.headers["Idempotency-Key"]);
+    expect(keys[1]).toMatch(/^[0-9a-f-]{36}$/);
+    expect(keys[2]).toEqual(keys[1]);
+    expect(keys[4]).not.toEqual(keys[1]);
+    expect(keys[0]).toBeUndefined();
+    expect(keys[3]).toBeUndefined();
+  });
+
+  it("still drops the issued cookie if a retry confirms the wrong account or no session", async () => {
+    for (const response of [new Response(null, { status:401 }), Response.json(null),
+      Response.json({ user: { ...user, email: "other@example.test" }, session: { userId: user.id } })]) {
+      const { storage, account } = fixture();
+      const code = "123456ABCD";
+      storage.cookies.get.mockResolvedValueOnce([]).mockResolvedValueOnce([]).mockResolvedValue([{}]);
+      storage.fetch.mockResolvedValueOnce(Response.json({ code, secret: "a".repeat(64) }))
+        .mockResolvedValueOnce(Response.json({ user }))
+        .mockResolvedValueOnce(new Response(null, { status: 503 }))
+        .mockResolvedValueOnce(response);
+      await account.device(email);
+      expect(await account.device(email, code)).toBe("unavailable");
+      expect(await account.device(email, code)).toBe("invalid");
+      expect(storage.clearStorageData).toHaveBeenCalledExactlyOnceWith({ storages: ["cookies"] });
+    }
+  });
+
   it("rejects a different account or unverified identity", async () => {
     for (const change of [{ email: "other@example.test" }, { emailVerified: false }, { id: "other" }]) {
       const { storage, account } = fixture();

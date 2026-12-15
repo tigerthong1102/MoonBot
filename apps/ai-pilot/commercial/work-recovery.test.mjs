@@ -165,3 +165,12 @@ test("an unsupported report language cannot be forwarded to the model", async (t
   await op("step", { step: saved.steps, continuation: saved.continuation, reportLanguage: "en" });
   assert.match(calls[1].body.messages[0].content, /Vietnamese management report/);
 });
+
+test("saved work with no per-task cap restores without inventing a zero dollar limit", async (t) => {
+  const { op, job } = fixture(t);
+  job.budget = null;
+  await op("step");
+  assert.equal((await op("recent")).jobs[0].budget, null);
+  const restored = await op("restore");
+  assert.equal((await op("step", { step: 1, continuation: restored.continuation })).steps, 2);
+});

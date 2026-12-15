@@ -13,6 +13,8 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import com.openmausbot.companion.R
+import com.openmausbot.companion.core.CompanionClient
 import com.openmausbot.companion.core.Connection
 import com.openmausbot.companion.core.MobileAuthError
 import com.openmausbot.companion.core.MobileAuthFailure
@@ -39,6 +41,54 @@ class MobileEmailLoginRestorationTest {
     }
 
     @After fun stop() = scene.session.disconnect()
+
+    private val grant = CompanionClient.MobileDevice("https://accounts.example.test", "012345ABCD", "a".repeat(64), true)
+
+    @Test fun rotationRetainsOnlyTheInMemoryApprovalAndResetDropsIt() {
+        val restoration = StateRestorationTester(compose)
+        var starts = 0
+        val connection = requireNotNull(Connection.parse("https://example.com"))
+        restoration.setContent {
+            CompositionLocalProvider(LocalCompanion provides scene.environment) {
+                CompanionTheme(darkTheme = false) {
+                    Box(Modifier.fillMaxSize()) {
+                        MobileChatEntry(connection, requestDevice = { starts++; grant }, dialog = inlineDialog)
+                    }
+                }
+            }
+        }
+        compose.onNodeWithText("Chat without a computer").performClick()
+        compose.onNodeWithText("Email").performTextInput("test@example.com")
+        compose.onNodeWithText("Sign up or sign in").performClick()
+        compose.onNodeWithText(grant.code).assertExists()
+        compose.onNodeWithText("Save chats to my account").performClick()
+        restoration.emulateSavedInstanceStateRestore()
+        compose.onNodeWithText(grant.code).assertExists()
+        compose.onNodeWithText("Save chats to my account").assertIsOff()
+        compose.onNodeWithText("Change email or resend").performClick()
+        restoration.emulateSavedInstanceStateRestore()
+        compose.onNodeWithText(grant.code).assertDoesNotExist()
+        compose.onNodeWithText("Sign up or sign in").assertIsEnabled()
+        assertEquals(1, starts)
+    }
+
+    @Test fun deviceFailureResetsOnlyTerminalAttempts() {
+        val model = MobileCodeRequestModel()
+        compose.runOnIdle {
+            model.startDevice("one", "a@example.test") { grant }
+            model.startDevice("two", "a@example.test") { grant }
+        }
+        compose.runOnIdle {
+            assertEquals(R.string.mobile_auth_unavailable, model.deviceFailure("one", IOException()))
+            assertEquals(R.string.mobile_auth_rate_limited, model.deviceFailure("one", MobileAuthError(429, MobileAuthFailure.RATE_LIMITED)))
+            assertEquals(grant, (model.state("one") as MobileCodeRequestState.Approval).device)
+            assertEquals(R.string.mobile_device_expired, model.deviceFailure("one", MobileAuthError(401, MobileAuthFailure.UNVERIFIED_CODE)))
+            assertEquals(MobileCodeRequestState.Idle, model.state("one"))
+            assertEquals(grant, (model.state("two") as MobileCodeRequestState.Approval).device)
+            model.reset("two")
+            assertEquals(MobileCodeRequestState.Idle, model.state("two"))
+        }
+    }
 
     @Test fun restoresEmailAndSentStepWithoutRestoringCodeOrConsent() {
         val restoration = StateRestorationTester(compose)

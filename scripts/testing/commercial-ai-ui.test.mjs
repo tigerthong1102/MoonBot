@@ -110,7 +110,10 @@ it("uses the last answer only for the same work item and clears it on reset", as
   await send(3);
   expect(turns[2].previous).toBe("");
 });
-it("coordinates six steps with a single task budget and clears plaintext on account change", async () => {
+it.each([
+  ["", null],
+  ["0.05", 50000],
+])("keeps the chosen budget %j across six steps and clears plaintext on account change", async (input, expected) => {
   const work = [];
   let period = "p1";
   await start(async (path, init) => {
@@ -146,13 +149,16 @@ it("coordinates six steps with a single task budget and clears plaintext on acco
   form.elements.model.value = items[0].models[0];
   form.elements.model.dispatchEvent(new Event("change"));
   form.elements.kind.value = "team";
+  expect(form.elements.budget.value).toBe("");
+  if (input) form.elements.budget.value = input;
   form.elements.text.value = "brief";
   form.dispatchEvent(new Event("submit", { cancelable: true }));
   await vi.waitFor(() => expect(document.querySelector("#workLog").textContent).toContain("private 5"));
   expect(work).toHaveLength(6);
   expect(work.every(job => job.model === items[0].models[0])).toBe(true);
   expect(new Set(work.map((w) => w.task)).size).toBe(1);
-  expect(work[5]).toMatchObject({ continuation: "next-4", period: "p1", budget: 50000 });
+  expect(work.map(job => job.budget)).toEqual(Array(6).fill(expected));
+  expect(work[5]).toMatchObject({ continuation: "next-4", period: "p1" });
   period = "p2";
   document.querySelector("#refresh").click();
   await vi.waitFor(() => expect(document.querySelector("#workLog").textContent).toBe(""));
@@ -438,6 +444,7 @@ it("keeps the requested email pinned until the customer chooses another and hand
     if (path === "/plans") return Response.json({ plans: items });
     if (path === "/account") return Response.json({ error: "signed_out" }, { status: 401 });
     sent.push([path, JSON.parse(init.body).email]);
+    if (path === "/device/start") return Response.json({ legacy: true });
     return path === "/login"
       ? Response.json({ error: "invalid_otp" }, { status: 400 })
       : Response.json({ ok: true });
@@ -464,9 +471,11 @@ it("keeps the requested email pinned until the customer chooses another and hand
   submit();
   await vi.waitFor(() => expect(otp.required).toBe(true));
   expect(sent).toEqual([
+    ["/device/start", "one@example.org"],
     ["/otp", "one@example.org"],
     ["/login", "one@example.org"],
     ["/otp", "one@example.org"],
+    ["/device/start", "two@example.org"],
     ["/otp", "two@example.org"],
   ]);
 });

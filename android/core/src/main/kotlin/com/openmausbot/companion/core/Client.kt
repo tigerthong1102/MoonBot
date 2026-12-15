@@ -955,6 +955,43 @@ class CompanionClient(
     }
 
     @Serializable
+    private class MobileIssuer(private val issuer: String) {
+        fun accountURL(): String {
+            require(issuer == "https://startupbot-accounts.startupbot-pilot-038904.workers.dev")
+            val url = URI(issuer)
+            require(url.scheme == "https" && !url.host.isNullOrEmpty() && url.userInfo == null &&
+                url.rawPath.isEmpty() && url.query == null && url.fragment == null)
+            return "$issuer/account"
+        }
+    }
+
+    @Serializable
+    class MobileDevice(private val issuer: String, val code: String, internal val secret: String, val desktopHandoff: Boolean) {
+        fun browserURL(): String {
+            require(code.matches(Regex("[A-F0-9]{10}")) && secret.matches(Regex("[a-f0-9]{64}")))
+            return MobileIssuer(issuer).accountURL() + "#code=" + code
+        }
+    }
+
+    suspend fun mobileSecurityURL(): String = send<MobileIssuer>(
+        mobileRequest("/mobile/device/issuer", jsonBody("client" to "companion")), mobileLoginClient(), MobileAuthStep.VERIFY_CODE,
+    ).accountURL()
+
+    suspend fun startMobileDevice(email: String): MobileDevice = send<MobileDevice>(
+        mobileRequest("/mobile/device/start", jsonBody("client" to "companion", "email" to email)), mobileLoginClient(), MobileAuthStep.VERIFY_CODE,
+    ).also { it.browserURL() }
+
+    suspend fun pollMobileDevice(device: MobileDevice, email: String, allowDrafts: Boolean): MobileLogin? {
+        device.browserURL()
+        val request = mobileRequest("/mobile/device/poll", jsonBody("client" to "companion", "email" to email,
+            "code" to device.code, "secret" to device.secret, "desktopDrafts" to if (allowDrafts) "allow" else "deny"))
+        val raw = perform(request, mobileLoginClient())
+        if (raw.code == 202) return null
+        if (raw.code != 200) throw MobileAuthStep.VERIFY_CODE.error(raw.code)
+        return CompanionJson.decodeFromString<MobileLogin>(raw.data.toString(Charsets.UTF_8))
+    }
+
+    @Serializable
     data class MobileCodeResponse(val desktopHandoff: Boolean)
 
     suspend fun requestMobileCode(email: String): MobileCodeResponse {

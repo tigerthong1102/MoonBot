@@ -17,6 +17,7 @@ async function start({ access = "verified", query = "?lang=en", profile } = {}) 
   vi.stubGlobal("fetch", async (path) => {
     calls.push(path);
     if (path === "/plans") return Response.json({ plans: items });
+    if (path === "/device/start") return Response.json({ legacy: true });
     if (path === "/otp") return Response.json({});
     if (path === "/login") return Response.json({ error: "invalid_otp" }, { status: 400 });
     if (path === "/account" && profile) return Response.json({
@@ -65,13 +66,13 @@ it("explains renewal, tax and email verification before a public purchase", asyn
   get("sign").elements.otp.value = "12345678";
   get("submit").click();
   await vi.waitFor(() => expect(get("loginStatus").textContent).toContain("expired"));
-  expect(calls).toEqual(["/account", "/plans", "/otp", "/login"]);
+  expect(calls).toEqual(["/account", "/plans", "/device/start", "/otp", "/login"]);
 });
 it("keeps invitation requirements and honors a Vietnamese override", async () => {
   await start({ access: "listed" });
   expect(get("login").textContent).toContain("invited");
   await start({ query: "?lang=vi" });
-  expect(get("submit").textContent).toBe("Nhận mã");
+  expect(get("submit").textContent).toBe("Tiếp tục");
   expect(get("offers").textContent).toContain("$19 / tháng");
 });
 it("keeps sandbox warnings even with an English preference", async () => {
@@ -226,7 +227,9 @@ it("keeps task limits, sharing and scheduling controls usable in English", async
   const comparison = get("compareSecond") !== null;
   expect(get("analysisHint") !== null).toBe(comparison);
   expect(kinds).toEqual(comparison ? ["chat", "team", "compare", "workbook", "sheet"] : ["chat", "team", "sheet"]);
-  expect(form.budget.value).toBe("0.05");
+  expect(form.budget.value).toBe("");
+  expect(form.budget.required).toBe(false);
+  expect(get("work").textContent).toContain("Leave blank to use your remaining plan allowance.");
   expect(form.saveProgress.checked).toBe(false);
   expect(get("work").textContent).toContain("24 hours");
   expect(get("draft").elements.text.placeholder).toContain("instructions");
@@ -253,7 +256,7 @@ it("shows a paid English chat response, the hold and the stop warning without re
   expect(get("workLog").textContent).toContain("You\nHelp me decide");
   expect(get("workLog").textContent).toContain("Assistant · openai/gpt-4.1-mini\nTwo options");
   expect(work).toHaveLength(1);
-  expect(work[0]).toMatchObject({ step: 0, kind: "chat", budget: 50000, saveProgress: false, stream: true });
+  expect(work[0]).toMatchObject({ step: 0, kind: "chat", budget: null, saveProgress: false, stream: true });
   expect(work[0]).not.toHaveProperty("reportLanguage");
   get("stopWork").click();
   await vi.waitFor(() => expect(get("workStatus").textContent).toContain("may still be charged"));
@@ -373,6 +376,7 @@ it.each(["en", "vi"])("keeps %s for both the first sign-in email and a resend", 
   await start({ query: "?lang=" + language });
   const messages = [];
   vi.stubGlobal("fetch", (path, init) => {
+    if (path === "/device/start") return Response.json({ legacy: true });
     messages.push([path, JSON.parse(init.body).language]);
     return Response.json({});
   });
@@ -425,4 +429,34 @@ it("explains what leaves the device and requires fresh approval when changing mo
   expect(get("memorySubmit").disabled).toBe(true);
   expect(work.shareSummary.checked).toBe(false);
   expect(work.approveMetrics.checked).toBe(false);
+});
+
+it.each(["en", "vi"])("guides the buyer through hosted approval in %s without sending an OTP", async (language) => {
+  await start({ query: "?lang=" + language });
+  const calls = [];
+  const issuer = "https://identity.example.org";
+  const email = "buyer@example.org", code = "ABCDEF1234";
+  vi.stubGlobal("fetch", async (path, init) => {
+    calls.push([path, JSON.parse(init.body)]);
+    if (path === "/device/start") return Response.json({ issuer, code });
+    return Response.json({ pending: true }, { status: 202 });
+  });
+  get("sign").elements.email.value = email;
+  get("submit").click();
+  await vi.waitFor(() => expect(get("approval").hidden).toBe(false));
+  expect(get("sign").elements.email.readOnly).toBe(true);
+  expect(get("approvalCode").textContent).toBe(code);
+  expect(get("approvalLink").href).toBe(issuer + "/account#code=" + code);
+  expect(get("submit").textContent).toBe(language === "en" ? "Sign in" : "Đăng nhập");
+  get("submit").click();
+  await vi.waitFor(() => expect(get("submit").disabled).toBe(false));
+  expect(get("loginStatus").textContent).toContain(language === "en" ? "10 minutes" : "10 phút");
+  expect(get("member").hidden).toBe(true);
+  expect(get("resend").hidden).toBe(true);
+  expect(calls).toEqual([["/device/start", { email }], ["/device/poll", { email, code }]]);
+  get("editEmail").click();
+  expect(get("approval").hidden).toBe(true);
+  expect(get("approvalCode").textContent).toBe("");
+  expect(get("approvalLink").hasAttribute("href")).toBe(false);
+  expect(get("sign").elements.email.readOnly).toBe(false);
 });

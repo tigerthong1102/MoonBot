@@ -19,12 +19,16 @@
 #opc [data-today]>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(10rem,100%),1fr));gap:.4rem}
 #opc [data-today] button{margin:0;max-width:100%;white-space:normal;line-height:1.3}
 #opc pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}
+#legacyCode,#loginButton{white-space:normal;height:auto;min-height:44px;max-width:100%}
 #posts pre{white-space:pre-wrap;overflow-wrap:anywhere}header #logout{margin-inline-start:auto}#status{overflow-wrap:anywhere}
 </style></head><body><header><b>StartupBot</b><button class="ui-button" hidden id="logout" data-t="logout"></button></header>
 <main><a id="startupRetry" href="/mobile"><!--mobile-retry-label--></a><form id="login" hidden>
 <label for="email" data-t="email"></label><input type="email" id="email" autocomplete="email" required maxlength="254">
 <div id="codeBox" hidden><label for="otp" data-t="otp"></label><input id="otp" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" autocomplete="one-time-code"></div>
-<button class="ui-button" id="loginButton" data-t="code"></button> <button class="ui-button" type="button" id="changeEmail" hidden data-t="change"></button></form>
+<div id="deviceApproval" hidden><p data-t="deviceMatch"></p><strong dir="ltr" id="deviceCode"></strong>
+<a class="ui-button" id="browserOpen" target="_blank" rel="noopener noreferrer" data-t="browserOpen"></a></div>
+<button class="ui-button ui-button-primary" id="loginButton" data-t="deviceLogin"></button>
+<button class="ui-button" id="legacyCode" type="submit" data-t="legacyCode"></button> <button class="ui-button" type="button" id="changeEmail" hidden data-t="change"></button></form>
 <details id="receiptPanel" hidden><summary data-t="receiptCheck"></summary><label data-t="receiptKey" for="receiptLookup"></label><input id="receiptLookup" type="password" autocomplete="off" maxlength="43"><button class="ui-button" id="receiptCheck" data-t="receiptCheck"></button><p role="status" id="receiptResult"></p></details>
 <section id="chat" hidden>
 <details id="opc" hidden><summary id="opcTitle"></summary><p role="status" id="opcStatus"></p><div id="opcContent"></div></details><details id="tools"><summary data-t="history"></summary><label class="sr" for="threads" data-t="history"></label><inbox-select id="threads"></inbox-select>
@@ -50,6 +54,7 @@
 <input required id="reminderTime" type="time"><span id="reminderZone"></span>
 <button type="submit" class="ui-button" data-t="addReminder"></button></form></details>
 <details id="usage"><summary data-t="usage"></summary><p id="usageReceipt" role="status"></p><p id="usageText"></p><div class="controls" id="usageReview"></div></details>
+<a class="ui-button" href="/mobile/account-security" target="_blank" rel="noopener noreferrer" data-t="accountSecurity"></a>
 <details id="sessions"><summary data-t="sessions"></summary><ul id="sessionList"></ul><button class="ui-button" id="logoutAll" data-t="logoutAll"></button></details>
 <details id="devices"><summary data-t="devices"></summary><p data-t="deviceNote"></p><ul id="deviceList"></ul></details>
 <button class="ui-button" type="button" id="useWallet" data-t="useWallet" hidden></button>

@@ -73,6 +73,9 @@ struct SettingsView: View {
             if session.isMobileAccount, let id = session.connection?.id {
                 if let drafts = session.localDrafts { LocalDraftPreference(store: drafts, revision: session.clientRevision).id(session.clientRevision) }
                 Section {
+                    if let gateway = MobileChatButton.connection, gateway.activeEndpoint?.url == session.connection?.activeEndpoint?.url {
+                        MobileSecurityButton(connection: gateway)
+                    }
                     NavigationLink { AccountUsageView(connectionID: id) } label: {
                         Label { Text("Balance and usage", tableName: "StartupBotMobile") } icon: { Image(systemName: "chart.bar") }
                     }

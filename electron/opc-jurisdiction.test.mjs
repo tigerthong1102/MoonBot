@@ -35,9 +35,9 @@ it("keeps the local record out of public requests and separates failed and stale
   const location=await companyLocation({place,lookup:true},http,signal);
   expect(http).toHaveBeenCalledTimes(2);
   expect(location.evidence[1].title).toBeUndefined();
-  expect(localBrief(location,true).sources).toHaveLength(1);
+  expect(localBrief(location,"vi").sources).toHaveLength(1);
   location.evidence[0].at-=86400001;
-  expect(localBrief(location,true).sources).toEqual([]);
+  expect(localBrief(location,"vi").sources).toEqual([]);
 });
 
 it("does not infer a US location or contact US sources for the Malaysia country code",async()=>{

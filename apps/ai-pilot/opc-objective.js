@@ -15,18 +15,18 @@ export function objectiveContract(id,profile) {
   return {...base,assignment,ready:readyFor(kind,profile),role:id==="research"?"research":base.role,
     model:"explicit-local",calls:1,tools:id==="finance"?["reconcileCash"]:id==="research"?["n8n-pricing"]:[]};
 }
-export function objectiveFields(id,profile) {
+export function objectiveFields(id,profile,t) {
   const contract=objectiveContract(id,profile);
   if (!contract.ready) throw Error("Missing input");
   const data={...allowedInputs(contract.kind,profile)};
   if (id==="finance") {
-    const report=reconcileCash(data.cash,profile.locale);
+    const report=reconcileCash(data.cash,profile.locale,t);
     if (!report.text) throw Error("Reconciliation required");
     delete data.cash;
     data.report=report.text;
     data.net=report.net;
     data.direction=report.costs.length?"out":"in";
-    data.entries=report.costs.length?report.costs:[{category:profile.locale==="vi"?"Thu":"Cash in",amount:report.income}];
+    data.entries=report.costs.length?report.costs:[{category:"in",amount:report.income}];
   }
   return data;
 }

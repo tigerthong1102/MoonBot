@@ -64,6 +64,22 @@ function retireObjective(state) {
   delete state.objective;
 }
 
+function discardObjective(state) {
+  const failed=state.objective;
+  const previous=state.previousGoals?.[0];
+  const restore=(failed?.status==="blocked" || failed?.status==="stopped") && failed.autoTeam && !failed.approvedAt &&
+    previous?.status==="accepted" && previous.measurements?.length && failed.replaces===previous.id &&
+    failed.goal===previous.goal && failed.model===previous.model &&
+    (previous.verifiedAt??previous.source)===state.profile.updatedAt && failed.source===state.profile.updatedAt;
+  if (restore) state.previousGoals.shift();
+  retireObjective(state);
+  if (restore) {
+    state.objective={...previous};
+    delete state.objective.archivedAt;
+    state.objective=goalUsage(state).objective??state.objective;
+  }
+}
+
 function prepare(state,kind,now,origin="manual") {
   const output = draft(kind,state.profile,now);
   const {role,version:roleVersion} = roleFor(kind);
@@ -171,7 +187,7 @@ export function companyStore(db, {localOnly = false} = {}) {
       state.location=location;
     } else if (action==="kenCommit") {
       if (!localOnly || objective===undefined) invalid();
-      if (objective===null) retireObjective(state);
+      if (objective===null) discardObjective(state);
       else {
         if (state.objective && objective.replaces===state.objective.id && objective.id!==state.objective.id) retireObjective(state);
         state.objective=objective;

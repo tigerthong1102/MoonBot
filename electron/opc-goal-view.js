@@ -133,6 +133,16 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice,sho
       }
     }
     for (const answer of previous.answers) {
+      if (answer.film && !answer.warnings?.length) {
+        const preview=node("div");
+        history.append(preview);
+        const show=()=>{
+          if (!history.open) return;
+          preview.append(filmPlayer(answer.film,t("kenGoal.play")));
+          history.removeEventListener("toggle",show);
+        };
+        history.addEventListener("toggle",show);
+      }
       line(names[answer.key],answer.deliverable,history);
       line(t("kenGoal.verified"),answer.exact,history);
     }

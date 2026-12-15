@@ -1,3 +1,4 @@
+import {specialistText} from "./opc-choices.mjs";
 import {references,validTitle,nation} from "./opc-place.js";
 import {Fault} from "../apps/ai-pilot/ledger.mjs";
 
@@ -40,13 +41,12 @@ export async function companyLocation(body,http,signal) {
   return {...values,evidence};
 }
 
-export function localBrief(location,vi) {
+export function localBrief(location,locale) {
   if (!location) return;
   const fresh=location.evidence.filter(row=>row.title && Date.now()-row.at<86400000 && row.at<=Date.now());
   const scope=nation(location.country);
-  const check=scope==="VN"?(vi?"Đối chiếu loại hình với thủ tục đăng ký tại địa phương và nơi hoạt động.":"Check the chosen form against registration procedures at both locations."):
-    scope==="US"?(vi?"Kiểm tra riêng hồ sơ thành lập tại bang, phân loại thuế và thủ tục tại thành phố hoạt động.":"Check state formation, tax classification and local operating requirements separately."):
-    (vi?"Xin nguồn chính thức tại nơi đăng ký và nơi hoạt động trước khi kết luận.":"Request official formation and operating sources before drawing conclusions.");
+  const check=specialistText(locale)(scope==="VN"?"kenGoal.experiment.formVN":
+    scope==="US"?"kenGoal.experiment.formUS":"kenGoal.experiment.formOther");
   return {formation:location.formation,country:location.country,state:location.state,city:location.city,form:location.form,operates:location.operates,
     sources:fresh.map(({title,excerpt})=>({title,excerpt})),check};
 }

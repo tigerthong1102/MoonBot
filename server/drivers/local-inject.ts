@@ -204,7 +204,7 @@ function readUnslothKey(env: Record<string, string | undefined>): string | null 
   }
 }
 
-function idsFromModelsPayload(payload: unknown, ownedBy?: string): string[] {
+export function idsFromModelsPayload(payload: unknown, ownedBy?: string): string[] {
   const records = Array.isArray(payload)
     ? payload
     : payload && typeof payload === "object" && Array.isArray((payload as { data?: unknown }).data)
@@ -231,6 +231,32 @@ function idsFromModelsPayload(payload: unknown, ownedBy?: string): string[] {
   });
 }
 
+async function rapidMlxKey(host: LocalHost, env: Record<string, string | undefined>, fetchImpl: typeof fetch, signal: AbortSignal, response: Response) {
+  if (response.status !== 401 || !env.RAPID_MLX_API_KEY) return undefined;
+  const healthResponse = await fetchImpl(`${anthropicBaseUrl(host)}/health`, { signal, redirect: "manual" });
+  if (!healthResponse.ok) return undefined;
+  const health: unknown = await healthResponse.json();
+  if (!health || typeof health !== "object" || Array.isArray(health)) return undefined;
+  const row = health as Record<string, unknown>;
+  if (typeof row.ready !== "boolean" || typeof row.model_loaded !== "boolean" ||
+      typeof row.engine_type !== "string" || !("model_lifecycle" in row)) return undefined;
+  return hostApiKey(host, env);
+}
+
+export async function directHostApiKey(host: LocalHost, env: Record<string, string | undefined>, fetchImpl: typeof fetch = fetch) {
+  if (host.id !== "rapid_mlx") return hostApiKey(host, env);
+  if (env.RAPID_MLX_API_KEY) {
+    try {
+      const signal = AbortSignal.timeout(1200);
+      const response = await fetchImpl(host.baseUrl + "/models", { signal, redirect: "manual" });
+      await response.body?.cancel();
+      const key = await rapidMlxKey(host, env, fetchImpl, signal, response);
+      if (key) return key;
+    } catch {}
+  }
+  return host.apiKey ?? "local";
+}
+
 async function timedJson(
   url: string,
   env: Record<string, string | undefined>,
@@ -247,17 +273,12 @@ async function timedJson(
       ...(rapidMlx ? { redirect: "manual" as const } : { headers: { Authorization: `Bearer ${hostApiKey(host, env)}` } }),
     });
     if (rapidMlx && response.status === 401 && env.RAPID_MLX_API_KEY) {
-      const healthResponse = await fetchImpl(`${anthropicBaseUrl(host)}/health`, { signal: controller.signal, redirect: "manual" });
-      if (!healthResponse.ok) return null;
-      const health: unknown = await healthResponse.json();
-      if (!health || typeof health !== "object" || Array.isArray(health)) return null;
-      const row = health as Record<string, unknown>;
-      if (typeof row.ready !== "boolean" || typeof row.model_loaded !== "boolean" ||
-          typeof row.engine_type !== "string" || !("model_lifecycle" in row)) return null;
+      const key = await rapidMlxKey(host, env, fetchImpl, controller.signal, response);
+      if (!key) return null;
       response = await fetchImpl(url, {
         signal: controller.signal,
         redirect: "manual",
-        headers: { Authorization: `Bearer ${env.RAPID_MLX_API_KEY}` },
+        headers: { Authorization: `Bearer ${key}` },
       });
     }
     if (!response.ok) return null;
@@ -348,7 +369,7 @@ function finiteContext(value: unknown): number | null {
 
 /** LM Studio 0.4 lists downloaded models at GET /api/v1/models; the chat id is `key`. */
 export function lmStudioV1Catalog(
-  payload: unknown,
+  payload: unknown, inventory?: Set<string>,
 ): { ids: string[]; loaded: Set<string>; windows: Map<string, number> } | null {
   if (!payload || typeof payload !== "object" || Array.isArray(payload)) return null;
   const models = (payload as { models?: unknown }).models;
@@ -359,7 +380,9 @@ export function lmStudioV1Catalog(
   for (const row of models) {
     if (!row || typeof row !== "object") continue;
     const item = row as { type?: unknown; key?: unknown; loaded_instances?: unknown; max_context_length?: unknown };
-    if (item.type !== "llm" || typeof item.key !== "string" || !MODEL_ID.test(item.key)) continue;
+    if (typeof item.key !== "string" || !MODEL_ID.test(item.key)) continue;
+    inventory?.add(item.key);
+    if (item.type !== "llm") continue;
     const instances = Array.isArray(item.loaded_instances) ? item.loaded_instances : [];
     let contextWindow: number | undefined;
     for (const instance of instances) {
@@ -381,13 +404,9 @@ export function lmStudioV1Catalog(
   return { ids, loaded, windows };
 }
 
-export async function probeLocalInjects(
-  env: Record<string, string | undefined> = process.env,
-  fetchImpl: typeof fetch = fetch,
-  platform: NodeJS.Platform = process.platform,
-): Promise<InjectedModel[]> {
+export function localHosts(platform: NodeJS.Platform = process.platform) {
   const seenHosts = new Set<string>();
-  const hosts = LOCAL_HOSTS.filter((host) => {
+  return LOCAL_HOSTS.filter((host) => {
     // Rapid-MLX runs only on a Mac, so nothing else asks port 8000 (a common port for other local servers).
     if (host.id === "rapid_mlx" && platform !== "darwin") return false;
     const key = host.baseUrl.replace(/\/$/, "");
@@ -395,6 +414,14 @@ export async function probeLocalInjects(
     seenHosts.add(key);
     return true;
   });
+}
+
+export async function probeLocalInjects(
+  env: Record<string, string | undefined> = process.env,
+  fetchImpl: typeof fetch = fetch,
+  platform: NodeJS.Platform = process.platform,
+): Promise<InjectedModel[]> {
+  const hosts = localHosts(platform);
   const found: InjectedModel[] = [];
   const pages = await Promise.all(
     hosts.map(async (host) => {

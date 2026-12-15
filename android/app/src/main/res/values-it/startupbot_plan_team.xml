@@ -1,0 +1,26 @@
+<resources>
+    <string name="team_title">Analisi di gruppo</string>
+    <string name="team_start">Avvia analisi di gruppo</string>
+    <string name="team_next">Passaggio successivo</string>
+    <string name="team_check">Controlla stato</string>
+    <string name="team_stop">Interrompi i passaggi successivi</string>
+    <string name="team_progress">Passaggi</string>
+    <string name="team_cost">Costo</string>
+    <string name="team_pending">In sospeso</string>
+    <string name="team_uncertain">Invio non confermato. Controlla i consumi prima di ricominciare.</string>
+    <string name="team_changed">Account o piano modificato. Aggiorna i consumi.</string>
+    <string name="team_chief">Strategia</string>
+    <string name="team_sales_desk">Vendite</string>
+    <string name="team_finance">Finanza</string>
+    <string name="team_growth">Marketing</string>
+    <string name="team_operations">Operazioni</string>
+    <string name="team_coordinator">Sintesi</string>
+    <string name="team_stopped">Interrotto</string>
+    <string name="team_clear">Cancella analisi</string>
+    <string name="team_completed">Completato</string>
+    <string name="team_wait">In corso…</string>
+    <string name="team_note">Cinque analisi e una sintesi. Avvia ogni passaggio manualmente.</string>
+    <string name="team_auto">Ken sceglie il team e i modelli</string>
+    <string name="team_auto_note">Approva ogni passaggio. Fino a sette passaggi.</string>
+    <string name="team_audit">Verifica indipendente</string>
+</resources>

@@ -5,32 +5,15 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { afterAll, beforeAll, expect, it } from "vitest";
+import { expect, it } from "vitest";
 import { itemKey } from "../electron/cloud-send-parts.mjs";
 import type { CloudSendOutcome } from "../electron/cloud-send.mjs";
 import { launchCloudSendFixture, type CloudSendFixture } from "../scripts/testing/cloud-send-fixture.ts";
-import { startBrokerFake, type BrokerFake } from "./testing/broker-fake.ts";
+import { startBrokerFake } from "./testing/broker-fake.ts";
 import { hostTimeout } from "./testing/host-timeout.ts";
-
-const TOKEN = `ops_fake-kinds-${randomBytes(8).toString("hex")}`;
-const HOME_MODEL_KEY = `sk-fake-home-${randomBytes(8).toString("hex")}`;
-let broker: BrokerFake;
-let fx: CloudSendFixture;
-let replyFile = "";
-
-beforeAll(async () => {
-  broker = await startBrokerFake();
-  fx = await launchCloudSendFixture({ onePasswordToken: TOKEN, broker, desktopEngine: `process.env.FAKE_CLAUDE_REPLY_FILE = process.env.HOME + "/long-reply.txt";` });
-  replyFile = join(fx.root, "desktop", "long-reply.txt");
-}, hostTimeout(90_000));
-afterAll(async () => {
-  await fx?.close();
-  await broker?.close();
-});
 
 type Side = CloudSendFixture["local"];
 type Row = { id: string; parentId?: string | null; kind: string; role: string; text?: string; at: number; sender?: { id?: string } };
-const dataDir = (side: "desktop" | "cloud") => join(fx.root, side, ".openmausbot");
 async function rows(side: Side, threadId: string): Promise<Row[]> {
   const out: Row[] = [];
   for (let before: string | null = null, more = true; more;) {
@@ -45,26 +28,24 @@ const idle = async (side: Side) => (await side("GET", "/api/bots")).body.bots.ev
 async function turn(side: Side, bot: { id: string }, threadId: string, text: string) {
   const before = (await rows(side, threadId)).length;
   expect((await side("POST", `/api/bots/${bot.id}/messages`, { text, threadId })).status).toBe(202);
-  await expect.poll(async () => await idle(side) && (await rows(side, threadId)).length >= before + 2, { timeout: 60_000, interval: 100 }).toBe(true);
+  await expect.poll(async () => await idle(side) && (await rows(side, threadId)).length >= before + 2, { timeout: hostTimeout(60_000), interval: 100 }).toBe(true);
 }
 const botOn = async (side: Side, id: string) => ((await side("GET", "/api/bots")).body.bots as Array<Record<string, any>>).find((bot) => bot.id === id)!;
 const memoryText = async (side: Side, botId: string, path: string) => (await side("GET", `/api/bots/${botId}/memory/file?path=${encodeURIComponent(path)}`)).body.text as string;
 const entries = (text: string) => text.split("\n").filter((line) => line.startsWith("- "));
 
-let nova: { id: string; threadId: string };
-let old: { id: string; threadId: string };
-let plan: { threadId: string };
-let room: { id: string; threadId: string };
-let project = "";
-let routineId = "", callId = "", webhookId = "", appEventId = "";
-let webhookHere: { endpointId: string; secret: string };
-let finishedRun = "";
-let longRow = "";
-let first: CloudSendOutcome;
+it("moves automations, files, memory, fields and skills and verifies an unchanged second move", async ({ onTestFinished }) => {
+  const TOKEN = `ops_fake-kinds-${randomBytes(8).toString("hex")}`;
+  const HOME_MODEL_KEY = `sk-fake-home-${randomBytes(8).toString("hex")}`;
+  const broker = await startBrokerFake();
+  onTestFinished(() => broker.close());
+  const fx = await launchCloudSendFixture({ onePasswordToken: TOKEN, broker, desktopEngine: `process.env.FAKE_CLAUDE_REPLY_FILE = process.env.HOME + "/long-reply.txt";` });
+  onTestFinished(() => fx.close());
+  const replyFile = join(fx.root, "desktop", "long-reply.txt");
+  const dataDir = (side: "desktop" | "cloud") => join(fx.root, side, ".openmausbot");
 
-it("a move carries the automations, files, memory, fields and skills, and its check finds all of it there", async () => {
   const { local, onCloud } = fx;
-  nova = (await local("POST", "/api/bots", { name: "Nova", modelSelection: { instanceId: "claude", model: "claude-sonnet-5" } })).body.bot;
+  const nova: { id: string; threadId: string } = (await local("POST", "/api/bots", { name: "Nova", modelSelection: { instanceId: "claude", model: "claude-sonnet-5" } })).body.bot;
   expect((await local("PATCH", `/api/bots/${nova.id}`, { soul: "You are Nova.", section: "Ops" })).status).toBe(200);
   await turn(local, nova, nova.threadId, "Hello Nova.");
   // Nova reached My Cloud once before, with an older app's Send: from then on each side keeps its own memory.
@@ -90,22 +71,22 @@ it("a move carries the automations, files, memory, fields and skills, and its ch
   expect((await onCloud("POST", "/api/team-memory?section=Ops", { kind: "person", name: "Dana", detail: "Acme's contact." })).status).toBeLessThan(300);
 
   // The bot fields Send everything left out, and a bot archived here.
-  project = (await local("POST", `/api/bots/${nova.id}/projects`, { name: "Launch", emoji: "🚀" })).body.project.id;
+  const project: string = (await local("POST", `/api/bots/${nova.id}/projects`, { name: "Launch", emoji: "🚀" })).body.project.id;
   expect((await local("PATCH", `/api/bots/${nova.id}`, { pinned: true, chiefOfStaff: true, fallback: [{ instanceId: "claude", model: "claude-haiku-5" }] })).status).toBe(200);
-  old = (await local("POST", "/api/bots", { name: "Old" })).body.bot;
+  const old: { id: string; threadId: string } = (await local("POST", "/api/bots", { name: "Old" })).body.bot;
   expect((await local("PATCH", `/api/bots/${old.id}`, { soul: "Retired.", hidden: true })).status).toBe(200);
 
   // A conversation with its own project, model, approval and snooze; a room conversation with its own time limit.
-  plan = (await local("POST", `/api/bots/${nova.id}/tasks`, { title: "Plan", projectId: project })).body.task;
+  const plan: { threadId: string } = (await local("POST", `/api/bots/${nova.id}/tasks`, { title: "Plan", projectId: project })).body.task;
   await turn(local, nova, plan.threadId, "Plan the launch.");
   const snooze = Date.now() + 86_400_000;
   expect((await local("PATCH", `/api/bots/${nova.id}/tasks/${plan.threadId}`, { snoozedUntil: snooze, approvalMode: "edits", modelSelection: { instanceId: "claude", model: "claude-opus-5" } })).status).toBe(200);
-  room = (await local("POST", "/api/groups", { name: "Standup", memberIds: [nova.id], setup: { bulletin: "Daily.", defaultResponder: { kind: "mentions" } } })).body.group;
+  const room: { id: string; threadId: string } = (await local("POST", "/api/groups", { name: "Standup", memberIds: [nova.id], setup: { bulletin: "Daily.", defaultResponder: { kind: "mentions" } } })).body.group;
   expect((await local("POST", `/api/groups/${room.id}/messages`, { text: "Notes for the standup.", threadId: room.threadId })).status).toBeLessThan(300);
   expect((await local("PATCH", `/api/groups/${room.id}/tasks/${room.threadId}`, { turnTimeoutMinutes: 45 })).status).toBe(200);
 
   // A reply over 1 MB.
-  longRow = `${"Report line. ".repeat(100_000)}End.`;
+  const longRow = `${"Report line. ".repeat(100_000)}End.`;
   writeFileSync(replyFile, longRow);
   await turn(local, nova, nova.threadId, "Write the long report.");
   rmSync(replyFile);
@@ -141,25 +122,25 @@ it("a move carries the automations, files, memory, fields and skills, and its ch
   // Automations: a routine naming this computer's folder with a finished run, a scheduled call, a webhook and an app event.
   const routine = (await local("POST", "/api/routines", { name: "Morning report", prompt: `Read ${dataDir("desktop")}/workspaces/${nova.id}/notes.md and report.`,
     botId: nova.id, schedule: { type: "daily", time: "09:00", weekdays: [1, 2, 3, 4, 5] }, durationMinutes: 15 })).body;
-  routineId = (routine.routine ?? routine).id;
+  const routineId: string = (routine.routine ?? routine).id;
   expect((await local("POST", `/api/routines/${routineId}/run`)).status).toBeLessThan(300);
   await expect.poll(async () => ((await local("GET", "/api/routines")).body.runs as Array<{ routineId: string; status: string; id: string }>)
-    .find((run) => run.routineId === routineId && run.status === "completed")?.id ?? "", { timeout: 60_000, interval: 250 }).not.toBe("");
-  finishedRun = ((await local("GET", "/api/routines")).body.runs as Array<{ routineId: string; status: string; id: string }>).find((run) => run.routineId === routineId && run.status === "completed")!.id;
-  await expect.poll(() => idle(local), { timeout: 30_000, interval: 100 }).toBe(true);
-  callId = (await local("POST", "/api/calendar-calls", { name: "Weekly sync", botIds: [nova.id], schedule: { type: "daily", time: "10:00", weekdays: [1] } })).body.call.id;
+    .find((run) => run.routineId === routineId && run.status === "completed")?.id ?? "", { timeout: hostTimeout(60_000), interval: 250 }).not.toBe("");
+  const finishedRun: string = ((await local("GET", "/api/routines")).body.runs as Array<{ routineId: string; status: string; id: string }>).find((run) => run.routineId === routineId && run.status === "completed")!.id;
+  await expect.poll(() => idle(local), { timeout: hostTimeout(30_000), interval: 100 }).toBe(true);
+  const callId: string = (await local("POST", "/api/calendar-calls", { name: "Weekly sync", botIds: [nova.id], schedule: { type: "daily", time: "10:00", weekdays: [1] } })).body.call.id;
   const webhook = (await local("POST", "/api/webhooks", { name: "Orders", prompt: "File the order.", botId: nova.id })).body;
-  webhookId = webhook.webhook.id;
-  webhookHere = { endpointId: webhook.webhook.endpointId, secret: webhook.credential.secret };
+  const webhookId: string = webhook.webhook.id;
+  const webhookHere: { endpointId: string; secret: string } = { endpointId: webhook.webhook.endpointId, secret: webhook.credential.secret };
   broker.account(fx.desktopInstallation!.userId, "gmail");
   const trigger = await local("POST", "/api/app-triggers", { botId: nova.id, name: "Invoices", prompt: "File the invoice.", app: "gmail", event: "GMAIL_NEW_GMAIL_MESSAGE" });
   expect(trigger.status, JSON.stringify(trigger.body)).toBeLessThan(300);
-  appEventId = trigger.body.trigger.id;
+  const appEventId: string = trigger.body.trigger.id;
 
   // A model on the home network, which stays here.
   expect((await local("PATCH", "/api/config", { openaiCompat: { key: HOME_MODEL_KEY, url: "http://192.168.1.20:11434/v1", model: "llama" } })).status).toBe(200);
 
-  first = await fx.move();
+  const first: CloudSendOutcome = await fx.move();
   expect(first.result.failed, JSON.stringify(first.result.failed)).toEqual([]);
   const triggersThere = async () => (await onCloud("GET", "/api/app-triggers")).body.triggers as Array<{ id: string; enabled: boolean }>;
   expect(await triggersThere(), "an app event goes only when this computer lets go of it").toEqual([]);
@@ -239,9 +220,7 @@ it("a move carries the automations, files, memory, fields and skills, and its ch
   const connections = (await onCloud("GET", "/api/cloud-connections")).body.connections as Array<{ id: string }>;
   expect(connections.map((entry) => entry.id)).not.toContain("key:openaiCompat");
   for (const where of [...fx.answers, fx.logs()]) expect(where).not.toContain(HOME_MODEL_KEY);
-}, hostTimeout(600_000));
 
-it("a move run again changes nothing on My Cloud, and its check still finds everything there", async () => {
   const manifest = async () => (await fx.onCloud("GET", "/api/cloud-send/manifest")).body;
   const before = await manifest();
   const again = await fx.move({ final: true });
@@ -249,4 +228,4 @@ it("a move run again changes nothing on My Cloud, and its check still finds ever
     files: { sent: 0, kept: 0 }, conversationSettings: 0, chats: { conversations: 0, messages: 0, left: 0 } });
   expect(await manifest()).toEqual(before);
   expect((await fx.check()).ok).toBe(true);
-}, hostTimeout(300_000));
+}, hostTimeout(900_000));

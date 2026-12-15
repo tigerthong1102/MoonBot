@@ -7,6 +7,7 @@ import { expect, it } from "vitest";
 
 import { launchVerificationServer, runControlOmb, verificationServerArgs, verificationServerEnvironment } from "../scripts/control-omb.ts";
 import { waitForExit } from "./testing/cleanup.ts";
+import { waitForFixtureServer } from "./testing/fixture-health.ts";
 import { hostTimeout } from "./testing/host-timeout.ts";
 
 it("keeps an ACP partial reply in the transcript across graceful shutdown and restart", async () => {
@@ -14,25 +15,32 @@ it("keeps an ACP partial reply in the transcript across graceful shutdown and re
   const { dataDir, url, logPath } = fixture.info;
   const port = Number(new URL(url).port);
   let server = fixture.child;
+  let stopReceived = false;
   const start = async () => {
+    stopReceived = false;
     const env = verificationServerEnvironment({}, dataDir, port);
     const log = openSync(logPath, "a", 0o600);
     // Windows child.kill("SIGTERM") terminates immediately without running Node's signal handlers.
-    const bootstrap = `process.on('message', message => { if (message === 'stop') process.emit('SIGTERM'); });
+    const bootstrap = `process.on('message', message => { if (message === 'stop') { process.send('stopping'); process.emit('SIGTERM'); } });
       await import(${JSON.stringify(new URL("./index.ts", import.meta.url).href)});`;
     server = spawn(process.execPath, [...verificationServerArgs(env).slice(0, -1), "--input-type=module", "-e", bootstrap], {
       cwd: fileURLToPath(new URL("..", import.meta.url)), env, stdio: ["ignore", log, log, "ipc"],
     });
     closeSync(log);
-    await expect.poll(async () => {
-      try { return (await fetch(`${url}/api/health`)).ok; } catch { return false; }
-    }, { timeout: 30_000 }).toBe(true);
+    server.on("message", message => { if (message === "stopping") stopReceived = true; });
+    await waitForFixtureServer(server, url, 30_000, () => "ACP restart");
   };
   const stop = async () => {
     if (server.connected) {
       server.send("stop");
-      // A loaded Windows runner can take longer than ten seconds to finish a graceful shutdown.
-      await waitForExit(server, { graceMs: hostTimeout(10_000) });
+      try {
+        if (server !== fixture.child) {
+          await expect.poll(() => stopReceived || server.exitCode !== null || server.signalCode !== null,
+            { timeout: hostTimeout(10_000), interval: 50 }).toBe(true);
+        }
+      } finally {
+        await waitForExit(server, { graceMs: hostTimeout(10_000) });
+      }
     } else {
       await waitForExit(server, { signal: "SIGTERM" });
     }
@@ -57,7 +65,8 @@ it("keeps an ACP partial reply in the transcript across graceful shutdown and re
     }, { timeout: 15_000 }).toBe(true);
 
     await stop();
-    expect(server.exitCode).toBe(0);
+    expect(server.exitCode, `shutdown acknowledged=${stopReceived}, signal=${server.signalCode}, killed=${server.killed}`).toBe(0);
+    expect(stopReceived).toBe(true);
     const db = new DatabaseSync(join(dataDir, "messages.db"), { readOnly: true });
     try {
       expect(db.prepare("SELECT text FROM messages WHERE thread_id = ? AND role = 'bot' AND kind = 'text' AND text = ?")
@@ -68,7 +77,6 @@ it("keeps an ACP partial reply in the transcript across graceful shutdown and re
     const transcript = await cli("messages", "--bot", bot.id, "--task", bot.activeTaskId, "--limit", "20");
     expect(JSON.stringify(transcript)).toContain("half an answer, then silence");
   } finally {
-    await stop();
-    await fixture.close();
+    try { await stop(); } finally { await fixture.close(); }
   }
 }, hostTimeout(90_000));

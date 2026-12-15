@@ -2,21 +2,16 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'; frame-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-src 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>StartupBot</title>
 <link rel="stylesheet" href="opc.css">
-<script type="module" src="opc-renderer.js"></script>
+<script type="module" src="../dist-electron/opc-renderer.js"></script>
 </head>
 <body>
 <main>
 <header><strong>StartupBot</strong><span id="location"></span></header>
 <p role="alert" id="loadError"></p>
-<section id="choice" hidden>
-  <h1 id="heading"></h1><p id="prompt"></p>
-  <button class="ui-button" lang="en" type="button">English</button>
-  <button class="ui-button" lang="vi" type="button">Tiếng Việt</button>
-</section>
 <details id="opc" hidden><summary id="opcTitle"></summary><p role="status" id="opcStatus"></p><div id="opcContent"></div></details>
 </main>
 </body>

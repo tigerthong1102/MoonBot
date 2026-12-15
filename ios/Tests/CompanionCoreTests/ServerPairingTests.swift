@@ -72,6 +72,50 @@ final class ServerPairingTests: XCTestCase {
         session = URLSession(configuration: configuration)
     }
 
+    func testDeviceLoginUsesOnlyThePublicCodeInTheBrowser() async throws {
+        let client = CompanionClient(connection: try XCTUnwrap(Connection.parse("https://mobile.example.invalid")), token: nil, session: session)
+        let email = "user@example.invalid"
+        let secret = String(repeating: "b", count: 64)
+        let trusted = "https://startupbot-accounts.startupbot-pilot-038904.workers.dev"
+        ServerRequestStub.reset { request in
+            XCTAssertEqual(request.url?.path, "/mobile/device/issuer")
+            XCTAssertEqual(ServerRequestStub.body(of: request)?["client"] as? String, "companion")
+            return (200, Data(#"{"issuer":"\#(trusted)"}"#.utf8))
+        }
+        let securityURL = try await client.mobileSecurityURL()
+        XCTAssertEqual(securityURL.absoluteString, trusted + "/account")
+        for issuer in ["http://example.com", "https://evil@test.invalid", "https://example.com/login", "https://startupbot-accounts.startupbot-pilot-038904.workers.dev.example.org", "https://startupbot-accounts.startupbot-pilot-038904.workers.dev"] {
+            ServerRequestStub.reset { request in
+                XCTAssertEqual(request.url?.path, "/mobile/device/start")
+                XCTAssertEqual(ServerRequestStub.body(of: request)?["client"] as? String, "companion")
+                let data = #"{"issuer":"\#(issuer)","code":"12AB34CD56","secret":"\#(secret)","desktopHandoff":false}"#
+                return (200, Data(data.utf8))
+            }
+            if issuer != "https://startupbot-accounts.startupbot-pilot-038904.workers.dev" {
+                let invalid = try? await client.startMobileDevice(email: email)
+                XCTAssertNil(invalid)
+                continue
+            }
+            let device = try await client.startMobileDevice(email: email)
+            XCTAssertEqual(try device.browserURL().absoluteString, issuer + "/account#code=12AB34CD56")
+            ServerRequestStub.reset { request in
+                XCTAssertEqual(request.url?.path, "/mobile/device/poll")
+                return (202, Data("{}".utf8))
+            }
+            let result = try await client.pollMobileDevice(device, email: email, allowDrafts: false)
+            XCTAssertNil(result)
+            for (status, terminal) in [(401, true), (410, true), (429, false), (503, false)] {
+                ServerRequestStub.reset { _ in (status, Data("{}".utf8)) }
+                do {
+                    _ = try await client.pollMobileDevice(device, email: email, allowDrafts: false)
+                    XCTFail("Expected device approval to fail")
+                } catch let error as MobileAuthError {
+                    XCTAssertEqual(error.invalidatesDeviceApproval, terminal)
+                }
+            }
+        }
+    }
+
     func testMobileSignInExplainsGatewayErrorsWithoutEchoingResponseBodies() async throws {
         let connection = try XCTUnwrap(Connection.parse("https://mobile.example.invalid"))
         let client = CompanionClient(connection: connection, token: nil, session: session)

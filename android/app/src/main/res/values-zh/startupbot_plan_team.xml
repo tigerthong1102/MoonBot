@@ -1,0 +1,26 @@
+<resources>
+    <string name="team_title">团队分析</string>
+    <string name="team_start">开始团队分析</string>
+    <string name="team_next">下一步</string>
+    <string name="team_check">查看状态</string>
+    <string name="team_stop">停止后续步骤</string>
+    <string name="team_progress">步骤</string>
+    <string name="team_cost">费用</string>
+    <string name="team_pending">待结算</string>
+    <string name="team_uncertain">尚未确认送达。重新开始前请检查用量。</string>
+    <string name="team_changed">账号或套餐已更改。请刷新用量。</string>
+    <string name="team_chief">战略</string>
+    <string name="team_sales_desk">销售</string>
+    <string name="team_finance">财务</string>
+    <string name="team_growth">营销</string>
+    <string name="team_operations">运营</string>
+    <string name="team_coordinator">总结</string>
+    <string name="team_stopped">已停止</string>
+    <string name="team_clear">清除分析</string>
+    <string name="team_completed">已完成</string>
+    <string name="team_wait">处理中…</string>
+    <string name="team_note">五项分析和一份总结。请手动开始每一步。</string>
+    <string name="team_auto">让 Ken 选择团队和模型</string>
+    <string name="team_auto_note">逐步确认，最多七步。</string>
+    <string name="team_audit">独立核查</string>
+</resources>

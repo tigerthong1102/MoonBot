@@ -159,8 +159,7 @@
     <string name="ui_onboardingcopy_unpaired_home_hint">En tu ordenador → StartupBot → Ajustes → Teléfono</string>
     <string name="ui_onboardingcopy_unpaired_home_title">Conéctate cuando quieras</string>
     <string name="ui_onboardingcopy_welcome_connect">Conectar mi ordenador</string>
-    <string name="ui_onboardingcopy_welcome_subtitle">Abre chats, aprueba acciones y envía tareas desde el móvil.</string>
-    <string name="ui_onboardingcopy_welcome_title">Te damos la bienvenida a StartupBot</string>
+    <string name="ui_onboardingcopy_welcome_subtitle">Crea tu equipo de IA</string>
     <string name="ui_one_time">Una vez</string>
     <string name="ui_open">Abrir</string>
     <string name="ui_open_desktop">Desktop abierto</string>
@@ -317,6 +316,8 @@
     <string name="ui_view_diff">Ver cambios</string>
     <string name="ui_voice">Voz</string>
     <string name="ui_voice_engine">Motor de voz</string>
+    <string name="ui_attention_working">Trabajando</string>
+    <string name="ui_attention_queued">En cola</string>
     <string name="ui_waiting_on_you">Esperando por ti</string>
     <string name="ui_watch_s_computer">Ver el ordenador de %1$s</string>
     <string name="ui_webhook_task">Tarea de webhook</string>
@@ -414,7 +415,7 @@
     <string name="ai_schedule_runs">Máximo de ejecuciones (1–30)</string>
     <string name="ai_schedule_recovered">Una solicitud anterior ya salvó el horario. Revisa la lista.</string>
     <string name="ai_schedule_review">Revisar programación y coste</string>
-    <string name="ai_schedule_consent">¿Permitir que StartupBot envíe esta instrucción al proveedor externo de IA y cobre el importe de tu cartera según el horario, incluso si tu teléfono no tiene conexión? Puedes detener futuras ejecuciones aquí. Cerrar sesión o revocar una sesión detiene las programaciones activas.</string>
+    <string name="ai_schedule_consent">¿Permitir que StartupBot envíe esta instrucción al proveedor externo de IA y cobre el importe de tu cartera según el horario, incluso si tu teléfono no tiene conexión? Puedes detener futuras ejecuciones aquí. Las ejecuciones y los cobros continúan tras cerrar sesión hasta que detengas la programación o se alcancen los límites aprobados.</string>
     <string name="ai_schedule_count">Máximo de ejecuciones: %1$d</string>
     <string name="ai_schedule_per">Máximo por ejecución: %1$s</string>
     <string name="ai_schedule_total">Máximo total: %1$s</string>
@@ -509,6 +510,13 @@
     <string name="usage_close">Cerrar</string>
     <string name="usage_prior">Las reservas anteriores de OpenRouter todavía están pendentes (hasta hoy, UTC)</string>
     <string name="usage_missing">Datos inaccesibles</string>
+    <string name="mobile_legacy_code">Código por correo solo para cuentas sin contraseña</string>
+    <string name="mobile_device_login">Registrarse o iniciar sesión</string>
+    <string name="mobile_device_open">Abrir en el navegador</string>
+    <string name="mobile_device_match">Introduce este código en el navegador y vuelve aquí para iniciar sesión.</string>
+    <string name="mobile_device_expired">Este código de dispositivo ya no es válido. Vuelve a iniciar sesión desde el principio.</string>
+    <string name="mobile_device_pending">Esperando la aprobación en el navegador.</string>
+    <string name="mobile_account_security">Seguridad de la cuenta</string>
     <string name="mobile_standalone_chat">Chatear sin ordenador</string>
     <string name="mobile_browser_unavailable">Instalar un navegador para abrir el chat.</string>
     <string name="mobile_otp">Código del correo</string>

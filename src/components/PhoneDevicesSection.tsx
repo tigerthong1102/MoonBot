@@ -1,3 +1,4 @@
+import { PhoneControlSwitches } from "./PhoneControlSwitches";
 import { AccountCodeFields } from "./AccountCodeFields";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { t } from "@/lib/i18n";
@@ -51,6 +52,8 @@ export function deriveTailscalePairingStatus(
   if (state.tailscaleProblem === "not-installed") return { kind: "not-installed", title: t("remote.tailscale.notInstalled"), detail: "" };
   if (state.tailscaleProblem === "no-cli") return { kind: "signed-out", title: t("remote.tailscale.noCli"), detail: "" };
   if (state.tailscaleProblem === "not-running") return { kind: "signed-out", title: t("remote.tailscale.notRunning"), detail: "" };
+  if (state.tailscaleProblem === "connecting") return { kind: "signed-out", title: t("remote.tailscale.connecting"), detail: "" };
+  if (state.tailscaleProblem === "mac-approval") return { kind: "signed-out", title: t("remote.tailscale.macApproval"), detail: "" };
   if (state.tailscaleProblem === "needs-permission") return { kind: "signed-out", title: t("remote.tailscale.needsPermission", { app: productName() }), detail: "" };
   if (state.tailscaleProblem === "needs-approval") return { kind: "signed-out", title: t("remote.tailscale.needsApproval"), detail: "" };
   if (state.tailscaleProblem === "signed-out") return { kind: "signed-out", title: t("remote.tailscale.signIn"), detail: "" };
@@ -62,7 +65,7 @@ export function deriveTailscalePairingStatus(
   if (!route.name) return { kind: "magicdns", title: t("remote.tailscale.magicDns"), detail: t("remote.tailscale.magicDnsDetail") };
   const title = t("remote.tailscale.ready", { name: route.name });
   return state.enabled
-    ? { kind: "ready", title, detail: t("remote.tailscale.readyDetail") }
+    ? { kind: "ready", title, detail: t("remote.tailscale.hostAvailability") }
     : { kind: "waiting", title, detail: t("remote.tailscale.linkOff") };
 }
 
@@ -273,13 +276,19 @@ export function PairPhoneSteps({ c, state, ask = null, codeView }: { c: PhoneSet
   });
   const ways = PAIR_ROUTES.filter((route) => picked.has(route) && (route !== "relay" || (signedIn && relayAvailable)));
   const [step, setStep] = useState<PairStep>(() => (ask === "sign-in" && !signedIn ? "sign-in" : firstPairStep(state, ask === "https")));
-  const { start } = c;
+  const { start, setPairingAccess } = c;
+  const [access, setAccess] = useState({ cloudDesktopAccess: true, browserControlAccess: true });
+  const [review, setReview] = useState(() => Boolean(companionBridge()?.pairingWithAccess) && step === "pairing");
+  const controls = companionBridge()?.pairingWithAccess && <PhoneControlSwitches device={access} busy={c.busy}
+    onDesktop={() => setAccess((a) => ({ ...a, cloudDesktopAccess: !a.cloudDesktopAccess }))}
+    onBrowser={() => setAccess((a) => ({ ...a, browserControlAccess: !a.browserControlAccess }))} />;
+  useEffect(() => () => setPairingAccess?.(), [setPairingAccess]);
   const startAsked = useRef(ask === "https" || (ask === "sign-in" && !signedIn));
   useEffect(() => {
-    if (!startAsked.current) return;
+    if (review || !startAsked.current) return;
     startAsked.current = false;
     start();
-  }, [start]);
+  }, [start, review]);
   // Back from the sign-in: with it, Anywhere is chosen; cancelled, the same screen as before.
   const signingIn = useRef(false);
   useEffect(() => {
@@ -298,19 +307,55 @@ export function PairPhoneSteps({ c, state, ask = null, codeView }: { c: PhoneSet
     mounted.current = true;
     return () => { mounted.current = false; window.setTimeout(() => { if (!mounted.current && opened.current) cancel.current(); }, 0); };
   }, []);
+  const [routeError, setRouteError] = useState(false);
   const begin = async () => {
-    for (const route of ways) if (!await c.act((bridge) => setRoute(bridge, route, true))) return;
+    setRouteError(false);
+    for (const route of ways) {
+      const next = await c.act((bridge) => setRoute(bridge, route, true));
+      if (!mounted.current || !next) return;
+      if (next.routes && !next.routes[route]?.on) { setRouteError(true); return; }
+    }
+    if (controls) setPairingAccess(access);
     setStep("pairing");
     c.useLocal();
   };
   const localHint = picked.has("wifi") && !state.routes?.wifi?.on && typeof window !== "undefined" && window.ogb?.platform === "darwin";
   if (step === "sign-in") return <PhoneSetupFlowView controller={c} />;
+  const direct = !ask && !state.e2e?.enabled && !state.routes?.relay?.on && !state.routes?.https?.on;
+  const wifiNote = !state.e2e?.enabled && <span data-wifi-trust="">{t("phone.pair.directWifiNote")}</span>;
+  if (review) {
+    const chooseNetwork = direct && state.routes?.tailscale?.on && companionBridge()?.setRoute;
+    const showCode = (via?: "wifi" | "tailscale") => {
+      if (via === "wifi" && !state.routes?.wifi?.on) {
+        setPicked(new Set(["wifi"]));
+        setStep("consent");
+      } else {
+        setPairingAccess(access);
+        if (via === "tailscale") c.useTailscale();
+        if (via === "wifi") c.useLocal();
+      }
+      setReview(false);
+    };
+    return <>
+      {controls}
+      {direct && (chooseNetwork || state.routes?.wifi?.on) &&
+        <p className="text-[13px] leading-[18px] text-ink-secondary">{wifiNote}</p>}
+      <div className="flex flex-wrap gap-2">
+        {chooseNetwork && <button type="button" className="ui-button ui-button-primary" data-pair-use-wifi="" disabled={c.busy}
+          onClick={() => showCode("wifi")}>{t("remote.pairing.wifi.title")}</button>}
+        <button type="button" className={cn("ui-button", !chooseNetwork && "ui-button-primary")} data-pair-show-code="" disabled={c.busy}
+          onClick={() => showCode(chooseNetwork ? "tailscale" : undefined)}>
+          {chooseNetwork ? t("remote.pairing.tailscale.title") : direct && state.routes?.wifi?.on ? t("remote.pairing.wifi.title") : t("phone.code.createNew")}
+        </button>
+      </div>
+    </>;
+  }
   if (step === "pairing") return <>{codeView}</>;
   return <>
     <p className="text-[13px] leading-[18px] text-ink-secondary">{t("phone.pair.howReach")}</p>
     <div role="group" aria-label={t("phone.pair.howReach")} className="-my-3 flex flex-col">
       <RouteCard route="wifi" chosen={picked.has("wifi")} onChoose={(on) => pick("wifi", on)}
-        hint={localHint ? <span data-local-network-hint="">{t("phone.pair.localNetworkHint", { app: productName() })}</span> : undefined} />
+        hint={<>{wifiNote}{localHint && <span className="block" data-local-network-hint="">{t("phone.pair.localNetworkHint", { app: productName() })}</span>}</>} />
       {relayAvailable && (
         <RouteCard route="relay" chosen={signedIn && picked.has("relay")} disabled={!signedIn} onChoose={(on) => pick("relay", on)}
           needs={signedIn ? undefined : t("phone.pair.needsSignIn", { app: productName() })}
@@ -321,7 +366,8 @@ export function PairPhoneSteps({ c, state, ask = null, codeView }: { c: PhoneSet
       )}
     </div>
     <p className="text-[12px] leading-4 text-ink-secondary">{t("phone.pair.footHere")}</p>
-    {c.error && <p role="alert" className="text-[12px] leading-4 text-danger">{c.error}</p>}
+    {controls}
+    {(c.error || routeError) && <p role="alert" className="text-[12px] leading-4 text-danger">{c.error ?? t("phone.error.remoteUpdate")}</p>}
     <div className="flex gap-2">
       <button type="button" disabled={c.busy || ways.length === 0} onClick={() => void begin()} className="ui-button ui-button-primary" data-pair-turn-on="">{t("phone.pair.turnOnShow")}</button>
     </div>

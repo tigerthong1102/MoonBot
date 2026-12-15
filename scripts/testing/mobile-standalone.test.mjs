@@ -42,6 +42,40 @@ it("syncs account chat both ways and persists a computer notice while the deskto
   expect((await f.call("/sync",await f.login("bob"),scope)).status).toBe(409);
 });
 
+it("issues only a gateway cookie for browser device login and checks the verified email", async () => {
+  const email = "alice@example.test", secret = "a".repeat(64), code = "12AB34CD56";
+  const token = [...f.tokens.keys()][0];
+  f.behavior.device = () => Response.json({ token:"raw" }, { headers:{ "set-auth-token":token } });
+  const settings = await f.call("/account-security", null, null, { redirect:"manual" });
+  expect(settings.headers.get("location")).toBe(f.settings.accountOrigin + "/account");
+  const wrong = await f.call("/device/poll", null, { email:"bob@example.test", code, secret });
+  expect(wrong.status).toBe(401);
+  expect(wrong.headers.get("set-cookie")).toBeNull();
+  const success = await f.call("/device/poll", null, { email, code, secret });
+  expect(await success.json()).toEqual({ ok:true });
+  expect(success.headers.get("set-auth-token")).toBeNull();
+  expect(success.headers.get("set-cookie")).toContain("HttpOnly");
+});
+
+it("retries a dropped approval response without reissuing a cookie or restoring a revoked session", async () => {
+  const grant = { email:"alice@example.test", secret:"d".repeat(64), code:"12AB34CD56" };
+  const token = [...f.tokens.keys()][0];
+  f.behavior.device = () => Response.json({}, { headers:{"set-auth-token":token} });
+  const poll = () => f.call("/device/poll", null, grant);
+  const count = () => f.ledger.db.prepare("SELECT COUNT(*) AS n FROM mobile_sessions").get().n;
+  const before = count();
+  const cookie = (await poll()).headers.get("set-cookie").split(";")[0];
+  expect((await poll()).headers.get("set-cookie").split(";")[0]).toBe(cookie);
+  expect(count()).toBe(before + 1);
+  expect((await f.call("/device/poll", null, {...grant,client:"companion"})).status).toBe(410);
+  const hash = digest(cookie.split("=")[1]);
+  f.ledger.db.prepare("INSERT INTO mobile_pending_logout(session) VALUES(?)").run(hash);
+  expect((await poll()).status).toBe(410);
+  f.ledger.db.prepare("DELETE FROM mobile_sessions WHERE handle=?").run(hash);
+  expect((await poll()).status).toBe(410);
+  expect(count()).toBe(before);
+});
+
 it("enters chat with an email code, requires a verified account and invalidates the bearer on logout", async () => {
   expect((await f.call("/threads")).status).toBe(401);
   expect((await f.call("/threads", cookie)).status).toBe(200);
@@ -810,6 +844,63 @@ it("admits a verified new account once within an explicitly funded trial cohort"
   expect(f.ledger.summary("trial").included).toBe(29800);
   expect(f.ledger.order("trial","monthly",f.config,randomUUID()).state).toBe("pending");
   expect(f.ledger.db.prepare("SELECT count(*) n FROM orders WHERE sku='mobile_trial'").get().n).toBe(1);
+});
+
+it.each([
+  ["What currency does that country use? One English word only.", "Yen", ".", "Yen"],
+  ["Thủ đô Nhật Bản? Một từ tiếng Anh.", "To", "kyo.", "Tokyo"],
+  ["What is its ISO currency code? Three uppercase letters only.", "JPY.", "", "JPY"],
+  ["What is it? One word.", "Yen.", " It is used in Japan.", "Yen. It is used in Japan."],
+  ["Where? One word.", "Where", "?", "Where?"],
+  ["What is it? One word.", "U.S", ".", "U.S."],
+  ["What is it? One word.", "Dr", ".", "Dr."],
+  ["What is it? One word.", "2.", "5", "2.5"],
+  ["What is it? One word.", "Wait.", "..", "Wait..."],
+  ["Repeat this verbatim? One word.", "Tokyo", ".", "Tokyo."],
+  ["Đây là từ viết tắt nào? Một từ.", "Prof", ".", "Prof."],
+  ["What is it?", "Yes", ".", "Yes."],
+])("keeps the streamed and reloaded answer identical for %s (%s%s)", async (prompt, firstText, lastText, expected) => {
+  Object.assign(f.behavior, {firstText,lastText});
+  const body = message({prompt});
+  const response = await f.call("/send",cookie,body);
+  const frames = (await response.text()).trim().split("\n").map(row => JSON.parse(row));
+  expect(frames.at(-1).state).toBe("complete");
+  expect(frames.map(row => row.text ?? "").join("")).toBe(expected);
+  const saved = await (await f.call("/history",cookie,{account:"alice",thread})).json();
+  expect(saved.turns).toMatchObject([{id:body.id, prompt, answer:expected}]);
+  expect(f.generations).toHaveLength(1);
+});
+
+it("preserves a dot on a truncated answer and outside the chat skill", async () => {
+  Object.assign(f.behavior, {firstText:"Yen.",lastText:"",finish:"length"});
+  const prompt = "What currency? One word.";
+  for (const skill of ["chat","translate"]) {
+    const response = await f.call("/send",cookie,message({prompt,skill}));
+    const frames = (await response.text()).trim().split("\n").map(row => JSON.parse(row));
+    expect(frames.map(row => row.text ?? "").join("")).toBe("Yen.");
+    expect(frames.at(-1).state).toBe(skill === "chat" ? "limited" : "complete");
+    f.behavior.finish = "stop";
+  }
+});
+
+it("guides short answers in chat without changing user text or translation instructions", async () => {
+  const prompt = "Copy this exactly: Dr.";
+  for (const skill of ["chat", "translate"]) {
+    const response = await f.call("/send", cookie, message({ skill, prompt, thread:randomUUID() }));
+    expect(await response.text()).toContain("complete");
+    const { messages } = f.generations.at(-1);
+    expect(messages.at(-1)).toEqual({ role:"user", content:prompt });
+    const system = messages[0].content;
+    if (skill === "chat") {
+      expect(system).toContain("without a closing period");
+      expect(system).toContain("genuine questions");
+      expect(system).toContain("exact formatting requests");
+    } else {
+      expect(system).toContain("Translate only");
+      expect(system).not.toContain("without a closing period");
+    }
+  }
+  expect(f.generations).toHaveLength(2);
 });
 
 it("uses only reviewed text instructions from the bundled campaign and outreach skills", async () => {

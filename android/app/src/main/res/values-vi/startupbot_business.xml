@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ken_business_title">Loại hình kinh doanh</string>
+    <string name="ken_business_custom">Mô tả loại hình kinh doanh</string>
+    <string-array name="ken_business_choices">
+        <item>Chưa xác định</item>
+        <item>Khác — tự nhập</item>
+        <item>Phần mềm thuê bao</item>
+        <item>Dịch vụ hoặc làm tự do</item>
+        <item>Cửa hàng trực tuyến</item>
+        <item>Tiếp thị và quảng cáo</item>
+        <item>Bất động sản</item>
+        <item>Truyền thông, phim và nội dung</item>
+        <item>Cửa hàng bán lẻ</item>
+        <item>Bán buôn và phân phối</item>
+        <item>Sản xuất và gia công</item>
+        <item>Xây dựng và nội thất</item>
+        <item>Ẩm thực và dịch vụ ăn uống</item>
+        <item>Du lịch và lưu trú</item>
+        <item>Giáo dục và đào tạo</item>
+        <item>Y tế và chăm sóc sức khỏe</item>
+        <item>Làm đẹp và thể hình</item>
+        <item>Nông nghiệp</item>
+        <item>Vận tải và logistics</item>
+        <item>Công nghệ và dịch vụ CNTT</item>
+        <item>Tư vấn và dịch vụ chuyên môn</item>
+        <item>Tài chính và bảo hiểm</item>
+        <item>Dịch vụ tại nhà và sửa chữa</item>
+        <item>Sự kiện và giải trí</item>
+        <item>Phi lợi nhuận và cộng đồng</item>
+    </string-array>
+    <string name="ken_correction">Đính chính cho các bước tiếp theo (tuỳ chọn)</string>
+    <string name="ken_remember">Lưu mã hóa việc này trong tài khoản của tôi tối đa 24 giờ</string>
+    <string name="ken_saved">Việc đã lưu của Ken</string>
+    <string name="ken_empty">Chưa có việc đã lưu</string>
+    <string name="ken_expires">Hết hạn</string>
+    <string name="ken_forget">Xóa bản lưu và dừng các bước tiếp theo?</string>
+    <string name="ken_unavailable">Không thể mở việc đã lưu. Hãy làm mới rồi thử lại.</string>
+</resources>

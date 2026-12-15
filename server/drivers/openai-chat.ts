@@ -37,7 +37,7 @@ import { toolSchemaProfileFor } from "../tool-schema-profile.ts";
 import { classifyContinuable, writeTurnHandoff } from "../turn-continuation.ts";
 import { KEY_REJECTED_REASON, keyRejected, noteKeyAccepted, noteKeyRejected, rejectsKey } from "../key-rejections.ts";
 import { FETCH_LIMIT_MS, fetchPastLimit, prepareChatModel } from "./openai-chat-fetch.ts";
-import { createContextRoom, createTextTrimTracker, CUT_OFF_NOTE, cutOffMessage, serverOutOfRoom } from "./chat-context-room.ts"; import { dispatchToolBatch } from "./chat-parallel-tools.ts"; import { localServerTurn } from "./local-server-queue.ts";
+import { estimateTokens, textTokens, createContextRoom, createTextTrimTracker, CUT_OFF_NOTE, cutOffMessage, serverOutOfRoom } from "./chat-context-room.ts"; import { dispatchToolBatch } from "./chat-parallel-tools.ts"; import { localServerTurn } from "./local-server-queue.ts";
 import { announcesAction } from "./chat-announcement.ts"; import { shellOff } from "./shell-off.ts"; import { liveMaxTurnToolCalls } from "../config-switches-live.ts";
 export interface OpenAIChatMessage {
   role: "system" | "user" | "assistant" | "tool";
@@ -113,7 +113,7 @@ interface RuntimeOptions<Config> {
   /** Why the server cannot answer now (not running, nothing to run), asked before the key is. */
   serverUnavailable?: () => Promise<Pick<ProviderSnapshot, "reason" | "ollama"> | null>;
   /** The name to send for a model, when its server knows it by another. */
-  servedModel?: (model: string) => Promise<string>;
+  servedModel?: (model: string, requestTokens: number) => Promise<string>;
   /** Smaller models announce a step and end the turn without calling a tool; such a reply gets a nudge, at most three
    * per turn and each only after tool progress since the last. */
   nudgeAnnouncedAction?: boolean;
@@ -201,6 +201,8 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
     tools: ChatToolDefinition[] = [],
     variant?: string, threadId?: string, request: CompletionRequestOptions = {},
   ): Promise<Completion> => {
+    if (!model || options.models().otherModels?.some(row => row.id === model))
+      throw new ChatProtocolError("No compatible model selected. Choose a chat model from this connection.");
     const { onUsage, maxOutputTokens, headerContext } = request;
     const release = options.localModel ? await localServerTurn(options.apiUrl, signal, options.localConcurrency) : undefined;
     const timeoutController = new AbortController();
@@ -220,7 +222,7 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
         ? AbortSignal.any([signal, timeoutController.signal])
         : timeoutController.signal;
 
-      const served = options.servedModel ? await prepareChatModel(() => options.servedModel!(model), activeSignal) : model;
+      const served = options.servedModel ? await prepareChatModel(() => options.servedModel!(model, options.localModel ? estimateTokens(messages) + textTokens(JSON.stringify(tools)) : 0), activeSignal) : model;
       const requestBody = options.requestBody(served, messages, stream, variant, threadId, model);
       const effort = selectedReasoningEffort(requestBody, route, variant, options.selectedReasoning?.(model, variant));
       const basePayload = route === "responses"
@@ -547,7 +549,7 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
         const parsed = parseToolScope(turn.toolScope);
         if (!parsed.ok) throw new Error(parsed.error);
         const scope = parsed.scope;
-        const toolsOff = options.tools === false || options.toolUse?.(model) === false;
+        const toolsOff = turn.noTools || options.tools === false || options.toolUse?.(model) === false;
         // The tool list leads the prompt: a server joining mid-turn makes a local hybrid model (Qwen3.6) read all of it again,
         // minutes per step, so a local model waits for every server and others wait for the ones this bot used last turn
         // (on its first turn, for whatever starts within a short grace).
@@ -923,9 +925,8 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
     driverKind: options.driverKind,
     displayName: input.displayName,
     enabled: input.enabled,
-    get models() {
-      return options.models();
-    },
+    ...(options.localModel ? { localModel: true } : {}),
+    get models() { return options.models(); },
     ...(options.refreshModels ? { refreshModels: options.refreshModels } : {}),
     snapshot: async () => {
       const down = await options.serverUnavailable?.();

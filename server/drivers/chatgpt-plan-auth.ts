@@ -13,8 +13,8 @@ const DIRECT_SCOPE = "chatgpt.tokens.use.direct";
 const SCOPES = `openid profile email offline_access resource.invoke ${DIRECT_SCOPE}`;
 const LIFETIME = 15 * 60_000;
 const TERMINAL_REFRESH = new Set(["invalid_grant", "invalid_refresh_token", "token_expired", "refresh_token_expired", "refresh_token_invalidated", "refresh_token_reused"]);
-const SIGN_IN = "Continue with ChatGPT in Settings to use your ChatGPT plan.";
-const CONSENT = "ChatGPT plan usage is not enabled. Continue with ChatGPT in Settings and allow plan usage, or explicitly choose another provider.";
+const SIGN_IN = "Sign in with ChatGPT in Settings to use your ChatGPT plan.";
+const CONSENT = "ChatGPT plan usage is not enabled. Sign in with ChatGPT in Settings and allow plan usage, or explicitly choose another provider.";
 
 type Credentials = {
   clientId: string; subject: string; email?: string; hostId: string;
@@ -118,7 +118,7 @@ export class ChatGptPlanAuthController {
         || !tokens.scopes.every((scope) => string(scope, 256)) || typeof tokens.expiresAt !== "number" || !Number.isFinite(tokens.expiresAt)
         || (tokens.scopes.includes(DIRECT_SCOPE) && !tokens.refresh)
         || (tokens.earliestRefreshAt !== undefined && (typeof tokens.earliestRefreshAt !== "number" || !Number.isFinite(tokens.earliestRefreshAt)))) {
-        throw new Error("Saved ChatGPT credentials are invalid. Continue with ChatGPT again.");
+        throw new Error("Saved ChatGPT credentials are invalid. Sign in with ChatGPT again.");
       }
     }
     return record as Credentials;
@@ -206,12 +206,12 @@ export class ChatGptPlanAuthController {
     if (!string(body.access_token) || typeof body.token_type !== "string" || body.token_type.toLowerCase() !== "bearer"
       || typeof body.expires_in !== "number" || !Number.isFinite(body.expires_in) || body.expires_in <= 0 || body.expires_in > 86_400
       || (body.scope !== undefined && typeof body.scope !== "string")
-      || (body.id_token !== undefined && !string(body.id_token))) throw new Error("ChatGPT returned incomplete credentials. Continue with ChatGPT again.");
+      || (body.id_token !== undefined && !string(body.id_token))) throw new Error("ChatGPT returned incomplete credentials. Sign in with ChatGPT again.");
     const id = string(body.id_token) ? body.id_token : previous?.id;
-    if (!id) throw new Error("ChatGPT did not return a verifiable identity. Continue with ChatGPT again.");
+    if (!id) throw new Error("ChatGPT did not return a verifiable identity. Sign in with ChatGPT again.");
     const scopes = typeof body.scope === "string" ? body.scope.split(/\s+/).filter(Boolean) : previous?.scopes;
-    if (!scopes) throw new Error("ChatGPT did not confirm granted permissions. Continue with ChatGPT again.");
-    if (scopes.includes(DIRECT_SCOPE) && !string(body.refresh_token)) throw new Error("ChatGPT did not provide renewable plan access. Continue with ChatGPT again.");
+    if (!scopes) throw new Error("ChatGPT did not confirm granted permissions. Sign in with ChatGPT again.");
+    if (scopes.includes(DIRECT_SCOPE) && !string(body.refresh_token)) throw new Error("ChatGPT did not provide renewable plan access. Sign in with ChatGPT again.");
     return { access: body.access_token, refresh: string(body.refresh_token) ? body.refresh_token : "", id, scopes, expiresAt: Date.now() + body.expires_in * 1000,
       ...(typeof body.earliest_refresh_at === "number" && Number.isFinite(body.earliest_refresh_at) ? { earliestRefreshAt: body.earliest_refresh_at * 1000 } : {}) };
   }
@@ -388,7 +388,7 @@ export class ChatGptPlanAuthController {
         // The old refresh token was consumed: never retry it after an invalid successor.
         delete record.tokens;
         this.save(record);
-        throw new Error("ChatGPT renewal could not be verified. Continue with ChatGPT again in Settings.");
+        throw new Error("ChatGPT renewal could not be verified. Sign in with ChatGPT again in Settings.");
       }
       this.save({ ...record, tokens });
       if (this.disposed) throw new Error("This ChatGPT provider was removed.");

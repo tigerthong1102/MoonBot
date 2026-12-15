@@ -1,0 +1,263 @@
+const $ = (id) => document.getElementById(id);
+const main = document.querySelector("main");
+let labels = {},
+  view,
+  maxMessageBytes,
+  timer,
+  busy = false,
+  pending = false,
+  signed = false,
+  ended = false;
+const t = (key) => Object.hasOwn(labels, key) ? labels[key] : labels.unavailable;
+const status = (key) => {
+  $("status").textContent = key ? t(key) : "";
+};
+const drafts = new Map();
+const receipts = new Map();
+let sendError;
+function expire() {
+  if (ended) return;
+  ended = true;
+  signed = false;
+  view = undefined;
+  clearTimeout(timer);
+  drafts.clear();
+  receipts.clear();
+  main.remove();
+  $("login").remove();
+  $("accountSecurity").hidden = $("logout").hidden = true;
+  status("expired");
+}
+function controls() {
+  if (ended) return;
+  for (const id of ["loginButton", "legacyCode", "browserOpen", "accountSecurity", "logout", "change", "threads", "refresh", "older", "otp", "save"])
+    $(id).disabled = busy;
+  $("email").readOnly = busy || !$("verify").hidden;
+  $("loginButton").disabled = busy || (!$("verify").hidden && !$("save").checked);
+  $("create").disabled = busy || !view;
+  $("send").disabled = busy || !view || view.phoneOnly || !$("prompt").value.trim() || !$("consent").checked;
+  $("prompt").disabled = !view || view.phoneOnly;
+  $("consent").disabled = !view || view.phoneOnly;
+}
+function queue() {
+  if (!signed || ended) return;
+  pending = true;
+  if (busy || document.hidden) return;
+  clearTimeout(timer);
+  timer = setTimeout(() => {
+    if (pending && !busy && !document.hidden) run(() => read(view?.id), true);
+  }, 250);
+}
+async function run(work, silent = false) {
+  if (busy || ended) return;
+  busy = true;
+  controls();
+  if (!silent) status("loading");
+  try {
+    await work();
+  } catch (err) {
+    if (ended) return;
+    if (err.message === "expired") return expire();
+    if (err.message === "deviceExpired") resetLogin();
+    if (err.message === "removed") {
+      sendError = undefined;
+      drafts.clear();
+      receipts.clear();
+      view = undefined;
+      $("prompt").value = "";
+      $("transcript").replaceChildren();
+      $("older").hidden = true;
+      $("threads").replaceChildren();
+    }
+    status(err.message);
+  } finally {
+    busy = false;
+    controls();
+    if (pending) queue();
+  }
+}
+async function call(op, args) {
+  const result = await window.account.request(op, args);
+  if (result.error) throw Error(result.error);
+  return result;
+}
+async function read(threadId, before) {
+  pending = false;
+  const data = await call("read", { threadId, before });
+  if (ended) return;
+  const changed = data.viewId !== view?.viewId;
+  const scroller = $("history");
+  const follow = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 64;
+  const oldHeight = scroller.scrollHeight;
+  if (changed) {
+    if (data.id === view?.id) {
+      drafts.delete(view.viewId);
+      receipts.delete(view.viewId);
+    }
+    sendError = undefined;
+    $("prompt").value = drafts.get(data.viewId) || "";
+    $("consent").checked = false;
+  }
+  if (!changed && view) {
+    const first = view.messages.findIndex((m) => m.id === data.messages[0]?.id);
+    if (before) data.messages.push(...view.messages);
+    else if (first > 0 && data.before) {
+      data.messages.unshift(...view.messages.slice(0, first));
+      data.before = view.before;
+    }
+  }
+  if (changed || JSON.stringify(data.messages) !== JSON.stringify(view.messages)) {
+    $("transcript").replaceChildren(
+      ...data.messages.map((m) => {
+        const node = document.createElement("article");
+        node.className = m.role === "user" ? "user" : "bot";
+        node.textContent = m.text ?? t("opening");
+        node.dir = "auto";
+        return node;
+      }),
+    );
+    $("older").hidden = !data.before;
+    if (before) scroller.scrollTop += scroller.scrollHeight - oldHeight;
+    else if (changed || follow) scroller.scrollTop = scroller.scrollHeight;
+  }
+  if (data.delivered) {
+    const sent = receipts.get(data.viewId);
+    receipts.delete(data.viewId);
+    if (sent === $("prompt").value) {
+      drafts.delete(data.viewId);
+      $("prompt").value = "";
+    }
+    sendError = undefined;
+  }
+  view = data;
+  $("threads").replaceChildren(
+    ...data.threads.map((row) => new Option(row.title, row.id, false, row.id === data.id)),
+  );
+  if (view.phoneOnly) return status("phoneOnly");
+  if (receipts.has(view.viewId)) return status("uncertain");
+  if (sendError) return status(sendError);
+  status(data.threads.find((row) => row.id === data.id)?.busy ? "waiting" : data.messages.length ? "" : "empty");
+}
+$("browserOpen").onclick = () => run(async () => { await call("browser"); status(); });
+$("accountSecurity").onclick = () => run(async () => { await call("security"); status(); });
+$("login").onsubmit = (event) => {
+  event.preventDefault();
+  run(async () => {
+    if ($("verify").hidden) {
+      const legacy = event.submitter === $("legacyCode");
+      const result = await call(legacy ? "code" : "device", { email: $("email").value.trim() });
+      $("verify").hidden = $("change").hidden = false;
+      $("legacyCode").hidden = true;
+      $("device").hidden = $("otp").required = legacy;
+      $("deviceCode").textContent = legacy ? "" : result.code;
+      $("otp").hidden = $("codeLabel").hidden = !legacy;
+      $("loginButton").textContent = t("sign");
+      status();
+      requestAnimationFrame(() => $(legacy ? "otp" : "browserOpen").focus());
+    } else {
+      await call("login", { otp: $("otp").value.trim(), save: $("save").checked });
+      $("otp").value = $("email").value = "";
+      signed = true;
+      $("login").hidden = true;
+      main.hidden = $("accountSecurity").hidden = $("logout").hidden = false;
+      await read();
+    }
+  });
+};
+$("change").onclick = resetLogin;
+function resetLogin() {
+  $("deviceCode").textContent = "";
+  $("verify").hidden = $("change").hidden = true;
+  $("otp").required = $("save").checked = false;
+  $("otp").value = "";
+  $("legacyCode").hidden = false;
+  $("loginButton").textContent = t("deviceLogin");
+  status();
+  controls();
+  $("email").focus();
+}
+$("compose").onsubmit = (event) => {
+  event.preventDefault();
+  if ($("send").disabled) return;
+  const text = $("prompt").value;
+  if (receipts.has(view.viewId) && receipts.get(view.viewId) !== text) return status("uncertain");
+  if (text.length > maxMessageBytes || new TextEncoder().encode(text).length > maxMessageBytes) {
+    sendError = "tooLong";
+    return status(sendError);
+  }
+  run(async () => {
+    status("sending");
+    sendError = undefined;
+    receipts.set(view.viewId, text);
+    try {
+      await call("send", { viewId: view.viewId, threadId: view.id, text, consent: $("consent").checked });
+    } catch (error) {
+      if (error.message !== "uncertain" && view) receipts.delete(view.viewId);
+      sendError = error.message;
+      throw error;
+    }
+    receipts.delete(view.viewId);
+    if ($("prompt").value === text) {
+      $("prompt").value = "";
+      drafts.delete(view.viewId);
+    }
+    await read(view.id);
+  });
+};
+$("create").onclick = () =>
+  run(async () => {
+    const result = await call("create", { viewId: view.viewId });
+    await read(result.id);
+  });
+$("threads").onchange = () => {
+  const target = $("threads").value;
+  $("threads").value = view.id;
+  run(() => read(target));
+};
+$("logout").onclick = () => {
+  if (confirm(t("confirm")))
+    run(async () => {
+      await call("logout");
+      window.close();
+    });
+};
+$("refresh").onclick = () => run(() => read(view?.id));
+$("older").onclick = () => run(() => read(view.id, view.before));
+$("save").onchange = $("consent").onchange = controls;
+$("prompt").oninput = () => {
+  if (sendError && sendError !== "uncertain") {
+    sendError = undefined;
+    status();
+  }
+  if (view) drafts.set(view.viewId, $("prompt").value);
+  controls();
+};
+window.account.listen((event) => {
+  if (event?.skin) document.documentElement.dataset.skin = event.skin;
+  else if (event === "expired") expire();
+  else if (event === "refresh") queue();
+  else if (signed) status("offline");
+});
+document.addEventListener("visibilitychange", queue);
+window.addEventListener("focus", queue);
+call("info").then(({ language, host, labels: catalog, skin, styles, maxMessageBytes: limit }) => {
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync(styles);
+  document.adoptedStyleSheets = [sheet];
+  document.documentElement.dataset.skin ??= skin;
+  labels = catalog;
+  maxMessageBytes = limit;
+  document.documentElement.lang = language;
+  document.documentElement.dir = language === "fa" ? "rtl" : "ltr";
+  for (const key of Object.keys(labels)) {
+    if (!$(key)) continue;
+    if (key === "prompt" || key === "threads") $(key).setAttribute("aria-label", t(key));
+    else $(key).textContent = t(key);
+  }
+  $("prompt").placeholder = t("prompt");
+  $("host").textContent = host;
+  $("loginButton").textContent = t("deviceLogin");
+  $("login").hidden = false;
+  controls();
+  $("email").focus();
+});

@@ -1,13 +1,14 @@
-import {founderToday,revealDraftSection} from "./opc-today.js";
-import {readyFor,roleFor,workKinds} from "./opc-roles.js";
+import {draftTitle,founderToday,revealDraftSection} from "./opc-today.js";
+import {businessTypes,readyFor,isCompanyDraft,roleFor,workKinds} from "./opc-roles.js";
 import {runPlan,workControls} from "./opc-plan.js";
 import { reconcileCash } from "./opc-cash.js";
 import { companyText } from "./opc-copy.js";
 
-export function installCompany({el,api,owner,locale,localOnly=false,privateProfile=false}) {
+export function installCompany({el,api,owner,locale,languageNames,companySelect,localOnly=false,privateProfile=false,goalView,goalText,localModelPicker,reading}) {
   const panel = el("opc"), content = el("opcContent"), notice = el("opcStatus");
-  const label = companyText(locale);
-  const t = key => (privateProfile && label(key+"Private")) || (localOnly && label(key+"Local")) || label(key);
+  const copy = companyText(locale);
+  const label = key => (localOnly && goalText?.(locale,"kenGoal.company."+key)) || copy(key);
+  const t = key => (localOnly && goalText?.(locale,key)) || (privateProfile && label(key+"Private")) || (localOnly && label(key+"Local")) || label(key);
   el("opcTitle").textContent = t("title");
   let generation = 0, access, pending = false;
   function reset(mode) {
@@ -26,6 +27,13 @@ export function installCompany({el,api,owner,locale,localOnly=false,privateProfi
     if (text) element.textContent = text;
     return element;
   };
+  function reference(label,value) {
+    if (!localOnly || !reading) return node("p",label+" · "+value);
+    const field=node("div");
+    field.dataset.kenSection="";
+    field.append(node("strong",label),node("p",value));
+    return field;
+  }
   function button(key,run) {
     const control = node("button",t(key));
     control.type = "button";
@@ -128,7 +136,36 @@ export function installCompany({el,api,owner,locale,localOnly=false,privateProfi
     }
     field("name",100);
     field("stage",0,["existing","new"]);
-    field("template",0,["saas","agency","shop"]);
+    field("template",0,businessTypes);
+    field("businessLabel",100);
+    const business = inputs.businessLabel;
+    const refreshType = () => {
+      const custom = inputs.template.value === "custom";
+      business.parentElement.hidden = business.disabled = !custom;
+      business.required = custom;
+      business.setCustomValidity(custom && !business.value.trim() ? t("businessLabel") : "");
+    };
+    inputs.template.onchange = business.oninput = refreshType;
+    refreshType();
+    const languageLabel=goalText?.(locale,"kenGoal.profileLanguage") ?? t("profileLanguage");
+    if (languageNames) {
+      const options=Object.entries(languageNames).map(([value,label])=>({value,label}));
+      const current=profile.locale??locale;
+      const label=node("label",languageLabel);
+      const picker=companySelect ? companySelect(languageLabel,options,current) : node("select");
+      if (!companySelect) {
+        for (const {value,label} of options) {
+          const option=node("option",label);
+          option.value=value;
+          picker.append(option);
+        }
+        picker.value=current;
+      }
+      picker.dataset.companyLanguage="true";
+      label.append(picker);
+      form.append(label);
+      inputs.locale=picker;
+    }
     field("goal",300);
     field("product",300);
     field("audience",200);
@@ -144,6 +181,32 @@ export function installCompany({el,api,owner,locale,localOnly=false,privateProfi
     cashError.setAttribute("role","alert");
     sheet.append(cash,cashError);
     optional.append(node("p",t("cashHelp")),node("pre","2026-01,VND,100000,130000\n2026-01-02,A1,in,50000\n2026-01-03,A2,ai,20000"),sheet);
+    if (privateProfile) {
+      const file=node("input");
+      file.type="file";
+      file.accept=".csv,.tsv";
+      const label=node("label",t("kenGoal.importCash"));
+      label.append(file);
+      optional.append(label);
+      file.onchange=async()=>{
+        const item=file.files[0];
+        if (!item) return;
+        const old=cash.value;
+        try {
+          if (item.size>72000 || !/\.(csv|tsv)$/i.test(item.name)) throw Error();
+          const text=await item.text();
+          if (file.files[0]!==item || old!==cash.value) return;
+          const report=reconcileCash(text,locale);
+          if (!report.text) {
+            cashError.textContent=t(report.error)+" · "+(report.delta??report.line);
+            return;
+          }
+          cash.value=text;
+          inputs.cashSource.value=item.name;
+          cashError.textContent=report.text;
+        } catch {cashError.textContent=t("opc_cash_invalid");}
+      };
+    }
     const resetConsent = () => { inputs.consent.checked = false; };
     let priorCustomer = inputs.customer.value.trim();
     inputs.customer.oninput = () => {
@@ -169,10 +232,16 @@ export function installCompany({el,api,owner,locale,localOnly=false,privateProfi
         cash.focus();
         return;
       }
-      const proposed = {locale:profile.locale ?? (locale === "vi" ? "vi" : "en"),version:1,approved:true};
+      const proposed = {locale:profile.locale ?? locale,version:1,approved:true};
       const preview = node("div");
       for (const [key,input] of Object.entries(inputs)) {
+        if (key === "businessLabel" && inputs.template.value !== "custom") continue;
         const value = key === "consent" ? input.checked : key === "cash" ? input.value : input.value.trim();
+        if (key === "locale") {
+          proposed.locale=value;
+          preview.append(node("p",languageLabel+" · "+languageNames[value]));
+          continue;
+        }
         if (key === "cash" && value) {
           const report = reconcileCash(value,locale);
           if (report.error) {
@@ -187,7 +256,7 @@ export function installCompany({el,api,owner,locale,localOnly=false,privateProfi
         }
         proposed[key] = value;
         const display = key === "consent" ? t(value ? "yes":"no") : input.tagName === "SELECT" ? t(value) : value;
-        if (display) preview.append(node("p",t(key)+" · "+display));
+        if (display) preview.append(reference(t(key),display));
       }
       preview.append(node("p",t("policy")),roles());
       if (scope.id) preview.append(node("p",t("replace")));
@@ -262,18 +331,23 @@ export function installCompany({el,api,owner,locale,localOnly=false,privateProfi
     section.append(form);
     return section;
   }
-  function show(data) {
+  function show(data,goalDraft) {
     const {id,revision,profile,tasks,paused,history} = data;
     const scope = {id,revision};
     content.replaceChildren(button("back",list),node("h3",profile.name));
+    if (!profile.revoked && businessTypes.includes(profile.template)) {
+      const value = profile.template === "custom" ? profile.businessLabel : t(profile.template);
+      content.append(node("p",t("template")+" · "+value));
+    }
     const items=new Map();
     if (profile.revoked) content.append(node("p",t("revoked")));
     else content.append(founderToday(data,{node,button,t,locale,access,items}));
+    if (privateProfile && goalView && !profile.revoked) content.append(goalView(data,{node,t,request,locale,api,notice,show,goalDraft}));
     const confirmation = node("details");
     if (!profile.revoked && !paused && access === "pilot" && data.stale) {
       confirmation.append(node("summary",t("opc_stale")));
       for (const key of ["product","audience","brand","performance","priority","deadline","blocker","customer","question","quote"]) {
-        if (profile[key]) confirmation.append(node("p",t(key)+" · "+profile[key]));
+        if (profile[key]) confirmation.append(reference(t(key),profile[key]));
       }
       if (profile.cash) confirmation.append(node("p",profile.cashSource),node("pre",profile.cash));
       if (data.remaining?.length) confirmation.append(node("p",t("resetPlan")));
@@ -304,18 +378,18 @@ export function installCompany({el,api,owner,locale,localOnly=false,privateProfi
         content.append(button(change,()=>request(change,scope)));
       }
       if (!paused) {
-        if (localOnly && !data.stale && !data.remaining?.length) {
+        if (localOnly && localModelPicker && !data.stale && !data.remaining?.length) {
           const kinds=["marketing","sales"].filter(kind=>readyFor(kind,profile) && !tasks.some(task=>task.kind===kind));
           if (kinds.length) {
-            const ai=node("details"), field=node("label",t("installedModel"));
-            const model=node("input");
-            model.placeholder="name:tag";
-            model.autocomplete="off";
-            model.spellcheck=false;
-            field.append(model);
-            ai.append(node("summary",t("useLocal")),node("p",t("localConsent")),field);
-            for (const kind of kinds) ai.append(button(kind+"AI",()=>request("localDraft",
-              {...scope,confirm:id,model:model.value.trim(),kind})));
+            const ai=node("details"),field=node("label",t("kenGoal.installedModel"));
+            const {select,refresh,status,selected}=localModelPicker({node,t,api});
+            field.append(select);
+            ai.append(node("summary",t("useLocal")),node("p",t("localConsent")),field,refresh,status);
+            const actions=kinds.map(kind=>button(kind+"AI",()=>request("localDraft",
+              {...scope,confirm:id,model:selected(),kind})));
+            ai.append(...actions);
+            ai.oninput=()=>{for (const action of actions) action.disabled=!selected();};
+            ai.oninput();
             content.append(ai);
           }
         }
@@ -340,13 +414,14 @@ export function installCompany({el,api,owner,locale,localOnly=false,privateProfi
     }
     if (data.schedule) {
       content.append(button("unschedule",()=>request("unschedule",scope)));
-    } else if (!paused && access === "pilot") {
+    }
+    if ((!data.schedule || data.schedule.inactive) && !paused && access === "pilot") {
       const schedule = node("details");
-      const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      const zone = data.schedule?.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
       const label = node("label",t("daily")+" · "+zone);
       const time = node("input");
       time.type = "time";
-      time.value = "08:00";
+      time.value = data.schedule?.time ?? "08:00";
       label.append(time);
       schedule.append(node("summary",t("daily")),node("p",t("schedulePolicy")),label,
         button("schedule",()=>request("schedule",{...scope,confirm:id,time:time.value,timeZone:zone})));
@@ -361,9 +436,10 @@ export function installCompany({el,api,owner,locale,localOnly=false,privateProfi
           option.value=String(day);
           frequency.append(option);
         }
+        if (data.schedule?.weekday != null) frequency.value=String(data.schedule.weekday);
         schedule.append(node("h4",t("hosted")),node("p",t("hostPolicy")),frequency,
           button("enableHosted",()=>request("schedule",{...scope,confirm:id,time:time.value,timeZone:zone,
-            hosted:true,...(frequency.value ? {weekday:Number(frequency.value)} : {})})));
+            hosted:true,afterLogout:true,...(frequency.value ? {weekday:Number(frequency.value)} : {})})));
       }
       content.append(schedule);
     }
@@ -371,23 +447,41 @@ export function installCompany({el,api,owner,locale,localOnly=false,privateProfi
       const item = node("details");
       items.set(task,item);
       item.open = task === tasks[0];
-      if (!workKinds.includes(task.kind)) {
+      if (!isCompanyDraft(task)) {
         item.append(node("summary",t("unsupportedWork")));
         content.append(item);
         continue;
       }
-      item.append(node("summary",t(task.kind)+" · "+t(task.status)),node("pre",task.output));
+      const output=localOnly && reading ? reading(node,task.output) : node("pre",task.output);
+      if (localOnly && reading) item.dataset.kenDraft="";
+      item.append(node("summary",draftTitle(task,tasks,t)+" · "+t(task.status)),output);
       if (task.local) {
         const {model,input,output,ms}=task.local;
         item.append(node("p",t("localGenerated")+" · "+model+" · "+input+" / "+output+" tokens · "+ms+" ms"));
       }
-      const contract=roleFor(task.kind);
-      if (task.roleVersion===contract.version && task.role===contract.role)
-        item.append(node("p",t(task.role)+" · "+t(contract.approvalCheck)));
+      if (task.ken) {
+        if (task.question) item.querySelector("summary").after(node("p",task.question));
+        if (task.outcomeFrom) {
+          const prior=tasks.find(t=>t.ken && t.id===task.outcomeFrom && t.status==="accepted");
+          if (prior?.outcome) output.before(node("strong",t("usedReport")),node("p",prior.outcome));
+        }
+        if (task.outcome) item.append(node("strong",t("ownerReport")),node("p",task.outcome));
+        item.append(node("p","Ken · "+task.model+" · "+t("checkPriority")));
+        const cost=task.providerCostMicros;
+        if (task.modelCalls===1 && Number.isSafeInteger(cost) && cost>=0) {
+          const amount=(cost/1_000_000).toLocaleString(locale,{minimumFractionDigits:2,maximumFractionDigits:6});
+          item.append(node("p",t("draftFee")+" · USD "+amount));
+        } else item.append(node("p",t("unknownCosts")));
+      }
+      else {
+        const contract=roleFor(task.kind);
+        if (task.roleVersion===contract.version && task.role===contract.role)
+          item.append(node("p",t(task.role)+" · "+t(contract.approvalCheck)));
+      }
       if (task.status === "review" && access === "pilot") {
         if (!data.stale && task.local) {
           const facts=task.kind==="marketing" ? ["source","product","audience","brand"] : ["source","customer","question","product","quote"];
-          for (const key of facts) if (profile[key]) item.append(node("p",t(key)+" · "+profile[key]));
+          for (const key of facts) if (profile[key]) item.append(reference(t(key),profile[key]));
           const check=node("input"), label=node("label");
           check.type="checkbox";
           const accept=button("accept",()=>request("accept",{...scope,task:task.id,checkedFacts:check.checked}));

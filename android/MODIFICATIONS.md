@@ -1,5 +1,9 @@
 # StartupBot native modifications
 
+Paired workspaces now show loading progress, read-only task labels while approval pages load,
+and direct links to active conversations. Pulling to refresh requests a new host snapshot.
+The app resets navigation for a different connection and keeps pending actions tied to their thread.
+
 The Vietnamese interface includes localized onboarding, pairing, chat and accessibility labels. The app uses Android language resources for notifications and Compose screens.
 
 Product labels, install identity, owned artwork and internal build configuration

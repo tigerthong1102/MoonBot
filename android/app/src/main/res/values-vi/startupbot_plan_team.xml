@@ -1,0 +1,26 @@
+<resources>
+    <string name="team_title">Phân tích nhóm</string>
+    <string name="team_start">Bắt đầu phân tích nhóm</string>
+    <string name="team_next">Bước tiếp theo</string>
+    <string name="team_check">Kiểm tra trạng thái</string>
+    <string name="team_stop">Dừng các bước tiếp theo</string>
+    <string name="team_progress">Số bước</string>
+    <string name="team_cost">Chi phí</string>
+    <string name="team_pending">Đang tạm giữ</string>
+    <string name="team_uncertain">Chưa xác nhận được yêu cầu đã gửi. Hãy kiểm tra mức sử dụng trước khi bắt đầu lại.</string>
+    <string name="team_changed">Tài khoản hoặc gói đã thay đổi. Hãy cập nhật mức sử dụng.</string>
+    <string name="team_chief">Chiến lược</string>
+    <string name="team_sales_desk">Bán hàng</string>
+    <string name="team_finance">Tài chính</string>
+    <string name="team_growth">Tiếp thị</string>
+    <string name="team_operations">Vận hành</string>
+    <string name="team_coordinator">Tổng hợp</string>
+    <string name="team_stopped">Đã dừng</string>
+    <string name="team_clear">Xóa nội dung phân tích</string>
+    <string name="team_completed">Đã hoàn tất</string>
+    <string name="team_wait">Đang xử lý…</string>
+    <string name="team_note">Năm lượt phân tích và một bản tổng hợp. Bạn chủ động bắt đầu từng bước.</string>
+    <string name="team_auto">Để Ken chọn đội và mô hình AI</string>
+    <string name="team_auto_note">Bạn duyệt từng bước. Tối đa bảy bước.</string>
+    <string name="team_audit">Kiểm tra độc lập</string>
+</resources>

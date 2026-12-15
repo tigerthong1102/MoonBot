@@ -146,6 +146,7 @@ export interface SendTurnInput {
   approvalModeNow?: () => ApprovalMode;
   /** Fresh owner selection, independent of execution approval and resume state. */
   toolScope?: ToolScope;
+  noTools?: boolean;
   /** The engine's own picture tools are off for this turn: no person's message started it, or today's image cap is
    * reached. A driver whose engine makes pictures under the person's sign-in turns that tool off. */
   noEngineImages?: true;
@@ -577,6 +578,8 @@ export interface ProviderAuthenticationStatus extends Omit<ProviderAuthenticatio
 }
 
 export interface ModelCatalog {
+  /** Provider inventory that the active chat transport cannot run. Never include these IDs in automatic choices. */
+  otherModels?: Array<{ id: string; label: string; custom?: boolean }>;
   hermesCompatibility?: import("../shared/hermes-compatibility.ts").HermesCompatibility;
   default: string;
   options: Array<{
@@ -689,6 +692,7 @@ export interface VerifiedTextTransport {
 }
 
 export interface ProviderInstance {
+  readonly localModel?: boolean;
   /** Destination of an isolated HTTP text call that rejects redirects. */
   readonly isolatedTextOrigin?: string;
   readonly instanceId: InstanceId;

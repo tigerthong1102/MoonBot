@@ -141,7 +141,7 @@ describe("browser sign-in from a paired phone", () => {
     const pkce = await start(onPhone.base);
     expect(pkce.status).toBe(403);
     const pkceError = ((await pkce.json()) as { error: string }).error;
-    expect(pkceError).toMatch(/Continue with ChatGPT on the computer/);
+    expect(pkceError).toMatch(/Sign in with ChatGPT on the computer/);
     expect(pkceError).not.toMatch(/hosted-app approval/);
 
     // A Cloud's added ChatGPT account signs in by device code (no browser callback), from any browser.
@@ -576,6 +576,27 @@ describe("a server's reply wait", () => {
 });
 
 describe("hiding a provider", () => {
+  it("saves desktop Ollama only when edited and preserves its connection across hide and show", async () => {
+    vi.stubEnv("OMB_DESKTOP_PARENT", "1");
+    try {
+      const cfg = { instances: { codex: { driver: "codex" } } } as AppConfig;
+      const { call } = await serve({
+        cfg,
+        persistProviderInstance: async (_, instances) => { cfg.instances = structuredClone(instances); },
+      });
+      const defaults = instanceConfigs(cfg).desktopOllama;
+      expect(defaults.config).toMatchObject({ url: "http://127.0.0.1:11434/v1", catalog: "ollama" });
+      await call("PATCH", "/api/instances/codex", { displayName: "Work" });
+      expect(cfg.instances).not.toHaveProperty("desktopOllama");
+      await call("PATCH", "/api/instances/desktopOllama", { hidden: true });
+      expect(cfg.instances?.desktopOllama).toEqual({ ...defaults, hidden: true });
+      await call("PATCH", "/api/instances/desktopOllama", { hidden: false });
+      expect(cfg.instances?.desktopOllama).toEqual(defaults);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("hides a built-in provider, lists it apart, refuses while a bot uses it, and unhides", async () => {
     const persisted: Array<Record<string, { driver: string; hidden?: boolean }>> = [];
     const cfg = { instances: { a: { driver: "fake" }, hermes: { driver: "fake", displayName: "Hermes" } } };

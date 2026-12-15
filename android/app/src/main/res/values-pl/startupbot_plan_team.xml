@@ -1,0 +1,26 @@
+<resources>
+    <string name="team_title">Analiza zespołowa</string>
+    <string name="team_start">Rozpocznij analizę zespołową</string>
+    <string name="team_next">Następny krok</string>
+    <string name="team_check">Sprawdź stan</string>
+    <string name="team_stop">Zatrzymaj kolejne kroki</string>
+    <string name="team_progress">Kroki</string>
+    <string name="team_cost">Koszt</string>
+    <string name="team_pending">Oczekujące</string>
+    <string name="team_uncertain">Nie potwierdzono dostarczenia. Przed ponownym rozpoczęciem sprawdź zużycie.</string>
+    <string name="team_changed">Zmieniono konto lub plan. Odśwież dane o zużyciu.</string>
+    <string name="team_chief">Strategia</string>
+    <string name="team_sales_desk">Sprzedaż</string>
+    <string name="team_finance">Finanse</string>
+    <string name="team_growth">Marketing</string>
+    <string name="team_operations">Działania operacyjne</string>
+    <string name="team_coordinator">Podsumowanie</string>
+    <string name="team_stopped">Zatrzymano</string>
+    <string name="team_clear">Wyczyść analizę</string>
+    <string name="team_completed">Ukończono</string>
+    <string name="team_wait">Przetwarzanie…</string>
+    <string name="team_note">Pięć analiz i podsumowanie. Każdy krok uruchamiasz samodzielnie.</string>
+    <string name="team_auto">Ken wybiera zespół i modele</string>
+    <string name="team_auto_note">Zatwierdzaj każdy krok. Maksymalnie siedem kroków.</string>
+    <string name="team_audit">Niezależna weryfikacja</string>
+</resources>

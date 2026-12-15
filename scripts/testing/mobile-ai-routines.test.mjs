@@ -184,16 +184,16 @@ it("discloses the issuer session expiry in the quote and rejects a shorter repla
   expect((await f.call("/ai-routines/enable",alice,{...body,...quote,consent:"schedule-managed-ai"})).status).toBe(503);
   expect(other.listing("alice").schedules).toHaveLength(0);
 });
-it("stops active schedules when another account session is revoked",async()=>{
+it.each([true,false])("scopes remote revocation to the issuing session (target issuer=%s)",async issuing=>{
   const otherSession=await f.login("alice");
   const sessions=(await (await f.call("/sessions",otherSession,{account:"alice"})).json()).sessions;
-  const target=sessions.find(row=>row.current).id;
+  const target=sessions.find(row=>row.current!==issuing).id;
   await enable();
   expect((await f.call("/sessions/revoke",alice,{account:"alice",sessionId:target})).status).toBe(200);
   await worker.tick();
-  expect(calls).toBe(0);
-  expect(other.listing("alice").schedules[0].active).toBe(0);
-  expect((await f.call("/ai-routines/list",alice,{account:"alice"})).status).toBe(200);
+  expect(calls).toBe(issuing ? 0 : 1);
+  if (issuing) expect(other.listing("alice").schedules[0].active).toBe(0);
+  expect((await f.call("/ai-routines/list",issuing ? otherSession : alice,{account:"alice"})).status).toBe(200);
 });
 it("does not dispatch a reserved run after logout-all during provisioning",async()=>{
   await enable();
@@ -351,4 +351,49 @@ it("retires the schedule and private output while a restarted worker settles sta
    expect(()=>restarted.issue("alice")).toThrow();
    expect(calls).toBe(1);
  } finally {restarted.db.close()}
+});
+
+it("preserves spending approved by a different session during an unconfirmed logout",async()=>{
+  const second=await f.login("alice");
+  await enable();
+  f.behavior.authOffline=true;
+  expect((await f.call("/logout",second,{})).status).toBe(503);
+  expect(other.listing("alice").schedules[0].active).toBe(1);
+  f.behavior.authOffline=false;
+  expect((await f.call("/logout",second,{})).ok).toBe(true);
+  await worker.tick();
+  expect(calls).toBe(1);
+});
+
+it.each(["logout","stop","logout-all","revoke"])("honors an account schedule after ordinary logout only (%s)",async action=>{
+  const quote=await (await f.call("/ai-routines/quote",alice,{...body,afterLogout:true})).json();
+  const enable={...body,...quote,consent:"schedule-managed-ai-account"};
+  expect((await f.call("/ai-routines/enable",alice,enable)).ok).toBe(true);
+  const target=(await (await f.call("/sessions",alice,{account:"alice"})).json()).sessions.find(row=>row.current).id;
+  if(action==="revoke") expect((await f.call("/sessions/revoke",alice,{account:"alice",sessionId:target})).ok).toBe(true);
+  else if(action==="logout-all") expect((await f.call("/sessions/logout-all",alice,{account:"alice"})).ok).toBe(true);
+  else {
+    expect((await f.call("/logout",alice,{})).ok).toBe(true);
+    expect((await f.call("/ai-routines/list",alice,{account:"alice"})).status).toBe(401);
+    if(action==="stop") {
+      const fresh=await f.login("alice");
+      expect((await f.call("/ai-routines/revoke",fresh,{account:"alice",id:body.id,version:1})).ok).toBe(true);
+    }
+  }
+  peer.db.prepare("UPDATE ai_schedules SET nextAt=? WHERE owner=? AND id=?").run(Date.now()-100,"alice",body.id);
+  await worker.tick();
+  await worker.tick();
+  expect(calls).toBe(action==="logout"?1:0);
+});
+it.each([undefined,"schedule-managed-ai"])("rejects an account quote without matching consent (%s)",async consent=>{
+  const response=await f.call("/ai-routines/quote",alice,{...body,afterLogout:true});
+  expect(response.status).toBe(200);
+  const quote=await response.json();
+  expect((await f.call("/ai-routines/enable",alice,{...body,...quote,consent})).status).toBe(409);
+  expect(other.listing("alice").schedules).toHaveLength(0);
+  expect(calls).toBe(0);
+});
+it("cannot upgrade a legacy quote to spending after logout",async()=>{
+  const quote=await (await f.call("/ai-routines/quote",alice,body)).json();
+  expect((await f.call("/ai-routines/enable",alice,{...body,...quote,consent:"schedule-managed-ai-account"})).status).toBe(409);
 });

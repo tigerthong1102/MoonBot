@@ -159,8 +159,7 @@
     <string name="ui_onboardingcopy_unpaired_home_hint">Auf deinem Computer → StartupBot → Einstellungen → Telefon</string>
     <string name="ui_onboardingcopy_unpaired_home_title">Verbinde dich, wenn du bereit bist</string>
     <string name="ui_onboardingcopy_welcome_connect">Computer verbinden</string>
-    <string name="ui_onboardingcopy_welcome_subtitle">Öffne Chats, bestätige Aktionen und vergib Aufgaben vom Handy aus.</string>
-    <string name="ui_onboardingcopy_welcome_title">Willkommen bei StartupBot</string>
+    <string name="ui_onboardingcopy_welcome_subtitle">Stellen Sie Ihr KI-Team zusammen</string>
     <string name="ui_one_time">Einmal</string>
     <string name="ui_open">Öffnen</string>
     <string name="ui_open_desktop">Desktop öffnen</string>
@@ -317,6 +316,8 @@
     <string name="ui_view_diff">Änderungen ansehen</string>
     <string name="ui_voice">Stimme</string>
     <string name="ui_voice_engine">Sprachdienst</string>
+    <string name="ui_attention_working">Arbeitet</string>
+    <string name="ui_attention_queued">In der Warteschlange</string>
     <string name="ui_waiting_on_you">Warten auf dich</string>
     <string name="ui_watch_s_computer">%1$s Computer ansehen</string>
     <string name="ui_webhook_task">Webhook-Aufgabe</string>
@@ -414,7 +415,7 @@
     <string name="ai_schedule_runs">Maximale Ausführungen (1–30)</string>
     <string name="ai_schedule_recovered">Eine frühere Anfrage hat bereits den Zeitplan gespeichert. Überprüfen Sie die Liste.</string>
     <string name="ai_schedule_review">Zeitplan und Kosten prüfen</string>
-    <string name="ai_schedule_consent">Darf StartupBot diese Anweisung planmäßig an den externen KI-Anbieter senden und dein Wallet belasten, auch wenn dein Telefon offline ist? Hier kannst du weitere Ausführungen stoppen. Die Abmeldung oder der Widerruf einer Sitzung stoppt aktive Zeitpläne.</string>
+    <string name="ai_schedule_consent">Darf StartupBot diese Anweisung planmäßig an den externen KI-Anbieter senden und dein Wallet belasten, auch wenn dein Telefon offline ist? Hier kannst du weitere Ausführungen stoppen. Geplante Ausführungen und Kosten laufen nach der Abmeldung weiter, bis du den Zeitplan stoppst oder die genehmigten Grenzen erreicht sind.</string>
     <string name="ai_schedule_count">Maximale Ausführungen: %1$d</string>
     <string name="ai_schedule_per">Höchstbetrag pro Ausführung: %1$s</string>
     <string name="ai_schedule_total">Höchstbetrag insgesamt: %1$s</string>
@@ -509,6 +510,13 @@
     <string name="usage_close">Schließen</string>
     <string name="usage_prior">Frühere OpenRouter-Besicherungen sind noch in Ablauf (vor heute, UTC)</string>
     <string name="usage_missing">Daten unzugänglich</string>
+    <string name="mobile_legacy_code">E-Mail-Code nur für Konten ohne Passwort</string>
+    <string name="mobile_device_login">Registrieren oder anmelden</string>
+    <string name="mobile_device_open">Im Browser öffnen</string>
+    <string name="mobile_device_match">Gib diesen Code im Browser ein und kehre dann zur Anmeldung zurück.</string>
+    <string name="mobile_device_expired">Dieser Gerätecode ist nicht mehr gültig. Starte die Anmeldung erneut.</string>
+    <string name="mobile_device_pending">Warten auf Bestätigung im Browser.</string>
+    <string name="mobile_account_security">Kontosicherheit</string>
     <string name="mobile_standalone_chat">Ohne Computer chatten</string>
     <string name="mobile_browser_unavailable">Ein Browser installieren, um den Chat zu öffnen.</string>
     <string name="mobile_otp">E-Mail-Code</string>

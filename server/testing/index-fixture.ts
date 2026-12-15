@@ -199,7 +199,7 @@ export const waitForIsolatedServer = async (
   port: number,
   capturedStderr: () => string,
 ): Promise<void> => {
-  const deadline = Date.now() + 20_000;
+  const deadline = Date.now() + hostTimeout(20_000);
   let lastObservedHealth = "none";
   for (;;) {
     if (serverChild.exitCode !== null || serverChild.signalCode !== null) {
@@ -345,13 +345,14 @@ export const claudePrompts = (file = fakeClaudePrompts): string[] =>
 export const COMPUTER_FREE_NOTE = "StartupBot computer update: the computer this conversation waited for is free again. Continue the task that parked waiting for it.";
 
 /** The running turn's first screen call, which is what takes a cloud computer; the answer waits while another turn has it. */
-export const reachForComputer = async () => {
-  const dump = await readJsonFileWhenReady<{ mcpConfig: { mcpServers: { computer: { env: Record<string, string> } } } }>(fakeClaudeDump);
+export const reachForComputer = async (mode: "acquire" | "queue" = "acquire") => {
+  const dump = await readJsonFileWhenReady<{ mcpConfig: { mcpServers: { computer: { env: Record<string, string> } } } }>(fakeClaudeDump, hostTimeout(5_000));
   const env = dump.mcpConfig.mcpServers.computer.env;
-  return fetch(`${env.OMB_HARNESS_URL}/api/internal/computer/mcp`, {
+  const response = fetch(`${env.OMB_HARNESS_URL}/api/internal/computer/mcp`, {
     method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${env.OMB_MCP_TOKEN_COMPUTER}` },
     body: JSON.stringify({ method: "tools/call", params: { name: "screenshot", arguments: {} } }),
   }).catch(() => undefined);
+  return mode === "queue" ? undefined : response;
 };
 
 export const readJsonFileWhenReady = async <T = unknown>(file: string, timeout = 5_000): Promise<T> => {
@@ -1332,7 +1333,7 @@ export function useIndexServer(options: { starterChief?: boolean; generatedTitle
       stderr = "";
       child = start();
       child.stderr!.on("data", (c) => (stderr += c));
-      const deadline = Date.now() + hostTimeout(20_000);
+      const deadline = Date.now() + hostTimeout(process.platform === "win32" ? 25_000 : 20_000);
       let up = false;
       while (!up) {
         try {

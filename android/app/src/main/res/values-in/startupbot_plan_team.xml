@@ -1,0 +1,26 @@
+<resources>
+    <string name="team_title">Analisis tim</string>
+    <string name="team_start">Mulai analisis tim</string>
+    <string name="team_next">Langkah berikutnya</string>
+    <string name="team_check">Periksa status</string>
+    <string name="team_stop">Hentikan langkah berikutnya</string>
+    <string name="team_progress">Langkah</string>
+    <string name="team_cost">Biaya</string>
+    <string name="team_pending">Tertunda</string>
+    <string name="team_uncertain">Pengiriman belum dikonfirmasi. Periksa penggunaan sebelum memulai lagi.</string>
+    <string name="team_changed">Akun atau paket berubah. Perbarui data penggunaan.</string>
+    <string name="team_chief">Strategi</string>
+    <string name="team_sales_desk">Penjualan</string>
+    <string name="team_finance">Keuangan</string>
+    <string name="team_growth">Pemasaran</string>
+    <string name="team_operations">Operasional</string>
+    <string name="team_coordinator">Ringkasan</string>
+    <string name="team_stopped">Dihentikan</string>
+    <string name="team_clear">Hapus analisis</string>
+    <string name="team_completed">Selesai</string>
+    <string name="team_wait">Memproses…</string>
+    <string name="team_note">Lima analisis dan satu ringkasan. Mulai setiap langkah secara manual.</string>
+    <string name="team_auto">Ken memilih tim dan model</string>
+    <string name="team_auto_note">Setujui setiap langkah. Maksimal tujuh langkah.</string>
+    <string name="team_audit">Pemeriksaan independen</string>
+</resources>

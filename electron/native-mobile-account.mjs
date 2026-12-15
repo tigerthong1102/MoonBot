@@ -1,0 +1,312 @@
+import { validDeviceGrant } from "./control-plane-client.mjs";
+import { randomUUID } from "node:crypto";
+
+export const MAX_MESSAGE_BYTES = 8192;
+const uuid = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
+const invalid = () => {
+  throw Error("invalid");
+};
+
+export function accountOrigin(value) {
+  try {
+    const url = new URL(value);
+    if (url.protocol === "https:" && url.origin === value && !/(^|\.)openmausbot\.com\.?$/i.test(url.hostname))
+      return value;
+  } catch {}
+  return null;
+}
+
+// Credentials, the thread scope and idempotency keys never enter the renderer.
+export function nativeAccount(origin, changed, http = fetch, openBrowser, trustedIssuer = "https://startupbot-accounts.startupbot-pilot-038904.workers.dev") {
+  if (!accountOrigin(origin)) invalid();
+  const lifetime = new AbortController();
+  let token,
+    email,
+    device,
+    view,
+    busy = false;
+  let stream,
+    retry,
+    failures = 0;
+  const drafts = new Map();
+  function dispose() {
+    lifetime.abort();
+    stream?.abort();
+    clearTimeout(retry);
+    drafts.clear();
+    view = token = email = device = undefined;
+  }
+  const headers = () => ({
+    "accept-language": "en",
+    "content-type": "application/json",
+    "x-startupbot-client": "companion",
+    origin,
+    ...(token ? { authorization: "Bearer " + token } : {}),
+  });
+  async function request(path, body, timeout = 15000) {
+    const response = await http(origin + path, {
+      method: body ? "POST" : "GET",
+      redirect: "error",
+      credentials: "omit",
+      headers: headers(),
+      signal: AbortSignal.any([lifetime.signal, AbortSignal.timeout(timeout)]),
+      body: body && JSON.stringify(body),
+    });
+    lifetime.signal.throwIfAborted();
+    if (!response.ok) {
+      if (path === "/mobile/device/poll" && (response.status === 401 || response.status === 410)) {
+        email = device = undefined;
+        throw Error("deviceExpired");
+      }
+      const failure = await response.json().catch(() => null);
+      const detail = failure?.error?.code ?? failure?.error;
+      if (response.status === 401 && token) {
+        dispose();
+        throw Error("expired");
+      }
+      // Older gateways localize native errors in the error field. Never echo
+      // response bodies, which can contain provider diagnostics.
+      if (
+        response.status === 429 &&
+        ["managed_budget_exhausted", "The shared AI budget has reached its limit."].includes(detail)
+      )
+        throw Error("budget");
+      if (response.status === 429 && ["account_rate_limit", "Too many requests. Try again later."].includes(detail))
+        throw Error("limit");
+      if (detail === "history_full" || detail === "Delete a conversation to make room.") throw Error("historyFull");
+      if (detail === "thread_full" || detail === "Start a new conversation to continue.") throw Error("full");
+      throw Error(
+        { 401: "code", 402: "balance", 403: "denied", 404: "removed", 409: "conflict", 429: "quota" }[
+          response.status
+        ] ?? "unavailable",
+      );
+    }
+    const data = await response.json();
+    lifetime.signal.throwIfAborted();
+    return data;
+  }
+
+  // The native event stream only invalidates snapshots. Never interpret its
+  // content as a message, permission or an instruction to send a new turn.
+  async function listen() {
+    if (!token || lifetime.signal.aborted || stream) return;
+    const active = (stream = new AbortController());
+    try {
+      const response = await http(origin + "/api/events", {
+        redirect: "error",
+        credentials: "omit",
+        headers: headers(),
+        signal: AbortSignal.any([lifetime.signal, active.signal, AbortSignal.timeout(240000)]),
+      });
+      if (!response.ok || !response.headers.get("content-type")?.startsWith("text/event-stream")) {
+        await response.body?.cancel();
+        if (response.status === 401) {
+          dispose();
+          changed("expired");
+        }
+        return;
+      }
+      const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+      let buffer = "";
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done || active.signal.aborted) return;
+        buffer += value;
+        if (buffer.length > 65536) return;
+        const frames = buffer.split("\n\n");
+        buffer = frames.pop();
+        // Only "hello" means the server has a new snapshot. Token deltas
+        // must not cause a full transcript fetch for each partial answer.
+        if (frames.some((frame) => frame.startsWith("data:") && JSON.parse(frame.slice(5)).kind === "hello")) {
+          failures = 0;
+          changed("refresh");
+        }
+      }
+    } catch {
+    } finally {
+      if (stream === active && !lifetime.signal.aborted) {
+        active.abort();
+        stream = undefined;
+        if (++failures <= 5) retry = setTimeout(listen, 1000 * 2 ** failures + Math.random() * 500);
+        else changed("offline");
+      }
+    }
+  }
+  async function snapshot(threadId, before) {
+    if (before && (!view || view.threadId !== threadId || !view.binding.cursors.has(before))) invalid();
+    const threads = before
+      ? view.threads
+      : (await request("/api/bots?messages=1")).bots.flatMap((bot) =>
+          bot.tasks.map((t) => ({
+            id: t.threadId,
+            bot: bot.id,
+            selected: t.threadId === bot.threadId,
+            phoneOnly: t.provider === "openai-direct",
+            title: t.title || bot.name,
+            busy: t.busy === true,
+            model: t.modelSelection?.model || "",
+          })),
+        );
+    const current = threadId ? threads.find((t) => t.id === threadId) : threads.find((t) => t.selected);
+    if (!current || !uuid.test(current.bot) || !uuid.test(current.id)) {
+      view = undefined;
+      throw Error("removed");
+    }
+    const result = await request(
+      "/api/threads/" + current.id + "/messages?limit=50" + (before ? "&before=" + encodeURIComponent(before) : ""),
+    );
+    const { account, threadInstance, historyGeneration, messages } = result;
+    if (typeof account !== "string" || !uuid.test(threadInstance) || !Number.isSafeInteger(historyGeneration))
+      invalid();
+    const scope = { account, threadInstance, historyGeneration, threadId: current.id };
+    const key = JSON.stringify(scope);
+    if (before && view?.key !== key) throw Error("removed");
+    if (!drafts.has(key)) drafts.set(key, { id: randomUUID(), cursors: new Set() });
+    const binding = drafts.get(key);
+    let delivered = false;
+    if (
+      binding.pending &&
+      messages.some((m) => m.role === "user" && m.id === binding.pending.sendId && m.text === binding.pending.text)
+    ) {
+      binding.pending = undefined;
+      delivered = true;
+    }
+    const cursor = result.hasMore ? messages[0]?.id : undefined;
+    if (cursor) binding.cursors.add(cursor);
+    view = { key, scope, threadId: current.id, bot: current.bot, binding, threads, phoneOnly: current.phoneOnly };
+    return {
+      id: current.id,
+      delivered,
+      phoneOnly: current.phoneOnly,
+      threads,
+      viewId: binding.id,
+      before: cursor,
+      messages: messages.map((m) => ({ id: m.id, role: m.role, text: m.kind === "text" ? m.text : null })),
+    };
+  }
+  async function run(op, args = {}) {
+    if (lifetime.signal.aborted) return { error: "expired" };
+    if (busy) return { error: "busy" };
+    busy = true;
+    try {
+      if (op === "security" && token) {
+        const { issuer } = await request("/mobile/device/issuer", { client: "companion" });
+        if (!accountOrigin(issuer) || issuer !== trustedIssuer) invalid();
+        await openBrowser(issuer + "/account");
+      } else if (op === "browser" && device && !token) {
+        await openBrowser(device.issuer + "/account#code=" + device.code);
+      } else if ((op === "code" || op === "device") && !token) {
+        if (
+          typeof args.email !== "string" ||
+          args.email.length > 254 ||
+          !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(args.email)
+        )
+          invalid();
+        email = device = undefined;
+        if (op === "device") {
+          const challenge = await request("/mobile/device/start", { client: "companion", email: args.email });
+          if (!validDeviceGrant(challenge) || !accountOrigin(challenge.issuer) || challenge.issuer !== trustedIssuer) invalid();
+          email = args.email;
+          device = challenge;
+          return { code: challenge.code };
+        }
+        await request("/mobile/code", { client: "companion", email: args.email });
+        email = args.email;
+      } else if (op === "login" && email && !token) {
+        if (args.save !== true || (!device && (typeof args.otp !== "string" || !/^[^\s]{6,128}$/.test(args.otp)))) invalid();
+        const answer = await request(device ? "/mobile/device/poll" : "/mobile/login", {
+          client: "companion",
+          email,
+          ...(device ? { code: device.code, secret: device.secret } : { otp: args.otp }),
+          desktopDrafts: "deny",
+        });
+        if (device && answer.pending === true) return { error: "devicePending" };
+        if (
+          answer.environment?.environmentId !== "startupbot-mobile:" + origin ||
+          !/^sb_mobile_(?:(?:owned|review)1_)?[\w-]{43}$/.test(answer.token)
+        )
+          invalid();
+        token = answer.token;
+        email = device = undefined;
+        void listen();
+      } else if (!token) invalid();
+      else if (op === "read") {
+        if (!stream) {
+          clearTimeout(retry);
+          failures = 0;
+          void listen();
+        }
+        return await snapshot(args.threadId, args.before);
+      } else if (op === "create") {
+        if (!view || args.viewId !== view.binding.id) invalid();
+        const result = await request("/api/bots/" + view.bot + "/tasks", {});
+        if (!uuid.test(result.bot?.threadId)) invalid();
+        return { id: result.bot.threadId };
+      } else if (op === "send") {
+        if (
+          !view ||
+          view.phoneOnly ||
+          args.viewId !== view.binding.id ||
+          args.threadId !== view.threadId ||
+          args.consent !== true ||
+          typeof args.text !== "string" ||
+          !args.text.trim()
+        )
+          invalid();
+        // Match the gateway before assigning an idempotency key to a send.
+        if (Buffer.byteLength(args.text, "utf8") > MAX_MESSAGE_BYTES) return { error: "tooLong" };
+        const binding = view.binding;
+        if (binding.pending && binding.pending.text !== args.text) throw Error("uncertain");
+        binding.pending ??= { sendId: randomUUID(), text: args.text };
+        try {
+          await request("/api/bots/" + view.bot + "/scoped-messages", { ...view.scope, ...binding.pending }, 90000);
+          binding.pending = undefined;
+        } catch (error) {
+          if (
+            [
+              "balance",
+              "budget",
+              "limit",
+              "quota",
+              "historyFull",
+              "full",
+              "denied",
+              "removed",
+              "conflict",
+            ].includes(error.message)
+          )
+            binding.pending = undefined;
+          else if (!lifetime.signal.aborted) throw Error("uncertain");
+          throw error;
+        }
+      } else if (op === "logout") {
+        await request("/api/auth/logout", {});
+        dispose();
+      } else invalid();
+      return { ok: true };
+    } catch (err) {
+      const safe = [
+        "deviceExpired",
+        "expired",
+        "balance",
+        "budget",
+        "quota",
+        "historyFull",
+        "full",
+        "code",
+        "limit",
+        "denied",
+        "conflict",
+        "uncertain",
+        "invalid",
+        "removed",
+      ];
+      return {
+        error: lifetime.signal.aborted ? "expired" : safe.includes(err.message) ? err.message : "unavailable",
+      };
+    } finally {
+      busy = false;
+    }
+  }
+  return { run, dispose };
+}

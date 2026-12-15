@@ -159,8 +159,7 @@
     <string name="ui_onboardingcopy_unpaired_home_hint">No seu computador → StartupBot → Configurações → Celular</string>
     <string name="ui_onboardingcopy_unpaired_home_title">Conecte quando quiser</string>
     <string name="ui_onboardingcopy_welcome_connect">Conectar meu computador</string>
-    <string name="ui_onboardingcopy_welcome_subtitle">Abra conversas, aprove ações e envie tarefas pelo celular.</string>
-    <string name="ui_onboardingcopy_welcome_title">Boas-vindas ao StartupBot</string>
+    <string name="ui_onboardingcopy_welcome_subtitle">Crie sua equipe de IA</string>
     <string name="ui_one_time">Uma vez</string>
     <string name="ui_open">Abrir</string>
     <string name="ui_open_desktop">Abrir desktop</string>
@@ -317,6 +316,8 @@
     <string name="ui_view_diff">Ver alterações</string>
     <string name="ui_voice">Voz</string>
     <string name="ui_voice_engine">Mecanismo de voz</string>
+    <string name="ui_attention_working">Trabalhando</string>
+    <string name="ui_attention_queued">Na fila</string>
     <string name="ui_waiting_on_you">Aguardando você</string>
     <string name="ui_watch_s_computer">Veja o computador do %1$s</string>
     <string name="ui_webhook_task">Tarefa de webhook</string>
@@ -484,6 +485,13 @@
     <string name="usage_refresh">Atualizar saldo e uso</string>
     <string name="usage_loading">Carregando saldo e uso</string>
     <string name="usage_close">Fechar</string>
+    <string name="mobile_legacy_code">Código por e-mail apenas para contas sem senha</string>
+    <string name="mobile_device_login">Cadastrar ou entrar</string>
+    <string name="mobile_device_open">Abrir no navegador</string>
+    <string name="mobile_device_match">Digite este código no navegador e volte aqui para entrar.</string>
+    <string name="mobile_device_expired">Este código do dispositivo não é mais válido. Reinicie o processo de login.</string>
+    <string name="mobile_device_pending">Aguardando aprovação no navegador.</string>
+    <string name="mobile_account_security">Segurança da conta</string>
     <string name="mobile_standalone_chat">Conversar sem computador</string>
     <string name="mobile_browser_unavailable">Instale um navegador para abrir o chat.</string>
     <string name="mobile_otp">Código de e-mail</string>

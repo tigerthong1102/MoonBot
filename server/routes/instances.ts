@@ -504,7 +504,7 @@ export function createInstanceRoutes(deps: InstanceRouteDeps): RouteHandler {
             if (instance.authenticationMethod === "browser") {
               return json(res, 403, { error: `This sign-in happens in a browser on the computer running ${productName()}. Open ${productName()} there to sign in.` });
             }
-            return json(res, 403, { error: `Continue with ChatGPT on the computer running ${productName()}: this sign-in finishes in a browser there. Open ${productName()} on that computer to sign in.` });
+            return json(res, 403, { error: `Sign in with ChatGPT on the computer running ${productName()}: this sign-in finishes in a browser there. Open ${productName()} on that computer to sign in.` });
           }
           const started = await providerAuthSessions.start(instance, owner);
           if (started.phase === "succeeded") registry.forgetSnapshots();
@@ -638,7 +638,7 @@ export function createInstanceRoutes(deps: InstanceRouteDeps): RouteHandler {
       providerInstancesChanging.add(instanceId);
       try {
         const result = body.cli === undefined ? { ok: true, config: cfg } : withInstanceCli(cfg, instanceId, body.cli);
-        const instances = persistableInstanceConfigs(result.config);
+        const instances = persistableInstanceConfigs(result.config, instanceId);
         if (!result.ok || !Object.hasOwn(instances, instanceId)) return json(res, 404, { error: `unknown instance "${instanceId}"` });
         const entry = instances[instanceId];
         if ((body.configDir !== undefined && entry.driver !== "claudeAgent") || (body.displayName !== undefined && !["claudeAgent", "codex", "antigravityAgent"].includes(entry.driver))) {

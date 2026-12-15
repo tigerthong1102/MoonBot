@@ -161,7 +161,11 @@ const __APP_VERSION__: string;
         report(id: string, result: { text: string } | { status: "done" | "failed" | "unavailable" }): Promise<void>;
       };
       personalAccount?: {
-        updatesConsent: import("../../electron/updates-consent.mjs").UpdatesConsentBridge;
+        browser?: {
+          open(code?: string): Promise<void>;
+          device(email: string, code?: string): Promise<{ code: string } | "pending" | "ok" | "invalid" | "limited" | "unavailable">;
+        };
+        updatesConsent?: import("../../electron/updates-consent.mjs").UpdatesConsentBridge;
         sendCode(email: string): Promise<"ok" | "invalid" | "limited" | "unavailable">;
         verify(email: string, code: string): Promise<"ok" | "invalid" | "limited" | "unavailable">;
         onPrompt(callback: (inbox: boolean) => void): () => void;

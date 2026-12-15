@@ -24,6 +24,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
@@ -51,6 +53,7 @@ import java.util.Calendar
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
@@ -245,6 +248,170 @@ class AndroidThreadNavigationTest {
     }
 
     @Test
+    fun accountUsageTeamReviewChargesOnlyManualStepsAndStopsTheOriginalTask() {
+        fun plan(used: Int) = """{"period":"p","name":"Plus","end":2100000000000,"allowance":1000000,
+            "used":$used,"pending":0,"remaining":${1000000 - used},"active":true,"models":["mini"]}"""
+        answerAction = { request ->
+            if (request.path == "/api/account-usage") {
+                json("""{"account":"alice","unit":"microUSD","available":0,"expires":null,
+                    "byokTodayUTC":{"settled":0,"pending":0},"commercial":${plan(0)}}""")
+            } else {
+                val input = org.json.JSONObject(request.body.clone().readUtf8())
+                val result = when (input.getString("operation")) {
+                    "step" -> """"role":"chief","reply":"Test strategy","continuation":"sealed","done":false"""
+                    "status" -> """"stopped":false"""
+                    else -> """"stopped":true"""
+                }
+                json("""{"account":"alice","task":"${input.getString("task")}","steps":1,"cost":10000,
+                    "pending":0,"commercial":${plan(10000)},$result}""")
+            }
+        }
+        mount(mobile = true) { AccountUsageButton(scene.session, "thread-fixture") }
+        fun awaitText(label: String) = compose.waitUntil(10_000) {
+            compose.onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Balance and usage").performClick()
+        awaitText("mini")
+        compose.onNodeWithText("mini").performScrollTo().performClick()
+        compose.onNodeWithText("Message").performScrollTo().performTextInput("Plan a launch")
+        compose.onNodeWithText("Start team review", substring = true).performScrollTo().performClick()
+        awaitText("Test strategy")
+        compose.onNodeWithText("1%").assertExists()
+        compose.onNodeWithText("Next step").assertIsEnabled()
+        compose.onNodeWithText("Stop future steps").performScrollTo().performClick()
+        awaitText("Stopped")
+        compose.onNodeWithText("Next step").assertDoesNotExist()
+        val calls = requests.filter { it.path == "/api/commercial-work" }.map { org.json.JSONObject(it.body.readUtf8()) }
+        assertEquals(listOf("step", "stop"), calls.map { it.getString("operation") })
+        assertEquals(1, calls.map { it.getString("task") }.distinct().size)
+        assertTrue(calls.all { it.getInt("budget") == 50000 && it.getString("kind") == "team" })
+    }
+
+    @Test
+    fun accountUsageKenTeamStartsWithExplicitBudgetAndKeepsItsChosenModel() {
+        fun plan(used: Int) = """{"period":"p","name":"Plus","end":2100000000000,"allowance":1000000,
+            "used":$used,"pending":0,"remaining":${1000000 - used},"active":true,"models":["mini"]}"""
+        answerAction = { request ->
+            if (request.path == "/api/account-usage") {
+                json("""{"account":"alice","unit":"microUSD","available":0,"expires":null,
+                    "byokTodayUTC":{"settled":0,"pending":0},"commercial":${plan(0)}}""")
+            } else {
+                val input = org.json.JSONObject(request.body.clone().readUtf8())
+                val result = when (input.getString("operation")) {
+                    "step" -> """"role":"chief","total":4,"model":"mini","stopped":false,"reply":"Cutting capacity","continuation":"sealed","done":false"""
+                    "status" -> """"stopped":false"""
+                    else -> """"stopped":true"""
+                }
+                json("""{"account":"alice","task":"${input.getString("task")}","steps":1,"cost":10000,
+                    "pending":0,"commercial":${plan(10000)},$result}""")
+            }
+        }
+        mount(mobile = true) { AccountUsageButton(scene.session, "thread-fixture") }
+        fun awaitText(label: String) = compose.waitUntil(10_000) {
+            compose.onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Balance and usage").performClick()
+        awaitText("mini")
+        compose.onNodeWithText("Message").performScrollTo().performTextInput("Plan a launch")
+        compose.onNodeWithText("Ken chooses the team and models", substring = true).performScrollTo().performClick()
+        awaitText("Cutting capacity")
+        compose.onNodeWithText("1%").assertExists()
+        compose.onNodeWithText("Next step").assertIsEnabled()
+        compose.onNodeWithText("Stop future steps").performScrollTo().performClick()
+        awaitText("Stopped")
+        compose.onNodeWithText("Next step").assertDoesNotExist()
+        val calls = requests.filter { it.path == "/api/commercial-work" }.map { org.json.JSONObject(it.body.readUtf8()) }
+        assertEquals(listOf("step", "stop"), calls.map { it.getString("operation") })
+        assertEquals(1, calls.map { it.getString("task") }.distinct().size)
+        assertTrue(calls.all { it.getInt("budget") == 200000 && it.getString("kind") == "kenTeam" && !it.has("model") })
+    }
+
+    @Test
+    fun accountUsageRequiresReselectionAfterPaidModelDisappears() {
+        val reads = AtomicInteger()
+        answerAction = {
+            val models = if (reads.getAndIncrement() == 0) """["mini","nano"]""" else """["mini"]"""
+            json("""{"account":"alice","unit":"microUSD","available":0,"expires":null,"byokTodayUTC":{"settled":0,"pending":0},"commercial":{"period":"p","name":"Plus","end":1234,"allowance":100,"used":0,"pending":0,"remaining":100,"active":true,"models":$models}}""")
+        }
+        mount(mobile = true) { AccountUsageButton(scene.session, "thread-fixture") }
+        compose.onNodeWithText("Balance and usage").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("nano").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("nano").performScrollTo().performClick()
+        compose.onNodeWithText("Message").performScrollTo().performTextInput("Keep this draft")
+        val draft = compose.onNodeWithText("Draft a reply using plan allowance")
+        val chat = compose.onNodeWithText("Chat · Plus", substring = true)
+        draft.assertIsEnabled()
+        chat.assertIsEnabled()
+        compose.onNodeWithText("Refresh balance and usage").performScrollTo().performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("nano").fetchSemanticsNodes().isEmpty() }
+        draft.assertIsNotEnabled()
+        chat.assertIsNotEnabled()
+        compose.onNodeWithText("Keep this draft").assertExists()
+        compose.onNodeWithText("mini").performScrollTo().performClick()
+        draft.assertIsEnabled()
+        chat.assertIsEnabled()
+        assertTrue(requests.none { it.path?.startsWith("/api/commercial-") == true })
+    }
+
+    @Test
+    fun accountUsageExhaustedWindowShowsRecoveryAndHidesPaidActions() {
+        val plan = """{"period":"p","name":"Plus","end":2100000000000,"allowance":10000000,"used":500000,"pending":0,
+            "remaining":9500000,"active":true,"models":["small"],"spendable":0,
+            "windows":[{"hours":5,"limit":500000,"remaining":0,"nextAt":2000000000000},
+            {"hours":168,"limit":2500000,"remaining":2000000,"nextAt":2000600000000}]}"""
+        answerAction = {
+            json("""{"account":"alice","unit":"microUSD","available":0,"expires":null,"byokTodayUTC":{"settled":0,"pending":0},"commercial":$plan}""")
+        }
+        mount(mobile = true) { AccountUsageButton(scene.session, "thread-fixture") }
+        compose.onNodeWithText("Balance and usage").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("5 h · USD 0 / USD 0.5").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Available for AI").assertExists()
+        compose.onNodeWithText("168 h · USD 2 / USD 2.5").assertExists()
+        assertEquals(2, compose.onAllNodesWithText("Next partial reset", substring = true).fetchSemanticsNodes().size)
+        compose.onNodeWithText("small").assertDoesNotExist()
+        compose.onNodeWithText("Draft a reply using plan allowance").assertDoesNotExist()
+        assertEquals(0, requests.count { it.path?.startsWith("/api/commercial-") == true })
+    }
+
+    @Test
+    fun accountUsageRefreshReplacesTheNoticeAtTheSameBalance() {
+        val threshold = AtomicInteger(25)
+        answerAction = {
+            val plan = """{"period":"p","name":"Plus","end":2100000000000,"allowance":10000000,"used":7900000,"pending":100000,
+                "remaining":2000000,"active":true,"models":["small"],"noticeAt":${threshold.get()}}"""
+            json("""{"account":"alice","unit":"microUSD","available":0,"expires":null,"byokTodayUTC":{"settled":0,"pending":0},"commercial":$plan}""")
+        }
+        mount(mobile = true) { AccountUsageButton(scene.session, "thread-fixture") }
+        compose.onNodeWithText("Balance and usage").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("25%").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Usage alert").assertExists()
+        compose.onNodeWithText("80%").assertExists()
+        threshold.set(70)
+        compose.onNodeWithText("Refresh balance and usage").performScrollTo().performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("70%").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("25%").assertDoesNotExist()
+        compose.onNodeWithText("80%").assertExists()
+        assertEquals(0, requests.count { it.path?.startsWith("/api/commercial-") == true })
+    }
+
+    @Test
+    fun accountUsageSeparatesHoldsFromSettledCharges() {
+        val plan = """{"period":"p","name":"Plus","end":2100000000000,"allowance":10000000,"used":7900000,"pending":1600000,
+            "remaining":500000,"active":true,"models":["small"],"spendable":500000}"""
+        answerAction = {
+            json("""{"account":"alice","unit":"microUSD","available":0,"expires":null,"byokTodayUTC":{"settled":0,"pending":0},"commercial":$plan}""")
+        }
+        mount(mobile = true) { AccountUsageButton(scene.session, "thread-fixture") }
+        compose.onNodeWithText("Balance and usage").performClick()
+        val message = "Your allowance is nearly exhausted."
+        compose.waitUntil(10_000) { compose.onAllNodesWithText(message).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("95%").assertExists()
+        compose.onNodeWithText("USD 1.6").assertExists()
+        compose.onNodeWithText("Your entire allowance is used or reserved.").assertDoesNotExist()
+        assertEquals(0, requests.count { it.path?.startsWith("/api/commercial-") == true })
+    }
+
+    @Test
     fun accountUsageRefreshHidesOldAmountsWhenOwnerChanges() {
         val reads = AtomicInteger()
         answerAction = {
@@ -266,9 +433,14 @@ class AndroidThreadNavigationTest {
     @Test
     fun `managed schedule displays the exact quote and sends consent only on confirmation`() {
         val empty = """{"schedules":[],"runs":[]}"""
+        val quoteCount = AtomicInteger()
         answerAction = { request ->
             when(request.path) {
-                "/api/ai-routines/quote" -> json("""{"model":"fixture-model","quoteId":"grant-quote","perRunMicros":12500,"totalMicros":12500,"nextAt":20000,"expires":90000}""")
+                "/api/ai-routines/quote" -> {
+                    val revision = quoteCount.incrementAndGet()
+                    val cost = 12500 * revision
+                    json("""{"model":"fixture-model","quoteId":"quote-$revision","perRunMicros":$cost,"totalMicros":$cost,"nextAt":20000,"expires":90000}""")
+                }
                 "/api/ai-routines/receipt" -> json("""{"schedule":null}""")
                 else -> json(empty)
             }
@@ -280,18 +452,30 @@ class AndroidThreadNavigationTest {
         compose.onNodeWithText("Review schedule and cost").performScrollTo().performClick()
         compose.waitUntil(10000) { compose.onAllNodesWithText("Authorize schedule").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("external AI provider",substring=true).assertExists()
+        compose.onNodeWithText("charges continue after you sign out", substring = true).assertExists()
         compose.onNodeWithText("Maximum total: USD 0.0125").assertExists()
         compose.onNodeWithText("Authorization expires:",substring=true).assertExists()
         compose.onNodeWithText("Cancel").performClick()
         assertTrue(requests.none {it.path=="/api/ai-routines/enable"})
         compose.onNodeWithText("Review schedule and cost").performScrollTo().performClick()
         compose.waitUntil(10000) { compose.onAllNodesWithText("Authorize schedule").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Maximum total: USD 0.025").assertExists()
         compose.onNodeWithText("Authorize schedule").performClick()
         compose.waitUntil(10000) { requests.any {it.path=="/api/ai-routines/enable"} }
         val saved=org.json.JSONObject(requests.single {it.path=="/api/ai-routines/enable"}.body.readUtf8())
         assertEquals("alice",saved.getString("account"))
-        assertEquals("schedule-managed-ai",saved.getString("consent"))
-        assertEquals("grant-quote",saved.getString("quoteId"))
+        val quotes = requests.filter { it.path == "/api/ai-routines/quote" }
+        assertEquals(2, quotes.size)
+        quotes.forEach {
+            val input = org.json.JSONObject(it.body.clone().readUtf8())
+            assertEquals("alice", input.getString("account"))
+            assertEquals(true, input.get("afterLogout"))
+            assertFalse(input.has("consent"))
+        }
+        assertEquals("schedule-managed-ai-account",saved.getString("consent"))
+        assertEquals(25000, saved.getInt("perRunMicros"))
+        assertEquals(25000, saved.getInt("totalMicros"))
+        assertEquals("quote-2",saved.getString("quoteId"))
         assertEquals(90000,saved.getInt("expires"))
     }
 

@@ -1,0 +1,26 @@
+<resources>
+    <string name="team_title">チーム分析</string>
+    <string name="team_start">チーム分析を開始</string>
+    <string name="team_next">次のステップ</string>
+    <string name="team_check">状況を確認</string>
+    <string name="team_stop">以降のステップを停止</string>
+    <string name="team_progress">ステップ</string>
+    <string name="team_cost">費用</string>
+    <string name="team_pending">保留中</string>
+    <string name="team_uncertain">送信を確認できません。再開前に利用状況を確認してください。</string>
+    <string name="team_changed">アカウントまたはプランが変更されました。利用状況を更新してください。</string>
+    <string name="team_chief">戦略</string>
+    <string name="team_sales_desk">営業</string>
+    <string name="team_finance">財務</string>
+    <string name="team_growth">マーケティング</string>
+    <string name="team_operations">業務運営</string>
+    <string name="team_coordinator">まとめ</string>
+    <string name="team_stopped">停止済み</string>
+    <string name="team_clear">分析をクリア</string>
+    <string name="team_completed">完了</string>
+    <string name="team_wait">処理中…</string>
+    <string name="team_note">5つの分析とまとめ。各ステップは手動で開始します。</string>
+    <string name="team_auto">チームとモデルの選択をKenに任せる</string>
+    <string name="team_auto_note">各ステップで承認が必要です。最大7ステップです。</string>
+    <string name="team_audit">独立した検証</string>
+</resources>

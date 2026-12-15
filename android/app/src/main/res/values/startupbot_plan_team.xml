@@ -1,0 +1,26 @@
+<resources>
+    <string name="team_title">Team review</string>
+    <string name="team_start">Start team review</string>
+    <string name="team_next">Next step</string>
+    <string name="team_check">Check status</string>
+    <string name="team_stop">Stop future steps</string>
+    <string name="team_progress">Steps</string>
+    <string name="team_cost">Cost</string>
+    <string name="team_pending">Pending</string>
+    <string name="team_uncertain">Delivery unconfirmed. Check usage before starting again.</string>
+    <string name="team_changed">Account or plan changed. Refresh your usage.</string>
+    <string name="team_chief">Strategy</string>
+    <string name="team_sales_desk">Sales</string>
+    <string name="team_finance">Finance</string>
+    <string name="team_growth">Marketing</string>
+    <string name="team_operations">Operations</string>
+    <string name="team_coordinator">Summary</string>
+    <string name="team_stopped">Stopped</string>
+    <string name="team_clear">Clear review</string>
+    <string name="team_completed">Completed</string>
+    <string name="team_wait">Working…</string>
+    <string name="team_note">Five reviews and a summary. Start each step yourself.</string>
+    <string name="team_auto">Ken chooses the team and models</string>
+    <string name="team_auto_note">Approve each step. Up to seven steps.</string>
+    <string name="team_audit">Independent check</string>
+</resources>

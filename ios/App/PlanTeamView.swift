@@ -1,0 +1,239 @@
+import CompanionCore
+import SwiftUI
+
+struct PlanTeamView: View {
+    @EnvironmentObject private var session: Session
+    @Environment(\.locale) private var locale
+    let connectionID: String
+    let revision: UUID
+    let account: String
+    let plan: CompanionClient.PlanUsage
+    let model, brief: String
+    let blocked: Bool
+    @Binding var review: PlanTeamReview?
+    @Binding var latest: CompanionClient.PlanUsage?
+    @Binding var archiveBusy: Bool
+    @State private var remember = false
+    @State private var saved: [PlanTeamReview.Saved]?
+    @State private var deleting: PlanTeamReview.Saved?
+    @State private var archiveError = false
+    @State private var running: PlanTeamReview.Operation?
+    @State private var stopRequested = false
+    @State private var failed = false
+    @State private var business = ""
+    @State private var custom = ""
+    @State private var amendment = ""
+    private var correction: String? {
+        let value = amendment.trimmingCharacters(in: .whitespacesAndNewlines)
+        return value.isEmpty ? nil : value
+    }
+    private var typedBrief: String {
+        guard model.isEmpty, !business.isEmpty else { return brief }
+        let label = businessName(business, custom, locale)
+        guard !brief.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, !label.isEmpty,
+              label.utf16.count <= 100, label.rangeOfCharacter(from: CharacterSet.controlCharacters.union(.newlines)) == nil
+        else { return "" }
+        return String(localized: "Business type", locale: locale) + " · " + label + "\n" + brief
+    }
+
+    var body: some View {
+        if let review {
+            if review.completed { answers(review) }
+            details(review)
+            actions(review)
+            if !review.completed { answers(review) }
+        } else {
+            if model.isEmpty {
+                archive
+                Toggle("business.remember", isOn: $remember)
+                    .accessibilityIdentifier("ken-save-progress")
+                BusinessTypePicker(selection: $business, custom: $custom, optional: true)
+            }
+            let start = PlanTeamReview(account: account, plan: plan, model: model, brief: typedBrief, adaptive: model.isEmpty, saveProgress: remember)
+            Button { run(start, .step) } label: {
+                VStack(alignment: .leading) {
+                    if start.adaptive {
+                        Text("Ken chooses the team and models", tableName: "StartupBotMobile")
+                    } else {
+                        Text("Start team review", tableName: "StartupBotMobile")
+                    }
+                    Text(verbatim: "≤ " + usageAmount(start.limit, locale: locale))
+                    if start.adaptive {
+                        Text("Approve each step. Up to seven steps.", tableName: "StartupBotMobile")
+                            .font(.footnote)
+                    } else {
+                        Text("Five reviews and a summary. Start each step yourself.", tableName: "StartupBotMobile")
+                            .font(.footnote)
+                    }
+                }
+            }
+            .disabled(blocked || !start.canAdvance(using: plan))
+            .accessibilityIdentifier("managed-team-start")
+        }
+    }
+
+    @ViewBuilder private func details(_ team: PlanTeamReview) -> some View {
+        LabeledContent {
+            if team.adaptive { Text("Ken chooses the team and models", tableName: "StartupBotMobile") }
+            else { Text(verbatim: team.model) }
+        } label: { Text("Team review", tableName: "StartupBotMobile") }
+        DisclosureGroup {
+            Text(verbatim: team.brief).font(.callout).lineSpacing(3).textSelection(.enabled)
+            ForEach(team.corrections.indices, id: \.self) { index in
+                Text(verbatim: team.corrections[index]).font(.callout).lineSpacing(3).textSelection(.enabled)
+            }
+        } label: { Text("Message") }
+        LabeledContent {
+            Text(verbatim: "\(team.steps) / \(team.total)")
+        } label: { Text("Steps", tableName: "StartupBotMobile") }
+        if team.steps > 0 {
+            LabeledContent {
+                Text(verbatim: usageAmount(team.cost, locale: locale) + " / " + usageAmount(team.limit, locale: locale))
+            } label: { Text("Cost", tableName: "StartupBotMobile") }
+            LabeledContent {
+                Text(verbatim: usageAmount(team.pending, locale: locale))
+            } label: { Text("Pending reservation", tableName: "StartupBotMobile") }
+        }
+        if running != nil { ProgressView { Text("Working…", tableName: "StartupBotMobile") } }
+        if team.stopped {
+            Text("Stopped", tableName: "StartupBotMobile")
+        } else if team.completed {
+            Text("Completed")
+        }
+        if failed || team.uncertain {
+            Text("Delivery unconfirmed. Check usage before starting again.", tableName: "StartupBotMobile")
+        }
+    }
+
+    @ViewBuilder private func answers(_ team: PlanTeamReview) -> some View {
+        ForEach(Array(team.answers.indices.reversed()), id: \.self) { index in
+            let answer = team.answers[index]
+            KenReport(position: index + 1, title: label(answer.role), answer: answer,
+                      latest: index == team.answers.count - 1).id(index)
+        }
+    }
+
+    @ViewBuilder private func actions(_ team: PlanTeamReview) -> some View {
+        if !team.completed && !team.stopped {
+            if !team.uncertain {
+                if team.canCorrect {
+                    KenLabeledField(title: "business.correction", text: $amendment, axis: .vertical,
+                                    identifier: "ken-correction")
+                        .disabled(running != nil)
+                    if let correction, correction.utf8.count > 600 {
+                        Text("Shorten your question or remove an attachment.").foregroundStyle(.red)
+                    }
+                }
+                Button { run(team, .step) } label: { Text("Next step", tableName: "StartupBotMobile") }
+                    .disabled(running != nil || failed || (correction?.utf8.count ?? 0) > 600 || !team.canAdvance(using: plan))
+                    .accessibilityIdentifier("managed-team-next")
+            }
+            Button {
+                if running == .step { stopRequested = true } else { run(team, .stop) }
+            } label: { Text("Stop future steps", tableName: "StartupBotMobile") }
+                .disabled(stopRequested || running == .status || running == .stop)
+                .accessibilityIdentifier("managed-team-stop")
+        }
+        Button { run(team, .status) } label: { Text("Check status", tableName: "StartupBotMobile") }
+            .disabled(running != nil)
+            .accessibilityIdentifier("managed-team-status")
+        if team.stopped || team.completed || team.uncertain || team.saveProgress {
+            Button { review = nil; failed = false; business = ""; custom = ""; amendment = ""; remember = false; saved = nil } label: { Text("Clear review", tableName: "StartupBotMobile") }
+                .disabled(running != nil)
+        }
+    }
+
+    @ViewBuilder private var archive: some View {
+        Button("business.saved") { load() }
+            .disabled(blocked).accessibilityIdentifier("ken-saved")
+            .confirmationDialog("business.forget", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), presenting: deleting) { item in
+                Button("Delete", role: .destructive) { load(item, remove: true) }
+                Button("Cancel", role: .cancel) {}
+            }
+        if archiveError { Text("business.unavailable") }
+        if let saved {
+            if saved.isEmpty { Text("business.empty") }
+            ForEach(saved) { item in
+                HStack {
+                    Button {
+                        load(item)
+                    } label: {
+                        VStack(alignment: .leading) {
+                            if let preview = item.preview { Text(verbatim: preview).lineLimit(2) }
+                            Text(verbatim: String(item.task.prefix(8)) + " · " + usageAmount(item.cost, locale: locale))
+                            HStack { Text("business.expires"); Text(Date(timeIntervalSince1970: Double(item.expires) / 1000), format: .dateTime.day().month().hour().minute()) }
+                        }
+                    }.accessibilityIdentifier("ken-restore")
+                    Spacer()
+                    Button(role: .destructive) { deleting = item } label: { Label("Delete", systemImage: "trash").labelStyle(.iconOnly) }
+                }.buttonStyle(.borderless).disabled(blocked)
+            }
+        }
+    }
+
+    @MainActor private func load(_ item: PlanTeamReview.Saved? = nil, remove: Bool = false) {
+        guard !blocked, review == nil, session.clientRevision == revision, session.connection?.id == connectionID else { return }
+        archiveBusy = true
+        archiveError = false
+        Task { @MainActor in
+            defer { archiveBusy = false }
+            do {
+                if let item, !remove {
+                    let job = try await session.mobileAccountRequest(connectionID: connectionID) { client in
+                        try await client.openTeam(item, account: account, period: plan.period)
+                    }
+                    latest = job.plan
+                    review = job
+                    amendment = ""
+                } else {
+                    saved = try await session.mobileAccountRequest(connectionID: connectionID) { client in
+                        if let item { try await client.deleteTeam(item, account: account, period: plan.period) }
+                        return try await client.savedTeams(account: account, period: plan.period)
+                    }
+                }
+            } catch { archiveError = true }
+        }
+    }
+
+    @MainActor private func run(_ team: PlanTeamReview, _ operation: PlanTeamReview.Operation) {
+        guard running == nil, session.clientRevision == revision, session.connection?.id == connectionID else { return }
+        let update = operation == .step && team.canCorrect ? correction : nil
+        running = operation
+        review = team
+        failed = false
+        Task { @MainActor in
+            var updated = team
+            do {
+                guard session.clientRevision == revision else { return }
+                updated = try await session.mobileAccountRequest(connectionID: connectionID) { client in
+                    try await client.teamReview(team, operation: operation, account: account, plan: plan, correction: update)
+                }
+            } catch {
+                if operation == .step { updated.markUnconfirmed() }
+                failed = true
+            }
+            guard revision == session.clientRevision, session.connection?.id == connectionID else { return }
+            if !failed && operation == .step { amendment = "" }
+            review = updated
+            if !failed { latest = updated.plan }
+            running = nil
+            if stopRequested {
+                stopRequested = false
+                if !updated.stopped && !updated.completed { run(updated, .stop) }
+            }
+        }
+    }
+
+    private func label(_ role: PlanTeamReview.Role) -> LocalizedStringKey {
+        switch role {
+        case .chief: "Strategy"
+        case .salesDesk: "Sales"
+        case .finance: "Finance"
+        case .growth: "Marketing"
+        case .operations: "Operations"
+        case .coordinator: "Summary"
+        case .specialist: "Team review"
+        case .audit: "Independent check"
+        }
+    }
+}

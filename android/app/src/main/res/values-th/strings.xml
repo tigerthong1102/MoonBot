@@ -159,8 +159,7 @@
     <string name="ui_onboardingcopy_unpaired_home_hint">บนคอมพิวเตอร์ของคุณ → StartupBot → การตั้งค่า → โทรศัพท์</string>
     <string name="ui_onboardingcopy_unpaired_home_title">เชื่อมต่อเมื่อพร้อม</string>
     <string name="ui_onboardingcopy_welcome_connect">เชื่อมต่อคอมพิวเตอร์ของฉัน</string>
-    <string name="ui_onboardingcopy_welcome_subtitle">เปิดแชต อนุมัติการดำเนินการ และมอบหมายงานใหม่จากโทรศัพท์</string>
-    <string name="ui_onboardingcopy_welcome_title">ยินดีต้อนรับสู่ StartupBot</string>
+    <string name="ui_onboardingcopy_welcome_subtitle">สร้างทีม AI ของคุณ</string>
     <string name="ui_one_time">หนึ่งครั้ง</string>
     <string name="ui_open">เปิด</string>
     <string name="ui_open_desktop">เปิดเดสก์ท็อป</string>
@@ -317,6 +316,8 @@
     <string name="ui_view_diff">ดูการเปลี่ยนแปลง</string>
     <string name="ui_voice">เสียง</string>
     <string name="ui_voice_engine">ระบบเสียงพูด</string>
+    <string name="ui_attention_working">กำลังทำงาน</string>
+    <string name="ui_attention_queued">อยู่ในคิว</string>
     <string name="ui_waiting_on_you">รอคุณ</string>
     <string name="ui_watch_s_computer">ดูคอมพิวเตอร์ของ %1$s</string>
     <string name="ui_webhook_task">งาน Webhook</string>
@@ -414,7 +415,7 @@
     <string name="ai_schedule_runs">จำนวนครั้งสูงสุด (1–30)</string>
     <string name="ai_schedule_recovered">คําขอก่อนหน้านี้ได้บันทึกตาราง ดูรายการ</string>
     <string name="ai_schedule_review">ตรวจสอบกำหนดการและค่าใช้จ่าย</string>
-    <string name="ai_schedule_consent">อนุญาตให้ StartupBot ส่งคำสั่งนี้ให้ผู้ให้บริการ AI ภายนอกและหักเงินจากกระเป๋าตามกำหนดแม้โทรศัพท์จะออฟไลน์หรือไม่ คุณหยุดการทำงานครั้งถัดไปได้ที่นี่ การออกจากระบบหรือเพิกถอนเซสชันจะหยุดกำหนดการที่ใช้งานอยู่</string>
+    <string name="ai_schedule_consent">อนุญาตให้ StartupBot ส่งคำสั่งนี้ให้ผู้ให้บริการ AI ภายนอกและหักเงินจากกระเป๋าตามกำหนดแม้โทรศัพท์จะออฟไลน์หรือไม่ คุณหยุดการทำงานครั้งถัดไปได้ที่นี่ หลังออกจากระบบ งานจะยังทำตามกำหนดและหักเงินจนกว่าคุณจะสั่งหยุดหรือถึงขีดจำกัดที่อนุมัติไว้</string>
     <string name="ai_schedule_count">จำนวนครั้งสูงสุด: %1$d</string>
     <string name="ai_schedule_per">วงเงินต่อครั้ง: %1$s</string>
     <string name="ai_schedule_total">วงเงินรวม: %1$s</string>
@@ -509,6 +510,13 @@
     <string name="usage_close">ปิด</string>
     <string name="usage_prior">การจอง OpenRouter ก่อนหน้านี้ยังคงรอ (ก่อนวันนี้ UTC)</string>
     <string name="usage_missing">ข้อมูลไม่สามารถใช้ได้</string>
+    <string name="mobile_legacy_code">รหัสอีเมลใช้ได้เฉพาะบัญชีที่ยังไม่มีรหัสผ่าน</string>
+    <string name="mobile_device_login">สมัครหรือเข้าสู่ระบบ</string>
+    <string name="mobile_device_open">เปิดในเบราว์เซอร์</string>
+    <string name="mobile_device_match">ป้อนรหัสนี้ในเบราว์เซอร์ แล้วกลับมาที่นี่เพื่อเข้าสู่ระบบ</string>
+    <string name="mobile_device_expired">รหัสอุปกรณ์นี้ใช้ไม่ได้แล้ว โปรดเริ่มเข้าสู่ระบบใหม่</string>
+    <string name="mobile_device_pending">กำลังรอการอนุมัติในเบราว์เซอร์</string>
+    <string name="mobile_account_security">ความปลอดภัยของบัญชี</string>
     <string name="mobile_standalone_chat">แชตโดยไม่ใช้คอมพิวเตอร์</string>
     <string name="mobile_browser_unavailable">ติดตั้งเบราว์เซอร์เพื่อเปิดแชท</string>
     <string name="mobile_otp">รหัสจากอีเมล</string>

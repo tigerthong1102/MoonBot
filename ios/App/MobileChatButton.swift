@@ -6,6 +6,23 @@ struct MobileChatButton: View {
     @State private var presenting = false
     var title: LocalizedStringKey = "Chat without a computer"
 
+    var prominent = false
+    var visible = true
+    var offerSavedAccounts = false
+    @State private var choosingAccount = false
+
+    private var savedAccounts: [Connection] {
+        guard offerSavedAccounts, let origin = Self.connection?.activeEndpoint?.url else { return [] }
+        return session.connections.filter {
+            $0.id != session.connection?.id && $0.serverEnvironmentId == "startupbot-mobile:" + origin
+        }
+    }
+
+    static var connection: Connection? {
+        guard let address = origin?.string else { return nil }
+        return Connection.parse(address)
+    }
+
     static var origin: URLComponents? {
         guard let setting = Bundle.main.object(forInfoDictionaryKey: "StartupBotMobileOrigin") as? String,
               let url = URLComponents(string: setting), url.scheme == "https", url.host?.isEmpty == false,
@@ -15,13 +32,26 @@ struct MobileChatButton: View {
     }
 
     var body: some View {
-        if let address = Self.origin?.string, let connection = Connection.parse(address) {
-            Button { presenting = true } label: {
+        if let connection = Self.connection, visible || presenting || choosingAccount {
+            let action = Button {
+                if savedAccounts.isEmpty { presenting = true }
+                else { choosingAccount = true }
+            } label: {
                 Label { Text(title, tableName: "StartupBotMobile") } icon: { Image(systemName: "bubble.left.and.bubble.right") }
                     .frame(maxWidth: .infinity)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .buttonStyle(.bordered)
+            Group {
+                if prominent { action.buttonStyle(.borderedProminent) }
+                else { action.buttonStyle(.bordered) }
+            }
             .controlSize(.large)
+            .confirmationDialog(Text(title, tableName: "StartupBotMobile"), isPresented: $choosingAccount, titleVisibility: .visible) {
+                ForEach(savedAccounts) { account in
+                    Button { session.switchComputer(to: account.id) } label: { Text(verbatim: account.name) }
+                }
+                Button { presenting = true } label: { Text("Sign in to another account", tableName: "StartupBotMobile") }
+            }
             .sheet(isPresented: $presenting) { MobileEmailLogin(connection: connection, title: title).environmentObject(session) }
         }
     }
@@ -37,6 +67,8 @@ private struct MobileEmailLogin: View {
     @State private var recovery = MobileCodeRecovery()
     @State private var error: String?
     @State private var submitting = false
+    @State private var startingDevice = false
+    @State private var device: CompanionClient.MobileDevice?
 
     var body: some View {
         NavigationStack {
@@ -54,40 +86,67 @@ private struct MobileEmailLogin: View {
                         Text("I already have a code", tableName: "StartupBotMobile")
                     }.disabled(submitting)
                 }
+                if !form.acceptsCode {
+                    Button { startingDevice = true; submitting = true } label: {
+                        Text("Sign up or sign in", tableName: "StartupBotMobile")
+                    }.disabled(submitting || email.isEmpty)
+                }
                 if form.acceptsCode {
                     if form.handoffAvailable {
                         Toggle(isOn: $form.allowDrafts) { Text("Send desktop tasks to my receiving computer", tableName: "StartupBotMobile") }
                     }
                     Toggle(isOn: $form.saveHistory) { Text("Save chats to my account", tableName: "StartupBotMobile") }
-                    TextField(text: $form.code) { Text("Email code", tableName: "StartupBotMobile") }
-                        .keyboardType(.numberPad).textContentType(.oneTimeCode)
-                    Button { form = MobileCodeForm(); error = nil } label: {
+                    if let device, let url = try? device.browserURL() {
+                        Text("Enter this code in your browser, then return here to sign in.", tableName: "StartupBotMobile")
+                        Text(verbatim: device.code).monospaced()
+                        Link(destination: url) { Text("Open in browser", tableName: "StartupBotMobile") }
+                    } else {
+                        TextField(text: $form.code) { Text("Email code", tableName: "StartupBotMobile") }
+                            .keyboardType(.numberPad).textContentType(.oneTimeCode)
+                    }
+                    Button { device = nil; form = MobileCodeForm(); error = nil } label: {
                         Text("Change email or resend", tableName: "StartupBotMobile")
                     }.disabled(submitting)
                 }
                 if let error { Text(error).foregroundStyle(.red) }
+                if !form.acceptsCode {
+                    Text("Email code only for accounts without a password", tableName: "StartupBotMobile")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
                 Button { submitting = true } label: {
                     if submitting { ProgressView() }
                     else if form.acceptsCode { Text("Sign in", tableName: "StartupBotMobile") }
                     else { Text("Send email code", tableName: "StartupBotMobile") }
-                }.disabled(submitting || email.isEmpty || (form.acceptsCode && (form.code.isEmpty || !form.saveHistory)))
+                }.disabled(submitting || email.isEmpty || (form.acceptsCode && ((device == nil && form.code.isEmpty) || !form.saveHistory)))
             }
             .navigationTitle(Text("Sign in", tableName: "StartupBotMobile"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { Button("Cancel") { dismiss() }.accessibilityIdentifier("mobile-login-cancel") }
             .task(id: submitting) {
                 guard submitting else { return }
-                defer { submitting = false }
+                defer { submitting = false; startingDevice = false }
                 error = nil
                 let verifying = form.acceptsCode
                 do {
                     let address = email.trimmingCharacters(in: .whitespacesAndNewlines)
-                    if verifying {
+                    if let device {
+                        if try await session.finishMobileDevice(connection, email: address, device: device, allowDrafts: form.allowDrafts) {
+                            dismiss()
+                        } else {
+                            error = AppLanguage.message(LocalizedStringResource("Waiting for browser approval.", table: "StartupBotMobile"))
+                        }
+                    } else if verifying {
                         try await session.signInToMobile(connection, email: address, code: form.code, allowDrafts: form.allowDrafts)
                         dismiss()
                     } else {
                         guard MobileCodeForm.validEmail(address) else {
                             error = AppLanguage.message(LocalizedStringResource("Enter a valid email address.", table: "StartupBotMobile"))
+                            return
+                        }
+                        if startingDevice {
+                            let grant = try await CompanionClient(connection: connection, token: nil).startMobileDevice(email: address)
+                            device = grant
+                            form.receivedCodeResponse(desktopHandoff: grant.desktopHandoff)
                             return
                         }
                         if recovery.handoff(for: address) == nil { recovery.remember(address, handoff: false) }
@@ -97,8 +156,15 @@ private struct MobileEmailLogin: View {
                     }
                 } catch {
                     guard !Task.isCancelled else { return }
-                    let reason = (error as? MobileAuthError)?.reason
-                    if !verifying {
+                    let failure = error as? MobileAuthError
+                    let reason = failure?.reason
+                    if device != nil && failure?.invalidatesDeviceApproval == true {
+                        device = nil
+                        form = MobileCodeForm()
+                        self.error = AppLanguage.message(LocalizedStringResource("This device code is no longer valid. Start sign-in again.", table: "StartupBotMobile"))
+                    } else if startingDevice || device != nil {
+                        self.error = AppLanguage.message((reason == .rateLimited ? MobileAuthFailure.rateLimited : .unavailable).loginMessage)
+                    } else if !verifying {
                         if reason != .rateLimited {
                             recovery.remember(email.trimmingCharacters(in: .whitespacesAndNewlines), handoff: false)
                         }
@@ -112,6 +178,31 @@ private struct MobileEmailLogin: View {
                 }
             }
         }
+    }
+}
+
+struct MobileSecurityButton: View {
+    let connection: Connection
+    @Environment(\.openURL) private var openURL
+    @State private var opening = false
+    @State private var failed = false
+
+    var body: some View {
+        Button { opening = true } label: {
+            Label { Text("Account security", tableName: "StartupBotMobile") } icon: { Image(systemName: "lock.shield") }
+        }
+        .disabled(opening)
+        .task(id: opening) {
+            guard opening else { return }
+            defer { opening = false }
+            failed = false
+            do {
+                let url = try await CompanionClient(connection: connection, token: nil).mobileSecurityURL()
+                try Task.checkCancellation()
+                openURL(url) { opened in failed = !opened }
+            } catch { failed = !Task.isCancelled }
+        }
+        if failed { Text(MobileAuthFailure.unavailable.loginMessage).foregroundStyle(.red) }
     }
 }
 

@@ -69,7 +69,8 @@ ipcRenderer.on("app:open-settings", (_event, section) => {
 // The full bridge goes only to the local server's UI; a remote page gets the safe subset, and main enforces the same rule.
 const localOrigin = process.argv.find((arg) => arg.startsWith("--omb-local-origin="))?.slice("--omb-local-origin=".length) ?? null;
 const isLocalPage = !localOrigin || location.origin === localOrigin;
-const personalAccountEnabled = isLocalPage && process.argv.includes("--startupbot-personal-inbox");
+const inboxEnabled = isLocalPage && process.argv.includes("--startupbot-personal-inbox");
+const personalAccountEnabled = inboxEnabled || (isLocalPage && process.argv.includes("--startupbot-shared-account"));
 let pendingAccountPrompt = null;
 let accountPromptListener = null;
 if (personalAccountEnabled) ipcRenderer.on("personal-account:prompt", (_event, inbox) => {
@@ -203,21 +204,19 @@ const bridge = {
   isReturningFromTwinReview: () => performance.now() < twinReviewFocusUntil,
   platform: process.platform,
   ...(personalAccountEnabled ? {
-    inboxDictation: {
-      subscribe: (listener) => {
-        return listen("personal-inbox:dictation-command", (_event, command) => listener(command));
-      },
-      report: (id, result) => ipcRenderer.invoke("personal-inbox:dictation-result", id, result),
-    },
     personalAccount: {
       open: () => ipcRenderer.invoke("personal-account:open"),
       state: () => ipcRenderer.invoke("personal-account:state"),
       profile: () => ipcRenderer.invoke("personal-account:profile"),
       signOut: () => ipcRenderer.invoke("personal-account:sign-out"),
-      updatesConsent: {
+      updatesConsent: inboxEnabled ? {
         state: () => ipcRenderer.invoke("personal-account:updates"),
         choose: ({ status }) => ipcRenderer.invoke("personal-account:set-updates", status === "opted_in"),
-      },
+      } : undefined,
+      browser: !inboxEnabled ? {
+        open: code => ipcRenderer.invoke("personal-account:browser", code),
+        device: (email, code) => ipcRenderer.invoke("personal-account:device", email, code),
+      } : undefined,
       sendCode: email => ipcRenderer.invoke("personal-account:send-code", email),
       verify: (email, code) => ipcRenderer.invoke("personal-account:verify", email, code),
       onPrompt: callback => {
@@ -232,6 +231,14 @@ const bridge = {
       onChange: callback => {
         return listen("personal-account:changed", () => callback());
       },
+    },
+  } : {}),
+  ...(inboxEnabled ? {
+    inboxDictation: {
+      subscribe: (listener) => {
+        return listen("personal-inbox:dictation-command", (_event, command) => listener(command));
+      },
+      report: (id, result) => ipcRenderer.invoke("personal-inbox:dictation-result", id, result),
     },
     openPersonalInbox: () => ipcRenderer.invoke("personal-inbox:open"),
     personalInbox: {
@@ -399,6 +406,7 @@ const bridge = {
     cloudDesktop: (deviceId, allowed) => ipcRenderer.invoke("companion:cloud-desktop", deviceId, allowed),
     browserControl: (deviceId, allowed) => ipcRenderer.invoke("companion:browser-control", deviceId, allowed),
     revoke: (deviceId) => ipcRenderer.invoke("companion:revoke", deviceId),
+    pairingWithAccess: (access) => ipcRenderer.invoke("companion:pairing", true, undefined, access),
     renewPairing: () => ipcRenderer.invoke("companion:pairing-renew"),
     routes: (deviceId, routes) => ipcRenderer.invoke("companion:routes", deviceId, routes),
   },

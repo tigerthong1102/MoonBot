@@ -12,6 +12,8 @@ import { cloudHomePrompt } from "./system-prompt.ts";
 import { availableTools, catalogProfileFromEnv } from "./drivers/agents-catalog.ts";
 import { CONTROL_HANDED_BACK, CONTROL_REFUSAL_PLAIN, controlRefusal, createControlClient } from "./control-client.ts";
 import { freePortBlock } from "./testing/ports.ts";
+import { waitForFixtureServer } from "./testing/fixture-health.ts";
+import { hostTimeout } from "./testing/host-timeout.ts";
 import { readHandoffs } from "./testing/handoff-rows.ts";
 import { removeTempDir, waitForExit } from "./testing/cleanup.ts";
 import { appHandsItOver } from "./testing/your-computer.ts";
@@ -111,7 +113,7 @@ beforeAll(async () => {
   });
   await new Promise<void>(resolve => boatServer.listen(0, "127.0.0.1", resolve));
   const boatPort = (boatServer.address() as { port: number }).port;
-  writeFileSync(join(data, "config.json"), JSON.stringify({ instances: { claude: {
+  writeFileSync(join(data, "config.json"), JSON.stringify({ features: { skillsLibrary: false }, instances: { claude: {
     driver: "claudeAgent", config: { cli: join(ROOT, "server/testing/fake-claude-cli.ts") },
     // Its first computer call is what creates or wakes the Boat, as with a real model.
     environment: { ANTHROPIC_API_KEY: "sk-ant-fixture-group-vm", FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_DUMP: dumpFile, FAKE_CLAUDE_SLOW_FINISH_GATE: finishFile, FAKE_CLAUDE_USES_CLOUD_COMPUTER: "1" },
@@ -136,10 +138,7 @@ beforeAll(async () => {
     });
     child.stdout!.on("data", () => {});
     child.stderr!.on("data", c => { stderr += c; });
-    await until(async () => {
-      if (child.exitCode !== null) throw new Error(stderr);
-      try { return (await fetch(base + "/api/health")).ok; } catch { return false; }
-    }, Boolean);
+    await waitForFixtureServer(child, base, hostTimeout(15_000), () => stderr);
     await stepDownSeededChief();
   };
   await startServer();

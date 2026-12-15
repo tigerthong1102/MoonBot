@@ -2090,6 +2090,7 @@ describe("LiveCallController record", () => {
   });
 
   it("stores the call row with a held code masked after the code stops being held", async () => {
+    vi.setSystemTime(1_797_319_009_000);
     rmSync(DATA_DIR, { recursive: true, force: true });
     const selection = () => ({ instanceId: "claude", model: "claude-sonnet-5" });
     const store = new Store(selection);
@@ -2107,7 +2108,7 @@ describe("LiveCallController record", () => {
     flushLaterSaves();
     const row = new Store(selection).messagesFor(bot.threadId).find((message) => message.kind === "call");
     expect(row?.call?.spoken).toEqual([{ at: expect.any(Number), text: `Your code is ${HELD_SECRET_MASK}.` }]);
-    expect(JSON.stringify(row?.call?.spoken)).not.toContain("7319");
+    expect(row?.call?.spoken?.map((line) => line.text).join(" ")).not.toMatch(/7319|42/);
   });
 
   it("leaves a credential shape whole until the record is redacted, so a key split across deltas is masked in full", async () => {

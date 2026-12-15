@@ -1,9 +1,9 @@
 import {Fault} from "./ledger.mjs";
-import {readyFor,workKinds} from "./opc-roles.js";
+import {isCompanyDraft,readyFor,workKinds} from "./opc-roles.js";
 
 export function nativeCompany(company,owner,body) {
   const {action}=body;
-  if (!["list","read","visit","create","draft","accept","reject","pause","resume"].includes(action))
+  if (!["list","read","visit","create","draft","accept","reject","kenOutcome","pause","resume"].includes(action))
     throw new Fault(400,"opc_invalid");
   const result=company(owner,body,{freshDraft:true});
   if (action==="list") return result;
@@ -17,10 +17,11 @@ export function nativeCompany(company,owner,body) {
 
 function nativeRecord(result) {
   const {id,revision,profile,tasks,paused,stale=false}=result;
-  const {name,goal,priority,deadline,blocker,source,updatedAt,revoked=false}=profile;
+  const {name,locale,goal,priority,deadline,blocker,source,updatedAt,revoked=false}=profile;
   const available=paused || revoked || stale ? [] :
     workKinds.filter(kind=>readyFor(kind,profile) && !tasks.some(task=>task.kind===kind));
-  return {hasRemaining:Boolean(result.remaining?.length),id,revision,name,goal,priority,deadline,blocker,source,updatedAt,paused,stale,revoked,available,
-    tasks:tasks.filter(task=>workKinds.includes(task.kind)).map(({id,kind,output,status,modelCalls,providerCostMicros})=>
-      ({id,kind,output,status,modelCalls,providerCostMicros}))};
+  const business = revoked ? {} : {template:profile.template, businessLabel:profile.businessLabel};
+  return {...business,hasRemaining:Boolean(result.remaining?.length),id,revision,name,locale,goal,priority,deadline,blocker,source,updatedAt,paused,stale,revoked,available,
+    tasks:tasks.filter(isCompanyDraft).map(({id,kind,output,status,modelCalls,providerCostMicros,ken,model,incomplete,after,question,contextFrom,outcome,outcomeFrom})=>
+      ({id,kind,output,status,modelCalls,providerCostMicros,...(ken?{ken,model,incomplete,after,question,contextFrom,outcome,outcomeFrom}:{})}))};
 }

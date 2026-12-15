@@ -1,0 +1,26 @@
+<resources>
+    <string name="team_title">Analyse en équipe</string>
+    <string name="team_start">Lancer l’analyse en équipe</string>
+    <string name="team_next">Étape suivante</string>
+    <string name="team_check">Vérifier l’état</string>
+    <string name="team_stop">Arrêter les étapes suivantes</string>
+    <string name="team_progress">Étapes</string>
+    <string name="team_cost">Coût</string>
+    <string name="team_pending">En attente</string>
+    <string name="team_uncertain">Envoi non confirmé. Vérifiez la consommation avant de recommencer.</string>
+    <string name="team_changed">Le compte ou le forfait a changé. Actualisez votre consommation.</string>
+    <string name="team_chief">Stratégie</string>
+    <string name="team_sales_desk">Ventes</string>
+    <string name="team_finance">Finances</string>
+    <string name="team_growth">Marketing</string>
+    <string name="team_operations">Opérations</string>
+    <string name="team_coordinator">Synthèse</string>
+    <string name="team_stopped">Arrêté</string>
+    <string name="team_clear">Effacer l’analyse</string>
+    <string name="team_completed">Terminé</string>
+    <string name="team_wait">En cours…</string>
+    <string name="team_note">Cinq analyses et une synthèse. Vous lancez chaque étape.</string>
+    <string name="team_auto">Ken choisit l’équipe et les modèles</string>
+    <string name="team_auto_note">Validez chaque étape. Sept étapes au maximum.</string>
+    <string name="team_audit">Vérification indépendante</string>
+</resources>

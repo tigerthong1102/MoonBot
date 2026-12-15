@@ -20,13 +20,13 @@ async function followUp(email: string, role: "owner" | "admin" | "member") {
   return written.body.message as { text: string; helperFollowup: { connects?: string } };
 }
 
-it("tells a member who connects the AI and directs owners and admins to Settings", async () => {
+it("tells a member who connects the AI and offers owners and admins an AI account or local model", async () => {
   const before = await followUp("dana@acme.test", "member");
   expect(before.text).toContain("The team's owner connects that");
   expect(before.helperFollowup.connects).toBe("");
-  expect((await followUp("olive@acme.test", "owner")).text).toContain("Connect an AI in Settings");
+  expect((await followUp("olive@acme.test", "owner")).text).toBe("Connect your AI account or a local model so I can reply.");
   const after = await followUp("mara@acme.test", "member");
   expect(after.text).toContain("Olive connects that for the team");
   expect(after.text).not.toMatch(/sign in/i);
-  expect((await followUp("ben@acme.test", "admin")).text).toContain("Connect an AI in Settings");
+  expect((await followUp("ben@acme.test", "admin")).text).toBe("Connect your AI account or a local model so I can reply.");
 }, hostTimeout(120_000));

@@ -297,3 +297,12 @@ describe("the chat engine on a server someone added by URL", () => {
     } finally { await f.stop(); }
   });
 });
+
+it("grows the local context for later requests while respecting model and memory capacity", async () => {
+  const lab = ollama();
+  const serve = (tokens: number) => serveWithWindow(ORIGIN, "qwen3.5:4b", lab.server, 24 * GB, tokens);
+  expect(await serve(1000)).toMatchObject({ window: 16384, capacity: 65536 });
+  expect((await serve(30000)).window).toBe(65536);
+  expect((await serve(2000)).window).toBe(16384);
+  expect(lab.created).toHaveLength(2);
+});

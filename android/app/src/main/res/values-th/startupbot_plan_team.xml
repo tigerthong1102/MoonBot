@@ -1,0 +1,26 @@
+<resources>
+    <string name="team_title">การวิเคราะห์โดยทีม</string>
+    <string name="team_start">เริ่มการวิเคราะห์โดยทีม</string>
+    <string name="team_next">ขั้นตอนถัดไป</string>
+    <string name="team_check">ตรวจสอบสถานะ</string>
+    <string name="team_stop">หยุดขั้นตอนที่เหลือ</string>
+    <string name="team_progress">ขั้นตอน</string>
+    <string name="team_cost">ค่าใช้จ่าย</string>
+    <string name="team_pending">รอดำเนินการ</string>
+    <string name="team_uncertain">ยังไม่ยืนยันการส่ง โปรดตรวจสอบการใช้งานก่อนเริ่มใหม่</string>
+    <string name="team_changed">บัญชีหรือแพ็กเกจเปลี่ยนไป โปรดรีเฟรชข้อมูลการใช้งาน</string>
+    <string name="team_chief">กลยุทธ์</string>
+    <string name="team_sales_desk">การขาย</string>
+    <string name="team_finance">การเงิน</string>
+    <string name="team_growth">การตลาด</string>
+    <string name="team_operations">การดำเนินงาน</string>
+    <string name="team_coordinator">สรุป</string>
+    <string name="team_stopped">หยุดแล้ว</string>
+    <string name="team_clear">ล้างผลวิเคราะห์</string>
+    <string name="team_completed">เสร็จสิ้น</string>
+    <string name="team_wait">กำลังดำเนินการ…</string>
+    <string name="team_note">การวิเคราะห์ห้าด้านและสรุปผล เริ่มแต่ละขั้นตอนด้วยตนเอง</string>
+    <string name="team_auto">ให้ Ken เลือกทีมและโมเดล</string>
+    <string name="team_auto_note">อนุมัติทีละขั้นตอน สูงสุดเจ็ดขั้นตอน</string>
+    <string name="team_audit">ตรวจสอบอย่างอิสระ</string>
+</resources>

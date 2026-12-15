@@ -133,7 +133,7 @@ describe("ModelPicker with a signed-out or missing Claude", () => {
     expect(rail(opened)!.props.instances.map((instance) => instance.instanceId)).toContain("chatgpt");
     rail(opened)!.props.onSelect(plan);
     const html = menu(render(forBot).html);
-    expect(html).toContain("Continue with ChatGPT");
+    expect(html).toContain("Sign in with ChatGPT");
     expect(html).toContain("Available models appear after");
     expect(html).not.toContain("codex login");
     expect(html).not.toContain("Local models will appear");

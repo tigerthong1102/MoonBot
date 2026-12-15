@@ -4,6 +4,7 @@ import { dirname, join, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { launchVerificationServer, runControlOmb, type VerificationServer } from "../scripts/control-omb.ts";
+import { hostTimeout } from "./testing/host-timeout.ts";
 
 // The fixture server's HOME is its own disposable data folder, so the files planted here are the only ones it can find.
 const SENTINEL = "SENTINEL-e2e-credential-51c0";
@@ -94,6 +95,9 @@ describe("bringing in Claude Code and Codex setup through the desktop app's own 
 
     found = await api("GET", "/api/setup-import");
     brought = await api("POST", "/api/setup-import", { skills: true, tools: true });
+  }, hostTimeout(60_000));
+
+  beforeAll(async () => {
     starter = JSON.parse((await api("GET", "/api/bots")).text).bots[0];
     later = JSON.parse((await api("POST", "/api/bots", { name: "Later Bot", useDefaults: false, requireAvailableModel: false })).text).bot;
   });
@@ -202,7 +206,10 @@ describe("bringing in Claude Code and Codex setup through the desktop app's own 
 describe("bringing in Hermes Agent and OpenClaw setup through the desktop app's own server", () => {
   const { api, put } = desktopSetup();
 
-  it("brings Hermes Agent's and OpenClaw's skills and MCP servers in, and never their secrets or Hermes' own skills", async () => {
+  let found: Awaited<ReturnType<typeof api>>;
+  let brought: Awaited<ReturnType<typeof api>>;
+
+  beforeAll(async () => {
     const skill = (name: string) => `---\nname: ${name}\ndescription: The ${name} skill.\n---\n\nDo the ${name} steps.\n`;
     put(".hermes/skills/devops/deploy-k8s/SKILL.md", skill("deploy-k8s"));
     put(".hermes/skills/research/arxiv/SKILL.md", skill("arxiv"));
@@ -213,12 +220,17 @@ describe("bringing in Hermes Agent and OpenClaw setup through the desktop app's 
     put(".openclaw/openclaw.json", '{\n  // JSON5\n  "mcp": { "servers": { "events": { "url": "https://events.example.test/stream", "transport": "sse" }, } },\n}\n');
     put(".openclaw/secrets.json", SENTINEL);
 
-    const found = await api("GET", "/api/setup-import");
+    found = await api("GET", "/api/setup-import");
+    brought = await api("POST", "/api/setup-import", { skills: true, tools: true });
+  }, hostTimeout(60_000));
+
+  it("brings Hermes Agent's and OpenClaw's skills and MCP servers in, and never their secrets or Hermes' own skills", async () => {
+    expect(found.status).toBe(200);
+    expect(brought.status).toBe(200);
     expect(JSON.parse(found.text)).toEqual({
       skills: [{ name: "deploy-k8s", source: "hermes" }, { name: "triage", source: "openclaw" }],
       tools: [{ name: "linear", source: "hermes" }, { name: "events", source: "openclaw" }],
     });
-    const brought = await api("POST", "/api/setup-import", { skills: true, tools: true });
     expect(JSON.parse(brought.text)).toMatchObject({ skills: { added: ["deploy-k8s", "triage"] }, tools: { added: ["linear", "events"] } });
     const starter = (JSON.parse((await api("GET", "/api/bots")).text) as { bots: Array<{ id: string }> }).bots[0]!;
     const skills = JSON.parse((await api("GET", `/api/bots/${starter.id}/skills`)).text).skills as Array<{ name: string; source: string }>;

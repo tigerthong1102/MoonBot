@@ -159,8 +159,7 @@
     <string name="ui_onboardingcopy_unpaired_home_hint">Sur votre ordinateur → StartupBot → Paramètres → Téléphone</string>
     <string name="ui_onboardingcopy_unpaired_home_title">Connectez-vous quand vous êtes prêt</string>
     <string name="ui_onboardingcopy_welcome_connect">Connecter mon ordinateur</string>
-    <string name="ui_onboardingcopy_welcome_subtitle">Ouvrez vos discussions, approuvez des actions et confiez des tâches depuis votre téléphone.</string>
-    <string name="ui_onboardingcopy_welcome_title">Bienvenue sur StartupBot</string>
+    <string name="ui_onboardingcopy_welcome_subtitle">Créez votre équipe d’IA</string>
     <string name="ui_one_time">Une fois</string>
     <string name="ui_open">Ouvrir</string>
     <string name="ui_open_desktop">Ouvrir le bureau</string>
@@ -317,6 +316,8 @@
     <string name="ui_view_diff">Voir les modifications</string>
     <string name="ui_voice">Voix</string>
     <string name="ui_voice_engine">Moteur vocal</string>
+    <string name="ui_attention_working">Au travail</string>
+    <string name="ui_attention_queued">En attente</string>
     <string name="ui_waiting_on_you">En attendant vous</string>
     <string name="ui_watch_s_computer">Voir l\'ordinateur de %1$s</string>
     <string name="ui_webhook_task">Tâche de webhook</string>
@@ -414,7 +415,7 @@
     <string name="ai_schedule_runs">Nombre maximal d’exécutions (1–30)</string>
     <string name="ai_schedule_recovered">Une demande antérieure a déjà sauvé le calendrier. Revue de la liste.</string>
     <string name="ai_schedule_review">Vérifier le calendrier et le coût</string>
-    <string name="ai_schedule_consent">Autoriser StartupBot à envoyer cette instruction au fournisseur d’IA externe et à débiter votre portefeuille aux heures prévues, même si votre téléphone est hors ligne ? Vous pouvez arrêter les prochaines exécutions ici. La déconnexion ou la révocation d’une session arrête les planifications actives.</string>
+    <string name="ai_schedule_consent">Autoriser StartupBot à envoyer cette instruction au fournisseur d’IA externe et à débiter votre portefeuille aux heures prévues, même si votre téléphone est hors ligne ? Vous pouvez arrêter les prochaines exécutions ici. Les exécutions et la facturation continuent après la déconnexion, jusqu’à votre arrêt de la tâche ou aux limites approuvées.</string>
     <string name="ai_schedule_count">Nombre maximal d’exécutions : %1$d</string>
     <string name="ai_schedule_per">Plafond par exécution : %1$s</string>
     <string name="ai_schedule_total">Plafond total : %1$s</string>
@@ -509,6 +510,13 @@
     <string name="usage_close">Fermer</string>
     <string name="usage_prior">Les réservations précédentes de OpenRouter sont toujours en cours (avant aujourd\'hui, UTC)</string>
     <string name="usage_missing">Les données inaccessibles</string>
+    <string name="mobile_legacy_code">Code par e-mail réservé aux comptes sans mot de passe</string>
+    <string name="mobile_device_login">Créer un compte ou se connecter</string>
+    <string name="mobile_device_open">Ouvrir dans le navigateur</string>
+    <string name="mobile_device_match">Saisissez ce code dans le navigateur puis revenez ici pour vous connecter.</string>
+    <string name="mobile_device_expired">Ce code d’appareil n’est plus valide. Recommencez la connexion.</string>
+    <string name="mobile_device_pending">En attente de confirmation dans le navigateur.</string>
+    <string name="mobile_account_security">Sécurité du compte</string>
     <string name="mobile_standalone_chat">Discuter sans ordinateur</string>
     <string name="mobile_browser_unavailable">Installez un navigateur pour ouvrir le chat.</string>
     <string name="mobile_otp">Code reçu par e-mail</string>

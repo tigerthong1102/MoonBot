@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { remotePolicyAllows } from "./tailnet-share.mjs";
 import { test } from "node:test";
 import fs from "node:fs/promises";
 import os from "node:os";
@@ -563,7 +564,9 @@ test("the saved policy counts as known only once it has been read", async t => {
   assert.equal(f.client.policyKnown(), false);
   await f.client.start();
   assert.equal(f.client.policyKnown(), true);
+  assert.equal(remotePolicyAllows({ managed: true, client: f.client }), true);
   const unreadable = fixture(t, { store: { read: async () => { throw new Error("locked"); }, write: async () => {}, remove: async () => {}, clear: async () => {} } });
   await unreadable.client.start();
+  assert.equal(remotePolicyAllows({ managed: true, client: unreadable.client }), false);
   assert.equal(unreadable.client.policyKnown(), false, "a store that can't be read says nothing about the policy");
 });

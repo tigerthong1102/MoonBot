@@ -798,10 +798,10 @@ class CompanionClient(
     })
     suspend fun aiSchedules(account: String): AiScheduleList = send(aiScheduleRequest("list",account))
     suspend fun aiReceipt(account: String,id: String): AiReceipt = send(aiScheduleRequest("receipt",account) { put("id",id) })
-    suspend fun aiQuote(account: String,input: AiInstruction): AiQuote = send(aiScheduleRequest("quote",account,input))
+    suspend fun aiQuote(account: String,input: AiInstruction): AiQuote = send(aiScheduleRequest("quote",account,input) { put("afterLogout",true) })
     suspend fun enableAiSchedule(account: String,input: AiInstruction,id: String,q: AiQuote): AiScheduleList =
         send(aiScheduleRequest("enable",account,input) {
-            put("id",id); put("consent","schedule-managed-ai"); put("model",q.model); put("perRunMicros",q.perRunMicros)
+            put("id",id); put("consent","schedule-managed-ai-account"); put("model",q.model); put("perRunMicros",q.perRunMicros)
             put("totalMicros",q.totalMicros); put("nextAt",q.nextAt); put("expires",q.expires); put("quoteId",q.quoteId)
         })
     suspend fun revokeAiSchedule(account: String,row: AiSchedule): AiScheduleList =
@@ -835,22 +835,104 @@ class CompanionClient(
     }
 
     @Serializable
+    data class PlanWindow(val hours: Int, val limit: Long, val remaining: Long, val nextAt: Long? = null) {
+        init {
+            require(hours > 0 && limit > 0 && remaining in 0L..limit && (nextAt == null || nextAt > 0))
+        }
+    }
+
+    @Serializable
     data class PlanUsage(
         val period: String, val name: String, val end: Long, val allowance: Long,
         val used: Long, val pending: Long, val remaining: Long, val active: Boolean, val models: List<String>,
+        val spendable: Long? = null,
+        val windows: List<PlanWindow> = emptyList(),
+        val noticeAt: Int? = null,
     ) {
+        val availableNow: Long get() = if (active) spendable ?: remaining else 0L
         init {
-            require(period.isNotEmpty() && name.isNotBlank() && end > 0 && models.isNotEmpty() && models.none { it.isBlank() })
+            require(period.isNotEmpty() && name.isNotBlank() && end > 0 && (!active || models.isNotEmpty()) && models.none { it.isBlank() })
             require(allowance > 0 && used >= 0 && pending >= 0)
+            require(spendable == null || spendable in 0L..remaining)
+            require(windows.distinctBy { it.hours }.size == windows.size)
+            require(windows.all { it.remaining >= availableNow && (it.nextAt == null || it.nextAt < end) })
             require(remaining == ((allowance - used).coerceAtLeast(0) - pending).coerceAtLeast(0))
         }
+    }
+
+    @Serializable
+    data class PlanTurn(
+        val account: String, val task: String, val steps: Int, val done: Boolean, val reply: String,
+        val commercial: PlanUsage, val continuation: String? = null,
+    )
+
+    suspend fun planChat(account: String, plan: PlanUsage, model: String, text: String, prior: PlanTurn?): PlanTurn {
+        val step = prior?.steps ?: 0
+        require(account.isNotBlank() && plan.active && plan.availableNow > 0 && model in plan.models)
+        require(step in 0..29 && text.isNotBlank() && text.toByteArray().size <= 6000)
+        require(prior == null || prior.account == account && prior.commercial.period == plan.period && !prior.done)
+        val task = prior?.task ?: java.util.UUID.randomUUID().toString()
+        val request = makeRequest("POST", "/api/commercial-work", body = buildJsonObject {
+            put("account", account); put("period", plan.period); put("operation", "step"); put("kind", "chat")
+            put("task", task); put("step", step); put("model", model); put("text", text); put("budget", 50000)
+            prior?.continuation?.let { put("continuation", it) }
+        })
+        val result: PlanTurn = send(request, twinRequestClient(300).newBuilder().retryOnConnectionFailure(false).build())
+        require(result.account == account && result.task == task && result.steps == step + 1)
+        require(result.commercial.period == plan.period && result.reply.isNotBlank())
+        require(result.done || !result.continuation.isNullOrBlank())
+        return result
+    }
+
+    private fun archiveRequest(account: String, period: String, operation: String, item: SavedTeam?) =
+        makeRequest("POST", "/api/commercial-work", body = buildJsonObject {
+            put("account", account)
+            put("period", period)
+            put("operation", operation)
+            put("kind", "kenTeam")
+            if (operation == "recent") put("showBrief", true)
+            if (item != null) {
+                require(item.valid)
+                put("task", item.task)
+                put("budget", item.budget)
+            }
+        })
+
+    suspend fun savedTeams(account: String, period: String): List<SavedTeam> {
+        val r: SavedTeams = send(archiveRequest(account, period, "recent", null))
+        require(r.account == account && r.commercial.period == period)
+        return requireNotNull(r.jobs).filter { it.valid }
+    }
+
+    suspend fun openTeam(account: String, period: String, item: SavedTeam): PlanTeamReceipt {
+        val r: PlanTeamReceipt = send(archiveRequest(account, period, "restore", item))
+        require(r.account == account && r.commercial?.period == period && r.task == item.task)
+        return r
+    }
+
+    suspend fun deleteTeam(account: String, period: String, item: SavedTeam) {
+        val r: SavedTeams = send(archiveRequest(account, period, "forget", item))
+        require(r.account == account && r.commercial.period == period && r.task == item.task && r.stopped == true)
+    }
+
+    suspend fun planTeam(input: PlanTeamRequest): PlanTeamReceipt {
+        val request = makeRequest("POST", "/api/commercial-work", body = input.toJson())
+        val result: PlanTeamReceipt = send(request, twinRequestClient(300).newBuilder().retryOnConnectionFailure(false).build())
+        require(result.account == input.account && result.task == input.task && result.commercial?.period == input.period)
+        require(result.cost >= 0 && result.pending >= 0 && result.steps in (if (input.adaptive) 0..7 else 0..6))
+        if (input.operation == "step") {
+            require(result.steps == input.step!! + 1)
+            require(!result.reply.isNullOrBlank() || (input.adaptive && result.stopped == true && result.done == true))
+            require(result.done == true || !result.continuation.isNullOrBlank())
+        } else require(result.stopped != null)
+        return result
     }
 
     @Serializable
     data class PlanReply(val account: String, val id: String, val reply: String, val commercial: PlanUsage)
 
     suspend fun planReply(account: String, plan: PlanUsage, model: String, text: String, id: String): PlanReply {
-        require(account.isNotBlank() && plan.active && plan.remaining > 0 && model in plan.models)
+        require(account.isNotBlank() && plan.active && plan.availableNow > 0 && model in plan.models)
         require(text.isNotBlank() && text.toByteArray().size <= 12000)
         val result: PlanReply = send(makeRequest("POST", "/api/commercial-draft", body = jsonBody(
             "account" to account, "id" to id, "period" to plan.period, "model" to model, "text" to text,
@@ -902,6 +984,43 @@ class CompanionClient(
         val origin = requireNotNull(connection.activeEndpoint?.url)
         require(token == null && origin.startsWith("https://"))
         return makeRequest("POST", path, body = body).newBuilder().header("Origin", origin).header("X-StartupBot-Client", "companion").build()
+    }
+
+    @Serializable
+    private class MobileIssuer(private val issuer: String) {
+        fun accountURL(): String {
+            require(issuer == "https://startupbot-accounts.startupbot-pilot-038904.workers.dev")
+            val url = URI(issuer)
+            require(url.scheme == "https" && !url.host.isNullOrEmpty() && url.userInfo == null &&
+                url.rawPath.isEmpty() && url.query == null && url.fragment == null)
+            return "$issuer/account"
+        }
+    }
+
+    @Serializable
+    class MobileDevice(private val issuer: String, val code: String, internal val secret: String, val desktopHandoff: Boolean) {
+        fun browserURL(): String {
+            require(code.matches(Regex("[A-F0-9]{10}")) && secret.matches(Regex("[a-f0-9]{64}")))
+            return MobileIssuer(issuer).accountURL() + "#code=" + code
+        }
+    }
+
+    suspend fun mobileSecurityURL(): String = send<MobileIssuer>(
+        mobileRequest("/mobile/device/issuer", jsonBody("client" to "companion")), mobileLoginClient(), MobileAuthStep.VERIFY_CODE,
+    ).accountURL()
+
+    suspend fun startMobileDevice(email: String): MobileDevice = send<MobileDevice>(
+        mobileRequest("/mobile/device/start", jsonBody("client" to "companion", "email" to email)), mobileLoginClient(), MobileAuthStep.VERIFY_CODE,
+    ).also { it.browserURL() }
+
+    suspend fun pollMobileDevice(device: MobileDevice, email: String, allowDrafts: Boolean): MobileLogin? {
+        device.browserURL()
+        val request = mobileRequest("/mobile/device/poll", jsonBody("client" to "companion", "email" to email,
+            "code" to device.code, "secret" to device.secret, "desktopDrafts" to if (allowDrafts) "allow" else "deny"))
+        val raw = perform(request, mobileLoginClient())
+        if (raw.code == 202) return null
+        if (raw.code != 200) throw MobileAuthStep.VERIFY_CODE.error(raw.code)
+        return CompanionJson.decodeFromString<MobileLogin>(raw.data.toString(Charsets.UTF_8))
     }
 
     @Serializable

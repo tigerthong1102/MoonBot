@@ -108,7 +108,7 @@ describe("ChatGPT plan browser sign-in", () => {
   it("uses the official browser flow without a device code or terminal command", () => {
     expect(chatgptPlanLink(authorizationUrl)).toBe(authorizationUrl);
     const html = renderBrowser({ ...waiting, authorizationUrl, userCode: undefined });
-    expect(html).toContain("Continue with ChatGPT");
+    expect(html).toContain("Sign in with ChatGPT");
     expect(html).toContain('rel="noopener noreferrer"');
     expect(html).toContain("Waiting for you");
     expect(html).not.toContain("Copy sign-in code");

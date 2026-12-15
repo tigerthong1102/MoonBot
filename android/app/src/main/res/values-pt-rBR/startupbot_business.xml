@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ken_business_title">Tipo de negócio</string>
+    <string name="ken_business_custom">Descreva seu tipo de negócio</string>
+    <string-array name="ken_business_choices">
+        <item>Ainda não definido</item>
+        <item>Outro — preencher</item>
+        <item>Assinatura de software</item>
+        <item>Agência ou profissional autônomo</item>
+        <item>Loja virtual</item>
+        <item>Marketing e publicidade</item>
+        <item>Imóveis</item>
+        <item>Mídia, cinema e conteúdo</item>
+        <item>Comércio varejista</item>
+        <item>Atacado e distribuição</item>
+        <item>Indústria</item>
+        <item>Construção e interiores</item>
+        <item>Alimentação e restaurantes</item>
+        <item>Viagens e hospedagem</item>
+        <item>Educação e treinamento</item>
+        <item>Saúde e cuidados</item>
+        <item>Beleza e atividade física</item>
+        <item>Agricultura</item>
+        <item>Transporte e logística</item>
+        <item>Tecnologia e serviços de TI</item>
+        <item>Consultoria e serviços profissionais</item>
+        <item>Finanças e seguros</item>
+        <item>Serviços domésticos e reparos</item>
+        <item>Eventos e entretenimento</item>
+        <item>Terceiro setor e comunidade</item>
+    </string-array>
+    <string name="ken_correction">Correção para os próximos passos (opcional)</string>
+    <string name="ken_remember">Salvar esta tarefa criptografada na minha conta por até 24 horas</string>
+    <string name="ken_saved">Tarefas salvas do Ken</string>
+    <string name="ken_empty">Nenhuma tarefa salva</string>
+    <string name="ken_expires">Expira em</string>
+    <string name="ken_forget">Excluir a cópia salva e interromper as próximas etapas?</string>
+    <string name="ken_unavailable">Não foi possível abrir a tarefa salva. Atualize e tente novamente.</string>
+</resources>

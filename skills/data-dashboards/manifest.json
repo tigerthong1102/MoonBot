@@ -5,6 +5,11 @@
   "description": "Build fast, good-looking pages and data dashboards, in the chat or at a public link.",
   "defaultEnabled": true,
   "triggerTerms": [
+    "biểu đồ",
+    "bảng điều khiển doanh thu",
+    "bảng theo dõi chỉ số",
+    "gráfico de",
+    "painel de indicadores",
     "dashboard",
     "chart",
     "visualiz",

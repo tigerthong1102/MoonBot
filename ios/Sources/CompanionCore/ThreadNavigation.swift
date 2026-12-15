@@ -50,3 +50,18 @@ extension Bot {
         }
     }
 }
+
+extension Fleet {
+    /// Read-only labels while approval pages are pending. No partially hydrated chat is actionable.
+    public var loadingWork: [String] {
+        func labels(_ name: String, _ selected: String, _ tasks: [BotTask]?) -> [String] {
+            let shown = (tasks ?? []).filter {
+                $0.routineRunId == nil && ($0.threadId == selected || $0.busy == true ||
+                    ["working", "queued", "waiting-on-you"].contains($0.activity ?? ""))
+            }
+            return shown.isEmpty ? [name] : shown.map { $0.title.isEmpty ? name : name + " · " + $0.title }
+        }
+        return bots.filter { $0.hidden != true }.flatMap { labels($0.name, $0.threadId, $0.tasks) }
+            + groups.flatMap { labels($0.name, $0.threadId, $0.tasks) }
+    }
+}

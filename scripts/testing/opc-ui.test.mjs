@@ -1,3 +1,4 @@
+import languageNames from "../../shared/app-language-names.json" with {type:"json"};
 import { Window } from "happy-dom";
 import { afterEach, expect, it, vi } from "vitest";
 import { installCompany } from "../../apps/ai-pilot/opc-ui.js";
@@ -25,7 +26,7 @@ it.each(["vi","en"])("creates a reviewed company, accepts a draft and revokes it
   };
   const page = await (await f.call("?lang="+locale,null)).text();
   document.body.innerHTML = page.split("<body>")[1].split('<script type="module"')[0];
-  const reset = installCompany({el,api,locale,owner:()=>"alice"});
+  const reset = installCompany({el,api,locale,languageNames,owner:()=>"alice"});
   expect(el("opc").hidden).toBe(true);
   reset("pilot");
   el("opc").open = true;
@@ -39,10 +40,32 @@ it.each(["vi","en"])("creates a reviewed company, accepts a draft and revokes it
     control.click();
   };
   await click("add");
+  const language=el("opc").querySelector("[data-company-language]");
+  expect(Array.from(language.options,o=>[o.value,o.textContent])).toEqual(Object.entries(languageNames));
+  expect(language.value).toBe(locale);
   const values = ["Công ty mẫu","Tăng trưởng","<b>App</b>","SaaS","Bảng giá số 1"];
   const fields = el("opc").querySelectorAll("input[required]");
   expect(fields).toHaveLength(values.length);
   fields.forEach((field,i)=>{ field.value = values[i]; });
+  const types=el("opc").querySelector('option[value="custom"]').parentElement;
+  expect(types.value).toBe("unknown");
+  expect(types.options.length).toBeGreaterThan(20);
+  const choose=value=>{
+    types.value=value;
+    types.dispatchEvent(new document.defaultView.Event("change"));
+  };
+  choose("custom");
+  const business=types.parentElement.nextElementSibling.querySelector("input");
+  expect(business.required).toBe(true);
+  business.value="   ";
+  business.dispatchEvent(new document.defaultView.Event("input"));
+  expect(business.checkValidity()).toBe(false);
+  business.value="Custom <b>studio</b>";
+  business.dispatchEvent(new document.defaultView.Event("input"));
+  expect(business.checkValidity()).toBe(true);
+  choose("realEstate");
+  expect(business.disabled).toBe(true);
+  if (locale === "vi") choose("custom");
   el("opc").open = false;
   el("opc").ontoggle();
   el("opc").open = true;
@@ -74,6 +97,9 @@ it.each(["vi","en"])("creates a reviewed company, accepts a draft and revokes it
   expect(f.ledger.db.prepare("SELECT count(*) AS n FROM opc_companies").get().n).toBe(0);
   await click("save");
   await click("marketing");
+  const saved=JSON.parse(f.ledger.db.prepare("SELECT state FROM opc_companies").get().state).profile;
+  expect(saved.template).toBe(locale==="vi"?"custom":"realEstate");
+  expect(saved.businessLabel).toBe(locale==="vi"?"Custom <b>studio</b>":undefined);
   await click("accept");
   await vi.waitFor(()=>expect(el("opc").querySelector("pre")?.previousElementSibling?.textContent).toContain(t("accepted")));
   expect(el("opc").querySelector("pre").textContent).toContain("<b>App</b>");
@@ -138,6 +164,27 @@ it.each(["vi","en"])("creates a reviewed company, accepts a draft and revokes it
   reset();
   expect(el("opcContent").textContent).toBe("");
   expect(f.generations).toEqual([]);
+});
+
+it.each(["vi","en"])("discloses retained Ken drafts before saving private profile edits in %s", async locale => {
+  vi.stubGlobal("document",new Window().document);
+  document.body.innerHTML='<details id="opc"><summary id="opcTitle"></summary><div id="opcStatus"></div><div id="opcContent"></div></details>';
+  const panel=el("opc"),t=companyText(locale);
+  const profile={name:"Studio",stage:"existing",template:"agency",goal:"Test",source:"File",product:"Posters",audience:"Artists"};
+  const api=async (_path,body)=>Response.json(body.action==="list"?{companies:[{id:"one",name:profile.name}]}:{
+    id:"one",revision:1,profile,history:[],tasks:[],
+  });
+  installCompany({el,api,locale,owner:()=>"desktop",localOnly:true,privateProfile:true})("pilot");
+  panel.open=true;
+  panel.ontoggle();
+  for (const text of [profile.name,t("edit"),t("preview")]) {
+    const find=()=>Array.from(panel.querySelectorAll("button")).find(b=>b.textContent===text);
+    await vi.waitFor(()=>expect(find()).toBeTruthy());
+    find().click();
+  }
+  expect(panel.textContent).toContain(locale==="vi"?"5 mục tiêu Ken":"5 Ken goals");
+  expect(panel.textContent).toContain(locale==="vi"?"bản nháp":"drafts");
+  expect(panel.textContent).not.toContain(t("replace"));
 });
 
 it.each(["plan","work"])("does not send new requests after closing while awaiting %s",async waitFor=>{
@@ -253,4 +300,44 @@ it.each([
     expect(earlier.textContent).toContain(t("earlierCalls")+" · "+modelCalls);
     expect(earlier.textContent).toContain("USD "+amount);
   }
+});
+
+it.each([["en","."],["vi",","],["en",".",true],["vi",",",true]])(
+  "shows each Ken fee independently of the total in %s (%s, result %s)",async(locale,separator,reported)=>{
+  vi.stubGlobal("document",new Window().document);
+  document.body.innerHTML='<details id="opc"><summary id="opcTitle"></summary><div id="opcStatus"></div><div id="opcContent"></div></details>';
+  const t=companyText(locale);
+  const tasks=[4,6].map((cost,i)=>({id:String(i),kind:"ken",ken:true,model:"chosen",question:"Question "+i,
+    output:"Answer "+i,status:"review",modelCalls:1,providerCostMicros:cost}));
+  if (reported) {
+    tasks[0].outcomeFrom=tasks[1].id;
+    tasks[1].status="accepted";
+    tasks[1].outcome="Phone layout unreadable.";
+  }
+  const data={id:"one",revision:5,profile:{name:"Studio",goal:"Test",source:"File"},history:[],tasks};
+  const api=async (_path,body)=>Response.json(body.action==="list"?{companies:[{id:"one",name:"Studio"}]}:data);
+  installCompany({el,api,locale,owner:()=>"alice"})("pilot");
+  el("opc").open=true;
+  el("opc").ontoggle();
+  const button=await vi.waitFor(()=>{
+    const match=Array.from(el("opc").querySelectorAll("button")).find(x=>x.textContent==="Studio");
+    expect(match).toBeTruthy();
+    return match;
+  });
+  button.click();
+  await vi.waitFor(()=>expect(el("opcContent").textContent).toContain("USD 0"+separator+"00001"));
+  for (const [i,cost] of [4,6].entries()) {
+    const draft=Array.from(el("opcContent").querySelectorAll("pre")).find(n=>n.textContent==="Answer "+i).parentElement;
+    const title=t("ken")+" · #"+(2-i);
+    expect(draft.querySelector("summary").textContent).toContain(title);
+    if (i===0 || !reported) expect(el("opcContent").querySelector("[data-today]").textContent).toContain(t("viewDraft")+" · "+title);
+    expect(draft.textContent).toContain("Question "+i);
+    expect(draft.textContent).toContain(t("draftFee")+" · USD 0"+separator+"00000"+cost);
+  }
+  if (!reported) return;
+  const [current,prior]=Array.from(el("opcContent").querySelectorAll("pre"),p=>p.parentElement);
+  expect(prior.textContent).toContain(t("ownerReport"));
+  expect(prior.textContent).toContain(tasks[1].outcome);
+  expect(current.textContent).toContain(t("usedReport"));
+  expect(current.textContent).toContain(tasks[1].outcome);
 });

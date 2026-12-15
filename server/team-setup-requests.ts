@@ -1,5 +1,6 @@
-import { splitTranscriptAttachments } from "../src/lib/composer-attachments.ts";
-import { defaultBotPerson } from "../shared/default-bot.ts";
+import { splitTranscriptAttachments } from "../shared/transcript-attachments.ts";
+import { alreadyCovered, topicKey } from "./work-bot-intent.ts";
+import { defaultBotPerson, isDefaultCeo } from "../shared/default-bot.ts";
 import { workBotAvatar, workBotName, workBotPrompt, readWorkBotTopic, workBotTopicForRequest } from "./work-bot-offer.ts";
 import type { SideJobText } from "./side-jobs.ts";
 import { conversationLanguage, serverLine } from "./server-lines.ts";
@@ -28,13 +29,14 @@ const modelSelectionText = (selection: ModelSelection) =>
 /** One setup may edit a whole department at once (a model switch, an added rule), but each new bot still needs a close review. */
 const MAX_SETUP_BOTS = 40;
 const MAX_NEW_BOTS = 8;
-const WORK_OFFER_TIMEOUT_MS = 90_000;
+const WORK_OFFER_TIMEOUT_MS = 8_000;
 function workBotExcerpt(text: string): string {
   const display = text.includes("<attached-") ? splitTranscriptAttachments(text).display : text;
   const brief = redactSecretsInText(display).trim();
   return brief.length > 6000 ? brief.slice(0, 4000) + "…" + brief.slice(-1900) : brief;
 }
 const fieldsSchema = z.object({
+  modelWorkload: z.enum(["routine", "analysis", "critical"]).optional(),
   chiefOfStaff: z.boolean().optional(),
   name: z.string().optional(), title: z.string().optional(), description: z.string().optional(), soul: z.string().optional(),
   soulAppend: z.string().trim().min(1).optional(),
@@ -121,6 +123,7 @@ interface Options {
   teams(): string[];
   hasTeamAuthority(from: BotRecord, target?: string): boolean;
   canPersist(botId: string, threadId: string): { ok: true } | { ok: false; status: number; error: string };
+  chooseModel?(id: string, thread: string, workload: import("./specialist-model.ts").Workload): ModelSelection | undefined;
   validateModel(selection: ModelSelection, current?: BotRecord): string | null;
   targetBusy(botId: string, sourceThreadId?: string): boolean;
   /** The approval level the saved New bot defaults give a new bot, if they set one this setup may use. */
@@ -274,7 +277,15 @@ export class TeamSetupRequestService {
     if (entries.filter((operation) => operation.action === "create").length > MAX_NEW_BOTS) throw new TeamSetupError(`Review at most ${MAX_NEW_BOTS} new bots in one setup`);
     const operations: TeamSetupOperation[] = entries.map((operation) => {
       const target = operation.action === "update" ? this.options.store.bot(operation.botId) : undefined;
-      const { soulAppend, ...requested } = operation.fields;
+      const { soulAppend, modelWorkload, ...requested } = operation.fields;
+      if (modelWorkload && (operation.action !== "create" || !isDefaultCeo(chief))) {
+        throw new TeamSetupError("Automatic selection is only for new specialists in a CEO proposal");
+      }
+      if (!requested.modelSelection && operation.action === "create" && isDefaultCeo(chief)) {
+        const model = this.options.chooseModel?.(chief.id, args.threadId, modelWorkload ?? "analysis");
+        if (!model) throw new TeamSetupError("Refresh this account's model catalog and choose a supported model");
+        requested.modelSelection = model;
+      }
       if (soulAppend !== undefined) {
         if (operation.action === "create") throw new TeamSetupError("soulAppend only adds to an existing bot's instructions; give a new bot its full soul");
         if (requested.soul !== undefined) throw new TeamSetupError("Use either soul or soulAppend for a bot, not both");
@@ -344,10 +355,11 @@ export class TeamSetupRequestService {
     };
     try {
       if (!bot || !text.trim() || !eligible()) return;
-      const engine = writer();
-      if (!engine) return;
       const excerpt = workBotExcerpt(text);
       const previousTopics = this.activeOfferTopics(threadId);
+      if (this.covered(bot, excerpt, previousTopics) || this.previouslyDeclined(threadId, excerpt)) return;
+      const engine = writer();
+      if (!engine) return;
       const prompt = workBotPrompt(excerpt, !store.bots.some(row => !row.defaultBot && !row.hidden), previousTopics.slice(-20));
       const timeout = AbortSignal.timeout(WORK_OFFER_TIMEOUT_MS);
       const signal = abort ? AbortSignal.any([abort, timeout]) : timeout;
@@ -363,6 +375,7 @@ export class TeamSetupRequestService {
       if (reply === null) return;
       const topic = readWorkBotTopic(reply);
       if (!topic || signal.aborted || !eligible() || !writer()) return;
+      if (!topicKey(topic.name) || this.covered(bot, topic.name, this.activeOfferTopics(threadId))) return;
       const label = workBotTopicForRequest(topic.name, excerpt, serverLine(conversationLanguage(threadId), "server.workBot.genericName"));
       const pendingNames = store.activePath(threadId).flatMap(({ card }) => card?.teamSetupRequest?.workBotOffer && !card.answered && !card.dismissed && !card.expired
         ? card.teamSetupRequest.operations.flatMap(operation => operation.action === "create" && operation.fields.name ? [{ name: operation.fields.name }] : []) : []);
@@ -376,6 +389,23 @@ export class TeamSetupRequestService {
     } catch (error) {
       if (!(error instanceof TeamSetupError)) console.warn("Work bot suggestion could not be saved", error instanceof Error ? error.name : "unknown error");
     }
+  }
+
+  private covered(chief: BotRecord, text: string, topics: string[]) {
+    const names = this.options.store.bots.flatMap(bot =>
+      !bot.hidden && !bot.defaultBot && section(bot.section) === section(chief.section) && botOwner(bot) === botOwner(chief)
+        ? [bot.name] : []);
+    return alreadyCovered(text, [...topics, ...names]);
+  }
+
+  private previouslyDeclined(threadId: string, excerpt: string) {
+    const rows = this.options.store.activePath(threadId);
+    const declined = new Set(rows.flatMap(({ card }) => {
+      const request = card?.teamSetupRequest;
+      return request?.workBotOffer && request.result?.state === "denied" ? [request.workBotOffer.sourceMessageId] : [];
+    }));
+    const key = topicKey(excerpt);
+    return declined.size > 0 && rows.some(row => declined.has(row.id) && row.text && topicKey(workBotExcerpt(row.text)) === key);
   }
 
   private activeOfferTopics(threadId: string): string[] {
@@ -408,6 +438,7 @@ export class TeamSetupRequestService {
 
   private grant(request: TeamSetupRequest): DirectApply | null {
     const chief = this.options.store.bot(request.botId);
+    if (chief && isDefaultCeo(chief) && (request.newTeams.length || request.operations.some(op => op.action === "create"))) return null;
     const targets = [...request.operations.flatMap((operation) => operation.action === "update" ? [operation.botId] : []), ...(request.deletion ? [request.deletion.botId] : [])];
     if (!targets.every((id) => setupChangeCovered(chief, this.options.store.bot(id)))) return null;
     return this.options.autoApply?.(request.botId, request.threadId) ?? null;

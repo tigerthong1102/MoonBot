@@ -16,6 +16,7 @@ export async function startMobileFixture({ mobileOrigin = "https://mobile.exampl
     catalog:join(dir, "catalog.json"), masterKey:randomBytes(32).toString("base64"), managementKey:"fixture-only" };
   const save = () => writeFileSync(settings.catalog, JSON.stringify(config));
   save();
+  const deletionCodes = new Map();
   const tokens = new Map(), codes = new Set(), generations = [], scheduleProofs = new Map();
   const behavior = { oauthLimit:1, keyCalls:0, chatKeys:[], delay:5, finish:"stop", disconnect:false, authOffline:false };
   function grant(id) {
@@ -27,14 +28,26 @@ export async function startMobileFixture({ mobileOrigin = "https://mobile.exampl
     const url = new URL(raw), body = init.body ? JSON.parse(init.body) : {};
     if (url.href === "https://api.openai.com/v1/chat/completions" && behavior.openAI) return behavior.openAI(init);
     if (url.origin === settings.accountOrigin) {
+      if (url.pathname.startsWith("/v1/device/") && behavior.device) return behavior.device(url.pathname,body,init);
       if (behavior.authOffline) throw new Error("fixture offline");
       const token = new Headers(init.headers).get("authorization")?.slice(7);
+      if (url.pathname === "/api/auth/account-deletion/request-code" && tokens.has(token)) {
+        deletionCodes.set(token,body.proof);
+        return Response.json({sent:true});
+      }
+      if (url.pathname === "/api/auth/account-deletion/verify-code" && tokens.has(token)) {
+        if (body.otp!=="12345678" || deletionCodes.get(token)!==body.proof) return Response.json({}, {status:401});
+        deletionCodes.delete(token);
+        return Response.json({...tokens.get(token),verified:true,proof:body.proof});
+      }
       if (url.pathname === "/v1/mobile-schedule-proof" && tokens.has(token)) {
-        const proof = randomUUID(); scheduleProofs.set(proof, token);
-        return Response.json({proof,expiresAt:behavior.scheduleExpiry ?? Date.now()+60*86400000});
+        const afterLogout=body.afterLogout===true;
+        const proof = Buffer.from(JSON.stringify({v:afterLogout?2:1,owner:tokens.get(token).id,session:"id-"+token.slice(0,8)})).toString("base64url")+"."+randomUUID(); scheduleProofs.set(proof, afterLogout ? tokens.get(token) : token);
+        return Response.json({proof,afterLogout,expiresAt:behavior.scheduleExpiry ?? Date.now()+60*86400000});
       }
       if (url.pathname === "/v1/mobile-schedule-proof/check") {
-        const user = tokens.get(scheduleProofs.get(body.proof));
+        const grant = scheduleProofs.get(body.proof);
+        const user = typeof grant==="string" ? tokens.get(grant) : grant;
         return Response.json({active:Boolean(user),owner:user?.id ?? null});
       }
       if (url.pathname.endsWith("/send-verification-otp")) {
@@ -123,12 +136,12 @@ export async function startMobileFixture({ mobileOrigin = "https://mobile.exampl
     const stream = new ReadableStream({
       start(controller) {
         const emit = (payload) => controller.enqueue(encoder.encode("data: " + JSON.stringify({ id, ...payload }) + "\r\n\r\n"));
-        if (!behavior.deferFirstDelta) emit({ choices:[{ delta:{ content:"Xin " } }] });
+        if (!behavior.deferFirstDelta) emit({ choices:[{ delta:{ content:behavior.firstText ?? "Xin " } }] });
         const finish = () => {
           if (cancelled || finished) return;
           finished = true;
           if (!behavior.disconnect) {
-            const choices = [{ delta:{ content:"chào" }, finish_reason:behavior.finish }];
+            const choices = [{ delta:{ content:behavior.lastText ?? "chào" }, finish_reason:behavior.finish }];
             const usage = { cost:0.0001, is_byok:false, prompt_tokens:20, completion_tokens:3, ...behavior.usage };
             if (behavior.usageFrames) {
               emit({choices});

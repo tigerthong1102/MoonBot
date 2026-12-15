@@ -160,6 +160,11 @@ export function normalizeAccountEmail(value) {
   return email;
 }
 
+export function validDeviceGrant(value) {
+  return typeof value?.code === "string" && /^[A-F0-9]{10}$/.test(value.code) &&
+    typeof value.secret === "string" && /^[a-f0-9]{64}$/.test(value.secret);
+}
+
 function validatedUser(value) {
   const user = plainObject(value);
   const email = normalizeAccountEmail(user?.email);
@@ -227,13 +232,15 @@ export function createControlPlaneClient({
 
   const request = async (
     path,
-    { method = "GET", token, body, allowEmpty = false, deadlineMs = timeoutMs } = {},
+    { method = "GET", token, body, idempotencyKey, allowEmpty = false, deadlineMs = timeoutMs, mailLanguage } = {},
   ) => {
     const headers = new Headers({ accept: "application/json" });
+    if (idempotencyKey) headers.set("idempotency-key", idempotencyKey);
+    if (mailLanguage === "en" || mailLanguage === "vi") headers.set("x-inbox-language", mailLanguage);
     if (token) headers.set("authorization", `Bearer ${token}`);
     // Node's fetch sends `Sec-Fetch-Mode: cors`, which Better Auth 1.7 treats as a browser request needing a trusted Origin.
     // Send the validated origin to Better Auth routes only, rather than weakening the server's CSRF checks.
-    if (path.startsWith("/api/auth/")) headers.set("origin", origin);
+    if (path.startsWith("/api/auth/") || path.startsWith("/v1/device/")) headers.set("origin", origin);
     if (body !== undefined) {
       headers.set("content-type", "application/json");
     }
@@ -273,6 +280,36 @@ export function createControlPlaneClient({
     }
     return { response, payload };
   };
+
+  // Keep only a fingerprint and an ephemeral exchange key, never a bearer or raw poll secret.
+  // A lost response or failed profile lookup can be retried on the same gateway.
+  const exchanges = new Map();
+  async function exchangeFor(email, code, secret) {
+    const fingerprint = new Uint8Array(await crypto.subtle.digest(
+      "SHA-256", new TextEncoder().encode(JSON.stringify([email, code, secret])),
+    )).join(".");
+    const now = Date.now();
+    for (const [id, entry] of exchanges) {
+      if (entry.expires <= now) exchanges.delete(id);
+    }
+    if (!exchanges.has(fingerprint)) {
+      if (exchanges.size >= 2048) exchanges.delete(exchanges.keys().next().value);
+      exchanges.set(fingerprint, { idempotencyKey: crypto.randomUUID(), expires: now + 600_000, receipt: {} });
+    }
+    const entry = exchanges.get(fingerprint);
+    return {
+      idempotencyKey: entry.idempotencyKey,
+      complete() {
+        // The gateway response can be lost after the issuer has returned success.
+        // Do not extend the recovery window on another successful delivery.
+        entry.expires = Math.min(entry.expires, Date.now() + 30_000);
+        return entry.receipt;
+      },
+      finish() {
+        if (exchanges.get(fingerprint) === entry) exchanges.delete(fingerprint);
+      },
+    };
+  }
 
   async function activeAccountSessions(token) {
     if (!boundedSecret(token)) throw new ControlPlaneError("signed_out", 401);
@@ -321,11 +358,60 @@ export function createControlPlaneClient({
       return true;
     },
 
-    async requestOTP(rawEmail) {
+    async startDevice(rawEmail) {
+      const email = normalizeAccountEmail(rawEmail);
+      if (!email) throw new ControlPlaneError("invalid_email");
+      const { response, payload } = await request("/v1/device/start", { method: "POST", body: { email } });
+      if (response.status !== 200 || !validDeviceGrant(payload)) throw new ControlPlaneError("invalid_response");
+      return { code: payload.code, secret: payload.secret };
+    },
+
+    async pollDevice({ email: rawEmail, code, secret }) {
+      const email = normalizeAccountEmail(rawEmail);
+      if (!email || !validDeviceGrant({ code, secret })) throw new ControlPlaneError("invalid_request");
+      const { idempotencyKey, complete, finish } = await exchangeFor(email, code, secret);
+      try {
+        const poll = () => request("/v1/device/poll", {
+          method: "POST", body: { code, secret }, allowEmpty: true, idempotencyKey,
+        });
+        const { response } = await poll().catch(error => {
+          if (error.code !== "network_unavailable") throw error;
+          return poll();
+        });
+        if (response.status === 202) return null;
+        const accountToken = boundedSecret(response.headers.get("set-auth-token"));
+        if (response.status !== 200 || !accountToken) throw new ControlPlaneError("invalid_response");
+        const user = await this.me(accountToken, { requireVerifiedEmail: true });
+        if (user.email !== email) throw new ControlPlaneError("signed_out", 401);
+        return { accountToken, user, receipt: complete() };
+      } catch (error) {
+        if ([400, 401, 403, 410].includes(error.status)) finish();
+        throw error;
+      }
+    },
+
+    async requestDeletionCode(token, proof) {
+      const { payload } = await request("/api/auth/account-deletion/request-code", {
+        method: "POST", token, body: { proof },
+      });
+      if (payload.sent !== true) throw new ControlPlaneError("invalid_response");
+    },
+
+    async verifyDeletionCode(token, proof, otp) {
+      if (typeof otp !== "string" || !/^\d{8}$/.test(otp)) throw new ControlPlaneError("invalid_otp");
+      const { payload } = await request("/api/auth/account-deletion/verify-code", {
+        method: "POST", token, body: { proof, otp },
+      });
+      if (payload.verified !== true || payload.proof !== proof) throw new ControlPlaneError("invalid_response");
+      return { id:payload.id, email:payload.email };
+    },
+
+    async requestOTP(rawEmail, mailLanguage) {
       const email = normalizeAccountEmail(rawEmail);
       if (!email) throw new ControlPlaneError("invalid_email");
       await request("/api/auth/email-otp/send-verification-otp", {
         method: "POST",
+        mailLanguage,
         body: { email, type: "sign-in" },
       });
       // The server answers known and unknown addresses alike; keep that enumeration-safe contract.

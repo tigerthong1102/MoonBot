@@ -1,0 +1,26 @@
+<resources>
+    <string name="team_title">Командный анализ</string>
+    <string name="team_start">Начать командный анализ</string>
+    <string name="team_next">Следующий шаг</string>
+    <string name="team_check">Проверить статус</string>
+    <string name="team_stop">Остановить следующие шаги</string>
+    <string name="team_progress">Шаги</string>
+    <string name="team_cost">Стоимость</string>
+    <string name="team_pending">В ожидании</string>
+    <string name="team_uncertain">Доставка не подтверждена. Перед повторным запуском проверьте расход.</string>
+    <string name="team_changed">Аккаунт или тариф изменился. Обновите данные о расходе.</string>
+    <string name="team_chief">Стратегия</string>
+    <string name="team_sales_desk">Продажи</string>
+    <string name="team_finance">Финансы</string>
+    <string name="team_growth">Маркетинг</string>
+    <string name="team_operations">Операции</string>
+    <string name="team_coordinator">Итоги</string>
+    <string name="team_stopped">Остановлено</string>
+    <string name="team_clear">Очистить анализ</string>
+    <string name="team_completed">Завершено</string>
+    <string name="team_wait">Обработка…</string>
+    <string name="team_note">Пять разборов и итоговый отчёт. Каждый шаг запускается вручную.</string>
+    <string name="team_auto">Ken выбирает команду и модели</string>
+    <string name="team_auto_note">Подтверждайте каждый шаг. До семи шагов.</string>
+    <string name="team_audit">Независимая проверка</string>
+</resources>

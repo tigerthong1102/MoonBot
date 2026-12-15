@@ -28,6 +28,53 @@ beforeEach(() => {
   });
 });
 
+it("shows translated account actions on the phone", () => {
+  const { messages } = mobileCatalog("vi");
+  expect(messages.deviceLogin).toBe("Đăng ký hoặc đăng nhập");
+  expect(messages.accountSecurity).toBe("Bảo mật tài khoản");
+  for (const key of ["legacyCode", "deviceExpired", "devicePending", "deviceMatch", "browserOpen"]) {
+    expect(messages[key]).toBeTruthy();
+    expect(messages[key]).not.toBe(mobileCatalog("en").messages[key]);
+  }
+});
+
+it("keeps the polling secret out of browser links and requires device approval", async () => {
+  const issuer = "https://account.example.test", secret = "a".repeat(64), code = "12AB34CD56";
+  const email = "alice@example.test";
+  let pollStatus = 202;
+  vi.stubGlobal("fetch", vi.fn(async (path, init) => {
+    if (path.endsWith("/device/start")) {
+      expect(JSON.parse(init.body)).toEqual({ email });
+      return Response.json({ issuer, secret, code });
+    }
+    if (path.endsWith("/device/poll")) {
+      expect(JSON.parse(init.body)).toEqual({ email, secret, code });
+      return Response.json({pending:true}, {status:pollStatus});
+    }
+    return Response.json({error:{code:"signed_out"}}, {status:401});
+  }));
+  await import("../../apps/ai-pilot/mobile-ui.js");
+  await vi.waitFor(() => expect(el("login").hidden).toBe(false));
+  el("email").value = email;
+  el("login").requestSubmit();
+  await vi.waitFor(() => expect(el("browserOpen").href).toBe(issuer + "/account#code=" + code));
+  expect(document.body.innerHTML).not.toContain(secret);
+  el("login").requestSubmit();
+  await vi.waitFor(() => expect(el("status").textContent).toBe("Waiting for browser approval."));
+  expect(el("chat").hidden).toBe(true);
+  pollStatus = 503;
+  el("login").requestSubmit();
+  await vi.waitFor(() => expect(el("loginButton").disabled).toBe(false));
+  expect(el("browserOpen").href).toBe(issuer + "/account#code=" + code);
+  pollStatus = 401;
+  el("login").requestSubmit();
+  await vi.waitFor(() => expect(el("status").textContent).toBe("This device code is no longer valid. Start sign-in again."));
+  expect(el("browserOpen").hasAttribute("href")).toBe(false);
+  expect(el("deviceCode").textContent).toBe("");
+  expect(el("email").value).toBe(email);
+  expect(el("email").readOnly).toBe(false);
+});
+
 it("restores a continuous page after another device adds more than a page of messages", async () => {
   const turn = n => ({id:crypto.randomUUID(), prompt:String(n), answer:"ok", state:"complete", created:n});
   const turns = Array.from({length:26}, (_,i)=>turn(i));
@@ -349,7 +396,7 @@ it("shows the managed schedule quote before sending consent, and allows cancella
       expect(JSON.parse(init.body).id).toBe(enabled[0].id);
       return Response.json({schedule:{id:enabled[0].id,model:"fixture-model",cap:30000}});
     }
-    if(path.endsWith("/ai-routines/quote")) return Response.json({model:"fixture-model",totalMicros:enabled.length?30000:90000,perRunMicros:enabled.length?10000:30000});
+    if(path.endsWith("/ai-routines/quote")) { expect(JSON.parse(init.body).afterLogout).toBe(true); return Response.json({model:"fixture-model",totalMicros:enabled.length?30000:90000,perRunMicros:enabled.length?10000:30000}); }
     if(path.endsWith("/ai-routines/enable")) {enabled.push(JSON.parse(init.body));if(enabled.length===1) throw TypeError("lost response");return Response.json({});}
     return Response.json({});
   }));
@@ -372,7 +419,7 @@ it("shows the managed schedule quote before sending consent, and allows cancella
     el("aiPrompt").value="fixture prompt";el("aiTime").value="09:00";el("aiRuns").value="3";
     submit();await vi.waitFor(()=>expect(store.size).toBe(0));
     expect(enabled).toHaveLength(1);expect(confirm).toHaveBeenCalledTimes(2);
-    expect(enabled[0]).toMatchObject({account:"alice",consent:"schedule-managed-ai",prompt:"fixture prompt",runs:3,totalMicros:90000});
+    expect(enabled[0]).toMatchObject({account:"alice",consent:"schedule-managed-ai-account",prompt:"fixture prompt",runs:3,totalMicros:90000});
   } finally {vi.unstubAllGlobals();}
 });
 

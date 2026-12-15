@@ -18,6 +18,20 @@ final class AppLanguageTests: XCTestCase {
         XCTAssertNil(AppLanguage.resolved("unsupported").locale)
     }
 
+    func testCompanyLanguagesRoundTripAndRespectAppLocale() {
+        let choices = AppLanguage.companyChoices
+        XCTAssertEqual(choices, AppLanguage.allCases.filter { $0 != .system })
+        XCTAssertEqual(Set(choices.map(\.companyCode)).count, choices.count)
+        for language in choices {
+            XCTAssertEqual(AppLanguage.companyDefault(for: language.locale!), language)
+            XCTAssertEqual(AppLanguage.companyDefault(for: Locale(identifier: language.companyCode)), language)
+        }
+        for (tag, code) in [("zh_HK", "zh-tw"), ("zh-Hant-TW", "zh-tw"), ("zh-Hans-TW", "zh"),
+                            ("pt_BR", "pt-br"), ("vi_VN", "vi"), ("ja-JP", "ja"), ("xx", "en")] {
+            XCTAssertEqual(AppLanguage.companyDefault(for: Locale(identifier: tag)).companyCode, code)
+        }
+    }
+
     func testLanguageOverrideCanChangeWritingDirection() {
         XCTAssertEqual(AppLanguage.persian.layoutDirection(preferredLanguage: "en"), .rightToLeft)
         XCTAssertEqual(AppLanguage.english.layoutDirection(preferredLanguage: "fa"), .leftToRight)
@@ -31,9 +45,9 @@ final class AppLanguageTests: XCTestCase {
         defer { defaults.set(previous, forKey: PrefKey.language) }
         for language in AppLanguage.allCases where language != .system && language != .english {
             defaults.set(language.rawValue, forKey: PrefKey.language)
-            let welcome = AppLanguage.message("Welcome to StartupBot")
-            XCTAssertTrue(welcome.contains("StartupBot"), language.rawValue)
-            XCTAssertNotEqual(welcome, "Welcome to StartupBot", language.rawValue)
+            let welcome = AppLanguage.message("Build Your AI Team")
+            XCTAssertFalse(welcome.isEmpty, language.rawValue)
+            XCTAssertNotEqual(welcome, "Build Your AI Team", language.rawValue)
             XCTAssertNotEqual(
                 AppLanguage.message(LocalizedStringResource("Send email code", table: "StartupBotMobile")),
                 "Send email code", language.rawValue

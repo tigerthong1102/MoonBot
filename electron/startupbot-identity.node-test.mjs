@@ -76,3 +76,26 @@ test("the inbox supports installed desktop profiles and a missing configuration"
   assert.equal(configuredInboxOrigin(undefined,"https://build.example.test",read),"https://build.example.test");
   assert.equal(configuredInboxOrigin(undefined,undefined,()=>{throw Error("missing")}),null);
 });
+
+test("only an isolated pairing build retains its distinct credential store name", t => {
+  const old = process.env.OMB_SMOKE_TEST;
+  t.after(() => {
+    if (old === undefined) delete process.env.OMB_SMOKE_TEST;
+    else process.env.OMB_SMOKE_TEST = old;
+  });
+  const fixture = "StartupBot Pairing QA 11111111-1111-4111-8111-111111111111";
+  const name = (value, profile) => {
+    configureStartupBotIdentity({
+      commandLine: { getSwitchValue: () => profile },
+      getName: () => value, setName: next => { value = next; },
+      setPath() {}, getPath: () => process.cwd(),
+    });
+    return value;
+  };
+  process.env.OMB_SMOKE_TEST = "1";
+  assert.equal(name(fixture, process.cwd()), fixture);
+  assert.equal(name(fixture, ""), "StartupBot");
+  assert.equal(name("Unexpected", process.cwd()), "StartupBot");
+  process.env.OMB_SMOKE_TEST = "0";
+  assert.equal(name(fixture, process.cwd()), "StartupBot");
+});

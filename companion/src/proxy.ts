@@ -478,8 +478,7 @@ export function createProxyHandler(options: ProxyOptions) {
       return sendJson(res, 403, { error: "Passwords and secrets can only be sent over an encrypted connection. Update the app and try again." });
     }
 
-    // Pairing grants the ordinary companion surface, not a computer's browser
-    // session; the owner enables this per device, off by default.
+    // Only grants recorded by the host count. A phone cannot assert its own permissions.
     if (isCloudDesktopAccess(method, path) && !device?.cloudDesktopAccess) {
       return sendJson(res, 403, {
         error: "computer access is off for this device — enable it in StartupBot → Settings → Remote access",

@@ -40,6 +40,7 @@ files:
   - electron/**
   - apps/ai-pilot/opc-*.js
   - dist-electron/opc-store.mjs
+  - dist-electron/opc-renderer.js
   - "!electron/**/*.test.*"
   - "!electron/**/*.node-test.*"
   - "!electron/resources/speech-helper"
@@ -54,6 +55,8 @@ files:
   - "!electron/resources/recorder-helper-Info.plist"
   - "!electron/resources/OpenMausBot Recorder.app/**"
   - "!**/node_modules/**"
+  - src/styles.css
+  - cloudflare/control-plane/inbox/skin-css.mjs
   - src/locales/*.json
   - "!src/locales/source-hashes.json"
   - package.json

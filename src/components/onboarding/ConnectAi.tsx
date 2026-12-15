@@ -26,6 +26,21 @@ function setupFor(instance: InstanceInfo) {
     : { intent: "cloud" as const };
 }
 
+function modelNames(instances: InstanceInfo[], local: boolean) {
+  return [...new Set(instances.flatMap(instance => {
+    if (instance.snapshot.authenticationUnavailableReason || instance.snapshot.paidPlanRequired) return [];
+    return instance.models.options.filter(option => !option.orgBlocked && !option.needsCliUpdate
+      && Boolean(option.local || option.id.startsWith("ollama::") || instance.serverKind === "ollama") === local)
+      .map(option => option.label || option.id).filter(Boolean);
+  }))];
+}
+
+function ModelNames({ instance }: { instance: InstanceInfo }) {
+  const names = modelNames([instance], false);
+  if (!names.length) return null;
+  return <span className="mt-1 block text-[12px] font-normal leading-5 text-ink-secondary [overflow-wrap:anywhere]">{names.join(" · ")}</span>;
+}
+
 function OtherWay({ instance, open, onToggle }: { instance: InstanceInfo; open: boolean; onToggle: () => void }) {
   return (
     <div>
@@ -38,7 +53,10 @@ function OtherWay({ instance, open, onToggle }: { instance: InstanceInfo; open: 
         <span className="flex size-[18px] shrink-0 items-center justify-center">
           <InstanceProviderMark instance={instance} size={18} />
         </span>
-        <span className="min-w-0 flex-1 truncate text-[14px] text-ink">{engineDisplayName(instance)}</span>
+        <span className="min-w-0 flex-1 text-[14px] text-ink">
+          {engineDisplayName(instance)}
+          <ModelNames instance={instance} />
+        </span>
         <ChevronDown size={14} className={cn("shrink-0 text-ink-secondary transition-transform duration-200", open && "rotate-180")} />
       </button>
       {open && <EngineSetup instance={instance} {...setupFor(instance)} className="mx-4 mb-3.5 border-0 bg-inset" />}
@@ -46,7 +64,7 @@ function OtherWay({ instance, open, onToggle }: { instance: InstanceInfo; open: 
   );
 }
 
-export function ConnectAi({ hosted = false, tested, onChoose }: { hosted?: boolean; tested: WelcomeAiNow | null; onChoose?: (instanceId: string) => void }) {
+export function ConnectAi({ hosted = false, preferredId, tested, onChoose }: { preferredId?: string; hosted?: boolean; tested: WelcomeAiNow | null; onChoose?: (instanceId: string) => void }) {
   const state = useStoreSelector((s) => ({ instances: s.instances, config: s.config }), sameFields);
   const dispatch = useStoreDispatch();
   const organisation = organisationSignIn(window.ogb, { hosted });
@@ -83,12 +101,15 @@ export function ConnectAi({ hosted = false, tested, onChoose }: { hosted?: boole
   const offered = state.instances.filter((instance) => instance.install && !engineReady(instance));
   const first = firstAis(state.instances, engineReady).map(({ instance }) => instance).filter((instance) => offered.includes(instance));
   const { recommended } = aiChoices(offered);
-  const leading = first.length ? first : recommended ? [recommended] : [];
+  const preferred = offered.find((instance) => instance.instanceId === preferredId && !instance.readOnly
+    && !instance.snapshot.authenticationUnavailableReason && !instance.snapshot.paidPlanRequired);
+  const leading = preferred ? [preferred] : first.length ? first : recommended ? [recommended] : [];
   const others = offered.filter((instance) => !leading.includes(instance));
   const modelgoReady = state.instances.some((instance) => instance.driverKind === "modelgo" && engineReady(instance));
   // Hosted: the organization provides the AI and refuses a key of the person's own.
   const showModelgo = !hosted && !modelgoReady && modelgoOfferable(state.config?.managedPolicy);
   const modelgo = others.find((instance) => instance.driverKind === "modelgo");
+  const localNames = hosted ? [] : modelNames(state.instances, true);
   const otherRows = others.filter((instance) => !(showModelgo && instance === modelgo));
 
   return (
@@ -136,6 +157,7 @@ export function ConnectAi({ hosted = false, tested, onChoose }: { hosted?: boole
                 <div key={instance.instanceId} data-ai-recommended={instance.instanceId} className="animate-rise w-full rounded-2xl bg-card p-4 text-left"
                   onClickCapture={() => { step("chosen", { driverKind: instance.driverKind }); onChoose?.(instance.instanceId); }}>
                   <EngineSetup instance={instance} {...setupFor(instance)} className="border-0 bg-transparent p-0" />
+                  <ModelNames instance={instance} />
                 </div>
               ))}
             </div>
@@ -146,6 +168,10 @@ export function ConnectAi({ hosted = false, tested, onChoose }: { hosted?: boole
       )}
       {failed && <p role="alert" className="mt-2 text-[13px] text-danger">{t("onboarding.engines.error")}</p>}
 
+      {localNames.length > 0 && <div className="mt-3 rounded-2xl bg-card px-4 py-3 text-left">
+        <h3 className="text-[14px] font-medium">{t("model.localModels")}</h3>
+        <p className="mt-1 text-[12px] leading-5 text-ink-secondary [overflow-wrap:anywhere]">{localNames.join(" · ")}</p>
+      </div>}
       {(organisation || otherRows.length > 0 || showModelgo) && (
         <div className="mt-3 w-full divide-y divide-hairline/40 overflow-hidden rounded-2xl bg-card text-left">
           {organisation && (
@@ -184,7 +210,8 @@ export function ConnectAi({ hosted = false, tested, onChoose }: { hosted?: boole
 }
 
 /** "Connect an AI": every way to connect one, over the first screen or the chat, until it is closed. */
-export function ConnectAiDialog({ hosted = false, tested, onChoose, onClose }: {
+export function ConnectAiDialog({ hosted = false, preferredId, tested, onChoose, onClose }: {
+  preferredId?: string;
   hosted?: boolean; tested: WelcomeAiNow | null; onChoose?: (instanceId: string) => void; onClose: () => void;
 }) {
   useDialogOpened(useConnectAiPlace());
@@ -215,7 +242,7 @@ export function ConnectAiDialog({ hosted = false, tested, onChoose, onClose }: {
         </div>
         <div className="ui-modal-divider shrink-0" />
         <div className="min-h-0 overflow-y-auto p-4 [scrollbar-width:thin]">
-          <ConnectAi hosted={hosted} tested={tested} onChoose={onChoose} />
+          <ConnectAi hosted={hosted} preferredId={preferredId} tested={tested} onChoose={onChoose} />
         </div>
       </div>
     </div>

@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ken_business_title">Tipo di attività</string>
+    <string name="ken_business_custom">Descrivi il tipo di attività</string>
+    <string-array name="ken_business_choices">
+        <item>Da definire</item>
+        <item>Altro — inserisci tu</item>
+        <item>Abbonamento software</item>
+        <item>Agenzia o libero professionista</item>
+        <item>Negozio online</item>
+        <item>Marketing e pubblicità</item>
+        <item>Immobiliare</item>
+        <item>Media, cinema e contenuti</item>
+        <item>Vendita al dettaglio</item>
+        <item>Ingrosso e distribuzione</item>
+        <item>Produzione</item>
+        <item>Edilizia e interni</item>
+        <item>Ristorazione</item>
+        <item>Viaggi e alloggi</item>
+        <item>Istruzione e formazione</item>
+        <item>Salute e assistenza</item>
+        <item>Bellezza e fitness</item>
+        <item>Agricoltura</item>
+        <item>Trasporti e logistica</item>
+        <item>Tecnologia e servizi IT</item>
+        <item>Consulenza e servizi professionali</item>
+        <item>Finanza e assicurazioni</item>
+        <item>Servizi a domicilio e riparazioni</item>
+        <item>Eventi e intrattenimento</item>
+        <item>Terzo settore e comunità</item>
+    </string-array>
+    <string name="ken_correction">Correzione per i prossimi passaggi (facoltativa)</string>
+    <string name="ken_remember">Salva questa attività cifrata nel mio account per un massimo di 24 ore</string>
+    <string name="ken_saved">Attività salvate di Ken</string>
+    <string name="ken_empty">Nessuna attività salvata</string>
+    <string name="ken_expires">Scadenza</string>
+    <string name="ken_forget">Eliminare la copia salvata e interrompere i passaggi successivi?</string>
+    <string name="ken_unavailable">Impossibile aprire l’attività salvata. Aggiorna e riprova.</string>
+</resources>

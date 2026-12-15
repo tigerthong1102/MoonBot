@@ -69,7 +69,7 @@ it("blocks stale input and revoked sessions, even after a restart",async()=>{
   await f.call("/sessions/logout-all",alice,{account:"alice"});
   await worker().tick();
   alice=await f.login("alice");
-  expect((await read()).schedule).toBeUndefined();
+  expect((await read()).schedule).toMatchObject({inactive:true,time:"08:00"});
 });
 it("allows a weekly occurrence and refuses an invalid weekday",async()=>{
   const input={revision:2,hosted:true,confirm:id,time:"12:30",timeZone:"UTC"};
@@ -94,11 +94,11 @@ it.each([true,false])("keeps occurrence attribution separate when refreshing an 
   expect(current.checks[0].status).toBe(accepted?"prepared":"unchanged");
   expect(current.pastOutcomes.total).toBe(1);
 });
-it("retires even a paused schedule immediately on logout",async()=>{
+it("preserves paused settings without dispatch authority on logout",async()=>{
   await call("pause",{revision:2});
   expect((await f.call("/logout",alice,{})).ok).toBe(true);
   alice=await f.login("alice");
-  expect((await read()).schedule).toBeUndefined();
+  expect((await read()).schedule).toMatchObject({inactive:true,time:"08:00"});
 });
 it("never enrolls a local database for a hosted job",()=>{
   const local=companyStore(f.ledger.db,{localOnly:true});
@@ -120,5 +120,39 @@ it.each([true,false])("ignores an expired worker response (%s) after another wor
   expect(before.tasks).toEqual([]);
   b.resolve(true);
   await second;
+  expect((await read()).tasks).toHaveLength(1);
+});
+
+it("keeps the original hosted schedule running when a different device logs out",async()=>{
+  const second=await f.login("alice");
+  expect((await f.call("/logout",second,{})).ok).toBe(true);
+  due();
+  await worker().tick();
+  expect((await read()).tasks).toHaveLength(1);
+});
+it("requires new approval after the issuing session signs out during a check",async()=>{
+  due();
+  const gate=Promise.withResolvers();
+  const tick=worker({check:()=>gate.promise}).tick();
+  expect((await f.call("/logout",alice,{})).ok).toBe(true);
+  gate.resolve(true);
+  await tick;
+  alice=await f.login("alice");
+  const state=await read();
+  expect(state.tasks).toEqual([]);
+  expect(state.schedule).toMatchObject({inactive:true,time:"08:00",timeZone:"America/New_York"});
+  expect(f.ledger.db.prepare("SELECT count(*) n FROM opc_authorizations").get().n).toBe(0);
+  expect((await call("schedule",{revision:state.revision,confirm:id,hosted:true,time:"08:00",timeZone:"America/New_York"})).ok).toBe(true);
+  due();
+  await worker().tick();
+  expect((await read()).tasks).toHaveLength(1);
+});
+
+it("keeps the approved account check running after the last device signs out",async()=>{
+  expect((await call("schedule",{revision:2,confirm:id,hosted:true,afterLogout:true,time:"08:00",timeZone:"UTC"})).ok).toBe(true);
+  expect((await f.call("/logout",alice,{})).ok).toBe(true);
+  due();
+  await worker().tick();
+  alice=await f.login("alice");
   expect((await read()).tasks).toHaveLength(1);
 });

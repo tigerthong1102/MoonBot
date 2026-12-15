@@ -1,6 +1,4 @@
-// Runs only when the person presses Turn on or Check again on the Tailscale route (or the app starts with its share for
-// other computers on), and only Tailscale's command-line tool: never the macOS app's executable, so the app is never
-// opened or signed in. Never logs Tailscale's raw output (it can carry auth keys and node names).
+// Never launch the macOS GUI or log CLI output. Status can contain auth keys and private node names.
 import { execFile } from "node:child_process";
 import { Resolver } from "node:dns/promises";
 import fs from "node:fs";
@@ -11,25 +9,31 @@ import { isNodeName, isTailnetName, parseTailscaleProfiles, readTailscaleNetwork
 
 export { tailscaleEnvironment };
 
-/** Tailscale's command-line tool where its installers put it, then PATH. */
-export const TAILSCALE_CLI_PATHS = Object.freeze([
-  "/opt/homebrew/bin/tailscale",
-  "/usr/local/bin/tailscale",
-  "/usr/bin/tailscale",
-  "/run/current-system/sw/bin/tailscale",
-  "C:\\Program Files\\Tailscale\\tailscale.exe",
-  "C:\\Program Files (x86)\\Tailscale\\tailscale.exe",
-  "tailscale",
-]);
+export function cliPaths(platform = process.platform, env = process.env) {
+  if (platform === "win32") {
+    const roots = [env.ProgramW6432, env.ProgramFiles, env["ProgramFiles(x86)"], "C:/Program Files", "C:/Program Files (x86)"];
+    const files = roots.filter(root => typeof root === "string" && /^[A-Za-z]:[\\/]/.test(root))
+      .map(root => path.win32.join(root, "Tailscale", "tailscale.exe"));
+    const onPath = (env.PATH ?? "").split(";").filter(dir => /^[A-Za-z]:[\\/]/.test(dir))
+      .map(dir => path.win32.join(dir, "tailscale.exe"));
+    return [...new Set([...files, ...onPath])];
+  }
+  return ["/opt/homebrew/bin/tailscale", "/usr/local/bin/tailscale", "/usr/bin/tailscale", "/run/current-system/sw/bin/tailscale", "tailscale"];
+}
+
+export const TAILSCALE_CLI_PATHS = Object.freeze(cliPaths());
 
 const macApps = (home) => ["/Applications/Tailscale.app", path.join(home, "Applications", "Tailscale.app")];
-const onPath = (name, env) => (env.PATH ?? "").split(path.delimiter).filter(Boolean).some((dir) => fs.existsSync(path.join(dir, name)));
 
 /** Looks for files only: nothing is run. "app-only" is the macOS app without its command-line tool. */
 export function tailscaleInstall({ exists = fs.existsSync, env = process.env, home = os.homedir(), platform = process.platform } = {}) {
-  const cli = TAILSCALE_CLI_PATHS.some((candidate) => (candidate === "tailscale" ? onPath(platform === "win32" ? "tailscale.exe" : "tailscale", env) : exists(candidate)));
+  const paths = platform === "win32" ? path.win32 : path.posix;
+  const name = platform === "win32" ? "tailscale.exe" : "tailscale";
+  const cli = cliPaths(platform, env).some(candidate => candidate === "tailscale"
+    ? (env.PATH ?? "").split(paths.delimiter).some(dir => dir && exists(paths.join(dir, name)))
+    : exists(candidate));
   if (cli) return "cli";
-  return macApps(home).some((app) => exists(app)) ? "app-only" : "none";
+  return platform === "darwin" && macApps(home).some((app) => exists(app)) ? "app-only" : "none";
 }
 
 const runCli = (cli, args) =>
@@ -48,7 +52,10 @@ const runSwitchList = (cli) => runCli(cli, ["switch", "--list"]);
 export function readTailscaleStatus(stdout, stderr = "", { allowCustomDomain = false } = {}) {
   const read = readTailscaleStatusJson(stdout);
   if (!read) {
+    if (/Tailscale backend is connecting/i.test(stdout) || /Tailscale backend is connecting/i.test(stderr)) return { state: "connecting" };
     const text = stderr.toLowerCase();
+    if (/not logged in|logged out|needs login|please log in|key (?:has )?expired/.test(text)) return { state: "signed-out" };
+    if (/needs machine auth|machine approval|awaiting approval/.test(text)) return { state: "needs-approval" };
     if (/access denied|permission denied|operator|not permitted/.test(text)) return { state: "needs-permission" };
     return { state: "not-running" };
   }
@@ -73,13 +80,27 @@ export async function magicDnsName(address, { resolver = new Resolver({ timeout:
   }
 }
 
+export function awaitingMacApproval(output) {
+  return output.split(/\r?\n/).some(line =>
+    /\sio\.tailscale\.ipn\.macsys\.network-extension\s/.test(line) && /\[activated waiting for user\]\s*$/.test(line));
+}
+
+function macApprovalPending() {
+  if (process.platform !== "darwin") return false;
+  return new Promise(resolve => {
+    execFile("/usr/bin/systemextensionsctl", ["list"], { windowsHide: true, timeout: 1500, maxBuffer: 256 * 1024, killSignal: "SIGKILL" },
+      (error, output) => resolve(!error && awaitingMacApproval(output)));
+  });
+}
+
 /** `cli` is the command-line tool that answered, for `tailscale serve`; null when the name came from MagicDNS. */
-export async function checkTailscale({ run = runStatus, install = () => tailscaleInstall(), candidates = TAILSCALE_CLI_PATHS, interfaces = () => os.networkInterfaces(), reverse = magicDnsName, allowCustomDomain = false } = {}) {
+export async function checkTailscale({ run = runStatus, install = () => tailscaleInstall(), candidates = TAILSCALE_CLI_PATHS, interfaces = () => os.networkInterfaces(), reverse = magicDnsName, approvalPending = macApprovalPending, allowCustomDomain = false } = {}) {
   const found = install();
   if (found === "none") return { state: "not-installed" };
   if (found === "app-only") {
     const addresses = tailnetInterfaceAddresses(interfaces());
     const name = await reverse(addresses.find((address) => !address.includes(":")));
+    if (!name && !addresses.length && await approvalPending()) return { state: "mac-approval" };
     return name ? { state: "ready", name, addresses, https: false, cli: null } : { state: addresses.length ? "no-cli" : "not-running" };
   }
   let last = { state: "not-installed" };
@@ -90,6 +111,7 @@ export async function checkTailscale({ run = runStatus, install = () => tailscal
     if (last.state === "ready") return { ...last, cli };
     break;
   }
+  if (last.state === "not-running" && await approvalPending()) return { state: "mac-approval" };
   return last;
 }
 
@@ -100,8 +122,18 @@ export async function listTailscalePeers({ run = runStatus, install = () => tail
     const result = await run(cli);
     if (result.missing) continue;
     const network = readTailscaleNetworkJson(result.stdout);
-    if (network) return { tailnet: network.tailnet, peers: network.peers, cli };
-    break;
+    if (network?.state !== "ready") break;
+    const suffix = network.tailnet.magicDnsSuffix;
+    const seen = new Set([network.name, ...network.addresses]);
+    const peers = network.peers.filter(peer => {
+      // Automatic probes are limited to this profile. Explicit connections undergo their own server checks.
+      if (peer.dnsName && (!suffix || peer.tailnet !== suffix || !isTailnetName(peer.dnsName))) return false;
+      const names = peer.dnsName ? [peer.dnsName, ...peer.addresses] : peer.addresses;
+      if (!peer.addresses.length || names.some(value => seen.has(value))) return false;
+      names.forEach(value => seen.add(value));
+      return true;
+    });
+    return { tailnet: network.tailnet, peers, cli };
   }
   return { tailnet: null, peers: [], cli: null };
 }

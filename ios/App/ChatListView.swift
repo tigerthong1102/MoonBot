@@ -32,11 +32,22 @@ struct ChatListView: View {
             VStack(spacing: 0) {
                 header
                 StatusBanner()
+                MobileChatButton(visible: offerStandalone, offerSavedAccounts: true)
+                    .padding(.horizontal, 16)
 
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 0) {
                         if query.isEmpty {
-                            rosterSections
+                            if awaitingWorkspace {
+                                if session.status == .connecting {
+                                    ProgressView("Connecting…").frame(maxWidth: .infinity).padding()
+                                }
+                                ForEach(Array(session.loadingWork.enumerated()), id: \.offset) { _, label in
+                                    Text(verbatim: label).lineLimit(2).padding(.vertical, 6)
+                                }
+                            } else {
+                                rosterSections
+                            }
                         } else {
                             if !searchHits.isEmpty {
                                 HStack {
@@ -78,7 +89,7 @@ struct ChatListView: View {
                 }
                 .refreshable { await session.refresh() }
                 .overlay {
-                    if rosterIsEmpty {
+                    if rosterIsEmpty && (!query.isEmpty || session.status == .live) {
                         ContentUnavailableView(
                             query.isEmpty ? "No bots yet" : "Nothing matches",
                             systemImage: query.isEmpty ? "bubble.left.and.bubble.right" : "magnifyingglass",
@@ -99,7 +110,7 @@ struct ChatListView: View {
             .overlay(alignment: .top) {
                 if CompanionLayout.supportsIslandPresentation {
                     NeedsYouIsland(
-                        update: session.state.updates.first { $0.kind == .needsYou },
+                        update: session.status == .live ? session.state.updates.first { $0.kind == .needsYou } : nil,
                         hasIsland: IslandGeometry.hasIsland(topInset: geo.safeAreaInsets.top)
                     ) { chat in path.append(chat) }
                 }
@@ -208,6 +219,15 @@ struct ChatListView: View {
         .padding(.bottom, 12)
     }
 
+    private var offerStandalone: Bool {
+        guard !session.isMobileAccount else { return false }
+        switch session.status {
+        case .connecting: return session.state.cursor == nil
+        case .offline: return true
+        default: return false
+        }
+    }
+
     private var headerSubtitle: Text {
         let name = Text(verbatim: session.connection?.name ?? "")
         let separator = Text(verbatim: " · ")
@@ -220,8 +240,32 @@ struct ChatListView: View {
     }
 
 
+    private var awaitingWorkspace: Bool {
+        session.state.cursor == nil && rosterIsEmpty && session.status != .live
+    }
+
     @ViewBuilder
     private var rosterSections: some View {
+        if !session.isMobileAccount {
+            let work = session.state.updates.filter { $0.kind != .toReview }
+            ForEach([ChatUpdate.Kind.needsYou, .working], id: \.rawValue) { kind in
+                let items = work.filter { $0.kind == kind }
+                if !items.isEmpty {
+                    sectionLabel(kind == .needsYou ? Text("Needs you") : Text("Working"))
+                    ForEach(items) { update in
+                        NavigationLink(value: update.chat) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(verbatim: update.chat.name).font(.headline)
+                                Text(verbatim: update.chat.threadTitle).foregroundStyle(.secondary).lineLimit(2)
+                            }
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+        }
         if let chief = session.state.unsectionedChief {
             botRows(summaries(for: [chief]))
         }

@@ -5,7 +5,9 @@ export const startupBotUserDataDir = appData => path.join(appData, "StartupBot")
 export function configureStartupBotIdentity(app) {
   const profile = app.commandLine?.getSwitchValue("user-data-dir");
   if (profile && !path.isAbsolute(profile)) throw new Error("The Electron user-data-dir must be absolute");
-  app.setName("StartupBot");
+  // A separately packaged pairing fixture must never request the installed app's Keychain entry.
+  const fixtureName = profile && process.env.OMB_SMOKE_TEST === "1" ? app.getName?.() : null;
+  if (!/^StartupBot Pairing QA [a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(fixtureName ?? "")) app.setName("StartupBot");
   app.setPath("userData", profile || startupBotUserDataDir(app.getPath("appData")));
   if (profile) app.setAppLogsPath?.(path.join(profile, "logs"));
 }

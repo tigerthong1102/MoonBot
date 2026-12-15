@@ -159,8 +159,7 @@
     <string name="ui_onboardingcopy_unpaired_home_hint">パソコンで → StartupBot → 設定 → スマホ</string>
     <string name="ui_onboardingcopy_unpaired_home_title">準備ができたら接続してください</string>
     <string name="ui_onboardingcopy_welcome_connect">パソコンを接続</string>
-    <string name="ui_onboardingcopy_welcome_subtitle">スマートフォンからチャットを開き、操作を承認し、新しい仕事を依頼できます。</string>
-    <string name="ui_onboardingcopy_welcome_title">StartupBot へようこそ</string>
+    <string name="ui_onboardingcopy_welcome_subtitle">自分だけのAIチームをつくろう</string>
     <string name="ui_one_time">1回</string>
     <string name="ui_open">開く</string>
     <string name="ui_open_desktop">デスクトップを開く</string>
@@ -317,6 +316,8 @@
     <string name="ui_view_diff">変更内容を表示</string>
     <string name="ui_voice">音声</string>
     <string name="ui_voice_engine">音声エンジン</string>
+    <string name="ui_attention_working">作業中</string>
+    <string name="ui_attention_queued">待機中</string>
     <string name="ui_waiting_on_you">あなたの対応待ち</string>
     <string name="ui_watch_s_computer">%1$sのコンピュータを見る</string>
     <string name="ui_webhook_task">Webhook のタスク</string>
@@ -414,7 +415,7 @@
     <string name="ai_schedule_runs">最大実行回数 (1–30)</string>
     <string name="ai_schedule_recovered">以前の要請がスケジュールを保存した。 リストをチェック。</string>
     <string name="ai_schedule_review">スケジュールと費用を確認</string>
-    <string name="ai_schedule_consent">スマートフォンがオフラインでも、StartupBot が予定時刻にこの指示を外部 AI プロバイダーに送信し、ウォレットから料金を引き落とすことを許可しますか？今後の実行はここで停止できます。サインアウトするかセッションを取り消すと、有効なスケジュールは停止します。</string>
+    <string name="ai_schedule_consent">スマートフォンがオフラインでも、StartupBot が予定時刻にこの指示を外部 AI プロバイダーに送信し、ウォレットから料金を引き落とすことを許可しますか？今後の実行はここで停止できます。サインアウト後も、停止するか承認した上限に達するまで、定期実行と課金が続きます。</string>
     <string name="ai_schedule_count">最大実行回数：%1$d</string>
     <string name="ai_schedule_per">1 回あたりの上限：%1$s</string>
     <string name="ai_schedule_total">合計上限：%1$s</string>
@@ -509,6 +510,13 @@
     <string name="usage_close">閉じる</string>
     <string name="usage_prior">以前の OpenRouter 予約はまだ延期中(今日の前に、UTC)</string>
     <string name="usage_missing">データ不利用</string>
+    <string name="mobile_legacy_code">メールコードはパスワード未設定のアカウント専用です</string>
+    <string name="mobile_device_login">新規登録またはサインイン</string>
+    <string name="mobile_device_open">ブラウザで開く</string>
+    <string name="mobile_device_match">このコードをブラウザに入力し、ここに戻ってサインインしてください。</string>
+    <string name="mobile_device_expired">このデバイスコードは無効です。サインインを最初からやり直してください。</string>
+    <string name="mobile_device_pending">ブラウザでの承認を待っています。</string>
+    <string name="mobile_account_security">アカウントのセキュリティ</string>
     <string name="mobile_standalone_chat">パソコンなしでチャット</string>
     <string name="mobile_browser_unavailable">ブラウザをインストールしてチャットを開く</string>
     <string name="mobile_otp">メールの確認コード</string>

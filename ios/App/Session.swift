@@ -40,6 +40,8 @@ final class Session: ObservableObject {
     }
 
     @Published private(set) var state = CompanionState()
+    @Published private(set) var loadingWork: [String] = []
+    private var needsSnapshot = false
     @Published private(set) var connection: Connection?
     @Published private(set) var connections: [Connection] = []
     var isMobileAccount: Bool { connection?.serverEnvironmentId?.hasPrefix("startupbot-mobile:") == true }
@@ -216,7 +218,7 @@ final class Session: ObservableObject {
                 connections = [preview]
             }
             state.hydrate(fleet)
-            status = .live
+            status = arguments.contains("-offline-computer-preview") ? .offline("Offline") : .live
             return
         }
 #endif
@@ -335,6 +337,17 @@ final class Session: ObservableObject {
 
     func signInToMobile(_ connection: Connection, email: String, code: String, allowDrafts: Bool) async throws {
         let result = try await CompanionClient(connection: connection, token: nil).mobileLogin(email: email, code: code, allowDrafts: allowDrafts)
+        try commitMobile(connection, result)
+    }
+
+    func finishMobileDevice(_ connection: Connection, email: String, device: CompanionClient.MobileDevice, allowDrafts: Bool) async throws -> Bool {
+        guard let result = try await CompanionClient(connection: connection, token: nil)
+            .pollMobileDevice(device, email: email, allowDrafts: allowDrafts) else { return false }
+        try commitMobile(connection, result)
+        return true
+    }
+
+    private func commitMobile(_ connection: Connection, _ result: CompanionClient.MobileLogin) throws {
         try Task.checkCancellation()
         guard let origin = connection.activeEndpoint?.url,
               result.environment.environmentId == "startupbot-mobile:" + origin,
@@ -542,6 +555,8 @@ final class Session: ObservableObject {
     }
 
     private func stopActiveRuntime() {
+        loadingWork = []
+        needsSnapshot = false
         runtimeGeneration += 1
         resetCredentialEntry()
         streamGeneration += 1
@@ -665,6 +680,7 @@ final class Session: ObservableObject {
     }
 
     func refresh() async {
+        needsSnapshot = true
         restartStream()
         connect()
         let deadline = Date().addingTimeInterval(10)
@@ -750,7 +766,8 @@ final class Session: ObservableObject {
             }
             log.info("opening stream, cursor=\(self.state.cursor ?? "none", privacy: .public)")
             do {
-                for try await frame in try client.events(since: state.cursor, screens: screenWatchers > 0) {
+                let since = needsSnapshot ? nil : state.cursor
+                for try await frame in try client.events(since: since, screens: screenWatchers > 0) {
                     if Task.isCancelled { return }
                     reconnectDelay = 0
 
@@ -760,6 +777,7 @@ final class Session: ObservableObject {
                             try await hydrate(using: client)
                             state.resetCursor(cursor, replayMobileText: isMobileAccount)
                         }
+                        needsSnapshot = false
                         status = .live
                         // Remember what actually carried the stream for
                         // display and legacy ordering. Typed routes retain
@@ -798,16 +816,23 @@ final class Session: ObservableObject {
 
     private func hydrate(using client: CompanionClient) async throws {
         let generation = streamGeneration
+        defer { if streamGeneration == generation { loadingWork = [] } }
         for _ in 0..<2 {
             let expectedCursor = state.cursor
-            let snapshot = try await client.fleetForHydration(messages: 50)
+            let fleet = try await client.fleet(messages: 50)
             try Task.checkCancellation()
             guard streamGeneration == generation, self.client?.connection.id == client.connection.id else {
                 throw CancellationError()
             }
-            guard state.hydrate(snapshot.fleet, waitingThreads: snapshot.waitingThreads,
+            if expectedCursor == nil && !isMobileAccount { loadingWork = fleet.loadingWork }
+            let waiting = try await client.waitingPages(for: fleet, limit: 50)
+            try Task.checkCancellation()
+            guard streamGeneration == generation, self.client?.connection.id == client.connection.id else {
+                throw CancellationError()
+            }
+            guard state.hydrate(fleet, waitingThreads: waiting,
                                 ifCursorMatches: expectedCursor) else { continue }
-            log.info("hydrated \(snapshot.fleet.bots.count, privacy: .public) bots, \(snapshot.fleet.groups.count, privacy: .public) rooms")
+            log.info("hydrated \(fleet.bots.count, privacy: .public) bots, \(fleet.groups.count, privacy: .public) rooms")
             NotificationCoordinator.shared.setBadge(state.unreadCount)
             let runtime = runtimeGeneration
             Task { [weak self] in

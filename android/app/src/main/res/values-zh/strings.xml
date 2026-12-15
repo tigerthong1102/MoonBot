@@ -159,8 +159,7 @@
     <string name="ui_onboardingcopy_unpaired_home_hint">在电脑上 → StartupBot → 设置 → 手机</string>
     <string name="ui_onboardingcopy_unpaired_home_title">准备好后再连接</string>
     <string name="ui_onboardingcopy_welcome_connect">连接我的电脑</string>
-    <string name="ui_onboardingcopy_welcome_subtitle">用手机查看对话、批准操作并分配新任务。</string>
-    <string name="ui_onboardingcopy_welcome_title">欢迎使用 StartupBot</string>
+    <string name="ui_onboardingcopy_welcome_subtitle">打造你的 AI 团队</string>
     <string name="ui_one_time">一次</string>
     <string name="ui_open">打开</string>
     <string name="ui_open_desktop">打开桌面</string>
@@ -317,6 +316,8 @@
     <string name="ui_view_diff">查看更改</string>
     <string name="ui_voice">语音</string>
     <string name="ui_voice_engine">语音引擎</string>
+    <string name="ui_attention_working">进行中</string>
+    <string name="ui_attention_queued">已排入队列</string>
     <string name="ui_waiting_on_you">等你处理</string>
     <string name="ui_watch_s_computer">查看 %1$s 的电脑</string>
     <string name="ui_webhook_task">Webhook 任务</string>
@@ -414,7 +415,7 @@
     <string name="ai_schedule_runs">最多执行次数 (1–30)</string>
     <string name="ai_schedule_recovered">此前的请求已经保存了时间表。 查看列表。</string>
     <string name="ai_schedule_review">查看计划和费用</string>
-    <string name="ai_schedule_consent">允许 StartupBot 按计划将此指令发送给外部 AI 服务商并从钱包扣费吗？即使手机离线也会执行。你可在此停止后续执行。退出登录或撤销会话会停止当前启用的计划。</string>
+    <string name="ai_schedule_consent">允许 StartupBot 按计划将此指令发送给外部 AI 服务商并从钱包扣费吗？即使手机离线也会执行。你可在此停止后续执行。退出登录后仍会按计划执行并扣费，直到你停止计划或达到已批准的限额。</string>
     <string name="ai_schedule_count">最多执行次数：%1$d</string>
     <string name="ai_schedule_per">每次执行费用上限：%1$s</string>
     <string name="ai_schedule_total">总费用上限：%1$s</string>
@@ -509,6 +510,13 @@
     <string name="usage_close">关闭</string>
     <string name="usage_prior">此前的 OpenRouter 预订仍在延迟(到目前为止,UTC)</string>
     <string name="usage_missing">数据不可用</string>
+    <string name="mobile_legacy_code">邮件验证码仅适用于未设置密码的账号</string>
+    <string name="mobile_device_login">注册或登录</string>
+    <string name="mobile_device_open">在浏览器中打开</string>
+    <string name="mobile_device_match">在浏览器中输入此代码，然后返回此处登录。</string>
+    <string name="mobile_device_expired">此设备代码已失效。请重新开始登录。</string>
+    <string name="mobile_device_pending">正在等待浏览器中的批准。</string>
+    <string name="mobile_account_security">账号安全</string>
     <string name="mobile_standalone_chat">无需电脑即可聊天</string>
     <string name="mobile_browser_unavailable">安装一个浏览器来打开聊天。</string>
     <string name="mobile_otp">邮箱验证码</string>

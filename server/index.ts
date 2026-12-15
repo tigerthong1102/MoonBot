@@ -7,7 +7,8 @@ import { createWorkBotData } from "./work-bot-data.ts";
 import { assertWorkBotStopAllowed as assertWorkBotStop, cancelWorkBotRoutes, cleanupWorkBotSetup, createWorkBotHost, interruptedWorkBotRoot, handedRunTarget, pendingWorkBotOfferSource, unambiguousWorkBotRequest, updateWorkBotRoutingIndex } from "./host/work-bot-host.ts";
 import { createWorkBotTypedStop } from "./host/work-bot-typed-stop.ts";
 import { assertWorkBotRoutineSafe, shouldHoldWorkBotHandoff } from "./host/work-bot-routine-guard.ts";
-import { createTeamSetupResponder } from "./host/team-setup-responder.ts";
+import { specialistModel } from "./specialist-model.ts";
+import { createTeamSetupResponder, setupPauseNotice } from "./host/team-setup-responder.ts";
 import { createTwinRoutines } from "./host/twin-routines.ts";
 import { createRoutineResponder } from "./host/routine-responder.ts";
 import { createProfileModelResponder } from "./host/profile-model-responder.ts";
@@ -320,7 +321,7 @@ import { CloudCreditProvider, CLOUD_CREDIT_ICON } from "./cloud-credit-provider.
 import { createCreditMoves } from "./cloud-credit-moves.ts"; import { createRoutineHoldsHost } from "./host/routine-holds-host.ts"; import { tellTurnedBackOn } from "./host/routines-turned-back-on.ts";
 import { TRIAL_CREDIT_OWN_AI, TRIAL_KEY_HELD } from "./trial-credit.ts"; import { createHeldKeys } from "./cloud-held-keys.ts";
 import type { ProviderInstance } from "./contracts.ts";
-import { readyToRun, selectDefaultModelSelection, withInstanceConfig, withNewBotEffort, type SelectableInstance } from "./default-model-selection.ts"; import { configIdentity, createTestedAi } from "./tested-ai.ts"; import { instanceLook } from "./provider-icon.ts";
+import { desktopModelChoices, plainDesktopReply, needsPlainReplySection } from "./desktop-local.ts"; import { readyToRun, selectDefaultModelSelection, withInstanceConfig, withNewBotEffort, type SelectableInstance } from "./default-model-selection.ts"; import { configIdentity, createTestedAi } from "./tested-ai.ts"; import { instanceLook } from "./provider-icon.ts";
 import { sameModelSelection } from "../shared/thread-model.ts";
 import { strictTurnSelection, threadModelFallback, type ThreadEngine } from "./thread-model.ts";
 import { computerEngineMoveText, removedComputerInstanceIds, writeComputerEngineMoveLines } from "./computer-engine-removal.ts";
@@ -659,6 +660,7 @@ import { ZaloPersonalDesktopCredentials, type ZaloPersonalCredentialRequest } fr
 import { ZaloOaDesktopCredentials, type ZaloOaCredentialRequest } from "./zalo-oa-desktop-credentials.ts";
 import { createZaloOaRuntimeHost } from "./zalo-oa-runtime-host.ts";
 // Keep these two last, so loading the route table leaves module start-up order as is.
+import { sessionLifetime } from "./harness/session-lifetime.ts";
 import { gzipTunnelReplies, json, onJsonBody, parsedBodyOf, readBody } from "./harness/http.ts";
 import { holdBodyDeadline } from "./body-deadline.ts";
 import { isLinkedId } from "./bot-link/protocol.ts";
@@ -669,7 +671,7 @@ import { createLinkLimits, linkAppWriteRefused, linkHandOnRefusal, linkRouteRefu
 import { createOwnerLineage, heldToOwner } from "./bot-link/owner-lineage.ts";
 import { followRoomMentions } from "./host/bot-link-rooms.ts";
 import { standInWriteRefusal } from "./host/stand-in-guard.ts";
-import { isBotLinkHeldPath, linkSessionRefusal } from "./routes/bot-link.ts";
+import { consumedBotLinkInvite, isBotLinkHeldPath, linkSessionRefusal } from "./routes/bot-link.ts";
 import { createSecretCards } from "./host/secret-cards.ts";
 import { createInternalCredentialRequestRoutes, createSecretCardRoutes } from "./routes/secret-cards.ts";
 import { applyIncludedPagesMessage, pagesAccess, pagesNotOffered } from "./pages/access.ts";
@@ -2035,7 +2037,7 @@ const parkedSeats = new Map<string, string>();
 const COMPUTER_FREE_NOTE = "StartupBot computer update: the computer this conversation waited for is free again. Continue the task that parked waiting for it.";
 const STEP_CAP_NOTE = "Your previous turn stopped at the step limit; continue from where it stopped.";
 const lacksCloudComputer = (bot: BotRecord | null | undefined): boolean => !!bot && startsWithoutCloudComputer(bot, { cloudOn: boat.boatConfigured(cfg), teamComputer: Boolean(inheritedTeamComputer(bot)) });
-const teamSetupDecisionText = (request: TeamSetupRequest): string => decisionText(request, (id) => lacksCloudComputer(store.bot(id)));
+const teamSetupDecisionText = (request: TeamSetupRequest): string => [decisionText(request, (id) => lacksCloudComputer(store.bot(id))), setupPauseNotice(request, starterCaps.createdPaused)].filter(Boolean).join("\n");
 const connectionUpdateText = (labels: readonly string[]): string =>
   `StartupBot connection update: the user securely connected ${labels.join(", ")}. Continue the task that paused for this connection. Do not ask them to connect it again.`;
 
@@ -4529,6 +4531,7 @@ sessions.onSessionRevoked((sessionId) => {
   // A revoked owner device no longer vouches for its lines (cloudOwnerPerson).
   ownerOnlyCache.clear();
 });
+const trackSession = sessionLifetime(sessions);
 
 function noteSomeoneElsesLine(threadId: string): void {
   const generation = activeInternalGenerationByThread.get(threadId);
@@ -8182,6 +8185,7 @@ async function beginTurn(
       const confined = proactive.fence.confines(threadId), apiFenced = botApiThread(threadId); if (confined || apiFenced) for (const key of Object.keys(integrations) as Array<keyof typeof integrations>) if (!(apiFenced ? BOT_API_TOOLS : READ_AND_DRAFT_TOOLS).has(key)) delete integrations[key];
       if (delivery) confineDeliveryIntegrations(integrations);
       const selectionRulesStable = Boolean(integrations.agents) && bot.computer !== "off" && !inheritedTeamComputer(bot), memoryOpts = { managedWrites: Boolean(integrations.agents), fileTools: worksInWorkspace && !apiFenced, enabled: bot.memoryEnabled !== false, writesRefused: notesRefused };
+      const plainReply = personLine && !confined && !apiFenced && plainDesktopReply(instance, text);
       setup.lap("sync"); const prompt = buildSystemPrompt(persona, liveBot?.soul ?? bot.soul ?? "", [
         { id: "user-profile", label: "About the user", text: userProfileSystemPrompt(teamHost.profileFor(threadId, cfg.profile)) }, { id: "people", label: "People", text: teamMessages.prompt(bot.id, threadId, Boolean(integrations.agents)) }, { id: "long-waits", label: "Waiting on the person", text: teammatePrompts.personBehind(bot.id, threadId) ? teamMessages.longWaits(threadId) : "" },
         { id: "setup", label: "Setup", text: setupSystemPrompt(setupMode, {
@@ -8233,7 +8237,7 @@ async function beginTurn(
         { id: "webhook", label: "Webhook provenance", text: opts?.automationSource === "webhook" ? WEBHOOK_PROMPT : opts?.automationSource === "api" ? (botApiThread(threadId) ? BOT_API_PROMPT : BOT_API_OWNER_PROMPT) : "" },
         { id: "automation-reply", label: "Automation reply", text: opts?.automationSource && automationReports.reportsElsewhere(threadId) ? AUTOMATION_REPLY_PROMPT : "" },
         { id: "mentions", label: "Mentions", text: (tagged.length ? `The user named these existing teammates: ${tagged.map(b => `${peerName(b.name)} (${b.id})`).join(", ")}. Use coordinate_bots when their contribution is needed; do not substitute native helper agents for these bots.${commsDepth === 0 && !store.groupByThread(threadId) ? TAGGED_ANSWER_PROMPT : ""}` : "") + placesElsewhere.mentioned(providerText, store.bots, botLink.reaches) },
-      ].filter((part) => (apiFenced ? BOT_API_PARTS.has(part.id) : !confined || READ_AND_DRAFT_PARTS.has(part.id))), integrations.agents, { replyStyle: liveBot?.replyStyle ?? bot.replyStyle, rules: cfg.everyBotRules, pagesOff: (liveBot ?? bot).toolsOff?.includes("pages") }); setup.lap("prompt");
+      ].filter((part) => (!plainReply || needsPlainReplySection(part.id)) && (apiFenced ? BOT_API_PARTS.has(part.id) : !confined || READ_AND_DRAFT_PARTS.has(part.id))), plainReply ? undefined : integrations.agents, { replyStyle: liveBot?.replyStyle ?? bot.replyStyle, rules: cfg.everyBotRules, pagesOff: (liveBot ?? bot).toolsOff?.includes("pages") }); setup.lap("prompt");
       turnPromptBytes.set(threadId, { stable: Buffer.byteLength(prompt.stable), volatile: Buffer.byteLength(prompt.volatile) });
       // Recall rides in front of this turn's message, never the system prompt, whose volatile half is re-sent whole on any change.
       const recalled = autoRecallPrompt(bot, threadId, resolvedImages.text, {
@@ -8284,6 +8288,7 @@ async function beginTurn(
         ...(dispatchContext.recoveryText !== undefined ? { recoveryText: withTurnClock(clock, (posted?.text ?? "") + attachmentsForBox(withAttachmentContents(dispatchContext.recoveryText, opensNoFiles), cwd, { botId: bot.id, threadId }) + shareNote.text) } : {}),
         transcript,
         system: prompt.text,
+        ...(plainReply ? { noTools: true } : {}),
         systemStable: prompt.stable,
         systemVolatile: prompt.volatile, systemRoster: prompt.roster,
         mentionTurn: tagged.length > 0,
@@ -9086,6 +9091,7 @@ const teamSetupRequests = new TeamSetupRequestService({
       groupTurnsForBot(botId).some((turn) => turn.threadId !== sourceThreadId) || Boolean(run && run.threadId !== sourceThreadId);
   },
   validateModel: validateModelProposal,
+  chooseModel: (id, thread, workload) => { const active = turnSelection(id, thread); return specialistModel(active, active && registry.lastSnapshot(active.instanceId)?.state === "available" ? registry.get(active.instanceId) : undefined, workload, validateModelProposal); },
   driverCapabilities: driverCapabilitiesFor, deletionRefusal: sharedVm.deletionRefusal,
   deleteBot: async (botId, revalidate, request) => {
     const result = await deleteBotWithLifecycle(botId, revalidate, request);
@@ -9126,7 +9132,7 @@ const resolveAndSendTeamSetup = createTeamSetupResponder({ store, preflightData:
   workBotChoiceLocks,
   assertAvailable: workBotHost.assertAvailable,
   cloudTeam: Boolean(CLOUD_TEAM), sharedNonTeam: () => !CLOUD_TEAM && sharedMembership(), teamHost, threadLanguage, assertTeamComputerChangeIdle, teamSetupRequests, workBotRouter,
-  dataDir: DATA_DIR, answerCardNode, teamSetupDecisionText,
+  dataDir: DATA_DIR, answerCardNode, teamSetupDecisionText, createdPaused: starterCaps.createdPaused,
 });
 
 const { mcpRequests, mcpSignInCards, mcpServerDeps, resolveAndSendMcp, mcpServerResponse, mcpPolicyRefusal } = createMcpChat({ store, cfg, mcpOAuth, teamConnections, mcpServersHost, managedPolicy,
@@ -11499,31 +11505,26 @@ function persistMcpServers(next: Record<string, unknown>): void {
 }
 
 async function describeInstances() {
+  const readOnlyFields = () => ({ readOnly: true, install: undefined, authentication: undefined, cli: undefined, cliCandidates: [] });
   const configs = providerConfigs();
   void retryComputerEngineMove();
   const read = testedAi.read(), engines = selectableInstances(await registry.describe({ known: true, reuse: { ms: ENGINE_LIST_REUSE_MS, changed: () => broadcast({ kind: "config", ...configStatus() }) } }));
   await refreshUnsetModelSelections(engines, read);
   const ownReady = cloudCredit !== null && engines.some(instance => !selectionContext.company(instance.instanceId) && readyToRun(instance, selectionContext));
-  return engines.map((instance) => {
+  return desktopModelChoices(engines, configs).map((instance) => {
     const entry = configs[instance.instanceId];
     const described = {
       ...instance, ...testedAi.info(instance), ...engineUpdates.shown(instance.driverKind, "version" in instance.snapshot ? instance.snapshot.version : null),
       ...instanceLook(entry),
       ...(entry?.access ? { access: entry.access } : {}), ...openAiCompatSummaryFields(entry), ...(heldKeys?.refusal(instance.instanceId) ? { snapshot: { state: "unavailable" as const, reason: TRIAL_KEY_HELD } } : {}),
     };
-    if (hostedModels) return { ...described, readOnly: true,
-      install: undefined, authentication: undefined, cli: undefined, cliCandidates: [],
-    };
-    if (cloudCredit?.owns(instance.instanceId)) return { ...described, icon: CLOUD_CREDIT_ICON, readOnly: true, trialCredit: cloudCredit.status(),
-      install: undefined, authentication: undefined, cli: undefined, cliCandidates: [],
+    if (hostedModels) return { ...described, ...readOnlyFields() };
+    if (cloudCredit?.owns(instance.instanceId)) return { ...described, ...readOnlyFields(), icon: CLOUD_CREDIT_ICON, trialCredit: cloudCredit.status(),
       ...(ownReady && described.snapshot.state === "available" ? { snapshot: { state: "unavailable" as const, reason: TRIAL_CREDIT_OWN_AI } } : {}),
     };
     const policyReason = policyModelRefusal(instance);
     const policy = policyReason ? { policy: { organizationName: managedPolicy.current()!.organizationName, reason: policyReason, ...(managedPolicy.current()!.team ? { team: true } : {}) } } : {};
-    if (managedDesktop.owns(instance.instanceId)) return {
-      ...described, ...policy, readOnly: true, managed: managedDesktop.info(instance.instanceId),
-      install: undefined, authentication: undefined, cli: undefined, cliCandidates: [],
-    };
+    if (managedDesktop.owns(instance.instanceId)) return { ...described, ...policy, ...readOnlyFields(), managed: managedDesktop.info(instance.instanceId) };
       // Windows keeps what Antigravity's runtime unpacked whenever it is stopped by force.
     if (instance.driverKind === "antigravityAgent" && process.platform === "win32") return { ...described, ...policy, freeUpSpace: true };
     if (entry?.driver !== "claudeAgent") return { ...described, ...policy };
@@ -12484,7 +12485,16 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
     const identity = (actor: RequestAuth) => actor.kind === "loopback" ? JSON.stringify(actor) :
       JSON.stringify([actor.kind, actor.via, actor.scopes, actor.session.id, actor.session.owner,
         actor.session.userId, actor.session.email, actor.session.teamRole, actor.session.membershipAuthority]);
-    const original = method === "PATCH" ? identity(auth) : undefined;
+    const original = identity(auth);
+    if (auth.kind === "session") trackSession(req, res, auth.session, () => {
+      const current = requestGate().auth;
+      if (!current || identity(current) !== original) return false;
+      const access = visibleTo(viewerFor(current));
+      const resource = access.everything ? null : pathSubject(path);
+      return !(resource && !subjectVisible(resource, access)) &&
+        !hiddenThreadRefusal(req, path, url.searchParams, access, id => store.bot(id)?.threadId) &&
+        !botAccess.accessRefusal(req, current, method, path, access) && !standInWriteRefusal(store.standIns, method, url);
+    }, consumedBotLinkInvite);
 
     if (HOSTED_WORKSPACE && auth.kind === "session") {
       const failure = workspaceAccess
@@ -12578,7 +12588,7 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
       return json(res, 200, { ok: true });
     }
     if (method === "POST" && path === "/api/auth/pairing") {
-      return createPairingCode(req, res, auth, { sessions, publicUrl, relay: () => phoneRelay, phoneSecretsReady: () => phoneSecrets.ready,
+      return await createPairingCode(req, res, auth, { sessions, publicUrl, relay: () => phoneRelay, phoneSecretsReady: () => phoneSecrets.ready,
         serverName: () => cfg.computerName || environmentDescriptor({ environmentId: ENVIRONMENT_ID, ...TEAM_LABEL, desktopManaged: DESKTOP_MANAGED }).label });
     }
     if (method === "GET" && path === "/api/auth/pairing") return json(res, 200, { pairings: sessions.openPairings(), publicUrl: publicUrl(), ...(phoneRelay ? { relay: phoneRelay.status() } : {}) });

@@ -32,7 +32,7 @@ export function errorResponse(status: number, code: string): Response {
   return json({ error: code }, status);
 }
 
-function validateDeclaredBodyLength(request: Request, maxBytes: number) {
+function validateDeclaredBodyLength(request: Pick<Request, "headers">, maxBytes: number) {
   const contentLength = request.headers.get("content-length");
   if (contentLength !== null) {
     const declared = Number(contentLength);
@@ -41,7 +41,7 @@ function validateDeclaredBodyLength(request: Request, maxBytes: number) {
   }
 }
 
-export async function readBoundedBody(request: Request, maxBytes = MAX_API_BODY_BYTES): Promise<Uint8Array<ArrayBuffer>> {
+export async function readBoundedBody(request: Pick<Request, "headers" | "body">, maxBytes = MAX_API_BODY_BYTES): Promise<Uint8Array<ArrayBuffer>> {
   validateDeclaredBodyLength(request, maxBytes);
   if (!request.body) return new Uint8Array();
 

@@ -37,7 +37,7 @@ export interface EngineLimitInstance {
 
 const REPORTING_DRIVERS: ReadonlySet<string> = new Set(["claudeAgent", "codex", "opencodeGo"]);
 const UNSUPPORTED_WHY = "This AI does not report usage limits to this app.";
-const CHATGPT_PLAN_UNSUPPORTED_WHY = "OpenAI does not expose remaining ChatGPT plan usage to apps signed in with Continue with ChatGPT. ChatGPT shows it on its own Usage page: https://chatgpt.com/#settings/Usage";
+const CHATGPT_PLAN_UNSUPPORTED_WHY = "OpenAI does not expose remaining ChatGPT plan usage to apps connected through “Sign in with ChatGPT”. ChatGPT shows it on its own Usage page: https://chatgpt.com/#settings/Usage";
 const GROK_BUILD_UNSUPPORTED_WHY = "Grok Build does not report usage limits to this app. Cursor shows the account's usage on its own dashboard: https://cursor.com/dashboard";
 const NO_WINDOWS_WHY = "The account answered but reported no usage windows.";
 const NOT_CHECKED_WHY = "Usage could not be checked just now. Try again later.";

@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ken_business_title">業務類型</string>
+    <string name="ken_business_custom">請描述業務類型</string>
+    <string-array name="ken_business_choices">
+        <item>尚未確定</item>
+        <item>其他 — 自行輸入</item>
+        <item>軟體訂閱</item>
+        <item>代理商或自由工作者</item>
+        <item>網路商店</item>
+        <item>行銷與廣告</item>
+        <item>房地產</item>
+        <item>媒體、影視與內容</item>
+        <item>實體零售</item>
+        <item>批發與經銷</item>
+        <item>生產製造</item>
+        <item>建築與室內裝潢</item>
+        <item>餐飲服務</item>
+        <item>旅遊與住宿</item>
+        <item>教育與培訓</item>
+        <item>醫療與照護</item>
+        <item>美容與健身</item>
+        <item>農業</item>
+        <item>運輸與物流</item>
+        <item>科技與資訊服務</item>
+        <item>顧問與專業服務</item>
+        <item>金融與保險</item>
+        <item>居家服務與維修</item>
+        <item>活動與娛樂</item>
+        <item>非營利與社區服務</item>
+    </string-array>
+    <string name="ken_correction">後續步驟的更正資訊（選填）</string>
+    <string name="ken_remember">將此工作加密儲存至我的帳戶，最長 24 小時</string>
+    <string name="ken_saved">Ken 已儲存的工作</string>
+    <string name="ken_empty">沒有已儲存的工作</string>
+    <string name="ken_expires">到期時間</string>
+    <string name="ken_forget">刪除已儲存的副本並停止後續步驟？</string>
+    <string name="ken_unavailable">無法開啟已儲存的工作。請重新整理後再試。</string>
+</resources>

@@ -50,7 +50,17 @@ function fixture(url: string, ai: boolean, bots: number): unknown {
     }, {
       instanceId: "codex", driverKind: "codex", displayName: "Codex", install: { docsUrl: "https://example.test" },
       snapshot: { state: "unavailable", authenticated: false }, models: { default: "m", options: [] },
-    }] };
+    }, ...[
+      ["antigravity", "antigravityAgent", "Google Gemini (Antigravity)"], ["grok", "grokAgent", "Grok"],
+      ["deepseek", "deepseekAgent", "DeepSeek"], ["mistral", "mistral", "Mistral (API)"],
+      ["qwen", "qwenAgent", "Qwen"], ["kimi", "kimiAgent", "Kimi"], ["minimaxCode", "minimaxCodeAgent", "MiniMax Code"],
+    ]
+      .map(([instanceId, driverKind, displayName]) => ({
+        instanceId, driverKind, displayName,
+        access: driverKind === "qwenAgent" ? "custom" : driverKind === "mistral" ? "api" : undefined,
+        install: { docsUrl: "https://example.test", ...(driverKind === "mistral" ? { settings: "connections" } : {}) },
+        snapshot: { state: "unavailable", authenticated: false }, models: { default: "", options: [] },
+      }))] };
   }
   if (path === "/api/config") return { onboarding: EMPTY_ONBOARDING, profile: { name: "", email: "", aboutMe: "" } };
   if (path === "/api/auth/session") return { kind: "local" };

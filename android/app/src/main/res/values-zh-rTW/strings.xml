@@ -159,8 +159,7 @@
     <string name="ui_onboardingcopy_unpaired_home_hint">在電腦上 → StartupBot → 設定 → 手機</string>
     <string name="ui_onboardingcopy_unpaired_home_title">準備好後再連線</string>
     <string name="ui_onboardingcopy_welcome_connect">連接我的電腦</string>
-    <string name="ui_onboardingcopy_welcome_subtitle">用手機查看對話、核准操作並指派新工作。</string>
-    <string name="ui_onboardingcopy_welcome_title">歡迎使用 StartupBot</string>
+    <string name="ui_onboardingcopy_welcome_subtitle">打造你的 AI 團隊</string>
     <string name="ui_one_time">一次</string>
     <string name="ui_open">開啟</string>
     <string name="ui_open_desktop">開啟桌面</string>
@@ -317,6 +316,8 @@
     <string name="ui_view_diff">檢視變更</string>
     <string name="ui_voice">語音</string>
     <string name="ui_voice_engine">語音引擎</string>
+    <string name="ui_attention_working">進行中</string>
+    <string name="ui_attention_queued">已排入佇列</string>
     <string name="ui_waiting_on_you">等你處理</string>
     <string name="ui_watch_s_computer">查看 %1$s 的電腦</string>
     <string name="ui_webhook_task">Webhook 任務</string>
@@ -414,7 +415,7 @@
     <string name="ai_schedule_runs">最多執行次數 (1–30)</string>
     <string name="ai_schedule_recovered">此前的請求已經保存了時間表。 查看列表。</string>
     <string name="ai_schedule_review">檢視排程和費用</string>
-    <string name="ai_schedule_consent">允許 StartupBot 依排程將此指令傳送給外部 AI 服務供應商並從錢包扣款嗎？即使手機離線也會執行。你可在此停止後續執行。登出或撤銷工作階段會停止目前啟用的排程。</string>
+    <string name="ai_schedule_consent">允許 StartupBot 依排程將此指令傳送給外部 AI 服務供應商並從錢包扣款嗎？即使手機離線也會執行。你可在此停止後續執行。登出後仍會依排程執行並扣款，直到你停止排程或達到已核准的上限。</string>
     <string name="ai_schedule_count">最多執行次數：%1$d</string>
     <string name="ai_schedule_per">每次執行費用上限：%1$s</string>
     <string name="ai_schedule_total">總費用上限：%1$s</string>
@@ -509,6 +510,13 @@
     <string name="usage_close">關閉</string>
     <string name="usage_prior">此前的 OpenRouter 預訂仍在延遲(到目前為止,UTC)</string>
     <string name="usage_missing">數據不可用</string>
+    <string name="mobile_legacy_code">電子郵件驗證碼僅適用於未設定密碼的帳號</string>
+    <string name="mobile_device_login">註冊或登入</string>
+    <string name="mobile_device_open">在瀏覽器中開啟</string>
+    <string name="mobile_device_match">在瀏覽器中輸入此代碼，然後返回此處登入。</string>
+    <string name="mobile_device_expired">此裝置代碼已失效。請重新開始登入。</string>
+    <string name="mobile_device_pending">正在等待瀏覽器中的核准。</string>
+    <string name="mobile_account_security">帳號安全</string>
     <string name="mobile_standalone_chat">不用電腦也能聊天</string>
     <string name="mobile_browser_unavailable">安裝一個瀏覽器來打開聊天。</string>
     <string name="mobile_otp">電子郵件驗證碼</string>

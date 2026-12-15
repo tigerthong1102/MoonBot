@@ -1,5 +1,5 @@
+import { commercialUsage, showConfirmedResults } from "./mobile-commercial-ui.js";
 import { personalPicker } from "./mobile-model-picker.js";
-import { commercialUsage } from "./mobile-commercial-ui.js";
 import { installCompany } from "./opc-ui.js";
 import { installDeletion } from "./mobile-account-deletion-ui.js";
 import { installAiRoutines } from "./mobile-ai-routine-ui.js";
@@ -24,7 +24,7 @@ if (catalog) {
   for (const node of document.querySelectorAll("[data-t]")) node.textContent = t(node.dataset.t);
   for (const node of document.querySelectorAll("[data-t-label]")) node.setAttribute("aria-label", t(node.dataset.tLabel));
 }
-let transferFromHistory = false;
+let transferFromHistory = false, device;
 let historyGeneration, account, thread, busy = false, active, pending, connection;
 let conversations = [], before, newThread, syncRevision, syncTimer, syncing = false, viewVersion = 0, explicitNew = false;
 let usageVersion = 0;
@@ -33,7 +33,17 @@ const drafts = new Map();
 const channel = typeof BroadcastChannel === "function" ? new BroadcastChannel("startupbot-account") : null;
 channel?.addEventListener("message", () => location.reload());
 window.addEventListener("pageshow", e => { if (e.persisted) location.reload(); });
-window.addEventListener("pagehide", () => { active?.abort(); company(); status(); el("chat").hidden = true; el("transcript").replaceChildren(); });
+let pageClosed = false;
+window.addEventListener("pagehide", () => {
+  pageClosed = true;
+  viewVersion++;
+  clearTimeout(syncTimer);
+  active?.abort();
+  company();
+  status();
+  el("chat").hidden = true;
+  el("transcript").replaceChildren();
+}, { once: true });
 function status(message = "", announcement = message) {
   el("status").textContent = message;
   const live = el("announcement");
@@ -41,7 +51,7 @@ function status(message = "", announcement = message) {
 }
 const picker = personalPicker({el,t,api,status});
 const clearAiRoutines=installAiRoutines({el,t,api,action,owner:()=>account,locale,status});
-const company = installCompany({el,api,owner:()=>account,locale});
+const company = installCompany({el,api,owner:()=>account,locale,languageNames:catalog?.languageNames});
 const clearReminders = installReminders({el,t,api,action,owner:()=>account,locale,status});
 const clearDeletion=installDeletion({el,t,api,action,status,signedOut,channel});
 function signedOut() {
@@ -72,7 +82,12 @@ function signedOut() {
   el("codeBox").hidden = el("changeEmail").hidden = true;
   el("otp").required = false;
   el("email").readOnly = false;
-  el("loginButton").textContent = t("code");
+  device = undefined;
+  el("deviceApproval").hidden = true;
+  el("deviceCode").textContent = "";
+  el("browserOpen").removeAttribute("href");
+  el("legacyCode").hidden = false;
+  el("loginButton").textContent = t("deviceLogin");
   el("transcript").replaceChildren();
   usageVersion++;
   paidDraft = {};
@@ -96,6 +111,11 @@ async function api(path, body, signal) {
   });
   if (!response.ok) {
     const code = (await response.json().catch(() => null))?.error?.code;
+    if (path === "device/poll" && (response.status === 401 || response.status === 410)) {
+      signedOut();
+      el("email").value = body.email;
+      throw Error(t("deviceExpired"));
+    }
     if (response.status === 401 && path !== "login") signedOut();
     if (code === "account_changed" || code === "history_changed") location.reload();
     const message = code === "request_exists" ? t("interrupted") : t(code) || (code === "account_unavailable" ? t("unavailable") : t("error"));
@@ -296,7 +316,7 @@ async function loadHistory(replace = false) {
 }
 function lock(value) {
   busy = value;
-  for (const id of ["threads","new","older","rename","remove","send","logout","logoutAll","loginButton","changeEmail","connectProvider","disconnectProvider"]) el(id).disabled = value;
+  for (const id of ["threads","new","older","rename","remove","send","logout","logoutAll","loginButton","legacyCode","changeEmail","connectProvider","disconnectProvider"]) el(id).disabled = value;
 }
 async function action(work) {
   if (busy) return;
@@ -308,10 +328,10 @@ async function action(work) {
 }
 function scheduleSync(delay = 4000) {
   clearTimeout(syncTimer);
-  if (account && !document.hidden) syncTimer = setTimeout(refreshAccountChat, delay);
+  if (!pageClosed && account && !document.hidden) syncTimer = setTimeout(refreshAccountChat, delay);
 }
 async function refreshAccountChat() {
-  if (!account || document.hidden) return;
+  if (pageClosed || !account || document.hidden) return;
   if (busy || syncing) return scheduleSync();
   const version = viewVersion, owner = account;
   syncing = true;
@@ -392,15 +412,32 @@ el("login").onsubmit = event => {
   event.preventDefault();
   action(async () => {
     const email = el("email").value;
-    if (el("codeBox").hidden) {
-      await api("code", { email });
-      el("codeBox").hidden = el("changeEmail").hidden = false;
-      el("email").readOnly = el("otp").required = true;
+    if (el("codeBox").hidden && !device) {
+      const legacy = event.submitter === el("legacyCode");
+      if (legacy) {
+        await api("code", { email });
+      } else {
+        const { issuer, code, secret } = await (await api("device/start", { email })).json();
+        if (new URL(issuer).origin !== issuer || !issuer.startsWith("https://") ||
+            !/^[A-F0-9]{10}$/.test(code) || !/^[a-f0-9]{64}$/.test(secret)) throw Error(t("error"));
+        device = { code, secret };
+        el("deviceCode").textContent = code;
+        el("browserOpen").href = issuer + "/account#code=" + code;
+      }
+      el("email").value = email;
+      el("legacyCode").hidden = el("email").readOnly = true;
+      el("changeEmail").hidden = false;
+      el("codeBox").hidden = !legacy;
+      el("deviceApproval").hidden = el("otp").required = legacy;
       el("loginButton").textContent = t("login");
-      el("otp").focus();
-      status(t("delivered"));
+      el(legacy ? "otp" : "browserOpen").focus();
+      if (legacy) status(t("delivered"));
     } else {
-      await api("login", { email, otp:el("otp").value });
+      if (device) {
+        const response = await api("device/poll", { email, ...device });
+        if (response.status === 202) return status(t("devicePending"));
+        device = undefined;
+      } else await api("login", { email, otp:el("otp").value });
       el("otp").value = "";
       el("login").hidden = true;
       channel?.postMessage("changed");
@@ -426,6 +463,12 @@ async function showUsage() {
   if (!el("usage").open) return;
   const initiatingAccount = account;
   const session = paidDraft;
+  const current = () => session === paidDraft && version === usageVersion &&
+    account === initiatingAccount && el("usage").open;
+  showConfirmedResults(el("usageReview"), session, current, t);
+  session.refresh = () => {
+    if (session === paidDraft && account === initiatingAccount && el("usage").open) void showUsage();
+  };
   const completed = session.completed;
   const review = session.uncertain;
   try {
@@ -437,11 +480,10 @@ async function showUsage() {
       t("byokUsage") + " · " + usd(usage.byokTodayUTC.settled) + " / " + usd(usage.byokTodayUTC.pending),
       usage.byokPendingBeforeTodayUTC > 0 && t("byokCarried") + " · " + usd(usage.byokPendingBeforeTodayUTC)].filter(Boolean).join("\n");
     if (review && !session.pending) session.uncertain = false;
-    const latest = completed !== session.completed && session.completed?.period === usage.commercial?.period
-      ? session.completed : usage.commercial;
-    commercialUsage(el("usageReview"),latest,{t,usd,locale,api,session,
-      authorized:()=>session===paidDraft && account===initiatingAccount,
-      current:()=>version===usageVersion && account===initiatingAccount && el("usage").open});
+    if (completed !== session.completed) return session.refresh();
+    el("usageReview").replaceChildren();
+    commercialUsage(el("usageReview"),usage.commercial,{t,usd,locale,api,session,current,
+      authorized:()=>session===paidDraft && account===initiatingAccount});
     for (const item of usage.byokReview ?? []) {
       const button = document.createElement("button");
       button.type = "button";

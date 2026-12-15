@@ -159,8 +159,7 @@
     <string name="ui_onboardingcopy_unpaired_home_hint">컴퓨터에서 → StartupBot → 설정 → 휴대폰</string>
     <string name="ui_onboardingcopy_unpaired_home_title">준비되면 연결하세요</string>
     <string name="ui_onboardingcopy_welcome_connect">내 컴퓨터 연결</string>
-    <string name="ui_onboardingcopy_welcome_subtitle">휴대폰에서 채팅을 열고 작업을 승인하거나 새 일을 맡기세요.</string>
-    <string name="ui_onboardingcopy_welcome_title">StartupBot에 오신 것을 환영합니다</string>
+    <string name="ui_onboardingcopy_welcome_subtitle">나만의 AI 팀을 만드세요</string>
     <string name="ui_one_time">한 번은</string>
     <string name="ui_open">열기</string>
     <string name="ui_open_desktop">데스크톱 열기</string>
@@ -317,6 +316,8 @@
     <string name="ui_view_diff">변경 사항 보기</string>
     <string name="ui_voice">음성</string>
     <string name="ui_voice_engine">음성 엔진</string>
+    <string name="ui_attention_working">작업 중</string>
+    <string name="ui_attention_queued">대기 중</string>
     <string name="ui_waiting_on_you">당신을 기다리는</string>
     <string name="ui_watch_s_computer">%1$s의 컴퓨터를 보세요.</string>
     <string name="ui_webhook_task">웹훅 작업</string>
@@ -414,7 +415,7 @@
     <string name="ai_schedule_runs">최대 실행 횟수 (1–30)</string>
     <string name="ai_schedule_recovered">이전 요청은 이미 일정을 저장했습니다. 목록을 검토합니다.</string>
     <string name="ai_schedule_review">일정 및 비용 확인</string>
-    <string name="ai_schedule_consent">휴대전화가 오프라인이어도 StartupBot이 일정에 따라 외부 AI 제공업체에 이 지시를 전송하고 지갑에서 비용을 차감하도록 허용할까요? 여기에서 향후 실행을 중지할 수 있습니다. 로그아웃하거나 세션을 취소하면 활성 일정이 중지됩니다.</string>
+    <string name="ai_schedule_consent">휴대전화가 오프라인이어도 StartupBot이 일정에 따라 외부 AI 제공업체에 이 지시를 전송하고 지갑에서 비용을 차감하도록 허용할까요? 여기에서 향후 실행을 중지할 수 있습니다. 로그아웃 후에도 일정을 중지하거나 승인한 한도에 도달할 때까지 실행과 결제가 계속됩니다.</string>
     <string name="ai_schedule_count">최대 실행 횟수: %1$d</string>
     <string name="ai_schedule_per">실행당 한도: %1$s</string>
     <string name="ai_schedule_total">총 한도: %1$s</string>
@@ -509,6 +510,13 @@
     <string name="usage_close">닫기</string>
     <string name="usage_prior">이전 OpenRouter 예약은 여전히 연기 (오늘 이전, UTC)</string>
     <string name="usage_missing">데이터가 불가능</string>
+    <string name="mobile_legacy_code">비밀번호가 없는 계정만 이메일 코드를 사용할 수 있습니다</string>
+    <string name="mobile_device_login">가입 또는 로그인</string>
+    <string name="mobile_device_open">브라우저에서 열기</string>
+    <string name="mobile_device_match">브라우저에 이 코드를 입력한 후 여기로 돌아와 로그인하세요.</string>
+    <string name="mobile_device_expired">이 기기 코드는 더 이상 유효하지 않습니다. 로그인을 처음부터 다시 진행하세요.</string>
+    <string name="mobile_device_pending">브라우저에서 승인을 기다리는 중입니다.</string>
+    <string name="mobile_account_security">계정 보안</string>
     <string name="mobile_standalone_chat">컴퓨터 없이 채팅</string>
     <string name="mobile_browser_unavailable">채팅을 열기 위해 브라우저를 설치합니다.</string>
     <string name="mobile_otp">이메일 인증 코드</string>

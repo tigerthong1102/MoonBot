@@ -1,5 +1,9 @@
 # StartupBot native modifications
 
+Paired workspaces now show loading progress, read-only task labels while approval pages load,
+and direct links to active conversations. Pulling to refresh requests a new host snapshot.
+The app resets navigation for a different connection and keeps pending actions tied to their thread.
+
 The Vietnamese interface includes localized onboarding, pairing, chat and accessibility labels. The app also localizes its system permission descriptions and share extension.
 
 Product labels, install identity, owned artwork and internal build configuration
@@ -158,3 +162,8 @@ Modified imported files:
 - `Widgets/Info.plist`
 - `Widgets/OpenMausWidgets.swift`
 - `project.yml`
+
+When a valid mobile HTTPS service is bundled, welcome and unpaired screens
+lead with standalone chat. A disconnected computer offers the same entry
+and can switch to a saved account on that service. Changing connections
+resets the visible chat navigation. Pairing remains available separately.

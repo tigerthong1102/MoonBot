@@ -1,6 +1,8 @@
 import type { PairingE2EDescriptor } from "../../shared/pairing-link";
 import type { CompanionEndpoint } from "./companion-pairing";
 
+export type PhoneAccess = Required<Pick<PhoneDevice, "cloudDesktopAccess" | "browserControlAccess">>;
+
 export interface PhoneDevice {
   id: string;
   name: string;
@@ -45,7 +47,7 @@ export interface CompanionState {
   /** Routes the update kept on that the person has not been told about yet. */
   notices?: CompanionRoute[];
   /** Why Tailscale could not be turned on or checked just now. */
-  tailscaleProblem?: "not-installed" | "no-cli" | "not-running" | "needs-permission" | "needs-approval" | "signed-out" | "magicdns" | "custom-name";
+  tailscaleProblem?: "not-installed" | "no-cli" | "not-running" | "connecting" | "mac-approval" | "needs-permission" | "needs-approval" | "signed-out" | "magicdns" | "custom-name";
   /** This computer's own server on the tailnet, for the person's other computers. Absent on older builds. */
   tailnetShare?: TailnetShareState;
   lan?: string | null;
@@ -93,6 +95,7 @@ export type CompanionBridge = {
   setTailscaleComputers?: (on: boolean) => Promise<CompanionState>;
   setRoute?: (route: CompanionRoute, on: boolean) => Promise<CompanionState>;
   dismissNotice?: (route: CompanionRoute) => Promise<CompanionState>;
+  pairingWithAccess?: (access: PhoneAccess) => Promise<CompanionState>;
   pairing: (open: boolean, expectedToken?: string) => Promise<CompanionState>;
   cloudDesktop: (deviceId: string, allowed: boolean) => Promise<CompanionState>;
   browserControl: (deviceId: string, allowed: boolean) => Promise<CompanionState>;

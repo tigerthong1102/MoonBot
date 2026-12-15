@@ -117,8 +117,9 @@ export function createTailnetShare({ check, allowed = () => true, spawn = spawnC
   }
 
   /** The HTTPS origin once `tailscale serve` is up and Tailscale lists it, else null. */
-  async function startServing(cli, name, port) {
+  async function startServing(cli, name, port, current) {
     const chosenPort = pickAvailableServePort(await serveStatus(cli), httpsPorts);
+    if (!current()) return null;
     if (!chosenPort) {
       log(`tailnet: serve ports (${httpsPorts.join(", ")}) already serve something; listening on the tailnet instead`);
       return null;
@@ -149,7 +150,7 @@ export function createTailnetShare({ check, allowed = () => true, spawn = spawnC
     // Serve waits on an enablement link without saying so; only a listed port is a share.
     const listed = servePortTaken(await serveStatus(cli), chosenPort);
     starting = null;
-    if (!listed || quitting) {
+    if (!listed || !current()) {
       child.kill("SIGTERM");
       forgetMarker();
       log("tailnet: tailscale serve did not take the port; listening on the tailnet instead");
@@ -179,7 +180,10 @@ export function createTailnetShare({ check, allowed = () => true, spawn = spawnC
       shown = OFF;
       return shown;
     }
+    const host = server;
+    const current = () => !quitting && server === host && wanted === route && allowed();
     const status = await check();
+    if (!current()) return shown;
     const ready = status.state === "ready";
     const name = ready ? status.name : route.name;
     if (!name) {
@@ -189,10 +193,11 @@ export function createTailnetShare({ check, allowed = () => true, spawn = spawnC
       return shown;
     }
     if (serving && (serving.port !== server.port || serving.name !== name)) await stopServing();
+    if (!current()) return shown;
     const origin = serving
       ? tailnetOrigin(name, serving.httpsPort, true)
-      : ready && status.https && status.cli && !httpsBroken ? await startServing(status.cli, name, server.port) : null;
-    if (quitting) return shown;
+      : ready && status.https && status.cli && !httpsBroken ? await startServing(status.cli, name, server.port, current) : null;
+    if (!current()) return shown;
     // A serve on a port other than 443 keeps the tailnet listener as well, so http://<name>:<port> addresses answer too.
     const share = !origin ? { name } : serving?.httpsPort === HTTPS_PORT ? { name, served: origin } : { name, served: origin, addresses: "interface" };
     const reply = await tell(share);

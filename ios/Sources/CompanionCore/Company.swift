@@ -6,16 +6,79 @@ public struct CompanyIndex: Decodable, Sendable {
     }
     public let version: Int
     public let companies: [Entry]
+    public let reviewOnly: Bool?
 }
 
 public struct CompanyRecord: Decodable, Sendable, Identifiable {
+    public struct KenOffer: Decodable, Sendable {
+        public let after, contextFrom, outcomeFrom: String?
+        public let slots: Int?
+        public let retryOf: String?
+        public let period: String
+        public let limit, available: Int64
+        public let models: [String]
+        public let modelLimits: [String: Int64]?
+        public struct Recommendation: Decodable, Sendable {
+            public let decision, draft: String
+        }
+        public let recommended: Recommendation?
+
+        public func automaticModel(question: String?, sharing: Bool) -> String? {
+            guard isConsistent, retryOf == nil, let recommended, modelLimits != nil else { return nil }
+            let prompt = (question ?? "").trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            let rewrite = ["rewrite ", "rephrase ", "shorten ", "viết lại ", "rút gọn ", "reescribe ",
+                           "réécris ", "kürze ", "reescreva ", "riscrivi ", "перепиши ", "перефразуй ",
+                           "skróć ", "kısalt ", "بازنویسی ", "संक्षिप्त ", "tulis ulang ", "ย่อ", "要約", "요약", "改写", "改寫"]
+            let simple = !sharing && prompt.count <= 160 && rewrite.contains(where: prompt.hasPrefix)
+                && !prompt.contains(where: { $0.isNumber || $0.isNewline || $0 == "?" })
+            let id = simple ? recommended.draft : recommended.decision
+            let amount = ceiling(for: id)
+            return amount > 0 && amount <= min(available, 200_000) ? id : nil
+        }
+        public func ceiling(for model: String) -> Int64 {
+            guard models.contains(model) else { return 0 }
+            return modelLimits?[model] ?? limit
+        }
+        public let windows: [PlanWindow]
+
+        public var isConsistent: Bool {
+            !period.isEmpty && limit == 10_000 && available >= 0 &&
+                !models.isEmpty && Set(models).count == models.count &&
+                models.allSatisfy { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty } &&
+                (modelLimits.map { values in
+                    Set(values.keys) == Set(models) && values.values.allSatisfy { (0...min(available, 200_000)).contains($0) }
+                } ?? true) &&
+                PlanWindow.valid(windows, available: available)
+        }
+    }
+    public let ken: KenOffer?
+    public let kenNext: KenOffer?
+    public let kenFull: Bool?
+    public let kenReportFor: String?
     public struct Draft: Decodable, Identifiable, Sendable {
         public let id, kind, output, status: String
+        public let ken, incomplete: Bool?
+        public let question, after, contextFrom, outcome, outcomeFrom: String?
+        public func canShareResult(in offer: KenOffer) -> Bool {
+            ken == true && kind == "ken" && !id.isEmpty && id == offer.after && id == offer.outcomeFrom &&
+                status == "accepted" && incomplete != true && outcome.map(CompanyAction.validQuestion) == true
+        }
+        public func canInclude(in offer: KenOffer) -> Bool {
+            ken == true && kind == "ken" && !id.isEmpty && id == offer.after && id == offer.contextFrom &&
+                incomplete != true && (status == "review" || status == "accepted") &&
+                !output.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        }
+        public let model: String?
         public let modelCalls, providerCostMicros: Int?
     }
     public let id, name: String
     public let revision: Int
-    public let goal, priority, deadline, blocker, source: String?
+    public let goal, priority, deadline, blocker, source, locale: String?
+    public let template, businessLabel: String?
+    public var businessType: String? {
+        guard !revoked, let template, CompanySetup.businessTypes.contains(template) else { return nil }
+        return template == "custom" ? businessLabel : template
+    }
     public let updatedAt: Int64?
     public let paused, stale, revoked: Bool
     public struct EarlierUsage: Decodable, Sendable {
@@ -33,18 +96,49 @@ public struct CompanyRecord: Decodable, Sendable, Identifiable {
 }
 
 public struct CompanySetup: Sendable {
+    public static let businessTypes = [
+        "unknown", "custom", "saas", "agency", "shop",
+        "advertising", "realEstate", "creativeMedia", "retail", "wholesale",
+        "manufacturing", "construction", "foodService", "travel", "education",
+        "healthcare", "beautyFitness", "agriculture", "transport", "software",
+        "professional", "financial", "homeServices", "events", "nonprofit",
+    ]
     public var name = "", goal = "", product = "", audience = "", source = ""
-    public var template = "", stage = ""
+    public var template = "unknown", stage = "", businessLabel = ""
     public init() {}
     public var complete: Bool {
-        [(name,100),(goal,300),(product,300),(audience,200),(source,200)].allSatisfy { value, limit in
+        var fields = [(name,100),(goal,300),(product,300),(audience,200),(source,200)]
+        if template == "custom" { fields.append((businessLabel,100)) }
+        return fields.allSatisfy { value, limit in
             !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
-            value.utf16.count <= limit && value.rangeOfCharacter(from: .controlCharacters) == nil
-        } && ["saas","agency","shop"].contains(template) && ["new","existing"].contains(stage)
+            value.utf16.count <= limit && value.rangeOfCharacter(from: CharacterSet.controlCharacters.union(.newlines)) == nil
+        } && Self.businessTypes.contains(template) && ["new","existing"].contains(stage)
     }
 }
 
 public enum CompanyAction: Sendable {
+    case kenPlan(CompanyRecord, model: String, question: String? = nil, contextFrom: String? = nil, includeOutcome: Bool = false, includeBusinessType: Bool = false)
+    case kenOutcome(CompanyRecord, task: String, text: String)
+
+    public static func fitsContext(goal: String, question: String, draft: CompanyRecord.Draft?, outcome: String?, businessType: String? = nil) -> Bool {
+        var input: [String: Any] = ["goal": goal, "question": question.trimmingCharacters(in: .whitespacesAndNewlines)]
+        if let draft {
+            var previous = ["draft": draft.output]
+            previous["question"] = draft.question
+            input["previous"] = previous
+        }
+        if let outcome { input["outcome"] = outcome }
+        if let businessType { input["businessType"] = businessType }
+        guard let data = try? JSONSerialization.data(withJSONObject: input, options: .withoutEscapingSlashes)
+        else { return false }
+        return data.count <= 6_000
+    }
+
+    public static func validQuestion(_ text: String) -> Bool {
+        let excluded = CharacterSet.controlCharacters.subtracting(CharacterSet(charactersIn: "\n"))
+        return !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+            text.utf16.count <= 600 && text.rangeOfCharacter(from: excluded) == nil
+    }
     case visit(String)
     case create(CompanySetup, version: Int, language: String)
     case draft(CompanyRecord, kind: String)
@@ -54,6 +148,65 @@ public enum CompanyAction: Sendable {
     func body(account: String) throws -> [String: Any] {
         var body: [String: Any] = ["account": account]
         switch self {
+        case let .kenOutcome(record, task, text):
+            guard record.kenReportFor == task, !task.isEmpty, !record.paused, !record.revoked, !record.stale,
+                  let draft = record.tasks.first(where: { $0.ken == true }), draft.kind == "ken", draft.id == task,
+                  draft.status == "accepted", draft.incomplete != true, draft.outcome == nil, Self.validQuestion(text)
+            else { throw CocoaError(.coderInvalidValue) }
+            body["action"] = "kenOutcome"
+            body["task"] = task
+            body["confirm"] = task
+            body["id"] = record.id
+            body["revision"] = record.revision
+            body["outcome"] = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        case let .kenPlan(record, model, question, contextFrom, includeOutcome, includeBusinessType):
+            if includeBusinessType {
+                guard record.businessType != nil else { throw CocoaError(.coderInvalidValue) }
+                body["includeBusinessType"] = true
+            }
+            let business = includeBusinessType ? record.businessType : nil
+            let prior = record.tasks.filter { $0.ken == true }
+            guard let offer = prior.isEmpty ? record.ken : record.kenNext,
+                  !record.paused, !record.revoked, !record.stale, record.kenFull != true,
+                  offer.after == prior.first?.id, offer.models.contains(model), !model.isEmpty,
+                  offer.ceiling(for: model) > 0, offer.available >= offer.ceiling(for: model)
+            else { throw CocoaError(.coderInvalidValue) }
+            guard offer.isConsistent else { throw CocoaError(.coderInvalidValue) }
+            if includeOutcome {
+                guard let draft = prior.first, draft.status == "accepted", let outcome = draft.outcome,
+                      Self.validQuestion(outcome) else { throw CocoaError(.coderInvalidValue) }
+                if contextFrom == nil {
+                    guard draft.canShareResult(in: offer), let question, let goal = record.goal,
+                          Self.fitsContext(goal: goal, question: question, draft: nil, outcome: outcome, businessType: business)
+                    else { throw CocoaError(.coderInvalidValue) }
+                    body["outcomeFrom"] = draft.id
+                }
+            }
+            if let contextFrom {
+                guard let question, let goal = record.goal, let draft = prior.first, draft.id == contextFrom,
+                      draft.canInclude(in: offer), Self.fitsContext(goal: goal, question: question, draft: draft,
+                                                                  outcome: includeOutcome ? draft.outcome : nil, businessType: business)
+                else { throw CocoaError(.coderInvalidValue) }
+                body["contextFrom"] = contextFrom
+            }
+            if let question {
+                guard Self.validQuestion(question), let slots = offer.slots, slots > 0,
+                      slots == 6 - prior.count, let goal = record.goal, !goal.isEmpty
+                else { throw CocoaError(.coderInvalidValue) }
+                body["action"] = includeOutcome ? "kenAdapt" : "kenAsk"
+                body["question"] = question.trimmingCharacters(in: .whitespacesAndNewlines)
+                if let after = offer.after { body["after"] = after }
+            } else {
+                guard prior.isEmpty else { throw CocoaError(.coderInvalidValue) }
+                body["action"] = "kenPlan"
+            }
+            body["id"] = record.id
+            body["confirm"] = record.id
+            body["revision"] = record.revision
+            body["period"] = offer.period
+            if let retryOf = offer.retryOf { body["retryOf"] = retryOf }
+            body["limit"] = offer.ceiling(for: model)
+            body["model"] = model
         case let .visit(id):
             body["action"] = "visit"
             body["id"] = id
@@ -61,10 +214,14 @@ public enum CompanyAction: Sendable {
             guard setup.complete else { throw CocoaError(.coderInvalidValue) }
             body["action"] = "create"
             body["version"] = version
-            body["profile"] = ["version": 1, "approved": true, "consent": false,
-                "locale": language == "vi" ? "vi" : "en", "name": setup.name, "goal": setup.goal,
+            var profile: [String: Any] = ["version": 1, "approved": true, "consent": false,
+                "locale": language, "name": setup.name, "goal": setup.goal,
                 "product": setup.product, "audience": setup.audience, "source": setup.source,
-                "stage": setup.stage, "template": setup.template] as [String: Any]
+                "stage": setup.stage, "template": setup.template]
+            if setup.template == "custom" {
+                profile["businessLabel"] = setup.businessLabel.trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+            body["profile"] = profile
         case let .draft(record, kind):
             body["action"] = "draft"
             body["kind"] = kind

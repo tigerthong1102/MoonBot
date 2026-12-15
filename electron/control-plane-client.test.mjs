@@ -463,3 +463,90 @@ describe("control-plane desktop client", () => {
     });
   });
 });
+
+it("reuses the same private poll retry key until the exchange completes", async () => {
+  const keys = [];
+  const client = createControlPlaneClient({
+    baseURL: "https://accounts.example.test",
+    fetchImpl: async (_url, options) => {
+      keys.push(options.headers.get("idempotency-key"));
+      if (keys.length === 1) throw Error("lost response");
+      return jsonResponse({pending:true},{status:202});
+    },
+  });
+  const grant = {email:"me@example.test", code:"123456ABCD", secret:"a".repeat(64)};
+  expect(await client.pollDevice(grant)).toBeNull();
+  expect(keys[0]).toMatch(/^[0-9a-f-]{36}$/);
+  expect(keys[1]).toBe(keys[0]);
+  expect(await client.pollDevice(grant)).toBeNull();
+  expect(keys[2]).toBe(keys[0]);
+  expect(await client.pollDevice({...grant, secret:"b".repeat(64)})).toBeNull();
+  expect(keys[3]).not.toBe(keys[0]);
+});
+
+it("keeps the completed poll recoverable through a transient profile lookup failure", async () => {
+  const keys = [];
+  const user = { id: "test", email: "name@example.test", emailVerified: true };
+  const client = createControlPlaneClient({
+    baseURL: "https://accounts.example.test",
+    fetchImpl: async (url, options) => {
+      if (url.endsWith("/v1/me")) {
+        if (keys.length === 1) return jsonResponse({}, { status: 503 });
+        return jsonResponse({ user });
+      }
+      keys.push(options.headers.get("idempotency-key"));
+      if (keys.length === 3) return jsonResponse({}, { status: 410 });
+      return jsonResponse({}, { headers: { "set-auth-token": ACCOUNT } });
+    },
+  });
+  const grant = {email:user.email, code:"123456ABCD", secret:"a".repeat(64)};
+  await expect(client.pollDevice(grant)).rejects.toMatchObject({ status: 503 });
+  expect(await client.pollDevice(grant)).toMatchObject({ accountToken: ACCOUNT, user: {id:user.id} });
+  expect(keys[0]).toBe(keys[1]);
+  await expect(client.pollDevice(grant)).rejects.toMatchObject({status:410});
+  expect(keys[2]).toBe(keys[0]);
+  await client.pollDevice(grant);
+  expect(keys[3]).not.toBe(keys[0]);
+});
+
+it("recovers a lost gateway response for 30 seconds without sliding the deadline", async () => {
+  const user = { id:"test", email:"phone@example.test", emailVerified:true };
+  const grant = { email:user.email, code:"123456ABCD", secret:"c".repeat(64) };
+  const clock = vi.spyOn(Date, "now").mockReturnValue(10_000);
+  const keys = [];
+  try {
+    const client = createControlPlaneClient({
+      baseURL:"https://accounts.example.test",
+      fetchImpl: async (url, options) => {
+        if (url.endsWith("/v1/me")) return jsonResponse({ user });
+        keys.push(options.headers.get("idempotency-key"));
+        if (keys[0] !== keys.at(-1)) return jsonResponse({}, {status:410});
+        return jsonResponse({}, {headers:{"set-auth-token":ACCOUNT}});
+      },
+    });
+    const issued = await client.pollDevice(grant);
+    clock.mockReturnValue(39_999);
+    expect((await client.pollDevice(grant)).receipt).toBe(issued.receipt);
+    clock.mockReturnValue(40_000);
+    await expect(client.pollDevice(grant)).rejects.toMatchObject({status:410});
+    expect(keys[1]).toBe(keys[0]);
+    expect(keys[2]).not.toBe(keys[0]);
+  } finally {
+    clock.mockRestore();
+  }
+});
+
+it("sends only supported, explicit language choices to the email issuer", async () => {
+  const languages = [];
+  const client = createControlPlaneClient({
+    baseURL: "https://account.example.org",
+    fetchImpl: async (_, init) => {
+      languages.push(init.headers.get("x-inbox-language"));
+      expect(JSON.parse(init.body)).toEqual({ email: "buyer@example.org", type: "sign-in" });
+      return jsonResponse({ success: true });
+    },
+  });
+  for (const language of ["en", "vi", undefined, "unsupported"])
+    await client.requestOTP("buyer@example.org", language);
+  expect(languages).toEqual(["en", "vi", null, null]);
+});

@@ -9,6 +9,7 @@ import type { LocaleKey } from "@/locales";
 import type { Action } from "@/state/store";
 import { sameFields, useStoreDispatch, useStoreSelector } from "@/state/store-select";
 import { engineReady } from "./EngineLibrary";
+import { ProviderGrid } from "./onboarding/ProviderGrid";
 import { ConnectAiDialog } from "./onboarding/ConnectAi";
 import { ConnectAiPlaceContext } from "@/lib/connect-ai-events";
 import { useWelcomeAi } from "./onboarding/welcome-ai";
@@ -90,11 +91,11 @@ export function chipAction(chip: Exclude<IntroChip, "ai">): Action {
   }
 }
 
-function IntroConnectAi({ onClose }: { onClose: () => void }) {
+function IntroConnectAi({ onClose, preferredId }: { onClose: () => void; preferredId?: string }) {
   const instances = useStoreSelector((s) => s.instances);
   const [chosen, setChosen] = useState<string | null>(null);
   return <ConnectAiPlaceContext.Provider value="chat">
-    <ConnectAiDialog tested={useWelcomeAi(instances, true, chosen, "chat")} onChoose={setChosen} onClose={onClose} />
+    <ConnectAiDialog preferredId={preferredId} tested={useWelcomeAi(instances, true, chosen, "chat")} onChoose={setChosen} onClose={onClose} />
   </ConnectAiPlaceContext.Provider>;
 }
 
@@ -103,11 +104,11 @@ function IntroConnectAi({ onClose }: { onClose: () => void }) {
 export function IntroChips({ chips }: { chips: readonly IntroChip[] }) {
   const dispatch = useStoreDispatch();
   const [tapped, setTapped] = useState<ReadonlySet<IntroChip>>(new Set());
-  const [connecting, setConnecting] = useState(false);
+  const [connecting, setConnecting] = useState<{ preferredId?: string } | null>(null);
+  const instances = useStoreSelector((s) => s.instances);
   const shown = chips.filter((chip) => !tapped.has(chip)).slice(0, INTRO_CHIPS);
-  const tap = (chip: IntroChip) => {
+  const tap = (chip: Exclude<IntroChip, "ai">) => {
     setTapped((now) => new Set([...now, chip]));
-    if (chip === "ai") return setConnecting(true);
     if (chip === "cloud") track("onboarding_cloud", { action: "start_trial" });
     dispatch(chipAction(chip));
   };
@@ -115,7 +116,10 @@ export function IntroChips({ chips }: { chips: readonly IntroChip[] }) {
     <>
       {shown.length > 0 && (
         <div role="group" aria-label={t("helperIntro.setup")} data-helper-setup="" className="animate-msg-in mt-1 flex max-w-full flex-wrap gap-2">
-          {shown.map((chip) => {
+          {shown.includes("ai") && <div className="w-full min-w-0">
+            <ProviderGrid chat instances={instances} onChoose={setConnecting} />
+          </div>}
+          {shown.filter(chip => chip !== "ai").map((chip) => {
             const { label, icon: Icon } = CHIPS[chip];
             return (
               <button key={chip} type="button" data-helper-step={chip} onClick={() => tap(chip)}
@@ -126,7 +130,7 @@ export function IntroChips({ chips }: { chips: readonly IntroChip[] }) {
           })}
         </div>
       )}
-      {connecting && <IntroConnectAi onClose={() => setConnecting(false)} />}
+      {connecting && <IntroConnectAi preferredId={connecting.preferredId} onClose={() => setConnecting(null)} />}
     </>
   );
 }

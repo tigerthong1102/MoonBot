@@ -1,5 +1,6 @@
 // xAI API driver over the OpenAI chat-completions contract, with the shared retry policy.
-import type { ProviderDriver } from "../contracts.ts";
+import { xaiAccount } from "./account-catalog.ts";
+import type { ModelCatalog, ProviderDriver } from "../contracts.ts";
 import { createOpenAIChatRuntime } from "./openai-chat.ts";
 
 const DRIVER_KIND = "grok";
@@ -40,7 +41,12 @@ export const GrokDriver: ProviderDriver<GrokConfig> = {
   async create(input) {
     const { config } = input;
     const apiKey = input.environment[config.apiKeyEnv] ?? process.env[config.apiKeyEnv] ?? "";
-    return createOpenAIChatRuntime({
+    let catalog: ModelCatalog = MODELS;
+    let pending: Promise<void> | undefined;
+    const refreshModels = () => pending ??= xaiAccount(apiKey, MODELS)
+      .then(result => { catalog = result; }).catch(() => {}).finally(() => { pending = undefined; });
+    const discover = Boolean(apiKey) && config.url.replace(/\/+$/, "") === DEFAULT_URL;
+    const instance = createOpenAIChatRuntime({
       input,
       driverKind: DRIVER_KIND,
       apiKey,
@@ -48,7 +54,8 @@ export const GrokDriver: ProviderDriver<GrokConfig> = {
       tools: config.tools,
       computerUse: true,
       imageInput: (model) => model.startsWith("grok-4"),
-      models: () => MODELS,
+      models: () => catalog,
+      ...(discover ? { refreshModels } : {}),
       requestBody: (model, messages, stream) => ({ model, messages, stream }),
       httpErrorLabel: "xAI",
       missingKeyError: `Save an xAI API key in Settings → AI → Providers, or set ${config.apiKeyEnv}.`,
@@ -62,5 +69,6 @@ export const GrokDriver: ProviderDriver<GrokConfig> = {
         incoming: ({ text, usage }) => ({ text, usage }),
       },
     });
+    return discover ? Object.assign(instance, { startupModelRefresh: refreshModels() }) : instance;
   },
 };

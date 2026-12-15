@@ -72,7 +72,7 @@ export function PhoneCodeCard({ link, code, expiresAt, connected, noCode, childr
 export function PhoneCodeInline({ c, started: asked = false }: { c: PhoneSetupController; /** the steps already started the flow (HTTPS Set up) */ started?: boolean }) {
   const pairing = c.state?.pairing;
   // Add a phone already asked for a code: a way in that is on goes straight to it, with no second "Pair" press.
-  const started = useRef(asked);
+  const started = useRef(asked || c.localFallback || c.tailscaleFallback);
   const { phase, start, useLocal, useTailscale } = c;
   const routes = c.state?.routes;
   useEffect(() => {
@@ -90,12 +90,22 @@ export function PhoneCodeInline({ c, started: asked = false }: { c: PhoneSetupCo
   }
   if (c.phase === "qr" && c.pairingLink && c.state) {
     const code = c.state.e2e?.enabled ? null : pairing?.code ?? null;
+    const direct = !c.state.e2e?.enabled && !routes?.relay?.on && !routes?.https?.on;
+    const reach = direct && c.localFallback ? t("remote.pairing.wifi.title")
+      : direct && c.tailscaleFallback ? t("remote.pairing.tailscale.title")
+      : reachLine(c.state);
     return <PhoneCodeCard link={c.pairingLink} code={code} expiresAt={pairing?.expiresAt ?? null} connected={null}
       noCode={<EncryptedNoCode />}>
+      {code && pairing?.expiresAt && c.addressText && (
+        <div className="flex flex-col gap-0.5">
+          <span className="text-[12px] leading-4 text-ink-tertiary">{t("phone.code.address")}</span>
+          <span data-pairing-address="" dir="ltr" className="select-text break-all font-mono text-[13px] leading-5 text-ink">{c.addressText}</span>
+        </div>
+      )}
       <CopyPhoneLink link={c.pairingLink} />
-      <p data-pair-reach="" className="text-[12px] leading-4 text-ink-secondary">{reachLine(c.state)}</p>
+      <p data-pair-reach="" className="text-[12px] leading-4 text-ink-secondary">{reach}</p>
       {/* With the relay or an HTTPS address in the code the phone pairs through it whatever a firewall says. */}
-      {wifiOnlyCode(c.state) && <HostFirewallNote state={c.state} className="" />}
+      {!c.tailscaleFallback && wifiOnlyCode(c.state) && <HostFirewallNote state={c.state} className="" />}
     </PhoneCodeCard>;
   }
   return <PhoneSetupFlowView controller={c} />;

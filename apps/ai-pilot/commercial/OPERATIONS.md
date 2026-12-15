@@ -74,7 +74,9 @@ Chỉ dùng init-empty đúng một lần cho môi trường chưa có lịch s�
 
 Vào Quản lý thử nghiệm → Chính sách giới thiệu. Một kỳ là chỉ lần đầu, từ hai kỳ trở lên tính cả gia hạn trong số kỳ đã chọn. Kỳ không đủ điều kiện vẫn tính vào thời hạn. Mặc định 10% trước thuế, kỳ đầu, chờ 30 ngày, duyệt thủ công và chưa cho ghi nhận phương thức chi nào. Điều chỉnh ngày chờ, các gói, yêu cầu rà soát, ngưỡng theo cent USD và phương thức rồi xác nhận lưu. Phiên bản mới áp dụng cho lượt xác nhận mới. Hệ thống chặn phương thức đã tắt kể cả cho đợt cũ.
 
-Chỉ dùng dữ liệu thử. Nhập mã giao dịch đã kiểm tra rồi chọn approve. Để ghi nhận đợt chi mô phỏng, nhập các mã giao dịch cùng người và cùng phiên bản chính sách, cách nhau bằng dấu phẩy, chọn paid, điền phương thức, tổng cent và mã tham chiếu duy nhất. Không ghi số tài khoản ngân hàng vào mã tham chiếu. Lệnh không chuyển tiền. Khi có hoàn tiền hoặc tranh chấp, khoản chưa chi bị giữ, khoản đã ghi chi chuyển sang cần xem xét thu hồi và giữ nguyên lịch sử.
+Trong phần quản trị thử nghiệm, mở **Duyệt hoa hồng**. Danh sách chờ xếp theo ngày đến hạn từ cũ đến mới. Dùng **Xem thêm** để xem tiếp. Kiểm tra mã giao dịch, người nhận, phiên bản chính sách, doanh thu đủ điều kiện và hoa hồng trước khi duyệt từng khoản. Nếu số liệu thay đổi, tải lại và đối chiếu lại trước khi xác nhận.
+
+Để ghi nhận đợt chi mô phỏng, lọc **Đã duyệt**, chọn các khoản cùng người nhận và cùng phiên bản chính sách. Kiểm tra tổng, chọn **Ghi nhận tiền đã chuyển bên ngoài**, nhập phương thức, tổng cent USD và mã tham chiếu duy nhất. Không ghi số tài khoản ngân hàng vào mã tham chiếu. Lệnh không chuyển tiền. Khi có hoàn tiền hoặc tranh chấp, khoản chưa chi bị giữ, khoản đã ghi chi chuyển sang cần xem xét thu hồi và giữ nguyên lịch sử.
 
 ## Phiên bản gói
 

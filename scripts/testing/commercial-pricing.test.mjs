@@ -13,7 +13,7 @@ const admin = {
   commissions: [], history: [], totals: {},
 };
 
-async function open() {
+async function open(queue, dashboard = admin) {
   vi.resetModules();
   document.body.innerHTML = html.split("<body>")[1].split("</body>")[0];
   vi.stubGlobal("BroadcastChannel", undefined);
@@ -26,8 +26,9 @@ async function open() {
       });
     if (path !== "/admin") throw Error(path);
     const body = JSON.parse(init.body);
+    if (body.action === "commissionQueue") return Response.json(await queue(body));
     if (body.action) mutations.push(body);
-    return Response.json(admin);
+    return Response.json(dashboard);
   });
   await import("../../apps/ai-pilot/commercial/account.js");
   const editors = () => [...document.querySelectorAll("#admin fieldset > details")];
@@ -137,4 +138,66 @@ it("checks threshold order, allows a cancelled reset and sends only the confirme
   save.click();
   await vi.waitFor(() => expect(mutations).toHaveLength(1));
   expect(mutations[0]).toEqual({ action: "notices", subject: 3, confirm: "notices:3", thresholds: [25, 80, 95], view: "operator" });
+});
+
+const review = { payment: "txn_1", amount: 190, eligible: 1900, policy: 1, affiliate: "owner", releaseAt: 100 };
+const panel = () => [...document.querySelectorAll("#admin details")].find(el => el.querySelector("summary")?.textContent === "Duyệt hoa hồng");
+const button = title => [...panel().querySelectorAll("button")].find(b => b.textContent === title);
+
+it("asks to approve only a due commission and sends exactly the reviewed amounts", async () => {
+  const { mutations } = await open(() => ({ rows: [review, { ...review, payment: "later", releaseAt: 101 }], now: 100 }));
+  panel().open = true;
+  await vi.waitFor(() => expect(button("Duyệt txn_1")).toBeTruthy());
+  expect(button("Duyệt later")).toBeUndefined();
+  vi.stubGlobal("confirm", () => false);
+  button("Duyệt txn_1").click();
+  await vi.waitFor(() => expect(button("Duyệt txn_1").disabled).toBe(false));
+  expect(mutations).toEqual([]);
+  vi.stubGlobal("confirm", () => true);
+  vi.stubGlobal("prompt", () => "approve:txn_1");
+  button("Duyệt txn_1").click();
+  await vi.waitFor(() => expect(mutations).toEqual([{
+    view: "operator", action: "approve", subject: "txn_1", confirm: "approve:txn_1", reviewed: true, expected: review,
+  }]));
+});
+
+it("keeps the selection across pages and records only one recipient and policy", async () => {
+  const next = { state: "approved", payment: "txn_1", releaseAt: 100 };
+  const { mutations } = await open(({ state, cursor }) =>
+    state === "pending" ? { rows: [] } : cursor ? { rows: [
+      { ...review, payment: "txn_2" }, { ...review, payment: "txn_3", affiliate: "other" },
+      { ...review, payment: "txn_4", policy: 2 },
+    ] } : { rows: [review], next });
+  panel().open = true;
+  const select = panel().querySelector("select");
+  select.value = "approved";
+  select.dispatchEvent(new Event("change"));
+  const inputs = () => panel().querySelectorAll('input[type="checkbox"]');
+  await vi.waitFor(() => expect(inputs()).toHaveLength(1));
+  inputs()[0].click();
+  button("Xem thêm").click();
+  await vi.waitFor(() => expect(inputs()).toHaveLength(4));
+  inputs()[1].click();
+  const record = "Ghi nhận tiền đã chuyển bên ngoài";
+  for (const i of [2, 3]) {
+    inputs()[i].click();
+    expect(button(record)).toBeUndefined();
+    inputs()[i].click();
+  }
+  expect(panel().textContent).toContain("owner · 2 · $3.8");
+  const responses = ["bank_transfer", "380", "batch_01", "paid:batch_01"];
+  vi.stubGlobal("prompt", () => responses.shift());
+  button(record).click();
+  await vi.waitFor(() => expect(mutations).toEqual([{
+    view: "operator", action: "paid", subject: "batch_01", confirm: "paid:batch_01", payments: ["txn_1", "txn_2"],
+    method: "bank_transfer", amount: 380, reference: "batch_01",
+  }]));
+});
+
+it("keeps manual commission operations off the live dashboard", async () => {
+  await open(undefined, { ...admin, environment: "live", policy: undefined });
+  expect(panel()).toBeUndefined();
+  const actions = [...document.querySelectorAll("#admin button")].map(b => b.textContent);
+  expect(actions).not.toContain("approve");
+  expect(actions).not.toContain("paid");
 });

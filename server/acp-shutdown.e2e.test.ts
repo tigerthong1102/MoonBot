@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
-import { closeSync, openSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { closeSync, existsSync, openSync, readFileSync, writeFileSync } from "node:fs";
+import { delimiter, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
@@ -18,7 +18,12 @@ it("keeps an ACP partial reply in the transcript across graceful shutdown and re
   let stopReceived = false;
   const start = async () => {
     stopReceived = false;
-    const env = verificationServerEnvironment({}, dataDir, port);
+    const env = verificationServerEnvironment({ SystemRoot: process.env.SystemRoot, PATHEXT: process.env.PATHEXT }, dataDir, port);
+    if (process.platform === "win32") {
+      const system = join(env.SYSTEMROOT ?? "C:\\Windows", "System32");
+      expect(existsSync(join(system, "taskkill.exe"))).toBe(true);
+      env.PATH = [env.PATH, system].join(delimiter);
+    }
     const log = openSync(logPath, "a", 0o600);
     // Windows child.kill("SIGTERM") terminates immediately without running Node's signal handlers.
     const bootstrap = `process.on('message', message => { if (message === 'stop') { process.send('stopping'); process.emit('SIGTERM'); } });

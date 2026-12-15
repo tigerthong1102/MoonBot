@@ -6041,5 +6041,6 @@
   "mobileChat.desktop_unavailable": "Kein Computer bereit. In einem leeren persönlichen Chat am Computer den Handy-Empfang einschalten.",
   "mobileChat.desktopConsent": "Für Computeraufgaben den Auftrag als Entwurf an meinen empfangsbereiten Computer übertragen.",
   "server.outside.conversationFromOutside": "Arbeit von außerhalb ist in diese Unterhaltung gelangt. Deshalb arbeitet dieser Bot darin ohne Shell. Beginne eine neue Unterhaltung, um ihn vollständig zu nutzen.",
-  "server.outside.confinedHere": "Arbeit von außen ist in dieses Gespräch gekommen, deshalb arbeitet dieser Bot hier ohne Shell. Starte ein neues Gespräch, um ihn voll zu nutzen."
+  "server.outside.confinedHere": "Arbeit von außen ist in dieses Gespräch gekommen, deshalb arbeitet dieser Bot hier ohne Shell. Starte ein neues Gespräch, um ihn voll zu nutzen.",
+  "native.dialog.phoneStoreRetry": "StartupBot konnte den Kopplungsschlüssel nicht speichern. Entsperre den Anmeldedatenspeicher des Systems und versuche erneut, die Geräte zu koppeln."
 }

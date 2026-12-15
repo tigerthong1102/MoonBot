@@ -13626,5 +13626,6 @@
   "sidebar.newChannel.nameLabel": "群组聊天名称",
   "sidebar.newChannel.name": "群组聊天名称（例如：网站上线）",
   "sidebar.newChannel.context": "部门（选填）：工作、个人、客户…",
-  "sidebar.newChannel.contextAria": "群组聊天部门"
+  "sidebar.newChannel.contextAria": "群组聊天部门",
+  "native.dialog.phoneStoreRetry": "StartupBot 无法保存配对密钥。请先解锁系统凭据存储区，再重新配对。"
 }

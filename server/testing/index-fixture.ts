@@ -1333,7 +1333,7 @@ export function useIndexServer(options: { starterChief?: boolean; generatedTitle
       stderr = "";
       child = start();
       child.stderr!.on("data", (c) => (stderr += c));
-      const deadline = Date.now() + hostTimeout(20_000);
+      const deadline = Date.now() + hostTimeout(process.platform === "win32" ? 25_000 : 20_000);
       let up = false;
       while (!up) {
         try {

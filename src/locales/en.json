@@ -14588,6 +14588,7 @@
   "native.menu.localCompany": "My company on this computer",
   "native.menu.companyError": "Couldn’t open the local company records. Check the desktop profile and try again.",
   "native.menu.accountChat": "Mobile account",
+  "native.dialog.phoneStoreRetry": "StartupBot couldn’t save the pairing key. Unlock your system credential store, then try pairing again.",
   "native.dialog.phoneKeyRetry": "StartupBot couldn’t save the phone key. Check the macOS Keychain prompt, then try pairing again.",
   "native.dialog.keychainQuit.title": "Waiting for macOS Keychain",
   "native.dialog.keychainQuit.detail": "Choose Allow or Deny in the macOS Keychain prompt. StartupBot will quit after Keychain responds.",

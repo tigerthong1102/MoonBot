@@ -5834,5 +5834,6 @@
   "mobileChat.desktopConsent": "Завдання для комп’ютера передавати на мій комп’ютер як приватну чернетку.",
   "sidebar.newChannel.name": "Назва групового чату (наприклад, Запуск сайту)",
   "sidebar.newChannel.context": "Відділ (необов'язково): Робота, Особисте, Клієнт…",
-  "sidebar.newChannel.contextAria": "Відділ групового чату"
+  "sidebar.newChannel.contextAria": "Відділ групового чату",
+  "native.dialog.phoneStoreRetry": "StartupBot не вдалося зберегти ключ сполучення. Розблокуйте системне сховище облікових даних і повторіть сполучення."
 }

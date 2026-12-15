@@ -13366,5 +13366,6 @@
   "settings.account.connectionFailed": "เชื่อมต่อกับ StartupBot ไม่สำเร็จ โปรดลองอีกครั้ง",
   "settings.account.emailAccess": "ลงชื่อเข้าใช้หรือสร้างบัญชี",
   "settings.aiTwin.menuHint": "บันทึกคำตอบด้วยคำพูดของคุณเอง",
-  "settings.aiTwin.title": "ฝาแฝด AI"
+  "settings.aiTwin.title": "ฝาแฝด AI",
+  "native.dialog.phoneStoreRetry": "StartupBot บันทึกคีย์การจับคู่ไม่ได้ โปรดปลดล็อกที่เก็บข้อมูลประจำตัวของระบบ แล้วลองจับคู่อีกครั้ง"
 }

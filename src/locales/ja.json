@@ -14096,5 +14096,6 @@
   "sidebar.newChannel.nameLabel": "グループチャット名",
   "sidebar.newChannel.name": "グループチャット名（例：ウェブサイト公開）",
   "sidebar.newChannel.context": "部署（任意）: 仕事、個人、クライアント…",
-  "sidebar.newChannel.contextAria": "グループチャットの部署"
+  "sidebar.newChannel.contextAria": "グループチャットの部署",
+  "native.dialog.phoneStoreRetry": "StartupBot がペアリングキーを保存できませんでした。システムの認証情報ストアのロックを解除してから、もう一度ペアリングしてください。"
 }

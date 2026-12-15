@@ -241,6 +241,21 @@ function createAccount(
       "default-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'",
     );
     try {
+      const identify = async (token) => {
+        try {
+          return await client.me(token, { requireVerifiedEmail: true });
+        } catch (error) {
+          if (error.status !== 401 && error.status !== 403) throw new Fault(503, "identity_unavailable");
+          throw new Fault(401, "signed_out");
+        }
+      };
+      const verifySession = async ({ owner, token, hash }) => {
+        const user = await identify(token);
+        if (user.id !== owner || sessions.read(req).hash !== hash) throw new Fault(401, "signed_out");
+        s.ledger.requireOpen(owner);
+        check(config.owners.includes(owner) || owner === config.admin, "staging_only");
+        return user;
+      };
       const requestUrl = new URL(req.url, config.origin);
       const path = requestUrl.pathname;
       if (req.method === "GET" && requestUrl.searchParams.has("_ptxn") && path !== "/checkout") {
@@ -255,18 +270,34 @@ function createAccount(
         res.setHeader("Content-Type", "text/javascript");
         return res.end(script);
       }
+      let paymentView;
+      if (live && path === "/checkout" && (req.method === "GET" || req.method === "HEAD")) {
+        const ids = requestUrl.searchParams.getAll("_ptxn");
+        if (ids.length || req.method === "HEAD") {
+          if (ids.length !== 1 || !/^txn_[a-z0-9]{26}$/.test(ids[0])) throw new Fault(400, "invalid_transaction");
+          const session = sessions.read(req);
+          await verifySession(session);
+          paymentView = digest("paddle-checkout:" + session.hash + ":" + ids[0]);
+          const order = s.contract(session.owner);
+          if (order?.currency !== "USD" || order.state !== "pending" || order.session !== ids[0] ||
+              !order.url || order.subscription || paymentReported(s, order.session) ||
+              (req.method === "HEAD" && req.headers["x-checkout-view"] !== paymentView))
+            throw new Fault(403, "checkout_unavailable");
+          if (req.method === "HEAD") {
+            res.writeHead(204);
+            return res.end();
+          }
+        }
+      }
       if (req.method === "GET" && files.has(path)) {
         const file = files.get(path);
         if (path.startsWith("/checkout")) {
           if (live) {
             check(/^live_[a-zA-Z0-9]+$/.test(config.clientToken), "client_token");
-            const ids = requestUrl.searchParams.getAll("_ptxn");
-            if (path === "/checkout" && ids.length && (ids.length !== 1 || !/^txn_[a-z0-9]{26}$/.test(ids[0])))
-              throw new Fault(400, "invalid_transaction");
           } else check(/^test_[a-zA-Z0-9]+$/.test(config.clientToken), "sandbox_token");
           res.setHeader(
             "Content-Security-Policy",
-            "default-src 'self'; script-src 'self' https://cdn.paddle.com; frame-src https://*.paddle.com; style-src 'self' 'unsafe-inline'; connect-src https://*.paddle.com; frame-ancestors 'none'; base-uri 'none'",
+            "default-src 'self'; script-src 'self' https://cdn.paddle.com; frame-src https://*.paddle.com; style-src 'self' 'unsafe-inline'; connect-src 'self' https://*.paddle.com; frame-ancestors 'none'; base-uri 'none'",
           );
         }
         const data = readFileSync(new URL(file, import.meta.url), "utf8");
@@ -276,7 +307,9 @@ function createAccount(
             "; charset=utf-8",
         );
         if (file === "checkout.js") return res.end(data.replace("PADDLE_CLIENT_TOKEN", config.clientToken));
-        if (live && file === "checkout.html") return res.end(data
+        if (live && file === "checkout.html") return res.end((paymentView
+          ? data.replace('<html lang="vi">', '<html lang="vi" data-checkout-view="' + paymentView + '">')
+          : data.replace(/<script[^>]*><\/script>/g, ""))
           .replace("Paddle Sandbox", "Paddle")
           .replace("Thanh toán thử nghiệm. Chỉ dùng phương thức thử của Paddle.",
             "Thanh toán thật qua Paddle. Kiểm tra tổng tiền, thuế và kỳ gia hạn trước khi xác nhận."));
@@ -310,14 +343,6 @@ function createAccount(
         await client.requestOTP(body.email);
         return json({ ok: true });
       }
-      const identify = async (token) => {
-        try {
-          return await client.me(token, { requireVerifiedEmail: true });
-        } catch (error) {
-          if (error.status !== 401 && error.status !== 403) throw new Fault(503, "identity_unavailable");
-          throw new Fault(401, "signed_out");
-        }
-      };
       if (path === "/login") {
         const { accountToken } = await client.verifyOTP(body.email, body.otp);
         try {
@@ -359,12 +384,8 @@ function createAccount(
         }
         return json({ ok: true });
       }
-      const authorize = async () => {
-        const user = await identify(token);
-        if (user.id !== owner || sessions.read(req).hash !== hash) throw new Fault(401, "signed_out");
-        s.ledger.requireOpen(owner);
-        check(config.owners.includes(owner) || owner === config.admin, "staging_only");
-        return user;
+      const authorize = () => {
+        return verifySession({ owner, token, hash });
       };
       const user = await authorize();
       if (path === "/account") {

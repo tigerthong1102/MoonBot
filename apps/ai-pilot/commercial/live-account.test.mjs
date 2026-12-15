@@ -212,7 +212,27 @@ test("listed buyers use the Live page and receive one grant only after verified 
   assert.equal(first.url, upstream.t.checkout.url, JSON.stringify(first));
   assert.equal((await (await buy()).json()).url, first.url);
   assert.deepEqual(writes, ["/customers", "/transactions"]);
-  const page = await (await get(first.url.slice(c.origin.length))).text();
+  assert.doesNotMatch(await (await get("/checkout")).text(), /<script/);
+  const path = first.url.slice(c.origin.length);
+  const load = (session, url = path) => fetch(origin + url, { headers: { cookie: session } });
+  const other = (await login("b")).headers.get("set-cookie").split(";")[0];
+  assert.equal((await get(path)).status, 401);
+  assert.equal((await load(other)).status, 403);
+  assert.equal((await load(cookie, "/checkout?_ptxn=" + id("txn", 9))).status, 403);
+  const verify = (session, expected) => fetch(origin + path, {
+    method: "HEAD", headers: { cookie: session, "X-Checkout-View": expected },
+  });
+  const response = await load(cookie);
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get("content-security-policy"), /connect-src 'self'/);
+  const page = await response.text();
+  const paymentView = page.match(/data-checkout-view="([a-f0-9]{64})"/)?.[1];
+  assert.ok(paymentView && paymentView !== view);
+  assert.equal((await verify(other, paymentView)).status, 403);
+  assert.equal((await verify(cookie, "stale")).status, 403);
+  assert.equal((await verify(cookie, paymentView)).status, 204);
+  const anotherSession = (await login("a")).headers.get("set-cookie").split(";")[0];
+  assert.equal((await verify(anotherSession, paymentView)).status, 403);
   assert.match(page, /Thanh toán thật/);
   assert.doesNotMatch(page, /Sandbox/);
   const script = await (await get("/checkout.js")).text();
@@ -220,16 +240,42 @@ test("listed buyers use the Live page and receive one grant only after verified 
   assert.ok(!script.includes(env.PADDLE_API_KEY) && !script.includes(env.PADDLE_WEBHOOK_SECRET));
   const redirects = [];
   let checkout;
-  runInNewContext(script, {
-    window: { Paddle: { Initialize(options) { checkout = options; } } },
-    location: { replace(path) { redirects.push(path); } },
-  });
+  const events = {};
+  let closed = 0;
+  const context = {
+    document: { documentElement: { dataset: { checkoutView: paymentView } } },
+    window: {
+      addEventListener(key, fn) { events[key] = fn; },
+      Paddle: { Initialize(options) { checkout = options; }, Checkout: { close() { closed++; } } },
+    },
+    BroadcastChannel: class {
+      constructor(name) { assert.equal(name, "startupbot-commercial"); }
+      addEventListener(key, fn) { events[key] = fn; }
+    },
+    fetch(url, options) {
+      assert.equal(url, path);
+      assert.equal(options.method, "HEAD");
+      assert.equal(options.mode, "same-origin");
+      assert.equal(options.redirect, "error");
+      assert.equal(options.headers["X-Checkout-View"], paymentView);
+      return verify(cookie, paymentView);
+    },
+    location: { pathname: "/checkout", search: path.slice("/checkout".length), replace(url) { redirects.push(url); } },
+  };
+  await runInNewContext(script, context);
   assert.equal(checkout.token, c.clientToken);
   checkout.eventCallback({ name: "checkout.closed" });
   assert.deepEqual(redirects, []);
   checkout.eventCallback({ name: "checkout.completed" });
   assert.deepEqual(redirects, ["/?checkout=returned"]);
   await get(redirects[0]);
+  events.message();
+  assert.equal(closed, 1);
+  assert.equal(redirects.at(-1), "/");
+  checkout = undefined;
+  await runInNewContext(script, { ...context, fetch: () => verify(other, paymentView) });
+  assert.equal(checkout, undefined);
+  assert.equal(redirects.at(-1), "/");
   assert.equal((await profile()).period, undefined);
   const [body] = upstream.event();
   const ts = Math.floor(Date.now() / 1000);
@@ -241,6 +287,7 @@ test("listed buyers use the Live page and receive one grant only after verified 
     assert.equal(res.status, 200);
     await payments.drain();
   }
+  assert.equal((await load(cookie)).status, 403);
   assert.equal((await profile()).period?.allowance, 10000000);
   assert.equal(s.get("SELECT count(*) n FROM grants").n, 1);
 });

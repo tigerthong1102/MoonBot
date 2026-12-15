@@ -85,6 +85,7 @@ test("managed modules add no unreviewed provider transports or external SDK impo
       "check-staging.mjs OPENROUTER_MANAGEMENT_KEY",
       "check-staging.mjs openRouter",
       "check-staging.mjs openRouter",
+      "checkout.js fetch",
       "deployment.mjs fetch",
       "inference.mjs fetch",
       ...Array(4).fill("inference.mjs chat/completions"),

@@ -1,11 +1,12 @@
 import { accountSession, createAuth, deleteExpiredVerifications } from "../control-plane/src/auth";
-import { checkScheduleProof, issueScheduleProof } from "../control-plane/src/mobile-schedule-authority";
+import { handleAccountAuth, checkScheduleProof, issueScheduleProof } from "../control-plane/src/mobile-schedule-authority";
 import { errorResponse, HTTPError, json, withBoundedRequestBody } from "../control-plane/src/http";
 import { limitedOTPResponse } from "../control-plane/src/otp-rate-limit";
 
 const methods = new Map([
   ["/api/auth/email-otp/send-verification-otp","POST"],
   ["/api/auth/sign-in/email-otp","POST"], ["/api/auth/sign-out","POST"],
+  ["/api/auth/revoke-sessions","POST"],
   ["/api/auth/get-session","GET"], ["/api/auth/list-sessions","GET"],
   ["/api/auth/revoke-session","POST"], ["/api/auth/revoke-other-sessions","POST"],
   ["/v1/me","GET"], ["/v1/mobile-schedule-proof","POST"], ["/v1/mobile-schedule-proof/check","POST"],
@@ -31,7 +32,7 @@ export default {
       }
       const limited = await limitedOTPResponse(req,env);
       if (limited) return limited;
-      const response = await auth.handler(req);
+      const response = await handleAccountAuth(req,env,auth);
       if (url.pathname === "/api/auth/sign-in/email-otp" && response.ok) ctx.waitUntil(deleteExpiredVerifications(auth));
       const result = new Response(response.body,response);
       result.headers.set("cache-control","no-store");

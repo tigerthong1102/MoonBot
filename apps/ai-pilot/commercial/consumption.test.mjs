@@ -86,6 +86,49 @@ test("companion and web consume one paid allowance without changing personal or 
   assert.equal(calls.length, 3);
 });
 
+test("erasing browser history invalidates stale paid work before any dispatch or reservation", async (t) => {
+  const f = await startMobileFixture();
+  const { s, ai, calls } = inferenceFixture();
+  t.after(async () => {
+    await f.close();
+    s.db.close();
+  });
+  bindIssuer(s, f.settings.accountOrigin);
+  const commercial = consumption(s, ai, ["a", "b", "c"]);
+  let dispatched = 0;
+  f.settings.commercial = { ...commercial, work(...args) {
+    dispatched++;
+    return commercial.work(...args);
+  } };
+  const cookie = await f.login("a");
+  const { period, models } = commercial.usage("a");
+  const job = { account: "a", period, model: models[0], id: randomUUID(), text: "Help with reply",
+    kind: "chat", task: randomUUID(), step: 0, budget: 50000, operation: "step" };
+  const erase = await f.call("/history/erase", cookie, {
+    account: "a", historyGeneration: 0, confirm: "erase-standalone-history",
+  });
+  assert.equal(erase.status, 200);
+  const { historyGeneration } = await erase.json();
+  assert.equal(historyGeneration, 1);
+  const send = extra => f.call("/commercial-work", cookie, { ...job, ...extra });
+  for (const operation of ["step", "recent", "restore", "forget", "stop", "status"]) {
+    const stale = await send({ historyGeneration: 0, operation });
+    assert.equal(stale.status, 409, operation);
+    assert.equal((await stale.json()).error.code, "history_changed");
+  }
+  assert.equal((await send({})).status, 409);
+  assert.equal((await send({ historyGeneration: "1" })).status, 409);
+  const draft = { account: job.account, id: randomUUID(), period, text: job.text, model: job.model };
+  assert.equal((await f.call("/commercial-draft", cookie, draft)).status, 409);
+  assert.equal((await f.call("/commercial-draft", cookie, { ...draft, historyGeneration: 0 })).status, 409);
+  assert.equal(dispatched, 0);
+  assert.equal(calls.length, 0);
+  assert.equal(s.active("a").pending, 0);
+  assert.equal((await send({ historyGeneration })).status, 200);
+  assert.equal(dispatched, 1);
+  assert.equal(calls.length, 1);
+});
+
 test("displayed spending headroom includes the staging key, customer ceiling, holds, windows and suspensions", async () => {
   const { s, ai } = inferenceFixture();
   const snapshot = () => consumption(s, ai, ["a"]).usage("a");

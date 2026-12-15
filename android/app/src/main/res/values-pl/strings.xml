@@ -416,7 +416,7 @@
     <string name="ai_schedule_runs">Maksymalna liczba uruchomień (1–30)</string>
     <string name="ai_schedule_recovered">Wcześniejsze zapytanie już zaoszczędziło harmonogram. Przegląd listy .</string>
     <string name="ai_schedule_review">Sprawdź harmonogram i koszt</string>
-    <string name="ai_schedule_consent">Zezwolić StartupBot na wysyłanie tego polecenia do zewnętrznego dostawcy AI i obciążanie portfela zgodnie z harmonogramem, nawet gdy telefon jest offline? Tutaj możesz zatrzymać kolejne uruchomienia. Wylogowanie lub unieważnienie sesji zatrzymuje aktywne harmonogramy.</string>
+    <string name="ai_schedule_consent">Zezwolić StartupBot na wysyłanie tego polecenia do zewnętrznego dostawcy AI i obciążanie portfela zgodnie z harmonogramem, nawet gdy telefon jest offline? Tutaj możesz zatrzymać kolejne uruchomienia. Po wylogowaniu zadania i opłaty będą kontynuowane do zatrzymania harmonogramu lub osiągnięcia zatwierdzonych limitów.</string>
     <string name="ai_schedule_count">Maksymalna liczba uruchomień: %1$d</string>
     <string name="ai_schedule_per">Limit na uruchomienie: %1$s</string>
     <string name="ai_schedule_total">Łączny limit: %1$s</string>

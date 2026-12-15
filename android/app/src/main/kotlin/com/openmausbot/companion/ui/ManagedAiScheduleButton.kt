@@ -76,6 +76,21 @@ private fun ManagedAiSheet(session: Session, connectionId: String, close: () -> 
         busy=true
         scope.launch { try { work() } finally { busy=false;refresh++ } }
     }
+    fun prepare(user: String, input: CompanionClient.AiInstruction) = perform {
+        val endpoint=session.connection.value?.serverEnvironmentId ?: return@perform
+        val key=MessageDigest.getInstance("SHA-256").digest((endpoint+"\u0000"+user).toByteArray()).joinToString("") { "%02x".format(it) }
+        val pending=prefs.getString(key,null)
+        if (pending!=null) {
+            val receipt=session.mobileAccountRequest(connectionId){it.aiReceipt(user,pending)}
+            if (receipt==null) {feedback=R.string.ai_schedule_error;return@perform}
+            if (receipt.schedule!=null) {
+                prefs.edit().remove(key).commit();feedback=R.string.ai_schedule_recovered;return@perform
+            }
+        }
+        val q=session.mobileAccountRequest(connectionId){it.aiQuote(user,input)}
+        if(q==null) feedback=R.string.ai_schedule_error
+        else {feedback=0;review=Review(user,pending?:UUID.randomUUID().toString(),key,input,q)}
+    }
     ModalBottomSheet(onDismissRequest=close) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.ai_schedule_title),style=MaterialTheme.typography.titleLarge)
@@ -93,6 +108,11 @@ private fun ManagedAiSheet(session: Session, connectionId: String, close: () -> 
                         Text(date(run.due,row.timeZone)+" · "+stringResource(aiRunLabel(run.status)))
                         if (run.status=="completed") run.output?.let { Text(it) }
                     }
+                    if (row.active==0 && row.remaining>0) {
+                        TextButton(enabled=!busy,onClick={
+                            prepare(user,CompanionClient.AiInstruction(row.prompt,row.time,row.timeZone,row.remaining))
+                        }) {Text(stringResource(R.string.ai_schedule_review))}
+                    }
                     if (row.active==1 &&
                         (row.remaining>0 || history.any { it.status in listOf("planned","reserved") })) {
                         TextButton(enabled=!busy,onClick={perform {
@@ -105,22 +125,7 @@ private fun ManagedAiSheet(session: Session, connectionId: String, close: () -> 
                 OutlinedTextField(runs,{runs=it},enabled=!busy,label={Text(stringResource(R.string.ai_schedule_runs))})
                 Text(zone)
                 Button(enabled=!busy && prompt.isNotBlank() && runs.toIntOrNull() in 1..30 &&
-                    time.matches(Regex("(?:[01]\\d|2[0-3]):[0-5]\\d")),onClick={ perform {
-                    val input=CompanionClient.AiInstruction(prompt.trim(),time,zone,runs.toInt())
-                    val endpoint=session.connection.value?.serverEnvironmentId ?: return@perform
-                    val key=MessageDigest.getInstance("SHA-256").digest((endpoint+"\u0000"+user).toByteArray()).joinToString("") { "%02x".format(it) }
-                    val pending=prefs.getString(key,null)
-                    if (pending!=null) {
-                        val receipt=session.mobileAccountRequest(connectionId){it.aiReceipt(user,pending)}
-                        if (receipt==null) {feedback=R.string.ai_schedule_error;return@perform}
-                        if (receipt.schedule!=null) {
-                            prefs.edit().remove(key).commit();feedback=R.string.ai_schedule_recovered;return@perform
-                        }
-                    }
-                    val q=session.mobileAccountRequest(connectionId){it.aiQuote(user,input)}
-                    if(q==null) feedback=R.string.ai_schedule_error
-                    else {feedback=0;review=Review(user,pending?:UUID.randomUUID().toString(),key,input,q)}
-                }}) {Text(stringResource(R.string.ai_schedule_review))}
+                    time.matches(Regex("(?:[01]\\d|2[0-3]):[0-5]\\d")),onClick={ prepare(user,CompanionClient.AiInstruction(prompt.trim(),time,zone,runs.toInt())) }) {Text(stringResource(R.string.ai_schedule_review))}
             }
         }
     }

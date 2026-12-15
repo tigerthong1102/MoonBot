@@ -1,3 +1,4 @@
+import { DIRECT_OLLAMA } from "../desktop-ollama.ts";
 import { isIP } from "node:net";
 
 // Transcript-replay driver for OpenRouter, Groq, Together, llama.cpp, and
@@ -485,14 +486,14 @@ export const OpenAICompatDriver: ProviderDriver<OpenAICompatConfig> = {
     ]) : null;
 
     const origin = onThisNetwork(config.url) ? config.url.replace(/\/v1$/, "") : null;
-    const servedModel = async (model: string) => {
+    const servedModel = async (model: string, requestTokens: number) => {
       if (!model.trim() || batchOnly(model) || unavailable(model, (id) => Boolean(catalog.otherModels?.some((item) => item.id === id)))) {
         throw new Error("No compatible model selected. Choose a chat model from this connection.");
       }
       if (!origin || !await isOllama(origin)) return model;
-      const served = await serveWithWindow(origin, model);
+      const served = await serveWithWindow(origin, model, fetch, undefined, input.instanceId === DIRECT_OLLAMA ? requestTokens : undefined);
       const option = served.window ? catalog.options.find((entry) => entry.id === model) : undefined;
-      if (option) option.contextWindow = served.window;
+      if (option) option.contextWindow = served.capacity ?? served.window;
       return served.model;
     };
 

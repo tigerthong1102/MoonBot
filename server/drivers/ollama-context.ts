@@ -51,6 +51,8 @@ export interface ServedModel {
   model: string;
   /** Known only once decided; absent leaves the catalog's own figure. */
   window?: number;
+  /** Larger turns can grow to this size before history has to be compacted. */
+  capacity?: number;
 }
 
 const decided = new Map<string, ServedModel>();
@@ -71,7 +73,7 @@ async function json(fetchImpl: typeof fetch, url: string, init: RequestInit, tim
 
 const post = (body: unknown): RequestInit => ({ method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
 
-async function decide(origin: string, model: string, fetchImpl: typeof fetch, memoryBytes: number | undefined, known?: ServedModel): Promise<ServedModel> {
+async function decide(origin: string, model: string, fetchImpl: typeof fetch, memoryBytes: number | undefined, known?: ServedModel, requested?: number): Promise<ServedModel> {
   const facts = showFacts(await json(fetchImpl, `${origin}/api/show`, post({ model }), 3_000));
   if (facts.remote || CLOUD_TAG.test(model)) return { model, ...(facts.trained ? { window: facts.trained } : {}) };
   if (facts.pinned) return { model, window: facts.pinned };
@@ -79,13 +81,14 @@ async function decide(origin: string, model: string, fetchImpl: typeof fetch, me
   const loaded = running?.models?.find((entry) => entry.name === model || entry.model === model || entry.name === `${model}:latest`)?.context_length;
   const tags = await json(fetchImpl, `${origin}/api/tags`, {}, 3_000).catch(() => null) as { models?: Array<{ name?: unknown; size?: unknown }> } | null;
   const row = tags?.models?.find((entry) => entry.name === model || entry.name === `${model}:latest`);
-  const window = windowFor(typeof row?.size === "number" ? row.size : undefined, facts.trained, memoryBytes);
+  const capacity = windowFor(typeof row?.size === "number" ? row.size : undefined, facts.trained, memoryBytes);
+  const window = Math.min(capacity, requested ?? capacity);
   // Already running with enough, from the person's OLLAMA_CONTEXT_LENGTH or a large machine's default: leave it so.
-  if (typeof loaded === "number" && loaded >= window) return { model, window: loaded };
+  if (typeof loaded === "number" && loaded >= window) return { model, window: loaded, ...(capacity > loaded ? { capacity } : {}) };
   if (loaded === undefined && known?.model === model && known.window !== undefined && known.window > window) return known;
   const name = nameFor(model, window);
   await json(fetchImpl, `${origin}/api/create`, post({ model: name, from: model, parameters: { num_ctx: window }, stream: false }), 15_000);
-  return { model: name, window };
+  return { model: name, window, ...(capacity > window ? { capacity } : {}) };
 }
 
 const RETRY_AFTER_MS = 60_000;
@@ -94,9 +97,12 @@ const forgetLater = (forget: () => void) => { setTimeout(forget, RETRY_AFTER_MS)
 
 /** Never throws: anything that goes wrong (another server on this port, an older Ollama, a name it refuses) leaves the
  * model as it was for a minute, then tries again. */
-export function serveWithWindow(origin: string, model: string, fetchImpl: typeof fetch = fetch, memoryBytes?: number): Promise<ServedModel> {
+export function serveWithWindow(origin: string, model: string, fetchImpl: typeof fetch = fetch, memoryBytes?: number, requestTokens?: number): Promise<ServedModel> {
   if (isContextName(model)) return Promise.resolve({ model });
-  const key = cacheKey(origin, model);
+  // Size the allocation for input plus output headroom. A later turn can request a larger window.
+  const requested = requestTokens === undefined ? undefined
+    : Math.min(MAX_WINDOW, Math.max(MIN_WINDOW, 2 ** Math.ceil(Math.log2(requestTokens * 1.5 + 8192))));
+  const key = cacheKey(origin, model) + (requested ? "\n" + requested : "");
   const known = decided.get(key);
   if (known && Date.now() - (checkedAt.get(key) ?? 0) < RECHECK_AFTER_MS) return Promise.resolve(known);
   const running = deciding.get(key);
@@ -106,7 +112,7 @@ export function serveWithWindow(origin: string, model: string, fetchImpl: typeof
     ? fetchImpl(`${origin}/api/show`, { ...post({ model: known.model }), signal: AbortSignal.timeout(3_000) }).then((response) => response.status !== 404, () => true)
     : Promise.resolve(false);
   const attempt = stillThere
-    .then((there) => there ? known! : decide(origin, model, fetchImpl, memoryBytes, known))
+    .then((there) => there ? known! : decide(origin, model, fetchImpl, memoryBytes, known, requested))
     .then((served) => { decided.set(key, served); checkedAt.set(key, Date.now()); return served; })
     .catch(() => {
       const unchanged = known?.model === model ? { ...known } : { model };

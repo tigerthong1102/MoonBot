@@ -1,5 +1,6 @@
 // ~/.startupbot/config.json, with env vars overriding its credentials.
 import { readFileSync, mkdirSync } from "node:fs";
+import { addDesktopOllama, DIRECT_OLLAMA } from "./desktop-ollama.ts";
 import { defaultDataDir } from "./data-dir.ts";
 import { signInFromEnv } from "./sign-in-env.ts";
 export { signInFromEnv }; import { boatSignInUsed } from "./boat-sign-in-use.ts";
@@ -985,6 +986,7 @@ export function withInstanceCli(
 /** Materialize defaults without freezing injected workspace settings or secrets. */
 export function persistableInstanceConfigs(cfg: AppConfig): InstanceConfigMap {
   const map = instanceConfigs(cfg);
+  if (!cfg.instances?.[DIRECT_OLLAMA]) delete map[DIRECT_OLLAMA];
   for (const [id, entry] of Object.entries(map)) {
     const environment = cfg.instances?.[id]?.environment;
     if (environment) entry.environment = { ...environment };
@@ -1151,6 +1153,7 @@ export function instanceConfigs(cfg: AppConfig): InstanceConfigMap {
       }
     }
   }
+  addDesktopOllama(map);
   return map;
 }
 

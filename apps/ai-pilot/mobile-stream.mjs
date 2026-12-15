@@ -37,8 +37,6 @@ export async function consumeMobileStream(response, stream, rememberGeneration, 
           if (finish || typeof choice.delta.content !== "string") throw new Error("invalid_delta");
           answer += choice.delta.content;
           if (Buffer.byteLength(answer) > 128 * 1024) throw new Error("response_too_large");
-          // Stream the word immediately. Hold only a possible final dot until
-          // another delta or the finish reason tells us what it means.
           const visible = bareAnswer(answer, stream.shortAnswer);
           if (visible.length > delivered) await stream.delta(visible.slice(delivered));
           delivered = visible.length;

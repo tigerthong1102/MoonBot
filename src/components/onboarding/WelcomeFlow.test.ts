@@ -309,6 +309,26 @@ describe("with no AI working yet", () => {
     expect(f.onDone).not.toHaveBeenCalled();
   });
 
+  it("keeps Claude API setup reachable without email or a Claude subscription", async () => {
+    const api = { ...claude(false), instanceId: "claudeApi", access: "api" as const };
+    f.state = { ...f.state, instances: [notInstalledOpenCode, api] };
+    await show();
+    expect(button("Claude")?.getAttribute("aria-label")).toBe("Connect Claude");
+    await press("Claude");
+    expect(host.querySelector("[data-ai-recommended=claudeApi] [data-engine-setup=claudeApi]")).not.toBeNull();
+    expect(f.onDone).not.toHaveBeenCalled();
+  });
+
+  it.each([["Claude", "claudeAgent"], ["ChatGPT", "codex"]])("routes %s from email signup to the selected setup", async (name, driverKind) => {
+    vi.stubGlobal("ogb", { personalAccount: { state: async () => null, onChange: () => () => {} } });
+    const provider = { ...claude(false), driverKind, instanceId: "selected", access: driverKind === "claudeAgent" ? "api" as const : undefined };
+    f.state = { ...f.state, instances: [notInstalledOpenCode, provider] };
+    await show();
+    await press(name);
+    expect(host.querySelector("[data-ai-recommended=selected] [data-engine-setup=selected]")).not.toBeNull();
+    expect(f.onDone).not.toHaveBeenCalled();
+  });
+
   it("orders nine signup shortcuts and opens the full setup list in one click", async () => {
     vi.stubGlobal("ogb", { personalAccount: { state: async () => null, onChange: () => () => {} } });
     const drivers = ["kimiAgent", "grokAgent", "claudeAgent", "minimaxCodeAgent", "codex", "mistral", "deepseekAgent", "qwenAgent", "geminiAgent"];

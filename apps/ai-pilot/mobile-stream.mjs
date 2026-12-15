@@ -1,6 +1,9 @@
+import { bareAnswer } from "./mobile-short-answer.mjs";
+
 export async function consumeMobileStream(response, stream, rememberGeneration, {parse = JSON.parse, observe} = {}) {
   if (!response.headers.get("content-type")?.startsWith("text/event-stream")) throw new Error("stream_expected");
   let buffer = "", id, answer = "", finish, usage, done = false, bytes = 0;
+  let delivered = 0;
   const reader = response.body.pipeThrough(new TextDecoderStream("utf-8", { fatal: true })).getReader();
   try {
     while (!done) {
@@ -34,7 +37,9 @@ export async function consumeMobileStream(response, stream, rememberGeneration, 
           if (finish || typeof choice.delta.content !== "string") throw new Error("invalid_delta");
           answer += choice.delta.content;
           if (Buffer.byteLength(answer) > 128 * 1024) throw new Error("response_too_large");
-          await stream.delta(choice.delta.content);
+          const visible = bareAnswer(answer, stream.shortAnswer);
+          if (visible.length > delivered) await stream.delta(visible.slice(delivered));
+          delivered = visible.length;
         }
         if (choice?.finish_reason) {
           if (!["stop", "length"].includes(choice.finish_reason)) throw new Error("unsupported_finish");
@@ -43,6 +48,8 @@ export async function consumeMobileStream(response, stream, rememberGeneration, 
         if (event.usage) usage = event.usage;
       }
     }
+    if (finish === "stop") answer = bareAnswer(answer, stream.shortAnswer);
+    if (answer.length > delivered) await stream.delta(answer.slice(delivered));
     return { id, choices: [{ message: { role: "assistant", content: answer }, finish_reason: finish }], usage };
   } finally {
     await reader.cancel().catch(() => {});

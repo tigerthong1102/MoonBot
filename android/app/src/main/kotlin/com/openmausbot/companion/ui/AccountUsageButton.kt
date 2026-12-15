@@ -20,6 +20,9 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.openmausbot.companion.R
 import com.openmausbot.companion.core.CompanionClient
+import com.openmausbot.companion.core.PlanNotice
+import com.openmausbot.companion.core.committedPercent
+import com.openmausbot.companion.core.notice
 import com.openmausbot.companion.core.Session
 import java.math.BigDecimal
 import java.text.DateFormat
@@ -72,7 +75,8 @@ internal fun AccountUsageButton(session: Session, connectionId: String) {
 @Composable
 private fun UsageSnapshot(session: Session, connectionId: String, lifecycle: Lifecycle, isOpen: () -> Boolean) {
     var refresh by remember { mutableIntStateOf(0) }
-    var usage by remember(refresh) { mutableStateOf<CompanionClient.AccountUsage?>(null) }
+    var usage by remember { mutableStateOf<CompanionClient.AccountUsage?>(null) }
+    var loaded by remember { mutableIntStateOf(0) }
     var loading by remember(refresh) { mutableStateOf(true) }
     LaunchedEffect(refresh, lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
@@ -85,8 +89,9 @@ private fun UsageSnapshot(session: Session, connectionId: String, lifecycle: Lif
                 }
                 currentCoroutineContext().ensureActive()
                 usage = result
+                if (result != null) loaded = refresh
                 loading = false
-                delay(60_000)
+                delay(if ((result?.commercial?.pending ?: 0L) > 0L) 10_000L else 60_000L)
             }
         }
     }
@@ -94,12 +99,15 @@ private fun UsageSnapshot(session: Session, connectionId: String, lifecycle: Lif
     val current = usage
     if (current != null) {
         current.commercial?.let { plan ->
-            key(plan.period) { PlanDraft(session, connectionId, plan, locale, isOpen) }
+            key(connectionId, plan.period) { PlanDraft(session, connectionId, plan, locale, isOpen, loaded) }
         }
-        UsageValue(R.string.usage_available, usageAmount(current.available, locale))
-        current.expires?.let {
-            val format = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.LONG, locale)
-            UsageValue(R.string.usage_expiry, format.format(Date(it)))
+        if (current.commercial == null || current.available != 0L || current.expires != null) {
+            if (current.commercial != null) Text("StartupBot · Pilot", Modifier.semantics { heading() })
+            UsageValue(R.string.usage_available, usageAmount(current.available, locale))
+            current.expires?.let {
+                val format = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.LONG, locale)
+                UsageValue(R.string.usage_expiry, format.format(Date(it)))
+            }
         }
         UsageValue(R.string.usage_prior, current.pendingBeforeToday?.let { usageAmount(it, locale) }
             ?: stringResource(R.string.usage_missing))
@@ -120,37 +128,94 @@ private fun UsageValue(label: Int, value: String) {
 
 @Composable
 private fun PlanDraft(
-    session: Session, connectionId: String, plan: CompanionClient.PlanUsage, locale: Locale, isOpen: () -> Boolean,
+    session: Session, connectionId: String, plan: CompanionClient.PlanUsage, locale: Locale, isOpen: () -> Boolean, loaded: Int,
 ) {
     val scope = rememberCoroutineScope()
-    var model by remember { mutableStateOf(plan.models.first()) }
+    var model by remember { mutableStateOf("") }
+    var prior by remember { mutableStateOf<CompanionClient.PlanTurn?>(null) }
     var text by remember { mutableStateOf("") }
     var sending by remember { mutableStateOf(false) }
-    var failed by remember { mutableStateOf(false) }
+    var failed by remember(loaded) { mutableStateOf(false) }
     var reply by remember { mutableStateOf("") }
-    var current by remember(plan) { mutableStateOf(plan) }
-    Text(plan.name, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-    UsageValue(R.string.usage_available, usageAmount(current.remaining, locale) + " / " + usageAmount(current.allowance, locale))
+    var current by remember(plan, loaded) { mutableStateOf(plan) }
+    LaunchedEffect(current.models, current.active) {
+        if (!current.active || model !in current.models) model = ""
+    }
+    Text(plan.name + " · " + usageAmount(current.remaining, locale) + " / " + usageAmount(current.allowance, locale), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+    UsageValue(R.string.usage_available, usageAmount(current.availableNow, locale))
     UsageValue(R.string.usage_pending, usageAmount(current.pending, locale))
-    if (current.active && current.remaining > 0) {
+    UsageValue(R.string.usage_committed, NumberFormat.getPercentInstance(locale).format(current.committedPercent / 100.0))
+    when (current.notice) {
+        PlanNotice.CUSTOM -> {
+            val at = requireNotNull(current.noticeAt)
+            UsageValue(R.string.usage_alert, NumberFormat.getPercentInstance(locale).format(at / 100.0))
+        }
+        PlanNotice.HALF -> Text(stringResource(R.string.usage_half))
+        PlanNotice.LOW -> Text(stringResource(R.string.usage_low))
+        PlanNotice.CRITICAL -> Text(stringResource(R.string.usage_critical))
+        PlanNotice.FULL -> Text(stringResource(R.string.usage_full))
+        null -> Unit
+    }
+    for (window in current.windows) {
+        Column(Modifier.semantics(mergeDescendants = true) {}) {
+            Text(stringResource(R.string.usage_window, window.hours, usageAmount(window.remaining, locale), usageAmount(window.limit, locale)))
+            window.nextAt?.let {
+                val format = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, locale)
+                Text(stringResource(R.string.usage_recovery, format.format(Date(it))))
+            }
+        }
+    }
+    if (current.active && current.availableNow > 0) {
         Text(stringResource(R.string.ui_model))
-        for (option in plan.models) {
+        for (option in current.models) {
             FilterChip(selected = model == option, onClick = { model = option }, label = { Text(option) }, enabled = !sending)
         }
         OutlinedTextField(value = text, onValueChange = { text = it }, enabled = !sending,
             label = { Text(stringResource(R.string.ui_message)) }, maxLines = 6, modifier = Modifier.fillMaxWidth())
-        Button(enabled = !sending && !failed && text.isNotBlank() && text.toByteArray().size <= 12000, onClick = {
+        val ready = model in current.models && !sending && !failed && current.pending == 0L && text.isNotBlank()
+        Button(enabled = ready && prior?.done != true && text.toByteArray().size <= 6000, onClick = {
             if (sending || !isOpen()) return@Button
             sending = true
-            reply = ""
-            val id = UUID.randomUUID().toString()
+            val question = text
+            val selected = model
             scope.launch {
                 try {
                     val result = session.mobileAccountRequest(connectionId) { client ->
                         val account = client.mobileHistoryScope().account
                         currentCoroutineContext().ensureActive()
                         if (!isOpen()) throw CancellationException()
-                        client.planReply(account, plan, model, text, id)
+                        client.planChat(account, current, selected, question, prior)
+                    }
+                    currentCoroutineContext().ensureActive()
+                    if (isOpen() && result != null) {
+                        current = result.commercial
+                        reply = (if (prior == null) "" else reply) + question + "\n" + result.reply + "\n\n"
+                        prior = result
+                        text = ""
+                    } else failed = true
+                } catch (error: CancellationException) {
+                    currentCoroutineContext().ensureActive()
+                    failed = true
+                } finally { sending = false }
+            }
+        }) { Text(stringResource(R.string.ui_chat) + " · " + plan.name + " · ≤ " + usageAmount(50000, locale)) }
+        if (prior != null) {
+            TextButton(enabled = !sending, onClick = { prior = null; text = ""; reply = ""; failed = false }) {
+                Text(stringResource(R.string.ui_new_thread))
+            }
+        } else Button(enabled = ready && text.toByteArray().size <= 12000, onClick = {
+            if (sending || !isOpen()) return@Button
+            sending = true
+            reply = ""
+            val id = UUID.randomUUID().toString()
+            val selected = model
+            scope.launch {
+                try {
+                    val result = session.mobileAccountRequest(connectionId) { client ->
+                        val account = client.mobileHistoryScope().account
+                        currentCoroutineContext().ensureActive()
+                        if (!isOpen()) throw CancellationException()
+                        client.planReply(account, current, selected, text, id)
                     }
                     currentCoroutineContext().ensureActive()
                     if (isOpen() && result != null) {

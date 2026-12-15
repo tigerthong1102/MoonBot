@@ -24,6 +24,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
@@ -243,6 +245,91 @@ class AndroidThreadNavigationTest {
         compose.waitUntil(10_000) { compose.onAllNodesWithText("USD 0.000042").fetchSemanticsNodes().isEmpty() }
         compose.onNodeWithText("Refresh balance and usage").assertDoesNotExist()
         assertEquals("thread-fixture", scene.session.connection.value?.id)
+    }
+
+    @Test
+    fun accountUsageRequiresReselectionAfterPaidModelDisappears() {
+        val reads = AtomicInteger()
+        answerAction = {
+            val models = if (reads.getAndIncrement() == 0) """["mini","nano"]""" else """["mini"]"""
+            json("""{"account":"alice","unit":"microUSD","available":0,"expires":null,"byokTodayUTC":{"settled":0,"pending":0},"commercial":{"period":"p","name":"Plus","end":1234,"allowance":100,"used":0,"pending":0,"remaining":100,"active":true,"models":$models}}""")
+        }
+        mount(mobile = true) { AccountUsageButton(scene.session, "thread-fixture") }
+        compose.onNodeWithText("Balance and usage").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("nano").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("nano").performScrollTo().performClick()
+        compose.onNodeWithText("Message").performScrollTo().performTextInput("Keep this draft")
+        val draft = compose.onNodeWithText("Draft a reply using plan allowance")
+        val chat = compose.onNodeWithText("Chat · Plus", substring = true)
+        draft.assertIsEnabled()
+        chat.assertIsEnabled()
+        compose.onNodeWithText("Refresh balance and usage").performScrollTo().performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("nano").fetchSemanticsNodes().isEmpty() }
+        draft.assertIsNotEnabled()
+        chat.assertIsNotEnabled()
+        compose.onNodeWithText("Keep this draft").assertExists()
+        compose.onNodeWithText("mini").performScrollTo().performClick()
+        draft.assertIsEnabled()
+        chat.assertIsEnabled()
+        assertTrue(requests.none { it.path?.startsWith("/api/commercial-") == true })
+    }
+
+    @Test
+    fun accountUsageExhaustedWindowShowsRecoveryAndHidesPaidActions() {
+        val plan = """{"period":"p","name":"Plus","end":2100000000000,"allowance":10000000,"used":500000,"pending":0,
+            "remaining":9500000,"active":true,"models":["small"],"spendable":0,
+            "windows":[{"hours":5,"limit":500000,"remaining":0,"nextAt":2000000000000},
+            {"hours":168,"limit":2500000,"remaining":2000000,"nextAt":2000600000000}]}"""
+        answerAction = {
+            json("""{"account":"alice","unit":"microUSD","available":0,"expires":null,"byokTodayUTC":{"settled":0,"pending":0},"commercial":$plan}""")
+        }
+        mount(mobile = true) { AccountUsageButton(scene.session, "thread-fixture") }
+        compose.onNodeWithText("Balance and usage").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("5 h · USD 0 / USD 0.5").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Available for AI").assertExists()
+        compose.onNodeWithText("168 h · USD 2 / USD 2.5").assertExists()
+        assertEquals(2, compose.onAllNodesWithText("Next partial reset", substring = true).fetchSemanticsNodes().size)
+        compose.onNodeWithText("small").assertDoesNotExist()
+        compose.onNodeWithText("Draft a reply using plan allowance").assertDoesNotExist()
+        assertEquals(0, requests.count { it.path?.startsWith("/api/commercial-") == true })
+    }
+
+    @Test
+    fun accountUsageRefreshReplacesTheNoticeAtTheSameBalance() {
+        val threshold = AtomicInteger(25)
+        answerAction = {
+            val plan = """{"period":"p","name":"Plus","end":2100000000000,"allowance":10000000,"used":7900000,"pending":100000,
+                "remaining":2000000,"active":true,"models":["small"],"noticeAt":${threshold.get()}}"""
+            json("""{"account":"alice","unit":"microUSD","available":0,"expires":null,"byokTodayUTC":{"settled":0,"pending":0},"commercial":$plan}""")
+        }
+        mount(mobile = true) { AccountUsageButton(scene.session, "thread-fixture") }
+        compose.onNodeWithText("Balance and usage").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("25%").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Usage alert").assertExists()
+        compose.onNodeWithText("80%").assertExists()
+        threshold.set(70)
+        compose.onNodeWithText("Refresh balance and usage").performScrollTo().performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("70%").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("25%").assertDoesNotExist()
+        compose.onNodeWithText("80%").assertExists()
+        assertEquals(0, requests.count { it.path?.startsWith("/api/commercial-") == true })
+    }
+
+    @Test
+    fun accountUsageSeparatesHoldsFromSettledCharges() {
+        val plan = """{"period":"p","name":"Plus","end":2100000000000,"allowance":10000000,"used":7900000,"pending":1600000,
+            "remaining":500000,"active":true,"models":["small"],"spendable":500000}"""
+        answerAction = {
+            json("""{"account":"alice","unit":"microUSD","available":0,"expires":null,"byokTodayUTC":{"settled":0,"pending":0},"commercial":$plan}""")
+        }
+        mount(mobile = true) { AccountUsageButton(scene.session, "thread-fixture") }
+        compose.onNodeWithText("Balance and usage").performClick()
+        val message = "Your allowance is nearly exhausted."
+        compose.waitUntil(10_000) { compose.onAllNodesWithText(message).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("95%").assertExists()
+        compose.onNodeWithText("USD 1.6").assertExists()
+        compose.onNodeWithText("Your entire allowance is used or reserved.").assertDoesNotExist()
+        assertEquals(0, requests.count { it.path?.startsWith("/api/commercial-") == true })
     }
 
     @Test

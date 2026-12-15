@@ -45,7 +45,7 @@ export interface ControlPlaneEndpoint {
 
 export interface ControlPlaneClient {
   health(): Promise<unknown>;
-  requestOTP(email: string): Promise<unknown>;
+  requestOTP(email: string, language?: "en" | "vi"): Promise<unknown>;
   verifyOTP(email: string, otp: string): Promise<{ accountToken: string; user: ControlPlaneUser }>;
   me(accountToken: string): Promise<ControlPlaneUser>;
   mobileDesktopDraft(token: string, body: Record<string, unknown>, operation: "arm" | "offer" | "targets" | "status" | "device"): Promise<Record<string, unknown>>;

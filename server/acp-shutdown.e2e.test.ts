@@ -33,8 +33,14 @@ it("keeps an ACP partial reply in the transcript across graceful shutdown and re
   const stop = async () => {
     if (server.connected) {
       server.send("stop");
-      // A loaded Windows runner can take longer than ten seconds to finish a graceful shutdown.
-      await waitForExit(server, { graceMs: hostTimeout(10_000) });
+      try {
+        if (server !== fixture.child) {
+          await expect.poll(() => stopReceived || server.exitCode !== null || server.signalCode !== null,
+            { timeout: hostTimeout(10_000), interval: 50 }).toBe(true);
+        }
+      } finally {
+        await waitForExit(server, { graceMs: hostTimeout(10_000) });
+      }
     } else {
       await waitForExit(server, { signal: "SIGTERM" });
     }
@@ -60,6 +66,7 @@ it("keeps an ACP partial reply in the transcript across graceful shutdown and re
 
     await stop();
     expect(server.exitCode, `shutdown acknowledged=${stopReceived}, signal=${server.signalCode}, killed=${server.killed}`).toBe(0);
+    expect(stopReceived).toBe(true);
     const db = new DatabaseSync(join(dataDir, "messages.db"), { readOnly: true });
     try {
       expect(db.prepare("SELECT text FROM messages WHERE thread_id = ? AND role = 'bot' AND kind = 'text' AND text = ?")
@@ -70,7 +77,6 @@ it("keeps an ACP partial reply in the transcript across graceful shutdown and re
     const transcript = await cli("messages", "--bot", bot.id, "--task", bot.activeTaskId, "--limit", "20");
     expect(JSON.stringify(transcript)).toContain("half an answer, then silence");
   } finally {
-    await stop();
-    await fixture.close();
+    try { await stop(); } finally { await fixture.close(); }
   }
 }, hostTimeout(90_000));

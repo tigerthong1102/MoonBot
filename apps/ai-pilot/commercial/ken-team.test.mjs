@@ -234,7 +234,6 @@ test("the most expensive valid handoffs still leave room for both reviews at the
     }
     assert.ok(left >= 0);
   }
-  // The task ceiling can be higher than the owner's currently available allowance.
   s.run("UPDATE grants SET spent = ? WHERE id = ?", 200000 - (min - 1), s.active("a").id);
   assert.throws(() => chooseTeamModel(s, "a", 200000, {body, job}), /model_unavailable/);
 });

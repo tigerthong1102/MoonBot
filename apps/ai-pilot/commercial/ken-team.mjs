@@ -70,8 +70,6 @@ function teamOffers(s, owner, remaining, input, followUps = 0) {
     const caps = s.kenCapabilities(rate.id);
     return caps ? [{ ...caps, ...rate }] : [];
   });
-  // Every accepted handoff can grow the next request to the full body limit.
-  // Keep a viable route for both mandatory reviews even at that size.
   let budget = balance;
   if (followUps) {
     const inputCeiling = maxTeamBody + inputPadding;

@@ -2349,7 +2349,7 @@
   "limits.atLimit": "{engine}: सीमा पूरी",
   "limits.resets": "{time} पर रीसेट",
   "limits.unavailable": "कोटा उपलब्ध नहीं",
-  "limits.chatGptPlanUnavailable": "OpenAI, “Continue with ChatGPT” से साइन इन किए गए ऐप्स को बचा हुआ उपयोग नहीं बताता।",
+  "limits.chatGptPlanUnavailable": "OpenAI, “ChatGPT से साइन इन करें” से साइन इन किए गए ऐप्स को बचा हुआ उपयोग नहीं बताता।",
   "limits.chatGptPlanUsageLink": "ChatGPT में उपयोग खोलें",
   "limits.windowAtLimit": "सीमा पूरी",
   "limits.clearsOnReply": "{engine} के फिर से जवाब देते ही यह अपने आप हट जाएगा।",
@@ -5537,5 +5537,15 @@
   "kenGoal.financeDeposit": "प्राप्त राशि का मिलान जमा रसीद से करें।",
   "kenGoal.financeCategory": "प्रविष्टि को रसीद से मिलाएँ और श्रेणी जाँचें।",
   "kenGoal.finance": "नकदी प्रवाह",
-  "native.dialog.phoneStoreRetry": "StartupBot पेयरिंग कुंजी सेव नहीं कर सका। सिस्टम का क्रेडेंशियल स्टोर अनलॉक करें और फिर से पेयर करें।"
+  "native.dialog.phoneStoreRetry": "StartupBot पेयरिंग कुंजी सेव नहीं कर सका। सिस्टम का क्रेडेंशियल स्टोर अनलॉक करें और फिर से पेयर करें।",
+  "engineSetup.chatgpt.cancelled": "साइन इन रद्द कर दिया गया है। जब आप तैयार हों, तब ChatGPT से साइन इन करें।",
+  "engineSetup.chatgpt.flowEnded": "यह सत्र समाप्त हो गया है। जाँचें कि यह ब्राउज़र अब भी पूरी पहुँच के साथ जुड़ा है, फिर ChatGPT से दोबारा साइन इन करें।",
+  "onboarding.meet.sendCode": "कोड भेजें",
+  "engineSetup.chatgpt.expired": "साइन इन करने का समय समाप्त हो गया है। ChatGPT से फिर से साइन इन करें।",
+  "helperIntro.followup.noAi": "जवाब पाने के लिए अपना AI खाता या कोई लोकल मॉडल जोड़ें।",
+  "onboarding.meet.emailSignup": "ईमेल से साइन अप करें",
+  "engineSetup.chatgpt.start": "ChatGPT से साइन इन करें",
+  "helperIntro.chip.ai": "मॉडल जोड़ें",
+  "onboarding.meet.orConnect": "या इनसे कनेक्ट करें",
+  "onboarding.meet.seeMore": "और देखें"
 }

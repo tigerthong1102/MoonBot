@@ -94,6 +94,18 @@ it("does not promote upstream sponsors in StartupBot onboarding", async () => {
 });
 
 describe("connecting an AI on the first screen", () => {
+  it("lists model names and groups local duplicates without advertising blocked choices", async () => {
+    for (const item of f.instances) item.models.options = [
+      { id: "allowed", label: "Available model" },
+      { id: "restricted", label: "Blocked model", orgBlocked: true },
+      { id: "ollama::qwen3", label: "Qwen local", custom: true },
+    ];
+    await show();
+    expect(text()).toContain("Available model");
+    expect(text()).not.toContain("Blocked model");
+    expect(text().split("Qwen local")).toHaveLength(2);
+  });
+
   it("says when it could not check the AIs, keeps what it already lists, and checks again", async () => {
     // Was a step of scripts/verify-onboarding-ui.ts, whose fixture no longer reaches this step (its AI already works).
     await show();

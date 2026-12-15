@@ -161,7 +161,7 @@ const __APP_VERSION__: string;
         report(id: string, result: { text: string } | { status: "done" | "failed" | "unavailable" }): Promise<void>;
       };
       personalAccount?: {
-        updatesConsent: import("../../electron/updates-consent.mjs").UpdatesConsentBridge;
+        updatesConsent?: import("../../electron/updates-consent.mjs").UpdatesConsentBridge;
         sendCode(email: string): Promise<"ok" | "invalid" | "limited" | "unavailable">;
         verify(email: string, code: string): Promise<"ok" | "invalid" | "limited" | "unavailable">;
         onPrompt(callback: (inbox: boolean) => void): () => void;

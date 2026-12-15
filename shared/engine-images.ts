@@ -8,7 +8,7 @@ export interface EngineImageFacts {
   snapshot?: {
     state?: "available" | "unavailable";
     authenticated?: boolean;
-    /** The in-app "Continue with ChatGPT" plan sign-in, not Codex's own login. */
+    /** The in-app "Sign in with ChatGPT" plan sign-in, not Codex's own login. */
     chatgptPlan?: boolean;
     account?: { method?: "login" | "api-key" | "token" };
     billing?: "metered" | "subscription";

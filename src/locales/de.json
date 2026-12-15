@@ -2622,7 +2622,7 @@
   "limits.atLimit": "{engine}: am Limit",
   "limits.resets": "wird {time} zurückgesetzt",
   "limits.unavailable": "Kontingent nicht verfügbar",
-  "limits.chatGptPlanUnavailable": "OpenAI gibt Apps, die mit „Continue with ChatGPT“ angemeldet sind, die verbleibende Nutzung nicht weiter.",
+  "limits.chatGptPlanUnavailable": "OpenAI gibt Apps, die mit „Mit ChatGPT anmelden“ angemeldet sind, die verbleibende Nutzung nicht weiter.",
   "limits.chatGptPlanUsageLink": "Nutzung in ChatGPT öffnen",
   "limits.windowAtLimit": "Am Limit",
   "limits.clearsOnReply": "Löst sich von selbst, sobald {engine} wieder antwortet.",
@@ -6161,5 +6161,15 @@
   "kenGoal.financeDeposit": "Vergleiche den Zahlungseingang mit dem Einzahlungsbeleg.",
   "kenGoal.financeCategory": "Gleiche die Buchung mit dem Beleg ab und prüfe die Kategorie.",
   "kenGoal.finance": "Cashflow",
-  "native.dialog.phoneStoreRetry": "StartupBot konnte den Kopplungsschlüssel nicht speichern. Entsperre den Anmeldedatenspeicher des Systems und versuche erneut, die Geräte zu koppeln."
+  "native.dialog.phoneStoreRetry": "StartupBot konnte den Kopplungsschlüssel nicht speichern. Entsperre den Anmeldedatenspeicher des Systems und versuche erneut, die Geräte zu koppeln.",
+  "engineSetup.chatgpt.cancelled": "Anmeldung abgebrochen. Melde dich mit ChatGPT an, wenn du bereit bist.",
+  "engineSetup.chatgpt.flowEnded": "Diese Sitzung ist abgelaufen. Prüfe, ob dieser Browser noch mit Vollzugriff gekoppelt ist, und melde dich erneut mit ChatGPT an.",
+  "onboarding.meet.sendCode": "Code senden",
+  "engineSetup.chatgpt.expired": "Die Anmeldung ist abgelaufen. Melde dich erneut mit ChatGPT an.",
+  "helperIntro.followup.noAi": "Verbinde dein KI-Konto oder ein lokales Modell, damit ich antworten kann.",
+  "onboarding.meet.emailSignup": "Mit E-Mail registrieren",
+  "engineSetup.chatgpt.start": "Mit ChatGPT anmelden",
+  "helperIntro.chip.ai": "Modell verbinden",
+  "onboarding.meet.orConnect": "Oder verbinden mit",
+  "onboarding.meet.seeMore": "Mehr anzeigen"
 }

@@ -2682,7 +2682,7 @@
   "limits.atLimit": "{engine}: досягнуто ліміту",
   "limits.resets": "скидання {time}",
   "limits.unavailable": "ліміт недоступний",
-  "limits.chatGptPlanUnavailable": "OpenAI не надає залишок використання застосункам, у які ввійшли через «Continue with ChatGPT».",
+  "limits.chatGptPlanUnavailable": "OpenAI не надає залишок використання застосункам, у які ввійшли через «Увійти через ChatGPT».",
   "limits.chatGptPlanUsageLink": "Відкрити «Використання» в ChatGPT",
   "limits.windowAtLimit": "Досягнуто ліміту",
   "limits.clearsOnReply": "Зніметься само, щойно {engine} знову відповість.",
@@ -5954,5 +5954,15 @@
   "kenGoal.financeDeposit": "Звірте надходження з документом про зарахування.",
   "kenGoal.financeCategory": "Звірте запис із чеком і перевірте категорію.",
   "kenGoal.finance": "Грошовий потік",
-  "native.dialog.phoneStoreRetry": "StartupBot не вдалося зберегти ключ сполучення. Розблокуйте системне сховище облікових даних і повторіть сполучення."
+  "native.dialog.phoneStoreRetry": "StartupBot не вдалося зберегти ключ сполучення. Розблокуйте системне сховище облікових даних і повторіть сполучення.",
+  "engineSetup.chatgpt.cancelled": "Вхід скасовано. Коли будете готові, увійдіть через ChatGPT.",
+  "engineSetup.chatgpt.flowEnded": "Цей сеанс завершено. Перевірте, чи цей браузер досі підключено з повним доступом, а потім увійдіть через ChatGPT ще раз.",
+  "onboarding.meet.sendCode": "Надіслати код",
+  "engineSetup.chatgpt.expired": "Час для входу минув. Увійдіть через ChatGPT ще раз.",
+  "helperIntro.followup.noAi": "Підключіть свій обліковий запис ШІ або локальну модель, щоб я міг відповідати.",
+  "onboarding.meet.emailSignup": "Зареєструватися за допомогою електронної пошти",
+  "engineSetup.chatgpt.start": "Увійти через ChatGPT",
+  "helperIntro.chip.ai": "Підключити модель",
+  "onboarding.meet.orConnect": "Або підключіть",
+  "onboarding.meet.seeMore": "Показати більше"
 }

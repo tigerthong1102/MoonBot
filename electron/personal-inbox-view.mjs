@@ -1,3 +1,4 @@
+import { sharedAccount, sharedIssuer } from "./shared-account.mjs";
 import { showInboxReview } from "./twin-inbox-review-window.mjs";
 import { confirmInboxPages } from "./twin-inbox-review.mjs";
 import { generatedStatus, recoverGenerated } from "./twin-online-generated.mjs";
@@ -162,7 +163,10 @@ export async function showPersonalInbox(window, origin, language, requestSignIn,
 
 export function createPersonalInbox({ window, locale, languageKey, isLocal, showLocal, previousChoice, localRequest, inboxProof, localRuntime, translate, safeStorage }) {
   const metadata = createRequire(import.meta.url)("../package.json");
+  const issuer = sharedIssuer(metadata.startupbotAccountOrigin || (!app.isPackaged && process.env.STARTUPBOT_PILOT_ACCOUNT_ORIGIN));
+  const shared = issuer && sharedAccount(issuer, () => session.fromPartition("persist:startupbot-account-" + encodeURIComponent(issuer)));
   function origin() {
+    if (shared) return null;
     return configuredInboxOrigin(process.env.STARTUPBOT_INBOX_ORIGIN, metadata.startupbotInboxOrigin,
       jsonFile(path.join(app.getPath("userData"), "inbox-service.json")).read);
   }
@@ -560,9 +564,10 @@ export function createPersonalInbox({ window, locale, languageKey, isLocal, show
       return updates(enabled);
     });
     handle("personal-account:open", () => open(true));
-    handle("personal-account:state", () => personalAccountEmail(origin()));
-    handle("personal-account:profile", () => personalAccountProfile(origin()));
+    handle("personal-account:state", async () => shared ? (await shared.profile())?.email ?? null : personalAccountEmail(origin()));
+    handle("personal-account:profile", () => shared ? shared.profile() : personalAccountProfile(origin()));
     async function auth(email, otp) {
+      if (shared) return shared.auth(email, otp);
       const address = cleanEmail(email);
       if (!address || (otp !== undefined && (typeof otp !== "string" || !/^\d{8}$/.test(otp)))) return "invalid";
       const base = origin();
@@ -586,7 +591,8 @@ export function createPersonalInbox({ window, locale, languageKey, isLocal, show
       return result;
     });
     handle("personal-account:sign-out", async event => {
-      await signOutPersonalAccount(origin());
+      if (shared) await shared.signOut();
+      else await signOutPersonalAccount(origin());
       panels.get(window())?.close();
       if (!event.sender.isDestroyed()) event.sender.send("personal-account:changed");
     });
@@ -605,5 +611,5 @@ export function createPersonalInbox({ window, locale, languageKey, isLocal, show
       void page.executeJavaScript('window.dispatchEvent(new CustomEvent("inbox-language", { detail: ' + tag + ' }))').catch(() => {});
     }
   }
-  return { skin: win => skins.get(win), open, origin, install, applySkin, applyLanguage, watchIdentities };
+  return { sharedAccountEnabled: !!shared, skin: win => skins.get(win), open, origin, install, applySkin, applyLanguage, watchIdentities };
 }

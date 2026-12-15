@@ -1,5 +1,6 @@
 // ~/.startupbot/config.json, with env vars overriding its credentials.
 import { readFileSync, mkdirSync } from "node:fs";
+import { addDesktopLocals, desktopLocalHost } from "./desktop-local.ts";
 import { defaultDataDir } from "./data-dir.ts";
 import { signInFromEnv } from "./sign-in-env.ts";
 export { signInFromEnv }; import { boatSignInUsed } from "./boat-sign-in-use.ts";
@@ -963,7 +964,7 @@ export function withInstanceCli(
   cli: string,
 ): InstanceCliUpdate {
   const next: AppConfig = structuredClone(cfg);
-  const map = persistableInstanceConfigs(next);
+  const map = persistableInstanceConfigs(next, instanceId);
   // hasOwn, not truthiness: instanceId comes off the URL, and "__proto__" would poison Object.prototype.
   if (!Object.hasOwn(map, instanceId)) return { ok: false, config: cfg };
   const entry = map[instanceId];
@@ -983,9 +984,13 @@ export function withInstanceCli(
 }
 
 /** Materialize defaults without freezing injected workspace settings or secrets. */
-export function persistableInstanceConfigs(cfg: AppConfig): InstanceConfigMap {
+export function persistableInstanceConfigs(cfg: AppConfig, editingId?: string): InstanceConfigMap {
   const map = instanceConfigs(cfg);
   for (const [id, entry] of Object.entries(map)) {
+    if (!cfg.instances?.[id] && desktopLocalHost(id, entry.config)) {
+      if (editingId !== id) delete map[id];
+      continue;
+    }
     const environment = cfg.instances?.[id]?.environment;
     if (environment) entry.environment = { ...environment };
     else delete entry.environment;
@@ -1151,6 +1156,7 @@ export function instanceConfigs(cfg: AppConfig): InstanceConfigMap {
       }
     }
   }
+  addDesktopLocals(map);
   return map;
 }
 

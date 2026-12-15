@@ -638,7 +638,7 @@ export function createInstanceRoutes(deps: InstanceRouteDeps): RouteHandler {
       providerInstancesChanging.add(instanceId);
       try {
         const result = body.cli === undefined ? { ok: true, config: cfg } : withInstanceCli(cfg, instanceId, body.cli);
-        const instances = persistableInstanceConfigs(result.config);
+        const instances = persistableInstanceConfigs(result.config, instanceId);
         if (!result.ok || !Object.hasOwn(instances, instanceId)) return json(res, 404, { error: `unknown instance "${instanceId}"` });
         const entry = instances[instanceId];
         if ((body.configDir !== undefined && entry.driver !== "claudeAgent") || (body.displayName !== undefined && !["claudeAgent", "codex", "antigravityAgent"].includes(entry.driver))) {

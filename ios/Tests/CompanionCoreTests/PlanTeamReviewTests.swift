@@ -126,6 +126,8 @@ final class PlanTeamReviewTests: XCTestCase {
     }
 
     func testBudgetReportSeparatesTablesFromListsAndKeepsEmptyValues() {
+        let list = "- **Risk:** " + String(repeating: "review the numbers ", count: 7) + ". Compare again."
+        XCTAssertEqual(KenParagraph.read(list).map(\.body), [String(list.dropFirst(11))])
         let report = KenParagraph.read("## Budget\n- **Risk:** 10%\n|A|B|C|\n|:---|---|---:|\n|X||−30|\n|Y|8|1.25|\nEnd")
         XCTAssertEqual(report.map(\.label), ["Budget", "• Risk:", "", ""])
         XCTAssertEqual(report[2].rows, [["A","B","C"], ["X","","−30"], ["Y","8","1.25"]])

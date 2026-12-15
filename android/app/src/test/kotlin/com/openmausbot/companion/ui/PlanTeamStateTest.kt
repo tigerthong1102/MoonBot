@@ -86,6 +86,8 @@ class PlanTeamStateTest {
 
     @Test
     fun reportSeparatesTablesAndKeepsEmptyValues() {
+        val list = "- **Risk:** " + "review the numbers ".repeat(7) + ". Compare again."
+        assertEquals(list.drop(11), kenParagraphs(list).single().body)
         val report = kenParagraphs("## Budget\n- **Risk:** 10%\n|A|B|C|\n|:---|---|---:|\n|X||−30|\n|Y|8|1.25|\nEnd")
         assertEquals(listOf("Budget", "• Risk:", "", ""), report.map { it.label })
         assertEquals(listOf(listOf("A", "B", "C"), listOf("X", "", "−30"), listOf("Y", "8", "1.25")), report[2].rows)

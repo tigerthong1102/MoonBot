@@ -239,6 +239,10 @@ public struct KenParagraph: Equatable, Sendable {
                 }
             }
             if line.isEmpty { continue }
+            if line.range(of: #"^(?:[-*•]|\d+[.)])\s"#, options: .regularExpression) != nil {
+                parts.append(Self(line))
+                continue
+            }
             var fragment = ""
             var length = 0
             for char in line {

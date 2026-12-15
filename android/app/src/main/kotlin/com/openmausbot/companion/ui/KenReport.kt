@@ -43,6 +43,7 @@ import kotlinx.coroutines.launch
 private val prefix = Regex("""^[^:：\n]{1,44}(?:[:：](?!/)| — )""")
 
 private val heading = Regex("""^#{1,4} (?=\S)""")
+private val listItem = Regex("""^(?:[-*•]|\d+[.)])\s""")
 private val separator = Regex(""":?-{3,}:?""")
 
 internal data class KenParagraph(val label: String = "", val body: String = "", val rows: List<List<String>> = emptyList())
@@ -89,6 +90,10 @@ internal fun kenParagraphs(source: String): List<KenParagraph> = buildList {
                 add(KenParagraph(rows = rows))
                 continue
             }
+        }
+        if (listItem.containsMatchIn(line)) {
+            paragraph(line)
+            continue
         }
         val segment = StringBuilder()
         for (c in line) {

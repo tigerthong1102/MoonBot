@@ -625,3 +625,11 @@ it("lays out lists and financial tables without moving missing figures or interp
   expect(view.querySelector("a")).toBeNull();
   expect(reading(node,"Talk | sales\nweeks | peak | average").querySelector("[role=table]")).toBeNull();
 });
+
+it("keeps all sentences within their own bullet even when the item is long",async()=>{
+  const {reading}=await import("./opc-reading.js");
+  const first="- **Options:** "+"check the assumptions ".repeat(7)+". Compare again.";
+  const view=reading(node,first+"\n- Next");
+  expect(view.querySelector("[data-bullet]").textContent).toBe(first);
+  expect(view.querySelectorAll(":scope > span")).toHaveLength(2);
+});

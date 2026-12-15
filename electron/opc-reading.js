@@ -58,6 +58,10 @@ export function reading(node, source) {
       i += count - 1;
       continue;
     }
+    if (/^\s*(?:[-*•]|\d+[.)])\s/u.test(lines[i])) {
+      paragraph(lines[i]);
+      continue;
+    }
     let fragment = "";
     for (const char of lines[i]) {
       const end = fragment.at(-1);

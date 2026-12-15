@@ -7,6 +7,7 @@ import { createWorkBotData } from "./work-bot-data.ts";
 import { assertWorkBotStopAllowed as assertWorkBotStop, cancelWorkBotRoutes, cleanupWorkBotSetup, createWorkBotHost, interruptedWorkBotRoot, handedRunTarget, pendingWorkBotOfferSource, unambiguousWorkBotRequest, updateWorkBotRoutingIndex } from "./host/work-bot-host.ts";
 import { createWorkBotTypedStop } from "./host/work-bot-typed-stop.ts";
 import { assertWorkBotRoutineSafe, shouldHoldWorkBotHandoff } from "./host/work-bot-routine-guard.ts";
+import { specialistModel } from "./specialist-model.ts";
 import { createTeamSetupResponder, setupPauseNotice } from "./host/team-setup-responder.ts";
 import { createTwinRoutines } from "./host/twin-routines.ts";
 import { createRoutineResponder } from "./host/routine-responder.ts";
@@ -9088,6 +9089,7 @@ const teamSetupRequests = new TeamSetupRequestService({
       groupTurnsForBot(botId).some((turn) => turn.threadId !== sourceThreadId) || Boolean(run && run.threadId !== sourceThreadId);
   },
   validateModel: validateModelProposal,
+  chooseModel: (id, thread, workload) => { const active = turnSelection(id, thread); return specialistModel(active, active && registry.lastSnapshot(active.instanceId)?.state === "available" ? registry.get(active.instanceId) : undefined, workload, validateModelProposal); },
   driverCapabilities: driverCapabilitiesFor, deletionRefusal: sharedVm.deletionRefusal,
   deleteBot: async (botId, revalidate, request) => {
     const result = await deleteBotWithLifecycle(botId, revalidate, request);

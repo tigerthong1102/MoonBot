@@ -75,7 +75,6 @@ it("keeps the app locale and skin for the preview language choice",async()=>{
   const params=new URL(win.webContents.mainFrame.url).searchParams;
   expect(params.get("lang")).toBe("pt-br");
   expect(params.get("skin")).toBe("atelier");
-  expect(params.get("prompt")).toBe("native.company.previewLanguage");
   win.destroy();
 });
 
@@ -109,5 +108,17 @@ it("provides just Ken labels to the active offline window without opening the co
   expect(vietnamese["kenGoal.importCash"]).toBe("Nhập bảng CSV hoặc TSV trên máy");
   expect([...Object.keys(en),...Object.keys(vietnamese)].every(key=>key.startsWith("kenGoal."))).toBe(true);
   expect(state.run).not.toHaveBeenCalled();
+  state.windows[0].destroy();
+});
+
+it("loads registered profile language packs without reading paths from the renderer",async()=>{
+  const open=localCompanyWindow({language:()=>"pt-br",unavailable:vi.fn()});
+  await open();
+  const sender=state.windows[0].webContents,senderFrame=sender.mainFrame;
+  const request=locale=>state.request({sender,senderFrame},{action:"kenLabels",locale});
+  const pack=await request("pt-BR");
+  expect(pack["pt-br"]["kenGoal.profileLanguage"]).toBe("Idioma da empresa");
+  expect((await request("ja")).ja["kenGoal.profileLanguage"]).toBe("会社の言語");
+  expect(Object.keys(await request("../de"))).toEqual(["en","vi"]);
   state.windows[0].destroy();
 });

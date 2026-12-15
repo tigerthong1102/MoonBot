@@ -68,7 +68,11 @@ export function reviewAdvice({answer},vi,offer,goal,profile,outcome,ownerRequest
   const unsupported=value=>offer(value) || unsupportedFigure(outcome?value:outsideLocation(value,location),sources) || /(?:…|\.{3})\s*$/u.test(value);
   const commercialClaim=/(?:^|[^\p{L}])(?:offer(?:ing|ed|s)?|charg(?:e|es|ed|ing)|quot(?:e|es|ed|ing)|sell(?:s|ing)?|sold|pric(?:e|es|ed|ing)|revenue|profit|doanh thu|lợi nhuận|bán|báo giá|chào giá|thu phí|giá bán)(?!\p{L})/iu;
   const budgets=new Set(allowBudget && !outcome && ownerRequest && !commercialClaim.test(answer)?figures(ownerRequest):[]);
-  return reviewNarrative({decision:answer},vi,unsupported,goal,profile,{checkedPercentages:true,budgets,ownerRequest});
+  const summary=reviewNarrative({decision:answer},vi,unsupported,goal,profile,{checkedPercentages:true,budgets,ownerRequest});
+  if (summary.replaced) summary.decision=vi?
+    "Ken đã ẩn câu trả lời vì chưa thể xác minh nội dung. Hãy bổ sung dữ kiện hoặc yêu cầu Ken so sánh các phương án bằng lời.":
+    "Ken hid this answer because it could not be verified. Add supporting facts or ask for a qualitative comparison.";
+  return summary;
 }
 
 function requestsRecords(value) {

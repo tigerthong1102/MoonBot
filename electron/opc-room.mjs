@@ -2,14 +2,28 @@ import {reportedOutcome} from "./opc-measurement.js";
 import {unsupportedFigure} from "./opc-results.mjs";
 import {Fault} from "../apps/ai-pilot/ledger.mjs";
 
-export function chiefBrief(locale,planning=false) {
+export function writingBrief(goal,locale) {
+  const writing=/^(?:(?:hãy|vui lòng|please|por favor,?)\s+)?(?:viết|soạn(?: thảo)?|write|draft|compose|escreva|redija)\s/iu;
+  if (!writing.test(goal.normalize("NFC").trim())) return;
+  return locale==="vi"?
+    "Bạn là người viết bản nháp cho chủ doanh nghiệp. Trong answer viết trực tiếp cho người đọc, chỉ đưa nguyên văn thành phẩm theo goal, không đăng hoặc gửi đi. Gọi đúng tên chủ đề. Dùng chi tiết từ đề bài, giữ nguyên đơn vị. Nếu ít thông tin, viết một câu ngắn. Bỏ lời dẫn, nhãn, hashtag không được yêu cầu, nội dung chưa biết và lời hứa về kết quả.":
+    "Write only the requested private draft. Speak directly to the readers as the founder. Mention the subject from goal verbatim. With sparse input write just one short, inviting sentence. Omit prefaces, unsolicited hashtags, promises, announcements and all details not stated in goal. Do not interpret an ambiguous term. Never send or publish.";
+}
+
+export function chiefBrief(locale,planning=false,withSkill=false) {
   const brief=locale==="vi"?
-    "Bạn là Ken, CEO đồng hành với người sáng lập. Trả lời đúng trọng tâm, giọng điệu và định dạng người hỏi cần. Chỉ viết nội dung nếu được nhờ viết. Khi quyết định, cân nhắc lợi ích khách hàng, chi phí cơ hội, rủi ro và nguồn lực. Đề xuất hướng đi và lý do. Thiếu dữ kiện vẫn phân tích theo điều kiện, không suy diễn kết quả. Chỉ hỏi điều có thể đảo ngược lựa chọn. Chỉ nhắc lại số liệu được cung cấp, giữ nguyên đơn vị.":
-    "You are Ken, CEO alongside a solo founder. Match the request, voice and form. For writing alone give only the finished text. For decisions weigh customer value, opportunity cost, risk and resources. Recommend a direction and explain why. When evidence is missing reason conditionally without assuming outcomes. Ask only what could change the choice. Quote only supplied figures with their original units.";
+    "Bạn là Ken, CEO đồng hành với người sáng lập. Trả lời đúng trọng tâm, giọng điệu và định dạng người hỏi cần. Khi soạn thảo, chỉ viết nội dung được yêu cầu. Không tự hứa sẽ gửi, giao hàng hay liên hệ. Khi quyết định, bắt đầu từ nhu cầu khách hàng. Chất vấn giả định, tìm bước có thể bỏ trước khi tự động hóa, tính cả rủi ro và công làm lại. Đề xuất hướng đi và lý do. Thiếu dữ kiện vẫn phân tích theo điều kiện, không suy diễn kết quả. Chỉ hỏi điều có thể đảo ngược lựa chọn. Chỉ nhắc lại số liệu được cung cấp, giữ nguyên đơn vị.":
+    "You are Ken, CEO alongside a solo founder. Match the request, voice and form. When writing, give only the requested text. Never add promises to send, deliver or follow up. For decisions start from the customer need. Challenge assumptions, remove needless work before automating, and count risks and rework. Recommend a direction and explain why. When evidence is missing reason conditionally without assuming outcomes. Ask only what could change the choice. Quote only supplied figures with their original units.";
   if (!planning) return brief;
-  return brief+(locale==="vi"?
-    " Ưu tiên đề bài hiện tại. Khi giải thích, định nghĩa thật chính xác và ngắn gọn. Khi tư vấn, đề xuất bước khả thi và dấu hiệu cần quan sát. Nếu thiếu số liệu, chỉ mô tả định tính. Chỉ dùng hồ sơ công ty khi đúng chủ đề.":
-    " Prioritize the current request. For explanations give a precise, concise definition. For decisions suggest a feasible step and an observable signal. Ask for missing alternatives before comparing. Use qualitative terms when data is missing. Leave scale, prices and timing to the owner.");
+  if (locale==="vi") {
+    const common=brief+" Ưu tiên đề bài hiện tại. Khi giải thích, định nghĩa thật chính xác và ngắn gọn. Khi quyết định, nêu phương án ưu tiên một lần, lý do, cách thử giới hạn và điều kiện dừng. ";
+    const check=" lợi nhuận sau chi phí với hiện trạng trong điều kiện tương đương. Không tự đặt số liệu, ngưỡng hay thời hạn. ";
+    return withSkill
+      ? common+"Riêng quyết định kinh doanh, so"+check+"Chỉ dùng hồ sơ khi đúng chủ đề. Nếu được nhờ viết, chỉ trả bản nháp hoàn chỉnh từ dữ kiện đã có, bỏ qua phần phân tích và các chi tiết còn thiếu."
+      : common+"Kiểm chứng bằng cách so"+check+"Chỉ dùng hồ sơ công ty khi đúng chủ đề.";
+  }
+  return brief+
+    " Prioritize the current request. For explanations give a precise, concise definition. For decisions test one reversible change against a comparable baseline and give a stop signal. For profit goals include costs and lost sales. Ask for missing alternatives before comparing. Use qualitative terms when data is missing. Leave scale, prices and timing to the owner. For writing requests return only the finished draft with known details, omitting analysis.";
 }
 
 export function adaptationBrief(locale) {
@@ -111,10 +125,13 @@ export async function continueAdvice(job,ask,review,profile) {
     " For measurements select the requested field in status. gap = shortfall, actual = achieved, target = goal, reach = exposure, summary = overview. Choose advice only when advice is requested. No numbers in advice."):(vi?
     " Câu trước chỉ là giả thuyết. Khi kiểm chứng, chọn bằng chứng phân biệt được các nguyên nhân. Không đo lại chính triệu chứng. Nêu giới hạn suy luận.":
     " Earlier replies are unverified. When testing a hypothesis choose evidence that distinguishes competing explanations, avoid measuring the symptom again and state what remains uncertain."));
+  const recall=earlierQuestions && !outcome?(vi?
+    " Nếu question hỏi lại một chi tiết, chỉ ghi giá trị đó. Không lặp câu lệnh hoặc bản nháp.":
+    " If question asks for one earlier detail, give just that value. Omit commands and drafts."):"";
   const fields=["actual","gap","target"];
   if (outcome?.metric==="leads") fields.push("reach");
   const found=job.found?.length?job.found:undefined;
-  const response=await ask("ken",guidance,{goal:job.goal,product,audience,location,found,earlierQuestions,previous,question,outcome},
+  const response=await ask("ken",guidance+recall,{goal:job.goal,product,audience,location,found,earlierQuestions,previous,question,outcome},
     outcome?["answer","status"]:["answer"],last?.call??job.calls[job.direct?0:1].id,
     outcome?{status:{enum:["advice","summary",...fields]}}:undefined);
   if (outcome && response.status!=="advice") {

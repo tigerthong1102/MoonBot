@@ -293,7 +293,7 @@ export function AddDevicePanel(props: AddDeviceProps) {
                     {here && network && <Step n={1} title={t("devicesPage.addFlow.networkFirst")} state={networkReady ? "done" : "now"}>
                       {!networkReady && <>
                         <p data-add-network-why="" className={BODY}>{t("devicesPage.addFlow.networkWhy", { app: productName() })}</p>
-                        <NetworkStep network={network} action={stepAction} waiting={Boolean(shared && !tailnetAddress)} onCheck={onCheck} checking={checking} />
+                        <NetworkStep network={network} action={stepAction} waiting={Boolean(network.shared && !tailnetAddress && (shared || network.state === "unavailable"))} onCheck={onCheck} checking={checking} />
                       </>}
                     </Step>}
                     <Step n={here && network ? 2 : 1} title={t(here && network ? "devicesPage.addFlow.installOther" : "devicesPage.addFlow.installStep", { app: productName() })} state={!here || networkReady ? "now" : "later"}>

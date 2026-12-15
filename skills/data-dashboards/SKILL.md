@@ -5,10 +5,13 @@ description: "Build a fast, good-looking page: a data dashboard, or any page mad
 
 # Data dashboards and pages
 
-A page made with `show_html` shows in the chat as one card. The person watches it appear, steps back through
-its versions, opens it full screen, shares it at a public link, and points at a part to change: their next
-message then says what they pointed at (a tag, its text, a CSS selector and a bit of its HTML). Change exactly
-that with `show_html` and the page's `app_id`; the same card refreshes.
+## Planning guidance
+
+Start from the decision the reader needs to make. Identify the metric, source, unit, period and comparison. Use a line for change over time or bars for category differences. Distinguish missing values from zero. If the owner has not supplied data, describe the layout and required inputs without inventing observations.
+
+## Preview
+
+Use `show_html` to display one interactive card in chat. The person can browse versions, expand, share and select a part to change. Their next message includes its tag, text, CSS selector and HTML. Update just that part with `show_html` and the same `app_id` to refresh the card.
 
 ## Pick the right home
 
@@ -24,10 +27,7 @@ Publish only when the person wants others to open it (share, send to someone, po
 
 ## Live data in a chat page
 
-Show the page with `uses: ["data"]` (and `"state"` to remember the person's filters, as this example does) and query
-your Data tables from it. Every query is one `SELECT` on your own tables and views, read-only: no files, URLs or writes, at most 5,000 rows
-and 1 MB an answer, 10 seconds each, about 10 calls in 10 seconds. Aggregate in SQL and load the page in a few
-queries. Rows come as objects; whole numbers and decimals as numbers, dates as text.
+Show the page with `uses: ["data"]` and add `"state"` to remember filters. Query only your own tables and views with one read-only `SELECT` per call. No files, URLs or writes. Each answer allows 5,000 rows, 1 MB and 10 seconds. Keep to about 10 calls per 10 seconds. Aggregate in SQL to minimize calls. Rows are objects with numeric values as numbers and dates as text.
 
 ```html
 <select id="region"><option>All</option><option>north</option></select><ul id="out">Loading…</ul>

@@ -1,9 +1,15 @@
 /** Resolve a browser or native locale against the registered app packs. */
 export function catalogLanguage(tag, packs) {
-  const parts = String(tag || "").toLowerCase().replaceAll("_", "-").split("-");
-  if (parts[0] === "pt") return "pt-br";
-  if (parts[0] === "zh" && parts.some(part => ["hant", "hk", "tw", "mo"].includes(part))) return "zh-tw";
-  return Object.hasOwn(packs, parts[0]) ? parts[0] : "en";
+  const parts = String(tag || "").slice(0, 128).trim().toLowerCase().replaceAll("_", "-").split("-");
+  for (let count = parts.length; count > 1; count--) {
+    const candidate = parts.slice(0, count).join("-");
+    if (Object.hasOwn(packs, candidate)) return candidate;
+  }
+  const [language, script] = parts;
+  if (language === "zh" && ["hant", "hk", "tw", "mo"].includes(script) && Object.hasOwn(packs, "zh-tw")) return "zh-tw";
+  if (Object.hasOwn(packs, language)) return language;
+  if (language === "pt" && Object.hasOwn(packs, "pt-br")) return "pt-br";
+  return "en";
 }
 
 export function catalogTranslator(pack, english) {

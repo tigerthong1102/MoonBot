@@ -271,6 +271,9 @@ describe("the private network", () => {
   });
   it("is not shown without the desktop's phone link, and unknown until the person asks", () => {
     expect(privateNetwork(null, null)).toBeNull();
+    expect(privateNetwork({ routes: routes({ on: true, name: "ada.tail1.ts.net", computers: true }),
+      tailnetShare: { on: true, origin: null, https: false, problem: "not-listening" } }, null))
+      .toEqual({ state: "unavailable", name: null, shared: true });
     expect(privateNetwork({ routes: routes({}) }, null)).toEqual({ state: "unknown", name: null, shared: false });
   });
   it("takes the last check's reason, then MagicDNS, then ready with this computer's name", () => {

@@ -96,6 +96,27 @@ it("can send from the same page after a provider denies its callback", async () 
   expect(sends[0]).toMatchObject({ thread:expect.stringMatching(/^[a-f0-9-]{36}$/), provider:"managed" });
 });
 
+it("stops chat refresh when the mobile page closes, including a late response and focus event", async () => {
+  vi.useFakeTimers();
+  try {
+    await open("/mobile", true);
+    const pending = Promise.withResolvers();
+    const sync = vi.fn(() => pending.promise);
+    vi.stubGlobal("fetch", sync);
+    window.dispatchEvent(new Event("focus"));
+    await vi.advanceTimersByTimeAsync(1);
+    expect(sync).toHaveBeenCalledTimes(1);
+    expect(sync.mock.calls[0][0]).toBe("/mobile/sync");
+    window.dispatchEvent(new Event("pagehide"));
+    pending.resolve(Response.json({ unchanged:true }));
+    window.dispatchEvent(new Event("focus"));
+    await vi.advanceTimersByTimeAsync(15000);
+    expect(sync).toHaveBeenCalledTimes(1);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it("keeps the selected funding source when personal credit disconnects", async () => {
   await open("/mobile", true);
   el("provider").value = "openrouter";

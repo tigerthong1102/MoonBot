@@ -1887,6 +1887,12 @@ it("only Ken sees older owner notes and never includes canceled messages or fail
 
 it.each([
   ["Hạn giao thứ Sáu.", "Giao trước thứ Sáu.", false],
+  ["Prepare the draft before Friday and deliver it Friday.", "Prepare the draft before Friday and deliver it Friday.", true],
+  ["Prepare the draft before Friday and deliver it Friday.", "Deliver it Friday. Prepare the draft before Friday.", true],
+  ["Prepare the draft before Friday and deliver it Friday.", "Deliver it before Friday.", false],
+  ["Soạn trước thứ Sáu và giao thứ Sáu.", "Giao thứ Sáu. Soạn trước thứ Sáu.", true],
+  ["Soạn trước thứ Sáu và giao thứ Sáu.", "Soạn thứ Sáu.", false],
+  ["Ship before Friday. Correction, ship Friday.", "Ship before Friday.", false],
   ["Ship before Monday.", "Ship Monday.", false],
   ["Giao sau thứ Ba.", "Giao trước thứ Ba.", false],
   ["Ship before Friday. Correction, ship Friday.", "Ship Friday.", true],

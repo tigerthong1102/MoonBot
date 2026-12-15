@@ -117,6 +117,7 @@ function unsupportedAttribution(value,sources) {
         const before=sentence.slice(0,hit.index).trimEnd();
         if (reported.has(sentence) || reported.has(sentence.slice(hit.index).trimStart())) continue;
         if (/(?:^|\s)(?:if|unless|suppose|assuming|nếu|giả sử|giả định)$/u.test(before)) continue;
+        if (/(?:^|\s)(?:(?:check|verify|test|investigate|determine|assess|find out) whether|(?:kiểm tra|xác minh) (?:xem|liệu|xem liệu))$/u.test(before)) continue;
         if (/[?？]$/u.test(sentence.trim()) && /(?:^|\s)(?:can|could|might|do|does|did|would|will|may|liệu|có phải)$/u.test(before)) continue;
         return true;
       }

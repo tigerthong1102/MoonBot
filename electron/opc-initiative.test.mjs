@@ -551,6 +551,12 @@ it.each([
 });
 
 it.each([
+  ["Check whether customers enter wrong units.", "review"],
+  ["Verify whether staff give wrong details.", "review"],
+  ["Kiểm tra xem khách nhập sai đơn vị không.", "review"],
+  ["Check whether customers enter wrong units. Staff give wrong details.", "blocked"],
+  ["Check whether customers enter wrong units, but staff give wrong details.", "blocked"],
+  ["Customers enter wrong units. Check whether staff give wrong details.", "blocked"],
   ["Could customers enter wrong sizes?", "review"],
   ["If customers enter wrong sizes, can we catch it privately?", "review"],
   ["Nếu khách ghi sai thì phát hiện thế nào?", "review"],

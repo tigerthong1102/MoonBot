@@ -27,7 +27,6 @@ export function installCompany({el,api,owner,locale,languageNames,companySelect,
     if (text) element.textContent = text;
     return element;
   };
-  // Keep the exact source for owner input. Only format generated reports.
   function reference(label,value) {
     if (!localOnly || !reading) return node("p",label+" · "+value);
     const field=node("div");

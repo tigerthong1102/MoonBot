@@ -1,5 +1,3 @@
-// Format plain report text only. Keep the exact original in textContent, including
-// separators, so saved decisions and copy actions never depend on the layout.
 export function reading(node, source) {
   const text = node("pre");
   text.dataset.kenText = "";

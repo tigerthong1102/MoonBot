@@ -65,12 +65,26 @@ function outsideLocation(value,location) {
 
 function changedWeekdayBoundary(answer, request) {
   if (!request) return false;
-  const weekdays = text => text.normalize("NFC").toLowerCase().replace(/\s+/gu," ").matchAll(
-    /(?<![\p{L}\p{N}])(?:(before|after|trước|sau) )?(thứ (?:hai|ba|tư|năm|sáu|bảy|[2-7])|chủ nhật|(?:mon|tues|wednes|thurs|fri|satur|sun)day)(?![\p{L}\p{N}])/gu);
+  function* mentions(text) {
+    const normalized = text.normalize("NFC").toLowerCase().replace(/[^\S\n]+/gu," ");
+    const weekdays = /(?<![\p{L}\p{N}])(?:(before|after|trước|sau) )?(thứ (?:hai|ba|tư|năm|sáu|bảy|[2-7])|chủ nhật|(?:mon|tues|wednes|thurs|fri|satur|sun)day)(?![\p{L}\p{N}])/gu;
+    let start = 0;
+    for (const match of normalized.matchAll(weekdays)) {
+      const task = normalized.slice(start,match.index).split(/[;.!?,\n]|(?:^| )(?:and|then|và|rồi) /u).at(-1)
+        .trim().replace(/^(?:correction|update|đính chính|cập nhật)[: ]+/u,"").replace(/ (?:on|by|vào)$/u,"");
+      yield {task, edge:match[1] ?? "", day:match[2]};
+      start = match.index + match[0].length;
+    }
+  }
   const supplied = new Map();
-  for (const [,edge,day] of weekdays(request)) supplied.set(day, edge);
-  for (const [,edge,day] of weekdays(answer)) {
-    if (supplied.has(day) && supplied.get(day) !== edge) return true;
+  for (const {task,edge,day} of mentions(request)) {
+    if (!supplied.has(day)) supplied.set(day,new Map());
+    supplied.get(day).set(task,edge);
+  }
+  for (const {task,edge,day} of mentions(answer)) {
+    const tasks = supplied.get(day);
+    if (!tasks) continue;
+    if (tasks.has(task) ? tasks.get(task)!==edge : [...tasks.values()].some(boundary=>boundary!==edge)) return true;
   }
   return false;
 }

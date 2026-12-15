@@ -1,7 +1,6 @@
 import CompanionCore
 import SwiftUI
 
-// Owner-supplied text stays literal, including punctuation and whitespace.
 struct KenReference: View {
     let title: LocalizedStringKey
     let value: String

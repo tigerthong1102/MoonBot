@@ -199,7 +199,7 @@ export const waitForIsolatedServer = async (
   port: number,
   capturedStderr: () => string,
 ): Promise<void> => {
-  const deadline = Date.now() + 20_000;
+  const deadline = Date.now() + hostTimeout(20_000);
   let lastObservedHealth = "none";
   for (;;) {
     if (serverChild.exitCode !== null || serverChild.signalCode !== null) {
@@ -1333,7 +1333,7 @@ export function useIndexServer(options: { starterChief?: boolean; generatedTitle
       stderr = "";
       child = start();
       child.stderr!.on("data", (c) => (stderr += c));
-      const deadline = Date.now() + hostTimeout(20_000);
+      const deadline = Date.now() + hostTimeout(process.platform === "win32" ? 25_000 : 20_000);
       let up = false;
       while (!up) {
         try {

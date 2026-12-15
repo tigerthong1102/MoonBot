@@ -10,6 +10,8 @@ import { WebSocket } from "ws";
 
 import { PAIRING_LOCKOUT } from "./sessions.ts";
 import { removeTempDir, waitForExit } from "./testing/cleanup.ts";
+import { waitForFixtureServer } from "./testing/fixture-health.ts";
+import { hostTimeout } from "./testing/host-timeout.ts";
 import { openSse } from "./testing/sse.ts";
 import { workerPort } from "./testing/worker-port.ts";
 
@@ -187,17 +189,8 @@ beforeAll(async () => {
     stdio: ["ignore", "pipe", "pipe"],
   });
   child.stderr?.on("data", (chunk) => (stderr += String(chunk)));
-  const deadline = Date.now() + 20_000;
-  while (Date.now() < deadline) {
-    try {
-      const res = await fetch(`${BASE}/api/health`);
-      if (res.ok) return;
-    } catch {
-    }
-    await new Promise((r) => setTimeout(r, 100));
-  }
-  throw new Error(`server did not start:\n${stderr}`);
-}, 30_000);
+  await waitForFixtureServer(child, BASE, hostTimeout(20_000), () => stderr);
+}, hostTimeout(30_000));
 
 afterAll(async () => {
   await waitForExit(child, { signal: "SIGTERM" });

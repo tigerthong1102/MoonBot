@@ -9,6 +9,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { launchVerificationServer, runControlOmb, type VerificationServer } from "../scripts/control-omb.ts";
 import { handleToolCall, request } from "../scripts/mcp-server.ts";
+import { hostTimeout } from "./testing/host-timeout.ts";
 import { readHandoffs } from "./testing/handoff-rows.ts";
 import { memoryDate } from "./workspace.ts";
 
@@ -98,7 +99,7 @@ describe("independent bot tasks through the isolated control surface", () => {
     const catalog = await tool("list_available_models", {});
     models = catalog.instances.find((instance: any) => instance.instanceId === "claude").models.options.map((model: any) => model.id);
     expect(models.length).toBeGreaterThanOrEqual(2);
-  }, 30_000);
+  }, hostTimeout(30_000));
 
   afterEach(async () => {
     for (const socket of sockets.splice(0)) socket.destroy();

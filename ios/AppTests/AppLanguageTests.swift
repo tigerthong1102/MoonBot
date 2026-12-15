@@ -45,9 +45,9 @@ final class AppLanguageTests: XCTestCase {
         defer { defaults.set(previous, forKey: PrefKey.language) }
         for language in AppLanguage.allCases where language != .system && language != .english {
             defaults.set(language.rawValue, forKey: PrefKey.language)
-            let welcome = AppLanguage.message("Welcome to StartupBot")
-            XCTAssertTrue(welcome.contains("StartupBot"), language.rawValue)
-            XCTAssertNotEqual(welcome, "Welcome to StartupBot", language.rawValue)
+            let welcome = AppLanguage.message("Build Your AI Team")
+            XCTAssertFalse(welcome.isEmpty, language.rawValue)
+            XCTAssertNotEqual(welcome, "Build Your AI Team", language.rawValue)
             XCTAssertNotEqual(
                 AppLanguage.message(LocalizedStringResource("Send email code", table: "StartupBotMobile")),
                 "Send email code", language.rawValue

@@ -52,6 +52,7 @@ export const AREA_CHECKS = {
 export const RENDERER_TESTS_ELSEWHERE = [
   "server/app-settings/places.test.ts",
   "server/browser/chrome/host-setup.test.ts",
+  "server/browser/cookies/cookies.test.ts",
   "server/built-in-instances.test.ts",
   "server/cancelled-turn.e2e.test.ts",
   "server/cloud-team-gateway-mcp.e2e.test.ts",
@@ -75,6 +76,7 @@ export const VITEST_SUBSETS = {
     part: "locale tests",
     files: [
       "src/",
+      "electron/opc-",
       "electron/cua-launch.test.mjs",
       "electron/cua-watch-restart.test.mjs",
       "electron/cua-windows-isolation.test.mjs",
@@ -83,6 +85,7 @@ export const VITEST_SUBSETS = {
       "electron/personal-inbox-bots.test.mjs",
       "electron/phone-key-credential.test.mjs",
       "electron/updater.test.mjs",
+      "scripts/after-pack.test.mjs",
       "scripts/generate-locale.test.mjs",
       "scripts/vietnamese-locales.test.mjs",
       "scripts/startupbot-runtime-branding.test.ts",

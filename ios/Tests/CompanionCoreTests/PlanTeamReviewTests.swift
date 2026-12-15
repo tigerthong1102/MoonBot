@@ -68,6 +68,8 @@ final class PlanTeamReviewTests: XCTestCase {
         XCTAssertNil(start["model"])
         let pinned = PlanTeamReview(account: "alice", plan: plan, model: "small", brief: "Plan", adaptive: true)
         XCTAssertFalse(pinned.canAdvance(using: plan))
+        XCTAssertNil(team.approveRemaining(account: "alice", using: plan))
+        var approval: PlanTeamReview.Approval?
         let roles: [PlanTeamReview.Role] = [.chief, .specialist, .specialist, .audit, .coordinator]
         for (index, role) in roles.enumerated() {
             let last = index == roles.count - 1
@@ -88,6 +90,16 @@ final class PlanTeamReviewTests: XCTestCase {
                 XCTAssertThrowsError(try team.body(.step, account: "alice", plan: plan, correction: String(repeating:"a",count:601)))
             }
             team = try team.applying(result, operation: .step, correction: update)
+            if index == 0 {
+                approval = try XCTUnwrap(team.approveRemaining(account: "alice", using: plan))
+                XCTAssertNil(team.approveRemaining(account: "bob", using: plan))
+            }
+            let grant = try XCTUnwrap(approval)
+            XCTAssertEqual(grant.allows(team, account: "alice", using: plan), !last)
+            XCTAssertFalse(grant.allows(team, account: "bob", using: plan))
+            var uncertain = team
+            uncertain.markUnconfirmed()
+            XCTAssertFalse(grant.allows(uncertain, account: "alice", using: plan))
             XCTAssertEqual(team.corrections, index == 0 ? [] : ["Capacity changed"])
             XCTAssertEqual(team.completed, last)
             XCTAssertEqual(team.answers.last?.usedModel, "small")

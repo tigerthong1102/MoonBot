@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import test from "node:test";
+import { test } from "vitest";
 import { consumption } from "../../apps/ai-pilot/commercial/consumption.mjs";
 import { inferenceFixture, routeFixture } from "../../apps/ai-pilot/commercial/inference-fixture.mjs";
 import { brief, runTrial, simulate } from "./ken-operating-trial.mjs";
@@ -38,13 +38,13 @@ test("untrusted replies cannot change authority, revive a product or exceed capa
   assert.throws(() => run("SIM 1 1 1", "SIM 1 1 1"), /closed_product/);
   assert.throws(() => run("SIM 2 0 0"), /capacity/);
   assert.throws(() => run("SIM 1 1 1", "SIM 0 2 2"), /capacity/);
-  assert.throws(() => run("SIM 1 1 1", "SIM 1 2 0"), /closed_product/);
+  assert.throws(() => run("SIM 1 1 1", "SIM 0 1 2", "SIM 1 0 2"), /budget/);
   assert.throws(() => simulate([{ role: "chief", total: 5, question: "other", reply: "SIM 0 0 0" }]), /history_changed/);
 });
 
 test("rebuild the book from encrypted work after interruption, without another call for a settled step", async t => {
   const { s, ai, options, calls } = inferenceFixture(undefined, undefined, true);
-  t.after(() => s.db.close());
+  t.onTestFinished(() => s.db.close());
   const id = "vendor/analyst";
   const pricing = { prompt: "0.0000001", completion: "0.0000002" };
   options.rows = [{ id, canonical_slug: id, pricing, context_length: 32000, top_provider: { max_completion_tokens: 4096 },

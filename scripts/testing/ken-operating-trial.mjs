@@ -60,7 +60,7 @@ export function simulate(log) {
   const rounds = [], blocked = new Set();
   let stop;
   for (const [step, turn] of log.entries()) {
-    requireTrial(turn.role === ["chief", "specialist", "specialist", "audit", "coordinator"][step] &&
+    requireTrial(step < 5 && turn.role === ["chief", "specialist", "specialist", "audit", "coordinator"][step] &&
       turn.total === 5 && typeof turn.reply === "string" && turn.reply.trim(), "wrong_team");
     requireTrial(turn.question === (step ? rounds[step-1]?.report : brief), "history_changed");
     if (step >= market.length || stop) continue;
@@ -96,6 +96,8 @@ export function simulate(log) {
       [id, offer.gross, offer.refund, offer.cost, fee, baseline.net].join("/"));
     const report = "Sổ mô phỏng " + (step + 1) + " theo lô (mã/thu/hoàn/phục vụ/phí thử/đóng góp đối chứng): " +
       rows.join(", ") + ". Đã bỏ biên lai lặp. Khóa: " + ([...blocked].join(",") || "∅") +
+      ". Lũy kế thu/hoàn/phục vụ/phí/đối chứng/tăng thêm " +
+      [totals.gross, totals.refund, totals.cost, totals.spend, totals.control, totals.lift].join("/") +
       ". Ngân sách còn " + (budget - totals.spend) + ". " +
       (stop ? "Đã dừng: " + stop + ". Chỉ đối chiếu." : "Chọn đợt tiếp theo. Bắt đầu bằng dòng SIM.");
     requireTrial(Buffer.byteLength(report) <= 600, "feedback_too_long");

@@ -62,7 +62,11 @@ test("Ken delegates work, routes each assignment and audits the handoffs before 
   assert.equal(calls[0].body.max_tokens,3072);
   assert.match(calls.at(-1).body.messages.at(-1).content,/result-2/);
   const final = calls.at(-1).body.messages;
+  assert.match(calls[1].body.messages[0].content, /only verified brief facts/);
+  assert.match(calls.at(-2).body.messages[0].content, /unsupported by the original brief/);
   assert.match(final[0].content,/Team formation is complete/);
+  assert.match(final[0].content, /incremental contribution against doing nothing/);
+  assert.match(final[0].content, /verified cash/);
   assert.deepEqual(JSON.parse(final.at(-1).content).handoffs.map(row => row.model),["vendor/large","vendor/basic","vendor/large"]);
   await assert.rejects(run(replay),/work_changed/);
   assert.equal(calls.length,5);
@@ -188,4 +192,17 @@ test("specialist shortlist anticipates planning costs including separate reasoni
   ];
   assert.deepEqual(teamOptions(s,"a",200000).map(row=>row.id),["vendor/basic"]);
   assert.equal(chooseTeamModel(s,"a",200000,{body:{messages:[]},role:"chief"}).model,"vendor/large");
+});
+
+test("a long handoff can reserve a costly final specialist without losing the review buffer", async t => {
+  const {s} = await setup(t);
+  s.modelRates=()=>[{id:"vendor/large",prompt:8,completion:20}];
+  const body={text:"x".repeat(8669)};
+  const job={level:"analysis",model:"vendor/large"};
+  const input=Buffer.byteLength(JSON.stringify(body))+1200;
+  const remaining=136416;
+  const route=chooseTeamModel(s,"a",remaining,{body,job});
+  assert.equal(route.model,job.model);
+  assert.ok(route.output>=1536 && input*8+route.output*20<=remaining-24000);
+  assert.throws(()=>chooseTeamModel(s,"a",90000,{body,job}),/model_unavailable/);
 });

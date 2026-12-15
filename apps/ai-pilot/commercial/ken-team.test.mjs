@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import test from "node:test";
 import { consumption } from "./consumption.mjs";
 import { inferenceFixture, routeFixture } from "./inference-fixture.mjs";
-import { chooseTeamModel } from "./ken-team.mjs";
+import { chooseTeamModel, teamOptions } from "./ken-team.mjs";
 
 const roles = [
   {name:"Capacity",task:"Find the bottleneck",level:"analysis"},
@@ -132,4 +132,31 @@ test("leave room for a specialist answer while retaining the strongest affordabl
   const balance = input * 8 + 2048 * 40;
   assert.deepEqual(chooseTeamModel(s, "a", balance, {body:turn.body}), {model:id,output:2048});
   assert.throws(() => chooseTeamModel(s, "a", input * 8 + 1536 * 40 - 1, turn), /model_unavailable/);
+});
+
+test("protect the review budget before assigning an expensive reasoning model to a specialist", async t => {
+  const {s} = await setup(t);
+  s.modelRates = () => [
+    {id:"vendor/large", prompt:16, completion:40},
+    {id:"vendor/basic", prompt:2, completion:10},
+  ];
+  const options = teamOptions(s, "a", 200000);
+  assert.deepEqual(options.map(o=>o.id), ["vendor/basic"]);
+  const body = {messages:[]};
+  assert.equal(chooseTeamModel(s, "a", 200000, {body,role:"chief"}).model,"vendor/large");
+  const job = {level:"analysis",model:"vendor/large"};
+  assert.throws(()=>chooseTeamModel(s, "a", 100000, {body,job}),/model_unavailable/);
+  assert.equal(chooseTeamModel(s, "a", 100000, {body,role:"coordinator"}).model,"vendor/large");
+});
+
+test("preserve line breaks in a direct answer but reject controls and multiline labels", async t => {
+  const {run}=await setup(t);
+  const focus = "Hello!\r\n\nThank you.";
+  const answer = await run(start, JSON.stringify({focus,team:[]}));
+  assert.equal(answer.reply,focus);
+  assert.equal(answer.done,true);
+  for (const reply of [
+    JSON.stringify({focus:"Hidden\u0000",team:[]}),
+    proposal([{...roles[0],name:"First\nSecond"}]),
+  ]) assert.equal((await run({...start,task:randomUUID()},reply)).stopped,true);
 });

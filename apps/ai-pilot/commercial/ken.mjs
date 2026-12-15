@@ -7,8 +7,6 @@ const legacyLimit=10000;
 function planningOutput(caps,rate,budget) {
   const maximum=kenOutput(caps);
   if (!rate?.completion) return maximum;
-  // Retain the verified prompt ceiling. A modest reduction in output headroom may
-  // fit the preferred model without changing the amount authorized by the owner.
   const room=Math.floor((budget-15000*rate.prompt)/rate.completion);
   return room>=1536 ? Math.min(maximum,room) : maximum;
 }

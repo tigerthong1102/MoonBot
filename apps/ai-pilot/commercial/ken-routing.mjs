@@ -27,8 +27,6 @@ export function kenRecommendation(candidates, { budget, selected, decision = tru
     else if (task.status === "accepted") prior.set(task.model, 1);
   }
   const generation = created => Number.isSafeInteger(created) && created > 0 && created * 1000 <= now ? created : 0;
-  // Capability signals are a fallback, not measured intelligence. Extra formatting controls
-  // should not put a lightweight model in charge of a consequential decision.
   const strength = ({id, reasoning, maxOutput, structured, concise}) => {
     if (!decision) return Number(structured === true) + Number(concise === true);
     if (!reasoning) return 0;
@@ -43,7 +41,6 @@ export function kenRecommendation(candidates, { budget, selected, decision = tru
   const score = row => strength(row) * 2 + Number(prior.get(row.id) === 1);
   const best = Math.max(...choices.map(score));
   const peers = choices.filter(row => score(row) === best);
-  // Anchor to the latest peer so that tie breaking is independent of catalog order.
   const newest = Math.max(...peers.map(row => generation(row.created)));
   const comparable = peers.filter(row => !decision || newest - generation(row.created) <= 7 * 86400);
   const cost = row => row.estimate ?? row.limit;

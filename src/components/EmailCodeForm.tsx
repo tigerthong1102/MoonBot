@@ -72,11 +72,11 @@ export function EmailCodeForm({ sendCode, verifyCode, complete, inlineSignup = f
     }
   }
   if (deviceCode) return <div className="grid gap-3 text-sm">
-    <p>{t("mobileChat.deviceMatch")}</p>
+    <p>{t("native.accountChat.deviceMatch")}</p>
     <strong dir="ltr" className="font-mono">{deviceCode}</strong>
-    <button type="button" className="ui-button" disabled={busy} onClick={() => void device("open")}>{t("mobileChat.browserOpen")}</button>
+    <button type="button" className="ui-button" disabled={busy} onClick={() => void device("open")}>{t("native.accountChat.browserOpen")}</button>
     <button type="button" className={PRIMARY_WIDE} disabled={busy} onClick={() => void device("poll")}>{t("personalInbox.signIn")}</button>
-    {pending && <p role="status">{t("mobileChat.devicePending")}</p>}
+    {pending && <p role="status">{t("native.accountChat.devicePending")}</p>}
     {error && <p role="alert" className="text-danger">{t(error)}</p>}
     <button type="button" className={LINK} disabled={busy} onClick={() => { setDeviceCode(undefined); setError(null); }}>{t("cloudBuy.signIn.change")}</button>
   </div>;
@@ -92,9 +92,9 @@ export function EmailCodeForm({ sendCode, verifyCode, complete, inlineSignup = f
         type="email" name="email" dir="ltr" maxLength={254} autoComplete="email" required readOnly={busy}
         value={email} onChange={event => { setEmail(event.target.value); setError(null); }} />
     </>}
-    <button type="submit" disabled={busy || (sent && code.length !== 8)} data-primary={inlineSignup ? "" : undefined} className={inline ? "ui-button ui-button-primary ui-button-lg" : PRIMARY_WIDE}>{t(sent ? "personalInbox.signIn" : browser ? "mobileChat.deviceLogin" : inline ? "onboarding.meet.sendCode" : "personalInbox.sendCode")}</button>
+    <button type="submit" disabled={busy || (sent && code.length !== 8)} data-primary={inlineSignup ? "" : undefined} className={inline ? "ui-button ui-button-primary ui-button-lg" : PRIMARY_WIDE}>{t(sent ? "personalInbox.signIn" : browser ? "native.accountChat.deviceLogin" : inline ? "onboarding.meet.sendCode" : "personalInbox.sendCode")}</button>
     {browser && !sent && <button type="button" className={LINK + " col-span-full justify-self-start"} disabled={busy}
-      onClick={event => { if (event.currentTarget.form?.reportValidity()) void submit(false); }}>{t("mobileChat.legacyCode")}</button>}
+      onClick={event => { if (event.currentTarget.form?.reportValidity()) void submit(false); }}>{t("native.accountChat.legacyCode")}</button>}
     {error && <p role="alert" className="col-span-full text-sm text-danger">{t(error)}</p>}
     {sent && <div className="flex flex-wrap items-center justify-between gap-3">
       <button type="button" className={LINK} disabled={busy} onClick={() => { setSent(false); setError(null); setCode(""); }}>{t("cloudBuy.signIn.change")}</button>

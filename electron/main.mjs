@@ -90,7 +90,7 @@ import {
 } from "./desktop-companion-client.mjs";
 import { isKnownSkin, skinChrome } from "./skin-overlay.cjs";
 import { credentialResult, secureStoreAvailable, installCredentialStoreIpc, readSecureCredentials, writeSecureCredentials } from "./secure-credentials.mjs";
-import { createMobileAccountChatWindow } from "./mobile-account-chat-window.mjs";
+import { configuredAccountChat } from "./mobile-account-chat-window.mjs";
 import { createMobileDraftReceiver } from "./mobile-draft-receiver.mjs";
 import { createControlPlaneClient } from "./control-plane-client.mjs";
 import {
@@ -280,9 +280,8 @@ let serverProc = null;
 let serverReady = !app.isPackaged;
 let secureCredentials = {};
 let secureCredentialState = null;
-const accountChat = createMobileAccountChatWindow(process.env, () => void dialog.showMessageBox({ message: nativeT("native.dialog.connectFailed.title") }),
-  app.isPackaged ? require("../package.json").startupbotMobileOrigin : undefined,
-  app.isPackaged ? require("../package.json").startupbotAccountOrigin : process.env.STARTUPBOT_PILOT_ACCOUNT_ORIGIN);
+const accountChat = configuredAccountChat(process.env, () => void dialog.showMessageBox({ message: nativeT("native.dialog.connectFailed.title") }),
+  app.isPackaged ? require("../package.json") : undefined);
 let desktopDataDirLease = null;
 // The folder this process leases; environmentsState.activeId can name a remote server instead.
 let runningDataDir = null;

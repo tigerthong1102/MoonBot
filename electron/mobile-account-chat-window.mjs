@@ -18,12 +18,12 @@ function accountText(language) {
     language: intlTag(),
     maxMessageBytes: MAX_MESSAGE_BYTES,
     labels: {
-      accountSecurity: t("mobileChat.accountSecurity"),
-      deviceLogin: t("mobileChat.deviceLogin"),
-      deviceMatch: t("mobileChat.deviceMatch"),
-      devicePending: t("mobileChat.devicePending"),
-      browserOpen: t("mobileChat.browserOpen"),
-      legacyCode: t("mobileChat.legacyCode"),
+      accountSecurity: t("native.accountChat.accountSecurity"),
+      deviceLogin: t("native.accountChat.deviceLogin"),
+      deviceMatch: t("native.accountChat.deviceMatch"),
+      devicePending: t("native.accountChat.devicePending"),
+      browserOpen: t("native.accountChat.browserOpen"),
+      legacyCode: t("native.accountChat.legacyCode"),
       heading: t("native.accountChat.heading"),
       intro: t("native.accountChat.intro"),
       codeLabel: t("native.accountChat.codeLabel"),
@@ -65,6 +65,11 @@ function accountText(language) {
       emailLabel: t("native.accountChat.emailLabel"),
     },
   };
+}
+
+export function configuredAccountChat(environment, unavailable, metadata) {
+  const issuer = metadata ? metadata.startupbotAccountOrigin : environment.STARTUPBOT_PILOT_ACCOUNT_ORIGIN;
+  return createMobileAccountChatWindow(environment, unavailable, metadata?.startupbotMobileOrigin, issuer);
 }
 
 export function createMobileAccountChatWindow(environment, unavailable, packagedOrigin, issuer) {

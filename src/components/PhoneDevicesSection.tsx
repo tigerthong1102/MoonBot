@@ -52,6 +52,8 @@ export function deriveTailscalePairingStatus(
   if (state.tailscaleProblem === "not-installed") return { kind: "not-installed", title: t("remote.tailscale.notInstalled"), detail: "" };
   if (state.tailscaleProblem === "no-cli") return { kind: "signed-out", title: t("remote.tailscale.noCli"), detail: "" };
   if (state.tailscaleProblem === "not-running") return { kind: "signed-out", title: t("remote.tailscale.notRunning"), detail: "" };
+  if (state.tailscaleProblem === "connecting") return { kind: "signed-out", title: t("remote.tailscale.connecting"), detail: "" };
+  if (state.tailscaleProblem === "mac-approval") return { kind: "signed-out", title: t("remote.tailscale.macApproval"), detail: "" };
   if (state.tailscaleProblem === "needs-permission") return { kind: "signed-out", title: t("remote.tailscale.needsPermission", { app: productName() }), detail: "" };
   if (state.tailscaleProblem === "needs-approval") return { kind: "signed-out", title: t("remote.tailscale.needsApproval"), detail: "" };
   if (state.tailscaleProblem === "signed-out") return { kind: "signed-out", title: t("remote.tailscale.signIn"), detail: "" };
@@ -63,7 +65,7 @@ export function deriveTailscalePairingStatus(
   if (!route.name) return { kind: "magicdns", title: t("remote.tailscale.magicDns"), detail: t("remote.tailscale.magicDnsDetail") };
   const title = t("remote.tailscale.ready", { name: route.name });
   return state.enabled
-    ? { kind: "ready", title, detail: t("remote.tailscale.readyDetail") }
+    ? { kind: "ready", title, detail: t("remote.tailscale.hostAvailability") }
     : { kind: "waiting", title, detail: t("remote.tailscale.linkOff") };
 }
 

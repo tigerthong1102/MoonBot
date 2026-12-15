@@ -31,7 +31,7 @@ jobs:
       - name: Test native chat controls
         run: |
           export JAVA_HOME="$JAVA_HOME_17_X64"
-          ./gradlew :app:testDebugUnitTest --tests '*PdfTextTest' --tests '*TranscriptPresentationTest' --tests '*MobileRoutinesUnavailableTest' --tests '*ChatActionsTest' --tests '*AndroidThreadNavigationTest.standalone model sheet*' --tests '*AndroidThreadNavigationTest.narrow transfer chooser*' --tests '*MessageActionsTest' --tests '*AndroidThreadNavigationTest.native Today*' --tests '*AndroidThreadNavigationTest.accountUsage*'
+          ./gradlew :app:testDebugUnitTest --tests '*PdfTextTest' --tests '*TranscriptPresentationTest' --tests '*MobileRoutinesUnavailableTest' --tests '*ChatActionsTest' --tests '*AndroidThreadNavigationTest.standalone model sheet*' --tests '*AndroidThreadNavigationTest.narrow transfer chooser*' --tests '*MessageActionsTest' --tests '*AndroidThreadNavigationTest.native Today*' --tests '*AndroidThreadNavigationTest.accountUsage*' --tests '*AndroidThreadNavigationTest.managed schedule*'
       - name: Build the preview and test Vietnamese onboarding
         env:
           MOBILE_ORIGIN: ${{ vars.STARTUPBOT_MOBILE_PILOT_ORIGIN || 'https://mobile.example.invalid' }}
@@ -73,7 +73,7 @@ jobs:
           swift test --filter MobilePDFPageTests
           swift test --filter BotModelClientTests
           swift test --filter MobileTextDraftTests
-          swift test --filter testNativeToday
+          swift test --filter 'testNativeToday|testStandaloneScheduleCarriesOwnerConsentAndExactQuoteAndResolvesReceipt'
           swift test --filter ApprovalClientTests
           swift test --filter BotActivityContentTests
           swift test --filter testMobileReconnectReplaysOnlyTheCurrentTurnPrefix

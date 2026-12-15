@@ -66,6 +66,8 @@ it("remembers at once, learns only what the person said, forgets everywhere, and
     const asked = await turn(bot, "What are the 3 best AI meeting note-takers for a 10-person startup right now? Price and a one-line verdict each.", [],
       "For most 10-person teams, Fathom. Checked today on each vendor's site.");
     expect(asked.system).toContain(replyHabitsPrompt(true));
+    expect(asked.system).toContain("without a closing period");
+    expect(asked.system).toContain("exact formatting requests");
     expect(asked.system).toContain(REMEMBER_AND_FORGET);
     await expect.poll(() => captured(bot.id), { timeout: 20_000 }).toBeGreaterThan(0);
     await turn(bot, "Write a one-page launch plan for an open-source AI agent app, with a 7-day timeline.", [], "Goal: 1,000 stars in week one.");

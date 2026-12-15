@@ -1,6 +1,5 @@
 // Standalone chat smoke for Electron. Uses isolated accounts, a local gateway,
 // simulated HTTPS transport and a fixture provider. No external connections.
-// Use --device for simulated browser approval, --email for an email code or --sso for web login.
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -87,7 +86,7 @@ async function smoke() {
     };
     if (!nativeMode)
       app.once("browser-window-created", (_event, window) => {
-        // The web client only polls while visible. Keep this fixture in the foreground on headless runners.
+        // On macOS, Electron can report an occluded window as hidden even when isVisible() is true.
         if (process.argv.includes("--foreground")) window.webContents.setBackgroundThrottling(false);
         const partition = window.webContents.session;
         partition.protocol.handle("https", async (req) => {

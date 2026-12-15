@@ -51,6 +51,7 @@ import java.util.Calendar
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
@@ -280,6 +281,7 @@ class AndroidThreadNavigationTest {
         compose.onNodeWithText("Review schedule and cost").performScrollTo().performClick()
         compose.waitUntil(10000) { compose.onAllNodesWithText("Authorize schedule").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("external AI provider",substring=true).assertExists()
+        compose.onNodeWithText("charges continue after you sign out", substring = true).assertExists()
         compose.onNodeWithText("Maximum total: USD 0.0125").assertExists()
         compose.onNodeWithText("Authorization expires:",substring=true).assertExists()
         compose.onNodeWithText("Cancel").performClick()
@@ -290,7 +292,17 @@ class AndroidThreadNavigationTest {
         compose.waitUntil(10000) { requests.any {it.path=="/api/ai-routines/enable"} }
         val saved=org.json.JSONObject(requests.single {it.path=="/api/ai-routines/enable"}.body.readUtf8())
         assertEquals("alice",saved.getString("account"))
-        assertEquals("schedule-managed-ai",saved.getString("consent"))
+        val quotes = requests.filter { it.path == "/api/ai-routines/quote" }
+        assertTrue(quotes.isNotEmpty())
+        quotes.forEach {
+            val input = org.json.JSONObject(it.body.clone().readUtf8())
+            assertEquals("alice", input.getString("account"))
+            assertEquals(true, input.get("afterLogout"))
+            assertFalse(input.has("consent"))
+        }
+        assertEquals("schedule-managed-ai-account",saved.getString("consent"))
+        assertEquals(12500, saved.getInt("perRunMicros"))
+        assertEquals(12500, saved.getInt("totalMicros"))
         assertEquals("grant-quote",saved.getString("quoteId"))
         assertEquals(90000,saved.getInt("expires"))
     }

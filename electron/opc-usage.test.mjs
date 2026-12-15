@@ -15,6 +15,9 @@ it("keeps the task and source while dropping duplicate goal text and fetch metad
 
 it("bounds structured answers and keeps capacity for narrative fields",()=>{
   expect(outputBudget(["risks"],{risks:{enum:["cost","fit"]}})).toBe(84);
+  const form="label: ___\n".repeat(35);
+  expect(outputBudget(["work","assumption"],{work:{minLength:form.length}})).toBeGreaterThan(form.length);
+  expect(outputBudget(["work"],{work:{enum:["a",form.repeat(4)]}})).toBe(768);
   expect(outputBudget(["answer"])).toBeLessThan(outputBudget(["decision","risks","next"]));
   expect(outputBudget(["question","strategy"])).toBeGreaterThan(200);
   expect(outputBudget(Array(8).fill("long"))).toBe(768);

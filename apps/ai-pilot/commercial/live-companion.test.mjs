@@ -135,3 +135,52 @@ test("native sign-in, hydration, plan work and logout share the paid account wit
   await request("/api/account-usage", token, undefined, 401);
   await close();
 });
+
+test("commercial companion exchanges browser approval only through the configured issuer", async t => {
+  const email = "phone@example.test", code = "ABCDEF1234", secret = "a".repeat(64);
+  const user = { id: "phone", email, emailVerified: true };
+  const signed = randomUUID(), retries = [];
+  const http = async (raw, init) => {
+    const url = new URL(raw);
+    assert.equal(url.origin, accounts);
+    if (url.pathname === "/v1/device/start") {
+      assert.deepEqual(JSON.parse(init.body), { email });
+      return Response.json({ code, secret });
+    }
+    if (url.pathname === "/v1/device/poll") {
+      assert.deepEqual(JSON.parse(init.body), { code, secret });
+      retries.push(new Headers(init.headers).get("idempotency-key"));
+      if (retries.length === 1) return Response.json({ pending: true }, { status: 202 });
+      return Response.json({ user }, { headers: { "set-auth-token": signed } });
+    }
+    assert.equal(url.pathname, "/v1/me");
+    assert.equal(new Headers(init.headers).get("authorization"), "Bearer " + signed);
+    return Response.json({ user });
+  };
+  const { s, ai } = inferenceFixture();
+  const phone = await companionServer({ accountOrigin: accounts, mobileOrigin }, consumption(s, ai, ["phone"]), http);
+  const close = await listenLive([{ server: phone.server, port: 0 }]);
+  t.after(async () => { await close(); phone.dispose(); s.db.close(); });
+  const device = async (action, payload, status = 200) => {
+    const res = await fetch(address(phone.server) + "/mobile/device/" + action, {
+      method: "POST", headers: { "content-type": "application/json", origin: mobileOrigin, "x-startupbot-client": "companion" },
+      body: JSON.stringify({ client: "companion", ...payload }),
+    });
+    assert.equal(res.status, status, action);
+    assert.equal(res.headers.has("set-cookie"), false);
+    assert.equal(res.headers.has("set-auth-token"), false);
+    return res.json();
+  };
+  await device("start", { email, client: "desktop-account" }, 400);
+  await device("approve", { code }, 404);
+  assert.deepEqual(await device("issuer", {}), { issuer: accounts });
+  assert.deepEqual(await device("start", { email }), { issuer: accounts, code, secret, desktopHandoff: false });
+  assert.deepEqual(await device("poll", { email, code, secret }, 202), { pending: true });
+  const result = await device("poll", { email, code, secret });
+  assert.ok(result.token && result.token !== signed);
+  assert.equal(result.environment.environmentId, "startupbot-mobile:" + mobileOrigin);
+  const retry = await device("poll", { email, code, secret });
+  assert.equal(retry.token, result.token);
+  assert.equal(retries.length, 3);
+  assert.ok(retries[0] && retries.every(key => key === retries[0]));
+});

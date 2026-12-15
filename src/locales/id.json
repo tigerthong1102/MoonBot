@@ -1,4 +1,11 @@
 {
+  "native.accountChat.legacyCode": "Kode email hanya untuk akun tanpa kata sandi",
+  "native.accountChat.deviceLogin": "Daftar atau masuk",
+  "native.accountChat.browserOpen": "Buka di browser",
+  "native.accountChat.deviceMatch": "Masukkan kode ini di browser, lalu kembali ke sini untuk masuk.",
+  "native.accountChat.deviceExpired": "Kode perangkat ini sudah tidak berlaku. Mulai lagi proses masuk.",
+  "native.accountChat.devicePending": "Menunggu persetujuan di browser.",
+  "native.accountChat.accountSecurity": "Keamanan akun",
   "kenGoal.skillExcerpt": "Ringkasan panduan dan sidik jari file",
   "kenGoal.skillCaution": "Hindari penggunaan komersial sebelum memverifikasi lisensi. Pertimbangkan uji coba pribadi hanya setelah meninjau sumbernya. Instalasi menyimpan ringkasan untuk tugas serupa di sini.",
   "kenGoal.keyword": "Topik publik, 3–48 karakter",

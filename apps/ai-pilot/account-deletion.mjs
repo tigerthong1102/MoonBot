@@ -53,8 +53,8 @@ export function accountDeletion(ledger,accounts) {
   }
   async function start(user,session,authorize) {
     eligible(user.id);
-    await accounts.requestOTP(user.email);
     const token=randomBytes(32).toString("base64url");
+    await accounts.requestDeletionCode(session.token,proof(token));
     ledger.tx(()=>{
       authorize();
       eligible(user.id);
@@ -84,21 +84,15 @@ export function accountDeletion(ledger,accounts) {
   async function confirm(user,session,body,authorize) {
     if (body.confirm!==confirmation) throw new Fault(400,"invalid_confirmation");
     requireChallenge(user,session,body.receipt);
-    const fresh=await accounts.verifyOTP(user.email,body.otp);
-    try {
-      const verified=await accounts.me(fresh.accountToken,{requireVerifiedEmail:true});
-      const original=await accounts.me(session.token,{requireVerifiedEmail:true});
-      if ([verified,original,fresh.user].some(x=>x.id!==user.id || x.email!==user.email))
-        throw new Fault(409,"account_changed");
-      return ledger.tx(()=>{
-        authorize();
-        requireChallenge(user,session,body.receipt);
-        return retire(user.id,body.receipt);
-      });
-    } finally {
-      // Issuer-wide revocation is still a separate pending task even if the temporary sign-in ends.
-      await accounts.signOut(fresh.accountToken).catch(()=>{});
-    }
+    const verified=await accounts.verifyDeletionCode(session.token,proof(body.receipt),body.otp);
+    const original=await accounts.me(session.token,{requireVerifiedEmail:true});
+    if ([verified,original].some(x=>x.id!==user.id || x.email!==user.email))
+      throw new Fault(409,"account_changed");
+    return ledger.tx(()=>{
+      authorize();
+      requireChallenge(user,session,body.receipt);
+      return retire(user.id,body.receipt);
+    });
   }
   return {start,confirm,receipt};
 }

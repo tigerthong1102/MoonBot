@@ -510,6 +510,13 @@
     <string name="usage_close">Закрити</string>
     <string name="usage_prior">Раніше відкриті резервації в OpenRouter все ще тривають (до сьогодні, UTC)</string>
     <string name="usage_missing">Недоступні дані</string>
+    <string name="mobile_legacy_code">Код поштою лише для облікових записів без пароля</string>
+    <string name="mobile_device_login">Реєстрація або вхід</string>
+    <string name="mobile_device_open">Відкрити в браузері</string>
+    <string name="mobile_device_match">Введіть цей код у браузері й поверніться сюди, щоб увійти.</string>
+    <string name="mobile_device_expired">Цей код пристрою більше не дійсний. Почніть вхід спочатку.</string>
+    <string name="mobile_device_pending">Очікування підтвердження в браузері.</string>
+    <string name="mobile_account_security">Безпека облікового запису</string>
     <string name="mobile_standalone_chat">Чат без комп’ютера</string>
     <string name="mobile_browser_unavailable">Завантажити браузер для відкриття чату.</string>
     <string name="mobile_otp">Код із листа</string>

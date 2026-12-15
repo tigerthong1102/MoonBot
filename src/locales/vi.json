@@ -1,4 +1,11 @@
 {
+  "native.accountChat.legacyCode": "Mã email chỉ dành cho tài khoản chưa có mật khẩu",
+  "native.accountChat.deviceLogin": "Đăng ký hoặc đăng nhập",
+  "native.accountChat.browserOpen": "Mở trong trình duyệt",
+  "native.accountChat.deviceMatch": "Nhập mã này trong trình duyệt rồi quay lại đây để đăng nhập.",
+  "native.accountChat.deviceExpired": "Mã thiết bị này không còn hiệu lực. Hãy đăng nhập lại từ đầu.",
+  "native.accountChat.devicePending": "Đang chờ bạn phê duyệt trong trình duyệt.",
+  "native.accountChat.accountSecurity": "Bảo mật tài khoản",
   "kenGoal.lead.start": "Giao Ken điều hành thử",
   "kenGoal.lead.scope": "Dùng model đã chọn trên máy, tối đa ba lượt ngay và ba lượt nữa nếu kết quả bạn báo chưa đạt mục tiêu. Ken dùng mục tiêu, sản phẩm, nhóm khách, giai đoạn, ưu tiên, trở ngại và hạn chót. Chỉ soạn nháp nội bộ. Không gửi, đăng hay chi tiền.",
   "kenGoal.lead.opportunity": "Cơ hội cần kiểm chứng",

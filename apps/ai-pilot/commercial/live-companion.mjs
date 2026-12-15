@@ -6,13 +6,14 @@ import { requireState as check } from "./periods.mjs";
 
 const identityRequests = new Set([
   "GET /v1/me", "POST /api/auth/email-otp/send-verification-otp", "POST /api/auth/sign-in/email-otp",
-  "POST /api/auth/sign-out",
+  "POST /api/auth/sign-out", "POST /v1/device/start", "POST /v1/device/poll",
 ]);
 const read = new Set([
   "/.well-known/openmausbot/environment", "/api/bots", "/api/instances", "/api/events",
   "/api/mobile-history", "/api/account-usage",
 ]);
 const write = new Set([
+  "/mobile/device/issuer", "/mobile/device/start", "/mobile/device/poll",
   "/mobile/code", "/mobile/login", "/api/auth/logout", "/api/commercial-draft", "/api/commercial-work",
 ]);
 

@@ -1,4 +1,11 @@
 {
+  "native.accountChat.legacyCode": "Код поштою лише для облікових записів без пароля",
+  "native.accountChat.deviceLogin": "Реєстрація або вхід",
+  "native.accountChat.browserOpen": "Відкрити в браузері",
+  "native.accountChat.deviceMatch": "Введіть цей код у браузері й поверніться сюди, щоб увійти.",
+  "native.accountChat.deviceExpired": "Цей код пристрою більше не дійсний. Почніть вхід спочатку.",
+  "native.accountChat.devicePending": "Очікування підтвердження в браузері.",
+  "native.accountChat.accountSecurity": "Безпека облікового запису",
   "kenGoal.skillExcerpt": "Огляд рекомендацій та відбиток файлу",
   "kenGoal.skillCaution": "Уникайте комерційного використання, доки не перевірите ліцензію. Розглядайте приватний тестовий запуск лише після перегляду джерела. Встановлення зберігає витяг для подібних завдань тут.",
   "kenGoal.keyword": "Публічна тема, 3–48 символів",

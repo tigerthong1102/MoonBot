@@ -63,6 +63,9 @@ export function AccountPage() {
               void personal.open().catch(() => dispatch({ type: "error", message: t("settings.account.connectionFailed") }));
             }}>{t("settings.account.emailAccess")}</button>}
       </SettingRow>
+        {summary.email && personal.browser && <SettingsLinkRow title={t("native.accountChat.accountSecurity")} external onClick={() => {
+          void personal.browser?.open().catch(() => dispatch({ type: "error", message: t("settings.account.connectionFailed") }));
+        }} />}
         {summary.usernameRequired && <SettingsLinkRow title={t("personalInbox.twinUsernameChoose")} onClick={() => {
           void window.ogb?.openPersonalInbox?.().catch(() => dispatch({ type: "error", message: t("settings.account.connectionFailed") }));
         }} />}

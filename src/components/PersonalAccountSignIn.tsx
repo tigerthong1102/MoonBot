@@ -17,7 +17,7 @@ function EmailForm({ account, close, complete }: { account: Account; close(): vo
       <button type="button" className={CLOSE + " absolute end-3 top-3"} aria-label={t("common.close")} onClick={close}><X size={16} /></button>
       <div className={SCREEN}>
         <h2 className="pe-8 text-[17px] font-medium" id="personal-account-title">{t("personalInbox.signInTitle")}</h2>
-        <EmailCodeForm sendCode={account.sendCode} verifyCode={account.verify} complete={complete} />
+        <EmailCodeForm browser={account.browser} sendCode={account.sendCode} verifyCode={account.verify} complete={complete} />
       </div>
     </div>
   </div></Layer>;

@@ -5,6 +5,7 @@ public struct MobileAuthError: LocalizedError, Sendable {
     public let reason: MobileAuthFailure
 
     public var errorDescription: String? { reason.rawValue }
+    public var invalidatesDeviceApproval: Bool { status == 401 || status == 410 }
 }
 
 public enum MobileAuthFailure: String, Sendable {

@@ -43,6 +43,7 @@ export default defineConfig({
           TUNNEL_MIN_APP_VERSION: "",
           TUNNEL_REASON_MIN_VERSION: "",
           TEST_INBOX_MIGRATIONS: await readD1Migrations(`${root}inbox/migrations`),
+          TEST_STANDALONE_MIGRATIONS: await readD1Migrations(`${root}../startupbot-accounts/migrations`),
           TEST_MIGRATIONS: await readD1Migrations(`${root}migrations`),
         },
         // An empty database for migration tests that need data written by an

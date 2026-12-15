@@ -1,4 +1,11 @@
 {
+  "native.accountChat.legacyCode": "کد ایمیل فقط برای حساب‌های بدون گذرواژه است",
+  "native.accountChat.deviceLogin": "ثبت‌نام یا ورود",
+  "native.accountChat.browserOpen": "باز کردن در مرورگر",
+  "native.accountChat.deviceMatch": "این کد را در مرورگر وارد کنید، سپس برای ورود به اینجا برگردید.",
+  "native.accountChat.deviceExpired": "این کد دستگاه دیگر معتبر نیست. فرایند ورود را از نو شروع کنید.",
+  "native.accountChat.devicePending": "در انتظار تأیید در مرورگر.",
+  "native.accountChat.accountSecurity": "امنیت حساب",
   "kenGoal.skillExcerpt": "مرور راهنما و اثر انگشت فایل",
   "kenGoal.skillCaution": "از استفاده تجاری تا زمان تأیید مجوز خودداری کنید. تنها پس از بررسی منبع، یک آزمایش خصوصی در نظر بگیرید. نصب، این بخش را برای وظایف مشابه در اینجا ذخیره می‌کند.",
   "kenGoal.keyword": "موضوع عمومی، 3 تا 48 کاراکتر",

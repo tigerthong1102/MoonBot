@@ -1,4 +1,11 @@
 {
+  "native.accountChat.legacyCode": "Code par e-mail réservé aux comptes sans mot de passe",
+  "native.accountChat.deviceLogin": "Créer un compte ou se connecter",
+  "native.accountChat.browserOpen": "Ouvrir dans le navigateur",
+  "native.accountChat.deviceMatch": "Saisissez ce code dans le navigateur puis revenez ici pour vous connecter.",
+  "native.accountChat.deviceExpired": "Ce code d’appareil n’est plus valide. Recommencez la connexion.",
+  "native.accountChat.devicePending": "En attente de confirmation dans le navigateur.",
+  "native.accountChat.accountSecurity": "Sécurité du compte",
   "kenGoal.skillExcerpt": "Aperçu des directives et empreinte du fichier",
   "kenGoal.skillCaution": "Évitez l'usage commercial tant que vous n'aurez pas vérifié la licence. Envisagez uniquement une tentative privée après avoir examiné le code source. L'installation conserve l'extrait pour des tâches similaires ici.",
   "kenGoal.keyword": "Sujet public, 3–48 caractères",

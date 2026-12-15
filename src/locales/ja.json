@@ -1,4 +1,11 @@
 {
+  "native.accountChat.legacyCode": "メールコードはパスワード未設定のアカウント専用です",
+  "native.accountChat.deviceLogin": "新規登録またはサインイン",
+  "native.accountChat.browserOpen": "ブラウザで開く",
+  "native.accountChat.deviceMatch": "このコードをブラウザに入力し、ここに戻ってサインインしてください。",
+  "native.accountChat.deviceExpired": "このデバイスコードは無効です。サインインを最初からやり直してください。",
+  "native.accountChat.devicePending": "ブラウザでの承認を待っています。",
+  "native.accountChat.accountSecurity": "アカウントのセキュリティ",
   "kenGoal.skillExcerpt": "ガイダンスとファイルのフィンガープリントを確認する",
   "kenGoal.skillCaution": "ライセンスを確認するまでは商用利用を控えてください。出典を確認したうえで、非公開の環境で試すことを検討してください。インストールすると、この会社の類似タスク用に抜粋が保存されます。",
   "kenGoal.keyword": "公開トピック、3〜48 文字",

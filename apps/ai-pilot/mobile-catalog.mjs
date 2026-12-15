@@ -3,6 +3,13 @@ import { catalogLanguage, catalogTranslator } from "../../cloudflare/control-pla
 import languageNames from "../../shared/app-language-names.json" with { type: "json" };
 
 const sharedKeys = {
+  accountSecurity: "native.accountChat.accountSecurity",
+  deviceLogin: "native.accountChat.deviceLogin",
+  deviceMatch: "native.accountChat.deviceMatch",
+  devicePending: "native.accountChat.devicePending",
+  deviceExpired: "native.accountChat.deviceExpired",
+  browserOpen: "native.accountChat.browserOpen",
+  legacyCode: "native.accountChat.legacyCode",
   chooseModel: "model.choose",
   findModel: "model.search",
   refreshModels: "model.refreshTitle",

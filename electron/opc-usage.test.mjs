@@ -55,7 +55,7 @@ it("keeps a separate operations call only when the film brief needs it",async()=
 it("holds copy, channel and timing fixed for an audience test",async()=>{
   const {audienceTest}=await import("./opc-usage.mjs");
   const previous={deliverable:"Approved copy",next:"Email after approval"};
-  const answer=await audienceTest(async()=>({split:"role",deliverable:"New copy"}),previous,"Studios",false,[]);
+  const answer=await audienceTest(async()=>({split:"role",deliverable:"New copy"}),previous,"Studios","en",[]);
   expect(answer).toMatchObject({...previous,warnings:[]});
   expect(answer.basis).toContain("budget owners");
 });
@@ -65,8 +65,8 @@ it("keeps each follow-up question short and relevant to the chosen source of inc
   for (const business of ["commission","sponsorship","licensing"]) {
     const keys=buyerQuestionsFor(business).enum;
     expect(keys).toEqual(["budget","exposure",business]);
-    for (const key of keys) for (const vi of [true,false]) {
-      const text=buyerQuestion(key,vi);
+    for (const key of keys) for (const locale of ["vi","en"]) {
+      const text=buyerQuestion(key,locale);
       expect(text.split(" ").length).toBeLessThanOrEqual(28);
       expect(text.match(/\?/g)).toHaveLength(1);
     }
@@ -75,13 +75,31 @@ it("keeps each follow-up question short and relevant to the chosen source of inc
 
 it("recognizes only approved audience descriptions from older drafts in either language",async()=>{
   const {campaignForTest,audienceTest,pitchTest}=await import("./opc-usage.mjs");
-  for(const vi of [true,false]) {
+  for(const locale of ["vi","en"]) {
     const before={deliverable:"Title\nOriginal",next:"After approval"};
-    const {basis}=await audienceTest(async()=>({split:"history"}),before,"Studios",vi,[]);
+    const {basis}=await audienceTest(async()=>({split:"history"}),before,"Studios",locale,[]);
     const previous=campaignForTest({...before,basis});
     expect(previous.split).toBe("history");
-    const pitch=await pitchTest(async()=>({invitation:"0"}),previous,"Studios",vi,[],undefined,"commission");
+    const pitch=await pitchTest(async()=>({invitation:"0"}),previous,"Studios",locale,[],undefined,"commission");
     expect(pitch.basis).toContain(basis);
     expect(campaignForTest({...before,basis:basis+" extra",split:"unknown"}).split).toBeUndefined();
+  }
+});
+
+it("excludes the prior audience split and flags a repeated answer even if the model ignores its choices",async()=>{
+  const {audienceTest,campaignForTest}=await import("./opc-usage.mjs");
+  const before={deliverable:"Approved copy",next:"Email after approval"};
+  for (const split of ["role","market","history"]) {
+    const previous=campaignForTest(await audienceTest(async()=>({split}),before,"Studios","vi",[]));
+    const choices=["role","market","history"].filter(key=>key!==split);
+    const repeat=await audienceTest(async(_role,_brief,data,_keys,_deps,schema)=>{
+      expect(data.previousSplit).toBe(split);
+      expect(schema.split.enum).toEqual(choices);
+      return {split};
+    },previous,"Studios","vi",[]);
+    expect(repeat).toMatchObject({...before,basis:"",warnings:["unverified_reference"]});
+    expect(repeat.split).toBeUndefined();
+    const changed=await audienceTest(async()=>({split:choices[0]}),previous,"Studios","vi",[]);
+    expect(changed).toMatchObject({...before,split:choices[0],warnings:[]});
   }
 });

@@ -113,7 +113,7 @@ export function localObjectives(http,execute) {
       const meeting=action==="kenMeet";
       if (meeting) {
         objective=openTurn(objective,body);
-        const answer=buyerStep(objective,record.profile.locale==="vi");
+        const answer=buyerStep(objective,record.profile.locale);
         if (answer) {
           objective.room.at(-1).reused=true;
           return save(finishTurn({...objective,limit:objective.limit-1},"answered",answer));
@@ -147,7 +147,7 @@ export function localObjectives(http,execute) {
             baseline=film?.film;
             if (baseline && reuse && campaignBaseline) heldFilm={task:film.task,objective:last.id};
           }
-          objective={id:randomUUID(),goal,roles:[],model,locality:localBrief(record.location,record.profile.locale==="vi"),source:record.profile.updatedAt,createdAt:Date.now(),
+          objective={id:randomUUID(),goal,roles:[],model,locality:localBrief(record.location,record.profile.locale),source:record.profile.updatedAt,createdAt:Date.now(),
             autoTeam:true,outcome,priorVariable,baseline,reuse,campaignBaseline,heldFilm,replaces:body.followUp,status:"planning",calls:[],limit:reuse?1:2,answers:[],providerCostMicros:0};
         } else {
           check(!objective && plain(goal,400) && Array.isArray(roles) && roles.length>0 && roles.length<=5 &&
@@ -238,17 +238,13 @@ export function localObjectives(http,execute) {
           {goal,product,audience,stage,roles,locality:objective.locality,found:objective.found,outcome:objective.outcome,scope:assignments.map(role=>({role,task:assignmentFor(role)}))},[change?"variable":"strategy","questions",...assignments],undefined,change?{variable:change,questions}:undefined);
         if (questions) {
           check(questions.enum.includes(plan.questions),"opc_local_failed");
-          plan.questions=buyerQuestion(plan.questions,record.profile.locale==="vi");
+          plan.questions=buyerQuestion(plan.questions,record.profile.locale);
         }
-        if (objective.heldFilm) plan.film=record.profile.locale==="vi"?
-          "Giữ nguyên phim đã duyệt để thử nhu cầu. Không gọi lại model sản xuất.":
-          "Keep the approved film unchanged for the demand test. No production model call.";
-        if (change) objective={...objective,variable:adjust(plan,objective.outcome,objective.priorVariable,record.profile.locale==="vi")};
-        if (objective.heldFilm) plan.marketing=record.profile.locale==="vi"?
-          (objective.variable==="pitch"?"Chỉ đổi câu mời báo giá. Giữ kênh và thời điểm.":"Giữ nguyên bài, kênh và thời điểm. Chỉ đổi nhóm người mua."):
-          (objective.variable==="pitch"?"Change only the quote invitation. Keep channel and timing.":"Keep copy, channel and timing. Change only the buyer group.");
-        const constrained=[];
         const t=specialistText(record.profile.locale);
+        if (objective.heldFilm) plan.film=t("kenGoal.experiment.unchanged");
+        if (change) objective={...objective,variable:adjust(plan,objective.outcome,objective.priorVariable,record.profile.locale)};
+        if (objective.heldFilm) plan.marketing=t(objective.variable==="pitch"?"kenGoal.experiment.pitchOnly":"kenGoal.experiment.groupOnly");
+        const constrained=[];
         if (policy) plan.research=t("kenGoal.policy");
         for (const key of Object.keys(plan)) {
           if (key==="finance") continue;
@@ -331,7 +327,7 @@ export function localObjectives(http,execute) {
           }
           const short=key==="marketing"?objective.answers.find(a=>a.key==="film"):undefined;
           if (key==="marketing" && (objective.variable==="audience" || (objective.heldFilm && objective.variable==="pitch")) && objective.campaignBaseline) {
-            const test=await (objective.variable==="pitch"?pitchTest:audienceTest)(ask,objective.campaignBaseline,fields.audience,fields.locale==="vi",
+            const test=await (objective.variable==="pitch"?pitchTest:audienceTest)(ask,objective.campaignBaseline,fields.audience,fields.locale,
               [reference?.task,short?.task].filter(Boolean),correction?.feedback,short?.film.business);
             if (short?.warnings.length) test.warnings.push("stale_film");
             const result={...test,key,source,evidence,task:objective.calls.at(-1).id};
@@ -368,17 +364,15 @@ export function localObjectives(http,execute) {
           }
           if (Object.values(answer).some(calendarDate)) warnings.push("calendar_date");
           if (key==="research" && policy && evidence) {
-            answer.deliverable=fields.locale==="vi"?
-              "YouTube yêu cầu nội dung nguyên bản. Nếu dùng tư liệu của người khác, cần biến đổi đáng kể.":
-              "YouTube calls for original work and substantial changes to any borrowed material.";
-            answer.basis=fields.locale==="vi"?"Trích đoạn này chưa chứng minh kênh được phép kiếm tiền.":"This excerpt does not establish channel eligibility.";
+            const text=specialistText(fields.locale);
+            answer.deliverable=text("kenGoal.experiment.original");
+            answer.basis=text("kenGoal.experiment.eligibility");
           }
           if (key==="operations") operationsReview(fields,answer,warnings);
           if (campaign) {
             if (!linked) answer.basis=fields.product;
             if (policy) {
-              answer.basis=fields.locale==="vi"?"YouTube · Cần rà soát quyền sử dụng và tính nguyên bản trước khi đăng. Chưa có xác nhận kiếm tiền.":
-                "YouTube · Check rights and originality before publishing. Monetization is unconfirmed.";
+              answer.basis=specialistText(fields.locale)("kenGoal.experiment.rights");
               if (/độc (?:quyền|bản|nhất)|đủ điều kiện|đáp ứng|tuân thủ|exclusive|unique|one.of.a.kind|eligible|compli(?:ant|es)/iu.test(answer.deliverable))
                 warnings.push("unverified_reference");
             }

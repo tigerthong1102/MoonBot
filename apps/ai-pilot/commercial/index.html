@@ -72,15 +72,13 @@
             >
             <label><span data-en="Model">Mô hình</span><select name="model" required></select></label>
             <label
-              ><span data-en="Spending limit for this task (USD)">Chi tối đa cho việc này (USD)</span><input
+              ><span data-en="Task spending limit (USD, optional)">Trần chi cho việc này (USD, tùy chọn)</span><input
                 name="budget"
                 type="number"
                 min="0.001"
-                max="0.2"
                 step="0.001"
-                value="0.05"
-                required
-            /></label>
+                inputmode="decimal"
+            /><small data-en="Leave blank to use your remaining plan allowance.">Để trống để dùng trong hạn mức còn lại của gói.</small></label>
             <div id="workSheet" hidden>
               <p id="analysisHint" hidden><span data-en="First, send only the question so AI can choose an analysis. This device computes changes or the largest differences. Review the numbers before deciding whether to send them for a report. Each request uses your allowance. Continue here on this device.">Lượt đầu chỉ gửi câu hỏi để AI chọn cách phân tích. Máy sẽ tính phần tăng giảm hoặc các mức lệch lớn nhất. Xem số liệu rồi quyết định có gửi để AI viết báo cáo. Mỗi lượt đều tính vào gói. Việc này chỉ tiếp tục ở đây.</span></p>
               <p id="singleHint"><span data-en="Choose a column or paste numbers below. Only the numbers you preview go to AI.">Chọn một cột hoặc dán số bên dưới. Chỉ các số xem trước được gửi cho AI.</span></p>
@@ -107,7 +105,7 @@
             <label><span data-en="Message to AI">Nội dung gửi cho AI</span><textarea name="text" rows="4" required maxlength="6000"></textarea></label>
             <div id="parallelOption" hidden>
               <label class="workRemember"><input type="checkbox" name="parallel"/> <span data-en="Run five roles at once">Chạy đồng thời 5 vai trò</span></label>
-              <p><span data-en="Requires a task budget of at least USD 0.10. Submitted requests may still incur charges if you stop. Progress cannot be resumed on another device.">Cần ngân sách tác vụ từ 0,10 USD. Các lượt đã gửi vẫn có thể tính phí nếu bạn dừng. Chế độ này không lưu tiến độ để đổi thiết bị.</span></p>
+              <p><span data-en="If you set a limit for five roles, choose at least USD 0.10. Submitted requests may still incur charges if you stop. Progress cannot be resumed on another device.">Nếu đặt trần cho 5 vai trò, hãy chọn từ 0,10 USD. Các lượt đã gửi vẫn có thể tính phí nếu bạn dừng. Chế độ này không lưu tiến độ để đổi thiết bị.</span></p>
             </div>
             <label class="workRemember"><input type="checkbox" name="saveProgress"/> <span data-en="Save encrypted input and results on the server to continue on another device for up to 24 hours within this period.">Lưu nội dung và kết quả đã mã hóa trên máy chủ để tiếp tục trên thiết bị khác, tối đa 24 giờ trong kỳ này.</span></label>
             <p id="workStatus" role="status"></p>

@@ -81,6 +81,7 @@ it("resumes web work on a phone and returns to web without a second charge for r
     form.dispatchEvent(new Event("submit", { cancelable: true }));
     await vi.waitFor(() => expect(el("workLog").textContent).toContain("test task"));
     expect(jobs[0].saveProgress).toBe(true);
+    expect(jobs[0].budget).toBeNull();
     panel();
     expect(el("workLog").textContent).toBe("");
     phone();
@@ -256,7 +257,8 @@ it("parallel mode requires an explicit selection and waits for five reviews befo
   expect(form.elements.parallel.checked).toBe(false);
   form.elements.parallel.click();
   expect(form.elements.saveProgress.disabled).toBe(true);
-  expect(form.elements.budget.value).toBe("0.05");
+  expect(form.elements.budget.value).toBe("");
+  expect(form.elements.budget.required).toBe(false);
   expect(form.elements.budget.min).toBe("0.1");
   form.elements.budget.value = "0.1";
   form.elements.text.value = "Review the launch";
@@ -267,6 +269,7 @@ it("parallel mode requires an explicit selection and waits for five reviews befo
   form.dispatchEvent(new Event("submit", { cancelable: true }));
   await vi.waitFor(() => expect(el("workLog").textContent).toContain("Final report"));
   expect(calls.map((r) => r.step)).toEqual([0, 5]);
+  expect(calls.map(r => r.budget)).toEqual([100000, 100000]);
   expect(calls[0].parallel).toBe(true);
   expect(calls[1].continuation).toBe("next");
   expect(el("workLog").textContent).toContain("Review operations");

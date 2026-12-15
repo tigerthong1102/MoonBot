@@ -15,7 +15,7 @@ export async function parallelReviews(s, options) {
   };
   const grant = current();
   const ceiling = (count + 1) * 16536;
-  check(budget >= ceiling, "task_budget");
+  check(budget === 0 || budget >= ceiling, "task_budget");
   check(!grant.pending, "pending_reconciliation");
   check(spendable(s, grant, [model]) >= ceiling, "allowance_exhausted");
   check(prompts.length === count, "invalid_work");
@@ -57,7 +57,7 @@ export async function parallelReviews(s, options) {
               (amount) => {
                 valid();
                 const { cost, pending } = usage(owner, task);
-                check(cost + pending + amount <= budget, "task_budget");
+                check(budget === 0 || cost + pending + amount <= budget, "task_budget");
                 s.run("INSERT INTO ai_steps VALUES(?,?,?,?,?)", owner, task, index, id, role);
               },
             );

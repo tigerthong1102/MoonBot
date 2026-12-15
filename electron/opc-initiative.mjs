@@ -109,10 +109,15 @@ function unsupportedAttribution(value,sources) {
   const normalize=s=>s.normalize("NFKC").toLowerCase().trim();
   const claim=normalize(value);
   if (sources.some(s=>typeof s==="string" && normalize(s)===claim)) return false;
-  return claim.split(/[.!。！;\n]|(?<=[?？])/u).some(sentence=>{
+  // Match a complete factual clause, including its object. A shared prefix
+  // ("customers enter wrong ...") or a question is not evidence of blame.
+  const clauses=s=>s.split(/[.!。！;；\n]|(?<=[?？])/u).map(x=>x.trim().replace(/\s+/gu," "));
+  const reported=new Set(sources.filter(s=>typeof s==="string").flatMap(s=>clauses(normalize(s))));
+  return clauses(claim).some(sentence=>{
     for (const pattern of [vi,en]) {
       for (const hit of sentence.matchAll(new RegExp(pattern,"giu"))) {
         const before=sentence.slice(0,hit.index).trimEnd();
+        if (reported.has(sentence) || reported.has(sentence.slice(hit.index).trimStart())) continue;
         if (/(?:^|\s)(?:if|unless|suppose|assuming|nếu|giả sử|giả định)$/u.test(before)) continue;
         if (/[?？]$/u.test(sentence.trim()) && /(?:^|\s)(?:can|could|might|do|does|did|would|will|may|liệu|có phải)$/u.test(before)) continue;
         return true;

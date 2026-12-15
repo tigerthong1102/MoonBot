@@ -565,3 +565,18 @@ it.each([
   expect(objective.status).toBe(status);
   expect(calls).toHaveLength(status==="review"?3:1);
 });
+
+it.each([
+  ["Customers enter wrong sizes.", "Customers enter wrong sizes", "review"],
+  ["Customers enter wrong sizes.", "Intake: Customers enter wrong sizes. Verify units.", "review"],
+  ["Khách nhập sai kích cỡ.", "Khách nhập sai kích cỡ", "review"],
+  ["Customers enter wrong sizes.", "Customers enter wrong addresses", "blocked"],
+  ["Customers enter wrong sizes.", "Customers enter wrong sizes. Staff give wrong details.", "blocked"],
+  ["Do customers enter wrong sizes?", "Customers enter wrong sizes", "blocked"],
+  ["If customers enter wrong sizes, double check.", "Customers enter wrong sizes", "blocked"],
+])("uses complete owner evidence for %s → %s",async(problem,challenge,status)=>{
+  const {store,start,calls}=await setup(i=>i===0?{...proposal,challenge}:replies[i]);
+  const {objective}=(await store.run({...start,goal:problem+" Draft a sizing card."})).data;
+  expect(objective.status).toBe(status);
+  expect(calls).toHaveLength(status==="review"?3:1);
+});

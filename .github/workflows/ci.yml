@@ -135,7 +135,7 @@ jobs:
           sudo sysctl -w net.ipv4.ip_local_port_range="50000 65000"
       - name: Prepare Electron test runtime
         if: steps.scope.outputs.linux_lanes
-        run: node --input-type=commonjs -e "require('electron')"
+        run: node scripts/ci-electron.cjs
       - name: Linux tests (vitest shards, behavior evals, packaged server), side by side
         if: steps.scope.outputs.linux_lanes
         env:
@@ -275,7 +275,7 @@ jobs:
         # Electron lazily downloads its runtime on first import. Resolve it
         # before Vitest starts so a cold download cannot consume the fixture
         # timeout.
-        run: node --input-type=commonjs -e "require('electron')"
+        run: node scripts/ci-electron.cjs
       - name: Run tests
         # The github-actions reporter turns each failure into an annotation
         # on the PR, so the failing test and its assertion are readable
@@ -417,7 +417,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Prepare Electron test runtime
-        run: node --input-type=commonjs -e "require('electron')"
+        run: node scripts/ci-electron.cjs
       - name: Packaged server smoke (macOS)
         # Builds dist-server/ and runs a copy of it outside the repo; the
         # phone-relay smoke below forks the same dist-server/index.js.

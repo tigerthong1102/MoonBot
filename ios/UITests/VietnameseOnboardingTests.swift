@@ -28,7 +28,8 @@ final class VietnameseOnboardingTests: XCTestCase {
             "-companion.prefs.language", "system", "--startupbot-test-fresh-welcome"
         ]
         app.launch()
-        XCTAssertTrue(app.staticTexts["Chào mừng bạn đến với StartupBot"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.staticTexts["StartupBot"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.staticTexts["Xây dựng đội ngũ AI của bạn"].exists)
         XCTAssertTrue(app.buttons["welcome-language"].exists)
     }
 
@@ -42,7 +43,8 @@ final class VietnameseOnboardingTests: XCTestCase {
         let freshWelcome = "--startupbot-test-fresh-welcome"
         app.launchArguments.append(freshWelcome)
         app.launch()
-        XCTAssertTrue(app.staticTexts["Chào mừng bạn đến với StartupBot"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.staticTexts["StartupBot"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.staticTexts["Xây dựng đội ngũ AI của bạn"].exists)
         #if MOBILE_CHAT_FIXTURE
         let accountChat = app.buttons["Chat không cần máy tính"]
         XCTAssertTrue(accountChat.isHittable)

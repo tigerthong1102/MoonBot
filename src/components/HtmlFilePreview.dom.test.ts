@@ -67,6 +67,7 @@ describe("PDF file preview", () => {
       vi.stubGlobal("fetch", vi.fn(async () => new Response("%PDF-1.4 report", { headers: { "content-type": "text/html" } })));
       await act(async () => root.render(createElement(HtmlFileButton, { path: "/workspace/report.pdf", name: "report.pdf", message })));
       await act(async () => host.querySelector<HTMLButtonElement>("button")!.click());
+      await act(async () => { await import("./file-viewers/PdfViewer"); });
       await vi.waitFor(() => expect(document.body.querySelector("iframe")?.getAttribute("src")).toBe("blob:pdf-preview"));
       expect(made).toHaveLength(1);
       expect(made[0]!.type).toBe("application/pdf");

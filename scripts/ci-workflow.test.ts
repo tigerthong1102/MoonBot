@@ -95,6 +95,15 @@ describe("CI concurrency", () => {
     expect(workflow.jobs.gate.needs).toEqual(["static", ...requiredRuntimeJobs]);
   });
 
+  it("checks the private Windows install with the native shell before running tests", () => {
+    const steps = workflow.jobs.vitest.steps as { run?: string; shell?: string; if?: string }[];
+    const install = steps.findIndex(step => step.run?.includes("--virtual-store-dir"));
+    expect(install).toBeGreaterThanOrEqual(0);
+    expect(steps[install]).toMatchObject({ shell: "powershell", if: "runner.os == 'Windows'" });
+    expect(steps[install].run).toMatch(/--virtual-store-dir \$store\s+if .*exit \$LASTEXITCODE.*\s+node scripts\/testing\/check-source-claude-sdk\.mjs \$store/);
+    expect(install).toBeLessThan(steps.findIndex(step => step.run === "node scripts/ci-electron.cjs"));
+  });
+
   it("schedules one read-only final gate over the selected platform matrix", () => {
     expect(workflow.jobs.gate.name).toBe("CI");
     expect(workflow.jobs.gate.strategy).toBeUndefined();

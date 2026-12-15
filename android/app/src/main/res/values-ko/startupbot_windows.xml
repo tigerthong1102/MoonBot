@@ -1,0 +1,10 @@
+<resources>
+    <string name="usage_window">%1$d 시간 · %2$s / %3$s</string>
+    <string name="usage_recovery">다음 부분 복구 · %1$s</string>
+    <string name="usage_committed">사용 또는 예약된 금액</string>
+    <string name="usage_half">한도의 절반 이상이 사용 또는 예약되었습니다.</string>
+    <string name="usage_low">남은 한도가 적습니다.</string>
+    <string name="usage_critical">한도를 거의 소진했습니다.</string>
+    <string name="usage_full">한도 전체가 사용 또는 예약되었습니다.</string>
+    <string name="usage_alert">사용량 알림</string>
+</resources>

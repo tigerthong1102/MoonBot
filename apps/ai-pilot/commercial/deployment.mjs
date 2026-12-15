@@ -1,5 +1,8 @@
-import { readFileSync } from "node:fs";
+import { acquireLedger } from "../restore-guard.mjs";
+import { catalogReader } from "./offers.mjs";
+import { existsSync, readFileSync } from "node:fs";
 import { createHash, timingSafeEqual } from "node:crypto";
+import { checkMerchant, checkLiveCheckout, checkDollarPrice } from "./paddle-live.mjs";
 import { plans } from "./catalog.mjs";
 import { paddleApi, validatePrice } from "./paddle.mjs";
 import { requireState as check } from "./periods.mjs";
@@ -44,7 +47,7 @@ export async function checkDestination(api, config, secret) {
   );
 }
 
-export async function verifyPayments(config, env, http = fetch) {
+export async function verifyPayments(config, env, http = fetch, published = plans) {
   const environment = env.PADDLE_ENVIRONMENT;
   check(config.environment === environment && ["sandbox", "live"].includes(environment), "environment");
   for (const origin of [config.origin, config.accounts]) {
@@ -59,11 +62,14 @@ export async function verifyPayments(config, env, http = fetch) {
     "client_token",
   );
   const api = paddleApi(environment, env.PADDLE_API_KEY, http);
+  if (environment === "live") await checkLiveCheckout(api, config);
   await checkDestination(api, config, env.PADDLE_WEBHOOK_SECRET);
   const products = new Set(),
     prices = new Set();
   for (const p of plans) {
-    const entry = config[p.id];
+    const rate = published.find((item) => item.id === p.id);
+    check(rate && Number.isSafeInteger(rate.amount) && rate.amount > 0, "paddle_mapping");
+    const entry = { ...config[p.id], price: rate.price ?? config[p.id]?.price };
     check(
       /^pro_[a-z0-9]{26}$/.test(entry?.product) &&
         /^pri_[a-z0-9]{26}$/.test(entry.price) &&
@@ -82,20 +88,62 @@ export async function verifyPayments(config, env, http = fetch) {
     );
     const price = await api("/prices/" + entry.price);
     check(price.id === entry.price, "price_review");
-    validatePrice(price, p, entry.product);
+    validatePrice(price, rate, entry.product);
     products.add(entry.product);
     prices.add(entry.price);
   }
   return { environment, prices: prices.size, notification: "matched", commercialGo: false };
 }
 
+export async function withPublishedCatalog(env, args, inspect) {
+  const initial = args.length === 1 && args[0] === "initial";
+  check(!args.length || initial, "check_only");
+  const { AI_AUTHORITY: directory, AI_EXPORT: file } = env;
+  if (initial) {
+    check(!(directory && existsSync(directory)) && !(file && existsSync(file)), "existing_ledger");
+    return { ...(await inspect()), revision: null, commercialGo: false };
+  }
+  check(directory && file, "ledger_required");
+  const authority = acquireLedger(file, directory, "inspect");
+  try {
+    const get = (sql, ...values) => authority.db.prepare(sql).get(...values);
+    check(get("SELECT environment FROM ai_authority WHERE singleton=1")?.environment === env.PADDLE_ENVIRONMENT, "wrong_environment");
+    const { read } = catalogReader(get);
+    const { revision } = read();
+    return { ...(await inspect({ read }, get)), revision, commercialGo: false };
+  } finally {
+    authority.finish();
+  }
+}
+
+export async function deploymentCheck(args, env, http) {
+  const [command, ...rest] = args;
+  if (command === "check-merchant" || command === "check-dollar") {
+    check(rest.length === 0, "check_only");
+    check(env.PADDLE_ENVIRONMENT === "live", "live_only");
+    const api = paddleApi("live", env.PADDLE_API_KEY, http);
+    const summary = { environment: "live", onboarding: "completed", commercialGo: false };
+    if (command === "check-merchant") {
+      await checkMerchant(api);
+      return summary;
+    }
+    const config = JSON.parse(readFileSync(env.AI_CONFIG, "utf8"));
+    await checkLiveCheckout(api, config);
+    await checkDestination(api, config, env.PADDLE_WEBHOOK_SECRET);
+    const price = await checkDollarPrice(api, config);
+    return { ...summary, price, transactionCreated: false };
+  }
+  check(command === "check-only", "check_only");
+  const config = JSON.parse(readFileSync(env.AI_CONFIG, "utf8"));
+  return withPublishedCatalog(env, rest, (catalog) => verifyPayments(config, env, http, catalog?.read().plans));
+}
+
 if (import.meta.main) {
   try {
-    check(process.argv[2] === "check-only", "check_only");
-    const config = JSON.parse(readFileSync(process.env.AI_CONFIG, "utf8"));
-    console.log(await verifyPayments(config, process.env));
-  } catch {
-    console.error("Payment configuration unverified. Check environment, credentials, notification and catalog.");
+    console.log(await deploymentCheck(process.argv.slice(2), process.env));
+  } catch (error) {
+    const safe = /^(?:merchant_(?:unverified|pending|in_progress|in_review|action_required|failed)|domain_unapproved|checkout_destination|client_token|notification_(?:configuration|review)|acceptance_(?:mapping|product|price)|dollar_unavailable|paddle_[45][0-9]{2}|ledger_required|existing_ledger|live_only|check_only|wrong_environment)$/;
+    console.error("Payment configuration unverified", safe.test(error.message) ? error.message : "configuration_or_provider");
     process.exitCode = 1;
   }
 }

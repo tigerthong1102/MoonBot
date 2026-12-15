@@ -1,3 +1,4 @@
+import { estimatePeriod } from "./economics.js";
 import { Fault } from "../ledger.mjs";
 
 export const plans = Object.freeze([
@@ -21,12 +22,5 @@ export function scenario(id, { use = 100, fundingBps = 550, fxBps = 0,
   if (![use, fundingBps, fxBps, tax, refund, support, gateway, disputeFee].every(
     n => Number.isSafeInteger(n) && n >= 0 && n <= 10000000) || use > 100 || tax + refund > amount)
     throw new Fault(400,"scenario_range");
-  const eligible = amount - tax - refund;
-  const inference = allowance * use / 1000000;
-  const funding = Math.ceil(inference * fundingBps / 10000);
-  const processing = 50 + Math.ceil(amount * 5 / 100);
-  const referral = Math.floor(eligible / 10);
-  const fx = Math.ceil(amount * fxBps / 10000);
-  return { amount, eligible, inference, funding, processing, referral, fx, gateway, support, disputeFee,
-    contribution: eligible - inference - funding - processing - referral - fx - gateway - support - disputeFee };
+  return estimatePeriod({ amount, allowance }, { use, fundingBps, fxBps, tax, refund, support, gateway, disputeFee });
 }

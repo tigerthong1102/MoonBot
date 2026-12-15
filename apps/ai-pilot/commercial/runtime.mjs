@@ -1,26 +1,38 @@
+import { SandboxInvitations, stagingAudience } from "./enrollment.mjs";
+import { payosApi } from "./payos-api.mjs";
+import { recurring } from "./recurring.mjs";
+import { enabledModels } from "./allowance.mjs";
 import { preflight } from "./check-staging.mjs";
 import { readFileSync } from "node:fs";
-import { acquireLedger } from "../restore-guard.mjs";
+import { commercialLedger } from "./checkpoint.mjs";
 import { periods, requireState } from "./periods.mjs";
 import { billing } from "./paddle.mjs";
 import { inference } from "./inference.mjs";
 import { accountServer } from "./account.mjs";
 
 import { consumption, bindIssuer } from "./consumption.mjs";
+// The staging process can verify callbacks but may never offer live payOS links.
+export function payosVerifier(env) {
+  if (!env.PAYOS_MODE) return;
+  requireState(env.PAYOS_MODE === "verify-only", "payos_mode");
+  const { get, verifyWebhook } = payosApi({
+    clientId: env.PAYOS_CLIENT_ID,
+    apiKey: env.PAYOS_API_KEY,
+    checksumKey: env.PAYOS_CHECKSUM_KEY,
+  });
+  return { api: { get, verifyWebhook } };
+}
 export function serveCommercial(env, mobile) {
   requireState(env.PADDLE_ENVIRONMENT === "sandbox", "sandbox_only");
-  const authority = acquireLedger(env.AI_EXPORT, env.AI_AUTHORITY, "serve");
+  const authority = commercialLedger(env, "serve");
   try {
-    const s = periods(authority.ledger, env.PADDLE_ENVIRONMENT);
-    const config = JSON.parse(readFileSync(env.AI_CONFIG, "utf8"));
-    requireState(
-      config.environment === "sandbox" &&
-        config.admin &&
-        config.owners.every((x) => typeof x === "string" && x) &&
-        env.PADDLE_WEBHOOK_SECRET?.startsWith("pdl_ntfset_"),
-    );
-    requireState(typeof config.admin === "string" && !config.owners.includes(config.admin), "admin_identity");
-    bindIssuer(s, config.accounts);
+    const s = periods(authority.ledger, env.PADDLE_ENVIRONMENT, { followWorkspace: true });
+    const raw = JSON.parse(readFileSync(env.AI_CONFIG, "utf8"));
+    requireState(raw.environment === "sandbox" && env.PADDLE_WEBHOOK_SECRET?.startsWith("pdl_ntfset_"));
+    stagingAudience(raw);
+    bindIssuer(s, raw.accounts);
+    const { invitedEmails, ...config } = raw;
+    if (invitedEmails) config.owners = new SandboxInvitations(s, raw);
     const payments = billing(s, {
       ...config,
       apiKey: env.PADDLE_API_KEY,
@@ -31,17 +43,63 @@ export function serveCommercial(env, mobile) {
       management: env.OPENROUTER_MANAGEMENT_KEY,
       master: Buffer.from(env.STARTUPBOT_AI_ENCRYPTION_KEY ?? "", "base64"),
     });
-    const verify = () => preflight(config, env);
+    s.funding = ai.fundingGuard;
+    ai.recurring = recurring(s, ai, config, Buffer.from(env.STARTUPBOT_AI_ENCRYPTION_KEY, "base64"));
+    let routes = [],
+      expires = 0;
+    s.availableModels = () => (Date.now() < expires ? routes : []);
+    const remember = (list) => {
+      routes = list;
+      expires = Date.now() + 90000;
+    };
+    let checking;
+    const update = () => {
+      checking ??= ai.refreshRoutes(remember)
+        .catch(() => remember([]))
+        .finally(() => {
+          checking = undefined;
+        });
+    };
+    const verify = async (plan, owner) => {
+      const result = await preflight(raw, env, undefined, s.catalog, ids => {
+        const contract = plan && s.contract(owner);
+        const revision = contract && !s.restartable(contract) ? contract.revision : undefined;
+        const offer = s.catalog.read(revision).plans.find(p => p.id === plan);
+        return enabledModels(s, plan ? offer?.models ?? [] : ids, ids);
+      }, snapshot => ai.installRoutes(snapshot, remember));
+      if (plan) {
+        const contract = s.contract(owner);
+        const pinned = contract && !s.restartable(contract) ? contract.revision : undefined;
+        const offer = s.catalog.read(pinned).plans.find((p) => p.id === plan);
+        requireState(
+          offer && enabledModels(s, offer.models, result.routes).length,
+          "model_unavailable",
+        );
+      }
+      await s.funding.refresh();
+      s.funding.requireCoverage("checkout");
+      return result;
+    };
     const server = accountServer(
       s,
       config,
       {
         ...payments,
+        payos: payosVerifier(env),
         preflight: verify,
+        async manage(owner, action, plan, authorize, revision) {
+          if (action === "change") await verify(plan, owner);
+          return payments.manage(owner, action, plan, authorize, revision);
+        },
         async checkout(owner, email, plan, authorize, revision) {
           s.enabled("checkout", owner);
-          await verify();
-          return payments.checkout(owner, email, plan, authorize, revision);
+          await verify(plan, owner);
+          const funded = async () => {
+            await s.funding.refresh();
+            await authorize();
+            s.funding.requireCoverage("checkout");
+          };
+          return payments.checkout(owner, email, plan, funded, revision);
         },
       },
       ai,
@@ -55,31 +113,16 @@ export function serveCommercial(env, mobile) {
       );
       mobile.commercial = consumption(s, ai, config.owners);
     }
-    let pending, settlement;
-    const timer = setInterval(() => {
-      settlement ??= ai
-        .drain()
-        .catch(() => console.error("settlement_failed"))
-        .finally(() => {
-          settlement = null;
-        });
-      pending ??= payments
-        .drain()
-        .catch(() => console.error("event_processing_failed"))
-        .finally(() => {
-          pending = null;
-        });
-    }, 1000);
-
+    const stopWorkers = startWorkers(ai, payments, update);
     server.listen(Number(env.AI_COMMERCIAL_PORT ?? (mobile ? 8719 : (env.PORT ?? 8719))), "127.0.0.1");
     let drained = false;
     process.once("beforeExit", (code) => {
       if (code === 0 && drained) authority.finish();
     });
     return () => {
-      clearInterval(timer);
+      const finished = stopWorkers();
       server.close(async (error) => {
-        await Promise.all([pending, settlement]);
+        await Promise.all([finished, checking]);
         drained = !error;
       });
     };
@@ -87,4 +130,43 @@ export function serveCommercial(env, mobile) {
     authority.finish();
     throw error;
   }
+}
+
+export function startWorkers(ai, payments, update) {
+  update();
+  const refreshRoutes = setInterval(update, 60000);
+  let pending, settlement, routine;
+  const schedule = setInterval(() => {
+    try {
+      ai.work.prune?.();
+    } catch {
+      console.error("work_cleanup_failed");
+    }
+    routine ??= ai.recurring
+      .tick()
+      .catch(() => console.error("routine_paused"))
+      .finally(() => {
+        routine = undefined;
+      });
+  }, 15000);
+  const timer = setInterval(() => {
+    settlement ??= ai
+      .drain()
+      .catch(() => console.error("settlement_failed"))
+      .finally(() => {
+        settlement = null;
+      });
+    pending ??= payments
+      .drain()
+      .catch(() => console.error("event_processing_failed"))
+      .finally(() => {
+        pending = null;
+      });
+  }, 1000);
+  return () => {
+    clearInterval(timer);
+    clearInterval(schedule);
+    clearInterval(refreshRoutes);
+    return Promise.all([pending, settlement, routine]);
+  };
 }

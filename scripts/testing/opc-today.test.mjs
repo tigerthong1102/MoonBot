@@ -97,3 +97,20 @@ it("distinguishes a missed daily check from a background run",async()=>{
   expect(box.textContent).not.toContain(t("next"));
   expect(calls).toEqual(["list","visit"]);
 });
+
+it.each(["vi","en"])("distinguishes the metered plan from the free daily brief in %s",async locale=>{
+  const {t,box,panel,calls}=await openCompany(locale,{tasks:[
+    {id:"k",kind:"ken",ken:true,model:"approved-model",output:"Paid draft",status:"review",modelCalls:1,providerCostMicros:4},
+    {id:"b",kind:"brief",output:"Free brief",status:"review",modelCalls:0,providerCostMicros:0},
+  ]});
+  const links=box.querySelectorAll("button");
+  expect(links).toHaveLength(2);
+  expect(links[0].textContent).toContain("Ken");
+  expect(links[1].textContent).toContain(t("brief"));
+  expect(box.textContent).not.toContain(t("costs"));
+  expect(box.textContent).not.toContain(t("unknownCosts"));
+  expect(box.textContent).toContain(locale==="vi"?"USD 0,000004":"USD 0.000004");
+  expect(panel.textContent).toContain("approved-model");
+  expect(panel.textContent).toContain("Free brief");
+  expect(calls).toEqual(["list","visit"]);
+});

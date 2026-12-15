@@ -1,0 +1,10 @@
+<resources>
+    <string name="usage_window">%1$d 時間 · %2$s / %3$s</string>
+    <string name="usage_recovery">次の部分回復 · %1$s</string>
+    <string name="usage_committed">使用済みまたは確保中</string>
+    <string name="usage_half">利用枠の半分以上を使用済みまたは確保中です。</string>
+    <string name="usage_low">利用枠の残りが少なくなっています。</string>
+    <string name="usage_critical">利用枠がまもなく上限に達します。</string>
+    <string name="usage_full">利用枠はすべて使用済みまたは確保中です。</string>
+    <string name="usage_alert">使用量の通知</string>
+</resources>

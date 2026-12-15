@@ -64,6 +64,10 @@ export async function unlockProfile(directory,{name,passphrase,create,backup},cl
       if (backup!==undefined) {
         for (const {id:company,state} of db.prepare("SELECT id,state FROM opc_companies WHERE owner=?").all(owner)) {
           const value=JSON.parse(state);
+          if (value.objective && !["accepted","rejected"].includes(value.objective.status)) {
+            value.objective.status="stopped";
+            for (const call of value.objective.calls) if (call.status==="running") call.status="unknown";
+          }
           delete value.schedule;
           delete value.plan;
           value.paused=true;

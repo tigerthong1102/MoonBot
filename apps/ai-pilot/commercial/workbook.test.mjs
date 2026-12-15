@@ -61,7 +61,11 @@ test("both provider decisions use the same task grant, only after approving the 
     const { messages, tools } = calls[1].body;
     assert.equal(tools, undefined);
     assert.equal(messages[2].tool_calls[0].function.name, tool);
-    assert.equal(messages[3].content, metricText(tool, next.metrics));
+    const approvedDisclosure = metricText(tool, next.metrics);
+    assert.equal(approvedDisclosure, tool === "split_changes"
+      ? "3 dòng · Cột thứ hai trừ cột đầu\n1 dòng tăng tổng cộng 20 · 1 dòng giảm tổng cộng 20\nKhông đổi 1 dòng · Chênh lệch ròng 0"
+      : "3 dòng · Cột thứ hai trừ cột đầu\n2 dòng lệch · Tổng độ lệch tuyệt đối 40\nLệch lớn nhất 20 · Tổng 2 mức lệch tuyệt đối lớn nhất 40");
+    assert.equal(messages[3].content, approvedDisclosure);
     assert.equal(messages[3].tool_call_id, messages[2].tool_calls[0].id);
     await assert.rejects(send(next), /work_changed/);
     assert.equal(calls.length, 2);

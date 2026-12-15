@@ -1,0 +1,23 @@
+<resources>
+    <string name="team_title">Análise em equipe</string>
+    <string name="team_start">Iniciar análise em equipe</string>
+    <string name="team_next">Próxima etapa</string>
+    <string name="team_check">Verificar status</string>
+    <string name="team_stop">Interromper as próximas etapas</string>
+    <string name="team_progress">Etapas</string>
+    <string name="team_cost">Custo</string>
+    <string name="team_pending">Pendente</string>
+    <string name="team_uncertain">Envio não confirmado. Confira o uso antes de recomeçar.</string>
+    <string name="team_changed">A conta ou o plano mudou. Atualize o uso.</string>
+    <string name="team_chief">Estratégia</string>
+    <string name="team_sales_desk">Vendas</string>
+    <string name="team_finance">Finanças</string>
+    <string name="team_growth">Marketing</string>
+    <string name="team_operations">Operações</string>
+    <string name="team_coordinator">Resumo</string>
+    <string name="team_stopped">Interrompido</string>
+    <string name="team_clear">Limpar análise</string>
+    <string name="team_completed">Concluído</string>
+    <string name="team_wait">Em andamento…</string>
+    <string name="team_note">Cinco análises e um resumo. Inicie cada etapa manualmente.</string>
+</resources>

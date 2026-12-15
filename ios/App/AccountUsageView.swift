@@ -109,6 +109,7 @@ private struct PlanDraft: View {
     @State private var reply = ""
     @State private var chatting = false
     @State private var prior: CompanionClient.PlanTurn?
+    @State private var team: PlanTeamReview?
     @State private var requestID: String?
     private var sending: Bool { requestID != nil }
     @State private var failed = false
@@ -143,7 +144,7 @@ private struct PlanDraft: View {
                 }
             }
             PlanWindowRows(windows: current.windows ?? [])
-            if current.active && current.availableNow > 0 {
+            if team == nil && current.active && current.availableNow > 0 {
                 Picker("Model", selection: Binding(get: { model }, set: { selected = $0 })) {
                     Text(verbatim: "—").tag("")
                     ForEach(current.models, id: \.self) { Text(verbatim: $0).tag($0) }
@@ -166,6 +167,10 @@ private struct PlanDraft: View {
                 } else {
                     Button("New thread") { prior = nil; reply = ""; message = ""; failed = false }.disabled(sending)
                 }
+            }
+            if team != nil || (prior == nil && current.active && current.availableNow > 0) {
+                PlanTeamView(connectionID: connectionID, revision: revision, account: account, plan: current,
+                             model: model, brief: message, blocked: sending || failed, review: $team, latest: $latest)
             }
             if sending { ProgressView() }
             if failed { Text("Refresh balance and usage", tableName: "StartupBotMobile") }

@@ -438,6 +438,72 @@ final class ApprovalClientTests: XCTestCase {
         XCTAssertEqual(ApprovalRequestStub.capturedRequest?.url?.path, "/api/bots/bot/messages")
     }
 
+    func testPaidTeamAdvancesOnlyByExplicitRequestAndStopsAtSummary() async throws {
+        let plan = #"{"period":"p","name":"Plus","end":1234,"allowance":100,"used":30,"pending":0,"remaining":70,"active":true,"models":["small"]}"#
+        let current = try JSONDecoder().decode(CompanionClient.PlanUsage.self, from: Data(plan.utf8))
+        var review = PlanTeamReview(account: "alice", plan: current, model: "small", brief: "Question")
+        let task = review.task
+        XCTAssertNotNil(UUID(uuidString: task))
+        let roles = ["chief", "salesDesk", "finance", "growth", "operations", "coordinator"]
+        for (index, role) in roles.enumerated() {
+            let last = index == 5
+            let seal = last ? "" : ",\"continuation\":\"sealed-\(index + 1)\""
+            ApprovalRequestStub.responseBody = Data("""
+            {"task":"\(task)","steps":\(index + 1),"done":\(last),"account":"alice","reply":"Result \(index)",
+             "role":"\(role)","commercial":\(plan),"cost":\(index + 1),"pending":0\(seal)}
+            """.utf8)
+            review = try await client.teamReview(review, operation: .step, account: "alice", plan: current)
+            let data = try XCTUnwrap(ApprovalRequestStub.capturedBody)
+            let body = try XCTUnwrap(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+            XCTAssertEqual(body["account"] as? String, "alice")
+            XCTAssertEqual(body["period"] as? String, "p")
+            XCTAssertEqual(body["operation"] as? String, "step")
+            XCTAssertEqual(body["task"] as? String, task)
+            XCTAssertEqual(body["budget"] as? Int, 50000)
+            XCTAssertEqual(body["kind"] as? String, "team")
+            XCTAssertEqual(body["step"] as? Int, index)
+            XCTAssertEqual(body["model"] as? String, "small")
+            XCTAssertEqual(body["text"] as? String, index == 0 ? "Question" : nil)
+            XCTAssertEqual(body["continuation"] as? String, index == 0 ? nil : "sealed-\(index)")
+            XCTAssertNil(body["saveProgress"])
+            XCTAssertNil(body["parallel"])
+            XCTAssertEqual(review.completed, last)
+            XCTAssertEqual(review.answers.last?.text, "Result \(index)")
+        }
+        XCTAssertEqual(review.answers.map { $0.role.rawValue }, roles)
+        XCTAssertEqual(review.cost, 6)
+        XCTAssertFalse(review.canAdvance(using: current))
+        XCTAssertEqual(ApprovalRequestStub.paths, Array(repeating: "/api/commercial-work", count: 6))
+    }
+
+    func testPaidTeamMissedResultAllowsOnlyStatusAndStop() async throws {
+        let plan = #"{"period":"p","name":"Plus","end":1234,"allowance":100,"used":30,"pending":0,"remaining":70,"active":true,"models":["small"]}"#
+        let current = try JSONDecoder().decode(CompanionClient.PlanUsage.self, from: Data(plan.utf8))
+        var review = PlanTeamReview(account: "alice", plan: current, model: "small", brief: "Private")
+        ApprovalRequestStub.status = 503
+        do {
+            _ = try await client.teamReview(review, operation: .step, account: "alice", plan: current)
+            XCTFail("Missing result")
+        } catch { review.markUnconfirmed() }
+        ApprovalRequestStub.status = 200
+        for operation in [PlanTeamReview.Operation.status, .stop] {
+            ApprovalRequestStub.responseBody = Data("""
+            {"task":"\(review.task)","steps":1,"stopped":\(operation == .stop),"account":"alice",
+             "commercial":\(plan),"cost":5,"pending":0}
+            """.utf8)
+            review = try await client.teamReview(review, operation: operation, account: "alice", plan: current)
+            let data = try XCTUnwrap(ApprovalRequestStub.capturedBody)
+            let body = try XCTUnwrap(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+            XCTAssertEqual(Set(body.keys), Set(["operation", "account", "period", "task", "kind", "budget"]))
+            XCTAssertEqual(body["task"] as? String, review.task)
+            XCTAssertEqual(body["operation"] as? String, operation.rawValue)
+            XCTAssertEqual(review.stopped, operation == .stop)
+            XCTAssertFalse(review.canAdvance(using: current))
+            XCTAssertTrue(review.answers.isEmpty)
+        }
+        XCTAssertEqual(ApprovalRequestStub.paths.count, 3)
+    }
+
     func testPaidChatContinuationIsBoundToAccountPlanAndTask() async throws {
         let plan = #"{"period":"p","name":"Plus","end":1234,"allowance":100,"used":30,"pending":0,"remaining":70,"active":true,"models":["small"]}"#
         let json = #"{"task":"example","steps":1,"done":false,"continuation":"sealed","account":"alice","reply":"OK","commercial":"# + plan + "}"

@@ -884,6 +884,18 @@ class CompanionClient(
         return result
     }
 
+    suspend fun planTeam(input: PlanTeamRequest): PlanTeamReceipt {
+        val request = makeRequest("POST", "/api/commercial-work", body = input.toJson())
+        val result: PlanTeamReceipt = send(request, twinRequestClient(300).newBuilder().retryOnConnectionFailure(false).build())
+        require(result.account == input.account && result.task == input.task && result.commercial?.period == input.period)
+        require(result.cost >= 0 && result.pending >= 0 && result.steps in 0..6)
+        if (input.operation == "step") {
+            require(result.steps == input.step!! + 1 && !result.reply.isNullOrBlank())
+            require(result.done == true || !result.continuation.isNullOrBlank())
+        } else require(result.stopped != null)
+        return result
+    }
+
     @Serializable
     data class PlanReply(val account: String, val id: String, val reply: String, val commercial: PlanUsage)
 

@@ -1,0 +1,23 @@
+<resources>
+    <string name="team_title">Ekip analizi</string>
+    <string name="team_start">Ekip analizini başlat</string>
+    <string name="team_next">Sonraki adım</string>
+    <string name="team_check">Durumu kontrol et</string>
+    <string name="team_stop">Sonraki adımları durdur</string>
+    <string name="team_progress">Adımlar</string>
+    <string name="team_cost">Maliyet</string>
+    <string name="team_pending">Beklemede</string>
+    <string name="team_uncertain">Teslimat doğrulanmadı. Yeniden başlamadan önce kullanımı kontrol edin.</string>
+    <string name="team_changed">Hesap veya plan değişti. Kullanım bilgilerini yenileyin.</string>
+    <string name="team_chief">Strateji</string>
+    <string name="team_sales_desk">Satış</string>
+    <string name="team_finance">Finans</string>
+    <string name="team_growth">Pazarlama</string>
+    <string name="team_operations">Operasyon</string>
+    <string name="team_coordinator">Özet</string>
+    <string name="team_stopped">Durduruldu</string>
+    <string name="team_clear">Analizi temizle</string>
+    <string name="team_completed">Tamamlandı</string>
+    <string name="team_wait">İşleniyor…</string>
+    <string name="team_note">Beş analiz ve bir özet. Her adımı kendiniz başlatın.</string>
+</resources>

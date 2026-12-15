@@ -1,0 +1,23 @@
+<resources>
+    <string name="team_title">بررسی گروهی</string>
+    <string name="team_start">شروع بررسی گروهی</string>
+    <string name="team_next">مرحله بعد</string>
+    <string name="team_check">بررسی وضعیت</string>
+    <string name="team_stop">توقف مراحل بعدی</string>
+    <string name="team_progress">مراحل</string>
+    <string name="team_cost">هزینه</string>
+    <string name="team_pending">در انتظار</string>
+    <string name="team_uncertain">تحویل تأیید نشد. پیش از شروع دوباره، میزان مصرف را بررسی کنید.</string>
+    <string name="team_changed">حساب یا طرح تغییر کرده است. میزان مصرف را به‌روز کنید.</string>
+    <string name="team_chief">راهبرد</string>
+    <string name="team_sales_desk">فروش</string>
+    <string name="team_finance">امور مالی</string>
+    <string name="team_growth">بازاریابی</string>
+    <string name="team_operations">عملیات</string>
+    <string name="team_coordinator">خلاصه</string>
+    <string name="team_stopped">متوقف شد</string>
+    <string name="team_clear">پاک کردن بررسی</string>
+    <string name="team_completed">تکمیل شد</string>
+    <string name="team_wait">در حال پردازش…</string>
+    <string name="team_note">پنج بررسی و یک خلاصه. هر مرحله را خودتان شروع کنید.</string>
+</resources>

@@ -92,7 +92,7 @@ export function workPanel({ api, usd, refresh, bind }) {
   }
   function capture() {
     if (job?.kind === "workbook") return;
-    if (!job && !text.value && !output.textContent && !sheet.hasFile()) return;
+    if (!job && !budget.value && !text.value && !output.textContent && !sheet.hasFile()) return;
     return {
       job,
       kind: job?.step ? job.kind : kind.value,
@@ -181,7 +181,7 @@ export function workPanel({ api, usd, refresh, bind }) {
           previous = capture() ?? previous;
           clear();
           kind.value = item.kind;
-          budget.value = String(item.budget / 1000000);
+          budget.value = item.budget == null ? "" : String(item.budget / 1000000);
           saveProgress.checked = true;
           const last = state.log.at(-1);
           restoreModel(last?.model);
@@ -281,6 +281,12 @@ export function workPanel({ api, usd, refresh, bind }) {
     form,
     async () => {
       if (form.hidden || busy || job?.done || !text.value.trim() || !period || !model.value || !sheet.ready(job?.step)) return;
+      if (!job && (budget.validity.badInput || (budget.value !== "" &&
+        (budget.valueAsNumber < Number(budget.min) || Math.round(budget.valueAsNumber * 1000) / 1000 !== budget.valueAsNumber ||
+          !Number.isSafeInteger(Math.round(budget.valueAsNumber * 1e6)))))) {
+        budget.reportValidity();
+        return;
+      }
       if (new TextEncoder().encode(sheet.question(job?.step)).byteLength > 6000) {
         progress.textContent = t("Rút ngắn nội dung gửi cho AI. Mỗi lượt tối đa 6.000 byte, kể cả phần tổng hợp.", "Shorten the message. Each request allows 6,000 bytes including the summary.");
         return;
@@ -292,7 +298,7 @@ export function workPanel({ api, usd, refresh, bind }) {
         task: crypto.randomUUID(),
         kind: kind.value === "compare" ? "chat" : kind.value,
         ...(["sheet", "workbook"].includes(kind.value) ? { reportLanguage: t("vi", "en") } : {}),
-        budget: Math.round(budget.valueAsNumber * 1e6),
+        budget: budget.value === "" ? null : Math.round(budget.valueAsNumber * 1e6),
         saveProgress: saveProgress.checked,
         parallel: canParallel && kind.value === "team" && parallel.checked,
         step: 0,

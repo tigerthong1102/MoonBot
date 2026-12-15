@@ -15414,7 +15414,7 @@
   "mobileChat.commercialModel": "Modelo de IA",
   "mobileChat.commercialText": "Mensagem do cliente sem dados confidenciais",
   "mobileChat.commercialWork": "Usar o plano para tarefas",
-  "mobileChat.commercialScope": "Cada envio executa uma etapa. Confira os dados antes de enviar. Limite por tarefa",
+  "mobileChat.commercialScope": "Cada envio executa uma etapa. Confira os dados antes de enviar. Limite de gastos da tarefa (USD, opcional). Deixe em branco para usar o saldo disponível do plano.",
   "mobileChat.commercialTeam": "Cinco análises e síntese · 6 etapas",
   "mobileChat.commercialSheet": "Relatório de inteiros · 2 etapas",
   "mobileChat.commercialColumn": "Coluna do Excel (A, B…). Primeira planilha, cabeçalho e até 500 inteiros, menos de 2 MB.",

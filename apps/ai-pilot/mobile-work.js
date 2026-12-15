@@ -41,7 +41,7 @@ export function mobileWork(root, usage, { t, usd, current, api, session, authori
   }
   add("summary", t("commercialWork"));
   box.open = !!w.job;
-  const cap = add("p", "");
+
   const mode = add("select");
   mode.setAttribute("aria-label", t("commercialWork"));
   for (const [kind, label] of [
@@ -66,6 +66,17 @@ export function mobileWork(root, usage, { t, usd, current, api, session, authori
   text.value = w.text;
   text.rows = 4;
   text.setAttribute("aria-label", t("commercialWork"));
+  const cap = add("label", t("commercialScope"));
+  const limit = document.createElement("input");
+  limit.type = "number";
+  limit.inputMode = "decimal";
+  limit.min = limit.step = "0.001";
+  cap.append(limit);
+  limit.oninput = () => {
+    if (!mounted() || w.job || w.pending) return;
+    w.limitDraft = limit.value;
+    validate();
+  };
   const step = add("button"),
     reset = add("button", t("new")),
     download = add("button", t("commercialSave"));
@@ -93,7 +104,10 @@ export function mobileWork(root, usage, { t, usd, current, api, session, authori
     return snapshot.active && (snapshot.spendable ?? snapshot.remaining) > 0 &&
       !!model?.value && snapshot.models.includes(model.value);
   };
-  const blocked = () => !model || !funded() || w.pending || w.settling || w.done || !w.text.trim() || w.check;
+  const validLimit = () => !!w.job || (!limit.validity.badInput && (limit.value === "" ||
+    (limit.valueAsNumber >= Number(limit.min) && Math.round(limit.valueAsNumber * 1000) / 1000 === limit.valueAsNumber &&
+      Number.isSafeInteger(Math.round(limit.valueAsNumber * 1e6)))));
+  const blocked = () => !model || !validLimit() || !funded() || w.pending || w.settling || w.done || !w.text.trim() || w.check;
   const validate = () => {
     const large = oversized();
     status.textContent = large ? t("commercialTooLong") : (w.notice ?? "");
@@ -140,7 +154,9 @@ export function mobileWork(root, usage, { t, usd, current, api, session, authori
   const paint = () => {
     if (!mounted()) return;
     log.textContent = w.log;
-    cap.textContent = t("commercialScope") + " " + usd(w.job?.budget ?? 50000);
+    cap.hidden = !model && !w.job;
+    limit.disabled = !!w.job || !!w.pending;
+    limit.value = w.job ? (w.job.budget == null ? "" : String(w.job.budget / 1e6)) : (w.limitDraft ?? "");
     back.hidden = !w.previous;
     back.disabled = recent.disabled = !!w.pending;
     remember.disabled = !!w.job || !!w.pending;
@@ -165,6 +181,7 @@ export function mobileWork(root, usage, { t, usd, current, api, session, authori
   const discard = () => {
     Object.assign(w, {
       job: undefined,
+      limitDraft: "",
       settling: false,
       check: false,
       done: false,
@@ -184,8 +201,8 @@ export function mobileWork(root, usage, { t, usd, current, api, session, authori
   };
   function capture() {
     const { job, kind, text, log, notice, remember, settling, done, check } = w;
-    if (!job && !text && !log) return;
-    return { job, kind, text, log, notice, remember, settling, done, check, modelId: model?.value, letter: column.value };
+    if (!job && !text && !log && !w.limitDraft) return;
+    return { limitDraft: w.limitDraft, job, kind, text, log, notice, remember, settling, done, check, modelId: model?.value, letter: column.value };
   }
   back.onclick = () => {
     if (!mounted() || w.pending || !w.previous) return;
@@ -375,7 +392,7 @@ export function mobileWork(root, usage, { t, usd, current, api, session, authori
       task: crypto.randomUUID(),
       step: 0,
       kind: w.kind,
-      budget: 50000,
+      budget: limit.value === "" ? null : Math.round(limit.valueAsNumber * 1e6),
       saveProgress: !!w.remember,
       period,
     };

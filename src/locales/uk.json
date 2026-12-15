@@ -5794,6 +5794,7 @@
   "workflow.resume": "Продовжити",
   "workflow.approve": "Схвалити й продовжити",
   "workflow.resumeMessage": "Продовж схвалений процес у цій розмові. Виклич run_workflow з resume {token} і response \"continue\".",
+  "mobileChat.commercialScope": "Кожне надсилання запускає один крок. Спершу перевірте дані. Ліміт витрат на завдання (USD, необов’язково). Залиште поле порожнім, щоб використовувати залишок коштів за тарифом.",
   "mobileChat.offline": "Немає з’єднання. Чернетка залишається на екрані.",
   "mobileChat.currentSession": "Поточний сеанс",
   "mobileChat.usage": "Баланс і використання ШІ",

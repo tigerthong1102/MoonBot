@@ -46,7 +46,7 @@ export function workRecovery(s, master, usage) {
       owner,
       period,
     );
-    return { jobs: jobs.map((j) => ({ ...j, stopped: Boolean(j.stopped), ...usage(owner, j.task) })) };
+    return { jobs: jobs.map((j) => ({ ...j, budget: j.budget === 0 ? null : j.budget, stopped: Boolean(j.stopped), ...usage(owner, j.task) })) };
   }
   function restore(owner, task, period) {
     check(s.active(owner).id === period, "period_changed");

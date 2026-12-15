@@ -92,6 +92,7 @@ test("commercial parallel review is opt-in, checks capacity and requires headroo
   await assert.rejects(f.run({ saveProgress: true }), /invalid_work/);
   f.s.run("UPDATE ai_periods SET ceiling=50000");
   await assert.rejects(f.run(), /allowance_exhausted/);
+  await assert.rejects(f.run({ budget: null }), /allowance_exhausted/);
   for (const sample of [low, busy, f]) {
     assert.equal(sample.keys.length, 0);
     assert.equal(sample.calls.length, 0);
@@ -202,4 +203,11 @@ test("five paid reviews with nested JSON escapes still fit one final coordinator
     assert.equal(s.active("buyer").spent, 24);
     assert.equal(s.active("buyer").pending, 0);
   }
+});
+
+test("parallel reviews can draw on the grant without an additional task cap", async (t) => {
+  const { run, calls } = await setup(t);
+  const r = await run({ budget: null });
+  assert.equal(calls.length, 5);
+  assert.equal(r.steps, 5);
 });

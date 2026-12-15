@@ -11,7 +11,7 @@ const roles = [
 ];
 const start = {operation:"step",step:0,text:"Reconcile the capacity plan. Do not contact anyone."};
 const proposal = (team=roles) => JSON.stringify({focus:"Optimize output",team});
-async function setup(t, { scores } = {}) {
+async function setup(t, { scores, reasoning, endpointReasoning } = {}) {
   const {s,ai,options,calls} = inferenceFixture(undefined,undefined,true);
   t.after(()=>s.db.close());
   const rows = ["vendor/large","vendor/basic"].map((id,i)=>({
@@ -20,6 +20,7 @@ async function setup(t, { scores } = {}) {
     supported_parameters:i?["max_tokens"]:["max_tokens","reasoning"],
     pricing:{prompt:"0.0000001",completion:i?"0.0000002":"0.0000004"},
   }));
+  if (reasoning) rows[0].reasoning = reasoning;
   if (scores) rows[0].benchmarks = {artificial_analysis:scores};
 
   options.rows=rows;
@@ -27,6 +28,7 @@ async function setup(t, { scores } = {}) {
     const endpoint=routeFixture(id);
     endpoint.endpoints[0].pricing=rows.find(row=>row.id===id).pricing;
     endpoint.endpoints[0].max_completion_tokens=4096;
+    if (endpointReasoning) endpoint.endpoints[0].supported_parameters.push("reasoning");
 
     return endpoint;
   };
@@ -300,4 +302,41 @@ test("a long decision keeps the entire brief, corrections and answers without ch
   const {task: _task, ...result} = saved.history[0];
   assert.deepEqual(context.handoffs,[result]);
   assert.deepEqual(state,saved);
+});
+
+test("use partial reasoning headroom on the last analysis without spending the review reserve", async t => {
+  const {s} = await setup(t);
+  const model = "vendor/large";
+  const caps = s.kenCapabilities(model);
+  s.kenCapabilities = id => id === model ? {...caps, maxOutput:8192} : {...caps, reasoning:false};
+  s.modelRates = () => [
+    {id:model, prompt:2, completion:15},
+    {id:"vendor/basic", prompt:0.1, completion:1},
+  ];
+  const job = {...roles[0], model};
+  const state = {text:"Compare alternatives", roles:[job,job], history:[]};
+  const first = kenTurn(state,1), last = kenTurn(state,2);
+  const input = Buffer.byteLength(JSON.stringify(last.body)) + 1200;
+  const reserve = 2 * (14200 * 0.1 + 768);
+  const remaining = reserve + 2 * input + 4500 * 15;
+  assert.deepEqual(chooseTeamModel(s,"a",remaining,first),{model,output:3072});
+  assert.deepEqual(chooseTeamModel(s,"a",remaining,last),{model,output:4500});
+  assert.equal(chooseTeamModel(s,"a",remaining-1,last).output,4499);
+  assert.equal(chooseTeamModel(s,"a",remaining,{...last,job:{...job,level:"draft"}}).output,3072);
+  s.kenCapabilities = id => id === model ? {...caps,maxOutput:8192,context:input + 3500} : {...caps,reasoning:false};
+  assert.equal(chooseTeamModel(s,"a",remaining,last).output,3500);
+});
+
+test("reserve room for short handoffs and audits only with advertised effort support",async t=>{
+  const supported_efforts=["high","medium","low"];
+  for (const [normal,endpointReasoning,effort] of [
+    ["high",true],["medium",true,"low"],["low",true],["medium",false],["none",true],
+  ]) {
+    const {run,calls}=await setup(t,{reasoning:{supported_efforts,default_effort:normal},endpointReasoning});
+    let turn=await run(start,proposal([{...roles[0],model:"vendor/large",reason:"Compute"}]));
+    for (let step=1;step<=3;step++) turn=await run({operation:"step",step,continuation:turn.continuation},"work");
+    for (const call of calls) assert.match(call.body.messages[0].content,/Only the human owner can approve/);
+    assert.deepEqual(calls.map(c=>c.body.reasoning),[undefined,effort?{effort}:undefined,effort?{effort}:undefined,undefined]);
+    assert.equal(turn.done,true);
+  }
 });

@@ -89,7 +89,7 @@ import {
   withoutDesktopCompanionAccess,
 } from "./desktop-companion-client.mjs";
 import { isKnownSkin, skinChrome } from "./skin-overlay.cjs";
-import { credentialResult, installCredentialStoreIpc, readSecureCredentials, writeSecureCredentials } from "./secure-credentials.mjs";
+import { credentialResult, secureStoreAvailable, installCredentialStoreIpc, readSecureCredentials, writeSecureCredentials } from "./secure-credentials.mjs";
 import { createMobileAccountChatWindow } from "./mobile-account-chat-window.mjs";
 import { createMobileDraftReceiver } from "./mobile-draft-receiver.mjs";
 import { createControlPlaneClient } from "./control-plane-client.mjs";
@@ -160,7 +160,7 @@ let desktopWorkspaceManager = null;
 let desktopWorkspaceOwner = null;
 let pendingOrganizationEntry = takeOrganizationDeepLink(process.argv);
 function appWindows() {
-  return BrowserWindow.getAllWindows().filter((win) => !isTalkPanel(win) && !isLocalAppWindow(win) && !isCompanyWindow(win));
+  return BrowserWindow.getAllWindows().filter((win) => !isTalkPanel(win) && !accountChat.owns?.(win) && !isLocalAppWindow(win) && !isCompanyWindow(win));
 }
 const cloudEntry = createCloudEntry({
   reveal: () => { if (!desktopTray?.show()) activateExistingWindow(appWindows()); },
@@ -280,7 +280,8 @@ let serverProc = null;
 let serverReady = !app.isPackaged;
 let secureCredentials = {};
 let secureCredentialState = null;
-const accountChat = createMobileAccountChatWindow(process.env, () => void dialog.showMessageBox({ message: nativeT("native.dialog.connectFailed.title") }));
+const accountChat = createMobileAccountChatWindow(process.env, () => void dialog.showMessageBox({ message: nativeT("native.dialog.connectFailed.title") }),
+  app.isPackaged ? require("../package.json").startupbotMobileOrigin : undefined);
 let desktopDataDirLease = null;
 // The folder this process leases; environmentsState.activeId can name a remote server instead.
 let runningDataDir = null;
@@ -391,7 +392,7 @@ let credentialStoreUnavailable = false;
 async function loadSecureCredentials() {
   const result = await readSecureCredentials({
     exists: () => fs.existsSync(CREDENTIALS_FILE),
-    isAvailable: () => safeStorage.isAsyncEncryptionAvailable(),
+    isAvailable: () => secureStoreAvailable(safeStorage),
     readFile: () => fs.readFileSync(CREDENTIALS_FILE),
     decrypt: (buffer) => safeStorage.decryptStringAsync(buffer),
     sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
@@ -659,9 +660,9 @@ async function startDesktopCompanion({ waitForHosted = true, remember = true, ro
   if (app.isPackaged && serverProc && !phoneSecretIdentity) {
     const ready = await pairingReadiness();
     if (generation !== companionLaunchGeneration || desktopShutdownStarted) return desktopCompanionState();
-    if (!ready && process.platform === "darwin") {
+    if (!ready) {
       companionDesiredThisLaunch = false;
-      return { ...await desktopCompanionState(), enabled: false, error: nativeT("native.dialog.phoneKeyRetry") };
+      return { ...await desktopCompanionState(), enabled: false, error: process.platform === "darwin" ? nativeT("native.dialog.phoneKeyRetry") : nativeT("native.dialog.phoneStoreRetry") };
     }
   }
   const localState = await startCompanion(companionLaunchOptions());
@@ -2237,7 +2238,7 @@ ipcMain.handle("desktop:skin", (event, skin) => {
     if (win && !win.isDestroyed()) {
       try { win.setBackgroundColor(color); } catch {}
     }
-    if (mainWindow && event.sender === mainWindow.webContents) { inbox.applySkin(mainWindow, skin); chromeRail.wearSkin(skin); }
+    if (mainWindow && event.sender === mainWindow.webContents) { inbox.applySkin(mainWindow, skin); chromeRail.wearSkin(skin); accountChat.applySkin?.(skin); }
   } catch {}
   return true;
 });
@@ -2689,7 +2690,7 @@ async function saveWorkspaceCredential(name, value, options) {
   if (!patchFor || typeof value !== "string") {
     throw new Error("Unsupported credential");
   }
-  if (app.isPackaged && !(await credentialResult(safeStorage.isAsyncEncryptionAvailable()))) {
+  if (app.isPackaged && !(await credentialResult(secureStoreAvailable(safeStorage)))) {
     throw new Error("The operating-system credential store is unavailable");
   }
   const secret = value.trim();

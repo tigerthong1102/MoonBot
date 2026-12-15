@@ -52,6 +52,7 @@ function fixtureVault(file, grantExists) {
   const key = randomBytes(32);
   const safeStorage = {
     isAsyncEncryptionAvailable: async () => true,
+    getSelectedStorageBackend: () => "gnome_libsecret",
     encryptStringAsync: async (input) => {
       const iv = randomBytes(12);
       const cipher = createCipheriv("aes-256-gcm", key, iv);

@@ -23,8 +23,14 @@ export async function credentialResult(operation, timeoutMs = 12_000) {
   }
 }
 
+export async function secureStoreAvailable(storage, platform = process.platform) {
+  if (!(await storage.isAsyncEncryptionAvailable())) return false;
+  if (platform !== "linux") return true;
+  return ["gnome_libsecret", "kwallet", "kwallet5", "kwallet6"].includes(storage.getSelectedStorageBackend?.());
+}
+
 export async function writeSecureCredentials(file, credentials, safeStorage) {
-  if (!(await credentialResult(safeStorage.isAsyncEncryptionAvailable()))) {
+  if (!(await credentialResult(secureStoreAvailable(safeStorage)))) {
     throw new Error("The operating-system credential store is unavailable");
   }
   fs.mkdirSync(path.dirname(file), { recursive: true });

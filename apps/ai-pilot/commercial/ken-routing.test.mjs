@@ -74,3 +74,54 @@ test("difficult decisions prefer reasoning capacity and recent peers before pric
   assert.equal(kenRecommendation(list,{budget:60,now}),"v/old-pro");
   assert.equal(kenRecommendation(list,{budget:1000,now,selected:"v/next-mini"}),"v/next-mini");
 });
+
+test("price breaks close ties, without turning formatting features into decision quality", () => {
+  const now = Date.UTC(2026, 11, 15);
+  const offer = (id, days, limit) => ({ id, limit, maxOutput: 8192, reasoning: true, created: now / 1000 - days * 86400 });
+  const list = [
+    {...offer("other/future-mini", 0, 1), concise: true, structured: true, tools: true},
+    offer("a/new-astra", 1, 750), offer("b/fable-next", 7, 450), offer("c/older-pro", 13, 20),
+  ];
+  for (const rows of [list, [...list].reverse()]) {
+    assert.equal(kenRecommendation(rows, {budget: 800, now}), "b/fable-next");
+    assert.equal(kenRecommendation(rows, {budget: 800, now, history: [
+      {ken: true, model: "b/fable-next", incomplete: true},
+    ]}), "a/new-astra");
+    assert.equal(kenRecommendation(rows, {budget: 800, now, selected: list[0].id}), list[0].id);
+  }
+});
+
+test("fit a high-capacity planner in the existing approval without billing for a recommendation", async t => {
+  const {body,post,s,calls}=await setup(t);
+  const [first,second]=s.catalog.read().plans[0].models;
+  s.modelRates=()=>[{id:first,prompt:0.1,completion:0.5},{id:second,prompt:8,completion:40}];
+  s.kenCapabilities=id=>kenCapabilities({supported_parameters:id===second?["reasoning"]:[],top_provider:{max_completion_tokens:8192}});
+  const {ken}=await (await post({action:"read",id:body.id})).json();
+  assert.equal(ken.recommended.decision,second);
+  assert.equal(ken.modelLimits[second],200000);
+  assert.equal(calls.length,0);
+});
+
+test("compare verified catalog dimensions before names, recency or cost, preserving manual choices", () => {
+  const offer = (id,limit,intelligence_index,finance_and_accounting_index,outputs=["text"]) => ({
+    id,limit,...kenCapabilities({
+      architecture:{output_modalities:outputs},supported_parameters:["reasoning"],
+      top_provider:{max_completion_tokens:8192},
+      benchmarks:{artificial_analysis:{intelligence_index,finance_and_accounting_index,unknown:"ignore"}},
+    }),
+  });
+  const list = [
+    offer("a/expensive",800,65,70),offer("b/peer",300,64,59),offer("c/pro",2,42,81),
+    offer("d/image",1,99,99,["text","image"]),offer("e/discount-contributor",1,100,100),
+    offer("f/unmeasured",1,"98",-10),offer("g/unknown",3,101,null),
+  ];
+  for (const rows of [list,[...list].reverse()]) {
+    assert.equal(kenRecommendation(rows,{budget:900}),"b/peer");
+    assert.equal(kenRecommendation(rows,{budget:900,dimension:"finance_and_accounting"}),"c/pro");
+    assert.equal(kenRecommendation(rows,{budget:900,dimension:"engineering"}),"b/peer");
+    assert.equal(kenRecommendation(rows,{budget:900,selected:"d/image"}),"d/image");
+    assert.equal(kenRecommendation(rows,{budget:900,history:[{ken:true,model:"b/peer",incomplete:true}]}),"a/expensive");
+  }
+  assert.deepEqual(list[5].scores,{});
+  assert.deepEqual(list[6].scores,{});
+});

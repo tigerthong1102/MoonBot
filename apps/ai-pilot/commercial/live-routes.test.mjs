@@ -281,3 +281,26 @@ test("Ken reserves the displayed ceiling for reasoning and honors a smaller live
     assert.equal(calls.at(-1).body.max_tokens,Math.min(max,3072));
   }
 });
+
+test("a recent reasoning planner fits the approved ceiling including cache writes", async t => {
+  const { kenPlanning } = await import("./ken.mjs");
+  const {s,options,refresh,mobile,ai,calls} = await setup();
+  t.after(() => s.db.close());
+  const row = options.rows[0];
+  row.supported_parameters.push("reasoning");
+  row.top_provider = {max_completion_tokens:128000};
+  row.pricing = options.endpoint.endpoints[0].pricing =
+    {prompt:"0.000008",input_cache_write:"0.000010",completion:"0.000040"};
+  options.endpoint.endpoints[0].max_completion_tokens = 8192;
+  await refresh();
+  const ken = kenPlanning(s, ai, mobile.usage);
+  const quote = ken.offer("a","demo",1);
+  assert.equal(quote.modelLimits[astra],200000);
+  assert.equal(quote.recommended?.decision,astra);
+  assert.equal(calls.length,0);
+  const body = {account:"a",id:"demo",confirm:"demo",model:astra,revision:1,limit:200000,period:quote.period};
+  const source = () => ({profile:{locale:"vi",goal:"Đánh giá phương án."}});
+  await ken.plan("a",body,async()=>{},source,()=>{});
+  assert.equal(calls[0].body.model,astra);
+  assert.equal(calls[0].body.max_tokens,3072);
+});

@@ -17,26 +17,56 @@ internal data class PlanTeamState(
     val done: Boolean = false,
     val uncertain: Boolean = false,
     val stopped: Boolean = false,
+    val total: Int = if (model.isEmpty()) 7 else 6,
+    val departments: List<String?> = emptyList(),
+    val usedModels: List<String> = emptyList(),
 ) {
+    val adaptive get() = model.isEmpty()
+    val limit get() = if (adaptive) 200000L else 50000L
+
     fun accept(receipt: PlanTeamReceipt, operation: String): PlanTeamState {
         require(receipt.task == task && receipt.account == account && receipt.commercial?.period == period)
-        require(receipt.cost >= 0 && receipt.pending >= 0 && receipt.steps in 0..6)
-        val overBudget = receipt.cost > 50000 || receipt.pending > 50000 - receipt.cost
+        require(receipt.cost >= cost && receipt.pending >= 0 && receipt.steps in steps..total)
+        val overBudget = receipt.cost > limit || receipt.pending > limit - receipt.cost
         if (operation == "step") {
             require(!uncertain && !done && receipt.steps == steps + 1)
             val roles = listOf("chief", "salesDesk", "finance", "growth", "operations", "coordinator")
-            require(receipt.role == roles[steps] && !receipt.reply.isNullOrBlank())
-            require(receipt.done != null && (receipt.steps < 6 || receipt.done == true))
-            require(receipt.done == true || !receipt.continuation.isNullOrBlank())
+            val count = if (adaptive) {
+                require(!receipt.model.isNullOrBlank() && receipt.model in requireNotNull(receipt.commercial).models)
+                if (receipt.stopped == true && receipt.done == true && receipt.continuation == null) {
+                    return copy(steps = receipt.steps, cost = receipt.cost, pending = receipt.pending, done = true,
+                        stopped = true, uncertain = overBudget, continuation = null)
+                }
+                val size = requireNotNull(receipt.total)
+                require(size == 1 || size in 4..7)
+                require((steps == 0 || size == total) && receipt.done == (receipt.steps == size))
+                require(receipt.stopped == false && receipt.incomplete != true)
+                val expected = when (steps) {
+                    0 -> "chief"
+                    size - 1 -> "coordinator"
+                    size - 2 -> "audit"
+                    else -> "specialist"
+                }
+                require(receipt.role == expected && (expected != "specialist" || !receipt.department.isNullOrBlank()))
+                size
+            } else {
+                require(receipt.role == roles[steps])
+                total
+            }
+            require(!receipt.reply.isNullOrBlank())
+            require(receipt.done != null && (receipt.steps < count || receipt.done == true))
+            require(if (receipt.done == true) receipt.continuation == null else !receipt.continuation.isNullOrBlank())
             return copy(
+                total = count, usedModels = usedModels + (receipt.model ?: model),
+                departments = departments + receipt.department,
                 steps = receipt.steps, continuation = receipt.continuation,
                 replies = replies + (requireNotNull(receipt.role) to requireNotNull(receipt.reply)),
                 cost = receipt.cost, pending = receipt.pending, done = receipt.done == true,
-                uncertain = overBudget, stopped = receipt.done == true && receipt.steps < 6,
+                uncertain = overBudget, stopped = receipt.done == true && receipt.steps < count,
             )
         }
         require(operation == "status" || operation == "stop" && receipt.stopped == true)
-        require(receipt.stopped != null && receipt.steps in steps..minOf(6, steps + 1))
+        require(receipt.stopped != null && receipt.steps in steps..minOf(total, steps + 1))
         return copy(
             steps = receipt.steps, cost = receipt.cost, pending = receipt.pending, done = done || receipt.stopped == true,
             stopped = stopped || receipt.stopped == true,
@@ -45,5 +75,5 @@ internal data class PlanTeamState(
         )
     }
 
-    val canContinue: Boolean get() = !done && !uncertain && pending == 0L && cost < 50000 && steps in 1..5 && !continuation.isNullOrBlank()
+    val canContinue: Boolean get() = !done && !uncertain && pending == 0L && cost < limit && steps in 1 until total && !continuation.isNullOrBlank()
 }

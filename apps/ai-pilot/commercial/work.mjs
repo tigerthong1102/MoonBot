@@ -1,3 +1,4 @@
+import { acceptTeamTurn, chooseTeamModel, kenTurn, teamOptions } from "./ken-team.mjs";
 import { workbookTurn, workbookSelection } from "./workbook-turn.mjs";
 import { parallelReviews } from "./parallel-team.mjs";
 import { workRecovery } from "./work-recovery.mjs";
@@ -11,6 +12,7 @@ import { requireState as check } from "./periods.mjs";
 // Cross-device progress requires an explicit opt-in on the first reservation.
 const recipe = new Map([
   ["team", workKinds.length + 1],
+  ["kenTeam", 7],
   ["sheet", 2],
   ["workbook", 2],
   ["chat", 30],
@@ -141,13 +143,16 @@ export function workEngine(s, master, generate, readCapacity) {
     );
   const recovery = workRecovery(s, master, usage);
   async function work(owner, input, authorize, onDelta, hooks) {
-    const { task, kind, period, step, model, budget: requested, operation } = input;
+    const { task, kind, period, step, budget: requested, operation } = input;
+    const adaptive = kind === "kenTeam";
     await authorize();
     if (operation === "recent") return recovery.recent(owner, period);
     check(typeof task === "string" && uuid.test(task) && recipe.has(kind), "invalid_work");
-    const uncapped = requested == null && kind !== "memory";
+    if (adaptive) check(input.model === undefined && !input.saveProgress && !input.parallel, "invalid_work");
+    const requiresLimit = adaptive || kind === "memory";
+    const uncapped = requested == null && !requiresLimit;
     check(uncapped || (Number.isSafeInteger(requested) && requested > 0 &&
-      (kind !== "memory" || requested <= 200000)), "invalid_work");
+      (!requiresLimit || requested <= 200000)), "invalid_work");
     const budget = uncapped ? 0 : requested;
     const old = row(owner, task);
     if (old) check(old.grantId === period && old.kind === kind && old.budget === budget, "work_changed");
@@ -214,9 +219,13 @@ export function workEngine(s, master, generate, readCapacity) {
         state.history.splice(0, 2);
       check(!step || state.history.length >= 2, "invalid_work");
     }
-    const { role, body } = kind === "workbook"
+    const team = adaptive ? kenTurn(state, step, step ? [] : teamOptions(s, owner, budget)) : undefined;
+    const { role, body } = team ?? (kind === "workbook"
       ? workbookTurn(text, state.history, input, state.reportLanguage)
-      : turn(kind, step, text, state.history, options);
+      : turn(kind, step, text, state.history, options));
+    const route = team && chooseTeamModel(s, owner, budget - usage(owner, task).cost, team);
+    const model = route?.model ?? input.model;
+    let complete = false;
     check(bodySize(body) <= maxBodyBytes, "invalid_work");
     if (kind === "team" && !step) {
       const placeholder = workKinds.map((k) => ({ role: roleFor(k).role, analysis: "x".repeat(600) }));
@@ -263,8 +272,8 @@ export function workEngine(s, master, generate, readCapacity) {
           validate();
         },
         {
-          stage: hooks?.stage,
-          kenOutput: hooks?.kenOutput,
+          stage: adaptive ? (_id, _reply, ok) => { complete = ok; } : hooks?.stage,
+          kenOutput: route?.output ?? hooks?.kenOutput,
           reserve(amount) {
             validate(amount);
             hooks?.reserve(request,amount);
@@ -339,7 +348,14 @@ export function workEngine(s, master, generate, readCapacity) {
       while (state.history.length > 8 || (state.history.length > 2 && bodySize(state.history) > maxBodyBytes))
         state.history.splice(0, 2);
     }
-    const done = step + 1 === recipe.get(kind) || !!row(owner, task).stopped;
+    const accepted = adaptive && acceptTeamTurn(state, team, reply, complete, model);
+    if (adaptive && !accepted) {
+      s.run("UPDATE ai_work SET stopped=1 WHERE owner=? AND task=?", owner, task);
+      return { ...usage(owner, task), model, role, done: true, stopped: true, incomplete: true };
+    }
+    if (accepted) reply = accepted.reply;
+    const stopped = !!row(owner, task).stopped;
+    const done = stopped || (adaptive ? accepted.done : step + 1 === recipe.get(kind));
     const continuation = done
       ? undefined
       : seal(master, scope(step + 1), JSON.stringify(state)).toString("base64url");
@@ -354,6 +370,7 @@ export function workEngine(s, master, generate, readCapacity) {
       ...usage(owner, task),
       reply,
       role,
+      ...(adaptive ? { total: accepted.total, department: accepted.department, model, stopped } : {}),
       ...(analysis ? { analysis } : {}),
       done,
       continuation,

@@ -20,4 +20,7 @@
     <string name="team_completed">Completed</string>
     <string name="team_wait">Working…</string>
     <string name="team_note">Five reviews and a summary. Start each step yourself.</string>
+    <string name="team_auto">Ken chooses the team and models</string>
+    <string name="team_auto_note">Approve each step. Up to seven steps.</string>
+    <string name="team_audit">Independent check</string>
 </resources>

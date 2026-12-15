@@ -20,4 +20,7 @@
     <string name="team_completed">Завершено</string>
     <string name="team_wait">Обработка…</string>
     <string name="team_note">Пять разборов и итоговый отчёт. Каждый шаг запускается вручную.</string>
+    <string name="team_auto">Ken выбирает команду и модели</string>
+    <string name="team_auto_note">Подтверждайте каждый шаг. До семи шагов.</string>
+    <string name="team_audit">Независимая проверка</string>
 </resources>

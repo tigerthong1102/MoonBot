@@ -64,7 +64,28 @@ async function open(path, connected, usage, failRefresh = false, waitForDraft, w
   return requests;
 }
 
-afterEach(() => { vi.unstubAllGlobals(); history.replaceState(null, "", "/mobile"); });
+afterEach(() => {
+  window.dispatchEvent(new Event("pagehide"));
+  vi.unstubAllGlobals();
+  history.replaceState(null, "", "/mobile");
+});
+
+it("stops account polling when the mobile page closes even if focus fires again", async () => {
+  vi.useFakeTimers();
+  try {
+    await open("/mobile", false);
+    const sync = vi.fn(async () => Response.json({ unchanged: true }));
+    vi.stubGlobal("fetch", sync);
+    await vi.advanceTimersByTimeAsync(4100);
+    expect(sync.mock.calls.map(([url]) => url)).toEqual(["/mobile/sync"]);
+    window.dispatchEvent(new Event("pagehide"));
+    window.dispatchEvent(new Event("focus"));
+    await vi.advanceTimersByTimeAsync(8100);
+    expect(sync).toHaveBeenCalledTimes(1);
+  } finally {
+    vi.useRealTimers();
+  }
+});
 
 it("can send from the same page after a provider denies its callback", async () => {
   const sends = await open("/mobile/callback?error=access_denied", false);

@@ -33,7 +33,17 @@ const drafts = new Map();
 const channel = typeof BroadcastChannel === "function" ? new BroadcastChannel("startupbot-account") : null;
 channel?.addEventListener("message", () => location.reload());
 window.addEventListener("pageshow", e => { if (e.persisted) location.reload(); });
-window.addEventListener("pagehide", () => { active?.abort(); company(); status(); el("chat").hidden = true; el("transcript").replaceChildren(); });
+let pageClosed = false;
+window.addEventListener("pagehide", () => {
+  pageClosed = true;
+  viewVersion++;
+  clearTimeout(syncTimer);
+  active?.abort();
+  company();
+  status();
+  el("chat").hidden = true;
+  el("transcript").replaceChildren();
+}, { once: true });
 function status(message = "", announcement = message) {
   el("status").textContent = message;
   const live = el("announcement");
@@ -308,10 +318,10 @@ async function action(work) {
 }
 function scheduleSync(delay = 4000) {
   clearTimeout(syncTimer);
-  if (account && !document.hidden) syncTimer = setTimeout(refreshAccountChat, delay);
+  if (!pageClosed && account && !document.hidden) syncTimer = setTimeout(refreshAccountChat, delay);
 }
 async function refreshAccountChat() {
-  if (!account || document.hidden) return;
+  if (pageClosed || !account || document.hidden) return;
   if (busy || syncing) return scheduleSync();
   const version = viewVersion, owner = account;
   syncing = true;

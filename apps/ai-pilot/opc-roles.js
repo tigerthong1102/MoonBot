@@ -18,6 +18,10 @@ const contracts=Object.freeze({
 
 export const workKinds=Object.freeze(Object.keys(contracts));
 
+export function isCompanyDraft(task) {
+  return task.kind==="ken" ? task.ken===true : workKinds.includes(task.kind);
+}
+
 export function roleFor(kind) {
   if (typeof kind!=="string" || !Object.hasOwn(contracts,kind)) throw new TypeError("Unknown OPC draft kind");
   return contracts[kind];

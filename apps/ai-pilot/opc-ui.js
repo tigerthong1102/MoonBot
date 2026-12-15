@@ -1,5 +1,5 @@
-import {founderToday,revealDraftSection} from "./opc-today.js";
-import {readyFor,roleFor,workKinds} from "./opc-roles.js";
+import {draftTitle,founderToday,revealDraftSection} from "./opc-today.js";
+import {readyFor,isCompanyDraft,roleFor,workKinds} from "./opc-roles.js";
 import {runPlan,workControls} from "./opc-plan.js";
 import { reconcileCash } from "./opc-cash.js";
 import { companyText } from "./opc-copy.js";
@@ -373,19 +373,35 @@ export function installCompany({el,api,owner,locale,localOnly=false,privateProfi
       const item = node("details");
       items.set(task,item);
       item.open = task === tasks[0];
-      if (!workKinds.includes(task.kind)) {
+      if (!isCompanyDraft(task)) {
         item.append(node("summary",t("unsupportedWork")));
         content.append(item);
         continue;
       }
-      item.append(node("summary",t(task.kind)+" · "+t(task.status)),node("pre",task.output));
+      item.append(node("summary",draftTitle(task,tasks,t)+" · "+t(task.status)),node("pre",task.output));
       if (task.local) {
         const {model,input,output,ms}=task.local;
         item.append(node("p",t("localGenerated")+" · "+model+" · "+input+" / "+output+" tokens · "+ms+" ms"));
       }
-      const contract=roleFor(task.kind);
-      if (task.roleVersion===contract.version && task.role===contract.role)
-        item.append(node("p",t(task.role)+" · "+t(contract.approvalCheck)));
+      if (task.ken) {
+        if (task.question) item.querySelector("summary").after(node("p",task.question));
+        if (task.outcomeFrom) {
+          const prior=tasks.find(t=>t.ken && t.id===task.outcomeFrom && t.status==="accepted");
+          if (prior?.outcome) item.querySelector("pre").before(node("strong",t("usedReport")),node("p",prior.outcome));
+        }
+        if (task.outcome) item.append(node("strong",t("ownerReport")),node("p",task.outcome));
+        item.append(node("p","Ken · "+task.model+" · "+t("checkPriority")));
+        const cost=task.providerCostMicros;
+        if (task.modelCalls===1 && Number.isSafeInteger(cost) && cost>=0) {
+          const amount=(cost/1_000_000).toLocaleString(locale,{minimumFractionDigits:2,maximumFractionDigits:6});
+          item.append(node("p",t("draftFee")+" · USD "+amount));
+        } else item.append(node("p",t("unknownCosts")));
+      }
+      else {
+        const contract=roleFor(task.kind);
+        if (task.roleVersion===contract.version && task.role===contract.role)
+          item.append(node("p",t(task.role)+" · "+t(contract.approvalCheck)));
+      }
       if (task.status === "review" && access === "pilot") {
         if (!data.stale && task.local) {
           const facts=task.kind==="marketing" ? ["source","product","audience","brand"] : ["source","customer","question","product","quote"];

@@ -164,7 +164,7 @@ export function draft(kind, record, now) {
 }
 
 function render(kind, company, now) {
-  const text = copy[company.locale];
+  const text = Object.hasOwn(copy,company.locale) ? copy[company.locale] : copy.en;
   const field = (label, value) => `${label} — ${value || text.missing}`;
   const heading = (title) => `${title} · ${company.name}`;
   const source = field(text.source, company.source);

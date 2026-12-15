@@ -20,6 +20,9 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.openmausbot.companion.R
 import com.openmausbot.companion.core.CompanionClient
+import com.openmausbot.companion.core.PlanNotice
+import com.openmausbot.companion.core.committedPercent
+import com.openmausbot.companion.core.notice
 import com.openmausbot.companion.core.Session
 import java.math.BigDecimal
 import java.text.DateFormat
@@ -98,10 +101,13 @@ private fun UsageSnapshot(session: Session, connectionId: String, lifecycle: Lif
         current.commercial?.let { plan ->
             key(connectionId, plan.period) { PlanDraft(session, connectionId, plan, locale, isOpen, loaded) }
         }
-        UsageValue(R.string.usage_available, usageAmount(current.available, locale))
-        current.expires?.let {
-            val format = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.LONG, locale)
-            UsageValue(R.string.usage_expiry, format.format(Date(it)))
+        if (current.commercial == null || current.available != 0L || current.expires != null) {
+            if (current.commercial != null) Text("StartupBot · Pilot", Modifier.semantics { heading() })
+            UsageValue(R.string.usage_available, usageAmount(current.available, locale))
+            current.expires?.let {
+                val format = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.LONG, locale)
+                UsageValue(R.string.usage_expiry, format.format(Date(it)))
+            }
         }
         UsageValue(R.string.usage_prior, current.pendingBeforeToday?.let { usageAmount(it, locale) }
             ?: stringResource(R.string.usage_missing))
@@ -138,6 +144,27 @@ private fun PlanDraft(
     Text(plan.name + " · " + usageAmount(current.remaining, locale) + " / " + usageAmount(current.allowance, locale), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
     UsageValue(R.string.usage_available, usageAmount(current.availableNow, locale))
     UsageValue(R.string.usage_pending, usageAmount(current.pending, locale))
+    UsageValue(R.string.usage_committed, NumberFormat.getPercentInstance(locale).format(current.committedPercent / 100.0))
+    when (current.notice) {
+        PlanNotice.CUSTOM -> {
+            val at = requireNotNull(current.noticeAt)
+            UsageValue(R.string.usage_alert, NumberFormat.getPercentInstance(locale).format(at / 100.0))
+        }
+        PlanNotice.HALF -> Text(stringResource(R.string.usage_half))
+        PlanNotice.LOW -> Text(stringResource(R.string.usage_low))
+        PlanNotice.CRITICAL -> Text(stringResource(R.string.usage_critical))
+        PlanNotice.FULL -> Text(stringResource(R.string.usage_full))
+        null -> Unit
+    }
+    for (window in current.windows) {
+        Column(Modifier.semantics(mergeDescendants = true) {}) {
+            Text(stringResource(R.string.usage_window, window.hours, usageAmount(window.remaining, locale), usageAmount(window.limit, locale)))
+            window.nextAt?.let {
+                val format = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, locale)
+                Text(stringResource(R.string.usage_recovery, format.format(Date(it))))
+            }
+        }
+    }
     if (current.active && current.availableNow > 0) {
         Text(stringResource(R.string.ui_model))
         for (option in current.models) {

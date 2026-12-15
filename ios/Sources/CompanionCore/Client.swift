@@ -692,7 +692,32 @@ public struct CompanionClient: Sendable {
     }
 
     public func company(account: String, action: CompanyAction) async throws -> CompanyRecord {
-        try await send(makeRequest("POST", "/api/opc", body: action.body(account: account)), as: CompanyRecord.self)
+        var request = try makeRequest("POST", "/api/opc", body: action.body(account: account))
+        if case .kenPlan = action { request.timeoutInterval = 180 }
+        let result = try await send(request, as: CompanyRecord.self)
+        if case let .kenOutcome(source, id, text) = action {
+            guard result.id == source.id, result.revision > source.revision,
+                  let draft = result.tasks.first(where: { $0.ken == true }), draft.id == id,
+                  draft.status == "accepted", draft.outcome == text.trimmingCharacters(in: .whitespacesAndNewlines)
+            else { throw URLError(.cannotParseResponse) }
+        }
+        if case let .kenPlan(source, model, question, contextFrom, includeOutcome) = action {
+            let previous = source.tasks.filter { $0.ken == true }.map(\.id)
+            let turns = result.tasks.filter { $0.ken == true }
+            guard result.id == source.id, result.revision > source.revision,
+                  let task = turns.first, task.kind == "ken", !task.id.isEmpty,
+                  turns.dropFirst().map(\.id) == previous, !source.tasks.contains(where: { $0.id == task.id }),
+                  task.after == previous.first, task.contextFrom == contextFrom,
+                  task.outcomeFrom == (includeOutcome ? previous.first : nil),
+                  !includeOutcome || turns.dropFirst().first?.outcome == source.tasks.first(where: { $0.ken == true })?.outcome,
+                  task.question == question?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  task.model == model, task.modelCalls == 1,
+                  task.status == (task.incomplete == true ? "rejected" : "review"),
+                  let cost = task.providerCostMicros, cost >= 0,
+                  !task.output.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            else { throw URLError(.cannotParseResponse) }
+        }
+        return result
     }
 
     public struct TodayActivity: Decodable, Sendable {
@@ -788,7 +813,9 @@ public struct CompanionClient: Sendable {
         public let models: [String]
         public let end, allowance, used, pending, remaining: Int64
         public let active: Bool
+        public let windows: [PlanWindow]?
         public let spendable: Int64?
+        public var noticeAt: Int? = nil
         public var availableNow: Int64 { active ? (spendable ?? remaining) : 0 }
 
         public func selectedModel(_ choice: String) -> String {
@@ -796,7 +823,8 @@ public struct CompanionClient: Sendable {
         }
 
         var valid: Bool {
-            (spendable.map { $0 >= 0 && $0 <= remaining } ?? true)
+            PlanWindow.valid(windows ?? [], available: availableNow, end: end)
+                && (spendable.map { $0 >= 0 && $0 <= remaining } ?? true)
                 && !period.isEmpty && !name.isEmpty && (!active || !models.isEmpty) && models.allSatisfy { !$0.isEmpty }
                 && end > 0 && allowance > 0 && used >= 0 && pending >= 0
                 && remaining == max(0, max(0, allowance - used) - pending)

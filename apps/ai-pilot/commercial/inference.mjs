@@ -177,10 +177,13 @@ export function inference(s, config, api = openRouter()) {
     return snapshot.routes;
   }
   s.modelInventory = () => inventory;
-  s.modelRates = (ids) =>
+  s.modelRates = (ids, { reservation = false } = {}) =>
     ids.flatMap((id) => {
       const rate = prices.get(id);
-      return rate ? [{ id, prompt: rate.prompt, completion: rate.completion }] : [];
+      if (!rate) return [];
+      return reservation
+        ? [{ id, prompt: rate.input, completion: rate.output }]
+        : [{ id, prompt: rate.prompt, completion: rate.completion }];
     });
   const sandbox = s.environment === "sandbox";
   const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
@@ -534,6 +537,7 @@ export function inference(s, config, api = openRouter()) {
     await funds.refresh();
     await authorize();
     check(keyRow(g.id)?.state === "ready");
+    const reservation = typeof record === "function" ? record : record?.reserve;
     s.reserve(
       owner,
       g.id,
@@ -543,7 +547,7 @@ export function inference(s, config, api = openRouter()) {
       k.cap,
       (held) => {
         s.run("INSERT INTO ai_route_receipts VALUES(?,?,?,?)", owner, id, selected.pin, selected.provider);
-        record?.(held);
+        reservation?.(held);
       },
       funds,
     );
@@ -596,19 +600,19 @@ export function inference(s, config, api = openRouter()) {
         if (reported > amount) rememberExcess(s, owner, id, reported);
       });
     }
-    const reply = response.choices?.[0]?.message?.content;
-    const calls = body.tools ? response.choices?.[0]?.message?.tool_calls : undefined;
-    check((typeof reply === "string" && reply.length) || Array.isArray(calls), "pending_reconciliation");
-    const answer = {
-      reply,
-      ...(calls ? { calls } : {}),
-      ...(scheduled ? { finish: response.choices[0].finish_reason } : {}),
-    };
+    const { message, finish_reason: finish } = response.choices?.[0] ?? {};
+    const reply = record?.stage && typeof message?.content !== "string" ? "" : message?.content;
+    const calls = body.tools ? message?.tool_calls : undefined;
+    check(record?.stage || (typeof reply === "string" && reply.length) || Array.isArray(calls), "pending_reconciliation");
+    const answer = { reply, ...(calls ? { calls } : {}), ...(scheduled ? { finish } : {}) };
+    let cost;
     try {
-      return { ...answer, cost: await reconcile(owner, id) };
-    } catch {
-      return { ...answer, pending: true };
+      record?.stage?.(id, reply, finish === "stop" && !message?.refusal);
+    } finally {
+      // A failed delivery write must never prevent reconciliation.
+      cost = await reconcile(owner, id).catch(() => undefined);
     }
+    return cost === undefined ? { ...answer, pending: true } : { ...answer, cost };
   }
   return {
     async scheduled(owner, id, model, prompt, authorize, record) {

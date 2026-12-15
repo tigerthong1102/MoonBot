@@ -26,6 +26,29 @@ enum AppLanguage: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
+    static let companyChoices = allCases.filter { $0 != .system }
+
+    var companyCode: String {
+        switch self {
+        case .traditionalChinese: "zh-tw"
+        case .simplifiedChinese: "zh"
+        case .system: Self.english.rawValue
+        default: rawValue.lowercased()
+        }
+    }
+
+    static func companyDefault(for locale: Locale) -> AppLanguage {
+        let tag = locale.identifier.replacingOccurrences(of: "_", with: "-").lowercased()
+        if let exact = companyChoices.first(where: { $0.rawValue.lowercased() == tag || $0.companyCode == tag }) {
+            return exact
+        }
+        let language = locale.language.languageCode?.identifier
+        if language == "zh" {
+            return locale.language.script?.identifier == "Hant" ? .traditionalChinese : .simplifiedChinese
+        }
+        return companyChoices.first { $0.locale?.language.languageCode?.identifier == language } ?? .english
+    }
+
     var label: LocalizedStringKey {
         switch self {
         case .system: "Follow the system"

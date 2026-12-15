@@ -3943,7 +3943,7 @@
   "approvalMode.customLocalOnly": "Custom approval must be changed in the local packaged desktop app",
   "approvalMode.customLocalOnlyDot": "Custom approval must be changed in the local packaged desktop app.",
   "onboarding.meet.otherWays": "Other ways to connect",
-  "onboarding.welcome.title": "Welcome to {app}",
+  "brand.slogan": "Build Your AI Team",
   "onboarding.welcome.connect": "Connect an AI to start.",
   "onboarding.meet.setupLater": "Set up later",
   "onboarding.meet.connectAi": "Connect an AI",

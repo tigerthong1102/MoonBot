@@ -7900,7 +7900,7 @@
   "settings.privacy.failed": "Не удалось сохранить. Попробуйте ещё раз.",
   "settings.privacy.checkin.title": "Ежедневная отметка",
   "settings.privacy.checkin.subtitle": "Одна анонимная отметка в день (случайный идентификатор установки, версия приложения, операционная система и тип приложения), чтобы мы могли считать активные установки. Ничего о вас или вашей работе.",
-  "onboarding.welcome.title": "Добро пожаловать в {app}",
+  "brand.slogan": "Создайте свою команду ИИ",
   "onboarding.welcome.connect": "Подключите ИИ, чтобы начать.",
   "onboarding.meet.otherWays": "Другие способы подключения",
   "onboarding.meet.setupLater": "Настроить позже",

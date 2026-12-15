@@ -3739,7 +3739,7 @@
   "approvalMode.customLocalOnly": "自定义批准只能在已安装的桌面应用中更改",
   "approvalMode.customLocalOnlyDot": "自定义批准只能在已安装的桌面应用中更改。",
   "onboarding.meet.otherWays": "其他连接方式",
-  "onboarding.welcome.title": "欢迎使用 {app}",
+  "brand.slogan": "打造你的 AI 团队",
   "onboarding.welcome.connect": "连接一个 AI 即可开始。",
   "onboarding.meet.setupLater": "稍后设置",
   "onboarding.meet.connectAi": "连接一个 AI",

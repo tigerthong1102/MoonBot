@@ -4442,7 +4442,7 @@
   "settings.privacy.failed": "सहेजा नहीं जा सका। फिर से कोशिश करें।",
   "settings.privacy.checkin.title": "दैनिक चेक-इन",
   "settings.privacy.checkin.subtitle": "दिन में एक गुमनाम चेक-इन (एक यादृच्छिक इंस्टॉल ID, ऐप संस्करण, ऑपरेटिंग सिस्टम और ऐप का प्रकार), ताकि हम सक्रिय इंस्टॉल गिन सकें। आपके या आपके काम के बारे में कुछ नहीं।",
-  "onboarding.welcome.title": "{app} में आपका स्वागत है",
+  "brand.slogan": "अपनी AI टीम बनाएँ",
   "onboarding.welcome.connect": "शुरू करने के लिए किसी AI को जोड़ें।",
   "onboarding.meet.otherWays": "जोड़ने के अन्य तरीके",
   "onboarding.meet.setupLater": "बाद में सेट अप करें",

@@ -132,6 +132,7 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice,sho
   box.append(node("h3",tracking?t("kenGoal.tracking"):conversation?t("kenGoal.direct"):"Ken · "+(o?states[o.status]:t("kenGoal.plan"))));
   for (const previous of data.previousGoals??[]) {
     const history=node("details");
+    history.dataset.kenArchive="";
     history.append(node("summary",t("kenGoal.archived")+" · "+previous.goal));
     if (previous.initiative) {
       for (const round of [previous.initiative.previous,previous.initiative]) {

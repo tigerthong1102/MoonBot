@@ -108,10 +108,10 @@ struct CompanyWorkspaceView: View {
                 LabeledContent("Language") { Text(companyLanguage.label) }
                 LabeledContent("Business stage") { Text(setup.stage == "existing" ? "Operating" : "Testing an idea") }
                 LabeledContent("Business type", value: businessName(setup.template, setup.businessLabel, locale))
-                LabeledContent("Goal", value: setup.goal)
-                LabeledContent("Product or service", value: setup.product)
-                LabeledContent("Target customers", value: setup.audience)
-                LabeledContent("Source", value: setup.source)
+                KenReference(title: "Goal", value: setup.goal)
+                KenReference(title: "Product or service", value: setup.product)
+                KenReference(title: "Target customers", value: setup.audience)
+                KenReference(title: "Source", value: setup.source)
             }
             Button("Save") {
                 run(.create(setup, version: index.version, language: companyLanguage.companyCode))
@@ -151,11 +151,11 @@ struct CompanyWorkspaceView: View {
             if let template = value.template, let business = value.businessType {
                 LabeledContent("Business type", value: businessName(template, business, locale))
             }
-            if let goal = value.goal { Text(verbatim: goal) }
-            if let priority = value.priority, !priority.isEmpty { Text(verbatim: priority).bold() }
+            if let goal = value.goal { KenReference(title: "Goal", value: goal) }
+            if let priority = value.priority, !priority.isEmpty { KenReference(title: "Priority", value: priority) }
             if let deadline = value.deadline, !deadline.isEmpty { LabeledContent("Deadline", value: deadline) }
-            if let blocker = value.blocker, !blocker.isEmpty { LabeledContent("Blocker", value: blocker) }
-            if let source = value.source { LabeledContent("Source", value: source) }
+            if let blocker = value.blocker, !blocker.isEmpty { KenReference(title: "Blocker", value: blocker) }
+            if let source = value.source { KenReference(title: "Source", value: source) }
             if let updated = value.updatedAt {
                 Text(Date(timeIntervalSince1970: Double(updated)/1000), format: .dateTime).foregroundStyle(.secondary)
             }
@@ -198,13 +198,9 @@ struct CompanyWorkspaceView: View {
             ForEach(value.tasks) { draft in
                 Section {
                     if let question = draft.question {
-                        Text(verbatim: question).font(.subheadline).bold().textSelection(.enabled)
+                        KenReference(title: "Message", value: question)
                     }
-                    if draft.ken == true {
-                        KenReading(source: draft.output).id(draft.id)
-                    } else {
-                        Text(verbatim: draft.output).textSelection(.enabled).id(draft.id)
-                    }
+                    KenReading(source: draft.output).id(draft.id)
                     if let calls = draft.modelCalls, calls >= 0, let micros = draft.providerCostMicros, micros >= 0 {
                         let amount = (Decimal(micros) / 1_000_000).formatted(.number.locale(locale).precision(.fractionLength(2...6)))
                         Text("AI calls \(calls) · Provider cost USD \(amount)")
@@ -236,8 +232,7 @@ struct CompanyWorkspaceView: View {
                     } else if draft.status == "accepted" { Text("Accepted") }
                     else if draft.status == "rejected" { Text("Rejected") }
                     if let outcome = draft.outcome {
-                        Text("Your reported result").font(.subheadline).bold()
-                        Text(verbatim: outcome).textSelection(.enabled)
+                        KenReference(title: "Your reported result", value: outcome)
                     } else if value.kenReportFor == draft.id, draft.status == "accepted" {
                         KenResultEditor { run(.kenOutcome(value, task: draft.id, text: $0)) }
                     }

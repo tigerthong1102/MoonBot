@@ -127,11 +127,7 @@ private fun KenTable(rows: List<List<String>>) {
 @Composable
 internal fun KenReport(team: PlanTeamState, index: Int, role: String, locale: Locale) {
     val newest = index == team.replies.lastIndex
-    val text = team.replies[index].second
     var expanded by remember(team.task, index, newest) { mutableStateOf(newest) }
-    var copied by remember(team.task, index) { mutableStateOf(false) }
-    val clipboard = LocalClipboard.current
-    val scope = rememberCoroutineScope()
     val colors = MaterialTheme.colorScheme
     val color = if (newest) colors.primary else colors.onSurfaceVariant
     HorizontalDivider()
@@ -148,26 +144,32 @@ internal fun KenReport(team: PlanTeamState, index: Int, role: String, locale: Lo
         }
         Text(if (expanded) "−" else "+", color = colors.primary, style = MaterialTheme.typography.titleLarge)
     }
-    if (expanded) {
-        SelectionContainer {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                for ((label, body, rows) in remember(text) { kenParagraphs(text) }) {
-                    if (rows.isNotEmpty()) {
-                        KenTable(rows)
-                        continue
-                    }
-                    Text(buildAnnotatedString {
-                        withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(label) }
-                        append(body)
-                    }, style = MaterialTheme.typography.bodyLarge)
+    if (expanded) KenReading(team.replies[index].second)
+}
+
+@Composable
+internal fun KenReading(text: String) {
+    var copied by remember(text) { mutableStateOf(false) }
+    val clipboard = LocalClipboard.current
+    val scope = rememberCoroutineScope()
+    SelectionContainer {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            for ((label, body, rows) in remember(text) { kenParagraphs(text) }) {
+                if (rows.isNotEmpty()) {
+                    KenTable(rows)
+                    continue
                 }
+                Text(buildAnnotatedString {
+                    withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(label) }
+                    append(body)
+                }, style = MaterialTheme.typography.bodyLarge)
             }
         }
-        TextButton(onClick = {
-            scope.launch {
-                clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("Ken", text)))
-                copied = true
-            }
-        }) { Text(stringResource(if (copied) R.string.ui_copied else R.string.ui_copy_all)) }
     }
+    TextButton(onClick = {
+        scope.launch {
+            clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("Ken", text)))
+            copied = true
+        }
+    }) { Text(stringResource(if (copied) R.string.ui_copied else R.string.ui_copy_all)) }
 }

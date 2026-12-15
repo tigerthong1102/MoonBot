@@ -1,6 +1,27 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Priority": {"extractionState": "manual", "localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Top priority"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Höchste Priorität"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Prioridad máxima"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Priorité absolue"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "शीर्ष प्राथमिकता"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "最優先"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Prioridade máxima"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "最高优先级"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "最高優先級"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Пріоритет №1"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Ưu tiên hàng đầu"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "En yüksek öncelik"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Najwyższy priorytet"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Высокий приоритет"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Priorità massima"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "최우선 순위"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Prioritas utama"}},
+        "th": {"stringUnit": {"state": "translated", "value": "ความสำคัญสูงสุด"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "اولویت بالا"}}
+    }},
     "business.remember": {"extractionState": "manual", "localizations": {
         "de": {"stringUnit": {"state": "translated", "value": "Diese Aufgabe bis zu 24 Stunden verschlüsselt in meinem Konto speichern"}},
         "en": {"stringUnit": {"state": "translated", "value": "Save this task encrypted in my account for up to 24 hours"}},

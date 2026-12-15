@@ -43,10 +43,13 @@ export function initiativeView(data,{box,t,node,button,line,checkbox,launch,requ
   };
   if (cycle.previous) archive(cycle.previous);
   if (job.skill) line(t("kenGoal.skills"),job.skill.name+" · "+job.skill.source);
-  line(t("goalField"),job.goal);
+  const owner=line(t("goalField"),job.goal);
+  if (owner) owner.dataset.owner="";
   const tokens=job.calls.reduce((sum,c)=>sum+(Number.isSafeInteger(c.input)?c.input:0)+(Number.isSafeInteger(c.output)?c.output:0),0);
   box.append(node("p",job.model+" · "+job.calls.length+"/"+job.limit+" · "+tokens+" "+t("kenGoal.tokens")+" · "+t("kenGoal.localFee")));
   renderRound(cycle,box);
+  const decision=box.querySelector(":scope > [data-ken-decision]");
+  if (decision && owner) owner.before(decision);
   if (cycle.review || cycle.result) box.append(node("p",label("evidence")));
   if (["running","planning"].includes(job.status)) {
     box.append(node("p",t("kenGoal.interrupted")));

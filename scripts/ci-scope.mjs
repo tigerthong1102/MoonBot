@@ -88,6 +88,7 @@ export const VITEST_SUBSETS = {
       "scripts/after-pack.test.mjs",
       "scripts/generate-locale.test.mjs",
       "scripts/vietnamese-locales.test.mjs",
+      "scripts/testing/opc-business.test.mjs",
       "scripts/startupbot-runtime-branding.test.ts",
       "scripts/testing/bot-tools-ui.e2e.test.ts",
       "scripts/testing/department-access-ui.e2e.test.ts",

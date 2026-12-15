@@ -176,7 +176,7 @@ private struct PlanDraft: View {
             }
             if sending { ProgressView() }
             if failed { Text("Refresh balance and usage", tableName: "StartupBotMobile") }
-            if !reply.isEmpty { Text(verbatim: reply).textSelection(.enabled) }
+            if !reply.isEmpty { KenReading(source: reply) }
         } header: { Text(verbatim: plan.name) }
         .onChange(of: loaded) { latest = nil; failed = false }
         .onChange(of: plan.models) { latest = nil }

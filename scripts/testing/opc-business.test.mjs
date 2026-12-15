@@ -20,6 +20,7 @@ it.each(Object.keys(names))("provides every business choice and task correction 
   const language=({"pt-br":"pt-BR",zh:"zh-Hans","zh-tw":"zh-Hant"})[locale]??locale;
   const suffix=({en:"",id:"-in","pt-br":"-pt-rBR","zh-tw":"-zh-rTW"})[locale]??"-"+locale;
   const android=read("android/app/src/main/res/values"+suffix+"/startupbot_business.xml");
+  expect(apple.Priority.localizations[language].stringUnit.value).toBe(mac["kenGoal.company.priority"]);
   const ios=key=>apple["business."+key].localizations[language].stringUnit.value;
   expect([...android.matchAll(/<item>([^<]+)<\/item>/gu)].map(m=>m[1])).toEqual(businessTypes.map(ios));
   for (const key of ["correction","remember","saved","empty","expires","forget","unavailable"]) expect(android).toContain(ios(key));

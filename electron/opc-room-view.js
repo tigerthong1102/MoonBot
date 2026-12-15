@@ -14,7 +14,8 @@ export function roomPanel(job,{node,t,names,scope,button,request,launch}) {
   panel.append(node("p",t(job.advisory?"kenGoal.followUpNote":"kenGoal.roomNote")));
   for (const a of job.answers) {
     const row=node("div");
-    row.append(node("strong",names[a.key]),node("p",job.plan[a.key]));
+    row.dataset.kenSection="";
+    row.append(node("strong",names[a.key]),reading(node,job.plan[a.key]));
     const track=button(t(a.checkedAt?"kenGoal.reopen":"kenGoal.checked"),()=>request("kenTrack",
       {...scope,task:a.task,role:a.key,checked:!a.checkedAt}),row);
     track.disabled=!!a.warnings.length;

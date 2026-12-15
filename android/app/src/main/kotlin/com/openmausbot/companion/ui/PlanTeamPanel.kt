@@ -216,8 +216,8 @@ internal fun PlanTeamPanel(
                 }
                 if (expanded) SelectionContainer {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(active.text)
-                        active.corrections.forEach { Text(it) }
+                        Text(active.text, style = MaterialTheme.typography.bodyLarge)
+                        active.corrections.forEach { Text(it, style = MaterialTheme.typography.bodyLarge) }
                     }
                 }
             }

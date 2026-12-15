@@ -1,8 +1,24 @@
 import CompanionCore
 import SwiftUI
 
+// Owner-supplied text stays literal, including punctuation and whitespace.
+struct KenReference: View {
+    let title: LocalizedStringKey
+    let value: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(title).font(.caption.bold()).foregroundStyle(.secondary)
+                .textCase(.uppercase).tracking(0.5).accessibilityAddTraits(.isHeader)
+            Text(verbatim: value).font(.callout).lineSpacing(3).textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
+        }.frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
 struct KenReading: View {
     let source: String
+    @State private var copied = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -32,7 +48,15 @@ struct KenReading: View {
                     .clipShape(RoundedRectangle(cornerRadius: 8))
                 }
             }
+            Button {
+                PlatformBridge.copyToPasteboard(source)
+                copied = true
+            } label: {
+                Label(copied ? "Copied" : "Copy All", systemImage: copied ? "checkmark" : "doc.on.doc")
+                    .font(.footnote.weight(.medium)).frame(minHeight: 44)
+            }.buttonStyle(.borderless)
         }
+        .onChange(of: source) { copied = false }
         .textSelection(.enabled)
     }
 
@@ -49,7 +73,6 @@ struct KenReport: View {
     let title: LocalizedStringKey
     let answer: PlanTeamReview.Answer
     let latest: Bool
-    @State private var copied = false
 
     var body: some View {
         if latest {
@@ -88,15 +111,6 @@ struct KenReport: View {
     }
 
     private var content: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            KenReading(source: answer.text)
-            Button {
-                PlatformBridge.copyToPasteboard(answer.text)
-                copied = true
-            } label: {
-                Label(copied ? "Copied" : "Copy All", systemImage: copied ? "checkmark" : "doc.on.doc")
-                    .font(.footnote.weight(.medium)).frame(minHeight: 36)
-            }.buttonStyle(.borderless)
-        }
+        KenReading(source: answer.text)
     }
 }

@@ -30,7 +30,7 @@ export function reading(node, source) {
   }
   const lines = String(source).split("\n");
   for (let i = 0; i < lines.length; i++) {
-    if (i) text.append(document.createTextNode("\n"));
+    if (i) text.append(marker("\n"));
     const count = tableLength(lines, i);
     if (count) {
       const scroll = node("span"), grid = node("span");

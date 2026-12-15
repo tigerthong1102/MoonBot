@@ -242,5 +242,5 @@ private fun PlanDraft(
     )
     if (sending) CircularProgressIndicator()
     if (failed) Text(stringResource(R.string.usage_refresh))
-    if (reply.isNotEmpty()) androidx.compose.foundation.text.selection.SelectionContainer { Text(reply) }
+    if (reply.isNotEmpty()) KenReading(reply)
 }

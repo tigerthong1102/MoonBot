@@ -78,9 +78,9 @@ struct PlanTeamView: View {
             else { Text(verbatim: team.model) }
         } label: { Text("Team review", tableName: "StartupBotMobile") }
         DisclosureGroup {
-            Text(verbatim: team.brief).textSelection(.enabled)
+            Text(verbatim: team.brief).font(.callout).lineSpacing(3).textSelection(.enabled)
             ForEach(team.corrections.indices, id: \.self) { index in
-                Text(verbatim: team.corrections[index]).textSelection(.enabled)
+                Text(verbatim: team.corrections[index]).font(.callout).lineSpacing(3).textSelection(.enabled)
             }
         } label: { Text("Message") }
         LabeledContent {

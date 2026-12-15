@@ -27,6 +27,14 @@ export function installCompany({el,api,owner,locale,languageNames,companySelect,
     if (text) element.textContent = text;
     return element;
   };
+  // Keep the exact source for owner input. Only format generated reports.
+  function reference(label,value) {
+    if (!localOnly || !reading) return node("p",label+" · "+value);
+    const field=node("div");
+    field.dataset.kenSection="";
+    field.append(node("strong",label),node("p",value));
+    return field;
+  }
   function button(key,run) {
     const control = node("button",t(key));
     control.type = "button";
@@ -249,7 +257,7 @@ export function installCompany({el,api,owner,locale,languageNames,companySelect,
         }
         proposed[key] = value;
         const display = key === "consent" ? t(value ? "yes":"no") : input.tagName === "SELECT" ? t(value) : value;
-        if (display) preview.append(node("p",t(key)+" · "+display));
+        if (display) preview.append(reference(t(key),display));
       }
       preview.append(node("p",t("policy")),roles());
       if (scope.id) preview.append(node("p",t("replace")));
@@ -340,7 +348,7 @@ export function installCompany({el,api,owner,locale,languageNames,companySelect,
     if (!profile.revoked && !paused && access === "pilot" && data.stale) {
       confirmation.append(node("summary",t("opc_stale")));
       for (const key of ["product","audience","brand","performance","priority","deadline","blocker","customer","question","quote"]) {
-        if (profile[key]) confirmation.append(node("p",t(key)+" · "+profile[key]));
+        if (profile[key]) confirmation.append(reference(t(key),profile[key]));
       }
       if (profile.cash) confirmation.append(node("p",profile.cashSource),node("pre",profile.cash));
       if (data.remaining?.length) confirmation.append(node("p",t("resetPlan")));
@@ -445,7 +453,9 @@ export function installCompany({el,api,owner,locale,languageNames,companySelect,
         content.append(item);
         continue;
       }
-      item.append(node("summary",draftTitle(task,tasks,t)+" · "+t(task.status)),localOnly && task.ken && reading ? reading(node,task.output) : node("pre",task.output));
+      const output=localOnly && reading ? reading(node,task.output) : node("pre",task.output);
+      if (localOnly && reading) item.dataset.kenDraft="";
+      item.append(node("summary",draftTitle(task,tasks,t)+" · "+t(task.status)),output);
       if (task.local) {
         const {model,input,output,ms}=task.local;
         item.append(node("p",t("localGenerated")+" · "+model+" · "+input+" / "+output+" tokens · "+ms+" ms"));
@@ -454,7 +464,7 @@ export function installCompany({el,api,owner,locale,languageNames,companySelect,
         if (task.question) item.querySelector("summary").after(node("p",task.question));
         if (task.outcomeFrom) {
           const prior=tasks.find(t=>t.ken && t.id===task.outcomeFrom && t.status==="accepted");
-          if (prior?.outcome) item.querySelector("pre").before(node("strong",t("usedReport")),node("p",prior.outcome));
+          if (prior?.outcome) output.before(node("strong",t("usedReport")),node("p",prior.outcome));
         }
         if (task.outcome) item.append(node("strong",t("ownerReport")),node("p",task.outcome));
         item.append(node("p","Ken · "+task.model+" · "+t("checkPriority")));
@@ -472,7 +482,7 @@ export function installCompany({el,api,owner,locale,languageNames,companySelect,
       if (task.status === "review" && access === "pilot") {
         if (!data.stale && task.local) {
           const facts=task.kind==="marketing" ? ["source","product","audience","brand"] : ["source","customer","question","product","quote"];
-          for (const key of facts) if (profile[key]) item.append(node("p",t(key)+" · "+profile[key]));
+          for (const key of facts) if (profile[key]) item.append(reference(t(key),profile[key]));
           const check=node("input"), label=node("label");
           check.type="checkbox";
           const accept=button("accept",()=>request("accept",{...scope,task:task.id,checkedFacts:check.checked}));

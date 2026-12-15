@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ken_business_title">व्यवसाय का प्रकार</string>
+    <string name="ken_business_custom">अपने व्यवसाय का प्रकार लिखें</string>
+    <string-array name="ken_business_choices">
+        <item>अभी तय नहीं</item>
+        <item>अन्य — खुद लिखें</item>
+        <item>सॉफ़्टवेयर सदस्यता</item>
+        <item>एजेंसी या फ्रीलांस</item>
+        <item>ऑनलाइन स्टोर</item>
+        <item>मार्केटिंग और विज्ञापन</item>
+        <item>रियल एस्टेट</item>
+        <item>मीडिया, फ़िल्म और सामग्री</item>
+        <item>खुदरा दुकान</item>
+        <item>थोक और वितरण</item>
+        <item>विनिर्माण</item>
+        <item>निर्माण और इंटीरियर</item>
+        <item>खानपान</item>
+        <item>यात्रा और आवास</item>
+        <item>शिक्षा और प्रशिक्षण</item>
+        <item>स्वास्थ्य और देखभाल</item>
+        <item>सौंदर्य और फ़िटनेस</item>
+        <item>कृषि</item>
+        <item>परिवहन और लॉजिस्टिक्स</item>
+        <item>प्रौद्योगिकी और आईटी सेवाएँ</item>
+        <item>परामर्श और पेशेवर सेवाएँ</item>
+        <item>वित्त और बीमा</item>
+        <item>घरेलू सेवाएँ और मरम्मत</item>
+        <item>आयोजन और मनोरंजन</item>
+        <item>गैर-लाभकारी और सामुदायिक कार्य</item>
+    </string-array>
+    <string name="ken_correction">अगले चरणों के लिए सुधार (वैकल्पिक)</string>
+</resources>

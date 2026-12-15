@@ -701,7 +701,7 @@ public struct CompanionClient: Sendable {
                   draft.status == "accepted", draft.outcome == text.trimmingCharacters(in: .whitespacesAndNewlines)
             else { throw URLError(.cannotParseResponse) }
         }
-        if case let .kenPlan(source, model, question, contextFrom, includeOutcome) = action {
+        if case let .kenPlan(source, model, question, contextFrom, includeOutcome, _) = action {
             let previous = source.tasks.filter { $0.ken == true }.map(\.id)
             let turns = result.tasks.filter { $0.ken == true }
             guard result.id == source.id, result.revision > source.revision,
@@ -860,12 +860,12 @@ public struct CompanionClient: Sendable {
     }
 
     public func teamReview(_ review: PlanTeamReview, operation: PlanTeamReview.Operation,
-                           account: String, plan: PlanUsage) async throws -> PlanTeamReview {
-        let body = try review.body(operation, account: account, plan: plan)
+                           account: String, plan: PlanUsage, correction: String? = nil) async throws -> PlanTeamReview {
+        let body = try review.body(operation, account: account, plan: plan, correction: correction)
         var request = try makeRequest("POST", "/api/commercial-work", body: body)
         if operation == .step { request.timeoutInterval = 300 }
         let result = try await send(request, as: PlanTeamReview.Response.self)
-        return try review.applying(result, operation: operation)
+        return try review.applying(result, operation: operation, correction: correction)
     }
 
     public struct PlanReply: Decodable, Sendable {

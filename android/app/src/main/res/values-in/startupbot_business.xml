@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ken_business_title">Jenis usaha</string>
+    <string name="ken_business_custom">Jelaskan jenis usaha Anda</string>
+    <string-array name="ken_business_choices">
+        <item>Belum ditentukan</item>
+        <item>Lainnya — isi sendiri</item>
+        <item>Langganan perangkat lunak</item>
+        <item>Agensi atau pekerja lepas</item>
+        <item>Toko daring</item>
+        <item>Pemasaran dan periklanan</item>
+        <item>Properti</item>
+        <item>Media, film, dan konten</item>
+        <item>Toko ritel</item>
+        <item>Grosir dan distribusi</item>
+        <item>Manufaktur</item>
+        <item>Konstruksi dan interior</item>
+        <item>Kuliner dan katering</item>
+        <item>Perjalanan dan penginapan</item>
+        <item>Pendidikan dan pelatihan</item>
+        <item>Kesehatan dan perawatan</item>
+        <item>Kecantikan dan kebugaran</item>
+        <item>Pertanian</item>
+        <item>Transportasi dan logistik</item>
+        <item>Teknologi dan layanan TI</item>
+        <item>Konsultasi dan jasa profesional</item>
+        <item>Keuangan dan asuransi</item>
+        <item>Layanan rumah dan perbaikan</item>
+        <item>Acara dan hiburan</item>
+        <item>Nirlaba dan komunitas</item>
+    </string-array>
+    <string name="ken_correction">Koreksi untuk langkah berikutnya (opsional)</string>
+</resources>

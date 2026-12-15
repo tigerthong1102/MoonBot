@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -52,14 +53,18 @@ internal fun PlanTeamPanel(
     var job by remember { mutableStateOf<PlanTeamState?>(null) }
     var busy by remember { mutableStateOf(false) }
     var changed by remember { mutableStateOf(false) }
+    val business = remember(connectionId, plan.period, model) { BusinessSelection() }
+    var amendment by remember(connectionId, plan.period) { mutableStateOf("") }
+    val taskBrief = if (model.isEmpty()) business.withBrief(brief) else brief
 
     fun run(operation: String) {
         if (busy || !isOpen() || guard?.invoke() != true) return
         val previous = job
         if (operation == "step" && previous != null && !previous.canContinue) return
+        val correction = amendment.trim().takeIf { operation == "step" && previous?.canCorrect == true && it.isNotBlank() }
         val task = previous?.task ?: UUID.randomUUID().toString()
         val selected = previous?.model ?: model
-        val question = previous?.text ?: brief
+        val question = previous?.text ?: taskBrief
         busy = true
         onBusy(true)
         onActive(true)
@@ -77,7 +82,7 @@ internal fun PlanTeamPanel(
                     if (previous == null) job = active
                     val request = if (operation == "step") PlanTeamRequest(
                         account, active.period, task, operation, active.steps, selected.takeUnless { active.adaptive },
-                        if (active.steps == 0) question else null, active.continuation, active.adaptive,
+                        if (active.steps == 0) question else null, active.continuation, active.adaptive, correction,
                     ) else PlanTeamRequest(account, active.period, task, operation, adaptive = active.adaptive)
                     client.planTeam(request)
                 }
@@ -85,11 +90,14 @@ internal fun PlanTeamPanel(
                 if (!isOpen() || guard?.invoke() != true) return@launch
                 if (result == null) throw IllegalStateException()
                 val active = job ?: throw IllegalStateException()
-                job = active.accept(result, operation)
+                job = active.accept(result, operation, correction)
+                if (operation == "step") amendment = ""
                 onUsage(requireNotNull(result.commercial))
             } catch (error: TeamAccountChanged) {
                 job = null
                 changed = true
+                amendment = ""
+                business.reset()
                 onChanged()
             } catch (error: CancellationException) {
                 currentCoroutineContext().ensureActive()
@@ -114,9 +122,10 @@ internal fun PlanTeamPanel(
         if (active == null) {
             if (changed) Text(stringResource(R.string.team_changed))
             if (plan.active && plan.availableNow > 0) {
+                if (adaptive) BusinessPicker(business, !busy)
                 Button(
                     onClick = { run("step") },
-                    enabled = !busy && canStart && (if (adaptive) plan.models.isNotEmpty() else model in plan.models) && brief.isNotBlank() && brief.toByteArray().size <= 6000 && plan.pending == 0L,
+                    enabled = !busy && canStart && (if (adaptive) plan.models.isNotEmpty() else model in plan.models) && taskBrief.isNotBlank() && taskBrief.toByteArray().size <= 6000 && plan.pending == 0L,
                 ) { Text(stringResource(if (adaptive) R.string.team_auto else R.string.team_start) + " · ≤ " + usageAmount(if (adaptive) 200000L else 50000L, locale)) }
             }
         } else {
@@ -125,6 +134,7 @@ internal fun PlanTeamPanel(
                 stringResource(R.string.team_pending) + " " + usageAmount(active.pending, locale))
             SelectionContainer {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    active.corrections.forEach { Text(it) }
                     active.replies.forEachIndexed { i, (role, reply) ->
                         Text(active.departments.getOrNull(i) ?: stringResource(teamRole(role)), style = MaterialTheme.typography.titleMedium)
                         if (adaptive) Text(active.usedModels[i], style = MaterialTheme.typography.bodySmall)
@@ -135,7 +145,13 @@ internal fun PlanTeamPanel(
             if (active.uncertain) Text(stringResource(R.string.team_uncertain))
             if (active.done) Text(stringResource(if (active.stopped) R.string.team_stopped else R.string.team_completed))
             if (active.canContinue && plan.active && plan.availableNow > 0 && plan.pending == 0L && (if (adaptive) plan.models.isNotEmpty() else active.model in plan.models)) {
-                Button(onClick = { run("step") }, enabled = !busy) { Text(stringResource(R.string.team_next)) }
+                if (active.canCorrect) {
+                    OutlinedTextField(value = amendment, onValueChange = { amendment = it }, enabled = !busy,
+                        label = { Text(stringResource(R.string.ken_correction)) },
+                        supportingText = { Text("${amendment.trim().toByteArray().size}/600") },
+                        isError = amendment.trim().toByteArray().size > 600)
+                }
+                Button(onClick = { run("step") }, enabled = !busy && amendment.trim().toByteArray().size <= 600) { Text(stringResource(R.string.team_next)) }
             }
             if (!active.done || active.pending > 0L) {
                 TextButton(onClick = { run("status") }, enabled = !busy) { Text(stringResource(R.string.team_check)) }
@@ -143,7 +159,7 @@ internal fun PlanTeamPanel(
             if (!active.done) {
                 TextButton(onClick = { run("stop") }, enabled = !busy) { Text(stringResource(R.string.team_stop)) }
             }
-            TextButton(onClick = { job = null; changed = false; onActive(false) }, enabled = !busy) {
+            TextButton(onClick = { job = null; changed = false; business.reset(); amendment = ""; onActive(false) }, enabled = !busy) {
                 Text(stringResource(R.string.team_clear))
             }
         }

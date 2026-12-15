@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ken_business_title">Type d’activité</string>
+    <string name="ken_business_custom">Décrivez votre activité</string>
+    <string-array name="ken_business_choices">
+        <item>À définir</item>
+        <item>Autre — saisie libre</item>
+        <item>Abonnement logiciel</item>
+        <item>Agence ou indépendant</item>
+        <item>Boutique en ligne</item>
+        <item>Marketing et publicité</item>
+        <item>Immobilier</item>
+        <item>Médias, cinéma et contenus</item>
+        <item>Commerce de détail</item>
+        <item>Commerce de gros et distribution</item>
+        <item>Fabrication</item>
+        <item>Bâtiment et aménagement intérieur</item>
+        <item>Restauration</item>
+        <item>Voyages et hébergement</item>
+        <item>Enseignement et formation</item>
+        <item>Santé et soins</item>
+        <item>Beauté et sport</item>
+        <item>Agriculture</item>
+        <item>Transport et logistique</item>
+        <item>Technologie et services informatiques</item>
+        <item>Conseil et services professionnels</item>
+        <item>Finance et assurance</item>
+        <item>Services à domicile et réparations</item>
+        <item>Événements et loisirs</item>
+        <item>Associations et initiatives locales</item>
+    </string-array>
+    <string name="ken_correction">Correction pour la suite (facultatif)</string>
+</resources>

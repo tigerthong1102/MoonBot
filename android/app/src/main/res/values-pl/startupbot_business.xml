@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ken_business_title">Rodzaj działalności</string>
+    <string name="ken_business_custom">Opisz rodzaj działalności</string>
+    <string-array name="ken_business_choices">
+        <item>Jeszcze nie określono</item>
+        <item>Inny — wpisz własny</item>
+        <item>Subskrypcja oprogramowania</item>
+        <item>Agencja lub freelancer</item>
+        <item>Sklep internetowy</item>
+        <item>Marketing i reklama</item>
+        <item>Nieruchomości</item>
+        <item>Media, film i treści</item>
+        <item>Handel detaliczny</item>
+        <item>Hurt i dystrybucja</item>
+        <item>Produkcja</item>
+        <item>Budownictwo i wnętrza</item>
+        <item>Gastronomia</item>
+        <item>Podróże i noclegi</item>
+        <item>Edukacja i szkolenia</item>
+        <item>Zdrowie i opieka</item>
+        <item>Uroda i fitness</item>
+        <item>Rolnictwo</item>
+        <item>Transport i logistyka</item>
+        <item>Technologie i usługi IT</item>
+        <item>Doradztwo i usługi specjalistyczne</item>
+        <item>Finanse i ubezpieczenia</item>
+        <item>Usługi domowe i naprawy</item>
+        <item>Wydarzenia i rozrywka</item>
+        <item>Organizacje społeczne i non profit</item>
+    </string-array>
+    <string name="ken_correction">Korekta do kolejnych kroków (opcjonalnie)</string>
+</resources>

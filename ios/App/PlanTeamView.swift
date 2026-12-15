@@ -15,6 +15,21 @@ struct PlanTeamView: View {
     @State private var running: PlanTeamReview.Operation?
     @State private var stopRequested = false
     @State private var failed = false
+    @State private var business = ""
+    @State private var custom = ""
+    @State private var amendment = ""
+    private var correction: String? {
+        let value = amendment.trimmingCharacters(in: .whitespacesAndNewlines)
+        return value.isEmpty ? nil : value
+    }
+    private var typedBrief: String {
+        guard model.isEmpty, !business.isEmpty else { return brief }
+        let label = businessName(business, custom, locale)
+        guard !brief.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, !label.isEmpty,
+              label.utf16.count <= 100, label.rangeOfCharacter(from: CharacterSet.controlCharacters.union(.newlines)) == nil
+        else { return "" }
+        return String(localized: "Business type", locale: locale) + " · " + label + "\n" + brief
+    }
 
     var body: some View {
         if let review {
@@ -22,7 +37,10 @@ struct PlanTeamView: View {
             actions(review)
             answers(review)
         } else {
-            let start = PlanTeamReview(account: account, plan: plan, model: model, brief: brief, adaptive: model.isEmpty)
+            if model.isEmpty {
+                BusinessTypePicker(selection: $business, custom: $custom, optional: true)
+            }
+            let start = PlanTeamReview(account: account, plan: plan, model: model, brief: typedBrief, adaptive: model.isEmpty)
             Button { run(start, .step) } label: {
                 VStack(alignment: .leading) {
                     if start.adaptive {
@@ -52,6 +70,9 @@ struct PlanTeamView: View {
         } label: { Text("Team review", tableName: "StartupBotMobile") }
         DisclosureGroup {
             Text(verbatim: team.brief).textSelection(.enabled)
+            ForEach(team.corrections.indices, id: \.self) { index in
+                Text(verbatim: team.corrections[index]).textSelection(.enabled)
+            }
         } label: { Text("Message") }
         LabeledContent {
             Text(verbatim: "\(team.steps) / \(team.total)")
@@ -90,8 +111,15 @@ struct PlanTeamView: View {
     @ViewBuilder private func actions(_ team: PlanTeamReview) -> some View {
         if !team.completed && !team.stopped {
             if !team.uncertain {
+                if team.canCorrect {
+                    TextField("business.correction", text: $amendment, axis: .vertical)
+                        .disabled(running != nil).accessibilityIdentifier("ken-correction")
+                    if let correction, correction.utf8.count > 600 {
+                        Text("Shorten your question or remove an attachment.").foregroundStyle(.red)
+                    }
+                }
                 Button { run(team, .step) } label: { Text("Next step", tableName: "StartupBotMobile") }
-                    .disabled(running != nil || failed || !team.canAdvance(using: plan))
+                    .disabled(running != nil || failed || (correction?.utf8.count ?? 0) > 600 || !team.canAdvance(using: plan))
                     .accessibilityIdentifier("managed-team-next")
             }
             Button {
@@ -104,13 +132,14 @@ struct PlanTeamView: View {
             .disabled(running != nil)
             .accessibilityIdentifier("managed-team-status")
         if team.stopped || team.completed || team.uncertain {
-            Button { review = nil; failed = false } label: { Text("Clear review", tableName: "StartupBotMobile") }
+            Button { review = nil; failed = false; business = ""; custom = ""; amendment = "" } label: { Text("Clear review", tableName: "StartupBotMobile") }
                 .disabled(running != nil)
         }
     }
 
     @MainActor private func run(_ team: PlanTeamReview, _ operation: PlanTeamReview.Operation) {
         guard running == nil, session.clientRevision == revision, session.connection?.id == connectionID else { return }
+        let update = operation == .step && team.canCorrect ? correction : nil
         running = operation
         review = team
         failed = false
@@ -119,13 +148,14 @@ struct PlanTeamView: View {
             do {
                 guard session.clientRevision == revision else { return }
                 updated = try await session.mobileAccountRequest(connectionID: connectionID) { client in
-                    try await client.teamReview(team, operation: operation, account: account, plan: plan)
+                    try await client.teamReview(team, operation: operation, account: account, plan: plan, correction: update)
                 }
             } catch {
                 if operation == .step { updated.markUnconfirmed() }
                 failed = true
             }
             guard revision == session.clientRevision, session.connection?.id == connectionID else { return }
+            if !failed && operation == .step { amendment = "" }
             review = updated
             if !failed { latest = updated.plan }
             running = nil

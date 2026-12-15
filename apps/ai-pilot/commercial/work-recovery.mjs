@@ -69,7 +69,8 @@ export function workRecovery(s, master, usage) {
         check(false, "work_changed");
       }
       const { question, role, reply, model } = data;
-      log.push({ question, role, reply, model });
+      log.push({ question, role, reply, model,
+        ...(r.kind === "kenTeam" ? {department:data.department,total:data.total} : {}) });
       continuation = data.continuation;
     }
     const incomplete = log.length !== totals.steps || !log.length;

@@ -47,6 +47,25 @@ it.each(["vi","en"])("creates a reviewed company, accepts a draft and revokes it
   const fields = el("opc").querySelectorAll("input[required]");
   expect(fields).toHaveLength(values.length);
   fields.forEach((field,i)=>{ field.value = values[i]; });
+  const types=el("opc").querySelector('option[value="custom"]').parentElement;
+  expect(types.value).toBe("unknown");
+  expect(types.options.length).toBeGreaterThan(20);
+  const choose=value=>{
+    types.value=value;
+    types.dispatchEvent(new document.defaultView.Event("change"));
+  };
+  choose("custom");
+  const business=types.parentElement.nextElementSibling.querySelector("input");
+  expect(business.required).toBe(true);
+  business.value="   ";
+  business.dispatchEvent(new document.defaultView.Event("input"));
+  expect(business.checkValidity()).toBe(false);
+  business.value="Custom <b>studio</b>";
+  business.dispatchEvent(new document.defaultView.Event("input"));
+  expect(business.checkValidity()).toBe(true);
+  choose("realEstate");
+  expect(business.disabled).toBe(true);
+  if (locale === "vi") choose("custom");
   el("opc").open = false;
   el("opc").ontoggle();
   el("opc").open = true;
@@ -78,6 +97,9 @@ it.each(["vi","en"])("creates a reviewed company, accepts a draft and revokes it
   expect(f.ledger.db.prepare("SELECT count(*) AS n FROM opc_companies").get().n).toBe(0);
   await click("save");
   await click("marketing");
+  const saved=JSON.parse(f.ledger.db.prepare("SELECT state FROM opc_companies").get().state).profile;
+  expect(saved.template).toBe(locale==="vi"?"custom":"realEstate");
+  expect(saved.businessLabel).toBe(locale==="vi"?"Custom <b>studio</b>":undefined);
   await click("accept");
   await vi.waitFor(()=>expect(el("opc").querySelector("pre")?.previousElementSibling?.textContent).toContain(t("accepted")));
   expect(el("opc").querySelector("pre").textContent).toContain("<b>App</b>");

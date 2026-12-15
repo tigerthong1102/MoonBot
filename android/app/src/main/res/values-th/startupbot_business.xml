@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ken_business_title">ประเภทธุรกิจ</string>
+    <string name="ken_business_custom">ระบุประเภทธุรกิจของคุณ</string>
+    <string-array name="ken_business_choices">
+        <item>ยังไม่แน่ใจ</item>
+        <item>อื่น ๆ — ระบุเอง</item>
+        <item>ซอฟต์แวร์แบบสมัครสมาชิก</item>
+        <item>เอเจนซีหรือฟรีแลนซ์</item>
+        <item>ร้านค้าออนไลน์</item>
+        <item>การตลาดและโฆษณา</item>
+        <item>อสังหาริมทรัพย์</item>
+        <item>สื่อ ภาพยนตร์ และเนื้อหา</item>
+        <item>ร้านค้าปลีก</item>
+        <item>ค้าส่งและจัดจำหน่าย</item>
+        <item>การผลิต</item>
+        <item>ก่อสร้างและตกแต่งภายใน</item>
+        <item>อาหารและบริการจัดเลี้ยง</item>
+        <item>การเดินทางและที่พัก</item>
+        <item>การศึกษาและฝึกอบรม</item>
+        <item>สุขภาพและการดูแล</item>
+        <item>ความงามและฟิตเนส</item>
+        <item>เกษตรกรรม</item>
+        <item>ขนส่งและโลจิสติกส์</item>
+        <item>เทคโนโลยีและบริการไอที</item>
+        <item>ที่ปรึกษาและบริการวิชาชีพ</item>
+        <item>การเงินและประกันภัย</item>
+        <item>บริการในบ้านและซ่อมแซม</item>
+        <item>งานอีเวนต์และความบันเทิง</item>
+        <item>องค์กรไม่แสวงหากำไรและชุมชน</item>
+    </string-array>
+    <string name="ken_correction">แก้ไขข้อมูลสำหรับขั้นตอนถัดไป (ไม่บังคับ)</string>
+</resources>

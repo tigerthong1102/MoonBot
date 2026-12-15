@@ -31,6 +31,10 @@ class PlanTeamRequestTest {
         assertEquals("200000", input.toJson()["budget"].toString())
         assertEquals("kenTeam", input.toJson()["kind"].toString().trim('"'))
         assertFalse("model" in input.toJson())
+        val next = input.copy(step = 1, continuation = "sealed", text = null, correction = "Capacity changed")
+        assertEquals("Capacity changed", next.toJson()["correction"].toString().trim('"'))
+        assertFailsWith<IllegalArgumentException> { input.copy(correction = "no first-step update") }
+        assertFailsWith<IllegalArgumentException> { next.copy(correction = "à".repeat(301)) }
         assertFailsWith<IllegalArgumentException> { input.copy(model = "m") }
     }
 }

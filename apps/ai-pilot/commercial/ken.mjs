@@ -1,3 +1,4 @@
+import {businessContext,businessGuidance} from "../opc-roles.js";
 import {kenOutput,kenRecommendation} from "./ken-routing.mjs";
 import {companyLanguageName} from "../opc-language.mjs";
 import {randomUUID} from "node:crypto";
@@ -194,8 +195,10 @@ export function kenPlanning(s,ai,usage) {
     const inputs=[goal,previous?.question,question].filter(Boolean);
     const facts=inputs.join("\n");
     const privateOnly=inputs.some(excludesContact);
-    const instructions=planningBrief(locale,{question,previous,outcome,privateOnly,hasFigures:figures(facts).length>0});
-    const job={kind:"chat",task,operation:"step",step:0,budget:limit,model,period,text:JSON.stringify({goal,previous,outcome,question})};
+    const businessType=body.includeBusinessType===true ? businessContext(profile) : undefined;
+    if (body.includeBusinessType===true) check(businessType,"work_changed");
+    const instructions=(businessType ? businessGuidance : "")+planningBrief(locale,{question,previous,outcome,privateOnly,hasFigures:figures(facts).length>0});
+    const job={kind:"chat",task,operation:"step",step:0,budget:limit,model,period,text:JSON.stringify({goal,previous,outcome,question,businessType})};
     const reserve=(request,amount)=>{
       check(s.db.isTransaction && amount<=limit && source().profile.goal===goal,"work_changed");
       const attempt=reservation(owner,id,revision);

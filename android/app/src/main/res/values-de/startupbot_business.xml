@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ken_business_title">Geschäftsart</string>
+    <string name="ken_business_custom">Geschäftsart beschreiben</string>
+    <string-array name="ken_business_choices">
+        <item>Noch unklar</item>
+        <item>Sonstige — selbst eingeben</item>
+        <item>Software-Abo</item>
+        <item>Agentur oder Freiberufler</item>
+        <item>Onlineshop</item>
+        <item>Marketing und Werbung</item>
+        <item>Immobilien</item>
+        <item>Medien, Film und Inhalte</item>
+        <item>Einzelhandel</item>
+        <item>Großhandel und Vertrieb</item>
+        <item>Fertigung</item>
+        <item>Bau und Innenausbau</item>
+        <item>Gastronomie</item>
+        <item>Reisen und Unterkunft</item>
+        <item>Bildung und Schulung</item>
+        <item>Gesundheit und Pflege</item>
+        <item>Schönheit und Fitness</item>
+        <item>Landwirtschaft</item>
+        <item>Transport und Logistik</item>
+        <item>Technologie und IT-Dienste</item>
+        <item>Beratung und Fachdienste</item>
+        <item>Finanzen und Versicherungen</item>
+        <item>Haushaltsdienste und Reparaturen</item>
+        <item>Veranstaltungen und Unterhaltung</item>
+        <item>Gemeinnützige und soziale Arbeit</item>
+    </string-array>
+    <string name="ken_correction">Korrektur für die nächsten Schritte (optional)</string>
+</resources>

@@ -20,11 +20,13 @@ internal data class PlanTeamState(
     val total: Int = if (model.isEmpty()) 7 else 6,
     val departments: List<String?> = emptyList(),
     val usedModels: List<String> = emptyList(),
+    val canCorrect: Boolean = false,
+    val corrections: List<String> = emptyList(),
 ) {
     val adaptive get() = model.isEmpty()
     val limit get() = if (adaptive) 200000L else 50000L
 
-    fun accept(receipt: PlanTeamReceipt, operation: String): PlanTeamState {
+    fun accept(receipt: PlanTeamReceipt, operation: String, correction: String? = null): PlanTeamState {
         require(receipt.task == task && receipt.account == account && receipt.commercial?.period == period)
         require(receipt.cost >= cost && receipt.pending >= 0 && receipt.steps in steps..total)
         val overBudget = receipt.cost > limit || receipt.pending > limit - receipt.cost
@@ -57,6 +59,8 @@ internal data class PlanTeamState(
             require(receipt.done != null && (receipt.steps < count || receipt.done == true))
             require(if (receipt.done == true) receipt.continuation == null else !receipt.continuation.isNullOrBlank())
             return copy(
+                canCorrect = adaptive && receipt.canCorrect == true && receipt.done != true,
+                corrections = if (correction == null) corrections else corrections + correction,
                 total = count, usedModels = usedModels + (receipt.model ?: model),
                 departments = departments + receipt.department,
                 steps = receipt.steps, continuation = receipt.continuation,

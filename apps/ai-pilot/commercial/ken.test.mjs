@@ -351,3 +351,18 @@ test("a settled delivery stays private to the issuing session until committed",a
   assert.equal((await (await post(visit)).json()).tasks.length,1);
   assert.equal(calls.length,1);
 });
+
+test("Ken uses a business type only from the approved record when explicitly included", async t => {
+  const {post,calls}=await setup(t);
+  const profile={version:1,approved:true,name:"Studio",stage:"existing",template:"custom",goal:"Improve margin",
+    businessLabel:"Ceramic restoration",product:"Private product",audience:"Private audience",source:"Internal",locale:"en",consent:false};
+  const created=await (await post({action:"create",version:1,profile})).json();
+  const {id,revision,ken}=created;
+  assert.equal(created.businessLabel,profile.businessLabel);
+  const result=await post({action:"kenPlan",id,revision,confirm:id,model:ken.models[0],period:ken.period,limit:ken.limit,
+    includeBusinessType:true, businessLabel:"wrong company"});
+  assert.equal(result.status,200);
+  const [system,user]=calls[0].body.messages;
+  assert.deepEqual(JSON.parse(user.content),{goal:profile.goal,businessType:profile.businessLabel});
+  assert.match(system.content,/businessType as context only/);
+});

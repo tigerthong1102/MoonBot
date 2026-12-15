@@ -21,7 +21,7 @@ public struct PlanTeamReview: Sendable {
         let reply, continuation: String?
         var total: Int?
         var model, department: String?
-        var incomplete: Bool?
+        var incomplete, canCorrect: Bool?
     }
 
     public static let budget: Int64 = 50_000
@@ -38,6 +38,8 @@ public struct PlanTeamReview: Sendable {
     public private(set) var steps = 0
     public private(set) var stopped = false
     public private(set) var uncertain = false
+    public private(set) var canCorrect = false
+    public private(set) var corrections: [String] = []
     private var continuation: String?
 
     public init(account: String, plan: CompanionClient.PlanUsage, model: String, brief: String, adaptive: Bool = false) {
@@ -60,12 +62,18 @@ public struct PlanTeamReview: Sendable {
 
     public mutating func markUnconfirmed() { uncertain = true }
 
-    func body(_ operation: Operation, account owner: String, plan current: CompanionClient.PlanUsage) throws -> [String: Any] {
+    func body(_ operation: Operation, account owner: String, plan current: CompanionClient.PlanUsage, correction: String? = nil) throws -> [String: Any] {
         guard account == owner, !owner.isEmpty, current.period == plan.period else { throw URLError(.badURL) }
         var body: [String: Any] = ["account": owner, "period": plan.period, "task": task, "kind": adaptive ? "kenTeam" : "team",
                                    "operation": operation.rawValue, "budget": limit]
         if operation == .step {
             guard canAdvance(using: current) else { throw URLError(.badURL) }
+            if let correction {
+                guard adaptive, steps > 0, canCorrect, correction.utf8.count <= 600,
+                      !correction.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                else { throw URLError(.badURL) }
+                body["correction"] = correction
+            }
             if !adaptive { body["model"] = model }
             body["step"] = steps
             if steps == 0 { body["text"] = brief } else { body["continuation"] = continuation }
@@ -73,7 +81,7 @@ public struct PlanTeamReview: Sendable {
         return body
     }
 
-    func applying(_ result: Response, operation: Operation) throws -> Self {
+    func applying(_ result: Response, operation: Operation, correction: String? = nil) throws -> Self {
         let invalid = URLError(.cannotParseResponse)
         guard result.task == task, result.account == account, result.commercial.valid,
               result.commercial.period == plan.period, (steps...total).contains(result.steps),
@@ -97,6 +105,8 @@ public struct PlanTeamReview: Sendable {
                       answers.isEmpty || count == total, result.stopped == false, result.incomplete != true,
                       done == (result.steps == count) else { throw invalid }
                 next.total = count
+                next.canCorrect = !done && result.canCorrect == true
+                if let correction { next.corrections.append(correction) }
                 let expected: Role = steps == 0 ? .chief : done ? .coordinator : result.steps == count - 1 ? .audit : .specialist
                 guard role == expected, role != .specialist || result.department?.isEmpty == false else { throw invalid }
             } else {

@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ken_business_title">Вид діяльності</string>
+    <string name="ken_business_custom">Опишіть вид діяльності</string>
+    <string-array name="ken_business_choices">
+        <item>Ще не визначено</item>
+        <item>Інше — ввести власний тип</item>
+        <item>Підписка на ПЗ</item>
+        <item>Агенція або фриланс</item>
+        <item>Інтернет-магазин</item>
+        <item>Маркетинг і реклама</item>
+        <item>Нерухомість</item>
+        <item>Медіа, кіно та контент</item>
+        <item>Роздрібна торгівля</item>
+        <item>Оптова торгівля та дистрибуція</item>
+        <item>Виробництво</item>
+        <item>Будівництво та інтер’єр</item>
+        <item>Харчування й кейтеринг</item>
+        <item>Подорожі та проживання</item>
+        <item>Освіта й навчання</item>
+        <item>Здоров’я та догляд</item>
+        <item>Краса й фітнес</item>
+        <item>Сільське господарство</item>
+        <item>Транспорт і логістика</item>
+        <item>Технології та ІТ-послуги</item>
+        <item>Консалтинг і професійні послуги</item>
+        <item>Фінанси та страхування</item>
+        <item>Побутові послуги й ремонт</item>
+        <item>Події та розваги</item>
+        <item>Неприбуткові та громадські проєкти</item>
+    </string-array>
+    <string name="ken_correction">Уточнення для наступних кроків (необов’язково)</string>
+</resources>

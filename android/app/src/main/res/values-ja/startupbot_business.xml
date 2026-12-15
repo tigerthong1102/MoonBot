@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ken_business_title">業種</string>
+    <string name="ken_business_custom">業種を入力</string>
+    <string-array name="ken_business_choices">
+        <item>まだ未定</item>
+        <item>その他 — 自由入力</item>
+        <item>ソフトウェアのサブスク</item>
+        <item>代理店・フリーランス</item>
+        <item>オンラインショップ</item>
+        <item>マーケティング・広告</item>
+        <item>不動産</item>
+        <item>メディア・映像・コンテンツ</item>
+        <item>小売店</item>
+        <item>卸売・流通</item>
+        <item>製造業</item>
+        <item>建設・内装</item>
+        <item>飲食・ケータリング</item>
+        <item>旅行・宿泊</item>
+        <item>教育・研修</item>
+        <item>医療・介護</item>
+        <item>美容・フィットネス</item>
+        <item>農業</item>
+        <item>運輸・物流</item>
+        <item>テクノロジー・ITサービス</item>
+        <item>コンサルティング・専門サービス</item>
+        <item>金融・保険</item>
+        <item>家事代行・修理</item>
+        <item>イベント・娯楽</item>
+        <item>非営利・地域活動</item>
+    </string-array>
+    <string name="ken_correction">以降の手順への訂正（任意）</string>
+</resources>

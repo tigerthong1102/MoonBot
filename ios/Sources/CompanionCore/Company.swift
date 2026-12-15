@@ -74,6 +74,11 @@ public struct CompanyRecord: Decodable, Sendable, Identifiable {
     public let id, name: String
     public let revision: Int
     public let goal, priority, deadline, blocker, source, locale: String?
+    public let template, businessLabel: String?
+    public var businessType: String? {
+        guard !revoked, let template, CompanySetup.businessTypes.contains(template) else { return nil }
+        return template == "custom" ? businessLabel : template
+    }
     public let updatedAt: Int64?
     public let paused, stale, revoked: Bool
     public struct EarlierUsage: Decodable, Sendable {
@@ -91,22 +96,31 @@ public struct CompanyRecord: Decodable, Sendable, Identifiable {
 }
 
 public struct CompanySetup: Sendable {
+    public static let businessTypes = [
+        "unknown", "custom", "saas", "agency", "shop",
+        "advertising", "realEstate", "creativeMedia", "retail", "wholesale",
+        "manufacturing", "construction", "foodService", "travel", "education",
+        "healthcare", "beautyFitness", "agriculture", "transport", "software",
+        "professional", "financial", "homeServices", "events", "nonprofit",
+    ]
     public var name = "", goal = "", product = "", audience = "", source = ""
-    public var template = "", stage = ""
+    public var template = "unknown", stage = "", businessLabel = ""
     public init() {}
     public var complete: Bool {
-        [(name,100),(goal,300),(product,300),(audience,200),(source,200)].allSatisfy { value, limit in
+        var fields = [(name,100),(goal,300),(product,300),(audience,200),(source,200)]
+        if template == "custom" { fields.append((businessLabel,100)) }
+        return fields.allSatisfy { value, limit in
             !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
-            value.utf16.count <= limit && value.rangeOfCharacter(from: .controlCharacters) == nil
-        } && ["saas","agency","shop"].contains(template) && ["new","existing"].contains(stage)
+            value.utf16.count <= limit && value.rangeOfCharacter(from: CharacterSet.controlCharacters.union(.newlines)) == nil
+        } && Self.businessTypes.contains(template) && ["new","existing"].contains(stage)
     }
 }
 
 public enum CompanyAction: Sendable {
-    case kenPlan(CompanyRecord, model: String, question: String? = nil, contextFrom: String? = nil, includeOutcome: Bool = false)
+    case kenPlan(CompanyRecord, model: String, question: String? = nil, contextFrom: String? = nil, includeOutcome: Bool = false, includeBusinessType: Bool = false)
     case kenOutcome(CompanyRecord, task: String, text: String)
 
-    public static func fitsContext(goal: String, question: String, draft: CompanyRecord.Draft?, outcome: String?) -> Bool {
+    public static func fitsContext(goal: String, question: String, draft: CompanyRecord.Draft?, outcome: String?, businessType: String? = nil) -> Bool {
         var input: [String: Any] = ["goal": goal, "question": question.trimmingCharacters(in: .whitespacesAndNewlines)]
         if let draft {
             var previous = ["draft": draft.output]
@@ -114,6 +128,7 @@ public enum CompanyAction: Sendable {
             input["previous"] = previous
         }
         if let outcome { input["outcome"] = outcome }
+        if let businessType { input["businessType"] = businessType }
         guard let data = try? JSONSerialization.data(withJSONObject: input, options: .withoutEscapingSlashes)
         else { return false }
         return data.count <= 6_000
@@ -144,7 +159,12 @@ public enum CompanyAction: Sendable {
             body["id"] = record.id
             body["revision"] = record.revision
             body["outcome"] = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        case let .kenPlan(record, model, question, contextFrom, includeOutcome):
+        case let .kenPlan(record, model, question, contextFrom, includeOutcome, includeBusinessType):
+            if includeBusinessType {
+                guard record.businessType != nil else { throw CocoaError(.coderInvalidValue) }
+                body["includeBusinessType"] = true
+            }
+            let business = includeBusinessType ? record.businessType : nil
             let prior = record.tasks.filter { $0.ken == true }
             guard let offer = prior.isEmpty ? record.ken : record.kenNext,
                   !record.paused, !record.revoked, !record.stale, record.kenFull != true,
@@ -157,7 +177,7 @@ public enum CompanyAction: Sendable {
                       Self.validQuestion(outcome) else { throw CocoaError(.coderInvalidValue) }
                 if contextFrom == nil {
                     guard draft.canShareResult(in: offer), let question, let goal = record.goal,
-                          Self.fitsContext(goal: goal, question: question, draft: nil, outcome: outcome)
+                          Self.fitsContext(goal: goal, question: question, draft: nil, outcome: outcome, businessType: business)
                     else { throw CocoaError(.coderInvalidValue) }
                     body["outcomeFrom"] = draft.id
                 }
@@ -165,7 +185,7 @@ public enum CompanyAction: Sendable {
             if let contextFrom {
                 guard let question, let goal = record.goal, let draft = prior.first, draft.id == contextFrom,
                       draft.canInclude(in: offer), Self.fitsContext(goal: goal, question: question, draft: draft,
-                                                                  outcome: includeOutcome ? draft.outcome : nil)
+                                                                  outcome: includeOutcome ? draft.outcome : nil, businessType: business)
                 else { throw CocoaError(.coderInvalidValue) }
                 body["contextFrom"] = contextFrom
             }
@@ -194,10 +214,14 @@ public enum CompanyAction: Sendable {
             guard setup.complete else { throw CocoaError(.coderInvalidValue) }
             body["action"] = "create"
             body["version"] = version
-            body["profile"] = ["version": 1, "approved": true, "consent": false,
+            var profile: [String: Any] = ["version": 1, "approved": true, "consent": false,
                 "locale": language, "name": setup.name, "goal": setup.goal,
                 "product": setup.product, "audience": setup.audience, "source": setup.source,
-                "stage": setup.stage, "template": setup.template] as [String: Any]
+                "stage": setup.stage, "template": setup.template]
+            if setup.template == "custom" {
+                profile["businessLabel"] = setup.businessLabel.trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+            body["profile"] = profile
         case let .draft(record, kind):
             body["action"] = "draft"
             body["kind"] = kind

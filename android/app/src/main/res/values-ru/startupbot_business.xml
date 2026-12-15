@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ken_business_title">Вид деятельности</string>
+    <string name="ken_business_custom">Опишите вид деятельности</string>
+    <string-array name="ken_business_choices">
+        <item>Пока не определено</item>
+        <item>Другое — ввести вручную</item>
+        <item>Подписка на ПО</item>
+        <item>Агентство или фриланс</item>
+        <item>Интернет-магазин</item>
+        <item>Маркетинг и реклама</item>
+        <item>Недвижимость</item>
+        <item>Медиа, кино и контент</item>
+        <item>Розничная торговля</item>
+        <item>Оптовая торговля и дистрибуция</item>
+        <item>Производство</item>
+        <item>Строительство и интерьер</item>
+        <item>Общественное питание</item>
+        <item>Путешествия и проживание</item>
+        <item>Образование и обучение</item>
+        <item>Здоровье и уход</item>
+        <item>Красота и фитнес</item>
+        <item>Сельское хозяйство</item>
+        <item>Транспорт и логистика</item>
+        <item>Технологии и ИТ-услуги</item>
+        <item>Консалтинг и профессиональные услуги</item>
+        <item>Финансы и страхование</item>
+        <item>Бытовые услуги и ремонт</item>
+        <item>Мероприятия и развлечения</item>
+        <item>Некоммерческие и общественные проекты</item>
+    </string-array>
+    <string name="ken_correction">Уточнение для следующих шагов (необязательно)</string>
+</resources>

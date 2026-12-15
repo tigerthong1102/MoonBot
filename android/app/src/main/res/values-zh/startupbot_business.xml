@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ken_business_title">业务类型</string>
+    <string name="ken_business_custom">请描述业务类型</string>
+    <string-array name="ken_business_choices">
+        <item>尚未确定</item>
+        <item>其他 — 自行填写</item>
+        <item>软件订阅</item>
+        <item>代理机构或自由职业</item>
+        <item>网店</item>
+        <item>市场营销与广告</item>
+        <item>房地产</item>
+        <item>媒体、影视与内容</item>
+        <item>实体零售</item>
+        <item>批发与分销</item>
+        <item>生产制造</item>
+        <item>建筑与室内装修</item>
+        <item>餐饮服务</item>
+        <item>旅游与住宿</item>
+        <item>教育与培训</item>
+        <item>医疗与护理</item>
+        <item>美容与健身</item>
+        <item>农业</item>
+        <item>运输与物流</item>
+        <item>科技与 IT 服务</item>
+        <item>咨询与专业服务</item>
+        <item>金融与保险</item>
+        <item>家政与维修</item>
+        <item>活动与娱乐</item>
+        <item>非营利与社区服务</item>
+    </string-array>
+    <string name="ken_correction">后续步骤的更正信息（可选）</string>
+</resources>

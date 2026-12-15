@@ -80,7 +80,15 @@ final class PlanTeamReviewTests: XCTestCase {
                 XCTAssertThrowsError(try team.applying(result, operation: .step))
                 result.department = "Dept \(index)"
             }
-            team = try team.applying(result, operation: .step)
+            result.canCorrect = !last
+            let update = index == 1 ? "Capacity changed" : nil
+            if let update {
+                let body = try team.body(.step, account: "alice", plan: plan, correction: update)
+                XCTAssertEqual(body["correction"] as? String, update)
+                XCTAssertThrowsError(try team.body(.step, account: "alice", plan: plan, correction: String(repeating:"a",count:601)))
+            }
+            team = try team.applying(result, operation: .step, correction: update)
+            XCTAssertEqual(team.corrections, index == 0 ? [] : ["Capacity changed"])
             XCTAssertEqual(team.completed, last)
             XCTAssertEqual(team.answers.last?.usedModel, "small")
         }

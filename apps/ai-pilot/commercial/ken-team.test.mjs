@@ -237,3 +237,39 @@ test("the most expensive valid handoffs still leave room for both reviews at the
   s.run("UPDATE grants SET spent = ? WHERE id = ?", 200000 - (min - 1), s.active("a").id);
   assert.throws(() => chooseTeamModel(s, "a", 200000, {body, job}), /model_unavailable/);
 });
+
+test("task memory preserves original instructions, corrections in order and assigned deliverables", async t => {
+  const {run,calls,s} = await setup(t);
+  let result = await run({...start, saveProgress:true},proposal());
+  const next = () => ({operation:"step",step:result.steps,continuation:result.continuation});
+  await assert.rejects(run({...next(),correction:" "}), /invalid_work/);
+  await assert.rejects(run({...next(),correction:"à".repeat(301)}), /invalid_work/);
+  const first = "Capacity is now 90 units.";
+  const second = "Correction. Capacity is 76. Keep the deadline.";
+  result = await run({...next(),correction:first},"Use 90 units.");
+  const restored = await run({operation:"restore"});
+  assert.equal(restored.continuation,result.continuation);
+  assert.equal(restored.log[1].question,first);
+  assert.equal(restored.log[1].department,roles[0].name);
+  assert.equal(restored.log[1].total,5);
+  assert.equal(Buffer.from(s.get("SELECT content FROM ai_saved_result WHERE step=1").content).includes(first),false);
+  result = await run({...next(),continuation:restored.continuation,correction:second},"Use 76.");
+  result = await run(next(),"Check the deadline.");
+  result = await run(next(),"Keep the deadline with 76.");
+  assert.equal(result.done,true);
+  assert.equal(calls.length,5);
+  for (const call of calls.slice(2)) {
+    const content = JSON.parse(call.body.messages.at(-1).content);
+    assert.equal(content.brief,start.text);
+    assert.equal(content.focus,"Optimize output");
+    assert.deepEqual(content.corrections,[{beforeStep:2,text:first},{beforeStep:3,text:second}]);
+    assert.equal(content.handoffs[0].task,roles[0].task);
+    assert.match(call.body.messages[0].content,/corrections in order/);
+  }
+  await run({operation:"forget"});
+  await assert.rejects(run({operation:"restore"}),/work_changed/);
+  assert.equal((await run({operation:"recent"})).jobs.length,0);
+  await run({...start,task:randomUUID(),text:"New task"},proposal([]));
+  assert.ok(!JSON.stringify(calls.at(-1).body).includes(first));
+  assert.equal(s.get("SELECT count(*) n FROM ai_saved_result").n,0);
+});

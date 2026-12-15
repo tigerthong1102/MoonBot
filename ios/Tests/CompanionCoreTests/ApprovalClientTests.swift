@@ -331,6 +331,21 @@ final class ApprovalClientTests: XCTestCase {
             XCTAssertEqual(saved["locale"] as? String, code)
         }
         XCTAssertEqual(request["version"] as? Int, 4)
+        for type in CompanySetup.businessTypes {
+            setup.template = type
+            setup.businessLabel = "Studio"
+            let action = CompanyAction.create(setup, version: 4, language: "vi")
+            let data = try XCTUnwrap(action.body(account: "alice")["profile"] as? [String: Any])
+            XCTAssertEqual(data["template"] as? String, type)
+            XCTAssertEqual(data["businessLabel"] as? String, type == "custom" ? "Studio" : nil)
+        }
+        setup.template = "custom"
+        for label in ["  ", "bad\nline", String(repeating: "🟢", count: 51)] {
+            setup.businessLabel = label
+            XCTAssertFalse(setup.complete)
+        }
+        setup.template = "unknown"
+        XCTAssertTrue(setup.complete)
         setup.name = String(repeating: "🟢", count: 51)
         XCTAssertFalse(setup.complete)
     }

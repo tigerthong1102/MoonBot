@@ -113,3 +113,21 @@ it("keeps earlier usage separate from current drafts and drops it on revocation"
   expect(await read(id)).not.toHaveProperty("earlierUsage");
   expect(f.generations).toHaveLength(0);
 });
+
+it("keeps the approved business type and omits stale custom values in the native view",async()=>{
+  const create=(version,template,businessLabel)=>phone({action:"create",version,profile:{...profile,template,businessLabel}});
+  for(const value of [" ","x".repeat(101),"Food\nservice",false]) expect((await create(0,"custom",value)).status).toBe(400);
+  expect((await create(0,"unlisted")).status).toBe(400);
+  const saved=await (await create(0,"custom","  Ceramic restoration  ")).json();
+  expect(saved).toMatchObject({template:"custom",businessLabel:"Ceramic restoration"});
+  const next=await (await phone({action:"visit",id:saved.id})).json();
+  expect(next.businessLabel).toBe("Ceramic restoration");
+  for (const [index,value] of ["unknown","realEstate","agency","shop","saas"].entries()) {
+    const record=await (await create(index+1,value,"previous entry")).json();
+    expect(record.template).toBe(value);
+    expect(record.businessLabel).toBeUndefined();
+    const draft=await (await phone({action:"draft",id:record.id,revision:record.revision,kind:"week"})).json();
+    expect(draft.tasks[0].output).toContain("Ngày 3");
+    expect(draft.tasks[0].output).not.toContain("previous entry");
+  }
+});

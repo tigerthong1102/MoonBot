@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ken_business_title">نوع کسب‌وکار</string>
+    <string name="ken_business_custom">نوع کسب‌وکار را شرح دهید</string>
+    <string-array name="ken_business_choices">
+        <item>هنوز مشخص نیست</item>
+        <item>سایر — ورود دستی</item>
+        <item>اشتراک نرم‌افزار</item>
+        <item>آژانس یا کار آزاد</item>
+        <item>فروشگاه آنلاین</item>
+        <item>بازاریابی و تبلیغات</item>
+        <item>املاک</item>
+        <item>رسانه، فیلم و محتوا</item>
+        <item>خرده‌فروشی</item>
+        <item>عمده‌فروشی و توزیع</item>
+        <item>تولید</item>
+        <item>ساخت‌وساز و دکوراسیون</item>
+        <item>غذا و پذیرایی</item>
+        <item>سفر و اقامت</item>
+        <item>آموزش</item>
+        <item>سلامت و مراقبت</item>
+        <item>زیبایی و تناسب اندام</item>
+        <item>کشاورزی</item>
+        <item>حمل‌ونقل و لجستیک</item>
+        <item>فناوری و خدمات رایانه‌ای</item>
+        <item>مشاوره و خدمات تخصصی</item>
+        <item>مالی و بیمه</item>
+        <item>خدمات منزل و تعمیرات</item>
+        <item>رویداد و سرگرمی</item>
+        <item>غیرانتفاعی و اجتماعی</item>
+    </string-array>
+    <string name="ken_correction">اصلاح برای مراحل بعدی (اختیاری)</string>
+</resources>

@@ -15,10 +15,13 @@ data class PlanTeamRequest(
     val text: String? = null,
     val continuation: String? = null,
     val adaptive: Boolean = false,
+    val correction: String? = null,
 ) {
     init {
         require(account.isNotBlank() && period.isNotBlank() && UUID.fromString(task).toString() == task)
         require(operation in setOf("step", "status", "stop"))
+        if (correction != null) require(operation == "step" && adaptive && step != null && step > 0 &&
+            correction.isNotBlank() && correction.toByteArray().size <= 600)
         if (operation == "step") {
             require(step != null && step in (if (adaptive) 0..6 else 0..5))
             require(if (adaptive) model == null else !model.isNullOrBlank())
@@ -38,6 +41,7 @@ data class PlanTeamRequest(
             put("step", step)
             if (!adaptive) put("model", model)
             if (step == 0) put("text", text)
+            correction?.let { put("correction", it) }
             continuation?.let { put("continuation", it) }
             put("saveProgress", false)
             put("parallel", false)
@@ -62,4 +66,5 @@ data class PlanTeamReceipt(
     val department: String? = null,
     val total: Int? = null,
     val incomplete: Boolean? = null,
+    val canCorrect: Boolean? = null,
 )

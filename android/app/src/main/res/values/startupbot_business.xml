@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ken_business_title">Business type</string>
+    <string name="ken_business_custom">Describe your business type</string>
+    <string-array name="ken_business_choices">
+        <item>Not sure yet</item>
+        <item>Other — enter your own</item>
+        <item>Software subscription</item>
+        <item>Agency or freelancer</item>
+        <item>Online store</item>
+        <item>Marketing and advertising</item>
+        <item>Real estate</item>
+        <item>Media, film and content</item>
+        <item>Retail store</item>
+        <item>Wholesale and distribution</item>
+        <item>Manufacturing</item>
+        <item>Construction and interiors</item>
+        <item>Food and hospitality</item>
+        <item>Travel and accommodation</item>
+        <item>Education and training</item>
+        <item>Health and care</item>
+        <item>Beauty and fitness</item>
+        <item>Agriculture</item>
+        <item>Transport and logistics</item>
+        <item>Technology and IT services</item>
+        <item>Consulting and professional services</item>
+        <item>Finance and insurance</item>
+        <item>Home services and repairs</item>
+        <item>Events and entertainment</item>
+        <item>Nonprofit and community</item>
+    </string-array>
+    <string name="ken_correction">Correction for the next steps (optional)</string>
+</resources>

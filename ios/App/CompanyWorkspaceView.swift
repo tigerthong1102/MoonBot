@@ -107,10 +107,7 @@ struct CompanyWorkspaceView: View {
                 LabeledContent("Name", value: setup.name)
                 LabeledContent("Language") { Text(companyLanguage.label) }
                 LabeledContent("Business stage") { Text(setup.stage == "existing" ? "Operating" : "Testing an idea") }
-                LabeledContent("Business type") {
-                    if setup.template == "saas" { Text(verbatim: "SaaS") }
-                    else { Text(setup.template == "agency" ? "Services" : "Online store") }
-                }
+                LabeledContent("Business type", value: businessName(setup.template, setup.businessLabel, locale))
                 LabeledContent("Goal", value: setup.goal)
                 LabeledContent("Product or service", value: setup.product)
                 LabeledContent("Target customers", value: setup.audience)
@@ -133,12 +130,7 @@ struct CompanyWorkspaceView: View {
                     Text("Testing an idea").tag("new")
                     Text("Operating").tag("existing")
                 }
-                Picker("Business type", selection: $setup.template) {
-                    Text(verbatim: "—").tag("")
-                    Text(verbatim: "SaaS").tag("saas")
-                    Text("Services").tag("agency")
-                    Text("Online store").tag("shop")
-                }
+                BusinessTypePicker(selection: $setup.template, custom: $setup.businessLabel)
                 TextField("Goal", text: $setup.goal, axis: .vertical)
                 TextField("Product or service", text: $setup.product, axis: .vertical)
                 TextField("Target customers", text: $setup.audience, axis: .vertical)
@@ -155,6 +147,9 @@ struct CompanyWorkspaceView: View {
             Text(verbatim: value.name).font(.headline)
             if let language = AppLanguage.companyChoices.first(where: { $0.companyCode == value.locale }) {
                 LabeledContent("Language") { Text(language.label) }
+            }
+            if let template = value.template, let business = value.businessType {
+                LabeledContent("Business type", value: businessName(template, business, locale))
             }
             if let goal = value.goal { Text(verbatim: goal) }
             if let priority = value.priority, !priority.isEmpty { Text(verbatim: priority).bold() }
@@ -186,8 +181,8 @@ struct CompanyWorkspaceView: View {
         }
         if !value.revoked {
             if let offer = value.ken, !value.tasks.contains(where: { $0.ken == true }), !value.stale, !value.paused {
-                KenPlanSection(offer: offer, revision: value.revision, goal: value.goal) { model, question, contextFrom, includeOutcome in
-                    run(.kenPlan(value, model: model, question: question, contextFrom: contextFrom, includeOutcome: includeOutcome))
+                KenPlanSection(offer: offer, revision: value.revision, goal: value.goal, company: value) { model, question, contextFrom, includeOutcome, sendType in
+                    run(.kenPlan(value, model: model, question: question, contextFrom: contextFrom, includeOutcome: includeOutcome, includeBusinessType: sendType))
                 }
                     .id([value.id, offer.period, String(value.revision)])
             }
@@ -247,8 +242,8 @@ struct CompanyWorkspaceView: View {
                     else { Text(title(draft.kind)) }
                 }
                 if draft.ken == true, !value.paused, !value.stale, let offer = value.kenNext, offer.after == draft.id {
-                    KenPlanSection(offer: offer, revision: value.revision, goal: value.goal, previous: draft) { model, question, contextFrom, includeOutcome in
-                        run(.kenPlan(value, model: model, question: question, contextFrom: contextFrom, includeOutcome: includeOutcome))
+                    KenPlanSection(offer: offer, revision: value.revision, goal: value.goal, company: value, previous: draft) { model, question, contextFrom, includeOutcome, sendType in
+                        run(.kenPlan(value, model: model, question: question, contextFrom: contextFrom, includeOutcome: includeOutcome, includeBusinessType: sendType))
                     }
                     .id([value.id, offer.period, draft.id])
                 }
@@ -352,8 +347,12 @@ private struct KenPlanSection: View {
     let offer: CompanyRecord.KenOffer
     let revision: Int
     let goal: String?
+    let company: CompanyRecord
     var previous: CompanyRecord.Draft? = nil
-    let approve: (String, String?, String?, Bool) -> Void
+    let approve: (String, String?, String?, Bool, Bool) -> Void
+    @State private var includeBusiness = false
+    @State private var confirmedBusiness: String?
+    private var business: String? { includeBusiness ? company.businessType : nil }
     @State private var includeOutcome = false
     @State private var confirmedOutcome: String?
     private var canShareResult: Bool {
@@ -370,6 +369,9 @@ private struct KenPlanSection: View {
     private var confirmationText: String {
         var lines = [confirmedModel + " · ≤ " + usageAmount(confirmedLimit, locale: locale)]
         lines += [confirmedQuestion, goal].compactMap { $0 }
+        if let confirmedBusiness, let template = company.template {
+            lines.append(businessName(template, confirmedBusiness, locale))
+        }
         if let confirmedOutcome {
             lines += [String(localized: "Your reported result"), confirmedOutcome]
         }
@@ -386,7 +388,7 @@ private struct KenPlanSection: View {
     private var fits: Bool {
         guard let goal else { return true }
         return CompanyAction.fitsContext(goal: goal, question: question,
-                                         draft: contextFrom == nil ? nil : previous, outcome: sharedOutcome)
+                                         draft: contextFrom == nil ? nil : previous, outcome: sharedOutcome, businessType: business)
     }
     private var ready: Bool {
         guard fits else { return false }
@@ -420,6 +422,12 @@ private struct KenPlanSection: View {
                 Text("The provider declined the last request at no charge. Approve a new call to try again.")
                     .accessibilityIdentifier("ken-retry")
             }
+            if let template = company.template, let value = company.businessType {
+                Toggle(isOn: $includeBusiness) {
+                    Text("business.useBusiness")
+                    Text(verbatim: businessName(template, value, locale))
+                }.accessibilityIdentifier("ken-include-business")
+            }
             if let slots = offer.slots, goal != nil {
                 TextField("Question for Ken", text: $question, axis: .vertical)
                     .lineLimit(1...5)
@@ -449,13 +457,13 @@ private struct KenPlanSection: View {
                 if contextFrom != nil {
                     Text("AI receives the goal, your new question and the previous draft with its question, if any. Your new question is saved with the draft.")
                         .font(.footnote)
-                } else if sharedOutcome != nil {
+                } else if sharedOutcome != nil && business == nil {
                     Text("AI receives only your goal, new question and reported result. The new question is saved with the draft.")
                         .font(.footnote)
-                } else if offer.after != nil || request != nil {
+                } else if business == nil && (offer.after != nil || request != nil) {
                     Text("Only the goal and this question are sent to AI. Include any details Ken needs again. The question is saved with the draft.")
                         .font(.footnote)
-                } else {
+                } else if business == nil {
                     Text("Ken sends only the displayed goal for one Managed AI plan. Review it before use.")
                 }
                 HStack {
@@ -464,7 +472,7 @@ private struct KenPlanSection: View {
                     Spacer()
                     Text(verbatim: "\(question.utf16.count)/600").foregroundStyle(question.utf16.count > 600 ? Color.red : Color.secondary)
                 }.font(.caption)
-            } else {
+            } else if business == nil {
                 Text("Ken sends only the displayed goal for one Managed AI plan. Review it before use.")
             }
             LabeledContent {
@@ -493,6 +501,7 @@ private struct KenPlanSection: View {
                 editingQuestion = false
                 confirmedQuestion = request
                 confirmedContext = contextFrom
+                confirmedBusiness = business
                 confirmedOutcome = sharedOutcome
                 confirmedLimit = ceiling
                 confirmedModel = selected
@@ -509,8 +518,8 @@ private struct KenPlanSection: View {
             .confirmationDialog("Use plan allowance?", isPresented: $confirming, titleVisibility: .visible) {
                 Button("Approve one call") {
                     if ready && confirmedQuestion == request && confirmedContext == contextFrom && confirmedModel == selected &&
-                        confirmedOutcome == sharedOutcome && confirmedLimit == ceiling && ceiling > 0 && offer.available >= ceiling {
-                        approve(confirmedModel, confirmedQuestion, confirmedContext, confirmedOutcome != nil)
+                        confirmedBusiness == business && confirmedOutcome == sharedOutcome && confirmedLimit == ceiling && ceiling > 0 && offer.available >= ceiling {
+                        approve(confirmedModel, confirmedQuestion, confirmedContext, confirmedOutcome != nil, confirmedBusiness != nil)
                     }
                 }
                 Button("Cancel", role: .cancel) {}
@@ -522,6 +531,8 @@ private struct KenPlanSection: View {
             confirming = false
             includePrevious = false
             includeOutcome = false
+            includeBusiness = false
+            confirmedBusiness = nil
             confirmedOutcome = nil
             confirmedContext = nil
             if let current = manualModel, !offer.models.contains(current) { manualModel = "" }

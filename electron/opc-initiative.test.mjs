@@ -26,7 +26,7 @@ afterEach(()=>{
   for (const store of stores.splice(0)) store.close();
   for (const dir of dirs.splice(0)) rmSync(dir,{recursive:true,force:true});
 });
-async function setup(reply=i=>replies[i],override=()=>({})) {
+async function setup(reply=i=>replies[i],override=()=>({}),company=profile) {
   const dir=mkdtempSync(join(tmpdir(),"initiative-"));
   dirs.push(dir);
   const row={model,name:model,digest:"b".repeat(64),size:100,details:{format:"gguf"}};
@@ -50,7 +50,7 @@ async function setup(reply=i=>replies[i],override=()=>({})) {
     return store;
   }
   const store=await open(true);
-  const {id,revision}=(await store.run({action:"create",version:0,profile})).data;
+  const {id,revision}=(await store.run({action:"create",version:0,profile:company})).data;
   const start={id,revision,confirm:id,action:"kenLead",model,goal:profile.goal,localDrafts:true,limit:6};
   const action=(data,name,extra={})=>({id,confirm:id,revision:data.revision,objective:data.objective.id,action:name,...extra});
   const accept=(data,target=store,direction="max")=>target.run(action(data,"kenAccept",{checkedFacts:true,metric:"Rework rate",target:2.5,direction}));
@@ -415,4 +415,13 @@ it("keeps a substantive example that also quotes the proposed change",async()=>{
   const final=change+". What did you manage to do on your own today that you needed help with last time?";
   const {store,start}=await setup(i=>i===0?{...proposal,change}:i===2?{...audit,final}:draft);
   expect((await store.run(start)).data.objective.status).toBe("review");
+});
+
+it("the CEO reads the approved custom business type without sharing it with unrelated roles",async()=>{
+  const {store,calls,start}=await setup(undefined,undefined,{...profile,template:"custom",businessLabel:"Heirloom restoration"});
+  expect((await store.run(start)).data.objective.status).toBe("review");
+  const [system,user]=calls[0].messages;
+  expect(JSON.parse(user.content)).toMatchObject({businessType:"Heirloom restoration",goal:start.goal});
+  expect(system.content).toContain("businessType as context only");
+  expect(JSON.stringify(calls.slice(1))).not.toContain("Heirloom restoration");
 });

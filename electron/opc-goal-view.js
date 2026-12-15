@@ -183,6 +183,8 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice,sho
     field.append(model);
     box.append(description,field,node("p",t("kenGoal.context")));
     box.append(node("p",t("kenGoal.scope")));
+    if (profile.template) box.append(node("p",t("useBusiness")+" · "+
+      (profile.template === "custom" ? profile.businessLabel : t(profile.template))));
     const direct=button(t("kenGoal.direct"),()=>launch("kenPlan",{...preference(),autoTeam:true,direct:true,goal:goal.value.trim(),model:selected()}));
     const auto=button(t("kenGoal.auto"),()=>launch("kenPlan",{...preference(),autoTeam:true,goal:goal.value.trim(),model:selected()}));
     placeEditor({box,companySelect,location:data.location,t,node,button,request:savePlace,scope});

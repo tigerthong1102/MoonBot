@@ -226,6 +226,52 @@ it("labels the measurement selector",()=>{
   expect(view.querySelector("opc-picker [data-select-trigger]").getAttribute("aria-label")).toBe("Metric to track");
 });
 
+it("requires an explicit new selection when a worker tag has changed",()=>{
+  const request=vi.fn();
+  const objective={id:"run",status:"proposed",roles:["marketing"],autoTeam:true,plan:{marketing:"Review"},
+    calls:[{}],limit:3,model:"director:9b",answers:[],reuse:{models:{marketing:"org/worker:3b"},digests:{marketing:"old"}},
+    roster:{choices:[{name:"director:9b"},{name:"org/worker:3b",digest:"new"}],unavailable:["embed:1b"],
+      recommended:{marketing:"director:9b"}}};
+  const view=goalView({id:"co",revision:1,objective},{node,locale:"vi",request,t:k=>k});
+  const select=view.querySelector("select"),approve=view.querySelector("button.ui-button");
+  expect(select.value).toBe("");
+  expect(approve.disabled).toBe(true);
+  expect(select.textContent).toContain("chọn lại");
+  expect(select.querySelector('[value="embed:1b"]').disabled).toBe(true);
+  select.value="org/worker:3b";
+  select.dispatchEvent(new Event("change",{bubbles:true}));
+  approve.click();
+  expect(request).toHaveBeenCalledWith("kenApprove",expect.objectContaining({confirmedModels:{marketing:"new"}}));
+});
+
+it("does not assume blanks are zero or carry money across currencies",()=>{
+  const request=vi.fn();
+  const objective={id:"run",status:"accepted",roles:[],calls:[],answers:[],limit:2,model:"test"};
+  const goalUsage={accepted:1,rejected:0,failed:0,abandoned:0,calls:2,input:100,output:60,
+    correctionsCount:0,reused:0,ms:700,unknown:0};
+  const view=goalView({id:"co",revision:3,objective,goalUsage},{node,locale:"vi",request,t:k=>k});
+  const panel=[...view.querySelectorAll("details")].find(d=>d.querySelector("summary").textContent.includes("Chi phí mỗi"));
+  const [review,correction,manual,rate,subscription]=panel.querySelectorAll("input");
+  const save=panel.querySelector("button.ui-button");
+  expect(save.disabled).toBe(true);
+  review.value="10";
+  correction.value="0";
+  manual.value="15";
+  rate.value="100000";
+  subscription.value="0";
+  subscription.dispatchEvent(new Event("input",{bubbles:true}));
+  expect(save.disabled).toBe(false);
+  save.click();
+  expect(request).toHaveBeenCalledWith("kenCost",expect.objectContaining({objective:"run",revision:3,unit:"VND",
+    reviewMinutes:10,correctionMinutes:0,hourlyRate:100000,startupBotAllocation:0,tools:null}));
+  const unit=panel.querySelector("select");
+  unit.value="USD-cent";
+  unit.dispatchEvent(new Event("change",{bubbles:true}));
+  expect(rate.value).toBe("");
+  expect(subscription.value).toBe("");
+  expect(manual.value).toBe("15");
+});
+
 it.each(["savePlace","lookup"])("keeps an unsent plan through %s only within this company",async action=>{
   const {installCompany}=await import("../apps/ai-pilot/opc-ui.js");
   const panel=node("section");
@@ -303,6 +349,18 @@ it.each(["paused","stale"])("keeps reviewed history readable without offering ne
   expect(view.textContent).not.toContain("$40 per seat");
   expect(view.querySelector("textarea,select,button")).toBeNull();
   expect(api).not.toHaveBeenCalled();
+});
+
+it("retains a draft during refresh without enabling a missing local model",async()=>{
+  const {localModelPicker}=await import("./opc-goal-view.js");
+  const ready=Promise.withResolvers();
+  const picker=localModelPicker({node,t:k=>k,initial:"local:1b",api:()=>ready.promise});
+  expect(picker.draftModel()).toBe("local:1b");
+  expect(picker.selected()).toBe("");
+  ready.resolve({json:async()=>[{id:"other:1b",available:true}]});
+  await vi.waitFor(()=>expect(picker.refresh.disabled).toBe(false));
+  expect(picker.draftModel()).toBe("local:1b");
+  expect(picker.selected()).toBe("");
 });
 
 it("keeps a missing department assignment unapproved until the owner chooses another model",()=>{

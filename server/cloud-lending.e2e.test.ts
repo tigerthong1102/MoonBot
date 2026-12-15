@@ -12,7 +12,6 @@ import { createComputerSharing } from "../electron/computer-sharing.mjs";
 import { cloudPairingSignature } from "./cloud-home.ts";
 import { WATCHER_OPTIONS_CARD_BOT_ID } from "../shared/options-card.ts";
 import { removeTempDir, waitForExit } from "./testing/cleanup.ts";
-import { waitForFixtureServer } from "./testing/fixture-health.ts";
 import { hostTimeout } from "./testing/host-timeout.ts";
 import { markLeftBehind } from "./testing/cloud-left-behind.ts";
 import { freePortBlock } from "./testing/ports.ts";
@@ -23,7 +22,6 @@ const secret = randomBytes(32).toString("base64url");
 let home = "";
 let base = "";
 let child: ChildProcess;
-let log = "";
 let owner = "";
 let connector: ReturnType<typeof createComputerSharing> | undefined;
 const proxies: ChildProcess[] = [];
@@ -170,9 +168,25 @@ async function boot() {
     },
     stdio: ["ignore", "pipe", "pipe"],
   });
+  let log = "";
   child.stdout?.on("data", (chunk) => { log += chunk; });
   child.stderr?.on("data", (chunk) => { log += chunk; });
-  await waitForFixtureServer(child, base, hostTimeout(20_000), () => log);
+  const budget = hostTimeout(20_000);
+  const signal = AbortSignal.timeout(budget);
+  const deadline = performance.now() + budget;
+  while (!signal.aborted && performance.now() < deadline) {
+    if (child.exitCode !== null || child.signalCode !== null) throw new Error(`the Cloud home exited:\n${log}`);
+    try {
+      const response = await fetch(`${base}/api/health`, { signal, headers: { connection: "close" } });
+      const health = await response.json() as { app?: string; pid?: number };
+      if (response.ok && health.app === "openmausbot" && (health.pid === undefined || health.pid === child.pid) &&
+          !signal.aborted && performance.now() < deadline) return;
+    } catch {
+      if (signal.aborted) break;
+    }
+    await new Promise((resolve) => setTimeout(resolve, Math.min(100, Math.max(0, deadline - performance.now()))));
+  }
+  throw new Error(`the Cloud home did not start within ${budget}ms:\n${log}`);
 }
 
 afterAll(async () => {

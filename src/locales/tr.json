@@ -7705,7 +7705,7 @@
   "kenGoal.experiment.offers.commission0": "Hangi özel film projesi için fiyat teklifi vermeliyiz?",
   "kenGoal.experiment.offers.commission1": "Hangi film formatı için fiyat teklifi hazırlamalıyız?",
   "kenGoal.experiment.invitation": "Sadece davet metnini değiştirin. Fiyat teklifi isteklerini sayın.",
-  "kenGoal.experiment.change.pitch": "Kitleyi sabit tutun. Genel bir giriş ile öneri talep eden özel bir daveti karşılaştırın. Eşit görünürlük için nitelikli yanıtları sayın.",
+  "kenGoal.experiment.change.pitch": "Hedef kitleyi sabit tutun. Yalnızca teklif istemeye yönelik çağrıyı değiştirin. Eşit erişimde ölçütlere uyan yanıtları sayın.",
   "kenGoal.experiment.change.audience": "Tanıtım metnini değiştirmeyin. Eşit erişime sahip iki alıcı grubunu karşılaştırıp ölçütlere uyan talepleri sayın.",
   "kenGoal.experiment.change.opening": "Sadece giriş kancasını değiştirin. Eşit zaman pencereleri üzerinden görüntülemeleri karşılaştırın.",
   "kenGoal.experiment.change.title": "İçeriği sabit tutun. Eşit görünürlük için iki başlığı karşılaştırın.",

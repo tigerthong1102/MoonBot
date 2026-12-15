@@ -14352,7 +14352,7 @@
   "kenGoal.experiment.offers.commission0": "Per quale progetto di film su misura desidera un preventivo?",
   "kenGoal.experiment.offers.commission1": "Per quale formato di film dobbiamo preparare un preventivo?",
   "kenGoal.experiment.invitation": "Modifica solo l’invito. Conta le richieste specifiche di preventivo.",
-  "kenGoal.experiment.change.pitch": "Mantieni lo stesso pubblico. Confronta una presentazione generica con un invito esplicito a richiedere una proposta. A parità di copertura, conta le risposte qualificate.",
+  "kenGoal.experiment.change.pitch": "Mantieni lo stesso pubblico. Modifica solo l’invito a richiedere una proposta. A parità di copertura conta le risposte qualificate.",
   "kenGoal.experiment.change.audience": "Mantieni invariato il messaggio commerciale. Confronta due segmenti di acquirenti a parità di copertura e conta le richieste qualificate.",
   "kenGoal.experiment.change.opening": "Cambia solo l’apertura che attira l’attenzione. Confronta le visualizzazioni in intervalli di pari durata.",
   "kenGoal.experiment.change.title": "Mantieni invariato il contenuto. Confronta due titoli a parità di copertura.",

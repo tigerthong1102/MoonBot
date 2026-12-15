@@ -1,10 +1,11 @@
-import {campaignForTest,audienceTest,buyerQuestion,buyerQuestionsFor,pitchTest,compactInput,outputBudget,reusableTeam,usageRules} from "./opc-usage.mjs";
+import {reviewCost} from "../apps/ai-pilot/opc-ken-history.mjs";
+import {filmInvitation,campaignForTest,audienceTest,buyerQuestion,buyerQuestionsFor,pitchTest,compactInput,outputBudget,reusableTeam,usageRules} from "./opc-usage.mjs";
 import {buyerStep,openTurn,checkTask,discuss,finishTurn} from "./opc-room.mjs";
 import {companyLocation,localBrief,requiresLocalReview} from "./opc-jurisdiction.mjs";
 import {canRevise} from "./opc-revisions.js";
 import {adjust,intervention,assemble,approveTeam,observe,roster,videoSource} from "./opc-departments.mjs";
 import {buyerReview,produceShort} from "./opc-film.mjs";
-import {specialistText,campaignReview,campaignSchema,salesActionsFor,operationsSchema,operationsReview,salesReview,salesSchema} from "./opc-choices.mjs";
+import {specialistText,usableFilmCopy,campaignReview,campaignSchema,salesActionsFor,operationsSchema,operationsReview,salesReview,salesSchema} from "./opc-choices.mjs";
 import {calendarDate,financeReview,reviewInput,reviewSummary} from "./opc-results.mjs";
 import {randomUUID,createHash} from "node:crypto";
 import {totalmem} from "node:os";
@@ -105,6 +106,7 @@ export function localObjectives(http,execute) {
         check(action==="kenReject" || (body.checkedFacts===true && !objective.answers.some(a=>a.warnings?.length)),"opc_invalid");
         return save({...objective,status:action==="kenAccept"?"accepted":"rejected",reviewedAt:Date.now()});
       }
+      if (action==="kenCost") return save(reviewCost(record,body));
       if (action==="kenTrack") return save(checkTask(objective,body));
       if (action==="kenMeasure") return save({...objective,measurements:observe(objective,body)});
       const planning=action==="kenPlan",correcting=action==="kenCorrect";
@@ -124,30 +126,38 @@ export function localObjectives(http,execute) {
           objective.source===record.profile.updatedAt && body.model===objective.model && body.limit===objective.limit+2 &&
           canRevise(objective,body.role) && plain(body.feedback,300),"opc_invalid");
         correction={role:body.role,feedback:body.feedback,at:Date.now()};
-        objective={...objective,limit:body.limit,correction,status:"running",summary:null};
+        objective={...objective,limit:body.limit,correction,correctionCount:(objective.correctionCount??0)+1,status:"running",summary:null};
       }
       else if (planning) {
         const {roles,goal,model}=body;
         if (auto) {
           check((!objective || (body.followUp && body.followUp===objective.id && objective.model===model)) && roles===undefined && plain(goal,400) && localName(model),"opc_invalid");
-          let outcome,priorVariable,baseline,reuse,campaignBaseline,heldFilm;
+          let outcome,priorVariable,baseline,reuse,campaignBaseline,heldFilm,digest;
           if (body.followUp!==undefined) {
             const last=objective??record.previousGoals?.[0];
             check(last?.status==="accepted" && last.id===body.followUp && last.measurements?.length &&
               (last.verifiedAt??last.source)===record.profile.updatedAt && last.goal===goal,"opc_changed");
             const {metric,actual,target,gap}=last.measurements.at(-1);
             check(gap>0 && actual<target,"opc_invalid");
-            check(last.model===model,"opc_invalid");
+            check(last.model===model && last.digest,"opc_invalid");
+            digest=last.digest;
             outcome={metric,actual,target,gap,reported:true};
             priorVariable=last.variable;
             reuse=reusableTeam(last);
             const campaign=last.answers.find(a=>a.key==="marketing" && !a.warnings.length);
+            const title=last.answers.find(a=>a.key==="film")?.film?.captions?.[0];
+            if (campaign && title && metric==="leads") check(usableFilmCopy(campaign.deliverable.split("\n").slice(0,-1).join(" "),title),"opc_invalid");
             if (campaign && metric==="leads") campaignBaseline=campaignForTest(campaign);
             const film=last.answers.find(a=>a.key==="film" && !a.warnings?.length);
             baseline=film?.film;
             if (baseline && reuse && campaignBaseline) heldFilm={task:film.task,objective:last.id};
           }
-          objective={id:randomUUID(),goal,roles:[],model,locality:localBrief(record.location,record.profile.locale),source:record.profile.updatedAt,createdAt:Date.now(),
+          if (digest) {
+            const activeModel=await installedModel(http,model,signal);
+            check(digest===activeModel.digest,"opc_local_failed");
+            check(!closed && !signal.aborted);
+          }
+          objective={id:randomUUID(),goal,roles:[],model,digest,locality:localBrief(record.location,record.profile.locale),source:record.profile.updatedAt,createdAt:Date.now(),
             autoTeam:true,outcome,priorVariable,baseline,reuse,campaignBaseline,heldFilm,replaces:body.followUp,status:"planning",calls:[],limit:reuse?1:2,answers:[],providerCostMicros:0};
         } else {
           check(!objective && plain(goal,400) && Array.isArray(roles) && roles.length>0 && roles.length<=5 &&
@@ -193,7 +203,8 @@ export function localObjectives(http,execute) {
           (planning?objective.calls.map(c=>c.id):objective.answers.map(a=>a.task)):[objective.calls[objective.autoTeam && !objective.reuse?1:0].id],startedAt:Date.now(),status:"running"};
         if (meeting) call.roomTurn=objective.room.length;
         if (dependency) call.dependsOn.push(...[dependency].flat());
-        save({...objective,digest:objective.digest??installed.digest,calls:[...objective.calls,call]});
+        save({...objective,previousCostReview:objective.costReview??objective.previousCostReview,costReview:undefined,
+          digest:objective.digest??installed.digest,calls:[...objective.calls,call]});
         const result=await query(http,"chat",signal,{model,format:format(keys,constraints),stream:false,think:false,
           options:{num_ctx:4096,num_predict:objective.autoTeam?outputBudget(keys,constraints):768,temperature:0},messages});
         current();
@@ -322,7 +333,6 @@ export function localObjectives(http,execute) {
             research:"deliverable must discuss the actual n8n pricing excerpt. Explicitly distinguish evidence about this competitor from assumptions about market demand.",
           };
           if (policy) {
-            directions.research="Explain the YouTube original creation requirement. In basis cite YouTube and distinguish policy from eligibility or actual revenue.";
             directions.marketing=directions.marketing.replace("n8n excerpt","YouTube policy excerpt");
           }
           const short=key==="marketing"?objective.answers.find(a=>a.key==="film"):undefined;
@@ -337,18 +347,27 @@ export function localObjectives(http,execute) {
           if (short && !short.warnings.length) directions.marketing+=" Introduce the supplied film title and story only. No exclusivity, rights or compliance claims. No references to platform eligibility.";
           const previous=correction?objective.answers.find(a=>a.key===key)?.deliverable:undefined;
           const finance=key==="finance",sales=key==="sales",campaign=key==="marketing";
+          const policyCheck=policy && key==="research";
+          const invitation=policy && short && !short.warnings.length?filmInvitation(short.film.business,fields.locale):undefined;
           const prompt=policy && campaign && short?
-            "Introduce the supplied film by title and story only. No claims of uniqueness, exclusivity, rights, earnings, availability or compliance. No invitations, digits, prices, links or calls to action in deliverable. Choose cta, channel and timing after approval.":
-            policy && key==="research"?directions.research+" Suggest one specific check in next.":
+            "Write one enticing sentence about the film. Include the exact title from film[0] and a story detail from the other captions. No claims of uniqueness, exclusivity, rights, earnings, availability or compliance. No invitations, digits, prices, links or calls to action in deliverable. Choose channel and timing after approval."+(invitation?"":" Choose cta."):
+            policyCheck?"Using the YouTube excerpt, suggest one specific originality check for the owner before publication. No claims of eligibility or revenue.":
             finance||sales||key==="operations"||(campaign && !linked)?directions[key]:assignment+" "+directions[key]+
             " In basis cite the actual evidence and its limits. Do not introduce amounts or commitments."+(campaign?"":" In next give one specific follow-up.");
           const answer=await ask(key,prompt,
+            policyCheck?{goal,product:fields.product,evidence,correction:correction?.feedback}:
+            invitation?{film:short.film.captions,audience:fields.audience,previous,correction:correction?.feedback}:
             {...(sales||finance?{}:key==="operations"?{assignment:objective.plan[key]}:{goal,assignment:objective.plan[key]}),fields:finance?{entries:fields.entries.map(({category})=>({category})),direction:fields.direction}:fields,evidence,experiment:objective.variable && (campaign || key==="operations")?objective.plan.strategy:undefined,film:short?.warnings.length?undefined:short?.film?.captions,
               previous:sales||finance?undefined:previous,correction:correction?.feedback},
-            key==="operations"?["deliverable","metric"]:sales?["deliverable","pending"]:finance?["basis","deliverable"]:campaign?["deliverable",...(linked && !(policy && short)?["basis"]:[]),"cta","channel","next"]:["deliverable","basis","next"],
+            policyCheck?["next"]:key==="operations"?["deliverable","metric"]:sales?["deliverable","pending"]:finance?["basis","deliverable"]:campaign?["deliverable",...(linked && !(policy && short)?["basis"]:[]),...(invitation?[]:["cta"]),"channel","next"]:["deliverable","basis","next"],
             short?[...(linked?[reference.task]:[]),short.task]:linked?reference.task:undefined,finance?{basis:{enum:fields.entries.map(entry=>entry.category)},
               deliverable:{enum:fields.direction==="in"?["payment"]:["invoice","receipt"]}}:
               sales?salesSchema(fields):campaign?campaignSchema:key==="operations"?operationsSchema:undefined);
+          if (policyCheck) {
+            const text=specialistText(fields.locale);
+            answer.deliverable=text("kenGoal.experiment.original");
+            answer.basis=text("kenGoal.experiment.eligibility");
+          }
           const warnings=[];
           if (short?.warnings.length) warnings.push("stale_film");
           if (linked && !(policy && short) && !(policy?/youtube/i:/n8n/i).test(answer.basis)) warnings.push("missing_citation");
@@ -363,11 +382,6 @@ export function localObjectives(http,execute) {
             if (/[0-9$€₫%]/.test(copy)) warnings.push("terms");
           }
           if (Object.values(answer).some(calendarDate)) warnings.push("calendar_date");
-          if (key==="research" && policy && evidence) {
-            const text=specialistText(fields.locale);
-            answer.deliverable=text("kenGoal.experiment.original");
-            answer.basis=text("kenGoal.experiment.eligibility");
-          }
           if (key==="operations") operationsReview(fields,answer,warnings);
           if (campaign) {
             if (!linked) answer.basis=fields.product;
@@ -376,7 +390,9 @@ export function localObjectives(http,execute) {
               if (/độc (?:quyền|bản|nhất)|đủ điều kiện|đáp ứng|tuân thủ|exclusive|unique|one.of.a.kind|eligible|compli(?:ant|es)/iu.test(answer.deliverable))
                 warnings.push("unverified_reference");
             }
-            campaignReview(fields,answer,warnings);
+            if (short && !short.warnings.length && !usableFilmCopy(answer.deliverable,short.film.captions[0]))
+              warnings.push("incomplete");
+            campaignReview(fields,answer,warnings,invitation);
           }
           if (finance) financeReview(fields,answer,warnings);
           if (sales) salesReview(fields,answer,warnings);

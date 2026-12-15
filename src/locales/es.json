@@ -8217,7 +8217,7 @@
   "kenGoal.experiment.offers.commission0": "¿Para qué proyecto de película a medida desea un presupuesto?",
   "kenGoal.experiment.offers.commission1": "¿Para qué formato de película debemos preparar un presupuesto?",
   "kenGoal.experiment.invitation": "Cambiar solo la invitación. Contar solicitudes específicas de cotización.",
-  "kenGoal.experiment.change.pitch": "Mantener la audiencia fija. Comparar una introducción general con una invitación específica para solicitar una propuesta. Contar respuestas cualificadas con el mismo alcance.",
+  "kenGoal.experiment.change.pitch": "Mantener el mismo público. Cambiar solo la invitación a solicitar una propuesta. Contar las respuestas cualificadas con el mismo alcance.",
   "kenGoal.experiment.change.audience": "Mantener el mensaje. Comparar dos segmentos de compradores con el mismo alcance y contar las consultas cualificadas.",
   "kenGoal.experiment.change.opening": "Cambiar solo el gancho inicial. Comparar visualizaciones en ventanas de tiempo iguales.",
   "kenGoal.experiment.change.title": "Mantener el contenido fijo. Comparar dos títulos con el mismo alcance.",

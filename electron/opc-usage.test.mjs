@@ -86,6 +86,33 @@ it("recognizes only approved audience descriptions from older drafts in either l
   }
 });
 
+it.each(["commission","licensing","sponsorship"])("asks for a specific %s quote from the first draft",async business=>{
+  const {filmInvitation,pitchTest}=await import("./opc-usage.mjs");
+  for (const locale of ["vi","en"]) {
+    const invitation=filmInvitation(business,locale);
+    expect(invitation).toMatch(locale==="vi"?/báo giá|đề xuất tài trợ/:/quote|sponsorship proposal/);
+    const previous={deliverable:"Story\n"+invitation,next:"Hold"};
+    const result=await pitchTest(async(_role,_prompt,data)=>{
+      expect(data.choices).toHaveLength(2);
+      expect(data.choices).not.toContain(invitation);
+      return {invitation:"0"};
+    },previous,"Studio",locale,[],undefined,business);
+    expect(result.warnings).toEqual([]);
+    expect(result.deliverable).not.toBe(previous.deliverable);
+  }
+});
+
+it.each([
+  ["Light","Light follows a firefly that cannot cross the dark ocean until a lighthouse guides it home."],
+  ["Sorry","In Sorry a lost sailor apologizes to his family."],
+  ["Xin lỗi","Xin lỗi kể về một đom đóm không thể giúp bạn vượt biển."],
+])("allows story language about apologies and obstacles in %s",async (title,text)=>{
+  const {usableFilmCopy}=await import("./opc-choices.mjs");
+  expect(usableFilmCopy(text,title)).toBe(true);
+  expect(usableFilmCopy("I cannot write an introduction for "+title,title)).toBe(false);
+  expect(usableFilmCopy("Tôi không thể viết lời giới thiệu cho "+title,title)).toBe(false);
+});
+
 it("excludes the prior audience split and flags a repeated answer even if the model ignores its choices",async()=>{
   const {audienceTest,campaignForTest}=await import("./opc-usage.mjs");
   const before={deliverable:"Approved copy",next:"Email after approval"};

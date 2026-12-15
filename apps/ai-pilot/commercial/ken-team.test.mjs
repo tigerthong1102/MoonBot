@@ -385,3 +385,28 @@ test("automatic reviews prefer a complete reasoning allowance over a clipped hig
   rates.pop();
   assert.deepEqual(chooseTeamModel(s,"a",remaining,{body,role:"coordinator"}),{model:top,output:2757});
 });
+
+test("keep a long multilingual decision on screen and in saved work without repeating it to specialists", async t => {
+  const {run,calls} = await setup(t);
+  const focus = "Đề nghị kiểm tra lại.\n".repeat(60).trim();
+  assert.ok(Buffer.byteLength(focus)>1500 && Buffer.byteLength(focus)<6000);
+  const first = await run({...start,saveProgress:true},JSON.stringify({focus,team:[roles[0]]}));
+  assert.equal(first.stopped,false);
+  assert.ok(first.reply.startsWith(focus));
+  const saved = await run({operation:"restore"});
+  assert.equal(saved.log[0].reply,first.reply);
+  const correction = "Use the revised counts.";
+  const next = await run({operation:"step",step:1,continuation:saved.continuation,correction},"Checked.");
+  assert.equal(next.department,roles[0].name);
+  const data = JSON.parse(calls.at(-1).body.messages.at(-1).content);
+  assert.equal(data.focus,undefined);
+  assert.equal(data.brief,start.text);
+  assert.equal(data.corrections[0].text,correction);
+  assert.equal(data.assignment.task,roles[0].task);
+  const limit = "計".repeat(2000);
+  const direct = text => run({...start,task:randomUUID()},JSON.stringify({focus:text,team:[]}));
+  assert.equal((await direct(limit)).reply,limit);
+  for (const value of [limit+"x",focus+"\u0000",focus+"\u202e"]) {
+    assert.equal((await direct(value)).stopped,true);
+  }
+});

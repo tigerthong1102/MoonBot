@@ -3,6 +3,7 @@
   "native.accountChat.deviceLogin": "Cadastrar ou entrar",
   "native.accountChat.browserOpen": "Abrir no navegador",
   "native.accountChat.deviceMatch": "Digite este código no navegador e volte aqui para entrar.",
+  "native.accountChat.deviceExpired": "Este código do dispositivo não é mais válido. Reinicie o processo de login.",
   "native.accountChat.devicePending": "Aguardando aprovação no navegador.",
   "native.accountChat.accountSecurity": "Segurança da conta",
   "connectedWorkspaces.localTitle": "Ambientes neste computador",

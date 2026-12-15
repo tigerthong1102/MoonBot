@@ -3,6 +3,7 @@
   "native.accountChat.deviceLogin": "Registrieren oder anmelden",
   "native.accountChat.browserOpen": "Im Browser öffnen",
   "native.accountChat.deviceMatch": "Gib diesen Code im Browser ein und kehre dann zur Anmeldung zurück.",
+  "native.accountChat.deviceExpired": "Dieser Gerätecode ist nicht mehr gültig. Starte die Anmeldung erneut.",
   "native.accountChat.devicePending": "Warten auf Bestätigung im Browser.",
   "native.accountChat.accountSecurity": "Kontosicherheit",
   "connectedWorkspaces.localTitle": "Umgebungen auf diesem Computer",

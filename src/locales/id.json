@@ -3,6 +3,7 @@
   "native.accountChat.deviceLogin": "Daftar atau masuk",
   "native.accountChat.browserOpen": "Buka di browser",
   "native.accountChat.deviceMatch": "Masukkan kode ini di browser, lalu kembali ke sini untuk masuk.",
+  "native.accountChat.deviceExpired": "Kode perangkat ini sudah tidak berlaku. Mulai lagi proses masuk.",
   "native.accountChat.devicePending": "Menunggu persetujuan di browser.",
   "native.accountChat.accountSecurity": "Keamanan akun",
   "connectedWorkspaces.localTitle": "Lingkungan di komputer ini",

@@ -514,6 +514,7 @@
     <string name="mobile_device_login">Kaydol veya oturum aç</string>
     <string name="mobile_device_open">Tarayıcıda aç</string>
     <string name="mobile_device_match">Bu kodu tarayıcıya girin ve oturum açmak için buraya dönün.</string>
+    <string name="mobile_device_expired">Bu cihaz kodu artık geçerli değil. Oturum açma işlemini yeniden başlatın.</string>
     <string name="mobile_device_pending">Tarayıcıda onay bekleniyor.</string>
     <string name="mobile_account_security">Hesap güvenliği</string>
     <string name="mobile_standalone_chat">Bilgisayarsız sohbet et</string>

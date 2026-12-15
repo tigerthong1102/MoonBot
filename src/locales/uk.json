@@ -3,6 +3,7 @@
   "native.accountChat.deviceLogin": "Реєстрація або вхід",
   "native.accountChat.browserOpen": "Відкрити в браузері",
   "native.accountChat.deviceMatch": "Введіть цей код у браузері й поверніться сюди, щоб увійти.",
+  "native.accountChat.deviceExpired": "Цей код пристрою більше не дійсний. Почніть вхід спочатку.",
   "native.accountChat.devicePending": "Очікування підтвердження в браузері.",
   "native.accountChat.accountSecurity": "Безпека облікового запису",
   "connectedWorkspaces.localTitle": "Середовища на цьому комп’ютері",

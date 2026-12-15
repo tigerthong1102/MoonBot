@@ -54,6 +54,10 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
     });
     lifetime.signal.throwIfAborted();
     if (!response.ok) {
+      if (path === "/mobile/device/poll" && (response.status === 401 || response.status === 410)) {
+        email = device = undefined;
+        throw Error("deviceExpired");
+      }
       const failure = await response.json().catch(() => null);
       const detail = failure?.error?.code ?? failure?.error;
       if (response.status === 401 && token) {
@@ -282,6 +286,7 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
       return { ok: true };
     } catch (err) {
       const safe = [
+        "deviceExpired",
         "expired",
         "balance",
         "budget",

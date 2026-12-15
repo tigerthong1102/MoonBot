@@ -7,6 +7,7 @@ const sharedKeys = {
   deviceLogin: "native.accountChat.deviceLogin",
   deviceMatch: "native.accountChat.deviceMatch",
   devicePending: "native.accountChat.devicePending",
+  deviceExpired: "native.accountChat.deviceExpired",
   browserOpen: "native.accountChat.browserOpen",
   legacyCode: "native.accountChat.legacyCode",
   chooseModel: "model.choose",

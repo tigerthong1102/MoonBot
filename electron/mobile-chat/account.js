@@ -58,6 +58,7 @@ async function run(work, silent = false) {
   } catch (err) {
     if (ended) return;
     if (err.message === "expired") return expire();
+    if (err.message === "deviceExpired") resetLogin();
     if (err.message === "removed") {
       sendError = undefined;
       drafts.clear();
@@ -163,7 +164,9 @@ $("login").onsubmit = (event) => {
     }
   });
 };
-$("change").onclick = () => {
+$("change").onclick = resetLogin;
+function resetLogin() {
+  $("deviceCode").textContent = "";
   $("verify").hidden = $("change").hidden = true;
   $("otp").required = $("save").checked = false;
   $("otp").value = "";
@@ -172,7 +175,7 @@ $("change").onclick = () => {
   status();
   controls();
   $("email").focus();
-};
+}
 $("compose").onsubmit = (event) => {
   event.preventDefault();
   if ($("send").disabled) return;

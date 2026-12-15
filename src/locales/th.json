@@ -3,6 +3,7 @@
   "native.accountChat.deviceLogin": "สมัครหรือเข้าสู่ระบบ",
   "native.accountChat.browserOpen": "เปิดในเบราว์เซอร์",
   "native.accountChat.deviceMatch": "ป้อนรหัสนี้ในเบราว์เซอร์ แล้วกลับมาที่นี่เพื่อเข้าสู่ระบบ",
+  "native.accountChat.deviceExpired": "รหัสอุปกรณ์นี้ใช้ไม่ได้แล้ว โปรดเริ่มเข้าสู่ระบบใหม่",
   "native.accountChat.devicePending": "กำลังรอการอนุมัติในเบราว์เซอร์",
   "native.accountChat.accountSecurity": "ความปลอดภัยของบัญชี",
   "connectedWorkspaces.localTitle": "สภาพแวดล้อมในคอมพิวเตอร์เครื่องนี้",

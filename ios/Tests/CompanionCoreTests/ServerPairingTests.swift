@@ -95,6 +95,15 @@ final class ServerPairingTests: XCTestCase {
             }
             let result = try await client.pollMobileDevice(device, email: email, allowDrafts: false)
             XCTAssertNil(result)
+            for (status, terminal) in [(401, true), (410, true), (429, false), (503, false)] {
+                ServerRequestStub.reset { _ in (status, Data("{}".utf8)) }
+                do {
+                    _ = try await client.pollMobileDevice(device, email: email, allowDrafts: false)
+                    XCTFail("Expected device approval to fail")
+                } catch let error as MobileAuthError {
+                    XCTAssertEqual(error.invalidatesDeviceApproval, terminal)
+                }
+            }
         }
     }
 

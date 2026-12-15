@@ -3,6 +3,7 @@
   "native.accountChat.deviceLogin": "ثبت‌نام یا ورود",
   "native.accountChat.browserOpen": "باز کردن در مرورگر",
   "native.accountChat.deviceMatch": "این کد را در مرورگر وارد کنید، سپس برای ورود به اینجا برگردید.",
+  "native.accountChat.deviceExpired": "این کد دستگاه دیگر معتبر نیست. فرایند ورود را از نو شروع کنید.",
   "native.accountChat.devicePending": "در انتظار تأیید در مرورگر.",
   "native.accountChat.accountSecurity": "امنیت حساب",
   "native.company.previewLanguage": "زبان پیش‌نمایش محلی شرکت را انتخاب کنید. زبان برنامه تغییر نمی‌کند.",

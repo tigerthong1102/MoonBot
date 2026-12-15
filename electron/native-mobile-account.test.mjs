@@ -75,6 +75,19 @@ it("exchanges only approved device grants and never sends credentials to the des
   expect((await app.run("read")).threads).toBeDefined();
 });
 
+it("keeps a temporary failure retryable and forgets terminal browser approvals", async () => {
+  const code = "12AB34CD56", secret = "b".repeat(64);
+  let status = 503;
+  f.behavior.device = path => path.endsWith("/start") ? Response.json({ code, secret }) : new Response(null, {status});
+  expect(await app.run("device", {email})).toEqual({ code });
+  expect(await app.run("login", {save:true})).toEqual({ error:"unavailable" });
+  expect(await app.run("browser")).toEqual({ ok:true });
+  status = 410;
+  expect(await app.run("login", {save:true})).toEqual({ error:"deviceExpired" });
+  expect(await app.run("browser")).toEqual({ error:"invalid" });
+  expect(await app.run("device", {email})).toEqual({ code });
+});
+
 it("rejects untrusted configuration and prevents sign-in without consent", async () => {
   for (const url of [
     "http://localhost",

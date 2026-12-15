@@ -3,6 +3,7 @@
   "native.accountChat.deviceLogin": "साइन अप करें या साइन इन करें",
   "native.accountChat.browserOpen": "ब्राउज़र में खोलें",
   "native.accountChat.deviceMatch": "यह कोड ब्राउज़र में डालें और साइन इन करने के लिए यहाँ लौटें।",
+  "native.accountChat.deviceExpired": "डिवाइस का यह कोड अब मान्य नहीं है। साइन इन की प्रक्रिया फिर से शुरू करें।",
   "native.accountChat.devicePending": "ब्राउज़र में स्वीकृति की प्रतीक्षा है।",
   "native.accountChat.accountSecurity": "खाते की सुरक्षा",
   "connectedWorkspaces.localTitle": "इस कंप्यूटर पर एनवायरनमेंट",

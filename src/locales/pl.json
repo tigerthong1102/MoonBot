@@ -3,6 +3,7 @@
   "native.accountChat.deviceLogin": "Zarejestruj się lub zaloguj",
   "native.accountChat.browserOpen": "Otwórz w przeglądarce",
   "native.accountChat.deviceMatch": "Wpisz ten kod w przeglądarce i wróć tutaj, aby się zalogować.",
+  "native.accountChat.deviceExpired": "Ten kod urządzenia nie jest już ważny. Rozpocznij logowanie od nowa.",
   "native.accountChat.devicePending": "Oczekiwanie na zatwierdzenie w przeglądarce.",
   "native.accountChat.accountSecurity": "Bezpieczeństwo konta",
   "connectedWorkspaces.localTitle": "Środowiska na tym komputerze",

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { validDeviceGrant } from "./control-plane-client.mjs";
 import { cleanEmail } from "./cloud-signin.mjs";
 import { personalInboxOrigin } from "./startupbot-identity.mjs";
@@ -14,14 +15,18 @@ export function sharedAccount(issuer, partition) {
   const origin = sharedIssuer(issuer);
   if (!origin) throw Error("Missing StartupBot account origin");
   let busy = false, pending;
-  async function request(path, body) {
+  async function request(path, body, idempotencyKey) {
     return partition().fetch(origin + (path.startsWith("/") ? path : "/api/auth/" + path), {
       credentials: "include", redirect: "error", cache: "no-store", signal: AbortSignal.timeout(20000),
-      ...(body && { method: "POST", headers: { Origin: origin, "Content-Type": "application/json" }, body: JSON.stringify(body) }),
+      ...(body && {
+        method: "POST",
+        headers: { Origin: origin, "Content-Type": "application/json", ...(idempotencyKey && { "Idempotency-Key": idempotencyKey }) },
+        body: JSON.stringify(body),
+      }),
     });
   }
 
-  async function profile() {
+  async function readSession() {
     if (!(await partition().cookies.get({ url: origin })).length) return null;
     const response = await request("get-session");
     if (response.status === 401) return null;
@@ -31,14 +36,22 @@ export function sharedAccount(issuer, partition) {
     const user = data?.user;
     const email = cleanEmail(user?.email);
     if (!email || user.emailVerified !== true || typeof user.id !== "string" ||
-      !user.id || data.session?.userId !== user.id) throw Error("Invalid account session");
+      !user.id || data.session?.userId !== user.id) return null;
     return { email, username: null, usernameRequired: false };
   }
 
-  async function verifySession(email) {
-    if ((await profile().catch(() => null))?.email === email) return "ok";
-    await partition().clearStorageData({ storages: ["cookies"] });
-    return "invalid";
+  async function profile() {
+    const session = await readSession();
+    if (pending?.issued && session?.email !== pending.email) return null;
+    return session;
+  }
+
+  async function verifySession() {
+    const session = await readSession();
+    const matches = session?.email === pending.email;
+    if (!matches) await partition().clearStorageData({ storages: ["cookies"] });
+    pending = undefined;
+    return matches ? "ok" : "invalid";
   }
 
   async function device(raw, code) {
@@ -47,22 +60,33 @@ export function sharedAccount(issuer, partition) {
     if (busy) return "limited";
     busy = true;
     try {
-      if (await profile()) return "invalid";
+      if (code !== undefined && pending.issued) return await verifySession();
+      const signedIn = await profile();
+      if (signedIn) {
+        const resumed = code !== undefined && pending.attempted && signedIn.email === email;
+        pending = undefined;
+        return resumed ? "ok" : "invalid";
+      }
       if (code === undefined) pending = undefined;
+      else pending.attempted = true;
       const response = code === undefined
         ? await request("/v1/device/start", { email })
-        : await request("/v1/device/poll", { code, secret: pending.secret });
+        : await request("/v1/device/poll", { code, secret: pending.secret }, pending.key);
       if (response.status === 429) return "limited";
       if (response.status === 202 && code !== undefined) return "pending";
-      if (response.status !== 200) return response.status === 410 ? "invalid" : "unavailable";
+      if (response.status === 401 || response.status === 410) {
+        pending = undefined;
+        return "invalid";
+      }
+      if (response.status !== 200) return "unavailable";
       if (code === undefined) {
         const grant = await response.json();
         if (!validDeviceGrant(grant)) return "unavailable";
-        pending = { code: grant.code, secret: grant.secret, email };
+        pending = { code: grant.code, secret: grant.secret, email, key: randomUUID() };
         return { code: grant.code };
       }
-      pending = undefined;
-      return await verifySession(email);
+      pending = { code, email, issued: true };
+      return await verifySession();
     } catch {
       return "unavailable";
     } finally {
@@ -82,6 +106,7 @@ export function sharedAccount(issuer, partition) {
     if (busy) return "limited";
     busy = true;
     try {
+      if (code !== undefined && pending?.otp && pending.email === email) return await verifySession();
       if (await profile()) return "invalid";
       pending = undefined;
       const response = code === undefined
@@ -89,7 +114,9 @@ export function sharedAccount(issuer, partition) {
         : await request("sign-in/email-otp", { email, otp: code });
       if (response.status === 429) return "limited";
       if (!response.ok) return response.status >= 500 ? "unavailable" : "invalid";
-      return code === undefined ? "ok" : await verifySession(email);
+      if (code === undefined) return "ok";
+      pending = { email, issued: true, otp: true };
+      return await verifySession();
     } catch {
       return "unavailable";
     } finally {

@@ -22,6 +22,7 @@ function accountText(language) {
       deviceLogin: t("native.accountChat.deviceLogin"),
       deviceMatch: t("native.accountChat.deviceMatch"),
       devicePending: t("native.accountChat.devicePending"),
+      deviceExpired: t("native.accountChat.deviceExpired"),
       browserOpen: t("native.accountChat.browserOpen"),
       legacyCode: t("native.accountChat.legacyCode"),
       heading: t("native.accountChat.heading"),

@@ -3,6 +3,7 @@
   "native.accountChat.deviceLogin": "新規登録またはサインイン",
   "native.accountChat.browserOpen": "ブラウザで開く",
   "native.accountChat.deviceMatch": "このコードをブラウザに入力し、ここに戻ってサインインしてください。",
+  "native.accountChat.deviceExpired": "このデバイスコードは無効です。サインインを最初からやり直してください。",
   "native.accountChat.devicePending": "ブラウザでの承認を待っています。",
   "native.accountChat.accountSecurity": "アカウントのセキュリティ",
   "connectedWorkspaces.localTitle": "このコンピューターの環境",

@@ -3,6 +3,7 @@
   "native.accountChat.deviceLogin": "Регистрация или вход",
   "native.accountChat.browserOpen": "Открыть в браузере",
   "native.accountChat.deviceMatch": "Введите этот код в браузере и вернитесь сюда, чтобы войти.",
+  "native.accountChat.deviceExpired": "Этот код устройства больше не действителен. Начните вход заново.",
   "native.accountChat.devicePending": "Ожидание подтверждения в браузере.",
   "native.accountChat.accountSecurity": "Безопасность аккаунта",
   "connectedWorkspaces.localTitle": "Окружения на этом компьютере",

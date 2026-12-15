@@ -3,6 +3,7 @@
   "native.accountChat.deviceLogin": "Kaydol veya oturum aç",
   "native.accountChat.browserOpen": "Tarayıcıda aç",
   "native.accountChat.deviceMatch": "Bu kodu tarayıcıya girin ve oturum açmak için buraya dönün.",
+  "native.accountChat.deviceExpired": "Bu cihaz kodu artık geçerli değil. Oturum açma işlemini yeniden başlatın.",
   "native.accountChat.devicePending": "Tarayıcıda onay bekleniyor.",
   "native.accountChat.accountSecurity": "Hesap güvenliği",
   "connectedWorkspaces.localTitle": "Bu bilgisayardaki ortamlar",

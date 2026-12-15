@@ -74,6 +74,7 @@ function signedOut() {
   el("email").readOnly = false;
   device = undefined;
   el("deviceApproval").hidden = true;
+  el("deviceCode").textContent = "";
   el("browserOpen").removeAttribute("href");
   el("legacyCode").hidden = false;
   el("loginButton").textContent = t("deviceLogin");
@@ -100,6 +101,11 @@ async function api(path, body, signal) {
   });
   if (!response.ok) {
     const code = (await response.json().catch(() => null))?.error?.code;
+    if (path === "device/poll" && (response.status === 401 || response.status === 410)) {
+      signedOut();
+      el("email").value = body.email;
+      throw Error(t("deviceExpired"));
+    }
     if (response.status === 401 && path !== "login") signedOut();
     if (code === "account_changed" || code === "history_changed") location.reload();
     const message = code === "request_exists" ? t("interrupted") : t(code) || (code === "account_unavailable" ? t("unavailable") : t("error"));

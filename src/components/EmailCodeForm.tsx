@@ -42,9 +42,12 @@ export function EmailCodeForm({ sendCode, verifyCode, complete, inlineSignup = f
       else if (result === "pending") setPending(true);
       else if (result === "ok") complete();
       else {
-        if (result === "invalid") setDeviceCode(undefined);
-        setError(result === "limited" ? "personalInbox.rateLimit" : result === "invalid" && action === "start"
-          ? "cloudBuy.signIn.invalidEmail" : "settings.account.connectionFailed");
+        if (result === "invalid") {
+          setDeviceCode(undefined);
+          setError(action === "start" ? "cloudBuy.signIn.invalidEmail" : "native.accountChat.deviceExpired");
+        } else {
+          setError(result === "limited" ? "personalInbox.rateLimit" : "settings.account.connectionFailed");
+        }
       }
     } catch {
       if (mounted.current) setError("settings.account.connectionFailed");

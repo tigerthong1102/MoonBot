@@ -156,8 +156,13 @@ private struct MobileEmailLogin: View {
                     }
                 } catch {
                     guard !Task.isCancelled else { return }
-                    let reason = (error as? MobileAuthError)?.reason
-                    if startingDevice || device != nil {
+                    let failure = error as? MobileAuthError
+                    let reason = failure?.reason
+                    if device != nil && failure?.invalidatesDeviceApproval == true {
+                        device = nil
+                        form = MobileCodeForm()
+                        self.error = AppLanguage.message(LocalizedStringResource("This device code is no longer valid. Start sign-in again.", table: "StartupBotMobile"))
+                    } else if startingDevice || device != nil {
                         self.error = AppLanguage.message((reason == .rateLimited ? MobileAuthFailure.rateLimited : .unavailable).loginMessage)
                     } else if !verifying {
                         if reason != .rateLimited {

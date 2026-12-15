@@ -89,6 +89,7 @@ struct RootView: View {
                 .onAppear { hasSeenWelcome = true }
             case .chats:
                 ChatListView()
+                    .id(session.connection?.id)
                     .onAppear {
                         hasSeenWelcome = true
                         session.endPairing()
@@ -215,6 +216,7 @@ struct UnpairedView: View {
                 Button("Pair again", action: onPairAgain)
                     .buttonStyle(.borderedProminent)
                     .controlSize(.large)
+                MobileChatButton(offerSavedAccounts: true)
                 if let onChooseAnother {
                     Button("Use another computer", action: onChooseAnother)
                         .buttonStyle(.bordered)

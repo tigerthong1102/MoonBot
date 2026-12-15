@@ -1,0 +1,83 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { once } from "node:events";
+import { randomUUID } from "node:crypto";
+import { plans } from "./catalog.mjs";
+import { models } from "./inference.mjs";
+import { fixture, config } from "./paddle-fixture.mjs";
+import { inferenceFixture } from "./inference-fixture.mjs";
+import { accountServer } from "./account.mjs";
+
+for (const plan of plans)
+  test(plan.name + " HTTP journey with synthetic upstreams", async (t) => {
+    const { s, b, event } = fixture(plan);
+    const { ai, keys, calls } = inferenceFixture(s);
+    const client = {
+      verifyOTP: async (email) => ({ accountToken: email }),
+      me: async (token) => ({ id: token.split("@")[0], email: token }),
+    };
+    const server = accountServer(
+      s,
+      { origin: config.origin, owners: ["buyer", "other", "third"], admin: "admin" },
+      b,
+      ai,
+      client,
+    );
+    server.listen(0, "127.0.0.1");
+    await once(server, "listening");
+    t.after(() => {
+      server.close();
+      s.db.close();
+    });
+    const origin = "http://127.0.0.1:" + server.address().port;
+    const post = (path, cookie, data = {}) =>
+      fetch(origin + path, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", origin: config.origin, cookie },
+        body: JSON.stringify(data),
+      });
+    const login = async (who) =>
+      (await post("/login", "", { email: who + "@example.org" })).headers.get("set-cookie").split(";")[0];
+    const buyer = await login("buyer"),
+      other = await login("other");
+    const profile = async (who) => (await post("/account", who)).json();
+    const draft = () =>
+      post("/draft", buyer, { model: models[0], id: randomUUID(), text: "Please draft a reply" });
+    const checkout = await post("/checkout", buyer, { plan: plan.id });
+    assert.equal(checkout.status, 200);
+    assert.equal((await draft()).status, 409);
+    assert.equal(keys.length, 0);
+    const webhook = async (...args) => {
+      const [body, signature] = event(...args);
+      const res = await fetch(origin + "/webhooks/paddle", {
+        method: "POST",
+        headers: { "Paddle-Signature": signature },
+        body,
+      });
+      assert.equal(res.status, 200);
+    };
+    await webhook();
+    assert.equal((await profile(buyer)).period, undefined);
+    await b.drain();
+    await webhook();
+    await b.drain();
+    const g = (await profile(buyer)).period;
+    assert.equal(g.allowance, plan.allowance);
+    assert.equal((await post("/budget", buyer, { period: g.id, micros: 0 })).status, 200);
+    assert.equal((await draft()).status, 409);
+    assert.equal(calls.length, 0);
+    await post("/budget", buyer, { period: g.id, micros: plan.allowance });
+    const result = await (await draft()).json();
+    assert.equal(result.reply, "Draft");
+    const after = await profile(buyer);
+    assert.equal(after.period.remaining, plan.allowance - 4);
+    assert.equal(after.period.pending, 0);
+    assert.equal(after.usage[0].cost, 4);
+    assert.equal((await profile(other)).period, undefined);
+    assert.doesNotMatch(JSON.stringify(after), /fixture-secret|management|sealed/);
+    await webhook("adjustment.created", 2);
+    assert.equal((await draft()).status, 409);
+    assert.equal(calls.length, 1);
+    await post("/logout", buyer);
+    assert.equal((await draft()).status, 401);
+  });

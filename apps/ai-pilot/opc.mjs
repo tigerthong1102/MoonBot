@@ -130,7 +130,7 @@ export function companyStore(db, {localOnly = false} = {}) {
     if (action === "read") return view(row.revision);
     if (action === "visit") {
       const plan = state.schedule;
-      if (!plan || state.paused || state.profile.revoked || now < plan.nextAt) return view(row.revision);
+      if (!plan || plan.inactive || state.paused || state.profile.revoked || now < plan.nextAt) return view(row.revision);
       if (plan.hosted && (!occurrence || occurrence.schedule!==plan.id || occurrence.due!==plan.nextAt)) return view(row.revision);
       const due=plan.nextAt;
       plan.nextAt = following(plan,now);

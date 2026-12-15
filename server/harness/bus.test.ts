@@ -38,6 +38,22 @@ describe("EventBus", () => {
     ensureDirs();
   });
 
+  it("publishes only answer text across split attribution, flush and completion", async () => {
+    const bus = new EventBus();
+    const seen: RuntimeEvent[] = [];
+    bus.subscribe(e => seen.push(e));
+    const note = "[From user · geography question · their own request]\n";
+    const chunk = (delta: string) => testEvent({ type: "content.delta", streamKind: "assistant_text", delta });
+    bus.publish(chunk(note.slice(0, 8)));
+    await bus.flush();
+    expect(seen).toHaveLength(0);
+    bus.publish(chunk(note.slice(8) + "Pa"));
+    bus.publish(chunk("ris"));
+    bus.publish(testEvent({ type: "item.completed", itemType: "assistant_text", text: note + "Paris" }));
+    await bus.flush();
+    expect(seen).toMatchObject([{ delta: "Paris" }, { text: "Paris" }]);
+  });
+
   it("stamps events from an attached adapter with the instanceId", async () => {
     const { instance, emit } = await liveInstance();
     const bus = new EventBus();

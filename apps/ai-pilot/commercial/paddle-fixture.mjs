@@ -1,0 +1,87 @@
+import { createHmac } from "node:crypto";
+import { Ledger } from "../ledger.mjs";
+import { periods } from "./periods.mjs";
+import { plans } from "./catalog.mjs";
+import { billing } from "./paddle.mjs";
+
+export const id = (prefix, n = 1) => prefix + "_" + String(n).padStart(26, "0");
+export const config = { environment: "sandbox", origin: "https://billing.example.org", webhookSecret: "fixture" };
+plans.forEach((p, i) => (config[p.id] = { price: id("pri", i), product: id("pro", i) }));
+export function fixture(plan = plans[0]) {
+  const s = periods(new Ledger(":memory:"), "sandbox");
+  s.ledger.issue("buyer");
+  s.run("UPDATE ai_controls SET paused=0");
+  const p = config[plan.id];
+  const price = {
+    id: p.price,
+    product_id: p.product,
+    status: "active",
+    billing_cycle: { frequency: 1, interval: "month" },
+    unit_price: { amount: String(plan.amount), currency_code: "USD" },
+    tax_mode: "external",
+    quantity: { minimum: 1, maximum: 1 },
+  };
+  const start = Date.now() - 10000;
+  const t = {
+    id: id("txn"),
+    customer_id: id("ctm"),
+    status: "completed",
+    subscription_id: id("sub"),
+    currency_code: "USD",
+    collection_mode: "automatic",
+    checkout: { url: config.origin + "/?_ptxn=" + id("txn") },
+    items: [{ price, quantity: 1 }],
+    billing_period: {
+      starts_at: new Date(start).toISOString(),
+      ends_at: new Date(start + 30 * 86400000).toISOString(),
+    },
+    details: {
+      totals: {
+        subtotal: String(plan.amount),
+        tax: "0",
+        discount: "0",
+        total: String(plan.amount),
+        grand_total: String(plan.amount),
+        balance: "0",
+        credit: "0",
+      },
+    },
+  };
+  const sub = { id: id("sub"), customer_id: id("ctm"), status: "active", updated_at: new Date().toISOString() };
+  const api = async (path, body) => {
+    if (path === "/customers") return { id: id("ctm"), email: body.email };
+    if (path === "/transactions") t.custom_data = body.custom_data;
+    if (path.startsWith("/transactions")) return t;
+    if (path.startsWith("/adjustments/")) return t.adjustments?.find((a) => path === "/adjustments/" + a.id);
+    if (path.startsWith("/prices/")) return price;
+    if (path.startsWith("/subscriptions/")) return sub;
+    throw new Error("unexpected");
+  };
+  const b = billing(s, config, api);
+  function event(type = "transaction.completed", n = 1) {
+    const data = type.startsWith("adjustment.")
+      ? (t.adjustments?.[0] ?? { id: id("adj"), transaction_id: t.id })
+      : { id: t.id };
+    const raw = Buffer.from(
+      JSON.stringify({ event_id: id("evt", n), event_type: type, occurred_at: new Date().toISOString(), data }),
+    );
+    const ts = Math.floor(Date.now() / 1000);
+    const header =
+      "ts=" +
+      ts +
+      ";h1=" +
+      createHmac("sha256", config.webhookSecret)
+        .update(ts + ":")
+        .update(raw)
+        .digest("hex");
+    return [raw, header];
+  }
+  return {
+    s,
+    b,
+    t,
+    sub,
+    event,
+    checkout: () => b.checkout("buyer", "buyer@example.org", plan.id, async () => {}),
+  };
+}

@@ -30,11 +30,13 @@ export async function startMobileFixture({ mobileOrigin = "https://mobile.exampl
       if (behavior.authOffline) throw new Error("fixture offline");
       const token = new Headers(init.headers).get("authorization")?.slice(7);
       if (url.pathname === "/v1/mobile-schedule-proof" && tokens.has(token)) {
-        const proof = randomUUID(); scheduleProofs.set(proof, token);
-        return Response.json({proof,expiresAt:behavior.scheduleExpiry ?? Date.now()+60*86400000});
+        const afterLogout=body.afterLogout===true;
+        const proof = Buffer.from(JSON.stringify({v:afterLogout?2:1,owner:tokens.get(token).id,session:"id-"+token.slice(0,8)})).toString("base64url")+"."+randomUUID(); scheduleProofs.set(proof, afterLogout ? tokens.get(token) : token);
+        return Response.json({proof,afterLogout,expiresAt:behavior.scheduleExpiry ?? Date.now()+60*86400000});
       }
       if (url.pathname === "/v1/mobile-schedule-proof/check") {
-        const user = tokens.get(scheduleProofs.get(body.proof));
+        const grant = scheduleProofs.get(body.proof);
+        const user = typeof grant==="string" ? tokens.get(grant) : grant;
         return Response.json({active:Boolean(user),owner:user?.id ?? null});
       }
       if (url.pathname.endsWith("/send-verification-otp")) {
@@ -102,6 +104,11 @@ export async function startMobileFixture({ mobileOrigin = "https://mobile.exampl
       if (behavior.beforeExchange) await behavior.beforeExchange();
       behavior.personalKey = behavior.nextPersonalKey ?? randomUUID();
       return Response.json({ key:behavior.personalKey });
+    }
+    if (url.pathname === "/api/v1/models/user") {
+      if (behavior.catalog) return behavior.catalog(init);
+      return Response.json({data:[{id:"fixture/private",architecture:{input_modalities:["text"],output_modalities:["text"]},
+        pricing:{prompt:"0.000001",completion:"0.000002"}}]});
     }
     if (url.pathname === "/api/v1/key") return Response.json({ data:{ limit_remaining:behavior.oauthLimit } });
     if (url.pathname.endsWith("/keys")) {

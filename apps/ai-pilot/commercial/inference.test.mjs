@@ -1,0 +1,135 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { models, micros } from "./inference.mjs";
+import { inferenceFixture as fixture } from "./inference-fixture.mjs";
+
+test("decimal evidence rounds up", () => {
+  assert.equal(micros("1e-7"), 1);
+  assert.equal(micros("0.0000033"), 4);
+  for (const cost of [-1, null, undefined, NaN]) assert.throws(() => micros(cost));
+});
+test("independent period keys, selected route, settlement", async () => {
+  const { draft, s, calls, keys } = fixture();
+  for (const owner of ["a", "b", "c"]) assert.equal((await draft(owner)).cost, 4);
+  assert.equal(new Set(calls.map((c) => c.key)).size, 3);
+  assert.ok(keys.every((k) => k.limit === 0.2 && k.limit_reset === null));
+  assert.equal((await draft("a", models[1])).cost, 4);
+  assert.equal(keys.length, 3);
+  assert.equal(s.current("a").spent, 8);
+  assert.equal(s.current("b").spent, 4);
+  keys[0].disabled = true;
+  await assert.rejects(draft("a"), /key_review/);
+  await assert.rejects(draft("a", "not-approved"));
+  assert.equal(calls.length, 4);
+});
+test("lost provision response cannot trigger another create", async () => {
+  const { ai, s, draft, keys, options } = fixture();
+  options.lost = true;
+  await assert.rejects(draft("a"));
+  await assert.rejects(draft("a"));
+  assert.equal(keys.length, 1);
+  await ai.recover(s.current("a").id);
+  assert.equal(keys[0].disabled, true);
+});
+test("unknown cost keeps the reservation until evidence matches", async () => {
+  const { ai, s, draft, options } = fixture();
+  options.pending = true;
+  assert.equal((await draft("a")).pending, true);
+  await assert.rejects(draft("a"), /pending_reconciliation/);
+  options.pending = false;
+  await ai.reconcile("a", s.get("SELECT id FROM requests").id);
+  assert.equal(s.current("a").pending, 0);
+});
+test("concurrent attempts and interrupted dispatch", async () => {
+  const { s, draft, calls, options } = fixture();
+  options.interrupt = true;
+  await Promise.allSettled([draft("a"), draft("a")]);
+  assert.equal(calls.length, 1);
+  assert.ok(s.current("a").pending > 0);
+});
+test("revoked authorization before dispatch", async () => {
+  const { draft, calls } = fixture();
+  let n = 0;
+  await assert.rejects(
+    draft("a", models[0], async () => {
+      if (++n === 2) throw new Error("signed_out");
+    }),
+    /signed_out/,
+  );
+  assert.equal(calls.length, 0);
+});
+test("missing completion cost preserves generation for later provider evidence", async () => {
+  const { draft, s, ai, options, calls } = fixture();
+  options.noCost = true;
+  options.pending = true;
+  assert.equal((await draft("a")).pending, true);
+  const row = s.get("SELECT * FROM ai_evidence");
+  assert.equal(row.generation, calls[0].id);
+  assert.equal(row.reported, null);
+  assert.ok(s.current("a").pending > 0);
+  options.pending = false;
+  assert.equal(await ai.reconcile("a", row.request), 4);
+  assert.equal(s.current("a").spent, 4);
+});
+test("explicit non-billable rejection releases the hold without repeating dispatch", async () => {
+  const { draft, s, calls, options } = fixture();
+  options.reject = true;
+  await assert.rejects(draft("a"), /router_429/);
+  assert.equal(calls.length, 1);
+  assert.equal(s.current("a").spent, 0);
+  assert.equal(s.current("a").pending, 0);
+  options.reject = false;
+  assert.equal((await draft("a")).cost, 4);
+});
+
+test("lifetime budget drift blocks new keys and later dispatch, account credit visibility is optional", async () => {
+  const { draft, keys, calls, options, ai } = fixture();
+  options.limit = 2;
+  await assert.rejects(draft("a"), /workspace_budget/);
+  assert.equal(keys.length, 0);
+  options.limit = 1;
+  await draft("a");
+  assert.equal((await ai.funding()).status, "unknown");
+  options.credits = { total_credits: 10, total_usage: 9.5 };
+  assert.equal((await ai.funding()).status, "low");
+  options.credits.total_usage = 9;
+  assert.equal((await ai.funding()).status, "funded");
+  options.limit = 100;
+  await assert.rejects(draft("a"), /workspace_budget/);
+  assert.equal(calls.length, 1);
+});
+test("retry queue only reads known generation evidence, persists delays and cannot dispatch twice", async () => {
+  const { draft, ai, s, options, calls } = fixture();
+  options.pending = true;
+  await draft("a");
+  await ai.drain();
+  assert.equal(s.get("SELECT * FROM ai_retries"), undefined);
+  s.run("UPDATE requests SET created=created-61000");
+  await Promise.all([ai.drain(), ai.drain()]);
+  assert.equal(s.get("SELECT attempts FROM ai_retries").attempts, 1);
+  options.pending = false;
+  await ai.drain();
+  assert.ok(s.current("a").pending > 0);
+  s.run("UPDATE ai_retries SET nextAt=0");
+  await ai.drain();
+  assert.equal(s.current("a").spent, 4);
+  assert.equal(s.current("a").pending, 0);
+  assert.equal(calls.length, 1);
+});
+test("workspace lifetime route accepts only an explicit null interval", async () => {
+  const { stagingBudget } = await import("./provider-operations.mjs");
+  const verify = (fields) =>
+    stagingBudget(
+      async (path) => {
+        assert.equal(path, "workspaces/sandbox/budgets/lifetime");
+        return { data: { workspace_id: "sandbox", limit_usd: 1, ...fields } };
+      },
+      "fixture",
+      "sandbox",
+    );
+  assert.equal(await verify({ reset_interval: null }), 1);
+  await assert.rejects(verify({}), /workspace_budget/);
+  for (const reset_interval of ["lifetime", "daily", "weekly", "monthly", false])
+    await assert.rejects(verify({ reset_interval }), /workspace_budget/);
+});

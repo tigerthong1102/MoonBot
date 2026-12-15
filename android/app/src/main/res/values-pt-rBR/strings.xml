@@ -159,8 +159,7 @@
     <string name="ui_onboardingcopy_unpaired_home_hint">No seu computador → StartupBot → Configurações → Celular</string>
     <string name="ui_onboardingcopy_unpaired_home_title">Conecte quando quiser</string>
     <string name="ui_onboardingcopy_welcome_connect">Conectar meu computador</string>
-    <string name="ui_onboardingcopy_welcome_subtitle">Abra conversas, aprove ações e envie tarefas pelo celular.</string>
-    <string name="ui_onboardingcopy_welcome_title">Boas-vindas ao StartupBot</string>
+    <string name="ui_onboardingcopy_welcome_subtitle">Crie sua equipe de IA</string>
     <string name="ui_one_time">Uma vez</string>
     <string name="ui_open">Abrir</string>
     <string name="ui_open_desktop">Abrir desktop</string>
@@ -317,6 +316,8 @@
     <string name="ui_view_diff">Ver alterações</string>
     <string name="ui_voice">Voz</string>
     <string name="ui_voice_engine">Mecanismo de voz</string>
+    <string name="ui_attention_working">Trabalhando</string>
+    <string name="ui_attention_queued">Na fila</string>
     <string name="ui_waiting_on_you">Aguardando você</string>
     <string name="ui_watch_s_computer">Veja o computador do %1$s</string>
     <string name="ui_webhook_task">Tarefa de webhook</string>
@@ -554,4 +555,5 @@
     <string name="settings_removed">Este telefone foi removido do computador. Emparelhe novamente para reconectar.</string>
     <string name="settings_unpaired">Este telefone não está emparelhado com nenhum computador.</string>
     <string name="settings_always_on">Sempre ligado</string>
+    <string name="usage_plan_draft">Criar rascunho de resposta usando a franquia do plano</string>
 </resources>

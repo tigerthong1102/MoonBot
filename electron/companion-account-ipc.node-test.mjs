@@ -237,10 +237,10 @@ test("concurrent starts share the encrypted key write and a stop during that wri
   assert.equal(writes, 1);
 });
 
-test("a Mac that cannot save the phone identity starts no listener or route and accepts a later retry", async () => {
+for (const platform of ["darwin", "linux", "win32"]) test(`${platform} starts no listener or route without a saved phone identity and accepts a later retry`, async () => {
   const events = [];
   const context = vm.createContext({
-    app: { isPackaged: true }, serverProc: {}, desktopShutdownStarted: false, process: { platform: "darwin" },
+    app: { isPackaged: true }, serverProc: {}, desktopShutdownStarted: false, process: { platform },
     managedRemoteAccessRefusal: () => null, companionDesiredThisLaunch: false, companionLaunchGeneration: 0,
     phoneSecretIdentity: null, pairingReadiness: async () => false, nativeT: key => key,
     startCompanion: async () => { events.push("start"); return { enabled: true }; },
@@ -251,7 +251,7 @@ test("a Mac that cannot save the phone identity starts no listener or route and 
   vm.runInContext(slice("async function startDesktopCompanion(", "async function stopDesktopCompanion("), context);
   const result = await context.startDesktopCompanion();
   assert.equal(result.enabled, false);
-  assert.equal(result.error, "native.dialog.phoneKeyRetry");
+  assert.equal(result.error, platform === "darwin" ? "native.dialog.phoneKeyRetry" : "native.dialog.phoneStoreRetry");
   assert.equal(context.companionDesiredThisLaunch, false);
   assert.deepEqual(events, []);
   context.pairingReadiness = async () => { context.phoneSecretIdentity = {}; return true; };

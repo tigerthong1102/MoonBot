@@ -12,6 +12,7 @@ import { createComputerSharing } from "../electron/computer-sharing.mjs";
 import { cloudPairingSignature } from "./cloud-home.ts";
 import { WATCHER_OPTIONS_CARD_BOT_ID } from "../shared/options-card.ts";
 import { removeTempDir, waitForExit } from "./testing/cleanup.ts";
+import { waitForFixtureServer } from "./testing/fixture-health.ts";
 import { hostTimeout } from "./testing/host-timeout.ts";
 import { markLeftBehind } from "./testing/cloud-left-behind.ts";
 import { freePortBlock } from "./testing/ports.ts";
@@ -171,13 +172,7 @@ async function boot() {
   });
   child.stdout?.on("data", (chunk) => { log += chunk; });
   child.stderr?.on("data", (chunk) => { log += chunk; });
-  const deadline = Date.now() + 20_000;
-  for (;;) {
-    if (child.exitCode !== null) throw new Error(`the Cloud home exited:\n${log}`);
-    try { if ((await fetch(`${base}/api/health`)).ok) break; } catch {}
-    if (Date.now() > deadline) throw new Error(`the Cloud home did not start:\n${log}`);
-    await new Promise((resolve) => setTimeout(resolve, 100));
-  }
+  await waitForFixtureServer(child, base, hostTimeout(20_000), () => log);
 }
 
 afterAll(async () => {

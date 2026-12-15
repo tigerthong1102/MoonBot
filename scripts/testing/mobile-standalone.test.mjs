@@ -42,6 +42,21 @@ it("syncs account chat both ways and persists a computer notice while the deskto
   expect((await f.call("/sync",await f.login("bob"),scope)).status).toBe(409);
 });
 
+it("issues only a gateway cookie for browser device login and checks the verified email", async () => {
+  const email = "alice@example.test", secret = "a".repeat(64), code = "12AB34CD56";
+  const token = [...f.tokens.keys()][0];
+  f.behavior.device = () => Response.json({ token:"raw" }, { headers:{ "set-auth-token":token } });
+  const settings = await f.call("/account-security", null, null, { redirect:"manual" });
+  expect(settings.headers.get("location")).toBe(f.settings.accountOrigin + "/account");
+  const wrong = await f.call("/device/poll", null, { email:"bob@example.test", code, secret });
+  expect(wrong.status).toBe(401);
+  expect(wrong.headers.get("set-cookie")).toBeNull();
+  const success = await f.call("/device/poll", null, { email, code, secret });
+  expect(await success.json()).toEqual({ ok:true });
+  expect(success.headers.get("set-auth-token")).toBeNull();
+  expect(success.headers.get("set-cookie")).toContain("HttpOnly");
+});
+
 it("enters chat with an email code, requires a verified account and invalidates the bearer on logout", async () => {
   expect((await f.call("/threads")).status).toBe(401);
   expect((await f.call("/threads", cookie)).status).toBe(200);

@@ -1,4 +1,10 @@
 {
+  "mobileChat.legacyCode": "รหัสอีเมลใช้ได้เฉพาะบัญชีที่ยังไม่มีรหัสผ่าน",
+  "mobileChat.deviceLogin": "สมัครหรือเข้าสู่ระบบ",
+  "mobileChat.browserOpen": "เปิดในเบราว์เซอร์",
+  "mobileChat.deviceMatch": "ป้อนรหัสนี้ในเบราว์เซอร์ แล้วกลับมาที่นี่เพื่อเข้าสู่ระบบ",
+  "mobileChat.devicePending": "กำลังรอการอนุมัติในเบราว์เซอร์",
+  "mobileChat.accountSecurity": "ความปลอดภัยของบัญชี",
   "connectedWorkspaces.localTitle": "สภาพแวดล้อมในคอมพิวเตอร์เครื่องนี้",
   "connectedWorkspaces.missing": "ไม่พบ",
   "connectedWorkspaces.current": "ปัจจุบัน",

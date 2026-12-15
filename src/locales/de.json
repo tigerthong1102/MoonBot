@@ -1,4 +1,10 @@
 {
+  "mobileChat.legacyCode": "E-Mail-Code nur für Konten ohne Passwort",
+  "mobileChat.deviceLogin": "Registrieren oder anmelden",
+  "mobileChat.browserOpen": "Im Browser öffnen",
+  "mobileChat.deviceMatch": "Gib diesen Code im Browser ein und kehre dann zur Anmeldung zurück.",
+  "mobileChat.devicePending": "Warten auf Bestätigung im Browser.",
+  "mobileChat.accountSecurity": "Kontosicherheit",
   "connectedWorkspaces.localTitle": "Umgebungen auf diesem Computer",
   "connectedWorkspaces.newEnvironment": "Neue Umgebung",
   "higgsfield.description": "KI-Bilder und -Videos, die deine Bots mit Higgsfield-Modellen erstellen, über dein eigenes Higgsfield-Konto.",

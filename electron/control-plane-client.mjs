@@ -160,6 +160,11 @@ export function normalizeAccountEmail(value) {
   return email;
 }
 
+export function validDeviceGrant(value) {
+  return typeof value?.code === "string" && /^[A-F0-9]{10}$/.test(value.code) &&
+    typeof value.secret === "string" && /^[a-f0-9]{64}$/.test(value.secret);
+}
+
 function validatedUser(value) {
   const user = plainObject(value);
   const email = normalizeAccountEmail(user?.email);
@@ -233,7 +238,7 @@ export function createControlPlaneClient({
     if (token) headers.set("authorization", `Bearer ${token}`);
     // Node's fetch sends `Sec-Fetch-Mode: cors`, which Better Auth 1.7 treats as a browser request needing a trusted Origin.
     // Send the validated origin to Better Auth routes only, rather than weakening the server's CSRF checks.
-    if (path.startsWith("/api/auth/")) headers.set("origin", origin);
+    if (path.startsWith("/api/auth/") || path.startsWith("/v1/device/")) headers.set("origin", origin);
     if (body !== undefined) {
       headers.set("content-type", "application/json");
     }
@@ -319,6 +324,28 @@ export function createControlPlaneClient({
         throw new ControlPlaneError("control_plane_unavailable");
       }
       return true;
+    },
+
+    async startDevice(rawEmail) {
+      const email = normalizeAccountEmail(rawEmail);
+      if (!email) throw new ControlPlaneError("invalid_email");
+      const { response, payload } = await request("/v1/device/start", { method: "POST", body: { email } });
+      if (response.status !== 200 || !validDeviceGrant(payload)) throw new ControlPlaneError("invalid_response");
+      return { code: payload.code, secret: payload.secret };
+    },
+
+    async pollDevice({ email: rawEmail, code, secret }) {
+      const email = normalizeAccountEmail(rawEmail);
+      if (!email || !validDeviceGrant({ code, secret })) throw new ControlPlaneError("invalid_request");
+      const { response } = await request("/v1/device/poll", {
+        method: "POST", body: { code, secret }, allowEmpty: true,
+      });
+      if (response.status === 202) return null;
+      const accountToken = boundedSecret(response.headers.get("set-auth-token"));
+      if (response.status !== 200 || !accountToken) throw new ControlPlaneError("invalid_response");
+      const user = await this.me(accountToken, { requireVerifiedEmail: true });
+      if (user.email !== email) throw new ControlPlaneError("signed_out", 401);
+      return { accountToken, user };
     },
 
     async requestOTP(rawEmail) {

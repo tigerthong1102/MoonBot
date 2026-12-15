@@ -28,6 +28,33 @@ beforeEach(() => {
   });
 });
 
+it("keeps the polling secret out of browser links and requires device approval", async () => {
+  const issuer = "https://account.example.test", secret = "a".repeat(64), code = "12AB34CD56";
+  const email = "alice@example.test";
+  vi.stubGlobal("fetch", vi.fn(async (path, init) => {
+    if (path.endsWith("/device/start")) {
+      expect(JSON.parse(init.body)).toEqual({ email });
+      return Response.json({ issuer, secret, code });
+    }
+    if (path.endsWith("/device/poll")) {
+      expect(JSON.parse(init.body)).toEqual({ email, secret, code });
+      return Response.json({pending:true}, {status:202});
+    }
+    return Response.json({error:{code:"signed_out"}}, {status:401});
+  }));
+  await import("../../apps/ai-pilot/mobile-ui.js");
+  await vi.waitFor(() => expect(el("login").hidden).toBe(false));
+  el("email").value = email;
+  el("login").requestSubmit();
+  await vi.waitFor(() => expect(el("browserOpen").href).toBe(issuer + "/account#code=" + code));
+  expect(document.body.innerHTML).not.toContain(secret);
+  el("login").requestSubmit();
+  await vi.waitFor(() => expect(el("status").textContent).toBe("Waiting for browser approval."));
+  expect(el("chat").hidden).toBe(true);
+  el("changeEmail").click();
+  expect(el("browserOpen").hasAttribute("href")).toBe(false);
+});
+
 it("restores a continuous page after another device adds more than a page of messages", async () => {
   const turn = n => ({id:crypto.randomUUID(), prompt:String(n), answer:"ok", state:"complete", created:n});
   const turns = Array.from({length:26}, (_,i)=>turn(i));

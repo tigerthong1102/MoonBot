@@ -510,6 +510,12 @@
     <string name="usage_close">Kapat</string>
     <string name="usage_prior">Önceki OpenRouter rezervasyonları hala devam ediyor (bugüne kadar, UTC)</string>
     <string name="usage_missing">Bilgiler mevcut değil</string>
+    <string name="mobile_legacy_code">E-posta kodu yalnızca parolasız hesaplar içindir</string>
+    <string name="mobile_device_login">Kaydol veya oturum aç</string>
+    <string name="mobile_device_open">Tarayıcıda aç</string>
+    <string name="mobile_device_match">Bu kodu tarayıcıya girin ve oturum açmak için buraya dönün.</string>
+    <string name="mobile_device_pending">Tarayıcıda onay bekleniyor.</string>
+    <string name="mobile_account_security">Hesap güvenliği</string>
     <string name="mobile_standalone_chat">Bilgisayarsız sohbet et</string>
     <string name="mobile_browser_unavailable">Bir tarayıcı açmak için sohbet.</string>
     <string name="mobile_otp">E-posta kodu</string>

@@ -72,6 +72,32 @@ final class ServerPairingTests: XCTestCase {
         session = URLSession(configuration: configuration)
     }
 
+    func testDeviceLoginUsesOnlyThePublicCodeInTheBrowser() async throws {
+        let client = CompanionClient(connection: try XCTUnwrap(Connection.parse("https://mobile.example.invalid")), token: nil, session: session)
+        let email = "user@example.invalid"
+        let secret = String(repeating: "b", count: 64)
+        for issuer in ["http://example.com", "https://evil@test.invalid", "https://example.com/login", "https://startupbot-accounts.startupbot-pilot-038904.workers.dev.example.org", "https://startupbot-accounts.startupbot-pilot-038904.workers.dev"] {
+            ServerRequestStub.reset { request in
+                XCTAssertEqual(request.url?.path, "/mobile/device/start")
+                let data = #"{"issuer":"\#(issuer)","code":"12AB34CD56","secret":"\#(secret)","desktopHandoff":false}"#
+                return (200, Data(data.utf8))
+            }
+            if issuer != "https://startupbot-accounts.startupbot-pilot-038904.workers.dev" {
+                let invalid = try? await client.startMobileDevice(email: email)
+                XCTAssertNil(invalid)
+                continue
+            }
+            let device = try await client.startMobileDevice(email: email)
+            XCTAssertEqual(try device.browserURL().absoluteString, issuer + "/account#code=12AB34CD56")
+            ServerRequestStub.reset { request in
+                XCTAssertEqual(request.url?.path, "/mobile/device/poll")
+                return (202, Data("{}".utf8))
+            }
+            let result = try await client.pollMobileDevice(device, email: email, allowDrafts: false)
+            XCTAssertNil(result)
+        }
+    }
+
     func testMobileSignInExplainsGatewayErrorsWithoutEchoingResponseBodies() async throws {
         let connection = try XCTUnwrap(Connection.parse("https://mobile.example.invalid"))
         let client = CompanionClient(connection: connection, token: nil, session: session)

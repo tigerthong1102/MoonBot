@@ -62,6 +62,12 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
   if (origin.origin !== settings.mobileOrigin || origin.protocol !== "https:") throw new Error("Invalid mobile HTTPS origin");
   const skin = inboxSkinCSS(readFileSync(new URL("../../src/styles.css", import.meta.url), "utf8"));
   const accounts = createControlPlaneClient({ baseURL: settings.accountOrigin, fetchImpl: http });
+  function accountIssuer() {
+    const issuer = accounts.origin;
+    if (!issuer.startsWith("https://") || /(^|\.)openmausbot\.com\.?$/i.test(new URL(issuer).hostname))
+      throw new Fault(404, "not_found");
+    return issuer;
+  }
   const db = ledger.db;
   const clipboard = stripTypeScriptTypes(readFileSync(new URL("../../src/lib/clipboard-write.ts", import.meta.url), "utf8"));
   const sessions = mobileSessions(db);
@@ -244,6 +250,10 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
     if (companion && req.headers.origin && req.headers.origin !== origin.origin) throw new Fault(403, "origin_denied");
     if (!companion && method === "POST" && (req.headers.origin !== origin.origin || !req.headers["content-type"]?.startsWith("application/json")))
       throw new Fault(403, "origin_denied");
+    if (method === "GET" && path === "/mobile/account-security") {
+      res.writeHead(303, { location: accountIssuer() + "/account" });
+      return res.end();
+    }
     if (method === "GET" && path === "/mobile/clipboard-write.js") {
       res.writeHead(200, { "content-type": "application/javascript; charset=utf-8" });
       return res.end(clipboard);
@@ -316,8 +326,18 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
         await accounts.requestOTP(body.email);
         return json(200, body.client === "companion" ? { desktopHandoff:settings.mobileDesktopHandoff === true } : { ok:true });
       }
-      if (method === "POST" && path === "/mobile/login") {
-        if (body.client === "desktop-account" && settings.mobileAccountChat === true) {
+      const device = method === "POST" && path.startsWith("/mobile/device/");
+      if (device) {
+        const issuer = accountIssuer();
+        if (path === "/mobile/device/issuer") return json(200, { issuer });
+        if (path === "/mobile/device/start") {
+          const grant = await accounts.startDevice(body.email);
+          return json(200, { issuer, ...grant, desktopHandoff: settings.mobileDesktopHandoff === true });
+        }
+        if (path !== "/mobile/device/poll") throw new Fault(404, "not_found");
+      }
+      if (method === "POST" && (path === "/mobile/login" || device)) {
+        if (!device && body.client === "desktop-account" && settings.mobileAccountChat === true) {
           const bearer = /^Bearer (\S{1,8192})$/.exec(req.headers.authorization ?? "")?.[1];
           if (!bearer) throw new Fault(401, "signed_out");
           const user = await accounts.me(bearer, { requireVerifiedEmail:true });
@@ -325,7 +345,9 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
           issueSession(res, user.id, bearer);
           return json(200, { ok:true });
         }
-        const { accountToken, user } = await accounts.verifyOTP(body.email, body.otp);
+        const login = device ? await accounts.pollDevice(body) : await accounts.verifyOTP(body.email, body.otp);
+        if (!login) return json(202, { pending: true });
+        const { accountToken, user } = login;
         if (body.client === "companion") {
           const token = issueSession(res, user.id, accountToken, true, settings.mobileDesktopHandoff && body.desktopDrafts === "allow");
           return json(200, { token, connectionId:"mobile-" + digest(JSON.stringify([origin.origin,user.id])), environment: native.environment });

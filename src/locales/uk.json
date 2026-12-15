@@ -1,4 +1,10 @@
 {
+  "mobileChat.legacyCode": "Код поштою лише для облікових записів без пароля",
+  "mobileChat.deviceLogin": "Реєстрація або вхід",
+  "mobileChat.browserOpen": "Відкрити в браузері",
+  "mobileChat.deviceMatch": "Введіть цей код у браузері й поверніться сюди, щоб увійти.",
+  "mobileChat.devicePending": "Очікування підтвердження в браузері.",
+  "mobileChat.accountSecurity": "Безпека облікового запису",
   "connectedWorkspaces.localTitle": "Середовища на цьому комп’ютері",
   "connectedWorkspaces.newEnvironment": "Нове середовище",
   "higgsfield.description": "ШІ-зображення й відео, які ваші боти створюють моделями Higgsfield, на вашому власному акаунті Higgsfield.",

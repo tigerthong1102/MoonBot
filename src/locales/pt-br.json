@@ -1,4 +1,10 @@
 {
+  "mobileChat.legacyCode": "Código por e-mail apenas para contas sem senha",
+  "mobileChat.deviceLogin": "Cadastrar ou entrar",
+  "mobileChat.browserOpen": "Abrir no navegador",
+  "mobileChat.deviceMatch": "Digite este código no navegador e volte aqui para entrar.",
+  "mobileChat.devicePending": "Aguardando aprovação no navegador.",
+  "mobileChat.accountSecurity": "Segurança da conta",
   "connectedWorkspaces.localTitle": "Ambientes neste computador",
   "connectedWorkspaces.missing": "ausente",
   "connectedWorkspaces.current": "Atual",

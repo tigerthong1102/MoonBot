@@ -1,4 +1,10 @@
 {
+  "mobileChat.legacyCode": "ईमेल कोड केवल बिना पासवर्ड वाले खातों के लिए है",
+  "mobileChat.deviceLogin": "साइन अप करें या साइन इन करें",
+  "mobileChat.browserOpen": "ब्राउज़र में खोलें",
+  "mobileChat.deviceMatch": "यह कोड ब्राउज़र में डालें और साइन इन करने के लिए यहाँ लौटें।",
+  "mobileChat.devicePending": "ब्राउज़र में स्वीकृति की प्रतीक्षा है।",
+  "mobileChat.accountSecurity": "खाते की सुरक्षा",
   "connectedWorkspaces.localTitle": "इस कंप्यूटर पर एनवायरनमेंट",
   "connectedWorkspaces.newEnvironment": "नया एनवायरनमेंट",
   "higgsfield.description": "आपके बॉट Higgsfield मॉडल से जो AI तस्वीरें और वीडियो बनाते हैं, आपके अपने Higgsfield खाते पर।",

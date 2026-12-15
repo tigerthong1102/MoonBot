@@ -1,4 +1,10 @@
 {
+  "mobileChat.legacyCode": "メールコードはパスワード未設定のアカウント専用です",
+  "mobileChat.deviceLogin": "新規登録またはサインイン",
+  "mobileChat.browserOpen": "ブラウザで開く",
+  "mobileChat.deviceMatch": "このコードをブラウザに入力し、ここに戻ってサインインしてください。",
+  "mobileChat.devicePending": "ブラウザでの承認を待っています。",
+  "mobileChat.accountSecurity": "アカウントのセキュリティ",
   "connectedWorkspaces.localTitle": "このコンピューターの環境",
   "connectedWorkspaces.missing": "見つかりません",
   "connectedWorkspaces.current": "使用中",

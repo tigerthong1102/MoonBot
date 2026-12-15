@@ -510,6 +510,12 @@
     <string name="usage_close">닫기</string>
     <string name="usage_prior">이전 OpenRouter 예약은 여전히 연기 (오늘 이전, UTC)</string>
     <string name="usage_missing">데이터가 불가능</string>
+    <string name="mobile_legacy_code">비밀번호가 없는 계정만 이메일 코드를 사용할 수 있습니다</string>
+    <string name="mobile_device_login">가입 또는 로그인</string>
+    <string name="mobile_device_open">브라우저에서 열기</string>
+    <string name="mobile_device_match">브라우저에 이 코드를 입력한 후 여기로 돌아와 로그인하세요.</string>
+    <string name="mobile_device_pending">브라우저에서 승인을 기다리는 중입니다.</string>
+    <string name="mobile_account_security">계정 보안</string>
     <string name="mobile_standalone_chat">컴퓨터 없이 채팅</string>
     <string name="mobile_browser_unavailable">채팅을 열기 위해 브라우저를 설치합니다.</string>
     <string name="mobile_otp">이메일 인증 코드</string>

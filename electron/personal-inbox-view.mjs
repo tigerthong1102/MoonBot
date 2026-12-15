@@ -14,7 +14,7 @@ import path from "node:path";
 import { createRequire } from "node:module";
 import { configuredInboxOrigin } from "./startupbot-identity.mjs";
 import { jsonFile } from "./desktop-prefs.mjs";
-import { app, dialog, session, systemPreferences, WebContentsView } from "electron";
+import { app, dialog, session, shell, systemPreferences, WebContentsView } from "electron";
 import { fileURLToPath } from "node:url";
 import { installInboxVoice, registerInboxVoice } from "./personal-inbox-voice.mjs";
 import { speechBusy } from "./speech.mjs";
@@ -582,6 +582,14 @@ export function createPersonalInbox({ window, locale, languageKey, isLocal, show
       if (response.status === 429) return "limited";
       if (!response.ok) return response.status >= 500 ? "unavailable" : "invalid";
       return "ok";
+    }
+    if (shared) {
+      handle("personal-account:browser", (_event, code) => shell.openExternal(shared.browserURL(code)));
+      handle("personal-account:device", async (event, email, code) => {
+        const result = await shared.device(email, code);
+        if (result === "ok" && !event.sender.isDestroyed()) event.sender.send("personal-account:changed");
+        return result;
+      });
     }
     handle("personal-account:send-code", (_event, email) => auth(email));
     handle("personal-account:verify", async (event, email, code) => {

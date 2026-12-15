@@ -42,10 +42,18 @@ function useEmailSignup(onVerified: () => void) {
     return () => { revision++; unsubscribe(); };
   }, [account]);
   if (!account || visible === false) return null;
+  const browser = account.browser;
   if (visible === null) return <div aria-hidden="true" className="mt-5 h-[92px] max-[479px]:h-[136px]" />;
   return (
     <div className="mt-5 w-[380px] max-w-full">
-      <EmailCodeForm inlineSignup sendCode={account.sendCode} verifyCode={async (email, code) => {
+      <EmailCodeForm inlineSignup browser={browser && {
+        open: browser.open,
+        device: async (email, code) => {
+          const result = await browser.device(email, code);
+          if (result === "ok") setVerified(true);
+          return result;
+        },
+      }} sendCode={account.sendCode} verifyCode={async (email, code) => {
         const result = await account.verify(email, code);
         if (result === "ok") setVerified(true);
         return result;

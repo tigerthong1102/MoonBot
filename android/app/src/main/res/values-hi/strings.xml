@@ -510,6 +510,12 @@
     <string name="usage_close">बंद करें</string>
     <string name="usage_prior">पहले OpenRouter आरक्षण अभी भी लंबे समय तक (आज से पहले, UTC)</string>
     <string name="usage_missing">डेटा उपलब्ध नहीं</string>
+    <string name="mobile_legacy_code">ईमेल कोड केवल बिना पासवर्ड वाले खातों के लिए है</string>
+    <string name="mobile_device_login">साइन अप करें या साइन इन करें</string>
+    <string name="mobile_device_open">ब्राउज़र में खोलें</string>
+    <string name="mobile_device_match">यह कोड ब्राउज़र में डालें और साइन इन करने के लिए यहाँ लौटें।</string>
+    <string name="mobile_device_pending">ब्राउज़र में स्वीकृति की प्रतीक्षा है।</string>
+    <string name="mobile_account_security">खाते की सुरक्षा</string>
     <string name="mobile_standalone_chat">कंप्यूटर के बिना चैट करें</string>
     <string name="mobile_browser_unavailable">चैट खोलने के लिए एक ब्राउज़र स्थापित करें।</string>
     <string name="mobile_otp">ईमेल कोड</string>

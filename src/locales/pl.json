@@ -1,4 +1,10 @@
 {
+  "mobileChat.legacyCode": "Kod e-mail tylko dla kont bez hasła",
+  "mobileChat.deviceLogin": "Zarejestruj się lub zaloguj",
+  "mobileChat.browserOpen": "Otwórz w przeglądarce",
+  "mobileChat.deviceMatch": "Wpisz ten kod w przeglądarce i wróć tutaj, aby się zalogować.",
+  "mobileChat.devicePending": "Oczekiwanie na zatwierdzenie w przeglądarce.",
+  "mobileChat.accountSecurity": "Bezpieczeństwo konta",
   "connectedWorkspaces.localTitle": "Środowiska na tym komputerze",
   "connectedWorkspaces.newEnvironment": "Nowe środowisko",
   "whop.description": "Produkty, linki do zamówień, członkostwa i płatności dzięki oficjalnej integracji Whop.",

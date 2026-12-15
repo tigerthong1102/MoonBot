@@ -337,6 +337,17 @@ final class Session: ObservableObject {
 
     func signInToMobile(_ connection: Connection, email: String, code: String, allowDrafts: Bool) async throws {
         let result = try await CompanionClient(connection: connection, token: nil).mobileLogin(email: email, code: code, allowDrafts: allowDrafts)
+        try commitMobile(connection, result)
+    }
+
+    func finishMobileDevice(_ connection: Connection, email: String, device: CompanionClient.MobileDevice, allowDrafts: Bool) async throws -> Bool {
+        guard let result = try await CompanionClient(connection: connection, token: nil)
+            .pollMobileDevice(device, email: email, allowDrafts: allowDrafts) else { return false }
+        try commitMobile(connection, result)
+        return true
+    }
+
+    private func commitMobile(_ connection: Connection, _ result: CompanionClient.MobileLogin) throws {
         try Task.checkCancellation()
         guard let origin = connection.activeEndpoint?.url,
               result.environment.environmentId == "startupbot-mobile:" + origin,

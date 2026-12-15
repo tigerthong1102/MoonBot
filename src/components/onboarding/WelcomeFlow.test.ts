@@ -288,6 +288,29 @@ describe("with no AI working yet", () => {
     expect(host.querySelector("[data-connect-ai]")).toBeNull();
   });
 
+  it("starts secure signup first and finishes only after approving the displayed device code", async () => {
+    const device = vi.fn().mockResolvedValueOnce({ code: "123456ABCD" }).mockResolvedValueOnce("pending").mockResolvedValueOnce("ok");
+    const open = vi.fn(), sendCode = vi.fn();
+    vi.stubGlobal("ogb", { personalAccount: { state: async () => null, onChange: () => () => {}, browser: { open, device }, sendCode } });
+    f.state = { ...f.state, instances: [signIn()] };
+    await show();
+    const input = host.querySelector<HTMLInputElement>('input[name="email"]')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "member@example.test");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await press("Sign up or sign in");
+    expect(sendCode).not.toHaveBeenCalled();
+    expect(text()).toContain("123456ABCD");
+    await press("Open in browser");
+    expect(open).toHaveBeenCalledWith("123456ABCD");
+    await press("Sign in");
+    expect(text()).toContain("Waiting for browser approval.");
+    expect(f.onDone).not.toHaveBeenCalled();
+    await press("Sign in");
+    expect(f.onDone).toHaveBeenCalledExactlyOnceWith("maus");
+  });
+
   it.each([
     ["Gemini", "antigravityAgent"],
     ["Grok", "grokAgent"],

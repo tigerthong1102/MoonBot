@@ -674,6 +674,57 @@ public struct CompanionClient: Sendable {
         return request
     }
 
+    private struct MobileIssuer: Decodable {
+        let issuer: String
+        func accountURL() throws -> URL {
+            guard issuer == "https://startupbot-accounts.startupbot-pilot-038904.workers.dev",
+                  let parts = URLComponents(string: issuer), parts.scheme == "https",
+                  let host = parts.host, !host.isEmpty, parts.user == nil, parts.password == nil,
+                  parts.path.isEmpty, parts.query == nil, parts.fragment == nil,
+                  let url = parts.url else { throw APIError.badURL }
+            return url.appendingPathComponent("account")
+        }
+    }
+
+    public struct MobileDevice: Decodable, Sendable {
+        fileprivate let issuer, secret: String
+        public let code: String
+        public let desktopHandoff: Bool
+
+        public func browserURL() throws -> URL {
+            guard code.count == 10, code.allSatisfy({ "0123456789ABCDEF".contains($0) }),
+                  secret.count == 64, secret.allSatisfy({ "0123456789abcdef".contains($0) }) else { throw APIError.badURL }
+            let account = try MobileIssuer(issuer: issuer).accountURL()
+            guard let url = URL(string: account.absoluteString + "#code=" + code) else { throw APIError.badURL }
+            return url
+        }
+    }
+
+    public func mobileSecurityURL() async throws -> URL {
+        let request = try mobileRequest("/mobile/device/issuer", body: [:])
+        return try await send(request, as: MobileIssuer.self, mobileAuth: .verifyCode).accountURL()
+    }
+
+    public func startMobileDevice(email: String) async throws -> MobileDevice {
+        let request = try mobileRequest("/mobile/device/start", body: ["email": email])
+        let device = try await send(request, as: MobileDevice.self, mobileAuth: .verifyCode)
+        _ = try device.browserURL()
+        return device
+    }
+
+    public func pollMobileDevice(_ device: MobileDevice, email: String, allowDrafts: Bool) async throws -> MobileLogin? {
+        _ = try device.browserURL()
+        let request = try mobileRequest("/mobile/device/poll", body: [
+            "client": "companion", "email": email, "code": device.code, "secret": device.secret,
+            "desktopDrafts": allowDrafts ? "allow" : "deny"
+        ])
+        let (data, response) = try await perform(request)
+        guard let status = (response as? HTTPURLResponse)?.statusCode else { throw APIError.badURL }
+        if status == 202 { return nil }
+        guard status == 200 else { throw MobileAuthStep.verifyCode.error(status: status) }
+        return try JSONDecoder().decode(MobileLogin.self, from: data)
+    }
+
     public struct MobileCodeResponse: Decodable, Sendable {
         public let desktopHandoff: Bool
     }

@@ -287,6 +287,7 @@ fun SettingsScreen(
                 if (connection?.serverEnvironmentId?.startsWith("startupbot-mobile:") == true) {
                     connection?.id?.let { id ->
                         key(id) {
+                            connection?.let { MobileSecurityButton(it) }
                             AccountUsageButton(session, id)
                             NativeTodayButton(session, id)
                             ManagedAiScheduleButton(session, id)

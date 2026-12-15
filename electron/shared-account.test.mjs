@@ -34,6 +34,26 @@ describe("StartupBot shared email account", () => {
     for (const [, options] of storage.fetch.mock.calls) expect(options).toMatchObject({ credentials: "include", redirect: "error" });
   });
 
+  it("binds browser approval to the expected email and only exposes the comparison code", async () => {
+    const { storage, account } = fixture();
+    const code = "123456ABCD", secret = "a".repeat(64);
+    storage.fetch.mockResolvedValueOnce(Response.json({ code, secret, extra: "forbidden" }))
+      .mockResolvedValueOnce(Response.json({ pending: true }, { status: 202 }))
+      .mockResolvedValueOnce(Response.json({ user, token: "private" }))
+      .mockResolvedValueOnce(Response.json({ user, session: { userId: user.id } }));
+    storage.cookies.get.mockResolvedValueOnce([]).mockResolvedValueOnce([]).mockResolvedValueOnce([]).mockResolvedValue([{}]);
+    expect(await account.device(email)).toEqual({ code });
+    expect(account.browserURL(code)).toBe(origin + "/account#code=" + code);
+    expect(account.browserURL()).toBe(origin + "/account");
+    expect(() => account.browserURL("https://attacker.test")).toThrow();
+    expect(await account.device("other@example.test", code)).toBe("invalid");
+    expect(await account.device(email, code)).toBe("pending");
+    expect(await account.device(email, code)).toBe("ok");
+    expect(await account.device(email, code)).toBe("invalid");
+    expect(storage.fetch.mock.calls[1][0]).toBe(origin + "/v1/device/poll");
+    expect(JSON.parse(storage.fetch.mock.calls[1][1].body)).toEqual({ code, secret });
+  });
+
   it("rejects a different account or unverified identity", async () => {
     for (const change of [{ email: "other@example.test" }, { emailVerified: false }, { id: "other" }]) {
       const { storage, account } = fixture();

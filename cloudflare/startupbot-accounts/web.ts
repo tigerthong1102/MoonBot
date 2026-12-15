@@ -1,0 +1,1148 @@
+const styles = `
+:root {
+  color-scheme: light dark;
+  --bg: #f5f6f8;
+  --panel: #fff;
+  --ink: #20242c;
+  --muted: #596273;
+  --line: #d9dde5;
+  --accent: #345bd8;
+  --soft: #edf1ff;
+  --danger: #a02b37;
+  --focus: #5276ec;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font:
+    415 15px/1.5 system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    sans-serif;
+}
+button,
+input {
+  font: inherit;
+}
+button {
+  cursor: pointer;
+}
+button:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+button:focus-visible,
+input:focus-visible,
+a:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+header {
+  max-width: 1120px;
+  margin: auto;
+  padding: 20px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.04em;
+}
+.mark {
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  background: #345bd8;
+  display: grid;
+  place-items: center;
+  color: white;
+}
+.lang,
+.quiet {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  padding: 8px 12px;
+  border-radius: 99px;
+  font-weight: 500;
+}
+.lang:hover,
+.quiet:hover {
+  background: var(--soft);
+  color: var(--ink);
+}
+main {
+  max-width: 480px;
+  margin: 24px auto 48px;
+  padding: 0 16px;
+}
+.intro {
+  margin: 0 4px 20px;
+}
+.eyebrow {
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+h1,
+h2,
+p {
+  margin: 0;
+}
+h1 {
+  font-size: 28px;
+  line-height: 1.2;
+  font-weight: 600;
+  letter-spacing: -0.035em;
+  margin: 6px 0;
+}
+h2 {
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.muted {
+  color: var(--muted);
+}
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 24px;
+  overflow-wrap: anywhere;
+}
+.stack,
+form {
+  display: grid;
+  gap: 16px;
+}
+.field {
+  display: grid;
+  gap: 6px;
+  font-weight: 500;
+  font-size: 14px;
+}
+input {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--ink);
+  padding: 11px 12px;
+  min-height: 44px;
+  font-size: 16px;
+}
+input:focus {
+  border-color: var(--focus);
+}
+.primary,
+.secondary {
+  min-height: 44px;
+  padding: 10px 16px;
+  border-radius: 99px;
+  font-weight: 600;
+}
+.primary {
+  background: var(--accent);
+  color: white;
+  border: 1px solid var(--accent);
+}
+.primary:hover {
+  filter: brightness(0.93);
+}
+.secondary {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  color: var(--ink);
+}
+.actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.links {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.notice {
+  background: var(--soft);
+  border-radius: 12px;
+  padding: 12px;
+  color: var(--ink);
+  font-size: 14px;
+}
+.error {
+  color: var(--danger);
+}
+#status:empty {
+  display: none;
+}
+#status {
+  margin: 0 0 12px;
+}
+.row {
+  border-top: 1px solid var(--line);
+  padding: 12px 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.section {
+  display: grid;
+  gap: 10px;
+}
+.mono {
+  font:
+    600 22px/1.4 ui-monospace,
+    monospace;
+  letter-spacing: 0.08em;
+  overflow-wrap: anywhere;
+}
+.foot {
+  text-align: center;
+  color: var(--muted);
+  font-size: 12px;
+  margin-top: 18px;
+}
+.danger {
+  color: var(--danger);
+}
+.secret {
+  user-select: all;
+  overflow-wrap: anywhere;
+}
+.divider {
+  border-top: 1px solid var(--line);
+  margin: 4px 0;
+}
+.password-guidance {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+}
+.password-guidance meter {
+  width: 100%;
+  height: 8px;
+  accent-color: var(--accent);
+}
+@media (min-width: 700px) {
+  main {
+    margin-top: 64px;
+  }
+  .panel {
+    padding: 28px;
+  }
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #181b22;
+    --panel: #222630;
+    --ink: #f0f2f7;
+    --muted: #b3bdce;
+    --line: #3b4352;
+    --accent: #486bdf;
+    --soft: #303b61;
+    --danger: #ffabb3;
+    --focus: #91a7ff;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    scroll-behavior: auto !important;
+  }
+}
+`;
+
+const script = String.raw`
+const root = document.getElementById("content"),
+  status = document.getElementById("status"),
+  heading = document.getElementById("heading"),
+  subtitle = document.getElementById("subtitle"),
+  langButton = document.getElementById("language");
+let lang = navigator.language.toLowerCase().startsWith("vi") ? "vi" : "en";
+let returnPage = "";
+let page = "login",
+  email = "",
+  challenge = "",
+  user = null,
+  security = {},
+  setup = null,
+  recoveryCodes = [];
+const fragmentCode =
+  new URLSearchParams(location.hash.slice(1)).get("code") || "";
+let deviceCode = /^[A-F0-9]{10}$/.test(fragmentCode) ? fragmentCode : "";
+if (location.hash)
+  history.replaceState(null, "", location.pathname + location.search);
+const t = (en, vi) => (lang === "vi" ? vi : en);
+const el = (tag, txt, cls) => {
+  const n = document.createElement(tag);
+  if (txt !== undefined) n.textContent = txt;
+  if (cls) n.className = cls;
+  return n;
+};
+function add(parent, ...nodes) {
+  parent.append(...nodes);
+  return parent;
+}
+function button(label, fn, cls = "secondary") {
+  const b = el("button", label, cls);
+  b.type = "button";
+  b.onclick = fn;
+  return b;
+}
+function go(next) {
+  page = next;
+  status.textContent = "";
+  render();
+}
+function field(form, label, name, type = "text", opts = {}) {
+  const wrap = el("label", undefined, "field");
+  const input = el("input");
+  input.name = name;
+  input.type = type;
+  input.required = opts.required !== false;
+  input.dir = "auto";
+  for (const [k, v] of Object.entries(opts)) {
+    if (k !== "required") input.setAttribute(k, v);
+  }
+  add(wrap, el("span", label), input);
+  form.append(wrap);
+  return input;
+}
+function emailField(f) {
+  const i = field(f, t("Email address", "Địa chỉ email"), "email", "email", {
+    autocomplete: "email",
+    maxlength: "254",
+  });
+  i.value = email;
+}
+function passwordMeetsPolicy(value) {
+  const normalized = value.normalize("NFKC");
+  const compact = normalized.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+  const local = (user?.email || email).split("@")[0].toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+  return Array.from(normalized).length >= 15 && value.length <= 128 && !!compact &&
+    compact !== local &&
+    !/^(?:password|passw0rd|qwerty|letmein|welcome|admin|iloveyou|startupbot|matkhau|abc|1234567890?)[0-9]*$/u.test(compact) &&
+    !/^(?:1234567890|abcdefghijklmnopqrstuvwxyz|qwertyuiopasdfghjklzxcvbnm)/.test(compact) &&
+    !/^(.{1,12})\1+$/u.test(compact) && compact !== "correcthorsebatterystaple";
+}
+function passwordField(f, name = "password", newPass = false) {
+  const input = field(
+    f,
+    newPass ? t("New password", "Mật khẩu mới") : t("Password", "Mật khẩu"),
+    name,
+    "password",
+    {
+      autocomplete: newPass ? "new-password" : "current-password",
+      ...(newPass ? { minlength: "15", maxlength: "128" } : { maxlength: "128" }),
+    },
+  );
+  if (newPass) {
+    const guidance = el("div", undefined, "password-guidance");
+    const meter = el("meter");
+    meter.setAttribute("min", "0");
+    meter.setAttribute("max", "2");
+    meter.setAttribute("value", "0");
+    meter.setAttribute("aria-label", t("Password strength", "Độ mạnh mật khẩu"));
+    const message = el("p", t("Use at least 15 characters. Avoid common or repeated phrases.", "Dùng ít nhất 15 ký tự. Tránh cụm từ phổ biến hoặc lặp lại."), "muted");
+    message.id = "password-guidance-" + name;
+    message.setAttribute("aria-live", "polite");
+    input.setAttribute("aria-describedby", message.id);
+    guidance.append(meter, message);
+    f.append(guidance);
+    const update = () => {
+      const valid = passwordMeetsPolicy(input.value);
+      meter.setAttribute("value", String(input.value ? valid ? 2 : 1 : 0));
+      const help = t("Use at least 15 characters. Avoid common or repeated phrases.", "Dùng ít nhất 15 ký tự. Tránh cụm từ phổ biến hoặc lặp lại.");
+      const weak = t("Choose a longer, less predictable password.", "Chọn mật khẩu dài hơn và khó đoán hơn.");
+      const good = t("Meets the local password requirements.", "Đáp ứng yêu cầu mật khẩu trên thiết bị.");
+      message.textContent = !input.value ? help : valid ? good : weak;
+      input.setCustomValidity(input.value && !valid ? weak : "");
+    };
+    input.addEventListener("input", update);
+    input.updatePasswordGuidance = update;
+  }
+  return input;
+}
+function codeField(f, kind) {
+  return field(
+    f,
+    kind === "otp"
+      ? t("Email code", "Mã email")
+      : t("Authenticator or recovery code", "Mã xác thực hoặc mã khôi phục"),
+    "code",
+    "text",
+    {
+      autocomplete: "one-time-code",
+      ...(kind === "otp"
+        ? { inputmode: "numeric", pattern: "[0-9]{8}", maxlength: "8" }
+        : { maxlength: "64" }),
+    },
+  );
+}
+function form(label, fn) {
+  const f = el("form");
+  const submit = el("button", label, "primary");
+  submit.type = "submit";
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    const data = Object.fromEntries(new FormData(f));
+    submit.disabled = true;
+    status.textContent = "";
+    try {
+      await fn(data);
+    } catch (err) {
+      showError(err);
+    } finally {
+      submit.disabled = false;
+    }
+  };
+  return [f, () => f.append(submit)];
+}
+let widgetId;
+function challengeWidget(f) {
+  const sitekey = document.body.dataset.sitekey;
+  if (!sitekey) return;
+  const box = el("div");
+  f.append(box);
+  const renderWidget = () => {
+    if (box.isConnected) widgetId = window.turnstile.render(box, {
+      sitekey, action: "account", size: "flexible", "response-field": false,
+    });
+  };
+  if (window.turnstile) queueMicrotask(renderWidget);
+  else document.getElementById("turnstile").addEventListener("load", renderWidget, {once:true});
+}
+async function api(path, body) {
+  const challengeHeaders = {};
+  if (document.body.dataset.sitekey && ["/api/auth/sign-in/email", "/api/auth/email-otp/send-verification-otp",
+    "/api/auth/email-otp/request-password-reset"].includes(path)) {
+    const token = widgetId == null ? "" : window.turnstile.getResponse(widgetId);
+    if (!token) throw Error(t("Complete the security check.", "Vui lòng hoàn thành kiểm tra bảo mật."));
+    challengeHeaders["X-StartupBot-Challenge"] = token;
+    window.turnstile.reset(widgetId);
+  }
+  let r;
+  try {
+    r = await fetch(path, {
+      method: body === undefined ? "GET" : "POST",
+      credentials: "same-origin",
+      headers: { ...challengeHeaders, "X-StartupBot-Web": "1", ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      cache: "no-store",
+    });
+  } catch {
+    throw Error(
+      t(
+        "Could not connect. Check your connection and try again.",
+        "Không thể kết nối. Hãy kiểm tra mạng và thử lại.",
+      ),
+    );
+  }
+  let data = {};
+  try {
+    data = await r.json();
+  } catch {}
+  if (!r.ok) {
+    if (data.error === "weak_password")
+      throw Error(t("Use a unique password of at least 15 characters. Common or exposed passwords are rejected.", "Hãy chọn mật khẩu riêng dài ít nhất 15 ký tự. Không dùng mật khẩu phổ biến hoặc đã bị lộ."));
+    if (data.error === "password_check_unavailable" || data.error === "verification_unavailable")
+      throw Error(t("Security checks are temporarily unavailable. Try again later.", "Chưa thể kiểm tra bảo mật. Vui lòng thử lại sau."));
+    if (data.error === "verification_required")
+      throw Error(t("Repeat the security check.", "Vui lòng thực hiện lại kiểm tra bảo mật."));
+    if (data.error === "unauthorized" && user) {
+      user = null;
+      security = {};
+      setup = null;
+      recoveryCodes = [];
+      go("login");
+      throw Error(t("Your session ended. Sign in again.", "Phiên đã kết thúc. Hãy đăng nhập lại."));
+    }
+    if (data.error === "reauthenticate" || data.error === "reauth_required") {
+      const error = Error(t("Sign in again to make this change.", "Hãy đăng nhập lại để thực hiện thay đổi này."));
+      error.reauthenticate = true;
+      throw error;
+    }
+    if (r.status === 429)
+      throw Error(
+        t(
+          "Too many attempts. Wait a minute before trying again.",
+          "Bạn đã thử quá nhiều lần. Hãy đợi một phút rồi thử lại.",
+        ),
+      );
+    if (data.error === "invalid_credentials" || r.status === 401)
+      throw Error(
+        t(
+          "The password or code is incorrect. Check it and try again.",
+          "Mật khẩu hoặc mã chưa đúng. Hãy kiểm tra và thử lại.",
+        ),
+      );
+    throw Error(
+      t(
+        "The request could not be completed. Check your details and try again.",
+        "Không thể hoàn tất. Hãy kiểm tra thông tin và thử lại.",
+      ),
+    );
+  }
+  return data;
+}
+async function signed() {
+  const me = await api("/api/auth/get-session");
+  if (!me?.user)
+    throw Error(
+      t(
+        "Your session ended. Sign in again.",
+        "Phiên đã kết thúc. Hãy đăng nhập lại.",
+      ),
+    );
+  user = me.user;
+  security = await api("/api/auth/security");
+  setup = null;
+  const next = !security.hasPassword ? "password" : deviceCode ? "device" : returnPage || "account";
+  returnPage = "";
+  go(next);
+}
+function links(panel, items) {
+  const box = el("div", undefined, "links");
+  for (const [label, fn] of items) box.append(button(label, fn, "quiet"));
+  panel.append(box);
+}
+function note(panel, txt) {
+  panel.append(el("p", txt, "notice"));
+}
+function finish(panel, f, end) {
+  end();
+  panel.append(f);
+}
+function render() {
+  document.documentElement.lang = lang;
+  langButton.textContent = lang === "vi" ? "English" : "Tiếng Việt";
+  heading.textContent =
+    page === "account"
+      ? t("Your account", "Tài khoản của bạn")
+      : page === "device"
+        ? t("Connect a device", "Kết nối thiết bị")
+        : t("StartupBot account", "Tài khoản StartupBot");
+  subtitle.textContent =
+    page === "account"
+      ? t("Manage your sign-in and security.", "Quản lý đăng nhập và bảo mật.")
+      : t("Build Your AI Team", "Xây dựng đội ngũ AI của bạn");
+  if (widgetId != null) {
+    window.turnstile.remove(widgetId);
+    widgetId = undefined;
+  }
+  root.replaceChildren();
+  const p = el("section", undefined, "panel stack");
+  root.append(p);
+  if (page === "login") {
+    p.append(el("h2", t("Sign in", "Đăng nhập")));
+    p.append(
+      actionButton(
+        t("Sign in with a passkey", "Đăng nhập bằng khóa truy cập"),
+        () => passkeyAction("login"), "primary",
+      ),
+    );
+    const [f, end] = form(t("Sign in", "Đăng nhập"), async (d) => {
+      email = d.email;
+      const r = await api("/api/auth/sign-in/email", d);
+      if (r.challenge) {
+        challenge = r.challengeId;
+        go(r.challenge === "email-otp" ? "challengeEmail" : "challengeTotp");
+      } else await signed();
+    });
+    emailField(f);
+    passwordField(f);
+    challengeWidget(f);
+    finish(p, f, end);
+    f.querySelector("button").className = "secondary";
+    links(p, [
+      [t("Create account", "Tạo tài khoản"), () => go("signup")],
+      [t("Set up with email", "Thiết lập bằng email"), () => go("legacy")],
+      [t("Forgot password?", "Quên mật khẩu?"), () => go("forgot")],
+    ]);
+  } else if (page === "signup" || page === "forgot" || page === "legacy") {
+    const signup = page === "signup";
+    const legacy = page === "legacy";
+    p.append(
+      el(
+        "h2",
+        signup ? t("Create account", "Tạo tài khoản")
+          : legacy ? t("Set up with email", "Thiết lập bằng email") : t("Reset password", "Đặt lại mật khẩu"),
+      ),
+    );
+    const [f, end] = form(
+      t("Send email code", "Gửi mã qua email"),
+      async (d) => {
+        email = d.email;
+        await api(
+          signup || legacy
+            ? "/api/auth/email-otp/send-verification-otp"
+            : "/api/auth/email-otp/request-password-reset",
+          signup || legacy ? { email, type: "sign-in" } : { email },
+        );
+        go(signup || legacy ? "signupCode" : "resetCode");
+      },
+    );
+    emailField(f);
+    challengeWidget(f);
+    finish(p, f, end);
+    links(p, [[t("Back to sign in", "Quay lại đăng nhập"), () => go("login")]]);
+  } else if (page === "signupCode" || page === "resetCode") {
+    const signup = page === "signupCode";
+    p.append(
+      el(
+        "h2",
+        signup
+          ? t("Verify your email", "Xác minh email")
+          : t("Choose a new password", "Chọn mật khẩu mới"),
+      ),
+    );
+    note(p, email);
+    const [f, end] = form(
+      signup
+        ? t("Create account", "Tạo tài khoản")
+        : t("Reset password", "Đặt lại mật khẩu"),
+      async (d) => {
+        if (signup) {
+          await api("/api/auth/sign-in/email-otp", {
+            email,
+            otp: d.code,
+            password: d.password,
+          });
+          await signed();
+        } else {
+          await api("/api/auth/email-otp/reset-password", {
+            email,
+            otp: d.code,
+            password: d.password,
+            ...(d.factor ? { code: d.factor } : {}),
+          });
+          go("login");
+          status.className = "muted";
+          status.textContent = t(
+            "Password reset. Sign in again.",
+            "Đã đặt lại mật khẩu. Hãy đăng nhập lại.",
+          );
+        }
+      },
+    );
+    codeField(f, "otp");
+    passwordField(f, "password", true);
+    if (!signup)
+      field(
+        f,
+        t(
+          "Authenticator or recovery code, if enabled",
+          "Mã xác thực hoặc mã khôi phục nếu đã bật",
+        ),
+        "factor",
+        "text",
+        { required: false, autocomplete: "one-time-code" },
+      );
+    finish(p, f, end);
+    links(p, [
+      [
+        t("Send another code", "Gửi mã khác"),
+        () => go(signup ? "signup" : "forgot"),
+      ],
+    ]);
+  } else if (page === "challengeEmail" || page === "challengeTotp") {
+    const isEmail = page === "challengeEmail";
+    p.append(
+      el(
+        "h2",
+        isEmail
+          ? t("Verify this device", "Xác minh thiết bị")
+          : t("Verify your sign-in", "Xác minh đăng nhập"),
+      ),
+    );
+    note(
+      p,
+      isEmail
+        ? t(
+            "Enter the code sent to your email.",
+            "Nhập mã đã gửi đến email của bạn.",
+          )
+        : t(
+            "Enter a code from your authenticator or a recovery code.",
+            "Nhập mã từ ứng dụng xác thực hoặc mã khôi phục.",
+          ),
+    );
+    const [f, end] = form(t("Verify", "Xác minh"), async (d) => {
+      await api("/api/auth/two-factor/verify", {
+        challengeId: challenge,
+        code: d.code,
+      });
+      challenge = "";
+      await signed();
+    });
+    codeField(f, isEmail ? "otp" : "totp");
+    finish(p, f, end);
+    links(p, [
+      [
+        t("Back to sign in", "Quay lại đăng nhập"),
+        () => {
+          challenge = "";
+          go("login");
+        },
+      ],
+    ]);
+  } else if (page === "device") {
+    p.append(el("h2", t("Confirm device code", "Xác nhận mã thiết bị")), el("p", user.email, "muted"));
+    note(
+      p,
+      t(
+        "Enter the code shown on your own device. Never approve a code sent by someone else.",
+        "Nhập mã trên thiết bị của bạn. Không phê duyệt mã do người khác gửi.",
+      ),
+    );
+
+    const [f, end] = form(
+      t("Approve device", "Phê duyệt thiết bị"),
+      async (d) => {
+        if (d.match.trim().toUpperCase() !== deviceCode)
+          throw Error(t("The codes do not match.", "Hai mã không trùng nhau."));
+        await api("/v1/device/approve", { code: deviceCode });
+        deviceCode = "";
+        go("account");
+        status.className = "muted";
+        status.textContent = t("Device approved. Return to StartupBot and select Sign in.", "Đã duyệt thiết bị. Quay lại StartupBot và chọn Đăng nhập.");
+      },
+    );
+    field(
+      f,
+      t("Enter the code shown on your device", "Nhập mã trên thiết bị của bạn"),
+      "match",
+      "text",
+      { autocomplete: "off", autocapitalize: "characters", spellcheck: "false", maxlength: "10" },
+    );
+    finish(p, f, end);
+    links(p, [
+      [
+        t("Cancel", "Hủy"),
+        () => {
+          deviceCode = "";
+          go("account");
+        },
+      ],
+      [
+        t("Sign in again", "Đăng nhập lại"),
+        async () => {
+          try {
+            await api("/api/auth/sign-out", {});
+            user = null;
+            go("login");
+          } catch (e) {
+            status.className = "error";
+            status.textContent = e.message;
+          }
+        },
+      ],
+    ]);
+  } else if (page === "account") {
+    p.append(
+      el("h2", t("Account", "Tài khoản")),
+      el("p", user?.email || "", "muted"),
+    );
+    if (!security.twoFactorEnabled && security.hasPassword)
+      note(p, t("Add an authenticator to protect your account and save your recovery codes.",
+        "Nên bật xác thực hai bước bằng ứng dụng và lưu mã khôi phục ở nơi an toàn."));
+    links(p, [
+      [
+        security.hasPassword
+          ? t("Change password", "Đổi mật khẩu")
+          : t("Set password", "Đặt mật khẩu"),
+        () => go("password"),
+      ],
+      [t("Authenticator", "Ứng dụng xác thực"), () => go("factor")],
+      [t("Sessions", "Phiên đăng nhập"), () => go("sessions")],
+      [t("Trusted browsers", "Trình duyệt tin cậy"), () => go("trusted")],
+      [t("Passkeys", "Khóa truy cập"), () => go("passkeys")],
+    ]);
+    p.append(
+      button(t("Sign out", "Đăng xuất"), async () => {
+        try {
+          await api("/api/auth/sign-out", {});
+          user = null;
+          security = {};
+          go("login");
+        } catch (e) {
+          status.className = "error";
+          status.textContent = e.message;
+        }
+      }),
+    );
+  } else if (page === "password") {
+    p.append(el("h2", security.hasPassword ? t("Change password", "Đổi mật khẩu") : t("Set password", "Đặt mật khẩu")));
+    const [f, end] = form(t("Save password", "Lưu mật khẩu"), async (d) => {
+      if (d.newPassword !== d.confirm)
+        throw Error(t("Passwords do not match.", "Mật khẩu không trùng nhau."));
+      delete d.confirm;
+      await api(
+        security.hasPassword
+          ? "/api/auth/change-password"
+          : "/api/auth/set-password",
+        security.hasPassword ? d : { newPassword: d.newPassword },
+      );
+      if (!security.hasPassword) {
+        await signed();
+      } else {
+        user = null;
+        go("login");
+        status.className = "muted";
+        status.textContent = t(
+          "Password changed. Sign in again.",
+          "Đã đổi mật khẩu. Hãy đăng nhập lại.",
+        );
+      }
+    });
+    if (security.hasPassword) passwordField(f, "currentPassword");
+    note(f, t("Use at least 15 characters.", "Dùng ít nhất 15 ký tự."));
+    passwordField(f, "newPassword", true);
+    field(
+      f,
+      t("Confirm new password", "Xác nhận mật khẩu mới"),
+      "confirm",
+      "password",
+      { autocomplete: "new-password", minlength: "15", maxlength: "128" },
+    );
+    if (security.twoFactorEnabled) codeField(f, "totp");
+    finish(p, f, end);
+    back(p);
+  } else if (page === "factor") {
+    p.append(el("h2", t("Authenticator", "Ứng dụng xác thực")));
+    if (setup) {
+      note(
+        p,
+        t(
+          "Add this key to your authenticator and save your recovery codes securely.",
+          "Thêm khóa này vào ứng dụng xác thực và lưu mã khôi phục an toàn.",
+        ),
+      );
+      let secret = "";
+      try {
+        secret = new URL(setup.totpURI).searchParams.get("secret") || "";
+      } catch {}
+      if (secret)
+        p.append(
+          el("p", t("Manual setup key", "Khóa thiết lập thủ công"), "muted"),
+          el("p", secret, "mono secret"),
+        );
+      for (const c of setup.backupCodes || []) p.append(el("p", c, "mono"));
+      const [f, end] = form(
+        t("Verify authenticator", "Xác minh ứng dụng"),
+        async (d) => {
+          await api("/api/auth/two-factor/verify-totp", d);
+          setup = null;
+          security.twoFactorEnabled = true;
+          go("account");
+        },
+      );
+      field(f, t("Authenticator code", "Mã xác thực"), "code", "text", {
+        inputmode: "numeric",
+        pattern: "[0-9]{6}",
+        autocomplete: "one-time-code",
+      });
+      finish(p, f, end);
+    } else if (security.twoFactorEnabled) {
+      note(
+        p,
+        t("Your authenticator is enabled.", "Ứng dụng xác thực đang bật."),
+      );
+      for (const action of security.twoFactorRequired ? ["codes"] : ["codes", "disable"]) {
+        const [f, end] = form(
+          action === "codes"
+            ? t("Generate recovery codes", "Tạo mã khôi phục")
+            : t("Disable authenticator", "Tắt ứng dụng xác thực"),
+          async (d) => {
+            const r = await api(
+              "/api/auth/two-factor/" +
+                (action === "codes" ? "generate-backup-codes" : "disable"),
+              d,
+            );
+            if (action === "codes") {
+              recoveryCodes = r.backupCodes || [];
+              go("codes");
+            } else {
+              security.twoFactorEnabled = false;
+              go("account");
+            }
+          },
+        );
+        passwordField(f);
+        codeField(f, "totp");
+        finish(p, f, end);
+      }
+    } else {
+      const [f, end] = form(
+        t("Set up authenticator", "Thiết lập ứng dụng xác thực"),
+        async (d) => {
+          setup = await api("/api/auth/two-factor/enable", d);
+          go("factor");
+        },
+      );
+      passwordField(f);
+      finish(p, f, end);
+    }
+    back(p, () => {
+      setup = null;
+      go("account");
+    });
+  } else if (page === "codes") {
+    p.append(el("h2", t("Recovery codes", "Mã khôi phục")));
+    note(
+      p,
+      t("Save these codes in a safe place.", "Lưu các mã này ở nơi an toàn."),
+    );
+    for (const c of recoveryCodes) p.append(el("p", c, "mono secret"));
+    back(p, () => {
+      recoveryCodes = [];
+      go("account");
+    });
+  } else if (page === "sessions" || page === "passkeys" || page === "trusted") {
+    loadManage(p, page);
+    back(p);
+  }
+}
+async function passkeyAction(action) {
+  if (!window.PublicKeyCredential || !navigator.credentials)
+    throw Error(
+      t(
+        "Passkeys are unavailable in this browser.",
+        "Trình duyệt này không hỗ trợ khóa truy cập.",
+      ),
+    );
+  const registering = action === "register";
+  const options = await api(
+    "/v1/passkey/" + (registering ? "register-options" : "login-options"),
+    {},
+  );
+  const parse = registering
+    ? PublicKeyCredential.parseCreationOptionsFromJSON
+    : PublicKeyCredential.parseRequestOptionsFromJSON;
+  if (!parse)
+    throw Error(
+      t(
+        "Update your browser to use passkeys.",
+        "Hãy cập nhật trình duyệt để dùng khóa truy cập.",
+      ),
+    );
+  let credential;
+  try {
+    credential = await navigator.credentials[registering ? "create" : "get"]({
+      publicKey: parse.call(PublicKeyCredential, options),
+    });
+  } catch {
+    throw Error(
+      t(
+        "Passkey request was canceled or could not be completed.",
+        "Yêu cầu khóa truy cập đã bị hủy hoặc không thể hoàn tất.",
+      ),
+    );
+  }
+  if (!credential || typeof credential.toJSON !== "function")
+    throw Error(
+      t(
+        "Update your browser to use passkeys.",
+        "Hãy cập nhật trình duyệt để dùng khóa truy cập.",
+      ),
+    );
+  await api("/v1/passkey/" + action, credential.toJSON());
+  if (registering) go("passkeys");
+  else await signed();
+}
+function actionButton(label, fn, cls = "secondary") {
+  const b = button(
+    label,
+    async () => {
+      b.disabled = true;
+      status.textContent = "";
+      try {
+        await fn();
+      } catch (e) {
+        showError(e);
+      } finally {
+        b.disabled = false;
+      }
+    },
+    cls,
+  );
+  return b;
+}
+async function loadManage(p, view) {
+  const sessions = view === "sessions";
+  const trusted = view === "trusted";
+  p.append(
+    el(
+      "h2",
+      sessions
+        ? t("Sessions", "Phiên đăng nhập")
+        : trusted ? t("Trusted browsers", "Trình duyệt tin cậy") : t("Passkeys", "Khóa truy cập"),
+    ),
+  );
+  const list = el("div", undefined, "section");
+  p.append(list);
+  list.append(el("p", t("Loading…", "Đang tải…"), "muted"));
+  if (!sessions && !trusted)
+    p.append(
+      actionButton(
+        t("Add passkey", "Thêm khóa truy cập"),
+        () => passkeyAction("register"),
+        "primary",
+      ),
+    );
+  try {
+    const data = await api(sessions ? "/v1/sessions" : trusted ? "/api/auth/trusted-devices" : "/v1/passkey/list");
+    if (!p.isConnected) return;
+    list.replaceChildren();
+    const entries = sessions ? data.sessions : trusted ? data.devices : data.passkeys;
+    if (!entries?.length) {
+      list.append(
+        el(
+          "p",
+          sessions
+            ? t("No sessions found.", "Không tìm thấy phiên.")
+            : trusted ? t("No trusted browsers yet.", "Chưa có trình duyệt tin cậy.") : t("No passkeys yet.", "Chưa có khóa truy cập."),
+          "muted",
+        ),
+      );
+      return;
+    }
+    for (const item of entries) {
+      const row = el("div", undefined, "row"),
+        desc = el("div");
+      const date = new Date(trusted ? item.expiresAt : item.createdAt);
+      const when = Number.isNaN(date.getTime())
+        ? ""
+        : date.toLocaleDateString(lang === "vi" ? "vi-VN" : "en-US");
+      desc.append(
+        el(
+          "p",
+          sessions
+            ? item.current
+              ? t("This session", "Phiên này")
+              : item.userAgent || t("Other session", "Phiên khác")
+            : trusted ? (item.userAgent || t("Trusted browser", "Trình duyệt tin cậy")) : t("Passkey", "Khóa truy cập"),
+        ),
+        el("p", when, "muted"),
+      );
+      row.append(desc);
+      if (!sessions || !item.current)
+        row.append(
+          actionButton(
+            sessions ? t("Revoke", "Thu hồi") : t("Remove", "Xóa"),
+            async () => {
+              if (
+                !window.confirm(
+                  sessions ? t("Revoke this session?", "Thu hồi phiên này?") : trusted ? t("Remove this trusted browser?", "Xóa trình duyệt tin cậy này?") : t("Remove this passkey?", "Xóa khóa truy cập này?"),
+                )
+              )
+                return;
+              await api(sessions ? "/v1/sessions" : trusted ? "/api/auth/trusted-devices" : "/v1/passkey/remove", {
+                id: item.id,
+              });
+              go(view);
+            },
+            "quiet danger",
+          ),
+        );
+      list.append(row);
+    }
+  } catch (e) {
+    list.replaceChildren(
+      el("p", e.message, "error"),
+      button(t("Retry", "Thử lại"), () => go(view), "quiet"),
+    );
+  }
+}
+function showError(error) {
+  status.className = "error";
+  status.textContent = error.message || t("Try again.", "Hãy thử lại.");
+  if (error.reauthenticate) {
+    status.append(button(t("Sign in again", "Đăng nhập lại"), async () => {
+      try {
+        await api("/api/auth/sign-out", {});
+        returnPage = page === "device" ? "" : page;
+        user = null;
+        security = {};
+        setup = null;
+        recoveryCodes = [];
+        go("login");
+      } catch (err) {
+        status.textContent = err.message;
+      }
+    }, "quiet"));
+  }
+}
+function back(p, fn = () => go("account")) {
+  p.append(button(t("Back to account", "Quay lại tài khoản"), fn, "quiet"));
+}
+langButton.onclick = () => {
+  const values = [...root.querySelectorAll("input")].map((i) => [
+    i.name,
+    i.value,
+  ]);
+  lang = lang === "vi" ? "en" : "vi";
+  render();
+  for (const [name, value] of values) {
+    const input = [...root.querySelectorAll("input")].find(
+      (i) => i.name === name,
+    );
+    if (input) {
+      input.value = value;
+      input.updatePasswordGuidance?.();
+    }
+  }
+};
+async function init() {
+  try {
+    const session = await api("/api/auth/get-session");
+    if (session?.user) {
+      await signed();
+      return;
+    }
+  } catch {}
+  render();
+}
+init();
+`;
+
+const html = (nonce: string, key:string) => `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="no-referrer"><title>StartupBot account</title><style nonce="${nonce}">${styles}</style></head>
+<body data-sitekey="${key}">${key ? `<script id="turnstile" nonce="${nonce}" src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async></script>` : ""}<header><div class="brand"><span class="mark" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8h10a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3v-6a3 3 0 0 1 3-3Z"/><path d="M12 8V4m-3 10h.01m6 0h.01M9 17h6"/></svg></span>StartupBot</div><button id="language" class="lang" type="button">Tiếng Việt</button></header>
+<main><div class="intro"><p class="eyebrow">StartupBot ID</p><h1 id="heading">StartupBot account</h1><p class="muted" id="subtitle">Build Your AI Team</p></div><div id="status" role="status" aria-live="polite"></div><div id="content"></div><p class="foot">StartupBot</p></main>
+<script nonce="${nonce}">${script}</script></body></html>`;
+
+export function accountPage(key = ""): Response {
+  const nonce = crypto.randomUUID();
+  return new Response(html(nonce, /^[\w-]{1,100}$/.test(key) ? key : ""), {
+    headers: {
+      "Content-Type": "text/html; charset=utf-8",
+      "Cache-Control": "no-store",
+      "Content-Security-Policy": `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; connect-src 'self'; ${key ? "frame-src https://challenges.cloudflare.com;" : ""} base-uri 'none'; form-action 'self'; frame-ancestors 'none'`,
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY",
+      "Referrer-Policy": "no-referrer",
+      "Permissions-Policy":
+        "publickey-credentials-get=(self), publickey-credentials-create=(self), camera=(), microphone=(), geolocation=()",
+    },
+  });
+}

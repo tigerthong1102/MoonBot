@@ -1,3 +1,4 @@
+import { validDeviceGrant } from "./control-plane-client.mjs";
 import { randomUUID } from "node:crypto";
 
 export const MAX_MESSAGE_BYTES = 8192;
@@ -16,11 +17,12 @@ export function accountOrigin(value) {
 }
 
 // Credentials, the thread scope and idempotency keys never enter the renderer.
-export function nativeAccount(origin, changed, http = fetch) {
+export function nativeAccount(origin, changed, http = fetch, openBrowser, trustedIssuer = "https://startupbot-accounts.startupbot-pilot-038904.workers.dev") {
   if (!accountOrigin(origin)) invalid();
   const lifetime = new AbortController();
   let token,
     email,
+    device,
     view,
     busy = false;
   let stream,
@@ -32,7 +34,7 @@ export function nativeAccount(origin, changed, http = fetch) {
     stream?.abort();
     clearTimeout(retry);
     drafts.clear();
-    view = token = email = undefined;
+    view = token = email = device = undefined;
   }
   const headers = () => ({
     "accept-language": "en",
@@ -183,31 +185,45 @@ export function nativeAccount(origin, changed, http = fetch) {
     if (busy) return { error: "busy" };
     busy = true;
     try {
-      if (op === "code" && !token) {
+      if (op === "security" && token) {
+        const { issuer } = await request("/mobile/device/issuer", { client: "companion" });
+        if (!accountOrigin(issuer) || issuer !== trustedIssuer) invalid();
+        await openBrowser(issuer + "/account");
+      } else if (op === "browser" && device && !token) {
+        await openBrowser(device.issuer + "/account#code=" + device.code);
+      } else if ((op === "code" || op === "device") && !token) {
         if (
           typeof args.email !== "string" ||
           args.email.length > 254 ||
           !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(args.email)
         )
           invalid();
-        email = undefined;
+        email = device = undefined;
+        if (op === "device") {
+          const challenge = await request("/mobile/device/start", { client: "companion", email: args.email });
+          if (!validDeviceGrant(challenge) || !accountOrigin(challenge.issuer) || challenge.issuer !== trustedIssuer) invalid();
+          email = args.email;
+          device = challenge;
+          return { code: challenge.code };
+        }
         await request("/mobile/code", { client: "companion", email: args.email });
         email = args.email;
       } else if (op === "login" && email && !token) {
-        if (typeof args.otp !== "string" || !/^[^\s]{6,128}$/.test(args.otp) || args.save !== true) invalid();
-        const answer = await request("/mobile/login", {
+        if (args.save !== true || (!device && (typeof args.otp !== "string" || !/^[^\s]{6,128}$/.test(args.otp)))) invalid();
+        const answer = await request(device ? "/mobile/device/poll" : "/mobile/login", {
           client: "companion",
           email,
-          otp: args.otp,
+          ...(device ? { code: device.code, secret: device.secret } : { otp: args.otp }),
           desktopDrafts: "deny",
         });
+        if (device && answer.pending === true) return { error: "devicePending" };
         if (
           answer.environment?.environmentId !== "startupbot-mobile:" + origin ||
           !/^sb_mobile_(?:(?:owned|review)1_)?[\w-]{43}$/.test(answer.token)
         )
           invalid();
         token = answer.token;
-        email = undefined;
+        email = device = undefined;
         void listen();
       } else if (!token) invalid();
       else if (op === "read") {

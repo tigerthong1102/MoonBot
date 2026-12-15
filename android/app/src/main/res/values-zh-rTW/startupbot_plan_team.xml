@@ -1,0 +1,23 @@
+<resources>
+    <string name="team_title">團隊分析</string>
+    <string name="team_start">開始團隊分析</string>
+    <string name="team_next">下一步</string>
+    <string name="team_check">查看狀態</string>
+    <string name="team_stop">停止後續步驟</string>
+    <string name="team_progress">步驟</string>
+    <string name="team_cost">費用</string>
+    <string name="team_pending">待結算</string>
+    <string name="team_uncertain">尚未確認送達。重新開始前請檢查用量。</string>
+    <string name="team_changed">帳號或方案已變更。請重新整理用量。</string>
+    <string name="team_chief">策略</string>
+    <string name="team_sales_desk">銷售</string>
+    <string name="team_finance">財務</string>
+    <string name="team_growth">行銷</string>
+    <string name="team_operations">營運</string>
+    <string name="team_coordinator">摘要</string>
+    <string name="team_stopped">已停止</string>
+    <string name="team_clear">清除分析</string>
+    <string name="team_completed">已完成</string>
+    <string name="team_wait">處理中…</string>
+    <string name="team_note">五項分析和一份摘要。請手動開始每一步。</string>
+</resources>

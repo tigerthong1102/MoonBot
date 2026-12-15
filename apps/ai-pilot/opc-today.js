@@ -34,6 +34,14 @@ export function founderToday(data,{node,button,t,locale,access,items,now=new Dat
     line(key,profile.deadline);
   }
   if (profile.blocker) line("blocker",profile.blocker);
+  const job=data.objective;
+  if (job?.initiative) {
+    const {plan,result}=job.initiative;
+    const state=result?"lead."+(result.stopNow?"end":result.met?"met":"miss"):
+      job.status==="accepted" && !paused && !stale?"lead.record":job.status;
+    line("kenGoal."+state,"Ken · "+job.goal);
+    if (!paused && !stale && job.status==="review" && plan) line("kenGoal.lead.opportunity",plan.opportunity);
+  }
   if (profile.question) {
     const inquiry=node("details");
     inquiry.append(node("summary",t("question")),node("p",profile.question));
@@ -50,7 +58,7 @@ export function founderToday(data,{node,button,t,locale,access,items,now=new Dat
       open.textContent=t("viewDraft")+" · "+draftTitle(task,tasks,t);
       links.append(open);
     }
-  } else if (!tasks.length && !remaining.length) box.append(node("p",t("noDrafts")));
+  } else if (!job && !tasks.length && !remaining.length) box.append(node("p",t("noDrafts")));
   if (remaining.length) line("pendingWork",remaining.map(kind=>workKinds.includes(kind)?t(kind):t("unsupportedWork")).join(", "));
   if (schedule) {
     const slot=schedule.time+" "+schedule.timeZone;

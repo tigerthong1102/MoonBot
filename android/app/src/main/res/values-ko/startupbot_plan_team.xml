@@ -1,0 +1,23 @@
+<resources>
+    <string name="team_title">팀 분석</string>
+    <string name="team_start">팀 분석 시작</string>
+    <string name="team_next">다음 단계</string>
+    <string name="team_check">상태 확인</string>
+    <string name="team_stop">이후 단계 중지</string>
+    <string name="team_progress">단계</string>
+    <string name="team_cost">비용</string>
+    <string name="team_pending">보류 중</string>
+    <string name="team_uncertain">전송을 확인할 수 없습니다. 다시 시작하기 전에 사용량을 확인하세요.</string>
+    <string name="team_changed">계정 또는 요금제가 변경되었습니다. 사용량을 새로 고치세요.</string>
+    <string name="team_chief">전략</string>
+    <string name="team_sales_desk">영업</string>
+    <string name="team_finance">재무</string>
+    <string name="team_growth">마케팅</string>
+    <string name="team_operations">운영</string>
+    <string name="team_coordinator">요약</string>
+    <string name="team_stopped">중지됨</string>
+    <string name="team_clear">분석 지우기</string>
+    <string name="team_completed">완료됨</string>
+    <string name="team_wait">처리 중…</string>
+    <string name="team_note">다섯 가지 분석과 요약이 제공됩니다. 각 단계는 직접 시작하세요.</string>
+</resources>

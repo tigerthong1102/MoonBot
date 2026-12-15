@@ -1,0 +1,23 @@
+<resources>
+    <string name="team_title">Teamanalyse</string>
+    <string name="team_start">Teamanalyse starten</string>
+    <string name="team_next">Nächster Schritt</string>
+    <string name="team_check">Status prüfen</string>
+    <string name="team_stop">Weitere Schritte stoppen</string>
+    <string name="team_progress">Schritte</string>
+    <string name="team_cost">Kosten</string>
+    <string name="team_pending">Ausstehend</string>
+    <string name="team_uncertain">Zustellung unbestätigt. Vor dem Neustart den Verbrauch prüfen.</string>
+    <string name="team_changed">Konto oder Tarif geändert. Verbrauch aktualisieren.</string>
+    <string name="team_chief">Strategie</string>
+    <string name="team_sales_desk">Vertrieb</string>
+    <string name="team_finance">Finanzen</string>
+    <string name="team_growth">Marketing</string>
+    <string name="team_operations">Betrieb</string>
+    <string name="team_coordinator">Zusammenfassung</string>
+    <string name="team_stopped">Gestoppt</string>
+    <string name="team_clear">Analyse löschen</string>
+    <string name="team_completed">Abgeschlossen</string>
+    <string name="team_wait">In Arbeit…</string>
+    <string name="team_note">Fünf Analysen und eine Zusammenfassung. Du startest jeden Schritt selbst.</string>
+</resources>

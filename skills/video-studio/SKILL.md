@@ -5,6 +5,10 @@ description: "Make one image, one clip or a full edited video (an ad, a UGC-styl
 
 # Video studio
 
+## Planning guidance
+
+Start with what the viewer should see or learn. Open on a recognizable problem, show the change in action and close on a visible result. Describe the subject, action, framing, light and sound for each shot. Keep the same setting and visual details across cuts. Use the requested duration without inventing time codes or prices. Ask for storyboard and cost approval before production and separate approval before publishing.
+
 ## Pick the size of the job
 
 | The person wants | Do this |

@@ -55,6 +55,7 @@ function harness(caps?: Record<string, { driverKind: string; agentsMcp: boolean 
   const validateChange = vi.fn();
   const canPersist = vi.fn((): { ok: true } | { ok: false; status: number; error: string } => ({ ok: true }));
   const service = new TeamSetupRequestService({ store, teams: () => teams, maxBots: 100, hasTeamAuthority,
+    chooseModel: (_id, _thread, kind) => ({instanceId: "claude", model: kind === "critical" ? "opus" : "sonnet"}),
     canPersist, ownsThread: () => sourceExists, targetBusy, deleteBot, deletionRefusal, autoApply, validateChange,
     mcpServerProblem: (name, botId) => {
       const servers: Record<string, { bot?: string }> = { hindsight: {}, linear: {}, "clive-notes": { bot: "Clive" },
@@ -383,7 +384,7 @@ describe("reviewed Chief team setup", () => {
   it("names where an unknown key is and what that level takes", () => {
     const h = harness();
     expect(() => h.propose([{ action: "update", botId: h.peer.id, fields: { model: "gpt" } }]))
-      .toThrow(/^operations\.0\.fields: Unrecognized key: "model"\. It takes chiefOfStaff, name, title, description, soul, soulAppend, cwd, section, modelSelection, mcpServers\.$/);
+      .toThrow(/^operations\.0\.fields: Unrecognized key: "model"\. It takes modelWorkload, chiefOfStaff, name, title, description, soul, soulAppend, cwd, section, modelSelection, mcpServers\.$/);
     expect(() => h.service.propose({ botId: h.chief.id, threadId: h.chief.threadId, plan: { reason: "Requested", operations: [{ action: "update", botId: h.peer.id, fields: { title: "Lead" } }], teams: [] } }))
       .toThrow(/^Unrecognized key: "teams"\. It takes reason, newTeams, operations\.$/);
   });
@@ -392,7 +393,7 @@ describe("reviewed Chief team setup", () => {
     expect(() => h.propose([{ kind: "move", botId: h.peer.id, team: "Engineering" }]))
       .toThrow(/^operations\.0\.action: .+\. It takes action, key \(create\) or botId \(update\), fields\.$/);
     expect(() => h.propose([{ action: "update", botId: h.peer.id }]))
-      .toThrow(/^operations\.0\.fields: .+\. It takes chiefOfStaff, name, title, description, soul, soulAppend, cwd, section, modelSelection, mcpServers\.$/);
+      .toThrow(/^operations\.0\.fields: .+\. It takes modelWorkload, chiefOfStaff, name, title, description, soul, soulAppend, cwd, section, modelSelection, mcpServers\.$/);
     expect(() => h.propose([{ action: "update", botId: h.peer.id, fields: { modelSelection: { instanceId: "codex" } } }]))
       .toThrow(/^operations\.0\.fields\.modelSelection\.model: .+\. It takes instanceId, model, effort, variant\.$/);
     expect(() => h.service.propose({ botId: h.chief.id, threadId: h.chief.threadId, plan: { operations: [{ action: "update", botId: h.peer.id, fields: { title: "Lead" } }] } }))
@@ -991,4 +992,25 @@ it("retains the source tool scope and refuses changed connector grants at handof
     { connectorTools: { gmail: { tools: ["GMAIL_FETCH_EMAILS"] } } },
     { connectorScopes: { apps: { gmail: "read" } } }, { mcpServers: ["notes"] },
   ]) expect(workBotGrantsMatch({ ...source, ...patch } as BotRecord, target)).toBe(false);
+});
+
+it("resolves each CEO workload on creation, shows the exact models for review and preserves manual selections", async () => {
+  const h = harness();
+  h.chief.defaultBot = {};
+  h.chief.section = "";
+  h.chief.title = "CEO";
+  const make = (key: string, modelWorkload: string) => ({action:"create", key,
+    fields:{name:key,title:"Specialist",soul:"Produce a verified answer.",modelWorkload}});
+  const before = h.store.bots.length;
+  const pinned = make("Pinned","critical");
+  const proposal = h.propose([make("Reviewer","critical"), make("Formatter","routine"),
+    {...pinned, fields:{...pinned.fields,modelSelection:{instanceId:"claude",model:"sonnet"}}}]);
+  expect(h.store.bots).toHaveLength(before);
+  const items = h.messages.at(-1)?.card?.teamSetupRequest?.operations;
+  expect(items?.map(op => op.fields.modelSelection?.model)).toEqual(["opus","sonnet","sonnet"]);
+  expect(items?.every(op => !("modelWorkload" in op.fields))).toBe(true);
+  await h.resolve(proposal.requestId);
+  expect(h.store.bots.slice(before).map(bot => bot.modelSelection.model)).toEqual(["opus","sonnet","sonnet"]);
+  expect(h.chief.modelSelection.model).toBe("sonnet");
+  expect(() => h.propose([{action:"update",botId:h.peer.id,fields:{modelWorkload:"critical"}}])).toThrow(/new specialists/);
 });

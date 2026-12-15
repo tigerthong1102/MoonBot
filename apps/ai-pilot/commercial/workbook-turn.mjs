@@ -1,7 +1,7 @@
 import { workbookTools, metricText } from "./workbook.js";
 import { requireState as check } from "./periods.mjs";
 
-export function workbookTurn(text, history, input) {
+export function workbookTurn(text, history, input, language) {
   check(!input.saveProgress, "invalid_work");
   const question = { role: "user", content: text };
   if (!input.step) {
@@ -22,7 +22,7 @@ export function workbookTurn(text, history, input) {
     };
   }
   const call = history[0];
-  const content = metricText(call.function.name, input.metrics);
+  const content = metricText(call.function.name, input.metrics, language);
   check(input.approved === true && content && input.text === undefined, "invalid_work");
   return {
     role: "report",

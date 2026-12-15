@@ -1,3 +1,4 @@
+import { t } from "./billing-language.js";
 const el = (id) => document.getElementById(id);
 const bytes = (text) => new TextEncoder().encode(text).length;
 
@@ -30,18 +31,18 @@ export function memoryPanel({ api, usd, refresh, bind, chat, insert }) {
   }
   function changed() {
     revision++;
-    status.textContent = bytes(note.value) > 6000 ? "Bạn có thể lưu trên máy. Rút gọn ghi chú xuống 6.000 byte trước khi gửi cho AI." : "";
+    status.textContent = bytes(note.value) > 6000 ? t("Bạn có thể lưu trên máy. Rút gọn ghi chú xuống 6.000 byte trước khi gửi cho AI.", "You can save this locally. Shorten the note to 6,000 bytes before sending it to AI.") : "";
     revoke();
   }
   function replace(text) {
     if (!text.trim() || text.length > note.maxLength) {
-      status.textContent = "Chọn một đoạn có nội dung, tối đa 6.000 ký tự. Bạn có thể dán phần cần dùng.";
+      status.textContent = t("Chọn một đoạn có nội dung, tối đa 6.000 ký tự. Bạn có thể dán phần cần dùng.", "Choose nonempty text up to 6,000 characters or paste just the part you need.");
       return false;
     }
     if (note.value !== text) previousNote = note.value;
     note.value = text;
     changed();
-    if (!status.textContent) status.textContent = "Đã đưa vào ghi chú trên trang. Chưa gửi cho AI.";
+    if (!status.textContent) status.textContent = t("Đã đưa vào ghi chú trên trang. Chưa gửi cho AI.", "Added to this page. Nothing has been sent to AI.");
     return true;
   }
   function clear() {
@@ -69,7 +70,7 @@ export function memoryPanel({ api, usd, refresh, bind, chat, insert }) {
     if (active || previousSuggestion === undefined) return;
     suggestion.value = previousSuggestion;
     previousSuggestion = undefined;
-    status.textContent = "Đã khôi phục đề xuất trước. Chi phí hiển thị vẫn là lượt gần nhất.";
+    status.textContent = t("Đã khôi phục đề xuất trước. Chi phí hiển thị vẫn là lượt gần nhất.", "Previous suggestion restored. The cost shown is still for the most recent request.");
     display();
   };
   model.onchange = budget.oninput = revoke;
@@ -81,7 +82,7 @@ export function memoryPanel({ api, usd, refresh, bind, chat, insert }) {
   el("memoryCopy").onclick = () => {
     const text = chat();
     if (text) replace(text);
-    else status.textContent = "Mở một cuộc trò chuyện đã có câu trả lời hoặc dán đoạn cần dùng.";
+    else status.textContent = t("Mở một cuộc trò chuyện đã có câu trả lời hoặc dán đoạn cần dùng.", "Open a chat with a reply or paste the text you need.");
   };
   file.onchange = async () => {
     const selected = file.files[0];
@@ -94,7 +95,7 @@ export function memoryPanel({ api, usd, refresh, bind, chat, insert }) {
       const text = new TextDecoder("utf-8", { fatal: true }).decode(await selected.arrayBuffer());
       if (ticket === revision && !active) replace(text);
     } catch {
-      if (ticket === revision) status.textContent = "Chọn tệp .txt UTF-8 tối đa 24.000 byte.";
+      if (ticket === revision) status.textContent = t("Chọn tệp .txt UTF-8 tối đa 24.000 byte.", "Choose a UTF-8 .txt file up to 24,000 bytes.");
     }
   };
   el("memorySave").onclick = () => {
@@ -106,8 +107,8 @@ export function memoryPanel({ api, usd, refresh, bind, chat, insert }) {
   };
   el("memoryInsert").onclick = () => {
     status.textContent = insert(note.value)
-      ? "Đã chèn vào tin nhắn nháp. Chỉ gửi khi bạn bấm Gửi cho AI."
-      : "Chọn Trò chuyện và kiểm tra tin nhắn sau khi chèn không vượt 6.000 byte.";
+      ? t("Đã chèn vào tin nhắn nháp. Chỉ gửi khi bạn bấm Gửi cho AI.", "Inserted in your draft. Nothing is sent until you choose Send to AI.")
+      : t("Chọn Trò chuyện và kiểm tra tin nhắn sau khi chèn không vượt 6.000 byte.", "Choose Chat and keep the combined message within 6,000 bytes.");
   };
   el("memoryApply").onclick = () => {
     if (replace(suggestion.value)) {
@@ -126,7 +127,7 @@ export function memoryPanel({ api, usd, refresh, bind, chat, insert }) {
     active = task;
     revision++;
     revoke();
-    cost.textContent = "Đang rút ý chính. Xóa khỏi trang không hủy lượt đã gửi.";
+    cost.textContent = t("Đang rút ý chính. Xóa khỏi trang không hủy lượt đã gửi.", "Summarizing. Clearing the page does not cancel a submitted request.");
     try {
       const response = await api("work", input);
       if (session !== submittedView || period !== input.period) return;
@@ -134,16 +135,16 @@ export function memoryPanel({ api, usd, refresh, bind, chat, insert }) {
         previousSuggestion = result.hidden ? undefined : suggestion.value;
         suggestion.value = response.reply;
         result.hidden = false;
-        cost.textContent = "Đã dùng " + usd(response.cost) + " · Tạm giữ " + usd(response.pending) +
-          (response.pending ? " · Đang đối soát. Kiểm tra mức dùng trước khi tiếp tục." : "");
+        cost.textContent = t("Đã dùng ", "Used ") + usd(response.cost) + t(" · Tạm giữ ", " · On hold ") + usd(response.pending) +
+          (response.pending ? t(" · Đang đối soát. Kiểm tra mức dùng trước khi tiếp tục.", " · Final cost pending. Check usage before continuing.") : "");
       }
       try {
         await refresh();
       } catch {
-        if (active === task) cost.textContent += " Chưa cập nhật được số dư. Bấm Cập nhật để kiểm tra.";
+        if (active === task) cost.textContent += t(" Chưa cập nhật được số dư. Bấm Cập nhật để kiểm tra.", " Could not refresh the balance. Choose Refresh to check.");
       }
     } catch (error) {
-      if (active === task) cost.textContent = error.message + " Kiểm tra mức dùng trước khi thử lại.";
+      if (active === task) cost.textContent = error.message + t(" Kiểm tra mức dùng trước khi thử lại.", " Check usage before retrying.");
     } finally {
       if (active === task) active = undefined;
     }
@@ -161,7 +162,7 @@ export function memoryPanel({ api, usd, refresh, bind, chat, insert }) {
     for (const id of ["", ...(account?.models ?? [])]) {
       const option = document.createElement("option");
       option.value = id;
-      option.textContent = id || "Chọn mô hình";
+      option.textContent = id || t("Chọn mô hình", "Select a model");
       model.append(option);
     }
     if (account?.models.includes(selected)) model.value = selected;

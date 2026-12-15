@@ -56,7 +56,7 @@ if (import.meta.main) {
   try {
     const config = JSON.parse(readFileSync(process.env.AI_CONFIG, "utf8"));
     const result = await withPublishedCatalog(process.env, process.argv.slice(2), (catalog) =>
-      preflight(config, process.env, undefined, catalog),
+      preflight(config, process.env, undefined, catalog), config,
     );
     console.log(result);
   } catch (error) {

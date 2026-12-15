@@ -27,9 +27,11 @@ function readColumn(sheet, bounds, name) {
   return values;
 }
 
-function compare(left, right, column, against) {
+function compare(left, right, column, against, language) {
+  const en = language === "en";
+  const t = (vi, english) => en ? english : vi;
   const label = against + " − " + column;
-  const rows = [["Dòng gốc", column, against, label]];
+  const rows = [[t("Dòng gốc", "Source row"), column, against, label]];
   let a = 0, b = 0, absolute = 0, largest = 0;
   for (const [i, value] of left.entries()) {
     const delta = right[i] - value;
@@ -40,24 +42,29 @@ function compare(left, right, column, against) {
     if (delta) rows.push([i + 2, value, right[i], delta]);
   }
   const metrics = [
-    ["Số dòng", left.length],
-    ["Số dòng lệch", rows.length - 1],
-    ["Tổng " + column, a],
-    ["Tổng " + against, b],
-    ["Chênh lệch " + label, b - a],
-    ["Tổng độ lệch tuyệt đối", absolute],
-    ["Lệch lớn nhất", largest],
+    [t("Số dòng", "Rows"), left.length],
+    [t("Số dòng lệch", "Mismatches"), rows.length - 1],
+    [t("Tổng ", "Total ") + column, a],
+    [t("Tổng ", "Total ") + against, b],
+    [t("Chênh lệch ", "Difference ") + label, b - a],
+    [t("Tổng độ lệch tuyệt đối", "Total absolute difference"), absolute],
+    [t("Lệch lớn nhất", "Largest absolute difference"), largest],
   ];
-  const summary = [
+  const summary = (en ? [
+    "Rows: " + left.length + " · Mismatches: " + (rows.length - 1),
+    "Total " + column + " = " + a + " · Total " + against + " = " + b,
+    "Difference " + label + " = " + (b - a),
+    "Total absolute difference = " + absolute + " · Largest absolute difference = " + largest,
+  ] : [
     left.length + " dòng · " + (rows.length - 1) + " dòng lệch",
     "Tổng " + column + " = " + a + " · Tổng " + against + " = " + b,
     "Chênh lệch " + label + " = " + (b - a),
     "Tổng độ lệch tuyệt đối = " + absolute + " · Lệch lớn nhất = " + largest,
-  ].join("\n");
+  ]).join("\n");
   const result = XLSX.utils.book_new();
   for (const [name, data, widths] of [
-    ["Tổng hợp", metrics, [32, 22]],
-    ["Dòng lệch", rows, [14, 19, 19, 20]],
+    [t("Tổng hợp", "Summary"), metrics, [32, 22]],
+    [t("Dòng lệch", "Mismatches"), rows, [14, 19, 19, 20]],
   ]) {
     const page = XLSX.utils.aoa_to_sheet(data);
     page["!cols"] = widths.map((wch) => ({ wch }));
@@ -66,7 +73,7 @@ function compare(left, right, column, against) {
   return { summary, report: XLSX.write(result, { type: "array", bookType: "xlsx" }) };
 }
 
-self.onmessage = ({ data: { bytes, column, against, analyze } }) => {
+self.onmessage = ({ data: { bytes, column, against, analyze, language } }) => {
   try {
     if (bytes.byteLength > 2000000 || new DataView(bytes).getUint32(0) !== 0x504b0304) throw Error();
     const book = XLSX.read(bytes, {
@@ -85,7 +92,7 @@ self.onmessage = ({ data: { bytes, column, against, analyze } }) => {
     if (against === undefined) return self.postMessage(left.join("\n"));
     if (column === against) throw Error();
     const right = readColumn(sheet, bounds, against);
-    const result = compare(left, right, column, against);
+    const result = compare(left, right, column, against, language);
     if (analyze) result.deltas = left.map((value, i) => right[i] - value);
     self.postMessage(result, [result.report]);
   } catch {

@@ -45,9 +45,6 @@ export async function prepareLiveAccount(s, raw, env, ai, http) {
     PADDLE_API_KEY: env.PADDLE_API_KEY,
     PADDLE_WEBHOOK_SECRET: env.PADDLE_WEBHOOK_SECRET,
   };
-  const payments = billing(s, { ...config, webhookSecret: credentials.PADDLE_WEBHOOK_SECRET },
-    paddleApi("live", credentials.PADDLE_API_KEY, http));
-
   async function verify() {
     const { revision, plans } = s.catalog.read();
     await verifyPayments(config, credentials, http, plans);
@@ -56,6 +53,31 @@ export async function prepareLiveAccount(s, raw, env, ai, http) {
   }
   await verify();
   bindIssuer(s, config.accounts);
+  const payments = billing(s, { ...config, webhookSecret: credentials.PADDLE_WEBHOOK_SECRET },
+    paddleApi("live", credentials.PADDLE_API_KEY, http));
+
+  function fundingSnapshot() {
+    try {
+      return funds.snapshot();
+    } catch {
+      return null;
+    }
+  }
+  function newOrderLimit() {
+    const snapshot = fundingSnapshot();
+    if (snapshot?.status !== "funded" || snapshot.shortfall !== 0 ||
+        !Number.isSafeInteger(snapshot.headroom) || snapshot.headroom <= 0) return 0;
+    const periodsIncludingRenewal = 2;
+    return Math.floor(snapshot.headroom / periodsIncludingRenewal);
+  }
+  let sampling, retryAt = 0;
+  async function refreshOffers() {
+    if (fundingSnapshot()?.status !== "unknown" || Date.now() < retryAt) return;
+    sampling ??= Promise.resolve().then(() => funds.refresh()).catch(() => {
+      retryAt = Date.now() + 30000;
+    }).finally(() => { sampling = undefined; });
+    await sampling;
+  }
 
   // A startup check is not a permanent authorization to sell. A later payment
   // or provider outage must not prevent cancellation or webhook reconciliation.
@@ -69,6 +91,8 @@ export async function prepareLiveAccount(s, raw, env, ai, http) {
     await funds.refresh();
     check(s.catalog.read().revision === revision, "stale_catalog");
     funds.requireCoverage(action);
+    if (action === "checkout" && plan && (!contract || s.restartable(contract)))
+      check(offers[0].allowance <= newOrderLimit(), "funding_low");
     return { routes, revision };
   }
   function canDeliver(owner) {
@@ -96,6 +120,8 @@ export async function prepareLiveAccount(s, raw, env, ai, http) {
     payments: {
       ...payments,
       preflight,
+      refreshOffers,
+      newOrderLimit,
       async checkout(owner, email, plan, authorize, revision) {
         check(owners.canCheckout(owner), "checkout_restricted");
         canDeliver(owner);

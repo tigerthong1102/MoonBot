@@ -55,14 +55,16 @@ function liveFixture(t, plan) {
     }
     return result;
   };
+  const mailLanguages = [];
   const client = {
+    requestOTP: async (_email, language) => { mailLanguages.push(language); },
     verifyOTP: async (email) => ({ accountToken: email }),
     me: async (token, options) => {
       assert.equal(options.requireVerifiedEmail, true);
       return { id: token.split("@")[0], email: token };
     },
   };
-  const funds = s.funding = { snapshot: () => ({ renewals: 0 }), refresh: async () => {}, requireCoverage() {} };
+  const funds = s.funding = { snapshot: () => ({ renewals: 0, status: "funded", headroom: 300000000, shortfall: 0 }), refresh: async () => {}, requireCoverage() {} };
   const ai = { fundingGuard: funds, refreshRoutes: async () => models };
   const start = () => liveAccountServer(s, c, env, ai, { client, http: paddle });
   const serve = async () => {
@@ -78,7 +80,7 @@ function liveFixture(t, plan) {
     const login = (id) => post("/login", "", { email: id + "@example.org", otp: "00000000" });
     return { origin, post, login, payments, owners };
   };
-  return { c, env, s, ai, funds, live, notification, start, serve, writes, upstream, drift };
+  return { mailLanguages, c, env, s, ai, funds, live, notification, start, serve, writes, upstream, drift };
 }
 
 test("a verified downgrade survives AI outages without admitting upgrades or bypassing sales controls", async (t) => {
@@ -189,7 +191,10 @@ test("listed buyers use the Live page and receive one grant only after verified 
   assert.equal((await post("/referral", cookie, { view })).status, 403);
   assert.equal((await post("/payos", cookie, { view })).status, 403);
   const get = (path) => fetch(origin + path);
-  assert.doesNotMatch(await (await get("/")).text(), /thử nghiệm|bản thử|payOS/i);
+  const home = await (await get("/")).text();
+  assert.doesNotMatch(home, /thử nghiệm|bản thử|payOS/i);
+  assert.match(home, /data-billing="listed"/);
+  assert.equal((await get("/billing-language.js")).status, 200);
   assert.equal((await get("/checkout")).status, 200);
   assert.equal((await get("/checkout?_ptxn=bad")).status, 400);
   const duplicate = "?_ptxn=" + upstream.t.id + "&_ptxn=" + upstream.t.id;
@@ -202,7 +207,9 @@ test("listed buyers use the Live page and receive one grant only after verified 
   assert.equal((await profile()).accepting, false);
   s.run("UPDATE ai_controls SET paused=0");
   assert.equal((await profile()).accepting, true);
-  assert.ok((await (await get("/plans")).json()).plans.every((p) => !p.available));
+  const listed = await (await get("/plans")).json();
+  assert.equal(listed.publicCheckout, false);
+  assert.ok(listed.plans.every((p) => !p.available));
   const merchant = live["/verifications?verification_type=onboarding"][0];
   merchant.status = "action_required";
   assert.equal((await buy()).status, 409);
@@ -234,6 +241,8 @@ test("listed buyers use the Live page and receive one grant only after verified 
   const anotherSession = (await login("a")).headers.get("set-cookie").split(";")[0];
   assert.equal((await verify(anotherSession, paymentView)).status, 403);
   assert.match(page, /Thanh toán thật/);
+  assert.match(page, /Real payment via Paddle/);
+  assert.equal(page.split('href="/?checkout=returned"').length, 3);
   assert.doesNotMatch(page, /Sandbox/);
   const script = await (await get("/checkout.js")).text();
   assert.match(script, /live_fake/);
@@ -290,13 +299,47 @@ test("listed buyers use the Live page and receive one grant only after verified 
   assert.equal((await load(cookie)).status, 403);
   assert.equal((await profile()).period?.allowance, 10000000);
   assert.equal(s.get("SELECT count(*) n FROM grants").n, 1);
+  const current = s.catalog.read();
+  const renamed = current.plans.map(p => p.id === "plus" ? { ...p, name: "Updated Plus" } : p);
+  s.catalog.publish(c.admin, current.revision, renamed);
+  const { payments: history } = await profile();
+  assert.deepEqual(history.map(p => [p.name, p.amount, p.tax, p.retainedTax]), [["StartupBot Plus", 1900, 0, null]]);
+  for (const [index, action] of ["cancel", "pause", null].entries()) {
+    upstream.sub.scheduled_change = action && { action };
+    upstream.sub.updated_at = new Date(Date.parse(upstream.sub.updated_at) + 1000).toISOString();
+    const event = JSON.parse(upstream.event("subscription.updated", index + 2)[0]);
+    event.data.id = upstream.sub.id;
+    const raw = JSON.stringify(event);
+    const sig = createHmac("sha256", env.PADDLE_WEBHOOK_SECRET).update(ts + ":" + raw).digest("hex");
+    const res = await fetch(origin + "/webhooks/paddle", {
+      method: "POST", body: raw, headers: { "Paddle-Signature": "ts=" + ts + ";h1=" + sig },
+    });
+    assert.equal(res.status, 200);
+    await payments.drain();
+    const account = await profile();
+    assert.equal(account.state, "active");
+    assert.equal(account.renew, action ? 0 : 1);
+    assert.equal(account.scheduledAction, action);
+    assert.equal(account.period.allowance, 10000000);
+  }
 });
 
 test("verified registration accepts a new issuer account without making the administrator a buyer", async (t) => {
-  const { c, serve } = liveFixture(t);
+  const { c, s, serve, writes } = liveFixture(t);
   delete c.owners;
   c.liveAccess = "verified";
-  const { login, owners } = await serve();
+  const { login, owners, origin } = await serve();
+  assert.match(await (await fetch(origin + "/")).text(), /data-billing="verified"/);
+  const plans = async () => (await fetch(origin + "/plans")).json();
+  assert.equal((await plans()).publicCheckout, false);
+  s.run("UPDATE ai_controls SET paused=0");
+  const available = await plans();
+  assert.equal(available.publicCheckout, true);
+  assert.ok(available.plans.every((p) => p.available));
+  const hidden = available.plans.map((p) => ({ ...p, available: false }));
+  s.catalog.publish(c.admin, available.revision, hidden);
+  assert.equal((await plans()).publicCheckout, false);
+  assert.deepEqual(writes, []);
   assert.equal((await login("new-buyer")).status, 200);
   assert.equal(owners.includes(c.admin), false);
   assert.deepEqual(owners.map((o) => o), ["new-buyer"]);
@@ -318,4 +361,112 @@ test("a changed price or missing model blocks a new order before provider writes
   assert.equal((await mismatch.json()).error, "price_review");
   assert.deepEqual(writes, []);
   assert.equal(s.get("SELECT count(*) n FROM orders").n, 0);
+});
+
+test("public and signed-in offers reserve the purchased period plus a renewal before inviting new buyers", async t => {
+  const { c, s, funds, serve, writes } = liveFixture(t);
+  c.liveAccess = "verified";
+  delete c.owners;
+  let headroom = 49000000;
+  funds.snapshot = () => ({ status: "funded", headroom, shortfall: 0, renewals: 0 });
+  const { origin, login, post } = await serve();
+  s.run("UPDATE ai_controls SET paused=0");
+  const cookie = (await login("first")).headers.get("set-cookie").split(";")[0];
+  const plans = async () => (await fetch(origin + "/plans")).json();
+  const profile = () => post("/account", cookie).then(r => r.json());
+  const offered = data => data.plans.filter(p => p.available).map(p => p.id);
+  for (const [capacity, expected] of [
+    [49000000, ["plus"]], [19999999, []], [20000000, ["plus"]],
+    [139999999, ["plus"]], [140000000, ["plus","super"]], [300000000, ["plus","super","ultra"]],
+  ]) {
+    headroom = capacity;
+    const published = await plans();
+    assert.deepEqual(offered(published), expected);
+    assert.equal(published.publicCheckout, expected.length > 0);
+    assert.doesNotMatch(JSON.stringify(published), /headroom|committed|renewals|capacity|shortfall/);
+    assert.deepEqual(offered(await profile()), expected);
+  }
+  assert.deepEqual(writes, []);
+  const { view } = await profile();
+  headroom = 49000000;
+  assert.equal((await post("/checkout", cookie, { view, plan:"super", revision:1 })).status, 409);
+  assert.deepEqual(writes, []);
+  assert.equal((await post("/checkout", cookie, { view, plan:"plus", revision:1 })).status, 200);
+  headroom = 0;
+  const waiting = await profile();
+  assert.equal(waiting.paddlePending.canResume, true);
+  assert.equal(waiting.plans.find(p => p.id === "plus").available, true);
+  assert.equal((await plans()).publicCheckout, false);
+});
+
+test("unavailable capacity closes new offers, coalesces provider reads and rechecks controls after refresh", async t => {
+  const { c, s, funds, serve, writes } = liveFixture(t);
+  c.liveAccess = "verified";
+  delete c.owners;
+  let attempts = 0, current = { renewals: 0, status:"unknown" };
+  const gate = Promise.withResolvers();
+  funds.snapshot = () => current;
+  funds.refresh = async () => { attempts++; await gate.promise; throw Error("offline"); };
+  const { origin } = await serve();
+  const plans = async () => (await fetch(origin + "/plans")).json();
+  assert.equal((await plans()).publicCheckout, false);
+  assert.equal(attempts, 0);
+  s.run("UPDATE ai_controls SET paused=0");
+  const group = Promise.all([plans(), plans(), plans()]);
+  t.after(() => gate.resolve());
+  for(let i=0;i<100 && !attempts;i++) await new Promise(r=>setTimeout(r,5));
+  gate.resolve();
+  for(const page of await group) assert.equal(page.publicCheckout, false);
+  assert.equal((await plans()).publicCheckout, false);
+  assert.equal(attempts, 1);
+  current = { status:"funded", renewals:0, headroom:300000000, shortfall:1 };
+  assert.equal((await plans()).publicCheckout,false);
+  current.shortfall = 0;
+  assert.equal((await plans()).publicCheckout,true);
+  funds.snapshot = () => { throw Error("balance unavailable"); };
+  assert.equal((await plans()).publicCheckout, false);
+  assert.equal(attempts, 1);
+  funds.snapshot = () => current;
+  s.run("UPDATE ai_controls SET paused=1 WHERE scope='checkout'");
+  assert.equal((await plans()).publicCheckout,false);
+  assert.deepEqual(writes, []);
+});
+
+test("a pause during a provider read wins and a buyer cannot use stale capacity", async t => {
+  const { c, s, funds, serve, writes } = liveFixture(t);
+  c.liveAccess = "verified";
+  delete c.owners;
+  let current = { renewals: 0, status: "unknown" };
+  funds.snapshot = () => current;
+  const { origin, login, post } = await serve();
+  s.run("UPDATE ai_controls SET paused=0");
+  funds.refresh = async () => {
+    current = { renewals: 0, status:"funded", headroom: 300000000, shortfall:0 };
+    s.run("UPDATE ai_controls SET paused=1 WHERE scope='checkout'");
+  };
+  const result = await (await fetch(origin+"/plans")).json();
+  assert.equal(result.publicCheckout, false);
+  assert.ok(result.plans.every(p => !p.available));
+  const cookie = (await login("first")).headers.get("set-cookie").split(";")[0];
+  const read = async () => (await post("/account",cookie)).json();
+  assert.equal((await read()).accepting, false);
+  s.run("UPDATE ai_controls SET paused=0");
+  const old = await read();
+  assert.ok(old.plans.every(p => p.available));
+  current = { renewals: 0, status:"low", headroom:0, shortfall:20000000 };
+  funds.refresh = async () => {};
+  assert.ok((await read()).plans.every(p => !p.available));
+  assert.equal((await post("/checkout",cookie,{plan:"plus",view:old.view,revision:old.revision})).status,409);
+  assert.deepEqual(writes,[]);
+});
+
+test("the Live gateway limits the sign-in email preference to supported account languages", async (t) => {
+  const { serve, mailLanguages } = liveFixture(t);
+  const { post } = await serve();
+  for (const language of ["en", "vi", undefined, "unsupported"]) {
+    const response = await post("/otp", "", { email: "buyer@example.org", language });
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { ok: true });
+  }
+  assert.deepEqual(mailLanguages, ["en", "vi", undefined, undefined]);
 });

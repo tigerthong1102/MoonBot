@@ -35,7 +35,7 @@ export async function cleanup(env: Env) {
 }
 
 export async function challenge(env: Env, ctx: ExecutionContext, purpose: Purpose,
-  email: string, revision: string | null, eligible = true) {
+  email: string, revision: string | null, eligible = true, language = "vi") {
   const mail = purpose !== "totp";
   if (mail) {
     await limit(env, "send", email, 1);
@@ -53,7 +53,7 @@ export async function challenge(env: Env, ctx: ExecutionContext, purpose: Purpos
     .bind(subject, id, purpose, email, revision, hash, expires).run();
   if (mail && eligible) {
     const type = purpose === "reset" ? "forget-password" : "sign-in";
-    const warning = "Không chia sẻ mã này với bất kỳ ai, kể cả người tự xưng là nhân viên StartupBot. Chỉ nhập mã trong ứng dụng hoặc trang đăng nhập do chính bạn mở. Never share this code, even with support.";
+    const warning = language === "en" ? "Never share this code, even with support. Only enter it on the StartupBot page you opened." : "Không chia sẻ mã này với bất kỳ ai, kể cả người tự xưng là nhân viên StartupBot. Chỉ nhập mã trong ứng dụng hoặc trang đăng nhập do chính bạn mở. Never share this code, even with support.";
     ctx.waitUntil(sendOTPEmail({ async send(message) {
       await env.EMAIL.send({
         ...message,
@@ -63,7 +63,7 @@ export async function challenge(env: Env, ctx: ExecutionContext, purpose: Purpos
           : message.html + "<p>" + warning + "</p>",
       });
     } },
-      env.EMAIL_FROM, { email, otp, type }, crypto.randomUUID(), "StartupBot", "vi"));
+      env.EMAIL_FROM, { email, otp, type }, crypto.randomUUID(), "StartupBot", language));
   }
   return challengeId;
 }

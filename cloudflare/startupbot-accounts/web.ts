@@ -486,7 +486,7 @@ async function api(path, body, guard = true) {
     r = await fetch(path, {
       method: body === undefined ? "GET" : "POST",
       credentials: "same-origin",
-      headers: { ...challengeHeaders, "X-StartupBot-Web": "1", ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
+      headers: { ...challengeHeaders, "X-StartupBot-Web": "1", "X-Inbox-Language": lang, ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
       body: body === undefined ? undefined : JSON.stringify(body),
       cache: "no-store",
     });

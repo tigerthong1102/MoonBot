@@ -9,7 +9,7 @@ const XLSX = require("xlsx");
 const code = readFileSync(require.resolve("xlsx/dist/xlsx.full.min.js"), "utf8") +
   "\n" + readFileSync(new URL("./sheet-worker.js", import.meta.url), "utf8");
 
-function compare(rows, properties = {}, column = "A", against = "C") {
+function compare(rows, properties = {}, column = "A", against = "C", language) {
   const sheet = XLSX.utils.aoa_to_sheet([["Actual", "Private", "Target"], ...rows]);
   Object.assign(sheet, properties);
   const book = XLSX.utils.book_new();
@@ -18,7 +18,7 @@ function compare(rows, properties = {}, column = "A", against = "C") {
   const results = [];
   const self = { postMessage: (data) => results.push(structuredClone(data)) };
   runInNewContext(code, { self, ArrayBuffer, Uint8Array, importScripts() {} });
-  self.onmessage({ data: { bytes, column, against } });
+  self.onmessage({ data: { bytes, column, against, language } });
   assert.equal(results.length, 1);
   return results[0];
 }
@@ -62,4 +62,14 @@ test("reject ambiguous, incomplete, hidden, date, merged or calculated input on 
   assert.equal(compare(rows, { "!cols": [{}, {}, { hidden: true }] }), null);
   assert.equal(compare(rows, { "!rows": [{}, { hidden: true }] }), null);
   assert.equal(compare(rows, { "!merges": [XLSX.utils.decode_range("B2:C2")] }), null);
+});
+
+test("the English preview and export agree without exposing other cells", () => {
+  const result = compare([[20, "private", 10], [15, "private", 25]], {}, "A", "C", "en");
+  assert.match(result.summary, /Rows: 2 · Mismatches: 2/);
+  assert.match(result.summary, /Total absolute difference = 20/);
+  const saved = XLSX.read(result.report, { type: "array" });
+  assert.deepEqual(saved.SheetNames, ["Summary", "Mismatches"]);
+  assert.doesNotMatch(JSON.stringify(saved.Sheets), /private/i);
+  assert.equal(saved.Sheets.Summary.B6.v, 20);
 });

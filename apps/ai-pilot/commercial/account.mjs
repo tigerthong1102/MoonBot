@@ -42,7 +42,7 @@ function historicalPlans(s) {
     return terms.get(revision).find((p) => p.id === plan);
   };
 }
-function account(s, owner) {
+function account(s, owner, billing) {
   const historical = historicalPlans(s);
   const g = s.current(owner);
   const windows=g && windowsFor(s,g);
@@ -52,7 +52,9 @@ function account(s, owner) {
   const latest = s.catalog.read();
   const restart = s.restartable(c);
   const pinned = restart ? latest : s.catalog.read(c?.revision);
-  const visible = pinned.plans.map((p, i) => visiblePlan(s, { ...p, available: latest.plans[i].available }));
+  const limit = s.environment === "live" && (!c || restart) ? billing.newOrderLimit() : Infinity;
+  const visible = pinned.plans.map((p, i) =>
+    visiblePlan(s, { ...p, available: latest.plans[i].available && p.allowance <= limit }));
   const choices = g ? visible.find((p) => p.id === g.plan).models : enabledModels(s, s.availableModels?.() ?? models);
   const routines = !!s.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='ai_schedule_runs'");
   const routineJoin = routines ? "LEFT JOIN ai_schedule_runs z ON z.owner=r.owner AND z.id=r.id" : "";
@@ -214,6 +216,7 @@ function createAccount(
     ["/", "index.html"],
     ["/account.js", "account.js"],
     ["/account-lookup-ui.js", "account-lookup-ui.js"],
+    ["/billing-language.js", "billing-language.js"],
     ["/payos-ui.js", "payos-ui.js"],
     ["/rate-ui.js", "rate-ui.js"],
     ["/economics.js", "economics.js"],
@@ -311,9 +314,13 @@ function createAccount(
           ? data.replace('<html lang="vi">', '<html lang="vi" data-checkout-view="' + paymentView + '">')
           : data.replace(/<script[^>]*><\/script>/g, ""))
           .replace("Paddle Sandbox", "Paddle")
+          .replace('href="/"', 'href="/?checkout=returned"')
+          .replace("<!--live-checkout-->", '<div lang="en"><p>Real payment via Paddle. Review the total, taxes and renewal date before paying.</p>' +
+            '<a href="/?checkout=returned">Return to your account to check payment status</a></div>')
           .replace("Thanh toán thử nghiệm. Chỉ dùng phương thức thử của Paddle.",
             "Thanh toán thật qua Paddle. Kiểm tra tổng tiền, thuế và kỳ gia hạn trước khi xác nhận."));
         if (live && file === "index.html") return res.end(data
+          .replace('<html lang="vi">', '<html lang="vi" data-billing="' + (config.liveAccess === "verified" ? "verified" : "listed") + '">')
           .replace(/<!--sandbox-->[\s\S]*?<!--end-sandbox-->/g, "")
           .replace("AI · Thử nghiệm riêng", "AI · Thanh toán thật")
           .replace("Quản lý thử nghiệm", "Quản lý gói AI")
@@ -321,10 +328,15 @@ function createAccount(
         return res.end(data);
       }
       if (req.method === "GET" && path === "/plans") {
+        if (live && config.liveAccess === "verified" && accepting()) await billing.refreshOffers();
         const catalog = s.catalog.read();
         const open = accepting() && (!live || config.liveAccess === "verified");
-        return json({ ...catalog, plans: catalog.plans.map((p) =>
-          visiblePlan(s, { ...p, available: open && p.available })) });
+        const limit = live && open ? billing.newOrderLimit() : Infinity;
+        const plans = catalog.plans.map((p) => visiblePlan(s, {
+          ...p, available: open && p.available && p.allowance <= limit,
+        }));
+        const publicCheckout = live && open && plans.some((p) => p.available);
+        return json({ revision: catalog.revision, publicCheckout, plans });
       }
       if (req.method === "GET" && path === "/health") return json({ ok: true, environment: s.environment });
       if (req.method !== "POST") return json({ error: "not_found" }, 404);
@@ -340,7 +352,8 @@ function createAccount(
         throw new Fault(403, "origin");
       const body = JSON.parse((await bytes(req)).toString("utf8"));
       if (path === "/otp") {
-        await client.requestOTP(body.email);
+        const language = body.language === "en" || body.language === "vi" ? body.language : undefined;
+        await client.requestOTP(body.email, language);
         return json({ ok: true });
       }
       if (path === "/login") {
@@ -387,6 +400,10 @@ function createAccount(
       const authorize = () => {
         return verifySession({ owner, token, hash });
       };
+      if (path === "/account" && live && owner !== config.admin && accepting()) {
+        const prior = s.contract(owner);
+        if (!prior || s.restartable(prior)) await billing.refreshOffers();
+      }
       const user = await authorize();
       if (path === "/account") {
         const contract = s.contract(owner);
@@ -395,7 +412,7 @@ function createAccount(
           environment: s.environment,
           accepting: accepting() && (!live || !!managed || config.owners.canCheckout(owner)),
           payos: vn?.view(owner),
-          ...account(s, owner),
+          ...account(s, owner, billing),
           view,
           email: user.email,
           admin: owner === config.admin,

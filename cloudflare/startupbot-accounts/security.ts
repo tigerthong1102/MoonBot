@@ -4,12 +4,14 @@ import {
   constantTimeEqual, digest, enrollment, hashPassword, matchingCounter, recoveryCodes, verifyPassword, z,
 } from "../control-plane/src/standalone-crypto";
 import { type Challenge, attempt, challenge, cleanup, commit, consume, invalid, limit, releaseValidAttempt } from "./challenge";
+import { deletionCode } from "./deletion-code";
 import { issueSession } from "./session";
 import { trusted, remember, trustedDevices } from "./trusted-devices";
 import { type AccountEnv, checkBreach, validatePassword } from "./password";
 
 const freshWindow = 10 * 60_000;
 const paths = new Set([
+  "account-deletion/request-code", "account-deletion/verify-code",
   "email-otp/send-verification-otp", "sign-in/email-otp", "sign-in/email", "two-factor/verify",
   "email-otp/request-password-reset", "email-otp/reset-password", "set-password", "change-password",
   "two-factor/enable", "two-factor/verify-totp", "two-factor/disable", "two-factor/generate-backup-codes",
@@ -270,6 +272,12 @@ export async function handleSecurity(req: Request, env: Env, auth: ControlPlaneA
     const account = await security(env, session.user.email);
     return json({ hasPassword: !!account, twoFactorEnabled: !!account?.totp, twoFactorRequired: !!account?.required });
   }
+  if (path.startsWith("account-deletion/")) {
+    const session = await current(req, auth);
+    if (!session) throw new HTTPError(401, "unauthorized");
+    return deletionCode(req, env, ctx, session.user.id, session.user.email, session.session.id);
+  }
+  const language = req.headers.get("x-inbox-language") === "en" ? "en" : "vi";
   const result = requestSchema.safeParse(await readBoundedJSON(req));
   if (!result.success) badRequest();
   const body = result.data;
@@ -282,7 +290,7 @@ export async function handleSecurity(req: Request, env: Env, auth: ControlPlaneA
       if (!email) badRequest();
       const account = await security(env, email);
       const reset = path === "email-otp/request-password-reset";
-      await challenge(env, ctx, reset ? "reset" : "signup", email, account?.revision ?? null, reset === !!account);
+      await challenge(env, ctx, reset ? "reset" : "signup", email, account?.revision ?? null, reset === !!account, language);
       return json({ success: true });
     }
     case "sign-in/email-otp":
@@ -292,7 +300,7 @@ export async function handleSecurity(req: Request, env: Env, auth: ControlPlaneA
       const account = await passwordMatches(env, email, await security(env, email), password);
       if (!account.totp && await trusted(req, env, account.userId, account.revision)) return login(req, env, auth, account.userId, account.revision);
       const kind = account.totp ? "totp" : "email-otp";
-      const id = await challenge(env, ctx, kind, email, account.revision);
+      const id = await challenge(env, ctx, kind, email, account.revision, true, language);
       return json({ challenge: kind, challengeId: id });
     }
     case "two-factor/verify": {

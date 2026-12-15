@@ -1,4 +1,6 @@
 import { populateModels } from "./work-ui.js";
+import { t } from "./billing-language.js";
+
 export function routinePanel({ api, usd, bind, node }) {
   const section = document.getElementById("recurring");
   const form = document.getElementById("schedule");
@@ -18,17 +20,20 @@ export function routinePanel({ api, usd, bind, node }) {
       node(row, "p", item.model);
       if (item.pauseReason) {
         const reason = {
-          reconciliation_paused: "Đã dừng vì còn giao dịch AI đang đối soát.",
-          budget_paused: "Đã dừng vì không đủ hạn mức AI.",
-          quote_paused: "Đã dừng vì chi phí dự kiến vượt mức bạn đã duyệt.",
-        }[item.pauseReason] ?? "Đã dừng.";
-        node(row, "p", reason + " Còn " + item.remaining + " lượt chưa chạy. Lịch không tự chạy lại.");
+          reconciliation_paused: t("Đã dừng vì còn giao dịch AI đang đối soát.", "Paused while a previous AI charge is being confirmed."),
+          budget_paused: t("Đã dừng vì không đủ hạn mức AI.", "Paused because your remaining allowance is too low."),
+          quote_paused: t("Đã dừng vì chi phí dự kiến vượt mức bạn đã duyệt.", "Paused because the estimate exceeds your approved limit."),
+        }[item.pauseReason] ?? t("Đã dừng.", "Paused.");
+        node(row, "p", reason + t(" Còn ", " ") + item.remaining +
+          t(" lượt chưa chạy. Lịch không tự chạy lại.", item.remaining === 1
+            ? " run left. This schedule will not restart automatically."
+            : " runs left. This schedule will not restart automatically."));
         if (!form.hidden && item.timeZone === zone)
-          bind(node(row, "button", "Điền lại lịch để xem mức chi"), () => {
+          bind(node(row, "button", t("Điền lại lịch để xem mức chi", "Review this schedule and its cost")), () => {
             if (form.hidden || section.hidden || !row.isConnected) return;
             const hasDraft = model.value || form.elements.instruction.value || form.elements.time.value ||
               form.elements.runs.value !== form.elements.runs.defaultValue;
-            if (hasDraft && !window.confirm("Thay nội dung đang soạn bằng lịch đã dừng?")) return;
+            if (hasDraft && !window.confirm(t("Thay nội dung đang soạn bằng lịch đã dừng?", "Replace your draft with the paused schedule?"))) return;
             form.elements.instruction.value = item.prompt;
             form.elements.time.value = item.time;
             form.elements.runs.value = String(item.remaining);
@@ -39,16 +44,16 @@ export function routinePanel({ api, usd, bind, node }) {
       }
       const active = item.active && item.remaining > 0 && item.nextAt < item.expires && Date.now() < item.expires;
       const pending = item.active && item.pendingDispatch;
-      if (pending) node(row, "p", "Đang chờ gửi cho AI. Ngừng lịch chỉ hủy các lượt chưa gửi.");
+      if (pending) node(row, "p", t("Đang chờ gửi cho AI. Ngừng lịch chỉ hủy các lượt chưa gửi.", "Waiting to send to AI. Stopping cancels only runs that have not been sent."));
       if (active || !pending) node(
         row,
         "p",
         active
-          ? new Date(item.nextAt).toLocaleString("vi-VN") + " · " + item.remaining + " lần còn lại"
-          : "Đã dừng",
+          ? new Date(item.nextAt).toLocaleString(t("vi-VN", "en-US")) + " · " + item.remaining + t(" lần còn lại", item.remaining === 1 ? " run left" : " runs left")
+          : t("Đã dừng", "Stopped"),
       );
       if (active || pending)
-        bind(node(row, "button", "Ngừng lịch"), async () => {
+        bind(node(row, "button", t("Ngừng lịch", "Stop schedule")), async () => {
           const ticket = ++version;
           const result = await api("routine", { operation: "revoke", id: item.id, version: item.version });
           if (ticket === version) draw(result);
@@ -56,16 +61,16 @@ export function routinePanel({ api, usd, bind, node }) {
     }
     for (const r of data.runs) {
       const labels = {
-        completed: "Xong",
-        incomplete: "Đã kết thúc nhưng câu trả lời không đầy đủ. Kiểm tra chi phí trong lịch sử.",
-        skipped: "Bỏ qua",
-        quote_paused: "Vượt mức chi đã duyệt. Lượt này chưa gọi AI và không bị tính phí.",
-        budget_paused: "Không đủ hạn mức. Lượt này chưa gọi AI và không bị tính phí.",
-        reconciliation_paused: "Đang đối soát giao dịch trước. Lượt này chưa gọi AI và không bị tính phí.",
-        unconfirmed: "Chưa xác định",
-        received: "Đang đối soát",
+        completed: t("Xong", "Completed"),
+        incomplete: t("Đã kết thúc nhưng câu trả lời không đầy đủ. Kiểm tra chi phí trong lịch sử.", "The response is incomplete. Check your usage history for charges."),
+        skipped: t("Bỏ qua", "Skipped"),
+        unconfirmed: t("Chưa xác định", "Unconfirmed"),
+        received: t("Đang đối soát", "Checking cost"),
+        quote_paused: t("Vượt mức chi đã duyệt. Lượt này chưa gọi AI và không bị tính phí.", "The estimate exceeded your limit. No AI request or charge was made."),
+        budget_paused: t("Không đủ hạn mức. Lượt này chưa gọi AI và không bị tính phí.", "Insufficient allowance. No AI request or charge was made."),
+        reconciliation_paused: t("Đang đối soát giao dịch trước. Lượt này chưa gọi AI và không bị tính phí.", "A prior charge is being confirmed. No new AI request or charge was made."),
       };
-      node(list, "p", new Date(r.due).toLocaleString("vi-VN") + " · " + (labels[r.status] ?? "Đang xử lý"));
+      node(list, "p", new Date(r.due).toLocaleString(t("vi-VN", "en-US")) + " · " + (labels[r.status] ?? t("Đang xử lý", "In progress")));
       if (r.output) node(list, "pre", r.output);
     }
   }
@@ -87,15 +92,15 @@ export function routinePanel({ api, usd, bind, node }) {
         input.time === form.elements.time.value && Object.is(input.runs, form.elements.runs.valueAsNumber);
       const quote = await api("routine", { ...input, operation: "quote" });
       if (ticket !== version || form.hidden || section.hidden || !unchanged()) return;
-      if (quote.model !== input.model) throw new Error("Mô hình đã thay đổi. Vui lòng chọn lại.");
+      if (quote.model !== input.model) throw new Error(t("Mô hình đã thay đổi. Vui lòng chọn lại.", "The model changed. Select it again."));
       if (
         !window.confirm(
           [
             input.prompt,
             quote.model,
-            new Date(quote.nextAt).toLocaleString("vi-VN") + " · " + zone,
-            input.runs + " lần · tối đa " + usd(quote.totalMicros),
-            "Cho phép chạy khi đã đóng ứng dụng?",
+            new Date(quote.nextAt).toLocaleString(t("vi-VN", "en-US")) + " · " + zone,
+            input.runs + t(" lần · tối đa ", input.runs === 1 ? " run · maximum " : " runs · maximum ") + usd(quote.totalMicros),
+            t("Cho phép chạy khi đã đóng ứng dụng?", "Allow this task to run while the app is closed?"),
           ].join("\n"),
         )
       )
@@ -144,9 +149,9 @@ export function routinePanel({ api, usd, bind, node }) {
     model.value = models.includes(selected) ? selected : "";
     form.hidden = !id || account.period.frozen || account.state !== "active" || !models.length;
     info.textContent =
-      "Múi giờ " +
+      t("Múi giờ ", "Time zone · ") +
       zone +
-      ". Chỉ gửi nội dung đã duyệt cho AI. Không đọc thiết bị hoặc tự gửi kết quả cho người khác.";
+      t(". Chỉ gửi nội dung đã duyệt cho AI. Không đọc thiết bị hoặc tự gửi kết quả cho người khác.", ". Only approved instructions go to AI. Scheduled tasks cannot read your device or send results to others.");
     void load();
   };
 }

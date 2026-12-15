@@ -23,7 +23,8 @@ export default {
           !isSecurityRoute(url.pathname, input.method) && !isExtensionRoute(url.pathname, input.method))
         return errorResponse(404, "not_found");
       const req = await withBoundedRequestBody(input);
-      const auth = createAuth(env,ctx,{authBaseURL:url.origin,allowedOrigins:new Set([url.origin]),emailFrom:env.EMAIL_FROM},crypto.randomUUID(),"StartupBot","vi");
+      const language = req.headers.get("x-inbox-language") === "en" ? "en" : "vi";
+      const auth = createAuth(env,ctx,{authBaseURL:url.origin,allowedOrigins:new Set([url.origin]),emailFrom:env.EMAIL_FROM},crypto.randomUUID(),"StartupBot",language);
       const extension = await handleExtension(req,env,auth);
       if (extension) return extension;
       const security = await handleSecurity(req,env,auth,ctx);

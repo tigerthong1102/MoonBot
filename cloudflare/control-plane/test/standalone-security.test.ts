@@ -444,3 +444,39 @@ it("never reactivates an older persistent proof after MFA setup, code rotation o
   expect(await active(replacement)).toBe(false);
   expect(await active(final)).toBe(true);
 });
+
+it("binds deletion intent to a signed-in session and receipt without creating another login", async () => {
+  const cookie = await signup();
+  const proof = "d".repeat(64);
+  const request = "account-deletion/request-code";
+  const verify = "account-deletion/verify-code";
+  expect((await call(request, { proof })).status).toBe(401);
+  expect((await call(request, { proof }, cookie)).status).toBe(200);
+  expect(messages.at(-1)).toContain("account deletion");
+  const code = otp();
+  expect((await call(verify, { proof:"c".repeat(64), otp:code }, cookie)).status).toBe(401);
+  expect((await call("sign-in/email-otp", { email, otp:code })).status).toBe(401);
+  const result = await call(verify, { proof, otp:code }, cookie);
+  expect(result.status).toBe(200);
+  expect(await result.json()).toMatchObject({ proof, verified:true, email });
+  expect(result.headers.has("set-cookie")).toBe(false);
+  expect(result.headers.has("set-auth-token")).toBe(false);
+  expect((await call(verify, { proof, otp:code }, cookie)).status).toBe(401);
+});
+
+it("checks a deletion code only on the original session, including after TOTP enrollment", async () => {
+  const { verified, backupCodes } = await totpSetup(await signup());
+  const headers = { authorization:"Bearer " + verified.headers.get("set-auth-token") };
+  const { challengeId } = await beginLogin();
+  const other = await call("two-factor/verify", { challengeId, code:backupCodes[0] });
+  expect(other.status).toBe(200);
+  const proof = "f".repeat(64);
+  const start = () => call("account-deletion/request-code", { proof }, "", headers);
+  expect((await start()).status).toBe(200);
+  const body = { proof, otp:otp() };
+  expect((await start()).status).toBe(429);
+  expect((await call("account-deletion/verify-code", body, cookies(other))).status).toBe(401);
+  const results = await Promise.all([1, 2].map(() => call("account-deletion/verify-code", body, "", headers)));
+  expect(results.map(result => result.status).sort()).toEqual([200, 401]);
+  expect(await (await call("security", undefined, "", headers)).json()).toMatchObject({twoFactorEnabled:true});
+});

@@ -232,10 +232,11 @@ export function createControlPlaneClient({
 
   const request = async (
     path,
-    { method = "GET", token, body, idempotencyKey, allowEmpty = false, deadlineMs = timeoutMs } = {},
+    { method = "GET", token, body, idempotencyKey, allowEmpty = false, deadlineMs = timeoutMs, mailLanguage } = {},
   ) => {
     const headers = new Headers({ accept: "application/json" });
     if (idempotencyKey) headers.set("idempotency-key", idempotencyKey);
+    if (mailLanguage === "en" || mailLanguage === "vi") headers.set("x-inbox-language", mailLanguage);
     if (token) headers.set("authorization", `Bearer ${token}`);
     // Node's fetch sends `Sec-Fetch-Mode: cors`, which Better Auth 1.7 treats as a browser request needing a trusted Origin.
     // Send the validated origin to Better Auth routes only, rather than weakening the server's CSRF checks.
@@ -389,11 +390,28 @@ export function createControlPlaneClient({
       }
     },
 
-    async requestOTP(rawEmail) {
+    async requestDeletionCode(token, proof) {
+      const { payload } = await request("/api/auth/account-deletion/request-code", {
+        method: "POST", token, body: { proof },
+      });
+      if (payload.sent !== true) throw new ControlPlaneError("invalid_response");
+    },
+
+    async verifyDeletionCode(token, proof, otp) {
+      if (typeof otp !== "string" || !/^\d{8}$/.test(otp)) throw new ControlPlaneError("invalid_otp");
+      const { payload } = await request("/api/auth/account-deletion/verify-code", {
+        method: "POST", token, body: { proof, otp },
+      });
+      if (payload.verified !== true || payload.proof !== proof) throw new ControlPlaneError("invalid_response");
+      return { id:payload.id, email:payload.email };
+    },
+
+    async requestOTP(rawEmail, mailLanguage) {
       const email = normalizeAccountEmail(rawEmail);
       if (!email) throw new ControlPlaneError("invalid_email");
       await request("/api/auth/email-otp/send-verification-otp", {
         method: "POST",
+        mailLanguage,
         body: { email, type: "sign-in" },
       });
       // The server answers known and unknown addresses alike; keep that enumeration-safe contract.

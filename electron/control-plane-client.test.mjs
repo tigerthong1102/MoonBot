@@ -535,3 +535,18 @@ it("recovers a lost gateway response for 30 seconds without sliding the deadline
     clock.mockRestore();
   }
 });
+
+it("sends only supported, explicit language choices to the email issuer", async () => {
+  const languages = [];
+  const client = createControlPlaneClient({
+    baseURL: "https://account.example.org",
+    fetchImpl: async (_, init) => {
+      languages.push(init.headers.get("x-inbox-language"));
+      expect(JSON.parse(init.body)).toEqual({ email: "buyer@example.org", type: "sign-in" });
+      return jsonResponse({ success: true });
+    },
+  });
+  for (const language of ["en", "vi", undefined, "unsupported"])
+    await client.requestOTP("buyer@example.org", language);
+  expect(languages).toEqual(["en", "vi", null, null]);
+});

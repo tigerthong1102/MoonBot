@@ -34,3 +34,7 @@ Use one stable HTTPS issuer for desktop, gateway and phone. The exact hostname i
 ### Local verification
 
 Run `pnpm --dir cloudflare/control-plane types`, then `pnpm --dir cloudflare/control-plane exec tsc -p tsconfig.json` and `pnpm --dir cloudflare/control-plane exec vitest run test/standalone-devices.test.ts test/standalone-security.test.ts --maxWorkers=1`. Run `node --experimental-strip-types --test cloudflare/startupbot-accounts/web.test.ts` from the repository root. These checks use local credentials and simulated mail.
+
+### Account deletion verification
+
+Update the gateway together with the issuer when account deletion review is enabled. The gateway requests an eight-digit deletion code for the signed-in user. The issuer binds it to that session and a hash of the pending receipt for five minutes. Confirmation checks the original session again and never starts a new sign-in. The gateway still checks explicit confirmation, the account, pending usage, billing and local session before retiring gateway data. Issuer deletion and external review remain separate steps. Email alone cannot sign in or change factors through this flow. A legacy OTP-only gateway cannot complete this process after the issuer upgrade.

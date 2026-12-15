@@ -25,12 +25,13 @@ export function financeReview(fields,answer,warnings) {
 }
 
 const currency=String.raw`(?:(?:[a-z]{1,3})?\p{Sc}|\b(?:USD|EUR|VND)(?!\p{L}))`;
-const amount=String.raw`[-+−]?\p{Nd}+(?:[.,]\p{Nd}+)*(?:[ \t‑–-]*(?:thousand|million|billion|nghìn|ngàn|triệu|tỷ|tỉ|[kmb])(?!\p{L}))?`;
+const amount=String.raw`[-+−]?\p{Nd}+(?:[.,]\p{Nd}+)*(?:[ \t‐‑–-]*(?:thousand|million|billion|nghìn|ngàn|triệu|tỷ|tỉ|[kmb])(?!\p{L}))?`;
 const moneyPattern=new RegExp(String.raw`[-+−]?${currency}[ \t]*${amount}|${amount}[ \t]*(?:\p{Sc}|(?:USD|EUR|VND|đồng|đ)(?!\p{L}))`,"giu");
-const quantityPattern=/[-+−]?\p{Nd}+(?:[.,]\p{Nd}+)*(?:[ \t]*[%‰]|[ \t‑–-]*(?:seconds?|minutes?|hours?|days?|weeks?|months?|years?|giây|phút|giờ|ngày|tuần|tháng|năm)(?!\p{L}))?/giu;
+const quantityPattern=/[-+−]?\p{Nd}+(?:[.,]\p{Nd}+)*(?:[ \t]*[%‰]|[ \t‐‑–-]*(?:seconds?|minutes?|hours?|days?|weeks?|months?|years?|giây|phút|giờ|ngày|tuần|tháng|năm)(?!\p{L}))?/giu;
 
 const figurePattern=new RegExp(moneyPattern.source+"|"+quantityPattern.source,"giu");
-const normalizeFigure=n=>n.toLowerCase().replace(/[ \t]/gu,"").replace("−","-");
+const normalizeFigure=n=>n.toLowerCase().replace(/[ \t]/gu,"").replace("−","-")
+  .replace(/(\p{Nd})[‐‑–-]?(second|minute|hour|day|week|month|year)s?$/u,"$1$2");
 
 function figures(text) {
   let next=1;

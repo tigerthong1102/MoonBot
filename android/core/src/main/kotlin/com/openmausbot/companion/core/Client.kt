@@ -835,22 +835,60 @@ class CompanionClient(
     }
 
     @Serializable
+    data class PlanWindow(val hours: Int, val limit: Long, val remaining: Long, val nextAt: Long? = null) {
+        init {
+            require(hours > 0 && limit > 0 && remaining in 0L..limit && (nextAt == null || nextAt > 0))
+        }
+    }
+
+    @Serializable
     data class PlanUsage(
         val period: String, val name: String, val end: Long, val allowance: Long,
         val used: Long, val pending: Long, val remaining: Long, val active: Boolean, val models: List<String>,
+        val spendable: Long? = null,
+        val windows: List<PlanWindow> = emptyList(),
+        val noticeAt: Int? = null,
     ) {
+        val availableNow: Long get() = if (active) spendable ?: remaining else 0L
         init {
-            require(period.isNotEmpty() && name.isNotBlank() && end > 0 && models.isNotEmpty() && models.none { it.isBlank() })
+            require(period.isNotEmpty() && name.isNotBlank() && end > 0 && (!active || models.isNotEmpty()) && models.none { it.isBlank() })
             require(allowance > 0 && used >= 0 && pending >= 0)
+            require(spendable == null || spendable in 0L..remaining)
+            require(windows.distinctBy { it.hours }.size == windows.size)
+            require(windows.all { it.remaining >= availableNow && (it.nextAt == null || it.nextAt < end) })
             require(remaining == ((allowance - used).coerceAtLeast(0) - pending).coerceAtLeast(0))
         }
+    }
+
+    @Serializable
+    data class PlanTurn(
+        val account: String, val task: String, val steps: Int, val done: Boolean, val reply: String,
+        val commercial: PlanUsage, val continuation: String? = null,
+    )
+
+    suspend fun planChat(account: String, plan: PlanUsage, model: String, text: String, prior: PlanTurn?): PlanTurn {
+        val step = prior?.steps ?: 0
+        require(account.isNotBlank() && plan.active && plan.availableNow > 0 && model in plan.models)
+        require(step in 0..29 && text.isNotBlank() && text.toByteArray().size <= 6000)
+        require(prior == null || prior.account == account && prior.commercial.period == plan.period && !prior.done)
+        val task = prior?.task ?: java.util.UUID.randomUUID().toString()
+        val request = makeRequest("POST", "/api/commercial-work", body = buildJsonObject {
+            put("account", account); put("period", plan.period); put("operation", "step"); put("kind", "chat")
+            put("task", task); put("step", step); put("model", model); put("text", text); put("budget", 50000)
+            prior?.continuation?.let { put("continuation", it) }
+        })
+        val result: PlanTurn = send(request, twinRequestClient(300).newBuilder().retryOnConnectionFailure(false).build())
+        require(result.account == account && result.task == task && result.steps == step + 1)
+        require(result.commercial.period == plan.period && result.reply.isNotBlank())
+        require(result.done || !result.continuation.isNullOrBlank())
+        return result
     }
 
     @Serializable
     data class PlanReply(val account: String, val id: String, val reply: String, val commercial: PlanUsage)
 
     suspend fun planReply(account: String, plan: PlanUsage, model: String, text: String, id: String): PlanReply {
-        require(account.isNotBlank() && plan.active && plan.remaining > 0 && model in plan.models)
+        require(account.isNotBlank() && plan.active && plan.availableNow > 0 && model in plan.models)
         require(text.isNotBlank() && text.toByteArray().size <= 12000)
         val result: PlanReply = send(makeRequest("POST", "/api/commercial-draft", body = jsonBody(
             "account" to account, "id" to id, "period" to plan.period, "model" to model, "text" to text,
@@ -924,11 +962,11 @@ class CompanionClient(
     }
 
     suspend fun mobileSecurityURL(): String = send<MobileIssuer>(
-        mobileRequest("/mobile/device/issuer", jsonBody()), mobileLoginClient(), MobileAuthStep.VERIFY_CODE,
+        mobileRequest("/mobile/device/issuer", jsonBody("client" to "companion")), mobileLoginClient(), MobileAuthStep.VERIFY_CODE,
     ).accountURL()
 
     suspend fun startMobileDevice(email: String): MobileDevice = send<MobileDevice>(
-        mobileRequest("/mobile/device/start", jsonBody("email" to email)), mobileLoginClient(), MobileAuthStep.VERIFY_CODE,
+        mobileRequest("/mobile/device/start", jsonBody("client" to "companion", "email" to email)), mobileLoginClient(), MobileAuthStep.VERIFY_CODE,
     ).also { it.browserURL() }
 
     suspend fun pollMobileDevice(device: MobileDevice, email: String, allowDrafts: Boolean): MobileLogin? {

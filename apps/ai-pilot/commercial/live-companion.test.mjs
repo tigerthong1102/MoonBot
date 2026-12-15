@@ -1,0 +1,183 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { once } from "node:events";
+import { createServer } from "node:http";
+import test from "node:test";
+import { companionServer, companionSettings } from "./live-companion.mjs";
+import { listenLive } from "./live-listeners.mjs";
+import { consumption } from "./consumption.mjs";
+import { inferenceFixture } from "./inference-fixture.mjs";
+
+const origin = "https://billing.example.test";
+const accounts = "https://accounts.example.test";
+const mobileOrigin = "https://mobile.example.test";
+const address = server => "http://127.0.0.1:" + server.address().port;
+
+test("native service is opt-in, separately pinned and cannot share the web or identity origin", () => {
+  assert.equal(companionSettings({ origin, accounts }, {}, 8719), undefined);
+  const settings = (url, pin, port) => companionSettings({ origin, accounts, mobileOrigin: url },
+    { STARTUPBOT_LIVE_MOBILE_ORIGIN: pin, AI_LIVE_MOBILE_PORT: port }, 8719);
+  assert.deepEqual(settings(mobileOrigin, mobileOrigin), { accountOrigin: accounts, mobileOrigin, port: 8720 });
+  for (const url of [origin, accounts, "http://m.example.test", mobileOrigin + "/api", mobileOrigin + ":8443"])
+    assert.throws(() => settings(url, url), /live_mobile_origin/);
+  assert.throws(() => settings(mobileOrigin), /live_mobile_origin/);
+  assert.throws(() => settings(undefined, undefined, "8720"), /live_mobile_origin/);
+  for (const port of ["", "-1", "8719", "65536", "2e3"])
+    assert.throws(() => settings(mobileOrigin, mobileOrigin, port), /live_mobile_port/);
+});
+
+test("a second listener bind failure releases the first", async t => {
+  const busy = createServer();
+  busy.listen(0, "127.0.0.1");
+  await once(busy, "listening");
+  t.after(() => busy.close());
+  const web = createServer(() => {}), native = createServer(() => {});
+  await assert.rejects(listenLive([{ server: web, port: 0 }, { server: native, port: busy.address().port }]),
+    { code: "EADDRINUSE" });
+  assert.equal(web.listening, false);
+  assert.equal(native.listening, false);
+});
+
+test("disconnected requests still drain before either ledger is released", { timeout: 15000 }, async t => {
+  const waiting = Promise.withResolvers(), disconnected = Promise.withResolvers(), arrived = Promise.withResolvers();
+  let settled = false;
+  const server = createServer(async (_, res) => {
+    res.on("close", disconnected.resolve);
+    arrived.resolve();
+    await waiting.promise;
+    settled = true;
+  });
+  const close = await listenLive([{ server, port: 0 }]);
+  t.after(() => { waiting.resolve(); return close(); });
+  const controller = new AbortController();
+  const response = fetch(address(server), { signal: controller.signal }).catch(error => error.name);
+  await arrived.promise;
+  controller.abort();
+  assert.equal(await response, "AbortError");
+  await disconnected.promise;
+  const stopping = close();
+  assert.equal(stopping, close());
+  let finished = false;
+  stopping.then(() => { finished = true; });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(finished, false);
+  waiting.resolve();
+  await stopping;
+  assert.equal(settled, true);
+});
+
+test("native sign-in, hydration, plan work and logout share the paid account without a wallet", { timeout: 20000 }, async t => {
+  const { s, ai, calls } = inferenceFixture();
+  const commercial = consumption(s, ai, ["a"]);
+  const people = new Map();
+  const http = async (raw, init) => {
+    const url = new URL(raw);
+    assert.equal(url.origin, accounts);
+    const token = new Headers(init.headers).get("authorization")?.slice(7);
+    if (url.pathname.endsWith("/send-verification-otp")) return Response.json({ success: true });
+    if (url.pathname.endsWith("/sign-in/email-otp")) {
+      const { email } = JSON.parse(init.body);
+      const user = { id: email.split("@")[0], email, emailVerified: true };
+      const key = randomUUID();
+      people.set(key, user);
+      return Response.json({ user }, { headers: { "set-auth-token": key } });
+    }
+    if (url.pathname === "/v1/me" && people.has(token)) return Response.json({ user: people.get(token) });
+    if (url.pathname.endsWith("/sign-out")) return Response.json({ success: people.delete(token) });
+    return Response.json({}, { status: 401 });
+  };
+  const phone = await companionServer({ accountOrigin: accounts, mobileOrigin }, commercial, http);
+  const close = await listenLive([{ server: phone.server, port: 0 }]);
+  t.after(async () => { await close(); phone.dispose(); s.db.close(); });
+  const url = address(phone.server);
+  const request = async (path, token, data, status = 200) => {
+    const res = await fetch(url + path, {
+      method: data ? "POST" : "GET",
+      headers: { "content-type": "application/json", "x-startupbot-client": "companion",
+        ...(token ? { authorization: "Bearer " + token } : { origin: mobileOrigin }) },
+      body: data && JSON.stringify(data),
+    });
+    assert.equal(res.status, status, path);
+    assert.equal(res.headers.has("set-cookie") && path === "/mobile/login", false);
+    return res.json();
+  };
+  const login = async email => {
+    const payload = { client: "companion", email };
+    assert.equal((await request("/mobile/code", null, payload)).desktopHandoff, false);
+    const result = await request("/mobile/login", null, { ...payload, otp: "12345678", desktopDrafts: "deny" });
+    assert.equal(result.environment.environmentId, "startupbot-mobile:" + mobileOrigin);
+    return result.token;
+  };
+  const token = await login("a@example.test");
+  for (const path of ["/wallet", "/plans", "/admin", "/mobile", "/checkout"])
+    await request(path, token, undefined, 404);
+  for (const path of ["/checkout", "/webhooks/paddle", "/mobile/send", "/v1/chat/completions"])
+    await request(path, token, {}, 404);
+  await request("/mobile/login", null, { client: "desktop-account" }, 400);
+  const stream = await fetch(url + "/api/events?mobileStream=1", { headers: { authorization: "Bearer " + token } });
+  assert.match(new TextDecoder().decode((await stream.body.getReader().read()).value), /"hello"/);
+  assert.deepEqual(await request("/api/bots?messages=50", token), { bots: [], groups: [] });
+  assert.deepEqual(await request("/api/instances", token), { instances: [] });
+  const { account } = await request("/api/mobile-history", token);
+  const usage = await request("/api/account-usage", token);
+  assert.equal(account, "a");
+  assert.deepEqual(usage, { account, unit: "microUSD", available: 0, expires: null,
+    byokTodayUTC: { settled: 0, pending: 0 }, byokPendingBeforeTodayUTC: 0, commercial: JSON.parse(JSON.stringify(commercial.usage(account))) });
+  const { models, period } = usage.commercial;
+  const body = { account, id: randomUUID(), text: "Write a reply", model: models[0], period };
+  const reply = await request("/api/commercial-draft", token, body);
+  assert.ok(reply.commercial.used > 0);
+  assert.equal(reply.commercial.used, s.active(account).spent);
+  assert.equal(calls.length, 1);
+  const second = await login("b@example.test");
+  assert.equal(Object.hasOwn(await request("/api/account-usage", second), "commercial"), false);
+  await request("/api/auth/logout", token, {});
+  await request("/api/account-usage", token, undefined, 401);
+  await close();
+});
+
+test("commercial companion exchanges browser approval only through the configured issuer", async t => {
+  const email = "phone@example.test", code = "ABCDEF1234", secret = "a".repeat(64);
+  const user = { id: "phone", email, emailVerified: true };
+  const signed = randomUUID(), retries = [];
+  const http = async (raw, init) => {
+    const url = new URL(raw);
+    assert.equal(url.origin, accounts);
+    if (url.pathname === "/v1/device/start") {
+      assert.deepEqual(JSON.parse(init.body), { email });
+      return Response.json({ code, secret });
+    }
+    if (url.pathname === "/v1/device/poll") {
+      assert.deepEqual(JSON.parse(init.body), { code, secret });
+      retries.push(new Headers(init.headers).get("idempotency-key"));
+      if (retries.length === 1) return Response.json({ pending: true }, { status: 202 });
+      return Response.json({ user }, { headers: { "set-auth-token": signed } });
+    }
+    assert.equal(url.pathname, "/v1/me");
+    assert.equal(new Headers(init.headers).get("authorization"), "Bearer " + signed);
+    return Response.json({ user });
+  };
+  const { s, ai } = inferenceFixture();
+  const phone = await companionServer({ accountOrigin: accounts, mobileOrigin }, consumption(s, ai, ["phone"]), http);
+  const close = await listenLive([{ server: phone.server, port: 0 }]);
+  t.after(async () => { await close(); phone.dispose(); s.db.close(); });
+  const device = async (action, payload, status = 200) => {
+    const res = await fetch(address(phone.server) + "/mobile/device/" + action, {
+      method: "POST", headers: { "content-type": "application/json", origin: mobileOrigin, "x-startupbot-client": "companion" },
+      body: JSON.stringify({ client: "companion", ...payload }),
+    });
+    assert.equal(res.status, status, action);
+    assert.equal(res.headers.has("set-cookie"), false);
+    assert.equal(res.headers.has("set-auth-token"), false);
+    return res.json();
+  };
+  await device("start", { email, client: "desktop-account" }, 400);
+  await device("approve", { code }, 404);
+  assert.deepEqual(await device("issuer", {}), { issuer: accounts });
+  assert.deepEqual(await device("start", { email }), { issuer: accounts, code, secret, desktopHandoff: false });
+  assert.deepEqual(await device("poll", { email, code, secret }, 202), { pending: true });
+  const result = await device("poll", { email, code, secret });
+  assert.ok(result.token && result.token !== signed);
+  assert.equal(result.environment.environmentId, "startupbot-mobile:" + mobileOrigin);
+  assert.ok(retries[0] && retries[0] === retries[1]);
+});

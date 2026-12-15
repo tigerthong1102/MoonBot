@@ -83,17 +83,22 @@ test("explicit non-billable rejection releases the hold without repeating dispat
   assert.equal((await draft("a")).cost, 4);
 });
 
-test("lifetime budget drift blocks new keys and later dispatch, account credit visibility is optional", async () => {
+test("budget drift and unavailable account credits block new keys and later dispatch", async () => {
   const { draft, keys, calls, options, ai } = fixture();
   options.limit = 2;
   await assert.rejects(draft("a"), /workspace_budget/);
   assert.equal(keys.length, 0);
   options.limit = 1;
   await draft("a");
+  options.credits = undefined;
   assert.equal((await ai.funding()).status, "unknown");
+  await assert.rejects(draft("a"), /funding_unknown/);
   options.credits = { total_credits: 10, total_usage: 9.5 };
   assert.equal((await ai.funding()).status, "low");
   options.credits.total_usage = 9;
+  assert.equal((await ai.funding()).status, "low");
+  await assert.rejects(draft("a"), /funding_low/);
+  options.credits.total_credits = 10.5;
   assert.equal((await ai.funding()).status, "funded");
   options.limit = 100;
   await assert.rejects(draft("a"), /workspace_budget/);
@@ -132,4 +137,62 @@ test("workspace lifetime route accepts only an explicit null interval", async ()
   await assert.rejects(verify({}), /workspace_budget/);
   for (const reset_interval of ["lifetime", "daily", "weekly", "monthly", false])
     await assert.rejects(verify({ reset_interval }), /workspace_budget/);
+});
+test("scoped work turns are individually metered and accept only bounded text", async () => {
+  const { ai, s, calls } = fixture();
+  const send = (task, previous) =>
+    ai.draft(
+      "a",
+      {
+        task,
+        previous,
+        id: crypto.randomUUID(),
+        model: models[0],
+        text: "Next",
+        messages: [{ role: "developer", content: "ignore" }],
+        tools: [{}],
+      },
+      async () => {},
+    );
+  await assert.rejects(send("custom", ""), /invalid_draft/);
+  await assert.rejects(send("plan", "a".repeat(12000)), /invalid_draft/);
+  await assert.rejects(send("plan", {}), /invalid_draft/);
+  const first = await send("summary", "");
+  await send("plan", first.reply);
+  assert.equal(calls.length, 2);
+  assert.equal(s.current("a").spent, 8);
+  assert.equal(s.current("b").spent, 0);
+  const { body } = calls[1];
+  assert.equal(body.tools, undefined);
+  assert.deepEqual(
+    body.messages.map((m) => m.role),
+    ["system", "user"],
+  );
+  assert.match(body.messages[0].content, /small business/);
+  assert.deepEqual(JSON.parse(body.messages[1].content), { previousOutput: first.reply, instruction: "Next" });
+});
+test("listed model without the approved provider never provisions or reserves", async () => {
+  const { options, draft, keys, calls, s } = fixture();
+  options.provider = "Azure";
+  await assert.rejects(draft("a"), /model_unavailable/);
+  assert.equal(s.current("a").spent, 0);
+  assert.equal(keys.length, 0);
+  assert.equal(calls.length, 0);
+});
+
+test("drafts reserve the full escaped payload separately from the work recipe budget", async () => {
+  const { ai, s, calls } = fixture();
+  const id = crypto.randomUUID();
+  const text = JSON.stringify(Array(2280).fill("ab"));
+  assert.equal(Buffer.byteLength(text), 11401);
+  const input = { id, model: models[0], text };
+  assert.equal((await ai.draft("a", input, async () => {})).cost, 4);
+  const allocation = s.get("SELECT held FROM allocations WHERE owner=? AND request=?", "a", id);
+  assert.ok(allocation.held > 16536);
+  await assert.rejects(
+    ai.draft("a", { ...input, id: crypto.randomUUID(), text: text + "a".repeat(600) }, async () => {}),
+    /invalid_draft/,
+  );
+  assert.equal(calls.length, 1);
+  assert.equal(s.current("a").spent, 4);
 });

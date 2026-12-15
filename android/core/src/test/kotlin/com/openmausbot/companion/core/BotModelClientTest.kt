@@ -32,11 +32,41 @@ class BotModelClientTest {
     }
 
     @Test
+    fun planChatRequiresBoundAccountAndTask() = runBlocking {
+        val grant = CompanionClient.PlanUsage("p","Plus",1234,100,30,0,70,true,listOf("small"))
+        val prior = CompanionClient.PlanTurn("alice","t",1,false,"Hi",grant,"sealed")
+        val answer = """{"task":"t","account":"alice","steps":2,"done":false,"continuation":"next","reply":"OK","commercial":{"period":"p","name":"Plus","end":1234,"allowance":100,"used":30,"pending":0,"remaining":70,"active":true,"models":["small"]}}"""
+        server.enqueue(json(answer))
+        assertEquals("next",client.planChat("alice",grant,"small","Hello",prior).continuation)
+        val request = server.takeRequest()
+        assertEquals("/api/commercial-work",request.path)
+        val sent = CompanionJson.parseToJsonElement(request.body.readUtf8()).jsonObject
+        assertEquals("1",sent["step"].toString())
+        assertEquals("\"sealed\"",sent["continuation"].toString())
+        server.enqueue(json(answer.replace("alice","bob")))
+        assertFailsWith<Exception> { client.planChat("alice",grant,"small","Hello",prior) }
+        Unit
+    }
+
+    @Test
+    fun planWindowsRespectHoldsAndServerLimits() {
+        val window = CompanionClient.PlanWindow(5, 50, 0, 1200)
+        val plan = CompanionClient.PlanUsage("p", "Plus", 1234, 100, 50, 0, 50, true, listOf("small"), 0, listOf(window))
+        assertEquals(0L, plan.availableNow)
+        assertFailsWith<IllegalArgumentException> { plan.copy(spendable = 1) }
+        assertFailsWith<IllegalArgumentException> { plan.copy(windows = listOf(window, window)) }
+        assertFailsWith<IllegalArgumentException> { plan.copy(end = 1200) }
+        assertFailsWith<IllegalArgumentException> { window.copy(remaining = 51) }
+    }
+
+    @Test
     fun planDraftRequiresMatchingAccount() = runBlocking {
-        val plan = """{"period":"p","name":"Plus","end":1234,"allowance":100,"used":30,"pending":5,"remaining":65,"active":true,"models":["small"]}"""
+        val plan = """{"period":"p","name":"Plus","end":1234,"allowance":100,"used":30,"pending":5,"remaining":65,"spendable":20,"windows":[{"hours":168,"limit":25,"remaining":20,"nextAt":1200,"code":"weekly_limit"}],"active":true,"models":["small"]}"""
         server.enqueue(json("""{"account":"alice","unit":"microUSD","available":0,"expires":null,"byokTodayUTC":{"settled":0,"pending":0},"commercial":$plan}"""))
         val grant = requireNotNull(client.accountUsage("alice").commercial)
         assertEquals(65L, grant.remaining)
+        assertEquals(20L, grant.availableNow)
+        assertEquals(1200L, grant.windows.single().nextAt)
         server.takeRequest()
         val reply = """{"id":"r","account":"alice","reply":"OK","commercial":$plan}"""
         server.enqueue(json(reply))
@@ -44,6 +74,22 @@ class BotModelClientTest {
         assertEquals("/api/commercial-draft", server.takeRequest().path)
         server.enqueue(json(reply.replace("alice", "bob")))
         assertFailsWith<Exception> { client.planReply("alice", grant, "small", "Hello", "r") }
+        Unit
+    }
+
+    @Test
+    fun inactivePlanKeepsItsBalanceWithoutOfferingModels() = runBlocking {
+        val plan = """{"period":"p","name":"Plus","end":1234,"allowance":100,"used":30,"pending":5,"remaining":65,"active":false,"models":[]}"""
+        val body = """{"account":"alice","unit":"microUSD","available":0,"expires":null,"byokTodayUTC":{"settled":0,"pending":0},"commercial":$plan}"""
+        server.enqueue(json(body))
+        val grant = requireNotNull(client.accountUsage("alice").commercial)
+        assertEquals(65L, grant.remaining)
+        assertEquals(false, grant.active)
+        assertEquals(emptyList(), grant.models)
+        assertFailsWith<IllegalArgumentException> { client.planReply("alice", grant, "small", "Hello", "r") }
+        assertEquals(1, server.requestCount)
+        server.enqueue(json(body.replace("false", "true")))
+        assertFailsWith<Exception> { client.accountUsage("alice") }
         Unit
     }
 

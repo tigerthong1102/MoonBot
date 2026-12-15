@@ -1,13 +1,15 @@
 import nextCronRuns from "./daily-cron.cjs";
 import {compactGoal,goalUsage} from "./opc-ken-history.mjs";
 import {outcomeHistory} from "./opc-history.mjs";
-import {roleFor,workKinds} from "./opc-roles.js";
+import {matchesKenTurn,recordOutcome} from "./opc-ken-turn.mjs";
+import {isCompanyDraft,roleFor,workKinds} from "./opc-roles.js";
 import {hostCapacity,planWork,remaining,requireFresh} from "./opc-work.mjs";
 import { reconcileCash } from "./opc-cash.js";
 import { nextDaily } from "./mobile-reminders.mjs";
 import { draft } from "./opc-drafts.mjs";
 import { randomUUID } from "node:crypto";
 import { Fault } from "./ledger.mjs";
+import {isCompanyLanguage} from "./opc-language.mjs";
 
 const fields = {
   name: 100, goal: 300, source: 200, product: 300, audience: 200,
@@ -21,7 +23,7 @@ function invalid() {
 
 function approved(input, now) {
   if (!input || input.version !== 1 || input.approved !== true ||
-      !["vi","en"].includes(input.locale) || !["saas","agency","shop"].includes(input.template) ||
+      !isCompanyLanguage(input.locale) || !["saas","agency","shop"].includes(input.template) ||
       !["new","existing"].includes(input.stage) || typeof input.consent !== "boolean") invalid();
   const profile = {version:1, locale:input.locale, template:input.template, stage:input.stage,
     consent:input.consent, updatedAt:now};
@@ -87,6 +89,8 @@ function prepare(state,kind,now,origin="manual") {
     sourceUpdatedAt:state.profile.updatedAt,output,modelCalls:0,providerCostMicros:0});
 }
 
+export const managedPlan=Symbol("approved Ken plan");
+
 export function companyStore(db, {localOnly = false} = {}) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS opc_companies(
@@ -129,6 +133,9 @@ export function companyStore(db, {localOnly = false} = {}) {
     const row = read.get(owner,id);
     if (!row) throw new Fault(404,"opc_missing");
     const state = JSON.parse(row.state);
+    for (const task of state.tasks) {
+      if (task.kind==="brief" && task.ken===true) task.kind="ken";
+    }
     const view = current => ({id,revision:current,...state,...(localOnly?goalUsage(state):{}),...history.summary(owner,id),...(state.plan ? {workLimit:hostCapacity(),remaining:remaining(state)} : {}),stale:now-state.profile.updatedAt >= 86400000});
     if (action === "read") return view(row.revision);
     if (action === "visit") {
@@ -189,6 +196,15 @@ export function companyStore(db, {localOnly = false} = {}) {
       }
     } else if (action === "plan") {
       state.plan = planWork(state,body,now);
+    } else if (action==="kenOutcome") {
+      requireFresh(state,now);
+      if (localOnly) invalid();
+      recordOutcome(state,body);
+    } else if (action===managedPlan) {
+      requireFresh(state,now);
+      if (localOnly || state.plan || !matchesKenTurn(state,body.result)) invalid();
+      state.tasks.unshift({...body.result,kind:"ken",role:"chief",roleVersion:1,
+        status:body.result.incomplete?"rejected":"review",createdAt:now,sourceUpdatedAt:state.profile.updatedAt});
     } else if (action === "replace") {
       const profile = approved(body.profile,now);
       if (state.profile.cash && body.profile.cash === undefined) invalid();
@@ -240,6 +256,10 @@ export function companyStore(db, {localOnly = false} = {}) {
       else retireObjective(state);
       state.profile.updatedAt = now;
       for (const task of state.tasks) {
+        if (task.ken) {
+          if (task.status === "review") task.sourceUpdatedAt = now;
+          continue;
+        }
         if (task.status !== "review" || !workKinds.includes(task.kind)) continue;
         if (task.local) {
           task.verifiedAt=now;
@@ -286,7 +306,7 @@ export function companyStore(db, {localOnly = false} = {}) {
       task.measurement = {manualMinutes,spentMinutes,corrected,updatedAt:now};
     } else if (action === "accept" || action === "reject") {
       const task = state.tasks.find(item => item.id === body.task);
-      if (!task || !workKinds.includes(task.kind) || task.status !== "review") throw new Fault(409,"opc_changed");
+      if (!task || !isCompanyDraft(task) || task.status !== "review") throw new Fault(409,"opc_changed");
       if (action==="accept" && task.local && body.checkedFacts!==true) invalid();
       const verified=task.verifiedAt ?? task.sourceUpdatedAt;
       if (action === "accept" && (now < verified || now-verified >= 86400000))

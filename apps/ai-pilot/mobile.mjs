@@ -1,9 +1,11 @@
 import { requireDraft } from "./commercial/draft-contract.mjs";
 import { MOBILE_ASSISTANT, MOBILE_TITLE } from "./mobile-identity.mjs";
-import {workAdmission} from "./opc-work.mjs";
+import {workAdmission,requireFresh as requireCompanySource} from "./opc-work.mjs";
 import { opcEntitled } from "./opc-commercial.mjs";
+import {planDelivery} from "./opc-delivery.mjs";
+import {includeKenOffer,kenSource,kenTurn,matchesKenTurn} from "./opc-ken-turn.mjs";
 import {nativeCompany} from "./opc-native.mjs";
-import { companyStore } from "./opc.mjs";
+import { companyStore, managedPlan } from "./opc.mjs";
 import { phoneClock } from "./mobile-clock.mjs";
 import {companySchedules} from "./opc-scheduler.mjs";
 import { boundedRequest } from "./router.mjs";
@@ -15,7 +17,7 @@ import { needsDesktop } from "./mobile-desktop-task.mjs";
 import { sealDraft } from "../../electron/mobile-desktop-envelope.mjs";
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { stripTypeScriptTypes } from "node:module";
+import { createRequire, stripTypeScriptTypes } from "node:module";
 import { createControlPlaneClient, ControlPlaneError } from "../../electron/control-plane-client.mjs";
 import { revokeWalletSessions } from "./accounts.mjs";
 import { inboxSkinCSS } from "../../cloudflare/control-plane/inbox/skin-css.mjs";
@@ -35,6 +37,8 @@ import { catalog, digest, Fault } from "./ledger.mjs";
 const uuid = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
 const inboxPublic = "../../cloudflare/control-plane/inbox/public/";
 const assets = new Map([
+  ["/mobile/mobile-work.js", ["./mobile-work.js","application/javascript"]],
+  ["/mobile/sheet-worker.js",["./commercial/sheet-worker.js","application/javascript"]],
   ["/mobile/mobile-commercial-ui.js", ["./mobile-commercial-ui.js", "application/javascript"]],
   ["/mobile/mobile-account-deletion-ui.js", ["./mobile-account-deletion-ui.js", "application/javascript"]],
   ["/mobile/inbox.css", [inboxPublic + "inbox.css", "text/css"]],
@@ -61,7 +65,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
   const canEdit = settings.mobileReminderEditing === true;
   const origin = new URL(settings.mobileOrigin);
   if (origin.origin !== settings.mobileOrigin || origin.protocol !== "https:") throw new Error("Invalid mobile HTTPS origin");
-  const skin = inboxSkinCSS(readFileSync(new URL("../../src/styles.css", import.meta.url), "utf8"));
+  const skin = !settings.commercialOnly && inboxSkinCSS(readFileSync(new URL("../../src/styles.css", import.meta.url), "utf8"));
   const accounts = createControlPlaneClient({ baseURL: settings.accountOrigin, fetchImpl: http });
   function accountIssuer() {
     const issuer = accounts.origin;
@@ -70,7 +74,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
     return issuer;
   }
   const db = ledger.db;
-  const clipboard = stripTypeScriptTypes(readFileSync(new URL("../../src/lib/clipboard-write.ts", import.meta.url), "utf8"));
+  const clipboard = !settings.commercialOnly && stripTypeScriptTypes(readFileSync(new URL("../../src/lib/clipboard-write.ts", import.meta.url), "utf8"));
   const sessions = mobileSessions(db);
   function issueSession(res,owner,...args) {
     return ledger.tx(()=>{
@@ -81,17 +85,20 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
   const company = companyStore(db);
   const admitWork = workAdmission();
   const canUseCompany = (owner,current) => {
+    if (settings.commercial?.usage?.(owner)?.active) return true;
     if (settings.opcSandboxCatalogVersion && settings.opcSandboxCatalogVersion !== (current ?? catalog(settings.catalog)).version)
       return opcEntitled(db,owner,{opcOwners:settings.opcOwners});
     return opcEntitled(db,owner,settings);
   };
+  const canReviewCompany = owner => settings.commercial?.usage?.(owner)?.canRestore === true &&
+    !!db.prepare("SELECT 1 FROM opc_companies WHERE owner=? LIMIT 1").get(owner);
   const schedules=companySchedules(ledger,company,scheduleIssuer,canUseCompany,routines.generation);
   function revokeSchedules(owner,scope) {
     routines.revokeOwner(owner,scope);
     schedules.revoke(owner,scope);
   }
   const deletion=accountDeletion(ledger,accounts);
-  const textSkills = mobileTextSkills();
+  const textSkills = settings.commercialOnly ? new Map() : mobileTextSkills();
   db.exec(`
     BEGIN IMMEDIATE;
     CREATE TABLE IF NOT EXISTS mobile_history_generations(owner TEXT PRIMARY KEY,generation INTEGER NOT NULL);
@@ -137,6 +144,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
   db.prepare("INSERT OR IGNORE INTO mobile_identity_authority VALUES (1,?)").run(accounts.origin);
   if (db.prepare("SELECT origin FROM mobile_identity_authority WHERE singleton=1").get().origin !== accounts.origin)
     throw new Error("Mobile account issuer differs from the existing database");
+  const deliveries=planDelivery(db,company);
   const handoff = mobileHandoff(db,accounts);
   const personalAI = mobileOpenRouter(ledger, settings, http);
   const reconciliation = personalReconciliation(db,settings,http);
@@ -255,6 +263,11 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       res.writeHead(303, { location: accountIssuer() + "/account" });
       return res.end();
     }
+    if (method === "GET" && path === "/mobile/sheet-reader.js") {
+      const bytes=readFileSync(createRequire(import.meta.url).resolve("xlsx/dist/xlsx.full.min.js"));
+      res.writeHead(200, { "content-type": "application/javascript; charset=utf-8" });
+      return res.end(bytes);
+    }
     if (method === "GET" && path === "/mobile/clipboard-write.js") {
       res.writeHead(200, { "content-type": "application/javascript; charset=utf-8" });
       return res.end(clipboard);
@@ -286,7 +299,8 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
     const personal = method === "POST" && /^\/api\/bots\/([\da-fA-F-]{36})\/personal-(quote|messages)$/.exec(path);
     const scopedSend = method === "POST" && /^\/api\/bots\/([\da-fA-F-]{36})\/scoped-messages$/.exec(path);
     if (scopedSend) path = path.replace(/scoped-messages$/, "messages");
-    const commercialDraft = path==="/api/commercial-draft" || path==="/mobile/commercial-draft";
+    const commercialWork = path==="/api/commercial-work" || path==="/mobile/commercial-work";
+    const commercialDraft = commercialWork || path==="/api/commercial-draft" || path==="/mobile/commercial-draft";
     const hasBody = method === "PATCH" || (method === "POST" && (commercialDraft || path === "/api/opc" || preflight || deletionRoute || personal || aiRoutineRoute || nativeReminderEdit || !companion || path === "/api/mobile-history/erase" || /\/(messages|tasks|respond|interrupt)$/.test(path)));
     let body = (hasBody || personalApp) ? await readObject(req) : {};
     const scope = (personal || scopedSend) ? {account:body?.account,historyGeneration:body?.historyGeneration,
@@ -394,6 +408,15 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       if (initialGeneration !== historyGeneration(session.owner)) throw new Fault(409, "history_changed");
       if (user.id !== session.owner) throw new Fault(401, "signed_out");
       owner = user.id;
+      if (settings.commercialOnly && method === "GET") {
+        // This endpoint has no paired computers, wallet, or personal providers.
+        if (path === "/api/bots") return json(200, { bots: [], groups: [] });
+        if (path === "/api/instances") return json(200, { instances: [] });
+        if (path === "/api/account-usage") return json(200, {
+          account: owner, unit: "microUSD", commercial: settings.commercial.usage(owner),
+          available: 0, expires: null, byokTodayUTC: { settled: 0, pending: 0 }, byokPendingBeforeTodayUTC: 0,
+        });
+      }
       if (commercialDraft) {
         if (!settings.commercial || method!=="POST") throw new Fault(404,"not_found");
         if (body.account!==owner) throw new Fault(409,"account_changed");
@@ -403,10 +426,10 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
           ledger.requireOpen(owner);
           if (initialGeneration!==historyGeneration(owner)) throw new Fault(409,"history_changed");
         };
-        // Only the browser wraps a draft in the current history generation.
-        const { historyGeneration: generation, ...draft } = body;
-        if (!companion && generation !== undefined && generation !== initialGeneration)
-          throw new Fault(409, "history_changed");
+        // A browser that has never synchronized can only speak for the initial history.
+        const { historyGeneration: generation = 0, ...draft } = body;
+        if (!companion && generation !== initialGeneration) throw new Fault(409, "history_changed");
+        if (commercialWork) return json(200,await settings.commercial.work(owner,body,authorize));
         requireDraft(companion ? body : draft, true);
         return json(200,await settings.commercial.draft(owner,draft,authorize));
       }
@@ -520,10 +543,55 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
     }
     if (method === "POST" && path === "/api/opc") {
       if (body.account !== owner) throw new Fault(409,"account_changed");
+      const ken=settings.commercial?.ken;
+      if (body.action==="kenPlan" || body.action==="kenAsk" || body.action==="kenAdapt") {
+        const turn=kenTurn(body);
+        if (!ken) throw new Fault(403,"opc_disabled");
+        const {id,revision}=body;
+        const source=task=>withSession(()=>{
+          ledger.requireOpen(owner);
+          const record=company(owner,{action:"read",id});
+          const waiting=deliveries.pending(owner,id);
+          if ((waiting && waiting.task!==task) || record.revision!==revision || record.plan || !matchesKenTurn(record,turn) ||
+              initialGeneration!==historyGeneration(owner)) throw new Fault(409,"opc_changed");
+          requireCompanySource(record,Date.now());
+          return kenSource(record,turn);
+        });
+        if (typeof id!=="string") throw new Fault(409,"opc_changed");
+        const result=await ken.plan(owner,body,verifyIssuer,source,(profile,answer)=>withSession(()=>{
+          ledger.requireOpen(owner);
+          if (initialGeneration!==historyGeneration(owner)) throw new Fault(409,"history_changed");
+          deliveries.stage(session,id,profile,answer);
+        }),turn);
+        return json(200,withSession(()=>{
+          ledger.requireOpen(owner);
+          if (initialGeneration!==historyGeneration(owner)) throw new Fault(409,"opc_changed");
+          company(owner,{action:managedPlan,id,revision,result});
+          deliveries.delivered(owner,id,result.id);
+          const view=nativeCompany(company,owner,{action:"read",id});
+          includeKenOffer(view,view,ken,owner);
+          return view;
+        }));
+      }
       return json(200,withSession(()=>{
         ledger.requireOpen(owner);
-        if (!canUseCompany(owner)) throw new Fault(403,"opc_disabled");
-        return nativeCompany(company,owner,body);
+        const reviewOnly=!canUseCompany(owner);
+        if (reviewOnly && (!canReviewCompany(owner) ||
+            !["list","read","visit","accept","reject","pause","resume"].includes(body.action)))
+          throw new Fault(403,"opc_disabled");
+        const read={action:"read",id:body.id};
+        if (ken && body.action==="visit") deliveries.restore(session,company(owner,read),ken);
+        // A visit can run a scheduled brief. Recovery must only read existing work.
+        let view=nativeCompany(company,owner,reviewOnly && body.action==="visit" ? read : body);
+        if (ken && view.tasks && !view.stale && !view.revoked && !view.paused) {
+          const record=company(owner,{action:"read",id:view.id});
+          if (body.action==="resume" && deliveries.restore(session,record,ken))
+            view=nativeCompany(company,owner,read);
+          else if (!reviewOnly && !record.plan && !deliveries.pending(owner,view.id))
+            includeKenOffer(view,record,ken,owner);
+        }
+        if (reviewOnly) return body.action==="list" ? {...view,reviewOnly:true} : {...view,available:[]};
+        return view;
       }));
     }
     if (method === "POST" && path === "/mobile/opc") {
@@ -548,7 +616,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       if (activity.runs.length) result.aiRoutineRuns=activity.runs;
       result.routines.ok=activity.ok;
       result.routineCount=activity.count;
-      if (path==="/api/today" && canUseCompany(owner)) result.opcAccount=owner;
+      if (path==="/api/today" && (canUseCompany(owner) || canReviewCompany(owner))) result.opcAccount=owner;
       return result;
     });
     if (method === "GET" && path === "/api/today")

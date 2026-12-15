@@ -76,9 +76,18 @@ final class ServerPairingTests: XCTestCase {
         let client = CompanionClient(connection: try XCTUnwrap(Connection.parse("https://mobile.example.invalid")), token: nil, session: session)
         let email = "user@example.invalid"
         let secret = String(repeating: "b", count: 64)
+        let trusted = "https://startupbot-accounts.startupbot-pilot-038904.workers.dev"
+        ServerRequestStub.reset { request in
+            XCTAssertEqual(request.url?.path, "/mobile/device/issuer")
+            XCTAssertEqual(ServerRequestStub.body(of: request)?["client"] as? String, "companion")
+            return (200, Data(#"{"issuer":"\#(trusted)"}"#.utf8))
+        }
+        let securityURL = try await client.mobileSecurityURL()
+        XCTAssertEqual(securityURL.absoluteString, trusted + "/account")
         for issuer in ["http://example.com", "https://evil@test.invalid", "https://example.com/login", "https://startupbot-accounts.startupbot-pilot-038904.workers.dev.example.org", "https://startupbot-accounts.startupbot-pilot-038904.workers.dev"] {
             ServerRequestStub.reset { request in
                 XCTAssertEqual(request.url?.path, "/mobile/device/start")
+                XCTAssertEqual(ServerRequestStub.body(of: request)?["client"] as? String, "companion")
                 let data = #"{"issuer":"\#(issuer)","code":"12AB34CD56","secret":"\#(secret)","desktopHandoff":false}"#
                 return (200, Data(data.utf8))
             }

@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, describe, expect, it } from "vitest";
 import { removeTempDir, waitForExit } from "./testing/cleanup.ts";
+import { hostTimeout } from "./testing/host-timeout.ts";
 import { freePortBlock } from "./testing/ports.ts";
 import { openSse } from "./testing/sse.ts";
 import { type PhoneSecretContext } from "./phone-secret.ts";
@@ -675,7 +676,7 @@ describe("harness HTTP API", () => {
       await removeTempDir(isolatedHome);
     }
     expectStoppedTestServerCleanly(isolatedChild, isolatedStderr);
-  }, 45_000);
+  }, hostTimeout(45_000));
 
   it("reports a failed routine once, not twice", async () => {
     // A routine reports through onDispatchError too, so this pins the count, not merely the presence.

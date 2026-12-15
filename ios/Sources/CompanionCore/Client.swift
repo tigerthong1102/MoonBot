@@ -701,12 +701,12 @@ public struct CompanionClient: Sendable {
     }
 
     public func mobileSecurityURL() async throws -> URL {
-        let request = try mobileRequest("/mobile/device/issuer", body: [:])
+        let request = try mobileRequest("/mobile/device/issuer", body: ["client": "companion"])
         return try await send(request, as: MobileIssuer.self, mobileAuth: .verifyCode).accountURL()
     }
 
     public func startMobileDevice(email: String) async throws -> MobileDevice {
-        let request = try mobileRequest("/mobile/device/start", body: ["email": email])
+        let request = try mobileRequest("/mobile/device/start", body: ["client": "companion", "email": email])
         let device = try await send(request, as: MobileDevice.self, mobileAuth: .verifyCode)
         _ = try device.browserURL()
         return device
@@ -743,7 +743,32 @@ public struct CompanionClient: Sendable {
     }
 
     public func company(account: String, action: CompanyAction) async throws -> CompanyRecord {
-        try await send(makeRequest("POST", "/api/opc", body: action.body(account: account)), as: CompanyRecord.self)
+        var request = try makeRequest("POST", "/api/opc", body: action.body(account: account))
+        if case .kenPlan = action { request.timeoutInterval = 180 }
+        let result = try await send(request, as: CompanyRecord.self)
+        if case let .kenOutcome(source, id, text) = action {
+            guard result.id == source.id, result.revision > source.revision,
+                  let draft = result.tasks.first(where: { $0.ken == true }), draft.id == id,
+                  draft.status == "accepted", draft.outcome == text.trimmingCharacters(in: .whitespacesAndNewlines)
+            else { throw URLError(.cannotParseResponse) }
+        }
+        if case let .kenPlan(source, model, question, contextFrom, includeOutcome) = action {
+            let previous = source.tasks.filter { $0.ken == true }.map(\.id)
+            let turns = result.tasks.filter { $0.ken == true }
+            guard result.id == source.id, result.revision > source.revision,
+                  let task = turns.first, task.kind == "ken", !task.id.isEmpty,
+                  turns.dropFirst().map(\.id) == previous, !source.tasks.contains(where: { $0.id == task.id }),
+                  task.after == previous.first, task.contextFrom == contextFrom,
+                  task.outcomeFrom == (includeOutcome ? previous.first : nil),
+                  !includeOutcome || turns.dropFirst().first?.outcome == source.tasks.first(where: { $0.ken == true })?.outcome,
+                  task.question == question?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  task.model == model, task.modelCalls == 1,
+                  task.status == (task.incomplete == true ? "rejected" : "review"),
+                  let cost = task.providerCostMicros, cost >= 0,
+                  !task.output.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            else { throw URLError(.cannotParseResponse) }
+        }
+        return result
     }
 
     public struct TodayActivity: Decodable, Sendable {
@@ -839,12 +864,50 @@ public struct CompanionClient: Sendable {
         public let models: [String]
         public let end, allowance, used, pending, remaining: Int64
         public let active: Bool
+        public let windows: [PlanWindow]?
+        public let spendable: Int64?
+        public var noticeAt: Int? = nil
+        public var availableNow: Int64 { active ? (spendable ?? remaining) : 0 }
+
+        public func selectedModel(_ choice: String) -> String {
+            active && models.contains(choice) ? choice : ""
+        }
 
         var valid: Bool {
-            !period.isEmpty && !name.isEmpty && !models.isEmpty && models.allSatisfy { !$0.isEmpty }
+            PlanWindow.valid(windows ?? [], available: availableNow, end: end)
+                && (spendable.map { $0 >= 0 && $0 <= remaining } ?? true)
+                && !period.isEmpty && !name.isEmpty && (!active || !models.isEmpty) && models.allSatisfy { !$0.isEmpty }
                 && end > 0 && allowance > 0 && used >= 0 && pending >= 0
                 && remaining == max(0, max(0, allowance - used) - pending)
         }
+    }
+
+    public struct PlanTurn: Decodable, Sendable {
+        let account, task: String
+        let steps: Int
+        let continuation: String?
+        public let done: Bool
+        public let reply: String
+        public let commercial: PlanUsage
+    }
+
+    public func planChat(account: String, plan: PlanUsage, model: String, text: String, prior: PlanTurn?) async throws -> PlanTurn {
+        let step = prior?.steps ?? 0
+        guard plan.active, plan.availableNow > 0, plan.models.contains(model), !account.isEmpty,
+              !text.isEmpty, text.utf8.count <= 6000, step < 30,
+              prior == nil || (prior?.account == account && prior?.commercial.period == plan.period && prior?.done == false)
+        else { throw URLError(.badURL) }
+        let task = prior?.task ?? UUID().uuidString.lowercased()
+        var body: [String: Any] = ["account": account, "period": plan.period, "operation": "step", "kind": "chat",
+                                  "budget": 50000, "step": step, "task": task, "text": text, "model": model]
+        body["continuation"] = prior?.continuation
+        var request = try makeRequest("POST", "/api/commercial-work", body: body)
+        request.timeoutInterval = 300
+        let turn = try await send(request, as: PlanTurn.self)
+        guard turn.account == account, turn.task == task, turn.steps == step + 1,
+              turn.done || turn.continuation?.isEmpty == false, turn.commercial.valid,
+              turn.commercial.period == plan.period, !turn.reply.isEmpty else { throw URLError(.cannotParseResponse) }
+        return turn
     }
 
     public struct PlanReply: Decodable, Sendable {
@@ -854,7 +917,7 @@ public struct CompanionClient: Sendable {
     }
 
     public func planReply(account: String, plan: PlanUsage, model: String, text: String, id: String) async throws -> PlanReply {
-        guard plan.active, plan.remaining > 0, plan.models.contains(model), !account.isEmpty,
+        guard plan.active, plan.availableNow > 0, plan.models.contains(model), !account.isEmpty,
               !text.isEmpty, text.utf8.count <= 12000 else { throw URLError(.badURL) }
         let body = ["account": account, "id": id, "period": plan.period, "model": model, "text": text]
         var request = try makeRequest("POST", "/api/commercial-draft", body: body)

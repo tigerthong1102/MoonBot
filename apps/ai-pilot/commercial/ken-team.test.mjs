@@ -67,6 +67,11 @@ test("Ken delegates work, routes each assignment and audits the handoffs before 
   assert.match(calls[1].body.messages[0].content, /only verified brief facts/);
   assert.match(calls.at(-2).body.messages[0].content, /unsupported by the original brief/);
   assert.match(final[0].content,/Team formation is complete/);
+  const audit = calls.at(-2).body.messages[0].content;
+  assert.match(audit, /data exposure, permissions, local law, customer harm, cash and delivery/);
+  assert.match(audit, /baseline and assumptions/);
+  assert.match(final[0].content, /material dissent with evidence or hold/);
+  assert.match(final[0].content, /prior commitments/);
   assert.match(final[0].content, /incremental contribution against doing nothing/);
   assert.match(final[0].content, /verified cash/);
   assert.deepEqual(JSON.parse(final.at(-1).content).handoffs.map(row => row.model),["vendor/large","vendor/basic","vendor/large"]);

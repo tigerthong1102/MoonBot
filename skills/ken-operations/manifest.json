@@ -1,0 +1,9 @@
+{
+  "id": "ken-operations",
+  "name": "Ken · Daily operations",
+  "version": "1.0.0",
+  "description": "Run a private operating review, reconcile outcomes, surface exceptions and follow up on prior decisions.",
+  "defaultEnabled": true,
+  "triggerTerms": ["$ken-operations", "ken daily operations", "ken điều hành hằng ngày", "ken điều hành hàng ngày", "ken quản trị công ty", "ken vận hành công ty"],
+  "requiredCapabilities": []
+}

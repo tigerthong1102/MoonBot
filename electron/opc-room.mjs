@@ -145,7 +145,7 @@ export async function continueAdvice(job,ask,review,profile) {
   if (outcome?.metric==="leads") fields.push("reach");
   const found=job.found?.length?job.found:undefined;
   const response=await ask("ken",guidance+recall,{goal:job.goal,product,audience,location,found,earlierQuestions,previous,question,outcome},
-    outcome?["answer","status"]:["answer"],last?.call??job.calls[job.direct?0:1].id,
+    outcome?["answer","status"]:["answer"],last?.call??job.calls[job.direct?0:1]?.id,
     outcome?{status:{enum:["advice","summary",...fields]}}:undefined);
   if (outcome && response.status!=="advice") {
     const unknown=vi?"Chưa ghi nhận số người đã tiếp cận.":"Reach not recorded.";

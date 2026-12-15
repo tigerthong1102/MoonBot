@@ -13,12 +13,19 @@ function catalogScores(row) {
   return scores;
 }
 
+function handoffEffort(reasoning) {
+  const supported = reasoning?.supported_efforts;
+  const normal = reasoning?.default_effort;
+  if (normal === "medium" && reasoning.default_enabled !== false && Array.isArray(supported) && supported.includes("low")) return "low";
+}
+
 export function kenCapabilities(row) {
   const params = new Set(Array.isArray(row.supported_parameters) ? row.supported_parameters : []);
   const maximum = row.top_provider?.max_completion_tokens;
   const outputs = row.architecture?.output_modalities;
   return {
     scores: catalogScores(row),
+    handoffEffort: params.has("reasoning") ? handoffEffort(row.reasoning) : undefined,
     textOnly: outputs == null || (Array.isArray(outputs) && outputs.length === 1 && outputs[0] === "text"),
     maxOutput: Number.isSafeInteger(maximum) && maximum > 0 ? maximum : 768,
     reasoning: params.has("reasoning") || params.has("reasoning_effort"),

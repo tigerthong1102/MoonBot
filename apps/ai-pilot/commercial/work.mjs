@@ -280,6 +280,7 @@ export function workEngine(s, master, generate, readCapacity) {
         },
         {
           stage: adaptive ? (_id, _reply, ok) => { complete = ok; } : hooks?.stage,
+          kenHandoff: adaptive && (role === "specialist" || role === "audit"),
           kenOutput: route?.output ?? hooks?.kenOutput,
           reserve(amount) {
             validate(amount);

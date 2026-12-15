@@ -141,6 +141,7 @@ export async function liveRoute(api, item, policy, requestFor) {
         context: Math.min(item.context, e.context_length),
         maxPrompt: e.max_prompt_tokens ?? 15000,
         maxCompletion: e.max_completion_tokens ?? 768,
+        handoffEffort: e.supported_parameters.includes("reasoning") ? item.capabilities?.handoffEffort : undefined,
       });
     } catch {
       continue;

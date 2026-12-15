@@ -109,7 +109,7 @@ export function companyStore(db, {localOnly = false} = {}) {
   const read = db.prepare("SELECT revision,state FROM opc_companies WHERE owner=? AND id=?");
   const version = db.prepare("SELECT version FROM opc_versions WHERE owner=?");
   const bump = db.prepare("INSERT INTO opc_versions VALUES(?,1) ON CONFLICT(owner) DO UPDATE SET version=version+1");
-  return function company(owner, body, {freshDraft=false,hosted=false,occurrence,generated,objective,location}={}) {
+  return function company(owner, body, {freshDraft=false,hosted=false,occurrence,generated,objective,location,skills}={}) {
     if (generated && (!localOnly || body.action!=="draft")) invalid();
     if (localOnly && (hosted || occurrence)) invalid();
     if (!db.isTransaction) throw new Error("Company operation requires a transaction");
@@ -137,6 +137,7 @@ export function companyStore(db, {localOnly = false} = {}) {
       if (task.kind==="brief" && task.ken===true) task.kind="ken";
     }
     const view = current => ({id,revision:current,...state,...(localOnly?goalUsage(state):{}),...history.summary(owner,id),...(state.plan ? {workLimit:hostCapacity(),remaining:remaining(state)} : {}),stale:now-state.profile.updatedAt >= 86400000});
+    if (state.profile.revoked) delete state.skills;
     if (action === "read") return view(row.revision);
     if (action === "visit") {
       const plan = state.schedule;
@@ -184,7 +185,10 @@ export function companyStore(db, {localOnly = false} = {}) {
       bump.run(owner);
       return index();
     }
-    if (action==="kenLocationCommit") {
+    if (action==="kenSkillsCommit") {
+      if (!localOnly || !Array.isArray(skills) || state.profile.revoked || state.objective) invalid();
+      state.skills=skills;
+    } else if (action==="kenLocationCommit") {
       if (!localOnly || !location || state.profile.revoked || state.objective) invalid();
       state.location=location;
     } else if (action==="kenCommit") {
@@ -238,6 +242,7 @@ export function companyStore(db, {localOnly = false} = {}) {
       delete state.previousGoals;
       delete state.olderGoalUsage;
       delete state.location;
+      delete state.skills;
       history.clear(owner,id);
       state.history = [];
       delete state.schedule;

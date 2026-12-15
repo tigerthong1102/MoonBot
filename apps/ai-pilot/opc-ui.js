@@ -4,9 +4,10 @@ import {runPlan,workControls} from "./opc-plan.js";
 import { reconcileCash } from "./opc-cash.js";
 import { companyText } from "./opc-copy.js";
 
-export function installCompany({el,api,owner,locale,localOnly=false,privateProfile=false,goalView,goalText,localModelPicker}) {
+export function installCompany({el,api,owner,locale,languageNames,companySelect,localOnly=false,privateProfile=false,goalView,goalText,localModelPicker}) {
   const panel = el("opc"), content = el("opcContent"), notice = el("opcStatus");
-  const label = companyText(locale);
+  const copy = companyText(locale);
+  const label = key => (localOnly && goalText?.(locale,"kenGoal.company."+key)) || copy(key);
   const t = key => (localOnly && goalText?.(locale,key)) || (privateProfile && label(key+"Private")) || (localOnly && label(key+"Local")) || label(key);
   el("opcTitle").textContent = t("title");
   let generation = 0, access, pending = false;
@@ -129,6 +130,25 @@ export function installCompany({el,api,owner,locale,localOnly=false,privateProfi
     field("name",100);
     field("stage",0,["existing","new"]);
     field("template",0,["saas","agency","shop"]);
+    const languageLabel=goalText?.(locale,"kenGoal.profileLanguage") ?? t("profileLanguage");
+    if (languageNames) {
+      const options=Object.entries(languageNames).map(([value,label])=>({value,label}));
+      const current=profile.locale??locale;
+      const label=node("label",languageLabel);
+      const picker=companySelect ? companySelect(languageLabel,options,current) : node("select");
+      if (!companySelect) {
+        for (const {value,label} of options) {
+          const option=node("option",label);
+          option.value=value;
+          picker.append(option);
+        }
+        picker.value=current;
+      }
+      picker.dataset.companyLanguage="true";
+      label.append(picker);
+      form.append(label);
+      inputs.locale=picker;
+    }
     field("goal",300);
     field("product",300);
     field("audience",200);
@@ -195,10 +215,15 @@ export function installCompany({el,api,owner,locale,localOnly=false,privateProfi
         cash.focus();
         return;
       }
-      const proposed = {locale:profile.locale ?? (locale === "vi" ? "vi" : "en"),version:1,approved:true};
+      const proposed = {locale:profile.locale ?? locale,version:1,approved:true};
       const preview = node("div");
       for (const [key,input] of Object.entries(inputs)) {
         const value = key === "consent" ? input.checked : key === "cash" ? input.value : input.value.trim();
+        if (key === "locale") {
+          proposed.locale=value;
+          preview.append(node("p",languageLabel+" · "+languageNames[value]));
+          continue;
+        }
         if (key === "cash" && value) {
           const report = reconcileCash(value,locale);
           if (report.error) {

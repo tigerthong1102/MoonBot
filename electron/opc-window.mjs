@@ -17,7 +17,7 @@ export function localCompanyWindow({ powerMonitor, language, unavailable, skin =
     if (!current?.store || current.window.isDestroyed() || event.sender !== current.window.webContents ||
         !frame || frame !== event.sender.mainFrame || frame.url !== current.url)
       return { error: "error" };
-    if (body?.action==="kenLabels") return nativeText.kenLabels();
+    if (body?.action==="kenLabels") return nativeText.kenLabels(body.locale);
     return current.store.run(body);
   });
   async function display() {
@@ -41,7 +41,6 @@ export function localCompanyWindow({ powerMonitor, language, unavailable, skin =
       url.searchParams.set("lang",locale);
       url.searchParams.set("skin",isKnownSkin(selectedSkin) ? selectedSkin : "midnight");
       url.searchParams.set("heading",t("native.menu.localCompany"));
-      url.searchParams.set("prompt",t("native.company.previewLanguage"));
       url.searchParams.set("error",t("native.menu.companyError"));
       const ui = app.isPackaged ? join(process.resourcesPath,"ui") : join(root,"dist");
       const stylesheet=join(ui,"assets","opc-offline.css");
@@ -78,7 +77,7 @@ export function localCompanyWindow({ powerMonitor, language, unavailable, skin =
       }
       const {openLocalCompany} = app.isPackaged ? await import("../dist-electron/opc-store.mjs") : await import("./opc-store.mjs");
       if (current !== entry) return;
-      entry.store = openLocalCompany(join(app.getPath("userData"),"company-preview"),fetch,true);
+      entry.store = openLocalCompany(join(app.getPath("userData"),"company-preview"),fetch,true,join(app.isPackaged?process.resourcesPath:root,"skills"));
       await window.loadURL(entry.url);
       if (current !== entry) return;
       entry.ready = true;

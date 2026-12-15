@@ -36,6 +36,7 @@ function workBotExcerpt(text: string): string {
   return brief.length > 6000 ? brief.slice(0, 4000) + "…" + brief.slice(-1900) : brief;
 }
 const fieldsSchema = z.object({
+  modelWorkload: z.enum(["routine", "analysis", "critical"]).optional(),
   chiefOfStaff: z.boolean().optional(),
   name: z.string().optional(), title: z.string().optional(), description: z.string().optional(), soul: z.string().optional(),
   soulAppend: z.string().trim().min(1).optional(),
@@ -122,6 +123,7 @@ interface Options {
   teams(): string[];
   hasTeamAuthority(from: BotRecord, target?: string): boolean;
   canPersist(botId: string, threadId: string): { ok: true } | { ok: false; status: number; error: string };
+  chooseModel?(id: string, thread: string, workload: import("./specialist-model.ts").Workload): ModelSelection | undefined;
   validateModel(selection: ModelSelection, current?: BotRecord): string | null;
   targetBusy(botId: string, sourceThreadId?: string): boolean;
   /** The approval level the saved New bot defaults give a new bot, if they set one this setup may use. */
@@ -275,7 +277,15 @@ export class TeamSetupRequestService {
     if (entries.filter((operation) => operation.action === "create").length > MAX_NEW_BOTS) throw new TeamSetupError(`Review at most ${MAX_NEW_BOTS} new bots in one setup`);
     const operations: TeamSetupOperation[] = entries.map((operation) => {
       const target = operation.action === "update" ? this.options.store.bot(operation.botId) : undefined;
-      const { soulAppend, ...requested } = operation.fields;
+      const { soulAppend, modelWorkload, ...requested } = operation.fields;
+      if (modelWorkload && (operation.action !== "create" || !isDefaultCeo(chief))) {
+        throw new TeamSetupError("Automatic selection is only for new specialists in a CEO proposal");
+      }
+      if (!requested.modelSelection && operation.action === "create" && isDefaultCeo(chief)) {
+        const model = this.options.chooseModel?.(chief.id, args.threadId, modelWorkload ?? "analysis");
+        if (!model) throw new TeamSetupError("Refresh this account's model catalog and choose a supported model");
+        requested.modelSelection = model;
+      }
       if (soulAppend !== undefined) {
         if (operation.action === "create") throw new TeamSetupError("soulAppend only adds to an existing bot's instructions; give a new bot its full soul");
         if (requested.soul !== undefined) throw new TeamSetupError("Use either soul or soulAppend for a bot, not both");

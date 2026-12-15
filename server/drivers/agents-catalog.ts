@@ -395,7 +395,7 @@ const TOOL_DEFINITIONS = [
   },
   {
     name: "propose_team_setup",
-    description: "Chief of Staff only: create specialists and change bots' profiles, models, Chiefs and teams as the person asked, all in ONE plan, with exact ids from list_team_setup. One operation per bot, at most 40 (8 new). A new team goes in newTeams with a specialist in this plan; teams you are not authorized for cannot be included. Models change defaults for new threads; mcpServers sets an existing bot's MCP servers; no other execution permission changes." + APPLIES_AT_ONCE,
+    description: "Chief only: one requested plan using list_team_setup IDs. One op per bot, 40 total, 8 new. Use authorized teams or add a team in newTeams with a specialist. Model changes affect new threads. mcpServers sets an existing bot's MCP servers; no other execution permission changes. CEO plans need review. Otherwise:" + APPLIES_AT_ONCE,
     inputSchema: {
       type: "object", additionalProperties: false,
       properties: {
@@ -410,10 +410,11 @@ const TOOL_DEFINITIONS = [
             fields: { type: "object", additionalProperties: false, properties: {
               name: { type: "string", maxLength: 100 }, title: { type: "string", maxLength: 200 },
               chiefOfStaff: { type: "boolean", description: "Appoint or remove the team's Chief; one per team, so demote the current one in this plan. Grants no other access." },
-              description: { type: "string", maxLength: 4000 }, soul: { type: "string", description: "Standing instructions; a new bot needs name, title, soul and modelSelection." },
+              description: { type: "string", maxLength: 4000 }, soul: { type: "string", description: "Create with name, title, soul and modelSelection or CEO modelWorkload." },
               soulAppend: { type: "string", description: "update, instead of soul: text to append." },
               cwd: { type: "string", maxLength: 1024, description: "create: an existing absolute folder; omit for a private workspace." },
               section: { type: "string", maxLength: 60, description: "An authorized team or one in newTeams; \"\" = General." },
+              modelWorkload: { type: "string", enum: ["routine", "analysis", "critical"], description: "CEO create only, same account." },
               modelSelection: { type: "object", additionalProperties: false, properties: {
                 instanceId: { type: "string" }, model: { type: "string" }, effort: { type: "string" }, variant: { type: "string" },
               }, required: ["instanceId", "model"] },

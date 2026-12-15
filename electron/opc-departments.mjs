@@ -188,8 +188,8 @@ export async function rehearse(ask,fields,context,assignment,source,prior,correc
   const {product,audience}=fields;
   const action=correction?"checkInputs":"deliverable";
   const prompt=fields.locale==="vi"?
-    "Chỉ thử assignment trên giấy. sample và contrast là hai đầu vào giả khác nhau, một đủ điều kiện, một thiếu hoặc sai. Dùng ví dụ của chủ nếu có. Không ghi kết quả hay nhãn đạt trong đầu vào. expected là cách xử lý sample, contrastExpected là cách xử lý contrast. Trong "+action+" nêu thao tác kiểm tra chung. Không giả định có hệ thống, nhân viên, chi phí hay doanh thu. Không liên hệ ai hoặc đăng bài.":
-    "Test only assignment on paper. Give two distinct fictional inputs in sample and contrast, one meeting the criterion and one missing it. Use anonymous field labels and present/absent values, never real names, addresses, numbers or account details. Use owner examples if given. Keep verdicts out of inputs. In expected state how to handle sample. In contrastExpected state how to handle contrast. In "+action+" explain the common check. No assumed systems, staff, costs, revenue, publishing or outreach.";
+    "Chỉ thử assignment trên giấy. sample và contrast là hai đầu vào giả khác nhau, một đủ điều kiện, một thiếu hoặc sai. Theo đúng tiêu chí của chủ. Nếu thiếu, chỉ thay đổi dữ kiện được nêu trong đề, dùng tên trường mô tả rõ ý nghĩa, không tự thêm điều kiện bắt buộc. Không ghi kết quả hay nhãn đạt trong đầu vào. expected là cách xử lý sample, contrastExpected là cách xử lý contrast. Trong "+action+" nêu thao tác kiểm tra chung. Không giả định có hệ thống, nhân viên, chi phí hay doanh thu. Không liên hệ ai hoặc đăng bài.":
+    "Test only assignment on paper. Give two distinct fictional inputs in sample and contrast, one meeting the criterion and one missing it. Use only anonymous field labels and present/absent values. Copy the label from assignment. Never write any names, addresses, numbers, IDs or account details. Follow the owner criterion without inventing mandatory fields. Keep verdicts out of inputs. In expected state how to handle sample. In contrastExpected state how to handle contrast. In "+action+" explain the common check. No assumed systems, staff, costs, revenue, publishing or outreach.";
   const cases=["sample","expected","contrast","contrastExpected"];
   const keys=correction?[action,...cases]:[...cases,action];
   const hypothesis=source && !source.warnings.length?source.hypothesis:undefined;
@@ -207,6 +207,8 @@ export async function rehearse(ask,fields,context,assignment,source,prior,correc
   const limits=Object.fromEntries(keys.map(k=>[k,{maxLength:k===action?200:96}]));
   const result=await ask("operations",prompt+alignment+revision,{product,audience,context,hypothesis,assignment,previous,correction},keys,hypothesis?source.task:undefined,limits);
   for (const key of keys) {
+    const value=result[key].normalize("NFKC");
+    if (/[^\s@]+@[^\s@]+\.[^\s@]+|(?:\p{Nd}[(). +-]*){7}/u.test(value)) throw new Fault(409,"opc_local_failed");
     const length=[...result[key]].length;
     const cap=limits[key].maxLength;
     if (key!==action && /(?:^|\s)[AB] · /u.test(result[key])) throw new Fault(409,"opc_local_failed");
@@ -214,7 +216,7 @@ export async function rehearse(ask,fields,context,assignment,source,prior,correc
   }
   const normalized=text=>text.normalize("NFKC").toLowerCase().replace(/[\p{P}\s]/gu,"");
   if (normalized(result.sample)===normalized(result.contrast) ||
-      [result.sample,result.contrast].some(text=>/^(?:(?:không )?đạt|pass(?:ed)?|fail(?:ed)?)\s*[:·–-]/iu.test(text.trim())))
+      [result.sample,result.contrast].some(text=>/^(?:(?:không )?đạt|(?:không )?hợp lệ|(?:in)?valid|pass(?:ed)?|fail(?:ed)?)\s*[:·–-]/iu.test(text.trim())))
     throw new Fault(409,"opc_local_failed");
   const pair=(a,b)=>"A · "+a.trim()+"\nB · "+b.trim();
   return {sample:pair(result.sample,result.contrast),expected:pair(result.expected,result.contrastExpected),
@@ -228,7 +230,6 @@ export async function roster(http,signal,roles,model,digest) {
   if (!selected?.available || selected.row.size>=totalmem()*0.7 || (digest && digest!==selected.row.digest))
     throw new Fault(409,"opc_local_failed");
   const choices=[{name:model,digest:selected.row.digest}],unavailable=[];
-  let light=selected.row;
   for (const {id,row,available} of inventory.values()) {
     if (id===model) continue;
     if (!available || row.size>=totalmem()*0.7) {
@@ -236,10 +237,8 @@ export async function roster(http,signal,roles,model,digest) {
       continue;
     }
     choices.push({name:id,digest:row.digest});
-    if (row.details.family && row.details.family===selected.row.details.family && row.size<light.size)
-      light=row;
   }
-  return {choices,unavailable,recommended:Object.fromEntries(roles.map(k=>[k,["sales","finance"].includes(k)?light.name:model]))};
+  return {choices,unavailable,recommended:Object.fromEntries(roles.map(k=>[k,model]))};
 }
 
 export function approveTeam(job,body) {

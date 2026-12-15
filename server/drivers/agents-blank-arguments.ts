@@ -43,6 +43,7 @@ function withoutBlankTeamSetupFields(input: Json): Json {
       const out = withoutBlank(operation, operation.action === "create" ? ["botId"] : operation.action === "update" ? ["key"] : []);
       if (jsonRecord(out.fields)) {
         const fields = withoutBlank(out.fields, Object.keys(out.fields), (value) => value === null);
+        if (blankText(fields.modelWorkload)) delete fields.modelWorkload;
         if (fields.modelSelection !== undefined) fields.modelSelection = withoutBlankModelChoice(fields.modelSelection);
         out.fields = fields;
       }

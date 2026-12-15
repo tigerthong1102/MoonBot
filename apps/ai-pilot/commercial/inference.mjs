@@ -496,7 +496,6 @@ export function inference(s, config, api = openRouter()) {
       const item = liveCatalog(rows, allowed).get(model);
       const previous = prices.get(model);
       check(item && (!previous || item.pin === previous.pin), "model_unavailable");
-      // Scheduled work checks the current quote against its approved cap inside the reservation.
       if (previous && !scheduled)
         check(
           item.prompt <= previous.prompt &&

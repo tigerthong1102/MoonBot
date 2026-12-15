@@ -13,7 +13,7 @@ vi.mock("./codex-release.ts", async (importOriginal) => ({
 // The turn tests on the fake CLI are in codex-turns.test.ts and its numbered siblings.
 describe("CodexDriver.decodeConfig", () => {
   it("makes plan/provider failures actionable without changing billing", () => {
-    expect(codexUserError("provider_not_configured", "own")).toContain("Continue with ChatGPT");
+    expect(codexUserError("provider_not_configured", "own")).toContain("Sign in with ChatGPT");
     expect(codexUserError("provider_not_configured", "plan")).toContain("API billing will not be used");
     expect(codexUserError("x".repeat(500) + "subscription_sharing_usage_limit_exceeded", "plan")).toMatch(/^subscription_sharing_usage_limit_exceeded:/);
     const refusal = "The 'gpt-6.1-sol' model is not supported when using Codex with a ChatGPT account.";

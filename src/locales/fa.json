@@ -3150,5 +3150,15 @@
   "kenGoal.financeDeposit": "دریافت را با سند واریز تطبیق دهید.",
   "kenGoal.financeCategory": "مورد ثبت‌شده را با رسید تطبیق دهید و دسته‌بندی را بررسی کنید.",
   "kenGoal.finance": "جریان نقدی",
-  "native.dialog.phoneStoreRetry": "StartupBot نتوانست کلید جفت‌سازی را ذخیره کند. قفل مخزن اطلاعات ورود سیستم را باز کنید و دوباره دستگاه‌ها را جفت کنید."
+  "native.dialog.phoneStoreRetry": "StartupBot نتوانست کلید جفت‌سازی را ذخیره کند. قفل مخزن اطلاعات ورود سیستم را باز کنید و دوباره دستگاه‌ها را جفت کنید.",
+  "engineSetup.chatgpt.cancelled": "ورود لغو شد. هر وقت آماده بودید با ChatGPT وارد شوید.",
+  "helperIntro.followup.noAi": "برای اینکه بتوانم پاسخ بدهم، حساب هوش مصنوعی یا یک مدل محلی را متصل کنید.",
+  "onboarding.meet.emailSignup": "ثبت‌نام با ایمیل",
+  "engineSetup.chatgpt.flowEnded": "این نشست پایان یافته است. مطمئن شوید که این مرورگر همچنان با دسترسی کامل جفت شده است، سپس دوباره با ChatGPT وارد شوید.",
+  "engineSetup.chatgpt.start": "ورود با ChatGPT",
+  "onboarding.meet.sendCode": "ارسال کد",
+  "helperIntro.chip.ai": "اتصال مدل",
+  "onboarding.meet.orConnect": "یا اتصال از طریق",
+  "engineSetup.chatgpt.expired": "مهلت ورود تمام شده است. دوباره با ChatGPT وارد شوید.",
+  "onboarding.meet.seeMore": "مشاهده بیشتر"
 }

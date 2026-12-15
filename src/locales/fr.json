@@ -2379,7 +2379,7 @@
   "limits.atLimit": "{engine} : limite atteinte",
   "limits.resets": "réinitialisation {time}",
   "limits.unavailable": "quota indisponible",
-  "limits.chatGptPlanUnavailable": "OpenAI ne fournit pas l’utilisation restante aux apps connectées avec « Continue with ChatGPT ».",
+  "limits.chatGptPlanUnavailable": "OpenAI ne fournit pas l’utilisation restante aux apps connectées avec « Se connecter avec ChatGPT ».",
   "limits.chatGptPlanUsageLink": "Ouvrir Utilisation dans ChatGPT",
   "limits.windowAtLimit": "Limite atteinte",
   "limits.clearsOnReply": "Se débloque tout seul dès que {engine} répond à nouveau.",
@@ -5679,5 +5679,15 @@
   "kenGoal.financeDeposit": "Comparez l’encaissement au justificatif de dépôt.",
   "kenGoal.financeCategory": "Comparez l’écriture au reçu et vérifiez sa catégorie.",
   "kenGoal.finance": "Trésorerie",
-  "native.dialog.phoneStoreRetry": "StartupBot n’a pas pu enregistrer la clé de jumelage. Déverrouillez le gestionnaire d’identifiants du système et réessayez le jumelage."
+  "native.dialog.phoneStoreRetry": "StartupBot n’a pas pu enregistrer la clé de jumelage. Déverrouillez le gestionnaire d’identifiants du système et réessayez le jumelage.",
+  "engineSetup.chatgpt.cancelled": "Connexion annulée. Connectez-vous avec ChatGPT quand vous le souhaitez.",
+  "engineSetup.chatgpt.flowEnded": "Cette session a expiré. Vérifiez que ce navigateur est toujours associé avec un accès complet, puis reconnectez-vous avec ChatGPT.",
+  "onboarding.meet.sendCode": "Envoyer le code",
+  "engineSetup.chatgpt.expired": "La connexion a expiré. Reconnectez-vous avec ChatGPT.",
+  "helperIntro.followup.noAi": "Connectez votre compte IA ou un modèle local pour que je puisse répondre.",
+  "onboarding.meet.emailSignup": "S’inscrire par e-mail",
+  "engineSetup.chatgpt.start": "Se connecter avec ChatGPT",
+  "helperIntro.chip.ai": "Connecter un modèle",
+  "onboarding.meet.orConnect": "Ou se connecter avec",
+  "onboarding.meet.seeMore": "Voir plus"
 }

@@ -71,7 +71,7 @@ recreating a removed fixture directory.
    restores the default icon. Check the controls in both themes at desktop and
    narrow widths. The server API test separately verifies on-disk persistence;
    this preview's synthetic state does not survive process restart.
-8. Expand **ChatGPT plan**. Its setup card offers **Continue with ChatGPT**,
+8. Expand **ChatGPT plan**. Its setup card offers **Sign in with ChatGPT**,
    not a device code or terminal login. Toggle the sample plan connection:
    the first-use dialog should focus **Got it**, fit at 390px, and explain
    ChatGPT plan usage separately from MausBot Cloud. Dismiss it, disconnect

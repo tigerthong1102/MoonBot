@@ -42,7 +42,7 @@ const whatsNew = [WHATS_NEW_NOTICE, ...WHATS_NEW_COVERS];
 
 let host: HTMLDivElement, root: Root;
 const text = () => host.textContent ?? "";
-const button = (label: string) => [...host.querySelectorAll("button")].find((node) => node.textContent === label);
+const button = (label: string) => [...host.querySelectorAll("button")].find((node) => node.getAttribute("aria-label") === label || node.textContent === label);
 const press = async (label: string) => { await act(async () => { button(label)!.click(); }); };
 const key = async (name: string) => {
   const screen = host.querySelector<HTMLElement>("[data-welcome]")!;
@@ -211,7 +211,7 @@ describe("with no AI working yet", () => {
     expect(button("Next")).toBeUndefined();
     expect(button("Sign in with Claude")).toBeDefined();
     expect(host.querySelector('[data-welcome=meet] [data-primary]:not([data-sign-in]):not([disabled])')).toBeNull();
-    expect(button("Other ways to connect")).toBeDefined();
+    expect(button("See more")).toBeDefined();
     expect(host.querySelector("[data-engine-setup]"), "no setup card on the screen itself").toBeNull();
     expect(f.onDone).not.toHaveBeenCalled();
     expect(f.track).toHaveBeenCalledWith("onboarding_step", { step: "meet", replay: false });
@@ -243,8 +243,112 @@ describe("with no AI working yet", () => {
     await show();
     expect(f.onDone).not.toHaveBeenCalled();
     expect(host.querySelector("[role=alert]")?.textContent).toContain("Claude");
-    await press("Other ways to connect");
+    await press("See more");
     expect(host.querySelector("[data-connect-ai] [data-ai-silent]")).not.toBeNull();
+  });
+
+  it("enters chat only after email verification even if the session event arrives first", async () => {
+    const sendCode = vi.fn().mockResolvedValue("ok");
+    const verify = vi.fn().mockResolvedValueOnce("invalid").mockImplementation(async () => {
+      state.mockResolvedValue("member@example.test");
+      onChange.mock.calls[0]![0]();
+      await new Promise(resolve => setTimeout(resolve, 0));
+      return "ok";
+    });
+    const openPersonalInbox = vi.fn();
+    const profile = vi.fn().mockResolvedValue({ usernameRequired: true });
+    const state = vi.fn().mockResolvedValue(null);
+    const onChange = vi.fn().mockReturnValue(() => {});
+    vi.stubGlobal("ogb", { openPersonalInbox, personalAccount: { state, sendCode, verify, profile, onChange } });
+    f.state = { ...f.state, instances: [signIn()] };
+    await show();
+    expect(host.querySelectorAll("[data-primary]")).toHaveLength(1);
+    expect(text()).toContain("Sign up with email");
+    expect(text()).not.toContain("Connect an AI to start.");
+    expect(button("Claude")).toBeDefined();
+    expect(text()).toContain("Or connect with");
+    expect(sendCode).not.toHaveBeenCalled();
+    async function enter(name: string, value: string) {
+      const input = host.querySelector<HTMLInputElement>(`input[name="${name}"]`)!;
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      await act(async () => { host.querySelector<HTMLButtonElement>("button[type=submit]")!.click(); });
+    }
+    await enter("email", "member@example.test");
+    expect(sendCode).toHaveBeenCalledWith("member@example.test");
+    await enter("otp", "00000000");
+    expect(f.onDone).not.toHaveBeenCalled();
+    expect(host.querySelector("[role=alert]")).not.toBeNull();
+    await enter("otp", "12345678");
+    expect(verify).toHaveBeenCalledWith("member@example.test", "12345678");
+    expect(openPersonalInbox).not.toHaveBeenCalled();
+    expect(f.onDone).toHaveBeenCalledExactlyOnceWith("maus");
+    expect(host.querySelector("[data-connect-ai]")).toBeNull();
+  });
+
+  it.each([
+    ["Gemini", "antigravityAgent"],
+    ["Grok", "grokAgent"],
+    ["DeepSeek", "deepseekAgent"],
+    ["Mistral", "mistral"],
+    ["Qwen Code", "qwenAgent"],
+    ["Kimi", "kimiAgent"],
+    ["MiniMax", "minimaxCodeAgent"],
+  ])("opens %s setup first without initiating sign-in", async (name, driverKind) => {
+    const provider = { ...claude(false), driverKind, instanceId: "alternate", displayName: name,
+      access: driverKind === "qwenAgent" ? "custom" : driverKind === "mistral" ? "api" : undefined };
+    f.state = { ...f.state, instances: [signIn(), provider] };
+    await show();
+    expect(button(name)?.getAttribute("aria-label")).toBe("Connect " + name);
+    await press(name);
+    expect(host.querySelector("[data-ai-recommended]")?.getAttribute("data-ai-recommended")).toBe("alternate");
+    expect(host.querySelector("[data-engine-setup=alternate]")).not.toBeNull();
+    expect(f.checks).toEqual([]);
+    expect(f.onDone).not.toHaveBeenCalled();
+  });
+
+  it("keeps Claude API setup reachable without email or a Claude subscription", async () => {
+    const api = { ...claude(false), instanceId: "claudeApi", access: "api" as const };
+    f.state = { ...f.state, instances: [notInstalledOpenCode, api] };
+    await show();
+    expect(button("Claude")?.getAttribute("aria-label")).toBe("Connect Claude");
+    await press("Claude");
+    expect(host.querySelector("[data-ai-recommended=claudeApi] [data-engine-setup=claudeApi]")).not.toBeNull();
+    expect(f.onDone).not.toHaveBeenCalled();
+  });
+
+  it.each([["Claude", "claudeAgent"], ["ChatGPT", "codex"]])("routes %s from email signup to the selected setup", async (name, driverKind) => {
+    vi.stubGlobal("ogb", { personalAccount: { state: async () => null, onChange: () => () => {} } });
+    const provider = { ...claude(false), driverKind, instanceId: "selected", access: driverKind === "claudeAgent" ? "api" as const : undefined };
+    f.state = { ...f.state, instances: [notInstalledOpenCode, provider] };
+    await show();
+    await press(name);
+    expect(host.querySelector("[data-ai-recommended=selected] [data-engine-setup=selected]")).not.toBeNull();
+    expect(f.onDone).not.toHaveBeenCalled();
+  });
+
+  it("orders nine signup shortcuts and opens the full setup list in one click", async () => {
+    vi.stubGlobal("ogb", { personalAccount: { state: async () => null, onChange: () => () => {} } });
+    const drivers = ["kimiAgent", "grokAgent", "claudeAgent", "minimaxCodeAgent", "codex", "mistral", "deepseekAgent", "qwenAgent", "geminiAgent"];
+    f.state = { ...f.state, instances: [notInstalledOpenCode, ...drivers.map(driverKind => ({ ...claude(false), driverKind, instanceId: driverKind, access: driverKind === "claudeAgent" ? "api" : undefined }))] };
+    await show();
+    expect([...host.querySelectorAll("[data-provider-grid] button")].map(node => node.lastChild?.textContent)).toEqual([
+      "Claude", "ChatGPT", "Gemini", "Grok", "DeepSeek", "Mistral", "Qwen Code", "Kimi", "MiniMax",
+    ]);
+    await press("See more");
+    expect(host.querySelector("[data-connect-ai]")).not.toBeNull();
+    expect(host.querySelector("[data-connect-ai] [data-engine-setup=opencodeGo]")).not.toBeNull();
+    expect(f.checks).toEqual([]);
+  });
+
+  it("omits unavailable or restricted shortcuts", async () => {
+    const gemini = { ...claude(false), instanceId: "gemini", driverKind: "geminiAgent" };
+    f.state = { ...f.state, instances: [signIn(), { ...gemini, readOnly: true },
+      { ...gemini, instanceId: "grok", driverKind: "grokAgent", snapshot: { ...gemini.snapshot, authenticationUnavailableReason: "disabled" } }] };
+    await show();
+    for (const name of ["Gemini", "Grok", "DeepSeek"]) expect(button(name)).toBeUndefined();
   });
 
   it("offers Claude, ChatGPT and OpenCode as equal pills, Claude first and the one Enter presses", async () => {
@@ -252,9 +356,10 @@ describe("with no AI working yet", () => {
       snapshot: { state: "available", authenticated: false }, authentication: { method: "browser-pkce" }, models: { default: "m", options: [] } } as InstanceInfo;
     f.state = { ...f.state, instances: [signIn(), plan, notInstalledOpenCode] };
     await show();
-    const pills = [...host.querySelectorAll("[data-first-ais] button")].map((node) => node.textContent);
+    const pills = [...host.querySelectorAll("[data-first-ais] button")].map((node) => node.getAttribute("aria-label") ?? node.textContent);
     expect(pills).toEqual(["Sign in with Claude", "Sign in with ChatGPT", "Install OpenCode"]);
-    expect([...host.querySelectorAll("[data-primary]")].map((node) => node.textContent), "one primary pill").toEqual(["Sign in with Claude"]);
+    expect(button("Sign in with ChatGPT")?.textContent).toBe("Sign in with ChatGPT");
+    expect([...host.querySelectorAll("[data-primary]")].map((node) => node.textContent), "one primary pill").toEqual(["Claude"]);
   });
 
   it("installs OpenCode from its pill and lands once its free model is available, since the person picked it", async () => {

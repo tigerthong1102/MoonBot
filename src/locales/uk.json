@@ -1,5 +1,4 @@
 {
-  "remote.tailscale.hostAvailability": "Підключіть обидва пристрої до однієї мережі Tailscale. Залиште StartupBot відкритим і не переводьте комп’ютер у режим сну. Закриття кришки може перервати з’єднання.",
   "connectedWorkspaces.localTitle": "Середовища на цьому комп’ютері",
   "connectedWorkspaces.newEnvironment": "Нове середовище",
   "higgsfield.description": "ШІ-зображення й відео, які ваші боти створюють моделями Higgsfield, на вашому власному акаунті Higgsfield.",
@@ -2309,6 +2308,7 @@
   "remote.tailscale.needsApproval": "Цей комп’ютер чекає на схвалення у вашій мережі Tailscale. Схваліть його в консолі адміністратора Tailscale, потім спробуйте ще раз.",
   "remote.tailscale.noCli": "Встановіть інструмент командного рядка Tailscale: у застосунку Tailscale відкрийте налаштування, виберіть Install CLI і спробуйте ще раз.",
   "remote.tailscale.notRunning": "Tailscale не запущено. Відкрийте його і спробуйте ще раз.",
+  "remote.tailscale.hostAvailability": "Підключіть обидва пристрої до однієї мережі Tailscale. Залиште StartupBot відкритим і не переводьте комп’ютер у режим сну. Закриття кришки може перервати з’єднання.",
   "remote.tailscale.connecting": "Tailscale підключається. Якщо це триває довго, вимкніть і знову ввімкніть VPN Tailscale у системних параметрах та перевірте ще раз.",
   "remote.tailscale.macApproval": "На Mac відкрийте Системні параметри → Загальні → Елементи входу й розширення → Мережеві розширення ⓘ. Увімкніть Tailscale Network Extension і підключіться знову.",
   "remote.tailscale.needsPermission": "Tailscale не дозволяє {app} звертатися до нього. У Linux один раз виконайте sudo tailscale set --operator=$USER і спробуйте ще раз.",

@@ -385,6 +385,14 @@ it.each(["logout","stop","logout-all","revoke"])("honors an account schedule aft
   await worker.tick();
   expect(calls).toBe(action==="logout"?1:0);
 });
+it.each([undefined,"schedule-managed-ai"])("rejects an account quote without matching consent (%s)",async consent=>{
+  const response=await f.call("/ai-routines/quote",alice,{...body,afterLogout:true});
+  expect(response.status).toBe(200);
+  const quote=await response.json();
+  expect((await f.call("/ai-routines/enable",alice,{...body,...quote,consent})).status).toBe(409);
+  expect(other.listing("alice").schedules).toHaveLength(0);
+  expect(calls).toBe(0);
+});
 it("cannot upgrade a legacy quote to spending after logout",async()=>{
   const quote=await (await f.call("/ai-routines/quote",alice,body)).json();
   expect((await f.call("/ai-routines/enable",alice,{...body,...quote,consent:"schedule-managed-ai-account"})).status).toBe(409);

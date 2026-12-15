@@ -1,5 +1,4 @@
 {
-  "remote.tailscale.hostAvailability": "هر دو دستگاه را به یک شبکهٔ Tailscale وصل کنید. StartupBot را باز نگه دارید و نگذارید رایانه به حالت خواب برود. بستن درِ لپ‌تاپ ممکن است اتصال را قطع کند.",
   "native.company.previewLanguage": "زبان پیش‌نمایش محلی شرکت را انتخاب کنید. زبان برنامه تغییر نمی‌کند.",
   "native.accountChat.heading": "گفتگوهای گوشی",
   "native.accountChat.intro": "از همان ایمیل گوشی استفاده کنید. فقط گفتگوهای ذخیره‌شده در حساب نمایش داده می‌شوند. فایل‌های این رایانه خصوصی می‌مانند.",
@@ -1772,6 +1771,7 @@
   "remote.tailscale.needsApproval": "این کامپیوتر در انتظار تأیید در شبکه Tailscale شماست. آن را در کنسول مدیریت Tailscale تأیید کنید، سپس دوباره تلاش کنید.",
   "remote.tailscale.noCli": "ابزار خط فرمان Tailscale را نصب کنید: در برنامه Tailscale، تنظیمات (Settings) را باز کنید و Install CLI را انتخاب کنید، سپس دوباره تلاش کنید.",
   "remote.tailscale.notRunning": "Tailscale در حال اجرا نیست. آن را باز کنید، سپس دوباره تلاش کنید.",
+  "remote.tailscale.hostAvailability": "هر دو دستگاه را به یک شبکهٔ Tailscale وصل کنید. StartupBot را باز نگه دارید و نگذارید رایانه به حالت خواب برود. بستن درِ لپ‌تاپ ممکن است اتصال را قطع کند.",
   "remote.tailscale.connecting": "اتصال به Tailscale در حال انجام است. اگر طول کشید، در تنظیمات سیستم VPN مربوط به Tailscale را خاموش و روشن کنید و دوباره بررسی کنید.",
   "remote.tailscale.macApproval": "در مک، تنظیمات سیستم ← عمومی ← موارد ورود و افزونه‌ها ← افزونه‌های شبکه ⓘ را باز کنید. Tailscale Network Extension را فعال کنید و دوباره متصل شوید.",
   "remote.tailscale.needsPermission": "Tailscale به {app} اجازه نمی‌دهد از آن درخواست کند. در Linux، یک بار sudo tailscale set --operator=$USER را اجرا کنید، سپس دوباره تلاش کنید.",

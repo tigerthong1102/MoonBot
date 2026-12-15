@@ -1,5 +1,4 @@
 {
-  "remote.tailscale.hostAvailability": "両方のデバイスを同じ Tailscale ネットワークに接続してください。StartupBot を開いたままにし、パソコンがスリープしないようにしてください。ふたを閉じると接続が切れる場合があります。",
   "connectedWorkspaces.localTitle": "このコンピューターの環境",
   "connectedWorkspaces.missing": "見つかりません",
   "connectedWorkspaces.current": "使用中",
@@ -5234,6 +5233,7 @@
   "remote.tailscale.needsApproval": "このコンピューターは Tailscale ネットワークでの承認を待っています。Tailscale の管理コンソールで承認してから、もう一度お試しください。",
   "remote.tailscale.noCli": "Tailscale のコマンドラインツールをインストールしてください: Tailscale アプリの設定で Install CLI を選び、もう一度お試しください。",
   "remote.tailscale.notRunning": "Tailscale が起動していません。開いてから、もう一度お試しください。",
+  "remote.tailscale.hostAvailability": "両方のデバイスを同じ Tailscale ネットワークに接続してください。StartupBot を開いたままにし、パソコンがスリープしないようにしてください。ふたを閉じると接続が切れる場合があります。",
   "remote.tailscale.connecting": "Tailscale に接続中です。時間がかかる場合は、システム設定で Tailscale VPN をオフにしてからオンに戻し、再確認してください。",
   "remote.tailscale.macApproval": "Mac の「システム設定」→「一般」→「ログイン項目と機能拡張」→「ネットワーク機能拡張」ⓘ で Tailscale Network Extension をオンにし、再接続してください。",
   "remote.tailscale.needsPermission": "Tailscale が {app} からの問い合わせを許可していません。Linux では sudo tailscale set --operator=$USER を一度実行してから、もう一度お試しください。",

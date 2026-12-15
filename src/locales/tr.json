@@ -1,5 +1,4 @@
 {
-  "remote.tailscale.hostAvailability": "Her iki cihazı aynı Tailscale ağına bağlayın. StartupBot açık kalsın ve bilgisayar uyku moduna geçmesin. Kapağı kapatmak bağlantıyı kesebilir.",
   "connectedWorkspaces.localTitle": "Bu bilgisayardaki ortamlar",
   "connectedWorkspaces.newEnvironment": "Yeni ortam",
   "whop.description": "Whop'un resmi entegrasyonu üzerinden ürünler, ödeme bağlantıları, üyelikler ve ödemeler.",
@@ -3462,6 +3461,7 @@
   "remote.tailscale.needsApproval": "Bu bilgisayar Tailscale ağınızda onay bekliyor. Tailscale yönetici konsolunda onaylayın, ardından tekrar deneyin.",
   "remote.tailscale.noCli": "Tailscale'in komut satırı aracını yükleyin: Tailscale uygulamasında Ayarlar'ı açıp Install CLI'ı seçin, ardından tekrar deneyin.",
   "remote.tailscale.notRunning": "Tailscale çalışmıyor. Açın, ardından tekrar deneyin.",
+  "remote.tailscale.hostAvailability": "Her iki cihazı aynı Tailscale ağına bağlayın. StartupBot açık kalsın ve bilgisayar uyku moduna geçmesin. Kapağı kapatmak bağlantıyı kesebilir.",
   "remote.tailscale.connecting": "Tailscale bağlanıyor. Uzun sürerse Sistem Ayarları’nda Tailscale VPN’i kapatıp yeniden açın ve tekrar kontrol edin.",
   "remote.tailscale.macApproval": "Mac’te Sistem Ayarları → Genel → Giriş Öğeleri ve Genişletmeler → Ağ Genişletmeleri ⓘ bölümünü açın. Tailscale Network Extension’ı etkinleştirip yeniden bağlanın.",
   "remote.tailscale.needsPermission": "Tailscale, {app} uygulamasının sormasına izin vermiyor. Linux'ta bir kez sudo tailscale set --operator=$USER çalıştırın, ardından tekrar deneyin.",

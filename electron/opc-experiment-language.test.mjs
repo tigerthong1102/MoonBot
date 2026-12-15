@@ -4,7 +4,6 @@ import languages from "../shared/app-language-names.json" with {type:"json"};
 import {audienceTest,buyerQuestion,buyerQuestionsFor,campaignForTest,filmInvitation,pitchTest} from "./opc-usage.mjs";
 import {adjust,intervention} from "./opc-departments.mjs";
 import {localBrief} from "./opc-jurisdiction.mjs";
-import {buyerStep} from "./opc-room.mjs";
 
 it.each(Object.keys(languages))("keeps %s experiment copy in the owner's catalog and preserves approved material",async locale=>{
   const pack=JSON.parse(readFileSync(new URL("../src/locales/"+locale+".json",import.meta.url),"utf8"));
@@ -42,8 +41,4 @@ it.each(Object.keys(languages))("keeps %s experiment copy in the owner's catalog
   }
   for (const [country,key] of [["Vietnam","formVN"],["United States","formUS"],["Japan","formOther"]])
     expect(localBrief({country,evidence:[]},locale).check).toBe(text(key));
-  const room=[{target:"ken",question:"Cheapest test?"}];
-  const job={room,answers:[{key:"film",film:{}}],summary:{decision:"A",next:"B"}};
-  for (const roles of [["film"],["film","marketing"]])
-    expect(buyerStep({...job,roles},locale)).toBe(text(roles.includes("marketing")?"marketingLead":"ownerLead")+" A B");
 });

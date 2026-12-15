@@ -1,5 +1,4 @@
 {
-  "remote.tailscale.hostAvailability": "दोनों डिवाइस एक ही Tailscale नेटवर्क से जोड़ें। StartupBot खुला रखें और कंप्यूटर को स्लीप मोड में न जाने दें। ढक्कन बंद करने से कनेक्शन टूट सकता है।",
   "connectedWorkspaces.localTitle": "इस कंप्यूटर पर एनवायरनमेंट",
   "connectedWorkspaces.newEnvironment": "नया एनवायरनमेंट",
   "higgsfield.description": "आपके बॉट Higgsfield मॉडल से जो AI तस्वीरें और वीडियो बनाते हैं, आपके अपने Higgsfield खाते पर।",
@@ -2041,6 +2040,7 @@
   "remote.tailscale.needsApproval": "यह कंप्यूटर आपके Tailscale नेटवर्क पर मंज़ूरी का इंतज़ार कर रहा है। Tailscale एडमिन कंसोल में इसे मंज़ूर करें, फिर दोबारा कोशिश करें।",
   "remote.tailscale.noCli": "Tailscale का कमांड-लाइन टूल इंस्टॉल करें: Tailscale ऐप में सेटिंग्स खोलें, Install CLI चुनें, फिर दोबारा कोशिश करें।",
   "remote.tailscale.notRunning": "Tailscale चल नहीं रहा है। उसे खोलें, फिर दोबारा कोशिश करें।",
+  "remote.tailscale.hostAvailability": "दोनों डिवाइस एक ही Tailscale नेटवर्क से जोड़ें। StartupBot खुला रखें और कंप्यूटर को स्लीप मोड में न जाने दें। ढक्कन बंद करने से कनेक्शन टूट सकता है।",
   "remote.tailscale.connecting": "Tailscale कनेक्ट हो रहा है। देर होने पर सिस्टम सेटिंग्ज़ में Tailscale VPN बंद करके फिर चालू करें और दोबारा जाँचें।",
   "remote.tailscale.macApproval": "Mac पर सिस्टम सेटिंग्ज़ → सामान्य → लॉगिन आइटम और एक्सटेंशन → नेटवर्क एक्सटेंशन ⓘ खोलें। Tailscale Network Extension चालू करके फिर से कनेक्ट करें।",
   "remote.tailscale.needsPermission": "Tailscale {app} को पूछने नहीं दे रहा। Linux पर एक बार sudo tailscale set --operator=$USER चलाएँ, फिर दोबारा कोशिश करें।",

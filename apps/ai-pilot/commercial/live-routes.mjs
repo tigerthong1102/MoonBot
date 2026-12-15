@@ -1,3 +1,4 @@
+import { kenCapabilities } from "./ken-routing.mjs";
 import { Fault } from "../ledger.mjs";
 
 // Only ordinary text routes can be metered by this gateway. Don't substitute a
@@ -98,7 +99,7 @@ export function liveCatalog(rows, policy) {
     )
       continue;
     try {
-      visible.set(id, { id, pin, context: row.context_length, ...rates(row.pricing) });
+      visible.set(id, { id, pin, context: row.context_length, capabilities: kenCapabilities(row), ...rates(row.pricing) });
     } catch {
       continue;
     }

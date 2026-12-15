@@ -39,7 +39,8 @@ function setup(stepGate) {
       });
     },
   });
-  const show = () => panel({ state: "active", period: { id: period }, models: s.catalog.read().plans[0].models });
+  const show = () =>
+    panel({ state: "active", period: { id: period }, models: s.catalog.read().plans[0].models });
   show();
   const root = document.createElement("div");
   document.body.append(root);
@@ -210,6 +211,218 @@ it.each(["limit", "no routes"])("opens saved results on a fresh mobile session a
     await vi.waitFor(() => expect(root.querySelector("pre").textContent).toContain("readable"));
     expect([...root.querySelectorAll("button")].find((b) => b.textContent === "send").disabled).toBe(true);
     expect(calls).toHaveLength(1);
+  } finally {
+    s.db.close();
+  }
+});
+
+it("parallel mode requires an explicit selection and waits for five reviews before synthesis", async () => {
+  document.body.innerHTML = html.split("<body>")[1].split("</body>")[0];
+  const calls = [];
+  const panel = workPanel({
+    api: async (_, request) => {
+      calls.push(request);
+      return request.step === 0
+        ? {
+            steps: 5,
+            reviews: ["chief", "salesDesk", "finance", "growth", "operations"].map((role) => ({
+              role,
+              reply: "Review " + role,
+            })),
+            cost: 20,
+            pending: 0,
+            continuation: "next",
+          }
+        : { done: true, steps: 6, role: "coordinator", reply: "Final report", pending: 0, cost: 24 };
+    },
+    usd,
+    refresh: allow,
+    bind(e, fn, type = "click") {
+      e.addEventListener(type, (event) => {
+        event.preventDefault();
+        void fn();
+      });
+    },
+  });
+  const render = (concurrency) =>
+    panel({ state: "active", period: { id: "one", concurrency }, models: ["demo"] });
+  render(1);
+  const form = el("work");
+  form.elements.kind.value = "team";
+  form.elements.kind.dispatchEvent(new Event("change"));
+  expect(el("parallelOption").hidden).toBe(true);
+  render(5);
+  expect(el("parallelOption").hidden).toBe(false);
+  expect(form.elements.parallel.checked).toBe(false);
+  form.elements.parallel.click();
+  expect(form.elements.saveProgress.disabled).toBe(true);
+  expect(form.elements.budget.value).toBe("0.05");
+  expect(form.elements.budget.min).toBe("0.1");
+  form.elements.budget.value = "0.1";
+  form.elements.text.value = "Review the launch";
+  expect(form.elements.model.value).toBe("");
+  form.dispatchEvent(new Event("submit", { cancelable: true }));
+  expect(calls).toHaveLength(0);
+  form.elements.model.value = "demo";
+  form.dispatchEvent(new Event("submit", { cancelable: true }));
+  await vi.waitFor(() => expect(el("workLog").textContent).toContain("Final report"));
+  expect(calls.map((r) => r.step)).toEqual([0, 5]);
+  expect(calls[0].parallel).toBe(true);
+  expect(calls[1].continuation).toBe("next");
+  expect(el("workLog").textContent).toContain("Review operations");
+  expect(el("workLog").textContent).not.toContain("undefined");
+});
+
+function compareForm() {
+  const workers = [];
+  const revoke = vi.fn();
+  vi.stubGlobal("Worker", class {
+    terminate = vi.fn();
+    postMessage = vi.fn();
+    constructor() { workers.push(this); }
+  });
+  vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:local-report");
+  vi.spyOn(URL, "revokeObjectURL").mockImplementation(revoke);
+  const form = el("work");
+  const { kind, book, text, shareSummary, against } = form.elements;
+  form.elements.model.value = Array.from(form.elements.model.options).filter(o => o.value && !o.disabled).at(-1).value;
+  kind.value = "compare";
+  kind.dispatchEvent(new Event("change"));
+  text.value = "Tôi nên kiểm tra gì?";
+  const choose = (arrayBuffer = async () => new ArrayBuffer(10)) => {
+    Object.defineProperty(book, "files", {
+      configurable: true,
+      value: [{ size: 10, name: "private.xlsx", arrayBuffer }],
+    });
+    return book.onchange();
+  };
+  const submit = () => form.dispatchEvent(new Event("submit", { cancelable: true }));
+  const summary = "3 dòng · 2 dòng lệch\nTổng A = 30 · Tổng B = 30";
+  const finish = (worker) => worker.onmessage({ data: { summary, report: "private-rows" } });
+  const consent = () => {
+    shareSummary.checked = true;
+    shareSummary.dispatchEvent(new Event("change"));
+  };
+  return { workers, revoke, choose, submit, finish, consent, summary, shareSummary, text, against };
+}
+
+it("keeps the detailed Excel report local, then bills only approved questions on one chat task", async () => {
+  const { s, calls, jobs, panel } = setup();
+  try {
+    const x = compareForm();
+    await x.choose();
+    x.finish(x.workers[0]);
+    expect(el("compareDownload").getAttribute("href")).toBe("blob:local-report");
+    expect(el("comparePreview").textContent).toBe(x.summary);
+    expect(el("runWork").disabled).toBe(true);
+    x.submit();
+    expect(jobs).toHaveLength(0);
+    x.consent();
+    const question = x.text.value;
+    x.text.value = "ế".repeat(2500);
+    x.submit();
+    expect(jobs).toHaveLength(0);
+    expect(el("workStatus").textContent).toContain("6.000 byte");
+    expect(el("work").elements.kind.disabled).toBe(false);
+    x.text.value = question;
+    x.submit();
+    await vi.waitFor(() => expect(calls).toHaveLength(1));
+    expect(jobs[0].text).toBe(x.summary + "\n\n" + question);
+    expect(jobs[0].kind).toBe("chat");
+    expect(jobs[0].saveProgress).toBe(false);
+    expect(x.text.readOnly).toBe(false);
+    x.text.value = "Đưa ra thứ tự ưu tiên.";
+    x.submit();
+    await vi.waitFor(() => expect(calls).toHaveLength(2));
+    expect(jobs[1].task).toBe(jobs[0].task);
+    expect(jobs[1].text).toBe("Đưa ra thứ tự ưu tiên.");
+    expect(calls[1].body.messages[1].content).toBe(jobs[0].text);
+    expect(JSON.stringify(jobs)).not.toMatch(/private|local-report|arrayBuffer/);
+    expect(s.active("a").spent).toBe(8);
+    expect(s.active("b").spent).toBe(0);
+    panel();
+    expect(x.revoke).toHaveBeenCalledWith("blob:local-report");
+    expect(el("compareDownload").hasAttribute("href")).toBe(false);
+    expect(el("comparePreview").textContent).toBe("");
+    expect(el("workLog").textContent).toBe("");
+  } finally {
+    s.db.close();
+  }
+});
+
+it("invalidates stale reads and consent on edits, new files, and session changes", async () => {
+  const { s, jobs, panel, show } = setup();
+  try {
+    const x = compareForm();
+    let release;
+    const late = x.choose(() => new Promise((resolve) => { release = resolve; }));
+    await x.choose();
+    release(new ArrayBuffer(10));
+    await late;
+    expect(x.workers).toHaveLength(1);
+    x.finish(x.workers[0]);
+    x.consent();
+    x.against.value = "C";
+    x.against.dispatchEvent(new Event("input"));
+    expect(el("comparePreview").textContent).toBe("");
+    expect(x.shareSummary.checked).toBe(false);
+    expect(x.text.value).toBe("Tôi nên kiểm tra gì?");
+    x.submit();
+    await x.choose();
+    await x.choose();
+    x.finish(x.workers[1]);
+    expect(el("compareDownload").hasAttribute("href")).toBe(false);
+    panel();
+    x.finish(x.workers[2]);
+    expect(el("comparePreview").textContent).toBe("");
+    expect(el("workspace").hidden).toBe(true);
+    expect(el("runWork").disabled).toBe(true);
+    x.submit();
+    expect(jobs).toHaveLength(0);
+    show();
+    expect(el("comparePreview").textContent).toBe("");
+    const { model } = el("work").elements;
+    expect(model.value).toBe("");
+    expect(el("runWork").disabled).toBe(true);
+    model.value = s.catalog.read().plans[0].models[0];
+    model.dispatchEvent(new Event("change"));
+    expect(el("runWork").disabled).toBe(false);
+    expect(jobs).toHaveLength(0);
+  } finally {
+    s.db.close();
+  }
+});
+
+it("returns to the selected column pair without keeping a workbook or permission across drafts", async () => {
+  const { s, panel, show, jobs } = setup();
+  try {
+    const form = el("work");
+    form.elements.model.value = s.catalog.read().plans[0].models[0];
+    form.elements.text.value = "saved question";
+    form.elements.saveProgress.checked = true;
+    form.dispatchEvent(new Event("submit", { cancelable: true }));
+    await vi.waitFor(() => expect(el("workLog").textContent).toContain("saved question"));
+    panel();
+    show();
+    const x = compareForm();
+    x.against.value = "C";
+    x.text.value = "";
+    await x.choose();
+    x.finish(x.workers[0]);
+    x.consent();
+    expect(el("newWork").hidden).toBe(false);
+    el("savedRefresh").click();
+    await vi.waitFor(() => expect(el("savedJobs").querySelector("button")).toBeTruthy());
+    el("savedJobs").querySelector("button").click();
+    await vi.waitFor(() => expect(el("workLog").textContent).toContain("saved question"));
+    el("backWork").click();
+    expect(form.elements.kind.value).toBe("compare");
+    expect(x.against.value).toBe("C");
+    expect(el("workStatus").textContent).toContain("Chọn lại tệp");
+    expect(el("compareDownload").hasAttribute("href")).toBe(false);
+    expect(x.shareSummary.checked).toBe(false);
+    expect(el("runWork").disabled).toBe(true);
+    expect(jobs.filter((j) => j.operation === "step")).toHaveLength(1);
   } finally {
     s.db.close();
   }

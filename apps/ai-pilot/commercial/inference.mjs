@@ -176,6 +176,7 @@ export function inference(s, config, api = openRouter()) {
     publish?.(snapshot.routes);
     return snapshot.routes;
   }
+  s.kenCapabilities = (id) => prices.get(id)?.capabilities;
   s.modelInventory = () => inventory;
   s.modelRates = (ids, { reservation = false } = {}) =>
     ids.flatMap((id) => {
@@ -455,6 +456,20 @@ export function inference(s, config, api = openRouter()) {
       s.run("INSERT INTO ai_retries VALUES(?,?,0,?)", owner, id, Date.now() + 60000);
     });
   }
+  const provisioning = new Map();
+  async function readyKey(g, funds) {
+    const starting = provisioning.get(g.id);
+    if (starting) return starting;
+    const key = keyRow(g.id);
+    if (key) return key;
+    const pending = funds.refresh().then(() => provision(g, funds));
+    provisioning.set(g.id, pending);
+    try {
+      return await pending;
+    } finally {
+      provisioning.delete(g.id);
+    }
+  }
   async function generate(owner, { id, model, ...content }, authorize, record, onDelta, scheduled = false) {
     check(routeId(model) && (!approved || approved.includes(model)), "model_unavailable");
     check(!sandbox || owners.includes(owner), "staging_only");
@@ -466,7 +481,7 @@ export function inference(s, config, api = openRouter()) {
     function requestFor(candidate) {
       const limits = {
         model,
-        maxOutput: 768,
+        maxOutput: record?.kenOutput ? Math.min(record.kenOutput, candidate.maxCompletion ?? 768) : 768,
         maxPromptUsdPerMillion: candidate.prompt,
         maxOutputUsdPerMillion: candidate.completion,
       };
@@ -527,12 +542,8 @@ export function inference(s, config, api = openRouter()) {
     if (approved && !scheduled && typeof record === "function") check(amount <= 16536, "invalid_work");
     await authorize();
     s.requireAllowance(owner, g.id, amount, g.credits);
-    let k = keyRow(g.id);
     const funds = s.funding ?? funding;
-    if (!k) {
-      await funds.refresh();
-      k = await provision(g, funds);
-    }
+    const k = await readyKey(g, funds);
     const key = await verified(g, k, model, selected);
     await funds.refresh();
     await authorize();
@@ -641,7 +652,7 @@ export function inference(s, config, api = openRouter()) {
         true,
       );
     },
-    work: workEngine(s, master, generate),
+    work: workEngine(s, master, generate, config.readCapacity),
     supportsDraftRevisions: true,
     draft,
     disable,

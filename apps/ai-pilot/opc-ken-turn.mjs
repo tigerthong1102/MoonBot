@@ -70,7 +70,7 @@ export function includeKenOffer(view,record,ken,owner) {
     view.kenFull=true;
     return;
   }
-  const quote=ken.offer(owner,view.id,view.revision);
+  const quote=ken.offer(owner,view.id,view.revision,record.tasks);
   if (quote) {
     const prior=record.tasks.find(t=>t.ken);
     const contextFrom=previousDraft(prior)?prior.id:undefined;

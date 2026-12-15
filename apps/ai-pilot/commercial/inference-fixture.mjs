@@ -5,10 +5,11 @@ import { randomUUID, randomBytes } from "node:crypto";
 import { Ledger, digest } from "../ledger.mjs";
 import { periods } from "./periods.mjs";
 import { inference, models, openRouter } from "./inference.mjs";
-export function inferenceFixture(store, master = randomBytes(32), live = false, roster) {
+export function inferenceFixture(store, master = randomBytes(32), live = false, roster, readCapacity) {
   const s = store ?? periods(new Ledger(":memory:"), "sandbox", { followWorkspace: live });
   const config = {
     environment: "sandbox",
+    readCapacity,
     workspace: randomUUID(),
     guardrail: randomUUID(),
     ...(live ? {} : { managedModels: models }),
@@ -149,7 +150,7 @@ export function inferenceFixture(store, master = randomBytes(32), live = false, 
   const ai = inference(s, config, api);
   const draft = (owner, model = models[0], authorize = async () => {}) =>
     ai.draft(owner, { id: randomUUID(), model, text: "Reply" }, authorize);
-  return { ai, s, keys, calls, draft, options };
+  return { ai, s, keys, calls, draft, options, config, api };
 }
 
 export function routeFixture(id, provider = "OpenAI") {

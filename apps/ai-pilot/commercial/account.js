@@ -20,6 +20,8 @@ const node = (parent, tag, text) => {
   return e;
 };
 const errors = {
+  team_capacity: "Gói hiện tại chưa bật năm lượt đồng thời. Chọn nhóm tuần tự.",
+  tool_result: "AI không chọn được phép tính hợp lệ. Lượt này có thể đã tính phí. Chọn Việc mới để bắt đầu lại.",
   subscription_changed: t("Thông tin thuê bao đã thay đổi. Hãy cập nhật và xem lại trước khi xác nhận.", "Your subscription changed. Refresh and review it before confirming."),
   stale_notices: t("Mốc cảnh báo vừa thay đổi. Hãy tải lại trước khi lưu.", "Your alert thresholds changed. Refresh before saving."),
   invalid_notices: t("Nhập ba số nguyên tăng dần từ 1 đến 99.", "Enter three increasing whole numbers from 1 to 99."),
@@ -160,11 +162,11 @@ async function api(path, data = {}, onDelta) {
     throw new Error(message);
   }
   if (!response.ok)
-    throw new Error(errors[result.error] ?? t("Chưa hoàn tất. Kiểm tra trạng thái trước khi thử lại.", "Check your account status before trying again."));
+    throw Object.assign(new Error(errors[result.error] ?? t("Chưa hoàn tất. Kiểm tra trạng thái trước khi thử lại.", "Check your account status before trying again.")), { code: result.error });
   if (path === "account") view = result.view;
   return result;
 }
-function bind(e, fn, type = "click") {
+function bind(e, fn, type = "click", render) {
   e.addEventListener(type, async (event) => {
     event.preventDefault();
     const button = e.querySelector("button") ?? e;
@@ -177,7 +179,8 @@ function bind(e, fn, type = "click") {
       msg(error.message);
     } finally {
       button.disabled = false;
-      if (e === el("draft") || e === el("work")) e.elements.model.onchange?.();
+      if (e === el("draft")) e.elements.model.onchange?.();
+      render?.();
     }
   });
 }
@@ -448,7 +451,12 @@ function catalogSettings(root, data, control) {
     const toggle = () => { for (const [, input] of choices) input.disabled = follow.checked; };
     follow.onchange = toggle;
     toggle();
-    const parallel = field("Số yêu cầu đồng thời (1–3)", p.concurrency, "number");
+    const maximum = p.id === "ultra" ? 5 : 3;
+    const parallel = field("Số yêu cầu đồng thời (1–" + maximum + ")", p.concurrency, "number");
+    parallel.min = "1";
+    parallel.max = String(maximum);
+    if (maximum === 5)
+      node(group, "small", "Mức 5 cho phép năm vai trò chạy song song khi máy chủ đủ tài nguyên.");
     function budget(label, micros) {
       const input = field(label, micros === null ? "" : micros / 1e6, "number");
       input.step = "0.000001";

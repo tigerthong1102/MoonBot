@@ -1,6 +1,27 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Automatic": {"localizations": {
+        "de": {"stringUnit": {"state": "translated", "value": "Automatisch"}},
+        "en": {"stringUnit": {"state": "translated", "value": "Automatic"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Automático"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "خودکار"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Automatique"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "स्वचालित"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Otomatis"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Automatico"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "自動"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "자동"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Automatyczny"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Automático"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Автоматически"}},
+        "th": {"stringUnit": {"state": "translated", "value": "อัตโนมัติ"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Otomatik"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Автоматично"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Tự chọn"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "自动"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "自動"}}
+    }},
     "My company": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "My company"}},
         "vi": {"stringUnit": {"state": "translated", "value": "Công ty của tôi"}},

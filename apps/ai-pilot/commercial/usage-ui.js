@@ -1,6 +1,8 @@
 import { t } from "./billing-language.js";
 
 const kindLabels = {
+  memory: t("Ghi chú cá nhân", "Personal notes"),
+  workbook: t("Phân tích hai cột Excel", "Two-column Excel analysis"),
   chat: t("Trò chuyện", "Chat"),
   team: t("Nhóm AI", "AI team"),
   sheet: t("Bảng tính", "Spreadsheet"),
@@ -9,6 +11,7 @@ const kindLabels = {
 };
 
 const roleLabels = {
+  memory: t("Rút ý chính", "Summarize notes"),
   chief: t("Điều hành", "Team lead"),
   salesDesk: t("Bán hàng", "Sales"),
   finance: t("Tài chính", "Finance"),

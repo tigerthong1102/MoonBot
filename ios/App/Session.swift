@@ -63,6 +63,14 @@ final class Session: ObservableObject {
     @Published private(set) var notificationChat: Chat?
 
     @Published private(set) var clientRevision = UUID()
+    @Published private var aiPermission: UUID?
+    var allowsAI: Bool { aiPermission == clientRevision && client != nil }
+
+    func allowAI(_ allowed: Bool, for revision: UUID) {
+        guard revision == clientRevision else { return }
+        aiPermission = allowed && client != nil ? revision : nil
+    }
+
     private var client: CompanionClient? {
         didSet {
             mobileSendIDs = .init()
@@ -942,6 +950,7 @@ final class Session: ObservableObject {
 
 
     func send(_ text: String, to chat: Chat) async {
+        guard allowsAI else { return }
         let generation = runtimeGeneration
         await perform { client in
             let queueRevision = chat.isBot ? self.state.botQueueRevision : nil
@@ -978,6 +987,7 @@ final class Session: ObservableObject {
         sendUnadmitted: (() -> Void)? = nil
     ) async -> Bool {
         let revision = clientRevision
+        guard allowsAI else { return false }
         let mobileSend = isMobileAccount || draftScope != nil
         guard expectedRevision == nil || expectedRevision == clientRevision else { return false }
         guard let client else {
@@ -1041,6 +1051,7 @@ final class Session: ObservableObject {
             uploaded.reserveCapacity(attachments.count)
             for attachment in attachments {
                 try Task.checkCancellation()
+                guard allowsAI, clientRevision == revision else { return false }
                 let mime = AttachmentPolicy.normalizedMIME(attachment.mime)
                 switch attachment.kind {
                 case .image:
@@ -1077,6 +1088,7 @@ final class Session: ObservableObject {
                 urls: [],
                 attachments: uploaded
             )
+            guard allowsAI, clientRevision == revision else { return false }
             if prepareScopedSend != nil {
                 guard revision == clientRevision, (localDrafts?.enabled == true) == (draftScope != nil) else { return false }
             }
@@ -1101,7 +1113,7 @@ final class Session: ObservableObject {
                 sendID = pairedID
             }
             let queueRevision = chat.isBot ? state.botQueueRevision : nil
-            if mobileSend, revision != clientRevision { return false }
+            guard allowsAI, clientRevision == revision else { return false }
             let receipt = try await client.send(text: message, to: destination, sendId: sendID, draftScope: draftScope, requireAcknowledgement: mobileSend)
             try requireCurrent(client, generation: generation)
             record(
@@ -2135,6 +2147,7 @@ final class Session: ObservableObject {
     }
 
     func edit(_ message: Message, for bot: Bot, text: String) async {
+        guard allowsAI else { return }
         await perform { try await $0.edit(botId: bot.id, messageId: message.id, text: text, threadId: bot.threadId) }
     }
 

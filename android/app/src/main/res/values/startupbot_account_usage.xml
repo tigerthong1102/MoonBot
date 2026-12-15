@@ -11,4 +11,5 @@
     <string name="usage_close">Close</string>
     <string name="usage_prior">Earlier OpenRouter reservations still pending (before today, UTC)</string>
     <string name="usage_missing">Data unavailable</string>
+    <string name="usage_plan_draft">Draft a reply using plan allowance</string>
 </resources>

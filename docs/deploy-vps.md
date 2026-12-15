@@ -1,5 +1,7 @@
 # Deploy StartupBot on a VPS
 
+> **Unavailable in this release.** The registry installer below requires a published StartupBot release and image. Publication is disabled. Use the [source build](../deploy/local/README.md) for private evaluation. Do not run the installer or registry updater yet.
+
 To keep StartupBot and its agents on your current computer and use a VPS only as a
 bot’s remote desktop, see [Bring Your Own VPS](byo-vps.md) and the
 [published setup guide](../apps/docs/content/docs/computers/byo-vps.mdx).

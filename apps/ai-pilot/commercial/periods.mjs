@@ -1,0 +1,293 @@
+import { offers } from "./offers.mjs";
+import { randomUUID } from "node:crypto";
+import { Fault } from "../ledger.mjs";
+import { commissions } from "./commissions.mjs";
+import { planFor } from "./catalog.mjs";
+
+export function requireState(ok, code = "review_required") {
+  if (!ok) throw new Fault(409, code);
+}
+
+const contractsSchema = `CREATE TABLE IF NOT EXISTS ai_contracts(orderId TEXT PRIMARY KEY REFERENCES orders(id), owner TEXT NOT NULL, retired INTEGER NOT NULL DEFAULT 0,
+        subscription TEXT UNIQUE, updated INTEGER DEFAULT 0, state TEXT NOT NULL, nextPlan TEXT, renew INTEGER, nextAt INTEGER,revision INTEGER NOT NULL DEFAULT 1);`;
+
+export function periods(ledger, environment) {
+  const { db } = ledger;
+  const get = (sql, ...args) => db.prepare(sql).get(...args);
+  const run = (sql, ...args) => db.prepare(sql).run(...args);
+  const all = (sql, ...args) => db.prepare(sql).all(...args);
+  requireState(["sandbox", "live"].includes(environment));
+  db.exec("PRAGMA synchronous=FULL");
+  ledger.tx(() => {
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS ai_authority(singleton INTEGER PRIMARY KEY CHECK(singleton=1), environment TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS ai_controls(scope TEXT PRIMARY KEY, paused INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS ai_history(id INTEGER PRIMARY KEY, at INTEGER, action TEXT, subject TEXT, detail TEXT);
+      CREATE TABLE IF NOT EXISTS ai_customers(owner TEXT PRIMARY KEY REFERENCES users(id), customer TEXT UNIQUE);
+      ${contractsSchema}
+      CREATE TABLE IF NOT EXISTS ai_periods(grantId TEXT PRIMARY KEY REFERENCES grants(id), plan TEXT NOT NULL,
+        ceiling INTEGER, frozen INTEGER DEFAULT 0, fee INTEGER, tax INTEGER, invoice TEXT);
+      CREATE TABLE IF NOT EXISTS ai_commissions(payment TEXT PRIMARY KEY, affiliate TEXT, policy INTEGER,
+        eligible INTEGER, amount INTEGER, state TEXT, releaseAt INTEGER, payout TEXT UNIQUE);
+
+  CREATE TABLE IF NOT EXISTS ai_adjustments(id TEXT PRIMARY KEY,payment TEXT NOT NULL,action TEXT NOT NULL,
+    status TEXT NOT NULL,updated TEXT NOT NULL,subtotal INTEGER NOT NULL,tax INTEGER NOT NULL);
+  CREATE INDEX IF NOT EXISTS adjustment_payment ON ai_adjustments(payment);
+  CREATE TABLE IF NOT EXISTS ai_retained(payment TEXT PRIMARY KEY,subtotal INTEGER NOT NULL,tax INTEGER NOT NULL,
+    resolution TEXT NOT NULL,evidence TEXT NOT NULL,reviewedBy TEXT);
+
+      CREATE TABLE IF NOT EXISTS ai_adjustment_notifications(event TEXT PRIMARY KEY,status TEXT,updated TEXT);
+      CREATE TABLE IF NOT EXISTS ai_adjustment_holds(payment TEXT, event TEXT PRIMARY KEY);
+      CREATE TABLE IF NOT EXISTS ai_events(id TEXT PRIMARY KEY, kind TEXT, resource TEXT, occurred TEXT,
+        hash TEXT, state TEXT, attempts INTEGER DEFAULT 0, nextAt INTEGER DEFAULT 0);
+    `);
+    if (!all("PRAGMA table_info(ai_contracts)").some((column) => column.name === "updated"))
+      db.exec("ALTER TABLE ai_contracts ADD COLUMN updated INTEGER DEFAULT 0");
+    const columns = all("PRAGMA table_info(ai_contracts)");
+    if (!columns.some((col) => col.name === "retired")) {
+      if (!columns.some((col) => col.name === "revision"))
+        db.exec("ALTER TABLE ai_contracts ADD COLUMN revision INTEGER NOT NULL DEFAULT 1");
+      db.exec(`ALTER TABLE ai_contracts RENAME TO ai_contracts_previous;
+      ${contractsSchema}
+
+      INSERT INTO ai_contracts(orderId,owner,subscription,updated,state,nextPlan,renew,nextAt,revision)
+      SELECT orderId,owner,subscription,updated,state,nextPlan,renew,nextAt,revision FROM ai_contracts_previous;
+      DROP TABLE ai_contracts_previous;`);
+    }
+    db.exec("CREATE UNIQUE INDEX IF NOT EXISTS current_contract ON ai_contracts(owner) WHERE retired=0");
+    if (!get("SELECT 1 FROM ai_authority")) {
+      requireState(
+        !get("SELECT 1 FROM users LIMIT 1") && !get("SELECT 1 FROM orders LIMIT 1"),
+        "pilot_data_refused",
+      );
+      run("INSERT INTO ai_authority VALUES(1,?)", environment);
+      for (const control of ["checkout", "inference", "provision"])
+        run("INSERT INTO ai_controls VALUES(?,1)", control);
+    }
+    requireState(get("SELECT environment FROM ai_authority").environment === environment, "wrong_environment");
+  });
+
+  const audit = (action, subject, detail) =>
+    run(
+      "INSERT INTO ai_history(at,action,subject,detail) VALUES(?,?,?,?)",
+      Date.now(),
+      action,
+      subject,
+      JSON.stringify(detail),
+    );
+  const catalog = offers({ ledger, get, run, audit });
+  const referrals = commissions({ ledger, get, run, audit });
+  const contract = (owner, orderId = null) =>
+    get(
+      "SELECT c.*,o.state AS phase,o.sku,o.session,o.url,u.customer FROM ai_contracts c JOIN orders o ON o.id=c.orderId JOIN ai_customers u ON u.owner=c.owner WHERE c.owner=? AND ((? IS NULL AND c.retired=0) OR c.orderId=?)",
+      owner,
+      orderId,
+      orderId,
+    );
+  function enabled(scope, owner) {
+    ledger.requireOpen(owner);
+    requireState(
+      get("SELECT paused FROM ai_controls WHERE scope=?", scope)?.paused === 0 &&
+        !get("SELECT 1 FROM ai_controls WHERE scope=? AND paused=1", "owner:" + owner),
+      "service_paused",
+    );
+  }
+  function restartable(c) {
+    return !!(
+      c?.subscription &&
+      !c.retired &&
+      c.state === "canceled" &&
+      !c.renew &&
+      !get("SELECT 1 FROM grants WHERE owner=? AND end>?", c.owner, Date.now())
+    );
+  }
+  function order(owner, planId, expected = 1, restart = null) {
+    const p = planFor(planId);
+    return ledger.tx(() => {
+      enabled("checkout", owner);
+      const revision = catalog.sale(planId, expected);
+      const current = contract(owner);
+      if (restart) {
+        requireState(current?.orderId === restart && restartable(current), "subscription_changed");
+        run("UPDATE ai_contracts SET retired=1 WHERE orderId=?", restart);
+        audit("retire", restart, { owner });
+      } else if (current) {
+        requireState(
+          current.sku === p.id && current.state === "pending" && (current.url || current.phase === "pending"),
+          "checkout_in_review",
+        );
+        return current;
+      }
+      const id = randomUUID();
+      run("INSERT INTO ai_customers(owner) VALUES(?) ON CONFLICT DO NOTHING", owner);
+      run(
+        "INSERT INTO orders(id,owner,sku,version,amount,currency,credits,created) VALUES(?,?,?,?,?,?,?,?)",
+        id,
+        owner,
+        p.id,
+        p.version,
+        p.amount,
+        p.currency,
+        p.allowance,
+        Date.now(),
+      );
+      run("INSERT INTO ai_contracts(orderId,owner,state,revision) VALUES(?,?,'pending',?)", id, owner, revision);
+      audit("order", id, p.id);
+      return contract(owner);
+    });
+  }
+  function grant(c, { payment, subscription, plan, start, end, fee, tax, invoice }) {
+    const p = planFor(plan);
+    return ledger.tx(() => {
+      ledger.requireOpen(c.owner);
+      const current = contract(c.owner, c.orderId);
+      requireState(
+        current?.orderId === c.orderId && current.customer === c.customer && c.customer && subscription && payment,
+      );
+      requireState(
+        Number.isSafeInteger(start) &&
+          Number.isSafeInteger(end) &&
+          end - start >= 28 * 86400000 &&
+          end - start <= 31 * 86400000,
+      );
+      const existing = get(
+        "SELECT g.*,p.plan FROM grants g JOIN ai_periods p ON p.grantId=g.id WHERE g.payment=?",
+        payment,
+      );
+      if (existing) {
+        requireState(
+          existing.orderId === c.orderId &&
+            existing.start === start &&
+            existing.end === end &&
+            existing.plan === plan &&
+            current.subscription === subscription,
+        );
+        return existing.id;
+      }
+      requireState(!current.retired, "historical_payment_review");
+      const last = get("SELECT max(end) AS boundary FROM grants WHERE orderId=?", c.orderId).boundary;
+      if (last === null) {
+        requireState(current.session === payment && current.sku === p.id && !current.subscription);
+        requireState(!get("SELECT 1 FROM grants WHERE owner=? AND end>?", c.owner, start), "overlapping_payment");
+      } else
+        requireState(
+          last === start &&
+            current.subscription === subscription &&
+            (current.nextPlan === plan ||
+              get(
+                "SELECT plan FROM ai_periods JOIN grants ON grants.id=grantId WHERE owner=? AND end=?",
+                c.owner,
+                start,
+              ).plan === plan),
+          "renewal_review",
+        );
+      const id = randomUUID();
+      run(
+        "UPDATE ai_contracts SET subscription=?,nextPlan=CASE WHEN nextPlan=? THEN NULL ELSE nextPlan END WHERE orderId=?",
+        subscription,
+        plan,
+        c.orderId,
+      );
+      run("UPDATE orders SET state='paid' WHERE id=?", c.orderId);
+      run(
+        "INSERT INTO grants(id,payment,owner,orderId,start,end,credits) VALUES(?,?,?,?,?,?,?)",
+        id,
+        payment,
+        c.owner,
+        c.orderId,
+        start,
+        end,
+        p.allowance,
+      );
+      run("INSERT INTO ai_periods(grantId,plan,fee,tax,invoice) VALUES(?,?,?,?,?)", id, p.id, fee, tax, invoice);
+      referrals.accrue(c.owner, payment, p);
+      if (get("SELECT 1 FROM ai_adjustment_holds WHERE payment=?", payment))
+        freezeInTransaction(payment, "prior_adjustment");
+      audit("grant", id, { payment, plan, start, end });
+      return id;
+    });
+  }
+  function freezeInTransaction(payment, reason) {
+    run("UPDATE ai_periods SET frozen=1 WHERE grantId IN (SELECT id FROM grants WHERE payment=?)", payment);
+    run(
+      "UPDATE ai_commissions SET state=CASE WHEN payout IS NOT NULL OR state IN ('paid','recover') THEN 'recover' ELSE 'withheld' END WHERE payment=?",
+      payment,
+    );
+    audit("hold", payment, reason);
+  }
+  const freeze = (payment, reason) => ledger.tx(() => freezeInTransaction(payment, reason));
+  function current(owner, now = Date.now()) {
+    return get(
+      `SELECT g.*,c.revision,p.plan,p.frozen,p.ceiling,c.state,c.renew,c.nextAt,c.nextPlan,
+      COALESCE((SELECT sum(a.held) FROM allocations a JOIN requests r ON r.owner=a.owner AND r.id=a.request
+       WHERE a.grantId=g.id AND r.state='held'),0) pending
+      FROM grants g JOIN ai_periods p ON p.grantId=g.id JOIN ai_contracts c ON c.orderId=g.orderId
+      WHERE c.retired=0 AND g.owner=? AND g.start<=? AND g.end>?`,
+      owner,
+      now,
+      now,
+    );
+  }
+  function active(owner) {
+    enabled("inference", owner);
+    const g = current(owner);
+    requireState(g && !g.frozen && g.state === "active", "no_active_period");
+    return g;
+  }
+  function requireAllowance(owner, grantId, amount, ceiling) {
+    const g = active(owner);
+    requireState(
+      g.id === grantId &&
+        Number.isSafeInteger(amount) &&
+        amount > 0 &&
+        Number.isSafeInteger(ceiling) &&
+        g.spent + amount <= Math.min(ceiling, g.credits, g.ceiling ?? g.credits),
+      "allowance_exhausted",
+    );
+    return g;
+  }
+  function reserve(owner, grantId, id, model, amount, ceiling) {
+    return ledger.tx(() => {
+      const g = requireAllowance(owner, grantId, amount, ceiling);
+      requireState(!get("SELECT 1 FROM ai_controls WHERE scope=? AND paused=1", "model:" + model), "model_paused");
+      catalog.admit(g, model, amount);
+      requireState(
+        get("SELECT count(*) n FROM requests WHERE owner=? AND created>?", owner, Date.now() - 60000).n < 10,
+        "rate_limit",
+      );
+      ledger.assertRequestPayer(owner, id, "managed");
+      run(
+        "INSERT INTO requests(id,owner,fingerprint,state,created) VALUES(?,?,?,'held',?)",
+        id,
+        owner,
+        grantId,
+        Date.now(),
+      );
+      run("INSERT INTO usage_details(owner,requestId,model) VALUES(?,?,?)", owner, id, model);
+      run("INSERT INTO allocations VALUES(?,?,?,?)", owner, id, g.id, amount);
+      run("UPDATE grants SET spent=spent+? WHERE id=?", amount, g.id);
+    });
+  }
+  return {
+    ledger,
+    db,
+    get,
+    run,
+    all,
+    audit,
+    catalog,
+    referrals,
+    contract,
+    restartable,
+    enabled,
+    order,
+    grant,
+    freeze,
+    freezeInTransaction,
+    current,
+    active,
+    requireAllowance,
+    reserve,
+    environment,
+  };
+}

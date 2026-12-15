@@ -72,7 +72,7 @@ import { PhonePairingQr } from "./PhonePairingQr";
 import { PhoneSetupSignInRoutes } from "./PhoneSetupSignInRoutes";
 import { productName } from "../lib/brand";
 
-import type { CompanionBridge, CompanionState } from "../lib/companion-types";
+import type { CompanionBridge, CompanionState, PhoneAccess } from "../lib/companion-types";
 export type { CompanionBridge, CompanionRoute, CompanionState, PhoneDevice } from "../lib/companion-types";
 
 type AccountBridge = NonNullable<NonNullable<Window["ogb"]>["companionAccount"]>;
@@ -87,6 +87,7 @@ interface OwnedCompanionPairingRoutePin extends CompanionPairingRoutePin {
 }
 
 interface PhonePairingRequest {
+  access?: PhoneAccess;
   routeMode: CompanionPairingRouteMode;
   accountOverride?: CompanionAccountState | null;
   generation: number;
@@ -149,6 +150,7 @@ export interface PhoneSetupController {
   setEmail: (email: string) => void;
   setCode: (code: string) => void;
   changeEmail: () => void;
+  setPairingAccess: (access?: PhoneAccess) => void;
   start: () => void;
   useLocal: () => void;
   useTailscale: () => void;
@@ -190,6 +192,8 @@ export function usePhoneSetupController(profileEmail = ""): PhoneSetupController
   const pairingRoutePinRef = useRef<OwnedCompanionPairingRoutePin | null>(null);
   const [pairingRoutePinState, setPairingRoutePinState] =
     useState<OwnedCompanionPairingRoutePin | null>(null);
+  const pairingAccess = useRef<PhoneAccess | undefined>(undefined);
+  const setPairingAccess = useCallback((access?: PhoneAccess) => { pairingAccess.current = access; }, []);
   const setupGeneration = useRef(0);
   const mounted = useRef(true);
   const companionMutationEpoch = useRef(0);
@@ -291,7 +295,7 @@ export function usePhoneSetupController(profileEmail = ""): PhoneSetupController
   );
 
   const runPairingAttempt = useCallback(
-    async ({ routeMode, accountOverride, generation }: PhonePairingRequest) => {
+    async ({ routeMode, accountOverride, generation, access }: PhonePairingRequest) => {
       const finishAttempt = () => {
         if (releasePhonePairingAttempt(pairingUiOwner.current, generation) && mounted.current) {
           setPairingBusy(false);
@@ -375,7 +379,7 @@ export function usePhoneSetupController(profileEmail = ""): PhoneSetupController
         const paired = await keepPhonePairingIfCurrent(
           () => mutateCompanionBridgeState(
             companionMutationEpoch,
-            () => companion.pairing(true),
+            () => access && companion.pairingWithAccess ? companion.pairingWithAccess(access) : companion.pairing(true),
           ),
           (opened) => closePhonePairingIfOwned(
             opened,
@@ -455,7 +459,7 @@ export function usePhoneSetupController(profileEmail = ""): PhoneSetupController
     accountOverride?: CompanionAccountState | null,
     generation = setupGeneration.current,
   ) => {
-    const request = { routeMode, accountOverride, generation };
+    const request = { routeMode, accountOverride, generation, access: pairingAccess.current };
     const decision = queuePhonePairingAttempt(pairingAttemptQueue.current, request);
     if (decision === "duplicate") return;
     claimPhonePairingAttempt(pairingUiOwner.current, generation);
@@ -808,6 +812,7 @@ export function usePhoneSetupController(profileEmail = ""): PhoneSetupController
       setCodeSent(false);
       setAccountError(null);
     },
+    setPairingAccess,
     start,
     useLocal,
     useTailscale,

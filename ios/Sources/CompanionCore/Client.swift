@@ -738,10 +738,10 @@ public struct CompanionClient: Sendable {
         try await aiScheduleRequest("receipt",account,nil,["id":id],as:AiReceipt.self)
     }
     public func aiQuote(_ account: String, input: AiInstruction) async throws -> AiQuote {
-        try await aiScheduleRequest("quote",account,input,as:AiQuote.self)
+        try await aiScheduleRequest("quote",account,input,["afterLogout":true],as:AiQuote.self)
     }
     public func enableAiSchedule(_ account: String,input: AiInstruction,id: String,quote: AiQuote) async throws -> AiScheduleList {
-        try await aiScheduleRequest("enable",account,input,["id":id,"consent":"schedule-managed-ai","model":quote.model,
+        try await aiScheduleRequest("enable",account,input,["id":id,"consent":"schedule-managed-ai-account","model":quote.model,
           "perRunMicros":quote.perRunMicros,"totalMicros":quote.totalMicros,"nextAt":quote.nextAt,"expires":quote.expires,
           "quoteId":quote.quoteId],as:AiScheduleList.self)
     }
@@ -783,17 +783,50 @@ public struct CompanionClient: Sendable {
         public let historyGeneration: Int
     }
 
+    public struct PlanUsage: Decodable, Sendable {
+        public let period, name: String
+        public let models: [String]
+        public let end, allowance, used, pending, remaining: Int64
+        public let active: Bool
+
+        var valid: Bool {
+            !period.isEmpty && !name.isEmpty && !models.isEmpty && models.allSatisfy { !$0.isEmpty }
+                && end > 0 && allowance > 0 && used >= 0 && pending >= 0
+                && remaining == max(0, max(0, allowance - used) - pending)
+        }
+    }
+
+    public struct PlanReply: Decodable, Sendable {
+        let account, id: String
+        public let reply: String
+        public let commercial: PlanUsage
+    }
+
+    public func planReply(account: String, plan: PlanUsage, model: String, text: String, id: String) async throws -> PlanReply {
+        guard plan.active, plan.remaining > 0, plan.models.contains(model), !account.isEmpty,
+              !text.isEmpty, text.utf8.count <= 12000 else { throw URLError(.badURL) }
+        let body = ["account": account, "id": id, "period": plan.period, "model": model, "text": text]
+        var request = try makeRequest("POST", "/api/commercial-draft", body: body)
+        request.timeoutInterval = 300
+        let result = try await send(request, as: PlanReply.self)
+        guard result.account == account, result.id == id, result.commercial.period == plan.period,
+              result.commercial.valid, !result.reply.isEmpty else { throw URLError(.cannotParseResponse) }
+        return result
+    }
+
     public struct AccountUsage: Decodable, Sendable {
         public struct Usage: Decodable, Sendable {
             public let settled, pending: Int64
         }
-        let account, unit: String
+        public let account: String
+        let unit: String
+        public let commercial: PlanUsage?
         public let available: Int64
         public let expires: Int64?
         public let byokTodayUTC: Usage
         public let byokPendingBeforeTodayUTC: Int64?
 
-        private enum Keys: String, CodingKey { case account, unit, available, expires, byokTodayUTC, byokPendingBeforeTodayUTC }
+        private enum Keys: String, CodingKey { case account, unit, commercial, available, expires, byokTodayUTC, byokPendingBeforeTodayUTC }
 
         public init(from decoder: Decoder) throws {
             let fields = try decoder.container(keyedBy: Keys.self)
@@ -801,6 +834,8 @@ public struct CompanionClient: Sendable {
             unit = try fields.decode(String.self, forKey: .unit)
             available = try fields.decode(Int64.self, forKey: .available)
             expires = try fields.decode(Int64?.self, forKey: .expires)
+            commercial = try fields.decodeIfPresent(PlanUsage.self, forKey: .commercial)
+            guard commercial?.valid != false else { throw URLError(.cannotParseResponse) }
             byokTodayUTC = try fields.decode(Usage.self, forKey: .byokTodayUTC)
             byokPendingBeforeTodayUTC = fields.contains(.byokPendingBeforeTodayUTC)
                 ? try fields.decode(Int64.self, forKey: .byokPendingBeforeTodayUTC) : nil
@@ -958,6 +993,10 @@ public struct CompanionClient: Sendable {
     ) {
         try Task.checkCancellation()
         let fleet = try await fleet(messages: limit)
+        return (fleet, try await waitingPages(for: fleet, limit: limit))
+    }
+
+    public func waitingPages(for fleet: Fleet, limit: Int) async throws -> [String: ThreadPage] {
         var waitingThreads: [String: ThreadPage] = [:]
         let owners = fleet.bots.map { ($0.threadId, $0.tasks ?? []) }
             + fleet.groups.map { ($0.threadId, $0.tasks ?? []) }
@@ -969,7 +1008,7 @@ public struct CompanionClient: Sendable {
             }
         }
         try Task.checkCancellation()
-        return (fleet, waitingThreads)
+        return waitingThreads
     }
 
     public struct ScopedSendRefusal: LocalizedError, Sendable {
@@ -1791,5 +1830,19 @@ public struct PendingReminderRemoval {
         guard let list, let account = scope.account else { return false }
         return self.ticket == ticket && self.client == client && list.account == account && list.revision == scope.revision &&
             list.reminders.contains { $0.id == id }
+    }
+}
+
+extension CompanionClient {
+    public func personalRouter(account: String, operation: PersonalRouter.Operation) async throws -> PersonalRouter {
+        guard let base = connection.baseURL, base.scheme == "https", token?.hasPrefix("sb_mobile_") == true,
+              !account.isEmpty else { throw URLError(.badURL) }
+        let origin = base.absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        let body = try PersonalRouter.request(operation, account: account, origin: origin)
+        var request = try makeRequest("POST", "/api/mobile-openrouter", body: body)
+        if case .ask = operation { request.timeoutInterval = 120 }
+        let response = try await send(request, as: PersonalRouter.self)
+        try response.validate(operation, owner: account, origin: origin)
+        return response
     }
 }

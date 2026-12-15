@@ -798,10 +798,10 @@ class CompanionClient(
     })
     suspend fun aiSchedules(account: String): AiScheduleList = send(aiScheduleRequest("list",account))
     suspend fun aiReceipt(account: String,id: String): AiReceipt = send(aiScheduleRequest("receipt",account) { put("id",id) })
-    suspend fun aiQuote(account: String,input: AiInstruction): AiQuote = send(aiScheduleRequest("quote",account,input))
+    suspend fun aiQuote(account: String,input: AiInstruction): AiQuote = send(aiScheduleRequest("quote",account,input) { put("afterLogout",true) })
     suspend fun enableAiSchedule(account: String,input: AiInstruction,id: String,q: AiQuote): AiScheduleList =
         send(aiScheduleRequest("enable",account,input) {
-            put("id",id); put("consent","schedule-managed-ai"); put("model",q.model); put("perRunMicros",q.perRunMicros)
+            put("id",id); put("consent","schedule-managed-ai-account"); put("model",q.model); put("perRunMicros",q.perRunMicros)
             put("totalMicros",q.totalMicros); put("nextAt",q.nextAt); put("expires",q.expires); put("quoteId",q.quoteId)
         })
     suspend fun revokeAiSchedule(account: String,row: AiSchedule): AiScheduleList =
@@ -834,12 +834,38 @@ class CompanionClient(
         }))
     }
 
+    @Serializable
+    data class PlanUsage(
+        val period: String, val name: String, val end: Long, val allowance: Long,
+        val used: Long, val pending: Long, val remaining: Long, val active: Boolean, val models: List<String>,
+    ) {
+        init {
+            require(period.isNotEmpty() && name.isNotBlank() && end > 0 && models.isNotEmpty() && models.none { it.isBlank() })
+            require(allowance > 0 && used >= 0 && pending >= 0)
+            require(remaining == ((allowance - used).coerceAtLeast(0) - pending).coerceAtLeast(0))
+        }
+    }
+
+    @Serializable
+    data class PlanReply(val account: String, val id: String, val reply: String, val commercial: PlanUsage)
+
+    suspend fun planReply(account: String, plan: PlanUsage, model: String, text: String, id: String): PlanReply {
+        require(account.isNotBlank() && plan.active && plan.remaining > 0 && model in plan.models)
+        require(text.isNotBlank() && text.toByteArray().size <= 12000)
+        val result: PlanReply = send(makeRequest("POST", "/api/commercial-draft", body = jsonBody(
+            "account" to account, "id" to id, "period" to plan.period, "model" to model, "text" to text,
+        )), twinRequestClient(300).newBuilder().retryOnConnectionFailure(false).build())
+        require(result.account == account && result.id == id && result.commercial.period == plan.period && result.reply.isNotBlank())
+        return result
+    }
+
     data class AccountUsage(
         val available: Long,
         val expires: Long?,
         val settled: Long,
         val pending: Long,
         val pendingBeforeToday: Long? = null,
+        val commercial: PlanUsage? = null,
     )
 
     suspend fun accountUsage(account: String): AccountUsage {
@@ -855,7 +881,8 @@ class CompanionClient(
         val prior = if ("byokPendingBeforeTodayUTC" in data) {
             data.amount("byokPendingBeforeTodayUTC").also { require(it >= 0) }
         } else null
-        return AccountUsage(data.amount("available"), expires, byok.amount("settled"), byok.amount("pending"), prior)
+        val commercial = data["commercial"]?.let { CompanionJson.decodeFromString<PlanUsage>(it.toString()) }
+        return AccountUsage(data.amount("available"), expires, byok.amount("settled"), byok.amount("pending"), prior, commercial)
     }
 
     suspend fun mobileHistoryScope(): MobileHistoryScope = send(makeRequest("GET", "/api/mobile-history"))

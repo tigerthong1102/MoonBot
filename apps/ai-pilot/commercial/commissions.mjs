@@ -1,0 +1,183 @@
+import { Fault } from "../ledger.mjs";
+import { opcReferrals } from "../opc-commercial.mjs";
+import { plans } from "./catalog.mjs";
+
+const initial = {
+  periods: 1,
+  renewals: false,
+  holdDays: 30,
+  minimumCents: 0,
+  methods: [],
+  fraudReview: true,
+  eligiblePlans: plans.map((p) => p.id),
+};
+function requireValid(ok, code = "commission_review") {
+  if (!ok) throw new Fault(409, code);
+}
+function validate(input) {
+  const { periods, renewals, holdDays, minimumCents, methods, fraudReview, eligiblePlans } = input ?? {};
+  const allowed = (items, choices) =>
+    Array.isArray(items) && items.length === new Set(items).size && items.every((v) => choices.includes(v));
+  requireValid(
+    Number.isSafeInteger(periods) &&
+      periods >= 1 &&
+      periods <= 120 &&
+      typeof renewals === "boolean" &&
+      (renewals ? periods > 1 : periods === 1) &&
+      Number.isSafeInteger(holdDays) &&
+      holdDays >= 0 &&
+      holdDays <= 365 &&
+      Number.isSafeInteger(minimumCents) &&
+      minimumCents >= 0 &&
+      minimumCents <= 100000000 &&
+      typeof fraudReview === "boolean" &&
+      allowed(methods, ["bank_transfer", "paypal"]) &&
+      allowed(
+        eligiblePlans,
+        plans.map((p) => p.id),
+      ),
+    "invalid_referral_policy",
+  );
+  return { periods, renewals, holdDays, minimumCents, methods, fraudReview, eligiblePlans };
+}
+
+export function commissions({ ledger, get, run, audit }) {
+  const { db } = ledger;
+  const opc = (version) =>
+    opcReferrals(ledger, { opcSandboxCatalogVersion: "ai-v1", opcReferralPolicy: { version, basisPoints: 1000 } });
+  const { code } = opc(1);
+  ledger.tx(() => {
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS ai_referral_terms(
+        version INTEGER PRIMARY KEY REFERENCES opc_referral_policies(version), settings TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS ai_payouts(
+        reference TEXT PRIMARY KEY, affiliate TEXT NOT NULL, policy INTEGER NOT NULL,
+        amount INTEGER NOT NULL, method TEXT NOT NULL, operator TEXT NOT NULL, recorded INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS ai_payout_items(
+        payment TEXT PRIMARY KEY REFERENCES ai_commissions(payment), reference TEXT NOT NULL REFERENCES ai_payouts(reference),
+        amount INTEGER NOT NULL);
+    `);
+    run("INSERT OR IGNORE INTO ai_referral_terms VALUES(1,?)", JSON.stringify(initial));
+  });
+  function policy(version) {
+    const row =
+      version === undefined
+        ? get("SELECT * FROM ai_referral_terms ORDER BY version DESC LIMIT 1")
+        : get("SELECT * FROM ai_referral_terms WHERE version=?", version);
+    requireValid(row, "unknown_referral_policy");
+    return { version: row.version, ...validate(JSON.parse(row.settings)) };
+  }
+  function publish(actor, expected, input) {
+    const terms = validate(input);
+    return ledger.tx(() => {
+      requireValid(policy().version === expected, "stale_referral_policy");
+      const next = expected + 1;
+      run("INSERT INTO opc_referral_policies VALUES(?,1000)", next);
+      run("INSERT INTO ai_referral_terms VALUES(?,?)", next, JSON.stringify(terms));
+      audit("referral_policy", actor, { version: next, ...terms });
+      return next;
+    });
+  }
+  function attribute(buyer, referralCode, expected = policy().version) {
+    const current = policy();
+    requireValid(current.version === expected, "stale_referral_policy");
+    opc(current.version).attribute(buyer, referralCode);
+  }
+  function accrue(buyer, payment, plan) {
+    requireValid(db.isTransaction);
+    const row = get(
+      `SELECT r.policy,r.basisPoints,k.owner FROM opc_referrals r JOIN opc_referral_codes k ON k.code=r.code
+      WHERE r.buyer=? AND r.catalog='ai-v1'`,
+      buyer,
+    );
+    if (!row) return;
+    requireValid(row.owner !== buyer && row.basisPoints === 1000);
+    const terms = policy(row.policy);
+    const ordinal = get("SELECT count(*) AS n FROM grants WHERE owner=?", buyer).n;
+    if (!terms.eligiblePlans.includes(plan.id) || ordinal > terms.periods || (!terms.renewals && ordinal !== 1))
+      return;
+    const amount = Math.floor(plan.amount / 10);
+    run(
+      "INSERT INTO ai_commissions VALUES(?,?,?,?,?,'pending',?,NULL)",
+      payment,
+      row.owner,
+      row.policy,
+      plan.amount,
+      amount,
+      Date.now() + terms.holdDays * 86400000,
+    );
+    audit("commission", payment, { amount, ordinal, policy: row.policy });
+  }
+  function approve(actor, payment, reviewed) {
+    ledger.tx(() => {
+      const row = get("SELECT * FROM ai_commissions WHERE payment=?", payment);
+      requireValid(
+        row?.state === "pending" && row.amount > 0 && row.releaseAt <= Date.now() && row.affiliate !== actor,
+      );
+      ledger.requireOpen(row.affiliate);
+      requireValid(!policy(row.policy).fraudReview || reviewed === true, "fraud_review_required");
+      run("UPDATE ai_commissions SET state='approved' WHERE payment=?", payment);
+      audit("approve", payment, { actor, reviewed: reviewed === true, amount: row.amount });
+    });
+  }
+  function record(actor, { payments, method, reference, amount }) {
+    requireValid(
+      Array.isArray(payments) &&
+        payments.length > 0 &&
+        payments.length <= 500 &&
+        new Set(payments).size === payments.length &&
+        payments.every((p) => typeof p === "string" && p.length <= 100) &&
+        typeof reference === "string" &&
+        /^[A-Za-z0-9_-]{6,80}$/.test(reference) &&
+        Number.isSafeInteger(amount),
+    );
+    ledger.tx(() => {
+      const rows = payments.map((p) => get("SELECT * FROM ai_commissions WHERE payment=?", p));
+      const first = rows[0];
+      requireValid(
+        first &&
+          first.affiliate !== actor &&
+          rows.every(
+            (r) =>
+              r?.state === "approved" &&
+              !r.payout &&
+              r.affiliate === first.affiliate &&
+              r.policy === first.policy &&
+              r.releaseAt <= Date.now() &&
+              r.amount > 0,
+          ),
+      );
+      ledger.requireOpen(first.affiliate);
+      const terms = policy(first.policy);
+      requireValid(
+        (!terms.methods.length || terms.methods.includes(method)) && policy().methods.includes(method),
+        "payout_method",
+      );
+      requireValid(
+        rows.reduce((sum, r) => sum + r.amount, 0) === amount && amount >= terms.minimumCents,
+        "payout_amount",
+      );
+      requireValid(
+        !get("SELECT 1 FROM ai_payouts WHERE reference=?", reference) &&
+          !get("SELECT 1 FROM ai_commissions WHERE payout=?", reference),
+        "duplicate_payout",
+      );
+      run(
+        "INSERT INTO ai_payouts VALUES(?,?,?,?,?,?,?)",
+        reference,
+        first.affiliate,
+        first.policy,
+        amount,
+        method,
+        actor,
+        Date.now(),
+      );
+      for (const row of rows) {
+        run("INSERT INTO ai_payout_items VALUES(?,?,?)", row.payment, reference, row.amount);
+        run("UPDATE ai_commissions SET state='paid' WHERE payment=?", row.payment);
+      }
+      audit("paid", reference, { actor, amount, method, count: rows.length });
+    });
+  }
+  return { code, attribute, policy, publish, accrue, approve, record };
+}

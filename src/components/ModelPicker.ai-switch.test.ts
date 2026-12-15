@@ -48,10 +48,16 @@ const trigger = () => host.querySelector<HTMLButtonElement>('[data-tour="model"]
 const buttonNamed = (name: string) => Array.from(document.querySelectorAll<HTMLButtonElement>("button"))
   .find((button) => button.getAttribute("aria-label") === name || button.textContent?.includes(name));
 
-beforeEach(() => {
+async function openSwitch(place: "header" | "panel") {
+  await act(async () => {
+    requestAiSwitch({ botId: "maus", threadId: "thread-1", turnId: "turn-1", place });
+  });
+}
+
+beforeEach(async () => {
   fixture.advanced = true;
   api.mockReset();
-  api.mockResolvedValue({ ok: true });
+  api.mockImplementation(async (path: string) => path === "/api/limit-resets" ? { checkedAt: 0, engines: [] } : { ok: true });
   fixture.dispatch = vi.fn();
   fixture.instances = [opencode, codex];
   fixture.refreshInstances = () => Promise.resolve();
@@ -59,7 +65,7 @@ beforeEach(() => {
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
-  act(() => root.render(createElement(ModelPicker, { bot: busyBot, threadId: "thread-1" })));
+  await act(async () => root.render(createElement(ModelPicker, { bot: busyBot, threadId: "thread-1" })));
 });
 
 afterEach(() => {
@@ -69,15 +75,15 @@ afterEach(() => {
 });
 
 describe("the header model chip and Switch AI", () => {
-  it("stays shut while the bot works, until Switch AI asks for it", () => {
+  it("stays shut while the bot works, until Switch AI asks for it", async () => {
     expect(trigger().disabled).toBe(true);
-    act(() => requestAiSwitch({ botId: "maus", threadId: "thread-1", turnId: "turn-1", place: "header" }));
+    await openSwitch("header");
     expect(trigger().disabled).toBe(false);
     expect(document.querySelector("[data-model-picker-content]")).not.toBeNull();
   });
 
-  it("stops that turn, not the store's model, when another AI is picked", () => {
-    act(() => requestAiSwitch({ botId: "maus", threadId: "thread-1", turnId: "turn-1", place: "header" }));
+  it("stops that turn, not the store's model, when another AI is picked", async () => {
+    await openSwitch("header");
     // Codex sits on the rail as its sign-in family, OpenAI.
     act(() => buttonNamed("OpenAI")!.click());
     act(() => buttonNamed("GPT-5.6")!.click());
@@ -85,32 +91,32 @@ describe("the header model chip and Switch AI", () => {
     expect(vi.mocked(fixture.dispatch).mock.calls.filter(([action]) => (action as { type: string }).type === "setModel")).toEqual([]);
   });
 
-  it("opens the bot panel's picker for Switch AI in Simple mode, where the panel's own Thinking row is the only effort control", () => {
+  it("opens the bot panel's picker for Switch AI in Simple mode, where the panel's own Thinking row is the only effort control", async () => {
     fixture.advanced = false;
     fixture.instances = [{ ...opencode, capabilities: { effortLevels: ["low", "high"] } }, codex];
     act(() => root.render(createElement(ModelPicker, { bot: busyBot, threadId: "thread-1", contained: true })));
-    act(() => requestAiSwitch({ botId: "maus", threadId: "thread-1", turnId: "turn-1", place: "panel" }));
+    await openSwitch("panel");
     expect(document.querySelector("[data-model-picker-content]")).not.toBeNull();
     expect(document.querySelector("[data-simple-effort]")).toBeNull();
   });
 
-  it("shows no thinking-level buttons in the chat's menu while the turn runs: the server refuses them until it ends", () => {
+  it("shows no thinking-level buttons in the chat's menu while the turn runs: the server refuses them until it ends", async () => {
     fixture.advanced = false;
     fixture.instances = [{ ...opencode, capabilities: { effortLevels: ["low", "high"] } }, codex];
     const show = (bot: Bot) => act(() => root.render(createElement(ModelPicker, { bot, threadId: "thread-1" })));
     show(busyBot);
-    act(() => requestAiSwitch({ botId: "maus", threadId: "thread-1", turnId: "turn-1", place: "header" }));
+    await openSwitch("header");
     expect(document.querySelector("[data-model-picker-content]")).not.toBeNull();
     expect(document.querySelector("[data-simple-effort]")).toBeNull();
     show({ ...busyBot, busy: false });
     expect(document.querySelector("[data-simple-effort]")).not.toBeNull();
   });
 
-  it("asks before a thread-only switch when the thread, not the bot, is on Custom permissions", () => {
+  it("asks before a thread-only switch when the thread, not the bot, is on Custom permissions", async () => {
     const bot = { ...busyBot, busy: false, approvalMode: "ask",
       tasks: [{ threadId: "thread-1", approvalMode: "custom", modelSelection: busyBot.modelSelection }] } as unknown as Bot;
     act(() => root.render(createElement(ModelPicker, { bot, threadId: "thread-1" })));
-    act(() => trigger().click());
+    await act(async () => trigger().click());
     act(() => buttonNamed("OpenAI")!.click());
     act(() => buttonNamed("GPT-5.6")!.click());
     expect(document.body.textContent).toContain("Switch model with Ask permissions?");
@@ -120,8 +126,8 @@ describe("the header model chip and Switch AI", () => {
     expect(setModels()).toEqual([[expect.objectContaining({ threadId: "thread-1", resetApprovalToAsk: true })]]);
   });
 
-  it("ignores an intent for another place", () => {
-    act(() => requestAiSwitch({ botId: "maus", threadId: "thread-1", turnId: "turn-1", place: "panel" }));
+  it("ignores an intent for another place", async () => {
+    await openSwitch("panel");
     expect(trigger().disabled).toBe(true);
   });
 });
@@ -143,16 +149,16 @@ describe("a picker that opens before its engine has listed its models", () => {
   };
 
   it.each([
-    ["Switch AI", () => act(() => requestAiSwitch({ botId: "maus", threadId: "thread-1", turnId: "turn-1", place: "header" }))],
-    ["the model chip", () => {
+    ["Switch AI", () => openSwitch("header")],
+    ["the model chip", async () => {
       act(() => root.render(createElement(ModelPicker, { bot: { ...onClaude, busy: false }, threadId: "thread-1" })));
-      act(() => trigger().click());
+      await act(async () => trigger().click());
     }],
   ])("opened by %s, says it is loading, then lands on the engine's own models when they arrive", async (_by, openPicker) => {
     fixture.instances = [claude([]), codex];
     readList([sonnet]);
     act(() => root.render(createElement(ModelPicker, { bot: onClaude, threadId: "thread-1" })));
-    openPicker();
+    await openPicker();
     expect(text()).toContain("Loading Claude models");
     expect(text()).not.toContain("No local models found");
     await act(async () => arrive());
@@ -166,21 +172,21 @@ describe("a picker that opens before its engine has listed its models", () => {
     fixture.instances = [claude([]), codex];
     readList([]);
     act(() => root.render(createElement(ModelPicker, { bot: onClaude, threadId: "thread-1" })));
-    act(() => requestAiSwitch({ botId: "maus", threadId: "thread-1", turnId: "turn-1", place: "header" }));
+    await openSwitch("header");
     await act(async () => arrive());
     expect(text()).toContain("No local models found");
     expect(text()).not.toContain("Loading Claude models");
   });
 
-  it("opens Switch AI on the bot's own engine, not the one the picker was last left on", () => {
+  it("opens Switch AI on the bot's own engine, not the one the picker was last left on", async () => {
     fixture.instances = [claude([sonnet]), codex];
     act(() => root.render(createElement(ModelPicker, { bot: { ...onClaude, busy: false }, threadId: "thread-1" })));
-    act(() => trigger().click());
+    await act(async () => trigger().click());
     act(() => buttonNamed("OpenAI")!.click());
     act(() => { window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); });
     expect(trigger().getAttribute("aria-expanded")).toBe("false");
     act(() => root.render(createElement(ModelPicker, { bot: onClaude, threadId: "thread-1" })));
-    act(() => requestAiSwitch({ botId: "maus", threadId: "thread-1", turnId: "turn-1", place: "header" }));
+    await openSwitch("header");
     expect(text()).toContain("Claude Sonnet 5");
     expect(text()).not.toContain("GPT-5.6");
   });

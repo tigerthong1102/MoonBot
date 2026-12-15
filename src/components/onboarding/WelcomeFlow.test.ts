@@ -204,7 +204,8 @@ describe("with no AI working yet", () => {
   it("shows one screen with the sign-ins and nothing that looks like it works but doesn't", async () => {
     f.state = { ...f.state, instances: [signIn()] };
     await show();
-    expect(host.querySelector("h1")?.textContent).toBe("Welcome to StartupBot");
+    expect(host.querySelector("h1")?.textContent).toBe("StartupBot");
+    expect(text()).toContain("Build Your AI Team");
     expect(text()).toContain("Connect an AI to start.");
     expect(host.querySelector("[data-demo-composer]")).toBeNull();
     expect(button("Next")).toBeUndefined();
@@ -319,7 +320,8 @@ it("lets a newcomer pick Vietnamese without completing setup or changing server 
   expect(set).toHaveBeenCalledWith("vi");
   // App loads the pack outside the welcome subtree. Its children must react without remounting.
   await act(async () => { await loadLocale("vi"); });
-  expect(host.querySelector("#welcome-title")?.textContent).toContain("Chào mừng");
+  expect(host.querySelector("#welcome-title")?.textContent).toBe("StartupBot");
+  expect(text()).toContain("Xây dựng đội ngũ AI của bạn");
   expect(host.querySelector("[data-welcome-later]")?.textContent).toBe("Thiết lập sau");
   expect(host.querySelector("select")).toBe(picker);
   expect(localStorage.getItem("omb-language")).toBe("vi");

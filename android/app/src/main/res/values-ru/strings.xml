@@ -159,8 +159,7 @@
     <string name="ui_onboardingcopy_unpaired_home_hint">На компьютере → StartupBot → Настройки → Телефон</string>
     <string name="ui_onboardingcopy_unpaired_home_title">Подключитесь, когда будете готовы</string>
     <string name="ui_onboardingcopy_welcome_connect">Подключить компьютер</string>
-    <string name="ui_onboardingcopy_welcome_subtitle">Открывайте чаты, одобряйте действия и поручайте задачи с телефона.</string>
-    <string name="ui_onboardingcopy_welcome_title">Добро пожаловать в StartupBot</string>
+    <string name="ui_onboardingcopy_welcome_subtitle">Создайте свою команду ИИ</string>
     <string name="ui_one_time">Однажды</string>
     <string name="ui_open">Открыть</string>
     <string name="ui_open_desktop">Открыть рабочий стол</string>
@@ -317,6 +316,8 @@
     <string name="ui_view_diff">Показать изменения</string>
     <string name="ui_voice">Голос</string>
     <string name="ui_voice_engine">Голосовой движок</string>
+    <string name="ui_attention_working">Работает</string>
+    <string name="ui_attention_queued">В очереди</string>
     <string name="ui_waiting_on_you">ждать тебя</string>
     <string name="ui_watch_s_computer">Посмотреть компьютер %1$s</string>
     <string name="ui_webhook_task">Задача вебхука</string>
@@ -414,7 +415,7 @@
     <string name="ai_schedule_runs">Максимум запусков (1–30)</string>
     <string name="ai_schedule_recovered">Раньше запрос уже сохранил график. Проверьте список .</string>
     <string name="ai_schedule_review">Проверить расписание и стоимость</string>
-    <string name="ai_schedule_consent">Разрешить StartupBot отправлять эту инструкцию внешнему поставщику ИИ и списывать средства с кошелька по расписанию, даже когда телефон не в сети? Здесь можно остановить будущие запуски. Выход или отзыв сеанса остановит активные расписания.</string>
+    <string name="ai_schedule_consent">Разрешить StartupBot отправлять эту инструкцию внешнему поставщику ИИ и списывать средства с кошелька по расписанию, даже когда телефон не в сети? Здесь можно остановить будущие запуски. После выхода запуски и списания продолжатся, пока вы не остановите расписание или не будут достигнуты одобренные лимиты.</string>
     <string name="ai_schedule_count">Максимум запусков: %1$d</string>
     <string name="ai_schedule_per">Лимит на запуск: %1$s</string>
     <string name="ai_schedule_total">Общий лимит: %1$s</string>
@@ -599,4 +600,5 @@
     <string name="settings_removed">Этот телефон удалён с компьютера. Повторите сопряжение для подключения.</string>
     <string name="settings_unpaired">Этот телефон не сопряжён с компьютером.</string>
     <string name="settings_always_on">Всегда включён</string>
+    <string name="usage_plan_draft">Создать черновик ответа в рамках тарифа</string>
 </resources>

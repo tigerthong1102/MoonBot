@@ -6,6 +6,23 @@ struct MobileChatButton: View {
     @State private var presenting = false
     var title: LocalizedStringKey = "Chat without a computer"
 
+    var prominent = false
+    var visible = true
+    var offerSavedAccounts = false
+    @State private var choosingAccount = false
+
+    private var savedAccounts: [Connection] {
+        guard offerSavedAccounts, let origin = Self.connection?.activeEndpoint?.url else { return [] }
+        return session.connections.filter {
+            $0.id != session.connection?.id && $0.serverEnvironmentId == "startupbot-mobile:" + origin
+        }
+    }
+
+    static var connection: Connection? {
+        guard let address = origin?.string else { return nil }
+        return Connection.parse(address)
+    }
+
     static var origin: URLComponents? {
         guard let setting = Bundle.main.object(forInfoDictionaryKey: "StartupBotMobileOrigin") as? String,
               let url = URLComponents(string: setting), url.scheme == "https", url.host?.isEmpty == false,
@@ -15,13 +32,26 @@ struct MobileChatButton: View {
     }
 
     var body: some View {
-        if let address = Self.origin?.string, let connection = Connection.parse(address) {
-            Button { presenting = true } label: {
+        if let connection = Self.connection, visible || presenting || choosingAccount {
+            let action = Button {
+                if savedAccounts.isEmpty { presenting = true }
+                else { choosingAccount = true }
+            } label: {
                 Label { Text(title, tableName: "StartupBotMobile") } icon: { Image(systemName: "bubble.left.and.bubble.right") }
                     .frame(maxWidth: .infinity)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .buttonStyle(.bordered)
+            Group {
+                if prominent { action.buttonStyle(.borderedProminent) }
+                else { action.buttonStyle(.bordered) }
+            }
             .controlSize(.large)
+            .confirmationDialog(Text(title, tableName: "StartupBotMobile"), isPresented: $choosingAccount, titleVisibility: .visible) {
+                ForEach(savedAccounts) { account in
+                    Button { session.switchComputer(to: account.id) } label: { Text(verbatim: account.name) }
+                }
+                Button { presenting = true } label: { Text("Sign in to another account", tableName: "StartupBotMobile") }
+            }
             .sheet(isPresented: $presenting) { MobileEmailLogin(connection: connection, title: title).environmentObject(session) }
         }
     }

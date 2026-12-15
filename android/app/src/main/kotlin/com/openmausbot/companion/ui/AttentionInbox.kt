@@ -12,11 +12,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.openmausbot.companion.R
 import com.openmausbot.companion.core.Bot
+import com.openmausbot.companion.core.ChatTarget
 import com.openmausbot.companion.core.BotTask
 import com.openmausbot.companion.core.CompanionState
 import com.openmausbot.companion.core.displayTitle
@@ -27,14 +30,20 @@ internal data class AttentionEntry(
     val botName: String,
     val task: BotTask,
     val queued: Boolean,
+    val target: ChatTarget = ChatTarget.Bot(botId, task.threadId),
 ) {
-    val id: String get() = "$botId-${task.threadId}"
+    val id: String get() = if (target is ChatTarget.Room) "room:$botId:${task.threadId}" else "bot:$botId:${task.threadId}"
 
-    fun statusLine(): String = when {
-        task.activity == "waiting-on-you" -> "Waiting on you"
-        task.busy == true || task.activity == "working" -> "Working"
-        queued -> "Queued"
-        else -> "Unread"
+    fun statusLine(
+        waiting: String = "Waiting on you",
+        working: String = "Working",
+        inQueue: String = "Queued",
+        unread: String = "Unread",
+    ): String = when (attentionRank(this)) {
+        0 -> waiting
+        1 -> working
+        2 -> inQueue
+        else -> unread
     }
 }
 
@@ -43,14 +52,24 @@ internal fun CompanionState.crossBotAttention(exceptBotId: String? = null): List
         .filter { it.id != exceptBotId && it.hidden != true }
         .flatMap { bot ->
             attentionTasks(bot)
-                .map { it to (pendingQueued[it.threadId].orEmpty().isNotEmpty()) }
+                .map { it to (it.activity == "queued" || pendingQueued[it.threadId].orEmpty().isNotEmpty()) }
                 .filter { (task, queued) ->
                     task.activity == "waiting-on-you" || task.activity == "working" ||
                         task.busy == true || queued || task.unread == true
                 }
                 .map { (task, queued) -> AttentionEntry(bot.id, bot.name, task, queued) }
         }
-    return entries.sortedBy(::attentionRank)
+    val channels = rooms.flatMap { room ->
+        val tasks = room.tasks.orEmpty().ifEmpty {
+            listOf(BotTask(room.threadId, room.name, room.createdAt))
+        }
+        tasks.filter { it.routineRunId == null }.mapNotNull { task ->
+            val active = if (task.threadId == room.threadId && room.busyBotId != null) task.copy(busy = true) else task
+            if (active.busy != true && active.activity !in setOf("waiting-on-you", "working", "queued")) null
+            else AttentionEntry(room.id, room.name, active, active.activity == "queued", ChatTarget.Room(room.id, active.threadId))
+        }
+    }
+    return (entries + channels).sortedBy(::attentionRank)
 }
 
 private fun attentionTasks(bot: Bot): List<BotTask> {
@@ -72,6 +91,12 @@ private fun attentionRank(entry: AttentionEntry): Int = when {
 
 @Composable
 internal fun AttentionRow(entry: AttentionEntry, onOpen: () -> Unit) {
+    val status = entry.statusLine(
+        stringResource(R.string.ui_waiting_on_you),
+        stringResource(R.string.ui_attention_working),
+        stringResource(R.string.ui_attention_queued),
+        stringResource(R.string.ui_unread),
+    )
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -93,7 +118,7 @@ internal fun AttentionRow(entry: AttentionEntry, onOpen: () -> Unit) {
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = "${entry.botName} · ${entry.statusLine()}",
+                text = "${entry.botName} · $status",
                 fontSize = 12.sp,
                 color = secondaryTint,
                 maxLines = 1,

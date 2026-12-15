@@ -159,8 +159,7 @@
     <string name="ui_onboardingcopy_unpaired_home_hint">На комп’ютері → StartupBot → Налаштування → Телефон</string>
     <string name="ui_onboardingcopy_unpaired_home_title">Підключіться, коли будете готові</string>
     <string name="ui_onboardingcopy_welcome_connect">Підключити комп’ютер</string>
-    <string name="ui_onboardingcopy_welcome_subtitle">Відкривайте чати, схвалюйте дії та доручайте завдання з телефона.</string>
-    <string name="ui_onboardingcopy_welcome_title">Вітаємо у StartupBot</string>
+    <string name="ui_onboardingcopy_welcome_subtitle">Створіть свою команду ШІ</string>
     <string name="ui_one_time">один раз</string>
     <string name="ui_open">Відкрити</string>
     <string name="ui_open_desktop">Відкритий десктоп</string>
@@ -317,6 +316,8 @@
     <string name="ui_view_diff">Показати зміни</string>
     <string name="ui_voice">Голос</string>
     <string name="ui_voice_engine">Мовний рушій</string>
+    <string name="ui_attention_working">Працює</string>
+    <string name="ui_attention_queued">У черзі</string>
     <string name="ui_waiting_on_you">Чекаємо на Вас</string>
     <string name="ui_watch_s_computer">Завантажити комп\'ютер %1$s</string>
     <string name="ui_webhook_task">Завдання вебхука</string>
@@ -414,7 +415,7 @@
     <string name="ai_schedule_runs">Максимум запусків (1–30)</string>
     <string name="ai_schedule_recovered">Раніше запрошення вже зберегло графік. Переглянути список.</string>
     <string name="ai_schedule_review">Перевірити розклад і вартість</string>
-    <string name="ai_schedule_consent">Дозволити StartupBot надсилати цю інструкцію зовнішньому постачальнику ШІ та списувати кошти з гаманця за розкладом, навіть якщо телефон офлайн? Тут можна зупинити подальші запуски. Вихід або відкликання сеансу зупиняє активні розклади.</string>
+    <string name="ai_schedule_consent">Дозволити StartupBot надсилати цю інструкцію зовнішньому постачальнику ШІ та списувати кошти з гаманця за розкладом, навіть якщо телефон офлайн? Тут можна зупинити подальші запуски. Після виходу запуски й списання триватимуть, доки ви не зупините розклад або не буде досягнуто погоджених лімітів.</string>
     <string name="ai_schedule_count">Максимум запусків: %1$d</string>
     <string name="ai_schedule_per">Ліміт за запуск: %1$s</string>
     <string name="ai_schedule_total">Загальний ліміт: %1$s</string>
@@ -599,4 +600,5 @@
     <string name="settings_removed">Телефон видалено з комп’ютера. Створіть пару ще раз, щоб підключитися.</string>
     <string name="settings_unpaired">Цей телефон не об’єднано в пару з комп’ютером.</string>
     <string name="settings_always_on">Завжди увімкнений</string>
+    <string name="usage_plan_draft">Створити чернетку відповіді в межах тарифу</string>
 </resources>

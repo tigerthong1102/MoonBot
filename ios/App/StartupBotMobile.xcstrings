@@ -1,6 +1,7 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Draft a reply using plan allowance": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Draft a reply using plan allowance"}}, "vi": {"stringUnit": {"state": "translated", "value": "Soạn phản hồi bằng hạn mức gói"}}, "de": {"stringUnit": {"state": "translated", "value": "Antwort mit dem Tarifkontingent entwerfen"}}, "es": {"stringUnit": {"state": "translated", "value": "Redactar una respuesta con el saldo del plan"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Criar rascunho de resposta usando a franquia do plano"}}, "fr": {"stringUnit": {"state": "translated", "value": "Rédiger une réponse avec le quota du forfait"}}, "hi": {"stringUnit": {"state": "translated", "value": "प्लान की सीमा में उत्तर का मसौदा बनाएँ"}}, "it": {"stringUnit": {"state": "translated", "value": "Prepara una risposta usando la quota del piano"}}, "id": {"stringUnit": {"state": "translated", "value": "Buat draf balasan dengan kuota paket"}}, "ja": {"stringUnit": {"state": "translated", "value": "プランの利用枠で返信案を作成"}}, "ko": {"stringUnit": {"state": "translated", "value": "요금제 한도로 답장 초안 작성"}}, "pl": {"stringUnit": {"state": "translated", "value": "Przygotuj odpowiedź w ramach limitu planu"}}, "ru": {"stringUnit": {"state": "translated", "value": "Создать черновик ответа в рамках тарифа"}}, "tr": {"stringUnit": {"state": "translated", "value": "Plan kotasını kullanarak yanıt taslağı oluştur"}}, "th": {"stringUnit": {"state": "translated", "value": "ร่างคำตอบโดยใช้โควตาของแพ็กเกจ"}}, "uk": {"stringUnit": {"state": "translated", "value": "Створити чернетку відповіді в межах тарифу"}}, "fa": {"stringUnit": {"state": "translated", "value": "پیش‌نویس پاسخ با سهمیه طرح"}}, "zh-Hans": {"stringUnit": {"state": "translated", "value": "使用套餐额度起草回复"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "使用方案額度草擬回覆"}}}},
     "This removes the account from this device. It does not erase account history or revoke other sessions.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "This removes the account from this device. It does not erase account history or revoke other sessions."}},
         "vi": {"stringUnit": {"state": "translated", "value": "Thao tác này xóa tài khoản khỏi thiết bị này. Lịch sử tài khoản và các phiên khác không bị xóa hoặc thu hồi."}},
@@ -756,6 +757,27 @@
         "id": {"stringUnit": {"state": "translated", "value": "Lihat hasil AI pribadi di Jadual AI. Pemberitahuan push untuk rute ini tidak tersedia."}},
         "th": {"stringUnit": {"state": "translated", "value": "ดูผลการ AI ส่วนตัวใน AI ระยะเวลา ข้อแจ้งเตือน push สําหรับการแข่งขันเหล่านี้ไม่สามารถใช้ได้"}},
         "fa": {"stringUnit": {"state": "translated", "value": "مشاهده نتایج AI شخصی در برنامه ریزی شده AI. اطلاع رسانی های فشار برای این مسابقات در دسترس نیست."}}
+      }},
+    "Sign in with your email to chat here. You can connect a computer later.": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Sign in with your email to chat here. You can connect a computer later."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Đăng nhập bằng email để chat ngay trên điện thoại. Bạn có thể kết nối máy tính sau."}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Entre com seu e-mail para conversar aqui. Você pode conectar um computador depois."}},
+        "de": {"stringUnit": {"state": "translated", "value": "Melde dich mit deiner E-Mail-Adresse an, um hier zu chatten. Einen Computer kannst du später verbinden."}},
+        "es": {"stringUnit": {"state": "translated", "value": "Inicia sesión con tu correo para chatear aquí. Puedes conectar un ordenador más tarde."}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Connectez-vous avec votre adresse e-mail pour discuter ici. Vous pourrez connecter un ordinateur plus tard."}},
+        "hi": {"stringUnit": {"state": "translated", "value": "यहाँ चैट करने के लिए अपने ईमेल से साइन इन करें। आप बाद में कंप्यूटर कनेक्ट कर सकते हैं।"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "メールアドレスでサインインすると、ここでチャットできます。パソコンは後から接続できます。"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "使用电子邮箱登录即可在这里聊天。你可以稍后再连接电脑。"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "使用電子郵件登入即可在這裡聊天。你可以稍後再連接電腦。"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Увійдіть за допомогою електронної пошти, щоб спілкуватися тут. Комп’ютер можна підключити пізніше."}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Burada sohbet etmek için e-postanızla oturum açın. Bilgisayarı daha sonra bağlayabilirsiniz."}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Zaloguj się za pomocą adresu e-mail, aby tutaj rozmawiać. Komputer możesz połączyć później."}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Войдите с помощью электронной почты, чтобы общаться здесь. Компьютер можно подключить позже."}},
+        "it": {"stringUnit": {"state": "translated", "value": "Accedi con la tua email per chattare qui. Puoi collegare un computer in seguito."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "이메일로 로그인하면 여기서 채팅할 수 있습니다. 컴퓨터는 나중에 연결해도 됩니다."}},
+        "id": {"stringUnit": {"state": "translated", "value": "Masuk dengan email untuk mengobrol di sini. Komputer dapat dihubungkan nanti."}},
+        "th": {"stringUnit": {"state": "translated", "value": "ลงชื่อเข้าใช้ด้วยอีเมลเพื่อแชตที่นี่ คุณเชื่อมต่อคอมพิวเตอร์ภายหลังได้"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "برای گفتگو در اینجا با ایمیل خود وارد شوید. می‌توانید بعداً رایانه را متصل کنید."}}
       }},
     "Chat without a computer": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Chat without a computer"}},

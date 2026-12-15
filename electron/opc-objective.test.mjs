@@ -244,12 +244,13 @@ it("accepts a numeric recipient and archives approved drafts on profile edits un
   expect((await store.run({action:"revoke",id:plan.id,confirm:plan.id,revision:edited.revision})).data.previousGoals).toBeUndefined();
 });
 it("replaces invented promotional instructions and requires correction for a draft offering discounts",async()=>{
-  const {store,plan,prompts,next}=await setup(n=>n===1?{sales:"Bảy ngày miễn phí"}:n===3?{deliverable:"Buyer Grey, take a discount today"}:{});
+  const {store,plan,prompts,next}=await setup(n=>n===1?{marketing:"Bảy ngày miễn phí"}:n===3?{deliverable:"Buyer Grey, take a discount today"}:{});
   const proposed=(await store.run(plan)).data;
-  expect(proposed.objective.constrained).toEqual(["sales"]);
+  expect(proposed.objective.constrained).toEqual(["marketing"]);
   const review=(await store.run(next(proposed))).data;
   expect(prompts[2].assignment).toBeUndefined();
   expect(JSON.stringify(prompts[2])).not.toContain(profile.goal);
+  expect(proposed.objective.plan.marketing).not.toContain("miễn phí");
   expect(proposed.objective.plan.sales).not.toContain("miễn phí");
   expect(review.objective.answers[1].warnings).toContain("offer");
   expect((await store.run({...next(review,"kenAccept"),checkedFacts:true})).error).toBe("opc_invalid");
@@ -311,8 +312,7 @@ it("keeps verified terms in the review and stops stale campaign dates and unsupp
 });
 
 it("bases finance on the ledger, never an invented break-even estimate or a partial match for a number",async()=>{
-  const {store,plan,prompts,next}=await setup(n=>n===1?{finance:"Report that we broke even."}:
-    n===2?{deliverable:"Our profit grew by 3.2 million."}:{},
+  const {store,plan,prompts,next}=await setup(n=>n===2?{deliverable:"Our profit grew by 3.2 million."}:{},
     {cashSource:"Ledger",cash:"2026-12,VND,5000000,3200000\n2026-12-01,t1,out,1800000"});
   const proposed=(await store.run({...plan,roles:["finance"]})).data;
   expect(proposed.objective.plan.finance).not.toContain("broke even");
@@ -452,11 +452,11 @@ it.each(["Can your team design our menu?","Nhóm tôi cần thiết kế thực 
 });
 
 it("keeps an ordered approval, action and measured outcome even for a single generated operation",async()=>{
-  const {store,plan,next}=await setup(n=>n===2?{deliverable:"Test reservation slots with consenting galleries.",metric:"Number of confirmed slots"}:{});
+  const {store,plan,next}=await setup(n=>n===2?{deliverable:"Test reservation slots with consenting galleries.",metric:"passed"}:{});
   const proposal=(await store.run({...plan,roles:["operations"]})).data;
   const [a]=(await store.run(next(proposal))).data.objective.answers;
   expect(a.warnings).toEqual([]);
-  expect(a.deliverable.split("\n")).toEqual([expect.stringMatching(/^1.*owner approves/),expect.stringMatching(/^2.*Test reservation/),expect.stringMatching(/^3.*including zero.*confirmed slots/)]);
+  expect(a.deliverable.split("\n")).toEqual([expect.stringMatching(/^1.*owner approves/),expect.stringMatching(/^2.*Test reservation/),expect.stringMatching(/^3.*including zero.*expected result/)]);
 });
 
 it("uses the approved goal throughout and requires revision for an invented success threshold",async()=>{
@@ -492,7 +492,7 @@ it("distinguishes 24/7 service from scheduled dates in the summary and acceptanc
   expect(calendarDate("Monitor the 24/7 scheduling service")).toBe(false);
   for (const value of ["ngày 24/7","on 24/7","24/7/2026","24/7 support by 15/06/2024","2026-07-24"])
     expect(calendarDate(value)).toBe(true);
-  const {store,plan,next}=await setup(n=>n===2?{deliverable:"Monitor the 24/7 scheduling service",metric:"Count of completed reservations"}:
+  const {store,plan,next}=await setup(n=>n===2?{deliverable:"Monitor the 24/7 scheduling service",metric:"passed"}:
     n===3?{decision:"Monitor the 24/7 scheduling service"}:{},{product:"24/7 scheduling service"});
   const proposed=(await store.run({...plan,roles:["operations"]})).data;
   const review=(await store.run(next(proposed))).data;
@@ -544,6 +544,114 @@ it("uses only available review actions for a standalone sale with no quote",asyn
   expect(summary.replaced).toEqual(["decision","next"]);
   expect(summary.risks).toContain("chưa có báo giá đã duyệt");
   expect(summary.next).not.toContain("Mai");
+});
+
+it.each([
+  ["vi","Gửi email xin phép từng studio ảnh tại Huế để thử nghiệm đặt lịch chụp trong vòng 7 ngày."],
+  ["en","Compile a list and email every studio for permission."],
+  ["vi","Liên hệ studio ảnh tại Huế để xin phép thử đặt lịch."],
+  ["vi","Gọi khách hàng để kiểm tra lịch đặt."],
+  ["vi","Gửi yêu cầu đến máy chủ thử nghiệm và cho tất cả khách hàng."],
+  ["en","Send a test request to the local endpoint and to all customers."],
+  ["en","Call the mock API or the customer."],
+  ["en","Send a sample to the local test endpoint and then email all customers."],
+  ["en","Never call customers. Send a request to each studio."],
+  ["en","Send a request to customers and log it in the local test endpoint."],
+  ["vi","Gửi yêu cầu đến máy chủ thử nghiệm, rồi gọi cho khách."],
+  ["vi","Lập danh sách rồi nhắn tin cho từng studio."],
+  ["en","Call each customer and request permission to send a sample."],
+])("requires an internal alternative before accepting an outreach instruction in %s",async (locale,deliverable)=>{
+  const {store,plan,next,prompts}=await setup(n=>n===2?{deliverable,metric:"passed"}:{},{locale});
+  const proposal=(await store.run({...plan,roles:["operations"]})).data;
+  const review=(await store.run(next(proposal))).data;
+  const [a]=review.objective.answers;
+  expect(a.warnings).toContain("outreach");
+  expect(a.deliverable).not.toContain(deliverable);
+  expect(a.next).toContain(locale==="vi"?"nội bộ":"internal");
+  expect(prompts[2].results).toEqual([{key:"operations",needsRevision:["outreach"]}]);
+  expect((await store.run({...next(review,"kenAccept"),checkedFacts:true})).error).toBe("opc_invalid");
+});
+
+it.each([
+  "Send a fictional booking request to the local test endpoint and verify that conflicting slots are rejected.",
+  "Call the mock API with a fictional booking.",
+  "Record the result and do not call customers.",
+  "Check for duplicate requests without calling customers.",
+  "Gửi yêu cầu đặt lịch đến máy chủ thử nghiệm.",
+  "Dùng dữ liệu mẫu, không gọi cho khách.",
+  "Chỉ kiểm tra nội bộ, không liên hệ studio hay gọi khách hàng.",
+  "Kiểm tra thông tin liên hệ trên dữ liệu mẫu.",
+  "Gọi API giả lập và lưu kết quả thử nghiệm.",
+  "Draft an email for the owner's review.","Soạn nội dung email để chủ doanh nghiệp duyệt.","Review contact permissions for the pilot.","Prepare a draft but do not send it.","Soạn thư nội bộ, không gửi cho khách."])("allows internal preparation · %s",async deliverable=>{
+  const {operationsReview}=await import("./opc-choices.mjs");
+  const warnings=[];
+  const answer={deliverable,metric:"passed"};
+  operationsReview({locale:"en",goal:profile.goal},answer,warnings);
+  expect(warnings).toEqual([]);
+  expect(answer.deliverable).toContain(deliverable);
+});
+
+it("offers measurable internal results and keeps a fabricated response count out of the draft",async()=>{
+  const {operationsReview,operationsSchema}=await import("./opc-choices.mjs");
+  expect(operationsSchema.metric.enum).toEqual(["passed","rework","missing","conflicts"]);
+  const answer={deliverable:"Thử nhập lịch trùng giờ với dữ liệu mẫu.",metric:"conflicts"};
+  const warnings=[];
+  operationsReview({locale:"vi",goal:"Kiểm tra lịch"},answer,warnings);
+  expect(warnings).toEqual([]);
+  expect(answer.deliverable).toContain("Số xung đột phát hiện trong dữ liệu mẫu");
+  const invalid={deliverable:"Test imported records for duplicates.",metric:"Replies from 15 studio owners"};
+  operationsReview({locale:"en",goal:"Check bookings"},invalid,warnings);
+  expect(warnings).toContain("incomplete");
+  expect(invalid.deliverable).not.toContain("15 studio owners");
+});
+
+it.each([["sales"],["finance"],["sales","finance"],["operations","sales","finance","marketing"]].map(roles=>({roles})))(
+  "does not spend output tokens generating fixed assignments for $roles",async({roles})=>{
+    let keys;
+    const {store,plan,prompts}=await setup((n,signal,required)=>{keys=required;},
+      {cashSource:"Ledger",cash:"2026-12,VND,5000000,3200000\n2026-12-01,t1,out,1800000"});
+    const proposed=(await store.run({...plan,roles})).data.objective;
+    const dynamic=roles.filter(key=>!["sales","finance"].includes(key));
+    expect(keys).toEqual(["strategy","questions",...dynamic]);
+    expect(prompts[0].scope.map(item=>item.role)).toEqual(dynamic);
+    expect(prompts[0].roles).toEqual(roles);
+    expect(proposed.status).toBe("proposed");
+    expect(proposed.limit).toBe(roles.length+2);
+    for(const role of roles) expect(proposed.plan[role]).toBeTruthy();
+    if(roles.includes("finance")) expect(proposed.plan.finance).toMatch(/reconcile/i);
+    if(roles.includes("sales")) expect(proposed.plan.sales).toContain("verified product");
+  });
+
+it("rejects unexpected generated assignments instead of treating them as verified terms",async()=>{
+  const {store,plan}=await setup(()=>({sales:"The buyer has paid."}));
+  const outcome=(await store.run({...plan,roles:["sales"]})).data.objective;
+  expect(outcome.status).toBe("blocked");
+  expect(outcome.plan).toBeUndefined();
+});
+
+it.each([
+  ["en","California requires an annual filing fee."],
+  ["vi","Bạn phải nộp lệ phí đăng ký."],
+])("withholds unsupported local rules from both the plan and the assigned worker · %s",async(locale,claim)=>{
+  const {store,plan,prompts}=await setup(n=>n===1?{lead:"operations"}:n===2?
+    {strategy:claim,operations:claim,questions:"What would change the decision?"}:{},{locale});
+  const {id,confirm,revision,model}=plan;
+  const place={country:"US",state:"California",city:"San Francisco",form:"LLC",operates:"Online"};
+  const saved=(await store.run({action:"kenPlace",id,confirm,revision,place})).data;
+  const result=(await store.run({action:"kenPlan",id,confirm,revision:saved.revision,model,autoTeam:true,goal:"Test an internal workflow."})).data;
+  expect(result.objective.status).toBe("proposed");
+  expect(prompts[1].locality.country).toBe("US");
+  expect(result.objective.constrained).toEqual(expect.arrayContaining(["strategy","operations"]));
+  expect(result.objective.plan.strategy).toBe(result.objective.locality.check);
+  expect(result.objective.plan.questions).toBe("What would change the decision?");
+  expect(JSON.stringify(result.objective.plan)).not.toContain(claim);
+  expect(prompts).toHaveLength(2);
+  const approved=await store.run({action:"kenApprove",id,confirm,model,revision:result.revision,
+    objective:result.objective.id,limit:result.objective.limit,departmentModels:{operations:model}});
+  expect(approved.data?.objective.status).toBe("review");
+  expect(prompts[2].assignment).toBe(result.objective.plan.operations);
+  expect(JSON.stringify(prompts.slice(2))).not.toContain(claim);
+  expect(prompts).toHaveLength(4);
 });
 it.each([false,true])("keeps the approved research sharing scope during a saved campaign revision · shared=%s",async shared=>{
   const {localObjectives}=await import("./opc-objective.mjs");

@@ -10,6 +10,10 @@ export function specialistText(locale) {
 // Model selection is distinct from the text shown to a customer. Never interpolate
 // a model-supplied question, promise or unsupported payment status in these fields.
 const topics={
+  sunlight:"kenGoal.topics.sunlight",
+  plants:"kenGoal.topics.plants",
+  bookingRoles:"kenGoal.topics.bookingRoles",
+  sharedCalendar:"kenGoal.topics.sharedCalendar",
   needs:"kenGoal.topics.needs",
   workflow:"kenGoal.topics.workflow",
   collaboration:"kenGoal.topics.collaboration",
@@ -17,6 +21,7 @@ const topics={
   inputs:"kenGoal.topics.inputs",
 };
 const pending={
+  payment:"kenGoal.pending.payment",
   setupAccess:"kenGoal.pending.setupAccess",
   timingPrice:"kenGoal.pending.timingPrice",
   setup:"kenGoal.pending.setup",
@@ -54,12 +59,26 @@ export function salesSchema(fields) {
   const setup=/cài đặt|thiết lập|\b(?:set[ -]?up|installation|install)\b/u.test(q);
   const sharedUse=/(?:dùng|sử dụng|áp dụng) cho (?:[2-9]|[1-9]\d+|hai|ba|bốn|nhiều) (?:người|nhiếp ảnh gia|nhân viên|tài khoản|thành viên)|\b(?:can|could) (?:two|three|multiple|[2-9]|[1-9]\d+) (?:photographers|users|people|staff members|employees) (?:use|share|access|log in)\b/u.test(q);
   const access=sharedUse || /(?:dùng|sử dụng|truy cập|đăng nhập|dùng cho).{0,64}(?:cùng lúc|đồng thời)|cùng sử dụng|dùng chung|người dùng|quyền truy cập|\b(?:multi[- ]user|simultaneous access|user limit|shared access|use it together|access rights|concurrent users)\b/u.test(q);
-  const time=/thời hạn|bao lâu|giao hàng|giao trong|\d+\s*(?:ngày|giờ|tuần)|\b(?:delivery|deadline|hours?|days?|by tomorrow)\b/u.test(q);
-  const price=/giảm giá|chiết khấu|báo giá|mức giá|giá này|\b(?:discount|price|pricing|quote)\b/u.test(q);
+  const timeline=q.replace(/\d+\s*giờ (?:có )?nắng|\bhours? of (?:direct )?(?:sun|sunlight)\b/gu,"");
+  const time=/thời hạn|bao lâu|giao hàng|giao trong|\d+\s*(?:ngày|giờ|tuần)|\b(?:delivery|deadline|hours?|days?|by tomorrow)\b/u.test(timeline);
+  const priceText=q.replace(/(?:báo giá|giá này) (?:có )?(?:bao )?gồm (?:phí )?(?:cài đặt|thiết lập)|\b(?:quote|price) (?:include[sd]?|cover[s]?) (?:the )?(?:set[ -]?up|installation)\b/gu,"");
+  const price=/giảm giá|chiết khấu|báo giá|mức giá|giá này|giá bao nhiêu|\b(?:discount|price|pricing|quote|how much)\b/u.test(priceText);
+  const payment=/thanh toán|trả góp|đặt cọc|\b(?:pay|payment|deposit|installments?)\b/u.test(q);
   const file=/tệp|định dạng|thiết kế|in ấn|\b(?:files?|format|design|pdf|printing)\b/u.test(context);
-  const topicsForBuyer=access?["collaboration","workflow"]:file?["format","inputs"]:["needs","workflow"];
-  const checks=setup && access?["setupAccess"]:time && price?["timingPrice"]:
-    [setup && "setup",access && "access",time && "timing",price && "pricing"].filter(Boolean);
+  const calendar=/lịch (?:hẹn|chụp|đặt)|đặt lịch|\b(?:scheduling|calendars?|appointments?|bookings?)\b/u.test(context);
+  const plants=/cây (?:cảnh|trồng|trong nhà)|chăm sóc cây|làm vườn|\b(?:houseplants?|plant care|gardening)\b/u.test(context);
+  const topicsForBuyer=access && calendar?["sharedCalendar","bookingRoles"]:
+    access?["collaboration","workflow"]:file?["format","inputs"]:plants?["plants","sunlight"]:["needs","workflow"];
+  const checks=[];
+  const concurrent=sharedUse || /cùng lúc|đồng thời|cùng sử dụng|\b(?:simultaneous|together|concurrent)\b/u.test(q);
+  if (setup && access && concurrent) checks.push("setupAccess");
+  else {
+    if (setup) checks.push("setup");
+    if (access) checks.push("access");
+  }
+  if (time && price) checks.push("timingPrice");
+  else if (time || price) checks.push(time?"timing":"pricing");
+  if (payment) checks.push("payment");
   return {deliverable:{enum:topicsForBuyer},pending:{enum:checks.length?checks:["scope"]}};
 }
 export const campaignSchema={cta:choices(invitations),channel:choices(channels),next:choices(timing)};
@@ -108,18 +127,59 @@ export function campaignReview(fields,answer,warnings) {
 
 export function salesReview(fields,answer,warnings) {
   const t=specialistText(fields.locale);
-  const question=pick(topics,answer.deliverable,t);
-  const check=pick(pending,answer.pending,t);
+  const design=/(?:thiết kế|\bdesign\b)/iu.test(fields.product.normalize("NFC"));
+  const question=design && answer.deliverable==="inputs"?
+    t("kenGoal.designInputs"):
+    pick(topics,answer.deliverable,t);
+  const checks={...pending};
+  if (design) {
+    checks.scope="kenGoal.design.scope";
+  }
+  if (/giảm giá|chiết khấu|\bdiscount\b/iu.test(fields.question.normalize("NFC"))) {
+    checks.pricing="kenGoal.design.pricing";
+    checks.timingPrice="kenGoal.design.timingPrice";
+  }
+  const check=pick(checks,answer.pending,t);
   const allowed=salesSchema(fields);
   if (!question || !check || !allowed.deliverable.enum.includes(answer.deliverable) ||
       !allowed.pending.enum.includes(answer.pending)) warnings.push("unverified_reference");
-  if (!warnings.length) answer.topic=answer.deliverable;
-  else delete answer.pending;
   const hello=t("kenGoal.salesHello",{customer:fields.customer});
-  const scope=check?t("kenGoal.salesCheck",{scope:check}):"";
-  answer.deliverable=[hello,fields.product,...(warnings.length?[]:[scope,question])].join("\n");
+  const lines=[hello,fields.product];
+  const options=allowed.pending.enum;
+  const ordered=warnings.length?options:[answer.pending,...options.filter(key=>key!==answer.pending)];
+  if (!warnings.length) {
+    answer.topic=answer.deliverable;
+    if (ordered.length>1) answer.otherChecks=ordered.slice(1);
+    const items=ordered.map(key=>pick(checks,key,t));
+    const list=new Intl.ListFormat(nativeText.nativeLanguage(fields.locale)??"en").format(items);
+    lines.push(t("kenGoal.salesCheck",{scope:list}),question);
+  } else delete answer.pending;
+  answer.deliverable=lines.join("\n");
   answer.basis=fields.question;
-  answer.next=t("kenGoal.salesNext");
+  const task=t("kenGoal.salesChecklist");
+  answer.next=[task,...ordered.map(key=>"• "+pick(checks,key,t))].join("\n");
+}
+
+const trialMetrics={
+  passed:"kenGoal.trialMetrics.passed",
+  rework:"kenGoal.trialMetrics.rework",
+  missing:"kenGoal.trialMetrics.missing",
+  conflicts:"kenGoal.trialMetrics.conflicts",
+};
+export const operationsSchema={metric:choices(trialMetrics)};
+
+function proposesOutreach(text) {
+  const value=text.normalize("NFC").toLowerCase().replace(/\s+/gu," ")
+    .replace(/\b(?:do not|don't|never|without) (?:call(?:ing)?|messag(?:e|ing)|phon(?:e|ing)|text(?:ing)?|send(?:ing)?|contact(?:ing)?|publish(?:ing)?|email(?:ing)?)\b/gu,"")
+    .replace(/(?:không|chưa) (?:liên hệ|gọi|nhắn tin) (?:khách hàng|khách|studio|đối tác) (?:hay|hoặc) (?:liên hệ|gọi|nhắn tin)(?=\s)/gu,"")
+    .replace(/(?:không|chưa) (?:gửi|nhắn tin|liên hệ|gọi(?: điện| cho)?|đăng bài)(?=\s|$|[.!?,;])/gu,"")
+    // Exempt only the action with an explicit test destination. Keep any
+    // following instructions in the text so a second recipient is checked.
+    .replace(/\b(?:send (?:(?!(?:to|and|then|email|contact|call) )[\p{L}\d-]+ ){0,12}to |call )(?:the |a )?(?:local |mock |sandbox |test )+(?:api|endpoint|server|inbox)\b(?! (?:and|or) (?:to )?(?:(?:the|all|our|each|every|a) ){0,2}(?:clients?|customers?|studios?|owners?|buyers?|partners?)\b)/gu," ")
+    .replace(/(?:^|(?<=\s))gửi (?:(?!(?:đến|cho|tới|và|rồi|gọi|gửi) )[\p{L}\d-]+ ){0,12}(?:đến|tới|cho) (?:máy chủ|api|endpoint|hộp thư) (?:thử nghiệm|giả lập|cục bộ)(?! (?:và|hoặc) (?:cho |đến |tới )?(?:tất cả |các |từng )?(?:khách|studio|đối tác|người mua))(?=\s|$|[.!?,;])/gu," ");
+  return /(?:^|[^\p{L}])(?:gửi|nhắn tin|gọi (?:điện|cho|khách|từng|studio|đối tác|người mua)|liên hệ (?:với|từng|các|khách|studio|đối tác|người mua|chủ)|đăng (?:bài|lên))(?=\s|$)/u.test(value) ||
+    /\b(?:send|reach out to|publish|contact(?! (?:permissions?|lists?|details?|information|records?)\b)|call (?:each|the|every|all|customers?|clients?))\b/u.test(value) ||
+    /(?:^|[.!?,;] |\b(?:then|and|to|please) )(?:e-?mail|message|text|phone|call|dm) (?!response|draft|template|volume|count|rate)/u.test(value);
 }
 
 // A generated action and measurement sit between owner approval and a check of
@@ -127,10 +187,18 @@ export function salesReview(fields,answer,warnings) {
 export function operationsReview(fields,answer,warnings) {
   const t=specialistText(fields.locale);
   const action=answer.deliverable.trim();
-  const metric=answer.metric.trim();
-  if (metric.length<5 || /\bSOP\b|số (?:lượng )?bước|number of steps/iu.test(metric) || /[\p{N}%≥>]/u.test(metric) || metric===action || /^\d+[.)]/u.test(action) ||
-      /\b(?:already|at least|minimum|call them)\b|ít nhất|tối thiểu|đã liên hệ|đã hoàn thành/iu.test(action+" "+metric)) warnings.push("incomplete");
-  answer.deliverable=t("kenGoal.operationsSteps",{action,metric});
+  const metric=pick(trialMetrics,answer.metric,t);
+  if (proposesOutreach(action)) {
+    warnings.push("outreach");
+    answer.deliverable=t("kenGoal.outreachBlocked");
+    answer.basis=fields.goal;
+    answer.next=t("kenGoal.outreachNext");
+    delete answer.metric;
+    return;
+  }
+  if (!metric || /^\d+[.)]/u.test(action) ||
+      /\b(?:already|at least|minimum|call them)\b|ít nhất|tối thiểu|đã liên hệ|đã hoàn thành/iu.test(action)) warnings.push("incomplete");
+  answer.deliverable=t("kenGoal.operationsSteps",{action,metric:metric??t("kenGoal.chooseMeasure")});
   answer.basis=fields.goal;
   answer.next=t("kenGoal.operationsNext");
   delete answer.metric;

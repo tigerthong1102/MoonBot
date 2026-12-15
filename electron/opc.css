@@ -17,3 +17,4 @@ button:not([data-select-trigger],[role=option]) { margin-block: 4px; margin-inli
 #opcContent > details, [data-today] { border-top:1px solid var(--color-hairline); margin-top:14px; padding-block:8px; }
 [data-today] > div { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(12rem,100%),1fr)); }
 pre { white-space:pre-wrap; font:inherit; background:var(--color-raised); padding:16px; border-radius:12px; }
+[data-ken] canvas { display:block; width:min(100%, 340px); height:auto; border-radius:14px; }

@@ -12,7 +12,7 @@ it.each([
     direction:"in",entries:[{category:"in",amount:"USD 8.00"}]};
   const sale={deliverable:"needs",pending:"scope"};
   const campaign={deliverable:"Studio",cta:"needs",channel:"email",next:"nextDay"};
-  const operations={deliverable:"Review a sample",metric:"Products needing manual corrections"};
+  const operations={deliverable:"Review a sample",metric:"rework"};
   const finance={basis:"in",deliverable:"payment"};
   const warnings=[];
   salesReview(fields,sale,warnings);

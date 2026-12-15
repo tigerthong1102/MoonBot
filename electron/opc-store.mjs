@@ -52,7 +52,7 @@ function workspace(file,http,owner,save,load,current) {
           Object.hasOwn(body,"account") || Object.hasOwn(body,"owner")) return { error: "opc_invalid" };
       if (body.action==="localModels") return drafts.models();
       if (!goals && body.action==="localDraft") return drafts.generate(body);
-      if (body.action==="localDraft" || (goals && ["kenPlan","kenApprove","kenCorrect"].includes(body.action))) {
+      if (body.action==="localDraft" || (goals && ["kenPlan","kenApprove","kenCorrect","kenMeet"].includes(body.action))) {
         if (inferring) return {error:"opc_busy"};
         inferring=true;
         const task=body.action==="localDraft" ? drafts.generate(body) : goals.handle(body);
@@ -63,12 +63,12 @@ function workspace(file,http,owner,save,load,current) {
       return execute(body);
     },
   };
-  function execute(body,generated,objective) {
+  function execute(body,generated,objective,location) {
     try {
       current?.();
       db.exec("BEGIN IMMEDIATE");
       const before=db.prepare("SELECT total_changes() n").get().n;
-      const data = company(owner, body, { freshDraft: true, generated,objective });
+      const data = company(owner, body, { freshDraft: true, generated,objective,location });
       if (save && db.prepare("SELECT total_changes() n").get().n!==before) save(db);
       db.exec("COMMIT");
       return { data };

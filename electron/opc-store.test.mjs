@@ -81,6 +81,7 @@ it("uses one explicit installed model and only marketing fields, then saves a re
   expect(result.data.tasks[0]).toMatchObject({status:"review",modelCalls:1,providerCostMicros:0,
     local:{input:70,output:8,model:body.model},output:expect.stringContaining(profile.product)});
   expect(payload.model).toBe(body.model);
+  expect(payload).toMatchObject({think:false,options:{num_predict:64}});
   expect(JSON.parse(payload.messages[1].content)).not.toHaveProperty("customer");
   expect(payload.messages[1].content).not.toContain(profile.quote);
   expect((await store.run(body)).error).toBe("opc_changed");
@@ -140,4 +141,36 @@ it("archives local usage without draft text and clears totals when revoked",asyn
   expect(JSON.stringify(changed)).not.toContain(data.tasks[0].output);
   const revoked=store.run({...body,action:"revoke",revision:changed.revision}).data;
   expect(revoked.pastOutcomes).toBeUndefined();
+});
+
+it("shares only in-flight tag reads after unlock and returns every local name without inference or profile data",async()=>{
+  const item=(name,extra={})=>({name,model:name,digest:"a".repeat(64),size:10,details:{format:"gguf"},...extra});
+  const models=[item("org/qwen:9b"),item("org/qwen:9b"),null,item("model:cloud"),item("remote:1b",{remote_host:"other"}),
+    item("embed:1b",{capabilities:["embedding"]}),item("chat:latest-omb-32k")];
+  const http=vi.fn(async()=>Response.json({models}));
+  const store=openLocalCompany(directory(),http);
+  stores.add(store);
+  const list=()=>store.run({action:"localModels"});
+  expect((await list()).error).toBe("opc_locked");
+  expect(http).not.toHaveBeenCalled();
+  await store.run({action:"unlock",sample:true});
+  const [a,b]=await Promise.all([list(),list()]);
+  expect(a).toEqual(b);
+  expect(a.data).toEqual([
+    {id:"org/qwen:9b",available:true},{id:"model:cloud",available:false},{id:"remote:1b",available:false},
+    {id:"embed:1b",available:false},{id:"chat:latest-omb-32k",available:true},
+  ]);
+  expect(http).toHaveBeenCalledExactlyOnceWith("http://127.0.0.1:11434/api/tags",
+    {redirect:"error",method:"GET",signal:expect.any(AbortSignal)});
+  models.length=0;
+  expect(await list()).toEqual({data:[]});
+  expect(http).toHaveBeenCalledTimes(2);
+  http.mockRejectedValueOnce(new Error("offline"));
+  expect(await list()).toEqual({error:"opc_local_failed"});
+});
+
+it("rechecks chat capabilities before releasing any draft fields to a selected local model",async()=>{
+  const {store,body,requests}=localFixture(()=>{}, {}, {capabilities:["embedding"]});
+  expect((await store.run(body)).error).toBe("opc_local_failed");
+  expect(requests.map(url=>url.split("/").at(-1))).toEqual(["tags","show"]);
 });

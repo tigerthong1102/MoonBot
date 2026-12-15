@@ -76,6 +76,7 @@ export const VITEST_SUBSETS = {
     part: "locale tests",
     files: [
       "src/",
+      "electron/opc-",
       "electron/cua-launch.test.mjs",
       "electron/cua-watch-restart.test.mjs",
       "electron/cua-windows-isolation.test.mjs",
@@ -281,23 +282,39 @@ export const VITEST_SUBSETS = {
 };
 
 /** Renderer files that also run outside the renderer: the server imports
- * them, or the macOS app-frame smoke bundles them. ci-scope.test.ts holds this
- * equal to the import graph. The language packs are left out, though the
+ * them, Electron loads the shared picker, or the macOS app-frame smoke bundles
+ * them. ci-scope.test.ts holds this equal to the import graph. The language
+ * packs are left out, though the
  * server reads their "server." lines: a change to English runs every Linux test,
  * and one to another language runs every test that reads it (the locale tests). */
 export const SRC_OUTSIDE_RENDERER = [
+  "src/components/MenuMotion.tsx",
+  "src/components/Select.tsx",
+  "src/components/SettingsPrimitives.tsx",
   "src/components/app/app-frame-host.ts",
+  "src/components/menu-press.ts",
+  "src/components/menu-recipe.ts",
+  "src/hooks/use-popover-dismiss.ts",
+  "src/lib/brand.ts",
   "src/lib/citations.ts",
+  "src/lib/clipboard-write.ts",
+  "src/lib/cn.ts",
   "src/lib/composer-attachments.ts",
+  "src/lib/copy-text.ts",
+  "src/lib/haptics.ts",
+  "src/lib/i18n.ts",
+  "src/lib/menu-keys.ts",
   "src/lib/peer-message.ts",
   "src/lib/random-uuid.ts",
   "src/lib/receipts.ts",
   "src/lib/relay-server.ts",
+  "src/lib/use-media-query.ts",
+  "src/locales/index.ts",
 ];
 
 /** Renderer files every test loads through vite.config.ts's setupFiles (src/testing/all-locales.ts), with English, which
  * the server's lines and many tests outside the renderer read. */
-export const WEB_SHARED = ["src/locales/en.json", "src/locales/index.ts", "src/testing/all-locales.ts"];
+export const WEB_SHARED = ["src/locales/en.json", "src/testing/all-locales.ts"];
 
 export const DOCS = /^(?:[^/]+\.md|docs\/.+\.md|\.github\/FUNDING\.yml)$/;
 

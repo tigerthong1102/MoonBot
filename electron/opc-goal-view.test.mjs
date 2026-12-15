@@ -603,3 +603,33 @@ it("replays a stored film once opened without regenerating it or displaying a fl
     canvas.mockRestore();
   }
 });
+
+it("separates long decisions and keeps numbers, units and literal markup intact", async()=>{
+  const {reading}=await import("./opc-reading.js");
+  const intro="Chi phí: "+"tính cả phí ".repeat(10)+"0,25 USD.";
+  const original=intro+" Giữ trần 1.25 USD.\n\n**Kết luận** giữ nguyên.\nhttps://example.test\n<b>literal</b>";
+  const view=reading(node,original);
+  expect(view.textContent).toBe(original);
+  expect(view.querySelectorAll("span")).toHaveLength(5);
+  expect([...view.querySelectorAll("b")].map(b=>b.textContent)).toEqual(["Chi phí:","Kết luận"]);
+  expect(view.querySelector("a")).toBeNull();
+});
+
+it("lays out lists and financial tables without moving missing figures or interpreting HTML", async()=>{
+  const {reading}=await import("./opc-reading.js");
+  const source="## Budget\n- **Risk:** 10%\n|A|B|C|\n|:---|---|---:|\n|X||−30|\n|Y|8|1.25|\nEnd <a>literal</a>";
+  const view=reading(node,source);
+  expect(view.textContent).toBe(source);
+  expect([...view.querySelectorAll("b")].map(b=>b.textContent)).toEqual(["Budget","Risk:"]);
+  expect([...view.querySelectorAll("[role=cell]")].map(c=>c.textContent)).toEqual(["X","","−30","Y","8","1.25"]);
+  expect(view.querySelector("a")).toBeNull();
+  expect(reading(node,"Talk | sales\nweeks | peak | average").querySelector("[role=table]")).toBeNull();
+});
+
+it("keeps all sentences within their own bullet even when the item is long",async()=>{
+  const {reading}=await import("./opc-reading.js");
+  const first="- **Options:** "+"check the assumptions ".repeat(7)+". Compare again.";
+  const view=reading(node,first+"\n- Next");
+  expect(view.querySelector("[data-bullet]").textContent).toBe(first);
+  expect(view.querySelectorAll(":scope > span")).toHaveLength(2);
+});

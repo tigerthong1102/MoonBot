@@ -2,6 +2,8 @@ package com.openmausbot.companion.ui
 
 import com.openmausbot.companion.core.CompanionClient
 import com.openmausbot.companion.core.PlanTeamReceipt
+import com.openmausbot.companion.core.SavedTeam
+import com.openmausbot.companion.core.SavedTeamEntry
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -53,5 +55,43 @@ class PlanTeamStateTest {
         assertFalse(done.stopped)
         assertFalse(done.canContinue)
         assertEquals("Supply", done.departments[1])
+    }
+
+    @Test
+    fun recoveryKeepsTheBriefAndCorrectionWithoutReplaying() {
+        val item = SavedTeam("00000000-0000-4000-8000-000000000001", "kenTeam", 2, 100, 200000, 1000)
+        val receipt = first.copy(task = item.task, steps = 2, stopped = false, incomplete = false, canCorrect = true, log = listOf(
+            SavedTeamEntry("chief", "m", "Plan", 4, "Order"),
+            SavedTeamEntry("specialist", "m", "76", 4, "Use 76", "Capacity"),
+        ))
+        val job = restoreTeam(item, receipt, "account", "p", 2)
+        assertEquals("Order", job.text)
+        assertEquals(listOf("Use 76"), job.corrections)
+        assertEquals("Capacity", job.departments.last())
+        assertEquals(2, job.steps)
+        assertEquals("sealed", job.continuation)
+        assertTrue(job.canContinue && job.canCorrect)
+        assertFailsWith<IllegalArgumentException> { restoreTeam(item, receipt, "bob", "p", 2) }
+        assertFailsWith<IllegalArgumentException> { restoreTeam(item, receipt.copy(incomplete = true), "account", "p", 2) }
+    }
+
+    @Test
+    fun reportSeparatesParagraphsAndKeepsUnitsAndLinksLiteral() {
+        val start = "Chi phí: " + "tính cả phí ".repeat(10) + "0,25 USD."
+        val parts = kenParagraphs("$start Giữ trần 1.25 USD.\n\n**Kết luận** giữ nguyên.\nhttps://example.test")
+        assertEquals(listOf(start, "Giữ trần 1.25 USD.", "Kết luận giữ nguyên.", "https://example.test"),
+            parts.map { it.label + it.body })
+        assertEquals(listOf("Chi phí:", "", "Kết luận", ""), parts.map { it.label })
+    }
+
+    @Test
+    fun reportSeparatesTablesAndKeepsEmptyValues() {
+        val list = "- **Risk:** " + "review the numbers ".repeat(7) + ". Compare again."
+        assertEquals(list.drop(11), kenParagraphs(list).single().body)
+        val report = kenParagraphs("## Budget\n- **Risk:** 10%\n|A|B|C|\n|:---|---|---:|\n|X||−30|\n|Y|8|1.25|\nEnd")
+        assertEquals(listOf("Budget", "• Risk:", "", ""), report.map { it.label })
+        assertEquals(listOf(listOf("A", "B", "C"), listOf("X", "", "−30"), listOf("Y", "8", "1.25")), report[2].rows)
+        assertEquals("End", report[3].body)
+        assertEquals("Talk | sales", kenParagraphs("Talk | sales\nweeks | peak | average").first().body)
     }
 }

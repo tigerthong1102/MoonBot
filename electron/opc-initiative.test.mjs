@@ -26,7 +26,7 @@ afterEach(()=>{
   for (const store of stores.splice(0)) store.close();
   for (const dir of dirs.splice(0)) rmSync(dir,{recursive:true,force:true});
 });
-async function setup(reply=i=>replies[i],override=()=>({})) {
+async function setup(reply=i=>replies[i],override=()=>({}),company=profile) {
   const dir=mkdtempSync(join(tmpdir(),"initiative-"));
   dirs.push(dir);
   const row={model,name:model,digest:"b".repeat(64),size:100,details:{format:"gguf"}};
@@ -58,7 +58,7 @@ async function setup(reply=i=>replies[i],override=()=>({})) {
     return store;
   }
   const store=await open(true);
-  const {id,revision}=(await store.run({action:"create",version:0,profile})).data;
+  const {id,revision}=(await store.run({action:"create",version:0,profile:company})).data;
   const start={id,revision,confirm:id,action:"kenLead",model,goal:profile.goal,localDrafts:true,limit:6};
   const action=(data,name,extra={})=>({id,confirm:id,revision:data.revision,objective:data.objective.id,action:name,...extra});
   const accept=(data,target=store,direction="max")=>target.run(action(data,"kenAccept",{checkedFacts:true,metric:"Rework rate",target:2.5,direction}));
@@ -551,6 +551,12 @@ it.each([
 });
 
 it.each([
+  ["Check whether customers enter wrong units.", "review"],
+  ["Verify whether staff give wrong details.", "review"],
+  ["Kiểm tra xem khách nhập sai đơn vị không.", "review"],
+  ["Check whether customers enter wrong units. Staff give wrong details.", "blocked"],
+  ["Check whether customers enter wrong units, but staff give wrong details.", "blocked"],
+  ["Customers enter wrong units. Check whether staff give wrong details.", "blocked"],
   ["Could customers enter wrong sizes?", "review"],
   ["If customers enter wrong sizes, can we catch it privately?", "review"],
   ["Nếu khách ghi sai thì phát hiện thế nào?", "review"],
@@ -579,4 +585,34 @@ it.each([
   const {objective}=(await store.run({...start,goal:problem+" Draft a sizing card."})).data;
   expect(objective.status).toBe(status);
   expect(calls).toHaveLength(status==="review"?3:1);
+});
+
+it("the CEO reads the approved custom business type without sharing it with unrelated roles",async()=>{
+  const {store,calls,start}=await setup(undefined,undefined,{...profile,template:"custom",businessLabel:"Heirloom restoration"});
+  expect((await store.run(start)).data.objective.status).toBe("review");
+  const [system,user]=calls[0].messages;
+  expect(JSON.parse(user.content)).toMatchObject({businessType:"Heirloom restoration",goal:start.goal});
+  expect(system.content).toContain("businessType as context only");
+  expect(system.content).toContain("quote businessType exactly");
+  expect(system.content).not.toContain("Heirloom restoration");
+  expect(JSON.stringify(calls.slice(1))).not.toContain("Heirloom restoration");
+});
+
+it.each([
+  ["Compare waste for 3D printing", "review"],
+  ["Compare 3 samples for 3D printing", "blocked"],
+])("validates numbered company names separately from claims in the CEO plan · %s",async(assignment,status)=>{
+  const {store,start}=await setup(i=>i===0?{...proposal,assignment}:replies[i],undefined,
+    {...profile,template:"custom",businessLabel:"3D printing"});
+  expect((await store.run(start)).data.objective.status).toBe(status);
+});
+
+it.each(["unknown","realEstate"])("uses localized categories and avoids guessing an unspecified business · %s",async template=>{
+  const {store,calls,start}=await setup(undefined,undefined,{...profile,template});
+  expect((await store.run(start)).data.objective.status).toBe("review");
+  const [system,user]=calls[0].messages;
+  expect(JSON.parse(user.content).businessType).toBe(template);
+  expect(system.content).toContain("Localize the business category");
+  expect(system.content).toContain("If unknown, do not infer it");
+  expect(system.content).not.toContain("quote businessType exactly");
 });

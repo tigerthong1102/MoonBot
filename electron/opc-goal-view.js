@@ -1,3 +1,4 @@
+import {reading} from "./opc-reading.js";
 import {initiativeView,showTrial} from "./opc-initiative-view.js";
 import {skillPanel} from "./opc-skill-view.js";
 import {measurementSummary,needsReach,validReach} from "./opc-measurement.js";
@@ -90,7 +91,12 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice,sho
     return check;
   }
   function line(label,value,parent=box) {
-    if (value) parent.append(node("strong",label),node("pre",String(value)));
+    if (!value) return;
+    const section=node("div");
+    section.dataset.kenSection="";
+    section.append(node("strong",label),reading(node,value));
+    parent.append(section);
+    return section;
   }
   async function launch(action,extra) {
     let busy=false,active=true,latest;
@@ -126,6 +132,7 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice,sho
   box.append(node("h3",tracking?t("kenGoal.tracking"):conversation?t("kenGoal.direct"):"Ken · "+(o?states[o.status]:t("kenGoal.plan"))));
   for (const previous of data.previousGoals??[]) {
     const history=node("details");
+    history.dataset.kenArchive="";
     history.append(node("summary",t("kenGoal.archived")+" · "+previous.goal));
     if (previous.initiative) {
       for (const round of [previous.initiative.previous,previous.initiative]) {
@@ -183,6 +190,8 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice,sho
     field.append(model);
     box.append(description,field,node("p",t("kenGoal.context")));
     box.append(node("p",t("kenGoal.scope")));
+    if (profile.template) box.append(node("p",t("useBusiness")+" · "+
+      (profile.template === "custom" ? profile.businessLabel : t(profile.template))));
     const direct=button(t("kenGoal.direct"),()=>launch("kenPlan",{...preference(),autoTeam:true,direct:true,goal:goal.value.trim(),model:selected()}));
     const auto=button(t("kenGoal.auto"),()=>launch("kenPlan",{...preference(),autoTeam:true,goal:goal.value.trim(),model:selected()}));
     placeEditor({box,companySelect,location:data.location,t,node,button,request:savePlace,scope});
@@ -216,8 +225,21 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice,sho
     update();
     return box;
   }
+  if (o.summary) {
+    const summary=node("section");
+    summary.dataset.kenDecision="";
+    if (o.advisory && o.summary.replaced?.length) summary.append(node("p",t("kenGoal.invalidAnswer")));
+    else {
+      if (o.summary.replaced?.length) summary.append(node("p",t("kenGoal.unverifiedSummary")));
+      line(t(o.advisory?"kenGoal.answer":"kenGoal.recommendation"),o.summary.decision,summary);
+    }
+    line(t("kenGoal.check"),o.summary.risks,summary);
+    line(t("kenGoal.next"),o.summary.next,summary);
+    box.append(summary);
+  }
   if (o.skill) line(t("kenGoal.skills"),o.skill.name+" · "+o.skill.source);
-  line(t(o.direct?"kenGoal.owner":"goalField"),o.goal);
+  const requestLine=line(t(o.direct?"kenGoal.owner":"goalField"),o.goal);
+  if (requestLine) requestLine.dataset.owner="";
   if (o.autoTeam && (!o.advisory || o.locality)) line(t("kenGoal.locationStep"),o.locality?.check??t("kenGoal.noArea"));
   const tokens=o.calls.reduce((n,c)=>n+[c.input,c.output].filter(x=>Number.isSafeInteger(x) && x>0).reduce((a,b)=>a+b,0),0);
   box.append(node("p",o.model+" · "+o.calls.length+"/"+o.limit+" · "+tokens+" "+t("kenGoal.tokens")+" · "+t("kenGoal.localFee")));
@@ -229,7 +251,8 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice,sho
   const modelFields=new Map(),changedModels=new Map();
   if (o.plan) {
     if (o.constrained?.length) box.append(node("p",t("kenGoal.unsupportedPlan")+" · "+o.constrained.map(k=>names[k]||k).join(", ")));
-    line(t("kenGoal.approach"),o.plan.strategy);
+    const strategy=line(t("kenGoal.approach"),o.plan.strategy);
+    if (strategy) strategy.dataset.strategy="";
     line(t("kenGoal.checkFirst"),o.plan.questions);
     for (const k of o.roles) {
       line(names[k],o.plan[k]);
@@ -325,13 +348,7 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice,sho
         box.append(node("p",t("kenGoal.noQuote")));
       }
     }
-    if (o.advisory && o.summary.replaced?.length) box.append(node("p",t("kenGoal.invalidAnswer")));
-    else {
-      if (o.summary.replaced?.length) box.append(node("p",t("kenGoal.unverifiedSummary")));
-      line(t(o.advisory?"kenGoal.answer":"kenGoal.recommendation"),o.summary.decision);
-    }
-    line(t("kenGoal.check"),o.summary.risks);
-    line(t("kenGoal.next"),o.summary.next);
+
   }
   if (["review","accepted"].includes(o.status) && !data.paused && !data.stale &&
       o.answers.some(a=>a.film && !a.warnings?.length)) box.append(marginPanel(node,t,locale));

@@ -145,8 +145,6 @@ export function workEngine(s, master, generate, readCapacity) {
     await authorize();
     if (operation === "recent") return recovery.recent(owner, period);
     check(typeof task === "string" && uuid.test(task) && recipe.has(kind), "invalid_work");
-    // Manual tasks may use the remaining grant. Zero is reserved for storage
-    // and continuation binding in the existing NOT NULL column, never client input.
     const uncapped = requested == null && kind !== "memory";
     check(uncapped || (Number.isSafeInteger(requested) && requested > 0 &&
       (kind !== "memory" || requested <= 200000)), "invalid_work");

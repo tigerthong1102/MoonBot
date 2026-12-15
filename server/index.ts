@@ -11505,6 +11505,7 @@ function persistMcpServers(next: Record<string, unknown>): void {
 }
 
 async function describeInstances() {
+  const readOnlyFields = () => ({ readOnly: true, install: undefined, authentication: undefined, cli: undefined, cliCandidates: [] });
   const configs = providerConfigs();
   void retryComputerEngineMove();
   const read = testedAi.read(), engines = selectableInstances(await registry.describe({ known: true, reuse: { ms: ENGINE_LIST_REUSE_MS, changed: () => broadcast({ kind: "config", ...configStatus() }) } }));
@@ -11517,19 +11518,13 @@ async function describeInstances() {
       ...instanceLook(entry),
       ...(entry?.access ? { access: entry.access } : {}), ...openAiCompatSummaryFields(entry), ...(heldKeys?.refusal(instance.instanceId) ? { snapshot: { state: "unavailable" as const, reason: TRIAL_KEY_HELD } } : {}),
     };
-    if (hostedModels) return { ...described, readOnly: true,
-      install: undefined, authentication: undefined, cli: undefined, cliCandidates: [],
-    };
-    if (cloudCredit?.owns(instance.instanceId)) return { ...described, icon: CLOUD_CREDIT_ICON, readOnly: true, trialCredit: cloudCredit.status(),
-      install: undefined, authentication: undefined, cli: undefined, cliCandidates: [],
+    if (hostedModels) return { ...described, ...readOnlyFields() };
+    if (cloudCredit?.owns(instance.instanceId)) return { ...described, ...readOnlyFields(), icon: CLOUD_CREDIT_ICON, trialCredit: cloudCredit.status(),
       ...(ownReady && described.snapshot.state === "available" ? { snapshot: { state: "unavailable" as const, reason: TRIAL_CREDIT_OWN_AI } } : {}),
     };
     const policyReason = policyModelRefusal(instance);
     const policy = policyReason ? { policy: { organizationName: managedPolicy.current()!.organizationName, reason: policyReason, ...(managedPolicy.current()!.team ? { team: true } : {}) } } : {};
-    if (managedDesktop.owns(instance.instanceId)) return {
-      ...described, ...policy, readOnly: true, managed: managedDesktop.info(instance.instanceId),
-      install: undefined, authentication: undefined, cli: undefined, cliCandidates: [],
-    };
+    if (managedDesktop.owns(instance.instanceId)) return { ...described, ...policy, ...readOnlyFields(), managed: managedDesktop.info(instance.instanceId) };
       // Windows keeps what Antigravity's runtime unpacked whenever it is stopped by force.
     if (instance.driverKind === "antigravityAgent" && process.platform === "win32") return { ...described, ...policy, freeUpSpace: true };
     if (entry?.driver !== "claudeAgent") return { ...described, ...policy };

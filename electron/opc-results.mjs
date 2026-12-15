@@ -63,9 +63,21 @@ function outsideLocation(value,location) {
   return text;
 }
 
+function changedWeekdayBoundary(answer, request) {
+  if (!request) return false;
+  const weekdays = text => text.normalize("NFC").toLowerCase().replace(/\s+/gu," ").matchAll(
+    /(?<![\p{L}\p{N}])(?:(before|after|trước|sau) )?(thứ (?:hai|ba|tư|năm|sáu|bảy|[2-7])|chủ nhật|(?:mon|tues|wednes|thurs|fri|satur|sun)day)(?![\p{L}\p{N}])/gu);
+  const supplied = new Map();
+  for (const [,edge,day] of weekdays(request)) supplied.set(day, edge);
+  for (const [,edge,day] of weekdays(answer)) {
+    if (supplied.has(day) && supplied.get(day) !== edge) return true;
+  }
+  return false;
+}
+
 export function reviewAdvice({answer},vi,offer,goal,profile,outcome,ownerRequest=goal,location,{allowBudget=true}={}) {
   const sources=outcome?[]:[goal,profile.product,profile.audience];
-  const unsupported=value=>offer(value) || unsupportedFigure(outcome?value:outsideLocation(value,location),sources) || /(?:…|\.{3})\s*$/u.test(value);
+  const unsupported=value=>offer(value) || changedWeekdayBoundary(value,ownerRequest) || unsupportedFigure(outcome?value:outsideLocation(value,location),sources) || /(?:…|\.{3})\s*$/u.test(value);
   const commercialClaim=/(?:^|[^\p{L}])(?:offer(?:ing|ed|s)?|charg(?:e|es|ed|ing)|quot(?:e|es|ed|ing)|sell(?:s|ing)?|sold|pric(?:e|es|ed|ing)|revenue|profit|doanh thu|lợi nhuận|bán|báo giá|chào giá|thu phí|giá bán)(?!\p{L})/iu;
   const budgets=new Set(allowBudget && !outcome && ownerRequest && !commercialClaim.test(answer)?figures(ownerRequest):[]);
   const summary=reviewNarrative({decision:answer},vi,unsupported,goal,profile,{checkedPercentages:true,budgets,ownerRequest});

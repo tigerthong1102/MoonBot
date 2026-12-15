@@ -1884,3 +1884,15 @@ it("only Ken sees older owner notes and never includes canceled messages or fail
     expect(data.shared).toHaveLength(2);
   }
 });
+
+it.each([
+  ["Hạn giao thứ Sáu.", "Giao trước thứ Sáu.", false],
+  ["Ship before Monday.", "Ship Monday.", false],
+  ["Giao sau thứ Ba.", "Giao trước thứ Ba.", false],
+  ["Ship before Friday. Correction, ship Friday.", "Ship Friday.", true],
+  ["Giao sau thứ Ba.", "Giao sau thứ Ba.", true],
+])("preserves the latest weekday boundary in owner edits %s",async(goal,answer,ok)=>{
+  const {reviewAdvice}=await import("./opc-results.mjs");
+  const result=reviewAdvice({answer},false,()=>false,goal,{});
+  expect(result.decision===answer).toBe(ok);
+});

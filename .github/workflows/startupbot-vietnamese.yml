@@ -111,14 +111,17 @@ jobs:
           ' "$runtime")
           echo "Testing $device on $runtime"
           simulator=$(xcrun simctl create StartupBot-Vietnamese "$device" "$runtime")
-          xcrun simctl boot "$simulator"
           command -v xcodegen || brew install xcodegen
           xcodegen generate
+          settings=(-project StartupBot.xcodeproj -scheme StartupBot -configuration Debug
+            -destination "platform=iOS Simulator,id=$simulator" -derivedDataPath "$RUNNER_TEMP/DerivedData"
+            COMPILER_INDEX_STORE_ENABLE=NO STARTUPBOT_MOBILE_ORIGIN=https://mobile.example.invalid
+            'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) DEBUG MOBILE_CHAT_FIXTURE'
+            CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=)
+          xcodebuild build-for-testing "${settings[@]}"
+          xcrun simctl boot "$simulator"
           xcrun simctl bootstatus "$simulator" -b
-          xcodebuild test -project StartupBot.xcodeproj -scheme StartupBot COMPILER_INDEX_STORE_ENABLE=NO \
-            -resultBundlePath "$RUNNER_TEMP/StartupBot.xcresult" \
-            -destination "platform=iOS Simulator,id=$simulator" -parallel-testing-enabled NO \
-            STARTUPBOT_MOBILE_ORIGIN=https://mobile.example.invalid 'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) DEBUG MOBILE_CHAT_FIXTURE' CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=
+          xcodebuild test-without-building "${settings[@]}" -parallel-testing-enabled NO -resultBundlePath "$RUNNER_TEMP/StartupBot.xcresult"
       - name: Preserve failed simulator results
         if: failure() && !cancelled()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a

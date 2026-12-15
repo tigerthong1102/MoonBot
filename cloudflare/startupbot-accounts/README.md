@@ -38,3 +38,7 @@ Run `pnpm --dir cloudflare/control-plane types`, then `pnpm --dir cloudflare/con
 ### Account deletion verification
 
 Update the gateway together with the issuer when account deletion review is enabled. The gateway requests an eight-digit deletion code for the signed-in user. The issuer binds it to that session and a hash of the pending receipt for five minutes. Confirmation checks the original session again and never starts a new sign-in. The gateway still checks explicit confirmation, the account, pending usage, billing and local session before retiring gateway data. Issuer deletion and external review remain separate steps. Email alone cannot sign in or change factors through this flow. A legacy OTP-only gateway cannot complete this process after the issuer upgrade.
+
+### Billing portal
+
+Upgrade the commercial account server and its web assets before enabling the new issuer. The billing page starts approval on the configured HTTPS issuer. It displays a code and opens the account page in another tab. After approval, the buyer returns to the original tab and selects Sign in. Only the short-lived HttpOnly cookie carries the poll secret. Starting another approval replaces the pending one in that browser. Successful approval goes through the same verified buyer, invitation and ledger checks as the original sign-in. The billing cookie is separate from the companion session. A 404 from an older issuer's device start endpoint enables the original email form. Other failures do not switch login methods.

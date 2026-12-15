@@ -347,3 +347,23 @@ test("missing verification settings leave passkeys and existing sessions accessi
   assert.ok(signed.window.document.body.textContent.includes("This session"));
   await signed.close();
 });
+
+test("reauthentication returns to trusted browsers without retrying the stale session", async () => {
+  let fresh = false;
+  const f = await fixture(path => {
+    if (path === "/api/auth/get-session") return { data: { user: { email: "test@example.com" } } };
+    if (path === "/api/auth/security") return { data: { hasPassword: true } };
+    if (path === "/api/auth/trusted-devices") return fresh
+      ? { data: { devices: [] } }
+      : { status: 403, data: { error: "reauthenticate" } };
+    if (path === "/api/auth/sign-in/email") fresh = true;
+    return { data: { success: true } };
+  });
+  await f.click("Trusted browsers");
+  assert.ok(!f.window.document.body.textContent.includes("Retry"));
+  await f.click("Sign in again");
+  await f.submit({ email: "test@example.com", password: "a long test password" });
+  assert.equal(f.calls.filter(c => c.path === "/api/auth/trusted-devices").length, 2);
+  assert.ok(f.window.document.body.textContent.includes("No trusted browsers yet."));
+  await f.close();
+});

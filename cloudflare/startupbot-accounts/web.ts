@@ -1124,6 +1124,11 @@ async function loadManage(p, view) {
     }
   } catch (e) {
     if (e === staleOperation || !p.isConnected) return;
+    if (e.reauthenticate) {
+      list.replaceChildren();
+      showError(e);
+      return;
+    }
     list.replaceChildren(
       el("p", e.message, "error"),
       button(t("Retry", "Thử lại"), () => go(view), "quiet"),

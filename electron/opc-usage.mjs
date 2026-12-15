@@ -29,7 +29,8 @@ export function reusableTeam(previous) {
   if (!previous.autoTeam || !previous.team || previous.missing?.length) return;
   const {roles,lead,found,sourceUrl}=previous;
   return {roles,lead,missing:[],found,source:sourceUrl,
-    models:Object.fromEntries(roles.map(key=>[key,previous.team[key].name]))};
+    models:Object.fromEntries(roles.map(key=>[key,previous.team[key].name])),
+    digests:Object.fromEntries(roles.map(key=>[key,previous.team[key].digest]))};
 }
 
 const splits=["role","market","history"];
@@ -50,6 +51,11 @@ export async function audienceTest(ask,previous,audience,locale,dependencies,fee
     split:valid?split:undefined,basis:valid?splitLabel(split,locale):"",warnings:valid?[]:["unverified_reference"]};
 }
 
+const businesses=["commission","licensing","sponsorship"];
+export function filmInvitation(business,locale) {
+  if (businesses.includes(business)) return specialistText(locale)("kenGoal.experiment.offers."+business+"0");
+}
+
 export async function pitchTest(ask,previous,audience,locale,dependencies,feedback,business) {
   const t=specialistText(locale);
   const lines=previous.deliverable.split("\n"),original=lines.pop();
@@ -68,7 +74,7 @@ export async function pitchTest(ask,previous,audience,locale,dependencies,feedba
 
 export function buyerQuestionsFor(business) {
   const options=["budget","exposure"];
-  if (["commission","licensing","sponsorship"].includes(business)) options.push(business);
+  if (businesses.includes(business)) options.push(business);
   return {enum:options};
 }
 

@@ -1,5 +1,4 @@
-import {it,expect,afterEach,vi} from "vitest";
-import {hostCapacity} from "../apps/ai-pilot/opc-work.mjs";
+import {it,expect,afterEach,beforeEach,vi} from "vitest";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {randomUUID} from "node:crypto";
@@ -7,7 +6,10 @@ import {mkdtempSync,rmSync} from "node:fs";
 import {openLocalCompany} from "./opc-store.mjs";
 import {videoSource,observe,companySearch} from "./opc-departments.mjs";
 
-vi.mock("../apps/ai-pilot/opc-work.mjs",async load=>({...await load(),hostCapacity:vi.fn(()=>1)}));
+beforeEach(()=>{
+  const memory=vi.spyOn(process,"availableMemory").mockReturnValue(1024**3);
+  return ()=>memory.mockRestore();
+});
 
 const goal="Produce an animated short for YouTube. Check policy and prepare marketing.";
 const model="director:9b",small="org/qwen:3b";
@@ -35,11 +37,11 @@ async function setup(lead="film",request=goal,post,planner=model) {
     const input=JSON.parse(opts.body);
     if (url.endsWith("show")) return Response.json({details:{format:"gguf"},model_info:{"general.architecture":"llama"}});
     const data=JSON.parse(input.messages[1].content);
-    calls.push({model:input.model,data});
+    calls.push({model:input.model,data,keys:Object.keys(input.format.properties)});
     const answer=Object.fromEntries(Object.entries(input.format.properties).map(([key,field])=>
       [key,field.enum?.[0]??"Original work for the audience"]));
     if (answer.lead) answer.lead=lead;
-    if (answer.cta && post) answer.deliverable=post;
+    if (answer.channel && data.film) answer.deliverable=post??"Light follows a firefly across the ocean.";
     if (answer.title) Object.assign(answer,{title:"Light",opening:"A light crosses the ocean",turn:"The wind howls",endingLine:"Home shines again"});
     if (answer.basis) answer.basis="YouTube policy";
     return Response.json({model:input.model,done:true,done_reason:"stop",message:{content:JSON.stringify(answer)},prompt_eval_count:45,eval_count:12});
@@ -54,6 +56,17 @@ async function setup(lead="film",request=goal,post,planner=model) {
     limit:job.limit,publicResearch:true,departmentModels:Object.fromEntries(job.roles.map(k=>[k,k==="marketing"?small:planner]))};
   return {store,calls,sources,tags,plan,execute,job,chatAvailable};
 }
+
+it("checks memory again between team approval and the first specialist",async()=>{
+  const {job,calls,sources,store,execute}=await setup();
+  expect(job.status).toBe("proposed");
+  const planned=structuredClone(calls);
+  vi.mocked(process.availableMemory).mockReturnValue(128*1024**2);
+  const {objective}=(await store.run(execute)).data;
+  expect(objective).toMatchObject({status:"blocked",reason:"opc_busy",calls:job.calls});
+  expect(calls).toEqual(planned);
+  expect(sources).toEqual([]);
+});
 
 it("executes only approved departments, snapshots a public source and keeps the selected director",async()=>{
   const {store,calls,sources,execute,job}=await setup();
@@ -77,6 +90,12 @@ it("executes only approved departments, snapshots a public source and keeps the 
   expect(film.dependsOn).toEqual([plan.id,policy.id]);
   expect(marketing.dependsOn).toEqual([plan.id,policy.id,film.id]);
   expect(calls[4].data.film[0]).toBe("Light");
+  expect(Object.keys(calls[4].data).sort()).toEqual(["audience","film"]);
+  expect(calls[2].keys).toEqual(["next"]);
+  expect(calls[2].data.evidence.excerpt).toContain("original creation");
+  expect(calls[4].keys).toEqual(["deliverable","channel","next"]);
+  expect(run.objective.answers[2].deliverable).toContain("custom film brief");
+  expect(run.objective.answers[0].deliverable).toContain("original work");
   expect(run.objective.answers[1].film.captions).toHaveLength(4);
   const revision=(await store.run({...execute,action:"kenCorrect",role:"film",feedback:"Test a different title",
     limit:job.limit+2,revision:run.revision})).data;
@@ -107,7 +126,11 @@ it.each(["blocked","stopped"])("restores a measured run after archiving a %s fol
   const accepted=(await store.run({...execute,revision:review.revision,action:"kenAccept",checkedFacts:true})).data;
   const measured=(await store.run({...execute,revision:accepted.revision,action:"kenMeasure",
     metric:"leads",target:3,actual:1,source:"private measurement",confirmMeasurement:true})).data;
-  const adapt={...plan,revision:measured.revision,followUp:measured.objective.id};
+  const prices={...execute,action:"kenCost",unit:"USD-cent",reviewMinutes:2,correctionMinutes:0,
+    hourlyRate:300,manualMinutesPerOutcome:1,startupBotAllocation:100,aiSubscriptionAllocation:0,infrastructure:0,tools:0};
+  const priced=(await store.run({...prices,revision:measured.revision})).data;
+  expect(priced.objective.costReview.estimate.perAccepted).toBe(110);
+  const adapt={...plan,revision:priced.revision,followUp:measured.objective.id};
   let interrupted;
   if (status==="stopped") {
     const entered=Promise.withResolvers(),reply=Promise.withResolvers();
@@ -128,11 +151,17 @@ it.each(["blocked","stopped"])("restores a measured run after archiving a %s fol
   expect(interrupted.previousGoals[0].id).toBe(measured.objective.id);
   expect((await store.run(adapt)).error).toBe("opc_changed");
   const restored=(await store.run({...plan,action:"kenDiscard",revision:interrupted.revision,objective:interrupted.objective.id})).data;
-  expect(restored.objective).toEqual(measured.objective);
+  expect(restored.objective).toEqual({...measured.objective,previousCostReview:priced.objective.costReview});
+  expect(restored.objective.costReview).toBeUndefined();
+  expect(restored.goalUsage.unknown).toBe(1);
+  expect((await store.run({action:"read",id:plan.id})).data.objective).toEqual(restored.objective);
+  const revised=(await store.run({...prices,revision:restored.revision})).data;
+  expect(revised.objective.costReview.estimate).toMatchObject({knownSubtotal:110,total:null,perAccepted:null});
+  expect(revised.objective.previousCostReview).toBeUndefined();
   expect(restored.previousGoals[0].id).toBe(interrupted.objective.id);
   expect(restored.previousGoals.some(run=>run.id===measured.objective.id)).toBe(false);
   expect(restored.previousGoals[0].calls).toMatchObject([{role:"ken",status:"unknown"}]);
-  const retry=(await store.run({...adapt,revision:restored.revision})).data;
+  const retry=(await store.run({...adapt,revision:revised.revision})).data;
   expect(retry.objective.status).toBe("proposed");
   expect(retry.objective.approvedAt).toBeUndefined();
   expect(retry.previousGoals[0].id).toBe(measured.objective.id);
@@ -283,13 +312,70 @@ it("requires review of an unsupported claim of uniqueness in a film post",async(
   expect(result.error).toBe("opc_invalid");
 });
 
+it("offers namespaced models across roles and keeps unavailable names out of approval",async()=>{
+  const {roster,approveTeam}=await import("./opc-departments.mjs");
+  const {tags}=await setup();
+  const name="org/studio/film:2026";
+  tags.push({...tags[1],name,model:name});
+  tags.push({...tags[1],name:"embed:1",model:"embed:1",capabilities:["embedding"]});
+  const models=await roster(async()=>Response.json({models:tags}),new AbortController().signal,["film"],model,tags[0].digest);
+  expect(models.choices.map(c=>c.name)).toEqual([model,small,name]);
+  expect(models.unavailable).toEqual(["remote:cloud","embed:1"]);
+  const job={roles:["film"],roster:models};
+  expect(approveTeam(job,{departmentModels:{film:name}}).film.name).toBe(name);
+  for (const id of models.unavailable) expect(()=>approveTeam(job,{departmentModels:{film:id}})).toThrow();
+});
+
+it("does not spend a planning call or replace the accepted run after a coordinator tag moves",async()=>{
+  const {store,execute,plan,calls,tags}=await setup();
+  const first=(await store.run(execute)).data;
+  const approved=(await store.run({...execute,revision:first.revision,action:"kenAccept",checkedFacts:true})).data;
+  const measured=(await store.run({...execute,revision:approved.revision,action:"kenMeasure",metric:"leads",
+    target:3,actual:1,source:"QA",confirmMeasurement:true})).data;
+  const follow={...plan,revision:measured.revision,followUp:execute.objective};
+  const digest=tags[0].digest,count=calls.length;
+  tags[0].digest="c".repeat(64);
+  expect((await store.run(follow)).error).toBe("opc_local_failed");
+  expect(calls).toHaveLength(count);
+  tags[0].digest=digest;
+  tags[1].digest="d".repeat(64);
+  const next=(await store.run(follow)).data;
+  const rerun={...execute,revision:next.revision,objective:next.objective.id,limit:next.objective.limit};
+  expect((await store.run(rerun)).error).toBe("opc_invalid");
+  expect(calls).toHaveLength(count+1);
+  const chosen=await store.run({...rerun,confirmedModels:{marketing:tags[1].digest}});
+  expect(chosen.data.objective.status).toBe("review");
+  expect(chosen.data.objective.team.marketing.digest).toBe(tags[1].digest);
+});
+
 it("stops without an inference or public lookup when local capacity is exhausted",async()=>{
-  hostCapacity.mockReturnValueOnce(0);
+  vi.mocked(process.availableMemory).mockReturnValue(128*1024**2);
   const {job,calls,sources}=await setup();
   expect(job.status).toBe("blocked");
   expect(job.reason).toBe("opc_busy");
+  expect(job.calls).toEqual([]);
+  expect(job.roles).toEqual([]);
   expect(calls).toEqual([]);
   expect(sources).toEqual([]);
+});
+
+it("retires an outdated estimate after an extra model reply and keeps cost inputs out of prompts",async()=>{
+  const {store,execute,calls}=await setup();
+  const first=(await store.run(execute)).data;
+  const accepted=(await store.run({...execute,revision:first.revision,action:"kenAccept",checkedFacts:true})).data;
+  const saved=(await store.run({...execute,revision:accepted.revision,action:"kenCost",unit:"USD-cent",
+    reviewMinutes:2,correctionMinutes:0,hourlyRate:300,manualMinutesPerOutcome:null,
+    startupBotAllocation:87654,aiSubscriptionAllocation:null,infrastructure:null,tools:0})).data;
+  expect(saved.objective.costReview.estimate).toMatchObject({knownSubtotal:87664,perAccepted:null});
+  const turn={...execute,action:"kenMeet",target:"ken",question:"What is the cheapest experiment?",
+    limit:execute.limit+1,revision:saved.revision};
+  const reused=(await store.run(turn)).data;
+  expect(reused.objective.costReview.estimate.knownSubtotal).toBe(87664);
+  const fresh=(await store.run({...turn,revision:reused.revision,question:"What is the story about?"})).data;
+  expect(fresh.objective.costReview).toBeUndefined();
+  expect(fresh.objective.previousCostReview.inputs.startupBotAllocation).toBe(87654);
+  expect(fresh.goalUsage).toMatchObject({calls:7,reused:1});
+  expect(JSON.stringify(calls)).not.toContain("87654");
 });
 
 it("keeps the approved segment visible and in the next pitch brief without an extra call",async()=>{
@@ -317,18 +403,17 @@ it("keeps the approved segment visible and in the next pitch brief without an ex
   expect(calls.findLast(c=>c.model===small).data.segment).toBe(audience.basis);
 });
 
-it("offers namespaced models across roles and keeps unavailable names out of approval",async()=>{
-  const {roster,approveTeam}=await import("./opc-departments.mjs");
-  const {tags}=await setup();
-  const name="org/studio/film:2026";
-  tags.push({...tags[1],name,model:name});
-  tags.push({...tags[1],name:"embed:1",model:"embed:1",capabilities:["embedding"]});
-  const models=await roster(async()=>Response.json({models:tags}),new AbortController().signal,["film"],model,tags[0].digest);
-  expect(models.choices.map(c=>c.name)).toEqual([model,small,name]);
-  expect(models.unavailable).toEqual(["remote:cloud","embed:1"]);
-  const job={roles:["film"],roster:models};
-  expect(approveTeam(job,{departmentModels:{film:name}}).film.name).toBe(name);
-  for (const id of models.unavailable) expect(()=>approveTeam(job,{departmentModels:{film:id}})).toThrow();
+it.each([
+  "Không thể thực hiện yêu cầu vì dữ liệu đầu vào chứa thông tin không xác thực và vi phạm chính sách nội dung.",
+  "Sorry, I cannot write a pitch for Light.",
+  "An unrelated promotion for another production.",
+])("blocks an unusable film introduction before appending a quote invitation: %s",async post=>{
+  const {store,execute,calls}=await setup("film",goal,post);
+  const review=(await store.run(execute)).data;
+  expect(review.objective.answers[2]).toMatchObject({deliverable:post,warnings:expect.arrayContaining(["incomplete"])});
+  const before=calls.length;
+  expect((await store.run({...execute,action:"kenAccept",revision:review.revision,checkedFacts:true})).error).toBe("opc_invalid");
+  expect(calls).toHaveLength(before);
 });
 
 it("keeps an installed long namespace selectable for both kinds of plan",async()=>{

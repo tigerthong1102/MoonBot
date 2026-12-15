@@ -13699,7 +13699,7 @@
   "kenGoal.experiment.offers.commission0": "您希望我们根据怎样的定制影片需求报价？",
   "kenGoal.experiment.offers.commission1": "我们应为哪种影片格式准备报价？",
   "kenGoal.experiment.invitation": "仅修改邀请语。统计对报价的具体请求数量。",
-  "kenGoal.experiment.change.pitch": "保持受众固定。对比通用介绍与具体提案邀请，统计同等曝光下的合格回复数。",
+  "kenGoal.experiment.change.pitch": "保持受众不变。只改动邀请对方索取方案的措辞。统计同等曝光下符合条件的回复数。",
   "kenGoal.experiment.change.audience": "保持提案内容固定。对比两个买家群体在同等曝光下的表现，统计合格询盘数量。",
   "kenGoal.experiment.change.opening": "只调整开头吸引观众的部分。对比相同时长内的观看次数。",
   "kenGoal.experiment.change.title": "保持内容固定。对比两个标题在同等曝光下的表现。",

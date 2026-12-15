@@ -79,6 +79,9 @@ export function approveTeam(job,body) {
   for (const role of job.roles) {
     const choice=job.roster.choices.find(c=>c.name===requested[role]);
     if (!choice) invalid();
+    const expected=job.reuse?.digests?.[role];
+    if (expected && job.reuse.models[role]===choice.name && choice.digest!==expected &&
+        body.confirmedModels?.[role]!==choice.digest) invalid();
     team[role]=choice;
   }
   return team;

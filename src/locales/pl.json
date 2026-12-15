@@ -8899,7 +8899,7 @@
   "kenGoal.experiment.offers.commission0": "Jakie są założenia filmu na zamówienie, który mamy wycenić?",
   "kenGoal.experiment.offers.commission1": "Dla jakiego formatu filmu przygotować wycenę?",
   "kenGoal.experiment.invitation": "Zmień tylko zaproszenie. Policz konkretne prośby o wycenę.",
-  "kenGoal.experiment.change.pitch": "Zachowaj tę samą grupę odbiorców. Porównaj ogólne wprowadzenie z konkretną zachętą do poproszenia o ofertę. Przy takim samym zasięgu policz odpowiedzi spełniające kryteria.",
+  "kenGoal.experiment.change.pitch": "Zachowaj tę samą grupę odbiorców. Zmień tylko zachętę do poproszenia o ofertę. Przy takim samym zasięgu policz odpowiedzi spełniające kryteria.",
   "kenGoal.experiment.change.audience": "Zachowaj treść oferty. Porównaj dwie grupy klientów przy takim samym zasięgu i policz zapytania spełniające kryteria.",
   "kenGoal.experiment.change.opening": "Zmień tylko przyciągający uwagę początek. Porównaj liczbę wyświetleń w równych przedziałach czasu.",
   "kenGoal.experiment.change.title": "Zachowaj treść. Porównaj dwa tytuły przy takim samym zasięgu.",

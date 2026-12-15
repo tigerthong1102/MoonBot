@@ -4,6 +4,7 @@ import { dirname, join, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { launchVerificationServer, runControlOmb, type VerificationServer } from "../scripts/control-omb.ts";
+import { hostTimeout } from "./testing/host-timeout.ts";
 
 // The fixture server's HOME is its own disposable data folder, so the files planted here are the only ones it can find.
 const SENTINEL = "SENTINEL-e2e-credential-51c0";
@@ -94,7 +95,7 @@ describe("bringing in Claude Code and Codex setup through the desktop app's own 
 
     found = await api("GET", "/api/setup-import");
     brought = await api("POST", "/api/setup-import", { skills: true, tools: true });
-  });
+  }, hostTimeout(60_000));
 
   beforeAll(async () => {
     starter = JSON.parse((await api("GET", "/api/bots")).text).bots[0];
@@ -221,7 +222,7 @@ describe("bringing in Hermes Agent and OpenClaw setup through the desktop app's 
 
     found = await api("GET", "/api/setup-import");
     brought = await api("POST", "/api/setup-import", { skills: true, tools: true });
-  });
+  }, hostTimeout(60_000));
 
   it("brings Hermes Agent's and OpenClaw's skills and MCP servers in, and never their secrets or Hermes' own skills", async () => {
     expect(found.status).toBe(200);

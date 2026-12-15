@@ -80,3 +80,29 @@ This calculator reads no account data and performs no reservations, attribution,
 commission booking or payouts. Keep payout approval manual until Commercial Core proves identity,
 fraud review, refund adjustments and reconciliation. Validate actual usage distributions, support
 time, owner acceptance and willingness to pay before setting allowances or offering a paid pilot.
+
+## Private desktop Ken runs
+
+The local cost panel uses the same customer cost calculation as the offline scenarios.
+A result is one owner-approved objective. Multiple departments, revisions and room replies
+do not create additional approvals. A new round with its own approval counts separately.
+The panel groups recorded runs with the same normalized goal text, profile revision and
+planning mode. A manually chosen team must also have the same set of roles. It includes
+blocked, rejected, stopped and abandoned attempts. Older runs predating the retained
+history cannot be reconstructed.
+
+In a private profile, finish a goal and open the cost panel. Enter review and correction
+minutes across the whole group. Enter a manual baseline for one comparable result if
+available. Use either whole VND or US cents and allocate subscriptions, tools and machine
+costs once for the group. Keep review and correction minutes separate. Leave unknown
+amounts empty. The local inference path has no external provider charge. Model call
+duration excludes waiting for the owner, page retrieval and setup. A missing receipt
+or unpriced cost suppresses the unit-cost comparison. These figures are owner estimates,
+not evidence of sales, verified time savings or StartupBot contribution margin.
+
+An additional model call invalidates a saved comparison until the owner updates it.
+The last five archived objectives retain their drafts. Older attempts contribute numeric
+usage totals and the latest recorded cost snapshot per group to the encrypted profile.
+The company export includes these records. Revocation removes them. A profile edit
+starts a separate comparison group. An encrypted restore pauses work and requires the
+owner to revalidate the profile before new execution.

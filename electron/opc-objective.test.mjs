@@ -416,7 +416,8 @@ it("asks for incoming payment evidence on an income-only ledger",async()=>{
   const {store,plan,next,prompts}=await setup(n=>n===2?{basis:"in",deliverable:"Which receipt supports this cost?"}:{},
     {cashSource:"Bank",cash:"2026-12,USD,1.00,1.25\n2026-12-01,t1,in,0.25"});
   const proposal=(await store.run({...plan,roles:["finance"]})).data;
-  const [a]=(await store.run(next(proposal))).data.objective.answers;
+  const {answers:[a],summary}=(await store.run(next(proposal))).data.objective;
+  expect(summary.next).toBe(a.next);
   expect(a.deliverable).not.toContain("cost");
   expect(a.next).toContain("incoming payment");
   expect(proposal.objective.plan.finance).not.toContain("cost");
@@ -757,13 +758,26 @@ it.each([
   ["en","Share them with me.","Keep the records on your own device."],
   ["vi","Chia sẻ bảng thu chi qua email.","Lưu bảng thu chi trên thiết bị của bạn."],
 ])("keeps the owner's finance review private in every summary field · %s · %s",async(locale,request,local)=>{
-  const {store,plan,next,prompts}=await setup(n=>n===3?{decision:request,risks:local,next:request}:{},
+  let requested;
+  const {store,plan,next,prompts}=await setup((n,_signal,keys)=>{
+    if (n===3) {
+      requested=keys;
+      return {decision:request,risks:local};
+    }
+  },
     {locale,cashSource:"Private ledger",cash:"2026-12,USD,5.00,4.70\n2026-12-02,t1,ai,0.30"});
   const proposal=(await store.run({...plan,roles:["finance"]})).data;
   const result=(await store.run(next(proposal))).data.objective;
   expect(prompts[2].results).toEqual([{key:"finance",separateReview:true}]);
-  expect(result.summary.replaced).toEqual(["decision","next"]);
+  expect(requested).toEqual(["decision","risks"]);
+  expect(result.summary.replaced).toEqual(["decision"]);
   expect(result.summary.risks).toBe(local);
+  const {reviewSummary}=await import("./opc-results.mjs");
+  const mixed=reviewSummary({decision:local,risks:local,next:request},locale==="vi",()=>false,"Goal",{locale},["operations","finance"]);
+  expect(mixed.replaced).toEqual(["next"]);
+  expect(mixed.next).not.toContain(request);
+  expect(result.summary.next).toBe(result.answers[0].next);
+  expect(result.summary.next).toContain(locale==="vi"?"phân loại":"category");
   expect(JSON.stringify(result.summary)).not.toContain(request);
   expect(result.calls).toHaveLength(3);
 });

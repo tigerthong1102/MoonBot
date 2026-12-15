@@ -12,20 +12,23 @@ const SLEEP_CHECK_MS = 60_000;
  * `wake()` starts the sidecar when the launch rule now holds (a way in is on and something is paired).
  */
 export function createPhoneLinkRoutes({ rememberRoute, routeOn, tailscaleRoute = () => null, dismissNotice, state, running, wake, sleep, changed = () => {}, check = checkTailscale, shareChanged = async () => {}, now = Date.now, setTimer = setInterval, log = () => {} }) {
+  let routeRevision = 0;
   let activeSince = 0;
   let timer = null;
 
   async function setTailscale(on) {
+    const revision = ++routeRevision;
     if (!on) {
       await rememberRoute("tailscale", false);
       await shareChanged();
       return state();
     }
     const result = await check();
+    if (revision !== routeRevision) return state();
     if (result.state !== "ready") return { ...(await state()), tailscaleProblem: result.state };
     await rememberRoute("tailscale", true, { name: result.name, forShare: false });
     await shareChanged();
-    await wake();
+    if (revision === routeRevision) await wake();
     return state();
   }
 
@@ -35,16 +38,21 @@ export function createPhoneLinkRoutes({ rememberRoute, routeOn, tailscaleRoute =
    * again unless a device is paired, which may be using it. A route the person turned on themselves is never turned off here.
    */
   async function setTailscaleComputers(on) {
+    const revision = ++routeRevision;
     if (on && !routeOn("tailscale")) {
       const result = await check();
+      if (revision !== routeRevision) return state();
       if (result.state !== "ready") return { ...(await state()), tailscaleProblem: result.state };
       await rememberRoute("tailscale", true, { name: result.name, computers: true, forShare: true });
     } else if (on) {
       await rememberRoute("tailscale", true, { computers: true });
     } else if (!routeOn("tailscale")) {
       return state();
-    } else if (tailscaleRoute()?.forShare === true && !((await state().catch(() => null))?.devices?.length > 0)) {
-      await rememberRoute("tailscale", false);
+    } else if (tailscaleRoute()?.forShare === true) {
+      const paired = (await state().catch(() => null))?.devices?.length > 0;
+      if (revision !== routeRevision) return state();
+      if (paired) await rememberRoute("tailscale", true, { computers: false });
+      else await rememberRoute("tailscale", false);
     } else {
       await rememberRoute("tailscale", true, { computers: false });
     }
@@ -65,8 +73,10 @@ export function createPhoneLinkRoutes({ rememberRoute, routeOn, tailscaleRoute =
     },
     /** Check again: asks Tailscale for the name only while the route is on, and starts nothing. */
     async checkTailscale() {
+      const revision = routeRevision;
       if (!routeOn("tailscale")) return state();
       const result = await check();
+      if (revision !== routeRevision) return state();
       if (result.state !== "ready") return { ...(await state()), tailscaleProblem: result.state };
       await rememberRoute("tailscale", true, { name: result.name });
       await shareChanged();

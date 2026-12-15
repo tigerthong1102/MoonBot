@@ -73,7 +73,7 @@ it.each(["en","vi"])("opens Ken for any question before optional company setup o
   const panels=Array.from(view.querySelectorAll(":scope > details"));
   const [place,manual]=panels;
   expect(panels.map(p=>p.querySelector("summary").textContent)).toEqual(
-    ["kenGoal.where","kenGoal.chooseRoles"].map(key=>goalText(locale,key)));
+    ["kenGoal.where","kenGoal.chooseRoles","kenGoal.skills"].map(key=>goalText(locale,key)));
   expect(panels.every(p=>!p.open)).toBe(true);
   expect(place.querySelector("#companyForms")).toBeTruthy();
   const finance=Array.from(manual.querySelectorAll("label")).find(label=>label.textContent.trimStart().startsWith(goalText(locale,"kenGoal.finance")));

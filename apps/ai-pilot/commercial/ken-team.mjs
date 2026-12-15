@@ -69,12 +69,20 @@ export function kenTurn(state, step, options = []) {
 
 const maxTeamBody = 13000;
 const inputPadding = 1200;
-const reviewOutputTargets = [4096, 3072];
+const reviewOutputTarget = 4096;
 const minimumRelativeIntelligence = 0.9;
 const minimumReply = caps => Math.min(kenOutput(caps), 1536);
 const expectedPlanningShare = 0.25;
 const followUpShare = 0.2;
 const specialistShare = 1 - 2 * followUpShare;
+
+function outputWithin(rate, input, budget, target) {
+  const capacity = rate.completion > 0 ? Math.floor((budget - input * rate.prompt) / rate.completion) : Infinity;
+  const room = rate.context ? rate.context - input : Infinity;
+  return Math.min(target, capacity, room);
+}
+
+const reserveFor = (rate, input, output) => Math.max(1, Math.ceil(input * rate.prompt + output * rate.completion));
 
 function teamOffers(s, owner, remaining, input, followUps = 0, reasoningShare = 0) {
   const grant = s.active(owner);
@@ -100,16 +108,14 @@ function teamOffers(s, owner, remaining, input, followUps = 0, reasoningShare = 
   const offers = [];
 
   for (const rate of routes) {
-    const capacity = rate.completion > 0 ? Math.floor((budget - input * rate.prompt) / rate.completion) : Infinity;
     const base = kenOutput(rate);
-    const room = rate.context ? rate.context - input : Infinity;
     const share = budget * reasoningShare - input * rate.prompt;
     const headroom = rate.completion > 0 ? Math.floor(share / rate.completion) : Infinity;
     const target = rate.reasoning && reasoningShare && share >= 0
       ? Math.max(base, Math.min(headroom, rate.maxOutput, 6144)) : base;
-    const output = Math.min(target, capacity, room);
+    const output = outputWithin(rate, input, budget, target);
     if (output < minimumReply(rate)) continue;
-    const limit = Math.max(1, Math.ceil(input * rate.prompt + output * rate.completion));
+    const limit = reserveFor(rate, input, output);
     const estimate = input * rate.prompt + Math.min(output, 1024) * rate.completion;
     offers.push({ ...rate, limit, estimate, output });
   }
@@ -137,6 +143,25 @@ export function teamOptions(s, owner, remaining) {
   return ordered;
 }
 
+// A provider can charge for reasoning tokens without returning any visible text.
+function reviewWithMoreRoom(offers, preferred, input) {
+  const budget = preferred.limit;
+  const score = preferred.scores?.intelligence;
+  const alternatives = [];
+  for (const row of offers) {
+    if (row.id === preferred.id || !row.reasoning || !automaticCandidate(row)) continue;
+    if (Number.isFinite(score) && !(row.scores?.intelligence >= minimumRelativeIntelligence * score)) continue;
+    const output = outputWithin(row, input, budget, Math.min(row.maxOutput, reviewOutputTarget));
+    if (output <= preferred.output || output < minimumReply(row)) continue;
+    const limit = reserveFor(row, input, output);
+    if (limit <= budget) alternatives.push({ ...row, output, limit });
+  }
+  if (!alternatives.length) return;
+  const output = Math.max(...alternatives.map(row => row.output));
+  const model = kenRecommendation(alternatives.filter(row => row.output === output), { budget });
+  if (model) return { model, output };
+}
+
 export function chooseTeamModel(s, owner, remaining, { body, job, role, specialistsLeft = 0 }) {
   const followUps = job ? 2 : role === "audit" ? 1 : 0;
   const input = Buffer.byteLength(JSON.stringify(body)) + inputPadding;
@@ -146,16 +171,10 @@ export function chooseTeamModel(s, owner, remaining, { body, job, role, speciali
   const model = kenRecommendation(offers, { budget, decision: job?.level !== "draft", selected: job?.model });
   check(model, "model_unavailable");
   const preferred = offers.find(row => row.id === model);
-  // A provider can charge for reasoning tokens without returning any visible text.
-  if (!job && (role === "audit" || role === "coordinator") && preferred.reasoning) {
-    const score = preferred.scores?.intelligence;
-    for (const size of reviewOutputTargets) {
-      if (preferred.output >= size) break;
-      const full = offers.filter(row => row.reasoning && row.output >= size &&
-        (!Number.isFinite(score) || row.scores?.intelligence >= minimumRelativeIntelligence * score));
-      const alternative = kenRecommendation(full, { budget });
-      if (alternative) return { model:alternative, output:full.find(row => row.id === alternative).output };
-    }
+  if (!job && (role === "audit" || role === "coordinator") &&
+      preferred.reasoning && preferred.output < reviewOutputTarget) {
+    const reviewer = reviewWithMoreRoom(offers, preferred, input);
+    if (reviewer) return reviewer;
   }
   return { model, output:preferred.output };
 }

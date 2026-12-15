@@ -410,3 +410,30 @@ test("keep a long multilingual decision on screen and in saved work without repe
     assert.equal((await direct(value)).stopped,true);
   }
 });
+
+test("a reviewer can use spare room inside the first choice's reservation even when half the balance is too small", async t => {
+  const {s} = await setup(t);
+  const caps = s.kenCapabilities("vendor/large");
+  const body = {text:"x".repeat(8200 - 1200 - Buffer.byteLength(JSON.stringify({text:""})))};
+  const review = {body,role:"audit"};
+  const preferred = {id:"vendor/large",prompt:3,completion:30};
+  const alternate = {id:"vendor/basic",prompt:2.5,completion:10};
+  const reserve = {id:"vendor/other",prompt:0.1,completion:1};
+  s.modelRates = () => [preferred,alternate,reserve];
+  let context=32000;
+  s.kenCapabilities = id => ({
+    ...caps,context:id===alternate.id?context:32000,
+    scores:{intelligence:id===preferred.id?62:id===alternate.id?57:25},
+  });
+  const balance=119834;
+  const choose=()=>chooseTeamModel(s,"a",balance,review);
+  assert.deepEqual(choose(),{model:alternate.id,output:4096});
+  context=8200+3410;
+  assert.deepEqual(choose(),{model:alternate.id,output:3410});
+  context=32000;
+  alternate.completion=32;
+  const selected=choose();
+  assert.equal(selected.model,preferred.id);
+  assert.ok(selected.output>=3072);
+  assert.ok(selected.output*preferred.completion+8200*preferred.prompt<=balance-(14200*0.1+1536));
+});

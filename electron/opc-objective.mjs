@@ -279,14 +279,17 @@ export function localObjectives(http,execute,skillRoot) {
       }
       const copy=direct && !objective.outcome && !meeting && !privateAdvice &&
         writingBrief(objective.goal,record.profile.locale);
+      let sharedBusinessType;
       async function ask(role,system,data,keys,dependency,constraints) {
         current();
         check(objective.calls.length<objective.limit,"opc_limit");
         const {model,installed}=await verifyModel(role);
         const language=companyLanguageName(record.profile.locale);
+        sharedBusinessType = undefined;
         if (role === "ken" && !objective.independent && data.product !== undefined) {
           const businessType = businessContext(record.profile);
           if (businessType) {
+            sharedBusinessType = businessType;
             data = {...data,businessType};
             system += " " + businessGuidance;
           }
@@ -333,7 +336,7 @@ export function localObjectives(http,execute,skillRoot) {
       if (objective.initiative) return await leadCompany({profile:record.profile,readJob:()=>objective,ask,save,mentionsOffer});
       const assess=(response,goal,found=objective.found??[])=>reviewAdvice(response,record.profile.locale==="vi",
         value=>advisoryOffer(value,goal,objective.independent?undefined:record.profile.product),[goal,...found.map(note=>note.text)].join("\n"),
-        objective.independent?{...record.profile,product:undefined,audience:undefined}:record.profile,reportedOutcome(objective.measurements?.at(-1)??objective.outcome),goal,objective.locality);
+        objective.independent?{...record.profile,product:undefined,audience:undefined}:record.profile,reportedOutcome(objective.measurements?.at(-1)??objective.outcome),goal,objective.locality,{businessType:sharedBusinessType});
       if (meeting) {
         const answer=objective.advisory?await continueAdvice(objective,ask,assess,record.profile):await discuss(objective,ask,record.profile.locale);
         current();

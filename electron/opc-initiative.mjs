@@ -1,4 +1,5 @@
 import {randomUUID} from "node:crypto";
+import {businessContext,outsideBusinessLabel} from "../apps/ai-pilot/opc-roles.js";
 import {Fault} from "../apps/ai-pilot/ledger.mjs";
 import {specialistText} from "./opc-choices.mjs";
 import {localName} from "./opc-ollama.mjs";
@@ -144,7 +145,7 @@ export async function leadCompany({profile,readJob,ask,save,mentionsOffer}) {
   const sources=[goal,product,audience,priority,blocker,deadline];
   const evidence=[...sources,...statements];
   const unfounded=answer=>Object.values(answer).some(v=>typeof v==="string" && unsupportedAttribution(v,evidence));
-  function checkDraft(answer) {
+  function checkDraft(answer,businessType) {
     const markers=/(?:^|\s)\(([1-9])\)\s+(?=\p{L})|^[ \t]*([1-9])[.)][ \t]+(?=\p{L})/gmu;
     function listSize(value) {
       const labels=[...value.matchAll(markers)];
@@ -170,7 +171,7 @@ export async function leadCompany({profile,readJob,ask,save,mentionsOffer}) {
         n=>Number(n)===count?"":n);
     }
     requireValue(Object.entries(answer).every(([key,v])=>text(v,1200) && /\p{L}/u.test(v) && !/https?:\/\/|www\./iu.test(v) &&
-      !/\b(?:requiredRows|lastTrial|inventedFact)\b/u.test(v) && !calendarDate(v) && !unsupportedFigure(prose(v,key),sources)),"opc_trial_hold");
+      !/\b(?:requiredRows|lastTrial|inventedFact)\b/u.test(v) && !calendarDate(v) && !unsupportedFigure(outsideBusinessLabel(prose(v,key),businessType),sources)),"opc_trial_hold");
   }
   function safeCopy(value) {
     const copy=value.normalize("NFKC").replace(/[\u200c\u200d]/gu,"")
@@ -229,7 +230,7 @@ export async function leadCompany({profile,readJob,ask,save,mentionsOffer}) {
   if (vi && extend) requireValue(!/\bchallenge\b|phải làm gì/iu.test(plan.assignment+" "+plan.change),"opc_trial_hold");
   const {opportunity,...proposal}=plan;
   requireValue(text(opportunity,400),"opc_trial_hold");
-  checkDraft(proposal);
+  checkDraft(proposal,businessContext(profile));
   if (rows) {
     const t=specialistText(profile.locale);
     requireValue(candidates.includes(plan.challenge),"opc_trial_hold");

@@ -595,3 +595,12 @@ it("the CEO reads the approved custom business type without sharing it with unre
   expect(system.content).toContain("businessType as context only");
   expect(JSON.stringify(calls.slice(1))).not.toContain("Heirloom restoration");
 });
+
+it.each([
+  ["Compare waste for 3D printing", "review"],
+  ["Compare 3 samples for 3D printing", "blocked"],
+])("validates numbered company names separately from claims in the CEO plan · %s",async(assignment,status)=>{
+  const {store,start}=await setup(i=>i===0?{...proposal,assignment}:replies[i],undefined,
+    {...profile,template:"custom",businessLabel:"3D printing"});
+  expect((await store.run(start)).data.objective.status).toBe(status);
+});

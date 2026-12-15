@@ -1902,3 +1902,14 @@ it.each([
   const result=reviewAdvice({answer},false,()=>false,goal,{});
   expect(result.decision===answer).toBe(ok);
 });
+
+it.each([
+  ["For 3D printing, compare waste.", true],
+  ["For 3D printing, compare 3 samples.", false],
+  ["For 13D printing, compare waste.", false],
+])("checks approved business labels separately from numbers in desktop advice · %s",async(answer,ok)=>{
+  const company={...profile,template:"custom",businessLabel:"3D printing"};
+  const {job,calls}=await setup("ken","How can I reduce waste?",answer,undefined,{direct:true},company);
+  expect(calls[0].data.businessType).toBe(company.businessLabel);
+  expect(job.summary.decision===answer).toBe(ok);
+});

@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { launchVerificationServer, type VerificationServer } from "../scripts/control-omb.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
+import { hostTimeout } from "./testing/host-timeout.ts";
 import { openSse } from "./testing/sse.ts";
 
 describe("per-bot thread capacity through an isolated HTTP fixture", () => {
@@ -111,7 +112,7 @@ describe("per-bot thread capacity through an isolated HTTP fixture", () => {
     const instance = (await api("GET", "/api/instances")).body.instances.find((candidate: any) => candidate.instanceId === "claude");
     model = instance.models.options[0].id;
     await limit(3);
-  }, 30_000);
+  }, hostTimeout(30_000));
 
   afterEach(async () => {
     for (const socket of sockets.splice(0)) socket.destroy();

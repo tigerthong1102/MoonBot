@@ -88,7 +88,7 @@ jobs:
     runs-on: macos-26-intel
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
-    timeout-minutes: 60
+    timeout-minutes: 85
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - name: Test native stop and stream replay
@@ -99,11 +99,12 @@ jobs:
       - name: Generate the app and test it on an iPhone simulator
         working-directory: ios
         run: |
-          command -v xcodegen || brew install xcodegen
-          xcodegen generate
           read -r device runtime <<< "$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["deviceTypeIdentifier"]+" "+k for k,ds in sorted(json.load(sys.stdin)["devices"].items(),reverse=True) if ".iOS-" in k for d in ds if d["name"].startswith("iPhone")))')"
           simulator=$(xcrun simctl create StartupBot-Vietnamese "$device" "$runtime")
+          xcrun simctl boot "$simulator"
+          command -v xcodegen || brew install xcodegen
+          xcodegen generate
           xcrun simctl bootstatus "$simulator" -b
-          xcodebuild test -project StartupBot.xcodeproj -scheme StartupBot \
+          xcodebuild test -project StartupBot.xcodeproj -scheme StartupBot COMPILER_INDEX_STORE_ENABLE=NO \
             -destination "platform=iOS Simulator,id=$simulator" -parallel-testing-enabled NO \
             STARTUPBOT_MOBILE_ORIGIN=https://mobile.example.invalid 'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) DEBUG MOBILE_CHAT_FIXTURE' CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=

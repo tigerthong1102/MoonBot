@@ -65,6 +65,32 @@ it("keeps Stop focused, sends the latest revision and ignores polls after comple
   }
 });
 
+it.each(["en","vi"])("opens Ken for any question before optional company setup or manual roles in %s",async locale=>{
+  const {companyText}=await import("../apps/ai-pilot/opc-copy.js");
+  const api=vi.fn(async()=>({json:async()=>[]}));
+  const profile={locale,goal:"Translate a sentence",audience:"Students",product:"Class",consent:true};
+  const view=goalView({id:"company",profile,revision:2},{node,t:companyText(locale),request:vi.fn(),locale,api});
+  const panels=Array.from(view.querySelectorAll(":scope > details"));
+  const [place,manual]=panels;
+  expect(panels.map(p=>p.querySelector("summary").textContent)).toEqual(
+    ["kenGoal.where","kenGoal.chooseRoles"].map(key=>goalText(locale,key)));
+  expect(panels.every(p=>!p.open)).toBe(true);
+  expect(place.querySelector("#companyForms")).toBeTruthy();
+  const finance=Array.from(manual.querySelectorAll("label")).find(label=>label.textContent.trimStart().startsWith(goalText(locale,"kenGoal.finance")));
+  expect(finance.querySelector("input").disabled).toBe(true);
+  expect(finance.textContent).toContain(goalText(locale,"kenGoal.needCash"));
+  expect(finance.textContent).not.toContain(companyText(locale)("opc_input_required"));
+  expect(manual.textContent).toContain(goalText(locale,"kenGoal.quoteDisclosure"));
+  expect(manual.querySelector("button").textContent).toBe(goalText(locale,"kenGoal.ask"));
+  expect(view.querySelector('textarea').closest("details")).toBeNull();
+  for (const key of ["kenGoal.direct","kenGoal.auto"]) {
+    const action=Array.from(view.querySelectorAll(":scope > button")).find(b=>b.textContent===goalText(locale,key));
+    expect(Array.from(view.children).indexOf(action)).toBeGreaterThanOrEqual(0);
+    expect(Array.from(view.children).indexOf(action)).toBeLessThan(Array.from(view.children).indexOf(place));
+  }
+  expect(api).toHaveBeenCalledExactlyOnceWith("opc",{action:"localModels"});
+});
+
 it.each(["en","vi"])("lists the full local inventory, retains the explicit pick and never auto-switches in %s",async locale=>{
   const {companyText}=await import("../apps/ai-pilot/opc-copy.js");
   const t=companyText(locale),request=vi.fn();
@@ -90,6 +116,8 @@ it.each(["en","vi"])("lists the full local inventory, retains the explicit pick 
     expect(auto.disabled).toBe(true);
     const chosen=rows.at(-1).id;
     const trigger=view.querySelector(":scope > label [data-select-trigger]");
+    const direct=control(goalText(locale,"kenGoal.direct"));
+    expect(direct.disabled).toBe(true);
     expect(trigger.getAttribute("aria-label")).toBe(goalText(locale,"kenGoal.installedModel"));
     trigger.dispatchEvent(new KeyboardEvent("keydown",{key:"End",bubbles:true}));
     await vi.waitFor(()=>expect(document.querySelector('[role="listbox"]')).toBeTruthy());
@@ -97,6 +125,10 @@ it.each(["en","vi"])("lists the full local inventory, retains the explicit pick 
     await vi.waitFor(()=>expect(trigger.textContent).toContain(chosen));
     expect(plan.disabled).toBe(false);
     expect(auto.disabled).toBe(false);
+    expect(direct.disabled).toBe(false);
+    direct.click();
+    expect(request).toHaveBeenCalledExactlyOnceWith("kenPlan",expect.objectContaining({autoTeam:true,direct:true,goal:profile.goal,model:chosen}));
+    request.mockClear();
     rows.reverse();
     refresh.click();
     expect(plan.disabled).toBe(true);
@@ -270,6 +302,167 @@ it("does not assume blanks are zero or carry money across currencies",()=>{
   expect(rate.value).toBe("");
   expect(subscription.value).toBe("");
   expect(manual.value).toBe("15");
+});
+
+it.each(["en","vi"])("shows qualified lead rates only when measured and gates unseen drafts in %s",locale=>{
+  const request=vi.fn(),t=k=>goalText(locale,"kenGoal."+k);
+  const draw=(measurements=[])=>goalView({id:"co",revision:2,objective:{id:"run",status:"accepted",roles:[],calls:[],answers:[],measurements}},
+    {node,locale,request,t:k=>k});
+  const initial=draw(),select=initial.querySelector("select");
+  const panel=select.closest("details");
+  const [target,actual,reach,source]=panel.querySelectorAll("input");
+  const save=panel.querySelector("button.ui-button");
+  expect(reach.parentElement.hidden).toBe(true);
+  select.value="leads";
+  select.dispatchEvent(new Event("change",{bubbles:true}));
+  expect(reach.parentElement.hidden).toBe(false);
+  target.value="4";
+  actual.value="2";
+  source.value="QA";
+  reach.value="1";
+  const validate=()=>reach.dispatchEvent(new Event("input",{bubbles:true}));
+  validate();
+  expect(save.disabled).toBe(true);
+  expect(panel.textContent).toContain(t("reachConflict"));
+  reach.value="8";
+  validate();
+  expect(save.disabled).toBe(false);
+  save.click();
+  expect(request).toHaveBeenCalledWith("kenMeasure",expect.objectContaining({actual:2,target:4,reach:8,metric:"leads"}));
+  const row={metric:"leads",target:4,actual:0,gap:4,source:"QA"};
+  for(const value of [0,undefined]) {
+    const waiting=draw([{...row,reach:value}]);
+    expect(waiting.textContent).toContain(t("holdForReach"));
+    expect(waiting.textContent).not.toContain(t("adapt"));
+    expect(waiting.textContent).not.toContain(t("leadRate"));
+  }
+  const exposed=draw([{...row,actual:2,reach:8,gap:2}]);
+  expect(exposed.textContent).toContain(t("leadRate")+" 25%");
+  expect(exposed.textContent).toContain(t("adapt"));
+});
+
+it.each([["en","Answer"],["vi","Câu trả lời"]])("shows only the response for standalone advice in %s",(locale,answer)=>{
+  const objective={status:"review",autoTeam:true,advisory:true,calls:[],roles:[],answers:[],summary:{decision:"A"}};
+  const view=goalView({objective},{node,locale,t:key=>key});
+  expect(view.textContent).toContain(answer+"A");
+  expect(view.textContent).not.toContain(goalText(locale,"kenGoal.check"));
+  expect(view.textContent).not.toContain(goalText(locale,"kenGoal.next"));
+  expect(view.textContent).not.toContain(goalText(locale,"kenGoal.noArea"));
+  const local=goalView({objective:{...objective,locality:{check:"Local question"}}},{node,locale,t:key=>key});
+  expect(local.textContent).toContain("Local question");
+  const legacy=goalView({objective:{...objective,advisory:undefined}},{node,locale,t:key=>key});
+  expect(legacy.textContent).toContain(goalText(locale,"kenGoal.recommendation")+"A");
+});
+
+it("keeps direct questions out of draft approval and shows only answered follow-ups in history",()=>{
+  const objective={direct:true,advisory:true,autoTeam:true,status:"review",model:"chosen",
+    calls:[],roles:[],answers:[],summary:{decision:"Current response"}};
+  const previous={...objective,goal:"Earlier question",summary:{decision:"Earlier response"},
+    room:[{status:"answered",question:"Why?",answer:"This is why."},{status:"unverified",answer:"Unverified text"}]};
+  const view=goalView({objective,previousGoals:[previous]},{node,locale:"en",t:k=>k});
+  expect(view.textContent).toContain("This is why.");
+  expect(view.textContent).not.toContain("Unverified text");
+  expect(view.querySelector("h3").textContent).toBe(goalText("en","kenGoal.direct"));
+  expect(view.querySelector('input[type="checkbox"]')).toBeNull();
+  expect(view.textContent).toContain(goalText("en","kenGoal.archiveChat"));
+  expect(view.querySelector("textarea")).not.toBeNull();
+});
+
+it("keeps a rejected advisory field out of acceptance even if the checkbox changes",()=>{
+  const objective={status:"review",advisory:true,calls:[],roles:[],answers:[],
+    summary:{decision:"Review the source",risks:"B",next:"C",replaced:["decision"]}};
+  const view=goalView({objective},{node,locale:"en",t:key=>key});
+  const checkbox=view.querySelector('input[type="checkbox"]');
+  expect(view.textContent).toContain(goalText("en","kenGoal.invalidAnswer"));
+  expect(view.textContent).not.toContain("Review the source");
+  expect(checkbox.disabled).toBe(true);
+  checkbox.checked=true;
+  checkbox.dispatchEvent(new Event("change"));
+  const action=name=>[...view.querySelectorAll("button")].find(b=>b.textContent===name);
+  expect(action("accept").disabled).toBe(true);
+  expect(action("reject").disabled).toBe(false);
+});
+
+it.each(["vi","en"])("offers private follow-ups without a team selector in %s",locale=>{
+  const request=vi.fn(),objective={id:"goal",autoTeam:true,advisory:true,status:"review",model:"mine",
+    summary:{decision:"Suggested approach."},limit:2,calls:[],roles:[],answers:[]};
+  const draw=(overrides={})=>goalView({id:"company",revision:8,objective:{...objective,...overrides}},
+    {node,locale,request,t:k=>k});
+  const view=draw(),question=view.querySelector("textarea"),panel=question.closest("details");
+  expect(panel.textContent).toContain(goalText(locale,"kenGoal.followUp"));
+  expect(panel.textContent).not.toContain(goalText(locale,"kenGoal.replyBy"));
+  const ask=panel.querySelector("button");
+  expect(ask.disabled).toBe(true);
+  question.value="  Why?  ";
+  question.dispatchEvent(new Event("input",{bubbles:true}));
+  ask.click();
+  expect(request).toHaveBeenCalledWith("kenMeet",expect.objectContaining({
+    objective:"goal",target:"ken",model:"mine",question:"Why?",limit:3,revision:8,
+  }));
+  expect(draw({summary:{decision:"Blocked",replaced:["decision"]}}).querySelector("textarea")).toBeNull();
+  const previous=draw({room:[{target:"ken",status:"answered",question:"Why?",answer:"Because.",reused:true}]});
+  expect(previous.querySelector("textarea").closest("details").open).toBe(true);
+  expect(previous.textContent).toContain(goalText(locale,"kenGoal.reusedAnswer"));
+  const unverified=draw({room:[{target:"ken",status:"unverified",question:"Why?",answer:"Unsafe draft"}]});
+  expect(unverified.textContent).toContain(goalText(locale,"kenGoal.unverifiedReply"));
+  expect(unverified.textContent).not.toContain("Unsafe draft");
+  expect(unverified.textContent).not.toContain(goalText(locale,"kenGoal.noReply"));
+});
+
+it.each(["vi","en"])("shows uncovered text separately from the draft for owner review in %s",locale=>{
+  const objective={autoTeam:true,status:"proposed",model:"local",roles:["draft"],calls:[],answers:[],
+    unassigned:["Check external requirements."],plan:{draft:"Create a private outline."},limit:4,
+    roster:{choices:[{name:"local"}],recommended:{draft:"local"}}};
+  const view=goalView({objective},{node,locale,t:key=>key});
+  expect(view.textContent).toContain(goalText(locale,"kenGoal.unassigned")+"Check external requirements.");
+  expect(view.textContent).toContain(goalText(locale,"kenGoal.draftRole")+"Create a private outline.");
+  expect(view.querySelector("select").value).toBe("local");
+});
+
+it.each(["en","vi"])("labels private test inputs separately from actual work in %s",locale=>{
+  const syntheticExamples="Example <item>";
+  const draw=(key,warnings=[])=>goalView({profile:{},objective:{
+    status:"review",calls:[],limit:4,roles:[key],answers:[{key,warnings,syntheticExamples,deliverable:"Task"}],
+  }},{node,locale,t:key=>key});
+  const view=draw("operations");
+  expect(view.textContent).toContain(goalText(locale,"kenGoal.syntheticExamples"));
+  expect(view.textContent).toContain(syntheticExamples);
+  expect(view.querySelector("item")).toBeNull();
+  expect(draw("operations",["outreach"]).textContent).not.toContain(syntheticExamples);
+  expect(draw("marketing").textContent).not.toContain(syntheticExamples);
+});
+
+it.each(["en","vi"])("lets the owner opt into measuring a direct decision without dispatch in %s",locale=>{
+  const request=vi.fn(),labels=key=>goalText(locale,"kenGoal."+key);
+  const objective={id:"decision",direct:true,advisory:true,autoTeam:true,status:"review",model:"chosen",goal:"Question",
+    calls:[],roles:[],answers:[],summary:{decision:"Original answer"}};
+  const render=(o=objective,flags={})=>goalView({id:"co",revision:5,objective:o,...flags},{node,locale,request,t:key=>key});
+  const tracking=view=>[...view.querySelectorAll("summary")].find(s=>s.textContent===labels("trackDecision"))?.parentElement;
+  const panel=tracking(render());
+  expect(panel.open).toBe(false);
+  expect(panel.textContent).toContain("Original answer");
+  panel.open=true;
+  expect(request).not.toHaveBeenCalled();
+  panel.querySelector("button").click();
+  expect(request).toHaveBeenCalledExactlyOnceWith("kenAccept",expect.objectContaining({objective:"decision",revision:5,checkedFacts:true}));
+  for (const flags of [{paused:true},{stale:true}]) expect(tracking(render(objective,flags))).toBeUndefined();
+  expect(tracking(render({...objective,summary:{replaced:["decision"]}}))).toBeUndefined();
+  const accepted=render({...objective,status:"accepted",measurements:[{metric:"tests",actual:3,target:5,gap:2,source:"QA"}]});
+  expect(accepted.querySelector("h3").textContent).toBe(labels("tracking"));
+  expect(accepted.textContent).toContain(labels("adaptDirect"));
+  expect(accepted.querySelector("select").closest("details").open).toBe(true);
+  expect(tracking(accepted)).toBeUndefined();
+  expect(request).toHaveBeenCalledTimes(1);
+});
+
+it.each(["en","vi"])("labels the selected result in the conversation and its archive in %s",locale=>{
+  const turn={target:"ken",status:"answered",question:"How many?",answer:"2",fact:"gap"};
+  const objective={direct:true,advisory:true,autoTeam:true,status:"review",model:"chosen",goal:"Question",
+    calls:[],roles:[],answers:[],room:[turn],summary:{decision:"Check."}};
+  const view=goalView({objective,previousGoals:[objective]},{node,locale,t:k=>k});
+  const labels=[...view.querySelectorAll("strong")].filter(e=>e.textContent==="Ken · "+goalText(locale,"kenGoal.gap"));
+  expect(labels).toHaveLength(2);
+  for (const label of labels) expect(label.nextElementSibling.textContent).toBe("2");
 });
 
 it.each(["savePlace","lookup"])("keeps an unsent plan through %s only within this company",async action=>{

@@ -1,5 +1,25 @@
 import {specialistText} from "./opc-choices.mjs";
 import {Fault} from "../apps/ai-pilot/ledger.mjs";
+import {duration} from "./opc-animation.js";
+
+export const previewSeconds=duration;
+
+export function exceedsPreview(text) {
+  const normalized=text.normalize("NFKC");
+  const intervals=normalized.matchAll(/(\d+(?:[.,]\d+)?)\s*[-‐‑]?\s*(giây|phút|seconds?|secs?|s|minutes?|mins?)(?!\p{L})/giu);
+  for (const interval of intervals) {
+    const [,value,unit]=interval;
+    const seconds=Number(value.replace(",","."))*(/^(?:phút|m)/iu.test(unit)?60:1);
+    if (seconds<=duration) continue;
+    const before=normalized.slice(Math.max(0,interval.index-70),interval.index).trimEnd();
+    const after=normalized.slice(interval.index+interval[0].length,interval.index+interval[0].length+60).trimStart();
+    if (/(?:phim|hoạt hình|kịch bản|quay|cảnh|đoạn|bản (?:dựng|xem(?: trước)?)|thời lượng)(?: (?:kéo dài|dài|có thời lượng|là|khoảng|tới)){0,3}[\s(:–-]*$/iu.test(before)) return true;
+    if (/\b(?:films?|animations?|shorts?|videos?|clips?|runtime|footage|preview|cut|shots?|scene|trailer|movie|script)(?: (?:is|of|lasts?(?: for)?|runs?(?: for)?|running|for a duration of|has a runtime of|should be|about|up to|long)){0,3}[\s(:–-]*$/iu.test(before)) return true;
+    if (/^(?:phim|hoạt hình|cảnh quay|đoạn phim|bản dựng)(?![\p{L}\p{M}])/iu.test(after)) return true;
+    if (/^(?:of |long |animated |original |silent |short ){0,3}(?:films?|animation|shorts?|videos?|clips?|runtime|footage|preview|cut|shots?|scene|trailer|movie|script)\b(?!\s+(?:review|check|meeting|discussion|session|edit)\b)/iu.test(after)) return true;
+  }
+  return false;
+}
 
 const options={
   palette:["indigo","jade","plum"],
@@ -49,16 +69,13 @@ export async function produceShort(ask,brief,reference,baseline,variable) {
     next:check?text("checks."+check):text("tests."+business),evidence:reference?.evidence};
 }
 
-export function buyerReview(film,locale) {
+export function buyerReview(locale) {
   const text=reviewText(locale);
-  const {business}=film.film;
-  if (!options.business.includes(business)) throw new Fault(409,"opc_local_failed");
   return {
     schema:{risks:{enum:risks}},
-    resolve({risks:key}) {
+    resolve({risks:key,...judgment}) {
       if (!risks.includes(key)) throw new Fault(409,"opc_local_failed");
-      return {decision:text("tests."+business),risks:text("risks."+key),
-        next:[text("follow."+business),text("wait"),text("cash")].join(" ")};
+      return {...judgment,risks:text("risks."+key),next:judgment.next+" "+text("cash")};
     },
   };
 }

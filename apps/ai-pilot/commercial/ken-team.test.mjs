@@ -194,15 +194,47 @@ test("specialist shortlist anticipates planning costs including separate reasoni
   assert.equal(chooseTeamModel(s,"a",200000,{body:{messages:[]},role:"chief"}).model,"vendor/large");
 });
 
-test("a long handoff can reserve a costly final specialist without losing the review buffer", async t => {
-  const {s} = await setup(t);
-  s.modelRates=()=>[{id:"vendor/large",prompt:8,completion:20}];
-  const body={text:"x".repeat(8669)};
-  const job={level:"analysis",model:"vendor/large"};
-  const input=Buffer.byteLength(JSON.stringify(body))+1200;
-  const remaining=136416;
-  const route=chooseTeamModel(s,"a",remaining,{body,job});
-  assert.equal(route.model,job.model);
-  assert.ok(route.output>=1536 && input*8+route.output*20<=remaining-24000);
-  assert.throws(()=>chooseTeamModel(s,"a",90000,{body,job}),/model_unavailable/);
+test("reject an unaffordable handoff before billing when only costly reviews are available", async t => {
+  const { s, run, calls } = await setup(t);
+  const model = "vendor/large";
+  const first = await run(start, proposal([{...roles[0], model, reason:"Analysis"}]));
+  s.modelRates = () => [{id:model, prompt:8, completion:20}];
+  const body = {text:"x".repeat(8669)};
+  const job = {level:"analysis", model};
+  assert.throws(() => chooseTeamModel(s, "a", 136416, {body, job}), /model_unavailable/);
+  await assert.rejects(run({operation:"step", step:1, continuation:first.continuation}), /model_unavailable/);
+  assert.equal(calls.length, 1);
+  assert.equal((await run({operation:"status"})).cost, first.cost);
+});
+
+test("the most expensive valid handoffs still leave room for both reviews at the live rates", async t => {
+  const { s } = await setup(t);
+  const model = "vendor/large";
+  const fallback = "vendor/basic";
+  const body = {text:"x".repeat(8669)};
+  const job = {level:"analysis", model};
+  s.modelRates = () => [
+    {id:model, prompt:8, completion:20},
+    {id:fallback, prompt:0.5, completion:5},
+  ];
+  const input = Buffer.byteLength(JSON.stringify(body)) + 1200;
+  const full = {text:"x".repeat(13000 - Buffer.byteLength(JSON.stringify({text:""})))};
+  const review = 14200 * 0.5 + 768 * 5;
+  const min = input * 8 + 1536 * 20 + 2 * review;
+  assert.throws(() => chooseTeamModel(s, "a", min - 1, {body, job}), /model_unavailable/);
+  for (const remaining of [min, 136416]) {
+    const route = chooseTeamModel(s, "a", remaining, {body, job});
+    assert.equal(route.model, model);
+    assert.ok(route.output >= 1536);
+    let left = remaining - (input * 8 + route.output * 20);
+    for (const role of ["audit", "coordinator"]) {
+      const next = chooseTeamModel(s, "a", left, {body:full, role});
+      assert.deepEqual(next, {model:fallback, output:768});
+      left -= review;
+    }
+    assert.ok(left >= 0);
+  }
+  // The task ceiling can be higher than the owner's currently available allowance.
+  s.run("UPDATE grants SET spent = ? WHERE id = ?", 200000 - (min - 1), s.active("a").id);
+  assert.throws(() => chooseTeamModel(s, "a", 200000, {body, job}), /model_unavailable/);
 });

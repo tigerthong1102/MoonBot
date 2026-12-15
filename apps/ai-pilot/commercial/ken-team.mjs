@@ -55,28 +55,48 @@ export function kenTurn(state, step, options = []) {
   return { role, body, job, options };
 }
 
+const maxTeamBody = 13000;
+const inputPadding = 1200;
+const minimumReply = caps => Math.min(kenOutput(caps), 1536);
 const expectedPlanningShare = 0.25;
 const followUpShare = 0.2;
 const specialistShare = 1 - 2 * followUpShare;
 
-function teamOffers(s, owner, remaining, input, specialist = false) {
+function teamOffers(s, owner, remaining, input, followUps = 0) {
   const grant = s.active(owner);
   const models = enabledModels(s, s.catalog.read(grant.revision).plans.find(p => p.id === grant.plan).models);
-  const budget = Math.min(remaining, spendable(s, grant, models));
+  const balance = Math.min(remaining, spendable(s, grant, models));
+  const routes = s.modelRates(models, { reservation: true }).flatMap(rate => {
+    const caps = s.kenCapabilities(rate.id);
+    return caps ? [{ ...caps, ...rate }] : [];
+  });
+  // Every accepted handoff can grow the next request to the full body limit.
+  // Keep a viable route for both mandatory reviews even at that size.
+  let budget = balance;
+  if (followUps) {
+    const inputCeiling = maxTeamBody + inputPadding;
+    let cheapest = Infinity;
+    for (const route of routes.filter(automaticCandidate)) {
+      const output = minimumReply(route);
+      if (route.context && route.context < inputCeiling + output) continue;
+      const cost = Math.max(1, Math.ceil(inputCeiling * route.prompt + output * route.completion));
+      cheapest = Math.min(cheapest, cost);
+    }
+    check(Number.isFinite(cheapest) && cheapest * followUps < balance, "model_unavailable");
+    budget -= cheapest * followUps;
+  }
   const offers = [];
 
-  for (const rate of s.modelRates(models, { reservation: true })) {
-    const caps = s.kenCapabilities(rate.id);
-    if (!caps) continue;
+  for (const rate of routes) {
     const capacity = rate.completion > 0 ? Math.floor((budget - input * rate.prompt) / rate.completion) : Infinity;
-    const base = kenOutput(caps);
-    const room = caps.context ? caps.context - input : Infinity;
-    const extended = specialist && caps.reasoning && input * rate.prompt + 6144 * rate.completion <= budget / 2;
-    const output = Math.min(extended ? Math.min(caps.maxOutput, 6144) : base, capacity, room);
-    if (output < Math.min(base, 1536)) continue;
+    const base = kenOutput(rate);
+    const room = rate.context ? rate.context - input : Infinity;
+    const extended = followUps === 2 && rate.reasoning && input * rate.prompt + 6144 * rate.completion <= budget / 2;
+    const output = Math.min(extended ? Math.min(rate.maxOutput, 6144) : base, capacity, room);
+    if (output < minimumReply(rate)) continue;
     const limit = Math.max(1, Math.ceil(input * rate.prompt + output * rate.completion));
     const estimate = input * rate.prompt + Math.min(output, 1024) * rate.completion;
-    offers.push({ ...caps, ...rate, limit, estimate, output });
+    offers.push({ ...rate, limit, estimate, output });
   }
   return { offers, budget };
 }
@@ -104,9 +124,8 @@ export function teamOptions(s, owner, remaining) {
 
 export function chooseTeamModel(s, owner, remaining, { body, job, role }) {
   const followUps = job ? 2 : role === "audit" ? 1 : 0;
-  const bufferPerReview = Math.min(12000, Math.ceil(remaining * followUpShare));
-  const available = remaining - followUps * bufferPerReview;
-  const { offers, budget } = teamOffers(s, owner, available, Buffer.byteLength(JSON.stringify(body)) + 1200, !!job);
+  const input = Buffer.byteLength(JSON.stringify(body)) + inputPadding;
+  const { offers, budget } = teamOffers(s, owner, remaining, input, followUps);
   const model = kenRecommendation(offers, { budget, decision: job?.level !== "draft", selected: job?.model });
   check(model, "model_unavailable");
   const { output } = offers.find(row => row.id === model);
@@ -127,6 +146,6 @@ export function acceptTeamTurn(state, turn, answer, complete, usedModel) {
   if (role === "coordinator") return { reply: answer, total, done: true };
   const handoff = { role, name: job?.name, model: usedModel, answer };
   state.history.push(handoff);
-  if (Buffer.byteLength(JSON.stringify(kenTurn(state, total - 1).body)) > 13000) return;
+  if (Buffer.byteLength(JSON.stringify(kenTurn(state, total - 1).body)) > maxTeamBody) return;
   return { reply: answer, total, done: false, department: job?.name };
 }

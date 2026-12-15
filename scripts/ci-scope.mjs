@@ -798,7 +798,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       }
       scope = selectCiScope(files, { reach });
       vitestOs = LINUX_OS;
-      const critical = files.some(file => /^(?:apps\/ai-pilot\/|shared\/|packages\/phone-protocol\/|cloudflare\/control-plane\/|electron\/opc-|scripts\/ci-|\.github\/workflows\/|(?:server|src)\/.*(?:auth|payment|billing|credential|tenant|migration|entitlement|permission|revocation|memory|computer-use|update))/.test(file));
+      const critical = files.some(file => /^(?:apps\/ai-pilot\/|shared\/|packages\/phone-protocol\/|cloudflare\/(?:control-plane|startupbot-accounts)\/|electron\/opc-|scripts\/ci-|\.github\/workflows\/|(?:server|src)\/.*(?:auth|payment|billing|credential|tenant|migration|entitlement|permission|revocation|memory|computer-use|update))/.test(file));
       if (state.labels.includes(FULL_CI_LABEL) || (critical && !state.draft)) {
         fewerShards = false;
         scope = FULL_SCOPE;

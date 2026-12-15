@@ -93,6 +93,8 @@ jobs:
         run: pnpm exec vitest run scripts/ci-assurance.test.mjs scripts/ci-scope.test.ts scripts/ci-linux-lanes.test.ts scripts/ci-workflow.test.ts scripts/testing/verification-docs.test.ts
       - name: Audit tracked tests against actual Vitest discovery
         run: node scripts/ci-discovery.mjs > "$RUNNER_TEMP/coverage.json"
+      - name: Verify account page and session behavior
+        run: node --test 'cloudflare/startupbot-accounts/**/*.test.ts'
       - name: Offline skill and workspace regression suites
         if: contains(steps.scope.outputs.jobs, '"vitest"') || steps.scope.outputs.linux_lanes
         run: |

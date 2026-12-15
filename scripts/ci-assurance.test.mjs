@@ -8,6 +8,9 @@ import { nativeRequired } from "./ci-native.mjs";
 import { checkpointJobs, completeJobs, integrationPassed, verifiedCommit, ciOutputs, MAIN_SCOPE, WINDOWS_OS, moveLinuxIntoStatic } from "./ci-scope.mjs";
 
 it("routes nested and renamed tests and reports unmatched tests", () => {
+  for (const file of ["cloudflare/startupbot-accounts/web.test.ts", "cloudflare/startupbot-accounts/ui/session.test.ts"]) {
+    expect(inventory([file], new Set())[file]).toBe("account-page");
+  }
   const root = "apps/ai-pilot/commercial/";
   for (const file of ["provider/new.test.mjs", "nested/api/renewal.spec.ts", "renamed.test.cjs"]) {
     expect(inventory([root + file], new Set())[root + file]).toBe("commercial");
@@ -20,7 +23,7 @@ it("routes nested and renamed tests and reports unmatched tests", () => {
 it("requires mobile compatibility through backend, unknown and mixed changes", () => {
   expect(nativeRequired(["docs/ci.md", "README.md"])).toBe(false);
   expect(nativeRequired([])).toBe(true);
-  for (const file of ["server/index.ts", "apps/ai-pilot/commercial/service.mjs", "new/protocol", "shared/model.ts", "ios/new.swift"]) {
+  for (const file of ["server/index.ts", "apps/ai-pilot/commercial/service.mjs", "new/protocol", "cloudflare/startupbot-accounts/web.ts", "shared/model.ts", "ios/new.swift"]) {
     expect(nativeRequired([...Array(310).fill("docs/ci.md"), file])).toBe(true);
   }
 });

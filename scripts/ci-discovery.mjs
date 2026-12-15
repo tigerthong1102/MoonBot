@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 
 export const commercialTest = file => /(?:^|\/)[^/]+\.(?:test|spec)\.[cm]?[jt]s$/.test(file);
 const special = {
+  "cloudflare/startupbot-accounts/**/*.test.ts": "account-page",
   "cloudflare/composio-broker/src/**/*.test.ts": "broker",
   "cloudflare/control-plane/test/**/*.test.ts": "control-plane",
   "relay/test/*.test.ts": "relay",

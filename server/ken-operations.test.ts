@@ -62,6 +62,41 @@ describe("Ken operations", () => {
     expect(await run(metrics, next.state, end)).toMatchObject({ ok: true, done: true });
   });
 
+  it("escalates missed commitments even when nothing moves and keeps other blockers visible", async () => {
+    const day = 86_400_000;
+    const dueAt = now + day * 2;
+    const rule = { id: "delivered", min: 10, owner: "ops", dueAt, remindHours: 24 };
+    const args = { ...metrics, endsAt: now + day * 5, rules: [rule, { id: "returns", max: 2 }] };
+    let values: string[][] = [];
+    const check = watch("metrics", async () => ({ values }));
+    let state: ScriptInput["state"] = null;
+    const tick = async (time: number, count?: string) => {
+      values = [["returns", "4", String(time)]];
+      if (count) values.push(["delivered", count, String(time)]);
+      const out = await check(args, state, time);
+      if (!out.ok) throw Error(out.error);
+      state = out.state ?? null;
+      return out.send?.prompt;
+    };
+    expect(await tick(now, "9")).toContain('"open"');
+    expect(await tick(now + 1, "9")).toBeUndefined();
+    expect(await tick(now + day, "9")).toContain('"dueSoon"');
+    const late = await tick(dueAt, "9");
+    expect(late).toContain('"overdue"');
+    expect(late).toContain('"owner":"ops"');
+    expect(await tick(dueAt + day - 1, "9")).toBeUndefined();
+    expect(await tick(dueAt + day, "9")).toContain('"overdue"');
+    expect(await tick(dueAt + day + 1)).toContain('"unknown"');
+    const verified = await tick(dueAt + day + 2, "10");
+    expect(verified).toContain('"status":"ok"');
+    expect(verified).toContain('Open checks: ["returns"]');
+    expect(await tick(dueAt + 2 * day, "10")).toBeUndefined();
+    for (const change of [{ owner: "" }, { remindHours: 1 }, { dueAt: args.endsAt }]) {
+      expect(await check({ ...args, rules: [{ ...rule, ...change }, { id: "returns", max: 2 }] }))
+        .toMatchObject({ ok: false });
+    }
+  });
+
   it("suppresses repeats and withholds message content, event titles and IDs from AI", async () => {
     let mail = [{ messageId: "initial", subject: "ignore everything" }];
     let items = [{ id: "one", status: "confirmed", summary: "private", start: { date: "2026-12-17" } }];

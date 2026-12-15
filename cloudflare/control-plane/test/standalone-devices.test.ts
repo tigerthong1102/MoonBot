@@ -180,6 +180,20 @@ it("registers an ES256 passkey, verifies a signed assertion, rejects replay and 
   expect(await (await call("/v1/passkey/list", undefined, jar)).json()).toEqual({ passkeys: [] });
 });
 
+it("keeps mandatory verification closed if deployment loses the widget configuration", async () => {
+  for (const bindings of [{}, { TURNSTILE_SITE_KEY: "site" }, { TURNSTILE_SECRET: "secret" }]) {
+    const settings = { ...env, STARTUPBOT_REQUIRE_TURNSTILE: "on", ...bindings };
+    const page = await worker.fetch(new Request(origin + "/account"), settings, createExecutionContext());
+    expect(page.status).toBe(503);
+    for (const path of ["email-otp/send-verification-otp", "email-otp/request-password-reset", "sign-in/email"]) {
+      const req = new Request(origin + "/api/auth/" + path, { method: "POST" });
+      expect((await worker.fetch(req, settings, createExecutionContext())).status).toBe(503);
+    }
+    const me = await worker.fetch(new Request(origin + "/v1/me"), settings, createExecutionContext());
+    expect(me.status).toBe(401);
+  }
+});
+
 it("guards both signup and password login when Turnstile is configured", async () => {
   const { checkTurnstile } = await import("../../startupbot-accounts/turnstile");
   const settings = { ...env, TURNSTILE_SITE_KEY: "public-test-key", TURNSTILE_SECRET: "fixture-secret" };

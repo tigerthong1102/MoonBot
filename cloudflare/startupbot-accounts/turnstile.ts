@@ -1,6 +1,6 @@
 import { HTTPError } from "../control-plane/src/http";
 
-type Config = { TURNSTILE_SITE_KEY?: string; TURNSTILE_SECRET?: string };
+type Config = { STARTUPBOT_REQUIRE_TURNSTILE?: string; TURNSTILE_SITE_KEY?: string; TURNSTILE_SECRET?: string };
 const protectedPaths = new Set([
   "/api/auth/email-otp/send-verification-otp",
   "/api/auth/email-otp/request-password-reset",
@@ -9,7 +9,7 @@ const protectedPaths = new Set([
 
 export function widgetKey(env: Env & Config) {
   const key = env.TURNSTILE_SITE_KEY;
-  if (!key && !env.TURNSTILE_SECRET) return "";
+  if (!key && !env.TURNSTILE_SECRET && env.STARTUPBOT_REQUIRE_TURNSTILE !== "on") return "";
   if (!key || !/^[\w-]{1,100}$/.test(key) || !env.TURNSTILE_SECRET)
     throw new HTTPError(503, "verification_unavailable");
   return key;

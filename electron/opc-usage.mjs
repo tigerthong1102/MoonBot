@@ -23,8 +23,7 @@ export function outputBudget(keys,constraints) {
   if (keys.includes("contrastExpected")) return 442;
   const budget=keys.reduce((total,key)=>{
     const options=constraints?.[key]?.enum;
-    if (!options) return total+126;
-    // A choice can be a complete form. Allow room for its longest literal.
+    if (!options) return total+Math.max(126,constraints?.[key]?.minLength??0);
     return total+options.reduce((size,v)=>Math.max(size,typeof v==="string"?v.length:0),20);
   },64);
   return Math.min(768,budget);

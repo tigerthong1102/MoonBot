@@ -166,8 +166,8 @@ export async function leadCompany({profile,readJob,ask,save,mentionsOffer}) {
     " Tuyệt đối không dùng chữ số, ngày, giờ hay giá. Không thêm vật dụng, thu thập dữ liệu cá nhân, yêu cầu liên hệ, ép khách, hứa hẹn hay bịa quy trình hiện có. Không khẳng định hiệu quả. ":
     " Propose changes in sequence or wording only. No digits, quantities or dates. Simulate privately with fictional inputs. No collection of personal data, interactions with real customers, physical props, invented policies, commitments or unverified current practices. Frame effects as hypotheses. ";
   const rowRule=vi?
-    " Chép từng dòng requiredRows nguyên văn, giữ cả ___, mỗi ô một dòng. Chủ tự điền và đối chiếu với yêu cầu mới nhất. Giữ điều kiện dừng. Không thêm thông tin cá nhân, liên hệ, lời hứa hay ưu đãi.":
-    " Start with all requiredRows lines verbatim, including blanks and stop rules. Separate lines with newlines. The owner checks it against the latest request. No personal or contact fields, promises or offers.";
+    " Chép từng dòng requiredRows nguyên văn, giữ cả ___, mỗi ô một dòng. Chủ tự điền và đối chiếu với yêu cầu mới nhất. Giữ điều kiện dừng và viết đủ các nội dung khác được yêu cầu sau phần ô trống. Không thêm thông tin cá nhân, liên hệ, lời hứa hay ưu đãi.":
+    " Start with all requiredRows lines verbatim, including blanks and stop rules. Separate lines with newlines. After these lines, include every requested additional section in the same deliverable. The owner checks it against the latest request. No personal or contact fields, promises or offers.";
   const evidenceRule=vi?
     " Giữ đúng ai làm gì. Không quy lỗi, đoán nguyên nhân hay bịa bước cũ. Việc chủ không yêu cầu không có nghĩa là đang làm. Chỉ nêu rủi ro ở đầu ra và cách phát hiện.":
     " Preserve who did what. Do not blame people, infer causes or invent existing steps. An exclusion is not evidence of current practice. Describe failure modes of the work and how to detect them.";
@@ -203,7 +203,9 @@ export async function leadCompany({profile,readJob,ask,save,mentionsOffer}) {
   if (!statements.includes(plan.opportunity)) plan.opportunity=statements[0]??goal;
   requireValue(!unfounded(plan),"opc_trial_hold");
   if (vi && extend) requireValue(!/\bchallenge\b|phải làm gì/iu.test(plan.assignment+" "+plan.change),"opc_trial_hold");
-  checkDraft(plan);
+  const {opportunity,...proposal}=plan;
+  requireValue(text(opportunity,400),"opc_trial_hold");
+  checkDraft(proposal);
   if (rows) {
     const t=specialistText(profile.locale);
     requireValue(candidates.includes(plan.challenge),"opc_trial_hold");
@@ -218,7 +220,7 @@ export async function leadCompany({profile,readJob,ask,save,mentionsOffer}) {
       !repeatsAssignment(previous.plan.assignment,plan.assignment))),"opc_trial_hold");
   commit({plan});
   if (rows) context.requiredRows=[...rows.map(label=>label+": ___"),...rules];
-  const form=rows?{enum:[context.requiredRows.join("\n")]}:undefined;
+  const form=rows?{minLength:context.requiredRows.join("\n").length}:undefined;
   const pivot=previous && !extend?(vi?
     " Giữ định dạng chủ yêu cầu. Bổ sung một cách ngăn lỗi cụ thể để xử lý lastTrial.risk, ưu tiên nếu… thì… khi phù hợp.":
     " Keep the required format. Prevent the risk in lastTrial, using an if-then rule where appropriate."):"";
@@ -266,7 +268,7 @@ export async function leadCompany({profile,readJob,ask,save,mentionsOffer}) {
     " Bản gốc bị loại. Viết lại đúng mẫu chủ yêu cầu, chỉ dùng nội dung đã nêu trong goal. Bỏ mọi ô thông tin cá nhân, liên hệ, mọi cam kết và ưu đãi.":
     " The original was withheld. Start over in the requested format without contact or personal data fields. No offers, guarantees or delivery promises.";
   commit({maker});
-  if (previous && !extend) context.lastTrial.avoidFinal=previous.review.final.slice(0,420);
+  if (previous) context.lastTrial.avoidFinal=previous.review.final.slice(0,420);
   const auditRule=vi?
     "So sánh đề xuất và sản phẩm với goal. Nếu gán lỗi cho người khác, bịa nguyên nhân, quy trình hiện tại hoặc kết quả đã đạt, chọn inventedFact. Đề xuất thử và câu hỏi không phải khẳng định sự thật. Luôn viết đầy đủ bản đã sửa. ":
     "Compare the proposal and work with goal. Use inventedFact for fabricated blame, causes, existing practices or achieved results. Proposals and questions are not factual claims. Always provide the complete correction. ";
@@ -297,7 +299,7 @@ export async function leadCompany({profile,readJob,ask,save,mentionsOffer}) {
       safeCopy(safeguard) && !/[\n_]/u.test(safeguard) && !repeatsBrief(safeguard) &&
       !previous.review.final.split("\n").some(line=>normalize(line)===normalize(safeguard) ||
         repeatsAssignment(line,safeguard)),"opc_trial_hold");
-    review.final=[...context.requiredRows,safeguard].join("\n");
+    review.final=[previous.review.final,safeguard].join("\n");
     delete review.field;
     delete review.safeguard;
   }

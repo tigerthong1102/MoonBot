@@ -340,7 +340,7 @@ it.each([
   expect(job.status).toBe(status);
   expect(calls).toHaveLength(6);
   if (status==="review") {
-    expect(job.initiative.review.final).toBe("size: ___\ncolor: ___\nfinish: ___\nHold if incomplete\n"+safeguard);
+    expect(job.initiative.review.final).toBe(final+"\n"+safeguard);
     expect(job.initiative.review).not.toHaveProperty("safeguard");
   } else expect(job.initiative.review).toBeUndefined();
 });
@@ -467,9 +467,9 @@ it("anchors a trial to fields in the reported problem while retaining all reques
   expect(objective.status).toBe("review");
   expect(calls[0].format.properties.challenge.enum).toEqual(["color","quantity"]);
   expect(calls[0].format.properties).not.toHaveProperty("test");
-  expect(calls[1].format.properties.work.enum).toEqual([final]);
+  expect(calls[1].format.properties.work).not.toHaveProperty("enum");
   expect(calls[2].format.properties.risk.enum).toEqual(["color","quantity"]);
-  expect(calls[2].format.properties.final.enum).toEqual([final]);
+  expect(calls[2].format.properties.final).not.toHaveProperty("enum");
   const {plan,review}=objective.initiative;
   expect(plan.challenge).toContain("quantity");
   expect(plan.test).toContain(plan.metric);
@@ -502,4 +502,33 @@ it("does not turn a withheld draft into evidence for the reviewer",async()=>{
   expect(objective.initiative.maker.withheld).toBe(true);
   expect(JSON.parse(calls[2].messages[1].content)).not.toHaveProperty("draft");
   expect(objective.initiative.review.final).toBe(audit.final);
+});
+
+it.each(["Orders slipped after 2026-12-01.", "I record revisions at https://example.test/orders."])(
+  "keeps a verified owner quotation without allowing new claims in the proposal · %s",async quote=>{
+    const goal=quote+" Draft a review card.";
+    const {store,start}=await setup();
+    const {objective}=(await store.run({...start,goal})).data;
+    expect(objective.status).toBe("review");
+    expect(objective.initiative.plan.opportunity).toBe(quote);
+    const unsafe=await setup(i=>i===0?{...proposal,change:"Publish at https://example.test/another."}:replies[i]);
+    expect((await unsafe.store.run({...unsafe.start,goal})).data.objective.status).toBe("blocked");
+  });
+
+it("keeps additional checklist content with required blanks through reassignment",async()=>{
+  const goal="Use blank fields for size, color and finish. Include a checklist to compare each value with the original order.";
+  const final="Size: ___\nColor: ___\nFinish: ___\nChecklist\nCompare each value with the original order.\nHold on any discrepancy.";
+  const safeguard="Verify size against the signed measurements before cutting.";
+  const {store,start,calls,report,accept}=await setup(i=>i===1?{...draft,work:final}:i===2?{...audit,final}:
+    i===5?{verdict:"ready",field:"size",safeguard,risk:audit.risk,check:audit.check}:replies[i]);
+  const first=(await store.run({...start,goal})).data;
+  expect(first.objective.initiative.review.final).toBe(final);
+  for (const [i,key] of [[1,"work"],[2,"final"]]) {
+    const schema=calls[i].format.properties[key];
+    expect(schema.enum).toBeUndefined();
+    expect(schema.minLength).toBeLessThan(final.length);
+  }
+  const second=(await store.run(report((await accept(first)).data,5))).data.objective;
+  expect(second.status).toBe("review");
+  expect(second.initiative.review.final).toBe(final+"\n"+safeguard);
 });

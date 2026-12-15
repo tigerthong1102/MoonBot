@@ -888,9 +888,10 @@ class CompanionClient(
         val request = makeRequest("POST", "/api/commercial-work", body = input.toJson())
         val result: PlanTeamReceipt = send(request, twinRequestClient(300).newBuilder().retryOnConnectionFailure(false).build())
         require(result.account == input.account && result.task == input.task && result.commercial?.period == input.period)
-        require(result.cost >= 0 && result.pending >= 0 && result.steps in 0..6)
+        require(result.cost >= 0 && result.pending >= 0 && result.steps in (if (input.adaptive) 0..7 else 0..6))
         if (input.operation == "step") {
-            require(result.steps == input.step!! + 1 && !result.reply.isNullOrBlank())
+            require(result.steps == input.step!! + 1)
+            require(!result.reply.isNullOrBlank() || (input.adaptive && result.stopped == true && result.done == true))
             require(result.done == true || !result.continuation.isNullOrBlank())
         } else require(result.stopped != null)
         return result

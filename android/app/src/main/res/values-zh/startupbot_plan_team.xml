@@ -20,4 +20,7 @@
     <string name="team_completed">已完成</string>
     <string name="team_wait">处理中…</string>
     <string name="team_note">五项分析和一份总结。请手动开始每一步。</string>
+    <string name="team_auto">让 Ken 选择团队和模型</string>
+    <string name="team_auto_note">逐步确认，最多七步。</string>
+    <string name="team_audit">独立核查</string>
 </resources>

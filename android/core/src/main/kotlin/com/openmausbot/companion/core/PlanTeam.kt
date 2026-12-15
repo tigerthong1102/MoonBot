@@ -14,12 +14,14 @@ data class PlanTeamRequest(
     val model: String? = null,
     val text: String? = null,
     val continuation: String? = null,
+    val adaptive: Boolean = false,
 ) {
     init {
         require(account.isNotBlank() && period.isNotBlank() && UUID.fromString(task).toString() == task)
         require(operation in setOf("step", "status", "stop"))
         if (operation == "step") {
-            require(step != null && step in 0..5 && !model.isNullOrBlank())
+            require(step != null && step in (if (adaptive) 0..6 else 0..5))
+            require(if (adaptive) model == null else !model.isNullOrBlank())
             require(if (step == 0) !text.isNullOrBlank() && text.toByteArray().size <= 6000 && continuation == null
                 else text == null && !continuation.isNullOrBlank())
         }
@@ -29,12 +31,12 @@ data class PlanTeamRequest(
         put("account", account)
         put("period", period)
         put("task", task)
-        put("kind", "team")
-        put("budget", 50000)
+        put("kind", if (adaptive) "kenTeam" else "team")
+        put("budget", if (adaptive) 200000 else 50000)
         put("operation", operation)
         if (operation == "step") {
             put("step", step)
-            put("model", model)
+            if (!adaptive) put("model", model)
             if (step == 0) put("text", text)
             continuation?.let { put("continuation", it) }
             put("saveProgress", false)
@@ -56,4 +58,8 @@ data class PlanTeamReceipt(
     val continuation: String? = null,
     val done: Boolean? = null,
     val stopped: Boolean? = null,
+    val model: String? = null,
+    val department: String? = null,
+    val total: Int? = null,
+    val incomplete: Boolean? = null,
 )

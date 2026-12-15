@@ -58,4 +58,32 @@ final class PlanTeamReviewTests: XCTestCase {
         XCTAssertThrowsError(try apply(cost: Int64.min))
         XCTAssertThrowsError(try apply(pending: -1))
     }
+
+    func testKenTeamSelectsModelsAndVerifiesDepartmentOrder() throws {
+        let plan = try usage()
+        var team = PlanTeamReview(account: "alice", plan: plan, model: "", brief: "Question", adaptive: true)
+        let start = try team.body(.step, account: "alice", plan: plan)
+        XCTAssertEqual(start["kind"] as? String, "kenTeam")
+        XCTAssertEqual(start["budget"] as? Int64, 200_000)
+        XCTAssertNil(start["model"])
+        let pinned = PlanTeamReview(account: "alice", plan: plan, model: "small", brief: "Plan", adaptive: true)
+        XCTAssertFalse(pinned.canAdvance(using: plan))
+        let roles: [PlanTeamReview.Role] = [.chief, .specialist, .specialist, .audit, .coordinator]
+        for (index, role) in roles.enumerated() {
+            let last = index == roles.count - 1
+            var result = PlanTeamReview.Response(account: "alice", task: team.task, steps: index + 1,
+                cost: Int64(index + 1), pending: 0, commercial: plan, stopped: false, done: last, role: role,
+                reply: "Answer", continuation: last ? nil : "sealed", total: roles.count, model: "unknown")
+            XCTAssertThrowsError(try team.applying(result, operation: .step))
+            result.model = "small"
+            if role == .specialist {
+                XCTAssertThrowsError(try team.applying(result, operation: .step))
+                result.department = "Dept \(index)"
+            }
+            team = try team.applying(result, operation: .step)
+            XCTAssertEqual(team.completed, last)
+            XCTAssertEqual(team.answers.last?.usedModel, "small")
+        }
+        XCTAssertFalse(team.canAdvance(using: plan))
+    }
 }

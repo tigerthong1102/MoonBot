@@ -35,4 +35,23 @@ class PlanTeamStateTest {
         assertTrue(stopped.stopped)
         assertFalse(stopped.canContinue)
     }
+
+    @Test
+    fun automaticTeamsRequireVerifiedRoleAndModel() {
+        val start = initial.copy(model = "", total = 7)
+        val receipt = first.copy(model = "m", total = 4, stopped = false)
+        val planned = start.accept(receipt, "step")
+        assertEquals(4, planned.total)
+        val role = receipt.copy(steps = 2, role = "specialist", department = "Supply")
+        assertFailsWith<IllegalArgumentException> { planned.accept(role.copy(department = null), "step") }
+        assertFailsWith<IllegalArgumentException> { planned.accept(role.copy(model = "other"), "step") }
+        assertFailsWith<IllegalArgumentException> { planned.accept(role.copy(total = 7), "step") }
+        val produced = planned.accept(role, "step")
+        val audited = produced.accept(receipt.copy(steps = 3, role = "audit"), "step")
+        val done = audited.accept(receipt.copy(steps = 4, role = "coordinator", done = true, continuation = null), "step")
+        assertTrue(done.done)
+        assertFalse(done.stopped)
+        assertFalse(done.canContinue)
+        assertEquals("Supply", done.departments[1])
+    }
 }

@@ -15,10 +15,15 @@ data class PlanTeamRequest(
     val text: String? = null,
     val continuation: String? = null,
     val adaptive: Boolean = false,
+    val correction: String? = null,
+    val saveProgress: Boolean = false,
 ) {
     init {
         require(account.isNotBlank() && period.isNotBlank() && UUID.fromString(task).toString() == task)
         require(operation in setOf("step", "status", "stop"))
+        if (saveProgress) require(adaptive && operation == "step" && step == 0)
+        if (correction != null) require(operation == "step" && adaptive && step != null && step > 0 &&
+            correction.isNotBlank() && correction.toByteArray().size <= 600)
         if (operation == "step") {
             require(step != null && step in (if (adaptive) 0..6 else 0..5))
             require(if (adaptive) model == null else !model.isNullOrBlank())
@@ -38,8 +43,9 @@ data class PlanTeamRequest(
             put("step", step)
             if (!adaptive) put("model", model)
             if (step == 0) put("text", text)
+            correction?.let { put("correction", it) }
             continuation?.let { put("continuation", it) }
-            put("saveProgress", false)
+            put("saveProgress", saveProgress)
             put("parallel", false)
         }
     }
@@ -62,4 +68,27 @@ data class PlanTeamReceipt(
     val department: String? = null,
     val total: Int? = null,
     val incomplete: Boolean? = null,
+    val canCorrect: Boolean? = null,
+    val log: List<SavedTeamEntry>? = null,
+)
+
+@Serializable
+data class SavedTeamEntry(
+    val role: String, val model: String, val reply: String, val total: Int,
+    val question: String? = null, val department: String? = null,
+)
+
+@Serializable
+data class SavedTeam(
+    val task: String, val kind: String, val steps: Int, val cost: Long, val budget: Long, val expires: Long,
+    val preview: String? = null,
+) {
+    val valid get() = kind == "kenTeam" && budget == 200000L && cost in 0..budget && expires > 0 &&
+        steps in 0..7 && runCatching { UUID.fromString(task).toString() == task }.getOrDefault(false)
+}
+
+@Serializable
+internal data class SavedTeams(
+    val account: String, val commercial: CompanionClient.PlanUsage, val jobs: List<SavedTeam>? = null,
+    val task: String? = null, val stopped: Boolean? = null,
 )

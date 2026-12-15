@@ -2,7 +2,7 @@ import nextCronRuns from "./daily-cron.cjs";
 import {compactGoal,goalUsage} from "./opc-ken-history.mjs";
 import {outcomeHistory} from "./opc-history.mjs";
 import {matchesKenTurn,recordOutcome} from "./opc-ken-turn.mjs";
-import {isCompanyDraft,roleFor,workKinds} from "./opc-roles.js";
+import {businessTypes,isCompanyDraft,roleFor,workKinds} from "./opc-roles.js";
 import {hostCapacity,planWork,remaining,requireFresh} from "./opc-work.mjs";
 import { reconcileCash } from "./opc-cash.js";
 import { nextDaily } from "./mobile-reminders.mjs";
@@ -23,7 +23,7 @@ function invalid() {
 
 function approved(input, now) {
   if (!input || input.version !== 1 || input.approved !== true ||
-      !isCompanyLanguage(input.locale) || !["saas","agency","shop"].includes(input.template) ||
+      !isCompanyLanguage(input.locale) || !businessTypes.includes(input.template) ||
       !["new","existing"].includes(input.stage) || typeof input.consent !== "boolean") invalid();
   const profile = {version:1, locale:input.locale, template:input.template, stage:input.stage,
     consent:input.consent, updatedAt:now};
@@ -33,6 +33,12 @@ function approved(input, now) {
     profile[key] = value.trim();
   }
   if (!profile.name || !profile.source || !profile.goal || !profile.product || !profile.audience) invalid();
+  if (profile.template === "custom") {
+    const label = input.businessLabel;
+    if (typeof label !== "string" || !label.trim() || label.length > 100 ||
+        /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u.test(label)) invalid();
+    profile.businessLabel = label.trim();
+  }
   if (input.cash !== undefined && input.cash !== "") {
     const report = reconcileCash(input.cash,input.locale);
     if (report.error) throw new Fault(400,report.error);

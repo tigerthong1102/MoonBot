@@ -1,3 +1,4 @@
+import {reading} from "./opc-reading.js";
 import {companySelect} from "./opc-select.js";
 export function speaker(name,turn,t) {
   const key=turn.fact==="reach"?"reached":turn.fact;
@@ -8,11 +9,13 @@ export function roomPanel(job,{node,t,names,scope,button,request,launch}) {
   const panel=node("details");
   const room=job.room??[];
   panel.open=room.length>0;
+  panel.dataset.kenRoom="";
   panel.append(node("summary",t(job.advisory?"kenGoal.followUp":"kenGoal.room")+" · "+room.length+"/6"));
   panel.append(node("p",t(job.advisory?"kenGoal.followUpNote":"kenGoal.roomNote")));
   for (const a of job.answers) {
     const row=node("div");
-    row.append(node("strong",names[a.key]),node("p",job.plan[a.key]));
+    row.dataset.kenSection="";
+    row.append(node("strong",names[a.key]),reading(node,job.plan[a.key]));
     const track=button(t(a.checkedAt?"kenGoal.reopen":"kenGoal.checked"),()=>request("kenTrack",
       {...scope,task:a.task,role:a.key,checked:!a.checkedAt}),row);
     track.disabled=!!a.warnings.length;
@@ -20,8 +23,10 @@ export function roomPanel(job,{node,t,names,scope,button,request,launch}) {
   }
   for (const m of room) {
     const content=m.status==="answered"?m.answer:t(m.status==="unverified"?"kenGoal.unverifiedReply":"kenGoal.noReply");
-    panel.append(node("strong",t("kenGoal.owner")),node("pre",m.question),
-      node("strong",speaker(names[m.target],m,t)+(m.reused?" · "+t("kenGoal.reusedAnswer"):"")),node("pre",content));
+    const owner=node("strong",t("kenGoal.owner"));
+    owner.dataset.owner="";
+    panel.append(owner,reading(node,m.question),
+      node("strong",speaker(names[m.target],m,t)+(m.reused?" · "+t("kenGoal.reusedAnswer"):"")),reading(node,content));
   }
   if (room.length>=6) return panel;
   const model=k=>k==="ken"?job.model:job.team[k].name;

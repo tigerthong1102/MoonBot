@@ -146,9 +146,9 @@ export function workEngine(s, master, generate, readCapacity) {
     const { task, kind, period, step, budget: requested, operation } = input;
     const adaptive = kind === "kenTeam";
     await authorize();
-    if (operation === "recent") return recovery.recent(owner, period);
+    if (operation === "recent") return recovery.recent(owner, period, adaptive, input.showBrief === true);
     check(typeof task === "string" && uuid.test(task) && recipe.has(kind), "invalid_work");
-    if (adaptive) check(input.model === undefined && !input.saveProgress && !input.parallel, "invalid_work");
+    if (adaptive) check(input.model === undefined && !input.parallel, "invalid_work");
     const requiresLimit = adaptive || kind === "memory";
     const uncapped = requested == null && !requiresLimit;
     check(uncapped || (Number.isSafeInteger(requested) && requested > 0 &&
@@ -208,6 +208,13 @@ export function workEngine(s, master, generate, readCapacity) {
       } catch {
         check(false, "work_changed");
       }
+    }
+    if (adaptive && step) check(input.text === undefined, "invalid_work");
+    if (input.correction !== undefined) {
+      const value = input.correction;
+      check(adaptive && step > 0 && typeof value === "string" && value.trim() &&
+        Buffer.byteLength(value) <= 600 && !/[\p{Cc}\p{Cs}]/u.test(value.replaceAll("\n", "")), "invalid_work");
+      (state.corrections ??= []).push({beforeStep:step + 1, text:value.trim()});
     }
     const text = kind === "chat" ? input.text : state.text;
     check(typeof text === "string" && text.trim() && Buffer.byteLength(text) <= 6000, "invalid_work");
@@ -360,7 +367,8 @@ export function workEngine(s, master, generate, readCapacity) {
       ? undefined
       : seal(master, scope(step + 1), JSON.stringify(state)).toString("base64url");
     recovery.save(owner, task, step, {
-      question: !step || kind === "chat" ? text : undefined,
+      question: !step || kind === "chat" ? text : input.correction,
+      ...(adaptive ? {department:accepted.department, total:accepted.total} : {}),
       reply,
       role,
       model,
@@ -370,7 +378,7 @@ export function workEngine(s, master, generate, readCapacity) {
       ...usage(owner, task),
       reply,
       role,
-      ...(adaptive ? { total: accepted.total, department: accepted.department, model, stopped } : {}),
+      ...(adaptive ? { total: accepted.total, department: accepted.department, model, stopped, canCorrect: !done } : {}),
       ...(analysis ? { analysis } : {}),
       done,
       continuation,

@@ -1,10 +1,10 @@
 import {draftTitle,founderToday,revealDraftSection} from "./opc-today.js";
-import {readyFor,isCompanyDraft,roleFor,workKinds} from "./opc-roles.js";
+import {businessTypes,readyFor,isCompanyDraft,roleFor,workKinds} from "./opc-roles.js";
 import {runPlan,workControls} from "./opc-plan.js";
 import { reconcileCash } from "./opc-cash.js";
 import { companyText } from "./opc-copy.js";
 
-export function installCompany({el,api,owner,locale,languageNames,companySelect,localOnly=false,privateProfile=false,goalView,goalText,localModelPicker}) {
+export function installCompany({el,api,owner,locale,languageNames,companySelect,localOnly=false,privateProfile=false,goalView,goalText,localModelPicker,reading}) {
   const panel = el("opc"), content = el("opcContent"), notice = el("opcStatus");
   const copy = companyText(locale);
   const label = key => (localOnly && goalText?.(locale,"kenGoal.company."+key)) || copy(key);
@@ -27,6 +27,13 @@ export function installCompany({el,api,owner,locale,languageNames,companySelect,
     if (text) element.textContent = text;
     return element;
   };
+  function reference(label,value) {
+    if (!localOnly || !reading) return node("p",label+" · "+value);
+    const field=node("div");
+    field.dataset.kenSection="";
+    field.append(node("strong",label),node("p",value));
+    return field;
+  }
   function button(key,run) {
     const control = node("button",t(key));
     control.type = "button";
@@ -129,7 +136,17 @@ export function installCompany({el,api,owner,locale,languageNames,companySelect,
     }
     field("name",100);
     field("stage",0,["existing","new"]);
-    field("template",0,["saas","agency","shop"]);
+    field("template",0,businessTypes);
+    field("businessLabel",100);
+    const business = inputs.businessLabel;
+    const refreshType = () => {
+      const custom = inputs.template.value === "custom";
+      business.parentElement.hidden = business.disabled = !custom;
+      business.required = custom;
+      business.setCustomValidity(custom && !business.value.trim() ? t("businessLabel") : "");
+    };
+    inputs.template.onchange = business.oninput = refreshType;
+    refreshType();
     const languageLabel=goalText?.(locale,"kenGoal.profileLanguage") ?? t("profileLanguage");
     if (languageNames) {
       const options=Object.entries(languageNames).map(([value,label])=>({value,label}));
@@ -218,6 +235,7 @@ export function installCompany({el,api,owner,locale,languageNames,companySelect,
       const proposed = {locale:profile.locale ?? locale,version:1,approved:true};
       const preview = node("div");
       for (const [key,input] of Object.entries(inputs)) {
+        if (key === "businessLabel" && inputs.template.value !== "custom") continue;
         const value = key === "consent" ? input.checked : key === "cash" ? input.value : input.value.trim();
         if (key === "locale") {
           proposed.locale=value;
@@ -238,7 +256,7 @@ export function installCompany({el,api,owner,locale,languageNames,companySelect,
         }
         proposed[key] = value;
         const display = key === "consent" ? t(value ? "yes":"no") : input.tagName === "SELECT" ? t(value) : value;
-        if (display) preview.append(node("p",t(key)+" · "+display));
+        if (display) preview.append(reference(t(key),display));
       }
       preview.append(node("p",t("policy")),roles());
       if (scope.id) preview.append(node("p",t("replace")));
@@ -317,6 +335,10 @@ export function installCompany({el,api,owner,locale,languageNames,companySelect,
     const {id,revision,profile,tasks,paused,history} = data;
     const scope = {id,revision};
     content.replaceChildren(button("back",list),node("h3",profile.name));
+    if (!profile.revoked && businessTypes.includes(profile.template)) {
+      const value = profile.template === "custom" ? profile.businessLabel : t(profile.template);
+      content.append(node("p",t("template")+" · "+value));
+    }
     const items=new Map();
     if (profile.revoked) content.append(node("p",t("revoked")));
     else content.append(founderToday(data,{node,button,t,locale,access,items}));
@@ -325,7 +347,7 @@ export function installCompany({el,api,owner,locale,languageNames,companySelect,
     if (!profile.revoked && !paused && access === "pilot" && data.stale) {
       confirmation.append(node("summary",t("opc_stale")));
       for (const key of ["product","audience","brand","performance","priority","deadline","blocker","customer","question","quote"]) {
-        if (profile[key]) confirmation.append(node("p",t(key)+" · "+profile[key]));
+        if (profile[key]) confirmation.append(reference(t(key),profile[key]));
       }
       if (profile.cash) confirmation.append(node("p",profile.cashSource),node("pre",profile.cash));
       if (data.remaining?.length) confirmation.append(node("p",t("resetPlan")));
@@ -430,7 +452,9 @@ export function installCompany({el,api,owner,locale,languageNames,companySelect,
         content.append(item);
         continue;
       }
-      item.append(node("summary",draftTitle(task,tasks,t)+" · "+t(task.status)),node("pre",task.output));
+      const output=localOnly && reading ? reading(node,task.output) : node("pre",task.output);
+      if (localOnly && reading) item.dataset.kenDraft="";
+      item.append(node("summary",draftTitle(task,tasks,t)+" · "+t(task.status)),output);
       if (task.local) {
         const {model,input,output,ms}=task.local;
         item.append(node("p",t("localGenerated")+" · "+model+" · "+input+" / "+output+" tokens · "+ms+" ms"));
@@ -439,7 +463,7 @@ export function installCompany({el,api,owner,locale,languageNames,companySelect,
         if (task.question) item.querySelector("summary").after(node("p",task.question));
         if (task.outcomeFrom) {
           const prior=tasks.find(t=>t.ken && t.id===task.outcomeFrom && t.status==="accepted");
-          if (prior?.outcome) item.querySelector("pre").before(node("strong",t("usedReport")),node("p",prior.outcome));
+          if (prior?.outcome) output.before(node("strong",t("usedReport")),node("p",prior.outcome));
         }
         if (task.outcome) item.append(node("strong",t("ownerReport")),node("p",task.outcome));
         item.append(node("p","Ken · "+task.model+" · "+t("checkPriority")));
@@ -457,7 +481,7 @@ export function installCompany({el,api,owner,locale,languageNames,companySelect,
       if (task.status === "review" && access === "pilot") {
         if (!data.stale && task.local) {
           const facts=task.kind==="marketing" ? ["source","product","audience","brand"] : ["source","customer","question","product","quote"];
-          for (const key of facts) if (profile[key]) item.append(node("p",t(key)+" · "+profile[key]));
+          for (const key of facts) if (profile[key]) item.append(reference(t(key),profile[key]));
           const check=node("input"), label=node("label");
           check.type="checkbox";
           const accept=button("accept",()=>request("accept",{...scope,task:task.id,checkedFacts:check.checked}));

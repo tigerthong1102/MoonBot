@@ -80,10 +80,58 @@ final class PlanTeamReviewTests: XCTestCase {
                 XCTAssertThrowsError(try team.applying(result, operation: .step))
                 result.department = "Dept \(index)"
             }
-            team = try team.applying(result, operation: .step)
+            result.canCorrect = !last
+            let update = index == 1 ? "Capacity changed" : nil
+            if let update {
+                let body = try team.body(.step, account: "alice", plan: plan, correction: update)
+                XCTAssertEqual(body["correction"] as? String, update)
+                XCTAssertThrowsError(try team.body(.step, account: "alice", plan: plan, correction: String(repeating:"a",count:601)))
+            }
+            team = try team.applying(result, operation: .step, correction: update)
+            XCTAssertEqual(team.corrections, index == 0 ? [] : ["Capacity changed"])
             XCTAssertEqual(team.completed, last)
             XCTAssertEqual(team.answers.last?.usedModel, "small")
         }
         XCTAssertFalse(team.canAdvance(using: plan))
+    }
+
+    func testSavedTeamRestoresCorrectionsAndContinuesWithoutReplaying() throws {
+        let plan = try usage()
+        let initial = PlanTeamReview(account: "alice", plan: plan, model: "", brief: "Order", adaptive: true, saveProgress: true)
+        XCTAssertEqual(try initial.body(.step, account: "alice", plan: plan)["saveProgress"] as? Bool, true)
+        let saved = PlanTeamReview.Saved(task: initial.task, kind: "kenTeam", budget: 200000, expires: 1234, cost: 4, steps: 2)
+        func snapshot(_ incomplete: Bool = false) -> PlanTeamReview.Archive {
+            .init(account: "alice", commercial: plan, task: initial.task, jobs: nil, log: [
+                .init(role: .chief, model: "small", reply: "Plan", question: "Order", department: nil, total: 4),
+                .init(role: .specialist, model: "small", reply: "76", question: "Use 76", department: "Capacity", total: 4),
+            ], steps: 2, cost: 4, pending: 0, done: false, stopped: false, incomplete: incomplete, canCorrect: true, continuation: "sealed")
+        }
+        let job = try PlanTeamReview.restored(snapshot(), owner: "alice", period: "p", saved: saved)
+        XCTAssertEqual(job.brief, "Order")
+        XCTAssertEqual(job.corrections, ["Use 76"])
+        XCTAssertEqual(job.answers.last?.department, "Capacity")
+        let next = try job.body(.step, account: "alice", plan: plan, correction: "Use 75")
+        XCTAssertEqual(next["continuation"] as? String, "sealed")
+        XCTAssertEqual(next["step"] as? Int, 2)
+        XCTAssertNil(next["saveProgress"])
+        XCTAssertThrowsError(try PlanTeamReview.restored(snapshot(), owner: "bob", period: "p", saved: saved))
+        XCTAssertThrowsError(try PlanTeamReview.restored(snapshot(true), owner: "alice", period: "p", saved: saved))
+    }
+
+    func testReadingKeepsFiguresAndSeparatesLongParagraphsWithoutActivatingLinks() {
+        let intro = "Chi phí: " + String(repeating: "tính cả phí ", count: 10) + "0,25 USD."
+        let body = KenParagraph.read(intro + " Giữ trần 1.25 USD.\n\n**Kết luận** giữ nguyên.\nhttps://example.test")
+        XCTAssertEqual(body.map { $0.label + $0.body }, [intro, "Giữ trần 1.25 USD.", "Kết luận giữ nguyên.", "https://example.test"])
+        XCTAssertEqual(body.map(\.label), ["Chi phí:", "", "Kết luận", ""])
+    }
+
+    func testBudgetReportSeparatesTablesFromListsAndKeepsEmptyValues() {
+        let list = "- **Risk:** " + String(repeating: "review the numbers ", count: 7) + ". Compare again."
+        XCTAssertEqual(KenParagraph.read(list).map(\.body), [String(list.dropFirst(11))])
+        let report = KenParagraph.read("## Budget\n- **Risk:** 10%\n|A|B|C|\n|:---|---|---:|\n|X||−30|\n|Y|8|1.25|\nEnd")
+        XCTAssertEqual(report.map(\.label), ["Budget", "• Risk:", "", ""])
+        XCTAssertEqual(report[2].rows, [["A","B","C"], ["X","","−30"], ["Y","8","1.25"]])
+        XCTAssertEqual(report[3].body, "End")
+        XCTAssertEqual(KenParagraph.read("Talk | sales\nweeks | peak | average").first?.body, "Talk | sales")
     }
 }

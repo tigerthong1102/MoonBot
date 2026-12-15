@@ -253,7 +253,9 @@ function render(kind, company, now) {
         starting ? week.new : week.existing,
         starting ? week.first : week.established,
         starting ? week.learn : week.observe,
-        (starting ? week.third : week.checklist)[company.template],
+        (starting ? week.third : week.checklist)[company.template] ?? (company.locale === "vi"
+          ? "Ngày 3 — Chọn một cách tạo giá trị cho khách hàng và cách kiểm tra kết quả trước khi chi tiền."
+          : "Day 3 — Choose one way to create customer value and how to check the result before spending."),
         starting ? week.trial : week.repeat,
         week.decide,
       ].join("\n");

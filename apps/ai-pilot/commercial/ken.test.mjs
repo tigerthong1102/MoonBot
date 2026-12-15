@@ -351,3 +351,45 @@ test("a settled delivery stays private to the issuing session until committed",a
   assert.equal((await (await post(visit)).json()).tasks.length,1);
   assert.equal(calls.length,1);
 });
+
+test("Ken uses a business type only from the approved record when explicitly included", async t => {
+  const {post,calls}=await setup(t);
+  const profile={version:1,approved:true,name:"Studio",stage:"existing",template:"custom",goal:"Improve margin",
+    businessLabel:"Ceramic restoration",product:"Private product",audience:"Private audience",source:"Internal",locale:"en",consent:false};
+  const created=await (await post({action:"create",version:1,profile})).json();
+  const {id,revision,ken}=created;
+  assert.equal(created.businessLabel,profile.businessLabel);
+  const result=await post({action:"kenPlan",id,revision,confirm:id,model:ken.models[0],period:ken.period,limit:ken.limit,
+    includeBusinessType:true, businessLabel:"wrong company"});
+  assert.equal(result.status,200);
+  const [system,user]=calls[0].body.messages;
+  assert.deepEqual(JSON.parse(user.content),{goal:profile.goal,businessType:profile.businessLabel});
+  assert.match(system.content,/businessType as context only/);
+  assert.match(system.content,/quote businessType exactly/);
+  assert.doesNotMatch(system.content,/Ceramic restoration|Private product|Private audience/);
+});
+
+for (const [businessLabel,includeBusinessType,reply,status] of [
+  ["3D printing",true,"For your 3D printing business, compare material waste before changing the offer.","review"],
+  ["In 3D",true,"Đối chiếu hao hụt của xưởng in 3D.","review"],
+  ["3D printing",false,"Compare waste for 3D printing.","rejected"],
+  ["3D printing",true,"Compare waste for 13D printing.","rejected"],
+  ["3D printing",true,"For 3D printing, compare 3 offers.","rejected"],
+  ["3D printing",true,"For 3D printing, spend $3.","rejected"],
+  ["Studio 54",true,"Target Studio 54% growth.","rejected"],
+]) test("Ken validates only the shared label in "+reply,async t=>{
+  const {post,calls,options,s}=await setup(t);
+  const profile={version:1,approved:true,name:"Studio",stage:"existing",template:"custom",goal:"Improve margin",
+    businessLabel,product:"Prints",audience:"Creators",source:"Internal",locale:"en",consent:false};
+  const {id,revision,ken}=await (await post({action:"create",version:1,profile})).json();
+  options.reply=reply;
+  const result=await post({action:"kenPlan",id,revision,confirm:id,model:ken.models[0],period:ken.period,
+    limit:ken.limit,includeBusinessType});
+  assert.equal(result.status,200);
+  const task=(await result.json()).tasks[0];
+  assert.equal(task.status,status);
+  if (status==="review") assert.equal(task.output,reply);
+  assert.equal(calls.length,1);
+  assert.equal(s.active("a").spent,4);
+  assert.equal(JSON.parse(calls[0].body.messages[1].content).businessType,includeBusinessType?businessLabel:undefined);
+});

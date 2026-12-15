@@ -233,6 +233,7 @@ private fun PlanDraft(
     }
     PlanTeamPanel(
         session, connectionId, current, locale, isOpen, model, text,
+        canLoad = prior == null && !sending && !failed,
         canStart = prior == null && !sending && !failed && current.pending == 0L,
         onUsage = { current = it },
         onActive = { teamActive = it },
@@ -241,5 +242,5 @@ private fun PlanDraft(
     )
     if (sending) CircularProgressIndicator()
     if (failed) Text(stringResource(R.string.usage_refresh))
-    if (reply.isNotEmpty()) androidx.compose.foundation.text.selection.SelectionContainer { Text(reply) }
+    if (reply.isNotEmpty()) KenReading(reply)
 }

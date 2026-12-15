@@ -752,7 +752,7 @@ public struct CompanionClient: Sendable {
                   draft.status == "accepted", draft.outcome == text.trimmingCharacters(in: .whitespacesAndNewlines)
             else { throw URLError(.cannotParseResponse) }
         }
-        if case let .kenPlan(source, model, question, contextFrom, includeOutcome) = action {
+        if case let .kenPlan(source, model, question, contextFrom, includeOutcome, _) = action {
             let previous = source.tasks.filter { $0.ken == true }.map(\.id)
             let turns = result.tasks.filter { $0.ken == true }
             guard result.id == source.id, result.revision > source.revision,
@@ -910,13 +910,45 @@ public struct CompanionClient: Sendable {
         return turn
     }
 
+    private func teamArchive(_ operation: String, _ account: String, _ period: String,
+                             _ saved: PlanTeamReview.Saved? = nil) async throws -> PlanTeamReview.Archive {
+        var body: [String: Any] = ["account": account, "period": period, "kind": "kenTeam", "operation": operation]
+        if operation == "recent" { body["showBrief"] = true }
+        if let saved {
+            guard saved.valid else { throw URLError(.badURL) }
+            body["task"] = saved.task
+            body["budget"] = saved.budget
+        }
+        let request = try makeRequest("POST", "/api/commercial-work", body: body)
+        let result = try await send(request, as: PlanTeamReview.Archive.self)
+        guard result.account == account, result.commercial.period == period, result.commercial.valid, result.task == saved?.task
+        else { throw URLError(.cannotParseResponse) }
+        return result
+    }
+
+    public func savedTeams(account: String, period: String) async throws -> [PlanTeamReview.Saved] {
+        let result = try await teamArchive("recent", account, period)
+        guard let jobs = result.jobs else { throw URLError(.cannotParseResponse) }
+        return jobs.filter { $0.valid }
+    }
+
+    public func openTeam(_ saved: PlanTeamReview.Saved, account: String, period: String) async throws -> PlanTeamReview {
+        let result = try await teamArchive("restore", account, period, saved)
+        return try PlanTeamReview.restored(result, owner: account, period: period, saved: saved)
+    }
+
+    public func deleteTeam(_ saved: PlanTeamReview.Saved, account: String, period: String) async throws {
+        let result = try await teamArchive("forget", account, period, saved)
+        guard result.stopped == true else { throw URLError(.cannotParseResponse) }
+    }
+
     public func teamReview(_ review: PlanTeamReview, operation: PlanTeamReview.Operation,
-                           account: String, plan: PlanUsage) async throws -> PlanTeamReview {
-        let body = try review.body(operation, account: account, plan: plan)
+                           account: String, plan: PlanUsage, correction: String? = nil) async throws -> PlanTeamReview {
+        let body = try review.body(operation, account: account, plan: plan, correction: correction)
         var request = try makeRequest("POST", "/api/commercial-work", body: body)
         if operation == .step { request.timeoutInterval = 300 }
         let result = try await send(request, as: PlanTeamReview.Response.self)
-        return try review.applying(result, operation: operation)
+        return try review.applying(result, operation: operation, correction: correction)
     }
 
     public struct PlanReply: Decodable, Sendable {

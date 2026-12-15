@@ -20,7 +20,8 @@ function nativeRecord(result) {
   const {name,locale,goal,priority,deadline,blocker,source,updatedAt,revoked=false}=profile;
   const available=paused || revoked || stale ? [] :
     workKinds.filter(kind=>readyFor(kind,profile) && !tasks.some(task=>task.kind===kind));
-  return {hasRemaining:Boolean(result.remaining?.length),id,revision,name,locale,goal,priority,deadline,blocker,source,updatedAt,paused,stale,revoked,available,
+  const business = revoked ? {} : {template:profile.template, businessLabel:profile.businessLabel};
+  return {...business,hasRemaining:Boolean(result.remaining?.length),id,revision,name,locale,goal,priority,deadline,blocker,source,updatedAt,paused,stale,revoked,available,
     tasks:tasks.filter(isCompanyDraft).map(({id,kind,output,status,modelCalls,providerCostMicros,ken,model,incomplete,after,question,contextFrom,outcome,outcomeFrom})=>
       ({id,kind,output,status,modelCalls,providerCostMicros,...(ken?{ken,model,incomplete,after,question,contextFrom,outcome,outcomeFrom}:{})}))};
 }

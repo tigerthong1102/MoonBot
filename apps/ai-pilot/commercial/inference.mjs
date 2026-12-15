@@ -176,6 +176,7 @@ export function inference(s, config, api = openRouter()) {
     publish?.(snapshot.routes);
     return snapshot.routes;
   }
+  s.kenCapabilities = (id) => prices.get(id)?.capabilities;
   s.modelInventory = () => inventory;
   s.modelRates = (ids, { reservation = false } = {}) =>
     ids.flatMap((id) => {
@@ -480,7 +481,7 @@ export function inference(s, config, api = openRouter()) {
     function requestFor(candidate) {
       const limits = {
         model,
-        maxOutput: 768,
+        maxOutput: record?.kenOutput ? Math.min(record.kenOutput, candidate.maxCompletion ?? 768) : 768,
         maxPromptUsdPerMillion: candidate.prompt,
         maxOutputUsdPerMillion: candidate.completion,
       };

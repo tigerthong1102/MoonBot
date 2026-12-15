@@ -258,6 +258,7 @@ export function workEngine(s, master, generate, readCapacity) {
         },
         {
           stage: hooks?.stage,
+          kenOutput: hooks?.kenOutput,
           reserve(amount) {
             validate(amount);
             hooks?.reserve(request,amount);

@@ -393,7 +393,14 @@ private struct KenPlanSection: View {
         if let request { return CompanyAction.validQuestion(request) && (offer.slots ?? 0) > 0 }
         return offer.after == nil
     }
-    @State private var selected = ""
+    @State private var manualModel: String?
+    private var automatic: String? {
+        offer.automaticModel(question: request, sharing: contextFrom != nil || sharedOutcome != nil)
+    }
+    private var selected: String {
+        if let manualModel { return offer.models.contains(manualModel) ? manualModel : "" }
+        return automatic ?? ""
+    }
     @State private var confirming = false
     @State private var confirmedLimit: Int64 = 0
     @State private var confirmedModel = ""
@@ -464,16 +471,24 @@ private struct KenPlanSection: View {
                 Text(verbatim: usageAmount(offer.available, locale: locale))
             } label: { Text("Available for AI", tableName: "StartupBotMobile") }
             PlanWindowRows(windows: offer.windows)
-            Picker("Model", selection: Binding(get: { selected }, set: { model in
-                if model != selected {
+            Picker("Model", selection: Binding(get: { manualModel }, set: { model in
+                if model != manualModel {
                     includePrevious = false
                     includeOutcome = false
                 }
-                selected = model
+                manualModel = model
             })) {
-                Text(verbatim: "—").tag("")
-                ForEach(offer.models, id: \.self) { Text(verbatim: $0).tag($0) }
+                if automatic != nil {
+                    Text("Automatic").tag(String?.none)
+                    Text(verbatim: "—").tag(Optional(""))
+                } else {
+                    Text(verbatim: "—").tag(manualModel == nil ? String?.none : Optional(""))
+                }
+                ForEach(offer.models, id: \.self) { Text(verbatim: $0).tag(Optional($0)) }
             }.accessibilityIdentifier("ken-model")
+            if manualModel == nil, let automatic {
+                Text(verbatim: automatic).font(.caption).accessibilityIdentifier("ken-automatic-model")
+            }
             Button {
                 editingQuestion = false
                 confirmedQuestion = request
@@ -509,11 +524,11 @@ private struct KenPlanSection: View {
             includeOutcome = false
             confirmedOutcome = nil
             confirmedContext = nil
-            if !offer.models.contains(selected) { selected = "" }
+            if let current = manualModel, !offer.models.contains(current) { manualModel = "" }
         }
         .onAppear {
-            if selected.isEmpty, let previousModel = previous?.model, offer.models.contains(previousModel) {
-                selected = previousModel
+            if manualModel == nil, let previousModel = previous?.model {
+                manualModel = offer.models.contains(previousModel) ? previousModel : ""
             }
         }
     }

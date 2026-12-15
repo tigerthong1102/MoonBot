@@ -18,6 +18,23 @@ public struct CompanyRecord: Decodable, Sendable, Identifiable {
         public let limit, available: Int64
         public let models: [String]
         public let modelLimits: [String: Int64]?
+        public struct Recommendation: Decodable, Sendable {
+            public let decision, draft: String
+        }
+        public let recommended: Recommendation?
+
+        public func automaticModel(question: String?, sharing: Bool) -> String? {
+            guard isConsistent, retryOf == nil, let recommended, modelLimits != nil else { return nil }
+            let prompt = (question ?? "").trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            let rewrite = ["rewrite ", "rephrase ", "shorten ", "viết lại ", "rút gọn ", "reescribe ",
+                           "réécris ", "kürze ", "reescreva ", "riscrivi ", "перепиши ", "перефразуй ",
+                           "skróć ", "kısalt ", "بازنویسی ", "संक्षिप्त ", "tulis ulang ", "ย่อ", "要約", "요약", "改写", "改寫"]
+            let simple = !sharing && prompt.count <= 160 && rewrite.contains(where: prompt.hasPrefix)
+                && !prompt.contains(where: { $0.isNumber || $0.isNewline || $0 == "?" })
+            let id = simple ? recommended.draft : recommended.decision
+            let amount = ceiling(for: id)
+            return amount > 0 && amount <= min(available, 200_000) ? id : nil
+        }
         public func ceiling(for model: String) -> Int64 {
             guard models.contains(model) else { return 0 }
             return modelLimits?[model] ?? limit

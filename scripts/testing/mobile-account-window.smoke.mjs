@@ -1,5 +1,6 @@
 // Standalone chat smoke for Electron. Uses isolated accounts, a local gateway,
 // simulated HTTPS transport and a fixture provider. No external connections.
+// Use --device for simulated browser approval, --email for an email code or --sso for web login.
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -11,7 +12,8 @@ import nativeText from "../../electron/native-text.cjs";
 import { createMobileAccountChatWindow } from "../../electron/mobile-account-chat-window.mjs";
 import { startMobileFixture } from "./mobile-chat-fixture.mjs";
 
-const emailMode = process.argv.includes("--email");
+const deviceMode = process.argv.includes("--device");
+const nativeMode = deviceMode || process.argv.includes("--email");
 const language = process.argv.find(arg => arg.startsWith("--lang="))?.slice(7) ?? "vi";
 const text = nativeText.createNativeText({ saved: language });
 const origin = "https://mobile.example.test";
@@ -42,19 +44,38 @@ async function smoke() {
       request("bots/" + bot.id + "/messages", { threadId: bot.threadId, sendId: randomUUID(), text });
     await send("Phone before opening Mac");
     let failed = false;
+    const code = "12AB34CD56";
+    let approved = false;
+    if (deviceMode) {
+      const secret = "b".repeat(64);
+      const grant = randomUUID();
+      fixture.behavior.device = (path, body) => {
+        if (path.endsWith("/start")) {
+          assert.deepEqual(body, { email });
+          return Response.json({ code, secret });
+        }
+        assert.ok(path.endsWith("/poll"));
+        assert.deepEqual(body, { code, secret });
+        if (!approved) return Response.json({}, { status: 202 });
+        fixture.tokens.set(grant, { id: "alice", email, emailVerified: true });
+        return Response.json({}, { headers: { "set-auth-token": grant } });
+      };
+    }
     const chat = createMobileAccountChatWindow(
       {
         STARTUPBOT_ACCOUNT_CHAT_ORIGIN: origin,
-        ...(emailMode ? { STARTUPBOT_ACCOUNT_CHAT_SIGN_IN: "email" } : { OMB_CONTROL_PLANE_URL: origin }),
+        ...(nativeMode ? { STARTUPBOT_ACCOUNT_CHAT_SIGN_IN: "email" } : { OMB_CONTROL_PLANE_URL: origin }),
       },
       () => {
         failed = true;
       },
+      undefined,
+      fixture.settings.accountOrigin,
     );
     const originalFetch = globalThis.fetch;
     globalThis.fetch = (url, init) => {
       if (String(url).startsWith(origin + "/")) {
-        if (emailMode) {
+        if (nativeMode) {
           assert.equal(init.redirect, "error");
           assert.equal(init.headers["x-startupbot-client"], "companion");
           assert.ok(!init.headers.authorization || init.headers.authorization.startsWith("Bearer sb_mobile_"));
@@ -64,8 +85,10 @@ async function smoke() {
       assert.ok(String(url).startsWith(fixture.url + "/"));
       return originalFetch(url, init);
     };
-    if (!emailMode)
+    if (!nativeMode)
       app.once("browser-window-created", (_event, window) => {
+        // The web client only polls while visible. Keep this fixture in the foreground on headless runners.
+        if (process.argv.includes("--foreground")) window.webContents.setBackgroundThrottling(false);
         const partition = window.webContents.session;
         partition.protocol.handle("https", async (req) => {
           const url = new URL(req.url);
@@ -97,7 +120,7 @@ async function smoke() {
           return response;
         });
       });
-    if (emailMode) chat.applySkin("daylight");
+    if (nativeMode) chat.applySkin("daylight");
     chat.open(
       {
         companionAccountToken: [...fixture.tokens.keys()][0],
@@ -119,7 +142,7 @@ async function smoke() {
       }
       throw Error(name);
     }
-    if (emailMode) {
+    if (nativeMode) {
       await check("Standalone sign-in", () => js("document.querySelector('#login')?.hidden===false"));
       assert.equal(await js("document.documentElement.lang"), text.intlTag());
       assert.equal(await js("document.documentElement.dir"), text.language() === "fa" ? "rtl" : "ltr");
@@ -128,16 +151,32 @@ async function smoke() {
         assert.equal(label, text.t("native.accountChat." + key));
       }
       console.log("Account language " + text.language(), "PASS");
-      await js(
-        "document.querySelector('#email').value='alice@example.test';document.querySelector('#loginButton').click()",
-      );
-      await check("Code requested", () =>
-        js("!document.querySelector('#verify').hidden && document.querySelector('#loginButton').disabled"),
-      );
-      await js(
-        "document.querySelector('#otp').value='12345678';document.querySelector('#save').click();document.querySelector('#loginButton').click()",
-      );
+      await js("document.querySelector('#email').value='alice@example.test'");
+      if (deviceMode) {
+        await js("document.querySelector('#loginButton').click()");
+        await check("Device code shown", () => js(
+          `!document.querySelector('#verify').hidden && !document.querySelector('#device').hidden &&
+           document.querySelector('#deviceCode').textContent === "${code}" &&
+           document.querySelector('#otp').hidden && document.querySelector('#loginButton').disabled`,
+        ));
+        await js("document.querySelector('#save').click();document.querySelector('#loginButton').click()");
+        await check("Waiting for approval", async () =>
+          await js("document.querySelector('#status').textContent") === text.t("native.accountChat.devicePending") &&
+          await js("document.querySelector('main').hidden && !document.querySelector('#loginButton').disabled"),
+        );
+        approved = true;
+        await js("document.querySelector('#loginButton').click()");
+      } else {
+        await js("document.querySelector('#legacyCode').click()");
+        await check("Code requested", () => js(
+          "!document.querySelector('#verify').hidden && !document.querySelector('#otp').hidden && document.querySelector('#loginButton').disabled",
+        ));
+        await js(
+          "document.querySelector('#otp').value='12345678';document.querySelector('#save').click();document.querySelector('#loginButton').click()",
+        );
+      }
     }
+    if (!nativeMode) await check("Visible SSO page", () => js("document.visibilityState === 'visible'"));
     await check("History on open", () =>
       js("document.querySelector('#transcript')?.innerText.includes('Phone before opening Mac')"),
     );
@@ -149,7 +188,7 @@ async function smoke() {
       js("document.querySelector('#transcript').innerText.includes('Phone while Mac active')"),
     );
     assert.equal(await js("document.querySelector('#prompt').value"), "Draft on Mac");
-    if (emailMode) {
+    if (nativeMode) {
       assert.equal(await js("document.documentElement.dataset.skin"), "daylight");
       const background = () => js("getComputedStyle(document.body).backgroundColor");
       const day = await background();
@@ -178,7 +217,7 @@ async function smoke() {
       (await request("threads/" + bot.threadId + "/messages")).messages.some((m) => m.text === "Draft on Mac"),
     );
     assert.equal(fixture.generations.length, 3);
-    if (emailMode) {
+    if (nativeMode) {
       await check("Ready for next turn", () => js("!document.querySelector('#refresh').disabled"));
       fixture.config.managedLimits.dailyMicros = 1;
       fixture.save();

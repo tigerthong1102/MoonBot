@@ -340,3 +340,100 @@ test("reserve room for short handoffs and audits only with advertised effort sup
     assert.equal(turn.done,true);
   }
 });
+
+test("automatic reviews prefer a complete reasoning allowance over a clipped higher score", async t => {
+  const {s} = await setup(t);
+  const top = "vendor/large", other = "vendor/basic";
+  const caps = s.kenCapabilities(top);
+  const body = {messages:[]};
+  const input = Buffer.byteLength(JSON.stringify(body)) + 1200;
+  const reserve = 14200 + 1536 * 10;
+  const rates = [{id:top,prompt:3,completion:30},{id:other,prompt:1,completion:10}];
+  s.modelRates = () => rates;
+  let context = 32000, secondaryScore = 57;
+  s.kenCapabilities = id => ({
+    ...caps,context:id===top?context:32000,
+    scores:id===top?{intelligence:62}:{intelligence:secondaryScore},
+  });
+  for (const role of ["audit","coordinator"]) {
+    rates[0].completion = 18;
+    const target = input * 3 + 4096 * rates[0].completion;
+    const balance = role==="audit" ? 2*target+reserve : target;
+    const choose = amount => chooseTeamModel(s,"a",amount,{body,role});
+    assert.equal(choose(balance).model,top);
+    assert.equal(choose(balance-1).model,other);
+    assert.ok(choose(balance-1).output>=4096);
+    rates[0].completion = 30;
+    for (const tokens of [3072,2757]) {
+      const left = input * 3 + tokens * 30 + (role==="audit"?reserve:0);
+      assert.equal(choose(left).model,other);
+    }
+    rates[0].completion = 18;
+    context = input+2757;
+    assert.equal(choose(balance).model,other);
+    for (secondaryScore of [undefined,18]) {
+      assert.deepEqual(choose(balance),{model:top,output:2757});
+    }
+    secondaryScore = 57;
+    context = 32000;
+  }
+  rates[0].completion = 30;
+  const remaining = input*3 + 2757*30;
+  assert.equal(chooseTeamModel(s,"a",remaining,{body,role:"chief"}).model,top);
+  const job = {level:"analysis",model:top};
+  assert.deepEqual(chooseTeamModel(s,"a",remaining+2*reserve,{body,job,role:"specialist"}),{model:top,output:2757});
+  rates.pop();
+  assert.deepEqual(chooseTeamModel(s,"a",remaining,{body,role:"coordinator"}),{model:top,output:2757});
+});
+
+test("keep a long multilingual decision on screen and in saved work without repeating it to specialists", async t => {
+  const {run,calls} = await setup(t);
+  const focus = "Đề nghị kiểm tra lại.\n".repeat(60).trim();
+  assert.ok(Buffer.byteLength(focus)>1500 && Buffer.byteLength(focus)<6000);
+  const first = await run({...start,saveProgress:true},JSON.stringify({focus,team:[roles[0]]}));
+  assert.equal(first.stopped,false);
+  assert.ok(first.reply.startsWith(focus));
+  const saved = await run({operation:"restore"});
+  assert.equal(saved.log[0].reply,first.reply);
+  const correction = "Use the revised counts.";
+  const next = await run({operation:"step",step:1,continuation:saved.continuation,correction},"Checked.");
+  assert.equal(next.department,roles[0].name);
+  const data = JSON.parse(calls.at(-1).body.messages.at(-1).content);
+  assert.equal(data.focus,undefined);
+  assert.equal(data.brief,start.text);
+  assert.equal(data.corrections[0].text,correction);
+  assert.equal(data.assignment.task,roles[0].task);
+  const limit = "計".repeat(2000);
+  const direct = text => run({...start,task:randomUUID()},JSON.stringify({focus:text,team:[]}));
+  assert.equal((await direct(limit)).reply,limit);
+  for (const value of [limit+"x",focus+"\u0000",focus+"\u202e"]) {
+    assert.equal((await direct(value)).stopped,true);
+  }
+});
+
+test("a reviewer can use spare room inside the first choice's reservation even when half the balance is too small", async t => {
+  const {s} = await setup(t);
+  const caps = s.kenCapabilities("vendor/large");
+  const body = {text:"x".repeat(8200 - 1200 - Buffer.byteLength(JSON.stringify({text:""})))};
+  const review = {body,role:"audit"};
+  const preferred = {id:"vendor/large",prompt:3,completion:30};
+  const alternate = {id:"vendor/basic",prompt:2.5,completion:10};
+  const reserve = {id:"vendor/other",prompt:0.1,completion:1};
+  s.modelRates = () => [preferred,alternate,reserve];
+  let context=32000;
+  s.kenCapabilities = id => ({
+    ...caps,context:id===alternate.id?context:32000,
+    scores:{intelligence:id===preferred.id?62:id===alternate.id?57:25},
+  });
+  const balance=119834;
+  const choose=()=>chooseTeamModel(s,"a",balance,review);
+  assert.deepEqual(choose(),{model:alternate.id,output:4096});
+  context=8200+3410;
+  assert.deepEqual(choose(),{model:alternate.id,output:3410});
+  context=32000;
+  alternate.completion=32;
+  const selected=choose();
+  assert.equal(selected.model,preferred.id);
+  assert.ok(selected.output>=3072);
+  assert.ok(selected.output*preferred.completion+8200*preferred.prompt<=balance-(14200*0.1+1536));
+});

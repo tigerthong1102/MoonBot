@@ -4,11 +4,11 @@ import {randomUUID} from "node:crypto";
 import {requireState as check} from "./periods.mjs";
 
 const legacyLimit=10000;
-function planningOutput(caps,rate,budget) {
+function planningOutput(caps,rate,budget,input=15000) {
   const maximum=kenOutput(caps);
   if (!rate?.completion) return maximum;
-  const room=Math.floor((budget-15000*rate.prompt)/rate.completion);
-  return room>=1536 ? Math.min(maximum,room) : maximum;
+  const room=Math.floor((budget-input*rate.prompt)/rate.completion);
+  return room>=1024 ? Math.min(maximum,room) : maximum;
 }
 // The ledger must validate the reservation inside the transaction before dispatch.
 function quoteModels(s,usage,history) {
@@ -208,8 +208,9 @@ export function kenPlanning(s,ai,usage) {
     };
     const rate=s.modelRates?.([model],{reservation:true})?.find(r=>r.id===model);
     let delivery;
+    const input=Math.min(15000,Buffer.byteLength(JSON.stringify({instructions,text:job.text}))+1600);
     const result=await ai.work(owner,job,verify,undefined,{
-      reserve,instructions,kenOutput:planningOutput(s.kenCapabilities?.(model),rate,limit),
+      reserve,instructions,kenOutput:planningOutput(s.kenCapabilities?.(model),rate,limit,input),
       stage(request,reply,complete) {
         if (!complete || !reply.trim() || Buffer.byteLength(reply)>96000) {
           delivery={incomplete:true,output:locale==="vi"

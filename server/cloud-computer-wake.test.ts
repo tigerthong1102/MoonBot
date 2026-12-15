@@ -32,8 +32,10 @@ let hydrated: boolean | undefined;
 let noRoom = false;
 /** A resume the provider accepts but never finishes. */
 let resumeHangs = false;
-/** A set-aside rename answers this late, in real milliseconds. */
-let renameDelayMs = 0;
+/** Hold the simulated rename until the caller has actually entered the recovery wait. */
+let renameGate: Promise<void> | undefined;
+let releaseRename: (() => void) | undefined;
+let pendingReplacement: Promise<unknown> | undefined;
 let at = 50_000_000;
 const now = () => at;
 
@@ -84,7 +86,7 @@ beforeAll(async () => {
       if (!action && method === "GET") return send(res, 200, { ok: true, box: shown(box) });
       if (!action && method === "PATCH") {
         const renamed = () => { box.name = body.name; send(res, 200, { ok: true, box: shown(box) }); };
-        if (renameDelayMs && String(body.name).includes("-set-aside-")) { setTimeout(renamed, renameDelayMs); return; }
+        if (renameGate && String(body.name).includes("-set-aside-")) { void renameGate.then(renamed); return; }
         return renamed();
       }
       if (!action && method === "DELETE") {
@@ -166,7 +168,7 @@ async function build() {
 }
 
 beforeEach(async () => {
-  boxes = []; requests = []; silentUntil = new Map(); newSilentMs = 0; hydrated = undefined; noRoom = false; resumeHangs = false; renameDelayMs = 0;
+  boxes = []; requests = []; silentUntil = new Map(); newSilentMs = 0; hydrated = undefined; noRoom = false; resumeHangs = false;
   at += 30 * 24 * 60 * 60_000;
   told = []; logs = []; hooks = []; autoOn = true; inUseByOther = new Set(); personViewing = new Set();
   witness = false; probeTakesMs = 0; stalledLoop = false; sweepDeletes = false; wakeBudgetMs = 10_000;
@@ -179,10 +181,19 @@ beforeEach(async () => {
   claims = await import("./auto-vm-claims.ts");
   await build();
 });
-afterEach(() => {
-  recovery.close();
-  power.close();
-  rmSync(dir, { recursive: true, force: true });
+afterEach(async () => {
+  // An assertion can fail before the RPC or its waiter returns. Keep the journal alive until the write finishes.
+  releaseRename?.();
+  try {
+    await pendingReplacement;
+  } finally {
+    pendingReplacement = undefined;
+    renameGate = undefined;
+    releaseRename = undefined;
+    recovery.close();
+    power.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
   // The automatic path never deletes a computer: only the sweep of a set-aside one whose seven days are up may.
   if (!sweepDeletes) expect(requests.filter((request) => request.method === "DELETE")).toEqual([]);
 });
@@ -505,8 +516,9 @@ describe("a computer call made while its computer is being set aside", () => {
     box.state = "ready";
     await boat.findBoat(cfg, bot.id);
     for (let probe = 0; probe < 8; probe++) { health.unanswered(box.id); at += 30_000; }
-    renameDelayMs = 300;
+    renameGate = new Promise<void>(resolve => { releaseRename = resolve; });
     const done = recovery.wakeTimedOut(bot.id, box.id, { turn: turn() });
+    pendingReplacement = done;
     await vi.waitFor(() => expect(recovery.status(bot.id)?.state).toBe("replacing"), { timeout: 10_000 });
     let current = box.id;
     let reclaims = 0;
@@ -517,13 +529,15 @@ describe("a computer call made while its computer is being set aside", () => {
       current = machine!.id as string;
       return current;
     };
-    return { box, done, reclaim, current: () => current, reclaims: () => reclaims };
+    const waiting = vi.fn(() => releaseRename?.());
+    return { box, done, reclaim, waiting, current: () => current, reclaims: () => reclaims };
   }
 
   it("waits for it instead of being refused again and again, and a look at the screen then runs on the new computer", async () => {
     const r = await settingAside();
     let gates = 0;
-    const result = await call(r.current, { reclaim: r.reclaim, gate: async () => { gates++; return { held: false }; } }, "get_screen_size");
+    const result = await call(r.current, { reclaim: r.reclaim, waiting: r.waiting, gate: async () => { gates++; return { held: false }; } }, "get_screen_size");
+    expect(r.waiting).toHaveBeenCalledOnce();
     expect(await r.done).toEqual({ kind: "replaced" });
     expect(r.reclaims()).toBe(1);
     expect(r.current()).not.toBe(r.box.id);
@@ -535,7 +549,8 @@ describe("a computer call made while its computer is being set aside", () => {
 
   it("hands back a call that would change something, unperformed, once the new computer answers: the bot looks first", async () => {
     const r = await settingAside();
-    const result = await call(r.current, { reclaim: r.reclaim });
+    const result = await call(r.current, { reclaim: r.reclaim, waiting: r.waiting });
+    expect(r.waiting).toHaveBeenCalledOnce();
     await r.done;
     expect(r.reclaims()).toBe(1);
     const texts = (result as { content: Array<{ text?: string }> }).content.map((part) => part.text);
@@ -546,6 +561,7 @@ describe("a computer call made while its computer is being set aside", () => {
 
   it("says the new computer is still starting, and that the call was not performed, when it is not up in time", async () => {
     const r = await settingAside();
+    releaseRename?.();
     await r.done;
     const result = await call(() => r.box.id, { reclaim: async () => null });
     expect(result).toEqual({ isError: true, content: [{ type: "text", text: words.CLOUD_COMPUTER_REPLACEMENT_STARTING }] });

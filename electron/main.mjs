@@ -160,7 +160,7 @@ let desktopWorkspaceManager = null;
 let desktopWorkspaceOwner = null;
 let pendingOrganizationEntry = takeOrganizationDeepLink(process.argv);
 function appWindows() {
-  return BrowserWindow.getAllWindows().filter((win) => !isTalkPanel(win) && !isLocalAppWindow(win) && !isCompanyWindow(win));
+  return BrowserWindow.getAllWindows().filter((win) => !isTalkPanel(win) && !accountChat.owns?.(win) && !isLocalAppWindow(win) && !isCompanyWindow(win));
 }
 const cloudEntry = createCloudEntry({
   reveal: () => { if (!desktopTray?.show()) activateExistingWindow(appWindows()); },
@@ -280,7 +280,8 @@ let serverProc = null;
 let serverReady = !app.isPackaged;
 let secureCredentials = {};
 let secureCredentialState = null;
-const accountChat = createMobileAccountChatWindow(process.env, () => void dialog.showMessageBox({ message: nativeT("native.dialog.connectFailed.title") }));
+const accountChat = createMobileAccountChatWindow(process.env, () => void dialog.showMessageBox({ message: nativeT("native.dialog.connectFailed.title") }),
+  app.isPackaged ? require("../package.json").startupbotMobileOrigin : undefined);
 let desktopDataDirLease = null;
 // The folder this process leases; environmentsState.activeId can name a remote server instead.
 let runningDataDir = null;
@@ -2237,7 +2238,7 @@ ipcMain.handle("desktop:skin", (event, skin) => {
     if (win && !win.isDestroyed()) {
       try { win.setBackgroundColor(color); } catch {}
     }
-    if (mainWindow && event.sender === mainWindow.webContents) { inbox.applySkin(mainWindow, skin); chromeRail.wearSkin(skin); }
+    if (mainWindow && event.sender === mainWindow.webContents) { inbox.applySkin(mainWindow, skin); chromeRail.wearSkin(skin); accountChat.applySkin?.(skin); }
   } catch {}
   return true;
 });

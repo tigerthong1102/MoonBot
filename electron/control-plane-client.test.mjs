@@ -464,7 +464,7 @@ describe("control-plane desktop client", () => {
   });
 });
 
-it("reuses the same private poll retry key only for an interrupted exchange", async () => {
+it("reuses the same private poll retry key until the exchange completes", async () => {
   const keys = [];
   const client = createControlPlaneClient({
     baseURL: "https://accounts.example.test",
@@ -479,5 +479,30 @@ it("reuses the same private poll retry key only for an interrupted exchange", as
   expect(keys[0]).toMatch(/^[0-9a-f-]{36}$/);
   expect(keys[1]).toBe(keys[0]);
   expect(await client.pollDevice(grant)).toBeNull();
+  expect(keys[2]).toBe(keys[0]);
+  expect(await client.pollDevice({...grant, secret:"b".repeat(64)})).toBeNull();
+  expect(keys[3]).not.toBe(keys[0]);
+});
+
+it("keeps the completed poll recoverable through a transient profile lookup failure", async () => {
+  const keys = [];
+  const user = { id: "test", email: "name@example.test", emailVerified: true };
+  const client = createControlPlaneClient({
+    baseURL: "https://accounts.example.test",
+    fetchImpl: async (url, options) => {
+      if (url.endsWith("/v1/me")) {
+        if (keys.length === 1) return jsonResponse({}, { status: 503 });
+        return jsonResponse({ user });
+      }
+      keys.push(options.headers.get("idempotency-key"));
+      if (keys.length === 3) return jsonResponse({}, { status: 410 });
+      return jsonResponse({}, { headers: { "set-auth-token": ACCOUNT } });
+    },
+  });
+  const grant = {email:user.email, code:"123456ABCD", secret:"a".repeat(64)};
+  await expect(client.pollDevice(grant)).rejects.toMatchObject({ status: 503 });
+  expect(await client.pollDevice(grant)).toMatchObject({ accountToken: ACCOUNT, user: {id:user.id} });
+  expect(keys[0]).toBe(keys[1]);
+  await expect(client.pollDevice(grant)).rejects.toMatchObject({status:410});
   expect(keys[2]).not.toBe(keys[0]);
 });

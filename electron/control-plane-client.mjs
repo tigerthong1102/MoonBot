@@ -280,6 +280,28 @@ export function createControlPlaneClient({
     return { response, payload };
   };
 
+  // Keep only a fingerprint and an ephemeral exchange key, never a bearer or raw poll secret.
+  // A lost response or failed profile lookup can be retried on the same gateway.
+  const exchanges = new Map();
+  async function exchangeFor(email, code, secret) {
+    const fingerprint = new Uint8Array(await crypto.subtle.digest(
+      "SHA-256", new TextEncoder().encode(JSON.stringify([email, code, secret])),
+    )).join(".");
+    const now = Date.now();
+    for (const [id, entry] of exchanges) {
+      if (entry.expires > now) break;
+      exchanges.delete(id);
+    }
+    if (!exchanges.has(fingerprint)) {
+      if (exchanges.size >= 2048) exchanges.delete(exchanges.keys().next().value);
+      exchanges.set(fingerprint, { idempotencyKey: crypto.randomUUID(), expires: now + 600_000 });
+    }
+    const entry = exchanges.get(fingerprint);
+    return { idempotencyKey: entry.idempotencyKey, finish() {
+      if (exchanges.get(fingerprint) === entry) exchanges.delete(fingerprint);
+    } };
+  }
+
   async function activeAccountSessions(token) {
     if (!boundedSecret(token)) throw new ControlPlaneError("signed_out", 401);
     const { payload } = await request("/api/auth/list-sessions", { token, allowEmpty: true });
@@ -338,20 +360,26 @@ export function createControlPlaneClient({
     async pollDevice({ email: rawEmail, code, secret }) {
       const email = normalizeAccountEmail(rawEmail);
       if (!email || !validDeviceGrant({ code, secret })) throw new ControlPlaneError("invalid_request");
-      const idempotencyKey = crypto.randomUUID();
-      const poll = () => request("/v1/device/poll", {
-        method: "POST", body: { code, secret }, allowEmpty: true, idempotencyKey,
-      });
-      const { response } = await poll().catch(error => {
-        if (error.code !== "network_unavailable") throw error;
-        return poll();
-      });
-      if (response.status === 202) return null;
-      const accountToken = boundedSecret(response.headers.get("set-auth-token"));
-      if (response.status !== 200 || !accountToken) throw new ControlPlaneError("invalid_response");
-      const user = await this.me(accountToken, { requireVerifiedEmail: true });
-      if (user.email !== email) throw new ControlPlaneError("signed_out", 401);
-      return { accountToken, user };
+      const { idempotencyKey, finish } = await exchangeFor(email, code, secret);
+      try {
+        const poll = () => request("/v1/device/poll", {
+          method: "POST", body: { code, secret }, allowEmpty: true, idempotencyKey,
+        });
+        const { response } = await poll().catch(error => {
+          if (error.code !== "network_unavailable") throw error;
+          return poll();
+        });
+        if (response.status === 202) return null;
+        const accountToken = boundedSecret(response.headers.get("set-auth-token"));
+        if (response.status !== 200 || !accountToken) throw new ControlPlaneError("invalid_response");
+        const user = await this.me(accountToken, { requireVerifiedEmail: true });
+        if (user.email !== email) throw new ControlPlaneError("signed_out", 401);
+        finish();
+        return { accountToken, user };
+      } catch (error) {
+        if ([400, 401, 403, 410].includes(error.status)) finish();
+        throw error;
+      }
     },
 
     async requestOTP(rawEmail) {

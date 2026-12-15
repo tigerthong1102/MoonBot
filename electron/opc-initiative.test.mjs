@@ -42,7 +42,15 @@ async function setup(reply=i=>replies[i],override=()=>({})) {
       expect(payload.model).toBe(model);
       expect(payload.tools).toBeUndefined();
       const index=calls.push(payload)-1;
-      const content=JSON.stringify(await reply(index,opts.signal));
+      const response={...await reply(index,opts.signal)};
+      const choices=payload.format.properties.challenge?.enum;
+      if (choices) {
+        delete response.test;
+        if (response.challenge===proposal.challenge) response.challenge=choices.at(-1);
+      }
+      const risks=payload.format.properties.risk?.enum;
+      if (risks && response.risk===audit.risk) response.risk=risks[0];
+      const content=JSON.stringify(response);
       return Response.json({model,message:{content},done:true,done_reason:"stop",prompt_eval_count:30,eval_count:40,...override(index,payload)});
     });
     stores.push(store);
@@ -415,4 +423,83 @@ it("keeps a substantive example that also quotes the proposed change",async()=>{
   const final=change+". What did you manage to do on your own today that you needed help with last time?";
   const {store,start}=await setup(i=>i===0?{...proposal,change}:i===2?{...audit,final}:draft);
   expect((await store.run(start)).data.objective.status).toBe("review");
+});
+
+it("uses the owner's words for the reported problem and lets the reviewer challenge the whole proposal",async()=>{
+  const goal="I mix up bookings after changes. Draft a confirmation note. No client names.";
+  const {store,start,calls}=await setup(i=>i===0?{...proposal,opportunity:"Clients give incorrect requests."}:replies[i]);
+  const job=(await store.run({...start,goal})).data.objective;
+  expect(job.initiative.plan.opportunity).toBe("I mix up bookings after changes.");
+  const options=calls[0].format.properties.opportunity.enum;
+  expect(options.every(s=>goal.includes(s))).toBe(true);
+  const input=JSON.parse(calls[2].messages[1].content);
+  expect(input).toMatchObject({opportunity:job.initiative.plan.opportunity,tradeoff:proposal.tradeoff,test:proposal.test,
+    challenge:proposal.challenge,assignment:proposal.assignment,draft});
+  expect(JSON.stringify(calls.slice(1))).not.toContain("Clients give incorrect requests.");
+  expect(calls).toHaveLength(3);
+});
+
+it.each(["Customers keep entering the wrong size.","Khách cung cấp thông tin sai lệch."])(
+  "does not pass an unverified attribution through to specialists or the owner · %s",async challenge=>{
+    const {store,start,calls,accept}=await setup(i=>i===0?{...proposal,challenge}:replies[i]);
+    const data=(await store.run({...start,goal:"I make errors after changes. Help me prevent them."})).data;
+    expect(data.objective.status).toBe("blocked");
+    expect(calls).toHaveLength(1);
+    expect(JSON.stringify(data.objective)).not.toContain(challenge);
+    expect((await accept(data)).error).toBeTruthy();
+  });
+
+it("withholds the plan and draft if the independent review finds an unsupported premise",async()=>{
+  const {store,start,calls,accept}=await setup(i=>i===2?{...audit,verdict:"inventedFact"}:replies[i]);
+  const data=(await store.run(start)).data;
+  expect(calls[2].format.properties.verdict.enum).toContain("inventedFact");
+  expect(data.objective.status).toBe("blocked");
+  expect(data.objective.initiative).toEqual({round:1});
+  expect((await accept(data)).error).toBeTruthy();
+  expect(calls).toHaveLength(3);
+});
+
+it("anchors a trial to fields in the reported problem while retaining all requested blanks",async()=>{
+  const goal="I sometimes mix up color or quantity. Use blank fields for size, color, quantity and approval. Stop if incomplete.";
+  const final="size: ___\ncolor: ___\nquantity: ___\napproval: ___\nStop if incomplete";
+  const {store,start,calls}=await setup(i=>i===1?{...draft,work:final}:i===2?{...audit,final}:replies[i]);
+  const {objective}=(await store.run({...start,goal})).data;
+  expect(objective.status).toBe("review");
+  expect(calls[0].format.properties.challenge.enum).toEqual(["color","quantity"]);
+  expect(calls[0].format.properties).not.toHaveProperty("test");
+  expect(calls[1].format.properties.work.enum).toEqual([final]);
+  expect(calls[2].format.properties.risk.enum).toEqual(["color","quantity"]);
+  expect(calls[2].format.properties.final.enum).toEqual([final]);
+  const {plan,review}=objective.initiative;
+  expect(plan.challenge).toContain("quantity");
+  expect(plan.test).toContain(plan.metric);
+  expect(review.risk).toContain("color");
+  expect(review.final).toBe(final);
+});
+
+it.each([0,2])("rejects a field invented by role %i even when the provider ignores the schema",async index=>{
+  const goal="Use blank fields for type, color and size.";
+  const {store,start,accept,calls}=await setup(i=>i!==index?replies[i]:i===0?
+    {...proposal,challenge:"client name"}:{...audit,risk:"client name",final:"type: ___\ncolor: ___\nsize: ___"});
+  const data=(await store.run({...start,goal})).data;
+  expect(data.objective.status).toBe("blocked");
+  expect(data.objective.initiative.review).toBeUndefined();
+  expect((await accept(data)).error).toBeTruthy();
+  expect(calls).toHaveLength(index+1);
+});
+
+it("keeps an independent reviewer from introducing an accusation with a ready verdict",async()=>{
+  const {store,start,accept}=await setup(i=>i===2?{...audit,risk:"Customers keep entering the wrong size."}:replies[i]);
+  const data=(await store.run(start)).data;
+  expect(data.objective.status).toBe("blocked");
+  expect(data.objective.initiative).toEqual({round:1});
+  expect((await accept(data)).error).toBeTruthy();
+});
+
+it("does not turn a withheld draft into evidence for the reviewer",async()=>{
+  const {store,start,calls}=await setup(i=>i===1?{...draft,assumption:"Khách gửi thông tin sai."}:replies[i]);
+  const {objective}=(await store.run(start)).data;
+  expect(objective.initiative.maker.withheld).toBe(true);
+  expect(JSON.parse(calls[2].messages[1].content)).not.toHaveProperty("draft");
+  expect(objective.initiative.review.final).toBe(audit.final);
 });

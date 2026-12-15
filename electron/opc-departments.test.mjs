@@ -895,6 +895,7 @@ it("keeps company discussion bounded, routes to the approved model and preserves
   expect(calls.at(-1).data.shared).toHaveLength(2);
   expect(data.objective.room).toHaveLength(6);
   expect((await store.run({...turn,target:"ken",revision:data.revision,limit:execute.limit+7})).error).toBe("opc_invalid");
+  expect(calls.at(-1).data.earlierQuestions).toEqual([turn.question,"Review step 2","Review step 3"]);
   expect(data.objective.answers).toEqual(checked.objective.answers);
   expect(data.objective.summary).toEqual(checked.objective.summary);
 });
@@ -1850,4 +1851,36 @@ it("keeps the chosen local model even if its family offers a smaller model",asyn
   const result=await roster(async()=>Response.json({models}),undefined,["sales","finance","other"],model);
   expect(result.choices.map(c=>c.name)).toEqual([model,small]);
   expect(result.recommended).toEqual({sales:model,finance:model,other:model});
+});
+
+it("remembers the owner's correction after a rejected answer without using the rejected text",async()=>{
+  const {store,execute,job,calls,page}=await setup("ken","Write a welcome note.");
+  const question="Move the session to room 76. Keep the time.";
+  const turn={...execute,action:"kenMeet",target:"ken",limit:job.limit+1,question};
+  page.reply="We have 567 visitors.";
+  const first=(await store.run(turn)).data;
+  expect(first.objective.room[0].status).toBe("unverified");
+  page.reply="Welcome to room 76.";
+  const next=(await store.run({...turn,question:"Write it again.",revision:first.revision,limit:first.objective.limit+1})).data;
+  expect(calls.at(-1).data.previous).toEqual({question});
+  expect(JSON.stringify(calls.at(-1).data)).not.toContain("567");
+  expect(next.objective.room.at(-1)).toMatchObject({status:"answered",answer:page.reply});
+});
+
+it("only Ken sees older owner notes and never includes canceled messages or failed replies",async()=>{
+  const {discuss}=await import("./opc-room.mjs");
+  const room=[
+    {target:"ken",status:"failed",question:"Keep the Friday deadline.",answer:"failed draft"},
+    {target:"ken",status:"stopped",question:"Canceled details"},
+    {target:"ken",status:"answered",question:"Quantity is 76.",answer:"OK"},
+    {target:"ken",status:"answered",question:"Use blue glaze.",answer:"OK"},
+  ];
+  for (const target of ["ken","operations"]) {
+    const ask=vi.fn(async()=>({answer:"Check the glaze."}));
+    await discuss({goal:"Pack the order.",answers:[],summary:{},room:[...room,{target,question:"What is next?"}]},ask,"en");
+    const data=ask.mock.calls[0][2];
+    expect(data.earlierQuestions).toEqual(target==="ken"?[room[0].question]:undefined);
+    expect(JSON.stringify(data)).not.toMatch(/failed draft|Canceled details/);
+    expect(data.shared).toHaveLength(2);
+  }
 });

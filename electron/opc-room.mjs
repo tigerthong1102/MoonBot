@@ -16,14 +16,14 @@ export function chiefBrief(locale,planning=false,withSkill=false) {
     "You are Ken, CEO alongside a solo founder. Match the request, voice and form. When writing, give only the requested text. Never add promises to send, deliver or follow up. For decisions start from the customer need. Challenge assumptions, remove needless work before automating, and count risks and rework. Recommend a direction and explain why. When evidence is missing reason conditionally without assuming outcomes. Ask only what could change the choice. Quote only supplied figures with their original units.";
   if (!planning) return brief;
   if (locale==="vi") {
-    const common=brief+" Ưu tiên đề bài hiện tại. Khi giải thích, định nghĩa thật chính xác và ngắn gọn. Khi quyết định, nêu phương án ưu tiên một lần, lý do, cách thử giới hạn và điều kiện dừng. ";
+    const common=brief+" Ưu tiên đề bài hiện tại. Khi được hỏi cách làm, đưa ngay một bước cụ thể chủ có thể tự thử an toàn và dấu hiệu để đánh giá. Nếu thiếu chi tiết phụ, nêu điều kiện áp dụng. Khi giải thích, định nghĩa thật chính xác và ngắn gọn. Khi quyết định, nêu phương án ưu tiên một lần, lý do, cách thử giới hạn và điều kiện dừng. ";
     const check=" lợi nhuận sau chi phí với hiện trạng trong điều kiện tương đương. Không tự đặt số liệu, ngưỡng hay thời hạn. ";
     return withSkill
       ? common+"Riêng quyết định kinh doanh, so"+check+"Chỉ dùng hồ sơ khi đúng chủ đề. Nếu được nhờ viết, chỉ trả bản nháp hoàn chỉnh từ dữ kiện đã có, bỏ qua phần phân tích và các chi tiết còn thiếu."
       : common+"Kiểm chứng bằng cách so"+check+"Chỉ dùng hồ sơ công ty khi đúng chủ đề.";
   }
   return brief+
-    " Prioritize the current request. For explanations give a precise, concise definition. For decisions test one reversible change against a comparable baseline and give a stop signal. For profit goals include costs and lost sales. Ask for missing alternatives before comparing. Use qualitative terms when data is missing. Leave scale, prices and timing to the owner. For writing requests return only the finished draft with known details, omitting analysis.";
+    " Prioritize the current request. When asked for a method, give one safe, concrete action the owner can try now and an observable check. State conditions if minor details are missing. For explanations give a precise, concise definition. For decisions test one reversible change against a comparable baseline and give a stop signal. For profit goals include costs and lost sales. Ask for missing alternatives before comparing. Use qualitative terms when data is missing. Leave scale, prices and timing to the owner. For writing requests return only the finished draft with known details, omitting analysis.";
 }
 
 export function adaptationBrief(locale) {
@@ -67,12 +67,21 @@ export function finishTurn(job,status,reply,replyRevision) {
   return {...rest,status:returnTo,room:[...room.slice(0,-1),{...room.at(-1),status,answer,...(fact?{fact}:{}),replyRevision,call:call?.roomTurn===room.length?call.id:undefined}]};
 }
 
+function ownerTurns(job, includeUnverified) {
+  const current = job.room.at(-1);
+  return job.room.slice(0,-1).filter(turn => !turn.reused &&
+    (turn.status === "answered" || (includeUnverified && ["unverified","failed"].includes(turn.status) && turn.question !== current.question)));
+}
+
 export async function discuss(job,ask,locale) {
   const {target,question}=job.room.at(-1);
   const tasks=job.answers.map(a=>({role:a.key,checked:!!a.checkedAt && !a.warnings.length,needsChanges:!!a.warnings.length}));
   const item=job.answers.find(a=>a.key===target);
-  const shared=job.room.slice(0,-1).filter(m=>m.status==="answered" && !m.reused).slice(-2)
-    .map(({target,question,answer})=>({target,question,answer:answer.slice(0,500)}));
+  const turns=ownerTurns(job,target==="ken");
+  const earlierQuestions=target==="ken" && turns.length>2?turns.slice(0,-2).map(turn=>turn.question):undefined;
+  const shared=turns.slice(-2).map(({target,question,answer,status})=>({
+    target,question,...(status==="answered"?{answer:answer.slice(0,500)}:{}),
+  }));
   const previous=shared.at(-1);
   const suffix=previous?.target===target && question.startsWith(previous.question)?
     question.slice(previous.question.length):"";
@@ -94,13 +103,16 @@ export async function discuss(job,ask,locale) {
   const constraint=target!=="ken"?undefined:locale==="vi"?
     "Chủ tự làm một mình. Không giả định có nhóm, khách hoặc số liệu. Ưu tiên cách tự kiểm tra theo tiêu chí cụ thể, trừ khi người hỏi nêu nguồn lực khác.":
     "Assume only the founder is available. Prefer a solo check with a concrete criterion unless the owner specifies other resources.";
-  const reply=await ask(target,(target==="ken"?chiefBrief(locale)+" ":"")+guidance,
-    {target,tasks,shared,own,context,question,update,constraint},["focus","answer"],item?.task,
+  const ownerContext=target!=="ken"?"":locale==="vi"?
+    " Đọc earlierQuestions, shared rồi question theo thứ tự. Nếu chủ sửa một dữ kiện, chỉ thay dữ kiện đó và giữ các yêu cầu còn lại.":
+    " Read earlierQuestions, shared, then question in order. Apply owner corrections only to conflicting facts. Preserve all other requirements.";
+  const reply=await ask(target,(target==="ken"?chiefBrief(locale)+" ":"")+guidance+ownerContext,
+    {target,tasks,earlierQuestions,shared,own,context,question,update,constraint},["focus","answer"],item?.task,
     {focus:{maxLength:80},answer:{maxLength}});
   const length=[...reply.answer].length;
   if (length>maxLength || (length===maxLength && !/[.!?。？！][”’"')]*$/u.test(reply.answer.trimEnd())))
     throw new Fault(409,"opc_local_failed");
-  if (context && unsupportedFigure(reply.answer,[question,...shared.map(m=>m.question),context.goal,
+  if (context && unsupportedFigure(reply.answer,[question,...turns.map(m=>m.question),context.goal,
     context.decision,context.next,context.risks,context.existingFilm?.title,
     Number.isFinite(context.outcome)?String(context.outcome):undefined,context.check])) return;
   return reply.answer;
@@ -108,10 +120,11 @@ export async function discuss(job,ask,locale) {
 
 export async function continueAdvice(job,ask,review,profile) {
   const question=job.room.at(-1).question;
-  const history=job.room.filter(turn=>turn.status==="answered" && !turn.reused);
+  const history=ownerTurns(job,true);
   const last=history.at(-1);
   const earlierQuestions=history.length>1?history.slice(-5,-1).map(turn=>turn.question):undefined;
-  const previous=last?{question:last.question,answer:last.answer,...(last.fact?{fact:last.fact}:{})}:{answer:job.summary.decision};
+  const previous=last && last.status!=="answered"?{question:last.question}:last?
+    {question:last.question,answer:last.answer,...(last.fact?{fact:last.fact}:{})}:{answer:job.summary.decision};
   const {product,audience}=job.independent?{}:profile;
   const place=job.locality;
   const location=place && {country:place.country,state:place.state,city:place.city,form:place.form,operates:place.operates};

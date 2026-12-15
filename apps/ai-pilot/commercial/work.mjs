@@ -143,12 +143,17 @@ export function workEngine(s, master, generate, readCapacity) {
     );
   const recovery = workRecovery(s, master, usage);
   async function work(owner, input, authorize, onDelta, hooks) {
-    const { task, kind, period, step, budget, operation } = input;
+    const { task, kind, period, step, budget: requested, operation } = input;
     const adaptive = kind === "kenTeam";
-    if (adaptive) check(input.model === undefined && !input.saveProgress && !input.parallel, "invalid_work");
     await authorize();
     if (operation === "recent") return recovery.recent(owner, period);
     check(typeof task === "string" && uuid.test(task) && recipe.has(kind), "invalid_work");
+    if (adaptive) check(input.model === undefined && !input.saveProgress && !input.parallel, "invalid_work");
+    const requiresLimit = adaptive || kind === "memory";
+    const uncapped = requested == null && !requiresLimit;
+    check(uncapped || (Number.isSafeInteger(requested) && requested > 0 &&
+      (!requiresLimit || requested <= 200000)), "invalid_work");
+    const budget = uncapped ? 0 : requested;
     const old = row(owner, task);
     if (old) check(old.grantId === period && old.kind === kind && old.budget === budget, "work_changed");
     if (operation === "restore" || operation === "forget") {
@@ -164,10 +169,7 @@ export function workEngine(s, master, generate, readCapacity) {
       operation === "step" &&
         Number.isSafeInteger(step) &&
         step >= 0 &&
-        step < recipe.get(kind) &&
-        Number.isSafeInteger(budget) &&
-        budget > 0 &&
-        budget <= 200000,
+        step < recipe.get(kind),
       "invalid_work",
     );
     if (kind === "memory")
@@ -191,7 +193,7 @@ export function workEngine(s, master, generate, readCapacity) {
       const billed = usage(owner, task);
       check(billed.steps === step, "work_changed");
       check(!billed.pending, "pending_reconciliation");
-      check(billed.cost + amount <= budget, "task_budget");
+      check(uncapped || billed.cost + amount <= budget, "task_budget");
     };
     validate();
     const scope = (n) => JSON.stringify(["work-v1", s.environment, owner, period, task, kind, budget, n]);

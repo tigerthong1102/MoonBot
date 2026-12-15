@@ -5606,7 +5606,8 @@
       "engineSetup.chatgpt.start": "f6de648021fda93b68f3d269961643d4e3a5f54e01cb44faf0e7a2e02bc34917",
       "engineSetup.chatgpt.expired": "2898233576aaf8f99e379f2f3eed9b2fdd60fbe16d4daad0ba35db8896edb1dc",
       "engineSetup.chatgpt.cancelled": "b0d1ce1d619c7bf1e159ee5315338aa4c674635792cdefe781ed54ba52d45553",
-      "engineSetup.chatgpt.flowEnded": "88c4f3a8e5d517e4409e8179bb0faf413658399b1ca513303a0454b6cc263a0e"
+      "engineSetup.chatgpt.flowEnded": "88c4f3a8e5d517e4409e8179bb0faf413658399b1ca513303a0454b6cc263a0e",
+      "mobileChat.commercialScope": "3097dfd783a6807e7890b004e90baebdf05b8de6eaf2d90d15e35340bc7762b3"
     },
     "es": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -13328,7 +13329,8 @@
       "onboarding.meet.orConnect": "d31c485fd5ae9fd02e03a1af9671c5458c89966ecf2d778f70eaeea5e747dc4b",
       "onboarding.meet.emailSignup": "0b82b8e08958ff7f24985ac5abf006cc2d74a27b179b17a41d094801e03c153f",
       "helperIntro.followup.noAi": "34e0d124ff6d8b58f45bd547423138d5dbb5ad3606c6d55d04538648ef83e224",
-      "helperIntro.chip.ai": "87bdaaf8ac10de0f551d24a7e1bf3b64dcae03872f097937c919faed8f0b1d6a"
+      "helperIntro.chip.ai": "87bdaaf8ac10de0f551d24a7e1bf3b64dcae03872f097937c919faed8f0b1d6a",
+      "mobileChat.commercialScope": "3097dfd783a6807e7890b004e90baebdf05b8de6eaf2d90d15e35340bc7762b3"
     },
     "fa": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -16350,7 +16352,8 @@
       "engineSetup.chatgpt.start": "f6de648021fda93b68f3d269961643d4e3a5f54e01cb44faf0e7a2e02bc34917",
       "engineSetup.chatgpt.expired": "2898233576aaf8f99e379f2f3eed9b2fdd60fbe16d4daad0ba35db8896edb1dc",
       "engineSetup.chatgpt.cancelled": "b0d1ce1d619c7bf1e159ee5315338aa4c674635792cdefe781ed54ba52d45553",
-      "engineSetup.chatgpt.flowEnded": "88c4f3a8e5d517e4409e8179bb0faf413658399b1ca513303a0454b6cc263a0e"
+      "engineSetup.chatgpt.flowEnded": "88c4f3a8e5d517e4409e8179bb0faf413658399b1ca513303a0454b6cc263a0e",
+      "mobileChat.commercialScope": "3097dfd783a6807e7890b004e90baebdf05b8de6eaf2d90d15e35340bc7762b3"
     },
     "fr": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -21495,7 +21498,8 @@
       "engineSetup.chatgpt.start": "f6de648021fda93b68f3d269961643d4e3a5f54e01cb44faf0e7a2e02bc34917",
       "engineSetup.chatgpt.expired": "2898233576aaf8f99e379f2f3eed9b2fdd60fbe16d4daad0ba35db8896edb1dc",
       "engineSetup.chatgpt.cancelled": "b0d1ce1d619c7bf1e159ee5315338aa4c674635792cdefe781ed54ba52d45553",
-      "engineSetup.chatgpt.flowEnded": "88c4f3a8e5d517e4409e8179bb0faf413658399b1ca513303a0454b6cc263a0e"
+      "engineSetup.chatgpt.flowEnded": "88c4f3a8e5d517e4409e8179bb0faf413658399b1ca513303a0454b6cc263a0e",
+      "mobileChat.commercialScope": "3097dfd783a6807e7890b004e90baebdf05b8de6eaf2d90d15e35340bc7762b3"
     },
     "hi": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -26498,7 +26502,8 @@
       "engineSetup.chatgpt.start": "f6de648021fda93b68f3d269961643d4e3a5f54e01cb44faf0e7a2e02bc34917",
       "engineSetup.chatgpt.expired": "2898233576aaf8f99e379f2f3eed9b2fdd60fbe16d4daad0ba35db8896edb1dc",
       "engineSetup.chatgpt.cancelled": "b0d1ce1d619c7bf1e159ee5315338aa4c674635792cdefe781ed54ba52d45553",
-      "engineSetup.chatgpt.flowEnded": "88c4f3a8e5d517e4409e8179bb0faf413658399b1ca513303a0454b6cc263a0e"
+      "engineSetup.chatgpt.flowEnded": "88c4f3a8e5d517e4409e8179bb0faf413658399b1ca513303a0454b6cc263a0e",
+      "mobileChat.commercialScope": "3097dfd783a6807e7890b004e90baebdf05b8de6eaf2d90d15e35340bc7762b3"
     },
     "id": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -40488,7 +40493,8 @@
       "onboarding.meet.sendCode": "66a5b4090d14cb4117ddd4fbfd989aef36df60112701665b06c65629e6606cfa",
       "onboarding.meet.seeMore": "bab37d62472990c0db166a7de5d37de8212d60efc9385e135a2a9d62284dacb9",
       "onboarding.meet.orConnect": "d31c485fd5ae9fd02e03a1af9671c5458c89966ecf2d778f70eaeea5e747dc4b",
-      "onboarding.meet.emailSignup": "0b82b8e08958ff7f24985ac5abf006cc2d74a27b179b17a41d094801e03c153f"
+      "onboarding.meet.emailSignup": "0b82b8e08958ff7f24985ac5abf006cc2d74a27b179b17a41d094801e03c153f",
+      "mobileChat.commercialScope": "3097dfd783a6807e7890b004e90baebdf05b8de6eaf2d90d15e35340bc7762b3"
     },
     "it": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -54356,7 +54362,8 @@
       "onboarding.meet.sendCode": "66a5b4090d14cb4117ddd4fbfd989aef36df60112701665b06c65629e6606cfa",
       "onboarding.meet.seeMore": "bab37d62472990c0db166a7de5d37de8212d60efc9385e135a2a9d62284dacb9",
       "onboarding.meet.orConnect": "d31c485fd5ae9fd02e03a1af9671c5458c89966ecf2d778f70eaeea5e747dc4b",
-      "onboarding.meet.emailSignup": "0b82b8e08958ff7f24985ac5abf006cc2d74a27b179b17a41d094801e03c153f"
+      "onboarding.meet.emailSignup": "0b82b8e08958ff7f24985ac5abf006cc2d74a27b179b17a41d094801e03c153f",
+      "mobileChat.commercialScope": "3097dfd783a6807e7890b004e90baebdf05b8de6eaf2d90d15e35340bc7762b3"
     },
     "ja": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -68048,7 +68055,8 @@
       "onboarding.meet.sendCode": "66a5b4090d14cb4117ddd4fbfd989aef36df60112701665b06c65629e6606cfa",
       "onboarding.meet.seeMore": "bab37d62472990c0db166a7de5d37de8212d60efc9385e135a2a9d62284dacb9",
       "onboarding.meet.orConnect": "d31c485fd5ae9fd02e03a1af9671c5458c89966ecf2d778f70eaeea5e747dc4b",
-      "onboarding.meet.emailSignup": "0b82b8e08958ff7f24985ac5abf006cc2d74a27b179b17a41d094801e03c153f"
+      "onboarding.meet.emailSignup": "0b82b8e08958ff7f24985ac5abf006cc2d74a27b179b17a41d094801e03c153f",
+      "mobileChat.commercialScope": "3097dfd783a6807e7890b004e90baebdf05b8de6eaf2d90d15e35340bc7762b3"
     },
     "ko": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -76976,7 +76984,8 @@
       "onboarding.meet.sendCode": "66a5b4090d14cb4117ddd4fbfd989aef36df60112701665b06c65629e6606cfa",
       "onboarding.meet.seeMore": "bab37d62472990c0db166a7de5d37de8212d60efc9385e135a2a9d62284dacb9",
       "onboarding.meet.orConnect": "d31c485fd5ae9fd02e03a1af9671c5458c89966ecf2d778f70eaeea5e747dc4b",
-      "onboarding.meet.emailSignup": "0b82b8e08958ff7f24985ac5abf006cc2d74a27b179b17a41d094801e03c153f"
+      "onboarding.meet.emailSignup": "0b82b8e08958ff7f24985ac5abf006cc2d74a27b179b17a41d094801e03c153f",
+      "mobileChat.commercialScope": "3097dfd783a6807e7890b004e90baebdf05b8de6eaf2d90d15e35340bc7762b3"
     },
     "pl": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -85386,7 +85395,8 @@
       "onboarding.meet.orConnect": "d31c485fd5ae9fd02e03a1af9671c5458c89966ecf2d778f70eaeea5e747dc4b",
       "onboarding.meet.emailSignup": "0b82b8e08958ff7f24985ac5abf006cc2d74a27b179b17a41d094801e03c153f",
       "helperIntro.followup.noAi": "34e0d124ff6d8b58f45bd547423138d5dbb5ad3606c6d55d04538648ef83e224",
-      "helperIntro.chip.ai": "87bdaaf8ac10de0f551d24a7e1bf3b64dcae03872f097937c919faed8f0b1d6a"
+      "helperIntro.chip.ai": "87bdaaf8ac10de0f551d24a7e1bf3b64dcae03872f097937c919faed8f0b1d6a",
+      "mobileChat.commercialScope": "3097dfd783a6807e7890b004e90baebdf05b8de6eaf2d90d15e35340bc7762b3"
     },
     "pt-br": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -99681,7 +99691,8 @@
       "onboarding.meet.sendCode": "66a5b4090d14cb4117ddd4fbfd989aef36df60112701665b06c65629e6606cfa",
       "onboarding.meet.seeMore": "bab37d62472990c0db166a7de5d37de8212d60efc9385e135a2a9d62284dacb9",
       "onboarding.meet.orConnect": "d31c485fd5ae9fd02e03a1af9671c5458c89966ecf2d778f70eaeea5e747dc4b",
-      "onboarding.meet.emailSignup": "0b82b8e08958ff7f24985ac5abf006cc2d74a27b179b17a41d094801e03c153f"
+      "onboarding.meet.emailSignup": "0b82b8e08958ff7f24985ac5abf006cc2d74a27b179b17a41d094801e03c153f",
+      "mobileChat.commercialScope": "3097dfd783a6807e7890b004e90baebdf05b8de6eaf2d90d15e35340bc7762b3"
     },
     "ru": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -108144,7 +108155,8 @@
       "onboarding.meet.orConnect": "d31c485fd5ae9fd02e03a1af9671c5458c89966ecf2d778f70eaeea5e747dc4b",
       "onboarding.meet.emailSignup": "0b82b8e08958ff7f24985ac5abf006cc2d74a27b179b17a41d094801e03c153f",
       "helperIntro.followup.noAi": "34e0d124ff6d8b58f45bd547423138d5dbb5ad3606c6d55d04538648ef83e224",
-      "helperIntro.chip.ai": "87bdaaf8ac10de0f551d24a7e1bf3b64dcae03872f097937c919faed8f0b1d6a"
+      "helperIntro.chip.ai": "87bdaaf8ac10de0f551d24a7e1bf3b64dcae03872f097937c919faed8f0b1d6a",
+      "mobileChat.commercialScope": "3097dfd783a6807e7890b004e90baebdf05b8de6eaf2d90d15e35340bc7762b3"
     },
     "th": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -121509,7 +121521,8 @@
       "onboarding.meet.sendCode": "66a5b4090d14cb4117ddd4fbfd989aef36df60112701665b06c65629e6606cfa",
       "onboarding.meet.seeMore": "bab37d62472990c0db166a7de5d37de8212d60efc9385e135a2a9d62284dacb9",
       "onboarding.meet.orConnect": "d31c485fd5ae9fd02e03a1af9671c5458c89966ecf2d778f70eaeea5e747dc4b",
-      "onboarding.meet.emailSignup": "0b82b8e08958ff7f24985ac5abf006cc2d74a27b179b17a41d094801e03c153f"
+      "onboarding.meet.emailSignup": "0b82b8e08958ff7f24985ac5abf006cc2d74a27b179b17a41d094801e03c153f",
+      "mobileChat.commercialScope": "3097dfd783a6807e7890b004e90baebdf05b8de6eaf2d90d15e35340bc7762b3"
     },
     "tr": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -128722,7 +128735,8 @@
       "onboarding.meet.orConnect": "d31c485fd5ae9fd02e03a1af9671c5458c89966ecf2d778f70eaeea5e747dc4b",
       "onboarding.meet.emailSignup": "0b82b8e08958ff7f24985ac5abf006cc2d74a27b179b17a41d094801e03c153f",
       "helperIntro.followup.noAi": "34e0d124ff6d8b58f45bd547423138d5dbb5ad3606c6d55d04538648ef83e224",
-      "helperIntro.chip.ai": "87bdaaf8ac10de0f551d24a7e1bf3b64dcae03872f097937c919faed8f0b1d6a"
+      "helperIntro.chip.ai": "87bdaaf8ac10de0f551d24a7e1bf3b64dcae03872f097937c919faed8f0b1d6a",
+      "mobileChat.commercialScope": "3097dfd783a6807e7890b004e90baebdf05b8de6eaf2d90d15e35340bc7762b3"
     },
     "uk": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -134142,7 +134156,8 @@
       "engineSetup.chatgpt.start": "f6de648021fda93b68f3d269961643d4e3a5f54e01cb44faf0e7a2e02bc34917",
       "engineSetup.chatgpt.expired": "2898233576aaf8f99e379f2f3eed9b2fdd60fbe16d4daad0ba35db8896edb1dc",
       "engineSetup.chatgpt.cancelled": "b0d1ce1d619c7bf1e159ee5315338aa4c674635792cdefe781ed54ba52d45553",
-      "engineSetup.chatgpt.flowEnded": "88c4f3a8e5d517e4409e8179bb0faf413658399b1ca513303a0454b6cc263a0e"
+      "engineSetup.chatgpt.flowEnded": "88c4f3a8e5d517e4409e8179bb0faf413658399b1ca513303a0454b6cc263a0e",
+      "mobileChat.commercialScope": "3097dfd783a6807e7890b004e90baebdf05b8de6eaf2d90d15e35340bc7762b3"
     },
     "vi": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -148400,7 +148415,8 @@
       "onboarding.meet.sendCode": "66a5b4090d14cb4117ddd4fbfd989aef36df60112701665b06c65629e6606cfa",
       "onboarding.meet.seeMore": "bab37d62472990c0db166a7de5d37de8212d60efc9385e135a2a9d62284dacb9",
       "onboarding.meet.orConnect": "d31c485fd5ae9fd02e03a1af9671c5458c89966ecf2d778f70eaeea5e747dc4b",
-      "onboarding.meet.emailSignup": "0b82b8e08958ff7f24985ac5abf006cc2d74a27b179b17a41d094801e03c153f"
+      "onboarding.meet.emailSignup": "0b82b8e08958ff7f24985ac5abf006cc2d74a27b179b17a41d094801e03c153f",
+      "mobileChat.commercialScope": "3097dfd783a6807e7890b004e90baebdf05b8de6eaf2d90d15e35340bc7762b3"
     },
     "zh": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -161612,7 +161628,8 @@
       "onboarding.meet.sendCode": "66a5b4090d14cb4117ddd4fbfd989aef36df60112701665b06c65629e6606cfa",
       "onboarding.meet.seeMore": "bab37d62472990c0db166a7de5d37de8212d60efc9385e135a2a9d62284dacb9",
       "onboarding.meet.orConnect": "d31c485fd5ae9fd02e03a1af9671c5458c89966ecf2d778f70eaeea5e747dc4b",
-      "onboarding.meet.emailSignup": "0b82b8e08958ff7f24985ac5abf006cc2d74a27b179b17a41d094801e03c153f"
+      "onboarding.meet.emailSignup": "0b82b8e08958ff7f24985ac5abf006cc2d74a27b179b17a41d094801e03c153f",
+      "mobileChat.commercialScope": "3097dfd783a6807e7890b004e90baebdf05b8de6eaf2d90d15e35340bc7762b3"
     },
     "zh-tw": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -175546,7 +175563,8 @@
       "onboarding.meet.sendCode": "66a5b4090d14cb4117ddd4fbfd989aef36df60112701665b06c65629e6606cfa",
       "onboarding.meet.seeMore": "bab37d62472990c0db166a7de5d37de8212d60efc9385e135a2a9d62284dacb9",
       "onboarding.meet.orConnect": "d31c485fd5ae9fd02e03a1af9671c5458c89966ecf2d778f70eaeea5e747dc4b",
-      "onboarding.meet.emailSignup": "0b82b8e08958ff7f24985ac5abf006cc2d74a27b179b17a41d094801e03c153f"
+      "onboarding.meet.emailSignup": "0b82b8e08958ff7f24985ac5abf006cc2d74a27b179b17a41d094801e03c153f",
+      "mobileChat.commercialScope": "3097dfd783a6807e7890b004e90baebdf05b8de6eaf2d90d15e35340bc7762b3"
     }
   }
 }

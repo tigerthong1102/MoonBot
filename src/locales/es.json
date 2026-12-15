@@ -8468,6 +8468,7 @@
   "workflow.resume": "Continuar",
   "workflow.approve": "Aprobar y continuar",
   "workflow.resumeMessage": "Continúa el flujo aprobado en este chat. Llama a run_workflow con resume {token} y response \"continue\".",
+  "mobileChat.commercialScope": "Cada envío ejecuta un paso. Revisa los datos antes de enviar. Límite de gasto por tarea (USD, opcional). Déjalo en blanco para usar el saldo disponible de tu plan.",
   "mobileChat.offline": "Sin conexión. Tu borrador sigue aquí.",
   "mobileChat.currentSession": "Sesión actual",
   "mobileChat.usage": "Crédito y uso de IA",

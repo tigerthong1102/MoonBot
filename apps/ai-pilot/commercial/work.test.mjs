@@ -216,3 +216,24 @@ test("team input must fit synthesis before first charge, including escaped and m
   assert.equal(reviews.length, 5);
   assert.ok(reviews.every((r) => r.analysis.length && options.reply.startsWith(r.analysis)));
 });
+
+test("manual work without a task limit is still metered and bound to its original choice", async () => {
+  const { next, step, input, s } = setup("chat");
+  delete input.budget;
+  await next();
+  await assert.rejects(step({ budget: 50000 }), /work_changed/);
+  await assert.rejects(step({ budget: 0 }), /invalid_work/);
+  await next({ budget: null });
+  assert.equal(s.active("a").spent, 8);
+  const capped = setup("chat");
+  await capped.next({ budget: 1000000 });
+  await assert.rejects(capped.step({ budget: null }), /work_changed/);
+});
+
+test("invalid amounts and missing memory approvals never become uncapped jobs", async () => {
+  const { step, calls } = setup("chat");
+  for (const budget of [0, -1, 0.5, "", "10", false, NaN, Infinity, Number.MAX_SAFE_INTEGER + 1])
+    await assert.rejects(step({ budget }), /invalid_work/);
+  await assert.rejects(step({ kind: "memory", approved: true, budget: null }), /invalid_work/);
+  assert.equal(calls.length, 0);
+});

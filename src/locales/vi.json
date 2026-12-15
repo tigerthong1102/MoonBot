@@ -15442,7 +15442,7 @@
   "mobileChat.commercialModel": "Mô hình AI",
   "mobileChat.commercialText": "Tin nhắn của khách, bỏ thông tin nhạy cảm",
   "mobileChat.commercialWork": "Làm việc bằng hạn mức gói",
-  "mobileChat.commercialScope": "Mỗi lần gửi chạy một bước. Kiểm tra dữ liệu trước khi gửi. Chi tối đa mỗi việc",
+  "mobileChat.commercialScope": "Mỗi lần gửi chạy một bước. Kiểm tra dữ liệu trước khi gửi. Trần chi cho việc này (USD, tùy chọn). Để trống để dùng trong hạn mức còn lại của gói.",
   "mobileChat.commercialTeam": "Năm vai trò và bản tổng hợp · 6 bước",
   "mobileChat.commercialSheet": "Báo cáo cột số nguyên · 2 bước",
   "mobileChat.commercialColumn": "Chọn cột Excel (A, B…). Trang đầu, một dòng tiêu đề và tối đa 500 số nguyên, tệp dưới 2 MB.",

@@ -13956,6 +13956,7 @@
   "workflow.resume": "继续",
   "workflow.approve": "批准并继续",
   "workflow.resumeMessage": "在本对话中继续已批准的工作流。请用 resume {token} 和 response \"continue\" 调用 run_workflow。",
+  "mobileChat.commercialScope": "每次发送执行一步。发送前请核对输入内容。单项任务支出上限（美元，选填）。留空则使用套餐的剩余额度。",
   "mobileChat.offline": "当前离线，草稿仍在此处。",
   "mobileChat.currentSession": "当前会话",
   "mobileChat.usage": "AI 额度与用量",

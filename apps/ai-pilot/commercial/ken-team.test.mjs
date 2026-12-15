@@ -93,6 +93,9 @@ test("do not substitute manual choices, overspend or run past a stop",async t=>{
   const {run,calls}=await setup(t);
   await assert.rejects(run({...start,model:"vendor/basic"}),/invalid_work/);
   await assert.rejects(run({...start,parallel:true}),/invalid_work/);
+  for(const budget of [undefined, null, 0, 200001]) {
+    await assert.rejects(run({...start,budget}),/invalid_work/);
+  }
   await assert.rejects(run({...start,budget:2}),/model_unavailable/);
   const result=await run(start,proposal());
   const next={operation:"step",step:1,continuation:result.continuation};

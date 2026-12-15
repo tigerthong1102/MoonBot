@@ -490,7 +490,7 @@ it.each(["team", "sheet", "chat"])("waits for the current %s step to settle befo
     expect(send.disabled).toBe(false);
     expect(requests.map(r => r.operation)).toEqual(["step", "status", "status", "status", "status"]);
     for (const status of requests.slice(1)) {
-      expect(status).toMatchObject({task:requests[0].task, kind, budget:50000, period:"p", account:"fixture"});
+      expect(status).toMatchObject({task:requests[0].task, kind, budget:null, period:"p", account:"fixture"});
       expect(status).not.toHaveProperty("text");
       expect(status).not.toHaveProperty("continuation");
     }
@@ -607,6 +607,10 @@ it("rechecks settlement when returning to a saved task without losing the displa
   box.open = true;
   const text = box.querySelector("textarea");
   const [send,,,back,recent] = box.querySelectorAll("button");
+  const limit = box.querySelector('input[type="number"]');
+  expect(limit.value).toBe("");
+  limit.value = "0.125";
+  limit.dispatchEvent(new Event("input"));
   text.value = "draft";
   text.dispatchEvent(new Event("input"));
   await recent.onclick();
@@ -616,6 +620,7 @@ it("rechecks settlement when returning to a saved task without losing the displa
     expect(send.disabled).toBe(true);
     back.click();
     expect(text.value).toBe("draft");
+    expect(limit.value).toBe("0.125");
     expect(send.disabled).toBe(false);
     back.click();
     await vi.advanceTimersByTimeAsync(6100);
@@ -624,4 +629,21 @@ it("rechecks settlement when returning to a saved task without losing the displa
   } finally {
     vi.useRealTimers();
   }
+});
+
+it("keeps the mobile limit optional and never interprets invalid amounts as a blank", async () => {
+  const { box, requests, send } = await openPendingWork("chat", result => Response.json(result));
+  const limit = box.querySelector('input[type="number"]');
+  expect(limit.value).toBe("");
+  for (const value of ["0", "-1", "0.0005", "0.1234"]) {
+    limit.value = value;
+    limit.dispatchEvent(new Event("input"));
+    expect(send.disabled).toBe(true);
+  }
+  limit.value = "1.25";
+  limit.dispatchEvent(new Event("input"));
+  expect(send.disabled).toBe(false);
+  await send.onclick();
+  expect(requests[0].budget).toBe(1250000);
+  expect(limit.disabled).toBe(true);
 });

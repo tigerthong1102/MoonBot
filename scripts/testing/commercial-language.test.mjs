@@ -226,7 +226,9 @@ it("keeps task limits, sharing and scheduling controls usable in English", async
   const comparison = get("compareSecond") !== null;
   expect(get("analysisHint") !== null).toBe(comparison);
   expect(kinds).toEqual(comparison ? ["chat", "team", "compare", "workbook", "sheet"] : ["chat", "team", "sheet"]);
-  expect(form.budget.value).toBe("0.05");
+  expect(form.budget.value).toBe("");
+  expect(form.budget.required).toBe(false);
+  expect(get("work").textContent).toContain("Leave blank to use your remaining plan allowance.");
   expect(form.saveProgress.checked).toBe(false);
   expect(get("work").textContent).toContain("24 hours");
   expect(get("draft").elements.text.placeholder).toContain("instructions");
@@ -253,7 +255,7 @@ it("shows a paid English chat response, the hold and the stop warning without re
   expect(get("workLog").textContent).toContain("You\nHelp me decide");
   expect(get("workLog").textContent).toContain("Assistant · openai/gpt-4.1-mini\nTwo options");
   expect(work).toHaveLength(1);
-  expect(work[0]).toMatchObject({ step: 0, kind: "chat", budget: 50000, saveProgress: false, stream: true });
+  expect(work[0]).toMatchObject({ step: 0, kind: "chat", budget: null, saveProgress: false, stream: true });
   expect(work[0]).not.toHaveProperty("reportLanguage");
   get("stopWork").click();
   await vi.waitFor(() => expect(get("workStatus").textContent).toContain("may still be charged"));

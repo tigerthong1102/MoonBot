@@ -14601,6 +14601,7 @@
   "workflow.resume": "Riprendi",
   "workflow.approve": "Approva e riprendi",
   "workflow.resumeMessage": "Continua il flusso approvato in questa chat. Chiama run_workflow con resume {token} e response \"continue\".",
+  "mobileChat.commercialScope": "Ogni invio esegue un passaggio. Verifica prima i dati. Limite di spesa per attività (USD, facoltativo). Lascia il campo vuoto per usare il saldo disponibile del piano.",
   "mobileChat.offline": "Sei offline. La tua bozza è ancora qui.",
   "mobileChat.currentSession": "Sessione attuale",
   "mobileChat.usage": "Credito e utilizzo IA",

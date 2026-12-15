@@ -2379,7 +2379,7 @@
   "limits.atLimit": "{engine} : limite atteinte",
   "limits.resets": "réinitialisation {time}",
   "limits.unavailable": "quota indisponible",
-  "limits.chatGptPlanUnavailable": "OpenAI ne fournit pas l’utilisation restante aux apps connectées avec « Continue with ChatGPT ».",
+  "limits.chatGptPlanUnavailable": "OpenAI ne fournit pas l’utilisation restante aux apps connectées avec « Se connecter avec ChatGPT ».",
   "limits.chatGptPlanUsageLink": "Ouvrir Utilisation dans ChatGPT",
   "limits.windowAtLimit": "Limite atteinte",
   "limits.clearsOnReply": "Se débloque tout seul dès que {engine} répond à nouveau.",
@@ -5606,5 +5606,9 @@
   "mobileChat.desktopUnconfirmed": "Réception non confirmée. Vérifiez votre ordinateur avant de réessayer.",
   "mobileChat.desktop_unavailable": "Aucun ordinateur prêt. Activez la réception dans une conversation personnelle vide sur votre ordinateur.",
   "mobileChat.desktopConsent": "Pour les tâches nécessitant mon ordinateur, y transférer la demande sous forme de brouillon privé.",
-  "native.dialog.phoneStoreRetry": "StartupBot n’a pas pu enregistrer la clé de jumelage. Déverrouillez le gestionnaire d’identifiants du système et réessayez le jumelage."
+  "native.dialog.phoneStoreRetry": "StartupBot n’a pas pu enregistrer la clé de jumelage. Déverrouillez le gestionnaire d’identifiants du système et réessayez le jumelage.",
+  "engineSetup.chatgpt.start": "Se connecter avec ChatGPT",
+  "engineSetup.chatgpt.expired": "La connexion a expiré. Reconnectez-vous avec ChatGPT.",
+  "engineSetup.chatgpt.cancelled": "Connexion annulée. Connectez-vous avec ChatGPT quand vous le souhaitez.",
+  "engineSetup.chatgpt.flowEnded": "Cette session a expiré. Vérifiez que ce navigateur est toujours associé avec un accès complet, puis reconnectez-vous avec ChatGPT."
 }

@@ -141,7 +141,7 @@ describe("browser sign-in from a paired phone", () => {
     const pkce = await start(onPhone.base);
     expect(pkce.status).toBe(403);
     const pkceError = ((await pkce.json()) as { error: string }).error;
-    expect(pkceError).toMatch(/Continue with ChatGPT on the computer/);
+    expect(pkceError).toMatch(/Sign in with ChatGPT on the computer/);
     expect(pkceError).not.toMatch(/hosted-app approval/);
 
     // A Cloud's added ChatGPT account signs in by device code (no browser callback), from any browser.

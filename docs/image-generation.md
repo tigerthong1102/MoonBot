@@ -133,7 +133,7 @@ each, and which need a provider here.
 | --- | --- | --- |
 | Codex signed in with ChatGPT (`codex login`, or an added ChatGPT account that signs in with a code) | `image_gen.imagegen` | the ChatGPT plan; not on Free |
 | Grok Build | none used yet: StartupBot does not attach images Grok Build's SDK makes | |
-| ChatGPT plan ("Continue with ChatGPT" in Settings) | none | |
+| ChatGPT plan ("Sign in with ChatGPT" in Settings) | none | |
 | Claude, Gemini, Antigravity | none | |
 | Codex with an API key, a custom endpoint or company billing | none | |
 

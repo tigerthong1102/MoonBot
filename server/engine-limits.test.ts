@@ -79,7 +79,7 @@ describe("usage limits a bot reads", () => {
     expect(accounts[0]).toMatchObject({ account: "Codex", status: "ok" });
     expect(accounts[1]).toEqual({
       account: "student", engine: "codex", status: "unsupported", checkedAt: null, windows: [],
-      why: "OpenAI does not expose remaining ChatGPT plan usage to apps signed in with Continue with ChatGPT. ChatGPT shows it on its own Usage page: https://chatgpt.com/#settings/Usage",
+      why: "OpenAI does not expose remaining ChatGPT plan usage to apps connected through “Sign in with ChatGPT”. ChatGPT shows it on its own Usage page: https://chatgpt.com/#settings/Usage",
     });
   });
 

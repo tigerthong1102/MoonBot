@@ -280,7 +280,7 @@ describe("server device-code sign-in", () => {
       authentication: { method: "browser-pkce" }, install: { signInCommand: "codex login" },
     };
     const markup = renderToStaticMarkup(createElement(StoreProvider, null, createElement(EngineSetup, { instance: engine })));
-    expect(markup).toContain("Continue with ChatGPT");
+    expect(markup).toContain("Sign in with ChatGPT");
     expect(markup).toContain("separate from StartupBot Cloud and from paying with an API key");
     expect(markup).not.toContain("codex login");
     expect(markup).not.toContain("Device-code login");
@@ -295,7 +295,7 @@ describe("server device-code sign-in", () => {
     };
     const markup = renderToStaticMarkup(createElement(StoreProvider, null, createElement(EngineSetup, { instance: engine })));
     expect(markup).toContain("Hosted ChatGPT plan access requires approval.");
-    expect(markup).not.toContain("Continue with ChatGPT");
+    expect(markup).not.toContain("Sign in with ChatGPT");
     expect(markup).not.toContain("npm install");
     expect(markup).not.toContain("codex login");
   });

@@ -3077,5 +3077,9 @@
   "skills.library.title": "کتابخانهٔ مهارت‌ها",
   "update.error.unavailable": "ابزار به‌روزرسانی در دسترس نیست",
   "servers.state.signedOut": "به کد جدید نیاز دارد",
-  "native.dialog.phoneStoreRetry": "StartupBot نتوانست کلید جفت‌سازی را ذخیره کند. قفل مخزن اطلاعات ورود سیستم را باز کنید و دوباره دستگاه‌ها را جفت کنید."
+  "native.dialog.phoneStoreRetry": "StartupBot نتوانست کلید جفت‌سازی را ذخیره کند. قفل مخزن اطلاعات ورود سیستم را باز کنید و دوباره دستگاه‌ها را جفت کنید.",
+  "engineSetup.chatgpt.start": "ورود با ChatGPT",
+  "engineSetup.chatgpt.expired": "مهلت ورود تمام شده است. دوباره با ChatGPT وارد شوید.",
+  "engineSetup.chatgpt.cancelled": "ورود لغو شد. هر وقت آماده بودید با ChatGPT وارد شوید.",
+  "engineSetup.chatgpt.flowEnded": "این نشست پایان یافته است. مطمئن شوید که این مرورگر همچنان با دسترسی کامل جفت شده است، سپس دوباره با ChatGPT وارد شوید."
 }

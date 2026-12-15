@@ -1,7 +1,7 @@
 # ChatGPT plan sign-in
 
 The **ChatGPT plan** account in Settings → AI → Providers is separate from the legacy
-Codex login and Company models. Choose **Continue with ChatGPT**, authorize plan
+Codex login and Company models. Choose **Sign in with ChatGPT**, authorize plan
 usage, then select a model from that account's refreshed catalog. The model slug
 is preserved exactly, including `gpt-6.1-sol` when OpenAI returns it. This does
 not migrate existing bots or silently switch their billing. Add another named
@@ -39,7 +39,7 @@ Codex account (same login, home and usage). On the first start after the fix,
 `server/chatgpt-plan-migration.ts` moves that entry's bots, chats' resume points,
 the new-bot default and the Automatic recovery backup to `codex`, the login they
 really ran on, then writes the sign-in mode into the saved entry so the move never
-runs again. The ChatGPT plan row then waits for its own Continue with ChatGPT
+runs again. The ChatGPT plan row then waits for its own Sign in with ChatGPT
 sign-in. A row that still holds its own sign-in from before (browser credentials,
 or a device login in its own home) keeps its bots, since it comes back signed in. An entry with its own `CODEX_HOME`, Company billing or a direct API is
 the person's own setup and is left alone. No token or login is copied between them.

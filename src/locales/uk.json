@@ -2682,7 +2682,7 @@
   "limits.atLimit": "{engine}: досягнуто ліміту",
   "limits.resets": "скидання {time}",
   "limits.unavailable": "ліміт недоступний",
-  "limits.chatGptPlanUnavailable": "OpenAI не надає залишок використання застосункам, у які ввійшли через «Continue with ChatGPT».",
+  "limits.chatGptPlanUnavailable": "OpenAI не надає залишок використання застосункам, у які ввійшли через «Увійти через ChatGPT».",
   "limits.chatGptPlanUsageLink": "Відкрити «Використання» в ChatGPT",
   "limits.windowAtLimit": "Досягнуто ліміту",
   "limits.clearsOnReply": "Зніметься само, щойно {engine} знову відповість.",
@@ -5881,5 +5881,9 @@
   "sidebar.newChannel.name": "Назва групового чату (наприклад, Запуск сайту)",
   "sidebar.newChannel.context": "Відділ (необов'язково): Робота, Особисте, Клієнт…",
   "sidebar.newChannel.contextAria": "Відділ групового чату",
-  "native.dialog.phoneStoreRetry": "StartupBot не вдалося зберегти ключ сполучення. Розблокуйте системне сховище облікових даних і повторіть сполучення."
+  "native.dialog.phoneStoreRetry": "StartupBot не вдалося зберегти ключ сполучення. Розблокуйте системне сховище облікових даних і повторіть сполучення.",
+  "engineSetup.chatgpt.start": "Увійти через ChatGPT",
+  "engineSetup.chatgpt.expired": "Час для входу минув. Увійдіть через ChatGPT ще раз.",
+  "engineSetup.chatgpt.cancelled": "Вхід скасовано. Коли будете готові, увійдіть через ChatGPT.",
+  "engineSetup.chatgpt.flowEnded": "Цей сеанс завершено. Перевірте, чи цей браузер досі підключено з повним доступом, а потім увійдіть через ChatGPT ще раз."
 }

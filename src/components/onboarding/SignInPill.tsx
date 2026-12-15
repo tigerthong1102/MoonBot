@@ -260,7 +260,7 @@ export function SignInPill({ pill, instance, name = instance?.displayName ?? "",
         else if (action === "sign-in") void start();
         else if (action === "dialog") onDialog();
       }}>
-      {short ? <><InstanceProviderMark instance={instance} size={16} />{name}</> : label}
+      {short ? <><InstanceProviderMark instance={instance} size={16} />{action === "sign-in" && name === "ChatGPT" ? label : name}</> : label}
     </button>
   );
 }

@@ -2622,7 +2622,7 @@
   "limits.atLimit": "{engine}: am Limit",
   "limits.resets": "wird {time} zurückgesetzt",
   "limits.unavailable": "Kontingent nicht verfügbar",
-  "limits.chatGptPlanUnavailable": "OpenAI gibt Apps, die mit „Continue with ChatGPT“ angemeldet sind, die verbleibende Nutzung nicht weiter.",
+  "limits.chatGptPlanUnavailable": "OpenAI gibt Apps, die mit „Mit ChatGPT anmelden“ angemeldet sind, die verbleibende Nutzung nicht weiter.",
   "limits.chatGptPlanUsageLink": "Nutzung in ChatGPT öffnen",
   "limits.windowAtLimit": "Am Limit",
   "limits.clearsOnReply": "Löst sich von selbst, sobald {engine} wieder antwortet.",
@@ -6088,5 +6088,9 @@
   "mobileChat.desktopConsent": "Für Computeraufgaben den Auftrag als Entwurf an meinen empfangsbereiten Computer übertragen.",
   "server.outside.conversationFromOutside": "Arbeit von außerhalb ist in diese Unterhaltung gelangt. Deshalb arbeitet dieser Bot darin ohne Shell. Beginne eine neue Unterhaltung, um ihn vollständig zu nutzen.",
   "server.outside.confinedHere": "Arbeit von außen ist in dieses Gespräch gekommen, deshalb arbeitet dieser Bot hier ohne Shell. Starte ein neues Gespräch, um ihn voll zu nutzen.",
-  "native.dialog.phoneStoreRetry": "StartupBot konnte den Kopplungsschlüssel nicht speichern. Entsperre den Anmeldedatenspeicher des Systems und versuche erneut, die Geräte zu koppeln."
+  "native.dialog.phoneStoreRetry": "StartupBot konnte den Kopplungsschlüssel nicht speichern. Entsperre den Anmeldedatenspeicher des Systems und versuche erneut, die Geräte zu koppeln.",
+  "engineSetup.chatgpt.start": "Mit ChatGPT anmelden",
+  "engineSetup.chatgpt.expired": "Die Anmeldung ist abgelaufen. Melde dich erneut mit ChatGPT an.",
+  "engineSetup.chatgpt.cancelled": "Anmeldung abgebrochen. Melde dich mit ChatGPT an, wenn du bereit bist.",
+  "engineSetup.chatgpt.flowEnded": "Diese Sitzung ist abgelaufen. Prüfe, ob dieser Browser noch mit Vollzugriff gekoppelt ist, und melde dich erneut mit ChatGPT an."
 }

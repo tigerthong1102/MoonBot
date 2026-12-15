@@ -2349,7 +2349,7 @@
   "limits.atLimit": "{engine}: सीमा पूरी",
   "limits.resets": "{time} पर रीसेट",
   "limits.unavailable": "कोटा उपलब्ध नहीं",
-  "limits.chatGptPlanUnavailable": "OpenAI, “Continue with ChatGPT” से साइन इन किए गए ऐप्स को बचा हुआ उपयोग नहीं बताता।",
+  "limits.chatGptPlanUnavailable": "OpenAI, “ChatGPT से साइन इन करें” से साइन इन किए गए ऐप्स को बचा हुआ उपयोग नहीं बताता।",
   "limits.chatGptPlanUsageLink": "ChatGPT में उपयोग खोलें",
   "limits.windowAtLimit": "सीमा पूरी",
   "limits.clearsOnReply": "{engine} के फिर से जवाब देते ही यह अपने आप हट जाएगा।",
@@ -5464,5 +5464,9 @@
   "mobileChat.desktopUnconfirmed": "प्राप्ति की पुष्टि नहीं हुई। पुनः प्रयास से पहले कंप्यूटर देखें।",
   "mobileChat.desktop_unavailable": "कोई कंप्यूटर तैयार नहीं है। कंप्यूटर पर खाली निजी चैट में फ़ोन से कार्य लेना चालू करें।",
   "mobileChat.desktopConsent": "कंप्यूटर वाले कार्यों के लिए अनुरोध को मेरे तैयार कंप्यूटर पर निजी ड्राफ़्ट के रूप में भेजें।",
-  "native.dialog.phoneStoreRetry": "StartupBot पेयरिंग कुंजी सेव नहीं कर सका। सिस्टम का क्रेडेंशियल स्टोर अनलॉक करें और फिर से पेयर करें।"
+  "native.dialog.phoneStoreRetry": "StartupBot पेयरिंग कुंजी सेव नहीं कर सका। सिस्टम का क्रेडेंशियल स्टोर अनलॉक करें और फिर से पेयर करें।",
+  "engineSetup.chatgpt.start": "ChatGPT से साइन इन करें",
+  "engineSetup.chatgpt.expired": "साइन इन करने का समय समाप्त हो गया है। ChatGPT से फिर से साइन इन करें।",
+  "engineSetup.chatgpt.cancelled": "साइन इन रद्द कर दिया गया है। जब आप तैयार हों, तब ChatGPT से साइन इन करें।",
+  "engineSetup.chatgpt.flowEnded": "यह सत्र समाप्त हो गया है। जाँचें कि यह ब्राउज़र अब भी पूरी पहुँच के साथ जुड़ा है, फिर ChatGPT से दोबारा साइन इन करें।"
 }

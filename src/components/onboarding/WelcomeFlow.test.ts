@@ -358,6 +358,7 @@ describe("with no AI working yet", () => {
     await show();
     const pills = [...host.querySelectorAll("[data-first-ais] button")].map((node) => node.getAttribute("aria-label") ?? node.textContent);
     expect(pills).toEqual(["Sign in with Claude", "Sign in with ChatGPT", "Install OpenCode"]);
+    expect(button("Sign in with ChatGPT")?.textContent).toBe("Sign in with ChatGPT");
     expect([...host.querySelectorAll("[data-primary]")].map((node) => node.textContent), "one primary pill").toEqual(["Claude"]);
   });
 

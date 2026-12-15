@@ -158,7 +158,7 @@ describe("official ChatGPT plan OAuth", () => {
     mode = failure; const controller = create();
     expect(await callback(controller)).toMatchObject({ phase: "failed", message: expect.stringContaining("could not be verified") });
     expect((await controller.snapshot()).authenticated).toBe(false);
-    await expect(controller.accessToken()).rejects.toThrow("Continue with ChatGPT");
+    await expect(controller.accessToken()).rejects.toThrow("Sign in with ChatGPT");
   });
   it("rejects invalid state and duplicate parameters before touching tokens, then accepts the valid callback once", async () => {
     const controller = create();
@@ -269,7 +269,7 @@ describe("official ChatGPT plan OAuth", () => {
     await expect(controller.accessToken()).rejects.toThrow("saved account has not been removed");
     expect(stored()).toEqual(before);
     mode = "refresh-revoked";
-    await expect(controller.accessToken()).rejects.toThrow("Continue with ChatGPT");
+    await expect(controller.accessToken()).rejects.toThrow("Sign in with ChatGPT");
     expect(stored().tokens).toBeUndefined(); expect(stored().clientId).toBe(before.clientId);
   });
   it("does not consume a refresh token when its successor cannot be verified because JWKS are unavailable", async () => {
@@ -287,10 +287,10 @@ describe("official ChatGPT plan OAuth", () => {
   it.each(["refresh-id-invalid", "refresh-id-subject", "refresh-id-malformed"])("clears consumed tokens on %s without losing the account mapping or replaying refresh", async (failure) => {
     const controller = create(); await callback(controller); expire();
     const before = stored(); mode = failure;
-    await expect(controller.accessToken()).rejects.toThrow("Continue with ChatGPT again");
+    await expect(controller.accessToken()).rejects.toThrow("Sign in with ChatGPT again");
     expect(stored().tokens).toBeUndefined();
     expect(stored().clientId).toBe(before.clientId); expect(stored().subject).toBe(before.subject);
-    await expect(controller.accessToken()).rejects.toThrow("Continue with ChatGPT");
+    await expect(controller.accessToken()).rejects.toThrow("Sign in with ChatGPT");
     expect(calls.filter((call) => call.params.get("grant_type") === "refresh_token")).toHaveLength(1);
   });
   it("clears local tokens and reports when remote revocation could not be confirmed", async () => {

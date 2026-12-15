@@ -10,9 +10,9 @@ export function verifyDesktopRuntime(archive, sourceRoot) {
     "electron/mobile-chat/account.js", "electron/mobile-chat/preload.cjs",
     "cloudflare/control-plane/inbox/skin-css.mjs", "src/styles.css",
     "src/locales/en.json", "src/locales/vi.json",
-    "electron/opc.html", "electron/opc.css", "electron/opc-preload.cjs", "electron/opc-renderer.js",
-    "electron/opc-window.mjs", "dist-electron/opc-store.mjs",
-    ...["ui","today","roles","plan","cash","copy"].map(name => "apps/ai-pilot/opc-" + name + ".js"),
+    "electron/native-text.cjs", "electron/opc.html", "electron/opc.css", "electron/opc-preload.cjs", "electron/opc-renderer.js",
+    "electron/opc-window.mjs", "electron/opc-goal-view.js", "dist-electron/opc-store.mjs", "dist-electron/opc-renderer.js",
+    ...["ui","today","roles","plan","cash","copy","objective"].map(name => "apps/ai-pilot/opc-" + name + ".js"),
   ]) {
     if (!extractFile(archive, module).equals(readFileSync(join(sourceRoot, module)))) {
       throw new Error(`Packaged runtime module differs from source: ${module}`);

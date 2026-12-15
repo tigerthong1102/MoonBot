@@ -70,7 +70,6 @@ function lockBackup(paths, fresh, claiming = false) {
     const current = () => {
       const source = image(state.id);
       check(fingerprint(source) === state.hash, "checkpoint_image");
-      // Check the sealed DB as well as the registry before creating a replacement.
       const db = new DatabaseSync(pathToFileURL(source).href + "?immutable=1", { readOnly: true });
       try {
         check(db.prepare("SELECT environment FROM ai_authority WHERE singleton=1").get()?.environment === environment,

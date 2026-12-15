@@ -7,7 +7,7 @@ const SOURCE_HASHES = "source-hashes.json";
 const ENGLISH = "en";
 const LOCALE_ALIASES = Object.freeze({ pt: "pt-br", "zh-hant": "zh-tw", "zh-hk": "zh-tw", "zh-mo": "zh-tw" });
 const SHARED_KEYS = new Set(["commandAllowlist.provider", "model.simple.model", "server.teammates.room", "studio.question", "automations.fix.answer", "inbox.action.next", "personalInbox.reviewedTerms", "personalInbox.confirmGeneration", "personalInbox.allowGeneration", "personalInbox.reviewGenerated", "personalInbox.publishReviewed", "place.local", "rail.thisComputer", "rail.thisMac", "rail.thisPc", "rail.remove", "cloudHome.tryAgain", "computer.windows.start", "mcp.turnOn", "cloudSetup.myCloud", "computer.badge.local", "room.aBot", "personalInbox.direct", "personalInbox.group", "personalInbox.exactAll", "personalInbox.exactConsent", "personalInbox.exactRetention", "personalInbox.generatedTitle", "personalInbox.generatedTerms", "personalInbox.generatedOngoingTerms", "personalInbox.generatedAllDirect", "personalInbox.generatedAllGroups", "personalInbox.generatedOffer", "personalInbox.exactOffer", "personalInbox.personalizedScope", "personalInbox.temporaryLesson", "personalInbox.currentOnly", "personalInbox.shareLesson", "personalInbox.nextLesson", "personalInbox.releasedAnswer", "personalInbox.ownerReview", "personalInbox.formatplain", "personalInbox.formatshort", "personalInbox.formatlist", "activity.to"]);
-const kept = (key) => key.startsWith("native.") || key.startsWith("personalInbox.groupMission") || key.startsWith("teamMove.") || SHARED_KEYS.has(key);
+const kept = (key) => key.startsWith("native.") || key.startsWith("kenGoal.") || key.startsWith("personalInbox.groupMission") || key.startsWith("teamMove.") || SHARED_KEYS.has(key);
 
 /** Security: a language is only ever a pack file listed here; a code from a page never reaches a path unchecked. */
 function localeCodes(dir = LOCALES_DIR, files = fs) {
@@ -102,4 +102,9 @@ function nativeLanguage(code, dir = LOCALES_DIR) {
   return resolveLanguage(code, listed.get(dir));
 }
 
-module.exports = { LOCALE_ALIASES, LOCALES_DIR, createNativeText, englishText, nativeLanguage, resolveLanguage };
+function kenLabels() {
+  const labels = (code) => Object.fromEntries(Object.entries(readPack(LOCALES_DIR, code, fs)).filter(([key]) => key.startsWith("kenGoal.")));
+  return { en: labels("en"), vi: labels("vi") };
+}
+
+module.exports = { kenLabels, LOCALE_ALIASES, LOCALES_DIR, createNativeText, englishText, nativeLanguage, resolveLanguage };

@@ -1,5 +1,3 @@
-// Candidates come from one account's current offers. The selected ID and full price
-// still go through normal confirmation, reservation, and provider validation.
 export function kenCapabilities(row) {
   const params = new Set(Array.isArray(row.supported_parameters) ? row.supported_parameters : []);
   const maximum = row.top_provider?.max_completion_tokens;

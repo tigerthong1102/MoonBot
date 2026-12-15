@@ -140,6 +140,27 @@ it.each(["vi","en"])("creates a reviewed company, accepts a draft and revokes it
   expect(f.generations).toEqual([]);
 });
 
+it.each(["vi","en"])("discloses retained Ken drafts before saving private profile edits in %s", async locale => {
+  vi.stubGlobal("document",new Window().document);
+  document.body.innerHTML='<details id="opc"><summary id="opcTitle"></summary><div id="opcStatus"></div><div id="opcContent"></div></details>';
+  const panel=el("opc"),t=companyText(locale);
+  const profile={name:"Studio",stage:"existing",template:"agency",goal:"Test",source:"File",product:"Posters",audience:"Artists"};
+  const api=async (_path,body)=>Response.json(body.action==="list"?{companies:[{id:"one",name:profile.name}]}:{
+    id:"one",revision:1,profile,history:[],tasks:[],
+  });
+  installCompany({el,api,locale,owner:()=>"desktop",localOnly:true,privateProfile:true})("pilot");
+  panel.open=true;
+  panel.ontoggle();
+  for (const text of [profile.name,t("edit"),t("preview")]) {
+    const find=()=>Array.from(panel.querySelectorAll("button")).find(b=>b.textContent===text);
+    await vi.waitFor(()=>expect(find()).toBeTruthy());
+    find().click();
+  }
+  expect(panel.textContent).toContain(locale==="vi"?"5 mục tiêu Ken":"5 Ken goals");
+  expect(panel.textContent).toContain(locale==="vi"?"bản nháp":"drafts");
+  expect(panel.textContent).not.toContain(t("replace"));
+});
+
 it.each(["plan","work"])("does not send new requests after closing while awaiting %s",async waitFor=>{
   vi.stubGlobal("document",new Window().document);
   document.body.innerHTML='<details id="opc"><summary id="opcTitle"></summary><div id="opcStatus"></div><div id="opcContent"></div></details>';

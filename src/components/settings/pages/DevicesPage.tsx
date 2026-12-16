@@ -269,15 +269,26 @@ export function DevicesPage() {
         case "setup-again": await window.ogb?.serverInstall?.start(action.input); startAdding("server", device.id); return;
         case "uninstall": setUninstall({ device, placeId: action.placeId, running: false }); return;
         case "remove": {
+          setNotice(null);
           const sources = device.kind === "phone" ? device.actions.flatMap((one) => (one.type === "remove" ? [one.source] : [])) : [action.source];
           for (const source of sources) {
-            if (source.type === "place") await environments?.forget(source.id);
-            else if (source.type === "phone" && !await c.act((bridge) => bridge.revoke(source.id))) { refresh(); return; }
+            if (source.type === "place") {
+              const result = await environments?.forget(source.id);
+              if (!result?.ok) {
+                if (result || !environments) setFailure(t("rail.localRemoveFailed"));
+                refresh();
+                return;
+              }
+            } else if (source.type === "phone" && !await c.act((bridge) => bridge.revoke(source.id))) { refresh(); return; }
             else if (source.type === "phone-app") await api(phoneRemovePath(source.id), { method: "DELETE" });
             else if (source.type === "session") await api(`/api/auth/sessions/${encodeURIComponent(source.id)}`, { method: "DELETE" });
           }
           if (open === device.id) setOpen(null);
-          setNotice({ text: t("devicesPage.removed", { name: device.name }), group: deviceGroup(device) });
+          const text = device.kind === "phone" ? t("devicesPage.removal.phone")
+            : action.source.type === "place"
+              ? t(device.sources.some((item) => item.type === "session") ? "devicesPage.removal.savedConnectionWithSignIn" : "devicesPage.removal.savedConnection")
+              : t(device.sources.some((item) => item.type === "place") ? "devicesPage.removal.signedOutWithConnection" : "devicesPage.removal.signedOut");
+          setNotice({ text, group: deviceGroup(device) });
           break;
         }
       }

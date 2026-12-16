@@ -43,7 +43,7 @@ export function ShareRow({ onShare }: { onShare: () => void }) {
           <span className={BODY}>{t("devices.share.rowLine")}</span>
         </div>
       </div>
-      <button type="button" data-share-open="" onClick={onShare} className="ui-button ui-button-sm ms-auto shrink-0">{t("devices.share.open")}</button>
+      <button type="button" data-share-open="" onClick={onShare} className="ui-button ui-button-sm max-w-full whitespace-normal max-sm:min-h-11 max-sm:min-w-11 ms-auto shrink-0">{t("devices.share.open")}</button>
     </div>
   );
 }
@@ -51,9 +51,9 @@ export function ShareRow({ onShare }: { onShare: () => void }) {
 function LinkBox({ link }: { link: string }) {
   const { state, copy } = useCopyFeedback(link);
   return (
-    <div className="flex min-w-0 items-start gap-2 rounded-lg bg-ink/[0.05] py-1 ps-3 pe-1">
-      <code data-share-link="" className="min-w-0 flex-1 select-text py-1.5 font-mono text-[12px] leading-4 text-ink [overflow-wrap:anywhere]">{link}</code>
-      <button type="button" data-share-copy="" onClick={copy} className="ui-button ui-button-sm shrink-0">
+    <div className="flex min-w-0 flex-wrap items-start gap-2 rounded-lg bg-ink/[0.05] py-1 ps-3 pe-1">
+      <code data-share-link="" dir="ltr" className="min-w-0 flex-1 select-text py-1.5 font-mono text-[12px] leading-4 text-ink [overflow-wrap:anywhere]">{link}</code>
+      <button type="button" data-share-copy="" onClick={copy} className="ui-button ui-button-sm max-w-full whitespace-normal max-sm:min-h-11 max-sm:min-w-11 shrink-0">
         {state === "copied" ? <Check size={14} aria-hidden="true" className="text-success" /> : <Copy size={14} aria-hidden="true" />}
         {t(state === "copied" ? "remote.serverPairing.copied" : state === "failed" ? "common.copyFailed" : "connect.copy")}
       </button>
@@ -64,7 +64,7 @@ function LinkBox({ link }: { link: string }) {
 function OptionLine({ option }: { option: ShareOption }) {
   return <span className="flex min-w-0 flex-col">
     <span className="text-[13px] leading-[18px] text-ink">{t(KIND[option.kind])}</span>
-    <span className="break-all font-mono text-[12px] leading-4 text-ink-secondary">{option.host}</span>
+    <bdi dir="ltr" className="break-all font-mono text-[12px] leading-4 text-ink-secondary">{option.host}</bdi>
   </span>;
 }
 
@@ -213,11 +213,11 @@ export function ShareComputerPanel({ network, advanced, onBack, onShareTailnet, 
   const expired = offer !== null && offer.expiresAt <= now && !connected;
   const lanChosen = picked !== CUSTOM && chosen?.kind === "lan";
   return (
-    <div ref={heading} tabIndex={-1} data-share-panel="" className="flex flex-col gap-4 outline-none!">
+    <div ref={heading} tabIndex={-1} data-share-panel="" className="[overflow-wrap:anywhere] flex flex-col gap-4 outline-none!">
       <div className="flex flex-col gap-1 px-4">
         {!setSub && <>
           <button type="button" data-share-back="" onClick={onBack} aria-label={t("devicesPage.addFlow.backToList")}
-            className="-ms-1.5 inline-flex h-7 w-fit cursor-pointer items-center gap-0.5 rounded-full pe-2 ps-1 text-[13px] font-medium leading-5 text-ink-secondary hover:bg-ink/[0.05] hover:text-ink">
+            className="-ms-1.5 inline-flex min-h-7 max-sm:min-h-11 max-sm:min-w-11 w-fit max-w-full cursor-pointer items-center gap-0.5 rounded-full pe-2 ps-1 text-[13px] font-medium leading-5 text-ink-secondary hover:bg-ink/[0.05] hover:text-ink">
             <ChevronLeft size={16} aria-hidden="true" className="rtl:-scale-x-100" />{t("settings.page.devices")}
           </button>
           <h3 className="text-[17px] font-semibold leading-6 tracking-[-0.01em] text-ink">{title}</h3>
@@ -227,15 +227,15 @@ export function ShareComputerPanel({ network, advanced, onBack, onShareTailnet, 
       <div data-share-card="" className={CARD}>
         <div className="flex flex-col gap-2">
           <span className={LABEL}>{t("devices.share.who")}</span>
-          <Segmented<Audience> label={t("devices.share.who")} attr="data-share-audience" value={audience}
+          <Segmented<Audience> wrap label={t("devices.share.who")} attr="data-share-audience" value={audience}
             onChange={(next) => { if (next !== audience) { reset(); setAudience(next); } }}
             options={[{ value: "own", label: t("devices.share.who.own") }, { value: "guest", label: t("devices.share.who.guest") }]} />
         </div>
 
         <div data-share-address={chosen?.kind ?? (picked === CUSTOM ? CUSTOM : "none")} className="flex flex-col gap-2">
-          <span className="flex items-center justify-between gap-3">
+          <span className="flex flex-wrap items-center justify-between gap-3">
             <span className={LABEL}>{t("devices.share.address")}</span>
-            {(showPicker || loading) && <button type="button" data-share-refresh="" disabled={loading} onClick={() => void load()} className="settings-quiet inline-flex cursor-pointer items-center gap-1">
+            {(showPicker || loading) && <button type="button" data-share-refresh="" disabled={loading} onClick={() => void load()} className="settings-quiet max-w-full whitespace-normal text-[13px] max-sm:min-h-11 max-sm:min-w-11 inline-flex cursor-pointer items-center gap-1">
               <RotateCw size={12} aria-hidden="true" className={cn(loading && "motion-safe:animate-spin")} />{t("devices.share.refresh")}
             </button>}
           </span>
@@ -244,9 +244,9 @@ export function ShareComputerPanel({ network, advanced, onBack, onShareTailnet, 
               <p className="text-[13px] leading-[18px] text-ink">{t("devices.share.none")}</p>
               <p className={BODY}>{t("devices.share.noneDo")}</p>
             </div>
-            : !showPicker && chosen ? <span className="flex items-center justify-between gap-3">
+            : !showPicker && chosen ? <span className="flex flex-wrap items-center justify-between gap-3">
               <OptionLine option={chosen} />
-              <button type="button" data-share-change="" onClick={() => setPicking(true)} className="settings-quiet shrink-0 cursor-pointer">{t("devices.share.change")}</button>
+              <button type="button" data-share-change="" onClick={() => setPicking(true)} className="settings-quiet max-w-full whitespace-normal text-[13px] max-sm:min-h-11 max-sm:min-w-11 shrink-0 cursor-pointer">{t("devices.share.change")}</button>
             </span>
             : <div role="radiogroup" aria-label={t("devices.share.address")} className="flex flex-col gap-1">
               {options.length === 0 && <p data-share-none="" className={BODY}>{t("devices.share.none")} {t("devices.share.noneDo")}</p>}
@@ -258,7 +258,7 @@ export function ShareComputerPanel({ network, advanced, onBack, onShareTailnet, 
                 </label>;
               })}
               {picked === CUSTOM && customUsable && <div className="flex flex-col gap-1 ps-8">
-                <input id={customId} value={custom} onChange={(event) => { reset(); setCustom(event.target.value); }} aria-label={t("devices.share.kind.custom")}
+                <input dir="ltr" id={customId} value={custom} onChange={(event) => { reset(); setCustom(event.target.value); }} aria-label={t("devices.share.kind.custom")}
                   aria-invalid={Boolean(typedProblem) || undefined} placeholder="https://maus.example.com" autoCapitalize="none" autoCorrect="off" spellCheck={false}
                   className={cn(SETTINGS_INPUT, "font-normal")} />
                 {typedProblem && <span role="alert" className="text-[12px] leading-4 text-danger">{t(TYPED_PROBLEM[typedProblem])}</span>}
@@ -283,7 +283,7 @@ export function ShareComputerPanel({ network, advanced, onBack, onShareTailnet, 
         {error && <p role="alert" className="text-[13px] leading-[18px] text-danger">{error}</p>}
         {!offer || expired ? <div className="flex flex-col items-start gap-2">
           {expired && <p className={BODY}>{t("remote.serverPairing.expired")}</p>}
-          <button type="button" data-share-create="" disabled={busy || !ready} onClick={() => void create()} className="ui-button ui-button-primary inline-flex items-center gap-2">
+          <button type="button" data-share-create="" disabled={busy || !ready} onClick={() => void create()} className="ui-button ui-button-primary max-w-full whitespace-normal max-sm:min-h-11 max-sm:min-w-11 inline-flex items-center gap-2">
             {busy && <Loader2 size={14} aria-hidden="true" className="motion-safe:animate-spin" />}{t(busy ? "devices.share.creating" : "devices.share.create")}
           </button>
         </div> : <div data-share-offer="" className="flex flex-col gap-3">

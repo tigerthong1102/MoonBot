@@ -1973,6 +1973,34 @@ body {
   line-height: 20px;
   font-weight: 500;
 }
+[data-settings-look] [data-settings-page-open="devices"] .ui-button {
+  height: auto;
+  max-width: 100%;
+  padding-block: 3px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@media (width < 640px) {
+  [data-settings-look] [data-settings-page-open="devices"] .ui-button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  [data-settings-look] [data-switch][data-network-share] {
+    width: 44px;
+    height: 44px;
+    border: solid transparent;
+    border-width: 12px 6px;
+    background-clip: padding-box;
+    box-shadow: none;
+  }
+  [data-settings-look] [data-network-share][aria-checked="false"]::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: inset 0 0 0 1px var(--switch-outline);
+  }
+}
 [data-settings-block="this-week"] :has(> [data-settings-actions]) { flex-wrap: wrap; }
 [data-settings-block="this-week"] [data-settings-actions] { max-width: 100%; margin-inline: auto 0; }
 [data-settings-block="mausbot-account"] [data-settings-control],

@@ -40,25 +40,6 @@ describe("skills library migration", () => {
     } finally { rmSync(directory, { recursive: true, force: true }); }
   });
 
-  it("keeps owner lessons on their bot through boot, review and subsequent edits", () => {
-    const name = "private-packing-check";
-    const bots = [{ id: botA }, { id: botB }];
-    for (const [index, instruction] of ["Count boxes.", "Hold if any are missing."].entries()) {
-      const write = skills.stageSkillWrite(botA, {
-        ...(index ? { action: "update", targetName: name } : { action: "create", privateLesson: true }),
-        files: [{ path: "SKILL.md", content: SKILL(name, instruction) }],
-      });
-      if ("error" in write) throw new Error(write.error);
-      expect(write.privateLesson).toBe(true);
-      expect(skills.applyStagedSkillWrite(botA, write.id, { expectedSha256: write.sha256 })).toMatchObject({ enabled: true });
-      const report = migration.runSkillsLibraryBootSweep({ bots });
-      expect(report.assignments).toEqual({});
-      expect(library.readSkillLibraryIndex()[name]).toBeUndefined();
-      expect(skills.readSkillFile(botA, name)).toContain(instruction);
-      expect(skills.readSkillFile(botB, name)).toBeNull();
-    }
-  });
-
   it("keeps multi-file skills private so scripts and references remain usable", () => {
     const name = "auxiliary-files";
     skills.installSkill(botA, "private:test", [{ path: "SKILL.md", content: SKILL(name, "Run scripts/probe.js and read references/notes.md.") }]);

@@ -1,13 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { WireMessage } from "../shared/wire.ts";
 import { expandLearnTurnText, lessonSuggestion, prepareLesson } from "./skill-learn.ts";
+import { ownerLesson } from "./skill-lesson.ts";
 
 function session() {
   const history: WireMessage[] = [];
   function turn(text: string, options?: Partial<WireMessage>) {
     const message: WireMessage = { id: String(history.length), role: "user", kind: "text", text, at: 0, ...options };
     history.push(message);
-    return prepareLesson(text, message, history);
+    return ownerLesson(text, message, history);
   }
   return { history, turn };
 }
@@ -32,29 +33,28 @@ describe("owner-taught procedures", () => {
     expect(lessonSuggestion(current,[{...current,text:"/learn --cancel"},current])).toBe("");
   });
 
-  it("reconstructs reviewed owner steps from the active branch and uses the existing skill writer only on save", () => {
+  it("reconstructs reviewed owner steps from the active branch without invoking the skill writer", () => {
     const { history, turn } = session();
-    expect(turn("/learn --teach Công ty A · chốt tháng")?.publish).toBe(false);
+    expect(turn("/learn --teach Công ty A · chốt tháng")?.ready).toBe(false);
     turn("/learn --step Lấy sổ cũ");
     turn("/learn --step Đối soát từng chi nhánh");
-    expect(turn("/learn --save")?.publish).toBe(false);
+    expect(turn("/learn --save")?.ready).toBe(false);
     turn("/learn --review");
     turn("/learn --fix 1 Lấy bản xuất đã duyệt");
-    expect(turn("/learn --save")?.publish).toBe(false);
+    expect(turn("/learn --save")?.ready).toBe(false);
     const preview = turn("/learn --review")!;
     expect(preview.text).toContain("Lấy bản xuất đã duyệt");
     expect(preview.text).not.toContain("Lấy sổ cũ");
     const save = turn("/learn --save")!;
     const restored: WireMessage[] = JSON.parse(JSON.stringify(history));
-    expect(prepareLesson("/learn --save", restored.at(-1), restored)).toEqual(save);
-    expect(save.publish).toBe(true);
-    expect(save.text).toContain("skill_manage");
-    expect(save.text).not.toContain("Inventory every source");
-    expect(save.text).toContain("Save privately");
-    expect(prepareLesson("/learn --save", restored.at(-1), restored, false)).toMatchObject({ publish: false });
+    expect(ownerLesson("/learn --save", restored.at(-1), restored)).toEqual(save);
+    expect(save.ready).toBe(true);
+    expect(save.text).not.toContain("skill_manage");
+    expect(prepareLesson("/learn --save")).toMatchObject({ ready: false });
     expect(expandLearnTurnText("/learn --sav")).not.toContain("skill_manage");
-    expect(save.text).toContain('["Lấy bản xuất đã duyệt","Đối soát từng chi nhánh"]');
-    expect(turn("/learn --save")?.publish).toBe(false);
+    expect(expandLearnTurnText("/learn ordinary skill")).toContain("skill_manage");
+    expect(save).toMatchObject({ procedure: { draft: { steps: ["Lấy bản xuất đã duyệt", "Đối soát từng chi nhánh"] } } });
+    expect(turn("/learn --save")?.ready).toBe(false);
   });
   it("leaves ordinary messages alone and isolates authors, branches and lessons", () => {
     const { turn } = session();
@@ -74,18 +74,18 @@ describe("owner-taught procedures", () => {
     const preview = turn("/learn --review", { sender })!;
     expect(preview.text).toContain("Keep");
     expect(preview.text).not.toMatch(/First rule|Never include this/);
-    expect(turn("/learn --save", { sender, via:"call" })?.publish).toBe(false);
-    expect(turn("/learn --save", { sender:{ id:"different", name:"Other" } })?.publish).toBe(false);
+    expect(turn("/learn --save", { sender, via:"call" })?.ready).toBe(false);
+    expect(turn("/learn --save", { sender:{ id:"different", name:"Other" } })?.ready).toBe(false);
   });
   it("rejects partial, malformed, changed or oversized lessons", () => {
     const { turn } = session();
     turn("/learn --teach Orders");
     turn("/learn --review");
-    expect(turn("/learn --save")?.publish).toBe(false);
+    expect(turn("/learn --save")?.ready).toBe(false);
     turn("/learn --step Verify order");
     expect(turn("/learn --fix 9 Unknown")?.text).toContain("Invalid step");
     turn("/learn --review");
     turn("/learn --step " + "x".repeat(12001));
-    expect(turn("/learn --save")?.publish).toBe(false);
+    expect(turn("/learn --save")?.ready).toBe(false);
   });
 });

@@ -18,7 +18,7 @@ function notebook() {
       const result = kenLesson({ ...settings, task, tasks, current, history, allowed: id => settings.hidden !== id,
         path: id => tasks[Number(id)]!.history, save: binding => { task.kenLesson = structuredClone(binding); } }, text);
       if (reply) history.push({ role: "bot", kind: "text", id: String(history.length), at: 0, text: "OK" });
-      expect(result?.publish).not.toBe(true);
+      if (result) expect(result.text).not.toContain("skill_manage");
       return result?.text ?? "";
     };
     const teach = (name: string, step: string) => {

@@ -77,6 +77,7 @@ test("Ken delegates work, routes each assignment and audits the handoffs before 
   assert.match(audit, /baseline and assumptions/);
   assert.match(final[0].content, /material dissent with evidence or hold/);
   assert.match(final[0].content, /prior commitments/);
+  assert.match(final[0].content, /Include AI, delivery and rework costs once/);
   assert.match(final[0].content, /incremental contribution against doing nothing/);
   assert.match(final[0].content, /verified cash/);
   assert.deepEqual(JSON.parse(final.at(-1).content).handoffs.map(row => row.model),["vendor/large","vendor/basic","vendor/large"]);

@@ -11,6 +11,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -18,11 +21,14 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.openmausbot.companion.R
+import com.openmausbot.companion.core.Connection
+import com.openmausbot.companion.ui.MobileChatEntry
 import com.openmausbot.companion.ui.BotPickerHeader
 import com.openmausbot.companion.ui.LocalCompanion
 import com.openmausbot.companion.ui.MobileFormDialog
@@ -162,12 +168,25 @@ class LocalizationLayoutTest {
 
     private fun narrowScreen(tag: String) {
         val scene = OnboardingScene()
+        val showCodeFixture = mutableStateOf(false)
+        val connection = requireNotNull(Connection.parse("https://example.invalid"))
+        var requests = 0
         compose.setContent {
             CompositionLocalProvider(
                 LocalDensity provides Density(LocalDensity.current.density, 1.5f),
                 LocalCompanion provides scene.environment,
             ) {
-                Box(Modifier.size(320.dp, 520.dp)) { WelcomeScreen({}, {}) }
+                Box(Modifier.size(320.dp, 520.dp)) {
+                    if (showCodeFixture.value) {
+                        MobileChatEntry(
+                            connection,
+                            requestCode = { requests++; true },
+                            requestDevice = { error("This fixture only requests a local email code") },
+                        )
+                    } else {
+                        WelcomeScreen({}, {})
+                    }
+                }
             }
         }
         compose.waitForIdle()
@@ -235,6 +254,36 @@ class LocalizationLayoutTest {
             }
             compose.onNodeWithText(localized.getString(android.R.string.cancel)).performScrollTo().performClick()
         }
+        // Exercise the consent step without a configured service, account, or external request.
+        compose.runOnIdle { showCodeFixture.value = true }
+        fun action(id: Int) = compose.onNodeWithText(localized.getString(id)).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(localized.getString(R.string.mobile_standalone_chat)).assertIsDisplayed().performClick()
+        action(R.string.mobile_email).performTextInput("layout@example.invalid")
+        action(R.string.mobile_send_code).performClick()
+        compose.waitForIdle()
+        assertEquals(1, requests, tag)
+        listOf(
+            R.string.mobile_code_help,
+            R.string.mobile_save_history,
+            R.string.mobile_allow_drafts,
+            R.string.mobile_change_email,
+            R.string.mobile_sign_in,
+        ).forEach(::assertCompleteText)
+        for (id in listOf(R.string.mobile_save_history, R.string.mobile_allow_drafts, R.string.mobile_sign_in)) {
+            val bounds = action(id).getUnclippedBoundsInRoot()
+            assertEquals(24f, bounds.left.value, 1f, tag)
+            assertEquals(296f, bounds.right.value, 1f, tag)
+            assertTrue(bounds.bottom - bounds.top >= 48.dp, "$tag $bounds")
+        }
+        action(R.string.mobile_otp).performTextInput("12345678")
+        action(R.string.mobile_allow_drafts).assertIsOff()
+        action(R.string.mobile_sign_in).assertIsNotEnabled()
+        action(R.string.mobile_save_history).assertIsOff().performClick()
+        action(R.string.mobile_save_history).assertIsOn()
+        action(R.string.mobile_allow_drafts).assertIsOff()
+        action(R.string.mobile_sign_in).assertIsEnabled()
+        action(android.R.string.cancel).performClick()
+        assertEquals(1, requests, tag)
     }
 
     @Test @Config(qualifiers = "en-w320dp-h540dp")

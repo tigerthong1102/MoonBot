@@ -81,6 +81,23 @@ final class LocalizationLayoutTests: XCTestCase {
             XCTAssertLessThanOrEqual(send.frame.maxX, screen.maxX, tag)
             XCTAssertTrue(app.buttons["mobile-login-cancel"].isHittable, tag)
             snapshot(app, "\(tag)-email")
+            // Stay on the local entry form. Never request a real sign-in code.
+            email.tap()
+            let address = "layout@example.invalid"
+            email.typeText(address)
+            let cancel = app.buttons["mobile-login-cancel"]
+            XCTAssertEqual(email.value as? String, address, tag)
+            XCTAssertTrue(send.isEnabled, tag)
+            XCTAssertTrue(email.isHittable, tag)
+            XCTAssertTrue(cancel.isHittable, tag)
+            XCTAssertLessThanOrEqual(email.frame.maxX, screen.maxX - 12, tag)
+            let keyboard = app.keyboards.firstMatch
+            if keyboard.exists {
+                XCTAssertLessThanOrEqual(email.frame.maxY, keyboard.frame.minY + 1, tag)
+                snapshot(app, "\(tag)-keyboard")
+            }
+            cancel.tap()
+            XCTAssertTrue(entry.waitForExistence(timeout: 5), tag)
         }
     }
 

@@ -92,6 +92,23 @@ describe("Ken's deferred work", () => {
     expect(provider.submit).toHaveBeenCalledTimes(1);
     expect(JSON.stringify(db.prepare("SELECT * FROM ken_batches").all())).not.toMatch(/"one"|"two"|fixture/);
   });
+  it("keeps an uncertain charge discoverable after cutoff, including previously marked stale jobs",async t=>{
+    const {client,provider,change,db}=setup(t);
+    provider.submit.mockRejectedValueOnce(Error("lost receipt"));
+    expect(await client()("submit_batch",request)).toMatchObject({state:"unknown"});
+    change(29);
+    const stale={state:"stale",job:task.job,reconcile:true};
+    for(const saved of ["unknown","stale"]) {
+      db.prepare("UPDATE ken_batches SET state=?").run(saved);
+      expect(await client()("pending_batches",{})).toMatchObject({jobs:[stale]});
+      expect(await client()("check_batch",{job:task.job})).toMatchObject(stale);
+      expect(await client()("pending_batches",{})).toMatchObject({jobs:[stale]});
+      expect(await client({bot:"other"})("pending_batches",{})).toEqual({jobs:[]});
+      expect(await client()("submit_batch",request)).toMatchObject(stale);
+      expect(db.prepare("SELECT state FROM ken_batches").get().state).toBe(saved);
+    }
+    expect(provider.submit).toHaveBeenCalledTimes(1);
+  });
   it("never reports unpaid work for an uncertain or accepted job when access is withdrawn",async t=>{
     const {client,provider}=setup(t);
     provider.submit.mockRejectedValueOnce(Error("no confirmation"));

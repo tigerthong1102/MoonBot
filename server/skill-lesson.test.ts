@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { WireMessage } from "../shared/wire.ts";
-import { expandLearnTurnText, prepareLesson } from "./skill-learn.ts";
+import { expandLearnTurnText, lessonSuggestion, prepareLesson } from "./skill-learn.ts";
 
 function session() {
   const history: WireMessage[] = [];
@@ -12,6 +12,26 @@ function session() {
   return { history, turn };
 }
 describe("owner-taught procedures", () => {
+  it("gives Ken one chance to offer a relevant lesson without repeating earlier tips or prompting automations", () => {
+    const { history, turn } = session();
+    turn("Tôi phải sửa từng báo cáo tuần vì quy trình của bên tôi khác.");
+    const current = history[0]!;
+    const hint = lessonSuggestion(current, history);
+    expect(hint).toContain("/learn --teach");
+    expect(hint).toContain("in their language");
+    expect(hint).toContain("urgent work");
+    expect(hint).toContain("refusals");
+    expect(lessonSuggestion(undefined, history)).toBe("");
+    for (const change of [{automated:true}, {relayed:true}, {via:"api" as const}, {text:"/learn --review"}])
+      expect(lessonSuggestion({...current,...change},history)).toBe("");
+    turn("Thử `/learn --teach Xưởng Bắc · kiểm tra đơn`", {role:"bot"});
+    turn("Đừng gợi ý thêm.");
+    const restored = JSON.parse(JSON.stringify(history)) as WireMessage[];
+    expect(lessonSuggestion(restored.at(-1),restored)).toBe("");
+    expect(lessonSuggestion(current,[current])).toBe(hint);
+    expect(lessonSuggestion(current,[{...current,text:"/learn --cancel"},current])).toBe("");
+  });
+
   it("reconstructs reviewed owner steps from the active branch and uses the existing skill writer only on save", () => {
     const { history, turn } = session();
     expect(turn("/learn --teach Công ty A · chốt tháng")?.publish).toBe(false);

@@ -11,6 +11,21 @@ function personal(line: WireMessage) {
     !line.steered && (!line.sender || !!line.sender.id);
 }
 
+const suggestion = " After helping, if a recurring workflow needs the owner's know-how or repeated corrections, offer one short optional tip in their language. " +
+  "Explain that you can learn privately for next time after their review. Give one ready-to-copy `/learn --teach <specific task>` using only their stated non-sensitive task. Never infer a schedule. " +
+  "Skip one-offs, urgent work, known procedures, prior offers and refusals. The tip alone never authorizes saving.";
+
+export function lessonSuggestion(current: WireMessage | undefined, history: readonly WireMessage[]): string {
+  if (!current || !personal(current) || !current.text?.trim() || current.text.trimStart().startsWith("/")) return "";
+  for (let i = history.length - 1; i >= 0; --i) {
+    const line = history[i]!;
+    if (line.kind !== "text") continue;
+    if (line.role === "bot" && /\/learn\s+--teach\b/i.test(line.text ?? "")) return "";
+    if (personal(line) && line.sender?.id === current.sender?.id && lessonCommand.test(line.text?.trim() ?? "")) return "";
+  }
+  return suggestion;
+}
+
 export function ownerLesson(
   text: string, current?: WireMessage, history: readonly WireMessage[] = [],
 ) {

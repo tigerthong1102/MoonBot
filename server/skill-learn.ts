@@ -1,5 +1,6 @@
 import type { WireMessage } from "../shared/wire.ts";
 import { ownerLesson } from "./skill-lesson.ts";
+export { lessonSuggestion } from "./skill-lesson.ts";
 import { SAVE_RUN_AS_SKILL_LINE } from "../shared/learn-request.ts";
 
 export const LEARN_SOURCE_PREFIX = "learn:";

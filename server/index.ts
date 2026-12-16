@@ -452,7 +452,7 @@ import { createSkillsLibraryHost } from "./host/skills-library.ts"; import { sta
 import { skillExport } from "./skill-export.ts";
 import { pickBotName } from "./names.ts";
 import { botSkillTemplateSchema, newBotApproval, newBotDefaultsSchema } from "./new-bot-defaults.ts";
-import { expandLearnTurnText, learnSource, prepareLesson, privateLessonWrite } from "./skill-learn.ts";
+import { expandLearnTurnText, learnSource, lessonSuggestion, prepareLesson, privateLessonWrite } from "./skill-learn.ts";
 import { connectedAppsForSetup, expandSetupTurnText, setupModeActive, setupSystemPrompt, type SetupConnectedApps } from "./setup-mode.ts"; import { forgetSetupPresser, setupPresser, setupTurnText, takeSetupRequest } from "./setup-request.ts"; import { setupSuggestionsFor } from "./setup-suggestions.ts"; import { createSetupRequestRoutes } from "./routes/setup-request.ts";
 import { isSkillSwitchAction, type SkillRequestCardData } from "../shared/skill-request.ts"; import { createSkillSwitchHost } from "./host/skill-switch-host.ts"; import { createTeammateSkillsHost } from "./host/teammate-skills-host.ts"; import { liveTeammateSkillsMode } from "./config-switches-live.ts";
 import { createSkillBatchHost } from "./host/skill-batch-host.ts";
@@ -1934,9 +1934,7 @@ const phoneProxyPath = SPAWNED_PROXIES.phone;
 
 const researchAvailability = createResearchAvailability({ credential: () => researchCredential(cfg.treg?.key) }); researchAvailability.available(); const localVmAvailability = createLocalVmAvailability(() => containerRuntimeStatus()); // at once, sharing Local VM recovery's read: a turn's tools never change once known
 function agentsIntegration(
-  botId: string,
-  threadId: string,
-  depth: number,
+  botId: string, threadId: string, depth: number,
   skillAuthoring: boolean,
   generation: string,
   roomHandoffId?: string,
@@ -7668,7 +7666,8 @@ async function beginTurn(
       if (followed) store.patchTask(bot.id, threadId, { cwd: followed, resumeCursors: {} });
       const sessionConfig = sessionConfigFor(bot, instance.driverKind, model, effort);
       const plannedConfig = sessionConfig(bot.soul);
-      const lesson = prepareLesson(providerText, personLine && !startedOutside(threadId) && !cloudGuestOpened(threadId) && !botApiThread(threadId) ? userMessage : undefined, activeMessages, skillAuthoringEnabled(cfg) && agentsMounted);
+      const ownerLine = personLine && !startedOutside(threadId) && !cloudGuestOpened(threadId) && !botApiThread(threadId) ? userMessage : undefined;
+      const lesson = prepareLesson(providerText, ownerLine, activeMessages, skillAuthoringEnabled(cfg) && agentsMounted);
       const skillAuthoring = skillAuthoringEnabled(cfg) && agentsMounted && (!lesson || lesson.publish);
       const skillCommandText = supportsWorkspaceFiles(instance.driverKind)
         ? skillsHost.expandSkillCommand(bot, threadId, providerText, instance, personLine ? activeMessages.filter((line) => skipTranscript.has(line.id)) : [], (personLine && !userMessage.relayed && !startedOutside(threadId)) || ["schedule", "manual", "startup"].includes(opts?.automationSource ?? ""), cloudGuestOpened(threadId) || botApiThread(threadId), { generation: dispatchClaimId, message: userMessage.id })
@@ -8108,7 +8107,8 @@ async function beginTurn(
       const routinePrompt = integrations.agents ? TRIGGER_PROMPT : "";
       const profilePrompt = integrations.agents ? PROFILE_PROMPT : "";
       const recallPrompt = integrations.agents && bot.memoryEnabled !== false ? SESSION_SEARCH_SYSTEM_PROMPT : "";
-      const learnPrompt = skillAuthoring ? profilePrompt ? LEARN_RULES_PROMPT : LEARN_PROMPT : "";
+      const learnPrompt = skillAuthoring ? (profilePrompt ? LEARN_RULES_PROMPT : LEARN_PROMPT) +
+        (isDefaultCeo(bot) && !lesson ? lessonSuggestion(ownerLine, activeMessages) : "") : "";
       // Wait for the snapshot right before dispatch: the engine must not edit the project until it settles.
       if (checkpointCwd) { setup.lap("sync");
         const before = await checkpoints.snapshot(bot.id, checkpointCwd, `turn ${threadId.slice(0, 8)}`, undefined, { pin: dispatchClaimId }); setup.lap("checkpoint");

@@ -33,8 +33,7 @@ struct PlanTeamView: View {
     private var typedBrief: String {
         guard model.isEmpty, !business.isEmpty else { return brief }
         let label = businessName(business, custom, locale)
-        guard !brief.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, !label.isEmpty,
-              label.utf16.count <= 100, label.rangeOfCharacter(from: CharacterSet.controlCharacters.union(.newlines)) == nil
+        guard !brief.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, CompanySetup.validField(label, limit: 100)
         else { return "" }
         return String(localized: "Business type", locale: locale) + " · " + label + "\n" + brief
     }

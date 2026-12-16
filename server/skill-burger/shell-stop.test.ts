@@ -57,6 +57,47 @@ it.each(["abort", "overflow", "incomplete"])("waits for tree cleanup after shell
   }
 });
 
+it.each([true, false])("waits for local tree cleanup on a workflow timeout (confirmed: %s)", async confirmed => {
+  const child = Object.assign(new EventEmitter(), {
+    stdin: new PassThrough(), stdout: new PassThrough(), stderr: new PassThrough(),
+  });
+  let finish!: (stopped: boolean) => void;
+  const cleanup = new Promise<boolean>(resolve => { finish = resolve; });
+  const spawn = vi.spyOn(procs, "spawnCli").mockReturnValue(child as unknown as ReturnType<typeof procs.spawnCli>);
+  const kill = vi.spyOn(procs, "killCliTree").mockReturnValue(cleanup);
+  vi.useFakeTimers();
+  try {
+    const exec = createExecutors({ botId: "shell-reporter", cwd: tmpdir(), internal: async () => ({ ok: false, body: {} }) });
+    const workflow = workflowSchema.parse({ version: 1, summary: "Timeout", args: {}, steps: [
+      { id: "shell", kind: "shell", label: "Run job", run: "fixture", timeoutMs: 1_000 },
+    ] });
+    const running = startRun({ name: "timeout", botId: "shell-reporter", threadId: "t", sha256: "fixture", workflow }, {
+      exec, events: { started: () => {}, ended: () => {} }, save: () => {},
+    });
+    const ended = vi.fn();
+    void running.then(ended);
+    await vi.advanceTimersByTimeAsync(1_001);
+    expect(kill).toHaveBeenCalledOnce();
+    child.emit("close", 0);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(ended).not.toHaveBeenCalled();
+    finish(confirmed);
+    const result = await running;
+    expect(result.ok).toBe(false);
+    if (confirmed) expect(result.error?.type).toBe("timeout");
+    else {
+      expect(result.error?.message).toContain("could not confirm");
+      expect(result.error?.message).not.toContain("The step was stopped");
+      expect(result.error?.resumeToken).toBeUndefined();
+    }
+  } finally {
+    finish(false);
+    vi.useRealTimers();
+    spawn.mockRestore();
+    kill.mockRestore();
+  }
+});
+
 it.runIf(process.platform === "linux").each(["abort", "overflow", "timeout"])("stops a shell command's child processes on %s", async (reason) => {
   const cwd = mkdtempSync(join(tmpdir(), "burger-shell-stop-"));
   const controller = new AbortController();

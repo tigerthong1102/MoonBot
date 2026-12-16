@@ -70,7 +70,7 @@ it.each([
 it("ships complete sign-in, onboarding, permissions, paired-device, Cloud plan, chat and Inbox catalogs in every enabled language", () => {
   const readPack = id => JSON.parse(readFileSync(new URL("../../src/locales/" + id + ".json", import.meta.url), "utf8"));
   const english = readPack("en");
-  const keys = Object.keys(english).filter(key => /^(common|accounts|permissions|approvalMode|onboarding|signIn|cloudAdd|cloudBuy|cloudAccount|cloudTrial|cloudCancel|cloudCredit|cloudIntro|cloudOffer|cloudPopup|cloudHowTo|pro|whatsNew|cloudNotice|cloudPhone|cloudPower|cloudWork|cloudSignIn|cloudIntent|cloudSetup|cloudWelcome|cloudHome|usageMeter|devicesPage|devices\.share|remote\.serverPairing|pairing|phone\.code|mobileChat|personalInbox|remote\.devices|native\.accountChat|native\.lendTray|native\.screen|native\.dialog\.share)\./.test(key));
+  const keys = Object.keys(english).filter(key => /^(common|accounts|permissions|approvalMode|onboarding|signIn|cloudAdd|cloudBuy|cloudAccount|cloudTrial|cloudCancel|cloudCredit|cloudIntro|cloudOffer|cloudPopup|cloudHowTo|pro|whatsNew|cloudNotice|cloudPhone|cloudPower|cloudWork|cloudSignIn|cloudIntent|cloudSetup|cloudWelcome|cloudHome|usageMeter|devicesPage|devices\.share|connect|devices\.computers|remote\.serverPairing|pairing|phone\.code|mobileChat|personalInbox|remote\.devices|native\.accountChat|native\.lendTray|native\.screen|native\.dialog\.share)\./.test(key));
   keys.push(...Object.keys(english).filter(key => /^(engines\.trialCredit|teamMove\.blocked)/.test(key)),
     "computer.windows.start", "computer.windows.blocked", "settings.plan.cloudReadyLine", "mcp.turnOn");
   keys.push("native.menu.addCloud", "native.switcher.addCloudSub", "native.cloud.ready.body", "files.title",
@@ -80,12 +80,14 @@ it("ships complete sign-in, onboarding, permissions, paired-device, Cloud plan, 
     "devicesPage.addFlow.serverLede", "devicesPage.addFlow.cloudLede", "devicesPage.addFlow.backToChoose",
     "devicesPage.addFlow.backToList", "devicesPage.addFlow.seePlans", "devicesPage.addFlow.cloudLine",
     "devicesPage.addFlow.cloudLeaves", "rail.localRemoveFailed", "update.banner.finishInTerminal");
-  keys.push("settings.search", "chat.find.noResults", ...Object.keys(english).filter(key =>
+  keys.push("rail.connect", "rail.connectTitle", "native.menu.connectOther", "native.dialog.connectFailed.detailOther", "settings.search", "chat.find.noResults", ...Object.keys(english).filter(key =>
     key.startsWith("settings.language.") || key.startsWith("settings.simple.language.")));
   const aliases = Object.values(sharedKeys);
   expect(aliases).toContain("native.accountChat.deviceLogin");
   for (const row of registry.filter(item => item.shipping)) {
     const current = readPack(row.id);
+    expect(current["native.menu.connectOther"], row.id).toBe(current["connect.otherTitle"] + "…");
+    expect(current["native.dialog.connectFailed.detailOther"], row.id).toContain(current["connect.otherTitle"]);
     const missing = [...keys, ...aliases].filter(key => !current[key]?.trim());
     expect(missing, row.id).toEqual([]);
     for (const [message, control] of [

@@ -1,8 +1,12 @@
 """Local regression tests. No subprocess may reach a model in CI."""
+import json
 import os
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
+from swift_audit import extracted, TARGETS
 from progress import independent_mobile
 from audit import MODEL, evidence, source_delta
 from resources import digest, findings, unique, sensitive, foreign_scripts
@@ -74,6 +78,28 @@ class OfflineTests(unittest.TestCase):
             changed = {**sample, surface: {"key": "c"}}
             self.assertEqual(independent_mobile(proof, "en", changed, sample, "p"), "changed")
             self.assertEqual(independent_mobile(proof, "en", sample, changed, "p"), "changed")
+
+    def test_swift_extraction_is_scoped_to_the_target_and_table(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            shared = root / "Shared"
+            shared.mkdir()
+            swift = shared / "Fixture.swift"
+            swift.touch()
+            (shared / "Named.xcstrings").write_text(json.dumps({"strings": {"item": {}}}))
+            fixture = dict(source=str(swift), tables={"Named": [{"key": "item"}], "Localizable": [{"key": "item"}]})
+            with self.assertRaises(ValueError):
+                extracted(root, root)
+            for target in TARGETS:
+                directory = root / (target + ".build") / "Objects-normal" / "arm64"
+                directory.mkdir(parents=True)
+                (directory / "Fixture.stringsdata").write_text(json.dumps(fixture))
+            report = extracted(root, root)
+            self.assertEqual(report["StartupBot"]["missing"], [
+                dict(table="Localizable", key="item", references=["Shared/Fixture.swift:0"], alsoIn=["Named"])
+            ])
+            self.assertEqual(len(report["StartupBotShareExtension"]["missing"]), 2)
+            self.assertEqual(len(report["StartupBotWidgets"]["missing"]), 1)
 
     def test_ci_cannot_run_inference(self):
         with patch.dict(os.environ, CI="true"), patch("work.subprocess.run") as command:

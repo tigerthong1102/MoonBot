@@ -63,7 +63,7 @@ final class Session: ObservableObject {
     @Published private(set) var notificationChat: Chat?
 
     @Published private(set) var clientRevision = UUID()
-    @Published private var aiPermission: UUID?
+    @Published private(set) var aiPermission: UUID?
     var allowsAI: Bool { aiPermission == clientRevision && client != nil }
 
     func allowAI(_ allowed: Bool, for revision: UUID) {
@@ -75,6 +75,7 @@ final class Session: ObservableObject {
         didSet {
             mobileSendIDs = .init()
             clientRevision = UUID()
+            aiPermission = nil
         }
     }
     private func rejectCurrentSession(_ revision: UUID) {
@@ -1333,6 +1334,15 @@ final class Session: ObservableObject {
         try? FileManager.default.removeItem(at: root)
     }
 
+    // An answer carries user content. Tool decisions carry only allow/deny,
+    // and must remain available even after sharing has been revoked.
+    private func canRespond(_ behavior: String) -> Bool {
+        if behavior == "allow" || behavior == "deny" { return true }
+        if behavior == "answer" && allowsAI { return true }
+        actionError = AppLanguage.message("Open chat to answer")
+        return false
+    }
+
     func answer(chat: Chat, card: OptionCard, choice: String, rememberingPermission: Bool = false) async {
         let generation = runtimeGeneration
         guard let requestId = card.requestId else { return }
@@ -1345,6 +1355,7 @@ final class Session: ObservableObject {
                 try await client.alwaysAllow(botId: bot.id, key: key, threadId: chat.threadId)
                 try self.requireCurrent(client, generation: generation)
             }
+            guard self.canRespond(behavior) else { return }
             try await client.respond(
                 threadId: chat.threadId,
                 requestId: requestId,
@@ -1517,6 +1528,7 @@ final class Session: ObservableObject {
             // Permission cards answer allow/deny; a question answers with
             // the chosen text. The harness tells them apart by `behavior`.
             let behavior = OptionCard.responseBehavior(for: choice, isPermission: isPermission)
+            guard self.canRespond(behavior) else { return }
             if behavior != "answer" {
                 try await $0.respond(
                     threadId: threadId,
@@ -1530,8 +1542,9 @@ final class Session: ObservableObject {
         }
     }
 
-    func answerQuestions(chat: Chat, card: OptionCard, form: QuestionAnswerForm) async -> Bool {
-        guard let client, card.isPending, !card.isPermission, let request = card.questionRequest,
+    func answerQuestions(chat: Chat, card: OptionCard, form: QuestionAnswerForm, expectedRevision: UUID? = nil) async -> Bool {
+        guard expectedRevision == nil || expectedRevision == clientRevision, allowsAI,
+              let client, card.isPending, !card.isPermission, let request = card.questionRequest,
               let requestID = card.requestId, let answer = form.answer(in: request) else { return false }
         let generation = runtimeGeneration
         do {

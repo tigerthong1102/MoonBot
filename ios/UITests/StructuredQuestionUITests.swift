@@ -19,6 +19,7 @@ final class StructuredQuestionUITests: XCTestCase {
         let submit = app.buttons["question-submit"]
         XCTAssertTrue(submit.waitForExistence(timeout: 5))
         XCTAssertFalse(submit.isEnabled)
+        XCTAssertEqual(submit.label, "Allow and send")
         let basic = app.buttons["Basic"].firstMatch
         let pro = app.buttons["Pro"].firstMatch
         if !basic.isHittable { app.swipeDown() }

@@ -92,7 +92,7 @@ private struct UpdateRow: View {
                         .multilineTextAlignment(.leading)
 
                     if update.kind == .needsYou, let card = update.card, card.isPending {
-                        if card.transferSource != nil {
+                        if card.transferSource != nil || card.questionRequest != nil || (!card.isPermission && !session.allowsAI) {
                             Label("Open chat to review", systemImage: "doc.text.magnifyingglass")
                         } else if card.skillRequest != nil {
                             Label("Open the chat to review SKILL.md", systemImage: "doc.text.magnifyingglass")

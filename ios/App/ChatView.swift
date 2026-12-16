@@ -2491,6 +2491,16 @@ struct CardView: View {
                 if card.isPending {
                     if let request = card.questionRequest {
                         StructuredQuestionCardView(chat: chat, card: card, request: request)
+                    } else if !card.isPermission && !session.allowsAI {
+                        let revision = session.clientRevision
+                        Text("disclosure", tableName: "ProductPrivacy")
+                            .font(.footnote).foregroundStyle(.secondary)
+                        Button {
+                            session.allowAI(true, for: revision)
+                        } label: {
+                            Text("sharing", tableName: "ProductPrivacy")
+                        }
+                        .buttonStyle(.bordered)
                     } else if card.transferSource != nil {
                         TransferOptions(options: card.options, tint: tint) { option in
                             guard !answering else { return }

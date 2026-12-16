@@ -15,9 +15,11 @@ final class LiveActivityCoordinator {
         AnswerApprovalIntent.handler = { [weak self, weak session] connectionID, threadId, requestId, choice, isPermission in
             await self?.answer(session: session, connectionID: connectionID, threadId: threadId, requestId: requestId, choice: choice, isPermission: isPermission)
         }
-        cancellable = session.$state.combineLatest(session.$connection)
+        cancellable = session.$state.combineLatest(session.$connection, session.$aiPermission)
             .debounce(for: .milliseconds(400), scheduler: DispatchQueue.main)
-            .sink { [weak self] value in self?.sync(value.0, connectionID: value.1?.id) }
+            .sink { [weak self, weak session] value in
+                self?.sync(value.0, connectionID: value.1?.id, allowsAI: session?.allowsAI == true)
+            }
     }
 
     private func answer(session: Session?, connectionID: String?, threadId: String, requestId: String, choice: String, isPermission: Bool) async {
@@ -31,7 +33,7 @@ final class LiveActivityCoordinator {
         await session?.answer(threadId: threadId, requestId: requestId, choice: choice, isPermission: isPermission, originConnectionID: connectionID)
     }
 
-    private func sync(_ state: CompanionState, connectionID: String?) {
+    private func sync(_ state: CompanionState, connectionID: String?, allowsAI: Bool) {
         if activeConnectionID != connectionID {
             lastSent.removeAll()
             since.removeAll()
@@ -54,7 +56,7 @@ final class LiveActivityCoordinator {
                 line: update.line.isEmpty ? (update.card?.title ?? "") : update.line,
                 threadId: update.chat.threadId,
                 connectionID: connectionID,
-                card: update.card?.questionRequest == nil ? update.card : nil,
+                card: update.card?.questionRequest == nil && (allowsAI || update.card?.isPermission == true) ? update.card : nil,
                 since: since[bot.id]?.at ?? Date()
             )
             if lastSent[bot.id] == content { continue }

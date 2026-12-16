@@ -416,6 +416,62 @@ final class SessionRequestTests: XCTestCase {
     }
 
     @MainActor
+    func testRevokedSharingBlocksAllQuestionAnswersButAllowsRefusal() async throws {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [DeferredResponseProtocol.self]
+        let transport = URLSession(configuration: config)
+        defer { transport.invalidateAndCancel(); DeferredResponseProtocol.started = nil }
+        let connection = Connection(id: "fixture", name: "Fixture", host: "127.0.0.1", port: 19991)
+        let client = CompanionClient(connection: connection, token: "fixture-only", session: transport)
+        let session = Session(fixtureClient: client)
+        let chat = Chat.bot(try bot())
+        let revision = session.clientRevision
+        let card = try JSONDecoder().decode(OptionCard.self, from: Data("""
+        {"title":"Notes","subtitle":"","options":[],"requestId":"ask","requestType":"question","questionRequest":{"version":1,"questions":[{"question":"Notes?","options":[]}]}}
+        """.utf8))
+        let option = try JSONDecoder().decode(OptionCard.self, from: Data("""
+        {"title":"Choice","subtitle":"","options":["Yes","No"],"requestId":"choice","requestType":"question"}
+        """.utf8))
+        let permission = try JSONDecoder().decode(OptionCard.self, from: Data("""
+        {"title":"Approve?","subtitle":"","options":["Allow","Deny"],"requestId":"tool","requestType":"permission"}
+        """.utf8))
+        var form = QuestionAnswerForm()
+        let request = try XCTUnwrap(card.questionRequest)
+        form.setCustom("private answer", at: 0, in: request)
+        XCTAssertNotNil(form.answer(in: request))
+        DeferredResponseProtocol.resetRequests()
+        DeferredResponseProtocol.started = { try? DeferredResponseProtocol.finish(status: 200, body: "{}") }
+        session.allowAI(true, for: revision)
+        session.allowAI(false, for: revision)
+        for _ in 0..<2 {
+            let sent = await session.answerQuestions(chat: chat, card: card, form: form)
+            XCTAssertFalse(sent)
+            await session.answer(chat: chat, card: option, choice: "Yes")
+            await session.answer(threadId: chat.threadId, requestId: "choice", choice: "Yes", isPermission: false, originConnectionID: "fixture")
+            XCTAssertTrue(DeferredResponseProtocol.requests().isEmpty)
+            session.replaceFixtureClient(client)
+        }
+        await session.answer(chat: chat, card: permission, choice: "Deny")
+        await session.answer(threadId: chat.threadId, requestId: "tool2", choice: "Cancel", isPermission: true, originConnectionID: "fixture")
+        XCTAssertFalse(session.allowsAI)
+        let refusals = DeferredResponseProtocol.requests()
+        XCTAssertEqual(refusals.count, 2)
+        for refusal in refusals {
+            let data = try XCTUnwrap(DeferredResponseProtocol.readBody(from: refusal))
+            let payload = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+            XCTAssertEqual(payload["behavior"] as? String, "deny")
+            XCTAssertNil(payload["message"])
+        }
+        session.allowAI(true, for: session.clientRevision)
+        let stale = await session.answerQuestions(chat: chat, card: card, form: form, expectedRevision: revision)
+        XCTAssertFalse(stale)
+        XCTAssertEqual(DeferredResponseProtocol.requests().count, 2)
+        await session.answer(chat: chat, card: option, choice: "Yes")
+        await session.answer(threadId: chat.threadId, requestId: "next", choice: "Yes", isPermission: false, originConnectionID: "fixture")
+        XCTAssertEqual(DeferredResponseProtocol.requests().count, 4)
+    }
+
+    @MainActor
     func testStructuredAnswersRequireAcknowledgmentFromTheCurrentComputer() async throws {
         let card = try JSONDecoder().decode(OptionCard.self, from: Data("""
         {"title":"Questions","subtitle":"","options":[],"requestId":"ask","tool":"AskUserQuestion","requestType":"question","questionRequest":{"version":1,"questions":[{"question":"Notes?","options":[]}]}}

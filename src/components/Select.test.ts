@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { dropdownPosition } from "./Select";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { Select, dropdownPosition } from "./Select";
 
 const viewport = { width: 1000, height: 800 };
 const anchor = (left: number, top: number, width = 200, height = 32) => ({ left, top, right: left + width, bottom: top + height });
@@ -17,4 +19,10 @@ describe("dropdownPosition", () => {
     const tight = dropdownPosition(anchor(100, 380, 200, 32), { width: 240, height: 600 }, { width: 1000, height: 800 });
     expect(tight.maxHeight).toBe(320);
   });
+});
+
+it("renders one focusable native picker in a static form without React event handlers", () => {
+  const html = renderToStaticMarkup(createElement(Select, { size: "sm", native: true }));
+  expect(html).toContain('<select data-look="select"');
+  expect(html).not.toMatch(/<button|tabindex="-1"|aria-hidden="true"[^>]*data-select-native/);
 });

@@ -33,7 +33,9 @@ export class InboxSignals extends DurableObject<InboxEnv> {
 
 export async function notifyRoom(env: InboxEnv, room: string, includePending = false) {
   if (!env.SIGNALS) return;
-  const { results } = await env.DB.prepare("SELECT person FROM inbox_members WHERE room=? AND (state='active' OR ?=1)")
+  const { results } = await env.DB.prepare(`SELECT person FROM inbox_members WHERE room=? AND (state='active' OR (?=1 AND NOT EXISTS (
+    SELECT 1 FROM inbox_rooms r WHERE r.id=inbox_members.room AND r.contact_peer=inbox_members.person AND r.intro_nonce IS NULL AND r.contact_requested=0)) OR
+    EXISTS (SELECT 1 FROM inbox_rooms r WHERE r.id=inbox_members.room AND r.contact_peer=inbox_members.person AND r.intro_nonce IS NOT NULL))`)
     .bind(room,Number(includePending)).all<{person: string}>();
   await Promise.all(results.map(({ person }) => env.SIGNALS!.getByName(person).notify()));
 }

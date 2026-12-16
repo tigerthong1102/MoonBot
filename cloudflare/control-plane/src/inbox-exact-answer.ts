@@ -1,3 +1,4 @@
+import { contactTitle } from "./inbox-contact";
 import { z } from "zod";
 import { exactGrantMessage, exactPostMessage } from "../../../electron/twin-exact-message.mjs";
 import { redactSecretsInText } from "../../../shared/redact";
@@ -77,7 +78,7 @@ export async function inboxExactAnswer(
     const rooms = await db
       .prepare(
         `SELECT r.id,r.kind,
-      CASE WHEN r.kind='direct' THEN (SELECT u.email FROM inbox_members peer JOIN "user" u ON u.id=peer.person WHERE peer.room=r.id AND peer.person!=m.person AND peer.state='active' LIMIT 1) ELSE r.title END AS title,
+      CASE WHEN r.kind='direct' THEN (${contactTitle}) ELSE r.title END AS title,
       (r.id||'.'||seat.stamp) AS ref
       FROM inbox_members m JOIN inbox_rooms r ON r.id=m.room JOIN inbox_exact_seats seat ON seat.room=m.room AND seat.person=m.person
       WHERE m.person=? AND m.state='active' ORDER BY r.created,r.id`,

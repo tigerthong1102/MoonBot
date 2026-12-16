@@ -1,4 +1,6 @@
+import { inboxStatus } from "./inbox-status.js";
 import { inboxAuthorLabel } from "./inbox-identities.js";
+import { renderRequest, confirmReport, dismissSafety, requestDownload } from "./inbox-safety.js";
 import { generatedComposerNotice, invokesGroupTwin, prepareInboxPost } from "./twin-generated-notice.js";
 import { installExactReview } from "./twin-exact.js";
 import { installTwinPairing } from "./twin-pairing.js";
@@ -39,12 +41,8 @@ const node = (tag, text) => {
 };
 const entry = new URLSearchParams(location.hash.slice(1));
 let joinToken = entry.get("join"), invitedRoom = entry.get("room"), moderators = new Set();
-let statusTimer;
-const status = (text, persistent = false) => {
-  clearTimeout(statusTimer);
-  el("status").textContent = text;
-  if (text && !persistent) statusTimer = setTimeout(() => { el("status").textContent = ""; }, 4500);
-};
+const notices = inboxStatus(el("status"));
+const status = notices.show;
 let pickedLanguage = false;
 let me,
   rooms = [],
@@ -88,16 +86,20 @@ function fail(error) {
     dictation_unavailable: t("composer.dictation.unavailable"),
     dictation_failed: t("composer.dictation.failed"),
     upload_unavailable: t("personalInbox.uploadUnavailable"),
+    intro_restricted: t("personalInbox.introLimit"),
+    attachment_blocked: t("personalInbox.fileBlocked"),
     invalid_filename: t("personalInbox.invalidName"),
     empty_file: t("personalInbox.emptyFile"),
     skill_file_text: t("personalInbox.skillEncoding"),
     skill_file_length: t("personalInbox.skillLength"),
     request_too_large: me ? t("personalInbox.maxSize", { size: fileSize(me.maxFileBytes) }) : t("personalInbox.tooLarge"),
+    outreach_paused: t("personalInbox.outreachPaused"),
     rate_limited: t("personalInbox.rateLimit"),
     twin_handle_unavailable: t("personalInbox.groupTwinHandleUnavailable"),
     room_limit_or_conflict:
       t("personalInbox.roomLimit"),
     unavailable: t("personalInbox.unavailable"),
+    contact_unavailable: t("personalInbox.contactMissing"),
     auth_failed: t("personalInbox.invalidCode"),
     contains_secret: t("personalInbox.secret"),
     unauthorized: t("personalInbox.signInRequired"),
@@ -105,11 +107,11 @@ function fail(error) {
   };
   status(errors[error.message] || t("personalInbox.retry"), true);
 }
-async function api(path, data) {
+async function api(path, data, signal) {
   const res = await fetch(
     "/api/" + path,
     data === undefined
-      ? {}
+      ? { signal }
       : {
           method: "POST",
           headers: { "Content-Type": "application/json", "x-inbox-language": language, "x-inbox-language-source": pickedLanguage || !el("desktop-back").hidden ? "app" : "default", ...(joinToken && path.startsWith("auth/") ? {"x-inbox-invite":joinToken} : {}) },
@@ -156,6 +158,7 @@ function clearRoom() {
   clearTimeout(questionTimer);
   generatedNotice.reset();
   twinInvite.reset();
+  dismissSafety();
   el("close-conversation").close("cancel");
   lastDetailAt = 0;
   revision++;
@@ -311,6 +314,7 @@ async function start(profile) {
   pickedLanguage = false;
   el("account").textContent = me.email;
   renderTwinUsername();
+  if (me.attachmentExtensions) el("files").accept = me.attachmentExtensions.map(ext => "." + ext).join(",");
   el("attach").title = t("personalInbox.attachLimit", { size: fileSize(me.maxFileBytes) });
   el("signin").hidden = true;
   if (accountOnly) {
@@ -383,7 +387,7 @@ function icon(name) {
   return svg;
 }
 function avatarContent(room) {
-  return room.kind === "group" ? icon("group") : roomName(room).trim().slice(0, 1).toLocaleUpperCase(language);
+  return room.kind === "group" ? icon("group") : roomName(room).trim().replace(/^@/,"").slice(0, 1).toLocaleUpperCase(language);
 }
 function renderRooms() {
   const list = el("rooms");
@@ -429,8 +433,9 @@ async function refreshRoom(poll) {
     if (poll && !readingOlder && lastDetailAt && performance.now() - lastDetailAt < 5000)
       { params.set("latest", String(posts.at(-1)?.seq ?? 0)); params.set("revision",String(rooms.find(r=>r.id===current)?.revision)); }
   }
-  const result = await api("rooms" + (params.size ? "?" + params : ""));
+  const result = await api("rooms" + (params.size ? "?" + params : ""), undefined, AbortSignal.timeout?.(15000));
   if (version !== revision || !me) return;
+  notices.restored();
   const previousRoom = rooms.find((room) => room.id === current);
   rooms = result.rooms;
   renderRooms();
@@ -465,17 +470,26 @@ async function refreshRoom(poll) {
       status(message);
       await refresh();
     });
+  const report = () => button(t("personalInbox.reportSpam"), async () => {
+    const actor = me?.id;
+    if (!(await confirmReport()) || me?.id !== actor || current !== r.id) return;
+    await api("rooms/" + r.id + "/report", {});
+    if (me?.id !== actor) return;
+    status(t("personalInbox.blocked"));
+    await refresh();
+  });
   if (r.state === "pending") {
     el("conversation").hidden = true;
-    const invitation = JSON.stringify([r.id, r.inviter, language]);
+    const invitation = JSON.stringify([r.id, r.inviter, language, r.requestBanner, !!r.firstText]);
     if (actions.dataset.view === invitation) return;
     actions.dataset.view = invitation;
-    actions.replaceChildren(
-      node("p", t("personalInbox.inviteFrom", { email: r.inviter })),
-      act(t("personalInbox.join"), "accept", t("personalInbox.joined")),
-      act(t("personalInbox.decline"), "leave", t("personalInbox.declined")),
-      act(t("personalInbox.blockInviter"), "block", t("personalInbox.inviterBlocked")),
-    );
+    renderRequest(actions, r, {node, button, icon, act, report, hide: async () => {
+      const owner = me;
+      await api("rooms/" + r.id + "/hide-banner", {});
+      if (me !== owner || current !== r.id) return;
+      await refresh();
+      if (me === owner && current === r.id) actions.querySelector("summary")?.focus();
+    }});
     return;
   }
   let detail;
@@ -497,7 +511,7 @@ async function refreshRoom(poll) {
   const manager = group && (r.isOwner || r.admin);
   const limited = group && (r.muted || (r.announcements && !manager));
   const canInviteBot = group && !limited;
-  const peer = !group && detail.members.length === 2 && detail.members.find(member => member.email !== me.email);
+  const peer = !group && detail.members.length === 2 && detail.members.find(member => member.email !== me.email && !member.email.startsWith("@"));
   el("invite").hidden = !manager;
   el("invite-person").hidden = !manager;
   el("invite-bot").hidden = !canInviteBot;
@@ -532,6 +546,7 @@ async function refreshRoom(poll) {
         twin.open = !!twinPanelOpen;
       }
     } else el("members").replaceChildren(...detail.members.map(m => node("li", m.email)));
+    if (r.kind === "direct" && detail.members.length === 2) el("manage").append(report());
     if (r.isOwner && r.kind === "direct" && detail.members.length === 2)
     el("manage").append(act(t("personalInbox.blockPerson"), "block", t("personalInbox.blocked")));
     if (r.isOwner)
@@ -551,7 +566,10 @@ async function refreshRoom(poll) {
     );
   }
   const waiting = r.kind === "direct" && detail.members.length !== 2;
-  el("compose").hidden = !!(waiting || limited);
+  const first = waiting && r.introduction === "open";
+  el("compose").classList.toggle("first-message", first);
+  el("draft").maxLength = first ? 500 : 8000;
+  el("compose").hidden = !!((waiting && !first) || limited);
   if (waiting || limited) voice.discard();
   updateComposer();
   el("post-limited").hidden = !limited;
@@ -595,7 +613,9 @@ async function refreshRoom(poll) {
     }
   }
   if (readingOlder && (questionClosed || el("posts").lang !== language)) renderPosts();
-  if (waiting) el("posts").replaceChildren(node("li", t("personalInbox.waitingDirect")));
+  if (waiting && r.introduction !== "sent")
+    el("posts").replaceChildren(node("li", t(first ? "personalInbox.firstMessage" : "personalInbox.waitingDirect")));
+  if (waiting && r.introduction === "sent") el("room-meta").textContent = t("personalInbox.pending");
 }
 async function select(id) {
   if (current !== id || viewingSaved) clearRoom();
@@ -613,10 +633,31 @@ function createLabels() {
   const form = el("create-room"),
     group = form.elements.kind.value === "group";
   el("group-recipients").hidden = !group;
-  form.querySelector("button").textContent = group ? t("personalInbox.createGroup") : t("personalInbox.openChat");
-  el("target-label").textContent = group ? t("personalInbox.groupName") : t("personalInbox.recipientEmail");
-  form.elements.target.inputMode = group ? "text" : "email";
+  form.querySelector('[type="submit"]').textContent = group ? t("personalInbox.createGroup") : t("personalInbox.openChat");
+  el("target-label").textContent = group ? t("personalInbox.groupName") : t("personalInbox.contactTarget");
+  form.elements.target.inputMode = "text";
+  showMailOption(form);
   form.elements.target.maxLength = group ? 80 : 254;
+}
+function showMailOption(form) {
+  const field = form.elements.mail;
+  const contact = form.elements.kind?.value === "group" ? form.elements.invitees : form.elements.target ?? form.elements.email;
+  const available = /[^@\s]+@[^@\s]+\.[^@\s]+/.test(contact.value);
+  field.closest("label").hidden = !available;
+  if (!available) field.checked = false;
+  form.querySelector(".mail-options").hidden = !field.checked;
+}
+for (const form of [el("create-room"), el("invite")]) {
+  form.addEventListener("input", event => {
+    if (form.id === "create-room") pendingCreate = null;
+    if (["email", "target", "invitees", "kind"].includes(event.target.name)) {
+      form.elements.mail.checked = false;
+      if (el("status").textContent === t("personalInbox.contactMissing")) status("");
+    }
+    showMailOption(form);
+  });
+  form.addEventListener("reset", () => queueMicrotask(() => showMailOption(form)));
+  showMailOption(form);
 }
 const inviteEmail = value => value.trim().replace(/^@/, "").toLowerCase();
 function emailList(value) {
@@ -732,26 +773,43 @@ el("create-group-from-direct").onclick = () => {
     form.elements.kind.value = "group";
   }
   form.elements.invitees.value = emailList(peer + " " + form.elements.invitees.value).join(", ");
-  createLabels();
+  resetMailChoice();
   showRoomList();
   el("new-room").open = true;
   form.elements.target.focus();
 };
-el("create-room").elements.kind.onchange = createLabels;
+function resetMailChoice() {
+  const form = el("create-room");
+  form.elements.mail.checked = false;
+  pendingCreate = null;
+  createLabels();
+}
+el("new-room").addEventListener("toggle", () => {
+  if (!el("new-room").open) resetMailChoice();
+});
+el("create-room").elements.kind.onchange = resetMailChoice;
 el("create-room").onsubmit = run(async () => {
   const form = el("create-room"),
     kind = form.elements.kind.value,
     target = form.elements.target.value.trim();
-  const guest = { locale: form.elements.locale.value, note: form.elements.note.value.trim() };
+  const submit = form.querySelector('[type="submit"]'), owner = me;
+  if (submit.disabled) return;
+  const guest = form.elements.mail.checked ? { locale: form.elements.locale.value, note: form.elements.note.value.trim() } : undefined;
   const invitees = emailList(form.elements.invitees.value);
   const key = JSON.stringify([kind, target, guest, invitees]);
   if (pendingCreate?.key !== key) pendingCreate = { key, id: crypto.randomUUID() };
-  const { id } = await api("rooms", {
-    kind,
-    id: pendingCreate.id,
-    guest,
-    ...(kind === "group" ? { title: target, invitees } : { email: target.replace(/^@/, ""), instant: true }),
-  });
+  const address = target.replace(/^@(?=[^@]+@)/, "");
+  const input = kind === "group" ? { kind, title: target, invitees, guest, accountsOnly: !guest }
+    : guest ? { kind, email: address, guest, instant: true } : { kind: "contact", target: address };
+  submit.disabled = true;
+  let id;
+  try {
+    ({ id } = await api("rooms", { ...input, id: pendingCreate.id }));
+  } catch (error) {
+    if (me === owner && pendingCreate?.key === key) throw error;
+    return;
+  } finally { submit.disabled = false; }
+  if (me !== owner || pendingCreate?.key !== key) return;
   pendingCreate = null;
   form.reset();
   createLabels();
@@ -771,7 +829,8 @@ el("invite").onsubmit = run(async () => {
     await api("rooms/" + room + "/invite", {
       email: inviteEmail(form.elements.email.value),
       instant: true,
-      guest: { locale: form.elements.locale.value, note: form.elements.note.value.trim() },
+      accountsOnly: !form.elements.mail.checked,
+      guest: form.elements.mail.checked ? { locale: form.elements.locale.value, note: form.elements.note.value.trim() } : undefined,
     });
   } finally {
     submit.disabled = false;
@@ -910,12 +969,9 @@ function thumbnail(src) {
   return image;
 }
 function attachmentCard(post) {
-  const link = document.createElement("a");
-  link.href = "/api/rooms/" + current + "/files/" + post.seq;
-  link.download = post.body;
+  const link = requestDownload(post.body, "/api/rooms/" + current + "/files/" + post.seq);
   link.className = "file-card";
   link.setAttribute("aria-label", t("personalInbox.downloadFile", { file: post.body }));
-  if (canPreview(post.body)) link.append(thumbnail(link.href + "?preview=1"));
   const row = node("span", "");
   row.className = "file-row";
   row.append(icon("file"), fileDetails(post.body, post.fileSize), icon("down"));
@@ -940,10 +996,8 @@ function voiceMessage(post) {
   const card = node("div", "");
   card.className = "voice-message";
   const label = node("strong", t("personalInbox.voiceMessage"));
-  const link = node("a", "");
+  const link = requestDownload(post.body, src);
   link.className = "ui-icon-button round";
-  link.href = src;
-  link.download = post.body;
   const download = t("personalInbox.downloadFile", { file: label.textContent });
   link.title = download;
   link.setAttribute("aria-label", download);
@@ -1058,7 +1112,7 @@ function updateComposer() {
   el("sending").hidden = !busy;
   el("sending").textContent = busy ? (attachments.length ? t("personalInbox.sendingFile", { file: attachments[0].file.name }) : t("personalInbox.sending")) : "";
   el("draft").readOnly = busy;
-  el("attach").disabled = busy || voice.active || el("compose").elements.kind.value !== "text";
+  el("attach").disabled = el("compose").classList.contains("first-message") || busy || voice.active || el("compose").elements.kind.value !== "text";
   el("compose").elements.kind.disabled = busy || voice.active || attachments.length > 0;
   for (const action of el("attachments").querySelectorAll(".share-markdown")) action.disabled = busy || voice.active;
   el("submit-post").disabled = busy || voice.active || (!el("draft").value.trim() && !attachments.length);
@@ -1104,6 +1158,10 @@ function stageFiles(files) {
   if (!files.length || !current || !me || el("compose").hidden || activeBatch || el("attach").disabled) return;
   status("");
   for (const file of files) {
+    if (me.attachmentExtensions && !me.attachmentExtensions.includes(file.name.split(".").at(-1).toLowerCase())) {
+      fail(Error("attachment_blocked"));
+      continue;
+    }
     if (!file.size || file.size > me.maxFileBytes) {
       fail(Error(file.size ? "request_too_large" : "empty_file"));
       continue;
@@ -1316,9 +1374,9 @@ async function showSaved() {
         node("pre", p.body),
       );
       if (p.kind === "skill") {
-        const link = node("a", t("personalInbox.downloadSkill"));
-        link.download = "SKILL.md";
-        link.href = "/api/saved/" + p.seq + "/download";
+        const link = requestDownload("SKILL.md", "/api/saved/" + p.seq + "/download");
+        link.className = "ui-button";
+        link.textContent = t("personalInbox.downloadSkill");
         item.append(link);
       }
       if (p.kind === "task" && !p.done)
@@ -1414,13 +1472,22 @@ async function pollRooms(immediate = false) {
   pendingSignal = false;
   lastPollAt = now;
   if (me.usernameRequired) return pollUsernameSetup();
+  const owner = me, expectedRevision = revision + 1;
   try {
     await refresh(true);
   } catch (error) {
-    fail(error);
+    if (error.message === "unauthorized" && !me) fail(error);
+    else if (owner === me && revision === expectedRevision && !document.hidden) notices.interrupted(t("personalInbox.retry"));
   }
 }
 setInterval(pollRooms, 500);
+window.addEventListener("offline", disconnectSignals);
+window.addEventListener("online", () => {
+  if (!me || document.hidden) return;
+  pendingSignal = true;
+  connectSignals();
+  pollRooms(true);
+});
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) disconnectSignals();
   else {

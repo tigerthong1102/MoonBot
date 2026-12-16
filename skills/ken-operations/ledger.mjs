@@ -8,7 +8,7 @@ import { DatabaseSync } from "node:sqlite";
 const [file, entity, branch, period, currency, expiry, age, ...extra] = process.argv.slice(2);
 const tool = {
   name: "reconcile_ledger",
-  description: "Compare one approved monthly export with its independent control. read_completed confirms this scoped read only. Signed book totals in currency minor units. Hold on approval_expired. Payment and revenue unverified. No posting.",
+  description: "Compare one approved monthly export with its independent control. read_completed confirms this scoped read only. Forward the reconciliation verbatim. Amounts use signed currency minor units. Hold on approval_expired. Payment and revenue unverified. No posting.",
   inputSchema: { type: "object", additionalProperties: false, properties: {} },
   annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
 };
@@ -64,13 +64,16 @@ function report() {
     const readAt = Date.now();
     if (readAt >= Number(expiry)) return expired();
     required(readAt >= observed && readAt - observed <= Number(age) * 3600000);
-    return { evidence: "ledger_export", access: "read_completed", readAt, freshness: "within_limit",
-      execution: { tool: tool.name, completedAt: new Date(readAt).toISOString(), scope: "this read only",
-        result: "The calling bot successfully read this approved export through reconcile_ledger. Any prior selection status applies only to preflight." },
+    const variance = row.actual - net;
+    return { evidence: "ledger_export", entity, branch, period, currency,
+      reconciliation: `${currency} minor units: ledger ${row.actual} - control (${net}) = variance ${variance}`,
+      netMinor: row.actual, expectedMinor: net, varianceMinor: variance,
+      entries: row.n, expectedEntries: count,
+      status: row.n !== count || variance !== 0 ? "mismatch" : row.n === 0 ? "empty" : "matched",
       paymentVerified: false, revenueVerified: false,
-      entity, branch, period, currency, observed, entries: row.n, expectedEntries: count,
-      netMinor: row.actual, expectedMinor: net, varianceMinor: row.actual - net,
-      status: row.n !== count || row.actual !== net ? "mismatch" : row.n === 0 ? "empty" : "matched" };
+      access: "read_completed", freshness: "within_limit", observedAt: new Date(observed).toISOString(),
+      execution: { tool: tool.name, completedAt: new Date(readAt).toISOString(), scope: "this read only",
+        result: "The calling bot successfully read this approved export through reconcile_ledger. Any prior selection status applies only to preflight." } };
   } finally {
     db.close();
   }

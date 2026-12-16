@@ -50,13 +50,29 @@ describe("Ken ledger over local MCP", () => {
     expect(await probeMcpServer({ command: process.execPath, args, env: {}, enabled: false }, 5000))
       .toMatchObject({ ok: true, tools: [{ name: "reconcile_ledger" }] });
     const report = JSON.parse(call().result.content[0].text);
-    expect(report.execution).toMatchObject({ tool: "reconcile_ledger", completedAt: new Date(report.readAt).toISOString(), scope: "this read only" });
+    expect(report.execution).toMatchObject({ tool: "reconcile_ledger", completedAt: expect.any(String), scope: "this read only" });
     expect(report).toMatchObject({
-      evidence: "ledger_export", access: "read_completed", freshness: "within_limit", readAt: expect.any(Number), paymentVerified: false, revenueVerified: false,
+      evidence: "ledger_export", access: "read_completed", freshness: "within_limit", paymentVerified: false, revenueVerified: false,
       entity: "A", branch: "B", currency: "VND", entries: 2, netMinor: 800, varianceMinor: 0, status: "matched",
     });
     expect(call({ branch: "C" }).error.code).toBe(-32602);
     expect(readFileSync(file).equals(before)).toBe(true);
+  });
+  it("separates dates from signed amounts and gives the specialist an exact reconciliation to forward", () => {
+    const { call, change } = fixture();
+    const amount = "UPDATE ken_entries SET amount_minor=12600200 WHERE entry_id='private-receipt';";
+    change(amount + "UPDATE ken_control SET expected_net=12900000");
+    const report = JSON.parse(call().result.content[0].text);
+    expect(report).toMatchObject({ status: "mismatch", netMinor: 12600000, expectedMinor: 12900000,
+      varianceMinor: -300000, reconciliation: "VND minor units: ledger 12600000 - control (12900000) = variance -300000" });
+    expect(new Date(report.observedAt).toISOString()).toBe(report.observedAt);
+    expect(new Date(report.execution.completedAt).toISOString()).toBe(report.execution.completedAt);
+    expect(Date.parse(report.observedAt)).toBeLessThanOrEqual(Date.parse(report.execution.completedAt));
+    expect(Object.keys(report).filter(key => typeof report[key] === "number").sort()).toEqual(
+      ["entries", "expectedEntries", "expectedMinor", "netMinor", "varianceMinor"]);
+    change("UPDATE ken_entries SET amount_minor=100 WHERE entry_id='private-receipt'; UPDATE ken_control SET expected_net=-150");
+    const reversal = JSON.parse(call().result.content[0].text);
+    expect(reversal.reconciliation).toBe("VND minor units: ledger -100 - control (-150) = variance 50");
   });
   it("reports expired approval as a terminal hold without opening the file or encouraging retries", () => {
     const { args, file, call } = fixture();

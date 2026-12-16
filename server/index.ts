@@ -452,7 +452,7 @@ import { createSkillsLibraryHost } from "./host/skills-library.ts"; import { sta
 import { skillExport } from "./skill-export.ts";
 import { pickBotName } from "./names.ts";
 import { botSkillTemplateSchema, newBotApproval, newBotDefaultsSchema } from "./new-bot-defaults.ts";
-import { kenLesson, outsideLessons } from "./ken-lesson.ts";
+import { assertLessonTurn, kenLesson, outsideLessons } from "./ken-lesson.ts";
 import { expandLearnTurnText, learnSource, lessonSuggestion, prepareLesson } from "./skill-learn.ts";
 import { connectedAppsForSetup, expandSetupTurnText, setupModeActive, setupSystemPrompt, type SetupConnectedApps } from "./setup-mode.ts"; import { forgetSetupPresser, setupPresser, setupTurnText, takeSetupRequest } from "./setup-request.ts"; import { setupSuggestionsFor } from "./setup-suggestions.ts"; import { createSetupRequestRoutes } from "./routes/setup-request.ts";
 import { isSkillSwitchAction, type SkillRequestCardData } from "../shared/skill-request.ts"; import { createSkillSwitchHost } from "./host/skill-switch-host.ts"; import { createTeammateSkillsHost } from "./host/teammate-skills-host.ts"; import { liveTeammateSkillsMode } from "./config-switches-live.ts";
@@ -7422,12 +7422,13 @@ async function beginTurn(
   if (botAtThreadCapacity(botId, threadId, Boolean(opts?.coordination || opts?.peerAsk || opts?.commsDepth || opts?.cardContinuation || opts?.computerSelectionContinuation))) {
     throw Object.assign(new Error(botThreadLimitText(cfg, botThreadsHost(cloudPlanTier.starter()))), { status: 409, code: "thread_limit" });
   }
+  const task = store.taskByThread(bot.id, threadId);
+  if (!task) throw Object.assign(new Error("no such task"), { status: 404 });
+  assertLessonTurn(botId, task, opts);
   // Revoke what a previous turn left behind before minting this turn's integrations.
   revokeEarlierTurnCapabilities(threadId);
   if (opts?.automationSource === "webhook" || opts?.unattended) markUnattended(bot.id, threadId);
   else if (opts?.automationSource === undefined && !opts?.commsDepth && !opts?.cardContinuation) clearUnattended(threadId);
-  const task = store.taskByThread(bot.id, threadId);
-  if (!task) throw Object.assign(new Error("no such task"), { status: 404 });
   const handoffMedia = opts?.workBotFollowupTexts?.length ? extractHandoffMedia(text, opts.workBotFollowupTexts) : undefined;
   const resolvedImages = handoffMedia ?? extractTurnImages(text), imageRoute = chooseImageRoute(bot, task, resolvedImages.images.length, imageRouteTurnHost, approvalModeFor(bot)), turnSelection = imageRoute.selection;
   const plan = turnSurfacePlan(bot, opts?.runOn, threadId), instance = registry.get(turnSelection.instanceId);

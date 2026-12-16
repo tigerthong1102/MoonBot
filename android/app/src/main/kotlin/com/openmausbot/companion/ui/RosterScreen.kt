@@ -203,6 +203,7 @@ fun RosterScreen(navigator: CompanionNavigator) {
                 onSettings = { navigator.push(Destination.Settings) },
             )
             StatusBanner()
+            PersonalInboxButton(Modifier.fillMaxWidth())
 
             PullToRefreshBox(
                 isRefreshing = refreshing,

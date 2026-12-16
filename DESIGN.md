@@ -146,6 +146,12 @@ where they belong instead of adding new places.
   native app. Show the proposed operation and its destination before approval.
   Approval covers one request and expires when its review closes. Keep drafts
   editable after cancellation and allow immediate pause or revocation.
+  In Messages, confirm once before reporting spam and blocking a person
+  together. Unblocking cannot retract a submitted report. Name the action
+  in one line and focus Cancel. A download of a received file or saved
+  skill also needs one warning before the transfer because the app cannot
+  recall an external copy or certify its contents. Name the file, focus
+  Cancel and keep reading and ordinary message sending uninterrupted.
   Permanently clearing the current conversation's messages is an exception.
   Show one confirmation in that conversation naming what will be erased and
   what will be kept. The person can cancel before deletion. Retaining a copy

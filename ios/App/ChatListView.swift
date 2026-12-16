@@ -204,6 +204,16 @@ struct ChatListView: View {
 
             Spacer(minLength: 8)
 
+            if let origin = PersonalInboxView.origin {
+                NavigationLink {
+                    PersonalInboxView(origin: origin).navigationTitle("Messages").navigationBarTitleDisplayMode(.inline)
+                } label: {
+                    Image(systemName: "bubble.left.and.bubble.right").frame(width: 44, height: 44)
+                }
+                .accessibilityLabel("Messages")
+                .accessibilityIdentifier("open-personal-inbox")
+            }
+
             NavigationLink { SettingsView() } label: {
                 Image(systemName: "gearshape")
                     .font(.system(size: 18, weight: .medium))

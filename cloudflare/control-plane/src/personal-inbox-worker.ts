@@ -1,3 +1,4 @@
+import { attachmentExtensions } from "./inbox-safety";
 import { cleanupGrants, retainOnlinePairings, hasOnlineSchema, canManageOnline } from "./inbox-generated-authority";
 import { roomTwin } from "./inbox-group-twin";
 import { inboxGeneratedAnswer } from "./inbox-generated-answer";
@@ -23,6 +24,7 @@ export type InboxEnv = Pick<Env, "DB" | "EMAIL" | "BETTER_AUTH_SECRET"> & {
   BETTER_AUTH_URL: string;
   EMAIL_FROM: string;
   INBOX_PILOT_EMAILS?: string;
+  INBOX_TRUSTED_ROSTER?: string;
   ASSETS: Pick<Fetcher, "fetch">;
 };
 
@@ -175,7 +177,7 @@ async function handle(request: Request, env: InboxEnv, ctx: ExecutionContext) {
     const generated = env.INBOX_GENERATED_ANSWER === "1";
     const manageOnly = !generated && await canManageOnline(env.DB, session.user.id);
     return json({ id: session.user.id, email: session.user.email, ...username, ...(env.INBOX_EXACT_ANSWER==="1" && {exactAnswer:true}),
-      ...(generated && {generatedAnswer:true}), ...(manageOnly && {generatedManageOnly:true}), locale, maxFileBytes, signals: Boolean(env.SIGNALS), fileGzip: true, fileBrotli: true, filePartBytes: partBytes, fileBatchParts: maxBatchParts, fileRawBatchParts: maxRawBatchParts, voiceFileBytes });
+      ...(generated && {generatedAnswer:true}), ...(manageOnly && {generatedManageOnly:true}), locale, maxFileBytes, attachmentExtensions, signals: Boolean(env.SIGNALS), fileGzip: true, fileBrotli: true, filePartBytes: partBytes, fileBatchParts: maxBatchParts, fileRawBatchParts: maxRawBatchParts, voiceFileBytes });
   }
   const twinRoom = /^\/api\/rooms\/([0-9a-f-]{36})\/twin$/.exec(url.pathname);
   if (twinRoom && env.INBOX_GENERATED_ANSWER !== "1") return errorResponse(404, "not_found");
@@ -183,10 +185,14 @@ async function handle(request: Request, env: InboxEnv, ctx: ExecutionContext) {
     await limitInboxAction(env.DB, session.user.id, "inbox_group_twin", 30, 60_000);
   }
   const result = twinRoom ? await roomTwin(req, env.DB, twinRoom[1], session.user.id) :
-    await inboxRoutes(req, env, session.user.id, ctx);
+    await inboxRoutes(req, env, session.user.id, ctx, session.user.email.toLowerCase());
   const silent = result.headers.get("x-inbox-internal-silent") === "1";
   result.headers.delete("x-inbox-internal-silent");
   if (!silent && env.SIGNALS && result.ok && req.method === "POST") {
+    if (/^\/api\/rooms\/[a-f0-9-]{36}\/(block|report|leave|hide-banner)$/.test(url.pathname) || url.pathname === "/api/blocks") {
+      ctx.waitUntil(env.SIGNALS.getByName(session.user.id).notify()
+        .catch(() => console.error("inbox account notification failed")));
+    }
     const match = /^\/api\/rooms\/([a-f0-9-]{36})\/(posts|moderate|accept|remove|leave|invite|bots|twin|routine-questions)$/.exec(url.pathname);
     const creates = url.pathname === "/api/rooms" || url.pathname === "/api/join";
     const room = match?.[1] ?? (creates ? (await result.clone().json<{id:string}>()).id : null);
@@ -224,8 +230,8 @@ export default {
     return new Response(response.body, { status: response.status, headers, encodeBody: "automatic" });
   },
   async scheduled(_event, env) {
-    const { results } = await env.DB.prepare(`SELECT name FROM sqlite_master WHERE type='table'
-      AND name IN ('inbox_twin_pairings','inbox_exact_grants','inbox_generated_grants','inbox_generated_leases')`).all<{ name: string }>();
+    const { results } = await env.DB.prepare(`SELECT name FROM sqlite_master WHERE type IN ('table','index')
+      AND name IN ('inbox_twin_pairings','inbox_exact_grants','inbox_generated_grants','inbox_generated_leases','inbox_contact_pair','inbox_spam_reports')`).all<{ name: string }>();
     const tables = new Set(results.map(({ name }) => name));
     const onlineSchema = tables.has("inbox_generated_leases");
     const now = Date.now();
@@ -235,6 +241,9 @@ export default {
       env.DB.prepare("DELETE FROM inbox_generated_limits WHERE enforce_until<=?").bind(now),
       env.DB.prepare("DELETE FROM inbox_generated_attempts WHERE reserved_at<=?").bind(now-86400000),
     ] : [];
+    if (tables.has("inbox_spam_reports")) {
+      cleanup.push(env.DB.prepare("DELETE FROM inbox_spam_reports WHERE created<?").bind(now - inboxRetention));
+    }
     if (tables.has("inbox_generated_grants")) {
       if (!onlineSchema) cleanup.push(env.DB.prepare("DELETE FROM inbox_generated_grants WHERE expires<=?").bind(now));
       cleanup.push(env.DB.prepare("DELETE FROM inbox_generated_revoked WHERE expires<=?").bind(now));
@@ -254,6 +263,11 @@ export default {
       env.DB.prepare("DELETE FROM inbox_bot_claims WHERE expires<=?").bind(Date.now()),
       env.DB.prepare("DELETE FROM inbox_uploads WHERE ready=0 AND created<?").bind(Date.now() - 3600_000),
       env.DB.prepare("DELETE FROM inbox_posts WHERE created<?").bind(Date.now() - inboxRetention),
+      ...(tables.has("inbox_contact_pair") ? [
+        env.DB.prepare(`DELETE FROM inbox_rooms WHERE contact_peer IS NOT NULL AND created<?
+        AND EXISTS (SELECT 1 FROM inbox_members WHERE room=inbox_rooms.id AND person=inbox_rooms.contact_peer AND state='pending')
+        AND NOT EXISTS (SELECT 1 FROM inbox_posts WHERE room=inbox_rooms.id)`).bind(Date.now() - inboxRetention),
+      ] : []),
       env.DB.prepare("DELETE FROM inbox_guest_invites WHERE created<?").bind(Date.now() - 7 * 86400_000),
     ]);
   },

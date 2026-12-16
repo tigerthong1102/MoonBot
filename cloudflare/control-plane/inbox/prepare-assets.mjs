@@ -53,7 +53,7 @@ const vite = await createServer({
 let selectMarkup;
 try {
   const { Select } = await vite.ssrLoadModule("/src/components/Select.tsx");
-  selectMarkup = renderToStaticMarkup(createElement(Select, { size:"sm" }));
+  selectMarkup = renderToStaticMarkup(createElement(Select, { size:"sm", native:true }));
 } finally {
   await vite.close();
 }

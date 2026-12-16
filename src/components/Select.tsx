@@ -26,13 +26,13 @@ const SIZES = {
   sm: { select: "py-1.5 pl-2.5 pr-8 text-[13px]", chevron: "right-1.5" },
 } as const;
 
-type SelectProps = Omit<ComponentProps<"select">, "size"> & { variant?: keyof typeof VARIANTS; size?: keyof typeof SIZES };
+type SelectProps = Omit<ComponentProps<"select">, "size"> & { variant?: keyof typeof VARIANTS; size?: keyof typeof SIZES; native?: boolean };
 
 type Look = { box: string; width: string; wrapper: string; chevron: string; chevronSize: number; settings: boolean };
 
 /** The one dropdown. With a mouse or trackpad it opens the app's own menu; on a touch screen, the platform's picker.
  * Either way a real `<select>` holds the value, so `name`, `form`, refs and `onChange` work as on a native one. */
-export function Select({ className, variant = "field", size = "md", ...props }: SelectProps) {
+export function Select({ className, variant = "field", size = "md", native = false, ...props }: SelectProps) {
   // Settings has one select: the ghost one, 160 to 240 wide, so the selects in a card line up on their left edges.
   const settings = Boolean(useContext(SettingsLook));
   if (settings) variant = "ghost";
@@ -46,7 +46,7 @@ export function Select({ className, variant = "field", size = "md", ...props }: 
     chevronSize: ghost ? 12 : 14,
     settings,
   };
-  return touch || props.multiple ? <NativeSelect look={look} props={props} /> : <MenuSelect look={look} props={props} />;
+  return native || touch || props.multiple ? <NativeSelect look={look} props={props} /> : <MenuSelect look={look} props={props} />;
 }
 
 function NativeSelect({ look, props }: { look: Look; props: Omit<SelectProps, "variant" | "size" | "className"> }) {

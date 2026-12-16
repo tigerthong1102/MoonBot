@@ -609,4 +609,6 @@
     <string name="settings_unpaired">Ten telefon nie jest sparowany z komputerem.</string>
     <string name="settings_always_on">Włączone</string>
     <string name="usage_plan_draft">Przygotuj szkic odpowiedzi w ramach limitu planu</string>
+    <string name="pairing_camera_denied">Zezwól na dostęp do aparatu, aby zeskanować kod QR do parowania wyświetlany przez aplikację StartupBot. Możesz też wrócić i ręcznie wpisać adres i kod.</string>
+    <string name="pairing_camera_failed">Nie udało się uruchomić aparatu. Spróbuj zeskanować kod QR aplikacją Aparat w telefonie lub wpisz adres i kod ręcznie.</string>
 </resources>

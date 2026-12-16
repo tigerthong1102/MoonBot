@@ -609,4 +609,6 @@
     <string name="settings_unpaired">Questo telefono non è abbinato a un computer.</string>
     <string name="settings_always_on">Attivata</string>
     <string name="usage_plan_draft">Prepara una bozza di risposta usando la quota del piano</string>
+    <string name="pairing_camera_denied">Consenti l’accesso alla fotocamera per scansionare il codice QR di abbinamento mostrato da StartupBot. Oppure torna indietro e inserisci a mano l’indirizzo e il codice.</string>
+    <string name="pairing_camera_failed">Impossibile avviare la fotocamera. Prova a scansionare il codice QR con l’app Fotocamera del telefono oppure inserisci a mano l’indirizzo e il codice.</string>
 </resources>

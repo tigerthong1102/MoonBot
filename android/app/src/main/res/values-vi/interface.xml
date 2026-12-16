@@ -405,4 +405,6 @@
     <string name="ui_switch_thread">Chuyển luồng trò chuyện</string>
     <string name="ui_chat_options">Mở tùy chọn trò chuyện của %1$s</string>
     <string name="notification_other_computer">Mở trên máy tính khác?</string>
+    <string name="pairing_camera_denied">Cho phép dùng camera để quét mã QR ghép nối do StartupBot hiển thị. Bạn cũng có thể quay lại và nhập thủ công địa chỉ và mã ghép nối.</string>
+    <string name="pairing_camera_failed">Không mở được camera. Hãy thử quét mã QR bằng ứng dụng Camera trên điện thoại hoặc nhập thủ công địa chỉ và mã ghép nối.</string>
 </resources>

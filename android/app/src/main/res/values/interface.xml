@@ -405,4 +405,6 @@
     <string name="ui_switch_thread">Switch thread</string>
     <string name="ui_chat_options">Open %1$s chat options</string>
     <string name="notification_other_computer">Open on another computer?</string>
+    <string name="pairing_camera_denied">Allow camera access to scan the pairing QR code shown by StartupBot. Or go back and enter the address and code manually.</string>
+    <string name="pairing_camera_failed">Couldn’t start the camera here. Try scanning the QR code with your phone’s Camera app, or enter the address and code manually.</string>
 </resources>

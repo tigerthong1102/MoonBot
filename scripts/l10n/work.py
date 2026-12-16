@@ -7,7 +7,7 @@ import tempfile
 from pathlib import Path
 
 from audit import MODEL, PROFILES, HARD, source_delta
-from pilot import STAGING, check as check_staged, ios_identities, reviewed_draft, source as staged_source
+from pilot import STAGING, android_drafts, check as check_staged, ios_identities, reviewed_draft, source as staged_source
 from resources import ROOT, DATA, DESKTOP, registry, read, digest, findings, foreign_scripts, sensitive, unique, catalogs, ios_units
 
 CACHE = ROOT / ".omb-scratch/l10n"
@@ -105,7 +105,7 @@ def staged_candidates(surface, proof, code, english, sample, profile, ios):
         return sample["desktop"]
     mobile = sample["mobile"]
     if surface == "android":
-        return {"main/" + k: v for k, v in mobile.items()}
+        return {"main/" + k: v for k, v in android_drafts(mobile).items()}
     identities = ios_identities(english["mobile"], ios["en"])
     return {identity: mobile[k] for k, identity in identities.items()}
 

@@ -609,4 +609,6 @@
     <string name="settings_unpaired">โทรศัพท์เครื่องนี้ยังไม่ได้จับคู่กับคอมพิวเตอร์</string>
     <string name="settings_always_on">เปิด</string>
     <string name="usage_plan_draft">ร่างคำตอบโดยใช้โควตาของแพ็กเกจ</string>
+    <string name="pairing_camera_denied">อนุญาตให้ใช้กล้องเพื่อสแกนรหัส QR ที่ StartupBot แสดงสำหรับจับคู่อุปกรณ์ หรือย้อนกลับไปป้อนที่อยู่และรหัสด้วยตนเอง</string>
+    <string name="pairing_camera_failed">เปิดกล้องไม่ได้ ลองใช้แอปกล้องในโทรศัพท์สแกนรหัส QR หรือป้อนที่อยู่และรหัสด้วยตนเอง</string>
 </resources>

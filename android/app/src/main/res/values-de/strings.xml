@@ -609,4 +609,6 @@
     <string name="settings_unpaired">Dieses Smartphone ist mit keinem Computer gekoppelt.</string>
     <string name="settings_always_on">Ein</string>
     <string name="usage_plan_draft">Antwort mit dem Tarifkontingent entwerfen</string>
+    <string name="pairing_camera_denied">Erlaube den Kamerazugriff, um den QR-Code zu scannen, den StartupBot zum Koppeln anzeigt. Oder geh zurück und gib Adresse und Code von Hand ein.</string>
+    <string name="pairing_camera_failed">Die Kamera ließ sich hier nicht starten. Scanne den QR-Code mit der Kamera-App deines Smartphones oder gib Adresse und Code von Hand ein.</string>
 </resources>

@@ -564,4 +564,6 @@
     <string name="settings_unpaired">Este celular não está pareado com nenhum computador.</string>
     <string name="settings_always_on">Ativada</string>
     <string name="usage_plan_draft">Criar rascunho de resposta usando a franquia do plano</string>
+    <string name="pairing_camera_denied">Permita o acesso à câmera para escanear o código QR de pareamento exibido pelo StartupBot. Ou volte e digite o endereço e o código manualmente.</string>
+    <string name="pairing_camera_failed">Não foi possível iniciar a câmera aqui. Tente escanear o código QR com o app Câmera do celular ou digite o endereço e o código manualmente.</string>
 </resources>

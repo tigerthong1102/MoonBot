@@ -609,4 +609,6 @@
     <string name="settings_unpaired">Ponsel ini belum disandingkan dengan komputer.</string>
     <string name="settings_always_on">Aktif</string>
     <string name="usage_plan_draft">Buat draf balasan dengan kuota paket</string>
+    <string name="pairing_camera_denied">Izinkan akses kamera untuk memindai kode QR penyandingan yang ditampilkan StartupBot. Anda juga bisa kembali dan memasukkan alamat serta kode secara manual.</string>
+    <string name="pairing_camera_failed">Kamera tidak dapat dibuka di sini. Coba pindai kode QR dengan aplikasi Kamera di ponsel Anda atau masukkan alamat dan kode secara manual.</string>
 </resources>

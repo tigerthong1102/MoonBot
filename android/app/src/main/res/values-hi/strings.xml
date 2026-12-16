@@ -609,4 +609,6 @@
     <string name="settings_unpaired">यह फ़ोन किसी कंप्यूटर से पेयर नहीं है।</string>
     <string name="settings_always_on">चालू</string>
     <string name="usage_plan_draft">प्लान का कोटा इस्तेमाल करके जवाब का ड्राफ़्ट बनाएँ</string>
+    <string name="pairing_camera_denied">StartupBot में दिख रहा पेयरिंग QR कोड स्कैन करने के लिए कैमरे की अनुमति दें। या वापस जाकर पता और कोड खुद दर्ज करें।</string>
+    <string name="pairing_camera_failed">यहाँ कैमरा चालू नहीं हो सका। फ़ोन के कैमरा ऐप से QR कोड स्कैन करके देखें या पता और कोड खुद दर्ज करें।</string>
 </resources>

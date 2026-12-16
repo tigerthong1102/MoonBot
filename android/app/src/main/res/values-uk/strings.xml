@@ -609,4 +609,6 @@
     <string name="settings_unpaired">Цей телефон не об’єднано в пару з комп’ютером.</string>
     <string name="settings_always_on">Увімкнено</string>
     <string name="usage_plan_draft">Створити чернетку відповіді в межах ліміту тарифного плану</string>
+    <string name="pairing_camera_denied">Дозвольте доступ до камери, щоб відсканувати QR-код для сполучення, який показує StartupBot. Або поверніться та введіть адресу й код вручну.</string>
+    <string name="pairing_camera_failed">Не вдалося запустити камеру. Спробуйте відсканувати QR-код у застосунку «Камера» на телефоні або введіть адресу та код вручну.</string>
 </resources>

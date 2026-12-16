@@ -609,4 +609,6 @@
     <string name="settings_unpaired">Bu telefon bir bilgisayarla eşleştirilmemiş.</string>
     <string name="settings_always_on">Açık</string>
     <string name="usage_plan_draft">Paket kotasını kullanarak yanıt taslağı oluştur</string>
+    <string name="pairing_camera_denied">StartupBot’un gösterdiği eşleştirme QR kodunu taramak için kameraya erişime izin verin. Dilerseniz geri dönüp adresi ve kodu elle girin.</string>
+    <string name="pairing_camera_failed">Kamera burada başlatılamadı. QR kodunu telefonunuzun Kamera uygulamasıyla taramayı deneyin veya adresi ve kodu elle girin.</string>
 </resources>

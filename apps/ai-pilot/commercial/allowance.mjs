@@ -1,7 +1,8 @@
 export const sandboxKeyLimit = 200000;
 export const sandboxTotalLimit = 600000;
 export function keyLimit(s, g) {
-  return s.environment === "sandbox" ? sandboxKeyLimit : g.credits;
+  if (s.environment !== "sandbox") return g.credits;
+  return Math.min(sandboxKeyLimit, g.credits, s.sandboxKeyLimits?.[g.plan] ?? sandboxKeyLimit);
 }
 
 export function enabledModels(s, models, routes = s.availableModels?.() ?? models) {

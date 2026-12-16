@@ -279,7 +279,9 @@ it("looks up older invoices and clears stale results when the search changes", a
   assert.ok(box);
   assert.match(document.querySelector("#ops h2").textContent, /Thử nghiệm/);
   const input = box.querySelector("input"), field = box.querySelector("select");
-  const [search,more] = box.querySelectorAll("button");
+  const button = (label) => [...box.querySelectorAll("button")].find((b) => b.textContent === label);
+  const search = button("Tra cứu"), more = button("Xem thêm");
+  assert.ok(search && more);
   const row = {
     owner:"customer", orderId:"order", payment:"payment", invoice:"Invoice <strong>15</strong>",
     name:"StartupBot Plus", state:"active", currency:"USD", amount:1900, tax:133, fee:null,
@@ -325,6 +327,17 @@ it("looks up older invoices and clears stale results when the search changes", a
   search.click();
   await vi.waitFor(() => assert.match(box.textContent,/Không tìm thấy đơn hàng/));
   assert.equal(app.apiCalls.at(-1).body.field,"invoice");
+
+  app.setAdmin({ rows: [row], next: cursor });
+  button("Xem tất cả tài khoản trong kỳ").click();
+  await vi.waitFor(() => assert.equal(box.querySelectorAll("article").length, 1));
+  assert.equal(input.value, "");
+  assert.deepEqual(app.apiCalls.at(-1).body, { action: "lookup", field: "current", view: "fixture-view" });
+  app.setAdmin({ rows: [{ ...row, owner: "second" }], next: null });
+  more.click();
+  await vi.waitFor(() => assert.equal(box.querySelectorAll("article").length, 2));
+  assert.deepEqual(app.apiCalls.at(-1).body, { action: "lookup", field: "current", view: "fixture-view", cursor });
+  assert.equal(more.hidden, true);
 });
 
 it("labels the real billing dashboard separately from the test environment", async () => {

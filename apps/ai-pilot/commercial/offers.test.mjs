@@ -43,7 +43,8 @@ test("catalog change while authorizing payment prevents a stale sale", async () 
   }
   assert.equal(s.contract("buyer"), undefined);
 });
-test("pinned limits count holds and actual costs, rolling within the paid period", async () => {
+test("pinned limits count holds and actual costs, within the paid period", async (ctx) => {
+  ctx.mock.timers.enable({ apis: ["Date"], now: Date.now() });
   const { s, b, t } = fixture();
   const { plans } = s.catalog.read();
   Object.assign(plans[0], { models: [models[1]], concurrency: 2, daily: 500, weekly: 700 });
@@ -62,45 +63,47 @@ test("pinned limits count holds and actual costs, rolling within the paid period
   s.ledger.settle("buyer", "a", "gen-a", 300);
   reserve("c", 100);
   s.ledger.settle("buyer", "b", "gen-b", 100);
-  s.run("UPDATE requests SET created=created-86400001 WHERE id IN ('a','b')");
+  ctx.mock.timers.tick(86400001);
   assert.throws(() => reserve("d", 201), /weekly_limit/);
   reserve("d", 200);
   assert.equal(s.current("buyer").spent, 700);
 });
-test("monthly plans carry mandatory rolling windows even when optional limits are removed",async()=>{
+test("monthly plans carry mandatory limits even when optional limits are removed",async()=>{
   const {s}=fixture();
   const {planWindows}=await import("./offers.mjs");
   const plans=s.catalog.read().plans;
   assert.deepEqual(plans.map(p=>planWindows(p).map(w=>[w.hours,w.limit])),[
-    [[5,500000],[168,2500000]],[[168,17500000]],[[168,37500000]],
+    [[5,750000],[168,3750000]],[[168,17500000]],[[168,37500000]],
   ]);
-  assert.equal(planWindows({...plans[0],weekly:9000000}).at(-1).limit,2500000);
+  assert.equal(planWindows({...plans[0],weekly:9000000}).at(-1).limit,3750000);
 });
-test("Plus denies excess, retains unresolved holds, restores settled headroom and still caps the week",async()=>{
+test("Plus denies excess, retains unresolved holds, restores settled headroom and still caps the week",async(ctx)=>{
+  ctx.mock.timers.enable({ apis: ["Date"], now: Date.now() });
   const {s,b,t}=fixture();
   await b.checkout("buyer","buyer@example.org","plus",async()=>{},1);
   await b.reconcile(t.id);
   const g=s.active("buyer");
   const reserve=(id,n)=>s.reserve("buyer",g.id,id,models[0],n,g.credits);
   const windows=()=>s.catalog.windowBalances(g,s.catalog.read().plans[0]);
-  const age=()=>s.run("UPDATE requests SET created=created-18000001 WHERE owner='buyer'");
-  reserve("a",500000);
+  const age=()=>ctx.mock.timers.tick(18000001);
+  reserve("a",750000);
   age();
   assert.equal(windows()[0].remaining,0);
   assert.equal(windows()[0].nextAt,null);
-  s.ledger.settle("buyer","a","gen-a",500000);
+  s.ledger.settle("buyer","a","gen-a",750000);
   for (let i=0;i<4;i++){
-    reserve("b"+i,500000);
-    s.ledger.settle("buyer","b"+i,"gen-b"+i,500000);
-    assert.throws(()=>reserve("blocked",1),/five_hour_limit/);
+    const debit = i === 3 ? 500000 : 750000;
+    reserve("b"+i,debit);
+    s.ledger.settle("buyer","b"+i,"gen-b"+i,debit);
+    assert.throws(()=>reserve("blocked",250001),/five_hour_limit/);
     assert.ok(windows()[0].nextAt>Date.now());
     age();
   }
   assert.throws(()=>reserve("blocked",1),/weekly_limit/);
-  assert.equal(s.current("buyer").spent,2500000);
-  s.run("UPDATE requests SET created=created-604800001 WHERE owner='buyer'");
+  assert.equal(s.current("buyer").spent,3500000);
+  ctx.mock.timers.setTime(g.start + 7 * 86400000);
   reserve("again",1);
-  assert.equal(s.current("buyer").spent,2500001);
+  assert.equal(s.current("buyer").spent,3500001);
 });
 test("each owner has independent rolling usage and an unshared grant",async()=>{
   const {inferenceFixture}=await import("./inference-fixture.mjs");
@@ -108,13 +111,13 @@ test("each owner has independent rolling usage and an unshared grant",async()=>{
   const a=s.active("a"),b=s.active("b");
   assert.notEqual(a.id,b.id);
   const balances=g=>s.catalog.windowBalances(g,s.catalog.read().plans[0]).map(w=>w.remaining);
-  s.reserve("a",a.id,"one",models[0],500000,a.credits);
-  assert.deepEqual(balances(a),[0,2000000]);
-  assert.deepEqual(balances(b),[500000,2500000]);
+  s.reserve("a",a.id,"one",models[0],750000,a.credits);
+  assert.deepEqual(balances(a),[0,2750000]);
+  assert.deepEqual(balances(b),[750000,3500000]);
   assert.throws(()=>s.reserve("b",a.id,"wrong",models[0],1,b.credits),/allowance_exhausted/);
   s.reserve("b",b.id,"two",models[0],1,b.credits);
   assert.equal(s.current("b").spent,1);
-  assert.equal(s.current("a").spent,500000);
+  assert.equal(s.current("a").spent,750000);
 });
 test("recovery skips expirations that leave a legacy customer at or above the new cap",async()=>{
   const {inferenceFixture}=await import("./inference-fixture.mjs");
@@ -122,7 +125,7 @@ test("recovery skips expirations that leave a legacy customer at or above the ne
   const g=s.active("a");
   const window=()=>s.catalog.windowBalances(g,s.catalog.read().plans[0])[0];
   const now=Date.now();
-  for(const [id,amount] of [["first",100000],["second",100000],["last",500000]]){
+  for(const [id,amount] of [["first",100000],["second",100000],["last",750000]]){
     s.reserve("a",g.id,id,models[0],amount,g.credits);
     s.ledger.settle("a",id,"gen-"+id,amount);
     s.run("UPDATE requests SET created=? WHERE id=?",now-20000000,id);

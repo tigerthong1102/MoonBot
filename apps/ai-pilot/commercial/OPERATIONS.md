@@ -12,6 +12,35 @@ Mỗi yêu cầu giữ trước khoản tối đa theo giá model, bao gồm c�
 
 Với lịch mới, chọn model trước khi xem báo giá. Mỗi lần chạy phải nằm trong trần đã duyệt. Nếu model bị gỡ hoặc mức tạm giữ vượt trần, hệ thống dừng lần chạy. Lịch đã lưu giữ nguyên lựa chọn của người dùng.
 
+## Theo dõi từng khách trên OpenRouter
+
+Ở dịch vụ Live, mỗi kỳ có hiệu lực của một thuê bao đã thanh toán có một khóa riêng. Thông báo đã xác minh kích hoạt đối soát ngay. Khi xác nhận giao dịch hoàn tất và thuê bao đang hoạt động, hệ thống tự yêu cầu cấp khóa cho đúng kỳ. Tiến trình quét mỗi 5 giây để xử lý các kỳ chưa có khóa sau gián đoạn. Không đợi OpenRouter để xác nhận đã nhận thông báo thanh toán. Tin nhắn đầu có thể cấp trước và dùng chung kết quả với tiến trình này. Khóa mang tên ngẫu nhiên, hết hạn vào cuối kỳ và không tự đặt lại theo tháng. Kỳ gia hạn nhận khóa mới. Khách không nhận khóa của máy chủ.
+
+### Sáu gói tính theo 80% giá tháng
+
+| Gói | Giá tháng USD | Ngân sách OpenRouter USD | Trần khóa thử 1/100 USD |
+|---|---:|---:|---:|
+| Starter | 10 | 8 | 0,08 |
+| Plus | 20 | 16 | 0,16 |
+| Pro | 50 | 40 | 0,40 |
+| Super | 100 | 80 | 0,80 |
+| Ultra | 200 | 160 | 1,60 |
+| Max | 500 | 400 | 4,00 |
+
+Bảng trên dùng cho vận hành nội bộ. Trong **Danh mục gói**, nhập giá USD và mã giá tháng mới đã tạo trên đúng sản phẩm Paddle. Xem ngân sách, chi phí dự tính và phần còn lại trước khi xác nhận. Máy chủ kiểm tra giá và tính ngân sách bằng số cent nhân với 8.000, ra phần triệu USD. Nếu giảm giá xuống dưới giới hạn ngày hoặc tuần đã đặt riêng, điều chỉnh các giới hạn đó trước. Mỗi lần xuất bản tạo phiên bản mới, chỉ áp dụng cho hợp đồng mới. Muốn quay lại mức cũ, tạo mã giá mới với số tiền cũ. Không sửa trực tiếp các phiên bản đã xuất bản.
+
+Đợt đầu bắt đầu cùng kỳ đã trả, đợt sau bắt đầu mỗi 168 giờ. Trong kỳ 30 ngày, Pro được khoảng 9,33 USD mỗi đợt đủ 7 ngày và khoảng 2,67 USD cho 2 ngày cuối. Phần chưa dùng không cộng dồn. Máy chủ chia chính xác tới phần triệu USD, tính cả các khoản giữ chờ đối soát. Tất cả thiết bị dùng chung hạn mức. Giới hạn 5 giờ riêng của Plus cũ chỉ áp dụng cho phiên bản cũ.
+
+**Nâng cấp**. Dùng đủ sáu mục như mẫu bên dưới. Nếu đã có giá hay hợp đồng cũ, giữ nguyên product và price gốc cho plus, super, ultra và thêm commercialPrice chứa mã giá mới vào từng mục đó. Máy chủ giữ nguyên điều khoản, giá riêng, lần gia hạn và đơn chờ theo phiên bản đã chốt. Sổ mới có thể dùng trực tiếp price mới. Khi chỉ có ba mục cũ, máy chủ duy trì danh mục ba gói. Sau khi chuyển sang sáu gói, luôn giữ đủ sáu mục. Kiểm tra lại trạng thái mở bán, mô hình và chính sách giới thiệu, nhất là ba gói nhỏ có thể lỗ khi trả 10% hoa hồng.
+
+Trước khi nâng cấp hãy sao lưu và kiểm tra khôi phục trên bản sao. Nếu phải quay lui sau khi đã có đơn theo chính sách mới, dừng bán và cấp khóa, giữ máy chủ tương thích với phiên bản mới để xử lý giao dịch và đối soát. Không mở sổ mới bằng phiên bản chỉ hiểu danh mục cũ.
+
+Trong Quản trị thuê bao, chọn **Xem tất cả tài khoản trong kỳ**. Dùng **Xem thêm** để xem tiếp hoặc tìm chính xác theo tài khoản, hóa đơn, giao dịch, đơn hàng, thuê bao hoặc tên khóa OpenRouter. Mỗi thẻ có tiền đã dùng, tạm giữ, trần OpenRouter và tên để đối chiếu. **Đối soát OpenRouter** đọc trực tiếp trần, mức dùng và trạng thái từ nhà cung cấp. Mức dùng có thể cập nhật chậm và khác sổ do làm tròn từng lượt. Không tự giảm khoản đã ghi sổ. Hạn mức cá nhân và các cửa sổ thời gian có thể dừng yêu cầu sớm hơn trần khóa.
+
+Khi trần sai, thiếu xác nhận tạo khóa hoặc có khoản chưa rõ, tạm dừng tài khoản liên quan và đối soát. Không xóa bản ghi để tạo lại khóa. Với khóa ở trạng thái đang tạo, chỉ dùng phục hồi khi có đúng một tên khớp trong workspace. Khóa chưa xác nhận sẽ được tắt. Kiểm tra cấp quyền mô hình, thời hạn, nguồn vốn và số liệu trước khi tiếp tục phục vụ.
+
+Môi trường thử không chạy nền để tạo khóa ngoài ý muốn. Có thể hạ riêng từng trần bằng cấu hình `"sandboxKeyLimits":{"starter":80000,"plus":160000,"pro":200000,"super":200000,"ultra":200000,"max":200000}`, tính bằng phần triệu USD. Cấu hình này chỉ áp dụng khi tạo khóa thử mới, không đổi danh mục hay giá thuê bao. Mỗi giá trị phải là số nguyên từ 1 đến 200000. Cung cấp đủ các mã gói đang có trong danh mục. Dịch vụ thử giữ trần 0,20 USD mỗi khóa và 0,60 USD tổng cộng. Bốn trần thử lớn hơn trong bảng chỉ dùng trong bài kiểm tra nhà cung cấp tách riêng. Không dùng trường này trên Live.
+
 ## Chuẩn bị
 
 1. Trong [OpenRouter Workspaces](https://openrouter.ai/workspaces), chọn StartupBot AI V1 Staging. Kiểm tra Lifetime 1 USD, không tự nạp, ghi UUID workspace trong Settings. Trong Guardrails chọn StartupBot AI V1 staging drafts. Kiểm tra chính sách model và nhà cung cấp theo cấu hình thử. Danh sách cho phép rỗng áp dụng cho tất cả mục tương thích. Lấy UUID cuối đường dẫn. Không thay chính sách workspace mặc định.
@@ -35,7 +64,7 @@ node sandbox-catalog.mjs create
 node sandbox-catalog.mjs
 ```
 
-Đối chiếu kết quả hai lần. Script chỉ tạo mục còn thiếu khi có đối số create, dừng nếu tên, giá, thuế hoặc số lượng không khớp. Nếu mạng lỗi, kiểm tra dashboard và chạy chế độ đọc trước. Mẫu AI_CONFIG chỉ chứa thông tin không bí mật, thay toàn bộ giá trị ví dụ và dùng ba cặp ID từ script.
+Đối chiếu kết quả hai lần. Script chỉ tạo mục còn thiếu khi có đối số create, dừng nếu tên, giá, thuế hoặc số lượng không khớp. Nếu mạng lỗi, kiểm tra dashboard và chạy chế độ đọc trước. Mẫu AI_CONFIG chỉ chứa thông tin không bí mật, thay toàn bộ giá trị ví dụ và dùng sáu mục từ script.
 
 ```json
 {
@@ -45,9 +74,12 @@ node sandbox-catalog.mjs
   "workspace":"UUID", "guardrail":"UUID",
   "admin":"ID-quan-tri", "owners":["ID-1","ID-2","ID-3"],
   "clientToken":"test_PUBLIC", "notification":"ntfset_...",
+  "starter":{"product":"pro_...","price":"pri_..."},
   "plus":{"product":"pro_...","price":"pri_..."},
+  "pro":{"product":"pro_...","price":"pri_..."},
   "super":{"product":"pro_...","price":"pri_..."},
-  "ultra":{"product":"pro_...","price":"pri_..."}
+  "ultra":{"product":"pro_...","price":"pri_..."},
+  "max":{"product":"pro_...","price":"pri_..."}
 }
 ```
 
@@ -62,7 +94,7 @@ Chỉ dùng init-empty đúng một lần cho môi trường chưa có lịch s�
 
 ## Nghiệm thu và sự cố
 
-- Mỗi tài khoản mua đúng một gói bằng [phương thức thử Paddle](https://developer.paddle.com/concepts/payment-methods/credit-debit-card/). Xác minh ID giao dịch trong dashboard, thông báo completed, kỳ, giá và hạn mức. Kiểm tra $10, $70 và $150. Không coi chuyển trang là thanh toán. Nếu còn chờ hãy bấm Cập nhật.
+- Mỗi tài khoản mua đúng một gói bằng [phương thức thử Paddle](https://developer.paddle.com/concepts/payment-methods/credit-debit-card/). Xác minh ID giao dịch trong dashboard, thông báo completed, kỳ, giá và hạn mức. Kiểm tra $15, $70 và $150 với danh mục mới. Không coi chuyển trang là thanh toán. Nếu còn chờ hãy bấm Cập nhật.
 - Gửi bản nháp ngắn không có dữ liệu khách. So sánh từng khóa với Activity, chi phí và lịch sử nội bộ. Kiểm tra hai tài khoản còn lại không đổi. Sau đó thử đổi mô hình. Mỗi khóa tối đa $0,20, cả sổ thử tối đa $0,60. Không khởi tạo sổ mới để vượt giới hạn. Kiểm tra phí đang chờ trong Activity trước khi kết luận.
 - Hủy ở cuối kỳ, đổi gói kỳ sau, kiểm tra gia hạn thành công và thất bại, hoàn toàn phần, một phần và tranh chấp. Đối chiếu [Paddle webhooks](https://developer.paddle.com/webhooks/about/how-webhooks-work/) và [chữ ký](https://developer.paddle.com/webhooks/signature-verification/). Ghi riêng bằng chứng simulator. Mở mục Hoàn tiền và tranh chấp để đối chiếu mã giao dịch, số tiền sau điều chỉnh, hoa hồng đủ điều kiện và số đã chi. Khi còn tranh chấp, chờ duyệt, thiếu bằng chứng hoặc đã hoàn hết, giữ khóa kỳ đó. Khi Paddle từ chối hoặc đảo giao dịch điều chỉnh và số tiền đã khớp, hệ thống khôi phục kỳ cũ, giữ nguyên số đã dùng. Nếu hoàn một phần, chỉ chọn giữ nguyên hạn mức khi đã duyệt chi phí còn lại và quyền lợi bằng văn bản. Cần duyệt lại hoa hồng. Ước tính lợi nhuận tạm ẩn khi chưa đối soát phí điều chỉnh. Chưa duyệt trả hoa hồng thật.
 - Khi chi phí bất thường, dừng inference và provision, dừng checkout nếu cần. Yêu cầu đã gửi có thể vẫn tính phí. Tạm dừng owner theo ID hoặc model theo ID mô hình. Dùng disable theo mã giao dịch để vô hiệu hóa đúng khóa đã xác minh. Dùng recover cho lần tạo mất phản hồi. Không tìm thấy hoặc có nhiều kết quả thì giữ nguyên trạng thái chờ. Không xóa khóa khác. Dùng reconcile theo mã generation đã lưu. Không tự trả lại tiền giữ khi thiếu bằng chứng.
@@ -80,7 +112,7 @@ Trong phần quản trị thử nghiệm, mở **Duyệt hoa hồng**. Danh sác
 
 ## Phiên bản gói
 
-Trong Quản lý thử nghiệm, mở Danh mục gói. Kiểm tra tên, trạng thái bán, mô hình và giới hạn trước khi lưu. Giữ một yêu cầu đồng thời trong giai đoạn nghiệm thu. Giới hạn bổ sung là chi phí USD trong 24 giờ hoặc 7 ngày gần nhất thuộc cùng kỳ, gồm cả khoản đang giữ. Để trống nếu chỉ muốn áp dụng trần tháng. Mỗi lần lưu thêm một phiên bản và ghi người thao tác. Muốn quay lại thì nhập lại thông số cũ thành phiên bản mới.
+Trong Quản lý thử nghiệm, mở Danh mục gói. Kiểm tra tên, trạng thái bán, mô hình và giới hạn trước khi lưu. Giữ một yêu cầu đồng thời trong giai đoạn nghiệm thu. Giới hạn bổ sung là chi phí USD trong 24 giờ gần nhất hoặc đợt 7 ngày hiện tại, gồm cả khoản đang giữ. Để trống để giữ các giới hạn mặc định. Mỗi lần lưu thêm một phiên bản và ghi người thao tác. Muốn quay lại thì nhập lại thông số cũ thành phiên bản mới.
 
 Hợp đồng giữ phiên bản tại thời điểm tạo đơn cho cả gia hạn và đổi gói. Tạm dừng bán chặn đơn mới và chuyển vào gói. Lệnh này không hủy đường dẫn Paddle đã phát hành. Dùng nút dừng mô hình khi cần chặn cho mọi phiên bản. Cloud vẫn tắt.
 
@@ -122,7 +154,7 @@ Trước nâng cấp, dừng dịch vụ, kiểm tra và lưu bản xuất cùng
 
 ## Kiểm tra triển khai
 
-Chạy `node deployment.mjs check-only` để đọc Paddle. Lệnh chỉ gửi GET, đối chiếu ba sản phẩm, giá và đích nhận thông báo. Xem [cấu hình thông báo Paddle](https://developer.paddle.com/api-reference/notification-settings/get-notification-setting/). Trong sandbox, chạy thêm `node check-staging.mjs`. Khi bật checkout và trước mỗi lần tạo đơn thử, hệ thống kiểm tra lại cấu hình. Lệnh tạm dừng luôn có hiệu lực nếu bấm trong lúc kiểm tra.
+Chạy `node deployment.mjs check-only` để đọc Paddle. Lệnh chỉ gửi GET, đối chiếu từng sản phẩm, giá và đích nhận thông báo. Xem [cấu hình thông báo Paddle](https://developer.paddle.com/api-reference/notification-settings/get-notification-setting/). Trong sandbox, chạy thêm `node check-staging.mjs`. Khi bật checkout và trước mỗi lần tạo đơn thử, hệ thống kiểm tra lại cấu hình. Lệnh tạm dừng luôn có hiệu lực nếu bấm trong lúc kiểm tra.
 
 Đích phải đăng ký ít nhất các sự kiện sau.
 

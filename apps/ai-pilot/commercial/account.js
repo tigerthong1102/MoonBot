@@ -46,7 +46,7 @@ const errors = {
   invalid_catalog: "Kiểm tra tên, mô hình đã chọn và giới hạn từng gói.",
   five_hour_limit: t("Đã chạm giới hạn 5 giờ của Plus. Kiểm tra lúc hạn mức bắt đầu phục hồi.", "You reached the Plus five-hour limit. Check when usage recovers."),
   daily_limit: t("Đã chạm giới hạn trong 24 giờ gần nhất của kỳ này.", "You reached the 24-hour limit for this period."),
-  weekly_limit: t("Đã chạm giới hạn trong 7 ngày gần nhất của kỳ này.", "You reached the 7-day limit for this period."),
+  weekly_limit: t("Đã chạm giới hạn 7 ngày. Xem thời điểm có thể dùng tiếp trong tài khoản.", "You reached the 7-day limit for this period."),
   commission_changed: t("Số liệu đã thay đổi. Hãy tải lại danh sách trước khi duyệt.", "The amounts changed. Refresh before approving."),
   commission_review: t("Kiểm tra lại điều kiện và trạng thái hoa hồng.", "Check the commission status and eligibility."),
   stale_referral_policy: "Chính sách đã thay đổi. Hãy cập nhật và kiểm tra lại trước khi xác nhận.",
@@ -332,7 +332,7 @@ function commissionRow(root, row) {
     methods.length ? "Xét chi thủ công · " + methods.join(", ") : "Tạm dừng chi trả theo chính sách này.",
   );
 }
-function referralSettings(root, terms, control) {
+function referralSettings(root, terms, plans, control) {
   if (!terms) return;
   const section = node(root, "details", "");
   node(section, "summary", "Chính sách giới thiệu · phiên bản " + terms.version);
@@ -361,14 +361,7 @@ function referralSettings(root, terms, control) {
     ],
     terms.methods,
   );
-  const eligible = selects(
-    [
-      ["plus", "Plus"],
-      ["super", "Super"],
-      ["ultra", "Ultra"],
-    ],
-    terms.eligiblePlans,
-  );
+  const eligible = selects(plans.map(({ id, name }) => [id, name]), terms.eligiblePlans);
   const selected = (entries) => entries.filter(([, input]) => input.checked).map(([id]) => id);
   action(section, "Lưu phiên bản mới", () =>
     control("policy", terms.version, {
@@ -411,7 +404,7 @@ function catalogSettings(root, data, control) {
     const toggle = () => { for (const [, input] of choices) input.disabled = follow.checked; };
     follow.onchange = toggle;
     toggle();
-    const maximum = p.id === "ultra" ? 5 : 3;
+    const maximum = ["ultra", "max"].includes(p.id) ? 5 : 3;
     const parallel = field("Số yêu cầu đồng thời (1–" + maximum + ")", p.concurrency, "number");
     parallel.min = "1";
     parallel.max = String(maximum);
@@ -581,7 +574,7 @@ function renderAdmin(data) {
   if (data.payosRates) payosRateSettings(root, data.payosRates, data.catalog.revision, control, node, action);
   if (data.notices) noticeSettings(root, data.notices, { node, action, control });
   if (data.environment !== "live" && data.policy) {
-    referralSettings(root, data.policy, control);
+    referralSettings(root, data.policy, data.catalog.plans, control);
     commissionQueue(root, { node, action, bind, api, control, cents });
   }
   const subject = node(root, "input", "");
@@ -666,7 +659,10 @@ function offerCard(parent, p) {
   for (const w of windows) {
     if (!w.limit) continue;
     const span = w.hours === 168 ? t("7 ngày", "7 days") : w.hours + t(" giờ", " hours");
-    node(card, "p", t(span + " gần nhất trong kỳ", "Last " + span + " this period") + " · " + usd(w.limit));
+    const label = w.fixed
+      ? t("Đặt lại mỗi 7 ngày từ đầu kỳ, chia theo số ngày thực tế. Tối đa", "Resets every 7 days from period start, prorated by days. Maximum")
+      : t(span + " gần nhất trong kỳ", "Last " + span + " this period");
+    node(card, "p", label + " · " + usd(w.limit));
   }
   if (p.models.length > 5) {
     const list = node(card, "details", "");
@@ -749,9 +745,11 @@ async function refresh() {
     );
     for (const w of g.windows ?? []) {
       const span = w.hours === 168 ? t("7 ngày", "7 days") : w.hours + t(" giờ", " hours");
-      const windowLabel = t(span + " gần nhất · Còn ", "Last " + span + " · Remaining ");
+      const windowLabel = w.fixed
+        ? t("Đợt hiện tại · Còn ", "Current interval · Remaining ")
+        : t(span + " gần nhất · Còn ", "Last " + span + " · Remaining ");
       const recovery = w.nextAt
-        ? t(" · Bắt đầu phục hồi ", " · Starts to recover ") + new Date(w.nextAt).toLocaleString(t("vi-VN", "en-US"))
+        ? (w.fixed ? t(" · Đặt lại ", " · Resets ") : t(" · Bắt đầu phục hồi ", " · Starts to recover ")) + new Date(w.nextAt).toLocaleString(t("vi-VN", "en-US"))
         : "";
       node(summary, "p", windowLabel + usd(w.remaining) + " / " + usd(w.limit) + recovery);
     }

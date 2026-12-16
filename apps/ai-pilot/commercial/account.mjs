@@ -53,8 +53,8 @@ function account(s, owner, billing) {
   const restart = s.restartable(c);
   const pinned = restart ? latest : s.catalog.read(c?.revision);
   const limit = s.environment === "live" && (!c || restart) ? billing.newOrderLimit() : Infinity;
-  const visible = pinned.plans.map((p, i) =>
-    visiblePlan(s, { ...p, available: latest.plans[i].available && p.allowance <= limit }));
+  const visible = pinned.plans.map((p) =>
+    visiblePlan(s, { ...p, available: latest.plans.some((row) => row.id === p.id && row.available) && p.allowance <= limit }));
   const choices = g ? visible.find((p) => p.id === g.plan).models : enabledModels(s, s.availableModels?.() ?? models);
   const routines = !!s.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='ai_schedule_runs'");
   const routineJoin = routines ? "LEFT JOIN ai_schedule_runs z ON z.owner=r.owner AND z.id=r.id" : "";
@@ -464,6 +464,11 @@ function createAccount(
           return json(s.referrals.queue(body));
         }
         if (body.action === "lookup") return json(lookupAccounts(s, body));
+        if (body.action === "providerUsage") {
+          const result = await ai.providerUsage(body.name);
+          await authorize();
+          return json(result);
+        }
         if (body.action === "funding") {
           const result = await ai.funding();
           await authorize();

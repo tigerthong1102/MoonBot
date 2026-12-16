@@ -134,7 +134,7 @@ test("displayed spending headroom includes the staging key, customer ceiling, ho
   const snapshot = () => consumption(s, ai, ["a"]).usage("a");
   const g = s.active("a");
   assert.equal(snapshot().spendable, 200000);
-  assert.equal(snapshot().remaining, 10000000);
+  assert.equal(snapshot().remaining, 15000000);
   s.run("UPDATE ai_periods SET ceiling=500 WHERE grantId=?", g.id);
   assert.equal(snapshot().spendable, 500);
   const { plans } = s.catalog.read();
@@ -146,7 +146,7 @@ test("displayed spending headroom includes the staging key, customer ceiling, ho
   assert.equal(snapshot().spendable, 220);
   s.run("INSERT INTO ai_controls VALUES('owner:a',1)");
   assert.equal(snapshot().spendable, 0);
-  assert.equal(snapshot().remaining, 9999920);
+  assert.equal(snapshot().remaining, 14999920);
   s.db.close();
 });
 
@@ -172,15 +172,15 @@ test("notice thresholds use total reserves without changing price, personal limi
     const original = plan.usage("a");
     const catalog = s.catalog.read();
     s.publishNotices("admin", 1, [1, 70, 93]);
-    for (const [spent, expected] of [[99999, 0], [100000, 1], [6999999, 1], [7000000, 70],
-      [9299999, 70], [9300000, 93], [9999999, 93], [10000000, 100]]) {
+    for (const [spent, expected] of [[149999, 0], [150000, 1], [10499999, 1], [10500000, 70],
+      [13949999, 70], [13950000, 93], [14999999, 93], [15000000, 100]]) {
       assert.equal(s.noticeAt({ spent, credits: original.allowance }), expected);
     }
     const grant = s.current("a");
-    s.reserve("a", grant.id, "held", original.models[0], 100000, 200000);
+    s.reserve("a", grant.id, "held", original.models[0], 150000, 200000);
     const held = plan.usage("a");
     assert.equal(held.used, 0);
-    assert.equal(held.pending, 100000);
+    assert.equal(held.pending, 150000);
     assert.equal(held.noticeAt, 1);
     s.publishNotices("admin", 2, [2, 70, 93]);
     assert.deepEqual(plan.usage("a"), { ...held, noticeAt: 0 });

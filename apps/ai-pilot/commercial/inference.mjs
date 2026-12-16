@@ -1,6 +1,7 @@
 import { SandboxInvitations } from "./enrollment.mjs";
 import { rememberExcess } from "./cost-risk.mjs";
-import { keyLimit, sandboxTotalLimit } from "./allowance.mjs";
+import { periodKeys } from "./period-keys.mjs";
+import { keyLimit, sandboxKeyLimit, sandboxTotalLimit } from "./allowance.mjs";
 import { receiveChat } from "./streaming.mjs";
 import { workEngine } from "./work.mjs";
 import { liveFunding } from "./live-funding.mjs";
@@ -201,6 +202,14 @@ export function inference(s, config, api = openRouter()) {
     !sandbox || owners instanceof SandboxInvitations || (owners.length === 3 && new Set(owners).size === 3),
     "staging_accounts",
   );
+  if (config.sandboxKeyLimits !== undefined) {
+    const limits = config.sandboxKeyLimits;
+    const catalog = s.catalog.read().plans;
+    check(sandbox && limits && Object.keys(limits).length === catalog.length &&
+      catalog.every(({ id: plan }) => Number.isSafeInteger(limits[plan]) &&
+        limits[plan] > 0 && limits[plan] <= sandboxKeyLimit), "staging_limit");
+    s.sandboxKeyLimits = Object.freeze({ ...limits });
+  }
   s.db.exec(`
     CREATE TABLE IF NOT EXISTS ai_keys(grantId TEXT PRIMARY KEY REFERENCES grants(id),name TEXT UNIQUE,workspace TEXT,
       cap INTEGER,state TEXT,hash TEXT UNIQUE,sealed BLOB);
@@ -271,7 +280,7 @@ export function inference(s, config, api = openRouter()) {
     const cap = keyLimit(s, g);
     const name = "startupbot-" + s.environment + "-" + randomUUID();
     s.ledger.tx(() => {
-      check(s.active(g.owner).id === g.id);
+      s.requireAllowance(g.owner, g.id, 1, cap);
       funds.requireCoverage("provision");
       if (sandbox)
         check(
@@ -320,14 +329,31 @@ export function inference(s, config, api = openRouter()) {
         },
         "PUT",
       );
+      const [detail, assignmentState] = await Promise.all([metadata(k), readAssignment(k)]);
+      confirmKey(g, cap, detail, assignmentState);
       s.enabled("provision", g.owner);
-      check(s.active(g.owner).id === g.id);
+      check(s.active(g.owner).id === g.id, "no_active_period");
       check(s.run("UPDATE ai_keys SET state='ready' WHERE grantId=? AND state='assigning'", g.id).changes);
     } catch (error) {
       await disable(g.id);
       throw error;
     }
     return keyRow(g.id);
+  }
+  function confirmKey(g, cap, detail, assignments) {
+    check(
+      detail.disabled === false &&
+        detail.limit_reset === null &&
+        detail.include_byok_in_limit === true &&
+        Date.parse(detail.expires_at) === g.end &&
+        micros(detail.limit) === cap &&
+        micros(detail.usage) <= g.spent,
+      "key_review",
+    );
+    check(
+      assignments.data.policy_ids.length === 1 && assignments.data.policy_ids[0] === guardrail,
+      "guardrail_review",
+    );
   }
   async function verified(g, k, model, selected) {
     check(k.state === "ready", "key_review");
@@ -336,25 +362,13 @@ export function inference(s, config, api = openRouter()) {
       api(guard, management),
       readAssignment(k),
     ]);
-    check(
-      detail.disabled === false &&
-        detail.limit_reset === null &&
-        detail.include_byok_in_limit === true &&
-        Date.parse(detail.expires_at) === g.end &&
-        micros(detail.limit) === k.cap &&
-        micros(detail.usage) <= g.spent,
-      "key_review",
-    );
+    confirmKey(g, k.cap, detail, assignments);
     if (approved)
       check(approved.includes(model) && matchesPolicy(policy.data, guardrail, approved), "guardrail_review");
     else {
       const active = policyFor(policy.data, guardrail);
       check(active.version(selected.pin) && active.provider(selected.tag), "guardrail_review");
     }
-    check(
-      assignments.data.policy_ids.length === 1 && assignments.data.policy_ids[0] === guardrail,
-      "guardrail_review",
-    );
     return open(master, scope(g, k), k.sealed);
   }
   async function reconcile(owner, request) {
@@ -462,7 +476,11 @@ export function inference(s, config, api = openRouter()) {
     if (starting) return starting;
     const key = keyRow(g.id);
     if (key) return key;
-    const pending = funds.refresh().then(() => provision(g, funds));
+    const pending = funds.refresh().then(async () => {
+      const newer = funds.pending?.();
+      if (newer) await newer;
+      return provision(g, funds);
+    });
     provisioning.set(g.id, pending);
     try {
       return await pending;
@@ -548,6 +566,8 @@ export function inference(s, config, api = openRouter()) {
     const k = await readyKey(g, funds);
     const key = await verified(g, k, model, selected);
     await funds.refresh();
+    const newer = funds.pending?.();
+    if (newer) await newer;
     await authorize();
     check(keyRow(g.id)?.state === "ready");
     const reservation = typeof record === "function" ? record : record?.reserve;
@@ -673,6 +693,7 @@ export function inference(s, config, api = openRouter()) {
     },
     fundingGuard: funding,
     funding: () => (s.funding ?? funding).refresh(),
+    ...periodKeys(s, config, readyKey, metadata, micros),
     ...providerOperations(s, reconcile),
   };
 }

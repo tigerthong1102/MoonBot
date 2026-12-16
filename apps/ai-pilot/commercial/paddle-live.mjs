@@ -1,3 +1,4 @@
+import { configuredPrices } from "./paddle-base.mjs";
 import { requireState as check } from "./periods.mjs";
 
 export async function checkMerchant(api) {
@@ -41,11 +42,10 @@ export async function checkLiveCheckout(api, config) {
 export function acceptanceMapping(config) {
   check(config.environment === "live", "live_only");
   const { price, product } = config.acceptance ?? {};
-  const mappings = [config.plus, config.super, config.ultra, config.acceptance];
+  const mappings = configuredPrices(config, "acceptance_mapping");
   check(
-    mappings.every((row) => /^pri_[a-z0-9]{26}$/.test(row?.price) && /^pro_[a-z0-9]{26}$/.test(row?.product)) &&
-      new Set(mappings.map((row) => row.price)).size === mappings.length &&
-      new Set(mappings.map((row) => row.product)).size === mappings.length,
+    /^pri_[a-z0-9]{26}$/.test(price) && /^pro_[a-z0-9]{26}$/.test(product) &&
+      mappings.every((row) => row.price !== price && row.commercialPrice !== price && row.product !== product),
     "acceptance_mapping",
   );
   return { price, product };

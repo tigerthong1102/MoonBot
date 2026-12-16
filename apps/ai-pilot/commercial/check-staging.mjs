@@ -27,7 +27,7 @@ export async function preflight(config, env, http = fetch, catalog, candidates =
     "workspace_or_policy",
   );
   const snapshot = catalog?.read();
-  await verifyPayments(config, env, http, snapshot?.plans);
+  const { prices } = await verifyPayments(config, env, http, snapshot?.plans);
   const router = openRouter(http);
   const key = env.OPENROUTER_MANAGEMENT_KEY;
   const inventory = await routeSnapshot(router, config, key, candidates);
@@ -46,7 +46,7 @@ export async function preflight(config, env, http = fetch, catalog, candidates =
   return {
     environment: "sandbox",
     lifetimeLimit,
-    prices: 3,
+    prices,
     models: routes.length,
     routes,
     visibleKeys: list.data.length,

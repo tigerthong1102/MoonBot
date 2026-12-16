@@ -63,6 +63,32 @@ describe("private CEO procedures", () => {
     expect(blank.send("Kiểm tra")).not.toContain(check);
   });
 
+  it("keeps the teacher after moving a folder without granting another project the procedure", () => {
+    const { create, settings } = notebook();
+    const source = create(), linked = create();
+    source.teach(name, check);
+    expect(linked.send(use)).toContain(check);
+    source.task.projectId = "other";
+    linked.task.projectId = "other";
+    const open = () => assertLessonTurn("ken", source.task, { sender: { id: settings.user } });
+    expect(open).not.toThrow();
+    expect(source.send("/learn --show")).toContain(check);
+    expect(linked.send("Check")).not.toContain(check);
+    expect(create("other").send(use)).not.toContain(check);
+    settings.user = "ben";
+    expect(open).toThrow(/Only the teacher/);
+    settings.user = "alice";
+    delete source.task.projectId;
+    expect(open).not.toThrow();
+    expect(source.send("/learn --forget " + name)).toContain("removed");
+    expect(source.send("Check")).not.toContain(check);
+    const root = create();
+    delete root.task.projectId;
+    root.send("/learn --teach " + name);
+    root.task.projectId = "other";
+    expect(root.send("/learn --cancel")).toContain("Draft closed");
+  });
+
   it("requires review of the exact steps, follows corrections and stops on an edited branch or missing source", () => {
     const { create, settings, tasks } = notebook();
     const a = create(), b = create();

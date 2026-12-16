@@ -25,7 +25,7 @@ const bundle = await build({
   define: { "process.env.NODE_ENV": '"production"', "import.meta.env": "{}", "import.meta.glob": "fixtureImages" },
 });
 const views = {
-  device: ["typed", "linked", "details", "guestShare", "ownerShare", "emptyShare", "phones", "removed", "serverCommands"],
+  device: ["typed", "linked", "details", "guestShare", "ownerShare", "emptyShare", "phones", "shared", "removed", "serverCommands"],
   call: ["openai", "azure", "custom", "gemini", "elevenlabs", "fish", "codex", "overrideFish", "overrideOpen"],
   composer: ["commands", "mention", "unmatched", "retry", "excerpt", "stop", "stopping", "next", "capacity", "context", "roomContext"],
   approval: ["menuWide", "menuCompact", "session", "key", "command", "computer", "longSite", "outbound"],

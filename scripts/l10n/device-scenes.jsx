@@ -40,26 +40,29 @@ window.renderScene = async (code, view) => {
   };
   const share = ["guestShare", "ownerShare", "emptyShare"].includes(view);
   const panel = view === "typed" || view === "linked";
-  const isHere = view === "phones";
+  const shared = view === "shared";
+  const isHere = view === "phones" || shared;
   flushSync(() => root.render(
     <StoreContext.Provider value={data}>
-      <div className="mx-auto max-w-xl p-4 text-ink [overflow-wrap:anywhere]">
-        {panel ? <div data-add-panel="" className="flex flex-col gap-4">
-          <Segmented wrap label={t("devicesPage.addFlow.computerModeLabel")} attr="data-add-computer-mode" value="share" onChange={unexpected}
-            options={[{ value: "connect", label: t("devicesPage.addFlow.computerConnect") }, { value: "share", label: t("devicesPage.addFlow.computerShare") }]} />
-          <PairCodePanel kind="computer" address={view === "typed" ? null : origin} onConnected={unexpected} />
-        </div> : share ? <ShareComputerPanel network={view === "emptyShare" ? null : network} advanced={false} onBack={unexpected} onChanged={unexpected} onShareTailnet={unexpected} />
-         : isHere ? <HereSection device={here} mark={null} opened={{ id: null, toggle: unexpected }} now={86400001} onAction={unexpected}
-            network={{ network, line: null, action: null, share: { on: false, onPhonesOff: unexpected, onToggle: unexpected } }} />
-         : view === "serverCommands" ? <div className="flex flex-col gap-3"><ServerCommands /></div>
-         : view === "removed" ? <DevicesNotice text={t("devicesPage.removal.savedConnectionWithSignIn")} onDismiss={unexpected} />
-         : <DeviceDetails device={device} onAction={unexpected} onRemoved={unexpected} now={86400001} pairing={false} onPairing={unexpected} />}
+      <div data-settings-look="simple">
+        <div data-settings-page-open="devices" className="mx-auto max-w-xl p-4 text-ink [overflow-wrap:anywhere]">
+          {panel ? <div data-add-panel="" className="flex flex-col gap-4">
+            <Segmented wrap label={t("devicesPage.addFlow.computerModeLabel")} attr="data-add-computer-mode" value="share" onChange={unexpected}
+              options={[{ value: "connect", label: t("devicesPage.addFlow.computerConnect") }, { value: "share", label: t("devicesPage.addFlow.computerShare") }]} />
+            <PairCodePanel kind="computer" address={view === "typed" ? null : origin} onConnected={unexpected} />
+          </div> : share ? <ShareComputerPanel network={view === "emptyShare" ? null : network} advanced={false} onBack={unexpected} onChanged={unexpected} onShareTailnet={unexpected} />
+           : isHere ? <HereSection device={here} mark={null} opened={{ id: null, toggle: unexpected }} now={86400001} onAction={unexpected}
+              network={{ network: { ...network, shared }, line: null, action: null, share: { on: shared, onPhonesOff: unexpected, onToggle: unexpected } }} />
+           : view === "serverCommands" ? <div className="flex flex-col gap-3"><ServerCommands /></div>
+           : view === "removed" ? <DevicesNotice text={t("devicesPage.removal.savedConnectionWithSignIn")} onDismiss={unexpected} />
+           : <DeviceDetails device={device} onAction={unexpected} onRemoved={unexpected} now={86400001} pairing={false} onPairing={unexpected} />}
+        </div>
       </div>
     </StoreContext.Provider>
   ));
   const find = selector => document.querySelector(selector);
   const target = panel ? "[data-pair-panel=computer]" : share ? "[data-share-create]:not(:disabled),[data-share-none]" :
-    isHere ? "[data-network-phones-off]" : view === "serverCommands" ? "[data-server-command]" :
+    shared ? "[data-network-share=on]" : isHere ? "[data-network-phones-off]" : view === "serverCommands" ? "[data-server-command]" :
     view === "removed" ? "[data-devices-notice-close]" : "[data-device-sign-out]";
   for (let i = 0; i < 40 && !find(target); i++) await tick();
   if (!find(target)) throw Error("Missing " + view + " " + code + " " + document.body.innerText.slice(0, 120));
@@ -71,8 +74,9 @@ window.renderScene = async (code, view) => {
     const track = toggle.getBoundingClientRect();
     const thumb = toggle.firstElementChild.getBoundingClientRect();
     const rtl = document.documentElement.dir === "rtl";
+    if (toggle.getAttribute("aria-checked") !== String(shared)) throw Error("Wrong switch state " + code);
     if (Math.abs(thumb.top + thumb.height / 2 - track.top - track.height / 2) > 1 ||
-        (rtl ? thumb.left < track.left + track.width / 2 : thumb.right > track.left + track.width / 2)) throw Error("Incorrect switch layout " + code);
+        Math.abs(thumb.left + thumb.width / 2 - (track.left + track.width / 2 + (rtl !== shared ? 6 : -6))) > 1) throw Error("Incorrect switch layout " + code);
   }
   if (panel && (!find("[data-computer-code-access]")?.getClientRects().length || find("[data-pairing-code]")?.dir !== "ltr")) throw Error("Missing access scope or code direction");
   if (share && !find("[data-share-safety=" + (view === "guestShare" ? "guest" : "own") + "]")) throw Error("Missing share notice");

@@ -335,7 +335,7 @@
     <string name="pairing_invalid_code">これは StartupBot のペアリング用 QR コードではありません。</string>
     <string name="pairing_failure">ペアリングに失敗しました。</string>
     <string name="pairing_no_address">パソコンのアドレスを取得できませんでした。パソコンの QR コードの横にアドレスが表示されていれば、入力してください。</string>
-    <string name="pairing_discovery_permission">このネットワークでデバイスを探すには、%1$sへのアクセスを許可してください。現在はオフですが、QRコードのスキャンや下の欄へのアドレス入力は可能です。</string>
+    <string name="pairing_discovery_permission">このネットワークでのデバイス検索に必要な権限（%1$s）が許可されていません。許可しなくても、QRコードをスキャンするか、下にアドレスを入力できます。</string>
     <string name="pairing_scan_instructions">QRコードをスキャンし、コンピュータの名前をチェックし、確認します。 住所と一回の認証は、あなたのために安全に記入されます。</string>
     <string name="pairing_wifi_help">まだ見つかりません。スマートフォンとパソコンが同じWi-Fiに接続されていることを確認してください。ゲストネットワークではデバイス同士を検出できないことがよくあります。下の欄にアドレスを直接入力することもできます。</string>
     <string name="pairing_tailscale_help">パソコンが表示されない場合は、両方のデバイスに Tailscale をインストールし、同じアカウントでサインインしてください。末尾が .ts.net のパソコン名を下に入力してください。</string>
@@ -365,7 +365,7 @@
     <string name="settings_notifications_are_on">通知はオンです</string>
     <string name="settings_open_notification_settings">オープン通知設定</string>
     <string name="pairing_discovery_retrying">地元の発見が中断された。 退職...</string>
-    <string name="pairing_discovery_off">ローカルネットワークへのアクセスがオフになっています。「付近のデバイス」の権限を許可するか、下に Tailscale アドレスを入力してください。</string>
+    <string name="pairing_discovery_off">このネットワークではデバイスを検索できません。付近のデバイスとローカルネットワークへのアクセス権限を確認するか、下に Tailscale アドレスを入力してください。</string>
     <string name="pairing_discovery_unavailable">現在、ローカルネットワークを検索できません。パソコンの QR コードの横にアドレスが表示されていれば、入力してください。</string>
     <string name="pairing_discovery_interrupted">このスマートフォンでローカルネットワークの検索が繰り返し中断されています。パソコンの QR コードの横にアドレスが表示されていれば、入力してください。</string>
     <string name="ui_command_computer">オープンライブスクリーン&amp;デスクトップコントロール</string>

@@ -365,7 +365,7 @@
     <string name="settings_notifications_are_on">通知已開啟</string>
     <string name="settings_open_notification_settings">開放通知設置</string>
     <string name="pairing_discovery_retrying">地方發現被中斷。 退休...</string>
-    <string name="pairing_discovery_off">區域網路存取權已關閉。請啟用「附近的裝置」權限，或在下方輸入 Tailscale 位址。</string>
+    <string name="pairing_discovery_off">目前無法在此網路上搜尋裝置。請檢查附近裝置和區域網路的存取權限，或在下方輸入 Tailscale 位址。</string>
     <string name="pairing_discovery_unavailable">目前無法搜尋區域網路中的裝置。如果電腦上的 QR 碼旁顯示位址，請在這裡輸入。</string>
     <string name="pairing_discovery_interrupted">這支手機在區域網路中搜尋裝置時屢次中斷。如果電腦上的 QR 碼旁顯示位址，請在這裡輸入。</string>
     <string name="ui_command_computer">打開直播屏幕和桌面控制器</string>

@@ -54,13 +54,25 @@ private struct AccountChatIntro: View {
 }
 
 struct CompanionWelcomeView: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     @AppStorage(PrefKey.language) private var language = AppLanguage.system.rawValue
     let onConnect: () -> Void
     let onSkip: () -> Void
 
+    private func welcomeAvatar(size: CGFloat) -> some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: size * 0.27, style: .continuous)
+                .fill(MausPalette.color("blue").opacity(0.12))
+                .frame(width: size, height: size)
+            MausAvatar(color: "blue", size: size * 0.77, state: .happy, animated: false)
+                .accessibilityHidden(true)
+        }
+    }
+
     var body: some View {
+        let compactHeader = typeSize >= .xxLarge
         ScrollView {
-            VStack(spacing: 20) {
+            VStack(spacing: compactHeader ? 10 : 20) {
                 Menu {
                     Picker("Language", selection: $language) {
                         ForEach(AppLanguage.allCases) { option in
@@ -75,23 +87,32 @@ struct CompanionWelcomeView: View {
                 }
                 .accessibilityIdentifier("welcome-language")
 
-                ZStack {
-                    RoundedRectangle(cornerRadius: 32, style: .continuous)
-                        .fill(MausPalette.color("blue").opacity(0.12))
-                        .frame(width: 120, height: 120)
-                    MausAvatar(color: "blue", size: 92, state: .happy, animated: false)
-                        .accessibilityHidden(true)
+                if compactHeader {
+                    HStack(spacing: 12) {
+                        if !typeSize.isAccessibilitySize {
+                            welcomeAvatar(size: 56)
+                        }
+                        Text(verbatim: "StartupBot")
+                            .font(.title.bold())
+                            .multilineTextAlignment(.center)
+                    }
+                } else {
+                    welcomeAvatar(size: 120)
                 }
 
-                VStack(spacing: 12) {
-                    Text(verbatim: "StartupBot")
-                        .font(.largeTitle.bold())
-                        .multilineTextAlignment(.center)
+                VStack(spacing: compactHeader ? 8 : 12) {
+                    if !compactHeader {
+                        Text(verbatim: "StartupBot")
+                            .font(.largeTitle.bold())
+                            .multilineTextAlignment(.center)
+                    }
                     Text("Build Your AI Team")
                         .font(.title2.weight(.semibold))
                         .multilineTextAlignment(.center)
                     if MobileChatButton.connection != nil {
-                        AccountChatIntro().font(.title3)
+                        AccountChatIntro()
+                            .font(.title3)
+                            .accessibilityIdentifier("welcome-account-intro")
                     } else {
                         Text("Open chats, approve actions, and send new work from this device.")
                             .font(.title3)

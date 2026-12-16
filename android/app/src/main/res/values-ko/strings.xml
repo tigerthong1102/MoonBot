@@ -335,7 +335,7 @@
     <string name="pairing_invalid_code">StartupBot 페어링용 QR 코드가 아닙니다.</string>
     <string name="pairing_failure">페어링에 실패했습니다.</string>
     <string name="pairing_no_address">컴퓨터 주소를 가져올 수 없습니다. 컴퓨터의 QR 코드 옆에 주소가 표시되면 여기에 입력하세요.</string>
-    <string name="pairing_discovery_permission">이 네트워크에서 기기를 찾으려면 %1$s 권한이 필요합니다. 현재 이 권한이 꺼져 있습니다. QR 코드를 스캔하거나 아래에 주소를 입력할 수도 있습니다.</string>
+    <string name="pairing_discovery_permission">이 네트워크에서 기기를 찾는 데 필요한 권한(%1$s)이 꺼져 있습니다. 권한을 허용하지 않아도 QR 코드를 스캔하거나 아래에 주소를 입력할 수 있습니다.</string>
     <string name="pairing_scan_instructions">QR 코드를 스캔하고, 컴퓨터 이름을 확인하고, 확인합니다. 주소와 한 번의 인증서가 안전하게 당신을 위해 채워집니다.</string>
     <string name="pairing_wifi_help">아직 기기를 찾지 못했습니다. 휴대전화와 컴퓨터가 같은 Wi-Fi 네트워크에 연결되어 있는지 확인하세요. 게스트 네트워크에서는 기기끼리 서로 찾지 못하는 경우가 많습니다. 아래에 주소를 직접 입력해도 됩니다.</string>
     <string name="pairing_tailscale_help">컴퓨터가 계속 표시되지 않으면 두 기기에 Tailscale 앱을 설치하고 같은 계정으로 로그인하세요. 아래에 ‘.ts.net’으로 끝나는 컴퓨터 이름을 입력하세요.</string>
@@ -365,7 +365,7 @@
     <string name="settings_notifications_are_on">알림이 켜져 있습니다</string>
     <string name="settings_open_notification_settings">공개 통지 설정</string>
     <string name="pairing_discovery_retrying">로컬 네트워크에서 기기 검색이 중단되었습니다. 다시 시도하는 중…</string>
-    <string name="pairing_discovery_off">로컬 네트워크 접근이 꺼져 있습니다. 주변 기기 접근을 허용하거나 아래에 Tailscale 주소를 입력하세요.</string>
+    <string name="pairing_discovery_off">이 네트워크에서 기기를 검색할 수 없습니다. 주변 기기 및 로컬 네트워크 접근 권한을 확인하거나 아래에 Tailscale 주소를 입력하세요.</string>
     <string name="pairing_discovery_unavailable">지금은 로컬 네트워크에서 기기를 검색할 수 없습니다. 컴퓨터의 QR 코드 옆에 주소가 표시되면 여기에 입력하세요.</string>
     <string name="pairing_discovery_interrupted">이 휴대전화에서 로컬 네트워크 검색이 계속 중단됩니다. 컴퓨터의 QR 코드 옆에 주소가 표시되면 여기에 입력하세요.</string>
     <string name="ui_command_computer">오픈 라이브 스크린 &amp; 데스크톱 컨트롤</string>

@@ -335,7 +335,7 @@
     <string name="pairing_invalid_code">यह StartupBot का पेयरिंग QR कोड नहीं है।</string>
     <string name="pairing_failure">पेयरिंग विफल रही।</string>
     <string name="pairing_no_address">कंप्यूटर का पता नहीं मिल सका। अगर कंप्यूटर पर QR कोड के पास पता दिखे, तो उसे यहाँ दर्ज करें।</string>
-    <string name="pairing_discovery_permission">इस नेटवर्क पर डिवाइस खोजने के लिए %1$s की अनुमति दें। अभी यह अनुमति बंद है। आप इसके बिना भी QR कोड स्कैन कर सकते हैं या नीचे पता दर्ज कर सकते हैं।</string>
+    <string name="pairing_discovery_permission">इस नेटवर्क पर डिवाइस खोजने के लिए ज़रूरी अनुमति अभी नहीं मिली है (%1$s)। आप इसके बिना भी QR कोड स्कैन कर सकते हैं या नीचे पता दर्ज कर सकते हैं।</string>
     <string name="pairing_scan_instructions">QR कोड स्कैन करें, कंप्यूटर का नाम देखें और पुष्टि करें। पता और एक बार प्रमाण पत्र सुरक्षित रूप से आपके लिए भर दिया जाता है।</string>
     <string name="pairing_wifi_help">अभी तक कुछ नहीं मिला। जाँचें कि यह फ़ोन और आपका कंप्यूटर एक ही वाई-फ़ाई नेटवर्क पर हैं। गेस्ट नेटवर्क पर अक्सर डिवाइस एक-दूसरे को नहीं खोज पाते। आप नीचे पता खुद भी दर्ज कर सकते हैं।</string>
     <string name="pairing_tailscale_help">अगर कंप्यूटर अब भी नहीं दिख रहा है, तो दोनों डिवाइस पर Tailscale इंस्टॉल करें और एक ही खाते से साइन इन करें। नीचे कंप्यूटर का वह नाम दर्ज करें जिसके आखिर में .ts.net है।</string>
@@ -365,7 +365,7 @@
     <string name="settings_notifications_are_on">सूचनाएँ चालू हैं</string>
     <string name="settings_open_notification_settings">खुले सूचना सेटिंग्स</string>
     <string name="pairing_discovery_retrying">स्थानीय खोज को रोक दिया गया है। सेवानिवृत्त...</string>
-    <string name="pairing_discovery_off">स्थानीय नेटवर्क का ऐक्सेस बंद है। आस-पास के डिवाइस की अनुमति चालू करें या नीचे Tailscale का पता दर्ज करें।</string>
+    <string name="pairing_discovery_off">इस नेटवर्क पर डिवाइस नहीं खोजे जा सकते। आस-पास के डिवाइस और स्थानीय नेटवर्क के ऐक्सेस की अनुमतियाँ जाँचें या नीचे Tailscale का पता दर्ज करें।</string>
     <string name="pairing_discovery_unavailable">अभी लोकल नेटवर्क पर डिवाइस नहीं खोजे जा सकते। अगर कंप्यूटर पर QR कोड के पास पता दिखे, तो उसे यहाँ दर्ज करें।</string>
     <string name="pairing_discovery_interrupted">इस फ़ोन पर लोकल नेटवर्क में डिवाइस की खोज बार-बार रुक रही है। अगर कंप्यूटर पर QR कोड के पास पता दिखे, तो उसे यहाँ दर्ज करें।</string>
     <string name="ui_command_computer">Open Live Screen &amp; डेस्कटॉप नियंत्रण</string>

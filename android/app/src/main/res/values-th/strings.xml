@@ -335,7 +335,7 @@
     <string name="pairing_invalid_code">นี่ไม่ใช่คิวอาร์โค้ดสำหรับจับคู่ StartupBot</string>
     <string name="pairing_failure">จับคู่ไม่สำเร็จ</string>
     <string name="pairing_no_address">ไม่สามารถดึงที่อยู่ของคอมพิวเตอร์ได้ หากมีที่อยู่ข้างรหัส QR บนคอมพิวเตอร์ ให้กรอกที่นี่</string>
-    <string name="pairing_discovery_permission">หากต้องการค้นหาอุปกรณ์ในเครือข่ายนี้ ให้เปิดสิทธิ์ %1$s ซึ่งปิดอยู่ในขณะนี้ คุณยังสแกนรหัส QR หรือป้อนที่อยู่ด้านล่างได้</string>
+    <string name="pairing_discovery_permission">หากต้องการค้นหาอุปกรณ์ในเครือข่ายนี้ ให้เปิดสิทธิ์ที่ยังปิดอยู่ (%1$s) คุณยังสแกนรหัส QR หรือป้อนที่อยู่ด้านล่างได้</string>
     <string name="pairing_scan_instructions">สแกนรหัส QR, ตรวจสอบชื่อคอมพิวเตอร์และยืนยัน ที่อยู่และใบรับรองครั้งเดียวจะถูกเติมเต็มอย่างปลอดภัยสําหรับคุณ</string>
     <string name="pairing_wifi_help">ยังไม่พบอุปกรณ์ ตรวจสอบว่าโทรศัพท์และคอมพิวเตอร์เชื่อมต่อกับเครือข่าย Wi-Fi เดียวกัน เครือข่ายสำหรับผู้มาเยือนมักป้องกันไม่ให้อุปกรณ์ค้นพบกัน คุณป้อนที่อยู่ด้านล่างแทนได้</string>
     <string name="pairing_tailscale_help">หากยังไม่พบคอมพิวเตอร์ ให้ติดตั้ง Tailscale ในอุปกรณ์ทั้งสองเครื่องแล้วลงชื่อเข้าใช้ด้วยบัญชีเดียวกัน กรอกชื่อคอมพิวเตอร์ที่ลงท้ายด้วย .ts.net ด้านล่าง</string>
@@ -365,7 +365,7 @@
     <string name="settings_notifications_are_on">การแจ้งเตือนเปิดอยู่</string>
     <string name="settings_open_notification_settings">การตั้งค่าการแจ้งเตือนเปิด</string>
     <string name="pairing_discovery_retrying">การค้นหาอุปกรณ์ในเครือข่ายหยุดชะงัก กำลังลองอีกครั้ง…</string>
-    <string name="pairing_discovery_off">ปิดการเข้าถึงเครือข่ายในพื้นที่อยู่ โปรดอนุญาตให้เข้าถึงอุปกรณ์ที่อยู่ใกล้เคียงหรือป้อนที่อยู่ Tailscale ด้านล่าง</string>
+    <string name="pairing_discovery_off">ขณะนี้ค้นหาอุปกรณ์ในเครือข่ายนี้ไม่ได้ ตรวจสอบสิทธิ์เข้าถึงอุปกรณ์ใกล้เคียงและเครือข่ายในพื้นที่ หรือป้อนที่อยู่ Tailscale ด้านล่าง</string>
     <string name="pairing_discovery_unavailable">ขณะนี้ค้นหาอุปกรณ์ในเครือข่ายภายในไม่ได้ หากมีที่อยู่ข้างรหัส QR บนคอมพิวเตอร์ ให้กรอกที่นี่</string>
     <string name="pairing_discovery_interrupted">การค้นหาอุปกรณ์ในเครือข่ายภายในบนโทรศัพท์เครื่องนี้หยุดชะงักบ่อยครั้ง หากมีที่อยู่ข้างรหัส QR บนคอมพิวเตอร์ ให้กรอกที่นี่</string>
     <string name="ui_command_computer">หน้าจอสดเปิดและควบคุมหน้าจอ</string>

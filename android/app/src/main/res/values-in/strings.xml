@@ -335,7 +335,7 @@
     <string name="pairing_invalid_code">Ini bukan kode QR untuk memasangkan StartupBot.</string>
     <string name="pairing_failure">Gagal memasangkan.</string>
     <string name="pairing_no_address">Alamat komputer tidak dapat diperoleh. Jika ada alamat di samping kode QR pada komputer, masukkan di sini.</string>
-    <string name="pairing_discovery_permission">Untuk menemukan perangkat di jaringan ini, izinkan akses ke %1$s. Akses saat ini dinonaktifkan. Anda tetap bisa memindai kode QR atau memasukkan alamat di bawah.</string>
+    <string name="pairing_discovery_permission">Untuk menemukan perangkat di jaringan ini, aktifkan izin yang masih nonaktif (%1$s). Anda tetap bisa memindai kode QR atau memasukkan alamat di bawah.</string>
     <string name="pairing_scan_instructions">Scan kode QR, periksa nama komputer, dan mengkonfirmasi. Alamat dan satu kali pengesahan diisi dengan aman untuk Anda.</string>
     <string name="pairing_wifi_help">Belum ada perangkat yang ditemukan. Pastikan ponsel dan komputer terhubung ke jaringan Wi-Fi yang sama. Jaringan tamu sering kali mencegah perangkat saling mendeteksi. Anda juga bisa memasukkan alamat di bawah.</string>
     <string name="pairing_tailscale_help">Jika komputer belum muncul, instal Tailscale di kedua perangkat dan masuk dengan akun yang sama. Masukkan nama komputer yang berakhiran .ts.net di bawah ini.</string>
@@ -365,7 +365,7 @@
     <string name="settings_notifications_are_on">Notifikasi aktif</string>
     <string name="settings_open_notification_settings">Settings Notification Terbuka</string>
     <string name="pairing_discovery_retrying">Pencarian perangkat di jaringan lokal terhenti. Mencoba lagi…</string>
-    <string name="pairing_discovery_off">Akses jaringan lokal dinonaktifkan. Izinkan akses ke perangkat di sekitar atau masukkan alamat Tailscale di bawah.</string>
+    <string name="pairing_discovery_off">Pencarian perangkat di jaringan ini tidak tersedia. Periksa izin akses ke perangkat di sekitar dan jaringan lokal, atau masukkan alamat Tailscale di bawah.</string>
     <string name="pairing_discovery_unavailable">Pencarian perangkat di jaringan lokal belum tersedia. Jika ada alamat di samping kode QR pada komputer, masukkan di sini.</string>
     <string name="pairing_discovery_interrupted">Pencarian di jaringan lokal terus terhenti di ponsel ini. Jika ada alamat di samping kode QR pada komputer, masukkan di sini.</string>
     <string name="ui_command_computer">Open Live Screen &amp; Desktop Controls</string>

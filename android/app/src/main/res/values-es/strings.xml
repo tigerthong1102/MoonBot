@@ -335,7 +335,7 @@
     <string name="pairing_invalid_code">Este código QR no sirve para vincular StartupBot.</string>
     <string name="pairing_failure">No se pudo vincular.</string>
     <string name="pairing_no_address">No se pudo obtener la dirección del ordenador. Si ves una dirección junto al código QR en el ordenador, introdúcela aquí.</string>
-    <string name="pairing_discovery_permission">Para buscar dispositivos en esta red, aún debes permitir el acceso a %1$s. Sin ese permiso, puedes escanear el código QR o introducir una dirección abajo.</string>
+    <string name="pairing_discovery_permission">Para buscar dispositivos en esta red, concede los permisos que faltan (%1$s). También puedes escanear el código QR o introducir una dirección abajo.</string>
     <string name="pairing_scan_instructions">Escanear el código QR, ver el nombre del ordenador y confirmarlo. El correo electrónico y la credencia de una vez se rellenan de forma segura para usted.</string>
     <string name="pairing_wifi_help">Todavía no se ha encontrado nada. Comprueba que este teléfono y tu equipo estén en la misma red wifi. Las redes de invitados suelen impedir que los dispositivos se detecten entre sí. También puedes introducir la dirección abajo.</string>
     <string name="pairing_tailscale_help">Si el ordenador sigue sin aparecer, instala Tailscale en ambos dispositivos e inicia sesión con la misma cuenta. Introduce abajo el nombre del ordenador que termina en .ts.net.</string>
@@ -365,7 +365,7 @@
     <string name="settings_notifications_are_on">Las notificaciones están activadas</string>
     <string name="settings_open_notification_settings">Sitio de Notificación Abierta</string>
     <string name="pairing_discovery_retrying">La descubrimiento local fue interrumpida. Retiro...</string>
-    <string name="pairing_discovery_off">El acceso a la red local está desactivado. Permite el acceso a dispositivos cercanos o introduce una dirección de Tailscale abajo.</string>
+    <string name="pairing_discovery_off">La búsqueda de dispositivos no está disponible en esta red. Revisa los permisos de acceso a dispositivos cercanos y a la red local o introduce una dirección de Tailscale abajo.</string>
     <string name="pairing_discovery_unavailable">Ahora no se puede buscar en la red local. Si ves una dirección junto al código QR en el ordenador, introdúcela aquí.</string>
     <string name="pairing_discovery_interrupted">La búsqueda en la red local se interrumpe repetidamente en este teléfono. Si ves una dirección junto al código QR en el ordenador, introdúcela aquí.</string>
     <string name="ui_command_computer">Controles de pantalla y escritorio abiertos</string>

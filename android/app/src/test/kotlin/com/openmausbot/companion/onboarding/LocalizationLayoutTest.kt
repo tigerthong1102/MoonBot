@@ -82,6 +82,27 @@ class LocalizationLayoutTest {
         assertFalse(known.contains("android.permission."))
     }
 
+    @Test @Config(qualifiers = "fr-w320dp-h540dp")
+    fun discoveryHintUsesLocalizedListsOrTheFallbackForMissingLabels() {
+        val context = compose.activity
+        val manager = org.robolectric.Shadows.shadowOf(context.packageManager)
+        fun provide(name: String, label: String) {
+            manager.addPermissionInfo(android.content.pm.PermissionInfo().apply {
+                this.name = name
+                packageName = context.packageName
+                nonLocalizedLabel = label
+            })
+        }
+        provide("fixture.nearby", "A")
+        provide("fixture.network", "B")
+        val network = discoveryPermissionHint(context, listOf("fixture.network"))
+        assertEquals(context.getString(R.string.pairing_discovery_permission, "B"), network)
+        val mixed = discoveryPermissionHint(context, listOf("fixture.nearby", "fixture.network"))
+        assertEquals(context.getString(R.string.pairing_discovery_permission, "A et B"), mixed)
+        val partial = discoveryPermissionHint(context, listOf("fixture.network", "fixture.unavailable"))
+        assertEquals(context.getString(R.string.pairing_discovery_off), partial)
+    }
+
     private fun narrowScreen(tag: String) {
         val scene = OnboardingScene()
         compose.setContent {

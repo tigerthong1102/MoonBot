@@ -335,7 +335,7 @@
     <string name="pairing_invalid_code">Это не QR-код для сопряжения со StartupBot.</string>
     <string name="pairing_failure">Не удалось выполнить сопряжение.</string>
     <string name="pairing_no_address">Не удалось получить адрес компьютера. Если рядом с QR-кодом на компьютере указан адрес, введите его здесь.</string>
-    <string name="pairing_discovery_permission">Чтобы находить устройства в этой сети, разрешите доступ к %1$s. Сейчас доступ отключён. Вы по-прежнему можете отсканировать QR-код или ввести адрес ниже.</string>
+    <string name="pairing_discovery_permission">Чтобы искать устройства в этой сети, предоставьте недостающие разрешения (%1$s). Вы по-прежнему можете отсканировать QR-код или ввести адрес ниже.</string>
     <string name="pairing_scan_instructions">Сканировать QR-код, проверить имя компьютера и подтвердить. Адрес и однократная идентификация заполняются безопасно для вас.</string>
     <string name="pairing_wifi_help">Пока ничего не найдено. Убедитесь, что телефон и компьютер подключены к одной сети Wi-Fi. В гостевой сети устройства часто не видят друг друга. Можно также ввести адрес ниже.</string>
     <string name="pairing_tailscale_help">Если компьютер по-прежнему не появляется, установите Tailscale на оба устройства и войдите в один и тот же аккаунт. Введите ниже имя компьютера с окончанием .ts.net.</string>
@@ -365,7 +365,7 @@
     <string name="settings_notifications_are_on">Уведомления включены</string>
     <string name="settings_open_notification_settings">Открытые настройки уведомления</string>
     <string name="pairing_discovery_retrying">Поиск устройств в локальной сети прерван. Повторяем попытку…</string>
-    <string name="pairing_discovery_off">Доступ к локальной сети отключён. Разрешите доступ к устройствам поблизости или введите адрес Tailscale ниже.</string>
+    <string name="pairing_discovery_off">Поиск устройств в этой сети недоступен. Проверьте разрешения на доступ к устройствам поблизости и к локальной сети или введите адрес Tailscale ниже.</string>
     <string name="pairing_discovery_unavailable">Сейчас поиск в локальной сети недоступен. Если рядом с QR-кодом на компьютере указан адрес, введите его здесь.</string>
     <string name="pairing_discovery_interrupted">На этом телефоне поиск в локальной сети постоянно прерывается. Если рядом с QR-кодом на компьютере указан адрес, введите его здесь.</string>
     <string name="ui_command_computer">Открытый экран и контрольные системы на рабочем столе</string>

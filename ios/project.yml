@@ -93,8 +93,9 @@ targets:
         NSMicrophoneUsageDescription: >-
           StartupBot listens while you dictate a message to a bot.
         NSSpeechRecognitionUsageDescription: >-
-          StartupBot converts your speech into text so you can send it
-          to a bot. Recognition runs on this phone when it can.
+          StartupBot lets you dictate messages to a bot. Speech is
+          recognized on your device when supported. Otherwise, your audio
+          may be sent to Apple for speech recognition.
         NSBonjourServices:
           - _openmausbot._tcp
         # ATS hostname exceptions cover tailnet MagicDNS; no blanket HTTP exception is permitted.

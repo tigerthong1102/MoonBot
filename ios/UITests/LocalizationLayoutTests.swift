@@ -43,6 +43,11 @@ final class LocalizationLayoutTests: XCTestCase {
                 continue
             }
             let screen = app.frame
+            let intro = app.staticTexts["welcome-account-intro"]
+            XCTAssertTrue(intro.exists, tag)
+            XCTAssertLessThanOrEqual(intro.frame.maxY, entry.frame.minY - 8, tag)
+            XCTAssertGreaterThanOrEqual(intro.frame.minX, screen.minX + 12, tag)
+            XCTAssertLessThanOrEqual(intro.frame.maxX, screen.maxX - 12, tag)
             XCTAssertTrue(entry.isHittable, tag)
             XCTAssertGreaterThanOrEqual(entry.frame.minX, screen.minX + 12, tag)
             XCTAssertLessThanOrEqual(entry.frame.maxX, screen.maxX - 12, tag)

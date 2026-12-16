@@ -335,7 +335,7 @@
     <string name="pairing_invalid_code">To nie jest kod QR do parowania ze StartupBot.</string>
     <string name="pairing_failure">Parowanie nie powiodło się.</string>
     <string name="pairing_no_address">Nie udało się uzyskać adresu komputera. Jeśli obok kodu QR na komputerze widzisz adres, wpisz go tutaj.</string>
-    <string name="pairing_discovery_permission">Aby wyszukać urządzenia w tej sieci, zezwól na dostęp do %1$s. Dostęp jest teraz wyłączony. Nadal możesz zeskanować kod QR lub wpisać adres poniżej.</string>
+    <string name="pairing_discovery_permission">Aby wyszukać urządzenia w tej sieci, przyznaj brakujące uprawnienia (%1$s). Nadal możesz zeskanować kod QR lub wpisać adres poniżej.</string>
     <string name="pairing_scan_instructions">Skanuj kod QR, sprawdź nazwę komputera i potwierdź. Adres i jednookreślone identyfikatory są wypełnione bezpiecznie dla Ciebie.</string>
     <string name="pairing_wifi_help">Jeszcze nic nie znaleziono. Sprawdź, czy ten telefon i komputer są w tej samej sieci Wi-Fi. Sieć dla gości często uniemożliwia urządzeniom wzajemne wykrywanie się. Możesz też wpisać adres poniżej.</string>
     <string name="pairing_tailscale_help">Jeśli komputer nadal się nie pojawia, zainstaluj Tailscale na obu urządzeniach i zaloguj się na to samo konto. Wpisz poniżej nazwę komputera zakończoną na .ts.net.</string>
@@ -365,7 +365,7 @@
     <string name="settings_notifications_are_on">Powiadomienia są włączone</string>
     <string name="settings_open_notification_settings">Otwarte ustawienia powiadomienia</string>
     <string name="pairing_discovery_retrying">Lokalne odkrycie zostało przerwane. Wychodzenie...</string>
-    <string name="pairing_discovery_off">Dostęp do sieci lokalnej jest wyłączony. Przyznaj aplikacji uprawnienie „Urządzenia w pobliżu” lub wpisz poniżej adres Tailscale.</string>
+    <string name="pairing_discovery_off">Wyszukiwanie urządzeń w tej sieci jest niedostępne. Sprawdź uprawnienia dostępu do urządzeń w pobliżu i sieci lokalnej lub wpisz poniżej adres Tailscale.</string>
     <string name="pairing_discovery_unavailable">Wyszukiwanie w sieci lokalnej jest teraz niedostępne. Jeśli obok kodu QR na komputerze widzisz adres, wpisz go tutaj.</string>
     <string name="pairing_discovery_interrupted">Na tym telefonie wyszukiwanie w sieci lokalnej jest ciągle przerywane. Jeśli obok kodu QR na komputerze widzisz adres, wpisz go tutaj.</string>
     <string name="ui_command_computer">Otwarte ekrany na żywo i sterowania desktopowe</string>

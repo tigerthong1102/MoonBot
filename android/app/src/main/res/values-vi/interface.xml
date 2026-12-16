@@ -335,7 +335,7 @@
     <string name="pairing_invalid_code">Đây không phải mã QR ghép nối của StartupBot.</string>
     <string name="pairing_failure">Không thể ghép nối.</string>
     <string name="pairing_no_address">Không lấy được địa chỉ máy tính. Nếu có địa chỉ bên cạnh mã QR trên máy tính, hãy nhập vào đây.</string>
-    <string name="pairing_discovery_permission">Để tìm thiết bị trên mạng này, hãy cấp quyền %1$s. Hiện quyền này đang tắt. Bạn vẫn có thể quét mã QR hoặc nhập địa chỉ bên dưới.</string>
+    <string name="pairing_discovery_permission">Để tìm thiết bị trên mạng này, hãy cấp các quyền còn thiếu (%1$s). Bạn vẫn có thể quét mã QR hoặc nhập địa chỉ bên dưới.</string>
     <string name="pairing_scan_instructions">Quét mã QR, kiểm tra tên máy tính rồi xác nhận. StartupBot sẽ tự điền địa chỉ và thông tin xác thực dùng một lần qua kết nối bảo mật.</string>
     <string name="pairing_wifi_help">Chưa tìm thấy máy. Hãy kết nối điện thoại và máy tính vào cùng mạng Wi-Fi. Mạng khách thường chặn các thiết bị tìm thấy nhau. Bạn cũng có thể nhập địa chỉ bên dưới.</string>
     <string name="pairing_tailscale_help">Nếu vẫn chưa thấy máy tính, hãy cài Tailscale trên cả hai thiết bị và đăng nhập cùng một tài khoản. Nhập tên máy tính có đuôi .ts.net vào ô bên dưới.</string>
@@ -365,7 +365,7 @@
     <string name="settings_notifications_are_on">Thông báo đang bật</string>
     <string name="settings_open_notification_settings">Mở cài đặt thông báo</string>
     <string name="pairing_discovery_retrying">Quá trình tìm máy trong mạng bị gián đoạn. Đang thử lại…</string>
-    <string name="pairing_discovery_off">Quyền truy cập mạng cục bộ đang tắt. Hãy cho phép tìm thiết bị ở gần hoặc nhập địa chỉ Tailscale bên dưới.</string>
+    <string name="pairing_discovery_off">Hiện không thể tìm thiết bị trên mạng này. Hãy kiểm tra quyền truy cập vào thiết bị ở gần và mạng cục bộ hoặc nhập địa chỉ Tailscale bên dưới.</string>
     <string name="pairing_discovery_unavailable">Hiện chưa thể tìm thiết bị trong mạng nội bộ. Nếu có địa chỉ bên cạnh mã QR trên máy tính, hãy nhập vào đây.</string>
     <string name="pairing_discovery_interrupted">Điện thoại này nhiều lần phải dừng tìm kiếm trong mạng nội bộ. Nếu có địa chỉ bên cạnh mã QR trên máy tính, hãy nhập vào đây.</string>
     <string name="ui_command_computer">Xem màn hình trực tiếp và điều khiển máy tính</string>

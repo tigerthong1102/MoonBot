@@ -19,7 +19,7 @@ struct BotThreadTree: View {
     var body: some View {
         if let bot = session.state.bot(botID) {
             let isExpanded = searching || expanded
-            let groups = bot.threadGroups(matching: bot.name.localizedCaseInsensitiveContains(query) ? "" : query)
+            let groups = bot.localizedThreadGroups(matching: bot.name.localizedCaseInsensitiveContains(query) ? "" : query)
             let count = bot.threadGroups().reduce(0) { $0 + $1.tasks.count }
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 8) {
@@ -39,7 +39,7 @@ struct BotThreadTree: View {
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("\(bot.name)'s threads")
+                    .accessibilityLabel("\(bot.name)’s threads")
                     .accessibilityValue(isExpanded ? "Expanded, \(count) threads" : "Collapsed, \(count) threads")
                     .accessibilityIdentifier("threads-toggle.\(bot.id)")
                     .disabled(searching)

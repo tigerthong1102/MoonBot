@@ -335,7 +335,7 @@
     <string name="pairing_invalid_code">This is not a StartupBot pairing QR code.</string>
     <string name="pairing_failure">Pairing failed.</string>
     <string name="pairing_no_address">Couldn’t get the computer’s address. If an address appears next to the QR code on your computer, enter it here.</string>
-    <string name="pairing_discovery_permission">To find devices on this network, allow access to %1$s. Access is currently off. You can still scan a QR code or enter an address below.</string>
+    <string name="pairing_discovery_permission">Grant the permissions still needed to find devices on this network (%1$s). You can still scan a QR code or enter an address below.</string>
     <string name="pairing_scan_instructions">Scan the QR code, check the computer name, and confirm. The address and one-time credential are filled securely for you.</string>
     <string name="pairing_wifi_help">Nothing found yet. Check that this phone and your computer are on the same Wi-Fi network — a guest network often blocks them from seeing each other. You can always enter the address below instead.</string>
     <string name="pairing_tailscale_help">If the computer still doesn’t appear, install Tailscale on both devices and sign in with the same account. Enter the computer’s name ending in .ts.net below.</string>
@@ -365,7 +365,7 @@
     <string name="settings_notifications_are_on">Notifications are on</string>
     <string name="settings_open_notification_settings">Open notification settings</string>
     <string name="pairing_discovery_retrying">Local discovery was interrupted. Retrying…</string>
-    <string name="pairing_discovery_off">Local network access is off. Allow access to nearby devices or enter a Tailscale address below.</string>
+    <string name="pairing_discovery_off">Device discovery is unavailable on this network. Check permissions for nearby devices and local network access, or enter a Tailscale address below.</string>
     <string name="pairing_discovery_unavailable">Can’t search the local network right now. If an address appears next to the QR code on your computer, enter it here.</string>
     <string name="pairing_discovery_interrupted">The search for nearby computers keeps stopping on this phone. If an address appears next to the QR code on your computer, enter it here.</string>
     <string name="ui_command_computer">Open live screen &amp; desktop controls</string>

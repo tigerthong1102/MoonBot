@@ -2,11 +2,23 @@
 import CompanionCore
 import SwiftUI
 
+extension BotTask {
+    var localizedDisplayTitle: String {
+        displayTitle(untitled: AppLanguage.message("Untitled thread"))
+    }
+}
+
+extension Bot {
+    func localizedThreadGroups(matching query: String) -> [BotThreadGroup] {
+        threadGroups(matching: query, untitled: AppLanguage.message("Untitled thread"))
+    }
+}
+
 struct BotThreadRow: View {
     let task: BotTask
     var selected = false
 
-    private var runtime: (title: String, icon: String, color: Color)? {
+    private var runtime: (title: LocalizedStringKey, icon: String, color: Color)? {
         switch task.activity {
         case "waiting-on-you": return ("Waiting on you", "hand.raised.fill", .orange)
         case "queued": return ("Queued", "clock", .secondary)
@@ -19,7 +31,7 @@ struct BotThreadRow: View {
     var body: some View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 5) {
-                Text(verbatim: task.displayTitle)
+                Text(verbatim: task.localizedDisplayTitle)
                     .font(.body.weight(task.unread == true ? .semibold : .regular))
                     .foregroundStyle(Color.primary)
                     .lineLimit(2)

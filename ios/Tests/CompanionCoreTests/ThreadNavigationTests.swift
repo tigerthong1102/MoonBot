@@ -2,6 +2,17 @@ import XCTest
 @testable import CompanionCore
 
 final class ThreadNavigationTests: XCTestCase {
+    func testSearchUsesSameUntitledFallbackAsTheRowAndPreservesUserTitles() {
+        let blank = task("blank", title: "   ")
+        let named = task("named", title: "Untitled thread")
+        let bot = makeBot(tasks: [blank, named])
+        let fallback = "localized label"
+        XCTAssertEqual(blank.displayTitle(untitled: fallback), fallback)
+        XCTAssertEqual(named.displayTitle(untitled: fallback), "Untitled thread")
+        XCTAssertEqual(bot.threadGroups(matching: "label", untitled: fallback).flatMap(\.tasks).map(\.threadId), ["blank"])
+        XCTAssertEqual(bot.threadGroups(matching: "Untitled", untitled: fallback).flatMap(\.tasks).map(\.threadId), ["named"])
+    }
+
     func testProjectsDecodeWithOptionalEmojiAndLegacyAbsence() throws {
         let legacy = try JSONDecoder().decode(Bot.self, from: Data("""
         {"id":"bot","threadId":"current","name":"Scout","title":"Researcher",

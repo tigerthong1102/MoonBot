@@ -84,7 +84,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "你发送的每条消息都会通过 OpenRouter 发送给所选模型，消耗你在该服务中的额度，并在你的账号中保存为一条新对话。"
+            "value": "你发送的每条消息都会通过 OpenRouter 发送给所选模型，并在你的账号中保存为一条新对话。费用会从你在该服务中的余额中扣除。"
           }
         },
         "zh-Hant": {

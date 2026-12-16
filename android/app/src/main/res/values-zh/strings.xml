@@ -335,7 +335,7 @@
     <string name="pairing_invalid_code">这不是 StartupBot 配对二维码。</string>
     <string name="pairing_failure">配对失败。</string>
     <string name="pairing_no_address">无法获取电脑的地址。如果电脑上的二维码旁显示了地址，请在此输入。</string>
-    <string name="pairing_discovery_permission">要在此网络上查找设备，请允许访问%1$s。此权限目前已关闭。你仍可扫描二维码或在下方输入地址。</string>
+    <string name="pairing_discovery_permission">要在此网络上查找设备，请开启尚未授予的权限（%1$s）。你仍可扫描二维码或在下方输入地址。</string>
     <string name="pairing_scan_instructions">扫描 QR 代码,检查计算机名称,并确认。 地址和一次性身份证为您安全填写。</string>
     <string name="pairing_wifi_help">暂未找到设备。请确认此手机和电脑连接的是同一个 Wi-Fi 网络。访客网络通常会阻止设备相互发现。你也可以随时在下方输入地址。</string>
     <string name="pairing_tailscale_help">如果仍然找不到电脑，请在两台设备上安装 Tailscale，并登录同一个账户。在下方输入以 .ts.net 结尾的电脑名称。</string>
@@ -365,7 +365,7 @@
     <string name="settings_notifications_are_on">通知已开启</string>
     <string name="settings_open_notification_settings">开放通知设置</string>
     <string name="pairing_discovery_retrying">地方发现被中断。 退休...</string>
-    <string name="pairing_discovery_off">本地网络访问权限已关闭。请开启“附近的设备”权限，或在下方输入 Tailscale 地址。</string>
+    <string name="pairing_discovery_off">目前无法在此网络上查找设备。请检查访问附近设备和本地网络的权限，或在下方输入 Tailscale 地址。</string>
     <string name="pairing_discovery_unavailable">暂时无法搜索局域网中的设备。如果电脑上的二维码旁显示了地址，请在此输入。</string>
     <string name="pairing_discovery_interrupted">这部手机在局域网中搜索设备时多次中断。如果电脑上的二维码旁显示了地址，请在此输入。</string>
     <string name="ui_command_computer">打开直播屏幕和桌面控制器</string>

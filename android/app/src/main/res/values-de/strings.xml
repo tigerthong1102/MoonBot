@@ -335,7 +335,7 @@
     <string name="pairing_invalid_code">Dies ist kein QR-Code zum Koppeln mit StartupBot.</string>
     <string name="pairing_failure">Kopplung fehlgeschlagen.</string>
     <string name="pairing_no_address">Die Adresse des Computers konnte nicht ermittelt werden. Gib die Adresse ein, falls neben dem QR-Code auf deinem Computer eine angezeigt wird.</string>
-    <string name="pairing_discovery_permission">Für die Gerätesuche in diesem Netzwerk fehlt noch die Freigabe für %1$s. Du kannst auch ohne diese Freigabe den QR-Code scannen oder unten eine Adresse eingeben.</string>
+    <string name="pairing_discovery_permission">Erteile die noch fehlenden Berechtigungen für die Gerätesuche in diesem Netzwerk (%1$s). Du kannst auch ohne diese Berechtigungen den QR-Code scannen oder unten eine Adresse eingeben.</string>
     <string name="pairing_scan_instructions">Scan Sie den QR-Code, prüfen Sie den Computernamen und bestätigen Sie. Die Adresse und einmalige Bestätigung werden für Sie sicher ausgefüllt.</string>
     <string name="pairing_wifi_help">Noch nichts gefunden. Prüfe, ob dein Smartphone und dein Computer mit demselben WLAN verbunden sind. In einem Gastnetzwerk können sich Geräte oft nicht gegenseitig finden. Du kannst die Adresse auch jederzeit unten eingeben.</string>
     <string name="pairing_tailscale_help">Wird der Computer weiterhin nicht angezeigt, installiere Tailscale auf beiden Geräten und melde dich mit demselben Konto an. Gib unten den Computernamen mit der Endung .ts.net ein.</string>
@@ -365,7 +365,7 @@
     <string name="settings_notifications_are_on">Mitteilungen sind an</string>
     <string name="settings_open_notification_settings">Öffnen Notifizierungsinstellungen</string>
     <string name="pairing_discovery_retrying">Die lokalen Entdeckungen wurden unterbrochen. Rücktritt...</string>
-    <string name="pairing_discovery_off">Der Zugriff auf das lokale Netzwerk ist deaktiviert. Erlaube den Zugriff auf Geräte in der Nähe oder gib unten eine Tailscale-Adresse ein.</string>
+    <string name="pairing_discovery_off">Die Gerätesuche in diesem Netzwerk ist nicht verfügbar. Prüfe die Berechtigungen für Geräte in der Nähe und das lokale Netzwerk oder gib unten eine Tailscale-Adresse ein.</string>
     <string name="pairing_discovery_unavailable">Die Suche im lokalen Netzwerk ist derzeit nicht möglich. Gib die Adresse ein, falls neben dem QR-Code auf deinem Computer eine angezeigt wird.</string>
     <string name="pairing_discovery_interrupted">Die Suche im lokalen Netzwerk wird auf diesem Telefon immer wieder unterbrochen. Gib die Adresse ein, falls neben dem QR-Code auf deinem Computer eine angezeigt wird.</string>
     <string name="ui_command_computer">Öffnen Sie Live Screen &amp; Desktop-Controls</string>

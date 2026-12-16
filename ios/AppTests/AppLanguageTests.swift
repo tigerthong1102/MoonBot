@@ -42,6 +42,27 @@ final class AppLanguageTests: XCTestCase {
     }
 
     @MainActor
+    func testDestructiveDialogAndPairingRetryPreserveDynamicTextInEveryLanguage() {
+        let defaults = UserDefaults.standard
+        let previous = defaults.object(forKey: PrefKey.language)
+        defer { defaults.set(previous, forKey: PrefKey.language) }
+        let title = "Release 100% (42)"
+        let reason = "E-100"
+        for language in AppLanguage.companyChoices {
+            defaults.set(language.rawValue, forKey: PrefKey.language)
+            let deletion = AppLanguage.message("Delete “\(title)” and its conversation? This cannot be undone.")
+            let retry = AppLanguage.message("\(reason) Start pairing again on your computer, then scan the new QR code.")
+            XCTAssertEqual(deletion.components(separatedBy: title).count, 2, language.rawValue)
+            XCTAssertEqual(retry.components(separatedBy: reason).count, 2, language.rawValue)
+            if language != .english {
+                XCTAssertFalse(deletion.contains("This cannot be undone."), language.rawValue)
+                XCTAssertFalse(retry.contains("Start pairing again on your computer"), language.rawValue)
+                XCTAssertNotEqual(AppLanguage.message("Untitled thread"), "Untitled thread", language.rawValue)
+            }
+        }
+    }
+
+    @MainActor
     func testWelcomeAndSignInUseAppLanguageIndependentlyOfSystem() {
         let defaults = UserDefaults.standard
         let previous = defaults.object(forKey: PrefKey.language)

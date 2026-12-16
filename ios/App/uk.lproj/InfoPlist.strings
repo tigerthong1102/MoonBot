@@ -1,5 +1,5 @@
 "NSLocalNetworkUsageDescription" = "StartupBot шукає ваш комп’ютер у цій мережі, щоб боти могли зв’язатися з вами тут.";
 "NSCameraUsageDescription" = "StartupBot використовує камеру лише для сканування QR-коду сполучення на комп’ютері.";
 "NSMicrophoneUsageDescription" = "StartupBot використовує мікрофон, коли ви диктуєте повідомлення боту.";
-"NSSpeechRecognitionUsageDescription" = "StartupBot перетворює мовлення на текст для надсилання боту. За можливості розпізнавання відбувається на цьому телефоні.";
+"NSSpeechRecognitionUsageDescription" = "У StartupBot можна диктувати повідомлення для бота. Якщо пристрій підтримує локальне розпізнавання мовлення, воно відбувається на самому пристрої. Інакше аудіодані можуть надсилатися компанії Apple для розпізнавання мовлення.";
 "NSFaceIDUsageDescription" = "Face ID дає змогу розблокувати приватний чат AI Twin на цьому телефоні.";

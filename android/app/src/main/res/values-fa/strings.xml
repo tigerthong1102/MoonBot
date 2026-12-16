@@ -335,7 +335,7 @@
     <string name="pairing_invalid_code">این کد QR برای جفت‌سازی StartupBot نیست.</string>
     <string name="pairing_failure">جفت‌سازی ناموفق بود.</string>
     <string name="pairing_no_address">دریافت نشانی رایانه ممکن نشد. اگر کنار کد QR در رایانه نشانی‌ای می‌بینید، آن را اینجا وارد کنید.</string>
-    <string name="pairing_discovery_permission">برای پیدا کردن دستگاه‌های این شبکه، دسترسی به ⁨%1$s⁩ را مجاز کنید. این دسترسی اکنون غیرفعال است. همچنان می‌توانید کد QR را اسکن کنید یا نشانی را در پایین وارد کنید.</string>
+    <string name="pairing_discovery_permission">برای پیدا کردن دستگاه‌های این شبکه، مجوزهایی را که هنوز نداده‌اید فعال کنید (⁨%1$s⁩). همچنان می‌توانید کد QR را اسکن کنید یا نشانی را در پایین وارد کنید.</string>
     <string name="pairing_scan_instructions">کد QR را اسکن کنید، نام کامپیوتر را بررسی کنید و تایید کنید. آدرس و یک بار اعتباربخشی به طور ایمن برای شما پر می شود.</string>
     <string name="pairing_wifi_help">هنوز دستگاهی پیدا نشده است. مطمئن شوید تلفن و رایانه به یک شبکهٔ Wi-Fi متصل‌اند. در شبکه‌های مهمان معمولاً دستگاه‌ها نمی‌توانند یکدیگر را پیدا کنند. می‌توانید نشانی را در پایین وارد کنید.</string>
     <string name="pairing_tailscale_help">اگر رایانه هنوز نمایش داده نمی‌شود، Tailscale را روی هر دو دستگاه نصب کنید و با یک حساب وارد شوید. نام رایانه را که به ⁦.ts.net⁩ ختم می‌شود در پایین وارد کنید.</string>
@@ -365,7 +365,7 @@
     <string name="settings_notifications_are_on">اعلان‌ها روشن هستند</string>
     <string name="settings_open_notification_settings">تنظیمات باز اطلاع رسانی</string>
     <string name="pairing_discovery_retrying">جست‌وجوی دستگاه‌ها در شبکهٔ محلی قطع شد. در حال تلاش دوباره…</string>
-    <string name="pairing_discovery_off">دسترسی به شبکهٔ محلی غیرفعال است. اجازهٔ دسترسی به دستگاه‌های اطراف را بدهید یا یک نشانی Tailscale در پایین وارد کنید.</string>
+    <string name="pairing_discovery_off">در حال حاضر جست‌وجوی دستگاه‌ها در این شبکه ممکن نیست. مجوزهای دسترسی به دستگاه‌های اطراف و شبکهٔ محلی را بررسی کنید یا نشانی Tailscale را در پایین وارد کنید.</string>
     <string name="pairing_discovery_unavailable">در حال حاضر جست‌وجو در شبکهٔ محلی امکان‌پذیر نیست. اگر کنار کد QR در رایانه نشانی‌ای می‌بینید، آن را اینجا وارد کنید.</string>
     <string name="pairing_discovery_interrupted">جست‌وجو در شبکهٔ محلی مدام در این گوشی قطع می‌شود. اگر کنار کد QR در رایانه نشانی‌ای می‌بینید، آن را اینجا وارد کنید.</string>
     <string name="ui_command_computer">صفحه نمایش زنده و کنترل دسکتاپ</string>

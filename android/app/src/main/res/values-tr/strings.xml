@@ -335,7 +335,7 @@
     <string name="pairing_invalid_code">Bu bir StartupBot eşleme QR kodu değil.</string>
     <string name="pairing_failure">Eşleme başarısız oldu.</string>
     <string name="pairing_no_address">Bilgisayarın adresi alınamadı. Bilgisayarınızdaki QR kodunun yanında bir adres görürseniz buraya girin.</string>
-    <string name="pairing_discovery_permission">Bu ağdaki cihazları bulmak için şu izni verin: %1$s. Bu izin şu anda kapalı. Yine de QR kodunu tarayabilir veya aşağıya bir adres girebilirsiniz.</string>
+    <string name="pairing_discovery_permission">Bu ağdaki cihazları bulmak için eksik izinleri verin (%1$s). Yine de QR kodunu tarayabilir veya aşağıya bir adres girebilirsiniz.</string>
     <string name="pairing_scan_instructions">QR kodu tarayın, bilgisayarın adını kontrol edin ve doğrulayın. Adres ve tek seferlik kimlik sizin için güvenli bir şekilde doldurulur.</string>
     <string name="pairing_wifi_help">Henüz bir şey bulunamadı. Bu telefonun ve bilgisayarınızın aynı Wi-Fi ağına bağlı olduğundan emin olun. Misafir ağları genellikle cihazların birbirini görmesini engeller. Dilerseniz adresi aşağıya elle de girebilirsiniz.</string>
     <string name="pairing_tailscale_help">Bilgisayar hâlâ görünmüyorsa her iki cihaza da Tailscale yükleyin ve aynı hesapla oturum açın. Aşağıya bilgisayarın .ts.net ile biten adını girin.</string>
@@ -365,7 +365,7 @@
     <string name="settings_notifications_are_on">Bildirimler açık</string>
     <string name="settings_open_notification_settings">Açılış bildirim ayarları</string>
     <string name="pairing_discovery_retrying">Yerel keşifler durduruldu. Emekli...</string>
-    <string name="pairing_discovery_off">Yerel ağ erişimi kapalı. Yakındaki cihazlar iznini etkinleştirin veya aşağıya bir Tailscale adresi girin.</string>
+    <string name="pairing_discovery_off">Bu ağda cihaz araması yapılamıyor. Yakındaki cihazlara ve yerel ağa erişim izinlerini kontrol edin veya aşağıya bir Tailscale adresi girin.</string>
     <string name="pairing_discovery_unavailable">Şu anda yerel ağda arama yapılamıyor. Bilgisayarınızdaki QR kodunun yanında bir adres görürseniz buraya girin.</string>
     <string name="pairing_discovery_interrupted">Bu telefonda yerel ağ araması sürekli kesiliyor. Bilgisayarınızdaki QR kodunun yanında bir adres görürseniz buraya girin.</string>
     <string name="ui_command_computer">Open Live Screen &amp; Desktop Kontrolü</string>

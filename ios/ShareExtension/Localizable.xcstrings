@@ -200,7 +200,7 @@
         "ja": {"stringUnit": {"state": "translated", "value": "送信キャンセル"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Cancelar o envio"}},
         "zh-Hans": {"stringUnit": {"state": "translated", "value": "取消发送"}},
-        "zh-Hant": {"stringUnit": {"state": "translated", "value": "取消發送"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "取消傳送"}},
         "uk": {"stringUnit": {"state": "translated", "value": "Скасувати надсилання"}},
         "tr": {"stringUnit": {"state": "translated", "value": "Göndermeyi iptal et"}},
         "pl": {"stringUnit": {"state": "translated", "value": "Anuluj wysyłkę"}},

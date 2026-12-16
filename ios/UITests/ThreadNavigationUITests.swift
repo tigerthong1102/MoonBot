@@ -152,7 +152,7 @@ final class ThreadNavigationUITests: XCTestCase {
         create.tap()
         let error = app.descendants(matching: .any).matching(identifier: "thread-action-error").firstMatch
         XCTAssertTrue(error.waitForExistence(timeout: 5))
-        XCTAssertTrue(error.label.contains("Couldn't create the thread"))
+        XCTAssertTrue(error.label.replacingOccurrences(of: "’", with: "'").contains("Couldn't create the thread"))
         XCTAssertTrue(create.exists)
         XCTAssertTrue(create.isEnabled)
         XCTAssertTrue(app.buttons["thread-preview-gmail"].exists)

@@ -89,6 +89,37 @@ describe("New group chat panel", () => {
   });
 });
 
+describe("Account messages", () => {
+  afterEach(()=>vi.unstubAllGlobals());
+  function panel() {
+   const create=vi.fn().mockResolvedValue("ok");
+   vi.stubGlobal("ogb",{personalInbox:{create}});
+   flushSync(()=>root.render(createElement(NewRoomPanel,{onClose:vi.fn()})));
+   return {create,input:document.querySelector<HTMLInputElement>('input[maxlength="2050"]')!};
+  }
+  it.each([["@FixtuRE_B","@fixture_b"],["B@example.test","b@example.test"],["@B@example.test","b@example.test"]])("sends %s once with mail off",async(val,addr)=>{
+   const {create,input}=panel();
+   type(input,val);
+   press(input,"Enter",{isComposing:true});
+   expect(create).not.toHaveBeenCalled();
+   press(input,"Enter");
+   expect(create).toHaveBeenCalledOnce();
+   expect(create).toHaveBeenCalledWith(expect.objectContaining({emails:[addr],title:"",mail:false}));
+  });
+  it("clears explicit email choice on recipient change",()=>{
+   const {create,input}=panel();type(input,"c@example.test");
+   const box=document.querySelector<HTMLInputElement>('input[type=checkbox]')!;
+   expect(box.checked).toBe(false);flushSync(()=>box.click());expect(box.checked).toBe(true);
+   type(input,"b@example.test");expect(box.checked).toBe(false);
+   type(input,"@bob");expect(document.querySelector('input[type=checkbox]')).toBeNull();
+   press(input,"Enter");expect(create).toHaveBeenCalledWith(expect.objectContaining({emails:["@bob"],mail:false}));
+  });
+  it("does not create a room for invalid handle",()=>{
+   const {create,input}=panel();type(input,"@x");press(input,"Enter");expect(create).not.toHaveBeenCalled();
+   expect(document.querySelector('[role=alert]')).toBeTruthy();
+  });
+});
+
 describe("Team dialog with an input method", () => {
   it.each(composing)("does not save a half-typed name or close on keys that belong to the $name", ({ init }) => {
     const onClose = vi.fn();

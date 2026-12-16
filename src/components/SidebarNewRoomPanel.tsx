@@ -21,6 +21,7 @@ export function NewRoomPanel({ onClose }: { onClose: () => void }) {
   const account = window.ogb?.personalAccount;
   const dialog = useRef<HTMLDivElement>(null);
   const attempt = useRef<{ key: string; id: string } | null>(null);
+  const [mail, setMail] = useState(false);
   const [addressees, setAddressees] = useState("");
   const [name, setName] = useState("");
   const [section, setSection] = useState("");
@@ -30,8 +31,10 @@ export function NewRoomPanel({ onClose }: { onClose: () => void }) {
   const [picked, setPicked] = useState<Set<string>>(new Set());
   useModalDialog(dialog, () => { if (!busy) onClose(); });
   useEffect(() => { if (!bridge) dialog.current?.querySelector<HTMLButtonElement>("button[role=checkbox]")?.focus(); }, [bridge]);
-  const emails = [...new Set(addressees.trim().toLowerCase().split(/[\s,;]+/).filter(Boolean).map(address => address.replace(/^@/, "")))];
+  const emails = [...new Set(addressees.trim().toLowerCase().split(/[\s,;]+/).filter(Boolean).map(address => address.replace(/^@(?=[^@]+@)/, "")))];
   const withPeople = Boolean(bridge && emails.length);
+  const byHandle = emails.length === 1 && /^@[a-z][a-z0-9_-]{2,29}$/.test(emails[0]);
+  const canMail = withPeople && emails.every(email => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email));
   const bots = state.bots.filter((b) => !b.hidden && !isPlaceId(b.id));
   const toggle = (id: string) =>
     setPicked((prev) => {
@@ -45,7 +48,7 @@ export function NewRoomPanel({ onClose }: { onClose: () => void }) {
     if (withPeople && bridge) {
       setError(null);
       const title = name.trim();
-      if (emails.length > 8 || emails.some(email => email.length > 254 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))) {
+      if (emails.length > 8 || emails.some(email => email.length > 254) || !(canMail || (byHandle && !title))) {
         setError("personalInbox.invalidInput");
         return;
       }
@@ -53,14 +56,15 @@ export function NewRoomPanel({ onClose }: { onClose: () => void }) {
         setError("personalInbox.groupNameRequired");
         return;
       }
-      const key = JSON.stringify([title, emails]);
+      const key = JSON.stringify([title, emails, mail]);
       if (attempt.current?.key !== key) attempt.current = { key, id: randomUuid() };
       setBusy(true);
       try {
-        const result = await bridge.create({ id: attempt.current.id, title, emails });
+        const result = await bridge.create({ id: attempt.current.id, title, emails, mail });
         if (result === "ok") onClose();
         else if (result === "unauthorized" && account) setSignIn(true);
         else setError(result === "invalid_request" ? "personalInbox.invalidInput"
+          : result === "contact_unavailable" ? "personalInbox.contactMissing"
           : result === "rate_limited" ? "personalInbox.rateLimit"
           : result === "room_limit_or_conflict" ? "personalInbox.roomLimit"
           : "settings.account.connectionFailed");
@@ -105,14 +109,19 @@ export function NewRoomPanel({ onClose }: { onClose: () => void }) {
           void create();
         }} /> : <form className="flex flex-col gap-3" onSubmit={event => { event.preventDefault(); void create(); }}>
         {bridge && <label className="grid gap-1.5 text-sm text-ink">
-          {t("personalInbox.groupRecipients")}
-          <input autoFocus dir="ltr" inputMode="email" className={FIELD} value={addressees} maxLength={2050}
-            aria-describedby={withPeople ? "new-group-recipients-hint" : undefined}
-            disabled={busy} placeholder="@email@example.com" onChange={event => { setAddressees(event.target.value); setError(null); }}
+          {t("personalInbox.contactTarget")}
+          <input autoFocus dir="ltr" autoCapitalize="none" autoComplete="off" spellCheck={false} className={FIELD} value={addressees} maxLength={2050}
+            aria-describedby={canMail ? "new-group-recipients-hint" : undefined}
+            disabled={busy} placeholder={t("personalInbox.contactTarget")} onChange={event => { setMail(false); setAddressees(event.target.value); setError(null); }}
             onKeyDown={enter} />
         </label>}
-        {withPeople && <small id="new-group-recipients-hint" className="text-xs text-ink-secondary">{t("personalInbox.emailRecipientsHint")}</small>}
-        {bridge && <input
+        {canMail && <small id="new-group-recipients-hint" className="text-xs text-ink-secondary">{t("personalInbox.emailRecipientsHint")}</small>}
+        {canMail && <label className="flex min-h-11 items-center gap-2 text-sm text-ink">
+          <input type="checkbox" className="size-4" disabled={busy} checked={mail} onChange={e => { setMail(e.target.checked); setError(null); }} />
+          {t("personalInbox.mailChoice")}
+        </label>}
+        {canMail && mail && <small className="text-xs text-ink-secondary">{t("personalInbox.firstContact")}</small>}
+        {bridge && (!byHandle || name) && <input
           maxLength={withPeople ? 80 : 100}
           value={name}
           disabled={busy}

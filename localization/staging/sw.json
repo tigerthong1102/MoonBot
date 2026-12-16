@@ -1,5 +1,5 @@
 {
-  "source": "1ba3985aa9cac1058b63f9852510e88103649cc7c9adede25a45b86706598c01",
+  "source": "61dc9a6d12a2725e9adc3b59b13fbda530f4c7e3034dc9d769329e20f62331d3",
   "desktop": {
     "brand.slogan": "Unda timu yako ya AI",
     "native.accountChat.deviceLogin": "Fungua akaunti au ingia",
@@ -73,9 +73,9 @@
     "mobile_otp": "Msimbo wa barua pepe",
     "mobile_standalone_chat": "Zungumza bila kompyuta",
     "mobile_browser_unavailable": "Sakinisha kivinjari ili kufungua mazungumzo.",
-    "mobile_code_uncertain": "Hatukuweza kuthibitisha kuwa msimbo ulitumwa. Angalia barua pepe yako au omba msimbo mwingine.",
+    "mobile_code_uncertain": "Hatukuweza kuthibitisha kuwa msimbo ulitumwa. Angalia barua pepe yako kabla ya kuomba msimbo mwingine.",
     "mobile_sign_in_again": "Ingia tena ili kuendelea na mazungumzo",
-    "mobile_allow_drafts": "Tuma kazi za kompyuta kwenye kompyuta yangu iliyoteuliwa kuzipokea",
+    "mobile_allow_drafts": "Tuma kazi za kompyuta kama rasimu kwenye kompyuta yangu iliyoteuliwa kuzipokea",
     "mobile_sign_out": "Ondoka kwenye akaunti",
     "mobile_logout_confirmation": "Je, tuondoe akaunti hii kwenye simu hii na tuiombe seva ikomeshe kipindi hiki cha matumizi ya akaunti?",
     "mobile_logout_unconfirmed": "Akaunti imeondolewa kwenye simu hii. Seva haikuthibitisha kuwa kipindi cha matumizi ya akaunti kimeisha.",
@@ -83,7 +83,7 @@
     "mobile_logout_previous_unconfirmed": "Seva haikuthibitisha kuwa kipindi cha awali cha matumizi ya akaunti kimeisha. Muunganisho huu bado upo kwenye simu.",
     "mobile_logout_replacement_retained": "Muunganisho huu bado upo kwenye simu. Ukague kabla ya kujaribu kuuondoa tena.",
     "mobile_erase_history": "Futa historia ya “Zungumza bila kompyuta”",
-    "mobile_erase_history_confirm": "Je, tufute kabisa mazungumzo yote ya akaunti hii katika hali ya “Zungumza bila kompyuta” kutoka kwenye hifadhidata ya mazungumzo inayotumika sasa? Hatua hii haitaathiri kikasha, rekodi za pochi wala nakala rudufu.",
+    "mobile_erase_history_confirm": "Je, tufute kabisa mazungumzo yote ya akaunti hii katika hali ya “Zungumza bila kompyuta” kutoka kwenye hifadhidata ya mazungumzo inayotumika sasa? Ujumbe ulio kwenye kikasha, rekodi za pochi na nakala rudufu hazitafutwa.",
     "mobile_wait_for_turn": "Subiri zamu hii ikamilike",
     "mobile_auth_rate_limited": "Umejaribu kuingia mara nyingi sana. Subiri kidogo kabla ya kujaribu tena.",
     "mobile_auth_unavailable": "Huduma ya kuingia kwenye akaunti haipatikani. Jaribu tena baadaye.",

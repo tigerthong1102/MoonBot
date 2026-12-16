@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="share_instruction_limit">Die optionale Anweisung darf höchstens 20.000 Zeichen lang sein.</string>
+    <string name="share_channel_images">Jeder Bot, der in diesem Kanal antworten kann, muss ein Modell verwenden, das Bilder unterstützt.</string>
+    <string name="share_bot_images">Das aktuelle Modell von %1$s unterstützt keine Bilder. Wähle einen anderen Bot oder teile den Inhalt ohne Bild.</string>
+    <string name="share_automatic">Automatisch</string>
+    <string name="share_https">Sicheres HTTPS</string>
+    <string name="share_tailscale">Tailscale</string>
+    <string name="share_local_network">Lokales Netzwerk</string>
+    <string name="share_bot">Bot</string>
+    <string name="share_channel">Kanal</string>
+    <string name="share_bot_task">Bot · %1$s</string>
+    <string name="share_channel_task">Kanal · %1$s</string>
+    <string name="share_not_paired">Öffne die StartupBot-App nach dem Update einmal. Ist dieses Smartphone noch nicht verbunden, kopple es vor dem Teilen.</string>
+    <string name="share_no_destinations">Es gibt noch keine Bots oder Kanäle als Empfänger. Erstelle zuerst einen Bot oder Kanal auf deinem Computer.</string>
+    <string name="share_image_update">Aktualisiere StartupBot auf diesem Computer, bevor du Bilder teilst.</string>
+    <string name="share_offline">%1$s ist nicht erreichbar. Prüfe, ob StartupBot geöffnet und der Zugriff vom Smartphone aus aktiviert ist. Versuche es dann erneut.</string>
+    <string name="share_offline_unknown">Dein Computer ist nicht erreichbar. Prüfe, ob StartupBot geöffnet und der Zugriff vom Smartphone aus aktiviert ist. Versuche es dann erneut.</string>
+    <string name="share_empty">Es gibt keinen Text, keinen Link, kein Bild und kein unterstütztes Dokument zum Senden.</string>
+    <string name="share_too_many">Sende bis zu %1$d Elemente gleichzeitig.</string>
+    <string name="share_too_much_text">Der Text ist zu lang zum Teilen. Sende einen kürzeren Ausschnitt.</string>
+    <string name="share_file_limit">%1$s ist größer als %2$d MB.</string>
+    <string name="share_total_limit">Die Dateien sind zusammen größer als %1$d MB.</string>
+    <string name="share_unsupported">%1$s wird nicht unterstützt. Versuche es mit PDF, Text, Word, Excel oder PowerPoint.</string>
+    <string name="share_unreadable">StartupBot konnte %1$s nicht lesen. Speichere eine Kopie auf deinem Smartphone und teile sie.</string>
+    <string name="share_upload_timeout">Das Hochladen hat zu lange gedauert. Prüfe deine Verbindung und versuche es erneut.</string>
+    <string name="share_unconfirmed">Die Zustellung konnte nicht bestätigt werden. Sieh im ausgewählten Chat nach, bevor du es erneut versuchst.</string>
+    <string name="share_generic">StartupBot konnte den Inhalt nicht senden.</string>
+    <string name="share_expired">Die Kopplung dieses Smartphones ist abgelaufen. Öffne StartupBot und kopple es erneut.</string>
+    <string name="share_unlock">Entsperre dieses Smartphone und versuche erneut, den Inhalt zu teilen.</string>
+    <string name="share_unavailable">Diese gespeicherte Verbindung ist auf diesem Smartphone nicht mehr verfügbar. Entferne sie und kopple das Smartphone erneut.</string>
+    <string name="share_ignored_count">Übersprungene Elemente (nicht unterstützt): %1$d</string>
+    <string name="share_link_count">Links: %1$d</string>
+    <string name="share_text_count">Textabschnitte: %1$d</string>
+</resources>

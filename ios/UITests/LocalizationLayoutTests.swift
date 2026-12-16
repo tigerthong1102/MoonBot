@@ -8,7 +8,7 @@ final class LocalizationLayoutTests: XCTestCase {
         let samples = [
             ("en", "Build Your AI Team", "Chat without a computer"),
             ("de", "Stell dein KI-Team zusammen", "Ohne Computer chatten"),
-            ("es", "Crea tu equipo de IA", "Chatear sin ordenador"),
+            ("es", "Crea tu equipo de IA", "Chatear sin conectar un equipo"),
             ("fr", "Créez votre équipe d’IA", "Discuter sans ordinateur"),
             ("hi", "अपनी AI टीम बनाएँ", "कंप्यूटर के बिना चैट करें"),
             ("ja", "自分だけのAIチームをつくろう", "パソコンなしでチャット"),
@@ -17,7 +17,7 @@ final class LocalizationLayoutTests: XCTestCase {
             ("zh-Hant", "打造你的 AI 團隊", "不用電腦也能聊天"),
             ("uk", "Створіть свою команду ШІ", "Чат без комп’ютера"),
             ("vi", "Xây dựng đội ngũ AI của bạn", "Trò chuyện không cần máy tính"),
-            ("tr", "Kendi yapay zekâ ekibini kur", "Bilgisayarsız sohbet et"),
+            ("tr", "Kendi yapay zekâ ekibinizi kurun", "Bilgisayarsız sohbet et"),
             ("pl", "Zbuduj swój zespół AI", "Czat bez komputera"),
             ("ru", "Создайте свою команду ИИ", "Чат без компьютера"),
             ("it", "Crea il tuo team di IA", "Chatta senza computer"),
@@ -81,7 +81,6 @@ final class LocalizationLayoutTests: XCTestCase {
             XCTAssertLessThanOrEqual(send.frame.maxX, screen.maxX, tag)
             XCTAssertTrue(app.buttons["mobile-login-cancel"].isHittable, tag)
             snapshot(app, "\(tag)-email")
-            // Stay on the local entry form. Never request a real sign-in code.
             email.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: -5)).tap()
             let address = "layout@example.invalid"
             email.typeText(address)

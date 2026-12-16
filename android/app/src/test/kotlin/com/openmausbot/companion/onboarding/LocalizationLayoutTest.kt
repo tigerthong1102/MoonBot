@@ -32,6 +32,8 @@ import com.openmausbot.companion.ui.MobileChatEntry
 import com.openmausbot.companion.ui.BotPickerHeader
 import com.openmausbot.companion.ui.LocalCompanion
 import com.openmausbot.companion.ui.MobileFormDialog
+import com.openmausbot.companion.ui.ShareAction
+import com.openmausbot.companion.ui.ShareText
 import com.openmausbot.companion.ui.WelcomeScreen
 import com.openmausbot.companion.ui.discoveryPermissionHint
 import com.openmausbot.companion.ui.personalInboxOrigin
@@ -51,6 +53,62 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [34], qualifiers = "w320dp-h540dp")
 class LocalizationLayoutTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+
+    @Test fun shareActionsAndFileLimitsRespectEachLocaleAtLargeType() {
+        val activity = compose.activity
+        val tag = mutableStateOf("en")
+        val action = mutableStateOf(R.string.ui_send)
+        val history = mutableListOf<String>()
+        fun localized(language: String) = activity.createConfigurationContext(
+            android.content.res.Configuration(activity.resources.configuration).apply {
+                setLocale(java.util.Locale.forLanguageTag(language))
+            },
+        )
+        compose.setContent {
+            val context = localized(tag.value)
+            val configuration = context.resources.configuration
+            val rtl = configuration.layoutDirection == android.view.View.LAYOUT_DIRECTION_RTL
+            CompositionLocalProvider(
+                LocalDensity provides Density(LocalDensity.current.density, 1.5f),
+                androidx.compose.ui.platform.LocalLayoutDirection provides
+                    if (rtl) androidx.compose.ui.unit.LayoutDirection.Rtl else androidx.compose.ui.unit.LayoutDirection.Ltr,
+                androidx.compose.ui.platform.LocalContext provides context,
+                androidx.compose.ui.platform.LocalConfiguration provides configuration,
+            ) {
+                androidx.compose.foundation.layout.Column(Modifier.size(320.dp, 450.dp)) {
+                    ShareAction(
+                        failed = action.value != R.string.ui_send,
+                        retryDelivery = action.value == R.string.ui_retry_send,
+                        canSend = true,
+                        onRetry = { history.add("retry") },
+                        onSend = { history.add("send") },
+                    )
+                    Text(ShareText(R.string.share_file_limit, listOf("Budget.xlsx", 12)).localized())
+                }
+            }
+        }
+        for (language in "en de es fr hi ja pt-BR zh zh-TW uk vi tr pl ru it ko id th fa".split(" ")) {
+            val context = localized(language)
+            for (id in listOf(R.string.ui_send, R.string.ui_try_again, R.string.ui_retry_send)) {
+                compose.runOnIdle {
+                    tag.value = language
+                    action.value = id
+                    history.clear()
+                }
+                val button = compose.onNodeWithText(context.getString(id)).assertIsDisplayed().assertIsEnabled()
+                val bounds = button.getUnclippedBoundsInRoot()
+                assertEquals(20f, bounds.left.value, 1f, language)
+                assertEquals(300f, bounds.right.value, 1f, language)
+                assertTrue(bounds.bottom - bounds.top >= 48.dp, "$language $bounds")
+                button.performClick()
+                compose.runOnIdle {
+                    assertEquals(listOf(if (id == R.string.ui_send) "send" else "retry"), history.toList(), language)
+                }
+            }
+            val notice = context.getString(R.string.share_file_limit, "\u2068Budget.xlsx\u2069", 12)
+            compose.onNodeWithText(notice).assertIsDisplayed()
+        }
+    }
 
     @Test fun pickerActionsDoNotCoverLongTitlesInEitherDirection() {
         val locale = mutableStateOf("en")
@@ -254,7 +312,6 @@ class LocalizationLayoutTest {
             }
             compose.onNodeWithText(localized.getString(android.R.string.cancel)).performScrollTo().performClick()
         }
-        // Exercise the consent step without a configured service, account, or external request.
         compose.runOnIdle { showCodeFixture.value = true }
         fun action(id: Int) = compose.onNodeWithText(localized.getString(id)).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText(localized.getString(R.string.mobile_standalone_chat)).assertIsDisplayed().performClick()

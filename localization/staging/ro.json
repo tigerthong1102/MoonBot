@@ -1,5 +1,5 @@
 {
-  "source": "1ba3985aa9cac1058b63f9852510e88103649cc7c9adede25a45b86706598c01",
+  "source": "61dc9a6d12a2725e9adc3b59b13fbda530f4c7e3034dc9d769329e20f62331d3",
   "desktop": {
     "brand.slogan": "Creează-ți propria echipă de agenți AI",
     "native.accountChat.deviceLogin": "Creează un cont sau conectează-te",
@@ -73,9 +73,9 @@
     "mobile_otp": "Codul din e-mail",
     "mobile_standalone_chat": "Conversează fără computer",
     "mobile_browser_unavailable": "Instalează un browser pentru a deschide conversația.",
-    "mobile_code_uncertain": "Nu am putut confirma trimiterea codului. Verifică-ți e-mailul sau cere un alt cod.",
+    "mobile_code_uncertain": "Nu am putut confirma trimiterea codului. Verifică-ți e-mailul înainte de a cere un alt cod.",
     "mobile_sign_in_again": "Conectează-te din nou pentru a continua conversația",
-    "mobile_allow_drafts": "Trimite sarcinile pentru desktop către computerul meu de destinație",
+    "mobile_allow_drafts": "Trimite sarcinile pentru desktop ca schițe către computerul meu de destinație",
     "mobile_sign_out": "Deconectează-te",
     "mobile_logout_confirmation": "Elimini acest cont de pe acest telefon și ceri serverului să încheie această sesiune de conectare?",
     "mobile_logout_unconfirmed": "Contul a fost eliminat de pe acest telefon. Serverul nu a confirmat încheierea sesiunii.",
@@ -83,7 +83,7 @@
     "mobile_logout_previous_unconfirmed": "Serverul nu a confirmat încheierea sesiunii anterioare. Această conexiune este încă salvată pe telefon.",
     "mobile_logout_replacement_retained": "Această conexiune este încă salvată pe telefon. Verific-o înainte de a încerca din nou să o elimini.",
     "mobile_erase_history": "Șterge istoricul conversațiilor fără computer",
-    "mobile_erase_history_confirm": "Ștergi definitiv din baza de date activă de chat toate conversațiile fără computer ale acestui cont? „Mesaje primite”, înregistrările din portofel și copiile de rezervă nu vor fi afectate.",
+    "mobile_erase_history_confirm": "Ștergi definitiv din baza de date activă de chat toate conversațiile fără computer ale acestui cont? Mesajele din „Mesaje primite”, înregistrările din portofel și copiile de rezervă nu vor fi șterse.",
     "mobile_wait_for_turn": "Așteaptă să se încheie acest schimb de mesaje",
     "mobile_auth_rate_limited": "Ai încercat să te conectezi de prea multe ori. Așteaptă puțin înainte de a încerca din nou.",
     "mobile_auth_unavailable": "Serviciul de conectare nu este disponibil. Încearcă din nou mai târziu.",

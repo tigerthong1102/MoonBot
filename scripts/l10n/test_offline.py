@@ -64,7 +64,14 @@ class OfflineTests(unittest.TestCase):
                 local["The file and draft together must fit within 8 KiB."]["localizations"]["ar"]["stringUnit"]["value"],
                 arabic["mobile_import_text_limit"],
             )
-            self.assertIn(english["mobile"]["mobile_erase_history_confirm"], account)
+            for key, identity in {
+                "mobile_erase_history_confirm": "Permanently erase all standalone chats for this account from the active chat database? Inbox, wallet records and backups are outside this action.",
+                "mobile_allow_drafts": "Send desktop tasks to my receiving computer",
+                "mobile_code_uncertain": "We could not confirm that the code was sent. Check your email, or request another code.",
+            }.items():
+                for locale, batch in samples.items():
+                    self.assertEqual(account[identity]["localizations"][locale]["stringUnit"]["value"],
+                                     batch["mobile"][key])
             self.assertNotIn(english["mobile"]["mobile_logout_confirmation"], account)
             xml = out / "res" / rows["ar"]["folder"] / "strings.xml"
             self.assertIn('name="mobile_logout_confirmation"', xml.read_text())

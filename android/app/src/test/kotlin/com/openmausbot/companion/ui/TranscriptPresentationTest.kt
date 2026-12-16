@@ -117,7 +117,7 @@ class TranscriptPresentationTest {
         compose.onNodeWithText("The pasted notes stay visible.", substring = true).assertIsDisplayed()
         compose.onNodeWithText("<pasted-text", substring = true).assertDoesNotExist()
         compose.onNodeWithText("I'll do it myself").assertIsDisplayed()
-        compose.onNodeWithText("Update Claude for me").performClick()
+        compose.onNodeWithText("Update Claude Code").performClick()
         compose.waitUntil(5_000) {
             compose.onAllNodesWithText("Wait for the running Claude task.").fetchSemanticsNodes().isNotEmpty()
         }

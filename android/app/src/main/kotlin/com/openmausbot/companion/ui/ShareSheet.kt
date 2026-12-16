@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -36,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.openmausbot.companion.R
@@ -120,7 +122,7 @@ private fun ShareSheetContent(
 
     fun fail(error: Throwable, preservePrepared: Boolean) {
         if (!preservePrepared) pendingDelivery = null
-        errorMessage = SharePolicy.friendlyMessage(error, selectedComputer?.name)
+        errorMessage = SharePolicy.friendlyMessage(error, selectedComputer?.name, pendingDelivery != null)
         phase = ShareSheetPhase.FAILED
     }
 
@@ -185,7 +187,9 @@ private fun ShareSheetContent(
         if (sheet.bootstrapped) {
             if (phase == ShareSheetPhase.SENDING) {
                 phase = ShareSheetPhase.FAILED
-                if (errorMessage == null) errorMessage = SharePolicy.generic()
+                if (errorMessage == null) {
+                    errorMessage = if (pendingDelivery != null) ShareText(R.string.share_unconfirmed) else SharePolicy.generic()
+                }
             }
             return@LaunchedEffect
         }
@@ -291,7 +295,7 @@ private fun ShareSheetContent(
                     ShareItemLoader.cleanUp(ownedItems)
                     if (items === ownedItems) items = null
                 }
-                fail(ShareLoadException(SharePolicy.sendTimedOut()), preservePrepared = preserve)
+                fail(ShareLoadException(SharePolicy.sendTimedOut(preserve)), preservePrepared = preserve)
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Throwable) {
@@ -378,12 +382,15 @@ private fun ShareSheetContent(
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Text(stringResource(R.string.ui_sharing_heading), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = secondaryTint)
-                            SharePolicy.previewChip(preview).forEach { label ->
+                            SharePolicy.previewCounts(preview).forEach { label ->
+                                Text(label.localized(), fontSize = 15.sp)
+                            }
+                            preview.attachmentNames.forEach { label ->
                                 Text(label, fontSize = 15.sp)
                             }
                             if (preview.ignoredCount > 0) {
                                 Text(
-                                    SharePolicy.ignoredCaption(preview.ignoredCount),
+                                    SharePolicy.ignoredCaption(preview.ignoredCount).localized(),
                                     color = MaterialTheme.colorScheme.tertiary,
                                     fontSize = 13.sp,
                                 )
@@ -401,7 +408,7 @@ private fun ShareSheetContent(
                     ) {
                         Column(modifier = Modifier.fillMaxWidth()) {
                             Text(selectedComputer?.name ?: stringResource(R.string.ui_choose_a_computer), fontWeight = FontWeight.SemiBold)
-                            selectedComputer?.routeLabel?.let { Text(it, color = secondaryTint, fontSize = 13.sp) }
+                            selectedComputer?.routeLabel?.let { Text(it.localized(), color = secondaryTint, fontSize = 13.sp) }
                         }
                     }
                 }
@@ -414,7 +421,7 @@ private fun ShareSheetContent(
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Column(modifier = Modifier.fillMaxWidth()) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text(
                                     selectedDestination?.name ?: stringResource(R.string.ui_choose_a_bot_or_channel),
                                     fontWeight = FontWeight.SemiBold,
@@ -424,7 +431,7 @@ private fun ShareSheetContent(
                                 }
                             }
                             selectedDestination?.subtitle?.let {
-                                Text(it, color = secondaryTint, fontSize = 13.sp)
+                                Text(it.localized(), color = secondaryTint, fontSize = 13.sp)
                             }
                         }
                     }
@@ -445,12 +452,12 @@ private fun ShareSheetContent(
                     )
                 }
 
-                errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 14.sp) }
+                errorMessage?.let { Text(it.localized(), color = MaterialTheme.colorScheme.error, fontSize = 14.sp) }
                 if (imageWarning != null && imageWarning != errorMessage) {
-                    Text(imageWarning, color = MaterialTheme.colorScheme.tertiary, fontSize = 14.sp)
+                    Text(imageWarning.localized(), color = MaterialTheme.colorScheme.tertiary, fontSize = 14.sp)
                 }
                 if (instructionWarning != null && instructionWarning != errorMessage) {
-                    Text(instructionWarning, color = MaterialTheme.colorScheme.tertiary, fontSize = 14.sp)
+                    Text(instructionWarning.localized(), color = MaterialTheme.colorScheme.tertiary, fontSize = 14.sp)
                 }
 
                 if (phase == ShareSheetPhase.LOADING && preview.isEmpty) {
@@ -461,20 +468,13 @@ private fun ShareSheetContent(
                 }
             }
             HorizontalDivider()
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
-                horizontalArrangement = Arrangement.End,
-            ) {
-                if (phase == ShareSheetPhase.FAILED) {
-                    TextButton(onClick = ::retry) { Text(if (pendingDelivery != null) stringResource(R.string.ui_retry_send) else stringResource(R.string.ui_try_again)) }
-                }
-                Button(
-                    onClick = ::send,
-                    enabled = canSend,
-                ) { Text(stringResource(R.string.ui_send)) }
-            }
+            ShareAction(
+                failed = phase == ShareSheetPhase.FAILED,
+                retryDelivery = pendingDelivery != null,
+                canSend = canSend,
+                onRetry = ::retry,
+                onSend = ::send,
+            )
         }
     }
 
@@ -506,7 +506,7 @@ private fun ShareSheetContent(
                         ) {
                             Column(modifier = Modifier.fillMaxWidth()) {
                                 Text(computer.name)
-                                Text(computer.routeLabel, fontSize = 12.sp, color = secondaryTint)
+                                Text(computer.routeLabel.localized(), fontSize = 12.sp, color = secondaryTint)
                             }
                         }
                     }
@@ -534,7 +534,7 @@ private fun ShareSheetContent(
                         ) {
                             Column(modifier = Modifier.fillMaxWidth()) {
                                 Text(destination.name)
-                                Text(destination.subtitle, fontSize = 12.sp, color = secondaryTint)
+                                Text(destination.subtitle.localized(), fontSize = 12.sp, color = secondaryTint)
                             }
                         }
                     }
@@ -552,4 +552,25 @@ private fun headerSubtitle(phase: ShareSheetPhase): Int = when (phase) {
     ShareSheetPhase.SENDING -> R.string.ui_share_sending
     ShareSheetPhase.SENT -> R.string.ui_share_sent
     ShareSheetPhase.FAILED -> R.string.ui_share_failed
+}
+
+@Composable
+internal fun ShareAction(
+    failed: Boolean,
+    retryDelivery: Boolean,
+    canSend: Boolean,
+    onRetry: () -> Unit,
+    onSend: () -> Unit,
+) {
+    val action = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp).heightIn(min = 48.dp)
+    if (failed) {
+        TextButton(onClick = onRetry, modifier = action) {
+            val label = if (retryDelivery) R.string.ui_retry_send else R.string.ui_try_again
+            Text(stringResource(label), textAlign = TextAlign.Center)
+        }
+    } else {
+        Button(onClick = onSend, enabled = canSend, modifier = action) {
+            Text(stringResource(R.string.ui_send), textAlign = TextAlign.Center)
+        }
+    }
 }

@@ -1,5 +1,5 @@
 {
-  "source": "1ba3985aa9cac1058b63f9852510e88103649cc7c9adede25a45b86706598c01",
+  "source": "61dc9a6d12a2725e9adc3b59b13fbda530f4c7e3034dc9d769329e20f62331d3",
   "desktop": {
     "brand.slogan": "Kokoa oma tekoälytiimisi",
     "native.accountChat.deviceLogin": "Luo tili tai kirjaudu sisään",
@@ -73,9 +73,9 @@
     "mobile_otp": "Sähköpostitse saatu koodi",
     "mobile_standalone_chat": "Keskustele ilman tietokonetta",
     "mobile_browser_unavailable": "Asenna selain, jotta voit avata keskustelun.",
-    "mobile_code_uncertain": "Emme voineet vahvistaa, että koodi lähetettiin. Tarkista sähköpostisi tai pyydä uusi koodi.",
+    "mobile_code_uncertain": "Emme voineet vahvistaa, että koodi lähetettiin. Tarkista sähköpostisi ennen kuin pyydät uutta koodia.",
     "mobile_sign_in_again": "Kirjaudu uudelleen sisään jatkaaksesi keskustelua",
-    "mobile_allow_drafts": "Lähetä työpöytätehtävät vastaanottavalle tietokoneelleni",
+    "mobile_allow_drafts": "Lähetä työpöytätehtävät luonnoksina vastaanottavalle tietokoneelleni",
     "mobile_sign_out": "Kirjaudu ulos",
     "mobile_logout_confirmation": "Poistetaanko tämä tili tästä puhelimesta ja pyydetäänkö palvelinta päättämään tämä kirjautumisistunto?",
     "mobile_logout_unconfirmed": "Tili poistettiin tästä puhelimesta. Palvelin ei vahvistanut istunnon päättymistä.",
@@ -83,7 +83,7 @@
     "mobile_logout_previous_unconfirmed": "Palvelin ei vahvistanut edellisen istunnon päättymistä. Tämä yhteys on edelleen puhelimessa.",
     "mobile_logout_replacement_retained": "Tämä yhteys on edelleen puhelimessa. Tarkista se ennen kuin yrität poistaa sen uudelleen.",
     "mobile_erase_history": "Poista ilman tietokonetta käytyjen keskustelujen historia",
-    "mobile_erase_history_confirm": "Poistetaanko pysyvästi kaikki tällä tilillä ilman tietokonetta käydyt keskustelut? Poisto koskee vain käytössä olevaa keskustelutietokantaa. Se ei koske Saapuneet-kansiota, lompakon tietoja eikä varmuuskopioita.",
+    "mobile_erase_history_confirm": "Poistetaanko pysyvästi kaikki tällä tilillä ilman tietokonetta käydyt keskustelut? Poisto koskee vain käytössä olevaa keskustelutietokantaa. Saapuneet-kansion viestejä, lompakon kirjauksia tai varmuuskopioita ei poisteta.",
     "mobile_wait_for_turn": "Odota, että tämä keskusteluvuoro päättyy",
     "mobile_auth_rate_limited": "Liian monta kirjautumisyritystä. Odota hetki ennen kuin yrität uudelleen.",
     "mobile_auth_unavailable": "Kirjautumispalvelu ei ole käytettävissä. Yritä myöhemmin uudelleen.",

@@ -10,7 +10,9 @@ import android.database.Cursor
 import android.database.MatrixCursor
 import android.net.Uri
 import android.provider.OpenableColumns
+import com.openmausbot.companion.R
 import com.openmausbot.companion.ui.ShareLoadException
+import com.openmausbot.companion.ui.ShareText
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.util.Base64
@@ -109,7 +111,7 @@ class ShareItemLoaderTest {
             ShareItemLoader.load(sendMultiple(five), resolver, inboxRoot)
         }
 
-        assertEquals("Send up to 4 items at a time.", refusal.message)
+        assertEquals(ShareText(R.string.share_too_many, listOf(4)), refusal.notice)
         assertEquals(emptyList(), inboxRoot.listFiles().orEmpty().toList())
     }
 
@@ -160,7 +162,7 @@ class ShareItemLoaderTest {
             )
         }
 
-        assertEquals("photo.png is larger than 25 MB.", refusal.message)
+        assertEquals(ShareText(R.string.share_file_limit, listOf("photo.png", 25)), refusal.notice)
         assertEquals(emptyList(), inboxRoot.listFiles().orEmpty().toList())
     }
 
@@ -198,7 +200,7 @@ class ShareItemLoaderTest {
             )
         }
 
-        assertEquals("There isn't any text, link, image, or supported document to send.", refusal.message)
+        assertEquals(ShareText(R.string.share_empty), refusal.notice)
     }
 
     private fun send(build: Intent.() -> Unit): Intent = Intent(Intent.ACTION_SEND).apply(build)

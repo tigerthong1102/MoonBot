@@ -4,7 +4,8 @@ import json
 import argparse
 
 from audit import PROFILES, MODEL
-from resources import catalogs, ios_units, registry, digest, read
+from resources import DATA, catalogs, ios_units, registry, digest, read
+from pilot import STAGING, source as sign_in_source
 from review import TASK
 from work import CACHE
 
@@ -43,20 +44,47 @@ def status(code, source, current, profile):
                 pending=len(units) - len(reviewed), flagsToAdjudicate=dict(flags), receipts=receipts, usage=dict(usage))
 
 
+def independent_mobile(proof, code, source, current, profile):
+    def flatten(pack):
+        return {surface + "/" + key: value for surface in ("ios", "android")
+                for key, value in pack[surface].items()}
+
+    record = proof["mobile"].get(code)
+    if not record:
+        return "pending"
+    if (proof["modelRequested"] != MODEL or proof["reasoningEffort"] != "high"
+            or proof["mobileSource"] != digest(flatten(source))
+            or record["profile"] != digest(profile) or record["result"] != digest(flatten(current))):
+        return "changed"
+    return "reviewed-awaiting-verification"
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--locale", default="shipping")
     args = parser.parse_args()
     rows = registry()
     selected = [c for c in rows if rows[c]["shipping"]] if args.locale == "shipping" else args.locale.split(",")
+    if args.locale == "all":
+        selected = list(rows)
     if not set(selected) <= rows.keys():
         parser.error("Unknown locale")
     ios = ios_units()
     english = catalogs(rows["en"], ios)
     results = {}
+    proof = read(DATA / "review-progress.json")
+    sign_in = digest(sign_in_source())
     for code in selected:
         profile = (PROFILES / (code + ".md")).read_text(encoding="utf-8")
-        results[code] = status(code, english, catalogs(rows[code], ios), profile)
+        current = catalogs(rows[code], ios)
+        results[code] = status(code, english, current, profile)
+        results[code]["mobilePass"] = independent_mobile(proof, code, english, current, profile)
+        draft = STAGING / (code + ".json")
+        if draft.is_file():
+            reviewed = proof["stagedSignIn"].get(code)
+            matches = (proof["stagedSignInSource"] == sign_in and digest(read(draft)) == reviewed
+                       and proof["modelRequested"] == MODEL and proof["reasoningEffort"] == "high")
+            results[code]["signInDraft"] = "reviewed-awaiting-verification" if matches else "changed"
     print(json.dumps({"source": digest(english), "modelRequested": MODEL, "effort": "high",
                       "rubric": digest(TASK), "locales": results}, indent=2))
 

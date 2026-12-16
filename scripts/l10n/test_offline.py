@@ -3,7 +3,8 @@ import os
 import unittest
 from unittest.mock import patch
 
-from audit import evidence, source_delta
+from progress import independent_mobile
+from audit import MODEL, evidence, source_delta
 from resources import digest, findings, unique, sensitive, foreign_scripts
 from review import validate as validate_coverage
 from work import assignment, batches, invoke, validate
@@ -60,6 +61,19 @@ class OfflineTests(unittest.TestCase):
 
     def test_no_evidence_does_not_qualify(self):
         self.assertFalse(any(evidence("en", "old", "stale").values()))
+
+    def test_phone_review_is_specific_to_both_platforms_and_profile(self):
+        sample = {"ios": {"key": "a"}, "android": {"key": "b"}}
+        fingerprint = digest({"ios/key": "a", "android/key": "b"})
+        proof = {"modelRequested": MODEL, "reasoningEffort": "high", "mobileSource": fingerprint,
+                 "mobile": {"en": {"profile": digest("p"), "result": fingerprint}}}
+        self.assertEqual(independent_mobile(proof, "en", sample, sample, "p"), "reviewed-awaiting-verification")
+        self.assertEqual(independent_mobile(proof, "de", sample, sample, "p"), "pending")
+        self.assertEqual(independent_mobile(proof, "en", sample, sample, "q"), "changed")
+        for surface in sample:
+            changed = {**sample, surface: {"key": "c"}}
+            self.assertEqual(independent_mobile(proof, "en", changed, sample, "p"), "changed")
+            self.assertEqual(independent_mobile(proof, "en", sample, changed, "p"), "changed")
 
     def test_ci_cannot_run_inference(self):
         with patch.dict(os.environ, CI="true"), patch("work.subprocess.run") as command:

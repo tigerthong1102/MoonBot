@@ -55,11 +55,13 @@ Run from the repository root with the project dependencies installed and Python 
 | Extract a review queue including unchanged values | `pnpm i18n:audit extract --locale vi --review --sensitive --surface ios --limit 40` |
 | Estimate a focused update | `pnpm i18n:work translate --locale vi,es --namespace native.accountChat. --context "Account chat sign-in on desktop"` |
 | Plan all changed desktop units | `pnpm i18n:work translate --locale all --base origin/main` |
-| Separate exact matches from invalidated reviews | `python3 -B scripts/l10n/progress.py` |
+| Separate exact matches from invalidated reviews | `python3 -B scripts/l10n/progress.py --locale all` |
 | Count independent reviews still required | `pnpm i18n:review --section priority` |
 | Validate catalogs, registrations, pilot and offline tooling | `pnpm i18n:verify` |
 | Write the live inventory | `python3 -B scripts/l10n/audit.py report > .omb-scratch/locales.json` |
 | Check the complete commercial target | `pnpm i18n:audit release` |
+
+The independent mobile passes and sign-in draft checks are tracked separately in `shared/localization/review-progress.json`. A mobile result hashes the iOS and Android catalogs together, keyed by platform, table and message. Keep this record tied to the exact reviewed English, profile and corrected copy. The sign-in snapshot uses the full reviewed draft and its English source. A change invalidates the corresponding comparison. The independent CLI counts in the same report only include its own local receipts. They can overlap with the separate reviews. A reviewed draft or a corrected mobile file still needs final verification before commercial acceptance.
 
 ### Work one queue
 

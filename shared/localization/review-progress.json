@@ -21,6 +21,8 @@
     "ru": {"result": "2c36db417367ab55bc2d194369aa00b9f481675caeb974081ae00ec95486359d", "profile": "881c788150fc0d628a3d3833e1dd640c64aed70a13e6bcdcd76ade749b24ae80", "changes": 682},
     "it": {"result": "da0020f76893a37f5c79ce04a4f25d50d08e803e0ff0340383f33edb6caa079a", "profile": "1f7b50281bfa98ed3634ef7ae6592d28be45c38b75d01e0d3cad3f79e39e3678", "changes": 604},
     "ko": {"result": "d2e1758e88cb76ef7539d229a90fcdac2b6570ba28136cec84c6ddbe9ea1b068", "profile": "0df22bb93dfdb8f4694f18a7e2224f9c4291f923b8fe0f87dc24be6ff3853798", "changes": 608},
+    "id": {"result": "d50288cd9a8f53f4eaf11d200f4ff135ba7d8117cd026fa3700a7bac92c7ef4e", "profile": "d2b3ef2aaad0d7bf48e16675057095ad9a67d4dbdca1a6e19a310f0d8cd62634", "changes": 610},
+    "th": {"result": "eda9d02a91532ef6188b933ca77b803573d6deb13c5556d650e2223ec7dbb20f", "profile": "46e8b19704d4e86bb45e00406afc9ec3b157614fc10831a8961b4787c202f06e", "changes": 649},
     "fa": {"result": "65473f8fd21d0071a26b08ec480600067b3d3df5d6367e0c9a9421d58dded09b", "profile": "8de3ae2d0383364cad36b1613f51d772ffd7f0a324fd3e0d5dcf2367c512fe87", "changes": 709}
   },
   "stagedSignIn": {

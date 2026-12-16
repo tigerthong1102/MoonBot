@@ -1,5 +1,5 @@
 {
-  "source": "5520a622e04a2de189c98b03adb9048f6e56907788c566d4ad439c2cb9a0a250",
+  "source": "03bde0c6a7814b454556b7a7c4cc4aee0db7a095aaefa41b8fd86744016a78c6",
   "desktop": {
     "brand.slogan": "Dhis kooxdaada AI",
     "native.accountChat.deviceLogin": "Isdiiwaangeli ama soo gal",
@@ -190,6 +190,9 @@
     "pairing_camera_failed": "Kamaraddu halkan kama furmin. Isku day inaad koodhka QR ku akhrido abka kamaradda taleefankaaga ama gacanta ku geli cinwaanka iyo koodhka.",
     "ui_messages": "Farriimaha",
     "ui_you_choose_which_trusted_computer_this_phone_connects_to": "Adigaa dooranaya kombiyuutar aad ku kalsoon tahay oo aad ku xirto taleefankan.",
-    "ios_trusted_computer": "Adigaa dooranaya kombiyuutar aad ku kalsoon tahay oo aad ku xirto qalabkan."
+    "ios_trusted_computer": "Adigaa dooranaya kombiyuutar aad ku kalsoon tahay oo aad ku xirto qalabkan.",
+    "ios_account_intro": "Ku soo gal iimaylkaaga si aad halkan ugu wada sheekeysato. Hadhow waxaad qalabkan ku xiri kartaa kombiyuutar.",
+    "ios_account_other": "Soo gal akoon kale",
+    "ios_account_sign_in": "Soo gal akoonkaaga"
   }
 }

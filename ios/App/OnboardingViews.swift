@@ -82,6 +82,22 @@ struct CompanionWelcomeView: View {
     let onConnect: () -> Void
     let onSkip: () -> Void
 
+    private var languageMenu: some View {
+        Menu {
+            Picker("Language", selection: $language) {
+                ForEach(AppLanguage.allCases) { option in
+                    Text(option.label).tag(option.rawValue)
+                }
+            }
+        } label: {
+            Label(AppLanguage.resolved(language).label, systemImage: "globe")
+                .font(.subheadline)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(minHeight: 44)
+        }
+        .accessibilityIdentifier("welcome-language")
+    }
+
     private func welcomeAvatar(size: CGFloat) -> some View {
         ZStack {
             RoundedRectangle(cornerRadius: size * 0.27, style: .continuous)
@@ -96,30 +112,22 @@ struct CompanionWelcomeView: View {
         let compactHeader = typeSize >= .xxLarge
         ScrollView {
             VStack(spacing: compactHeader ? 10 : 20) {
-                Menu {
-                    Picker("Language", selection: $language) {
-                        ForEach(AppLanguage.allCases) { option in
-                            Text(option.label).tag(option.rawValue)
-                        }
-                    }
-                } label: {
-                    Label(AppLanguage.resolved(language).label, systemImage: "globe")
-                        .font(.subheadline)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(minHeight: 44)
-                }
-                .accessibilityIdentifier("welcome-language")
-
-                if compactHeader {
+                if typeSize.isAccessibilitySize {
+                    languageMenu
+                    Text(verbatim: "StartupBot")
+                        .font(.title.bold())
+                        .multilineTextAlignment(.center)
+                } else if compactHeader {
                     HStack(spacing: 12) {
-                        if !typeSize.isAccessibilitySize {
-                            welcomeAvatar(size: 56)
-                        }
                         Text(verbatim: "StartupBot")
-                            .font(.title.bold())
+                            .font(.title2.bold())
                             .multilineTextAlignment(.center)
+                        Spacer(minLength: 0)
+                        languageMenu
                     }
+                    .frame(maxWidth: 420)
                 } else {
+                    languageMenu
                     welcomeAvatar(size: 120)
                 }
 

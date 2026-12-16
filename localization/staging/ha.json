@@ -1,5 +1,5 @@
 {
-  "source": "5520a622e04a2de189c98b03adb9048f6e56907788c566d4ad439c2cb9a0a250",
+  "source": "03bde0c6a7814b454556b7a7c4cc4aee0db7a095aaefa41b8fd86744016a78c6",
   "desktop": {
     "brand.slogan": "Ku kafa tawagarku ta AI",
     "native.accountChat.deviceLogin": "A buɗe asusu ko a shiga",
@@ -190,6 +190,9 @@
     "pairing_camera_failed": "An kasa kunna kyamara a nan. Ku gwada karanta lambar QR da manhajar kyamarar wayarku ko ku rubuta adireshin da lambar da kanku.",
     "ui_messages": "Saƙonni",
     "ui_you_choose_which_trusted_computer_this_phone_connects_to": "Ku ne za ku zaɓi amintacciyar kwamfuta don haɗa wannan wayar da ita.",
-    "ios_trusted_computer": "Ku ne za ku zaɓi amintacciyar kwamfuta don haɗa wannan na’urar da ita."
+    "ios_trusted_computer": "Ku ne za ku zaɓi amintacciyar kwamfuta don haɗa wannan na’urar da ita.",
+    "ios_account_intro": "Ku shiga da imel ɗinku don tattaunawa a nan. Za ku iya haɗa wannan na’urar da kwamfuta daga baya.",
+    "ios_account_other": "A shiga wani asusu dabam",
+    "ios_account_sign_in": "A shiga asusunku"
   }
 }

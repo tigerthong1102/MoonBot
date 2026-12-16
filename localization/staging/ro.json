@@ -1,5 +1,5 @@
 {
-  "source": "5520a622e04a2de189c98b03adb9048f6e56907788c566d4ad439c2cb9a0a250",
+  "source": "03bde0c6a7814b454556b7a7c4cc4aee0db7a095aaefa41b8fd86744016a78c6",
   "desktop": {
     "brand.slogan": "Creează-ți propria echipă de agenți AI",
     "native.accountChat.deviceLogin": "Creează un cont sau conectează-te",
@@ -190,6 +190,9 @@
     "pairing_camera_failed": "Camera nu a putut fi pornită aici. Încearcă să scanezi codul QR cu aplicația Cameră de pe telefon sau introdu manual adresa și codul.",
     "ui_messages": "Mesaje",
     "ui_you_choose_which_trusted_computer_this_phone_connects_to": "Tu alegi la ce computer de încredere conectezi acest telefon.",
-    "ios_trusted_computer": "Tu alegi la ce computer de încredere conectezi acest dispozitiv."
+    "ios_trusted_computer": "Tu alegi la ce computer de încredere conectezi acest dispozitiv.",
+    "ios_account_intro": "Conectează-te cu adresa de e-mail ca să discuți aici. Poți conecta un computer mai târziu.",
+    "ios_account_other": "Conectează-te la alt cont",
+    "ios_account_sign_in": "Conectează-te la contul tău"
   }
 }

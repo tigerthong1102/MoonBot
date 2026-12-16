@@ -1,5 +1,5 @@
 {
-  "source": "5520a622e04a2de189c98b03adb9048f6e56907788c566d4ad439c2cb9a0a250",
+  "source": "03bde0c6a7814b454556b7a7c4cc4aee0db7a095aaefa41b8fd86744016a78c6",
   "desktop": {
     "brand.slogan": "የራስዎን የAI ቡድን ይገንቡ",
     "native.accountChat.deviceLogin": "ይመዝገቡ ወይም ይግቡ",
@@ -190,6 +190,9 @@
     "pairing_camera_failed": "ካሜራውን እዚህ ማስነሳት አልተቻለም። በስልክዎ የካሜራ መተግበሪያ የQR ኮዱን ለመቃኘት ይሞክሩ ወይም አድራሻውንና ኮዱን በእጅ ያስገቡ።",
     "ui_messages": "መልዕክቶች",
     "ui_you_choose_which_trusted_computer_this_phone_connects_to": "ይህን ስልክ ለማገናኘት የሚያምኑትን ኮምፒውተር ራስዎ ይመርጣሉ።",
-    "ios_trusted_computer": "ይህን መሣሪያ ለማገናኘት የሚያምኑትን ኮምፒውተር ራስዎ ይመርጣሉ።"
+    "ios_trusted_computer": "ይህን መሣሪያ ለማገናኘት የሚያምኑትን ኮምፒውተር ራስዎ ይመርጣሉ።",
+    "ios_account_intro": "እዚህ ለመወያየት በኢሜይል አድራሻዎ ይግቡ። በኋላ ከኮምፒውተር ጋር መገናኘት ይችላሉ።",
+    "ios_account_other": "ወደ ሌላ መለያ ይግቡ",
+    "ios_account_sign_in": "ወደ መለያዎ ይግቡ"
   }
 }

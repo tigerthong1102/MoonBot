@@ -1,5 +1,5 @@
 {
-  "source": "5520a622e04a2de189c98b03adb9048f6e56907788c566d4ad439c2cb9a0a250",
+  "source": "03bde0c6a7814b454556b7a7c4cc4aee0db7a095aaefa41b8fd86744016a78c6",
   "desktop": {
     "brand.slogan": "Állítsa össze saját AI-csapatát",
     "native.accountChat.deviceLogin": "Regisztráció vagy bejelentkezés",
@@ -190,6 +190,9 @@
     "pairing_camera_failed": "Nem sikerült elindítani a kamerát. Próbálja meg beolvasni a QR-kódot a telefon kameraalkalmazásával, vagy adja meg kézzel a címet és a kódot.",
     "ui_messages": "Üzenetek",
     "ui_you_choose_which_trusted_computer_this_phone_connects_to": "Ön dönti el, melyik megbízható számítógéphez csatlakozzon ez a telefon.",
-    "ios_trusted_computer": "Ön dönti el, melyik megbízható számítógéphez csatlakozzon ez az eszköz."
+    "ios_trusted_computer": "Ön dönti el, melyik megbízható számítógéphez csatlakozzon ez az eszköz.",
+    "ios_account_intro": "Ha itt szeretne csevegni, jelentkezzen be az e-mail-címével. Később számítógéphez is csatlakozhat.",
+    "ios_account_other": "Bejelentkezés másik fiókba",
+    "ios_account_sign_in": "Bejelentkezés saját fiókba"
   }
 }

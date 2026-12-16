@@ -1,5 +1,5 @@
 {
-  "source": "5520a622e04a2de189c98b03adb9048f6e56907788c566d4ad439c2cb9a0a250",
+  "source": "03bde0c6a7814b454556b7a7c4cc4aee0db7a095aaefa41b8fd86744016a78c6",
   "desktop": {
     "brand.slogan": "Shyiraho itsinda ryawe rya AI",
     "native.accountChat.deviceLogin": "Iyandikishe cyangwa winjire",
@@ -190,6 +190,9 @@
     "pairing_camera_failed": "Kamera ntiyashoboye gufunguka hano. Gerageza gusoma kode ya QR ukoresheje porogaramu ya kamera ya telefoni yawe cyangwa wandike aderesi na kode ubwawe.",
     "ui_messages": "Ubutumwa",
     "ui_you_choose_which_trusted_computer_this_phone_connects_to": "Ni wowe uhitamo mudasobwa wizeye iyi telefoni izahuzwa na yo.",
-    "ios_trusted_computer": "Ni wowe uhitamo mudasobwa wizeye iki gikoresho kizahuzwa na yo."
+    "ios_trusted_computer": "Ni wowe uhitamo mudasobwa wizeye iki gikoresho kizahuzwa na yo.",
+    "ios_account_intro": "Injira ukoresheje imeyili yawe kugira ngo uganirire hano. Nyuma ushobora guhuza iki gikoresho na mudasobwa.",
+    "ios_account_other": "Injira mu yindi konti",
+    "ios_account_sign_in": "Injira muri konti yawe"
   }
 }

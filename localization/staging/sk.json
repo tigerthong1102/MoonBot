@@ -1,5 +1,5 @@
 {
-  "source": "5520a622e04a2de189c98b03adb9048f6e56907788c566d4ad439c2cb9a0a250",
+  "source": "03bde0c6a7814b454556b7a7c4cc4aee0db7a095aaefa41b8fd86744016a78c6",
   "desktop": {
     "brand.slogan": "Zostavte si vlastný tím AI agentov",
     "native.accountChat.deviceLogin": "Vytvoriť konto alebo sa prihlásiť",
@@ -190,6 +190,9 @@
     "pairing_camera_failed": "Fotoaparát sa nepodarilo spustiť. Skúste naskenovať QR kód aplikáciou Fotoaparát v telefóne alebo zadajte adresu a kód ručne.",
     "ui_messages": "Správy",
     "ui_you_choose_which_trusted_computer_this_phone_connects_to": "Vy rozhodujete, ku ktorému dôveryhodnému počítaču pripojíte tento telefón.",
-    "ios_trusted_computer": "Vy rozhodujete, ku ktorému dôveryhodnému počítaču pripojíte toto zariadenie."
+    "ios_trusted_computer": "Vy rozhodujete, ku ktorému dôveryhodnému počítaču pripojíte toto zariadenie.",
+    "ios_account_intro": "Ak chcete četovať tu, prihláste sa e-mailovou adresou. K počítaču sa môžete pripojiť neskôr.",
+    "ios_account_other": "Prihlásiť sa do iného konta",
+    "ios_account_sign_in": "Prihlásiť sa do svojho konta"
   }
 }

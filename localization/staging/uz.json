@@ -1,5 +1,5 @@
 {
-  "source": "5520a622e04a2de189c98b03adb9048f6e56907788c566d4ad439c2cb9a0a250",
+  "source": "03bde0c6a7814b454556b7a7c4cc4aee0db7a095aaefa41b8fd86744016a78c6",
   "desktop": {
     "brand.slogan": "Oʻz AI jamoangizni tuzing",
     "native.accountChat.deviceLogin": "Roʻyxatdan oʻtish yoki kirish",
@@ -190,6 +190,9 @@
     "pairing_camera_failed": "Bu yerda kamerani ishga tushirib boʻlmadi. QR kodini telefoningizdagi Kamera ilovasi bilan skanerlashga urinib koʻring yoki manzil va kodni qoʻlda kiriting.",
     "ui_messages": "Xabarlar",
     "ui_you_choose_which_trusted_computer_this_phone_connects_to": "Bu telefonni qaysi ishonchli kompyuterga ulashni oʻzingiz tanlaysiz.",
-    "ios_trusted_computer": "Bu qurilmani qaysi ishonchli kompyuterga ulashni oʻzingiz tanlaysiz."
+    "ios_trusted_computer": "Bu qurilmani qaysi ishonchli kompyuterga ulashni oʻzingiz tanlaysiz.",
+    "ios_account_intro": "Bu yerda suhbatlashish uchun elektron pochtangiz orqali kiring. Keyinroq kompyuterga ulanishingiz mumkin.",
+    "ios_account_other": "Boshqa akkauntga kirish",
+    "ios_account_sign_in": "Akkauntingizga kirish"
   }
 }

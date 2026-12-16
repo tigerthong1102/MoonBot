@@ -1,5 +1,5 @@
 {
-  "source": "5520a622e04a2de189c98b03adb9048f6e56907788c566d4ad439c2cb9a0a250",
+  "source": "03bde0c6a7814b454556b7a7c4cc4aee0db7a095aaefa41b8fd86744016a78c6",
   "desktop": {
     "brand.slogan": "Bou jou KI-span",
     "native.accountChat.deviceLogin": "Registreer of meld aan",
@@ -190,6 +190,9 @@
     "pairing_camera_failed": "Die kamera kon nie hier aangeskakel word nie. Probeer om die QR-kode met jou foon se kameratoepassing te skandeer of tik self die adres en kode in.",
     "ui_messages": "Boodskappe",
     "ui_you_choose_which_trusted_computer_this_phone_connects_to": "Jy kies self aan watter vertroude rekenaar hierdie foon koppel.",
-    "ios_trusted_computer": "Jy kies self aan watter vertroude rekenaar hierdie toestel koppel."
+    "ios_trusted_computer": "Jy kies self aan watter vertroude rekenaar hierdie toestel koppel.",
+    "ios_account_intro": "Meld met jou e-posadres aan om hier te gesels. Jy kan later aan ’n rekenaar koppel.",
+    "ios_account_other": "Meld by ’n ander gebruikersrekening aan",
+    "ios_account_sign_in": "Meld by jou gebruikersrekening aan"
   }
 }

@@ -1,5 +1,5 @@
 {
-  "source": "5520a622e04a2de189c98b03adb9048f6e56907788c566d4ad439c2cb9a0a250",
+  "source": "03bde0c6a7814b454556b7a7c4cc4aee0db7a095aaefa41b8fd86744016a78c6",
   "desktop": {
     "brand.slogan": "Unda timu yako ya AI",
     "native.accountChat.deviceLogin": "Fungua akaunti au ingia",
@@ -190,6 +190,9 @@
     "pairing_camera_failed": "Kamera haikuweza kufunguka hapa. Jaribu kuchanganua msimbo wa QR kwa programu ya kamera ya simu yako au uandike anwani na msimbo mwenyewe.",
     "ui_messages": "Ujumbe",
     "ui_you_choose_which_trusted_computer_this_phone_connects_to": "Unachagua mwenyewe kompyuta unayoiamini ambayo simu hii itaunganishwa nayo.",
-    "ios_trusted_computer": "Unachagua mwenyewe kompyuta unayoiamini ambayo kifaa hiki kitaunganishwa nayo."
+    "ios_trusted_computer": "Unachagua mwenyewe kompyuta unayoiamini ambayo kifaa hiki kitaunganishwa nayo.",
+    "ios_account_intro": "Ingia kwa barua pepe yako ili uzungumze hapa. Unaweza kuunganisha kifaa hiki na kompyuta baadaye.",
+    "ios_account_other": "Ingia kwenye akaunti nyingine",
+    "ios_account_sign_in": "Ingia kwenye akaunti yako"
   }
 }

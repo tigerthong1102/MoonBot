@@ -93,7 +93,7 @@ final class LocalizationLayoutTests: XCTestCase {
             let keyboard = app.keyboards.firstMatch
             if keyboard.exists {
                 let tutorial = keyboard.buttons["Continue"]
-                if tag == "hi", tutorial.exists, tutorial.isHittable { tutorial.tap() }
+                if tutorial.exists, tutorial.isHittable { tutorial.tap() }
                 XCTAssertLessThanOrEqual(email.frame.maxY, keyboard.frame.minY + 1, tag)
                 snapshot(app, "\(tag)-keyboard")
             }

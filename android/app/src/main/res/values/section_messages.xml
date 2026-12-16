@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_section_chief">Chief</string>
+    <string name="ui_section_chief_conflict">A section can have only one Chief. Select at most one. If this section already has another Chief, choose a section without one.</string>
+    <string name="ui_section_pinned_stay">Pinned bots stay in Pinned until you unpin them.</string>
+    <string name="ui_section_at_limit">You’ve selected 100 bots, the limit for one section.</string>
+    <string name="ui_section_under_limit">Choose up to 100 bots for one section.</string>
+</resources>

@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
@@ -22,6 +23,7 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.openmausbot.companion.R
+import com.openmausbot.companion.ui.BotPickerHeader
 import com.openmausbot.companion.ui.LocalCompanion
 import com.openmausbot.companion.ui.MobileFormDialog
 import com.openmausbot.companion.ui.WelcomeScreen
@@ -43,6 +45,58 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [34], qualifiers = "w320dp-h540dp")
 class LocalizationLayoutTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+
+    @Test fun pickerActionsDoNotCoverLongTitlesInEitherDirection() {
+        val locale = mutableStateOf("en")
+        val grouping = mutableStateOf(false)
+        val activity = compose.activity
+        fun context(tag: String) = activity.createConfigurationContext(
+            android.content.res.Configuration(activity.resources.configuration).apply {
+                setLocale(java.util.Locale.forLanguageTag(tag))
+            },
+        )
+        val section = listOf(R.string.ui_organize_bots, R.string.ui_done, R.string.ui_save)
+        val group = listOf(R.string.ui_new_group, R.string.ui_cancel, R.string.ui_create)
+        compose.setContent {
+            val tag = locale.value
+            val direction = if (tag == "fa") androidx.compose.ui.unit.LayoutDirection.Rtl else androidx.compose.ui.unit.LayoutDirection.Ltr
+            val (title, cancel, save) = (if (grouping.value) group else section).map { context(tag).getString(it) }
+            CompositionLocalProvider(
+                LocalDensity provides Density(LocalDensity.current.density, 1.5f),
+                androidx.compose.ui.platform.LocalLayoutDirection provides direction,
+            ) {
+                Box(Modifier.size(320.dp, 240.dp)) {
+                    BotPickerHeader(title, cancel, save, canDismiss = true, canSave = true, onDismiss = {}, onSave = {})
+                }
+            }
+        }
+        val tags = "en de es fr hi ja pt-BR zh zh-TW uk vi tr pl ru it ko id th fa".split(" ")
+        for (tag in tags) for (items in listOf(section, group)) {
+            compose.runOnIdle {
+                locale.value = tag
+                grouping.value = items === group
+            }
+            val (heading, cancel, save) = items.map { id ->
+                val text = context(tag).getString(id)
+                val node = compose.onNodeWithText(text, useUnmergedTree = true)
+                node.assertIsDisplayed()
+                val results = mutableListOf<TextLayoutResult>()
+                node.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(results) }
+                val layout = results.single()
+                assertFalse(layout.didOverflowHeight, "$tag $text")
+                assertEquals(text.length, layout.getLineEnd(layout.lineCount - 1), "$tag $text")
+                for (line in 0 until layout.lineCount) {
+                    val width = layout.getLineRight(line) - layout.getLineLeft(line)
+                    assertFalse(layout.isLineEllipsized(line), "$tag $text")
+                    assertTrue(width <= layout.size.width + 1f, "$tag $text $width vs ${layout.size.width}")
+                }
+                node.getUnclippedBoundsInRoot()
+            }
+            assertTrue(heading.bottom <= minOf(cancel.top, save.top), tag)
+            assertTrue(if (tag == "fa") save.right <= cancel.left else cancel.right <= save.left, tag)
+            assertTrue(heading.left >= 12.dp && heading.right <= 308.dp, tag)
+        }
+    }
 
     @Test @Config(qualifiers = "fa-w320dp-h540dp")
     fun longConsentAndActionsScrollInRtl() {

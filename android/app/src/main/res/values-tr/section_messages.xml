@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_section_chief">Koordinatör</string>
+    <string name="ui_section_chief_conflict">Her bölümde yalnızca bir koordinatör olabilir. En fazla bir koordinatör seçin. Bu bölümde başka bir koordinatör varsa koordinatörü olmayan bir bölüm seçin.</string>
+    <string name="ui_section_pinned_stay">Sabitlediğiniz botlar, sabitlemeyi kaldırana kadar Sabitlenenler bölümünde kalır.</string>
+    <string name="ui_section_at_limit">100 bot seçtiniz. Bu bölüm için sınıra ulaştınız.</string>
+    <string name="ui_section_under_limit">Bir bölüm için en fazla 100 bot seçin.</string>
+</resources>

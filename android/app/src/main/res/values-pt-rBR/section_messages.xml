@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_section_chief">Chefe de gabinete</string>
+    <string name="ui_section_chief_conflict">Cada seção pode ter apenas um chefe de gabinete. Selecione no máximo um. Se esta seção já tiver outro, escolha uma seção sem chefe de gabinete.</string>
+    <string name="ui_section_pinned_stay">Os bots fixados continuam em Fixados até você desafixá-los.</string>
+    <string name="ui_section_at_limit">Você selecionou 100 bots. Esse é o limite por seção.</string>
+    <string name="ui_section_under_limit">Escolha até 100 bots para uma seção.</string>
+</resources>

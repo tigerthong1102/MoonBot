@@ -1,0 +1,41 @@
+{
+  "source": "712537a76efe8bc82e00aff737779072190a0a7cc8dc107c55ea31afe0e31079",
+  "desktop": {
+    "brand.slogan": "Sestavte si vlastní tým agentů AI",
+    "native.accountChat.deviceLogin": "Vytvořit účet nebo se přihlásit",
+    "native.accountChat.browserOpen": "Otevřít v prohlížeči",
+    "native.accountChat.deviceMatch": "Zadejte tento kód v prohlížeči a pak se sem vraťte a přihlaste se.",
+    "native.accountChat.deviceExpired": "Tento kód zařízení už neplatí. Spusťte přihlášení znovu.",
+    "native.accountChat.devicePending": "Čeká se na schválení v prohlížeči.",
+    "native.accountChat.legacyCode": "Odeslat kód e-mailem (jen pro účty bez hesla)",
+    "native.accountChat.accountSecurity": "Zabezpečení účtu",
+    "personalInbox.signIn": "Přihlásit se",
+    "native.accountChat.saving": "Ukládat chaty na můj účet (povinné)",
+    "native.accountChat.codeLabel": "Kód z e-mailu",
+    "cloudBuy.signIn.codeLabel": "Zadejte osmimístný číselný kód zaslaný na adresu {email}",
+    "cloudBuy.signIn.invalidEmail": "Zadejte e-mailovou adresu, například name@example.com.",
+    "onboarding.meet.sendCode": "Odeslat kód",
+    "native.accountChat.terms": "Souhlasím s tím, že se moje zprávy a nejnovější část tohoto chatu odešlou poskytovateli AI a že se náklady na používání AI odečtou ze zůstatku na mém účtu.",
+    "native.accountChat.change": "Změnit e-mailovou adresu",
+    "native.accountChat.sign": "Přihlásit se",
+    "native.accountChat.emailLabel": "E-mailová adresa"
+  },
+  "mobile": {
+    "mobile_legacy_code": "Kód zaslaný e-mailem lze použít jen u účtů bez hesla.",
+    "mobile_send_code": "Odeslat kód e-mailem",
+    "mobile_invalid_email": "Zadejte platnou e-mailovou adresu.",
+    "mobile_change_email": "Změnit e-mailovou adresu",
+    "mobile_code_help": "Pokud vám přijde kód, zadejte ho sem. O další kód požádáte tak, že vyberete „Změnit e-mailovou adresu“ a pak „Odeslat kód e-mailem“.",
+    "mobile_email": "E-mailová adresa",
+    "ui_onboardingcopy_welcome_subtitle": "Sestavte si vlastní tým agentů AI",
+    "mobile_device_login": "Vytvořit účet nebo se přihlásit",
+    "mobile_device_open": "Otevřít v prohlížeči",
+    "mobile_device_match": "Zadejte tento kód v prohlížeči a pak se sem vraťte a přihlaste se.",
+    "mobile_device_expired": "Tento kód zařízení už neplatí. Spusťte přihlášení znovu.",
+    "mobile_device_pending": "Čeká se na schválení v prohlížeči.",
+    "mobile_account_security": "Zabezpečení účtu",
+    "mobile_sign_in": "Přihlásit se",
+    "mobile_save_history": "Ukládat chaty na můj účet (povinné)",
+    "mobile_otp": "Kód z e-mailu"
+  }
+}

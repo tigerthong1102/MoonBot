@@ -1,0 +1,41 @@
+{
+  "source": "712537a76efe8bc82e00aff737779072190a0a7cc8dc107c55ea31afe0e31079",
+  "desktop": {
+    "brand.slogan": "Sestavite svojo ekipo agentov umetne inteligence",
+    "native.accountChat.deviceLogin": "Registracija ali prijava",
+    "native.accountChat.browserOpen": "Odpri v brskalniku",
+    "native.accountChat.deviceMatch": "V brskalnik vnesite to kodo, nato pa se vrnite sem in se prijavite.",
+    "native.accountChat.deviceExpired": "Ta koda naprave ni več veljavna. Znova začnite postopek prijave.",
+    "native.accountChat.devicePending": "Čakanje na odobritev v brskalniku.",
+    "native.accountChat.legacyCode": "Pošlji kodo po e-pošti (samo za račune brez gesla)",
+    "native.accountChat.accountSecurity": "Varnost uporabniškega računa",
+    "personalInbox.signIn": "Prijava",
+    "native.accountChat.saving": "Shrani pogovore v moj uporabniški račun (obvezno)",
+    "native.accountChat.codeLabel": "Koda iz e-pošte",
+    "cloudBuy.signIn.codeLabel": "Vnesite osemmestno številčno kodo, poslano na naslov {email}",
+    "cloudBuy.signIn.invalidEmail": "Vnesite e-poštni naslov, na primer name@example.com.",
+    "onboarding.meet.sendCode": "Pošlji kodo",
+    "native.accountChat.terms": "Soglašam, da se moja sporočila in najnovejši del tega pogovora pošljejo ponudniku storitev umetne inteligence in da se stroški uporabe umetne inteligence odštejejo od dobroimetja na mojem uporabniškem računu.",
+    "native.accountChat.change": "Spremeni e-poštni naslov",
+    "native.accountChat.sign": "Prijava",
+    "native.accountChat.emailLabel": "E-poštni naslov"
+  },
+  "mobile": {
+    "mobile_legacy_code": "Kodo, poslano po e-pošti, lahko uporabite samo za račune brez gesla.",
+    "mobile_send_code": "Pošlji kodo po e-pošti",
+    "mobile_invalid_email": "Vnesite veljaven e-poštni naslov.",
+    "mobile_change_email": "Spremeni e-poštni naslov",
+    "mobile_code_help": "Če prejmete kodo, jo vnesite sem. Če želite novo kodo, izberite »Spremeni e-poštni naslov« in nato »Pošlji kodo po e-pošti«.",
+    "mobile_email": "E-poštni naslov",
+    "ui_onboardingcopy_welcome_subtitle": "Sestavite svojo ekipo agentov umetne inteligence",
+    "mobile_device_login": "Registracija ali prijava",
+    "mobile_device_open": "Odpri v brskalniku",
+    "mobile_device_match": "V brskalnik vnesite to kodo, nato pa se vrnite sem in se prijavite.",
+    "mobile_device_expired": "Ta koda naprave ni več veljavna. Znova začnite postopek prijave.",
+    "mobile_device_pending": "Čakanje na odobritev v brskalniku.",
+    "mobile_account_security": "Varnost uporabniškega računa",
+    "mobile_sign_in": "Prijava",
+    "mobile_save_history": "Shrani pogovore v moj uporabniški račun (obvezno)",
+    "mobile_otp": "Koda iz e-pošte"
+  }
+}

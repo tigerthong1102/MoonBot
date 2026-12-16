@@ -1,0 +1,41 @@
+{
+  "source": "712537a76efe8bc82e00aff737779072190a0a7cc8dc107c55ea31afe0e31079",
+  "desktop": {
+    "brand.slogan": "Саставите свој тим агената вештачке интелигенције",
+    "native.accountChat.deviceLogin": "Регистрација или пријава",
+    "native.accountChat.browserOpen": "Отвори у прегледачу",
+    "native.accountChat.deviceMatch": "Унесите овај код у прегледачу, а затим се вратите овде да бисте се пријавили.",
+    "native.accountChat.deviceExpired": "Овај код уређаја више не важи. Започните пријаву поново.",
+    "native.accountChat.devicePending": "Чека се одобрење у прегледачу.",
+    "native.accountChat.legacyCode": "Пошаљи код имејлом (само за налоге без лозинке)",
+    "native.accountChat.accountSecurity": "Безбедност корисничког налога",
+    "personalInbox.signIn": "Пријава",
+    "native.accountChat.saving": "Сачувај разговоре на мом налогу (обавезно)",
+    "native.accountChat.codeLabel": "Код из имејла",
+    "cloudBuy.signIn.codeLabel": "Унесите осмоцифрени код послат на адресу {email}",
+    "cloudBuy.signIn.invalidEmail": "Унесите имејл адресу, на пример name@example.com.",
+    "onboarding.meet.sendCode": "Пошаљи код",
+    "native.accountChat.terms": "Пристајем да се моје поруке и најновији део овог разговора шаљу пружаоцу услуге вештачке интелигенције и да коришћење те услуге плаћам средствима са свог налога.",
+    "native.accountChat.change": "Промени имејл адресу",
+    "native.accountChat.sign": "Пријава",
+    "native.accountChat.emailLabel": "Имејл адреса"
+  },
+  "mobile": {
+    "mobile_legacy_code": "Код послат имејлом можете да користите само за налоге без лозинке.",
+    "mobile_send_code": "Пошаљи код имејлом",
+    "mobile_invalid_email": "Унесите важећу имејл адресу.",
+    "mobile_change_email": "Промени имејл адресу",
+    "mobile_code_help": "Ако добијете код, унесите га овде. Да бисте затражили нови код, изаберите „Промени имејл адресу“, па „Пошаљи код имејлом“.",
+    "mobile_email": "Имејл адреса",
+    "ui_onboardingcopy_welcome_subtitle": "Саставите свој тим агената вештачке интелигенције",
+    "mobile_device_login": "Регистрација или пријава",
+    "mobile_device_open": "Отвори у прегледачу",
+    "mobile_device_match": "Унесите овај код у прегледачу, а затим се вратите овде да бисте се пријавили.",
+    "mobile_device_expired": "Овај код уређаја више не важи. Започните пријаву поново.",
+    "mobile_device_pending": "Чека се одобрење у прегледачу.",
+    "mobile_account_security": "Безбедност корисничког налога",
+    "mobile_sign_in": "Пријава",
+    "mobile_save_history": "Сачувај разговоре на мом налогу (обавезно)",
+    "mobile_otp": "Код из имејла"
+  }
+}

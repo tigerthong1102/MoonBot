@@ -669,6 +669,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
     if (companion && !personalApp) {
       // A hello frame contains no account data; a batch of generated text requires a still-valid session.
       const authorizePreview = async () => {
+        if (request.listening?.() === false) return false;
         const current = sessions.read(req,true);
         const user = await accounts.me(current.token, {requireVerifiedEmail:true});
         return user.id === owner && sessions.read(req,true).hash === session.hash && initialGeneration === historyGeneration(owner);
@@ -1074,8 +1075,8 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       nativeTurn?.end();
     }
   }
-  const serve=async (req,res,path,json) => {
-    const request = {};
+  const serve=async (req,res,path,json,listening) => {
+    const request = { listening };
     try {
       return await handle(req,res,path,json,request);
     } catch (error) {

@@ -48,7 +48,7 @@ export function pilotServer(ledger, settings, http = fetch) {
         method = req.method;
       if (path === "/mobile" || path?.startsWith("/mobile/") || nativePath(path)) {
         if (!mobile) throw new Fault(404, "not_found");
-        return await mobile(req, res, path, json);
+        return await mobile(req, res, path, json, () => server.listening);
       }
       if (req.headers.origin && req.headers.origin !== settings.origin) throw new Fault(403, "origin_denied");
       if (method === "GET" && (path === "/" || path === "/wallet.js")) {

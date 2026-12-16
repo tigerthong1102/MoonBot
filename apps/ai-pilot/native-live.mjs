@@ -25,7 +25,7 @@ export function nativeLive(historyGeneration) {
       },
     };
   }
-  async function events(owner, res, authorizePreview) {
+  async function events(owner, res, authorize, preview) {
     if (res.destroyed) return;
     const group = subscribers.get(owner) ?? {count:0,revision:0};
     if (group.count >= 8) throw new Fault(429,"too_many_connections");
@@ -42,7 +42,7 @@ export function nativeLive(historyGeneration) {
     async function flush(close) {
       if (closed || checking || res.destroyed || res.writableNeedDrain) return;
       if (revision !== group.revision) hydrate();
-      if (!authorizePreview || res.writableNeedDrain) return;
+      if (!preview || res.writableNeedDrain) return;
       const active = turns.get(owner);
       if (!active) return;
       const generation = historyGeneration(owner);
@@ -52,7 +52,7 @@ export function nativeLive(historyGeneration) {
 
       checking = true;
       try {
-        if (!await authorizePreview()) return close();
+        if (!await authorize()) return close();
         if (closed || res.destroyed || revision !== group.revision) return;
         for (const [thread,turn] of pending) {
           if (res.writableNeedDrain) break;
@@ -70,7 +70,10 @@ export function nativeLive(historyGeneration) {
       hydrate();
       await new Promise(resolve => {
         const close = () => {
+          if (closed) return;
           closed = true;
+          clearTimeout(renewal);
+          clearInterval(heartbeat);
           clearInterval(poll);
           clearTimeout(deadline);
           res.off("close",close);
@@ -78,7 +81,22 @@ export function nativeLive(historyGeneration) {
           resolve();
         };
         const poll = setInterval(() => { void flush(close).catch(close); },750);
-        const deadline = setTimeout(close,45_000);
+        // Keep the 45-second authorization boundary even when the identity service stalls.
+        let deadline = setTimeout(close,45_000);
+        let renewal = setTimeout(renew,35_000);
+        async function renew() {
+          try {
+            if (!await authorize()) return close();
+            if (closed || res.destroyed) return;
+            clearTimeout(deadline);
+            deadline = setTimeout(close,45_000);
+            renewal = setTimeout(renew,35_000);
+          } catch { close(); }
+        }
+        const heartbeat = setInterval(() => {
+          if (closed || res.destroyed || res.writableNeedDrain) return;
+          try { res.write(": keepalive\n\n"); } catch { close(); }
+        },15_000);
         res.once("close",close);
         res.once("error",close);
         void flush(close).catch(close);

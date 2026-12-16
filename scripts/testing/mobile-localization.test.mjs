@@ -1,10 +1,10 @@
 // @vitest-environment happy-dom
 import { readFileSync } from "node:fs";
 import { afterEach, expect, it } from "vitest";
-import { mobileCatalog, renderMobilePage, sharedKeys } from "../../apps/ai-pilot/mobile-catalog.mjs";
+import { mobileCatalog, preferredMobileLanguage, renderMobilePage, sharedKeys } from "../../apps/ai-pilot/mobile-catalog.mjs";
 import html from "../../apps/ai-pilot/mobile.html?raw";
 import inbox from "../../cloudflare/control-plane/inbox/public/index.html?raw";
-import { catalogDirection, localizeCodeField } from "../../cloudflare/control-plane/inbox/public/catalog-i18n.js";
+import { catalogDirection, catalogLanguage, localizeCodeField } from "../../cloudflare/control-plane/inbox/public/catalog-i18n.js";
 import registry from "../../shared/localization/registry.json" with { type: "json" };
 
 afterEach(() => { document.body.replaceChildren(); });
@@ -12,6 +12,20 @@ afterEach(() => { document.body.replaceChildren(); });
 function parseOffline(template) {
   return new DOMParser().parseFromString(template.replace(/<link\b[^>]*>|<script\b[^>]*>[\s\S]*?<\/script>/gi, ""), "text/html");
 }
+
+it("resolves every enabled language and alias consistently in Inbox and mobile sign-in", () => {
+  const enabled = registry.filter(row => row.shipping);
+  const packs = Object.fromEntries(enabled.map(row => [row.id, row.native]));
+  for (const row of enabled) {
+    for (const tag of [row.id, row.tag, ...row.aliases]) {
+      expect(catalogLanguage(tag, packs), tag).toBe(row.id);
+      expect(mobileCatalog(tag).locale, tag).toBe(row.id);
+    }
+  }
+  expect(mobileCatalog(preferredMobileLanguage("in-ID,fr;q=0.8")).locale).toBe("id");
+  expect(catalogLanguage("in_ID", packs)).toBe("id");
+  expect(catalogLanguage("in", { en: "English" })).toBe("en");
+});
 
 it("uses the registered reading direction on initial render", () => {
   for (const row of registry) {
@@ -66,6 +80,7 @@ it("ships complete sign-in, onboarding, permissions, paired-device, Cloud plan, 
     "devicesPage.addFlow.serverLede", "devicesPage.addFlow.cloudLede", "devicesPage.addFlow.backToChoose",
     "devicesPage.addFlow.backToList", "devicesPage.addFlow.seePlans", "devicesPage.addFlow.cloudLine",
     "devicesPage.addFlow.cloudLeaves");
+  keys.push("settings.search", "chat.find.noResults", "settings.language.aria", "settings.simple.language.system", "settings.language.system");
   const aliases = Object.values(sharedKeys);
   expect(aliases).toContain("native.accountChat.deviceLogin");
   for (const row of registry.filter(item => item.shipping)) {

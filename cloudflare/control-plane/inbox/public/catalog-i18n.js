@@ -8,6 +8,7 @@ export function catalogLanguage(tag, packs) {
   const [language, script] = parts;
   if (language === "zh" && ["hant", "hk", "tw", "mo"].includes(script) && Object.hasOwn(packs, "zh-tw")) return "zh-tw";
   if (Object.hasOwn(packs, language)) return language;
+  if (language === "in" && Object.hasOwn(packs, "id")) return "id";
   if (language === "pt" && Object.hasOwn(packs, "pt-br")) return "pt-br";
   return "en";
 }

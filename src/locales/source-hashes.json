@@ -18705,7 +18705,8 @@
       "native.screen.paused": "574d2a086d4f718c8f912b841c7e37b0bf78a1292471a5de48e75cc23bc2181b",
       "native.screen.terminalOff": "b050af39d7f38a96e507550a46447691f1ed2fb644efe98270dd2a6c3861fd36",
       "native.screen.allowMac": "74b68c544e2e2760f8c58f3f07382856d992625e235dbafb50026d52bfb35273",
-      "native.screen.askTitle": "6830d23dba2178d3ba7d22bf8e45d3ff45a2f82c1618e1406770c08ff96b23ca"
+      "native.screen.askTitle": "6830d23dba2178d3ba7d22bf8e45d3ff45a2f82c1618e1406770c08ff96b23ca",
+      "chat.find.noResults": "a43619f321175f57a27f2a38da381fd367f6806093031b1f82960bcbf542729d"
     },
     "fr": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",

@@ -2209,6 +2209,7 @@
   "engines.trialCreditPaused": "استفاده از اعتبار Claude فعلاً متوقف شده است. بعداً دوباره تلاش کنید، با حساب Claude یا ChatGPT خودتان وارد شوید یا کلید ⁦API⁩ اضافه کنید.",
   "engines.trialCreditTooLow": "اعتبار باقی‌ماندهٔ Claude برای این گفت‌وگو کافی نیست. گفت‌وگوی جدیدی شروع کنید، با حساب Claude یا ChatGPT خودتان وارد شوید یا کلید ⁦API⁩ اضافه کنید.",
   "chat.chiefOfStaff": "رئیس دفتر",
+  "chat.find.noResults": "نتیجه‌ای یافت نشد",
   "chat.send": "ارسال",
   "chat.stop": "توقف",
   "chat.error.connectOwnAi": "هوش مصنوعی خودتان را متصل کنید",

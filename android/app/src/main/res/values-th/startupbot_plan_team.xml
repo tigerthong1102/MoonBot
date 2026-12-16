@@ -17,10 +17,10 @@
     <string name="team_coordinator">สรุป</string>
     <string name="team_stopped">หยุดแล้ว</string>
     <string name="team_clear">ล้างผลวิเคราะห์</string>
-    <string name="team_completed">เสร็จสิ้น</string>
+    <string name="team_completed">เสร็จแล้ว</string>
     <string name="team_wait">กำลังดำเนินการ…</string>
     <string name="team_note">การวิเคราะห์ห้าด้านและสรุปผล เริ่มแต่ละขั้นตอนด้วยตนเอง</string>
     <string name="team_auto">ให้ Ken เลือกทีมและโมเดล</string>
-    <string name="team_auto_note">อนุมัติทีละขั้นตอน สูงสุดเจ็ดขั้นตอน</string>
+    <string name="team_auto_note">อนุมัติทีละขั้นตอน มีไม่เกิน 7 ขั้นตอน</string>
     <string name="team_audit">ตรวจสอบอย่างอิสระ</string>
 </resources>

@@ -1,4 +1,3 @@
-// Only scripts/smoke-phone-relay-auth.cjs supplies this disposable host and fake engine.
 const { app, BrowserWindow } = require("electron");
 const { spawn } = require("node:child_process");
 const { join } = require("node:path");

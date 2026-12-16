@@ -419,6 +419,8 @@ export function selectCiScope(files, { reach } = {}) {
   const areas = Array.isArray(files) && files.length > 0 ? [...new Set(files.map(areaOf))].sort() : ["everything"];
   if (areas.includes("everything")) return FULL_SCOPE;
   const checks = new Set(areas.flatMap((area) => AREA_CHECKS[area]));
+  // The account journey runs the shared desktop client against the actual Workers.
+  if (files.includes("electron/control-plane-client.mjs")) checks.add("control-plane");
   if (reach) for (const job of Object.keys(IMPORT_SCOPED_JOBS)) if (checks.has(job) && !files.some((file) => reach[job](file))) checks.delete(job);
   // Both subsets read the whole renderer: together they run the Linux shards once instead.
   if (checks.has("web-tests") && checks.has("locale-tests")) {

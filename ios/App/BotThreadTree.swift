@@ -40,7 +40,7 @@ struct BotThreadTree: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("\(bot.name)’s threads")
-                    .accessibilityValue(isExpanded ? "Expanded, \(count) threads" : "Collapsed, \(count) threads")
+                    .accessibilityValue(threadState(isExpanded, count: count))
                     .accessibilityIdentifier("threads-toggle.\(bot.id)")
                     .disabled(searching)
 
@@ -90,6 +90,13 @@ struct BotThreadTree: View {
             .padding(.trailing, 18)
             .padding(.bottom, isExpanded ? 12 : 0)
         }
+    }
+
+    private func threadState(_ expanded: Bool, count: Int) -> Text {
+        if count == 1 {
+            return expanded ? Text("Expanded, \(count) thread") : Text("Collapsed, \(count) thread")
+        }
+        return expanded ? Text("Expanded, \(count) threads") : Text("Collapsed, \(count) threads")
     }
 
     private func threadLinks(_ tasks: [BotTask], bot: Bot) -> some View {

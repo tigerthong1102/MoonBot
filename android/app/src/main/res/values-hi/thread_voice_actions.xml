@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_voice_header">कॉल और आवाज़ में जवाब</string>
+    <string name="ui_voice_header_footer">कॉल के लिए कंप्यूटर की आवाज़ की सेटिंग इस्तेमाल होती है। हर बॉट की आवाज़ उसकी प्रोफ़ाइल में चुनें।</string>
+    <string name="ui_voice_system_note">अभी कंप्यूटर में पहले से मौजूद आवाज़ें इस्तेमाल हो रही हैं। यहाँ कुंजी डालने के लिए ElevenLabs पर स्विच करें। इससे सभी बॉट की चुनी हुई आवाज़ें रीसेट हो जाएँगी।</string>
+    <string name="ui_voice_key_footer">कंप्यूटर ElevenLabs से कुंजी की पुष्टि करता है और उसे सेव करता है। StartupBot इस फ़ोन पर कुंजी सेव नहीं करता। elevenlabs.io पर “API Keys” में जाकर कुंजी बनाएँ।</string>
+    <string name="ui_voice_saved">कुंजी सेव हो गई।</string>
+    <string name="ui_voice_removed">StartupBot से कुंजी हटा दी गई।</string>
+    <string name="ui_voice_ready">तैयार है</string>
+    <string name="ui_voice_not_set_up">सेट अप नहीं हुआ</string>
+    <string name="ui_voice_replace_key">कुंजी बदलें</string>
+    <string name="ui_voice_save_key">कुंजी सेव करें</string>
+    <string name="ui_choose_custom_repeat_interval">दोहराने का अंतराल खुद चुनें</string>
+    <string name="ui_repeat_interval_minutes">हर %1$s मिनट में दोहराएँ</string>
+    <string name="ui_alignment_time">दोहराव शुरू होने का समय</string>
+    <string name="ui_update_thread_failure">यह थ्रेड अपडेट नहीं हो सका। फिर से कोशिश करें।</string>
+    <string name="ui_pin">पिन करें</string>
+    <string name="ui_unpin">पिन हटाएँ</string>
+    <string name="ui_archive">संग्रह में भेजें</string>
+    <string name="ui_unarchive">संग्रह से निकालें</string>
+    <string name="ui_pin_thread">“%1$s” को पिन करें</string>
+    <string name="ui_unpin_thread">“%1$s” से पिन हटाएँ</string>
+    <string name="ui_archive_thread">“%1$s” को संग्रह में भेजें</string>
+    <string name="ui_unarchive_thread">“%1$s” को संग्रह से निकालें</string>
+    <string name="ui_agent_job_title">पद का नाम</string>
+    <string name="ui_thread_title">थ्रेड का शीर्षक</string>
+    <string name="ui_rename_thread">थ्रेड का नाम बदलें</string>
+</resources>

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_voice_header">การโทรและการตอบกลับด้วยเสียง</string>
+    <string name="ui_voice_header_footer">การโทรจะใช้การตั้งค่าเสียงในคอมพิวเตอร์ คุณเลือกเสียงของบอตแต่ละตัวได้ในโปรไฟล์ของบอตนั้น</string>
+    <string name="ui_voice_system_note">ขณะนี้คอมพิวเตอร์ใช้เสียงที่มีมาให้ในเครื่อง หากต้องการป้อนคีย์ที่นี่ ให้เปลี่ยนไปใช้ ElevenLabs การเปลี่ยนนี้จะรีเซ็ตเสียงที่เลือกไว้ของบอตทุกตัว</string>
+    <string name="ui_voice_key_footer">คอมพิวเตอร์จะตรวจสอบคีย์กับ ElevenLabs แล้วบันทึกคีย์ไว้ในคอมพิวเตอร์ StartupBot จะไม่บันทึกคีย์ไว้ในโทรศัพท์เครื่องนี้ สร้างคีย์ได้ที่เมนู “API Keys” บน elevenlabs.io</string>
+    <string name="ui_voice_saved">บันทึกคีย์แล้ว</string>
+    <string name="ui_voice_removed">นำคีย์ออกจาก StartupBot แล้ว</string>
+    <string name="ui_voice_ready">พร้อมใช้งาน</string>
+    <string name="ui_voice_not_set_up">ยังไม่ได้ตั้งค่า</string>
+    <string name="ui_voice_replace_key">เปลี่ยนคีย์</string>
+    <string name="ui_voice_save_key">บันทึกคีย์</string>
+    <string name="ui_choose_custom_repeat_interval">กำหนดช่วงเวลาทำซ้ำเอง</string>
+    <string name="ui_repeat_interval_minutes">ทำซ้ำทุก %1$s นาที</string>
+    <string name="ui_alignment_time">เวลาเริ่มทำซ้ำ</string>
+    <string name="ui_update_thread_failure">อัปเดตเธรดนี้ไม่ได้ โปรดลองอีกครั้ง</string>
+    <string name="ui_pin">ปักหมุด</string>
+    <string name="ui_unpin">เลิกปักหมุด</string>
+    <string name="ui_archive">เก็บถาวร</string>
+    <string name="ui_unarchive">เลิกเก็บถาวร</string>
+    <string name="ui_pin_thread">ปักหมุด “%1$s”</string>
+    <string name="ui_unpin_thread">เลิกปักหมุด “%1$s”</string>
+    <string name="ui_archive_thread">เก็บ “%1$s” ถาวร</string>
+    <string name="ui_unarchive_thread">นำ “%1$s” ออกจากที่เก็บถาวร</string>
+    <string name="ui_agent_job_title">ตำแหน่งงาน</string>
+    <string name="ui_thread_title">ชื่อเธรด</string>
+    <string name="ui_rename_thread">เปลี่ยนชื่อเธรด</string>
+</resources>

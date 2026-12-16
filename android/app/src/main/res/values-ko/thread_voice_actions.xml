@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_voice_header">통화 및 음성 답변</string>
+    <string name="ui_voice_header_footer">통화에는 컴퓨터의 음성 설정이 적용됩니다. 각 봇의 프로필에서 음성을 선택할 수 있습니다.</string>
+    <string name="ui_voice_system_note">현재 컴퓨터에 내장된 음성을 사용 중입니다. ElevenLabs로 전환하면 여기에서 키를 입력할 수 있습니다. 전환 시 모든 봇의 음성 선택이 초기화됩니다.</string>
+    <string name="ui_voice_key_footer">컴퓨터에서 ElevenLabs를 통해 키를 확인한 후 컴퓨터에 저장합니다. StartupBot은 이 휴대전화에 키를 저장하지 않습니다. elevenlabs.io의 ‘API Keys’에서 키를 만들 수 있습니다.</string>
+    <string name="ui_voice_saved">키를 저장했습니다.</string>
+    <string name="ui_voice_removed">StartupBot에서 키를 제거했습니다.</string>
+    <string name="ui_voice_ready">준비 완료</string>
+    <string name="ui_voice_not_set_up">설정 안 됨</string>
+    <string name="ui_voice_replace_key">키 교체</string>
+    <string name="ui_voice_save_key">키 저장</string>
+    <string name="ui_choose_custom_repeat_interval">반복 간격 직접 설정</string>
+    <string name="ui_repeat_interval_minutes">%1$s분마다 반복</string>
+    <string name="ui_alignment_time">반복 시작 시각</string>
+    <string name="ui_update_thread_failure">이 스레드를 업데이트할 수 없습니다. 다시 시도하세요.</string>
+    <string name="ui_pin">고정</string>
+    <string name="ui_unpin">고정 해제</string>
+    <string name="ui_archive">보관</string>
+    <string name="ui_unarchive">보관 해제</string>
+    <string name="ui_pin_thread">%1$s 고정</string>
+    <string name="ui_unpin_thread">%1$s 고정 해제</string>
+    <string name="ui_archive_thread">%1$s 보관</string>
+    <string name="ui_unarchive_thread">%1$s 보관 해제</string>
+    <string name="ui_agent_job_title">직함</string>
+    <string name="ui_thread_title">스레드 제목</string>
+    <string name="ui_rename_thread">스레드 이름 바꾸기</string>
+</resources>

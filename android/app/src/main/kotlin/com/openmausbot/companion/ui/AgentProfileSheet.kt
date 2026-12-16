@@ -459,7 +459,7 @@ internal fun AgentProfileSheet(bot: Bot, modelOnly: Boolean = false, onDismiss: 
                     OutlinedTextField(
                         value = form.title,
                         onValueChange = { form = form.copy(title = it) },
-                        label = { Text(stringResource(R.string.ui_title)) },
+                        label = { Text(stringResource(R.string.ui_agent_job_title)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )

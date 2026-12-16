@@ -394,15 +394,14 @@ internal fun RoutineEditorSheet(
                                 modifier = Modifier.padding(vertical = 12.dp),
                             )
                             Box {
+                                val intervalLabel = if (intervalUsesCustom) {
+                                    stringResource(R.string.ui_choose_custom_repeat_interval)
+                                } else {
+                                    stringResource(R.string.ui_repeat_interval_minutes, intervalMinutesText)
+                                }
                                 TextButton(
                                     onClick = { intervalMenuExpanded = true },
-                                    modifier = Modifier.semantics {
-                                        contentDescription = if (intervalUsesCustom) {
-                                            "Choose a custom repeat interval"
-                                        } else {
-                                            "Repeat interval, $intervalMinutesText minutes"
-                                        }
-                                    },
+                                    modifier = Modifier.semantics { contentDescription = intervalLabel },
                                 ) {
                                     Text(
                                         if (intervalUsesCustom) stringResource(R.string.ui_custom) else intervalMinutesText,
@@ -638,7 +637,7 @@ internal fun RoutineEditorSheet(
                             dailyMinuteOfDay = timeState.hour * 60 + timeState.minute
                         }
                     },
-                ) { Text("OK") }
+                ) { Text(stringResource(android.R.string.ok)) }
             },
             dismissButton = {
                 TextButton(onClick = cancel) { Text(stringResource(R.string.ui_cancel)) }
@@ -646,8 +645,8 @@ internal fun RoutineEditorSheet(
             title = {
                 Text(
                     when (kind) {
-                        RoutineSchedule.Kind.INTERVAL -> "Alignment time"
-                        RoutineSchedule.Kind.ONCE -> "Run"
+                        RoutineSchedule.Kind.INTERVAL -> stringResource(R.string.ui_alignment_time)
+                        RoutineSchedule.Kind.ONCE -> stringResource(R.string.ui_run)
                         else -> stringResource(R.string.ui_time)
                     },
                 )

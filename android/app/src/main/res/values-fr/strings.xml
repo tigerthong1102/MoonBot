@@ -492,7 +492,7 @@
     <string name="twin_profile_export">Exporter les leçons approuvées</string>
     <string name="twin_profile_write">Enregistrer les leçons approuvées dans le fichier sélectionné</string>
     <string name="twin_profile_delete">Supprimer le Twin local</string>
-    <string name="twin_profile_delete_question">Supprimer de ce téléphone le Twin, tous ses messages, ses brouillons et ses leçons importées ?</string>
+    <string name="twin_profile_delete_question">Supprimer de ce téléphone le Twin et l’ensemble de ses messages, brouillons et leçons, y compris les leçons importées ?</string>
     <string name="twin_profile_cancel">Annuler</string>
     <string name="twin_profile_edit">Modifier la réponse</string>
     <string name="twin_profile_revised">Réponse révisée</string>

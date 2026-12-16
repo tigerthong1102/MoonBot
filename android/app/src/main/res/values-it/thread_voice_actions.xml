@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_voice_header">Chiamate e risposte vocali</string>
+    <string name="ui_voice_header_footer">Le chiamate usano le impostazioni vocali del computer. Scegli la voce di ciascun bot nel suo profilo.</string>
+    <string name="ui_voice_system_note">Il computer usa le voci integrate. Passa a ElevenLabs per inserire una chiave qui. Il passaggio azzera la scelta della voce per tutti i bot.</string>
+    <string name="ui_voice_key_footer">Il computer verifica la chiave con ElevenLabs e la salva. StartupBot non la salva su questo telefono. Crea una chiave nella sezione «API Keys» di elevenlabs.io.</string>
+    <string name="ui_voice_saved">Chiave salvata.</string>
+    <string name="ui_voice_removed">Chiave rimossa da StartupBot.</string>
+    <string name="ui_voice_ready">Pronto</string>
+    <string name="ui_voice_not_set_up">Da configurare</string>
+    <string name="ui_voice_replace_key">Sostituisci chiave</string>
+    <string name="ui_voice_save_key">Salva chiave</string>
+    <string name="ui_choose_custom_repeat_interval">Scegli un intervallo di ripetizione personalizzato</string>
+    <string name="ui_repeat_interval_minutes">Ripeti ogni %1$s minuti</string>
+    <string name="ui_alignment_time">Ora di inizio della ripetizione</string>
+    <string name="ui_update_thread_failure">Impossibile aggiornare questa conversazione. Riprova.</string>
+    <string name="ui_pin">Fissa</string>
+    <string name="ui_unpin">Rimuovi dai fissati</string>
+    <string name="ui_archive">Archivia</string>
+    <string name="ui_unarchive">Estrai dall’archivio</string>
+    <string name="ui_pin_thread">Fissa «%1$s» in alto</string>
+    <string name="ui_unpin_thread">Rimuovi «%1$s» dai fissati</string>
+    <string name="ui_archive_thread">Archivia «%1$s»</string>
+    <string name="ui_unarchive_thread">Estrai «%1$s» dall’archivio</string>
+    <string name="ui_agent_job_title">Qualifica</string>
+    <string name="ui_thread_title">Titolo della conversazione</string>
+    <string name="ui_rename_thread">Rinomina conversazione</string>
+</resources>

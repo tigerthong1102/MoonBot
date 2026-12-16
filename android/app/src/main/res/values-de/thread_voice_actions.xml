@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_voice_header">Anrufe und gesprochene Antworten</string>
+    <string name="ui_voice_header_footer">Für Anrufe gelten die Stimmeinstellungen auf deinem Computer. Die Stimme jedes Bots wählst du in seinem Profil aus.</string>
+    <string name="ui_voice_system_note">Dein Computer verwendet die integrierten Stimmen. Wechsle zu ElevenLabs, um hier einen Schlüssel einzugeben. Dabei wird die Stimmauswahl für alle Bots zurückgesetzt.</string>
+    <string name="ui_voice_key_footer">Dein Computer prüft den Schlüssel bei ElevenLabs und speichert ihn. StartupBot speichert ihn nicht auf diesem Smartphone. Auf elevenlabs.io kannst du unter „API Keys“ einen Schlüssel erstellen.</string>
+    <string name="ui_voice_saved">Schlüssel gespeichert.</string>
+    <string name="ui_voice_removed">Schlüssel aus StartupBot entfernt.</string>
+    <string name="ui_voice_ready">Bereit</string>
+    <string name="ui_voice_not_set_up">Nicht eingerichtet</string>
+    <string name="ui_voice_replace_key">Schlüssel ersetzen</string>
+    <string name="ui_voice_save_key">Schlüssel speichern</string>
+    <string name="ui_choose_custom_repeat_interval">Eigenes Wiederholungsintervall wählen</string>
+    <string name="ui_repeat_interval_minutes">Wiederholung alle %1$s Minuten</string>
+    <string name="ui_alignment_time">Beginn der Wiederholung</string>
+    <string name="ui_update_thread_failure">Dieser Thread konnte nicht aktualisiert werden. Versuche es erneut.</string>
+    <string name="ui_pin">Anheften</string>
+    <string name="ui_unpin">Lösen</string>
+    <string name="ui_archive">Archivieren</string>
+    <string name="ui_unarchive">Aus Archiv holen</string>
+    <string name="ui_pin_thread">„%1$s“ anheften</string>
+    <string name="ui_unpin_thread">„%1$s“ lösen</string>
+    <string name="ui_archive_thread">„%1$s“ archivieren</string>
+    <string name="ui_unarchive_thread">„%1$s“ aus dem Archiv holen</string>
+    <string name="ui_agent_job_title">Berufsbezeichnung</string>
+    <string name="ui_thread_title">Thread-Titel</string>
+    <string name="ui_rename_thread">Thread umbenennen</string>
+</resources>

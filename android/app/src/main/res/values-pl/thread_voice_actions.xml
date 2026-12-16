@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_voice_header">Połączenia i odpowiedzi głosowe</string>
+    <string name="ui_voice_header_footer">Podczas połączeń obowiązują ustawienia głosu z komputera. Głos każdego bota możesz wybrać w jego profilu.</string>
+    <string name="ui_voice_system_note">Komputer korzysta z wbudowanych głosów. Przełącz się na ElevenLabs, aby wpisać tutaj klucz. Spowoduje to zresetowanie wyboru głosu dla wszystkich botów.</string>
+    <string name="ui_voice_key_footer">Komputer weryfikuje klucz w ElevenLabs i go zapisuje. StartupBot nie zapisuje klucza na tym telefonie. Utwórz klucz w sekcji „API Keys” na stronie elevenlabs.io.</string>
+    <string name="ui_voice_saved">Zapisano klucz.</string>
+    <string name="ui_voice_removed">Usunięto klucz z aplikacji StartupBot.</string>
+    <string name="ui_voice_ready">Gotowe</string>
+    <string name="ui_voice_not_set_up">Nie skonfigurowano</string>
+    <string name="ui_voice_replace_key">Zastąp klucz</string>
+    <string name="ui_voice_save_key">Zapisz klucz</string>
+    <string name="ui_choose_custom_repeat_interval">Ustaw własny odstęp między powtórzeniami</string>
+    <string name="ui_repeat_interval_minutes">Powtarzaj co %1$s minut</string>
+    <string name="ui_alignment_time">Godzina rozpoczęcia powtórzeń</string>
+    <string name="ui_update_thread_failure">Nie udało się zaktualizować tego wątku. Spróbuj ponownie.</string>
+    <string name="ui_pin">Przypnij</string>
+    <string name="ui_unpin">Odepnij</string>
+    <string name="ui_archive">Archiwizuj</string>
+    <string name="ui_unarchive">Przywróć</string>
+    <string name="ui_pin_thread">Przypnij „%1$s”</string>
+    <string name="ui_unpin_thread">Odepnij „%1$s”</string>
+    <string name="ui_archive_thread">Archiwizuj „%1$s”</string>
+    <string name="ui_unarchive_thread">Przywróć „%1$s” z archiwum</string>
+    <string name="ui_agent_job_title">Stanowisko</string>
+    <string name="ui_thread_title">Tytuł wątku</string>
+    <string name="ui_rename_thread">Zmień nazwę wątku</string>
+</resources>

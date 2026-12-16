@@ -39,7 +39,7 @@
     <string name="twin_profile_export">Export approved lessons</string>
     <string name="twin_profile_write">Save approved lessons to selected file</string>
     <string name="twin_profile_delete">Delete local Twin</string>
-    <string name="twin_profile_delete_question">Delete the Twin, all messages, drafts and imported lessons from this phone?</string>
+    <string name="twin_profile_delete_question">Delete this Twin and all its messages, drafts, and lessons, including imported lessons, from this phone?</string>
     <string name="twin_profile_cancel">Cancel</string>
     <string name="twin_profile_edit">Edit answer</string>
     <string name="twin_profile_revised">Revised answer</string>

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_voice_header">通话和语音回复</string>
+    <string name="ui_voice_header_footer">通话使用电脑上的语音设置。你可以在每个机器人的个人资料中选择它的声音。</string>
+    <string name="ui_voice_system_note">电脑正在使用内置语音。切换到 ElevenLabs 后即可在这里输入密钥。切换后，所有机器人的语音选择都会重置。</string>
+    <string name="ui_voice_key_footer">电脑会向 ElevenLabs 验证密钥并将其保存在电脑上。StartupBot 不会在此手机上保存密钥。你可以在 elevenlabs.io 的“API Keys”页面创建密钥。</string>
+    <string name="ui_voice_saved">密钥已保存。</string>
+    <string name="ui_voice_removed">已从 StartupBot 移除密钥。</string>
+    <string name="ui_voice_ready">已就绪</string>
+    <string name="ui_voice_not_set_up">未设置</string>
+    <string name="ui_voice_replace_key">更换密钥</string>
+    <string name="ui_voice_save_key">保存密钥</string>
+    <string name="ui_choose_custom_repeat_interval">选择自定义重复间隔</string>
+    <string name="ui_repeat_interval_minutes">每 %1$s 分钟重复一次</string>
+    <string name="ui_alignment_time">重复起始时间</string>
+    <string name="ui_update_thread_failure">无法更新此对话。请重试。</string>
+    <string name="ui_pin">置顶</string>
+    <string name="ui_unpin">取消置顶</string>
+    <string name="ui_archive">归档</string>
+    <string name="ui_unarchive">取消归档</string>
+    <string name="ui_pin_thread">置顶“%1$s”</string>
+    <string name="ui_unpin_thread">取消置顶“%1$s”</string>
+    <string name="ui_archive_thread">归档“%1$s”</string>
+    <string name="ui_unarchive_thread">取消归档“%1$s”</string>
+    <string name="ui_agent_job_title">职位</string>
+    <string name="ui_thread_title">对话标题</string>
+    <string name="ui_rename_thread">重命名对话</string>
+</resources>

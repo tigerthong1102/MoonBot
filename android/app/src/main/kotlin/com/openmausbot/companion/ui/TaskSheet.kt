@@ -4,6 +4,8 @@ package com.openmausbot.companion.ui
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -89,8 +91,10 @@ fun TaskSheet(
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
+    val updateFailure = stringResource(R.string.ui_update_thread_failure)
+
     fun failed() {
-        error = session.actionError ?: "Couldn't update this thread. Try again."
+        error = session.actionError ?: updateFailure
         session.actionError = null
     }
 
@@ -311,11 +315,11 @@ fun TaskSheet(
 
     renaming?.let { task ->
         TaskTitleDialog(
-            heading = "Rename thread",
-            label = stringResource(R.string.ui_title),
+            heading = stringResource(R.string.ui_rename_thread),
+            label = stringResource(R.string.ui_thread_title),
             title = title,
             onTitleChange = { title = it },
-            confirmText = "Save",
+            confirmText = stringResource(R.string.ui_save),
             confirmEnabled = !saving && TaskDialogRules.renameEnabled(current, title),
             error = error,
             onConfirm = {
@@ -425,6 +429,7 @@ fun TaskSheet(
 internal fun snoozeTarget(bot: Bot?, threadId: String): BotTask? =
     bot?.tasks.orEmpty().firstOrNull { it.threadId == threadId && it.routineRunId == null }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TaskRow(
     task: BotTask,
@@ -444,74 +449,79 @@ private fun TaskRow(
     val canDelete = enabled && TaskRules.canDelete(task, chat)
     val canArchive = enabled && TaskRules.canArchive(task, chat)
 
-    Row(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(enabled = canSwitch, onClick = onSwitch)
-            .padding(horizontal = 20.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
-        BotThreadRow(task, selected = current, modifier = Modifier.weight(1f), now = now, queued = queued)
-
-        val pinLabel = if (task.pinned == true) "Unpin" else "Pin"
-        Text(
-            text = pinLabel,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Medium,
-            color = if (enabled) secondaryTint else secondaryTint.copy(alpha = 0.4f),
-            modifier = Modifier
-                .clickable(enabled = enabled) { onPin(task) }
-                .semantics { contentDescription = "$pinLabel ${TaskRules.title(task)}" }
-                .padding(horizontal = 8.dp),
+        BotThreadRow(
+            task,
+            selected = current,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                .clickable(enabled = canSwitch, onClick = onSwitch),
+            now = now,
+            queued = queued,
         )
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End,
+        ) {
+            val pinned = task.pinned == true
+            val pinLabel = stringResource(if (pinned) R.string.ui_unpin_thread else R.string.ui_pin_thread, TaskRules.title(task))
+            TextButton(
+                enabled = enabled,
+                onClick = { onPin(task) },
+                modifier = Modifier.semantics { contentDescription = pinLabel },
+            ) {
+                Text(stringResource(if (pinned) R.string.ui_unpin else R.string.ui_pin))
+            }
+            if (onArchive != null) {
+                val archiveLabel = stringResource(
+                    if (task.isArchived) R.string.ui_unarchive_thread else R.string.ui_archive_thread,
+                    TaskRules.title(task),
+                )
+                TextButton(
+                    enabled = canArchive,
+                    onClick = { onArchive(task) },
+                    modifier = Modifier.semantics { contentDescription = archiveLabel },
+                ) {
+                    Text(stringResource(if (task.isArchived) R.string.ui_unarchive else R.string.ui_archive))
+                }
+            }
 
-        if (onArchive != null) {
-            val label = if (task.isArchived) "Unarchive" else "Archive"
-            Text(
-                text = label,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium,
-                color = if (canArchive) secondaryTint else secondaryTint.copy(alpha = 0.4f),
-                modifier = Modifier
-                    .clickable(enabled = canArchive) { onArchive(task) }
-                    .semantics { contentDescription = "$label ${TaskRules.title(task)}" }
-                    .padding(horizontal = 8.dp),
-            )
-        }
-
-        Icon(
-            imageVector = Icons.Filled.Edit,
-            contentDescription = stringResource(R.string.ui_rename, TaskRules.title(task)),
-            tint = secondaryTint,
-            modifier = Modifier
-                .size(48.dp)
-                .clickable(enabled = enabled && TaskRules.canRename(chat), onClick = onRename)
-                .padding(14.dp),
-        )
-
-        if (onSnooze != null) {
             Icon(
-                imageVector = Icons.Filled.Notifications,
-                contentDescription = stringResource(R.string.ui_snooze, TaskRules.title(task)),
-                tint = if (enabled && !TaskRules.isWorking(task)) secondaryTint
-                else secondaryTint.copy(alpha = 0.4f),
+                imageVector = Icons.Filled.Edit,
+                contentDescription = stringResource(R.string.ui_rename, TaskRules.title(task)),
+                tint = secondaryTint,
                 modifier = Modifier
                     .size(48.dp)
-                    .clickable(enabled = enabled && !TaskRules.isWorking(task), onClick = onSnooze)
+                    .clickable(enabled = enabled && TaskRules.canRename(chat), onClick = onRename)
+                    .padding(14.dp),
+            )
+
+            if (onSnooze != null) {
+                Icon(
+                    imageVector = Icons.Filled.Notifications,
+                    contentDescription = stringResource(R.string.ui_snooze, TaskRules.title(task)),
+                    tint = if (enabled && !TaskRules.isWorking(task)) secondaryTint
+                    else secondaryTint.copy(alpha = 0.4f),
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clickable(enabled = enabled && !TaskRules.isWorking(task), onClick = onSnooze)
+                        .padding(14.dp),
+                )
+            }
+
+            Icon(
+                imageVector = Icons.Filled.Delete,
+                contentDescription = stringResource(R.string.ui_delete_14, TaskRules.title(task)),
+                tint = if (canDelete) MaterialTheme.colorScheme.error else secondaryTint.copy(alpha = 0.4f),
+                modifier = Modifier
+                    .size(48.dp)
+                    .clickable(enabled = canDelete, onClick = onDelete)
                     .padding(14.dp),
             )
         }
-
-        Icon(
-            imageVector = Icons.Filled.Delete,
-            contentDescription = stringResource(R.string.ui_delete_14, TaskRules.title(task)),
-            tint = if (canDelete) MaterialTheme.colorScheme.error else secondaryTint.copy(alpha = 0.4f),
-            modifier = Modifier
-                .size(48.dp)
-                .clickable(enabled = canDelete, onClick = onDelete)
-                .padding(14.dp),
-        )
     }
 }
 

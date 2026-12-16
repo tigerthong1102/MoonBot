@@ -41,7 +41,7 @@ it("keeps two teachers' procedures separate on the same Team Cloud specialist", 
       const started = await team.as(person, "POST", base + "/tasks", { title: "Shipping" });
       expect(started.status).toBe(201);
       const threadId = started.body.task.threadId;
-      return async (text: string) => {
+      return async (text: string, privateLesson = true) => {
         const reply = "Confirmed " + (++turn);
         writeFileSync(join(team.home, "reply.txt"), reply);
         rmSync(dump, { force: true });
@@ -51,7 +51,8 @@ it("keeps two teachers' procedures separate on the same Team Cloud specialist", 
           const result = await team.as(person, "GET", "/api/threads/" + threadId + "/messages?limit=100");
           return result.body.messages.some((row: { role: string; text?: string }) => row.role === "bot" && row.text === reply);
         }, { timeout: 30000, interval: 150 }).toBe(true);
-        const { prompt, systemPrompt } = JSON.parse(readFileSync(dump, "utf8"));
+        const { prompt, systemPrompt, mcpConfig } = JSON.parse(readFileSync(dump, "utf8"));
+        expect(Boolean(mcpConfig?.mcpServers?.agents)).toBe(!privateLesson);
         return JSON.stringify({ prompt, systemPrompt });
       };
     }
@@ -62,6 +63,8 @@ it("keeps two teachers' procedures separate on the same Team Cloud specialist", 
       expect(await send("/learn --review")).toContain(step);
       expect(await send("/learn --save")).toContain("app saved");
     };
+    const ordinary = await privateChat(owner);
+    await ordinary("Which orders are due?", false);
     const first = await privateChat(owner);
     await teach(first, "Hold above 78 kg.");
     expect(await skills()).toEqual(before);
@@ -85,6 +88,7 @@ it("keeps two teachers' procedures separate on the same Team Cloud specialist", 
     const updated = await second(check);
     expect(updated).toContain("24 kg");
     expect(updated).not.toContain("78 kg");
+    await ordinary("Check the schedule.", false);
   } finally {
     await fixture.close();
   }

@@ -3,7 +3,7 @@ import XCTest
 
 final class ThreadNavigationUITests: XCTestCase {
     @MainActor
-    func testBackCenterReturnsToRosterWithFocusedComposer() throws {
+    func testBackCenterReturnsToRosterWithFocusedComposer() async throws {
         let app = launchPreview()
         openGmail(in: app)
         let input = app.descendants(matching: .any).matching(identifier: "message-input").firstMatch
@@ -11,10 +11,19 @@ final class ThreadNavigationUITests: XCTestCase {
         input.tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10),
                           "Disconnect the hardware keyboard to exercise the software keyboard.")
-        input.typeText("Unsent navigation test")
-        let typed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "Unsent navigation test"), object: input)
-        XCTAssertEqual(XCTWaiter.wait(for: [typed], timeout: 20), .completed)
-        XCTAssertEqual(input.value as? String, "Unsent navigation test")
+        let draft = "Unsent navigation test"
+        input.typeText(draft)
+        // A failed element predicate captures the entire hierarchy while typing is still in flight.
+        // Sample only the field value until the full draft is accessible.
+        let deadline = ContinuousClock.now.advanced(by: .seconds(20))
+        var value = input.value as? String
+        while value != draft && ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(200))
+            value = input.value as? String
+        }
+        XCTAssertLessThanOrEqual(ContinuousClock.now, deadline)
+        XCTAssertEqual(value, draft)
+        XCTAssertEqual(input.value as? String, draft)
         let back = app.buttons["Back"]
         XCTAssertTrue(back.isHittable)
         back.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()

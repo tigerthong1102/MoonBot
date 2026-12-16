@@ -70,7 +70,7 @@ it.each([
 it("ships complete sign-in, onboarding, permissions, paired-device, Cloud plan, chat and Inbox catalogs in every enabled language", () => {
   const readPack = id => JSON.parse(readFileSync(new URL("../../src/locales/" + id + ".json", import.meta.url), "utf8"));
   const english = readPack("en");
-  const keys = Object.keys(english).filter(key => /^(common|accounts|permissions|approvalMode|onboarding|signIn|cloudAdd|cloudBuy|cloudAccount|cloudTrial|cloudCancel|cloudCredit|cloudIntro|cloudOffer|cloudPopup|cloudHowTo|pro|whatsNew|cloudNotice|cloudPhone|cloudPower|cloudWork|cloudSignIn|cloudIntent|cloudSetup|cloudWelcome|cloudHome|usageMeter|devicesPage|devices\.share|mobileChat|personalInbox|remote\.devices|native\.accountChat|native\.lendTray|native\.screen|native\.dialog\.share)\./.test(key));
+  const keys = Object.keys(english).filter(key => /^(common|accounts|permissions|approvalMode|onboarding|signIn|cloudAdd|cloudBuy|cloudAccount|cloudTrial|cloudCancel|cloudCredit|cloudIntro|cloudOffer|cloudPopup|cloudHowTo|pro|whatsNew|cloudNotice|cloudPhone|cloudPower|cloudWork|cloudSignIn|cloudIntent|cloudSetup|cloudWelcome|cloudHome|usageMeter|devicesPage|devices\.share|remote\.serverPairing|pairing|phone\.code|mobileChat|personalInbox|remote\.devices|native\.accountChat|native\.lendTray|native\.screen|native\.dialog\.share)\./.test(key));
   keys.push(...Object.keys(english).filter(key => /^(engines\.trialCredit|teamMove\.blocked)/.test(key)),
     "computer.windows.start", "computer.windows.blocked", "settings.plan.cloudReadyLine", "mcp.turnOn");
   keys.push("native.menu.addCloud", "native.switcher.addCloudSub", "native.cloud.ready.body", "files.title",

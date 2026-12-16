@@ -36,10 +36,48 @@ describe("Ken's deferred work", () => {
       expect(await client(config)("submit_batch",request)).toMatchObject({state:"not_submitted"});
     expect(provider.submit).not.toHaveBeenCalled();
     expect(await client({mode:"manual"})("submit_batch",{...request,preference:"batch"})).toMatchObject({state:"not_submitted"});
-    expect(await client({mode:"manual",approvedJob:task.job})("submit_batch",{...request,preference:"batch"})).toMatchObject({state:"pending"});
+    expect(await client({mode:"manual",approvedJob:task.job})("submit_batch",{...request,preference:"batch"})).toMatchObject({state:"not_submitted"});
+    expect(provider.submit).not.toHaveBeenCalled();
     await expect(client()("submit_batch",{...request,invalid:"extra"})).rejects.toThrow();
     await expect(client()("submit_batch",{...request,inputs:[""]})).rejects.toThrow();
   });
+  it("requires a local preview and binds manual consent to the exact work, bot, budget and delivery window", async t => {
+    const { client, provider, change, db } = setup(t);
+    const model = "gpt-6.3-astra";
+    const manual = { mode:"manual", model, storedBackground:true };
+    const work = { ...request, preference:"batch", model, inputs:["Sổ kho 1", "Sổ kho 2"] };
+    const preview = await client(manual)("assess_batch", work);
+    expect(preview).toMatchObject({ state:"not_submitted", charged:false, reason:"owner_approval_required",
+      route:"batch", windowHours:24, approval:expect.stringMatching(/^v1:[a-f0-9]{64}$/) });
+    expect(JSON.stringify(preview)).not.toMatch(/Sổ kho|fixture/);
+    const approved = { ...manual, approvedJob:preview.approval };
+    expect(await client(approved)("assess_batch", { ...task, preference:"batch", model })).toMatchObject({ state:"not_submitted" });
+    await expect(client(manual)("assess_batch", { ...work, inputs:[""] })).rejects.toThrow();
+    for (const patch of [{ job:"next" }, { inputs:["Sổ kho 1 ", "Sổ kho 2"] }, { inputs:work.inputs.toReversed() },
+      { deadline:iso(29) }, { usefulUntil:iso(31) }, { preference:"auto" }, { urgent:true }, { interactive:true }]) {
+      expect(await client(approved)("submit_batch", { ...work, ...patch })).toMatchObject({ state:"not_submitted" });
+    }
+    for (const patch of [{ provider:"anthropic" }, { workspace:"another" }, { bot:"assistant" }, { maxOutput:8192 },
+      { reviewHours:3 }, { dailyLimit:2 }, { expires:now+80*hour }, { storedBackground:false }, { model:"chosen" }]) {
+      const config = { ...approved, ...patch };
+      expect(await client(config)("submit_batch", { ...work, model:config.model })).toMatchObject({ state:"not_submitted" });
+    }
+    const one = { ...work, inputs:["First"] };
+    const earlier = await client(manual)("assess_batch", one);
+    change(3);
+    expect(await client({ ...manual, approvedJob:earlier.approval })("submit_batch", one)).toMatchObject({ state:"not_submitted" });
+    expect(db.prepare("SELECT count(*) n FROM ken_batches").get().n).toBe(0);
+    expect(provider.submit).not.toHaveBeenCalled();
+    change(0);
+    expect(await client(approved)("assess_batch", work)).toMatchObject({ state:"eligible" });
+    const result = await client(approved)("submit_batch", work);
+    expect(result.state).toBe("pending");
+    expect(await client(approved)("submit_batch", work)).toEqual(result);
+    expect(provider.submit).toHaveBeenCalledTimes(1);
+    expect(provider.submit.mock.calls[0][0].map(it => it.text)).toEqual(work.inputs);
+    expect(JSON.stringify(db.prepare("SELECT * FROM ken_batches").all())).not.toMatch(/Sổ kho|fixture/);
+  });
+
   it("survives restart, isolates company and bot, and never repeats a paid submission on a lost response",async t=>{
     const {client,provider,db}=setup(t);
     provider.submit.mockRejectedValueOnce(Error("lost"));
@@ -141,15 +179,25 @@ describe("provider policies and delayed delivery", () => {
     expect(probe.ok).toBe(true);
     expect(probe.tools.map(tool => tool.name).sort())
       .toEqual(["assess_batch", "batch_settings", "check_batch", "pending_batches", "submit_batch"]);
-    const call = (name, fields) => {
+    const call = (name, fields, approvedJob = "") => {
       const input = JSON.stringify({ jsonrpc:"2.0", method:"tools/call", id:1, params:{ name, arguments:fields } })+"\n";
-      const res = spawnSync(process.execPath, args, { input, encoding:"utf8", timeout:5000, env:{...process.env,KEN_BATCH_API_KEY:""} });
+      const res = spawnSync(process.execPath, args, { input, encoding:"utf8", timeout:5000, env:{...process.env,KEN_BATCH_API_KEY:args[6] === "manual" ? "fixture" : "",KEN_BATCH_APPROVED_JOB:approvedJob} });
       expect(res.status).toBe(0);
       expect(res.stdout).not.toContain(dir);
       return JSON.parse(JSON.parse(res.stdout).result.content[0].text);
     };
     expect(call("submit_batch", request)).toMatchObject({ state:"not_submitted", reason:"owner_prefers_immediate" });
     expect(call("batch_settings", {})).toMatchObject({ mode:"off", active:false, model:"chosen" });
+    args[6] = "manual";
+    const end = new Date(Date.now()+48*hour).toISOString().slice(0, 19) + "Z";
+    const work = { ...request, preference:"batch", deadline:end, usefulUntil:end };
+    const preview = call("assess_batch", work);
+    expect(preview.reason).toBe("owner_approval_required");
+    expect(call("assess_batch", work, work.job)).toEqual(preview);
+    expect(call("assess_batch", work, preview.approval)).toMatchObject({ state:"eligible" });
+    expect(call("assess_batch", { ...work, inputs:["Revised"] }, preview.approval)).toMatchObject({
+      state:"not_submitted", charged:false, reason:"owner_approval_required",
+    });
     const db = new DatabaseSync(args[1]);
     const adapter = { submit:vi.fn(async () => "existing") };
     try {

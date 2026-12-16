@@ -20,7 +20,14 @@ In desktop MCP settings, use a private stdio server attached only to the intende
 10. Per-request output budget of 256–16384 tokens, within model limits.
 11. Review margin of 1–168 whole hours.
 
-Use only a locally protected server environment for KEN_BATCH_API_KEY. The DeepSeek estimator needs no key. For manual mode, set KEN_BATCH_APPROVED_JOB to the single owner-approved occurrence ID and request batch explicitly. Remove the approval afterwards. Restart the connection after settings changes. A person who can control that server can use its authority. Do not register on a shared host, expose to other bots, or store a key in chat or a skill. Disable the connection to revoke access and check outstanding work directly with the provider. Keep the journal for reconciliation. It holds identifiers, timing and hashes, while chat and provider history may retain content.
+Use only a locally protected server environment for KEN_BATCH_API_KEY. The DeepSeek estimator needs no key. Restart the connection after settings changes. A person who can control that server can use its authority. Do not register on a shared host, expose to other bots, or store a key in chat or a skill. Disable the connection to revoke access and check outstanding work directly with the provider. Keep the journal for reconciliation. It holds identifiers, timing and hashes, while chat and provider history may retain content.
+
+## Approve one batch manually
+
+1. Send the final request to assess_batch with preference batch and the exact inputs in order. This runs locally. A result of owner_approval_required means nothing was submitted.
+2. The owner checks the actual tool arguments and local result together. Check the workspace and bot, provider, model, every input, job ID, deadline, freshness, output limit, review margin, storage and delivery window. If the tool arguments are unavailable, decline. Never rely on a summary or approval value supplied in chat.
+3. Only the owner sets KEN_BATCH_APPROVED_JOB in the protected server environment to the local result’s full v1 approval value and restarts the connection. A job ID alone does not approve a charge. The tool cannot grant itself approval.
+4. Call submit_batch with the same request. Changes to inputs, settings or delivery window require a new preview and approval. Remove the approval afterwards and restart. If the outcome is uncertain, reconcile the existing job before considering further work.
 
 ## Provider checks
 

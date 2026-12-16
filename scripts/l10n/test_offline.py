@@ -26,6 +26,8 @@ class OfflineTests(unittest.TestCase):
         self.assertIn("corrupt", findings("ios", "a", "a\u202e"))
         self.assertIn("urls", findings("desktop", "https://example.invalid", "link"))
         self.assertIn("brand", findings("desktop", "OpenRouter", "Open Router"))
+        self.assertNotIn("brand", findings("ios", "StartupBot", "StartupBot에서"))
+        self.assertIn("brand", findings("ios", "StartupBot", "StartupBots"))
         self.assertNotIn("format", findings("ios", "%1$@ %%", "%% %1$@"))
         self.assertTrue(sensitive("confirm", "ok"))
 

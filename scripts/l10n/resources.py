@@ -102,7 +102,7 @@ FORMAT = re.compile(r"%(?:\d+\$)?[-#+0 ]?\d*(?:\.\d+)?(?:lld|ld|@|[sdfiu])")
 URL = re.compile(r"https?://[^\s<>\]\)\u3002]+")
 MARKUP = re.compile(r"</?[a-zA-Z][\w-]*\s*/?>|\]\(|```")
 BAD = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\ufffd\u202a-\u202e]|<unk>|ZX[A-Z]QZ")
-BRAND = re.compile(r"\b(?:StartupBot|OpenRouter|ElevenLabs|SKILL\.md|Tailscale|ChatGPT)\b")
+BRAND = re.compile(r"(?<![A-Za-z0-9_])(?:StartupBot|OpenRouter|ElevenLabs|SKILL\.md|Tailscale|ChatGPT)(?![A-Za-z0-9_])")
 
 
 def sensitive(key, source):

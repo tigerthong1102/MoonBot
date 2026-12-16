@@ -13,7 +13,7 @@ MODEL = "gpt-6.3-astra"
 PROFILES = ROOT / "docs/localization/profiles"
 STAGES = ("research", "glossary", "independent", "sensitive", "semantic", "adjudication",
           "rendered", "final", "desktop", "ios", "android", "offline", "performance", "direction")
-HARD = {"empty", "variables", "format", "corrupt", "upstream"}
+HARD = {"empty", "variables", "format", "corrupt", "upstream", "mixedScript"}
 
 
 def gate(rows):
@@ -148,7 +148,7 @@ def main():
                 risk = sensitive(key, units[key])
                 if args.sensitive and not risk:
                     continue
-                if not args.review and not (set(flags) & (HARD | {"missing", "stale", "mixedScript"})):
+                if not args.review and not (set(flags) & (HARD | {"missing", "stale"})):
                     continue
                 extracted += 1
                 if extracted <= args.offset:

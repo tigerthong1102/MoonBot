@@ -15,7 +15,6 @@ export interface WorkSources {
 }
 
 // A specialist may have broader standing access than the CEO who sent this task.
-// Look only at this active handoff chain. Existing owner-configured access stays put.
 export function ceoAssignment(sender: BotRecord, threadId: string,
   parentOf: (thread: string) => { threadId: string; botId?: string } | undefined,
   lookup: (id: string) => BotRecord | undefined | null) {
@@ -36,8 +35,6 @@ export function importsSkill(request: { action?: unknown; skills?: unknown }) {
     request.skills.some(item => item?.action === "import"));
 }
 
-// Match the execution path to the owner's choice. A private or imported copy wins
-// by name, including when disabled. Skip the catalog lookup on ordinary turns.
 export function respectSkillChoices(selected: BundledSkill[], list: () => readonly { name: string }[]) {
   if (!selected.some(s => !s.manifest.requiredCapabilities.length)) return selected;
   const overrides = new Set(list().map(s => s.name));
@@ -55,7 +52,6 @@ function connection(bot: BotRecord, sources: WorkSources, name: string) {
   const health = sources.health?.({ name });
   if (health?.keyOff || health?.offFor?.includes(bot.id)) return { status: "owner_setup_required" };
   if (bot.mcpServers && !bot.mcpServers.includes(name)) {
-    // A team update replaces the list. If we cannot preserve it safely, use the owner's editor.
     const preserve = bot.mcpServers.every(id => !mcpServerNameError(id) &&
       canUseMcpServer(bot.toolScope, id) && !mcpServerProblemFor(servers, id, bot.id));
     return preserve ? { status: "needs_review", proposedSelection: [...bot.mcpServers, name] }
@@ -69,7 +65,6 @@ export function teamWork(bot: BotRecord, focus: string, server: string | null, s
   const names = new Set(listed?.map(s => s.name));
   const enabled = listed?.filter(s => s.enabled && isSkillName(s.name));
   const live = enabled && rankSkills(enabled, focus).slice(0, 3).map(s => s.name);
-  // Only suggest shipped guides with a matching invocation. Do not turn a disabled skill back on.
   const guides = sources.bundled.flatMap(({ manifest: m }) => {
     if (names.has(m.id) || !m.defaultEnabled || m.requiredCapabilities.length) return [];
     const trigger = m.triggerTerms.find(term => focus.toLowerCase().includes(term.toLowerCase()));

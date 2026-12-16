@@ -15,8 +15,6 @@ const tool = {
 function required(value) {
   if (!value) throw Error("Unavailable");
 }
-// The access check itself can complete without a report. Returning a terminal
-// decision here avoids asking a model to correct arguments that do not exist.
 function expired() {
   return { status: "approval_expired", evidence: "none", action: "hold", retryable: false,
     paymentVerified: false, revenueVerified: false,

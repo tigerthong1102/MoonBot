@@ -78,6 +78,7 @@ final class SessionRequestTests: XCTestCase {
         defer { LocalChatDrafts.forget(connection.id) }
         let client = CompanionClient(connection: connection, token: "sb_mobile_fixture", session: transport)
         let session = Session(fixtureClient: client, fixtureToken: "sb_mobile_fixture")
+        session.allowAI(true, for: session.clientRevision)
         let store = try XCTUnwrap(session.localDrafts)
         try store.setEnabled(true)
         let scope = try JSONDecoder().decode(CompanionClient.DraftScope.self, from: Data("""
@@ -127,6 +128,7 @@ final class SessionRequestTests: XCTestCase {
         defer { LocalChatDrafts.forget(connection.id) }
         let client = CompanionClient(connection: connection, token: "sb_mobile_fixture", session: transport)
         let session = Session(fixtureClient: client, fixtureToken: "sb_mobile_fixture")
+        session.allowAI(true, for: session.clientRevision)
         let store = try XCTUnwrap(session.localDrafts)
         try store.setEnabled(true)
         let instance = UUID().uuidString
@@ -255,6 +257,33 @@ final class SessionRequestTests: XCTestCase {
     }
 
     @MainActor
+    func testAISharingIsOptInRevocableAndDoesNotFollowAReplacementSession() async throws {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [DeferredResponseProtocol.self]
+        let transport = URLSession(configuration: config)
+        defer { transport.invalidateAndCancel(); DeferredResponseProtocol.started = nil }
+        let connection = Connection(id: "fixture", name: "Fixture", host: "127.0.0.1", port: 19991)
+        let client = CompanionClient(connection: connection, token: "fixture-only", session: transport)
+        let session = Session(fixtureClient: client)
+        let revision = session.clientRevision
+        let target = try bot()
+        DeferredResponseProtocol.started = { XCTFail("A message was sent without permission") }
+        XCTAssertFalse(session.allowsAI)
+        let first = await session.send(text: "private draft", attachments: [], to: .bot(target))
+        XCTAssertFalse(first)
+        session.allowAI(true, for: revision)
+        XCTAssertTrue(session.allowsAI)
+        session.allowAI(false, for: revision)
+        XCTAssertFalse(session.allowsAI)
+        session.allowAI(true, for: revision)
+        session.replaceFixtureClient(client)
+        session.allowAI(true, for: revision)
+        XCTAssertFalse(session.allowsAI)
+        let second = await session.send(text: "retained draft", attachments: [], to: .bot(target))
+        XCTAssertFalse(second)
+    }
+
+    @MainActor
     private func exercise<Result: Sendable>(status: Int, body: String, replace: Bool, sameID: Bool = false, fleet: Fleet? = nil, operation: @escaping @MainActor (Session, Bot) async -> Result) async throws -> (Session, Result) {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [DeferredResponseProtocol.self]
@@ -263,6 +292,7 @@ final class SessionRequestTests: XCTestCase {
         let old = Connection(id: "old", name: "Old fixture", host: "127.0.0.1", port: 19991)
         let client = CompanionClient(connection: old, token: "fixture-only", session: transport)
         let session = Session(fixtureClient: client, fleet: fleet)
+        session.allowAI(true, for: session.clientRevision)
         let target = try bot()
         let started = expectation(description: "The old computer receives the request")
         DeferredResponseProtocol.started = { started.fulfill() }
@@ -383,6 +413,62 @@ final class SessionRequestTests: XCTestCase {
                 XCTAssertNil(session.actionError)
             }
         }
+    }
+
+    @MainActor
+    func testRevokedSharingBlocksAllQuestionAnswersButAllowsRefusal() async throws {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [DeferredResponseProtocol.self]
+        let transport = URLSession(configuration: config)
+        defer { transport.invalidateAndCancel(); DeferredResponseProtocol.started = nil }
+        let connection = Connection(id: "fixture", name: "Fixture", host: "127.0.0.1", port: 19991)
+        let client = CompanionClient(connection: connection, token: "fixture-only", session: transport)
+        let session = Session(fixtureClient: client)
+        let chat = Chat.bot(try bot())
+        let revision = session.clientRevision
+        let card = try JSONDecoder().decode(OptionCard.self, from: Data("""
+        {"title":"Notes","subtitle":"","options":[],"requestId":"ask","requestType":"question","questionRequest":{"version":1,"questions":[{"question":"Notes?","options":[]}]}}
+        """.utf8))
+        let option = try JSONDecoder().decode(OptionCard.self, from: Data("""
+        {"title":"Choice","subtitle":"","options":["Yes","No"],"requestId":"choice","requestType":"question"}
+        """.utf8))
+        let permission = try JSONDecoder().decode(OptionCard.self, from: Data("""
+        {"title":"Approve?","subtitle":"","options":["Allow","Deny"],"requestId":"tool","requestType":"permission"}
+        """.utf8))
+        var form = QuestionAnswerForm()
+        let request = try XCTUnwrap(card.questionRequest)
+        form.setCustom("private answer", at: 0, in: request)
+        XCTAssertNotNil(form.answer(in: request))
+        DeferredResponseProtocol.resetRequests()
+        DeferredResponseProtocol.started = { try? DeferredResponseProtocol.finish(status: 200, body: "{}") }
+        session.allowAI(true, for: revision)
+        session.allowAI(false, for: revision)
+        for _ in 0..<2 {
+            let sent = await session.answerQuestions(chat: chat, card: card, form: form)
+            XCTAssertFalse(sent)
+            await session.answer(chat: chat, card: option, choice: "Yes")
+            await session.answer(threadId: chat.threadId, requestId: "choice", choice: "Yes", isPermission: false, originConnectionID: "fixture")
+            XCTAssertTrue(DeferredResponseProtocol.requests().isEmpty)
+            session.replaceFixtureClient(client)
+        }
+        await session.answer(chat: chat, card: permission, choice: "Deny")
+        await session.answer(threadId: chat.threadId, requestId: "tool2", choice: "Cancel", isPermission: true, originConnectionID: "fixture")
+        XCTAssertFalse(session.allowsAI)
+        let refusals = DeferredResponseProtocol.requests()
+        XCTAssertEqual(refusals.count, 2)
+        for refusal in refusals {
+            let data = try XCTUnwrap(DeferredResponseProtocol.readBody(from: refusal))
+            let payload = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+            XCTAssertEqual(payload["behavior"] as? String, "deny")
+            XCTAssertNil(payload["message"])
+        }
+        session.allowAI(true, for: session.clientRevision)
+        let stale = await session.answerQuestions(chat: chat, card: card, form: form, expectedRevision: revision)
+        XCTAssertFalse(stale)
+        XCTAssertEqual(DeferredResponseProtocol.requests().count, 2)
+        await session.answer(chat: chat, card: option, choice: "Yes")
+        await session.answer(threadId: chat.threadId, requestId: "next", choice: "Yes", isPermission: false, originConnectionID: "fixture")
+        XCTAssertEqual(DeferredResponseProtocol.requests().count, 4)
     }
 
     @MainActor

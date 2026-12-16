@@ -63,10 +63,19 @@ final class Session: ObservableObject {
     @Published private(set) var notificationChat: Chat?
 
     @Published private(set) var clientRevision = UUID()
+    @Published private(set) var aiPermission: UUID?
+    var allowsAI: Bool { aiPermission == clientRevision && client != nil }
+
+    func allowAI(_ allowed: Bool, for revision: UUID) {
+        guard revision == clientRevision else { return }
+        aiPermission = allowed && client != nil ? revision : nil
+    }
+
     private var client: CompanionClient? {
         didSet {
             mobileSendIDs = .init()
             clientRevision = UUID()
+            aiPermission = nil
         }
     }
     private func rejectCurrentSession(_ revision: UUID) {
@@ -942,6 +951,7 @@ final class Session: ObservableObject {
 
 
     func send(_ text: String, to chat: Chat) async {
+        guard allowsAI else { return }
         let generation = runtimeGeneration
         await perform { client in
             let queueRevision = chat.isBot ? self.state.botQueueRevision : nil
@@ -978,6 +988,7 @@ final class Session: ObservableObject {
         sendUnadmitted: (() -> Void)? = nil
     ) async -> Bool {
         let revision = clientRevision
+        guard allowsAI else { return false }
         let mobileSend = isMobileAccount || draftScope != nil
         guard expectedRevision == nil || expectedRevision == clientRevision else { return false }
         guard let client else {
@@ -1041,6 +1052,7 @@ final class Session: ObservableObject {
             uploaded.reserveCapacity(attachments.count)
             for attachment in attachments {
                 try Task.checkCancellation()
+                guard allowsAI, clientRevision == revision else { return false }
                 let mime = AttachmentPolicy.normalizedMIME(attachment.mime)
                 switch attachment.kind {
                 case .image:
@@ -1077,6 +1089,7 @@ final class Session: ObservableObject {
                 urls: [],
                 attachments: uploaded
             )
+            guard allowsAI, clientRevision == revision else { return false }
             if prepareScopedSend != nil {
                 guard revision == clientRevision, (localDrafts?.enabled == true) == (draftScope != nil) else { return false }
             }
@@ -1101,7 +1114,7 @@ final class Session: ObservableObject {
                 sendID = pairedID
             }
             let queueRevision = chat.isBot ? state.botQueueRevision : nil
-            if mobileSend, revision != clientRevision { return false }
+            guard allowsAI, clientRevision == revision else { return false }
             let receipt = try await client.send(text: message, to: destination, sendId: sendID, draftScope: draftScope, requireAcknowledgement: mobileSend)
             try requireCurrent(client, generation: generation)
             record(
@@ -1321,6 +1334,15 @@ final class Session: ObservableObject {
         try? FileManager.default.removeItem(at: root)
     }
 
+    // An answer carries user content. Tool decisions carry only allow/deny,
+    // and must remain available even after sharing has been revoked.
+    private func canRespond(_ behavior: String) -> Bool {
+        if behavior == "allow" || behavior == "deny" { return true }
+        if behavior == "answer" && allowsAI { return true }
+        actionError = AppLanguage.message("Open chat to answer")
+        return false
+    }
+
     func answer(chat: Chat, card: OptionCard, choice: String, rememberingPermission: Bool = false) async {
         let generation = runtimeGeneration
         guard let requestId = card.requestId else { return }
@@ -1333,6 +1355,7 @@ final class Session: ObservableObject {
                 try await client.alwaysAllow(botId: bot.id, key: key, threadId: chat.threadId)
                 try self.requireCurrent(client, generation: generation)
             }
+            guard self.canRespond(behavior) else { return }
             try await client.respond(
                 threadId: chat.threadId,
                 requestId: requestId,
@@ -1505,6 +1528,7 @@ final class Session: ObservableObject {
             // Permission cards answer allow/deny; a question answers with
             // the chosen text. The harness tells them apart by `behavior`.
             let behavior = OptionCard.responseBehavior(for: choice, isPermission: isPermission)
+            guard self.canRespond(behavior) else { return }
             if behavior != "answer" {
                 try await $0.respond(
                     threadId: threadId,
@@ -1518,8 +1542,9 @@ final class Session: ObservableObject {
         }
     }
 
-    func answerQuestions(chat: Chat, card: OptionCard, form: QuestionAnswerForm) async -> Bool {
-        guard let client, card.isPending, !card.isPermission, let request = card.questionRequest,
+    func answerQuestions(chat: Chat, card: OptionCard, form: QuestionAnswerForm, expectedRevision: UUID? = nil) async -> Bool {
+        guard expectedRevision == nil || expectedRevision == clientRevision, allowsAI,
+              let client, card.isPending, !card.isPermission, let request = card.questionRequest,
               let requestID = card.requestId, let answer = form.answer(in: request) else { return false }
         let generation = runtimeGeneration
         do {
@@ -2135,6 +2160,7 @@ final class Session: ObservableObject {
     }
 
     func edit(_ message: Message, for bot: Bot, text: String) async {
+        guard allowsAI else { return }
         await perform { try await $0.edit(botId: bot.id, messageId: message.id, text: text, threadId: bot.threadId) }
     }
 

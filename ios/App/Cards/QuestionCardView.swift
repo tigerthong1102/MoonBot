@@ -54,15 +54,29 @@ struct StructuredQuestionCardView: View {
                     }
                     .disabled(answering || sent)
                 }
-                Button(sent ? "Answer sent" : "Send answers") {
+                let revision = session.clientRevision
+                let needsConsent = !session.allowsAI
+                if needsConsent && !sent {
+                    Text("disclosure", tableName: "ProductPrivacy")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+                Button {
+                    guard revision == session.clientRevision, !answering, !sent else { return }
+                    if needsConsent { session.allowAI(true, for: revision) }
+                    guard session.allowsAI else { return }
                     answering = true
                     let generation = submissionGeneration
-                    Task {
-                        let accepted = await session.answerQuestions(chat: chat, card: card, form: form)
+                    Task { [form, chat, card] in
+                        guard submissionGeneration == generation else { return }
+                        let accepted = await session.answerQuestions(chat: chat, card: card, form: form, expectedRevision: revision)
                         guard submissionGeneration == generation else { return }
                         answering = false
                         if accepted { sent = true }
                     }
+                } label: {
+                    if sent { Text("Answer sent") }
+                    else if needsConsent { Text("allowAndSend", tableName: "ProductPrivacy") }
+                    else { Text("Send answers") }
                 }
                 .buttonStyle(.borderedProminent)
                 .disabled(answering || sent || form.answer(in: request) == nil)
@@ -71,7 +85,7 @@ struct StructuredQuestionCardView: View {
                 Text("This question format is not supported. Open it on your computer.").foregroundStyle(.secondary)
             }
         }
-        .onChange(of: session.connection?.id) { _ in reset() }
+        .onChange(of: session.clientRevision) { _ in reset() }
         .onChange(of: card.requestId) { _ in reset() }
         .onChange(of: request) { _ in reset() }
     }

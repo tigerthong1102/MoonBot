@@ -1,3 +1,5 @@
+import { hasCommercialPlans } from "./catalog.mjs";
+import { configuredPrices, originalPrices } from "./paddle-base.mjs";
 import { SandboxInvitations, stagingAudience } from "./enrollment.mjs";
 import { payosApi } from "./payos-api.mjs";
 import { recurring } from "./recurring.mjs";
@@ -22,14 +24,24 @@ export function payosVerifier(env) {
   });
   return { api: { get, verifyWebhook } };
 }
+export function configuredPeriods(ledger, config) {
+  const commercial = hasCommercialPlans(config);
+  if (commercial) {
+    const get = (sql, ...params) => ledger.db.prepare(sql).get(...params);
+    if (get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='ai_rates'")) originalPrices(get, config);
+    else configuredPrices(config);
+  }
+  return periods(ledger, config.environment, { followWorkspace: true, commercial });
+}
+
 export function serveCommercial(env, mobile) {
   requireState(env.PADDLE_ENVIRONMENT === "sandbox", "sandbox_only");
   const authority = commercialLedger(env, "serve");
   try {
-    const s = periods(authority.ledger, env.PADDLE_ENVIRONMENT, { followWorkspace: true });
     const raw = JSON.parse(readFileSync(env.AI_CONFIG, "utf8"));
     requireState(raw.environment === "sandbox" && env.PADDLE_WEBHOOK_SECRET?.startsWith("pdl_ntfset_"));
     stagingAudience(raw);
+    const s = configuredPeriods(authority.ledger, raw);
     bindIssuer(s, raw.accounts);
     const { invitedEmails, ...config } = raw;
     if (invitedEmails) config.owners = new SandboxInvitations(s, raw);

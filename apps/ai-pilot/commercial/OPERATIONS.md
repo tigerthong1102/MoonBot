@@ -16,15 +16,30 @@ Với lịch mới, chọn model trước khi xem báo giá. Mỗi lần chạy 
 
 Ở dịch vụ Live, mỗi kỳ có hiệu lực của một thuê bao đã thanh toán có một khóa riêng. Thông báo đã xác minh kích hoạt đối soát ngay. Khi xác nhận giao dịch hoàn tất và thuê bao đang hoạt động, hệ thống tự yêu cầu cấp khóa cho đúng kỳ. Tiến trình quét mỗi 5 giây để xử lý các kỳ chưa có khóa sau gián đoạn. Không đợi OpenRouter để xác nhận đã nhận thông báo thanh toán. Tin nhắn đầu có thể cấp trước và dùng chung kết quả với tiến trình này. Khóa mang tên ngẫu nhiên, hết hạn vào cuối kỳ và không tự đặt lại theo tháng. Kỳ gia hạn nhận khóa mới. Khách không nhận khóa của máy chủ.
 
-Danh mục mới giữ giá tháng 19 / 99 / 199 USD. Trần chi phí OpenRouter của Plus, Super và Ultra lần lượt là 15 / 70 / 150 USD. Máy chủ tự chia ngân sách theo thời lượng kỳ đã thanh toán. Đợt đầu bắt đầu tại thời điểm bắt đầu kỳ. Đợt sau bắt đầu mỗi 168 giờ. Trong kỳ 30 ngày, Plus được dùng tối đa 3,50 USD mỗi đợt đủ 7 ngày và 1 USD cho 2 ngày cuối. Phần chưa dùng không cộng dồn. Các đợt chia chính xác tới phần triệu USD và không vượt trần tháng. Khoản đang chờ đối soát tiếp tục giữ ngân sách. Plus còn có trần 0,75 USD trong 5 giờ gần nhất. Mọi thiết bị dùng chung hạn mức của tài khoản.
+### Sáu gói tính theo 80% giá tháng
 
-Cơ sở dữ liệu cũ nhận thêm một phiên bản danh mục cho đơn mới. Các đơn đã tạo giữ phiên bản cũ và lịch tính giới hạn ban đầu, kể cả khi thanh toán muộn. Mức giá và ngân sách quản trị viên đã đặt riêng vẫn được giữ. Trước khi nâng cấp hãy sao lưu và kiểm tra khôi phục trên bản sao. Nếu phải quay lui sau khi đã có đơn theo chính sách mới, dừng bán và cấp khóa, giữ máy chủ tương thích với phiên bản mới để xử lý giao dịch và đối soát. Không mở sổ mới bằng phiên bản chỉ hiểu danh mục cũ.
+| Gói | Giá tháng USD | Ngân sách OpenRouter USD | Trần khóa thử 1/100 USD |
+|---|---:|---:|---:|
+| Starter | 10 | 8 | 0,08 |
+| Plus | 20 | 16 | 0,16 |
+| Pro | 50 | 40 | 0,40 |
+| Super | 100 | 80 | 0,80 |
+| Ultra | 200 | 160 | 1,60 |
+| Max | 500 | 400 | 4,00 |
+
+Bảng trên dùng cho vận hành nội bộ. Trong **Danh mục gói**, nhập giá USD và mã giá tháng mới đã tạo trên đúng sản phẩm Paddle. Xem ngân sách, chi phí dự tính và phần còn lại trước khi xác nhận. Máy chủ kiểm tra giá và tính ngân sách bằng số cent nhân với 8.000, ra phần triệu USD. Nếu giảm giá xuống dưới giới hạn ngày hoặc tuần đã đặt riêng, điều chỉnh các giới hạn đó trước. Mỗi lần xuất bản tạo phiên bản mới, chỉ áp dụng cho hợp đồng mới. Muốn quay lại mức cũ, tạo mã giá mới với số tiền cũ. Không sửa trực tiếp các phiên bản đã xuất bản.
+
+Đợt đầu bắt đầu cùng kỳ đã trả, đợt sau bắt đầu mỗi 168 giờ. Trong kỳ 30 ngày, Pro được khoảng 9,33 USD mỗi đợt đủ 7 ngày và khoảng 2,67 USD cho 2 ngày cuối. Phần chưa dùng không cộng dồn. Máy chủ chia chính xác tới phần triệu USD, tính cả các khoản giữ chờ đối soát. Tất cả thiết bị dùng chung hạn mức. Giới hạn 5 giờ riêng của Plus cũ chỉ áp dụng cho phiên bản cũ.
+
+**Nâng cấp**. Dùng đủ sáu mục như mẫu bên dưới. Nếu đã có giá hay hợp đồng cũ, giữ nguyên product và price gốc cho plus, super, ultra và thêm commercialPrice chứa mã giá mới vào từng mục đó. Máy chủ giữ nguyên điều khoản, giá riêng, lần gia hạn và đơn chờ theo phiên bản đã chốt. Sổ mới có thể dùng trực tiếp price mới. Khi chỉ có ba mục cũ, máy chủ duy trì danh mục ba gói. Sau khi chuyển sang sáu gói, luôn giữ đủ sáu mục. Kiểm tra lại trạng thái mở bán, mô hình và chính sách giới thiệu, nhất là ba gói nhỏ có thể lỗ khi trả 10% hoa hồng.
+
+Trước khi nâng cấp hãy sao lưu và kiểm tra khôi phục trên bản sao. Nếu phải quay lui sau khi đã có đơn theo chính sách mới, dừng bán và cấp khóa, giữ máy chủ tương thích với phiên bản mới để xử lý giao dịch và đối soát. Không mở sổ mới bằng phiên bản chỉ hiểu danh mục cũ.
 
 Trong Quản trị thuê bao, chọn **Xem tất cả tài khoản trong kỳ**. Dùng **Xem thêm** để xem tiếp hoặc tìm chính xác theo tài khoản, hóa đơn, giao dịch, đơn hàng, thuê bao hoặc tên khóa OpenRouter. Mỗi thẻ có tiền đã dùng, tạm giữ, trần OpenRouter và tên để đối chiếu. **Đối soát OpenRouter** đọc trực tiếp trần, mức dùng và trạng thái từ nhà cung cấp. Mức dùng có thể cập nhật chậm và khác sổ do làm tròn từng lượt. Không tự giảm khoản đã ghi sổ. Hạn mức cá nhân và các cửa sổ thời gian có thể dừng yêu cầu sớm hơn trần khóa.
 
 Khi trần sai, thiếu xác nhận tạo khóa hoặc có khoản chưa rõ, tạm dừng tài khoản liên quan và đối soát. Không xóa bản ghi để tạo lại khóa. Với khóa ở trạng thái đang tạo, chỉ dùng phục hồi khi có đúng một tên khớp trong workspace. Khóa chưa xác nhận sẽ được tắt. Kiểm tra cấp quyền mô hình, thời hạn, nguồn vốn và số liệu trước khi tiếp tục phục vụ.
 
-Môi trường thử không chạy nền để tạo khóa ngoài ý muốn. Có thể hạ riêng từng trần bằng cấu hình `"sandboxKeyLimits":{"plus":19000,"super":99000,"ultra":190000}`, tính bằng phần triệu USD. Cấu hình này chỉ áp dụng khi tạo khóa thử mới, không đổi danh mục hay giá thuê bao. Mỗi giá trị phải là số nguyên từ 1 đến 200000. Không dùng trường này trên Live.
+Môi trường thử không chạy nền để tạo khóa ngoài ý muốn. Có thể hạ riêng từng trần bằng cấu hình `"sandboxKeyLimits":{"starter":80000,"plus":160000,"pro":200000,"super":200000,"ultra":200000,"max":200000}`, tính bằng phần triệu USD. Cấu hình này chỉ áp dụng khi tạo khóa thử mới, không đổi danh mục hay giá thuê bao. Mỗi giá trị phải là số nguyên từ 1 đến 200000. Cung cấp đủ các mã gói đang có trong danh mục. Dịch vụ thử giữ trần 0,20 USD mỗi khóa và 0,60 USD tổng cộng. Bốn trần thử lớn hơn trong bảng chỉ dùng trong bài kiểm tra nhà cung cấp tách riêng. Không dùng trường này trên Live.
 
 ## Chuẩn bị
 
@@ -49,7 +64,7 @@ node sandbox-catalog.mjs create
 node sandbox-catalog.mjs
 ```
 
-Đối chiếu kết quả hai lần. Script chỉ tạo mục còn thiếu khi có đối số create, dừng nếu tên, giá, thuế hoặc số lượng không khớp. Nếu mạng lỗi, kiểm tra dashboard và chạy chế độ đọc trước. Mẫu AI_CONFIG chỉ chứa thông tin không bí mật, thay toàn bộ giá trị ví dụ và dùng ba cặp ID từ script.
+Đối chiếu kết quả hai lần. Script chỉ tạo mục còn thiếu khi có đối số create, dừng nếu tên, giá, thuế hoặc số lượng không khớp. Nếu mạng lỗi, kiểm tra dashboard và chạy chế độ đọc trước. Mẫu AI_CONFIG chỉ chứa thông tin không bí mật, thay toàn bộ giá trị ví dụ và dùng sáu mục từ script.
 
 ```json
 {
@@ -59,9 +74,12 @@ node sandbox-catalog.mjs
   "workspace":"UUID", "guardrail":"UUID",
   "admin":"ID-quan-tri", "owners":["ID-1","ID-2","ID-3"],
   "clientToken":"test_PUBLIC", "notification":"ntfset_...",
+  "starter":{"product":"pro_...","price":"pri_..."},
   "plus":{"product":"pro_...","price":"pri_..."},
+  "pro":{"product":"pro_...","price":"pri_..."},
   "super":{"product":"pro_...","price":"pri_..."},
-  "ultra":{"product":"pro_...","price":"pri_..."}
+  "ultra":{"product":"pro_...","price":"pri_..."},
+  "max":{"product":"pro_...","price":"pri_..."}
 }
 ```
 
@@ -136,7 +154,7 @@ Trước nâng cấp, dừng dịch vụ, kiểm tra và lưu bản xuất cùng
 
 ## Kiểm tra triển khai
 
-Chạy `node deployment.mjs check-only` để đọc Paddle. Lệnh chỉ gửi GET, đối chiếu ba sản phẩm, giá và đích nhận thông báo. Xem [cấu hình thông báo Paddle](https://developer.paddle.com/api-reference/notification-settings/get-notification-setting/). Trong sandbox, chạy thêm `node check-staging.mjs`. Khi bật checkout và trước mỗi lần tạo đơn thử, hệ thống kiểm tra lại cấu hình. Lệnh tạm dừng luôn có hiệu lực nếu bấm trong lúc kiểm tra.
+Chạy `node deployment.mjs check-only` để đọc Paddle. Lệnh chỉ gửi GET, đối chiếu từng sản phẩm, giá và đích nhận thông báo. Xem [cấu hình thông báo Paddle](https://developer.paddle.com/api-reference/notification-settings/get-notification-setting/). Trong sandbox, chạy thêm `node check-staging.mjs`. Khi bật checkout và trước mỗi lần tạo đơn thử, hệ thống kiểm tra lại cấu hình. Lệnh tạm dừng luôn có hiệu lực nếu bấm trong lúc kiểm tra.
 
 Đích phải đăng ký ít nhất các sự kiện sau.
 

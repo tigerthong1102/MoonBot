@@ -1,8 +1,6 @@
 import { enabledModels } from "./allowance.mjs";
 import { requireState as check } from "./periods.mjs";
 
-// A grant is the durable queue entry. Even an uncertain creation owns its slot
-// until reconciled, so neither a restart nor a first message can mint a duplicate.
 export function periodKeys(s, config, readyKey, metadata, micros) {
   let after = "";
   async function activate(grantId) {

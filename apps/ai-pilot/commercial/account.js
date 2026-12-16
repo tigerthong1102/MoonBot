@@ -332,7 +332,7 @@ function commissionRow(root, row) {
     methods.length ? "Xét chi thủ công · " + methods.join(", ") : "Tạm dừng chi trả theo chính sách này.",
   );
 }
-function referralSettings(root, terms, control) {
+function referralSettings(root, terms, plans, control) {
   if (!terms) return;
   const section = node(root, "details", "");
   node(section, "summary", "Chính sách giới thiệu · phiên bản " + terms.version);
@@ -361,14 +361,7 @@ function referralSettings(root, terms, control) {
     ],
     terms.methods,
   );
-  const eligible = selects(
-    [
-      ["plus", "Plus"],
-      ["super", "Super"],
-      ["ultra", "Ultra"],
-    ],
-    terms.eligiblePlans,
-  );
+  const eligible = selects(plans.map(({ id, name }) => [id, name]), terms.eligiblePlans);
   const selected = (entries) => entries.filter(([, input]) => input.checked).map(([id]) => id);
   action(section, "Lưu phiên bản mới", () =>
     control("policy", terms.version, {
@@ -411,7 +404,7 @@ function catalogSettings(root, data, control) {
     const toggle = () => { for (const [, input] of choices) input.disabled = follow.checked; };
     follow.onchange = toggle;
     toggle();
-    const maximum = p.id === "ultra" ? 5 : 3;
+    const maximum = ["ultra", "max"].includes(p.id) ? 5 : 3;
     const parallel = field("Số yêu cầu đồng thời (1–" + maximum + ")", p.concurrency, "number");
     parallel.min = "1";
     parallel.max = String(maximum);
@@ -581,7 +574,7 @@ function renderAdmin(data) {
   if (data.payosRates) payosRateSettings(root, data.payosRates, data.catalog.revision, control, node, action);
   if (data.notices) noticeSettings(root, data.notices, { node, action, control });
   if (data.environment !== "live" && data.policy) {
-    referralSettings(root, data.policy, control);
+    referralSettings(root, data.policy, data.catalog.plans, control);
     commissionQueue(root, { node, action, bind, api, control, cents });
   }
   const subject = node(root, "input", "");

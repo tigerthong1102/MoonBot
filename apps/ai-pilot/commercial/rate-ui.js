@@ -24,6 +24,14 @@ export function rateEditor(group, plan, publish, { node, action }) {
   };
   const monthly = decimal(rate, "Giá tháng USD trước thuế", plan.amount / 100);
   const credits = decimal(rate, "Hạn mức AI mỗi tháng (USD)", plan.allowance / 1e6);
+  const aiBps = plan.version === "ai-v2" ? plan.aiBps : null;
+  if (aiBps !== null) {
+    if (!Number.isSafeInteger(aiBps) || aiBps <= 0 || aiBps > 10000)
+      throw Error("Tỷ lệ hạn mức AI không hợp lệ.");
+    credits.disabled = true;
+    node(rate, "small", "Ngân sách OpenRouter tự tính bằng " + aiBps / 100 + "% giá tháng trước thuế.");
+    credits.setAttribute("aria-label", "Hạn mức AI tự động theo tỷ lệ của gói");
+  }
   const preview = node(rate, "div", "");
   preview.className = "rate-preview";
   node(preview, "small", "Ước tính mỗi tháng khi khách dùng hết hạn mức");
@@ -44,7 +52,8 @@ export function rateEditor(group, plan, publish, { node, action }) {
   node(more, "small", "Chưa tính thuế, phí tranh chấp hay chi phí khác. Khi hoàn hết, giả định vẫn mất phí thanh toán và đã dùng hết AI. Bạn có thể phải nạp tiền trước khi nhận doanh thu.");
   function calculate() {
     const amount = hundredths(monthly);
-    const allowance = hundredths(credits) * 10000;
+    const allowance = aiBps === null ? hundredths(credits) * 10000 : amount * aiBps;
+    if (aiBps !== null) credits.value = (allowance / 1e6).toFixed(6).replace(/\.?0+$/, "");
     if (!amount || !allowance) throw Error("Giá và hạn mức AI phải lớn hơn 0.");
     if (allowance > amount * 10000) throw Error("Hạn mức AI không được vượt giá tháng.");
     const fxBps = hundredths(fx);
@@ -71,6 +80,10 @@ export function rateEditor(group, plan, publish, { node, action }) {
       result.textContent = summary;
       result.classList.toggle("warning", full.contribution <= 0);
       note.textContent = [
+        ...(aiBps === null ? [] : [
+          "Bán trực tiếp · " + loss(full.contribution + full.referral),
+          "Có giới thiệu 10% · " + loss(full.contribution),
+        ]),
         "Phí thanh toán " + money(full.processing),
         "Phí nạp AI " + money(full.funding),
         "Hoa hồng " + money(full.referral),
@@ -94,7 +107,7 @@ export function rateEditor(group, plan, publish, { node, action }) {
   update();
   action(rate, "Xác nhận riêng giá và hạn mức", async () => {
     const { amount, allowance, summary } = calculate();
-    const proposed = { plan: plan.id, price: price.value.trim(), amount, allowance };
+    const proposed = { plan: plan.id, price: price.value.trim(), amount, allowance, ...(aiBps === null ? {} : { aiBps }) };
     if (!/^pri_[a-z0-9]{26}$/.test(proposed.price)) throw Error("Kiểm tra mã giá Paddle mới.");
     const confirm = [
       plan.name + " · " + proposed.price,

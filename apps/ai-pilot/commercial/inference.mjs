@@ -204,8 +204,9 @@ export function inference(s, config, api = openRouter()) {
   );
   if (config.sandboxKeyLimits !== undefined) {
     const limits = config.sandboxKeyLimits;
-    check(sandbox && limits && Object.keys(limits).length === 3 &&
-      ["plus", "super", "ultra"].every((plan) => Number.isSafeInteger(limits[plan]) &&
+    const catalog = s.catalog.read().plans;
+    check(sandbox && limits && Object.keys(limits).length === catalog.length &&
+      catalog.every(({ id: plan }) => Number.isSafeInteger(limits[plan]) &&
         limits[plan] > 0 && limits[plan] <= sandboxKeyLimit), "staging_limit");
     s.sandboxKeyLimits = Object.freeze({ ...limits });
   }
@@ -331,8 +332,6 @@ export function inference(s, config, api = openRouter()) {
       const [detail, assignmentState] = await Promise.all([metadata(k), readAssignment(k)]);
       confirmKey(g, cap, detail, assignmentState);
       s.enabled("provision", g.owner);
-      // Personal ceilings can change mid-provision. Recheck the grant here,
-      // then enforce its current ceiling atomically at each reservation.
       check(s.active(g.owner).id === g.id, "no_active_period");
       check(s.run("UPDATE ai_keys SET state='ready' WHERE grantId=? AND state='assigning'", g.id).changes);
     } catch (error) {
@@ -478,7 +477,6 @@ export function inference(s, config, api = openRouter()) {
     const key = keyRow(g.id);
     if (key) return key;
     const pending = funds.refresh().then(async () => {
-      // A second refresh may have invalidated the first balance before this turn resumed.
       const newer = funds.pending?.();
       if (newer) await newer;
       return provision(g, funds);

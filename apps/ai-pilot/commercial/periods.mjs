@@ -12,7 +12,7 @@ export function requireState(ok, code = "review_required") {
 const contractsSchema = `CREATE TABLE IF NOT EXISTS ai_contracts(orderId TEXT PRIMARY KEY REFERENCES orders(id), owner TEXT NOT NULL, retired INTEGER NOT NULL DEFAULT 0,
         subscription TEXT UNIQUE, updated INTEGER DEFAULT 0, state TEXT NOT NULL, nextPlan TEXT, renew INTEGER, nextAt INTEGER,revision INTEGER NOT NULL DEFAULT 1);`;
 
-export function periods(ledger, environment, { followWorkspace = false } = {}) {
+export function periods(ledger, environment, { followWorkspace = false, commercial = false } = {}) {
   const { db } = ledger;
   const get = (sql, ...args) => db.prepare(sql).get(...args);
   const run = (sql, ...args) => db.prepare(sql).run(...args);
@@ -98,7 +98,7 @@ export function periods(ledger, environment, { followWorkspace = false } = {}) {
     }
   });
 
-  const catalog = offers({ ledger, get, run, audit, followWorkspace });
+  const catalog = offers({ ledger, get, run, audit, followWorkspace, commercial });
   const referrals = commissions({ ledger, get, run, audit });
   const contract = (owner, orderId = null) =>
     get(
@@ -185,6 +185,7 @@ export function periods(ledger, environment, { followWorkspace = false } = {}) {
       ledger.requireOpen(c.owner);
       const current = contract(c.owner, c.orderId);
       const p = catalog.read(current?.revision).plans.find((x) => x.id === plan);
+      requireState(p, "unknown_plan");
       const domestic = current?.currency === "VND";
       requireState(
         current?.orderId === c.orderId &&

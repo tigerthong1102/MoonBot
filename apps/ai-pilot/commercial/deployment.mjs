@@ -1,10 +1,10 @@
 import { acquireLedger } from "../restore-guard.mjs";
-import { originalPrices } from "./paddle-base.mjs";
+import { configuredPrices, mappedPrice, originalPrices } from "./paddle-base.mjs";
 import { catalogReader } from "./offers.mjs";
 import { existsSync, readFileSync } from "node:fs";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { checkMerchant, checkLiveCheckout, checkDollarPrice } from "./paddle-live.mjs";
-import { plans } from "./catalog.mjs";
+import { commercialPlans, hasCommercialPlans, plans } from "./catalog.mjs";
 import { paddleApi, validatePrice } from "./paddle.mjs";
 import { requireState as check } from "./periods.mjs";
 
@@ -48,7 +48,7 @@ export async function checkDestination(api, config, secret) {
   );
 }
 
-export async function verifyPayments(config, env, http = fetch, published = plans) {
+export async function verifyPayments(config, env, http = fetch, published) {
   const environment = env.PADDLE_ENVIRONMENT;
   check(config.environment === environment && ["sandbox", "live"].includes(environment), "environment");
   for (const origin of [config.origin, config.accounts]) {
@@ -65,19 +65,19 @@ export async function verifyPayments(config, env, http = fetch, published = plan
   const api = paddleApi(environment, env.PADDLE_API_KEY, http);
   if (environment === "live") await checkLiveCheckout(api, config);
   await checkDestination(api, config, env.PADDLE_WEBHOOK_SECRET);
-  const products = new Set(),
-    prices = new Set();
-  for (const p of plans) {
-    const rate = published.find((item) => item.id === p.id);
-    check(rate && Number.isSafeInteger(rate.amount) && rate.amount > 0, "paddle_mapping");
-    const entry = { ...config[p.id], price: rate.price ?? config[p.id]?.price };
-    check(
-      /^pro_[a-z0-9]{26}$/.test(entry?.product) &&
-        /^pri_[a-z0-9]{26}$/.test(entry.price) &&
-        !products.has(entry.product) &&
-        !prices.has(entry.price),
-      "paddle_mapping",
-    );
+  const defaults = hasCommercialPlans(config) ? commercialPlans : plans;
+  const mappings = configuredPrices(config);
+  const offers = published ?? defaults;
+  check(offers.length === defaults.length, "paddle_mapping");
+  const prices = new Set();
+  for (const p of defaults) {
+    const rate = offers.find((item) => item.id === p.id);
+    check(rate?.version === p.version && Number.isSafeInteger(rate.amount) && rate.amount > 0, "paddle_mapping");
+    const row = mappings.find((item) => item.id === p.id);
+    const entry = { product: row.product, price: mappedPrice(row, rate) };
+    check(/^pri_[a-z0-9]{26}$/.test(entry.price) && !prices.has(entry.price), "paddle_mapping");
+    if (entry.price !== mappedPrice(row, p))
+      check(!mappings.some((m) => m.price === entry.price || m.commercialPrice === entry.price), "paddle_mapping");
     const product = await api("/products/" + entry.product);
     check(
       product.id === entry.product &&
@@ -90,7 +90,6 @@ export async function verifyPayments(config, env, http = fetch, published = plan
     const price = await api("/prices/" + entry.price);
     check(price.id === entry.price, "price_review");
     validatePrice(price, rate, entry.product);
-    products.add(entry.product);
     prices.add(entry.price);
   }
   return { environment, prices: prices.size, notification: "matched", commercialGo: false };
@@ -111,7 +110,9 @@ export async function withPublishedCatalog(env, args, inspect, config) {
     check(get("SELECT environment FROM ai_authority WHERE singleton=1")?.environment === env.PADDLE_ENVIRONMENT, "wrong_environment");
     if (config) originalPrices(get, config);
     const { read } = catalogReader(get);
-    const { revision } = read();
+    const { revision, plans: current } = read();
+    if (config && hasCommercialPlans(config) && current[0].version === "ai-v1")
+      return { ...(await inspect(undefined, get)), revision, pendingCatalogUpgrade: true, commercialGo: false };
     return { ...(await inspect({ read }, get)), revision, commercialGo: false };
   } finally {
     authority.finish();

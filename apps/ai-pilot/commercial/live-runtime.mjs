@@ -5,9 +5,9 @@ import * as accounts from "./account.mjs";
 import { commercialLedger } from "./checkpoint.mjs";
 import { consumption } from "./consumption.mjs";
 import { inference } from "./inference.mjs";
-import { periods, requireState as check } from "./periods.mjs";
+import { requireState as check } from "./periods.mjs";
 import { recurring } from "./recurring.mjs";
-import { startWorkers } from "./runtime.mjs";
+import { configuredPeriods, startWorkers } from "./runtime.mjs";
 
 export async function inspectDelivery(s, ai) {
   // Signed billing notifications and customer cancellations must remain available during AI outages.
@@ -68,7 +68,7 @@ export async function openLive(env, command) {
     try { phone?.dispose(); } finally { authority.finish(); }
   };
   try {
-    const s = periods(authority.ledger, "live", { followWorkspace: true });
+    const s = configuredPeriods(authority.ledger, config);
     const ai = inference(s, { ...config, management, master });
     check(s.funding && ai.fundingGuard === s.funding && typeof ai.refreshRoutes === "function",
       "live_funding_required");

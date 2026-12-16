@@ -32,7 +32,7 @@ async function open(queue, dashboard = admin) {
   });
   await import("../../apps/ai-pilot/commercial/account.js");
   const editors = () => [...document.querySelectorAll("#admin fieldset > details")];
-  await vi.waitFor(() => expect(editors()).toHaveLength(3));
+  await vi.waitFor(() => expect(editors()).toHaveLength(dashboard.catalog.plans.length));
   return { editors: editors(), mutations };
 }
 
@@ -114,6 +114,43 @@ it("clears obsolete amounts while editing and refuses invalid terms before confi
   }
   expect(confirm).not.toHaveBeenCalled();
   expect(mutations).toEqual([]);
+});
+
+it("renders all ai-v2 tiers, derives exact 80 percent allowances and builds referral choices from the catalog", async () => {
+  const amounts = [1000, 2000, 5000, 10000, 20000, 50000];
+  const ids = ["starter", "plus", "pro", "super", "ultra", "max"];
+  const catalog = ids.map((id, index) => ({
+    id, name: "StartupBot " + id[0].toUpperCase() + id.slice(1), version: "ai-v2", aiBps: 8000,
+    currency: "USD", interval: "month", amount: amounts[index], allowance: amounts[index] * 8000,
+    available: true, models, concurrency: 1,
+  }));
+  const dashboard = { ...admin, catalog: { revision: 8, plans: catalog }, policy: { ...terms, eligiblePlans: ids } };
+  const { editors, mutations } = await open(undefined, dashboard);
+  expect(editors).toHaveLength(6);
+  expect(editors[0].textContent).toContain("80% giá tháng");
+  expect(editors[0].textContent).toContain("Bán trực tiếp · Còn $0.56");
+  expect(editors[0].textContent).toContain("Có giới thiệu 10% · Lỗ $0.44");
+  const category = [...document.querySelectorAll("#admin details")].find(el => el.querySelector("summary")?.textContent.startsWith("Chính sách giới thiệu"));
+  const referralChoices = [...category.querySelectorAll('input[type="checkbox"]')].map(input => input.parentElement.textContent.trim());
+  expect(catalog.every(p => referralChoices.includes(p.name))).toBe(true);
+
+  const plus = editors.find(el => el.parentElement.querySelector("legend")?.textContent.startsWith("plus ·"));
+  const [id, monthly, credits] = plus.querySelectorAll("input");
+  expect(credits.disabled).toBe(true);
+  fill(id, code);
+  fill(monthly, "22.95");
+  expect(credits.value).toBe("18.36");
+  vi.stubGlobal("confirm", () => true);
+  vi.stubGlobal("prompt", () => "rate:8");
+  const save = plus.querySelector("button");
+  save.click();
+  await vi.waitFor(() => expect(mutations).toHaveLength(1));
+  expect(mutations[0].rate).toEqual({ plan: "plus", price: code, amount: 2295, allowance: 18360000, aiBps: 8000 });
+
+  const starter = editors.find(el => el.parentElement.querySelector("legend")?.textContent.startsWith("starter ·"));
+  const [, starterPrice, starterAllowance] = starter.querySelectorAll("input");
+  fill(starterPrice, "0.99");
+  expect(starterAllowance.value).toBe("0.792");
 });
 
 it("checks threshold order, allows a cancelled reset and sends only the confirmed version", async () => {

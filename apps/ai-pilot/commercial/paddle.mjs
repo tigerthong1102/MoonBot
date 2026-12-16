@@ -2,8 +2,7 @@ import { observePayment, paymentReported, unpaidCheckouts } from "./unpaid-check
 import { adjustments } from "./adjustments.mjs";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { Fault, digest } from "../ledger.mjs";
-import { billingPrices, rememberPrices } from "./paddle-base.mjs";
-import { planFor } from "./catalog.mjs";
+import { billingPrices, mappedPrice, rememberPrices } from "./paddle-base.mjs";
 import { requireState as check } from "./periods.mjs";
 
 function id(value, prefix) {
@@ -109,13 +108,13 @@ export function billing(s, config, api = paddleApi(s.environment, config.apiKey)
       return action();
     });
   }
-  const pinned = (revision) =>
-    s.catalog
-      .read(revision)
-      .plans.map((p, i) => ({ ...p, price: p.price ?? catalog[i].price, product: catalog[i].product }));
+  const pinned = (revision) => s.catalog.read(revision).plans.map((p) => {
+    const row = catalog.find((item) => item.id === p.id);
+    return { ...p, price: mappedPrice(row, p), product: row.product };
+  });
   async function reprice(actor, expected, rate, authorize) {
     const base = catalog.find((p) => p.id === rate?.plan);
-    check(base && !catalog.some((p) => p.price === rate.price), "price_reused");
+    check(base && !catalog.some((p) => p.price === rate.price || p.commercialPrice === rate.price), "price_reused");
     const price = await api("/prices/" + id(rate.price, "pri"));
     check(price.id === rate.price, "price_review");
     validatePrice(price, rate, base.product);
@@ -124,7 +123,8 @@ export function billing(s, config, api = paddleApi(s.environment, config.apiKey)
   }
   const item = (p) => [{ price_id: p.price, quantity: 1 }];
   async function offer(name, revision) {
-    const p = pinned(revision).find((x) => x.id === planFor(name).id);
+    const p = pinned(revision).find((x) => x.id === name);
+    check(p, "unknown_plan");
     const price = await api("/prices/" + p.price);
     check(price.id === p.price);
     validatePrice(price, p, p.product);

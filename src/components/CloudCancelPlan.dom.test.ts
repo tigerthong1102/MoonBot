@@ -73,7 +73,6 @@ describe("the cancel sheet", () => {
     expect(text()).toContain("The Cloud stops then. Its files are kept 3 days, then deleted.");
     expect(text()).toContain("Thanks for your feedback.");
     expect(changed).not.toHaveBeenCalled();
-    // Changed your mind? Turn auto-renewal back on: renewal back on, the sheet closes and the plan is read again.
     expect(text()).toContain("Changed your mind?");
     await click(button("Turn auto-renewal back on", sheet()!));
     expect(actions.keep).toHaveBeenCalledOnce();

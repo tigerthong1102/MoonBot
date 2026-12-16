@@ -79,7 +79,6 @@ export function trialRunning(trial: CloudTrial | undefined): boolean {
 
 const shortDate = (value: number) => new Intl.DateTimeFormat(intlLocale(), { day: "numeric", month: "short" }).format(new Date(value));
 
-/** Prices come from the offer in USD. Locale changes the notation only. */
 function usdAmount(cents: number, showCents: boolean): string {
   const price = new Intl.NumberFormat(intlLocale(), { style: "currency", currency: "USD", minimumFractionDigits: showCents ? 2 : 0 });
   return isolateLtr(price.format(cents / 100));
@@ -266,7 +265,6 @@ export function dueToday(cents: number): string {
 export function cloudIntroView(offer: CloudOffer | null | undefined): { badge: string; points: string[]; price: string; moneyBack: string | null } | null {
   const days = offerTrialDays(offer);
   if (!offer || !days) return null;
-  // A lower-priced plan with a shorter trial cannot back up this offer.
   const cheapest = Math.min(...offer.plans.filter(plan => plan.trialDays === days).map(plan => plan.amount));
   return {
     badge: days === 1 ? t("cloudIntro.badge.one") : t("cloudIntro.badge.many", { days: amount(days) }),

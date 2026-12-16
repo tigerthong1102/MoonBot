@@ -442,7 +442,6 @@ describe("CloudWelcome", () => {
     });
 
     it("started fresh while nothing came over (moves not on yet), Bots and data shows as skipped, never done, until things do come over", async () => {
-      // Seen in the real app on Oct 22: with moves off, Continue on a new Cloud ticked Bots and data though nothing came.
       withSend(notice());
       fixture.state.bots = [fixture.state.bots[0]];
       render();

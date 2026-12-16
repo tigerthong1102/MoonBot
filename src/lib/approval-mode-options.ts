@@ -59,7 +59,6 @@ export function approvalModeOptionsFor(driverKind: string, trustedModesAvailable
         return {
           ...option,
           label: t("approvalMode.antigravity.label"),
-          // Keep the Full access chip here. Auto alone implies provider review.
           description: t("approvalMode.antigravity.desc"),
         };
       }

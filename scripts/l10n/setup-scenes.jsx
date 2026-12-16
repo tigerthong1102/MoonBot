@@ -1,4 +1,3 @@
-/** Mounted with the scoped preview store and local-only fixtures. Never submit a purchase. */
 import { useEffect } from "react";
 import { StoreContext } from "@/state/store";
 import { t } from "@/lib/i18n";

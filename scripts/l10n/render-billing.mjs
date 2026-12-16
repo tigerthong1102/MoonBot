@@ -1,4 +1,3 @@
-/** Measure Cloud purchase, account and retention components with the built CSS, no network and no account. */
 import { build } from "esbuild";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -15,18 +14,15 @@ const css = readFileSync(join(dist, cssPath), "utf8").replace(/url\(\/?assets\/(
   (_, font) => "url(data:font/woff2;base64," + readFileSync(join(dist, "assets", font)).toString("base64") + ")");
 const bundle = await build({
   entryPoints: ["scripts/l10n/billing-scenes.jsx"], bundle: true, platform: "browser", format: "iife", loader: { ".css": "empty", ".png": "dataurl" },
-  // Limit the offline bundle to mounted screens and their locale chunks.
   plugins: [{ name: "offline-scenes", setup(build) {
     build.onResolve({ filter: /.*/ }, args => args.kind === "dynamic-import" && !args.path.endsWith(".json")
       ? { path: args.path, external: true } : undefined);
   } }],
   alias: { "@": join(process.cwd(), "src") }, jsx: "automatic", write: false,
-  // No analytics configuration or optional decorative account avatars in the offline fixture.
   banner: { js: "var fixtureImages = () => ({});" },
   define: { "process.env.NODE_ENV": '"production"', "import.meta.env": "{}", "import.meta.glob": "fixtureImages" },
 });
 const views = process.env.SETUP_SCENES ? ["pending", "limits", "devices", "addCloud", "checklist", "intent", "signin", "files", "lent", "welcome", "usage", "usageCard", "paidUpgrade", "trialUpgrade"] : ["choose", "pay", "late", "cancel", "done", "resume", "reset", "code", "replace"];
-// The last two runs also exercise rem-based spacing with a larger root.
 const screens = [[320, 568, 16], [390, 780, 16], [568, 320, 16], [640, 780, 16], [1024, 800, 16], [320, 568, 20], [568, 320, 20]];
 const chrome = await launchChrome(executable);
 const failures = [];

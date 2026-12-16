@@ -92,7 +92,6 @@ export function CloudIntent() {
     const fit = () => {
       element.style.height = "auto";
       const lineHeight = Number.parseFloat(getComputedStyle(element).lineHeight) || 24;
-      // Never cut off the example. A typed draft scrolls after six lines.
       element.style.height = `${job ? Math.min(element.scrollHeight, 6 * lineHeight + 4) : element.scrollHeight}px`;
     };
     fit();

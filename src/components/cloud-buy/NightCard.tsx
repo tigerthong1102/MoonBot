@@ -72,8 +72,6 @@ const Scene = memo(function Scene({ moving }: { moving: boolean }) {
   </svg>;
 });
 
-/** `children` is the card's text, in a separate column from the artwork. A compact card shows the text alone.
- * `small` is the Cloud Pro popup's. */
 export function NightCard({ small = false, children }: { small?: boolean; children: ReactNode }) {
   const root = useRef<HTMLDivElement>(null);
   const moving = useLiveMotion(root);

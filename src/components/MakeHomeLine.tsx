@@ -19,7 +19,6 @@ export function useHomeOffers(): readonly string[] {
   return offers;
 }
 
-/** Keep the destination readable as a unit, including inside right-to-left warnings. */
 function withDestination(message: string, name: string) {
   const [before, open, close, after] = message.split(/(\p{Quotation_Mark}?)\{name\}(\p{Quotation_Mark}?)/u);
   return <>{before}<span className="inline-block max-w-full">{open}<bdi>{name}</bdi>{close}</span>{after}</>;

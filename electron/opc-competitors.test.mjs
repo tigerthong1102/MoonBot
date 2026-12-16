@@ -172,3 +172,33 @@ it("binds structured local choices to unique owner evidence even when the model 
   objective.goal+="\nVựa Mận ngừng giao Bến Tre, VN.";
   expect(marketView(state,23)).toEqual({});
 });
+
+it.each([
+  ["Quận 1","Sen","Sen giao ở Quận 10 trước 7 giờ","giao ở Quận 1"],
+  ["Bến Tre","Sen","Sen chỉ giao ở Bến Tre sau 9 giờ.","giao ở Bến Tre"],
+  ["Huế","Mai","TomorrowMai giao sỉ tại Huế","giao sỉ tại Huế"],
+  ["Leeds","Lotus","Lotus delivers in Leeds\nLotus no longer delivers in Leeds","delivers in Leeds"],
+  ["Bến Tre","Sen","Sen không giao ở Bến Tre","giao ở Bến Tre"],
+  ["York","York Bakery","York Bakery delivers to Leeds","York Bakery delivers to Leeds"],
+  ["District 1","Lotus","Lotus serves District 10","serves District 10"],
+])("rejects partial or conflicting evidence for %s and %s in %s",(area,name,row,quote)=>{
+  const question=row+"\n? Name | "+area+" | proof";
+  const output="? "+name+" | "+area+" | "+quote;
+  const state={profile:{name:"Warehouse"},marketArea:area,tasks:[]};
+  const task={ken:true,status:"accepted",question,output};
+  expect(marketView({...state,tasks:[task]},0)).toEqual({});
+  const objective={status:"accepted",goal:question,marketNames:[output],summary:{decision:output}};
+  expect(marketView({...state,objective},0)).toEqual({});
+});
+
+it("checks the whole area for bare names and retains the complete seller evidence in Japanese",()=>{
+  const marketArea="名古屋市";
+  const objective={status:"accepted",goal:"果物市は名古屋市へ配達。\n? 店 | 名古屋市 | 根拠",
+    marketNames:["果物市"],summary:{decision:"果物市は名古屋市へ配達。"}};
+  const state={profile:{name:"Warehouse"},marketArea,tasks:[],objective};
+  expect(marketView(state,0).competitorIdeas).toEqual([{name:"果物市",reason:"果物市は名古屋市へ配達。"}]);
+  objective.goal="果物市 · 名古屋市。\n? 店 | 名古屋市 | 根拠";
+  expect(marketView(state,0)).toEqual({});
+  objective.goal="果物市 delivers to District 10.\n? Name | District 1 | proof";
+  expect(marketView({...state,marketArea:"District 1"},0)).toEqual({});
+});

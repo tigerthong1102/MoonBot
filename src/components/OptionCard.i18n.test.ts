@@ -48,7 +48,7 @@ const render = (message: Message) => act(() => root.render(createElement(OptionC
 const buttons = () => [...host.querySelectorAll<HTMLButtonElement>("[data-ask-choice]")];
 
 const actions = [
-  ["enable", "Turn on", "Ligar"],
+  ["enable", "Turn on", "Ativar"],
   ["update", "Change", "Alterar"],
   ["remove", "Remove", "Remover"],
 ] as const;

@@ -9484,6 +9484,7 @@
   "personalInbox.blockedPeople": "차단한 사람",
   "personalInbox.cancelledInvite": "초대 요청 취소 완료.",
   "personalInbox.checkMail": "최신 이메일을 확인하세요. {email}로 보내진 이메일을 확인하세요. 스팸 폴더도 확인해보세요. 코드는 10분 동안 유효합니다. 15분마다 최대 3개의 코드를 요청할 수 있습니다.",
+  "personalInbox.codeHelp": "코드가 오지 않았나요? 스팸 메일함을 확인하세요. 코드를 다시 요청했다면 가장 최근 코드를 사용하세요.",
   "personalInbox.chooseRoom": "대화 선택",
   "personalInbox.closeRoom": "대화 닫기",
   "personalInbox.code": "인증 코드",

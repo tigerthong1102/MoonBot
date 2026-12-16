@@ -14499,6 +14499,7 @@
   "personalInbox.blockedPeople": "已阻止的人",
   "personalInbox.cancelledInvite": "已處理邀請撤回。",
   "personalInbox.checkMail": "請檢查最新發送到 {email} 的電子郵件，包括垃圾郵件文件夹。代碼在10分鐘後過期。您每15分鐘可以請求最多三次代碼。",
+  "personalInbox.codeHelp": "沒收到驗證碼？請檢查垃圾郵件匣。如果重新要求了驗證碼，請使用最新的驗證碼。",
   "personalInbox.chooseRoom": "選擇一個對話",
   "personalInbox.closeRoom": "關閉對話",
   "personalInbox.code": "驗證碼",

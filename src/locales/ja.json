@@ -14245,6 +14245,7 @@
   "personalInbox.blockedPeople": "ブロック中のユーザー",
   "personalInbox.cancelledInvite": "招待の取り消しが完了しました。",
   "personalInbox.checkMail": "{email} に送信された最新のメールを確認してください（迷惑メールフォルダも含めて）。コードの有効期限は10分です。15分ごとに最大3つまでコードをリクエストできます。",
+  "personalInbox.codeHelp": "コードが届かない場合は迷惑メールフォルダをご確認ください。再送を依頼した場合は最新のコードを入力してください。",
   "personalInbox.chooseRoom": "会話を選択",
   "personalInbox.closeRoom": "会話を閉じる",
   "personalInbox.code": "確認コード",

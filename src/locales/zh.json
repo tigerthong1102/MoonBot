@@ -13777,6 +13777,7 @@
   "personalInbox.blockedPeople": "已阻止的人",
   "personalInbox.cancelledInvite": "邀请已撤销。",
   "personalInbox.checkMail": "请检查最新发送至 {email} 的邮件，包括垃圾邮件文件夹。代码将在10分钟后过期。您每15分钟最多可以请求三次代码。",
+  "personalInbox.codeHelp": "没收到验证码？请检查垃圾邮件文件夹。如果重新申请了验证码，请使用最新的验证码。",
   "personalInbox.chooseRoom": "选择聊天记录",
   "personalInbox.closeRoom": "关闭聊天记录",
   "personalInbox.code": "验证码",

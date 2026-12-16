@@ -3276,6 +3276,7 @@
   "personalInbox.blockedPeople": "افراد مسدودشده",
   "personalInbox.cancelledInvite": "درخواست پس‌گرفتن دعوت پردازش شد.",
   "personalInbox.checkMail": "آخرین ایمیل ارسال‌شده به {email} و پوشه هرزنامه را بررسی کنید. کد پس از ۱۰ دقیقه منقضی می‌شود. هر ۱۵ دقیقه می‌توانید تا سه کد درخواست کنید.",
+  "personalInbox.codeHelp": "کد نرسیده است؟ پوشه هرزنامه را بررسی کنید. اگر دوباره کد خواستید، آخرین کد را وارد کنید.",
   "personalInbox.chooseRoom": "انتخاب گفت‌وگو",
   "personalInbox.closeRoom": "بستن گفت‌وگو",
   "personalInbox.code": "کد تأیید",

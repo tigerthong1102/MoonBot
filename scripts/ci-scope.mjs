@@ -737,9 +737,11 @@ export function completeJobs(names, jobs) {
     });
 }
 
+export const BOAT_PREFLIGHT = "preflight + Linux tests (Boat)";
+
 export function integrationPassed(jobs, full) {
   const expected = checkpointJobs(full);
-  const boat = "preflight + Linux tests (Boat)";
+  const boat = BOAT_PREFLIGHT;
   const preflight = jobs.find(job => job.name === boat);
   if (full || !preflight) return completeJobs(expected, jobs);
   if (!preflight.steps?.some(step => step.name === "Verify consolidated Linux integration" && step.conclusion === "success")) return false;

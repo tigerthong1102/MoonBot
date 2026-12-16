@@ -93,12 +93,19 @@ it("rejects stale PR bases, missing jobs, cancelled replacements and movement du
       }
       const id = Number(path.split("/")[3]);
       const jobs = (id === 1 ? ["preflight", "CI"] : ["scope", "Native compatibility"]).map(name => ({ ...common, name, run_id: id }));
+      if (id === 1 && fault?.startsWith("boat")) {
+        jobs[0].name = "preflight + Linux tests (Boat)";
+        if (fault === "boat-skipped") jobs[0].conclusion = "skipped";
+        if (fault === "boat-no-gate") jobs.pop();
+        if (fault === "boat-both") jobs.push({ ...jobs[0], name: "preflight" });
+      }
       if (fault === "skipped") jobs[1].conclusion = "skipped";
-      return { jobs, total_count: fault === "truncated" ? 3 : 2 };
+      return { jobs, total_count: fault === "truncated" ? 3 : jobs.length };
     });
   }
   await expect(check()).resolves.toMatchObject({ head: head.sha, base: base.sha });
-  for (const fault of ["diverged", "old", "cancel", "skipped", "truncated", "moved"]) await expect(check(fault)).rejects.toThrow();
+  await expect(check("boat")).resolves.toMatchObject({ head: head.sha, base: base.sha });
+  for (const fault of ["boat-skipped", "boat-no-gate", "boat-both", "diverged", "old", "cancel", "skipped", "truncated", "moved"]) await expect(check(fault)).rejects.toThrow();
 });
 
 it("requires the successful consolidated plan check, Windows shards and all remaining smokes on Boat", () => {

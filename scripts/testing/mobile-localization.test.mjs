@@ -80,7 +80,8 @@ it("ships complete sign-in, onboarding, permissions, paired-device, Cloud plan, 
     "devicesPage.addFlow.serverLede", "devicesPage.addFlow.cloudLede", "devicesPage.addFlow.backToChoose",
     "devicesPage.addFlow.backToList", "devicesPage.addFlow.seePlans", "devicesPage.addFlow.cloudLine",
     "devicesPage.addFlow.cloudLeaves", "rail.localRemoveFailed", "update.banner.finishInTerminal");
-  keys.push("settings.search", "chat.find.noResults", "settings.language.aria", "settings.simple.language.system", "settings.language.system");
+  keys.push("settings.search", "chat.find.noResults", ...Object.keys(english).filter(key =>
+    key.startsWith("settings.language.") || key.startsWith("settings.simple.language.")));
   const aliases = Object.values(sharedKeys);
   expect(aliases).toContain("native.accountChat.deviceLogin");
   for (const row of registry.filter(item => item.shipping)) {

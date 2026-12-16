@@ -1847,6 +1847,7 @@
   "rail.hide": "پنهان کردن کامپیوترهای شما",
   "rail.show": "نمایش کامپیوترهای شما",
   "rail.showSub": "یک آیکون برای هر جایی که ربات‌های شما زندگی می‌کنند، در سمت چپ برنامه.",
+  "settings.language.error": "ذخیرهٔ زبان انتخابی ممکن نشد.",
   "settings.plan.cloudReadyLine": "در Cloud وارد حساب هوش مصنوعی خود شوید یا همان‌جا کلید ⁦API⁩ اضافه کنید.",
   "settings.account.signInBody": "برای دسترسی به حساب StartupBot و ربات‌هایتان وارد شوید.",
   "settings.account.signInTitle": "ورود به {app}",

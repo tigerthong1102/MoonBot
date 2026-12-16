@@ -45,10 +45,10 @@ export function Select({ className, variant = "field", size = "md", native = fal
   const touch = useMediaQuery(TOUCH_SCREEN);
   const ghost = variant === "ghost";
   const look: Look = {
-    box: cn(VARIANTS[variant], ghost ? GHOST.select : SIZES[size].select),
+    box: cn(VARIANTS[variant], ghost ? GHOST.select : SIZES[size].select, search && "max-sm:min-h-11 pl-2 rtl:pl-[18px] rtl:pr-2"),
     width: settings ? "w-auto min-w-full max-w-[min(240px,var(--settings-select-width,240px))]" : "w-full",
     wrapper: cn("relative inline-flex min-w-0", settings ? "min-w-[160px] max-w-[240px] [width:var(--settings-select-width,auto)]" : className),
-    chevron: cn("pointer-events-none absolute top-1/2 -translate-y-1/2 text-ink-secondary peer-disabled:opacity-50", ghost ? GHOST.chevron : SIZES[size].chevron),
+    chevron: cn("pointer-events-none absolute top-1/2 -translate-y-1/2 text-ink-secondary peer-disabled:opacity-50", ghost ? GHOST.chevron : SIZES[size].chevron, search && "rtl:left-1 rtl:right-auto"),
     chevronSize: ghost ? 12 : 14,
     settings,
   };
@@ -305,7 +305,7 @@ function MenuSelect({ look, props, search }: { look: Look; search?: Search; prop
     return (
       <div key={index} id={optionId(index)} role="option" aria-selected={index === menu!.selected} aria-disabled={choice.disabled || undefined}
         data-value={choice.value} data-active={current ? "" : undefined}
-        className={cn(MENU_ROW, "h-auto min-h-[30px] cursor-default py-1", current && "bg-ink/[0.06]", choice.disabled && "opacity-50 hover:bg-transparent")}
+        className={cn(MENU_ROW, "h-auto min-h-[30px] cursor-default py-1", search && "max-sm:min-h-11 rtl:text-right", current && "bg-ink/[0.06]", choice.disabled && "opacity-50 hover:bg-transparent")}
         onMouseDown={search ? event => event.preventDefault() : undefined}
         onMouseMove={() => { if (!choice.disabled && !current) setActive(index); }}
         onClick={() => pick(index, "pointer")}>
@@ -364,21 +364,22 @@ function MenuSelect({ look, props, search }: { look: Look; search?: Search; prop
           aria-label={ariaLabel} aria-labelledby={ariaLabel ? undefined : labelledBy}
           aria-activedescendant={!search && active >= 0 ? optionId(active) : undefined} data-select-menu="" data-native-view-overlay=""
           style={placed ? undefined : HIDDEN}
-          className={cn("fixed z-[100] overflow-y-auto overscroll-contain outline-none", MENU_SHEET, placed && motion.className)}
+          className={cn("fixed z-[100] overscroll-contain outline-none", search ? "overflow-hidden" : "overflow-y-auto", MENU_SHEET, placed && motion.className)}
           onKeyDown={onListKey} onBlur={onListBlur} onPointerDown={stop} onMouseDown={stop} onClick={stop}>
           {search && original ? <>
-            <div className="sticky top-0 z-10 bg-menu px-2 py-1">
+            <div className="shrink-0 bg-menu px-2 py-1">
               <input type="text" role="combobox" aria-autocomplete="list" aria-expanded aria-controls={listId}
-                aria-label={search.label} placeholder={search.label} dir="auto"
+                aria-label={search.label} placeholder={search.label} dir={query ? "auto" : menu.rtl ? "rtl" : "ltr"}
                 aria-activedescendant={active >= 0 ? optionId(active) : undefined}
-                className="w-full rounded-md bg-control px-2 py-1.5 text-sm text-ink focus-visible:ring-1 focus-visible:ring-focus"
+                className="w-full rounded-md bg-control px-2 py-1.5 text-sm text-ink placeholder:text-ink/80 max-sm:min-h-11 focus-visible:ring-1 focus-visible:ring-focus"
                 value={query} onChange={event => {
                   setQuery(event.target.value);
                   setActive(nextEnabled(filter(original, event.target.value).choices, -1, 1));
-                  if (listRef.current) listRef.current.scrollTop = 0;
+                  const options = listRef.current?.querySelector("[role=listbox]");
+                  if (options) options.scrollTop = 0;
                 }} />
             </div>
-            <div id={listId} role="listbox" aria-label={ariaLabel} className="flex flex-col gap-1 [&_[role=option]]:scroll-mt-12">
+            <div id={listId} role="listbox" aria-label={ariaLabel} className="flex min-h-0 flex-col gap-1 overflow-y-auto overscroll-contain">
               {sections()}
             </div>
             {!menu.choices.length && <div role="status" className={MENU_LABEL}>{search.empty}</div>}

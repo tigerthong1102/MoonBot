@@ -331,7 +331,9 @@ export function inference(s, config, api = openRouter()) {
       const [detail, assignmentState] = await Promise.all([metadata(k), readAssignment(k)]);
       confirmKey(g, cap, detail, assignmentState);
       s.enabled("provision", g.owner);
-      s.requireAllowance(g.owner, g.id, 1, cap);
+      // Personal ceilings can change mid-provision. Recheck the grant here,
+      // then enforce its current ceiling atomically at each reservation.
+      check(s.active(g.owner).id === g.id, "no_active_period");
       check(s.run("UPDATE ai_keys SET state='ready' WHERE grantId=? AND state='assigning'", g.id).changes);
     } catch (error) {
       await disable(g.id);

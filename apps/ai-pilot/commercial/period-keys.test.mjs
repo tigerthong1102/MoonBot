@@ -208,3 +208,25 @@ test("a provider limit mismatch is disabled before an automatic grant is marked 
   await ai.activate();
   assert.equal(keys.length, 1);
 });
+
+test("a budget reduced during activation can be raised without replacing the verified key", async (t) => {
+  const { s, config, api, keys, calls, draft } = setup(t);
+  s.run("UPDATE ai_contracts SET state='paused' WHERE owner!='a'");
+  const grant = s.active("a").id;
+  const setCeiling = (amount) => s.run("UPDATE ai_periods SET ceiling=? WHERE grantId=?", amount, grant);
+  const ai = inference(s, config, async (path, ...args) => {
+    const reply = await api(path, ...args);
+    if (path === "keys") setCeiling(0);
+    return reply;
+  });
+  await ai.activate();
+  assert.equal(keys.length, 1);
+  assert.equal(keys[0].disabled, false);
+  await assert.rejects(draft("a"), /allowance_exhausted/);
+  assert.equal(calls.length, 0);
+  setCeiling(null);
+  await draft("a");
+  assert.equal(keys.length, 1);
+  assert.equal(calls.length, 1);
+  assert.equal(s.active("a").spent, 4);
+});

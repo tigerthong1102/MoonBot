@@ -202,7 +202,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "为本次会话授权 OpenRouter。StartupBot 会将加密密钥保存在网关上。"
+            "value": "为本次会话授权 OpenRouter。StartupBot 会将密钥加密后保存在网关上。"
           }
         },
         "zh-Hant": {

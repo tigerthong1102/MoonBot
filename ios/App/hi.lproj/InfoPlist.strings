@@ -2,4 +2,4 @@
 "NSCameraUsageDescription" = "StartupBot कैमरे का इस्तेमाल केवल कंप्यूटर पर दिख रहे पेयरिंग QR कोड को स्कैन करने के लिए करता है।";
 "NSMicrophoneUsageDescription" = "बॉट के लिए संदेश बोलते समय StartupBot माइक्रोफ़ोन का इस्तेमाल करता है।";
 "NSSpeechRecognitionUsageDescription" = "StartupBot में आप बोलकर बॉट के लिए संदेश लिख सकते हैं। सुविधा उपलब्ध होने पर आवाज़ को इसी डिवाइस पर टेक्स्ट में बदला जाता है। वरना इस काम के लिए आपका ऑडियो Apple को भेजा जा सकता है।";
-"NSFaceIDUsageDescription" = "इस फ़ोन पर AI Twin की निजी चैट अनलॉक करें।";
+"NSFaceIDUsageDescription" = "इस फ़ोन पर AI Twin की निजी चैट का लॉक खोलें।";

@@ -230,3 +230,40 @@ describe("provider policies and delayed delivery", () => {
     expect(provider.submit).not.toHaveBeenCalled();
   });
 });
+
+describe("OpenAI completion windows", () => {
+  const model = "gpt-6.3-astra";
+  const approved = { model, storedBackground:true };
+  it("chooses the largest eligible discount after review and respects separate retention consent",async t => {
+    const {client,provider} = setup(t);
+    for (const [hours,windowHours,discount] of [[26,24,50],[25,8,40],[10,8,40],[9,2,30],[4,2,30]]) {
+      expect(await client(approved)("assess_batch",{...task,model,deadline:iso(hours)}))
+        .toMatchObject({state:"eligible",windowHours,standardTokenDiscountPercent:discount});
+    }
+    const one = {...request,model,inputs:["one"],deadline:iso(12)};
+    for(const config of [{model},{...approved,provider:"anthropic"},{...approved,model:"unlisted"}])
+      expect(await client(config)("submit_batch",{...one,model:config.model})).toMatchObject({reason:"insufficient_time"});
+    for(const patch of [{usefulUntil:iso(3)},{urgent:true},{preference:"now"},{inputs:["one","two"]}])
+      expect(await client(approved)("submit_batch",{...one,...patch})).toMatchObject({state:"not_submitted"});
+    expect(provider.submit).not.toHaveBeenCalled();
+  });
+  it("persists the authorized route, never splits two inputs and retrieves the original response once requested",async t => {
+    const send = vi.fn().mockResolvedValueOnce(Response.json({id:"resp_1",status:"queued"}))
+      .mockResolvedValueOnce(Response.json({id:"resp_1",status:"in_progress"}))
+      .mockResolvedValueOnce(Response.json({id:"resp_1",status:"completed",model,output:[
+        {role:"assistant",type:"message",content:[{type:"output_text",text:"ok"}]}]}));
+    const {client}=setup(t,batchProvider({...policy,...approved},send));
+    const one = {...request,model,inputs:["one"],deadline:iso(10)};
+    const receipt=await client(approved)("submit_batch",one);
+    expect(receipt).toMatchObject({route:"background",windowHours:8,checkAt:new Date(now+8*hour).toISOString()});
+    expect(receipt.note).toMatch(/Background.*stored.*8 h.*40%/);
+    expect(await client(approved)("submit_batch",one)).toEqual(receipt);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send.mock.calls[0][0]).toBe("https://api.openai.com/v1/responses");
+    expect(JSON.parse(send.mock.calls[0][1].body)).toMatchObject({model,input:"one",background:true,store:true,
+      service_tier:"default",background_options:{completion_window:"8h"}});
+    expect(await client({model,mode:"off"})("check_batch",{job:task.job})).toEqual(receipt);
+    expect(await client(approved)("check_batch",{job:task.job})).toMatchObject({state:"completed",results:[{text:"ok"}]});
+    expect(send.mock.calls[2][0]).toBe("https://api.openai.com/v1/responses/resp_1");
+  });
+});

@@ -23,7 +23,8 @@ function connect(args) {
     throw Error("Use a private batch journal");
   const key = process.env.KEN_BATCH_API_KEY?.trim();
   const approvedJob = mode === "manual" ? process.env.KEN_BATCH_APPROVED_JOB : undefined;
-  const config = { workspace, bot, provider, model, mode, expires, dailyLimit, maxOutput, reviewHours, key, approvedJob };
+  const storedBackground = process.env.KEN_BATCH_OPENAI_BACKGROUND === "allow-stored";
+  const config = { storedBackground, workspace, bot, provider, model, mode, expires, dailyLimit, maxOutput, reviewHours, key, approvedJob };
   const db = new DatabaseSync(file, { timeout: 2000 });
   return { db, run: batchService(db, config, provider === "deepseek" ? null : batchProvider(config)) };
 }

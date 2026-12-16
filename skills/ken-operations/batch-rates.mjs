@@ -25,3 +25,18 @@ export function deepSeekWindow(model, now, cutoff, reviewHours) {
   return { state: peak ? "schedule_off_peak" : "off_peak_now", at: at.toISOString(), submitted:false,
     note:"Direct DeepSeek off-peak rates can save 50% against peak pricing. Verify rates and Chinese holidays. No Batch or booking made. Use the existing approved bot." };
 }
+
+const background = ["gpt-6.3-astra", "gpt-6.2-astra", "gpt-6.2-sol", "gpt-6.1-terra", "gpt-6-luna"];
+
+export function backgroundApproved(config) {
+  return config.provider === "openai" && config.storedBackground === true && background.includes(config.model);
+}
+
+export function deliveryOption(config, hours) {
+  const discount = batchDiscount(config);
+  if (!discount) return;
+  if (hours >= 24) return { route: "batch", windowHours: 24, standardTokenDiscountPercent: discount, maxInputs: 8 };
+  if (!backgroundApproved(config)) return;
+  if (hours >= 8) return { route: "background", windowHours: 8, standardTokenDiscountPercent: 40, maxInputs: 1 };
+  if (hours >= 2) return { route: "background", windowHours: 2, standardTokenDiscountPercent: 30, maxInputs: 1 };
+}

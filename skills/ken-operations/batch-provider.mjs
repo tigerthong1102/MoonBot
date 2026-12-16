@@ -1,3 +1,4 @@
+import { backgroundApproved } from "./batch-rates.mjs";
 import { geminiBatch, grokBatch } from "./batch-inline.mjs";
 const openai = "https://api.openai.com/v1";
 const anthropic = "https://api.anthropic.com/v1/messages/batches";
@@ -41,7 +42,8 @@ function output(provider, row) {
   return { state: "completed", model: message.model, text, usage };
 }
 
-export function batchProvider({ provider, model, key, maxOutput }, send = fetch) {
+export function batchProvider(config, send = fetch) {
+  const { provider, model, key, maxOutput } = config;
   const open = provider === "openai";
   const files = open ? openai : provider === "qwen-sg" ? "https://dashscope-intl.aliyuncs.com/compatible-mode/v1"
     : provider === "qwen-cn" ? "https://dashscope.aliyuncs.com/compatible-mode/v1" : null;
@@ -64,7 +66,16 @@ export function batchProvider({ provider, model, key, maxOutput }, send = fetch)
     return lines ? result.trim().split(/\r?\n/).map(line => JSON.parse(line)) : JSON.parse(result);
   }
 
-  async function submit(items) {
+  async function submit(items, windowHours = 24) {
+    if (windowHours !== 24) {
+      requireValue(backgroundApproved(config) && items.length === 1 && [2, 8].includes(windowHours));
+      const response = await request(openai + "/responses", {
+        model, input: items[0].text, max_output_tokens: maxOutput, background: true, store: true,
+        service_tier: "default", background_options: { completion_window: windowHours + "h" },
+      });
+      requireValue(validId(response.id));
+      return response.id;
+    }
     let batch;
     if (remote) return remote.submit(items);
     if (files) {
@@ -119,9 +130,19 @@ export function batchProvider({ provider, model, key, maxOutput }, send = fetch)
     });
   }
 
-  async function read(id, expected) {
+  async function read(id, expected, windowHours = 24) {
     requireValue(validId(id));
-    const rows = remote ? await remote.read(id) : await fileOrClaude(id);
+    let rows;
+    if (windowHours === 24) {
+      rows = remote ? await remote.read(id) : await fileOrClaude(id);
+    } else {
+      requireValue(open && expected.length === 1 && [2, 8].includes(windowHours));
+      const body = await request(openai + "/responses/" + id);
+      requireValue(body.id === id);
+      if (["queued", "in_progress"].includes(body.status)) return { state: "pending" };
+      if (["failed", "cancelled", "incomplete"].includes(body.status)) return { state: body.status };
+      rows = [{ id: expected[0], ...output(provider, { response: { status_code: 200, body } }) }];
+    }
     if (!Array.isArray(rows)) return rows;
     const found = new Map();
     for (const row of rows) {

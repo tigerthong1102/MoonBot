@@ -1,4 +1,4 @@
-import { checkOutreach, day, firstMessageLink, spamReport } from "./inbox-safety";
+import { checkOutreach, day, firstMessageLink, requestBanner, spamReport } from "./inbox-safety";
 import { contact, introduction, openContact, requireAccounts } from "./inbox-contact";
 import { groupAuthorUsername } from "./inbox-twin-username";
 import { grantedNoticeAtPost } from "./inbox-generated-scope";
@@ -273,7 +273,8 @@ export async function inboxRoutes(req: Request, env: InboxEnv, user: string, ctx
     if (req.method === "GET") {
       const rooms = await db
         .prepare(
-          `SELECT r.id,r.kind,r.title,m.state,m.after_seq AS afterSeq,CASE WHEN m.state='active' THEN r.revision ELSE 0 END AS revision,m.admin,m.muted,r.announcements,r.owner=? AS isOwner,
+          `SELECT r.id,r.kind,r.title,m.state,m.after_seq AS afterSeq,CASE WHEN m.state='active' THEN r.revision ELSE 0 END AS revision,m.admin,m.muted,r.announcements,r.owner=?1 AS isOwner,
+        ${requestBanner} AS requestBanner,
         ${env.INBOX_GENERATED_ANSWER === "1" ? "(SELECT stamp FROM inbox_group_twins seat WHERE seat.room=r.id AND seat.owner=m.person AND m.state='active') AS routineSeat," : ""}
         last.seq AS lastSeq,substr(last.body,1,100) AS snippet,last.created AS lastAt,
         CASE WHEN r.contact_peer IS NOT NULL THEN '@'||h.handle ELSE u.email END AS inviter,
@@ -285,10 +286,10 @@ export async function inboxRoutes(req: Request, env: InboxEnv, user: string, ctx
         LEFT JOIN inbox_posts last ON last.seq=(SELECT p.seq FROM inbox_posts p
           WHERE m.state='active' AND p.room=r.id AND p.seq>m.after_seq AND p.created>=?2
           ORDER BY p.seq DESC LIMIT 1)
-        WHERE m.person=? AND (m.state='active' OR r.contact_peer IS NULL OR r.intro_nonce IS NOT NULL OR r.contact_requested=1)
+        WHERE m.person=?1 AND (m.state='active' OR r.contact_peer IS NULL OR r.intro_nonce IS NOT NULL OR r.contact_requested=1)
         ORDER BY coalesce(last.created,r.created) DESC,r.id`,
         )
-        .bind(user, Date.now() - inboxRetention, user)
+        .bind(user, Date.now() - inboxRetention, Date.now())
         .all<Row>();
       const open = url.searchParams.get("open");
       if (!open) return json({ rooms: rooms.results });
@@ -356,7 +357,7 @@ export async function inboxRoutes(req: Request, env: InboxEnv, user: string, ctx
     }
     return json({ id });
   }
-  const match = /^\/api\/rooms\/([0-9a-f-]{36})(?:\/(invite|accept|leave|close|remove|block|report|posts|moderate))?$/.exec(
+  const match = /^\/api\/rooms\/([0-9a-f-]{36})(?:\/(invite|accept|leave|close|remove|block|report|hide-banner|posts|moderate))?$/.exec(
     url.pathname,
   );
   if (!match) throw new HTTPError(404, "unavailable");
@@ -397,6 +398,11 @@ export async function inboxRoutes(req: Request, env: InboxEnv, user: string, ctx
     await inviteToGroup(env, ctx, user, room, [input.email], email => input.instant && trusted(email), input.guest);
     return json({ ok: true });
   }
+  if (action === "hide-banner")
+    return changed(await db.prepare(`INSERT INTO inbox_hidden_request_banners(room,person)
+      SELECT m.room,m.person FROM inbox_members m JOIN inbox_rooms r ON r.id=m.room
+      WHERE m.room=? AND m.person=? AND m.state='pending' AND r.kind='direct' AND r.owner!=m.person
+      ON CONFLICT(room,person) DO UPDATE SET person=excluded.person`).bind(room,user).run());
   if (action === "accept")
     return changed(
       await db
@@ -470,9 +476,12 @@ export async function inboxRoutes(req: Request, env: InboxEnv, user: string, ctx
       )
       .bind(room, user, input.nonce, input.kind, input.body, now, ...(generated ? [input.generatedNotice ?? null,new URL(req.url).origin] : []))
       .run();
-    if (!result.meta.changes && !noLink && await db.prepare(
+    if (!result.meta.changes && await db.prepare(
       "SELECT 1 FROM inbox_rooms WHERE id=? AND owner=? AND contact_peer IS NOT NULL AND intro_nonce IS NULL",
-    ).bind(room,user).first()) throw new HTTPError(400,"intro_restricted");
+    ).bind(room,user).first()) {
+      await checkOutreach(db,user);
+      if (!noLink) throw new HTTPError(400,"intro_restricted");
+    }
     return changed(result);
   }
   throw new HTTPError(404, "unavailable");

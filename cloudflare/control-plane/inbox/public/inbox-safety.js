@@ -46,3 +46,41 @@ panel.addEventListener("close", () => {
   download.removeAttribute("download");
   download.textContent = "";
 });
+
+export function renderRequest(actions, room, {node, button, icon, act, report, hide}) {
+  const direct = room.kind === "direct";
+  const preview = room.firstText ? node("blockquote", room.firstText)
+    : node("p", t("personalInbox.inviteFrom", { email: room.inviter }));
+  const accept = act(direct ? t("personalInbox.acceptChat") : t("personalInbox.join"), "accept", t("personalInbox.joined"));
+  const decline = act(t("personalInbox.decline"), "leave", t("personalInbox.declined"));
+  const block = act(t("personalInbox.blockInviter"), "block", t("personalInbox.inviterBlocked"));
+  actions.replaceChildren(preview, accept, decline);
+  if (!direct) return actions.append(block);
+
+  const menu = document.createElement("details");
+  const more = document.createElement("summary");
+  more.setAttribute("aria-label", t("personalInbox.messageOptions"));
+  more.append(icon("more"));
+  menu.className = "request-options";
+  menu.append(more, block);
+  actions.append(menu);
+  if (room.requestBanner === "hidden") return menu.append(report());
+
+  const bar = document.createElement("div");
+  bar.className = "request-bar";
+  const submit = report();
+  submit.className = "request-report";
+  bar.append(submit);
+  if (room.requestBanner === "warning") {
+    const warning = node("strong", t("personalInbox.possibleSpam"));
+    warning.setAttribute("role", "status");
+    bar.prepend(warning);
+  } else {
+    const close = button("", hide);
+    close.className = "request-dismiss";
+    close.setAttribute("aria-label", t("personalInbox.hideReportBar"));
+    close.append(icon("close"));
+    bar.append(close);
+  }
+  actions.prepend(bar);
+}

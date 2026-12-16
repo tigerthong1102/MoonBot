@@ -1,3 +1,4 @@
+import { outreachPaused } from "./inbox-safety";
 import { z } from "zod";
 import { HTTPError, json } from "./http";
 
@@ -47,8 +48,7 @@ export async function openContact(db: D1Database, actor: string, input: z.infer<
 // A first contact may send one short text until the recipient accepts. All other content still requires active membership.
 export const introduction = `SELECT 1 FROM inbox_rooms r JOIN inbox_members m ON m.room=r.id AND m.person=r.contact_peer
   WHERE r.id=?1 AND r.owner=?2 AND m.state='pending' AND ?4='text' AND length(?5)<=500
-  AND (r.intro_nonce=?3 OR (r.intro_nonce IS NULL AND NOT EXISTS (
-    SELECT 1 FROM inbox_spam_reports WHERE sender=?2 AND unsolicited=1 AND created>=?6-86400000 LIMIT 1 OFFSET 2)))`;
+  AND (r.intro_nonce=?3 OR (r.intro_nonce IS NULL AND NOT ${outreachPaused("?2","?6")}))`;
 
 export const contactTitle = `SELECT CASE WHEN r.contact_peer IS NULL THEN u.email ELSE '@'||h.handle END
   FROM inbox_members peer JOIN "user" u ON u.id=peer.person LEFT JOIN inbox_twin_handles h ON h.owner=u.id

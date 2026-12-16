@@ -1,5 +1,5 @@
 import { inboxAuthorLabel } from "./inbox-identities.js";
-import { confirmReport, dismissSafety, requestDownload } from "./inbox-safety.js";
+import { renderRequest, confirmReport, dismissSafety, requestDownload } from "./inbox-safety.js";
 import { generatedComposerNotice, invokesGroupTwin, prepareInboxPost } from "./twin-generated-notice.js";
 import { installExactReview } from "./twin-exact.js";
 import { installTwinPairing } from "./twin-pairing.js";
@@ -96,6 +96,7 @@ function fail(error) {
     skill_file_text: t("personalInbox.skillEncoding"),
     skill_file_length: t("personalInbox.skillLength"),
     request_too_large: me ? t("personalInbox.maxSize", { size: fileSize(me.maxFileBytes) }) : t("personalInbox.tooLarge"),
+    outreach_paused: t("personalInbox.outreachPaused"),
     rate_limited: t("personalInbox.rateLimit"),
     twin_handle_unavailable: t("personalInbox.groupTwinHandleUnavailable"),
     room_limit_or_conflict:
@@ -481,16 +482,16 @@ async function refreshRoom(poll) {
   });
   if (r.state === "pending") {
     el("conversation").hidden = true;
-    const invitation = JSON.stringify([r.id, r.inviter, language, !!r.firstText]);
+    const invitation = JSON.stringify([r.id, r.inviter, language, r.requestBanner, !!r.firstText]);
     if (actions.dataset.view === invitation) return;
     actions.dataset.view = invitation;
-    actions.replaceChildren(
-      r.firstText ? node("blockquote", r.firstText) : node("p", t("personalInbox.inviteFrom", { email: r.inviter })),
-      act(t("personalInbox.join"), "accept", t("personalInbox.joined")),
-      act(t("personalInbox.decline"), "leave", t("personalInbox.declined")),
-      act(t("personalInbox.blockInviter"), "block", t("personalInbox.inviterBlocked")),
-      ...(r.kind === "direct" ? [report()] : []),
-    );
+    renderRequest(actions, r, {node, button, icon, act, report, hide: async () => {
+      const owner = me;
+      await api("rooms/" + r.id + "/hide-banner", {});
+      if (me !== owner || current !== r.id) return;
+      await refresh();
+      if (me === owner && current === r.id) actions.querySelector("summary")?.focus();
+    }});
     return;
   }
   let detail;

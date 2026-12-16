@@ -2,12 +2,26 @@ import { HTTPError } from "./http";
 
 export const day = 86_400_000;
 
-// Only reports by distinct recipients of pending direct requests can pause new outreach.
+// The primary key counts each recipient once. Bound both lookups by the threshold.
+function reported(sender: string, now: string, daily: number, weekly: number) {
+  const threshold = (days: number, count: number) => `EXISTS (
+    SELECT 1 FROM inbox_spam_reports WHERE sender=${sender} AND unsolicited=1
+      AND created>=(${now})-${days * day} LIMIT 1 OFFSET ${count - 1})`;
+  return `(${threshold(1,daily)} OR ${threshold(7,weekly)})`;
+}
+
+export const outreachPaused = (sender: string, now: string) => reported(sender,now,3,6);
+
+// Visible only on pending incoming direct requests. A new warning outranks a previous dismissal.
+export const requestBanner = `CASE WHEN m.state='pending' AND r.kind='direct' AND m.person!=r.owner THEN
+  CASE WHEN ${reported("r.owner","?3",2,6)} THEN 'warning'
+    WHEN EXISTS (SELECT 1 FROM inbox_hidden_request_banners b WHERE b.room=m.room AND b.person=m.person)
+      THEN 'hidden' ELSE 'normal' END END`;
+
 export async function checkOutreach(db: D1Database, sender: string) {
-  const paused = await db.prepare(`SELECT 1 FROM inbox_spam_reports
-    WHERE sender=? AND unsolicited=1 AND created>=? LIMIT 1 OFFSET 2`)
-    .bind(sender, Date.now() - day).first();
-  if (paused) throw new HTTPError(429, "rate_limited");
+  const paused = await db.prepare(`SELECT 1 WHERE ${outreachPaused("?1","?2")}`)
+    .bind(sender,Date.now()).first();
+  if (paused) throw new HTTPError(429, "outreach_paused");
 }
 
 export function spamReport(db: D1Database, user: string, room: string) {

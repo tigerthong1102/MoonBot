@@ -191,3 +191,14 @@ label.contact-mail { display: flex; align-items: center; gap: 8px; min-height: 4
 #safety-download { max-width: 100%; white-space: normal; text-decoration: none; }
 #safety-confirm :is(a, button), #actions button { min-height: 44px; }
 .bubble button.file-card { margin: 0; padding: 0; background: transparent; border: none; text-align: start; }
+.request-bar { display: flex; align-items: center; margin: -16px -20px 14px; border-bottom: 1px solid var(--color-hairline); }
+#actions .request-bar button { background: transparent; border: 0; margin: 0; padding: 8px 12px; }
+#actions .request-bar button:hover { background: var(--color-raised); }
+#actions .request-bar button:focus-visible { outline-offset: -3px; }
+.request-report { flex: 1; font-weight: 500; color: color-mix(in srgb, var(--color-danger) 75%, var(--color-ink)); overflow-wrap: anywhere; }
+.request-dismiss, .request-options summary { display: grid; place-items: center; width: 44px; height: 44px; color: var(--color-ink-secondary); }
+.request-bar:has(strong) { flex-direction: column; padding-top: 9px; background: color-mix(in srgb, var(--color-danger) 8%, var(--color-panel)); }
+.request-bar strong { font-size: 13px; }
+.request-options { display: inline-block; vertical-align: middle; }
+.request-options[open] { display: block; }
+.request-options summary { border-radius: 50%; list-style: none; }

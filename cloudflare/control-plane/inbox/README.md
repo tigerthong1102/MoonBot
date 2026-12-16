@@ -6,17 +6,17 @@ The open inbox uses session-authenticated WebSocket change notifications. The ap
 
 ## Request safety
 
-Apply Inbox migrations 0029 and 0030 in order before serving the corresponding Worker and assets. Retain the compatible Worker and data when rolling back client assets. Restoring the older Worker also removes protection for new attachments and reports.
+Apply Inbox migrations 0029, 0030 and 0031 in order before serving the corresponding Worker and assets. Retain the compatible Worker and data when rolling back client assets. Restoring the older Worker also removes protection for new attachments and reports.
 
-**Report spam and block** sends no message or file data. Only the account IDs, time and pending status are recorded. The daily retention task removes reports older than 30 days. Three distinct reports from recipients of pending private requests in the past 24 hours pause new outreach while the threshold holds. Reporting an existing conversation blocks that person without contributing to this threshold. Existing accepted conversations remain usable with other people. The restriction applies only to new human contacts and invitations in Messages. It does not suspend sign-in, AI subscriptions, provider access, device pairing, routines or local workspaces. Existing privacy rules for this pair still apply to automated replies inside shared chats. Review aggregate volume and false reports before changing the thresholds.
+**Report spam and block** sends no message or file data. Only the account IDs, time and pending status are recorded. The daily retention task removes reports older than 30 days. On a pending private request the recipient can dismiss the report bar across devices. This only hides the shortcut. Reporting and blocking stay available under More. Two separate recipients reporting pending requests in a rolling 24 hours surface a warning on pending requests even if previously dismissed. Three such reports in 24 hours or six in seven days pause new outreach and keep the warning visible while either limit holds. Limits expire automatically as reports age. Each reporting account counts once per sender. A warning is a precaution, not a verdict. The client receives only its own display state. Reporting an existing conversation blocks that person without contributing to this threshold. Existing accepted conversations remain usable with other people. The restriction applies only to new human contacts and invitations in Messages. It does not suspend sign-in, AI subscriptions, provider access, device pairing, routines or local workspaces. Existing privacy rules for this pair still apply to automated replies inside shared chats. Review aggregate volume and false reports before changing the thresholds.
 
 New private contacts and room creation with invitations share limits of four attempts per minute and twelve per day per sender. Existing per-account limits still apply. Group invitations have a separate daily budget. Administrators can review the number of recent pauses without exporting identities or content.
 
 ```sql
 SELECT count(*) AS paused_senders FROM (
   SELECT sender FROM inbox_spam_reports
-  WHERE unsolicited = 1 AND created >= (unixepoch() - 86400) * 1000
-  GROUP BY sender HAVING count(*) >= 3
+  WHERE unsolicited = 1 AND created >= (unixepoch() - 604800) * 1000
+  GROUP BY sender HAVING count(*) >= 6 OR sum(created >= (unixepoch() - 86400) * 1000) >= 3
 );
 ```
 

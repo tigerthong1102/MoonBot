@@ -2758,3 +2758,63 @@ it("leaves the two accounts signed in after a chat report and keeps unrelated ro
   expect((await login(a.email)).id).toBe(a.id);
   expect((await login(b.email)).id).toBe(b.id);
 });
+
+it("syncs dismissals only for the recipient and resurfaces new risk until independent reports age out", async () => {
+  const sender = await login("a@example.test");
+  const recipient = await login("b@example.test");
+  const other = await login("c@example.test");
+  const id = uuid(), path = "rooms/" + id;
+  const text = () => ({ kind: "text", nonce: uuid(), body: "Hello" });
+  expect((await call("rooms",sender.cookie,{id,kind:"contact",target:recipient.email})).ok).toBe(true);
+  expect((await call(path+"/posts",sender.cookie,text())).ok).toBe(true);
+  const request = async (session = recipient.cookie) => {
+    const result = await (await call("rooms?open="+id,session)).json<{rooms: {id:string;requestBanner:string|null}[]}>();
+    return result.rooms.find(room => room.id === id);
+  };
+  expect(await request()).toMatchObject({requestBanner:"normal",state:"pending",firstText:"Hello"});
+  expect(await request(sender.cookie)).toMatchObject({requestBanner:null});
+  for (const account of [sender,other]) expect((await call(path+"/hide-banner",account.cookie,{})).status).toBe(404);
+  expect((await call(path+"/hide-banner",recipient.cookie,{})).ok).toBe(true);
+  const second = await login(recipient.email);
+  expect(await request(second.cookie)).toMatchObject({requestBanner:"hidden",state:"pending",firstText:"Hello"});
+  expect(await env.INBOX_DB.prepare("SELECT COUNT(*) FROM inbox_spam_reports").first("COUNT(*)")).toBe(0);
+  expect(await (await call("blocks",recipient.cookie)).json()).toEqual({people:[]});
+  for (const reporter of [other,await login("member@example.test")]) {
+    const room = uuid();
+    expect((await call("rooms",sender.cookie,{id:room,kind:"contact",target:reporter.email})).ok).toBe(true);
+    expect((await call("rooms/"+room+"/posts",sender.cookie,text())).ok).toBe(true);
+    expect((await call("rooms/"+room+"/report",reporter.cookie,{})).ok).toBe(true);
+    expect((await request())?.requestBanner).toBe(reporter === other ? "hidden" : "warning");
+  }
+  expect((await request(second.cookie))?.requestBanner).toBe("warning");
+  expect((await request(sender.cookie))?.requestBanner).toBeNull();
+  expect((await call(path+"/hide-banner",second.cookie,{})).ok).toBe(true);
+  expect((await request())?.requestBanner).toBe("warning");
+  await env.INBOX_DB.prepare("UPDATE inbox_spam_reports SET created=created-86400001").run();
+  expect((await request())?.requestBanner).toBe("hidden");
+  expect((await call(path+"/accept",recipient.cookie,{})).ok).toBe(true);
+  expect((await request(second.cookie))?.requestBanner).toBeNull();
+  expect((await call(path+"/hide-banner",second.cookie,{})).status).toBe(404);
+});
+
+it("counts repeat outreach across a week, protects unsent introductions and restores them automatically", async () => {
+  const sender = await login("a@example.test");
+  const recipient = await login("b@example.test");
+  const id = uuid(), path = "rooms/"+id+"/posts";
+  const intro = {kind:"text",nonce:uuid(),body:"Hello"};
+  expect((await call("rooms",sender.cookie,{id,kind:"contact",target:recipient.email})).ok).toBe(true);
+  const day = 86_400_000;
+  for (const [i,name] of ["c","creator","member","owner","peer","third"].entries()) {
+    const reporter = uuid();
+    await env.INBOX_DB.prepare('INSERT INTO "user"(id,name,email,emailVerified,createdAt,updatedAt) VALUES(?,?,?,1,0,0)')
+      .bind(reporter,name,name+"@example.test").run();
+    await env.INBOX_DB.prepare("INSERT INTO inbox_spam_reports VALUES(?,?,?,1)")
+      .bind(reporter,sender.id,Date.now()-(i+1)*day).run();
+  }
+  const paused = await call(path,sender.cookie,intro);
+  expect(paused.status).toBe(429);
+  expect(await paused.json()).toMatchObject({error:"outreach_paused"});
+  expect(await (await call("rooms",recipient.cookie)).json()).toEqual({rooms:[]});
+  await env.INBOX_DB.prepare("UPDATE inbox_spam_reports SET created=created-?").bind(day).run();
+  expect((await call(path,sender.cookie,intro)).ok).toBe(true);
+});

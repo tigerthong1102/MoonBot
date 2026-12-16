@@ -794,7 +794,7 @@
         "pl": {"stringUnit": {"state": "translated", "value": "Eksport zapisuje zatwierdzone, jednoznaczne pary pytań i odpowiedzi w czytelnym formacie JSON. Każdy, kto ma plik, może je przeczytać."}},
         "ru": {"stringUnit": {"state": "translated", "value": "При экспорте одобренные однозначные пары вопросов и ответов сохраняются в читаемом формате JSON. Их может прочитать любой, у кого есть файл."}},
         "it": {"stringUnit": {"state": "translated", "value": "L’esportazione salva le coppie di domande e risposte approvate e univoche in formato JSON leggibile. Chiunque abbia il file può leggerle."}},
-        "ko": {"stringUnit": {"state": "translated", "value": "승인되었고 대응 관계가 명확한 질문과 답변 쌍을 읽을 수 있는 JSON으로 내보냅니다. 파일이 있는 사람은 누구나 내용을 읽을 수 있습니다."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "승인된 질문과 답변 중 짝이 명확한 항목을 읽을 수 있는 JSON 형식으로 내보냅니다. 이 파일이 있으면 누구나 내용을 읽을 수 있습니다."}},
         "id": {"stringUnit": {"state": "translated", "value": "Ekspor menyimpan pasangan pertanyaan dan jawaban yang disetujui dan tidak ambigu dalam format JSON yang dapat dibaca. Siapa pun yang memiliki file dapat membacanya."}},
         "th": {"stringUnit": {"state": "translated", "value": "การส่งออกจะบันทึกคู่คำถามและคำตอบที่อนุมัติแล้วและจับคู่ได้ชัดเจนเป็น JSON ที่อ่านได้ ทุกคนที่มีไฟล์นี้สามารถอ่านเนื้อหาได้"}},
         "fa": {"stringUnit": {"state": "translated", "value": "هنگام خروجی گرفتن، جفت‌های تأییدشده و بدون ابهام پرسش و پاسخ به‌صورت JSON خوانا ذخیره می‌شوند. هر کسی که فایل را داشته باشد می‌تواند آن‌ها را بخواند."}}

@@ -17,7 +17,7 @@
         "pl": {"stringUnit": {"state": "translated", "value": "%@ jest większy niż %lld MB."}},
         "ru": {"stringUnit": {"state": "translated", "value": "Размер %@ превышает %lld МБ."}},
         "it": {"stringUnit": {"state": "translated", "value": "%@ è più grande di %lld MB."}},
-        "ko": {"stringUnit": {"state": "translated", "value": "%@의 크기가 %lldMB를 초과합니다."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "%@의 크기가 %lld MB를 초과합니다."}},
         "id": {"stringUnit": {"state": "translated", "value": "%@ lebih besar dari %lld MB."}},
         "th": {"stringUnit": {"state": "translated", "value": "%@ ขนาดใหญ่กว่า %lld MB"}},
         "fa": {"stringUnit": {"state": "translated", "value": "حجم ⁨%@⁩ بیشتر از %lld مگابایت است."}}
@@ -38,7 +38,7 @@
         "pl": {"stringUnit": {"state": "translated", "value": "%@ nie jest dokumentem obsługiwanym. spróbuj PDF, tekstu, Word, Excel lub PowerPoint."}},
         "ru": {"stringUnit": {"state": "translated", "value": "Документ %@ не поддерживается. Попробуйте PDF, текст, Word, Excel или PowerPoint."}},
         "it": {"stringUnit": {"state": "translated", "value": "%@ non è un documento supportato. prova PDF, testo, Word, Excel, o PowerPoint."}},
-        "ko": {"stringUnit": {"state": "translated", "value": "%@은(는) 지원하지 않는 문서입니다. PDF, 텍스트, Word, Excel 또는 PowerPoint를 사용하세요."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "지원되지 않는 문서 형식입니다(%@). PDF, 텍스트, Word, Excel 또는 PowerPoint를 사용하세요."}},
         "id": {"stringUnit": {"state": "translated", "value": "%@ bukan dokumen yang didukung.Coba PDF, teks, Word, Excel, atau PowerPoint."}},
         "th": {"stringUnit": {"state": "translated", "value": "%@ ไม่ใช่เอกสารที่สนับสนุน พยายาม PDF, ข้อความ, Word, Excel หรือ PowerPoint"}},
         "fa": {"stringUnit": {"state": "translated", "value": "از سند ⁨%@⁩ پشتیبانی نمی‌شود. یک فایل PDF، متنی، Word، Excel یا PowerPoint را امتحان کنید."}}
@@ -122,7 +122,7 @@
         "pl": {"stringUnit": {"state": "translated", "value": "1 niepotrzebny element został usunięty."}},
         "ru": {"stringUnit": {"state": "translated", "value": "1 не поддержанный объект был оставлен."}},
         "it": {"stringUnit": {"state": "translated", "value": "1 elemento non supportato è stato lasciato."}},
-        "ko": {"stringUnit": {"state": "translated", "value": "1개의 지원되지 않은 항목이 남아있었습니다."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "지원하지 않는 항목 1개를 제외했습니다."}},
         "id": {"stringUnit": {"state": "translated", "value": "1 item yang tidak didukung ditinggalkan."}},
         "th": {"stringUnit": {"state": "translated", "value": "1 รายการที่ไม่ได้สนับสนุนถูกปล่อยออก"}},
         "fa": {"stringUnit": {"state": "translated", "value": "۱ مورد پشتیبانی‌نشده نادیده گرفته شد."}}
@@ -290,7 +290,7 @@
         "pl": {"stringUnit": {"state": "translated", "value": "Wybierz bot lub kanał"}},
         "ru": {"stringUnit": {"state": "translated", "value": "Выберите канал или бот"}},
         "it": {"stringUnit": {"state": "translated", "value": "Scegli un bot o un canale"}},
-        "ko": {"stringUnit": {"state": "translated", "value": "보트 또는 채널을 선택합니다."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "봇 또는 채널 선택"}},
         "id": {"stringUnit": {"state": "translated", "value": "Pilih bot atau saluran"}},
         "th": {"stringUnit": {"state": "translated", "value": "เลือกบ็อตหรือช่อง"}},
         "fa": {"stringUnit": {"state": "translated", "value": "انتخاب ربات یا کانال"}}
@@ -311,7 +311,7 @@
         "pl": {"stringUnit": {"state": "translated", "value": "Wybierz komputer"}},
         "ru": {"stringUnit": {"state": "translated", "value": "Выберите компьютер"}},
         "it": {"stringUnit": {"state": "translated", "value": "Scegli un computer"}},
-        "ko": {"stringUnit": {"state": "translated", "value": "컴퓨터를 선택하라"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "컴퓨터 선택"}},
         "id": {"stringUnit": {"state": "translated", "value": "Pilih sebuah komputer"}},
         "th": {"stringUnit": {"state": "translated", "value": "เลือกคอมพิวเตอร์"}},
         "fa": {"stringUnit": {"state": "translated", "value": "انتخاب رایانه"}}
@@ -332,7 +332,7 @@
         "pl": {"stringUnit": {"state": "translated", "value": "Wybierz, gdzie to powinno iść"}},
         "ru": {"stringUnit": {"state": "translated", "value": "Выбирайте, куда это должно идти"}},
         "it": {"stringUnit": {"state": "translated", "value": "Scegliamo dove questo dovrebbe andare"}},
-        "ko": {"stringUnit": {"state": "translated", "value": "이것이 어디로 가야 할지 선택하십시오."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "보낼 대상을 선택하세요"}},
         "id": {"stringUnit": {"state": "translated", "value": "Pilih ke mana hal ini harus"}},
         "th": {"stringUnit": {"state": "translated", "value": "เลือกที่ควรจะไป"}},
         "fa": {"stringUnit": {"state": "translated", "value": "مقصد را انتخاب کنید"}}
@@ -395,7 +395,7 @@
         "pl": {"stringUnit": {"state": "translated", "value": "Nie można dotrzeć do komputera. utrzymaj StartupBot otwarty i telefon dostęp, a następnie spróbuj ponownie."}},
         "ru": {"stringUnit": {"state": "translated", "value": "Не смог бы дойти до вашего компьютера. Дайте StartupBot открытым и подключите телефон, а затем попробуйте снова."}},
         "it": {"stringUnit": {"state": "translated", "value": "Non riesco a raggiungere il tuo computer. Mantenere StartupBot aperto e accedere al telefono, poi provare di nuovo."}},
-        "ko": {"stringUnit": {"state": "translated", "value": "StartupBot 열리고 전화 액세스를 시작하고 다시 시도하십시오."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "컴퓨터에 연결할 수 없습니다. StartupBot을 열어 두고 휴대전화 접근을 켠 후 다시 시도하세요."}},
         "id": {"stringUnit": {"state": "translated", "value": "Tetap StartupBot terbuka dan akses telepon, kemudian coba lagi."}},
         "th": {"stringUnit": {"state": "translated", "value": "ไม่สามารถเข้าถึงคอมพิวเตอร์ของคุณได้ ปล่อยให้ StartupBot เปิดและใช้การเข้าถึงโทรศัพท์แล้วลองอีกครั้ง"}},
         "fa": {"stringUnit": {"state": "translated", "value": "اتصال به رایانهٔ شما برقرار نشد. StartupBot را باز و دسترسی از طریق تلفن را فعال نگه دارید، سپس دوباره تلاش کنید."}}
@@ -416,7 +416,7 @@
         "pl": {"stringUnit": {"state": "translated", "value": "Nie mogłabym wysłać"}},
         "ru": {"stringUnit": {"state": "translated", "value": "не мог бы отправить"}},
         "it": {"stringUnit": {"state": "translated", "value": "Non poteva inviare"}},
-        "ko": {"stringUnit": {"state": "translated", "value": "보내지 못할"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "보내지 못했습니다"}},
         "id": {"stringUnit": {"state": "translated", "value": "Tidak bisa mengirim"}},
         "th": {"stringUnit": {"state": "translated", "value": "ไม่สามารถส่ง"}},
         "fa": {"stringUnit": {"state": "translated", "value": "ارسال نشد"}}
@@ -437,7 +437,7 @@
         "pl": {"stringUnit": {"state": "translated", "value": "Na przykład: podsumuj to i wyznacz następne kroki"}},
         "ru": {"stringUnit": {"state": "translated", "value": "Например: обобщайте это и перечислите следующие шаги"}},
         "it": {"stringUnit": {"state": "translated", "value": "Ad esempio: riassumere questo e elencare i passaggi successivi"}},
-        "ko": {"stringUnit": {"state": "translated", "value": "예를 들어: 이것을 요약하고 다음 단계를 나열하십시오."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "예: 이 내용을 요약하고 다음 단계를 정리해 주세요"}},
         "id": {"stringUnit": {"state": "translated", "value": "Contohnya: menyimpulkan ini dan daftar langkah-langkah berikutnya"}},
         "th": {"stringUnit": {"state": "translated", "value": "ตัวอย่าง: ลบคํานวณนี้และจัดอันดับขั้นตอนต่อไป"}},
         "fa": {"stringUnit": {"state": "translated", "value": "مثلاً این را خلاصه کن و مراحل بعدی را فهرست کن"}}
@@ -458,7 +458,7 @@
         "pl": {"stringUnit": {"state": "translated", "value": "Instrukcja (opcjonalna)"}},
         "ru": {"stringUnit": {"state": "translated", "value": "Указания (опциональные)"}},
         "it": {"stringUnit": {"state": "translated", "value": "Istruzione (opzionale )"}},
-        "ko": {"stringUnit": {"state": "translated", "value": "옵션 (Optional)"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "지시 사항(선택 사항)"}},
         "id": {"stringUnit": {"state": "translated", "value": "Pengaturan ( optional )"}},
         "th": {"stringUnit": {"state": "translated", "value": "คําแนะนํา (ตัวเลือก)"}},
         "fa": {"stringUnit": {"state": "translated", "value": "دستور (اختیاری)"}}
@@ -521,7 +521,7 @@
         "pl": {"stringUnit": {"state": "translated", "value": "Lokalna sieć"}},
         "ru": {"stringUnit": {"state": "translated", "value": "Местная сеть"}},
         "it": {"stringUnit": {"state": "translated", "value": "Rete locale"}},
-        "ko": {"stringUnit": {"state": "translated", "value": "지역 네트워크"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "로컬 네트워크"}},
         "id": {"stringUnit": {"state": "translated", "value": "Jaringan lokal"}},
         "th": {"stringUnit": {"state": "translated", "value": "เครือข่ายท้องถิ่น"}},
         "fa": {"stringUnit": {"state": "translated", "value": "شبکهٔ محلی"}}
@@ -542,7 +542,7 @@
         "pl": {"stringUnit": {"state": "translated", "value": "wymaga twojej uwagi"}},
         "ru": {"stringUnit": {"state": "translated", "value": "требует вашего внимания"}},
         "it": {"stringUnit": {"state": "translated", "value": "richiede la tua attenzione"}},
-        "ko": {"stringUnit": {"state": "translated", "value": "확인이 필요해요"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "확인 필요"}},
         "id": {"stringUnit": {"state": "translated", "value": "memerlukan perhatian Anda"}},
         "th": {"stringUnit": {"state": "translated", "value": "ต้องการให้คุณดำเนินการ"}},
         "fa": {"stringUnit": {"state": "translated", "value": "به توجه شما نیاز دارد"}}
@@ -563,7 +563,7 @@
         "pl": {"stringUnit": {"state": "translated", "value": "Otwórz aplikację StartupBot raz po aktualizacji.Jeśli ten telefon nie jest jeszcze podłączony, podziel go przed udostępnianiem."}},
         "ru": {"stringUnit": {"state": "translated", "value": "Откройте приложение StartupBot один раз после обновления.Если этот телефон еще не подключен, то перед тем, как поделиться, пару его."}},
         "it": {"stringUnit": {"state": "translated", "value": "Apri l'app StartupBot una volta dopo l'aggiornamento. se questo telefono non è ancora connesso, si coniuga prima di condividere."}},
-        "ko": {"stringUnit": {"state": "translated", "value": "업데이트 후에 StartupBot 앱을 열어보세요.이 전화가 아직 연결되지 않은 경우 공유하기 전에 쌍으로 연결하십시오."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "업데이트 후 StartupBot 앱을 한 번 여세요. 이 휴대전화가 아직 연결되지 않았다면 공유하기 전에 페어링하세요."}},
         "id": {"stringUnit": {"state": "translated", "value": "Buka aplikasi StartupBot setelah update.Jika ponsel ini belum terhubung, pasang sebelum berbagi."}},
         "th": {"stringUnit": {"state": "translated", "value": "เปิดแอป StartupBot เมื่อมีการอัพเดต หากโทรศัพท์นี้ยังไม่ได้เชื่อมต่อแล้วคู่ไว้ก่อนที่จะแบ่งปัน"}},
         "fa": {"stringUnit": {"state": "translated", "value": "پس از به‌روزرسانی، StartupBot را یک بار باز کنید. اگر این تلفن هنوز متصل نیست، پیش از اشتراک‌گذاری آن را جفت کنید."}}
@@ -584,7 +584,7 @@
         "pl": {"stringUnit": {"state": "translated", "value": "Przygotuj swój udział..."}},
         "ru": {"stringUnit": {"state": "translated", "value": "Подготовка к вашей акции..."}},
         "it": {"stringUnit": {"state": "translated", "value": "Preparare la tua azione..."}},
-        "ko": {"stringUnit": {"state": "translated", "value": "당신의 주식을 준비하십시오 ..."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "공유할 내용 준비 중…"}},
         "id": {"stringUnit": {"state": "translated", "value": "Untuk mempersiapkan saham Anda..."}},
         "th": {"stringUnit": {"state": "translated", "value": "การเตรียมการของส่วนร่วมของคุณ"}},
         "fa": {"stringUnit": {"state": "translated", "value": "در حال آماده‌سازی برای اشتراک‌گذاری…"}}
@@ -605,7 +605,7 @@
         "pl": {"stringUnit": {"state": "translated", "value": "Czytanie zawartości udostępnionej"}},
         "ru": {"stringUnit": {"state": "translated", "value": "Читать общённое содержание"}},
         "it": {"stringUnit": {"state": "translated", "value": "Leggi il contenuto condiviso"}},
-        "ko": {"stringUnit": {"state": "translated", "value": "공유 콘텐츠 읽기"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "공유할 내용 읽는 중"}},
         "id": {"stringUnit": {"state": "translated", "value": "Membaca konten yang dibagi"}},
         "th": {"stringUnit": {"state": "translated", "value": "อ่านเนื้อหาที่แบ่งปัน"}},
         "fa": {"stringUnit": {"state": "translated", "value": "در حال خواندن محتوای اشتراک‌گذاری‌شده"}}
@@ -668,7 +668,7 @@
         "pl": {"stringUnit": {"state": "translated", "value": "Wyślij do"}},
         "ru": {"stringUnit": {"state": "translated", "value": "Кому"}},
         "it": {"stringUnit": {"state": "translated", "value": "Invia a"}},
-        "ko": {"stringUnit": {"state": "translated", "value": "받는 대상"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "보낼 대상"}},
         "id": {"stringUnit": {"state": "translated", "value": "Kirim ke"}},
         "th": {"stringUnit": {"state": "translated", "value": "ส่งถึง"}},
         "fa": {"stringUnit": {"state": "translated", "value": "ارسال به"}}
@@ -731,7 +731,7 @@
         "pl": {"stringUnit": {"state": "translated", "value": "Bezpiecznie wysyłamy..."}},
         "ru": {"stringUnit": {"state": "translated", "value": "Посылаем безопасно..."}},
         "it": {"stringUnit": {"state": "translated", "value": "Inviare in modo sicuro..."}},
-        "ko": {"stringUnit": {"state": "translated", "value": "안전하게 보내는 ..."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "안전하게 전송 중…"}},
         "id": {"stringUnit": {"state": "translated", "value": "Menerima dengan aman..."}},
         "th": {"stringUnit": {"state": "translated", "value": "ส่งโดยปลอดภัย"}},
         "fa": {"stringUnit": {"state": "translated", "value": "در حال ارسال امن…"}}
@@ -752,7 +752,7 @@
         "pl": {"stringUnit": {"state": "translated", "value": "Przesyłka zajęła za dużo czasu. sprawdź połączenie i spróbuj ponownie."}},
         "ru": {"stringUnit": {"state": "translated", "value": "Посылание заняло слишком много времени. проверите свой подключение и попробуйте снова."}},
         "it": {"stringUnit": {"state": "translated", "value": "La trasmissione è stata troppo lunga. controllare la connessione e provare di nuovo."}},
-        "ko": {"stringUnit": {"state": "translated", "value": "전송이 너무 오래 걸렸습니다. 연결을 확인하고 다시 시도하십시오."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "전송 시간이 초과되었습니다. 연결을 확인하고 다시 시도하세요."}},
         "id": {"stringUnit": {"state": "translated", "value": "Pesan yang sudah lama. periksa koneksi Anda dan coba lagi."}},
         "th": {"stringUnit": {"state": "translated", "value": "การส่งใช้เวลานานเกินไป ตรวจสอบการเชื่อมต่อของคุณและลองอีกครั้ง"}},
         "fa": {"stringUnit": {"state": "translated", "value": "ارسال بیش از حد طول کشید. اتصال خود را بررسی کنید و دوباره تلاش کنید."}}
@@ -836,7 +836,7 @@
         "pl": {"stringUnit": {"state": "translated", "value": "StartupBot nie mógł otworzyć swojej bezpiecznej folderu udostępniania. otwórz aplikację raz, a następnie spróbuj ponownie."}},
         "ru": {"stringUnit": {"state": "translated", "value": "StartupBot не смог открыть свою безопасную папку обмена. открыть приложение один раз, а затем попробовать снова."}},
         "it": {"stringUnit": {"state": "translated", "value": "StartupBot non poteva aprire la sua cartella di condivisione sicura. Apri l'app una volta, poi prova di nuovo."}},
-        "ko": {"stringUnit": {"state": "translated", "value": "StartupBot은 안전한 공유 폴더를 열 수 없었습니다.이 앱을 한 번 열고 다시 시도하십시오."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "StartupBot이 보안 공유 폴더를 열지 못했습니다. 앱을 한 번 연 후 다시 시도하세요."}},
         "id": {"stringUnit": {"state": "translated", "value": "StartupBot tidak bisa membuka folder berbagi yang aman.Buka aplikasi sekali, kemudian coba lagi."}},
         "th": {"stringUnit": {"state": "translated", "value": "StartupBot ไม่สามารถเปิดโฟลเดอร์การแบ่งปันที่ปลอดภัยได้ เปิดแอปครั้งหนึ่งแล้วลองอีกครั้ง"}},
         "fa": {"stringUnit": {"state": "translated", "value": "StartupBot نتوانست پوشهٔ امن اشتراک‌گذاری را باز کند. برنامه را یک بار باز کنید و دوباره تلاش کنید."}}
@@ -857,7 +857,7 @@
         "pl": {"stringUnit": {"state": "translated", "value": "StartupBot nie mógł przeczytać %@. spróbuj eksportować go do Archiwum najpierw."}},
         "ru": {"stringUnit": {"state": "translated", "value": "StartupBot не удалось прочитать %@. Сначала попробуйте экспортировать файл в «Файлы»."}},
         "it": {"stringUnit": {"state": "translated", "value": "StartupBot non poteva leggere %@.Spero esportarlo a Fichieri prima."}},
-        "ko": {"stringUnit": {"state": "translated", "value": "StartupBot이 %@을(를) 읽지 못했습니다. 먼저 파일 앱으로 내보내 보세요."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "StartupBot이 파일을 읽지 못했습니다(%@). 먼저 파일 앱으로 내보내 보세요."}},
         "id": {"stringUnit": {"state": "translated", "value": "StartupBot tidak bisa membaca %@.Coba mengekspor ke File terlebih dahulu."}},
         "th": {"stringUnit": {"state": "translated", "value": "StartupBot ไม่สามารถอ่านได้ %@. ลองส่งออกไปยังไฟล์แรก"}},
         "fa": {"stringUnit": {"state": "translated", "value": "StartupBot نتوانست ⁨%@⁩ را بخواند. ابتدا از آن در برنامهٔ «فایل‌ها» خروجی بگیرید."}}
@@ -899,7 +899,7 @@
         "pl": {"stringUnit": {"state": "translated", "value": "Ten tekst jest zbyt duży, aby podzielić się. wysłać krótszy wybór."}},
         "ru": {"stringUnit": {"state": "translated", "value": "Этот текст слишком большой, чтобы поделиться.Послать кратчайший выбор."}},
         "it": {"stringUnit": {"state": "translated", "value": "Questo testo è troppo grande per condividere. inviare una selezione più breve."}},
-        "ko": {"stringUnit": {"state": "translated", "value": "이 글은 공유하기에 너무 크다.더 짧은 선택을 보내십시오."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "텍스트가 너무 길어 공유할 수 없습니다. 더 짧게 선택해 보내세요."}},
         "id": {"stringUnit": {"state": "translated", "value": "Teks itu terlalu besar untuk dibagikan.Sila kirim seleksi yang lebih pendek."}},
         "th": {"stringUnit": {"state": "translated", "value": "ข้อความนั้นใหญ่เกินไปที่จะแบ่งปัน ส่งตัวเลือกที่สั้นลง"}},
         "fa": {"stringUnit": {"state": "translated", "value": "این متن برای اشتراک‌گذاری بیش از حد طولانی است. بخش کوتاه‌تری را انتخاب و ارسال کنید."}}
@@ -920,7 +920,7 @@
         "pl": {"stringUnit": {"state": "translated", "value": "Nie ma botów ani kanałów, aby wysłać to do jeszcze."}},
         "ru": {"stringUnit": {"state": "translated", "value": "Нет ботов или каналов, чтобы отправить это еще. Створите один на вашем компьютере сначала."}},
         "it": {"stringUnit": {"state": "translated", "value": "Non ci sono bot o canali per inviare questo ancora. creare uno sul tuo computer prima."}},
-        "ko": {"stringUnit": {"state": "translated", "value": "아직까지 이 게시물을 보내는 로봇이나 채널이 없습니다. 먼저 컴퓨터에 하나를 만들 수 있습니다."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "아직 보낼 수 있는 봇이나 채널이 없습니다. 먼저 컴퓨터에서 봇이나 채널을 만드세요."}},
         "id": {"stringUnit": {"state": "translated", "value": "Tidak ada bot atau saluran untuk mengirimkan ini ke sekarang. membuat satu pada komputer Anda terlebih dahulu."}},
         "th": {"stringUnit": {"state": "translated", "value": "ไม่มีบ็อตหรือช่องที่จะส่งสิ่งนี้ไปจนถึงตอนนี้ สร้างหนึ่งในคอมพิวเตอร์ของคุณก่อน"}},
         "fa": {"stringUnit": {"state": "translated", "value": "هنوز ربات یا کانالی برای ارسال وجود ندارد. ابتدا در رایانه یک ربات یا کانال بسازید."}}
@@ -941,7 +941,7 @@
         "pl": {"stringUnit": {"state": "translated", "value": "Nie ma żadnego tekstu, linku, obrazu lub obsługiwanego dokumentu do wysłania."}},
         "ru": {"stringUnit": {"state": "translated", "value": "Нет никакого текста, ссылки, изображения или поддерживаемого документа для отправки."}},
         "it": {"stringUnit": {"state": "translated", "value": "Non ci sono testo, link, immagine o documenti supportati da inviare."}},
-        "ko": {"stringUnit": {"state": "translated", "value": "보내는 텍스트, 링크, 이미지 또는 지원되는 문서가 없습니다."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "보낼 텍스트, 링크, 이미지 또는 지원되는 문서가 없습니다."}},
         "id": {"stringUnit": {"state": "translated", "value": "Tidak ada teks, link, gambar, atau dokumen yang didukung untuk dikirim."}},
         "th": {"stringUnit": {"state": "translated", "value": "ไม่มีข้อความลิงค์ภาพหรือเอกสารที่ได้รับการสนับสนุนที่จะส่ง"}},
         "fa": {"stringUnit": {"state": "translated", "value": "متن، پیوند، تصویر یا سند پشتیبانی‌شده‌ای برای ارسال وجود ندارد."}}
@@ -962,7 +962,7 @@
         "pl": {"stringUnit": {"state": "translated", "value": "Ten telefon jest już w parze. otwórz StartupBot i ponownie parować."}},
         "ru": {"stringUnit": {"state": "translated", "value": "Парирование этого телефона закончилось. открыть StartupBot и снова пареть."}},
         "it": {"stringUnit": {"state": "translated", "value": "Il pareggio di questo telefono è finito. aprire StartupBot e pareggiarlo di nuovo."}},
-        "ko": {"stringUnit": {"state": "translated", "value": "이 전화의 쌍이 끝났습니다. StartupBot를 열고 다시 쌍합니다."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "이 휴대전화의 페어링이 만료되었습니다. StartupBot을 열어 다시 페어링하세요."}},
         "id": {"stringUnit": {"state": "translated", "value": "Ini adalah aplikasi yang sudah selesai.Buka StartupBot dan kembalikan lagi."}},
         "th": {"stringUnit": {"state": "translated", "value": "คู่ของโทรศัพท์นี้หมดอายุ เปิด StartupBot และคู่อีกครั้ง"}},
         "fa": {"stringUnit": {"state": "translated", "value": "جفت‌سازی این تلفن منقضی شده است. StartupBot را باز کنید و تلفن را دوباره جفت کنید."}}
@@ -1004,7 +1004,7 @@
         "pl": {"stringUnit": {"state": "translated", "value": "Spróbuj ponownie wysłać"}},
         "ru": {"stringUnit": {"state": "translated", "value": "Попробуйте снова отправить"}},
         "it": {"stringUnit": {"state": "translated", "value": "Prova a inviare di nuovo"}},
-        "ko": {"stringUnit": {"state": "translated", "value": "다시 보내려고 합니다."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "다시 보내기"}},
         "id": {"stringUnit": {"state": "translated", "value": "Cobalah mengirimkan lagi"}},
         "th": {"stringUnit": {"state": "translated", "value": "พยายามส่งอีกครั้ง"}},
         "fa": {"stringUnit": {"state": "translated", "value": "دوباره ارسال کنید"}}
@@ -1025,7 +1025,7 @@
         "pl": {"stringUnit": {"state": "translated", "value": "Aktualizuj StartupBot na tym komputerze przed udostępnianiem obrazów."}},
         "ru": {"stringUnit": {"state": "translated", "value": "Обновление StartupBot на этом компьютере перед тем, как поделиться изображениями."}},
         "it": {"stringUnit": {"state": "translated", "value": "Aggiornare StartupBot su questo computer prima di condividere le immagini."}},
-        "ko": {"stringUnit": {"state": "translated", "value": "이 컴퓨터에서 StartupBot을 업데이트 하 고 이미지를 공유 하기 전에."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "이미지를 공유하기 전에 이 컴퓨터에서 StartupBot을 업데이트하세요."}},
         "id": {"stringUnit": {"state": "translated", "value": "Update StartupBot pada komputer ini sebelum berbagi gambar."}},
         "th": {"stringUnit": {"state": "translated", "value": "ปรับปรุง StartupBot บนคอมพิวเตอร์นี้ก่อนที่จะแบ่งปันภาพ"}},
         "fa": {"stringUnit": {"state": "translated", "value": "پیش از اشتراک‌گذاری تصاویر، StartupBot را روی این رایانه به‌روز کنید."}}

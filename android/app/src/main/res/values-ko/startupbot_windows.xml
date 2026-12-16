@@ -1,10 +1,10 @@
 <resources>
-    <string name="usage_window">%1$d 시간 · %2$s / %3$s</string>
-    <string name="usage_recovery">다음 부분 복구 · %1$s</string>
-    <string name="usage_committed">사용했거나 결제를 위해 확보한 금액</string>
-    <string name="usage_half">사용 한도의 절반 이상을 이미 사용했거나 결제를 위해 확보해 두었습니다.</string>
+    <string name="usage_window">%1$d시간 · %2$s / %3$s</string>
+    <string name="usage_recovery">다음 한도 일부 복원 시각 · %1$s</string>
+    <string name="usage_committed">사용 및 보류 비율</string>
+    <string name="usage_half">사용액과 보류액을 합하면 사용 한도의 절반 이상입니다.</string>
     <string name="usage_low">남은 사용 한도가 적습니다.</string>
     <string name="usage_critical">사용 한도를 거의 소진했습니다.</string>
-    <string name="usage_full">사용 한도 전액을 이미 사용했거나 결제를 위해 확보해 두었습니다.</string>
+    <string name="usage_full">사용액과 보류액의 합계가 사용 한도에 도달했습니다.</string>
     <string name="usage_alert">사용량 알림</string>
 </resources>

@@ -59,7 +59,7 @@
       "pl": {"stringUnit": {"state": "translated", "value": "Ken wybiera zespół i modele"}},
       "ru": {"stringUnit": {"state": "translated", "value": "Ken выбирает команду и модели"}},
       "it": {"stringUnit": {"state": "translated", "value": "Ken sceglie il team e i modelli"}},
-      "ko": {"stringUnit": {"state": "translated", "value": "Ken이 팀과 모델 선택"}},
+      "ko": {"stringUnit": {"state": "translated", "value": "Ken이 팀과 모델을 선택합니다"}},
       "id": {"stringUnit": {"state": "translated", "value": "Ken memilih tim dan model"}},
       "th": {"stringUnit": {"state": "translated", "value": "ให้ Ken เลือกทีมและโมเดล"}},
       "fa": {"stringUnit": {"state": "translated", "value": "انتخاب تیم و مدل‌ها با Ken"}}
@@ -122,7 +122,7 @@
       "pl": {"stringUnit": {"state": "translated", "value": "Analiza zespołowa"}},
       "ru": {"stringUnit": {"state": "translated", "value": "Командный анализ"}},
       "it": {"stringUnit": {"state": "translated", "value": "Analisi di gruppo"}},
-      "ko": {"stringUnit": {"state": "translated", "value": "팀 분석"}},
+      "ko": {"stringUnit": {"state": "translated", "value": "팀 검토"}},
       "id": {"stringUnit": {"state": "translated", "value": "Analisis tim"}},
       "th": {"stringUnit": {"state": "translated", "value": "การวิเคราะห์โดยทีม"}},
       "fa": {"stringUnit": {"state": "translated", "value": "بررسی گروهی"}}
@@ -143,7 +143,7 @@
       "pl": {"stringUnit": {"state": "translated", "value": "Rozpocznij analizę zespołową"}},
       "ru": {"stringUnit": {"state": "translated", "value": "Начать командный анализ"}},
       "it": {"stringUnit": {"state": "translated", "value": "Avvia analisi di gruppo"}},
-      "ko": {"stringUnit": {"state": "translated", "value": "팀 분석 시작"}},
+      "ko": {"stringUnit": {"state": "translated", "value": "팀 검토 시작"}},
       "id": {"stringUnit": {"state": "translated", "value": "Mulai analisis tim"}},
       "th": {"stringUnit": {"state": "translated", "value": "เริ่มการวิเคราะห์โดยทีม"}},
       "fa": {"stringUnit": {"state": "translated", "value": "شروع بررسی گروهی"}}
@@ -437,7 +437,7 @@
       "pl": {"stringUnit": {"state": "translated", "value": "Wyczyść analizę"}},
       "ru": {"stringUnit": {"state": "translated", "value": "Очистить анализ"}},
       "it": {"stringUnit": {"state": "translated", "value": "Cancella analisi"}},
-      "ko": {"stringUnit": {"state": "translated", "value": "분석 지우기"}},
+      "ko": {"stringUnit": {"state": "translated", "value": "검토 내용 지우기"}},
       "id": {"stringUnit": {"state": "translated", "value": "Hapus analisis"}},
       "th": {"stringUnit": {"state": "translated", "value": "ล้างผลวิเคราะห์"}},
       "fa": {"stringUnit": {"state": "translated", "value": "پاک کردن بررسی"}}
@@ -479,7 +479,7 @@
       "pl": {"stringUnit": {"state": "translated", "value": "Pięć analiz i podsumowanie. Każdy krok uruchamiasz samodzielnie."}},
       "ru": {"stringUnit": {"state": "translated", "value": "Пять разборов и итоговый отчёт. Каждый шаг запускается вручную."}},
       "it": {"stringUnit": {"state": "translated", "value": "Cinque analisi e una sintesi. Avvia ogni passaggio manualmente."}},
-      "ko": {"stringUnit": {"state": "translated", "value": "다섯 가지 분석과 요약이 제공됩니다. 각 단계는 직접 시작하세요."}},
+      "ko": {"stringUnit": {"state": "translated", "value": "검토 5건과 요약이 제공됩니다. 각 단계는 직접 시작하세요."}},
       "id": {"stringUnit": {"state": "translated", "value": "Lima analisis dan satu ringkasan. Mulai setiap langkah secara manual."}},
       "th": {"stringUnit": {"state": "translated", "value": "การวิเคราะห์ห้าด้านและสรุปผล เริ่มแต่ละขั้นตอนด้วยตนเอง"}},
       "fa": {"stringUnit": {"state": "translated", "value": "پنج بررسی و یک خلاصه. هر مرحله را خودتان شروع کنید."}}
@@ -523,7 +523,7 @@
       "it": {"stringUnit": {"state": "translated", "value": "Utilizzato o riservato"}},
       "id": {"stringUnit": {"state": "translated", "value": "Terpakai atau dicadangkan"}},
       "ja": {"stringUnit": {"state": "translated", "value": "使用済みまたは確保中"}},
-      "ko": {"stringUnit": {"state": "translated", "value": "사용했거나 결제를 위해 확보한 금액"}},
+      "ko": {"stringUnit": {"state": "translated", "value": "사용 및 보류 비율"}},
       "pl": {"stringUnit": {"state": "translated", "value": "Wykorzystano lub zarezerwowano"}},
       "ru": {"stringUnit": {"state": "translated", "value": "Использовано или зарезервировано"}},
       "tr": {"stringUnit": {"state": "translated", "value": "Kullanılan veya ayrılan"}},
@@ -544,7 +544,7 @@
       "it": {"stringUnit": {"state": "translated", "value": "Almeno metà della quota del piano è già stata usata o riservata."}},
       "id": {"stringUnit": {"state": "translated", "value": "Setidaknya separuh kuota Anda terpakai atau dicadangkan."}},
       "ja": {"stringUnit": {"state": "translated", "value": "利用枠の半分以上を使用済みまたは確保中です。"}},
-      "ko": {"stringUnit": {"state": "translated", "value": "사용 한도의 절반 이상을 이미 사용했거나 결제를 위해 확보해 두었습니다."}},
+      "ko": {"stringUnit": {"state": "translated", "value": "사용액과 보류액을 합하면 사용 한도의 절반 이상입니다."}},
       "pl": {"stringUnit": {"state": "translated", "value": "Wykorzystano lub zarezerwowano co najmniej połowę limitu."}},
       "ru": {"stringUnit": {"state": "translated", "value": "Использовано или зарезервировано не менее половины лимита."}},
       "tr": {"stringUnit": {"state": "translated", "value": "Kotanızın en az yarısı kullanıldı veya ayrıldı."}},
@@ -607,7 +607,7 @@
       "it": {"stringUnit": {"state": "translated", "value": "L’intera quota del piano è stata usata o riservata."}},
       "id": {"stringUnit": {"state": "translated", "value": "Seluruh kuota Anda terpakai atau dicadangkan."}},
       "ja": {"stringUnit": {"state": "translated", "value": "利用枠はすべて使用済みまたは確保中です。"}},
-      "ko": {"stringUnit": {"state": "translated", "value": "사용 한도 전액을 이미 사용했거나 결제를 위해 확보해 두었습니다."}},
+      "ko": {"stringUnit": {"state": "translated", "value": "사용액과 보류액의 합계가 사용 한도에 도달했습니다."}},
       "pl": {"stringUnit": {"state": "translated", "value": "Cały limit został wykorzystany lub zarezerwowany."}},
       "ru": {"stringUnit": {"state": "translated", "value": "Весь лимит использован или зарезервирован."}},
       "tr": {"stringUnit": {"state": "translated", "value": "Kotanızın tamamı kullanıldı veya ayrıldı."}},
@@ -634,7 +634,7 @@
         "pl": {"stringUnit": {"state": "translated", "value": "Konto zostanie usunięte tylko z tego urządzenia. Historia konta zostanie zachowana, a pozostałe sesje pozostaną aktywne."}},
         "ru": {"stringUnit": {"state": "translated", "value": "Аккаунт будет удалён только с этого устройства. История аккаунта сохранится, другие сеансы останутся активными."}},
         "it": {"stringUnit": {"state": "translated", "value": "L’account verrà rimosso solo da questo dispositivo. La cronologia dell’account resterà intatta e le altre sessioni rimarranno attive."}},
-        "ko": {"stringUnit": {"state": "translated", "value": "이 기기에서만 계정이 삭제됩니다. 계정 기록은 그대로 남고 다른 세션도 유지됩니다."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "계정이 이 기기에서만 제거됩니다. 계정 기록은 그대로 남고 다른 세션도 유지됩니다."}},
         "id": {"stringUnit": {"state": "translated", "value": "Akun hanya dihapus dari perangkat ini. Riwayat akun tetap tersimpan dan sesi lain tetap aktif."}},
         "th": {"stringUnit": {"state": "translated", "value": "ระบบจะนำบัญชีออกจากอุปกรณ์นี้เท่านั้น ประวัติบัญชีจะยังอยู่และการเข้าสู่ระบบในเซสชันอื่นจะไม่สิ้นสุด"}},
         "fa": {"stringUnit": {"state": "translated", "value": "حساب فقط از این دستگاه حذف می‌شود. سابقهٔ حساب حفظ می‌شود و نشست‌های دیگر فعال می‌مانند."}}
@@ -739,7 +739,7 @@
         "pl": {"stringUnit": {"state": "translated", "value": "Zmiany w każdym razie"}},
         "ru": {"stringUnit": {"state": "translated", "value": "Измениться в любом случае"}},
         "it": {"stringUnit": {"state": "translated", "value": "Cambiare comunque"}},
-        "ko": {"stringUnit": {"state": "translated", "value": "어쨌든 변함"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "그래도 변경"}},
         "id": {"stringUnit": {"state": "translated", "value": "Perubahan apapun"}},
         "th": {"stringUnit": {"state": "translated", "value": "เปลี่ยนอย่างไรก็ตาม"}},
         "fa": {"stringUnit": {"state": "translated", "value": "تغییر با وجود هشدار"}}
@@ -760,7 +760,7 @@
         "pl": {"stringUnit": {"state": "translated", "value": "Zmiana projektu oszczędności z niepotwierdzonymi wiadomościami?"}},
         "ru": {"stringUnit": {"state": "translated", "value": "Изменить проект сбережения с не подтвержденными сообщениями?"}},
         "it": {"stringUnit": {"state": "translated", "value": "Cambiare il progetto di risparmio con messaggi non confermati?"}},
-        "ko": {"stringUnit": {"state": "translated", "value": "확인되지 않은 메시지로 저축 계획을 변경합니까?"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "전송이 확인되지 않은 메시지가 있습니다. 초안 저장 설정을 변경할까요?"}},
         "id": {"stringUnit": {"state": "translated", "value": "Mengubah rancangan simpanan dengan pesan yang tidak disahkan?"}},
         "th": {"stringUnit": {"state": "translated", "value": "เปลี่ยนโครงการการประหยัดด้วยข้อความที่ไม่ได้รับการยืนยัน"}},
         "fa": {"stringUnit": {"state": "translated", "value": "با وجود پیام‌های تأییدنشده، تنظیم ذخیرهٔ پیش‌نویس‌ها تغییر کند؟"}}
@@ -802,7 +802,7 @@
         "pl": {"stringUnit": {"state": "translated", "value": "Nie udało się zaktualizować lokalnych szkiców."}},
         "ru": {"stringUnit": {"state": "translated", "value": "Не смогли бы обновить местные проекты."}},
         "it": {"stringUnit": {"state": "translated", "value": "Non si possono aggiornare i progetti locali."}},
-        "ko": {"stringUnit": {"state": "translated", "value": "지역 프로젝트를 업데이트할 수 없었습니다."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "이 기기의 초안을 업데이트하지 못했습니다."}},
         "id": {"stringUnit": {"state": "translated", "value": "Tidak bisa mengemas kini rancangan lokal."}},
         "th": {"stringUnit": {"state": "translated", "value": "ไม่สามารถปรับปรุงแผนภูมิท้องถิ่นได้"}},
         "fa": {"stringUnit": {"state": "translated", "value": "به‌روزرسانی پیش‌نویس‌های روی دستگاه ممکن نشد."}}
@@ -844,7 +844,7 @@
         "pl": {"stringUnit": {"state": "translated", "value": "Obejmuje tekst importowany i dyktowany, do 32 KiB na czat. Aby przywrócić tekst, połącz się ponownie w ciągu 24 godzin od edycji. Aplikacja usuwa wygasłe kopie po otwarciu lub wznowieniu. Załączniki są wykluczone. Wysłanie usuwa kopię przed dostarczeniem. Wyłączenie usuwa lokalne szkice."}},
         "ru": {"stringUnit": {"state": "translated", "value": "Включает импортированный и надиктованный текст до 32 KiB на чат. Для восстановления подключитесь в течение 24 часов после редактирования. При открытии или возобновлении работы приложение удаляет просроченные копии. Вложения не включены. При отправке копия удаляется до доставки. Отключение удаляет локальные черновики."}},
         "it": {"stringUnit": {"state": "translated", "value": "Include il testo importato e dettato, fino a 32 KiB per chat. Per ripristinarlo riconnettiti entro 24 ore dalla modifica. L’app elimina le copie scadute all’apertura o alla ripresa. Gli allegati sono esclusi. L’invio elimina la copia prima della consegna. Disattivando l’opzione si cancellano le bozze locali."}},
-        "ko": {"stringUnit": {"state": "translated", "value": "채팅당 최대 32 KiB의 가져온 텍스트와 받아쓴 텍스트를 포함합니다. 복원하려면 편집 후 24시간 이내에 다시 연결하세요. 앱을 열거나 재개하면 만료된 복사본이 삭제됩니다. 첨부 파일은 제외됩니다. 전송하면 전달 전에 저장된 복사본이 삭제됩니다. 이 옵션을 끄면 로컬 초안이 삭제됩니다."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "가져온 텍스트와 받아쓴 텍스트를 포함해 채팅당 최대 32 KiB까지 저장합니다. 복원하려면 편집 후 24시간 이내에 다시 연결하세요. 앱을 열거나 다시 사용하면 만료된 복사본이 삭제됩니다. 첨부 파일은 저장되지 않습니다. 보내기를 누르면 메시지가 전달되기 전에 저장된 복사본이 삭제됩니다. 이 기능을 끄면 기기에 저장된 초안이 삭제됩니다."}},
         "id": {"stringUnit": {"state": "translated", "value": "Termasuk teks impor dan dikte hingga 32 KiB per obrolan. Hubungkan kembali dalam 24 jam setelah mengedit untuk memulihkan. Aplikasi membersihkan salinan kedaluwarsa saat dibuka atau dilanjutkan. Lampiran tidak disertakan. Saat dikirim, salinan tersimpan dihapus sebelum pesan sampai. Menonaktifkan fitur ini menghapus draf lokal."}},
         "th": {"stringUnit": {"state": "translated", "value": "รวมข้อความที่นำเข้าและป้อนด้วยเสียงสูงสุด 32 KiB ต่อแชท เชื่อมต่อใหม่ภายใน 24 ชั่วโมงหลังแก้ไขเพื่อกู้คืน แอปจะลบสำเนาที่หมดอายุเมื่อเปิดหรือกลับมาทำงาน ไม่รวมไฟล์แนบ เมื่อส่งจะลบสำเนาที่บันทึกไว้ก่อนส่งถึงผู้รับ การปิดตัวเลือกนี้จะลบฉบับร่างในเครื่อง"}},
         "fa": {"stringUnit": {"state": "translated", "value": "متن واردشده یا حاصل از تایپ صوتی هم ذخیره می‌شود. سقف هر گفت‌وگو ⁦32 KiB⁩ است. برای بازیابی، حداکثر تا ۲۴ ساعت پس از ویرایش دوباره متصل شوید. برنامه هنگام باز شدن یا ازسرگیری کار، نسخه‌های منقضی‌شده را پاک می‌کند. پیوست‌ها ذخیره نمی‌شوند. هنگام ارسال، نسخهٔ ذخیره‌شده پیش از تحویل حذف می‌شود. با خاموش کردن این گزینه، پیش‌نویس‌های روی دستگاه حذف می‌شوند."}}
@@ -865,7 +865,7 @@
         "pl": {"stringUnit": {"state": "translated", "value": "Utrzymuj nieprawidłowy tekst na tym urządzeniu"}},
         "ru": {"stringUnit": {"state": "translated", "value": "Сохраняйте неточный текст на этом устройстве"}},
         "it": {"stringUnit": {"state": "translated", "value": "Mantenere un testo inesistente su questo dispositivo"}},
-        "ko": {"stringUnit": {"state": "translated", "value": "이 장치에 쓸데없는 텍스트를 유지하십시오."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "보내지 않은 텍스트를 이 기기에 저장"}},
         "id": {"stringUnit": {"state": "translated", "value": "Simpan teks yang tidak jelas pada perangkat ini"}},
         "th": {"stringUnit": {"state": "translated", "value": "บันทึกข้อความที่ไม่ถูกต้องบนอุปกรณ์นี้"}},
         "fa": {"stringUnit": {"state": "translated", "value": "نگه‌داشتن متن ارسال‌نشده در این دستگاه"}}
@@ -928,7 +928,7 @@
         "pl": {"stringUnit": {"state": "translated", "value": "Przejdź do pustych projektów"}},
         "ru": {"stringUnit": {"state": "translated", "value": "Перейти к пустым проектам"}},
         "it": {"stringUnit": {"state": "translated", "value": "Trasferimento a progetto vuoto"}},
-        "ko": {"stringUnit": {"state": "translated", "value": "빈 프로젝트로 이동"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "빈 초안으로 옮기기"}},
         "id": {"stringUnit": {"state": "translated", "value": "Bergerak ke kosong"}},
         "th": {"stringUnit": {"state": "translated", "value": "การเคลื่อนไหวไปยังโครงการที่ว่างเปล่า"}},
         "fa": {"stringUnit": {"state": "translated", "value": "انتقال به پیش‌نویس خالی"}}
@@ -970,7 +970,7 @@
         "pl": {"stringUnit": {"state": "translated", "value": "Wniosek o powrót do kontroli"}},
         "ru": {"stringUnit": {"state": "translated", "value": "Проекты Retry Check"}},
         "it": {"stringUnit": {"state": "translated", "value": "Ritorno del progetto di controllo"}},
-        "ko": {"stringUnit": {"state": "translated", "value": "Retry 프로젝트 체크"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "초안 다시 확인"}},
         "id": {"stringUnit": {"state": "translated", "value": "Rencana Retry Check"}},
         "th": {"stringUnit": {"state": "translated", "value": "การตรวจสอบการคืนเงิน"}},
         "fa": {"stringUnit": {"state": "translated", "value": "بررسی دوبارهٔ پیش‌نویس"}}
@@ -1012,7 +1012,7 @@
         "pl": {"stringUnit": {"state": "translated", "value": "Tekst tymczasowy pozostaje oddzielony. jest utracony, gdy opuszczasz ten czat."}},
         "ru": {"stringUnit": {"state": "translated", "value": "Временный текст остается отдельным. он теряется, когда вы покидаете этот чат."}},
         "it": {"stringUnit": {"state": "translated", "value": "Il testo temporaneo rimane separato. si perde quando si lascia questo chat."}},
-        "ko": {"stringUnit": {"state": "translated", "value": "일시적인 텍스트는 분리됩니다.이 채팅을 떠날 때 그것은 잃어 버립니다."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "임시 텍스트는 별도로 유지되며 이 채팅을 벗어나면 사라집니다."}},
         "id": {"stringUnit": {"state": "translated", "value": "Teks sementara tetap terpisah. ia hilang ketika Anda meninggalkan chat ini."}},
         "th": {"stringUnit": {"state": "translated", "value": "ภาษาไทย ภาษาไทย เป็นภาษาไทย ไทย เป็นภาษาญี่ปุ่น ไทย เป็น ไทย เป็น ประเทศไทย เป็น ภาษาไทย"}},
         "fa": {"stringUnit": {"state": "translated", "value": "متن موقت جدا می‌ماند و با خروج از این گفت‌وگو از دست می‌رود."}}
@@ -1033,7 +1033,7 @@
         "pl": {"stringUnit": {"state": "translated", "value": "Ten czat zmienił się lub nie mógł być sprawdzony. tekst poniżej znajduje się tylko na tym ekranie. Sprawdź czat ponownie i skopiować to, czego potrzebujesz."}},
         "ru": {"stringUnit": {"state": "translated", "value": "Этот чат изменился или не мог быть проверен. текст ниже находится только на этом экране. проверите чат снова и копируйте то, что вам нужно."}},
         "it": {"stringUnit": {"state": "translated", "value": "Questo chat è cambiato o non può essere verificato. il testo qui sotto è solo su questo schermo. controllare il chat di nuovo e copiare ciò che è necessario."}},
-        "ko": {"stringUnit": {"state": "translated", "value": "이 채팅이 변경되거나 확인할 수 없습니다. 아래의 텍스트는 이 화면에만 있습니다. 다시 채팅을 확인하고 필요한 것을 복사합니다."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "채팅이 변경되었거나 상태를 확인할 수 없습니다. 아래 텍스트는 이 화면에만 있습니다. 채팅을 다시 확인하고 필요한 내용을 복사하세요."}},
         "id": {"stringUnit": {"state": "translated", "value": "Perbualan ini berubah atau tidak dapat disahkan. teks di bawah ini hanya pada layar ini. periksa perbualan lagi dan salin apa yang Anda butuhkan."}},
         "th": {"stringUnit": {"state": "translated", "value": "แชทนี้ได้เปลี่ยนแปลงหรือไม่สามารถตรวจสอบได้ข้อความด้านล่างนี้จะอยู่ในหน้าจอนี้เท่านั้น ตรวจสอบการแชทอีกครั้งและคัดลอกสิ่งที่คุณต้องการ"}},
         "fa": {"stringUnit": {"state": "translated", "value": "این گفت‌وگو تغییر کرده یا تأیید آن ممکن نبوده است. متن زیر فقط در این صفحه در دسترس است. گفت‌وگو را دوباره بررسی و بخش‌های لازم را کپی کنید."}}
@@ -1054,7 +1054,7 @@
         "pl": {"stringUnit": {"state": "translated", "value": "Ten tekst nie może być przeniesiony automatycznie. sprawdź czat i skopiować tylko to, czego potrzebujesz."}},
         "ru": {"stringUnit": {"state": "translated", "value": "Этот текст не может быть перемещен автоматически. проверьте чат и копируйте только то, что вам нужно."}},
         "it": {"stringUnit": {"state": "translated", "value": "Questo testo non può essere spostato automaticamente. controllare il chat e copiare solo ciò di cui hai bisogno."}},
-        "ko": {"stringUnit": {"state": "translated", "value": "이 텍스트는 자동으로 이동할 수 없습니다. 채팅을 확인하고 필요한 것을 복사합니다."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "이 텍스트는 자동으로 옮길 수 없습니다. 채팅을 확인하고 필요한 내용만 복사하세요."}},
         "id": {"stringUnit": {"state": "translated", "value": "Teks ini tidak dapat dialihkan secara otomatis. periksa chat dan salin hanya apa yang Anda butuhkan."}},
         "th": {"stringUnit": {"state": "translated", "value": "ข้อความนี้ไม่สามารถเคลื่อนย้ายได้โดยอัตโนมัติ ตรวจสอบแชทและคัดลอกสิ่งที่คุณต้องการเท่านั้น"}},
         "fa": {"stringUnit": {"state": "translated", "value": "انتقال خودکار این متن ممکن نیست. گفت‌وگو را بررسی کنید و فقط بخش‌های لازم را کپی کنید."}}
@@ -1075,7 +1075,7 @@
         "pl": {"stringUnit": {"state": "translated", "value": "Napisz tekst tymczasowy"}},
         "ru": {"stringUnit": {"state": "translated", "value": "Напишите временный текст"}},
         "it": {"stringUnit": {"state": "translated", "value": "Scrivere testo temporaneo"}},
-        "ko": {"stringUnit": {"state": "translated", "value": "일시적인 글을 쓰기"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "임시 텍스트 작성"}},
         "id": {"stringUnit": {"state": "translated", "value": "Menulis teks sementara"}},
         "th": {"stringUnit": {"state": "translated", "value": "เขียนข้อความชั่วคราว"}},
         "fa": {"stringUnit": {"state": "translated", "value": "نوشتن متن موقت"}}
@@ -1180,7 +1180,7 @@
         "pl": {"stringUnit": {"state": "translated", "value": "Wcześniejsze rezerwacje OpenRoutera wciąż wciąż w trakcie (do dzisiaj, UTC)"}},
         "ru": {"stringUnit": {"state": "translated", "value": "Незавершённые резервирования OpenRouter за предыдущие дни (UTC)"}},
         "it": {"stringUnit": {"state": "translated", "value": "Importi ancora riservati su OpenRouter per i giorni precedenti (UTC)"}},
-        "ko": {"stringUnit": {"state": "translated", "value": "오늘 이전의 OpenRouter 정산 대기 금액(UTC 기준)"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "오늘 이전부터 보류 중인 OpenRouter 금액(UTC 기준)"}},
         "id": {"stringUnit": {"state": "translated", "value": "Dana OpenRouter yang masih dicadangkan dari hari-hari sebelumnya (UTC)"}},
         "th": {"stringUnit": {"state": "translated", "value": "ยอดที่ OpenRouter ยังกันไว้จากวันก่อนหน้า (UTC)"}},
         "fa": {"stringUnit": {"state": "translated", "value": "مبالغ رزروشدهٔ OpenRouter از روزهای قبل که هنوز تسویه نشده‌اند (UTC)"}}
@@ -1243,7 +1243,7 @@
         "pl": {"stringUnit": {"state": "translated", "value": "Oczekująca rezerwacja"}},
         "ru": {"stringUnit": {"state": "translated", "value": "Зарезервировано до расчёта"}},
         "it": {"stringUnit": {"state": "translated", "value": "Importo riservato in attesa di conferma"}},
-        "ko": {"stringUnit": {"state": "translated", "value": "정산 대기 중인 금액"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "보류 금액"}},
         "id": {"stringUnit": {"state": "translated", "value": "Dana yang masih dicadangkan"}},
         "th": {"stringUnit": {"state": "translated", "value": "ยอดที่กันไว้รอชำระ"}},
         "fa": {"stringUnit": {"state": "translated", "value": "مبلغ رزروشده در انتظار تسویه"}}
@@ -1327,7 +1327,7 @@
         "pl": {"stringUnit": {"state": "translated", "value": "Routiny pracy wymagają połączonego miejsca pracy"}},
         "ru": {"stringUnit": {"state": "translated", "value": "Рабочее пространство требует подключенного рабочего пространства"}},
         "it": {"stringUnit": {"state": "translated", "value": "Le routine di lavoro richiedono uno spazio di lavoro collegato"}},
-        "ko": {"stringUnit": {"state": "translated", "value": "워크 공간의 일상은 연결된 워크 공간이 필요합니다."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "작업 공간 루틴을 사용하려면 작업 공간에 연결하세요"}},
         "id": {"stringUnit": {"state": "translated", "value": "Ruang kerja yang perlu dihubungkan"}},
         "th": {"stringUnit": {"state": "translated", "value": "สารทํางานที่จําเป็นต้องมีพื้นที่ทํางานที่เชื่อมต่อ"}},
         "fa": {"stringUnit": {"state": "translated", "value": "برای اجرای روال‌های فضای کاری، باید به یک فضای کاری متصل باشید"}}
@@ -1348,7 +1348,7 @@
         "pl": {"stringUnit": {"state": "translated", "value": "W ustawieniach, połączyć się z StartupBot Desktop lub StartupBat Cloud obszar roboczy, do którego można uzyskać dostęp, a następnie wybierz tę połączenie."}},
         "ru": {"stringUnit": {"state": "translated", "value": "В Настройках, подключитесь к StartupBot Desktop или рабочему пространству StartupBat Cloud, к которому вы можете получить доступ, а затем выберите это соединение."}},
         "it": {"stringUnit": {"state": "translated", "value": "In Impostazioni, connettersi a StartupBot Desktop o a uno spazio di lavoro StartupBat Cloud che puoi accedere, quindi selezionare quella connessione."}},
-        "ko": {"stringUnit": {"state": "translated", "value": "설정에서 StartupBot Desktop 또는 StartupBat Cloud 작업 공간에 연결하여 액세스할 수 있는 다음 해당 연결을 선택합니다."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "설정에서 StartupBot Desktop 또는 접근 권한이 있는 StartupBot Cloud 작업 공간에 연결한 다음 해당 연결을 선택하세요."}},
         "id": {"stringUnit": {"state": "translated", "value": "Dalam Settings, sambungkan ke StartupBot Desktop atau ruang kerja StartupBon Cloud yang dapat Anda akses, kemudian pilih sambungan tersebut."}},
         "th": {"stringUnit": {"state": "translated", "value": "ในตั้งค่าการเชื่อมต่อกับ StartupBot Desktop หรือพื้นที่ทํางาน StartupBat Cloud ที่คุณสามารถเข้าถึงแล้วเลือกการเชื่อมโยงนั้น"}},
         "fa": {"stringUnit": {"state": "translated", "value": "در تنظیمات، به StartupBot Desktop یا یکی از فضاهای کاری StartupBot Cloud که به آن دسترسی دارید متصل شوید. سپس همان اتصال را انتخاب کنید."}}
@@ -1369,7 +1369,7 @@
         "pl": {"stringUnit": {"state": "translated", "value": "Zobacz wyniki osobistej AI w Programu AI. Powiadomienia o wycieczce dla tych wyścigów nie są dostępne."}},
         "ru": {"stringUnit": {"state": "translated", "value": "Посмотреть результаты личного ИИ в Планированном ИИ. Пожалуйста, уведомления о пуске для этих прогулок недоступны."}},
         "it": {"stringUnit": {"state": "translated", "value": "Visualizza i risultati personali di AI in Programmata AI. Le notifiche di push per queste corse non sono disponibili."}},
-        "ko": {"stringUnit": {"state": "translated", "value": "개인 AI 결과를 일정한 AI에서 확인합니다. 이러한 경주에 대한 펄스 알림은 사용할 수 없습니다."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "‘AI 예약 실행’에서 개인 AI 실행 결과를 확인하세요. 해당 실행의 푸시 알림은 지원되지 않습니다."}},
         "id": {"stringUnit": {"state": "translated", "value": "Lihat hasil AI pribadi di Jadual AI. Pemberitahuan push untuk rute ini tidak tersedia."}},
         "th": {"stringUnit": {"state": "translated", "value": "ดูผลการ AI ส่วนตัวใน AI ระยะเวลา ข้อแจ้งเตือน push สําหรับการแข่งขันเหล่านี้ไม่สามารถใช้ได้"}},
         "fa": {"stringUnit": {"state": "translated", "value": "نتایج شخصی هوش مصنوعی را در «هوش مصنوعی زمان‌بندی‌شده» ببینید. برای این اجراها اعلان پوش در دسترس نیست."}}
@@ -1600,7 +1600,7 @@
         "pl": {"stringUnit": {"state": "translated", "value": "Wyślij zadania na komputerze, który otrzymuje"}},
         "ru": {"stringUnit": {"state": "translated", "value": "Посылайте десктопные задания в мой приемный компьютер"}},
         "it": {"stringUnit": {"state": "translated", "value": "Invia i compiti desktop al mio computer ricevente"}},
-        "ko": {"stringUnit": {"state": "translated", "value": "내 수신 컴퓨터에 데스크톱 작업을 보내기"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "수신 컴퓨터로 데스크톱 작업 보내기"}},
         "id": {"stringUnit": {"state": "translated", "value": "Mengirim tugas desktop ke komputer yang saya terima"}},
         "th": {"stringUnit": {"state": "translated", "value": "ส่งงานเดสก์ท็อปไปยังคอมพิวเตอร์ที่รับ"}},
         "fa": {"stringUnit": {"state": "translated", "value": "ارسال وظایف دسکتاپ به رایانهٔ گیرندهٔ من"}}
@@ -1621,7 +1621,7 @@
         "pl": {"stringUnit": {"state": "translated", "value": "Zbyt wiele prób podpisania. Poczekaj, zanim spróbuj ponownie."}},
         "ru": {"stringUnit": {"state": "translated", "value": "Слишком много попыток подписаться. Дождайтесь, пока не попробуете снова."}},
         "it": {"stringUnit": {"state": "translated", "value": "Tanti tentativi di firma. Aspettate prima di provare di nuovo."}},
-        "ko": {"stringUnit": {"state": "translated", "value": "너무 많은 서명 시도. 다시 시도하기 전에 기다려라."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "로그인 시도 횟수가 너무 많습니다. 잠시 후 다시 시도하세요."}},
         "id": {"stringUnit": {"state": "translated", "value": "Terlalu banyak upaya pendaftaran. Tunggu sebelum mencoba lagi."}},
         "th": {"stringUnit": {"state": "translated", "value": "การพยายามลงทะเบียนมากเกินไป รอก่อนที่จะลองอีกครั้ง"}},
         "fa": {"stringUnit": {"state": "translated", "value": "دفعات تلاش برای ورود بیش از حد مجاز است. کمی صبر کنید و دوباره تلاش کنید."}}
@@ -1642,7 +1642,7 @@
         "pl": {"stringUnit": {"state": "translated", "value": "Usługa rejestracji nie jest dostępna. Spróbuj ponownie później."}},
         "ru": {"stringUnit": {"state": "translated", "value": "Сервис подписки недоступен. Попробуйте снова позже."}},
         "it": {"stringUnit": {"state": "translated", "value": "Il servizio di iscrizione non è disponibile. Prova di nuovo dopo."}},
-        "ko": {"stringUnit": {"state": "translated", "value": "등록 서비스는 사용할 수 없습니다. 나중에 다시 시도해 보세요."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "로그인 서비스를 사용할 수 없습니다. 나중에 다시 시도하세요."}},
         "id": {"stringUnit": {"state": "translated", "value": "Layanan sign-in tidak tersedia. Cobalah lagi nanti."}},
         "th": {"stringUnit": {"state": "translated", "value": "บริการลงทะเบียนไม่สามารถใช้ได้ ลองอีกครั้งหลังจากนั้น"}},
         "fa": {"stringUnit": {"state": "translated", "value": "سرویس ورود در دسترس نیست. بعداً دوباره تلاش کنید."}}
@@ -1663,7 +1663,7 @@
         "pl": {"stringUnit": {"state": "translated", "value": "Kod nie może być sprawdzony. Sprawdź kod lub poproś o nowy."}},
         "ru": {"stringUnit": {"state": "translated", "value": "Код не может быть проверен. Проверьте код или попросите новый."}},
         "it": {"stringUnit": {"state": "translated", "value": "Il codice non è stato verificato. Verificare il codice o richiedere un nuovo."}},
-        "ko": {"stringUnit": {"state": "translated", "value": "코드는 확인할 수 없었다. 코드를 확인하거나 새 코드를 요청하십시오."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "인증 코드를 확인할 수 없습니다. 코드를 확인하거나 새 코드를 요청하세요."}},
         "id": {"stringUnit": {"state": "translated", "value": "Kode tersebut tidak bisa diperiksa. Periksa kode atau minta kode baru."}},
         "th": {"stringUnit": {"state": "translated", "value": "รหัสไม่สามารถตรวจสอบได้ ตรวจสอบรหัสหรือขอรหัสใหม่"}},
         "fa": {"stringUnit": {"state": "translated", "value": "کد تأیید نشد. کد را بررسی کنید یا کد جدیدی بخواهید."}}
@@ -1684,7 +1684,7 @@
         "pl": {"stringUnit": {"state": "translated", "value": "Nie potwierdziliśmy, że kod został wysłany. Sprawdź swój e-mail lub poproś o inny kod."}},
         "ru": {"stringUnit": {"state": "translated", "value": "Мы не могли подтвердить, что код был направлен. Проверьте свой адрес электронной почты или попросите другой код."}},
         "it": {"stringUnit": {"state": "translated", "value": "Non potremmo confermare che il codice è stato inviato. Verifica il tuo email o chiedi un altro codice."}},
-        "ko": {"stringUnit": {"state": "translated", "value": "코드가 발송되었는지 확인할 수 없었습니다. 이메일을 확인하거나 다른 코드를 요청하십시오."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "인증 코드가 발송되었는지 확인할 수 없습니다. 이메일을 확인하거나 새 코드를 요청하세요."}},
         "id": {"stringUnit": {"state": "translated", "value": "Kami tidak dapat mengkonfirmasi bahwa kode tersebut dikirim. Periksa email Anda atau minta kode lain."}},
         "th": {"stringUnit": {"state": "translated", "value": "เราไม่สามารถยืนยันว่ารหัสถูกส่ง ตรวจสอบอีเมลของคุณหรือขอรหัสอื่น ๆ"}},
         "fa": {"stringUnit": {"state": "translated", "value": "ارسال کد تأیید نشد. ایمیلتان را بررسی کنید یا کد دیگری بخواهید."}}
@@ -1705,7 +1705,7 @@
         "pl": {"stringUnit": {"state": "translated", "value": "Sign-in się nie udało Sprawdź kod i spróbuj ponownie."}},
         "ru": {"stringUnit": {"state": "translated", "value": "Подпис неудачен. Проверьте код и попробуйте снова."}},
         "it": {"stringUnit": {"state": "translated", "value": "Il Sign-in è fallito Verifica il codice e prova di nuovo."}},
-        "ko": {"stringUnit": {"state": "translated", "value": "서명 실패 코드를 확인하고 다시 시도하십시오."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "로그인하지 못했습니다. 코드를 확인하고 다시 시도하세요."}},
         "id": {"stringUnit": {"state": "translated", "value": "Tanda masuk gagal. Periksa kode dan coba lagi."}},
         "th": {"stringUnit": {"state": "translated", "value": "การลงทะเบียนล้มเหลว ตรวจสอบรหัสและลองอีกครั้ง"}},
         "fa": {"stringUnit": {"state": "translated", "value": "ورود ناموفق بود. کد را بررسی کنید و دوباره تلاش کنید."}}

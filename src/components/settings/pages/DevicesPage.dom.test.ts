@@ -949,6 +949,7 @@ describe("Add a device, in the page", () => {
     const commands = () => [...document.querySelectorAll("[data-server-command]")].map(line => line.textContent);
     expect(commands()).toEqual(["pnpm startupbot account login && pnpm startupbot serve --tunnel", "pnpm startupbot serve --tailscale"]);
     expect($("[data-add-server-why]")?.textContent).toContain("trusted StartupBot checkout");
+    expect($("[data-add-server-why] bdi[dir=ltr]")?.textContent).toBe("pnpm install --frozen-lockfile");
     const url = `https://github.com/tigerthong1102/MoonBot/releases/download/v${__APP_VERSION__}/startupbot-${__APP_VERSION__}.tgz`;
     await click("[data-server-release-check]");
     expect(document.body.textContent).toContain("We couldn’t confirm that this version’s package is available on GitHub");

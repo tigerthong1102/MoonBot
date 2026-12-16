@@ -86,6 +86,9 @@ window.renderScene = async (code, view) => {
   if (share && !find("[data-share-safety=" + (view === "guestShare" ? "guest" : "own") + "]")) throw Error("Missing share notice");
   if (/devices(Page)?[.][a-zA-Z]+[.]/.test(document.body.innerText)) throw Error("Untranslated device label");
   if (view === "serverCommands") {
+    const install = find("[data-add-server-why] bdi[dir=ltr]");
+    const flag = install?.querySelector("span");
+    if (install?.textContent !== "pnpm install --frozen-lockfile" || flag?.textContent !== "--frozen-lockfile" || flag.getClientRects().length !== 1) throw Error("Split install option " + code);
     const commands = document.querySelectorAll("[data-server-command]");
     if (commands.length !== 2) throw Error("Missing server command");
     for (const [idx, flag] of ["--tunnel", "--tailscale"].entries()) {

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Loader2 } from "lucide-react";
-import type { WorkspaceBackupExportStatus, WorkspaceBackupSummary } from "../../shared/workspace-backup";
+import { validWorkspaceBackupPassword as validPassword, type WorkspaceBackupExportStatus, type WorkspaceBackupSummary } from "../../shared/workspace-backup";
 import { api } from "@/state/store";
 import { backupExclusionText, backupWarningText } from "@/lib/workspace-backup-notes";
 import { intlLocale, isolateLtr, t } from "@/lib/i18n";
@@ -13,7 +13,6 @@ import { WorkspaceBackupRestartNotice, type BackupStatus } from "./WorkspaceBack
 
 export { WorkspaceBackupRecovery, WorkspaceBackupRestartNotice } from "./WorkspaceBackupRecovery";
 
-const validPassword = (value: string) => value.length >= 12 && value.length <= 1024;
 const EXPORT_REQUEST = "omb-backup-export-request";
 const exportJobPath = (id: string) => `/api/workspace-backup/export-jobs/${encodeURIComponent(id)}`;
 const downloadPath = (id: string) => `/api/workspace-backup/download/${encodeURIComponent(id)}`;
@@ -27,6 +26,12 @@ function rememberExportRequest(id: string | null): void {
     if (id === null) sessionStorage.removeItem(EXPORT_REQUEST);
     else sessionStorage.setItem(EXPORT_REQUEST, id);
   } catch {}
+}
+
+function backupFailure(cause: unknown) {
+  const message = cause instanceof Error ? cause.message : String(cause);
+  const body = cause instanceof Error && "body" in cause ? cause.body : undefined;
+  return { message, body };
 }
 
 function retryableExportRequest(error: unknown): boolean {
@@ -62,7 +67,8 @@ export function WorkspaceBackupSettings({ layout = BOTH_ROWS }: { layout?: (rows
   const [busy, setBusy] = useState<"export" | "preview" | "restore" | null>(null);
   const lock = useRef(false);
   const alive = useRef(true);
-  const [error, setError] = useState<string | null>(null);
+  const [failure, setError] = useState<{ message: string; body?: unknown } | null>(null);
+  const error = failure && serverErrorText(failure.body, failure.message);
   const [exportPassword, setExportPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [importPassword, setImportPassword] = useState("");
@@ -87,7 +93,7 @@ export function WorkspaceBackupSettings({ layout = BOTH_ROWS }: { layout?: (rows
       const result: BackupStatus = await api("/api/workspace-backup/status");
       if (alive.current) { setStatus(result); setError(null); }
     } catch (cause) {
-      if (alive.current) { setStatus(null); setError(cause instanceof Error ? cause.message : String(cause)); }
+      if (alive.current) { setStatus(null); setError(backupFailure(cause)); }
     }
   }, []);
   useEffect(() => {
@@ -159,7 +165,7 @@ export function WorkspaceBackupSettings({ layout = BOTH_ROWS }: { layout?: (rows
     setError(null);
     const revision = importRevision.current;
     try { await work(); }
-    catch (cause) { if (alive.current && (operation !== "preview" || revision === importRevision.current)) setError(cause instanceof Error ? cause.message : String(cause)); }
+    catch (cause) { if (alive.current && (operation !== "preview" || revision === importRevision.current)) setError(backupFailure(cause)); }
     finally { lock.current = false; if (alive.current) setBusy(null); }
   };
 
@@ -188,7 +194,7 @@ export function WorkspaceBackupSettings({ layout = BOTH_ROWS }: { layout?: (rows
   });
 
   const previewBackup = () => perform("preview", async () => {
-    if (!file || !importPassword) return;
+    if (!file || !validPassword(importPassword)) return;
     const revision = importRevision.current;
     const current = () => alive.current && revision === importRevision.current;
     setPreview(null);
@@ -248,10 +254,10 @@ export function WorkspaceBackupSettings({ layout = BOTH_ROWS }: { layout?: (rows
           {!exportPending && (!status || status.busy) && <span role="status">{status?.busy ? t("backup.serverBusy") : t("backup.checkStatus")}{" "}<button type="button" onClick={() => void refresh()} className="cursor-pointer text-accent-text hover:underline">{t("connectors.action.retry")}</button></span>}
           {error && <span role="alert" className="block break-words text-danger">{error}</span>}
         </>}>
-        <button type="button" className="ui-button" disabled={disabled} data-backup-export="" onClick={() => setExporting(true)}>{t("backup.exportAction")}</button>
+        <button type="button" className="ui-button" disabled={disabled} data-backup-export="" onClick={() => { setError(null); setExporting(true); }}>{t("backup.exportAction")}</button>
       </SettingRow>,
       importRow: <SettingRow className="workspace-backup-row" title={t("backup.import")} subtitle={t("backup.importShort")}>
-        <button type="button" className="ui-button" disabled={disabled} data-backup-import="" onClick={() => setImporting(true)}>{t("backup.chooseFile")}</button>
+        <button type="button" className="ui-button" disabled={disabled} data-backup-import="" onClick={() => { setError(null); setImporting(true); }}>{t("backup.chooseFile")}</button>
       </SettingRow>,
     })}
     {exporting && (
@@ -259,11 +265,12 @@ export function WorkspaceBackupSettings({ layout = BOTH_ROWS }: { layout?: (rows
         <form id="backup-export" className="flex flex-col gap-4 [overflow-wrap:anywhere]" onSubmit={(event) => { event.preventDefault(); void exportBackup(); }}>
           <p data-autofocus="" tabIndex={-1} className="text-[13px] leading-[18px] text-ink-secondary">{t("backup.passwordHint")}</p>
           <SettingsField label={t("backup.exportPassword")}>
-            <input type="password" autoComplete="new-password" minLength={12} maxLength={1024} required disabled={disabled} value={exportPassword} onChange={(event) => setExportPassword(event.target.value)} className={SETTINGS_INPUT} />
+            <input type="password" autoComplete="new-password" required disabled={disabled} value={exportPassword} onChange={(event) => setExportPassword(event.target.value)} className={SETTINGS_INPUT} />
           </SettingsField>
           <SettingsField label={t("backup.confirmPassword")}>
-            <input type="password" autoComplete="new-password" minLength={12} maxLength={1024} required disabled={disabled} value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} className={SETTINGS_INPUT} />
+            <input type="password" autoComplete="new-password" required disabled={disabled} value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} className={SETTINGS_INPUT} />
           </SettingsField>
+          {exportPassword && !validPassword(exportPassword) && <p role="status" className="text-[12px] text-ink-secondary">{t("serverError.workspaceBackup.passwordLimits")}</p>}
           {error && <p role="alert" className="break-words text-[12px] leading-4 text-danger">{error}</p>}
           <div className="flex flex-wrap items-center justify-end gap-2">
             <button type="button" className="ui-button" onClick={closeExport}>{t("common.cancel")}</button>
@@ -289,14 +296,15 @@ export function WorkspaceBackupSettings({ layout = BOTH_ROWS }: { layout?: (rows
           </div>
           {!preview && (
             <SettingsField label={t("backup.importPassword")}>
-              <input type="password" autoComplete="off" maxLength={1024} required disabled={disabled || !file} value={importPassword} onChange={(event) => setImportPassword(event.target.value)} className={SETTINGS_INPUT} />
+              <input type="password" autoComplete="off" required disabled={disabled || !file} value={importPassword} onChange={(event) => { setImportPassword(event.target.value); setError(null); }} className={SETTINGS_INPUT} />
             </SettingsField>
           )}
+          {!preview && importPassword && !validPassword(importPassword) && <p role="status" className="text-[12px] text-ink-secondary">{t("serverError.workspaceBackup.passwordLimits")}</p>}
           {!preview && error && <p role="alert" className="break-words text-[12px] leading-4 text-danger">{error}</p>}
           {!preview && (
             <div className="flex flex-wrap items-center justify-end gap-2">
               <button type="button" className="ui-button" onClick={closeImport}>{t("common.cancel")}</button>
-              <button type="submit" disabled={disabled || !file || !importPassword} className="ui-button ui-button-primary gap-1.5">
+              <button type="submit" disabled={disabled || !file || !validPassword(importPassword)} className="ui-button ui-button-primary gap-1.5">
                 {busy === "preview" && <Loader2 aria-hidden="true" size={14} className="animate-spin" />}{busy === "preview" ? t("backup.validating") : t("backup.validate")}
               </button>
             </div>

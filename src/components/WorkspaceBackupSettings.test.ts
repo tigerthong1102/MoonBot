@@ -1,6 +1,7 @@
 import { Children, createElement, isValidElement, type EffectCallback, type ReactElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { loadLocale, setLocale, t } from "@/lib/i18n";
 import type { WorkspaceBackupSummary } from "../../shared/workspace-backup";
 
 const fixture = vi.hoisted(() => ({ values: [] as unknown[], refs: [] as Array<{ current: unknown }>, index: 0, refIndex: 0, effects: [] as EffectCallback[], api: vi.fn() }));
@@ -202,6 +203,39 @@ describe("Settings full backups", () => {
     expect(html).not.toContain("Replace installation");
     expect(html).not.toContain("closed.ombbackup");
     expect(fixture.api).toHaveBeenCalledTimes(phase === "upload" ? 2 : 3);
+  });
+
+  it.each(["short", "字".repeat(342), "a".repeat(1025)])("rejects invalid passwords before file transfer %#", async password => {
+    await ready();
+    expect(await loadLocale("vi")).toBe("vi");
+    try {
+      open("import");
+      render().nodes.find(node => node.props.type === "file")!.props.onChange!({ target: { files: [new File(["archive"], "fixture.ombbackup")] } });
+      change(render().nodes.find(node => node.props.type === "password")!, password);
+      submit(formOf("backup-import")); await flush();
+      expect(fixture.api).toHaveBeenCalledTimes(1);
+      expect(render().html).toContain(t("serverError.workspaceBackup.passwordLimits"));
+      expect(render().html).not.toContain(t("backup.replace"));
+    } finally { setLocale("en"); }
+  });
+
+  it("retranslates the preview failure with its server key and clears it before exporting", async () => {
+    await ready(); open("import");
+    render().nodes.find(node => node.props.type === "file")!.props.onChange!({ target: { files: [new File(["archive"], "fixture.ombbackup")] } });
+    change(render().nodes.find(node => node.props.type === "password")!, "wrong password");
+    const key = "serverError.workspaceBackup.previewFailed";
+    const english = t(key);
+    fixture.api.mockResolvedValueOnce({ id: "upload" }).mockRejectedValueOnce(Object.assign(new Error(english), { body: { errorKey: key } }));
+    submit(formOf("backup-import")); await flush();
+    expect(render().html).toContain(english);
+    try {
+      expect(await loadLocale("vi")).toBe("vi");
+      expect(render().html).toContain(t(key));
+      expect(render().html).not.toContain(english);
+      nodes(formOf("backup-import")).find(node => node.type === "button" && node.props.children === t("common.cancel"))!.props.onClick!();
+      open("export");
+      expect(render().html).not.toContain(t(key));
+    } finally { setLocale("en"); }
   });
 
   it("does not offer a replacement after failed password validation", async () => {

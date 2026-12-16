@@ -4,6 +4,7 @@ import { backupExclusions, backupWarnings, countedWarnings } from "../../shared/
 import { TEAM_APP_EVENT_OMISSION } from "../../shared/workspace-backup";
 import { intlLocale, loadLocale, t } from "@/lib/i18n";
 import { WORKSPACE_RESTORE_MARKER } from "@/lib/workspace-backup-client";
+import { companyScene } from "./company-backup-scenes";
 import { SettingsLook } from "@/components/SettingsPrimitives";
 import { WorkspaceBackupSettings, WorkspaceBackupRecovery, WorkspaceBackupRestartNotice } from "@/components/WorkspaceBackupSettings";
 
@@ -28,6 +29,18 @@ const edit = (field, value) => flushSync(() => {
   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(field, value);
   field.dispatchEvent(new Event("input", { bubbles: true }));
 });
+const checkContrast = button => {
+  const colors = getComputedStyle(button);
+  const luminance = css => {
+    const values = css.match(/[\d.]+/g).slice(0, 3).map(value => Number(value) / 255);
+    return values.reduce((total, v, i) => total + [0.2126, 0.7152, 0.0722][i] * (v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4), 0);
+  };
+  const foreground = luminance(colors.color);
+  const background = luminance(colors.backgroundColor);
+  if ((Math.max(foreground, background) + .05) / (Math.min(foreground, background) + .05) < 4.5) {
+    throw Error("Destructive button contrast " + colors.color + " on " + colors.backgroundColor);
+  }
+};
 const filename = "Studio-2026-12-17-" + "NorthWing".repeat(5) + ".ombbackup";
 const path = "Projects/" + "International".repeat(5) + "/Folder";
 const summary = {
@@ -45,10 +58,18 @@ window.renderScene = async (code, view) => {
     if (route === "/api/workspace-backup/status") return Response.json(blocked
       ? { busy: false, restoreBlockedId: "fixture", restoreBlockedReason: "test" } : { busy: false });
     if (route === "/api/workspace-backup/upload") return Response.json({ id: "fixture" });
+    if (route === "/api/workspace-backup/preview" && view === "rejected") {
+      return Response.json({ error: "fixture failure", errorKey: "serverError.workspaceBackup.previewFailed" }, { status: 400 });
+    }
     if (route === "/api/workspace-backup/preview") return Response.json({ id: "fixture", summary });
     throw Error("Unexpected backup operation " + route);
   };
-  if (blocked) {
+  if (view.startsWith("company:")) {
+    const render = node => flushSync(() => root.render(<SettingsLook.Provider value>
+      <div data-settings-look="simple" className="p-4">{node}</div>
+    </SettingsLook.Provider>));
+    await companyScene(view.slice(8), { render, edit, waitFor, summary, checkContrast });
+  } else if (blocked) {
     localStorage.setItem(WORKSPACE_RESTORE_MARKER, "fixture");
     try {
       flushSync(() => root.render(<WorkspaceBackupRecovery />));
@@ -76,6 +97,18 @@ window.renderScene = async (code, view) => {
       input.files = transfer.files;
       flushSync(() => input.dispatchEvent(new Event("change", { bubbles: true })));
       if (find("#backup-import bdi").textContent !== filename) throw Error("Wrong filename");
+      if (view === "rejected") {
+        const password = find("#backup-import input[type=password]");
+        const submit = find("#backup-import button[type=submit]");
+        for (const sample of ["short", "字".repeat(342)]) {
+          edit(password, sample);
+          if (!submit.disabled || !find("#backup-import [role=status]")?.textContent.includes(t("serverError.workspaceBackup.passwordLimits"))) throw Error("Password limit " + code);
+        }
+        edit(password, "wrong password");
+        flushSync(() => submit.click());
+        const rejection = await waitFor("#backup-import [role=alert]");
+        if (rejection.textContent !== t("serverError.workspaceBackup.previewFailed") || find("[data-backup-replace]")) throw Error("Invalid preview " + code);
+      }
       if (view === "preview") {
         edit(find("#backup-import input[type=password]"), "fixture password");
         flushSync(() => find("#backup-import button[type=submit]").click());
@@ -85,21 +118,12 @@ window.renderScene = async (code, view) => {
         }
         const field = find('[role=dialog] input[spellcheck=false]');
         const replace = find("[data-backup-replace]");
-        const colors = getComputedStyle(replace);
-        const luminance = css => {
-          const values = css.match(/[\d.]+/g).slice(0, 3).map(value => Number(value) / 255);
-          return values.reduce((total, v, i) => total + [0.2126, 0.7152, 0.0722][i] * (v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4), 0);
-        };
         if (field.dir !== "ltr" || !field.closest("label").textContent.includes("REPLACE") || replace.textContent !== t("backup.replace")) throw Error("Wrong confirmation " + code);
         for (const text of ["replace", "REPLACE ", "REPLACE"]) {
           edit(field, text);
           if (replace.disabled === (text === "REPLACE")) throw Error("Unsafe confirmation " + code);
         }
-        const foreground = luminance(colors.color);
-        const background = luminance(colors.backgroundColor);
-        if ((Math.max(foreground, background) + .05) / (Math.min(foreground, background) + .05) < 4.5) {
-          throw Error("Replacement contrast " + colors.color + " on " + colors.backgroundColor);
-        }
+        checkContrast(replace);
       }
     }
   }

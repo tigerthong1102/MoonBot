@@ -1,9 +1,11 @@
+import { readFileSync } from "node:fs";
 import { Children, createElement, isValidElement, type EffectCallback, type ReactElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ManagedDesktopBridge, ManagedDesktopState } from "../../electron/managed-desktop.mjs";
 import type { WorkspaceBackupSummary } from "../../shared/workspace-backup";
-import { setLocale } from "@/lib/i18n";
+import { companyBackupNotice, companyBackupNotices } from "@/lib/company-backup-notices";
+import { loadLocale, setLocale, t } from "@/lib/i18n";
 import { WORKSPACE_RESTORE_MARKER } from "@/lib/workspace-backup-client";
 
 const fixture = vi.hoisted(() => ({ values: [] as unknown[], index: 0, effects: [] as EffectCallback[] }));
@@ -164,7 +166,7 @@ describe("optional Company cloud backup settings", () => {
     render(true); effects(); await flush();
     const html = render(true).html;
     expect(html).toContain("Daily company backups are paused until this computer reconnects");
-    expect(html).toContain("Waiting for this installation and the company connection to be ready.");
+    expect(html).toContain("Daily backups are paused.");
     expect(bridge.list).not.toHaveBeenCalled();
     const saved = () => { fixture.index = 0; fixture.effects = []; const tree = SavedCompanyBackupSchedule({ bridge }); return nodes(tree); };
     fixture.values = [];
@@ -173,6 +175,71 @@ describe("optional Company cloud backup settings", () => {
     toggle.props.onClick!(); await flush();
     expect(bridge.configureSchedule).toHaveBeenCalledExactlyOnceWith({ enabled: false });
     expect(saved()).toEqual([]);
+  });
+
+  it("does not hide a newly paused backup behind a stale disconnected snapshot", async () => {
+    let resolve!: (state: CompanyBackupState) => void;
+    vi.mocked(bridge.state).mockReturnValue(new Promise(done => { resolve = done; }));
+    const saved = () => {
+      fixture.index = 0; fixture.effects = [];
+      return SavedCompanyBackupSchedule({ bridge });
+    };
+    saved(); effects();
+    pushBackup({ busy: false, schedule: { enabled: true, status: "paused", message: "Turning daily backups off." } });
+    resolve({ busy: false, schedule: { enabled: false, status: "off" } }); await flush();
+    expect(content(saved())).toContain(t("companyBackup.notice.turningOff"));
+    expect(bridge.list).not.toHaveBeenCalled();
+  });
+
+  it("links known Electron replies to reviewed messages and ignores unrecognized details", () => {
+    const sources = ["company-backup-schedule", "company-backups", "main"].map(name =>
+      readFileSync(new URL(`../../electron/${name}.mjs`, import.meta.url), "utf8")).join("\n");
+    expect(companyBackupNotices.size).toBe(53);
+    expect(new Set(companyBackupNotices.values()).size).toBe(38);
+    for (const [native, key] of companyBackupNotices) {
+      expect(sources.includes(JSON.stringify(native)), native).toBe(true);
+      expect(companyBackupNotice(native)).toBe(t(key));
+    }
+    expect(companyBackupNotice("unknown diagnostic")).toBeUndefined();
+  });
+
+  it("localizes the latest transfer failure without leaking raw replies or stale details into another action", async () => {
+    await ready();
+    const reply = "The archive download was incomplete.";
+    vi.mocked(bridge.prepareRestore).mockImplementationOnce(async () => {
+      pushBackup({ busy: true, kind: "restore" });
+      pushBackup({ busy: false, message: reply });
+      throw Error("private diagnostic");
+    });
+    await validateRestore();
+    expect(render().html).toContain(t("companyBackup.transfer.invalid_archive"));
+    expect(render().html).not.toContain(reply);
+    const english = t("companyBackup.transfer.invalid_archive");
+    expect(await loadLocale("de")).toBe("de");
+    expect(render().html).not.toContain(english);
+    expect(render().html).toContain(t("companyBackup.transfer.invalid_archive"));
+    expect(render().html).not.toContain("private diagnostic");
+    button(t("companyBackup.cancel")).props.onClick!();
+    button(t("companyBackup.create")).props.onClick!();
+    expect(render().html).not.toContain(t("companyBackup.transfer.invalid_archive"));
+    vi.mocked(bridge.create).mockRejectedValueOnce(Error("private diagnostic"));
+    submit(form()); await flush();
+    expect(render().html).toContain(t("companyBackup.actionFailed"));
+    expect(render().html).not.toContain("private diagnostic");
+  });
+
+  it("keeps a native failure localized when changing languages and masks unknown messages", async () => {
+    await ready();
+    pushBackup({ busy: false, message: "The archive download was incomplete." });
+    const english = t("companyBackup.transfer.invalid_archive");
+    expect(render().html).toContain(english);
+    expect(await loadLocale("vi")).toBe("vi");
+    expect(render().html).not.toContain(english);
+    expect(render().html).toContain(t("companyBackup.transfer.invalid_archive"));
+    expect(render().html).not.toContain("The archive download was incomplete.");
+    pushBackup({ busy: false, message: "private diagnostic" });
+    expect(render().html).toContain(t("companyBackup.actionFailed"));
+    expect(render().html).not.toContain("private diagnostic");
   });
 
   it("waits for the eligible organization before loading backup state and scopes its child to that identity", async () => {
@@ -226,8 +293,8 @@ describe("optional Company cloud backup settings", () => {
     await ready();
     const html = render().html;
     expect(html).toContain("512 MiB of 1 GiB used or reserved");
-    expect(html).toContain("Up to 5 snapshots kept after a successful backup");
-    expect(html).toContain("4 unfinished uploads or cleanups");
+    expect(html).toContain("Maximum number of snapshots kept: 5");
+    expect(html).toContain("Backups awaiting completion or cleanup: 4");
     expect(html).toContain(new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short" }).format(new Date(readyEntry.completedAt!)));
     expect(html).toContain(READY_ID);
     expect(html).not.toContain("pending-fixture"); expect(html).not.toContain("pending-version");
@@ -363,7 +430,7 @@ describe("optional Company cloud backup settings", () => {
     vi.mocked(bridge.configureSchedule!).mockResolvedValueOnce({ busy: false, schedule: { enabled: true, status: "waiting", nextBackupAt: Date.parse("2026-09-16T10:00:00Z") } });
     await ready(); scheduleSwitch().props.onClick!();
     expect(render().html).toContain("personal conversations and files");
-    expect(render().html).toContain("starting in 24 hours");
+    expect(render().html).toContain("The first backup is due in 24 hours");
     expect(render().html).toContain("does not create a separate installation for work");
     expect(render().html).toContain("No backup password needed");
     expect(passwords()).toHaveLength(0);
@@ -374,7 +441,7 @@ describe("optional Company cloud backup settings", () => {
     const submitForm = form(); submit(submitForm); submit(submitForm); await flush();
     expect(bridge.configureSchedule).toHaveBeenCalledExactlyOnceWith({ enabled: true, confirmation: "BACK UP THIS WORKSPACE DAILY" });
     expect(render().html).toContain('aria-checked="true"');
-    expect(render().html).toContain("Next attempt:");
+    expect(render().html).toContain("Next attempt due:");
     expect(render().html).not.toContain(PASSWORD);
     expect([...storage.values()]).not.toContain(PASSWORD);
     expect(bridge.create).not.toHaveBeenCalled();
@@ -411,6 +478,29 @@ describe("optional Company cloud backup settings", () => {
     pushBackup(scheduleOff);
     resolve({ busy: false, schedule: { enabled: true, status: "waiting" } }); await flush();
     expect(render().html).toContain('aria-checked="false"');
+  });
+
+  it.each(["idle", "success", "failure"])("keeps the native preview failure after background refresh (%s)", async refresh => {
+    const schedule = { enabled: true, status: "waiting" as const, lastBackupAt: 3000 };
+    vi.mocked(bridge.state).mockResolvedValue({ busy: false, schedule });
+    await ready();
+    let finish!: () => void;
+    vi.mocked(bridge.list).mockReturnValueOnce(new Promise((resolve, reject) => {
+      finish = () => refresh === "failure" ? reject(Error("private diagnostic")) : resolve({
+        backups: [readyEntry], usedBytes: 4096, limits: { ownerQuotaBytes: 1024 ** 3, retainedSnapshots: 5 },
+      });
+    }));
+    if (refresh !== "idle") button(t("companyBackup.refresh")).props.onClick!();
+    vi.mocked(bridge.prepareRestore).mockImplementationOnce(async () => {
+      pushBackup({ busy: true, kind: "restore", schedule });
+      pushBackup({ busy: false, message: "The archive download was incomplete.", schedule });
+      throw Error("private diagnostic");
+    });
+    await validateRestore();
+    finish(); await flush();
+    expect(render().html).toContain(t("companyBackup.transfer.invalid_archive"));
+    expect(render().html).not.toContain("private diagnostic");
+    expect(bridge.list).toHaveBeenCalledTimes(refresh === "idle" ? 1 : 2);
   });
 
   it("refreshes the archive list once when a scheduled backup completes in the background", async () => {

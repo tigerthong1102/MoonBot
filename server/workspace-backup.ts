@@ -26,6 +26,7 @@ import { omittedAsTeamPrivate, routinesWithoutTeamPrivate, stripTeamPrivate, TEA
 import { flushLaterSaves } from "./save-batch.ts";
 import { materializedRegistryRecords, readRegistryFolder, type RegistryPart } from "./registry-folder.ts";
 import { DATA_TABLES, foldLegacySidecars, LEGACY_SIDECARS, LIVE_DATABASE_SIDECARS, SNAPSHOT_DATABASES, snapshotDatabases, tooLargeError } from "./workspace-backup-databases.ts";
+import { validWorkspaceBackupPassword } from "../shared/workspace-backup.ts";
 import type { WorkspaceBackupClientState, WorkspaceBackupPrivateMetadata, WorkspaceBackupSummary, WorkspaceLeftBehind } from "../shared/workspace-backup.ts";
 
 export type { WorkspaceBackupSummary, WorkspaceBackupPrivateMetadata } from "../shared/workspace-backup.ts";
@@ -159,8 +160,8 @@ function assertLocalAuthOutsideSnapshot(dataDir: string, followed: readonly Foll
   }
 }
 function passwordKey(password: string, salt: Buffer): Promise<Buffer> {
-  if (typeof password !== "string" || password.length < 12 || Buffer.byteLength(password) > 1024) {
-    throw new Error("Use a backup password of at least 12 characters (at most 1024 bytes).");
+  if (!validWorkspaceBackupPassword(password)) {
+    throw userErrorThrown("serverError.workspaceBackup.passwordLimits");
   }
   return new Promise((resolveKey, reject) => {
     scrypt(password, salt, 32, { N: 131_072, r: 8, p: 1, maxmem: 256 * 1024 ** 2 }, (error, key) => {
@@ -501,7 +502,7 @@ async function decryptArchive(inputPath: string, plaintext: string, password: st
       await pipeline(createReadStream(inputPath, { fd, autoClose: false, start: HEADER_BYTES, end: stat.size - TAG_BYTES - 1 }), decipher,
         createWriteStream(plaintext, { flags: "wx", mode: 0o600 }));
     } catch {
-      throw new Error("The backup password is incorrect, or the backup file is damaged. Nothing was restored.");
+      throw userErrorThrown("serverError.workspaceBackup.previewFailed");
     }
   } finally { key?.fill(0); closeSync(fd); }
 }

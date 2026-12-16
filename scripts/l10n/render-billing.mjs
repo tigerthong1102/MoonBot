@@ -17,7 +17,7 @@ const entry = readFileSync(join(dist, "index.html"), "utf8");
 const cssPath = entry.match(/<link rel="stylesheet"[^>]*href="\/([^"]+)"/)[1];
 const css = readFileSync(join(dist, cssPath), "utf8").replace(/url\(\/?assets\/([\w.-]+\.woff2)\)/g,
   (_, font) => "url(data:font/woff2;base64," + readFileSync(join(dist, "assets", font)).toString("base64") + ")");
-const mode = process.env.BACKUP_SCENES ? "backup" : moves || process.env.SERVER_SCENES ? "server" : process.env.CONNECTION_SCENES ? "connection" : process.env.LANGUAGE_SCENES ? "language" : process.env.DEVICE_SCENES ? "device" : process.env.CALL_SCENES ? "call" : process.env.COMPOSER_SCENES ? "composer" : process.env.APPROVAL_SCENES ? "approval" :
+const mode = process.env.COMPANY_SCENES || process.env.BACKUP_SCENES ? "backup" : moves || process.env.SERVER_SCENES ? "server" : process.env.CONNECTION_SCENES ? "connection" : process.env.LANGUAGE_SCENES ? "language" : process.env.DEVICE_SCENES ? "device" : process.env.CALL_SCENES ? "call" : process.env.COMPOSER_SCENES ? "composer" : process.env.APPROVAL_SCENES ? "approval" :
   process.env.ACCESS_SCENES ? "access" : process.env.SETUP_SCENES ? "setup" : "billing";
 const bundle = await build({
   entryPoints: [`scripts/l10n/${mode === "setup" ? "billing" : mode}-scenes.jsx`], bundle: true, platform: "browser", format: "iife", loader: { ".css": "empty", ".png": "dataurl" },
@@ -30,7 +30,9 @@ const bundle = await build({
   define: { "process.env.NODE_ENV": '"production"', "import.meta.env": "{}", "import.meta.glob": "fixtureImages" },
 });
 const views = {
-  backup: ["scope", "export", "import", "preview", "blocked", "restart"],
+  backup: process.env.COMPANY_SCENES
+    ? ["company", "companyCreate", "daily", "legacy", "restore", "delete", "uploading", "failure", "saved"].map(view => "company:" + view)
+    : ["scope", "export", "import", "rejected", "preview", "blocked", "restart"],
   server: moves ? ["move", "moveFailed"] : ["lendOff", "lendOn", "update", "cantReach", "signedOut", "insecure", "permissions", "paused", "move"],
   connection: ["connectionEmpty", "connectionForm", "connectionInline", "connectionCode", "addressHidden", "addressVisible"],
   language: ["languageSystem", "languageChoice", "languageMenu"],
@@ -63,7 +65,7 @@ try {
         document.documentElement.lang = "${row.tag}";
         document.documentElement.dir = "${row.dir}";
         await window.renderScene("${row.id}", "${view}", ${JSON.stringify(drafts.get(row.id) ?? null)});
-        const root = document.querySelector("[role=dialog],[role=alertdialog]") ?? document.getElementById("root");
+        const root = document.querySelector("dialog[open],[role=dialog],[role=alertdialog]") ?? document.getElementById("root");
         const failures = [];
         if (root.matches("[data-share-bot]") && /(botAccess|lookedAfter)[.][a-zA-Z]/.test(root.textContent)) failures.push("untranslated key");
         if (root.scrollWidth > innerWidth + 1) failures.push("page overflow");
@@ -102,14 +104,20 @@ try {
         if (heading && heading.getBoundingClientRect().top < root.getBoundingClientRect().top) failures.push("hidden title");
         const warning = root.querySelector("#cloud-cancel-warning, p[data-autofocus]");
         if (warning && (warning.getBoundingClientRect().top < root.getBoundingClientRect().top || warning.getBoundingClientRect().top > innerHeight - 20)) failures.push("warning above viewport");
-        const nodes = root.querySelectorAll("[data-backup-summary] dt,[data-backup-summary] dd,#backup-import bdi,#backup-import input,#backup-export input,[data-settings-dialog]:has(#backup-import) input,[data-server-row],[data-server-where],[data-server-state],[data-lend-line],[data-server-behind],button,[data-pairing-details] summary,textarea,[data-own-server-link],[data-own-server-code],p,h1,h2,h3,li,[data-composer-sources] input,[data-composer-sources] summary,[data-composer-sources] select:not([aria-hidden=true]),[data-ask-card=approval] bdi,[data-approval-scope],[data-share-bot] label,[data-share-bot] bdi,[data-share-bot] input,#confirm-dialog-body,legend,code,[role=status],[data-dialog-title],[data-setting-row]");
+        const byteCount = root.querySelector("[data-backup-summary] dd:last-of-type");
+        if (byteCount) {
+          const range = document.createRange();
+          range.selectNodeContents(byteCount);
+          if (range.getBoundingClientRect().height > parseFloat(getComputedStyle(byteCount).lineHeight) + 1) failures.push("split byte count");
+        }
+        const nodes = root.querySelectorAll("[data-company-backup] input:not([type=checkbox]),[data-company-backup] label,[data-company-backup] summary,[data-backup-summary] dt,[data-backup-summary] dd,#backup-import bdi,#backup-import input,#backup-export input,[data-settings-dialog]:has(#backup-import) input,[data-server-row],[data-server-where],[data-server-state],[data-lend-line],[data-server-behind],button,[data-pairing-details] summary,textarea,[data-own-server-link],[data-own-server-code],p,h1,h2,h3,li,[data-composer-sources] input,[data-composer-sources] summary,[data-composer-sources] select:not([aria-hidden=true]),[data-ask-card=approval] bdi,[data-approval-scope],[data-share-bot] label,[data-share-bot] bdi,[data-share-bot] input,#confirm-dialog-body,legend,code,[role=status],[data-dialog-title],[data-setting-row]");
         for (const node of nodes) {
           if (!node.getClientRects().length || node.closest(".sr-only")) continue;
           const name = node.id || node.tagName;
           const box = node.getBoundingClientRect();
           if (box.left < 10 || box.right > innerWidth - 10) failures.push(name + " outside gutter");
           if (node.scrollWidth > node.clientWidth + 1 || (node.scrollHeight > node.clientHeight + 1 && !(node.matches("textarea") && node.value && getComputedStyle(node).overflowY === "auto"))) failures.push(name + " clipped " + node.className + " " + [node.clientWidth,node.scrollWidth,node.clientHeight,node.scrollHeight].join(","));
-          if (innerWidth < 640 && node.matches("button,[data-pairing-details] summary,textarea,input,[data-composer-sources] summary,[data-composer-sources] select:not([aria-hidden=true]),[data-share-suggestion]") && box.height < 44) failures.push(name + " touch height");
+          if (innerWidth < 640 && node.matches("button,[data-company-backup] summary,[data-pairing-details] summary,textarea,input,[data-composer-sources] summary,[data-composer-sources] select:not([aria-hidden=true]),[data-share-suggestion]") && box.height < 44) failures.push(name + " touch height");
           if (innerWidth < 640 && node.matches("button") && box.width < 44) failures.push(name + " touch width " + node.className);
           if (node.matches("code") && getComputedStyle(node).direction !== "ltr") failures.push("code direction");
           if (node.matches("[role=status]") && (box.width < 5 || box.height < 5)) failures.push("hidden status");
@@ -132,7 +140,7 @@ try {
         const rect = panel.getBoundingClientRect();
         if (rect.top < -1 || rect.bottom > innerHeight + 1) failures.push("unreachable dialog");
         const options = root.querySelector("[data-share-suggestion]");
-        for (const action of root.querySelectorAll(options ? "[data-share-suggestion],input" : "button,[data-pairing-details] summary,textarea,[data-own-server-link],[data-own-server-code],[data-composer-sources] summary,[data-composer-sources] input,[data-composer-sources] select:not([aria-hidden=true]),[role=switch],[data-share-bot] input")) {
+        for (const action of root.querySelectorAll(options ? "[data-share-suggestion],input" : "button,[data-company-backup] summary,[data-company-backup] input,[data-pairing-details] summary,textarea,[data-own-server-link],[data-own-server-code],[data-composer-sources] summary,[data-composer-sources] input,[data-composer-sources] select:not([aria-hidden=true]),[role=switch],[data-share-bot] input")) {
           if (!action.getClientRects().length || action.closest(".sr-only")) continue;
           const offsets = [];
           for (let p = action.parentElement; p; p = p.parentElement) offsets.push([p,p.scrollTop,p.scrollLeft]);
@@ -151,7 +159,7 @@ try {
       checks++;
       if (output && width === 320 && font === 16) {
         const { data } = await page.send("Page.captureScreenshot", { format: "png" });
-        writeFileSync(join(output, row.id + "-" + view + ".png"), Buffer.from(data, "base64"));
+        writeFileSync(join(output, row.id + "-" + view.replace(":", "-") + ".png"), Buffer.from(data, "base64"));
         if (mode === "backup" || mode === "server" || mode === "device" || mode === "call" || ["commands", "stop", "mention", "command", "menuWide", "menuCompact", "phone", "edit", "cancel", "replace", "late", "pending", "devices", "intent", "signin", "files", "lent", "welcome", "usage"].includes(view)) {
           if (mode === "backup" && view === "preview") {
             for (const [part, selector] of [["notice", "[data-backup-summary] li:nth-child(3)"], ["warning", "[data-backup-summary] + div"]]) {
@@ -170,7 +178,7 @@ try {
             writeFileSync(join(output, row.id + "-" + view + "-middle.png"), Buffer.from(middle.data, "base64"));
           }
           const bottom = await page.evaluate(`(() => {
-            const root = document.querySelector("[role=dialog],[role=alertdialog]") ?? document.getElementById("root");
+            const root = document.querySelector("dialog[open],[role=dialog],[role=alertdialog]") ?? document.getElementById("root");
             const target = root.querySelector("[data-welcome-files=folders]") ?? root.querySelector("[role=alert]") ?? Array.from(root.querySelectorAll("button")).at(-1);
             target.scrollIntoView({block:"center",behavior:"instant"});
             const {top,bottom} = target.getBoundingClientRect();
@@ -178,7 +186,7 @@ try {
           })()`);
           if (!bottom) failures.push({ width, height, font, locale: row.id, view, defects: ["unreachable warning or confirmation"] });
           const end = await page.send("Page.captureScreenshot", { format: "png" });
-          writeFileSync(join(output, row.id + "-" + view + "-end.png"), Buffer.from(end.data, "base64"));
+          writeFileSync(join(output, row.id + "-" + view.replace(":", "-") + "-end.png"), Buffer.from(end.data, "base64"));
         }
       }
     }

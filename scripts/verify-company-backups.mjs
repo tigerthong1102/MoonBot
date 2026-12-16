@@ -139,6 +139,7 @@ if (process.versions.electron && process.argv.includes(flag)) {
     } catch (error) { publish({ busy: false, message: error.message }); throw new Error(error.message); }
     finally { transferController = null; }
   };
+  for (const channel of ["home:page", "update:offered"]) ipcMain.on(channel, event => { event.returnValue = false; });
   const handle = (channel, callback) => ipcMain.handle(channel, (event, input) => {
     assert.equal(event.sender, win.webContents); assert.equal(new URL(event.senderFrame.url).origin, localOrigin);
     return callback(input);
@@ -428,7 +429,6 @@ if (process.versions.electron && process.argv.includes(flag)) {
       FAKE_CLAUDE_MODE: "happy", FAKE_CLAUDE_DUMP: fixture.fixtureDumpPath };
     for (const key of ["SYSTEMROOT", "WINDIR", "COMSPEC", "PATHEXT", "LANG", "LC_ALL", "TZ"]) if (process.env[key]) env[key] = process.env[key];
     const log = openSync(fixture.info.logPath, "a", 0o600);
-    // This disposable renderer runs behind the Vite development proxy, including on reopen.
     runtime = spawn(process.execPath, ["--experimental-strip-types", join(root, "server/dev-server.ts")], { cwd: root, env, stdio: ["ignore", log, log] }); closeSync(log);
     for (let attempt = 0; attempt < 300; attempt++) {
       if (runtime.exitCode !== null || runtime.signalCode !== null) throw new Error("Owned backup runtime exited during restart");

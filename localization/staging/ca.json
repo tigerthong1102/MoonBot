@@ -1,5 +1,5 @@
 {
-  "source": "5520a622e04a2de189c98b03adb9048f6e56907788c566d4ad439c2cb9a0a250",
+  "source": "03bde0c6a7814b454556b7a7c4cc4aee0db7a095aaefa41b8fd86744016a78c6",
   "desktop": {
     "brand.slogan": "Crea el teu equip d’IA",
     "native.accountChat.deviceLogin": "Crea un compte o inicia la sessió",
@@ -190,6 +190,9 @@
     "pairing_camera_failed": "No s’ha pogut activar la càmera. Prova d’escanejar el codi QR amb l’app Càmera del mòbil o introdueix l’adreça i el codi a mà.",
     "ui_messages": "Missatges",
     "ui_you_choose_which_trusted_computer_this_phone_connects_to": "Tu tries a quin ordinador de confiança es connecta aquest mòbil.",
-    "ios_trusted_computer": "Tu tries a quin ordinador de confiança es connecta aquest dispositiu."
+    "ios_trusted_computer": "Tu tries a quin ordinador de confiança es connecta aquest dispositiu.",
+    "ios_account_intro": "Inicia la sessió amb la teva adreça electrònica per xatejar aquí. Pots connectar-te a un ordinador més tard.",
+    "ios_account_other": "Inicia la sessió amb un altre compte",
+    "ios_account_sign_in": "Inicia la sessió amb el teu compte"
   }
 }

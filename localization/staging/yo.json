@@ -1,5 +1,5 @@
 {
-  "source": "5520a622e04a2de189c98b03adb9048f6e56907788c566d4ad439c2cb9a0a250",
+  "source": "03bde0c6a7814b454556b7a7c4cc4aee0db7a095aaefa41b8fd86744016a78c6",
   "desktop": {
     "brand.slogan": "Ẹ dá ẹgbẹ́ AI yín sílẹ̀",
     "native.accountChat.deviceLogin": "Ṣí àkọọ́lẹ̀ tàbí wọlé",
@@ -190,6 +190,9 @@
     "pairing_camera_failed": "Kámẹ́rà kò ṣí níbí. Ẹ gbìyànjú láti ka kóòdù QR pẹ̀lú àpù kámẹ́rà orí fóònù yín tàbí kí ẹ tẹ àdírẹ́sì àti kóòdù náà sí i fúnra yín.",
     "ui_messages": "Àwọn ìfiránṣẹ́",
     "ui_you_choose_which_trusted_computer_this_phone_connects_to": "Ẹ̀yin ni ẹ máa yan kọ̀ǹpútà tí ẹ fọkàn tán láti so fóònù yìí mọ́.",
-    "ios_trusted_computer": "Ẹ̀yin ni ẹ máa yan kọ̀ǹpútà tí ẹ fọkàn tán láti so ẹ̀rọ yìí mọ́."
+    "ios_trusted_computer": "Ẹ̀yin ni ẹ máa yan kọ̀ǹpútà tí ẹ fọkàn tán láti so ẹ̀rọ yìí mọ́.",
+    "ios_account_intro": "Ẹ fi ímeèlì yín wọlé láti ṣe ìjíròrò níbí. Ẹ lè so ẹ̀rọ yìí mọ́ kọ̀ǹpútà nígbà tó bá yá.",
+    "ios_account_other": "Wọlé sí àkọọ́lẹ̀ mìíràn",
+    "ios_account_sign_in": "Wọlé sí àkọọ́lẹ̀ yín"
   }
 }

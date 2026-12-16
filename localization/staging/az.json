@@ -1,5 +1,5 @@
 {
-  "source": "5520a622e04a2de189c98b03adb9048f6e56907788c566d4ad439c2cb9a0a250",
+  "source": "03bde0c6a7814b454556b7a7c4cc4aee0db7a095aaefa41b8fd86744016a78c6",
   "desktop": {
     "brand.slogan": "Öz AI komandanızı yaradın",
     "native.accountChat.deviceLogin": "Qeydiyyatdan keç və ya daxil ol",
@@ -190,6 +190,9 @@
     "pairing_camera_failed": "Kameranı işə salmaq mümkün olmadı. QR kodunu telefonun Kamera tətbiqi ilə skan etməyə çalışın və ya ünvanı və kodu əl ilə daxil edin.",
     "ui_messages": "Mesajlar",
     "ui_you_choose_which_trusted_computer_this_phone_connects_to": "Bu telefonu qoşmaq üçün etibar etdiyiniz kompüteri özünüz seçirsiniz.",
-    "ios_trusted_computer": "Bu cihazı qoşmaq üçün etibar etdiyiniz kompüteri özünüz seçirsiniz."
+    "ios_trusted_computer": "Bu cihazı qoşmaq üçün etibar etdiyiniz kompüteri özünüz seçirsiniz.",
+    "ios_account_intro": "Burada söhbət etmək üçün e-poçt ünvanınızla daxil olun. Daha sonra kompüterə qoşula bilərsiniz.",
+    "ios_account_other": "Başqa hesaba daxil ol",
+    "ios_account_sign_in": "Hesabına daxil ol"
   }
 }

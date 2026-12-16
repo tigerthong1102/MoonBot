@@ -1,5 +1,5 @@
 {
-  "source": "5520a622e04a2de189c98b03adb9048f6e56907788c566d4ad439c2cb9a0a250",
+  "source": "03bde0c6a7814b454556b7a7c4cc4aee0db7a095aaefa41b8fd86744016a78c6",
   "desktop": {
     "brand.slogan": "Stel je eigen AI-team samen",
     "native.accountChat.deviceLogin": "Account aanmaken of inloggen",
@@ -190,6 +190,9 @@
     "pairing_camera_failed": "De camera kon hier niet worden gestart. Probeer de QR-code te scannen met de camera-app van je telefoon of voer het adres en de code handmatig in.",
     "ui_messages": "Berichten",
     "ui_you_choose_which_trusted_computer_this_phone_connects_to": "Je kiest zelf met welke vertrouwde computer je deze telefoon verbindt.",
-    "ios_trusted_computer": "Je kiest zelf met welke vertrouwde computer je dit apparaat verbindt."
+    "ios_trusted_computer": "Je kiest zelf met welke vertrouwde computer je dit apparaat verbindt.",
+    "ios_account_intro": "Log in met je e-mailadres om hier te chatten. Je kunt later verbinding maken met een computer.",
+    "ios_account_other": "Inloggen met een ander account",
+    "ios_account_sign_in": "Inloggen met je account"
   }
 }

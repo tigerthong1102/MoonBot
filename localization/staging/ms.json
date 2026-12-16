@@ -1,5 +1,5 @@
 {
-  "source": "5520a622e04a2de189c98b03adb9048f6e56907788c566d4ad439c2cb9a0a250",
+  "source": "03bde0c6a7814b454556b7a7c4cc4aee0db7a095aaefa41b8fd86744016a78c6",
   "desktop": {
     "brand.slogan": "Bina pasukan AI anda",
     "native.accountChat.deviceLogin": "Daftar atau log masuk",
@@ -190,6 +190,9 @@
     "pairing_camera_failed": "Kamera tidak dapat dibuka di sini. Cuba imbas kod QR dengan aplikasi Kamera pada telefon anda atau masukkan alamat dan kod secara manual.",
     "ui_messages": "Mesej",
     "ui_you_choose_which_trusted_computer_this_phone_connects_to": "Anda memilih komputer yang anda percayai untuk menyambungkan telefon ini.",
-    "ios_trusted_computer": "Anda memilih komputer yang anda percayai untuk menyambungkan peranti ini."
+    "ios_trusted_computer": "Anda memilih komputer yang anda percayai untuk menyambungkan peranti ini.",
+    "ios_account_intro": "Log masuk dengan e-mel anda untuk berbual di sini. Anda boleh menyambung ke komputer kemudian.",
+    "ios_account_other": "Log masuk ke akaun lain",
+    "ios_account_sign_in": "Log masuk ke akaun anda"
   }
 }

@@ -35,6 +35,10 @@ DESKTOP_KEYS = (
     "native.accountChat.empty", "native.menu.accountChat",
 )
 IOS_ONLY = {
+    "ios_account_intro": "App/StartupBotMobile/Sign in with your email to chat here. You can connect a computer later.",
+    "ios_account_other": "App/StartupBotMobile/Sign in to another account",
+    "ios_account_sign_in": "App/StartupBotMobile/Sign in to your account",
+
     "ios_trusted_computer": "App/Localizable/You choose which trusted computer this device connects to.",
 }
 CONNECT_KEYS = (

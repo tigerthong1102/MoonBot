@@ -1,5 +1,5 @@
 {
-  "source": "5520a622e04a2de189c98b03adb9048f6e56907788c566d4ad439c2cb9a0a250",
+  "source": "03bde0c6a7814b454556b7a7c4cc4aee0db7a095aaefa41b8fd86744016a78c6",
   "desktop": {
     "brand.slogan": "Hibe otu AI gị",
     "native.accountChat.deviceLogin": "Mepee akaụntụ ma ọ bụ banye",
@@ -190,6 +190,9 @@
     "pairing_camera_failed": "Enweghị ike imepe igwefoto ebe a. Gbalịa iji ngwa igwefoto dị na ekwentị gị gụọ koodu QR ma ọ bụ jiri aka gị tinye adreesị na koodu ahụ.",
     "ui_messages": "Ozi",
     "ui_you_choose_which_trusted_computer_this_phone_connects_to": "Ọ bụ gị na-ahọrọ kọmputa ị tụkwasịrị obi iji jikọọ ekwentị a na ya.",
-    "ios_trusted_computer": "Ọ bụ gị na-ahọrọ kọmputa ị tụkwasịrị obi iji jikọọ ngwaọrụ a na ya."
+    "ios_trusted_computer": "Ọ bụ gị na-ahọrọ kọmputa ị tụkwasịrị obi iji jikọọ ngwaọrụ a na ya.",
+    "ios_account_intro": "Jiri adreesị email gị banye ka ị kparịta ụka ebe a. Ị nwere ike ijikọ ngwaọrụ a na kọmputa ma e mechaa.",
+    "ios_account_other": "Banye n’akaụntụ ọzọ",
+    "ios_account_sign_in": "Banye n’akaụntụ gị"
   }
 }

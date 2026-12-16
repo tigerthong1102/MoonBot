@@ -1,5 +1,5 @@
 {
-  "source": "5520a622e04a2de189c98b03adb9048f6e56907788c566d4ad439c2cb9a0a250",
+  "source": "03bde0c6a7814b454556b7a7c4cc4aee0db7a095aaefa41b8fd86744016a78c6",
   "desktop": {
     "brand.slogan": "Kokoa oma tekoälytiimisi",
     "native.accountChat.deviceLogin": "Luo tili tai kirjaudu sisään",
@@ -190,6 +190,9 @@
     "pairing_camera_failed": "Kameraa ei voitu käynnistää. Kokeile skannata QR-koodi puhelimen kamerasovelluksella tai syötä osoite ja koodi käsin.",
     "ui_messages": "Viestit",
     "ui_you_choose_which_trusted_computer_this_phone_connects_to": "Valitset itse, mihin luotettavaan tietokoneeseen tämä puhelin yhdistetään.",
-    "ios_trusted_computer": "Valitset itse, mihin luotettavaan tietokoneeseen tämä laite yhdistetään."
+    "ios_trusted_computer": "Valitset itse, mihin luotettavaan tietokoneeseen tämä laite yhdistetään.",
+    "ios_account_intro": "Kirjaudu sähköpostiosoitteellasi, niin voit keskustella täällä. Voit yhdistää tietokoneeseen myöhemmin.",
+    "ios_account_other": "Kirjaudu toiselle tilille",
+    "ios_account_sign_in": "Kirjaudu tilillesi"
   }
 }

@@ -1,5 +1,5 @@
 {
-  "source": "5520a622e04a2de189c98b03adb9048f6e56907788c566d4ad439c2cb9a0a250",
+  "source": "03bde0c6a7814b454556b7a7c4cc4aee0db7a095aaefa41b8fd86744016a78c6",
   "desktop": {
     "brand.slogan": "Yakha ithimba lakho le-AI",
     "native.accountChat.deviceLogin": "Bhalisa noma ungene ngemvume",
@@ -190,6 +190,9 @@
     "pairing_camera_failed": "Ikhamera ayivulekanga lapha. Zama ukuskena ikhodi ye-QR ngohlelo lwekhamera lwefoni yakho noma uzifakele ikheli nekhodi.",
     "ui_messages": "Imilayezo",
     "ui_you_choose_which_trusted_computer_this_phone_connects_to": "Nguwe okhetha ikhompuyutha oyethembayo ozoxhuma kuyo le foni.",
-    "ios_trusted_computer": "Nguwe okhetha ikhompuyutha oyethembayo ozoxhuma kuyo le divayisi."
+    "ios_trusted_computer": "Nguwe okhetha ikhompuyutha oyethembayo ozoxhuma kuyo le divayisi.",
+    "ios_account_intro": "Ngena ngemvume nge-imeyili yakho ukuze uxoxe lapha. Ungaxhuma kukhompuyutha kamuva.",
+    "ios_account_other": "Ngena ngemvume kwenye i-akhawunti",
+    "ios_account_sign_in": "Ngena ngemvume ku-akhawunti yakho"
   }
 }

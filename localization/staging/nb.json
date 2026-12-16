@@ -1,5 +1,5 @@
 {
-  "source": "5520a622e04a2de189c98b03adb9048f6e56907788c566d4ad439c2cb9a0a250",
+  "source": "03bde0c6a7814b454556b7a7c4cc4aee0db7a095aaefa41b8fd86744016a78c6",
   "desktop": {
     "brand.slogan": "Sett sammen ditt eget KI-team",
     "native.accountChat.deviceLogin": "Opprett konto eller logg inn",
@@ -190,6 +190,9 @@
     "pairing_camera_failed": "Kunne ikke starte kameraet her. Prøv å skanne QR-koden med kameraappen på telefonen, eller skriv inn adressen og koden manuelt.",
     "ui_messages": "Meldinger",
     "ui_you_choose_which_trusted_computer_this_phone_connects_to": "Du velger selv hvilken datamaskin du stoler på og vil koble denne telefonen til.",
-    "ios_trusted_computer": "Du velger selv hvilken datamaskin du stoler på og vil koble denne enheten til."
+    "ios_trusted_computer": "Du velger selv hvilken datamaskin du stoler på og vil koble denne enheten til.",
+    "ios_account_intro": "Logg inn med e-postadressen din for å chatte her. Du kan koble til en datamaskin senere.",
+    "ios_account_other": "Logg inn på en annen konto",
+    "ios_account_sign_in": "Logg inn på kontoen din"
   }
 }

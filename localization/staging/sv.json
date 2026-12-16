@@ -1,5 +1,5 @@
 {
-  "source": "5520a622e04a2de189c98b03adb9048f6e56907788c566d4ad439c2cb9a0a250",
+  "source": "03bde0c6a7814b454556b7a7c4cc4aee0db7a095aaefa41b8fd86744016a78c6",
   "desktop": {
     "brand.slogan": "Bygg ditt eget AI-team",
     "native.accountChat.deviceLogin": "Skapa konto eller logga in",
@@ -190,6 +190,9 @@
     "pairing_camera_failed": "Det gick inte att starta kameran här. Prova att skanna QR-koden med mobilens kameraapp eller ange adressen och koden manuellt.",
     "ui_messages": "Meddelanden",
     "ui_you_choose_which_trusted_computer_this_phone_connects_to": "Du väljer själv vilken betrodd dator den här mobilen ska anslutas till.",
-    "ios_trusted_computer": "Du väljer själv vilken betrodd dator den här enheten ska anslutas till."
+    "ios_trusted_computer": "Du väljer själv vilken betrodd dator den här enheten ska anslutas till.",
+    "ios_account_intro": "Logga in med din e-postadress för att chatta här. Du kan ansluta till en dator senare.",
+    "ios_account_other": "Logga in på ett annat konto",
+    "ios_account_sign_in": "Logga in på ditt konto"
   }
 }

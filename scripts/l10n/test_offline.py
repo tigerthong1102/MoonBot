@@ -9,7 +9,7 @@ from unittest.mock import patch
 from swift_audit import extracted, TARGETS
 from progress import desktop_sections, independent_mobile
 from record import missing_records
-from pilot import check as check_account, source as account_source, export as export_account, reviewed_draft, check_instruction_limit, STAGING
+from pilot import IOS_ONLY, check as check_account, source as account_source, export as export_account, reviewed_draft, check_instruction_limit, STAGING
 from audit import MODEL, evidence, source_delta
 from resources import registry, read, digest, findings, unique, sensitive, foreign_scripts
 from review import validate as validate_coverage
@@ -110,10 +110,10 @@ class OfflineTests(unittest.TestCase):
             return staged_candidates(surface, proof, "ar", english, sample, profile, ios)
         self.assertEqual(reuse("desktop"), sample["desktop"])
         phone = "ui_you_choose_which_trusted_computer_this_phone_connects_to"
-        self.assertEqual(reuse("android"), {"main/" + k: v for k, v in sample["mobile"].items() if k != "ios_trusted_computer"})
+        self.assertEqual(reuse("android"), {"main/" + k: v for k, v in sample["mobile"].items() if k not in IOS_ONLY})
         self.assertEqual(len(reuse("android")), 135)
         mobile = reuse("ios")
-        self.assertEqual(len(mobile), 90)
+        self.assertEqual(len(mobile), 93)
         self.assertEqual(mobile["App/Localizable/Messages"], sample["mobile"]["ui_messages"])
         self.assertEqual(mobile["App/Localizable/You choose which trusted computer this device connects to."],
                          sample["mobile"]["ios_trusted_computer"])
@@ -159,7 +159,10 @@ class OfflineTests(unittest.TestCase):
             self.assertIn('name="mobile_logout_confirmation"', xml.read_text())
             self.assertIn('name="share_unconfirmed"', xml.read_text())
             self.assertIn("%2$d", xml.read_text())
-            self.assertNotIn("ios_trusted_computer", xml.read_text())
+            for key, identity in IOS_ONLY.items():
+                self.assertNotIn(key, xml.read_text())
+                if identity.startswith("App/StartupBotMobile/"):
+                    self.assertEqual(account[identity.split("/", 2)[2]]["localizations"]["ar"]["stringUnit"]["value"], arabic[key])
             self.assertIn("ui_you_choose_which_trusted_computer_this_phone_connects_to", xml.read_text())
             self.assertEqual(local["You choose which trusted computer this device connects to."]["localizations"]["ar"]["stringUnit"]["value"],
                              arabic["ios_trusted_computer"])

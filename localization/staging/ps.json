@@ -1,5 +1,5 @@
 {
-  "source": "5520a622e04a2de189c98b03adb9048f6e56907788c566d4ad439c2cb9a0a250",
+  "source": "03bde0c6a7814b454556b7a7c4cc4aee0db7a095aaefa41b8fd86744016a78c6",
   "desktop": {
     "brand.slogan": "د مصنوعي ځیرکتیا خپله ډله جوړه کړئ",
     "native.accountChat.deviceLogin": "کارن حساب جوړ کړئ یا ننوځئ",
@@ -190,6 +190,9 @@
     "pairing_camera_failed": "دلته کامره چالانه نه شوه. د خپل ټیلیفون د کامرې په اپلېکېشن کې د QR کوډ د سکین کولو هڅه وکړئ یا پته او کوډ په خپله ولیکئ.",
     "ui_messages": "پیغامونه",
     "ui_you_choose_which_trusted_computer_this_phone_connects_to": "تاسو پخپله ټاکئ چې دا ټیلیفون له کوم باوري کمپیوټر سره ونښلوئ.",
-    "ios_trusted_computer": "تاسو پخپله ټاکئ چې دا وسیله له کوم باوري کمپیوټر سره ونښلوئ."
+    "ios_trusted_computer": "تاسو پخپله ټاکئ چې دا وسیله له کوم باوري کمپیوټر سره ونښلوئ.",
+    "ios_account_intro": "دلته د خبرو اترو لپاره په خپل برېښنالیک ننوځئ. وروسته له کمپیوټر سره نښلېدای شئ.",
+    "ios_account_other": "بل کارن حساب ته ننوځئ",
+    "ios_account_sign_in": "خپل کارن حساب ته ننوځئ"
   }
 }

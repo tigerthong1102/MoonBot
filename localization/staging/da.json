@@ -1,5 +1,5 @@
 {
-  "source": "5520a622e04a2de189c98b03adb9048f6e56907788c566d4ad439c2cb9a0a250",
+  "source": "03bde0c6a7814b454556b7a7c4cc4aee0db7a095aaefa41b8fd86744016a78c6",
   "desktop": {
     "brand.slogan": "Sammensæt dit eget AI-team",
     "native.accountChat.deviceLogin": "Opret en konto eller log ind",
@@ -190,6 +190,9 @@
     "pairing_camera_failed": "Kameraet kunne ikke starte her. Prøv at scanne QR-koden med kameraappen på din telefon, eller indtast adressen og koden manuelt.",
     "ui_messages": "Beskeder",
     "ui_you_choose_which_trusted_computer_this_phone_connects_to": "Du vælger selv, hvilken betroet computer denne telefon skal forbindes til.",
-    "ios_trusted_computer": "Du vælger selv, hvilken betroet computer denne enhed skal forbindes til."
+    "ios_trusted_computer": "Du vælger selv, hvilken betroet computer denne enhed skal forbindes til.",
+    "ios_account_intro": "Log ind med din e-mailadresse for at chatte her. Du kan oprette forbindelse til en computer senere.",
+    "ios_account_other": "Log ind på en anden konto",
+    "ios_account_sign_in": "Log ind på din konto"
   }
 }

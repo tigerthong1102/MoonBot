@@ -39,5 +39,5 @@
     <string name="ken_market_area">محدوده خدمات · کشور، منطقه و محدوده ارسال</string>
     <string name="ken_market_title">رقبا</string>
     <string name="ken_market_ask">درخواست پیشنهاد از Ken</string>
-    <string name="ken_market_prompt">فقط رقبایی را پیشنهاد بده که به این منطقه خدمات می‌دهند. از متن درخواست نقل کن (? نام | ◇ | مدرک پوشش). اگر اطلاعات کافی نیست بپرس.</string>
+    <string name="ken_market_prompt">فقط رقبای فعال در این منطقه را پیشنهاد بده. از متن درخواست نقل کن (? نام | ◇ | مدرک پوشش). اگر اطلاعات کافی نیست بپرس.</string>
 </resources>

@@ -294,6 +294,15 @@ extension CompanyRecord {
 }
 
 extension CompanyAction {
+    public static func appendingMarketLine(_ line: String, to question: String) -> String? {
+        guard let line = marketField(line, 600),
+              !question.components(separatedBy: "\n").contains(where: { $0.trimmingCharacters(in: .whitespaces) == line })
+        else { return nil }
+        let separator = question.isEmpty || question.hasSuffix("\n") ? "" : "\n"
+        let draft = question + separator + line
+        return validQuestion(draft) ? draft : nil
+    }
+
     public static func validArea(_ raw: String) -> String? {
         guard let area = marketField(raw, 90), area.rangeOfCharacter(from: CharacterSet(charactersIn: "|｜◇")) == nil else { return nil }
         return area

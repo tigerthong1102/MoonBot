@@ -1049,7 +1049,7 @@
         "ko": {"stringUnit": {"state": "translated", "value": "이 지역에 서비스를 제공하는 경쟁사만 제안하세요. 요청문에서 근거를 인용하세요 (? 이름 | ◇ | 서비스 근거). 정보가 부족하면 질문하세요."}},
         "id": {"stringUnit": {"state": "translated", "value": "Hanya pesaing yang melayani wilayah ini. Kutip dari tugas (? Nama | ◇ | bukti jangkauan). Tanyakan jika data kurang."}},
         "th": {"stringUnit": {"state": "translated", "value": "เสนอเฉพาะคู่แข่งที่ให้บริการในพื้นที่นี้ อ้างจากโจทย์ (? ชื่อ | ◇ | หลักฐานการให้บริการ) หากข้อมูลไม่พอให้ถามก่อน"}},
-        "fa": {"stringUnit": {"state": "translated", "value": "فقط رقبایی را پیشنهاد بده که به این منطقه خدمات می‌دهند. از متن درخواست نقل کن (? نام | ◇ | مدرک پوشش). اگر اطلاعات کافی نیست بپرس."}}
+        "fa": {"stringUnit": {"state": "translated", "value": "فقط رقبای فعال در این منطقه را پیشنهاد بده. از متن درخواست نقل کن (? نام | ◇ | مدرک پوشش). اگر اطلاعات کافی نیست بپرس."}}
     }},
     "business.useBusiness": {"extractionState": "manual", "localizations": {
         "de": {"stringUnit": {"state": "translated", "value": "Geschäftsart für Kens Analyse verwenden"}},

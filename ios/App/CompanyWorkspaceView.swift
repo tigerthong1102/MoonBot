@@ -434,20 +434,24 @@ private struct KenPlanSection: View {
                     .lineLimit(1...5)
                     .focused($editingQuestion)
                     .accessibilityIdentifier("ken-question")
-                if slots > 0, let area = company.marketArea, question.isEmpty {
+                if slots > 0, let area = company.marketArea {
+                    let line = String(localized: "business.marketPrompt", locale: locale).replacingOccurrences(of: "◇", with: area)
+                    let next = CompanyAction.appendingMarketLine(line, to: question)
                     Button("business.marketAsk") {
-                        question = String(localized: "business.marketPrompt", locale: locale).replacingOccurrences(of: "◇", with: area)
+                        guard let next else { return }
+                        question = next
                         editingQuestion = true
                     }
+                    .disabled(next == nil)
                     .accessibilityIdentifier("competitor-ask")
                 }
                 if slots > 0, let entries = company.competitors, !entries.isEmpty {
                     Menu {
                         ForEach(entries) { item in
                             let line = String(localized: "business.marketTitle", locale: locale) + " · " + item.name
-                            let next = question.isEmpty ? line : question + "\n" + line
-                            Button { question = next } label: { Text(verbatim: item.name) }
-                                .disabled(!CompanyAction.validQuestion(next) || question.components(separatedBy: "\n").contains(line))
+                            let next = CompanyAction.appendingMarketLine(line, to: question)
+                            Button { if let next { question = next } } label: { Text(verbatim: item.name) }
+                                .disabled(next == nil)
                         }
                     } label: { Label("business.marketTitle", systemImage: "plus") }
                 }

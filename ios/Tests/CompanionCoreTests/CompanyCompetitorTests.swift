@@ -3,6 +3,20 @@ import XCTest
 @testable import CompanionCore
 
 final class CompanyCompetitorTests: XCTestCase {
+    func testAppendingMarketDetailsPreservesDraftAndRejectsRepeatedOrOversizeLines() {
+        let line = "? Tên | Bến Tre, VN | bằng chứng"
+        let brief = "Sỉ cho quán\nVựa Mận giao trước 7h"
+        let draft = brief + "\n" + line
+        XCTAssertEqual(CompanyAction.appendingMarketLine(line, to: ""), line)
+        XCTAssertEqual(CompanyAction.appendingMarketLine(line, to: brief), draft)
+        XCTAssertEqual(CompanyAction.appendingMarketLine(line, to: brief + "\n"), draft)
+        XCTAssertNil(CompanyAction.appendingMarketLine(line, to: draft + "  \nThêm thông tin"))
+        XCTAssertNil(CompanyAction.appendingMarketLine("Two\nlines", to: brief))
+        let border = String(repeating: "x", count: 599 - line.utf16.count)
+        XCTAssertEqual(CompanyAction.appendingMarketLine(line, to: border)?.utf16.count, 600)
+        XCTAssertNil(CompanyAction.appendingMarketLine(line, to: border + "x"))
+    }
+
     private func record(_ revision: Int, _ items: String?, id: String = "company") throws -> CompanyRecord {
         let list = items.map { ",\"competitors\":\($0)" } ?? ""
         return try JSONDecoder().decode(CompanyRecord.self, from: Data("""

@@ -1,5 +1,7 @@
 import {readFileSync} from "node:fs";
 import {expect,it} from "vitest";
+import {kenTurn} from "../../apps/ai-pilot/opc-ken-turn.mjs";
+import {marketGuidance} from "../../apps/ai-pilot/opc-market-guidance.mjs";
 import {businessTypes} from "../../apps/ai-pilot/opc-roles.js";
 import {companyText} from "../../apps/ai-pilot/opc-copy.js";
 import names from "../../shared/app-language-names.json" with {type:"json"};
@@ -26,6 +28,12 @@ it.each(Object.keys(names))("provides every business choice and task correction 
   for (const key of ["Title","Area","Ask","Prompt"]) {
     expect(android).toContain('name="ken_market_'+key.toLowerCase()+'">'+ios("market"+key)+"</string>");
   }
+  const area="Bến Tre, VN";
+  const prompt=ios("marketPrompt");
+  expect(prompt.split("◇")).toHaveLength(2);
+  const question=[ios("marketTitle")+" · Lotus",prompt.replace("◇",area)].join("\n");
+  expect(kenTurn({action:"kenAsk",question}).question).toBe(question);
+  expect(marketGuidance(question)).toContain("exact area");
   for (const key of ["correction","remember","saved","empty","expires","forget","unavailable"]) expect(android).toContain(ios(key));
   for (const key of [...businessTypes,"businessLabel","useBusiness",
     "marketTitle","marketArea","marketDue","marketHelp","marketName","marketAdd","marketIdeas","marketNote",

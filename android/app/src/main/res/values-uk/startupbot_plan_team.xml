@@ -6,8 +6,8 @@
     <string name="team_stop">Зупинити наступні кроки</string>
     <string name="team_progress">Кроки</string>
     <string name="team_cost">Вартість</string>
-    <string name="team_pending">В очікуванні</string>
-    <string name="team_uncertain">Доставку не підтверджено. Перед повторним запуском перевірте використання.</string>
+    <string name="team_pending">Зарезервовано</string>
+    <string name="team_uncertain">Доставку не підтверджено. Перед повторним запуском перевірте дані про використання.</string>
     <string name="team_changed">Обліковий запис або тариф змінено. Оновіть дані про використання.</string>
     <string name="team_chief">Стратегія</string>
     <string name="team_sales_desk">Продажі</string>

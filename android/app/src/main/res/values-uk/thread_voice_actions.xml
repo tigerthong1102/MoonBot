@@ -2,7 +2,7 @@
 <resources>
     <string name="ui_voice_header">Дзвінки й голосові відповіді</string>
     <string name="ui_voice_header_footer">Для дзвінків використовуються налаштування голосу на комп’ютері. Голос кожного бота можна вибрати в його профілі.</string>
-    <string name="ui_voice_system_note">Зараз використовуються вбудовані голоси комп’ютера. Щоб ввести ключ тут, перейдіть на ElevenLabs. Під час переходу вибір голосу для всіх ботів буде скинуто.</string>
+    <string name="ui_voice_system_note">Комп’ютер використовує вбудовані голоси. Щоб ввести ключ тут, перейдіть на ElevenLabs. Під час переходу налаштування голосів усіх ботів буде скинуто.</string>
     <string name="ui_voice_key_footer">Комп’ютер перевіряє ключ через ElevenLabs і зберігає його. StartupBot не зберігає ключ на цьому телефоні. Створіть ключ у розділі «API Keys» на сайті elevenlabs.io.</string>
     <string name="ui_voice_saved">Ключ збережено.</string>
     <string name="ui_voice_removed">Ключ видалено із застосунку StartupBot.</string>
@@ -11,13 +11,13 @@
     <string name="ui_voice_replace_key">Замінити ключ</string>
     <string name="ui_voice_save_key">Зберегти ключ</string>
     <string name="ui_choose_custom_repeat_interval">Задати власний інтервал повторення</string>
-    <string name="ui_repeat_interval_minutes">Повторювати кожні %1$s хвилин</string>
+    <string name="ui_repeat_interval_minutes">Інтервал повторення: %1$s хв</string>
     <string name="ui_alignment_time">Час початку повторень</string>
     <string name="ui_update_thread_failure">Не вдалося оновити цю гілку. Спробуйте ще раз.</string>
     <string name="ui_pin">Закріпити</string>
     <string name="ui_unpin">Відкріпити</string>
-    <string name="ui_archive">В архів</string>
-    <string name="ui_unarchive">З архіву</string>
+    <string name="ui_archive">Архівувати</string>
+    <string name="ui_unarchive">Повернути з архіву</string>
     <string name="ui_pin_thread">Закріпити «%1$s»</string>
     <string name="ui_unpin_thread">Відкріпити «%1$s»</string>
     <string name="ui_archive_thread">Перемістити «%1$s» в архів</string>

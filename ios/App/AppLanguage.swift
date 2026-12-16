@@ -85,10 +85,14 @@ enum AppLanguage: String, CaseIterable, Identifiable {
         return language.characterDirection == .rightToLeft ? .rightToLeft : .leftToRight
     }
 
+    static var currentLocale: Locale {
+        let preference = UserDefaults.standard.string(forKey: PrefKey.language) ?? system.rawValue
+        return resolved(preference).locale ?? .autoupdatingCurrent
+    }
+
     static func message(_ resource: LocalizedStringResource) -> String {
         var localized = resource
-        let preference = UserDefaults.standard.string(forKey: PrefKey.language) ?? system.rawValue
-        localized.locale = resolved(preference).locale ?? .autoupdatingCurrent
+        localized.locale = currentLocale
         return String(localized: localized)
     }
 

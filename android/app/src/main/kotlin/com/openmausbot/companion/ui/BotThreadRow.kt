@@ -15,6 +15,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -105,7 +106,7 @@ internal fun BotThreadRow(
                 }
             }
             val byline = listOfNotNull(
-                RelativeStamp.updated(task.listStamp).takeIf { it.isNotEmpty() },
+                RelativeStamp.updated(task.listStamp, locale = LocalConfiguration.current.locales[0]).takeIf { it.isNotEmpty() },
                 "Pinned".takeIf { task.pinned == true },
                 task.bylineLabel(now),
             ).joinToString(" · ")

@@ -856,24 +856,26 @@ struct SearchHitRow: View {
 
 enum RelativeStamp {
     static func list(_ at: Double) -> String {
-        guard at > 0 else { return "" }
+        guard at.isFinite, at > 0 else { return "" }
+        let locale = AppLanguage.currentLocale
         let date = Date(timeIntervalSince1970: at / 1000)
         let calendar = Calendar.current
         if calendar.isDateInToday(date) {
-            return date.formatted(date: .omitted, time: .shortened)
+            return date.formatted(.dateTime.hour().minute().locale(locale))
         }
         if calendar.isDateInYesterday(date) { return AppLanguage.message("Yesterday") }
         if let week = calendar.date(byAdding: .day, value: -6, to: Date()), date > week {
-            return date.formatted(.dateTime.weekday(.wide))
+            return date.formatted(.dateTime.weekday(.wide).locale(locale))
         }
-        return date.formatted(.dateTime.day().month(.abbreviated))
+        return date.formatted(.dateTime.day().month(.abbreviated).locale(locale))
     }
 
     static func separator(_ date: Date) -> String {
+        let locale = AppLanguage.currentLocale
         let calendar = Calendar.current
-        let time = date.formatted(date: .omitted, time: .shortened)
+        let time = date.formatted(.dateTime.hour().minute().locale(locale))
         if calendar.isDateInToday(date) { return AppLanguage.message("Today \(time)") }
         if calendar.isDateInYesterday(date) { return AppLanguage.message("Yesterday \(time)") }
-        return "\(date.formatted(.dateTime.day().month(.abbreviated))) \(time)"
+        return "\(date.formatted(.dateTime.day().month(.abbreviated).locale(locale))) \(time)"
     }
 }

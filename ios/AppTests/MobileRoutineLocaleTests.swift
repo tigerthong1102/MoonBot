@@ -4,6 +4,21 @@ import XCTest
 
 final class MobileRoutineLocaleTests: XCTestCase {
     @MainActor
+    func testConversationStampsTrackInAppLanguageChanges() throws {
+        let defaults = UserDefaults.standard
+        let previous = defaults.object(forKey: PrefKey.language)
+        defer { defaults.set(previous, forKey: PrefKey.language) }
+        let past = try XCTUnwrap(Calendar.current.date(byAdding: .day, value: -20, to: Date()))
+        for tag in ["vi", "ja", "fr", "fa", "en"] {
+            defaults.set(tag, forKey: PrefKey.language)
+            let expected = past.formatted(.dateTime.day().month(.abbreviated).locale(Locale(identifier: tag)))
+            XCTAssertEqual(RelativeStamp.list(past.timeIntervalSince1970 * 1000), expected, tag)
+            XCTAssertTrue(RelativeStamp.separator(past).hasPrefix(expected), tag)
+        }
+        XCTAssertEqual(RelativeStamp.list(.nan), "")
+    }
+
+    @MainActor
     func testStandaloneRoutineNoticeInSupportedLanguages() {
         let defaults = UserDefaults.standard
         let previous = defaults.object(forKey: PrefKey.language)

@@ -30,7 +30,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bei jedem Senden geht deine Nachricht über OpenRouter an das ausgewählte Modell. Dabei wird dein dortiges Guthaben belastet und ein neuer Chat in deinem Konto gespeichert."
+            "value": "Jede gesendete Nachricht geht über OpenRouter an das gewählte Modell und wird in einem neuen Chat in deinem Konto gespeichert. Die Kosten werden von deinem dortigen Guthaben abgezogen."
           }
         },
         "pt-BR": {

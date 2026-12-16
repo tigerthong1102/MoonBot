@@ -138,7 +138,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Deine Nachrichten, Anhänge und der relevante Kontext können über den gekoppelten Computer oder den mobilen Dienst zur Verarbeitung an die eingerichteten KI-Anbieter und Tools von Drittanbietern übermittelt werden. KI kann Fehler machen. Diese Datenweitergabe für diese Verbindung erlauben, bis du die Verbindung trennst oder die Freigabe in den Einstellungen deaktivierst?"
+            "value": "Deine Nachrichten, Anhänge und der relevante Kontext können über den gekoppelten Computer oder den mobilen Dienst zur Verarbeitung an die eingerichteten KI-Anbieter und Tools von Drittanbietern gehen. KI kann Fehler machen. Die Datenweitergabe für diese Verbindung erlauben, bis du die Verbindung trennst oder die Weitergabe in den Einstellungen deaktivierst?"
           }
         },
         "es": {

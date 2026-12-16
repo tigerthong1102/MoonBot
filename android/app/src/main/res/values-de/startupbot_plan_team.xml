@@ -7,8 +7,8 @@
     <string name="team_progress">Schritte</string>
     <string name="team_cost">Kosten</string>
     <string name="team_pending">Ausstehend</string>
-    <string name="team_uncertain">Zustellung unbestätigt. Vor dem Neustart den Verbrauch prüfen.</string>
-    <string name="team_changed">Konto oder Tarif geändert. Verbrauch aktualisieren.</string>
+    <string name="team_uncertain">Zustellung nicht bestätigt. Prüfe vor einem erneuten Start den Verbrauch.</string>
+    <string name="team_changed">Konto oder Tarif geändert. Aktualisiere deine Nutzungsdaten.</string>
     <string name="team_chief">Strategie</string>
     <string name="team_sales_desk">Vertrieb</string>
     <string name="team_finance">Finanzen</string>
@@ -16,11 +16,11 @@
     <string name="team_operations">Betrieb</string>
     <string name="team_coordinator">Zusammenfassung</string>
     <string name="team_stopped">Gestoppt</string>
-    <string name="team_clear">Analyse löschen</string>
+    <string name="team_clear">Analyse zurücksetzen</string>
     <string name="team_completed">Abgeschlossen</string>
     <string name="team_wait">In Arbeit…</string>
     <string name="team_note">Fünf Analysen und eine Zusammenfassung. Du startest jeden Schritt selbst.</string>
     <string name="team_auto">Ken wählt Team und Modelle</string>
-    <string name="team_auto_note">Jeden Schritt einzeln freigeben. Bis zu sieben Schritte.</string>
+    <string name="team_auto_note">Jeden Schritt einzeln genehmigen. Bis zu sieben Schritte.</string>
     <string name="team_audit">Unabhängige Prüfung</string>
 </resources>

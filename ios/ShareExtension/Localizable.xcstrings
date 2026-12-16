@@ -109,7 +109,7 @@
     "1 unsupported item was left out.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "1 unsupported item was left out."}},
         "vi": {"stringUnit": {"state": "translated", "value": "Đã bỏ qua 1 mục chưa được hỗ trợ."}},
-        "de": {"stringUnit": {"state": "translated", "value": "1 unerträglichem Artikel wurde verlassen."}},
+        "de": {"stringUnit": {"state": "translated", "value": "1 nicht unterstütztes Element wurde ausgelassen."}},
         "es": {"stringUnit": {"state": "translated", "value": "Se ha dejado 1 elemento no apoyado."}},
         "fr": {"stringUnit": {"state": "translated", "value": "1 objet non soutenu a été laissé."}},
         "hi": {"stringUnit": {"state": "translated", "value": "1 अपरिवर्तित वस्तुओं को छोड़ दिया गया है।"}},
@@ -277,7 +277,7 @@
     "Choose a bot or channel": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Choose a bot or channel"}},
         "vi": {"stringUnit": {"state": "translated", "value": "Chọn bot hoặc kênh"}},
-        "de": {"stringUnit": {"state": "translated", "value": "Wählen Sie einen Bot oder einen Kanal"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Bot oder Kanal auswählen"}},
         "es": {"stringUnit": {"state": "translated", "value": "Elegir un bot o canal"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Choisir un bot ou un canal"}},
         "hi": {"stringUnit": {"state": "translated", "value": "एक बॉट या चैनल चुनें"}},
@@ -298,7 +298,7 @@
     "Choose a computer": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Choose a computer"}},
         "vi": {"stringUnit": {"state": "translated", "value": "Chọn máy tính"}},
-        "de": {"stringUnit": {"state": "translated", "value": "Wählen Sie einen Computer"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Computer auswählen"}},
         "es": {"stringUnit": {"state": "translated", "value": "Elegir un ordenador"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Choisir un ordinateur"}},
         "hi": {"stringUnit": {"state": "translated", "value": "एक कंप्यूटर चुनें"}},
@@ -319,7 +319,7 @@
     "Choose where this should go": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Choose where this should go"}},
         "vi": {"stringUnit": {"state": "translated", "value": "Chọn nơi gửi nội dung"}},
-        "de": {"stringUnit": {"state": "translated", "value": "Wählen Sie, wo dies gehen sollte"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Ziel auswählen"}},
         "es": {"stringUnit": {"state": "translated", "value": "Elegir dónde va esto"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Choisissez où cela va"}},
         "hi": {"stringUnit": {"state": "translated", "value": "यह चुनें कि यह कहां जाना है"}},
@@ -382,7 +382,7 @@
     "Couldn't reach your computer. Keep StartupBot open and Phone access on, then try again.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Couldn't reach your computer. Keep StartupBot open and Phone access on, then try again."}},
         "vi": {"stringUnit": {"state": "translated", "value": "Không kết nối được với máy tính. Hãy mở StartupBot, bật quyền truy cập từ điện thoại rồi thử lại."}},
-        "de": {"stringUnit": {"state": "translated", "value": "Holen Sie StartupBot öffnet und Telefon-Zugang aktiviert, dann versuchen Sie erneut."}},
+        "de": {"stringUnit": {"state": "translated", "value": "Dein Computer ist nicht erreichbar. Lass StartupBot geöffnet und den Telefonzugriff aktiviert und versuche es erneut."}},
         "es": {"stringUnit": {"state": "translated", "value": "No podría llegar a su ordenador. Mantenga StartupBot abierto y en el acceso al teléfono, luego intente de nuevo."}},
         "fr": {"stringUnit": {"state": "translated", "value": "Ne pouvais pas atteindre votre ordinateur. Gardez StartupBot ouvert et accéder au téléphone, puis essayez de nouveau."}},
         "hi": {"stringUnit": {"state": "translated", "value": "आपके कंप्यूटर से कनेक्ट नहीं हो सका। StartupBot खुला रखें और फ़ोन से ऐक्सेस चालू रखें। फिर से कोशिश करें।"}},
@@ -403,7 +403,7 @@
     "Couldn't send": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Couldn't send"}},
         "vi": {"stringUnit": {"state": "translated", "value": "Không thể gửi"}},
-        "de": {"stringUnit": {"state": "translated", "value": "Könnte nicht senden"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Senden fehlgeschlagen"}},
         "es": {"stringUnit": {"state": "translated", "value": "No podía enviar"}},
         "fr": {"stringUnit": {"state": "translated", "value": "ne pouvait pas envoyer"}},
         "hi": {"stringUnit": {"state": "translated", "value": "नहीं भेज सकते"}},
@@ -424,7 +424,7 @@
     "For example: summarize this and list the next steps": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "For example: summarize this and list the next steps"}},
         "vi": {"stringUnit": {"state": "translated", "value": "Ví dụ: Tóm tắt nội dung này và liệt kê các bước tiếp theo"}},
-        "de": {"stringUnit": {"state": "translated", "value": "Zum Beispiel: Zusammenfassung dieses und Liste der nächsten Schritte"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Zum Beispiel: Fasse das zusammen und liste die nächsten Schritte auf."}},
         "es": {"stringUnit": {"state": "translated", "value": "Por ejemplo: resumir esto y listar los siguientes pasos"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Par exemple : résumez ceci et envoyez les étapes suivantes"}},
         "hi": {"stringUnit": {"state": "translated", "value": "उदाहरण के लिए: इसे संक्षेप में संक्षेप करें और अगले चरणों की सूची करें"}},
@@ -445,7 +445,7 @@
     "Instruction (optional)": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Instruction (optional)"}},
         "vi": {"stringUnit": {"state": "translated", "value": "Chỉ dẫn (tùy chọn)"}},
-        "de": {"stringUnit": {"state": "translated", "value": "Anweisung (optional )"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Anweisung (optional)"}},
         "es": {"stringUnit": {"state": "translated", "value": "Instrucción ( Opcional )"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Instructions (optionnelles)"}},
         "hi": {"stringUnit": {"state": "translated", "value": "अनुरोध (वैकल्पिक)"}},
@@ -466,7 +466,7 @@
     "LAST USED": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "LAST USED"}},
         "vi": {"stringUnit": {"state": "translated", "value": "DÙNG GẦN NHẤT"}},
-        "de": {"stringUnit": {"state": "translated", "value": "letztes Gebrauch"}},
+        "de": {"stringUnit": {"state": "translated", "value": "ZULETZT VERWENDET"}},
         "es": {"stringUnit": {"state": "translated", "value": "Último usado"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Dernière utilisation"}},
         "hi": {"stringUnit": {"state": "translated", "value": "अंतिम उपयोग"}},
@@ -508,7 +508,7 @@
     "Local network": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Local network"}},
         "vi": {"stringUnit": {"state": "translated", "value": "Mạng cục bộ"}},
-        "de": {"stringUnit": {"state": "translated", "value": "Lokale Netzwerk"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Lokales Netzwerk"}},
         "es": {"stringUnit": {"state": "translated", "value": "Red Local"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Réseau local"}},
         "hi": {"stringUnit": {"state": "translated", "value": "स्थानीय नेटवर्क"}},
@@ -529,7 +529,7 @@
     "Needs your attention": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Needs your attention"}},
         "vi": {"stringUnit": {"state": "translated", "value": "Cần bạn kiểm tra"}},
-        "de": {"stringUnit": {"state": "translated", "value": "braucht deine Aufmerksamkeit"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Deine Aufmerksamkeit ist gefragt"}},
         "es": {"stringUnit": {"state": "translated", "value": "necesita tu atención"}},
         "fr": {"stringUnit": {"state": "translated", "value": "demande votre attention"}},
         "hi": {"stringUnit": {"state": "translated", "value": "आपका ध्यान चाहता है"}},
@@ -550,7 +550,7 @@
     "Open the StartupBot app once after updating. If this phone still isn't connected, pair it before sharing.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Open the StartupBot app once after updating. If this phone still isn't connected, pair it before sharing."}},
         "vi": {"stringUnit": {"state": "translated", "value": "Sau khi cập nhật, hãy mở StartupBot một lần. Nếu điện thoại vẫn chưa kết nối, hãy ghép nối trước khi chia sẻ."}},
-        "de": {"stringUnit": {"state": "translated", "value": "Öffnen Sie die StartupBot-App einmal nach der Aktualisierung. Wenn dieses Telefon noch nicht verbunden ist, Paare es vor dem Teilen."}},
+        "de": {"stringUnit": {"state": "translated", "value": "Öffne die StartupBot-App nach dem Update einmal. Ist dieses Smartphone noch nicht verbunden, kopple es vor dem Teilen."}},
         "es": {"stringUnit": {"state": "translated", "value": "Apriere la aplicación StartupBot una vez después de la actualización. si este teléfono todavía no está conectado, se le paran antes de compartir."}},
         "fr": {"stringUnit": {"state": "translated", "value": "Ouvrez l'application StartupBot une fois après la mise à jour. Si ce téléphone n'est pas encore connecté, parlez-le avant de partager."}},
         "hi": {"stringUnit": {"state": "translated", "value": "अपडेट के बाद एक बार StartupBot ऐप खोलें. यदि यह फोन अभी भी कनेक्ट नहीं है, तो इसे साझा करने से पहले जोड़ें."}},
@@ -571,7 +571,7 @@
     "Preparing your share…": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Preparing your share…"}},
         "vi": {"stringUnit": {"state": "translated", "value": "Đang chuẩn bị nội dung chia sẻ…"}},
-        "de": {"stringUnit": {"state": "translated", "value": "Bereiten Sie Ihre Aktie vor..."}},
+        "de": {"stringUnit": {"state": "translated", "value": "Teilen wird vorbereitet…"}},
         "es": {"stringUnit": {"state": "translated", "value": "Preparando tu participación..."}},
         "fr": {"stringUnit": {"state": "translated", "value": "Préparez votre part..."}},
         "hi": {"stringUnit": {"state": "translated", "value": "अपनी हिस्सेदारी के लिए तैयार..."}},
@@ -592,7 +592,7 @@
     "Reading shared content": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Reading shared content"}},
         "vi": {"stringUnit": {"state": "translated", "value": "Đang đọc nội dung chia sẻ"}},
-        "de": {"stringUnit": {"state": "translated", "value": "Lesen Sie gemeinsames Inhalt"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Geteilte Inhalte werden gelesen"}},
         "es": {"stringUnit": {"state": "translated", "value": "Leer contenido compartido"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Lire le contenu partagé"}},
         "hi": {"stringUnit": {"state": "translated", "value": "साझा सामग्री पढ़ने के लिए"}},
@@ -613,7 +613,7 @@
     "Secure HTTPS": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Secure HTTPS"}},
         "vi": {"stringUnit": {"state": "translated", "value": "Kết nối HTTPS bảo mật"}},
-        "de": {"stringUnit": {"state": "translated", "value": "Sicher HTTPS"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Sicheres HTTPS"}},
         "es": {"stringUnit": {"state": "translated", "value": "HTTPS seguro"}},
         "fr": {"stringUnit": {"state": "translated", "value": "HTTPS sécurisé"}},
         "hi": {"stringUnit": {"state": "translated", "value": "सुरक्षित HTTPS"}},
@@ -718,7 +718,7 @@
     "Sending securely…": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Sending securely…"}},
         "vi": {"stringUnit": {"state": "translated", "value": "Đang gửi qua kết nối bảo mật…"}},
-        "de": {"stringUnit": {"state": "translated", "value": "Sichere Sendung..."}},
+        "de": {"stringUnit": {"state": "translated", "value": "Wird sicher gesendet…"}},
         "es": {"stringUnit": {"state": "translated", "value": "Enviando de forma segura..."}},
         "fr": {"stringUnit": {"state": "translated", "value": "Envoyez en toute sécurité..."}},
         "hi": {"stringUnit": {"state": "translated", "value": "सुरक्षित रूप से भेजने के लिए..."}},
@@ -739,7 +739,7 @@
     "Sending took too long. Check your connection and try again.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Sending took too long. Check your connection and try again."}},
         "vi": {"stringUnit": {"state": "translated", "value": "Quá trình gửi mất quá nhiều thời gian. Hãy kiểm tra kết nối rồi thử lại."}},
-        "de": {"stringUnit": {"state": "translated", "value": "Die Sendung dauert zu lange. Überprüfen Sie Ihre Verbindung und versuchen Sie es wieder."}},
+        "de": {"stringUnit": {"state": "translated", "value": "Das Senden hat zu lange gedauert. Prüfe deine Verbindung und versuche es erneut."}},
         "es": {"stringUnit": {"state": "translated", "value": "La entrega tardó demasiado tiempo. comprobar su conexión y intentarlo de nuevo."}},
         "fr": {"stringUnit": {"state": "translated", "value": "L'envoi a pris trop longtemps. vérifier votre connexion et essayer à nouveau."}},
         "hi": {"stringUnit": {"state": "translated", "value": "यह बहुत लंबे समय तक चला. अपने कनेक्शन की जांच करें और फिर से कोशिश करें."}},
@@ -781,7 +781,7 @@
     "Sent": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Sent"}},
         "vi": {"stringUnit": {"state": "translated", "value": "Đã gửi"}},
-        "de": {"stringUnit": {"state": "translated", "value": "Senden"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Gesendet"}},
         "es": {"stringUnit": {"state": "translated", "value": "Enviado"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Envoyé"}},
         "hi": {"stringUnit": {"state": "translated", "value": "भेजने"}},
@@ -802,7 +802,7 @@
     "Sharing": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Sharing"}},
         "vi": {"stringUnit": {"state": "translated", "value": "Chia sẻ"}},
-        "de": {"stringUnit": {"state": "translated", "value": "Wird geteilt"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Zum Teilen"}},
         "es": {"stringUnit": {"state": "translated", "value": "Compartiendo"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Partage en cours"}},
         "hi": {"stringUnit": {"state": "translated", "value": "साझा हो रहा है"}},
@@ -823,7 +823,7 @@
     "StartupBot couldn't open its secure sharing folder. Open the app once, then try again.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "StartupBot couldn't open its secure sharing folder. Open the app once, then try again."}},
         "vi": {"stringUnit": {"state": "translated", "value": "StartupBot không mở được thư mục chia sẻ bảo mật. Hãy mở ứng dụng một lần rồi thử lại."}},
-        "de": {"stringUnit": {"state": "translated", "value": "StartupBot konnte seine sichere Teilenfolie nicht öffnen. Öffnen Sie die App einmal, dann versuchen Sie es wieder."}},
+        "de": {"stringUnit": {"state": "translated", "value": "StartupBot konnte den geschützten Ordner zum Teilen nicht öffnen. Öffne die App einmal und versuche es erneut."}},
         "es": {"stringUnit": {"state": "translated", "value": "StartupBot no pudo abrir su paquete de compartir seguro. abrir la aplicación una vez, luego intentarlo de nuevo."}},
         "fr": {"stringUnit": {"state": "translated", "value": "StartupBot ne pouvait pas ouvrir sa dossier de partage sécurisé.Ouvrez l'application une fois, puis essayez à nouveau."}},
         "hi": {"stringUnit": {"state": "translated", "value": "StartupBot अपने सुरक्षित साझा फ़ोल्डर को खोलने में सक्षम नहीं था. ऐप को एक बार खोलें, फिर फिर फिर से कोशिश करें."}},
@@ -886,7 +886,7 @@
     "That text is too large to share. Send a shorter selection.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "That text is too large to share. Send a shorter selection."}},
         "vi": {"stringUnit": {"state": "translated", "value": "Văn bản quá dài để chia sẻ. Hãy chọn một đoạn ngắn hơn."}},
-        "de": {"stringUnit": {"state": "translated", "value": "Dieser Text ist zu groß, um zu teilen.Senden Sie eine kürzere Auswahl."}},
+        "de": {"stringUnit": {"state": "translated", "value": "Der Text ist zu lang zum Teilen. Sende einen kürzeren Ausschnitt."}},
         "es": {"stringUnit": {"state": "translated", "value": "Este texto es demasiado grande para compartir.Enviar una selección más corta."}},
         "fr": {"stringUnit": {"state": "translated", "value": "Ce texte est trop grand pour partager.Envoyez une sélection plus courte."}},
         "hi": {"stringUnit": {"state": "translated", "value": "यह पाठ साझा करने के लिए बहुत बड़ा है. एक छोटी सी चयन भेजें."}},
@@ -907,7 +907,7 @@
     "There aren't any bots or channels to send this to yet. Create one on your computer first.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "There aren't any bots or channels to send this to yet. Create one on your computer first."}},
         "vi": {"stringUnit": {"state": "translated", "value": "Chưa có bot hoặc kênh nào để nhận nội dung này. Hãy tạo bot hoặc kênh trên máy tính trước."}},
-        "de": {"stringUnit": {"state": "translated", "value": "Es gibt keine Bots oder Kanäle, um dies zu senden noch. Erstellen Sie einen auf Ihrem Computer zuerst."}},
+        "de": {"stringUnit": {"state": "translated", "value": "Es gibt noch keine Bots oder Kanäle als Empfänger. Erstelle zuerst einen Bot oder Kanal auf deinem Computer."}},
         "es": {"stringUnit": {"state": "translated", "value": "No hay botes o canales para enviar esto a todavía. Crea uno en tu ordenador primero."}},
         "fr": {"stringUnit": {"state": "translated", "value": "Il n'y a pas de bots ou de canaux pour envoyer cela à ce jour. Créez un sur votre ordinateur d'abord."}},
         "hi": {"stringUnit": {"state": "translated", "value": "अभी तक इसे भेजने के लिए कोई बॉट या चैनल नहीं हैं. पहले अपने कंप्यूटर पर एक बनाएं."}},
@@ -928,7 +928,7 @@
     "There isn't any text, link, image, or supported document to send.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "There isn't any text, link, image, or supported document to send."}},
         "vi": {"stringUnit": {"state": "translated", "value": "Không có văn bản, liên kết, hình ảnh hoặc tài liệu được hỗ trợ để gửi."}},
-        "de": {"stringUnit": {"state": "translated", "value": "Es gibt keinen Text, Link, Bild oder unterstütztes Dokument zu senden."}},
+        "de": {"stringUnit": {"state": "translated", "value": "Es gibt keinen Text, keinen Link, kein Bild und kein unterstütztes Dokument zum Senden."}},
         "es": {"stringUnit": {"state": "translated", "value": "No hay ningún texto, enlace, imagen o documento apoyado para enviar."}},
         "fr": {"stringUnit": {"state": "translated", "value": "Il n'y a pas de texte, de lien, d'image ou de document supporté à envoyer."}},
         "hi": {"stringUnit": {"state": "translated", "value": "कोई पाठ, लिंक, छवि या समर्थित दस्तावेज नहीं भेजता है।"}},
@@ -949,7 +949,7 @@
     "This phone's pairing has expired. Open StartupBot and pair it again.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "This phone's pairing has expired. Open StartupBot and pair it again."}},
         "vi": {"stringUnit": {"state": "translated", "value": "Liên kết ghép nối của điện thoại đã hết hạn. Hãy mở StartupBot và ghép nối lại."}},
-        "de": {"stringUnit": {"state": "translated", "value": "Das Paar des Telefons ist abgeschlossen. Open StartupBot und Paar es wieder."}},
+        "de": {"stringUnit": {"state": "translated", "value": "Die Kopplung dieses Smartphones ist abgelaufen. Öffne StartupBot und kopple es erneut."}},
         "es": {"stringUnit": {"state": "translated", "value": "La pared de este teléfono ha terminado. abre StartupBot y la pared de nuevo."}},
         "fr": {"stringUnit": {"state": "translated", "value": "Le couple de ce téléphone est terminé. ouvrir StartupBot et le pair à nouveau."}},
         "hi": {"stringUnit": {"state": "translated", "value": "इस फोन का जोड़ समाप्त हो गया है. StartupBot खोलें और इसे फिर से जोड़ें."}},
@@ -991,7 +991,7 @@
     "Try sending again": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Try sending again"}},
         "vi": {"stringUnit": {"state": "translated", "value": "Gửi lại"}},
-        "de": {"stringUnit": {"state": "translated", "value": "Versuchen Sie wieder zu senden"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Erneut senden"}},
         "es": {"stringUnit": {"state": "translated", "value": "Intentando enviar de nuevo"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Essayez de revenir"}},
         "hi": {"stringUnit": {"state": "translated", "value": "फिर से भेजने की कोशिश करें"}},
@@ -1012,7 +1012,7 @@
     "Update StartupBot on this computer before sharing images.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Update StartupBot on this computer before sharing images."}},
         "vi": {"stringUnit": {"state": "translated", "value": "Hãy cập nhật StartupBot trên máy tính này trước khi chia sẻ ảnh."}},
-        "de": {"stringUnit": {"state": "translated", "value": "Aktualisieren Sie StartupBot auf diesem Computer, bevor Sie Bilder teilen."}},
+        "de": {"stringUnit": {"state": "translated", "value": "Aktualisiere StartupBot auf diesem Computer, bevor du Bilder teilst."}},
         "es": {"stringUnit": {"state": "translated", "value": "Actualizar StartupBot en este ordenador antes de compartir imágenes."}},
         "fr": {"stringUnit": {"state": "translated", "value": "Mettre à jour StartupBot sur ce ordinateur avant de partager des images."}},
         "hi": {"stringUnit": {"state": "translated", "value": "इस कंप्यूटर पर StartupBot को अपडेट करें, इससे पहले कि आप छवियों को साझा करें।"}},

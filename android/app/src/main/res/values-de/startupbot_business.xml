@@ -4,7 +4,7 @@
     <string name="ken_business_custom">Geschäftsart beschreiben</string>
     <string-array name="ken_business_choices">
         <item>Noch unklar</item>
-        <item>Sonstige — selbst eingeben</item>
+        <item>Sonstiges – selbst eingeben</item>
         <item>Software-Abo</item>
         <item>Agentur oder Freiberufler</item>
         <item>Onlineshop</item>
@@ -15,7 +15,7 @@
         <item>Großhandel und Vertrieb</item>
         <item>Fertigung</item>
         <item>Bau und Innenausbau</item>
-        <item>Gastronomie</item>
+        <item>Gastronomie und Beherbergung</item>
         <item>Reisen und Unterkunft</item>
         <item>Bildung und Schulung</item>
         <item>Gesundheit und Pflege</item>
@@ -23,9 +23,9 @@
         <item>Landwirtschaft</item>
         <item>Transport und Logistik</item>
         <item>Technologie und IT-Dienste</item>
-        <item>Beratung und Fachdienste</item>
+        <item>Beratung und professionelle Dienstleistungen</item>
         <item>Finanzen und Versicherungen</item>
-        <item>Haushaltsdienste und Reparaturen</item>
+        <item>Haushaltsnahe Dienste und Reparaturen</item>
         <item>Veranstaltungen und Unterhaltung</item>
         <item>Gemeinnützige und soziale Arbeit</item>
     </string-array>
@@ -35,5 +35,5 @@
     <string name="ken_empty">Keine gespeicherten Aufgaben</string>
     <string name="ken_expires">Gültig bis</string>
     <string name="ken_forget">Gespeicherte Kopie löschen und weitere Schritte stoppen?</string>
-    <string name="ken_unavailable">Gespeicherte Aufgabe nicht verfügbar. Aktualisiere die Ansicht und versuche es erneut.</string>
+    <string name="ken_unavailable">Die gespeicherte Aufgabe lässt sich nicht öffnen. Aktualisiere die Ansicht und versuche es erneut.</string>
 </resources>

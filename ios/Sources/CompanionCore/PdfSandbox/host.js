@@ -10,19 +10,26 @@ window.run = request => {
       worker.postMessage(request);
       return;
     }
-    if (data.rgba) {
+    if (data.bgra) {
       // Canvas readback can stall WebKit's GPU process. Transfer bounded
       // chunks of the already verified bitmap without rendering it again.
-      const pixels = data.rgba;
-      delete data.rgba;
+      const pixels = data.bgra;
+      delete data.bgra;
       const chunkSize = 192 * 1024;
       for (let offset = 0; offset < pixels.length; offset += chunkSize) {
         const end = Math.min(offset + chunkSize, pixels.length);
-        let binary = '';
-        for (let i = offset; i < end; i += 8192) {
-          binary += String.fromCharCode(...pixels.subarray(i, Math.min(i + 8192, end)));
+        const chunk = pixels.subarray(offset, end);
+        let encoded;
+        if (typeof chunk.toBase64 === 'function') {
+          encoded = chunk.toBase64();
+        } else {
+          let binary = '';
+          for (let i = 0; i < chunk.length; i += 8192) {
+            binary += String.fromCharCode(...chunk.subarray(i, i + 8192));
+          }
+          encoded = btoa(binary);
         }
-        window.webkit.messageHandlers.result.postMessage({ offset, pixels: btoa(binary) });
+        window.webkit.messageHandlers.result.postMessage({ offset, pixels: encoded });
       }
     }
     window.webkit.messageHandlers.result.postMessage(data);

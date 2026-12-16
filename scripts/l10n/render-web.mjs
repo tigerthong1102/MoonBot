@@ -39,6 +39,13 @@ function measure(section, direction) {
     if (box.left < 12 || box.right > innerWidth - 12) defects.push(name + " gutter");
     if (item.matches('input[dir="ltr"], input[type="email"], input[type="password"]') && getComputedStyle(item).direction !== "ltr") defects.push(name + " input direction");
     if (item.matches("input,button,a,summary,textarea") && box.height < 44) defects.push(name + " touch");
+    if (item.matches('#deviceApproval p:is(:lang(zh),:lang(ja),:lang(ko))')) {
+      const range = document.createRange();
+      range.selectNodeContents(item);
+      const lines = Array.from(range.getClientRects());
+      if (lines.length > 1 && lines.at(-1).width < lines[0].width / 3) defects.push("short final line");
+      if (item.matches(":lang(ko)") && getComputedStyle(item).wordBreak !== "keep-all") defects.push("split words");
+    }
     if (item.id === "loginButton") {
       const style = getComputedStyle(item);
       const root = getComputedStyle(document.documentElement);
@@ -120,9 +127,10 @@ try {
           const defects = await page.evaluate(`(${measure})("${tools ? "tools" : section}", "${row.dir}")`);
           checks++;
           if (defects.length) failures.push({ section, locale: row.id, width, stage, defects });
-          if (output && width === 320 && (defects.length || stage !== "start")) {
+          const wrapSample = ["zh", "zh-tw", "ja", "ko"].includes(row.id) && stage === "browser";
+          if (output && ((width === 320 && (defects.length || stage !== "start")) || wrapSample)) {
             const { data } = await page.send("Page.captureScreenshot", { format: "png" });
-            writeFileSync(join(output, [row.id, section, stage].join("-") + ".png"), Buffer.from(data, "base64"));
+            writeFileSync(join(output, [row.id, section, stage].join("-") + (width === 320 ? "" : "-" + width) + ".png"), Buffer.from(data, "base64"));
           }
         }
       }

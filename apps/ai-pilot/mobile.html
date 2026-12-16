@@ -11,7 +11,10 @@
 #tools form{grid-template-columns:minmax(0,1fr)}
 #tools .controls{margin-block:.4rem}
 #deviceApproval:not([hidden]){display:grid;gap:.6rem;justify-items:center;text-align:center}
-#deviceApproval p{margin:0}
+#deviceApproval p{margin:0;text-wrap:balance}
+:lang(ko):is(#login,#tools){word-break:keep-all}
+#deviceApproval:lang(ja){word-break:auto-phrase}
+:is(#login,#tools):is(:lang(zh),:lang(ja)){line-break:strict}
 #deviceCode{font-size:1.25rem;letter-spacing:.06em;font-variant-numeric:tabular-nums}
 .controls{display:flex;flex-wrap:wrap;gap:.4rem}#compose{padding-bottom:max(.7rem,env(safe-area-inset-bottom));overflow:auto}
 #prompt{flex:1;min-width:0;border:0;background:transparent;resize:vertical;font-size:max(16px,1rem)}

@@ -4,11 +4,14 @@ import { existsSync, lstatSync, realpathSync } from "node:fs";
 import { isAbsolute, normalize } from "node:path";
 import { createInterface } from "node:readline";
 import { DatabaseSync } from "node:sqlite";
+import { reviewCash } from "./cash-review.mjs";
 
 const [file, entity, branch, period, currency, expiry, age, ...extra] = process.argv.slice(2);
+const review = extra.length === 1 && extra[0] === "--review-cash";
 const tool = {
   name: "reconcile_ledger",
-  description: "Compare one approved monthly export with its independent control. read_completed confirms this scoped read only. Forward the reconciliation verbatim. Amounts use signed currency minor units. Hold on approval_expired. Payment and revenue unverified. No posting.",
+  description: "Compare one approved monthly export with its independent control. read_completed confirms this scoped read only. Forward the reconciliation verbatim. Amounts use signed currency minor units. Hold on approval_expired. Payment and revenue unverified. No posting." +
+    (review ? " Includes a conditional cash review. Relay the exact winner and alternative for each timing. Use delayed when receipts are uncertain. Do not invent comparisons. No authority to spend." : ""),
   inputSchema: { type: "object", additionalProperties: false, properties: {} },
   annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
 };
@@ -22,7 +25,7 @@ function expired() {
 }
 function report() {
   const now = Date.now();
-  required(extra.length === 0 && [entity, branch].every(x => typeof x === "string" && /^[A-Za-z0-9_-]{1,48}$/.test(x)));
+  required((extra.length === 0 || review) && [entity, branch].every(x => typeof x === "string" && /^[A-Za-z0-9_-]{1,48}$/.test(x)));
   required(/^\d{4}-(0[1-9]|1[0-2])$/.test(period) && /^[A-Z]{3}$/.test(currency));
   required(/^\d{13}$/.test(expiry) && /^[1-9]\d{0,2}$/.test(age) && Number(age) <= 168);
   if (now >= Number(expiry)) return expired();
@@ -39,13 +42,13 @@ function report() {
       const columns = db.prepare("SELECT name, type, hidden FROM pragma_table_xinfo(?)").all(name);
       const expected = name === "ken_entries"
         ? { entry_id: "TEXT", amount_minor: "INTEGER" }
-        : { observed_ms: "INTEGER", expected_count: "INTEGER", expected_net: "INTEGER" };
+        : { observed_ms: "INTEGER", expected_count: "INTEGER", expected_net: "INTEGER", ...(review ? { cash_plan: "TEXT" } : {}) };
       for (const [field, type] of Object.entries({ entity: "TEXT", branch: "TEXT", period: "TEXT", currency: "TEXT", ...expected })) {
         required(columns.some(c => c.name === field && c.type.toUpperCase() === type && c.hidden === 0));
       }
     }
     const scope = [entity, branch, period, currency];
-    const controls = db.prepare(`SELECT observed_ms, expected_count, expected_net
+    const controls = db.prepare(`SELECT observed_ms, expected_count, expected_net${review ? ", cash_plan" : ""}
       FROM ken_control WHERE entity COLLATE BINARY = ? AND branch COLLATE BINARY = ?
         AND period COLLATE BINARY = ? AND currency COLLATE BINARY = ? LIMIT 2`).all(...scope);
     required(controls.length === 1);
@@ -59,11 +62,15 @@ function report() {
         AND period COLLATE BINARY = ? AND currency COLLATE BINARY = ?`).get(...scope);
     required(row.n === row.unique_n && row.n === row.valid_n && Number.isSafeInteger(row.actual) &&
       Number.isSafeInteger(row.actual - net));
+    const variance = row.actual - net;
+    const cashReview = review ? reviewCash(controls[0].cash_plan, {
+      variance, complete: row.n > 0 && row.n === count, observed, oldest: now - Number(age) * 3600000,
+    }) : undefined;
     const readAt = Date.now();
     if (readAt >= Number(expiry)) return expired();
     required(readAt >= observed && readAt - observed <= Number(age) * 3600000);
-    const variance = row.actual - net;
-    return { evidence: "ledger_export", entity, branch, period, currency,
+    if (cashReview?.asOf) required(readAt - Date.parse(cashReview.asOf) <= Number(age) * 3600000);
+    return { cashReview, evidence: "ledger_export", entity, branch, period, currency,
       reconciliation: `${currency} minor units: ledger ${row.actual} - control (${net}) = variance ${variance}`,
       netMinor: row.actual, expectedMinor: net, varianceMinor: variance,
       entries: row.n, expectedEntries: count,
@@ -90,7 +97,7 @@ function respond({ id, method, params }) {
   try {
     return result({ content: [{ type: "text", text: JSON.stringify(report()) }] });
   } catch {
-    return result({ isError: true, content: [{ type: "text", text: "Unverified export. Check approval, freshness, scope, control and duplicate entries. Hold the decision." }] });
+    return result({ isError: true, content: [{ type: "text", text: "Unverified export. Check approval, freshness, scope, control, plan and duplicate entries. Hold the decision." }] });
   }
 }
 

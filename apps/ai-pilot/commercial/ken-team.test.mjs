@@ -449,3 +449,42 @@ test("a reviewer can use spare room inside the first choice's reservation even w
   assert.ok(selected.output>=3072);
   assert.ok(selected.output*preferred.completion+8200*preferred.prompt<=balance-(14200*0.1+1536));
 });
+
+test("independent experts see owner corrections but no earlier position, then Ken reconciles dissent",async t=>{
+  const {run,calls}=await setup(t);
+  const team=[
+    {...roles[0],independent:true},
+    {name:"Quality",task:"Verify the return allowance",level:"analysis",independent:true},
+    {...roles[1],independent:false},
+  ];
+  let r=await run({...start,saveProgress:true},proposal(team));
+  const next=async(answer,extra={})=>{
+    r=await run({operation:"step",step:r.steps,continuation:r.continuation,...extra},answer);
+    return JSON.parse(calls.at(-1).body.messages[1].content);
+  };
+  const first=await next("First private recommendation");
+  assert.equal(first.focus,undefined);
+  const second=await next("Reject the proposal",{correction:"Use 32 units, not 42."});
+  assert.deepEqual(second.handoffs,[]);
+  assert.equal(second.focus,undefined);
+  assert.equal(second.brief,start.text);
+  assert.equal(second.corrections.at(-1).text,"Use 32 units, not 42.");
+  assert.doesNotMatch(JSON.stringify(calls[2].body),/First private recommendation|Optimize output/);
+  const third=await next("Revised internal plan");
+  assert.deepEqual(third.handoffs.map(h=>h.answer),["First private recommendation","Reject the proposal"]);
+  assert.equal((await next("Unresolved delivery risk")).handoffs.length,3);
+  const decision=await next("Hold pending verification");
+  assert.equal(decision.handoffs.at(-1).answer,"Unresolved delivery risk");
+  assert.match(calls.at(-1).body.messages[0].content,/disagreement/);
+  assert.match(calls.at(-1).body.messages[0].content,/votes/);
+  assert.equal(calls.length,6);
+  assert.equal(r.done,true);
+});
+
+test("independent turns stay isolated when over the context limit",()=>{
+  const state={text:"A".repeat(13001),roles:[roles[0],{...roles[1],independent:true}],
+    focus:"undisclosed opinion",history:[{name:"A",answer:"withhold this opinion"}]};
+  const {body}=kenTurn(state,2);
+  assert.deepEqual(JSON.parse(body.messages[1].content).handoffs,[]);
+  assert.doesNotMatch(JSON.stringify(body),/opinion/);
+});

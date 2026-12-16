@@ -4,7 +4,7 @@ import { ArrowUp, ChevronUp, Clock, CornerDownRight, RotateCcw } from "lucide-re
 import type { FollowUp } from "../../shared/follow-up";
 import { cn } from "@/lib/cn";
 import { tapHaptic } from "@/lib/haptics";
-import { t } from "@/lib/i18n";
+import { isolateLtr, t } from "@/lib/i18n";
 import { SidebarPopoverMenu, type SidebarMenuItem } from "./SidebarPopoverMenu";
 
 const FOLLOW_UP_ICON = { steer: CornerDownRight, queue: Clock, restart: RotateCcw } as const;
@@ -37,7 +37,7 @@ export function ComposerSendButton({ compact, waits, label, title, look, disable
       onClick={(event) => { tapHaptic(); onSend(event.metaKey || event.ctrlKey); }} data-composer-send=""
       disabled={disabled}
       aria-label={label}
-      title={menu && alternate ? t("composer.followUp.buttonTitle", { title, key: menu.alternateKey, alternate: t(`composer.followUp.${alternate}`) }) : title}
+      title={menu && alternate ? t("composer.followUp.buttonTitle", { title, key: isolateLtr(menu.alternateKey), alternate: t(`composer.followUp.${alternate}`) }) : title}
       style={waits ? undefined : look.style}
       className={cn(
         "flex shrink-0 items-center justify-center rounded-full disabled:cursor-default",

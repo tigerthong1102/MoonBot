@@ -1,7 +1,7 @@
 import { groupDisplayName } from "@/lib/group-name";
 import type { Bot, Group } from "@/state/store";
 import { effectiveDefaultResponder, groupComposerHint } from "@/lib/group-routing";
-import { t } from "@/lib/i18n";
+import { isolateLtr, t } from "@/lib/i18n";
 import { BOT_BUTTON, botButtonStyle, botButtonTone, type BotButton } from "@/lib/bot-button";
 import { ELEVATED_COMPOSER } from "./elevated";
 
@@ -58,12 +58,12 @@ export function composerPlaceholder({ simple, approval, attaching, listening, re
   }
   if (busy && canSteer) {
     return queued
-      ? t("composer.placeholder.steerQueued", { name: busyName, key: sendLabel })
-      : t("composer.placeholder.steer", { name: busyName, key: sendLabel });
+      ? t("composer.placeholder.steerQueued", { name: busyName, key: isolateLtr(sendLabel) })
+      : t("composer.placeholder.steer", { name: busyName, key: isolateLtr(sendLabel) });
   }
   if (busy) {
     return group
-      ? t("composer.placeholder.queueGroup", { name: busyName, key: sendLabel })
+      ? t("composer.placeholder.queueGroup", { name: busyName, key: isolateLtr(sendLabel) })
       : t("composer.placeholder.queue", { name: busyName });
   }
   if (group) {
@@ -85,7 +85,7 @@ export function sendLabels({ simple, busy, canSteer, name, sendLabel }: { simple
       ? { label: t("composer.send.queueSimple", { name }), title: t("composer.send.queueSimple", { name }) }
       : { label: t("composer.send.queue"), title: t("composer.send.queueHint") };
   }
-  return { label: t("composer.send.message"), title: `${t("chat.send")} (${sendLabel})` };
+  return { label: t("composer.send.message"), title: t("composer.send.shortcut", { key: isolateLtr(sendLabel) }) };
 }
 
 /** Whose thread /fork copies from this composer, or none where it isn't offered: on a phone, in a bot-to-bot room, with

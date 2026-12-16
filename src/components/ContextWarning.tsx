@@ -3,14 +3,14 @@ import { Gauge } from "lucide-react";
 
 import { cn } from "@/lib/cn";
 import { CONTEXT_WARNING_PERCENT, roomContextWarnings, threadContextWarning } from "@/lib/context-warning";
-import { t } from "@/lib/i18n";
-import { formatTokens } from "@/lib/usage";
+import { intlLocale, t } from "@/lib/i18n";
+import { contextTokens } from "@/lib/context-usage";
 import { api, type Bot, type Group, type Message } from "@/state/store";
 import { useStoreDispatch } from "@/state/store-select";
 
-const pill = "flex items-center gap-1.5 rounded-full border border-warning/40 bg-warning/10 px-2.5 py-1 text-[13px] text-ink";
-const calmPill = "flex items-center gap-1.5 rounded-full border border-hairline/40 bg-raised/50 px-2.5 py-1 text-[13px] text-ink-secondary";
-const action = "rounded-full px-1.5 font-medium text-accent hover:underline disabled:cursor-not-allowed disabled:opacity-50 disabled:no-underline";
+const pill = "flex max-w-full flex-wrap items-center gap-1.5 [overflow-wrap:anywhere] rounded-2xl border border-warning/40 bg-warning/10 px-2.5 py-1 text-[13px] text-ink";
+const calmPill = "flex max-w-full flex-wrap items-center gap-1.5 [overflow-wrap:anywhere] rounded-2xl border border-hairline/40 bg-raised/50 px-2.5 py-1 text-[13px] text-ink-secondary";
+const action = "max-w-full max-sm:min-h-11 max-sm:min-w-11 whitespace-normal rounded-full px-1.5 font-medium text-accent hover:underline disabled:cursor-not-allowed disabled:opacity-50 disabled:no-underline";
 
 export function useContextAction() {
   const dispatch = useStoreDispatch();
@@ -30,11 +30,11 @@ export function ThreadContextWarningView({ name, tokens, window, percent, busy, 
 }) {
   const danger = percent !== undefined && percent >= CONTEXT_WARNING_PERCENT;
   const reading = window !== undefined && percent !== undefined
-    ? t("chat.usage.contextOfWindow", { tokens: formatTokens(tokens), percent: String(percent), window: formatTokens(window) })
-    : t("chat.usage.context", { tokens: formatTokens(tokens) });
+    ? t("chat.usage.contextOfWindow", { tokens: contextTokens(tokens), percent: percent.toLocaleString(intlLocale()), window: contextTokens(window) })
+    : t("chat.usage.context", { tokens: contextTokens(tokens) });
   return (
     <span role="status" data-testid="context-warning" className={danger ? pill : calmPill}
-      title={percent === undefined ? undefined : t("contextWarning.threadHint", { name, percent })}>
+      title={percent === undefined ? undefined : t("contextWarning.threadHint", { name, percent: percent.toLocaleString(intlLocale()) })}>
       <Gauge size={13} className={cn("shrink-0", danger ? "text-warning" : "text-ink-tertiary")} aria-hidden="true" />
       <span className="tabular-nums">{reading}</span>
       <button type="button" className={action} disabled={busy || pending} onClick={onCompact}
@@ -59,7 +59,7 @@ export function ThreadContextWarning({ bot, messages }: { bot: Bot; messages: re
 
 export function RoomContextBadge({ tokens }: { tokens: string }) {
   return (
-    <span className="absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full border border-app bg-warning"
+    <span className="absolute -bottom-0.5 -end-0.5 size-2.5 rounded-full border border-app bg-warning"
       role="img" aria-label={t("contextWarning.short", { tokens })} />
   );
 }
@@ -75,12 +75,12 @@ export function RoomContextWarningsView({ warnings, pendingBotId, onCompact }: {
       {warnings.map(({ bot, tokens, requested }) => (
         <p key={bot.id} role="status" className={cn(pill, "w-fit")}>
           <Gauge size={13} className="shrink-0 text-warning" aria-hidden="true" />
-          <span>{t("contextWarning.room", { name: bot.name, tokens: formatTokens(tokens) })}</span>
+          <span>{t("contextWarning.room", { name: bot.name, tokens: contextTokens(tokens) })}</span>
           {requested
             ? <span className="text-ink-secondary">{t("contextWarning.roomRequested")}</span>
-            : <button type="button" className={action} disabled={pendingBotId === bot.id} onClick={() => onCompact(bot.id)}
+            : <button type="button" className={action} disabled={pendingBotId === bot.id} aria-busy={pendingBotId === bot.id} onClick={() => onCompact(bot.id)}
               title={t("contextWarning.roomHint")}>
-              {pendingBotId === bot.id ? t("contextWarning.compacting") : t("contextWarning.compactNow")}
+              {t("contextMenu.compact")}
             </button>}
         </p>
       ))}

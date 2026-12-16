@@ -413,6 +413,7 @@ export function Composer({
     blocking,
   );
   const roomSteers = Boolean(group) && roomSteersQueued(canSteer, groupBusyBotId);
+  const quickSteer = canSteerQueued && (group ? roomSteers : canSteer && !queuedImagesNeedStop);
   const [steering, setSteering] = useState(false);
   const interruptTurn = () => {
     if (group) dispatch({ type: "interruptGroup", groupId: group.id, threadId });
@@ -460,11 +461,11 @@ export function Composer({
       prevPendingCountRef.current,
       pendingCount,
       busy,
-      group ? roomSteers : canSteer,
+      quickSteer,
     );
-    if (expiresAt !== null) steerAgainUntilRef.current = expiresAt;
+    steerAgainUntilRef.current = expiresAt ?? 0;
     prevPendingCountRef.current = pendingCount;
-  }, [pendingCount, busy, canSteer, group, roomSteers]);
+  }, [pendingCount, busy, quickSteer, queueHeadId, threadId]);
   useEffect(() => {
     if (!busy || pendingCount === 0) {
       setSteering(false);
@@ -903,7 +904,7 @@ export function Composer({
             if (sendsMessage(e.nativeEvent, sendKey)) {
               e.preventDefault();
               if (
-                (group ? roomSteers : canSteer) &&
+                quickSteer && !steering &&
                 doubleEnterSteersQueue(steerAgainUntilRef.current, Date.now(), pendingCount, sendable)
               ) {
                 steerAgainUntilRef.current = 0;

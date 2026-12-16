@@ -12,8 +12,10 @@ const entry = readFileSync(join(dist, "index.html"), "utf8");
 const cssPath = entry.match(/<link rel="stylesheet"[^>]*href="\/([^"]+)"/)[1];
 const css = readFileSync(join(dist, cssPath), "utf8").replace(/url\(\/?assets\/([\w.-]+\.woff2)\)/g,
   (_, font) => "url(data:font/woff2;base64," + readFileSync(join(dist, "assets", font)).toString("base64") + ")");
+const mode = process.env.COMPOSER_SCENES ? "composer" : process.env.APPROVAL_SCENES ? "approval" :
+  process.env.ACCESS_SCENES ? "access" : process.env.SETUP_SCENES ? "setup" : "billing";
 const bundle = await build({
-  entryPoints: [process.env.APPROVAL_SCENES ? "scripts/l10n/approval-scenes.jsx" : process.env.ACCESS_SCENES ? "scripts/l10n/access-scenes.jsx" : "scripts/l10n/billing-scenes.jsx"], bundle: true, platform: "browser", format: "iife", loader: { ".css": "empty", ".png": "dataurl" },
+  entryPoints: [`scripts/l10n/${mode === "setup" ? "billing" : mode}-scenes.jsx`], bundle: true, platform: "browser", format: "iife", loader: { ".css": "empty", ".png": "dataurl" },
   plugins: [{ name: "offline-scenes", setup(build) {
     build.onResolve({ filter: /.*/ }, args => args.kind === "dynamic-import" && !args.path.endsWith(".json")
       ? { path: args.path, external: true } : undefined);
@@ -22,7 +24,13 @@ const bundle = await build({
   banner: { js: "var fixtureImages = () => ({});" },
   define: { "process.env.NODE_ENV": '"production"', "import.meta.env": "{}", "import.meta.glob": "fixtureImages" },
 });
-const views = process.env.APPROVAL_SCENES ? ["menuWide", "menuCompact", "session", "key", "command", "computer", "longSite", "outbound"] : process.env.ACCESS_SCENES ? ["none", "view", "chat", "edit", "phone", "suggest", "department"] : process.env.SETUP_SCENES ? ["pending", "limits", "devices", "addCloud", "checklist", "intent", "signin", "files", "lent", "welcome", "usage", "usageCard", "paidUpgrade", "trialUpgrade"] : ["choose", "pay", "late", "cancel", "done", "resume", "reset", "code", "replace"];
+const views = {
+  composer: ["commands", "mention", "unmatched", "retry", "excerpt", "stop", "stopping", "next", "capacity", "context", "roomContext"],
+  approval: ["menuWide", "menuCompact", "session", "key", "command", "computer", "longSite", "outbound"],
+  access: ["none", "view", "chat", "edit", "phone", "suggest", "department"],
+  setup: ["pending", "limits", "devices", "addCloud", "checklist", "intent", "signin", "files", "lent", "welcome", "usage", "usageCard", "paidUpgrade", "trialUpgrade"],
+  billing: ["choose", "pay", "late", "cancel", "done", "resume", "reset", "code", "replace"],
+}[mode];
 const screens = [[320, 568, 16], [390, 780, 16], [568, 320, 16], [640, 780, 16], [1024, 800, 16], [320, 568, 20], [568, 320, 20]];
 const chrome = await launchChrome(executable);
 const failures = [];
@@ -54,11 +62,11 @@ try {
           if (!site || site.dir !== "ltr" || site.querySelector("[data-approval-site]")?.textContent !== "calendar.example.invalid" ||
               site.getBoundingClientRect().height > parseFloat(getComputedStyle(site).lineHeight) + 1) failures.push("split permission site");
         }
-        const menu = root.querySelector("[data-approval-mode] [role=menu]");
+        const menu = root.matches("[data-context-panel]") ? root : root.querySelector("[data-approval-mode] [role=menu]");
         if (menu) {
           const box = menu.getBoundingClientRect();
           if (box.top < 10 || box.bottom > innerHeight - 10 || box.left < 10 || box.right > innerWidth - 10 ||
-            menu.clientHeight < 44 || menu.scrollWidth > menu.clientWidth + 1) failures.push("approval menu outside viewport");
+            menu.clientHeight < 44 || menu.scrollWidth > menu.clientWidth + 1) failures.push("menu outside viewport");
         }
         const night = root.querySelector("[data-night-card]");
         if (night) {
@@ -73,14 +81,14 @@ try {
         if (heading && heading.getBoundingClientRect().top < root.getBoundingClientRect().top) failures.push("hidden title");
         const warning = root.querySelector("#cloud-cancel-warning, p[data-autofocus]");
         if (warning && (warning.getBoundingClientRect().top < root.getBoundingClientRect().top || warning.getBoundingClientRect().top > innerHeight - 20)) failures.push("warning above viewport");
-        const nodes = root.querySelectorAll("button,textarea,p,h1,h2,h3,li,[data-ask-card=approval] bdi,[data-approval-scope],[data-share-bot] label,[data-share-bot] bdi,[data-share-bot] input,#confirm-dialog-body,legend,code,[role=status],[data-dialog-title],[data-setting-row]");
+        const nodes = root.querySelectorAll("button,textarea,p,h1,h2,h3,li,[data-composer-sources] input,[data-composer-sources] summary,[data-composer-sources] select:not([aria-hidden=true]),[data-ask-card=approval] bdi,[data-approval-scope],[data-share-bot] label,[data-share-bot] bdi,[data-share-bot] input,#confirm-dialog-body,legend,code,[role=status],[data-dialog-title],[data-setting-row]");
         for (const node of nodes) {
           if (!node.getClientRects().length || node.closest(".sr-only")) continue;
           const name = node.id || node.tagName;
           const box = node.getBoundingClientRect();
           if (box.left < 10 || box.right > innerWidth - 10) failures.push(name + " outside gutter");
           if (node.scrollWidth > node.clientWidth + 1 || (node.scrollHeight > node.clientHeight + 1 && !(node.matches("textarea") && node.value && getComputedStyle(node).overflowY === "auto"))) failures.push(name + " clipped " + node.className + " " + [node.clientWidth,node.scrollWidth,node.clientHeight,node.scrollHeight].join(","));
-          if (innerWidth < 640 && node.matches("button,textarea,input,[data-share-suggestion]") && box.height < 44) failures.push(name + " touch height");
+          if (innerWidth < 640 && node.matches("button,textarea,input,[data-composer-sources] summary,[data-composer-sources] select:not([aria-hidden=true]),[data-share-suggestion]") && box.height < 44) failures.push(name + " touch height");
           if (innerWidth < 640 && node.matches("button") && box.width < 44) failures.push(name + " touch width " + node.className);
           if (node.matches("code") && getComputedStyle(node).direction !== "ltr") failures.push("code direction");
           if (node.matches("[role=status]") && (box.width < 5 || box.height < 5)) failures.push("hidden status");
@@ -103,7 +111,7 @@ try {
         const rect = panel.getBoundingClientRect();
         if (rect.top < -1 || rect.bottom > innerHeight + 1) failures.push("unreachable dialog");
         const options = root.querySelector("[data-share-suggestion]");
-        for (const action of root.querySelectorAll(options ? "[data-share-suggestion],input" : "button,textarea,[role=switch],[data-share-bot] input")) {
+        for (const action of root.querySelectorAll(options ? "[data-share-suggestion],input" : "button,textarea,[data-composer-sources] summary,[data-composer-sources] input,[data-composer-sources] select:not([aria-hidden=true]),[role=switch],[data-share-bot] input")) {
           if (!action.getClientRects().length || action.closest(".sr-only")) continue;
           const offsets = [];
           for (let p = action.parentElement; p; p = p.parentElement) offsets.push([p,p.scrollTop,p.scrollLeft]);
@@ -123,7 +131,7 @@ try {
       if (output && width === 320 && font === 16) {
         const { data } = await page.send("Page.captureScreenshot", { format: "png" });
         writeFileSync(join(output, row.id + "-" + view + ".png"), Buffer.from(data, "base64"));
-        if (["command", "menuWide", "menuCompact", "phone", "edit", "cancel", "replace", "late", "pending", "devices", "intent", "signin", "files", "lent", "welcome", "usage"].includes(view)) {
+        if (["commands", "stop", "mention", "command", "menuWide", "menuCompact", "phone", "edit", "cancel", "replace", "late", "pending", "devices", "intent", "signin", "files", "lent", "welcome", "usage"].includes(view)) {
           const bottom = await page.evaluate(`(() => {
             const root = document.querySelector("[role=dialog],[role=alertdialog]") ?? document.getElementById("root");
             const target = root.querySelector("[data-welcome-files=folders]") ?? root.querySelector("[role=alert]") ?? Array.from(root.querySelectorAll("button")).at(-1);

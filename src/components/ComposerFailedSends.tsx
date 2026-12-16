@@ -11,10 +11,10 @@ export function ComposerFailedSends({ draftId, failedSends, onRetry, onDismiss }
 }) {
   return failedSends.map((failed) => (
     <div
-      key={failed.id}
-      className="mb-2 flex items-center gap-2 rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-[13px] text-danger"
+      key={failed.id} data-composer-failed=""
+      className="mb-2 flex flex-wrap items-center justify-end gap-2 rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-[13px] text-danger"
     >
-      <span className="min-w-0 flex-1 truncate">
+      <span className="min-w-0 flex-1 basis-28 [overflow-wrap:anywhere] max-h-24 overflow-y-auto">
         {t("composer.failed.notSent", {
           text: failed.text.trim() || t("composer.failed.attachment"),
         })}
@@ -22,7 +22,7 @@ export function ComposerFailedSends({ draftId, failedSends, onRetry, onDismiss }
       <button
         type="button"
         onClick={() => onRetry(failed)}
-        className="shrink-0 rounded px-2 py-1 font-medium hover:bg-danger/10"
+        className="min-w-0 max-w-full whitespace-normal [overflow-wrap:anywhere] rounded px-2 py-1 font-medium hover:bg-danger/10"
       >
         {t("chat.retry")}
       </button>

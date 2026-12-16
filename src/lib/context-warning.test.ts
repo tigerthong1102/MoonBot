@@ -25,7 +25,7 @@ describe("context warning", () => {
     expect(compactedSinceReading([...compacted, line("user", "text"), line("bot", "activity"), line("bot", "text")])).toBe(false);
   });
 
-  it("lists room members at 80% or more in roster order, with a pending Compact now", () => {
+  it("lists room members at 80% or more in roster order, with a pending compaction", () => {
     const members = [bot("Scout"), bot("Pixel"), bot("Quill")];
     const warnings = roomContextWarnings({ memberContext: {
       Quill: { tokens: 190_000, window: 200_000, compactRequested: true },
@@ -38,7 +38,7 @@ describe("context warning", () => {
 
     const onCompact = vi.fn();
     const markup = renderToStaticMarkup(createElement(RoomContextWarningsView, { warnings, pendingBotId: null, onCompact }));
-    expect(text(markup)).toBe("Scout's context in this room is 170k. Compact now Quill's context in this room is 190k. Compacts before its next turn.");
+    expect(text(markup)).toBe("Scout's context in this room is 170k. Compact context Quill's context in this room is 190k. Compacts before its next turn.");
   });
 
   it("shows the reading in a quiet pill, turns it into a warning at 80%, and locks Compact now while the bot works", () => {

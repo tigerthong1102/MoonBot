@@ -1,4 +1,4 @@
-import { intlLocale, t } from "@/lib/i18n";
+import { intlLocale, isolateLtr, t } from "@/lib/i18n";
 import { intakeFiles, TURN_IMAGE_MAX_BYTES, TURN_IMAGE_MAX_COUNT, type AttachProblem, type DroppedFile } from "@/lib/composer-attachments";
 
 function numberText(value: number, fractionDigits = 0): string {
@@ -12,7 +12,7 @@ export function sizeText(bytes: number): string {
 }
 
 export function pasteSummaryText(a: { lines: number; size: number }): string {
-  return t("composer.chip.pasteSummary", { lines: numberText(a.lines), size: sizeText(a.size) });
+  return t(a.lines === 1 ? "composer.chip.pasteSummaryOne" : "composer.chip.pasteSummary", { lines: numberText(a.lines), size: isolateLtr(sizeText(a.size)) });
 }
 
 function problemText(problem: AttachProblem): string {
@@ -22,7 +22,7 @@ function problemText(problem: AttachProblem): string {
     case "unsupported":
       return t("attach.unsupported", { names: problem.names.join(", ") });
     case "image-limit":
-      return t(problem.names.length === 1 ? "attach.imagesLeftOutOne" : "attach.imagesLeftOutMany", { count: TURN_IMAGE_MAX_COUNT, megabytes: TURN_IMAGE_MAX_BYTES / (1024 * 1024), names: problem.names.join(", ") });
+      return t(problem.names.length === 1 ? "attach.imagesLeftOutOne" : "attach.imagesLeftOutMany", { count: numberText(TURN_IMAGE_MAX_COUNT), megabytes: numberText(TURN_IMAGE_MAX_BYTES / (1024 * 1024)), names: problem.names.join(", ") });
     case "upload-failed":
       return t("attach.uploadFailed", { name: problem.name, reason: problem.reason });
   }

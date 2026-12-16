@@ -190,7 +190,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "このセッションで OpenRouter を許可します。StartupBot は暗号化したキーをゲートウェイに保存します。"
+            "value": "このセッションで OpenRouter の利用を許可してください。StartupBot は暗号化したキーを自身のゲートウェイに保存します。"
           }
         },
         "ko": {

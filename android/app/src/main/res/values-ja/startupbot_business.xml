@@ -3,9 +3,9 @@
     <string name="ken_business_title">業種</string>
     <string name="ken_business_custom">業種を入力</string>
     <string-array name="ken_business_choices">
-        <item>まだ未定</item>
-        <item>その他 — 自由入力</item>
-        <item>ソフトウェアのサブスク</item>
+        <item>まだ決めていない</item>
+        <item>その他（自由入力）</item>
+        <item>定額制ソフトウェア</item>
         <item>代理店・フリーランス</item>
         <item>オンラインショップ</item>
         <item>マーケティング・広告</item>
@@ -15,7 +15,7 @@
         <item>卸売・流通</item>
         <item>製造業</item>
         <item>建設・内装</item>
-        <item>飲食・ケータリング</item>
+        <item>飲食・接客業</item>
         <item>旅行・宿泊</item>
         <item>教育・研修</item>
         <item>医療・介護</item>
@@ -25,13 +25,13 @@
         <item>テクノロジー・ITサービス</item>
         <item>コンサルティング・専門サービス</item>
         <item>金融・保険</item>
-        <item>家事代行・修理</item>
+        <item>暮らしのサービス・修理</item>
         <item>イベント・娯楽</item>
         <item>非営利・地域活動</item>
     </string-array>
-    <string name="ken_correction">以降の手順への訂正（任意）</string>
+    <string name="ken_correction">次のステップへの修正指示（任意）</string>
     <string name="ken_remember">この作業を暗号化してアカウントに最長24時間保存</string>
-    <string name="ken_saved">Ken の保存済みの作業</string>
+    <string name="ken_saved">Ken の保存済み作業</string>
     <string name="ken_empty">保存済みの作業はありません</string>
     <string name="ken_expires">有効期限</string>
     <string name="ken_forget">保存したコピーを削除し、以降のステップを停止しますか？</string>

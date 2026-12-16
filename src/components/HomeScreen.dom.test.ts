@@ -22,12 +22,12 @@ const click = async (selector: string) => { const element = host.querySelector<H
 beforeEach(() => { setLocale("en"); host = document.createElement("div"); document.body.append(host); Object.assign(window, { ogb: {} }); });
 afterEach(async () => { await act(async () => root?.unmount()); root = null; host.remove(); });
 
-it("an ended Cloud: Buy again on the Cloud page, and Remove from list asked first in plain words; the Admin's no is said", async () => {
+it("an ended Cloud opens subscription options and confirms removal before showing a refusal", async () => {
   const remove = vi.fn(async () => "refused" as const), manage = vi.fn(async () => {});
   await mount(bridgeOf({ screen: "ended", name: "My Cloud", deleteAt: Date.now() + 2 * 86_400_000, removable: true }, remove), manage);
   expect(host.querySelector("[data-home-screen]")?.getAttribute("data-home-screen")).toBe("ended");
   expect(host.querySelector("[role='status'] span"), "no spinner for a Cloud that isn't running").toBeNull();
-  expect(host.querySelector("[data-home-action='buy']")?.textContent).toBe("Buy again");
+  expect(host.querySelector("[data-home-action='buy']")?.textContent).toBe("View subscription options");
   await click("[data-home-action='buy']");
   expect(manage).toHaveBeenCalledTimes(1);
   await click("[data-home-remove-ask]");

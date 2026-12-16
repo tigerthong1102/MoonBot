@@ -250,12 +250,12 @@
     <string name="ui_sending">傳送中…</string>
     <string name="ui_settings">設定</string>
     <string name="ui_settingspolicy_edit_address_message">在電腦的帳號選單中選擇「連接你的手機」。如果 QR 碼旁顯示位址，請在這裡輸入。現有配對會保留。</string>
-    <string name="ui_settingspolicy_not_here">API 金鑰、配對和本機虛擬機器（VM）由電腦管理。系統不允許你從這支手機變更這些設定。</string>
-    <string name="ui_settingspolicy_notifications_footer">StartupBot 保持連線時，你會收到核准要求和工作完成的通知。如果應用程式短暫切換到背景，回到前景時可能會收到錯過的通知。關閉應用程式後，就不會收到通知。</string>
+    <string name="ui_settingspolicy_not_here">請在電腦上管理 AI 模型的 API 金鑰、配對權限和本機虛擬機器。</string>
+    <string name="ui_settingspolicy_notifications_footer">StartupBot 保持連線時，你可以收到核准要求和工作完成的通知。如果短暫切換到其他應用程式，回來時可能會收到錯過的通知。如要在使用其他應用程式時接收通知，請開啟「背景連線」。</string>
     <string name="ui_settingspolicy_unpair_confirm_message">如要重新連線，必須取得新的配對碼。</string>
     <string name="ui_settingspolicy_unpair_confirm_title">要取消這支手機的配對嗎？</string>
     <string name="ui_settingspolicy_unpair_footer">這只會取消此手機上的配對。若要撤銷手機的存取權，請在電腦上開啟 StartupBot，前往「設定」→「裝置」，然後移除此手機。</string>
-    <string name="ui_settingspolicy_workspace_footer">你可以在這裡管理例行工作排程。供應商金鑰、Webhook 密鑰、配對、撤銷存取權、本機虛擬機器（VM）和 AI 代理程式的執行原則都由電腦管理。</string>
+    <string name="ui_settingspolicy_workspace_footer">你可以在這裡管理例行工作排程和語音設定。請在電腦上管理 AI 模型的 API 金鑰、Webhook 密鑰、配對權限、本機虛擬機器和 AI 代理程式的執行原則，或撤銷裝置的存取權。</string>
     <string name="ui_share">分享</string>
     <string name="ui_show">顯示</string>
     <string name="ui_show_full_address">顯示完整位址</string>
@@ -371,8 +371,8 @@
     <string name="ui_command_computer">開啟即時畫面與桌面控制功能</string>
     <string name="ui_command_threads">檢視和管理對話</string>
     <string name="ui_command_diff">檢視最新的 git 變更與修補程式</string>
-    <string name="ui_command_retry">以全新的上下文重試上一輪</string>
-    <string name="ui_command_steer">調整正在執行的工作方向</string>
+    <string name="ui_command_retry">請機器人重試上一輪</string>
+    <string name="ui_command_steer">請機器人暫停並說明目前的計畫</string>
     <string name="ui_file_badge">檔案</string>
     <string name="ui_always_allow_tool">一律允許使用此工具</string>
     <string name="ui_screenshot_unavailable">無法取得螢幕截圖</string>
@@ -551,7 +551,7 @@
     <string name="mobile_import_text">匯入文字</string>
     <string name="mobile_import_text_description">將 .txt、.md 或 .csv 檔案中的文字加入草稿</string>
     <string name="mobile_import_text_format">請選擇包含有效 UTF-8 文字的 .txt、.md 或 .csv 檔案。</string>
-    <string name="mobile_import_text_limit">檔案與草稿合計不得超過 8 KB。</string>
+    <string name="mobile_import_text_limit">草稿連同匯入的文字不得超過 8 KiB。</string>
     <string name="mobile_import_text_failed">無法讀取此檔案。</string>
     <string name="pdf_preview">預覽 PDF</string>
     <string name="pdf_description">加入草稿前，請先核對原始頁面與內嵌文字。</string>
@@ -577,9 +577,9 @@
     <string name="notification_channel_routine">例行工作失敗</string>
     <string name="notification_channel_routine_desc">排定的例行工作執行失敗時</string>
     <string name="notification_channel_always_on">背景連線</string>
-    <string name="notification_channel_always_on_desc">StartupBot 在背景保持連線時顯示</string>
-    <string name="always_on_notification_title">StartupBot 正在保持連線</string>
-    <string name="always_on_notification_text">即使關閉應用程式，也能收到通知</string>
+    <string name="notification_channel_always_on_desc">開啟背景連線時顯示</string>
+    <string name="always_on_notification_title">StartupBot 正在背景執行</string>
+    <string name="always_on_notification_text">已開啟背景連線。</string>
     <string name="ui_room_council">AI 委員會</string>
     <string name="ui_room_council_critique">加入一輪互評</string>
     <string name="ai_twin_title">AI Twin</string>
@@ -600,13 +600,13 @@
     <string name="ai_twin_private_draft">私人草稿</string>
     <string name="ai_twin_paused">AI Twin 已暫停。</string>
     <string name="ui_language">語言</string>
-    <string name="settings_only_open">僅在開啟應用程式時</string>
-    <string name="settings_background_on">開啟後，StartupBot 會常駐一則通知，即使完全關閉應用程式，你也能收到排程提醒和例行工作結果。</string>
-    <string name="settings_background_off">僅在開啟應用程式或剛切到背景時收到通知。若要稍後收到例行工作通知，請開啟此選項。系統會常駐一則低優先順序的通知，耗電量略增。</string>
+    <string name="settings_only_open">已關閉</string>
+    <string name="settings_background_on">StartupBot 會嘗試在背景保持連線，並顯示一則常駐通知。連線期間，你可以收到工作區例行工作的通知。</string>
+    <string name="settings_background_off">應用程式開啟時和剛切換到其他應用程式後，都可能收到通知。如要在背景保持連線，請開啟此選項。系統會顯示一則低優先順序的常駐通知，耗電量可能會增加。</string>
     <string name="settings_connected">此電腦已連線且回應正常。</string>
     <string name="settings_connecting">StartupBot 正在自動嘗試使用已儲存的連線。</string>
     <string name="settings_removed">此手機已從電腦移除。請重新配對以連線。</string>
     <string name="settings_unpaired">此手機尚未與電腦配對。</string>
-    <string name="settings_always_on">一律保持連線</string>
+    <string name="settings_always_on">已開啟</string>
     <string name="usage_plan_draft">使用方案額度草擬回覆</string>
 </resources>

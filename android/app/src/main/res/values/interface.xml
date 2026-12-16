@@ -252,12 +252,12 @@
     <string name="ui_sending">Sending…</string>
     <string name="ui_settings">Settings</string>
     <string name="ui_settingspolicy_edit_address_message">On your computer, select “Connect your phone” in the account menu. If an address appears next to the QR code, enter it here. Your devices stay paired.</string>
-    <string name="ui_settingspolicy_not_here">API keys, pairing and the Local VM are managed on the computer. This phone is deliberately not allowed to change them.</string>
-    <string name="ui_settingspolicy_notifications_footer">While StartupBot is connected, you can get alerts for approval requests and completed tasks. After a brief switch to another app, you may get missed alerts when you return. Alerts stop when the app closes.</string>
+    <string name="ui_settingspolicy_not_here">Use your computer to manage AI model API keys, pairing permissions and the local VM.</string>
+    <string name="ui_settingspolicy_notifications_footer">While StartupBot is connected, you can get alerts for approval requests and completed tasks. If you switch apps briefly, you may get missed alerts when you return. Turn on “Background connection” for alerts while using other apps.</string>
     <string name="ui_settingspolicy_unpair_confirm_message">You\'ll need a new pairing code to connect again.</string>
     <string name="ui_settingspolicy_unpair_confirm_title">Unpair this phone?</string>
     <string name="ui_settingspolicy_unpair_footer">This removes the pairing from this phone only. To revoke access, open StartupBot on your computer, go to Settings → Devices, and remove this phone.</string>
-    <string name="ui_settingspolicy_workspace_footer">You can manage routine schedules here. Provider keys, webhook secrets, pairing, access revocation, the local VM, and agent execution policies are managed on your computer.</string>
+    <string name="ui_settingspolicy_workspace_footer">You can manage routine schedules and voice settings here. On your computer, you can revoke device access and manage AI model API keys, webhook secrets, pairing permissions, the local VM and agent execution policies.</string>
     <string name="ui_share">Share</string>
     <string name="ui_show">Show</string>
     <string name="ui_show_full_address">Show full address</string>
@@ -371,8 +371,8 @@
     <string name="ui_command_computer">Open live screen &amp; desktop controls</string>
     <string name="ui_command_threads">View and manage threads</string>
     <string name="ui_command_diff">Inspect latest git changes and patches</string>
-    <string name="ui_command_retry">Retry the last turn with fresh context</string>
-    <string name="ui_command_steer">Steer and redirect active execution</string>
+    <string name="ui_command_retry">Ask the bot to retry the last turn</string>
+    <string name="ui_command_steer">Ask the bot to pause and explain its plan</string>
     <string name="ui_file_badge">FILE</string>
     <string name="ui_always_allow_tool">Always allow this tool</string>
     <string name="ui_screenshot_unavailable">Screenshot unavailable</string>

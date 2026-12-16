@@ -250,12 +250,12 @@
     <string name="ui_sending">Mengirim…</string>
     <string name="ui_settings">Pengaturan</string>
     <string name="ui_settingspolicy_edit_address_message">Di komputer, pilih “Hubungkan ponsel Anda” dari menu akun. Jika ada alamat di samping kode QR, masukkan di sini. Kedua perangkat tetap tersanding.</string>
-    <string name="ui_settingspolicy_not_here">Kunci API, penyandingan, dan mesin virtual lokal dikelola di komputer. Perubahan dari ponsel ini tidak diizinkan.</string>
-    <string name="ui_settingspolicy_notifications_footer">Saat StartupBot terhubung, Anda bisa menerima notifikasi permintaan persetujuan dan tugas yang selesai. Jika Anda sempat beralih ke aplikasi lain, notifikasi yang terlewat bisa muncul saat Anda kembali. Notifikasi berhenti saat aplikasi ditutup.</string>
+    <string name="ui_settingspolicy_not_here">Kelola kunci API model AI, izin penyandingan, dan mesin virtual lokal di komputer.</string>
+    <string name="ui_settingspolicy_notifications_footer">Saat StartupBot terhubung, Anda bisa menerima notifikasi permintaan persetujuan dan tugas yang selesai. Jika Anda sempat beralih ke aplikasi lain, notifikasi yang terlewat bisa muncul saat Anda kembali. Aktifkan “Koneksi latar belakang” untuk menerima notifikasi saat menggunakan aplikasi lain.</string>
     <string name="ui_settingspolicy_unpair_confirm_message">Anda memerlukan kode penyandingan baru untuk terhubung kembali.</string>
     <string name="ui_settingspolicy_unpair_confirm_title">Putuskan penyandingan ponsel ini?</string>
     <string name="ui_settingspolicy_unpair_footer">Penyandingan hanya dihapus dari ponsel ini. Untuk mencabut akses ke komputer, buka StartupBot di komputer, pilih Pengaturan → Perangkat, lalu hapus ponsel ini.</string>
-    <string name="ui_settingspolicy_workspace_footer">Anda bisa mengatur jadwal rutinitas di sini. Kunci penyedia, rahasia webhook, penyandingan, pencabutan akses, mesin virtual lokal, dan kebijakan eksekusi agen dikelola di komputer.</string>
+    <string name="ui_settingspolicy_workspace_footer">Anda bisa mengatur jadwal rutinitas dan pengaturan suara di sini. Gunakan komputer untuk mencabut akses perangkat serta mengelola kunci API model AI, kunci rahasia webhook, izin penyandingan, mesin virtual lokal, dan kebijakan eksekusi agen.</string>
     <string name="ui_share">Bagikan</string>
     <string name="ui_show">Tampilkan</string>
     <string name="ui_show_full_address">Tampilkan alamat lengkap</string>
@@ -371,8 +371,8 @@
     <string name="ui_command_computer">Buka tampilan layar langsung dan kontrol desktop</string>
     <string name="ui_command_threads">Lihat dan kelola percakapan</string>
     <string name="ui_command_diff">Periksa perubahan dan patch Git terbaru</string>
-    <string name="ui_command_retry">Coba lagi giliran terakhir dengan konteks baru</string>
-    <string name="ui_command_steer">Ubah arah pekerjaan yang sedang berjalan</string>
+    <string name="ui_command_retry">Minta bot mengulangi giliran terakhir</string>
+    <string name="ui_command_steer">Minta bot untuk jeda dan menjelaskan rencananya</string>
     <string name="ui_file_badge">File</string>
     <string name="ui_always_allow_tool">Selalu izinkan alat ini</string>
     <string name="ui_screenshot_unavailable">Tangkapan layar tidak tersedia</string>
@@ -551,7 +551,7 @@
     <string name="mobile_import_text">Impor teks</string>
     <string name="mobile_import_text_description">Tambahkan teks dari file .txt, .md, atau .csv ke draf Anda</string>
     <string name="mobile_import_text_format">Pilih file .txt, .md, atau .csv berisi teks UTF-8 yang valid.</string>
-    <string name="mobile_import_text_limit">Ukuran total file dan draf tidak boleh melebihi 8 KB.</string>
+    <string name="mobile_import_text_limit">Ukuran draf, termasuk teks yang diimpor, tidak boleh melebihi 8 KiB.</string>
     <string name="mobile_import_text_failed">File ini tidak dapat dibaca.</string>
     <string name="pdf_preview">Pratinjau PDF</string>
     <string name="pdf_description">Bandingkan halaman dengan teks yang tertanam di dalamnya sebelum menambahkan teks ke draf.</string>
@@ -577,9 +577,9 @@
     <string name="notification_channel_routine">Kegagalan rutinitas</string>
     <string name="notification_channel_routine_desc">Saat rutinitas terjadwal gagal</string>
     <string name="notification_channel_always_on">Koneksi latar belakang</string>
-    <string name="notification_channel_always_on_desc">Ditampilkan selama StartupBot tetap terhubung di latar belakang</string>
-    <string name="always_on_notification_title">StartupBot tetap terhubung</string>
-    <string name="always_on_notification_text">Anda tetap menerima notifikasi meski aplikasi ditutup</string>
+    <string name="notification_channel_always_on_desc">Ditampilkan saat koneksi latar belakang aktif</string>
+    <string name="always_on_notification_title">StartupBot berjalan di latar belakang</string>
+    <string name="always_on_notification_text">Koneksi latar belakang aktif.</string>
     <string name="ui_room_council">Dewan AI</string>
     <string name="ui_room_council_critique">Sertakan sesi kritik</string>
     <string name="ai_twin_title">AI Twin</string>
@@ -600,13 +600,13 @@
     <string name="ai_twin_private_draft">Draf pribadi</string>
     <string name="ai_twin_paused">AI Twin dijeda.</string>
     <string name="ui_language">Bahasa</string>
-    <string name="settings_only_open">Hanya saat aplikasi terbuka</string>
-    <string name="settings_background_on">Selama fitur ini aktif, StartupBot menampilkan notifikasi permanen agar Anda tetap menerima pengingat terjadwal dan hasil rutinitas meski aplikasi ditutup sepenuhnya.</string>
-    <string name="settings_background_off">Notifikasi hanya diterima saat aplikasi terbuka atau sesaat setelah beralih ke latar belakang. Aktifkan fitur ini jika Anda memerlukan notifikasi dari rutinitas terjadwal. Notifikasi permanen berprioritas rendah akan muncul dan penggunaan baterai sedikit meningkat.</string>
+    <string name="settings_only_open">Nonaktif</string>
+    <string name="settings_background_on">StartupBot berupaya mempertahankan koneksi di latar belakang dan menampilkan notifikasi yang terus terlihat. Selama terhubung, Anda bisa menerima notifikasi tentang rutinitas di ruang kerja.</string>
+    <string name="settings_background_off">Anda bisa menerima notifikasi saat aplikasi terbuka dan sesaat setelah beralih ke aplikasi lain. Aktifkan opsi ini untuk mempertahankan koneksi di latar belakang. Notifikasi berprioritas rendah akan terus ditampilkan dan penggunaan baterai bisa meningkat.</string>
     <string name="settings_connected">Komputer ini terhubung dan merespons dengan normal.</string>
     <string name="settings_connecting">StartupBot otomatis mencoba koneksi tersimpan.</string>
     <string name="settings_removed">Ponsel ini telah dihapus dari komputer. Sandingkan lagi untuk terhubung kembali.</string>
     <string name="settings_unpaired">Ponsel ini belum disandingkan dengan komputer.</string>
-    <string name="settings_always_on">Selalu aktif</string>
+    <string name="settings_always_on">Aktif</string>
     <string name="usage_plan_draft">Buat draf balasan dengan kuota paket</string>
 </resources>

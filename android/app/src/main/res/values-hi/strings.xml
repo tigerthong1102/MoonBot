@@ -250,12 +250,12 @@
     <string name="ui_sending">भेजा जा रहा है…</string>
     <string name="ui_settings">सेटिंग्स</string>
     <string name="ui_settingspolicy_edit_address_message">कंप्यूटर पर खाते के मेन्यू में “अपना फ़ोन कनेक्ट करें” चुनें। अगर QR कोड के पास पता दिखे, तो उसे यहाँ दर्ज करें। पेयरिंग बनी रहेगी।</string>
-    <string name="ui_settingspolicy_not_here">API कुंजियाँ, पेयरिंग और स्थानीय VM कंप्यूटर पर मैनेज किए जाते हैं। इस फ़ोन से इनमें बदलाव करने की अनुमति जानबूझकर नहीं दी गई है।</string>
-    <string name="ui_settingspolicy_notifications_footer">StartupBot कनेक्ट होने पर आपको मंज़ूरी के अनुरोधों और पूरे हुए काम की सूचनाएँ मिल सकती हैं। कुछ देर दूसरे ऐप पर जाने के बाद जब आप लौटें, तो छूटी हुई सूचनाएँ मिल सकती हैं। ऐप बंद होने पर सूचनाएँ आना बंद हो जाती हैं।</string>
+    <string name="ui_settingspolicy_not_here">AI मॉडल की API कुंजियाँ, पेयरिंग की अनुमतियाँ और लोकल वर्चुअल मशीन कंप्यूटर पर मैनेज करें।</string>
+    <string name="ui_settingspolicy_notifications_footer">StartupBot कनेक्ट होने पर आपको मंज़ूरी के अनुरोधों और पूरे हुए काम की सूचनाएँ मिल सकती हैं। कुछ देर दूसरे ऐप पर जाने के बाद जब आप लौटें, तो छूटी हुई सूचनाएँ मिल सकती हैं। दूसरे ऐप इस्तेमाल करते समय भी सूचनाएँ पाने के लिए “बैकग्राउंड कनेक्शन” चालू करें।</string>
     <string name="ui_settingspolicy_unpair_confirm_message">दोबारा कनेक्ट करने के लिए आपको नया पेयरिंग कोड चाहिए होगा।</string>
     <string name="ui_settingspolicy_unpair_confirm_title">इस फ़ोन की पेयरिंग हटाएँ?</string>
     <string name="ui_settingspolicy_unpair_footer">पेयरिंग सिर्फ़ इस फ़ोन से हटेगी। इसका एक्सेस रद्द करने के लिए कंप्यूटर पर StartupBot खोलें, सेटिंग्स → डिवाइस पर जाएँ और इस फ़ोन को हटाएँ।</string>
-    <string name="ui_settingspolicy_workspace_footer">आप यहाँ रूटीन का शेड्यूल बदल सकते हैं। सेवा प्रदाता की कुंजियाँ, वेबहुक की गुप्त कुंजियाँ, पेयरिंग, ऐक्सेस रद्द करने के विकल्प, लोकल VM और एजेंट चलाने के नियम आपके कंप्यूटर पर प्रबंधित किए जाते हैं।</string>
+    <string name="ui_settingspolicy_workspace_footer">यहाँ आप रूटीन का शेड्यूल और आवाज़ की सेटिंग बदल सकते हैं। डिवाइस का ऐक्सेस रद्द करने और AI मॉडल की API कुंजियाँ, वेबहुक की गुप्त कुंजियाँ, पेयरिंग की अनुमतियाँ, लोकल वर्चुअल मशीन और एजेंट चलाने के नियम मैनेज करने के लिए कंप्यूटर का इस्तेमाल करें।</string>
     <string name="ui_share">साझा करें</string>
     <string name="ui_show">दिखाएँ</string>
     <string name="ui_show_full_address">पूरा पता दिखाएँ</string>
@@ -371,8 +371,8 @@
     <string name="ui_command_computer">लाइव स्क्रीन और डेस्कटॉप के कंट्रोल खोलें</string>
     <string name="ui_command_threads">थ्रेड देखें और प्रबंधित करें</string>
     <string name="ui_command_diff">git के हाल के बदलाव और पैच जाँचें</string>
-    <string name="ui_command_retry">नए संदर्भ के साथ पिछला चरण फिर आज़माएँ</string>
-    <string name="ui_command_steer">चल रहे काम को नए निर्देश देकर उसकी दिशा बदलें</string>
+    <string name="ui_command_retry">बॉट से पिछला चरण फिर से आज़माने को कहें</string>
+    <string name="ui_command_steer">बॉट से थोड़ी देर रुककर अपनी योजना समझाने को कहें</string>
     <string name="ui_file_badge">फ़ाइल</string>
     <string name="ui_always_allow_tool">इस टूल को हमेशा अनुमति दें</string>
     <string name="ui_screenshot_unavailable">स्क्रीनशॉट उपलब्ध नहीं</string>
@@ -551,7 +551,7 @@
     <string name="mobile_import_text">टेक्स्ट इंपोर्ट करें</string>
     <string name="mobile_import_text_description">.txt, .md या .csv फ़ाइल से टेक्स्ट अपने ड्राफ़्ट में जोड़ें</string>
     <string name="mobile_import_text_format">ऐसी .txt, .md या .csv फ़ाइल चुनें जिसमें मान्य UTF-8 टेक्स्ट हो।</string>
-    <string name="mobile_import_text_limit">फ़ाइल और ड्राफ़्ट का कुल आकार 8 KB से ज़्यादा नहीं होना चाहिए।</string>
+    <string name="mobile_import_text_limit">इंपोर्ट किए गए टेक्स्ट समेत ड्राफ़्ट का आकार 8 KiB से ज़्यादा नहीं होना चाहिए।</string>
     <string name="mobile_import_text_failed">यह फ़ाइल पढ़ी नहीं जा सकी।</string>
     <string name="pdf_preview">PDF की झलक देखें</string>
     <string name="pdf_description">ड्राफ़्ट में टेक्स्ट जोड़ने से पहले उसे PDF के मूल पेज से मिलाएँ।</string>
@@ -577,9 +577,9 @@
     <string name="notification_channel_routine">रूटीन की विफलताएँ</string>
     <string name="notification_channel_routine_desc">जब तय समय पर चलने वाला रूटीन असफल हो</string>
     <string name="notification_channel_always_on">बैकग्राउंड कनेक्शन</string>
-    <string name="notification_channel_always_on_desc">जब StartupBot बैकग्राउंड में कनेक्ट रहता है, तब यह सूचना दिखती है</string>
-    <string name="always_on_notification_title">StartupBot कनेक्ट है</string>
-    <string name="always_on_notification_text">ऐप बंद होने पर भी आपको सूचनाएँ मिलेंगी</string>
+    <string name="notification_channel_always_on_desc">बैकग्राउंड कनेक्शन चालू होने पर दिखती है</string>
+    <string name="always_on_notification_title">StartupBot बैकग्राउंड में चल रहा है</string>
+    <string name="always_on_notification_text">बैकग्राउंड कनेक्शन चालू है।</string>
     <string name="ui_room_council">AI परिषद</string>
     <string name="ui_room_council_critique">समीक्षा का दौर शामिल करें</string>
     <string name="ai_twin_title">AI Twin</string>
@@ -600,13 +600,13 @@
     <string name="ai_twin_private_draft">निजी ड्राफ़्ट</string>
     <string name="ai_twin_paused">AI Twin रुका हुआ है।</string>
     <string name="ui_language">भाषा</string>
-    <string name="settings_only_open">केवल ऐप खुला होने पर</string>
-    <string name="settings_background_on">यह सेटिंग चालू रहने पर StartupBot एक स्थायी सूचना दिखाता है, ताकि ऐप पूरी तरह बंद होने पर भी आपको तय रिमाइंडर और रूटीन के नतीजे मिलें।</string>
-    <string name="settings_background_off">सूचनाएँ केवल ऐप खुला होने पर या हाल में बैकग्राउंड में जाने पर आती हैं। बाद में रूटीन की सूचना पाने के लिए इसे चालू करें। कम प्राथमिकता की स्थायी सूचना दिखेगी और थोड़ी ज़्यादा बैटरी लगेगी।</string>
+    <string name="settings_only_open">बंद</string>
+    <string name="settings_background_on">StartupBot बैकग्राउंड में कनेक्शन बनाए रखने की कोशिश करता है और एक सूचना लगातार दिखाता है। कनेक्शन रहने पर आपको वर्कस्पेस के रूटीन की सूचनाएँ मिल सकती हैं।</string>
+    <string name="settings_background_off">ऐप खुला होने पर और दूसरे ऐप पर जाने के बाद थोड़ी देर तक सूचनाएँ मिल सकती हैं। बैकग्राउंड में कनेक्शन बनाए रखने के लिए यह विकल्प चालू करें। कम प्राथमिकता वाली एक सूचना लगातार दिखेगी और बैटरी ज़्यादा खर्च हो सकती है।</string>
     <string name="settings_connected">यह कंप्यूटर कनेक्ट है और सामान्य रूप से जवाब दे रहा है।</string>
     <string name="settings_connecting">StartupBot सहेजे गए कनेक्शन से अपने आप जुड़ने की कोशिश कर रहा है।</string>
     <string name="settings_removed">यह फ़ोन कंप्यूटर से हटा दिया गया है। कनेक्ट करने के लिए फिर से पेयर करें।</string>
     <string name="settings_unpaired">यह फ़ोन किसी कंप्यूटर से पेयर नहीं है।</string>
-    <string name="settings_always_on">हमेशा चालू</string>
+    <string name="settings_always_on">चालू</string>
     <string name="usage_plan_draft">प्लान का कोटा इस्तेमाल करके जवाब का ड्राफ़्ट बनाएँ</string>
 </resources>

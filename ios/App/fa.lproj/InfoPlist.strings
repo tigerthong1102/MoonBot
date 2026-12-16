@@ -1,5 +1,5 @@
 "NSLocalNetworkUsageDescription" = "StartupBot رایانهٔ شما را در این شبکه پیدا می‌کند تا ربات‌ها بتوانند اینجا با شما ارتباط برقرار کنند.";
 "NSCameraUsageDescription" = "StartupBot فقط برای اسکن کد QR جفت‌سازی روی رایانه از دوربین استفاده می‌کند.";
-"NSMicrophoneUsageDescription" = "وقتی پیامی را برای ربات دیکته می‌کنید، StartupBot از میکروفون استفاده می‌کند.";
-"NSSpeechRecognitionUsageDescription" = "در StartupBot می‌توانید پیام خود را برای ربات به‌صورت صوتی دیکته کنید. در صورت پشتیبانی، گفتار شما روی همین دستگاه به متن تبدیل می‌شود. در غیر این صورت، ممکن است صدایتان برای تشخیص گفتار به Apple ارسال شود.";
+"NSMicrophoneUsageDescription" = "وقتی پیامی را دیکته می‌کنید یا پیام صوتی ضبط می‌کنید، StartupBot از میکروفون استفاده می‌کند.";
+"NSSpeechRecognitionUsageDescription" = "در StartupBot می‌توانید پیام‌ها را دیکته کنید. در صورت پشتیبانی، گفتار شما روی همین دستگاه به متن تبدیل می‌شود. در غیر این صورت، ممکن است صدایتان برای تشخیص گفتار به Apple ارسال شود.";
 "NSFaceIDUsageDescription" = "از Face ID برای باز کردن قفل گفت‌وگوی خصوصی AI Twin روی این تلفن استفاده می‌شود.";

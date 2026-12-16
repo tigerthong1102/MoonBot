@@ -1,5 +1,5 @@
 "NSLocalNetworkUsageDescription" = "StartupBot ค้นหาคอมพิวเตอร์ของคุณในเครือข่ายนี้เพื่อให้บอตติดต่อคุณได้ที่นี่";
 "NSCameraUsageDescription" = "StartupBot ใช้กล้องเฉพาะเพื่อสแกนรหัส QR สำหรับจับคู่ที่แสดงบนคอมพิวเตอร์ของคุณ";
-"NSMicrophoneUsageDescription" = "StartupBot ใช้ไมโครโฟนขณะที่คุณพูดเพื่อป้อนข้อความถึงบอต";
-"NSSpeechRecognitionUsageDescription" = "StartupBot ช่วยให้คุณพูดเพื่อพิมพ์ข้อความถึงบอตได้ หากอุปกรณ์รองรับ ระบบจะแปลงเสียงพูดเป็นข้อความในเครื่อง หากไม่รองรับ ระบบอาจส่งเสียงของคุณไปยัง Apple เพื่อแปลงเป็นข้อความ";
+"NSMicrophoneUsageDescription" = "StartupBot ใช้ไมโครโฟนเมื่อคุณพูดเพื่อพิมพ์ข้อความหรือบันทึกข้อความเสียง";
+"NSSpeechRecognitionUsageDescription" = "StartupBot ช่วยให้คุณพูดเพื่อพิมพ์ข้อความได้ หากอุปกรณ์รองรับ ระบบจะแปลงเสียงพูดเป็นข้อความในเครื่อง หากไม่รองรับ ระบบอาจส่งเสียงของคุณไปยัง Apple เพื่อแปลงเป็นข้อความ";
 "NSFaceIDUsageDescription" = "ใช้ Face ID เพื่อปลดล็อกแชทส่วนตัวของ AI Twin บนโทรศัพท์เครื่องนี้";

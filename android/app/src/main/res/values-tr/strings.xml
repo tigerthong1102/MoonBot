@@ -250,12 +250,12 @@
     <string name="ui_sending">Gönderiliyor…</string>
     <string name="ui_settings">Ayarlar</string>
     <string name="ui_settingspolicy_edit_address_message">Bilgisayarınızda hesap menüsünden “Telefonunuzu bağlayın” seçeneğini belirleyin. QR kodunun yanında bir adres görürseniz buraya girin. Eşleştirme korunur.</string>
-    <string name="ui_settingspolicy_not_here">API anahtarları, eşleştirme ve yerel sanal makine (VM) bilgisayardan yönetilir. Sistem bu ayarları telefondan değiştirmenize izin vermez.</string>
-    <string name="ui_settingspolicy_notifications_footer">StartupBot bağlıyken onay istekleri ve tamamlanan görevler için bildirim alabilirsiniz. Kısa süreliğine başka bir uygulamaya geçerseniz döndüğünüzde kaçırdığınız bildirimleri alabilirsiniz. Uygulama kapandığında bildirimler durur.</string>
+    <string name="ui_settingspolicy_not_here">Yapay zekâ modellerinin API anahtarlarını, eşleme izinlerini ve yerel sanal makineyi bilgisayarınızdan yönetin.</string>
+    <string name="ui_settingspolicy_notifications_footer">StartupBot bağlıyken onay istekleri ve tamamlanan görevler için bildirim alabilirsiniz. Kısa süreliğine başka bir uygulamaya geçerseniz döndüğünüzde kaçırdığınız bildirimleri alabilirsiniz. Başka uygulamaları kullanırken de bildirim almak için “Arka plan bağlantısı” seçeneğini açın.</string>
     <string name="ui_settingspolicy_unpair_confirm_message">Yeniden bağlanmak için yeni bir eşleştirme kodu gerekir.</string>
     <string name="ui_settingspolicy_unpair_confirm_title">Bu telefonun eşleştirmesi kaldırılsın mı?</string>
     <string name="ui_settingspolicy_unpair_footer">Eşleştirme yalnızca bu telefondan kaldırılır. Telefonun bilgisayara erişimini iptal etmek için bilgisayarınızda StartupBot’u açın, Ayarlar → Cihazlar bölümüne gidin ve bu telefonu kaldırın.</string>
-    <string name="ui_settingspolicy_workspace_footer">Rutinlerin zamanlamasını buradan yönetebilirsiniz. Sağlayıcı anahtarları, webhook gizli anahtarları, eşleştirme, erişim iznini iptal etme, yerel sanal makine (VM) ve yapay zekâ aracısının çalışma kuralları bilgisayarınızdan yönetilir.</string>
+    <string name="ui_settingspolicy_workspace_footer">Burada rutinlerin zamanlamasını ve ses ayarlarını yönetebilirsiniz. Cihaz erişimini iptal etmek veya yapay zekâ modellerinin API anahtarlarını, webhook gizli anahtarlarını, eşleme izinlerini, yerel sanal makineyi ve ajan çalıştırma ilkelerini yönetmek için bilgisayarınızı kullanın.</string>
     <string name="ui_share">Paylaş</string>
     <string name="ui_show">Göster</string>
     <string name="ui_show_full_address">Tam adresi göster</string>
@@ -371,8 +371,8 @@
     <string name="ui_command_computer">Canlı ekranı ve masaüstü denetimlerini aç</string>
     <string name="ui_command_threads">Konuları görüntüle ve yönet</string>
     <string name="ui_command_diff">Son Git değişikliklerini ve yamaları incele</string>
-    <string name="ui_command_retry">Son turu yeni bir bağlamla tekrar dene</string>
-    <string name="ui_command_steer">Devam eden işlemin yönünü değiştir</string>
+    <string name="ui_command_retry">Bottan son turu tekrar denemesini iste</string>
+    <string name="ui_command_steer">Bottan duraklayıp mevcut planını açıklamasını iste</string>
     <string name="ui_file_badge">Dosya</string>
     <string name="ui_always_allow_tool">Bu aracın kullanımına her zaman izin ver</string>
     <string name="ui_screenshot_unavailable">Ekran görüntüsü alınamıyor</string>
@@ -551,7 +551,7 @@
     <string name="mobile_import_text">Metni içe aktar</string>
     <string name="mobile_import_text_description">Taslağınıza bir .txt, .md veya .csv dosyasından metin ekleyin</string>
     <string name="mobile_import_text_format">Geçerli UTF-8 metni içeren bir .txt, .md veya .csv dosyası seçin.</string>
-    <string name="mobile_import_text_limit">Dosya ve taslağın toplam boyutu en fazla 8 KB olabilir.</string>
+    <string name="mobile_import_text_limit">İçe aktarılan metinle birlikte taslağın boyutu en fazla 8 KiB olabilir.</string>
     <string name="mobile_import_text_failed">Dosya okunamadı.</string>
     <string name="pdf_preview">PDF’yi önizle</string>
     <string name="pdf_description">Metni taslağınıza eklemeden önce PDF sayfasıyla sayfaya gömülü metni karşılaştırın.</string>
@@ -577,9 +577,9 @@
     <string name="notification_channel_routine">Rutin hataları</string>
     <string name="notification_channel_routine_desc">Zamanlanmış bir rutin başarısız olduğunda</string>
     <string name="notification_channel_always_on">Arka plan bağlantısı</string>
-    <string name="notification_channel_always_on_desc">StartupBot arka planda bağlı kaldığı sürece gösterilir</string>
-    <string name="always_on_notification_title">StartupBot bağlantıyı açık tutuyor</string>
-    <string name="always_on_notification_text">Uygulama kapalıyken bile bildirim alırsınız</string>
+    <string name="notification_channel_always_on_desc">Arka plan bağlantısı açıkken gösterilir</string>
+    <string name="always_on_notification_title">StartupBot arka planda çalışıyor</string>
+    <string name="always_on_notification_text">Arka plan bağlantısı açık.</string>
     <string name="ui_room_council">Yapay zekâ konseyi</string>
     <string name="ui_room_council_critique">Eleştiri turunu dahil et</string>
     <string name="ai_twin_title">AI Twin</string>
@@ -600,13 +600,13 @@
     <string name="ai_twin_private_draft">Özel taslak</string>
     <string name="ai_twin_paused">AI Twin duraklatıldı.</string>
     <string name="ui_language">Dil</string>
-    <string name="settings_only_open">Yalnızca uygulama açıkken</string>
-    <string name="settings_background_on">Bu ayar açıkken StartupBot kalıcı bir bildirim gösterir. Böylece uygulama tamamen kapalıyken bile zamanlanmış hatırlatmalar ve rutin sonuçları size ulaşır.</string>
-    <string name="settings_background_off">Bildirimler yalnızca uygulama açıkken veya kısa süre önce arka plana geçtiğinde gelir. Zamanlanmış rutinlerden daha sonra bildirim almak istiyorsanız bu ayarı açın. Düşük öncelikli, kalıcı bir bildirim eklenir ve pil tüketimi biraz artar.</string>
+    <string name="settings_only_open">Kapalı</string>
+    <string name="settings_background_on">StartupBot arka planda bağlantıyı sürdürmeye çalışır ve kalıcı bir bildirim gösterir. Bağlantı sürerken çalışma alanınızdaki rutinlerle ilgili bildirim alabilirsiniz.</string>
+    <string name="settings_background_off">Uygulama açıkken ve başka bir uygulamaya geçtikten sonra kısa bir süre daha bildirim alabilirsiniz. Arka planda bağlantıyı sürdürmek için bu seçeneği açın. Düşük öncelikli kalıcı bir bildirim gösterilir ve pil tüketimi artabilir.</string>
     <string name="settings_connected">Bu bilgisayar bağlı ve normal şekilde yanıt veriyor.</string>
     <string name="settings_connecting">StartupBot kayıtlı bağlantıyı otomatik olarak deniyor.</string>
     <string name="settings_removed">Bu telefon bilgisayardan kaldırıldı. Yeniden bağlanmak için telefonu tekrar eşleştirin.</string>
     <string name="settings_unpaired">Bu telefon bir bilgisayarla eşleştirilmemiş.</string>
-    <string name="settings_always_on">Her zaman açık</string>
+    <string name="settings_always_on">Açık</string>
     <string name="usage_plan_draft">Paket kotasını kullanarak yanıt taslağı oluştur</string>
 </resources>

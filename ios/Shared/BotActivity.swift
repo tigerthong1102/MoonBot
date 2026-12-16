@@ -15,14 +15,14 @@ struct BotActivityAttributes: ActivityAttributes {
 }
 
 struct AnswerApprovalIntent: LiveActivityIntent {
-    static var title: LocalizedStringResource = "Answer"
+    static var title: LocalizedStringResource = LocalizedStringResource("Answer", table: "BotActivity")
     static var isDiscoverable = false
 
-    @Parameter(title: "Computer") var connectionID: String?
-    @Parameter(title: "Thread") var threadId: String
-    @Parameter(title: "Request") var requestId: String
-    @Parameter(title: "Choice") var choice: String
-    @Parameter(title: "Permission") var isPermission: Bool
+    @Parameter(title: LocalizedStringResource("Computer", table: "BotActivity")) var connectionID: String?
+    @Parameter(title: LocalizedStringResource("Thread", table: "BotActivity")) var threadId: String
+    @Parameter(title: LocalizedStringResource("Request", table: "BotActivity")) var requestId: String
+    @Parameter(title: LocalizedStringResource("Choice", table: "BotActivity")) var choice: String
+    @Parameter(title: LocalizedStringResource("Permission", table: "BotActivity")) var isPermission: Bool
 
     init() {}
     init(connectionID: String?, threadId: String, requestId: String, choice: String, isPermission: Bool) {

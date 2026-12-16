@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_interval_every">Mỗi %1$s</string>
+    <string name="ui_interval_start">Bắt đầu</string>
+    <string name="ui_interval_from">Từ %1$s</string>
+    <string name="ui_interval_missing">Chưa rõ chu kỳ lặp</string>
+    <string name="ui_once_missing">Một lần · chưa rõ ngày chạy</string>
+    <string name="ui_all_days">Mỗi ngày</string>
+    <string name="ui_run_running">Đang chạy</string>
+    <string name="ui_run_cancelled">Đã hủy</string>
+    <string name="ui_run_missed">Đã bỏ lỡ</string>
+    <string name="ui_run_failed">Thất bại</string>
+    <string name="ui_thread_opener">%1$s đã mở</string>
+    <string name="ui_thread_closer">%1$s đã đóng</string>
+    <string name="ui_thread_closed">Đã đóng</string>
+    <string name="ui_thread_snoozed">Đã tạm ẩn</string>
+    <string name="ui_thread_teammate">Đang chờ đồng đội</string>
+    <string name="ui_thread_untitled">Luồng chưa đặt tên</string>
+    <string name="ui_run_deleted">Trợ lý đã bị xóa</string>
+    <string name="ui_run_maus">Máy tính này</string>
+    <string name="ui_run_cloud">Máy ảo đám mây</string>
+    <string name="ui_run_paused">Đã tạm dừng</string>
+    <string name="ui_run_needs_you">Cần bạn xử lý</string>
+    <string name="ui_run_completed">Đã hoàn thành</string>
+    <string name="ui_run_maus_note">Trên máy tính đã ghép nối, tác vụ dùng mô hình và cài đặt máy tính bạn đã chọn cho trợ lý này.</string>
+    <string name="ui_run_cloud_note">Trợ lý và các công cụ của trợ lý chạy trong máy ảo Box. Máy ảo tự hoạt động trở lại trước mỗi lần chạy. Hãy để StartupBot tiếp tục chạy để ứng dụng có thể bắt đầu tác vụ theo lịch.</string>
+    <string name="ui_run_blocked_note">Lựa chọn máy ảo đám mây được giữ nguyên. Để chạy tác vụ, máy tính đã ghép nối phải có sẵn trợ lý Box và đã được thiết lập khóa API Box.</string>
+    <string name="ui_run_limit">Tối đa %1$s phút</string>
+    <string name="ui_run_limit_info">Không bắt buộc. Mỗi lần chạy sẽ dừng khi hết thời gian đã đặt. Giới hạn này không ảnh hưởng đến tần suất chạy.</string>
+    <string name="ui_desktop_browser">Điện thoại này không có trình duyệt nào có thể mở màn hình máy tính trên đám mây.</string>
+</resources>

@@ -52,7 +52,9 @@ final class LiveActivityCoordinator {
             let content = BotActivityAttributes.ContentState(
                 face: face.rawValue,
                 kind: update.kind == .needsYou ? "needsYou" : "working",
-                headline: update.kind == .needsYou ? "\(bot.name) needs you" : "\(bot.name) is working",
+                headline: update.kind == .needsYou
+                    ? AppLanguage.message("\(bot.name) needs you")
+                    : AppLanguage.message("\(bot.name) is working"),
                 line: update.line.isEmpty ? (update.card?.title ?? "") : update.line,
                 threadId: update.chat.threadId,
                 connectionID: connectionID,
@@ -64,8 +66,8 @@ final class LiveActivityCoordinator {
 
             let alert: AlertConfiguration? = update.kind == .needsYou
                 ? AlertConfiguration(
-                    title: LocalizedStringResource(stringLiteral: content.headline),
-                    body: LocalizedStringResource(stringLiteral: content.line),
+                    title: "\(content.headline)",
+                    body: "\(content.line)",
                     sound: .default
                 )
                 : nil

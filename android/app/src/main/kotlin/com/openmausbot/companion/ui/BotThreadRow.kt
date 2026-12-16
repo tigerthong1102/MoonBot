@@ -3,6 +3,7 @@ package com.openmausbot.companion.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -26,8 +27,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.openmausbot.companion.R
 import com.openmausbot.companion.core.BotTask
-import com.openmausbot.companion.core.bylineLabel
-import com.openmausbot.companion.core.displayTitle
 import com.openmausbot.companion.core.isArchived
 import com.openmausbot.companion.core.isClosed
 import com.openmausbot.companion.core.isSnoozed
@@ -35,11 +34,14 @@ import com.openmausbot.companion.core.isWaitingOnTeammate
 import com.openmausbot.companion.core.isWorking
 import com.openmausbot.companion.core.listStamp
 
-internal fun BotTask.runtimeLabel(queued: Boolean = false): String? = when {
-    activity == "waiting-on-you" -> "Waiting on you"
-    isWaitingOnTeammate -> "Waiting on teammate"
-    isWorking -> "Working"
-    activity == "queued" || queued -> "Queued"
+@Composable
+internal fun BotTask.localizedTitle(): String = title.trim().ifEmpty { stringResource(R.string.ui_thread_untitled) }
+
+internal fun BotTask.runtimeLabel(queued: Boolean = false): Int? = when {
+    activity == "waiting-on-you" -> R.string.ui_waiting_on_you
+    isWaitingOnTeammate -> R.string.ui_thread_teammate
+    isWorking -> R.string.ui_attention_working
+    activity == "queued" || queued -> R.string.ui_attention_queued
     else -> null
 }
 
@@ -55,9 +57,9 @@ internal fun BotThreadRow(
     val snoozed = task.isSnoozed(now)
     val dimmed = (task.isClosed || task.isArchived || snoozed) && runtime == null && task.unread != true
     val foldedState = when {
-        task.isClosed -> "Closed"
-        task.isArchived -> "Archived"
-        snoozed -> "Snoozed"
+        task.isClosed -> stringResource(R.string.ui_thread_closed)
+        task.isArchived -> stringResource(R.string.ui_archived)
+        snoozed -> stringResource(R.string.ui_thread_snoozed)
         else -> null
     }
     Row(
@@ -73,7 +75,7 @@ internal fun BotThreadRow(
     ) {
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(
-                text = task.displayTitle,
+                text = task.localizedTitle(),
                 fontSize = 16.sp,
                 fontWeight = if (task.unread == true) FontWeight.SemiBold else FontWeight.Normal,
                 color = if (dimmed) secondaryTint else MaterialTheme.colorScheme.onSurface,
@@ -81,16 +83,16 @@ internal fun BotThreadRow(
                 overflow = TextOverflow.Ellipsis,
             )
             if (runtime != null || task.unread == true) {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (runtime != null) {
                         Text(
-                            text = runtime,
+                            text = stringResource(runtime),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Medium,
                             color = when (runtime) {
-                                "Waiting on you" -> MaterialTheme.colorScheme.error
-                                "Waiting on teammate" -> secondaryTint
-                                "Queued" -> secondaryTint
+                                R.string.ui_waiting_on_you -> MaterialTheme.colorScheme.error
+                                R.string.ui_thread_teammate -> secondaryTint
+                                R.string.ui_attention_queued -> secondaryTint
                                 else -> MaterialTheme.colorScheme.primary
                             },
                         )
@@ -107,15 +109,19 @@ internal fun BotThreadRow(
             }
             val byline = listOfNotNull(
                 RelativeStamp.updated(task.listStamp, locale = LocalConfiguration.current.locales[0]).takeIf { it.isNotEmpty() },
-                "Pinned".takeIf { task.pinned == true },
-                task.bylineLabel(now),
+                if (task.pinned == true) stringResource(R.string.ui_pinned) else null,
+                when {
+                    task.closedBy != null -> stringResource(R.string.ui_thread_closer, task.closedBy?.name.orEmpty())
+                    task.isArchived || snoozed -> foldedState
+                    else -> task.openedBy?.let { stringResource(R.string.ui_thread_opener, it.name) }
+                },
             ).joinToString(" · ")
             if (byline.isNotEmpty()) {
                 Text(
                     byline,
                     fontSize = 12.sp,
                     color = secondaryTint,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             }

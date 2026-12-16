@@ -12,21 +12,21 @@ import kotlinx.coroutines.flow.asStateFlow
 
 object SettingsPolicy {
     const val NOTIFICATIONS_FOOTER =
-        "While StartupBot is connected, you can get alerts for approval requests and completed tasks. " +
-            "After a brief switch to another app, you may get missed alerts when you return. " +
-            "Alerts stop when the app closes."
+        "While StartupBot is connected, you can get alerts for approval requests and " +
+            "completed tasks. If you switch apps briefly, you may get missed alerts when you " +
+            "return. Turn on “Background connection” for alerts while using other apps."
 
     const val WORKSPACE_FOOTER =
-        "You can manage routine schedules here. Provider keys, webhook secrets, pairing, access " +
-            "revocation, the local VM, and agent execution policies are managed on your computer."
+        "You can manage routine schedules and voice settings here. On your computer, you can " +
+            "revoke device access and manage AI model API keys, webhook secrets, pairing " +
+            "permissions, the local VM and agent execution policies."
 
     const val UNPAIR_FOOTER =
         "This removes the pairing from this phone only. To revoke access, open StartupBot " +
             "on your computer, go to Settings → Devices, and remove this phone."
 
     const val NOT_HERE =
-        "API keys, pairing and the Local VM are managed on the computer. This phone is " +
-            "deliberately not allowed to change them."
+        "Use your computer to manage AI model API keys, pairing permissions and the local VM."
 
     const val UNPAIR_CONFIRM_TITLE = "Unpair this phone?"
     const val UNPAIR_CONFIRM_MESSAGE = "You'll need a new pairing code to connect again."

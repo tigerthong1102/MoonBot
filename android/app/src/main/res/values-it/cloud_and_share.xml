@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_desktop_preview">Anteprima</string>
+    <string name="ui_desktop_idle">Inattivo</string>
+    <string name="ui_desktop_wait">In attesa di un fotogramma…</string>
+    <string name="ui_desktop_empty">Ancora niente da mostrare</string>
+    <string name="ui_desktop_reason">Lo schermo del computer del bot viene acquisito solo mentre il bot è al lavoro.</string>
+    <string name="ui_desktop_open">Apri il desktop cloud in diretta</string>
+    <string name="ui_desktop_title">Vuoi aprire il desktop cloud in diretta?</string>
+    <string name="ui_desktop_control">Questo dispositivo avrà il pieno controllo del computer cloud e potrà accedere a tutti gli account e servizi con una sessione attiva su quel computer.</string>
+    <string name="ui_desktop_access">Per controllare il desktop cloud tramite VNC, apri “Impostazioni” → “Dispositivi” sul computer e autorizza questo dispositivo ad accedere al desktop cloud.</string>
+    <string name="ui_share_loading">Preparazione della condivisione…</string>
+    <string name="ui_share_ready">Scegli la destinazione</string>
+    <string name="ui_share_sending">Invio…</string>
+    <string name="ui_share_sent">Inviato</string>
+    <string name="ui_share_failed">Richiede attenzione</string>
+    <string name="ui_desktop_error">Non è stato possibile aprire il desktop cloud.</string>
+</resources>

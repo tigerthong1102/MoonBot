@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_interval_every">Cada %1$s</string>
+    <string name="ui_interval_start">Inicio</string>
+    <string name="ui_interval_from">Inicio: %1$s</string>
+    <string name="ui_interval_missing">Intervalo no disponible</string>
+    <string name="ui_once_missing">Una vez · fecha no disponible</string>
+    <string name="ui_all_days">Todos los días</string>
+    <string name="ui_run_running">En ejecución</string>
+    <string name="ui_run_cancelled">Cancelada</string>
+    <string name="ui_run_missed">Sin ejecutar</string>
+    <string name="ui_run_failed">Fallida</string>
+    <string name="ui_thread_opener">abierto por %1$s</string>
+    <string name="ui_thread_closer">cerrado por %1$s</string>
+    <string name="ui_thread_closed">Cerrado</string>
+    <string name="ui_thread_snoozed">Pospuesto</string>
+    <string name="ui_thread_teammate">Esperando a un compañero</string>
+    <string name="ui_thread_untitled">Hilo sin título</string>
+    <string name="ui_run_deleted">Agente eliminado</string>
+    <string name="ui_run_maus">Este equipo</string>
+    <string name="ui_run_cloud">Máquina virtual en la nube</string>
+    <string name="ui_run_paused">En pausa</string>
+    <string name="ui_run_needs_you">Requiere tu atención</string>
+    <string name="ui_run_completed">Completada</string>
+    <string name="ui_run_maus_note">Usa el modelo y la configuración de equipo que se eligieron para este agente en el equipo vinculado.</string>
+    <string name="ui_run_cloud_note">El agente y sus herramientas se ejecutan en su máquina virtual Box. La máquina se activa automáticamente en cada ejecución. Mantén StartupBot en marcha para que el programador pueda iniciar la tarea.</string>
+    <string name="ui_run_blocked_note">Se conserva la opción de usar una máquina virtual en la nube. Para ejecutar la rutina, el equipo vinculado debe tener una clave de API de Box configurada y un agente de Box disponible.</string>
+    <string name="ui_run_limit">Máx. %1$s min</string>
+    <string name="ui_run_limit_info">Opcional. La ejecución se detiene al alcanzar el límite de tiempo. Esto no cambia la frecuencia de la rutina.</string>
+    <string name="ui_desktop_browser">No hay ningún navegador disponible en este teléfono para abrir el escritorio en la nube.</string>
+</resources>

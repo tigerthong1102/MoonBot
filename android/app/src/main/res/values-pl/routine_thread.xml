@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_interval_every">Co %1$s</string>
+    <string name="ui_interval_start">Początek</string>
+    <string name="ui_interval_from">Od %1$s</string>
+    <string name="ui_interval_missing">Interwał niedostępny</string>
+    <string name="ui_once_missing">Jednorazowo · data niedostępna</string>
+    <string name="ui_all_days">Codziennie</string>
+    <string name="ui_run_running">W toku</string>
+    <string name="ui_run_cancelled">Anulowano</string>
+    <string name="ui_run_missed">Pominięto</string>
+    <string name="ui_run_failed">Nie powiodło się</string>
+    <string name="ui_thread_opener">otworzył agent %1$s</string>
+    <string name="ui_thread_closer">zamknął agent %1$s</string>
+    <string name="ui_thread_closed">Zamknięty</string>
+    <string name="ui_thread_snoozed">Odłożony</string>
+    <string name="ui_thread_teammate">Czeka na członka zespołu</string>
+    <string name="ui_thread_untitled">Wątek bez tytułu</string>
+    <string name="ui_run_deleted">Usunięty agent</string>
+    <string name="ui_run_maus">Ten komputer</string>
+    <string name="ui_run_cloud">Cloud VM</string>
+    <string name="ui_run_paused">Wstrzymano</string>
+    <string name="ui_run_needs_you">Wymaga Twojej uwagi</string>
+    <string name="ui_run_completed">Ukończono</string>
+    <string name="ui_run_maus_note">Używa modelu i ustawienia komputera wybranych dla tego agenta na sparowanym komputerze.</string>
+    <string name="ui_run_cloud_note">Agent i jego narzędzia działają na maszynie wirtualnej Box. Maszyna wybudza się automatycznie przy każdym uruchomieniu. Pozostaw aplikację StartupBot włączoną, aby mogła uruchomić zadanie zgodnie z harmonogramem.</string>
+    <string name="ui_run_blocked_note">Zachowano dotychczasowy wybór Cloud VM. Uruchomienie będzie możliwe dopiero wtedy, gdy na sparowanym komputerze będzie skonfigurowany klucz API Box i dostępny agent Box.</string>
+    <string name="ui_run_limit">Maks. %1$s min</string>
+    <string name="ui_run_limit_info">Opcjonalnie. Po upływie ustawionego czasu zadanie zostanie zatrzymane. Limit nie wpływa na częstotliwość uruchamiania rutyny.</string>
+    <string name="ui_desktop_browser">Na tym telefonie nie ma dostępnej przeglądarki, która może otworzyć pulpit w chmurze.</string>
+</resources>

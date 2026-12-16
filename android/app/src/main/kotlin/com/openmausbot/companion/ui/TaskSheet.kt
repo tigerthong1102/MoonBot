@@ -338,7 +338,7 @@ fun TaskSheet(
     pendingDelete?.let { task ->
         AlertDialog(
             onDismissRequest = { if (!saving) pendingDelete = null },
-            title = { Text(stringResource(R.string.ui_delete, TaskRules.title(task))) },
+            title = { Text(stringResource(R.string.ui_delete, task.localizedTitle())) },
             text = { Text(error ?: stringResource(R.string.ui_this_conversation_will_be_deleted_generated_files_are_kept)) },
             confirmButton = {
                 TextButton(enabled = !saving && TaskRules.canDelete(task, current), onClick = {
@@ -367,7 +367,7 @@ fun TaskSheet(
         val working = TaskRules.isWorking(task)
         AlertDialog(
             onDismissRequest = { if (!saving) pendingSnooze = null },
-            title = { Text(stringResource(R.string.ui_snooze, TaskRules.title(task))) },
+            title = { Text(stringResource(R.string.ui_snooze, task.localizedTitle())) },
             text = {
                 Column {
                     error?.let {
@@ -467,7 +467,7 @@ private fun TaskRow(
             horizontalArrangement = Arrangement.End,
         ) {
             val pinned = task.pinned == true
-            val pinLabel = stringResource(if (pinned) R.string.ui_unpin_thread else R.string.ui_pin_thread, TaskRules.title(task))
+            val pinLabel = stringResource(if (pinned) R.string.ui_unpin_thread else R.string.ui_pin_thread, task.localizedTitle())
             TextButton(
                 enabled = enabled,
                 onClick = { onPin(task) },
@@ -478,7 +478,7 @@ private fun TaskRow(
             if (onArchive != null) {
                 val archiveLabel = stringResource(
                     if (task.isArchived) R.string.ui_unarchive_thread else R.string.ui_archive_thread,
-                    TaskRules.title(task),
+                    task.localizedTitle(),
                 )
                 TextButton(
                     enabled = canArchive,
@@ -491,7 +491,7 @@ private fun TaskRow(
 
             Icon(
                 imageVector = Icons.Filled.Edit,
-                contentDescription = stringResource(R.string.ui_rename, TaskRules.title(task)),
+                contentDescription = stringResource(R.string.ui_rename, task.localizedTitle()),
                 tint = secondaryTint,
                 modifier = Modifier
                     .size(48.dp)
@@ -502,7 +502,7 @@ private fun TaskRow(
             if (onSnooze != null) {
                 Icon(
                     imageVector = Icons.Filled.Notifications,
-                    contentDescription = stringResource(R.string.ui_snooze, TaskRules.title(task)),
+                    contentDescription = stringResource(R.string.ui_snooze, task.localizedTitle()),
                     tint = if (enabled && !TaskRules.isWorking(task)) secondaryTint
                     else secondaryTint.copy(alpha = 0.4f),
                     modifier = Modifier
@@ -514,7 +514,7 @@ private fun TaskRow(
 
             Icon(
                 imageVector = Icons.Filled.Delete,
-                contentDescription = stringResource(R.string.ui_delete_14, TaskRules.title(task)),
+                contentDescription = stringResource(R.string.ui_delete_14, task.localizedTitle()),
                 tint = if (canDelete) MaterialTheme.colorScheme.error else secondaryTint.copy(alpha = 0.4f),
                 modifier = Modifier
                     .size(48.dp)

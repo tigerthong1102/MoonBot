@@ -250,12 +250,12 @@
     <string name="ui_sending">กำลังส่ง…</string>
     <string name="ui_settings">การตั้งค่า</string>
     <string name="ui_settingspolicy_edit_address_message">บนคอมพิวเตอร์ ให้เลือก “เชื่อมต่อโทรศัพท์” จากเมนูบัญชี หากมีที่อยู่ข้างรหัส QR ให้กรอกที่นี่ อุปกรณ์จะยังจับคู่กันอยู่</string>
-    <string name="ui_settingspolicy_not_here">คีย์ API การจับคู่อุปกรณ์ และเครื่องเสมือนในเครื่องต้องจัดการบนคอมพิวเตอร์ ไม่อนุญาตให้เปลี่ยนการตั้งค่าเหล่านี้จากโทรศัพท์เครื่องนี้</string>
-    <string name="ui_settingspolicy_notifications_footer">เมื่อ StartupBot เชื่อมต่ออยู่ คุณจะได้รับการแจ้งเตือนเกี่ยวกับคำขออนุมัติและงานที่เสร็จแล้ว หากแอปทำงานอยู่เบื้องหลังช่วงสั้น ๆ คุณอาจได้รับการแจ้งเตือนที่พลาดไปเมื่อกลับมา เมื่อปิดแอปแล้วจะไม่มีการแจ้งเตือน</string>
+    <string name="ui_settingspolicy_not_here">จัดการคีย์ API ของโมเดล AI สิทธิ์ในการจับคู่ และเครื่องเสมือนในเครื่องผ่านคอมพิวเตอร์</string>
+    <string name="ui_settingspolicy_notifications_footer">เมื่อ StartupBot เชื่อมต่ออยู่ คุณอาจได้รับการแจ้งเตือนเกี่ยวกับคำขออนุมัติและงานที่เสร็จแล้ว หากสลับไปแอปอื่นสักครู่ คุณอาจได้รับการแจ้งเตือนที่พลาดไปเมื่อกลับมา เปิด “การเชื่อมต่อในเบื้องหลัง” เพื่อรับการแจ้งเตือนขณะใช้แอปอื่น</string>
     <string name="ui_settingspolicy_unpair_confirm_message">หากต้องการเชื่อมต่ออีกครั้ง ต้องใช้รหัสจับคู่ใหม่</string>
     <string name="ui_settingspolicy_unpair_confirm_title">เลิกจับคู่โทรศัพท์เครื่องนี้หรือไม่</string>
     <string name="ui_settingspolicy_unpair_footer">ระบบจะยกเลิกการจับคู่ในโทรศัพท์เครื่องนี้เท่านั้น หากต้องการเพิกถอนสิทธิ์เข้าถึง ให้เปิด StartupBot บนคอมพิวเตอร์ ไปที่ การตั้งค่า → อุปกรณ์ แล้วนำโทรศัพท์เครื่องนี้ออก</string>
-    <string name="ui_settingspolicy_workspace_footer">คุณจัดการกำหนดเวลาของงานประจำได้ที่นี่ ส่วนคีย์ผู้ให้บริการ รหัสลับเว็บฮุก การจับคู่ การเพิกถอนสิทธิ์เข้าถึง เครื่องเสมือนในเครื่อง และนโยบายการทำงานของเอเจนต์ต้องจัดการบนคอมพิวเตอร์</string>
+    <string name="ui_settingspolicy_workspace_footer">คุณจัดการกำหนดเวลาของงานประจำและการตั้งค่าเสียงได้ที่นี่ ใช้คอมพิวเตอร์เพื่อเพิกถอนสิทธิ์เข้าถึงของอุปกรณ์ และจัดการคีย์ API ของโมเดล AI รหัสลับเว็บฮุก สิทธิ์ในการจับคู่ เครื่องเสมือนในเครื่อง และนโยบายการทำงานของเอเจนต์</string>
     <string name="ui_share">แชร์</string>
     <string name="ui_show">แสดง</string>
     <string name="ui_show_full_address">แสดงที่อยู่แบบเต็ม</string>
@@ -371,8 +371,8 @@
     <string name="ui_command_computer">เปิดหน้าจอแบบสดและเครื่องมือควบคุมเดสก์ท็อป</string>
     <string name="ui_command_threads">ดูและจัดการเธรด</string>
     <string name="ui_command_diff">ตรวจสอบการเปลี่ยนแปลงและแพตช์ล่าสุดใน Git</string>
-    <string name="ui_command_retry">ลองทำรอบล่าสุดอีกครั้งด้วยบริบทใหม่</string>
-    <string name="ui_command_steer">แทรกข้อความเพื่อปรับทิศทางงานที่กำลังทำ</string>
+    <string name="ui_command_retry">ขอให้บอตลองทำรอบล่าสุดอีกครั้ง</string>
+    <string name="ui_command_steer">ขอให้บอตหยุดชั่วคราวและอธิบายแผนปัจจุบัน</string>
     <string name="ui_file_badge">ไฟล์</string>
     <string name="ui_always_allow_tool">อนุญาตให้ใช้เครื่องมือนี้เสมอ</string>
     <string name="ui_screenshot_unavailable">ไม่มีภาพหน้าจอให้ดู</string>
@@ -551,7 +551,7 @@
     <string name="mobile_import_text">นำเข้าข้อความ</string>
     <string name="mobile_import_text_description">เพิ่มข้อความจากไฟล์ .txt, .md หรือ .csv ลงในฉบับร่าง</string>
     <string name="mobile_import_text_format">เลือกไฟล์ .txt, .md หรือ .csv ที่มีข้อความ UTF-8 ที่ถูกต้อง</string>
-    <string name="mobile_import_text_limit">ไฟล์และฉบับร่างรวมกันต้องมีขนาดไม่เกิน 8 KB</string>
+    <string name="mobile_import_text_limit">ฉบับร่างรวมข้อความที่นำเข้าต้องมีขนาดไม่เกิน 8 KiB</string>
     <string name="mobile_import_text_failed">อ่านไฟล์นี้ไม่ได้</string>
     <string name="pdf_preview">ดูตัวอย่าง PDF</string>
     <string name="pdf_description">เปรียบเทียบหน้าต้นฉบับกับข้อความที่ฝังไว้ก่อนเพิ่มลงในฉบับร่าง</string>
@@ -577,9 +577,9 @@
     <string name="notification_channel_routine">งานประจำที่ล้มเหลว</string>
     <string name="notification_channel_routine_desc">เมื่องานประจำที่ตั้งเวลาไว้ล้มเหลว</string>
     <string name="notification_channel_always_on">การเชื่อมต่อในเบื้องหลัง</string>
-    <string name="notification_channel_always_on_desc">แสดงขณะที่ StartupBot เชื่อมต่ออยู่ในเบื้องหลัง</string>
-    <string name="always_on_notification_title">StartupBot ยังคงเชื่อมต่ออยู่</string>
-    <string name="always_on_notification_text">คุณจะได้รับการแจ้งเตือนแม้ปิดแอปแล้ว</string>
+    <string name="notification_channel_always_on_desc">แสดงเมื่อเปิดการเชื่อมต่อในเบื้องหลัง</string>
+    <string name="always_on_notification_title">StartupBot กำลังทำงานในเบื้องหลัง</string>
+    <string name="always_on_notification_text">เปิดการเชื่อมต่อในเบื้องหลังแล้ว</string>
     <string name="ui_room_council">คณะที่ปรึกษา AI</string>
     <string name="ui_room_council_critique">เพิ่มรอบวิจารณ์</string>
     <string name="ai_twin_title">AI Twin</string>
@@ -600,13 +600,13 @@
     <string name="ai_twin_private_draft">ฉบับร่างส่วนตัว</string>
     <string name="ai_twin_paused">หยุด AI Twin ชั่วคราวแล้ว</string>
     <string name="ui_language">ภาษา</string>
-    <string name="settings_only_open">เฉพาะเมื่อเปิดแอป</string>
-    <string name="settings_background_on">เมื่อเปิดตัวเลือกนี้ StartupBot จะแสดงการแจ้งเตือนค้างไว้ เพื่อให้คุณได้รับการเตือนตามกำหนดและผลของงานประจำแม้ปิดแอปสนิทแล้ว</string>
-    <string name="settings_background_off">คุณจะได้รับการแจ้งเตือนเฉพาะเมื่อเปิดแอปหรือเพิ่งสลับไปแอปอื่น หากต้องการให้งานประจำแจ้งเตือนตามกำหนดในภายหลัง ให้เปิดตัวเลือกนี้ ระบบจะแสดงการแจ้งเตือนที่มีความสำคัญต่ำค้างไว้และใช้แบตเตอรี่เพิ่มเล็กน้อย</string>
+    <string name="settings_only_open">ปิด</string>
+    <string name="settings_background_on">StartupBot จะพยายามรักษาการเชื่อมต่อในเบื้องหลังและแสดงการแจ้งเตือนค้างไว้ ขณะเชื่อมต่อ คุณอาจได้รับการแจ้งเตือนเกี่ยวกับงานประจำในพื้นที่ทำงาน</string>
+    <string name="settings_background_off">คุณอาจได้รับการแจ้งเตือนขณะเปิดแอปและช่วงสั้น ๆ หลังสลับไปใช้แอปอื่น เปิดตัวเลือกนี้เพื่อรักษาการเชื่อมต่อในเบื้องหลัง ระบบจะแสดงการแจ้งเตือนที่มีความสำคัญต่ำค้างไว้ และอาจใช้แบตเตอรี่เพิ่มขึ้น</string>
     <string name="settings_connected">คอมพิวเตอร์เครื่องนี้เชื่อมต่อและตอบสนองตามปกติ</string>
     <string name="settings_connecting">StartupBot กำลังลองใช้การเชื่อมต่อที่บันทึกไว้โดยอัตโนมัติ</string>
     <string name="settings_removed">นำโทรศัพท์เครื่องนี้ออกจากคอมพิวเตอร์แล้ว จับคู่ใหม่เพื่อเชื่อมต่ออีกครั้ง</string>
     <string name="settings_unpaired">โทรศัพท์เครื่องนี้ยังไม่ได้จับคู่กับคอมพิวเตอร์</string>
-    <string name="settings_always_on">เปิดตลอดเวลา</string>
+    <string name="settings_always_on">เปิด</string>
     <string name="usage_plan_draft">ร่างคำตอบโดยใช้โควตาของแพ็กเกจ</string>
 </resources>

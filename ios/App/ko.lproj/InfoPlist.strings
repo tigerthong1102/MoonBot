@@ -1,5 +1,5 @@
 "NSLocalNetworkUsageDescription" = "StartupBot은 이 기기에서 봇의 연락을 받을 수 있도록 현재 네트워크에서 컴퓨터를 찾습니다.";
 "NSCameraUsageDescription" = "StartupBot은 컴퓨터에 표시된 페어링 QR 코드를 스캔할 때만 카메라를 사용합니다.";
-"NSMicrophoneUsageDescription" = "StartupBot은 봇에게 보낼 메시지를 음성으로 입력할 때 마이크를 사용합니다.";
-"NSSpeechRecognitionUsageDescription" = "StartupBot에서 봇에게 보낼 메시지를 음성으로 입력할 수 있습니다. 기기 내 음성 인식이 지원되면 이 기기에서 처리합니다. 지원되지 않으면 음성 인식을 위해 오디오가 Apple에 전송될 수 있습니다.";
+"NSMicrophoneUsageDescription" = "StartupBot은 메시지를 음성으로 입력하거나 음성 메시지를 녹음할 때 마이크를 사용합니다.";
+"NSSpeechRecognitionUsageDescription" = "StartupBot에서 메시지를 음성으로 입력할 수 있습니다. 기기 내 음성 인식이 지원되면 이 기기에서 처리합니다. 지원되지 않으면 음성 인식을 위해 오디오가 Apple에 전송될 수 있습니다.";
 "NSFaceIDUsageDescription" = "이 휴대전화에서 AI Twin 비공개 채팅의 잠금을 해제합니다.";

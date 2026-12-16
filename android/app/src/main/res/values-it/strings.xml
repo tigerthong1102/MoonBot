@@ -250,12 +250,12 @@
     <string name="ui_sending">Invio…</string>
     <string name="ui_settings">Impostazioni</string>
     <string name="ui_settingspolicy_edit_address_message">Sul computer, scegli «Collega il tuo telefono» nel menu del tuo account. Se accanto al codice QR compare un indirizzo, inseriscilo qui. L’abbinamento verrà mantenuto.</string>
-    <string name="ui_settingspolicy_not_here">Le chiavi API, l’abbinamento e la macchina virtuale locale si gestiscono sul computer. Non è consentito modificarli da questo telefono.</string>
-    <string name="ui_settingspolicy_notifications_footer">Quando StartupBot è connesso, puoi ricevere notifiche per le richieste di approvazione e le attività completate. Se passi brevemente a un’altra app, al tuo ritorno potresti ricevere le notifiche in sospeso. Le notifiche si interrompono quando l’app si chiude.</string>
+    <string name="ui_settingspolicy_not_here">Gestisci le chiavi API dei modelli di IA, le autorizzazioni di abbinamento e la macchina virtuale locale sul computer.</string>
+    <string name="ui_settingspolicy_notifications_footer">Quando StartupBot è connesso, puoi ricevere notifiche per le richieste di approvazione e le attività completate. Se passi brevemente a un’altra app, al tuo ritorno potresti ricevere le notifiche in sospeso. Attiva “Connessione in background” per ricevere notifiche mentre usi altre app.</string>
     <string name="ui_settingspolicy_unpair_confirm_message">Per riconnetterti ti servirà un nuovo codice di abbinamento.</string>
     <string name="ui_settingspolicy_unpair_confirm_title">Vuoi annullare l’abbinamento di questo telefono?</string>
     <string name="ui_settingspolicy_unpair_footer">L’abbinamento verrà rimosso solo da questo telefono. Per revocare l’accesso al computer, apri StartupBot sul computer, vai in Impostazioni → Dispositivi e rimuovi questo telefono.</string>
-    <string name="ui_settingspolicy_workspace_footer">Qui puoi gestire la pianificazione delle routine. Sul computer puoi gestire le chiavi dei fornitori, i segreti dei webhook, l’abbinamento, la revoca dell’accesso, la macchina virtuale locale e le regole di esecuzione degli agenti.</string>
+    <string name="ui_settingspolicy_workspace_footer">Qui puoi gestire gli orari delle routine e le impostazioni vocali. Sul computer puoi revocare l’accesso dei dispositivi e gestire le chiavi API dei modelli di IA, i segreti dei webhook, le autorizzazioni di abbinamento, la macchina virtuale locale e i criteri di esecuzione degli agenti.</string>
     <string name="ui_share">Condividi</string>
     <string name="ui_show">Mostra</string>
     <string name="ui_show_full_address">Mostra l’indirizzo completo</string>
@@ -371,8 +371,8 @@
     <string name="ui_command_computer">Apri lo schermo in diretta e i controlli del desktop</string>
     <string name="ui_command_threads">Visualizza e gestisci le conversazioni</string>
     <string name="ui_command_diff">Esamina le ultime modifiche e patch di Git</string>
-    <string name="ui_command_retry">Riprova l’ultimo turno con un nuovo contesto</string>
-    <string name="ui_command_steer">Modifica le istruzioni per l’attività in corso</string>
+    <string name="ui_command_retry">Chiedi al bot di riprovare l’ultimo turno</string>
+    <string name="ui_command_steer">Chiedi al bot una pausa e spiegazioni sul piano</string>
     <string name="ui_file_badge">File</string>
     <string name="ui_always_allow_tool">Consenti sempre l’uso di questo strumento</string>
     <string name="ui_screenshot_unavailable">Screenshot non disponibile</string>
@@ -551,7 +551,7 @@
     <string name="mobile_import_text">Importa testo</string>
     <string name="mobile_import_text_description">Aggiungi alla bozza il testo di un file .txt, .md o .csv</string>
     <string name="mobile_import_text_format">Scegli un file .txt, .md o .csv con testo UTF-8 valido.</string>
-    <string name="mobile_import_text_limit">Il file e la bozza insieme non devono superare 8 KB.</string>
+    <string name="mobile_import_text_limit">La bozza, incluso il testo importato, non può superare 8 KiB.</string>
     <string name="mobile_import_text_failed">Impossibile leggere il file.</string>
     <string name="pdf_preview">Anteprima PDF</string>
     <string name="pdf_description">Confronta la pagina con il testo incorporato prima di aggiungerlo alla bozza.</string>
@@ -577,9 +577,9 @@
     <string name="notification_channel_routine">Routine non riuscite</string>
     <string name="notification_channel_routine_desc">Quando l’esecuzione di una routine pianificata non riesce</string>
     <string name="notification_channel_always_on">Connessione in background</string>
-    <string name="notification_channel_always_on_desc">Notifica visibile mentre StartupBot resta connesso in background</string>
-    <string name="always_on_notification_title">StartupBot mantiene attiva la connessione</string>
-    <string name="always_on_notification_text">Riceverai le notifiche anche con l’app chiusa</string>
+    <string name="notification_channel_always_on_desc">Appare quando la connessione in background è attiva</string>
+    <string name="always_on_notification_title">StartupBot è in esecuzione in background</string>
+    <string name="always_on_notification_text">La connessione in background è attiva.</string>
     <string name="ui_room_council">Consiglio di agenti IA</string>
     <string name="ui_room_council_critique">Includi una fase di revisione critica</string>
     <string name="ai_twin_title">AI Twin</string>
@@ -600,13 +600,13 @@
     <string name="ai_twin_private_draft">Bozza privata</string>
     <string name="ai_twin_paused">AI Twin è in pausa.</string>
     <string name="ui_language">Lingua</string>
-    <string name="settings_only_open">Solo con l’app aperta</string>
-    <string name="settings_background_on">Finché l’opzione è attiva, StartupBot mostra una notifica permanente per consentirti di ricevere i promemoria programmati e i risultati delle routine anche con l’app completamente chiusa.</string>
-    <string name="settings_background_off">Le notifiche arrivano solo quando l’app è aperta o è appena passata in background. Attiva questa opzione per ricevere anche in seguito gli avvisi delle routine pianificate. Comparirà una notifica permanente a bassa priorità e il consumo della batteria aumenterà leggermente.</string>
+    <string name="settings_only_open">Disattivata</string>
+    <string name="settings_background_on">StartupBot cerca di mantenere la connessione in background e mostra una notifica persistente. Finché la connessione è attiva, puoi ricevere notifiche sulle routine dell’area di lavoro.</string>
+    <string name="settings_background_off">Puoi ricevere notifiche quando l’app è aperta e per qualche istante dopo il passaggio a un’altra app. Attiva questa opzione per mantenere la connessione in background. Apparirà una notifica persistente a bassa priorità e il consumo della batteria potrebbe aumentare.</string>
     <string name="settings_connected">Questo computer è connesso e risponde normalmente.</string>
     <string name="settings_connecting">StartupBot sta provando automaticamente la connessione salvata.</string>
     <string name="settings_removed">Questo telefono è stato rimosso dal computer. Abbinalo di nuovo per riconnetterti.</string>
     <string name="settings_unpaired">Questo telefono non è abbinato a un computer.</string>
-    <string name="settings_always_on">Sempre attiva</string>
+    <string name="settings_always_on">Attivata</string>
     <string name="usage_plan_draft">Prepara una bozza di risposta usando la quota del piano</string>
 </resources>

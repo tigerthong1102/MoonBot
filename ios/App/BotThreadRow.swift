@@ -28,6 +28,17 @@ struct BotThreadRow: View {
         }
     }
 
+    @ViewBuilder private var status: some View {
+        if let runtime {
+            Label(runtime.title, systemImage: runtime.icon)
+                .foregroundStyle(runtime.color)
+        }
+        if task.unread == true {
+            Label("Unread", systemImage: "circle.fill")
+                .foregroundStyle(Color.accentColor)
+        }
+    }
+
     var body: some View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 5) {
@@ -37,15 +48,9 @@ struct BotThreadRow: View {
                     .lineLimit(2)
 
                 if runtime != nil || task.unread == true {
-                    HStack(spacing: 10) {
-                        if let runtime {
-                            Label(runtime.title, systemImage: runtime.icon)
-                                .foregroundStyle(runtime.color)
-                        }
-                        if task.unread == true {
-                            Label("Unread", systemImage: "circle.fill")
-                                .foregroundStyle(Color.accentColor)
-                        }
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 10) { status }.fixedSize(horizontal: true, vertical: false)
+                        VStack(alignment: .leading, spacing: 4) { status }
                     }
                     .font(.caption.weight(.medium))
                 }
@@ -54,14 +59,14 @@ struct BotThreadRow: View {
                     if task.createdAt > 0 {
                         Text(RelativeStamp.list(task.createdAt))
                     }
-                    if let opener = task.openedByLabel {
+                    if let opener = task.openedBy {
                         if task.createdAt > 0 { Text("·") }
-                        Text(verbatim: opener)
+                        Text("opened by \(opener.name)")
                     }
                 }
                 .font(.caption)
                 .foregroundStyle(Color.secondary)
-                .lineLimit(1)
+                .lineLimit(2)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 

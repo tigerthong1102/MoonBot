@@ -1,3 +1,4 @@
+import CompanionCore
 import Foundation
 import XCTest
 @testable import StartupBot
@@ -16,6 +17,31 @@ final class MobileRoutineLocaleTests: XCTestCase {
             XCTAssertTrue(RelativeStamp.separator(past).hasPrefix(expected), tag)
         }
         XCTAssertEqual(RelativeStamp.list(.nan), "")
+    }
+
+    @MainActor
+    func testScheduleFormattingPreservesPairedWallTimeAndLocalizesDurations() {
+        let defaults = UserDefaults.standard
+        let previous = defaults.object(forKey: PrefKey.language)
+        defer { defaults.set(previous, forKey: PrefKey.language) }
+        let schedule = RoutineSchedule.daily(time: "09:05", weekdays: [1, 3, 5])
+        let recurring = RoutineSchedule.interval(everyMinutes: 75, anchorAt: Date(timeIntervalSince1970: 1700000000))
+        for choice in AppLanguage.companyChoices {
+            defaults.set(choice.rawValue, forKey: PrefKey.language)
+            let locale = AppLanguage.currentLocale
+            let time = RoutineFormatting.clock("09:05", locale: locale)
+            XCTAssertTrue(schedule.summary(locale: locale).hasSuffix(time), choice.rawValue)
+            XCTAssertEqual(schedule.time, "09:05")
+            let duration = RoutineFormatting.duration(75, locale: locale)
+            let label = recurring.summary(locale: locale)
+            XCTAssertTrue(label.contains(duration), choice.rawValue)
+            if choice != .english {
+                XCTAssertFalse(label.contains("Starting "), choice.rawValue)
+                XCTAssertFalse(label.contains("Every "), choice.rawValue)
+            }
+        }
+        XCTAssertEqual(RoutineFormatting.clock("09:05", locale: Locale(identifier: "vi_VN")), "09:05")
+        XCTAssertEqual(RoutineFormatting.clock(nil, locale: .current), "—")
     }
 
     @MainActor

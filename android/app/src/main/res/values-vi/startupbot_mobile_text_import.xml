@@ -3,6 +3,6 @@
     <string name="mobile_import_text">Nhập văn bản</string>
     <string name="mobile_import_text_description">Thêm văn bản từ tệp .txt, .md hoặc .csv vào bản nháp</string>
     <string name="mobile_import_text_format">Chọn tệp .txt, .md hoặc .csv chứa văn bản UTF-8 hợp lệ.</string>
-    <string name="mobile_import_text_limit">Tổng dung lượng tệp và bản nháp không được vượt quá 8 KB.</string>
+    <string name="mobile_import_text_limit">Bản nháp, kể cả văn bản nhập từ tệp, không được vượt quá 8 KiB.</string>
     <string name="mobile_import_text_failed">Không đọc được tệp này.</string>
 </resources>

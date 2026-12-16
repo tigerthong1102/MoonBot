@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_interval_every">हर %1$s में</string>
+    <string name="ui_interval_start">शुरुआत</string>
+    <string name="ui_interval_from">%1$s से</string>
+    <string name="ui_interval_missing">अंतराल उपलब्ध नहीं है</string>
+    <string name="ui_once_missing">एक बार · तारीख उपलब्ध नहीं है</string>
+    <string name="ui_all_days">हर दिन</string>
+    <string name="ui_run_running">चल रहा है</string>
+    <string name="ui_run_cancelled">रद्द हुआ</string>
+    <string name="ui_run_missed">छूट गया</string>
+    <string name="ui_run_failed">विफल रहा</string>
+    <string name="ui_thread_opener">%1$s ने खोला</string>
+    <string name="ui_thread_closer">%1$s ने बंद किया</string>
+    <string name="ui_thread_closed">बंद है</string>
+    <string name="ui_thread_snoozed">बाद के लिए टाला गया</string>
+    <string name="ui_thread_teammate">टीम के साथी का इंतज़ार है</string>
+    <string name="ui_thread_untitled">बिना शीर्षक का थ्रेड</string>
+    <string name="ui_run_deleted">मिटाया गया एजेंट</string>
+    <string name="ui_run_maus">यही कंप्यूटर</string>
+    <string name="ui_run_cloud">Cloud VM</string>
+    <string name="ui_run_paused">अस्थायी रूप से रुका हुआ</string>
+    <string name="ui_run_needs_you">आपकी कार्रवाई ज़रूरी है</string>
+    <string name="ui_run_completed">पूरा हुआ</string>
+    <string name="ui_run_maus_note">पेयर किए गए कंप्यूटर पर इस एजेंट के लिए चुने गए मॉडल और कंप्यूटर की सेटिंग का इस्तेमाल होता है।</string>
+    <string name="ui_run_cloud_note">एजेंट और उसके टूल उसकी Box वर्चुअल मशीन में चलते हैं। हर रन के लिए मशीन अपने आप चालू हो जाती है। StartupBot चालू रखें, ताकि उसका शेड्यूलर तय समय पर काम शुरू कर सके।</string>
+    <string name="ui_run_blocked_note">Cloud VM का मौजूदा विकल्प बना रहेगा। इसे चलाने के लिए पेयर किए गए कंप्यूटर पर Box API कुंजी सेट होनी चाहिए और कोई Box एजेंट उपलब्ध होना चाहिए।</string>
+    <string name="ui_run_limit">अधिकतम %1$s मिनट</string>
+    <string name="ui_run_limit_info">वैकल्पिक। तय समय सीमा पूरी होने पर मौजूदा रन रुक जाता है। इससे यह नहीं बदलता कि रूटीन कितनी बार चलेगा।</string>
+    <string name="ui_desktop_browser">इस फ़ोन पर क्लाउड डेस्कटॉप खोलने के लिए कोई ब्राउज़र उपलब्ध नहीं है।</string>
+</resources>

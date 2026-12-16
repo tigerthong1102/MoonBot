@@ -250,12 +250,12 @@
     <string name="ui_sending">送信中…</string>
     <string name="ui_settings">設定</string>
     <string name="ui_settingspolicy_edit_address_message">パソコンのアカウントメニューで「スマートフォンを接続」を選択し、QR コードの横にアドレスが表示されたら入力してください。ペアリングは維持されます。</string>
-    <string name="ui_settingspolicy_not_here">APIキー、ペアリング、ローカルVMはパソコンで管理します。仕様上、このスマートフォンからは変更できません。</string>
-    <string name="ui_settingspolicy_notifications_footer">StartupBot の接続中は、承認依頼やタスクの完了を通知します。アプリが短時間バックグラウンドにあった場合は、戻ったときに未受信の通知が届くことがあります。アプリを終了すると通知は届きません。</string>
+    <string name="ui_settingspolicy_not_here">AI モデルの API キー、ペアリング権限、ローカル VM はパソコンで管理してください。</string>
+    <string name="ui_settingspolicy_notifications_footer">StartupBot の接続中は、承認依頼やタスク完了の通知を受け取れます。別のアプリに短時間切り替えた場合は、戻ったときに見逃した通知が届くことがあります。ほかのアプリの使用中も通知を受け取るには、「バックグラウンド接続」をオンにしてください。</string>
     <string name="ui_settingspolicy_unpair_confirm_message">再接続には新しいペアリングコードが必要です。</string>
     <string name="ui_settingspolicy_unpair_confirm_title">このスマートフォンのペアリングを解除しますか？</string>
     <string name="ui_settingspolicy_unpair_footer">このスマートフォン側でのみペアリングを解除します。アクセス権を取り消すには、パソコンで StartupBot の「設定」→「デバイス」を開き、このスマートフォンを削除してください。</string>
-    <string name="ui_settingspolicy_workspace_footer">ここではルーティンのスケジュールを管理できます。プロバイダーのキー、Webhook のシークレット、ペアリング、アクセス権の取り消し、ローカルVM、エージェントの実行ポリシーはパソコンで管理します。</string>
+    <string name="ui_settingspolicy_workspace_footer">ここではルーティンのスケジュールと音声設定を管理できます。AI モデルの API キー、Webhook のシークレット、ペアリング権限、ローカル VM、エージェントの実行ポリシーの管理やデバイスのアクセス権の取り消しは、パソコンで行ってください。</string>
     <string name="ui_share">共有</string>
     <string name="ui_show">表示</string>
     <string name="ui_show_full_address">アドレスをすべて表示</string>
@@ -371,8 +371,8 @@
     <string name="ui_command_computer">画面をリアルタイムで表示してデスクトップを操作</string>
     <string name="ui_command_threads">スレッドを表示・管理</string>
     <string name="ui_command_diff">Gitの最新の変更とパッチを確認</string>
-    <string name="ui_command_retry">新しいコンテキストで直前のターンを再試行</string>
-    <string name="ui_command_steer">実行中の作業に指示を出して方向を変える</string>
+    <string name="ui_command_retry">直前のターンの再試行をボットに依頼</string>
+    <string name="ui_command_steer">ボットに一時停止と現在の計画の説明を依頼</string>
     <string name="ui_file_badge">ファイル</string>
     <string name="ui_always_allow_tool">このツールを常に許可する</string>
     <string name="ui_screenshot_unavailable">スクリーンショットを表示できません</string>
@@ -551,7 +551,7 @@
     <string name="mobile_import_text">テキストを読み込む</string>
     <string name="mobile_import_text_description">.txt、.md、.csvファイルからテキストを下書きに追加</string>
     <string name="mobile_import_text_format">有効なUTF-8テキストを含む.txt、.md、.csvファイルを選択してください。</string>
-    <string name="mobile_import_text_limit">ファイルと下書きの合計サイズは8 KB以内にしてください。</string>
+    <string name="mobile_import_text_limit">下書きは読み込んだテキストを含めて 8 KiB 以内にしてください。</string>
     <string name="mobile_import_text_failed">このファイルを読み込めませんでした。</string>
     <string name="pdf_preview">PDFをプレビュー</string>
     <string name="pdf_description">下書きに追加する前に、元のページと埋め込みテキストを照合してください。</string>
@@ -577,9 +577,9 @@
     <string name="notification_channel_routine">ルーティンの失敗</string>
     <string name="notification_channel_routine_desc">スケジュールしたルーティンの実行に失敗したとき</string>
     <string name="notification_channel_always_on">バックグラウンド接続</string>
-    <string name="notification_channel_always_on_desc">StartupBot がバックグラウンドで接続を維持している間に表示されます</string>
-    <string name="always_on_notification_title">StartupBot が接続を維持しています</string>
-    <string name="always_on_notification_text">アプリを閉じていても通知が届きます</string>
+    <string name="notification_channel_always_on_desc">バックグラウンド接続がオンのときに表示</string>
+    <string name="always_on_notification_title">StartupBot がバックグラウンドで実行中</string>
+    <string name="always_on_notification_text">バックグラウンド接続がオンです。</string>
     <string name="ui_room_council">AI協議会</string>
     <string name="ui_room_council_critique">批評ラウンドを含める</string>
     <string name="ai_twin_title">AI Twin</string>
@@ -600,13 +600,13 @@
     <string name="ai_twin_private_draft">非公開の下書き</string>
     <string name="ai_twin_paused">AI Twin は一時停止中です。</string>
     <string name="ui_language">言語</string>
-    <string name="settings_only_open">アプリを開いている間のみ</string>
-    <string name="settings_background_on">オンにすると StartupBot が通知を常時表示し、アプリを完全に閉じていても、予定したリマインダーやルーティンの結果が届きます。</string>
-    <string name="settings_background_off">通知が届くのは、アプリを開いている間とバックグラウンドに移った直後だけです。予定したルーティンの通知を後で受け取るにはオンにしてください。優先度の低い通知が常に表示され、電池の消費が少し増えます。</string>
+    <string name="settings_only_open">オフ</string>
+    <string name="settings_background_on">StartupBot はバックグラウンドで接続の維持を試み、通知を常時表示します。接続中はワークスペースのルーティンに関する通知を受け取れます。</string>
+    <string name="settings_background_off">アプリを開いている間と、別のアプリに切り替えた直後は通知を受け取れます。バックグラウンドでも接続を維持するには、この設定をオンにしてください。優先度の低い通知が常に表示され、電池の消費が増える場合があります。</string>
     <string name="settings_connected">このパソコンは接続済みで、正常に応答しています。</string>
     <string name="settings_connecting">StartupBot が保存済みの接続を使って自動接続を試みています。</string>
     <string name="settings_removed">このスマートフォンはパソコンから削除されました。再接続するには、もう一度ペアリングしてください。</string>
     <string name="settings_unpaired">このスマートフォンはパソコンとペアリングされていません。</string>
-    <string name="settings_always_on">常にオン</string>
+    <string name="settings_always_on">オン</string>
     <string name="usage_plan_draft">プランの利用枠で返信案を作成</string>
 </resources>

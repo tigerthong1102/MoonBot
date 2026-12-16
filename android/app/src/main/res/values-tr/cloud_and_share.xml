@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_desktop_preview">Önizleme</string>
+    <string name="ui_desktop_idle">Boşta</string>
+    <string name="ui_desktop_wait">Ekran görüntüsü bekleniyor…</string>
+    <string name="ui_desktop_empty">Henüz gösterilecek bir şey yok</string>
+    <string name="ui_desktop_reason">Bu botun bilgisayarından yalnızca bot çalışırken ekran görüntüsü alınır.</string>
+    <string name="ui_desktop_open">Bulut bilgisayarın canlı masaüstünü aç</string>
+    <string name="ui_desktop_title">Bulut bilgisayarın canlı masaüstü açılsın mı?</string>
+    <string name="ui_desktop_control">Bu cihaz, bulut bilgisayarını tamamen denetleyebilecek ve o bilgisayarda oturum açılmış tüm hesaplara erişebilecek.</string>
+    <string name="ui_desktop_access">Bulut masaüstünü VNC üzerinden yönetmek için bilgisayarınızda “Ayarlar” → “Cihazlar” bölümünü açın ve bu cihazın bulut masaüstüne erişmesine izin verin.</string>
+    <string name="ui_share_loading">Paylaşım hazırlanıyor…</string>
+    <string name="ui_share_ready">Nereye gönderileceğini seçin</string>
+    <string name="ui_share_sending">Gönderiliyor…</string>
+    <string name="ui_share_sent">Gönderildi</string>
+    <string name="ui_share_failed">İlgilenmeniz gerekiyor</string>
+    <string name="ui_desktop_error">Bulut bilgisayarın masaüstü açılamadı.</string>
+</resources>

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_interval_every">Setiap %1$s</string>
+    <string name="ui_interval_start">Mulai</string>
+    <string name="ui_interval_from">Mulai %1$s</string>
+    <string name="ui_interval_missing">Interval tidak tersedia</string>
+    <string name="ui_once_missing">Satu kali · tanggal tidak tersedia</string>
+    <string name="ui_all_days">Setiap hari</string>
+    <string name="ui_run_running">Berjalan</string>
+    <string name="ui_run_cancelled">Dibatalkan</string>
+    <string name="ui_run_missed">Terlewat</string>
+    <string name="ui_run_failed">Gagal</string>
+    <string name="ui_thread_opener">dibuka oleh %1$s</string>
+    <string name="ui_thread_closer">ditutup oleh %1$s</string>
+    <string name="ui_thread_closed">Ditutup</string>
+    <string name="ui_thread_snoozed">Ditunda</string>
+    <string name="ui_thread_teammate">Menunggu rekan tim</string>
+    <string name="ui_thread_untitled">Percakapan tanpa judul</string>
+    <string name="ui_run_deleted">Agen yang dihapus</string>
+    <string name="ui_run_maus">Komputer ini</string>
+    <string name="ui_run_cloud">Cloud VM</string>
+    <string name="ui_run_paused">Dijeda</string>
+    <string name="ui_run_needs_you">Perlu tindakan Anda</string>
+    <string name="ui_run_completed">Selesai</string>
+    <string name="ui_run_maus_note">Menggunakan model dan pengaturan komputer yang dipilih untuk agen ini di komputer yang disandingkan.</string>
+    <string name="ui_run_cloud_note">Agen dan alatnya dijalankan di mesin virtual Box milik agen tersebut. Mesin virtual aktif secara otomatis untuk setiap eksekusi. Biarkan StartupBot tetap berjalan agar penjadwalnya bisa memulai tugas.</string>
+    <string name="ui_run_blocked_note">Pilihan Cloud VM saat ini tetap disimpan. Rutinitas hanya dapat dijalankan jika kunci API Box sudah dikonfigurasi dan agen Box tersedia di komputer yang disandingkan.</string>
+    <string name="ui_run_limit">Maks. %1$s mnt</string>
+    <string name="ui_run_limit_info">Opsional. Proses berhenti saat batas waktu tercapai. Pengaturan ini tidak mengubah seberapa sering rutinitas dijalankan.</string>
+    <string name="ui_desktop_browser">Tidak ada browser yang tersedia di ponsel ini untuk membuka desktop cloud.</string>
+</resources>

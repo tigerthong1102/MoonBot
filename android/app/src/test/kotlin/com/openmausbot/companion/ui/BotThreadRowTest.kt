@@ -1,6 +1,7 @@
 // Modified for StartupBot; original copyright and license retained.
 package com.openmausbot.companion.ui
 
+import com.openmausbot.companion.R
 import com.openmausbot.companion.core.BotTask
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -12,22 +13,22 @@ class BotThreadRowTest {
 
     @Test
     fun teammateWaitIsLabeledAsWaitingNeverAsWork() {
-        assertEquals("Waiting on teammate", task("dispatch", activity = "idle", waiting = true).runtimeLabel())
+        assertEquals(R.string.ui_thread_teammate, task("dispatch", activity = "idle", waiting = true).runtimeLabel())
     }
 
     @Test
     fun aTeammateWaitOutranksThePaintedWorkingStatus() {
-        assertEquals("Waiting on teammate", task("run", activity = "working", busy = true, waiting = true).runtimeLabel())
-        assertEquals("Working", task("run", busy = true).runtimeLabel())
+        assertEquals(R.string.ui_thread_teammate, task("run", activity = "working", busy = true, waiting = true).runtimeLabel())
+        assertEquals(R.string.ui_attention_working, task("run", busy = true).runtimeLabel())
     }
 
     @Test
     fun onlyWorkShowsWorkAndUnknownActivitiesStayQuiet() {
-        assertEquals("Working", task("run", activity = "working").runtimeLabel())
-        assertEquals("Working", task("run", activity = "running").runtimeLabel(), "a running thread is work, exactly as its row labels it")
-        assertEquals("Waiting on you", task("ask", activity = "waiting-on-you").runtimeLabel())
-        assertEquals("Queued", task("later", activity = "queued").runtimeLabel())
-        assertEquals("Queued", task("held").runtimeLabel(queued = true), "a client-held send labels the row Queued without wire activity")
+        assertEquals(R.string.ui_attention_working, task("run", activity = "working").runtimeLabel())
+        assertEquals(R.string.ui_attention_working, task("run", activity = "running").runtimeLabel(), "a running thread is work, exactly as its row labels it")
+        assertEquals(R.string.ui_waiting_on_you, task("ask", activity = "waiting-on-you").runtimeLabel())
+        assertEquals(R.string.ui_attention_queued, task("later", activity = "queued").runtimeLabel())
+        assertEquals(R.string.ui_attention_queued, task("held").runtimeLabel(queued = true), "a client-held send labels the row Queued without wire activity")
         assertNull(task("idle", activity = "idle").runtimeLabel())
         assertNull(task("idle").runtimeLabel())
     }

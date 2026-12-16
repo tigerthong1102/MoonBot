@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_desktop_preview">Preview</string>
+    <string name="ui_desktop_idle">Idle</string>
+    <string name="ui_desktop_wait">Waiting for a frame…</string>
+    <string name="ui_desktop_empty">Nothing to show yet</string>
+    <string name="ui_desktop_reason">The bot’s screen is captured only while the bot is working.</string>
+    <string name="ui_desktop_open">Open live cloud desktop</string>
+    <string name="ui_desktop_title">Open live cloud desktop?</string>
+    <string name="ui_desktop_control">This device will have full control of the cloud computer, including access to any accounts signed in there.</string>
+    <string name="ui_desktop_access">To control the cloud desktop via VNC, open “Settings” → “Devices” on your computer and allow this device to access the cloud desktop.</string>
+    <string name="ui_share_loading">Preparing your share…</string>
+    <string name="ui_share_ready">Choose a destination</string>
+    <string name="ui_share_sending">Sending…</string>
+    <string name="ui_share_sent">Sent</string>
+    <string name="ui_share_failed">Needs your attention</string>
+    <string name="ui_desktop_error">Could not open the cloud desktop.</string>
+</resources>

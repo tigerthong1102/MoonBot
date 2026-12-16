@@ -250,12 +250,12 @@
     <string name="ui_sending">Надсилаємо…</string>
     <string name="ui_settings">Параметри</string>
     <string name="ui_settingspolicy_edit_address_message">На комп’ютері в меню облікового запису виберіть «Підключити телефон». Якщо поруч із QR-кодом є адреса, введіть її тут. Сполучення збережеться.</string>
-    <string name="ui_settingspolicy_not_here">Ключами API, сполученням і локальною віртуальною машиною можна керувати на комп’ютері. Система забороняє змінювати ці налаштування з цього телефона.</string>
-    <string name="ui_settingspolicy_notifications_footer">Поки StartupBot підключено, ви можете отримувати сповіщення про запити на схвалення та завершені завдання. Якщо ненадовго перейти до іншого застосунку, після повернення можуть надійти пропущені сповіщення. Коли застосунок закрито, сповіщення не надходять.</string>
+    <string name="ui_settingspolicy_not_here">Керуйте ключами API для моделей ШІ, дозволами на сполучення та локальною віртуальною машиною на комп’ютері.</string>
+    <string name="ui_settingspolicy_notifications_footer">Поки StartupBot підключено, ви можете отримувати сповіщення про запити на схвалення та завершені завдання. Якщо ненадовго перейти до іншого застосунку, після повернення можуть надійти пропущені сповіщення. Щоб отримувати їх і в інших застосунках, увімкніть «Фонове підключення».</string>
     <string name="ui_settingspolicy_unpair_confirm_message">Щоб підключитися знову, знадобиться новий код сполучення.</string>
     <string name="ui_settingspolicy_unpair_confirm_title">Розірвати пару з цим телефоном?</string>
     <string name="ui_settingspolicy_unpair_footer">Сполучення буде скасовано лише на цьому телефоні. Щоб відкликати доступ телефона до комп’ютера, відкрийте на комп’ютері StartupBot, перейдіть у «Налаштування» → «Пристрої» й видаліть цей телефон.</string>
-    <string name="ui_settingspolicy_workspace_footer">Тут можна керувати розкладами регулярних завдань. Ключі постачальників, секрети вебхуків, сполучення, відкликання доступу, локальна віртуальна машина й правила виконання завдань агентом налаштовуються на комп’ютері.</string>
+    <string name="ui_settingspolicy_workspace_footer">Тут можна налаштувати розклад регулярних завдань і параметри голосу. На комп’ютері можна відкликати доступ пристроїв і керувати ключами API для моделей ШІ, секретами вебхуків, дозволами на сполучення, локальною віртуальною машиною та правилами роботи агентів.</string>
     <string name="ui_share">Поділитися</string>
     <string name="ui_show">Показати</string>
     <string name="ui_show_full_address">Показати повну адресу</string>
@@ -371,8 +371,8 @@
     <string name="ui_command_computer">Відкрити трансляцію екрана й засоби керування робочим столом</string>
     <string name="ui_command_threads">Перегляд гілок і керування ними</string>
     <string name="ui_command_diff">Переглянути останні зміни й патчі Git</string>
-    <string name="ui_command_retry">Повторити останній крок із новим контекстом</string>
-    <string name="ui_command_steer">Скоригувати хід виконання поточного завдання</string>
+    <string name="ui_command_retry">Попросити бота повторити останній крок</string>
+    <string name="ui_command_steer">Попросити бота зробити паузу й пояснити план</string>
     <string name="ui_file_badge">ФАЙЛ</string>
     <string name="ui_always_allow_tool">Завжди дозволяти використання цього інструмента</string>
     <string name="ui_screenshot_unavailable">Знімок екрана недоступний</string>
@@ -551,7 +551,7 @@
     <string name="mobile_import_text">Імпортувати текст</string>
     <string name="mobile_import_text_description">Додати до чернетки текст із файлу .txt, .md або .csv</string>
     <string name="mobile_import_text_format">Виберіть файл .txt, .md або .csv з текстом у кодуванні UTF-8.</string>
-    <string name="mobile_import_text_limit">Загальний розмір файлу й чернетки не може перевищувати 8 КБ.</string>
+    <string name="mobile_import_text_limit">Розмір чернетки разом з імпортованим текстом не має перевищувати 8 KiB.</string>
     <string name="mobile_import_text_failed">Не вдалося прочитати цей файл.</string>
     <string name="pdf_preview">Переглянути PDF</string>
     <string name="pdf_description">Перш ніж додати текст до чернетки, звірте вбудований текст зі сторінкою.</string>
@@ -577,9 +577,9 @@
     <string name="notification_channel_routine">Помилки регулярних завдань</string>
     <string name="notification_channel_routine_desc">Коли не вдається виконати завдання за розкладом</string>
     <string name="notification_channel_always_on">Фонове підключення</string>
-    <string name="notification_channel_always_on_desc">Відображається, поки StartupBot підтримує фонове підключення</string>
-    <string name="always_on_notification_title">StartupBot підтримує з’єднання</string>
-    <string name="always_on_notification_text">Сповіщення надходитимуть навіть після закриття застосунку</string>
+    <string name="notification_channel_always_on_desc">Відображається, коли ввімкнено фонове підключення</string>
+    <string name="always_on_notification_title">StartupBot працює у фоновому режимі</string>
+    <string name="always_on_notification_text">Фонове підключення ввімкнено.</string>
     <string name="ui_room_council">Рада ШІ</string>
     <string name="ui_room_council_critique">Додати раунд критичного аналізу</string>
     <string name="ai_twin_title">AI Twin</string>
@@ -600,13 +600,13 @@
     <string name="ai_twin_private_draft">Приватна чернетка</string>
     <string name="ai_twin_paused">AI Twin призупинено.</string>
     <string name="ui_language">Мова</string>
-    <string name="settings_only_open">Лише коли застосунок відкрито</string>
-    <string name="settings_background_on">Поки цю функцію ввімкнено, StartupBot показує постійне сповіщення, щоб заплановані нагадування й результати регулярних завдань надходили навіть після повного закриття застосунку.</string>
-    <string name="settings_background_off">Сповіщення надходять лише тоді, коли застосунок відкрито або щойно згорнуто. Увімкніть цю функцію, якщо розраховуєте згодом отримувати сповіщення від завдань за розкладом. З’явиться постійне сповіщення низького пріоритету, а заряд акумулятора витрачатиметься трохи швидше.</string>
+    <string name="settings_only_open">Вимкнено</string>
+    <string name="settings_background_on">StartupBot намагається підтримувати фонове підключення й показує постійне сповіщення. Поки є підключення, ви можете отримувати сповіщення про регулярні завдання в робочому просторі.</string>
+    <string name="settings_background_off">Сповіщення можуть надходити, поки застосунок відкрито, і ще деякий час після переходу до іншого застосунку. Увімкніть це налаштування, щоб підтримувати фонове підключення. З’явиться постійне сповіщення з низьким пріоритетом. Заряд акумулятора може витрачатися швидше.</string>
     <string name="settings_connected">Цей комп’ютер підключено. Він відповідає нормально.</string>
     <string name="settings_connecting">StartupBot автоматично пробує підключитися за збереженими даними.</string>
     <string name="settings_removed">Телефон видалено з комп’ютера. Створіть пару ще раз, щоб підключитися.</string>
     <string name="settings_unpaired">Цей телефон не об’єднано в пару з комп’ютером.</string>
-    <string name="settings_always_on">Завжди ввімкнено</string>
+    <string name="settings_always_on">Увімкнено</string>
     <string name="usage_plan_draft">Створити чернетку відповіді в межах ліміту тарифного плану</string>
 </resources>

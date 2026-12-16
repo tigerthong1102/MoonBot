@@ -250,12 +250,12 @@
     <string name="ui_sending">Wysyłanie…</string>
     <string name="ui_settings">Ustawienia</string>
     <string name="ui_settingspolicy_edit_address_message">Na komputerze wybierz „Połącz telefon” w menu konta. Jeśli obok kodu QR widzisz adres, wpisz go tutaj. Urządzenia pozostaną sparowane.</string>
-    <string name="ui_settingspolicy_not_here">Kluczami API, parowaniem i lokalną maszyną wirtualną zarządzasz na komputerze. System nie pozwala zmieniać tych ustawień z tego telefonu.</string>
-    <string name="ui_settingspolicy_notifications_footer">Gdy aplikacja StartupBot ma połączenie, możesz otrzymywać powiadomienia o prośbach o zatwierdzenie i ukończonych zadaniach. Jeśli na krótko przejdziesz do innej aplikacji, po powrocie możesz otrzymać zaległe powiadomienia. Po zamknięciu aplikacji powiadomienia przestają przychodzić.</string>
+    <string name="ui_settingspolicy_not_here">Kluczami API modeli AI, uprawnieniami do parowania i lokalną maszyną wirtualną zarządzaj na komputerze.</string>
+    <string name="ui_settingspolicy_notifications_footer">Gdy aplikacja StartupBot ma połączenie, możesz otrzymywać powiadomienia o prośbach o zatwierdzenie i ukończonych zadaniach. Jeśli na krótko przejdziesz do innej aplikacji, po powrocie możesz otrzymać zaległe powiadomienia. Aby otrzymywać je też podczas korzystania z innych aplikacji, włącz „Połączenie w tle”.</string>
     <string name="ui_settingspolicy_unpair_confirm_message">Do ponownego połączenia potrzebny będzie nowy kod parowania.</string>
     <string name="ui_settingspolicy_unpair_confirm_title">Usunąć parowanie tego telefonu?</string>
     <string name="ui_settingspolicy_unpair_footer">Parowanie zostanie usunięte tylko z tego telefonu. Aby cofnąć dostęp telefonu do komputera, otwórz na komputerze StartupBot, przejdź do sekcji Ustawienia → Urządzenia i usuń ten telefon.</string>
-    <string name="ui_settingspolicy_workspace_footer">Tutaj możesz zarządzać harmonogramami rutyn. Na komputerze zarządzasz kluczami dostawców, sekretami webhooków, parowaniem, lokalną maszyną wirtualną i zasadami wykonywania zadań przez agenta. Tam też możesz cofnąć dostęp.</string>
+    <string name="ui_settingspolicy_workspace_footer">Tutaj możesz ustawić harmonogramy rutyn i zmienić ustawienia głosu. Na komputerze możesz cofać dostęp urządzeniom i zarządzać kluczami API modeli AI, sekretami webhooków, uprawnieniami do parowania, lokalną maszyną wirtualną i zasadami działania agentów.</string>
     <string name="ui_share">Udostępnij</string>
     <string name="ui_show">Pokaż</string>
     <string name="ui_show_full_address">Wyświetl pełny adres</string>
@@ -371,8 +371,8 @@
     <string name="ui_command_computer">Otwórz podgląd ekranu na żywo i sterowanie pulpitem</string>
     <string name="ui_command_threads">Przeglądaj wątki i zarządzaj nimi</string>
     <string name="ui_command_diff">Sprawdź ostatnie zmiany i poprawki w Git</string>
-    <string name="ui_command_retry">Ponów ostatni krok z nowym kontekstem</string>
-    <string name="ui_command_steer">Zmień kierunek pracy w trakcie wykonywania zadania</string>
+    <string name="ui_command_retry">Poproś bota o powtórzenie ostatniego kroku</string>
+    <string name="ui_command_steer">Poproś bota o pauzę i wyjaśnienie planu</string>
     <string name="ui_file_badge">PLIK</string>
     <string name="ui_always_allow_tool">Zawsze zezwalaj na używanie tego narzędzia</string>
     <string name="ui_screenshot_unavailable">Zrzut ekranu niedostępny</string>
@@ -551,7 +551,7 @@
     <string name="mobile_import_text">Importuj tekst</string>
     <string name="mobile_import_text_description">Dodaj do szkicu tekst z pliku .txt, .md lub .csv</string>
     <string name="mobile_import_text_format">Wybierz plik .txt, .md lub .csv z tekstem poprawnie zakodowanym w UTF-8.</string>
-    <string name="mobile_import_text_limit">Łączny rozmiar pliku i szkicu nie może przekraczać 8 KB.</string>
+    <string name="mobile_import_text_limit">Rozmiar szkicu wraz z zaimportowanym tekstem nie może przekraczać 8 KiB.</string>
     <string name="mobile_import_text_failed">Nie udało się odczytać tego pliku.</string>
     <string name="pdf_preview">Podgląd PDF</string>
     <string name="pdf_description">Przed dodaniem tekstu do szkicu porównaj go ze stroną, na której jest osadzony.</string>
@@ -577,9 +577,9 @@
     <string name="notification_channel_routine">Błędy rutyn</string>
     <string name="notification_channel_routine_desc">Gdy wykonanie zaplanowanej rutyny się nie powiedzie</string>
     <string name="notification_channel_always_on">Połączenie w tle</string>
-    <string name="notification_channel_always_on_desc">Wyświetlane, gdy aplikacja StartupBot utrzymuje połączenie w tle</string>
-    <string name="always_on_notification_title">StartupBot utrzymuje połączenie</string>
-    <string name="always_on_notification_text">Powiadomienia będą docierać nawet po zamknięciu aplikacji</string>
+    <string name="notification_channel_always_on_desc">Wyświetla się, gdy połączenie w tle jest włączone</string>
+    <string name="always_on_notification_title">StartupBot działa w tle</string>
+    <string name="always_on_notification_text">Połączenie w tle jest włączone.</string>
     <string name="ui_room_council">Rada AI</string>
     <string name="ui_room_council_critique">Dodaj rundę krytycznej oceny</string>
     <string name="ai_twin_title">AI Twin</string>
@@ -600,13 +600,13 @@
     <string name="ai_twin_private_draft">Prywatny szkic</string>
     <string name="ai_twin_paused">Działanie AI Twin jest wstrzymane.</string>
     <string name="ui_language">Język</string>
-    <string name="settings_only_open">Tylko gdy aplikacja jest otwarta</string>
-    <string name="settings_background_on">Gdy ta opcja jest włączona, StartupBot wyświetla stałe powiadomienie, aby zaplanowane przypomnienia i wyniki rutyn docierały nawet po całkowitym zamknięciu aplikacji.</string>
-    <string name="settings_background_off">Powiadomienia przychodzą tylko wtedy, gdy aplikacja jest otwarta lub niedawno przeszła do tła. Włącz tę opcję, jeśli chcesz otrzymywać powiadomienia o zaplanowanych rutynach także później. Pojawi się stałe powiadomienie o niskim priorytecie, a zużycie baterii nieznacznie wzrośnie.</string>
+    <string name="settings_only_open">Wyłączone</string>
+    <string name="settings_background_on">StartupBot próbuje utrzymać połączenie w tle i wyświetla stałe powiadomienie. Gdy połączenie jest aktywne, możesz otrzymywać powiadomienia o rutynach w obszarze roboczym.</string>
+    <string name="settings_background_off">Powiadomienia mogą przychodzić, gdy aplikacja jest otwarta i krótko po przejściu do innej aplikacji. Włącz tę opcję, aby utrzymać połączenie w tle. Pojawi się stałe powiadomienie o niskim priorytecie. Zużycie baterii może wzrosnąć.</string>
     <string name="settings_connected">Ten komputer jest połączony i odpowiada prawidłowo.</string>
     <string name="settings_connecting">StartupBot automatycznie próbuje użyć zapisanego połączenia.</string>
     <string name="settings_removed">Ten telefon usunięto z komputera. Sparuj ponownie, aby się połączyć.</string>
     <string name="settings_unpaired">Ten telefon nie jest sparowany z komputerem.</string>
-    <string name="settings_always_on">Zawsze włączone</string>
+    <string name="settings_always_on">Włączone</string>
     <string name="usage_plan_draft">Przygotuj szkic odpowiedzi w ramach limitu planu</string>
 </resources>

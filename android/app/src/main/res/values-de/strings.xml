@@ -250,12 +250,12 @@
     <string name="ui_sending">Wird gesendet…</string>
     <string name="ui_settings">Einstellungen</string>
     <string name="ui_settingspolicy_edit_address_message">Wähle am Computer im Kontomenü „Telefon verbinden“. Gib die Adresse neben dem QR-Code ein, falls eine angezeigt wird. Die Kopplung bleibt erhalten.</string>
-    <string name="ui_settingspolicy_not_here">API-Schlüssel, Kopplung und die lokale VM werden auf dem Computer verwaltet. Änderungen daran sind auf diesem Smartphone bewusst gesperrt.</string>
-    <string name="ui_settingspolicy_notifications_footer">Solange StartupBot verbunden ist, kannst du Benachrichtigungen zu Genehmigungsanfragen und erledigten Aufgaben erhalten. Wechselst du kurz die App, können verpasste Benachrichtigungen bei deiner Rückkehr eintreffen. Sobald die App geschlossen wird, erhältst du keine Benachrichtigungen mehr.</string>
+    <string name="ui_settingspolicy_not_here">Verwalte die API-Schlüssel für KI-Modelle, die Kopplungsberechtigungen und die lokale VM auf deinem Computer.</string>
+    <string name="ui_settingspolicy_notifications_footer">Solange StartupBot verbunden ist, kannst du Benachrichtigungen zu Genehmigungsanfragen und erledigten Aufgaben erhalten. Wenn du kurz die App wechselst, können verpasste Benachrichtigungen bei deiner Rückkehr eintreffen. Aktiviere „Hintergrundverbindung“, um auch in anderen Apps Benachrichtigungen zu erhalten.</string>
     <string name="ui_settingspolicy_unpair_confirm_message">Zum erneuten Verbinden brauchst du einen neuen Kopplungscode.</string>
     <string name="ui_settingspolicy_unpair_confirm_title">Kopplung mit diesem Smartphone aufheben?</string>
     <string name="ui_settingspolicy_unpair_footer">Die Kopplung wird nur auf diesem Smartphone aufgehoben. Um den Zugriff zu widerrufen, entferne dieses Smartphone auf deinem Computer in StartupBot unter „Einstellungen“ → „Geräte“.</string>
-    <string name="ui_settingspolicy_workspace_footer">Hier kannst du Zeitpläne für Routinen verwalten. Anbieterschlüssel, Webhook-Geheimnisse, die Kopplung, den Widerruf von Zugriffsrechten, die lokale VM und die Ausführungsrichtlinien für Agenten verwaltest du auf deinem Computer.</string>
+    <string name="ui_settingspolicy_workspace_footer">Hier kannst du Zeitpläne für Routinen und die Sprachausgabe verwalten. Auf deinem Computer kannst du Gerätezugriffe widerrufen und API-Schlüssel für KI-Modelle, Webhook-Secrets, Kopplungsberechtigungen, die lokale VM und Ausführungsrichtlinien für Agenten verwalten.</string>
     <string name="ui_share">Teilen</string>
     <string name="ui_show">Anzeigen</string>
     <string name="ui_show_full_address">Vollständige Adresse anzeigen</string>
@@ -371,8 +371,8 @@
     <string name="ui_command_computer">Live-Ansicht und Desktopsteuerung öffnen</string>
     <string name="ui_command_threads">Threads ansehen und verwalten</string>
     <string name="ui_command_diff">Neueste Git-Änderungen und Patches prüfen</string>
-    <string name="ui_command_retry">Letzten Durchgang mit neuem Kontext wiederholen</string>
-    <string name="ui_command_steer">Laufende Ausführung steuern und neu ausrichten</string>
+    <string name="ui_command_retry">Den Bot bitten, den letzten Schritt zu wiederholen</string>
+    <string name="ui_command_steer">Bot bitten, zu pausieren und den Plan zu erklären</string>
     <string name="ui_file_badge">Datei</string>
     <string name="ui_always_allow_tool">Dieses Tool immer zulassen</string>
     <string name="ui_screenshot_unavailable">Screenshot nicht verfügbar</string>
@@ -551,7 +551,7 @@
     <string name="mobile_import_text">Text importieren</string>
     <string name="mobile_import_text_description">Text aus einer Datei (.txt, .md oder .csv) zum Entwurf hinzufügen</string>
     <string name="mobile_import_text_format">Wähle eine Datei mit gültigem UTF-8-Text (.txt, .md oder .csv).</string>
-    <string name="mobile_import_text_limit">Datei und Entwurf dürfen zusammen höchstens 8 KB groß sein.</string>
+    <string name="mobile_import_text_limit">Der Entwurf darf mit dem importierten Text höchstens 8 KiB groß sein.</string>
     <string name="mobile_import_text_failed">Die Datei konnte nicht gelesen werden.</string>
     <string name="pdf_preview">PDF-Vorschau</string>
     <string name="pdf_description">Vergleiche die Seite mit dem eingebetteten Text, bevor du ihn zum Entwurf hinzufügst.</string>
@@ -577,9 +577,9 @@
     <string name="notification_channel_routine">Fehler bei Routinen</string>
     <string name="notification_channel_routine_desc">Wenn eine geplante Routine fehlschlägt</string>
     <string name="notification_channel_always_on">Hintergrundverbindung</string>
-    <string name="notification_channel_always_on_desc">Wird angezeigt, solange StartupBot im Hintergrund verbunden bleibt</string>
-    <string name="always_on_notification_title">StartupBot bleibt verbunden</string>
-    <string name="always_on_notification_text">Du erhältst auch bei geschlossener App Benachrichtigungen</string>
+    <string name="notification_channel_always_on_desc">Wird angezeigt, wenn die Hintergrundverbindung aktiviert ist</string>
+    <string name="always_on_notification_title">StartupBot läuft im Hintergrund</string>
+    <string name="always_on_notification_text">Die Hintergrundverbindung ist aktiviert.</string>
     <string name="ui_room_council">KI-Rat</string>
     <string name="ui_room_council_critique">Kritikrunde einbeziehen</string>
     <string name="ai_twin_title">AI Twin</string>
@@ -600,13 +600,13 @@
     <string name="ai_twin_private_draft">Privater Entwurf</string>
     <string name="ai_twin_paused">AI Twin ist pausiert.</string>
     <string name="ui_language">Sprache</string>
-    <string name="settings_only_open">Nur bei geöffneter App</string>
-    <string name="settings_background_on">Solange diese Option aktiviert ist, zeigt StartupBot dauerhaft eine Benachrichtigung an. So erreichen dich geplante Erinnerungen und Ergebnisse von Routinen auch bei vollständig geschlossener App.</string>
-    <string name="settings_background_off">Benachrichtigungen kommen nur, wenn die App geöffnet ist oder gerade in den Hintergrund gewechselt hat. Aktiviere diese Option für spätere Routinemeldungen. Dadurch erscheint dauerhaft eine Benachrichtigung mit niedriger Priorität und der Akkuverbrauch steigt leicht.</string>
+    <string name="settings_only_open">Aus</string>
+    <string name="settings_background_on">StartupBot versucht, die Verbindung im Hintergrund zu halten, und zeigt eine dauerhafte Benachrichtigung an. Bei bestehender Verbindung kannst du Benachrichtigungen zu Routinen in deinem Arbeitsbereich erhalten.</string>
+    <string name="settings_background_off">Du kannst Benachrichtigungen erhalten, solange die App geöffnet ist und noch kurz nach einem App-Wechsel. Aktiviere diese Option, um die Verbindung im Hintergrund zu halten. Dabei erscheint eine dauerhafte Benachrichtigung mit niedriger Priorität. Der Akkuverbrauch kann steigen.</string>
     <string name="settings_connected">Dieser Computer ist verbunden und reagiert normal.</string>
     <string name="settings_connecting">StartupBot versucht automatisch, die gespeicherte Verbindung herzustellen.</string>
     <string name="settings_removed">Dieses Smartphone wurde vom Computer entfernt. Kopple es erneut, um die Verbindung wiederherzustellen.</string>
     <string name="settings_unpaired">Dieses Smartphone ist mit keinem Computer gekoppelt.</string>
-    <string name="settings_always_on">Immer an</string>
+    <string name="settings_always_on">Ein</string>
     <string name="usage_plan_draft">Antwort mit dem Tarifkontingent entwerfen</string>
 </resources>

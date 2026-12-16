@@ -171,13 +171,13 @@ private struct RoutineRow: View {
                 ((bot.map { Text(verbatim: $0.name) } ?? Text("Deleted agent"))
                     + Text(verbatim: " · \(routine.schedule.summary(locale: locale)) · ")
                     + Text(LocalizedStringKey(routine.runLocation.label)))
-                    .font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             Spacer()
             if !routine.enabled {
                 Image(systemName: canToggle ? "pause.circle.fill" : "checkmark.circle.fill")
                     .foregroundStyle(canToggle ? .orange : .secondary)
-                    .accessibilityLabel(canToggle ? "Paused" : "Completed")
+                    .accessibilityLabel(canToggle ? Text("Paused") : Text("Completed", tableName: "RoutineRun"))
             }
         }
     }
@@ -209,11 +209,11 @@ private struct RoutineRunRow: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(run.routineName)
                     ((bot.map { Text(verbatim: $0.name) } ?? Text("Deleted agent"))
-                        + Text(verbatim: " · \(Date(timeIntervalSince1970: run.scheduledFor / 1_000).formatted(date: .abbreviated, time: .shortened))"))
+                        + Text(verbatim: " · \(RoutineFormatting.date(run.scheduledFor, locale: AppLanguage.currentLocale))"))
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
-                Text(run.status == "waiting" ? "Needs you" : run.status.capitalized)
+                Text(verbatim: RoutineFormatting.status(run.status))
                     .font(.caption).foregroundStyle(run.status.tint)
             }
         }
@@ -331,33 +331,26 @@ private struct RoutineEditorView: View {
                         DatePicker("Time", selection: $dailyTime, displayedComponents: .hourAndMinute)
                         RoutineDayPicker(locale: locale, selected: $weekdays)
                     } else if kind == .interval {
-                        HStack(spacing: 5) {
-                            Text(intervalPreset == 0 ? "Runs on" : "Runs every")
-                            Menu {
-                                ForEach(Self.intervalPresets, id: \.self) { minutes in
-                                    Button("\(minutes) minutes") {
-                                        intervalPreset = minutes
-                                    }
-                                }
-                                Divider()
-                                Button("Custom interval…") {
-                                    intervalPreset = 0
-                                }
-                            } label: {
-                                HStack(spacing: 3) {
-                                    Text(intervalPreset == 0 ? "a custom interval" : "\(intervalPreset)")
-                                        .fontWeight(.semibold)
-                                    Image(systemName: "chevron.up.chevron.down")
-                                        .font(.caption2)
+                        Menu {
+                            ForEach(Self.intervalPresets, id: \.self) { minutes in
+                                Button(RoutineFormatting.duration(minutes, locale: locale)) {
+                                    intervalPreset = minutes
                                 }
                             }
-                            .accessibilityLabel("How often this routine runs")
-                            .accessibilityValue(intervalFrequencyAccessibilityValue)
-                            if intervalPreset != 0 {
-                                Text("minutes")
+                            Divider()
+                            Button("Custom interval…") { intervalPreset = 0 }
+                        } label: {
+                            HStack {
+                                Text(verbatim: intervalFrequencyAccessibilityValue)
+                                    .fontWeight(.semibold)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                Spacer()
+                                Image(systemName: "chevron.up.chevron.down").font(.caption2)
                             }
-                            Spacer(minLength: 0)
+                            .frame(minHeight: 44)
                         }
+                        .accessibilityLabel("How often this routine runs")
+                        .accessibilityValue(intervalFrequencyAccessibilityValue)
                         if intervalPreset == 0 {
                             HStack {
                                 Text("Set the interval to")
@@ -399,11 +392,11 @@ private struct RoutineEditorView: View {
                         Picker("Stop if still running after", selection: $timeoutMinutes) {
                             Text("No limit").tag(nil as Int?)
                             ForEach(Self.timeoutOptions, id: \.self) { minutes in
-                                Text(Self.durationLabel(minutes)).tag(Optional(minutes))
+                                Text(RoutineFormatting.duration(minutes, locale: locale)).tag(Optional(minutes))
                             }
                         }
                     } label: {
-                        timeoutMinutes.map { Text("Advanced · \(Self.durationLabel($0)) run limit") } ?? Text("Advanced · no run limit")
+                        timeoutMinutes.map { Text("Advanced · \(RoutineFormatting.duration($0, locale: locale)) run limit") } ?? Text("Advanced · no run limit")
                     }
                 } footer: {
                     if advancedExpanded {
@@ -454,7 +447,9 @@ private struct RoutineEditorView: View {
     }
 
     private var intervalFrequencyAccessibilityValue: String {
-        intervalPreset == 0 ? "Custom interval" : "Every \(intervalPreset) minutes"
+        if intervalPreset == 0 { return AppLanguage.message("Custom interval…") }
+        let duration = RoutineFormatting.duration(intervalPreset, locale: locale)
+        return AppLanguage.message("Every \(duration)")
     }
 
     private func save() async {
@@ -504,12 +499,6 @@ private struct RoutineEditorView: View {
 
     private static let intervalPresets = [5, 10, 15, 30, 60]
     private static let timeoutOptions = stride(from: 5, through: 240, by: 5).map { $0 }
-
-    private static func durationLabel(_ minutes: Int) -> String {
-        if minutes < 60 { return "\(minutes) min" }
-        if minutes % 60 == 0 { return "\(minutes / 60) hr" }
-        return "\(minutes / 60) hr \(minutes % 60) min"
-    }
 }
 
 private extension RoutineRunLocation {
@@ -518,38 +507,6 @@ private extension RoutineRunLocation {
         case .maus: "This computer"
         case .cloud: "Cloud VM"
         }
-    }
-}
-
-private extension RoutineSchedule {
-    func summary(locale: Locale) -> String {
-        switch type {
-        case .once:
-            guard let at else { return "One time · date unavailable" }
-            return Date(timeIntervalSince1970: at / 1_000).formatted(date: .abbreviated, time: .shortened)
-        case .unknown:
-            return "Newer schedule"
-        case .interval:
-            guard let everyMinutes else { return "Interval unavailable" }
-            let cadence = "Every \(everyMinutes) min"
-            guard let anchorAt else { return cadence }
-            let start = Date(timeIntervalSince1970: Double(anchorAt) / 1_000)
-                .formatted(date: .abbreviated, time: .shortened)
-            return "\(cadence) · starting \(start)"
-        case .daily:
-            break
-        }
-        let dayText: String
-        let values = weekdays ?? []
-        if values.count == 7 { dayText = "Every day" }
-        else if values == [1, 2, 3, 4, 5] { dayText = "Weekdays" }
-        else {
-            var calendar = Calendar(identifier: .gregorian)
-            calendar.locale = locale
-            dayText = values.compactMap { (0..<7).contains($0) ? calendar.shortStandaloneWeekdaySymbols[$0] : nil }
-                .joined(separator: ", ")
-        }
-        return "\(dayText) at \(time ?? "—")"
     }
 }
 

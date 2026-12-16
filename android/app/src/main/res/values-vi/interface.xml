@@ -252,12 +252,12 @@
     <string name="ui_sending">Đang gửi…</string>
     <string name="ui_settings">Cài đặt</string>
     <string name="ui_settingspolicy_edit_address_message">Trên máy tính, chọn “Kết nối điện thoại” trong menu tài khoản. Nếu có địa chỉ bên cạnh mã QR, hãy nhập vào đây. Bạn không cần ghép nối lại.</string>
-    <string name="ui_settingspolicy_not_here">Hãy quản lý khóa API, ghép nối và máy ảo cục bộ trên máy tính. Điện thoại này không được phép thay đổi các thiết lập đó.</string>
-    <string name="ui_settingspolicy_notifications_footer">Khi StartupBot đang kết nối, bạn có thể nhận thông báo về các yêu cầu phê duyệt và tác vụ đã hoàn thành. Nếu bạn chuyển sang ứng dụng khác trong chốc lát, bạn có thể nhận các thông báo đã bỏ lỡ khi quay lại. Thông báo sẽ dừng khi ứng dụng đóng.</string>
+    <string name="ui_settingspolicy_not_here">Dùng máy tính để quản lý khóa API của mô hình AI, quyền ghép nối và máy ảo cục bộ.</string>
+    <string name="ui_settingspolicy_notifications_footer">Khi có kết nối, StartupBot có thể thông báo về yêu cầu phê duyệt và tác vụ đã hoàn tất. Nếu chuyển sang ứng dụng khác trong chốc lát, bạn có thể nhận thông báo đã bỏ lỡ khi quay lại. Bật “Kết nối nền” để nhận thông báo khi dùng ứng dụng khác.</string>
     <string name="ui_settingspolicy_unpair_confirm_message">Bạn sẽ cần mã ghép nối mới để kết nối lại.</string>
     <string name="ui_settingspolicy_unpair_confirm_title">Hủy ghép nối điện thoại này?</string>
     <string name="ui_settingspolicy_unpair_footer">Thao tác này chỉ hủy ghép nối trên điện thoại này. Để thu hồi quyền truy cập của điện thoại, hãy mở StartupBot trên máy tính, vào Cài đặt → Thiết bị rồi gỡ điện thoại này.</string>
-    <string name="ui_settingspolicy_workspace_footer">Bạn có thể quản lý lịch tác vụ định kỳ tại đây. Khóa của nhà cung cấp, mã bí mật webhook, việc ghép nối, thu hồi quyền truy cập, máy ảo cục bộ và chính sách chạy bot được quản lý trên máy tính.</string>
+    <string name="ui_settingspolicy_workspace_footer">Bạn có thể quản lý lịch chạy tác vụ định kỳ và cài đặt giọng nói tại đây. Dùng máy tính để quản lý khóa API của mô hình AI, mã bí mật webhook, quyền ghép nối, máy ảo cục bộ và chính sách chạy tác nhân AI, hoặc để thu hồi quyền truy cập của thiết bị.</string>
     <string name="ui_share">Chia sẻ</string>
     <string name="ui_show">Hiển thị</string>
     <string name="ui_show_full_address">Hiện địa chỉ đầy đủ</string>
@@ -371,8 +371,8 @@
     <string name="ui_command_computer">Xem màn hình trực tiếp và điều khiển máy tính</string>
     <string name="ui_command_threads">Xem và quản lý các luồng trò chuyện</string>
     <string name="ui_command_diff">Xem các thay đổi và bản vá Git mới nhất</string>
-    <string name="ui_command_retry">Thử lại lượt vừa rồi với ngữ cảnh mới</string>
-    <string name="ui_command_steer">Điều chỉnh tác vụ đang chạy</string>
+    <string name="ui_command_retry">Yêu cầu bot thử lại lượt vừa rồi</string>
+    <string name="ui_command_steer">Yêu cầu bot tạm dừng và giải thích kế hoạch hiện tại</string>
     <string name="ui_file_badge">TỆP</string>
     <string name="ui_always_allow_tool">Luôn cho phép dùng công cụ này</string>
     <string name="ui_screenshot_unavailable">Không xem được ảnh chụp màn hình</string>

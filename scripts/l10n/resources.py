@@ -38,7 +38,7 @@ def registry():
 
 def ios_units():
     tables = {}
-    for group in ("App", "AppShared", "ShareExtension"):
+    for group in ("App", "AppShared", "ShareExtension", "Shared", "Widgets"):
         for path in sorted((IOS / group).glob("*.xcstrings")):
             for key, entry in read(path)["strings"].items():
                 if entry.get("shouldTranslate") is False:

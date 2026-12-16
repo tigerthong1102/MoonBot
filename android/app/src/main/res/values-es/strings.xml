@@ -250,12 +250,12 @@
     <string name="ui_sending">Enviando…</string>
     <string name="ui_settings">Ajustes</string>
     <string name="ui_settingspolicy_edit_address_message">En tu equipo, elige «Conectar tu teléfono» en el menú de tu cuenta. Si aparece una dirección junto al código QR, introdúcela aquí. Los dispositivos seguirán vinculados.</string>
-    <string name="ui_settingspolicy_not_here">Las claves de API, la vinculación y la máquina virtual local se gestionan en el equipo. Por diseño, no puedes cambiar estos ajustes desde este teléfono.</string>
-    <string name="ui_settingspolicy_notifications_footer">Mientras StartupBot esté conectado, puedes recibir avisos de solicitudes de aprobación y tareas terminadas. Si cambias de app por unos instantes, es posible que recibas los avisos pendientes al volver. Los avisos se interrumpen al cerrar la app.</string>
+    <string name="ui_settingspolicy_not_here">Gestiona las claves de API de los modelos de IA, los permisos de vinculación y la máquina virtual local en tu equipo.</string>
+    <string name="ui_settingspolicy_notifications_footer">Mientras StartupBot esté conectado, puedes recibir avisos de solicitudes de aprobación y tareas terminadas. Si cambias de app por unos instantes, podrías recibir los avisos pendientes al volver. Activa «Conexión en segundo plano» para recibir avisos mientras usas otras apps.</string>
     <string name="ui_settingspolicy_unpair_confirm_message">Necesitarás un nuevo código de vinculación para volver a conectarte.</string>
     <string name="ui_settingspolicy_unpair_confirm_title">¿Desvincular este teléfono?</string>
     <string name="ui_settingspolicy_unpair_footer">Solo se eliminará la vinculación de este teléfono. Para revocar el acceso, abre StartupBot en tu equipo, ve a Ajustes → Dispositivos y quita este teléfono.</string>
-    <string name="ui_settingspolicy_workspace_footer">Aquí puedes gestionar la programación de las rutinas. Las claves de los proveedores, los secretos de los webhooks, la vinculación, la revocación del acceso, la máquina virtual local y las políticas de ejecución de los agentes se gestionan en tu equipo.</string>
+    <string name="ui_settingspolicy_workspace_footer">Aquí puedes gestionar los horarios de las rutinas y los ajustes de voz. En tu equipo puedes revocar el acceso de los dispositivos y gestionar las claves de API de los modelos de IA, los secretos de los webhooks, los permisos de vinculación, la máquina virtual local y las políticas de ejecución de los agentes.</string>
     <string name="ui_share">Compartir</string>
     <string name="ui_show">Mostrar</string>
     <string name="ui_show_full_address">Mostrar la dirección completa</string>
@@ -371,8 +371,8 @@
     <string name="ui_command_computer">Ver la pantalla en directo y abrir los controles del escritorio</string>
     <string name="ui_command_threads">Ver y gestionar los hilos</string>
     <string name="ui_command_diff">Revisar los últimos cambios y parches de Git</string>
-    <string name="ui_command_retry">Reintentar el último turno con un contexto nuevo</string>
-    <string name="ui_command_steer">Guiar y redirigir la ejecución en curso</string>
+    <string name="ui_command_retry">Pedir al bot que reintente el último turno</string>
+    <string name="ui_command_steer">Pedir al bot que haga una pausa y explique su plan</string>
     <string name="ui_file_badge">Archivo</string>
     <string name="ui_always_allow_tool">Permitir siempre esta herramienta</string>
     <string name="ui_screenshot_unavailable">Captura de pantalla no disponible</string>
@@ -551,7 +551,7 @@
     <string name="mobile_import_text">Importar texto</string>
     <string name="mobile_import_text_description">Añadir texto de un archivo .txt, .md o .csv al borrador</string>
     <string name="mobile_import_text_format">Elige un archivo .txt, .md o .csv con texto UTF-8 válido.</string>
-    <string name="mobile_import_text_limit">El archivo y el borrador no pueden superar los 8 KB en total.</string>
+    <string name="mobile_import_text_limit">El borrador, incluido el texto importado, no puede superar los 8 KiB.</string>
     <string name="mobile_import_text_failed">No se pudo leer este archivo.</string>
     <string name="pdf_preview">Vista previa del PDF</string>
     <string name="pdf_description">Compara la página con el texto incrustado antes de añadirlo al borrador.</string>
@@ -577,9 +577,9 @@
     <string name="notification_channel_routine">Fallos en las rutinas</string>
     <string name="notification_channel_routine_desc">Cuando falla una rutina programada</string>
     <string name="notification_channel_always_on">Conexión en segundo plano</string>
-    <string name="notification_channel_always_on_desc">Se muestra mientras StartupBot sigue conectado en segundo plano</string>
-    <string name="always_on_notification_title">StartupBot sigue conectado</string>
-    <string name="always_on_notification_text">Recibirás notificaciones incluso con la app cerrada</string>
+    <string name="notification_channel_always_on_desc">Se muestra mientras la conexión en segundo plano esté activada</string>
+    <string name="always_on_notification_title">StartupBot se ejecuta en segundo plano</string>
+    <string name="always_on_notification_text">La conexión en segundo plano está activada.</string>
     <string name="ui_room_council">Consejo de IA</string>
     <string name="ui_room_council_critique">Incluir una ronda de evaluación</string>
     <string name="ai_twin_title">AI Twin</string>
@@ -600,13 +600,13 @@
     <string name="ai_twin_private_draft">Borrador privado</string>
     <string name="ai_twin_paused">AI Twin está en pausa.</string>
     <string name="ui_language">Idioma</string>
-    <string name="settings_only_open">Solo con la app abierta</string>
-    <string name="settings_background_on">Mientras esta opción esté activa, StartupBot mostrará una notificación permanente para que recibas recordatorios programados y resultados de rutinas incluso con la app cerrada por completo.</string>
-    <string name="settings_background_off">Las notificaciones solo llegan con la app abierta o recién pasada a segundo plano. Activa esta opción para recibir avisos posteriores de las rutinas. Se mostrará una notificación permanente de baja prioridad y aumentará un poco el consumo de batería.</string>
+    <string name="settings_only_open">Desactivada</string>
+    <string name="settings_background_on">StartupBot intenta mantener la conexión en segundo plano y muestra una notificación permanente. Mientras haya conexión, puedes recibir avisos sobre las rutinas de tu espacio de trabajo.</string>
+    <string name="settings_background_off">Puedes recibir avisos con la app abierta y durante unos instantes tras cambiar de app. Activa esta opción para mantener la conexión en segundo plano. Aparecerá una notificación permanente de baja prioridad y podría aumentar el consumo de batería.</string>
     <string name="settings_connected">Este equipo está conectado y responde con normalidad.</string>
     <string name="settings_connecting">StartupBot intenta conectarse automáticamente con la conexión guardada.</string>
     <string name="settings_removed">Se quitó este teléfono del equipo. Vuelve a vincularlo para conectarte.</string>
     <string name="settings_unpaired">Este teléfono no está vinculado a ningún equipo.</string>
-    <string name="settings_always_on">Siempre activado</string>
+    <string name="settings_always_on">Activada</string>
     <string name="usage_plan_draft">Redactar una respuesta con la cuota de IA del plan</string>
 </resources>

@@ -250,12 +250,12 @@
     <string name="ui_sending">در حال ارسال…</string>
     <string name="ui_settings">تنظیمات</string>
     <string name="ui_settingspolicy_edit_address_message">در رایانه، از منوی حساب کاربری «اتصال گوشی» را انتخاب کنید. اگر کنار کد QR نشانی‌ای می‌بینید، آن را اینجا وارد کنید. جفت‌سازی حفظ می‌شود.</string>
-    <string name="ui_settingspolicy_not_here">کلیدهای ⁦API⁩، جفت‌سازی و ماشین مجازی محلی روی رایانه مدیریت می‌شوند. تغییر آن‌ها از این تلفن مجاز نیست.</string>
-    <string name="ui_settingspolicy_notifications_footer">وقتی StartupBot متصل است، می‌توانید برای درخواست‌های تأیید و کارهای انجام‌شده اعلان دریافت کنید. اگر مدتی کوتاه به برنامهٔ دیگری بروید، ممکن است هنگام بازگشت اعلان‌های ازدست‌رفته را دریافت کنید. با بسته شدن برنامه، دریافت اعلان‌ها متوقف می‌شود.</string>
+    <string name="ui_settingspolicy_not_here">کلیدهای ⁦API⁩ مدل‌های هوش مصنوعی، مجوزهای جفت‌سازی و ماشین مجازی محلی را در رایانه مدیریت کنید.</string>
+    <string name="ui_settingspolicy_notifications_footer">وقتی StartupBot متصل است، می‌توانید برای درخواست‌های تأیید و کارهای انجام‌شده اعلان دریافت کنید. اگر مدت کوتاهی به برنامهٔ دیگری بروید، ممکن است هنگام بازگشت اعلان‌های ازدست‌رفته را دریافت کنید. برای دریافت اعلان هنگام استفاده از برنامه‌های دیگر، «اتصال در پس‌زمینه» را روشن کنید.</string>
     <string name="ui_settingspolicy_unpair_confirm_message">برای اتصال دوباره به کد جفت‌سازی جدید نیاز دارید.</string>
     <string name="ui_settingspolicy_unpair_confirm_title">لغو جفت‌سازی این تلفن؟</string>
     <string name="ui_settingspolicy_unpair_footer">جفت‌سازی فقط از این گوشی حذف می‌شود. برای لغو دسترسی آن، در رایانه StartupBot را باز کنید، در «تنظیمات» به «دستگاه‌ها» بروید و این گوشی را حذف کنید.</string>
-    <string name="ui_settingspolicy_workspace_footer">اینجا می‌توانید زمان‌بندی روال‌ها را مدیریت کنید. کلیدهای ارائه‌دهندگان، کلیدهای محرمانهٔ وب‌هوک، جفت‌سازی، لغو دسترسی، ماشین مجازی محلی و سیاست‌های اجرای عامل‌ها روی رایانه مدیریت می‌شوند.</string>
+    <string name="ui_settingspolicy_workspace_footer">اینجا می‌توانید زمان‌بندی روال‌ها و تنظیمات صدا را تغییر دهید. برای لغو دسترسی دستگاه‌ها و مدیریت کلیدهای ⁦API⁩ مدل‌های هوش مصنوعی، کلیدهای محرمانهٔ وب‌هوک، مجوزهای جفت‌سازی، ماشین مجازی محلی و سیاست‌های اجرای عامل‌ها از رایانه استفاده کنید.</string>
     <string name="ui_share">اشتراک‌گذاری</string>
     <string name="ui_show">نمایش</string>
     <string name="ui_show_full_address">نمایش نشانی کامل</string>
@@ -371,8 +371,8 @@
     <string name="ui_command_computer">باز کردن نمای زندهٔ صفحه و ابزارهای کنترل دسکتاپ</string>
     <string name="ui_command_threads">مشاهده و مدیریت رشته‌های گفت‌وگو</string>
     <string name="ui_command_diff">بررسی تازه‌ترین تغییرات و وصله‌های Git</string>
-    <string name="ui_command_retry">تلاش دوباره برای آخرین نوبت با زمینه‌ای تازه</string>
-    <string name="ui_command_steer">تغییر مسیر کار در حال اجرا</string>
+    <string name="ui_command_retry">از ربات بخواهید آخرین نوبت را دوباره امتحان کند</string>
+    <string name="ui_command_steer">از ربات بخواهید کمی مکث کند و برنامه‌اش را توضیح دهد</string>
     <string name="ui_file_badge">فایل</string>
     <string name="ui_always_allow_tool">همیشه اجازهٔ استفاده از این ابزار را بدهید</string>
     <string name="ui_screenshot_unavailable">تصویر صفحه در دسترس نیست</string>
@@ -551,7 +551,7 @@
     <string name="mobile_import_text">وارد کردن متن</string>
     <string name="mobile_import_text_description">افزودن متن فایل ⁦.txt⁩، ⁦.md⁩ یا ⁦.csv⁩ به پیش‌نویس</string>
     <string name="mobile_import_text_format">فایلی با پسوند ⁦.txt⁩، ⁦.md⁩ یا ⁦.csv⁩ و متن معتبر با کدگذاری UTF-8 انتخاب کنید.</string>
-    <string name="mobile_import_text_limit">اندازهٔ کل فایل و پیش‌نویس نباید از ۸ کیلوبایت بیشتر باشد.</string>
+    <string name="mobile_import_text_limit">حجم پیش‌نویس با احتساب متن واردشده نباید از ⁦8 KiB⁩ بیشتر باشد.</string>
     <string name="mobile_import_text_failed">خواندن این فایل ممکن نشد.</string>
     <string name="pdf_preview">پیش‌نمایش PDF</string>
     <string name="pdf_description">پیش از افزودن متن تعبیه‌شده به پیش‌نویس، آن را با صفحهٔ اصلی PDF مقایسه کنید.</string>
@@ -577,9 +577,9 @@
     <string name="notification_channel_routine">خطاهای اجرای روال‌ها</string>
     <string name="notification_channel_routine_desc">وقتی اجرای روالی زمان‌بندی‌شده ناموفق است</string>
     <string name="notification_channel_always_on">اتصال در پس‌زمینه</string>
-    <string name="notification_channel_always_on_desc">وقتی StartupBot در پس‌زمینه متصل می‌ماند، نمایش داده می‌شود</string>
-    <string name="always_on_notification_title">StartupBot همچنان متصل است</string>
-    <string name="always_on_notification_text">حتی وقتی برنامه بسته است، اعلان‌ها را دریافت می‌کنید</string>
+    <string name="notification_channel_always_on_desc">وقتی اتصال در پس‌زمینه روشن است، نمایش داده می‌شود</string>
+    <string name="always_on_notification_title">StartupBot در پس‌زمینه اجرا می‌شود</string>
+    <string name="always_on_notification_text">اتصال در پس‌زمینه روشن است.</string>
     <string name="ui_room_council">شورای هوش مصنوعی</string>
     <string name="ui_room_council_critique">افزودن یک دور نقد و بررسی</string>
     <string name="ai_twin_title">AI Twin</string>
@@ -600,13 +600,13 @@
     <string name="ai_twin_private_draft">پیش‌نویس خصوصی</string>
     <string name="ai_twin_paused">AI Twin موقتاً متوقف است.</string>
     <string name="ui_language">زبان</string>
-    <string name="settings_only_open">فقط هنگام باز بودن برنامه</string>
-    <string name="settings_background_on">تا وقتی این گزینه روشن است، StartupBot اعلان ثابتی نمایش می‌دهد تا حتی وقتی برنامه کاملاً بسته است، یادآوری‌های زمان‌بندی‌شده و نتایج روال‌ها را دریافت کنید.</string>
-    <string name="settings_background_off">اعلان‌ها فقط وقتی برنامه باز است یا مدت کوتاهی پس از رفتن به پس‌زمینه می‌رسند. اگر برای دریافت اعلان‌های بعدی به روال‌های زمان‌بندی‌شده متکی هستید، این گزینه را روشن کنید. با این کار یک اعلان ثابت با اولویت پایین اضافه می‌شود و مصرف باتری کمی افزایش می‌یابد.</string>
+    <string name="settings_only_open">خاموش</string>
+    <string name="settings_background_on">StartupBot تلاش می‌کند اتصال را در پس‌زمینه حفظ کند و اعلانی ثابت نشان می‌دهد. هنگام اتصال می‌توانید برای روال‌های فضای کاری اعلان دریافت کنید.</string>
+    <string name="settings_background_off">وقتی برنامه باز است و مدت کوتاهی پس از رفتن به برنامه‌ای دیگر، ممکن است اعلان دریافت کنید. برای حفظ اتصال در پس‌زمینه این گزینه را روشن کنید. اعلانی ثابت با اولویت پایین نمایش داده می‌شود و ممکن است مصرف باتری افزایش یابد.</string>
     <string name="settings_connected">این رایانه متصل است و به‌درستی پاسخ می‌دهد.</string>
     <string name="settings_connecting">StartupBot به‌طور خودکار در حال تلاش برای اتصال با تنظیمات ذخیره‌شده است.</string>
     <string name="settings_removed">این تلفن از رایانه حذف شد. برای اتصال دوباره آن را جفت کنید.</string>
     <string name="settings_unpaired">این تلفن با هیچ رایانه‌ای جفت نشده است.</string>
-    <string name="settings_always_on">همیشه روشن</string>
+    <string name="settings_always_on">روشن</string>
     <string name="usage_plan_draft">تهیهٔ پیش‌نویس پاسخ با استفاده از سهمیهٔ طرح</string>
 </resources>

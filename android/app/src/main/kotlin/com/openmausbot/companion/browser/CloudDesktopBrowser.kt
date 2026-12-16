@@ -4,6 +4,7 @@ package com.openmausbot.companion.browser
 import android.content.Context
 import android.net.Uri
 import androidx.browser.customtabs.CustomTabsIntent
+import com.openmausbot.companion.R
 import java.net.URI
 
 // Provider session URLs must not be persisted or logged. External browser origin and credential isolation are required.
@@ -17,6 +18,6 @@ class CloudDesktopBrowser(private val context: Context) {
             .launchUrl(context, Uri.parse(url.toASCIIString()))
         null
     } catch (error: Exception) {
-        "This phone has no browser available to open the cloud desktop."
+        context.getString(R.string.ui_desktop_browser)
     }
 }

@@ -8,13 +8,28 @@ from unittest.mock import patch
 
 from swift_audit import extracted, TARGETS
 from progress import independent_mobile
+from pilot import check as check_account, source as account_source, STAGING
 from audit import MODEL, evidence, source_delta
-from resources import digest, findings, unique, sensitive, foreign_scripts
+from resources import read, digest, findings, unique, sensitive, foreign_scripts
 from review import validate as validate_coverage
 from work import assignment, batches, invoke, validate
 
 
 class OfflineTests(unittest.TestCase):
+    def test_account_instructions_match_visible_actions(self):
+        english = account_source()
+        for surface, key, error in (
+            ("desktop", "native.menu.accountChat", "wrong menu"),
+            ("mobile", "mobile_sign_in", "wrong action"),
+            ("mobile", "mobile_device_pending", "instructions differ"),
+        ):
+            with self.subTest(key=key):
+                sample = read(STAGING / "ar.json")
+                check_account(sample, english)
+                sample[surface][key] = "unrelated"
+                with self.assertRaisesRegex(ValueError, error):
+                    check_account(sample, english)
+
     def test_dictionary_integrity(self):
         with self.assertRaises(ValueError):
             unique([("x", 1), ("x", 2)])

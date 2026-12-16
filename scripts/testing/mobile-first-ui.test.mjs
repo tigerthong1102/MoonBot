@@ -60,7 +60,7 @@ it("keeps the polling secret out of browser links and requires device approval",
   await vi.waitFor(() => expect(el("browserOpen").href).toBe(issuer + "/account#code=" + code));
   expect(document.body.innerHTML).not.toContain(secret);
   el("login").requestSubmit();
-  await vi.waitFor(() => expect(el("status").textContent).toBe("Waiting for browser approval."));
+  await vi.waitFor(() => expect(el("status").textContent).toBe("Approve the device in your browser, then return here and select “Sign in” again."));
   expect(el("chat").hidden).toBe(true);
   pollStatus = 503;
   el("login").requestSubmit();

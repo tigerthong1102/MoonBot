@@ -516,7 +516,7 @@
     <string name="mobile_device_open">在瀏覽器中開啟</string>
     <string name="mobile_device_match">在瀏覽器中輸入此代碼，然後返回此處登入。</string>
     <string name="mobile_device_expired">此裝置代碼已失效。請重新開始登入。</string>
-    <string name="mobile_device_pending">正在等你在瀏覽器中確認…</string>
+    <string name="mobile_device_pending">請在瀏覽器中核准這部裝置，然後回到這裡再次選取「登入」。</string>
     <string name="mobile_account_security">帳號安全</string>
     <string name="mobile_standalone_chat">不用電腦也能聊天</string>
     <string name="mobile_browser_unavailable">請先安裝瀏覽器，才能開啟聊天。</string>

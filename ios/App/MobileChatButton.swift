@@ -170,7 +170,7 @@ private struct MobileEmailLogin: View {
                         if try await session.finishMobileDevice(connection, email: address, device: device, allowDrafts: form.allowDrafts) {
                             dismiss()
                         } else {
-                            error = AppLanguage.message(LocalizedStringResource("Waiting for browser approval.", table: "StartupBotMobile"))
+                            error = AppLanguage.message(LocalizedStringResource("Approve the device in your browser, then return here and select “Sign in” again.", table: "StartupBotMobile"))
                         }
                     } else if verifying {
                         try await session.signInToMobile(connection, email: address, code: form.code, allowDrafts: form.allowDrafts)

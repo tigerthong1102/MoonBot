@@ -516,7 +516,7 @@
     <string name="mobile_device_open">Відкрити в браузері</string>
     <string name="mobile_device_match">Введіть цей код у браузері й поверніться сюди, щоб увійти.</string>
     <string name="mobile_device_expired">Код пристрою вже недійсний. Почніть вхід заново.</string>
-    <string name="mobile_device_pending">Очікування підтвердження в браузері.</string>
+    <string name="mobile_device_pending">Підтвердьте пристрій у браузері, потім поверніться сюди й знову натисніть «Увійти».</string>
     <string name="mobile_account_security">Безпека облікового запису</string>
     <string name="mobile_standalone_chat">Чат без комп’ютера</string>
     <string name="mobile_browser_unavailable">Щоб відкрити чат, установіть браузер.</string>

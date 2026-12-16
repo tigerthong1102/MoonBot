@@ -11,7 +11,7 @@ if (output) mkdirSync(output, { recursive: true });
 const root = new URL("../../", import.meta.url);
 const read = (path: string) => readFileSync(new URL(path, root), "utf8");
 const styles = inboxSkinCSS(read("src/styles.css"));
-const fallback = JSON.parse(read("src/locales/en.json"));
+const accountKeys = Object.keys(JSON.parse(read("src/locales/en.json"))).filter(key => key.startsWith("native.accountChat."));
 const checks: { locale: string; width: number; stage: string; defects: string[] }[] = [];
 const chrome = await launchChrome(executable);
 
@@ -148,11 +148,12 @@ async function chat(page: Page, locale: string, direction: string, labels: Recor
 try {
   for (const row of registry) {
     const staged = "localization/staging/" + row.id + ".json";
-    if (!row.shipping && !existsSync(new URL(staged, root))) continue;
+    if (!row.shipping && !existsSync(new URL(staged, root))) throw Error(row.id + " missing account fixture");
     const strings = row.shipping ? JSON.parse(read("src/locales/" + row.id + ".json")) : JSON.parse(read(staged)).desktop;
-    const labels = Object.fromEntries(Object.entries({ ...fallback, ...strings })
-      .filter(([key]) => key.startsWith("native.accountChat."))
-      .map(([key, text]) => [key.slice("native.accountChat.".length), text]));
+    const labels = Object.fromEntries(accountKeys.map(key => {
+      if (typeof strings[key] !== "string" || !strings[key].trim()) throw Error(row.id + " missing " + key);
+      return [key.slice("native.accountChat.".length), strings[key]];
+    }));
     const info = { language: row.tag, host: "mobile.example.invalid", labels, styles, maxMessageBytes: 1024, skin: "daylight" };
     const page = await chrome.newPage({ storage: {} });
     try {

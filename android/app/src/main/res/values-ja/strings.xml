@@ -516,7 +516,7 @@
     <string name="mobile_device_open">ブラウザで開く</string>
     <string name="mobile_device_match">このコードをブラウザに入力し、ここに戻ってサインインしてください。</string>
     <string name="mobile_device_expired">このデバイスコードは無効です。サインインを最初からやり直してください。</string>
-    <string name="mobile_device_pending">ブラウザでの承認を待っています…</string>
+    <string name="mobile_device_pending">ブラウザでデバイスを承認してから、ここでもう一度「サインイン」を選択してください。</string>
     <string name="mobile_account_security">アカウントのセキュリティ</string>
     <string name="mobile_standalone_chat">パソコンなしでチャット</string>
     <string name="mobile_browser_unavailable">チャットを開くにはブラウザをインストールしてください。</string>

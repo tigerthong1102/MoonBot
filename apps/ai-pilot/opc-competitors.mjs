@@ -61,11 +61,16 @@ export function marketView(state,now) {
       // Local models return names separately. Show the original owner wording
       // only when it identifies one unambiguous line in this market.
       for (const raw of names.slice(0,3)) {
-        if (!valid(raw,80) || seen.has(key(raw)) || !key(text).includes(key(raw))) continue;
-        const matching=evidence.filter(row=>key(row).includes(key(raw)) && key(row).includes(key(area)));
+        if (!valid(raw,340)) continue;
+        const parts=raw.split(/[|｜]/u).map(x=>x.trim());
+        const name=parts[0].replace(/^[?？]\s*/u,"");
+        if (!valid(name,80) || seen.has(key(name)) || !key(text).includes(key(name))) continue;
+        const matching=evidence.filter(row=>key(row).includes(key(name)) && key(row).includes(key(area)));
         if (matching.length!==1 || !valid(matching[0],240)) continue;
-        seen.add(key(raw));
-        ideas.push({name:raw.trim(),reason:matching[0]});
+        if (parts.length!==1 && (parts.length!==3 || key(parts[1])!==key(area) ||
+            !valid(parts[2],240) || !key(matching[0]).includes(key(parts[2])))) continue;
+        seen.add(key(name));
+        ideas.push({name,reason:matching[0]});
         if (ideas.length===3) break;
       }
       if (ideas.length===3) break;

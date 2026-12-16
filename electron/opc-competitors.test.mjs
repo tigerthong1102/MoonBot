@@ -159,6 +159,12 @@ it("binds structured local choices to unique owner evidence even when the model 
     summary:{decision:"Vựa Mận giao lúc 6h. Chưa đủ căn cứ cho Vựa Đào và Vựa X."}};
   const state={profile:{name:"Shop"},marketArea:area,tasks:[],objective};
   expect(marketView(state,21).competitorIdeas).toEqual([{name:"Vựa Mận",reason:goal.split("\n")[0]}]);
+  objective.marketNames=["Vựa Mận | Bến Tre, VN | Giao sỉ toàn vùng Bến Tre, VN lúc 6h"];
+  expect(marketView(state,22).competitorIdeas).toEqual([{name:"Vựa Mận",reason:goal.split("\n")[0]}]);
+  for (const invalid of ["Vựa Mận | Huế, VN | giao sỉ", "Vựa Mận | Bến Tre, VN | bán lẻ", "Vựa Mận | Huế"]) {
+    objective.marketNames=[invalid];
+    expect(marketView(state,22)).toEqual({});
+  }
   objective.marketNames=[];
   expect(marketView(state,22)).toEqual({});
   objective.marketNames=["Vựa Mận"];

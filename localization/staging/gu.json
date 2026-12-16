@@ -1,0 +1,41 @@
+{
+  "source": "712537a76efe8bc82e00aff737779072190a0a7cc8dc107c55ea31afe0e31079",
+  "desktop": {
+    "brand.slogan": "તમારી AI ટીમ બનાવો",
+    "native.accountChat.deviceLogin": "નોંધણી કરો અથવા સાઇન ઇન કરો",
+    "native.accountChat.browserOpen": "બ્રાઉઝરમાં ખોલો",
+    "native.accountChat.deviceMatch": "તમારા બ્રાઉઝરમાં આ કોડ દાખલ કરો. પછી સાઇન ઇન કરવા માટે અહીં પાછા આવો.",
+    "native.accountChat.deviceExpired": "આ ડિવાઇસનો કોડ હવે માન્ય નથી. સાઇન ઇન કરવાની પ્રક્રિયા ફરી શરૂ કરો.",
+    "native.accountChat.devicePending": "બ્રાઉઝરમાં મંજૂરીની રાહ જોવાઈ રહી છે.",
+    "native.accountChat.legacyCode": "ઇમેઇલથી કોડ મોકલો (ફક્ત પાસવર્ડ વગરનાં એકાઉન્ટ માટે)",
+    "native.accountChat.accountSecurity": "એકાઉન્ટની સુરક્ષા",
+    "personalInbox.signIn": "સાઇન ઇન કરો",
+    "native.accountChat.saving": "મારા એકાઉન્ટમાં ચૅટ સાચવો (ફરજિયાત)",
+    "native.accountChat.codeLabel": "ઇમેઇલથી મળેલો કોડ",
+    "cloudBuy.signIn.codeLabel": "{email} પર મોકલેલો 8 અંકનો કોડ દાખલ કરો",
+    "cloudBuy.signIn.invalidEmail": "name@example.com જેવું ઇમેઇલ સરનામું દાખલ કરો.",
+    "onboarding.meet.sendCode": "કોડ મોકલો",
+    "native.accountChat.terms": "મારા સંદેશા અને આ ચૅટમાં તાજેતરમાં થયેલી વાતચીત AI સેવા પ્રદાતાને મોકલવા માટે અને AI વપરાશની ફી મારા એકાઉન્ટમાં ઉપલબ્ધ બૅલેન્સમાંથી ચૂકવવા માટે હું સંમત છું.",
+    "native.accountChat.change": "ઇમેઇલ બદલો",
+    "native.accountChat.sign": "સાઇન ઇન કરો",
+    "native.accountChat.emailLabel": "ઇમેઇલ"
+  },
+  "mobile": {
+    "mobile_email": "ઇમેઇલ",
+    "mobile_change_email": "ઇમેઇલ બદલો",
+    "mobile_invalid_email": "માન્ય ઇમેઇલ સરનામું દાખલ કરો.",
+    "mobile_send_code": "ઇમેઇલથી કોડ મોકલો",
+    "mobile_legacy_code": "ઇમેઇલથી મોકલેલો કોડ ફક્ત પાસવર્ડ વગરનાં એકાઉન્ટ માટે જ વાપરી શકાય છે.",
+    "mobile_code_help": "કોડ મળે તો અહીં દાખલ કરો. બીજો કોડ મગાવવા માટે પહેલાં “ઇમેઇલ બદલો” અને પછી “ઇમેઇલથી કોડ મોકલો” પસંદ કરો.",
+    "ui_onboardingcopy_welcome_subtitle": "તમારી AI ટીમ બનાવો",
+    "mobile_device_login": "નોંધણી કરો અથવા સાઇન ઇન કરો",
+    "mobile_device_open": "બ્રાઉઝરમાં ખોલો",
+    "mobile_device_match": "તમારા બ્રાઉઝરમાં આ કોડ દાખલ કરો. પછી સાઇન ઇન કરવા માટે અહીં પાછા આવો.",
+    "mobile_device_expired": "આ ડિવાઇસનો કોડ હવે માન્ય નથી. સાઇન ઇન કરવાની પ્રક્રિયા ફરી શરૂ કરો.",
+    "mobile_device_pending": "બ્રાઉઝરમાં મંજૂરીની રાહ જોવાઈ રહી છે.",
+    "mobile_account_security": "એકાઉન્ટની સુરક્ષા",
+    "mobile_sign_in": "સાઇન ઇન કરો",
+    "mobile_save_history": "મારા એકાઉન્ટમાં ચૅટ સાચવો (ફરજિયાત)",
+    "mobile_otp": "ઇમેઇલથી મળેલો કોડ"
+  }
+}

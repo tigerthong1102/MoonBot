@@ -1,0 +1,41 @@
+{
+  "source": "712537a76efe8bc82e00aff737779072190a0a7cc8dc107c55ea31afe0e31079",
+  "desktop": {
+    "brand.slogan": "तुमची AI टीम तयार करा",
+    "native.accountChat.deviceLogin": "नोंदणी करा किंवा साइन इन करा",
+    "native.accountChat.browserOpen": "ब्राउझरमध्ये उघडा",
+    "native.accountChat.deviceMatch": "तुमच्या ब्राउझरमध्ये हा कोड टाका. त्यानंतर साइन इन करण्यासाठी इथे परत या.",
+    "native.accountChat.deviceExpired": "या डिव्हाइसचा कोड आता वैध नाही. साइन इन करण्याची प्रक्रिया पुन्हा सुरू करा.",
+    "native.accountChat.devicePending": "ब्राउझरमध्ये मंजुरी मिळण्याची प्रतीक्षा आहे.",
+    "native.accountChat.legacyCode": "ईमेलने कोड पाठवा (फक्त पासवर्ड नसलेल्या खात्यांसाठी)",
+    "native.accountChat.accountSecurity": "खात्याची सुरक्षितता",
+    "personalInbox.signIn": "साइन इन करा",
+    "native.accountChat.saving": "माझ्या खात्यात चॅट जतन करा (आवश्यक)",
+    "native.accountChat.codeLabel": "ईमेलवर आलेला कोड",
+    "cloudBuy.signIn.codeLabel": "{email} वर पाठवलेला ८ अंकी कोड टाका",
+    "cloudBuy.signIn.invalidEmail": "name@example.com सारखा ईमेल पत्ता टाका.",
+    "onboarding.meet.sendCode": "कोड पाठवा",
+    "native.accountChat.terms": "माझे संदेश आणि या चॅटमधील अलीकडील संभाषण AI सेवा पुरवठादाराला पाठवण्यास आणि AI वापराचे शुल्क माझ्या खात्यातील शिलकीतून भरण्यास माझी संमती आहे.",
+    "native.accountChat.change": "ईमेल बदला",
+    "native.accountChat.sign": "साइन इन करा",
+    "native.accountChat.emailLabel": "ईमेल"
+  },
+  "mobile": {
+    "mobile_email": "ईमेल",
+    "mobile_change_email": "ईमेल बदला",
+    "mobile_invalid_email": "वैध ईमेल पत्ता टाका.",
+    "mobile_send_code": "ईमेलने कोड पाठवा",
+    "mobile_legacy_code": "ईमेलने पाठवलेला कोड फक्त पासवर्ड नसलेल्या खात्यांसाठी वापरता येतो.",
+    "mobile_code_help": "कोड मिळाल्यास तो इथे टाका. नवीन कोड मागवण्यासाठी आधी “ईमेल बदला” आणि नंतर “ईमेलने कोड पाठवा” निवडा.",
+    "ui_onboardingcopy_welcome_subtitle": "तुमची AI टीम तयार करा",
+    "mobile_device_login": "नोंदणी करा किंवा साइन इन करा",
+    "mobile_device_open": "ब्राउझरमध्ये उघडा",
+    "mobile_device_match": "तुमच्या ब्राउझरमध्ये हा कोड टाका. त्यानंतर साइन इन करण्यासाठी इथे परत या.",
+    "mobile_device_expired": "या डिव्हाइसचा कोड आता वैध नाही. साइन इन करण्याची प्रक्रिया पुन्हा सुरू करा.",
+    "mobile_device_pending": "ब्राउझरमध्ये मंजुरी मिळण्याची प्रतीक्षा आहे.",
+    "mobile_account_security": "खात्याची सुरक्षितता",
+    "mobile_sign_in": "साइन इन करा",
+    "mobile_save_history": "माझ्या खात्यात चॅट जतन करा (आवश्यक)",
+    "mobile_otp": "ईमेलवर आलेला कोड"
+  }
+}

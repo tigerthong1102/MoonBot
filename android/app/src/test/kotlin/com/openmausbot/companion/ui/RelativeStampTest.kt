@@ -8,8 +8,12 @@ import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
-
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
 class RelativeStampTest {
     private val zone: ZoneId = ZoneOffset.UTC
     private val locale = Locale.US
@@ -40,6 +44,19 @@ class RelativeStampTest {
     fun `a thread that never moved has no stamp`() {
         assertEquals("", RelativeStamp.list(0.0, now, zone, locale))
         assertEquals("", RelativeStamp.list(-1.0, now, zone, locale))
+    }
+
+    @Test
+    fun `app language controls the day name and month order near midnight`() {
+        val yesterday = at(2026, 8, 19, 23, 55)
+        val stamp = at(2026, 8, 2, 23, 55)
+        val french = Locale.FRANCE
+        val japanese = Locale.JAPAN
+        assertEquals("Hier", RelativeStamp.list(yesterday, now, zone, french))
+        assertTrue(RelativeStamp.separator(yesterday, now, zone, french).startsWith("Hier "))
+        assertTrue(RelativeStamp.list(stamp, now, zone, french).startsWith("2 "))
+        assertEquals("8月3日", RelativeStamp.list(stamp, now, ZoneId.of("Asia/Tokyo"), japanese))
+        assertEquals("", RelativeStamp.separator(Double.NaN, now, zone, japanese))
     }
 
     @Test

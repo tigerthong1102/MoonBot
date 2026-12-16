@@ -1,0 +1,41 @@
+{
+  "source": "712537a76efe8bc82e00aff737779072190a0a7cc8dc107c55ea31afe0e31079",
+  "desktop": {
+    "brand.slogan": "Жасанды интеллект командаңызды құрыңыз",
+    "native.accountChat.deviceLogin": "Тіркелу немесе кіру",
+    "native.accountChat.browserOpen": "Браузерде ашу",
+    "native.accountChat.deviceMatch": "Осы кодты браузерге енгізіңіз. Содан кейін жүйеге кіру үшін осында оралыңыз.",
+    "native.accountChat.deviceExpired": "Бұл құрылғы коды енді жарамсыз. Кіруді қайта бастаңыз.",
+    "native.accountChat.devicePending": "Браузерде мақұлдау күтілуде.",
+    "native.accountChat.legacyCode": "Кодты эл. поштаға жіберу (құпиясөзі жоқ есептік жазбаларға ғана)",
+    "native.accountChat.accountSecurity": "Есептік жазба қауіпсіздігі",
+    "personalInbox.signIn": "Кіру",
+    "native.accountChat.saving": "Чаттарды есептік жазбамда сақтау (міндетті)",
+    "native.accountChat.codeLabel": "Электрондық поштаға келген код",
+    "cloudBuy.signIn.codeLabel": "{email} мекенжайына жіберілген 8 цифрдан тұратын кодты енгізіңіз",
+    "cloudBuy.signIn.invalidEmail": "Электрондық пошта мекенжайын енгізіңіз. Мысалы, name@example.com.",
+    "onboarding.meet.sendCode": "Код жіберу",
+    "native.accountChat.terms": "Хабарларым мен осы чаттағы әңгіменің соңғы бөлігін ЖИ қызметін ұсынушыға жіберуге және ЖИ пайдалану ақысын шотымдағы қалдықтан төлеуге келісемін.",
+    "native.accountChat.change": "Эл. поштаны өзгерту",
+    "native.accountChat.sign": "Кіру",
+    "native.accountChat.emailLabel": "Электрондық пошта"
+  },
+  "mobile": {
+    "mobile_email": "Электрондық пошта",
+    "mobile_change_email": "Эл. поштаны өзгерту",
+    "mobile_invalid_email": "Жарамды электрондық пошта мекенжайын енгізіңіз.",
+    "mobile_send_code": "Кодты эл. поштаға жіберу",
+    "mobile_legacy_code": "Электрондық поштаға жіберілген кодты құпиясөзі жоқ есептік жазбалар үшін ғана қолдануға болады.",
+    "mobile_code_help": "Код келсе, оны осында енгізіңіз. Басқа код сұрау үшін алдымен «Эл. поштаны өзгерту», содан кейін «Кодты эл. поштаға жіберу» түймесін таңдаңыз.",
+    "ui_onboardingcopy_welcome_subtitle": "Жасанды интеллект командаңызды құрыңыз",
+    "mobile_device_login": "Тіркелу немесе кіру",
+    "mobile_device_open": "Браузерде ашу",
+    "mobile_device_match": "Осы кодты браузерге енгізіңіз. Содан кейін жүйеге кіру үшін осында оралыңыз.",
+    "mobile_device_expired": "Бұл құрылғы коды енді жарамсыз. Кіруді қайта бастаңыз.",
+    "mobile_device_pending": "Браузерде мақұлдау күтілуде.",
+    "mobile_account_security": "Есептік жазба қауіпсіздігі",
+    "mobile_sign_in": "Кіру",
+    "mobile_save_history": "Чаттарды есептік жазбамда сақтау (міндетті)",
+    "mobile_otp": "Электрондық поштаға келген код"
+  }
+}

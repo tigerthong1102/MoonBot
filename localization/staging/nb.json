@@ -1,0 +1,41 @@
+{
+  "source": "712537a76efe8bc82e00aff737779072190a0a7cc8dc107c55ea31afe0e31079",
+  "desktop": {
+    "brand.slogan": "Sett sammen ditt eget KI-team",
+    "native.accountChat.deviceLogin": "Opprett konto eller logg inn",
+    "native.accountChat.browserOpen": "Åpne i nettleseren",
+    "native.accountChat.deviceMatch": "Skriv inn denne koden i nettleseren, og gå deretter tilbake hit for å logge inn.",
+    "native.accountChat.deviceExpired": "Denne enhetskoden er ikke lenger gyldig. Start innloggingen på nytt.",
+    "native.accountChat.devicePending": "Venter på godkjenning i nettleseren.",
+    "native.accountChat.legacyCode": "Send kode på e-post (kun for kontoer uten passord)",
+    "native.accountChat.accountSecurity": "Kontosikkerhet",
+    "personalInbox.signIn": "Logg inn",
+    "native.accountChat.saving": "Lagre samtaler på kontoen min (obligatorisk)",
+    "native.accountChat.codeLabel": "Kode fra e-posten",
+    "cloudBuy.signIn.codeLabel": "Skriv inn den åttesifrede koden som ble sendt til {email}",
+    "cloudBuy.signIn.invalidEmail": "Skriv inn en e-postadresse, for eksempel name@example.com.",
+    "onboarding.meet.sendCode": "Send kode",
+    "native.accountChat.terms": "Jeg godtar at meldingene mine og den siste delen av denne samtalen sendes til KI-leverandøren, og at kostnadene for bruk av KI trekkes fra saldoen på kontoen min.",
+    "native.accountChat.change": "Endre e-postadresse",
+    "native.accountChat.sign": "Logg inn",
+    "native.accountChat.emailLabel": "E-postadresse"
+  },
+  "mobile": {
+    "mobile_legacy_code": "Du kan bare bruke en kode sendt på e-post hvis kontoen din ikke har passord.",
+    "mobile_send_code": "Send kode på e-post",
+    "mobile_invalid_email": "Skriv inn en gyldig e-postadresse.",
+    "mobile_change_email": "Endre e-postadresse",
+    "mobile_code_help": "Hvis du får en kode, skriver du den inn her. Velg «Endre e-postadresse» og deretter «Send kode på e-post» for å be om en ny kode.",
+    "mobile_email": "E-postadresse",
+    "ui_onboardingcopy_welcome_subtitle": "Sett sammen ditt eget KI-team",
+    "mobile_device_login": "Opprett konto eller logg inn",
+    "mobile_device_open": "Åpne i nettleseren",
+    "mobile_device_match": "Skriv inn denne koden i nettleseren, og gå deretter tilbake hit for å logge inn.",
+    "mobile_device_expired": "Denne enhetskoden er ikke lenger gyldig. Start innloggingen på nytt.",
+    "mobile_device_pending": "Venter på godkjenning i nettleseren.",
+    "mobile_account_security": "Kontosikkerhet",
+    "mobile_sign_in": "Logg inn",
+    "mobile_save_history": "Lagre samtaler på kontoen min (obligatorisk)",
+    "mobile_otp": "Kode fra e-posten"
+  }
+}

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_voice_header">Chamadas e respostas por voz</string>
+    <string name="ui_voice_header_footer">As chamadas usam as configurações de voz do seu computador. Escolha a voz de cada bot no perfil dele.</string>
+    <string name="ui_voice_system_note">O computador usa as vozes integradas. Mude para a ElevenLabs para inserir uma chave aqui. A troca redefine a voz escolhida para cada bot.</string>
+    <string name="ui_voice_key_footer">O computador verifica a chave com a ElevenLabs e a salva. O StartupBot não salva a chave neste celular. Crie uma chave na seção “API Keys” de elevenlabs.io.</string>
+    <string name="ui_voice_saved">Chave salva.</string>
+    <string name="ui_voice_removed">Chave removida do StartupBot.</string>
+    <string name="ui_voice_ready">Pronto</string>
+    <string name="ui_voice_not_set_up">Não configurado</string>
+    <string name="ui_voice_replace_key">Substituir chave</string>
+    <string name="ui_voice_save_key">Salvar chave</string>
+    <string name="ui_choose_custom_repeat_interval">Escolher um intervalo de repetição personalizado</string>
+    <string name="ui_repeat_interval_minutes">Intervalo de repetição de %1$s minutos</string>
+    <string name="ui_alignment_time">Horário de início do intervalo</string>
+    <string name="ui_update_thread_failure">Não foi possível atualizar esta conversa. Tente novamente.</string>
+    <string name="ui_pin">Fixar</string>
+    <string name="ui_unpin">Desafixar</string>
+    <string name="ui_archive">Arquivar</string>
+    <string name="ui_unarchive">Desarquivar</string>
+    <string name="ui_pin_thread">Fixar “%1$s”</string>
+    <string name="ui_unpin_thread">Desafixar “%1$s”</string>
+    <string name="ui_archive_thread">Arquivar “%1$s”</string>
+    <string name="ui_unarchive_thread">Desarquivar “%1$s”</string>
+    <string name="ui_agent_job_title">Cargo</string>
+    <string name="ui_thread_title">Título da conversa</string>
+    <string name="ui_rename_thread">Renomear conversa</string>
+</resources>

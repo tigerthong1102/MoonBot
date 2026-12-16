@@ -11,7 +11,7 @@ final class VietnameseOnboardingTests: XCTestCase {
             "-store-preview", "-offline-computer-preview", "-companion.onboarding.notificationsSeen", "YES"
         ]
         app.launch()
-        let independent = app.buttons["Chat không cần máy tính"]
+        let independent = app.buttons["Trò chuyện không cần máy tính"]
         XCTAssertTrue(independent.waitForExistence(timeout: 12))
         independent.tap()
         XCTAssertTrue(app.buttons["Gửi mã qua email"].waitForExistence(timeout: 5))
@@ -46,13 +46,15 @@ final class VietnameseOnboardingTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["StartupBot"].waitForExistence(timeout: 15))
         XCTAssertTrue(app.staticTexts["Xây dựng đội ngũ AI của bạn"].exists)
         #if MOBILE_CHAT_FIXTURE
-        let accountChat = app.buttons["Chat không cần máy tính"]
+        let accountChat = app.buttons["Trò chuyện không cần máy tính"]
         XCTAssertTrue(accountChat.isHittable)
         XCTAssertLessThan(accountChat.frame.midY, app.buttons["Kết nối với máy tính của tôi"].frame.midY)
-        XCTAssertTrue(app.staticTexts["Đăng nhập bằng email để chat ngay trên điện thoại. Bạn có thể kết nối máy tính sau."].exists)
+        XCTAssertEqual(app.staticTexts["welcome-account-intro"].label, "Đăng nhập bằng email để trò chuyện tại đây. Bạn có thể kết nối máy tính sau.")
         accountChat.tap()
         XCTAssertTrue(app.buttons["Gửi mã qua email"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.textFields["Email"].exists)
+        let email = app.textFields["mobile-login-email"]
+        XCTAssertTrue(email.waitForExistence(timeout: 5))
+        XCTAssertEqual(email.label, "Email")
         app.buttons["mobile-login-cancel"].tap()
         #endif
         XCTAssertTrue(app.buttons["Kết nối với máy tính của tôi"].exists)

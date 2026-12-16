@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_voice_header">Llamadas y respuestas de voz</string>
+    <string name="ui_voice_header_footer">Las llamadas usan los ajustes de voz de tu equipo. Elige la voz de cada bot en su perfil.</string>
+    <string name="ui_voice_system_note">Tu equipo usa las voces integradas. Cambia a ElevenLabs para introducir una clave aquí. Al cambiar de servicio, se restablecerá la voz elegida para cada bot.</string>
+    <string name="ui_voice_key_footer">Tu equipo verifica la clave con ElevenLabs y la guarda. StartupBot no la guarda en este teléfono. Puedes crear una clave en la sección «API Keys» de elevenlabs.io.</string>
+    <string name="ui_voice_saved">Clave guardada.</string>
+    <string name="ui_voice_removed">Se quitó la clave de StartupBot.</string>
+    <string name="ui_voice_ready">Listo</string>
+    <string name="ui_voice_not_set_up">Sin configurar</string>
+    <string name="ui_voice_replace_key">Reemplazar la clave</string>
+    <string name="ui_voice_save_key">Guardar la clave</string>
+    <string name="ui_choose_custom_repeat_interval">Elegir un intervalo de repetición personalizado</string>
+    <string name="ui_repeat_interval_minutes">Se repite cada %1$s minutos</string>
+    <string name="ui_alignment_time">Hora de inicio de la repetición</string>
+    <string name="ui_update_thread_failure">No se pudo actualizar este hilo. Inténtalo de nuevo.</string>
+    <string name="ui_pin">Fijar</string>
+    <string name="ui_unpin">Desfijar</string>
+    <string name="ui_archive">Archivar</string>
+    <string name="ui_unarchive">Desarchivar</string>
+    <string name="ui_pin_thread">Fijar «%1$s»</string>
+    <string name="ui_unpin_thread">Desfijar «%1$s»</string>
+    <string name="ui_archive_thread">Archivar «%1$s»</string>
+    <string name="ui_unarchive_thread">Desarchivar «%1$s»</string>
+    <string name="ui_agent_job_title">Puesto</string>
+    <string name="ui_thread_title">Título del hilo</string>
+    <string name="ui_rename_thread">Cambiar el nombre del hilo</string>
+</resources>

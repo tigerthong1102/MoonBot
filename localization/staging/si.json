@@ -1,0 +1,41 @@
+{
+  "source": "712537a76efe8bc82e00aff737779072190a0a7cc8dc107c55ea31afe0e31079",
+  "desktop": {
+    "brand.slogan": "ඔබේ AI කණ්ඩායම ගොඩනඟන්න",
+    "native.accountChat.deviceLogin": "ලියාපදිංචි වන්න හෝ ඇතුළු වන්න",
+    "native.accountChat.browserOpen": "බ්‍රවුසරයෙන් විවෘත කරන්න",
+    "native.accountChat.deviceMatch": "ඔබේ බ්‍රවුසරයේ මෙම කේතය ඇතුළත් කරන්න. ඉන්පසු ගිණුමට ඇතුළු වීමට මෙතැනට ආපසු එන්න.",
+    "native.accountChat.deviceExpired": "මෙම උපාංග කේතය තවදුරටත් වලංගු නැත. ගිණුමට ඇතුළු වීමේ ක්‍රියාවලිය නැවත අරඹන්න.",
+    "native.accountChat.devicePending": "බ්‍රවුසරයේ අනුමැතිය ලැබෙන තෙක් රැඳී සිටී.",
+    "native.accountChat.legacyCode": "ඊමේල් මඟින් කේතය යවන්න (මුරපදයක් නැති ගිණුම් සඳහා පමණි)",
+    "native.accountChat.accountSecurity": "ගිණුමේ ආරක්ෂාව",
+    "personalInbox.signIn": "ඇතුළු වන්න",
+    "native.accountChat.saving": "මගේ ගිණුමේ කතාබස් සුරකින්න (අනිවාර්යයි)",
+    "native.accountChat.codeLabel": "ඊමේල් කේතය",
+    "cloudBuy.signIn.codeLabel": "{email} වෙත යැවූ ඉලක්කම් 8ක කේතය ඇතුළත් කරන්න",
+    "cloudBuy.signIn.invalidEmail": "name@example.com වැනි ඊමේල් ලිපිනයක් ඇතුළත් කරන්න.",
+    "onboarding.meet.sendCode": "කේතය යවන්න",
+    "native.accountChat.terms": "මගේ පණිවිඩ සහ මෙම කතාබසේ මෑත කොටස AI සේවා සපයන්නාට යැවීමටත් AI භාවිතය සඳහා ගාස්තු මගේ ගිණුමේ ශේෂයෙන් ගෙවීමටත් මම එකඟ වෙමි.",
+    "native.accountChat.change": "ඊමේල් ලිපිනය වෙනස් කරන්න",
+    "native.accountChat.sign": "ඇතුළු වන්න",
+    "native.accountChat.emailLabel": "ඊමේල් ලිපිනය"
+  },
+  "mobile": {
+    "mobile_email": "ඊමේල් ලිපිනය",
+    "mobile_change_email": "ඊමේල් ලිපිනය වෙනස් කරන්න",
+    "mobile_invalid_email": "වලංගු ඊමේල් ලිපිනයක් ඇතුළත් කරන්න.",
+    "mobile_send_code": "ඊමේල් මඟින් කේතය යවන්න",
+    "mobile_legacy_code": "ඊමේල් මඟින් යැවූ කේතයක් භාවිත කළ හැක්කේ මුරපදයක් නැති ගිණුම් සඳහා පමණි.",
+    "mobile_code_help": "ඔබට කේතයක් ලැබුණොත් එය මෙහි ඇතුළත් කරන්න. තවත් කේතයක් ඉල්ලීමට පළමුව “ඊමේල් ලිපිනය වෙනස් කරන්න” ද ඉන්පසු “ඊමේල් මඟින් කේතය යවන්න” ද තෝරන්න.",
+    "ui_onboardingcopy_welcome_subtitle": "ඔබේ AI කණ්ඩායම ගොඩනඟන්න",
+    "mobile_device_login": "ලියාපදිංචි වන්න හෝ ඇතුළු වන්න",
+    "mobile_device_open": "බ්‍රවුසරයෙන් විවෘත කරන්න",
+    "mobile_device_match": "ඔබේ බ්‍රවුසරයේ මෙම කේතය ඇතුළත් කරන්න. ඉන්පසු ගිණුමට ඇතුළු වීමට මෙතැනට ආපසු එන්න.",
+    "mobile_device_expired": "මෙම උපාංග කේතය තවදුරටත් වලංගු නැත. ගිණුමට ඇතුළු වීමේ ක්‍රියාවලිය නැවත අරඹන්න.",
+    "mobile_device_pending": "බ්‍රවුසරයේ අනුමැතිය ලැබෙන තෙක් රැඳී සිටී.",
+    "mobile_account_security": "ගිණුමේ ආරක්ෂාව",
+    "mobile_sign_in": "ඇතුළු වන්න",
+    "mobile_save_history": "මගේ ගිණුමේ කතාබස් සුරකින්න (අනිවාර්යයි)",
+    "mobile_otp": "ඊමේල් කේතය"
+  }
+}

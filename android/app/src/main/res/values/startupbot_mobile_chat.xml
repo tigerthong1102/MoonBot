@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="mobile_legacy_code">Email code only for accounts without a password</string>
+    <string name="mobile_email">Email</string>
+    <string name="mobile_legacy_code">Only accounts without a password can use a code sent by email.</string>
     <string name="mobile_device_login">Sign up or sign in</string>
     <string name="mobile_device_open">Open in browser</string>
     <string name="mobile_device_match">Enter this code in your browser, then return here to sign in.</string>
@@ -10,14 +11,14 @@
     <string name="mobile_standalone_chat">Chat without a computer</string>
     <string name="mobile_browser_unavailable">Install a browser to open chat.</string>
     <string name="mobile_otp">Email code</string>
-    <string name="mobile_code_help">Enter the code if it arrives. To request another code, choose Change email.</string>
+    <string name="mobile_code_help">If you get a code, enter it here. To request another code, select “Change email”, then “Send email code”.</string>
     <string name="mobile_invalid_email">Enter a valid email address.</string>
     <string name="mobile_code_uncertain">We could not confirm that the code was sent. Check your email, or request another code.</string>
-    <string name="mobile_change_email">Change email or resend</string>
+    <string name="mobile_change_email">Change email</string>
     <string name="mobile_sign_in">Sign in</string>
     <string name="mobile_send_code">Send email code</string>
     <string name="mobile_sign_in_again">Sign in again to continue chatting</string>
-    <string name="mobile_save_history">Save chats to my account</string>
+    <string name="mobile_save_history">Save chats to my account (required)</string>
     <string name="mobile_allow_drafts">Send desktop tasks to my receiving computer</string>
     <string name="mobile_sign_out">Sign out</string>
     <string name="mobile_logout_confirmation">Remove this account from this phone and ask the server to end this sign-in session?</string>

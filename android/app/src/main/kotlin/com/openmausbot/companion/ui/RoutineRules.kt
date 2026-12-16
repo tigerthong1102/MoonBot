@@ -11,6 +11,8 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
+import java.time.format.TextStyle
+import java.time.temporal.WeekFields
 import java.util.Locale
 
 object RoutineRules {
@@ -30,10 +32,20 @@ object RoutineRules {
 
     const val RECEIPT_LIMIT: Int = 50
 
-    val DAY_LETTERS: List<String> = listOf("S", "M", "T", "W", "T", "F", "S")
-    val DAY_NAMES: List<String> = listOf(
-        "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday",
-    )
+    data class Day(val index: Int, val letter: String, val name: String)
+
+    fun displayDays(locale: Locale): List<Day> {
+        val first = WeekFields.of(locale).firstDayOfWeek
+        return (0..6).map { offset ->
+            val day = first.plus(offset.toLong())
+            Day(
+                index = day.value % 7,
+                letter = day.getDisplayName(TextStyle.NARROW_STANDALONE, locale),
+                name = day.getDisplayName(TextStyle.FULL_STANDALONE, locale),
+            )
+        }
+    }
+
     val DEFAULT_WEEKDAYS: Set<Int> = setOf(1, 2, 3, 4, 5)
     const val DEFAULT_TIME: String = "09:00"
 
@@ -43,8 +55,8 @@ object RoutineRules {
     const val HEADER_ROUTINE: String = "Routine = scheduled work with one results thread"
 
     const val HEADER_FOOTER: String =
-        "No cron syntax. Every run uses the agent's existing model, tools, permissions, " +
-            "computer, and connected apps. Times follow the paired computer's local timezone."
+        "No cron syntax is needed. Each run uses the agent’s current model, tools, permissions, " +
+            "computer, and connected apps. Times follow the paired computer’s local time zone."
 
     const val NO_ROUTINES_TITLE: String = "No routines"
     const val NO_ROUTINES_DESCRIPTION: String = "Schedule recurring or one-time agent work."
@@ -58,7 +70,6 @@ object RoutineRules {
             "receipts still appear above."
 
     const val DELETE_MESSAGE: String = "Past run receipts remain available."
-    const val DELETED_AGENT: String = "Deleted agent"
     const val WAITING_ON_YOU: String = "This thread is waiting for your answer."
     const val UNSUPPORTED_SCHEDULE_ERROR: String =
         "Choose a supported schedule before saving this routine."
@@ -77,72 +88,11 @@ object RoutineRules {
     const val CHECKING_CLOUD: String = "Checking Cloud VM availability…"
     const val CLOUD_STATUS_UNAVAILABLE: String = "Cloud VM status is unavailable"
 
-    const val MAUS_FOOTER: String =
-        "Uses this agent's selected model and computer setting on the paired computer."
-    const val CLOUD_READY_FOOTER: String =
-        "Runs the agent and its tools inside its Box virtual machine. The VM wakes " +
-            "automatically for each run; keep StartupBot running so its scheduler can " +
-            "launch the job."
-    const val CLOUD_BLOCKED_FOOTER: String =
-        "This existing Cloud VM choice is preserved, but it cannot run until the paired " +
-            "computer has a configured Box API key and an available Box agent."
-
     fun sorted(routines: List<Routine>): List<Routine> =
         routines.sortedBy { it.nextRunAt ?: Double.MAX_VALUE }
 
     fun receipts(runs: List<RoutineRun>): List<RoutineRun> =
         runs.sortedByDescending { it.scheduledFor }.take(RECEIPT_LIMIT)
-
-    fun locationLabel(location: RoutineRunLocation): String = when (location) {
-        RoutineRunLocation.MAUS -> "This computer"
-        RoutineRunLocation.CLOUD -> "Cloud VM"
-    }
-
-    fun scheduleSummary(
-        schedule: RoutineSchedule,
-        zone: ZoneId = ZoneId.systemDefault(),
-        locale: Locale = Locale.getDefault(),
-    ): String {
-        when (schedule.type) {
-            RoutineSchedule.Kind.ONCE -> {
-                val at = schedule.at ?: return "One time · date unavailable"
-                return RelativeStamp.dateAndTime(at, zone, locale)
-            }
-            RoutineSchedule.Kind.INTERVAL -> {
-                val minutes = schedule.everyMinutes ?: return "Interval unavailable"
-                val cadence = "Every $minutes min"
-                val anchor = schedule.anchorAt ?: return cadence
-                return "$cadence · starting ${RelativeStamp.dateAndTime(anchor.toDouble(), zone, locale)}"
-            }
-            RoutineSchedule.Kind.UNKNOWN -> return "Newer schedule"
-            RoutineSchedule.Kind.DAILY -> Unit
-        }
-        val values = schedule.weekdays.orEmpty()
-        val dayText = when {
-            values.size == 7 -> "Every day"
-            values == listOf(1, 2, 3, 4, 5) -> "Weekdays"
-            else -> values.mapNotNull { DAY_NAMES.getOrNull(it)?.take(3) }.joinToString(", ")
-        }
-        return "$dayText at ${schedule.time ?: "—"}"
-    }
-
-    fun routineSubtitle(
-        routine: Routine,
-        botName: String?,
-        zone: ZoneId = ZoneId.systemDefault(),
-        locale: Locale = Locale.getDefault(),
-    ): String = listOf(
-        botName ?: DELETED_AGENT,
-        scheduleSummary(routine.schedule, zone, locale),
-        locationLabel(routine.runLocation),
-    ).joinToString(" · ")
-
-    fun runSubtitle(
-        run: RoutineRun,
-        botName: String?,
-        zone: ZoneId = ZoneId.systemDefault(),
-        locale: Locale = Locale.getDefault(),
-    ): String = "${botName ?: DELETED_AGENT} · ${RelativeStamp.dateAndTime(run.scheduledFor, zone, locale)}"
 
     fun pausedBadge(routine: Routine, atMillis: Double): PausedBadge? = when {
         routine.enabled -> null
@@ -150,7 +100,7 @@ object RoutineRules {
         else -> PausedBadge.COMPLETED
     }
 
-    enum class PausedBadge(val label: String) { PAUSED("Paused"), COMPLETED("Completed") }
+    enum class PausedBadge { PAUSED, COMPLETED }
 
     enum class RunStatus { RUNNING, COMPLETED, WAITING, FAILED, CANCELLED, PENDING }
 
@@ -163,27 +113,11 @@ object RoutineRules {
         else -> RunStatus.PENDING
     }
 
-    fun runStatusLabel(status: String): String {
-        if (status == "waiting") return "Needs you"
-        return status.split(' ').joinToString(" ") { word ->
-            word.lowercase(Locale.ROOT).replaceFirstChar { it.titlecase(Locale.ROOT) }
-        }
-    }
-
     fun cloudSelectable(
         availability: RoutineRunAvailability?,
         current: RoutineRunLocation,
     ): Boolean = availability?.canSelect(RoutineRunLocation.CLOUD, current)
         ?: (current == RoutineRunLocation.CLOUD)
-
-    fun locationFooter(
-        runOn: RoutineRunLocation,
-        availability: RoutineRunAvailability?,
-    ): String = when {
-        runOn == RoutineRunLocation.MAUS -> MAUS_FOOTER
-        availability?.cloudReady == true -> CLOUD_READY_FOOTER
-        else -> CLOUD_BLOCKED_FOOTER
-    }
 
     fun canSave(
         saving: Boolean,

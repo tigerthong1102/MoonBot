@@ -5,7 +5,10 @@ const LOCALES_DIR = path.join(__dirname, "..", "src", "locales");
 const LOCALE_FILE = /^[a-z]{2,3}(?:-[a-z0-9]{2,8})*\.json$/;
 const SOURCE_HASHES = "source-hashes.json";
 const ENGLISH = "en";
-const LOCALE_ALIASES = Object.freeze({ pt: "pt-br", "zh-hant": "zh-tw", "zh-hk": "zh-tw", "zh-mo": "zh-tw" });
+const registry = require("../shared/localization/registry.json");
+const LOCALE_ALIASES = Object.freeze(Object.fromEntries(
+  registry.filter(row => row.shipping).flatMap(({ id, aliases }) => aliases.map(alias => [alias, id])),
+));
 const SHARED_KEYS = new Set(["commandAllowlist.provider", "model.simple.model", "server.teammates.room", "studio.question", "automations.fix.answer", "inbox.action.next", "personalInbox.reviewedTerms", "personalInbox.confirmGeneration", "personalInbox.allowGeneration", "personalInbox.reviewGenerated", "personalInbox.publishReviewed", "place.local", "rail.thisComputer", "rail.thisMac", "rail.thisPc", "rail.remove", "cloudHome.tryAgain", "computer.windows.start", "mcp.turnOn", "cloudSetup.myCloud", "computer.badge.local", "room.aBot", "personalInbox.direct", "personalInbox.group", "personalInbox.exactAll", "personalInbox.exactConsent", "personalInbox.exactRetention", "personalInbox.generatedTitle", "personalInbox.generatedTerms", "personalInbox.generatedOngoingTerms", "personalInbox.generatedAllDirect", "personalInbox.generatedAllGroups", "personalInbox.generatedOffer", "personalInbox.exactOffer", "personalInbox.personalizedScope", "personalInbox.temporaryLesson", "personalInbox.currentOnly", "personalInbox.shareLesson", "personalInbox.nextLesson", "personalInbox.releasedAnswer", "personalInbox.ownerReview", "personalInbox.formatplain", "personalInbox.formatshort", "personalInbox.formatlist", "activity.to"]);
 const kept = (key) => key.startsWith("native.") || key.startsWith("kenGoal.") || key.startsWith("personalInbox.groupMission") || key.startsWith("teamMove.") || SHARED_KEYS.has(key);
 
@@ -21,6 +24,11 @@ function localeCodes(dir = LOCALES_DIR, files = fs) {
 function resolveLanguage(tag, codes) {
   if (typeof tag !== "string") return null;
   let candidate = tag.trim().toLowerCase().replaceAll("_", "-");
+  if (!/^[a-z]{2,3}(?:-[a-z0-9]{1,8})*$/.test(candidate)) return null;
+  const [language, part] = candidate.split("-");
+  const targets = registry.filter(row => row.id === language || row.tag.split("-")[0] === language);
+  if (part?.length === 4 && targets.length && !targets.some(row => row.script.toLowerCase() === part)) return null;
+  if (/^(?:pa-pk|az-ir|uz-af|mn-cn|kk-cn)(?:-|$)/.test(candidate)) return null;
   while (candidate) {
     const code = Object.hasOwn(LOCALE_ALIASES, candidate) ? LOCALE_ALIASES[candidate] : candidate;
     if (codes.has(code)) return code;
@@ -53,7 +61,10 @@ function createNativeText({ dir = LOCALES_DIR, saved = null, system = () => "", 
   const available = () => (codes ??= localeCodes(dir, files));
   const packs = new Map();
   const pack = (code) => {
-    if (!packs.has(code)) packs.set(code, readPack(dir, code, files));
+    if (!packs.has(code)) {
+      if (packs.size >= 3) packs.delete([...packs.keys()].find(key => key !== ENGLISH));
+      packs.set(code, readPack(dir, code, files));
+    }
     return packs.get(code);
   };
   const systemTag = () => {

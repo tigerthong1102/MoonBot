@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_desktop_preview">Podgląd</string>
+    <string name="ui_desktop_idle">Bezczynny</string>
+    <string name="ui_desktop_wait">Oczekiwanie na obraz…</string>
+    <string name="ui_desktop_empty">Nie ma jeszcze nic do wyświetlenia</string>
+    <string name="ui_desktop_reason">Obraz z ekranu komputera tego bota jest przechwytywany tylko podczas pracy bota.</string>
+    <string name="ui_desktop_open">Otwórz pulpit w chmurze na żywo</string>
+    <string name="ui_desktop_title">Otworzyć pulpit w chmurze na żywo?</string>
+    <string name="ui_desktop_control">To urządzenie uzyska pełną kontrolę nad komputerem w chmurze, w tym dostęp do wszystkich kont i usług z aktywną sesją na tym komputerze.</string>
+    <string name="ui_desktop_access">Aby sterować pulpitem w chmurze przez VNC, na komputerze otwórz „Ustawienia” → „Urządzenia” i zezwól temu urządzeniu na dostęp do pulpitu w chmurze.</string>
+    <string name="ui_share_loading">Przygotowywanie do udostępnienia…</string>
+    <string name="ui_share_ready">Wybierz miejsce docelowe</string>
+    <string name="ui_share_sending">Wysyłanie…</string>
+    <string name="ui_share_sent">Wysłano</string>
+    <string name="ui_share_failed">Wymaga Twojej uwagi</string>
+    <string name="ui_desktop_error">Nie udało się otworzyć pulpitu w chmurze.</string>
+</resources>

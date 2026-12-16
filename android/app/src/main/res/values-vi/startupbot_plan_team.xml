@@ -7,7 +7,7 @@
     <string name="team_progress">Số bước</string>
     <string name="team_cost">Chi phí</string>
     <string name="team_pending">Đang tạm giữ</string>
-    <string name="team_uncertain">Chưa xác nhận được yêu cầu đã gửi. Hãy kiểm tra mức sử dụng trước khi bắt đầu lại.</string>
+    <string name="team_uncertain">Chưa thể xác nhận yêu cầu đã đến nơi. Hãy kiểm tra mức sử dụng trước khi bắt đầu lại.</string>
     <string name="team_changed">Tài khoản hoặc gói đã thay đổi. Hãy cập nhật mức sử dụng.</string>
     <string name="team_chief">Chiến lược</string>
     <string name="team_sales_desk">Bán hàng</string>

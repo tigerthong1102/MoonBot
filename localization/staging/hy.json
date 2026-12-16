@@ -1,0 +1,41 @@
+{
+  "source": "712537a76efe8bc82e00aff737779072190a0a7cc8dc107c55ea31afe0e31079",
+  "desktop": {
+    "brand.slogan": "Ստեղծեք ձեր ԱԲ թիմը",
+    "native.accountChat.deviceLogin": "Գրանցվել կամ մուտք գործել",
+    "native.accountChat.browserOpen": "Բացել դիտարկիչում",
+    "native.accountChat.deviceMatch": "Մուտքագրեք այս կոդը դիտարկիչում, այնուհետև վերադարձեք այստեղ՝ մուտք գործելու համար։",
+    "native.accountChat.deviceExpired": "Սարքի այս կոդն այլևս վավեր չէ։ Նորից սկսեք մուտքի գործընթացը։",
+    "native.accountChat.devicePending": "Սպասում ենք հաստատմանը դիտարկիչում։",
+    "native.accountChat.legacyCode": "Կոդն ուղարկել էլ․ փոստով (միայն գաղտնաբառ չունեցող օգտահաշիվների համար)",
+    "native.accountChat.accountSecurity": "Օգտահաշվի անվտանգություն",
+    "personalInbox.signIn": "Մուտք գործել",
+    "native.accountChat.saving": "Պահել զրույցներն իմ օգտահաշվում (պարտադիր է)",
+    "native.accountChat.codeLabel": "Էլ․ փոստով ստացած կոդ",
+    "cloudBuy.signIn.codeLabel": "Մուտքագրեք {email} հասցեին ուղարկված 8 թվանշանից բաղկացած կոդը",
+    "cloudBuy.signIn.invalidEmail": "Մուտքագրեք էլ․ փոստի հասցե, օրինակ՝ name@example.com։",
+    "onboarding.meet.sendCode": "Ուղարկել կոդը",
+    "native.accountChat.terms": "Համաձայն եմ իմ հաղորդագրությունները և այս զրույցի վերջին հատվածն ուղարկել ԱԲ ծառայության մատակարարին և ԱԲ-ի օգտագործման համար վճարել իմ հաշվի մնացորդից։",
+    "native.accountChat.change": "Փոխել էլ․ հասցեն",
+    "native.accountChat.sign": "Մուտք գործել",
+    "native.accountChat.emailLabel": "Էլ․ հասցե"
+  },
+  "mobile": {
+    "mobile_email": "Էլ․ հասցե",
+    "mobile_change_email": "Փոխել էլ․ հասցեն",
+    "mobile_invalid_email": "Մուտքագրեք էլ․ փոստի վավեր հասցե։",
+    "mobile_send_code": "Կոդն ուղարկել էլ․ փոստով",
+    "mobile_legacy_code": "Էլ․ փոստով ուղարկված կոդը կարելի է օգտագործել միայն գաղտնաբառ չունեցող օգտահաշիվների համար։",
+    "mobile_code_help": "Եթե կոդ ստանաք, մուտքագրեք այն այստեղ։ Նոր կոդ ստանալու համար նախ ընտրեք «Փոխել էլ․ հասցեն», ապա՝ «Կոդն ուղարկել էլ․ փոստով»։",
+    "ui_onboardingcopy_welcome_subtitle": "Ստեղծեք ձեր ԱԲ թիմը",
+    "mobile_device_login": "Գրանցվել կամ մուտք գործել",
+    "mobile_device_open": "Բացել դիտարկիչում",
+    "mobile_device_match": "Մուտքագրեք այս կոդը դիտարկիչում, այնուհետև վերադարձեք այստեղ՝ մուտք գործելու համար։",
+    "mobile_device_expired": "Սարքի այս կոդն այլևս վավեր չէ։ Նորից սկսեք մուտքի գործընթացը։",
+    "mobile_device_pending": "Սպասում ենք հաստատմանը դիտարկիչում։",
+    "mobile_account_security": "Օգտահաշվի անվտանգություն",
+    "mobile_sign_in": "Մուտք գործել",
+    "mobile_save_history": "Պահել զրույցներն իմ օգտահաշվում (պարտադիր է)",
+    "mobile_otp": "Էլ․ փոստով ստացած կոդ"
+  }
+}

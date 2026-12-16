@@ -1,0 +1,41 @@
+{
+  "source": "712537a76efe8bc82e00aff737779072190a0a7cc8dc107c55ea31afe0e31079",
+  "desktop": {
+    "brand.slogan": "בנו את צוות ה־AI שלכם",
+    "native.accountChat.deviceLogin": "יצירת חשבון או כניסה לחשבון",
+    "native.accountChat.browserOpen": "פתיחה בדפדפן",
+    "native.accountChat.deviceMatch": "הזינו את הקוד הזה בדפדפן ואז חזרו לכאן כדי להיכנס לחשבון.",
+    "native.accountChat.deviceExpired": "קוד המכשיר הזה כבר לא בתוקף. התחילו מחדש את תהליך הכניסה לחשבון.",
+    "native.accountChat.devicePending": "ממתינים לאישור בדפדפן.",
+    "native.accountChat.legacyCode": "שליחת קוד בדוא״ל (רק לחשבונות ללא סיסמה)",
+    "native.accountChat.accountSecurity": "אבטחת החשבון",
+    "personalInbox.signIn": "כניסה לחשבון",
+    "native.accountChat.saving": "שמירת השיחות בחשבון שלי (חובה)",
+    "native.accountChat.codeLabel": "קוד מהדוא״ל",
+    "cloudBuy.signIn.codeLabel": "הזינו את הקוד בן 8 הספרות שנשלח לכתובת {email}",
+    "cloudBuy.signIn.invalidEmail": "הזינו כתובת דוא״ל, למשל name@example.com.",
+    "onboarding.meet.sendCode": "שליחת קוד",
+    "native.accountChat.terms": "מקובל עליי שההודעות שלי והחלק האחרון של השיחה הזו יישלחו לספק שירותי הבינה המלאכותית, ושהתשלום על השימוש בבינה מלאכותית ינוכה מהיתרה בחשבון שלי.",
+    "native.accountChat.change": "שינוי כתובת הדוא״ל",
+    "native.accountChat.sign": "כניסה לחשבון",
+    "native.accountChat.emailLabel": "כתובת דוא״ל"
+  },
+  "mobile": {
+    "mobile_legacy_code": "אפשר להשתמש בקוד שנשלח בדוא״ל רק בחשבונות ללא סיסמה.",
+    "mobile_send_code": "שליחת קוד בדוא״ל",
+    "mobile_invalid_email": "הזינו כתובת דוא״ל תקינה.",
+    "mobile_change_email": "שינוי כתובת הדוא״ל",
+    "mobile_code_help": "אם קיבלתם קוד, הזינו אותו כאן. כדי לבקש קוד נוסף, בחרו באפשרות \"שינוי כתובת הדוא״ל\" ואז באפשרות \"שליחת קוד בדוא״ל\".",
+    "mobile_email": "כתובת דוא״ל",
+    "ui_onboardingcopy_welcome_subtitle": "בנו את צוות ה־AI שלכם",
+    "mobile_device_login": "יצירת חשבון או כניסה לחשבון",
+    "mobile_device_open": "פתיחה בדפדפן",
+    "mobile_device_match": "הזינו את הקוד הזה בדפדפן ואז חזרו לכאן כדי להיכנס לחשבון.",
+    "mobile_device_expired": "קוד המכשיר הזה כבר לא בתוקף. התחילו מחדש את תהליך הכניסה לחשבון.",
+    "mobile_device_pending": "ממתינים לאישור בדפדפן.",
+    "mobile_account_security": "אבטחת החשבון",
+    "mobile_sign_in": "כניסה לחשבון",
+    "mobile_save_history": "שמירת השיחות בחשבון שלי (חובה)",
+    "mobile_otp": "קוד מהדוא״ל"
+  }
+}

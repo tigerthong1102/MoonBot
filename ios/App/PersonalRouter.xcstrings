@@ -6,115 +6,115 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Each send saves a new chat and uses your OpenRouter credit."
+            "value": "Each message you send goes to the selected model through OpenRouter, uses your credit with that service, and is saved in a new chat in your account."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mỗi lần gửi sẽ lưu một cuộc trò chuyện mới và dùng số dư OpenRouter của bạn."
+            "value": "Mỗi tin nhắn bạn gửi sẽ được chuyển qua OpenRouter đến mô hình đã chọn và lưu thành một cuộc trò chuyện mới trong tài khoản của bạn. Phí sẽ được trừ vào số dư của bạn tại dịch vụ này."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cada envío guarda un chat nuevo y usa tu saldo de OpenRouter."
+            "value": "Cada mensaje que envías llega al modelo elegido a través de OpenRouter, consume saldo de ese servicio y se guarda en un chat nuevo de tu cuenta."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chaque envoi enregistre une nouvelle discussion et utilise votre crédit OpenRouter."
+            "value": "Chaque message envoyé est transmis au modèle choisi via OpenRouter, décompté de votre crédit auprès de ce service et enregistré dans une nouvelle discussion de votre compte."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Jede Nachricht wird als neuer Chat gespeichert und nutzt dein OpenRouter-Guthaben."
+            "value": "Jede gesendete Nachricht geht über OpenRouter an das gewählte Modell und wird in einem neuen Chat in deinem Konto gespeichert. Die Kosten werden von deinem dortigen Guthaben abgezogen."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cada envio salva uma nova conversa e usa seu saldo do OpenRouter."
+            "value": "Cada mensagem que você envia passa pelo OpenRouter até chegar ao modelo selecionado, consome seu crédito nesse serviço e é salva em uma nova conversa na sua conta."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ogni invio salva una nuova chat e usa il tuo credito OpenRouter."
+            "value": "Ogni messaggio che invii viene inoltrato al modello scelto tramite OpenRouter, consuma il tuo credito su quel servizio e viene salvato in una nuova chat del tuo account."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Każda wysyłka zapisuje nowy czat i korzysta z Twojego salda OpenRouter."
+            "value": "Każda wiadomość trafia przez OpenRouter do wybranego modelu i jest zapisywana w nowym czacie na Twoim koncie. Opłata jest pobierana z Twojego salda w tej usłudze."
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Her gönderim yeni bir sohbet kaydeder ve OpenRouter kredinizi kullanır."
+            "value": "Her mesajınız OpenRouter üzerinden seçtiğiniz modele gönderilir ve hesabınızda yeni bir sohbete kaydedilir. Ücret, bu hizmetteki kredinizden düşülür."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "При каждой отправке сохраняется новый чат и расходуется ваш баланс OpenRouter."
+            "value": "Каждое отправленное сообщение передаётся выбранной модели через OpenRouter и сохраняется в новом чате вашего аккаунта. Плата списывается с вашего баланса в этом сервисе."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Кожне надсилання зберігає новий чат і використовує ваш баланс OpenRouter."
+            "value": "Кожне повідомлення надсилається вибраній моделі через OpenRouter і зберігається в новому чаті у вашому обліковому записі. Плата списується з вашого балансу в цьому сервісі."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "送信ごとに新しいチャットが保存され、OpenRouter のクレジットが使われます。"
+            "value": "送信するたびに、メッセージは OpenRouter 経由で選択したモデルに送られ、同サービスのクレジットが消費されます。メッセージは毎回、アカウントに新しいチャットとして保存されます。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "메시지를 보낼 때마다 새 채팅이 저장되고 내 OpenRouter 크레딧이 사용됩니다."
+            "value": "메시지를 보낼 때마다 OpenRouter를 통해 선택한 모델로 전송되고 해당 서비스의 크레딧이 차감됩니다. 각 메시지는 내 계정의 새 채팅에 저장됩니다."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "每次发送都会保存一个新对话，并使用你的 OpenRouter 余额。"
+            "value": "你发送的每条消息都会通过 OpenRouter 发送给所选模型，并在你的账号中保存为一条新对话。费用会从你在该服务中的余额中扣除。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "每次傳送都會儲存一個新對話，並使用你的 OpenRouter 餘額。"
+            "value": "每則訊息都會透過 OpenRouter 傳給所選模型，並儲存為你帳戶中的新對話。費用會從你在該服務的餘額中扣除。"
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Setiap pengiriman menyimpan obrolan baru dan menggunakan kredit OpenRouter Anda."
+            "value": "Setiap pesan yang Anda kirim diteruskan ke model pilihan melalui OpenRouter, menggunakan kredit Anda di layanan tersebut, dan disimpan dalam chat baru di akun Anda."
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "हर बार भेजने पर एक नई चैट सेव होती है और आपका OpenRouter क्रेडिट इस्तेमाल होता है।"
+            "value": "आपका हर संदेश OpenRouter के ज़रिए चुने गए मॉडल को भेजा जाता है। हर बार उस सेवा में आपका क्रेडिट इस्तेमाल होता है और संदेश आपके खाते में एक नई चैट में सेव होता है।"
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "การส่งแต่ละครั้งจะบันทึกแชทใหม่และใช้เครดิต OpenRouter ของคุณ"
+            "value": "ระบบจะส่งทุกข้อความผ่าน OpenRouter ไปยังโมเดลที่เลือก โดยใช้เครดิตที่คุณมีกับบริการนี้และบันทึกแต่ละข้อความในแชทใหม่ในบัญชีของคุณ"
           }
         },
         "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "با هر بار ارسال، گفت‌وگوی جدیدی ذخیره می‌شود و از اعتبار OpenRouter شما استفاده می‌شود."
+            "value": "هر پیامی که می‌فرستید از طریق OpenRouter به مدل انتخابی می‌رسد، از اعتبارتان در آن سرویس مصرف می‌کند و در گفت‌وگویی جدید در حسابتان ذخیره می‌شود."
           }
         }
       }
@@ -190,7 +190,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "このセッションで OpenRouter を許可します。StartupBot は暗号化したキーをゲートウェイに保存します。"
+            "value": "このセッションで OpenRouter の利用を許可してください。StartupBot は暗号化したキーを自身のゲートウェイに保存します。"
           }
         },
         "ko": {
@@ -202,13 +202,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "为本次会话授权 OpenRouter。StartupBot 会将加密密钥保存在网关上。"
+            "value": "为本次会话授权 OpenRouter。StartupBot 会将密钥加密后保存在网关上。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "為本次工作階段授權 OpenRouter。StartupBot 會將加密金鑰儲存在閘道上。"
+            "value": "授權這次工作階段使用 OpenRouter。StartupBot 會將金鑰加密後儲存在自己的閘道上。"
           }
         },
         "id": {
@@ -248,7 +248,7 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Kiểm tra lịch sử và chi phí trước khi gửi lại."
+            "value": "Kiểm tra lịch sử trò chuyện và mức sử dụng trước khi gửi lại."
           }
         },
         "es": {
@@ -272,7 +272,7 @@
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Confira o histórico e o uso antes de enviar de novo."
+            "value": "Confira o histórico e o uso antes de enviar novamente."
           }
         },
         "it": {
@@ -302,7 +302,7 @@
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Перед повторним надсиланням перевірте історію та витрати."
+            "value": "Перед повторним надсиланням перевірте історію чатів і дані про використання."
           }
         },
         "ja": {
@@ -338,7 +338,7 @@
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "दोबारा भेजने से पहले इतिहास और उपयोग देखें।"
+            "value": "दोबारा भेजने से पहले चैट का इतिहास और इस्तेमाल का ब्योरा जाँचें।"
           }
         },
         "th": {
@@ -484,7 +484,7 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Không dùng được cho chat"
+            "value": "Không dùng được để trò chuyện"
           }
         },
         "es": {
@@ -568,7 +568,7 @@
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tidak tersedia untuk obrolan"
+            "value": "Tidak tersedia untuk chat"
           }
         },
         "hi": {

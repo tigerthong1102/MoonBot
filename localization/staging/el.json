@@ -1,0 +1,41 @@
+{
+  "source": "712537a76efe8bc82e00aff737779072190a0a7cc8dc107c55ea31afe0e31079",
+  "desktop": {
+    "brand.slogan": "Δημιουργήστε τη δική σας ομάδα AI",
+    "native.accountChat.deviceLogin": "Εγγραφή ή σύνδεση",
+    "native.accountChat.browserOpen": "Άνοιγμα στο πρόγραμμα περιήγησης",
+    "native.accountChat.deviceMatch": "Πληκτρολογήστε αυτόν τον κωδικό στο πρόγραμμα περιήγησης και επιστρέψτε εδώ για να συνδεθείτε.",
+    "native.accountChat.deviceExpired": "Αυτός ο κωδικός συσκευής δεν ισχύει πλέον. Ξεκινήστε ξανά τη διαδικασία σύνδεσης.",
+    "native.accountChat.devicePending": "Σε αναμονή έγκρισης στο πρόγραμμα περιήγησης.",
+    "native.accountChat.legacyCode": "Αποστολή κωδικού μέσω email (μόνο για λογαριασμούς χωρίς κωδικό πρόσβασης)",
+    "native.accountChat.accountSecurity": "Ασφάλεια λογαριασμού",
+    "personalInbox.signIn": "Σύνδεση",
+    "native.accountChat.saving": "Αποθήκευση συνομιλιών στον λογαριασμό μου (υποχρεωτική)",
+    "native.accountChat.codeLabel": "Κωδικός από το email",
+    "cloudBuy.signIn.codeLabel": "Εισαγάγετε τον οκταψήφιο κωδικό που στάλθηκε στη διεύθυνση {email}",
+    "cloudBuy.signIn.invalidEmail": "Εισαγάγετε μια διεύθυνση email, π.χ. name@example.com.",
+    "onboarding.meet.sendCode": "Αποστολή κωδικού",
+    "native.accountChat.terms": "Συμφωνώ να αποστέλλονται τα μηνύματά μου και το πιο πρόσφατο μέρος αυτής της συνομιλίας στον πάροχο υπηρεσιών AI και να πληρώνω για τη χρήση AI από το υπόλοιπο του λογαριασμού μου.",
+    "native.accountChat.change": "Αλλαγή email",
+    "native.accountChat.sign": "Σύνδεση",
+    "native.accountChat.emailLabel": "Διεύθυνση email"
+  },
+  "mobile": {
+    "mobile_legacy_code": "Μπορείτε να χρησιμοποιήσετε κωδικό που λάβατε μέσω email μόνο αν ο λογαριασμός σας δεν έχει κωδικό πρόσβασης.",
+    "mobile_send_code": "Αποστολή κωδικού μέσω email",
+    "mobile_invalid_email": "Εισαγάγετε μια έγκυρη διεύθυνση email.",
+    "mobile_change_email": "Αλλαγή email",
+    "mobile_code_help": "Αν λάβετε κωδικό, εισαγάγετέ τον εδώ. Για να ζητήσετε νέο κωδικό, επιλέξτε «Αλλαγή email» και μετά «Αποστολή κωδικού μέσω email».",
+    "mobile_email": "Διεύθυνση email",
+    "ui_onboardingcopy_welcome_subtitle": "Δημιουργήστε τη δική σας ομάδα AI",
+    "mobile_device_login": "Εγγραφή ή σύνδεση",
+    "mobile_device_open": "Άνοιγμα στο πρόγραμμα περιήγησης",
+    "mobile_device_match": "Πληκτρολογήστε αυτόν τον κωδικό στο πρόγραμμα περιήγησης και επιστρέψτε εδώ για να συνδεθείτε.",
+    "mobile_device_expired": "Αυτός ο κωδικός συσκευής δεν ισχύει πλέον. Ξεκινήστε ξανά τη διαδικασία σύνδεσης.",
+    "mobile_device_pending": "Σε αναμονή έγκρισης στο πρόγραμμα περιήγησης.",
+    "mobile_account_security": "Ασφάλεια λογαριασμού",
+    "mobile_sign_in": "Σύνδεση",
+    "mobile_save_history": "Αποθήκευση συνομιλιών στον λογαριασμό μου (υποχρεωτική)",
+    "mobile_otp": "Κωδικός από το email"
+  }
+}

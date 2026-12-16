@@ -106,12 +106,22 @@ public struct CompanySetup: Sendable {
     public var name = "", goal = "", product = "", audience = "", source = ""
     public var template = "unknown", stage = "", businessLabel = ""
     public init() {}
+    /// Check controls separately from the submitted text. Persian words can contain a non-joiner between letters.
+    static func textForControlCheck(_ text: String) -> String {
+        text.replacingOccurrences(of: #"(?<=\p{L})\x{200C}(?=\p{L})"#, with: "", options: .regularExpression)
+    }
+
+    public static func validField(_ value: String, limit: Int) -> Bool {
+        !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+        value.utf16.count <= limit &&
+        textForControlCheck(value).rangeOfCharacter(from: CharacterSet.controlCharacters.union(.newlines)) == nil
+    }
+
     public var complete: Bool {
         var fields = [(name,100),(goal,300),(product,300),(audience,200),(source,200)]
         if template == "custom" { fields.append((businessLabel,100)) }
         return fields.allSatisfy { value, limit in
-            !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
-            value.utf16.count <= limit && value.rangeOfCharacter(from: CharacterSet.controlCharacters.union(.newlines)) == nil
+            Self.validField(value, limit: limit)
         } && Self.businessTypes.contains(template) && ["new","existing"].contains(stage)
     }
 }
@@ -137,7 +147,7 @@ public enum CompanyAction: Sendable {
     public static func validQuestion(_ text: String) -> Bool {
         let excluded = CharacterSet.controlCharacters.subtracting(CharacterSet(charactersIn: "\n"))
         return !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
-            text.utf16.count <= 600 && text.rangeOfCharacter(from: excluded) == nil
+            text.utf16.count <= 600 && CompanySetup.textForControlCheck(text).rangeOfCharacter(from: excluded) == nil
     }
     case visit(String)
     case create(CompanySetup, version: Int, language: String)

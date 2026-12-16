@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_desktop_preview">Pratinjau</string>
+    <string name="ui_desktop_idle">Siaga</string>
+    <string name="ui_desktop_wait">Menunggu tampilan layar…</string>
+    <string name="ui_desktop_empty">Belum ada yang bisa ditampilkan</string>
+    <string name="ui_desktop_reason">Tampilan layar komputer bot ini hanya diambil saat bot bekerja.</string>
+    <string name="ui_desktop_open">Buka desktop cloud secara langsung</string>
+    <string name="ui_desktop_title">Buka desktop cloud secara langsung?</string>
+    <string name="ui_desktop_control">Perangkat ini akan memiliki kendali penuh atas komputer cloud, termasuk akses ke semua akun yang masih login di komputer tersebut.</string>
+    <string name="ui_desktop_access">Untuk mengendalikan desktop cloud melalui VNC, buka “Pengaturan” → “Perangkat” di komputer dan izinkan perangkat ini mengakses desktop cloud.</string>
+    <string name="ui_share_loading">Menyiapkan konten untuk dibagikan…</string>
+    <string name="ui_share_ready">Pilih tujuan pengiriman</string>
+    <string name="ui_share_sending">Mengirim…</string>
+    <string name="ui_share_sent">Terkirim</string>
+    <string name="ui_share_failed">Perlu perhatian Anda</string>
+    <string name="ui_desktop_error">Desktop cloud tidak dapat dibuka.</string>
+</resources>

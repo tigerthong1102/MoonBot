@@ -243,7 +243,7 @@ struct AgentProfileView: View {
                         }
                         TextField("Name", text: $name)
                             .textInputAutocapitalization(.words)
-                        TextField("Title", text: $title)
+                        TextField("Job title", text: $title)
                         TextField("What this agent does", text: $description, axis: .vertical)
                             .lineLimit(3...8)
                         Toggle("Agent notifications", isOn: $notifications)

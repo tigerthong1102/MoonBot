@@ -12,27 +12,28 @@ import kotlinx.coroutines.flow.asStateFlow
 
 object SettingsPolicy {
     const val NOTIFICATIONS_FOOTER =
-        "Approvals and finished work appear while StartupBot is connected, including " +
-            "frames replayed after a short background pause. Closed-app push needs a " +
-            "separate push-relay release that does not exist yet."
+        "While StartupBot is connected, you can get alerts for approval requests and " +
+            "completed tasks. If you switch apps briefly, you may get missed alerts when you " +
+            "return. Turn on “Background connection” for alerts while using other apps."
 
     const val WORKSPACE_FOOTER =
-        "Routine schedules are safe to manage here. Provider keys, webhook secrets, " +
-            "pairing, revocation, Local VM, and agent execution policy stay on your computer."
+        "You can manage routine schedules and voice settings here. On your computer, you can " +
+            "revoke device access and manage AI model API keys, webhook secrets, pairing " +
+            "permissions, the local VM and agent execution policies."
 
     const val UNPAIR_FOOTER =
-        "Removes the pairing from this phone only. To stop it reaching the computer at all, " +
-            "remove the device in StartupBot → Settings → Phone."
+        "This removes the pairing from this phone only. To revoke access, open StartupBot " +
+            "on your computer, go to Settings → Devices, and remove this phone."
 
     const val NOT_HERE =
-        "API keys, pairing and the Local VM are managed on the computer. This phone is " +
-            "deliberately not allowed to change them."
+        "Use your computer to manage AI model API keys, pairing permissions and the local VM."
 
     const val UNPAIR_CONFIRM_TITLE = "Unpair this phone?"
     const val UNPAIR_CONFIRM_MESSAGE = "You'll need a new pairing code to connect again."
 
     const val EDIT_ADDRESS_MESSAGE =
-        "Enter whatever Phone settings on your computer shows. The pairing itself is kept."
+        "On your computer, select “Connect your phone” in the account menu. If an address " +
+            "appears next to the QR code, enter it here. Your devices stay paired."
 
     fun statusText(resources: Resources, status: Session.Status): String = when (status) {
         Session.Status.Live -> resources.getString(R.string.ui_connected)

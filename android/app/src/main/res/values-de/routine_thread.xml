@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_interval_every">Alle %1$s</string>
+    <string name="ui_interval_start">Beginn</string>
+    <string name="ui_interval_from">Ab %1$s</string>
+    <string name="ui_interval_missing">Intervall nicht verfügbar</string>
+    <string name="ui_once_missing">Einmal · Datum unbekannt</string>
+    <string name="ui_all_days">Jeden Tag</string>
+    <string name="ui_run_running">Läuft</string>
+    <string name="ui_run_cancelled">Abgebrochen</string>
+    <string name="ui_run_missed">Verpasst</string>
+    <string name="ui_run_failed">Fehlgeschlagen</string>
+    <string name="ui_thread_opener">geöffnet von %1$s</string>
+    <string name="ui_thread_closer">geschlossen von %1$s</string>
+    <string name="ui_thread_closed">Geschlossen</string>
+    <string name="ui_thread_snoozed">Zurückgestellt</string>
+    <string name="ui_thread_teammate">Wartet auf Teammitglied</string>
+    <string name="ui_thread_untitled">Thread ohne Titel</string>
+    <string name="ui_run_deleted">Gelöschter Agent</string>
+    <string name="ui_run_maus">Dieser Computer</string>
+    <string name="ui_run_cloud">Cloud-VM</string>
+    <string name="ui_run_paused">Pausiert</string>
+    <string name="ui_run_needs_you">Wartet auf dich</string>
+    <string name="ui_run_completed">Abgeschlossen</string>
+    <string name="ui_run_maus_note">Verwendet das Modell und die Computereinstellung, die für diesen Agenten auf dem gekoppelten Computer ausgewählt sind.</string>
+    <string name="ui_run_cloud_note">Der Agent und seine Tools laufen in der zugehörigen virtuellen Maschine von Box. Die VM wird bei jeder Ausführung automatisch aktiviert. Lass StartupBot geöffnet, damit die Aufgabe planmäßig starten kann.</string>
+    <string name="ui_run_blocked_note">Die Auswahl der Cloud-VM bleibt erhalten. Die Routine kann erst starten, wenn auf dem gekoppelten Computer ein API-Schlüssel für Box eingerichtet und ein Box-Agent verfügbar ist.</string>
+    <string name="ui_run_limit">Max. %1$s Min.</string>
+    <string name="ui_run_limit_info">Optional. Sobald die eingestellte Laufzeit erreicht ist, wird die Ausführung gestoppt. Das ändert nicht, wie oft die Routine startet.</string>
+    <string name="ui_desktop_browser">Auf diesem Smartphone ist kein Browser verfügbar, der den Cloud-Desktop öffnen kann.</string>
+</resources>

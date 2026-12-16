@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_desktop_preview">Aperçu</string>
+    <string name="ui_desktop_idle">Inactif</string>
+    <string name="ui_desktop_wait">En attente d’une image…</string>
+    <string name="ui_desktop_empty">Rien à afficher pour l’instant</string>
+    <string name="ui_desktop_reason">L’écran de l’ordinateur de ce bot n’est capturé que lorsque le bot travaille.</string>
+    <string name="ui_desktop_open">Ouvrir le bureau cloud en direct</string>
+    <string name="ui_desktop_title">Ouvrir le bureau cloud en direct ?</string>
+    <string name="ui_desktop_control">Cet appareil aura le contrôle total de l’ordinateur dans le cloud, y compris l’accès à tous les comptes et services qui y sont connectés.</string>
+    <string name="ui_desktop_access">Pour contrôler le bureau cloud via VNC, ouvrez « Paramètres » → « Appareils » sur votre ordinateur et autorisez cet appareil à accéder au bureau cloud.</string>
+    <string name="ui_share_loading">Préparation du partage…</string>
+    <string name="ui_share_ready">Choisissez la destination</string>
+    <string name="ui_share_sending">Envoi…</string>
+    <string name="ui_share_sent">Envoyé</string>
+    <string name="ui_share_failed">Intervention requise</string>
+    <string name="ui_desktop_error">Impossible d’ouvrir le bureau cloud.</string>
+</resources>

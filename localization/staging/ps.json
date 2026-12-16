@@ -1,0 +1,41 @@
+{
+  "source": "712537a76efe8bc82e00aff737779072190a0a7cc8dc107c55ea31afe0e31079",
+  "desktop": {
+    "brand.slogan": "د مصنوعي ځیرکتیا خپله ډله جوړه کړئ",
+    "native.accountChat.deviceLogin": "کارن حساب جوړ کړئ یا ننوځئ",
+    "native.accountChat.browserOpen": "په براوزر کې یې پرانیزئ",
+    "native.accountChat.deviceMatch": "دا کوډ په خپل براوزر کې ولیکئ، بیا د ننوتلو لپاره بېرته دلته راشئ.",
+    "native.accountChat.deviceExpired": "د وسیلې دا کوډ نور د اعتبار وړ نه دی. د ننوتلو بهیر بیا پیل کړئ.",
+    "native.accountChat.devicePending": "په براوزر کې د تایید په تمه یو.",
+    "native.accountChat.legacyCode": "کوډ په برېښنالیک ولېږئ (یوازې د هغو حسابونو لپاره چې پټنوم نه لري)",
+    "native.accountChat.accountSecurity": "د کارن حساب خوندیتوب",
+    "personalInbox.signIn": "ننوځئ",
+    "native.accountChat.saving": "خبرې اترې زما په حساب کې خوندي کړئ (حتمي ده)",
+    "native.accountChat.codeLabel": "د برېښنالیک کوډ",
+    "cloudBuy.signIn.codeLabel": "هغه ۸ رقمي کوډ ولیکئ چې {email} ته لېږل شوی",
+    "cloudBuy.signIn.invalidEmail": "د name@example.com په څېر د برېښنالیک پته ولیکئ.",
+    "onboarding.meet.sendCode": "کوډ ولېږئ",
+    "native.accountChat.terms": "زه موافق یم چې زما پیغامونه او د همدې خبرو اترو وروستۍ برخه د AI خدمت چمتو کوونکي ته ولېږل شي او د AI د کارولو لګښت زما د حساب له پاتې پیسو ورکړل شي.",
+    "native.accountChat.change": "برېښنالیک بدل کړئ",
+    "native.accountChat.sign": "ننوځئ",
+    "native.accountChat.emailLabel": "برېښنالیک"
+  },
+  "mobile": {
+    "mobile_email": "برېښنالیک",
+    "mobile_change_email": "برېښنالیک بدل کړئ",
+    "mobile_invalid_email": "د برېښنالیک سمه پته ولیکئ.",
+    "mobile_send_code": "کوډ په برېښنالیک ولېږئ",
+    "mobile_legacy_code": "یوازې هغه حسابونه چې پټنوم نه لري، په برېښنالیک لېږل شوی کوډ کارولی شي.",
+    "mobile_code_help": "که کوډ درورسېد، دلته یې ولیکئ. د بل کوډ غوښتلو لپاره لومړی «برېښنالیک بدل کړئ» او بیا «کوډ په برېښنالیک ولېږئ» وټاکئ.",
+    "ui_onboardingcopy_welcome_subtitle": "د مصنوعي ځیرکتیا خپله ډله جوړه کړئ",
+    "mobile_device_login": "کارن حساب جوړ کړئ یا ننوځئ",
+    "mobile_device_open": "په براوزر کې یې پرانیزئ",
+    "mobile_device_match": "دا کوډ په خپل براوزر کې ولیکئ، بیا د ننوتلو لپاره بېرته دلته راشئ.",
+    "mobile_device_expired": "د وسیلې دا کوډ نور د اعتبار وړ نه دی. د ننوتلو بهیر بیا پیل کړئ.",
+    "mobile_device_pending": "په براوزر کې د تایید په تمه یو.",
+    "mobile_account_security": "د کارن حساب خوندیتوب",
+    "mobile_sign_in": "ننوځئ",
+    "mobile_save_history": "خبرې اترې زما په حساب کې خوندي کړئ (حتمي ده)",
+    "mobile_otp": "د برېښنالیک کوډ"
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "source": "712537a76efe8bc82e00aff737779072190a0a7cc8dc107c55ea31afe0e31079",
+  "desktop": {
+    "brand.slogan": "შექმენით თქვენი AI გუნდი",
+    "native.accountChat.deviceLogin": "რეგისტრაცია ან შესვლა",
+    "native.accountChat.browserOpen": "ბრაუზერში გახსნა",
+    "native.accountChat.deviceMatch": "შეიყვანეთ ეს კოდი ბრაუზერში, შემდეგ კი აქ დაბრუნდით ანგარიშში შესასვლელად.",
+    "native.accountChat.deviceExpired": "მოწყობილობის ეს კოდი აღარ მოქმედებს. თავიდან დაიწყეთ ანგარიშში შესვლა.",
+    "native.accountChat.devicePending": "ველოდებით დადასტურებას ბრაუზერში.",
+    "native.accountChat.legacyCode": "კოდის ელფოსტით გაგზავნა (მხოლოდ უპაროლო ანგარიშებისთვის)",
+    "native.accountChat.accountSecurity": "ანგარიშის უსაფრთხოება",
+    "personalInbox.signIn": "შესვლა",
+    "native.accountChat.saving": "ჩატების შენახვა ჩემს ანგარიშში (სავალდებულოა)",
+    "native.accountChat.codeLabel": "ელფოსტით მიღებული კოდი",
+    "cloudBuy.signIn.codeLabel": "შეიყვანეთ მისამართზე {email} გაგზავნილი 8-ციფრიანი კოდი",
+    "cloudBuy.signIn.invalidEmail": "შეიყვანეთ ელფოსტის მისამართი, მაგალითად, name@example.com.",
+    "onboarding.meet.sendCode": "კოდის გაგზავნა",
+    "native.accountChat.terms": "თანახმა ვარ, ჩემი შეტყობინებები და ამ ჩატის ბოლო ნაწილი გაეგზავნოს AI სერვისის მომწოდებელს და AI სერვისით სარგებლობის საფასური ჩემი ანგარიშის ნაშთიდან გადავიხადო.",
+    "native.accountChat.change": "ელფოსტის შეცვლა",
+    "native.accountChat.sign": "შესვლა",
+    "native.accountChat.emailLabel": "ელფოსტა"
+  },
+  "mobile": {
+    "mobile_email": "ელფოსტა",
+    "mobile_change_email": "ელფოსტის შეცვლა",
+    "mobile_invalid_email": "შეიყვანეთ ელფოსტის სწორი მისამართი.",
+    "mobile_send_code": "კოდის ელფოსტით გაგზავნა",
+    "mobile_legacy_code": "ელფოსტით გაგზავნილი კოდის გამოყენება მხოლოდ უპაროლო ანგარიშებისთვის შეიძლება.",
+    "mobile_code_help": "თუ კოდს მიიღებთ, აქ შეიყვანეთ. ახალი კოდის მოთხოვნისთვის ჯერ აირჩიეთ „ელფოსტის შეცვლა“, შემდეგ კი „კოდის ელფოსტით გაგზავნა“.",
+    "ui_onboardingcopy_welcome_subtitle": "შექმენით თქვენი AI გუნდი",
+    "mobile_device_login": "რეგისტრაცია ან შესვლა",
+    "mobile_device_open": "ბრაუზერში გახსნა",
+    "mobile_device_match": "შეიყვანეთ ეს კოდი ბრაუზერში, შემდეგ კი აქ დაბრუნდით ანგარიშში შესასვლელად.",
+    "mobile_device_expired": "მოწყობილობის ეს კოდი აღარ მოქმედებს. თავიდან დაიწყეთ ანგარიშში შესვლა.",
+    "mobile_device_pending": "ველოდებით დადასტურებას ბრაუზერში.",
+    "mobile_account_security": "ანგარიშის უსაფრთხოება",
+    "mobile_sign_in": "შესვლა",
+    "mobile_save_history": "ჩატების შენახვა ჩემს ანგარიშში (სავალდებულოა)",
+    "mobile_otp": "ელფოსტით მიღებული კოდი"
+  }
+}

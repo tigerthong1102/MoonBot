@@ -1,8 +1,49 @@
+import CompanionCore
 import Foundation
 import XCTest
 @testable import StartupBot
 
 final class MobileRoutineLocaleTests: XCTestCase {
+    @MainActor
+    func testConversationStampsTrackInAppLanguageChanges() throws {
+        let defaults = UserDefaults.standard
+        let previous = defaults.object(forKey: PrefKey.language)
+        defer { defaults.set(previous, forKey: PrefKey.language) }
+        let past = try XCTUnwrap(Calendar.current.date(byAdding: .day, value: -20, to: Date()))
+        for tag in ["vi", "ja", "fr", "fa", "en"] {
+            defaults.set(tag, forKey: PrefKey.language)
+            let expected = past.formatted(.dateTime.day().month(.abbreviated).locale(Locale(identifier: tag)))
+            XCTAssertEqual(RelativeStamp.list(past.timeIntervalSince1970 * 1000), expected, tag)
+            XCTAssertTrue(RelativeStamp.separator(past).hasPrefix(expected), tag)
+        }
+        XCTAssertEqual(RelativeStamp.list(.nan), "")
+    }
+
+    @MainActor
+    func testScheduleFormattingPreservesPairedWallTimeAndLocalizesDurations() {
+        let defaults = UserDefaults.standard
+        let previous = defaults.object(forKey: PrefKey.language)
+        defer { defaults.set(previous, forKey: PrefKey.language) }
+        let schedule = RoutineSchedule.daily(time: "09:05", weekdays: [1, 3, 5])
+        let recurring = RoutineSchedule.interval(everyMinutes: 75, anchorAt: Date(timeIntervalSince1970: 1700000000))
+        for choice in AppLanguage.companyChoices {
+            defaults.set(choice.rawValue, forKey: PrefKey.language)
+            let locale = AppLanguage.currentLocale
+            let time = RoutineFormatting.clock("09:05", locale: locale)
+            XCTAssertTrue(schedule.summary(locale: locale).hasSuffix(time), choice.rawValue)
+            XCTAssertEqual(schedule.time, "09:05")
+            let duration = RoutineFormatting.duration(75, locale: locale)
+            let label = recurring.summary(locale: locale)
+            XCTAssertTrue(label.contains(duration), choice.rawValue)
+            if choice != .english {
+                XCTAssertFalse(label.contains("Starting "), choice.rawValue)
+                XCTAssertFalse(label.contains("Every "), choice.rawValue)
+            }
+        }
+        XCTAssertEqual(RoutineFormatting.clock("09:05", locale: Locale(identifier: "vi_VN")), "09:05")
+        XCTAssertEqual(RoutineFormatting.clock(nil, locale: .current), "—")
+    }
+
     @MainActor
     func testStandaloneRoutineNoticeInSupportedLanguages() {
         let defaults = UserDefaults.standard
@@ -17,7 +58,7 @@ final class MobileRoutineLocaleTests: XCTestCase {
         defaults.set("vi", forKey: PrefKey.language)
         XCTAssertEqual(
             AppLanguage.message(LocalizedStringResource("Workspace routines need a connected workspace", table: "StartupBotMobile")),
-            "Lịch của không gian làm việc cần kết nối với không gian đó"
+            "Cần kết nối với không gian làm việc để dùng các tác vụ định kỳ ở đó"
         )
         XCTAssertEqual(
             AppLanguage.message(LocalizedStringResource("View personal AI results in Scheduled AI. Push notifications for these runs are unavailable.", table: "StartupBotMobile")),

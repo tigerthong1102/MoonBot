@@ -1,0 +1,41 @@
+{
+  "source": "712537a76efe8bc82e00aff737779072190a0a7cc8dc107c55ea31afe0e31079",
+  "desktop": {
+    "brand.slogan": "আপনার এআই দল গড়ুন",
+    "native.accountChat.deviceLogin": "অ্যাকাউন্ট খুলুন বা সাইন ইন করুন",
+    "native.accountChat.browserOpen": "ব্রাউজারে খুলুন",
+    "native.accountChat.deviceMatch": "ব্রাউজারে এই কোডটি দিন। তারপর সাইন ইন করতে এখানে ফিরে আসুন।",
+    "native.accountChat.deviceExpired": "এই ডিভাইসের কোডটি আর বৈধ নয়। আবার শুরু থেকে সাইন ইন করুন।",
+    "native.accountChat.devicePending": "ব্রাউজারে অনুমোদনের অপেক্ষা চলছে।",
+    "native.accountChat.legacyCode": "ইমেলে কোড পাঠান (শুধু যেসব অ্যাকাউন্টে পাসওয়ার্ড নেই সেগুলোর জন্য)",
+    "native.accountChat.accountSecurity": "অ্যাকাউন্টের নিরাপত্তা",
+    "personalInbox.signIn": "সাইন ইন করুন",
+    "native.accountChat.saving": "আমার অ্যাকাউন্টে চ্যাটগুলো সংরক্ষণ করুন (আবশ্যক)",
+    "native.accountChat.codeLabel": "ইমেল কোড",
+    "cloudBuy.signIn.codeLabel": "{email} ঠিকানায় পাঠানো ৮ অঙ্কের কোডটি দিন",
+    "cloudBuy.signIn.invalidEmail": "name@example.com-এর মতো একটি ইমেল ঠিকানা দিন।",
+    "onboarding.meet.sendCode": "কোড পাঠান",
+    "native.accountChat.terms": "আমি আমার বার্তা ও এই চ্যাটের সাম্প্রতিক কথোপকথন এআই সেবাদাতার কাছে পাঠাতে এবং আমার অ্যাকাউন্টের ব্যালেন্স থেকে এআই ব্যবহারের খরচ দিতে সম্মত।",
+    "native.accountChat.change": "ইমেল বদলান",
+    "native.accountChat.sign": "সাইন ইন করুন",
+    "native.accountChat.emailLabel": "ইমেল"
+  },
+  "mobile": {
+    "mobile_legacy_code": "শুধু যেসব অ্যাকাউন্টে পাসওয়ার্ড নেই সেগুলোর জন্য ইমেল কোড ব্যবহার করা যাবে।",
+    "mobile_send_code": "ইমেলে কোড পাঠান",
+    "mobile_invalid_email": "একটি বৈধ ইমেল ঠিকানা দিন।",
+    "mobile_change_email": "ইমেল বদলান",
+    "mobile_code_help": "কোড পেলে এখানে দিন। আরেকটি কোড পেতে প্রথমে “ইমেল বদলান”, তারপর “ইমেলে কোড পাঠান” বেছে নিন।",
+    "mobile_email": "ইমেল",
+    "ui_onboardingcopy_welcome_subtitle": "আপনার এআই দল গড়ুন",
+    "mobile_device_login": "অ্যাকাউন্ট খুলুন বা সাইন ইন করুন",
+    "mobile_device_open": "ব্রাউজারে খুলুন",
+    "mobile_device_match": "ব্রাউজারে এই কোডটি দিন। তারপর সাইন ইন করতে এখানে ফিরে আসুন।",
+    "mobile_device_expired": "এই ডিভাইসের কোডটি আর বৈধ নয়। আবার শুরু থেকে সাইন ইন করুন।",
+    "mobile_device_pending": "ব্রাউজারে অনুমোদনের অপেক্ষা চলছে।",
+    "mobile_account_security": "অ্যাকাউন্টের নিরাপত্তা",
+    "mobile_sign_in": "সাইন ইন করুন",
+    "mobile_save_history": "আমার অ্যাকাউন্টে চ্যাটগুলো সংরক্ষণ করুন (আবশ্যক)",
+    "mobile_otp": "ইমেল কোড"
+  }
+}

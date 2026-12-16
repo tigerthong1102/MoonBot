@@ -42,21 +42,16 @@ import com.openmausbot.companion.core.VoiceProvider
 import kotlinx.coroutines.launch
 
 object VoiceSettingsRules {
-    const val HEADER: String = "Calls and spoken replies"
-    const val HEADER_FOOTER: String = "Calls use the voice set up on your computer. Each bot's voice is chosen on its profile."
-    const val SYSTEM_NOTE: String = "This computer is using its built-in voices. Switch to ElevenLabs to use a key from here."
-    const val KEY_FOOTER: String =
-        "The key is checked and stored on your computer, never on this phone. Get one at elevenlabs.io → Settings → API Keys."
-    const val SAVED: String = "Key saved. Calls are ready."
-    const val REMOVED: String = "Key removed."
-
-    fun statusText(status: ConfigStatus?): String? = status?.let { if (it.isTTSConfigured) "Ready" else "Not set up" }
+    fun statusText(status: ConfigStatus?): Int? = status?.let {
+        if (it.isTTSConfigured) R.string.ui_voice_ready else R.string.ui_voice_not_set_up
+    }
 
     fun usesSystemVoices(status: ConfigStatus?): Boolean = status?.voiceProvider == VoiceProvider.SYSTEM
 
     fun showsKeyField(status: ConfigStatus?): Boolean = !usesSystemVoices(status)
 
-    fun saveLabel(status: ConfigStatus?): String = if (status?.isTTSConfigured == true) "Replace key" else "Save key"
+    fun saveLabel(status: ConfigStatus?): Int =
+        if (status?.isTTSConfigured == true) R.string.ui_voice_replace_key else R.string.ui_voice_save_key
 
     fun canSave(key: String, saving: Boolean): Boolean = !saving && key.isNotBlank()
 
@@ -67,6 +62,8 @@ object VoiceSettingsRules {
 fun VoiceSettingsScreen(onBack: () -> Unit) {
     val session = LocalCompanion.current.session
     val scope = rememberCoroutineScope()
+    val saved = stringResource(R.string.ui_voice_saved)
+    val removed = stringResource(R.string.ui_voice_removed)
     var status by remember { mutableStateOf<ConfigStatus?>(null) }
     var key by remember { mutableStateOf("") }
     var saving by remember { mutableStateOf(false) }
@@ -118,7 +115,7 @@ fun VoiceSettingsScreen(onBack: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(VoiceSettingsRules.HEADER.uppercase(), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = secondaryTint)
+                Text(stringResource(R.string.ui_voice_header), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = secondaryTint)
                 HorizontalDivider()
                 Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(R.string.ui_status), fontSize = 15.sp, color = secondaryTint, modifier = Modifier.weight(1f))
@@ -127,19 +124,19 @@ fun VoiceSettingsScreen(onBack: () -> Unit) {
                         CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                     } else {
                         Text(
-                            text = text,
+                            text = stringResource(text),
                             fontSize = 15.sp,
                             color = if (status?.isTTSConfigured == true) Color(0xFF009957) else secondaryTint,
                         )
                     }
                 }
                 if (VoiceSettingsRules.usesSystemVoices(status)) {
-                    Text(VoiceSettingsRules.SYSTEM_NOTE, fontSize = 13.sp, color = secondaryTint)
+                    Text(stringResource(R.string.ui_voice_system_note), fontSize = 13.sp, color = secondaryTint)
                     ActionRow(text = stringResource(R.string.ui_use_elevenlabs), enabled = !saving) {
                         run({ session.updateVoiceProvider("elevenlabs") }, success = null)
                     }
                 }
-                Text(VoiceSettingsRules.HEADER_FOOTER, fontSize = 13.sp, color = secondaryTint)
+                Text(stringResource(R.string.ui_voice_header_footer), fontSize = 13.sp, color = secondaryTint)
             }
 
             if (VoiceSettingsRules.showsKeyField(status)) {
@@ -158,7 +155,7 @@ fun VoiceSettingsScreen(onBack: () -> Unit) {
                     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Box(modifier = Modifier.weight(1f)) {
                             ActionRow(
-                                text = VoiceSettingsRules.saveLabel(status),
+                                text = stringResource(VoiceSettingsRules.saveLabel(status)),
                                 enabled = VoiceSettingsRules.canSave(key, saving),
                             ) {
                                 val entered = key
@@ -168,7 +165,7 @@ fun VoiceSettingsScreen(onBack: () -> Unit) {
                                         if (error == null) key = ""
                                         error
                                     },
-                                    success = VoiceSettingsRules.SAVED,
+                                    success = saved,
                                 )
                             }
                         }
@@ -176,7 +173,7 @@ fun VoiceSettingsScreen(onBack: () -> Unit) {
                     }
                     if (VoiceSettingsRules.canRemove(status, saving = false)) {
                         ActionRow(text = stringResource(R.string.ui_remove_key), enabled = !saving, destructive = true) {
-                            run({ session.updateVoiceKey("") }, success = VoiceSettingsRules.REMOVED)
+                            run({ session.updateVoiceKey("") }, success = removed)
                         }
                     }
                     message?.let {
@@ -186,7 +183,7 @@ fun VoiceSettingsScreen(onBack: () -> Unit) {
                             color = if (messageIsError) Color(0xFFFF9800) else Color(0xFF009957),
                         )
                     }
-                    Text(VoiceSettingsRules.KEY_FOOTER, fontSize = 13.sp, color = secondaryTint)
+                    Text(stringResource(R.string.ui_voice_key_footer), fontSize = 13.sp, color = secondaryTint)
                 }
             } else {
                 message?.let { Text(text = it, fontSize = 13.sp, color = Color(0xFFFF9800)) }

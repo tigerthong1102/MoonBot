@@ -1,0 +1,41 @@
+{
+  "source": "712537a76efe8bc82e00aff737779072190a0a7cc8dc107c55ea31afe0e31079",
+  "desktop": {
+    "brand.slogan": "የራስዎን የAI ቡድን ይገንቡ",
+    "native.accountChat.deviceLogin": "ይመዝገቡ ወይም ይግቡ",
+    "native.accountChat.browserOpen": "በአሳሽ ይክፈቱ",
+    "native.accountChat.deviceMatch": "ይህን ኮድ በአሳሽዎ ያስገቡ፣ ከዚያም ወደ መለያዎ ለመግባት ወደዚህ ይመለሱ።",
+    "native.accountChat.deviceExpired": "ይህ የመሣሪያ ኮድ ከአሁን በኋላ አይሠራም። የመግቢያ ሂደቱን እንደገና ይጀምሩ።",
+    "native.accountChat.devicePending": "በአሳሽ ውስጥ የሚሰጠውን ፈቃድ በመጠበቅ ላይ።",
+    "native.accountChat.legacyCode": "ኮድ በኢሜይል ይላኩ (የይለፍ ቃል ለሌላቸው መለያዎች ብቻ)",
+    "native.accountChat.accountSecurity": "የመለያ ደህንነት",
+    "personalInbox.signIn": "ይግቡ",
+    "native.accountChat.saving": "ውይይቶችን በመለያዬ ያስቀምጡ (ግዴታ ነው)",
+    "native.accountChat.codeLabel": "በኢሜይል የተላከ ኮድ",
+    "cloudBuy.signIn.codeLabel": "ወደ {email} የተላከውን ባለ 8 አሃዝ ኮድ ያስገቡ",
+    "cloudBuy.signIn.invalidEmail": "እንደ name@example.com ያለ የኢሜይል አድራሻ ያስገቡ።",
+    "onboarding.meet.sendCode": "ኮድ ይላኩ",
+    "native.accountChat.terms": "መልዕክቶቼና የዚህ ውይይት የቅርብ ጊዜ ክፍል ለAI አገልግሎት አቅራቢው እንዲላኩ፣ የAI አጠቃቀም ክፍያም በመለያዬ ከቀረው ገንዘብ እንዲከፈል እስማማለሁ።",
+    "native.accountChat.change": "ኢሜይል ይቀይሩ",
+    "native.accountChat.sign": "ይግቡ",
+    "native.accountChat.emailLabel": "ኢሜይል"
+  },
+  "mobile": {
+    "mobile_email": "ኢሜይል",
+    "mobile_change_email": "ኢሜይል ይቀይሩ",
+    "mobile_invalid_email": "ትክክለኛ የኢሜይል አድራሻ ያስገቡ።",
+    "mobile_send_code": "ኮድ በኢሜይል ይላኩ",
+    "mobile_legacy_code": "በኢሜይል የተላከ ኮድ መጠቀም የሚቻለው የይለፍ ቃል ለሌላቸው መለያዎች ብቻ ነው።",
+    "mobile_code_help": "ኮድ ከደረስዎት እዚህ ያስገቡ። ሌላ ኮድ ለመጠየቅ መጀመሪያ «ኢሜይል ይቀይሩ»፣ ከዚያ «ኮድ በኢሜይል ይላኩ» ይምረጡ።",
+    "ui_onboardingcopy_welcome_subtitle": "የራስዎን የAI ቡድን ይገንቡ",
+    "mobile_device_login": "ይመዝገቡ ወይም ይግቡ",
+    "mobile_device_open": "በአሳሽ ይክፈቱ",
+    "mobile_device_match": "ይህን ኮድ በአሳሽዎ ያስገቡ፣ ከዚያም ወደ መለያዎ ለመግባት ወደዚህ ይመለሱ።",
+    "mobile_device_expired": "ይህ የመሣሪያ ኮድ ከአሁን በኋላ አይሠራም። የመግቢያ ሂደቱን እንደገና ይጀምሩ።",
+    "mobile_device_pending": "በአሳሽ ውስጥ የሚሰጠውን ፈቃድ በመጠበቅ ላይ።",
+    "mobile_account_security": "የመለያ ደህንነት",
+    "mobile_sign_in": "ይግቡ",
+    "mobile_save_history": "ውይይቶችን በመለያዬ ያስቀምጡ (ግዴታ ነው)",
+    "mobile_otp": "በኢሜይል የተላከ ኮድ"
+  }
+}

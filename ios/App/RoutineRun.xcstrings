@@ -1,0 +1,48 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "Completed": {"extractionState": "manual", "localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Completed"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Abgeschlossen"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Completada"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Terminée"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "पूरा हुआ"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "完了"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Concluída"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "已完成"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "已完成"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Завершено"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Đã hoàn thành"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Tamamlandı"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Ukończono"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Завершено"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Completata"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "완료"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Selesai"}},
+        "th": {"stringUnit": {"state": "translated", "value": "เสร็จแล้ว"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "تکمیل شد"}}
+    }},
+    "Needs you": {"extractionState": "manual", "localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Needs you"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Wartet auf dich"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Requiere tu atención"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Intervention requise"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "आपकी कार्रवाई ज़रूरी है"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "あなたの対応待ち"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Precisa de você"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "待你处理"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "待你處理"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Чекає на вас"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Cần bạn xử lý"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Sizi bekliyor"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Wymaga Twojej uwagi"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Требуется ваше участие"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Richiede il tuo intervento"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "사용자 조치 필요"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Perlu tindakan Anda"}},
+        "th": {"stringUnit": {"state": "translated", "value": "ต้องการให้คุณช่วย"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "نیاز به توجه شما"}}
+    }}
+  },
+  "version": "1.0"
+}

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_interval_every">Ogni %1$s</string>
+    <string name="ui_interval_start">Inizio</string>
+    <string name="ui_interval_from">Inizio: %1$s</string>
+    <string name="ui_interval_missing">Intervallo non disponibile</string>
+    <string name="ui_once_missing">Una volta · data non disponibile</string>
+    <string name="ui_all_days">Ogni giorno</string>
+    <string name="ui_run_running">In corso</string>
+    <string name="ui_run_cancelled">Annullata</string>
+    <string name="ui_run_missed">Saltata</string>
+    <string name="ui_run_failed">Non riuscita</string>
+    <string name="ui_thread_opener">aperta da %1$s</string>
+    <string name="ui_thread_closer">chiusa da %1$s</string>
+    <string name="ui_thread_closed">Chiusa</string>
+    <string name="ui_thread_snoozed">Posticipata</string>
+    <string name="ui_thread_teammate">In attesa di un collega</string>
+    <string name="ui_thread_untitled">Conversazione senza titolo</string>
+    <string name="ui_run_deleted">Agente eliminato</string>
+    <string name="ui_run_maus">Questo computer</string>
+    <string name="ui_run_cloud">VM cloud</string>
+    <string name="ui_run_paused">In pausa</string>
+    <string name="ui_run_needs_you">Richiede il tuo intervento</string>
+    <string name="ui_run_completed">Completata</string>
+    <string name="ui_run_maus_note">Sul computer abbinato vengono usati il modello e le impostazioni del computer scelti per questo agente.</string>
+    <string name="ui_run_cloud_note">L’agente e i suoi strumenti vengono eseguiti nella sua macchina virtuale Box. La VM si riattiva automaticamente a ogni esecuzione. Lascia StartupBot in esecuzione perché possa avviare l’attività all’orario previsto.</string>
+    <string name="ui_run_blocked_note">La scelta della VM cloud resta salvata. Per poterla usare, sul computer abbinato devono essere presenti una chiave API di Box configurata e un agente Box disponibile.</string>
+    <string name="ui_run_limit">Max %1$s min</string>
+    <string name="ui_run_limit_info">Facoltativo. L’esecuzione si interrompe allo scadere del tempo impostato. La frequenza della routine resta invariata.</string>
+    <string name="ui_desktop_browser">Su questo telefono non è disponibile un browser per aprire il desktop cloud.</string>
+</resources>

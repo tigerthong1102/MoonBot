@@ -75,9 +75,16 @@ final class ThreadNavigationUITests: XCTestCase {
         XCTAssertTrue(app.buttons["thread.preview-icloud"].exists)
         XCTAssertFalse(app.buttons["thread.preview-weekend"].exists)
         XCTAssertFalse(app.buttons["thread.preview-routine"].exists)
+        let result = app.buttons["thread.preview-icloud"]
+        if !result.isHittable || result.frame.maxY > search.frame.minY {
+            search.typeText("\n")
+            XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
+        }
+        XCTAssertTrue(result.isHittable)
+        XCTAssertLessThanOrEqual(result.frame.maxY, search.frame.minY)
         recordScreenshot("Home search for Email folder", in: app)
 
-        app.buttons["thread.preview-icloud"].tap()
+        result.tap()
         assertThread("Triage iCloud", in: app)
         app.buttons["Back"].tap()
         XCTAssertTrue(app.buttons["Cancel"].waitForExistence(timeout: 5))
@@ -160,7 +167,7 @@ final class ThreadNavigationUITests: XCTestCase {
         create.tap()
         let error = app.descendants(matching: .any).matching(identifier: "thread-action-error").firstMatch
         XCTAssertTrue(error.waitForExistence(timeout: 5))
-        XCTAssertTrue(error.label.contains("Couldn't create the thread"))
+        XCTAssertTrue(error.label.replacingOccurrences(of: "’", with: "'").contains("Couldn't create the thread"))
         XCTAssertTrue(create.exists)
         XCTAssertTrue(create.isEnabled)
         XCTAssertTrue(app.buttons["thread-preview-gmail"].exists)
@@ -203,18 +210,19 @@ final class ThreadNavigationUITests: XCTestCase {
         app.terminate()
         app.launchArguments = [
             "-store-preview", "-threads-preview",
-            "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+            "-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-companion.prefs.language", "en",
             "-companion.prefs.islandIntro", "never",
             "-companion.onboarding.welcomeSeen", "YES",
             "-companion.onboarding.notificationsSeen", "YES"
         ]
         if standalone { app.launchArguments.append("-standalone-threads-preview") }
         app.launch()
-        if app.buttons["Connect computer"].exists {
+        let roster = app.buttons["threads-toggle.preview-pepper"]
+        if !roster.waitForExistence(timeout: 10) {
             app.terminate()
             app.launch()
+            XCTAssertTrue(roster.waitForExistence(timeout: 10))
         }
-        XCTAssertTrue(app.buttons["threads-toggle.preview-pepper"].waitForExistence(timeout: 10))
         return app
     }
 

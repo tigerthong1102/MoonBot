@@ -2371,8 +2371,8 @@ enum Chat: Identifiable, Hashable {
 
     var threadTitle: String {
         switch self {
-        case let .bot(bot): return bot.tasks?.first { $0.threadId == bot.threadId }?.displayTitle ?? "Untitled thread"
-        case let .room(room): return room.tasks?.first { $0.threadId == room.threadId }?.displayTitle ?? "Conversation"
+        case let .bot(bot): return bot.tasks?.first { $0.threadId == bot.threadId }?.localizedDisplayTitle ?? AppLanguage.message("Untitled thread")
+        case let .room(room): return room.tasks?.first { $0.threadId == room.threadId }?.localizedDisplayTitle ?? AppLanguage.message("Conversation")
         }
     }
 

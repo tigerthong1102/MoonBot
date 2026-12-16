@@ -1,0 +1,41 @@
+{
+  "source": "712537a76efe8bc82e00aff737779072190a0a7cc8dc107c55ea31afe0e31079",
+  "desktop": {
+    "brand.slogan": "Creează-ți propria echipă de agenți AI",
+    "native.accountChat.deviceLogin": "Creează un cont sau conectează-te",
+    "native.accountChat.browserOpen": "Deschide în browser",
+    "native.accountChat.deviceMatch": "Introdu acest cod în browser, apoi revino aici pentru a te conecta.",
+    "native.accountChat.deviceExpired": "Acest cod de dispozitiv nu mai este valabil. Reia conectarea.",
+    "native.accountChat.devicePending": "Se așteaptă aprobarea în browser.",
+    "native.accountChat.legacyCode": "Trimite codul prin e-mail (doar pentru conturi fără parolă)",
+    "native.accountChat.accountSecurity": "Securitatea contului",
+    "personalInbox.signIn": "Conectează-te",
+    "native.accountChat.saving": "Salvează conversațiile în contul meu (obligatoriu)",
+    "native.accountChat.codeLabel": "Codul din e-mail",
+    "cloudBuy.signIn.codeLabel": "Introdu codul de 8 cifre trimis la {email}",
+    "cloudBuy.signIn.invalidEmail": "Introdu o adresă de e-mail, de exemplu name@example.com.",
+    "onboarding.meet.sendCode": "Trimite codul",
+    "native.accountChat.terms": "Sunt de acord ca mesajele mele și partea cea mai recentă a acestei conversații să fie trimise furnizorului de servicii AI și să plătesc pentru utilizarea AI din soldul contului meu.",
+    "native.accountChat.change": "Schimbă adresa de e-mail",
+    "native.accountChat.sign": "Conectează-te",
+    "native.accountChat.emailLabel": "Adresă de e-mail"
+  },
+  "mobile": {
+    "mobile_legacy_code": "Poți folosi un cod primit prin e-mail doar pentru conturi fără parolă.",
+    "mobile_send_code": "Trimite codul prin e-mail",
+    "mobile_invalid_email": "Introdu o adresă de e-mail validă.",
+    "mobile_change_email": "Schimbă adresa de e-mail",
+    "mobile_code_help": "Dacă primești un cod, introdu-l aici. Pentru a cere un alt cod, selectează „Schimbă adresa de e-mail”, apoi „Trimite codul prin e-mail”.",
+    "mobile_email": "Adresă de e-mail",
+    "ui_onboardingcopy_welcome_subtitle": "Creează-ți propria echipă de agenți AI",
+    "mobile_device_login": "Creează un cont sau conectează-te",
+    "mobile_device_open": "Deschide în browser",
+    "mobile_device_match": "Introdu acest cod în browser, apoi revino aici pentru a te conecta.",
+    "mobile_device_expired": "Acest cod de dispozitiv nu mai este valabil. Reia conectarea.",
+    "mobile_device_pending": "Se așteaptă aprobarea în browser.",
+    "mobile_account_security": "Securitatea contului",
+    "mobile_sign_in": "Conectează-te",
+    "mobile_save_history": "Salvează conversațiile în contul meu (obligatoriu)",
+    "mobile_otp": "Codul din e-mail"
+  }
+}

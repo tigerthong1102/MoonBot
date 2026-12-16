@@ -3,6 +3,6 @@
     <string name="mobile_import_text">Import text</string>
     <string name="mobile_import_text_description">Add text from a .txt, .md or .csv file to your draft</string>
     <string name="mobile_import_text_format">Choose a .txt, .md or .csv file with valid UTF-8 text.</string>
-    <string name="mobile_import_text_limit">The file and draft must fit within 8 KB together.</string>
+    <string name="mobile_import_text_limit">Your draft, including the imported text, must fit within 8 KiB.</string>
     <string name="mobile_import_text_failed">Couldn’t read this file.</string>
 </resources>

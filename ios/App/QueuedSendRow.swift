@@ -41,7 +41,7 @@ struct QueuedSendRow: View {
                 }
                 .buttonStyle(.plain)
                 .disabled(isSteering)
-                .accessibilityLabel(isSteering ? "Steering" : "Steer")
+                .accessibilityLabel(isSteering ? Text("Steering…") : Text("Steer"))
                 .accessibilityHint("Stops the current turn so this message runs now")
             }
 

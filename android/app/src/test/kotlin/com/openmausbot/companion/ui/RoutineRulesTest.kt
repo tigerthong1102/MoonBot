@@ -1,7 +1,9 @@
 // Modified for StartupBot; original copyright and license retained.
 package com.openmausbot.companion.ui
 
+import android.content.res.Configuration
 import androidx.compose.runtime.saveable.SaverScope
+import com.openmausbot.companion.R
 import com.openmausbot.companion.core.ConfigFlag
 import com.openmausbot.companion.core.ConfigStatus
 import com.openmausbot.companion.core.Instance
@@ -23,10 +25,17 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "en-rUS")
 class RoutineRulesTest {
     private val utc = ZoneId.of("UTC")
-    private val en = Locale.US
+    private val context get() = RuntimeEnvironment.getApplication()
+    private val formatting get() = RoutineFormatting(context, utc)
 
     @Test
     fun `routine copy distinguishes fresh context from the shared results thread`() {
@@ -75,13 +84,28 @@ class RoutineRulesTest {
 
 
 
-        val summary = RoutineRules.scheduleSummary(
+        val summary = formatting.scheduleSummary(
             RoutineSchedule.once(1_700_000_000_000.0),
-            utc,
-            en,
         )
 
         assertEquals("Nov 14, 2023, 10:13 PM", spacesNormalized(summary))
+    }
+
+    @Test
+    fun `localized summaries keep the paired time and do not assume Monday through Friday are workdays`() {
+        val schedule = RoutineSchedule.daily("09:05", listOf(0, 1, 3))
+        for (tag in listOf("vi-VN", "fr-FR", "de-DE", "fa-IR", "ja-JP", "pt-BR", "th-TH")) {
+            val locale = Locale.forLanguageTag(tag)
+            val config = Configuration(context.resources.configuration).apply { setLocale(locale) }
+            val local = RoutineFormatting(context.createConfigurationContext(config), utc)
+            val daily = local.scheduleSummary(schedule)
+            val duration = local.scheduleSummary(RoutineSchedule.interval(75, 1_700_000_000_000L))
+            assertTrue(daily.endsWith(local.clock(LocalTime.of(9, 5))), tag)
+            assertEquals("09:05", schedule.time)
+            assertTrue(duration.contains(local.duration(75)), tag)
+            assertFalse(duration.contains("Every ") || duration.contains("Starting "), tag)
+            assertFalse(local.runStatusLabel("waiting") == "Needs you", tag)
+        }
     }
 
     @Test
@@ -90,7 +114,7 @@ class RoutineRulesTest {
 
         assertEquals(
             "One time · date unavailable",
-            RoutineRules.scheduleSummary(schedule, utc, en),
+            formatting.scheduleSummary(schedule),
         )
     }
 
@@ -98,75 +122,67 @@ class RoutineRulesTest {
     fun `an unknown schedule stays visible as a newer one`() {
         val schedule = RoutineSchedule(RoutineSchedule.Kind.UNKNOWN)
 
-        assertEquals("Newer schedule", RoutineRules.scheduleSummary(schedule, utc, en))
+        assertEquals("Newer schedule", formatting.scheduleSummary(schedule))
     }
 
     @Test
     fun `an interval schedule reads as its cadence`() {
         assertEquals(
-            "Every 5 min · starting Nov 14, 2023, 10:13 PM",
+            "Every 5 min · Starting Nov 14, 2023, 10:13 PM",
             spacesNormalized(
-                RoutineRules.scheduleSummary(
+                formatting.scheduleSummary(
                     RoutineSchedule.interval(5, 1_700_000_000_000L),
-                    utc,
-                    en,
                 ),
             ),
         )
         assertEquals(
             "Interval unavailable",
-            RoutineRules.scheduleSummary(RoutineSchedule(RoutineSchedule.Kind.INTERVAL), utc, en),
+            formatting.scheduleSummary(RoutineSchedule(RoutineSchedule.Kind.INTERVAL)),
         )
     }
 
     @Test
-    fun `seven days read as every day and the working week as weekdays`() {
+    fun `a full week is distinct from Monday through Friday`() {
         assertEquals(
-            "Every day at 09:00",
-            RoutineRules.scheduleSummary(
+            "Every day · 9:00 AM",
+            formatting.scheduleSummary(
                 RoutineSchedule.daily("09:00", listOf(0, 1, 2, 3, 4, 5, 6)),
-                utc,
-                en,
             ),
         )
         assertEquals(
-            "Weekdays at 07:30",
-            RoutineRules.scheduleSummary(RoutineSchedule.daily("07:30", listOf(1, 2, 3, 4, 5)), utc, en),
+            "Mon, Tue, Wed, Thu, and Fri · 7:30 AM",
+            formatting.scheduleSummary(RoutineSchedule.daily("07:30", listOf(1, 2, 3, 4, 5))),
         )
     }
 
     @Test
-    fun `any other selection lists three-letter days in the given order`() {
+    fun `a subset follows the local week order`() {
         assertEquals(
-            "Sun, Sat at 10:00",
-            RoutineRules.scheduleSummary(RoutineSchedule.daily("10:00", listOf(0, 6)), utc, en),
+            "Sun and Sat · 10:00 AM",
+            formatting.scheduleSummary(RoutineSchedule.daily("10:00", listOf(0, 6))),
         )
     }
 
     @Test
     fun `out-of-range weekdays are dropped from the summary`() {
         assertEquals(
-            "Mon at 10:00",
-            RoutineRules.scheduleSummary(RoutineSchedule.daily("10:00", listOf(1, 9)), utc, en),
+            "Mon · 10:00 AM",
+            formatting.scheduleSummary(RoutineSchedule.daily("10:00", listOf(1, 9))),
         )
     }
 
     @Test
-    fun `the Swift's two schedule quirks are mirrored, not repaired`() {
+    fun `duplicate days never imply the entire week and reversed lists follow local order`() {
         assertEquals(
-            "Every day at 08:00",
-            RoutineRules.scheduleSummary(
+            "Wed · 8:00 AM",
+            formatting.scheduleSummary(
                 RoutineSchedule.daily("08:00", listOf(3, 3, 3, 3, 3, 3, 3)),
-                utc,
-                en,
             ),
         )
         assertEquals(
-            "Fri, Thu, Wed, Tue, Mon at 08:00",
-            RoutineRules.scheduleSummary(
+            "Mon, Tue, Wed, Thu, and Fri · 8:00 AM",
+            formatting.scheduleSummary(
                 RoutineSchedule.daily("08:00", listOf(5, 4, 3, 2, 1)),
-                utc,
-                en,
             ),
         )
     }
@@ -175,7 +191,7 @@ class RoutineRulesTest {
     fun `a missing time falls back to an em dash`() {
         val schedule = RoutineSchedule(RoutineSchedule.Kind.DAILY, weekdays = listOf(1))
 
-        assertEquals("Mon at —", RoutineRules.scheduleSummary(schedule, utc, en))
+        assertEquals("Mon · —", formatting.scheduleSummary(schedule))
     }
 
     @Test
@@ -183,12 +199,12 @@ class RoutineRulesTest {
         val routine = routine(schedule = RoutineSchedule.daily("09:00", listOf(1, 2, 3, 4, 5)))
 
         assertEquals(
-            "Scout · Weekdays at 09:00 · This computer",
-            RoutineRules.routineSubtitle(routine, "Scout", utc, en),
+            "Scout · Mon, Tue, Wed, Thu, and Fri · 9:00 AM · This computer",
+            formatting.routineSubtitle(routine, "Scout"),
         )
         assertEquals(
-            "Deleted agent · Weekdays at 09:00 · This computer",
-            RoutineRules.routineSubtitle(routine, null, utc, en),
+            "Deleted agent · Mon, Tue, Wed, Thu, and Fri · 9:00 AM · This computer",
+            formatting.routineSubtitle(routine, null),
         )
     }
 
@@ -196,11 +212,11 @@ class RoutineRulesTest {
     fun `an unrecognised run location falls back to the computer`() {
         assertEquals(
             "This computer",
-            RoutineRules.locationLabel(routine(runOn = "moon").runLocation),
+            formatting.locationLabel(routine(runOn = "moon").runLocation),
         )
         assertEquals(
             "Cloud VM",
-            RoutineRules.locationLabel(routine(runOn = "cloud").runLocation),
+            formatting.locationLabel(routine(runOn = "cloud").runLocation),
         )
     }
 
@@ -244,11 +260,11 @@ class RoutineRulesTest {
     }
 
     @Test
-    fun `waiting reads as Needs you and everything else is capitalized`() {
-        assertEquals("Needs you", RoutineRules.runStatusLabel("waiting"))
-        assertEquals("Completed", RoutineRules.runStatusLabel("completed"))
-        assertEquals("Failed", RoutineRules.runStatusLabel("FAILED"))
-        assertEquals("Something Newer", RoutineRules.runStatusLabel("something newer"))
+    fun `known statuses use localized labels and unknown values are preserved`() {
+        assertEquals("Needs you", formatting.runStatusLabel("waiting"))
+        assertEquals("Completed", formatting.runStatusLabel("completed"))
+        assertEquals("Failed", formatting.runStatusLabel("FAILED"))
+        assertEquals("something newer", formatting.runStatusLabel("something newer"))
     }
 
     @Test
@@ -278,20 +294,20 @@ class RoutineRulesTest {
         val blocked = RoutineRunAvailability(cloudConfigured = true, cloudInstanceAvailable = false)
 
         assertEquals(
-            RoutineRules.MAUS_FOOTER,
-            RoutineRules.locationFooter(RoutineRunLocation.MAUS, blocked),
+            context.getString(R.string.ui_run_maus_note),
+            formatting.locationFooter(RoutineRunLocation.MAUS, blocked),
         )
         assertEquals(
-            RoutineRules.CLOUD_READY_FOOTER,
-            RoutineRules.locationFooter(RoutineRunLocation.CLOUD, ready),
+            context.getString(R.string.ui_run_cloud_note),
+            formatting.locationFooter(RoutineRunLocation.CLOUD, ready),
         )
         assertEquals(
-            RoutineRules.CLOUD_BLOCKED_FOOTER,
-            RoutineRules.locationFooter(RoutineRunLocation.CLOUD, blocked),
+            context.getString(R.string.ui_run_blocked_note),
+            formatting.locationFooter(RoutineRunLocation.CLOUD, blocked),
         )
         assertEquals(
-            RoutineRules.CLOUD_BLOCKED_FOOTER,
-            RoutineRules.locationFooter(RoutineRunLocation.CLOUD, null),
+            context.getString(R.string.ui_run_blocked_note),
+            formatting.locationFooter(RoutineRunLocation.CLOUD, null),
         )
     }
 
@@ -816,11 +832,19 @@ class RoutineRulesTest {
     }
 
     @Test
-    fun `the weekday row is Sunday-first, matching the wire's indices`() {
-        assertEquals(listOf("S", "M", "T", "W", "T", "F", "S"), RoutineRules.DAY_LETTERS)
-        assertEquals("Sunday", RoutineRules.DAY_NAMES.first())
-        assertEquals("Saturday", RoutineRules.DAY_NAMES.last())
-        assertEquals(setOf(1, 2, 3, 4, 5), RoutineRules.DEFAULT_WEEKDAYS)
+    fun `localized weekday order keeps the wire index of every day`() {
+        val us = RoutineRules.displayDays(Locale.US)
+        assertEquals(listOf("S", "M", "T", "W", "T", "F", "S"), us.map { it.letter })
+        assertEquals("Sunday", us.first().name)
+        assertEquals("Saturday", us.last().name)
+        assertEquals((0..6).toList(), us.map { it.index })
+        val de = RoutineRules.displayDays(Locale.GERMANY)
+        assertEquals(listOf(1, 2, 3, 4, 5, 6, 0), de.map { it.index })
+        assertEquals("Montag", de.first().name)
+        val fa = RoutineRules.displayDays(Locale.forLanguageTag("fa-IR"))
+        assertEquals(6, fa.first().index)
+        assertEquals((0..6).toSet(), fa.map { it.index }.toSet())
+        assertTrue(fa.all { it.name.isNotBlank() && it.letter.isNotBlank() })
     }
 
     private fun rotate(choice: AgentChoice): AgentChoice {

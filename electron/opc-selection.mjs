@@ -28,7 +28,7 @@ const cardinalNumbers=[
   ["one","một"],["two","hai"],["three","ba"],["four","bốn"],["five","năm"],["six","sáu"],
   ["seven","bảy"],["eight","tám"],["nine","chín"],["ten","mười"],["eleven","mười một"],["twelve","mười hai"],
 ];
-const action=/^(?:chỉ )?(?:chọn|lấy|pick|choose|select) /u;
+const action=/^(?:chỉ (?:được (?:phép )?)?|only )?(?:chọn|lấy|pick|choose|select) /u;
 const quantifier=/^(at most|up to|no more than|tối đa|không quá|only|chỉ|exactly|đúng|chính xác|at least|ít nhất|tối thiểu) /u;
 const objects=/ (?:items?|options?|projects?|choices?|contracts?|orders?|mục|lựa chọn|phương án|dự án|hợp đồng|đơn hàng)$/u;
 
@@ -43,16 +43,28 @@ function countRule(text) {
   const digit=/^\d+$/u.test(amount);
   const count=digit?Number(amount):cardinalNumbers.findIndex(pair=>pair.includes(amount))+1;
   if (!bounded(count) || (!count && !digit)) return;
-  const exact=["exactly","đúng","chính xác"].includes(bound) || (!bound && !clause.startsWith("chỉ "));
+  const exact=["exactly","đúng","chính xác"].includes(bound) || (!bound && !/^(?:chỉ|only) /u.test(clause));
   const minimum=["at least","ít nhất","tối thiểu"].includes(bound);
   const op=exact?"exact":minimum?"minimum":"maximum";
   return {text,options:{[op+" number of selected items"]:{op,keys:[],values:[count]}}};
+}
+
+function explicitLimit(clause,names) {
+  const match=/^(?:the )?(?:new )?(?:(?:cap|limit|trần|giới hạn) (?:của )?([\p{L}]+)(?: mới)?|([\p{L}]+) (?:cap|limit|tối đa|trần|giới hạn)(?: mới)?)(?: is| là)? *[:=]? *(\d+)$/u.exec(clause);
+  if (!match) return;
+  const name=match[1]??match[2];
+  const index=names.indexOf(name);
+  const value=Number(match[3]);
+  if (index!==-1 && bounded(value)) return {["new limit "+name]:{op:"cap",index,keys:[],values:[value]}};
 }
 
 function ruleChoices(text,{names,items}) {
   const count=countRule(text);
   if (count) return count;
   const clause=text.toLowerCase().trim().replace(/\s+/gu," ");
+  const limit=explicitLimit(clause,names);
+  if (limit) return {text,options:limit};
+  if (/(?:^| )(?:caps?|limits?|trần|giới hạn|tối đa(?! (?:hoá|hóa))|at most|no more than|chỉ được chọn)(?: |[:=]|$)/u.test(clause)) return;
   if (action.test(clause) || (quantifier.test(clause) && (objects.test(clause) ||
       / (?:per|each|mỗi|theo từng) /u.test(clause)))) return;
   const keys=text.match(/(?<![\p{L}\p{N}])[A-Z]{1,5}(?![\p{L}\p{N}])/gu)??[];
@@ -92,7 +104,8 @@ function ruleChoices(text,{names,items}) {
 }
 
 function optimum(items,limits,rules,extension) {
-  let best;
+  let best,runnerUp,over;
+  const better=(a,b)=>!b || a.score>b.score || (a.score===b.score && a.worst>b.worst);
   const floor=rules.findLast(r=>r.op==="floor")?.values[0]??-Infinity;
   for (let mask=0;mask<2**items.length;mask++) {
     const selected=items.filter((_,i)=>mask & (1<<i));
@@ -118,12 +131,18 @@ function optimum(items,limits,rules,extension) {
       net-=extension.values[1];
     }
 
-    if (!valid || load.some((v,i)=>v<0 || v>limits[i]) || net-loss<floor) continue;
-    const score=net*100-expectedLoss;
-    if (!best || score>best.score || (score===best.score && net-loss>best.worst))
-      best={ids,load,score,worst:net-loss,limits:[...limits]};
+    if (!valid || load.some(v=>v<0) || net-loss<floor) continue;
+    const candidate={ids,load,score:net*100-expectedLoss,worst:net-loss,limits:[...limits]};
+    if (load.some((v,i)=>v>limits[i])) {
+      if (ids.length===1 && better(candidate,over)) over=candidate;
+      continue;
+    }
+    if (better(candidate,best)) {
+      runnerUp=best;
+      best=candidate;
+    } else if (better(candidate,runnerUp)) runnerUp=candidate;
   }
-  return best;
+  return best && {...best,runnerUp,over:over && better(over,best)?over:undefined};
 }
 
 export function compareSelections({caps,items},rules) {
@@ -138,17 +157,24 @@ export function compareSelections({caps,items},rules) {
 
 function describe(result,names,vi) {
   const {base,expanded,extra}=result;
-  const prefer=expanded && (!base || expanded.score>base.score);
+  const prefer=expanded && (!base || expanded.score>base.score || (expanded.score===base.score && expanded.worst>base.worst));
   const best=prefer?expanded:base;
   if (!best) return vi?"Không tìm được tổ hợp thỏa các điều kiện đã hiểu. Hãy kiểm tra lại giới hạn trước khi quyết định.":
     "No combination meets the interpreted constraints. Check the limits before deciding.";
   const list=x=>x.ids.join(" + ") || (vi?"Không chọn mục nào":"Select none");
   const line=prefer?(vi?"Mở rộng":"Expand"):(vi?"Giữ nguyên":"Keep capacity");
   const other=prefer?base:expanded;
+  const {runnerUp,over}=best;
+  const exceeded=over && names.filter((_,i)=>over.load[i]>over.limits[i]).join(", ");
+  const comparison=runnerUp && (runnerUp.score!==best.score?
+    (vi?"Phương án sau có lợi ích kỳ vọng thấp hơn":"The alternative has lower expected benefit"):
+    runnerUp.worst===best.worst?(vi?"Hai lựa chọn ngang nhau về lợi ích kỳ vọng và kịch bản xấu nhất":"Tied on expected and worst-case benefit"):
+    (vi?"Phương án sau có cùng kỳ vọng nhưng rủi ro cao hơn":"The alternative has the same expectation but a worse downside"));
   const binding=names.filter((_,i)=>best.load[i]===best.limits[i]);
   return [
     (vi?"Đề xuất có điều kiện":"Conditional recommendation")+" · "+list(best)+(extra?" · "+line:""),
-    vi?"Lợi ích kỳ vọng cao nhất trong giới hạn đã hiểu.":"Highest expected benefit under the interpreted limits.",
+    comparison && (vi?"Đối chiếu với ":"Compared with ")+(runnerUp.ids.length?list(runnerUp):(vi?"việc giữ nguyên":"doing nothing"))+" · "+comparison,
+    over && list(over)+(vi?" vượt trần ":" exceeds the limit on ")+exceeded+".",
     binding.length && (vi?"Đã dùng hết":"Fully used")+" · "+binding.join(", "),
     extra && other && (prefer?(vi?"Không mở rộng":"Without expansion"):(vi?"Nếu mở rộng":"With expansion"))+" · "+list(other),
     vi?"Kiểm tra lại cách hiểu các ràng buộc trước khi duyệt.":"Check the interpreted constraints before approval.",

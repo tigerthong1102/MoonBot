@@ -97,3 +97,38 @@ it("checks every subset against independent cardinality and capacity calculation
       expect(best?.score).toBe(feasible.length?Math.max(...feasible.map(row=>row[3]))*100:undefined);
     }
 });
+
+it("only allows a matching resource cap or a hold for an explicit revision",()=>{
+  for (const [locale,goal,question,name] of [
+    ["vi","Tối đa hóa lợi ích. Giờ/tiền trần 10/100.","Trần tiền mới là 40.","tiền"],
+    ["vi","Tối đa hóa lợi ích. Giờ/tiền trần 10/100.","Tiền tối đa 40.","tiền"],
+    ["en","Maximize benefit. Hours/cash caps 10/100.","The new cash cap is 40.","cash"],
+    ["en","Maximize benefit. Hours/cash caps 10/100.","Cash limit: 40.","cash"],
+  ]) {
+    const plan=selectionTask({goal:goal+" A 4/45/40 B 3/30/30 C 8/75/60.",question},locale);
+    expect(plan.fields.rule1?.enum).toEqual(["new limit "+name,"?"]);
+    for (const op of ["fixed cost outside resource caps","minimum net benefit","?"])
+      expect(plan.read(classify(plan,{rule1:op}))).toBe(plan.unclear);
+    const reply=plan.read(classify(plan));
+    expect(reply.split("\n")[0]).toContain("· B");
+    expect(reply).toContain(name);
+  }
+});
+
+it("does not turn a partial, conditional or local cap into a general cost or limit",()=>{
+  for (const question of ["The new cash cap is 40 per week.","Cash limit 20 unless demand rises.",
+    "We can select at most 1 per branch.","Chỉ được chọn một phương án mỗi vùng.",
+    "Có thể chọn tối đa 1 lựa chọn mỗi vùng.","Trần cash mới là 40 mỗi tuần.","If approved, the cash cap is 70."]) {
+    const plan=selectionTask({goal:task,question},"en");
+    expect(plan.read(classify(plan))).toBe(plan.unclear);
+  }
+});
+
+it("honors a sole permitted choice and distinguishes tied alternatives",()=>{
+  const goal="Tối đa hóa lợi ích. Giờ/tiền trần 10/100. A 4/45/40 B 3/30/40 C 8/75/30.";
+  const plan=selectionTask({goal,question:"Chỉ được chọn một phương án."},"vi");
+  const answer=plan.read(classify(plan));
+  expect(answer.split("\n")[0]).toContain("· A");
+  expect(answer).toContain("B");
+  expect(answer).toContain("ngang");
+});

@@ -521,6 +521,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm control-plane:check
       - run: pnpm control-plane:test
+      - name: Verify web purchases and companion sessions against local account Workers
+        run: node --test apps/ai-pilot/commercial/scripts/account-journey.test.mjs
       - run: pnpm control-plane:dry-run
 
   relay:

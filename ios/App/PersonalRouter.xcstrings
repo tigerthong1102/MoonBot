@@ -24,7 +24,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "À chaque envoi, votre message est transmis au modèle choisi via OpenRouter. Votre crédit auprès de ce service est débité et une nouvelle discussion est enregistrée dans votre compte."
+            "value": "Chaque message envoyé est transmis au modèle choisi via OpenRouter, décompté de votre crédit auprès de ce service et enregistré dans une nouvelle discussion de votre compte."
           }
         },
         "de": {

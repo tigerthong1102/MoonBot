@@ -13,6 +13,10 @@ try {
     import { realpathSync } from "node:fs";
     import { isAbsolute, relative, sep } from "node:path";
     import { claudeSdkEntry, loadClaudeSdk } from "./server/drivers/claude-sdk.ts";
+    if (process.platform === "win32") {
+      const { assertPrivateAncestors } = await import("./server/provider-runtime/ownership.ts");
+      assertPrivateAncestors(process.argv[1]);
+    }
     const entry = claudeSdkEntry();
     assert(entry, "The source server must qualify the locked Claude SDK from its fake home");
     const child = relative(realpathSync(process.argv[1]), entry);

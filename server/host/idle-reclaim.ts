@@ -392,7 +392,11 @@ export async function reclaimIdle(deps: IdleReclaimDeps): Promise<IdleReclaimRep
       report.conversations.shed++;
       await deps.cleanup.drain();
       const after = await volume(dataDir);
-      if (after) freedSoFar = Math.max(freedSoFar, after.freeBytes - before.freeBytes);
+      if (!after || after.freeBytes <= before.freeBytes + freedSoFar) {
+        warn("idle reclaim: stopped because the volume did not confirm more free space after cleanup");
+        break;
+      }
+      freedSoFar = after.freeBytes - before.freeBytes;
     }
   } catch (error) {
     if (!(error instanceof OverBudget)) throw error;

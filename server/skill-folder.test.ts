@@ -1,3 +1,4 @@
+import * as fs from "node:fs";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -158,6 +159,27 @@ describe("writing and checking a skill folder", () => {
       expect(statSync(join(folder, "scripts", "run.sh")).mode & 0o777).toBe(0o700);
     } finally {
       vi.mocked(writeFileSync).mockReset().mockImplementation(realWriteFileSync);
+    }
+  });
+
+  it("rechecks approved bytes even when the filesystem reports identical metadata", () => {
+    const folder = join(scratch, "tidy");
+    writeSkillFolder(folder, SKILL, files);
+    const path = join(folder, "scripts", "run.sh");
+    const original = fs.lstatSync;
+    const snapshot = original(path);
+    const stat = vi.spyOn(fs, "lstatSync").mockImplementation((file, options) =>
+      file === path && !options ? snapshot : original(file, options));
+    try {
+      const reviewed = skillFolderDigest(folder, paths);
+      expect(reviewed).toMatch(/^[a-f0-9]{64}$/);
+      writeFileSync(path, "#!/bin/sh\necho no\n");
+      expect(statSync(path).size).toBe(snapshot.size);
+      const changed = skillFolderDigest(folder, paths);
+      expect(changed).toMatch(/^[a-f0-9]{64}$/);
+      expect(changed).not.toBe(reviewed);
+    } finally {
+      stat.mockRestore();
     }
   });
 

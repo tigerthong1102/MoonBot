@@ -371,7 +371,7 @@ export function installWorkspaceSkillFolder(input: {
   try {
     mkdirSync(join(workspaceSkillsRoot(dataDir), "skills"), { recursive: true, mode: 0o700 });
     writeSkillFolder(staged, skillMd, sideFiles);
-    const filesSha256 = sideFiles.length ? skillFolderDigest(staged, sideFiles.map((f) => f.path), { remember: false }) ?? undefined : undefined;
+    const filesSha256 = sideFiles.length ? skillFolderDigest(staged, sideFiles.map((f) => f.path)) ?? undefined : undefined;
     if (entryExistsWithoutFollowing(dir)) rmSync(dir, { recursive: true, force: true });
     renameSync(staged, dir);
 
@@ -592,7 +592,7 @@ export function writeWorkspaceSkillFile(
     writeFileAtomic(full, content, { mode: 0o600 });
     const files = listRelativeFiles(dir).filter((p) => p !== "SKILL.md");
     entry.files = files;
-    entry.filesSha256 = files.length ? skillFolderDigest(dir, files, { remember: false }) ?? undefined : undefined;
+    entry.filesSha256 = files.length ? skillFolderDigest(dir, files) ?? undefined : undefined;
   }
   index[name] = entry;
   writeWorkspaceIndex(index, dataDir);
@@ -609,7 +609,7 @@ export function deleteWorkspaceSkillFile(name: string, filePath: string, dataDir
   rmSync(join(dir, rel), { force: true });
   const files = listRelativeFiles(dir).filter((p) => p !== "SKILL.md");
   entry.files = files;
-  entry.filesSha256 = files.length ? skillFolderDigest(dir, files, { remember: false }) ?? undefined : undefined;
+  entry.filesSha256 = files.length ? skillFolderDigest(dir, files) ?? undefined : undefined;
   index[name] = entry;
   writeWorkspaceIndex(index, dataDir);
   return workspaceItemFromEntry(entry, dataDir);

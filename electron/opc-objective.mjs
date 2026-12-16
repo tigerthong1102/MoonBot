@@ -3,7 +3,7 @@ import {selectionTask} from "./opc-selection.mjs";
 import {businessContext,businessGuidance} from "../apps/ai-pilot/opc-roles.js";
 import {approveTrial,initiative,leadCompany,recordResult} from "./opc-initiative.mjs";
 import {companySkills} from "./opc-skills.mjs";
-import {needsReach,reportedOutcome,latestAdviceTurn} from "./opc-measurement.js";
+import {needsReach,reportedOutcome,latestAdviceTurn,needsClarification} from "./opc-measurement.js";
 import {reviewCost} from "../apps/ai-pilot/opc-ken-history.mjs";
 import {approvedPolicyCheck,filmInvitation,campaignForTest,audienceTest,buyerQuestion,buyerQuestionsFor,pitchTest,compactInput,outputBudget,reusableTeam,usageRules} from "./opc-usage.mjs";
 import {adaptationBrief,chiefBrief,writingBrief,trackAnswer,trackedDecision,openTurn,checkTask,continueAdvice,discuss,finishTurn} from "./opc-room.mjs";
@@ -21,7 +21,6 @@ import {objectiveContract,objectiveFields,specialistIds} from "../apps/ai-pilot/
 import {requireFresh,hostCapacity} from "../apps/ai-pilot/opc-work.mjs";
 import {Fault} from "../apps/ai-pilot/ledger.mjs";
 import {installedModel,localName,query} from "./opc-ollama.mjs";
-
 const check=(ok,code="opc_changed")=>{if(!ok)throw new Fault(409,code);};
 const plain=(s,n)=>typeof s==="string" && s.trim().length>0 && s.length<=n && !/[\p{Cc}]/u.test(s.replace(/[\t\n]/g,""));
 function mentionsOffer(value,product,synthetic=false) {
@@ -163,7 +162,7 @@ export function localObjectives(http,execute,skillRoot) {
       }
       if (action==="kenAccept" || action==="kenReject") {
         check(objective && body.objective===objective.id && objective.status==="review");
-        const incomplete=objective.advisory && objective.summary?.replaced?.length;
+        const incomplete=needsClarification(objective) || (objective.advisory && objective.summary?.replaced?.length);
         check(action==="kenReject" || (body.checkedFacts===true && !incomplete && !objective.answers.some(a=>a.warnings?.length)),"opc_invalid");
         if (action==="kenAccept" && (body.trackTurn!==undefined || latestAdviceTurn(objective)))
           objective=trackAnswer(objective,body.trackTurn);
@@ -301,7 +300,7 @@ export function localObjectives(http,execute,skillRoot) {
         const selection=role==="ken" && objective.autoTeam && !copy && !objective.skill && !objective.initiative &&
           keys.length===1 && keys[0]==="answer" && !data.outcome && selectionTask(data,record.profile.locale);
         if (selection) {
-          if (!Object.keys(selection.fields).length) return {answer:selection.unclear};
+          if (!Object.keys(selection.fields).length) return {answer:selection.unclear,needsClarification:true};
           keys=Object.keys(selection.fields);
           constraints=selection.fields;
           system=selection.system;
@@ -351,7 +350,7 @@ export function localObjectives(http,execute,skillRoot) {
         const answer=JSON.parse(result.message.content);
         check(Object.keys(answer).length===keys.length && keys.every(k=>constraints?.[k]?.type==="array"?Array.isArray(answer[k]):plain(answer[k],1200)),"opc_local_failed");
         if (market) check(answer.candidates.length<=3 && answer.candidates.every(name=>plain(name,340)),"opc_local_failed");
-        return selection?{answer:selection.read(answer)}:answer;
+        return selection?selection.read(answer):answer;
       }
       if (objective.initiative) return await leadCompany({profile:record.profile,readJob:()=>objective,ask,save,mentionsOffer});
       const assess=(response,goal,found=objective.found??[])=>reviewAdvice(response,record.profile.locale==="vi",
@@ -391,6 +390,7 @@ export function localObjectives(http,execute,skillRoot) {
           const answer=outcome?proposal.change+"\n"+proposal.check:proposal.answer;
           if (independent) objective={...objective,independent,locality:undefined};
           const summary=assess({answer},objective.goal,found);
+          if (proposal.needsClarification) summary.needsClarification=true;
           const picks=proposal.candidates && !summary.replaced?.length ? {marketNames:proposal.candidates} : {};
           return save({...objective,roles,lead,found,missing,direct,advisory:true,summary,...picks,status:"review",finishedAt:Date.now()});
         }

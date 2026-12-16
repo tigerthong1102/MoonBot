@@ -651,6 +651,11 @@ it.each(["en","vi"])("previews the latest direct answer and pins the approved tu
   expect(confirm.textContent).not.toContain("Old choice");
   confirm.querySelector("button").click();
   expect(request).toHaveBeenCalledExactlyOnceWith("kenAccept",expect.objectContaining({trackTurn:1,revision:6,checkedFacts:true}));
+  const pending=render({room:[{...room[0],answer:"Which cap?",needsClarification:true}]});
+  expect(decision(pending)).toContain("Which cap?");
+  expect(tracking(pending)).toBeUndefined();
+  expect(tracking(render({room:[],summary:{decision:"Which cap?",needsClarification:true}}))).toBeUndefined();
+  expect(tracking(render({summary:{decision:"Which cap?",needsClarification:true}}))).toBeDefined();
   for (const fact of ["summary","actual"]) {
     const report={...room[0],answer:"Reported count",fact};
     expect(decision(render({room:[report]}))).toContain("Old choice");

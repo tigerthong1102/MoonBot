@@ -2,7 +2,7 @@ import {marketPanel,suggestCompetitors} from "./opc-competitors.js";
 import {reading} from "./opc-reading.js";
 import {initiativeView,showTrial} from "./opc-initiative-view.js";
 import {skillPanel} from "./opc-skill-view.js";
-import {measurementSummary,needsReach,validReach,latestAdviceTurn} from "./opc-measurement.js";
+import {measurementSummary,needsReach,validReach,latestAdviceTurn,needsClarification} from "./opc-measurement.js";
 import {costPanel,showEstimate} from "./opc-cost-view.js";
 import {marginPanel} from "./opc-margin.js";
 import {roomPanel,speaker} from "./opc-room-view.js";
@@ -386,7 +386,7 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice,sho
   if (o.autoTeam && (o.team || (o.advisory && !o.summary?.replaced?.length)) &&
       ["review","accepted"].includes(o.status) && !data.paused && !data.stale)
     box.append(roomPanel(o,{node,t,names,scope,button,request,launch}));
-  if (conversation && (!turnNumber || ready) && !data.paused && !data.stale) {
+  if (conversation && (!turnNumber || ready) && !needsClarification(o) && !data.paused && !data.stale) {
     const track=node("details");
     track.append(node("summary",t("kenGoal.trackDecision")),node("p",t("kenGoal.trackScope")));
     if (ready) line(t("kenGoal.owner"),chosen.question,track);
@@ -397,7 +397,7 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice,sho
   }
   if (!conversation && o.status==="review" && !data.paused && !data.stale) {
     const check=checkbox(box,t("checkedFacts"));
-    check.disabled=!!(o.advisory && o.summary?.replaced?.length);
+    check.disabled=needsClarification(o) || !!(o.advisory && o.summary?.replaced?.length);
     const accept=button(t("accept"),()=>request("kenAccept",{...scope,checkedFacts:check.checked}));
     accept.disabled=true;
     check.onchange=()=>{accept.disabled=check.disabled || !check.checked || o.answers.some(a=>a.warnings?.length);};

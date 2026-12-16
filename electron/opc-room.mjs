@@ -74,9 +74,10 @@ export function openTurn(job,body) {
 export function finishTurn(job,status,reply,replyRevision) {
   const answer=typeof reply==="string"?reply:reply?.answer;
   const fact=reply?.fact;
+  const pending=reply?.needsClarification?{needsClarification:true}:{};
   const {returnTo,room,...rest}=job;
   const call=job.calls.at(-1);
-  return {...rest,status:returnTo,room:[...room.slice(0,-1),{...room.at(-1),status,answer,...(fact?{fact}:{}),replyRevision,call:call?.roomTurn===room.length?call.id:undefined}]};
+  return {...rest,status:returnTo,room:[...room.slice(0,-1),{...room.at(-1),status,answer,...pending,...(fact?{fact}:{}),replyRevision,call:call?.roomTurn===room.length?call.id:undefined}]};
 }
 
 function ownerTurns(job, includeUnverified) {
@@ -171,5 +172,6 @@ export async function continueAdvice(job,ask,review,profile) {
     return {fact:"summary",answer:fields.map(k=>outcome[k]===undefined?unknown:label[k]+" "+outcome[k]).join(" · ")};
   }
   const summary=review(response,[job.goal,...history.map(turn=>turn.question),question].join("\n"));
-  return summary.replaced?.length?undefined:summary.decision;
+  if (summary.replaced?.length) return;
+  return response.needsClarification?{answer:summary.decision,needsClarification:true}:summary.decision;
 }

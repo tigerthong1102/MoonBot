@@ -1926,6 +1926,28 @@ it("uses the selected local model once to interpret constraints and computes the
   expect(job.providerCostMicros).toBe(0);
 });
 
+it("requires a resolved selection before a direct decision can be tracked",async()=>{
+  const request="Maximize benefit. Seats/time caps 5/9. X 3/4/6 Y 4/2/7 Z 2/5/5.";
+  const {store,execute}=await setup("ken",request,undefined,undefined,{direct:true});
+  const ask={...execute,action:"kenMeet",target:"ken",limit:2,question:"Time cap 4. Time cap 9."};
+  const first=(await store.run(ask)).data;
+  expect(first.objective.room[0].answer).toContain("conflicting values");
+  const approve={...execute,action:"kenAccept",revision:first.revision,checkedFacts:true};
+  for (const trackTurn of [undefined,1]) expect((await store.run({...approve,trackTurn})).error).toBe("opc_invalid");
+  const second=(await store.run({...ask,revision:first.revision,limit:3,question:"Time cap 4."})).data;
+  expect(second.objective.room[1].answer).toContain("· Y");
+  const accepted=await store.run({...approve,revision:second.revision,trackTurn:2});
+  expect(accepted.data.objective.trackTurn).toBe(2);
+});
+
+it("keeps a request to correct ambiguous table values out of tracking without spending an inference",async()=>{
+  const goal="Maximize benefit. Seats/time caps 5/9. X 3/4/6 Y 4/2/7.5 Z 2/5/5.";
+  const {store,execute,calls,job}=await setup("ken",goal,undefined,undefined,{direct:true});
+  expect(job.summary.decision).toContain("whole numbers");
+  expect(calls).toHaveLength(0);
+  expect((await store.run({...execute,action:"kenAccept",checkedFacts:true})).error).toBe("opc_invalid");
+});
+
 it("adapts the direct answer the owner confirmed even after another discussion",async()=>{
   const {store,execute,plan,calls,page}=await setup("ken","How should I check demand?",undefined,undefined,{direct:true});
   page.reply="Compare requests at the counter.";

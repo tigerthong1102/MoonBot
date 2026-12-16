@@ -7,8 +7,11 @@
   "stagedSignInSource": "712537a76efe8bc82e00aff737779072190a0a7cc8dc107c55ea31afe0e31079",
   "mobile": {
     "de": {"result": "05ad23b4513fcb9a4d9479806240e94bd0a21171d46c7f453f0583bf3aaa33f1", "profile": "d0286b5fc8d0be4771d75c1f83789af2ad5ae64b3eff23cd4c82d87dea7be226", "changes": 710},
+    "es": {"result": "f9efe2e9b6e424446a73a5251d00d6caba04316f5025c6759705fad7071fa5e2", "profile": "42fb60d41ac4f60d99621975f381f4507987f692b304c9700cf9d1b76503b1c5", "changes": 718},
+    "fr": {"result": "aee210b57977c446ae11bb90ede64f88583c4673e2d77fe27c6d6818ca5d2028", "profile": "55359d929f6d1b81e6c1dd043ea550c8bddd7d4605900c1cb2fea0b8ed65f1ba", "changes": 730},
     "ja": {"result": "167b8e306d05b84c6bf076de9b55b27d8e68f558d860ed858942ada9fec78f06", "profile": "4c22e9bc5f77b3533bb1e156e5b9da56e07904217c024658e7549d485571f6db", "changes": 675},
     "vi": {"result": "9e419de1ff34ec2d5ceca5352cab35a282cef4221da178da5da813cb44bd4853", "profile": "374c933c611326cd681bf73aaf2eea1522cccb277990fb44e84ae191a13e0ad4", "changes": 261},
+    "ko": {"result": "73d90ca849ca8c808c4879133fedef935429628d6b91ab747e593be23dfa3f2a", "profile": "0df22bb93dfdb8f4694f18a7e2224f9c4291f923b8fe0f87dc24be6ff3853798", "changes": 608},
     "fa": {"result": "faf826ff0d75072f03f0480174e0488719a9437c369f4cf77471118671be4117", "profile": "8de3ae2d0383364cad36b1613f51d772ffd7f0a324fd3e0d5dcf2367c512fe87", "changes": 709}
   },
   "stagedSignIn": {

@@ -439,7 +439,7 @@ it("Buy a Cloud, for someone whose Admin sells one Cloud per account: the calm w
   await click(document.querySelector('[data-place-add-choice="cloud"]'));
   await act(async () => { await Promise.resolve(); });
   const flow = document.querySelector('[data-cloud-add="extra-one"]')!;
-  expect(flow.textContent).toContain("One Cloud per account for now");
+  expect(flow.textContent).toContain("You can't add another Cloud right now");
   expect(flow.textContent).toContain("You have My Cloud.");
   expect(cloudAdd.sheet).toHaveBeenCalledWith(true);
 });

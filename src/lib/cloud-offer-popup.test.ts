@@ -92,7 +92,7 @@ describe("its price lines, only from the Admin's offer", () => {
 
   it("in the person's language", () => {
     setLocale("pt-br");
-    expect(cloudOfferView(offer([plan("starter", 1500, 3)])).price).toBe("Planos a partir de $15 por mês");
+    expect(cloudOfferView(offer([plan("starter", 1500, 3)])).price).toBe("Planos a partir de US$\u00a015 por mês");
   });
 });
 

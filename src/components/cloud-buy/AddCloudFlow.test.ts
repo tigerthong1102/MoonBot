@@ -79,7 +79,7 @@ it("a plan, then its name and colour, then the Admin's checkout; the sheet then 
   await click(buttonNamed("Continue to checkout"));
   await flush();
   expect(bridge.start.mock.calls).toEqual([["pro", "Cloud 2", "violet"]]);
-  expect(host.querySelector("[data-cloud-add='extra-waiting']")?.textContent).toContain("Waiting for your payment");
+  expect(host.querySelector("[data-cloud-add='extra-waiting']")?.textContent).toContain("Waiting for checkout confirmation");
   await click(buttonNamed("Reopen checkout"));
   expect(bridge.reopen).toHaveBeenCalledTimes(1);
   view = base({ adding: adding("ready") });
@@ -100,7 +100,7 @@ it("another Cloud's checkout still open: the sheet follows that one, with its pa
   bridge.start.mockImplementationOnce(async () => { view = base({ adding: adding("checkout", { name: "Client B" }) }); return { outcome: "blocked", blocked: "checkout_open" } as never; });
   await click(buttonNamed("Continue to checkout"));
   await flush();
-  expect(host.querySelector("[data-cloud-add='extra-waiting']")?.textContent).toContain("Waiting for your payment");
+  expect(host.querySelector("[data-cloud-add='extra-waiting']")?.textContent).toContain("Waiting for checkout confirmation");
   await click(buttonNamed("Reopen checkout"));
   expect(bridge.reopen).toHaveBeenCalledTimes(1);
   await act(async () => root?.unmount()); root = null;
@@ -126,10 +126,10 @@ it("the Admin refusing to add (its cap) is the calm one-Cloud word; no Cloud of 
   await mount();
   await click(host.querySelector("[data-plan-buy='starter']"));
   await click(buttonNamed("Continue to checkout"));
-  expect(host.querySelector("[data-cloud-add='extra-one']")?.textContent).toContain("One Cloud per account for now");
+  expect(host.querySelector("[data-cloud-add='extra-one']")?.textContent).toContain("You can't add another Cloud right now");
   await click(buttonNamed("Email me when I can add another"));
   expect(bridge.interest).toHaveBeenCalledTimes(1);
-  expect(host.textContent).toContain("We'll email you");
+  expect(host.textContent).toContain("We've received your request for an email.");
   await act(async () => root?.unmount()); root = null;
   view = base({ hasCloud: false });
   const done = await mount();

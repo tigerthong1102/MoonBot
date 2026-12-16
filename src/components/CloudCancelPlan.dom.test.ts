@@ -52,11 +52,13 @@ describe("the cancel sheet", () => {
     await click(button("Cancel trial"));
     expect(sheet()!.getAttribute("aria-modal")).toBe("true");
     expect(sheet()!.querySelector("h2")?.textContent).toBe("Cancel your trial");
-    expect(text()).toContain(`Your trial runs until ${day(END)}. Cancel now and nothing is charged.`);
-    expect(sheet()!.querySelector("legend")?.textContent).toBe("Before you go: what's the main reason?");
+    expect(text()).toContain(`Your trial runs until ${day(END)}. Cancel to prevent this trial from becoming a paid plan. The Cloud will stop when the trial ends and its files will be deleted. Save what you need before then.`);
+    expect(sheet()!.querySelector("legend")?.textContent).toBe("Why are you cancelling? Feedback is optional. When you confirm, the app sends any answers to StartupBot Cloud before requesting cancellation.");
     expect(chips()).toEqual([["Missing a feature", "false"], ["Too expensive", "false"], ["Hard to set up", "false"], ["Didn't work as I expected", "false"],
       ["Not using it right now", "false"], ["Something else", "false"]]);
-    expect(document.activeElement?.textContent).toBe("Missing a feature");
+    expect(document.activeElement).toBe(sheet());
+    expect(sheet()!.getAttribute("aria-describedby")).toBe("cloud-cancel-warning");
+    expect(document.getElementById("cloud-cancel-warning")?.textContent).toContain("Its files are kept 3 days, then deleted.");
     expect([...sheet()!.querySelectorAll("label")].map(label => label.textContent)).toEqual(["What did you expect StartupBot to do? (optional)", "What could we have done better? (optional)"]);
     expect(sheet()!.querySelector("a[href]")).toBeNull();
     // One tap picks a reason; the same tap again lets it go.
@@ -67,17 +69,26 @@ describe("the cancel sheet", () => {
     await write("What did you expect", "To answer my email by itself.");
     await click(button("Cancel my trial"));
     expect(actions.cancel).toHaveBeenCalledExactlyOnceWith({ answer: "setup", expected: "To answer my email by itself." });
-    expect(sheet()!.querySelector("[role='status']")?.textContent).toBe(`Cancelled. Your trial ends on ${day(END)}, and nothing is charged.`);
+    expect(sheet()!.querySelector("[role='status']")?.textContent).toBe(`Cancelled. Your trial ends on ${day(END)} and won't become a paid plan.`);
     expect(text()).toContain("The Cloud stops then. Its files are kept 3 days, then deleted.");
     expect(text()).toContain("Thanks for your feedback.");
     expect(changed).not.toHaveBeenCalled();
-    // Changed your mind? Keep my plan: renewal back on, the sheet closes and the plan is read again.
     expect(text()).toContain("Changed your mind?");
-    await click(button("Keep my plan", sheet()!));
+    await click(button("Turn auto-renewal back on", sheet()!));
     expect(actions.keep).toHaveBeenCalledOnce();
     expect(sheet()).toBeNull();
     expect(changed).toHaveBeenCalledOnce();
   });
+
+  it.each([[0, "Its files are deleted when it stops."], [0.5, "Its files are kept for about 12 h, then deleted."]] as const)(
+    "shows the retention period of %s days before confirmation", async (keptDays, detail) => {
+      const actions = actionsFor();
+      await show(createElement(CloudCancelPlan, { renewal: { ...trial, keptDays }, actions }));
+      await click(button("Cancel trial"));
+      expect(sheet()!.textContent).toContain(detail);
+      expect(actions.cancel).not.toHaveBeenCalled();
+    },
+  );
 
   it("cancelling never needs an answer: nothing said sends no survey; words without a reason go as they are; a failure says so and can be tried again", async () => {
     const actions = actionsFor();
@@ -96,7 +107,7 @@ describe("the cancel sheet", () => {
     await click(button("Cancel trial"));
     await click(button("Not using it right now"));
     await click(button("Cancel my trial"));
-    expect(sheet()!.querySelector("[role='alert']")?.textContent).toBe("That didn't go through, and nothing changed. Try again in a minute.");
+    expect(sheet()!.querySelector("[role='alert']")?.textContent).toBe("We couldn't confirm whether renewal is on or off. Check your Plan page before trying again.");
     expect(sheet()!.getAttribute("data-cloud-cancel-sheet")).toBe("ask");
     expect(chips().find(([label]) => label === "Not using it right now")?.[1]).toBe("true");
     failing.cancel.mockRejectedValueOnce(new Error("main went away"));
@@ -113,7 +124,7 @@ describe("the cancel sheet", () => {
     expect([sheet(), actions.cancel.mock.calls.length, actions.keep.mock.calls.length, changed.mock.calls.length]).toEqual([null, 0, 0, 0]);
     await click(button("Cancel trial"));
     await click(button("Cancel my trial"));
-    expect(sheet()!.querySelector("[role='status']")?.textContent).toBe("The Cloud page's Billing opened in your browser. You can do it there.");
+    expect(sheet()!.querySelector("[role='status']")?.textContent).toBe("Billing opened in your browser. Complete the change there.");
     await click(button("Done"));
     expect([sheet(), changed.mock.calls.length]).toEqual([null, 0]);
   });
@@ -125,29 +136,29 @@ describe("the cancel sheet", () => {
     expect(button("Cancel trial")).toBeUndefined();
     await click(button("Cancel plan"));
     expect(sheet()!.querySelector("h2")?.textContent).toBe("Cancel your plan");
-    expect(text()).toContain(`Your plan runs until ${day(END)}. Cancel now and you won't be charged again. Acme's Cloud stops then, for everyone in the team.`);
+    expect(text()).toContain(`Your plan runs until ${day(END)}. Cancel to stop this plan from renewing. The Cloud will stop at the end of the billing period and its files will be deleted. Save what you need before then. When this Cloud stops, everyone on the team (Acme) will lose access. Its files are kept 1 day, then deleted.`);
     await click(button("Cancel my plan"));
-    expect(sheet()!.querySelector("[role='status']")?.textContent).toBe(`Cancelled. Your plan ends on ${day(END)}. You won't be charged again.`);
-    expect(text()).toContain("Acme's Cloud stops then, for everyone in the team. Its files are kept 1 day, then deleted.");
+    expect(sheet()!.querySelector("[role='status']")?.textContent).toBe(`Cancelled. Your plan ends on ${day(END)} and won't renew.`);
+    expect(text()).toContain("When this Cloud stops, everyone on the team (Acme) will lose access. Its files are kept 1 day, then deleted.");
     expect(text()).not.toContain("Thanks.");
     const { stopsLine, endedLine } = await import("./CloudCancelPlan");
-    expect(stopsLine({ ...paid, team: undefined, keptDays: 0.5 })).toBe("The Cloud stops then. Its files are kept 12 hours, then deleted.");
+    expect(stopsLine({ ...paid, team: undefined, keptDays: 0.5 })).toBe("The Cloud stops then. Its files are kept for about 12 h, then deleted.");
     expect(stopsLine({ ...paid, team: undefined, keptDays: 0 })).toBe("The Cloud stops then. Its files are deleted when it stops.");
     expect(stopsLine({ ...paid, team: undefined, keptDays: null })).toBe("The Cloud stops then.");
-    expect(endedLine({ ...paid, cancelled: true, renewsAt: null, endsAt: null })).toBe("Cancelled. Your plan ends with the period you paid for. You won't be charged again.");
+    expect(endedLine({ ...paid, cancelled: true, renewsAt: null, endsAt: null })).toBe("Cancelled. Your plan ends after the period you've paid for and won't renew.");
   });
 
   it("already cancelled: when it ends and Keep my plan, never Cancel; nothing at all without a renewal (someone else pays) or a way to change it", async () => {
     const actions = actionsFor(), changed = vi.fn();
     await show(createElement(CloudCancelPlan, { renewal: cancelledTrial, actions, onChanged: changed }));
     expect(container.querySelector("[data-cloud-cancel]")?.getAttribute("data-cloud-cancel")).toBe("cancelled");
-    expect(container.querySelector("[role='status']")?.textContent).toBe(`Cancelled. Your trial ends on ${day(END)}, and nothing is charged.`);
+    expect(container.querySelector("[role='status']")?.textContent).toBe(`Cancelled. Your trial ends on ${day(END)} and won't become a paid plan.`);
     expect(button("Cancel trial")).toBeUndefined();
-    await click(button("Keep my plan"));
+    await click(button("Turn auto-renewal back on"));
     expect([actions.keep.mock.calls.length, changed.mock.calls.length]).toEqual([1, 1]);
     actions.keep.mockResolvedValueOnce({ outcome: "browser" });
-    await click(button("Keep my plan"));
-    expect(container.textContent).toContain("The Cloud page's Billing opened in your browser.");
+    await click(button("Turn auto-renewal back on"));
+    expect(container.textContent).toContain("Billing opened in your browser.");
     await show(createElement(CloudCancelPlan, { renewal: undefined, actions }));
     expect(container.innerHTML).toBe("");
     await show(createElement(CloudCancelPlan, { renewal: trial, actions: null }));
@@ -186,7 +197,7 @@ describe("the plan cards", () => {
     await click(button("Missing a feature"));
     await click(button("Cancel my trial"));
     expect(bridge.cancelPlan).toHaveBeenCalledExactlyOnceWith({ answer: "feature" });
-    expect(text()).toContain("The Cloud page's Billing opened in your browser.");
+    expect(text()).toContain("Billing opened in your browser.");
     await act(async () => root.unmount()); root = createRoot(container);
     vi.stubGlobal("window", Object.assign(window, { ogb: { cloudAccount: accountBridge(paidState()) } }));
     await show(createElement(CloudAccountSettings));
@@ -198,7 +209,7 @@ describe("the plan cards", () => {
     await act(async () => root.unmount()); root = createRoot(container);
     vi.stubGlobal("window", Object.assign(window, { ogb: { cloudAccount: accountBridge(ending) } }));
     await show(createElement(CloudAccountSettings));
-    expect(button("Keep my plan")).toBeTruthy();
+    expect(button("Turn auto-renewal back on")).toBeTruthy();
     expect(button("Subscribe to keep it")).toBeUndefined();
     // Keep my plan is the page's one primary while the plan is cancelled.
     expect(container.querySelectorAll(".ui-button-primary")).toHaveLength(1);
@@ -217,7 +228,7 @@ describe("the plan cards", () => {
     await click(button("Done"));
     expect(plan.state).toHaveBeenCalledTimes(2);
     expect(container.querySelector("[data-cloud-cancel]")?.getAttribute("data-cloud-cancel")).toBe("cancelled");
-    expect(button("Keep my plan")).toBeTruthy();
+    expect(button("Turn auto-renewal back on")).toBeTruthy();
     snapshot = { status: "paid", tier: "pro", home: true, renewal: undefined as unknown as CloudRenewal };
     await act(async () => root.unmount()); root = createRoot(container);
     await show(createElement(CloudPlanOnCloud, { bridge: plan }));

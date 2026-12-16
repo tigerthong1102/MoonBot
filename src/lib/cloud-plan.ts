@@ -2,7 +2,7 @@ import type { CloudAccountState, CloudPlanSnapshot } from "../../electron/cloud-
 import type { CloudSignInBlocked } from "../../electron/cloud-signin.mjs";
 import type { CloudCredit, CloudOffer, CloudOfferPlan, CloudPlanAllowances, CloudSetupStep, CloudTrial, CloudTrialState } from "../../electron/cloud-home.mjs";
 import { planTeam, teamPlan } from "../../electron/cloud-team-plan.mjs";
-import { activeLocale, t } from "@/lib/i18n";
+import { intlLocale, isolateLtr, t } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
 
 const PLAN_LABEL: Record<string, string> = { starter: "Starter", personal: "Personal", pro: "Pro", max: "Max" };
@@ -77,11 +77,16 @@ export function trialRunning(trial: CloudTrial | undefined): boolean {
   return trial?.state === "active" || trial?.state === "ending" || trial?.state === "processing";
 }
 
-const shortDate = (value: number) => new Intl.DateTimeFormat(activeLocale(), { day: "numeric", month: "short" }).format(new Date(value));
+const shortDate = (value: number) => new Intl.DateTimeFormat(intlLocale(), { day: "numeric", month: "short" }).format(new Date(value));
+
+function usdAmount(cents: number, showCents: boolean): string {
+  const price = new Intl.NumberFormat(intlLocale(), { style: "currency", currency: "USD", minimumFractionDigits: showCents ? 2 : 0 });
+  return isolateLtr(price.format(cents / 100));
+}
 
 export function usd(dollars: number): string {
   const cents = Math.round(dollars * 100);
-  return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", minimumFractionDigits: cents % 100 ? 2 : 0 }).format(cents / 100);
+  return usdAmount(cents, cents % 100 !== 0);
 }
 
 export type CloudTrialAction = "manage" | "subscribe" | "status";
@@ -159,11 +164,11 @@ export function offerTrialDays(offer: CloudOffer | null | undefined): number | n
 }
 
 export function moneyBackLine(offer: CloudOffer | null | undefined): string | null {
-  return offer?.refundDays ? t("cloudAdd.moneyBack", { days: offer.refundDays }) : null;
+  return offer?.refundDays ? t("cloudAdd.moneyBack", { days: amount(offer.refundDays) }) : null;
 }
 
 export function moneyBackShort(offer: CloudOffer): string | null {
-  return offer.refundDays ? t("cloudBuy.moneyBack", { days: offer.refundDays }) : null;
+  return offer.refundDays ? t("cloudBuy.moneyBack", { days: amount(offer.refundDays) }) : null;
 }
 
 /** One line of a plan card; `note` is small print under it. */
@@ -174,7 +179,7 @@ export interface CloudPlanCard {
   action: string | null; terms: string | null; rows: CloudPlanCardRow[];
 }
 const PROMISE: Record<string, LocaleKey> = { starter: "cloudBuy.promise.starter", pro: "cloudBuy.promise.pro", max: "cloudBuy.promise.max" };
-const amount = (value: number) => new Intl.NumberFormat(activeLocale(), { maximumFractionDigits: 1 }).format(value);
+const amount = (value: number) => new Intl.NumberFormat(intlLocale(), { maximumFractionDigits: 1 }).format(value);
 const gb = (mb: number) => amount(Math.round(mb / 102.4) / 10);
 /** About a thousand characters of speech a minute. */
 function voiceLine(characters: number): string {
@@ -185,20 +190,20 @@ function voiceLine(characters: number): string {
 }
 /** The same rows in the same order on every card, every number from the Admin's allowances. */
 export function planCardRows(a: CloudPlanAllowances): CloudPlanCardRow[] {
-  const cpus = a.cpuKind === "shared" ? t("cloudBuy.plan.cpusShared", { count: a.cpus }) : t("cloudBuy.plan.cpus", { count: a.cpus });
+  const cpus = a.cpuKind === "shared" ? t("cloudBuy.plan.cpusShared", { count: amount(a.cpus) }) : t("cloudBuy.plan.cpus", { count: amount(a.cpus) });
   return [
     { key: "power", text: a.sleeps ? t("cloudBuy.sleeps") : t("cloudBuy.row.alwaysOn") },
-    { key: "desktops", text: t("cloudBuy.row.desktops"), note: t("cloudBuy.plan.limit", { count: a.computers }) },
+    { key: "desktops", text: t("cloudBuy.row.desktops"), note: t("cloudBuy.plan.limit", { count: amount(a.computers) }) },
     { key: "hours", text: t("cloudAdd.hours", { hours: amount(a.computerHours) }) },
     { key: "machine", text: t("cloudBuy.row.machine", { cpus, memory: gb(a.memoryMb) }), ...(a.swapMb ? { note: t("cloudBuy.row.swap", { swap: gb(a.swapMb) }) } : {}) },
-    { key: "storage", text: a.maxDiskGb > a.diskGb ? t("cloudBuy.row.storageGrows", { gb: a.diskGb, max: a.maxDiskGb }) : t("cloudBuy.row.storage", { gb: a.diskGb }) },
+    { key: "storage", text: a.maxDiskGb > a.diskGb ? t("cloudBuy.row.storageGrows", { gb: amount(a.diskGb), max: amount(a.maxDiskGb) }) : t("cloudBuy.row.storage", { gb: amount(a.diskGb) }) },
     { key: "voice", text: voiceLine(a.voiceCharacters) },
-    ...(a.snapshotDays ? [{ key: "backups" as const, text: t("cloudBuy.row.backups", { days: a.snapshotDays }) }] : []),
+    ...(a.snapshotDays ? [{ key: "backups" as const, text: t("cloudBuy.row.backups", { days: amount(a.snapshotDays) }) }] : []),
   ];
 }
 /** What a plan's free trial costs and then what it comes to: "Free for 3 days, then $49/month + tax". */
 export function trialTerms(days: number, price: string): string {
-  return days === 1 ? t("cloudBuy.card.trial.one", { price }) : t("cloudBuy.card.trial.many", { days, price });
+  return days === 1 ? t("cloudBuy.card.trial.one", { price }) : t("cloudBuy.card.trial.many", { days: amount(days), price });
 }
 function planCard(plan: CloudOfferPlan, recommended: string, current: string | null): CloudPlanCard {
   const name = offerPlanLabel(plan), price = usd(plan.amount / 100), mine = plan.tier === current;
@@ -253,16 +258,16 @@ export function sameTerms(shown: CloudOffer | null | undefined, mine: CloudOffer
 }
 
 export function dueToday(cents: number): string {
-  return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 2 }).format(cents / 100);
+  return usdAmount(cents, true);
 }
 
 
 export function cloudIntroView(offer: CloudOffer | null | undefined): { badge: string; points: string[]; price: string; moneyBack: string | null } | null {
   const days = offerTrialDays(offer);
   if (!offer || !days) return null;
-  const cheapest = Math.min(...offer.plans.filter(plan => plan.trialDays).map(plan => plan.amount));
+  const cheapest = Math.min(...offer.plans.filter(plan => plan.trialDays === days).map(plan => plan.amount));
   return {
-    badge: days === 1 ? t("cloudIntro.badge.one") : t("cloudIntro.badge.many", { days }),
+    badge: days === 1 ? t("cloudIntro.badge.one") : t("cloudIntro.badge.many", { days: amount(days) }),
     points: [t("cloudIntro.routines"), t("cloudIntro.phone"), offer.creditUsd ? t("cloudIntro.credit", { credit: usd(offer.creditUsd) }) : t("cloudIntro.included")],
     price: t("cloudIntro.price", { price: usd(cheapest / 100) }),
     moneyBack: moneyBackLine(offer),

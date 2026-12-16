@@ -40,7 +40,7 @@ function Laptop({ moving }: { moving: boolean }) {
 }
 
 const Scene = memo(function Scene({ moving }: { moving: boolean }) {
-  return <svg aria-hidden="true" viewBox="0 0 900 120" preserveAspectRatio="xMaxYMax slice" className="absolute inset-0 size-full">
+  return <svg aria-hidden="true" viewBox="0 0 900 120" preserveAspectRatio="xMaxYMax meet" className="absolute inset-0 hidden size-full @min-[760px]/night:block rtl:-translate-x-[60%]">
     <g fill="var(--cloud-night-star)">
       {STARS.map(([x, y, r, seconds, delay]) => <circle key={`${x}-${y}`} cx={x} cy={y} r={r} opacity={seconds ? undefined : 0.6}
         {...(moving && seconds ? { className: "cloud-night-twinkle", style: { animationDuration: `${seconds}s`, animationDelay: `${delay}s` } } : {})} />)}
@@ -72,14 +72,12 @@ const Scene = memo(function Scene({ moving }: { moving: boolean }) {
   </svg>;
 });
 
-/** `children` is the card's text, over the empty sky on the left; the scene keeps right, clear of a close button in the corner.
- * `small` is the Cloud Pro popup's. */
 export function NightCard({ small = false, children }: { small?: boolean; children: ReactNode }) {
   const root = useRef<HTMLDivElement>(null);
   const moving = useLiveMotion(root);
   return <div ref={root} data-night-card="" data-paused={moving ? undefined : ""}
-    className={cn("cloud-night relative isolate overflow-hidden rounded-[12px]", small ? "h-[92px]" : "h-[120px]")}>
+    className={cn("cloud-night @container/night relative isolate flex flex-col justify-center overflow-hidden rounded-[12px]", small ? "min-h-[92px]" : "min-h-[120px]")}>
     <Scene moving={moving} />
-    <div className={cn("relative z-10 flex h-full flex-col justify-center", small ? "px-5" : "px-6")}>{children}</div>
+    <div className={cn("relative z-10 flex flex-col justify-center py-3 pe-14 [overflow-wrap:anywhere] @min-[760px]/night:max-w-[60%]", small ? "ps-5" : "ps-6")}>{children}</div>
   </div>;
 }

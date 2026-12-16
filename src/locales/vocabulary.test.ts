@@ -165,7 +165,9 @@ describe("one name per thing", () => {
     const withoutEllipsis = (key: string) => (text: Text) => text(key).replace(/…$/, "");
     const pointers: Array<[string, Array<(text: Text) => string>]> = [
       ["cloudAccount.onCloudSignIn", [label("cloudAccount.signInAgain")]],
-      ["cloudAccount.storageFailed", [label("settings.account.signOutShort")]],
+      ["cloudAccount.storageFailed", [label("settings.account.signOutShort"), label("cloudAccount.resetSaved")]],
+      ["cloudTrial.active", [label("cloudTrial.manage")]],
+      ["cloudTrial.activeNoPrice", [label("cloudTrial.manage")]],
       ["cloudAccount.codeExpired", [label("settings.account.signIn")]],
       ["computer.routines.offWarning", [label("routines.runsOn.boat")]],
       ["native.dialog.org.consHosted", [label("native.menu.server")]],

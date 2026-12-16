@@ -18,7 +18,6 @@ export function planTitle(label: string, renewal?: CloudRenewal | null, trial = 
   return at ? t("settings.plan.ends", { plan: name, date: day(at) }) : name;
 }
 
-/** Cloud usage: one row per allowance, its bar in ink on an ink 8% track, and when it resets under the card. */
 export function ThisWeek({ usage, upgrade }: { usage: CloudUsage; upgrade?: UpgradeUi }) {
   return (
     <SettingsGroup label={t("usageMeter.title")} block="this-week" footnote={resetLine(usage)}

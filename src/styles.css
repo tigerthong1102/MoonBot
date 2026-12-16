@@ -1973,7 +1973,6 @@ body {
   line-height: 20px;
   font-weight: 500;
 }
-/* A translated upgrade price and its heading can each need a full line. */
 [data-settings-block="this-week"] :has(> [data-settings-actions]) { flex-wrap: wrap; }
 [data-settings-block="this-week"] [data-settings-actions] { max-width: 100%; margin-inline: auto 0; }
 [data-settings-block="mausbot-account"] [data-settings-control],

@@ -14,7 +14,6 @@ const css = readFileSync(join(dist, cssPath), "utf8").replace(/url\(\/?assets\/(
   (_, font) => "url(data:font/woff2;base64," + readFileSync(join(dist, "assets", font)).toString("base64") + ")");
 const bundle = await build({
   entryPoints: ["scripts/l10n/billing-scenes.jsx"], bundle: true, platform: "browser", format: "iife", loader: { ".css": "empty", ".png": "dataurl" },
-  // Limit the offline bundle to mounted screens and their locale chunks.
   plugins: [{ name: "offline-scenes", setup(build) {
     build.onResolve({ filter: /.*/ }, args => args.kind === "dynamic-import" && !args.path.endsWith(".json")
       ? { path: args.path, external: true } : undefined);

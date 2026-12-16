@@ -84,7 +84,6 @@ export async function previewUpgrade(bridge: CloudPlanBridge, usage: CloudUsage,
   const shown = await bridge.upgradePreview(tier, source);
   switch (shown.outcome) {
     case "preview": {
-      // A trial confirmation describes zero due at upgrade. Never present it over a contradictory quote.
       const { preview } = shown;
       if (preview.trial && (preview.chargeNow !== 0 || preview.tax !== 0)) {
         return { note: { tone: "bad", text: t("usageMeter.err.trialCharge") } };

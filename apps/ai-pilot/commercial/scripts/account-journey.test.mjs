@@ -83,7 +83,6 @@ async function issuer(t, standalone) {
       await db.batch(split(sql).map((statement) => db.prepare(statement)));
     }
   }
-  // The dedicated issuer installs only the four shared migrations in its deployment guide.
   await migrate("migrations/", standalone ? /^(0001|0003|0011|0022)_.*[.]sql$/ : /[.]sql$/);
   if (standalone) await migrate("../startupbot-accounts/migrations/", /[.]sql$/);
   const fetchImpl = async (url, init) => {
@@ -138,7 +137,6 @@ async function purchasedAccount(t, plan = plans[0], standalone = false) {
     assert.ok(mailbox.get(address), "local mailbox received sign-in code");
     return mailbox.get(address);
   };
-  // The web browser approves two distinct device sessions. Only the browser keeps its issuer cookie.
   const registrations = new Map();
   const issuerPost = async (path, data, cookie = "") => {
     const response = await fetchImpl(accounts + path, {

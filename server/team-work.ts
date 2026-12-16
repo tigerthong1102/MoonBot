@@ -77,7 +77,9 @@ export function teamWork(bot: BotRecord, focus: string, server: string | null, s
     ...(server ? { mcp: { name: server, ...connection(bot, sources, server) } } : {}),
     limits: "Names only. Null matches means skill visibility unavailable. Honor manual choices. Verify on the executing bot. " +
       "No read, grant or change occurred. Obtain owner consent for the exact data scope and validate a read-only sample before relying on it. " +
-      "selected_unverified is a preflight snapshot only. A subsequent successful scoped tool call confirms that read only. " +
+      "selected_unverified is a preflight snapshot only. It is neither a denial nor permission. " +
+      "With explicit consent for this scope, delegate one sample to the selected bot using the normal approval flow. " +
+      "A subsequent successful scoped tool call confirms that read only. " +
       "Check the actual call, source, scope, time and result. Never infer continuing permission from a report.",
   };
 }

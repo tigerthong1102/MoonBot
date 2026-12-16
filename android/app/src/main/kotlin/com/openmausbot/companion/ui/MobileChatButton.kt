@@ -227,6 +227,7 @@ internal fun MobileEmailLogin(
         }
     }
 
+    val actionSize = Modifier.fillMaxWidth().heightIn(min = 48.dp)
     dialog(close,
         {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -236,7 +237,7 @@ internal fun MobileEmailLogin(
                     label = { Text(stringResource(R.string.mobile_email)) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
                 val existingHandoff = MobileCodeRecovery.handoff(recoveryEmails, email)
                 if (!sent && device == null) {
-                    TextButton(enabled = !busy && email.isNotBlank(), onClick = {
+                    TextButton(modifier = actionSize, enabled = !busy && email.isNotBlank(), onClick = {
                         if (email.length > 254 || !EMAIL_PATTERN.matches(email.trim())) {
                             error = invalidEmailMessage
                         } else {
@@ -249,7 +250,7 @@ internal fun MobileEmailLogin(
                     Text(stringResource(R.string.mobile_legacy_code))
                 }
                 if (!sent && device == null && existingHandoff != null) {
-                    TextButton(enabled = !busy, onClick = {
+                    TextButton(modifier = actionSize, enabled = !busy, onClick = {
                         sent = true
                         handoffAvailable = existingHandoff
                         allowDrafts = false
@@ -269,7 +270,7 @@ internal fun MobileEmailLogin(
                     if (grant != null) {
                         Text(stringResource(R.string.mobile_device_match))
                         Text(grant.code, style = inputStyle, fontFamily = FontFamily.Monospace)
-                        TextButton(enabled = !busy, onClick = {
+                        TextButton(modifier = actionSize, enabled = !busy, onClick = {
                             try { browser.openUri(grant.browserURL()) }
                             catch (_: Exception) { error = context.getString(R.string.mobile_browser_unavailable) }
                         }) { Text(stringResource(R.string.mobile_device_open), textAlign = TextAlign.Center) }
@@ -279,7 +280,7 @@ internal fun MobileEmailLogin(
                             label = { Text(stringResource(R.string.mobile_otp)) },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
                     }
-                    TextButton(enabled = !busy, onClick = { codeRequest.reset(attemptId); sent = false; code = ""; error = null }) {
+                    TextButton(modifier = actionSize, enabled = !busy, onClick = { codeRequest.reset(attemptId); sent = false; code = ""; error = null }) {
                         Text(stringResource(R.string.mobile_change_email), textAlign = TextAlign.Center)
                     }
                 }
@@ -290,7 +291,7 @@ internal fun MobileEmailLogin(
             val grant = device
             val signingIn = sent || grant != null
             val canSubmit = !signingIn || (saveHistory && (grant != null || code.isNotBlank()))
-            TextButton(enabled = !busy && email.isNotBlank() && canSubmit, onClick = click@{
+            TextButton(modifier = actionSize, enabled = !busy && email.isNotBlank() && canSubmit, onClick = click@{
                 if (verifying || codeRequest.state(attemptId) == MobileCodeRequestState.Pending || email.isBlank() || !canSubmit) return@click
                 if (!signingIn && (email.length > 254 || !EMAIL_PATTERN.matches(email.trim()))) {
                     error = invalidEmailMessage
@@ -329,7 +330,7 @@ internal fun MobileEmailLogin(
                 }
             }) { Text(stringResource(if (signingIn) R.string.mobile_sign_in else R.string.mobile_send_code), textAlign = TextAlign.Center) }
         },
-        { TextButton(onClick = close) { Text(stringResource(android.R.string.cancel)) } },
+        { TextButton(modifier = actionSize, onClick = close) { Text(stringResource(android.R.string.cancel), textAlign = TextAlign.Center) } },
     )
 }
 

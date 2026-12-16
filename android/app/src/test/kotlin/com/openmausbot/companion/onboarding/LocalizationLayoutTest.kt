@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -120,7 +121,7 @@ class LocalizationLayoutTest {
         assertEquals(direction, localized.resources.configuration.layoutDirection, tag)
         val slogan = localized.getString(R.string.ui_onboardingcopy_welcome_subtitle)
         if (tag != "en") assertNotEquals("Build Your AI Team", slogan, tag)
-        for (id in listOf(R.string.ui_onboardingcopy_welcome_subtitle, R.string.ui_onboardingcopy_welcome_connect, R.string.ui_not_now)) {
+        fun assertCompleteText(id: Int) {
             val text = localized.getString(id)
             val node = compose.onNodeWithText(text, useUnmergedTree = true)
             node.performScrollTo().assertIsDisplayed()
@@ -138,6 +139,17 @@ class LocalizationLayoutTest {
         val actions = mutableListOf(R.string.ui_onboardingcopy_welcome_connect, R.string.ui_not_now)
         val mobile = localized.getString(R.string.startupbot_mobile_origin).isNotEmpty()
         if (mobile) actions += R.string.mobile_standalone_chat
+        val content = listOf(
+            R.string.ui_language,
+            R.string.ui_onboardingcopy_welcome_subtitle,
+            R.string.ui_your_chats_in_your_pocket,
+            R.string.ui_pick_up_the_same_conversations_from_your_computer,
+            R.string.ui_respond_when_a_bot_needs_you,
+            R.string.ui_review_approvals_without_going_back_to_your_desk,
+            R.string.ui_private_by_design,
+            R.string.ui_you_choose_which_trusted_computer_this_phone_connects_to,
+        )
+        (actions + content).forEach(::assertCompleteText)
         for (action in actions) {
             val button = compose.onNodeWithText(localized.getString(action))
             button.performScrollTo().assertIsDisplayed()
@@ -148,7 +160,21 @@ class LocalizationLayoutTest {
         }
         if (mobile) {
             compose.onNodeWithText(localized.getString(R.string.mobile_standalone_chat)).performScrollTo().performClick()
-            compose.onNodeWithText(localized.getString(R.string.mobile_send_code)).performScrollTo().assertIsDisplayed()
+            listOf(
+                R.string.mobile_device_login,
+                R.string.mobile_legacy_code,
+                R.string.mobile_send_code,
+                android.R.string.cancel,
+            ).forEach(::assertCompleteText)
+            for (id in listOf(R.string.mobile_device_login, R.string.mobile_send_code, android.R.string.cancel)) {
+                val button = compose.onNodeWithText(localized.getString(id))
+                button.performScrollTo().assertIsDisplayed()
+                if (id != android.R.string.cancel) button.assertIsNotEnabled()
+                val bounds = button.getUnclippedBoundsInRoot()
+                assertEquals(24f, bounds.left.value, 1f, tag)
+                assertEquals(296f, bounds.right.value, 1f, tag)
+                assertTrue(bounds.bottom - bounds.top >= 48.dp, "$tag $bounds")
+            }
             compose.onNodeWithText(localized.getString(android.R.string.cancel)).performScrollTo().performClick()
         }
     }

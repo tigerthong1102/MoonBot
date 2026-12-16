@@ -1,5 +1,5 @@
 {
-  "source": "1384e7d494d2a870715fbcc377cdabe3dc0d5e4f27a03c1bad9ece9f2244c5f9",
+  "source": "1ba3985aa9cac1058b63f9852510e88103649cc7c9adede25a45b86706598c01",
   "desktop": {
     "brand.slogan": "Unda timu yako ya AI",
     "native.accountChat.deviceLogin": "Fungua akaunti au ingia",
@@ -70,6 +70,34 @@
     "mobile_account_security": "Usalama wa akaunti",
     "mobile_sign_in": "Ingia",
     "mobile_save_history": "Hifadhi mazungumzo kwenye akaunti yangu (lazima)",
-    "mobile_otp": "Msimbo wa barua pepe"
+    "mobile_otp": "Msimbo wa barua pepe",
+    "mobile_standalone_chat": "Zungumza bila kompyuta",
+    "mobile_browser_unavailable": "Sakinisha kivinjari ili kufungua mazungumzo.",
+    "mobile_code_uncertain": "Hatukuweza kuthibitisha kuwa msimbo ulitumwa. Angalia barua pepe yako au omba msimbo mwingine.",
+    "mobile_sign_in_again": "Ingia tena ili kuendelea na mazungumzo",
+    "mobile_allow_drafts": "Tuma kazi za kompyuta kwenye kompyuta yangu iliyoteuliwa kuzipokea",
+    "mobile_sign_out": "Ondoka kwenye akaunti",
+    "mobile_logout_confirmation": "Je, tuondoe akaunti hii kwenye simu hii na tuiombe seva ikomeshe kipindi hiki cha matumizi ya akaunti?",
+    "mobile_logout_unconfirmed": "Akaunti imeondolewa kwenye simu hii. Seva haikuthibitisha kuwa kipindi cha matumizi ya akaunti kimeisha.",
+    "mobile_logout_local_failed": "Hatukuweza kuthibitisha kuwa akaunti imeondolewa kwenye simu hii. Jaribu tena.",
+    "mobile_logout_previous_unconfirmed": "Seva haikuthibitisha kuwa kipindi cha awali cha matumizi ya akaunti kimeisha. Muunganisho huu bado upo kwenye simu.",
+    "mobile_logout_replacement_retained": "Muunganisho huu bado upo kwenye simu. Ukague kabla ya kujaribu kuuondoa tena.",
+    "mobile_erase_history": "Futa historia ya “Zungumza bila kompyuta”",
+    "mobile_erase_history_confirm": "Je, tufute kabisa mazungumzo yote ya akaunti hii katika hali ya “Zungumza bila kompyuta” kutoka kwenye hifadhidata ya mazungumzo inayotumika sasa? Hatua hii haitaathiri kikasha, rekodi za pochi wala nakala rudufu.",
+    "mobile_wait_for_turn": "Subiri zamu hii ikamilike",
+    "mobile_auth_rate_limited": "Umejaribu kuingia mara nyingi sana. Subiri kidogo kabla ya kujaribu tena.",
+    "mobile_auth_unavailable": "Huduma ya kuingia kwenye akaunti haipatikani. Jaribu tena baadaye.",
+    "mobile_auth_unverified_code": "Hatukuweza kuthibitisha msimbo. Uangalie au uombe mwingine.",
+    "mobile_auth_failed": "Imeshindikana kuingia kwenye akaunti. Angalia msimbo na ujaribu tena.",
+    "mobile_use_existing_code": "Tayari nina msimbo",
+    "mobile_routines_unavailable": "Unganisha nafasi ya kazi ili kutumia taratibu zake za kiotomatiki",
+    "mobile_routines_connect_host": "Kwenye “Mipangilio”, unganisha simu na StartupBot Desktop au nafasi ya kazi ya StartupBot Cloud unayoweza kufikia. Kisha chagua muunganisho huo.",
+    "mobile_routines_notifications_unavailable": "Angalia matokeo ya akili bandia (AI) yako binafsi kwenye “Kazi za AI zilizoratibiwa”. Arifa za moja kwa moja kwenye simu hazipatikani kwa kazi hizi zinapoendeshwa.",
+    "mobile_routines_background_limits": "Mpangilio huu unaweza kudumisha muunganisho wako wa mazungumzo. Kazi za AI yako binafsi hutekelezwa kwa ratiba kwenye lango la mtandao hata simu yako ikiwa nje ya mtandao.",
+    "mobile_import_text": "Leta maandishi",
+    "mobile_import_text_description": "Ongeza maandishi ya faili la .txt, .md au .csv kwenye rasimu yako",
+    "mobile_import_text_format": "Chagua faili la .txt, .md au .csv lenye maandishi yaliyosimbwa kwa usahihi katika UTF-8.",
+    "mobile_import_text_limit": "Rasimu yako pamoja na maandishi yaliyoletwa inaweza kuwa na ukubwa wa hadi 8 KiB.",
+    "mobile_import_text_failed": "Haikuwezekana kusoma faili hili."
   }
 }

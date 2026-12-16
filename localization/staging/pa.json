@@ -1,5 +1,5 @@
 {
-  "source": "1384e7d494d2a870715fbcc377cdabe3dc0d5e4f27a03c1bad9ece9f2244c5f9",
+  "source": "1ba3985aa9cac1058b63f9852510e88103649cc7c9adede25a45b86706598c01",
   "desktop": {
     "brand.slogan": "ਆਪਣੀ AI ਟੀਮ ਬਣਾਓ",
     "native.accountChat.deviceLogin": "ਖਾਤਾ ਬਣਾਓ ਜਾਂ ਸਾਈਨ ਇਨ ਕਰੋ",
@@ -70,6 +70,34 @@
     "mobile_account_security": "ਖਾਤੇ ਦੀ ਸੁਰੱਖਿਆ",
     "mobile_sign_in": "ਸਾਈਨ ਇਨ ਕਰੋ",
     "mobile_save_history": "ਮੇਰੀਆਂ ਚੈਟਾਂ ਮੇਰੇ ਖਾਤੇ ਵਿੱਚ ਸੇਵ ਕਰੋ (ਲਾਜ਼ਮੀ)",
-    "mobile_otp": "ਈਮੇਲ ਰਾਹੀਂ ਮਿਲਿਆ ਕੋਡ"
+    "mobile_otp": "ਈਮੇਲ ਰਾਹੀਂ ਮਿਲਿਆ ਕੋਡ",
+    "mobile_standalone_chat": "ਕੰਪਿਊਟਰ ਤੋਂ ਬਿਨਾਂ ਚੈਟ ਕਰੋ",
+    "mobile_browser_unavailable": "ਚੈਟ ਖੋਲ੍ਹਣ ਲਈ ਬ੍ਰਾਊਜ਼ਰ ਇੰਸਟਾਲ ਕਰੋ।",
+    "mobile_code_uncertain": "ਕੋਡ ਭੇਜੇ ਜਾਣ ਦੀ ਪੁਸ਼ਟੀ ਨਹੀਂ ਹੋ ਸਕੀ। ਆਪਣੀ ਈਮੇਲ ਦੇਖੋ ਜਾਂ ਇੱਕ ਹੋਰ ਕੋਡ ਮੰਗਵਾਓ।",
+    "mobile_sign_in_again": "ਚੈਟ ਜਾਰੀ ਰੱਖਣ ਲਈ ਦੁਬਾਰਾ ਸਾਈਨ ਇਨ ਕਰੋ",
+    "mobile_allow_drafts": "ਕੰਮ ਲੈਣ ਲਈ ਸੈੱਟ ਕੀਤੇ ਮੇਰੇ ਕੰਪਿਊਟਰ ’ਤੇ ਡੈਸਕਟਾਪ ਦੇ ਕੰਮ ਭੇਜੋ",
+    "mobile_sign_out": "ਸਾਈਨ ਆਊਟ ਕਰੋ",
+    "mobile_logout_confirmation": "ਕੀ ਇਸ ਫ਼ੋਨ ਤੋਂ ਇਹ ਖਾਤਾ ਹਟਾ ਕੇ ਸਰਵਰ ਨੂੰ ਸਾਈਨ ਇਨ ਦਾ ਇਹ ਸੈਸ਼ਨ ਖ਼ਤਮ ਕਰਨ ਦੀ ਬੇਨਤੀ ਕਰਨੀ ਹੈ?",
+    "mobile_logout_unconfirmed": "ਇਸ ਫ਼ੋਨ ਤੋਂ ਖਾਤਾ ਹਟਾ ਦਿੱਤਾ ਗਿਆ ਹੈ। ਸਰਵਰ ਨੇ ਸੈਸ਼ਨ ਖ਼ਤਮ ਹੋਣ ਦੀ ਪੁਸ਼ਟੀ ਨਹੀਂ ਕੀਤੀ।",
+    "mobile_logout_local_failed": "ਇਸ ਫ਼ੋਨ ਤੋਂ ਖਾਤਾ ਹਟਾਏ ਜਾਣ ਦੀ ਪੁਸ਼ਟੀ ਨਹੀਂ ਹੋ ਸਕੀ। ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ।",
+    "mobile_logout_previous_unconfirmed": "ਸਰਵਰ ਨੇ ਪਿਛਲਾ ਸੈਸ਼ਨ ਖ਼ਤਮ ਹੋਣ ਦੀ ਪੁਸ਼ਟੀ ਨਹੀਂ ਕੀਤੀ। ਇਹ ਕਨੈਕਸ਼ਨ ਹਾਲੇ ਵੀ ਫ਼ੋਨ ’ਤੇ ਹੈ।",
+    "mobile_logout_replacement_retained": "ਇਹ ਕਨੈਕਸ਼ਨ ਹਾਲੇ ਵੀ ਫ਼ੋਨ ’ਤੇ ਹੈ। ਦੁਬਾਰਾ ਹਟਾਉਣ ਦੀ ਕੋਸ਼ਿਸ਼ ਤੋਂ ਪਹਿਲਾਂ ਇਸ ਦੀ ਜਾਂਚ ਕਰੋ।",
+    "mobile_erase_history": "ਕੰਪਿਊਟਰ ਤੋਂ ਬਿਨਾਂ ਕੀਤੀਆਂ ਚੈਟਾਂ ਦਾ ਇਤਿਹਾਸ ਮਿਟਾਓ",
+    "mobile_erase_history_confirm": "ਕੀ ਇਸ ਖਾਤੇ ਦੀਆਂ ਕੰਪਿਊਟਰ ਤੋਂ ਬਿਨਾਂ ਕੀਤੀਆਂ ਸਾਰੀਆਂ ਚੈਟਾਂ ਵਰਤੋਂ ਵਿੱਚ ਚੱਲ ਰਹੇ ਚੈਟ ਡਾਟਾਬੇਸ ਤੋਂ ਪੱਕੇ ਤੌਰ ’ਤੇ ਮਿਟਾਉਣੀਆਂ ਹਨ? ਇਸ ਕਾਰਵਾਈ ਵਿੱਚ “ਇਨਬਾਕਸ”, ਵਾਲਿਟ ਦੇ ਰਿਕਾਰਡ ਅਤੇ ਬੈਕਅੱਪ ਸ਼ਾਮਲ ਨਹੀਂ ਹਨ।",
+    "mobile_wait_for_turn": "ਚੈਟ ਦੀ ਮੌਜੂਦਾ ਵਾਰੀ ਪੂਰੀ ਹੋਣ ਤੱਕ ਉਡੀਕ ਕਰੋ",
+    "mobile_auth_rate_limited": "ਸਾਈਨ ਇਨ ਕਰਨ ਦੀਆਂ ਕੋਸ਼ਿਸ਼ਾਂ ਦੀ ਹੱਦ ਪਾਰ ਹੋ ਗਈ ਹੈ। ਥੋੜ੍ਹੀ ਉਡੀਕ ਕਰਕੇ ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ।",
+    "mobile_auth_unavailable": "ਸਾਈਨ ਇਨ ਸੇਵਾ ਉਪਲਬਧ ਨਹੀਂ ਹੈ। ਬਾਅਦ ਵਿੱਚ ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ।",
+    "mobile_auth_unverified_code": "ਕੋਡ ਦੀ ਪੁਸ਼ਟੀ ਨਹੀਂ ਹੋ ਸਕੀ। ਕੋਡ ਦੀ ਜਾਂਚ ਕਰੋ ਜਾਂ ਨਵਾਂ ਕੋਡ ਮੰਗਵਾਓ।",
+    "mobile_auth_failed": "ਸਾਈਨ ਇਨ ਨਹੀਂ ਹੋ ਸਕਿਆ। ਕੋਡ ਦੀ ਜਾਂਚ ਕਰੋ ਅਤੇ ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ।",
+    "mobile_use_existing_code": "ਮੇਰੇ ਕੋਲ ਪਹਿਲਾਂ ਹੀ ਕੋਡ ਹੈ",
+    "mobile_routines_unavailable": "ਵਰਕਸਪੇਸ ਦੇ ਨਿਯਮਿਤ ਕੰਮਾਂ ਲਈ ਵਰਕਸਪੇਸ ਕਨੈਕਟ ਹੋਣਾ ਲਾਜ਼ਮੀ ਹੈ",
+    "mobile_routines_connect_host": "“ਸੈਟਿੰਗਾਂ” ਵਿੱਚ ਜਾ ਕੇ StartupBot Desktop ਜਾਂ ਕਿਸੇ ਅਜਿਹੇ StartupBot Cloud ਵਰਕਸਪੇਸ ਨਾਲ ਕਨੈਕਟ ਕਰੋ ਜਿਸ ਤੱਕ ਤੁਹਾਡੀ ਪਹੁੰਚ ਹੈ। ਫਿਰ ਉਹ ਕਨੈਕਸ਼ਨ ਚੁਣੋ।",
+    "mobile_routines_notifications_unavailable": "ਆਪਣੇ ਨਿੱਜੀ AI ਦੇ ਨਤੀਜੇ “ਸ਼ੈਡਿਊਲ ਕੀਤਾ AI” ਵਿੱਚ ਦੇਖੋ। ਇਨ੍ਹਾਂ ਕੰਮਾਂ ਲਈ ਪੁਸ਼ ਸੂਚਨਾਵਾਂ ਉਪਲਬਧ ਨਹੀਂ ਹਨ।",
+    "mobile_routines_background_limits": "ਇਹ ਸੈਟਿੰਗ ਤੁਹਾਡਾ ਚੈਟ ਕਨੈਕਸ਼ਨ ਚਾਲੂ ਰੱਖ ਸਕਦੀ ਹੈ। ਫ਼ੋਨ ਆਫ਼ਲਾਈਨ ਹੋਣ ਵੇਲੇ ਵੀ ਨਿੱਜੀ AI ਦੇ ਕੰਮ ਮਿੱਥੇ ਸਮੇਂ ’ਤੇ ਗੇਟਵੇ ’ਤੇ ਚੱਲਦੇ ਹਨ।",
+    "mobile_import_text": "ਟੈਕਸਟ ਇੰਪੋਰਟ ਕਰੋ",
+    "mobile_import_text_description": ".txt, .md ਜਾਂ .csv ਫ਼ਾਈਲ ਤੋਂ ਆਪਣੇ ਖਰੜੇ ਵਿੱਚ ਟੈਕਸਟ ਜੋੜੋ",
+    "mobile_import_text_format": "ਵੈਧ UTF-8 ਟੈਕਸਟ ਵਾਲੀ .txt, .md ਜਾਂ .csv ਫ਼ਾਈਲ ਚੁਣੋ।",
+    "mobile_import_text_limit": "ਇੰਪੋਰਟ ਕੀਤੇ ਟੈਕਸਟ ਸਮੇਤ ਤੁਹਾਡੇ ਖਰੜੇ ਦਾ ਆਕਾਰ 8 KiB ਤੋਂ ਵੱਧ ਨਹੀਂ ਹੋਣਾ ਚਾਹੀਦਾ।",
+    "mobile_import_text_failed": "ਇਹ ਫ਼ਾਈਲ ਪੜ੍ਹੀ ਨਹੀਂ ਜਾ ਸਕੀ।"
   }
 }

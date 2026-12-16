@@ -1,5 +1,5 @@
 {
-  "source": "1384e7d494d2a870715fbcc377cdabe3dc0d5e4f27a03c1bad9ece9f2244c5f9",
+  "source": "1ba3985aa9cac1058b63f9852510e88103649cc7c9adede25a45b86706598c01",
   "desktop": {
     "brand.slogan": "בנו את צוות ה־AI שלכם",
     "native.accountChat.deviceLogin": "יצירת חשבון או כניסה לחשבון",
@@ -70,6 +70,34 @@
     "mobile_account_security": "אבטחת החשבון",
     "mobile_sign_in": "כניסה לחשבון",
     "mobile_save_history": "שמירת השיחות בחשבון שלי (חובה)",
-    "mobile_otp": "קוד מהדוא״ל"
+    "mobile_otp": "קוד מהדוא״ל",
+    "mobile_standalone_chat": "שיחה ללא מחשב",
+    "mobile_browser_unavailable": "כדי לפתוח את השיחה, התקינו דפדפן.",
+    "mobile_code_uncertain": "לא הצלחנו לוודא שהקוד נשלח. בדקו את הדוא״ל או בקשו קוד נוסף.",
+    "mobile_sign_in_again": "כדי להמשיך בשיחה, היכנסו שוב לחשבון",
+    "mobile_allow_drafts": "שליחת משימות של גרסת המחשב למחשב היעד שלי",
+    "mobile_sign_out": "יציאה מהחשבון",
+    "mobile_logout_confirmation": "להסיר את החשבון הזה מהטלפון הזה ולבקש מהשרת לסיים את סשן הכניסה הנוכחי?",
+    "mobile_logout_unconfirmed": "החשבון הוסר מהטלפון הזה. השרת לא אישר שסשן הכניסה הסתיים.",
+    "mobile_logout_local_failed": "לא הצלחנו לוודא שהחשבון הוסר מהטלפון הזה. נסו שוב.",
+    "mobile_logout_previous_unconfirmed": "השרת לא אישר שסשן הכניסה הקודם הסתיים. החיבור הזה עדיין שמור בטלפון.",
+    "mobile_logout_replacement_retained": "החיבור הזה עדיין שמור בטלפון. בדקו אותו לפני שתנסו להסיר אותו שוב.",
+    "mobile_erase_history": "מחיקת היסטוריית השיחות ללא מחשב",
+    "mobile_erase_history_confirm": "למחוק לצמיתות את כל השיחות ללא מחשב בחשבון הזה ממסד הנתונים הפעיל של השיחות? הפעולה לא תשפיע על ״דואר נכנס״, על רישומי הארנק או על הגיבויים.",
+    "mobile_wait_for_turn": "המתינו לסיום סבב השיחה הנוכחי",
+    "mobile_auth_rate_limited": "בוצעו יותר מדי ניסיונות כניסה לחשבון. המתינו מעט ונסו שוב.",
+    "mobile_auth_unavailable": "שירות הכניסה לחשבון לא זמין. נסו שוב מאוחר יותר.",
+    "mobile_auth_unverified_code": "לא ניתן לאמת את הקוד. בדקו את הקוד או בקשו קוד חדש.",
+    "mobile_auth_failed": "הכניסה לחשבון נכשלה. בדקו את הקוד ונסו שוב.",
+    "mobile_use_existing_code": "כבר יש לי קוד",
+    "mobile_routines_unavailable": "כדי להשתמש בשגרות של סביבת העבודה, יש להתחבר אליה",
+    "mobile_routines_connect_host": "ב״הגדרות״, התחברו ל־⁦StartupBot Desktop⁩ או לסביבת עבודה ב־⁦StartupBot Cloud⁩ שיש לכם גישה אליה. לאחר מכן בחרו בחיבור הזה.",
+    "mobile_routines_notifications_unavailable": "את תוצאות ה־AI האישי אפשר לראות ב״AI מתוזמן״. התראות דחיפה לא זמינות להרצות האלה.",
+    "mobile_routines_background_limits": "ההגדרה הזו יכולה לשמור על חיבור פעיל לשיחה. משימות ה־AI האישי פועלות לפי לוח הזמנים בשער התקשורת גם כשהטלפון לא מחובר לרשת.",
+    "mobile_import_text": "ייבוא טקסט",
+    "mobile_import_text_description": "הוספת טקסט מקובץ ⁦.txt⁩, ⁦.md⁩ או ⁦.csv⁩ לטיוטה",
+    "mobile_import_text_format": "בחרו קובץ ⁦.txt⁩, ⁦.md⁩ או ⁦.csv⁩ עם טקסט בקידוד ⁦UTF-8⁩ תקין.",
+    "mobile_import_text_limit": "גודל הטיוטה, כולל הטקסט המיובא, לא יעלה על ⁦8 KiB⁩.",
+    "mobile_import_text_failed": "לא ניתן לקרוא את הקובץ הזה."
   }
 }

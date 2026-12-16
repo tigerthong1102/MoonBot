@@ -1,5 +1,5 @@
 {
-  "source": "1384e7d494d2a870715fbcc377cdabe3dc0d5e4f27a03c1bad9ece9f2244c5f9",
+  "source": "1ba3985aa9cac1058b63f9852510e88103649cc7c9adede25a45b86706598c01",
   "desktop": {
     "brand.slogan": "Creează-ți propria echipă de agenți AI",
     "native.accountChat.deviceLogin": "Creează un cont sau conectează-te",
@@ -70,6 +70,34 @@
     "mobile_account_security": "Securitatea contului",
     "mobile_sign_in": "Conectează-te",
     "mobile_save_history": "Salvează conversațiile în contul meu (obligatoriu)",
-    "mobile_otp": "Codul din e-mail"
+    "mobile_otp": "Codul din e-mail",
+    "mobile_standalone_chat": "Conversează fără computer",
+    "mobile_browser_unavailable": "Instalează un browser pentru a deschide conversația.",
+    "mobile_code_uncertain": "Nu am putut confirma trimiterea codului. Verifică-ți e-mailul sau cere un alt cod.",
+    "mobile_sign_in_again": "Conectează-te din nou pentru a continua conversația",
+    "mobile_allow_drafts": "Trimite sarcinile pentru desktop către computerul meu de destinație",
+    "mobile_sign_out": "Deconectează-te",
+    "mobile_logout_confirmation": "Elimini acest cont de pe acest telefon și ceri serverului să încheie această sesiune de conectare?",
+    "mobile_logout_unconfirmed": "Contul a fost eliminat de pe acest telefon. Serverul nu a confirmat încheierea sesiunii.",
+    "mobile_logout_local_failed": "Nu am putut confirma eliminarea contului de pe acest telefon. Încearcă din nou.",
+    "mobile_logout_previous_unconfirmed": "Serverul nu a confirmat încheierea sesiunii anterioare. Această conexiune este încă salvată pe telefon.",
+    "mobile_logout_replacement_retained": "Această conexiune este încă salvată pe telefon. Verific-o înainte de a încerca din nou să o elimini.",
+    "mobile_erase_history": "Șterge istoricul conversațiilor fără computer",
+    "mobile_erase_history_confirm": "Ștergi definitiv din baza de date activă de chat toate conversațiile fără computer ale acestui cont? „Mesaje primite”, înregistrările din portofel și copiile de rezervă nu vor fi afectate.",
+    "mobile_wait_for_turn": "Așteaptă să se încheie acest schimb de mesaje",
+    "mobile_auth_rate_limited": "Ai încercat să te conectezi de prea multe ori. Așteaptă puțin înainte de a încerca din nou.",
+    "mobile_auth_unavailable": "Serviciul de conectare nu este disponibil. Încearcă din nou mai târziu.",
+    "mobile_auth_unverified_code": "Codul nu a putut fi validat. Verifică-l sau cere unul nou.",
+    "mobile_auth_failed": "Conectarea a eșuat. Verifică codul și încearcă din nou.",
+    "mobile_use_existing_code": "Am deja un cod",
+    "mobile_routines_unavailable": "Conectează-te la un spațiu de lucru pentru a folosi rutinele acestuia",
+    "mobile_routines_connect_host": "În „Setări”, conectează-te la StartupBot Desktop sau la un spațiu de lucru StartupBot Cloud la care ai acces, apoi selectează conexiunea respectivă.",
+    "mobile_routines_notifications_unavailable": "Vezi rezultatele sarcinilor AI personale în „AI programat”. Notificările push nu sunt disponibile pentru aceste rulări.",
+    "mobile_routines_background_limits": "Această setare poate menține activă conexiunea la chat. Sarcinile AI personale rulează pe gateway la orele programate, chiar și când telefonul este offline.",
+    "mobile_import_text": "Importă text",
+    "mobile_import_text_description": "Adaugă în schiță text dintr-un fișier .txt, .md sau .csv",
+    "mobile_import_text_format": "Alege un fișier .txt, .md sau .csv cu text în format UTF-8 valid.",
+    "mobile_import_text_limit": "Schița, inclusiv textul importat, nu trebuie să depășească 8 KiB.",
+    "mobile_import_text_failed": "Nu am putut citi acest fișier."
   }
 }

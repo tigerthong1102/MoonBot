@@ -1,5 +1,5 @@
 {
-  "source": "1384e7d494d2a870715fbcc377cdabe3dc0d5e4f27a03c1bad9ece9f2244c5f9",
+  "source": "1ba3985aa9cac1058b63f9852510e88103649cc7c9adede25a45b86706598c01",
   "desktop": {
     "brand.slogan": "Garee AI keessan ijaaraa",
     "native.accountChat.deviceLogin": "Galmaaʼaa ykn herrega keessan seenaa",
@@ -70,6 +70,34 @@
     "mobile_account_security": "Nageenya herregaa",
     "mobile_sign_in": "Herrega keessan seenaa",
     "mobile_save_history": "Haasawwan herrega koo keessatti olkaaʼaa (dirqama)",
-    "mobile_otp": "Koodii imeelii"
+    "mobile_otp": "Koodii imeelii",
+    "mobile_standalone_chat": "Kompiitara malee haasaʼaa",
+    "mobile_browser_unavailable": "Haasawa banuuf biraawzarii feʼaa.",
+    "mobile_code_uncertain": "Koodiin ergamuu isaa mirkaneessuu hin dandeenye. Imeelii keessan ilaalaa ykn koodii biraa gaafadhaa.",
+    "mobile_sign_in_again": "Haasawa itti fufuuf irra deebiʼaa herrega keessan seenaa",
+    "mobile_allow_drafts": "Hojiiwwan kompiitaraa gara kompiitara koo isa isaan fudhatuutti ergaa",
+    "mobile_sign_out": "Herrega keessaa baʼaa",
+    "mobile_logout_confirmation": "Herrega kana bilbila kana irraa kaasnee sarvaricha seeshinii seensaa kana akka xumuru gaafannuu?",
+    "mobile_logout_unconfirmed": "Herregni bilbila kana irraa kaafameera. Sarvarichi seeshinichi xumuramuu isaa hin mirkaneessine.",
+    "mobile_logout_local_failed": "Herregni bilbila kana irraa kaafamuu isaa mirkaneessuu hin dandeenye. Irra deebiʼaa yaalaa.",
+    "mobile_logout_previous_unconfirmed": "Sarvarichi seeshiniin kanaan duraa xumuramuu isaa hin mirkaneessine. Walqunnamtiin kun amma illee bilbila irra jirti.",
+    "mobile_logout_replacement_retained": "Walqunnamtiin kun amma illee bilbila irra jirti. Ishee kaasuuf irra deebiʼanii yaaluu dura ishee sakattaʼaa.",
+    "mobile_erase_history": "Seenaa haasawwan kompiitara hin barbaannee haqaa",
+    "mobile_erase_history_confirm": "Haasawwan herrega kanaa kanneen kompiitara hin barbaanne hunda kuusaa deetaa haasawaa amma hojii irra jiru keessaa bara baraaf haquu barbaadduu? Kun “Ergaawwan galan”, galmeewwan boorsaa fi garagalchoota kuusaa hin tuqu.",
+    "mobile_wait_for_turn": "Hanga dabareen kun xumuramutti eegaa",
+    "mobile_auth_rate_limited": "Herrega seenuuf hamma hayyamame caalaa yaaltaniittu. Xiqqoo eegaatii irra deebiʼaa yaalaa.",
+    "mobile_auth_unavailable": "Tajaajilli herrega seenuu hin argamu. Booda irra deebiʼaa yaalaa.",
+    "mobile_auth_unverified_code": "Koodii mirkaneessuun hin dandaʼamne. Koodicha sakattaʼaa ykn haaraa gaafadhaa.",
+    "mobile_auth_failed": "Herrega seenuun hin milkoofne. Koodicha sakattaʼaatii irra deebiʼaa yaalaa.",
+    "mobile_use_existing_code": "Koodii duraan qaba",
+    "mobile_routines_unavailable": "Hojiiwwan idilee iddoo hojii fayyadamuuf iddoo hojiitti walqabachuun barbaachisa",
+    "mobile_routines_connect_host": "“Qindaaʼinoota” keessatti StartupBot Desktop ykn iddoo hojii StartupBot Cloud kan itti seenuuf mirga qabdanitti walqabaa. Achiis walqunnamtii sana filadhaa.",
+    "mobile_routines_notifications_unavailable": "Buʼaawwan sammuu namtolchee dhuunfaa keessanii “AI saganteeffame” keessaa ilaalaa. Hojiiwwan kanaaf beeksisni kallattiin gara bilbila keessaniitti ergamu hin argamu.",
+    "mobile_routines_background_limits": "Qindaaʼinni kun walqunnamtiin haasawa keessanii hojii irra akka turu gochuu dandaʼa. Yeroo bilbilli keessan interneetii irraa cite, hojiiwwan sammuu namtolchee dhuunfaa keessanii akka sagantaa isaaniitti karra neetworkii irratti raawwatamu.",
+    "mobile_import_text": "Barreeffama galchaa",
+    "mobile_import_text_description": "Barreeffama faayila .txt, .md ykn .csv keessaa wixinee keessanitti dabalaa",
+    "mobile_import_text_format": "Faayila .txt, .md ykn .csv kan barreeffama UTF-8 sirrii of keessaa qabu filadhaa.",
+    "mobile_import_text_limit": "Wixineen keessan barreeffama galchitan dabalatee 8 KiB caaluu hin qabu.",
+    "mobile_import_text_failed": "Faayila kana dubbisuun hin dandaʼamne."
   }
 }

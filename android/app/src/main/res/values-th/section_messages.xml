@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_section_chief">หัวหน้าทีม</string>
+    <string name="ui_section_chief_conflict">แต่ละส่วนมีหัวหน้าทีมได้เพียงคนเดียว เลือกหัวหน้าทีมไม่เกินหนึ่งคน หากส่วนนี้มีหัวหน้าทีมคนอื่นอยู่แล้ว ให้เลือกส่วนที่ยังไม่มีหัวหน้าทีม</string>
+    <string name="ui_section_pinned_stay">บอตที่ปักหมุดจะอยู่ในส่วน “ปักหมุดแล้ว” จนกว่าคุณจะเลิกปักหมุด</string>
+    <string name="ui_section_at_limit">เลือกบอตครบ 100 ตัวแล้ว นี่คือจำนวนสูงสุดต่อส่วน</string>
+    <string name="ui_section_under_limit">เลือกบอตได้ไม่เกิน 100 ตัวต่อส่วน</string>
+</resources>

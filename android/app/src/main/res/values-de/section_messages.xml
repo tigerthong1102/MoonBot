@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_section_chief">Stabschef</string>
+    <string name="ui_section_chief_conflict">Pro Abschnitt ist nur ein Stabschef möglich. Wähle höchstens einen aus. Hat dieser Abschnitt schon einen anderen Stabschef, wähle einen Abschnitt ohne Stabschef.</string>
+    <string name="ui_section_pinned_stay">Angeheftete Bots bleiben unter „Angeheftet“, bis du die Anheftung aufhebst.</string>
+    <string name="ui_section_at_limit">Du hast 100 Bots ausgewählt. Das ist das Limit pro Abschnitt.</string>
+    <string name="ui_section_under_limit">Wähle bis zu 100 Bots für einen Abschnitt.</string>
+</resources>

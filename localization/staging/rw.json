@@ -1,5 +1,5 @@
 {
-  "source": "1384e7d494d2a870715fbcc377cdabe3dc0d5e4f27a03c1bad9ece9f2244c5f9",
+  "source": "1ba3985aa9cac1058b63f9852510e88103649cc7c9adede25a45b86706598c01",
   "desktop": {
     "brand.slogan": "Shyiraho itsinda ryawe rya AI",
     "native.accountChat.deviceLogin": "Iyandikishe cyangwa winjire",
@@ -70,6 +70,34 @@
     "mobile_account_security": "Umutekano wa konti",
     "mobile_sign_in": "Injira",
     "mobile_save_history": "Bika ibiganiro kuri konti yanjye (ni ngombwa)",
-    "mobile_otp": "Kode yo kuri imeyili"
+    "mobile_otp": "Kode yo kuri imeyili",
+    "mobile_standalone_chat": "Ganira udakoresheje mudasobwa",
+    "mobile_browser_unavailable": "Shyiramo mushakisha kugira ngo ufungure ikiganiro.",
+    "mobile_code_uncertain": "Ntitwashoboye kwemeza ko kode yoherejwe. Reba muri imeyili yawe cyangwa usabe indi kode.",
+    "mobile_sign_in_again": "Ongera winjire kugira ngo ukomeze kuganira",
+    "mobile_allow_drafts": "Ohereza imirimo ya mudasobwa kuri mudasobwa yanjye igenewe kuyakira",
+    "mobile_sign_out": "Sohoka muri konti",
+    "mobile_logout_confirmation": "Urashaka kuvana iyi konti kuri iyi telefoni no gusaba seriveri gusoza iyi sesiyo yo kwinjira?",
+    "mobile_logout_unconfirmed": "Konti yakuwe kuri iyi telefoni. Seriveri ntiyemeje ko sesiyo yarangiye.",
+    "mobile_logout_local_failed": "Ntitwashoboye kwemeza ko konti yakuwe kuri iyi telefoni. Ongera ugerageze.",
+    "mobile_logout_previous_unconfirmed": "Seriveri ntiyemeje ko sesiyo yabanje yarangiye. Iri huza riracyari kuri telefoni.",
+    "mobile_logout_replacement_retained": "Iri huza riracyari kuri telefoni. Risuzume mbere yo kongera kugerageza kurivanaho.",
+    "mobile_erase_history": "Siba amateka y’ibiganiro bidasaba mudasobwa",
+    "mobile_erase_history_confirm": "Urashaka gusiba burundu ibiganiro byose by’iyi konti bidasaba mudasobwa mu bubiko bw’amakuru y’ibiganiro bukoreshwa ubu? Ibi ntibireba «Ubutumwa bwakiriwe», inyandiko z’ikofi y’ikoranabuhanga na kopi z’ingoboka.",
+    "mobile_wait_for_turn": "Tegereza ko iki cyiciro cy’ikiganiro kirangira",
+    "mobile_auth_rate_limited": "Wagerageje kwinjira inshuro nyinshi cyane. Tegereza gato mbere yo kongera kugerageza.",
+    "mobile_auth_unavailable": "Serivisi yo kwinjira ntiboneka. Ongera ugerageze nyuma.",
+    "mobile_auth_unverified_code": "Kode ntiyashoboye kugenzurwa. Reba niba kode ari yo cyangwa usabe indi nshya.",
+    "mobile_auth_failed": "Kwinjira byanze. Suzuma kode wongere ugerageze.",
+    "mobile_use_existing_code": "Nsanzwe mfite kode",
+    "mobile_routines_unavailable": "Ugomba kuba uhujwe n’aho ukorera kugira ngo ukoreshe imirimo yaho ya buri gihe",
+    "mobile_routines_connect_host": "Mu «Igenamiterere», huza telefoni na StartupBot Desktop cyangwa n’aho ukorera muri StartupBot Cloud ufitiye uburenganzira bwo kwinjira. Hanyuma uhitemo iryo huza.",
+    "mobile_routines_notifications_unavailable": "Reba ibisubizo by’ubwenge buhangano bwawe muri «AI ikora ku ngengabihe». Amamenyesha ahita yoherezwa kuri telefoni ntaboneka kuri iyi mirimo.",
+    "mobile_routines_background_limits": "Iri genamiterere rishobora gutuma ukomeza guhuzwa na serivisi y’ibiganiro. Imirimo y’ubwenge buhangano bwawe ikorerwa ku irembo ry’urusobe hakurikijwe ingengabihe igihe telefoni yawe itari kuri interineti.",
+    "mobile_import_text": "Injiza umwandiko",
+    "mobile_import_text_description": "Ongera umwandiko wo muri dosiye ya .txt, .md cyangwa .csv ku butumwa urimo gutegura",
+    "mobile_import_text_format": "Hitamo dosiye ya .txt, .md cyangwa .csv irimo umwandiko wanditswe mu buryo bwa UTF-8 bwemewe.",
+    "mobile_import_text_limit": "Ubutumwa urimo gutegura, harimo n’umwandiko winjije, ntibugomba kurenza 8 KiB.",
+    "mobile_import_text_failed": "Gusoma iyi dosiye byanze."
   }
 }

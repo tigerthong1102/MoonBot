@@ -112,7 +112,7 @@ struct NewSectionSheet: View {
         ) {
             Button("OK") { saveError = nil }
         } message: {
-            Text(saveError ?? "Try again.")
+            Text(saveError ?? AppLanguage.message("Try again."))
         }
         .onDisappear { endDrawing() }
         .onChange(of: scenePhase) { _, phase in
@@ -205,7 +205,8 @@ struct NewSectionSheet: View {
                     Text("Continue with \(selection.selectedIDs.count) bots")
                         .font(.system(size: 17, weight: .semibold))
                         .frame(maxWidth: .infinity)
-                        .frame(height: 52)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(minHeight: 52)
                 }
                 .buttonStyle(.borderedProminent)
                 .buttonBorderShape(.capsule)
@@ -283,11 +284,13 @@ struct NewSectionSheet: View {
                     Text(botContext(bot))
                         .font(.system(size: 11, weight: .medium))
                         .foregroundStyle(Color.secondary)
-                        .lineLimit(1)
+                        .multilineTextAlignment(.center)
+                        .lineLimit(2, reservesSpace: true)
                 }
+                .padding(.horizontal, 4)
             }
-            .frame(maxWidth: .infinity)
-            .frame(height: 116)
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity, minHeight: 116)
             .background(
                 selected ? tint.opacity(0.13) : Color.secondary.opacity(0.07),
                 in: RoundedRectangle(cornerRadius: 20, style: .continuous)
@@ -479,7 +482,8 @@ struct NewSectionSheet: View {
                         systemImage: "person.crop.circle.badge.exclamationmark"
                     )
                     .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(Color.orange)
+                    .foregroundStyle(.primary)
+                    .fixedSize(horizontal: false, vertical: true)
                     .padding(12)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(Color.orange.opacity(0.1), in: RoundedRectangle(cornerRadius: 14))
@@ -511,7 +515,8 @@ struct NewSectionSheet: View {
                         .font(.system(size: 17, weight: .semibold))
                 }
                 .frame(maxWidth: .infinity)
-                .frame(height: 52)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(minHeight: 52)
             }
             .buttonStyle(.borderedProminent)
             .buttonBorderShape(.capsule)
@@ -599,11 +604,11 @@ struct NewSectionSheet: View {
     private func botContext(_ bot: Bot) -> String {
         var parts: [String] = []
         if bot.chiefOfStaff == true {
-            parts.append("Chief")
+            parts.append(AppLanguage.message("Chief"))
         } else if bot.pinned == true {
-            parts.append("Pinned")
+            parts.append(AppLanguage.message("Pinned"))
         }
-        parts.append(normalizedSection(bot.section) ?? "Bots")
+        parts.append(normalizedSection(bot.section) ?? AppLanguage.message("Bots"))
         return parts.joined(separator: " · ")
     }
 }

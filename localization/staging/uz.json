@@ -1,5 +1,5 @@
 {
-  "source": "1384e7d494d2a870715fbcc377cdabe3dc0d5e4f27a03c1bad9ece9f2244c5f9",
+  "source": "1ba3985aa9cac1058b63f9852510e88103649cc7c9adede25a45b86706598c01",
   "desktop": {
     "brand.slogan": "Oʻz AI jamoangizni tuzing",
     "native.accountChat.deviceLogin": "Roʻyxatdan oʻtish yoki kirish",
@@ -70,6 +70,34 @@
     "mobile_account_security": "Akkaunt xavfsizligi",
     "mobile_sign_in": "Kirish",
     "mobile_save_history": "Suhbatlarni akkauntimda saqlash (majburiy)",
-    "mobile_otp": "Elektron pochtaga kelgan kod"
+    "mobile_otp": "Elektron pochtaga kelgan kod",
+    "mobile_standalone_chat": "Kompyutersiz suhbatlashish",
+    "mobile_browser_unavailable": "Suhbatni ochish uchun brauzer oʻrnating.",
+    "mobile_code_uncertain": "Kod yuborilganini tasdiqlay olmadik. Elektron pochtangizni tekshiring yoki boshqa kod soʻrang.",
+    "mobile_sign_in_again": "Suhbatni davom ettirish uchun qayta kiring",
+    "mobile_allow_drafts": "Kompyuter vazifalarini qabul qiluvchi kompyuterimga yuborish",
+    "mobile_sign_out": "Akkauntdan chiqish",
+    "mobile_logout_confirmation": "Bu akkauntni shu telefondan olib tashlab, serverdan joriy kirish seansini yakunlashni soʻraysizmi?",
+    "mobile_logout_unconfirmed": "Akkaunt shu telefondan olib tashlandi. Server seans yakunlanganini tasdiqlamadi.",
+    "mobile_logout_local_failed": "Akkaunt shu telefondan olib tashlanganini tasdiqlab boʻlmadi. Qayta urinib koʻring.",
+    "mobile_logout_previous_unconfirmed": "Server avvalgi seans yakunlanganini tasdiqlamadi. Bu ulanish telefonda saqlanib qoldi.",
+    "mobile_logout_replacement_retained": "Bu ulanish telefonda saqlanib qoldi. Uni olib tashlashga qayta urinishdan oldin tekshiring.",
+    "mobile_erase_history": "Kompyutersiz suhbatlar tarixini oʻchirish",
+    "mobile_erase_history_confirm": "Bu akkauntdagi barcha kompyutersiz suhbatlar amaldagi suhbatlar bazasidan butunlay oʻchirilsinmi? Bu amal «Kiruvchi xabarlar» boʻlimiga, hamyon qaydlariga va zaxira nusxalariga taʼsir qilmaydi.",
+    "mobile_wait_for_turn": "Suhbatning joriy bosqichi tugashini kuting",
+    "mobile_auth_rate_limited": "Kirishga juda koʻp marta urinildi. Biroz kutib, qayta urinib koʻring.",
+    "mobile_auth_unavailable": "Kirish xizmati hozir ishlamayapti. Keyinroq qayta urinib koʻring.",
+    "mobile_auth_unverified_code": "Kodni tasdiqlab boʻlmadi. Kodni tekshiring yoki yangisini soʻrang.",
+    "mobile_auth_failed": "Akkauntga kirib boʻlmadi. Kodni tekshirib, qayta urinib koʻring.",
+    "mobile_use_existing_code": "Menda kod bor",
+    "mobile_routines_unavailable": "Ish maydonidagi muntazam vazifalar uchun shu maydonga ulaning",
+    "mobile_routines_connect_host": "«Sozlamalar» boʻlimida StartupBot Desktop ilovasiga yoki kirish huquqingiz bor StartupBot Cloud ish maydoniga ulaning. Soʻng shu ulanishni tanlang.",
+    "mobile_routines_notifications_unavailable": "Shaxsiy sunʼiy intellekt (AI) vazifalari natijalarini «Rejalashtirilgan AI» boʻlimida koʻring. Bu vazifalar ijrosi uchun push-bildirishnomalar mavjud emas.",
+    "mobile_routines_background_limits": "Bu sozlama suhbat aloqasini faol saqlashi mumkin. Telefoningiz oflayn boʻlganda ham shaxsiy AI vazifalari shlyuzda jadval boʻyicha bajariladi.",
+    "mobile_import_text": "Matnni import qilish",
+    "mobile_import_text_description": "Qoralamaga .txt, .md yoki .csv faylidan matn qoʻshish",
+    "mobile_import_text_format": "Matni UTF-8 formatida toʻgʻri kodlangan .txt, .md yoki .csv faylini tanlang.",
+    "mobile_import_text_limit": "Qoralamangiz hajmi import qilingan matn bilan birga 8 KiB dan oshmasligi kerak.",
+    "mobile_import_text_failed": "Bu faylni oʻqib boʻlmadi."
   }
 }

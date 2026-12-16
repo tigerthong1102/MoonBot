@@ -1,5 +1,5 @@
 {
-  "source": "1384e7d494d2a870715fbcc377cdabe3dc0d5e4f27a03c1bad9ece9f2244c5f9",
+  "source": "1ba3985aa9cac1058b63f9852510e88103649cc7c9adede25a45b86706598c01",
   "desktop": {
     "brand.slogan": "Ẹ dá ẹgbẹ́ AI yín sílẹ̀",
     "native.accountChat.deviceLogin": "Ṣí àkọọ́lẹ̀ tàbí wọlé",
@@ -70,6 +70,34 @@
     "mobile_account_security": "Ààbò àkọọ́lẹ̀",
     "mobile_sign_in": "Wọlé",
     "mobile_save_history": "Fi àwọn ìjíròrò pamọ́ sínú àkọọ́lẹ̀ mi (ó pọn dandan)",
-    "mobile_otp": "Kóòdù ímeèlì"
+    "mobile_otp": "Kóòdù ímeèlì",
+    "mobile_standalone_chat": "Ẹ ṣe ìjíròrò láìsí kọ̀ǹpútà",
+    "mobile_browser_unavailable": "Ẹ fi aṣàwákiri sórí fóònù yín láti ṣí ìjíròrò.",
+    "mobile_code_uncertain": "A kò lè fìdí rẹ̀ múlẹ̀ pé a ti fi kóòdù náà ránṣẹ́. Ẹ ṣàyẹ̀wò ímeèlì yín tàbí kí ẹ béèrè fún kóòdù míì.",
+    "mobile_sign_in_again": "Ẹ tún wọlé láti tẹ̀ síwájú pẹ̀lú ìjíròrò",
+    "mobile_allow_drafts": "Fi àwọn iṣẹ́ desktop ránṣẹ́ sí kọ̀ǹpútà mi tó ń gbà wọ́n",
+    "mobile_sign_out": "Jáde kúrò nínú àkọọ́lẹ̀",
+    "mobile_logout_confirmation": "Ṣé ká yọ àkọọ́lẹ̀ yìí kúrò lórí fóònù yìí, ká sì bẹ sávà pé kó fòpin sí ìwọlé yìí?",
+    "mobile_logout_unconfirmed": "A ti yọ àkọọ́lẹ̀ náà kúrò lórí fóònù yìí. Sávà kò fìdí rẹ̀ múlẹ̀ pé ìwọlé náà ti parí.",
+    "mobile_logout_local_failed": "A kò lè fìdí rẹ̀ múlẹ̀ pé a ti yọ àkọọ́lẹ̀ náà kúrò lórí fóònù yìí. Ẹ gbìyànjú lẹ́ẹ̀kan sí i.",
+    "mobile_logout_previous_unconfirmed": "Sávà kò fìdí rẹ̀ múlẹ̀ pé ìwọlé tó ṣáájú ti parí. Ìsopọ̀ yìí ṣì wà lórí fóònù náà.",
+    "mobile_logout_replacement_retained": "Ìsopọ̀ yìí ṣì wà lórí fóònù náà. Ẹ ṣàyẹ̀wò rẹ̀ kí ẹ tó tún gbìyànjú láti yọ ọ́ kúrò.",
+    "mobile_erase_history": "Pa ìtàn “Ẹ ṣe ìjíròrò láìsí kọ̀ǹpútà” rẹ́",
+    "mobile_erase_history_confirm": "Ṣé ká pa gbogbo ìjíròrò àkọọ́lẹ̀ yìí nínú “Ẹ ṣe ìjíròrò láìsí kọ̀ǹpútà” rẹ́ pátápátá kúrò nínú ibi ìpamọ́ dátà ìjíròrò tí a ń lò báyìí? Èyí kò ní kan “Àwọn ìfiránṣẹ́ tó wọlé”, àwọn àkọsílẹ̀ àpò owó tàbí àwọn ẹ̀dà àfẹ́yìntì.",
+    "mobile_wait_for_turn": "Ẹ dúró kí ìyí ìjíròrò yìí parí",
+    "mobile_auth_rate_limited": "Ẹ ti gbìyànjú láti wọlé lọ́pọ̀ ìgbà jù. Ẹ dúró díẹ̀ kí ẹ tó tún gbìyànjú.",
+    "mobile_auth_unavailable": "Iṣẹ́ ìwọlé kò sí nílẹ̀ báyìí. Ẹ tún gbìyànjú nígbà tó bá yá.",
+    "mobile_auth_unverified_code": "A kò lè ṣàrídájú kóòdù náà. Ẹ ṣàyẹ̀wò rẹ̀ tàbí kí ẹ béèrè fún tuntun.",
+    "mobile_auth_failed": "Ìwọlé kò yọrí sí rere. Ẹ ṣàyẹ̀wò kóòdù náà kí ẹ sì tún gbìyànjú.",
+    "mobile_use_existing_code": "Mo ti ní kóòdù",
+    "mobile_routines_unavailable": "Ẹ sopọ̀ mọ́ ààyè iṣẹ́ láti lo àwọn iṣẹ́ déédéé rẹ̀.",
+    "mobile_routines_connect_host": "Nínú “Àwọn ètò”, ẹ sopọ̀ mọ́ StartupBot Desktop tàbí ààyè iṣẹ́ kan lórí StartupBot Cloud tí ẹ ní àṣẹ láti lò. Lẹ́yìn náà, ẹ yan ìsopọ̀ náà.",
+    "mobile_routines_notifications_unavailable": "Ẹ wo àbájáde àwọn iṣẹ́ AI ti ara yín nínú “Àwọn iṣẹ́ AI tí a ṣètò”. Kò sí ìfitónilétí tí a ń fi ránṣẹ́ tààrà sí fóònù fún àwọn iṣẹ́ wọ̀nyí.",
+    "mobile_routines_background_limits": "Ètò yìí lè mú kí ìsopọ̀ ìjíròrò yín máa ṣiṣẹ́ nìṣó. Àwọn iṣẹ́ AI ti ara yín máa ń ṣiṣẹ́ lórí gateway ní àkókò tí a ṣètò, kódà tí fóònù yín kò bá sí lórí Íńtánẹ́ẹ̀tì.",
+    "mobile_import_text": "Gbé ọ̀rọ̀ wọlé",
+    "mobile_import_text_description": "Fi ọ̀rọ̀ láti inú fáìlì .txt, .md tàbí .csv kún ìfiránṣẹ́ tí ẹ ń kọ",
+    "mobile_import_text_format": "Ẹ yan fáìlì .txt, .md tàbí .csv tó ní ọ̀rọ̀ tó bá ìlànà UTF-8 mu.",
+    "mobile_import_text_limit": "Ìwọ̀n ìfiránṣẹ́ tí ẹ ń kọ, pẹ̀lú ọ̀rọ̀ tí ẹ gbé wọlé, kò gbọ́dọ̀ ju 8 KiB lọ.",
+    "mobile_import_text_failed": "A kò lè ka fáìlì yìí."
   }
 }

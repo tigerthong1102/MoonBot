@@ -122,7 +122,6 @@ internal fun NewGroupSheet(onCreated: (Room) -> Unit, onDismiss: () -> Unit) {
     }
 }
 
-/** Keep the title clear of both actions, even when the labels wrap. */
 @Composable
 internal fun BotPickerHeader(
     title: String,

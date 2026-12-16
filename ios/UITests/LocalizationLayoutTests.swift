@@ -53,6 +53,15 @@ final class LocalizationLayoutTests: XCTestCase {
             XCTAssertLessThanOrEqual(entry.frame.maxX, screen.maxX - 12, tag)
             XCTAssertEqual(entry.frame.midX, screen.midX, accuracy: 2, tag)
             XCTAssertGreaterThanOrEqual(entry.frame.height, 44, tag)
+            let inbox = app.buttons["open-personal-inbox"]
+            if inbox.exists {
+                XCTAssertFalse(inbox.label.isEmpty, tag)
+                XCTAssertTrue(inbox.isHittable, tag)
+                XCTAssertGreaterThanOrEqual(inbox.frame.height, 44, tag)
+                XCTAssertEqual(inbox.frame.minX, entry.frame.minX, accuracy: 2, tag)
+                XCTAssertEqual(inbox.frame.maxX, entry.frame.maxX, accuracy: 2, tag)
+                XCTAssertGreaterThanOrEqual(inbox.frame.minY, entry.frame.maxY + 8, tag)
+            }
             snapshot(app, "\(tag)-welcome")
             entry.tap()
             let email = app.textFields["mobile-login-email"]

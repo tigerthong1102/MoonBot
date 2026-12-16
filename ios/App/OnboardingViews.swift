@@ -44,7 +44,9 @@ private struct PhoneStartActions: View {
         }
         if let origin = PersonalInboxView.origin {
             Button { showingInbox = true } label: {
-                Label("Messages", systemImage: "bubble.left.and.bubble.right").frame(maxWidth: .infinity)
+                Label("Messages", systemImage: "bubble.left.and.bubble.right")
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity)
             }
             .controlSize(.large)
             .buttonStyle(.bordered)
@@ -132,7 +134,7 @@ struct CompanionWelcomeView: View {
                         .multilineTextAlignment(.center)
                     if MobileChatButton.connection != nil {
                         AccountChatIntro()
-                            .font(.title3)
+                            .font(compactHeader && PersonalInboxView.origin != nil ? .body : .title3)
                             .accessibilityIdentifier("welcome-account-intro")
                     } else {
                         Text("Open chats, approve actions, and send new work from this device.")

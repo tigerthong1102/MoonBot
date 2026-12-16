@@ -78,7 +78,8 @@ test("Ken delegates work, routes each assignment and audits the handoffs before 
   assert.match(final[0].content, /material dissent with evidence or hold/);
   assert.match(final[0].content, /prior commitments/);
   assert.match(final[0].content, /Include AI, delivery and rework costs once/);
-  assert.match(final[0].content, /incremental contribution against doing nothing/);
+  assert.match(final[0].content, /net contribution and incremental contribution against doing nothing/);
+  assert.match(final[0].content, /A smaller loss is still a loss/);
   assert.match(final[0].content, /verified cash/);
   assert.deepEqual(JSON.parse(final.at(-1).content).handoffs.map(row => row.model),["vendor/large","vendor/basic","vendor/large"]);
   await assert.rejects(run(replay),/work_changed/);

@@ -15,15 +15,20 @@ if (Number(bounds[1].slice(1)) - Number(bounds[0].slice(1)) !== 29) throw Error(
 const scope = JSON.stringify([a.watch, a.account, a.sheet, a.range, a.currency, a.maxAgeHours,
   a.minChecks, a.qualityBps, a.target30, a.loss7, a.endsAt]);
 if (state && state.scope !== scope) throw Error("Start a new watch for a different scope");
-const read = await tools.app("googlesheets", "GOOGLESHEETS_VALUES_GET", {
-  spreadsheet_id: a.sheet, range: a.range
-}, a.account);
 const parse = x => typeof x === "string" && /^-?(0|[1-9][0-9]{0,15})$/.test(x) ? Number(x) : x;
 const blocked = why => {
   const next = { state: { scope, status: why, at: state?.at ?? null } };
   if (state?.status !== why) next.send = { prompt: "Hold expansion. No reliable comparison. Check " + why + "." };
   return next;
 };
+let read;
+try {
+  read = await tools.app("googlesheets", "GOOGLESHEETS_VALUES_GET", {
+    spreadsheet_id: a.sheet, range: a.range
+  }, a.account);
+} catch {
+  return blocked("unavailable");
+}
 if (!Array.isArray(read?.values) || read.values.length !== 30) return blocked("coverage");
 const rows = [];
 for (const row of read.values) {
@@ -33,6 +38,7 @@ for (const row of read.values) {
   if (![at, settled, refunds, direct, ai, other, controlNet, checked, passed, verified].every(integer) ||
       [settled, refunds, direct, ai, other, checked, passed].some(x => x < 0) || checked < passed ||
       verified !== 1 || gap < 23 * hour || gap > 25 * hour || at <= 0 || at > now) return blocked("evidence");
+  if (rows.length && Math.abs(at - rows[0].at - rows.length * 24 * hour) > hour) return blocked("evidence");
   rows.push({ at, settled, refunds, direct, ai, other, controlNet, checked, passed });
 }
 const at = rows[29].at;
@@ -46,20 +52,22 @@ const totals = count => {
     }
   }
   const cost = out.refunds + out.direct + out.ai + out.other;
-  const lift = out.settled - cost - out.controlNet;
+  const net = out.settled - cost;
+  const lift = net - out.controlNet;
   const scaled = out.passed * 10000;
   const required = out.checked * a.qualityBps;
-  if (![cost, lift, scaled, required].every(integer)) return null;
-  return { ...out, lift, qualityMet: scaled >= required };
+  if (![cost, net, lift, scaled, required].every(integer)) return null;
+  return { ...out, net, lift, qualityMet: scaled >= required };
 };
 const week = totals(7), month = totals(30);
 if (!week || !month) return blocked("range");
-const status = week.lift < -a.loss7 || month.lift < 0 ? "loss" :
+const status = Math.min(week.net, week.lift) < -a.loss7 || Math.min(month.net, month.lift) < 0 ? "loss" :
   week.checked < a.minChecks ? "insufficient" :
   !week.qualityMet || !month.qualityMet ? "quality" :
-  week.lift <= 0 || month.lift < a.target30 ? "review" : "candidate";
+  Math.min(week.net, week.lift, month.net) <= 0 || month.lift < a.target30 ? "review" : "candidate";
 const next = { state: { scope, status, at, week, month, notifiedAt: state?.notifiedAt ?? null } };
-const worse = status === "loss" && (week.lift < state?.week?.lift || month.lift < state?.month?.lift);
+const worse = status === "loss" && (week.lift < state?.week?.lift || month.lift < state?.month?.lift ||
+  week.net < state?.week?.net || month.net < state?.month?.net);
 if (status !== state?.status || worse || now - state?.notifiedAt >= 168 * hour) {
   next.state.notifiedAt = now;
   next.send = { prompt: "Internal contribution check. Verify the comparison, costs, cash and quality. " +

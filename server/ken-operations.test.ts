@@ -176,6 +176,40 @@ describe("owner-verified contribution and quality", () => {
     expect(await run({ ...args, currency: "USD" }, state)).toMatchObject({ ok: false });
     expect(await run(args, state, args.endsAt)).toMatchObject({ ok: true, done: true, state: null });
   });
+  it("does not recommend scaling a smaller loss against a worse control", async () => {
+    const values = window();
+    const run = watch("value", async () => ({ values }));
+    for (const row of values) {
+      row[2] = 400;
+      row[7] = -300;
+    }
+    const loss = await run(args);
+    expect(loss).toMatchObject({ state: { status: "loss", week: { net: -700, lift: 1400 }, month: { net: -3000, lift: 6000 } } });
+    for (const row of values) row[2] = 500;
+    expect(await run(args)).toMatchObject({ state: { status: "review", month: { net: 0, lift: 9000 } } });
+    for (const row of values.slice(0, 23)) row[2] = 1000;
+    values[29]![2] = 300;
+    expect(await run(args)).toMatchObject({ state: { status: "loss", week: { net: -200 }, month: { net: 11300 } } });
+  });
+  it("accepts a clock change but holds on accumulated drift and missing access, then reports recovery", async () => {
+    const values = window();
+    const run = watch("value", async () => ({ values }));
+    const hour = day / 24;
+    for (const row of values.slice(0, 10)) row[0] = Number(row[0]) + hour;
+    const first = await run(args);
+    if (!first.ok) throw Error(first.error);
+    expect(first.state).toMatchObject({ status: "candidate" });
+    for (let i = 0; i < 29; i++) values[i]![0] = now - (29 - i) * 23 * hour;
+    expect(await run(args)).toMatchObject({ state: { status: "evidence" } });
+    const unavailable = watch("value", async () => { throw Error("private connector detail"); });
+    const held = await unavailable(args, first.state);
+    if (!held.ok) throw Error(held.error);
+    expect(held).toMatchObject({ state: { status: "unavailable", at: now }, send: { prompt: expect.stringContaining("Hold") } });
+    expect(JSON.stringify(held)).not.toContain("private connector detail");
+    expect(await unavailable(args, held.state)).not.toHaveProperty("send");
+    values.splice(0, 30, ...window());
+    expect(await run(args, held.state)).toMatchObject({ state: { status: "candidate" }, send: { prompt: expect.stringContaining("candidate") } });
+  });
   it("holds on duplicates, missing evidence, stale inputs, overflow and currency mismatches", async () => {
     const values = window();
     const run = watch("value", async () => ({ values }));

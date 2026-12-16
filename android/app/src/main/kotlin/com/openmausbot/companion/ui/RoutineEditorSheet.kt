@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
@@ -58,6 +59,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -96,6 +98,7 @@ internal fun RoutineEditorSheet(
     val opened = remember { target }
     val seed = opened.seed
     val zone = remember { ZoneId.systemDefault() }
+    val formatting = RoutineFormatting(LocalContext.current, zone)
 
     var name by rememberSaveable { mutableStateOf(seed?.name ?: "") }
     var prompt by rememberSaveable { mutableStateOf(seed?.prompt ?: "") }
@@ -274,17 +277,17 @@ internal fun RoutineEditorSheet(
 
             FormSection(
                 header = stringResource(R.string.ui_where_does_it_run),
-                footer = RoutineRules.locationFooter(runOn, availability),
+                footer = formatting.locationFooter(runOn, availability),
             ) {
                 RadioRow(
-                    label = RoutineRules.locationLabel(RoutineRunLocation.MAUS),
+                    label = formatting.locationLabel(RoutineRunLocation.MAUS),
                     painter = R.drawable.ic_display,
                     selected = runOn == RoutineRunLocation.MAUS,
                     enabled = true,
                     onSelect = { runOn = RoutineRunLocation.MAUS },
                 )
                 RadioRow(
-                    label = RoutineRules.locationLabel(RoutineRunLocation.CLOUD),
+                    label = formatting.locationLabel(RoutineRunLocation.CLOUD),
                     painter = R.drawable.ic_cloud,
                     selected = runOn == RoutineRunLocation.CLOUD,
                     enabled = cloudSelectable,
@@ -352,17 +355,14 @@ internal fun RoutineEditorSheet(
                     RoutineSchedule.Kind.ONCE -> {
                         ValueRow(
                             label = stringResource(R.string.ui_run),
-                            value = RelativeStamp.dateAndTime(once.millis.toDouble(), zone),
+                            value = formatting.date(once.millis.toDouble()),
                             onClick = { pickingDate = true },
                         )
                     }
                     RoutineSchedule.Kind.DAILY -> {
                         ValueRow(
                             label = stringResource(R.string.ui_time),
-                            value = RoutineRules.timeText(
-                                dailyMinuteOfDay / 60,
-                                dailyMinuteOfDay % 60,
-                            ),
+                            value = formatting.clock(LocalTime.of(dailyMinuteOfDay / 60, dailyMinuteOfDay % 60)),
                             onClick = { pickingTime = true },
                         )
                         FlowRow(
@@ -370,10 +370,11 @@ internal fun RoutineEditorSheet(
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
-                            RoutineRules.DAY_LETTERS.forEachIndexed { day, letter ->
+                            val locale = LocalConfiguration.current.locales[0]
+                            remember(locale) { RoutineRules.displayDays(locale) }.forEach { (day, letter, name) ->
                                 DayToggle(
                                     letter = letter,
-                                    name = RoutineRules.DAY_NAMES[day],
+                                    name = name,
                                     on = day in weekdays,
                                     onToggle = { on ->
                                         weekdays = if (on) weekdays + day else weekdays - day
@@ -388,24 +389,18 @@ internal fun RoutineEditorSheet(
                             horizontalArrangement = Arrangement.spacedBy(2.dp),
                             verticalArrangement = Arrangement.spacedBy(2.dp),
                         ) {
-                            Text(
-                                stringResource(R.string.ui_runs_every),
-                                style = MaterialTheme.typography.bodyLarge,
-                                modifier = Modifier.padding(vertical = 12.dp),
-                            )
                             Box {
+                                val intervalLabel = if (intervalUsesCustom || intervalMinutes == null) {
+                                    stringResource(R.string.ui_choose_custom_repeat_interval)
+                                } else {
+                                    formatting.cadence(intervalMinutes)
+                                }
                                 TextButton(
                                     onClick = { intervalMenuExpanded = true },
-                                    modifier = Modifier.semantics {
-                                        contentDescription = if (intervalUsesCustom) {
-                                            "Choose a custom repeat interval"
-                                        } else {
-                                            "Repeat interval, $intervalMinutesText minutes"
-                                        }
-                                    },
+                                    modifier = Modifier.semantics { contentDescription = intervalLabel },
                                 ) {
                                     Text(
-                                        if (intervalUsesCustom) stringResource(R.string.ui_custom) else intervalMinutesText,
+                                        if (intervalUsesCustom) stringResource(R.string.ui_custom_interval) else intervalLabel,
                                         style = MaterialTheme.typography.bodyLarge,
                                     )
                                     ExposedDropdownMenuDefaults.TrailingIcon(
@@ -418,7 +413,7 @@ internal fun RoutineEditorSheet(
                                 ) {
                                     RoutineRules.INTERVAL_PRESETS.forEach { minutes ->
                                         DropdownMenuItem(
-                                            text = { Text(minutes.toString()) },
+                                            text = { Text(formatting.duration(minutes)) },
                                             onClick = {
                                                 intervalMenuExpanded = false
                                                 intervalUsesCustom = false
@@ -436,11 +431,6 @@ internal fun RoutineEditorSheet(
                                     )
                                 }
                             }
-                            Text(
-                                stringResource(R.string.ui_minutes_starting),
-                                style = MaterialTheme.typography.bodyLarge,
-                                modifier = Modifier.padding(vertical = 12.dp),
-                            )
                             val changeStart = stringResource(R.string.ui_change_interval)
                             TextButton(
                                 onClick = { pickingDate = true },
@@ -449,18 +439,10 @@ internal fun RoutineEditorSheet(
                                 },
                             ) {
                                 Text(
-                                    RelativeStamp.dateAndTime(
-                                        intervalAnchor.millis.toDouble(),
-                                        zone,
-                                    ),
+                                    stringResource(R.string.ui_interval_from, formatting.date(intervalAnchor.millis.toDouble())),
                                     style = MaterialTheme.typography.bodyLarge,
                                 )
                             }
-                            Text(
-                                ".",
-                                style = MaterialTheme.typography.bodyLarge,
-                                modifier = Modifier.padding(vertical = 12.dp),
-                            )
                         }
                         if (intervalUsesCustom) {
                             OutlinedTextField(
@@ -490,7 +472,7 @@ internal fun RoutineEditorSheet(
             FormSection(
                 header = null,
                 footer = if (advancedExpanded) {
-                    "Optional. This only stops a stuck run; it does not control how often the routine starts."
+                    stringResource(R.string.ui_run_limit_info)
                 } else {
                     null
                 },
@@ -498,9 +480,9 @@ internal fun RoutineEditorSheet(
                 ValueRow(
                     label = stringResource(R.string.ui_advanced),
                     value = if (advancedExpanded) {
-                        "Hide"
+                        stringResource(R.string.ui_hide)
                     } else {
-                        timeoutMinutes?.let { "$it min limit" } ?: "No limit"
+                        timeoutMinutes?.let { stringResource(R.string.ui_run_limit, it) } ?: stringResource(R.string.ui_no_limit)
                     },
                     onClick = { advancedExpanded = !advancedExpanded },
                 )
@@ -638,7 +620,7 @@ internal fun RoutineEditorSheet(
                             dailyMinuteOfDay = timeState.hour * 60 + timeState.minute
                         }
                     },
-                ) { Text("OK") }
+                ) { Text(stringResource(android.R.string.ok)) }
             },
             dismissButton = {
                 TextButton(onClick = cancel) { Text(stringResource(R.string.ui_cancel)) }
@@ -646,8 +628,8 @@ internal fun RoutineEditorSheet(
             title = {
                 Text(
                     when (kind) {
-                        RoutineSchedule.Kind.INTERVAL -> "Alignment time"
-                        RoutineSchedule.Kind.ONCE -> "Run"
+                        RoutineSchedule.Kind.INTERVAL -> stringResource(R.string.ui_alignment_time)
+                        RoutineSchedule.Kind.ONCE -> stringResource(R.string.ui_run)
                         else -> stringResource(R.string.ui_time)
                     },
                 )
@@ -663,13 +645,14 @@ internal fun RoutineEditorSheet(
 private fun TimeoutPicker(value: Int?, onSelect: (Int?) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     val timeoutLabel = stringResource(R.string.ui_routine_timeout)
+    val formatting = RoutineFormatting(LocalContext.current)
     ExposedDropdownMenuBox(
         expanded = expanded,
         onExpandedChange = { expanded = it },
         modifier = Modifier.fillMaxWidth(),
     ) {
         OutlinedTextField(
-            value = value?.let { stringResource(R.string.ui_minutes_264, it) } ?: stringResource(R.string.ui_no_limit),
+            value = value?.let { formatting.duration(it) } ?: stringResource(R.string.ui_no_limit),
             onValueChange = {},
             readOnly = true,
             label = { Text(stringResource(R.string.ui_stop_if_still_running_after)) },
@@ -689,7 +672,7 @@ private fun TimeoutPicker(value: Int?, onSelect: (Int?) -> Unit) {
             )
             RoutineRules.TIMEOUT_OPTIONS.forEach { minutes ->
                 DropdownMenuItem(
-                    text = { Text(stringResource(R.string.ui_minutes_264, minutes)) },
+                    text = { Text(formatting.duration(minutes)) },
                     onClick = {
                         expanded = false
                         onSelect(minutes)
@@ -805,7 +788,7 @@ private fun ValueRow(label: String, value: String, onClick: () -> Unit) {
 private fun DayToggle(letter: String, name: String, on: Boolean, onToggle: (Boolean) -> Unit) {
     Box(
         modifier = Modifier
-            .size(MIN_TOUCH_TARGET)
+            .sizeIn(minWidth = MIN_TOUCH_TARGET, minHeight = MIN_TOUCH_TARGET)
             .clip(CircleShape)
             .background(
                 if (on) {

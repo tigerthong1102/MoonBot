@@ -2,9 +2,9 @@
     <string name="usage_window">%1$d sa. · %2$s / %3$s</string>
     <string name="usage_recovery">Sonraki kısmi yenileme · %1$s</string>
     <string name="usage_committed">Kullanılan veya ayrılan</string>
-    <string name="usage_half">Limitinizin en az yarısı kullanıldı veya ayrıldı.</string>
-    <string name="usage_low">Kalan limitiniz düşük.</string>
-    <string name="usage_critical">Limitiniz neredeyse tükendi.</string>
-    <string name="usage_full">Limitinizin tamamı kullanıldı veya ayrıldı.</string>
+    <string name="usage_half">Kotanızın en az yarısı kullanıldı veya ayrıldı.</string>
+    <string name="usage_low">Kalan kotanız düşük.</string>
+    <string name="usage_critical">Kotanız tükenmek üzere.</string>
+    <string name="usage_full">Kotanızın tamamı kullanıldı veya ayrıldı.</string>
     <string name="usage_alert">Kullanım uyarısı</string>
 </resources>

@@ -4,18 +4,18 @@
     <string name="ken_business_custom">Опишіть вид діяльності</string>
     <string-array name="ken_business_choices">
         <item>Ще не визначено</item>
-        <item>Інше — ввести власний тип</item>
+        <item>Інше — вказати свій варіант</item>
         <item>Підписка на ПЗ</item>
-        <item>Агенція або фриланс</item>
+        <item>Агенція або фрилансер</item>
         <item>Інтернет-магазин</item>
         <item>Маркетинг і реклама</item>
         <item>Нерухомість</item>
         <item>Медіа, кіно та контент</item>
-        <item>Роздрібна торгівля</item>
+        <item>Роздрібний магазин</item>
         <item>Оптова торгівля та дистрибуція</item>
         <item>Виробництво</item>
         <item>Будівництво та інтер’єр</item>
-        <item>Харчування й кейтеринг</item>
+        <item>Харчування й гостинність</item>
         <item>Подорожі та проживання</item>
         <item>Освіта й навчання</item>
         <item>Здоров’я та догляд</item>
@@ -30,12 +30,12 @@
         <item>Неприбуткові та громадські проєкти</item>
     </string-array>
     <string name="ken_correction">Уточнення для наступних кроків (необов’язково)</string>
-    <string name="ken_remember">Зберегти це завдання зашифрованим у моєму обліковому записі до 24 годин</string>
+    <string name="ken_remember">Зберегти це завдання в зашифрованому вигляді в моєму обліковому записі на строк до 24 годин</string>
     <string name="ken_saved">Збережені завдання Ken</string>
     <string name="ken_empty">Немає збережених завдань</string>
     <string name="ken_expires">Дійсне до</string>
     <string name="ken_forget">Видалити збережену копію та зупинити подальші кроки?</string>
-    <string name="ken_unavailable">Не вдалося відкрити завдання. Оновіть і спробуйте ще раз.</string>
+    <string name="ken_unavailable">Не вдалося відкрити збережене завдання. Оновіть список і спробуйте ще раз.</string>
     <string name="ken_market_area">Зона обслуговування · країна, місцевість і межі доставки</string>
     <string name="ken_market_title">Конкуренти</string>
     <string name="ken_market_ask">Запитати поради в Ken</string>

@@ -13,10 +13,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -72,6 +73,7 @@ fun ComputerScreen(botId: String, onBack: () -> Unit) {
     var opening by remember { mutableStateOf(false) }
     var failure by remember { mutableStateOf<String?>(null) }
 
+    val desktopError = stringResource(R.string.ui_desktop_error)
     val frame = state.screens[botId]
     val image: ImageBitmap? = remember(frame) {
         frame?.data
@@ -89,8 +91,8 @@ fun ComputerScreen(botId: String, onBack: () -> Unit) {
             )
         } else {
             Waiting(
-                headline = ComputerPolicy.waitingHeadline(bot),
-                explanation = ComputerPolicy.IDLE_EXPLANATION.takeIf {
+                headline = stringResource(ComputerPolicy.waitingHeadline(bot)),
+                explanation = stringResource(R.string.ui_desktop_reason).takeIf {
                     ComputerPolicy.explainsIdle(bot)
                 },
             )
@@ -121,7 +123,7 @@ fun ComputerScreen(botId: String, onBack: () -> Unit) {
                 modifier = Modifier.weight(1f),
             )
             Text(
-                text = ComputerPolicy.statusLabel(bot),
+                text = stringResource(ComputerPolicy.statusLabel(bot)),
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Medium,
                 color = if (bot.busy == true) {
@@ -138,6 +140,7 @@ fun ComputerScreen(botId: String, onBack: () -> Unit) {
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
                     .background(Color.Black.copy(alpha = 0.55f))
+                    .verticalScroll(rememberScrollState())
                     .padding(horizontal = 18.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -161,11 +164,11 @@ fun ComputerScreen(botId: String, onBack: () -> Unit) {
                             strokeWidth = 2.dp,
                         )
                     } else {
-                        Text(ComputerPolicy.OPEN_DESKTOP)
+                        Text(stringResource(R.string.ui_desktop_open))
                     }
                 }
                 Text(
-                    text = ComputerPolicy.VNC_NOTE,
+                    text = stringResource(R.string.ui_desktop_access),
                     fontSize = 12.sp,
                     color = Color.White.copy(alpha = 0.6f),
                     textAlign = TextAlign.Center,
@@ -175,11 +178,11 @@ fun ComputerScreen(botId: String, onBack: () -> Unit) {
     }
 
     if (confirming) {
-        AlertDialog(
-            onDismissRequest = { confirming = false },
-            title = { Text(ComputerPolicy.CONFIRM_TITLE) },
-            text = { Text(ComputerPolicy.CONFIRM_MESSAGE) },
-            confirmButton = {
+        MobileFormDialog(
+            close = { confirming = false },
+            title = stringResource(R.string.ui_desktop_title),
+            body = { Text(stringResource(R.string.ui_desktop_control)) },
+            confirm = {
                 TextButton(
                     onClick = {
                         confirming = false
@@ -190,7 +193,7 @@ fun ComputerScreen(botId: String, onBack: () -> Unit) {
                                 failure = environment.openCloudDesktop(session.cloudDesktop(bot))
                             } catch (error: Throwable) {
                                 if (error is kotlinx.coroutines.CancellationException) throw error
-                                failure = error.message ?: "Could not open the cloud desktop."
+                                failure = desktopError
                             } finally {
                                 opening = false
                             }
@@ -198,7 +201,7 @@ fun ComputerScreen(botId: String, onBack: () -> Unit) {
                     },
                 ) { Text(stringResource(R.string.ui_open_desktop)) }
             },
-            dismissButton = {
+            dismiss = {
                 TextButton(onClick = { confirming = false }) { Text(stringResource(R.string.ui_cancel)) }
             },
         )

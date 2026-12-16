@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_interval_every">%1$s arayla</string>
+    <string name="ui_interval_start">Başlangıç</string>
+    <string name="ui_interval_from">Başlangıç: %1$s</string>
+    <string name="ui_interval_missing">Aralık bilgisi yok</string>
+    <string name="ui_once_missing">Bir kez · tarih bilgisi yok</string>
+    <string name="ui_all_days">Her gün</string>
+    <string name="ui_run_running">Çalışıyor</string>
+    <string name="ui_run_cancelled">İptal edildi</string>
+    <string name="ui_run_missed">Kaçırıldı</string>
+    <string name="ui_run_failed">Başarısız</string>
+    <string name="ui_thread_opener">%1$s tarafından açıldı</string>
+    <string name="ui_thread_closer">%1$s tarafından kapatıldı</string>
+    <string name="ui_thread_closed">Kapatıldı</string>
+    <string name="ui_thread_snoozed">Ertelendi</string>
+    <string name="ui_thread_teammate">Ekip arkadaşı bekleniyor</string>
+    <string name="ui_thread_untitled">Başlıksız konu</string>
+    <string name="ui_run_deleted">Silinen yapay zekâ aracısı</string>
+    <string name="ui_run_maus">Bu bilgisayar</string>
+    <string name="ui_run_cloud">Bulut sanal makinesi</string>
+    <string name="ui_run_paused">Duraklatıldı</string>
+    <string name="ui_run_needs_you">Sizi bekliyor</string>
+    <string name="ui_run_completed">Tamamlandı</string>
+    <string name="ui_run_maus_note">Eşleştirilen bilgisayarda bu aracı için seçilen modeli ve bilgisayar ayarını kullanır.</string>
+    <string name="ui_run_cloud_note">Yapay zekâ aracısı ve araçları, aracıya ait Box sanal makinesinde çalışır. Sanal makine her çalıştırmada otomatik olarak uyanır. Zamanlayıcının işi başlatabilmesi için StartupBot’u açık tutun.</string>
+    <string name="ui_run_blocked_note">Bulut sanal makinesi seçiminiz korunur. Ancak eşleştirilen bilgisayarda bir Box API anahtarı ayarlanana ve bir Box aracısı kullanılabilir hâle gelene kadar rutin çalışamaz.</string>
+    <string name="ui_run_limit">En fazla %1$s dk.</string>
+    <string name="ui_run_limit_info">İsteğe bağlıdır. Belirlenen süre dolduğunda o anki çalışma durur. Bu ayar rutinin çalışma sıklığını değiştirmez.</string>
+    <string name="ui_desktop_browser">Bu telefonda bulut bilgisayarın masaüstünü açabilecek bir tarayıcı yok.</string>
+</resources>

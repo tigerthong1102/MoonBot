@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_desktop_preview">Предпросмотр</string>
+    <string name="ui_desktop_idle">В простое</string>
+    <string name="ui_desktop_wait">Ожидание кадра…</string>
+    <string name="ui_desktop_empty">Здесь пока ничего нет</string>
+    <string name="ui_desktop_reason">Снимки экрана компьютера создаются только во время работы этого бота.</string>
+    <string name="ui_desktop_open">Подключиться к облачному рабочему столу</string>
+    <string name="ui_desktop_title">Подключиться к облачному рабочему столу?</string>
+    <string name="ui_desktop_control">С этого устройства можно будет полностью управлять облачным компьютером, в том числе пользоваться всеми аккаунтами, в которые на нём выполнен вход.</string>
+    <string name="ui_desktop_access">Чтобы управлять облачным рабочим столом по VNC, откройте на компьютере «Настройки» → «Устройства» и разрешите этому устройству доступ к облачному рабочему столу.</string>
+    <string name="ui_share_loading">Подготовка к отправке…</string>
+    <string name="ui_share_ready">Выберите, куда отправить</string>
+    <string name="ui_share_sending">Отправка…</string>
+    <string name="ui_share_sent">Отправлено</string>
+    <string name="ui_share_failed">Требует вашего внимания</string>
+    <string name="ui_desktop_error">Не удалось открыть облачный рабочий стол.</string>
+</resources>

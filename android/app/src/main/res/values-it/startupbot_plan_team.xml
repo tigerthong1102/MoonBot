@@ -8,7 +8,7 @@
     <string name="team_cost">Costo</string>
     <string name="team_pending">In sospeso</string>
     <string name="team_uncertain">Invio non confermato. Controlla i consumi prima di ricominciare.</string>
-    <string name="team_changed">Account o piano modificato. Aggiorna i consumi.</string>
+    <string name="team_changed">È cambiato l’account o il piano. Aggiorna i dati di utilizzo.</string>
     <string name="team_chief">Strategia</string>
     <string name="team_sales_desk">Vendite</string>
     <string name="team_finance">Finanza</string>

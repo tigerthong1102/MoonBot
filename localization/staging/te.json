@@ -1,0 +1,41 @@
+{
+  "source": "712537a76efe8bc82e00aff737779072190a0a7cc8dc107c55ea31afe0e31079",
+  "desktop": {
+    "brand.slogan": "మీ AI బృందాన్ని ఏర్పరచుకోండి",
+    "native.accountChat.deviceLogin": "నమోదు చేసుకోండి లేదా సైన్ ఇన్ చేయండి",
+    "native.accountChat.browserOpen": "బ్రౌజర్‌లో తెరవండి",
+    "native.accountChat.deviceMatch": "ఈ కోడ్‌ను మీ బ్రౌజర్‌లో నమోదు చేయండి. ఆ తర్వాత సైన్ ఇన్ చేయడానికి ఇక్కడికి తిరిగి రండి.",
+    "native.accountChat.deviceExpired": "ఈ పరికరానికి ఇచ్చిన కోడ్ ఇక చెల్లదు. సైన్ ఇన్ ప్రక్రియను మళ్లీ ప్రారంభించండి.",
+    "native.accountChat.devicePending": "బ్రౌజర్‌లో ఆమోదం కోసం వేచి చూస్తోంది.",
+    "native.accountChat.legacyCode": "ఈమెయిల్ ద్వారా కోడ్ పంపండి (పాస్‌వర్డ్ లేని ఖాతాలకు మాత్రమే)",
+    "native.accountChat.accountSecurity": "ఖాతా భద్రత",
+    "personalInbox.signIn": "సైన్ ఇన్ చేయండి",
+    "native.accountChat.saving": "చాట్‌లను నా ఖాతాలో సేవ్ చేయండి (తప్పనిసరి)",
+    "native.accountChat.codeLabel": "ఈమెయిల్ కోడ్",
+    "cloudBuy.signIn.codeLabel": "{email} చిరునామాకు పంపిన 8 అంకెల కోడ్‌ను నమోదు చేయండి",
+    "cloudBuy.signIn.invalidEmail": "name@example.com వంటి ఈమెయిల్ చిరునామాను నమోదు చేయండి.",
+    "onboarding.meet.sendCode": "కోడ్ పంపండి",
+    "native.accountChat.terms": "నా సందేశాలను, ఈ చాట్‌లో ఇటీవల జరిగిన సంభాషణను AI సేవా ప్రదాతకు పంపడానికి, AI వినియోగ రుసుమును నా ఖాతాలో నిల్వ ఉన్న మొత్తం నుంచి చెల్లించడానికి నేను అంగీకరిస్తున్నాను.",
+    "native.accountChat.change": "ఈమెయిల్ మార్చండి",
+    "native.accountChat.sign": "సైన్ ఇన్ చేయండి",
+    "native.accountChat.emailLabel": "ఈమెయిల్"
+  },
+  "mobile": {
+    "mobile_email": "ఈమెయిల్",
+    "mobile_change_email": "ఈమెయిల్ మార్చండి",
+    "mobile_invalid_email": "చెల్లుబాటు అయ్యే ఈమెయిల్ చిరునామాను నమోదు చేయండి.",
+    "mobile_send_code": "ఈమెయిల్ ద్వారా కోడ్ పంపండి",
+    "mobile_legacy_code": "పాస్‌వర్డ్ లేని ఖాతాలకు మాత్రమే ఈమెయిల్ ద్వారా పంపిన కోడ్‌ను ఉపయోగించవచ్చు.",
+    "mobile_code_help": "మీకు కోడ్ వస్తే ఇక్కడ నమోదు చేయండి. మరో కోడ్ కోసం మొదట “ఈమెయిల్ మార్చండి”, ఆ తర్వాత “ఈమెయిల్ ద్వారా కోడ్ పంపండి” ఎంచుకోండి.",
+    "ui_onboardingcopy_welcome_subtitle": "మీ AI బృందాన్ని ఏర్పరచుకోండి",
+    "mobile_device_login": "నమోదు చేసుకోండి లేదా సైన్ ఇన్ చేయండి",
+    "mobile_device_open": "బ్రౌజర్‌లో తెరవండి",
+    "mobile_device_match": "ఈ కోడ్‌ను మీ బ్రౌజర్‌లో నమోదు చేయండి. ఆ తర్వాత సైన్ ఇన్ చేయడానికి ఇక్కడికి తిరిగి రండి.",
+    "mobile_device_expired": "ఈ పరికరానికి ఇచ్చిన కోడ్ ఇక చెల్లదు. సైన్ ఇన్ ప్రక్రియను మళ్లీ ప్రారంభించండి.",
+    "mobile_device_pending": "బ్రౌజర్‌లో ఆమోదం కోసం వేచి చూస్తోంది.",
+    "mobile_account_security": "ఖాతా భద్రత",
+    "mobile_sign_in": "సైన్ ఇన్ చేయండి",
+    "mobile_save_history": "చాట్‌లను నా ఖాతాలో సేవ్ చేయండి (తప్పనిసరి)",
+    "mobile_otp": "ఈమెయిల్ కోడ్"
+  }
+}

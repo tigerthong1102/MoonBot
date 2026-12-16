@@ -1,5 +1,5 @@
 "NSLocalNetworkUsageDescription" = "StartupBot wyszukuje komputer w tej sieci, aby boty mogły się tu z Tobą kontaktować.";
-"NSCameraUsageDescription" = "StartupBot używa aparatu tylko do skanowania kodu QR parowania na ekranie komputera.";
-"NSMicrophoneUsageDescription" = "StartupBot używa mikrofonu, gdy dyktujesz wiadomość do bota.";
-"NSSpeechRecognitionUsageDescription" = "StartupBot zamienia mowę na tekst do wysłania botowi. Jeśli to możliwe, rozpoznawanie mowy odbywa się na tym telefonie.";
+"NSCameraUsageDescription" = "StartupBot korzysta z aparatu tylko po to, aby zeskanować kod QR do parowania wyświetlany na komputerze.";
+"NSMicrophoneUsageDescription" = "StartupBot korzysta z mikrofonu, gdy dyktujesz wiadomości lub nagrywasz wiadomości głosowe.";
+"NSSpeechRecognitionUsageDescription" = "W aplikacji StartupBot możesz dyktować wiadomości. Mowa jest rozpoznawana na urządzeniu, jeśli obsługuje ono tę funkcję. W przeciwnym razie dźwięk może zostać przesłany do Apple w celu rozpoznania mowy.";
 "NSFaceIDUsageDescription" = "Odblokuj prywatny czat AI Twin na tym telefonie.";

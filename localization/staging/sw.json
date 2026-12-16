@@ -1,0 +1,41 @@
+{
+  "source": "712537a76efe8bc82e00aff737779072190a0a7cc8dc107c55ea31afe0e31079",
+  "desktop": {
+    "brand.slogan": "Unda timu yako ya AI",
+    "native.accountChat.deviceLogin": "Fungua akaunti au ingia",
+    "native.accountChat.browserOpen": "Fungua kwenye kivinjari",
+    "native.accountChat.deviceMatch": "Weka msimbo huu kwenye kivinjari chako, kisha urudi hapa ili uingie.",
+    "native.accountChat.deviceExpired": "Msimbo huu wa kifaa si halali tena. Anza upya mchakato wa kuingia.",
+    "native.accountChat.devicePending": "Inasubiri idhini kwenye kivinjari.",
+    "native.accountChat.legacyCode": "Tuma msimbo kwa barua pepe (kwa akaunti zisizo na nenosiri pekee)",
+    "native.accountChat.accountSecurity": "Usalama wa akaunti",
+    "personalInbox.signIn": "Ingia",
+    "native.accountChat.saving": "Hifadhi mazungumzo kwenye akaunti yangu (lazima)",
+    "native.accountChat.codeLabel": "Msimbo wa barua pepe",
+    "cloudBuy.signIn.codeLabel": "Weka msimbo wa tarakimu 8 uliotumwa kwa {email}",
+    "cloudBuy.signIn.invalidEmail": "Weka anwani ya barua pepe kama vile name@example.com.",
+    "onboarding.meet.sendCode": "Tuma msimbo",
+    "native.accountChat.terms": "Ninakubali kutuma ujumbe wangu na historia ya hivi karibuni ya mazungumzo haya kwa mtoa huduma ya AI na kutumia salio la akaunti yangu kulipia matumizi ya AI.",
+    "native.accountChat.change": "Badilisha barua pepe",
+    "native.accountChat.sign": "Ingia",
+    "native.accountChat.emailLabel": "Barua pepe"
+  },
+  "mobile": {
+    "mobile_legacy_code": "Msimbo wa barua pepe ni kwa akaunti zisizo na nenosiri pekee.",
+    "mobile_send_code": "Tuma msimbo kwa barua pepe",
+    "mobile_invalid_email": "Weka anwani sahihi ya barua pepe.",
+    "mobile_change_email": "Badilisha barua pepe",
+    "mobile_code_help": "Ukipokea msimbo, uweke hapa. Ili upate msimbo mwingine, chagua “Badilisha barua pepe”, kisha “Tuma msimbo kwa barua pepe”.",
+    "mobile_email": "Barua pepe",
+    "ui_onboardingcopy_welcome_subtitle": "Unda timu yako ya AI",
+    "mobile_device_login": "Fungua akaunti au ingia",
+    "mobile_device_open": "Fungua kwenye kivinjari",
+    "mobile_device_match": "Weka msimbo huu kwenye kivinjari chako, kisha urudi hapa ili uingie.",
+    "mobile_device_expired": "Msimbo huu wa kifaa si halali tena. Anza upya mchakato wa kuingia.",
+    "mobile_device_pending": "Inasubiri idhini kwenye kivinjari.",
+    "mobile_account_security": "Usalama wa akaunti",
+    "mobile_sign_in": "Ingia",
+    "mobile_save_history": "Hifadhi mazungumzo kwenye akaunti yangu (lazima)",
+    "mobile_otp": "Msimbo wa barua pepe"
+  }
+}

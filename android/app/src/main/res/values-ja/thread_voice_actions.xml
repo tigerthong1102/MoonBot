@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_voice_header">通話と音声での返信</string>
+    <string name="ui_voice_header_footer">通話にはパソコンの音声設定が使われます。ボットごとにプロフィールで声を選べます。</string>
+    <string name="ui_voice_system_note">現在はパソコンの内蔵音声を使用しています。ここでキーを入力するには ElevenLabs に切り替えてください。切り替えると、すべてのボットで選択した音声がリセットされます。</string>
+    <string name="ui_voice_key_footer">パソコンは ElevenLabs にキーが有効かどうかを確認してから、キーをパソコンに保存します。StartupBot はこのスマートフォンにキーを保存しません。キーは elevenlabs.io の「API Keys」で作成できます。</string>
+    <string name="ui_voice_saved">キーを保存しました。</string>
+    <string name="ui_voice_removed">StartupBot からキーを削除しました。</string>
+    <string name="ui_voice_ready">準備完了</string>
+    <string name="ui_voice_not_set_up">未設定</string>
+    <string name="ui_voice_replace_key">キーを置き換える</string>
+    <string name="ui_voice_save_key">キーを保存</string>
+    <string name="ui_choose_custom_repeat_interval">繰り返し間隔を指定</string>
+    <string name="ui_repeat_interval_minutes">%1$s分ごとに繰り返す</string>
+    <string name="ui_alignment_time">繰り返しの開始時刻</string>
+    <string name="ui_update_thread_failure">このスレッドを更新できませんでした。もう一度お試しください。</string>
+    <string name="ui_pin">ピン留め</string>
+    <string name="ui_unpin">ピン留めを解除</string>
+    <string name="ui_archive">アーカイブ</string>
+    <string name="ui_unarchive">アーカイブを解除</string>
+    <string name="ui_pin_thread">「%1$s」をピン留め</string>
+    <string name="ui_unpin_thread">「%1$s」のピン留めを解除</string>
+    <string name="ui_archive_thread">「%1$s」をアーカイブ</string>
+    <string name="ui_unarchive_thread">「%1$s」のアーカイブを解除</string>
+    <string name="ui_agent_job_title">役職</string>
+    <string name="ui_thread_title">スレッドのタイトル</string>
+    <string name="ui_rename_thread">スレッド名を変更</string>
+</resources>

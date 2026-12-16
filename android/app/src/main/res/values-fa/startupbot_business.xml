@@ -4,14 +4,14 @@
     <string name="ken_business_custom">نوع کسب‌وکار را شرح دهید</string>
     <string-array name="ken_business_choices">
         <item>هنوز مشخص نیست</item>
-        <item>سایر — ورود دستی</item>
+        <item>سایر موارد — خودتان وارد کنید</item>
         <item>اشتراک نرم‌افزار</item>
-        <item>آژانس یا کار آزاد</item>
+        <item>آژانس یا فریلنسر</item>
         <item>فروشگاه آنلاین</item>
         <item>بازاریابی و تبلیغات</item>
         <item>املاک</item>
         <item>رسانه، فیلم و محتوا</item>
-        <item>خرده‌فروشی</item>
+        <item>فروشگاه خرده‌فروشی</item>
         <item>عمده‌فروشی و توزیع</item>
         <item>تولید</item>
         <item>ساخت‌وساز و دکوراسیون</item>
@@ -22,20 +22,20 @@
         <item>زیبایی و تناسب اندام</item>
         <item>کشاورزی</item>
         <item>حمل‌ونقل و لجستیک</item>
-        <item>فناوری و خدمات رایانه‌ای</item>
+        <item>فناوری و خدمات IT</item>
         <item>مشاوره و خدمات تخصصی</item>
         <item>مالی و بیمه</item>
         <item>خدمات منزل و تعمیرات</item>
-        <item>رویداد و سرگرمی</item>
+        <item>رویدادها و سرگرمی</item>
         <item>غیرانتفاعی و اجتماعی</item>
     </string-array>
-    <string name="ken_correction">اصلاح برای مراحل بعدی (اختیاری)</string>
-    <string name="ken_remember">این کار را تا ۲۴ ساعت به‌صورت رمزگذاری‌شده در حسابم ذخیره کن</string>
+    <string name="ken_correction">اصلاحیه برای مراحل بعدی (اختیاری)</string>
+    <string name="ken_remember">ذخیرهٔ رمزگذاری‌شدهٔ این کار در حسابم تا ۲۴ ساعت</string>
     <string name="ken_saved">کارهای ذخیره‌شدهٔ Ken</string>
     <string name="ken_empty">کاری ذخیره نشده است</string>
     <string name="ken_expires">انقضا</string>
     <string name="ken_forget">نسخهٔ ذخیره‌شده حذف و مراحل بعدی متوقف شود؟</string>
-    <string name="ken_unavailable">کار ذخیره‌شده باز نشد. صفحه را تازه و دوباره تلاش کنید.</string>
+    <string name="ken_unavailable">کار ذخیره‌شده باز نشد. صفحه را تازه‌سازی کنید و دوباره تلاش کنید.</string>
     <string name="ken_market_area">محدوده خدمات · کشور، منطقه و محدوده ارسال</string>
     <string name="ken_market_title">رقبا</string>
     <string name="ken_market_ask">درخواست پیشنهاد از Ken</string>

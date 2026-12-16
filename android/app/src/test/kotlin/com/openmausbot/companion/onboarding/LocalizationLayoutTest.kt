@@ -1,0 +1,242 @@
+// Modified for StartupBot; original copyright and license retained.
+package com.openmausbot.companion.onboarding
+
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import com.openmausbot.companion.R
+import com.openmausbot.companion.ui.LocalCompanion
+import com.openmausbot.companion.ui.MobileFormDialog
+import com.openmausbot.companion.ui.WelcomeScreen
+import com.openmausbot.companion.ui.discoveryPermissionHint
+import com.openmausbot.companion.ui.personalInboxOrigin
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
+import kotlin.test.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w320dp-h540dp")
+class LocalizationLayoutTest {
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+
+    @Test @Config(qualifiers = "fa-w320dp-h540dp")
+    fun longConsentAndActionsScrollInRtl() {
+        val context = compose.activity
+        val consent = context.getString(R.string.ai_schedule_consent)
+        val approve = context.getString(R.string.ai_schedule_enable)
+        val cancel = context.getString(R.string.ui_cancel)
+        val amount = context.getString(R.string.ai_schedule_total, "USD 0.012345")
+        var approved = false
+        var dismissed = false
+        compose.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 1.5f)) {
+                MobileFormDialog(
+                    title = context.getString(R.string.ai_schedule_review),
+                    close = { dismissed = true },
+                    body = {
+                        Text(consent)
+                        Text("example ".repeat(250))
+                        Text(amount)
+                    },
+                    confirm = { TextButton({ approved = true }) { Text(approve) } },
+                    dismiss = { TextButton({ dismissed = true }) { Text(cancel) } },
+                )
+            }
+        }
+        for (copy in listOf(consent, amount, approve)) {
+            compose.onNodeWithText(copy).performScrollTo().assertIsDisplayed()
+        }
+        compose.onNodeWithText(cancel).performScrollTo().performClick()
+        assertTrue(dismissed)
+        assertFalse(approved)
+    }
+
+    @Test fun discoveryHintUsesReadablePermissionNames() {
+        val context = compose.activity
+        val unknown = discoveryPermissionHint(context, listOf("android.permission.MISSING_FOR_TEST"))
+        assertEquals(context.getString(R.string.pairing_discovery_off), unknown)
+        val known = discoveryPermissionHint(context, listOf(android.Manifest.permission.NEARBY_WIFI_DEVICES))
+        assertTrue(known.isNotBlank())
+        assertFalse(known.contains("android.permission."))
+    }
+
+    @Test @Config(qualifiers = "fr-w320dp-h540dp")
+    fun discoveryHintUsesLocalizedListsOrTheFallbackForMissingLabels() {
+        val context = compose.activity
+        val manager = org.robolectric.Shadows.shadowOf(context.packageManager)
+        fun provide(name: String, label: String) {
+            manager.addPermissionInfo(android.content.pm.PermissionInfo().apply {
+                this.name = name
+                packageName = context.packageName
+                nonLocalizedLabel = label
+            })
+        }
+        provide("fixture.nearby", "A")
+        provide("fixture.network", "B")
+        val network = discoveryPermissionHint(context, listOf("fixture.network"))
+        assertEquals(context.getString(R.string.pairing_discovery_permission, "B"), network)
+        val mixed = discoveryPermissionHint(context, listOf("fixture.nearby", "fixture.network"))
+        assertEquals(context.getString(R.string.pairing_discovery_permission, "A et B"), mixed)
+        val partial = discoveryPermissionHint(context, listOf("fixture.network", "fixture.unavailable"))
+        assertEquals(context.getString(R.string.pairing_discovery_off), partial)
+    }
+
+    private fun narrowScreen(tag: String) {
+        val scene = OnboardingScene()
+        compose.setContent {
+            CompositionLocalProvider(
+                LocalDensity provides Density(LocalDensity.current.density, 1.5f),
+                LocalCompanion provides scene.environment,
+            ) {
+                Box(Modifier.size(320.dp, 520.dp)) { WelcomeScreen({}, {}) }
+            }
+        }
+        compose.waitForIdle()
+        val localized = compose.activity
+        val direction = if (tag == "fa") android.view.View.LAYOUT_DIRECTION_RTL else android.view.View.LAYOUT_DIRECTION_LTR
+        assertEquals(direction, localized.resources.configuration.layoutDirection, tag)
+        val slogan = localized.getString(R.string.ui_onboardingcopy_welcome_subtitle)
+        if (tag != "en") assertNotEquals("Build Your AI Team", slogan, tag)
+        fun assertCompleteText(id: Int) {
+            val text = localized.getString(id)
+            val node = compose.onNodeWithText(text, useUnmergedTree = true)
+            node.performScrollTo().assertIsDisplayed()
+            val results = mutableListOf<TextLayoutResult>()
+            node.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(results) }
+            val layout = results.single()
+            assertFalse(layout.didOverflowHeight, "$tag $text")
+            assertEquals(text.length, layout.getLineEnd(layout.lineCount - 1), "$tag $text")
+            for (line in 0 until layout.lineCount) {
+                assertFalse(layout.isLineEllipsized(line), "$tag $text")
+                val width = layout.getLineRight(line) - layout.getLineLeft(line)
+                assertTrue(width <= layout.size.width + 1f, "$tag $text $width vs ${layout.size.width}")
+            }
+        }
+        val actions = mutableListOf(R.string.ui_onboardingcopy_welcome_connect, R.string.ui_not_now)
+        val mobile = localized.getString(R.string.startupbot_mobile_origin).isNotEmpty()
+        if (mobile) actions += R.string.mobile_standalone_chat
+        if (personalInboxOrigin(localized.getString(R.string.startupbot_inbox_origin)) != null) {
+            actions += R.string.ui_messages
+        }
+        val content = listOf(
+            R.string.ui_language,
+            R.string.ui_onboardingcopy_welcome_subtitle,
+            R.string.ui_your_chats_in_your_pocket,
+            R.string.ui_pick_up_the_same_conversations_from_your_computer,
+            R.string.ui_respond_when_a_bot_needs_you,
+            R.string.ui_review_approvals_without_going_back_to_your_desk,
+            R.string.ui_private_by_design,
+            R.string.ui_you_choose_which_trusted_computer_this_phone_connects_to,
+        )
+        (actions + content).forEach(::assertCompleteText)
+        for (action in actions) {
+            val button = compose.onNodeWithText(localized.getString(action))
+            button.performScrollTo().assertIsDisplayed()
+            val bounds = button.getUnclippedBoundsInRoot()
+            assertEquals(24f, bounds.left.value, 1f, tag)
+            assertEquals(296f, bounds.right.value, 1f, tag)
+            assertTrue(bounds.bottom - bounds.top >= 48.dp, "$tag touch target $bounds")
+        }
+        if (mobile) {
+            compose.onNodeWithText(localized.getString(R.string.mobile_standalone_chat)).performScrollTo().performClick()
+            listOf(
+                R.string.mobile_device_login,
+                R.string.mobile_legacy_code,
+                R.string.mobile_send_code,
+                android.R.string.cancel,
+            ).forEach(::assertCompleteText)
+            for (id in listOf(R.string.mobile_device_login, R.string.mobile_send_code, android.R.string.cancel)) {
+                val button = compose.onNodeWithText(localized.getString(id))
+                button.performScrollTo().assertIsDisplayed()
+                if (id != android.R.string.cancel) button.assertIsNotEnabled()
+                val bounds = button.getUnclippedBoundsInRoot()
+                assertEquals(24f, bounds.left.value, 1f, tag)
+                assertEquals(296f, bounds.right.value, 1f, tag)
+                assertTrue(bounds.bottom - bounds.top >= 48.dp, "$tag $bounds")
+            }
+            compose.onNodeWithText(localized.getString(android.R.string.cancel)).performScrollTo().performClick()
+        }
+    }
+
+    @Test @Config(qualifiers = "en-w320dp-h540dp")
+    fun enWelcome() = narrowScreen("en")
+
+    @Test @Config(qualifiers = "de-w320dp-h540dp")
+    fun deWelcome() = narrowScreen("de")
+
+    @Test @Config(qualifiers = "es-w320dp-h540dp")
+    fun esWelcome() = narrowScreen("es")
+
+    @Test @Config(qualifiers = "fr-w320dp-h540dp")
+    fun frWelcome() = narrowScreen("fr")
+
+    @Test @Config(qualifiers = "hi-w320dp-h540dp")
+    fun hiWelcome() = narrowScreen("hi")
+
+    @Test @Config(qualifiers = "ja-w320dp-h540dp")
+    fun jaWelcome() = narrowScreen("ja")
+
+    @Test @Config(qualifiers = "pt-rBR-w320dp-h540dp")
+    fun pt_brWelcome() = narrowScreen("pt-br")
+
+    @Test @Config(qualifiers = "zh-w320dp-h540dp")
+    fun zhWelcome() = narrowScreen("zh")
+
+    @Test @Config(qualifiers = "zh-rTW-w320dp-h540dp")
+    fun zh_twWelcome() = narrowScreen("zh-tw")
+
+    @Test @Config(qualifiers = "uk-w320dp-h540dp")
+    fun ukWelcome() = narrowScreen("uk")
+
+    @Test @Config(qualifiers = "vi-w320dp-h540dp")
+    fun viWelcome() = narrowScreen("vi")
+
+    @Test @Config(qualifiers = "tr-w320dp-h540dp")
+    fun trWelcome() = narrowScreen("tr")
+
+    @Test @Config(qualifiers = "pl-w320dp-h540dp")
+    fun plWelcome() = narrowScreen("pl")
+
+    @Test @Config(qualifiers = "ru-w320dp-h540dp")
+    fun ruWelcome() = narrowScreen("ru")
+
+    @Test @Config(qualifiers = "it-w320dp-h540dp")
+    fun itWelcome() = narrowScreen("it")
+
+    @Test @Config(qualifiers = "ko-w320dp-h540dp")
+    fun koWelcome() = narrowScreen("ko")
+
+    @Test @Config(qualifiers = "in-w320dp-h540dp")
+    fun idWelcome() = narrowScreen("id")
+
+    @Test @Config(qualifiers = "th-w320dp-h540dp")
+    fun thWelcome() = narrowScreen("th")
+
+    @Test @Config(qualifiers = "fa-w320dp-h540dp")
+    fun faWelcome() = narrowScreen("fa")
+}

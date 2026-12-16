@@ -670,7 +670,9 @@ struct ChatView: View {
             .buttonStyle(.plain)
             .glassCapsule()
             .disabled(preparingAttachments || sendingMessage)
-            .accessibilityLabel(current.supportsTasks ? "Switch thread: \(current.threadTitle)" : "Open \(current.name) thread options")
+            .accessibilityLabel(current.supportsTasks
+                ? Text("Switch thread: \(current.threadTitle)")
+                : Text("Open \(current.name) thread options"))
             .accessibilityHint("Choose a conversation or start a new thread")
             .accessibilityIdentifier("thread-switcher")
         }

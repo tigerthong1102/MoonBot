@@ -24,8 +24,6 @@ struct ChatListView: View {
     @State private var managingThreads: Chat?
     @FocusState private var searchFocused: Bool
 
-    private static let barClearance: CGFloat = 96
-
     var body: some View {
         NavigationStack(path: $path) {
             GeometryReader { geo in
@@ -43,7 +41,7 @@ struct ChatListView: View {
                                     ProgressView("Connecting…").frame(maxWidth: .infinity).padding()
                                 }
                                 ForEach(Array(session.loadingWork.enumerated()), id: \.offset) { _, label in
-                                    Text(verbatim: label).lineLimit(2).padding(.vertical, 6)
+                                    Text(verbatim: label).lineLimit(2).padding(.vertical, 6).padding(.horizontal, 20)
                                 }
                             } else {
                                 rosterSections
@@ -85,8 +83,9 @@ struct ChatListView: View {
                             botRows(chats)
                         }
                     }
-                    .padding(.bottom, Self.barClearance)
+                    .padding(.bottom, 12)
                 }
+                .scrollDismissesKeyboard(.immediately)
                 .refreshable { await session.refresh() }
                 .overlay {
                     if rosterIsEmpty && (!query.isEmpty || session.status == .live) {
@@ -101,12 +100,10 @@ struct ChatListView: View {
                         )
                     }
                 }
+                bottomBar
             }
             .frame(maxWidth: CompanionLayout.rosterWidth, maxHeight: .infinity, alignment: .top)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .overlay(alignment: .bottom) {
-                bottomBar.frame(maxWidth: CompanionLayout.rosterWidth)
-            }
             .overlay(alignment: .top) {
                 if CompanionLayout.supportsIslandPresentation {
                     NeedsYouIsland(
@@ -272,6 +269,7 @@ struct ChatListView: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
+                        .padding(.horizontal, 20)
                     }
                 }
             }
@@ -409,6 +407,7 @@ struct ChatListView: View {
                         TextField("Search threads", text: $query)
                             .font(.system(size: 17))
                             .submitLabel(.search)
+                            .onSubmit { searchFocused = false }
                             .autocorrectionDisabled()
                             .focused($searchFocused)
                         if !query.isEmpty {
@@ -551,7 +550,7 @@ struct ChatListView: View {
 
     private func matchesThread(_ chat: Chat) -> Bool {
         guard case let .bot(bot) = chat else { return false }
-        return !bot.threadGroups(matching: query).isEmpty
+        return !bot.localizedThreadGroups(matching: query).isEmpty
     }
 
     private func summaries(for bots: [Bot]) -> [ChatSummary] {
@@ -867,24 +866,26 @@ struct SearchHitRow: View {
 
 enum RelativeStamp {
     static func list(_ at: Double) -> String {
-        guard at > 0 else { return "" }
+        guard at.isFinite, at > 0 else { return "" }
+        let locale = AppLanguage.currentLocale
         let date = Date(timeIntervalSince1970: at / 1000)
         let calendar = Calendar.current
         if calendar.isDateInToday(date) {
-            return date.formatted(date: .omitted, time: .shortened)
+            return date.formatted(.dateTime.hour().minute().locale(locale))
         }
         if calendar.isDateInYesterday(date) { return AppLanguage.message("Yesterday") }
         if let week = calendar.date(byAdding: .day, value: -6, to: Date()), date > week {
-            return date.formatted(.dateTime.weekday(.wide))
+            return date.formatted(.dateTime.weekday(.wide).locale(locale))
         }
-        return date.formatted(.dateTime.day().month(.abbreviated))
+        return date.formatted(.dateTime.day().month(.abbreviated).locale(locale))
     }
 
     static func separator(_ date: Date) -> String {
+        let locale = AppLanguage.currentLocale
         let calendar = Calendar.current
-        let time = date.formatted(date: .omitted, time: .shortened)
+        let time = date.formatted(.dateTime.hour().minute().locale(locale))
         if calendar.isDateInToday(date) { return AppLanguage.message("Today \(time)") }
         if calendar.isDateInYesterday(date) { return AppLanguage.message("Yesterday \(time)") }
-        return "\(date.formatted(.dateTime.day().month(.abbreviated))) \(time)"
+        return "\(date.formatted(.dateTime.day().month(.abbreviated).locale(locale))) \(time)"
     }
 }

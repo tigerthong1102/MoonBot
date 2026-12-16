@@ -15,7 +15,7 @@
         <item>ค้าส่งและจัดจำหน่าย</item>
         <item>การผลิต</item>
         <item>ก่อสร้างและตกแต่งภายใน</item>
-        <item>อาหารและบริการจัดเลี้ยง</item>
+        <item>อาหารและธุรกิจบริการ</item>
         <item>การเดินทางและที่พัก</item>
         <item>การศึกษาและฝึกอบรม</item>
         <item>สุขภาพและการดูแล</item>
@@ -25,16 +25,16 @@
         <item>เทคโนโลยีและบริการไอที</item>
         <item>ที่ปรึกษาและบริการวิชาชีพ</item>
         <item>การเงินและประกันภัย</item>
-        <item>บริการในบ้านและซ่อมแซม</item>
+        <item>บริการและซ่อมแซมบ้าน</item>
         <item>งานอีเวนต์และความบันเทิง</item>
         <item>องค์กรไม่แสวงหากำไรและชุมชน</item>
     </string-array>
-    <string name="ken_correction">แก้ไขข้อมูลสำหรับขั้นตอนถัดไป (ไม่บังคับ)</string>
+    <string name="ken_correction">สิ่งที่ต้องการแก้ไขในขั้นตอนถัดไป (ไม่บังคับ)</string>
     <string name="ken_remember">บันทึกงานนี้แบบเข้ารหัสในบัญชีของฉันนานสูงสุด 24 ชั่วโมง</string>
     <string name="ken_saved">งานที่บันทึกไว้ของ Ken</string>
     <string name="ken_empty">ไม่มีงานที่บันทึกไว้</string>
     <string name="ken_expires">หมดอายุ</string>
-    <string name="ken_forget">ลบสำเนาที่บันทึกไว้และหยุดขั้นตอนถัดไปไหม</string>
+    <string name="ken_forget">ลบสำเนาที่บันทึกไว้และหยุดขั้นตอนที่เหลือทั้งหมดไหม</string>
     <string name="ken_unavailable">เปิดงานที่บันทึกไว้ไม่ได้ โปรดรีเฟรชแล้วลองอีกครั้ง</string>
     <string name="ken_market_area">พื้นที่ให้บริการ · ประเทศ ท้องถิ่น และระยะจัดส่ง</string>
     <string name="ken_market_title">คู่แข่ง</string>

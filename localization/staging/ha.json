@@ -1,0 +1,41 @@
+{
+  "source": "712537a76efe8bc82e00aff737779072190a0a7cc8dc107c55ea31afe0e31079",
+  "desktop": {
+    "brand.slogan": "Ku kafa tawagarku ta AI",
+    "native.accountChat.deviceLogin": "A buɗe asusu ko a shiga",
+    "native.accountChat.browserOpen": "A buɗe a burauza",
+    "native.accountChat.deviceMatch": "Ku shigar da wannan lamba a burauzarku, sa’an nan ku dawo nan don shiga.",
+    "native.accountChat.deviceExpired": "Wannan lambar na’ura ba ta da inganci kuma. Ku sake fara shiga.",
+    "native.accountChat.devicePending": "Ana jiran amincewa a burauza.",
+    "native.accountChat.legacyCode": "A aika da lamba ta imel (ga asusun da ba su da kalmar sirri kawai)",
+    "native.accountChat.accountSecurity": "Tsaron asusu",
+    "personalInbox.signIn": "A shiga",
+    "native.accountChat.saving": "A adana tattaunawa a asusuna (wajibi ne)",
+    "native.accountChat.codeLabel": "Lamba ta imel",
+    "cloudBuy.signIn.codeLabel": "Ku shigar da lamba mai lambobi 8 da aka aika zuwa {email}",
+    "cloudBuy.signIn.invalidEmail": "Ku shigar da adireshin imel kamar name@example.com.",
+    "onboarding.meet.sendCode": "A aika da lamba",
+    "native.accountChat.terms": "Na amince a aika da saƙonnina da ɓangaren baya-bayan nan na wannan tattaunawa ga mai ba da sabis na AI, a kuma biya kuɗin amfani da AI daga ragowar kuɗin asusuna.",
+    "native.accountChat.change": "A canja imel",
+    "native.accountChat.sign": "A shiga",
+    "native.accountChat.emailLabel": "Imel"
+  },
+  "mobile": {
+    "mobile_email": "Imel",
+    "mobile_change_email": "A canja imel",
+    "mobile_invalid_email": "Ku shigar da ingantaccen adireshin imel.",
+    "mobile_send_code": "A aika da lamba ta imel",
+    "mobile_legacy_code": "Asusun da ba su da kalmar sirri ne kawai za su iya amfani da lambar da aka aika ta imel.",
+    "mobile_code_help": "Idan kun sami lamba, ku shigar da ita a nan. Don neman wata lamba, ku zaɓi “A canja imel”, sa’an nan “A aika da lamba ta imel”.",
+    "ui_onboardingcopy_welcome_subtitle": "Ku kafa tawagarku ta AI",
+    "mobile_device_login": "A buɗe asusu ko a shiga",
+    "mobile_device_open": "A buɗe a burauza",
+    "mobile_device_match": "Ku shigar da wannan lamba a burauzarku, sa’an nan ku dawo nan don shiga.",
+    "mobile_device_expired": "Wannan lambar na’ura ba ta da inganci kuma. Ku sake fara shiga.",
+    "mobile_device_pending": "Ana jiran amincewa a burauza.",
+    "mobile_account_security": "Tsaron asusu",
+    "mobile_sign_in": "A shiga",
+    "mobile_save_history": "A adana tattaunawa a asusuna (wajibi ne)",
+    "mobile_otp": "Lamba ta imel"
+  }
+}

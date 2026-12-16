@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_desktop_preview">پیش‌نمایش</string>
+    <string name="ui_desktop_idle">در انتظار کار</string>
+    <string name="ui_desktop_wait">در انتظار دریافت تصویر…</string>
+    <string name="ui_desktop_empty">هنوز چیزی برای نمایش وجود ندارد</string>
+    <string name="ui_desktop_reason">فقط هنگام کار این ربات از صفحهٔ رایانهٔ آن تصویر گرفته می‌شود.</string>
+    <string name="ui_desktop_open">باز کردن نمای زندهٔ دسکتاپ ابری</string>
+    <string name="ui_desktop_title">نمای زندهٔ دسکتاپ ابری باز شود؟</string>
+    <string name="ui_desktop_control">این دستگاه کنترل کامل رایانهٔ ابری را در اختیار می‌گیرد و به همهٔ حساب‌های دارای نشست فعال در آن رایانه دسترسی خواهد داشت.</string>
+    <string name="ui_desktop_access">برای کنترل دسکتاپ ابری از طریق ⁦VNC⁩، در رایانه به «تنظیمات» و سپس «دستگاه‌ها» بروید و به این دستگاه اجازهٔ دسترسی به دسکتاپ ابری را بدهید.</string>
+    <string name="ui_share_loading">در حال آماده‌سازی برای اشتراک‌گذاری…</string>
+    <string name="ui_share_ready">مقصد را انتخاب کنید</string>
+    <string name="ui_share_sending">در حال ارسال…</string>
+    <string name="ui_share_sent">ارسال شد</string>
+    <string name="ui_share_failed">به توجه شما نیاز دارد</string>
+    <string name="ui_desktop_error">باز کردن دسکتاپ ابری ممکن نشد.</string>
+</resources>

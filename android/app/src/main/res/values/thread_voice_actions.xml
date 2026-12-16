@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_voice_header">Calls and spoken replies</string>
+    <string name="ui_voice_header_footer">Calls use the voice settings on your computer. Choose each bot’s voice in its profile.</string>
+    <string name="ui_voice_system_note">Your computer uses built-in voices. Switch to ElevenLabs to enter a key here. Switching resets the voice choices for all bots.</string>
+    <string name="ui_voice_key_footer">Your computer checks the key with ElevenLabs and saves it. StartupBot doesn’t save it on this phone. Create a key under API Keys at elevenlabs.io.</string>
+    <string name="ui_voice_saved">Key saved.</string>
+    <string name="ui_voice_removed">Key removed from StartupBot.</string>
+    <string name="ui_voice_ready">Ready</string>
+    <string name="ui_voice_not_set_up">Not set up</string>
+    <string name="ui_voice_replace_key">Replace key</string>
+    <string name="ui_voice_save_key">Save key</string>
+    <string name="ui_choose_custom_repeat_interval">Choose a custom repeat interval</string>
+    <string name="ui_repeat_interval_minutes">Repeat interval, %1$s minutes</string>
+    <string name="ui_alignment_time">Interval start time</string>
+    <string name="ui_update_thread_failure">Couldn’t update this thread. Try again.</string>
+    <string name="ui_pin">Pin</string>
+    <string name="ui_unpin">Unpin</string>
+    <string name="ui_archive">Archive</string>
+    <string name="ui_unarchive">Unarchive</string>
+    <string name="ui_pin_thread">Pin %1$s</string>
+    <string name="ui_unpin_thread">Unpin %1$s</string>
+    <string name="ui_archive_thread">Archive %1$s</string>
+    <string name="ui_unarchive_thread">Unarchive %1$s</string>
+    <string name="ui_agent_job_title">Job title</string>
+    <string name="ui_thread_title">Thread title</string>
+    <string name="ui_rename_thread">Rename thread</string>
+</resources>

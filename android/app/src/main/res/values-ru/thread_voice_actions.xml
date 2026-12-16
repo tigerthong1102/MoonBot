@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_voice_header">Звонки и голосовые ответы</string>
+    <string name="ui_voice_header_footer">Для звонков используются настройки голоса на компьютере. Голос каждого бота можно выбрать в его профиле.</string>
+    <string name="ui_voice_system_note">Сейчас используются встроенные голоса компьютера. Чтобы ввести ключ здесь, переключитесь на ElevenLabs. При этом выбор голоса сбросится у всех ботов.</string>
+    <string name="ui_voice_key_footer">Компьютер проверяет ключ через ElevenLabs и сохраняет его. StartupBot не сохраняет ключ на этом телефоне. Создайте ключ в разделе «API Keys» на сайте elevenlabs.io.</string>
+    <string name="ui_voice_saved">Ключ сохранён.</string>
+    <string name="ui_voice_removed">Ключ удалён из StartupBot.</string>
+    <string name="ui_voice_ready">Готово</string>
+    <string name="ui_voice_not_set_up">Не настроено</string>
+    <string name="ui_voice_replace_key">Заменить ключ</string>
+    <string name="ui_voice_save_key">Сохранить ключ</string>
+    <string name="ui_choose_custom_repeat_interval">Задать свой интервал повтора</string>
+    <string name="ui_repeat_interval_minutes">Повтор каждые %1$s минут</string>
+    <string name="ui_alignment_time">Время начала повторов</string>
+    <string name="ui_update_thread_failure">Не удалось обновить эту ветку. Попробуйте ещё раз.</string>
+    <string name="ui_pin">Закрепить</string>
+    <string name="ui_unpin">Открепить</string>
+    <string name="ui_archive">В архив</string>
+    <string name="ui_unarchive">Из архива</string>
+    <string name="ui_pin_thread">Закрепить «%1$s»</string>
+    <string name="ui_unpin_thread">Открепить «%1$s»</string>
+    <string name="ui_archive_thread">Отправить «%1$s» в архив</string>
+    <string name="ui_unarchive_thread">Вернуть «%1$s» из архива</string>
+    <string name="ui_agent_job_title">Должность</string>
+    <string name="ui_thread_title">Название ветки</string>
+    <string name="ui_rename_thread">Переименовать ветку</string>
+</resources>

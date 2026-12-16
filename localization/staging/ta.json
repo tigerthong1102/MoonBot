@@ -1,0 +1,41 @@
+{
+  "source": "712537a76efe8bc82e00aff737779072190a0a7cc8dc107c55ea31afe0e31079",
+  "desktop": {
+    "brand.slogan": "உங்கள் AI குழுவை உருவாக்குங்கள்",
+    "native.accountChat.deviceLogin": "பதிவு செய்யவும் அல்லது உள்நுழையவும்",
+    "native.accountChat.browserOpen": "உலாவியில் திறக்கவும்",
+    "native.accountChat.deviceMatch": "இந்தக் குறியீட்டை உங்கள் உலாவியில் உள்ளிடவும். பிறகு உள்நுழைய இங்கே திரும்பி வரவும்.",
+    "native.accountChat.deviceExpired": "இந்தச் சாதனக் குறியீடு இனி செல்லாது. உள்நுழைவை மீண்டும் தொடங்கவும்.",
+    "native.accountChat.devicePending": "உலாவியில் ஒப்புதலுக்காகக் காத்திருக்கிறது.",
+    "native.accountChat.legacyCode": "மின்னஞ்சலில் குறியீட்டை அனுப்பவும் (கடவுச்சொல் இல்லாத கணக்குகளுக்கு மட்டும்)",
+    "native.accountChat.accountSecurity": "கணக்குப் பாதுகாப்பு",
+    "personalInbox.signIn": "உள்நுழையவும்",
+    "native.accountChat.saving": "என் கணக்கில் அரட்டைகளைச் சேமிக்கவும் (கட்டாயம்)",
+    "native.accountChat.codeLabel": "மின்னஞ்சல் குறியீடு",
+    "cloudBuy.signIn.codeLabel": "{email} முகவரிக்கு அனுப்பிய 8 இலக்கக் குறியீட்டை உள்ளிடவும்",
+    "cloudBuy.signIn.invalidEmail": "name@example.com போன்ற மின்னஞ்சல் முகவரியை உள்ளிடவும்.",
+    "onboarding.meet.sendCode": "குறியீட்டை அனுப்பவும்",
+    "native.accountChat.terms": "என் செய்திகளையும் இந்த அரட்டையின் சமீபத்திய பகுதியையும் AI சேவை வழங்குநருக்கு அனுப்பவும், AI பயன்பாட்டுக்கான கட்டணத்தை என் கணக்கு இருப்பிலிருந்து செலுத்தவும் ஒப்புக்கொள்கிறேன்.",
+    "native.accountChat.change": "மின்னஞ்சலை மாற்றவும்",
+    "native.accountChat.sign": "உள்நுழையவும்",
+    "native.accountChat.emailLabel": "மின்னஞ்சல்"
+  },
+  "mobile": {
+    "mobile_email": "மின்னஞ்சல்",
+    "mobile_change_email": "மின்னஞ்சலை மாற்றவும்",
+    "mobile_invalid_email": "செல்லுபடியாகும் மின்னஞ்சல் முகவரியை உள்ளிடவும்.",
+    "mobile_send_code": "மின்னஞ்சலில் குறியீட்டை அனுப்பவும்",
+    "mobile_legacy_code": "கடவுச்சொல் இல்லாத கணக்குகளுக்கு மட்டுமே மின்னஞ்சலில் அனுப்பிய குறியீட்டைப் பயன்படுத்த முடியும்.",
+    "mobile_code_help": "குறியீடு கிடைத்தால் அதை இங்கே உள்ளிடவும். புதிய குறியீட்டைக் கோர, முதலில் “மின்னஞ்சலை மாற்றவும்” என்பதைத் தேர்ந்தெடுக்கவும். பிறகு “மின்னஞ்சலில் குறியீட்டை அனுப்பவும்” என்பதைத் தேர்ந்தெடுக்கவும்.",
+    "ui_onboardingcopy_welcome_subtitle": "உங்கள் AI குழுவை உருவாக்குங்கள்",
+    "mobile_device_login": "பதிவு செய்யவும் அல்லது உள்நுழையவும்",
+    "mobile_device_open": "உலாவியில் திறக்கவும்",
+    "mobile_device_match": "இந்தக் குறியீட்டை உங்கள் உலாவியில் உள்ளிடவும். பிறகு உள்நுழைய இங்கே திரும்பி வரவும்.",
+    "mobile_device_expired": "இந்தச் சாதனக் குறியீடு இனி செல்லாது. உள்நுழைவை மீண்டும் தொடங்கவும்.",
+    "mobile_device_pending": "உலாவியில் ஒப்புதலுக்காகக் காத்திருக்கிறது.",
+    "mobile_account_security": "கணக்குப் பாதுகாப்பு",
+    "mobile_sign_in": "உள்நுழையவும்",
+    "mobile_save_history": "என் கணக்கில் அரட்டைகளைச் சேமிக்கவும் (கட்டாயம்)",
+    "mobile_otp": "மின்னஞ்சல் குறியீடு"
+  }
+}

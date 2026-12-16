@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_voice_header">تماس‌ها و پاسخ‌های صوتی</string>
+    <string name="ui_voice_header_footer">در تماس‌ها از تنظیمات صدای رایانه استفاده می‌شود. صدای هر ربات را در نمایهٔ آن انتخاب کنید.</string>
+    <string name="ui_voice_system_note">در حال حاضر از صداهای داخلی رایانه استفاده می‌شود. برای وارد کردن کلید در اینجا، به ⁦ElevenLabs⁩ تغییر دهید. با این کار صدای انتخابی همهٔ ربات‌ها بازنشانی می‌شود.</string>
+    <string name="ui_voice_key_footer">رایانه اعتبار کلید را از طریق ⁦ElevenLabs⁩ بررسی می‌کند و کلید را روی رایانه ذخیره می‌کند. ⁦StartupBot⁩ کلید را در این تلفن ذخیره نمی‌کند. در بخش «⁦API Keys⁩» سایت ⁦elevenlabs.io⁩ کلید بسازید.</string>
+    <string name="ui_voice_saved">کلید ذخیره شد.</string>
+    <string name="ui_voice_removed">کلید از ⁦StartupBot⁩ حذف شد.</string>
+    <string name="ui_voice_ready">آماده</string>
+    <string name="ui_voice_not_set_up">تنظیم نشده</string>
+    <string name="ui_voice_replace_key">جایگزینی کلید</string>
+    <string name="ui_voice_save_key">ذخیرهٔ کلید</string>
+    <string name="ui_choose_custom_repeat_interval">انتخاب فاصلهٔ دلخواه بین تکرارها</string>
+    <string name="ui_repeat_interval_minutes">تکرار هر ⁨%1$s⁩ دقیقه</string>
+    <string name="ui_alignment_time">زمان شروع تکرار</string>
+    <string name="ui_update_thread_failure">به‌روزرسانی این رشتهٔ گفت‌وگو ممکن نشد. دوباره تلاش کنید.</string>
+    <string name="ui_pin">سنجاق کردن</string>
+    <string name="ui_unpin">برداشتن سنجاق</string>
+    <string name="ui_archive">بایگانی</string>
+    <string name="ui_unarchive">خروج از بایگانی</string>
+    <string name="ui_pin_thread">سنجاق کردن «⁨%1$s⁩»</string>
+    <string name="ui_unpin_thread">برداشتن سنجاق «⁨%1$s⁩»</string>
+    <string name="ui_archive_thread">بایگانی «⁨%1$s⁩»</string>
+    <string name="ui_unarchive_thread">بیرون آوردن «⁨%1$s⁩» از بایگانی</string>
+    <string name="ui_agent_job_title">عنوان شغلی</string>
+    <string name="ui_thread_title">عنوان رشتهٔ گفت‌وگو</string>
+    <string name="ui_rename_thread">تغییر نام رشتهٔ گفت‌وگو</string>
+</resources>

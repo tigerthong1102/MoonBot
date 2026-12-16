@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_desktop_preview">झलक</string>
+    <string name="ui_desktop_idle">निष्क्रिय</string>
+    <string name="ui_desktop_wait">स्क्रीन की झलक का इंतज़ार है…</string>
+    <string name="ui_desktop_empty">अभी तक दिखाने के लिए कुछ नहीं</string>
+    <string name="ui_desktop_reason">इस बॉट के कंप्यूटर की स्क्रीन तभी कैप्चर की जाती है जब बॉट काम कर रहा हो।</string>
+    <string name="ui_desktop_open">लाइव क्लाउड डेस्कटॉप खोलें</string>
+    <string name="ui_desktop_title">लाइव क्लाउड डेस्कटॉप खोलें?</string>
+    <string name="ui_desktop_control">इस डिवाइस से क्लाउड कंप्यूटर को पूरी तरह नियंत्रित किया जा सकेगा। उस कंप्यूटर पर साइन इन किए गए सभी खातों और ऐप का भी इस्तेमाल किया जा सकेगा।</string>
+    <string name="ui_desktop_access">VNC से क्लाउड डेस्कटॉप को नियंत्रित करने के लिए कंप्यूटर पर “सेटिंग्स” → “डिवाइस” खोलें और इस डिवाइस को क्लाउड डेस्कटॉप का ऐक्सेस दें।</string>
+    <string name="ui_share_loading">सामग्री साझा करने की तैयारी हो रही है…</string>
+    <string name="ui_share_ready">चुनें कि इसे कहाँ भेजना है</string>
+    <string name="ui_share_sending">भेजा जा रहा है…</string>
+    <string name="ui_share_sent">भेज दिया गया</string>
+    <string name="ui_share_failed">ध्यान दें</string>
+    <string name="ui_desktop_error">क्लाउड डेस्कटॉप नहीं खुल सका।</string>
+</resources>

@@ -22,7 +22,6 @@ import com.openmausbot.companion.core.Bot
 import com.openmausbot.companion.core.ChatTarget
 import com.openmausbot.companion.core.BotTask
 import com.openmausbot.companion.core.CompanionState
-import com.openmausbot.companion.core.displayTitle
 
 @Immutable
 internal data class AttentionEntry(
@@ -106,7 +105,7 @@ internal fun AttentionRow(entry: AttentionEntry, onOpen: () -> Unit) {
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = entry.task.displayTitle,
+                text = entry.task.localizedTitle(),
                 fontSize = 15.sp,
                 fontWeight = if (entry.task.unread == true) FontWeight.SemiBold else FontWeight.Medium,
                 color = if (entry.task.activity == "waiting-on-you") {

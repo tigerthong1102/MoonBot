@@ -357,7 +357,7 @@ private fun ShareSheetContent(
                 HeaderBackButton(onBack = { if (canCancel) cancel() })
                 Column(modifier = Modifier.weight(1f)) {
                     Text(stringResource(R.string.ui_send_to_startupbot), fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                    Text(headerSubtitle(phase), color = secondaryTint, fontSize = 13.sp)
+                    Text(stringResource(headerSubtitle(phase)), color = secondaryTint, fontSize = 13.sp)
                 }
                 if (phase == ShareSheetPhase.SENDING) {
                     CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
@@ -546,10 +546,10 @@ private fun ShareSheetContent(
     }
 }
 
-private fun headerSubtitle(phase: ShareSheetPhase): String = when (phase) {
-    ShareSheetPhase.LOADING -> "Preparing your share…"
-    ShareSheetPhase.READY -> "Choose where this should go"
-    ShareSheetPhase.SENDING -> "Sending securely…"
-    ShareSheetPhase.SENT -> "Sent"
-    ShareSheetPhase.FAILED -> "Needs your attention"
+private fun headerSubtitle(phase: ShareSheetPhase): Int = when (phase) {
+    ShareSheetPhase.LOADING -> R.string.ui_share_loading
+    ShareSheetPhase.READY -> R.string.ui_share_ready
+    ShareSheetPhase.SENDING -> R.string.ui_share_sending
+    ShareSheetPhase.SENT -> R.string.ui_share_sent
+    ShareSheetPhase.FAILED -> R.string.ui_share_failed
 }

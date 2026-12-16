@@ -1,0 +1,41 @@
+{
+  "source": "712537a76efe8bc82e00aff737779072190a0a7cc8dc107c55ea31afe0e31079",
+  "desktop": {
+    "brand.slogan": "Sammensæt dit eget AI-team",
+    "native.accountChat.deviceLogin": "Opret en konto eller log ind",
+    "native.accountChat.browserOpen": "Åbn i browseren",
+    "native.accountChat.deviceMatch": "Indtast denne kode i browseren, og vend så tilbage hertil for at logge ind.",
+    "native.accountChat.deviceExpired": "Denne enhedskode er ikke længere gyldig. Start forfra med at logge ind.",
+    "native.accountChat.devicePending": "Venter på godkendelse i browseren.",
+    "native.accountChat.legacyCode": "Send kode via e-mail (kun for konti uden adgangskode)",
+    "native.accountChat.accountSecurity": "Kontosikkerhed",
+    "personalInbox.signIn": "Log ind",
+    "native.accountChat.saving": "Gem chats på min konto (påkrævet)",
+    "native.accountChat.codeLabel": "Kode fra e-mail",
+    "cloudBuy.signIn.codeLabel": "Indtast den 8-cifrede kode, der blev sendt til {email}",
+    "cloudBuy.signIn.invalidEmail": "Indtast en e-mailadresse, f.eks. name@example.com.",
+    "onboarding.meet.sendCode": "Send kode",
+    "native.accountChat.terms": "Jeg accepterer, at mine beskeder og den seneste del af denne chat sendes til AI-udbyderen, og at betalingen for brug af AI trækkes fra saldoen på min konto.",
+    "native.accountChat.change": "Skift e-mailadresse",
+    "native.accountChat.sign": "Log ind",
+    "native.accountChat.emailLabel": "E-mailadresse"
+  },
+  "mobile": {
+    "mobile_legacy_code": "Du kan kun bruge en kode sendt via e-mail, hvis din konto ikke har en adgangskode.",
+    "mobile_send_code": "Send kode via e-mail",
+    "mobile_invalid_email": "Indtast en gyldig e-mailadresse.",
+    "mobile_change_email": "Skift e-mailadresse",
+    "mobile_code_help": "Hvis du får en kode, skal du indtaste den her. Vælg »Skift e-mailadresse« og derefter »Send kode via e-mail« for at få en ny kode.",
+    "mobile_email": "E-mailadresse",
+    "ui_onboardingcopy_welcome_subtitle": "Sammensæt dit eget AI-team",
+    "mobile_device_login": "Opret en konto eller log ind",
+    "mobile_device_open": "Åbn i browseren",
+    "mobile_device_match": "Indtast denne kode i browseren, og vend så tilbage hertil for at logge ind.",
+    "mobile_device_expired": "Denne enhedskode er ikke længere gyldig. Start forfra med at logge ind.",
+    "mobile_device_pending": "Venter på godkendelse i browseren.",
+    "mobile_account_security": "Kontosikkerhed",
+    "mobile_sign_in": "Log ind",
+    "mobile_save_history": "Gem chats på min konto (påkrævet)",
+    "mobile_otp": "Kode fra e-mail"
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "source": "712537a76efe8bc82e00aff737779072190a0a7cc8dc107c55ea31afe0e31079",
+  "desktop": {
+    "brand.slogan": "သင့် AI အဖွဲ့ကို ဖွဲ့စည်းပါ",
+    "native.accountChat.deviceLogin": "အကောင့်ဖွင့်ပါ သို့မဟုတ် အကောင့်ဝင်ပါ",
+    "native.accountChat.browserOpen": "ဘရောက်ဇာတွင် ဖွင့်ပါ",
+    "native.accountChat.deviceMatch": "ဘရောက်ဇာတွင် ဤကုဒ်ကို ထည့်ပြီး အကောင့်ဝင်ရန် ဤနေရာသို့ ပြန်လာပါ။",
+    "native.accountChat.deviceExpired": "ဤစက်အတွက် ကုဒ်ကို အသုံးပြု၍ မရတော့ပါ။ အကောင့်ဝင်ခြင်းကို အစမှ ပြန်လုပ်ပါ။",
+    "native.accountChat.devicePending": "ဘရောက်ဇာတွင် အတည်ပြုပေးရန် စောင့်နေပါသည်။",
+    "native.accountChat.legacyCode": "အီးမေးလ်ဖြင့် ကုဒ်ပို့ပါ (စကားဝှက်မရှိသော အကောင့်များအတွက်သာ)",
+    "native.accountChat.accountSecurity": "အကောင့်လုံခြုံရေး",
+    "personalInbox.signIn": "အကောင့်ဝင်ပါ",
+    "native.accountChat.saving": "စကားဝိုင်းများကို ကျွန်ုပ်၏အကောင့်တွင် သိမ်းပါ (မဖြစ်မနေ လိုအပ်သည်)",
+    "native.accountChat.codeLabel": "အီးမေးလ်ကုဒ်",
+    "cloudBuy.signIn.codeLabel": "{email} သို့ ပို့ထားသော ဂဏန်း ၈ လုံးပါ ကုဒ်ကို ထည့်ပါ",
+    "cloudBuy.signIn.invalidEmail": "name@example.com ကဲ့သို့သော အီးမေးလ်လိပ်စာကို ထည့်ပါ။",
+    "onboarding.meet.sendCode": "ကုဒ်ပို့ပါ",
+    "native.accountChat.terms": "ကျွန်ုပ်၏ မက်ဆေ့ချ်များနှင့် ဤစကားဝိုင်း၏ မကြာသေးမီက မှတ်တမ်းကို AI ဝန်ဆောင်မှုပေးသူထံ ပို့ရန်နှင့် AI အသုံးပြုခကို ကျွန်ုပ်၏ အကောင့်လက်ကျန်ငွေမှ ပေးချေရန် သဘောတူပါသည်။",
+    "native.accountChat.change": "အီးမေးလ် ပြောင်းပါ",
+    "native.accountChat.sign": "အကောင့်ဝင်ပါ",
+    "native.accountChat.emailLabel": "အီးမေးလ်"
+  },
+  "mobile": {
+    "mobile_legacy_code": "အီးမေးလ်ကုဒ်ကို စကားဝှက်မရှိသော အကောင့်များအတွက်သာ သုံးနိုင်ပါသည်။",
+    "mobile_send_code": "အီးမေးလ်ဖြင့် ကုဒ်ပို့ပါ",
+    "mobile_invalid_email": "မှန်ကန်သော အီးမေးလ်လိပ်စာကို ထည့်ပါ။",
+    "mobile_change_email": "အီးမေးလ် ပြောင်းပါ",
+    "mobile_code_help": "ကုဒ်ရရှိပါက ဤနေရာတွင် ထည့်ပါ။ နောက်ထပ်ကုဒ် ရယူရန် “အီးမေးလ် ပြောင်းပါ” ကို ရွေးပြီး “အီးမေးလ်ဖြင့် ကုဒ်ပို့ပါ” ကို ရွေးပါ။",
+    "mobile_email": "အီးမေးလ်",
+    "ui_onboardingcopy_welcome_subtitle": "သင့် AI အဖွဲ့ကို ဖွဲ့စည်းပါ",
+    "mobile_device_login": "အကောင့်ဖွင့်ပါ သို့မဟုတ် အကောင့်ဝင်ပါ",
+    "mobile_device_open": "ဘရောက်ဇာတွင် ဖွင့်ပါ",
+    "mobile_device_match": "ဘရောက်ဇာတွင် ဤကုဒ်ကို ထည့်ပြီး အကောင့်ဝင်ရန် ဤနေရာသို့ ပြန်လာပါ။",
+    "mobile_device_expired": "ဤစက်အတွက် ကုဒ်ကို အသုံးပြု၍ မရတော့ပါ။ အကောင့်ဝင်ခြင်းကို အစမှ ပြန်လုပ်ပါ။",
+    "mobile_device_pending": "ဘရောက်ဇာတွင် အတည်ပြုပေးရန် စောင့်နေပါသည်။",
+    "mobile_account_security": "အကောင့်လုံခြုံရေး",
+    "mobile_sign_in": "အကောင့်ဝင်ပါ",
+    "mobile_save_history": "စကားဝိုင်းများကို ကျွန်ုပ်၏အကောင့်တွင် သိမ်းပါ (မဖြစ်မနေ လိုအပ်သည်)",
+    "mobile_otp": "အီးမေးလ်ကုဒ်"
+  }
+}

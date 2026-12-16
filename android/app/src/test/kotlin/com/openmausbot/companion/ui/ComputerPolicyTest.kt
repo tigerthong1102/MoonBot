@@ -1,6 +1,7 @@
 // Modified for StartupBot; original copyright and license retained.
 package com.openmausbot.companion.ui
 
+import com.openmausbot.companion.R
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -44,28 +45,19 @@ class ComputerPolicyTest {
     }
 
     @Test
-    fun `the VNC note names the desktop section that exists`() {
-        assertEquals(
-            "Interactive VNC session. Access must be enabled for this phone in the computer's " +
-                "Phone settings.",
-            ComputerPolicy.VNC_NOTE,
-        )
-    }
-
-    @Test
     fun `the status label says whether the picture is still arriving`() {
-        assertEquals("Preview", ComputerPolicy.statusLabel(bot(id = "b", busy = true)))
-        assertEquals("Idle", ComputerPolicy.statusLabel(bot(id = "b", busy = false)))
-        assertEquals("Idle", ComputerPolicy.statusLabel(bot(id = "b", busy = null)))
+        assertEquals(R.string.ui_desktop_preview, ComputerPolicy.statusLabel(bot(id = "b", busy = true)))
+        assertEquals(R.string.ui_desktop_idle, ComputerPolicy.statusLabel(bot(id = "b", busy = false)))
+        assertEquals(R.string.ui_desktop_idle, ComputerPolicy.statusLabel(bot(id = "b", busy = null)))
     }
 
     @Test
     fun `an idle bot explains why there is nothing to watch`() {
         assertTrue(ComputerPolicy.explainsIdle(bot(id = "b", busy = false)))
         assertFalse(ComputerPolicy.explainsIdle(bot(id = "b", busy = true)))
-        assertEquals("Nothing to show yet", ComputerPolicy.waitingHeadline(bot(id = "b")))
+        assertEquals(R.string.ui_desktop_empty, ComputerPolicy.waitingHeadline(bot(id = "b")))
         assertEquals(
-            "Waiting for a frame…",
+            R.string.ui_desktop_wait,
             ComputerPolicy.waitingHeadline(bot(id = "b", busy = true)),
         )
     }
@@ -135,5 +127,19 @@ class ScreenWatchTest {
         watch.release()
 
         assertEquals(0, balance)
+    }
+}
+
+
+@org.junit.runner.RunWith(org.robolectric.RobolectricTestRunner::class)
+@org.robolectric.annotation.Config(sdk = [34], qualifiers = "en-rUS")
+class CloudDesktopCopyTest {
+    @Test
+    fun `the VNC notice directs the user to Devices and explains account access`() {
+        val context = org.robolectric.RuntimeEnvironment.getApplication()
+        val notice = context.getString(R.string.ui_desktop_access)
+        assertTrue(notice.contains("Settings” → “Devices"), notice)
+        val control = context.getString(R.string.ui_desktop_control)
+        assertTrue(control.contains("full control") && control.contains("accounts"), control)
     }
 }

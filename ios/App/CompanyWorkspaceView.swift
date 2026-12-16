@@ -104,7 +104,7 @@ struct CompanyWorkspaceView: View {
         Text("Only save information you may store on this pilot server.")
         if preview {
             Section {
-                LabeledContent("Name", value: setup.name)
+                LabeledContent("Company name", value: setup.name)
                 LabeledContent("Language") { Text(companyLanguage.label) }
                 LabeledContent("Business stage") { Text(setup.stage == "existing" ? "Operating" : "Testing an idea") }
                 LabeledContent("Business type", value: businessName(setup.template, setup.businessLabel, locale))
@@ -118,7 +118,7 @@ struct CompanyWorkspaceView: View {
             }
         } else {
             Section {
-                TextField("Name", text: $setup.name)
+                TextField("Company name", text: $setup.name)
                 Picker("Language", selection: $companyLanguage) {
                     ForEach(AppLanguage.companyChoices) { language in
                         Text(language.label).tag(language)

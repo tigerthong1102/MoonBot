@@ -3,7 +3,8 @@ import type { ClipboardEvent, FormEvent, KeyboardEvent } from "react";
 import { Check, ExternalLink, Loader2 } from "lucide-react";
 import { cn } from "@/lib/cn";
 import type { CloudSignInPhase, CloudSignInProblem } from "@/lib/cloud-plan";
-import { t } from "@/lib/i18n";
+import { t, isolateLtr } from "@/lib/i18n";
+import { decimalDigits } from "@/lib/decimal-digits";
 import { ACTIONS, BackLink, FIELD, Heading, LINK, PRIMARY, PRIMARY_WIDE, QUIET, SCREEN } from "./parts";
 
 const DIGITS = 8;
@@ -31,7 +32,7 @@ export function problemLine(problem: CloudSignInProblem, triesLeft: number | nul
 
 /** Digits only, at most eight: what a box, a paste or an autofill leaves. */
 export function codeDigits(value: string): string {
-  return value.replace(/\D/g, "").slice(0, DIGITS);
+  return decimalDigits(value, DIGITS);
 }
 const clock = (ms: number) => { const seconds = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`; };
 
@@ -74,7 +75,7 @@ export function SignInScreen({ phase, email, code, profileEmail, busy, now, onBa
     </div>
     {phase.step === "email" && <form className="flex flex-col gap-1.5" onSubmit={submit} noValidate>
       <label htmlFor="cloud-add-email" className="text-[13px] leading-[18px] text-ink-secondary">{t("cloudBuy.signIn.email")}</label>
-      <input id="cloud-add-email" data-autofocus type="email" autoComplete="email" inputMode="email" spellCheck={false} value={email} disabled={busy}
+      <input id="cloud-add-email" dir="ltr" data-autofocus type="email" autoComplete="email" inputMode="email" spellCheck={false} value={email} disabled={busy}
         aria-invalid={problem === "invalid-email" || undefined} aria-describedby={problem ? "cloud-add-problem" : undefined}
         onChange={event => onEmail(event.target.value)} className={FIELD} />
       <button type="submit" className={`${PRIMARY_WIDE} mt-2`} disabled={busy || !email.trim()}>
@@ -83,8 +84,8 @@ export function SignInScreen({ phase, email, code, profileEmail, busy, now, onBa
       {profileEmail && email.trim().toLowerCase() === profileEmail.trim().toLowerCase() && <p className="text-[13px] leading-[18px] text-ink-tertiary">{t("cloudBuy.signIn.fromProfile")}</p>}
     </form>}
     {phase.step === "code" && <div className="flex flex-col gap-2.5">
-      <p id="cloud-add-code-label" className="text-[13px] leading-[18px] text-ink-secondary">
-        {t("cloudBuy.signIn.codeLabel", { email: phase.email })} · <button type="button" className={LINK} disabled={busy} onClick={onChangeEmail}>{t("cloudBuy.signIn.change")}</button>
+      <p id="cloud-add-code-label" className="[overflow-wrap:anywhere] text-[13px] leading-[18px] text-ink-secondary">
+        {t("cloudBuy.signIn.codeLabel", { email: isolateLtr(phase.email) })} · <button type="button" className={LINK} disabled={busy} onClick={onChangeEmail}>{t("cloudBuy.signIn.change")}</button>
       </p>
       <div role="group" aria-labelledby="cloud-add-code-label" className="grid grid-cols-8 gap-1.5" dir="ltr">
         {Array.from({ length: DIGITS }, (_, index) => <input key={index} data-autofocus={index === Math.min(code.length, DIGITS - 1) || undefined}

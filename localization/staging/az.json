@@ -1,0 +1,41 @@
+{
+  "source": "712537a76efe8bc82e00aff737779072190a0a7cc8dc107c55ea31afe0e31079",
+  "desktop": {
+    "brand.slogan": "Öz AI komandanızı yaradın",
+    "native.accountChat.deviceLogin": "Qeydiyyatdan keç və ya daxil ol",
+    "native.accountChat.browserOpen": "Brauzerdə aç",
+    "native.accountChat.deviceMatch": "Bu kodu brauzerinizə daxil edin. Sonra hesabınıza daxil olmaq üçün bura qayıdın.",
+    "native.accountChat.deviceExpired": "Bu cihaz kodu artıq etibarlı deyil. Giriş prosesinə yenidən başlayın.",
+    "native.accountChat.devicePending": "Brauzerdə təsdiq gözlənilir.",
+    "native.accountChat.legacyCode": "Kodu e-poçtla göndər (yalnız parolsuz hesablar üçün)",
+    "native.accountChat.accountSecurity": "Hesabın təhlükəsizliyi",
+    "personalInbox.signIn": "Daxil ol",
+    "native.accountChat.saving": "Söhbətləri hesabımda saxla (məcburidir)",
+    "native.accountChat.codeLabel": "E-poçtla gələn kod",
+    "cloudBuy.signIn.codeLabel": "{email} ünvanına göndərilən 8 rəqəmli kodu daxil edin",
+    "cloudBuy.signIn.invalidEmail": "name@example.com kimi bir e-poçt ünvanı daxil edin.",
+    "onboarding.meet.sendCode": "Kodu göndər",
+    "native.accountChat.terms": "Mesajlarımı və bu söhbətin son hissəsini AI xidməti təminatçısına göndərməyə və AI-dən istifadə haqqını hesabımdakı qalıqdan ödəməyə razıyam.",
+    "native.accountChat.change": "E-poçtu dəyiş",
+    "native.accountChat.sign": "Daxil ol",
+    "native.accountChat.emailLabel": "E-poçt"
+  },
+  "mobile": {
+    "mobile_email": "E-poçt",
+    "mobile_change_email": "E-poçtu dəyiş",
+    "mobile_invalid_email": "Etibarlı e-poçt ünvanı daxil edin.",
+    "mobile_send_code": "Kodu e-poçtla göndər",
+    "mobile_legacy_code": "E-poçtla göndərilən koddan yalnız parolsuz hesablar üçün istifadə etmək olar.",
+    "mobile_code_help": "Kod alsanız, onu bura daxil edin. Yeni kod istəmək üçün əvvəlcə “E-poçtu dəyiş”, sonra “Kodu e-poçtla göndər” düyməsini seçin.",
+    "ui_onboardingcopy_welcome_subtitle": "Öz AI komandanızı yaradın",
+    "mobile_device_login": "Qeydiyyatdan keç və ya daxil ol",
+    "mobile_device_open": "Brauzerdə aç",
+    "mobile_device_match": "Bu kodu brauzerinizə daxil edin. Sonra hesabınıza daxil olmaq üçün bura qayıdın.",
+    "mobile_device_expired": "Bu cihaz kodu artıq etibarlı deyil. Giriş prosesinə yenidən başlayın.",
+    "mobile_device_pending": "Brauzerdə təsdiq gözlənilir.",
+    "mobile_account_security": "Hesabın təhlükəsizliyi",
+    "mobile_sign_in": "Daxil ol",
+    "mobile_save_history": "Söhbətləri hesabımda saxla (məcburidir)",
+    "mobile_otp": "E-poçtla gələn kod"
+  }
+}

@@ -12,6 +12,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
@@ -39,6 +42,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import com.openmausbot.companion.R
 import com.openmausbot.companion.core.Bot
 import com.openmausbot.companion.core.BotTask
 import com.openmausbot.companion.core.Chat
@@ -802,6 +806,30 @@ class AndroidThreadNavigationTest {
         assertEquals(0, dismissed)
         assertNull(selected)
         assertEquals(1, requests.count { it.method == "POST" && it.path == "/api/bots/${fixture.id}/tasks" })
+    }
+
+    @Test @Config(sdk = [34], qualifiers = "fa-w320dp-h540dp")
+    fun localizedThreadActionsStayReachableOnNarrowScreens() {
+        mount {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 1.5f)) {
+                TaskSheet(Chat.BotChat(fixture), onDismiss = {}, onSelectTask = {})
+            }
+        }
+        val context = compose.activity
+        val title = "First thread"
+        for (id in listOf(R.string.ui_pin_thread, R.string.ui_archive_thread, R.string.ui_rename, R.string.ui_delete_14)) {
+            val action = compose.onNodeWithContentDescription(context.getString(id, title))
+            action.performScrollTo().assertIsDisplayed()
+            val bounds = action.getUnclippedBoundsInRoot()
+            assertTrue(bounds.right - bounds.left >= 48.dp && bounds.bottom - bounds.top >= 48.dp, "$id $bounds")
+            assertTrue(bounds.left >= 0.dp && bounds.right <= 320.dp, "$id $bounds")
+        }
+        compose.onNodeWithContentDescription(context.getString(R.string.ui_rename, title)).performScrollTo().performClick()
+        compose.onNodeWithText(context.getString(R.string.ui_rename_thread)).assertIsDisplayed()
+        val label = context.getString(R.string.ui_thread_title)
+        assertFalse(label == context.getString(R.string.ui_agent_job_title))
+        compose.onNodeWithText(label, useUnmergedTree = true).assertIsDisplayed()
+        assertTrue(requests.none { it.method != "GET" })
     }
 
     @Test

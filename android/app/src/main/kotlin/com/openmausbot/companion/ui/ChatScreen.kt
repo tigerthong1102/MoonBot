@@ -74,6 +74,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
@@ -123,7 +124,6 @@ import com.openmausbot.companion.core.ThreadRef
 import com.openmausbot.companion.core.TranscriptRow
 import com.openmausbot.companion.core.target
 import com.openmausbot.companion.core.transcriptRows
-import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -789,7 +789,7 @@ private fun LoadedChat(
                                     text = RelativeStamp.separator(
                                         message.at,
                                         System.currentTimeMillis(),
-                                        locale = Locale.getDefault(),
+                                        locale = LocalConfiguration.current.locales[0],
                                     ),
                                     fontSize = 13.sp,
                                     color = secondaryTint,

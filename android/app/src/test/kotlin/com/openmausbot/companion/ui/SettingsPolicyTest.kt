@@ -47,12 +47,13 @@ class SettingsPolicyTest {
     @Test
     fun `the footers name the desktop section that exists`() {
         assertEquals(
-            "Removes the pairing from this phone only. To stop it reaching the computer at all, " +
-                "remove the device in StartupBot → Settings → Phone.",
+            "This removes the pairing from this phone only. To revoke access, open StartupBot " +
+                "on your computer, go to Settings → Devices, and remove this phone.",
             SettingsPolicy.UNPAIR_FOOTER,
         )
         assertEquals(
-            "Enter whatever Phone settings on your computer shows. The pairing itself is kept.",
+            "On your computer, select “Connect your phone” in the account menu. If an address " +
+                "appears next to the QR code, enter it here. Your devices stay paired.",
             SettingsPolicy.EDIT_ADDRESS_MESSAGE,
         )
     }

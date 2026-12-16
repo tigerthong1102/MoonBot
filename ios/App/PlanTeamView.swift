@@ -39,7 +39,7 @@ struct PlanTeamView: View {
         var parts: [String] = []
         if !business.isEmpty {
             let label = businessName(business, custom, locale)
-            guard CompanyAction.marketField(label, 100) != nil else { return "" }
+            guard CompanySetup.validField(label, limit: 100) else { return "" }
             parts.append(String(localized: "Business type", locale: locale) + " · " + label)
         }
         if !competitors.isEmpty {

@@ -1,0 +1,41 @@
+{
+  "source": "712537a76efe8bc82e00aff737779072190a0a7cc8dc107c55ea31afe0e31079",
+  "desktop": {
+    "brand.slogan": "Създайте свой екип от ИИ агенти",
+    "native.accountChat.deviceLogin": "Регистрация или вход",
+    "native.accountChat.browserOpen": "Отваряне в браузъра",
+    "native.accountChat.deviceMatch": "Въведете този код в браузъра, след което се върнете тук, за да влезете в профила си.",
+    "native.accountChat.deviceExpired": "Този код за устройството вече не е валиден. Започнете отново процедурата за вход.",
+    "native.accountChat.devicePending": "Изчаква се одобрение в браузъра.",
+    "native.accountChat.legacyCode": "Изпращане на код по имейл (само за профили без парола)",
+    "native.accountChat.accountSecurity": "Сигурност на профила",
+    "personalInbox.signIn": "Вход",
+    "native.accountChat.saving": "Запазване на разговорите в профила ми (задължително)",
+    "native.accountChat.codeLabel": "Код от имейла",
+    "cloudBuy.signIn.codeLabel": "Въведете 8-цифрения код, изпратен на {email}",
+    "cloudBuy.signIn.invalidEmail": "Въведете имейл адрес, например name@example.com.",
+    "onboarding.meet.sendCode": "Изпращане на код",
+    "native.accountChat.terms": "Давам съгласието си съобщенията ми и най-скорошната част от този разговор да се изпращат на доставчика на услуги с ИИ, а разходите за използване на ИИ да се приспадат от наличността в профила ми.",
+    "native.accountChat.change": "Промяна на имейла",
+    "native.accountChat.sign": "Вход",
+    "native.accountChat.emailLabel": "Имейл адрес"
+  },
+  "mobile": {
+    "mobile_legacy_code": "Код, изпратен по имейл, може да се използва само за профили без парола.",
+    "mobile_send_code": "Изпращане на код по имейл",
+    "mobile_invalid_email": "Въведете валиден имейл адрес.",
+    "mobile_change_email": "Промяна на имейла",
+    "mobile_code_help": "Ако получите код, въведете го тук. За да заявите нов код, изберете „Промяна на имейла“, а след това „Изпращане на код по имейл“.",
+    "mobile_email": "Имейл адрес",
+    "ui_onboardingcopy_welcome_subtitle": "Създайте свой екип от ИИ агенти",
+    "mobile_device_login": "Регистрация или вход",
+    "mobile_device_open": "Отваряне в браузъра",
+    "mobile_device_match": "Въведете този код в браузъра, след което се върнете тук, за да влезете в профила си.",
+    "mobile_device_expired": "Този код за устройството вече не е валиден. Започнете отново процедурата за вход.",
+    "mobile_device_pending": "Изчаква се одобрение в браузъра.",
+    "mobile_account_security": "Сигурност на профила",
+    "mobile_sign_in": "Вход",
+    "mobile_save_history": "Запазване на разговорите в профила ми (задължително)",
+    "mobile_otp": "Код от имейла"
+  }
+}

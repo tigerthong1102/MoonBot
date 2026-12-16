@@ -11,6 +11,7 @@ class PhoneSectionCopyTest {
 
     private val retiredSectionNames = listOf(
         "Settings → Companion",
+        "Settings → Phone",
         "Companion panel",
         "shown by Companion",
         "companion settings",
@@ -18,29 +19,30 @@ class PhoneSectionCopyTest {
     )
 
     @Test
-    fun `pairing sends the person to Settings then Phone`() {
+    fun `pairing names the current account action and accepted addresses`() {
         val screen = sourceFile("ui/PairingScreen.kt").readText()
-        val resources = listOf(
-            "ui_1_open_startupbot_settings_phone" to "Settings → Phone",
-            "pairing_no_address" to "Phone settings",
-            "pairing_tailscale_help" to "Phone settings",
-            "pairing_manual_help" to "Phone settings",
+        val resources = mapOf(
+            "ui_1_open_startupbot_settings_phone" to ("account menu" to "menu tài khoản"),
+            "ui_2_choose_set_up_a_phone" to ("Connect your phone" to "Kết nối điện thoại"),
+            "pairing_no_address" to ("QR code" to "mã QR"),
+            "pairing_tailscale_help" to (".ts.net" to ".ts.net"),
+            "pairing_manual_help" to ("macbook.tail1234.ts.net:8810" to "macbook.tail1234.ts.net:8810"),
         )
-        for ((id, english) in resources) {
+        for ((id, expected) in resources) {
             assertTrue(screen.contains("R.string.$id"))
-            assertTrue(message("values", id).contains(english))
-            assertTrue(message("values-vi", id).contains("Điện thoại"))
+            assertTrue(message("values", id).contains(expected.first))
+            assertTrue(message("values-vi", id).contains(expected.second))
         }
     }
 
     @Test
-    fun `every discovery failure points at Phone settings`() {
+    fun `every discovery failure offers the QR address if available`() {
         val source = sourceFile("discovery/NsdDiscovery.kt").readText()
         val hints = mapOf("pairing_discovery_unavailable" to 3, "pairing_discovery_interrupted" to 1)
         for ((id, uses) in hints) {
             assertEquals(uses, countOf(source, "R.string.$id"))
-            assertTrue(message("values", id).contains("Enter the address shown in Phone settings below."))
-            assertTrue(message("values-vi", id).contains("Điện thoại"))
+            assertTrue(message("values", id).contains("If an address appears next to the QR code on your computer, enter it here."))
+            assertTrue(message("values-vi", id).contains("mã QR"))
         }
     }
 
@@ -48,8 +50,8 @@ class PhoneSectionCopyTest {
     fun `a revoked phone is told which desktop section removed it`() {
         val id = "ui_it_was_removed_from_the_computer_s_phone_settings_or_the_pairing"
         assertTrue(sourceFile("ui/RootScreen.kt").readText().contains("R.string.$id"))
-        assertTrue(message("values", id).contains("Phone settings"))
-        assertTrue(message("values-vi", id).contains("Điện thoại"))
+        assertTrue(message("values", id).contains("Settings → Devices"))
+        assertTrue(message("values-vi", id).contains("Cài đặt → Thiết bị"))
     }
 
     @Test
@@ -66,7 +68,7 @@ class PhoneSectionCopyTest {
             for (retired in retiredSectionNames) {
                 assertFalse(
                     source.contains(retired),
-                    "$name still names \"$retired\" — the desktop section is called Phone",
+                    "$name still names \"$retired\" — use the account action or Devices",
                 )
             }
         }

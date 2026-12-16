@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_voice_header">通話與語音回覆</string>
+    <string name="ui_voice_header_footer">通話會使用電腦上的語音設定。你可以在各個機器人的個人檔案中選擇聲音。</string>
+    <string name="ui_voice_system_note">電腦正在使用內建語音。切換到 ElevenLabs 後即可在這裡輸入金鑰。切換時，先前為所有機器人選擇的聲音都會重設。</string>
+    <string name="ui_voice_key_footer">電腦會透過 ElevenLabs 驗證金鑰，再將金鑰儲存在電腦上。StartupBot 不會將金鑰儲存在這支手機上。你可以在 elevenlabs.io 的「API Keys」頁面建立金鑰。</string>
+    <string name="ui_voice_saved">已儲存金鑰。</string>
+    <string name="ui_voice_removed">已從 StartupBot 移除金鑰。</string>
+    <string name="ui_voice_ready">已就緒</string>
+    <string name="ui_voice_not_set_up">尚未設定</string>
+    <string name="ui_voice_replace_key">更換金鑰</string>
+    <string name="ui_voice_save_key">儲存金鑰</string>
+    <string name="ui_choose_custom_repeat_interval">選擇自訂重複間隔</string>
+    <string name="ui_repeat_interval_minutes">每 %1$s 分鐘重複一次</string>
+    <string name="ui_alignment_time">重複起始時間</string>
+    <string name="ui_update_thread_failure">無法更新這個對話。請再試一次。</string>
+    <string name="ui_pin">釘選</string>
+    <string name="ui_unpin">取消釘選</string>
+    <string name="ui_archive">封存</string>
+    <string name="ui_unarchive">取消封存</string>
+    <string name="ui_pin_thread">釘選「%1$s」</string>
+    <string name="ui_unpin_thread">取消釘選「%1$s」</string>
+    <string name="ui_archive_thread">封存「%1$s」</string>
+    <string name="ui_unarchive_thread">取消封存「%1$s」</string>
+    <string name="ui_agent_job_title">職稱</string>
+    <string name="ui_thread_title">對話標題</string>
+    <string name="ui_rename_thread">重新命名對話</string>
+</resources>

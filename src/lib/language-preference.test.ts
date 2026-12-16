@@ -225,3 +225,12 @@ describe("app language in the desktop app", () => {
     expect(stale.bridge.set).not.toHaveBeenCalled();
   });
 });
+
+it("uses the first supported system language unless the person made an explicit choice", async () => {
+  vi.stubGlobal("navigator", { language: "ar", languages: ["ar", "zh-Latn", "fr-CA", "de"] });
+  const { localeTag, startupLocaleTag, loadPageLanguage } = await import("./language-preference");
+  expect(localeTag("")).toBe("fr-CA");
+  expect(localeTag("en")).toBe("en");
+  expect(startupLocaleTag()).toBe("fr-CA");
+  expect(await loadPageLanguage()).toBe("fr");
+});

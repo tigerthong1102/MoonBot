@@ -1,6 +1,7 @@
 import { extractFile } from "@electron/asar";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import registry from "../shared/localization/registry.json" with { type: "json" };
 
 export function verifyDesktopRuntime(archive, sourceRoot) {
   for (const module of [
@@ -9,7 +10,8 @@ export function verifyDesktopRuntime(archive, sourceRoot) {
     "electron/mobile-chat/index.html", "electron/mobile-chat/account.css",
     "electron/mobile-chat/account.js", "electron/mobile-chat/preload.cjs",
     "cloudflare/control-plane/inbox/skin-css.mjs", "src/styles.css",
-    "src/locales/en.json", "src/locales/vi.json",
+    "shared/localization/registry.json",
+    ...registry.filter(row => row.shipping).map(row => `src/locales/${row.id}.json`),
     "electron/native-text.cjs", "electron/opc.html", "electron/opc.css", "electron/opc-preload.cjs", "electron/opc-renderer.js",
     "electron/opc-window.mjs", "electron/opc-goal-view.js", "dist-electron/opc-store.mjs", "dist-electron/opc-renderer.js",
     ...["ui","today","roles","plan","cash","copy","objective"].map(name => "apps/ai-pilot/opc-" + name + ".js"),

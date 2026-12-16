@@ -1,0 +1,41 @@
+{
+  "source": "712537a76efe8bc82e00aff737779072190a0a7cc8dc107c55ea31afe0e31079",
+  "desktop": {
+    "brand.slogan": "Ẹ dá ẹgbẹ́ AI yín sílẹ̀",
+    "native.accountChat.deviceLogin": "Ṣí àkọọ́lẹ̀ tàbí wọlé",
+    "native.accountChat.browserOpen": "Ṣí nínú aṣàwákiri",
+    "native.accountChat.deviceMatch": "Ẹ tẹ kóòdù yìí sínú aṣàwákiri yín, kí ẹ sì padà síbí láti wọlé.",
+    "native.accountChat.deviceExpired": "Kóòdù ẹ̀rọ yìí kò ṣiṣẹ́ mọ́. Ẹ tún bẹ̀rẹ̀ sí í wọlé.",
+    "native.accountChat.devicePending": "À ń dúró de ìfọwọ́sí nínú aṣàwákiri.",
+    "native.accountChat.legacyCode": "Fi kóòdù ránṣẹ́ nípasẹ̀ ímeèlì (fún àwọn àkọọ́lẹ̀ tí kò ní ọ̀rọ̀ aṣínà nìkan)",
+    "native.accountChat.accountSecurity": "Ààbò àkọọ́lẹ̀",
+    "personalInbox.signIn": "Wọlé",
+    "native.accountChat.saving": "Fi àwọn ìjíròrò pamọ́ sínú àkọọ́lẹ̀ mi (ó pọn dandan)",
+    "native.accountChat.codeLabel": "Kóòdù ímeèlì",
+    "cloudBuy.signIn.codeLabel": "Ẹ tẹ kóòdù oníǹkà 8 tí a fi ránṣẹ́ sí {email}",
+    "cloudBuy.signIn.invalidEmail": "Ẹ tẹ àdírẹ́sì ímeèlì bíi name@example.com.",
+    "onboarding.meet.sendCode": "Fi kóòdù ránṣẹ́",
+    "native.accountChat.terms": "Mo gbà kí a fi àwọn ìfiránṣẹ́ mi àti apá tó ṣẹ̀ṣẹ̀ kọjá nínú ìjíròrò yìí ránṣẹ́ sí olùpèsè iṣẹ́ AI, kí a sì fi owó tó kù nínú àkọọ́lẹ̀ mi san owó lílo AI.",
+    "native.accountChat.change": "Yí ímeèlì padà",
+    "native.accountChat.sign": "Wọlé",
+    "native.accountChat.emailLabel": "Ímeèlì"
+  },
+  "mobile": {
+    "mobile_email": "Ímeèlì",
+    "mobile_change_email": "Yí ímeèlì padà",
+    "mobile_invalid_email": "Ẹ tẹ àdírẹ́sì ímeèlì tó tọ́.",
+    "mobile_send_code": "Fi kóòdù ránṣẹ́ nípasẹ̀ ímeèlì",
+    "mobile_legacy_code": "Àwọn àkọọ́lẹ̀ tí kò ní ọ̀rọ̀ aṣínà nìkan ló lè lo kóòdù tí a fi ránṣẹ́ nípasẹ̀ ímeèlì.",
+    "mobile_code_help": "Tí ẹ bá gba kóòdù, ẹ tẹ̀ ẹ́ síbí. Láti béèrè fún òmíràn, ẹ yan “Yí ímeèlì padà”, lẹ́yìn náà ẹ yan “Fi kóòdù ránṣẹ́ nípasẹ̀ ímeèlì”.",
+    "ui_onboardingcopy_welcome_subtitle": "Ẹ dá ẹgbẹ́ AI yín sílẹ̀",
+    "mobile_device_login": "Ṣí àkọọ́lẹ̀ tàbí wọlé",
+    "mobile_device_open": "Ṣí nínú aṣàwákiri",
+    "mobile_device_match": "Ẹ tẹ kóòdù yìí sínú aṣàwákiri yín, kí ẹ sì padà síbí láti wọlé.",
+    "mobile_device_expired": "Kóòdù ẹ̀rọ yìí kò ṣiṣẹ́ mọ́. Ẹ tún bẹ̀rẹ̀ sí í wọlé.",
+    "mobile_device_pending": "À ń dúró de ìfọwọ́sí nínú aṣàwákiri.",
+    "mobile_account_security": "Ààbò àkọọ́lẹ̀",
+    "mobile_sign_in": "Wọlé",
+    "mobile_save_history": "Fi àwọn ìjíròrò pamọ́ sínú àkọọ́lẹ̀ mi (ó pọn dandan)",
+    "mobile_otp": "Kóòdù ímeèlì"
+  }
+}

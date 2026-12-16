@@ -136,28 +136,41 @@ function runInBox(context: ExecutorContext, input: Parameters<StepExecutors["she
     let size = 0;
     let over = false;
     let cancelled = false;
+    let stopping = false;
+    const stopTree = async () => {
+      if (stopping) return;
+      stopping = true;
+      // Closing the shell pipes can precede the exit of its descendants.
+      const stopped = await killCliTree(child, process.platform === "win32" ? undefined : 0).catch(() => false);
+      input.signal.removeEventListener("abort", stop);
+      if (!stopped) {
+        return done({ ok: false, error: "could not confirm that the command and its children stopped", ...(over ? { tooLarge: true as const } : {}) });
+      }
+      done(cancelled ? { ok: false, error: "the command was stopped" } : tooLarge(input.maxBytes));
+    };
     const take = (into: Buffer[]) => (chunk: Buffer) => {
       size += chunk.length;
       if (size > input.maxBytes) {
-        if (!over) { over = true; void killCliTree(child, 0); }
+        if (!over) { over = true; void stopTree(); }
         return;
       }
       into.push(chunk);
     };
     child.stdout.on("data", take(out));
     child.stderr.on("data", take(err));
-    const stop = () => { cancelled = true; void killCliTree(child, 0); };
+    const stop = () => { cancelled = true; void stopTree(); };
     if (input.signal.aborted) stop();
     else input.signal.addEventListener("abort", stop, { once: true });
-    child.on("error", (error) => done({ ok: false, error: error.message }));
-    child.on("close", (code) => {
+    const finish = (code: number | null, error?: Error) => {
+      if (stopping) return;
       input.signal.removeEventListener("abort", stop);
-      if (cancelled) return done({ ok: false, error: "the command was stopped" });
-      if (over) return done(tooLarge(input.maxBytes));
+      if (error) return done({ ok: false, error: error.message });
       const stdout = Buffer.concat(out).toString("utf8");
       const stderr = Buffer.concat(err).toString("utf8");
       done(code === 0 ? { ok: true, output: stdout } : { ok: false, error: (stderr.trim() || stdout.trim() || `exit code ${code}`).slice(-2_000) });
-    });
+    };
+    child.on("error", error => finish(null, error));
+    child.on("close", code => finish(code));
     child.stdin.end(input.stdin ?? "");
   });
 }

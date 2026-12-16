@@ -3,13 +3,13 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
-import { dirname, join, relative, resolve } from "node:path";
+import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { parse } from "yaml";
 import { importGraph } from "./ci-import-graph.mjs";
 import {
-  ALL_OS, AREA_CHECKS, ciOutputs, codeOfLine, DRAFT_SCOPE, FULL_CI_LABEL, FULL_LANE_EVENTS, FULL_SCOPE, IMPORT_SCOPED_JOBS, JOB_TESTS, jobReach, laneOf, LINUX_OS,
+  ALL_OS, AREA_CHECKS, checkpointJobs, ciOutputs, codeOfLine, DRAFT_SCOPE, FULL_CI_LABEL, FULL_LANE_EVENTS, FULL_SCOPE, IMPORT_SCOPED_JOBS, JOB_TESTS, jobReach, laneOf, LINUX_OS,
   MAIN_SCOPE, moveLinuxIntoStatic, PR_DEFERRED_E2E, prDeferredE2e, QUEUED_SCOPE, RENDERER_TESTS_ELSEWHERE, SELECTABLE_JOBS, selectCiScope,
   selectPushScope, SRC_OUTSIDE_RENDERER, versionOnlyPackageJson, VITEST_SUBSETS, vitestMatrix, WEB_SHARED, WINDOWS_LABEL, WINDOWS_OS, windowsReason,
 } from "./ci-scope.mjs";
@@ -716,9 +716,19 @@ describe("the repository's import graph", () => {
       return [...text.matchAll(/(?<!_)locales/g)].some((match) => !/^locales\W{1,6}en\.json/.test(text.slice(match.index, match.index + 24)));
     };
     const readers = new Set(files.filter(mentionsTranslations));
-    const affected = files
-      .filter((file) => /\.test\.[cm]?[jt]s$/.test(file))
-      .filter((file) => importClosure([file]).some((loaded) => /^src\/locales\/(?!en\.json$)/.test(loaded) || readers.has(join(ROOT, loaded))))
+    const tests = files.filter((file) => /\.test\.[cm]?[jt]s$/.test(file));
+    const consumers = new Map<string, string[]>();
+    const reachable = new Set(tests);
+    for (const file of reachable) {
+      for (const target of imports(file)) {
+        reachable.add(target);
+        if (target.startsWith(join(ROOT, "src/locales") + sep) && target !== join(ROOT, "src/locales/en.json")) readers.add(target);
+        if (!consumers.has(target)) consumers.set(target, []);
+        consumers.get(target)!.push(file);
+      }
+    }
+    for (const file of readers) for (const consumer of consumers.get(file) ?? []) readers.add(consumer);
+    const affected = tests.filter(file => readers.has(file))
       .map((file) => relative(ROOT, file).split("\\").join("/"));
     expect(affected).toContain("scripts/generate-locale.test.mjs");
     expect(affected).toContain("server/host/brief-words.test.ts");
@@ -847,17 +857,23 @@ describe("the renderer's tests on a renderer change", () => {
         return renderer(target) && existsSync(join(ROOT, target));
       }) || /(?:join|resolve)\(\s*ROOT\s*,\s*["'`](?:src|public)["'`]/.test(text) || /\[[^\]\n]*["'`]server["'`][^\]\n]*["'`]src["'`]/.test(text);
     };
-    const tests = ["server", "shared", "packages", "companion", "enterprise", "evals", "cloudflare", "connector"]
-      .flatMap((directory) => codeFiles(join(ROOT, directory)))
-      .map((file) => relative(ROOT, file).split("\\").join("/"))
-      .filter((file) => /\.(?:test|node-test)\.[cm]?[jt]sx?$/.test(file));
-    // Every file that loads, at any depth, a renderer file or a file that reads one: one walk back from those.
+    const sources = ["server", "shared", "packages", "companion", "enterprise", "evals", "cloudflare", "connector"];
+    const paths = (directories: string[]) => directories.flatMap(directory => codeFiles(join(ROOT, directory)))
+      .map(file => relative(ROOT, file).split("\\").join("/"));
+    const outside = paths(sources);
+    const tests = outside.filter(file => /\.(?:test|node-test)\.[cm]?[jt]sx?$/.test(file));
     const { imports } = importGraph(ROOT);
-    const code = ["server", "shared", "packages", "companion", "enterprise", "evals", "cloudflare", "connector", "src", "scripts", "electron"]
-      .flatMap((directory) => codeFiles(join(ROOT, directory))).map((file) => relative(ROOT, file).split("\\").join("/"));
+    const code = new Set([...outside, ...paths(["src", "scripts", "electron"])]);
+    const reachable = new Set(tests);
     const loadedBy = new Map<string, string[]>();
-    for (const file of code) for (const target of imports(file)) loadedBy.set(target, [...loadedBy.get(target) ?? [], file]);
-    const seen = new Set([...code.filter((file) => !/^(?:src|public)\//.test(file) && reads(file)), ...[...loadedBy.keys()].filter(renderer)]);
+    for (const file of reachable) for (const target of imports(file)) {
+      if (code.has(target) && !renderer(target)) reachable.add(target);
+      const consumers = loadedBy.get(target);
+      if (consumers) consumers.push(file);
+      else loadedBy.set(target, [file]);
+    }
+    const readers = [...reachable].filter(file => !/^(?:src|public)\//.test(file) && reads(file));
+    const seen = new Set([...readers, ...[...loadedBy.keys()].filter(renderer)]);
     for (const pending = [...seen]; pending.length > 0;) {
       for (const loader of loadedBy.get(pending.pop()!) ?? []) if (!seen.has(loader)) { seen.add(loader); pending.push(loader); }
     }
@@ -1021,9 +1037,13 @@ async function fakeRunsApi(runs: Record<string, FakeRun[]>, jobs: Record<number,
     requests.push(`${request.method} ${request.url} ${request.headers.authorization}`);
     const url = new URL(request.url!, "http://x");
     const sha = url.searchParams.get("head_sha") ?? "";
-    const runId = /^\/repos\/o\/r\/actions\/runs\/(\d+)\/jobs$/.exec(url.pathname)?.[1];
+    const runId = /^\/repos\/o\/r\/actions\/runs\/(\d+)\/attempts\/1\/jobs$/.exec(url.pathname)?.[1];
     response.setHeader("content-type", "application/json");
-    response.end(JSON.stringify(runId ? { jobs: jobs[Number(runId)] ?? [] } : { workflow_runs: runs[sha] ?? [] }));
+    const commit = Object.keys(runs).find(key => runs[key].some(run => run.id === Number(runId)));
+    const rows = (jobs[Number(runId)] ?? []).map(job => ({ ...job, head_sha: commit, status: "completed", run_attempt: 1, run_id: Number(runId) }));
+    response.end(JSON.stringify(runId ? { total_count: rows.length, jobs: rows } : {
+      workflow_runs: (runs[sha] ?? []).map(run => ({ head_sha: sha, head_branch: "main", path: ".github/workflows/ci.yml", run_attempt: 1, ...run })),
+    }));
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -1058,18 +1078,19 @@ describe("CI scope CLI on a push to main", () => {
   const bump = (directory: string) => writeFileSync(join(directory, "package.json"), pkg("0.1.101"));
   const docs = (directory: string) => writeFileSync(join(directory, "docs/guide.md"), "guide\n");
   const code = (directory: string) => writeFileSync(join(directory, "server/index.ts"), "changed\n");
-  const green = [{ event: "push", status: "completed", conclusion: "success" }];
+  const passed = checkpointJobs(false).map(name => ({ name, conclusion: "success" }));
+  const green = [{ id: 76, event: "push", status: "completed", conclusion: "success" }];
   const runsOf = (sha: string) => `GET /repos/o/r/actions/workflows/ci.yml/runs?head_sha=${sha}&per_page=100 Bearer t`;
   const github = (api: { url: string }) => ({ GITHUB_API_URL: api.url, GH_TOKEN: "t", GITHUB_REPOSITORY: "o/r" });
 
   it.each([["the version bump", bump], ["a docs-only merge", docs]])("skips the runtime jobs for %s after a green commit", async (_, change) => {
     const { directory, before, after } = pushFixture(change);
-    const api = await fakeRunsApi({ [before]: [{ event: "pull_request", status: "completed", conclusion: "failure" }, ...green] });
+    const api = await fakeRunsApi({ [before]: [{ event: "pull_request", status: "completed", conclusion: "failure" }, ...green] }, { 76: passed });
     try {
       const { output, stderr } = await runPush(directory, { before, after }, github(api));
       expect(output).toEqual(staticOnly(MAIN, true));
       expect(stderr).toBe("");
-      expect(api.requests).toEqual([runsOf(after), runsOf(before)]);
+      expect(api.requests).toEqual([runsOf(after), runsOf(before), "GET /repos/o/r/actions/runs/76/attempts/1/jobs?per_page=100 Bearer t"]);
     } finally {
       await api.close();
     }
@@ -1077,10 +1098,7 @@ describe("CI scope CLI on a push to main", () => {
 
   it.each([["a code change", code], ["the version bump", bump]])("runs only the control-plane checks for %s the merge queue already passed", async (_, change) => {
     const { directory, before, after } = pushFixture(change);
-    // The queue lands its group's commit once the gate passes, before the run's last job has finished.
-    const api = await fakeRunsApi({ [after]: [{ id: 77, event: "merge_group", status: "in_progress", conclusion: null }] }, {
-      77: [{ name: "vitest (ubuntu-latest, shard 1/8)", conclusion: "success" }, { name: "CI", conclusion: "success" }],
-    });
+    const api = await fakeRunsApi({ [after]: [{ id: 77, event: "merge_group", status: "completed", conclusion: "success" }] }, { 77: passed });
     try {
       const { output, stderr } = await runPush(directory, { before, after }, github(api));
       expect(output).toEqual(ciOutputs(QUEUED_SCOPE, MAIN));
@@ -1100,7 +1118,7 @@ describe("CI scope CLI on a push to main", () => {
       const { output, stderr } = await runPush(directory, { before, after }, github(api));
       expect(output).toEqual(mainLane());
       expect(stderr).toBe("");
-      expect(api.requests).toEqual([runsOf(after), "GET /repos/o/r/actions/runs/78/jobs?per_page=100 Bearer t"]);
+      expect(api.requests).toEqual([runsOf(after)]);
     } finally {
       await api.close();
     }
@@ -1110,6 +1128,7 @@ describe("CI scope CLI on a push to main", () => {
     ["was replaced by this push", [{ event: "push", status: "completed", conclusion: "cancelled" }]],
     ["failed", [{ event: "push", status: "completed", conclusion: "failure" }]],
     ["never ran", []],
+    ["passed only scoped checks", green],
     ["only passed as a pull request", [{ event: "pull_request", status: "completed", conclusion: "success" }]],
   ])("runs main's checks for a version bump when the commit before it %s", async (_, runs) => {
     const { directory, before, after } = pushFixture(bump);

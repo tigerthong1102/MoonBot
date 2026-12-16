@@ -63,7 +63,7 @@ describe("Claude on Amazon Bedrock settings", () => {
       dispatch: vi.fn(), flushBotPatches: vi.fn(), refreshInstances: vi.fn(), refreshModels: vi.fn(),
     } as unknown as ReturnType<typeof store.useStore>);
     const html = renderToStaticMarkup(createElement(ClaudeBedrockEndpoints));
-    expect(html).toContain("1 bot(s) use this account");
+    expect(html).toContain("Bots using this account: 1. Choose another model for them first.");
   });
 
   it("waits for bots to move off the engine before offering its removal", () => {
@@ -74,7 +74,7 @@ describe("Claude on Amazon Bedrock settings", () => {
       dispatch: vi.fn(), flushBotPatches: vi.fn(), refreshInstances: vi.fn(), refreshModels: vi.fn(),
     } as unknown as ReturnType<typeof store.useStore>);
     const html = renderToStaticMarkup(createElement(ClaudeBedrockEndpoints));
-    expect(html).toContain("1 bot(s) use this account");
+    expect(html).toContain("Bots using this account: 1. Choose another model for them first.");
     expect(html).toContain("disabled");
   });
 });

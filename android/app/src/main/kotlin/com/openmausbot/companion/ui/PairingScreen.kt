@@ -45,6 +45,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.openmausbot.companion.R
@@ -447,7 +448,8 @@ private fun ManualSection(
         OutlinedTextField(
             value = address,
             onValueChange = onAddressChange,
-            placeholder = { Text("https://mac.example or 192.168.1.42:8810") },
+            placeholder = { Text("192.168.1.42:8810", style = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Ltr)) },
+            textStyle = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Ltr),
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
             modifier = Modifier.fillMaxWidth(),
@@ -479,10 +481,14 @@ private fun CodeSection(
     SectionCard(title = stringResource(R.string.ui_confirm_computer)) {
         // Pairing requires an explicit destination before a credential can be confirmed.
         Text(confirmation.name, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-        Row(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(stringResource(R.string.ui_address), color = secondaryTint, fontSize = 15.sp)
-            Spacer(Modifier.weight(1f))
-            Text(confirmation.address, fontSize = 15.sp, fontFamily = FontFamily.Monospace)
+            Text(
+                confirmation.address,
+                fontSize = 15.sp,
+                fontFamily = FontFamily.Monospace,
+                style = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Ltr),
+            )
         }
         Text(confirmation.notice, fontSize = 13.sp, color = secondaryTint)
 
@@ -508,6 +514,7 @@ private fun CodeSection(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
                     textStyle = MaterialTheme.typography.headlineSmall.copy(
                         fontFamily = FontFamily.Monospace,
+                        textDirection = TextDirection.Ltr,
                         textAlign = TextAlign.Center,
                     ),
                     modifier = Modifier.fillMaxWidth(),

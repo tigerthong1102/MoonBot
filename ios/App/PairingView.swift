@@ -7,6 +7,7 @@ import UIKit
 
 struct PairingView: View {
     @EnvironmentObject private var session: Session
+    @Environment(\.layoutDirection) private var layoutDirection
     @StateObject private var discovery = Discovery()
 
     @State private var manualAddress = ""
@@ -216,6 +217,7 @@ struct PairingView: View {
             TextField("Computer address", text: $manualAddress)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
+                .environment(\.layoutDirection, manualAddress.isEmpty ? layoutDirection : .leftToRight)
                 .keyboardType(.URL)
                 .textContentType(.URL)
                 .padding(12)
@@ -276,7 +278,8 @@ struct PairingView: View {
             VStack(alignment: .leading, spacing: 7) {
                 Text("Computer address")
                     .font(.subheadline.weight(.semibold))
-                Text(connection.pairingConsentOrigin)
+                Text(verbatim: connection.pairingConsentOrigin)
+                    .environment(\.layoutDirection, .leftToRight)
                     .font(.footnote.monospaced())
                     .foregroundStyle(.secondary)
                     .textSelection(.enabled)
@@ -320,6 +323,7 @@ struct PairingView: View {
                         .foregroundStyle(.secondary)
 
                     TextField("000000", text: $code)
+                        .environment(\.layoutDirection, .leftToRight)
                         .keyboardType(.asciiCapable)
                         .textInputAutocapitalization(.characters)
                         .autocorrectionDisabled()
@@ -441,7 +445,7 @@ struct PairingView: View {
                 if error is PairingRouteError {
                     failure = error.localizedDescription
                 } else {
-                    failure = "\(error.localizedDescription) Start pairing again on your computer and rescan the new QR code."
+                    failure = AppLanguage.message("\(error.localizedDescription) Start pairing again on your computer, then scan the new QR code.")
                     chosen = nil
                     scannedCredential = nil
                     pairRequestId = nil

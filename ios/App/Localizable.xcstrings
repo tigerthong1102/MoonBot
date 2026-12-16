@@ -1,6 +1,27 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "%@ Start pairing again on your computer, then scan the new QR code.": {"extractionState": "manual", "localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "%@ Start pairing again on your computer, then scan the new QR code."}},
+        "de": {"stringUnit": {"state": "translated", "value": "%@ Starte die Kopplung auf deinem Computer erneut und scanne dann den neuen QR-Code."}},
+        "es": {"stringUnit": {"state": "translated", "value": "%@ Vuelve a iniciar la vinculación en el ordenador y escanea el nuevo código QR."}},
+        "fr": {"stringUnit": {"state": "translated", "value": "%@ Relancez l’association sur votre ordinateur, puis scannez le nouveau code QR."}},
+        "hi": {"stringUnit": {"state": "translated", "value": "%@ कंप्यूटर पर फिर से पेयरिंग शुरू करें, फिर नया QR कोड स्कैन करें।"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "%@ パソコンでペアリングをやり直し、新しい QR コードをスキャンしてください。"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "%@ Inicie o pareamento novamente no computador e escaneie o novo QR code."}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "%@ 请在电脑上重新发起配对，然后扫描新的二维码。"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "%@ 請在電腦上重新開始配對，然後掃描新的 QR 碼。"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "%@ Почніть сполучення на комп’ютері ще раз і відскануйте новий QR-код."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "%@ Bắt đầu ghép nối lại trên máy tính rồi quét mã QR mới."}},
+        "tr": {"stringUnit": {"state": "translated", "value": "%@ Bilgisayarınızda eşleştirmeyi yeniden başlatın ve yeni QR kodunu tarayın."}},
+        "pl": {"stringUnit": {"state": "translated", "value": "%@ Ponownie rozpocznij parowanie na komputerze i zeskanuj nowy kod QR."}},
+        "ru": {"stringUnit": {"state": "translated", "value": "%@ Начните сопряжение на компьютере заново и отсканируйте новый QR-код."}},
+        "it": {"stringUnit": {"state": "translated", "value": "%@ Riavvia l’abbinamento sul computer e scansiona il nuovo codice QR."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "%@ 컴퓨터에서 페어링을 다시 시작한 다음 새 QR 코드를 스캔하세요."}},
+        "id": {"stringUnit": {"state": "translated", "value": "%@ Mulai lagi penyandingan di komputer, lalu pindai kode QR yang baru."}},
+        "th": {"stringUnit": {"state": "translated", "value": "%@ เริ่มจับคู่ใหม่บนคอมพิวเตอร์ แล้วสแกนคิวอาร์โค้ดใหม่"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "%@ در رایانه دوباره جفت‌سازی را شروع کنید و سپس کد QR جدید را اسکن کنید."}}
+    }},
     "Priority": {"extractionState": "manual", "localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Top priority"}},
         "de": {"stringUnit": {"state": "translated", "value": "Höchste Priorität"}},

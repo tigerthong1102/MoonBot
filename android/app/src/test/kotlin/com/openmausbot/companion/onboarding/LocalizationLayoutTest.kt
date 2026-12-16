@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -115,6 +116,8 @@ class LocalizationLayoutTest {
         }
         compose.waitForIdle()
         val localized = compose.activity
+        val direction = if (tag == "fa") android.view.View.LAYOUT_DIRECTION_RTL else android.view.View.LAYOUT_DIRECTION_LTR
+        assertEquals(direction, localized.resources.configuration.layoutDirection, tag)
         val slogan = localized.getString(R.string.ui_onboardingcopy_welcome_subtitle)
         if (tag != "en") assertNotEquals("Build Your AI Team", slogan, tag)
         for (id in listOf(R.string.ui_onboardingcopy_welcome_subtitle, R.string.ui_onboardingcopy_welcome_connect, R.string.ui_not_now)) {
@@ -132,7 +135,18 @@ class LocalizationLayoutTest {
                 assertTrue(width <= layout.size.width + 1f, "$tag $text $width vs ${layout.size.width}")
             }
         }
-        if (localized.getString(R.string.startupbot_mobile_origin).isNotEmpty()) {
+        val actions = mutableListOf(R.string.ui_onboardingcopy_welcome_connect, R.string.ui_not_now)
+        val mobile = localized.getString(R.string.startupbot_mobile_origin).isNotEmpty()
+        if (mobile) actions += R.string.mobile_standalone_chat
+        for (action in actions) {
+            val button = compose.onNodeWithText(localized.getString(action))
+            button.performScrollTo().assertIsDisplayed()
+            val bounds = button.getUnclippedBoundsInRoot()
+            assertEquals(24f, bounds.left.value, 1f, tag)
+            assertEquals(296f, bounds.right.value, 1f, tag)
+            assertTrue(bounds.bottom - bounds.top >= 48.dp, "$tag touch target $bounds")
+        }
+        if (mobile) {
             compose.onNodeWithText(localized.getString(R.string.mobile_standalone_chat)).performScrollTo().performClick()
             compose.onNodeWithText(localized.getString(R.string.mobile_send_code)).performScrollTo().assertIsDisplayed()
             compose.onNodeWithText(localized.getString(android.R.string.cancel)).performScrollTo().performClick()

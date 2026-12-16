@@ -295,14 +295,14 @@ describe("calling a bot off the Mac", () => {
     expect(callButton()?.getAttribute("aria-label")).toBe("Live call with Ada");
   });
 
-  it("on This computer in the win32 app with no key, Take turns is on and listening stays on this computer", () => {
+  it("on This computer in the win32 app with no key, Take turns explains the Windows online fallback", () => {
     open(desktopApp("win32", "this-computer"));
     chat(THIS_COMPUTER);
     expect(callButton()?.getAttribute("aria-label")).toBe("Call Ada");
     press(container.querySelector('[aria-label="Call mode"]'));
     const [turns] = menuItems();
     expect(turns?.hasAttribute("aria-disabled")).toBe(false);
-    expect(turns?.textContent).toContain("Listening stays on this computer.");
+    expect(turns?.textContent).toContain("it may send your voice to Microsoft when online speech recognition is on.");
   });
 
   it.each(["win32", "linux"] as const)("on This computer in the %s app with a Fish Audio key, Take turns is on and says where the voice goes", (platform) => {
@@ -312,7 +312,7 @@ describe("calling a bot off the Mac", () => {
     press(container.querySelector('[aria-label="Call mode"]'));
     const [turns] = menuItems();
     expect(turns?.hasAttribute("aria-disabled")).toBe(false);
-    expect(turns?.textContent).toContain("Fish Audio (or ElevenLabs, if that's the key you saved) turns what you say into text, so your voice goes there.");
+    expect(turns?.textContent).toContain("Your voice goes to Fish Audio for transcription.");
   });
 
   it.each([

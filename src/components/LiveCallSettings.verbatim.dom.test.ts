@@ -46,7 +46,7 @@ describe("Call settings for Gemini calls", () => {
     flushSync(() => root.render(createElement(LiveCallSettings, { onClose: vi.fn() })));
     const box = toggle()!;
     expect(box.checked).toBe(true);
-    expect(host.textContent).toContain("Gemini only listens. Everything you say goes to the bot's own model");
+    expect(host.textContent).toContain("Gemini transcribes your speech for the bot.");
     flushSync(() => box.click());
     await vi.waitFor(() => expect(fx.api).toHaveBeenCalledWith("/api/live/settings", { method: "PATCH", body: JSON.stringify({ freeTalk: true }) }));
   });

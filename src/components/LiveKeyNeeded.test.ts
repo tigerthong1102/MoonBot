@@ -30,6 +30,16 @@ it("says one plain thing, names OpenAI, and offers only the way to Settings → 
   expect(renderToStaticMarkup(createElement(LiveKeyNeeded))).toContain("The OpenAI key stays in the Cloud.");
 });
 
+it.each(["openai", "fish"] as const)("explains the bot's %s override and separate charges", (override) => {
+  f.live = { provider: "gemini" };
+  f.cloudHome = true;
+  const html = renderToStaticMarkup(createElement<{ override: "openai" | "fish" }>(LiveKeyNeeded, { override }));
+  expect(html).toContain(override === "fish" ? "Fish Audio" : "OpenAI");
+  expect(html).toContain(override === "fish" ? "$0.07" : "$0.05");
+  expect(html).toContain("The bot’s work is billed separately as usual.");
+  expect(html).not.toContain("Gemini");
+});
+
 it("opens Settings at the OpenAI key in Voice and calls, and puts the prompt away", () => {
   const button = nodes(LiveKeyNeeded()).find((node) => node.type === "button");
   expect(button).toBeTruthy();

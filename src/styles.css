@@ -2012,8 +2012,14 @@ body {
   max-width: 100%;
   white-space: normal;
 }
-:lang(ko):is([data-composer-menu], [data-composer-queue], [data-mention-unmatched], [data-context-panel]) {
+:lang(ko):is([data-call-root], [data-composer-menu], [data-composer-queue], [data-mention-unmatched], [data-context-panel]) {
   word-break: keep-all;
+}
+[data-call-root]:lang(ja) {
+  line-break: strict;
+}
+[data-call-root] :is([role="menu"], [aria-labelledby]) :is(p, h2, .text-ink-secondary) {
+  text-wrap: pretty;
 }
 [data-mention-unmatched]:lang(ja) {
   line-break: strict;
@@ -2042,6 +2048,7 @@ body {
     padding-block: 12px;
   }
   [data-context-panel] button,
+  [data-call-root] :is([role="group"], [role="menu"], [aria-labelledby]) button,
   [data-composer-failed] button,
   [data-composer-sources] :is(summary, button, input, select),
   [data-composer-queue] button,

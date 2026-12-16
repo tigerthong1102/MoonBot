@@ -144,7 +144,7 @@ describe("LiveCallSettings", () => {
     expect(markup).toContain("Marin (default)");
     expect(markup).toContain("Read replies to typed messages");
     expect(markup).not.toContain("standby");
-    expect(markup).toContain(`When this is off, messages you type during a call and the bot&#x27;s answers to them are not sent to OpenAI.`);
+    expect(markup).toContain(`When this is off, the app won’t send typed messages or the bot’s replies to them to the call service for playback. This doesn’t change the chat history shared at the start of a call.`);
     expect(markup).toContain(`A Live call sends your voice to OpenAI, along with the chat&#x27;s recent messages, the bot&#x27;s answers and the details of any approval it asks for. The OpenAI key stays on your computer.`);
     expect(markup).toMatch(/<option value="5" selected="">5<\/option>/);
     expect(markup).toContain("Change key");

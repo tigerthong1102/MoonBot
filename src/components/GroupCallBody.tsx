@@ -15,8 +15,8 @@ import { useStoreDispatch, useStoreSelector } from "@/state/store-select";
 import { t } from "@/lib/i18n";
 import { BotAvatar } from "./Avatar";
 import { CALL_ENDPOINT_MS, callSpeechEndFix, callSpeechEndNote, speechBridge } from "@/lib/speech";
-import { isRoutineApproval, isSkillApproval, pendingApprovals, spokenApprovalPrompt } from "./PendingApproval";
-import { titledCard } from "./ApprovalCard";
+import { isRoutineApproval, isSkillApproval, pendingApprovals } from "./PendingApproval";
+import { callApprovalPrompt, callDecisionFailed, callDecisionRetry, callQuestion } from "./call-prompts";
 import { chineseConsent, NO, YES } from "../../shared/call-consent";
 import { TurnsCallBar } from "./TurnsCallBar";
 import type { KeyId } from "./keys/key-catalog";
@@ -75,6 +75,7 @@ export default function GroupCall({ group, members }: { group: Group; members: B
     member?: Bot;
     routine: boolean;
     skill: boolean;
+    batch: boolean;
     submitted: boolean;
   } | null>(null);
   const askedQuestion = useRef<{ requestId: string; member?: Bot } | null>(null);
@@ -221,11 +222,7 @@ export default function GroupCall({ group, members }: { group: Group; members: B
           const allow = decision === "allow";
           if (allow && openApproval.skill) {
             setHeard("");
-            enqueueSpeech(
-              "Open the group thread to review the complete skill before approving it. You can say no now to deny it.",
-              openApproval.member,
-              true,
-            );
+            enqueueSpeech(callDecisionRetry(openApproval, true), openApproval.member, true);
             return;
           }
           // In flight until its server patch arrives, so a slow response cannot reopen the microphone and submit it
@@ -250,18 +247,12 @@ export default function GroupCall({ group, members }: { group: Group; members: B
                 !pending.submitted
               ) return;
               pending.submitted = false;
-              const detail = error.trim().slice(0, 240);
-              const decision = openApproval.routine ? "routine decision" : "approval";
-              enqueueSpeech(
-                `I couldn't save that ${decision}${detail ? `: ${detail}` : "."} Please try again.`,
-                openApproval.member,
-                true,
-              );
+              enqueueSpeech(callDecisionFailed(openApproval.routine, error), openApproval.member, true);
             },
           });
           return;
         }
-        enqueueSpeech("Sorry — is that a yes or a no?", openApproval.member, true);
+        enqueueSpeech(callDecisionRetry(openApproval, true), openApproval.member, true);
         return;
       }
 
@@ -340,30 +331,20 @@ export default function GroupCall({ group, members }: { group: Group; members: B
         member,
         routine: isRoutineApproval(approval),
         skill: isSkillApproval(approval),
+        batch: Boolean(approval.message.card?.skillBatch),
         submitted: false,
       };
       spokenIds.current.add(approval.message.id);
-      const name = member?.name ?? approval.message.from?.name ?? (approval.message.card?.yourComputer ? "" : "A group member");
-      const skillPrompt = approval.message.card?.skillRequest?.action === "update"
-        ? `${name} wants to update a learned skill. Open the group thread to review the complete skill before replacing the current version. You can say no to deny it.`
-        : `${name} wants to enable a new learned skill. Open the group thread to review the complete skill before enabling it. You can say no to deny it.`;
-      enqueueSpeech(isSkillApproval(approval) && !titledCard(approval.message.card) ? skillPrompt : spokenApprovalPrompt(approval, name), member, true);
+      const name = member?.name ?? approval.message.from?.name ?? (approval.message.card?.yourComputer ? "" : t("call.approval.member"));
+      enqueueSpeech(callApprovalPrompt(approval, name, true), member, true);
     }
 
     if (question?.card?.requestId && askedQuestion.current?.requestId !== question.card.requestId) {
       const member = members.find((candidate) => candidate.id === question.from?.botId);
       askedQuestion.current = { requestId: question.card.requestId, member };
       spokenIds.current.add(question.id);
-      const name = member?.name ?? question.from?.name ?? "A group member";
-      const detail = question.card.subtitle.trim();
-      const choices = question.card.options.length
-        ? " The options are " + question.card.options.join(", ") + "."
-        : "";
-      enqueueSpeech(
-        name + " asks: " + detail + (/[.!?]$/.test(detail) ? "" : ".") + choices,
-        member,
-        true,
-      );
+      const name = member?.name ?? question.from?.name ?? t("call.approval.member");
+      enqueueSpeech(callQuestion(name, question.card.subtitle, question.card.options), member, true);
     }
 
     const fresh = newSince(messages, spokenIds.current);

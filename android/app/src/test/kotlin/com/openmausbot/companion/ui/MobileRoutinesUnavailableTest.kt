@@ -40,7 +40,7 @@ class MobileRoutinesUnavailableTest {
     @Config(qualifiers = "vi-w411dp-h891dp-mdpi")
     fun standaloneExplanationUsesVietnamese() {
         assertStandalone(
-            title = "Lịch của không gian làm việc cần kết nối với không gian đó",
+            title = "Cần kết nối với không gian làm việc để dùng các tác vụ định kỳ ở đó",
             host = "mà bạn có quyền truy cập",
         )
     }

@@ -16,7 +16,7 @@ final class LocalizationLayoutTests: XCTestCase {
             ("zh-Hans", "打造你的 AI 团队", "无需电脑即可聊天"),
             ("zh-Hant", "打造你的 AI 團隊", "不用電腦也能聊天"),
             ("uk", "Створіть свою команду ШІ", "Чат без комп’ютера"),
-            ("vi", "Xây dựng đội ngũ AI của bạn", "Chat không cần máy tính"),
+            ("vi", "Xây dựng đội ngũ AI của bạn", "Trò chuyện không cần máy tính"),
             ("tr", "Kendi yapay zekâ ekibini kur", "Bilgisayarsız sohbet et"),
             ("pl", "Zbuduj swój zespół AI", "Czat bez komputera"),
             ("ru", "Создайте свою команду ИИ", "Чат без компьютера"),

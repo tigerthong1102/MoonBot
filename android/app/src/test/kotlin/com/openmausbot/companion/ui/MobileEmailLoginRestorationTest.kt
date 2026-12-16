@@ -198,7 +198,7 @@ class MobileEmailLoginRestorationTest {
                 }
             }
         }
-        compose.onNodeWithText("Chat không cần máy tính").performClick()
+        compose.onNodeWithText("Trò chuyện không cần máy tính").performClick()
         compose.onNodeWithText("Email").performTextInput("user@example.invalid")
         compose.onNodeWithText("Gửi mã qua email").performClick()
         compose.onNodeWithText("Bạn đã thử đăng nhập quá nhiều lần. Vui lòng đợi rồi thử lại.").assertExists()

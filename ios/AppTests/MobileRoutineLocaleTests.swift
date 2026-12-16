@@ -17,7 +17,7 @@ final class MobileRoutineLocaleTests: XCTestCase {
         defaults.set("vi", forKey: PrefKey.language)
         XCTAssertEqual(
             AppLanguage.message(LocalizedStringResource("Workspace routines need a connected workspace", table: "StartupBotMobile")),
-            "Lịch của không gian làm việc cần kết nối với không gian đó"
+            "Cần kết nối với không gian làm việc để dùng các tác vụ định kỳ ở đó"
         )
         XCTAssertEqual(
             AppLanguage.message(LocalizedStringResource("View personal AI results in Scheduled AI. Push notifications for these runs are unavailable.", table: "StartupBotMobile")),

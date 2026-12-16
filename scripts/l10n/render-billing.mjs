@@ -90,13 +90,17 @@ try {
         const panel = root.matches("[data-settings-dialog]") ? root.firstElementChild : root;
         const rect = panel.getBoundingClientRect();
         if (rect.top < -1 || rect.bottom > innerHeight + 1) failures.push("unreachable dialog");
-        const last = Array.from(root.querySelectorAll("button")).at(-1);
-        if (last) {
+        for (const action of root.querySelectorAll("button,textarea,[role=switch]")) {
+          if (!action.getClientRects().length || action.closest(".sr-only")) continue;
           const offsets = [];
-          for (let p = last.parentElement; p; p = p.parentElement) offsets.push([p,p.scrollTop,p.scrollLeft]);
-          last.scrollIntoView({block:"nearest",behavior:"instant"});
-          const end = last.getBoundingClientRect();
-          if (end.bottom > innerHeight + 1 || end.top < -1) failures.push("unreachable last action");
+          for (let p = action.parentElement; p; p = p.parentElement) offsets.push([p,p.scrollTop,p.scrollLeft]);
+          action.scrollIntoView({block:"center", behavior:"instant"});
+          const box = action.getBoundingClientRect();
+          const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+          const enabled = !action.matches(":disabled,[aria-disabled=true]");
+          if (box.top < -1 || box.bottom > innerHeight + 1 || (enabled && !action.contains(hit))) {
+            failures.push("unreachable control " + action.outerHTML.slice(0, 110));
+          }
           for (const [p,top,left] of offsets) p.scrollTo({top,left,behavior:"instant"});
         }
         return failures;

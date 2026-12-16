@@ -205,7 +205,7 @@ describe("Brazilian Portuguese approval cards", () => {
   });
 
   it.each([
-    ["enable", "Turn on", "Ligar"],
+    ["enable", "Turn on", "Ativar"],
     ["update", "Change", "Alterar"],
     ["remove", "Remove", "Remover"],
   ] as const)("localizes the spoken and visible MCP %s actions while preserving wire options", (action, english, portuguese) => {

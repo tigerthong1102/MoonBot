@@ -7,7 +7,8 @@ import vm from "node:vm";
 import { createCloudAccountClient as cloudAccountClient } from "./cloud-account.mjs";
 import { createDesktopPrefs, createDesktopText, relabelDesktop } from "./desktop-prefs.mjs";
 import { createActivityWindow } from "./lending-activity-window.mjs";
-import { createLendingIndicator } from "./lending-indicator.mjs";
+import { askPromptWords } from "./screen-words.mjs";
+import { createLendingIndicator, indicatorText } from "./lending-indicator.mjs";
 import { createSystemTray } from "./system-tray.mjs";
 
 const require = createRequire(import.meta.url);
@@ -100,6 +101,24 @@ test("a new language redraws main's menu, both trays, the window title and the b
   context.applyNativeLanguage();
   assert.deepEqual(calls, [["inbox", "pt-BR"], ["menu", "Servidor"], ["title", "StartupBot — Hospedado: Office (office.example.test)"], ["badge", "Nenhuma conversa não lida"]]);
   assert.deepEqual(said(trays[0]), ["Abrir o StartupBot", "Sair do StartupBot"]);
-  assert.deepEqual(said(trays[1]), ["My Cloud com acesso a este PC", "Pausar", "Permitir que os Clouds executem comandos neste PC", "Ver atividade"]);
-  assert.equal(trays[1].tip, "StartupBot: My Cloud com acesso a este PC");
+  assert.deepEqual(said(trays[1]), ["Acesso a este PC permitido para My Cloud", "Pausar", "Permitir que os Clouds executem comandos neste PC", "Ver atividade"]);
+  assert.equal(trays[1].tip, "StartupBot: Acesso a este PC permitido para My Cloud");
+});
+
+test("every enabled language uses its own menu separators and names the action on the permission prompt", () => {
+  for (const { id, shipping } of require("../shared/localization/registry.json")) {
+    if (!shipping) continue;
+    const pack = require("../src/locales/" + id + ".json");
+    const { t } = createNativeText({ saved: id });
+    const view = { clouds: ["Office", "Home"], using: [], paused: false };
+    const joined = "Office" + pack["native.lendTray.and"] + "Home";
+    const translated = pack["native.lendTray.canUse"].replace("{clouds}", joined).replace("{device}", pack["native.lendTray.computer"]);
+    assert.equal(indicatorText(view, "computer", t).line, translated, id);
+    assert.equal(indicatorText({ ...view, pauseError: "storage" }, "Mac", t).line, pack["native.lendTray.pauseUnsaved"], id);
+    const ask = askPromptWords({ bot: "Scout", need: "screen", reason: "permissions" }, { cloud: "Home", device: "Mac", t });
+    assert.deepEqual(ask.buttons, [pack["mcp.turnOn"], pack["native.dialog.share.notNow"]], id);
+    assert.equal(ask.detail, pack["native.screen.allowMac"], id);
+    assert.ok(ask.detail.includes(ask.buttons[0]), id);
+    assert.notEqual(ask.buttons[0], ask.buttons[1], id);
+  }
 });

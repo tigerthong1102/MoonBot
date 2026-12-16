@@ -128,3 +128,29 @@ tasks and a new task created on the Mac arrived on the phone. The Mac observed a
 a consumed invitation and same-subnet Wi-Fi traffic on en0. The test ended with the phone revoked
 and the Wi-Fi route disabled. This covers trusted LAN only. The direct connection has no application
 transport encryption. Neither flow verifies cellular, an internet relay or a new App Store install.
+
+## Messages between people
+
+This feature uses the separate personal Inbox. It does not need a paired computer, an AI subscription
+or a model request. A valid operator-provided `STARTUPBOT_INBOX_ORIGIN` enables Messages on the
+welcome screen, the unpaired home screen, the chat list and in Settings. Builds without this
+configuration keep those entry points hidden. Keep pilot and release endpoints separate. Never
+substitute the model gateway. The shared-account desktop build and the legacy Inbox use distinct
+sign-in providers. See [Inbox configuration](../../cloudflare/control-plane/inbox/README.md).
+
+1. Start a configured build on a clean phone. Open Messages directly, verify the email form, then
+   dismiss it. Repeat from Settings without pairing. Do the same on a small display in Vietnamese.
+2. Open Messages on desktop. Sign in using consenting test recipients. Verify the sign-in code and
+   choose a username if requested. Do not send an invitation to a real person without permission.
+3. In New conversation, select direct chat and enter the second email. Send a unique test marker in
+   both directions. Create a group with the second and third email addresses. Confirm all members
+   see a new group marker and a reply from the third account. Confirm that the third account never
+   sees the direct conversation. Reload and verify earlier messages are still present.
+4. Test network loss, recovery, sign-out, membership changes, email delivery, the foreground and
+   background separately. A successful page load establishes only that the sign-in form is reachable.
+
+On 16 December 2026, the physical iPhone QA build rendered the pilot sign-in form both from Settings
+and from the new direct entry, and returned from it. An arm64 Mac package with the same configured
+origin displayed its native sign-in form. A local Worker with D1, intercepted test email and three
+separate Electron profiles passed direct chat, three-person group chat and reload. These observations
+do not qualify live email delivery, production accounts, Android devices, or native push.

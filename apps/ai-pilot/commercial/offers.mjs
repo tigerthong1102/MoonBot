@@ -34,11 +34,13 @@ function validate(p, base) {
 }
 
 export function planWindows(p) {
-  const weekly = Math.max(1, Math.floor(p.allowance / 4));
+  // Before checkout only the maximum for a 28-day term is known.
+  const weekly = Math.max(1, (p.weekReset === "period" ? Math.ceil : Math.floor)(p.allowance / 4));
   return [
     ...(p.daily ? [{hours:24,limit:p.daily,code:"daily_limit"}] : []),
     ...(p.id==="plus" ? [{hours:5,limit:Math.max(1,Math.floor(p.allowance/20)),code:"five_hour_limit"}] : []),
-    {hours:168,limit:Math.min(weekly,p.weekly ?? weekly),code:"weekly_limit"},
+    {hours:168,limit:Math.min(weekly,p.weekly ?? weekly),code:"weekly_limit",
+      ...(p.weekReset === "period" ? { fixed: true } : {})},
   ];
 }
 
@@ -50,6 +52,16 @@ export function offers({ ledger, get, run, audit, followWorkspace }) {
     run("INSERT OR IGNORE INTO ai_catalog VALUES(1,?)", JSON.stringify(initial(followWorkspace)));
   });
   const { rates, read } = catalogReader(get);
+  // Append terms once. Existing orders and renewals remain pinned to their
+  // original revision. Keep any explicitly published rates and restrictions.
+  ledger.tx(() => {
+    const current = read();
+    if (current.plans[0].weekReset !== undefined) return;
+    const bases = rates(current.revision + 1);
+    publishInside("system", current.revision, current.plans.map((item, i) => ({
+      ...item, allowance: bases[i].allowance, weekReset: bases[i].weekReset,
+    })));
+  });
   function publish(actor, expected, items) {
     return ledger.tx(() => publishInside(actor, expected, items));
   }
@@ -101,18 +113,40 @@ export function offers({ ledger, get, run, audit, followWorkspace }) {
     check(routeId(model) && (p?.models[0] === "*" || p?.models.includes(model)), "model_unavailable");
     return p;
   }
-  function admit(g, model, amount) {
+  function admit(g, model, amount, now = Date.now()) {
     const p = permitted(g, model);
     check(
       get("SELECT count(*) n FROM requests WHERE owner=? AND state='held'", g.owner).n < p.concurrency,
       "pending_reconciliation",
     );
-    for (const {code,remaining} of windowBalances(g,p)) check(amount<=remaining,code);
+    for (const {code,remaining} of windowBalances(g,p,now)) check(amount<=remaining,code);
   }
-  function windowBalances(g,p) {
-    const now=Date.now();
-    return planWindows(p).map(({hours,limit,code})=>{
+  function windowBalances(g, p, now = Date.now()) {
+    return planWindows(p).map(({hours,limit,code,fixed})=>{
       const span=hours*3600000;
+      // Half-open intervals are anchored to payment, independent of local time,
+      // device, first use or restarts. Never release unresolved reservations.
+      if (fixed) {
+        const start = g.start + Math.floor((now - g.start) / span) * span;
+        const end = Math.min(start + span, g.end);
+        // Subtract cumulative allocations so even 31-day periods distribute
+        // every microdollar exactly once, with a proportional final interval.
+        const through = (time) =>
+          BigInt(g.credits) * BigInt(time - g.start) / BigInt(g.end - g.start);
+        const share = Number(through(end) - through(start));
+        limit = Math.min(limit, Math.max(1, share));
+        const { used } = get(
+          `SELECT coalesce(sum(CASE WHEN r.state='held' THEN a.held ELSE r.cost END),0) used
+           FROM requests r JOIN allocations a ON a.request=r.id AND a.owner=r.owner
+           WHERE r.owner=? AND a.grantId=?
+             AND (r.state='held' OR (r.state='settled' AND r.created>=?))`,
+          g.owner, g.id, start,
+        );
+        return {
+          hours, limit, code, fixed, remaining: Math.max(0, Math.min(limit-used, g.credits-g.spent)),
+          nextAt: end < g.end ? end : null,
+        };
+      }
       const {used,first}=get(
         `WITH charges AS (
            SELECT r.created, CASE WHEN r.state='held' THEN a.held ELSE r.cost END AS amount,
@@ -135,8 +169,11 @@ export function offers({ ledger, get, run, audit, followWorkspace }) {
 }
 
 export function catalogReader(get) {
-  function rates(revision) {
-    return plans.map((p) => {
+  function rates(revision, legacy = false) {
+    return plans.map(({weekReset, ...terms}) => {
+      const p = legacy
+        ? { ...terms, allowance: terms.id === "plus" ? 10000000 : terms.allowance }
+        : { ...terms, weekReset };
       const row = get(
         "SELECT price,amount,allowance FROM ai_rates WHERE plan=? AND revision<=? ORDER BY revision DESC LIMIT 1",
         p.id,
@@ -153,7 +190,7 @@ export function catalogReader(get) {
     check(row, "unknown_catalog");
     const items = JSON.parse(row.terms);
     check(Array.isArray(items) && items.length === plans.length);
-    const bases = rates(row.revision);
+    const bases = rates(row.revision, items.every((p) => p?.weekReset === undefined));
     return { revision: row.revision, plans: items.map((p, i) => validate(p, bases[i])) };
   }
   return { read, rates };

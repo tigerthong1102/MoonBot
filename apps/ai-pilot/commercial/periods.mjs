@@ -279,14 +279,14 @@ export function periods(ledger, environment, { followWorkspace = false } = {}) {
       now,
     );
   }
-  function active(owner) {
+  function active(owner, now = Date.now()) {
     enabled("inference", owner);
-    const g = current(owner);
+    const g = current(owner, now);
     requireState(g && !g.frozen && g.state === "active", "no_active_period");
     return g;
   }
-  function requireAllowance(owner, grantId, amount, ceiling) {
-    const g = active(owner);
+  function requireAllowance(owner, grantId, amount, ceiling, now = Date.now()) {
+    const g = active(owner, now);
     requireState(
       g.id === grantId &&
         Number.isSafeInteger(amount) &&
@@ -299,11 +299,12 @@ export function periods(ledger, environment, { followWorkspace = false } = {}) {
   }
   function reserve(owner, grantId, id, model, amount, ceiling, record, funds = store.funding) {
     return ledger.tx(() => {
-      const g = requireAllowance(owner, grantId, amount, ceiling);
+      const now = Date.now();
+      const g = requireAllowance(owner, grantId, amount, ceiling, now);
       requireState(!get("SELECT 1 FROM ai_controls WHERE scope=? AND paused=1", "model:" + model), "model_paused");
-      catalog.admit(g, model, amount);
+      catalog.admit(g, model, amount, now);
       requireState(
-        get("SELECT count(*) n FROM requests WHERE owner=? AND created>?", owner, Date.now() - 60000).n < 10,
+        get("SELECT count(*) n FROM requests WHERE owner=? AND created>?", owner, now - 60000).n < 10,
         "rate_limit",
       );
       coverage("dispatch", funds);
@@ -313,7 +314,7 @@ export function periods(ledger, environment, { followWorkspace = false } = {}) {
         id,
         owner,
         grantId,
-        Date.now(),
+        now,
       );
       run("INSERT INTO usage_details(owner,requestId,model) VALUES(?,?,?)", owner, id, model);
       run("INSERT INTO allocations VALUES(?,?,?,?)", owner, id, g.id, amount);

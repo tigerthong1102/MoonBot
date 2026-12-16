@@ -198,9 +198,15 @@ export function billing(s, config, api = paddleApi(s.environment, config.apiKey)
     check(usable, "checkout_domain");
     return url.href;
   }
+  let worker;
+  function watchPayments(listener) {
+    check(s.environment === "live" && !worker, "payment_worker");
+    worker = listener;
+    return () => { worker = undefined; };
+  }
   function accept(raw, header) {
     const e = verifyEvent(raw, header, config.webhookSecret);
-    s.ledger.tx(() => {
+    const queued = s.ledger.tx(() => {
       const inserted = s.run(
         "INSERT OR IGNORE INTO ai_events(id,kind,resource,occurred,hash,state) VALUES(?,?,?,?,?,'queued')",
         e.event_id,
@@ -221,14 +227,16 @@ export function billing(s, config, api = paddleApi(s.environment, config.apiKey)
         );
         s.freezeInTransaction(payment, e.event_type);
       }
+      return inserted.changes;
     });
+    if (queued) worker?.queued();
   }
   function lookup(field, value) {
     const row = s.get("SELECT owner,orderId FROM ai_contracts WHERE " + field + "=?", value);
     check(row, "awaiting_order");
     return s.contract(row.owner, row.orderId);
   }
-  async function refresh(c) {
+  async function refresh(c, grantId) {
     const sub = await api("/subscriptions/" + id(c.subscription, "sub"));
     check(sub.id === c.subscription && sub.customer_id === c.customer);
     const updated = Date.parse(sub.updated_at);
@@ -236,7 +244,7 @@ export function billing(s, config, api = paddleApi(s.environment, config.apiKey)
     const renew = sub.status === "active" && !sub.scheduled_change;
     const action = sub.scheduled_change?.action;
     const scheduled = ["cancel", "pause", "resume"].includes(action) ? action : null;
-    s.run(
+    const result = s.run(
       "UPDATE ai_contracts SET state=?,renew=?,scheduledAction=?,nextAt=?,updated=? WHERE subscription=? AND updated<=?",
       sub.status,
       +renew,
@@ -246,6 +254,11 @@ export function billing(s, config, api = paddleApi(s.environment, config.apiKey)
       c.subscription,
       updated,
     );
+    if (worker && result.changes && sub.status === "active") {
+      const current = grantId ? null : s.current(c.owner);
+      if (grantId) worker.active(grantId);
+      else if (current?.orderId === c.orderId) worker.active(current.id);
+    }
     return sub;
   }
   async function resolveChange(c) {
@@ -317,7 +330,7 @@ export function billing(s, config, api = paddleApi(s.environment, config.apiKey)
         s.run("INSERT OR IGNORE INTO ai_adjustment_holds VALUES(?,?)", payment, "readback:" + payment);
       });
 
-    s.grant(c, {
+    const grantId = s.grant(c, {
       payment,
       subscription: sub,
       plan: p.id,
@@ -338,7 +351,7 @@ export function billing(s, config, api = paddleApi(s.environment, config.apiKey)
       s.freeze(payment, "adjustment_review");
       check(!expected, "adjustment_incomplete");
     }
-    await refresh(s.contract(c.owner, c.orderId));
+    await refresh(s.contract(c.owner, c.orderId), grantId);
     return !!t.adjustments?.length;
   }
   async function release(payment, evidence, operator, authorize) {
@@ -442,5 +455,5 @@ export function billing(s, config, api = paddleApi(s.environment, config.apiKey)
     }
     await refresh(c);
   }
-  return { reprice, checkout, cancelCheckout, accept, drain, reconcile, manage, refresh, release };
+  return { reprice, checkout, cancelCheckout, accept, drain, reconcile, manage, refresh, release, watchPayments };
 }

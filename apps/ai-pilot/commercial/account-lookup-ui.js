@@ -167,6 +167,10 @@ export function accountLookup(root, { node, bind, api, date, usd, vnd }) {
           (state(row.provisioning) ?? "chưa có thông tin") +
           (row.hash ? " · Mã khóa " + row.hash : ""),
       );
+      if (row.week) {
+        const reset = row.week.nextAt ? " · Đặt lại " + new Date(row.week.nextAt).toLocaleString("vi-VN") : " · Đợt cuối kỳ";
+        node(card, "p", "Đợt 7 ngày · Còn " + usd(row.week.remaining) + " / " + usd(row.week.limit) + reset);
+      }
       if (row.providerName) {
         node(card, "p", "OpenRouter · " + row.providerName + " · Trần " + usd(row.providerLimit));
         node(card, "p", "Còn trong trần sau tạm giữ " + usd(Math.max(0, row.providerLimit - row.spent)) +

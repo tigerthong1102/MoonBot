@@ -199,10 +199,10 @@ test("account session, sign out, revoked issuer and administrator boundaries", a
     payment: "notices-fixture", subscription: "sub", plan: "plus", start, end: start + 30 * 86400000,
     fee: null, tax: 0, invoice: null,
   });
-  s.run("UPDATE grants SET spent=2500000 WHERE owner='b'");
+  s.run("UPDATE grants SET spent=3750000 WHERE owner='b'");
   const current = await (await post("/account", b)).json();
   assert.equal(current.period.noticeAt, 25);
-  assert.equal(current.period.remaining, 7500000);
+  assert.equal(current.period.remaining, 11250000);
   assert.equal((await post("/logout", a)).status, 200);
   assert.equal((await post("/account", a)).status, 401);
   assert.equal((await post("/account", b)).status, 200);

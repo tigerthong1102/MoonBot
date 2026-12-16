@@ -2,12 +2,13 @@ import { estimatePeriod } from "./economics.js";
 import { Fault } from "../ledger.mjs";
 
 export const plans = Object.freeze([
-  ["Plus", 1900, 10000000],
+  ["Plus", 1900, 15000000],
   ["Super", 9900, 70000000],
   ["Ultra", 19900, 150000000],
 ].map(([name, amount, allowance]) => Object.freeze({
   id: name.toLowerCase(), name: "StartupBot " + name, version: "ai-v1",
   currency: "USD", interval: "month", amount, allowance, managedCloud: false,
+  weekReset: "period",
 })));
 
 export function planFor(id) {

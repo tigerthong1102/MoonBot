@@ -104,7 +104,7 @@ test("pending and mismatched amounts stay held, rejected refund restores origina
   assert.equal(row().resolution, "pending");
   change(950, "rejected", "refund", 2);
   await b.reconcile(t.id);
-  assert.equal(s.active("buyer").credits, 10000000);
+  assert.equal(s.active("buyer").credits, 15000000);
   t.details.adjusted_totals.subtotal = "0";
   await assert.rejects(b.reconcile(t.id), /adjustment_total/);
   assert.equal(s.current("buyer").frozen, 1);

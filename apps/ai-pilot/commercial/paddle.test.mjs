@@ -108,7 +108,7 @@ test("late original-price renewal retains the following plan change", async () =
     ends_at: new Date(start + 60 * 86400000).toISOString(),
   };
   await b.reconcile(t.id);
-  assert.equal(s.current("buyer").credits, 10000000);
+  assert.equal(s.current("buyer").credits, 15000000);
   assert.equal(s.contract("buyer").nextPlan, "super");
 });
 

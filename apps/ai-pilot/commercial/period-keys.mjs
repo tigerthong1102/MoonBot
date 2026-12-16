@@ -5,7 +5,7 @@ import { requireState as check } from "./periods.mjs";
 // until reconciled, so neither a restart nor a first message can mint a duplicate.
 export function periodKeys(s, config, readyKey, metadata, micros) {
   let after = "";
-  async function activate() {
+  async function activate(grantId) {
     const now = Date.now();
     const row = s.get(
       `SELECT g.owner,g.id FROM grants g
@@ -19,13 +19,13 @@ export function periodKeys(s, config, readyKey, metadata, micros) {
          AND NOT EXISTS(SELECT 1 FROM account_deletions WHERE owner=g.owner)
          AND NOT EXISTS(SELECT 1 FROM ai_controls WHERE scope='owner:'||g.owner AND paused=1)
          AND (SELECT count(*) FROM ai_controls WHERE scope IN ('inference','provision') AND paused=0)=2
-       ORDER BY g.id<=?,g.id LIMIT 1`,
+       ${grantId === undefined ? "ORDER BY g.id<=?,g.id LIMIT 1" : "AND g.id=?"}`,
       now,
       now,
-      after,
+      grantId === undefined ? after : grantId,
     );
     if (!row) return;
-    after = row.id;
+    if (grantId === undefined) after = row.id;
     if (row.owner === config.admin || (s.environment === "sandbox" && !config.owners.includes(row.owner)))
       return;
     const g = s.active(row.owner);

@@ -83,7 +83,7 @@ test("one verified payment grants one prepaid period at the held price and pinne
   assert.equal(s.contract("a").renew, 0);
   assert.equal(s.contract("a").currency, "VND");
   assert.equal(vn.view("a").prepaid, true);
-  assert.equal(s.active("a").credits, 10000000);
+  assert.equal(s.active("a").credits, 15000000);
   assert.equal(s.get("SELECT count(*) n FROM grants").n, 1);
   assert.equal(s.get("SELECT count(*) n FROM ai_commissions").n, 0);
   assert.equal(vn.summary()[0].vnd, prices.plus);
@@ -263,7 +263,7 @@ test("web account accepts signed payOS events only after independent lookup, sep
   assert.equal(reads, 1);
   const account = await (await buyer("/account")).json();
   assert.equal(account.payments[0].currency, "VND");
-  assert.equal(account.period.allowance, 10000000);
+  assert.equal(account.period.allowance, 15000000);
   assert.ok(account.payos.prepaid);
   const admin = await session("admin");
   const dashboard = await (await admin("/admin")).json();

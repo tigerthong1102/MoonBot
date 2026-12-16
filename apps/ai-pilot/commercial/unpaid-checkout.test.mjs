@@ -97,11 +97,11 @@ test("a payment completing during cancellation keeps its allowance and subscript
   const paid = billing(s, config, async (path) => path.startsWith("/transactions/") ? row :
     { id: id("sub"), customer_id: row.customer_id, status: "active", updated_at: new Date().toISOString() });
   await paid.reconcile(row.id);
-  assert.equal(s.active("buyer").credits, 10000000);
+  assert.equal(s.active("buyer").credits, 15000000);
   row.status = "canceled";
   row.subscription_id = null;
   await assert.rejects(b.reconcile(row.id), /payment_review/);
-  assert.equal(s.active("buyer").credits, 10000000);
+  assert.equal(s.active("buyer").credits, 15000000);
 });
 
 test("serialize buyer cancellation with resume, recheck the selection after authorization", async (t) => {

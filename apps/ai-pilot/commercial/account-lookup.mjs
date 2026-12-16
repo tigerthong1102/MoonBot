@@ -58,6 +58,11 @@ export function lookupAccounts(s, { field, value, cursor }) {
     row.name = plan?.name ?? row.plan;
     if (row.currency === "USD") row.amount = plan?.amount ?? null;
     row.current = !row.retired && row.start != null && row.start <= now && now < row.end;
+    if (row.current && plan?.weekReset === "period") {
+      const grant = s.current(row.owner, now);
+      if (grant?.payment === row.payment)
+        row.week = s.catalog.windowBalances(grant, plan, now).find((w) => w.fixed);
+    }
     row.used = row.spent == null ? null : row.spent - row.pending;
     row.remaining = row.credits == null ? null : Math.max(0, row.credits - row.spent);
   }

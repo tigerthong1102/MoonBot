@@ -460,3 +460,16 @@ it.each(["en", "vi"])("guides the buyer through hosted approval in %s without se
   expect(get("approvalLink").hasAttribute("href")).toBe(false);
   expect(get("sign").elements.email.readOnly).toBe(false);
 });
+
+it("labels a fixed week as a reset at the server timestamp in both languages", async () => {
+  const nextAt = Date.UTC(2026, 11, 17, 12, 30);
+  const period = { ...paidAccount.period, allowance: 15000000,
+    windows: [{ hours: 168, fixed: true, limit: 3750000, remaining: 1000000, nextAt }] };
+  for (const [query, label, locale] of [
+    ["?lang=en", "Current interval · Remaining $1 / $3.75 · Resets ", "en-US"],
+    ["?lang=vi", "Đợt hiện tại · Còn $1 / $3.75 · Đặt lại ", "vi-VN"],
+  ]) {
+    await start({ query, profile: { ...paidAccount, period } });
+    expect(get("summary").textContent).toContain(label + new Date(nextAt).toLocaleString(locale));
+  }
+});

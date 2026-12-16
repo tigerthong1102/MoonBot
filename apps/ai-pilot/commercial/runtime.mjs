@@ -136,6 +136,31 @@ export function startWorkers(ai, payments, update, activate) {
   update();
   const refreshRoutes = setInterval(update, 60000);
   let pending, settlement, routine, activation;
+  const targeted = new Map();
+  let requested = 0, stopping = false;
+  function drain() {
+    if (pending || stopping) return;
+    if (requested) requested--;
+    pending = payments.drain()
+      .catch(() => console.error("event_processing_failed"))
+      .finally(() => {
+        pending = undefined;
+        if (requested) drain();
+      });
+  }
+  const unwatch = activate && payments.watchPayments?.({
+    queued() {
+      requested++;
+      drain();
+    },
+    active(grantId) {
+      if (targeted.has(grantId)) return;
+      const task = Promise.resolve().then(() => activate(grantId))
+        .catch(() => console.error("period_key_pending_review"))
+        .finally(() => targeted.delete(grantId));
+      targeted.set(grantId, task);
+    },
+  });
   const keys = activate && setInterval(() => {
     activation ??= activate()
       .catch(() => console.error("period_key_pending_review"))
@@ -161,18 +186,16 @@ export function startWorkers(ai, payments, update, activate) {
       .finally(() => {
         settlement = null;
       });
-    pending ??= payments
-      .drain()
-      .catch(() => console.error("event_processing_failed"))
-      .finally(() => {
-        pending = null;
-      });
+    drain();
   }, 1000);
-  return () => {
+  return async () => {
+    stopping = true;
     clearInterval(timer);
     clearInterval(schedule);
     clearInterval(refreshRoutes);
     clearInterval(keys);
-    return Promise.all([pending, settlement, routine, activation]);
+    await pending;
+    unwatch?.();
+    await Promise.all([settlement, routine, activation, ...targeted.values()]);
   };
 }

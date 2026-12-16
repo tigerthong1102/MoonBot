@@ -49,7 +49,7 @@ afterEach(() => {
 it("previews new customer terms in isolation without posting any draft settings", async () => {
   const { editors, mutations } = await open();
   const headline = (element) => element.querySelector("[role=status]").textContent;
-  expect(editors.map(headline)).toEqual(["Còn $5.10 · 26,8%", "Còn $9.80 · 9,9%", "Còn $10.40 · 5,2%"]);
+  expect(editors.map(headline)).toEqual(["Lỗ $0.18 · -0,9%", "Còn $9.80 · 9,9%", "Còn $10.40 · 5,2%"]);
   const ultra = editors[2];
   const preview = ultra.querySelector(".rate-preview");
   expect([...preview.querySelectorAll("dd")].map(d => d.textContent)).toEqual([
@@ -62,7 +62,7 @@ it("previews new customer terms in isolation without posting any draft settings"
   expect(headline(ultra)).toContain("Lỗ $2.58");
   fill(preview.querySelector("select"), "800");
   expect(headline(ultra)).toContain("Lỗ $6.33");
-  expect(headline(editors[0])).toContain("Còn $5.10");
+  expect(headline(editors[0])).toContain("Lỗ $0.18");
   expect(mutations).toEqual([]);
 });
 

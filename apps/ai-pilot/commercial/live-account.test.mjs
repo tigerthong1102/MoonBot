@@ -298,7 +298,7 @@ test("listed buyers use the Live page and receive one grant only after verified 
     await payments.drain();
   }
   assert.equal((await load(cookie)).status, 403);
-  assert.equal((await profile()).period?.allowance, 10000000);
+  assert.equal((await profile()).period?.allowance, 15000000);
   assert.equal(s.get("SELECT count(*) n FROM grants").n, 1);
   const current = s.catalog.read();
   const renamed = current.plans.map(p => p.id === "plus" ? { ...p, name: "Updated Plus" } : p);
@@ -321,7 +321,7 @@ test("listed buyers use the Live page and receive one grant only after verified 
     assert.equal(account.state, "active");
     assert.equal(account.renew, action ? 0 : 1);
     assert.equal(account.scheduledAction, action);
-    assert.equal(account.period.allowance, 10000000);
+    assert.equal(account.period.allowance, 15000000);
   }
 });
 
@@ -377,7 +377,7 @@ test("public and signed-in offers reserve the purchased period plus a renewal be
   const profile = () => post("/account", cookie).then(r => r.json());
   const offered = data => data.plans.filter(p => p.available).map(p => p.id);
   for (const [capacity, expected] of [
-    [49000000, ["plus"]], [19999999, []], [20000000, ["plus"]],
+    [49000000, ["plus"]], [29999999, []], [30000000, ["plus"]],
     [139999999, ["plus"]], [140000000, ["plus","super"]], [300000000, ["plus","super","ultra"]],
   ]) {
     headroom = capacity;

@@ -250,5 +250,7 @@ test("the current period list includes customers awaiting a key and omits future
   const [record] = await list();
   assert.equal(record.provisioning, "ready");
   assert.equal(record.providerLimit, 200000);
+  assert.equal(record.week.limit, 3500000);
+  assert.equal(record.week.nextAt, record.start + 7 * 86400000);
   assert.doesNotMatch(JSON.stringify(record), /fixture-secret|sealed|workspace/i);
 });

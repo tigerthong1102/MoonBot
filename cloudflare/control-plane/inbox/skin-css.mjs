@@ -24,7 +24,6 @@ export function inboxSkinCSS(styles) {
   }
   const components = styles.match(/^@layer components \{[\s\S]*?^\}/m)?.[0];
   if (!components?.includes(".ui-icon-button")) throw new Error("Missing shared control recipes");
-  // The two neutral skins override the shared component layer in the desktop stylesheet.
   const neutralActions = styles.match(/^:root[^{}\n]* \.ui-button-primary[^{\n]*\{[^}]*\}/gm);
   if (!neutralActions?.some(rule => rule.includes("background: var(--color-ink)")))
     throw new Error("Missing neutral primary actions");

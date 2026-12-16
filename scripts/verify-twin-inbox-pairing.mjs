@@ -199,7 +199,6 @@ try {
       .getSetCookie()
       .find((c) => c.includes("session_token"))
       .split(";")[0];
-    // Complete the same required profile step as the local Inbox worker tests.
     const profile = await call("me", cookie);
     assert.equal(profile.status, 200);
     const { id, usernameRequired } = await profile.json();
@@ -218,7 +217,6 @@ try {
     cookies.push(await login("peer@example.test"));
     const cookie = cookies[0].name + "=" + cookies[0].value;
     if (!future) {
-      // Both local fixture participants accept the direct conversation before testing its permission UI.
       const opened = await call("rooms", cookie, { id: room, kind: "direct", email: "peer@example.test" });
       assert.equal(opened.status, 200);
       const peer = cookies[3];

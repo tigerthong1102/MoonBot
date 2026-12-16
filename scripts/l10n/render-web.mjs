@@ -1,4 +1,3 @@
-/** Measure the shipped Inbox and mobile sign-in templates with networking disabled. */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { launchChrome } from "../testing/bench-desktop-page.ts";

@@ -24,18 +24,21 @@ Collect evidence for each stage in a locale record in `shared/localization/accep
 
 Reuse canonical tags, aliases, script and direction, style references, protected terms, source fingerprints, review receipts and offline checks. Keep website copy in its own namespace. Account eligibility, price, cancellation, SEO description and store disclosures need website-specific context. Preserve explicit language selection across visits, serve a matching localized document with the correct lang and dir, generate canonical and reciprocal alternate URLs only for published pages, and avoid indexing untranslated fallback pages as new languages. Verify sharing previews, mixed-script titles, fonts, legal links and narrow layouts separately. No live site or domain change is part of the application audit.
 
-### Inspect account and subscription layouts
+### Inspect account, subscription and access layouts
 
 Build the renderer with `pnpm exec vite build --manifest`. With a local Chrome executable and Node's TypeScript support, run the following from the repository root. Use an empty output directory outside the checkout.
 
 ```sh
 node --experimental-strip-types scripts/l10n/render-billing.mjs "$CHROME" dist "$SCREENSHOTS"
 SETUP_SCENES=1 node --experimental-strip-types scripts/l10n/render-billing.mjs "$CHROME" dist "$SETUP_SCREENSHOTS"
+ACCESS_SCENES=1 node --experimental-strip-types scripts/l10n/render-billing.mjs "$CHROME" dist "$ACCESS_SCREENSHOTS"
 ```
 
 This runs the current React components and locale packs with the build's CSS in an offline tab. The fixture uses a dummy account and inert Cloud callbacks. It exercises different trial lengths, paid plans, delayed checkout, sign-in, sign-out failure, workspace replacement, cancellation and renewal failure. Inspect the initial and scrolled frames for each script. Keep a separate record of native device checks and any live billing checks. A browser fixture cannot establish either.
 
 The second command mounts the setup checklist, first job, AI selection, personal and browser file access, final welcome step, usage meters and upgrade dialogs. Use separate capture directories. Verify that the previous request warning matches the pending state. Inspect the direction of the setup command and the gutter next to Send, the full file access notice and both confirm actions. Check the date, amount, tax and cancellation condition on the trial and paid previews. The runner measures seven viewport and root font combinations per language. A text field with user input can scroll after six lines. Its empty example must fit without scrolling.
+
+The third command checks the Share dialog with four levels of team access, a department and recipient suggestions, then the phone permissions panel with two paired phones. Check that the group label reflects the current access level, and that permission names, action buttons and hints remain legible at larger text sizes. Inspect mixed-direction names, margin alignment, the location lookup limit and the manual Send step in Messages.
 
 The amount comes from the offer in USD. Only the display format follows the UI locale and matching system region. Keep the price and advertised trial length tied to the same offer. Before approving new copy, verify what the button actually does and ensure the translated reference matches its visible label. Closing the cancellation prompt and restoring renewal must stay distinct.
 

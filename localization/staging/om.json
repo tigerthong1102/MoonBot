@@ -2,7 +2,7 @@
   "source": "712537a76efe8bc82e00aff737779072190a0a7cc8dc107c55ea31afe0e31079",
   "desktop": {
     "brand.slogan": "Garee AI keessan ijaaraa",
-    "native.accountChat.deviceLogin": "Galmaaʼaa ykn seenaa",
+    "native.accountChat.deviceLogin": "Galmaaʼaa ykn herrega keessan seenaa",
     "native.accountChat.browserOpen": "Biraawzarii keessatti banaa",
     "native.accountChat.deviceMatch": "Koodii kana biraawzarii keessan keessatti galchaa. Achiis herrega keessan seenuuf asitti deebiʼaa.",
     "native.accountChat.deviceExpired": "Koodiin meeshaa kun kana booda hin hojjetu. Adeemsa herrega seenuu irra deebiʼaa jalqabaa.",
@@ -28,7 +28,7 @@
     "mobile_legacy_code": "Koodii imeeliidhaan ergame fayyadamuu kan dandaʼan herregoota jecha iccitii hin qabne qofa.",
     "mobile_code_help": "Yoo koodii argattan asitti galchaa. Koodii biraa gaafachuuf jalqaba “Imeelii jijjiiraa”, achiis “Koodii imeeliidhaan ergaa” filadhaa.",
     "ui_onboardingcopy_welcome_subtitle": "Garee AI keessan ijaaraa",
-    "mobile_device_login": "Galmaaʼaa ykn seenaa",
+    "mobile_device_login": "Galmaaʼaa ykn herrega keessan seenaa",
     "mobile_device_open": "Biraawzarii keessatti banaa",
     "mobile_device_match": "Koodii kana biraawzarii keessan keessatti galchaa. Achiis herrega keessan seenuuf asitti deebiʼaa.",
     "mobile_device_expired": "Koodiin meeshaa kun kana booda hin hojjetu. Adeemsa herrega seenuu irra deebiʼaa jalqabaa.",

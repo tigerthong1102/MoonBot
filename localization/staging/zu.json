@@ -12,7 +12,7 @@
     "personalInbox.signIn": "Ngena ngemvume",
     "native.accountChat.saving": "Londoloza izingxoxo ku-akhawunti yami (kuyadingeka)",
     "native.accountChat.codeLabel": "Ikhodi ye-imeyili",
-    "cloudBuy.signIn.codeLabel": "Faka ikhodi enamadijithi angu-8 ethunyelwe ku-{email}",
+    "cloudBuy.signIn.codeLabel": "Faka ikhodi enamadijithi angu-8 ethunyelwe ekhelini elithi {email}",
     "cloudBuy.signIn.invalidEmail": "Faka ikheli le-imeyili elifana nelithi name@example.com.",
     "onboarding.meet.sendCode": "Thumela ikhodi",
     "native.accountChat.terms": "Ngiyavuma ukuthi imilayezo yami nengxenye yakamuva yale ngxoxo kuthunyelwe kumhlinzeki wesevisi ye-AI nokuthi izindleko zokusebenzisa i-AI zikhokhwe ngebhalansi ye-akhawunti yami.",

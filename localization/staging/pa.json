@@ -10,7 +10,7 @@
     "native.accountChat.legacyCode": "ਈਮੇਲ ਰਾਹੀਂ ਕੋਡ ਭੇਜੋ (ਸਿਰਫ਼ ਬਿਨਾਂ ਪਾਸਵਰਡ ਵਾਲੇ ਖਾਤਿਆਂ ਲਈ)",
     "native.accountChat.accountSecurity": "ਖਾਤੇ ਦੀ ਸੁਰੱਖਿਆ",
     "personalInbox.signIn": "ਸਾਈਨ ਇਨ ਕਰੋ",
-    "native.accountChat.saving": "ਮੇਰੀਆਂ ਚੈਟਾਂ ਮੇਰੇ ਖਾਤੇ ਵਿੱਚ ਸੁਰੱਖਿਅਤ ਕਰੋ (ਲਾਜ਼ਮੀ)",
+    "native.accountChat.saving": "ਮੇਰੀਆਂ ਚੈਟਾਂ ਮੇਰੇ ਖਾਤੇ ਵਿੱਚ ਸੇਵ ਕਰੋ (ਲਾਜ਼ਮੀ)",
     "native.accountChat.codeLabel": "ਈਮੇਲ ਰਾਹੀਂ ਮਿਲਿਆ ਕੋਡ",
     "cloudBuy.signIn.codeLabel": "{email} ’ਤੇ ਭੇਜਿਆ 8 ਅੰਕਾਂ ਦਾ ਕੋਡ ਦਾਖਲ ਕਰੋ",
     "cloudBuy.signIn.invalidEmail": "name@example.com ਵਰਗਾ ਈਮੇਲ ਪਤਾ ਦਾਖਲ ਕਰੋ।",
@@ -35,7 +35,7 @@
     "mobile_device_pending": "ਬ੍ਰਾਊਜ਼ਰ ਵਿੱਚ ਮਨਜ਼ੂਰੀ ਦੀ ਉਡੀਕ ਹੈ।",
     "mobile_account_security": "ਖਾਤੇ ਦੀ ਸੁਰੱਖਿਆ",
     "mobile_sign_in": "ਸਾਈਨ ਇਨ ਕਰੋ",
-    "mobile_save_history": "ਮੇਰੀਆਂ ਚੈਟਾਂ ਮੇਰੇ ਖਾਤੇ ਵਿੱਚ ਸੁਰੱਖਿਅਤ ਕਰੋ (ਲਾਜ਼ਮੀ)",
+    "mobile_save_history": "ਮੇਰੀਆਂ ਚੈਟਾਂ ਮੇਰੇ ਖਾਤੇ ਵਿੱਚ ਸੇਵ ਕਰੋ (ਲਾਜ਼ਮੀ)",
     "mobile_otp": "ਈਮੇਲ ਰਾਹੀਂ ਮਿਲਿਆ ਕੋਡ"
   }
 }

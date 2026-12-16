@@ -21,7 +21,7 @@
     "native.accountChat.emailLabel": "Adresă de e-mail"
   },
   "mobile": {
-    "mobile_legacy_code": "Poți folosi un cod trimis prin e-mail doar dacă ai un cont fără parolă.",
+    "mobile_legacy_code": "Poți folosi un cod primit prin e-mail doar pentru conturi fără parolă.",
     "mobile_send_code": "Trimite codul prin e-mail",
     "mobile_invalid_email": "Introdu o adresă de e-mail validă.",
     "mobile_change_email": "Schimbă adresa de e-mail",

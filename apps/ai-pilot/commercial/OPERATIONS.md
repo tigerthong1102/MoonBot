@@ -12,6 +12,16 @@ Mỗi yêu cầu giữ trước khoản tối đa theo giá model, bao gồm c�
 
 Với lịch mới, chọn model trước khi xem báo giá. Mỗi lần chạy phải nằm trong trần đã duyệt. Nếu model bị gỡ hoặc mức tạm giữ vượt trần, hệ thống dừng lần chạy. Lịch đã lưu giữ nguyên lựa chọn của người dùng.
 
+## Theo dõi từng khách trên OpenRouter
+
+Ở dịch vụ Live, mỗi kỳ có hiệu lực của một thuê bao đã thanh toán có một khóa riêng. Tiến trình kiểm tra mỗi 5 giây, xử lý lần lượt và không chặn nhận thông báo thanh toán. Tin nhắn đầu có thể cấp trước và dùng chung kết quả với tiến trình này. Khóa mang tên ngẫu nhiên, hết hạn vào cuối kỳ và không tự đặt lại theo tháng. Kỳ gia hạn nhận khóa mới. Khách không nhận khóa của máy chủ.
+
+Trong Quản trị thuê bao, chọn **Xem tất cả tài khoản trong kỳ**. Dùng **Xem thêm** để xem tiếp hoặc tìm chính xác theo tài khoản, hóa đơn, giao dịch, đơn hàng, thuê bao hoặc tên khóa OpenRouter. Mỗi thẻ có tiền đã dùng, tạm giữ, trần OpenRouter và tên để đối chiếu. **Đối soát OpenRouter** đọc trực tiếp trần, mức dùng và trạng thái từ nhà cung cấp. Mức dùng có thể cập nhật chậm và khác sổ do làm tròn từng lượt. Không tự giảm khoản đã ghi sổ. Hạn mức cá nhân và các cửa sổ thời gian có thể dừng yêu cầu sớm hơn trần khóa.
+
+Khi trần sai, thiếu xác nhận tạo khóa hoặc có khoản chưa rõ, tạm dừng tài khoản liên quan và đối soát. Không xóa bản ghi để tạo lại khóa. Với khóa ở trạng thái đang tạo, chỉ dùng phục hồi khi có đúng một tên khớp trong workspace. Khóa chưa xác nhận sẽ được tắt. Kiểm tra cấp quyền mô hình, thời hạn, nguồn vốn và số liệu trước khi tiếp tục phục vụ.
+
+Môi trường thử không chạy nền để tạo khóa ngoài ý muốn. Có thể hạ riêng từng trần bằng cấu hình `"sandboxKeyLimits":{"plus":19000,"super":99000,"ultra":190000}`, tính bằng phần triệu USD. Cấu hình này chỉ áp dụng khi tạo khóa thử mới, không đổi danh mục hay giá thuê bao. Mỗi giá trị phải là số nguyên từ 1 đến 200000. Không dùng trường này trên Live.
+
 ## Chuẩn bị
 
 1. Trong [OpenRouter Workspaces](https://openrouter.ai/workspaces), chọn StartupBot AI V1 Staging. Kiểm tra Lifetime 1 USD, không tự nạp, ghi UUID workspace trong Settings. Trong Guardrails chọn StartupBot AI V1 staging drafts. Kiểm tra chính sách model và nhà cung cấp theo cấu hình thử. Danh sách cho phép rỗng áp dụng cho tất cả mục tương thích. Lấy UUID cuối đường dẫn. Không thay chính sách workspace mặc định.

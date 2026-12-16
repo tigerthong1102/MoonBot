@@ -98,7 +98,7 @@ export async function openLive(env, command) {
     const endpoints = [{ server, port }];
     if (phone) endpoints.push({ server: phone.server, port: native.port });
     stopListening = await listenLive(endpoints);
-    const stopWorkers = startWorkers(ai, payments, update);
+    const stopWorkers = startWorkers(ai, payments, update, ai.activate);
     let closing;
     const close = () => closing ??= (async () => {
       await Promise.all([stopListening(), stopWorkers(), checking]);

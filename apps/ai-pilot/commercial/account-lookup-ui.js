@@ -1,5 +1,6 @@
 const labels = new Map([
   ["owner", "Tài khoản"],
+  ["providerName", "Tên khóa OpenRouter"],
   ["invoice", "Hóa đơn"],
   ["payment", "Giao dịch"],
   ["subscription", "Thuê bao"],
@@ -29,7 +30,9 @@ export function accountLookup(root, { node, bind, api, date, usd, vnd }) {
   const box = node(root, "section", "");
   box.className = "account-lookup";
   node(box, "h3", "Tra cứu khách hàng và hóa đơn");
-  node(box, "p", "Tìm theo mã chính xác, kể cả đơn cũ hoặc chưa thanh toán.");
+  const current = node(box, "button", "Xem tất cả tài khoản trong kỳ");
+  current.type = "button";
+  node(box, "p", "Tra cứu theo mã chính xác hoặc tên khóa trên OpenRouter, kể cả các kỳ trước.");
   const form = node(box, "form", "");
   const field = node(node(form, "label", "Tìm theo"), "select", "");
   for (const [key, title] of labels) node(field, "option", title).value = key;
@@ -42,14 +45,15 @@ export function accountLookup(root, { node, bind, api, date, usd, vnd }) {
   const status = node(box, "p", "");
   status.setAttribute("role", "status");
   const results = node(box, "div", "");
-  const more = node(box, "button", "Xem các kỳ trước");
+  const more = node(box, "button", "Xem thêm");
   more.type = "button";
   more.hidden = true;
   let version = 0,
-    next;
+    next, all = false;
 
   function clear() {
     version++;
+    all = false;
     next = undefined;
     more.hidden = true;
     results.replaceChildren();
@@ -65,11 +69,17 @@ export function accountLookup(root, { node, bind, api, date, usd, vnd }) {
     },
     "submit",
   );
+  bind(current, () => {
+    clear();
+    input.value = "";
+    all = true;
+    return search();
+  });
   bind(more, () => search(next));
 
   async function search(cursor) {
     const value = input.value.trim();
-    if (!value) {
+    if (!all && !value) {
       status.textContent = "Nhập mã cần tra cứu.";
       return;
     }
@@ -77,7 +87,8 @@ export function accountLookup(root, { node, bind, api, date, usd, vnd }) {
     more.hidden = true;
     status.textContent = "Đang tra cứu…";
     try {
-      const page = await api("admin", { action: "lookup", field: field.value, value, cursor });
+      const selector = all ? { field: "current" } : { field: field.value, value };
+      const page = await api("admin", { action: "lookup", ...selector, cursor });
       if (ticket !== version) return;
       for (const row of page.rows) render(row);
       next = page.next;
@@ -156,11 +167,38 @@ export function accountLookup(root, { node, bind, api, date, usd, vnd }) {
           (state(row.provisioning) ?? "chưa có thông tin") +
           (row.hash ? " · Mã khóa " + row.hash : ""),
       );
+      if (row.providerName) {
+        node(card, "p", "OpenRouter · " + row.providerName + " · Trần " + usd(row.providerLimit));
+        node(card, "p", "Còn trong trần sau tạm giữ " + usd(Math.max(0, row.providerLimit - row.spent)) +
+          " · Chưa tính giới hạn cá nhân và theo thời gian.");
+        if (row.hash) {
+          const refresh = node(card, "button", "Đối soát OpenRouter");
+          refresh.type = "button";
+          const result = node(card, "p", "");
+          result.setAttribute("role", "status");
+          bind(refresh, async () => {
+            result.textContent = "Đang đối soát…";
+            try {
+              const info = await api("admin", { action: "providerUsage", name: row.providerName });
+              result.textContent = [
+                info.disabled ? "Đã tắt" : "Đang bật",
+                "OpenRouter ghi nhận " + usd(info.used),
+                "Trần " + usd(info.limit),
+                info.matches ? "Trần khớp" : "Trần không khớp, cần kiểm tra",
+                new Date(info.at).toLocaleString("vi-VN"),
+              ].join(" · ");
+            } catch {
+              result.textContent = "Chưa lấy được số liệu OpenRouter. Hãy thử lại.";
+            }
+          });
+        }
+      }
     } else node(card, "p", "Chưa cấp kỳ sử dụng · Giá đơn hàng " + money(row.amount));
     node(card, "p", row.attributed ? "Đã ghi nhận giới thiệu" : "Chưa ghi nhận giới thiệu");
     const details = node(card, "details", "");
     node(details, "summary", "Mã đối soát");
     for (const [key, title] of labels) {
+      if (key === "providerName") continue;
       const id = row[key === "order" ? "orderId" : key];
       if (id) node(details, "p", title + " · " + id);
     }

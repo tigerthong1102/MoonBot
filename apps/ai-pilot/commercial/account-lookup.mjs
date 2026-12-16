@@ -2,6 +2,7 @@ import { Fault } from "../ledger.mjs";
 
 const fields = new Map([
   ["owner", "c.owner"],
+  ["providerName", "k.name"],
   ["payment", "g.payment"],
   ["invoice", "p.invoice"],
   ["order", "c.orderId"],
@@ -17,9 +18,10 @@ const valid = (value) =>
 // Even an administrator must never receive raw ledger rows, checkout URLs, sessions, keys or prompts.
 export function lookupAccounts(s, { field, value, cursor }) {
   const column = fields.get(field);
+  const current = field === "current" && value === undefined;
+  const now = Date.now();
   if (
-    !column ||
-    !valid(value) ||
+    (!current && (!column || !valid(value))) ||
     (cursor !== undefined && (!Number.isSafeInteger(cursor?.at) || !valid(cursor?.order)))
   )
     throw new Fault(400, "invalid_lookup");
@@ -28,7 +30,7 @@ export function lookupAccounts(s, { field, value, cursor }) {
     `SELECT c.owner,c.orderId,c.subscription,c.retired,c.state,c.revision,c.renew,c.scheduledAction,
       o.currency,o.amount,o.created,COALESCE(p.plan,o.sku) plan,
       g.start,g.end,g.payment,g.credits,g.spent,p.tax,p.fee,p.invoice,p.frozen,
-      k.state provisioning,k.hash,r.resolution,r.subtotal,r.tax retainedTax,
+      k.state provisioning,k.hash,k.name providerName,k.cap providerLimit,r.resolution,r.subtotal,r.tax retainedTax,
       EXISTS(SELECT 1 FROM opc_referrals WHERE buyer=c.owner) attributed,
       EXISTS(SELECT 1 FROM ai_controls WHERE scope='owner:'||c.owner AND paused=1) paused,
       COALESCE((SELECT sum(a.held) FROM allocations a JOIN requests q
@@ -39,17 +41,16 @@ export function lookupAccounts(s, { field, value, cursor }) {
      LEFT JOIN ai_periods p ON p.grantId=g.id
      LEFT JOIN ai_keys k ON k.grantId=g.id
      LEFT JOIN ai_retained r ON r.payment=g.payment
-     WHERE ${column}=?
+     WHERE ${current ? "c.retired=0 AND g.start<=? AND g.end>?" : column + "=?"}
        ${cursor ? "AND (COALESCE(g.start,o.created),c.orderId)<(?,?)" : ""}
      ORDER BY COALESCE(g.start,o.created) DESC,c.orderId DESC LIMIT ?`,
-    value,
+    ...(current ? [now, now] : [value]),
     ...(cursor ? [cursor.at, cursor.order] : []),
     pageSize + 1,
   );
   const more = rows.length > pageSize;
   if (more) rows.pop();
   const last = rows.at(-1);
-  const now = Date.now();
   const revisions = new Map();
   for (const row of rows) {
     if (!revisions.has(row.revision)) revisions.set(row.revision, s.catalog.read(row.revision).plans);

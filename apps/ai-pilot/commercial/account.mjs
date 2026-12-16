@@ -464,6 +464,11 @@ function createAccount(
           return json(s.referrals.queue(body));
         }
         if (body.action === "lookup") return json(lookupAccounts(s, body));
+        if (body.action === "providerUsage") {
+          const result = await ai.providerUsage(body.name);
+          await authorize();
+          return json(result);
+        }
         if (body.action === "funding") {
           const result = await ai.funding();
           await authorize();

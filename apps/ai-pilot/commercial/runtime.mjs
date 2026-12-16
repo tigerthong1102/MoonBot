@@ -132,10 +132,15 @@ export function serveCommercial(env, mobile) {
   }
 }
 
-export function startWorkers(ai, payments, update) {
+export function startWorkers(ai, payments, update, activate) {
   update();
   const refreshRoutes = setInterval(update, 60000);
-  let pending, settlement, routine;
+  let pending, settlement, routine, activation;
+  const keys = activate && setInterval(() => {
+    activation ??= activate()
+      .catch(() => console.error("period_key_pending_review"))
+      .finally(() => { activation = undefined; });
+  }, 5000);
   const schedule = setInterval(() => {
     try {
       ai.work.prune?.();
@@ -167,6 +172,7 @@ export function startWorkers(ai, payments, update) {
     clearInterval(timer);
     clearInterval(schedule);
     clearInterval(refreshRoutes);
-    return Promise.all([pending, settlement, routine]);
+    clearInterval(keys);
+    return Promise.all([pending, settlement, routine, activation]);
   };
 }

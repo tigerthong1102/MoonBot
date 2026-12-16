@@ -3,19 +3,19 @@
     <string name="ken_business_title">Вид деятельности</string>
     <string name="ken_business_custom">Опишите вид деятельности</string>
     <string-array name="ken_business_choices">
-        <item>Пока не определено</item>
+        <item>Пока не знаю</item>
         <item>Другое — ввести вручную</item>
-        <item>Подписка на ПО</item>
-        <item>Агентство или фриланс</item>
+        <item>ПО по подписке</item>
+        <item>Агентство или фрилансер</item>
         <item>Интернет-магазин</item>
         <item>Маркетинг и реклама</item>
         <item>Недвижимость</item>
         <item>Медиа, кино и контент</item>
-        <item>Розничная торговля</item>
+        <item>Розничный магазин</item>
         <item>Оптовая торговля и дистрибуция</item>
         <item>Производство</item>
-        <item>Строительство и интерьер</item>
-        <item>Общественное питание</item>
+        <item>Строительство и дизайн интерьеров</item>
+        <item>Общепит и гостиничный бизнес</item>
         <item>Путешествия и проживание</item>
         <item>Образование и обучение</item>
         <item>Здоровье и уход</item>
@@ -33,7 +33,7 @@
     <string name="ken_remember">Сохранить задачу в аккаунте в зашифрованном виде на срок до 24 часов</string>
     <string name="ken_saved">Сохранённые задачи Ken</string>
     <string name="ken_empty">Нет сохранённых задач</string>
-    <string name="ken_expires">Срок хранения до</string>
+    <string name="ken_expires">Хранится до</string>
     <string name="ken_forget">Удалить сохранённую копию и отменить все оставшиеся шаги?</string>
-    <string name="ken_unavailable">Не удалось открыть задачу. Обновите и повторите попытку.</string>
+    <string name="ken_unavailable">Не удалось открыть сохранённую задачу. Обновите список и повторите попытку.</string>
 </resources>

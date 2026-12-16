@@ -45,7 +45,7 @@ export function Select({ className, variant = "field", size = "md", native = fal
   const touch = useMediaQuery(TOUCH_SCREEN);
   const ghost = variant === "ghost";
   const look: Look = {
-    box: cn(VARIANTS[variant], ghost ? GHOST.select : SIZES[size].select, search && "max-sm:min-h-11 rtl:pl-[18px] rtl:pr-2.5"),
+    box: cn(VARIANTS[variant], ghost ? GHOST.select : SIZES[size].select, search && "max-sm:min-h-11 pl-2 rtl:pl-[18px] rtl:pr-2"),
     width: settings ? "w-auto min-w-full max-w-[min(240px,var(--settings-select-width,240px))]" : "w-full",
     wrapper: cn("relative inline-flex min-w-0", settings ? "min-w-[160px] max-w-[240px] [width:var(--settings-select-width,auto)]" : className),
     chevron: cn("pointer-events-none absolute top-1/2 -translate-y-1/2 text-ink-secondary peer-disabled:opacity-50", ghost ? GHOST.chevron : SIZES[size].chevron, search && "rtl:left-1 rtl:right-auto"),

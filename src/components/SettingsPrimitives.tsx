@@ -138,7 +138,7 @@ export function SettingRow({
             {quiet && <div data-settings-reason="" className="mt-1 text-[12px] leading-4 text-ink-secondary">{inert}</div>}
           </div>
           {children != null && children !== false && (
-            <div data-settings-control="" className={cn("ml-auto flex shrink-0 items-center gap-2 self-center", CONTROL_FIT, quiet && "pointer-events-none opacity-40")} {...(quiet ? { inert: true } : {})}>{children}</div>
+            <div data-settings-control="" className={cn("ms-auto flex shrink-0 items-center gap-2 self-center", CONTROL_FIT, quiet && "pointer-events-none opacity-40")} {...(quiet ? { inert: true } : {})}>{children}</div>
           )}
         </div>
       </div>

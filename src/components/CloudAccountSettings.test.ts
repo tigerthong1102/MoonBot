@@ -40,7 +40,7 @@ afterEach(() => { vi.unstubAllGlobals(); setLocale("en"); });
 async function ready(state: CloudAccountState = { status: "signed-out" }) { vi.mocked(bridge.state).mockResolvedValueOnce(state); render(); const cleanup = f.effects[0](); await flush(); return cleanup; }
 it("loads optional account state without enrollment/network and delegates sign-in without arguments", async () => {
   await ready(); expect(bridge.begin).not.toHaveBeenCalled(); expect(fetch).not.toHaveBeenCalled();
-  expect(render().html).toContain("Your bots, always on, from any device.");
+  expect(render().html).toContain("Sign in to access your StartupBot account and bots.");
   click("Sign in"); await flush(); expect(bridge.begin).toHaveBeenCalledExactlyOnceWith();
 });
 it("a free account starts in the Add a Cloud dialog, but only a verified native update displays Pro; unavailable/revoked states remove it", async () => {
@@ -60,7 +60,7 @@ it("names the verified tier; no tier is today's Pro, and a tier newer than the a
   }
   push({ ...free, entitlement: { plan: "pro", tier: "max", status: "inactive", expiresAt: null, version: 4 } });
   expect(render().html).toContain("Max · not active right now"); expect(render().html).not.toContain(">Max<");
-  expect(render().html).not.toContain("No plan yet"); expect(render().html).not.toContain("Add a Cloud");
+  expect(render().html).not.toContain("No personal plan shown"); expect(render().html).not.toContain("Add a Cloud");
   expect(cloudPlanLabel()).toBe("Pro"); expect(cloudPlanLabel("toString")).toBe("Cloud");
 });
 const confirmDialog = () => render().nodes.find(node => node.type === SignOutConfirm) as ReactElement<{ onConfirm: () => Promise<unknown>; onClose: () => void }> | undefined;
@@ -83,7 +83,7 @@ it("a late initial snapshot cannot replace a newer revoked state", async () => {
 
 const all = (html: string, texts: string[]) => texts.forEach(text => expect(html).toContain(text));
 const none = (html: string, texts: string[]) => texts.forEach(text => expect(html).not.toContain(text));
-const BUY = ["Start free trial", "Add a Cloud", "Get Pro", "No plan yet"];
+const BUY = ["Start free trial", "Add a Cloud", "Get Pro", "No personal plan shown"];
 const ALARM = ["cannot currently be verified", "unavailable until", "expired or was revoked"];
 const button = (label: string) => render().nodes.find(node => node.type === "button" && node.props.children === label);
 
@@ -97,7 +97,7 @@ it("a failed re-check keeps the plan, Cloud and Connect, and only says it is che
 it("OMB Cloud out of reach: the plan last verified stays named, calmly, with no offer to buy", async () => {
   await ready({ status: "unavailable", message: "unreachable", account: { id: "fixture", email: "person@example.test" }, lastPlan: { tier: "personal", active: true } });
   let html = render().html;
-  all(html, ["Personal · checking with StartupBot Cloud…", "be reached right now, so this app", "Nothing has changed with your plan", "Manage subscription"]);
+  all(html, ["Personal · checking with StartupBot Cloud…", "can&#x27;t verify your plan with StartupBot Cloud right now.", "It will keep trying.", "Manage subscription"]);
   none(html, [...BUY, ...ALARM]);
   push({ status: "unavailable", message: "unreachable", account: { id: "fixture", email: "person@example.test" } });
   html = render().html; expect(html).toContain("Open your Plan page"); none(html, [...BUY, ...ALARM]);
@@ -107,18 +107,18 @@ it("a saved sign-in that couldn't be cleared names the Sign out button on the ca
     f.values = []; f.platform = platform;
     await ready({ status: "unavailable", message: "signout-storage-failed" });
     const { html } = render();
-    all(html, ["could not be read or cleared", "Choose Sign out, then sign in again."]);
+    all(html, ["couldn&#x27;t remove the saved Cloud sign-in from this computer.", "Check your Plan page and remove this computer if it&#x27;s still listed."]);
     none(html, ["keychain"]);
     expect(button("Sign out")).toBeTruthy();
   }
 });
 const statusText = () => [...render().html.matchAll(/role="status"[^>]*>([^<]*)</g)].map(match => match[1]!.replaceAll("&#x27;", "'")).join(" ");
 it("a saved sign-in that may only be locked says the app tries again, with this computer's one step, never Sign out", async () => {
-  for (const [platform, step] of [["darwin", "Unlock your keychain"], ["linux", "Unlock your system keyring"], ["win32", "nothing you need to do"]] as const) {
+  for (const [platform, step] of [["darwin", "Unlock your keychain"], ["linux", "Unlock your system keyring"], ["win32", "The app will try again automatically"]] as const) {
     f.values = []; f.platform = platform;
     await ready({ status: "unavailable", message: "restore-failed" });
     const message = statusText();
-    expect(message, platform).toContain("tries again by itself");
+    expect(message, platform).toContain(platform === "win32" ? "try again automatically" : "tries again by itself");
     expect(message, platform).toContain(step);
     expect(message, platform).not.toMatch(/sign out|sign in again/i);
     if (platform === "win32") expect(message).not.toMatch(/keychain|keyring|unlock/i);
@@ -149,9 +149,9 @@ it("a payment problem or a stopped Cloud is never 'Free account' with a plan to 
 it("a payment being linked says so, with its date, and asks nobody to pay again", async () => {
   await ready({ ...free, purchase: { state: "confirming", tier: "personal", paidAt: Date.UTC(2026, 9, 2, 12) } });
   const html = render().html;
-  all(html, ["Personal · payment received", "Received Oct 2, 2026", "no need to pay again", "Open your Plan page"]); none(html, BUY);
+  all(html, ["Personal · payment received", "Payment received on Oct 2, 2026", "Don&#x27;t pay again.", "Open your Plan page"]); none(html, BUY);
   push({ ...free, purchase: { state: "held" } });
-  all(render().html, ["StartupBot Cloud · payment received", "linking your payment"]); none(render().html, BUY);
+  all(render().html, ["StartupBot Cloud · payment received", "hasn&#x27;t been linked to this account yet."]); none(render().html, BUY);
 });
 it("where this app can keep another account beside this one, the other email is added, with nothing signed out", async () => {
   vi.stubGlobal("window", { ogb: { cloudAccount: bridge, accounts: { addCancel: vi.fn(), list: vi.fn(), onChanged: vi.fn() } } });
@@ -164,7 +164,7 @@ it("where this app can keep another account beside this one, the other email is 
 });
 it("a free account may add a Cloud, and is told what to do if it bought with another email", async () => {
   await ready(free);
-  all(render({ onAddCloud: vi.fn() }).html, ["No plan yet", ">Add a Cloud<", "Bought a plan with a different email?"]);
+  all(render({ onAddCloud: vi.fn() }).html, ["No personal plan shown", ">Add a Cloud<", "Bought a plan with a different email?"]);
   none(render({ onAddCloud: vi.fn() }).html, ["Choose a Cloud plan", "Free account", "a checkout return alone"]);
   button("Sign out and use that email")!.props.onClick!();
   expect(render().html).toContain("Sign out of StartupBot?"); expect(bridge.signOut).not.toHaveBeenCalled();
@@ -196,7 +196,7 @@ it("a saved sign-in that can't be read right now says the app tries again by its
   await ready({ status: "unavailable", message: "restore-failed" });
   const html = render().html;
   expect(html).toContain("This computer couldn&#x27;t open its saved Cloud sign-in. Unlock your keychain, and the app tries again by itself.");
-  none(html, ["could not be read or cleared", "sign out again", "Sign out of StartupBot Cloud, then"]);
+  none(html, ["couldn&#x27;t remove the saved Cloud sign-in from this computer.", "sign out again", "Sign out of StartupBot Cloud, then"]);
 });
 it("a saved sign-in this computer still can't read: what may open it first, then a secondary button that clears it and starts the sign-in", async () => {
   for (const [platform, onSignIn, step] of [["win32", undefined, "Restarting the app may fix it."], ["darwin", vi.fn(), "Unlock your keychain or restart the app"],
@@ -209,7 +209,7 @@ it("a saved sign-in this computer still can't read: what may open it first, then
     expect(html, platform).toContain("If it doesn&#x27;t, clear it to sign in again.");
     if (platform === "win32") expect(html).not.toMatch(/keychain|keyring|unlock/i);
     none(html, ["tries again by itself", "nothing you need to do"]);
-    const clears = render({ onSignIn }).nodes.filter(node => node.type === "button" && node.props.children === "Clear and sign in again");
+    const clears = render({ onSignIn }).nodes.filter(node => node.type === "button" && node.props.children === "Clear saved sign-in and sign in again");
     expect(clears.length, platform).toBeGreaterThan(0);
     for (const clear of clears) expect(String((clear.props as { className?: string }).className), "never the primary button").not.toContain("ui-button-primary");
     clears[0]!.props.onClick!(); await flush();
@@ -224,11 +224,13 @@ it("a saved sign-in that couldn't be removed, and one kept for this run only, ea
   push({ ...free, unsaved: true });
   expect(render().html).toContain("Signed in for now. This computer couldn&#x27;t save the sign-in");
 });
-it("a sign-out that could not clear the saved sign-in still asks for it", async () => {
-  await ready({ status: "unavailable", message: "signout-storage-failed" });
+it("a failed sign-out still names the remedy when main also offers a reset", async () => {
+  bridge.resetSaved = vi.fn().mockResolvedValue({ status: "signed-out" });
+  await ready({ status: "unavailable", message: "signout-storage-failed", reset: true });
+  expect(button("Clear saved sign-in and sign in again")).toBeTruthy();
   const html = render().html;
-  expect(html).toContain("could not be read or cleared");
-  none(html, ["tries again by itself"]);
+  expect(html).toContain("couldn&#x27;t remove the saved Cloud sign-in from this computer.");
+  none(html, ["tries again by itself", "Unlock your keychain", "Restarting the app may fix it"]);
 });
 it("setting up shows the Cloud page's steps, a slow setup and a failed setup's next try", async () => {
   const paid = { ...free, entitlement: { plan: "pro" as const, status: "active" as const, expiresAt: 1_900_000_000_000, version: 2 } };
@@ -511,12 +513,12 @@ it("a free trial says what happens and when, in the notice's words, with its nex
   await ready({ ...pro, entitlement: { plan: "pro", tier: "pro", status: "active", expiresAt: ENDS + 3 * DAY, version: 3 }, machine,
     trial: onTrial("ending", { deleteAt: ENDS + 3 * DAY, keep: "portal" }), credit });
   const html = render().html;
-  all(html, [">Pro free trial<", "Your free trial ends on Oct 15", "Renewal is off, so the Cloud stops then and its files are deleted on Oct 18.",
-    "Trial Claude credit: $3.20 of $5 left.", 'data-cloud-trial="ending"', 'data-cloud-credit="active"']);
+  all(html, [">Pro free trial<", "Your free trial ends on Oct 15", "Renewal is off. The Cloud stops when the trial ends. Its files will be deleted on Oct 18.",
+    "Claude trial credit remaining · $3.20 of $5.", 'data-cloud-trial="ending"', 'data-cloud-credit="active"']);
   none(html, ["Pro active", "Manage subscription", ...BUY]);
   click("Subscribe to keep it"); await flush(); expect(bridge.openDashboard).toHaveBeenCalledExactlyOnceWith();
   push({ ...pro, entitlement: { plan: "pro", tier: "pro", status: "active", expiresAt: ENDS + 3 * DAY, version: 4 }, machine, trial: onTrial("active", { chargeAt: ENDS }) });
-  expect(render().html).toContain("To cancel, choose Manage subscription before then."); expect(button("Manage subscription")).toBeTruthy();
+  expect(render().html).toContain("To avoid the first charge, choose Manage subscription and cancel before the trial ends."); expect(button("Manage subscription")).toBeTruthy();
   push({ ...pro, entitlement: { plan: "pro", tier: "pro", status: "active", expiresAt: ENDS + 3 * DAY, version: 5 }, machine, trial: onTrial("processing") });
   expect(render().html).toContain("Your first payment is processing"); expect(button("Manage subscription")).toBeTruthy();
 });
@@ -525,7 +527,7 @@ it("an ended trial is one message: what happens to the files, and Subscribe to k
     trial: onTrial("ended", { deleteAt: ENDS + 3 * DAY, keep: "checkout" }), credit: { grantedUsd: 5, remainingUsd: 0, state: "used_up" } });
   const html = render().html;
   all(html, ["Your free trial has ended", "The Cloud is stopped. Its files are kept until Oct 18, then deleted.", 'data-cloud-home="stopped"', ">The Cloud is stopped.</p>",
-    "Your $5 trial Claude credit is used up. To keep your bots working, sign in with your own Claude or ChatGPT account in the Cloud, or add an API key there."]);
+    "You&#x27;ve used all $5 of your Claude trial credit. To continue, sign in to Claude or ChatGPT in the Cloud or add an API key there. Separate charges may apply."]);
   none(html, ["Subscribe again on your Plan page", "Your plan is not active right now", ...BUY]);
   expect(button("Subscribe to keep it")).toBeTruthy();
 });
@@ -537,14 +539,14 @@ it("signed out or with no plan, the Add a Cloud button names the trial only when
   render({ onAddCloud }); f.effects.at(-1)!(); await flush();
   expect(offer).toHaveBeenCalledExactlyOnceWith();
   let html = render({ onAddCloud }).html;
-  all(html, [">Start free trial<", "14-day money-back on every plan.", "Already have a plan? Sign in"]);
+  all(html, [">Start free trial<", "A 14-day refund window applies to eligible purchases.", "Already have a plan? Sign in"]);
   expect(html.indexOf("Start free trial")).toBeLessThan(html.indexOf("Already have a plan? Sign in"));
   render({ onAddCloud }).nodes.find(node => node.type === "button" && node.props.children === "Start free trial")!.props.onClick!();
   expect(onAddCloud).toHaveBeenCalledOnce();
   offer.mockResolvedValue({ plans: [{ tier: "pro", amount: 4900 }], recommended: "pro" });
   push(free); render({ onAddCloud }); f.effects.at(-1)!(); await flush();
   html = render({ onAddCloud }).html;
-  expect(html).toContain(">Add a Cloud<"); none(html, ["free trial", "money-back"]);
+  expect(html).toContain(">Add a Cloud<"); none(html, ["free trial", "refund window"]);
   offer.mockClear(); push(pro); render({ onAddCloud }); f.effects.at(-1)!(); await flush();
   expect(offer).not.toHaveBeenCalled(); none(render({ onAddCloud }).html, BUY);
 });
@@ -554,7 +556,7 @@ it("on My Cloud, Settings shows the trial and its credit, and its button names t
   const view = () => { f.index = 0; f.effects = []; let tree: ReactNode; function Capture() { tree = CloudPlanOnCloud({ bridge: plan }); return tree; }
     return { html: renderToStaticMarkup(createElement(Capture)), nodes: nodes(tree) }; };
   view(); f.effects[0](); await flush();
-  all(view().html, [">Pro free trial<", "Your free trial ends on Oct 15", "Then Pro is $49/month plus tax, charged on Oct 15.", "Trial Claude credit: $3.20 of $5 left."]);
+  all(view().html, [">Pro free trial<", "Your free trial ends on Oct 15", "$49/month plus tax for Pro starting on Oct 15.", "Claude trial credit remaining · $3.20 of $5."]);
   view().nodes.find(node => node.type === "button" && node.props.children === "Manage subscription")!.props.onClick!();
   await flush(); expect(plan.manage).toHaveBeenCalledExactlyOnceWith();
   plan.state.mockResolvedValueOnce({ status: "paid", tier: "pro" }); f.values = []; view(); f.effects[0](); await flush();

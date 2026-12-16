@@ -45,9 +45,9 @@ function KeepHereSwitch({ bridge, read, write }: { bridge: CloudSendPageBridge; 
     </SettingsRows>
     {confirm && (
       <SettingsDialog title={t("cloudAccount.keepHere.confirmTitle")} onClose={() => setConfirm(false)}>
-        <p className="text-[13px] leading-[18px] text-ink-secondary">{t("cloudAccount.keepHere.confirm")}</p>
-        <div className="flex items-center justify-end gap-2">
-          <button type="button" data-autofocus="" className="ui-button" onClick={() => setConfirm(false)}>{t("common.cancel")}</button>
+        <p data-autofocus="" tabIndex={-1} className="text-[13px] leading-[18px] text-ink-secondary outline-none">{t("cloudAccount.keepHere.confirm")}</p>
+        <div data-cloud-replace="" className="flex flex-wrap items-center justify-end gap-2 [overflow-wrap:anywhere]">
+          <button type="button" className="ui-button" onClick={() => setConfirm(false)}>{t("common.cancel")}</button>
           <button type="button" className="ui-button ui-button-primary" onClick={() => set(true)}>{t("cloudAccount.keepHere.bringBack")}</button>
         </div>
       </SettingsDialog>

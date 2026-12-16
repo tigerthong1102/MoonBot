@@ -2,7 +2,7 @@
 import { Copy, ExternalLink } from "lucide-react";
 import type { CloudOffer } from "../../../electron/cloud-home.mjs";
 import { cloudPlanLabel, dueToday, offerPlanLabel, usd } from "@/lib/cloud-plan";
-import { t } from "@/lib/i18n";
+import { intlLocale, t } from "@/lib/i18n";
 import { Checklist, Heading, LINK, PRIMARY, QUIET, SCREEN } from "./parts";
 
 export function PayScreen({ plan, offer, browser, late, link, email, busy, copied, failed, onReopen, onCopy, onChangePlan }: {
@@ -11,14 +11,17 @@ export function PayScreen({ plan, offer, browser, late, link, email, busy, copie
 }) {
   const sold = offer?.plans.find(entry => entry.tier === plan) ?? null;
   const name = sold ? offerPlanLabel(sold) : cloudPlanLabel(plan);
-  const detail = sold?.trialDays === 1 ? t("cloudBuy.pay.planTrial.one", { plan: name, due: dueToday(0) })
-    : sold?.trialDays ? t("cloudBuy.pay.planTrial.many", { plan: name, days: sold.trialDays, due: dueToday(0) })
+  const summary = sold?.trialDays === 1 ? t("cloudBuy.pay.planTrial.one", { plan: name, due: dueToday(0) })
+    : sold?.trialDays ? t("cloudBuy.pay.planTrial.many", { plan: name, days: new Intl.NumberFormat(intlLocale()).format(sold.trialDays), due: dueToday(0) })
     : sold ? t("cloudBuy.pay.planPaid", { plan: name, price: usd(sold.amount / 100) }) : name;
-  return <div data-cloud-add={late ? "waiting-late" : browser === "signin" ? "waiting-signin" : "waiting"} className={SCREEN}>
+  const detail = sold?.trialDays
+    ? <>{summary}<span className="mt-1 block font-medium text-ink">{t("cloudBuy.pay.planPaid", { plan: name, price: usd(sold.amount / 100) })}</span></>
+    : summary;
+  return <div data-cloud-add={late ? "waiting-late" : browser === "signin" ? "waiting-signin" : "waiting"} className={`${SCREEN} [overflow-wrap:anywhere] max-sm:[&_button]:min-h-11`}>
     <Heading title={late ? t("cloudBuy.pay.lateTitle") : t("cloudAdd.browserTitle")}
       sub={late ? t("cloudBuy.pay.lateSub") : t(browser === "signin" ? "cloudBuy.pay.subSignIn" : "cloudBuy.pay.sub")} />
     <Checklist items={[
-      { key: "signed-in", state: "done", title: t("cloudBuy.pay.signedIn"), detail: email },
+      { key: "signed-in", state: "done", title: t("cloudBuy.pay.signedIn"), detail: email && <bdi dir="ltr">{email}</bdi> },
       { key: "payment", state: "now", title: t("cloudBuy.pay.waiting"), detail },
       { key: "setup", state: "next", title: t("cloudBuy.pay.setup"), detail: t("cloudBuy.pay.setupHint") },
     ]} />

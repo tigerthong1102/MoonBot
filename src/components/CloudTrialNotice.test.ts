@@ -37,8 +37,8 @@ describe("the trial's notice card", () => {
   };
   it("says one message, its next step, and the way down in its last days; it never takes focus", () => {
     const { html, tree, onAction, onClose } = card(cloudTrialView(trial("active", { switchTo: { tier: "starter", amount: 1500 } }), { grantedUsd: 5, remainingUsd: 3.2, state: "active" }));
-    for (const text of ["Your free trial ends on Oct 15", "Then Pro is $49/month plus tax, charged on Oct 15.", "Includes $5 of Claude credit: $3.20 left.",
-      "Prefer Starter at $15? Tell us from your Plan page before Oct 15, and we&#x27;ll switch your plan.", "Manage subscription", "Not now"]) expect(html).toContain(text);
+    for (const text of ["Your free trial ends on Oct 15", "$49/month plus tax for Pro starting on Oct 15.", "Includes $5 of Claude credit: $3.20 left.",
+      "Prefer Starter at $15/month plus tax? Request the change on your Plan page before Oct 15.", "Manage subscription", "Not now"]) expect(html).toContain(text);
     expect(html).toContain('role="status"'); expect(html).not.toContain("autofocus"); expect(html).not.toContain('aria-modal="true"');
     expect(html).toContain('data-notice="cloud-trial-active"');
     tree.find(node => node.type === "button" && renderToStaticMarkup(node).includes("Manage subscription"))!.props.onClick();

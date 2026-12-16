@@ -207,7 +207,7 @@ describe("the card after the update", () => {
     const html = await launch();
     const words = [INTRO, "Free for 7 days", "StartupBot Cloud runs your bots for you in the cloud, always on.", "Routines run on time, day and night",
       "Reach your bots from your phone, even with this computer off", "$5 of Claude credit to start", "Then from $15/month + tax. Cancel any time.",
-      "14-day money-back on every plan.", "Start free trial", "Show me how", "Sign in to your Cloud plan", "Not now"];
+      "A 14-day refund window applies to eligible purchases.", "Start free trial", "Show me how", "Sign in to your Cloud plan", "Not now"];
     for (const text of words) expect(html).toContain(text);
     for (let i = 1; i < words.length; i++) expect(html.indexOf(words[i - 1]!), words[i]).toBeLessThan(html.indexOf(words[i]!));
     for (const gone of ["launch price", "first 100", "$89", "New features first", "Get Pro", STAR]) expect(html).not.toContain(gone);
@@ -341,7 +341,7 @@ describe("the free trial's notice, here and on My Cloud", () => {
     offer = { ...PLAIN_OFFER };
     const html = await launch();
     expect(html).toContain("Your free trial ends on"); expect(html).toContain("Includes $5 of Claude credit: $3.20 left.");
-    expect(html).toContain("Prefer Starter at $15?");
+    expect(html).toContain("Prefer Starter at $15/month plus tax?");
     expect(bridges.cloud.offer, "the trial's notice needs nothing from the offer").not.toHaveBeenCalled();
     expect(bridges.plan.noticeSeen).toHaveBeenCalledOnce();
     snapshot = { ...snapshot, notice: undefined };
@@ -506,7 +506,7 @@ describe("What's new after the update", () => {
     const html = await launch();
     expect(on(html)).toBe("server");
     expect(slidesOf(html)).toEqual(["server", "pro"]);
-    for (const text of [SERVER, "Add your own server", PRO, "Pro · $49/month + tax · 14-day money-back", "Get Pro", "Next", "Not now"])
+    for (const text of [SERVER, "Add your own server", PRO, "Pro · $49/month + tax · 14-day refund request window for eligible purchases", "Get Pro", "Next", "Not now"])
       expect(html).toContain(text);
     for (const part of ['role="dialog"', 'aria-modal="true"', 'aria-labelledby="whats-new-server-title"']) expect(html).toContain(part);
     for (const other of [STAR, INTRO]) expect(html).not.toContain(other);

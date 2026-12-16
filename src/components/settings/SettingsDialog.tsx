@@ -8,10 +8,10 @@ const FOCUSABLE = 'button:not([disabled]), a[href], input:not([disabled]), selec
 /** A dialog's title and its close button on one line: the 32 px button centred on the 16/22 title. */
 export function DialogTitle({ title, onClose }: { title: string; onClose: () => void }) {
   return (
-    <div className="-my-[5px] -mr-2 flex items-center justify-between gap-2" data-dialog-title="">
+    <div className="-my-[5px] -me-2 flex items-center justify-between gap-2" data-dialog-title="">
       <div className="min-w-0 text-[16px] font-semibold leading-[22px] text-ink">{title}</div>
       <button type="button" onClick={onClose} aria-label={t("common.close")}
-        className="ui-icon-button size-8 shrink-0 cursor-pointer rounded-full text-ink-secondary hover:bg-menu-hover hover:text-ink">
+        className="ui-icon-button size-8 max-sm:size-11 shrink-0 cursor-pointer rounded-full text-ink-secondary hover:bg-menu-hover hover:text-ink">
         <X size={16} aria-hidden="true" />
       </button>
     </div>
@@ -26,7 +26,8 @@ export function SettingsDialog({ title, onClose, children, footer, label }: { ti
   close.current = onClose;
   useEffect(() => {
     const before = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    root.current?.querySelector<HTMLElement>("input, textarea, select, button[data-autofocus]")?.focus();
+    const target = root.current?.querySelector<HTMLElement>("input, textarea, select, [data-autofocus]");
+    target?.focus({ preventScroll: target.hasAttribute("data-autofocus") && target.tabIndex < 0 });
     const onKey = (event: KeyboardEvent) => {
       const box = root.current;
       if (!box || event.defaultPrevented || event.isComposing || (event.key !== "Escape" && event.key !== "Tab")) return;

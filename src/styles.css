@@ -1973,6 +1973,38 @@ body {
   line-height: 20px;
   font-weight: 500;
 }
+/* Account recovery and renewal labels can span lines. Keep the desktop minimum
+   and allow these actions to move below their text before a label clips. */
+[data-settings-block="mausbot-account"] [data-settings-control],
+[data-settings-control]:has([data-cloud-reset], [data-cloud-cancel]) {
+  max-width: 100%;
+  flex-wrap: wrap;
+  margin-block: 0;
+}
+[data-settings-look] :is([data-settings-block="mausbot-account"] .ui-button, [data-cloud-reset], [data-cloud-cancel].ui-button, [data-cloud-cancel] .ui-button, [data-cloud-replace] .ui-button) {
+  max-width: 100%;
+  height: auto;
+  padding-block: 3px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@container rows (max-width: 480px) {
+  [data-settings-block="mausbot-account"] [data-settings-slot]:has(> [data-empty-account-icon]) {
+    display: none;
+  }
+  [data-settings-block="mausbot-account"] [data-setting-row] {
+    overflow-wrap: anywhere;
+  }
+}
+[data-cloud-add-dialog]:lang(ko), [data-cloud-cancel-sheet]:lang(ko), [data-settings-dialog]:lang(ko) {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+@media (width < 40rem) {
+  [data-settings-look] :is([data-settings-block="mausbot-account"] button, [data-cloud-reset], [data-cloud-cancel].ui-button, [data-cloud-cancel] .ui-button, [data-cloud-replace] .ui-button) {
+    min-height: 44px;
+  }
+}
 [data-settings-look] .ui-button:not(.ui-button-primary) {
   background: color-mix(in srgb, var(--color-ink) 5%, transparent);
   color: var(--color-ink);

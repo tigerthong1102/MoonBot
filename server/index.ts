@@ -13411,7 +13411,7 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
         if ("error" in references) return json(res, 400, references);
         if (action === "update" && skillsHost.editable(from.id, targetName)) return references.length ? json(res, 400, { error: "A skill shared through the team library cannot keep reference files yet; put that guidance in SKILL.md." }) : json(res, ...skillsHost.harnessUpdate(from, fromThreadId, targetName, skillMd, body.gist, body.base_revision, level));
         const staged = stageSkillWrite(from.id, {
-          action,
+          action, privateLesson: internalCapability.privateLesson,
           targetName: targetName || undefined,
           files: [{ path: "SKILL.md", content: skillMd }, ...references],
           gist: typeof body.gist === "string" ? body.gist : undefined,

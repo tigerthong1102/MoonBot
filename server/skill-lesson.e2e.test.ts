@@ -12,9 +12,9 @@ it("lets a person teach a private procedure, correct it, save it and find it on 
     const script = join(dataDir, "room-plan.json");
     const cli = (...args: string[]) => runControlOmb([...args, "--url", url]) as Promise<any>;
     const bot = (await cli("new-bot", "--name", "Ken", "--section", "Operations")).bot;
-    const other = (await cli("new-bot", "--name", "Lee")).bot;
+    const other = (await cli("new-bot", "--name", "Lee", "--section", "Operations")).bot;
     const patch = await fetch(url + "/api/config", {method:"PATCH", headers:{origin:url,"content-type":"application/json"},
-      body:JSON.stringify({features:{skillAuthoring:true}})});
+      body:JSON.stringify({features:{skillAuthoring:true,skillsLibrary:true,shareLearnedSkills:"auto"}})});
     expect(patch.ok).toBe(true);
     const saved = async (id: string) => {
       const result = await fetch(url + "/api/bots/" + id + "/skills", {headers:{origin:url}});

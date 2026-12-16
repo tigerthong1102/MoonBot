@@ -63,7 +63,7 @@ test("a Mac lacking only macOS's permissions still lends them, so a bot's first 
 test("the icon's menu says plainly what the Clouds can't use, why, and offers the fix", () => {
   const notRunning = screenStatus({ platform: "win32", connection: { mode: "unavailable", reason: "desktop-host-stopped" } });
   assert.deepEqual(indicatorText({ clouds: ["My Cloud"], using: [], paused: false, screen: notRunning }, "PC"),
-    { line: "My Cloud can use this PC, but not its apps and screen", title: "", screen: "Screen control isn't running on this PC" });
+    { line: "My Cloud can use this PC, but can't use its apps or screen", title: "", screen: "Screen control isn't running on this PC" });
   assert.deepEqual(indicatorText({ clouds: ["My Cloud"], using: [], paused: false, screen: { ready: true, reason: null } }, "PC"),
     { line: "My Cloud can use this PC", title: "", screen: null });
   assert.equal(indicatorText({ clouds: ["My Cloud"], using: [], paused: true, screen: notRunning }, "PC").screen, null, "paused says only that");
@@ -75,8 +75,8 @@ test("the icon's menu says plainly what the Clouds can't use, why, and offers th
     onPause: () => {}, onResume: () => {}, onActivity: () => {}, onTerminal: () => {}, onStartScreen: () => { started++; }, device: "PC" });
   indicator.update({ clouds: ["My Cloud"], screen: notRunning });
   const [line, why, fix] = trays[0].menu;
-  assert.deepEqual([line.label, line.enabled, why.label, why.enabled, fix.label], ["My Cloud can use this PC, but not its apps and screen", false, "Screen control isn't running on this PC", false, "Start screen control"]);
-  assert.equal(trays[0].tip, "StartupBot: My Cloud can use this PC, but not its apps and screen. Screen control isn't running on this PC");
+  assert.deepEqual([line.label, line.enabled, why.label, why.enabled, fix.label], ["My Cloud can use this PC, but can't use its apps or screen", false, "Screen control isn't running on this PC", false, "Start screen control"]);
+  assert.equal(trays[0].tip, "StartupBot: My Cloud can use this PC, but can't use its apps or screen. Screen control isn't running on this PC");
   fix.click();
   assert.equal(started, 1, "one click starts screen control");
   indicator.update({ clouds: ["My Cloud"], screen: { ready: true, lent: true, reason: null, fix: null } });
@@ -89,7 +89,7 @@ test("the app's own prompt names the bot, its Cloud, what it wants and why, and 
     detail: "“Fill in the invoice in Excel”\n\nScreen control isn't running on this PC.",
     buttons: ["Turn on", "Not now"],
   });
-  assert.equal(askPromptWords({ bot: "Scout", need: "folders", reason: "paused" }, { cloud: "My Cloud", device: "Mac" }).detail, "Using this Mac is paused.");
+  assert.equal(askPromptWords({ bot: "Scout", need: "folders", reason: "paused" }, { cloud: "My Cloud", device: "Mac" }).detail, "Access to this Mac is paused.");
   assert.equal(askPromptWords({ bot: "Scout", need: "terminal", reason: "terminal-off" }, { cloud: "My Cloud", device: "computer" }).message, "Scout on My Cloud wants to run commands on this computer");
 });
 
@@ -97,17 +97,17 @@ test("screen words follow the app language, including the device and the prompt'
   const text = nativeText.createNativeText({ saved: "en" });
   const stopped = { ready: false, reason: "not-running", fix: "start" };
   const indicator = () => indicatorText({ clouds: ["My Cloud"], using: [], paused: false, screen: stopped }, "computer", text.t);
-  assert.equal(indicator().line, "My Cloud can use this computer, but not its apps and screen");
+  assert.equal(indicator().line, "My Cloud can use this computer, but can't use its apps or screen");
   text.set("pt-br");
   assert.deepEqual(indicator(), {
-    line: "My Cloud com acesso a este computador, mas não aos apps e à tela dele", title: "", screen: "O controle de tela não está rodando neste computador",
+    line: "Acesso a este computador permitido para My Cloud, sem acesso aos apps nem à tela", title: "", screen: "O controle de tela não está em execução neste computador",
   });
   assert.equal(screenFixLabel(stopped, text.t), "Iniciar o controle de tela");
   assert.equal(screenFixLabel({ ready: false, reason: "permissions", fix: "allow" }, text.t), "Permitir o controle de tela…");
   assert.deepEqual(askPromptWords({ bot: "Scout", need: "terminal", reason: "terminal-off" }, { cloud: "My Cloud", device: "computer", t: text.t }), {
     message: "Scout em My Cloud quer executar comandos neste computador",
-    detail: "A execução de comandos não está ligada neste computador.",
-    buttons: ["Ligar", "Agora não"],
+    detail: "A execução de comandos está desativada neste computador.",
+    buttons: ["Ativar", "Agora não"],
   });
 });
 

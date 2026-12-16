@@ -85,9 +85,9 @@ describe("the plan line and the credit", () => {
   });
 
   it("says what is left, or that it is used up and what to do", () => {
-    expect(cloudCreditLine(credit)).toBe("Claude trial credit remaining · $3.20 of $5. If you sign in to Claude or ChatGPT in the Cloud or add an API key there, bots and chats using this credit switch automatically to your own AI account. Separate charges may apply.");
+    expect(cloudCreditLine(credit)).toBe("Claude credit remaining · $3.20 of $5. If you sign in to Claude or ChatGPT in the Cloud or add an API key there, bots and chats using this credit switch automatically to your own AI account. Separate charges may apply.");
     expect(cloudCreditLine({ grantedUsd: 5, remainingUsd: 0, state: "used_up" }))
-      .toBe("You've used all $5 of your Claude trial credit. To continue, sign in to Claude or ChatGPT in the Cloud or add an API key there. Separate charges may apply.");
+      .toBe("You've used all $5 of your Claude credit. To continue, sign in to Claude or ChatGPT in the Cloud or add an API key there. Separate charges may apply.");
     expect([usd(5), usd(3.2), usd(0.004), usd(49), usd(58.31)]).toEqual(["$5", "$3.20", "$0", "$49", "$58.31"]);
   });
 

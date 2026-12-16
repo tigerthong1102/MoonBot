@@ -520,7 +520,7 @@ it("a free trial says what happens and when, in the notice's words, with its nex
     trial: onTrial("ending", { deleteAt: ENDS + 3 * DAY, keep: "portal" }), credit });
   const html = render().html;
   all(html, [">Pro free trial<", "Your free trial ends on Oct 15", "Renewal is off. The Cloud stops when the trial ends. Its files will be deleted on Oct 18.",
-    "Claude trial credit remaining · $3.20 of $5.", 'data-cloud-trial="ending"', 'data-cloud-credit="active"']);
+    "Claude credit remaining · $3.20 of $5.", 'data-cloud-trial="ending"', 'data-cloud-credit="active"']);
   none(html, ["Pro active", "Manage subscription", ...BUY]);
   click("Subscribe to keep it"); await flush(); expect(bridge.openDashboard).toHaveBeenCalledExactlyOnceWith();
   push({ ...pro, entitlement: { plan: "pro", tier: "pro", status: "active", expiresAt: ENDS + 3 * DAY, version: 4 }, machine, trial: onTrial("active", { chargeAt: ENDS }) });
@@ -533,7 +533,7 @@ it("an ended trial is one message: what happens to the files, and Subscribe to k
     trial: onTrial("ended", { deleteAt: ENDS + 3 * DAY, keep: "checkout" }), credit: { grantedUsd: 5, remainingUsd: 0, state: "used_up" } });
   const html = render().html;
   all(html, ["Your free trial has ended", "The Cloud is stopped. Its files are kept until Oct 18, then deleted.", 'data-cloud-home="stopped"', ">The Cloud is unavailable. Check your trial and payment status on your Plan page.</p>",
-    "You&#x27;ve used all $5 of your Claude trial credit. To continue, sign in to Claude or ChatGPT in the Cloud or add an API key there. Separate charges may apply."]);
+    "You&#x27;ve used all $5 of your Claude credit. To continue, sign in to Claude or ChatGPT in the Cloud or add an API key there. Separate charges may apply."]);
   none(html, ["Check your Plan page for subscription options", "Your plan is not active right now", ...BUY]);
   expect(button("Subscribe to keep it")).toBeTruthy();
 });
@@ -562,7 +562,7 @@ it("on My Cloud, Settings shows the trial and its credit, and its button names t
   const view = () => { f.index = 0; f.effects = []; let tree: ReactNode; function Capture() { tree = CloudPlanOnCloud({ bridge: plan }); return tree; }
     return { html: renderToStaticMarkup(createElement(Capture)), nodes: nodes(tree) }; };
   view(); f.effects[0](); await flush();
-  all(view().html, [">Pro free trial<", "Your free trial ends on Oct 15", "$49/month plus tax for Pro starting on Oct 15.", "Claude trial credit remaining · $3.20 of $5."]);
+  all(view().html, [">Pro free trial<", "Your free trial ends on Oct 15", "$49/month plus tax for Pro starting on Oct 15.", "Claude credit remaining · $3.20 of $5."]);
   view().nodes.find(node => node.type === "button" && node.props.children === "Manage subscription")!.props.onClick!();
   await flush(); expect(plan.manage).toHaveBeenCalledExactlyOnceWith();
   plan.state.mockResolvedValueOnce({ status: "paid", tier: "pro" }); f.values = []; view(); f.effects[0](); await flush();

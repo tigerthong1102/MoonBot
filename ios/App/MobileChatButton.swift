@@ -133,7 +133,7 @@ private struct MobileEmailLogin: View {
                             .accessibilityIdentifier("mobile-login-code")
                             .keyboardType(.numberPad).textContentType(.oneTimeCode)
                         Text("If you get a code, enter it here. To request another code, select “Change email”, then “Send email code”.", tableName: "StartupBotMobile")
-                            .font(.footnote).foregroundStyle(.secondary)
+                            .font(.footnote).foregroundStyle(Color.primary.opacity(0.78))
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     Button { device = nil; form = MobileCodeForm(); error = nil } label: {
@@ -143,7 +143,7 @@ private struct MobileEmailLogin: View {
                 if let error { Text(error).foregroundStyle(.red) }
                 if !form.acceptsCode {
                     Text("Only accounts without a password can use a code sent by email.", tableName: "StartupBotMobile")
-                        .font(.footnote).foregroundStyle(.secondary)
+                        .font(.footnote).foregroundStyle(Color.primary.opacity(0.78))
                 }
                 Button { submitting = true } label: {
                     if submitting { ProgressView() }

@@ -1379,7 +1379,7 @@
         "vi": {"stringUnit": {"state": "translated", "value": "Đăng nhập bằng email để trò chuyện tại đây. Bạn có thể kết nối máy tính sau."}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Entre com seu e-mail para conversar aqui. Você pode conectar um computador depois."}},
         "de": {"stringUnit": {"state": "translated", "value": "Melde dich mit deiner E-Mail-Adresse an, um hier zu chatten. Einen Computer kannst du später verbinden."}},
-        "es": {"stringUnit": {"state": "translated", "value": "Inicia sesión con tu correo para chatear aquí. Puedes conectar un equipo más tarde."}},
+        "es": {"stringUnit": {"state": "translated", "value": "Inicia sesión con tu correo para chatear aquí. Puedes conectar un ordenador más tarde."}},
         "fr": {"stringUnit": {"state": "translated", "value": "Connectez-vous avec votre adresse e-mail pour discuter ici. Vous pourrez connecter un ordinateur plus tard."}},
         "hi": {"stringUnit": {"state": "translated", "value": "यहाँ चैट करने के लिए अपने ईमेल से साइन इन करें। आप बाद में कंप्यूटर कनेक्ट कर सकते हैं।"}},
         "ja": {"stringUnit": {"state": "translated", "value": "メールアドレスでサインインすると、ここでチャットできます。パソコンは後から接続できます。"}},
@@ -1392,7 +1392,7 @@
         "it": {"stringUnit": {"state": "translated", "value": "Accedi con la tua email per chattare qui. Puoi collegare un computer in seguito."}},
         "ko": {"stringUnit": {"state": "translated", "value": "이메일로 로그인하면 여기서 채팅할 수 있습니다. 컴퓨터는 나중에 연결해도 됩니다."}},
         "id": {"stringUnit": {"state": "translated", "value": "Masuk dengan email untuk mengobrol di sini. Komputer dapat dihubungkan nanti."}},
-        "th": {"stringUnit": {"state": "translated", "value": "เข้าสู่ระบบด้วยอีเมลเพื่อแชทที่นี่ คุณเชื่อมต่อคอมพิวเตอร์ภายหลังได้"}},
+        "th": {"stringUnit": {"state": "translated", "value": "เข้าสู่ระบบด้วยอีเมลเพื่อแชตที่นี่ คุณเชื่อมต่อคอมพิวเตอร์ทีหลังได้"}},
         "fa": {"stringUnit": {"state": "translated", "value": "برای گفت‌وگو در اینجا با ایمیل خود وارد شوید. می‌توانید بعداً رایانه را متصل کنید."}}
       }},
     "Chat without a computer": {"localizations": {
@@ -1414,7 +1414,7 @@
         "ko": {"stringUnit": {"state": "translated", "value": "컴퓨터 없이 채팅"}},
         "id": {"stringUnit": {"state": "translated", "value": "Mengobrol tanpa komputer"}},
         "th": {"stringUnit": {"state": "translated", "value": "แชตโดยไม่ใช้คอมพิวเตอร์"}},
-        "fa": {"stringUnit": {"state": "translated", "value": "گفتگو بدون رایانه"}}
+        "fa": {"stringUnit": {"state": "translated", "value": "گفت‌وگو بدون رایانه"}}
       }},
     "Enter a valid email address.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Enter a valid email address."}},

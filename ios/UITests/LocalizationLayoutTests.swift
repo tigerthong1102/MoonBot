@@ -24,7 +24,7 @@ final class LocalizationLayoutTests: XCTestCase {
             ("ko", "나만의 AI 팀을 만드세요", "컴퓨터 없이 채팅"),
             ("id", "Bangun tim AI Anda", "Mengobrol tanpa komputer"),
             ("th", "สร้างทีม AI ของคุณ", "แชตโดยไม่ใช้คอมพิวเตอร์"),
-            ("fa", "تیم هوش مصنوعی خود را بسازید", "گفتگو بدون رایانه"),
+            ("fa", "تیم هوش مصنوعی خود را بسازید", "گفت‌وگو بدون رایانه"),
         ]
         for (tag, slogan, chat) in samples {
             let app = XCUIApplication()
@@ -53,6 +53,10 @@ final class LocalizationLayoutTests: XCTestCase {
             XCTAssertLessThanOrEqual(entry.frame.maxX, screen.maxX - 12, tag)
             XCTAssertEqual(entry.frame.midX, screen.midX, accuracy: 2, tag)
             XCTAssertGreaterThanOrEqual(entry.frame.height, 44, tag)
+            let skip = app.buttons["welcome-skip"]
+            XCTAssertTrue(skip.exists, tag)
+            XCTAssertGreaterThanOrEqual(skip.frame.height, 44, tag)
+            XCTAssertEqual(skip.frame.midX, screen.midX, accuracy: 2, tag)
             let inbox = app.buttons["open-personal-inbox"]
             if inbox.exists {
                 XCTAssertFalse(inbox.label.isEmpty, tag)

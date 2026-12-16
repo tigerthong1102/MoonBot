@@ -1,11 +1,18 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { applyBrand, DEFAULT_BRAND } from "./brand";
-import { activePackComplete, documentLanguage, intlLocale, resolveLocale, setLocale, t, tFromServer } from "./i18n";
+import { activePackComplete, documentLanguage, intlLocale, isolateLtr, loadLocale, resolveLocale, setLocale, t, tFromServer } from "./i18n";
 import { en, localeChoices, locales } from "@/locales";
 
 afterEach(() => {
   setLocale("en");
+});
+
+it("isolates embedded addresses only in right-to-left copy", async () => {
+  const email = "1+demo@example.invalid";
+  expect(isolateLtr(email)).toBe(email);
+  expect(await loadLocale("fa")).toBe("fa");
+  expect(isolateLtr(email)).toBe("\u2066" + email + "\u2069");
 });
 
 describe("resolveLocale", () => {

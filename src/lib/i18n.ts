@@ -90,6 +90,10 @@ export function tFromServer(key: string | undefined, fallback: string | undefine
   return unfilled ? fallback : t(key as LocaleKey, params);
 }
 
+export function isolateLtr(value: string): string {
+  return directionOf(active) === "rtl" ? "\u2066" + value + "\u2069" : value;
+}
+
 export function activePackComplete(): boolean {
   return activePack !== en && Object.keys(en).every((key) => Object.hasOwn(activePack, key));
 }

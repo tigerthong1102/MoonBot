@@ -1,5 +1,6 @@
 import { useId, useEffect, useRef, useState } from "react";
-import { t } from "@/lib/i18n";
+import { t, isolateLtr } from "@/lib/i18n";
+import { decimalDigits } from "@/lib/decimal-digits";
 import type { LocaleKey } from "@/locales";
 import { FIELD, LINK, PRIMARY_WIDE } from "./cloud-buy/parts";
 
@@ -85,8 +86,8 @@ export function EmailCodeForm({ sendCode, verifyCode, complete, inlineSignup = f
   </div>;
   const inline = inlineSignup && !sent;
   return <form className={inline ? "grid w-full min-[480px]:grid-cols-[minmax(0,1fr)_auto] items-end gap-2" : "flex w-full flex-col gap-4"} onSubmit={event => { event.preventDefault(); if (browser && !sent) void device("start"); else void submit(sent); }}>
-    {sent ? <label className="grid min-w-0 gap-2 text-sm [overflow-wrap:anywhere]">{t("cloudBuy.signIn.codeLabel", { email })}
-      <input className={FIELD} ref={codeField} autoComplete="one-time-code" inputMode="numeric" dir="ltr" name="otp" pattern="[0-9]{8}" maxLength={8} required value={code} onChange={event => { setCode(event.target.value.replace(/\D/g, "")); setError(null); }} />
+    {sent ? <label className="grid min-w-0 gap-2 text-sm [overflow-wrap:anywhere]">{t("cloudBuy.signIn.codeLabel", { email: isolateLtr(email) })}
+      <input className={FIELD} ref={codeField} autoComplete="one-time-code" inputMode="numeric" dir="ltr" name="otp" pattern="[0-9]{8}" required value={code} onChange={event => { setCode(decimalDigits(event.target.value, 8)); setError(null); }} />
     </label> : <>
       <label htmlFor={emailId} className={inline ? "col-span-full text-sm font-medium" : "text-sm -mb-2"}>
         {t(inline ? "onboarding.meet.emailSignup" : "personalInbox.yourEmail")}

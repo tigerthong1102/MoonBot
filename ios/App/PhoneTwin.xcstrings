@@ -15,12 +15,12 @@
         "uk": {"stringUnit": {"state": "translated", "value": "AI Twin на пристрої"}},
         "tr": {"stringUnit": {"state": "translated", "value": "Bu cihazdaki AI Twin"}},
         "pl": {"stringUnit": {"state": "translated", "value": "AI Twin na tym urządzeniu"}},
-        "ru": {"stringUnit": {"state": "translated", "value": "ИИ-двойник на этом устройстве"}},
-        "it": {"stringUnit": {"state": "translated", "value": "Gemello IA su questo dispositivo"}},
-        "ko": {"stringUnit": {"state": "translated", "value": "이 기기의 AI 트윈"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "AI Twin на этом устройстве"}},
+        "it": {"stringUnit": {"state": "translated", "value": "AI Twin su questo dispositivo"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "이 기기의 AI Twin"}},
         "id": {"stringUnit": {"state": "translated", "value": "AI Twin di perangkat ini"}},
         "th": {"stringUnit": {"state": "translated", "value": "AI Twin บนอุปกรณ์นี้"}},
-        "fa": {"stringUnit": {"state": "translated", "value": "همزاد هوش مصنوعی روی این دستگاه"}}
+        "fa": {"stringUnit": {"state": "translated", "value": "AI Twin روی این دستگاه"}}
       }},
     "Could not read or save this chat.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Could not read or save this chat."}},
@@ -36,12 +36,12 @@
         "uk": {"stringUnit": {"state": "translated", "value": "Не можна читати або зберегти цей чат."}},
         "tr": {"stringUnit": {"state": "translated", "value": "Bu sohbetleri okuma veya kaydetmeyin."}},
         "pl": {"stringUnit": {"state": "translated", "value": "Nie można czytać ani zapisać tego czatu."}},
-        "ru": {"stringUnit": {"state": "translated", "value": "Не смогли прочитать или сохранить этот чат."}},
-        "it": {"stringUnit": {"state": "translated", "value": "Non potete leggere o salvare questo chat."}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Не удалось прочитать или сохранить этот чат."}},
+        "it": {"stringUnit": {"state": "translated", "value": "Impossibile leggere o salvare questa chat."}},
         "ko": {"stringUnit": {"state": "translated", "value": "이 채팅을 읽거나 저장할 수 없습니다."}},
-        "id": {"stringUnit": {"state": "translated", "value": "Anda tidak bisa membaca atau menyimpan chat ini."}},
+        "id": {"stringUnit": {"state": "translated", "value": "Chat ini tidak dapat dibaca atau disimpan."}},
         "th": {"stringUnit": {"state": "translated", "value": "ไม่สามารถอ่านหรือบันทึกแชทนี้ได้"}},
-        "fa": {"stringUnit": {"state": "translated", "value": "نمی توانم این چت را بخوانم یا ذخیره کنم."}}
+        "fa": {"stringUnit": {"state": "translated", "value": "خواندن یا ذخیرهٔ این گفت‌وگو ممکن نشد."}}
       }},
     "Retry": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Retry"}},
@@ -183,12 +183,12 @@
         "uk": {"stringUnit": {"state": "translated", "value": "ШІ-двійник"}},
         "tr": {"stringUnit": {"state": "translated", "value": "Yapay Zekâ İkizi"}},
         "pl": {"stringUnit": {"state": "translated", "value": "Bliźniak AI"}},
-        "ru": {"stringUnit": {"state": "translated", "value": "ИИ-двойник"}},
-        "it": {"stringUnit": {"state": "translated", "value": "Gemello IA"}},
-        "ko": {"stringUnit": {"state": "translated", "value": "AI 트윈"}},
-        "id": {"stringUnit": {"state": "translated", "value": "Kembaran AI"}},
-        "th": {"stringUnit": {"state": "translated", "value": "ฝาแฝด AI"}},
-        "fa": {"stringUnit": {"state": "translated", "value": "همزاد هوش مصنوعی"}}
+        "ru": {"stringUnit": {"state": "translated", "value": "AI Twin"}},
+        "it": {"stringUnit": {"state": "translated", "value": "AI Twin"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "AI Twin"}},
+        "id": {"stringUnit": {"state": "translated", "value": "AI Twin"}},
+        "th": {"stringUnit": {"state": "translated", "value": "AI Twin"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "AI Twin"}}
       }},
     "This chat stays on your phone. Answer a question in the chat, approve that lesson, then send the same question to recall it.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "This chat stays on your phone. Answer a question in the chat and approve the lesson. Send the same question again to retrieve your approved answer."}},
@@ -204,12 +204,12 @@
         "uk": {"stringUnit": {"state": "translated", "value": "Цей чат залишається на телефоні. Дайте відповідь на запитання в чаті й схваліть урок. Щоб отримати схвалену відповідь, надішліть те саме запитання ще раз."}},
         "tr": {"stringUnit": {"state": "translated", "value": "Bu sohbet telefonunuzda kalır. Sohbette bir soruyu yanıtlayın ve ilgili dersi onaylayın. Onayladığınız yanıtı görmek için aynı soruyu tekrar gönderin."}},
         "pl": {"stringUnit": {"state": "translated", "value": "Ten czat pozostaje na telefonie. Odpowiedz na pytanie w czacie i zatwierdź lekcję. Wyślij ponownie to samo pytanie, aby zobaczyć zatwierdzoną odpowiedź."}},
-        "ru": {"stringUnit": {"state": "translated", "value": "Этот чат остаётся на телефоне. Ответьте на вопрос в чате, одобрите урок и снова отправьте тот же вопрос, чтобы получить сохранённый ответ."}},
-        "it": {"stringUnit": {"state": "translated", "value": "Questa chat resta sul telefono. Rispondi a una domanda nella chat, approva la lezione e invia di nuovo la stessa domanda per richiamare la risposta."}},
-        "ko": {"stringUnit": {"state": "translated", "value": "이 채팅은 휴대전화에 보관됩니다. 채팅에서 질문에 답한 후 해당 학습 내용을 승인하세요. 같은 질문을 다시 보내면 답변을 불러올 수 있습니다."}},
-        "id": {"stringUnit": {"state": "translated", "value": "Obrolan ini tetap di ponsel Anda. Jawab pertanyaan dalam obrolan, setujui pelajarannya, lalu kirim pertanyaan yang sama untuk memanggil kembali jawabannya."}},
-        "th": {"stringUnit": {"state": "translated", "value": "แชตนี้อยู่ในโทรศัพท์ของคุณ ตอบคำถามในแชต อนุมัติบทเรียนนั้น แล้วส่งคำถามเดิมอีกครั้งเพื่อเรียกดูคำตอบ"}},
-        "fa": {"stringUnit": {"state": "translated", "value": "این گفتگو در تلفن شما می‌ماند. در گفتگو به پرسشی پاسخ دهید، درس را تأیید کنید و برای بازیابی پاسخ همان پرسش را دوباره بفرستید."}}
+        "ru": {"stringUnit": {"state": "translated", "value": "Этот чат остаётся на телефоне. Ответьте на вопрос в чате и одобрите урок. Чтобы получить одобренный ответ, снова отправьте тот же вопрос."}},
+        "it": {"stringUnit": {"state": "translated", "value": "Questa chat resta sul telefono. Rispondi a una domanda nella chat e approva la lezione. Invia di nuovo la stessa domanda per recuperare la risposta approvata."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "이 채팅은 휴대전화에 보관됩니다. 채팅에서 질문에 답한 후 해당 학습 내용을 승인하세요. 같은 질문을 다시 보내면 승인한 답변을 불러올 수 있습니다."}},
+        "id": {"stringUnit": {"state": "translated", "value": "Chat ini tetap tersimpan di ponsel. Jawab pertanyaan di chat, lalu setujui pelajarannya. Kirim lagi pertanyaan yang sama untuk melihat jawaban yang sudah Anda setujui."}},
+        "th": {"stringUnit": {"state": "translated", "value": "แชทนี้จะอยู่ในโทรศัพท์ของคุณ ตอบคำถามในแชทแล้วอนุมัติบทเรียน จากนั้นส่งคำถามเดิมอีกครั้งเพื่อเรียกดูคำตอบที่อนุมัติไว้"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "این گفت‌وگو روی تلفنتان می‌ماند. در گفت‌وگو به پرسشی پاسخ دهید و درس را تأیید کنید. برای بازیابی پاسخ تأییدشده، همان پرسش را دوباره بفرستید."}}
       }},
     "Answer this question": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Answer this question"}},
@@ -227,10 +227,10 @@
         "pl": {"stringUnit": {"state": "translated", "value": "Odpowiedz na to pytanie"}},
         "ru": {"stringUnit": {"state": "translated", "value": "Ответить на этот вопрос"}},
         "it": {"stringUnit": {"state": "translated", "value": "Rispondi a questa domanda"}},
-        "ko": {"stringUnit": {"state": "translated", "value": "이 질문에 대답하라"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "이 질문에 답하기"}},
         "id": {"stringUnit": {"state": "translated", "value": "Jawab pertanyaan ini"}},
-        "th": {"stringUnit": {"state": "translated", "value": "ตอบคําถามนี้"}},
-        "fa": {"stringUnit": {"state": "translated", "value": "پاسخ به این سوال"}}
+        "th": {"stringUnit": {"state": "translated", "value": "ตอบคำถามนี้"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "پاسخ به این پرسش"}}
       }},
     "Cancel reply": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Cancel reply"}},
@@ -249,9 +249,9 @@
         "ru": {"stringUnit": {"state": "translated", "value": "Отменить ответ"}},
         "it": {"stringUnit": {"state": "translated", "value": "Annulla la risposta"}},
         "ko": {"stringUnit": {"state": "translated", "value": "답장 취소"}},
-        "id": {"stringUnit": {"state": "translated", "value": "Batal membalas"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Batalkan balasan"}},
         "th": {"stringUnit": {"state": "translated", "value": "ยกเลิกการตอบกลับ"}},
-        "fa": {"stringUnit": {"state": "translated", "value": "ردیابی لغو"}}
+        "fa": {"stringUnit": {"state": "translated", "value": "لغو پاسخ"}}
       }},
     "Unlock chat": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Unlock chat"}},
@@ -310,11 +310,11 @@
         "tr": {"stringUnit": {"state": "translated", "value": "Yaşlı Mesajlar"}},
         "pl": {"stringUnit": {"state": "translated", "value": "Starsze wiadomości"}},
         "ru": {"stringUnit": {"state": "translated", "value": "Старые сообщения"}},
-        "it": {"stringUnit": {"state": "translated", "value": "Messaggi vecchi"}},
-        "ko": {"stringUnit": {"state": "translated", "value": "오래된 메시지"}},
-        "id": {"stringUnit": {"state": "translated", "value": "Mesej Lama"}},
-        "th": {"stringUnit": {"state": "translated", "value": "ข้อความเก่า"}},
-        "fa": {"stringUnit": {"state": "translated", "value": "پیام های قدیمی"}}
+        "it": {"stringUnit": {"state": "translated", "value": "Messaggi precedenti"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "이전 메시지"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Pesan sebelumnya"}},
+        "th": {"stringUnit": {"state": "translated", "value": "ข้อความก่อนหน้า"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "پیام‌های قدیمی‌تر"}}
       }},
     "Newer messages": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Newer messages"}},
@@ -331,11 +331,11 @@
         "tr": {"stringUnit": {"state": "translated", "value": "Yeni mesajlar"}},
         "pl": {"stringUnit": {"state": "translated", "value": "Nowe wiadomości"}},
         "ru": {"stringUnit": {"state": "translated", "value": "Новые сообщения"}},
-        "it": {"stringUnit": {"state": "translated", "value": "Nuovi messaggi"}},
-        "ko": {"stringUnit": {"state": "translated", "value": "새로운 메시지"}},
-        "id": {"stringUnit": {"state": "translated", "value": "Pesan Baru"}},
-        "th": {"stringUnit": {"state": "translated", "value": "ข้อความใหม่"}},
-        "fa": {"stringUnit": {"state": "translated", "value": "پیام های جدید"}}
+        "it": {"stringUnit": {"state": "translated", "value": "Messaggi più recenti"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "이후 메시지"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Pesan berikutnya"}},
+        "th": {"stringUnit": {"state": "translated", "value": "ข้อความถัดไป"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "پیام‌های جدیدتر"}}
       }},
     "Source question was deleted.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Source question was deleted."}},
@@ -351,12 +351,12 @@
         "uk": {"stringUnit": {"state": "translated", "value": "Початкове запитання видалено."}},
         "tr": {"stringUnit": {"state": "translated", "value": "Kaynak soru silindi."}},
         "pl": {"stringUnit": {"state": "translated", "value": "Pytanie źródłowe zostało usunięte."}},
-        "ru": {"stringUnit": {"state": "translated", "value": "Источник вопроса был удален."}},
-        "it": {"stringUnit": {"state": "translated", "value": "La domanda di fonte è stata cancellata."}},
-        "ko": {"stringUnit": {"state": "translated", "value": "출처 질문이 삭제되었습니다."}},
-        "id": {"stringUnit": {"state": "translated", "value": "Pertanyaan sumber telah dihapus."}},
-        "th": {"stringUnit": {"state": "translated", "value": "คําถามแหล่งข้อมูลถูกลบ"}},
-        "fa": {"stringUnit": {"state": "translated", "value": "سوال منبع حذف شد."}}
+        "ru": {"stringUnit": {"state": "translated", "value": "Исходный вопрос удалён."}},
+        "it": {"stringUnit": {"state": "translated", "value": "La domanda originale è stata eliminata."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "원래 질문이 삭제되었습니다."}},
+        "id": {"stringUnit": {"state": "translated", "value": "Pertanyaan asli telah dihapus."}},
+        "th": {"stringUnit": {"state": "translated", "value": "คำถามต้นฉบับถูกลบแล้ว"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "پرسش اصلی حذف شد."}}
       }},
     "Import excerpts": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Import excerpts"}},
@@ -395,7 +395,7 @@
         "pl": {"stringUnit": {"state": "translated", "value": "Wybierz dokument"}},
         "ru": {"stringUnit": {"state": "translated", "value": "Выберите документ"}},
         "it": {"stringUnit": {"state": "translated", "value": "Scegli un documento"}},
-        "ko": {"stringUnit": {"state": "translated", "value": "문서를 선택하십시오"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "문서 선택"}},
         "id": {"stringUnit": {"state": "translated", "value": "Pilih dokumen"}},
         "th": {"stringUnit": {"state": "translated", "value": "เลือกเอกสาร"}},
         "fa": {"stringUnit": {"state": "translated", "value": "انتخاب یک سند"}}
@@ -416,10 +416,10 @@
         "pl": {"stringUnit": {"state": "translated", "value": "Transkrypcja"}},
         "ru": {"stringUnit": {"state": "translated", "value": "Расшифровка"}},
         "it": {"stringUnit": {"state": "translated", "value": "Trascrizione"}},
-        "ko": {"stringUnit": {"state": "translated", "value": "녹취록"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "대화 기록"}},
         "id": {"stringUnit": {"state": "translated", "value": "Transkrip"}},
-        "th": {"stringUnit": {"state": "translated", "value": "ข้อความถอดเสียง"}},
-        "fa": {"stringUnit": {"state": "translated", "value": "ترجمه"}}
+        "th": {"stringUnit": {"state": "translated", "value": "บันทึกการสนทนา"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "متن گفت‌وگو"}}
       }},
     "Question line": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Question line"}},
@@ -437,7 +437,7 @@
         "pl": {"stringUnit": {"state": "translated", "value": "Wiersz pytania"}},
         "ru": {"stringUnit": {"state": "translated", "value": "Строка вопроса"}},
         "it": {"stringUnit": {"state": "translated", "value": "Riga della domanda"}},
-        "ko": {"stringUnit": {"state": "translated", "value": "질문 행"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "질문 줄"}},
         "id": {"stringUnit": {"state": "translated", "value": "Baris pertanyaan"}},
         "th": {"stringUnit": {"state": "translated", "value": "บรรทัดคำถาม"}},
         "fa": {"stringUnit": {"state": "translated", "value": "خط پرسش"}}
@@ -458,7 +458,7 @@
         "pl": {"stringUnit": {"state": "translated", "value": "Wiersz odpowiedzi"}},
         "ru": {"stringUnit": {"state": "translated", "value": "Строка ответа"}},
         "it": {"stringUnit": {"state": "translated", "value": "Riga della risposta"}},
-        "ko": {"stringUnit": {"state": "translated", "value": "답변 행"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "답변 줄"}},
         "id": {"stringUnit": {"state": "translated", "value": "Baris jawaban"}},
         "th": {"stringUnit": {"state": "translated", "value": "บรรทัดคำตอบ"}},
         "fa": {"stringUnit": {"state": "translated", "value": "خط پاسخ"}}
@@ -502,7 +502,7 @@
         "it": {"stringUnit": {"state": "translated", "value": "Approva gli estratti selezionati"}},
         "ko": {"stringUnit": {"state": "translated", "value": "선택한 발췌문 승인"}},
         "id": {"stringUnit": {"state": "translated", "value": "Setujui kutipan yang dipilih"}},
-        "th": {"stringUnit": {"state": "translated", "value": "อนุมัติข้อความที่เลือก"}},
+        "th": {"stringUnit": {"state": "translated", "value": "อนุมัติข้อความที่คัดมาเฉพาะส่วนที่เลือก"}},
         "fa": {"stringUnit": {"state": "translated", "value": "تأیید گزیده‌های انتخابی"}}
       }},
     "Pasted transcript": {"localizations": {
@@ -561,12 +561,12 @@
         "uk": {"stringUnit": {"state": "translated", "value": "Цей текст не може бути імпортуваний. Перевірте формат і обмеження."}},
         "tr": {"stringUnit": {"state": "translated", "value": "Bu yazıyı içeri giremezsiniz. Formatı ve sınırlarını kontrol edin."}},
         "pl": {"stringUnit": {"state": "translated", "value": "Nie można importować tego tekstu. Sprawdź format i limity."}},
-        "ru": {"stringUnit": {"state": "translated", "value": "Не мог бы импортировать этот текст. Проверьте формат и границы."}},
-        "it": {"stringUnit": {"state": "translated", "value": "Non si può importare questo testo. Verifica il formato e i limiti."}},
-        "ko": {"stringUnit": {"state": "translated", "value": "이 글을 입력할 수는 없었다. 형식과 제한을 확인하십시오."}},
-        "id": {"stringUnit": {"state": "translated", "value": "Tidak bisa mengimport teks ini. Periksa format dan batas."}},
-        "th": {"stringUnit": {"state": "translated", "value": "ไม่สามารถนําเข้าข้อความนี้ได้ ตรวจสอบรูปแบบและข้อ จํากัด"}},
-        "fa": {"stringUnit": {"state": "translated", "value": "نمی توانم این متن را وارد کنم. بررسی فرم و محدودیت ها"}}
+        "ru": {"stringUnit": {"state": "translated", "value": "Не удалось импортировать текст. Проверьте формат и ограничения."}},
+        "it": {"stringUnit": {"state": "translated", "value": "Impossibile importare il testo. Verifica il formato e i limiti."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "이 텍스트를 가져올 수 없습니다. 형식과 제한을 확인하세요."}},
+        "id": {"stringUnit": {"state": "translated", "value": "Teks ini tidak dapat diimpor. Periksa format dan batasnya."}},
+        "th": {"stringUnit": {"state": "translated", "value": "นำเข้าข้อความนี้ไม่ได้ โปรดตรวจสอบรูปแบบและข้อจำกัด"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "وارد کردن این متن ممکن نشد. قالب و محدودیت‌ها را بررسی کنید."}}
       }},
     "Discard import draft": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Discard import draft"}},
@@ -603,12 +603,12 @@
         "uk": {"stringUnit": {"state": "translated", "value": "Вставте текст або виберіть файл TXT, MD чи DOCX розміром до 4 MiB. З DOCX зчитується лише основний текст. Файли DOCX із зовнішніми посиланнями не підтримуються. З PDF вставляйте лише текст, який маєте право копіювати. Текст зі сканів потрібно розпізнати окремо. Обмеження для отриманого тексту — 64 KiB і 256 рядків. Для кожного уривка виберіть один рядок із запитанням і один із відповіддю, до 2 000 символів у кожному. Приватна чернетка залишається на цьому пристрої, доки ви її не схвалите або не відкинете. Лише схвалені уривки стають уроками. Щоб оновити джерело, відкличте його й імпортуйте знову."}},
         "tr": {"stringUnit": {"state": "translated", "value": "Metin yapıştırın veya en fazla 4 MiB boyutunda bir TXT, MD ya da DOCX dosyası seçin. DOCX dosyalarında yalnızca ana metin okunur. Dış bağlantı içeren DOCX dosyaları desteklenmez. PDF’lerden yalnızca kopyalama izniniz olan metni yapıştırın. Taramaları ayrıca metne dönüştürün. Çıkarılan metin 64 KiB ve 256 satırı aşamaz. Her alıntı için bir soru satırı ve bir yanıt satırı seçin. Her satır en fazla 2.000 karakter olabilir. Özel taslağınız siz onaylayana veya silene kadar bu cihazda kalır. Yalnızca onaylanan alıntılar derse dönüşür. Kaynağı güncellemek için geri çekip yeniden içe aktarın."}},
         "pl": {"stringUnit": {"state": "translated", "value": "Wklej tekst lub wybierz plik TXT, MD albo DOCX do 4 MiB. Z pliku DOCX odczytywany jest tylko tekst główny. Pliki DOCX z linkami zewnętrznymi nie są obsługiwane. Z pliku PDF wklej tylko tekst, który wolno Ci kopiować. Skany zamień osobno na tekst. Wyodrębniony tekst nie może przekraczać 64 KiB ani 256 wierszy. Dla każdego fragmentu wybierz po jednym wierszu z pytaniem i odpowiedzią, do 2 000 znaków w każdym. Prywatny szkic pozostaje na tym urządzeniu do zatwierdzenia lub odrzucenia. Tylko zatwierdzone fragmenty stają się lekcjami. Aby zaktualizować źródło, wycofaj je i zaimportuj ponownie."}},
-        "ru": {"stringUnit": {"state": "translated", "value": "Вставьте текст или выберите TXT, MD либо основной текст DOCX (до 4 MiB). DOCX с внешними ссылками не поддерживаются. Для PDF вставьте текст, который вам разрешено копировать. Сканы нужно расшифровать отдельно. Извлечённый текст ограничен 64 KiB и 256 строками. Выберите строки вопроса и ответа длиной до 2 000 символов каждая. Личный черновик остаётся на устройстве, пока вы его не одобрите или не отклоните. Только одобренные фрагменты становятся уроками. Чтобы обновить источник, отзовите его и импортируйте заново."}},
-        "it": {"stringUnit": {"state": "translated", "value": "Incolla il testo o scegli TXT, MD o il corpo di un DOCX (fino a 4 MiB). I DOCX con link esterni non sono supportati. Per i PDF incolla testo che hai il permesso di copiare. Le scansioni richiedono una trascrizione separata. Il testo estratto è limitato a 64 KiB e 256 righe. Scegli una riga per la domanda e una per la risposta, fino a 2.000 caratteri ciascuna. La bozza privata resta sul dispositivo finché non la approvi o la scarti. Solo gli estratti approvati diventano lezioni. Per aggiornare una fonte, ritirala e importala di nuovo."}},
-        "ko": {"stringUnit": {"state": "translated", "value": "텍스트를 붙여넣거나 TXT, MD 또는 DOCX 본문을 선택하세요(최대 4 MiB). 외부 링크가 있는 DOCX 파일은 지원되지 않습니다. PDF는 복사 권한이 있는 텍스트를 붙여넣으세요. 스캔본은 별도로 텍스트로 변환해야 합니다. 추출된 텍스트는 최대 64 KiB 및 256줄로 제한됩니다. 질문과 답변을 각각 최대 2,000자의 한 줄로 선택하세요. 비공개 초안은 승인하거나 폐기할 때까지 이 기기에 남습니다. 승인된 발췌문만 학습 내용이 됩니다. 출처를 업데이트하려면 철회한 후 다시 가져오세요."}},
-        "id": {"stringUnit": {"state": "translated", "value": "Tempel teks atau pilih TXT, MD, atau isi utama DOCX (hingga 4 MiB). DOCX dengan tautan eksternal tidak didukung. Untuk PDF, tempel teks yang boleh Anda salin. Hasil pemindaian perlu ditranskripsikan terpisah. Teks yang diekstrak dibatasi hingga 64 KiB dan 256 baris. Pilih baris pertanyaan dan jawaban, masing-masing hingga 2.000 karakter. Draf pribadi tetap di perangkat ini hingga Anda menyetujui atau membuangnya. Hanya kutipan yang disetujui yang menjadi pelajaran. Untuk memperbarui sumber, tarik lalu impor kembali."}},
-        "th": {"stringUnit": {"state": "translated", "value": "วางข้อความหรือเลือก TXT, MD หรือเนื้อหาหลักของ DOCX (สูงสุด 4 MiB) ไม่รองรับ DOCX ที่มีลิงก์ภายนอก สำหรับ PDF ให้วางข้อความที่คุณมีสิทธิ์คัดลอก เอกสารสแกนต้องถอดข้อความแยกต่างหาก ข้อความที่ดึงออกมาจำกัดที่ 64 KiB และ 256 บรรทัด เลือกบรรทัดคำถามและคำตอบไม่เกินบรรทัดละ 2,000 อักขระ ฉบับร่างส่วนตัวจะอยู่ในอุปกรณ์นี้จนกว่าคุณจะอนุมัติหรือทิ้ง เฉพาะส่วนที่อนุมัติแล้วเท่านั้นที่จะกลายเป็นบทเรียน หากต้องการอัปเดตแหล่งข้อมูล ให้ถอนออกแล้วนำเข้าอีกครั้ง"}},
-        "fa": {"stringUnit": {"state": "translated", "value": "متن را جای‌گذاری کنید یا TXT،‏ MD یا متن اصلی DOCX را انتخاب کنید (حداکثر 4 MiB). فایل‌های DOCX دارای پیوند خارجی پشتیبانی نمی‌شوند. برای PDF متنی را جای‌گذاری کنید که اجازهٔ کپی آن را دارید. اسکن‌ها باید جداگانه به متن تبدیل شوند. متن استخراج‌شده حداکثر 64 KiB و 256 خط است. خط پرسش و خط پاسخ را هر یک تا 2,000 نویسه انتخاب کنید. پیش‌نویس خصوصی تا زمان تأیید یا دور انداختن روی همین دستگاه می‌ماند. فقط گزیده‌های تأییدشده به درس تبدیل می‌شوند. برای به‌روزرسانی منبع، آن را پس بگیرید و دوباره وارد کنید."}}
+        "ru": {"stringUnit": {"state": "translated", "value": "Вставьте текст или выберите файл TXT, MD или DOCX размером до 4 MiB. Из DOCX считывается только основной текст. Файлы DOCX с внешними ссылками не поддерживаются. Из PDF вставляйте только текст, который вам разрешено копировать. Сначала переведите сканы в текст. Максимальный объём извлечённого текста — 64 KiB и 256 строк. Для каждого фрагмента выберите одну строку с вопросом и одну с ответом, до 2 000 символов каждая. Личный черновик остаётся на этом устройстве, пока вы его не одобрите или не удалите. Уроками становятся только одобренные фрагменты. Чтобы обновить источник, отзовите его и импортируйте заново."}},
+        "it": {"stringUnit": {"state": "translated", "value": "Incolla il testo o scegli un file TXT, MD o DOCX fino a 4 MiB. Dei file DOCX viene letto solo il corpo del testo. I DOCX con link esterni non sono supportati. Per i PDF, incolla solo il testo che hai il permesso di copiare. Trascrivi le scansioni separatamente. Il testo estratto non può superare 64 KiB e 256 righe. Per ogni estratto scegli una riga per la domanda e una per la risposta, fino a 2.000 caratteri ciascuna. La bozza privata resta su questo dispositivo finché non la approvi o la scarti. Solo gli estratti approvati diventano lezioni. Per aggiornare una fonte, ritirala e importala di nuovo."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "텍스트를 붙여넣거나 4 MiB 이하의 TXT, MD 또는 DOCX 파일을 선택하세요. DOCX는 본문만 읽으며 외부 링크가 있는 파일은 지원하지 않습니다. PDF는 복사 권한이 있는 텍스트만 붙여넣으세요. 스캔본은 별도로 텍스트로 변환하세요. 추출할 수 있는 텍스트는 최대 64 KiB, 256줄입니다. 발췌문마다 질문 한 줄과 답변 한 줄을 선택하세요. 한 줄당 최대 2,000자입니다. 비공개 초안은 승인하거나 삭제할 때까지 이 기기에 남습니다. 승인한 발췌문만 학습 내용으로 저장됩니다. 출처를 업데이트하려면 철회한 후 다시 가져오세요."}},
+        "id": {"stringUnit": {"state": "translated", "value": "Tempel teks atau pilih file TXT, MD, atau DOCX berukuran maksimal 4 MiB. Untuk DOCX, hanya isi utama yang dibaca. DOCX dengan tautan eksternal tidak didukung. Untuk PDF, tempel hanya teks yang boleh Anda salin. Ubah hasil pemindaian menjadi teks secara terpisah. Teks yang diekstrak dibatasi hingga 64 KiB dan 256 baris. Untuk setiap kutipan, pilih satu baris pertanyaan dan satu baris jawaban, masing-masing maksimal 2.000 karakter. Draf pribadi tetap di perangkat ini hingga Anda menyetujui atau membuangnya. Hanya kutipan yang disetujui yang menjadi pelajaran. Untuk memperbarui sumber, tarik sumber itu lalu impor kembali."}},
+        "th": {"stringUnit": {"state": "translated", "value": "วางข้อความหรือเลือกไฟล์ TXT, MD หรือ DOCX ขนาดไม่เกิน 4 MiB สำหรับ DOCX ระบบจะอ่านเฉพาะเนื้อหาหลักและไม่รองรับไฟล์ที่มีลิงก์ภายนอก สำหรับ PDF ให้วางเฉพาะข้อความที่มีสิทธิ์คัดลอก ถอดข้อความจากเอกสารสแกนแยกต่างหาก ข้อความที่ดึงออกมาต้องมีขนาดไม่เกิน 64 KiB และยาวไม่เกิน 256 บรรทัด สำหรับแต่ละส่วนที่คัดมา ให้เลือกคำถาม 1 บรรทัดและคำตอบ 1 บรรทัด บรรทัดละไม่เกิน 2,000 อักขระ ฉบับร่างส่วนตัวจะอยู่ในอุปกรณ์นี้จนกว่าคุณจะอนุมัติหรือทิ้ง เฉพาะส่วนที่อนุมัติแล้วเท่านั้นที่จะกลายเป็นบทเรียน หากต้องการอัปเดตแหล่งข้อมูล ให้ถอนออกแล้วนำเข้าอีกครั้ง"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "متن را جای‌گذاری کنید یا یک فایل TXT، MD یا DOCX با حجم حداکثر ⁦4 MiB⁩ انتخاب کنید. از فایل DOCX فقط متن اصلی خوانده می‌شود. فایل‌های DOCX دارای پیوند خارجی پشتیبانی نمی‌شوند. از PDF فقط متنی را جای‌گذاری کنید که اجازهٔ کپی آن را دارید. اسکن‌ها را جداگانه به متن تبدیل کنید. متن استخراج‌شده نباید بیش از ⁦64 KiB⁩ یا ۲۵۶ سطر باشد. برای هر گزیده، یک سطر پرسش و یک سطر پاسخ انتخاب کنید. هر سطر می‌تواند تا ۲٬۰۰۰ نویسه داشته باشد. پیش‌نویس خصوصی تا زمانی که آن را تأیید یا حذف کنید روی این دستگاه می‌ماند. فقط گزیده‌های تأییدشده به درس تبدیل می‌شوند. برای به‌روزرسانی منبع، آن را پس بگیرید و دوباره وارد کنید."}}
       }},
     "Twin profile and permissions": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Twin profile and permissions"}},
@@ -624,12 +624,12 @@
         "uk": {"stringUnit": {"state": "translated", "value": "Профіль і дозволи Twin"}},
         "tr": {"stringUnit": {"state": "translated", "value": "Twin profili ve izinleri"}},
         "pl": {"stringUnit": {"state": "translated", "value": "Profil i uprawnienia asystenta Twin"}},
-        "ru": {"stringUnit": {"state": "translated", "value": "Профиль и разрешения двойника"}},
-        "it": {"stringUnit": {"state": "translated", "value": "Profilo e autorizzazioni di Twin"}},
-        "ko": {"stringUnit": {"state": "translated", "value": "트윈 프로필 및 권한"}},
-        "id": {"stringUnit": {"state": "translated", "value": "Profil dan izin Twin"}},
-        "th": {"stringUnit": {"state": "translated", "value": "โปรไฟล์และสิทธิ์ของ Twin"}},
-        "fa": {"stringUnit": {"state": "translated", "value": "نمایه و مجوزهای همزاد"}}
+        "ru": {"stringUnit": {"state": "translated", "value": "Профиль и разрешения AI Twin"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Profilo e autorizzazioni di AI Twin"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "AI Twin 프로필 및 권한"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Profil dan izin AI Twin"}},
+        "th": {"stringUnit": {"state": "translated", "value": "โปรไฟล์และสิทธิ์ของ AI Twin"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "نمایه و مجوزهای AI Twin"}}
       }},
     "Offline Twin looks up your approved answers by exact question. It uses no AI model, provider, network or paired computer.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Offline Twin looks up your approved answers by exact question. It uses no AI model, provider, network or paired computer."}},
@@ -645,12 +645,12 @@
         "uk": {"stringUnit": {"state": "translated", "value": "В автономному режимі Twin шукає схвалені відповіді за точним збігом запитання. Він не використовує моделі ШІ, послуг постачальників, мережі чи сполученого комп’ютера."}},
         "tr": {"stringUnit": {"state": "translated", "value": "Çevrimdışı Twin, yalnızca soru birebir eşleştiğinde onayladığınız yanıtı bulur. Yapay zekâ modeli, sağlayıcı, ağ veya eşleştirilmiş bilgisayar kullanmaz."}},
         "pl": {"stringUnit": {"state": "translated", "value": "Twin offline wyszukuje zatwierdzone odpowiedzi na podstawie dokładnej treści pytania. Nie korzysta z modelu AI, dostawcy, sieci ani sparowanego komputera."}},
-        "ru": {"stringUnit": {"state": "translated", "value": "Офлайн-Twin ищет одобренные вами ответы по точному совпадению вопроса. Он не использует модель ИИ, поставщика, сеть или сопряжённый компьютер."}},
-        "it": {"stringUnit": {"state": "translated", "value": "Twin offline cerca le risposte approvate in base al testo esatto della domanda. Non usa modelli di IA, fornitori, rete o computer associati."}},
-        "ko": {"stringUnit": {"state": "translated", "value": "오프라인 Twin은 질문이 정확히 일치할 때 승인된 답변을 찾습니다. AI 모델, 제공업체, 네트워크 또는 페어링된 컴퓨터를 사용하지 않습니다."}},
-        "id": {"stringUnit": {"state": "translated", "value": "Twin offline mencari jawaban yang Anda setujui berdasarkan pertanyaan yang sama persis. Tidak menggunakan model AI, penyedia, jaringan, atau komputer yang dipasangkan."}},
-        "th": {"stringUnit": {"state": "translated", "value": "Twin แบบออฟไลน์ค้นหาคำตอบที่คุณอนุมัติจากคำถามที่ตรงกันทุกคำ โดยไม่ใช้โมเดล AI ผู้ให้บริการ เครือข่าย หรือคอมพิวเตอร์ที่จับคู่ไว้"}},
-        "fa": {"stringUnit": {"state": "translated", "value": "Twin آفلاین با تطبیق دقیق پرسش، پاسخ‌های تأییدشدهٔ شما را پیدا می‌کند. از مدل هوش مصنوعی، ارائه‌دهنده، شبکه یا رایانهٔ جفت‌شده استفاده نمی‌کند."}}
+        "ru": {"stringUnit": {"state": "translated", "value": "В автономном режиме AI Twin ищет одобренные вами ответы по точному совпадению вопроса. Модели ИИ, услуги поставщиков, сеть и сопряжённый компьютер при этом не используются."}},
+        "it": {"stringUnit": {"state": "translated", "value": "In modalità offline, AI Twin cerca le risposte che hai approvato solo se la domanda coincide esattamente. Non usa modelli di IA, fornitori, rete o computer abbinati."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "오프라인 상태에서는 질문이 정확히 일치할 때만 AI Twin이 승인된 답변을 찾습니다. AI 모델이나 제공업체, 네트워크, 페어링된 컴퓨터는 사용하지 않습니다."}},
+        "id": {"stringUnit": {"state": "translated", "value": "Dalam mode offline, AI Twin mencari jawaban yang Anda setujui hanya jika pertanyaannya sama persis. Pencarian ini tidak menggunakan model AI, penyedia, jaringan, atau komputer yang disandingkan."}},
+        "th": {"stringUnit": {"state": "translated", "value": "เมื่อทำงานแบบออฟไลน์ AI Twin จะค้นหาคำตอบที่คุณอนุมัติไว้เฉพาะเมื่อคำถามตรงกันทุกประการ โดยไม่ใช้โมเดล AI ผู้ให้บริการ เครือข่าย หรือคอมพิวเตอร์ที่จับคู่ไว้"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "در حالت آفلاین، AI Twin فقط وقتی پرسش دقیقاً یکسان باشد پاسخ تأییدشدهٔ شما را پیدا می‌کند. برای این کار از مدل هوش مصنوعی، ارائه‌دهنده، شبکه یا رایانهٔ جفت‌شده استفاده نمی‌کند."}}
       }},
     "Twin name": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Twin name"}},
@@ -666,12 +666,12 @@
         "uk": {"stringUnit": {"state": "translated", "value": "Ім’я Twin"}},
         "tr": {"stringUnit": {"state": "translated", "value": "Twin adı"}},
         "pl": {"stringUnit": {"state": "translated", "value": "Nazwa asystenta Twin"}},
-        "ru": {"stringUnit": {"state": "translated", "value": "Имя двойника"}},
-        "it": {"stringUnit": {"state": "translated", "value": "Nome del gemello"}},
-        "ko": {"stringUnit": {"state": "translated", "value": "트윈 이름"}},
-        "id": {"stringUnit": {"state": "translated", "value": "Nama Twin"}},
-        "th": {"stringUnit": {"state": "translated", "value": "ชื่อ Twin"}},
-        "fa": {"stringUnit": {"state": "translated", "value": "نام همزاد"}}
+        "ru": {"stringUnit": {"state": "translated", "value": "Имя AI Twin"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Nome di AI Twin"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "AI Twin 이름"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Nama AI Twin"}},
+        "th": {"stringUnit": {"state": "translated", "value": "ชื่อ AI Twin"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "نام AI Twin"}}
       }},
     "Create named Twin": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Create named Twin"}},
@@ -687,12 +687,12 @@
         "uk": {"stringUnit": {"state": "translated", "value": "Створити Twin з іменем"}},
         "tr": {"stringUnit": {"state": "translated", "value": "Twin oluştur ve adlandır"}},
         "pl": {"stringUnit": {"state": "translated", "value": "Utwórz asystenta Twin i nadaj mu nazwę"}},
-        "ru": {"stringUnit": {"state": "translated", "value": "Создать двойника с именем"}},
-        "it": {"stringUnit": {"state": "translated", "value": "Crea un gemello con nome"}},
-        "ko": {"stringUnit": {"state": "translated", "value": "이름을 지정해 트윈 만들기"}},
-        "id": {"stringUnit": {"state": "translated", "value": "Buat Twin dengan nama"}},
-        "th": {"stringUnit": {"state": "translated", "value": "ตั้งชื่อและสร้าง Twin"}},
-        "fa": {"stringUnit": {"state": "translated", "value": "ایجاد همزاد با نام"}}
+        "ru": {"stringUnit": {"state": "translated", "value": "Создать AI Twin с именем"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Crea AI Twin con un nome"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "이름을 지정해 AI Twin 만들기"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Buat AI Twin dengan nama"}},
+        "th": {"stringUnit": {"state": "translated", "value": "ตั้งชื่อและสร้าง AI Twin"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "ساخت AI Twin با نام دلخواه"}}
       }},
     "Save name": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Save name"}},
@@ -729,11 +729,11 @@
         "uk": {"stringUnit": {"state": "translated", "value": "Призупинити навчання та пригадування"}},
         "tr": {"stringUnit": {"state": "translated", "value": "Öğrenmeyi ve hatırlamayı duraklat"}},
         "pl": {"stringUnit": {"state": "translated", "value": "Wstrzymaj uczenie się i przypominanie"}},
-        "ru": {"stringUnit": {"state": "translated", "value": "Приостановить обучение и воспоминание"}},
-        "it": {"stringUnit": {"state": "translated", "value": "Sospendi apprendimento e richiamo dei ricordi"}},
-        "ko": {"stringUnit": {"state": "translated", "value": "학습 및 기억 불러오기 일시 중지"}},
-        "id": {"stringUnit": {"state": "translated", "value": "Jeda pembelajaran dan pengingatan"}},
-        "th": {"stringUnit": {"state": "translated", "value": "หยุดการเรียนรู้และการเรียกคืนความจำชั่วคราว"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Приостановить обучение и поиск ответов"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Sospendi apprendimento e recupero delle risposte"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "학습 및 답변 불러오기 일시 중지"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Jeda pembelajaran dan pencarian jawaban"}},
+        "th": {"stringUnit": {"state": "translated", "value": "พักการเรียนรู้และการเรียกดูคำตอบ"}},
         "fa": {"stringUnit": {"state": "translated", "value": "توقف موقت یادگیری و یادآوری"}}
       }},
     "Resume learning and recall": {"localizations": {
@@ -750,11 +750,11 @@
         "uk": {"stringUnit": {"state": "translated", "value": "Відновити навчання та пригадування"}},
         "tr": {"stringUnit": {"state": "translated", "value": "Öğrenmeye ve hatırlamaya devam et"}},
         "pl": {"stringUnit": {"state": "translated", "value": "Wznów uczenie się i przypominanie"}},
-        "ru": {"stringUnit": {"state": "translated", "value": "Возобновить обучение и воспоминание"}},
-        "it": {"stringUnit": {"state": "translated", "value": "Riprendi apprendimento e richiamo dei ricordi"}},
-        "ko": {"stringUnit": {"state": "translated", "value": "학습 및 기억 불러오기 재개"}},
-        "id": {"stringUnit": {"state": "translated", "value": "Lanjutkan pembelajaran dan pengingatan"}},
-        "th": {"stringUnit": {"state": "translated", "value": "เรียนรู้และเรียกคืนความจำต่อ"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Возобновить обучение и поиск ответов"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Riprendi apprendimento e recupero delle risposte"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "학습 및 답변 불러오기 재개"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Lanjutkan pembelajaran dan pencarian jawaban"}},
+        "th": {"stringUnit": {"state": "translated", "value": "เรียนรู้และเรียกดูคำตอบต่อ"}},
         "fa": {"stringUnit": {"state": "translated", "value": "ازسرگیری یادگیری و یادآوری"}}
       }},
     "Learning and recall are paused.": {"localizations": {
@@ -771,11 +771,11 @@
         "uk": {"stringUnit": {"state": "translated", "value": "Навчання та пригадування призупинено."}},
         "tr": {"stringUnit": {"state": "translated", "value": "Öğrenme ve hatırlama duraklatıldı."}},
         "pl": {"stringUnit": {"state": "translated", "value": "Uczenie się i przypominanie są wstrzymane."}},
-        "ru": {"stringUnit": {"state": "translated", "value": "Обучение и воспоминание приостановлены."}},
-        "it": {"stringUnit": {"state": "translated", "value": "Apprendimento e richiamo dei ricordi sospesi."}},
-        "ko": {"stringUnit": {"state": "translated", "value": "학습 및 기억 불러오기가 일시 중지되었습니다."}},
-        "id": {"stringUnit": {"state": "translated", "value": "Pembelajaran dan pengingatan dijeda."}},
-        "th": {"stringUnit": {"state": "translated", "value": "หยุดการเรียนรู้และการเรียกคืนความจำชั่วคราวแล้ว"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Обучение и поиск ответов приостановлены."}},
+        "it": {"stringUnit": {"state": "translated", "value": "Apprendimento e recupero delle risposte in pausa."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "학습 및 답변 불러오기가 일시 중지되었습니다."}},
+        "id": {"stringUnit": {"state": "translated", "value": "Pembelajaran dan pencarian jawaban dijeda."}},
+        "th": {"stringUnit": {"state": "translated", "value": "พักการเรียนรู้และการเรียกดูคำตอบแล้ว"}},
         "fa": {"stringUnit": {"state": "translated", "value": "یادگیری و یادآوری موقتاً متوقف شده‌اند."}}
       }},
     "Export saves approved, unambiguous question and answer pairs as readable JSON. Anyone with the file can read them.": {"localizations": {
@@ -855,12 +855,12 @@
         "uk": {"stringUnit": {"state": "translated", "value": "Видалити локальний Twin"}},
         "tr": {"stringUnit": {"state": "translated", "value": "Yerel Twin’i sil"}},
         "pl": {"stringUnit": {"state": "translated", "value": "Usuń lokalnego asystenta Twin"}},
-        "ru": {"stringUnit": {"state": "translated", "value": "Удалить локального двойника"}},
-        "it": {"stringUnit": {"state": "translated", "value": "Elimina gemello locale"}},
-        "ko": {"stringUnit": {"state": "translated", "value": "로컬 트윈 삭제"}},
-        "id": {"stringUnit": {"state": "translated", "value": "Hapus Twin lokal"}},
-        "th": {"stringUnit": {"state": "translated", "value": "ลบ Twin ในเครื่อง"}},
-        "fa": {"stringUnit": {"state": "translated", "value": "حذف همزاد محلی"}}
+        "ru": {"stringUnit": {"state": "translated", "value": "Удалить локальный AI Twin"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Elimina AI Twin locale"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "이 기기의 AI Twin 삭제"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Hapus AI Twin lokal"}},
+        "th": {"stringUnit": {"state": "translated", "value": "ลบ AI Twin ในเครื่อง"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "حذف AI Twin از این دستگاه"}}
       }},
     "Delete the Twin, all messages, drafts and imported lessons from this phone?": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Delete this Twin and all its messages, drafts, and lessons, including imported lessons, from this phone?"}},
@@ -876,12 +876,12 @@
         "uk": {"stringUnit": {"state": "translated", "value": "Видалити з цього телефона цей Twin, усі його повідомлення, чернетки й уроки, зокрема імпортовані?"}},
         "tr": {"stringUnit": {"state": "translated", "value": "Bu Twin ve ona ait tüm mesajlar, taslaklar ve dersler, içe aktarılan dersler de dahil olmak üzere bu telefondan silinsin mi?"}},
         "pl": {"stringUnit": {"state": "translated", "value": "Usunąć z tego telefonu asystenta Twin oraz wszystkie jego wiadomości, szkice i lekcje, w tym zaimportowane?"}},
-        "ru": {"stringUnit": {"state": "translated", "value": "Удалить с этого телефона Twin, все сообщения, черновики и импортированные уроки?"}},
-        "it": {"stringUnit": {"state": "translated", "value": "Eliminare da questo telefono Twin, tutti i messaggi, le bozze e le lezioni importate?"}},
-        "ko": {"stringUnit": {"state": "translated", "value": "이 휴대전화에서 Twin, 모든 메시지, 초안 및 가져온 학습 내용을 삭제할까요?"}},
-        "id": {"stringUnit": {"state": "translated", "value": "Hapus Twin, semua pesan, draf, dan pelajaran yang diimpor dari ponsel ini?"}},
-        "th": {"stringUnit": {"state": "translated", "value": "ลบ Twin ข้อความทั้งหมด ฉบับร่าง และบทเรียนที่นำเข้าออกจากโทรศัพท์เครื่องนี้หรือไม่"}},
-        "fa": {"stringUnit": {"state": "translated", "value": "Twin، همهٔ پیام‌ها، پیش‌نویس‌ها و درس‌های واردشده از این تلفن حذف شوند؟"}}
+        "ru": {"stringUnit": {"state": "translated", "value": "Удалить с этого телефона AI Twin и все его сообщения, черновики и уроки, включая импортированные?"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Vuoi eliminare da questo telefono questo AI Twin e tutti i suoi messaggi, le bozze e le lezioni, incluse quelle importate?"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "이 휴대전화에서 이 AI Twin과 관련 메시지, 초안, 학습 내용을 모두 삭제할까요? 가져온 학습 내용도 삭제됩니다."}},
+        "id": {"stringUnit": {"state": "translated", "value": "Hapus AI Twin ini beserta semua pesan, draf, dan pelajarannya dari ponsel ini, termasuk pelajaran yang diimpor?"}},
+        "th": {"stringUnit": {"state": "translated", "value": "ลบ AI Twin นี้พร้อมข้อความ ฉบับร่าง และบทเรียนทั้งหมด รวมถึงบทเรียนที่นำเข้า ออกจากโทรศัพท์เครื่องนี้ไหม"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "آیا این AI Twin همراه با همهٔ پیام‌ها، پیش‌نویس‌ها و درس‌هایش، از جمله درس‌های واردشده، از این تلفن حذف شود؟"}}
       }},
     "Cancel": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Cancel"}},
@@ -939,12 +939,12 @@
         "uk": {"stringUnit": {"state": "translated", "value": "Рецензований відповідь"}},
         "tr": {"stringUnit": {"state": "translated", "value": "Değiştirilmiş Cevap"}},
         "pl": {"stringUnit": {"state": "translated", "value": "Przegląd odpowiedzi"}},
-        "ru": {"stringUnit": {"state": "translated", "value": "Ревизируемый ответ"}},
-        "it": {"stringUnit": {"state": "translated", "value": "Risposta revisata"}},
-        "ko": {"stringUnit": {"state": "translated", "value": "개정된 답변"}},
-        "id": {"stringUnit": {"state": "translated", "value": "Jawaban yang disemak kembali"}},
-        "th": {"stringUnit": {"state": "translated", "value": "คําตอบที่ได้รับการตรวจสอบ"}},
-        "fa": {"stringUnit": {"state": "translated", "value": "پاسخ های بازنگری"}}
+        "ru": {"stringUnit": {"state": "translated", "value": "Изменённый ответ"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Risposta modificata"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "수정한 답변"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Jawaban yang direvisi"}},
+        "th": {"stringUnit": {"state": "translated", "value": "คำตอบที่แก้ไขแล้ว"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "پاسخ ویرایش‌شده"}}
       }},
     "Save for review": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Save for review"}},
@@ -983,10 +983,10 @@
         "pl": {"stringUnit": {"state": "translated", "value": "Przed zapisaniem usuń dane logowania lub płatności. Zablokowanej treści nie zapisano."}},
         "ru": {"stringUnit": {"state": "translated", "value": "Перед сохранением удалите данные для входа или оплаты. Заблокированное содержимое не сохранено."}},
         "it": {"stringUnit": {"state": "translated", "value": "Rimuovi credenziali o dati di pagamento prima di salvare. Il contenuto bloccato non è stato salvato."}},
-        "ko": {"stringUnit": {"state": "translated", "value": "저장하기 전에 로그인 정보나 결제 정보를 제거하세요. 차단된 내용은 저장되지 않았습니다."}},
+        "ko": {"stringUnit": {"state": "translated", "value": "저장하기 전에 인증 정보나 결제 정보를 삭제하세요. 차단된 내용은 저장되지 않았습니다."}},
         "id": {"stringUnit": {"state": "translated", "value": "Hapus kredensial atau detail pembayaran sebelum menyimpan. Konten yang diblokir tidak disimpan."}},
-        "th": {"stringUnit": {"state": "translated", "value": "นำข้อมูลเข้าสู่ระบบหรือข้อมูลการชำระเงินออกก่อนบันทึก เนื้อหาที่ถูกบล็อกไม่ได้รับการบันทึก"}},
-        "fa": {"stringUnit": {"state": "translated", "value": "پیش از ذخیره، اطلاعات ورود یا پرداخت را حذف کنید. محتوای مسدودشده ذخیره نشد."}}
+        "th": {"stringUnit": {"state": "translated", "value": "นำข้อมูลยืนยันตัวตนหรือข้อมูลการชำระเงินออกก่อนบันทึก ระบบไม่ได้บันทึกเนื้อหาที่ถูกบล็อก"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "پیش از ذخیره، اطلاعات احراز هویت یا پرداخت را حذف کنید. محتوای مسدودشده ذخیره نشد."}}
       }}
   },
   "version": "1.0"

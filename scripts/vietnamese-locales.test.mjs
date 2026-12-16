@@ -59,7 +59,7 @@ const standingPermission = {
   "ko": "이 도구를 항상 허용",
   "id": "Selalu izinkan alat ini",
   "th": "อนุญาตให้ใช้เครื่องมือนี้เสมอ",
-  "fa": "همیشه اجازهٔ استفاده از این ابزار را بده"
+  "fa": "همیشه اجازهٔ استفاده از این ابزار را بدهید"
 };
 
 const twinActions = {

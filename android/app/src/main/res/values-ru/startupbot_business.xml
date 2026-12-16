@@ -34,6 +34,6 @@
     <string name="ken_saved">Сохранённые задачи Ken</string>
     <string name="ken_empty">Нет сохранённых задач</string>
     <string name="ken_expires">Срок хранения до</string>
-    <string name="ken_forget">Удалить сохранённую копию и остановить следующие шаги?</string>
+    <string name="ken_forget">Удалить сохранённую копию и отменить все оставшиеся шаги?</string>
     <string name="ken_unavailable">Не удалось открыть задачу. Обновите и повторите попытку.</string>
 </resources>

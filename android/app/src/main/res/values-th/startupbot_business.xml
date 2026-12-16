@@ -34,6 +34,6 @@
     <string name="ken_saved">งานที่บันทึกไว้ของ Ken</string>
     <string name="ken_empty">ไม่มีงานที่บันทึกไว้</string>
     <string name="ken_expires">หมดอายุ</string>
-    <string name="ken_forget">ลบสำเนาที่บันทึกไว้และหยุดขั้นตอนถัดไปไหม</string>
+    <string name="ken_forget">ลบสำเนาที่บันทึกไว้และหยุดขั้นตอนที่เหลือทั้งหมดไหม</string>
     <string name="ken_unavailable">เปิดงานที่บันทึกไว้ไม่ได้ โปรดรีเฟรชแล้วลองอีกครั้ง</string>
 </resources>

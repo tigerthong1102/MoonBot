@@ -62,6 +62,7 @@ struct MobileChatButton: View {
 private struct LoginField: View {
     let label: Text
     @Binding var value: String
+    @FocusState private var editing: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -72,8 +73,12 @@ private struct LoginField: View {
             TextField(text: $value, prompt: Text(verbatim: "")) { label }
                 .accessibilityLabel(label)
                 .textFieldStyle(.roundedBorder)
+                .focused($editing)
+                .frame(minHeight: 44)
                 .environment(\.layoutDirection, .leftToRight)
         }
+        .contentShape(Rectangle())
+        .onTapGesture { editing = true }
     }
 }
 

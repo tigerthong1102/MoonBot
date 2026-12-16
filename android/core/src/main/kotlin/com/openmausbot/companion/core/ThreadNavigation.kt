@@ -5,8 +5,12 @@ data class BotThreadGroup(val project: BotProject?, val tasks: List<BotTask>) {
     val id: String get() = project?.let { "project:${it.id}" } ?: "unfiled"
 }
 
+internal const val UNTITLED_THREAD = "Untitled thread"
+
 val BotTask.displayTitle: String
-    get() = title.trim().ifEmpty { "Untitled thread" }
+    get() = displayTitle(UNTITLED_THREAD)
+
+fun BotTask.displayTitle(untitled: String): String = title.trim().ifEmpty { untitled }
 
 val BotTask.isWorking: Boolean
     get() = activity == "working" || activity == "running" || busy == true
@@ -56,6 +60,7 @@ fun Bot.threadGroups(
     includingClosed: Boolean = false,
     now: Long = System.currentTimeMillis(),
     queuedThreadIds: Set<String> = emptySet(),
+    untitled: String = UNTITLED_THREAD,
 ): List<BotThreadGroup> {
     val search = matching.trim()
     val threads = when {
@@ -88,7 +93,7 @@ fun Bot.threadGroups(
     if (search.isEmpty()) return groups
     return groups.mapNotNull { group ->
         if (group.project?.name?.contains(search, ignoreCase = true) == true) group
-        else group.tasks.filter { it.displayTitle.contains(search, ignoreCase = true) }
+        else group.tasks.filter { it.displayTitle(untitled).contains(search, ignoreCase = true) }
             .takeIf { it.isNotEmpty() }?.let { BotThreadGroup(group.project, it) }
     }
 }

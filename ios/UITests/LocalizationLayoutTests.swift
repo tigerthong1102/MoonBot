@@ -82,7 +82,7 @@ final class LocalizationLayoutTests: XCTestCase {
             XCTAssertTrue(app.buttons["mobile-login-cancel"].isHittable, tag)
             snapshot(app, "\(tag)-email")
             // Stay on the local entry form. Never request a real sign-in code.
-            email.tap()
+            email.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: -5)).tap()
             let address = "layout@example.invalid"
             email.typeText(address)
             let cancel = app.buttons["mobile-login-cancel"]
@@ -93,9 +93,25 @@ final class LocalizationLayoutTests: XCTestCase {
             XCTAssertLessThanOrEqual(email.frame.maxX, screen.maxX - 12, tag)
             let keyboard = app.keyboards.firstMatch
             if keyboard.exists {
+                let tutorial = keyboard.buttons["Continue"]
+                if tag == "hi", tutorial.exists, tutorial.isHittable { tutorial.tap() }
                 XCTAssertLessThanOrEqual(email.frame.maxY, keyboard.frame.minY + 1, tag)
                 snapshot(app, "\(tag)-keyboard")
             }
+            for _ in 0..<2 {
+                if send.isHittable && (!keyboard.exists || send.frame.maxY <= keyboard.frame.minY + 1) { break }
+                let origin = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0))
+                let top = cancel.frame.maxY + 15
+                let bottom = keyboard.exists ? keyboard.frame.minY - 82 : screen.maxY - 32
+                origin.withOffset(CGVector(dx: 0, dy: bottom)).press(
+                    forDuration: 0.04, thenDragTo: origin.withOffset(CGVector(dx: 0, dy: top))
+                )
+            }
+            XCTAssertTrue(send.isHittable, tag)
+            XCTAssertLessThanOrEqual(send.frame.maxY, keyboard.exists ? keyboard.frame.minY + 1 : screen.maxY, tag)
+            XCTAssertGreaterThanOrEqual(send.frame.minX, screen.minX + 12, tag)
+            XCTAssertLessThanOrEqual(send.frame.maxX, screen.maxX - 12, tag)
+            snapshot(app, "\(tag)-send")
             cancel.tap()
             XCTAssertTrue(entry.waitForExistence(timeout: 5), tag)
         }

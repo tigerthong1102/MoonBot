@@ -21,6 +21,14 @@ export function marketPanel(data,{node,t,button,request,locale}) {
     row.append(label);
     return input;
   }
+  if (!data.paused && !data.stale) {
+    const area=field("marketArea",90,box);
+    const previous=data.marketArea??"";
+    area.value=previous || (data.location?.operates?.length<=90 ? data.location.operates : "");
+    const save=button(t("save"),()=>send("competitorArea",{area:area.value.trim()}),box);
+    area.oninput=()=>{save.disabled=previous===area.value.trim() || /[|｜◇]/u.test(area.value);};
+    area.oninput();
+  } else if (data.marketArea) box.append(present(node,"p",data.marketArea));
   if (!data.paused && !data.stale && competitors.length<12) {
     const name=field("marketName",80,box);
     const add=button(t("marketAdd"),()=>send("competitorAdd",{name:name.value.trim()}),box);
@@ -46,6 +54,7 @@ export function marketPanel(data,{node,t,button,request,locale}) {
       section.dataset.kenSection="";
       section.append(node("strong",new Date(observation.at).toLocaleDateString(locale)),
         present(node,"p",observation.note),present(node,"small",observation.source));
+      if (observation.area) section.append(present(node,"small",observation.area));
       row.append(section);
     }
     if (!data.paused) {
@@ -63,7 +72,7 @@ export function marketPanel(data,{node,t,button,request,locale}) {
   return box;
 }
 
-export function suggestCompetitors({goal,t,button,parent,node,competitors=[],update}) {
+export function suggestCompetitors({goal,t,button,parent,node,marketArea,competitors=[],update}) {
   const options=[];
   function choice(label,text,container) {
     const control=button(label,()=>{
@@ -74,7 +83,16 @@ export function suggestCompetitors({goal,t,button,parent,node,competitors=[],upd
     },container);
     options.push({control,text});
   }
-  choice(t("marketAsk"),t("marketPrompt"),parent);
+  if (marketArea) choice(t("marketAsk")+" · "+marketArea,t("marketPrompt").replace("◇",()=>marketArea),parent);
+  else {
+    const ask=button(t("marketAsk"),()=>{
+      const panel=parent.querySelector("[data-competitors]");
+      if (!panel) return;
+      panel.open=true;
+      panel.querySelector("input")?.focus();
+    },parent);
+    ask.title=t("marketArea");
+  }
   if (competitors.length) {
     const insert=node("details");
     insert.append(node("summary","+ "+t("marketTitle")));

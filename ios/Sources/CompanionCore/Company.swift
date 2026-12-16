@@ -78,6 +78,7 @@ public struct CompanyRecord: Decodable, Sendable, Identifiable {
     public struct Competitor: Decodable, Identifiable, Sendable {
         public struct Observation: Decodable, Sendable {
             public let note, source: String
+            public let area: String?
             public let at: Int64
         }
         public let id, name: String
@@ -87,6 +88,7 @@ public struct CompanyRecord: Decodable, Sendable, Identifiable {
     public struct Suggestion: Decodable, Sendable {
         public let name, reason: String
     }
+    public let marketArea: String?
     public let competitors: [Competitor]?
     public let competitorIdeas: [Suggestion]?
     public var businessType: String? {
@@ -153,6 +155,7 @@ public enum CompanyAction: Sendable {
         return !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
             text.utf16.count <= 600 && text.rangeOfCharacter(from: excluded) == nil
     }
+    case serviceArea(CompanyRecord, area: String)
     case track(CompanyRecord, name: String)
     case observe(CompanyRecord, entry: String, note: String, source: String)
     case removeCompetitor(CompanyRecord, entry: String)
@@ -165,6 +168,11 @@ public enum CompanyAction: Sendable {
     func body(account: String) throws -> [String: Any] {
         var body: [String: Any] = ["account": account]
         switch self {
+        case let .serviceArea(record, area):
+            try record.prepareMarketChange(&body, entry: nil)
+            guard let value = area.isEmpty ? "" : Self.validArea(area) else { throw CocoaError(.coderInvalidValue) }
+            body["action"] = "competitorArea"
+            body["area"] = value
         case let .track(record, name):
             try record.prepareMarketChange(&body, entry: nil)
             guard let value = Self.marketField(name, 80), (record.competitors?.count ?? 0) < 12 else { throw CocoaError(.coderInvalidValue) }
@@ -286,6 +294,11 @@ extension CompanyRecord {
 }
 
 extension CompanyAction {
+    public static func validArea(_ raw: String) -> String? {
+        guard let area = marketField(raw, 90), area.rangeOfCharacter(from: CharacterSet(charactersIn: "|｜◇")) == nil else { return nil }
+        return area
+    }
+
     public static func marketField(_ raw: String, _ limit: Int) -> String? {
         let value = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !value.isEmpty, value.utf16.count <= limit,
@@ -296,20 +309,23 @@ extension CompanyAction {
     func verifyMarketChange(_ result: CompanyRecord) throws {
         guard let items = result.competitors else {
             switch self {
-            case .track, .observe, .removeCompetitor: throw URLError(.cannotParseResponse)
+            case .serviceArea, .track, .observe, .removeCompetitor: throw URLError(.cannotParseResponse)
             default: return
             }
         }
         let prior: CompanyRecord
         let valid: Bool
         switch self {
+        case let .serviceArea(record, area):
+            prior = record
+            valid = area.isEmpty ? result.marketArea == nil : result.marketArea == Self.validArea(area)
         case let .track(record, name):
             prior = record
             valid = items.first?.name == Self.marketField(name, 80) && items.count == (record.competitors?.count ?? 0) + 1
         case let .observe(record, entry, note, source):
             prior = record
             let latest = items.first { $0.id == entry }?.observations.first
-            valid = latest?.note == Self.marketField(note, 180) && latest?.source == Self.marketField(source, 160)
+            valid = latest?.area == record.marketArea && latest?.note == Self.marketField(note, 180) && latest?.source == Self.marketField(source, 160)
         case let .removeCompetitor(record, entry):
             prior = record
             valid = !items.contains { $0.id == entry } && items.count + 1 == record.competitors?.count

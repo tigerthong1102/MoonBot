@@ -14,11 +14,12 @@ const button=(label,onclick,parent)=>{
 
 it("does not promote names from rejected, replaced or incomplete work, or from a different company",()=>{
   const profile={name:"Studio"};
-  const task={ken:true,status:"accepted",output:"? Riverside | near the same schools\n? studio | ignore\n? RIVERSIDE | duplicate"};
+  const task={ken:true,status:"accepted",question:"Riverside near the same schools in Leeds\n? Name | Leeds | proof",
+    output:"? Riverside | Leeds | near the same schools in Leeds\n? studio | Leeds | ignore\n? RIVERSIDE | Leeds | duplicate"};
   const tasks=[task,{...task,incomplete:true,output:"? Wrong | incomplete"},{...task,status:"rejected",output:"? Other | rejected"}];
-  const state={profile,tasks,objective:{status:"accepted",summary:{decision:"? Firm | stale",replaced:["draft"]}}};
+  const state={profile,tasks,marketArea:"Leeds",objective:{status:"accepted",summary:{decision:"? Firm | stale",replaced:["draft"]}}};
   const data=marketView(state,1000);
-  expect(data.competitorIdeas).toEqual([{name:"Riverside",reason:"near the same schools"}]);
+  expect(data.competitorIdeas).toEqual([{name:"Riverside",reason:"near the same schools in Leeds"}]);
   expect(state.competitors).toBeUndefined();
   const request=vi.fn();
   const row=marketPanel({...data,id:"company",revision:3},{node,t,request,locale:"en",button});
@@ -52,11 +53,11 @@ it("prepares an editable request without overwriting the brief or automatically 
   const goal=node("textarea"),parent=node("div");
   goal.value="Handmade products";
   goal.maxLength=400;
-  const update=suggestCompetitors({goal,t,button,parent,update:()=>update()});
+  const update=suggestCompetitors({goal,t,button,parent,marketArea:"Leeds",update:()=>update()});
   update();
   const control=parent.querySelector("button");
   control.click();
-  expect(goal.value).toBe("Handmade products\n"+t("marketPrompt"));
+  expect(goal.value).toBe("Handmade products\n"+t("marketPrompt").replace("◇","Leeds"));
   expect(control.disabled).toBe(true);
   goal.value="a".repeat(390);
   update();
@@ -79,8 +80,74 @@ it("shares a selected name in the editable message only, keeping the source and 
 
 it("offers an accepted Ken recommendation without turning it into an observation",()=>{
   const profile={name:"Studio"};
-  const state={profile,tasks:[],objective:{status:"accepted",summary:{decision:"? Lotus | Serves the same buyers"}}};
-  expect(marketView(state,1000)).toEqual({competitors:[],competitorIdeas:[{name:"Lotus",reason:"Serves the same buyers"}]});
+  const state={profile,tasks:[],marketArea:"City A",objective:{status:"accepted",
+    goal:"Lotus serves City A buyers\n? Name | City A | evidence",summary:{decision:"? Lotus | City A | serves City A buyers"}}};
+  expect(marketView(state,1000)).toEqual({competitors:[],competitorIdeas:[{name:"Lotus",reason:"serves City A buyers"}]});
   changeCompetitors(state,{action:"competitorAdd",name:"Lotus"},1000);
   expect(marketView(state,1000)).toMatchObject({competitors:[{name:"Lotus",observations:[],due:true}],competitorIdeas:[]});
+});
+
+it("accepts delivery into the approved market and drops unsupported, out-of-area and outdated suggestions",()=>{
+  const area="Bến Tre, VN";
+  const question=["Vựa A giao sỉ Bến Tre, VN", "Vựa B chỉ giao Huế, VN", "Vựa C ở xa, giao Bến Tre, VN trong ngày",
+    "? Tên | Bến Tre, VN | bằng chứng"].join("\n");
+  const output=["? Vựa A | Bến Tre, VN | giao sỉ Bến Tre, VN", "? Vựa B | Huế, VN | chỉ giao Huế, VN",
+    "? Vựa B | Bến Tre, VN | chỉ giao Huế, VN", "? Vựa B | Bến Tre, VN | giao Bến Tre, VN",
+    "? Vựa D | Bến Tre, VN | giao sỉ Bến Tre, VN", "? Vựa C | Bến Tre, VN | giao Bến Tre, VN trong ngày"].join("\n");
+  const task={ken:true,status:"accepted",question,output};
+  const state={profile:{name:"Vựa thử"},location:{city:"Huế",country:"VN"},tasks:[task]};
+  const ideas=()=>marketView(state,12).competitorIdeas?.map(x=>x.name)??[];
+  expect(ideas()).toEqual([]);
+  const save=area=>changeCompetitors(state,{action:"competitorArea",area},0);
+  for (const invalid of [" ","bad|input","a\nb","a".repeat(91),1]) expect(()=>save(invalid)).toThrow();
+  save(area.normalize("NFD"));
+  expect(ideas()).toEqual(["Vựa A","Vựa C"]);
+  for (const override of [{status:"rejected"},{incomplete:true},{question:question.split("\n")[0]}]) {
+    state.tasks=[{...task,...override}];
+    expect(ideas()).toEqual([]);
+  }
+  state.tasks=[task];
+  changeCompetitors(state,{action:"competitorAdd",name:"Vựa A"},8);
+  const entry=state.competitors[0].id;
+  changeCompetitors(state,{action:"competitorNote",entry,note:"Giao sỉ",source:"Sổ thử"},10);
+  expect(marketView(state,12).competitors[0].due).toBe(false);
+  save("Huế, VN");
+  expect(ideas()).toEqual([]);
+  const old=marketView(state,12).competitors[0];
+  expect(old.due).toBe(true);
+  expect(old.observations[0].area.normalize("NFC")).toBe(area);
+  save("");
+  expect(state.marketArea).toBeUndefined();
+});
+
+it("opens the service area editor instead of guessing from a legal address",()=>{
+  const parent=node("div"),goal=node("textarea"),request=vi.fn();
+  const market=marketPanel({id:"shop",revision:1,location:{city:"Lyon"}},{node,t,button,request,locale:"en"});
+  parent.append(market);
+  const update=suggestCompetitors({goal,t,button,parent,node,update:()=>update()});
+  parent.lastChild.click();
+  expect(market.open).toBe(true);
+  const input=market.querySelector("input");
+  expect(input.value).toBe("");
+  expect(goal.value).toBe("");
+  expect(request).not.toHaveBeenCalled();
+  input.value="Arles, France";
+  input.dispatchEvent(new Event("input"));
+  market.querySelector("button").click();
+  expect(request).toHaveBeenCalledWith("competitorArea",{id:"shop",revision:1,area:"Arles, France"});
+});
+
+it("passes market constraints to planning, independent analysis, audit and final review",async()=>{
+  const {kenTurn}=await import("../apps/ai-pilot/commercial/ken-team.mjs");
+  const state={text:"Wholesale only within 12 km\n? Name | Bến Tre, VN | coverage evidence",
+    history:[],roles:[{name:"Analyst",task:"Check service",independent:true}]};
+  for(const step of [0,1,2,3]) {
+    const {body}=kenTurn(state,step);
+    expect(body.messages[0].content).toContain("radius, channel, delivery time");
+    expect(body.messages[0].content).toContain("ask separately without a candidate line");
+    expect(JSON.parse(body.messages[1].content).brief).toBe(state.text);
+  }
+  const {body}=kenTurn({text:"Which accounts overlap?",history:[]},0);
+  expect(body.messages[0].content).toContain("Never infer reach from headquarters");
+  expect(body.messages[0].content).not.toContain("Bến Tre");
 });

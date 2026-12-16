@@ -1,0 +1,6 @@
+// Only the owner-visible brief carries a service area into model calls.
+export function marketGuidance(brief) {
+  const rule=" For market decisions use the actual service area, customers and channels. Never infer reach from headquarters, language or legal address. Ask if unclear. ";
+  if (!/[?？][^|\n]+\| [^|\n]+ \|/u.test(brief)) return rule;
+  return rule+"Respect the stated country, region, locality and delivery or online limits. Compare only alternatives serving the same buyers there. Require evidence of coverage even for nearby or online sellers. An outside supplier qualifies only with documented service into this area. Check every narrower constraint in the brief including radius, channel, delivery time and current terms. If any is uncertain, ask separately without a candidate line. Do not expand the market. For each supported candidate use a separate line with ? Name | exact area from template | exact short quote including the exact area from the same brief line as the name showing service there. Omit unsupported names. If missing, ask for local evidence or suggest a type of substitute to check. Never claim a search. ";
+}

@@ -192,7 +192,7 @@ export function companyStore(db, {localOnly = false} = {}) {
       bump.run(owner);
       return index();
     }
-    if (["competitorAdd","competitorNote","competitorRemove"].includes(action)) {
+    if (["competitorArea","competitorAdd","competitorNote","competitorRemove"].includes(action)) {
       changeCompetitors(state,body,now);
     } else if (action==="kenSkillsCommit") {
       if (!localOnly || !Array.isArray(skills) || state.profile.revoked || state.objective) invalid();
@@ -253,6 +253,7 @@ export function companyStore(db, {localOnly = false} = {}) {
       delete state.location;
       delete state.skills;
       delete state.competitors;
+      delete state.marketArea;
       history.clear(owner,id);
       state.history = [];
       delete state.schedule;

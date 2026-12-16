@@ -22,11 +22,16 @@ private const val customType = 1
 internal class BusinessSelection {
     var choice by mutableIntStateOf(-1)
     var custom by mutableStateOf("")
+    var area by mutableStateOf("")
+    val validArea: Boolean
+        get() = area.isNotBlank() && area.trim().length <= 90 &&
+            area.none { it.isISOControl() || it.category == CharCategory.FORMAT || it in "|｜◇\u2028\u2029" }
     var competitors by mutableStateOf("")
     var suggest by mutableStateOf(false)
 
     fun reset() {
         choice = -1
+        area = ""
         competitors = ""
         suggest = false
         custom = ""
@@ -47,7 +52,11 @@ internal class BusinessSelection {
             parts.add(stringResource(R.string.ken_market_title) + " · " + names)
         }
         parts.add(brief)
-        if (suggest) parts.add(stringResource(R.string.ken_market_prompt))
+        if (suggest || area.isNotEmpty()) {
+            if (!validArea) return ""
+            if (suggest) parts.add(stringResource(R.string.ken_market_prompt).replace("◇", area.trim()))
+            else parts.add(stringResource(R.string.ken_market_area) + " · " + area.trim())
+        }
         return parts.joinToString("\n")
     }
 }
@@ -79,6 +88,15 @@ internal fun BusinessPicker(selection: BusinessSelection, enabled: Boolean) {
         )
     }
     OutlinedTextField(
+        value = selection.area,
+        onValueChange = { selection.area = it },
+        enabled = enabled,
+        singleLine = true,
+        label = { Text(stringResource(R.string.ken_market_area)) },
+        supportingText = { Text("${selection.area.length}/90") },
+        isError = (selection.suggest || selection.area.isNotEmpty()) && !selection.validArea,
+    )
+    OutlinedTextField(
         value = selection.competitors,
         onValueChange = { selection.competitors = it },
         enabled = enabled,
@@ -91,5 +109,5 @@ internal fun BusinessPicker(selection: BusinessSelection, enabled: Boolean) {
         selected = selection.suggest, enabled = enabled, onClick = { selection.suggest = !selection.suggest },
         label = { Text(stringResource(R.string.ken_market_ask)) },
     )
-    if (selection.suggest) Text(stringResource(R.string.ken_market_prompt))
+    if (selection.suggest) Text(stringResource(R.string.ken_market_prompt).replace("◇", selection.area.trim().ifEmpty { "…" }))
 }

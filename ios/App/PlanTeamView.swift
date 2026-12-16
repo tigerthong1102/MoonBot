@@ -25,6 +25,7 @@ struct PlanTeamView: View {
     @State private var failed = false
     @State private var business = ""
     @State private var custom = ""
+    @State private var area = ""
     @State private var competitors = ""
     @State private var suggest = false
     @State private var amendment = ""
@@ -46,7 +47,13 @@ struct PlanTeamView: View {
             parts.append(String(localized: "business.marketTitle", locale: locale) + " · " + names)
         }
         parts.append(brief)
-        if suggest { parts.append(String(localized: "business.marketPrompt", locale: locale)) }
+        if suggest {
+            guard let saved = CompanyAction.validArea(area) else { return "" }
+            parts.append(String(localized: "business.marketPrompt", locale: locale).replacingOccurrences(of: "◇", with: saved))
+        } else if !area.isEmpty {
+            guard let saved = CompanyAction.validArea(area) else { return "" }
+            parts.append(String(localized: "business.marketArea", locale: locale) + " · " + saved)
+        }
         return parts.joined(separator: "\n")
     }
 
@@ -63,10 +70,15 @@ struct PlanTeamView: View {
                     .accessibilityIdentifier("ken-save-progress")
                 BusinessTypePicker(selection: $business, custom: $custom, optional: true)
                 DisclosureGroup("business.marketTitle") {
+                    KenLabeledField(title: "business.marketArea", text: $area, axis: .vertical, identifier: "team-area")
                     KenLabeledField(title: "business.marketName", text: $competitors, axis: .vertical, identifier: "team-competitors")
                     Toggle("business.marketAsk", isOn: $suggest)
                         .accessibilityIdentifier("team-competitor-suggestions")
-                    if suggest { Text("business.marketPrompt").font(.footnote).foregroundStyle(.secondary) }
+                    if suggest {
+                        let text = String(localized: "business.marketPrompt", locale: locale)
+                        Text(verbatim: text.replacingOccurrences(of: "◇", with: CompanyAction.validArea(area) ?? "…"))
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
                 }
             }
             let start = PlanTeamReview(account: account, plan: plan, model: model, brief: typedBrief, adaptive: model.isEmpty, saveProgress: remember)
@@ -181,7 +193,7 @@ struct PlanTeamView: View {
             .onChange(of: plan.models) { automatic = false; confirming = false }
             .onChange(of: plan.active) { if !plan.active { automatic = false; confirming = false } }
         if team.stopped || team.completed || team.uncertain || team.saveProgress {
-            Button { review = nil; failed = false; business = ""; custom = ""; competitors = ""; suggest = false; amendment = ""; remember = false; saved = nil } label: { Text("Clear review", tableName: "StartupBotMobile") }
+            Button { review = nil; failed = false; business = ""; custom = ""; competitors = ""; area = ""; suggest = false; amendment = ""; remember = false; saved = nil } label: { Text("Clear review", tableName: "StartupBotMobile") }
                 .disabled(running != nil)
         }
     }

@@ -13,6 +13,18 @@ final class CompanyCompetitorTests: XCTestCase {
 
     private let one = #"[{"id":"e","name":"Café","observations":[],"due":true}]"#
 
+    func testServiceAreaRequiresExactRecordAndConfirmation() throws {
+        let action = CompanyAction.serviceArea(try record(1, "[]"), area: "  Bến Tre, VN ")
+        let body = try action.body(account: "owner")
+        XCTAssertEqual(body["action"] as? String, "competitorArea")
+        XCTAssertEqual(body["area"] as? String, "Bến Tre, VN")
+        XCTAssertThrowsError(try action.verifyMarketChange(record(2, "[]")))
+        try action.verifyMarketChange(record(2, #"[],"marketArea":"Bến Tre, VN""#))
+        XCTAssertNil(CompanyAction.validArea("A|B"))
+        XCTAssertNil(CompanyAction.validArea("A\nB"))
+        XCTAssertNil(CompanyAction.validArea(String(repeating: "a", count: 91)))
+    }
+
     func testTrackRequiresSupportAndChecksTheResponse() throws {
         let track = CompanyAction.track(try record(3, "[]"), name: " Café ")
         XCTAssertEqual(try track.body(account: "owner")["name"] as? String, "Café")

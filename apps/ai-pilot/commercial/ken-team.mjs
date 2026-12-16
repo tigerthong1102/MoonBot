@@ -1,3 +1,4 @@
+import {marketGuidance} from "../opc-market-guidance.mjs";
 import { councilRound } from "./council-round.mjs";
 import { enabledModels, spendable } from "./allowance.mjs";
 import { automaticCandidate, kenOutput, kenRecommendation } from "./ken-routing.mjs";
@@ -62,7 +63,7 @@ export function kenTurn(state, step, options = []) {
   const timeline = state.corrections?.length
     ? "Handoffs start at step 2. Apply beforeStep N from N onward. Later corrections do not imply earlier errors. " : "";
   const build = () => ({ messages: [
-    { role: "system", content: guard + timeline + (step ? execution : "") + (round ? round.instruction + " " : "") + instruction },
+    { role: "system", content: guard + marketGuidance(brief) + timeline + (step ? execution : "") + (round ? round.instruction + " " : "") + instruction },
     { role: "user", content: JSON.stringify(context) },
   ] });
   let body = build();

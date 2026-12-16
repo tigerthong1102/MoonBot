@@ -5,6 +5,7 @@ struct CompanyCompetitors: View {
     let company: CompanyRecord
     let readOnly: Bool
     let run: (CompanyAction) -> Void
+    @State private var area = ""
     @State private var name = ""
     @State private var expanded = false
     @State private var removal: CompanyRecord.Competitor?
@@ -22,6 +23,15 @@ struct CompanyCompetitors: View {
             Section {
                 DisclosureGroup(isExpanded: $expanded) {
                     Text("business.marketHelp").font(.footnote).foregroundStyle(.secondary)
+                    if !readOnly && !company.stale {
+                        KenLabeledField(title: "business.marketArea", text: $area, axis: .vertical, identifier: "competitor-area")
+                        Button("Save changes") { run(.serviceArea(company, area: area)) }
+                            .disabled((!area.isEmpty && CompanyAction.validArea(area) == nil) ||
+                                      (CompanyAction.validArea(area) ?? "") == (company.marketArea ?? ""))
+                            .accessibilityIdentifier("competitor-area-save")
+                    } else if let saved = company.marketArea {
+                        Text(verbatim: saved)
+                    }
                     if !readOnly && !company.stale && entries.count < 12 {
                         KenLabeledField(title: "business.marketName", text: $name, axis: .vertical, identifier: "competitor-name")
                         Button("business.marketAdd") { run(.track(company, name: name)) }
@@ -51,8 +61,8 @@ struct CompanyCompetitors: View {
                         }
                     }
                 }
-                .accessibilityIdentifier("competitors")
             }
+            .onChange(of: company.marketArea, initial: true) { _, value in area = value ?? "" }
             .onChange(of: company.competitors?.count) { _, _ in name = "" }
             .confirmationDialog("business.marketDelete", isPresented: Binding(
                 get: { removal != nil }, set: { if !$0 { removal = nil } }
@@ -78,6 +88,7 @@ private struct CompetitorRow: View {
                 let item = entry.observations[index]
                 VStack(alignment: .leading, spacing: 4) {
                     Text(Date(timeIntervalSince1970: Double(item.at)/1000), format: .dateTime).font(.footnote)
+                    if let area = item.area { Text(verbatim: area).font(.caption) }
                     Text(verbatim: item.note)
                     Text(verbatim: item.source).font(.footnote).foregroundStyle(.secondary)
                 }

@@ -36,7 +36,8 @@
     <string name="ken_expires">Expiration</string>
     <string name="ken_forget">Supprimer la copie et arrêter les étapes suivantes ?</string>
     <string name="ken_unavailable">Impossible d’ouvrir la tâche enregistrée. Actualisez et réessayez.</string>
+    <string name="ken_market_area">Zone desservie · pays, localité et rayon de livraison</string>
     <string name="ken_market_title">Concurrents</string>
     <string name="ken_market_ask">Demander des suggestions à Ken</string>
-    <string name="ken_market_prompt">Propose des concurrents directs et des alternatives. Une option par ligne (? Nom | raison). Demande des précisions si le marché est flou. N’invente rien.</string>
+    <string name="ken_market_prompt">Seuls les concurrents qui desservent la zone comptent. Cite la demande (? Nom | ◇ | preuve de couverture). Au besoin, pose une question.</string>
 </resources>

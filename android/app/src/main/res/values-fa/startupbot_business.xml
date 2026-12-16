@@ -36,7 +36,8 @@
     <string name="ken_expires">انقضا</string>
     <string name="ken_forget">نسخهٔ ذخیره‌شده حذف و مراحل بعدی متوقف شود؟</string>
     <string name="ken_unavailable">کار ذخیره‌شده باز نشد. صفحه را تازه و دوباره تلاش کنید.</string>
+    <string name="ken_market_area">محدوده خدمات · کشور، منطقه و محدوده ارسال</string>
     <string name="ken_market_title">رقبا</string>
     <string name="ken_market_ask">درخواست پیشنهاد از Ken</string>
-    <string name="ken_market_prompt">رقبای مستقیم و گزینه‌های جایگزین را پیشنهاد بده. در هر خط یک مورد بنویس (? نام | دلیل). اگر بازار مشخص نیست سؤال کن. اطلاعات نساز.</string>
+    <string name="ken_market_prompt">فقط رقبایی را پیشنهاد بده که به این منطقه خدمات می‌دهند. از متن درخواست نقل کن (? نام | ◇ | مدرک پوشش). اگر اطلاعات کافی نیست بپرس.</string>
 </resources>

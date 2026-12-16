@@ -36,7 +36,8 @@
     <string name="ken_expires">Wygasa</string>
     <string name="ken_forget">Usunąć zapisaną kopię i zatrzymać kolejne kroki?</string>
     <string name="ken_unavailable">Nie można otworzyć zapisanego zadania. Odśwież i spróbuj ponownie.</string>
+    <string name="ken_market_area">Obszar działania · kraj, miejscowość i zasięg dostaw</string>
     <string name="ken_market_title">Konkurenci</string>
     <string name="ken_market_ask">Poproś o propozycje od Ken</string>
-    <string name="ken_market_prompt">Zaproponuj bezpośrednich konkurentów i alternatywy. Każda propozycja w osobnym wierszu (? Nazwa | powód). Dopytaj, jeśli rynek jest niejasny. Nie zmyślaj faktów.</string>
+    <string name="ken_market_prompt">Tylko konkurenci obsługujący ten obszar. Zacytuj treść zadania (? Nazwa | ◇ | dowód zasięgu). Dopytaj, jeśli brakuje danych.</string>
 </resources>

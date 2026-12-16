@@ -21,7 +21,7 @@ Use the owner's language and existing business context. Ask only for missing inp
 
 ## Competitors
 
-When customers compare alternatives or a market change could affect this goal, consult competitors.md if available. Propose relevant rivals even if the owner has not listed any. Keep owner input, unverified suggestions and dated observations separate. Offer a scoped recurring check with competitors.js.txt only after the owner approves its source and cadence.
+When customers compare alternatives or a market change could affect this goal, consult competitors.md if available. Start from the confirmed service area, buyer, channel and delivery limits. Ask if unclear. Include competitors based elsewhere only with evidence of local service. Propose relevant rivals even if the owner has not listed any. Keep owner input, unverified suggestions and dated observations separate. Offer a scoped recurring check with competitors.js.txt only after the owner approves its source and cadence.
 
 ## Choosing a delivery time
 

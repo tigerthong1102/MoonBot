@@ -228,32 +228,33 @@ describe("owner-verified contribution and quality", () => {
 });
 
 describe("Ken competitor watch", () => {
-  const scope = { ...common, sheet: "market", account: "shop", range: "Prices!A2:G2", maxAgeHours: 2,
+  const scope = { ...common, sheet: "market", area: "VN_BenTre", account: "shop", range: "Prices!A2:H2", maxAgeHours: 2,
     offers: [{ id: "local", currency: "USD", unit: "annual", change: 50, source: "catalog" }] };
   it("reads the approved range, counts cumulative moves once and resets the comparison on changed terms", async () => {
-    let values = [["local","USD","annual","900","1","catalog",String(now)]];
+    let values = [["local","USD","annual","900","1","catalog",String(now),"VN_BenTre"]];
     const run = watch("competitors", async input => {
       expect(input.account).toBe("shop");
       expect(input.tool).toBe("GOOGLESHEETS_VALUES_GET");
-      expect(input.args).toEqual({ spreadsheet_id: "market", range: "Prices!A2:G2" });
+      expect(input.args).toEqual({ spreadsheet_id: "market", range: "Prices!A2:H2" });
       return { values };
     });
     const baseline = await run(scope);
     expect(baseline).toMatchObject({ ok: true });
     expect(baseline).not.toHaveProperty("send");
     if (!baseline.ok) return;
-    values = [["local","USD","annual","875","1","catalog",String(now+1)]];
+    values = [["local","USD","annual","875","1","catalog",String(now+1),"VN_BenTre"]];
     const small = await run(scope, baseline.state, now+1);
     expect(small.ok).toBe(true);
     expect(small).not.toHaveProperty("send");
     if (!small.ok) return;
-    values = [["local","USD","annual","850","1","catalog",String(now+2)]];
+    values = [["local","USD","annual","850","1","catalog",String(now+2),"VN_BenTre"]];
     const change = await run(scope, small.state, now+2);
     expect(change).toMatchObject({ ok: true, send: { prompt: expect.stringContaining('"prior":900') } });
     if (!change.ok) return;
     expect(change.send?.prompt).toContain('"price_changed"');
+    expect(change.send?.prompt).toContain("\"area\":\"VN_BenTre\"");
     expect(await run(scope, change.state, now+3)).not.toHaveProperty("send");
-    values = [["local","USD","annual","999","2","catalog",String(now+4)]];
+    values = [["local","USD","annual","999","2","catalog",String(now+4),"VN_BenTre"]];
     const terms = await run(scope, change.state, now+4);
     expect(terms).toMatchObject({ ok: true, send: { prompt: expect.stringContaining('"offer_changed"') } });
     if (!terms.ok) return;
@@ -263,22 +264,23 @@ describe("Ken competitor watch", () => {
   });
 
   it("holds on missing and inconsistent references, with no arbitrary source text or stale comparison in a report", async () => {
-    const row = ["local","USD","annual","900","1","catalog",String(now)];
+    const row = ["local","USD","annual","900","1","catalog",String(now),"VN_BenTre"];
     let values = [row];
     const run = watch("competitors", async () => ({ values }));
     const baseline = await run(scope);
     expect(baseline.ok).toBe(true);
     if (!baseline.ok) return;
-    for (const bad of [[], [row,row], [[...row.slice(0,5),"PRIVATE",String(now)]],
+    expect(await run({ ...scope, area: "VN_Hue" }, baseline.state)).toMatchObject({ ok: false });
+    for (const bad of [[], [row,row], [row.slice(0,7)], [[...row.slice(0,7),"VN_Hue"]], [[...row.slice(0,5),"PRIVATE",String(now),"VN_BenTre"]],
       [["local","EUR",...row.slice(2)]], [["local","USD","monthly",...row.slice(3)]],
-      [[...row.slice(0,3),"910",...row.slice(4)]], [[...row.slice(0,6),String(now+100)]]]) {
+      [[...row.slice(0,3),"910",...row.slice(4)]], [[...row.slice(0,6),String(now+100),"VN_BenTre"]]]) {
       values = bad;
       const result = await run(scope, baseline.state);
       expect(result).toMatchObject({ ok: true, send: { prompt: expect.stringContaining('"unknown"') } });
       if (!result.ok) return;
       expect(result.send?.prompt).not.toContain("PRIVATE");
       expect(await run(scope,result.state)).not.toHaveProperty("send");
-      values = [[...row.slice(0,3),"800","1","catalog",String(now+1)]];
+      values = [[...row.slice(0,3),"800","1","catalog",String(now+1),"VN_BenTre"]];
       const recovery = await run(scope,result.state,now+1);
       expect(recovery).toMatchObject({ ok: true, send: { prompt: expect.stringContaining('"restored"') } });
     }

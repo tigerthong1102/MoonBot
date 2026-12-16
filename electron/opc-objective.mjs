@@ -1,3 +1,4 @@
+import {marketGuidance} from "../apps/ai-pilot/opc-market-guidance.mjs";
 import {selectionTask} from "./opc-selection.mjs";
 import {businessContext,businessGuidance} from "../apps/ai-pilot/opc-roles.js";
 import {approveTrial,initiative,leadCompany,recordResult} from "./opc-initiative.mjs";
@@ -317,7 +318,7 @@ export function localObjectives(http,execute,skillRoot) {
             " Apply the method without restating it. For writing requests address the intended reader directly with the finished text.";
           messages[1].content=JSON.stringify({skillReference:skill.excerpt,...JSON.parse(messages[1].content)});
         }
-        messages[0].content+=companyLanguageRule(record.profile.locale);
+        messages[0].content+=companyLanguageRule(record.profile.locale)+marketGuidance(meeting?objective.room?.at(-1)?.question:objective.goal);
         check(Buffer.byteLength(JSON.stringify(messages))<11000,"opc_limit");
         current();
         const parent=objective.initiative ? objective.calls.findLast(c=>c.role==="ken") : objective.calls[objective.autoTeam && !objective.reuse?1:0];

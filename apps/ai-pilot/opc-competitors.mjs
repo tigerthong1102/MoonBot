@@ -13,6 +13,13 @@ export function changeCompetitors(state,body,now) {
   requireField(!state.profile.revoked && !state.paused);
   const list = state.competitors ?? [];
   const {entry,action,name,note,source}=body;
+  if (action==="competitorArea") {
+    const {area}=body;
+    requireField(area==="" || (valid(area,90) && !/[|｜◇]/u.test(area)));
+    if (area) state.marketArea=area.trim();
+    else delete state.marketArea;
+    return;
+  }
   if (action==="competitorAdd") {
     requireField(list.length<12 && valid(name,80) && key(name)!==key(state.profile.name) && !list.some(x=>key(x.name)===key(name)));
     state.competitors=[{id:randomUUID(),name:name.trim(),observations:[]},...list];
@@ -26,7 +33,7 @@ export function changeCompetitors(state,body,now) {
     return;
   }
   requireField(action==="competitorNote" && valid(note,180) && valid(source,160));
-  item.observations=[{note:note.trim(),source:source.trim(),at:now},...item.observations].slice(0,6);
+  item.observations=[{note:note.trim(),source:source.trim(),at:now,...(state.marketArea?{area:state.marketArea}:{})},...item.observations].slice(0,6);
 }
 
 export function marketView(state,now) {
@@ -36,19 +43,29 @@ export function marketView(state,now) {
   const ideas=[];
   const job=state.objective;
   const answer=job?.summary;
-  const outputs=[
+  const area=state.marketArea;
+  // Bind a suggestion to the original request, never to the current address alone.
+  const outputs=area ? [
     ...(job?.status==="accepted" && !answer?.replaced?.length ? [
-      ...(job.room??[]).filter(turn=>turn.status==="answered").map(turn=>turn.answer).reverse(),answer?.decision,
+      ...(job.room??[]).filter(turn=>turn.status==="answered").map(turn=>[turn.question,turn.answer]).reverse(),
+      [job.goal,answer?.decision],
     ] : []),
-    ...state.tasks.filter(t=>t.ken && t.status==="accepted" && !t.incomplete).map(t=>t.output),
-  ];
-  for (const text of outputs) {
-    if (typeof text!=="string") continue;
+    ...state.tasks.filter(t=>t.ken && t.status==="accepted" && !t.incomplete).map(t=>[t.question,t.output]),
+  ] : [];
+  for (const [request,text] of outputs) {
+    if (typeof text!=="string" || typeof request!=="string") continue;
+    const lines=request.split("\n").map(key);
+    if (!lines.some(line=>line.includes("| "+key(area)+" |"))) continue;
+    const evidence=lines.filter(line=>!line.includes("| "+key(area)+" |"));
     for (const line of text.split("\n")) {
-      const parts=/^\s*[-*•]?\s*[?？]\s*([^|｜]+)[|｜]([^|｜]+)$/u.exec(line);
-      if (!parts) continue;
-      const name=parts[1].trim(),reason=parts[2].trim();
+      const parts=/^\s*[-*•]?\s*[?？]\s*([^|｜]+)[|｜]([^|｜]+)[|｜]([^|｜]+)$/u.exec(line);
+      if (!parts || key(parts[2])!==key(area)) continue;
+      const name=parts[1].trim(),reason=parts[3].trim();
       if (!valid(name,80) || !valid(reason,240) || seen.has(key(name))) continue;
+      // A repeated location alone is not evidence. Require a supporting quote
+      // alongside the name in the owner's brief. Human verification still applies.
+      if (key(reason)===key(name) || key(reason)===key(area) ||
+          !key(reason).includes(key(area)) || !evidence.some(row=>row.includes(key(name)) && row.includes(key(reason)))) continue;
       seen.add(key(name));
       ideas.push({name,reason});
       if (ideas.length===3) break;
@@ -58,6 +75,6 @@ export function marketView(state,now) {
   if (!list.length && !ideas.length) return {};
   return {competitors:list.map(item=>{
     const at=item.observations[0]?.at;
-    return {...item,due:!Number.isSafeInteger(at) || now<at || now-at>=7*86400000};
+    return {...item,due:item.observations[0]?.area!==area || !Number.isSafeInteger(at) || now<at || now-at>=7*86400000};
   }),competitorIdeas:ideas};
 }

@@ -183,7 +183,9 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice,sho
     const goal=node("textarea");
     const checks=new Map();
     function savePlace(action,fields) {
-      const draft={goal:goal.value,marketOpen:market?.open,model:draftModel(),...(preference().skill===null?{skipSkill:true}:{}),roles:specialistIds.filter(k=>checks.get(k).checked)};
+      const previous=action==="competitorArea" && data.marketArea && marketText("marketPrompt").replace("◇",()=>data.marketArea);
+      const text=previous ? goal.value.split("\n").filter(line=>line!==previous).join("\n") : goal.value;
+      const draft={goal:text,marketOpen:market?.open,model:draftModel(),...(preference().skill===null?{skipSkill:true}:{}),roles:specialistIds.filter(k=>checks.get(k).checked)};
       return request(action,fields,saved=>{
         const same=saved.id===id && saved.revision===revision+1 && saved.profile.updatedAt===profile.updatedAt;
         show(saved,same?draft:undefined);
@@ -198,7 +200,7 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice,sho
     const field=node("label",t("kenGoal.installedModel"));
     field.append(model);
     box.append(description);
-    const refreshMarket=suggestCompetitors({goal,t:marketText,node,competitors:data.competitors,button,parent:box,update:()=>update()});
+    const refreshMarket=suggestCompetitors({goal,t:marketText,node,marketArea:data.marketArea,competitors:data.competitors,button,parent:box,update:()=>update()});
     box.append(field,node("p",t("kenGoal.context")));
     box.append(node("p",t("kenGoal.scope")));
     if (profile.template) box.append(node("p",t("useBusiness")+" · "+

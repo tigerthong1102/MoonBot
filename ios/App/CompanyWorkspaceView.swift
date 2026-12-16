@@ -434,9 +434,9 @@ private struct KenPlanSection: View {
                     .lineLimit(1...5)
                     .focused($editingQuestion)
                     .accessibilityIdentifier("ken-question")
-                if slots > 0, company.competitors != nil, question.isEmpty {
+                if slots > 0, let area = company.marketArea, question.isEmpty {
                     Button("business.marketAsk") {
-                        question = String(localized: "business.marketPrompt", locale: locale)
+                        question = String(localized: "business.marketPrompt", locale: locale).replacingOccurrences(of: "◇", with: area)
                         editingQuestion = true
                     }
                     .accessibilityIdentifier("competitor-ask")

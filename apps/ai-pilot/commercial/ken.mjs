@@ -1,3 +1,4 @@
+import {marketGuidance} from "../opc-market-guidance.mjs";
 import {businessContext,businessGuidance,outsideBusinessLabel} from "../opc-roles.js";
 import {kenOutput,kenRecommendation} from "./ken-routing.mjs";
 import {companyLanguageName} from "../opc-language.mjs";
@@ -199,7 +200,7 @@ export function kenPlanning(s,ai,usage) {
     if (body.includeBusinessType===true) check(businessType,"work_changed");
     const numberedLabel = businessType && figures(businessType).length > 0;
     const guidance = numberedLabel ? "Keep digits in businessType only when quoting its full label. " : "";
-    const instructions=(businessType ? businessGuidance(profile) : "")+guidance+planningBrief(locale,{
+    const instructions=marketGuidance(question||goal)+(businessType ? businessGuidance(profile) : "")+guidance+planningBrief(locale,{
       question,previous,outcome,privateOnly,hasFigures:numberedLabel || figures(facts).length>0,
     });
     const job={kind:"chat",task,operation:"step",step:0,budget:limit,model,period,text:JSON.stringify({goal,previous,outcome,question,businessType})};

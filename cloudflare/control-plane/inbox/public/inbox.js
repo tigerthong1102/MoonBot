@@ -1,3 +1,4 @@
+import { confirmReport, dismissSafety, requestDownload } from "./inbox-safety.js";
 import { inboxAuthorLabel } from "./inbox-identities.js";
 import { generatedComposerNotice, invokesGroupTwin, prepareInboxPost } from "./twin-generated-notice.js";
 import { installExactReview } from "./twin-exact.js";
@@ -88,6 +89,8 @@ function fail(error) {
     dictation_unavailable: t("composer.dictation.unavailable"),
     dictation_failed: t("composer.dictation.failed"),
     upload_unavailable: t("personalInbox.uploadUnavailable"),
+    intro_restricted: t("personalInbox.introLimit"),
+    attachment_blocked: t("personalInbox.fileBlocked"),
     invalid_filename: t("personalInbox.invalidName"),
     empty_file: t("personalInbox.emptyFile"),
     skill_file_text: t("personalInbox.skillEncoding"),
@@ -157,6 +160,7 @@ function clearRoom() {
   clearTimeout(questionTimer);
   generatedNotice.reset();
   twinInvite.reset();
+  dismissSafety();
   el("close-conversation").close("cancel");
   lastDetailAt = 0;
   revision++;
@@ -312,6 +316,7 @@ async function start(profile) {
   pickedLanguage = false;
   el("account").textContent = me.email;
   renderTwinUsername();
+  if (me.attachmentExtensions) el("files").accept = me.attachmentExtensions.map(ext => "." + ext).join(",");
   el("attach").title = t("personalInbox.attachLimit", { size: fileSize(me.maxFileBytes) });
   el("signin").hidden = true;
   if (accountOnly) {
@@ -466,6 +471,14 @@ async function refreshRoom(poll) {
       status(message);
       await refresh();
     });
+  const report = () => button(t("personalInbox.reportSpam"), async () => {
+    const actor = me?.id;
+    if (!(await confirmReport()) || me?.id !== actor || current !== r.id) return;
+    await api("rooms/" + r.id + "/report", {});
+    if (me?.id !== actor) return;
+    status(t("personalInbox.blocked"));
+    await refresh();
+  });
   if (r.state === "pending") {
     el("conversation").hidden = true;
     const invitation = JSON.stringify([r.id, r.inviter, language, !!r.firstText]);
@@ -476,6 +489,7 @@ async function refreshRoom(poll) {
       act(t("personalInbox.join"), "accept", t("personalInbox.joined")),
       act(t("personalInbox.decline"), "leave", t("personalInbox.declined")),
       act(t("personalInbox.blockInviter"), "block", t("personalInbox.inviterBlocked")),
+      ...(r.kind === "direct" ? [report()] : []),
     );
     return;
   }
@@ -533,6 +547,7 @@ async function refreshRoom(poll) {
         twin.open = !!twinPanelOpen;
       }
     } else el("members").replaceChildren(...detail.members.map(m => node("li", m.email)));
+    if (r.kind === "direct" && detail.members.length === 2) el("manage").append(report());
     if (r.isOwner && r.kind === "direct" && detail.members.length === 2)
     el("manage").append(act(t("personalInbox.blockPerson"), "block", t("personalInbox.blocked")));
     if (r.isOwner)
@@ -955,12 +970,9 @@ function thumbnail(src) {
   return image;
 }
 function attachmentCard(post) {
-  const link = document.createElement("a");
-  link.href = "/api/rooms/" + current + "/files/" + post.seq;
-  link.download = post.body;
+  const link = requestDownload(post.body, "/api/rooms/" + current + "/files/" + post.seq);
   link.className = "file-card";
   link.setAttribute("aria-label", t("personalInbox.downloadFile", { file: post.body }));
-  if (canPreview(post.body)) link.append(thumbnail(link.href + "?preview=1"));
   const row = node("span", "");
   row.className = "file-row";
   row.append(icon("file"), fileDetails(post.body, post.fileSize), icon("down"));
@@ -985,10 +997,8 @@ function voiceMessage(post) {
   const card = node("div", "");
   card.className = "voice-message";
   const label = node("strong", t("personalInbox.voiceMessage"));
-  const link = node("a", "");
+  const link = requestDownload(post.body, src);
   link.className = "ui-icon-button round";
-  link.href = src;
-  link.download = post.body;
   const download = t("personalInbox.downloadFile", { file: label.textContent });
   link.title = download;
   link.setAttribute("aria-label", download);
@@ -1149,6 +1159,10 @@ function stageFiles(files) {
   if (!files.length || !current || !me || el("compose").hidden || activeBatch || el("attach").disabled) return;
   status("");
   for (const file of files) {
+    if (me.attachmentExtensions && !me.attachmentExtensions.includes(file.name.split(".").at(-1).toLowerCase())) {
+      fail(Error("attachment_blocked"));
+      continue;
+    }
     if (!file.size || file.size > me.maxFileBytes) {
       fail(Error(file.size ? "request_too_large" : "empty_file"));
       continue;
@@ -1361,9 +1375,9 @@ async function showSaved() {
         node("pre", p.body),
       );
       if (p.kind === "skill") {
-        const link = node("a", t("personalInbox.downloadSkill"));
-        link.download = "SKILL.md";
-        link.href = "/api/saved/" + p.seq + "/download";
+        const link = requestDownload("SKILL.md", "/api/saved/" + p.seq + "/download");
+        link.className = "ui-button";
+        link.textContent = t("personalInbox.downloadSkill");
         item.append(link);
       }
       if (p.kind === "task" && !p.done)

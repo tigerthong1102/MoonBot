@@ -1,3 +1,4 @@
+import { attachmentExtensions } from "./inbox-safety";
 import { cleanupGrants, retainOnlinePairings, hasOnlineSchema, canManageOnline } from "./inbox-generated-authority";
 import { roomTwin } from "./inbox-group-twin";
 import { inboxGeneratedAnswer } from "./inbox-generated-answer";
@@ -23,6 +24,7 @@ export type InboxEnv = Pick<Env, "DB" | "EMAIL" | "BETTER_AUTH_SECRET"> & {
   BETTER_AUTH_URL: string;
   EMAIL_FROM: string;
   INBOX_PILOT_EMAILS?: string;
+  INBOX_TRUSTED_ROSTER?: string;
   ASSETS: Pick<Fetcher, "fetch">;
 };
 
@@ -175,7 +177,7 @@ async function handle(request: Request, env: InboxEnv, ctx: ExecutionContext) {
     const generated = env.INBOX_GENERATED_ANSWER === "1";
     const manageOnly = !generated && await canManageOnline(env.DB, session.user.id);
     return json({ id: session.user.id, email: session.user.email, ...username, ...(env.INBOX_EXACT_ANSWER==="1" && {exactAnswer:true}),
-      ...(generated && {generatedAnswer:true}), ...(manageOnly && {generatedManageOnly:true}), locale, maxFileBytes, signals: Boolean(env.SIGNALS), fileGzip: true, fileBrotli: true, filePartBytes: partBytes, fileBatchParts: maxBatchParts, fileRawBatchParts: maxRawBatchParts, voiceFileBytes });
+      ...(generated && {generatedAnswer:true}), ...(manageOnly && {generatedManageOnly:true}), locale, maxFileBytes, attachmentExtensions, signals: Boolean(env.SIGNALS), fileGzip: true, fileBrotli: true, filePartBytes: partBytes, fileBatchParts: maxBatchParts, fileRawBatchParts: maxRawBatchParts, voiceFileBytes });
   }
   const twinRoom = /^\/api\/rooms\/([0-9a-f-]{36})\/twin$/.exec(url.pathname);
   if (twinRoom && env.INBOX_GENERATED_ANSWER !== "1") return errorResponse(404, "not_found");
@@ -183,7 +185,7 @@ async function handle(request: Request, env: InboxEnv, ctx: ExecutionContext) {
     await limitInboxAction(env.DB, session.user.id, "inbox_group_twin", 30, 60_000);
   }
   const result = twinRoom ? await roomTwin(req, env.DB, twinRoom[1], session.user.id) :
-    await inboxRoutes(req, env, session.user.id, ctx);
+    await inboxRoutes(req, env, session.user.id, ctx, session.user.email.toLowerCase());
   const silent = result.headers.get("x-inbox-internal-silent") === "1";
   result.headers.delete("x-inbox-internal-silent");
   if (!silent && env.SIGNALS && result.ok && req.method === "POST") {
@@ -250,6 +252,7 @@ export default {
     }
     await env.DB.batch([
       ...cleanup,
+      env.DB.prepare("DELETE FROM inbox_spam_reports WHERE created<?").bind(Date.now() - inboxRetention),
       env.DB.prepare("DELETE FROM inbox_bot_rounds WHERE expires<=?").bind(Date.now()),
       env.DB.prepare("DELETE FROM inbox_bot_claims WHERE expires<=?").bind(Date.now()),
       env.DB.prepare("DELETE FROM inbox_uploads WHERE ready=0 AND created<?").bind(Date.now() - 3600_000),

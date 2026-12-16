@@ -110,11 +110,13 @@ async function login(email: string, invite?: string, chosen?: string | false) {
   return { cookie, ...account };
 }
 
+const trustedRoster = { INBOX_TRUSTED_ROSTER: testEnv.INBOX_PILOT_EMAILS };
+
 it("opens one direct conversation from New Group across both accounts", async () => {
   const a = await login("a@example.test"), b = await login("b@example.test");
   const results = await Promise.all([
-    call("rooms", a.cookie, { kind: "direct", id: uuid(), email: b.email, instant: true }),
-    call("rooms", b.cookie, { kind: "direct", id: uuid(), email: a.email, instant: true }),
+    call("rooms", a.cookie, { kind: "direct", id: uuid(), email: b.email, instant: true }, trustedRoster),
+    call("rooms", b.cookie, { kind: "direct", id: uuid(), email: a.email, instant: true }, trustedRoster),
   ]);
   expect(results.map(result => result.status)).toEqual([200, 200]);
   const [{ id }, second] = await Promise.all(results.map(result => result.json<{ id: string }>()));
@@ -137,8 +139,8 @@ it("auto-adds verified invitees, sends a guest invitation, and remembers group d
   const sent: { to: string; text: string }[] = [];
   const EMAIL = { send: async (message: { to: string; text: string }) => { sent.push(message); } } as unknown as InboxEnv["EMAIL"];
   const group = { kind: "group", id, title: "Test group", invitees: [b.email, b.email.toUpperCase(), external], guest };
-  expect((await call("rooms", a.cookie, group, { EMAIL })).status).toBe(200);
-  expect((await call("rooms", a.cookie, group, { EMAIL })).status).toBe(200);
+  expect((await call("rooms", a.cookie, group, { EMAIL, ...trustedRoster })).status).toBe(200);
+  expect((await call("rooms", a.cookie, group, { EMAIL, ...trustedRoster })).status).toBe(200);
   expect(sent).toHaveLength(1);
   expect(sent[0]).toMatchObject({ to: external });
   expect(sent[0]!.text).toContain("#room=" + id);
@@ -147,17 +149,17 @@ it("auto-adds verified invitees, sends a guest invitation, and remembers group d
   expect((await call(room + "/posts", b.cookie, old)).status).toBe(200);
   expect((await call(room + "/invite", b.cookie, { email: c.email, instant: true })).status).toBe(404);
   const invite = { email: c.email, instant: true };
-  expect((await call(room + "/invite", a.cookie, invite)).status).toBe(200);
+  expect((await call(room + "/invite", a.cookie, invite, trustedRoster)).status).toBe(200);
   expect(await (await call(room, c.cookie)).json()).toMatchObject({ posts: [] });
   const newer = { nonce: uuid(), kind: "text", body: "Posted after the new member" };
   expect((await call(room + "/posts", a.cookie, newer)).status).toBe(200);
   expect(await (await call(room, c.cookie)).json()).toMatchObject({ posts: [{ body: newer.body }] });
   expect((await call(room + "/leave", c.cookie, {})).status).toBe(200);
-  expect((await call(room + "/invite", a.cookie, invite)).status).toBe(200);
+  expect((await call(room + "/invite", a.cookie, invite, trustedRoster)).status).toBe(200);
   expect(await (await call("rooms", c.cookie)).json()).toMatchObject({ rooms: [{ id, state: "pending" }] });
   expect((await call(room, c.cookie)).status).toBe(404);
   expect((await call(room + "/block", c.cookie, {})).status).toBe(200);
-  expect((await call(room + "/invite", a.cookie, invite)).status).toBe(200);
+  expect((await call(room + "/invite", a.cookie, invite, trustedRoster)).status).toBe(200);
   expect(await (await call("rooms", c.cookie)).json()).toEqual({ rooms: [] });
   expect((await call(room + "/close", a.cookie, {})).status).toBe(200);
 });
@@ -1336,7 +1338,7 @@ it("requires independent scope consent and an online signature for each exact ow
   const { desktop, reviewer, peer, owner, room, lesson, refs, local, request, offers, finishes } =
     await pairedExactFixture();
   expect(
-    (await call("rooms", desktop.cookie, { id: room, kind: "direct", email: peer.email, instant: true })).ok,
+    (await call("rooms", desktop.cookie, { id: room, kind: "direct", email: peer.email, instant: true }, trustedRoster)).ok,
   ).toBe(true);
   const choices = await local.exact.choices();
   const scope = choices.rooms.find((r) => r.id === room)!.ref;
@@ -2353,7 +2355,7 @@ it("respects the newest member's visibility boundary and the twelve-message hist
 it("resumes a structured routine question only from the designated account and original group post", async () => {
   const owner = await login("owner@example.test"), peer = await login("peer@example.test"), other = await login("third@example.test");
   const room = uuid(), base = "rooms/"+room, path = base+"/routine-questions";
-  expect((await call("rooms",owner.cookie,{id:room,kind:"group",title:"Fixture",invitees:[peer.email,other.email]})).ok).toBe(true);
+  expect((await call("rooms",owner.cookie,{id:room,kind:"group",title:"Fixture",invitees:[peer.email,other.email]},trustedRoster)).ok).toBe(true);
   for (const p of [peer,other]) {
     const list = await (await call("rooms",p.cookie)).json<{rooms:{id:string;state:string}[]}>();
     if (list.rooms.find(r=>r.id===room)?.state==="pending") expect((await call(base+"/accept",p.cookie,{})).ok).toBe(true);
@@ -2657,4 +2659,79 @@ it("respects a declined legacy email invitation when opening by username from ei
   }
   expect(await (await call("rooms",b.cookie)).json()).toEqual({rooms:[]});
   expect((await (await call("rooms",a.cookie)).json<{rooms:unknown[]}>()).rooms).toHaveLength(1);
+});
+
+it("requires consent for private and group invitations outside a trusted roster", async () => {
+  const a = await login("a@example.test"), b = await login("b@example.test"), c = await login("c@example.test");
+  const id = uuid(), group = uuid();
+  expect((await call("rooms",a.cookie,{kind:"direct",id,email:b.email,instant:true})).ok).toBe(true);
+  expect((await call("rooms",a.cookie,{kind:"group",id:group,title:"Book club",invitees:[b.email]})).ok).toBe(true);
+  expect((await call("rooms/"+group+"/invite",a.cookie,{email:c.email,instant:true})).ok).toBe(true);
+  const list = await (await call("rooms",b.cookie)).json<{rooms:{state:string}[]}>();
+  expect(list.rooms.map(r=>r.state)).toEqual(["pending","pending"]);
+  expect((await call("rooms/"+id,b.cookie)).status).toBe(404);
+  expect((await call("rooms/"+group,c.cookie)).status).toBe(404);
+  expect((await call("rooms/"+group+"/accept",b.cookie,{})).ok).toBe(true);
+  expect((await call("rooms/"+group,b.cookie)).ok).toBe(true);
+});
+
+it("keeps reports content-free, blocks the sender and pauses only new outreach after three distinct requests", async () => {
+  const a = await login("a@example.test");
+  const established = await login("owner@example.test");
+  const known = uuid();
+  expect((await call("rooms",a.cookie,{kind:"contact",id:known,target:established.email})).ok).toBe(true);
+  const msg = (body:string)=>({body,nonce:uuid(),kind:"text"});
+  expect((await call("rooms/"+known+"/posts",a.cookie,msg("Join https://example.test/events"))).status).toBe(400);
+  expect((await call("rooms/"+known+"/posts",a.cookie,msg("Hello"))).ok).toBe(true);
+  expect((await call("rooms/"+known+"/accept",established.cookie,{})).ok).toBe(true);
+  for (const name of ["b","c","member"]) {
+    const person = await login(name+"@example.test");
+    const id=uuid(),room="rooms/"+id;
+    expect((await call("rooms",a.cookie,{kind:"contact",id,target:person.email})).ok).toBe(true);
+    expect((await call(room+"/posts",a.cookie,msg("Sample text"))).ok).toBe(true);
+    expect((await call(room+"/report",person.cookie,{})).ok).toBe(true);
+    expect((await call(room+"/report",person.cookie,{})).ok).toBe(false);
+    expect(await (await call("rooms",person.cookie)).json()).toEqual({rooms:[]});
+    expect((await call(room+"/posts",a.cookie,msg("Another"))).ok).toBe(false);
+  }
+  const rows=await env.INBOX_DB.prepare("SELECT * FROM inbox_spam_reports WHERE sender=?").bind(a.id).all();
+  expect(rows.results).toHaveLength(3);
+  expect(Object.keys(rows.results[0]).sort()).toEqual(["created","reporter","sender","unsolicited"]);
+  expect(rows.results.every(r=>r.unsolicited===1)).toBe(true);
+  await env.INBOX_DB.prepare("DELETE FROM control_action_rate_limits WHERE user_id=? AND action='inbox_new_contact'").bind(a.id).run();
+  const input={kind:"direct",id:uuid(),email:"next@example.test"};
+  expect((await call("rooms",a.cookie,input)).status).toBe(429);
+  expect((await call("rooms/"+known+"/posts",a.cookie,msg("Join https://example.test/events"))).ok).toBe(true);
+  await env.INBOX_DB.prepare("UPDATE inbox_spam_reports SET created=0 WHERE sender=?").bind(a.id).run();
+  expect((await call("rooms",a.cookie,input)).ok).toBe(true);
+  await worker.scheduled(createScheduledController(),testEnv);
+  expect(await env.INBOX_DB.prepare("SELECT count(*) AS n FROM inbox_spam_reports").first("n")).toBe(0);
+});
+
+it("applies the attachment policy on ordinary, compressed, multipart and retained files", async () => {
+  const owner = await login("a@example.test");
+  const id=uuid(),room="rooms/"+id;
+  await call("rooms",owner.cookie,{kind:"group",id,title:"Attachments"});
+  const sample=new TextEncoder().encode("A short note");
+  const send=async(name:string,bytes:Uint8Array<ArrayBuffer>,suffix="")=>{
+    const ctx=createExecutionContext();
+    const result=await worker.fetch(new Request(origin+"/api/"+room+"/files/"+uuid()+suffix,{
+      method:"POST",headers:{origin,cookie:owner.cookie,"x-inbox-name":encodeURIComponent(name)},body:bytes,
+    }),testEnv,ctx);
+    await waitOnExecutionContext(ctx);
+    return result;
+  };
+  for (const name of ["setup.exe","archive.zip","budget.xlsm","note.cmd.txt","unknown"]) {
+    expect((await send(name,sample)).status).toBe(415);
+  }
+  const manifest = new TextEncoder().encode(JSON.stringify({size:12,hashes:["0".repeat(64)]}));
+  expect((await send("archive.rar",manifest,"/start")).status).toBe(415);
+  const page=new TextEncoder().encode("<html>Sample page</html>");
+  expect((await send("web.txt",new Uint8Array(gzipSync(page)),"/gzip")).status).toBe(415);
+  expect((await send("notes.txt",sample)).status).toBe(201);
+  const key=uuid();
+  await env.INBOX_DB.prepare("INSERT INTO inbox_files(room,author,nonce,name,digest,bytes,created) VALUES(?,?,?,?,?,?,?)")
+    .bind(id,owner.id,key,"old.zip","0".repeat(64),sample.buffer,Date.now()).run();
+  const seq=await env.INBOX_DB.prepare("SELECT post FROM inbox_files WHERE nonce=?").bind(key).first<number>("post");
+  expect((await call(room+"/files/"+seq,owner.cookie)).status).toBe(415);
 });

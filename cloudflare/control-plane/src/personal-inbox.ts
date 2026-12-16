@@ -1,3 +1,4 @@
+import { checkOutreach, day, firstMessageLink, spamReport } from "./inbox-safety";
 import { contact, introduction, openContact, requireAccounts } from "./inbox-contact";
 import { groupAuthorUsername } from "./inbox-twin-username";
 import { grantedNoticeAtPost } from "./inbox-generated-scope";
@@ -86,10 +87,10 @@ function inviteGroupMember(db: D1Database, room: string, owner: string, address:
     .bind(room, owner, address, Number(instant), Date.now() - 7 * 86400_000);
 }
 
-async function inviteToGroup(env: InboxEnv, ctx: ExecutionContext, user: string, room: string, addresses: string[], instant: boolean, guest?: z.infer<typeof guestOptions>) {
+async function inviteToGroup(env: InboxEnv, ctx: ExecutionContext, user: string, room: string, addresses: string[], instant: (email: string) => boolean, guest?: z.infer<typeof guestOptions>) {
   if (!addresses.length) return;
   if (guest && redactSecretsInText(guest.note) !== guest.note) throw new HTTPError(400, "contains_secret");
-  await env.DB.batch(addresses.map(address => inviteGroupMember(env.DB, room, user, address, instant)));
+  await env.DB.batch(addresses.map(address => inviteGroupMember(env.DB, room, user, address, instant(address))));
   if (guest) {
     for (const address of addresses) {
       if (await recordGuestInvite(env, user, room, address, guest)) {
@@ -161,7 +162,14 @@ async function roomDetail(db: D1Database, user: string, room: string, before: nu
   };
 }
 
-export async function inboxRoutes(req: Request, env: InboxEnv, user: string, ctx: ExecutionContext) {
+export async function inboxRoutes(req: Request, env: InboxEnv, user: string, ctx: ExecutionContext, senderEmail: string) {
+  const roster = new Set(env.INBOX_TRUSTED_ROSTER?.split(",").map(value => value.trim().toLowerCase()));
+  const trusted = (email: string) => roster.has(senderEmail) && roster.has(email);
+  const beforeOutreach = async () => {
+    await checkOutreach(env.DB,user);
+    await limit(env.DB,user,"inbox_new_contact",4,60_000);
+    await limit(env.DB,user,"inbox_new_contact_day",12,day);
+  };
   const db = env.DB;
   const url = new URL(req.url);
   const skillDownload = /^\/api\/saved\/([0-9]{1,16})\/download$/.exec(url.pathname);
@@ -294,7 +302,8 @@ export async function inboxRoutes(req: Request, env: InboxEnv, user: string, ctx
     if (req.method !== "POST") throw new HTTPError(405, "method_not_allowed");
     const input = await body(req, create);
     await limit(db, user, "inbox_create", 20, 86400_000);
-    if (input.kind === "contact") return openContact(db,user,input);
+    if (input.kind === "contact") return openContact(db,user,input,beforeOutreach);
+    if (input.kind === "direct" || input.invitees.length) await beforeOutreach();
     if (input.kind === "group" && input.accountsOnly) {
       if (input.guest) throw new HTTPError(400,"invalid_request");
       await requireAccounts(db,input.invitees);
@@ -322,7 +331,7 @@ export async function inboxRoutes(req: Request, env: InboxEnv, user: string, ctx
       : db.prepare("SELECT id FROM inbox_rooms WHERE id=? AND owner=? AND kind='group' AND title=?")
           .bind(input.id, user, title);
     const statements = [insertRoom, findRoom];
-    if (input.kind === "direct" && input.instant) {
+    if (input.kind === "direct" && input.instant && trusted(input.email)) {
       statements.splice(1, 0, db.prepare(`UPDATE inbox_members AS m SET state='active'
         WHERE changes()=1 AND m.room=?1 AND m.state='pending' AND m.person=(SELECT id FROM "user" WHERE email=?2 AND emailVerified=1)
         AND (SELECT count(*) FROM inbox_members WHERE person=m.person AND state='active')<200
@@ -335,7 +344,7 @@ export async function inboxRoutes(req: Request, env: InboxEnv, user: string, ctx
     const id = created.meta.changes ? input.id : existing.results[0]?.id;
     if (!id) throw new HTTPError(409, "room_limit_or_conflict");
     if (input.kind === "group") {
-      await inviteToGroup(env, ctx, user, id, [...new Set(input.invitees)], true, input.guest);
+      await inviteToGroup(env, ctx, user, id, [...new Set(input.invitees)], trusted, input.guest);
     }
     if (input.kind === "direct" && input.guest) {
       if (await recordGuestInvite(env, user, id, input.email, input.guest))
@@ -347,7 +356,7 @@ export async function inboxRoutes(req: Request, env: InboxEnv, user: string, ctx
     }
     return json({ id });
   }
-  const match = /^\/api\/rooms\/([0-9a-f-]{36})(?:\/(invite|accept|leave|close|remove|block|posts|moderate))?$/.exec(
+  const match = /^\/api\/rooms\/([0-9a-f-]{36})(?:\/(invite|accept|leave|close|remove|block|report|posts|moderate))?$/.exec(
     url.pathname,
   );
   if (!match) throw new HTTPError(404, "unavailable");
@@ -384,7 +393,8 @@ export async function inboxRoutes(req: Request, env: InboxEnv, user: string, ctx
       if (input.guest) throw new HTTPError(400,"invalid_request");
       await requireAccounts(db,[input.email]);
     }
-    await inviteToGroup(env, ctx, user, room, [input.email], input.instant, input.guest);
+    await checkOutreach(db,user);
+    await inviteToGroup(env, ctx, user, room, [input.email], email => input.instant && trusted(email), input.guest);
     return json({ ok: true });
   }
   if (action === "accept")
@@ -401,15 +411,18 @@ export async function inboxRoutes(req: Request, env: InboxEnv, user: string, ctx
     );
   if (action === "close")
     return changed(await db.prepare("DELETE FROM inbox_rooms WHERE id=? AND owner=?").bind(room, user).run());
-  if (action === "block") {
-    const [blocked] = await db.batch([
+  if (action === "block" || action === "report") {
+    const report = action === "report";
+    if (report) await limit(db,user,"inbox_report",30,day);
+    const changes = await db.batch([
+      ...(report ? [spamReport(db,user,room)] : []),
       db
         .prepare(
           `INSERT INTO inbox_blocks(person,sender,private_contact)
         SELECT ?,CASE WHEN r.owner=? THEN peer.person ELSE r.owner END,r.contact_peer IS NOT NULL
         FROM inbox_rooms r JOIN inbox_members self ON self.room=r.id AND self.person=?
         LEFT JOIN inbox_members peer ON peer.room=r.id AND peer.person!=? AND peer.state='active'
-        WHERE r.id=? AND (r.owner!=? OR (r.kind='direct' AND peer.person IS NOT NULL))
+        WHERE r.id=? ${report ? "AND r.kind='direct'" : ""} AND (r.owner!=? OR (r.kind='direct' AND peer.person IS NOT NULL))
         LIMIT 1 ON CONFLICT(person,sender) DO UPDATE SET sender=excluded.sender`,
         )
         .bind(user, user, user, user, room, user),
@@ -421,7 +434,7 @@ export async function inboxRoutes(req: Request, env: InboxEnv, user: string, ctx
         )
         .bind(room, user, room, user),
     ]);
-    return changed(blocked);
+    return changed(changes[report ? 1 : 0]);
   }
   if (action === "leave")
     return changed(
@@ -446,16 +459,20 @@ export async function inboxRoutes(req: Request, env: InboxEnv, user: string, ctx
     const input = await body(req, post, maxPostBytes);
     if (redactSecretsInText(input.body) !== input.body) throw new HTTPError(400, "contains_secret");
     await limit(db, user, "inbox_post", 60, 60000);
+    const noLink = input.body.length <= 500 && !firstMessageLink.test(input.body.normalize("NFKC").replace(/\p{Cf}/gu,""));
     const generated = env.INBOX_GENERATED_ANSWER === "1";
     const result = await db
       .prepare(
         `INSERT INTO inbox_posts(room,author,nonce,kind,body,created,author_username${generated?",generated_notice":""})
-      SELECT ?1,?2,?3,?4,?5,?6,${groupAuthorUsername("?1","?2")}${generated ? ","+grantedNoticeAtPost : ""} WHERE EXISTS (${canPost}) OR EXISTS (${introduction})
+      SELECT ?1,?2,?3,?4,?5,?6,${groupAuthorUsername("?1","?2")}${generated ? ","+grantedNoticeAtPost : ""} WHERE EXISTS (${canPost}) ${noLink ? `OR EXISTS (${introduction})` : ""}
       ON CONFLICT(room,author,nonce) DO UPDATE SET nonce=excluded.nonce
       WHERE kind=excluded.kind AND body=excluded.body`,
       )
       .bind(room, user, input.nonce, input.kind, input.body, now, ...(generated ? [input.generatedNotice ?? null,new URL(req.url).origin] : []))
       .run();
+    if (!result.meta.changes && !noLink && await db.prepare(
+      "SELECT 1 FROM inbox_rooms WHERE id=? AND owner=? AND contact_peer IS NOT NULL AND intro_nonce IS NULL",
+    ).bind(room,user).first()) throw new HTTPError(400,"intro_restricted");
     return changed(result);
   }
   throw new HTTPError(404, "unavailable");

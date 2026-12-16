@@ -225,5 +225,15 @@
         </div>
       </form>
     </dialog>
+    <dialog id="safety-confirm" aria-labelledby="safety-text">
+      <form method="dialog">
+        <p id="safety-text"></p>
+        <div>
+          <button class="ui-button" value="cancel" autofocus data-i18n="common.cancel">Cancel</button>
+          <button id="safety-action" class="ui-button" value="report" data-i18n="personalInbox.reportSpam" hidden>Report spam and block</button>
+          <a id="safety-download" class="ui-button" hidden></a>
+        </div>
+      </form>
+    </dialog>
   </body>
 </html>

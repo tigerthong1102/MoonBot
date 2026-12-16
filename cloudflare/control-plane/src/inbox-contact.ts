@@ -11,7 +11,7 @@ const existing = `SELECT r.id FROM inbox_rooms r JOIN inbox_members me ON me.roo
   JOIN inbox_members peer ON peer.room=r.id AND peer.person=?2
   WHERE r.kind='direct' ORDER BY (me.state='active' AND peer.state='active') DESC,r.created,r.id LIMIT 1`;
 
-export async function openContact(db: D1Database, actor: string, input: z.infer<typeof contact>) {
+export async function openContact(db: D1Database, actor: string, input: z.infer<typeof contact>, beforeCreate: () => Promise<void>) {
   const byName = input.target.startsWith("@");
   const match = byName ? "h.handle=?3" : "u.email=?3";
   const address = byName ? input.target.slice(1) : input.target;
@@ -19,6 +19,8 @@ export async function openContact(db: D1Database, actor: string, input: z.infer<
     WHERE u.emailVerified=1 AND ${byName ? "h.handle=?" : "u.email=?"}`).bind(address).first<string>("owner");
   if (!target || target === actor) throw new HTTPError(404,"contact_unavailable");
 
+  const known = await db.prepare(existing).bind(actor,target).first<string>("id");
+  if (!known) await beforeCreate();
   const [, , room] = await db.batch<{id:string}>([
     db.prepare(`INSERT OR IGNORE INTO inbox_rooms(id,kind,title,owner,contact_peer,created)
       SELECT ?4,'direct','@'||h.handle,?1,?2,?5 FROM inbox_twin_handles h JOIN "user" u ON u.id=h.owner
@@ -45,7 +47,8 @@ export async function openContact(db: D1Database, actor: string, input: z.infer<
 // A first contact may send one short text until the recipient accepts. All other content still requires active membership.
 export const introduction = `SELECT 1 FROM inbox_rooms r JOIN inbox_members m ON m.room=r.id AND m.person=r.contact_peer
   WHERE r.id=?1 AND r.owner=?2 AND m.state='pending' AND ?4='text' AND length(?5)<=500
-  AND (r.intro_nonce IS NULL OR r.intro_nonce=?3)`;
+  AND (r.intro_nonce=?3 OR (r.intro_nonce IS NULL AND NOT EXISTS (
+    SELECT 1 FROM inbox_spam_reports WHERE sender=?2 AND unsolicited=1 AND created>=?6-86400000 LIMIT 1 OFFSET 2)))`;
 
 export const contactTitle = `SELECT CASE WHEN r.contact_peer IS NULL THEN u.email ELSE '@'||h.handle END
   FROM inbox_members peer JOIN "user" u ON u.id=peer.person LEFT JOIN inbox_twin_handles h ON h.owner=u.id

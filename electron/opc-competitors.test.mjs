@@ -24,6 +24,7 @@ it("does not promote names from rejected, replaced or incomplete work, or from a
   const request=vi.fn();
   const row=marketPanel({...data,id:"company",revision:3},{node,t,request,locale:"en",button});
   expect(request).not.toHaveBeenCalled();
+  expect(row.querySelector("h4").textContent).toBe(t("marketIdeas"));
   row.querySelector("div button").click();
   expect(request).toHaveBeenCalledWith("competitorAdd",{id:"company",revision:3,name:"Riverside"});
   expect(marketView({profile,tasks:[]},1000)).toEqual({});

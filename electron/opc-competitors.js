@@ -35,7 +35,7 @@ export function marketPanel(data,{node,t,button,request,locale}) {
     const key=s=>s.normalize("NFKC").toLowerCase().replace(/\s+/gu," ").trim();
     add.disabled=true;
     name.oninput=()=>{add.disabled=!key(name.value) || competitors.some(x=>key(x.name)===key(name.value));};
-    if (competitorIdeas.length) box.append(node("strong",t("marketIdeas")));
+    if (competitorIdeas.length) box.append(node("h4",t("marketIdeas")));
     for (const idea of competitorIdeas) {
       const item=node("div");
       item.dataset.kenSection="";

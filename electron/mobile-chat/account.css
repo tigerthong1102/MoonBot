@@ -61,6 +61,10 @@ p,
   scrollbar-gutter: stable both-edges;
   overflow: auto;
 }
+#heading,
+#intro {
+  text-align: match-parent;
+}
 h1 {
   font-size: 24px;
   font-weight: 600;
@@ -147,6 +151,10 @@ textarea {
   display: block;
   margin: 0 auto 12px;
 }
+#transcript {
+  display: flex;
+  flex-direction: column;
+}
 article {
   margin: 0 0 20px;
   white-space: pre-wrap;
@@ -157,7 +165,7 @@ article.user {
   color: var(--color-bubble-user-ink);
   max-width: 80%;
   width: fit-content;
-  margin-inline-start: auto;
+  align-self: flex-end;
   border-radius: var(--radius-4xl);
   padding: 10px 16px;
 }
@@ -171,20 +179,36 @@ article.user {
   align-self: stretch;
 }
 @media (max-width: 530px) {
-  nav,
-  header {
-    flex-wrap: wrap;
-  }
-  #threads {
-    flex-basis: 100%;
+  header,
+  nav {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px 8px;
+    padding: 8px 12px;
   }
   #host {
-    flex-basis: 100%;
-    order: 3;
+    font-size: 12px;
   }
-  nav,
+  #threads {
+    grid-column: 1 / -1;
+  }
+  header .ui-button,
+  nav .ui-button,
+  #compose .ui-button,
+  #older {
+    white-space: normal;
+    height: auto;
+    min-width: 0;
+    padding: 6px 8px;
+  }
   #compose,
   #history {
-    padding: 10px 12px;
+    padding: 8px 12px;
+  }
+  #compose label {
+    overflow-wrap: anywhere;
+  }
+  #compose div {
+    gap: 8px;
   }
 }

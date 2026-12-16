@@ -45,6 +45,65 @@ async function measure(page: Page, locale: string, width: number, stage: string,
   }
 }
 
+async function chat(page: Page, locale: string, direction: string) {
+  await page.evaluate(`document.getElementById("email").value = "reader@example.invalid";
+    document.getElementById("loginButton").click();`);
+  if (!await page.waitFor("!document.getElementById('verify').hidden && !document.getElementById('save').disabled", 2000))
+    throw Error(locale + " missing account storage control");
+  await page.evaluate(`document.getElementById("save").click(); document.getElementById("loginButton").click();`);
+  if (!await page.waitFor("document.querySelectorAll('article').length === 3", 2000)) throw Error(locale + " chat not ready");
+  for (const width of [320, 390, 800]) {
+    await page.send("Emulation.setDeviceMetricsOverride", { width, height: width === 320 ? 568 : 844, deviceScaleFactor: 1, mobile: false });
+    const defects = await page.evaluate<string[]>(`(async () => {
+      await document.fonts.ready;
+      const failures = [];
+      const get = id => document.getElementById(id);
+      const rtl = document.documentElement.dir === "rtl";
+      if (document.documentElement.dir !== ${JSON.stringify(direction)}) failures.push("chat direction");
+      const user = [...document.querySelectorAll("article.user")];
+      const turns = get("transcript").getBoundingClientRect();
+      for (const bubble of user) {
+        const box = bubble.getBoundingClientRect();
+        if (Math.abs(rtl ? turns.left - box.left : turns.right - box.right) > 2) failures.push("message alignment");
+      }
+      if (document.documentElement.scrollWidth > innerWidth + 1) failures.push("horizontal scroll");
+      if (get("history").clientHeight < 60) failures.push("no room to read");
+      for (const node of document.querySelectorAll("header button,nav button,#threads,#terms,#prompt,#send,#older,article")) {
+        const box = node.getBoundingClientRect();
+        const key = node.id || node.tagName;
+        if (box.left < 8 || box.right > innerWidth - 8) failures.push(key + " gutter");
+        if (node.matches("button") && box.height < 44) failures.push(key + " touch");
+        if (node.matches("button,article,#terms") && node.scrollWidth > node.clientWidth + 1) failures.push(key + " overflow");
+        if (node.matches("button") && node.scrollHeight > node.clientHeight + 1) failures.push(key + " height");
+      }
+      if (get("send").getBoundingClientRect().bottom > innerHeight + 1) failures.push("send offscreen");
+      if (get("prompt").clientWidth < 96) failures.push("composer too narrow");
+      if (get("consent").checked || !get("send").disabled) failures.push("consent state");
+      return failures;
+    })()`);
+    checks.push({ locale, width, stage: "chat", defects });
+    if (output && width === 320) {
+      const { data } = await page.send("Page.captureScreenshot", { format: "png" });
+      writeFileSync(join(output, locale + "-chat.png"), Buffer.from(String(data), "base64"));
+    }
+  }
+  await page.evaluate(`const draft = document.getElementById("prompt");
+    draft.value = "draft"; draft.dispatchEvent(new Event("input"));
+    document.getElementById("create").click();`);
+  if (!await page.waitFor("document.getElementById('threads').value === 'second' && document.getElementById('prompt').value === ''", 2000))
+    throw Error(locale + " new conversation");
+  await page.evaluate(`document.getElementById("threads").value = "first";
+    document.getElementById("threads").dispatchEvent(new Event("change"));`);
+  if (!await page.waitFor("document.getElementById('prompt').value === 'draft'", 2000)) throw Error(locale + " draft lost");
+  const dialog = await page.evaluate<string>(`(() => {
+    let message = "";
+    window.confirm = text => { message = text; return false; };
+    document.getElementById("logout").click();
+    return message;
+  })()`);
+  if (!dialog) throw Error(locale + " missing logout confirmation");
+}
+
 try {
   for (const row of registry) {
     const staged = "localization/staging/" + row.id + ".json";
@@ -59,10 +118,16 @@ try {
       await page.send("Network.enable");
       await page.send("Network.emulateNetworkConditions", { offline: true, latency: 0, downloadThroughput: 0, uploadThroughput: 0 });
       await page.send("Page.addScriptToEvaluateOnNewDocument", {
-        source: `window.account = {listen() {}, async request(op) {
+        source: `window.account = {listen() {}, async request(op, args) {
           if (op === "info") return ${JSON.stringify(info)};
           if (op === "device") return {code:"1234-5678"};
-          if (op === "code") return {};
+          if (op === "code" || op === "login") return {};
+          if (op === "create") return {id:"second"};
+          if (op === "read") {
+            const id = args.threadId || "first";
+            return {id, viewId:id, before:true, threads:[{id:"first",title:"Test 42"},{id:"second",title:"Test 43"}],
+              messages:[{role:"user",text:"StartupBot 42"},{role:"bot",text:"ABC".repeat(40)},{role:"user",text:"سلام ۱۲۳"}]};
+          }
           throw Error("unexpected operation");
         }};`,
       });
@@ -80,6 +145,7 @@ try {
           await page.evaluate("document.getElementById('change').click()");
         }
       }
+      await chat(page, row.id, row.dir);
     } finally { await page.close(); }
   }
 } finally { await chrome.close(); }

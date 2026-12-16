@@ -78,7 +78,7 @@ Keep a stable lowercase ID, canonical BCP 47 tag, supported writing system, dire
 
 ### Rendering and release
 
-- Run `node --experimental-strip-types scripts/l10n/render.ts /path/to/chrome .omb-scratch/login-shots` with a local Chrome executable. The synthetic account bridge exercises offline forms at 320, 390 and 800 pixels. Staged samples use English outside their own scope. This test cannot qualify the installed Electron shell.
+- Run `node --experimental-strip-types scripts/l10n/render.ts /path/to/chrome .omb-scratch/login-shots` with a local Chrome executable. The synthetic account bridge exercises offline sign-in and chat at 320, 390 and 800 pixels. It checks gutters, touch targets, mixed-direction message alignment, consent, switching conversations, draft restoration and the logout prompt. Staged samples use English outside their own scope. This test cannot qualify the installed Electron shell.
 - Build with `pnpm exec vite build --manifest`, then run `python3 -B scripts/l10n/bundle.py dist` against the actual output directory. Check load times separately on comparable hardware.
 - For Android use the same test origin as native CI. From `android/` run `./gradlew -PstartupbotMobileOrigin=https://mobile.example.invalid :app:assemblePreview :app:testDebugUnitTest`. The small-screen suite uses Compose and Robolectric. Repeat on representative devices with the keyboard, large fonts, rotation and TalkBack.
 - For iOS follow `.github/workflows/startupbot-vietnamese.yml` in an isolated simulator using the fixture compilation flag. Run the app language, localization layout and Vietnamese onboarding suites. Review the per-language screenshot attachments and exercise VoiceOver on a device.

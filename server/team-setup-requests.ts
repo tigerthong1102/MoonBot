@@ -438,7 +438,7 @@ export class TeamSetupRequestService {
 
   private grant(request: TeamSetupRequest): DirectApply | null {
     const chief = this.options.store.bot(request.botId);
-    if (chief && isDefaultCeo(chief) && (request.newTeams.length || request.operations.some(op => op.action === "create"))) return null;
+    if (chief && isDefaultCeo(chief) && (touchesMcp(request) || request.newTeams.length || request.operations.some(op => op.action === "create"))) return null;
     const targets = [...request.operations.flatMap((operation) => operation.action === "update" ? [operation.botId] : []), ...(request.deletion ? [request.deletion.botId] : [])];
     if (!targets.every((id) => setupChangeCovered(chief, this.options.store.bot(id)))) return null;
     return this.options.autoApply?.(request.botId, request.threadId) ?? null;

@@ -1014,3 +1014,17 @@ it("resolves each CEO workload on creation, shows the exact models for review an
   expect(h.chief.modelSelection.model).toBe("sonnet");
   expect(() => h.propose([{action:"update",botId:h.peer.id,fields:{modelWorkload:"critical"}}])).toThrow(/new specialists/);
 });
+
+it("requires the owner's card for a CEO changing only a specialist's MCP selection even with Full Access", async () => {
+  const h = harness();
+  Object.assign(h.chief, { defaultBot: {}, section: "", title: "CEO" });
+  h.peer.section = "";
+  h.peer.mcpServers = ["linear"];
+  h.autoApply.mockReturnValue("full-access");
+  const response = await h.submit([{ action: "update", botId: h.peer.id, fields: { mcpServers: ["linear", "hindsight"] } }]);
+  expect(response).toMatchObject({ applied: false, state: "pending" });
+  expect(h.apply).not.toHaveBeenCalled();
+  expect(h.peer.mcpServers).toEqual(["linear"]);
+  expect(await h.resolve(response.requestId)).toMatchObject({ result: { state: "applied" } });
+  expect(h.peer.mcpServers).toEqual(["linear", "hindsight"]);
+});

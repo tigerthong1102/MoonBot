@@ -19,7 +19,7 @@ function watch(name: string, app: ScriptTools["app"]) {
   const code = readFileSync(join(root, "ken-operations", name + ".js.txt"), "utf8");
   const scan = scanScript(code);
   if (!scan.ok) throw Error(scan.error);
-  expect(scan.uses).toEqual(name === "metrics" ? ["app:googlesheets"] : ["app:gmail", "app:googlecalendar"]);
+  expect(scan.uses).toEqual(name !== "signals" ? ["app:googlesheets"] : ["app:gmail", "app:googlecalendar"]);
   return (args: ScriptInput["args"], state: ScriptInput["state"] = null, time = now) => runScript({
     code, uses: scan.uses, args, state, now: time, runs: state ? 1 : 0,
     tools: { app, fetch: deny, browser: deny, shell: deny },
@@ -129,5 +129,100 @@ describe("Ken operations", () => {
     expect(quiet).not.toHaveProperty("send");
     more = true;
     expect(await run(signals, second.state)).toMatchObject({ ok: false });
+  });
+});
+
+describe("owner-verified contribution and quality", () => {
+  const day = 86_400_000;
+  const args = { watch: "pilot", endsAt: now + 180 * day, account: "qa", sheet: "outcomes",
+    range: "Daily!A2:K31", currency: "VND", maxAgeHours: 25, minChecks: 50, qualityBps: 9500,
+    target30: 1000, loss7: 100 };
+  const daily = (at: number, paid = 1000, ai = 100, passes = 10) =>
+    [at, "VND", paid, 50, 200, ai, 150, 400, 10, passes, 1];
+  const window = () => Array.from({ length: 30 }, (_, i) => daily(now - (29 - i) * day));
+  it("values the better result above the cheaper model and blocks a quality decline", async () => {
+    const values = window();
+    const run = watch("value", async () => ({ values }));
+    const first = await run(args);
+    if (!first.ok) throw Error(first.error);
+    expect(first.state).toMatchObject({ status: "candidate", month: { lift: 3000, ai: 3000 }, week: { lift: 700 } });
+    expect((await run(args, first.state, now + 1))).not.toHaveProperty("send");
+    const cheap = values.map(row => daily(Number(row[0]), 780, 10));
+    const loss = await watch("value", async () => ({ values: cheap }))(args);
+    expect(loss).toMatchObject({ state: { status: "loss", month: { lift: -900, ai: 300 } } });
+    values.splice(23, 7, ...values.slice(-7).map(row => daily(Number(row[0]), 1200, 80, 9)));
+    expect(await run(args)).toMatchObject({ state: { status: "quality", month: { qualityMet: true }, week: { qualityMet: false } } });
+    expect(await run({ ...args, minChecks: 71 })).toMatchObject({ state: { status: "insufficient" } });
+  });
+  it("stops on a recent loss even in a profitable month and surfaces recovery and weekly reviews", async () => {
+    const values = window();
+    const run = watch("value", async () => ({ values }));
+    let state: ScriptInput["state"] = null;
+    const events: number[] = [];
+    for (let i = 0; i < 17; i++) {
+      const at = now + i * day;
+      if (i) {
+        values.shift();
+        values.push(daily(at, i === 8 ? 0 : 1000));
+      }
+      const result = await run(args, state, at);
+      if (!result.ok) throw Error(result.error);
+      if (result.send) events.push(i);
+      if (i === 8) expect(result.state).toMatchObject({ status: "loss", week: { lift: -300 }, month: { lift: 2000 } });
+      if (i === 15) expect(result.state).toMatchObject({ status: "candidate", week: { lift: 700 } });
+      state = result.state ?? null;
+    }
+    expect(events).toEqual([0, 7, 8, 15]);
+    expect(await run({ ...args, currency: "USD" }, state)).toMatchObject({ ok: false });
+    expect(await run(args, state, args.endsAt)).toMatchObject({ ok: true, done: true, state: null });
+  });
+  it("does not recommend scaling a smaller loss against a worse control", async () => {
+    const values = window();
+    const run = watch("value", async () => ({ values }));
+    for (const row of values) {
+      row[2] = 400;
+      row[7] = -300;
+    }
+    const loss = await run(args);
+    expect(loss).toMatchObject({ state: { status: "loss", week: { net: -700, lift: 1400 }, month: { net: -3000, lift: 6000 } } });
+    for (const row of values) row[2] = 500;
+    expect(await run(args)).toMatchObject({ state: { status: "review", month: { net: 0, lift: 9000 } } });
+    for (const row of values.slice(0, 23)) row[2] = 1000;
+    values[29]![2] = 300;
+    expect(await run(args)).toMatchObject({ state: { status: "loss", week: { net: -200 }, month: { net: 11300 } } });
+  });
+  it("accepts a clock change but holds on accumulated drift and missing access, then reports recovery", async () => {
+    const values = window();
+    const run = watch("value", async () => ({ values }));
+    const hour = day / 24;
+    for (const row of values.slice(0, 10)) row[0] = Number(row[0]) + hour;
+    const first = await run(args);
+    if (!first.ok) throw Error(first.error);
+    expect(first.state).toMatchObject({ status: "candidate" });
+    for (let i = 0; i < 29; i++) values[i]![0] = now - (29 - i) * 23 * hour;
+    expect(await run(args)).toMatchObject({ state: { status: "evidence" } });
+    const unavailable = watch("value", async () => { throw Error("private connector detail"); });
+    const held = await unavailable(args, first.state);
+    if (!held.ok) throw Error(held.error);
+    expect(held).toMatchObject({ state: { status: "unavailable", at: now }, send: { prompt: expect.stringContaining("Hold") } });
+    expect(JSON.stringify(held)).not.toContain("private connector detail");
+    expect(await unavailable(args, held.state)).not.toHaveProperty("send");
+    values.splice(0, 30, ...window());
+    expect(await run(args, held.state)).toMatchObject({ state: { status: "candidate" }, send: { prompt: expect.stringContaining("candidate") } });
+  });
+  it("holds on duplicates, missing evidence, stale inputs, overflow and currency mismatches", async () => {
+    const values = window();
+    const run = watch("value", async () => ({ values }));
+    for (const [index, value, why] of [[0, now - day, "evidence"], [1, "USD", "scope"], [5, "", "evidence"],
+      [6, Number.MAX_SAFE_INTEGER, "range"], [9, 11, "evidence"], [10, 0, "evidence"]] as const) {
+      values[29] = daily(now);
+      values[29]![index] = value;
+      const result = await run(args);
+      expect(result).toMatchObject({ ok: true, state: { status: why }, send: { prompt: expect.stringContaining("Hold") } });
+    }
+    values[29] = daily(now);
+    expect(await run(args, null, now + 2 * day)).toMatchObject({ state: { status: "freshness" } });
+    values.pop();
+    expect(await run(args)).toMatchObject({ state: { status: "coverage" } });
   });
 });

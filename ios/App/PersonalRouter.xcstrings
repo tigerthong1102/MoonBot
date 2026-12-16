@@ -208,7 +208,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "為本次工作階段授權 OpenRouter。StartupBot 會將加密金鑰儲存在閘道上。"
+            "value": "授權這次工作階段使用 OpenRouter。StartupBot 會將金鑰加密後儲存在自己的閘道上。"
           }
         },
         "id": {

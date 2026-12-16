@@ -18,7 +18,7 @@
     "zh-tw": {"result": "3a6a516502b3bf0261fa732562b49919745be2287ff7d8dd18700b8436353c95", "profile": "6795bdf6adda02a24955b0ccc82f5194f2986fa7c2de956438a4c030a192887a", "changes": 666, "followUp": 26},
     "uk": {"result": "57618beefabd0e43c9d7d43d1c96c6b12709294721cdd3482fb66922228b9508", "profile": "80ab03bd432870cb9ca170b01b43aa2296b4a592bfb0555d7ace911fcd203843", "changes": 734, "followUp": 27},
     "vi": {"result": "2ca264fb2ef989b2702fb5eb106865854bc8a9b8ee1a5715924fa14f8e6bdc80", "profile": "374c933c611326cd681bf73aaf2eea1522cccb277990fb44e84ae191a13e0ad4", "changes": 261, "followUp": 31},
-    "tr": {"result": "ac1a37c134a7d6159916e524e521d0fa0f0d774bc16660d0e2a083247114b3ff", "profile": "fe2ad26587bef74c26a9d6f903c18249de65c30fe0ce4339870cc59eb86506cd", "changes": 712, "followUp": 27},
+    "tr": {"result": "39db825ebbb25cc175e38d39ad0208823cc8456e3deca4a06ed1b1ad90ed1702", "profile": "fe2ad26587bef74c26a9d6f903c18249de65c30fe0ce4339870cc59eb86506cd", "changes": 712, "followUp": 27},
     "pl": {"result": "3314b0ad10d433cb50949d59d397875b4935599adc45de5f55d22a645f354b42", "profile": "0448e67c63d5d18a3633557ab665226b425bc47eda4784de107022659e6cfb7b", "changes": 652, "followUp": 27},
     "ru": {"result": "cfbc9dce0d1e81c5b0b100cf2ac8fc0d357a18ca7a3c2a5374857f3009d8e659", "profile": "881c788150fc0d628a3d3833e1dd640c64aed70a13e6bcdcd76ade749b24ae80", "changes": 682, "followUp": 26},
     "it": {"result": "ec09368a706f1bde579efd69e5d93c856cfb76f3f4cacf5d45d004f9509f9b70", "profile": "1f7b50281bfa98ed3634ef7ae6592d28be45c38b75d01e0d3cad3f79e39e3678", "changes": 604, "followUp": 28},

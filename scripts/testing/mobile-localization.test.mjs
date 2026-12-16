@@ -63,5 +63,6 @@ it("ships the full sign-in, paired-device, chat and Inbox catalog in every enabl
     const current = readPack(row.id);
     const missing = [...keys, ...aliases].filter(key => !current[key]?.trim());
     expect(missing, row.id).toEqual([]);
+    expect(current["native.accountChat.sign"], row.id).toBe(current["personalInbox.signIn"]);
   }
 });

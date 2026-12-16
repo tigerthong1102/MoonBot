@@ -21,6 +21,8 @@ class OfflineTests(unittest.TestCase):
         for surface, key, error in (
             ("desktop", "native.menu.accountChat", "wrong menu"),
             ("mobile", "mobile_sign_in", "wrong action"),
+            ("desktop", "native.accountChat.sign", "wrong action"),
+            ("desktop", "personalInbox.signIn", "wrong action"),
             ("mobile", "mobile_device_pending", "instructions differ"),
         ):
             with self.subTest(key=key):

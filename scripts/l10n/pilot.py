@@ -65,6 +65,8 @@ def check(data, english):
         raise ValueError("Session recovery references the wrong menu")
     if mobile["mobile_device_pending"] != desktop["native.accountChat.devicePending"]:
         raise ValueError("Device approval retry instructions differ")
+    if any(desktop[k] != mobile["mobile_sign_in"] for k in ("personalInbox.signIn", "native.accountChat.sign")):
+        raise ValueError("Device approval references the wrong action")
     if mobile["mobile_sign_in"] not in mobile["mobile_device_pending"]:
         raise ValueError("Device approval references the wrong action")
     if data["desktop"]["brand.slogan"] != mobile["ui_onboardingcopy_welcome_subtitle"]:

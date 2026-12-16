@@ -55,6 +55,44 @@ function readLesson(input: Input, source: Task, owner: string, scope: string) {
   if (redactSecretsInText(data, input.botId) === data) return data;
 }
 
+type LessonTurn = {
+  userMessage?: WireMessage;
+  sender?: { id?: string };
+  origin?: { kind: string };
+  app?: { fromApp?: unknown };
+  automationSource?: unknown;
+  unattended?: boolean;
+  coordination?: unknown;
+  cardContinuation?: boolean;
+  computerSelectionContinuation?: boolean;
+  commsDepth?: number;
+  peerAsk?: unknown;
+  compactOnly?: boolean;
+  relayed?: boolean;
+  via?: string;
+  editedMessageId?: string;
+  checkBack?: unknown;
+  prepareWorkBotContext?: unknown;
+};
+
+function refusePrivateTurn(): never {
+  throw Object.assign(new Error("Only the teacher can start a turn in this private lesson."), { status: 403 });
+}
+
+// Refuse before appending messages or opening a provider session. A task can
+// acquire a lesson while a previously scheduled delivery is still queued.
+export function assertLessonTurn(botId: string, task: Task, turn?: LessonTurn) {
+  if (!task.kenLesson) return;
+  const line = turn?.userMessage;
+  const person = line ? line.sender?.id : turn?.sender?.id;
+  if (task.routineRunId || !turn || turn.automationSource !== undefined || turn.unattended ||
+      turn.coordination || turn.cardContinuation || turn.computerSelectionContinuation || turn.commsDepth ||
+      turn.peerAsk || turn.compactOnly || turn.relayed || turn.via || turn.app?.fromApp || turn.checkBack ||
+      turn.editedMessageId || turn.prepareWorkBotContext || turn.origin?.kind === "outside" ||
+      (line && !personal(line)) || (turn.sender && (!turn.sender.id || turn.sender.id !== person)) ||
+      task.kenLesson.owner !== digest(botId, task.projectId, person)) refusePrivateTurn();
+}
+
 export function kenLesson(input: Input, text: string) {
   const { current, task, botId, history, save } = input;
   const match = lessonCommand.exec(text.trim());
@@ -65,6 +103,7 @@ export function kenLesson(input: Input, text: string) {
   const owner = digest(botId, task.projectId, current?.sender?.id);
   if (!current || !personal(current) || task.routineRunId || !input.allowed(task.threadId) ||
       (match && current.text?.trim() !== text.trim()) || (binding && binding.owner !== owner)) {
+    if (binding) refusePrivateTurn();
     return match ? coach("Only the original owner in their private task and project can manage this procedure.") : undefined;
   }
   const scope = scopeOf(value);

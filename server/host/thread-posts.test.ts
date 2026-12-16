@@ -54,11 +54,20 @@ describe("thread posts", () => {
       const calls: unknown[] = [];
       return { calls, deps: {
         senderId: sender, fromThreadId: "from-run", waitsOn: () => false,
-        store: { botByThread: (id: string) => (id.startsWith("t-") ? { id: "bot-b", name: "Writer" } : undefined),
+        store: { botByThread: (id: string) => (id.startsWith("t-") ? { id: "bot-b", name: "Writer", tasks: [{ threadId: "t-private", kenLesson: { owner: "teacher" } }] } : undefined),
           groupByThread: (id: string) => (rooms.includes(id) ? { id: "room" } : undefined), messagesFor: () => [] },
         coordinateBots: async (call: unknown) => { calls.push(call); return { status: 200, body: { receipts: [{ outcome: "delivered", requestId: "r1" }] } }; },
       } as unknown as Parameters<typeof postToThread>[1] };
     };
+
+    it("declines both immediate and deferred delivery to a private lesson", async () => {
+      const { calls, deps: d } = deps("sender");
+      for (const wake of [false, true]) {
+        const result = await postToThread({ toThreadId: "t-private", message: "Hello", wake }, d);
+        expect(result.status).toBe(404);
+      }
+      expect(calls).toEqual([]);
+    });
 
     it("posts a retry with the same delivery id only once", async () => {
       const { calls, deps: d } = deps("sender-retry");

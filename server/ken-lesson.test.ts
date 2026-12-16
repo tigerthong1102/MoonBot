@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { WireMessage } from "../shared/wire.ts";
-import { kenLesson, outsideLessons, type LessonBinding } from "./ken-lesson.ts";
+import { assertLessonTurn, kenLesson, outsideLessons, type LessonBinding } from "./ken-lesson.ts";
 
 type Task = { threadId: string; projectId?: string; kenLesson?: LessonBinding; history: WireMessage[] };
 
@@ -51,7 +51,7 @@ describe("private CEO procedures", () => {
     expect(create("two").send(use)).not.toContain(check);
     settings.user = "another";
     expect(create().send(use)).not.toContain(check);
-    expect(a.send("/learn --show")).not.toContain(check);
+    expect(() => a.send("/learn --show")).toThrow(/Only the teacher/);
     settings.user = "alice";
     settings.botId = "elsewhere";
     expect(create().send(use)).not.toContain(check);
@@ -108,6 +108,26 @@ describe("private CEO procedures", () => {
     expect(b.send("check")).not.toContain(check);
   });
 
+  it("only lets the teacher wake a lesson, including after linking or forgetting", () => {
+    const { create } = notebook();
+    const source = create(), linked = create(), blank = create();
+    const sender = { id: "alice" };
+    const peer = { sender, coordination: { resumed: false } };
+    expect(() => assertLessonTurn("ken", blank.task, peer)).not.toThrow();
+    source.teach(name, check);
+    linked.send(use);
+    for (const chat of [source, linked]) {
+      const task = structuredClone(chat.task);
+      expect(() => assertLessonTurn("ken", task, { sender })).not.toThrow();
+      for (const request of [peer, undefined, { sender: { id: "ben" } }, { sender, commsDepth: 1 },
+        { sender, automationSource: "schedule" }, { sender, cardContinuation: true }, { sender, relayed: true }]) {
+        expect(() => assertLessonTurn("ken", task, request)).toThrow(/Only the teacher/);
+      }
+    }
+    source.send("/learn --forget " + name);
+    expect(() => assertLessonTurn("ken", source.task, peer)).toThrow(/Only the teacher/);
+  });
+
   it("does not promote ordinary text, disabled training, calls, relays, guest prompts or automated lines", () => {
     const { create, settings } = notebook();
     const a = create();
@@ -117,8 +137,8 @@ describe("private CEO procedures", () => {
     a.teach(name, check);
     const before = structuredClone(a.task.kenLesson);
     for (const extra of [{ via: "api" as const }, { relayed: true }, { automated: true }, { webhookPost: true }, { role: "bot" as const }]) {
-      expect(a.send("check", extra)).not.toContain(check);
-      a.send("/learn --forget " + name, extra);
+      expect(() => a.send("check", extra)).toThrow(/Only the teacher/);
+      expect(() => a.send("/learn --forget " + name, extra)).toThrow(/Only the teacher/);
     }
     expect(a.task.kenLesson).toEqual(before);
     settings.enabled = false;

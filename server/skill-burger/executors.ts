@@ -141,7 +141,6 @@ function runInBox(context: ExecutorContext, input: Parameters<StepExecutors["she
       if (stopping) return;
       stopping = true;
       // Closing the shell pipes can precede the exit of its descendants.
-      // On Windows the budget covers taskkill itself, which starts immediately.
       const stopped = await killCliTree(child, process.platform === "win32" ? undefined : 0).catch(() => false);
       input.signal.removeEventListener("abort", stop);
       if (!stopped) {

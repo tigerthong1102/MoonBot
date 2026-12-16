@@ -63,7 +63,7 @@ export type CloudEngineChoices = ReturnType<typeof useCloudEngineChoices>;
 export function cloudEngineChoices(engines: CloudEngineChoices, { handing = false, columns }: { handing?: boolean; columns?: string } = {}): ReactNode {
   const { instances, dispatch, open, setOpen, checking, recheck, choices, live } = engines;
   return <>
-    {choices.length > 0 && <div role="group" aria-label={t("cloudSignIn.title")} inert={handing} className={cn("mt-8 grid gap-3 transition-opacity duration-300 ease-out", columns ?? (choices.length === 3 ? "grid-cols-3" : "grid-cols-2"), handing && "opacity-40")}>
+    {choices.length > 0 && <div role="group" aria-label={t("cloudSignIn.title")} inert={handing} className={cn("mt-8 grid gap-3 transition-opacity duration-300 ease-out", columns ?? (choices.length === 3 ? "grid-cols-1 @min-[460px]/ai:grid-cols-3" : "grid-cols-1 @min-[400px]/ai:grid-cols-2"), handing && "opacity-40")}>
       {choices.map((choice, i) => {
         const picked = open === choice.id;
         const instance = cloudEngine(instances, choice.driverKind);
@@ -80,14 +80,14 @@ export function cloudEngineChoices(engines: CloudEngineChoices, { handing = fals
             aria-controls="cloud-sign-in-panel"
             onClick={() => setOpen(picked ? null : choice.id)}
             className={cn(
-              "animate-rise group relative flex flex-col rounded-2xl border p-4 text-left transition-[border-color,background-color,box-shadow,transform] duration-200 ease-out active:scale-[0.985]",
+              "animate-rise group relative flex min-w-0 flex-col rounded-2xl border p-4 text-start [overflow-wrap:anywhere] transition-[border-color,background-color,box-shadow,transform] duration-200 ease-out active:scale-[0.985]",
               picked
                 ? "border-accent/70 bg-accent/[0.07] shadow-[0_0_0_3px_color-mix(in_oklab,var(--color-accent)_16%,transparent)]"
                 : connected ? "border-success/60 bg-card/50 hover:bg-card" : "border-hairline/50 bg-card/50 hover:border-hairline hover:bg-card",
             )}
             style={staggerIndex(3 + i)}
           >
-            <span className="flex items-start justify-between gap-2">
+            <span className="flex flex-wrap items-start justify-between gap-2">
               <ProviderMark driverKind={choice.driverKind} size={24} />
               {connected
                 ? <span className="inline-flex items-center gap-1 rounded-full bg-success/15 px-2 py-0.5 text-[12px] font-medium text-success">
@@ -113,13 +113,15 @@ export function cloudEngineChoices(engines: CloudEngineChoices, { handing = fals
     {open && !handing && (() => {
       const index = choices.findIndex((candidate) => candidate.id === open);
       const choice = choices[index]!;
+      const across = columns ? Math.min(2, choices.length) : choices.length === 3 ? 3 : Math.min(2, choices.length);
       const instance = cloudEngine(instances, choice.driverKind);
       return (
         <div id="cloud-sign-in-panel" className="step-open mt-3">
           <div className="relative rounded-2xl border border-hairline/50 bg-card px-4 pb-4 pt-4">
-            <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 transition-transform duration-300 ease-[cubic-bezier(0.23,1,0.32,1)]" style={{ transform: `translateX(${(index / choices.length) * 100}%)` }}>
-              <span className="absolute top-0 size-3 -translate-x-1/2 -translate-y-1/2 rotate-45 rounded-[2px] border-l border-t border-hairline/50 bg-card" style={{ left: `${50 / choices.length}%` }} />
-            </span>
+            {across > 1 && <span aria-hidden="true"
+              className={cn("pointer-events-none absolute top-0 hidden size-3 -translate-x-1/2 -translate-y-1/2 rotate-45 rounded-[2px] border-l border-t border-hairline/50 bg-card rtl:translate-x-1/2",
+                columns ? "@sm/step:block" : across === 3 ? "@min-[460px]/ai:block" : "@min-[400px]/ai:block")}
+              style={{ insetInlineStart: `${((index % across + 0.5) / across) * 100}%` }} />}
             <div key={open} className="animate-rise">
               {instance
                 ? <EngineSetup instance={instance} unframed />
@@ -149,13 +151,13 @@ export function cloudEngineChoices(engines: CloudEngineChoices, { handing = fals
     </div>
 
 
-    <div className="animate-rise mt-5 flex items-center justify-center gap-1.5 text-[13px] text-ink-secondary" style={staggerIndex(6 + choices.length)}>
+    <div className="animate-rise mt-5 flex flex-wrap items-center justify-center gap-x-1.5 text-center text-[13px] text-ink-secondary" style={staggerIndex(6 + choices.length)}>
       <span>{t("cloudSignIn.signedIn")}</span>
       <button
         type="button"
         onClick={() => void recheck()}
         disabled={checking}
-        className="flex items-center gap-1.5 rounded-md px-2 py-1 font-medium text-ink transition-[background-color,transform] duration-150 ease-out hover:bg-raised active:scale-[0.97] disabled:opacity-60"
+        className="flex max-w-full items-center gap-1.5 rounded-md px-2 py-1 font-medium text-ink transition-[background-color,transform] duration-150 ease-out hover:bg-raised active:scale-[0.97] disabled:opacity-60"
       >
         <RefreshCw size={12} aria-hidden="true" className={checking ? "animate-spin" : ""} />
         {checking ? t("common.checking") : t("common.checkAgain")}
@@ -196,12 +198,12 @@ export function CloudEngineSignIn() {
   else if (engines.open) face = "listening";
 
   return (
-    <main data-cloud-sign-in className="relative flex h-full min-w-0 flex-1 flex-col overflow-y-auto bg-app">
+    <main data-cloud-sign-in className="relative flex h-full [overflow-wrap:anywhere] max-sm:[&_button]:min-h-11 min-w-0 flex-1 flex-col overflow-y-auto bg-app">
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-x-0 top-0 h-72 bg-[radial-gradient(55%_100%_at_50%_0%,color-mix(in_oklab,var(--color-accent)_9%,transparent),transparent)]"
       />
-      <div className="stagger relative mx-auto flex w-full max-w-[540px] flex-col px-6 pb-12 pt-[clamp(48px,10vh,112px)]">
+      <div className="@container/ai stagger relative mx-auto flex w-full max-w-[540px] flex-col px-6 pb-12 pt-[clamp(48px,10vh,112px)]">
         <div className="animate-rise flex flex-col items-center text-center" style={staggerIndex(0)}>
           <MausAvatar color="green" state={face} motion={motion.kind} motionKey={motion.key} size={64} label={productName()} />
         </div>
@@ -216,7 +218,7 @@ export function CloudEngineSignIn() {
               )}
             </figcaption>
             <p className="mt-1 text-[14px] leading-relaxed text-ink">
-              <span className="mr-1.5 inline-flex h-[21px] items-center rounded-md bg-accent/15 px-1.5 align-[1px] text-[13px] font-semibold text-accent">/setup</span>
+              <span dir="ltr" className="me-1.5 inline-flex h-[21px] items-center rounded-md bg-accent/15 px-1.5 align-[1px] text-[13px] font-semibold text-accent">/setup</span>
               {pending}
             </p>
             {handing && (

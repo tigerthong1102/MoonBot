@@ -82,7 +82,7 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
   return (
     <Layer modal>
       <div
-        className={`fixed inset-0 ${props.layer ?? "z-50"} flex items-center justify-center bg-black/55 p-6`}
+        className={`fixed inset-0 ${props.layer ?? "z-50"} flex items-center justify-center bg-black/55 p-3 sm:p-6`}
         onMouseDown={(event) => event.target === event.currentTarget && onCancel()}
       >
         <ConfirmDialogCard ref={dialogRef} cancelRef={cancelRef} {...props} />
@@ -120,7 +120,7 @@ export function ConfirmDialogCard({
       aria-labelledby="confirm-dialog-title"
       aria-describedby="confirm-dialog-body"
       className={cn(
-        "w-full max-w-[420px] rounded-2xl border bg-panel p-5 shadow-2xl",
+        "w-full max-w-[420px] max-h-full overflow-y-auto [overflow-wrap:anywhere] rounded-2xl border bg-panel p-4 sm:p-5 shadow-2xl",
         danger ? "border-danger/30" : "border-hairline/50",
       )}
     >
@@ -137,7 +137,7 @@ export function ConfirmDialogCard({
           </div>
         </div>
       </div>
-      <div className="mt-5 flex justify-end gap-2">
+      <div className="mt-5 flex flex-wrap justify-end gap-2 [&_button]:max-w-full max-sm:[&_button]:min-h-11">
         <button
           ref={cancelRef}
           type="button"

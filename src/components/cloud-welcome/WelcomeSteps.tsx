@@ -13,6 +13,7 @@ import { t } from "@/lib/i18n";
 import { firstAis, signInFollows } from "@/lib/onboarding";
 import type { Bot, InstanceInfo } from "@/state/store";
 import { useStoreDispatch, useStoreSelector } from "@/state/store-select";
+import { CloudDescription } from "./CloudDescription";
 import { CARD, CARD_IDLE, CardIcon, Footer, PRIMARY, QUIET, SECONDARY, StepHeading } from "./parts";
 
 /** Connecting an AI: an AI that already works when the step opens (one signed in here, or the plan's credit) is used as
@@ -102,7 +103,7 @@ export function WelcomeFiles({ name, headingRef, onFinish }: { name: string; hea
     <div data-welcome-files={id} className={cn(CARD, CARD_IDLE)}>
       <CardIcon icon={icon} />
       <span className="text-[15px] font-semibold text-ink">{title}</span>
-      <span className="text-[13px] leading-relaxed text-ink-secondary">{body}</span>
+      <span className="text-[13px] leading-relaxed text-ink-secondary"><CloudDescription text={body} /></span>
       {action && <span className="mt-1"><button type="button" className={SECONDARY} onClick={action.run}>{action.label}</button></span>}
     </div>;
   return <section aria-labelledby="cloud-welcome-step" data-welcome-step="files" className="flex flex-col gap-5">

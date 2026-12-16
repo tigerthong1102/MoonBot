@@ -108,7 +108,7 @@ describe("CloudWelcome on a Team Cloud", () => {
   it("an empty team isn't told its bots are already here: the Owner's own StartupBot and the first bot are no work", async () => {
     render();
     await vi.waitFor(() => expect(host.querySelector('[data-bring-choice="fresh"]')).not.toBeNull());
-    expect(text()).not.toContain("Your bots are already here");
+    expect(text()).not.toContain("Bots and chats on this Cloud");
     expect(host.querySelector("[data-bring-here]")).toBeNull();
   });
 
@@ -142,13 +142,13 @@ describe("CloudWelcome", () => {
     render();
     await vi.waitFor(() => expect(text()).toContain("What should Studio Cloud start with?"));
     expect(text()).toContain("Welcome to Studio Cloud");
-    expect(text()).toContain("Bots on your computer come here by themselves from the StartupBot app.");
+    expect(text()).toContain("The StartupBot desktop app can automatically move your bots and their data to this Cloud. This may include chats, files, memory, routines, app connections, saved logins and API keys.");
     expect(host.querySelector('[data-bring-choice="fresh"]')).not.toBeNull();
     expect(host.querySelector("[data-bring-desktop]"), "this is the desktop app already").toBeNull();
     expect(host.querySelector("[data-bring-update]")).toBeNull();
     expect(host.querySelector('[aria-current="step"]')!.getAttribute("data-welcome-rail")).toBe("bring");
     expect([...document.body.querySelectorAll("button")].map((node) => node.textContent?.trim())).toEqual([
-      "1Bring your stuffYour bots and chats (Not done yet)", "2Connect your AIClaude, ChatGPT or OpenCode (Not done yet)", "3Files and appsOptional (Not done yet)",
+      "1Bots and dataChats, files and connections (Not done yet)", "2Connect your AIChoose an AI provider (Not done yet)", "3Files and appsReview access (Not done yet)",
       "Skip setup", "Continue",
     ]);
     expect(sent()).toEqual([]);
@@ -159,7 +159,7 @@ describe("CloudWelcome", () => {
     fixture.state.bots = [fixture.state.bots[0]];
     window.ogb = { ...window.ogb!, cloudMove: {} } as unknown as typeof window.ogb;
     render();
-    await vi.waitFor(() => expect(host.querySelector("[data-bring-update]")?.textContent).toBe("Update StartupBot to bring your bots here by itself."));
+    await vi.waitFor(() => expect(host.querySelector("[data-bring-update]")?.textContent).toBe("After you update StartupBot, it can automatically move your bots and their data here. This may include chats, files, memory, routines, app connections, saved logins and API keys."));
     expect([...host.querySelectorAll("button")].some((node) => node.textContent?.startsWith("Copy"))).toBe(false);
   });
 
@@ -179,7 +179,7 @@ describe("CloudWelcome", () => {
     fixture.state = { ...fixture.state, groups: [{ id: "g1", name: "Launch" }] };
     render();
     await vi.waitFor(() => expect(text()).toContain("Studio Cloud already has bots or chats of its own."));
-    expect(text()).toContain("Your bots are already here");
+    expect(text()).toContain("Bots and chats on this Cloud");
     expect(host.querySelector("[data-bring-choice]")).toBeNull();
     expect(button("Choose a team")).toBeUndefined();
     click("Continue");
@@ -191,8 +191,8 @@ describe("CloudWelcome", () => {
     delete window.ogb;
     fixture.state = { ...fixture.state, bots: [...fixture.state.bots, { id: "b3", threadId: "t3", name: "Rex" }] };
     render();
-    expect(text()).toContain("Your bots are already here");
-    expect(text()).not.toContain("Open the desktop app to bring your bots from your computer.");
+    expect(text()).toContain("Bots and chats on this Cloud");
+    expect(text()).not.toContain("Opening the desktop app can start an automatic transfer to this Cloud.");
   });
 
   it("in Advanced mode, starting fresh opens the team library, and skipping is kept as skipped", async () => {
@@ -230,7 +230,7 @@ describe("CloudWelcome", () => {
     window.ogb = { ...window.ogb!, remoteClient: { active: true } } as unknown as typeof window.ogb;
     fixture.state.bots = [fixture.state.bots[0]];
     render();
-    expect(text()).toContain("Open the desktop app to bring your bots from your computer.");
+    expect(text()).toContain("Opening the desktop app can start an automatic transfer to this Cloud.");
     expect(host.querySelector('[role="radiogroup"]')).toBeNull();
   });
 
@@ -239,7 +239,7 @@ describe("CloudWelcome", () => {
     fixture.state.bots = [fixture.state.bots[0]];
     render();
     expect(text()).toContain("Welcome to My Cloud");
-    expect(text()).toContain("Open the desktop app to bring your bots from your computer.");
+    expect(text()).toContain("Opening the desktop app can start an automatic transfer to this Cloud.");
     expect(host.querySelector('[role="radiogroup"]')).toBeNull();
     expect(button("Choose a team")).toBeUndefined();
     expect(button("Continue")).toBeDefined();
@@ -273,7 +273,7 @@ describe("CloudWelcome", () => {
     fixture.state.instances = [claude, codex, plan, openCode];
     render();
     expect(host.querySelector('[data-welcome-step="engine"]')).not.toBeNull();
-    expect(text()).toContain("Your bots think with your own Claude or ChatGPT plan, or with OpenCode. Set one up once on My Cloud.");
+    expect(text()).toContain("Choose an AI for bots on My Cloud. The Cloud stores any sign-in or API key you add. Provider limits and charges apply.");
     expect([...host.querySelectorAll("[data-welcome-recommended]")].map((node) => node.getAttribute("data-welcome-recommended"))).toEqual(["claude", "codex", "opencodeGo"]);
     const plain = (name: string) => `Use the ${name} account you already have. You sign in on their own website, so your password stays with them.`;
     expect(host.querySelector('[data-welcome-recommended="claude"] [data-engine-setup="claude"]')?.getAttribute("data-description"), "one plain line, not the setup's own")
@@ -359,13 +359,13 @@ describe("CloudWelcome", () => {
     render();
     await vi.waitFor(() => expect(text()).toContain("Welcome to Studio Cloud"));
     const folders = host.querySelector('[data-welcome-files="folders"]')!;
-    expect(folders.textContent).toContain("Bots on Studio Cloud use the files on this computer by themselves while it's awake and StartupBot is open. There's nothing to set up.");
+    expect(folders.textContent).toContain("While this computer is awake with StartupBot open, bots on Studio Cloud can automatically use Chrome and your internet connection. They can also read, edit or delete files in your home folder. With permission, they can view your screen and control apps. Pause access from the app icon's menu.");
     expect(folders.querySelector("button")).toBeNull();
   });
 
   it("from a browser, or on a Team Cloud, the folders card says the desktop app shares folders through Files", async () => {
     fixture.state.config.onboarding = { ...EMPTY_ONBOARDING, hintsSeen: [welcomeStepHint("bring"), welcomeStepHint("engine")] };
-    const desktopText = "Bots on Studio Cloud can read folders you share from your computer, even when it's off. Share them from the desktop app, under Files.";
+    const desktopText = "Use Files in the desktop app to share folders with Studio Cloud. Cloud bots can read synced copies even when your computer is off. Allowing edits lets bots change files on your computer.";
     delete (window.ogb as Record<string, unknown>).cloudPlan;
     render();
     await vi.waitFor(() => expect(text()).toContain("Welcome to Studio Cloud"));
@@ -388,7 +388,7 @@ describe("CloudWelcome", () => {
     expect(fixture.dispatch).toHaveBeenCalledWith({ type: "togglePlugins", open: true, surface: "apps" });
     click("Finish");
     expect(text()).toContain("Studio Cloud is ready");
-    expect(text()).toContain("Your bots now run 24/7. Close your laptop whenever you like.");
+    expect(text()).toContain("Cloud bots can work with a connected AI or active credit. For tasks that use this computer, keep it awake with the app open.");
     fixture.dispatch.mockClear();
     click("Say hi to your Chief of Staff");
     expect(hintsPut().at(-1)).toContain(CLOUD_WELCOME_DONE);
@@ -441,8 +441,7 @@ describe("CloudWelcome", () => {
       expect(state({ ...notice({ last: sentLast({ reason: "logins" }) }), auto: true })).toBe("sending");
     });
 
-    it("started fresh while nothing came over (moves not on yet), Bring your stuff shows as skipped, never done, until things do come over", async () => {
-      // Seen in the real app on Oct 22: with moves off, Continue on a new Cloud ticked Bring your stuff though nothing came.
+    it("started fresh while nothing came over (moves not on yet), Bots and data shows as skipped, never done, until things do come over", async () => {
       withSend(notice());
       fixture.state.bots = [fixture.state.bots[0]];
       render();
@@ -451,7 +450,7 @@ describe("CloudWelcome", () => {
       await vi.waitFor(() => expect(host.querySelector('[data-welcome-step="engine"]')).not.toBeNull());
       expect(rail().hasAttribute("data-finished")).toBe(false);
       expect(rail().hasAttribute("data-skipped")).toBe(true);
-      expect(rail().textContent).toBe("Bring your stuffYour bots and chats (Skipped)");
+      expect(rail().textContent).toBe("Bots and dataChats, files and connections (Skipped)");
       flushSync(() => pushNotice(notice({ running: true, runningReason: "move" })));
       await vi.waitFor(() => expect(rail().hasAttribute("data-bringing")).toBe(true));
       flushSync(() => pushNotice(notice({ last: sentLast() })));
@@ -469,7 +468,7 @@ describe("CloudWelcome", () => {
       expect([rail().hasAttribute("data-finished"), rail().hasAttribute("data-skipped")]).toEqual([false, true]);
     });
 
-    it("moves straight on to the AI while they come over, ticking Bring your stuff only once they arrived, never taking focus", async () => {
+    it("moves straight on to the AI while they come over, ticking Bots and data only once they arrived, never taking focus", async () => {
       withSend(notice({ running: true, runningReason: "move" }));
       render();
       await vi.waitFor(() => expect(host.querySelector('[data-welcome-step="engine"]')).not.toBeNull());
@@ -500,8 +499,8 @@ describe("CloudWelcome", () => {
       render();
       await vi.waitFor(() => expect(host.querySelector('[data-welcome-step="engine"]')).not.toBeNull());
       flushSync(() => (rail() as HTMLButtonElement).click());
-      expect(text()).toContain("Your bots are already here");
-      expect(text()).toContain("Bringing this computer's bots, chats and logins here…");
+      expect(text()).toContain("Bots and chats on this Cloud");
+      expect(text()).toContain("Transferring data from this computer to this Cloud. This may include bots, chats, bot files, memory, routines, app connections, saved logins and API keys…");
       expect(host.querySelector("[data-bring-choice]")).toBeNull();
       for (const label of ["Continue", "Choose a team", "Skip for now"]) expect(button(label)).toBeUndefined();
       flushSync(() => pushNotice(notice({ last: sentLast() })));
@@ -509,7 +508,7 @@ describe("CloudWelcome", () => {
       expect(text()).not.toContain("by themselves");
       expect(host.querySelector('[data-welcome-step="bring"]'), "never moved off a step the person opened").not.toBeNull();
       click("More");
-      expect(text()).toContain("Start fresh");
+      expect(text()).toContain("Start with new bots");
       click("Choose a team");
       expect(host.querySelector("[data-team-library]")).not.toBeNull();
     });
@@ -520,7 +519,7 @@ describe("CloudWelcome", () => {
       render();
       flushSync(() => (rail() as HTMLButtonElement).click());
       await vi.waitFor(() => expect(text()).toContain("4 bots came over from This computer."));
-      expect(text()).toContain("Your bots are already here");
+      expect(text()).toContain("Bots and chats on this Cloud");
       expect(text()).not.toContain("by themselves");
     });
 
@@ -555,7 +554,7 @@ describe("CloudWelcome", () => {
 });
 
 describe("the last step on a new Team Cloud", () => {
-  it("sends its Owner to the invite box on the team's People page, saying a 2-person team has room for one more", async () => {
+  it("sends its Owner to the invite box on the team's People page, flagging seat limits and pricing", async () => {
     const { renderToStaticMarkup } = await import("react-dom/server");
     const { WelcomeDone } = await import("./WelcomeSteps");
     const invite = "https://cloud.example.test/cloud/team/team-acme/people?do=invite";
@@ -563,7 +562,7 @@ describe("the last step on a new Team Cloud", () => {
       name: "Acme", bot: null, team: true, headingRef: null, onSayHi: () => {}, onJob: () => {}, invite: link }));
     const html = done(invite);
     expect(html).toContain(`href="${invite}"`);
-    expect(html).toContain("A 2-person team includes one more person besides you");
+    expect(html).toContain("Your seat counts toward the limit. Check pricing before adding seats.");
     expect(html).not.toMatch(/up to \d|\$\d/);
     expect(done(null)).not.toContain("data-welcome-invite");
   });

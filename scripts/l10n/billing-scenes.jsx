@@ -1,3 +1,4 @@
+import { setupScene } from "./setup-scenes.jsx";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
 import { loadLocale, t } from "@/lib/i18n";
@@ -52,8 +53,10 @@ window.renderScene = async (code, view) => {
     code: settings(<CloudAccountSettings part="account" />),
     replace: settings(<CloudKeepHere bridge={move} />),
   };
-  if (!scenes[view]) throw Error("No scene " + view);
-  flushSync(() => root.render(scenes[view]));
+  const scene = scenes[view] ?? setupScene(view);
+  flushSync(() => root.render(scene));
+  if (view.endsWith("Upgrade")) await waitFor('[role="alertdialog"]');
+  if (view === "lent" || view === "files") await waitFor('[data-welcome-files="folders"]');
   if (view === "choose") {
     (await waitFor("button[aria-expanded]")).click();
     await waitFor("[data-plan-buy]");
@@ -75,4 +78,5 @@ window.renderScene = async (code, view) => {
     if (animation.effect.getComputedTiming().iterations !== Infinity) animation.finish();
   }
   await document.fonts.ready;
+  await Promise.all([...document.images].map(img => img.decode()));
 };

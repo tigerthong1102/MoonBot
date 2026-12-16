@@ -61,7 +61,7 @@ beforeEach(() => {
 it("offers the three ways in and says plainly whose plan limits apply", () => {
   const { html } = render();
   expect(html).toContain("data-cloud-sign-in");
-  for (const label of ["Claude", "Runs on your API key.", "ChatGPT", "Use your ChatGPT plan with Codex.", "Use an API key"]) expect(html).toContain(label);
+  for (const label of ["Claude", "API key usage may cost extra.", "ChatGPT", "Use your ChatGPT plan with Codex.", "Use an API key"]) expect(html).toContain(label);
   expect(html).not.toContain("Use your Claude subscription");
   expect(html).not.toContain("Claude Max");
   expect(html).not.toMatch(/included/i);
@@ -134,9 +134,9 @@ it("leaves Grok Build out where it cannot run on this Cloud computer", () => {
 it("says a Claude connected through an API key runs on that key, not on a subscription", () => {
   store.instances = [engine("claude", "claudeAgent", "paste-code", { snapshot: { state: "available", authenticated: true, account: { method: "api-key" } } }), codex];
   const keyed = render().html;
-  expect(keyed).toContain("Runs on your API key.");
+  expect(keyed).toContain("API key usage may cost extra.");
   expect(keyed).not.toContain("Use your Claude subscription.");
   store.instances = [engine("claude", "claudeAgent", "paste-code", { snapshot: { state: "available", authenticated: true, account: { method: "login", email: "a@example.test" } } }), codex];
   f.values = [];
-  expect(render().html).toContain("Runs on your API key.");
+  expect(render().html).toContain("API key usage may cost extra.");
 });

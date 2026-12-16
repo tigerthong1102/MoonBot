@@ -14,22 +14,22 @@ describe("an empty Cloud opened in a browser", () => {
     const html = inBrowser(true);
     expect(html).toContain('data-bring-choice="fresh"');
     expect(html).not.toContain("data-bring-desktop");
-    expect(html).not.toContain("Your bots are already here");
+    expect(html).not.toContain("Bots and chats on this Cloud");
   });
 
   it("on My Cloud, still says the desktop app brings everything", () => {
-    expect(inBrowser(false)).toContain("Open the desktop app to bring your bots from your computer.");
+    expect(inBrowser(false)).toContain("Opening the desktop app can start an automatic transfer to this Cloud.");
   });
 });
 
 describe("the first setup step's promise", () => {
   it("on a Team Cloud, never says the bots on this computer come here by themselves", () => {
     const html = bring(true);
-    expect(html).toContain("Acme is your team’s: a bot you make or bring here is yours until you share it, and your own bots stay where they are.");
+    expect(html).toContain("Team admins can access bots you create or move to Acme. Share them to give others access. Your other personal bots stay where they are.");
     expect(html).not.toContain("come here by themselves");
   });
 
   it("on My Cloud, says it as before", () => {
-    expect(bring(false)).toContain("Bots on your computer come here by themselves from the StartupBot app.");
+    expect(bring(false)).toContain("The StartupBot desktop app can automatically move your bots and their data to this Cloud. This may include chats, files, memory, routines, app connections, saved logins and API keys.");
   });
 });

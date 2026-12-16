@@ -68,9 +68,9 @@ describe("its price lines, only from the Admin's offer", () => {
 
   it("the cheapest plan for one person, and the first month's Claude credit when that plan includes some", () => {
     expect(cloudOfferView(offer([plan("pro", 4900, 5), plan("starter", 1500, 3), plan("max", 9900, 10), plan("team", 1000)])))
-      .toEqual({ price: "Plans from $15 a month", credit: true });
-    expect(cloudOfferView(offer([plan("starter", 1450), plan("pro", 4900, 5)])), "cents, and no credit on the plan it quotes").toEqual({ price: "Plans from $14.50 a month", credit: false });
-    expect(cloudOfferView(offer([plan("starter", 1500, undefined, { trialDays: 7 })], { creditUsd: 5 })), "a trial's credit").toEqual({ price: "Plans from $15 a month", credit: true });
+      .toEqual({ price: "Plans from $15 a month plus tax", credit: true });
+    expect(cloudOfferView(offer([plan("starter", 1450), plan("pro", 4900, 5)])), "cents, and no credit on the plan it quotes").toEqual({ price: "Plans from $14.50 a month plus tax", credit: false });
+    expect(cloudOfferView(offer([plan("starter", 1500, undefined, { trialDays: 7 })], { creditUsd: 5 })), "a trial's credit").toEqual({ price: "Plans from $15 a month plus tax", credit: true });
   });
 
   it("a first-month-only credit isn't promised to a signed-in account that had a plan before; signed out or never paid, it is", () => {
@@ -92,7 +92,7 @@ describe("its price lines, only from the Admin's offer", () => {
 
   it("in the person's language", () => {
     setLocale("pt-br");
-    expect(cloudOfferView(offer([plan("starter", 1500, 3)])).price).toBe("Planos a partir de US$\u00a015 por mês");
+    expect(cloudOfferView(offer([plan("starter", 1500, 3)])).price).toBe("Planos a partir de US$\u00a015 por mês, mais impostos");
   });
 });
 

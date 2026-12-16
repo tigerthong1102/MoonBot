@@ -8,6 +8,7 @@ from unittest.mock import patch
 
 from swift_audit import extracted, TARGETS
 from progress import desktop_sections, independent_mobile
+from record import missing_records
 from pilot import check as check_account, source as account_source, export as export_account, STAGING
 from audit import MODEL, evidence, source_delta
 from resources import registry, read, digest, findings, unique, sensitive, foreign_scripts
@@ -16,6 +17,23 @@ from work import assignment, batches, invoke, validate
 
 
 class OfflineTests(unittest.TestCase):
+    def test_record_missing_only_on_current_complete_review(self):
+        source = {"plan.a": "a", "plan.b": "b"}
+        target = {"plan.a": "A", "plan.b": "B"}
+        result = {"result": digest(target), "profile": digest("p"), "reviewed": 2}
+        section = {"source": digest(source), "units": 2, "locales": {"vi": result}}
+        proof = {"modelRequested": MODEL, "reasoningEffort": "high", "sections": {"plan.": section}}
+        def candidates(profile="p", original=source, translated=target):
+            return missing_records(proof, "vi", {**original, "other.a": "x"},
+                                   {**translated, "other.a": "X"}, profile, {"plan.a": "stale"})
+        self.assertEqual(candidates(), {"plan.b": digest("b")})
+        self.assertFalse(candidates(profile="new"))
+        self.assertFalse(candidates(original={**source, "plan.a": "changed"}))
+        self.assertFalse(candidates(translated={**target, "plan.b": "changed"}))
+        self.assertFalse(candidates(translated={}))
+        result["reviewed"] = 1
+        self.assertFalse(candidates())
+
     def test_account_instructions_match_visible_actions(self):
         english = account_source()
         for surface, key, error in (

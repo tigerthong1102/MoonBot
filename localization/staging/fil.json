@@ -1,0 +1,41 @@
+{
+  "source": "712537a76efe8bc82e00aff737779072190a0a7cc8dc107c55ea31afe0e31079",
+  "desktop": {
+    "brand.slogan": "Buuin ang iyong AI team",
+    "native.accountChat.deviceLogin": "Mag-sign up o mag-sign in",
+    "native.accountChat.browserOpen": "Buksan sa browser",
+    "native.accountChat.deviceMatch": "Ilagay ang code na ito sa browser mo, pagkatapos ay bumalik dito para mag-sign in.",
+    "native.accountChat.deviceExpired": "Hindi na valid ang code ng device na ito. Simulan ulit ang pag-sign in.",
+    "native.accountChat.devicePending": "Naghihintay ng pag-apruba sa browser.",
+    "native.accountChat.legacyCode": "Magpadala ng code sa email (para lang sa mga account na walang password)",
+    "native.accountChat.accountSecurity": "Seguridad ng account",
+    "personalInbox.signIn": "Mag-sign in",
+    "native.accountChat.saving": "I-save ang mga chat sa account ko (kailangan)",
+    "native.accountChat.codeLabel": "Code sa email",
+    "cloudBuy.signIn.codeLabel": "Ilagay ang 8-digit na code na ipinadala sa {email}",
+    "cloudBuy.signIn.invalidEmail": "Maglagay ng email address gaya ng name@example.com.",
+    "onboarding.meet.sendCode": "Magpadala ng code",
+    "native.accountChat.terms": "Pumapayag akong ipadala ang mga mensahe ko at ang kamakailang bahagi ng chat na ito sa provider ng AI at gamitin ang balanse sa account ko para bayaran ang paggamit ng AI.",
+    "native.accountChat.change": "Palitan ang email",
+    "native.accountChat.sign": "Mag-sign in",
+    "native.accountChat.emailLabel": "Email"
+  },
+  "mobile": {
+    "mobile_legacy_code": "Para lang sa mga account na walang password ang code sa email.",
+    "mobile_send_code": "Magpadala ng code sa email",
+    "mobile_invalid_email": "Maglagay ng valid na email address.",
+    "mobile_change_email": "Palitan ang email",
+    "mobile_code_help": "Kung nakatanggap ka ng code, ilagay ito rito. Para makakuha ng bagong code, piliin ang “Palitan ang email”, pagkatapos ay “Magpadala ng code sa email”.",
+    "mobile_email": "Email",
+    "ui_onboardingcopy_welcome_subtitle": "Buuin ang iyong AI team",
+    "mobile_device_login": "Mag-sign up o mag-sign in",
+    "mobile_device_open": "Buksan sa browser",
+    "mobile_device_match": "Ilagay ang code na ito sa browser mo, pagkatapos ay bumalik dito para mag-sign in.",
+    "mobile_device_expired": "Hindi na valid ang code ng device na ito. Simulan ulit ang pag-sign in.",
+    "mobile_device_pending": "Naghihintay ng pag-apruba sa browser.",
+    "mobile_account_security": "Seguridad ng account",
+    "mobile_sign_in": "Mag-sign in",
+    "mobile_save_history": "I-save ang mga chat sa account ko (kailangan)",
+    "mobile_otp": "Code sa email"
+  }
+}

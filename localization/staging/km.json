@@ -1,0 +1,41 @@
+{
+  "source": "712537a76efe8bc82e00aff737779072190a0a7cc8dc107c55ea31afe0e31079",
+  "desktop": {
+    "brand.slogan": "បង្កើតក្រុម AI របស់អ្នក",
+    "native.accountChat.deviceLogin": "បង្កើតគណនី ឬចូលគណនី",
+    "native.accountChat.browserOpen": "បើកក្នុងកម្មវិធីរុករក",
+    "native.accountChat.deviceMatch": "សូមបញ្ចូលលេខកូដនេះក្នុងកម្មវិធីរុករក រួចត្រឡប់មកទីនេះវិញដើម្បីចូលគណនី។",
+    "native.accountChat.deviceExpired": "លេខកូដឧបករណ៍នេះលែងមានសុពលភាពហើយ។ សូមចាប់ផ្ដើមចូលគណនីម្ដងទៀត។",
+    "native.accountChat.devicePending": "កំពុងរង់ចាំការអនុម័តក្នុងកម្មវិធីរុករក។",
+    "native.accountChat.legacyCode": "ផ្ញើលេខកូដតាមអ៊ីមែល (សម្រាប់តែគណនីដែលគ្មានពាក្យសម្ងាត់ប៉ុណ្ណោះ)",
+    "native.accountChat.accountSecurity": "សុវត្ថិភាពគណនី",
+    "personalInbox.signIn": "ចូលគណនី",
+    "native.accountChat.saving": "រក្សាទុកការជជែកក្នុងគណនីរបស់ខ្ញុំ (ចាំបាច់)",
+    "native.accountChat.codeLabel": "លេខកូដតាមអ៊ីមែល",
+    "cloudBuy.signIn.codeLabel": "បញ្ចូលលេខកូដ 8 ខ្ទង់ដែលបានផ្ញើទៅ {email}",
+    "cloudBuy.signIn.invalidEmail": "សូមបញ្ចូលអាសយដ្ឋានអ៊ីមែលដូចជា name@example.com។",
+    "onboarding.meet.sendCode": "ផ្ញើលេខកូដ",
+    "native.accountChat.terms": "ខ្ញុំយល់ព្រមផ្ញើសាររបស់ខ្ញុំ និងប្រវត្តិថ្មីៗនៃការជជែកនេះទៅអ្នកផ្ដល់សេវា AI ហើយប្រើសមតុល្យគណនីរបស់ខ្ញុំដើម្បីបង់ថ្លៃប្រើប្រាស់ AI។",
+    "native.accountChat.change": "ប្ដូរអ៊ីមែល",
+    "native.accountChat.sign": "ចូលគណនី",
+    "native.accountChat.emailLabel": "អ៊ីមែល"
+  },
+  "mobile": {
+    "mobile_legacy_code": "លេខកូដតាមអ៊ីមែលសម្រាប់តែគណនីដែលគ្មានពាក្យសម្ងាត់ប៉ុណ្ណោះ។",
+    "mobile_send_code": "ផ្ញើលេខកូដតាមអ៊ីមែល",
+    "mobile_invalid_email": "សូមបញ្ចូលអាសយដ្ឋានអ៊ីមែលដែលមានសុពលភាព។",
+    "mobile_change_email": "ប្ដូរអ៊ីមែល",
+    "mobile_code_help": "បើអ្នកទទួលបានលេខកូដ សូមបញ្ចូលវានៅទីនេះ។ ដើម្បីទទួលបានលេខកូដថ្មី សូមជ្រើសរើស «ប្ដូរអ៊ីមែល» រួចជ្រើសរើស «ផ្ញើលេខកូដតាមអ៊ីមែល»។",
+    "mobile_email": "អ៊ីមែល",
+    "ui_onboardingcopy_welcome_subtitle": "បង្កើតក្រុម AI របស់អ្នក",
+    "mobile_device_login": "បង្កើតគណនី ឬចូលគណនី",
+    "mobile_device_open": "បើកក្នុងកម្មវិធីរុករក",
+    "mobile_device_match": "សូមបញ្ចូលលេខកូដនេះក្នុងកម្មវិធីរុករក រួចត្រឡប់មកទីនេះវិញដើម្បីចូលគណនី។",
+    "mobile_device_expired": "លេខកូដឧបករណ៍នេះលែងមានសុពលភាពហើយ។ សូមចាប់ផ្ដើមចូលគណនីម្ដងទៀត។",
+    "mobile_device_pending": "កំពុងរង់ចាំការអនុម័តក្នុងកម្មវិធីរុករក។",
+    "mobile_account_security": "សុវត្ថិភាពគណនី",
+    "mobile_sign_in": "ចូលគណនី",
+    "mobile_save_history": "រក្សាទុកការជជែកក្នុងគណនីរបស់ខ្ញុំ (ចាំបាច់)",
+    "mobile_otp": "លេខកូដតាមអ៊ីមែល"
+  }
+}

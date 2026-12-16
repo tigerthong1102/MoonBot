@@ -1,0 +1,65 @@
+"""Local regression tests. No subprocess may reach a model in CI."""
+import os
+import unittest
+from unittest.mock import patch
+
+from audit import evidence, source_delta
+from resources import digest, findings, unique, sensitive
+from review import validate as validate_coverage
+from work import assignment, batches, invoke, validate
+
+
+class OfflineTests(unittest.TestCase):
+    def test_dictionary_integrity(self):
+        with self.assertRaises(ValueError):
+            unique([("x", 1), ("x", 2)])
+        self.assertEqual(digest({"a": 1, "b": 2}), digest({"b": 2, "a": 1}))
+
+    def test_delta_includes_removed_and_changed_arguments(self):
+        self.assertEqual(source_delta({"x": "{a}", "y": ""}, {"x": "{b}", "z": ""}),
+                         {"added": ["z"], "removed": ["y"], "changed": ["x"], "arguments": ["x"]})
+
+    def test_variables_formats_and_corruption(self):
+        self.assertIn("variables", findings("desktop", "{x} {x}", "{x}"))
+        self.assertIn("format", findings("android", "%1$s", "%2$s"))
+        self.assertIn("format", findings("ios", "%lld", "%@"))
+        self.assertIn("corrupt", findings("ios", "a", "a\u202e"))
+        self.assertIn("urls", findings("desktop", "https://example.invalid", "link"))
+        self.assertIn("brand", findings("desktop", "OpenRouter", "Open Router"))
+        self.assertNotIn("format", findings("ios", "%1$@ %%", "%% %1$@"))
+        self.assertTrue(sensitive("confirm", "ok"))
+
+    def test_review_assignment_cannot_omit_lines(self):
+        items = [["x", "a", "b"]]
+        with self.assertRaises(ValueError):
+            validate_coverage(items, {"reviewed": 0, "issues": []})
+        with self.assertRaises(ValueError):
+            validate_coverage(items, {"reviewed": 1, "issues": [[1, "major", "out of range", ""]]})
+        validate_coverage(items, {"reviewed": 1, "issues": []})
+
+    def test_batches_use_exact_semantic_inputs(self):
+        self.assertEqual(list(batches([1, 2, 3], 2)), [[1, 2], [3]])
+        row = dict(id="en", tag="en", script="Latn")
+        units = [{"key": "a", "source": "{foo}"}]
+        job = assignment(row, "desktop", units, "menu", "translate", "v1")
+        for key in ("surface", "mode", "context", "profile", "script", "locale", "model"):
+            self.assertNotEqual(digest(job), digest({**job, key: "changed"}))
+        with self.assertRaises(ValueError):
+            validate(job, {"a": "missing"})
+        with self.assertRaises(ValueError):
+            validate(job, {"b": "{foo}"})
+        with self.assertRaises(ValueError):
+            validate({**job, "mode": "semantic"}, {"a": {"severity": "none", "finding": "ok"}})
+
+    def test_no_evidence_does_not_qualify(self):
+        self.assertFalse(any(evidence("en", "old", "stale").values()))
+
+    def test_ci_cannot_run_inference(self):
+        with patch.dict(os.environ, CI="true"), patch("work.subprocess.run") as command:
+            with self.assertRaises(RuntimeError):
+                invoke("", {})
+            command.assert_not_called()
+
+
+if __name__ == "__main__":
+    unittest.main()

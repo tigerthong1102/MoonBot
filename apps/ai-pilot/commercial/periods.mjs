@@ -12,7 +12,7 @@ export function requireState(ok, code = "review_required") {
 const contractsSchema = `CREATE TABLE IF NOT EXISTS ai_contracts(orderId TEXT PRIMARY KEY REFERENCES orders(id), owner TEXT NOT NULL, retired INTEGER NOT NULL DEFAULT 0,
         subscription TEXT UNIQUE, updated INTEGER DEFAULT 0, state TEXT NOT NULL, nextPlan TEXT, renew INTEGER, nextAt INTEGER,revision INTEGER NOT NULL DEFAULT 1);`;
 
-export function periods(ledger, environment, { followWorkspace = false } = {}) {
+export function periods(ledger, environment, { followWorkspace = false, commercial = false } = {}) {
   const { db } = ledger;
   const get = (sql, ...args) => db.prepare(sql).get(...args);
   const run = (sql, ...args) => db.prepare(sql).run(...args);
@@ -98,7 +98,7 @@ export function periods(ledger, environment, { followWorkspace = false } = {}) {
     }
   });
 
-  const catalog = offers({ ledger, get, run, audit, followWorkspace });
+  const catalog = offers({ ledger, get, run, audit, followWorkspace, commercial });
   const referrals = commissions({ ledger, get, run, audit });
   const contract = (owner, orderId = null) =>
     get(
@@ -185,6 +185,7 @@ export function periods(ledger, environment, { followWorkspace = false } = {}) {
       ledger.requireOpen(c.owner);
       const current = contract(c.owner, c.orderId);
       const p = catalog.read(current?.revision).plans.find((x) => x.id === plan);
+      requireState(p, "unknown_plan");
       const domestic = current?.currency === "VND";
       requireState(
         current?.orderId === c.orderId &&
@@ -279,14 +280,14 @@ export function periods(ledger, environment, { followWorkspace = false } = {}) {
       now,
     );
   }
-  function active(owner) {
+  function active(owner, now = Date.now()) {
     enabled("inference", owner);
-    const g = current(owner);
+    const g = current(owner, now);
     requireState(g && !g.frozen && g.state === "active", "no_active_period");
     return g;
   }
-  function requireAllowance(owner, grantId, amount, ceiling) {
-    const g = active(owner);
+  function requireAllowance(owner, grantId, amount, ceiling, now = Date.now()) {
+    const g = active(owner, now);
     requireState(
       g.id === grantId &&
         Number.isSafeInteger(amount) &&
@@ -299,11 +300,12 @@ export function periods(ledger, environment, { followWorkspace = false } = {}) {
   }
   function reserve(owner, grantId, id, model, amount, ceiling, record, funds = store.funding) {
     return ledger.tx(() => {
-      const g = requireAllowance(owner, grantId, amount, ceiling);
+      const now = Date.now();
+      const g = requireAllowance(owner, grantId, amount, ceiling, now);
       requireState(!get("SELECT 1 FROM ai_controls WHERE scope=? AND paused=1", "model:" + model), "model_paused");
-      catalog.admit(g, model, amount);
+      catalog.admit(g, model, amount, now);
       requireState(
-        get("SELECT count(*) n FROM requests WHERE owner=? AND created>?", owner, Date.now() - 60000).n < 10,
+        get("SELECT count(*) n FROM requests WHERE owner=? AND created>?", owner, now - 60000).n < 10,
         "rate_limit",
       );
       coverage("dispatch", funds);
@@ -313,7 +315,7 @@ export function periods(ledger, environment, { followWorkspace = false } = {}) {
         id,
         owner,
         grantId,
-        Date.now(),
+        now,
       );
       run("INSERT INTO usage_details(owner,requestId,model) VALUES(?,?,?)", owner, id, model);
       run("INSERT INTO allocations VALUES(?,?,?,?)", owner, id, g.id, amount);

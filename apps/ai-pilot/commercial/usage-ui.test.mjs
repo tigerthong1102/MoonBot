@@ -190,3 +190,58 @@ test("custom thresholds replace default copy even below half and cannot hide exh
     f.close();
   }
 });
+
+test("admin sees every current period and can compare a named provider limit with the ledger", async () => {
+  const { accountLookup } = await import("./account-lookup-ui.js");
+  const f = fixture();
+  try {
+    const actions = new Map(),
+      requests = [];
+    const api = async (path, query) => {
+      assert.equal(path, "admin");
+      requests.push(query);
+      if (query.action === "providerUsage")
+        return { used: 32, limit: 19000, matches: true, disabled: false, at: Date.now() };
+      return {
+        rows: [
+          {
+            owner: "account-a",
+            name: "Plus",
+            state: "active",
+            payment: "order-a",
+            hash: "public-id",
+            providerName: "startupbot-sandbox-test",
+            providerLimit: 19000,
+            current: true,
+            spent: 1032,
+            used: 32,
+            pending: 1000,
+            credits: 10000000,
+            provisioning: "ready",
+            currency: "USD",
+            amount: 1900,
+          },
+        ],
+        next: null,
+      };
+    };
+    accountLookup(f.root, { ...f, api, bind: (el, fn) => actions.set(el, fn) });
+    const click = (label) =>
+      actions.get([...f.root.querySelectorAll("button")].find((b) => b.textContent === label))();
+    await click("Xem tất cả tài khoản trong kỳ");
+    assert.equal(requests[0].field, "current");
+    assert.match(f.root.textContent, /account-a/);
+    assert.match(f.root.textContent, /\$0\.017968/);
+    await click("Đối soát OpenRouter");
+    assert.deepEqual(requests[1], { action: "providerUsage", name: "startupbot-sandbox-test" });
+    assert.match(f.root.textContent, /OpenRouter ghi nhận \$0\.000032/);
+    assert.match(f.root.textContent, /Trần khớp/);
+    f.root.querySelector("select").value = "providerName";
+    f.root.querySelector("input").value = "startupbot-sandbox-test";
+    await actions.get(f.root.querySelector("form"))();
+    assert.equal(requests[2].field, "providerName");
+    assert.equal(requests[2].value, "startupbot-sandbox-test");
+  } finally {
+    f.close();
+  }
+});

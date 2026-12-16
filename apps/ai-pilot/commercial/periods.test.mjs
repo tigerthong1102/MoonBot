@@ -51,7 +51,7 @@ test("plan change effective only after a distinct paid renewal", () => {
   s.run("UPDATE ai_contracts SET nextPlan='super'");
   const renewal = { ...event, payment: "txn_2", start: event.end, end: event.end + 28 * 86400000, plan: "super" };
   s.grant(c, renewal);
-  assert.equal(s.current("a").credits, 10000000);
+  assert.equal(s.current("a").credits, 15000000);
   assert.equal(s.current("a", event.end).credits, 70000000);
   assert.equal(s.get("SELECT count(*) n FROM ai_commissions").n, 1);
 });

@@ -1,3 +1,5 @@
+import { hasCommercialPlans } from "./catalog.mjs";
+import { configuredPrices, originalPrices } from "./paddle-base.mjs";
 import { SandboxInvitations, stagingAudience } from "./enrollment.mjs";
 import { payosApi } from "./payos-api.mjs";
 import { recurring } from "./recurring.mjs";
@@ -22,14 +24,24 @@ export function payosVerifier(env) {
   });
   return { api: { get, verifyWebhook } };
 }
+export function configuredPeriods(ledger, config) {
+  const commercial = hasCommercialPlans(config);
+  if (commercial) {
+    const get = (sql, ...params) => ledger.db.prepare(sql).get(...params);
+    if (get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='ai_rates'")) originalPrices(get, config);
+    else configuredPrices(config);
+  }
+  return periods(ledger, config.environment, { followWorkspace: true, commercial });
+}
+
 export function serveCommercial(env, mobile) {
   requireState(env.PADDLE_ENVIRONMENT === "sandbox", "sandbox_only");
   const authority = commercialLedger(env, "serve");
   try {
-    const s = periods(authority.ledger, env.PADDLE_ENVIRONMENT, { followWorkspace: true });
     const raw = JSON.parse(readFileSync(env.AI_CONFIG, "utf8"));
     requireState(raw.environment === "sandbox" && env.PADDLE_WEBHOOK_SECRET?.startsWith("pdl_ntfset_"));
     stagingAudience(raw);
+    const s = configuredPeriods(authority.ledger, raw);
     bindIssuer(s, raw.accounts);
     const { invitedEmails, ...config } = raw;
     if (invitedEmails) config.owners = new SandboxInvitations(s, raw);
@@ -132,10 +144,40 @@ export function serveCommercial(env, mobile) {
   }
 }
 
-export function startWorkers(ai, payments, update) {
+export function startWorkers(ai, payments, update, activate) {
   update();
   const refreshRoutes = setInterval(update, 60000);
-  let pending, settlement, routine;
+  let pending, settlement, routine, activation;
+  const targeted = new Map();
+  let requested = 0, stopping = false;
+  function drain() {
+    if (pending || stopping) return;
+    if (requested) requested--;
+    pending = payments.drain()
+      .catch(() => console.error("event_processing_failed"))
+      .finally(() => {
+        pending = undefined;
+        if (requested) drain();
+      });
+  }
+  const unwatch = activate && payments.watchPayments?.({
+    queued() {
+      requested++;
+      drain();
+    },
+    active(grantId) {
+      if (targeted.has(grantId)) return;
+      const task = Promise.resolve().then(() => activate(grantId))
+        .catch(() => console.error("period_key_pending_review"))
+        .finally(() => targeted.delete(grantId));
+      targeted.set(grantId, task);
+    },
+  });
+  const keys = activate && setInterval(() => {
+    activation ??= activate()
+      .catch(() => console.error("period_key_pending_review"))
+      .finally(() => { activation = undefined; });
+  }, 5000);
   const schedule = setInterval(() => {
     try {
       ai.work.prune?.();
@@ -156,17 +198,16 @@ export function startWorkers(ai, payments, update) {
       .finally(() => {
         settlement = null;
       });
-    pending ??= payments
-      .drain()
-      .catch(() => console.error("event_processing_failed"))
-      .finally(() => {
-        pending = null;
-      });
+    drain();
   }, 1000);
-  return () => {
+  return async () => {
+    stopping = true;
     clearInterval(timer);
     clearInterval(schedule);
     clearInterval(refreshRoutes);
-    return Promise.all([pending, settlement, routine]);
+    clearInterval(keys);
+    await pending;
+    unwatch?.();
+    await Promise.all([settlement, routine, activation, ...targeted.values()]);
   };
 }

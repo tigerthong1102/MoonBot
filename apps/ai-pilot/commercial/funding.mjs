@@ -172,5 +172,5 @@ export function sandboxFunding(s, read, workspace) {
     if (state.status === "low") throw new Fault(409, "funding_low");
     if (action === "checkout" && state.keyCommitted > sandboxTotalLimit) throw new Fault(409, "staging_limit");
   }
-  return { refresh, snapshot, requireCoverage };
+  return { refresh, snapshot, requireCoverage, pending: () => running };
 }

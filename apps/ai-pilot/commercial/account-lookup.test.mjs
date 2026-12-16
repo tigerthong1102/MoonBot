@@ -38,7 +38,7 @@ async function setup(t) {
     assert.equal(response.headers.get("cache-control"), "no-store");
     return response.json();
   }
-  return { s, admin, find, sign, base };
+  return { s, admin, find, sign, base, ai };
 }
 
 test("the administrator can find a low-usage invoice outside the 200 highest cost periods", async (t) => {
@@ -210,4 +210,47 @@ test("founder reviews the oldest commissions, including ties, against the displa
   assert.ok(all.at(-1).releaseAt > first.now);
   const approved = await (await admin({ ...list, state: "approved" })).json();
   assert.deepEqual(approved.rows.map(r => [r.payment, r.amount]), [["txn_0", 100]]);
+});
+
+test("the admin can reconcile an exact OpenRouter name without exposing credentials", async (t) => {
+  const { s, admin, find, sign, ai } = await setup(t);
+  s.funding = ai.fundingGuard;
+  await ai.activate();
+  const key = s.get("SELECT name FROM ai_keys");
+  const { rows } = await find("providerName", key.name);
+  assert.equal(rows.length, 1);
+  assert.equal((await find("owner", rows[0].owner)).rows[0].providerName, key.name);
+  assert.equal((await find("providerName", key.name.slice(0, 10))).rows.length, 0);
+  const read = { action: "providerUsage", name: key.name };
+  const customer = await sign(rows[0].owner);
+  assert.equal((await customer(read)).status, 403);
+  const response = await admin(read);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("cache-control"), "no-store");
+  const { at, ...usage } = await response.json();
+  assert.ok(Number.isSafeInteger(at));
+  assert.deepEqual(usage, { disabled: false, matches: true, limit: 200000, used: 0 });
+});
+
+test("the current period list includes customers awaiting a key and omits future and expired periods", async (t) => {
+  const { s, admin, sign, ai } = await setup(t);
+  s.funding = ai.fundingGuard;
+  const request = { action: "lookup", field: "current" };
+  assert.equal((await (await sign("a"))(request)).status, 403);
+  assert.equal((await admin({ ...request, value: "ignored" })).status, 400);
+  const list = async () => (await (await admin(request)).json()).rows;
+  assert.equal((await list()).length, 3);
+  s.run("UPDATE grants SET end=? WHERE owner='a'", Date.now() - 1);
+  s.run("UPDATE grants SET start=? WHERE owner='b'", Date.now() + 60000);
+  assert.deepEqual(
+    (await list()).map((row) => row.owner),
+    ["c"],
+  );
+  await ai.activate();
+  const [record] = await list();
+  assert.equal(record.provisioning, "ready");
+  assert.equal(record.providerLimit, 200000);
+  assert.equal(record.week.limit, 3500000);
+  assert.equal(record.week.nextAt, record.start + 7 * 86400000);
+  assert.doesNotMatch(JSON.stringify(record), /fixture-secret|sealed|workspace/i);
 });

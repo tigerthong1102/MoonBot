@@ -504,12 +504,13 @@ it("distinguishes a scheduled pause from the end of automatic renewal", async ()
   await vi.waitFor(() => expect(summary()).toContain("Kiểm tra ngày mở lại"));
 });
 
-it("shows the quoted price for an unfinished order and the allowance under that contract", async () => {
-  const profile = { ...pendingProfile(), revision: 3, contractRevision: 1 };
+it.each([10, 15])("shows the quoted price for an unfinished order with a $%i allowance", async (allowance) => {
+  const profile = { ...pendingProfile(), revision: 3, contractRevision: 1,
+    plans: items.map((p) => p.id === "plus" ? { ...p, allowance: allowance * 1e6 } : p) };
   await start(async () => Response.json(profile));
   await vi.waitFor(() => expect(document.querySelector("#summary").textContent).toContain("Chưa xác nhận"));
   expect(document.querySelector("#summary").textContent).toContain(
-    "StartupBot Plus · $19/tháng trước thuế · Hạn mức AI $10",
+    "StartupBot Plus · $19/tháng trước thuế · Hạn mức AI $" + allowance,
   );
   expect(document.querySelector("#plans button")).toBeNull();
 });

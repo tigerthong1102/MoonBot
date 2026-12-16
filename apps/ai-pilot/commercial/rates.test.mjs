@@ -45,7 +45,7 @@ test("price changes preserve in-flight purchases and later renewal under the ori
   await b.reconcile(t.id);
   Object.assign(t, { id: id("txn", 10), origin: "subscription_recurring", billing_period: period(1) });
   await b.reconcile(t.id);
-  assert.equal(s.active("buyer").credits, 10000000);
+  assert.equal(s.active("buyer").credits, 15000000);
   assert.equal(s.active("buyer").revision, 1);
   assert.equal(s.catalog.read().plans[0].allowance, rate.allowance);
 });

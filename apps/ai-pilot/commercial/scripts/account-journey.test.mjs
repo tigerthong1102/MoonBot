@@ -203,7 +203,11 @@ test("local D1 issuer registers, signs back in and shares a paid period across t
   await post("/logout", {}, first);
   const current = (await post("/account", {}, second)).period;
   assert.equal(current.id, period.id);
-  assert.equal(current.remaining, 9999996);
+  assert.equal(current.remaining, plans[0].allowance - 4);
+  const before = period.windows.find((w) => w.fixed);
+  const after = current.windows.find((w) => w.fixed);
+  assert.equal(after.nextAt, period.start + 7 * 86400000);
+  assert.equal(after.remaining, before.remaining - 4);
   assert.equal(consumption(s, ai, owners).usage(owner).remaining, current.remaining);
   const other = await signIn("second@example.org");
   assert.equal((await post("/account", {}, other)).period, undefined);

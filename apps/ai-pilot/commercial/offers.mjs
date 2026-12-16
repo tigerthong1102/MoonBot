@@ -1,9 +1,9 @@
 import { Fault } from "../ledger.mjs";
-import { plans, planFor } from "./catalog.mjs";
+import { commercialPlans, plans, planFor } from "./catalog.mjs";
 import { models, originalModels } from "./model-routes.mjs";
 import { routeId } from "./live-routes.mjs";
 export { models };
-const initial = (followWorkspace) => plans.map((p) => ({
+const initial = (followWorkspace, edition) => edition.map((p) => ({
   ...p, available: true, models: followWorkspace ? ["*"] : originalModels, daily: null, weekly: null, concurrency: 1,
 }));
 function check(ok, code = "invalid_catalog") {
@@ -28,48 +28,73 @@ function validate(p, base) {
       (!weekly || !daily || weekly >= daily) &&
       Number.isSafeInteger(concurrency) &&
       concurrency >= 1 &&
-      concurrency <= (base.id === "ultra" ? 5 : 3),
+      concurrency <= (["ultra", "max"].includes(base.id) ? 5 : 3),
   );
   return { ...base, name, available, models: approved, daily, weekly, concurrency, windows:planWindows({...base,daily,weekly}) };
 }
 
 export function planWindows(p) {
-  const weekly = Math.max(1, Math.floor(p.allowance / 4));
+  const weekly = Math.max(1, (p.weekReset === "period" ? Math.ceil : Math.floor)(p.allowance / 4));
   return [
     ...(p.daily ? [{hours:24,limit:p.daily,code:"daily_limit"}] : []),
-    ...(p.id==="plus" ? [{hours:5,limit:Math.max(1,Math.floor(p.allowance/20)),code:"five_hour_limit"}] : []),
-    {hours:168,limit:Math.min(weekly,p.weekly ?? weekly),code:"weekly_limit"},
+    ...(p.version === "ai-v1" && p.id === "plus" ? [{hours:5,limit:Math.max(1,Math.floor(p.allowance/20)),code:"five_hour_limit"}] : []),
+    {hours:168,limit:Math.min(weekly,p.weekly ?? weekly),code:"weekly_limit",
+      ...(p.weekReset === "period" ? { fixed: true } : {})},
   ];
 }
 
-export function offers({ ledger, get, run, audit, followWorkspace }) {
+function editionOf(items) {
+  return items?.[0]?.version === "ai-v2" ? commercialPlans : plans;
+}
+
+export function offers({ ledger, get, run, audit, followWorkspace, commercial }) {
   ledger.tx(() => {
     ledger.db.exec(`CREATE TABLE IF NOT EXISTS ai_catalog(revision INTEGER PRIMARY KEY,terms TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS ai_rates(revision INTEGER PRIMARY KEY,plan TEXT NOT NULL,price TEXT UNIQUE NOT NULL,amount INTEGER NOT NULL,allowance INTEGER NOT NULL);
  CREATE INDEX IF NOT EXISTS ai_usage_window ON requests(owner,created);`);
-    run("INSERT OR IGNORE INTO ai_catalog VALUES(1,?)", JSON.stringify(initial(followWorkspace)));
+    run("INSERT OR IGNORE INTO ai_catalog VALUES(1,?)", JSON.stringify(initial(followWorkspace, commercial ? commercialPlans : plans)));
   });
   const { rates, read } = catalogReader(get);
+  ledger.tx(function migrateCatalog() {
+    const current = read();
+    if (commercial && editionOf(current.plans) === plans) {
+      const next = initial(followWorkspace, commercialPlans).map((p) => {
+        const old = current.plans.find((x) => x.id === p.id);
+        if (!old) return p;
+        const { name, available, models, daily, weekly, concurrency } = old;
+        return { ...p, name, available, models, daily, weekly, concurrency };
+      });
+      return publishInside("system", current.revision, next, commercialPlans);
+    }
+    if (current.plans[0].weekReset !== undefined) return;
+    const bases = rates(current.revision + 1);
+    publishInside("system", current.revision, current.plans.map((item, i) => ({
+      ...item, allowance: bases[i].allowance, weekReset: bases[i].weekReset,
+    })));
+  });
   function publish(actor, expected, items) {
     return ledger.tx(() => publishInside(actor, expected, items));
   }
-  function publishInside(actor, expected, items) {
-    check(read().revision === expected, "stale_catalog");
-    check(Array.isArray(items) && items.length === plans.length);
-    const bases = rates(expected + 1);
+  function publishInside(actor, expected, items, migration) {
+    const current = read();
+    check(current.revision === expected, "stale_catalog");
+    const edition = migration ?? editionOf(current.plans);
+    check(Array.isArray(items) && items.length === edition.length);
+    const bases = rates(expected + 1, false, edition);
     const normalized = items.map((p, i) => validate(p, bases[i]));
-    check(new Set(normalized.map((p) => p.name.toLowerCase())).size === plans.length);
+    check(new Set(normalized.map((p) => p.name.toLowerCase())).size === edition.length);
     const revision = expected + 1;
     run("INSERT INTO ai_catalog VALUES(?,?)", revision, JSON.stringify(normalized));
     audit("catalog", String(revision), { actor, previous: expected });
     return revision;
   }
-  function recordRate(actor, expected, { plan, price, amount, allowance }) {
+  function recordRate(actor, expected, { plan, price, amount, allowance, aiBps }) {
     const atomic = (work) => ledger.db.isTransaction ? work() : ledger.tx(work);
     return atomic(() => {
       const current = read();
       check(current.revision === expected, "stale_catalog");
       const p = current.plans.find((x) => x.id === plan);
+      if (p?.aiBps && allowance === undefined && Number.isSafeInteger(amount)) allowance = amount * p.aiBps;
       check(
         p &&
           typeof price === "string" &&
@@ -77,6 +102,8 @@ export function offers({ ledger, get, run, audit, followWorkspace }) {
           Number.isSafeInteger(amount) &&
           amount > 0 &&
           amount <= 99999999 &&
+          (aiBps === undefined || aiBps === p.aiBps) &&
+          (p.aiBps === undefined || allowance === amount * p.aiBps) &&
           Number.isSafeInteger(allowance) &&
           allowance > 0 &&
           allowance <= amount * 10000,
@@ -101,18 +128,36 @@ export function offers({ ledger, get, run, audit, followWorkspace }) {
     check(routeId(model) && (p?.models[0] === "*" || p?.models.includes(model)), "model_unavailable");
     return p;
   }
-  function admit(g, model, amount) {
+  function admit(g, model, amount, now = Date.now()) {
     const p = permitted(g, model);
     check(
       get("SELECT count(*) n FROM requests WHERE owner=? AND state='held'", g.owner).n < p.concurrency,
       "pending_reconciliation",
     );
-    for (const {code,remaining} of windowBalances(g,p)) check(amount<=remaining,code);
+    for (const {code,remaining} of windowBalances(g,p,now)) check(amount<=remaining,code);
   }
-  function windowBalances(g,p) {
-    const now=Date.now();
-    return planWindows(p).map(({hours,limit,code})=>{
+  function windowBalances(g, p, now = Date.now()) {
+    return planWindows(p).map(({hours,limit,code,fixed})=>{
       const span=hours*3600000;
+      if (fixed) {
+        const start = g.start + Math.floor((now - g.start) / span) * span;
+        const end = Math.min(start + span, g.end);
+        const through = (time) =>
+          BigInt(g.credits) * BigInt(time - g.start) / BigInt(g.end - g.start);
+        const share = Number(through(end) - through(start));
+        limit = Math.min(limit, Math.max(1, share));
+        const { used } = get(
+          `SELECT coalesce(sum(CASE WHEN r.state='held' THEN a.held ELSE r.cost END),0) used
+           FROM requests r JOIN allocations a ON a.request=r.id AND a.owner=r.owner
+           WHERE r.owner=? AND a.grantId=?
+             AND (r.state='held' OR (r.state='settled' AND r.created>=?))`,
+          g.owner, g.id, start,
+        );
+        return {
+          hours, limit, code, fixed, remaining: Math.max(0, Math.min(limit-used, g.credits-g.spent)),
+          nextAt: end < g.end ? end : null,
+        };
+      }
       const {used,first}=get(
         `WITH charges AS (
            SELECT r.created, CASE WHEN r.state='held' THEN a.held ELSE r.cost END AS amount,
@@ -135,13 +180,18 @@ export function offers({ ledger, get, run, audit, followWorkspace }) {
 }
 
 export function catalogReader(get) {
-  function rates(revision) {
-    return plans.map((p) => {
+  function rates(revision, legacy = false, edition = plans) {
+    return edition.map(({weekReset, ...terms}) => {
+      const p = legacy
+        ? { ...terms, allowance: terms.id === "plus" ? 10000000 : terms.allowance }
+        : { ...terms, weekReset };
       const row = get(
-        "SELECT price,amount,allowance FROM ai_rates WHERE plan=? AND revision<=? ORDER BY revision DESC LIMIT 1",
-        p.id,
-        revision,
+        `SELECT a.price,a.amount,a.allowance FROM ai_rates a LEFT JOIN ai_catalog c ON c.revision=a.revision
+         WHERE a.plan=? AND a.revision<=? AND (c.revision IS NULL OR json_extract(c.terms,'$[0].version')=?)
+         ORDER BY a.revision DESC LIMIT 1`,
+        p.id, revision, p.version,
       );
+      if (row && p.aiBps) check(row.allowance === row.amount * p.aiBps);
       return row ? { ...p, ...row } : p;
     });
   }
@@ -152,8 +202,10 @@ export function catalogReader(get) {
         : get("SELECT * FROM ai_catalog WHERE revision=?", revision);
     check(row, "unknown_catalog");
     const items = JSON.parse(row.terms);
-    check(Array.isArray(items) && items.length === plans.length);
-    const bases = rates(row.revision);
+    const edition = editionOf(items);
+    check(Array.isArray(items) && items.length === edition.length);
+    const legacy = edition === plans && items.every((p) => p?.weekReset === undefined);
+    const bases = rates(row.revision, legacy, edition);
     return { revision: row.revision, plans: items.map((p, i) => validate(p, bases[i])) };
   }
   return { read, rates };

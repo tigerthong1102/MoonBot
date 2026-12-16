@@ -13,7 +13,7 @@ test("funding counts holds once, excludes expired grants, and keeps historical c
   s.run("UPDATE grants SET end=? WHERE owner='c'", Date.now() - 1);
   const result = exposure(s, "founder");
   assert.equal(result.customers, 3);
-  assert.equal(result.funding, 20000000 - 4);
+  assert.equal(result.funding, 30000000 - 4);
   assert.equal(result.usage.reserved, 100);
   assert.equal(result.usage.recent, 4);
   assert.equal(result.usage.overdue, 1);

@@ -45,12 +45,46 @@ async function measure(page: Page, locale: string, width: number, stage: string,
   }
 }
 
-async function chat(page: Page, locale: string, direction: string) {
+async function checkNotice(page: Page, locale: string, stage: string, label: string) {
+  if (!await page.waitFor(`document.getElementById("status").textContent === ${JSON.stringify(label)}`, 2000))
+    throw Error(locale + " incorrect notice for " + stage);
+  for (const width of [320, 390, 800]) {
+    await page.send("Emulation.setDeviceMetricsOverride", { width, height: width === 320 ? 568 : 844, deviceScaleFactor: 1, mobile: false });
+    const defects = await page.evaluate<string[]>(`(() => {
+      const get = id => document.getElementById(id);
+      const failures = [];
+      const notice = get("status");
+      if (notice.scrollWidth > notice.clientWidth + 1 || notice.scrollHeight > notice.clientHeight + 1)
+        failures.push("clipped status");
+      if (notice.getBoundingClientRect().bottom > innerHeight || document.documentElement.scrollWidth > innerWidth + 1)
+        failures.push("notice overflow");
+      if ("${stage}" === "expired") {
+        if (get("login") || get("prompt") || !get("logout").hidden) failures.push("stale session controls");
+      } else if ("${stage}" === "devicePending") {
+        if (get("loginButton").disabled || !get("save").checked) failures.push("approval retry");
+      } else {
+        if (get("prompt").value !== "draft" || get("send").disabled) failures.push("lost retry");
+        if (get("send").getBoundingClientRect().bottom > innerHeight + 1) failures.push("retry offscreen");
+        if (get("history").clientHeight < 44) failures.push("no visible transcript");
+      }
+      return failures;
+    })()`);
+    checks.push({ locale, width, stage, defects });
+    if (output && width === 320 && defects.length) {
+      const { data } = await page.send("Page.captureScreenshot", { format: "png" });
+      writeFileSync(join(output, locale + "-" + stage + ".png"), Buffer.from(String(data), "base64"));
+    }
+  }
+}
+
+async function chat(page: Page, locale: string, direction: string, labels: Record<string, string>) {
   await page.evaluate(`document.getElementById("email").value = "reader@example.invalid";
     document.getElementById("loginButton").click();`);
   if (!await page.waitFor("!document.getElementById('verify').hidden && !document.getElementById('save').disabled", 2000))
     throw Error(locale + " missing account storage control");
   await page.evaluate(`document.getElementById("save").click(); document.getElementById("loginButton").click();`);
+  await checkNotice(page, locale, "devicePending", labels.devicePending);
+  await page.evaluate(`document.getElementById("loginButton").click()`);
   if (!await page.waitFor("document.querySelectorAll('article').length === 3", 2000)) throw Error(locale + " chat not ready");
   for (const width of [320, 390, 800]) {
     await page.send("Emulation.setDeviceMetricsOverride", { width, height: width === 320 ? 568 : 844, deviceScaleFactor: 1, mobile: false });
@@ -101,7 +135,14 @@ async function chat(page: Page, locale: string, direction: string) {
     document.getElementById("logout").click();
     return message;
   })()`);
-  if (!dialog) throw Error(locale + " missing logout confirmation");
+  if (dialog !== labels.confirm) throw Error(locale + " incorrect logout confirmation");
+  await page.evaluate(`document.getElementById("consent").click()`);
+  for (const stage of ["budget", "balance", "quota"]) {
+    await page.evaluate(`document.getElementById("send").click()`);
+    await checkNotice(page, locale, stage, labels[stage]);
+  }
+  await page.evaluate(`window.fixtureEvent("expired")`);
+  await checkNotice(page, locale, "expired", labels.expired);
 }
 
 try {
@@ -118,10 +159,15 @@ try {
       await page.send("Network.enable");
       await page.send("Network.emulateNetworkConditions", { offline: true, latency: 0, downloadThroughput: 0, uploadThroughput: 0 });
       await page.send("Page.addScriptToEvaluateOnNewDocument", {
-        source: `window.account = {listen() {}, async request(op, args) {
+        source: `(() => {
+          let attempts = 0;
+          const failures = ["budget", "balance", "quota"];
+          window.account = {listen(handler) { window.fixtureEvent = handler; }, async request(op, args) {
           if (op === "info") return ${JSON.stringify(info)};
           if (op === "device") return {code:"1234-5678"};
-          if (op === "code" || op === "login") return {};
+          if (op === "login") return attempts++ === 0 ? {error: "devicePending"} : {};
+          if (op === "send" && args.consent && args.text === "draft") return {error: failures.shift()};
+          if (op === "code") return {};
           if (op === "create") return {id:"second"};
           if (op === "read") {
             const id = args.threadId || "first";
@@ -129,7 +175,7 @@ try {
               messages:[{role:"user",text:"StartupBot 42"},{role:"bot",text:"ABC".repeat(40)},{role:"user",text:"سلام ۱۲۳"}]};
           }
           throw Error("unexpected operation");
-        }};`,
+        }}; })();`,
       });
       await page.send("Page.navigate", { url: new URL("electron/mobile-chat/index.html", root).href });
       if (!await page.waitFor("document.querySelector('#login')?.hidden === false", 8000)) throw Error(row.id + " not ready");
@@ -145,7 +191,7 @@ try {
           await page.evaluate("document.getElementById('change').click()");
         }
       }
-      await chat(page, row.id, row.dir);
+      await chat(page, row.id, row.dir, labels as Record<string, string>);
     } finally { await page.close(); }
   }
 } finally { await chrome.close(); }

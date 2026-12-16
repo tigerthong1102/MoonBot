@@ -7781,6 +7781,7 @@
   "personalInbox.blockedPeople": "Engellendiğiniz kişiler",
   "personalInbox.cancelledInvite": "Davet geri çekme işlemi tamamlandı.",
   "personalInbox.checkMail": "Lütfen {email} adresine son e-postayı kontrol edin, dikkat edin ki spam klasöründe olabilir. Kodlar 10 dakika sonra süresi doldurulacaktır. Her 15 dakikada 3 kod talep etmeniz mümkün.",
+  "personalInbox.codeHelp": "Kod gelmedi mi? Spam klasörünü kontrol edin. Yeni bir kod istediyseniz en son kodu kullanın.",
   "personalInbox.chooseRoom": "Bir konu seçin",
   "personalInbox.closeRoom": "Konuşmayı kapat",
   "personalInbox.code": "Doğrulama kodu",

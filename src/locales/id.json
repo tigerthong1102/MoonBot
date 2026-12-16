@@ -14245,6 +14245,7 @@
   "personalInbox.blockedPeople": "Orang yang diblokir",
   "personalInbox.cancelledInvite": "Penarikan undangan telah diproses.",
   "personalInbox.checkMail": "Periksa email terbaru yang dikirim ke {email}, termasuk folder spam. Kode kedaluwarsa dalam 10 menit. Anda dapat meminta hingga tiga kode setiap 15 menit.",
+  "personalInbox.codeHelp": "Kode belum masuk? Periksa folder spam. Jika Anda meminta kode lagi, gunakan kode terbaru.",
   "personalInbox.chooseRoom": "Pilih percakapan",
   "personalInbox.closeRoom": "Tutup percakapan",
   "personalInbox.code": "Kode verifikasi",

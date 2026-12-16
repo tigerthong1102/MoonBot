@@ -6188,6 +6188,7 @@
   "personalInbox.blockedPeople": "Blockierte Personen",
   "personalInbox.cancelledInvite": "Einladungsrücknahme verarbeitet.",
   "personalInbox.checkMail": "Überprüfen Sie die letzte E-Mail an {email}, einschließlich Ihres Spam-Ordners. Die Codes laufen nach 10 Minuten ab. Sie können alle 15 Minuten bis zu drei Codes anfordern.",
+  "personalInbox.codeHelp": "Kein Code angekommen? Prüfe den Spamordner. Wenn du einen neuen Code angefordert hast, verwende den neuesten.",
   "personalInbox.chooseRoom": "Unterhaltung auswählen",
   "personalInbox.closeRoom": "Unterhaltung schließen",
   "personalInbox.code": "Verifizierungscode",

@@ -5708,6 +5708,7 @@
   "personalInbox.blockedPeople": "Personnes bloquées",
   "personalInbox.cancelledInvite": "Retrait d'invitation traité.",
   "personalInbox.checkMail": "Consultez le dernier e-mail envoyé à {email}, y compris votre dossier de courriers indésirables. Les codes expirent dans 10 minutes. Vous pouvez demander jusqu'à trois codes toutes les 15 minutes.",
+  "personalInbox.codeHelp": "Pas de code ? Vérifiez vos courriers indésirables. Si vous avez demandé un autre code, utilisez le plus récent.",
   "personalInbox.chooseRoom": "Choisir une conversation",
   "personalInbox.closeRoom": "Fermer la conversation",
   "personalInbox.code": "Code de vérification",

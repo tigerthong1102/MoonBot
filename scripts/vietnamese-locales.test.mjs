@@ -55,7 +55,7 @@ const standingPermission = {
   "tr": "Bu aracın kullanımına her zaman izin ver",
   "pl": "Zawsze zezwalaj na używanie tego narzędzia",
   "ru": "Всегда разрешать использование этого инструмента",
-  "it": "Consenti sempre questo strumento",
+  "it": "Consenti sempre l’uso di questo strumento",
   "ko": "이 도구를 항상 허용",
   "id": "Selalu izinkan alat ini",
   "th": "อนุญาตให้ใช้เครื่องมือนี้เสมอ",

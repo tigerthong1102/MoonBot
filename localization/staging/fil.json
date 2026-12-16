@@ -1,5 +1,5 @@
 {
-  "source": "1384e7d494d2a870715fbcc377cdabe3dc0d5e4f27a03c1bad9ece9f2244c5f9",
+  "source": "1ba3985aa9cac1058b63f9852510e88103649cc7c9adede25a45b86706598c01",
   "desktop": {
     "brand.slogan": "Buuin ang iyong AI team",
     "native.accountChat.deviceLogin": "Mag-sign up o mag-sign in",
@@ -70,6 +70,34 @@
     "mobile_account_security": "Seguridad ng account",
     "mobile_sign_in": "Mag-sign in",
     "mobile_save_history": "I-save ang mga chat sa account ko (kailangan)",
-    "mobile_otp": "Code sa email"
+    "mobile_otp": "Code sa email",
+    "mobile_standalone_chat": "Mag-chat nang walang computer",
+    "mobile_browser_unavailable": "Mag-install ng browser para mabuksan ang chat.",
+    "mobile_code_uncertain": "Hindi namin makumpirma kung naipadala ang code. Tingnan ang email mo o humiling ng isa pang code.",
+    "mobile_sign_in_again": "Mag-sign in ulit para magpatuloy sa pag-chat",
+    "mobile_allow_drafts": "Ipadala ang mga desktop task sa computer na pinili ko bilang tagatanggap",
+    "mobile_sign_out": "Mag-sign out",
+    "mobile_logout_confirmation": "Alisin ang account na ito sa teleponong ito at hilingin sa server na tapusin ang sign-in session na ito?",
+    "mobile_logout_unconfirmed": "Naalis na ang account sa teleponong ito. Hindi kinumpirma ng server na natapos na ang session.",
+    "mobile_logout_local_failed": "Hindi makumpirma kung naalis ang account sa teleponong ito. Subukan ulit.",
+    "mobile_logout_previous_unconfirmed": "Hindi kinumpirma ng server na natapos na ang nakaraang session. Nasa telepono pa rin ang koneksyong ito.",
+    "mobile_logout_replacement_retained": "Nasa telepono pa rin ang koneksyong ito. Suriin muna ito bago subukang alisin ulit.",
+    "mobile_erase_history": "Burahin ang history ng “Mag-chat nang walang computer”",
+    "mobile_erase_history_confirm": "Permanenteng burahin sa aktibong database ng chat ang lahat ng chat ng account na ito sa mode na “Mag-chat nang walang computer”? Hindi kasama ang Inbox, mga rekord ng wallet, at mga backup.",
+    "mobile_wait_for_turn": "Hintaying matapos ang palitang ito ng mensahe",
+    "mobile_auth_rate_limited": "Napakaraming pagtatangkang mag-sign in. Maghintay muna bago subukan ulit.",
+    "mobile_auth_unavailable": "Hindi available ang serbisyo sa pag-sign in. Subukan ulit mamaya.",
+    "mobile_auth_unverified_code": "Hindi ma-verify ang code. Suriin ang code o humiling ng bago.",
+    "mobile_auth_failed": "Hindi ka nakapag-sign in. Suriin ang code at subukan ulit.",
+    "mobile_use_existing_code": "May code na ako",
+    "mobile_routines_unavailable": "Kailangan ng nakakonektang workspace para magamit ang mga routine nito",
+    "mobile_routines_connect_host": "Sa “Mga setting”, kumonekta sa StartupBot Desktop o sa isang workspace sa StartupBot Cloud na maa-access mo. Pagkatapos, piliin ang koneksyong iyon.",
+    "mobile_routines_notifications_unavailable": "Tingnan ang mga resulta ng personal mong AI sa “Naka-iskedyul na AI”. Hindi available ang mga push notification para sa mga run na ito.",
+    "mobile_routines_background_limits": "Puwedeng panatilihing aktibo ng setting na ito ang koneksyon mo sa chat. Tumatakbo sa gateway ang mga gawain ng personal mong AI ayon sa iskedyul kahit offline ang telepono mo.",
+    "mobile_import_text": "Mag-import ng text",
+    "mobile_import_text_description": "Magdagdag ng text mula sa .txt, .md o .csv file sa draft mo",
+    "mobile_import_text_format": "Pumili ng .txt, .md o .csv file na may valid na UTF-8 na text.",
+    "mobile_import_text_limit": "Hindi dapat lumampas sa 8 KiB ang draft mo, kasama ang na-import na text.",
+    "mobile_import_text_failed": "Hindi mabasa ang file na ito."
   }
 }

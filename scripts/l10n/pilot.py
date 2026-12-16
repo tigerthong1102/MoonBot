@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 from xml.sax.saxutils import escape
 
-from resources import ROOT, DESKTOP, read, registry, android_units, digest, findings
+from resources import ROOT, DESKTOP, read, registry, android_units, digest, findings, ios_units
 
 STAGING = ROOT / "localization/staging"
 DESKTOP_KEYS = (
@@ -37,6 +37,20 @@ MOBILE_KEYS = (
     "mobile_legacy_code", "mobile_code_help", "ui_onboardingcopy_welcome_subtitle", "mobile_device_login",
     "mobile_device_open", "mobile_device_match", "mobile_device_expired", "mobile_device_pending",
     "mobile_account_security", "mobile_sign_in", "mobile_save_history", "mobile_otp",
+    "mobile_standalone_chat", "mobile_browser_unavailable",
+    "mobile_code_uncertain", "mobile_sign_in_again",
+    "mobile_allow_drafts", "mobile_sign_out",
+    "mobile_logout_confirmation", "mobile_logout_unconfirmed",
+    "mobile_logout_local_failed", "mobile_logout_previous_unconfirmed",
+    "mobile_logout_replacement_retained", "mobile_erase_history",
+    "mobile_erase_history_confirm", "mobile_wait_for_turn",
+    "mobile_auth_rate_limited", "mobile_auth_unavailable",
+    "mobile_auth_unverified_code", "mobile_auth_failed",
+    "mobile_use_existing_code", "mobile_routines_unavailable",
+    "mobile_routines_connect_host", "mobile_routines_notifications_unavailable",
+    "mobile_routines_background_limits", "mobile_import_text",
+    "mobile_import_text_description", "mobile_import_text_format",
+    "mobile_import_text_limit", "mobile_import_text_failed",
 )
 
 
@@ -46,6 +60,9 @@ def source():
     if missing:
         raise ValueError(f"New account messages require staged translations {missing}")
     mobile = android_units("values")
+    added = [k for k in mobile if k.startswith("main/mobile_") and k[5:] not in MOBILE_KEYS]
+    if added:
+        raise ValueError(f"New mobile messages require staged translations {added}")
     return {"desktop": {k: desktop[k] for k in DESKTOP_KEYS},
             "mobile": {k: mobile["main/" + k] for k in MOBILE_KEYS}}
 
@@ -80,6 +97,19 @@ def export(directory, rows, batches):
     directory.mkdir(parents=True, exist_ok=True)
     english = batches["en"]["mobile"]
     tables = {"StartupBotMobile": {}, "Localizable": {}}
+    ios = ios_units()["en"]
+    shared = {
+        "ui_onboardingcopy_welcome_subtitle": "App/Localizable/Build Your AI Team",
+        "mobile_wait_for_turn": "App/Localizable/Wait for this turn to finish",
+        "mobile_import_text": "App/Localizable/Import text",
+        "mobile_import_text_limit": "App/Localizable/The file and draft together must fit within 8 KiB.",
+    }
+    android_only = {
+        "mobile_browser_unavailable", "mobile_sign_out", "mobile_logout_confirmation",
+        "mobile_logout_unconfirmed", "mobile_logout_local_failed", "mobile_logout_previous_unconfirmed",
+        "mobile_logout_replacement_retained", "mobile_routines_background_limits",
+        "mobile_import_text_description", "mobile_import_text_format", "mobile_import_text_failed",
+    }
     for code, batch in batches.items():
         row = rows[code]
         folder = directory / "res" / row["folder"]
@@ -88,8 +118,13 @@ def export(directory, rows, batches):
         for key, value in batch["mobile"].items():
             escaped = escape(value).replace("'", "\\'").replace('"', '\\"')
             xml.append(f'    <string name="{key}">{escaped}</string>')
-            table = tables["Localizable" if key == "ui_onboardingcopy_welcome_subtitle" else "StartupBotMobile"]
-            entry = table.setdefault(english[key], {"localizations": {}})
+            if key in android_only:
+                continue
+            message = shared.get(key, "App/StartupBotMobile/" + english[key])
+            if ios.get(message) != english[key]:
+                raise ValueError("Different iOS context or source for " + key)
+            _, table, identity = message.split("/", 2)
+            entry = tables[table].setdefault(identity, {"localizations": {}})
             entry["localizations"][row["ios"]] = {"stringUnit": {"state": "translated", "value": value}}
         (folder / "strings.xml").write_text("\n".join(xml + ["</resources>"]) + "\n", encoding="utf-8")
     for name, table in tables.items():

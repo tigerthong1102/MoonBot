@@ -8,9 +8,9 @@ from unittest.mock import patch
 
 from swift_audit import extracted, TARGETS
 from progress import desktop_sections, independent_mobile
-from pilot import check as check_account, source as account_source, STAGING
+from pilot import check as check_account, source as account_source, export as export_account, STAGING
 from audit import MODEL, evidence, source_delta
-from resources import read, digest, findings, unique, sensitive, foreign_scripts
+from resources import registry, read, digest, findings, unique, sensitive, foreign_scripts
 from review import validate as validate_coverage
 from work import assignment, batches, invoke, validate
 
@@ -31,6 +31,28 @@ class OfflineTests(unittest.TestCase):
                 sample[surface][key] = "unrelated"
                 with self.assertRaisesRegex(ValueError, error):
                     check_account(sample, english)
+
+    def test_native_account_exports_respect_platform_and_table(self):
+        english = account_source()
+        samples = {"en": english, "ar": read(STAGING / "ar.json")}
+        with TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            rows = registry()
+            export_account(out, rows, samples)
+            local = read(out / "Localizable.xcstrings")["strings"]
+            account = read(out / "StartupBotMobile.xcstrings")["strings"]
+            arabic = samples["ar"]["mobile"]
+            self.assertEqual(
+                local["The file and draft together must fit within 8 KiB."]["localizations"]["ar"]["stringUnit"]["value"],
+                arabic["mobile_import_text_limit"],
+            )
+            self.assertIn(english["mobile"]["mobile_erase_history_confirm"], account)
+            self.assertNotIn(english["mobile"]["mobile_logout_confirmation"], account)
+            xml = out / "res" / rows["ar"]["folder"] / "strings.xml"
+            self.assertIn('name="mobile_logout_confirmation"', xml.read_text())
+            english["mobile"]["mobile_import_text"] = "Different English text"
+            with self.assertRaisesRegex(ValueError, "Different iOS context"):
+                export_account(out, rows, samples)
 
     def test_dictionary_integrity(self):
         with self.assertRaises(ValueError):

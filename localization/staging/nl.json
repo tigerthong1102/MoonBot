@@ -1,5 +1,5 @@
 {
-  "source": "1384e7d494d2a870715fbcc377cdabe3dc0d5e4f27a03c1bad9ece9f2244c5f9",
+  "source": "1ba3985aa9cac1058b63f9852510e88103649cc7c9adede25a45b86706598c01",
   "desktop": {
     "brand.slogan": "Stel je eigen AI-team samen",
     "native.accountChat.deviceLogin": "Account aanmaken of inloggen",
@@ -70,6 +70,34 @@
     "mobile_account_security": "Accountbeveiliging",
     "mobile_sign_in": "Inloggen",
     "mobile_save_history": "Chats opslaan in mijn account (verplicht)",
-    "mobile_otp": "Code uit de e-mail"
+    "mobile_otp": "Code uit de e-mail",
+    "mobile_standalone_chat": "Chatten zonder computer",
+    "mobile_browser_unavailable": "Installeer een browser om de chat te openen.",
+    "mobile_code_uncertain": "We konden niet bevestigen dat de code is verstuurd. Controleer je e-mail of vraag een nieuwe code aan.",
+    "mobile_sign_in_again": "Log opnieuw in om verder te chatten",
+    "mobile_allow_drafts": "Desktoptaken naar mijn doelcomputer sturen",
+    "mobile_sign_out": "Uitloggen",
+    "mobile_logout_confirmation": "Wil je dit account van deze telefoon verwijderen en de server vragen om deze inlogsessie te beëindigen?",
+    "mobile_logout_unconfirmed": "Het account is van deze telefoon verwijderd. De server heeft niet bevestigd dat de sessie is beëindigd.",
+    "mobile_logout_local_failed": "We konden niet bevestigen dat het account van deze telefoon is verwijderd. Probeer het opnieuw.",
+    "mobile_logout_previous_unconfirmed": "De server heeft niet bevestigd dat de vorige sessie is beëindigd. Deze verbinding staat nog op de telefoon.",
+    "mobile_logout_replacement_retained": "Deze verbinding staat nog op de telefoon. Controleer de verbinding voordat je die opnieuw probeert te verwijderen.",
+    "mobile_erase_history": "Geschiedenis van chats zonder computer wissen",
+    "mobile_erase_history_confirm": "Wil je alle chats zonder computer van dit account definitief uit de actieve chatdatabase wissen? ‘Postvak in’, je walletgegevens en back-ups blijven ongewijzigd.",
+    "mobile_wait_for_turn": "Wacht tot deze gespreksronde is afgerond",
+    "mobile_auth_rate_limited": "Je hebt te vaak geprobeerd in te loggen. Wacht even en probeer het opnieuw.",
+    "mobile_auth_unavailable": "De inlogservice is niet beschikbaar. Probeer het later opnieuw.",
+    "mobile_auth_unverified_code": "We konden de code niet verifiëren. Controleer de code of vraag een nieuwe aan.",
+    "mobile_auth_failed": "Inloggen is mislukt. Controleer de code en probeer het opnieuw.",
+    "mobile_use_existing_code": "Ik heb al een code",
+    "mobile_routines_unavailable": "Maak verbinding met een werkruimte om de routines ervan te gebruiken",
+    "mobile_routines_connect_host": "Maak in ‘Instellingen’ verbinding met StartupBot Desktop of een werkruimte in StartupBot Cloud waartoe je toegang hebt. Selecteer daarna die verbinding.",
+    "mobile_routines_notifications_unavailable": "Bekijk je persoonlijke AI-resultaten in ‘Geplande AI’. Voor deze taken zijn geen pushmeldingen beschikbaar.",
+    "mobile_routines_background_limits": "Met deze instelling kan je chatverbinding actief blijven. Je geplande persoonlijke AI-taken worden op de gateway uitgevoerd, ook als je telefoon offline is.",
+    "mobile_import_text": "Tekst importeren",
+    "mobile_import_text_description": "Tekst uit een .txt-, .md- of .csv-bestand aan je concept toevoegen",
+    "mobile_import_text_format": "Kies een .txt-, .md- of .csv-bestand met geldige UTF-8-tekst.",
+    "mobile_import_text_limit": "Je concept mag inclusief de geïmporteerde tekst maximaal 8 KiB groot zijn.",
+    "mobile_import_text_failed": "Dit bestand kon niet worden gelezen."
   }
 }

@@ -1,5 +1,5 @@
 {
-  "source": "1384e7d494d2a870715fbcc377cdabe3dc0d5e4f27a03c1bad9ece9f2244c5f9",
+  "source": "1ba3985aa9cac1058b63f9852510e88103649cc7c9adede25a45b86706598c01",
   "desktop": {
     "brand.slogan": "Állítsa össze saját AI-csapatát",
     "native.accountChat.deviceLogin": "Regisztráció vagy bejelentkezés",
@@ -70,6 +70,34 @@
     "mobile_account_security": "A fiók biztonsága",
     "mobile_sign_in": "Bejelentkezés",
     "mobile_save_history": "Beszélgetések mentése a fiókomba (kötelező)",
-    "mobile_otp": "E-mailben kapott kód"
+    "mobile_otp": "E-mailben kapott kód",
+    "mobile_standalone_chat": "Beszélgetés számítógép nélkül",
+    "mobile_browser_unavailable": "A beszélgetés megnyitásához telepítsen egy böngészőt.",
+    "mobile_code_uncertain": "Nem tudtuk megerősíteni a kód elküldését. Ellenőrizze a levelezését, vagy kérjen új kódot.",
+    "mobile_sign_in_again": "A beszélgetés folytatásához jelentkezzen be újra",
+    "mobile_allow_drafts": "Asztali feladatok küldése a fogadó számítógépemre",
+    "mobile_sign_out": "Kijelentkezés",
+    "mobile_logout_confirmation": "Eltávolítja ezt a fiókot erről a telefonról, és megkéri a szervert, hogy zárja le a jelenlegi bejelentkezési munkamenetet?",
+    "mobile_logout_unconfirmed": "A fiókot eltávolítottuk erről a telefonról. A szerver nem erősítette meg, hogy a munkamenet véget ért.",
+    "mobile_logout_local_failed": "Nem sikerült megerősíteni, hogy a fiókot eltávolítottuk erről a telefonról. Próbálja újra.",
+    "mobile_logout_previous_unconfirmed": "A szerver nem erősítette meg, hogy az előző munkamenet véget ért. Ez a kapcsolat megmaradt a telefonon.",
+    "mobile_logout_replacement_retained": "Ez a kapcsolat megmaradt a telefonon. Ellenőrizze, mielőtt újra megpróbálná eltávolítani.",
+    "mobile_erase_history": "A számítógép nélküli beszélgetések előzményeinek törlése",
+    "mobile_erase_history_confirm": "Végleg törli az aktív csevegési adatbázisból a fiókhoz tartozó összes, számítógép nélkül folytatott beszélgetést? A törlés nem érinti a „Beérkezett üzenetek” tartalmát, a pénztárca bejegyzéseit és a biztonsági mentéseket.",
+    "mobile_wait_for_turn": "Várja meg az aktuális üzenetváltás végét",
+    "mobile_auth_rate_limited": "Túl sok bejelentkezési kísérlet történt. Várjon egy kicsit, majd próbálja újra.",
+    "mobile_auth_unavailable": "A bejelentkezési szolgáltatás nem érhető el. Próbálja újra később.",
+    "mobile_auth_unverified_code": "Nem sikerült ellenőrizni a kódot. Ellenőrizze a megadott kódot, vagy kérjen újat.",
+    "mobile_auth_failed": "Nem sikerült bejelentkezni. Ellenőrizze a kódot, és próbálja újra.",
+    "mobile_use_existing_code": "Már van kódom",
+    "mobile_routines_unavailable": "A munkaterületi rutinokhoz csatlakozni kell egy munkaterülethez",
+    "mobile_routines_connect_host": "A Beállításokban csatlakozzon a StartupBot Desktop alkalmazáshoz vagy egy olyan StartupBot Cloud-munkaterülethez, amelyhez van hozzáférése. Ezután válassza ki ezt a kapcsolatot.",
+    "mobile_routines_notifications_unavailable": "A személyes mesterséges intelligencia eredményeit az „Ütemezett AI” menüpontban találja. Ezekhez a futtatásokhoz nem érhetők el push-értesítések.",
+    "mobile_routines_background_limits": "Ez a beállítás aktívan tarthatja a csevegési kapcsolatot. A személyes mesterséges intelligencia ütemezett feladatai akkor is lefutnak az átjárón, ha a telefon offline van.",
+    "mobile_import_text": "Szöveg importálása",
+    "mobile_import_text_description": "Szöveg hozzáadása a piszkozathoz .txt, .md vagy .csv fájlból",
+    "mobile_import_text_format": "Válasszon érvényes UTF-8 kódolású szöveget tartalmazó .txt, .md vagy .csv fájlt.",
+    "mobile_import_text_limit": "A piszkozat mérete az importált szöveggel együtt legfeljebb 8 KiB lehet.",
+    "mobile_import_text_failed": "Nem sikerült beolvasni a fájlt."
   }
 }

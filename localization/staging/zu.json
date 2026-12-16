@@ -1,5 +1,5 @@
 {
-  "source": "1384e7d494d2a870715fbcc377cdabe3dc0d5e4f27a03c1bad9ece9f2244c5f9",
+  "source": "1ba3985aa9cac1058b63f9852510e88103649cc7c9adede25a45b86706598c01",
   "desktop": {
     "brand.slogan": "Yakha ithimba lakho le-AI",
     "native.accountChat.deviceLogin": "Bhalisa noma ungene ngemvume",
@@ -70,6 +70,34 @@
     "mobile_account_security": "Ukuvikeleka kwe-akhawunti",
     "mobile_sign_in": "Ngena ngemvume",
     "mobile_save_history": "Londoloza izingxoxo ku-akhawunti yami (kuyadingeka)",
-    "mobile_otp": "Ikhodi ye-imeyili"
+    "mobile_otp": "Ikhodi ye-imeyili",
+    "mobile_standalone_chat": "Xoxa ngaphandle kwekhompuyutha",
+    "mobile_browser_unavailable": "Faka isiphequluli ukuze uvule ingxoxo.",
+    "mobile_code_uncertain": "Asikwazanga ukuqinisekisa ukuthi ikhodi ithunyelwe. Hlola i-imeyili yakho noma ucele enye ikhodi.",
+    "mobile_sign_in_again": "Ngena ngemvume futhi ukuze uqhubeke nokuxoxa",
+    "mobile_allow_drafts": "Thumela imisebenzi yedeskithophu kukhompuyutha yami eyamukelayo",
+    "mobile_sign_out": "Phuma ngemvume",
+    "mobile_logout_confirmation": "Siyisuse le akhawunti kule foni bese sicela iseva ukuthi iqede le seshini yokungena ngemvume?",
+    "mobile_logout_unconfirmed": "I-akhawunti isusiwe kule foni. Iseva ayikuqinisekisanga ukuthi iseshini yokungena ngemvume iphelile.",
+    "mobile_logout_local_failed": "Asikwazanga ukuqinisekisa ukuthi i-akhawunti isusiwe kule foni. Zama futhi.",
+    "mobile_logout_previous_unconfirmed": "Iseva ayikuqinisekisanga ukuthi iseshini yangaphambilini iphelile. Lokhu kuxhumeka kusekhona kule foni.",
+    "mobile_logout_replacement_retained": "Lokhu kuxhumeka kusekhona kule foni. Kuhlole ngaphambi kokuzama ukukususa futhi.",
+    "mobile_erase_history": "Sula umlando wezingxoxo ezenziwe ngaphandle kwekhompuyutha",
+    "mobile_erase_history_confirm": "Sizisuse unomphela zonke izingxoxo zale akhawunti ezenziwe ngaphandle kwekhompuyutha esizindeni sedatha yezingxoxo esisebenzayo? Lokhu ngeke kuthinte “Ibhokisi lokungenayo”, amarekhodi esikhwama semali noma izipele.",
+    "mobile_wait_for_turn": "Linda kuze kuphele lo mzuliswano wengxoxo",
+    "mobile_auth_rate_limited": "Uzame ukungena ngemvume izikhathi eziningi kakhulu. Linda kancane ngaphambi kokuzama futhi.",
+    "mobile_auth_unavailable": "Isevisi yokungena ngemvume ayitholakali okwamanje. Zama futhi ngokuhamba kwesikhathi.",
+    "mobile_auth_unverified_code": "Ikhodi ayikwazanga ukuqinisekiswa. Hlola ikhodi noma ucele entsha.",
+    "mobile_auth_failed": "Ukungena ngemvume kuhlulekile. Hlola ikhodi bese uzama futhi.",
+    "mobile_use_existing_code": "Senginayo ikhodi",
+    "mobile_routines_unavailable": "Xhuma endaweni yokusebenza ukuze usebenzise imisebenzi yayo ephindaphindwayo",
+    "mobile_routines_connect_host": "Kokuthi “Izilungiselelo”, xhuma ku-StartupBot Desktop noma endaweni yokusebenza ye-StartupBot Cloud onemvume yokuyisebenzisa, bese ukhetha lokho kuxhumeka.",
+    "mobile_routines_notifications_unavailable": "Buka imiphumela yemisebenzi ye-AI yakho siqu kokuthi “Imisebenzi ye-AI ehleliwe”. Izaziso ezithunyelwa ngqo efonini azitholakali kule misebenzi.",
+    "mobile_routines_background_limits": "Lesi silungiselelo singagcina uxhumano lwengxoxo yakho lusebenza. Imisebenzi ye-AI yakho siqu isebenza ku-gateway ngezikhathi ezihleliwe, ngisho noma ifoni yakho ingaxhunyiwe ku-inthanethi.",
+    "mobile_import_text": "Ngenisa umbhalo",
+    "mobile_import_text_description": "Engeza umbhalo ovela efayeleni le-.txt, le-.md noma le-.csv kumlayezo owubhalayo",
+    "mobile_import_text_format": "Khetha ifayela le-.txt, le-.md noma le-.csv elinombhalo ohambisana nefomethi ye-UTF-8.",
+    "mobile_import_text_limit": "Umlayezo owubhalayo, kuhlanganise nombhalo owungenisile, akufanele udlule ku-8 KiB.",
+    "mobile_import_text_failed": "Asikwazanga ukufunda leli fayela."
   }
 }

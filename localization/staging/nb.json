@@ -1,5 +1,5 @@
 {
-  "source": "1384e7d494d2a870715fbcc377cdabe3dc0d5e4f27a03c1bad9ece9f2244c5f9",
+  "source": "1ba3985aa9cac1058b63f9852510e88103649cc7c9adede25a45b86706598c01",
   "desktop": {
     "brand.slogan": "Sett sammen ditt eget KI-team",
     "native.accountChat.deviceLogin": "Opprett konto eller logg inn",
@@ -70,6 +70,34 @@
     "mobile_account_security": "Kontosikkerhet",
     "mobile_sign_in": "Logg inn",
     "mobile_save_history": "Lagre samtaler på kontoen min (obligatorisk)",
-    "mobile_otp": "Kode fra e-posten"
+    "mobile_otp": "Kode fra e-posten",
+    "mobile_standalone_chat": "Chatt uten datamaskin",
+    "mobile_browser_unavailable": "Installer en nettleser for å åpne chatten.",
+    "mobile_code_uncertain": "Vi kunne ikke bekrefte at koden ble sendt. Sjekk e-posten din eller be om en ny kode.",
+    "mobile_sign_in_again": "Logg inn igjen for å fortsette samtalen",
+    "mobile_allow_drafts": "Send skrivebordsoppgaver til mottakermaskinen min",
+    "mobile_sign_out": "Logg ut",
+    "mobile_logout_confirmation": "Vil du fjerne denne kontoen fra denne telefonen og be serveren avslutte denne innloggingsøkten?",
+    "mobile_logout_unconfirmed": "Kontoen er fjernet fra denne telefonen. Serveren har ikke bekreftet at økten er avsluttet.",
+    "mobile_logout_local_failed": "Vi kunne ikke bekrefte at kontoen ble fjernet fra denne telefonen. Prøv på nytt.",
+    "mobile_logout_previous_unconfirmed": "Serveren har ikke bekreftet at den forrige økten er avsluttet. Denne tilkoblingen er fortsatt på telefonen.",
+    "mobile_logout_replacement_retained": "Denne tilkoblingen er fortsatt på telefonen. Sjekk den før du prøver å fjerne den igjen.",
+    "mobile_erase_history": "Slett historikken for samtaler uten datamaskin",
+    "mobile_erase_history_confirm": "Vil du slette alle samtaler uten datamaskin for denne kontoen permanent fra den aktive samtaledatabasen? Dette påvirker ikke «Innboks», oppføringer i lommeboken eller sikkerhetskopier.",
+    "mobile_wait_for_turn": "Vent til denne runden i samtalen er over",
+    "mobile_auth_rate_limited": "For mange innloggingsforsøk. Vent litt før du prøver igjen.",
+    "mobile_auth_unavailable": "Innloggingstjenesten er ikke tilgjengelig. Prøv igjen senere.",
+    "mobile_auth_unverified_code": "Kunne ikke bekrefte koden. Sjekk koden eller be om en ny.",
+    "mobile_auth_failed": "Innloggingen mislyktes. Sjekk koden og prøv igjen.",
+    "mobile_use_existing_code": "Jeg har allerede en kode",
+    "mobile_routines_unavailable": "Koble til et arbeidsområde for å bruke rutinene der.",
+    "mobile_routines_connect_host": "Gå til «Innstillinger» og koble til StartupBot Desktop eller et StartupBot Cloud-arbeidsområde du har tilgang til. Velg deretter tilkoblingen.",
+    "mobile_routines_notifications_unavailable": "Se resultatene fra din personlige KI under «Planlagt AI». Pushvarsler er ikke tilgjengelige for disse kjøringene.",
+    "mobile_routines_background_limits": "Denne innstillingen kan holde chattilkoblingen aktiv. De planlagte personlige KI-oppgavene dine kjøres på gatewayen mens telefonen er frakoblet.",
+    "mobile_import_text": "Importer tekst",
+    "mobile_import_text_description": "Legg til tekst fra en .txt-, .md- eller .csv-fil i utkastet ditt",
+    "mobile_import_text_format": "Velg en .txt-, .md- eller .csv-fil med gyldig UTF-8-tekst.",
+    "mobile_import_text_limit": "Utkastet ditt kan være på maks 8 KiB inkludert den importerte teksten.",
+    "mobile_import_text_failed": "Kunne ikke lese denne filen."
   }
 }

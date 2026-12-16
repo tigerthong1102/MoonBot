@@ -80,13 +80,23 @@ export function marketView(state,now) {
       ...(job.room??[]).filter(turn=>turn.status==="answered").map(turn=>[turn.question,turn.answer]).reverse(),
       [job.goal,answer?.decision,job.marketNames],
     ] : []),
-    ...state.tasks.filter(t=>t.ken && t.status==="accepted" && !t.incomplete).map(t=>[t.question,t.output]),
+    ...state.tasks.filter(t=>t.ken && t.status==="accepted" && !t.incomplete).map(t=>[t.question,t.output,undefined,t.outcome]),
   ] : [];
-  for (const [request,text,names] of outputs) {
-    if (typeof text!=="string" || typeof request!=="string") continue;
-    const lines=request.split("\n").map(key);
-    if (!lines.some(line=>line.includes("| "+key(area)+" |"))) continue;
-    const evidence=request.split("\n").map(line=>line.trim()).filter(line=>!key(line).includes("| "+key(area)+" |"));
+  // Newest first. An empty assessment supersedes earlier picks in this area.
+  // A later correction may mention a seller without repeating the area template.
+  const updates=[];
+  const skip=name=>seen.has(key(name)) || updates.some(note=>mentions(note,name));
+  for (const [request,text,names,outcome] of outputs) {
+    if (typeof outcome==="string") updates.push(outcome);
+    if (typeof request!=="string") continue;
+    const lines=request.split("\n").map(line=>line.trim());
+    const scoped=line=>key(line).includes("| "+key(area)+" |");
+    if (!lines.some(scoped)) {
+      updates.push(request);
+      continue;
+    }
+    if (typeof text!=="string") break;
+    const evidence=lines.filter(line=>!scoped(line));
     if (Array.isArray(names)) {
       // Local models return names separately. Show the original owner wording
       // only when it identifies one unambiguous line in this market.
@@ -94,7 +104,7 @@ export function marketView(state,now) {
         if (!valid(raw,340)) continue;
         const parts=raw.split(/[|｜]/u).map(x=>x.trim());
         const name=parts[0].replace(/^[?？]\s*/u,"");
-        if (!valid(name,80) || seen.has(key(name)) || !mentions(text,name)) continue;
+        if (!valid(name,80) || skip(name) || !mentions(text,name)) continue;
         if (parts.length!==1 && (parts.length!==3 || key(parts[1])!==key(area))) continue;
         const row=support(evidence,name,area,parts[2]);
         if (!row) continue;
@@ -102,20 +112,19 @@ export function marketView(state,now) {
         ideas.push({name,reason:row});
         if (ideas.length===3) break;
       }
-      if (ideas.length===3) break;
-      continue;
+      break;
     }
     for (const line of text.split("\n")) {
       const parts=/^\s*[-*•]?\s*[?？]\s*([^|｜]+)[|｜]([^|｜]+)[|｜]([^|｜]+)$/u.exec(line);
       if (!parts || key(parts[2])!==key(area)) continue;
       const name=parts[1].trim(),reason=parts[3].trim();
-      if (!valid(name,80) || !valid(reason,240) || seen.has(key(name))) continue;
+      if (!valid(name,80) || !valid(reason,240) || skip(name)) continue;
       if (!support(evidence,name,area,reason)) continue;
       seen.add(key(name));
       ideas.push({name,reason});
       if (ideas.length===3) break;
     }
-    if (ideas.length===3) break;
+    break;
   }
   if (!list.length && !ideas.length) return {};
   return {competitors:list.map(item=>{

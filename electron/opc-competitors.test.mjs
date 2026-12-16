@@ -205,3 +205,37 @@ it("checks the whole area for bare names and retains the complete seller evidenc
   objective.goal="果物市 delivers to District 10.\n? Name | District 1 | proof";
   expect(marketView({...state,marketArea:"District 1"},0)).toEqual({});
 });
+
+it.each(["managed","local"])("uses only the latest accepted assessment in this market (%s)",mode=>{
+  const area="Bến Tre, VN";
+  const template="\n? Tên | Bến Tre, VN | chứng cứ";
+  const question="Vựa Sen giao sỉ Bến Tre, VN lúc 6h."+template;
+  const output="? Vựa Sen | Bến Tre, VN | giao sỉ Bến Tre, VN lúc 6h.";
+  const previous={ken:true,status:"accepted",question,output};
+  function ideas(next,reply="Chưa đủ thông tin.") {
+    const state={profile:{name:"Shop"},marketArea:area,tasks:[]};
+    changeCompetitors(state,{action:"competitorAdd",name:"Vựa chủ đã lưu"},0);
+    if (mode==="local") {
+      state.objective={status:"accepted",goal:question,marketNames:["Vựa Sen"],summary:{decision:output},
+        room:[{status:"answered",question:next,answer:reply}]};
+    } else state.tasks=[{...previous,question:next,output:reply},previous];
+    const data=marketView(state,2);
+    expect(data.competitors.map(c=>c.name)).toEqual(["Vựa chủ đã lưu"]);
+    return data.competitorIdeas.map(c=>c.name);
+  }
+  expect(ideas("Tính chi phí vận chuyển.")).toEqual(["Vựa Sen"]);
+  expect(ideas("So sánh ở Huế.\n? Tên | Huế, VN | chứng cứ")).toEqual(["Vựa Sen"]);
+  expect(ideas("Đính chính. Vựa Sen giờ chỉ giao ở Huế.")).toEqual([]);
+  expect(ideas("Không còn nơi nào giao sỉ trước 7 giờ."+template)).toEqual([]);
+  expect(ideas("Vựa Mận giao sỉ Bến Tre, VN lúc 5h."+template,
+    "? Vựa Mận | Bến Tre, VN | giao sỉ Bến Tre, VN lúc 5h.")).toEqual(["Vựa Mận"]);
+});
+
+it("does not reuse a candidate after an owner records newer information about that seller",()=>{
+  const task={ken:true,status:"accepted",question:"Sen delivers to Leeds\n? Name | Leeds | evidence",
+    output:"? Sen | Leeds | delivers to Leeds",outcome:"Sen no longer delivers here."};
+  const state={profile:{name:"Store"},marketArea:"Leeds",tasks:[task]};
+  expect(marketView(state,1)).toEqual({});
+  task.outcome="Sent invoices";
+  expect(marketView(state,2).competitorIdeas.map(c=>c.name)).toEqual(["Sen"]);
+});

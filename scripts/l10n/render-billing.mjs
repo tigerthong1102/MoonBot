@@ -1,4 +1,3 @@
-/** Measure Cloud purchase, account and retention components with the built CSS, no network and no account. */
 import { build } from "esbuild";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -16,12 +15,10 @@ const css = readFileSync(join(dist, cssPath), "utf8").replace(/url\(\/?assets\/(
 const bundle = await build({
   entryPoints: ["scripts/l10n/billing-scenes.jsx"], bundle: true, platform: "browser", format: "iife",
   alias: { "@": join(process.cwd(), "src") }, jsx: "automatic", write: false,
-  // No analytics configuration or optional decorative account avatars in the offline fixture.
   banner: { js: "var fixtureImages = () => ({});" },
   define: { "process.env.NODE_ENV": '"production"', "import.meta.env": "{}", "import.meta.glob": "fixtureImages" },
 });
 const views = ["choose", "pay", "late", "cancel", "done", "resume", "reset", "code", "replace"];
-// The last two runs also exercise rem-based spacing with a larger root.
 const screens = [[320, 568, 16], [390, 780, 16], [568, 320, 16], [640, 780, 16], [1024, 800, 16], [320, 568, 20], [568, 320, 20]];
 const chrome = await launchChrome(executable);
 const failures = [];

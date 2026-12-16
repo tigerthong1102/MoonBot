@@ -1973,8 +1973,6 @@ body {
   line-height: 20px;
   font-weight: 500;
 }
-/* Account recovery and renewal labels can span lines. Keep the desktop minimum
-   and allow these actions to move below their text before a label clips. */
 [data-settings-block="mausbot-account"] [data-settings-control],
 [data-settings-control]:has([data-cloud-reset], [data-cloud-cancel]) {
   max-width: 100%;

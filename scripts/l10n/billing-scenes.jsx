@@ -1,4 +1,3 @@
-/** Offline browser fixtures. Native bridge callbacks never reach an account or provider. */
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
 import { loadLocale, t } from "@/lib/i18n";
@@ -71,7 +70,6 @@ window.renderScene = async (code, view) => {
     await waitFor("[data-cloud-reset]");
     if (!document.body.textContent.includes(t("cloudAccount.storageFailed"))) throw Error("Wrong reset warning");
   } else if (view === "code") await waitFor("[data-cloud-code]");
-  // Force style and font resolution for this language before measuring each box.
   document.body.getBoundingClientRect();
   for (const animation of document.getAnimations()) {
     if (animation.effect.getComputedTiming().iterations !== Infinity) animation.finish();

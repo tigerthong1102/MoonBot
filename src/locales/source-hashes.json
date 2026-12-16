@@ -7398,7 +7398,10 @@
       "connect.tailscalePeersLabel": "34cbb2ec4e85860d0987aacc8d3a9a07527ced06cc9d008c884328fc229250be",
       "rail.connect": "1a2303ede07493acc7caaa7c737f3c52bcc9cf04372be19ed1b0af6b9f2c791e",
       "native.menu.connectOther": "0e0ea2be45f5513df51613752b05281667a38060e4c31140f019f55b75a04872",
-      "native.dialog.connectFailed.detailOther": "ff8f8a2127095646f7470f4c8b26280998e5c8a4bfbeeeb47f724408a70073a8"
+      "native.dialog.connectFailed.detailOther": "ff8f8a2127095646f7470f4c8b26280998e5c8a4bfbeeeb47f724408a70073a8",
+      "connectionDetail.hide": "ac20a57bfde0bbc40bfe70895eb1cfacc944aaff06ca784053623c569b3e1b3d",
+      "connectionDetail.reveal": "36b830bdb447f8c758a9b58f190eed468c4bd53e9c7662ee19bca9c53d3a3e3d",
+      "connectionDetail.copy": "63ba394601c5c4aa8d14e853df3688b28ac97f2f7c6255915c013118b20b6df5"
     },
     "es": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -16418,7 +16421,10 @@
       "connect.tailscalePeersLabel": "34cbb2ec4e85860d0987aacc8d3a9a07527ced06cc9d008c884328fc229250be",
       "rail.connect": "1a2303ede07493acc7caaa7c737f3c52bcc9cf04372be19ed1b0af6b9f2c791e",
       "native.menu.connectOther": "0e0ea2be45f5513df51613752b05281667a38060e4c31140f019f55b75a04872",
-      "native.dialog.connectFailed.detailOther": "ff8f8a2127095646f7470f4c8b26280998e5c8a4bfbeeeb47f724408a70073a8"
+      "native.dialog.connectFailed.detailOther": "ff8f8a2127095646f7470f4c8b26280998e5c8a4bfbeeeb47f724408a70073a8",
+      "connectionDetail.hide": "ac20a57bfde0bbc40bfe70895eb1cfacc944aaff06ca784053623c569b3e1b3d",
+      "connectionDetail.reveal": "36b830bdb447f8c758a9b58f190eed468c4bd53e9c7662ee19bca9c53d3a3e3d",
+      "connectionDetail.copy": "63ba394601c5c4aa8d14e853df3688b28ac97f2f7c6255915c013118b20b6df5"
     },
     "fa": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -21194,7 +21200,10 @@
       "devices.computers.typeCodeOther": "d4372a5743d9f552941737f9bffdcf1bbdadf3b93388833f69c96462751963fd",
       "connect.tailscalePeersLabel": "34cbb2ec4e85860d0987aacc8d3a9a07527ced06cc9d008c884328fc229250be",
       "native.menu.connectOther": "0e0ea2be45f5513df51613752b05281667a38060e4c31140f019f55b75a04872",
-      "native.dialog.connectFailed.detailOther": "ff8f8a2127095646f7470f4c8b26280998e5c8a4bfbeeeb47f724408a70073a8"
+      "native.dialog.connectFailed.detailOther": "ff8f8a2127095646f7470f4c8b26280998e5c8a4bfbeeeb47f724408a70073a8",
+      "connectionDetail.hide": "ac20a57bfde0bbc40bfe70895eb1cfacc944aaff06ca784053623c569b3e1b3d",
+      "connectionDetail.reveal": "36b830bdb447f8c758a9b58f190eed468c4bd53e9c7662ee19bca9c53d3a3e3d",
+      "connectionDetail.copy": "63ba394601c5c4aa8d14e853df3688b28ac97f2f7c6255915c013118b20b6df5"
     },
     "fr": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -28145,7 +28154,10 @@
       "connect.tailscalePeersLabel": "34cbb2ec4e85860d0987aacc8d3a9a07527ced06cc9d008c884328fc229250be",
       "rail.connect": "1a2303ede07493acc7caaa7c737f3c52bcc9cf04372be19ed1b0af6b9f2c791e",
       "native.menu.connectOther": "0e0ea2be45f5513df51613752b05281667a38060e4c31140f019f55b75a04872",
-      "native.dialog.connectFailed.detailOther": "ff8f8a2127095646f7470f4c8b26280998e5c8a4bfbeeeb47f724408a70073a8"
+      "native.dialog.connectFailed.detailOther": "ff8f8a2127095646f7470f4c8b26280998e5c8a4bfbeeeb47f724408a70073a8",
+      "connectionDetail.hide": "ac20a57bfde0bbc40bfe70895eb1cfacc944aaff06ca784053623c569b3e1b3d",
+      "connectionDetail.reveal": "36b830bdb447f8c758a9b58f190eed468c4bd53e9c7662ee19bca9c53d3a3e3d",
+      "connectionDetail.copy": "63ba394601c5c4aa8d14e853df3688b28ac97f2f7c6255915c013118b20b6df5"
     },
     "hi": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -34954,7 +34966,10 @@
       "connect.tailscalePeersLabel": "34cbb2ec4e85860d0987aacc8d3a9a07527ced06cc9d008c884328fc229250be",
       "rail.connect": "1a2303ede07493acc7caaa7c737f3c52bcc9cf04372be19ed1b0af6b9f2c791e",
       "native.menu.connectOther": "0e0ea2be45f5513df51613752b05281667a38060e4c31140f019f55b75a04872",
-      "native.dialog.connectFailed.detailOther": "ff8f8a2127095646f7470f4c8b26280998e5c8a4bfbeeeb47f724408a70073a8"
+      "native.dialog.connectFailed.detailOther": "ff8f8a2127095646f7470f4c8b26280998e5c8a4bfbeeeb47f724408a70073a8",
+      "connectionDetail.hide": "ac20a57bfde0bbc40bfe70895eb1cfacc944aaff06ca784053623c569b3e1b3d",
+      "connectionDetail.reveal": "36b830bdb447f8c758a9b58f190eed468c4bd53e9c7662ee19bca9c53d3a3e3d",
+      "connectionDetail.copy": "63ba394601c5c4aa8d14e853df3688b28ac97f2f7c6255915c013118b20b6df5"
     },
     "id": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -88107,7 +88122,10 @@
       "connect.tailscalePeersLabel": "34cbb2ec4e85860d0987aacc8d3a9a07527ced06cc9d008c884328fc229250be",
       "rail.connect": "1a2303ede07493acc7caaa7c737f3c52bcc9cf04372be19ed1b0af6b9f2c791e",
       "native.menu.connectOther": "0e0ea2be45f5513df51613752b05281667a38060e4c31140f019f55b75a04872",
-      "native.dialog.connectFailed.detailOther": "ff8f8a2127095646f7470f4c8b26280998e5c8a4bfbeeeb47f724408a70073a8"
+      "native.dialog.connectFailed.detailOther": "ff8f8a2127095646f7470f4c8b26280998e5c8a4bfbeeeb47f724408a70073a8",
+      "connectionDetail.hide": "ac20a57bfde0bbc40bfe70895eb1cfacc944aaff06ca784053623c569b3e1b3d",
+      "connectionDetail.reveal": "36b830bdb447f8c758a9b58f190eed468c4bd53e9c7662ee19bca9c53d3a3e3d",
+      "connectionDetail.copy": "63ba394601c5c4aa8d14e853df3688b28ac97f2f7c6255915c013118b20b6df5"
     },
     "pl": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -97700,7 +97718,10 @@
       "connect.tailscalePeersLabel": "34cbb2ec4e85860d0987aacc8d3a9a07527ced06cc9d008c884328fc229250be",
       "rail.connect": "1a2303ede07493acc7caaa7c737f3c52bcc9cf04372be19ed1b0af6b9f2c791e",
       "native.menu.connectOther": "0e0ea2be45f5513df51613752b05281667a38060e4c31140f019f55b75a04872",
-      "native.dialog.connectFailed.detailOther": "ff8f8a2127095646f7470f4c8b26280998e5c8a4bfbeeeb47f724408a70073a8"
+      "native.dialog.connectFailed.detailOther": "ff8f8a2127095646f7470f4c8b26280998e5c8a4bfbeeeb47f724408a70073a8",
+      "connectionDetail.hide": "ac20a57bfde0bbc40bfe70895eb1cfacc944aaff06ca784053623c569b3e1b3d",
+      "connectionDetail.reveal": "36b830bdb447f8c758a9b58f190eed468c4bd53e9c7662ee19bca9c53d3a3e3d",
+      "connectionDetail.copy": "63ba394601c5c4aa8d14e853df3688b28ac97f2f7c6255915c013118b20b6df5"
     },
     "pt-br": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -122238,7 +122259,10 @@
       "connect.tailscalePeersLabel": "34cbb2ec4e85860d0987aacc8d3a9a07527ced06cc9d008c884328fc229250be",
       "rail.connect": "1a2303ede07493acc7caaa7c737f3c52bcc9cf04372be19ed1b0af6b9f2c791e",
       "native.menu.connectOther": "0e0ea2be45f5513df51613752b05281667a38060e4c31140f019f55b75a04872",
-      "native.dialog.connectFailed.detailOther": "ff8f8a2127095646f7470f4c8b26280998e5c8a4bfbeeeb47f724408a70073a8"
+      "native.dialog.connectFailed.detailOther": "ff8f8a2127095646f7470f4c8b26280998e5c8a4bfbeeeb47f724408a70073a8",
+      "connectionDetail.hide": "ac20a57bfde0bbc40bfe70895eb1cfacc944aaff06ca784053623c569b3e1b3d",
+      "connectionDetail.reveal": "36b830bdb447f8c758a9b58f190eed468c4bd53e9c7662ee19bca9c53d3a3e3d",
+      "connectionDetail.copy": "63ba394601c5c4aa8d14e853df3688b28ac97f2f7c6255915c013118b20b6df5"
     },
     "th": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -144633,7 +144657,10 @@
       "connect.tailscalePeersLabel": "34cbb2ec4e85860d0987aacc8d3a9a07527ced06cc9d008c884328fc229250be",
       "rail.connect": "1a2303ede07493acc7caaa7c737f3c52bcc9cf04372be19ed1b0af6b9f2c791e",
       "native.menu.connectOther": "0e0ea2be45f5513df51613752b05281667a38060e4c31140f019f55b75a04872",
-      "native.dialog.connectFailed.detailOther": "ff8f8a2127095646f7470f4c8b26280998e5c8a4bfbeeeb47f724408a70073a8"
+      "native.dialog.connectFailed.detailOther": "ff8f8a2127095646f7470f4c8b26280998e5c8a4bfbeeeb47f724408a70073a8",
+      "connectionDetail.hide": "ac20a57bfde0bbc40bfe70895eb1cfacc944aaff06ca784053623c569b3e1b3d",
+      "connectionDetail.reveal": "36b830bdb447f8c758a9b58f190eed468c4bd53e9c7662ee19bca9c53d3a3e3d",
+      "connectionDetail.copy": "63ba394601c5c4aa8d14e853df3688b28ac97f2f7c6255915c013118b20b6df5"
     },
     "uk": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -151827,7 +151854,10 @@
       "connect.tailscalePeersLabel": "34cbb2ec4e85860d0987aacc8d3a9a07527ced06cc9d008c884328fc229250be",
       "rail.connect": "1a2303ede07493acc7caaa7c737f3c52bcc9cf04372be19ed1b0af6b9f2c791e",
       "native.menu.connectOther": "0e0ea2be45f5513df51613752b05281667a38060e4c31140f019f55b75a04872",
-      "native.dialog.connectFailed.detailOther": "ff8f8a2127095646f7470f4c8b26280998e5c8a4bfbeeeb47f724408a70073a8"
+      "native.dialog.connectFailed.detailOther": "ff8f8a2127095646f7470f4c8b26280998e5c8a4bfbeeeb47f724408a70073a8",
+      "connectionDetail.hide": "ac20a57bfde0bbc40bfe70895eb1cfacc944aaff06ca784053623c569b3e1b3d",
+      "connectionDetail.reveal": "36b830bdb447f8c758a9b58f190eed468c4bd53e9c7662ee19bca9c53d3a3e3d",
+      "connectionDetail.copy": "63ba394601c5c4aa8d14e853df3688b28ac97f2f7c6255915c013118b20b6df5"
     },
     "vi": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",

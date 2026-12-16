@@ -1121,6 +1121,7 @@ it("serves the shared Inbox Select module, rendered template and skin stylesheet
   const page = await (await fetch(f.url + "/mobile")).text();
   expect(page).toContain('href="/mobile/inbox-select.css"');
   const assets = [
+    ["catalog-i18n.js", "application/javascript", "export function localizeCodeField"],
     ["inbox-select.js", "application/javascript", 'from "./inbox-select-template.js"'],
     ["inbox-select-template.js", "application/javascript", 'export const selectMarkup'],
     ["inbox-select.css", "text/css", "[data-inbox-select] > svg"],

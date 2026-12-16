@@ -3,6 +3,7 @@ import { personalPicker } from "./mobile-model-picker.js";
 import { installCompany } from "./opc-ui.js";
 import { installDeletion } from "./mobile-account-deletion-ui.js";
 import { installAiRoutines } from "./mobile-ai-routine-ui.js";
+import { localizeCodeField } from "./catalog-i18n.js";
 import { installInboxSelects } from "./inbox-select.js";
 import { installReminders } from "./mobile-reminder-ui.js";
 import { copyText } from "./clipboard-write.js";
@@ -20,6 +21,8 @@ function readCatalog() {
 const catalog = readCatalog();
 const t = key => catalog && Object.hasOwn(catalog.messages, key) ? catalog.messages[key] : undefined;
 if (catalog) {
+  localizeCodeField(el("otp"));
+  localizeCodeField(el("deletionOtp"));
   installInboxSelects(document.querySelectorAll("inbox-select, select"));
   for (const node of document.querySelectorAll("[data-t]")) node.textContent = t(node.dataset.t);
   for (const node of document.querySelectorAll("[data-t-label]")) node.setAttribute("aria-label", t(node.dataset.tLabel));

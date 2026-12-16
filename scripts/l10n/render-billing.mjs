@@ -81,6 +81,8 @@ try {
         }
         const close = root.querySelector(":scope > button[aria-label], [data-dialog-title] button");
         if (close && close.getBoundingClientRect().top < root.getBoundingClientRect().top - 1) failures.push("hidden close button");
+        const koreanForm = root.querySelector('form:is([data-place-add="connect-server"], [data-place-add="own-server"]):lang(ko)');
+        if (koreanForm && getComputedStyle(koreanForm).wordBreak !== "keep-all") failures.push("Korean word wrapping");
         const heading = root.querySelector("#cloud-add-title");
         if (heading && heading.getBoundingClientRect().top < root.getBoundingClientRect().top) failures.push("hidden title");
         const warning = root.querySelector("#cloud-cancel-warning, p[data-autofocus]");

@@ -2024,6 +2024,7 @@ body {
     overflow-wrap: anywhere;
   }
 }
+form:is([data-place-add="connect-server"], [data-place-add="own-server"]):lang(ko),
 [data-cloud-add-dialog]:lang(ko), [data-cloud-cancel-sheet]:lang(ko), [data-settings-dialog]:lang(ko),
 :is([data-cloud-intent], [data-cloud-setup], [data-cloud-welcome], [data-cloud-sign-in], [data-cloud-usage], [data-cloud-usage-card], [role="alertdialog"]):lang(ko) {
   word-break: keep-all;

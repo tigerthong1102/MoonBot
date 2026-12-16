@@ -91,6 +91,7 @@ it("ships complete sign-in, onboarding, permissions, paired-device, Cloud plan, 
     const missing = [...keys, ...aliases].filter(key => !current[key]?.trim());
     expect(missing, row.id).toEqual([]);
     for (const [message, control] of [
+      ["connect.otherComputerDevices", "devicesPage.addFlow.computerShare"],
       ["native.screen.allowMac", "mcp.turnOn"],
       ["cloudAccount.onCloudSignIn", "cloudAccount.signInAgain"],
       ["cloudAccount.storageFailed", "settings.account.signOutShort"],

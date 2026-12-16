@@ -267,3 +267,40 @@ describe("OpenAI completion windows", () => {
     expect(send.mock.calls[2][0]).toBe("https://api.openai.com/v1/responses/resp_1");
   });
 });
+
+it("recovers every outstanding job across restarts even with 50 lost receipts and an intervening settlement", async t => {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "ken-pending-")));
+  const path = join(dir,"journal.sqlite");
+  let db = new DatabaseSync(path);
+  t.onTestFinished(() => { db.close(); rmSync(dir, { recursive: true, force: true }); });
+  let issued = 0, at = now;
+  const provider = {
+    submit: async () => { if (++issued <= 50) throw Error("lost"); return "paid"; },
+    read: async () => ({state:"completed"}),
+  };
+  const run = (options = {}) => batchService(db,{...policy,dailyLimit:100,...options},provider,()=>at);
+  for (let i=0;i<51;i++) await run()("submit_batch",{...request,job:"job-"+i});
+  db.close();
+  db = new DatabaseSync(path);
+  const page = await run()("pending_batches",{});
+  expect(page.jobs[0]).toMatchObject({job:"job-50",state:"pending"});
+  expect(page.nextAfter).toBeTruthy();
+  expect(await run()("check_batch",{job:"job-50"})).toMatchObject({state:"completed"});
+  const all = [...page.jobs];
+  let cursor = page.nextAfter;
+  while (cursor) {
+    const next = await run()("pending_batches",{after:cursor});
+    expect(next.jobs.length).toBeGreaterThan(0);
+    all.push(...next.jobs);
+    expect(all.length).toBeLessThanOrEqual(51);
+    cursor = next.nextAfter;
+  }
+  expect(all.map(row=>row.job)).toEqual(Array.from({length:51},(_,i)=>"job-"+(50-i)));
+  await expect(run({bot:"unrelated"})("pending_batches",{after:page.nextAfter})).rejects.toThrow();
+  await expect(run()("pending_batches",{after:42})).rejects.toThrow();
+  await expect(run()("pending_batches",{skip:1})).rejects.toThrow();
+  at += 29*hour;
+  expect(await run()("check_batch",{job:"job-1"})).toMatchObject({state:"stale"});
+  expect(await run()("submit_batch",{...request,job:"job-1"})).toMatchObject({state:"stale"});
+  expect(issued).toBe(51);
+});

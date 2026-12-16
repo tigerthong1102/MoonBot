@@ -2,10 +2,11 @@
   "modelRequested": "gpt-6.3-astra",
   "reasoningEffort": "high",
   "review": "Independent mobile review of catalog text. Corrections require a subsequent verification pass.",
-  "mobileSource": "0f880b8f114678762a5162649897b487874ffa4f5296a91b27b642a85d29b1fa",
+  "mobileSource": "7437f7d4ae7a66a024d5a8d3b95f5339ceb034ad16785e4afa86a893440a0b58",
   "mobileUnits": 1637,
   "stagedSignInSource": "712537a76efe8bc82e00aff737779072190a0a7cc8dc107c55ea31afe0e31079",
   "mobile": {
+    "en": {"result": "7437f7d4ae7a66a024d5a8d3b95f5339ceb034ad16785e4afa86a893440a0b58", "profile": "d034b9e200036a86d871cddec355dec6c31e75de5c101e16c6e81d6ed6843ddf", "changes": 1},
     "de": {"result": "43fb0f5e8237889beaf96bfe2f185801bc2fc66271d9bd54414ad6bc9f0e8a6f", "profile": "d0286b5fc8d0be4771d75c1f83789af2ad5ae64b3eff23cd4c82d87dea7be226", "changes": 710},
     "es": {"result": "7a812283dd22e27100fc00a61cb4103ca062f43abdc8065924cddfce7738803c", "profile": "42fb60d41ac4f60d99621975f381f4507987f692b304c9700cf9d1b76503b1c5", "changes": 718},
     "fr": {"result": "3c8c0e41bd9d7b94c4f78d90a75fa284d66ca8e42f029cc25b2b8cc6d07c27f1", "profile": "55359d929f6d1b81e6c1dd043ea550c8bddd7d4605900c1cb2fea0b8ed65f1ba", "changes": 730},

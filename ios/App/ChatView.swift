@@ -15,7 +15,7 @@ struct ChatView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
     @State private var draft = ""
-    private struct DraftRequest: Equatable {
+    struct DraftRequest: Equatable {
         let store: LocalChatDrafts?
         let revision: UUID
         let thread: String
@@ -30,6 +30,7 @@ struct ChatView: View {
     @State private var temporaryText = TemporaryChatText()
     @State private var draftRetry = 0
     @State private var verifiedDraft: DraftRequest?
+    @State private var permissionRequest: SendApproval?
     @State private var draftScope: CompanionClient.DraftScope?
     @State private var draftUnavailable = false
     @State private var excludedDraft: String?
@@ -433,6 +434,7 @@ struct ChatView: View {
             if unread { Task { await session.markRead(readChat) } }
         }
         .onChange(of: threadId) { previous, next in
+            permissionRequest = nil
             textImport = nil
             dictation.stop()
             threadDrafts[previous] = ComposerSnapshot(text: draft, scope: draftScope, excluded: excludedDraft, council: council, attachments: attachments, error: attachmentError)
@@ -453,10 +455,12 @@ struct ChatView: View {
             cancelThreadOpen()
         }
         .onChange(of: session.clientRevision) { _, _ in
+            permissionRequest = nil
             textImport = nil
             cancelThreadOpen()
         }
         .onDisappear {
+            permissionRequest = nil
             textImport = nil
             dictation.stop()
             resetFilePreview()
@@ -471,7 +475,7 @@ struct ChatView: View {
         }
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { dictation.stop() }
-            if phase == .background { textImport = nil }
+            if phase == .background { permissionRequest = nil; textImport = nil }
         }
         .onChange(of: showingComputer) { _, shown in
             if shown { dictation.stop() }
@@ -505,6 +509,18 @@ struct ChatView: View {
 
     var body: some View {
         conversation
+        .alert(Text("sharing", tableName: "ProductPrivacy"),
+               isPresented: Binding(get: { permissionRequest != nil }, set: { if !$0 { permissionRequest = nil } }),
+               presenting: permissionRequest) { approval in
+            Button(role: .cancel) { permissionRequest = nil } label: { Text("decline", tableName: "ProductPrivacy") }
+            Button {
+                guard let accepted = SendApproval.take(&permissionRequest, id: approval.id, context: sendContext),
+                      !selectedThreadWasRemoved else { return }
+                submit(accepted.explicitText, commandQuery: accepted.commandQuery, approving: accepted.context.request.revision)
+            } label: { Text("allowAndSend", tableName: "ProductPrivacy") }
+        } message: { _ in
+            Text("disclosure", tableName: "ProductPrivacy")
+        }
         .sheet(isPresented: $showingTasks) {
             if current.supportsTasks {
                 TaskManagerView(chat: current) { selectedThreadId = $0 }
@@ -932,7 +948,34 @@ struct ChatView: View {
         }
     }
 
-    private func submit(_ explicitText: String? = nil, commandQuery: String? = nil) {
+    struct SendApproval {
+        struct Context: Equatable {
+            let request: DraftRequest
+            let scope: CompanionClient.DraftScope?
+            let conversation: String
+            let draft: Data
+            let attachments: [PendingMessageAttachment]
+            let council: RoomCouncilMode
+        }
+
+        let id = UUID()
+        let context: Context
+        let explicitText: String?
+        let commandQuery: String?
+
+        static func take(_ pending: inout Self?, id: UUID, context: Context) -> Self? {
+            guard let current = pending, current.id == id else { return nil }
+            pending = nil
+            return context.request.active && context == current.context ? current : nil
+        }
+    }
+
+    private var sendContext: SendApproval.Context {
+        .init(request: draftRequest, scope: draftScope, conversation: current.conversationID,
+              draft: Data(draft.utf8), attachments: attachments, council: supportsCouncil ? council : .off)
+    }
+
+    private func submit(_ explicitText: String? = nil, commandQuery: String? = nil, approving revision: UUID? = nil) {
         // This also cancels an in-flight permission prompt before it can
         // open the microphone after the message has already been sent.
         dictation.stop()
@@ -955,6 +998,15 @@ struct ChatView: View {
                 draftUnavailable = true
                 return
             }
+        }
+        if let revision {
+            guard revision == request.revision else { return }
+            session.allowAI(true, for: revision)
+            guard session.allowsAI else { return }
+        } else if !session.allowsAI {
+            guard permissionRequest == nil else { return }
+            permissionRequest = SendApproval(context: sendContext, explicitText: explicitText, commandQuery: commandQuery)
+            return
         }
         sendingMessage = true
         attachmentError = nil
@@ -1528,11 +1580,11 @@ struct ChatView: View {
                                 .background(
                                     Circle().fill(canSend ? BubbleColor.mine : Color.secondary.opacity(0.18))
                                 )
+                                .frame(width: 44, height: 44)
+                                .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                         .disabled(!canSend)
-                        .padding(.trailing, 6)
-                        .padding(.bottom, 6)
                         .animation(.easeOut(duration: 0.15), value: canSend)
                         .accessibilityLabel(
                             session.isMobileAccount && current.busy
@@ -1637,7 +1689,7 @@ struct MessageRow: View {
                     selecting = SelectableText(text: visibleText)
                 }
             }
-            if !session.isMobileAccount,
+            if session.allowsAI, !session.isMobileAccount,
                message.role == .user,
                message.kind == .text,
                attachedContent.attachments.isEmpty,
@@ -2439,6 +2491,16 @@ struct CardView: View {
                 if card.isPending {
                     if let request = card.questionRequest {
                         StructuredQuestionCardView(chat: chat, card: card, request: request)
+                    } else if !card.isPermission && !session.allowsAI {
+                        let revision = session.clientRevision
+                        Text("disclosure", tableName: "ProductPrivacy")
+                            .font(.footnote).foregroundStyle(.secondary)
+                        Button {
+                            session.allowAI(true, for: revision)
+                        } label: {
+                            Text("sharing", tableName: "ProductPrivacy")
+                        }
+                        .buttonStyle(.bordered)
                     } else if card.transferSource != nil {
                         TransferOptions(options: card.options, tint: tint) { option in
                             guard !answering else { return }

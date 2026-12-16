@@ -19,6 +19,9 @@ struct PlanTeamView: View {
     @State private var archiveError = false
     @State private var running: PlanTeamReview.Operation?
     @State private var stopRequested = false
+    @State private var confirming = false
+    @State private var automatic = false
+    @Environment(\.scenePhase) private var phase
     @State private var failed = false
     @State private var business = ""
     @State private var custom = ""
@@ -59,7 +62,7 @@ struct PlanTeamView: View {
                     }
                     Text(verbatim: "≤ " + usageAmount(start.limit, locale: locale))
                     if start.adaptive {
-                        Text("Approve each step. Up to seven steps.", tableName: "StartupBotMobile")
+                        Text("business.runGuide")
                             .font(.footnote)
                     } else {
                         Text("Five reviews and a summary. Start each step yourself.", tableName: "StartupBotMobile")
@@ -127,8 +130,26 @@ struct PlanTeamView: View {
                 Button { run(team, .step) } label: { Text("Next step", tableName: "StartupBotMobile") }
                     .disabled(running != nil || failed || (correction?.utf8.count ?? 0) > 600 || !team.canAdvance(using: plan))
                     .accessibilityIdentifier("managed-team-next")
+                if let approval = team.approveRemaining(account: account, using: plan), correction == nil {
+                    Button("business.continueAll") {
+                        confirming = true
+                    }
+                    .disabled(blocked || running != nil || failed)
+                    .accessibilityIdentifier("ken-approve-remaining")
+                    .confirmationDialog("business.continueAll", isPresented: $confirming, titleVisibility: .visible) {
+                        Button("business.continueAll") {
+                            guard running == nil, !blocked, !failed, correction == nil, phase == .active,
+                                  approval.allows(team, account: account, using: plan) else { return }
+                            run(team, .step, approval: approval)
+                        }
+                        Button("Cancel", role: .cancel) {}
+                    } message: {
+                        Text("business.internalOnly") + Text(verbatim: " ≤ " + usageAmount(team.limit - team.cost, locale: locale))
+                    }
+                }
             }
             Button {
+                automatic = false
                 if running == .step { stopRequested = true } else { run(team, .stop) }
             } label: { Text("Stop future steps", tableName: "StartupBotMobile") }
                 .disabled(stopRequested || running == .status || running == .stop)
@@ -137,6 +158,11 @@ struct PlanTeamView: View {
         Button { run(team, .status) } label: { Text("Check status", tableName: "StartupBotMobile") }
             .disabled(running != nil)
             .accessibilityIdentifier("managed-team-status")
+            .onDisappear { automatic = false; confirming = false }
+            .onChange(of: phase) { if phase != .active { automatic = false; confirming = false } }
+            .onChange(of: blocked) { if blocked { automatic = false; confirming = false } }
+            .onChange(of: plan.models) { automatic = false; confirming = false }
+            .onChange(of: plan.active) { if !plan.active { automatic = false; confirming = false } }
         if team.stopped || team.completed || team.uncertain || team.saveProgress {
             Button { review = nil; failed = false; business = ""; custom = ""; amendment = ""; remember = false; saved = nil } label: { Text("Clear review", tableName: "StartupBotMobile") }
                 .disabled(running != nil)
@@ -195,31 +221,47 @@ struct PlanTeamView: View {
         }
     }
 
-    @MainActor private func run(_ team: PlanTeamReview, _ operation: PlanTeamReview.Operation) {
+    @MainActor private func run(_ team: PlanTeamReview, _ operation: PlanTeamReview.Operation,
+                                approval: PlanTeamReview.Approval? = nil) {
         guard running == nil, session.clientRevision == revision, session.connection?.id == connectionID else { return }
         let update = operation == .step && team.canCorrect ? correction : nil
         running = operation
+        automatic = approval != nil
         review = team
         failed = false
         Task { @MainActor in
             var updated = team
-            do {
-                guard session.clientRevision == revision else { return }
-                updated = try await session.mobileAccountRequest(connectionID: connectionID) { client in
-                    try await client.teamReview(team, operation: operation, account: account, plan: plan, correction: update)
+            var current = plan
+            defer { automatic = false; if running == operation { running = nil } }
+            while session.clientRevision == revision && session.connection?.id == connectionID {
+                if let approval {
+                    guard automatic, !stopRequested, UIApplication.shared.applicationState == .active,
+                          approval.allows(updated, account: account, using: current) else { break }
                 }
-            } catch {
-                if operation == .step { updated.markUnconfirmed() }
-                failed = true
+                let job = updated, usage = current
+                do {
+                    updated = try await session.mobileAccountRequest(connectionID: connectionID) { client in
+                        try await client.teamReview(job, operation: operation, account: account, plan: usage, correction: update)
+                    }
+                } catch {
+                    if operation == .step { updated.markUnconfirmed() }
+                    failed = true
+                }
+                guard revision == session.clientRevision, session.connection?.id == connectionID else { return }
+                review = updated
+                if failed { break }
+                if operation == .step { amendment = "" }
+                current = updated.plan
+                latest = current
+                if approval == nil || updated.completed || updated.stopped { break }
+                await Task.yield()
             }
-            guard revision == session.clientRevision, session.connection?.id == connectionID else { return }
-            if !failed && operation == .step { amendment = "" }
-            review = updated
-            if !failed { latest = updated.plan }
-            running = nil
             if stopRequested {
                 stopRequested = false
-                if !updated.stopped && !updated.completed { run(updated, .stop) }
+                if !updated.stopped && !updated.completed {
+                    running = nil
+                    run(updated, .stop)
+                }
             }
         }
     }

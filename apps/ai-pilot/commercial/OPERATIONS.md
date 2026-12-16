@@ -194,7 +194,7 @@ Giữ cấu hình `owners` nếu đã biết ba ID. Trên sổ thử riêng chư
 
 Sau khi người dùng xác minh email, dịch vụ tài khoản tạo ID ở lần đầu. Máy chủ lưu mã băm địa chỉ và ràng buộc lời mời với ID trong cùng giao dịch tạo phiên. Không sử dụng email làm khóa tính phí. Đổi chủ địa chỉ không chuyển giao quyền. Danh sách đã lưu cần trùng khớp khi khởi động lại. Đăng ký không tự cấp gói. Mức chi và trạng thái tạm dừng vẫn áp dụng. Khi cần quay về cấu hình cũ, tạm dừng bán và suy luận, đối chiếu các ID đã gắn trong ai_invitations, giữ nguyên ID có quyền đã cấp rồi kiểm tra trước khi phục vụ lại. Không khôi phục bằng cách xóa bảng.
 
-Chạy `node --test scripts/account-journey.test.mjs` từ thư mục này sau khi cài phụ thuộc workspace. Bài thử chạy Worker, Better Auth và các migration D1 trên máy. Hộp thư tạm chỉ tồn tại trong bộ nhớ. Không gửi email ra ngoài, không gọi dịch vụ thu tiền hoặc AI thật.
+Chạy `node --test scripts/account-journey.test.mjs` từ thư mục này sau khi cài phụ thuộc workspace. Bài thử chạy cả luồng đăng nhập cũ và dịch vụ tài khoản riêng với Better Auth, mật khẩu và các migration D1 trên máy. Với từng gói Plus, Super và Ultra, trình duyệt thử duyệt hai phiên ứng dụng riêng. Bài thử kiểm tra mã giá và số lượng của đơn, cùng kỳ thanh toán, lịch sử trò chuyện tiếp nối, hạn mức sau mỗi lượt và đăng xuất từng phiên. Hộp thư tạm chỉ tồn tại trong bộ nhớ. Không gửi email ra ngoài, không gọi dịch vụ thu tiền hoặc AI thật.
 
 ## Thử nhóm song song trên máy đủ tài nguyên
 

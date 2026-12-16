@@ -48,9 +48,13 @@ export function fixture(plan = plans[0], environment = "sandbox") {
     },
   };
   const sub = { id: id("sub"), customer_id: id("ctm"), status: "active", updated_at: new Date().toISOString() };
+  const checkouts = [];
   const api = async (path, body) => {
     if (path === "/customers") return { id: id("ctm"), email: body.email };
-    if (path === "/transactions") t.custom_data = body.custom_data;
+    if (path === "/transactions") {
+      checkouts.push(structuredClone(body));
+      t.custom_data = body.custom_data;
+    }
     if (path.startsWith("/transactions")) return t;
     if (path.startsWith("/adjustments/")) return t.adjustments?.find((a) => path === "/adjustments/" + a.id);
     if (path.startsWith("/prices/")) return price;
@@ -82,6 +86,7 @@ export function fixture(plan = plans[0], environment = "sandbox") {
     t,
     sub,
     event,
+    checkouts,
     checkout: () => b.checkout("buyer", "buyer@example.org", plan.id, async () => {}),
   };
 }

@@ -5,6 +5,46 @@ import CompanionCore
 
 final class LocalChatDraftTests: XCTestCase {
     @MainActor
+    func testPermissionContinuesOnlyTheOriginalSendOnce() throws {
+        typealias Approval = ChatView.SendApproval
+        let revision = UUID()
+        let request = ChatView.DraftRequest(store: nil, revision: revision, thread: "thread", active: true, retry: 0)
+        let context = Approval.Context(request: request, scope: nil, conversation: "bot:one:thread",
+                                       draft: Data("/s".utf8), attachments: [], council: .off)
+        let original = Approval(context: context, explicitText: "/summary", commandQuery: "/s")
+        var pending: Approval? = original
+        XCTAssertNil(Approval.take(&pending, id: UUID(), context: context))
+        let accepted = try XCTUnwrap(Approval.take(&pending, id: original.id, context: context))
+        XCTAssertEqual(accepted.explicitText, "/summary")
+        XCTAssertEqual(accepted.commandQuery, "/s")
+        XCTAssertNil(Approval.take(&pending, id: original.id, context: context))
+        XCTAssertNil(pending)
+    }
+
+    @MainActor
+    func testPermissionCannotSendAfterDraftAccountOrDestinationChanges() throws {
+        typealias Approval = ChatView.SendApproval
+        let revision = UUID()
+        let file = PendingMessageAttachment(data: Data([1]), name: "one.txt", mime: "text/plain", kind: .file)
+        func context(client: UUID? = nil, active: Bool = true, target: String = "bot:one:thread",
+                     text: String = "\u{00e9}", attached: Bool = true, mode: RoomCouncilMode = .off,
+                     scope: CompanionClient.DraftScope? = nil) -> Approval.Context {
+            let request = ChatView.DraftRequest(store: nil, revision: client ?? revision, thread: "thread", active: active, retry: 0)
+            return .init(request: request, scope: scope, conversation: target, draft: Data(text.utf8),
+                         attachments: attached ? [file] : [], council: mode)
+        }
+        let scope = try JSONDecoder().decode(CompanionClient.DraftScope.self, from: JSONSerialization.data(
+            withJSONObject: ["account": "alice", "historyGeneration": 0, "threadInstance": UUID().uuidString]))
+        for changed in [context(client: UUID()), context(active: false), context(target: "room:one:thread"),
+                        context(text: "e\u{0301}"), context(attached: false), context(mode: .critique), context(scope: scope)] {
+            let original = Approval(context: context(), explicitText: nil, commandQuery: nil)
+            var pending: Approval? = original
+            XCTAssertNil(Approval.take(&pending, id: original.id, context: changed))
+            XCTAssertNil(Approval.take(&pending, id: original.id, context: context()))
+        }
+    }
+
+    @MainActor
     func testComposerPersistsEachVerifiedEditBeforeReturning() throws {
         let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         let id = UUID().uuidString

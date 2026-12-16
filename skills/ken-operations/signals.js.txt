@@ -1,0 +1,43 @@
+const a = args;
+if (!a || typeof a.watch !== "string" || !/^[A-Za-z0-9_-]{1,40}$/.test(a.watch) || !Number.isSafeInteger(a.endsAt)) throw Error("Invalid watch");
+if (now >= a.endsAt) return { done: true, state: null };
+if (!a.mailAccount?.trim() || !a.calendarAccount?.trim() || !a.calendar?.trim() || typeof a.label !== "string" ||
+    !/^[A-Za-z][A-Za-z0-9_-]{0,59}$/.test(a.label)) throw Error("Missing account or invalid label");
+const scope = JSON.stringify([a.watch, a.mailAccount, a.label, a.calendarAccount, a.calendar]);
+if (state && state.scope !== scope) throw Error("Create a new watch for a changed scope");
+const mail = await tools.app("gmail", "GMAIL_FETCH_EMAILS", {
+  user_id: "me", query: "label:" + a.label + " newer_than:7d", max_results: 50,
+  include_payload: false, verbose: false
+}, a.mailAccount);
+const events = await tools.app("googlecalendar", "GOOGLECALENDAR_EVENTS_LIST", {
+  calendarId: a.calendar, timeMin: new Date(now).toISOString(), timeMax: new Date(now + 604800000).toISOString(),
+  singleEvents: true, orderBy: "startTime", maxResults: 50
+}, a.calendarAccount);
+function ids(response, field, key) {
+  if (!Array.isArray(response?.[field]) || response.nextPageToken || response.next_page_token ||
+      response[field].length > 50) throw Error("Incomplete source. Narrow the scope");
+  const result = [];
+  for (const item of response[field]) {
+    const id = item?.[key];
+    if (typeof id !== "string" || !/^[a-zA-Z0-9_-]{1,180}$/.test(id)) throw Error("Invalid item");
+    const change = field === "items" ? JSON.stringify([item.status, item.start?.dateTime,
+      item.start?.date, item.end?.dateTime, item.end?.date]) : "";
+    if (change.length > 180) throw Error("Unsupported event");
+    const stamp = id + change;
+    if (!result.includes(stamp)) result.push(stamp);
+  }
+  return result;
+}
+const messages = ids(mail, "messages", "messageId");
+const slots = ids(events, "items", "id");
+const next = { state: { scope, messages, slots } };
+if (!state) return next;
+const arrived = messages.filter(id => !state.messages.includes(id)).length;
+const changed = slots.filter(id => !state.slots.includes(id)).length;
+const left = state.slots.filter(id => !slots.includes(id)).length;
+if (arrived + changed + left) next.send = {
+  prompt: "Internal review only. New matching messages " + arrived +
+    ". New or changed calendar entries " + changed + ". Prior entries outside the current view " + left +
+    ". Verify before acting. A disappearance need not be a cancellation."
+};
+return next;

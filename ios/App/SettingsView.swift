@@ -21,6 +21,15 @@ struct SettingsView: View {
 
     var body: some View {
         Form {
+            if session.connection != nil {
+                Section {
+                    Toggle(isOn: Binding(get: { session.allowsAI }, set: { session.allowAI($0, for: session.clientRevision) })) {
+                        Text("sharing", tableName: "ProductPrivacy")
+                    }
+                } footer: {
+                    Text("disclosure", tableName: "ProductPrivacy")
+                }
+            }
             if let origin = PersonalInboxView.origin {
                 NavigationLink {
                     PersonalInboxView(origin: origin).navigationTitle("Messages").navigationBarTitleDisplayMode(.inline)

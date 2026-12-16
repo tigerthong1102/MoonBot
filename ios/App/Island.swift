@@ -93,7 +93,7 @@ struct NeedsYouIsland: View {
 
                         if let card = shown.card, card.isPending {
                             Group {
-                                if card.transferSource != nil || card.skillRequest != nil || card.questionRequest != nil {
+                                if card.transferSource != nil || card.skillRequest != nil || card.questionRequest != nil || (!card.isPermission && !session.allowsAI) {
                                     Button {
                                         open(shown.chat)
                                         dismiss()

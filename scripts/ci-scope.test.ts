@@ -210,6 +210,14 @@ describe("CI path scope", () => {
     expect(selectCiScope(["announcements/announcements.json", "docs/announcements.md"])).toEqual({ areas: ["announcements", "docs"], checks: ["docs-tests"] });
   });
 
+  it("checks the shared account client against the Workers as well as desktop", () => {
+    const scope = selectCiScope(["electron/control-plane-client.mjs"]);
+    expect(scope.checks).toEqual([...checks("desktop"), "control-plane"].sort());
+    for (const path of ["apps/ai-pilot/commercial/scripts/account-journey.test.mjs", "cloudflare/startupbot-accounts/index.ts"]) {
+      expect(selectCiScope([path]).checks).toContain("control-plane");
+    }
+  });
+
   it("runs only the control-plane job for the control plane", () => {
     expect(selectCiScope(["cloudflare/control-plane/src/index.ts"])).toEqual({ areas: ["control-plane"], checks: ["control-plane"] });
   });

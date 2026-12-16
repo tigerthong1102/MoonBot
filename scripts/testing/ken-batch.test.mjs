@@ -184,16 +184,34 @@ describe("provider policies and delayed delivery", () => {
     expect(await client({provider:"grok",model})("assess_batch",{...task,model})).toMatchObject({standardTokenDiscountPercent:20});
     const page = (id,token) => Response.json({pagination_token:token,results:[{batch_request_id:id,batch_result:{
       response:{chat_get_completion:{model,choices:[{message:{content:id},finish_reason:"stop"}]}}}}]});
-    const send = vi.fn().mockResolvedValueOnce(Response.json({batch_id:"job"})).mockResolvedValueOnce(new Response(""))
+    const send = vi.fn().mockResolvedValueOnce(Response.json({batch_id:"job"}))
+      .mockImplementationOnce(async (url,options) => {
+        expect(url).toBe("https://api.x.ai/v1/batches/job/requests");
+        expect(options.method).toBe("POST");
+        expect(JSON.parse(options.body)).toEqual({ batch_requests: ["a","b"].map((id,index)=>({
+          batch_request_id:id, batch_request:{chat_get_completion:{
+            model, messages:[{role:"user",content:request.inputs[index]}], max_completion_tokens:4096,
+          }},
+        })) });
+        return new Response(null, {status:200});
+      })
       .mockResolvedValueOnce(Response.json({batch_id:"job",state:{num_requests:0,num_pending:0}}))
       .mockResolvedValueOnce(Response.json({batch_id:"job",state:{num_requests:2,num_pending:0}}))
       .mockResolvedValueOnce(page("b","next")).mockResolvedValueOnce(page("a"));
     const batch = batchProvider({...policy,provider:"grok",model}, send);
     const id = await batch.submit([{id:"a",text:"one"},{id:"b",text:"two"}]);
-    expect(JSON.parse(send.mock.calls[1][1].body).batch_requests[1].batch_request.responses.model).toBe(model);
     expect(await batch.read(id,["a","b"])).toEqual({state:"pending"});
     expect(await batch.read(id,["a","b"])).toMatchObject({state:"completed",results:[{text:"a"},{text:"b"}]});
     expect(send.mock.calls.at(-1)[0]).toContain("pagination_token=next");
+  });
+
+  it("reports a cancelled Grok job without reading results or adding more work", async () => {
+    const send = vi.fn().mockResolvedValueOnce(Response.json({
+      batch_id:"job", cancel_time:"2026-01-01T02:00:00Z", state:{num_requests:1,num_pending:0},
+    }));
+    expect(await batchProvider({...policy,provider:"grok",model:"grok-4.7"},send).read("job",["a"]))
+      .toEqual({state:"cancelled"});
+    expect(send).toHaveBeenCalledTimes(1);
   });
 
   it("uses only Qwen's configured region and its own chat endpoint",async t => {

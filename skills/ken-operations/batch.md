@@ -30,7 +30,7 @@ Use only a locally protected server environment for KEN_BATCH_API_KEY. The DeepS
 | anthropic | [Claude Message Batches](https://platform.claude.com/docs/en/build-with-claude/batch-processing) | 50% below standard |
 | gemini | [Gemini Batch](https://ai.google.dev/gemini-api/docs/batch-api) with inline text | 50% below standard |
 | qwen-sg or qwen-cn | [Model Studio](https://www.alibabacloud.com/help/en/model-studio/batch-inference) in Singapore or Beijing respectively | 50% below standard on listed models in that region |
-| grok | [xAI Batch](https://docs.grok.com/developers/pricing) | 20% below standard on listed models only |
+| grok | [xAI Chat Completions](https://docs.grok.com/developers/rest-api-reference/inference/batches) | 20% below standard on [listed models](https://docs.grok.com/developers/pricing) only |
 | deepseek | [Direct off-peak window](https://api-docs.deepseek.com/quick_start/pricing) | Half peak rates on qualifying models during off-peak hours |
 
 Check current rates, model availability, restrictions and account pricing before enabling. Discounts apply to the eligible part of the model request. Cache, tools, scheduling turns, retries and human review can change net savings. Treat 24 hours as a planning window. Completion can be late. Do not use this for hard deadlines. With DeepSeek verify the weekday and Chinese holiday calendar. The tool only advises on timing. For schedule_off_peak offer one approved trigger on the existing bot at the indicated time, then reassess. For off_peak_now use the existing approved direct connection if suitable. No batch or reservation was created.

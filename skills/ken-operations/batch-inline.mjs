@@ -43,7 +43,9 @@ export function grokBatch(model, maxOutput, request, validId, check) {
       check(validId(batch_id));
       const batch_requests = items.map(({ id, text }) => ({
         batch_request_id: id,
-        batch_request: { responses: { model, input: [{ role: "user", content: text }], max_output_tokens: maxOutput } },
+        batch_request: { chat_get_completion: {
+          model, messages: [{ role: "user", content: text }], max_completion_tokens: maxOutput,
+        } },
       }));
       await request(xai + "/" + batch_id + "/requests", { batch_requests }, "empty");
       return batch_id;
@@ -51,6 +53,7 @@ export function grokBatch(model, maxOutput, request, validId, check) {
     async read(id) {
       const info = await request(xai + "/" + id);
       check(info.batch_id === id && Number.isSafeInteger(info.state?.num_pending));
+      if (info.cancel_time || info.cancel_by_xai_message) return { state: "cancelled" };
       if (info.state.num_pending || info.state.num_requests === 0) return pending;
       const rows = [];
       let token;

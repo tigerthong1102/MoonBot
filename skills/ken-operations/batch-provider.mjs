@@ -57,10 +57,12 @@ export function batchProvider(config, send = fetch) {
       : provider === "gemini" ? { "x-goog-api-key": key } : { Authorization: "Bearer " + key };
     const form = body instanceof FormData;
     if (body && !form) headers["content-type"] = "application/json";
-    const result = await bounded(await send(url, {
+    const response = await send(url, {
       headers, method: body ? "POST" : "GET", body: form ? body : JSON.stringify(body),
       signal: AbortSignal.timeout(12000), redirect: "error",
-    }));
+    });
+    if (lines === "empty" && response.ok && !response.body) return;
+    const result = await bounded(response);
     if (lines === "empty" && !result.trim()) return;
     if (lines === "empty") { requireValue(!JSON.parse(result).error); return; }
     return lines ? result.trim().split(/\r?\n/).map(line => JSON.parse(line)) : JSON.parse(result);

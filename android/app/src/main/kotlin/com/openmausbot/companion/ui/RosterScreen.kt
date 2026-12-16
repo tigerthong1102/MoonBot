@@ -203,7 +203,6 @@ fun RosterScreen(navigator: CompanionNavigator) {
                 onSettings = { navigator.push(Destination.Settings) },
             )
             StatusBanner()
-            PersonalInboxButton(Modifier.fillMaxWidth())
 
             PullToRefreshBox(
                 isRefreshing = refreshing,
@@ -503,6 +502,7 @@ private fun RosterHeader(name: String?, status: Session.Status, onSettings: () -
             )
         }
 
+        PersonalInboxButton(compact = true)
         ChromeButton(
             icon = Icons.Filled.Settings,
             contentDescription = stringResource(R.string.ui_settings),

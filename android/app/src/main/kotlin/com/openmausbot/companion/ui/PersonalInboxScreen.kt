@@ -21,6 +21,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Email
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -110,11 +112,16 @@ private fun saveInboxDownload(context: Context, origin: Uri, download: InboxDown
 }
 
 @Composable
-internal fun PersonalInboxButton(modifier: Modifier = Modifier) {
+internal fun PersonalInboxButton(modifier: Modifier = Modifier, compact: Boolean = false) {
     val origin = personalInboxOrigin(stringResource(R.string.startupbot_inbox_origin)) ?: return
     var open by rememberSaveable { mutableStateOf(false) }
-    TextButton(onClick = { open = true }, modifier = modifier.heightIn(min = 48.dp)) {
-        Text(stringResource(R.string.ui_messages), textAlign = TextAlign.Center)
+    val label = stringResource(R.string.ui_messages)
+    if (compact) {
+        ChromeButton(Icons.Filled.Email, label, { open = true }, modifier, size = 48.dp)
+    } else {
+        TextButton(onClick = { open = true }, modifier = modifier.heightIn(min = 48.dp)) {
+            Text(label, textAlign = TextAlign.Center)
+        }
     }
     if (open) {
         Dialog(onDismissRequest = { open = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {

@@ -86,6 +86,8 @@ final class LocalizationLayoutTests: XCTestCase {
             email.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: -5)).tap()
             let address = "layout@example.invalid"
             email.typeText(address)
+            let typed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", address), object: email)
+            XCTAssertEqual(XCTWaiter.wait(for: [typed], timeout: 15), .completed, tag)
             let cancel = app.buttons["mobile-login-cancel"]
             XCTAssertEqual(email.value as? String, address, tag)
             XCTAssertTrue(send.isEnabled, tag)

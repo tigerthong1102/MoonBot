@@ -1,5 +1,5 @@
 {
-  "source": "03bde0c6a7814b454556b7a7c4cc4aee0db7a095aaefa41b8fd86744016a78c6",
+  "source": "d497c773d72d50376a5449784a2f89ad832a5c364b7cec58f7424286046d9dee",
   "desktop": {
     "brand.slogan": "Bou jou KI-span",
     "native.accountChat.deviceLogin": "Registreer of meld aan",
@@ -52,7 +52,15 @@
     "native.accountChat.confirm": "Wil jy op hierdie rekenaar afmeld? Dit kan geskeduleerde KI-take in jou gebruikersrekening tydelik onderbreek. Maak eerder die venster toe om net hierdie plaaslike sessie te beëindig.",
     "native.accountChat.opening": "Maak hierdie aksie op jou foon oop.",
     "native.accountChat.empty": "Begin ’n gesprek hier of op jou foon.",
-    "native.menu.accountChat": "Mobiele gebruikersrekening"
+    "native.menu.accountChat": "Mobiele gebruikersrekening",
+    "common.cancel": "Kanselleer",
+    "rail.makeHome": "Stel {name} as my hoofbediener in",
+    "rail.makeHomeSub": "Al die botte op hierdie rekenaar sal saam met hul gesprekke, geheue en roetines na {name} skuif. Hulle sal ophou om hier te loop.",
+    "rail.makeHomeDataStays": "Die tabelle wat jou botte in die afdeling “Data” gelaai het, bly op hierdie rekenaar. Botte op {name} sal dié tabelle nie kan oopmaak nie.",
+    "rail.makeHomeFailed": "Jou botte het nie begin skuif nie. Probeer oor ’n oomblik weer.",
+    "servers.makeHomeSharing": "Ná verifikasie begin hierdie rekenaar outomaties sy hulpbronne deel, tensy deling onderbreek is. Terwyl dié toepassing gekoppel is, kan die botte daar Chrome en hierdie rekenaar se internetverbinding gebruik. Hulle kan lêers in jou tuisgids en hul projekgidse lees en wysig. Met die stelsel se toestemming kan hulle jou skerm sien en toepassings beheer.",
+    "servers.makeHomeAfter": "Hierdie rekenaar sal uit die sybalk verdwyn. Verwyder die gestoorde verbinding met {name} uit die sybalk om die plaaslike kopie weer oop te maak soos dit voor die skuif was. Latere veranderinge sal nie na dié kopie teruggesinkroniseer word nie.",
+    "servers.makeHomeConfirm": "Skuif my botte"
   },
   "mobile": {
     "mobile_email": "E-pos",

@@ -1,5 +1,5 @@
 {
-  "source": "03bde0c6a7814b454556b7a7c4cc4aee0db7a095aaefa41b8fd86744016a78c6",
+  "source": "d497c773d72d50376a5449784a2f89ad832a5c364b7cec58f7424286046d9dee",
   "desktop": {
     "brand.slogan": "Kokoa oma tekoälytiimisi",
     "native.accountChat.deviceLogin": "Luo tili tai kirjaudu sisään",
@@ -52,7 +52,15 @@
     "native.accountChat.confirm": "Kirjaudutaanko ulos tällä tietokoneella? Tilisi ajastetut tekoälytehtävät saattavat keskeytyä tilapäisesti. Jos haluat päättää vain tämän paikallisen istunnon, sulje ikkuna kirjautumatta ulos.",
     "native.accountChat.opening": "Avaa tämä toiminto puhelimellasi.",
     "native.accountChat.empty": "Aloita keskustelu tässä tai puhelimellasi.",
-    "native.menu.accountChat": "Mobiilitili"
+    "native.menu.accountChat": "Mobiilitili",
+    "common.cancel": "Peruuta",
+    "rail.makeHome": "Aseta {name} ensisijaiseksi palvelimeksi",
+    "rail.makeHomeSub": "Kaikki tämän tietokoneen botit siirtyvät kohteeseen {name}. Myös niiden keskustelut, tallennetut tiedot ja rutiinit siirtyvät. Botit eivät enää toimi tällä tietokoneella.",
+    "rail.makeHomeDataStays": "Bottiesi Tiedot-osiossa lataamat taulukot jäävät tälle tietokoneelle. Kohteessa {name} toimivat botit eivät voi avata niitä.",
+    "rail.makeHomeFailed": "Bottiesi siirto ei käynnistynyt. Yritä hetken kuluttua uudelleen.",
+    "servers.makeHomeSharing": "Jakaminen käynnistyy automaattisesti vahvistuksen jälkeen, ellei sitä ole keskeytetty. Niin kauan kuin tämä sovellus on yhteydessä palvelimeen, siellä toimivat botit voivat käyttää Chrome-selainta ja tämän tietokoneen internetyhteyttä. Ne voivat lukea ja muokata tiedostoja kotikansiossasi ja omissa projektikansioissaan. Järjestelmän luvalla ne voivat nähdä näyttösi ja ohjata sovelluksia.",
+    "servers.makeHomeAfter": "Tämä tietokone poistuu sivupalkista. Jos haluat avata paikallisen kopion uudelleen sellaisena kuin se oli ennen siirtoa, poista sivupalkista tallennettu yhteys kohteeseen {name}. Myöhemmät muutokset eivät synkronoidu tähän kopioon.",
+    "servers.makeHomeConfirm": "Siirrä bottini"
   },
   "mobile": {
     "mobile_legacy_code": "Voit käyttää sähköpostitse saatua koodia vain, jos tililläsi ei ole salasanaa.",

@@ -19,6 +19,12 @@ export function useHomeOffers(): readonly string[] {
   return offers;
 }
 
+/** Keep the destination readable as a unit, including inside right-to-left warnings. */
+function withDestination(message: string, name: string) {
+  const [before, open, close, after] = message.split(/(\p{Quotation_Mark}?)\{name\}(\p{Quotation_Mark}?)/u);
+  return <>{before}<span className="inline-block max-w-full">{open}<bdi>{name}</bdi>{close}</span>{after}</>;
+}
+
 /** Make … my home, asked once more with what it does and how to go back, since this computer stops running bots of its
  * own. Every button that starts the move opens this one. `onStarted`: main started it. Main's own words stay in the
  * dialog when it can't start. */
@@ -34,12 +40,12 @@ export function MakeHomeConfirm({ id, name, open, onCancel, onStarted }: { id: s
     });
   };
   return <ConfirmDialog open={open} tone="neutral" icon={moving ? <Loader2 size={18} className="animate-spin motion-reduce:animate-none" /> : <House size={18} />}
-    title={t("rail.makeHome", { name })} confirmLabel={t("servers.makeHomeConfirm")} pending={moving}
+    title={withDestination(t("rail.makeHome"), name)} confirmLabel={t("servers.makeHomeConfirm")} pending={moving}
     body={<>
-      {t("rail.makeHomeSub", { name })}
+      {withDestination(t("rail.makeHomeSub"), name)}
       <p className="mt-2">{t("servers.makeHomeSharing")}</p>
-      <p className="mt-2">{t("rail.makeHomeDataStays", { name })}</p>
-      <p className="mt-2">{t("servers.makeHomeAfter", { name })}</p>
+      <p className="mt-2">{withDestination(t("rail.makeHomeDataStays"), name)}</p>
+      <p className="mt-2">{withDestination(t("servers.makeHomeAfter"), name)}</p>
       {said && <span role="alert" data-make-home-problem="" className="mt-2 block text-danger">{said}</span>}
     </>}
     onCancel={() => { if (moving) return; setSaid(null); onCancel(); }} onConfirm={move} />;

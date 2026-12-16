@@ -1,5 +1,5 @@
 {
-  "source": "03bde0c6a7814b454556b7a7c4cc4aee0db7a095aaefa41b8fd86744016a78c6",
+  "source": "d497c773d72d50376a5449784a2f89ad832a5c364b7cec58f7424286046d9dee",
   "desktop": {
     "brand.slogan": "Bygg ditt eget AI-team",
     "native.accountChat.deviceLogin": "Skapa konto eller logga in",
@@ -52,7 +52,15 @@
     "native.accountChat.confirm": "Vill du logga ut på den här datorn? Då kan schemalagda AI-uppgifter på ditt konto pausas. Om du bara vill avsluta den här lokala sessionen stänger du fönstret utan att logga ut.",
     "native.accountChat.opening": "Öppna den här åtgärden på mobilen.",
     "native.accountChat.empty": "Starta en chatt här eller på mobilen.",
-    "native.menu.accountChat": "Mobilkonto"
+    "native.menu.accountChat": "Mobilkonto",
+    "common.cancel": "Avbryt",
+    "rail.makeHome": "Välj {name} som min huvudserver",
+    "rail.makeHomeSub": "Alla botar på den här datorn flyttas till {name} med sina chattar, sitt minne och sina rutiner. De körs inte längre här.",
+    "rail.makeHomeDataStays": "Tabeller som dina botar har läst in under ”Data” finns kvar på den här datorn. Botarna på {name} kan inte öppna dem.",
+    "rail.makeHomeFailed": "Flytten av dina botar startade inte. Försök igen om en stund.",
+    "servers.makeHomeSharing": "Om delning inte är pausad aktiveras den automatiskt efter verifieringen. Så länge den här appen är ansluten kan botarna där använda Chrome och den här datorns internetanslutning. De kan läsa och redigera filer i din hemmapp och i sina projektmappar. Med behörighet från systemet kan de se din skärm och styra appar.",
+    "servers.makeHomeAfter": "Den här datorn försvinner från sidofältet. Om du vill öppna den lokala kopian igen som den var före flytten tar du bort den sparade anslutningen till {name} från sidofältet. Senare ändringar synkroniseras inte till den kopian.",
+    "servers.makeHomeConfirm": "Flytta mina botar"
   },
   "mobile": {
     "mobile_legacy_code": "En kod som skickas via e-post kan bara användas för konton utan lösenord.",

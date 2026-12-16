@@ -1,5 +1,5 @@
 {
-  "source": "03bde0c6a7814b454556b7a7c4cc4aee0db7a095aaefa41b8fd86744016a78c6",
+  "source": "d497c773d72d50376a5449784a2f89ad832a5c364b7cec58f7424286046d9dee",
   "desktop": {
     "brand.slogan": "Öz AI komandanızı yaradın",
     "native.accountChat.deviceLogin": "Qeydiyyatdan keç və ya daxil ol",
@@ -52,7 +52,15 @@
     "native.accountChat.confirm": "Bu kompüterdə hesabınızdan çıxmaq istəyirsiniz? Bu, hesabınızda planlaşdırılmış AI tapşırıqlarını müvəqqəti dayandıra bilər. Yalnız bu kompüterdəki cari sessiyanı bitirmək üçün pəncərəni bağlayın.",
     "native.accountChat.opening": "Bu əməliyyatı telefonunuzda açın.",
     "native.accountChat.empty": "Burada və ya telefonunuzda söhbət başladın.",
-    "native.menu.accountChat": "Mobil hesab"
+    "native.menu.accountChat": "Mobil hesab",
+    "common.cancel": "Ləğv et",
+    "rail.makeHome": "«{name}» serverini əsas server et",
+    "rail.makeHomeSub": "Bu kompüterdəki bütün botlar söhbətləri, yaddaşlarındakı məlumatlar və müntəzəm tapşırıqları ilə birlikdə «{name}» serverinə köçəcək. Onlar burada işləməyi dayandıracaq.",
+    "rail.makeHomeDataStays": "Botlarınızın «Məlumatlar» bölməsinə yüklədiyi cədvəllər bu kompüterdə qalacaq. «{name}» serverindəki botlar onları aça bilməyəcək.",
+    "rail.makeHomeFailed": "Botlarınızın köçürülməsinə başlanmadı. Bir az sonra yenidən cəhd edin.",
+    "servers.makeHomeSharing": "Paylaşım müvəqqəti dayandırılmayıbsa, təsdiqdən sonra bu kompüter avtomatik olaraq resurslarını paylaşmağa başlayacaq. Bu tətbiq qoşulu olduğu müddətdə həmin serverdəki botlar Chrome brauzerindən və bu kompüterin internet bağlantısından istifadə edə bilər. Onlar şəxsi qovluğunuzdakı və öz layihə qovluqlarındakı faylları oxuya və redaktə edə bilər. Sistem icazə verərsə, onlar ekranınızı görə və tətbiqləri idarə edə bilər.",
+    "servers.makeHomeAfter": "Bu kompüter yan paneldən yox olacaq. Bu kompüterdəki nüsxəni köçürmədən əvvəlki vəziyyətində yenidən açmaq üçün «{name}» serveri ilə saxlanmış bağlantını yan paneldən silin. Sonrakı dəyişikliklər həmin nüsxəyə ötürülməyəcək.",
+    "servers.makeHomeConfirm": "Botlarımı köçür"
   },
   "mobile": {
     "mobile_email": "E-poçt",

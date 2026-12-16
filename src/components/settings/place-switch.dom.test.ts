@@ -55,6 +55,7 @@ it("asks before Make … my home, saying what it does and how to go back, and st
   host.querySelector<HTMLButtonElement>("[data-make-home-start]")!.click();
   await vi.waitFor(() => expect(document.body.textContent).toContain("Remove the saved connection to croissant.home.arpa from the sidebar to reopen the local copy as it was before the move"));
   const warning = document.querySelector("[role=alertdialog] #confirm-dialog-body");
+  expect([...document.querySelectorAll("[role=alertdialog] bdi")].map(node => node.textContent)).toEqual(Array(4).fill("croissant.home.arpa"));
   expect(warning?.textContent).toContain("Sharing turns on automatically after verification unless paused.");
   expect(warning?.textContent).toContain("read and edit files in your home folder and their project folders");
   expect(warning?.textContent).toContain("With system permission, they can see your screen and control apps.");

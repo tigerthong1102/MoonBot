@@ -1,5 +1,5 @@
 {
-  "source": "03bde0c6a7814b454556b7a7c4cc4aee0db7a095aaefa41b8fd86744016a78c6",
+  "source": "d497c773d72d50376a5449784a2f89ad832a5c364b7cec58f7424286046d9dee",
   "desktop": {
     "brand.slogan": "Sestavte si vlastní tým agentů AI",
     "native.accountChat.deviceLogin": "Vytvořit účet nebo se přihlásit",
@@ -52,7 +52,15 @@
     "native.accountChat.confirm": "Odhlásit se na tomto počítači? Tím se můžou pozastavit naplánované úlohy AI na vašem účtu. Pokud chcete ukončit jen tuto místní relaci, zavřete okno bez odhlášení.",
     "native.accountChat.opening": "Otevřete tuto akci v telefonu.",
     "native.accountChat.empty": "Začněte chat tady nebo v telefonu.",
-    "native.menu.accountChat": "Mobilní účet"
+    "native.menu.accountChat": "Mobilní účet",
+    "common.cancel": "Zrušit",
+    "rail.makeHome": "Nastavit {name} jako hlavní server",
+    "rail.makeHomeSub": "Všichni boti z tohoto počítače se přesunou na zařízení {name} i se svými konverzacemi, pamětí a rutinami. Tady už nepoběží.",
+    "rail.makeHomeDataStays": "Tabulky, které vaši boti načetli v části „Data“, zůstanou na tomto počítači. Boti na zařízení {name} je nebudou moct otevřít.",
+    "rail.makeHomeFailed": "Přesun vašich botů se nespustil. Zkuste to za chvíli znovu.",
+    "servers.makeHomeSharing": "Po ověření se sdílení automaticky zapne, pokud není pozastavené. Dokud je tato aplikace připojená, mohou tamní boti používat prohlížeč Chrome a internetové připojení tohoto počítače. Mohou číst a upravovat soubory ve vaší domovské složce a ve složkách svých projektů. S oprávněním od systému mohou vidět vaši obrazovku a ovládat aplikace.",
+    "servers.makeHomeAfter": "Tento počítač zmizí z postranního panelu. Chcete-li znovu otevřít místní kopii ve stavu před přesunem, odeberte z postranního panelu uložené připojení k zařízení {name}. Pozdější změny se do této kopie nebudou synchronizovat.",
+    "servers.makeHomeConfirm": "Přesunout mé boty"
   },
   "mobile": {
     "mobile_legacy_code": "Kód zaslaný e-mailem lze použít jen u účtů bez hesla.",

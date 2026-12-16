@@ -7,12 +7,17 @@ import registry from "../../shared/localization/registry.json" with { type: "jso
 const [executable, dist, output] = process.argv.slice(2);
 if (!executable || !dist) throw Error("Pass Chrome, the Vite output directory and an optional screenshot directory");
 if (output) mkdirSync(output, { recursive: true });
-const rows = registry.filter(row => row.shipping);
+const moves = process.env.MOVE_SCENES === "1";
+const rows = registry.filter(row => row.shipping || moves);
+const drafts = new Map(rows.filter(row => !row.shipping).map(({ id }) => {
+  const data = JSON.parse(readFileSync(join("localization/staging", id + ".json"), "utf8"));
+  return [id, data.desktop];
+}));
 const entry = readFileSync(join(dist, "index.html"), "utf8");
 const cssPath = entry.match(/<link rel="stylesheet"[^>]*href="\/([^"]+)"/)[1];
 const css = readFileSync(join(dist, cssPath), "utf8").replace(/url\(\/?assets\/([\w.-]+\.woff2)\)/g,
   (_, font) => "url(data:font/woff2;base64," + readFileSync(join(dist, "assets", font)).toString("base64") + ")");
-const mode = process.env.SERVER_SCENES ? "server" : process.env.CONNECTION_SCENES ? "connection" : process.env.LANGUAGE_SCENES ? "language" : process.env.DEVICE_SCENES ? "device" : process.env.CALL_SCENES ? "call" : process.env.COMPOSER_SCENES ? "composer" : process.env.APPROVAL_SCENES ? "approval" :
+const mode = moves || process.env.SERVER_SCENES ? "server" : process.env.CONNECTION_SCENES ? "connection" : process.env.LANGUAGE_SCENES ? "language" : process.env.DEVICE_SCENES ? "device" : process.env.CALL_SCENES ? "call" : process.env.COMPOSER_SCENES ? "composer" : process.env.APPROVAL_SCENES ? "approval" :
   process.env.ACCESS_SCENES ? "access" : process.env.SETUP_SCENES ? "setup" : "billing";
 const bundle = await build({
   entryPoints: [`scripts/l10n/${mode === "setup" ? "billing" : mode}-scenes.jsx`], bundle: true, platform: "browser", format: "iife", loader: { ".css": "empty", ".png": "dataurl" },
@@ -25,7 +30,7 @@ const bundle = await build({
   define: { "process.env.NODE_ENV": '"production"', "import.meta.env": "{}", "import.meta.glob": "fixtureImages" },
 });
 const views = {
-  server: ["lendOff", "lendOn", "update", "cantReach", "signedOut", "insecure", "permissions", "paused", "move"],
+  server: moves ? ["move", "moveFailed"] : ["lendOff", "lendOn", "update", "cantReach", "signedOut", "insecure", "permissions", "paused", "move"],
   connection: ["connectionEmpty", "connectionForm", "connectionInline", "connectionCode", "addressHidden", "addressVisible"],
   language: ["languageSystem", "languageChoice", "languageMenu"],
   device: ["typed", "linked", "details", "guestShare", "ownerShare", "emptyShare", "phones", "shared", "removed", "serverCommands"],
@@ -56,7 +61,7 @@ try {
         document.documentElement.style.fontSize = "${font}px";
         document.documentElement.lang = "${row.tag}";
         document.documentElement.dir = "${row.dir}";
-        await window.renderScene("${row.id}", "${view}");
+        await window.renderScene("${row.id}", "${view}", ${JSON.stringify(drafts.get(row.id) ?? null)});
         const root = document.querySelector("[role=dialog],[role=alertdialog]") ?? document.getElementById("root");
         const failures = [];
         if (root.matches("[data-share-bot]") && /(botAccess|lookedAfter)[.][a-zA-Z]/.test(root.textContent)) failures.push("untranslated key");
@@ -147,6 +152,15 @@ try {
         const { data } = await page.send("Page.captureScreenshot", { format: "png" });
         writeFileSync(join(output, row.id + "-" + view + ".png"), Buffer.from(data, "base64"));
         if (mode === "server" || mode === "device" || mode === "call" || ["commands", "stop", "mention", "command", "menuWide", "menuCompact", "phone", "edit", "cancel", "replace", "late", "pending", "devices", "intent", "signin", "files", "lent", "welcome", "usage"].includes(view)) {
+          if (moves && await page.evaluate(`(() => {
+            const dialog = document.querySelector("[role=alertdialog]");
+            if (dialog.scrollHeight < dialog.clientHeight * 1.75) return false;
+            dialog.scrollTop = (dialog.scrollHeight - dialog.clientHeight) / 2;
+            return true;
+          })()`)) {
+            const middle = await page.send("Page.captureScreenshot", { format: "png" });
+            writeFileSync(join(output, row.id + "-" + view + "-middle.png"), Buffer.from(middle.data, "base64"));
+          }
           const bottom = await page.evaluate(`(() => {
             const root = document.querySelector("[role=dialog],[role=alertdialog]") ?? document.getElementById("root");
             const target = root.querySelector("[data-welcome-files=folders]") ?? root.querySelector("[role=alert]") ?? Array.from(root.querySelectorAll("button")).at(-1);

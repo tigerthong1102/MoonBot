@@ -1,5 +1,5 @@
 {
-  "source": "03bde0c6a7814b454556b7a7c4cc4aee0db7a095aaefa41b8fd86744016a78c6",
+  "source": "d497c773d72d50376a5449784a2f89ad832a5c364b7cec58f7424286046d9dee",
   "desktop": {
     "brand.slogan": "Oʻz AI jamoangizni tuzing",
     "native.accountChat.deviceLogin": "Roʻyxatdan oʻtish yoki kirish",
@@ -52,7 +52,15 @@
     "native.accountChat.confirm": "Bu kompyuterda akkauntingizdan chiqasizmi? Bunda akkauntingizdagi rejalashtirilgan AI vazifalari vaqtincha toʻxtab qolishi mumkin. Faqat shu kompyuterdagi joriy seansni tugatish uchun oynani yoping.",
     "native.accountChat.opening": "Bu amalni telefoningizda oching.",
     "native.accountChat.empty": "Suhbatni shu yerda yoki telefoningizda boshlang.",
-    "native.menu.accountChat": "Mobil akkaunt"
+    "native.menu.accountChat": "Mobil akkaunt",
+    "common.cancel": "Bekor qilish",
+    "rail.makeHome": "«{name}» serverini asosiy qilib belgilash",
+    "rail.makeHomeSub": "Bu kompyuterdagi barcha botlar suhbatlari, xotirasi va muntazam vazifalari bilan birga «{name}» serveriga koʻchadi. Ular bu yerda ishlashdan toʻxtaydi.",
+    "rail.makeHomeDataStays": "Botlaringiz «Maʼlumotlar» boʻlimiga yuklagan jadvallar shu kompyuterda qoladi. «{name}» serveridagi botlar ularni ocha olmaydi.",
+    "rail.makeHomeFailed": "Botlaringizni koʻchirish boshlanmadi. Birozdan keyin qayta urinib koʻring.",
+    "servers.makeHomeSharing": "Ulashish vaqtincha toʻxtatilmagan boʻlsa, tasdiqlashdan keyin bu kompyuter oʻz resurslarini avtomatik ravishda ulasha boshlaydi. Ilova ulangan paytda oʻsha serverdagi botlar Chrome brauzeri va bu kompyuterning internet aloqasidan foydalanishi mumkin. Ular shaxsiy jildingiz va oʻz loyihalari jildlaridagi fayllarni oʻqishi va tahrirlashi mumkin. Tizim ruxsat bersa, ular ekraningizni koʻrishi va ilovalarni boshqarishi mumkin.",
+    "servers.makeHomeAfter": "Bu kompyuter yon paneldan yoʻqoladi. Shu kompyuterdagi nusxani koʻchirishdan oldingi holatida qayta ochish uchun «{name}» serveri uchun saqlangan ulanishni yon paneldan olib tashlang. Keyingi oʻzgarishlar bu nusxaga oʻtkazilmaydi.",
+    "servers.makeHomeConfirm": "Botlarimni koʻchirish"
   },
   "mobile": {
     "mobile_email": "Elektron pochta",

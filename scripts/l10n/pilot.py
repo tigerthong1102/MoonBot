@@ -33,6 +33,8 @@ DESKTOP_KEYS = (
     "native.accountChat.removed", "native.accountChat.offline",
     "native.accountChat.confirm", "native.accountChat.opening",
     "native.accountChat.empty", "native.menu.accountChat",
+    "common.cancel", "rail.makeHome", "rail.makeHomeSub", "rail.makeHomeDataStays",
+    "rail.makeHomeFailed", "servers.makeHomeSharing", "servers.makeHomeAfter", "servers.makeHomeConfirm",
 )
 IOS_ONLY = {
     "ios_account_intro": "App/StartupBotMobile/Sign in with your email to chat here. You can connect a computer later.",
@@ -162,6 +164,10 @@ def check(data, english):
                 raise ValueError(f"{k} {errors}")
     mobile, desktop = data["mobile"], data["desktop"]
     check_instruction_limit(mobile["share_instruction_limit"])
+    if desktop["common.cancel"] != mobile["ui_cancel"]:
+        raise ValueError("Move dialog and mobile cancel actions differ")
+    if "Chrome" not in desktop["servers.makeHomeSharing"]:
+        raise ValueError("Move confirmation must name Chrome")
     if desktop["native.menu.accountChat"] not in desktop["native.accountChat.expired"]:
         raise ValueError("Session recovery references the wrong menu")
     if mobile["mobile_device_pending"] != desktop["native.accountChat.devicePending"]:
@@ -271,7 +277,7 @@ def main():
         if args.export.exists() and any(args.export.iterdir()):
             parser.error("Use an empty output directory for compiler fixtures")
         export(args.export, rows, batches)
-    print("Account, connection and sharing drafts validated", ", ".join(list(batches)[1:]))
+    print("Account, connection, sharing and move drafts validated", ", ".join(list(batches)[1:]))
 
 
 if __name__ == "__main__":

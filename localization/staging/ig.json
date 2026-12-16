@@ -1,5 +1,5 @@
 {
-  "source": "03bde0c6a7814b454556b7a7c4cc4aee0db7a095aaefa41b8fd86744016a78c6",
+  "source": "d497c773d72d50376a5449784a2f89ad832a5c364b7cec58f7424286046d9dee",
   "desktop": {
     "brand.slogan": "Hibe otu AI gị",
     "native.accountChat.deviceLogin": "Mepee akaụntụ ma ọ bụ banye",
@@ -52,7 +52,15 @@
     "native.accountChat.confirm": "Ị chọrọ ịpụ n’akaụntụ gị na kọmputa a? Nke a nwere ike ịkwụsịtụ ọrụ AI e debere oge ha n’akaụntụ gị. Ọ bụrụ na ị chọrọ ịkwụsị naanị oge iji akaụntụ a na kọmputa a ugbu a, mechie mpio ahụ n’apụghị n’akaụntụ gị.",
     "native.accountChat.opening": "Mepee ọrụ a n’ekwentị gị.",
     "native.accountChat.empty": "Malite mkparịta ụka ebe a ma ọ bụ n’ekwentị gị.",
-    "native.menu.accountChat": "Akaụntụ ekwentị"
+    "native.menu.accountChat": "Akaụntụ ekwentị",
+    "common.cancel": "Kagbuo",
+    "rail.makeHome": "Họrọ {name} ka ọ bụrụ sava m bụ isi",
+    "rail.makeHomeSub": "A ga-ebuga bọt niile dị na kọmputa a na {name} tinyere mkparịta ụka ha, ihe ha chetara na ọrụ ha ndị a na-eme kwa oge. Ha ga-akwụsị ịrụ ọrụ ebe a.",
+    "rail.makeHomeDataStays": "Tebụl ndị bọt gị tinyere na ngalaba “Data” ga-adịgide na kọmputa a. Bọt ndị dị na {name} agaghị enwe ike imepe ha.",
+    "rail.makeHomeFailed": "A maliteghị ibuga bọt gị. Chere ntakịrị ma nwaa ọzọ.",
+    "servers.makeHomeSharing": "Kọmputa a ga-amalite ịkekọrịta akụrụngwa ya n’onwe ya mgbe emechara nkwenye, belụsọ ma a kwụsịtụrụ ikekọrịta. Ọ bụrụhaala na ejikọrọ ngwa a, bọt ndị nọ ebe ahụ nwere ike iji Chrome na njikọ ịntanetị nke kọmputa a. Ha nwere ike ịgụ na idezi faịlụ dị na folda bụ isi nke akaụntụ gị na kọmputa a na folda ọrụ ngo ha. Ọ bụrụ na sistemụ enye ha ikike, ha nwere ike ịhụ ihuenyo gị ma chịkwaa ngwa.",
+    "servers.makeHomeAfter": "Kọmputa a agaghịzi apụta na ogwe dị n’akụkụ. Iji mepee nnomi dị na kọmputa a ọzọ otú ọ dị tupu ebuga bọt ndị ahụ, wepụ njikọ e chekwara maka {name} n’ogwe dị n’akụkụ. Mgbanwe e mere ka e mesịrị agaghị abata na nnomi ahụ.",
+    "servers.makeHomeConfirm": "Buga bọt m"
   },
   "mobile": {
     "mobile_email": "Adreesị email",

@@ -1,4 +1,6 @@
 import { canManageSetup, hasTeamAuthority, peerAllowed, setupChangeCovered } from "../peer-roster.ts"; import { chiefLevel } from "../chief-level.ts";
+import { mcpServerNameError } from "../mcp-registry.ts";
+import { teamWork, type WorkSources } from "../team-work.ts";
 import type { BotRecord } from "../store.ts";
 import { libraryTeamRoles } from "../team-library.ts";
 import { PASS, type RouteHandler } from "./table.ts";
@@ -23,12 +25,13 @@ export function createInternalChiefTeamRoutes(deps: {
   bots(): readonly BotRecord[];
   instances(): Promise<readonly CatalogInstance[]>;
   library?: typeof libraryTeamRoles;
+  workSources?(): WorkSources;
 }): RouteHandler {
   const chief = () => {
     const bot = deps.bot();
     return chiefLevel(bot) && !bot!.hidden ? bot : null;
   };
-  return async ({ res, path, method, json }) => {
+  return async ({ res, path, method, json, url }) => {
     if (method !== "GET" || (path !== "/api/internal/team-setup-catalog" && path !== "/api/internal/team-library")) return PASS;
     if (!chief()) return json(res, 403, { error: NOT_CHIEF });
     if (path === "/api/internal/team-library") {
@@ -40,6 +43,20 @@ export function createInternalChiefTeamRoutes(deps: {
       }
       deps.requireActive();
       return chief() ? json(res, 200, { teams }) : json(res, 403, { error: NOT_CHIEF });
+    }
+    if (url.searchParams.has("workBot")) {
+      deps.requireActive();
+      const owner = chief();
+      const target = deps.bots().find(b => b.id === url.searchParams.get("workBot"));
+      if (!owner || !target || target.hidden || !setupChangeCovered(owner, target) ||
+          (owner.id !== target.id && (!hasTeamAuthority(owner, target.section) || !canManageSetup(owner, target))))
+        return json(res, 403, { error: "Choose a visible bot you supervise" });
+      const focus = url.searchParams.get("focus")?.trim();
+      const server = url.searchParams.get("server");
+      if (!focus || focus.length > 160 || /[\p{Cc}\p{Cf}]/u.test(focus) || (server !== null && mcpServerNameError(server)))
+        return json(res, 400, { error: "Use short task keywords and an optional configured MCP name" });
+      if (!deps.workSources) return json(res, 503, { error: "Work sources unavailable" });
+      return json(res, 200, teamWork(target, focus, server, deps.workSources()));
     }
     const instances = await deps.instances();
     deps.requireActive();
@@ -53,7 +70,7 @@ export function createInternalChiefTeamRoutes(deps: {
           : { id: bot.id, section: bot.section ?? "", chiefOfStaff: Boolean(bot.chiefOfStaff), restricted: true }),
       instances: instances.map((instance) => ({ instanceId: instance.instanceId, driverKind: instance.driverKind, displayName: instance.displayName,
         state: instance.snapshot.state, models: instance.models, effortLevels: instance.capabilities?.effortLevels ?? [] })),
-      scope: "Bot model defaults apply to groups and new threads; existing threads retain their models. Requested team setup applies immediately, and the person can undo it. Existing unauthorized teams remain outside this Chief's scope. A restricted bot is seen by fewer people than this Chief, so its name, title and model are not listed, and a change to it always waits for the person's approval.",
+      scope: "Bot model defaults apply to groups and new threads; existing threads retain their models. Default CEO team creation and MCP selection require review. Wait for the actual decision before assuming a change. Existing unauthorized teams remain outside this Chief's scope. A restricted bot is seen by fewer people than this Chief, so its name, title and model are not listed, and a change to it always waits for the person's approval.",
     });
   };
 }

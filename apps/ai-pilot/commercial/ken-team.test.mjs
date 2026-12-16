@@ -62,11 +62,16 @@ test("Ken delegates work, routes each assignment and audits the handoffs before 
   assert.equal(response.continuation,undefined);
   assert.equal(calls[0].body.model,"vendor/large");
   assert.equal(calls[0].body.max_tokens,3072);
+  assert.match(calls[0].body.messages[0].content,/read-only export or owner-approved connection/);
   assert.match(calls.at(-1).body.messages.at(-1).content,/result-2/);
   const final = calls.at(-1).body.messages;
   assert.match(calls[1].body.messages[0].content, /only verified brief facts/);
   assert.match(calls.at(-2).body.messages[0].content, /unsupported by the original brief/);
   assert.match(final[0].content,/Team formation is complete/);
+  assert.match(calls[0].body.messages[0].content, /Defer ranking until verification/);
+  assert.match(final[0].content, /Never blame a teammate or invent disagreement/);
+  assert.match(final[0].content, /Own any change to your initial focus/);
+  assert.match(calls[1].body.messages[0].content, /ledger total is not proof of settlement/);
   const audit = calls.at(-2).body.messages[0].content;
   assert.match(audit, /data exposure, permissions, local law, customer harm, cash and delivery/);
   assert.match(audit, /baseline and assumptions/);

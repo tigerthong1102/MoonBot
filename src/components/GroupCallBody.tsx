@@ -343,7 +343,7 @@ export default function GroupCall({ group, members }: { group: Group; members: B
         submitted: false,
       };
       spokenIds.current.add(approval.message.id);
-      const name = member?.name ?? approval.message.from?.name ?? "A group member";
+      const name = member?.name ?? approval.message.from?.name ?? (approval.message.card?.yourComputer ? "" : "A group member");
       const skillPrompt = approval.message.card?.skillRequest?.action === "update"
         ? `${name} wants to update a learned skill. Open the group thread to review the complete skill before replacing the current version. You can say no to deny it.`
         : `${name} wants to enable a new learned skill. Open the group thread to review the complete skill before enabling it. You can say no to deny it.`;

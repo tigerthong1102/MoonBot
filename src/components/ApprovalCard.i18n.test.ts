@@ -2,7 +2,8 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { setLocale } from "@/lib/i18n";
+import { shippedLanguages } from "../../shared/localization/languages";
+import { loadLocale, setLocale, t } from "@/lib/i18n";
 import { StoreProvider, type Bot, type Message } from "@/state/store";
 import { ApprovalCard } from "./ApprovalCard";
 import {
@@ -55,7 +56,7 @@ describe("German approval cards", () => {
 
     expect(markup).toContain("Mochi möchte einen Befehl ausführen");
     expect(markup).toContain('class="sr-only"');
-    expect(markup).toContain("Wartet unten auf deine Antwort");
+    expect(markup).toContain("Wartet darauf, dass du unten antwortest");
   });
 
   it("renders a denied command approval in German", () => {
@@ -80,7 +81,7 @@ describe("German approval cards", () => {
     expect(markup).toContain('aria-label="Ausstehende Freigabe"');
     expect(markup).toContain("Ausstehende Freigabe");
     expect(markup).toContain("2 von 3");
-    expect(markup).toContain("Befehlsfreigabe angefordert");
+    expect(markup).toContain("Freigabe zum Ausführen eines Befehls angefordert");
     expect(markup).toContain('aria-label="Details zur Freigabe prüfen"');
   });
 
@@ -108,11 +109,11 @@ describe("German approval cards", () => {
       }),
     ));
 
-    expect(markup).toContain("Ausführung abbrechen");
+    expect(markup).toContain("Aktuellen Durchgang abbrechen");
     expect(markup).toContain("Ablehnen");
     expect(markup).toContain("Immer erlauben");
     expect(markup).toContain("Einmal erlauben");
-    expect(markup).toContain("Bei Mochi nicht mehr nach Bash:pnpm test fragen");
+    expect(markup).toContain("Mochi immer erlauben, Bash:pnpm test ohne erneute Rückfrage zu verwenden");
   });
 });
 
@@ -191,7 +192,7 @@ describe("Brazilian Portuguese approval cards", () => {
     expect(markup).toContain('aria-label="Aprovação pendente"');
     expect(markup).toContain("Aprovação pendente");
     expect(markup).toContain("2 de 3");
-    expect(markup).toContain("Pedido de aprovação: comando");
+    expect(markup).toContain("Permissão para executar um comando");
     expect(markup).toContain('aria-label="Detalhes da aprovação para revisar"');
   });
 
@@ -205,7 +206,7 @@ describe("Brazilian Portuguese approval cards", () => {
   });
 
   it.each([
-    ["enable", "Turn on", "Ligar"],
+    ["enable", "Turn on", "Ativar"],
     ["update", "Change", "Alterar"],
     ["remove", "Remove", "Remover"],
   ] as const)("localizes the spoken and visible MCP %s actions while preserving wire options", (action, english, portuguese) => {
@@ -275,10 +276,51 @@ describe("Brazilian Portuguese approval cards", () => {
       }),
     ));
 
-    expect(markup).toContain("Cancelar sessão");
-    expect(markup).toContain("Negar");
+    expect(markup).toContain("Interromper turno atual");
+    expect(markup).toContain("Não permitir");
     expect(markup).toContain("Sempre permitir");
-    expect(markup).toContain("Permitir uma vez");
-    expect(markup).toContain("Não perguntar mais a Mochi sobre Bash:pnpm test");
+    expect(markup).toContain("Permitir só desta vez");
+    expect(markup).toContain("Sempre permitir que Mochi use Bash:pnpm test sem pedir sua autorização novamente");
   });
+});
+
+describe("spoken permission scope", () => {
+  it.each(shippedLanguages)("uses the actual question and choices in $tag", async ({ tag }) => {
+    await loadLocale(tag);
+    const { pending } = commandApproval();
+    const card = pending.message.card!;
+    card.yourComputer = { app: "Chrome", site: "calendar.example.invalid" };
+    const computer = spokenApprovalPrompt(pending, "Mochi");
+    expect(computer).toContain(t("approval.yourComputer.detail", { name: "Mochi" }));
+    expect(computer).toContain("calendar.example.invalid");
+    expect(spokenApprovalPrompt(pending, " ")).toContain(t("approval.yourComputer.detail", {
+      name: t("approval.yourComputer.unnamed"),
+    }));
+    delete card.yourComputer;
+    card.lendingLift = { requestMessageId: "m1", memoryToken: "a".repeat(64) };
+    card.options = ["Allow", "Not now"];
+    expect(spokenApprovalPrompt(pending, "Mochi")).toContain("Not now");
+    delete card.lendingLift;
+    card.skillBatch = { version: 1, batchId: "batch", botId: "desk", threadId: "thread", items: [], decisionVersion: 0, createdAt: 1 };
+    const batch = spokenApprovalPrompt(pending, "Mochi");
+    expect(batch).toContain(t("approval.action.confirm"));
+    expect(batch).toContain(t("approval.action.deny"));
+  });
+
+  it.each(["。", "？", "！", "؟", "।", "…"])("keeps the final punctuation %s", (mark) => {
+    const pending = skillUpdateApproval();
+    pending.message.card!.title = "Studio" + mark;
+    const spoken = spokenApprovalPrompt(pending, "Mochi");
+    expect(spoken).toContain("Studio" + mark);
+    expect(spoken).not.toContain("Studio" + mark + ".");
+  });
+});
+
+it.each(["es", "fa"])("removes paired and localized question marks after an outbound decision in %s", async (locale) => {
+  await loadLocale(locale);
+  const { message } = commandApproval("allow");
+  message.card!.outboundRequest = { tool: "SLACK_SEND_MESSAGE", app: "Slack", calls: [{ app: "Slack", label: "Send" }] };
+  const html = renderToStaticMarkup(createElement(ApprovalCard, { message }));
+  expect(html).toContain("Slack");
+  expect(html).not.toMatch(/[¿؟?]/u);
 });

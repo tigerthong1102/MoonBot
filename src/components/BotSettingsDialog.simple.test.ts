@@ -1220,7 +1220,7 @@ describe("the Bot settings page", () => {
   it("lets the approval level change while the bot is busy and says from when", () => {
     const rendered = opened(makeBot({ busy: true }), "access");
     expect(segment(rendered, "data-approval-choice").options.some((option) => option.disabled)).toBe(false);
-    expect(rendered.html).toContain("The bot is working. A change applies from its next step");
+    expect(rendered.html).toContain("The bot is working. Changes take effect at the next step");
     expect(settingsPage(makeBot()).html).not.toContain("The bot is working");
   });
 

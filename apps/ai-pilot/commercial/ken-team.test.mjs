@@ -538,3 +538,18 @@ test("withhold an incorrect final equality without retry, preserve the charge an
   assert.equal(r.cost,16);
   assert.equal((await run({operation:"restore"})).log.some(row=>row.reply?.includes("=79")),false);
 });
+
+test("rechecks control-adjusted counts and net contribution, including terminal punctuation",async()=>{
+  const {recheckHandoffs}=await import("./ken-arithmetic.mjs");
+  const answer=[
+    "Đơn tăng thêm = 82−18−600×10% = 12.",
+    "Tăng thêm ròng = 4×800−4200 = 1000.",
+    "Đơn tăng thêm = 58−6−400×10% = 12.",
+    "Tiền = 600×10%−4×5 = 40.",
+    "71×10% = 7.", "200−10% = 180.", "800−4.200 = 10.", "10+2=12.5",
+  ].join("\n");
+  assert.deepEqual(recheckHandoffs([{answer}]),[
+    {step:2,expression:"82-18-600*10%",reported:12,calculated:4},
+    {step:2,expression:"4*800-4200",reported:1000,calculated:-1000},
+  ]);
+});

@@ -166,14 +166,20 @@ function describe(result,names,vi) {
   const other=prefer?base:expanded;
   const {runnerUp,over}=best;
   const exceeded=over && names.filter((_,i)=>over.load[i]>over.limits[i]).join(", ");
-  const comparison=runnerUp && (runnerUp.score!==best.score?
-    (vi?"Phương án sau có lợi ích kỳ vọng thấp hơn":"The alternative has lower expected benefit"):
-    runnerUp.worst===best.worst?(vi?"Hai lựa chọn ngang nhau về lợi ích kỳ vọng và kịch bản xấu nhất":"Tied on expected and worst-case benefit"):
-    (vi?"Phương án sau có cùng kỳ vọng nhưng rủi ro cao hơn":"The alternative has the same expectation but a worse downside"));
+  function compare(other) {
+    const name=x=>x.ids.join(" + ") || (vi?"giữ nguyên":"doing nothing");
+    if (best.score!==other.score) return vi?
+      "Lợi ích kỳ vọng của "+name(best)+" cao hơn so với "+name(other)+".":
+      "Expected benefit is higher for "+name(best)+" than for "+name(other)+".";
+    if (best.worst!==other.worst) return vi?
+      "Cùng lợi ích kỳ vọng, nhưng "+name(best)+" tốt hơn "+name(other)+" trong kịch bản xấu nhất.":
+      "Same expected benefit, but "+name(best)+" beats "+name(other)+" in the worst case.";
+    return name(best)+(vi?" và ":" and ")+name(other)+(vi?" ngang nhau về kỳ vọng và kết quả xấu nhất.":" tie on expected and worst-case benefit.");
+  }
   const binding=names.filter((_,i)=>best.load[i]===best.limits[i]);
   return [
     (vi?"Đề xuất có điều kiện":"Conditional recommendation")+" · "+list(best)+(extra?" · "+line:""),
-    comparison && (vi?"Đối chiếu với ":"Compared with ")+(runnerUp.ids.length?list(runnerUp):(vi?"việc giữ nguyên":"doing nothing"))+" · "+comparison,
+    runnerUp && compare(runnerUp),
     over && list(over)+(vi?" vượt trần ":" exceeds the limit on ")+exceeded+".",
     binding.length && (vi?"Đã dùng hết":"Fully used")+" · "+binding.join(", "),
     extra && other && (prefer?(vi?"Không mở rộng":"Without expansion"):(vi?"Nếu mở rộng":"With expansion"))+" · "+list(other),

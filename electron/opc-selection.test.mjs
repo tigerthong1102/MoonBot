@@ -112,6 +112,7 @@ it("only allows a matching resource cap or a hold for an explicit revision",()=>
     const reply=plan.read(classify(plan));
     expect(reply.split("\n")[0]).toContain("· B");
     expect(reply).toContain(name);
+    expect(reply).toContain(locale==="vi"?"B cao hơn so với giữ nguyên":"higher for B than for doing nothing");
   }
 });
 

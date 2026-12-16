@@ -4,7 +4,7 @@
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 
 import { launchVerificationServer, runControlOmb } from "../scripts/control-omb.ts";
 import { request } from "../scripts/mcp-server.ts";
@@ -49,7 +49,10 @@ async function setup(extra: NodeJS.ProcessEnv) {
     const lastPrompt = () => readFileSync(prompts, "utf8").trim().split("\n").filter(Boolean).map((l) => JSON.parse(l)).at(-1);
     const lastLaunch = () => JSON.parse(readFileSync(session.fixtureDumpPath, "utf8")).argv as string[];
     const compactDump = () => existsSync(env.FAKE_CLAUDE_COMPACT_DUMP) ? JSON.parse(readFileSync(env.FAKE_CLAUDE_COMPACT_DUMP, "utf8")) : null;
-    return { session, bot, thread, task, send, messages, lastPrompt, lastLaunch, compactDump, cli,
+    const waitForSummaryStart = () => vi.waitFor(() => {
+      expect(compactDump()?.argv).toContain("--fork-session");
+    }, { timeout: COMPACT_MS });
+    return { session, bot, thread, task, send, messages, lastPrompt, lastLaunch, compactDump, waitForSummaryStart, cli,
       close: async () => { try { await session.close(); } finally { await removeTempDir(scratch); } } };
   } catch (error) {
     await session.close();
@@ -105,10 +108,9 @@ it("after: the conversation is summarized while idle, so the next turn starts sm
 
 it("a message sent while the summary it needs is being written waits for it rather than starting a second one", () => fixture({}, async (f) => {
   for (const text of ["MSG-1 build the landing page", "MSG-2 make the title bold", "MSG-3 and the subtitle"]) await f.send(text);
-  await sleep(1_000);
+  await f.waitForSummaryStart();
   const waited = await f.send("MSG-4 what changed?");
   record({ case: "sent during the summary it needs", nextReplyMs: waited });
-  // It waited out the rest of the summary (about 5 s), not a whole second compaction on top (11 s or more).
   expect(waited).toBeLessThan(COMPACT_MS + 3_000);
   const launch = f.lastLaunch();
   expect(launch[launch.indexOf("--resume") + 1]).toBe(f.task().resumeCursors.claude);
@@ -127,7 +129,7 @@ it("a summary that fails while a turn waits for it lets the turn run on its own 
 }, async (f) => {
   for (const text of ["MSG-1 build the landing page", "MSG-2 make the title bold", "MSG-3 and the subtitle"]) await f.send(text);
   const session = f.task().resumeCursors.claude;
-  await sleep(1_000);
+  await f.waitForSummaryStart();
   const waited = await f.send("MSG-4 what changed?");
   record({ case: "sent during a summary that failed", nextReplyMs: waited });
   expect(waited).toBeLessThan(COMPACT_MS + 3_000);
@@ -141,7 +143,7 @@ it("a summary that fails while a turn waits for it lets the turn run on its own 
 
 it("Stop ends a turn that waits for a summary, and the next message is answered", () => fixture({ FAKE_CLAUDE_AUTOCOMPACT_AT: "900000" }, async (f) => {
   for (const text of ["MSG-1 build the landing page", "MSG-2 make the title bold", "MSG-3 and the subtitle"]) await f.send(text);
-  await sleep(1_000);
+  await f.waitForSummaryStart();
   await f.cli("send", "--bot", f.bot.id, "--task", f.thread, "--text", "MSG-4 what changed?");
   await sleep(1_000);
   const stopped = performance.now();

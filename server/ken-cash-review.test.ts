@@ -79,7 +79,7 @@ it("rejects ambiguous, misaligned, stale and out-of-range plans without releasin
     { ...p, asOf: Date.now() - 3600001 }, { ...p, asOf: Date.now() + 60000 },
     { ...p, items: [p.items[0], p.items[0]] }, { ...p, items: [p.items[3]] },
     { ...p, incoming: [200] }, { ...p, required: [-1, 0] }, { ...p, extraCost: 1 },
-    { ...p, opening: 2 ** 53 }, JSON.stringify(p).replace('"floor":600', '"floor":0,"floor":600'),
+    { ...p, opening: 2 ** 53 },
   ]) expect(read(bad)).toBeNull();
 });
 
@@ -100,4 +100,29 @@ it("rejects a profitable-looking combination that dips below the floor before th
   p.required[0] = 0;
   p.required[2] = 500;
   expect(read(p).cashReview).toMatchObject({ action: "hold", onTime: { ids: ["TRAIN", "RUN"] }, delayed: null });
+});
+
+it("rejects duplicate fields and amounts silently rounded to whole units by a JSON parser", () => {
+  const raw = JSON.stringify(plan());
+  const duplicate = raw.replace('"floor":600', '"floor":0,"floor":600');
+  const rounded = raw.replace('"opening":1400', '"opening":1400.000000000000001');
+  for (const input of [duplicate, rounded]) {
+    expect(JSON.parse(input)).toEqual(JSON.parse(raw));
+    expect(read(input)).toBeNull();
+  }
+});
+
+it("keeps sums exact at the project and checkpoint limits", () => {
+  const p = {
+    ...plan(), floor: 0, opening: 1e12, capacity: 12,
+    required: Array(24).fill(0), incoming: Array(24).fill(1e12),
+    items: Array.from({ length: 12 }, (_, i) => ({
+      id: "P" + i, cost: Array(24).fill(80000000000), units: 1, contribution: 1e12, requires: [], excludes: [],
+    })),
+  };
+  const { cashReview } = read(p);
+  expect(cashReview.onTime).toMatchObject({ units: 12, projectCostMinor: 23040000000000,
+    expectedContributionMinor: 12e12, minimumIfDelayedMinor: -22040000000000 });
+  expect(cashReview.delayed.ids).toEqual([]);
+  expect(read({ ...p, opening: 1e12 + 1 })).toBeNull();
 });

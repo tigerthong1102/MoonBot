@@ -1,4 +1,3 @@
-// Bounded scenario analysis of an owner-prepared snapshot. No tool arguments or model-supplied amounts.
 const amount = n => Number.isSafeInteger(n) && n >= 0 && n <= 1e12;
 function check(ok) {
   if (!ok) throw Error("Invalid cash plan");
@@ -8,11 +7,15 @@ function fields(obj, keys) {
   check(Object.keys(obj).length === keys.length && keys.every(key => Object.hasOwn(obj, key)));
 }
 
-function parse(raw) {
+function parseCanonicalSnapshot(raw) {
   check(typeof raw === "string" && raw.length <= 16000);
   const p = JSON.parse(raw);
-  // All allowed strings are whitespace-free ASCII. Reject duplicate keys and rounded numbers.
   check(JSON.stringify(p) === raw.replace(/[ \n\r\t]/g, ""));
+  return p;
+}
+
+function parse(raw) {
+  const p = parseCanonicalSnapshot(raw);
   fields(p, ["asOf", "opening", "floor", "capacity", "required", "incoming", "items"]);
   check(Number.isSafeInteger(p.asOf) && [p.opening, p.floor, p.capacity].every(amount));
   check(Array.isArray(p.required) && p.required.length >= 1 && p.required.length <= 24);
@@ -59,7 +62,6 @@ export function reviewCash(raw, { variance, complete, observed, oldest }) {
   const opening = p.opening - heldMinor;
   const mandatory = p.required.reduce((a, b) => a + b, 0);
   const early = [], late = [];
-  // At most 12 projects × 24 checkpoints with amounts <= 10^12 keeps every sum exact.
   for (let mask = 0; opening >= p.floor && mask < 2 ** p.items.length; mask++) {
     const selected = p.items.filter((_, i) => mask & (1 << i));
     const units = selected.reduce((sum, item) => sum + item.units, 0);

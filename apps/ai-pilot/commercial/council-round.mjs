@@ -1,4 +1,3 @@
-// The host owns routing, approvals and accounting. Only completed work from this decision belongs here.
 const instructions = {
   answer: "Give your independent answer, reasons and uncertainties.",
   critique: "Critique the arguments. Identify the strongest objection and what evidence would change the conclusion.",

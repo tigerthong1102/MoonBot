@@ -36,7 +36,10 @@ export function MakeHomeConfirm({ id, name, open, onCancel, onStarted }: { id: s
   return <ConfirmDialog open={open} tone="neutral" icon={moving ? <Loader2 size={18} className="animate-spin motion-reduce:animate-none" /> : <House size={18} />}
     title={t("rail.makeHome", { name })} confirmLabel={t("servers.makeHomeConfirm")} pending={moving}
     body={<>
-      {t("rail.makeHomeSub", { name })} {t("servers.makeHomeAfter", { name })}
+      {t("rail.makeHomeSub", { name })}
+      <p className="mt-2">{t("servers.makeHomeSharing")}</p>
+      <p className="mt-2">{t("rail.makeHomeDataStays", { name })}</p>
+      <p className="mt-2">{t("servers.makeHomeAfter", { name })}</p>
       {said && <span role="alert" data-make-home-problem="" className="mt-2 block text-danger">{said}</span>}
     </>}
     onCancel={() => { if (moving) return; setSaid(null); onCancel(); }} onConfirm={move} />;
@@ -46,10 +49,10 @@ export function MakeHomeConfirm({ id, name, open, onCancel, onStarted }: { id: s
 export function MakeHomeLine({ id, name }: { id: string; name: string }) {
   const [asking, setAsking] = useState(false);
   return (
-    <div data-make-home={id} className="ms-11 mt-2 flex flex-col items-start gap-2">
-      <p className="text-[12px] leading-4 text-ink-secondary">{t("rail.makeHomeSub", { name })}</p>
+    <div data-make-home={id} className="mt-2 flex flex-col sm:ms-11 items-start gap-2">
+      <p className="text-[12px] leading-4 text-ink-secondary">{t("rail.makeHomeSub", { name })} {t("rail.makeHomeDataStays", { name })}</p>
       <button type="button" className="ui-button" data-make-home-start="" disabled={asking} onClick={() => setAsking(true)}>
-        <House size={13} aria-hidden="true" />
+        <House className="shrink-0" size={13} aria-hidden="true" />
         {t("rail.makeHome", { name })}
       </button>
       <MakeHomeConfirm id={id} name={name} open={asking} onCancel={() => setAsking(false)} onStarted={() => setAsking(false)} />

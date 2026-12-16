@@ -3,7 +3,8 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ServerStatus } from "../../electron/server-status.mjs";
-import { setLocale } from "@/lib/i18n";
+import { loadLocale, setLocale, t } from "@/lib/i18n";
+import { formatTime } from "@/lib/clock-time";
 
 vi.mock("@/lib/analytics", () => ({ track: vi.fn() }));
 const { ServerList, updateCommand } = await import("./ServerList");
@@ -52,15 +53,16 @@ async function mount() {
 it("each saved server says how it is reached and how it is doing, with one thing to do when it needs the person", async () => {
   await mount();
   expect(row("cloud").querySelector("[data-server-where]")?.textContent).toBe("Managed by StartupBot");
-  expect(buttonIn(row("cloud"), "Remove My Cloud"), "My Cloud has no Remove").toBeUndefined();
+  expect(buttonIn(row("cloud"), "Remove the saved connection to My Cloud"), "My Cloud has no Remove").toBeUndefined();
   expect(row("vps").querySelector("[data-server-where]")?.textContent).toBe("maus.example.com · HTTPS");
   expect(row("mini").querySelector("[data-server-where]")?.textContent).toBe("192.168.1.50:8799 · Private network, not encrypted");
   expect(row("mac").querySelector("[data-server-where]")?.textContent).toBe("mac.tail1234.ts.net · Tailscale");
   expect(row("vps").querySelector("[data-server-version]")?.textContent).toBe("v0.1.140 · docker");
   expect(row("vps").querySelector("[data-server-state]"), "a connected server needs no line").toBeNull();
-  expect(row("mini").querySelector("[data-server-state]")?.textContent).toMatch(/^Can't reach · since 0?9:12.*Try now$/);
-  expect(row("mac").querySelector("[data-server-state]")?.textContent).toBe("Needs a new codePair again");
-  expect(row("open").querySelector("[data-server-state]")?.textContent).toBe("Not encrypted on the open internetEdit address");
+  expect(row("mini").querySelector("[data-server-state]")?.textContent).toMatch(/^Unreachable since 0?9:12.*Try now$/);
+  expect(row("mac").querySelector("[data-server-state]")?.textContent).toBe("New pairing code neededPair again");
+  expect(row("open").querySelector("[data-server-where]")?.textContent).toBe("203.0.113.9:8799");
+  expect(row("open").querySelector("[data-server-state]")?.textContent).toBe("Unencrypted connection over the public internetEdit address");
   await click(buttonIn(row("mini").querySelector("[data-server-state]")!, "Try now"));
   expect(environments.retry).toHaveBeenCalledWith("mini");
 });
@@ -92,7 +94,7 @@ it("Pair again opens the Connect sheet with the address locked and the code fiel
   expect([address.value, address.readOnly]).toEqual(["https://mac.tail1234.ts.net", true]);
   expect(document.activeElement).toBe(form.querySelector("[data-own-server-code]"));
   await click(document.querySelector('[aria-label="Close"]'));
-  await click(buttonIn(row("vps"), "Remove hetzner-1"));
+  await click(buttonIn(row("vps"), "Remove the saved connection to hetzner-1"));
   expect(props.onForget).toHaveBeenCalledWith("vps");
   await click(host.querySelector("[data-server-connect]"));
   expect((document.querySelector("[data-own-server-link]") as HTMLInputElement).readOnly).toBe(false);
@@ -123,19 +125,41 @@ it("each server saved by hand has the one lend switch: one tap on, one tap off, 
   await act(async () => { await Promise.resolve(); await Promise.resolve(); });
   const lend = row("vps").querySelector("[data-lend-switch]")!;
   expect(lend.textContent).toContain("Let hetzner-1’s bots use this computer");
-  expect(lend.textContent).toContain("Its bots can then see and use the apps on your screen while StartupBot is open here.");
+  expect(lend.textContent).toContain("If you turn this on, bots can see and control apps on your screen while StartupBot is open here.");
   expect(row("cloud").querySelector("[data-lend-switch], [data-lend-reason]"), "My Cloud lends by its own rules").toBeNull();
   expect(row("mini").querySelector("[data-lend-reason]")?.textContent).toBe("Bots on office-mini can’t use this computer: other people sign in to it too.");
-  expect(row("mac").querySelector("[data-lend-reason]")?.textContent).toBe("Bots on Mac at home can’t use this computer: this app isn’t paired with it as its owner.");
+  expect(row("mac").querySelector("[data-lend-reason]")?.textContent).toBe("This app needs owner access to Mac at home before its bots can use this computer.");
   expect(row("open").querySelector("[data-lend-reason]")?.textContent).toBe("Update old box to let its bots use this computer.");
-  expect(buttonIn(lend, "Choose what it can use")).toBeUndefined();
+  expect(buttonIn(lend, "Choose what bots can use")).toBeUndefined();
   await click(lend.querySelector("[role=switch]"));
   expect(lendComputer.set).toHaveBeenCalledWith("vps", true);
   expect(row("vps").querySelector("[role=switch]")?.getAttribute("aria-checked")).toBe("true");
-  expect(row("vps").querySelector("[data-lend-line]")?.textContent).toBe("On: hetzner-1’s bots can use the apps on your screen while StartupBot is open here.");
-  await click(buttonIn(row("vps"), "Choose what it can use"));
+  expect(row("vps").querySelector("[data-lend-line]")?.textContent).toBe("Bots on hetzner-1 can see and control apps on your screen while StartupBot is open here.");
+  await click(buttonIn(row("vps"), "Choose what bots can use"));
   expect(props.onComputerAccess).toHaveBeenCalledWith("vps");
   await click(row("vps").querySelector("[role=switch]"));
   expect(lendComputer.set).toHaveBeenLastCalledWith("vps", false);
   expect(row("vps").querySelector("[role=switch]")?.getAttribute("aria-checked")).toBe("false");
+});
+
+it("uses the selected locale for the last reachable time and isolates network addresses", async () => {
+  expect(await loadLocale("fa")).toBe("fa");
+  try {
+    await mount();
+    const server = row("mini");
+    const host = server.querySelector("[data-server-where] bdi");
+    expect(host?.getAttribute("dir")).toBe("ltr");
+    expect(host?.textContent).toBe("192.168.1.50:8799");
+    const time = formatTime(new Date(2026, 10, 7, 9, 12).getTime());
+    expect(server.querySelector("[data-server-state]")?.textContent).toContain(t("servers.state.cantReach", { time }));
+  } finally {
+    setLocale("en");
+  }
+});
+
+it("never labels a public HTTP server as private while its status is loading", async () => {
+  statuses = [];
+  await mount();
+  expect(row("open").querySelector("[data-server-where]")?.textContent).toBe("203.0.113.9:8799");
+  expect(row("mini").querySelector("[data-server-where]")?.textContent).toContain(t("servers.transport.privateHttp"));
 });

@@ -6,6 +6,7 @@ import { Bot as BotIcon, Check, ChevronLeft, ChevronRight, Cloud, Laptop, Loader
 import { cn } from "@/lib/cn";
 import { ipcErrorText, MY_CLOUD_TEAM } from "@/lib/cloud-send";
 import { t } from "@/lib/i18n";
+import { formatTime } from "@/lib/clock-time";
 import { botMoves, homeOf, livingPlaces, unreachable, type LivingPlace, type LivingPlaceKind, type PageOf } from "@/lib/lives-on";
 import { targetLine } from "@/lib/place-move";
 import { aiLabel, newBotDifference, newBotInOtherPlace, readNewBotChoice, usePlacesTogether, type NewBotChoice } from "@/lib/places-together";
@@ -88,8 +89,6 @@ export const onLine = (place: LivingPlace): string => place.name ? t("livesOn.on
 export const livesLine = (place: LivingPlace): string => place.name ? t("together.mark.livesOn", { place: place.name })
   : t(place.kind === "my-cloud" ? "together.mark.livesCloud" : "together.mark.livesComputer");
 
-const clock = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-
 /** Why a place can't be used now, in Settings → Servers' own words for a server. */
 export function blockLine(place: LivingPlace): string | null {
   switch (place.block) {
@@ -98,7 +97,7 @@ export function blockLine(place: LivingPlace): string | null {
     case "offline": return t("livesOn.offline");
     case "checking": return t("servers.state.checking");
     case "reconnecting": return t("servers.state.reconnecting");
-    case "cantReach": return t("servers.state.cantReach", { time: clock(place.since ?? Date.now()) });
+    case "cantReach": return t("servers.state.cantReach", { time: formatTime(place.since ?? Date.now()) });
     case "signedOut": return t("servers.state.signedOut");
     case "insecure": return t("servers.state.insecure");
   }

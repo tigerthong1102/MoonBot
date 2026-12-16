@@ -74,7 +74,7 @@ it("Make … my home on Ready asks first with the same question as Your computer
   await act(async () => host.querySelector<HTMLButtonElement>("[data-setup-home]")!.click());
   const dialog = document.body.querySelector("[role=alertdialog]");
   expect(dialog?.querySelector("h2")?.textContent).toBe("Make Hetzner box my home");
-  expect(dialog?.textContent).toContain("To go back, remove Hetzner box from that list");
+  expect(dialog?.textContent).toContain("Remove the saved connection to Hetzner box from the sidebar to reopen the local copy as it was before the move");
   expect(makeHome).not.toHaveBeenCalled();
   const yes = [...document.body.querySelectorAll<HTMLButtonElement>("[role=alertdialog] button")].find((button) => button.textContent === "Move my bots")!;
   await act(async () => yes.click());

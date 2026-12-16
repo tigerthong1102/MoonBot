@@ -27,16 +27,16 @@ export function LendComputerSwitch({ id, look = "row", onChoose, quietReasons = 
   }
   const title = t("lend.title", { name: view.name });
   const setting = look === "setting";
-  return <div data-lend-switch={view.on ? "on" : "off"} className={cn("flex items-start gap-3", !setting && "rounded-lg bg-inset px-3 py-2", look === "panel" && "mt-3 text-left", className)}>
+  return <div data-lend-switch={view.on ? "on" : "off"} className={cn("flex items-start gap-3", !setting && "rounded-lg bg-inset px-3 py-2", look === "panel" && "mt-3 text-start", className)}>
     <div className="min-w-0 flex-1">
       <div className={setting ? "text-[14px] leading-5 text-ink" : "text-[12px] font-medium text-ink"}>{title}</div>
       <div data-lend-line className={setting ? "mt-0.5 text-[13px] leading-[18px] text-ink-secondary" : "text-[12px] leading-4 text-ink-secondary"}>{line}</div>
       {view.on && view.screen === "permissions" && <button type="button" data-lend-allow disabled={lend.busy} onClick={() => void lend.allowScreen()}
-        className="mt-1 text-[12px] font-medium text-accent-text hover:underline disabled:opacity-50">{t("lend.screen.allow")}</button>}
+        className="mt-1 max-w-full text-start text-[12px] font-medium text-accent-text hover:underline disabled:opacity-50 max-sm:min-h-11 max-sm:min-w-11">{t("lend.screen.allow")}</button>}
       {lend.error && <div role="alert" className="text-[12px] leading-4 text-danger">{lend.error}</div>}
+      {view.on && onChoose && <button type="button" onClick={onChoose} className="mt-1 max-w-full text-start text-[12px] font-medium text-accent-text hover:underline max-sm:min-h-11 max-sm:min-w-11">{t("servers.share.choose")}</button>}
     </div>
-    {view.on && onChoose && <button type="button" onClick={onChoose} className="shrink-0 self-center text-[12px] font-medium text-accent-text hover:underline">{t("servers.share.choose")}</button>}
-    <Switch checked={lend.on} disabled={lend.busy} aria-label={title} className="self-center" onClick={() => void lend.set(!lend.on)} />
+    <Switch checked={lend.on} disabled={lend.busy} aria-label={title} className="self-center rtl:-scale-x-100 max-sm:h-[44px] max-sm:w-[44px] max-sm:border-y-[10px] max-sm:border-transparent max-sm:bg-clip-padding" onClick={() => void lend.set(!lend.on)} />
   </div>;
 }
 
@@ -66,6 +66,6 @@ export function AddFormLendSwitch({ address }: { address: string }) {
       <div className="text-[13px] font-medium text-ink">{title}</div>
       <div className="text-[12px] leading-4 text-ink-secondary">{t("lend.addLine", { app: productName() })}</div>
     </div>
-    <Switch checked={on} aria-label={title} className="self-center" onClick={() => setOn(!on)} />
+    <Switch checked={on} aria-label={title} className="self-center rtl:-scale-x-100 max-sm:h-[44px] max-sm:w-[44px] max-sm:border-y-[10px] max-sm:border-transparent max-sm:bg-clip-padding" onClick={() => setOn(!on)} />
   </div>;
 }

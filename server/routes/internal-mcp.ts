@@ -47,6 +47,8 @@ export interface InternalMcpDeps {
   sender: { id: string; mcpServers?: string[] };
   threadId: string;
   fullAccess(): boolean;
+  /** A CEO-led assignment needs a connection decision even on Full access. */
+  requireConnectionReview?(): boolean;
   /** Refuses every action, list included. */
   guestDriven(): boolean;
   /** True off a Team Cloud; on one, the person this turn acts for is an owner or admin. */
@@ -93,7 +95,7 @@ export interface InternalMcpDeps {
 
 type Deps = Omit<InternalMcpDeps, "readBody">;
 /** `approved`: applying what the person allowed on a card, so the turn it resumes already has the change. */
-type Ctx = Deps & { approved?: true };
+type Ctx = Deps & { approved?: true; review?: boolean };
 
 type Outcome = { status: number; text: string; dropped?: string[] } | { status: number; error: string; busy?: true };
 /** Which call a line is about, to find that call's own row. */
@@ -113,7 +115,9 @@ export function createInternalMcpRoutes(deps: InternalMcpDeps): RouteHandler {
     const disconnect = () => { if (!res.writableEnded) controller.abort(); };
     res.once("close", disconnect);
     try {
-      const outcome = method === "GET" ? list(deps) : await act(deps, await deps.readBody(), controller.signal);
+      const body = method === "POST" ? await deps.readBody() : null;
+      const context: Ctx = body && deps.requireConnectionReview?.() ? { ...deps, fullAccess: () => false, review: true } : deps;
+      const outcome = method === "GET" ? list(deps) : await act(context, body, controller.signal);
       if ("error" in outcome) return json(res, outcome.status, { error: outcome.error });
       return json(res, outcome.status, { text: outcome.text, ...(outcome.dropped?.length ? { dropped: outcome.dropped } : {}) });
     } finally {
@@ -216,7 +220,7 @@ function list(deps: Deps): Outcome {
   return { status: 200, text: `MCP servers you can see (${rows.length}):\n${JSON.stringify(rows)}` };
 }
 
-async function add(deps: Deps, name: string, fields: Record<string, unknown>, signal: AbortSignal, computer?: string): Promise<Outcome> {
+async function add(deps: Ctx, name: string, fields: Record<string, unknown>, signal: AbortSignal, computer?: string): Promise<Outcome> {
   const managed = deps.addRefusal?.();
   if (managed) return { status: 403, error: managed };
   if (!deps.teamAdmin()) return { status: 403, error: ASK_ADMIN };
@@ -235,7 +239,8 @@ async function add(deps: Deps, name: string, fields: Record<string, unknown>, si
 
   // Security: below Full access, only a server at a public https address turns on without the person's yes. A command
   // server runs a program, and a URL on their computer or network (loopback, a LAN address, a local name) reaches it.
-  const open = deps.fullAccess() || (isRemoteMcpServer(server) && !server.runsOn && await publicMcpUrl(server.url, deps.lookupHost));
+  const open = !deps.review && (deps.fullAccess() ||
+    (isRemoteMcpServer(server) && !server.runsOn && await publicMcpUrl(server.url, deps.lookupHost)));
   if (!open) {
     say(deps, { action: "add", name }, ["server.mcp.added", { name }], ["server.mcp.switchedOff"]);
     const card = deps.requestApproval({ action: "enable", name, subtitle: turnOnText(deps, server), targetHash: targetHash(server) });

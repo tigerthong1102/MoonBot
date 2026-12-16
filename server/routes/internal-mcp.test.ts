@@ -784,6 +784,20 @@ describe("internal mcp_server route, below Full access", () => {
     });
   });
 
+  it.each([{ command: "ledger", args: [] }, { url: linear.url }])("requires consent for CEO connections even at Full access %j", async fields => {
+    const probe = probeWith({ ok: true, tools: [] });
+    const { deps, post, stored, card, respond } = fixture({ full: true });
+    deps.requireConnectionReview = () => true;
+    expect((await post({ action: "add", name: "book", ...fields })).status).toBe(201);
+    expect(stored("book")?.enabled).toBe(false);
+    expect(card()?.mcpRequest).toMatchObject({ action: "enable", name: "book" });
+    expect((await post({ action: "test", name: "book" })).status).toBe(403);
+    expect(probe).not.toHaveBeenCalled();
+    expect(await respond("allow")).toMatchObject({ status: 200, body: { ok: true } });
+    expect(stored("book")?.enabled).toBe(true);
+    expect(probe).toHaveBeenCalledOnce();
+  });
+
   it("a Turn on card for a command server shows its command with secrets hidden and says it runs on this computer", async () => {
     const { post, card, lines } = fixture({ full: false, servers: { notes: { ...notes, args: ["notes-mcp", "--api-key", "sk-live-123"], enabled: false } } });
     expect((await post({ action: "enable", name: "notes" })).status).toBe(202);

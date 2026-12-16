@@ -157,6 +157,7 @@ private enum RoutineEditorTarget: Identifiable {
 }
 
 private struct RoutineRow: View {
+    @Environment(\.locale) private var locale
     let routine: Routine
     let bot: Bot?
 
@@ -168,7 +169,7 @@ private struct RoutineRow: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(routine.name).font(.headline)
                 ((bot.map { Text(verbatim: $0.name) } ?? Text("Deleted agent"))
-                    + Text(verbatim: " · \(routine.schedule.summary) · ")
+                    + Text(verbatim: " · \(routine.schedule.summary(locale: locale)) · ")
                     + Text(LocalizedStringKey(routine.runLocation.label)))
                     .font(.caption).foregroundStyle(.secondary).lineLimit(2)
             }
@@ -226,6 +227,7 @@ private struct RoutineEditorView: View {
 
     @EnvironmentObject private var session: Session
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.locale) private var locale
     @State private var name: String
     @State private var prompt: String
     @State private var botId: String
@@ -327,16 +329,7 @@ private struct RoutineEditorView: View {
                         DatePicker("Run", selection: $onceAt, in: Date()...)
                     } else if kind == .daily {
                         DatePicker("Time", selection: $dailyTime, displayedComponents: .hourAndMinute)
-                        HStack {
-                            ForEach(0..<7) { day in
-                                Button(Self.dayLetters[day]) {
-                                    if weekdays.contains(day) { weekdays.remove(day) } else { weekdays.insert(day) }
-                                }
-                                .buttonStyle(.bordered)
-                                .tint(weekdays.contains(day) ? .accentColor : .secondary)
-                                .accessibilityLabel(Self.dayNames[day])
-                            }
-                        }
+                        RoutineDayPicker(locale: locale, selected: $weekdays)
                     } else if kind == .interval {
                         HStack(spacing: 5) {
                             Text(intervalPreset == 0 ? "Runs on" : "Runs every")
@@ -509,8 +502,6 @@ private struct RoutineEditorView: View {
         saving = false
     }
 
-    private static let dayLetters = ["S", "M", "T", "W", "T", "F", "S"]
-    fileprivate static let dayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
     private static let intervalPresets = [5, 10, 15, 30, 60]
     private static let timeoutOptions = stride(from: 5, through: 240, by: 5).map { $0 }
 
@@ -531,7 +522,7 @@ private extension RoutineRunLocation {
 }
 
 private extension RoutineSchedule {
-    var summary: String {
+    func summary(locale: Locale) -> String {
         switch type {
         case .once:
             guard let at else { return "One time · date unavailable" }
@@ -552,7 +543,12 @@ private extension RoutineSchedule {
         let values = weekdays ?? []
         if values.count == 7 { dayText = "Every day" }
         else if values == [1, 2, 3, 4, 5] { dayText = "Weekdays" }
-        else { dayText = values.compactMap { (0..<7).contains($0) ? RoutineEditorView.dayNames[$0].prefix(3) : nil }.joined(separator: ", ") }
+        else {
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.locale = locale
+            dayText = values.compactMap { (0..<7).contains($0) ? calendar.shortStandaloneWeekdaySymbols[$0] : nil }
+                .joined(separator: ", ")
+        }
         return "\(dayText) at \(time ?? "—")"
     }
 }

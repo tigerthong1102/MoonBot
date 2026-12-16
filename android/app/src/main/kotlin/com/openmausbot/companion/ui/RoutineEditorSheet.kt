@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
@@ -58,6 +59,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -370,10 +372,11 @@ internal fun RoutineEditorSheet(
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
-                            RoutineRules.DAY_LETTERS.forEachIndexed { day, letter ->
+                            val locale = LocalConfiguration.current.locales[0]
+                            remember(locale) { RoutineRules.displayDays(locale) }.forEach { (day, letter, name) ->
                                 DayToggle(
                                     letter = letter,
-                                    name = RoutineRules.DAY_NAMES[day],
+                                    name = name,
                                     on = day in weekdays,
                                     onToggle = { on ->
                                         weekdays = if (on) weekdays + day else weekdays - day
@@ -804,7 +807,7 @@ private fun ValueRow(label: String, value: String, onClick: () -> Unit) {
 private fun DayToggle(letter: String, name: String, on: Boolean, onToggle: (Boolean) -> Unit) {
     Box(
         modifier = Modifier
-            .size(MIN_TOUCH_TARGET)
+            .sizeIn(minWidth = MIN_TOUCH_TARGET, minHeight = MIN_TOUCH_TARGET)
             .clip(CircleShape)
             .background(
                 if (on) {

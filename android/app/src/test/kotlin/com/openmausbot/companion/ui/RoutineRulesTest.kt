@@ -816,11 +816,19 @@ class RoutineRulesTest {
     }
 
     @Test
-    fun `the weekday row is Sunday-first, matching the wire's indices`() {
-        assertEquals(listOf("S", "M", "T", "W", "T", "F", "S"), RoutineRules.DAY_LETTERS)
-        assertEquals("Sunday", RoutineRules.DAY_NAMES.first())
-        assertEquals("Saturday", RoutineRules.DAY_NAMES.last())
-        assertEquals(setOf(1, 2, 3, 4, 5), RoutineRules.DEFAULT_WEEKDAYS)
+    fun `localized weekday order keeps the wire index of every day`() {
+        val us = RoutineRules.displayDays(Locale.US)
+        assertEquals(listOf("S", "M", "T", "W", "T", "F", "S"), us.map { it.letter })
+        assertEquals("Sunday", us.first().name)
+        assertEquals("Saturday", us.last().name)
+        assertEquals((0..6).toList(), us.map { it.index })
+        val de = RoutineRules.displayDays(Locale.GERMANY)
+        assertEquals(listOf(1, 2, 3, 4, 5, 6, 0), de.map { it.index })
+        assertEquals("Montag", de.first().name)
+        val fa = RoutineRules.displayDays(Locale.forLanguageTag("fa-IR"))
+        assertEquals(6, fa.first().index)
+        assertEquals((0..6).toSet(), fa.map { it.index }.toSet())
+        assertTrue(fa.all { it.name.isNotBlank() && it.letter.isNotBlank() })
     }
 
     private fun rotate(choice: AgentChoice): AgentChoice {

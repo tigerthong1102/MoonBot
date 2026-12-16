@@ -4,6 +4,21 @@ import XCTest
 @testable import StartupBot
 
 final class AppLanguageTests: XCTestCase {
+    func testLocalizedWeekdaysKeepScheduleIndices() {
+        let us = RoutineDayPicker.days(Locale(identifier: "en_US"))
+        let germany = RoutineDayPicker.days(Locale(identifier: "de_DE"))
+        let iran = RoutineDayPicker.days(Locale(identifier: "fa_IR"))
+        XCTAssertEqual(us.map(\.id), Array(0...6))
+        XCTAssertEqual(germany.map(\.id), [1, 2, 3, 4, 5, 6, 0])
+        XCTAssertEqual(germany.first?.name, "Montag")
+        XCTAssertEqual(iran.first?.id, 6)
+        for language in AppLanguage.companyChoices {
+            let days = RoutineDayPicker.days(language.locale!)
+            XCTAssertEqual(Set(days.map(\.id)), Set(0...6), language.rawValue)
+            XCTAssertTrue(days.allSatisfy { !$0.name.isEmpty && !$0.letter.isEmpty }, language.rawValue)
+        }
+    }
+
     func testLanguagePickerAndBundleExposeDesktopPacks() {
         let supported = [
             "en", "de", "es", "fr", "hi", "ja", "pt-BR", "zh-Hans", "zh-Hant",
@@ -52,6 +67,13 @@ final class AppLanguageTests: XCTestCase {
             defaults.set(language.rawValue, forKey: PrefKey.language)
             let deletion = AppLanguage.message("Delete “\(title)” and its conversation? This cannot be undone.")
             let retry = AppLanguage.message("\(reason) Start pairing again on your computer, then scan the new QR code.")
+            let header = AppLanguage.message("Switch thread: \(title)")
+            let count = 3
+            let expanded = AppLanguage.message("Expanded, \(count) threads")
+            let collapsed = AppLanguage.message("Collapsed, \(count) threads")
+            XCTAssertEqual(header.components(separatedBy: title).count, 2, language.rawValue)
+            XCTAssertNotEqual(expanded, collapsed, language.rawValue)
+            XCTAssertTrue(expanded.contains(where: \.isNumber), language.rawValue)
             XCTAssertEqual(deletion.components(separatedBy: title).count, 2, language.rawValue)
             XCTAssertEqual(retry.components(separatedBy: reason).count, 2, language.rawValue)
             if language != .english {

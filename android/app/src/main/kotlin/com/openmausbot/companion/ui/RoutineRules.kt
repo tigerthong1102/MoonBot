@@ -7,10 +7,13 @@ import com.openmausbot.companion.core.RoutineRun
 import com.openmausbot.companion.core.RoutineRunAvailability
 import com.openmausbot.companion.core.RoutineRunLocation
 import com.openmausbot.companion.core.RoutineSchedule
+import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
+import java.time.format.TextStyle
+import java.time.temporal.WeekFields
 import java.util.Locale
 
 object RoutineRules {
@@ -30,10 +33,20 @@ object RoutineRules {
 
     const val RECEIPT_LIMIT: Int = 50
 
-    val DAY_LETTERS: List<String> = listOf("S", "M", "T", "W", "T", "F", "S")
-    val DAY_NAMES: List<String> = listOf(
-        "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday",
-    )
+    data class Day(val index: Int, val letter: String, val name: String)
+
+    fun displayDays(locale: Locale): List<Day> {
+        val first = WeekFields.of(locale).firstDayOfWeek
+        return (0..6).map { offset ->
+            val day = first.plus(offset.toLong())
+            Day(
+                index = day.value % 7,
+                letter = day.getDisplayName(TextStyle.NARROW_STANDALONE, locale),
+                name = day.getDisplayName(TextStyle.FULL_STANDALONE, locale),
+            )
+        }
+    }
+
     val DEFAULT_WEEKDAYS: Set<Int> = setOf(1, 2, 3, 4, 5)
     const val DEFAULT_TIME: String = "09:00"
 
@@ -121,7 +134,9 @@ object RoutineRules {
         val dayText = when {
             values.size == 7 -> "Every day"
             values == listOf(1, 2, 3, 4, 5) -> "Weekdays"
-            else -> values.mapNotNull { DAY_NAMES.getOrNull(it)?.take(3) }.joinToString(", ")
+            else -> values.filter { it in 0..6 }.joinToString(", ") {
+                DayOfWeek.of(if (it == 0) 7 else it).getDisplayName(TextStyle.SHORT_STANDALONE, locale)
+            }
         }
         return "$dayText at ${schedule.time ?: "—"}"
     }

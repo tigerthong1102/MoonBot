@@ -35,7 +35,7 @@ function stagedSkillMatches(target: string, paths: string[], hash: string): bool
       return info.isDirectory() ? folders.has(path) && visit(full, path + "/") : info.isFile() && expected.has(path);
     });
   };
-  return visit(target) && skillFolderDigest(target, paths, { remember: false }) === hash;
+  return visit(target) && skillFolderDigest(target, paths) === hash;
 }
 
 /** Antigravity c57db0a9 permits GEMINI_HOME. Stage in its server-owned profile, never in a replaceable task directory.

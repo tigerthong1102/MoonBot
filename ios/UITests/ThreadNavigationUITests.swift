@@ -9,7 +9,7 @@ final class ThreadNavigationUITests: XCTestCase {
         let input = app.descendants(matching: .any).matching(identifier: "message-input").firstMatch
         XCTAssertTrue(input.waitForExistence(timeout: 5))
         input.tap()
-        try XCTSkipUnless(app.keyboards.firstMatch.waitForExistence(timeout: 10),
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10),
                           "Disconnect the hardware keyboard to exercise the software keyboard.")
         input.typeText("Unsent navigation test")
         let typed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "Unsent navigation test"), object: input)
@@ -214,9 +214,9 @@ final class ThreadNavigationUITests: XCTestCase {
     private func openGmail(in app: XCUIApplication) {
         let toggle = app.buttons["threads-toggle.preview-pepper"]
         toggle.tap()
-        XCTAssertEqual(toggle.value as? String, "Expanded, 3 threads")
         let gmail = app.buttons["thread.preview-gmail"]
         XCTAssertTrue(gmail.waitForExistence(timeout: 5))
+        XCTAssertEqual(toggle.value as? String, "Expanded, 3 threads")
         XCTAssertTrue(gmail.label.contains("Working"))
         XCTAssertTrue(app.buttons["thread.preview-icloud"].label.contains("Unread"))
         XCTAssertTrue(app.buttons["thread.preview-weekend"].label.contains("Queued"))

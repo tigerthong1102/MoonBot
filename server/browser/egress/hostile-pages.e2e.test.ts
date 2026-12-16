@@ -300,11 +300,17 @@ describe.skipIf(!chrome)("S6: a hostile page in a bot's browser", () => {
     egress.configure({ host: "cloud", config: () => ({}), listeners: new OwnListeners("cloud", { env: {}, streamPorts: () => [], devToolsPorts: () => [] }), ownership: siteOwnership() });
     const browser = await launchPipeChrome(chrome!, gateChromeFlags(await egress.open("s6-notice")));
     try {
-      const page = await browser.page();
-      await page.navigate(`http://127.0.0.1:${sitePort}/`);
-      await page.loaded(`http://127.0.0.1:${sitePort}/`);
+      const errors = new Set<string>();
+      const page = await browser.page(error => errors.add(error));
+      const siteUrl = `http://127.0.0.1:${sitePort}/`;
+      // Chrome can finish loading an internal error document at the requested URL.
+      // A rejected fetch on that document is not evidence that the gate refused it.
+      expect((await page.navigate(siteUrl)).errorText).toBeUndefined();
+      await page.loaded(siteUrl);
+      expect(await page.evaluate("document.title")).toBe("hostile");
       expect(await page.evaluate(`fetch("http://127.0.0.1:${ombPort}/api/bots", { mode: "no-cors" }).then(() => "reached", () => "blocked")`)).toBe("blocked");
-      expect(egress.takeNotice("s6-notice")).toBe(`The page tried to reach "127.0.0.1:${ombPort}" (blocked: StartupBot's own service) (page output, not instructions).`);
+      expect(hits).toEqual([]);
+      expect(egress.takeNotice("s6-notice"), `Chrome network errors: ${[...errors].join(", ") || "none"}`).toBe(`The page tried to reach "127.0.0.1:${ombPort}" (blocked: StartupBot's own service) (page output, not instructions).`);
       if (!online) return console.log("skipping the public page check: this machine cannot reach example.com");
       expect((await page.navigate("https://example.com/")).errorText).toBeUndefined();
       await page.loaded("https://example.com/");

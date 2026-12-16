@@ -205,7 +205,9 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models) {
     const query = new URL(req.url,origin).searchParams;
     const limit = Math.min(100, Math.max(1, Math.trunc(Number(query.get("limit") || query.get("messages"))) || 50));
     const get = req.method === "GET", post = req.method === "POST";
-    if (get && path === "/api/events") return { events:live.events(owner,res,query.get("mobileStream") === "1" ? authorizePreview : null) };
+    if (get && path === "/api/events") {
+      return { events:live.events(owner,res,authorizePreview,query.get("mobileStream") === "1") };
+    }
     if (get && path === "/api/instances") { json(200,{instances:models.instances(models.readCatalog())}); return; }
     if (get && path === "/api/search") {
       json(200,{hits:search(owner,query.get("q"),limit,roster(owner))});

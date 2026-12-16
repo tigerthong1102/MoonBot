@@ -103,8 +103,7 @@ class ServerPairingScreenTest {
         acceptScan()
         compose.onNodeWithText("Pair with this computer").performClick()
         compose.waitUntil(5_000) { scene.session.actionError == null && requests.any { it.path == "/api/auth/pair" } }
-        compose.waitUntil(5_000) { compose.onAllNodesWithText("Could not finish connecting to the server. Try again with the same code.").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("Pair with this computer").performScrollTo().performClick()
+        retryWhenReady("Pair with this computer", "Could not finish connecting to the server. Try again with the same code.")
         awaitPairing()
         val posts = requests.filter { it.path == "/api/auth/pair" }.map { it.body.readUtf8() }
         assertEquals(2, posts.size)
@@ -136,14 +135,20 @@ class ServerPairingScreenTest {
             "Pair with this computer"
         }
         compose.onNodeWithText(button).performScrollTo().performClick()
-        compose.waitUntil(5_000) {
-            compose.onAllNodesWithText("temporarily unavailable").fetchSemanticsNodes().isNotEmpty()
-        }
-        compose.onNodeWithText(button).performScrollTo().performClick()
+        retryWhenReady(button, "temporarily unavailable")
         awaitPairing()
         val posts = requests.filter { it.path == "/api/auth/pair" }.map { it.body.readUtf8() }
         assertEquals(2, posts.size)
         assertEquals(posts[0], posts[1])
+    }
+
+    private fun retryWhenReady(button: String, error: String) {
+        val ready = hasText(button) and isEnabled()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText(error).fetchSemanticsNodes().isNotEmpty() &&
+                compose.onAllNodes(ready).fetchSemanticsNodes().size == 1
+        }
+        compose.onNodeWithText(button).assertIsEnabled().performScrollTo().performClick()
     }
 
     private fun screenshot(name: String) {

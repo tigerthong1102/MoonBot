@@ -1,3 +1,5 @@
+import { EventEmitter } from "node:events";
+import { PassThrough } from "node:stream";
 import { existsSync, readFileSync, mkdtempSync, rmSync } from "node:fs";
 import { createServer, type AddressInfo, type Socket } from "node:net";
 import { tmpdir } from "node:os";
@@ -25,6 +27,35 @@ function alive(pid: number): boolean {
     return false;
   }
 }
+
+it.each(["abort", "overflow", "incomplete"])("waits for tree cleanup after shell close on %s", async reason => {
+  const child = Object.assign(new EventEmitter(), {
+    stdin: new PassThrough(), stdout: new PassThrough(), stderr: new PassThrough(),
+  });
+  let finish!: (stopped: boolean) => void;
+  const cleanup = new Promise<boolean>(resolve => { finish = resolve; });
+  const spawn = vi.spyOn(procs, "spawnCli").mockReturnValue(child as unknown as ReturnType<typeof procs.spawnCli>);
+  const kill = vi.spyOn(procs, "killCliTree").mockReturnValue(cleanup);
+  try {
+    const controller = new AbortController();
+    const exec = createExecutors({ botId: "shell-reporter", cwd: tmpdir(), internal: async () => ({ ok: false, body: {} }) });
+    const running = exec.shell({ command: "fixture", env: {}, where: "bot", tool: "shell", signal: controller.signal, maxBytes: 1 });
+    if (reason === "abort") controller.abort();
+    else child.stdout.write("xx");
+    expect(kill).toHaveBeenCalledOnce();
+    if (reason !== "incomplete") child.emit("close", 0);
+    expect(await Promise.race([running, new Promise(resolve => setImmediate(() => resolve("pending")))])).toBe("pending");
+    finish(reason !== "incomplete");
+    const result = await bounded(running, "tree cleanup");
+    expect(result.ok).toBe(false);
+    if (reason === "overflow") expect(result).toMatchObject({ tooLarge: true });
+    if (reason === "incomplete") expect(result).toMatchObject({ error: expect.stringContaining("could not confirm") });
+  } finally {
+    finish(false);
+    spawn.mockRestore();
+    kill.mockRestore();
+  }
+});
 
 it.runIf(process.platform === "linux").each(["abort", "overflow", "timeout"])("stops a shell command's child processes on %s", async (reason) => {
   const cwd = mkdtempSync(join(tmpdir(), "burger-shell-stop-"));

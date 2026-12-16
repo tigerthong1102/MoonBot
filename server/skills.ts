@@ -790,7 +790,7 @@ function commitNewSkillFiles(
   let published = false;
   try {
     writeSkillFolder(staged, files[0]!.content, files.slice(1));
-    const filesSha256 = skillFolderDigest(staged, files.slice(1).map((file) => file.path), { remember: false });
+    const filesSha256 = skillFolderDigest(staged, files.slice(1).map((file) => file.path));
     if (directoryEntryState(root) !== "directory" || entryExistsWithoutFollowing(target)) {
       throw new Error("the workspace skills path changed during installation");
     }

@@ -2100,15 +2100,21 @@ describe("ACP turns (fake CLI)", () => {
   it("does not expire an agent while a person is answering an approval", async () => {
     process.env.OPENMAUS_ACP_PROMPT_IDLE_TIMEOUT_MS = "150";
     await create(AcmeDriver, "permission");
-    await instance.adapter.sendTurn({ threadId: "t-idle-approval", text: "go", approvalMode: "ask" });
-    const opened = await recorder.until(e => e.type === "request.opened");
-    await new Promise(resolve => setTimeout(resolve, 450));
-    expect(recorder.events.some(e => e.type === "turn.completed")).toBe(false);
-    await instance.adapter.respondToRequest("t-idle-approval", (opened as { requestId: string }).requestId, { behavior: "allow" });
-    expect(await recorder.until(e => e.type === "turn.completed")).toMatchObject({ ok: true });
-    await new Promise(resolve => setTimeout(resolve, 300));
-    expect(recorder.events.some(e => e.type === "runtime.error")).toBe(false);
-  });
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    try {
+      await instance.adapter.sendTurn({ threadId: "t-idle-approval", text: "go", approvalMode: "ask" });
+      const opened = await recorder.until(e => e.type === "request.opened" || e.type === "runtime.error");
+      expect(opened).toMatchObject({ type: "request.opened" });
+      await vi.advanceTimersByTimeAsync(450);
+      expect(recorder.events.some(e => e.type === "turn.completed")).toBe(false);
+      await instance.adapter.respondToRequest("t-idle-approval", (opened as { requestId: string }).requestId, { behavior: "allow" });
+      expect(await recorder.until(e => e.type === "turn.completed")).toMatchObject({ ok: true });
+      await vi.advanceTimersByTimeAsync(300);
+      expect(recorder.events.some(e => e.type === "runtime.error")).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  }, 10_000);
 
   it.each([AcmeDriver, QwenAgentDriver])("does not expire $driverKind while a tool it started is still running", async (driver) => {
     process.env.OPENMAUS_ACP_PROMPT_IDLE_TIMEOUT_MS = "150";

@@ -23,7 +23,7 @@ export function spamReport(db: D1Database, user: string, room: string) {
 export const attachmentExtensions = [
   "png", "jpg", "jpeg", "gif", "webp", "heic", "heif", "avif",
   "mp3", "wav", "m4a", "webm", "mp4", "mov",
-  "pdf", "docx", "xlsx", "pptx", "txt", "csv", "md",
+  "pdf", "docx", "xlsx", "pptx", "txt", "csv", "md", "markdown",
 ];
 
 export function checkAttachmentName(name: string) {

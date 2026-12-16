@@ -189,6 +189,10 @@ async function handle(request: Request, env: InboxEnv, ctx: ExecutionContext) {
   const silent = result.headers.get("x-inbox-internal-silent") === "1";
   result.headers.delete("x-inbox-internal-silent");
   if (!silent && env.SIGNALS && result.ok && req.method === "POST") {
+    if (/^\/api\/rooms\/[a-f0-9-]{36}\/(block|report|leave)$/.test(url.pathname) || url.pathname === "/api/blocks") {
+      ctx.waitUntil(env.SIGNALS.getByName(session.user.id).notify()
+        .catch(() => console.error("inbox account notification failed")));
+    }
     const match = /^\/api\/rooms\/([a-f0-9-]{36})\/(posts|moderate|accept|remove|leave|invite|bots|twin|routine-questions)$/.exec(url.pathname);
     const creates = url.pathname === "/api/rooms" || url.pathname === "/api/join";
     const room = match?.[1] ?? (creates ? (await result.clone().json<{id:string}>()).id : null);
@@ -227,7 +231,7 @@ export default {
   },
   async scheduled(_event, env) {
     const { results } = await env.DB.prepare(`SELECT name FROM sqlite_master WHERE type IN ('table','index')
-      AND name IN ('inbox_twin_pairings','inbox_exact_grants','inbox_generated_grants','inbox_generated_leases','inbox_contact_pair')`).all<{ name: string }>();
+      AND name IN ('inbox_twin_pairings','inbox_exact_grants','inbox_generated_grants','inbox_generated_leases','inbox_contact_pair','inbox_spam_reports')`).all<{ name: string }>();
     const tables = new Set(results.map(({ name }) => name));
     const onlineSchema = tables.has("inbox_generated_leases");
     const now = Date.now();
@@ -237,6 +241,9 @@ export default {
       env.DB.prepare("DELETE FROM inbox_generated_limits WHERE enforce_until<=?").bind(now),
       env.DB.prepare("DELETE FROM inbox_generated_attempts WHERE reserved_at<=?").bind(now-86400000),
     ] : [];
+    if (tables.has("inbox_spam_reports")) {
+      cleanup.push(env.DB.prepare("DELETE FROM inbox_spam_reports WHERE created<?").bind(now - inboxRetention));
+    }
     if (tables.has("inbox_generated_grants")) {
       if (!onlineSchema) cleanup.push(env.DB.prepare("DELETE FROM inbox_generated_grants WHERE expires<=?").bind(now));
       cleanup.push(env.DB.prepare("DELETE FROM inbox_generated_revoked WHERE expires<=?").bind(now));
@@ -252,7 +259,6 @@ export default {
     }
     await env.DB.batch([
       ...cleanup,
-      env.DB.prepare("DELETE FROM inbox_spam_reports WHERE created<?").bind(Date.now() - inboxRetention),
       env.DB.prepare("DELETE FROM inbox_bot_rounds WHERE expires<=?").bind(Date.now()),
       env.DB.prepare("DELETE FROM inbox_bot_claims WHERE expires<=?").bind(Date.now()),
       env.DB.prepare("DELETE FROM inbox_uploads WHERE ready=0 AND created<?").bind(Date.now() - 3600_000),

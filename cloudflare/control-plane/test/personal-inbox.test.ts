@@ -2644,3 +2644,17 @@ it("does not recreate an ignored contact request or send an implicit guest invit
   expect((await call("rooms",a.cookie,{...input,guest:{locale:"vi"}})).status).toBe(400);
   expect(await (await call("rooms",b.cookie)).json()).toEqual({rooms:[]});
 });
+
+it("respects a declined legacy email invitation when opening by username from either account", async () => {
+  const a = await login("a@example.test"), b = await login("b@example.test");
+  const id = uuid();
+  expect((await call("rooms",a.cookie,{kind:"direct",id,email:b.email})).ok).toBe(true);
+  expect((await call("rooms/"+id+"/leave",b.cookie,{})).ok).toBe(true);
+  for (const [from,to] of [[a,b],[b,a]]) {
+    for (const target of [to.email, "@"+to.username]) {
+      expect((await call("rooms",from.cookie,{kind:"contact",id:uuid(),target})).status).toBe(404);
+    }
+  }
+  expect(await (await call("rooms",b.cookie)).json()).toEqual({rooms:[]});
+  expect((await (await call("rooms",a.cookie)).json<{rooms:unknown[]}>()).rooms).toHaveLength(1);
+});

@@ -24,6 +24,9 @@ export async function openContact(db: D1Database, actor: string, input: z.infer<
       SELECT ?4,'direct','@'||h.handle,?1,?2,?5 FROM inbox_twin_handles h JOIN "user" u ON u.id=h.owner
       WHERE h.owner=?2 AND u.emailVerified=1 AND ${match}
       AND NOT EXISTS (${existing})
+      AND NOT EXISTS (SELECT 1 FROM inbox_rooms prior WHERE prior.kind='direct' AND prior.contact_peer IS NULL
+        AND ((prior.owner=?1 AND prior.title=u.email)
+          OR (prior.owner=?2 AND prior.title=(SELECT email FROM "user" WHERE id=?1))))
       AND NOT EXISTS (SELECT 1 FROM inbox_blocks WHERE (person=?1 AND sender=?2) OR (person=?2 AND sender=?1))
       AND (SELECT count(*) FROM inbox_rooms WHERE owner=?1)<100
       AND (SELECT count(*) FROM inbox_members WHERE person=?2 AND state='pending')<50`)

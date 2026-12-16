@@ -112,7 +112,7 @@
     <string name="ui_image_unavailable">Hình ảnh không khả dụng</string>
     <string name="ui_instruction_optional">Chỉ dẫn (tùy chọn)</string>
     <string name="ui_is_ready">%1$s đã sẵn sàng</string>
-    <string name="ui_it_was_removed_from_the_computer_s_phone_settings_or_the_pairing">Điện thoại này đã bị gỡ khỏi mục Điện thoại trên máy tính hoặc liên kết ghép nối đã được đặt lại.</string>
+    <string name="ui_it_was_removed_from_the_computer_s_phone_settings_or_the_pairing">Điện thoại này đã bị gỡ khỏi Cài đặt → Thiết bị trên máy tính hoặc thông tin ghép nối đã được đặt lại.</string>
     <string name="ui_label">Nhãn</string>
     <string name="ui_last_used">DÙNG GẦN ĐÂY</string>
     <string name="ui_load_earlier_messages">Tải tin nhắn trước đó</string>
@@ -251,7 +251,7 @@
     <string name="ui_send_to_startupbot">Gửi đến StartupBot</string>
     <string name="ui_sending">Đang gửi…</string>
     <string name="ui_settings">Cài đặt</string>
-    <string name="ui_settingspolicy_edit_address_message">Hãy nhập bất cứ thiết lập Phone nào trong chương trình máy tính. Việc ghép đôi được giữ nguyên.</string>
+    <string name="ui_settingspolicy_edit_address_message">Trên máy tính, chọn “Kết nối điện thoại” trong menu tài khoản. Nếu có địa chỉ bên cạnh mã QR, hãy nhập vào đây. Bạn không cần ghép nối lại.</string>
     <string name="ui_settingspolicy_not_here">Hãy quản lý khóa API, ghép nối và máy ảo cục bộ trên máy tính. Điện thoại này không được phép thay đổi các thiết lập đó.</string>
     <string name="ui_settingspolicy_notifications_footer">Khi StartupBot đang kết nối, bạn sẽ nhận thông báo về yêu cầu phê duyệt và công việc đã hoàn thành. Nếu ứng dụng chạy nền trong chốc lát, bạn có thể nhận thông báo bị lỡ khi quay lại. Khi ứng dụng đã đóng, bạn sẽ không nhận được thông báo.</string>
     <string name="ui_settingspolicy_unpair_confirm_message">Bạn sẽ cần mã ghép nối mới để kết nối lại.</string>
@@ -334,13 +334,13 @@
     <string name="ui_your_computer_could_not_open_its_credential_store_so_it_cannot_s">Máy tính chưa mở được kho thông tin xác thực nên chưa xác định được tài khoản nào đang kết nối. Các kết nối vẫn được giữ nguyên. Khởi động lại StartupBot trên máy tính thường sẽ khắc phục được lỗi này.</string>
     <string name="pairing_invalid_code">Đây không phải mã QR ghép nối của StartupBot.</string>
     <string name="pairing_failure">Không thể ghép nối.</string>
-    <string name="pairing_no_address">Máy tính chưa trả về địa chỉ. Hãy nhập địa chỉ trong mục Điện thoại ở phần Cài đặt trên máy tính.</string>
+    <string name="pairing_no_address">Không lấy được địa chỉ máy tính. Nếu có địa chỉ bên cạnh mã QR trên máy tính, hãy nhập vào đây.</string>
     <string name="pairing_discovery_permission">Để tìm thiết bị trên mạng này, hãy cấp quyền %1$s. Hiện quyền này đang tắt. Bạn vẫn có thể quét mã QR hoặc nhập địa chỉ bên dưới.</string>
     <string name="pairing_scan_instructions">Quét mã QR, kiểm tra tên máy tính rồi xác nhận. StartupBot sẽ tự điền địa chỉ và thông tin xác thực dùng một lần qua kết nối bảo mật.</string>
     <string name="pairing_wifi_help">Chưa tìm thấy máy. Hãy kết nối điện thoại và máy tính vào cùng mạng Wi-Fi. Mạng khách thường chặn các thiết bị tìm thấy nhau. Bạn cũng có thể nhập địa chỉ bên dưới.</string>
-    <string name="pairing_tailscale_help">Nếu vẫn chưa thấy máy tính, hãy cài Tailscale trên cả hai thiết bị và đăng nhập cùng một tài khoản. Nhập tên kết thúc bằng .ts.net trong phần cài đặt Điện thoại vào ô bên dưới.</string>
+    <string name="pairing_tailscale_help">Nếu vẫn chưa thấy máy tính, hãy cài Tailscale trên cả hai thiết bị và đăng nhập cùng một tài khoản. Nhập tên máy tính có đuôi .ts.net vào ô bên dưới.</string>
     <string name="pairing_invalid_address">Nhập địa chỉ https:// an toàn, địa chỉ dạng 192.168.1.42:8810 hoặc tên máy như macbook.tail1234.ts.net.</string>
-    <string name="pairing_manual_help">Nhập địa chỉ hiển thị trong mục Điện thoại trên máy tính. Bạn có thể dùng địa chỉ https://, địa chỉ mạng cục bộ hoặc tên Tailscale như macbook.tail1234.ts.net:8810.</string>
+    <string name="pairing_manual_help">Nhập địa chỉ bên cạnh mã QR trên máy tính. Bạn có thể dùng địa chỉ bảo mật (https://), địa chỉ mạng nội bộ hoặc tên Tailscale như macbook.tail1234.ts.net:8810.</string>
     <string name="chat_photo_library">Thư viện ảnh</string>
     <string name="chat_add_a_photo_to_this_message">Thêm ảnh vào tin nhắn này</string>
     <string name="chat_choose_file">Chọn tệp</string>
@@ -366,8 +366,8 @@
     <string name="settings_open_notification_settings">Mở cài đặt thông báo</string>
     <string name="pairing_discovery_retrying">Quá trình tìm máy trong mạng bị gián đoạn. Đang thử lại…</string>
     <string name="pairing_discovery_off">Quyền truy cập mạng cục bộ đang tắt. Hãy cho phép tìm thiết bị ở gần hoặc nhập địa chỉ Tailscale bên dưới.</string>
-    <string name="pairing_discovery_unavailable">Hiện chưa tìm được máy tính trong mạng. Hãy nhập địa chỉ hiển thị ở mục Điện thoại trong phần Cài đặt trên máy tính vào ô bên dưới.</string>
-    <string name="pairing_discovery_interrupted">Điện thoại liên tục bị gián đoạn khi tìm máy trong mạng. Hãy nhập địa chỉ hiển thị ở mục Điện thoại trong phần Cài đặt trên máy tính vào ô bên dưới.</string>
+    <string name="pairing_discovery_unavailable">Hiện chưa thể tìm thiết bị trong mạng nội bộ. Nếu có địa chỉ bên cạnh mã QR trên máy tính, hãy nhập vào đây.</string>
+    <string name="pairing_discovery_interrupted">Điện thoại này nhiều lần phải dừng tìm kiếm trong mạng nội bộ. Nếu có địa chỉ bên cạnh mã QR trên máy tính, hãy nhập vào đây.</string>
     <string name="ui_command_computer">Xem màn hình trực tiếp và điều khiển máy tính</string>
     <string name="ui_command_threads">Xem và quản lý cuộc trò chuyện</string>
     <string name="ui_command_diff">Xem các thay đổi và bản vá Git mới nhất</string>

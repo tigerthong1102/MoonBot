@@ -112,7 +112,7 @@
     <string name="ui_image_unavailable">Зображення недоступне</string>
     <string name="ui_instruction_optional">Інструкція (опозиційна)</string>
     <string name="ui_is_ready">%1$s: усе готово</string>
-    <string name="ui_it_was_removed_from_the_computer_s_phone_settings_or_the_pairing">Він був видалений з налаштувань телефону комп\'ютера, або пара була відновлена.</string>
+    <string name="ui_it_was_removed_from_the_computer_s_phone_settings_or_the_pairing">Цей телефон видалено на комп’ютері в розділі «Налаштування» → «Пристрої» або налаштування сполучення скинуто.</string>
     <string name="ui_label">Етикетка</string>
     <string name="ui_last_used">Останнє використання</string>
     <string name="ui_load_earlier_messages">Завантажити попередні повідомлення</string>
@@ -249,7 +249,7 @@
     <string name="ui_send_to_startupbot">Надіслати до StartupBot</string>
     <string name="ui_sending">Надсилаємо…</string>
     <string name="ui_settings">Параметри</string>
-    <string name="ui_settingspolicy_edit_address_message">Використайте адресу з налаштувань телефона на комп’ютері. Пара збережеться.</string>
+    <string name="ui_settingspolicy_edit_address_message">На комп’ютері в меню облікового запису виберіть «Підключити телефон». Якщо поруч із QR-кодом є адреса, введіть її тут. Сполучення збережеться.</string>
     <string name="ui_settingspolicy_not_here">Ключами API, сполученням і локальною віртуальною машиною можна керувати на комп’ютері. Система забороняє змінювати ці налаштування з цього телефона.</string>
     <string name="ui_settingspolicy_notifications_footer">Поки StartupBot підключено, ви отримуєте сповіщення про запити на схвалення та завершені завдання. Якщо програма ненадовго перейшла у фоновий режим, після повернення можуть надійти пропущені сповіщення. Коли програму закрито, сповіщення не надходять.</string>
     <string name="ui_settingspolicy_unpair_confirm_message">Вам знадобиться новий код для підключення знову.</string>
@@ -334,13 +334,13 @@
     <string name="ui_your_computer_could_not_open_its_credential_store_so_it_cannot_s">Ваш комп\'ютер не міг відкрити свій аутентичний магазин, тому він не може сказати, які облікові записи підключені. Ніщо не було відключено — відновлення StartupBot на вашому комп\'ютері зазвичай очищає це.</string>
     <string name="pairing_invalid_code">Це не QR-код для створення пари зі StartupBot.</string>
     <string name="pairing_failure">Не вдалося створити пару.</string>
-    <string name="pairing_no_address">Цей комп\'ютер не відповів адресою. Введіть адресу, що відображається в налаштуваннях телефону.</string>
+    <string name="pairing_no_address">Не вдалося отримати адресу комп’ютера. Якщо поруч із QR-кодом на комп’ютері є адреса, введіть її тут.</string>
     <string name="pairing_discovery_permission">Щоб шукати пристрої в цій мережі, надайте доступ до %1$s. Зараз доступ вимкнено. Ви можете відсканувати QR-код або ввести адресу нижче.</string>
     <string name="pairing_scan_instructions">Скануйте QR-код, перевірте ім\'я комп\'ютера і підтвердіть його. Адреса та одноразовий сертифікат заповнюються для вас безпечно.</string>
     <string name="pairing_wifi_help">Поки що нічого не знайдено. Переконайтеся, що цей телефон і ваш комп’ютер підключено до однієї мережі Wi-Fi. Гостьова мережа часто заважає пристроям виявляти один одного. Ви завжди можете ввести адресу нижче.</string>
-    <string name="pairing_tailscale_help">Якщо він ніколи не з\'являється, встановіть Tailscale на обох і ввімкніться в той же обліковий запис — налаштування телефонів потім покажуть ім\'я, що закінчується в .ts.net, щоб ввімкнутися нижче.</string>
+    <string name="pairing_tailscale_help">Якщо комп’ютер досі не з’явився, установіть Tailscale на обох пристроях і ввійдіть в один обліковий запис. Нижче введіть ім’я комп’ютера із закінченням .ts.net.</string>
     <string name="pairing_invalid_address">Введіть безпечну адресу https://, 192.168.1.42:8810, або назву, як macbook.tail1234.ts.net.</string>
-    <string name="pairing_manual_help">Що б не було в налаштуваннях телефону на вашому комп\'ютері — безпечний https://-адрес, адреса на цій мережі або ім\'я Tailscale, як macbook.tail1234.ts.net:8810.</string>
+    <string name="pairing_manual_help">Використайте адресу поруч із QR-кодом на комп’ютері. Це може бути захищена адреса (https://), адреса в локальній мережі або ім’я Tailscale, наприклад macbook.tail1234.ts.net:8810.</string>
     <string name="chat_photo_library">Фототека</string>
     <string name="chat_add_a_photo_to_this_message">Додайте фото до цієї повідомлення</string>
     <string name="chat_choose_file">Вибір файлу</string>
@@ -366,8 +366,8 @@
     <string name="settings_open_notification_settings">Відкриті повідомлення</string>
     <string name="pairing_discovery_retrying">Місцеві відкриття були припинені. Відступ...</string>
     <string name="pairing_discovery_off">Доступ до локальної мережі вимкнено. Надайте дозвіл на доступ до пристроїв поблизу або введіть адресу Tailscale нижче.</string>
-    <string name="pairing_discovery_unavailable">Місцеві відкриття зараз не доступні. Введіть адресу, що відображається в налаштуваннях телефону нижче.</string>
-    <string name="pairing_discovery_interrupted">Місцеві відкриття продовжують перериватися на цьому телефоні. Введіть адресу, що відображається в налаштуваннях телефону нижче.</string>
+    <string name="pairing_discovery_unavailable">Пошук у локальній мережі зараз недоступний. Якщо поруч із QR-кодом на комп’ютері є адреса, введіть її тут.</string>
+    <string name="pairing_discovery_interrupted">На цьому телефоні пошук у локальній мережі постійно переривається. Якщо поруч із QR-кодом на комп’ютері є адреса, введіть її тут.</string>
     <string name="ui_command_computer">Відкритий екран і контрольні системи на робочому столі</string>
     <string name="ui_command_threads">Переглянути та управляти смугами</string>
     <string name="ui_command_diff">Перевірте останні зміни і пакети</string>

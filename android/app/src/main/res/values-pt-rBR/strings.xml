@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="ui_1_open_startupbot_settings_phone">1. StartupBot → Configurações → Celular</string>
+    <string name="ui_1_open_startupbot_settings_phone">1. Abra o menu da sua conta no StartupBot</string>
     <string name="ui_1_row">1 linha</string>
     <string name="ui_1_step">1 passo</string>
-    <string name="ui_2_choose_set_up_a_phone">2. Selecione Configurar um telefone</string>
+    <string name="ui_2_choose_set_up_a_phone">2. Selecione “Conectar seu celular”</string>
     <string name="ui_6_digit_or_abcd_efgh_jklm_code">Código de 6 dígitos ou ABCD-EFGH-JKLM</string>
     <string name="ui_account_alias">Apelido da conta</string>
     <string name="ui_account_details_are_unavailable_from_this_provider_refresh_after">Os dados da conta não estão disponíveis neste provedor. Atualize quando a autorização for concluída.</string>
@@ -112,7 +112,7 @@
     <string name="ui_image_unavailable">Imagem indisponível</string>
     <string name="ui_instruction_optional">Instruções (Opcional)</string>
     <string name="ui_is_ready">%1$s já está funcionando</string>
-    <string name="ui_it_was_removed_from_the_computer_s_phone_settings_or_the_pairing">Foi removido das configurações do telefone do computador, ou a paragem foi resetada.</string>
+    <string name="ui_it_was_removed_from_the_computer_s_phone_settings_or_the_pairing">Este celular foi removido em Configurações → Dispositivos no computador ou o pareamento foi redefinido.</string>
     <string name="ui_label">Etiquetas</string>
     <string name="ui_last_used">Última usada</string>
     <string name="ui_load_earlier_messages">Carregar mensagens anteriores</string>
@@ -249,12 +249,12 @@
     <string name="ui_send_to_startupbot">Enviar para StartupBot</string>
     <string name="ui_sending">Enviando…</string>
     <string name="ui_settings">Configurações</string>
-    <string name="ui_settingspolicy_edit_address_message">Insira quaisquer configurações do telefone no seu computador. O próprio par é mantido.</string>
+    <string name="ui_settingspolicy_edit_address_message">No computador, selecione “Conectar seu celular” no menu da conta. Se aparecer um endereço ao lado do QR code, digite-o aqui. O pareamento será mantido.</string>
     <string name="ui_settingspolicy_not_here">As chaves de API, o pareamento e a máquina virtual local são gerenciados no computador. O sistema não permite alterar essas configurações pelo celular.</string>
     <string name="ui_settingspolicy_notifications_footer">Enquanto o StartupBot estiver conectado, você receberá notificações de pedidos de aprovação e tarefas concluídas. Se o app ficar pouco tempo em segundo plano, você poderá receber os avisos pendentes ao voltar. Com o app fechado, você não receberá notificações.</string>
     <string name="ui_settingspolicy_unpair_confirm_message">Você precisará de um novo código de par para se conectar novamente.</string>
     <string name="ui_settingspolicy_unpair_confirm_title">Desemparelhar este telefone?</string>
-    <string name="ui_settingspolicy_unpair_footer">O emparelhamento será removido apenas deste telefone. Para bloquear todo o acesso ao computador, remova o dispositivo em StartupBot → Configurações → Celular.</string>
+    <string name="ui_settingspolicy_unpair_footer">O pareamento será removido apenas deste celular. Para revogar o acesso, abra o StartupBot no computador, acesse Configurações → Dispositivos e remova este celular.</string>
     <string name="ui_settingspolicy_workspace_footer">Você pode gerenciar os agendamentos de rotinas aqui com segurança. As chaves dos provedores, os segredos de webhook, o pareamento, a revogação de acesso, a máquina virtual local e a política de execução do agente ficam no computador.</string>
     <string name="ui_share">Compartilhar</string>
     <string name="ui_show">Mostrar</string>
@@ -334,13 +334,13 @@
     <string name="ui_your_computer_could_not_open_its_credential_store_so_it_cannot_s">Seu computador não poderia abrir sua loja de credenciais, então ele não pode dizer quais contas estão conectadas. Nada foi desligado – reiniciar StartupBot no seu computador geralmente desligou isso.</string>
     <string name="pairing_invalid_code">Este não é um código QR de emparelhamento do StartupBot.</string>
     <string name="pairing_failure">Falha ao emparelhar.</string>
-    <string name="pairing_no_address">O computador não respondeu com um endereço. Envie o endereço mostrado nas configurações de telefone em vez disso.</string>
+    <string name="pairing_no_address">Não foi possível obter o endereço do computador. Se aparecer um endereço ao lado do QR code no computador, digite-o aqui.</string>
     <string name="pairing_discovery_permission">Para encontrar dispositivos nesta rede, permita o acesso a %1$s. O acesso está desativado. Você ainda pode escanear o código QR ou digitar um endereço abaixo.</string>
     <string name="pairing_scan_instructions">Escanear o código QR, verificar o nome do computador e confirmar. O endereço e o certificado de uma vez são preenchidos com segurança para você.</string>
     <string name="pairing_wifi_help">Ainda não encontramos nada. Verifique se este celular e o computador estão na mesma rede Wi-Fi. Uma rede de convidados costuma impedir que os dispositivos se encontrem. Você também pode digitar o endereço abaixo.</string>
-    <string name="pairing_tailscale_help">Se nunca aparecer, instale Tailscale em ambos e entre na mesma conta — as configurações do telefone mostrarão então um nome que termina em .ts.net para entrar abaixo.</string>
+    <string name="pairing_tailscale_help">Se o computador ainda não aparecer, instale o Tailscale nos dois dispositivos e entre na mesma conta. Digite abaixo o nome do computador que termina em .ts.net.</string>
     <string name="pairing_invalid_address">Entre um endereço seguro https://, 192.168.1.42:8810, ou um nome como macbook.tail1234.ts.net.</string>
-    <string name="pairing_manual_help">Qualquer que seja a configuração do telefone no seu computador – um endereço https:// seguro, um endereçamento nesta rede, ou um nome Tailscale como macbook.tail1234.ts.net:8810.</string>
+    <string name="pairing_manual_help">Use o endereço ao lado do QR code no computador. Pode ser um endereço seguro (https://), um endereço da rede local ou um nome do Tailscale como macbook.tail1234.ts.net:8810.</string>
     <string name="chat_photo_library">Biblioteca de fotos</string>
     <string name="chat_add_a_photo_to_this_message">Adicione uma foto a esta mensagem</string>
     <string name="chat_choose_file">Escolher arquivo</string>
@@ -366,8 +366,8 @@
     <string name="settings_open_notification_settings">Sinais de notificação aberta</string>
     <string name="pairing_discovery_retrying">A descoberta local foi interrompida. Retiro...</string>
     <string name="pairing_discovery_off">O acesso à rede local está desativado. Ative a permissão de acesso a dispositivos próximos ou digite um endereço do Tailscale abaixo.</string>
-    <string name="pairing_discovery_unavailable">A descoberta local não está disponível atualmente. Entre o endereço mostrado nas configurações de telefone abaixo.</string>
-    <string name="pairing_discovery_interrupted">A descoberta local continua a ficar interrompida neste telefone. Entre o endereço mostrado nas configurações de telefone abaixo.</string>
+    <string name="pairing_discovery_unavailable">Não é possível pesquisar na rede local agora. Se aparecer um endereço ao lado do QR code no computador, digite-o aqui.</string>
+    <string name="pairing_discovery_interrupted">A busca na rede local é interrompida com frequência neste celular. Se aparecer um endereço ao lado do QR code no computador, digite-o aqui.</string>
     <string name="ui_command_computer">Open Live Screen e Controles de Desktop</string>
     <string name="ui_command_threads">Ver e gerenciar as cadeias</string>
     <string name="ui_command_diff">Verifique as últimas alterações e patches do git</string>

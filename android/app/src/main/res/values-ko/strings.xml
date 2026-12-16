@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="ui_1_open_startupbot_settings_phone">1. StartupBot → 설정 → 휴대폰</string>
+    <string name="ui_1_open_startupbot_settings_phone">1. StartupBot 앱에서 계정 메뉴 열기</string>
     <string name="ui_1_row">1행</string>
     <string name="ui_1_step">1단계</string>
-    <string name="ui_2_choose_set_up_a_phone">2. 휴대전화 설정 선택</string>
+    <string name="ui_2_choose_set_up_a_phone">2. ‘휴대폰 연결’ 선택</string>
     <string name="ui_6_digit_or_abcd_efgh_jklm_code">6자리 코드 또는 ABCD-EFGH-JKLM</string>
     <string name="ui_account_alias">계정 별칭</string>
     <string name="ui_account_details_are_unavailable_from_this_provider_refresh_after">이 제공업체의 계정 정보를 확인할 수 없습니다. 인증이 끝나면 새로고침하세요.</string>
@@ -112,7 +112,7 @@
     <string name="ui_image_unavailable">이미지를 볼 수 없음</string>
     <string name="ui_instruction_optional">옵션 (Optional)</string>
     <string name="ui_is_ready">%1$s 준비 완료</string>
-    <string name="ui_it_was_removed_from_the_computer_s_phone_settings_or_the_pairing">컴퓨터의 전화 설정에서 제거되었거나, 쌍이 다시 설정되었습니다.</string>
+    <string name="ui_it_was_removed_from_the_computer_s_phone_settings_or_the_pairing">컴퓨터의 설정 → 기기에서 이 휴대전화가 제거되었거나 페어링이 초기화되었습니다.</string>
     <string name="ui_label">라벨</string>
     <string name="ui_last_used">마지막 사용</string>
     <string name="ui_load_earlier_messages">이전 메시지 불러오기</string>
@@ -249,12 +249,12 @@
     <string name="ui_send_to_startupbot">StartupBot에 보내기</string>
     <string name="ui_sending">보내는 중…</string>
     <string name="ui_settings">설정</string>
-    <string name="ui_settingspolicy_edit_address_message">컴퓨터의 휴대전화 설정에 표시된 주소를 사용하세요. 페어링은 유지됩니다.</string>
+    <string name="ui_settingspolicy_edit_address_message">컴퓨터의 계정 메뉴에서 ‘휴대폰 연결’을 선택하세요. QR 코드 옆에 주소가 표시되면 여기에 입력하세요. 페어링은 유지됩니다.</string>
     <string name="ui_settingspolicy_not_here">API 키, 페어링, 로컬 가상 머신은 컴퓨터에서 관리합니다. 이 휴대전화에서는 변경할 수 없도록 설정되어 있습니다.</string>
     <string name="ui_settingspolicy_notifications_footer">StartupBot이 연결된 동안 승인 요청과 작업 완료 알림을 받을 수 있습니다. 앱이 잠시 백그라운드로 전환된 경우 돌아오면 놓친 알림이 표시될 수 있습니다. 앱을 종료하면 알림이 오지 않습니다.</string>
     <string name="ui_settingspolicy_unpair_confirm_message">다시 연결하기 위해서는 새 쌍 코드가 필요합니다.</string>
     <string name="ui_settingspolicy_unpair_confirm_title">이 휴대전화의 페어링 해제?</string>
-    <string name="ui_settingspolicy_unpair_footer">이 휴대전화에서만 페어링이 해제됩니다. 컴퓨터 접근 권한을 취소하려면 컴퓨터에서 StartupBot을 열고 설정 → 기기에서 이 휴대전화를 제거하세요.</string>
+    <string name="ui_settingspolicy_unpair_footer">이 휴대전화에서만 페어링이 해제됩니다. 컴퓨터 접근 권한을 취소하려면 컴퓨터의 StartupBot 앱에서 설정 → 기기로 이동해 이 휴대전화를 제거하세요.</string>
     <string name="ui_settingspolicy_workspace_footer">여기에서 루틴 실행 일정을 관리할 수 있습니다. 제공업체 키, 웹훅 비밀 키, 페어링, 접근 권한 취소, 로컬 가상 머신, 에이전트 실행 정책은 컴퓨터에서 관리합니다.</string>
     <string name="ui_share">공유</string>
     <string name="ui_show">표시</string>
@@ -334,13 +334,13 @@
     <string name="ui_your_computer_could_not_open_its_credential_store_so_it_cannot_s">컴퓨터는 인증 스토어를 열 수 없으므로 어떤 계정이 연결되어 있는지 말할 수 없습니다. 아무것도 연결되지 않았습니다 - 컴퓨터에서 StartupBot을 다시 시작하면 일반적으로 이것을 삭제합니다.</string>
     <string name="pairing_invalid_code">StartupBot 페어링용 QR 코드가 아닙니다.</string>
     <string name="pairing_failure">페어링에 실패했습니다.</string>
-    <string name="pairing_no_address">그 컴퓨터는 주소로 대답하지 않았다. 대신 전화 설정에 표시된 주소를 입력합니다.</string>
+    <string name="pairing_no_address">컴퓨터 주소를 가져올 수 없습니다. 컴퓨터의 QR 코드 옆에 주소가 표시되면 여기에 입력하세요.</string>
     <string name="pairing_discovery_permission">이 네트워크에서 기기를 찾으려면 %1$s 권한이 필요합니다. 현재 이 권한이 꺼져 있습니다. QR 코드를 스캔하거나 아래에 주소를 입력할 수도 있습니다.</string>
     <string name="pairing_scan_instructions">QR 코드를 스캔하고, 컴퓨터 이름을 확인하고, 확인합니다. 주소와 한 번의 인증서가 안전하게 당신을 위해 채워집니다.</string>
     <string name="pairing_wifi_help">아직 기기를 찾지 못했습니다. 휴대전화와 컴퓨터가 같은 Wi-Fi 네트워크에 연결되어 있는지 확인하세요. 게스트 네트워크에서는 기기끼리 서로 찾지 못하는 경우가 많습니다. 아래에 주소를 직접 입력해도 됩니다.</string>
-    <string name="pairing_tailscale_help">결코 나타나지 않는 경우, Tailscale을 두 개에 설치하고 같은 계정에 로그인하십시오 - 전화 설정은 아래에 입력하기 위해 .ts.net에서 끝나는 이름을 표시합니다.</string>
+    <string name="pairing_tailscale_help">컴퓨터가 계속 표시되지 않으면 두 기기에 Tailscale 앱을 설치하고 같은 계정으로 로그인하세요. 아래에 ‘.ts.net’으로 끝나는 컴퓨터 이름을 입력하세요.</string>
     <string name="pairing_invalid_address">안전한 https:// 주소, 192.168.1.42:8810 또는 macbook.tail1234.ts.net과 같은 이름을 입력합니다.</string>
-    <string name="pairing_manual_help">컴퓨터에 전화 설정이 무엇이든 - 안전한 https:// 주소,이 네트워크에 있는 주소, 또는 macbook.tail1234.ts.net:8810과 같은 Tailscale 이름을 표시합니다.</string>
+    <string name="pairing_manual_help">컴퓨터의 QR 코드 옆에 표시된 주소를 입력하세요. 보안 주소(https://), 로컬 네트워크 주소 또는 macbook.tail1234.ts.net:8810 같은 Tailscale 이름을 사용할 수 있습니다.</string>
     <string name="chat_photo_library">사진 보관함</string>
     <string name="chat_add_a_photo_to_this_message">이 메시지에 사진을 추가하십시오</string>
     <string name="chat_choose_file">파일 선택</string>
@@ -366,8 +366,8 @@
     <string name="settings_open_notification_settings">공개 통지 설정</string>
     <string name="pairing_discovery_retrying">로컬 네트워크에서 기기 검색이 중단되었습니다. 다시 시도하는 중…</string>
     <string name="pairing_discovery_off">로컬 네트워크 접근이 꺼져 있습니다. 주변 기기 접근을 허용하거나 아래에 Tailscale 주소를 입력하세요.</string>
-    <string name="pairing_discovery_unavailable">현지 발견은 현재 이용할 수 없습니다. 아래의 전화 설정에서 표시된 주소를 입력합니다.</string>
-    <string name="pairing_discovery_interrupted">현지 발견은 이 전화에서 계속 중단됩니다. 아래의 전화 설정에서 표시된 주소를 입력합니다.</string>
+    <string name="pairing_discovery_unavailable">지금은 로컬 네트워크에서 기기를 검색할 수 없습니다. 컴퓨터의 QR 코드 옆에 주소가 표시되면 여기에 입력하세요.</string>
+    <string name="pairing_discovery_interrupted">이 휴대전화에서 로컬 네트워크 검색이 계속 중단됩니다. 컴퓨터의 QR 코드 옆에 주소가 표시되면 여기에 입력하세요.</string>
     <string name="ui_command_computer">오픈 라이브 스크린 &amp; 데스크톱 컨트롤</string>
     <string name="ui_command_threads">끈을 볼 수 있고 관리하십시오.</string>
     <string name="ui_command_diff">최신 git 변경 및 패치 확인</string>

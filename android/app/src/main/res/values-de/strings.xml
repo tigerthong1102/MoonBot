@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="ui_1_open_startupbot_settings_phone">1. StartupBot → Einstellungen → Telefon</string>
+    <string name="ui_1_open_startupbot_settings_phone">1. Öffne in StartupBot das Kontomenü</string>
     <string name="ui_1_row">1 Zeile</string>
     <string name="ui_1_step">1 Schritt</string>
-    <string name="ui_2_choose_set_up_a_phone">2. Wähle „Telefon einrichten“</string>
+    <string name="ui_2_choose_set_up_a_phone">2. Wähle „Telefon verbinden“</string>
     <string name="ui_6_digit_or_abcd_efgh_jklm_code">6-stelliger Code oder ABCD-EFGH-JKLM</string>
     <string name="ui_account_alias">Kontoname</string>
     <string name="ui_account_details_are_unavailable_from_this_provider_refresh_after">Die Kontodaten sind bei diesem Anbieter nicht verfügbar. Aktualisiere die Ansicht, sobald die Autorisierung abgeschlossen ist.</string>
@@ -112,7 +112,7 @@
     <string name="ui_image_unavailable">Bild nicht verfügbar</string>
     <string name="ui_instruction_optional">Anweisung (optional )</string>
     <string name="ui_is_ready">%1$s ist bereit</string>
-    <string name="ui_it_was_removed_from_the_computer_s_phone_settings_or_the_pairing">Es wurde aus den Telefon-Einstellungen des Computers entfernt oder die Paarung wurde neu eingestellt.</string>
+    <string name="ui_it_was_removed_from_the_computer_s_phone_settings_or_the_pairing">Dieses Telefon wurde am Computer unter „Einstellungen“ → „Geräte“ entfernt oder die Kopplung wurde zurückgesetzt.</string>
     <string name="ui_label">Etikett</string>
     <string name="ui_last_used">letztes Gebrauch</string>
     <string name="ui_load_earlier_messages">Laden Sie frühere Nachrichten</string>
@@ -249,12 +249,12 @@
     <string name="ui_send_to_startupbot">An StartupBot senden</string>
     <string name="ui_sending">Wird gesendet…</string>
     <string name="ui_settings">Einstellungen</string>
-    <string name="ui_settingspolicy_edit_address_message">Verwende die Adresse aus den Telefoneinstellungen auf dem Computer. Die Kopplung bleibt erhalten.</string>
+    <string name="ui_settingspolicy_edit_address_message">Wähle am Computer im Kontomenü „Telefon verbinden“. Gib die Adresse neben dem QR-Code ein, falls eine angezeigt wird. Die Kopplung bleibt erhalten.</string>
     <string name="ui_settingspolicy_not_here">API-Schlüssel, Kopplung und die lokale VM werden auf dem Computer verwaltet. Änderungen daran sind auf diesem Smartphone bewusst gesperrt.</string>
     <string name="ui_settingspolicy_notifications_footer">Solange StartupBot verbunden ist, erhältst du Benachrichtigungen zu Genehmigungsanfragen und erledigten Aufgaben. War die App kurz im Hintergrund, können Meldungen nachträglich eintreffen. Bei geschlossener App erhältst du keine Benachrichtigungen.</string>
     <string name="ui_settingspolicy_unpair_confirm_message">Sie benötigen einen neuen Paar-Code, um wieder zu verbinden.</string>
     <string name="ui_settingspolicy_unpair_confirm_title">Kopplung mit diesem Telefon aufheben?</string>
-    <string name="ui_settingspolicy_unpair_footer">Dies hebt die Kopplung nur auf diesem Telefon auf. Um den Zugriff auf den Computer vollständig zu sperren, entferne das Gerät unter StartupBot → Einstellungen → Telefon.</string>
+    <string name="ui_settingspolicy_unpair_footer">Die Kopplung wird nur auf diesem Telefon aufgehoben. Um den Zugriff zu widerrufen, entferne dieses Telefon auf deinem Computer in StartupBot unter „Einstellungen“ → „Geräte“.</string>
     <string name="ui_settingspolicy_workspace_footer">Hier kannst du Zeitpläne für Routinen verwalten. Anbieterschlüssel, Webhook-Geheimnisse, die Kopplung, der Widerruf von Zugriffsrechten, die lokale VM und die Ausführungsrichtlinie für Agenten werden auf deinem Computer verwaltet.</string>
     <string name="ui_share">Teilen</string>
     <string name="ui_show">Anzeigen</string>
@@ -334,13 +334,13 @@
     <string name="ui_your_computer_could_not_open_its_credential_store_so_it_cannot_s">Ihr Computer konnte nicht seine Credential-Store öffnen, so dass es nicht sagen kann, welche Konten verbunden sind. Nichts ist abgeschaltet - das StartupBot auf Ihrem Computer neu starten normalerweise dies löscht.</string>
     <string name="pairing_invalid_code">Dies ist kein QR-Code zum Koppeln mit StartupBot.</string>
     <string name="pairing_failure">Kopplung fehlgeschlagen.</string>
-    <string name="pairing_no_address">Der Computer antwortete nicht mit einer Adresse. Geben Sie stattdessen die Adresse in den Telefonsatzinstellungen angezeigt.</string>
+    <string name="pairing_no_address">Die Adresse des Computers konnte nicht ermittelt werden. Gib die Adresse ein, falls neben dem QR-Code auf deinem Computer eine angezeigt wird.</string>
     <string name="pairing_discovery_permission">Für die Gerätesuche in diesem Netzwerk fehlt noch die Freigabe für %1$s. Du kannst auch ohne diese Freigabe den QR-Code scannen oder unten eine Adresse eingeben.</string>
     <string name="pairing_scan_instructions">Scan Sie den QR-Code, prüfen Sie den Computernamen und bestätigen Sie. Die Adresse und einmalige Bestätigung werden für Sie sicher ausgefüllt.</string>
     <string name="pairing_wifi_help">Noch nichts gefunden. Prüfe, ob dein Smartphone und dein Computer mit demselben WLAN verbunden sind. In einem Gastnetzwerk können sich Geräte oft nicht gegenseitig finden. Du kannst die Adresse auch jederzeit unten eingeben.</string>
-    <string name="pairing_tailscale_help">Wenn es nie erscheint, installieren Sie Tailscale auf beiden und melden Sie sich an das gleiche Konto an - Telefonsetationen zeigen dann ein Name, das in .ts.net endet, um unten zu melden.</string>
+    <string name="pairing_tailscale_help">Wird der Computer weiterhin nicht angezeigt, installiere Tailscale auf beiden Geräten und melde dich mit demselben Konto an. Gib unten den Computernamen mit der Endung .ts.net ein.</string>
     <string name="pairing_invalid_address">Geben Sie eine sichere https:// Adresse, 192.168.1.42:8810, oder ein Name wie macbook.tail1234.ts.net.</string>
-    <string name="pairing_manual_help">Was auch immer die Telefonsatz-Einstellungen auf Ihrem Computer zeigen – eine sichere https:// Adresse, eine Adresse auf diesem Netzwerk oder ein Tailscale Name wie macbook.tail1234.ts.net:8810.</string>
+    <string name="pairing_manual_help">Verwende die Adresse neben dem QR-Code auf deinem Computer. Das kann eine sichere Adresse mit https:// sein, eine Adresse im lokalen Netzwerk oder ein Tailscale-Name wie macbook.tail1234.ts.net:8810.</string>
     <string name="chat_photo_library">Fotomediathek</string>
     <string name="chat_add_a_photo_to_this_message">Hinzufügen Sie eine Foto zu diesem Nachricht</string>
     <string name="chat_choose_file">Datei wählen</string>
@@ -366,8 +366,8 @@
     <string name="settings_open_notification_settings">Öffnen Notifizierungsinstellungen</string>
     <string name="pairing_discovery_retrying">Die lokalen Entdeckungen wurden unterbrochen. Rücktritt...</string>
     <string name="pairing_discovery_off">Der Zugriff auf das lokale Netzwerk ist deaktiviert. Erlaube den Zugriff auf Geräte in der Nähe oder gib unten eine Tailscale-Adresse ein.</string>
-    <string name="pairing_discovery_unavailable">Lokale Entdeckungen sind derzeit nicht verfügbar. Geben Sie die Adresse, die in den Telefoninstellungen unten angezeigt wird.</string>
-    <string name="pairing_discovery_interrupted">Die lokalen Entdeckungen werden auf diesem Telefon weiterhin unterbrochen. Geben Sie die Adresse, die in den Telefoninstellungen unten angezeigt wird.</string>
+    <string name="pairing_discovery_unavailable">Die Suche im lokalen Netzwerk ist derzeit nicht möglich. Gib die Adresse ein, falls neben dem QR-Code auf deinem Computer eine angezeigt wird.</string>
+    <string name="pairing_discovery_interrupted">Die Suche im lokalen Netzwerk wird auf diesem Telefon immer wieder unterbrochen. Gib die Adresse ein, falls neben dem QR-Code auf deinem Computer eine angezeigt wird.</string>
     <string name="ui_command_computer">Öffnen Sie Live Screen &amp; Desktop-Controls</string>
     <string name="ui_command_threads">Sehen und verwalten Sie Thread</string>
     <string name="ui_command_diff">Überprüfen Sie die neuesten Git Änderungen und Patches</string>

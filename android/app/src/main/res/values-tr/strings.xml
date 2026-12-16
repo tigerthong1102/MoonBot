@@ -112,7 +112,7 @@
     <string name="ui_image_unavailable">Görsel kullanılamıyor</string>
     <string name="ui_instruction_optional">İpucu ( Seçmeli )</string>
     <string name="ui_is_ready">%1$s hazır</string>
-    <string name="ui_it_was_removed_from_the_computer_s_phone_settings_or_the_pairing">Bilgisayarın Telefon ayarlarından kaldırıldı veya çiftleşme yeniden ayarlandı.</string>
+    <string name="ui_it_was_removed_from_the_computer_s_phone_settings_or_the_pairing">Bu telefon bilgisayarda Ayarlar → Cihazlar bölümünden kaldırıldı veya eşleştirme sıfırlandı.</string>
     <string name="ui_label">Etiket</string>
     <string name="ui_last_used">Son Kullanılan</string>
     <string name="ui_load_earlier_messages">Daha önceki mesajları yükle</string>
@@ -249,7 +249,7 @@
     <string name="ui_send_to_startupbot">StartupBot’a gönder</string>
     <string name="ui_sending">Gönderiliyor…</string>
     <string name="ui_settings">Ayarlar</string>
-    <string name="ui_settingspolicy_edit_address_message">Bilgisayardaki telefon ayarlarında görünen adresi kullanın. Eşleme korunur.</string>
+    <string name="ui_settingspolicy_edit_address_message">Bilgisayarınızda hesap menüsünden “Telefonunuzu bağlayın” seçeneğini belirleyin. QR kodunun yanında bir adres görürseniz buraya girin. Eşleştirme korunur.</string>
     <string name="ui_settingspolicy_not_here">API anahtarları, eşleştirme ve yerel sanal makine (VM) bilgisayardan yönetilir. Sistem bu ayarları telefondan değiştirmenize izin vermez.</string>
     <string name="ui_settingspolicy_notifications_footer">StartupBot bağlıyken onay istekleri ve tamamlanan işler için bildirim alırsınız. Uygulama kısa süre arka planda kaldıysa geri döndüğünüzde kaçırdığınız bildirimleri alabilirsiniz. Uygulama kapalıyken bildirim gelmez.</string>
     <string name="ui_settingspolicy_unpair_confirm_message">Tekrar bağlantı kurmak için yeni bir çift kod gerekecektir.</string>
@@ -334,13 +334,13 @@
     <string name="ui_your_computer_could_not_open_its_credential_store_so_it_cannot_s">Bilgisayarınız kimlik doğrulama mağazasını açamaz, bu yüzden hangi hesapların bağlantılı olduğunu söyleyemez. Hiçbir şey bağlanmadı - bilgisayarınızda StartupBot\'u yeniden başlatmak genellikle bunu temizler.</string>
     <string name="pairing_invalid_code">Bu bir StartupBot eşleme QR kodu değil.</string>
     <string name="pairing_failure">Eşleme başarısız oldu.</string>
-    <string name="pairing_no_address">Bilgisayar bir adresle cevap vermedi. Telefon ayarlarında gösterilen adresi yerine girin.</string>
+    <string name="pairing_no_address">Bilgisayarın adresi alınamadı. Bilgisayarınızdaki QR kodunun yanında bir adres görürseniz buraya girin.</string>
     <string name="pairing_discovery_permission">Bu ağdaki cihazları bulmak için şu izni verin: %1$s. Bu izin şu anda kapalı. Yine de QR kodunu tarayabilir veya aşağıya bir adres girebilirsiniz.</string>
     <string name="pairing_scan_instructions">QR kodu tarayın, bilgisayarın adını kontrol edin ve doğrulayın. Adres ve tek seferlik kimlik sizin için güvenli bir şekilde doldurulur.</string>
     <string name="pairing_wifi_help">Henüz bir şey bulunamadı. Bu telefonun ve bilgisayarınızın aynı Wi-Fi ağına bağlı olduğundan emin olun. Misafir ağları genellikle cihazların birbirini görmesini engeller. Dilerseniz adresi aşağıya elle de girebilirsiniz.</string>
-    <string name="pairing_tailscale_help">Hiç görünmüyorsa, her ikisinde de Tailscale\'i yükleme ve aynı hesabı giriş yapın - Telefon ayarları aşağıda giriş için .ts.net\'te sona eren bir isim gösterecektir.</string>
+    <string name="pairing_tailscale_help">Bilgisayar hâlâ görünmüyorsa her iki cihaza da Tailscale yükleyin ve aynı hesapla oturum açın. Aşağıya bilgisayarın .ts.net ile biten adını girin.</string>
     <string name="pairing_invalid_address">Güvenli bir https:// adresi girin, 192.168.1.42:8810, ya da macbook.tail1234.ts.net gibi bir isim.</string>
-    <string name="pairing_manual_help">Bilgisayarınızdaki telefon ayarları ne olursa olsun - güvenli bir https:// adresi, bu ağdaki bir adresi veya macbook.tail1234.ts.net:8810 gibi bir Tailscale adı.</string>
+    <string name="pairing_manual_help">Bilgisayarınızdaki QR kodunun yanında gösterilen adresi kullanın. Bu, https:// ile başlayan güvenli bir adres, yerel ağ adresi veya macbook.tail1234.ts.net:8810 gibi bir Tailscale adı olabilir.</string>
     <string name="chat_photo_library">Fotoğraf arşivi</string>
     <string name="chat_add_a_photo_to_this_message">Bu mesajda bir fotoğraf ekle</string>
     <string name="chat_choose_file">Dosya Seçimi</string>
@@ -366,8 +366,8 @@
     <string name="settings_open_notification_settings">Açılış bildirim ayarları</string>
     <string name="pairing_discovery_retrying">Yerel keşifler durduruldu. Emekli...</string>
     <string name="pairing_discovery_off">Yerel ağ erişimi kapalı. Yakındaki cihazlar iznini etkinleştirin veya aşağıya bir Tailscale adresi girin.</string>
-    <string name="pairing_discovery_unavailable">Yerel keşif şu anda mevcut değil. Aşağıdaki telefon ayarlarında gösterilen adresi girin.</string>
-    <string name="pairing_discovery_interrupted">Bu telefonda yerel keşifler durdurulmaya devam ediyor. Aşağıdaki telefon ayarlarında gösterilen adresi girin.</string>
+    <string name="pairing_discovery_unavailable">Şu anda yerel ağda arama yapılamıyor. Bilgisayarınızdaki QR kodunun yanında bir adres görürseniz buraya girin.</string>
+    <string name="pairing_discovery_interrupted">Bu telefonda yerel ağ araması sürekli kesiliyor. Bilgisayarınızdaki QR kodunun yanında bir adres görürseniz buraya girin.</string>
     <string name="ui_command_computer">Open Live Screen &amp; Desktop Kontrolü</string>
     <string name="ui_command_threads">Çizgiler Görmek ve Yönetmek</string>
     <string name="ui_command_diff">Son git değişiklikleri ve patch\'leri kontrol edin</string>

@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="ui_1_open_startupbot_settings_phone">1. StartupBot → การตั้งค่า → โทรศัพท์</string>
+    <string name="ui_1_open_startupbot_settings_phone">1. เปิดเมนูบัญชีใน StartupBot</string>
     <string name="ui_1_row">1 แถว</string>
     <string name="ui_1_step">1 ขั้นตอน</string>
-    <string name="ui_2_choose_set_up_a_phone">2. เลือกตั้งค่าโทรศัพท์</string>
+    <string name="ui_2_choose_set_up_a_phone">2. เลือก “เชื่อมต่อโทรศัพท์”</string>
     <string name="ui_6_digit_or_abcd_efgh_jklm_code">รหัส 6 หลักหรือ ABCD-EFGH-JKLM</string>
     <string name="ui_account_alias">ชื่อแทนบัญชี</string>
     <string name="ui_account_details_are_unavailable_from_this_provider_refresh_after">ดูข้อมูลบัญชีจากผู้ให้บริการนี้ไม่ได้ โปรดรีเฟรชหลังจากให้สิทธิ์เรียบร้อยแล้ว</string>
@@ -112,7 +112,7 @@
     <string name="ui_image_unavailable">รูปภาพใช้ไม่ได้</string>
     <string name="ui_instruction_optional">คําแนะนํา (ตัวเลือก)</string>
     <string name="ui_is_ready">%1$s พร้อมแล้ว</string>
-    <string name="ui_it_was_removed_from_the_computer_s_phone_settings_or_the_pairing">มันถูกลบจากการตั้งค่าโทรศัพท์ของคอมพิวเตอร์หรือการปรับแต่งถูกตั้งค่าใหม่</string>
+    <string name="ui_it_was_removed_from_the_computer_s_phone_settings_or_the_pairing">โทรศัพท์เครื่องนี้ถูกนำออกจากการตั้งค่า → อุปกรณ์บนคอมพิวเตอร์ หรือมีการรีเซ็ตการจับคู่</string>
     <string name="ui_label">แท็ก</string>
     <string name="ui_last_used">ใช้อยู่ล่าสุด</string>
     <string name="ui_load_earlier_messages">โหลดข้อความก่อนหน้า</string>
@@ -249,7 +249,7 @@
     <string name="ui_send_to_startupbot">ส่งไปยัง StartupBot</string>
     <string name="ui_sending">กำลังส่ง…</string>
     <string name="ui_settings">การตั้งค่า</string>
-    <string name="ui_settingspolicy_edit_address_message">ใช้ที่อยู่ที่แสดงในการตั้งค่าโทรศัพท์บนคอมพิวเตอร์ การจับคู่จะยังคงอยู่</string>
+    <string name="ui_settingspolicy_edit_address_message">บนคอมพิวเตอร์ ให้เลือก “เชื่อมต่อโทรศัพท์” จากเมนูบัญชี หากมีที่อยู่ข้างรหัส QR ให้กรอกที่นี่ อุปกรณ์จะยังจับคู่กันอยู่</string>
     <string name="ui_settingspolicy_not_here">คีย์ API การจับคู่อุปกรณ์ และเครื่องเสมือนในเครื่องต้องจัดการบนคอมพิวเตอร์ ไม่อนุญาตให้เปลี่ยนการตั้งค่าเหล่านี้จากโทรศัพท์เครื่องนี้</string>
     <string name="ui_settingspolicy_notifications_footer">เมื่อ StartupBot เชื่อมต่ออยู่ คุณจะได้รับการแจ้งเตือนเกี่ยวกับคำขออนุมัติและงานที่เสร็จแล้ว หากแอปทำงานอยู่เบื้องหลังช่วงสั้น ๆ คุณอาจได้รับการแจ้งเตือนที่พลาดไปเมื่อกลับมา เมื่อปิดแอปแล้วจะไม่มีการแจ้งเตือน</string>
     <string name="ui_settingspolicy_unpair_confirm_message">คุณจะต้องมีรหัสคู่ใหม่เพื่อเชื่อมต่ออีกครั้ง</string>
@@ -334,13 +334,13 @@
     <string name="ui_your_computer_could_not_open_its_credential_store_so_it_cannot_s">คอมพิวเตอร์ของคุณไม่สามารถเปิดร้านการรับรองของมันดังนั้นจึงไม่สามารถบอกบัญชีใดที่เชื่อมต่อได้ ไม่มีอะไรที่ถูกปิดผนึก - การเปิดตัวใหม่ StartupBot บนคอมพิวเตอร์ของคุณมักจะทําความสะอาดสิ่งนี้</string>
     <string name="pairing_invalid_code">นี่ไม่ใช่คิวอาร์โค้ดสำหรับจับคู่ StartupBot</string>
     <string name="pairing_failure">จับคู่ไม่สำเร็จ</string>
-    <string name="pairing_no_address">เครื่องคอมพิวเตอร์นี้ไม่ได้ตอบด้วยที่อยู่ แทนที่ระบุที่อยู่ในตั้งค่าโทรศัพท์</string>
+    <string name="pairing_no_address">ไม่สามารถดึงที่อยู่ของคอมพิวเตอร์ได้ หากมีที่อยู่ข้างรหัส QR บนคอมพิวเตอร์ ให้กรอกที่นี่</string>
     <string name="pairing_discovery_permission">หากต้องการค้นหาอุปกรณ์ในเครือข่ายนี้ ให้เปิดสิทธิ์ %1$s ซึ่งปิดอยู่ในขณะนี้ คุณยังสแกนรหัส QR หรือป้อนที่อยู่ด้านล่างได้</string>
     <string name="pairing_scan_instructions">สแกนรหัส QR, ตรวจสอบชื่อคอมพิวเตอร์และยืนยัน ที่อยู่และใบรับรองครั้งเดียวจะถูกเติมเต็มอย่างปลอดภัยสําหรับคุณ</string>
     <string name="pairing_wifi_help">ยังไม่พบอุปกรณ์ ตรวจสอบว่าโทรศัพท์และคอมพิวเตอร์เชื่อมต่อกับเครือข่าย Wi-Fi เดียวกัน เครือข่ายสำหรับผู้มาเยือนมักป้องกันไม่ให้อุปกรณ์ค้นพบกัน คุณป้อนที่อยู่ด้านล่างแทนได้</string>
-    <string name="pairing_tailscale_help">หากไม่ปรากฏขึ้นแล้วติดตั้ง Tailscale บนทั้งสองและลงชื่อเข้าสู่บัญชีเดียวกัน — การตั้งค่าโทรศัพท์จะแสดงชื่อที่สิ้นสุดใน .ts.net เพื่อเข้าสู่ระบบด้านล่าง</string>
+    <string name="pairing_tailscale_help">หากยังไม่พบคอมพิวเตอร์ ให้ติดตั้ง Tailscale ในอุปกรณ์ทั้งสองเครื่องแล้วลงชื่อเข้าใช้ด้วยบัญชีเดียวกัน กรอกชื่อคอมพิวเตอร์ที่ลงท้ายด้วย .ts.net ด้านล่าง</string>
     <string name="pairing_invalid_address">ใส่ที่ปลอดภัย https:// ที่อยู่ 192.168.1.42:8810 หรือชื่อเช่น macbook.tail1234.ts.net</string>
-    <string name="pairing_manual_help">ไม่ว่าการตั้งค่าโทรศัพท์บนคอมพิวเตอร์ของคุณแสดง — ที่อยู่ https:// ที่ปลอดภัยที่อยู่บนเครือข่ายนี้หรือชื่อ Tailscale เช่น macbook.tail1234.ts.net:8810</string>
+    <string name="pairing_manual_help">ใช้ที่อยู่ข้างรหัส QR บนคอมพิวเตอร์ โดยใช้ได้ทั้งที่อยู่ที่ปลอดภัยซึ่งขึ้นต้นด้วย https:// ที่อยู่ในเครือข่ายภายใน หรือชื่อ Tailscale เช่น macbook.tail1234.ts.net:8810</string>
     <string name="chat_photo_library">คลังรูปภาพ</string>
     <string name="chat_add_a_photo_to_this_message">เพิ่มรูปภาพไปยังข้อความนี้</string>
     <string name="chat_choose_file">เลือกไฟล์</string>
@@ -366,8 +366,8 @@
     <string name="settings_open_notification_settings">การตั้งค่าการแจ้งเตือนเปิด</string>
     <string name="pairing_discovery_retrying">การค้นหาอุปกรณ์ในเครือข่ายหยุดชะงัก กำลังลองอีกครั้ง…</string>
     <string name="pairing_discovery_off">ปิดการเข้าถึงเครือข่ายในพื้นที่อยู่ โปรดอนุญาตให้เข้าถึงอุปกรณ์ที่อยู่ใกล้เคียงหรือป้อนที่อยู่ Tailscale ด้านล่าง</string>
-    <string name="pairing_discovery_unavailable">การค้นพบในท้องถิ่นไม่สามารถใช้ได้ในขณะนี้ ใส่ที่อยู่ที่แสดงในตั้งค่าโทรศัพท์ด้านล่าง</string>
-    <string name="pairing_discovery_interrupted">การค้นพบในท้องถิ่นยังคงหยุดบนโทรศัพท์นี้ ใส่ที่อยู่ที่แสดงในตั้งค่าโทรศัพท์ด้านล่าง</string>
+    <string name="pairing_discovery_unavailable">ขณะนี้ค้นหาอุปกรณ์ในเครือข่ายภายในไม่ได้ หากมีที่อยู่ข้างรหัส QR บนคอมพิวเตอร์ ให้กรอกที่นี่</string>
+    <string name="pairing_discovery_interrupted">การค้นหาอุปกรณ์ในเครือข่ายภายในบนโทรศัพท์เครื่องนี้หยุดชะงักบ่อยครั้ง หากมีที่อยู่ข้างรหัส QR บนคอมพิวเตอร์ ให้กรอกที่นี่</string>
     <string name="ui_command_computer">หน้าจอสดเปิดและควบคุมหน้าจอ</string>
     <string name="ui_command_threads">ดูและจัดการท่อ</string>
     <string name="ui_command_diff">ตรวจสอบการเปลี่ยนแปลง Git และ patchesล่าสุด</string>

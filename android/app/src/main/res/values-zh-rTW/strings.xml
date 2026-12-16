@@ -112,7 +112,7 @@
     <string name="ui_image_unavailable">無法顯示圖片</string>
     <string name="ui_instruction_optional">指示(可選)</string>
     <string name="ui_is_ready">%1$s 已準備就緒</string>
-    <string name="ui_it_was_removed_from_the_computer_s_phone_settings_or_the_pairing">它被從計算機的電話設置中刪除,或者配對重新設置。</string>
+    <string name="ui_it_was_removed_from_the_computer_s_phone_settings_or_the_pairing">這支手機已從電腦的「設定」→「裝置」中移除，或是配對已重設。</string>
     <string name="ui_label">標籤</string>
     <string name="ui_last_used">最後使用</string>
     <string name="ui_load_earlier_messages">載入較早的訊息</string>
@@ -249,7 +249,7 @@
     <string name="ui_send_to_startupbot">發送到 StartupBot</string>
     <string name="ui_sending">傳送中…</string>
     <string name="ui_settings">設定</string>
-    <string name="ui_settingspolicy_edit_address_message">請使用電腦上手機設定中顯示的位址。現有配對會保留。</string>
+    <string name="ui_settingspolicy_edit_address_message">在電腦的帳號選單中選擇「連接你的手機」。如果 QR 碼旁顯示位址，請在這裡輸入。現有配對會保留。</string>
     <string name="ui_settingspolicy_not_here">API 金鑰、配對和本機虛擬機器（VM）由電腦管理。系統不允許你從這支手機變更這些設定。</string>
     <string name="ui_settingspolicy_notifications_footer">StartupBot 保持連線時，你會收到核准要求和工作完成的通知。如果應用程式短暫切換到背景，回到前景時可能會收到錯過的通知。關閉應用程式後，就不會收到通知。</string>
     <string name="ui_settingspolicy_unpair_confirm_message">您需要新的加密代碼才能重新連接。</string>
@@ -334,13 +334,13 @@
     <string name="ui_your_computer_could_not_open_its_credential_store_so_it_cannot_s">您的計算機無法打開其信件商店,因此它無法說明哪些帳戶連接。 沒有什麼被關閉了 - 在您的計算機上重新啟動 StartupBot 通常會清除此。</string>
     <string name="pairing_invalid_code">這不是 StartupBot 配對用的 QR 碼。</string>
     <string name="pairing_failure">配對失敗。</string>
-    <string name="pairing_no_address">這個電腦沒有用地址回覆。 輸入電話設置中顯示的地址。</string>
+    <string name="pairing_no_address">無法取得電腦的位址。如果電腦上的 QR 碼旁顯示位址，請在這裡輸入。</string>
     <string name="pairing_discovery_permission">若要在此網路上搜尋裝置，請授予以下權限：%1$s。目前尚未授權。你仍可掃描 QR 碼或在下方輸入位址。</string>
     <string name="pairing_scan_instructions">掃描 QR 代碼,檢查計算機名稱,並確認。 地址和一次性身份證為您安全填寫。</string>
     <string name="pairing_wifi_help">尚未找到裝置。請確認此手機和電腦已連上同一個 Wi-Fi 網路。訪客網路通常會阻止裝置互相偵測。你也可以直接在下方輸入位址。</string>
-    <string name="pairing_tailscale_help">如果它從未出現,安裝 Tailscale 兩個,並登錄到相同的帳戶 - 電話設置將顯示一個名稱結束在 .ts.net 輸入下面的。</string>
+    <string name="pairing_tailscale_help">如果仍找不到電腦，請在兩部裝置上安裝 Tailscale，並登入同一個帳號。在下方輸入以 .ts.net 結尾的電腦名稱。</string>
     <string name="pairing_invalid_address">輸入一個安全的 https:// 地址, 192.168.1.42:8810,或一個名字,如 macbook.tail1234.ts.net。</string>
-    <string name="pairing_manual_help">您的計算機上的任何電話設置都顯示 - 一個安全的 https:// 地址,這個網絡上的地址,或像 macbook.tail1234.ts.net:8810 這樣的 Tailscale 名稱。</string>
+    <string name="pairing_manual_help">請輸入電腦上 QR 碼旁的位址。可以是以 https:// 開頭的安全位址、區域網路位址，或是 Tailscale 名稱，例如 macbook.tail1234.ts.net:8810。</string>
     <string name="chat_photo_library">照片圖庫</string>
     <string name="chat_add_a_photo_to_this_message">添加圖片到此消息</string>
     <string name="chat_choose_file">選擇檔案</string>
@@ -366,8 +366,8 @@
     <string name="settings_open_notification_settings">開放通知設置</string>
     <string name="pairing_discovery_retrying">地方發現被中斷。 退休...</string>
     <string name="pairing_discovery_off">區域網路存取權已關閉。請啟用「附近的裝置」權限，或在下方輸入 Tailscale 位址。</string>
-    <string name="pairing_discovery_unavailable">目前,本地發現並未可用。 輸入下面的電話設置中顯示的地址。</string>
-    <string name="pairing_discovery_interrupted">當地發現在這個電話上繼續被中斷。 輸入下面的電話設置中顯示的地址。</string>
+    <string name="pairing_discovery_unavailable">目前無法搜尋區域網路中的裝置。如果電腦上的 QR 碼旁顯示位址，請在這裡輸入。</string>
+    <string name="pairing_discovery_interrupted">這支手機在區域網路中搜尋裝置時屢次中斷。如果電腦上的 QR 碼旁顯示位址，請在這裡輸入。</string>
     <string name="ui_command_computer">打開直播屏幕和桌面控制器</string>
     <string name="ui_command_threads">檢視和管理對話</string>
     <string name="ui_command_diff">查看最新 git 更改和 patches</string>

@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="ui_1_open_startupbot_settings_phone">1. StartupBot → 設定 → スマホ</string>
+    <string name="ui_1_open_startupbot_settings_phone">1. StartupBot のアカウントメニューを開く</string>
     <string name="ui_1_row">1 行</string>
     <string name="ui_1_step">1 ステップ</string>
-    <string name="ui_2_choose_set_up_a_phone">2. 「スマートフォンを設定」を選択</string>
+    <string name="ui_2_choose_set_up_a_phone">2. 「スマートフォンを接続」を選択</string>
     <string name="ui_6_digit_or_abcd_efgh_jklm_code">6 桁のコードまたは ABCD-EFGH-JKLM</string>
     <string name="ui_account_alias">アカウントの別名</string>
     <string name="ui_account_details_are_unavailable_from_this_provider_refresh_after">このプロバイダーからアカウント情報を取得できません。アクセス許可の手続きが完了したら、更新してください。</string>
@@ -112,7 +112,7 @@
     <string name="ui_image_unavailable">画像を表示できません</string>
     <string name="ui_instruction_optional">オプション(オプション)</string>
     <string name="ui_is_ready">%1$sの準備ができました</string>
-    <string name="ui_it_was_removed_from_the_computer_s_phone_settings_or_the_pairing">コンピュータの電話設定から削除されたか、またはカップルが再設定されました。</string>
+    <string name="ui_it_was_removed_from_the_computer_s_phone_settings_or_the_pairing">パソコンの「設定」→「デバイス」からこのスマートフォンが削除されたか、ペアリングがリセットされました。</string>
     <string name="ui_label">ラベル</string>
     <string name="ui_last_used">最後に使用</string>
     <string name="ui_load_earlier_messages">以前のメッセージを読み込む</string>
@@ -249,12 +249,12 @@
     <string name="ui_send_to_startupbot">StartupBot に送信</string>
     <string name="ui_sending">送信中…</string>
     <string name="ui_settings">設定</string>
-    <string name="ui_settingspolicy_edit_address_message">パソコンのスマートフォン設定に表示されたアドレスを使用してください。ペアリングは維持されます。</string>
+    <string name="ui_settingspolicy_edit_address_message">パソコンのアカウントメニューで「スマートフォンを接続」を選択し、QR コードの横にアドレスが表示されたら入力してください。ペアリングは維持されます。</string>
     <string name="ui_settingspolicy_not_here">APIキー、ペアリング、ローカルVMはパソコンで管理します。仕様上、このスマートフォンからは変更できません。</string>
     <string name="ui_settingspolicy_notifications_footer">StartupBot の接続中は、承認依頼やタスクの完了を通知します。アプリが短時間バックグラウンドにあった場合は、戻ったときに未受信の通知が届くことがあります。アプリを終了すると通知は届きません。</string>
     <string name="ui_settingspolicy_unpair_confirm_message">再び接続するには新しいパイアコードが必要になります。</string>
     <string name="ui_settingspolicy_unpair_confirm_title">このスマートフォンのペアリングを解除？</string>
-    <string name="ui_settingspolicy_unpair_footer">このスマートフォン側のペアリングのみを解除します。パソコンへのアクセスを完全に止めるには、StartupBot → 設定 → スマホ でデバイスを削除してください。</string>
+    <string name="ui_settingspolicy_unpair_footer">このスマートフォン側でのみペアリングを解除します。アクセス権を取り消すには、パソコンで StartupBot の「設定」→「デバイス」を開き、このスマートフォンを削除してください。</string>
     <string name="ui_settingspolicy_workspace_footer">ルーチンのスケジュールはここで安全に管理できます。プロバイダーのキー、Webhookシークレット、ペアリング、アクセス権の取り消し、ローカルVM、エージェントの実行ポリシーはパソコンで管理します。</string>
     <string name="ui_share">共有</string>
     <string name="ui_show">表示</string>
@@ -334,13 +334,13 @@
     <string name="ui_your_computer_could_not_open_its_credential_store_so_it_cannot_s">あなたのコンピュータはその認証ストアを開くことができなかったので、どのアカウントが接続されているかは言えない。 何も無効になっていない - コンピュータ上のStartupBotを再起動すると、通常、これを解除します。</string>
     <string name="pairing_invalid_code">これは StartupBot のペアリング用 QR コードではありません。</string>
     <string name="pairing_failure">ペアリングに失敗しました。</string>
-    <string name="pairing_no_address">そのパソコンは、アドレスで答えなかった。 代わりに電話設定に示されたアドレスを入力します。</string>
+    <string name="pairing_no_address">パソコンのアドレスを取得できませんでした。パソコンの QR コードの横にアドレスが表示されていれば、入力してください。</string>
     <string name="pairing_discovery_permission">このネットワークでデバイスを探すには、%1$sへのアクセスを許可してください。現在はオフですが、QRコードのスキャンや下の欄へのアドレス入力は可能です。</string>
     <string name="pairing_scan_instructions">QRコードをスキャンし、コンピュータの名前をチェックし、確認します。 住所と一回の認証は、あなたのために安全に記入されます。</string>
     <string name="pairing_wifi_help">まだ見つかりません。スマートフォンとパソコンが同じWi-Fiに接続されていることを確認してください。ゲストネットワークではデバイス同士を検出できないことがよくあります。下の欄にアドレスを直接入力することもできます。</string>
-    <string name="pairing_tailscale_help">表示されない場合は、両方に Tailscale をインストールし、同じアカウントにサインインします - 電話の設定では、下にログインするために .ts.net で終了する名前が表示されます。</string>
+    <string name="pairing_tailscale_help">パソコンが表示されない場合は、両方のデバイスに Tailscale をインストールし、同じアカウントでサインインしてください。末尾が .ts.net のパソコン名を下に入力してください。</string>
     <string name="pairing_invalid_address">安全な https:// アドレス、192.168.1.42:8810 を入力するか、 macbook.tail1234.ts.net のような名前を入力します。</string>
-    <string name="pairing_manual_help">コンピュータ上の電話の設定が表示されるものは、安全な https:// アドレス、このネットワーク上のアドレス、または macbook.tail1234.ts.net:8810 のような Tailscale 名称です。</string>
+    <string name="pairing_manual_help">パソコンの QR コードの横に表示されるアドレスを入力してください。https:// で始まる安全なアドレス、ローカルネットワークのアドレス、または macbook.tail1234.ts.net:8810 などの Tailscale 名を使用できます。</string>
     <string name="chat_photo_library">写真ライブラリ</string>
     <string name="chat_add_a_photo_to_this_message">このメッセージに写真を追加する</string>
     <string name="chat_choose_file">ファイルを選択</string>
@@ -366,8 +366,8 @@
     <string name="settings_open_notification_settings">オープン通知設定</string>
     <string name="pairing_discovery_retrying">地元の発見が中断された。 退職...</string>
     <string name="pairing_discovery_off">ローカルネットワークへのアクセスがオフになっています。「付近のデバイス」の権限を許可するか、下に Tailscale アドレスを入力してください。</string>
-    <string name="pairing_discovery_unavailable">現地の発見は現在利用できません。 下の電話設定に示されているアドレスを入力します。</string>
-    <string name="pairing_discovery_interrupted">地元の発見は、この電話で中断されます。 下の電話設定に示されているアドレスを入力します。</string>
+    <string name="pairing_discovery_unavailable">現在、ローカルネットワークを検索できません。パソコンの QR コードの横にアドレスが表示されていれば、入力してください。</string>
+    <string name="pairing_discovery_interrupted">このスマートフォンでローカルネットワークの検索が繰り返し中断されています。パソコンの QR コードの横にアドレスが表示されていれば、入力してください。</string>
     <string name="ui_command_computer">オープンライブスクリーン&amp;デスクトップコントロール</string>
     <string name="ui_command_threads">線を見、管理する</string>
     <string name="ui_command_diff">最新のGit 変更とパッチをチェック</string>

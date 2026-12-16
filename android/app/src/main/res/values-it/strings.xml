@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="ui_1_open_startupbot_settings_phone">1. StartupBot → Impostazioni → Telefono</string>
+    <string name="ui_1_open_startupbot_settings_phone">1. Apri il menu del tuo account in StartupBot</string>
     <string name="ui_1_row">1 riga</string>
     <string name="ui_1_step">1 passaggio</string>
-    <string name="ui_2_choose_set_up_a_phone">2. Scegli Configura un telefono</string>
+    <string name="ui_2_choose_set_up_a_phone">2. Scegli «Collega il tuo telefono»</string>
     <string name="ui_6_digit_or_abcd_efgh_jklm_code">Codice a 6 cifre o ABCD-EFGH-JKLM</string>
     <string name="ui_account_alias">Alias account</string>
     <string name="ui_account_details_are_unavailable_from_this_provider_refresh_after">I dati dell’account non sono disponibili per questo fornitore. Aggiorna i dati al termine dell’autorizzazione.</string>
@@ -112,7 +112,7 @@
     <string name="ui_image_unavailable">Immagine non disponibile</string>
     <string name="ui_instruction_optional">Istruzione (opzionale )</string>
     <string name="ui_is_ready">%1$s è pronto</string>
-    <string name="ui_it_was_removed_from_the_computer_s_phone_settings_or_the_pairing">È stato rimosso dalle impostazioni del telefono del computer, o il coppio è stato ripristinato.</string>
+    <string name="ui_it_was_removed_from_the_computer_s_phone_settings_or_the_pairing">Questo telefono è stato rimosso da Impostazioni → Dispositivi sul computer oppure l’abbinamento è stato reimpostato.</string>
     <string name="ui_label">Etichette</string>
     <string name="ui_last_used">Ultimo utilizzato</string>
     <string name="ui_load_earlier_messages">Carica i messaggi precedenti</string>
@@ -249,7 +249,7 @@
     <string name="ui_send_to_startupbot">Invia a StartupBot</string>
     <string name="ui_sending">Invio…</string>
     <string name="ui_settings">Impostazioni</string>
-    <string name="ui_settingspolicy_edit_address_message">Usa l’indirizzo mostrato nelle impostazioni del telefono sul computer. L’associazione verrà mantenuta.</string>
+    <string name="ui_settingspolicy_edit_address_message">Sul computer, scegli «Collega il tuo telefono» nel menu del tuo account. Se accanto al codice QR compare un indirizzo, inseriscilo qui. L’abbinamento verrà mantenuto.</string>
     <string name="ui_settingspolicy_not_here">Le chiavi API, l’abbinamento e la macchina virtuale locale si gestiscono sul computer. Non è consentito modificarli da questo telefono.</string>
     <string name="ui_settingspolicy_notifications_footer">Quando StartupBot è connessa, ricevi notifiche per le richieste di approvazione e le attività completate. Se l’app resta brevemente in background, al tuo ritorno puoi ricevere le notifiche in sospeso. Quando l’app è chiusa non ricevi notifiche.</string>
     <string name="ui_settingspolicy_unpair_confirm_message">Avrai bisogno di un nuovo codice di coppia per connetterti di nuovo.</string>
@@ -334,13 +334,13 @@
     <string name="ui_your_computer_could_not_open_its_credential_store_so_it_cannot_s">Il tuo computer non poteva aprire il suo store di credenziali, quindi non può dire quali account sono collegati. Niente è stato disconnetto - riavviare StartupBot sul tuo computer di solito rimuove questo.</string>
     <string name="pairing_invalid_code">Questo non è un codice QR di associazione di StartupBot.</string>
     <string name="pairing_failure">Associazione non riuscita.</string>
-    <string name="pairing_no_address">Il computer non risponde con un indirizzo. Inserisci invece l\'indirizzo indicato nelle impostazioni di telefono.</string>
+    <string name="pairing_no_address">Impossibile ottenere l’indirizzo del computer. Se accanto al codice QR sul computer compare un indirizzo, inseriscilo qui.</string>
     <string name="pairing_discovery_permission">Per trovare i dispositivi su questa rete, consenti l’accesso a %1$s. L’accesso è disattivato. Puoi comunque scansionare un codice QR o inserire un indirizzo qui sotto.</string>
     <string name="pairing_scan_instructions">Scannare il codice QR, controllare il nome del computer e confermare. L\'indirizzo e la credenziale di una volta sono riempiti in modo sicuro per voi.</string>
     <string name="pairing_wifi_help">Nessun dispositivo trovato finora. Verifica che il telefono e il computer siano sulla stessa rete Wi-Fi. Le reti ospiti spesso impediscono ai dispositivi di rilevarsi a vicenda. Puoi anche inserire l’indirizzo qui sotto.</string>
-    <string name="pairing_tailscale_help">Se non appare mai, installare Tailscale su entrambi e iscriversi allo stesso account — le impostazioni di telefono mostreranno poi un nome che finisce in .ts.net per iscriviti qui sotto.</string>
+    <string name="pairing_tailscale_help">Se il computer non compare ancora, installa Tailscale su entrambi i dispositivi e accedi con lo stesso account. Inserisci qui sotto il nome del computer che termina con .ts.net.</string>
     <string name="pairing_invalid_address">Inserisci un indirizzo sicuro https://, 192.168.1.42:8810, o un nome come macbook.tail1234.ts.net.</string>
-    <string name="pairing_manual_help">Qualunque sia la configurazione del telefono sul tuo computer mostri — un indirizzo https:// sicuro, un indirizzo su questa rete, o un nome Tailscale come macbook.tail1234.ts.net:8810.</string>
+    <string name="pairing_manual_help">Usa l’indirizzo accanto al codice QR sul computer. Può essere un indirizzo sicuro (https://), un indirizzo di rete locale o un nome Tailscale come macbook.tail1234.ts.net:8810.</string>
     <string name="chat_photo_library">Libreria foto</string>
     <string name="chat_add_a_photo_to_this_message">Aggiungi una foto a questo messaggio</string>
     <string name="chat_choose_file">Scegli il file</string>
@@ -366,8 +366,8 @@
     <string name="settings_open_notification_settings">Impostazioni di notifica aperta</string>
     <string name="pairing_discovery_retrying">Ricerca dei dispositivi sulla rete locale interrotta. Nuovo tentativo in corso…</string>
     <string name="pairing_discovery_off">L’accesso alla rete locale è disattivato. Consenti l’accesso ai dispositivi nelle vicinanze o inserisci un indirizzo Tailscale qui sotto.</string>
-    <string name="pairing_discovery_unavailable">La scoperta locale non è disponibile in questo momento. Inserisci l\'indirizzo indicato nelle impostazioni di telefono qui sotto.</string>
-    <string name="pairing_discovery_interrupted">La scoperta locale continua a essere interrotta su questo telefono. Inserisci l\'indirizzo indicato nelle impostazioni di telefono qui sotto.</string>
+    <string name="pairing_discovery_unavailable">Al momento non è possibile cercare dispositivi nella rete locale. Se accanto al codice QR sul computer compare un indirizzo, inseriscilo qui.</string>
+    <string name="pairing_discovery_interrupted">Su questo telefono la ricerca nella rete locale continua a interrompersi. Se accanto al codice QR sul computer compare un indirizzo, inseriscilo qui.</string>
     <string name="ui_command_computer">Screen Open e desktop controlli</string>
     <string name="ui_command_threads">Visualizza e gestisce i thread</string>
     <string name="ui_command_diff">Verifica le ultime modifiche e patch</string>

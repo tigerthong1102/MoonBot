@@ -112,7 +112,7 @@
     <string name="ui_image_unavailable">Obraz niedostępny</string>
     <string name="ui_instruction_optional">Instrukcja (opcjonalna)</string>
     <string name="ui_is_ready">%1$s jest gotowe</string>
-    <string name="ui_it_was_removed_from_the_computer_s_phone_settings_or_the_pairing">Został usunięty z ustawień telefonu komputera lub parowanie zostało ponownie ustawione.</string>
+    <string name="ui_it_was_removed_from_the_computer_s_phone_settings_or_the_pairing">Ten telefon usunięto na komputerze w sekcji Ustawienia → Urządzenia lub zresetowano parowanie.</string>
     <string name="ui_label">etykietę</string>
     <string name="ui_last_used">Ostatnio używany</string>
     <string name="ui_load_earlier_messages">Wczytaj wcześniejsze wiadomości</string>
@@ -249,7 +249,7 @@
     <string name="ui_send_to_startupbot">Wyślij do StartupBot</string>
     <string name="ui_sending">Wysyłanie…</string>
     <string name="ui_settings">Ustawienia</string>
-    <string name="ui_settingspolicy_edit_address_message">Użyj adresu z ustawień telefonu na komputerze. Parowanie zostanie zachowane.</string>
+    <string name="ui_settingspolicy_edit_address_message">Na komputerze wybierz „Połącz telefon” w menu konta. Jeśli obok kodu QR widzisz adres, wpisz go tutaj. Urządzenia pozostaną sparowane.</string>
     <string name="ui_settingspolicy_not_here">Kluczami API, parowaniem i lokalną maszyną wirtualną zarządzasz na komputerze. System nie pozwala zmieniać tych ustawień z tego telefonu.</string>
     <string name="ui_settingspolicy_notifications_footer">Gdy aplikacja StartupBot ma połączenie, otrzymujesz powiadomienia o prośbach o zatwierdzenie i ukończonych zadaniach. Po krótkim działaniu aplikacji w tle możesz też otrzymać zaległe powiadomienia. Po zamknięciu aplikacji powiadomienia nie przychodzą.</string>
     <string name="ui_settingspolicy_unpair_confirm_message">Będziesz potrzebował nowego kodu parowego, aby ponownie połączyć się.</string>
@@ -334,13 +334,13 @@
     <string name="ui_your_computer_could_not_open_its_credential_store_so_it_cannot_s">Twój komputer nie mógł otworzyć swojego sklepu uwierzytelniania, więc nie może powiedzieć, które konta są podłączone. Nic nie zostało odłączone - ponowne uruchomienie StartupBot na komputerze zwykle wyczyści to.</string>
     <string name="pairing_invalid_code">To nie jest kod QR do parowania ze StartupBot.</string>
     <string name="pairing_failure">Parowanie nie powiodło się.</string>
-    <string name="pairing_no_address">Ten komputer nie odpowiadał adresem. Wprowadź adres wyświetlany w ustawieniach telefonu zamiast.</string>
+    <string name="pairing_no_address">Nie udało się uzyskać adresu komputera. Jeśli obok kodu QR na komputerze widzisz adres, wpisz go tutaj.</string>
     <string name="pairing_discovery_permission">Aby wyszukać urządzenia w tej sieci, zezwól na dostęp do %1$s. Dostęp jest teraz wyłączony. Nadal możesz zeskanować kod QR lub wpisać adres poniżej.</string>
     <string name="pairing_scan_instructions">Skanuj kod QR, sprawdź nazwę komputera i potwierdź. Adres i jednookreślone identyfikatory są wypełnione bezpiecznie dla Ciebie.</string>
     <string name="pairing_wifi_help">Jeszcze nic nie znaleziono. Sprawdź, czy ten telefon i komputer są w tej samej sieci Wi-Fi. Sieć dla gości często uniemożliwia urządzeniom wzajemne wykrywanie się. Możesz też wpisać adres poniżej.</string>
-    <string name="pairing_tailscale_help">Jeśli nigdy się nie pojawia, zainstaluj Tailscale na obu i zaloguj się na ten sam konto - ustawienia telefonu będą następnie wyświetlać nazwę kończącą się w .ts.net, aby wejść poniżej.</string>
+    <string name="pairing_tailscale_help">Jeśli komputer nadal się nie pojawia, zainstaluj Tailscale na obu urządzeniach i zaloguj się na to samo konto. Wpisz poniżej nazwę komputera zakończoną na .ts.net.</string>
     <string name="pairing_invalid_address">Wprowadź bezpieczną adres https://, 192.168.1.42:8810, lub nazwę, taką jak macbook.tail1234.ts.net.</string>
-    <string name="pairing_manual_help">Niezależnie od tego, jakie ustawienia telefonu na komputerze wyświetlają – bezpieczny adres https://, adres na tej sieci lub nazwa Tailscale, takie jak macbook.tail1234.ts.net:8810.</string>
+    <string name="pairing_manual_help">Użyj adresu obok kodu QR na komputerze. Może to być bezpieczny adres (https://), adres w sieci lokalnej lub nazwa Tailscale, np. macbook.tail1234.ts.net:8810.</string>
     <string name="chat_photo_library">Biblioteka zdjęć</string>
     <string name="chat_add_a_photo_to_this_message">Dodaj zdjęcie do tego przesłania</string>
     <string name="chat_choose_file">Wybierz plik</string>
@@ -366,8 +366,8 @@
     <string name="settings_open_notification_settings">Otwarte ustawienia powiadomienia</string>
     <string name="pairing_discovery_retrying">Lokalne odkrycie zostało przerwane. Wychodzenie...</string>
     <string name="pairing_discovery_off">Dostęp do sieci lokalnej jest wyłączony. Przyznaj aplikacji uprawnienie „Urządzenia w pobliżu” lub wpisz poniżej adres Tailscale.</string>
-    <string name="pairing_discovery_unavailable">Lokalne odkrycia nie są dostępne w tej chwili. Wprowadź adres wyświetlany w ustawieniach telefonu poniżej.</string>
-    <string name="pairing_discovery_interrupted">Lokalne odkrycie wciąż się przerwa w tym telefonie. Wprowadź adres wyświetlany w ustawieniach telefonu poniżej.</string>
+    <string name="pairing_discovery_unavailable">Wyszukiwanie w sieci lokalnej jest teraz niedostępne. Jeśli obok kodu QR na komputerze widzisz adres, wpisz go tutaj.</string>
+    <string name="pairing_discovery_interrupted">Na tym telefonie wyszukiwanie w sieci lokalnej jest ciągle przerywane. Jeśli obok kodu QR na komputerze widzisz adres, wpisz go tutaj.</string>
     <string name="ui_command_computer">Otwarte ekrany na żywo i sterowania desktopowe</string>
     <string name="ui_command_threads">Widok i zarządzanie strzałami</string>
     <string name="ui_command_diff">Sprawdź najnowsze zmiany i patch</string>

@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="ui_1_open_startupbot_settings_phone">1. StartupBot → Paramètres → Téléphone</string>
+    <string name="ui_1_open_startupbot_settings_phone">1. Ouvrez le menu de votre compte dans StartupBot</string>
     <string name="ui_1_row">1 ligne</string>
     <string name="ui_1_step">1 étape</string>
-    <string name="ui_2_choose_set_up_a_phone">2. Choisissez Configurer un téléphone</string>
+    <string name="ui_2_choose_set_up_a_phone">2. Choisissez « Connecter votre téléphone »</string>
     <string name="ui_6_digit_or_abcd_efgh_jklm_code">Code à 6 chiffres ou ABCD-EFGH-JKLM</string>
     <string name="ui_account_alias">Alias du compte</string>
     <string name="ui_account_details_are_unavailable_from_this_provider_refresh_after">Les informations du compte ne sont pas disponibles auprès de ce fournisseur. Actualisez la page une fois l’autorisation terminée.</string>
@@ -112,7 +112,7 @@
     <string name="ui_image_unavailable">Image indisponible</string>
     <string name="ui_instruction_optional">Instructions (optionnelles)</string>
     <string name="ui_is_ready">%1$s est prêt</string>
-    <string name="ui_it_was_removed_from_the_computer_s_phone_settings_or_the_pairing">Il a été supprimé des paramètres de l\'ordinateur, ou le pairing a été réinitialisé.</string>
+    <string name="ui_it_was_removed_from_the_computer_s_phone_settings_or_the_pairing">Ce téléphone a été retiré de la liste Paramètres → Appareils sur l’ordinateur ou l’association a été réinitialisée.</string>
     <string name="ui_label">Étiquette</string>
     <string name="ui_last_used">Dernière utilisation</string>
     <string name="ui_load_earlier_messages">Récupérer les messages antérieurs</string>
@@ -249,12 +249,12 @@
     <string name="ui_send_to_startupbot">Envoyer à StartupBot</string>
     <string name="ui_sending">Envoi…</string>
     <string name="ui_settings">Réglages</string>
-    <string name="ui_settingspolicy_edit_address_message">Utilisez l’adresse indiquée dans les réglages du téléphone sur l’ordinateur. L’association est conservée.</string>
+    <string name="ui_settingspolicy_edit_address_message">Sur l’ordinateur, choisissez « Connecter votre téléphone » dans le menu de votre compte. Si une adresse apparaît à côté du code QR, saisissez-la ici. L’association sera conservée.</string>
     <string name="ui_settingspolicy_not_here">Les clés API, le jumelage et la machine virtuelle locale sont gérés sur l’ordinateur. Leur modification depuis ce téléphone est volontairement interdite.</string>
     <string name="ui_settingspolicy_notifications_footer">Tant que StartupBot est connecté, vous recevez des notifications pour les demandes d’approbation et les tâches terminées. Après un bref passage de l’application en arrière-plan, vous pouvez recevoir les notifications en attente. Vous n’en recevez plus quand l’application est fermée.</string>
     <string name="ui_settingspolicy_unpair_confirm_message">Vous aurez besoin d\'un nouveau code de couverture pour vous connecter à nouveau.</string>
     <string name="ui_settingspolicy_unpair_confirm_title">Dissocier ce téléphone ?</string>
-    <string name="ui_settingspolicy_unpair_footer">L’association sera supprimée sur ce téléphone uniquement. Pour bloquer tout accès à l’ordinateur, retirez l’appareil dans StartupBot → Paramètres → Téléphone.</string>
+    <string name="ui_settingspolicy_unpair_footer">L’association sera supprimée sur ce téléphone uniquement. Pour révoquer son accès, ouvrez StartupBot sur l’ordinateur, accédez à Paramètres → Appareils et retirez ce téléphone.</string>
     <string name="ui_settingspolicy_workspace_footer">Vous pouvez gérer les horaires des routines ici. Les clés des fournisseurs, les secrets des webhooks, le jumelage, la révocation des accès, la machine virtuelle locale et la politique d’exécution des agents se gèrent sur votre ordinateur.</string>
     <string name="ui_share">Partager</string>
     <string name="ui_show">Afficher</string>
@@ -334,13 +334,13 @@
     <string name="ui_your_computer_could_not_open_its_credential_store_so_it_cannot_s">Votre ordinateur ne pouvait pas ouvrir son magasin de crédit, il ne peut donc pas dire quels comptes sont connectés. Rien n’a été désintégré – le re-initier StartupBot sur votre ordinateur en nettoie généralement.</string>
     <string name="pairing_invalid_code">Ce code QR ne permet pas d’associer StartupBot.</string>
     <string name="pairing_failure">Échec de l’association.</string>
-    <string name="pairing_no_address">Ce ordinateur ne répond pas avec une adresse. Entrez l’adresse indiquée dans les paramètres de téléphone au lieu.</string>
+    <string name="pairing_no_address">Impossible d’obtenir l’adresse de l’ordinateur. Si une adresse apparaît à côté du code QR sur l’ordinateur, saisissez-la ici.</string>
     <string name="pairing_discovery_permission">Pour rechercher des appareils sur ce réseau, vous devez encore autoriser l’accès à %1$s. Sans cette autorisation, vous pouvez scanner le code QR ou saisir une adresse ci-dessous.</string>
     <string name="pairing_scan_instructions">Scanez le code QR, vérifiez le nom de l’ordinateur et confirmez-le. L’adresse et le certificat d’une seule fois sont remplis en toute sécurité pour vous.</string>
     <string name="pairing_wifi_help">Aucun appareil trouvé pour le moment. Vérifiez que ce téléphone et votre ordinateur sont connectés au même réseau Wi-Fi. Un réseau invité empêche souvent les appareils de se détecter. Vous pouvez toujours saisir l’adresse ci-dessous.</string>
-    <string name="pairing_tailscale_help">Si cela ne se présente jamais, installez Tailscale sur les deux et entrez dans le même compte — les paramètres de téléphone affichent ensuite un nom qui se termine dans .ts.net pour entrer ci-dessous.</string>
+    <string name="pairing_tailscale_help">Si l’ordinateur n’apparaît toujours pas, installez Tailscale sur les deux appareils et connectez-vous au même compte. Saisissez ci-dessous le nom de l’ordinateur qui se termine par .ts.net.</string>
     <string name="pairing_invalid_address">Entrez une adresse sécurisée https://, 192.168.1.42:8810, ou un nom comme macbook.tail1234.ts.net.</string>
-    <string name="pairing_manual_help">Quels que soient les paramètres de téléphone sur votre ordinateur – une adresse https:// sécurisée, une adresse sur ce réseau, ou un nom Tailscale comme macbook.tail1234.ts.net:8810.</string>
+    <string name="pairing_manual_help">Utilisez l’adresse à côté du code QR sur l’ordinateur. Il peut s’agir d’une adresse sécurisée (https://), d’une adresse du réseau local ou d’un nom Tailscale comme macbook.tail1234.ts.net:8810.</string>
     <string name="chat_photo_library">Photothèque</string>
     <string name="chat_add_a_photo_to_this_message">Ajouter une photo à ce message</string>
     <string name="chat_choose_file">Choisir le fichier</string>
@@ -366,8 +366,8 @@
     <string name="settings_open_notification_settings">Définition de notification ouverte</string>
     <string name="pairing_discovery_retrying">La découverte locale a été interrompue. Retrait...</string>
     <string name="pairing_discovery_off">L’accès au réseau local est désactivé. Autorisez l’accès aux appareils à proximité ou saisissez une adresse Tailscale ci-dessous.</string>
-    <string name="pairing_discovery_unavailable">La découverte locale n’est pas disponible en ce moment. Entrez l’adresse indiquée dans les paramètres téléphoniques ci-dessous.</string>
-    <string name="pairing_discovery_interrupted">La découverte locale continue d’être interrompue sur ce téléphone. Entrez l’adresse indiquée dans les paramètres téléphoniques ci-dessous.</string>
+    <string name="pairing_discovery_unavailable">La recherche sur le réseau local est indisponible pour le moment. Si une adresse apparaît à côté du code QR sur l’ordinateur, saisissez-la ici.</string>
+    <string name="pairing_discovery_interrupted">La recherche sur le réseau local s’interrompt sans cesse sur ce téléphone. Si une adresse apparaît à côté du code QR sur l’ordinateur, saisissez-la ici.</string>
     <string name="ui_command_computer">Écran en direct ouvert et contrôleurs de bureau</string>
     <string name="ui_command_threads">Voir et gérer les filets</string>
     <string name="ui_command_diff">Vérifier les dernières modifications et patches</string>

@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="ui_1_open_startupbot_settings_phone">1. StartupBot → Pengaturan → Ponsel</string>
+    <string name="ui_1_open_startupbot_settings_phone">1. Buka menu akun Anda di StartupBot</string>
     <string name="ui_1_row">1 baris</string>
     <string name="ui_1_step">1 langkah</string>
-    <string name="ui_2_choose_set_up_a_phone">2. Pilih Siapkan ponsel</string>
+    <string name="ui_2_choose_set_up_a_phone">2. Pilih “Hubungkan ponsel Anda”</string>
     <string name="ui_6_digit_or_abcd_efgh_jklm_code">Kode 6 digit atau ABCD-EFGH-JKLM</string>
     <string name="ui_account_alias">Alias akun</string>
     <string name="ui_account_details_are_unavailable_from_this_provider_refresh_after">Informasi akun tidak tersedia dari penyedia ini. Muat ulang setelah otorisasi selesai.</string>
@@ -112,7 +112,7 @@
     <string name="ui_image_unavailable">Gambar tidak tersedia</string>
     <string name="ui_instruction_optional">Pengaturan ( optional )</string>
     <string name="ui_is_ready">%1$s sudah siap</string>
-    <string name="ui_it_was_removed_from_the_computer_s_phone_settings_or_the_pairing">Ini dihapus dari pengaturan telepon komputer, atau pasangan itu diatur kembali.</string>
+    <string name="ui_it_was_removed_from_the_computer_s_phone_settings_or_the_pairing">Ponsel ini telah dihapus dari Pengaturan → Perangkat di komputer, atau penyandingan telah diatur ulang.</string>
     <string name="ui_label">Label</string>
     <string name="ui_last_used">Terakhir digunakan</string>
     <string name="ui_load_earlier_messages">Muat pesan sebelumnya</string>
@@ -249,7 +249,7 @@
     <string name="ui_send_to_startupbot">Kirim ke StartupBot</string>
     <string name="ui_sending">Mengirim…</string>
     <string name="ui_settings">Pengaturan</string>
-    <string name="ui_settingspolicy_edit_address_message">Gunakan alamat yang tampil di pengaturan ponsel pada komputer. Pemasangan tetap tersimpan.</string>
+    <string name="ui_settingspolicy_edit_address_message">Di komputer, pilih “Hubungkan ponsel Anda” dari menu akun. Jika ada alamat di samping kode QR, masukkan di sini. Kedua perangkat tetap tersanding.</string>
     <string name="ui_settingspolicy_not_here">Kunci API, penyandingan, dan mesin virtual lokal dikelola di komputer. Perubahan dari ponsel ini tidak diizinkan.</string>
     <string name="ui_settingspolicy_notifications_footer">Saat StartupBot terhubung, Anda menerima notifikasi tentang permintaan persetujuan dan tugas yang selesai. Jika aplikasi sempat berjalan di latar belakang, notifikasi yang terlewat bisa muncul saat Anda kembali. Anda tidak akan menerima notifikasi saat aplikasi ditutup.</string>
     <string name="ui_settingspolicy_unpair_confirm_message">Anda akan membutuhkan kode pasangan baru untuk terhubung lagi.</string>
@@ -334,13 +334,13 @@
     <string name="ui_your_computer_could_not_open_its_credential_store_so_it_cannot_s">Komputer Anda tidak bisa membuka toko kredibilitas, sehingga tidak dapat mengatakan akun mana yang terhubung. Tidak ada yang terhubung - memulai ulang StartupBot pada komputer Anda biasanya membersihkan ini.</string>
     <string name="pairing_invalid_code">Ini bukan kode QR untuk memasangkan StartupBot.</string>
     <string name="pairing_failure">Gagal memasangkan.</string>
-    <string name="pairing_no_address">Komputer itu tidak menjawab dengan alamat. Masukkan alamat yang ditunjukkan dalam pengaturan telepon.</string>
+    <string name="pairing_no_address">Alamat komputer tidak dapat diperoleh. Jika ada alamat di samping kode QR pada komputer, masukkan di sini.</string>
     <string name="pairing_discovery_permission">Untuk menemukan perangkat di jaringan ini, izinkan akses ke %1$s. Akses saat ini dinonaktifkan. Anda tetap bisa memindai kode QR atau memasukkan alamat di bawah.</string>
     <string name="pairing_scan_instructions">Scan kode QR, periksa nama komputer, dan mengkonfirmasi. Alamat dan satu kali pengesahan diisi dengan aman untuk Anda.</string>
     <string name="pairing_wifi_help">Belum ada perangkat yang ditemukan. Pastikan ponsel dan komputer terhubung ke jaringan Wi-Fi yang sama. Jaringan tamu sering kali mencegah perangkat saling mendeteksi. Anda juga bisa memasukkan alamat di bawah.</string>
-    <string name="pairing_tailscale_help">Jika tidak pernah muncul, instal Tailscale pada kedua dan masuk ke akun yang sama — tetapan telepon kemudian akan menunjukkan nama yang berakhir di .ts.net untuk masuk di bawah.</string>
+    <string name="pairing_tailscale_help">Jika komputer belum muncul, instal Tailscale di kedua perangkat dan masuk dengan akun yang sama. Masukkan nama komputer yang berakhiran .ts.net di bawah ini.</string>
     <string name="pairing_invalid_address">Masukkan alamat https:// yang aman, 192.168.1.42:8810, atau nama seperti macbook.tail1234.ts.net.</string>
-    <string name="pairing_manual_help">Apa pun pengaturan telepon pada komputer Anda menunjukkan — alamat yang aman https://, alamat di jaringan ini, atau nama Tailscale seperti macbook.tail1234.ts.net:8810.</string>
+    <string name="pairing_manual_help">Gunakan alamat di samping kode QR pada komputer. Alamat ini bisa berupa alamat aman (https://), alamat jaringan lokal, atau nama Tailscale seperti macbook.tail1234.ts.net:8810.</string>
     <string name="chat_photo_library">Koleksi foto</string>
     <string name="chat_add_a_photo_to_this_message">Tambah foto ke pesan ini</string>
     <string name="chat_choose_file">Pilih file</string>
@@ -366,8 +366,8 @@
     <string name="settings_open_notification_settings">Settings Notification Terbuka</string>
     <string name="pairing_discovery_retrying">Pencarian perangkat di jaringan lokal terhenti. Mencoba lagi…</string>
     <string name="pairing_discovery_off">Akses jaringan lokal dinonaktifkan. Izinkan akses ke perangkat di sekitar atau masukkan alamat Tailscale di bawah.</string>
-    <string name="pairing_discovery_unavailable">Penemuan lokal tidak tersedia saat ini. Masukkan alamat yang ditunjukkan dalam tetapan telepon di bawah ini.</string>
-    <string name="pairing_discovery_interrupted">Penemuan lokal terus terputus di ponsel ini. Masukkan alamat yang ditunjukkan dalam tetapan telepon di bawah ini.</string>
+    <string name="pairing_discovery_unavailable">Pencarian perangkat di jaringan lokal belum tersedia. Jika ada alamat di samping kode QR pada komputer, masukkan di sini.</string>
+    <string name="pairing_discovery_interrupted">Pencarian di jaringan lokal terus terhenti di ponsel ini. Jika ada alamat di samping kode QR pada komputer, masukkan di sini.</string>
     <string name="ui_command_computer">Open Live Screen &amp; Desktop Controls</string>
     <string name="ui_command_threads">Menonton dan Mengelola Tipe</string>
     <string name="ui_command_diff">Periksa perubahan git terbaru dan patch</string>

@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="ui_1_open_startupbot_settings_phone">1. StartupBot → Настройки → Телефон</string>
+    <string name="ui_1_open_startupbot_settings_phone">1. Откройте меню аккаунта в StartupBot</string>
     <string name="ui_1_row">1 строка</string>
     <string name="ui_1_step">1 шаг</string>
-    <string name="ui_2_choose_set_up_a_phone">2. Выберите «Настроить телефон»</string>
+    <string name="ui_2_choose_set_up_a_phone">2. Выберите «Подключить телефон»</string>
     <string name="ui_6_digit_or_abcd_efgh_jklm_code">6-значный код или ABCD-EFGH-JKLM</string>
     <string name="ui_account_alias">Псевдоним аккаунта</string>
     <string name="ui_account_details_are_unavailable_from_this_provider_refresh_after">Данные аккаунта у этого поставщика недоступны. Обновите данные после завершения авторизации.</string>
@@ -112,7 +112,7 @@
     <string name="ui_image_unavailable">Изображение недоступно</string>
     <string name="ui_instruction_optional">Указания (опциональные)</string>
     <string name="ui_is_ready">%1$s готов</string>
-    <string name="ui_it_was_removed_from_the_computer_s_phone_settings_or_the_pairing">Он был удален из настройки телефона компьютера, или парень был перенастроен.</string>
+    <string name="ui_it_was_removed_from_the_computer_s_phone_settings_or_the_pairing">На компьютере этот телефон удалили в разделе «Настройки» → «Устройства» или сбросили сопряжение.</string>
     <string name="ui_label">ЛЕБЛИКА</string>
     <string name="ui_last_used">Последний используемый</string>
     <string name="ui_load_earlier_messages">Загрузить более ранние сообщения</string>
@@ -249,7 +249,7 @@
     <string name="ui_send_to_startupbot">Отправить в StartupBot</string>
     <string name="ui_sending">Отправка…</string>
     <string name="ui_settings">Настройки</string>
-    <string name="ui_settingspolicy_edit_address_message">Используйте адрес из настроек телефона на компьютере. Сопряжение сохранится.</string>
+    <string name="ui_settingspolicy_edit_address_message">На компьютере выберите «Подключить телефон» в меню аккаунта. Если рядом с QR-кодом указан адрес, введите его здесь. Сопряжение сохранится.</string>
     <string name="ui_settingspolicy_not_here">API-ключи, сопряжение и локальная виртуальная машина настраиваются на компьютере. Изменять их с этого телефона запрещено.</string>
     <string name="ui_settingspolicy_notifications_footer">Пока StartupBot подключён, вы получаете уведомления о запросах на одобрение и выполненных задачах. Если приложение ненадолго перешло в фоновый режим, при возврате могут прийти пропущенные уведомления. Когда приложение закрыто, уведомления не приходят.</string>
     <string name="ui_settingspolicy_unpair_confirm_message">Вам понадобится новый параллельный код, чтобы снова подключиться.</string>
@@ -334,13 +334,13 @@
     <string name="ui_your_computer_could_not_open_its_credential_store_so_it_cannot_s">Ваш компьютер не мог открыть свой аккредитационный магазин, поэтому он не может сказать, какие счета подключены. Ничего не разблокировано — перезапуск StartupBot на вашем компьютере обычно очищает это.</string>
     <string name="pairing_invalid_code">Это не QR-код для сопряжения со StartupBot.</string>
     <string name="pairing_failure">Не удалось выполнить сопряжение.</string>
-    <string name="pairing_no_address">Этот компьютер не ответил с адресом. Введите адрес, указанный в настройках телефона вместо этого.</string>
+    <string name="pairing_no_address">Не удалось получить адрес компьютера. Если рядом с QR-кодом на компьютере указан адрес, введите его здесь.</string>
     <string name="pairing_discovery_permission">Чтобы находить устройства в этой сети, разрешите доступ к %1$s. Сейчас доступ отключён. Вы по-прежнему можете отсканировать QR-код или ввести адрес ниже.</string>
     <string name="pairing_scan_instructions">Сканировать QR-код, проверить имя компьютера и подтвердить. Адрес и однократная идентификация заполняются безопасно для вас.</string>
     <string name="pairing_wifi_help">Пока ничего не найдено. Убедитесь, что телефон и компьютер подключены к одной сети Wi-Fi. В гостевой сети устройства часто не видят друг друга. Можно также ввести адрес ниже.</string>
-    <string name="pairing_tailscale_help">Если он никогда не появляется, установите Tailscale и входите в тот же аккаунт — настройки телефона покажут имя, заканчивающееся в .ts.net, чтобы вйти ниже.</string>
+    <string name="pairing_tailscale_help">Если компьютер по-прежнему не появляется, установите Tailscale на оба устройства и войдите в один и тот же аккаунт. Введите ниже имя компьютера с окончанием .ts.net.</string>
     <string name="pairing_invalid_address">Введите безопасную адресу https://, 192.168.1.42:8810, или имя, как macbook.tail1234.ts.net.</string>
-    <string name="pairing_manual_help">Какие бы то ни были настройки телефона на вашем компьютере, показывают безопасную адресу https://, адрес в этой сети или имя Tailscale, как macbook.tail1234.ts.net:8810.</string>
+    <string name="pairing_manual_help">Используйте адрес рядом с QR-кодом на компьютере. Это может быть защищённый адрес (https://), адрес в локальной сети или имя Tailscale, например macbook.tail1234.ts.net:8810.</string>
     <string name="chat_photo_library">Медиатека</string>
     <string name="chat_add_a_photo_to_this_message">Добавьте фото в это сообщение</string>
     <string name="chat_choose_file">Выберите файл</string>
@@ -366,8 +366,8 @@
     <string name="settings_open_notification_settings">Открытые настройки уведомления</string>
     <string name="pairing_discovery_retrying">Поиск устройств в локальной сети прерван. Повторяем попытку…</string>
     <string name="pairing_discovery_off">Доступ к локальной сети отключён. Разрешите доступ к устройствам поблизости или введите адрес Tailscale ниже.</string>
-    <string name="pairing_discovery_unavailable">Местное открытие в настоящее время недоступно. Введите адрес, указанный в настройках телефона ниже.</string>
-    <string name="pairing_discovery_interrupted">Местное открытие продолжает перерываться на этом телефоне. Введите адрес, указанный в настройках телефона ниже.</string>
+    <string name="pairing_discovery_unavailable">Сейчас поиск в локальной сети недоступен. Если рядом с QR-кодом на компьютере указан адрес, введите его здесь.</string>
+    <string name="pairing_discovery_interrupted">На этом телефоне поиск в локальной сети постоянно прерывается. Если рядом с QR-кодом на компьютере указан адрес, введите его здесь.</string>
     <string name="ui_command_computer">Открытый экран и контрольные системы на рабочем столе</string>
     <string name="ui_command_threads">Посмотреть и управлять лентами</string>
     <string name="ui_command_diff">Проверьте последние изменения и пачки</string>

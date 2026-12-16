@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="ui_1_open_startupbot_settings_phone">1. StartupBot → Ajustes → Teléfono</string>
+    <string name="ui_1_open_startupbot_settings_phone">1. Abre el menú de tu cuenta en StartupBot</string>
     <string name="ui_1_row">1 fila</string>
     <string name="ui_1_step">1 paso</string>
-    <string name="ui_2_choose_set_up_a_phone">2. Elige Configurar un teléfono</string>
+    <string name="ui_2_choose_set_up_a_phone">2. Elige «Conectar tu teléfono»</string>
     <string name="ui_6_digit_or_abcd_efgh_jklm_code">Código de 6 dígitos o ABCD-EFGH-JKLM</string>
     <string name="ui_account_alias">Alias de la cuenta</string>
     <string name="ui_account_details_are_unavailable_from_this_provider_refresh_after">Los datos de la cuenta no están disponibles en este proveedor. Actualiza la información cuando termine la autorización.</string>
@@ -112,7 +112,7 @@
     <string name="ui_image_unavailable">Imagen no disponible</string>
     <string name="ui_instruction_optional">Instrucción ( Opcional )</string>
     <string name="ui_is_ready">%1$s está lista</string>
-    <string name="ui_it_was_removed_from_the_computer_s_phone_settings_or_the_pairing">Se retiró de las configuraciones de teléfono del ordenador, o se resuelve el par.</string>
+    <string name="ui_it_was_removed_from_the_computer_s_phone_settings_or_the_pairing">Se eliminó este teléfono de Ajustes → Dispositivos en el ordenador o se restableció la vinculación.</string>
     <string name="ui_label">Etiquetas</string>
     <string name="ui_last_used">Último usado</string>
     <string name="ui_load_earlier_messages">Cargar mensajes anteriores</string>
@@ -249,12 +249,12 @@
     <string name="ui_send_to_startupbot">Enviar a StartupBot</string>
     <string name="ui_sending">Enviando…</string>
     <string name="ui_settings">Ajustes</string>
-    <string name="ui_settingspolicy_edit_address_message">Usa la dirección que aparece en los ajustes de teléfono del ordenador. Se conserva la vinculación.</string>
+    <string name="ui_settingspolicy_edit_address_message">En el ordenador, elige «Conectar tu teléfono» en el menú de tu cuenta. Si aparece una dirección junto al código QR, introdúcela aquí. Se conservará la vinculación.</string>
     <string name="ui_settingspolicy_not_here">Las claves de API, la vinculación y la máquina virtual local se gestionan en el equipo. Por diseño, no puedes cambiar estos ajustes desde este teléfono.</string>
     <string name="ui_settingspolicy_notifications_footer">Mientras StartupBot esté conectado, recibirás avisos de solicitudes de aprobación y tareas terminadas. Si la aplicación pasa brevemente a segundo plano, podrás recibir los avisos pendientes al volver. Con la aplicación cerrada no recibirás avisos.</string>
     <string name="ui_settingspolicy_unpair_confirm_message">Necesitarás un nuevo código para conectarte de nuevo.</string>
     <string name="ui_settingspolicy_unpair_confirm_title">¿Desvincular este teléfono?</string>
-    <string name="ui_settingspolicy_unpair_footer">Solo se elimina la vinculación de este teléfono. Para bloquear por completo el acceso al ordenador, elimina el dispositivo en StartupBot → Ajustes → Teléfono.</string>
+    <string name="ui_settingspolicy_unpair_footer">La vinculación solo se elimina en este teléfono. Para revocar su acceso, abre StartupBot en el ordenador, ve a Ajustes → Dispositivos y elimina este teléfono.</string>
     <string name="ui_settingspolicy_workspace_footer">Aquí puedes gestionar los horarios de las rutinas. En tu equipo se gestionan las claves de los proveedores, los secretos de los webhooks, la vinculación, la revocación de acceso, la máquina virtual local y la política de ejecución de los agentes.</string>
     <string name="ui_share">Compartir</string>
     <string name="ui_show">Mostrar</string>
@@ -334,13 +334,13 @@
     <string name="ui_your_computer_could_not_open_its_credential_store_so_it_cannot_s">Su ordenador no podía abrir su tienda de credencia, por lo que no puede decir qué cuentas están conectadas. Nada se ha desacopado - reiniciar StartupBot en su ordenador generalmente desactiva esto.</string>
     <string name="pairing_invalid_code">Este código QR no sirve para vincular StartupBot.</string>
     <string name="pairing_failure">No se pudo vincular.</string>
-    <string name="pairing_no_address">El ordenador no respondió con una dirección. En lugar de ello, introduzca la dirección que se muestra en las configuraciones de teléfono.</string>
+    <string name="pairing_no_address">No se pudo obtener la dirección del ordenador. Si ves una dirección junto al código QR en el ordenador, introdúcela aquí.</string>
     <string name="pairing_discovery_permission">Para buscar dispositivos en esta red, aún debes permitir el acceso a %1$s. Sin ese permiso, puedes escanear el código QR o introducir una dirección abajo.</string>
     <string name="pairing_scan_instructions">Escanear el código QR, ver el nombre del ordenador y confirmarlo. El correo electrónico y la credencia de una vez se rellenan de forma segura para usted.</string>
     <string name="pairing_wifi_help">Todavía no se ha encontrado nada. Comprueba que este teléfono y tu equipo estén en la misma red wifi. Las redes de invitados suelen impedir que los dispositivos se detecten entre sí. También puedes introducir la dirección abajo.</string>
-    <string name="pairing_tailscale_help">Si nunca aparece, instale Tailscale en ambos y ingrese en la misma cuenta — las configuraciones de teléfono mostrarán un nombre que termina en .ts.net para ingresar a continuación.</string>
+    <string name="pairing_tailscale_help">Si el ordenador sigue sin aparecer, instala Tailscale en ambos dispositivos e inicia sesión con la misma cuenta. Introduce abajo el nombre del ordenador que termina en .ts.net.</string>
     <string name="pairing_invalid_address">Introduce una dirección segura https://, 192.168.1.42:8810, o un nombre como macbook.tail1234.ts.net.</string>
-    <string name="pairing_manual_help">Cualquier configuración de teléfono que se muestra en su ordenador — una dirección segura https://, una dirección en esta red, o un nombre de Tailscale como macbook.tail1234.ts.net:8810.</string>
+    <string name="pairing_manual_help">Usa la dirección que aparece junto al código QR en el ordenador. Puede ser una dirección segura (https://), una dirección de la red local o un nombre de Tailscale como macbook.tail1234.ts.net:8810.</string>
     <string name="chat_photo_library">Fototeca</string>
     <string name="chat_add_a_photo_to_this_message">Añade una foto a este mensaje</string>
     <string name="chat_choose_file">Elegir archivo</string>
@@ -366,8 +366,8 @@
     <string name="settings_open_notification_settings">Sitio de Notificación Abierta</string>
     <string name="pairing_discovery_retrying">La descubrimiento local fue interrumpida. Retiro...</string>
     <string name="pairing_discovery_off">El acceso a la red local está desactivado. Permite el acceso a dispositivos cercanos o introduce una dirección de Tailscale abajo.</string>
-    <string name="pairing_discovery_unavailable">La descubrimiento local no está disponible en este momento. Introduce la dirección que se muestra en las configuraciones de teléfono a continuación.</string>
-    <string name="pairing_discovery_interrupted">La búsqueda local sigue siendo interrumpida en este teléfono. Introduce la dirección que se muestra en las configuraciones de teléfono a continuación.</string>
+    <string name="pairing_discovery_unavailable">Ahora no se puede buscar en la red local. Si ves una dirección junto al código QR en el ordenador, introdúcela aquí.</string>
+    <string name="pairing_discovery_interrupted">La búsqueda en la red local se interrumpe repetidamente en este teléfono. Si ves una dirección junto al código QR en el ordenador, introdúcela aquí.</string>
     <string name="ui_command_computer">Controles de pantalla y escritorio abiertos</string>
     <string name="ui_command_threads">Ver y gestionar las líneas</string>
     <string name="ui_command_diff">Inspeccionar los últimos cambios y patches de git</string>

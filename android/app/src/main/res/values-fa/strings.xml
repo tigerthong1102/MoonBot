@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="ui_1_open_startupbot_settings_phone">1. StartupBot → تنظیمات → تلفن</string>
+    <string name="ui_1_open_startupbot_settings_phone">۱. منوی حساب کاربری را در StartupBot باز کنید</string>
     <string name="ui_1_row">۱ ردیف</string>
     <string name="ui_1_step">1 قدم</string>
-    <string name="ui_2_choose_set_up_a_phone">2. راه‌اندازی تلفن را انتخاب کنید</string>
+    <string name="ui_2_choose_set_up_a_phone">۲. «اتصال گوشی» را انتخاب کنید</string>
     <string name="ui_6_digit_or_abcd_efgh_jklm_code">کد ۶ رقمی یا ABCD-EFGH-JKLM</string>
     <string name="ui_account_alias">نام مستعار حساب</string>
     <string name="ui_account_details_are_unavailable_from_this_provider_refresh_after">اطلاعات حساب نزد این ارائه‌دهنده در دسترس نیست. پس از پایان فرایند صدور مجوز، صفحه را تازه‌سازی کنید.</string>
@@ -112,7 +112,7 @@
     <string name="ui_image_unavailable">تصویر در دسترس نیست</string>
     <string name="ui_instruction_optional">دستورالعمل (اختیاری )</string>
     <string name="ui_is_ready">%1$s آماده است</string>
-    <string name="ui_it_was_removed_from_the_computer_s_phone_settings_or_the_pairing">این از تنظیمات تلفن کامپیوتر حذف شد یا جفت مجددا تنظیم شد.</string>
+    <string name="ui_it_was_removed_from_the_computer_s_phone_settings_or_the_pairing">این گوشی در رایانه از بخش «دستگاه‌ها» در «تنظیمات» حذف شده یا جفت‌سازی بازنشانی شده است.</string>
     <string name="ui_label">برچسب ها</string>
     <string name="ui_last_used">آخرین استفاده</string>
     <string name="ui_load_earlier_messages">ارسال پیام های قبلی</string>
@@ -249,12 +249,12 @@
     <string name="ui_send_to_startupbot">ارسال به StartupBot</string>
     <string name="ui_sending">در حال ارسال…</string>
     <string name="ui_settings">تنظیمات</string>
-    <string name="ui_settingspolicy_edit_address_message">از نشانی نشان‌داده‌شده در تنظیمات تلفن روی رایانه استفاده کنید. جفت‌سازی حفظ می‌شود.</string>
+    <string name="ui_settingspolicy_edit_address_message">در رایانه، از منوی حساب کاربری «اتصال گوشی» را انتخاب کنید. اگر کنار کد QR نشانی‌ای می‌بینید، آن را اینجا وارد کنید. جفت‌سازی حفظ می‌شود.</string>
     <string name="ui_settingspolicy_not_here">کلیدهای ⁦API⁩، جفت‌سازی و ماشین مجازی محلی روی رایانه مدیریت می‌شوند. تغییر آن‌ها از این تلفن مجاز نیست.</string>
     <string name="ui_settingspolicy_notifications_footer">وقتی StartupBot متصل است، برای درخواست‌های تأیید و کارهای انجام‌شده اعلان دریافت می‌کنید. اگر برنامه مدت کوتاهی در پس‌زمینه باشد، ممکن است هنگام بازگشت اعلان‌های قبلی را دریافت کنید. وقتی برنامه بسته است، اعلانی دریافت نمی‌کنید.</string>
     <string name="ui_settingspolicy_unpair_confirm_message">شما نیاز به یک کد جدید برای اتصال دوباره.</string>
     <string name="ui_settingspolicy_unpair_confirm_title">لغو جفت‌سازی این تلفن؟</string>
-    <string name="ui_settingspolicy_unpair_footer">جفت‌سازی فقط از این تلفن حذف می‌شود. برای لغو دسترسی این تلفن به رایانه، StartupBot را روی رایانه باز کنید، در «تنظیمات» به «دستگاه‌ها» بروید و این تلفن را حذف کنید.</string>
+    <string name="ui_settingspolicy_unpair_footer">جفت‌سازی فقط از این گوشی حذف می‌شود. برای لغو دسترسی آن، در رایانه StartupBot را باز کنید، در «تنظیمات» به «دستگاه‌ها» بروید و این گوشی را حذف کنید.</string>
     <string name="ui_settingspolicy_workspace_footer">اینجا می‌توانید زمان‌بندی روال‌ها را مدیریت کنید. کلیدهای ارائه‌دهندگان، کلیدهای محرمانهٔ وب‌هوک، جفت‌سازی، لغو دسترسی، ماشین مجازی محلی و سیاست‌های اجرای عامل‌ها روی رایانه مدیریت می‌شوند.</string>
     <string name="ui_share">به اشتراک گذاری</string>
     <string name="ui_show">نمایش</string>
@@ -334,13 +334,13 @@
     <string name="ui_your_computer_could_not_open_its_credential_store_so_it_cannot_s">کامپیوتر شما نمی توانست فروشگاه اعتباربخشی خود را باز کند، بنابراین نمی تواند بگوید که کدام حساب ها به هم متصل هستند. هیچ چیز از هم جدا نشده است – راه اندازی مجدد StartupBot در کامپیوتر شما معمولا این را پاک می کند.</string>
     <string name="pairing_invalid_code">این کد QR برای جفت‌سازی StartupBot نیست.</string>
     <string name="pairing_failure">جفت‌سازی ناموفق بود.</string>
-    <string name="pairing_no_address">این کامپیوتر با یک آدرس پاسخ نداد. آدرس را که در تنظیمات تلفن نشان داده شده است وارد کنید.</string>
+    <string name="pairing_no_address">دریافت نشانی رایانه ممکن نشد. اگر کنار کد QR در رایانه نشانی‌ای می‌بینید، آن را اینجا وارد کنید.</string>
     <string name="pairing_discovery_permission">برای پیدا کردن دستگاه‌های این شبکه، دسترسی به ⁨%1$s⁩ را مجاز کنید. این دسترسی اکنون غیرفعال است. همچنان می‌توانید کد QR را اسکن کنید یا نشانی را در پایین وارد کنید.</string>
     <string name="pairing_scan_instructions">کد QR را اسکن کنید، نام کامپیوتر را بررسی کنید و تایید کنید. آدرس و یک بار اعتباربخشی به طور ایمن برای شما پر می شود.</string>
     <string name="pairing_wifi_help">هنوز دستگاهی پیدا نشده است. مطمئن شوید تلفن و رایانه به یک شبکهٔ Wi-Fi متصل‌اند. در شبکه‌های مهمان معمولاً دستگاه‌ها نمی‌توانند یکدیگر را پیدا کنند. می‌توانید نشانی را در پایین وارد کنید.</string>
-    <string name="pairing_tailscale_help">اگر هرگز ظاهر نمی شود، Tailscale را بر روی هر دو نصب کنید و وارد همان حساب شوید – تنظیمات تلفن نامی را که در .ts.net به پایان می رسد برای ورود به زیر نشان می دهد.</string>
+    <string name="pairing_tailscale_help">اگر رایانه هنوز نمایش داده نمی‌شود، Tailscale را روی هر دو دستگاه نصب کنید و با یک حساب وارد شوید. نام رایانه را که به ⁦.ts.net⁩ ختم می‌شود در پایین وارد کنید.</string>
     <string name="pairing_invalid_address">آدرس https:// امن را وارد کنید، 192.168.1.42:8810، یا نامی مانند macbook.tail1234.ts.net.</string>
-    <string name="pairing_manual_help">هر چیزی که تنظیمات تلفن در کامپیوتر شما نشان می دهد – یک آدرس https:// امن، یک آدرس در این شبکه، و یا یک نام Tailscale مانند macbook.tail1234.ts.net:8810.</string>
+    <string name="pairing_manual_help">از نشانی کنار کد QR در رایانه استفاده کنید. می‌توانید نشانی امنی (https://)، نشانی شبکهٔ محلی یا نام Tailscale مانند ⁦macbook.tail1234.ts.net:8810⁩ را وارد کنید.</string>
     <string name="chat_photo_library">کتابخانهٔ عکس</string>
     <string name="chat_add_a_photo_to_this_message">عکس را به این پیام اضافه کنید</string>
     <string name="chat_choose_file">انتخاب فایل</string>
@@ -366,8 +366,8 @@
     <string name="settings_open_notification_settings">تنظیمات باز اطلاع رسانی</string>
     <string name="pairing_discovery_retrying">جست‌وجوی دستگاه‌ها در شبکهٔ محلی قطع شد. در حال تلاش دوباره…</string>
     <string name="pairing_discovery_off">دسترسی به شبکهٔ محلی غیرفعال است. اجازهٔ دسترسی به دستگاه‌های اطراف را بدهید یا یک نشانی Tailscale در پایین وارد کنید.</string>
-    <string name="pairing_discovery_unavailable">کشف محلی در حال حاضر در دسترس نیست. آدرس زیر را در تنظیمات تلفن وارد کنید.</string>
-    <string name="pairing_discovery_interrupted">این کشف محلی در این تلفن متوقف می شود. آدرس زیر را در تنظیمات تلفن وارد کنید.</string>
+    <string name="pairing_discovery_unavailable">در حال حاضر جست‌وجو در شبکهٔ محلی امکان‌پذیر نیست. اگر کنار کد QR در رایانه نشانی‌ای می‌بینید، آن را اینجا وارد کنید.</string>
+    <string name="pairing_discovery_interrupted">جست‌وجو در شبکهٔ محلی مدام در این گوشی قطع می‌شود. اگر کنار کد QR در رایانه نشانی‌ای می‌بینید، آن را اینجا وارد کنید.</string>
     <string name="ui_command_computer">صفحه نمایش زنده و کنترل دسکتاپ</string>
     <string name="ui_command_threads">مشاهده و مدیریت خطوط</string>
     <string name="ui_command_diff">بررسی آخرین تغییرات و پچ های GIT</string>

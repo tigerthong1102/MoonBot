@@ -21,8 +21,8 @@ object SettingsPolicy {
             "revocation, the local VM, and agent execution policies are managed on your computer."
 
     const val UNPAIR_FOOTER =
-        "Removes the pairing from this phone only. To stop it reaching the computer at all, " +
-            "remove the device in StartupBot → Settings → Phone."
+        "This removes the pairing from this phone only. To revoke access, open StartupBot " +
+            "on your computer, go to Settings → Devices, and remove this phone."
 
     const val NOT_HERE =
         "API keys, pairing and the Local VM are managed on the computer. This phone is " +
@@ -32,7 +32,8 @@ object SettingsPolicy {
     const val UNPAIR_CONFIRM_MESSAGE = "You'll need a new pairing code to connect again."
 
     const val EDIT_ADDRESS_MESSAGE =
-        "Enter whatever Phone settings on your computer shows. The pairing itself is kept."
+        "On your computer, select “Connect your phone” in the account menu. If an address " +
+            "appears next to the QR code, enter it here. Your devices stay paired."
 
     fun statusText(resources: Resources, status: Session.Status): String = when (status) {
         Session.Status.Live -> resources.getString(R.string.ui_connected)

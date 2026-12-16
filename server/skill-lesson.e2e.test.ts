@@ -1,15 +1,13 @@
-import { writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { readFileSync, rmSync } from "node:fs";
 import { expect, it } from "vitest";
 import { launchVerificationServer, runControlOmb } from "../scripts/control-omb.ts";
-import { ownTurnText, recordedRoomTurns } from "./testing/room-handoff-agent.ts";
+import { ownTurnText } from "./testing/room-handoff-agent.ts";
 import { waitForExit } from "./testing/cleanup.ts";
 
 it("keeps reviewed lessons out of a specialist bot's skills even with automatic sharing", async () => {
-  const fixture = await launchVerificationServer({}, undefined, undefined, undefined, undefined, { scripted: true });
+  const fixture = await launchVerificationServer({});
   try {
-    const { url, dataDir } = fixture.info;
-    const script = join(dataDir, "room-plan.json");
+    const { url } = fixture.info;
     const cli = (...args: string[]) => runControlOmb([...args, "--url", url]) as Promise<any>;
     const bot = (await cli("new-bot", "--name", "Ken", "--section", "Operations")).bot;
     const other = (await cli("new-bot", "--name", "Lee", "--section", "Operations")).bot;
@@ -26,14 +24,12 @@ it("keeps reviewed lessons out of a specialist bot's skills even with automatic 
     };
     const before = await skills(bot.id);
     const otherBefore = await skills(other.id);
-    const turns: unknown[] = [];
     const send = async (text: string, thread = bot.activeTaskId) => {
-      turns.push({ reply: "Recorded", steps: [] });
-      writeFileSync(script, JSON.stringify({ [bot.id]: { turns } }));
       const args = ["--bot", bot.id, "--task", thread];
+      rmSync(fixture.fixtureDumpPath, { force: true });
       await cli("send", ...args, "--text", text);
       expect((await cli("wait", ...args, "--timeout", "25")).status).toBe("settled");
-      return ownTurnText(recordedRoomTurns(script).filter(r => r.botId === bot.id).at(-1)?.prompt);
+      return ownTurnText(JSON.parse(readFileSync(fixture.fixtureDumpPath, "utf8")).prompt);
     };
     expect(await send("/learn --teach North studio | packing")).toContain("Confirm the company");
     await send("/learn --step Count boxes.");

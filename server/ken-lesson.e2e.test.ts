@@ -1,15 +1,13 @@
-import { writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { readFileSync, rmSync } from "node:fs";
 import { expect, it } from "vitest";
 import { launchVerificationServer, runControlOmb } from "../scripts/control-omb.ts";
-import { ownTurnText, recordedRoomTurns } from "./testing/room-handoff-agent.ts";
+import { ownTurnText } from "./testing/room-handoff-agent.ts";
 import { waitForExit } from "./testing/cleanup.ts";
 
 it("keeps reviewed company procedures out of the default CEO's other tasks, recall and skills", async () => {
-  const fixture = await launchVerificationServer({}, undefined, undefined, undefined, undefined, { scripted: true });
+  const fixture = await launchVerificationServer({});
   try {
-    const { url, dataDir } = fixture.info;
-    const script = join(dataDir, "room-plan.json");
+    const { url } = fixture.info;
     const cli = (...args: string[]) => runControlOmb([...args, "--url", url]) as Promise<any>;
     const api = async (path: string, body?: unknown, method = body ? "POST" : "GET") => {
       const response = await fetch(url + "/api/" + path, { method, headers: { origin: url, "content-type": "application/json" }, ...(body ? {body: JSON.stringify(body)} : {}) });
@@ -22,12 +20,12 @@ it("keeps reviewed company procedures out of the default CEO's other tasks, reca
     const task = async () => (await api(base + "/tasks", { title: "Packing" })).task.threadId;
     const skills = async () => (await api(base + "/skills")).skills.map((s: any) => s.name).sort();
     const before = await skills();
-    writeFileSync(script, JSON.stringify({ [bot.id]: { turns: Array.from({ length: 40 }, () => ({ reply: "Acknowledged" })) } }));
     const send = async (thread: string, text: string) => {
       const args = ["--bot", bot.id, "--task", thread];
+      rmSync(fixture.fixtureDumpPath, { force: true });
       await cli("send", ...args, "--text", text);
       expect((await cli("wait", ...args, "--timeout", "25")).status).toBe("settled");
-      return recordedRoomTurns(script).filter(r => r.botId === bot.id).at(-1)?.prompt;
+      return JSON.parse(readFileSync(fixture.fixtureDumpPath, "utf8")).prompt;
     };
     async function teach(id: string, name: string, step: string) {
       expect(ownTurnText(await send(id, "/learn --teach " + name))).toContain("Confirm the company");

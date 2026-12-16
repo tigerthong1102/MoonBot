@@ -194,12 +194,18 @@ export function selectionTask(data,locale) {
   const vi=locale==="vi";
   const unclear=vi?"Chưa thể đối chiếu mọi điều kiện. Hãy tách từng ràng buộc và ghi rõ cột bị ảnh hưởng trước khi chọn.":
     "I could not check every constraint. Separate the rules and name the affected column before choosing.";
+  const followups=[...(data.earlierQuestions??[]),data.previous?.question,data.question];
+  if ([goal,...followups].some(s=>s && /\d[.,]\d/u.test(s))) return {fields:{},unclear:vi?
+    "Chưa thể so sánh số có dấu chấm hoặc dấu phẩy. Hãy nhập số nguyên không có dấu phân cách và dùng cùng đơn vị cho từng cột và mức trần.":
+    "I can’t verify decimals or grouped numbers here. Use whole numbers without separators, with each column and its cap in the same units."};
   const input=table(goal);
   if (!input) return {fields:{},unclear};
-  const notes=[input.rest,...(data.earlierQuestions??[]),data.previous?.question,data.question].filter(Boolean);
-  if (notes.some(s=>/\d[.,]\d|[−-]\s*\d/u.test(s))) return {fields:{},unclear};
-  const clauses=notes.flatMap(split);
-  const constraints=clauses.map(text=>ruleChoices(text,input));
+  const notes=[input.rest,...followups];
+  if (notes.some(s=>s && /[−-]\s*\d/u.test(s))) return {fields:{},unclear};
+  const constraints=notes.flatMap((note,turn)=>split(note??"").map(text=>{
+    const rule=ruleChoices(text,input);
+    return rule && {...rule,turn};
+  }));
   const scope=constraints.filter(r=>r?.options["scope or wording only"]);
   const rules=constraints.filter(r=>!scope.includes(r));
   if (scope.length) rules.unshift({...scope[0],text:scope.map(r=>r.text).join(". ")});
@@ -216,6 +222,21 @@ export function selectionTask(data,locale) {
     if (!Object.keys(fields).length) return unclear;
     const parsed=rules.map((rule,i)=>rule.options[result["rule"+i]]);
     if (parsed.some(rule=>!rule?.op)) return unclear;
+    const limits=new Map(input.caps.map((value,i)=>[i,{turn:0,value}]));
+    for (const [i,{op,index,values}] of parsed.entries()) {
+      if (op!=="cap" && op!=="floor") continue;
+      const key=op==="floor"?"floor":index;
+      const previous=limits.get(key);
+      const turn=rules[i].turn;
+      const conflict=previous?.turn===turn && previous.value!==values[0];
+      limits.set(key,{turn,value:conflict?null:values[0]});
+    }
+    for (const [key,limit] of limits) if (limit.value===null) {
+      const name=key==="floor"?(vi?"lợi ích ròng tối thiểu":"minimum net benefit"):
+        (vi?"trần ":"cap on ")+input.names[key];
+      return vi?"Chưa thể chọn vì có nhiều mức "+name+". Bạn muốn dùng mức nào?":
+        "I found conflicting values for the "+name+". Which value should I use?";
+    }
     const changes=new Set();
     for (const {op,index,keys} of parsed) {
       if (!op.startsWith("fee") && !op.startsWith("save")) continue;

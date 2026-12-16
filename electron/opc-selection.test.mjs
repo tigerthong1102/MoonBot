@@ -133,3 +133,41 @@ it("honors a sole permitted choice and distinguishes tied alternatives",()=>{
   expect(answer).toContain("B");
   expect(answer).toContain("ngang");
 });
+
+it("does not split the end of a decimal or grouped table value into a second condition",()=>{
+  for (const goal of [task.replace("7/50","7/50.5"),task.replace("7/9","7/9.5"),
+    task.replace("30/18","30/18,500"),task.replace("7/9","7/9,5")]) {
+    expect(selectionTask({goal},"en").fields).toEqual({});
+  }
+});
+
+it("holds conflicting limits in one instruction even if the model accepts every condition",()=>{
+  for (const data of [
+    {goal:task+" Cash limit 25."},
+    {goal:task,question:"Cash limit 20. Cash limit 45."},
+    {goal:task,question:"Minimum net benefit 50. Minimum net benefit 30."},
+    {goal:task,previous:{question:"Cash limit 20. Cash limit 45."},question:"Check again."},
+  ]) {
+    const plan=selectionTask(data,"en");
+    const field=data.question?.includes("Minimum")?"minimum net benefit":"cap on cash";
+    expect(plan.read(classify(plan))).toContain("conflicting values for the "+field);
+  }
+});
+
+it("honors the latest explicit revision across turns without dropping other limits",()=>{
+  const plan=selectionTask({goal:task,earlierQuestions:["Days limit 4. Cash limit 20."],
+    previous:{question:"Cash limit 45."},question:"Cash limit 30. Cash limit 30."},"en");
+  const answer=plan.read(classify(plan));
+  expect(answer.split("\n")[0]).toContain("· Y + Z");
+});
+
+it("resumes only after the owner clarifies the same column",()=>{
+  const previous={question:"Trần tiền 40. Trần tiền 80. Trần tiền 80."};
+  const goal="Tối đa hóa lợi ích. Giờ/tiền trần 10/100. A 4/45/40 B 3/30/30 C 8/75/60.";
+  const check=question=>{
+    const plan=selectionTask({goal,previous,question},"vi");
+    return plan.read(classify(plan));
+  };
+  expect(check("Trần giờ 9.")).toContain("nhiều mức trần tiền");
+  expect(check("Trần tiền 40.").split("\n")[0]).toContain("· B");
+});

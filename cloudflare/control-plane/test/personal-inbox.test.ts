@@ -2774,7 +2774,14 @@ it("syncs dismissals only for the recipient and resurfaces new risk until indepe
   expect(await request()).toMatchObject({requestBanner:"normal",state:"pending",firstText:"Hello"});
   expect(await request(sender.cookie)).toMatchObject({requestBanner:null});
   for (const account of [sender,other]) expect((await call(path+"/hide-banner",account.cookie,{})).status).toBe(404);
-  expect((await call(path+"/hide-banner",recipient.cookie,{})).ok).toBe(true);
+  const notifications: string[] = [];
+  const SIGNALS = { getByName: (id: string) => ({ notify: async () => { notifications.push(id); } }) } as unknown as InboxEnv["SIGNALS"];
+  for (let i=0; i<2; i++) {
+    const result = await call(path+"/hide-banner",recipient.cookie,{}, {SIGNALS});
+    expect(result.ok).toBe(true);
+    expect(result.headers.has("x-inbox-internal-silent")).toBe(false);
+  }
+  expect(notifications).toEqual([recipient.id]);
   const second = await login(recipient.email);
   expect(await request(second.cookie)).toMatchObject({requestBanner:"hidden",state:"pending",firstText:"Hello"});
   expect(await env.INBOX_DB.prepare("SELECT COUNT(*) FROM inbox_spam_reports").first("COUNT(*)")).toBe(0);

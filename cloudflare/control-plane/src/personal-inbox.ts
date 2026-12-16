@@ -398,11 +398,20 @@ export async function inboxRoutes(req: Request, env: InboxEnv, user: string, ctx
     await inviteToGroup(env, ctx, user, room, [input.email], email => input.instant && trusted(email), input.guest);
     return json({ ok: true });
   }
-  if (action === "hide-banner")
-    return changed(await db.prepare(`INSERT INTO inbox_hidden_request_banners(room,person)
+  if (action === "hide-banner") {
+    const result = await db.prepare(`INSERT INTO inbox_hidden_request_banners(room,person)
       SELECT m.room,m.person FROM inbox_members m JOIN inbox_rooms r ON r.id=m.room
       WHERE m.room=? AND m.person=? AND m.state='pending' AND r.kind='direct' AND r.owner!=m.person
-      ON CONFLICT(room,person) DO UPDATE SET person=excluded.person`).bind(room,user).run());
+      ON CONFLICT(room,person) DO NOTHING`).bind(room,user).run();
+    if (result.meta.changes) return json({ok:true});
+    const hidden = await db.prepare(`SELECT 1 FROM inbox_hidden_request_banners b
+      JOIN inbox_members m USING(room,person) WHERE b.room=? AND b.person=? AND m.state='pending'`)
+      .bind(room,user).first();
+    if (!hidden) throw new HTTPError(404,"unavailable");
+    const response = json({ok:true});
+    response.headers.set("x-inbox-internal-silent","1");
+    return response;
+  }
   if (action === "accept")
     return changed(
       await db

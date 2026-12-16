@@ -189,7 +189,7 @@ async function handle(request: Request, env: InboxEnv, ctx: ExecutionContext) {
   const silent = result.headers.get("x-inbox-internal-silent") === "1";
   result.headers.delete("x-inbox-internal-silent");
   if (!silent && env.SIGNALS && result.ok && req.method === "POST") {
-    if (/^\/api\/rooms\/[a-f0-9-]{36}\/(block|report|leave)$/.test(url.pathname) || url.pathname === "/api/blocks") {
+    if (/^\/api\/rooms\/[a-f0-9-]{36}\/(block|report|leave|hide-banner)$/.test(url.pathname) || url.pathname === "/api/blocks") {
       ctx.waitUntil(env.SIGNALS.getByName(session.user.id).notify()
         .catch(() => console.error("inbox account notification failed")));
     }

@@ -8,6 +8,9 @@ import type { TaskRecord } from "./task-record.ts";
 // stay in their private conversation and cease to be a source when that branch goes away.
 export interface LessonBinding {
   owner: string;
+  // Organization can change independently of the folder where teaching began.
+  // Null records a lesson started outside any folder.
+  teachingProject?: string | null;
   scope?: string;
   started?: string;
   reviewed?: string;
@@ -42,10 +45,18 @@ function scopeOf(value: string) {
   return digest(names);
 }
 
+function teachingProject(task: Task): string | null {
+  const project = task.kenLesson?.teachingProject;
+  return project === undefined ? task.projectId ?? null : project;
+}
+
 function readLesson(input: Input, source: Task, owner: string, scope: string) {
   const binding = source.kenLesson;
   if (!binding?.saved || binding.owner !== owner || binding.scope !== scope || source.projectId !== input.task.projectId ||
     source.routineRunId || !input.allowed(source.threadId)) return;
+  // Moving both conversations together must not silently transfer a link.
+  if (source.threadId !== input.task.threadId &&
+      (teachingProject(source) !== (source.projectId ?? null) || teachingProject(input.task) !== teachingProject(source))) return;
   const path = input.path(source.threadId);
   const saved = path.find(line => line.id === binding.saved!.id);
   if (!saved || saved.sender?.id !== input.current?.sender?.id) return;
@@ -90,17 +101,19 @@ export function assertLessonTurn(botId: string, task: Task, turn?: LessonTurn) {
       turn.peerAsk || turn.compactOnly || turn.relayed || turn.via || turn.app?.fromApp || turn.checkBack ||
       turn.editedMessageId || turn.prepareWorkBotContext || turn.origin?.kind === "outside" ||
       (line && !personal(line)) || (turn.sender && (!turn.sender.id || turn.sender.id !== person)) ||
-      task.kenLesson.owner !== digest(botId, task.projectId, person)) refusePrivateTurn();
+      task.kenLesson.owner !== digest(botId, teachingProject(task), person)) refusePrivateTurn();
 }
 
 export function kenLesson(input: Input, text: string) {
-  const { current, task, botId, history, save } = input;
+  const { current, task, botId, history } = input;
   const match = lessonCommand.exec(text.trim());
   const binding = task.kenLesson;
   if (!match && !binding) return;
   const op = match?.[1]?.toLowerCase();
   const value = match?.[2]?.trim() ?? "";
-  const owner = digest(botId, task.projectId, current?.sender?.id);
+  const project = teachingProject(task);
+  const owner = digest(botId, project, current?.sender?.id);
+  const save = (state: LessonBinding) => input.save({ ...state, teachingProject: project });
   if (!current || !personal(current) || task.routineRunId || !input.allowed(task.threadId) ||
       (match && current.text?.trim() !== text.trim()) || (binding && binding.owner !== owner)) {
     if (binding) refusePrivateTurn();

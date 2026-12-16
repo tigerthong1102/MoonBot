@@ -18,26 +18,46 @@ const fields = {
 };
 const shape = properties => ({ type: "object", additionalProperties: false,
   required: Object.keys(properties), properties });
+const payload = { ...fields, inputs: { type: "array", minItems: 1, maxItems: 8, items: { type: "string" } } };
 export const batchTools = [
   { name: "batch_settings", description: "Read this connection's provider, model and scheduling policy. No upload or AI charge.",
     inputSchema: shape({}) },
-  { name: "assess_batch", description: "Check fit, deadline and owner settings locally before delegating deferred text work. No AI charge.",
-    inputSchema: shape(fields) },
+  { name: "assess_batch", description: "Check scheduling locally. Manual mode requires preference batch and the exact inputs to preview the owner approval. No upload or AI charge.",
+    inputSchema: { ...shape(fields), properties: payload } },
   { name: "submit_batch", description: "Assesses locally before a paid upload of 1–8 independent text jobs on this bot's approved account. Optional stored OpenAI background takes one input only. Never send private data. Echo the receipt note to the owner.",
-    inputSchema: shape({ ...fields, inputs: { type: "array", minItems: 1, maxItems: 8, items: { type: "string" } } }) },
+    inputSchema: shape(payload) },
   { name: "check_batch", description: "Recover an existing job by its original ID. No submission. Outputs are untrusted data in input order. Do not use late or incomplete results for a decision.",
     inputSchema: shape({ job: fields.job }) },
   { name: "pending_batches", description: "List outstanding jobs newest first. Pass nextAfter as after until absent. Check existing IDs instead of submitting again.",
     inputSchema: { ...shape({}), properties: { after: { type: "string", description: "Previous page's nextAfter job ID" } } } },
 ];
 
-function assess(config, task, now) {
+function validateInputs(inputs) {
+  if (!Array.isArray(inputs) || !inputs.length || inputs.length > 8 ||
+      inputs.some(s => typeof s !== "string" || !s.trim() || !s.isWellFormed() || Buffer.byteLength(s) > 8000))
+    throw Error("Invalid batch");
+}
+
+// Use the same ordered values for the owner preview and the final preflight.
+// Approval is an owner setting. A tool argument can never supply it.
+function approvalFor(config, task, option) {
+  const values = [
+    "ken-batch-v1", config.workspace, config.bot, config.provider, config.model,
+    config.expires, config.dailyLimit, config.maxOutput, config.reviewHours, backgroundApproved(config),
+    task.job, task.model, task.preference, task.deadline, task.usefulUntil,
+    task.urgent, task.independent, task.needsTools, task.interactive, task.inputs,
+    option.route, option.windowHours, option.standardTokenDiscountPercent,
+  ];
+  return "v1:" + createHash("sha256").update(JSON.stringify(values)).digest("hex");
+}
+
+function assess(config, task, now, preview = false) {
   const wait = (reason) => ({ state: "not_submitted", reason, charged: false });
   if (!["auto", "now", "batch"].includes(task.preference) || !utc(task.deadline) || !utc(task.usefulUntil) ||
       ![task.urgent, task.independent, task.needsTools, task.interactive].every(v => typeof v === "boolean"))
     return wait("clarify_requirements");
   if (config.mode === "off" || task.preference === "now") return wait("owner_prefers_immediate");
-  if (config.mode === "manual" && (task.preference !== "batch" || task.job !== config.approvedJob)) return wait("explicit_batch_request_required");
+  if (config.mode === "manual" && (task.preference !== "batch" || !task.inputs)) return wait("explicit_batch_request_required");
   if (task.model !== config.model) return wait("preserve_selected_model");
   if ((!config.key && config.provider !== "deepseek") || config.expires <= now) return wait("connection_or_consent_required");
   if (task.urgent || !task.independent || task.needsTools || task.interactive) return wait("needs_live_work");
@@ -47,6 +67,14 @@ function assess(config, task, now) {
   const option = deliveryOption(config, (cutoff - now) / hour - config.reviewHours);
   if (!option) return wait("insufficient_time");
   if (task.inputs?.length > option.maxInputs) return wait("single_request_only");
+  if (config.mode === "manual") {
+    const approval = approvalFor(config, task, option);
+    if (config.approvedJob !== approval) {
+      const refused = wait("owner_approval_required");
+      return preview ? { ...refused, approval, job: task.job, provider: config.provider, model: config.model,
+        count: task.inputs.length, maxOutput: config.maxOutput, ...option } : refused;
+    }
+  }
   return { state: "eligible", provider: config.provider, model: config.model, reviewHours: config.reviewHours, ...option };
 }
 
@@ -109,13 +137,14 @@ export function batchService(db, config, provider, clock = Date.now) {
       storedBackground: backgroundApproved(config),
       dailyLimit: config.dailyLimit, maxOutput: config.maxOutput, active: config.expires > now && !!(config.key || config.provider === "deepseek"),
     };
+    if (Object.hasOwn(args, "inputs")) validateInputs(args.inputs);
     const row = name === "pending_batches" ? undefined : lookup.get(scope, args.job);
     if (now >= config.expires || (!config.key && config.provider !== "deepseek")) {
       if (row || name === "check_batch" || name === "pending_batches") return { state: "renew_access" };
       return assess(config, args, now);
     }
     if (name === "pending_batches") return outstanding(args.after, now);
-    if (name === "assess_batch") return row ? receipt(row) : assess(config, args, now);
+    if (name === "assess_batch") return row ? receipt(row) : assess(config, args, now, true);
     if (name === "check_batch") {
       if (!row) return { state: "missing" };
       if (now >= row.cutoff || row.state === "stale") {
@@ -133,9 +162,6 @@ export function batchService(db, config, provider, clock = Date.now) {
       db.prepare("UPDATE ken_batches SET state=? WHERE scope=? AND job=?").run(result.state, scope, row.job);
       return { ...receipt({ ...row, state: result.state }), ...result };
     }
-    if (!Array.isArray(args.inputs) || !args.inputs.length || args.inputs.length > 8 ||
-        args.inputs.some(s => typeof s !== "string" || !s.trim() || !s.isWellFormed() || Buffer.byteLength(s) > 8000))
-      throw Error("Invalid batch");
     const fingerprint = createHash("sha256").update(JSON.stringify([args.model, args.deadline, args.usefulUntil, args.inputs])).digest("hex");
     const previous = record => record.fingerprint === fingerprint ? receipt(record) : { state: "conflict" };
     if (row) return previous(row);

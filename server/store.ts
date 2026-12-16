@@ -1898,7 +1898,10 @@ export class Store {
     if (!bot || !this.project(botId, projectId)) return null;
     bot.projects = bot.projects!.filter((project) => project.id !== projectId);
     for (const task of bot.tasks ?? []) {
-      if (task.projectId === projectId) delete task.projectId;
+      if (task.projectId === projectId) {
+        if (task.kenLesson && task.kenLesson.teachingProject === undefined) task.kenLesson.teachingProject = projectId;
+        delete task.projectId;
+      }
     }
     this.saveBots();
     this.emit({ type: "bot", botId });
@@ -1954,6 +1957,8 @@ export class Store {
     if (patch.projectId !== undefined && !this.project(botId, patch.projectId)) return null;
     const revocation = keptRevocation(threadApproval(task, bot), threadApproval({ ...task, ...patch }, bot), patch);
     this.commitBotChange(bot, "the thread change", threadChanged(task), () => {
+      if (Object.hasOwn(patch, "projectId") && task.kenLesson && task.kenLesson.teachingProject === undefined)
+        task.kenLesson.teachingProject = task.projectId ?? null;
       if (Object.hasOwn(patch, "modelSelection")) {
         this.modelWrites.set(task, Symbol());
         delete task.strictVariant;

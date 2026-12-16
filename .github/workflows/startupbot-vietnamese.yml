@@ -111,6 +111,10 @@ jobs:
           ' "$runtime")
           echo "Testing $device on $runtime"
           simulator=$(xcrun simctl create StartupBot-Vietnamese "$device" "$runtime")
+          # Finish first boot before compilation. Let background services settle
+          # during the two-job build, before the first in-app WebKit launch.
+          xcrun simctl boot "$simulator"
+          xcrun simctl bootstatus "$simulator" -b
           command -v xcodegen || brew install xcodegen
           xcodegen generate
           pins=StartupBot.xcodeproj/project.xcworkspace/xcshareddata/swiftpm
@@ -123,8 +127,6 @@ jobs:
             'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) DEBUG MOBILE_CHAT_FIXTURE'
             CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=)
           xcodebuild build-for-testing -jobs 2 "${settings[@]}"
-          xcrun simctl boot "$simulator"
-          xcrun simctl bootstatus "$simulator" -b
           xcodebuild test-without-building "${settings[@]}" -parallel-testing-enabled NO -resultBundlePath "$RUNNER_TEMP/StartupBot.xcresult"
       - name: Preserve failed simulator results
         if: failure() && !cancelled()

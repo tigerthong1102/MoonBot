@@ -97,6 +97,10 @@ final class LocalizationLayoutTests: XCTestCase {
                 let tutorial = app.buttons["Continue"].firstMatch
                 if tutorial.waitForExistence(timeout: 1), tutorial.isHittable, tutorial.frame.minY >= email.frame.maxY {
                     tutorial.tap()
+                    if !tutorial.waitForNonExistence(timeout: 1), tutorial.isHittable, tutorial.frame.minY >= keyboard.frame.minY {
+                        tutorial.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+                    }
+                    XCTAssertTrue(tutorial.waitForNonExistence(timeout: 4), tag)
                 }
                 XCTAssertLessThanOrEqual(email.frame.maxY, keyboard.frame.minY + 1, tag)
                 snapshot(app, "\(tag)-keyboard")

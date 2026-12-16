@@ -2592,3 +2592,55 @@ it("keeps human authorship separate from automation and preserves earlier userna
   expect(detail.posts.every(post => post.twinHandle === undefined)).toBe(true);
   expect(detail.posts[2]).not.toHaveProperty("authorUsername");
 });
+
+it("keeps one account conversation across exact handles, email, device sessions and concurrent opens", async () => {
+  const a = await login("a@example.test", undefined, "Alice_1");
+  const b = await login("b@example.test", undefined, "Bob-77");
+  const second = await login(a.email);
+  const deliveries: string[] = [];
+  const EMAIL = { send: async (m: {to: string}) => deliveries.push(m.to) } as unknown as InboxEnv["EMAIL"];
+  const open = (cookie:string,target:string) => call("rooms",cookie,{kind:"contact",id:uuid(),target},{EMAIL});
+  const results = await Promise.all([open(a.cookie,"@BOB-77"),open(second.cookie,b.email.toUpperCase())]);
+  const {id} = await results[0].json<{id:string}>();
+  expect(id).toBeTruthy();
+  expect(await results[1].json()).toEqual({id});
+  const room = "rooms/" + id;
+  expect(await (await call("rooms",b.cookie)).json()).toEqual({rooms:[]});
+  const post = {nonce:uuid(),kind:"text",body:"One introduction"};
+  expect((await call(room+"/posts",a.cookie,{...post,kind:"skill"})).ok).toBe(false);
+  expect((await call(room+"/posts",a.cookie,{...post,body:"x".repeat(501)})).ok).toBe(false);
+  expect((await call(room+"/posts",a.cookie,post)).status).toBe(200);
+  expect((await call(room+"/posts",second.cookie,post)).status).toBe(200);
+  expect((await call(room+"/posts",second.cookie,{...post,nonce:uuid()})).ok).toBe(false);
+  expect((await call(room+"/posts",b.cookie,{...post,nonce:uuid()})).ok).toBe(false);
+  const pending = await (await call("rooms",b.cookie)).json();
+  expect(pending).toMatchObject({rooms:[{id,inviter:"@alice_1",state:"pending",firstText:post.body}]});
+  expect(JSON.stringify(pending)).not.toContain(a.email);
+  expect((await call(room+"/accept",b.cookie,{})).status).toBe(200);
+  expect((await call(room+"/posts",b.cookie,{...post,nonce:uuid(),body:"Welcome"})).status).toBe(200);
+  const history = await (await call("rooms?open="+id,second.cookie)).json();
+  expect(history).toMatchObject({rooms:[{id,title:"@bob-77"}],detail:{posts:[{body:post.body},{body:"Welcome",author:"@bob-77"}]}});
+  expect(JSON.stringify(history)).not.toContain(b.email);
+  expect(await (await call(room,b.cookie)).text()).not.toContain(a.email);
+  expect(await (await open(b.cookie,"@alice_1")).json()).toEqual({id});
+  expect(await (await call("rooms",a.cookie,{kind:"direct",email:b.email,instant:true,id:uuid()})).json()).toEqual({id});
+  expect((await call(room+"/block",b.cookie,{})).status).toBe(200);
+  expect(await (await call("blocks",b.cookie)).text()).not.toContain(a.email);
+  for(const target of ["@bob-77","@no-such-person","@alice_1","missing@example.test"]){
+    expect((await open(a.cookie,target)).status).toBe(404);
+  }
+  expect(deliveries).toEqual([]);
+});
+
+it("does not recreate an ignored contact request or send an implicit guest invitation", async () => {
+  const a = await login("a@example.test"), b = await login("b@example.test");
+  const input = {kind:"contact",id:uuid(),target:"@"+b.username};
+  const {id} = await (await call("rooms",a.cookie,input)).json<{id:string}>();
+  expect(id).toBe(input.id);
+  expect(await (await call("rooms",b.cookie,{kind:"contact",id:uuid(),target:a.email})).json()).toEqual({id});
+  expect(await (await call("rooms",b.cookie)).json()).toMatchObject({rooms:[{id,state:"pending"}]});
+  expect((await call("rooms/"+id+"/leave",b.cookie,{})).ok).toBe(true);
+  expect((await call("rooms",a.cookie,{...input,id:uuid()})).status).toBe(404);
+  expect((await call("rooms",a.cookie,{...input,guest:{locale:"vi"}})).status).toBe(400);
+  expect(await (await call("rooms",b.cookie)).json()).toEqual({rooms:[]});
+});

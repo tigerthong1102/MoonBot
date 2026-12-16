@@ -536,12 +536,15 @@ export function createPersonalInbox({ window, locale, languageKey, isLocal, show
       if (!base) return "unavailable";
       if (!draft || !/^[a-f0-9-]{36}$/.test(draft.id) || typeof draft.title !== "string" || draft.title.length > 80
         || !Array.isArray(draft.emails) || draft.emails.length < 1 || draft.emails.length > 8) return "invalid_request";
-      const emails = [...new Set(draft.emails.map(cleanEmail))];
-      if (emails.some(email => !email) || (!draft.title && emails.length !== 1)) return "invalid_request";
-      const guest = { locale: languageKey(), note: "" };
+      const handle = !draft.title && draft.emails.length === 1 && typeof draft.emails[0] === "string" &&
+        /^@[a-z][a-z0-9_-]{2,29}$/i.test(draft.emails[0]);
+      const emails = handle ? [draft.emails[0].toLowerCase()] : [...new Set(draft.emails.map(cleanEmail))];
+      if (emails.some(email => !email) || (!draft.title && emails.length !== 1) || (handle && draft.mail)) return "invalid_request";
+      const guest = draft.mail === true ? { locale: languageKey(), note: "" } : undefined;
       const input = draft.title
-        ? { kind: "group", id: draft.id, title: draft.title, invitees: emails, guest }
-        : { kind: "direct", id: draft.id, email: emails[0], instant: true, guest };
+        ? { kind: "group", id: draft.id, title: draft.title, invitees: emails, guest, accountsOnly: !guest }
+        : guest ? { kind: "direct", id: draft.id, email: emails[0], instant: true, guest }
+        : { kind: "contact", id: draft.id, target: emails[0] };
       const response = await session.fromPartition(partition).fetch(base + "/api/rooms", {
         method: "POST", credentials: "include", redirect: "error", signal: AbortSignal.timeout(20000),
         headers: { Origin: base, "Content-Type": "application/json", "x-inbox-language": locale(), "x-inbox-language-source": "app" },
@@ -549,6 +552,7 @@ export function createPersonalInbox({ window, locale, languageKey, isLocal, show
       });
       if (response.status === 401) return "unauthorized";
       if (response.status === 429) return "rate_limited";
+      if (response.status === 404) return "contact_unavailable";
       if (response.status === 409) return "room_limit_or_conflict";
       if (!response.ok) return response.status === 400 ? "invalid_request" : "unavailable";
       const { id } = await response.json();

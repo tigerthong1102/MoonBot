@@ -1,3 +1,4 @@
+import { contact, introduction, openContact, requireAccounts } from "./inbox-contact";
 import { groupAuthorUsername } from "./inbox-twin-username";
 import { grantedNoticeAtPost } from "./inbox-generated-scope";
 import { pendingBotTurns, roomBots } from "./inbox-bots";
@@ -19,10 +20,11 @@ const email = z
   .max(254)
   .transform((value) => value.toLowerCase());
 const create = z.discriminatedUnion("kind", [
+  contact,
   z.object({ kind: z.literal("direct"), id: z.uuid(), email, guest: guestOptions.optional(), instant: z.boolean().default(false) }),
   z.object({
     kind: z.literal("group"), id: z.uuid(), title: z.string().trim().min(1).max(80),
-    invitees: z.array(email).max(8).default([]), guest: guestOptions.optional(),
+    invitees: z.array(email).max(8).default([]), accountsOnly: z.boolean().optional(), guest: guestOptions.optional(),
   }),
 ]);
 const maxPostLength = 8000;
@@ -33,7 +35,7 @@ const post = z.object({
   kind: z.enum(["text", "skill", "task"]),
   body: z.string().trim().min(1).max(maxPostLength),
 });
-const invite = z.object({ email, guest: guestOptions.optional(), instant: z.boolean().default(false) });
+const invite = z.object({ email, accountsOnly: z.boolean().optional(), guest: guestOptions.optional(), instant: z.boolean().default(false) });
 const remove = z.object({ person: z.string().min(1).max(128) });
 const pageSize = 50;
 export const inboxRetention = 30 * 86400_000;
@@ -112,7 +114,7 @@ async function roomDetail(db: D1Database, user: string, room: string, before: nu
       FROM inbox_rooms r JOIN inbox_members m ON m.room=r.id WHERE r.id=?1 AND m.person=?2 AND m.state='active'`).bind(room,user,now),
     db
       .prepare(
-        `SELECT u.id,u.email,m.admin,m.muted,
+        `SELECT u.id,CASE WHEN r.contact_peer IS NOT NULL AND u.id!=? THEN '@'||h.handle ELSE u.email END AS email,m.admin,m.muted,
         CASE WHEN r.kind='group' THEN h.handle END AS username,
         CASE WHEN r.kind='group' AND seat.named=1 THEN h.handle END AS twinHandle,
         CASE WHEN r.kind='group' AND seat.owner IS NOT NULL THEN 1 END AS twinInvited
@@ -121,10 +123,11 @@ async function roomDetail(db: D1Database, user: string, room: string, before: nu
       LEFT JOIN inbox_group_twins seat ON seat.room=m.room AND seat.owner=m.person
       WHERE m.room=? AND m.state='active' AND EXISTS (${memberAccess}) ORDER BY u.email`,
       )
-      .bind(room, room, user),
+      .bind(user, room, room, user),
     db
       .prepare(
-        `SELECT p.*, (SELECT linked.post FROM inbox_routine_questions linked WHERE linked.reply=p.seq AND linked.post>m.after_seq) AS replyTo,q.id AS questionId,q.owner AS questionOwner,q.choices AS questionChoices,q.expires AS questionExpires,q.picked AS questionPicked,CASE WHEN f.post IS NULL AND upload.post IS NULL THEN p.kind ELSE 'file' END AS shownKind,coalesce(upload.size,length(f.bytes)) AS fileSize,u.email AS authorEmail FROM inbox_posts p LEFT JOIN inbox_routine_questions q ON q.post=p.seq AND q.peer=? AND q.expires>? AND EXISTS(SELECT 1 FROM inbox_group_twins seat WHERE seat.room=q.room AND seat.owner=q.owner AND seat.stamp=q.stamp) LEFT JOIN inbox_files f ON f.post=p.seq
+        `SELECT p.*, (SELECT linked.post FROM inbox_routine_questions linked WHERE linked.reply=p.seq AND linked.post>m.after_seq) AS replyTo,q.id AS questionId,q.owner AS questionOwner,q.choices AS questionChoices,q.expires AS questionExpires,q.picked AS questionPicked,CASE WHEN f.post IS NULL AND upload.post IS NULL THEN p.kind ELSE 'file' END AS shownKind,coalesce(upload.size,length(f.bytes)) AS fileSize,CASE WHEN r.contact_peer IS NOT NULL AND u.id!=m.person THEN '@'||h.handle ELSE u.email END AS authorEmail
+      FROM inbox_posts p JOIN inbox_rooms r ON r.id=p.room LEFT JOIN inbox_twin_handles h ON h.owner=p.author LEFT JOIN inbox_routine_questions q ON q.post=p.seq AND q.peer=? AND q.expires>? AND EXISTS(SELECT 1 FROM inbox_group_twins seat WHERE seat.room=q.room AND seat.owner=q.owner AND seat.stamp=q.stamp) LEFT JOIN inbox_files f ON f.post=p.seq
       LEFT JOIN inbox_uploads upload ON upload.post=p.seq
       JOIN inbox_members m ON m.room=p.room AND m.person=? AND m.state='active'
       JOIN "user" u ON u.id=p.author WHERE p.room=? AND p.seq>m.after_seq AND p.seq<? AND p.created>=?
@@ -201,7 +204,8 @@ export async function inboxRoutes(req: Request, env: InboxEnv, user: string, ctx
     if (req.method === "GET") {
       const rows = await db
         .prepare(
-          'SELECT u.id,u.email FROM inbox_blocks b JOIN "user" u ON u.id=b.sender WHERE b.person=? ORDER BY u.email',
+          `SELECT u.id,CASE WHEN b.private_contact THEN '@'||h.handle ELSE u.email END AS email FROM inbox_blocks b
+            JOIN "user" u ON u.id=b.sender LEFT JOIN inbox_twin_handles h ON h.owner=u.id WHERE b.person=? ORDER BY email`,
         )
         .bind(user)
         .all<Row>();
@@ -263,12 +267,18 @@ export async function inboxRoutes(req: Request, env: InboxEnv, user: string, ctx
         .prepare(
           `SELECT r.id,r.kind,r.title,m.state,m.after_seq AS afterSeq,CASE WHEN m.state='active' THEN r.revision ELSE 0 END AS revision,m.admin,m.muted,r.announcements,r.owner=? AS isOwner,
         ${env.INBOX_GENERATED_ANSWER === "1" ? "(SELECT stamp FROM inbox_group_twins seat WHERE seat.room=r.id AND seat.owner=m.person AND m.state='active') AS routineSeat," : ""}
-        last.seq AS lastSeq,substr(last.body,1,100) AS snippet,last.created AS lastAt,u.email AS inviter FROM inbox_members m JOIN inbox_rooms r ON r.id=m.room
+        last.seq AS lastSeq,substr(last.body,1,100) AS snippet,last.created AS lastAt,
+        CASE WHEN r.contact_peer IS NOT NULL THEN '@'||h.handle ELSE u.email END AS inviter,
+        CASE WHEN r.contact_peer IS NOT NULL AND EXISTS(SELECT 1 FROM inbox_members waiting WHERE waiting.room=r.id AND waiting.person=r.contact_peer AND waiting.state='pending')
+          THEN CASE WHEN r.intro_nonce IS NULL THEN 'open' ELSE 'sent' END END AS introduction,
+        CASE WHEN m.state='pending' AND r.contact_peer=m.person THEN (SELECT body FROM inbox_posts WHERE room=r.id AND author=r.owner AND nonce=r.intro_nonce AND created>=?2) END AS firstText
+        FROM inbox_members m JOIN inbox_rooms r ON r.id=m.room LEFT JOIN inbox_twin_handles h ON h.owner=r.owner
         JOIN "user" u ON u.id=r.owner
         LEFT JOIN inbox_posts last ON last.seq=(SELECT p.seq FROM inbox_posts p
-          WHERE m.state='active' AND p.room=r.id AND p.seq>m.after_seq AND p.created>=?
+          WHERE m.state='active' AND p.room=r.id AND p.seq>m.after_seq AND p.created>=?2
           ORDER BY p.seq DESC LIMIT 1)
-        WHERE m.person=? ORDER BY coalesce(last.created,r.created) DESC,r.id`,
+        WHERE m.person=? AND (m.state='active' OR r.contact_peer IS NULL OR r.intro_nonce IS NOT NULL OR r.contact_requested=1)
+        ORDER BY coalesce(last.created,r.created) DESC,r.id`,
         )
         .bind(user, Date.now() - inboxRetention, user)
         .all<Row>();
@@ -283,9 +293,14 @@ export async function inboxRoutes(req: Request, env: InboxEnv, user: string, ctx
     }
     if (req.method !== "POST") throw new HTTPError(405, "method_not_allowed");
     const input = await body(req, create);
+    await limit(db, user, "inbox_create", 20, 86400_000);
+    if (input.kind === "contact") return openContact(db,user,input);
+    if (input.kind === "group" && input.accountsOnly) {
+      if (input.guest) throw new HTTPError(400,"invalid_request");
+      await requireAccounts(db,input.invitees);
+    }
     if (input.guest && redactSecretsInText(input.guest.note) !== input.guest.note)
       throw new HTTPError(400, "contains_secret");
-    await limit(db, user, "inbox_create", 20, 86400_000);
     if (
       input.kind === "direct" &&
       (await db.prepare('SELECT 1 FROM "user" WHERE id=? AND email=?').bind(user, input.email).first())
@@ -295,7 +310,8 @@ export async function inboxRoutes(req: Request, env: InboxEnv, user: string, ctx
     const direct = `SELECT r.id FROM inbox_rooms r JOIN inbox_members m ON m.room=r.id
       JOIN "user" owner ON owner.id=r.owner
       WHERE r.kind='direct' AND m.person=?1 AND
-      ((r.owner=?1 AND r.title=?2) OR (r.owner!=?1 AND owner.email=?2))
+      ((r.owner=?1 AND (r.title=?2 OR r.contact_peer=(SELECT id FROM "user" WHERE email=?2)))
+        OR (r.owner!=?1 AND owner.email=?2))
       ORDER BY (SELECT count(*) FROM inbox_members WHERE room=r.id AND state='active') DESC,r.created,r.id LIMIT 1`;
     const insertRoom = db.prepare(`INSERT INTO inbox_rooms(id,kind,title,owner,created,membership_history_complete)
         SELECT ?3,?4,?2,?1,?5,?4='group' WHERE (SELECT count(*) FROM inbox_rooms WHERE owner=?1)<100
@@ -364,6 +380,10 @@ export async function inboxRoutes(req: Request, env: InboxEnv, user: string, ctx
         .first())
     )
       throw new HTTPError(404, "unavailable");
+    if (input.accountsOnly) {
+      if (input.guest) throw new HTTPError(400,"invalid_request");
+      await requireAccounts(db,[input.email]);
+    }
     await inviteToGroup(env, ctx, user, room, [input.email], input.instant, input.guest);
     return json({ ok: true });
   }
@@ -372,7 +392,8 @@ export async function inboxRoutes(req: Request, env: InboxEnv, user: string, ctx
       await db
         .prepare(
           `UPDATE inbox_members SET state='active',
-    after_seq=COALESCE((SELECT MAX(seq) FROM inbox_posts WHERE room=?),0)
+    after_seq=CASE WHEN EXISTS(SELECT 1 FROM inbox_rooms r WHERE r.id=inbox_members.room AND r.contact_peer=inbox_members.person)
+      THEN 0 ELSE COALESCE((SELECT MAX(seq) FROM inbox_posts WHERE room=?),0) END
     WHERE room=? AND person=? AND state='pending' AND (SELECT count(*) FROM inbox_members WHERE person=? AND state='active')<200`,
         )
         .bind(room, room, user, user)
@@ -384,8 +405,8 @@ export async function inboxRoutes(req: Request, env: InboxEnv, user: string, ctx
     const [blocked] = await db.batch([
       db
         .prepare(
-          `INSERT INTO inbox_blocks(person,sender)
-        SELECT ?,CASE WHEN r.owner=? THEN peer.person ELSE r.owner END
+          `INSERT INTO inbox_blocks(person,sender,private_contact)
+        SELECT ?,CASE WHEN r.owner=? THEN peer.person ELSE r.owner END,r.contact_peer IS NOT NULL
         FROM inbox_rooms r JOIN inbox_members self ON self.room=r.id AND self.person=?
         LEFT JOIN inbox_members peer ON peer.room=r.id AND peer.person!=? AND peer.state='active'
         WHERE r.id=? AND (r.owner!=? OR (r.kind='direct' AND peer.person IS NOT NULL))
@@ -429,7 +450,7 @@ export async function inboxRoutes(req: Request, env: InboxEnv, user: string, ctx
     const result = await db
       .prepare(
         `INSERT INTO inbox_posts(room,author,nonce,kind,body,created,author_username${generated?",generated_notice":""})
-      SELECT ?1,?2,?3,?4,?5,?6,${groupAuthorUsername("?1","?2")}${generated ? ","+grantedNoticeAtPost : ""} WHERE EXISTS (${canPost})
+      SELECT ?1,?2,?3,?4,?5,?6,${groupAuthorUsername("?1","?2")}${generated ? ","+grantedNoticeAtPost : ""} WHERE EXISTS (${canPost}) OR EXISTS (${introduction})
       ON CONFLICT(room,author,nonce) DO UPDATE SET nonce=excluded.nonce
       WHERE kind=excluded.kind AND body=excluded.body`,
       )

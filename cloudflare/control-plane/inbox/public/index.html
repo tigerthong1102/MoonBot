@@ -62,10 +62,11 @@
                 </inbox-select></label
               >
               <label
-                ><span id="target-label" data-i18n="personalInbox.recipientEmail">Recipient email</span><input dir="auto" name="target" required
+                ><span id="target-label" data-i18n="personalInbox.contactTarget">Email or @username</span><input dir="auto" name="target" autocapitalize="off" autocomplete="off" spellcheck="false" required
               /></label>
               <label id="group-recipients" hidden><span data-i18n="personalInbox.groupRecipients">Invite by email</span><input dir="auto" name="invitees" maxlength="2050" /></label>
-              <details><summary data-i18n="personalInbox.mailOptions">Invitation email options</summary><fieldset>
+              <label class="contact-mail"><input type="checkbox" name="mail"><span data-i18n="personalInbox.mailChoice">Invite by email</span></label>
+              <details hidden class="mail-options"><summary data-i18n="personalInbox.mailOptions">Invitation email options</summary><fieldset>
                 <label
                   ><span data-i18n="personalInbox.recipientLanguage">Recipient’s language</span><inbox-select name="locale"></inbox-select></label
                 >
@@ -74,7 +75,7 @@
                 </label>
                 <small data-i18n="personalInbox.firstContact">New recipients get an email with your note and email address.</small>
               </fieldset></details>
-              <button class="ui-button" data-i18n="personalInbox.openChat">Open conversation</button>
+              <button type="submit" class="ui-button" data-i18n="personalInbox.openChat">Open conversation</button>
             </form>
           </details>
           <label class="search"><svg class="icon" aria-hidden="true"><use href="/inbox-icons.svg#i-search"></use></svg><input dir="auto" type="search" id="filter" placeholder="Search conversations" data-i18n-placeholder="personalInbox.search" aria-label="Search conversations" data-i18n-aria-label="personalInbox.search" /></label>
@@ -154,7 +155,8 @@
               <form id="invite" hidden>
                 <h3 data-i18n="personalInbox.inviteGroup">Invite to group</h3>
                 <label><span data-i18n="personalInbox.inviteEmail">Email address to invite</span><input dir="ltr" name="email" inputmode="email" autocomplete="off" autocapitalize="off" maxlength="255" placeholder="@email@example.com" pattern="\s*@?[^@\s]+@[^@\s]+\.[^@\s]+\s*" required /></label>
-                <details><summary data-i18n="personalInbox.mailOptions">Invitation email options</summary><fieldset>
+                <label class="contact-mail"><input type="checkbox" name="mail"><span data-i18n="personalInbox.mailChoice">Invite by email</span></label>
+              <details hidden class="mail-options"><summary data-i18n="personalInbox.mailOptions">Invitation email options</summary><fieldset>
                   <label
                     ><span data-i18n="personalInbox.recipientLanguage">Recipient’s language</span><inbox-select name="locale"></inbox-select></label
                   >
@@ -162,8 +164,8 @@
                     ><span data-i18n="personalInbox.invitationNote">Personal note (optional)</span><textarea dir="auto" name="note" maxlength="500" rows="2"></textarea>
                   </label>
                   <small data-i18n="personalInbox.firstContact">New recipients get an email with your note and email address.</small>
-                <button class="ui-button" type="button" id="cancel-invite" data-i18n="personalInbox.withdraw">Withdraw invitation to this email</button>
                 </fieldset></details>
+                <button class="ui-button" type="button" id="cancel-invite" data-i18n="personalInbox.withdraw">Withdraw invitation to this email</button>
                 <button class="ui-button" type="submit" data-i18n="personalInbox.sendInvitation">Send invitation</button>
               </form>
               <div id="manage"></div>

@@ -98,6 +98,7 @@ function fail(error) {
     room_limit_or_conflict:
       t("personalInbox.roomLimit"),
     unavailable: t("personalInbox.unavailable"),
+    contact_unavailable: t("personalInbox.contactMissing"),
     auth_failed: t("personalInbox.invalidCode"),
     contains_secret: t("personalInbox.secret"),
     unauthorized: t("personalInbox.signInRequired"),
@@ -383,7 +384,7 @@ function icon(name) {
   return svg;
 }
 function avatarContent(room) {
-  return room.kind === "group" ? icon("group") : roomName(room).trim().slice(0, 1).toLocaleUpperCase(language);
+  return room.kind === "group" ? icon("group") : roomName(room).trim().replace(/^@/,"").slice(0, 1).toLocaleUpperCase(language);
 }
 function renderRooms() {
   const list = el("rooms");
@@ -467,11 +468,11 @@ async function refreshRoom(poll) {
     });
   if (r.state === "pending") {
     el("conversation").hidden = true;
-    const invitation = JSON.stringify([r.id, r.inviter, language]);
+    const invitation = JSON.stringify([r.id, r.inviter, language, !!r.firstText]);
     if (actions.dataset.view === invitation) return;
     actions.dataset.view = invitation;
     actions.replaceChildren(
-      node("p", t("personalInbox.inviteFrom", { email: r.inviter })),
+      r.firstText ? node("blockquote", r.firstText) : node("p", t("personalInbox.inviteFrom", { email: r.inviter })),
       act(t("personalInbox.join"), "accept", t("personalInbox.joined")),
       act(t("personalInbox.decline"), "leave", t("personalInbox.declined")),
       act(t("personalInbox.blockInviter"), "block", t("personalInbox.inviterBlocked")),
@@ -497,7 +498,7 @@ async function refreshRoom(poll) {
   const manager = group && (r.isOwner || r.admin);
   const limited = group && (r.muted || (r.announcements && !manager));
   const canInviteBot = group && !limited;
-  const peer = !group && detail.members.length === 2 && detail.members.find(member => member.email !== me.email);
+  const peer = !group && detail.members.length === 2 && detail.members.find(member => member.email !== me.email && !member.email.startsWith("@"));
   el("invite").hidden = !manager;
   el("invite-person").hidden = !manager;
   el("invite-bot").hidden = !canInviteBot;
@@ -551,7 +552,10 @@ async function refreshRoom(poll) {
     );
   }
   const waiting = r.kind === "direct" && detail.members.length !== 2;
-  el("compose").hidden = !!(waiting || limited);
+  const first = waiting && r.introduction === "open";
+  el("compose").classList.toggle("first-message", first);
+  el("draft").maxLength = first ? 500 : 8000;
+  el("compose").hidden = !!((waiting && !first) || limited);
   if (waiting || limited) voice.discard();
   updateComposer();
   el("post-limited").hidden = !limited;
@@ -595,7 +599,9 @@ async function refreshRoom(poll) {
     }
   }
   if (readingOlder && (questionClosed || el("posts").lang !== language)) renderPosts();
-  if (waiting) el("posts").replaceChildren(node("li", t("personalInbox.waitingDirect")));
+  if (waiting && r.introduction !== "sent")
+    el("posts").replaceChildren(node("li", t(first ? "personalInbox.firstMessage" : "personalInbox.waitingDirect")));
+  if (waiting && r.introduction === "sent") el("room-meta").textContent = t("personalInbox.pending");
 }
 async function select(id) {
   if (current !== id || viewingSaved) clearRoom();
@@ -613,10 +619,31 @@ function createLabels() {
   const form = el("create-room"),
     group = form.elements.kind.value === "group";
   el("group-recipients").hidden = !group;
-  form.querySelector("button").textContent = group ? t("personalInbox.createGroup") : t("personalInbox.openChat");
-  el("target-label").textContent = group ? t("personalInbox.groupName") : t("personalInbox.recipientEmail");
-  form.elements.target.inputMode = group ? "text" : "email";
+  form.querySelector('[type="submit"]').textContent = group ? t("personalInbox.createGroup") : t("personalInbox.openChat");
+  el("target-label").textContent = group ? t("personalInbox.groupName") : t("personalInbox.contactTarget");
+  form.elements.target.inputMode = "text";
+  showMailOption(form);
   form.elements.target.maxLength = group ? 80 : 254;
+}
+function showMailOption(form) {
+  const field = form.elements.mail;
+  const contact = form.elements.kind?.value === "group" ? form.elements.invitees : form.elements.target ?? form.elements.email;
+  const available = /[^@\s]+@[^@\s]+\.[^@\s]+/.test(contact.value);
+  field.closest("label").hidden = !available;
+  if (!available) field.checked = false;
+  form.querySelector(".mail-options").hidden = !field.checked;
+}
+for (const form of [el("create-room"), el("invite")]) {
+  form.addEventListener("input", event => {
+    if (form.id === "create-room") pendingCreate = null;
+    if (["email", "target", "invitees", "kind"].includes(event.target.name)) {
+      form.elements.mail.checked = false;
+      if (el("status").textContent === t("personalInbox.contactMissing")) status("");
+    }
+    showMailOption(form);
+  });
+  form.addEventListener("reset", () => queueMicrotask(() => showMailOption(form)));
+  showMailOption(form);
 }
 const inviteEmail = value => value.trim().replace(/^@/, "").toLowerCase();
 function emailList(value) {
@@ -732,26 +759,43 @@ el("create-group-from-direct").onclick = () => {
     form.elements.kind.value = "group";
   }
   form.elements.invitees.value = emailList(peer + " " + form.elements.invitees.value).join(", ");
-  createLabels();
+  resetMailChoice();
   showRoomList();
   el("new-room").open = true;
   form.elements.target.focus();
 };
-el("create-room").elements.kind.onchange = createLabels;
+function resetMailChoice() {
+  const form = el("create-room");
+  form.elements.mail.checked = false;
+  pendingCreate = null;
+  createLabels();
+}
+el("new-room").addEventListener("toggle", () => {
+  if (!el("new-room").open) resetMailChoice();
+});
+el("create-room").elements.kind.onchange = resetMailChoice;
 el("create-room").onsubmit = run(async () => {
   const form = el("create-room"),
     kind = form.elements.kind.value,
     target = form.elements.target.value.trim();
-  const guest = { locale: form.elements.locale.value, note: form.elements.note.value.trim() };
+  const submit = form.querySelector('[type="submit"]'), owner = me;
+  if (submit.disabled) return;
+  const guest = form.elements.mail.checked ? { locale: form.elements.locale.value, note: form.elements.note.value.trim() } : undefined;
   const invitees = emailList(form.elements.invitees.value);
   const key = JSON.stringify([kind, target, guest, invitees]);
   if (pendingCreate?.key !== key) pendingCreate = { key, id: crypto.randomUUID() };
-  const { id } = await api("rooms", {
-    kind,
-    id: pendingCreate.id,
-    guest,
-    ...(kind === "group" ? { title: target, invitees } : { email: target.replace(/^@/, ""), instant: true }),
-  });
+  const address = target.replace(/^@(?=[^@]+@)/, "");
+  const input = kind === "group" ? { kind, title: target, invitees, guest, accountsOnly: !guest }
+    : guest ? { kind, email: address, guest, instant: true } : { kind: "contact", target: address };
+  submit.disabled = true;
+  let id;
+  try {
+    ({ id } = await api("rooms", { ...input, id: pendingCreate.id }));
+  } catch (error) {
+    if (me === owner && pendingCreate?.key === key) throw error;
+    return;
+  } finally { submit.disabled = false; }
+  if (me !== owner || pendingCreate?.key !== key) return;
   pendingCreate = null;
   form.reset();
   createLabels();
@@ -771,7 +815,8 @@ el("invite").onsubmit = run(async () => {
     await api("rooms/" + room + "/invite", {
       email: inviteEmail(form.elements.email.value),
       instant: true,
-      guest: { locale: form.elements.locale.value, note: form.elements.note.value.trim() },
+      accountsOnly: !form.elements.mail.checked,
+      guest: form.elements.mail.checked ? { locale: form.elements.locale.value, note: form.elements.note.value.trim() } : undefined,
     });
   } finally {
     submit.disabled = false;
@@ -1058,7 +1103,7 @@ function updateComposer() {
   el("sending").hidden = !busy;
   el("sending").textContent = busy ? (attachments.length ? t("personalInbox.sendingFile", { file: attachments[0].file.name }) : t("personalInbox.sending")) : "";
   el("draft").readOnly = busy;
-  el("attach").disabled = busy || voice.active || el("compose").elements.kind.value !== "text";
+  el("attach").disabled = el("compose").classList.contains("first-message") || busy || voice.active || el("compose").elements.kind.value !== "text";
   el("compose").elements.kind.disabled = busy || voice.active || attachments.length > 0;
   for (const action of el("attachments").querySelectorAll(".share-markdown")) action.disabled = busy || voice.active;
   el("submit-post").disabled = busy || voice.active || (!el("draft").value.trim() && !attachments.length);

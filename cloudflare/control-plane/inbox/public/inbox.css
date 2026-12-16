@@ -181,3 +181,8 @@ header strong { display: none; }
 #twin-username-setup input { width:100%; }
 
 .named-twin-author { color: var(--color-ink); font-weight: 600; }
+
+label.contact-mail { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
+.contact-mail input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--color-accent-text); }
+#actions blockquote { flex-basis: 100%; white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; padding: 8px 12px; border-inline-start: 2px solid var(--color-hairline); max-height: 25dvh; overflow: auto; }
+#compose.first-message :is(#attach, .kind, #record-voice, #dictate-voice) { display: none; }

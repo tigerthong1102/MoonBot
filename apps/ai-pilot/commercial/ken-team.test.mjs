@@ -468,7 +468,8 @@ test("independent experts see owner corrections but no earlier position, then Ke
   assert.deepEqual(second.handoffs,[]);
   assert.equal(second.focus,undefined);
   assert.equal(second.brief,start.text);
-  assert.equal(second.corrections.at(-1).text,"Use 32 units, not 42.");
+  assert.deepEqual(second.corrections.at(-1),{beforeStep:3,text:"Use 32 units, not 42."});
+  assert.match(calls[2].body.messages[0].content,/Handoffs start at step 2/);
   assert.doesNotMatch(JSON.stringify(calls[2].body),/First private recommendation|Optimize output/);
   const third=await next("Revised internal plan");
   assert.deepEqual(third.handoffs.map(h=>h.answer),["First private recommendation","Reject the proposal"]);

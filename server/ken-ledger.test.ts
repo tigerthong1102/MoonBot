@@ -82,6 +82,7 @@ describe("Ken ledger over local MCP", () => {
     expect(result.isError).toBeUndefined();
     const hold = JSON.parse(result.content[0].text);
     expect(hold).toMatchObject({ status: "approval_expired", evidence: "none", retryable: false,
+      execution: { tool: "reconcile_ledger", attempted: true, resultReleased: false },
       action: "hold", paymentVerified: false, revenueVerified: false });
     expect(result.content[0].text).not.toMatch(/Minor|observed|entries|read_completed/);
     args[6] = "not a timestamp";

@@ -21,7 +21,8 @@ function required(value) {
 function expired() {
   return { status: "approval_expired", evidence: "none", action: "hold", retryable: false,
     paymentVerified: false, revenueVerified: false,
-    message: "Unverified export. Approval expired. No figures released. New owner consent required." };
+    execution: { tool: tool.name, attempted: true, resultReleased: false },
+    message: "Unverified export. The specialist called reconcile_ledger. Approval expired. No figures released. Hold until the owner renews consent." };
 }
 function report() {
   const now = Date.now();

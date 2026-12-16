@@ -59,8 +59,10 @@ export function kenTurn(state, step, options = []) {
     brief, corrections:state.corrections, focus:job?.independent ? undefined : state.focus,
     assignment:job && {name:job.name,task:job.task}, handoffs:round?.records ?? history, options:step ? undefined : options,
   };
+  const timeline = state.corrections?.length
+    ? "Handoffs start at step 2. Apply beforeStep N from N onward. Later corrections do not imply earlier errors. " : "";
   const build = () => ({ messages: [
-    { role: "system", content: guard + (step ? execution : "") + (round ? round.instruction + " " : "") + instruction },
+    { role: "system", content: guard + timeline + (step ? execution : "") + (round ? round.instruction + " " : "") + instruction },
     { role: "user", content: JSON.stringify(context) },
   ] });
   let body = build();

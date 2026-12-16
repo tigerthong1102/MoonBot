@@ -198,6 +198,32 @@ public struct CompanionState: Sendable {
         for threadId in Array(pendingQueued.keys) { reconcileQueued(inThread: threadId) }
     }
 
+    public func workspacePreviews(limit: Int = 16) -> [String] {
+        let tasks = bots.filter { $0.hidden != true }.flatMap(\.visibleTasks)
+            + rooms.filter { $0.dm != true }.flatMap { $0.tasks ?? [] }
+        var seen = Set<String>()
+        let eligible = tasks.filter {
+            !$0.threadId.isEmpty && $0.routineRunId == nil && !hasLoadedPage(forThread: $0.threadId)
+                && seen.insert($0.threadId).inserted
+        }
+        func priority(_ task: BotTask) -> Int {
+            if task.activity == "waiting-on-you" { return 0 }
+            if task.busy == true || task.activity == "working" { return 1 }
+            return task.unread == true ? 2 : 3
+        }
+        return eligible.sorted {
+            let a = priority($0), b = priority($1)
+            return a == b ? $0.createdAt > $1.createdAt : a < b
+        }.prefix(max(0, limit)).map(\.threadId)
+    }
+
+    public mutating func installWorkspacePreview(_ page: ThreadPage, threadId: String) {
+        // On-demand pages, live edits, clears and selection changes always win over a speculative read.
+        guard !hasLoadedPage(forThread: threadId), messages[threadId]?.isEmpty != false,
+              activeLeafIds[threadId] == nil, workspacePreviews().contains(threadId) else { return }
+        merge(page, intoThread: threadId)
+    }
+
     public mutating func prepend(_ page: ThreadPage, toThread threadId: String) {
         let existing = messages[threadId] ?? []
         let known = Set(existing.map(\.id))

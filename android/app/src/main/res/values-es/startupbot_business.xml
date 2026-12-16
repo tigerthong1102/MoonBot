@@ -4,7 +4,7 @@
     <string name="ken_business_custom">Describe tu tipo de negocio</string>
     <string-array name="ken_business_choices">
         <item>Aún sin definir</item>
-        <item>Otra — escribir</item>
+        <item>Otra opción (especifica cuál)</item>
         <item>Suscripción de software</item>
         <item>Agencia o profesional independiente</item>
         <item>Tienda en línea</item>
@@ -15,7 +15,7 @@
         <item>Venta mayorista y distribución</item>
         <item>Fabricación</item>
         <item>Construcción e interiorismo</item>
-        <item>Restauración</item>
+        <item>Alimentación y hostelería</item>
         <item>Viajes y alojamiento</item>
         <item>Educación y formación</item>
         <item>Salud y cuidados</item>
@@ -30,7 +30,7 @@
         <item>Entidades sin ánimo de lucro y comunidad</item>
     </string-array>
     <string name="ken_correction">Corrección para los siguientes pasos (opcional)</string>
-    <string name="ken_remember">Guardar esta tarea cifrada en mi cuenta hasta 24 horas</string>
+    <string name="ken_remember">Guardar la tarea cifrada en mi cuenta durante un máximo de 24 horas</string>
     <string name="ken_saved">Tareas guardadas de Ken</string>
     <string name="ken_empty">No hay tareas guardadas</string>
     <string name="ken_expires">Caduca</string>

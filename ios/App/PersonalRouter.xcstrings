@@ -18,7 +18,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cada vez que envías un mensaje, se transmite al modelo elegido a través de OpenRouter, se usa tu saldo de ese servicio y se guarda un chat nuevo en tu cuenta."
+            "value": "Cada mensaje que envías llega al modelo elegido a través de OpenRouter, consume saldo de ese servicio y se guarda en un chat nuevo de tu cuenta."
           }
         },
         "fr": {

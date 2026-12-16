@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_interval_every">A cada %1$s</string>
+    <string name="ui_interval_start">Início</string>
+    <string name="ui_interval_from">A partir de %1$s</string>
+    <string name="ui_interval_missing">Intervalo indisponível</string>
+    <string name="ui_once_missing">Uma vez · data indisponível</string>
+    <string name="ui_all_days">Todos os dias</string>
+    <string name="ui_run_running">Em execução</string>
+    <string name="ui_run_cancelled">Cancelada</string>
+    <string name="ui_run_missed">Não executada</string>
+    <string name="ui_run_failed">Falhou</string>
+    <string name="ui_thread_opener">aberta por %1$s</string>
+    <string name="ui_thread_closer">encerrada por %1$s</string>
+    <string name="ui_thread_closed">Encerrada</string>
+    <string name="ui_thread_snoozed">Adiada</string>
+    <string name="ui_thread_teammate">Aguardando um colega</string>
+    <string name="ui_thread_untitled">Conversa sem título</string>
+    <string name="ui_run_deleted">Agente excluído</string>
+    <string name="ui_run_maus">Este computador</string>
+    <string name="ui_run_cloud">Cloud VM</string>
+    <string name="ui_run_paused">Em pausa</string>
+    <string name="ui_run_needs_you">Precisa de você</string>
+    <string name="ui_run_completed">Concluída</string>
+    <string name="ui_run_maus_note">Usa o modelo e a configuração de computador selecionados para este agente no computador pareado.</string>
+    <string name="ui_run_cloud_note">Executa o agente e as ferramentas dele na máquina virtual do Box. A máquina virtual é ativada automaticamente a cada execução. Mantenha o StartupBot aberto para que o agendador possa iniciar a tarefa.</string>
+    <string name="ui_run_blocked_note">A opção Cloud VM foi mantida. Para executar a rotina, o computador pareado precisa ter uma chave de API do Box configurada e um agente Box disponível.</string>
+    <string name="ui_run_limit">Máx. %1$s min</string>
+    <string name="ui_run_limit_info">Opcional. A execução é interrompida ao atingir o limite de tempo. Isso não altera a frequência da rotina.</string>
+    <string name="ui_desktop_browser">Não há um navegador disponível neste celular para abrir a área de trabalho na nuvem.</string>
+</resources>

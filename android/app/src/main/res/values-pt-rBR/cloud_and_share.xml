@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_desktop_preview">Prévia</string>
+    <string name="ui_desktop_idle">Ocioso</string>
+    <string name="ui_desktop_wait">Aguardando uma imagem…</string>
+    <string name="ui_desktop_empty">Nada para mostrar ainda</string>
+    <string name="ui_desktop_reason">A tela do computador deste bot só é capturada enquanto o bot está trabalhando.</string>
+    <string name="ui_desktop_open">Abrir a área de trabalho na nuvem ao vivo</string>
+    <string name="ui_desktop_title">Abrir a área de trabalho na nuvem ao vivo?</string>
+    <string name="ui_desktop_control">Este dispositivo terá controle total do computador na nuvem e acesso a todas as contas com sessão iniciada nesse computador.</string>
+    <string name="ui_desktop_access">Para controlar a área de trabalho na nuvem via VNC, abra “Configurações” → “Dispositivos” no computador e permita que este dispositivo acesse a área de trabalho na nuvem.</string>
+    <string name="ui_share_loading">Preparando o compartilhamento…</string>
+    <string name="ui_share_ready">Escolha o destino</string>
+    <string name="ui_share_sending">Enviando…</string>
+    <string name="ui_share_sent">Enviado</string>
+    <string name="ui_share_failed">Precisa da sua atenção</string>
+    <string name="ui_desktop_error">Não foi possível abrir a área de trabalho na nuvem.</string>
+</resources>

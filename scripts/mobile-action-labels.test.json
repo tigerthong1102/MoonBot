@@ -123,8 +123,8 @@
   "tr": {
     "ui_pause": "Duraklat",
     "ui_resume": "Devam ettir",
-    "ui_delete_14": "%1$s görevini sil",
-    "ui_retry_prompt": "Lütfen son adımı yeniden dene.",
+    "ui_delete_14": "Sil: %1$s",
+    "ui_retry_prompt": "Lütfen son turu tekrar dene.",
     "ui_diff_prompt": "git diff çıktısını göster ve değiştirilen dosyaları listele.",
     "ui_steer_prompt": "Durakla ve mevcut planını açıkla.",
     "phone_twin_unlock": "Sohbetin kilidini aç",

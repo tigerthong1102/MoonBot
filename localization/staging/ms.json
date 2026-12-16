@@ -1,0 +1,41 @@
+{
+  "source": "712537a76efe8bc82e00aff737779072190a0a7cc8dc107c55ea31afe0e31079",
+  "desktop": {
+    "brand.slogan": "Bina pasukan AI anda",
+    "native.accountChat.deviceLogin": "Daftar atau log masuk",
+    "native.accountChat.browserOpen": "Buka dalam pelayar",
+    "native.accountChat.deviceMatch": "Masukkan kod ini dalam pelayar anda, kemudian kembali ke sini untuk log masuk.",
+    "native.accountChat.deviceExpired": "Kod peranti ini tidak lagi sah. Mulakan semula proses log masuk.",
+    "native.accountChat.devicePending": "Menunggu kelulusan dalam pelayar.",
+    "native.accountChat.legacyCode": "Hantar kod melalui e-mel (untuk akaun tanpa kata laluan sahaja)",
+    "native.accountChat.accountSecurity": "Keselamatan akaun",
+    "personalInbox.signIn": "Log masuk",
+    "native.accountChat.saving": "Simpan perbualan dalam akaun saya (wajib)",
+    "native.accountChat.codeLabel": "Kod melalui e-mel",
+    "cloudBuy.signIn.codeLabel": "Masukkan kod 8 digit yang dihantar ke {email}",
+    "cloudBuy.signIn.invalidEmail": "Masukkan alamat e-mel seperti name@example.com.",
+    "onboarding.meet.sendCode": "Hantar kod",
+    "native.accountChat.terms": "Saya bersetuju untuk menghantar mesej saya dan bahagian terkini perbualan ini kepada penyedia AI serta menggunakan baki akaun saya untuk membayar caj penggunaan AI.",
+    "native.accountChat.change": "Tukar e-mel",
+    "native.accountChat.sign": "Log masuk",
+    "native.accountChat.emailLabel": "E-mel"
+  },
+  "mobile": {
+    "mobile_legacy_code": "Kod melalui e-mel hanya untuk akaun tanpa kata laluan.",
+    "mobile_send_code": "Hantar kod melalui e-mel",
+    "mobile_invalid_email": "Masukkan alamat e-mel yang sah.",
+    "mobile_change_email": "Tukar e-mel",
+    "mobile_code_help": "Jika anda menerima kod, masukkannya di sini. Untuk mendapatkan kod baharu, pilih “Tukar e-mel”, kemudian “Hantar kod melalui e-mel”.",
+    "mobile_email": "E-mel",
+    "ui_onboardingcopy_welcome_subtitle": "Bina pasukan AI anda",
+    "mobile_device_login": "Daftar atau log masuk",
+    "mobile_device_open": "Buka dalam pelayar",
+    "mobile_device_match": "Masukkan kod ini dalam pelayar anda, kemudian kembali ke sini untuk log masuk.",
+    "mobile_device_expired": "Kod peranti ini tidak lagi sah. Mulakan semula proses log masuk.",
+    "mobile_device_pending": "Menunggu kelulusan dalam pelayar.",
+    "mobile_account_security": "Keselamatan akaun",
+    "mobile_sign_in": "Log masuk",
+    "mobile_save_history": "Simpan perbualan dalam akaun saya (wajib)",
+    "mobile_otp": "Kod melalui e-mel"
+  }
+}

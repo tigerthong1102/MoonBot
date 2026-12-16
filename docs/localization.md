@@ -2,15 +2,15 @@
 
 StartupBot ships its translations inside the app. It does not contact a
 translation service at runtime, and contributors do not need an API key.
-English in `src/locales/en.json` is the source catalog; the other JSON files
-are partial overlays that fall back to English for missing keys.
+English in `src/locales/en.json` is the desktop source. Other desktop JSON files
+are overlays with per-key English fallback. See the [architecture and release criteria](localization/architecture.md).
 
 ## Add or update a language
 
 1. Use a lowercase BCP-47 filename such as `de.json` or `pt-br.json`.
 2. Keep every key identical to an English key and preserve placeholders such
    as `{name}` exactly, including repeated placeholders.
-3. Register a new pack in `src/locales/index.ts`.
+3. Follow the registration and evidence checklist below before exposing a pack.
 4. Run `pnpm i18n:check` and test the language from **Settings → General**.
 
 Follow the language's style guide and glossary when one exists: [Brazilian Portuguese](localization-pt-br.md), [Italian](localization-it.md).
@@ -19,8 +19,7 @@ Follow the language's style guide and glossary when one exists: [Brazilian Portu
 empty entries, locale filename casing, placeholder parity, and the English
 source hash recorded for each translated value. If English copy changes after
 its hash was recorded, the old translation fails the check instead of silently
-looking current. Missing translations are allowed in every language, because the
-runtime falls back to English; no pack is held to being complete.
+looking current. The legacy check accepts partial catalogs. The global commercial release check requires full coverage and review.
 
 ## Source hashes are recorded at release
 
@@ -44,39 +43,45 @@ or a key `en.json` did not have in that commit) it hashes today's English and
 prints a line saying so. It also drops the hashes of removed keys and
 languages, and it never replaces an existing hash.
 
-## Optional model-assisted draft
+## Everyday maintenance
 
-The repository includes a maintainer tool that sends missing or stale English
-strings to an installed, authenticated Claude CLI. The CLI usually sends the
-strings to its configured cloud model and may consume subscription or API
-quota; “local” describes the CLI, not where inference runs.
+Run from the repository root with the project dependencies installed and Python 3.10 or newer. All examples below default to local processing. The Python tools use the standard library. CI runs the structural checks without model access.
 
-```sh
-# Safe, no-tools Claude mode
-node scripts/generate-locale.mjs it "Italian"
-```
+| Task | Command |
+| --- | --- |
+| Show all target languages and gaps | `pnpm i18n:audit status` |
+| Inspect one language | `pnpm i18n:audit status --locale vi` |
+| Compare English desktop keys with the base branch | `pnpm i18n:audit diff --base origin/main` |
+| Extract a review queue including unchanged values | `pnpm i18n:audit extract --locale vi --review --sensitive --surface ios --limit 40` |
+| Estimate a focused update | `pnpm i18n:work translate --locale vi,es --namespace native.accountChat. --context "Account chat sign-in on desktop"` |
+| Plan all changed desktop units | `pnpm i18n:work translate --locale all --base origin/main` |
+| Separate exact matches from invalidated reviews | `python3 -B scripts/l10n/progress.py --locale all` |
+| Count independent reviews still required | `pnpm i18n:review --section priority` |
+| Validate catalogs, registrations, pilot and offline tooling | `pnpm i18n:verify` |
+| Write the live inventory | `python3 -B scripts/l10n/audit.py report > .omb-scratch/locales.json` |
+| Check the complete commercial target | `pnpm i18n:audit release` |
 
-Existing packs refresh only keys that are missing or whose English source has
-changed since its recorded hash, preserving reviewed translations for every
-other key. A refreshed key's hash is updated; a newly drafted key gets its
-hash at the next release. Use `--force`
-only when intentionally re-drafting the whole pack. The tool rejects prose,
-code fences, missing or invented keys, empty values, and changed placeholders
-before it installs either file.
+The independent mobile passes and sign-in draft checks are tracked separately in `shared/localization/review-progress.json`. A mobile result hashes the iOS and Android catalogs together, keyed by platform, table and message. Keep this record tied to the exact reviewed English, profile and corrected copy. The sign-in snapshot uses the full reviewed draft and its English source. A change invalidates the corresponding comparison. The independent CLI counts in the same report only include its own local receipts. They can overlap with the separate reviews. A reviewed draft or a corrected mobile file still needs final verification before commercial acceptance.
 
-After refreshing a stale translation by hand, review the pack and record
-which English source each present value translates:
+### Work one queue
 
-```sh
-node scripts/generate-locale.mjs pt-br --accept
-pnpm i18n:check
-```
+1. Read the language profile under `docs/localization/profiles/`. Check the screen, actor, button, recipient and actual consequences. Resolve ambiguous source wording first. Narrow the namespace until a single context accurately describes it. Inspect the dry-run counts. Use the completed pilot's actual input, cached input and output and an explicit batch bound to estimate usage. A word count alone cannot establish a price.
+2. For model work, confirm existing ChatGPT access, ordinary usage and remaining limits. Use only GPT-6.3 Astra at high effort. Never supply an API key, enable paid credits or substitute a different model. See [Codex pricing](https://developers.openai.com/codex/pricing/). To execute one planned batch, append `--execute --max-batches 1` to the focused command. The worker requires an explicit UI context. It starts a fresh ephemeral Codex CLI session and excludes user content, account data and credentials from the assignment. Use only public product strings and context. The generated output stays in the ignored `.omb-scratch/l10n` directory.
+3. Run the same command with `review`, then `semantic`, in place of `translate` and add `--draft <saved translation JSON>`. Keep the original context, locale, surface, namespace and base. Each reviewer sees source and candidate without the author's explanation. Use `pnpm i18n:review --locale vi --section mobile --size 120 --execute --max-batches 1` for a fresh inspection of already installed values. Check saved request model, effort, thread, measured usage and CLI status. Request metadata records the selection. It cannot attest the service's hidden execution details.
+4. Inspect the findings against the code and resolve material ambiguities. Edit only the intended values in JSON, strings or XML. Recheck native parity, exact labels quoted in instructions, placeholders, bidirectional identifiers, formatting and consent. The tool cannot overwrite a checked-in correction. Use Git for rollback. Review the diff before accepting any source hash. Existing hash guidance above applies only to fully reviewed desktop changes.
+5. Re-run `pnpm i18n:verify`, relevant native tests and the rendered checks below. Request an independent `final` pass on the actual wording. Ensure findings and evidence refer to the final build. A changed context or glossary needs a new review even if the spelling stayed the same.
+6. On interruption retain the ignored cache and run the same command. The worker validates prior results and skips matching assignments. A failed batch gets no successful receipt. Inspect the error and split the affected namespace if necessary. Stop when included usage is unavailable. Never check raw transcripts into Git.
 
-Commit `src/locales/source-hashes.json` with the catalog in that case only;
-adding new keys and their translations needs no hash edit. The hash contains
-no translation content or credential; it only lets CI detect stale copy.
+### Register a language
 
-Model output is a draft, not an authority. Review tone, terminology, grammar,
-product names, and safety-sensitive copy before committing it. AI translation
-does not run in GitHub Actions: normal CI stays deterministic, secret-free,
-and safe for forks.
+Keep a stable lowercase ID, canonical BCP 47 tag, supported writing system, direction, aliases, English and local names, iOS tag and Android qualifier in the registry. Add the research profile before translation. Keep the shipping flag off until the desktop catalog and literal loader, mirrored language names, iOS app and extension catalogs, permission descriptions, language picker, Android main and preview resources, and locale configuration are ready. Update registration tests and Android and iOS layout fixtures together. Read existing platform maps before adding legacy qualifiers. Update the registry count only for an approved change to product scope.
+
+### Rendering and release
+
+- Run `node --experimental-strip-types scripts/l10n/render.ts /path/to/chrome .omb-scratch/login-shots` with a local Chrome executable. The synthetic account bridge exercises offline sign-in and chat at 320, 390 and 800 pixels. It checks gutters, touch targets, mixed-direction message alignment, consent, switching conversations, draft restoration and the logout prompt. Staged samples use English outside their own scope. This test cannot qualify the installed Electron shell.
+- Build with `pnpm exec vite build --manifest`, then run `python3 -B scripts/l10n/bundle.py dist` against the actual output directory. Check load times separately on comparable hardware.
+- For Android use the same test origin as native CI. From `android/` run `./gradlew -PstartupbotMobileOrigin=https://mobile.example.invalid :app:assemblePreview :app:testDebugUnitTest`. The small-screen suite uses Compose and Robolectric. Repeat on representative devices with the keyboard, large fonts, rotation and TalkBack.
+- For iOS follow `.github/workflows/startupbot-vietnamese.yml` in an isolated simulator using the fixture compilation flag. Run the app language, localization layout and Vietnamese onboarding suites. Review the per-language screenshot attachments and exercise VoiceOver on a device.
+- To audit Swift references, build the app and both extensions with `SWIFT_EMIT_LOC_STRINGS=YES` using fresh DerivedData. Run `python3 -B scripts/l10n/swift_audit.py "$DERIVED_DATA/Build/Intermediates.noindex/StartupBot.build/Debug-iphonesimulator"`. Review the reported table, source, line and other possible tables. The compiler can report a key under the default table before a view supplies a named table. Check each caller, including language self-names, symbols and interpolation. Review runtime strings, verbatim copy and conditional expressions separately.
+- Export staged compiler fixtures with `python3 -B scripts/l10n/pilot.py --export .omb-scratch/native-drafts` into a new directory. Use the installed SDK tools to compile the two catalogs and Android resources. Never package drafts as approved translations.
+- Check each locale against the [acceptance requirements](localization/architecture.md). Run the commercial gate before a 69-language release. Retain complete acceptance evidence in addition to hosted CI and verify physical devices, installed desktop distributions, offline switching, persistence and upgrades. No verification command publishes a release.

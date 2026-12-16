@@ -17,7 +17,7 @@ struct StructuredQuestionCardView: View {
                 ForEach(request.questions.indices, id: \.self) { index in
                     let question = request.questions[index]
                     VStack(alignment: .leading, spacing: 8) {
-                        Text(question.header ?? "Question \(index + 1)").font(.caption).foregroundStyle(.secondary)
+                        Text(verbatim: question.header ?? AppLanguage.message("Question \(index + 1)")).font(.caption).foregroundStyle(.secondary)
                         Text(question.question).font(.body).fixedSize(horizontal: false, vertical: true)
                         ForEach(question.options, id: \.label) { option in
                             Button {

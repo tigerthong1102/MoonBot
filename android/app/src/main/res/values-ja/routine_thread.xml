@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_interval_every">%1$sごと</string>
+    <string name="ui_interval_start">開始日時</string>
+    <string name="ui_interval_from">%1$sから</string>
+    <string name="ui_interval_missing">間隔を取得できません</string>
+    <string name="ui_once_missing">1回のみ · 日付不明</string>
+    <string name="ui_all_days">毎日</string>
+    <string name="ui_run_running">実行中</string>
+    <string name="ui_run_cancelled">キャンセル済み</string>
+    <string name="ui_run_missed">未実行</string>
+    <string name="ui_run_failed">失敗</string>
+    <string name="ui_thread_opener">%1$sが開きました</string>
+    <string name="ui_thread_closer">%1$sが閉じました</string>
+    <string name="ui_thread_closed">クローズ済み</string>
+    <string name="ui_thread_snoozed">スヌーズ中</string>
+    <string name="ui_thread_teammate">チームメイト待ち</string>
+    <string name="ui_thread_untitled">無題のスレッド</string>
+    <string name="ui_run_deleted">削除されたエージェント</string>
+    <string name="ui_run_maus">このパソコン</string>
+    <string name="ui_run_cloud">クラウドVM</string>
+    <string name="ui_run_paused">一時停止中</string>
+    <string name="ui_run_needs_you">あなたの対応待ち</string>
+    <string name="ui_run_completed">完了</string>
+    <string name="ui_run_maus_note">ペアリング済みのパソコンで、このエージェントに指定したモデルと実行環境の設定を使用します。</string>
+    <string name="ui_run_cloud_note">エージェントとツールは Box の仮想マシン（VM）内で動作します。実行のたびにVMが自動で起動します。スケジューラがジョブを開始できるように、StartupBot は起動したままにしてください。</string>
+    <string name="ui_run_blocked_note">現在のクラウドVMの設定は維持されます。実行するには、ペアリング済みのパソコンで Box API キーを設定し、Box エージェントを利用できる状態にする必要があります。</string>
+    <string name="ui_run_limit">上限 %1$s 分</string>
+    <string name="ui_run_limit_info">任意です。実行時間が上限に達すると、その回の処理が停止します。ルーティンの実行頻度は変わりません。</string>
+    <string name="ui_desktop_browser">このスマートフォンには、クラウドデスクトップを開けるブラウザがありません。</string>
+</resources>

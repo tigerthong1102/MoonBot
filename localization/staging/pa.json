@@ -1,0 +1,41 @@
+{
+  "source": "712537a76efe8bc82e00aff737779072190a0a7cc8dc107c55ea31afe0e31079",
+  "desktop": {
+    "brand.slogan": "ਆਪਣੀ AI ਟੀਮ ਬਣਾਓ",
+    "native.accountChat.deviceLogin": "ਖਾਤਾ ਬਣਾਓ ਜਾਂ ਸਾਈਨ ਇਨ ਕਰੋ",
+    "native.accountChat.browserOpen": "ਬ੍ਰਾਊਜ਼ਰ ਵਿੱਚ ਖੋਲ੍ਹੋ",
+    "native.accountChat.deviceMatch": "ਆਪਣੇ ਬ੍ਰਾਊਜ਼ਰ ਵਿੱਚ ਇਹ ਕੋਡ ਦਾਖਲ ਕਰੋ। ਫਿਰ ਸਾਈਨ ਇਨ ਕਰਨ ਲਈ ਇੱਥੇ ਵਾਪਸ ਆਓ।",
+    "native.accountChat.deviceExpired": "ਇਸ ਡੀਵਾਈਸ ਦਾ ਕੋਡ ਹੁਣ ਵੈਧ ਨਹੀਂ ਹੈ। ਸਾਈਨ ਇਨ ਕਰਨ ਦੀ ਪ੍ਰਕਿਰਿਆ ਦੁਬਾਰਾ ਸ਼ੁਰੂ ਕਰੋ।",
+    "native.accountChat.devicePending": "ਬ੍ਰਾਊਜ਼ਰ ਵਿੱਚ ਮਨਜ਼ੂਰੀ ਦੀ ਉਡੀਕ ਹੈ।",
+    "native.accountChat.legacyCode": "ਈਮੇਲ ਰਾਹੀਂ ਕੋਡ ਭੇਜੋ (ਸਿਰਫ਼ ਬਿਨਾਂ ਪਾਸਵਰਡ ਵਾਲੇ ਖਾਤਿਆਂ ਲਈ)",
+    "native.accountChat.accountSecurity": "ਖਾਤੇ ਦੀ ਸੁਰੱਖਿਆ",
+    "personalInbox.signIn": "ਸਾਈਨ ਇਨ ਕਰੋ",
+    "native.accountChat.saving": "ਮੇਰੀਆਂ ਚੈਟਾਂ ਮੇਰੇ ਖਾਤੇ ਵਿੱਚ ਸੇਵ ਕਰੋ (ਲਾਜ਼ਮੀ)",
+    "native.accountChat.codeLabel": "ਈਮੇਲ ਰਾਹੀਂ ਮਿਲਿਆ ਕੋਡ",
+    "cloudBuy.signIn.codeLabel": "{email} ’ਤੇ ਭੇਜਿਆ 8 ਅੰਕਾਂ ਦਾ ਕੋਡ ਦਾਖਲ ਕਰੋ",
+    "cloudBuy.signIn.invalidEmail": "name@example.com ਵਰਗਾ ਈਮੇਲ ਪਤਾ ਦਾਖਲ ਕਰੋ।",
+    "onboarding.meet.sendCode": "ਕੋਡ ਭੇਜੋ",
+    "native.accountChat.terms": "ਮੈਂ ਆਪਣੇ ਸੁਨੇਹੇ ਅਤੇ ਇਸ ਚੈਟ ਵਿੱਚ ਹਾਲ ਹੀ ਵਿੱਚ ਹੋਈ ਗੱਲਬਾਤ AI ਸੇਵਾ ਪ੍ਰਦਾਤਾ ਨੂੰ ਭੇਜਣ ਅਤੇ AI ਦੀ ਵਰਤੋਂ ਦਾ ਭੁਗਤਾਨ ਆਪਣੇ ਖਾਤੇ ਵਿੱਚ ਬਚੀ ਹੋਈ ਰਕਮ ਵਿੱਚੋਂ ਕਰਨ ਲਈ ਸਹਿਮਤ ਹਾਂ।",
+    "native.accountChat.change": "ਈਮੇਲ ਬਦਲੋ",
+    "native.accountChat.sign": "ਸਾਈਨ ਇਨ ਕਰੋ",
+    "native.accountChat.emailLabel": "ਈਮੇਲ"
+  },
+  "mobile": {
+    "mobile_email": "ਈਮੇਲ",
+    "mobile_change_email": "ਈਮੇਲ ਬਦਲੋ",
+    "mobile_invalid_email": "ਵੈਧ ਈਮੇਲ ਪਤਾ ਦਾਖਲ ਕਰੋ।",
+    "mobile_send_code": "ਈਮੇਲ ਰਾਹੀਂ ਕੋਡ ਭੇਜੋ",
+    "mobile_legacy_code": "ਈਮੇਲ ਰਾਹੀਂ ਭੇਜਿਆ ਕੋਡ ਸਿਰਫ਼ ਬਿਨਾਂ ਪਾਸਵਰਡ ਵਾਲੇ ਖਾਤਿਆਂ ਲਈ ਵਰਤਿਆ ਜਾ ਸਕਦਾ ਹੈ।",
+    "mobile_code_help": "ਜੇ ਤੁਹਾਨੂੰ ਕੋਡ ਮਿਲੇ ਤਾਂ ਇੱਥੇ ਦਾਖਲ ਕਰੋ। ਨਵਾਂ ਕੋਡ ਮੰਗਵਾਉਣ ਲਈ ਪਹਿਲਾਂ “ਈਮੇਲ ਬਦਲੋ” ਅਤੇ ਫਿਰ “ਈਮੇਲ ਰਾਹੀਂ ਕੋਡ ਭੇਜੋ” ਚੁਣੋ।",
+    "ui_onboardingcopy_welcome_subtitle": "ਆਪਣੀ AI ਟੀਮ ਬਣਾਓ",
+    "mobile_device_login": "ਖਾਤਾ ਬਣਾਓ ਜਾਂ ਸਾਈਨ ਇਨ ਕਰੋ",
+    "mobile_device_open": "ਬ੍ਰਾਊਜ਼ਰ ਵਿੱਚ ਖੋਲ੍ਹੋ",
+    "mobile_device_match": "ਆਪਣੇ ਬ੍ਰਾਊਜ਼ਰ ਵਿੱਚ ਇਹ ਕੋਡ ਦਾਖਲ ਕਰੋ। ਫਿਰ ਸਾਈਨ ਇਨ ਕਰਨ ਲਈ ਇੱਥੇ ਵਾਪਸ ਆਓ।",
+    "mobile_device_expired": "ਇਸ ਡੀਵਾਈਸ ਦਾ ਕੋਡ ਹੁਣ ਵੈਧ ਨਹੀਂ ਹੈ। ਸਾਈਨ ਇਨ ਕਰਨ ਦੀ ਪ੍ਰਕਿਰਿਆ ਦੁਬਾਰਾ ਸ਼ੁਰੂ ਕਰੋ।",
+    "mobile_device_pending": "ਬ੍ਰਾਊਜ਼ਰ ਵਿੱਚ ਮਨਜ਼ੂਰੀ ਦੀ ਉਡੀਕ ਹੈ।",
+    "mobile_account_security": "ਖਾਤੇ ਦੀ ਸੁਰੱਖਿਆ",
+    "mobile_sign_in": "ਸਾਈਨ ਇਨ ਕਰੋ",
+    "mobile_save_history": "ਮੇਰੀਆਂ ਚੈਟਾਂ ਮੇਰੇ ਖਾਤੇ ਵਿੱਚ ਸੇਵ ਕਰੋ (ਲਾਜ਼ਮੀ)",
+    "mobile_otp": "ਈਮੇਲ ਰਾਹੀਂ ਮਿਲਿਆ ਕੋਡ"
+  }
+}

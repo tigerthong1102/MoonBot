@@ -3,7 +3,7 @@
     <string name="usage_recovery">Наступне часткове відновлення · %1$s</string>
     <string name="usage_committed">Використано або зарезервовано</string>
     <string name="usage_half">Використано або зарезервовано щонайменше половину ліміту.</string>
-    <string name="usage_low">Залишилося мало коштів.</string>
+    <string name="usage_low">Залишилася невелика частина ліміту.</string>
     <string name="usage_critical">Ліміт майже вичерпано.</string>
     <string name="usage_full">Весь ліміт використано або зарезервовано.</string>
     <string name="usage_alert">Сповіщення про використання</string>

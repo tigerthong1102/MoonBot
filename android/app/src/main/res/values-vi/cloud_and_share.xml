@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_desktop_preview">Xem trước</string>
+    <string name="ui_desktop_idle">Đang chờ</string>
+    <string name="ui_desktop_wait">Đang chờ hình ảnh…</string>
+    <string name="ui_desktop_empty">Chưa có gì để hiển thị</string>
+    <string name="ui_desktop_reason">Ứng dụng chỉ chụp màn hình máy tính của bot khi bot đang làm việc.</string>
+    <string name="ui_desktop_open">Mở màn hình trực tiếp của máy tính trên đám mây</string>
+    <string name="ui_desktop_title">Mở màn hình trực tiếp của máy tính trên đám mây?</string>
+    <string name="ui_desktop_control">Thiết bị này sẽ có toàn quyền điều khiển máy tính trên đám mây, kể cả quyền truy cập mọi tài khoản đang đăng nhập trên máy tính đó.</string>
+    <string name="ui_desktop_access">Để điều khiển máy tính trên đám mây qua VNC, hãy vào Cài đặt → Thiết bị trên máy tính và bật quyền truy cập cho thiết bị này.</string>
+    <string name="ui_share_loading">Đang chuẩn bị nội dung chia sẻ…</string>
+    <string name="ui_share_ready">Chọn nơi gửi nội dung</string>
+    <string name="ui_share_sending">Đang gửi…</string>
+    <string name="ui_share_sent">Đã gửi</string>
+    <string name="ui_share_failed">Cần bạn kiểm tra</string>
+    <string name="ui_desktop_error">Không thể mở màn hình máy tính trên đám mây.</string>
+</resources>

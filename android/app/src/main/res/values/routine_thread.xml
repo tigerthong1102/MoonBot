@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_interval_every">Every %1$s</string>
+    <string name="ui_interval_start">Starting</string>
+    <string name="ui_interval_from">Starting %1$s</string>
+    <string name="ui_interval_missing">Interval unavailable</string>
+    <string name="ui_once_missing">One time · date unavailable</string>
+    <string name="ui_all_days">Every day</string>
+    <string name="ui_run_running">Running</string>
+    <string name="ui_run_cancelled">Cancelled</string>
+    <string name="ui_run_missed">Missed</string>
+    <string name="ui_run_failed">Failed</string>
+    <string name="ui_thread_opener">opened by %1$s</string>
+    <string name="ui_thread_closer">closed by %1$s</string>
+    <string name="ui_thread_closed">Closed</string>
+    <string name="ui_thread_snoozed">Snoozed</string>
+    <string name="ui_thread_teammate">Waiting on teammate</string>
+    <string name="ui_thread_untitled">Untitled thread</string>
+    <string name="ui_run_deleted">Deleted agent</string>
+    <string name="ui_run_maus">This computer</string>
+    <string name="ui_run_cloud">Cloud VM</string>
+    <string name="ui_run_paused">Paused</string>
+    <string name="ui_run_needs_you">Needs you</string>
+    <string name="ui_run_completed">Completed</string>
+    <string name="ui_run_maus_note">Uses this agent\'s selected model and computer setting on the paired computer.</string>
+    <string name="ui_run_cloud_note">Runs the agent and its tools inside its Box virtual machine. The VM wakes automatically for each run; keep StartupBot running so its scheduler can launch the job.</string>
+    <string name="ui_run_blocked_note">This existing Cloud VM choice is preserved, but it cannot run until the paired computer has a configured Box API key and an available Box agent.</string>
+    <string name="ui_run_limit">%1$s min limit</string>
+    <string name="ui_run_limit_info">Optional. Stops a run when it reaches the time limit. This doesn’t change how often the routine starts.</string>
+    <string name="ui_desktop_browser">This phone has no browser available to open the cloud desktop.</string>
+</resources>

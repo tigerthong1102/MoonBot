@@ -1,0 +1,41 @@
+{
+  "source": "712537a76efe8bc82e00aff737779072190a0a7cc8dc107c55ea31afe0e31079",
+  "desktop": {
+    "brand.slogan": "Bygg ditt eget AI-team",
+    "native.accountChat.deviceLogin": "Skapa konto eller logga in",
+    "native.accountChat.browserOpen": "Öppna i webbläsaren",
+    "native.accountChat.deviceMatch": "Ange den här koden i webbläsaren och gå sedan tillbaka hit för att logga in.",
+    "native.accountChat.deviceExpired": "Den här enhetskoden gäller inte längre. Börja om med inloggningen.",
+    "native.accountChat.devicePending": "Väntar på godkännande i webbläsaren.",
+    "native.accountChat.legacyCode": "Skicka kod via e-post (endast för konton utan lösenord)",
+    "native.accountChat.accountSecurity": "Kontosäkerhet",
+    "personalInbox.signIn": "Logga in",
+    "native.accountChat.saving": "Spara chattar på mitt konto (obligatoriskt)",
+    "native.accountChat.codeLabel": "Kod via e-post",
+    "cloudBuy.signIn.codeLabel": "Ange den åttasiffriga koden som skickades till {email}",
+    "cloudBuy.signIn.invalidEmail": "Ange en e-postadress, till exempel name@example.com.",
+    "onboarding.meet.sendCode": "Skicka kod",
+    "native.accountChat.terms": "Jag godkänner att mina meddelanden och den senaste delen av den här chatten skickas till AI-leverantören och att kostnaden för att använda AI dras från saldot på mitt konto.",
+    "native.accountChat.change": "Ändra e-postadress",
+    "native.accountChat.sign": "Logga in",
+    "native.accountChat.emailLabel": "E-postadress"
+  },
+  "mobile": {
+    "mobile_legacy_code": "En kod som skickas via e-post kan bara användas för konton utan lösenord.",
+    "mobile_send_code": "Skicka kod via e-post",
+    "mobile_invalid_email": "Ange en giltig e-postadress.",
+    "mobile_change_email": "Ändra e-postadress",
+    "mobile_code_help": "Om du får en kod anger du den här. För att få en ny kod väljer du ”Ändra e-postadress” och sedan ”Skicka kod via e-post”.",
+    "mobile_email": "E-postadress",
+    "ui_onboardingcopy_welcome_subtitle": "Bygg ditt eget AI-team",
+    "mobile_device_login": "Skapa konto eller logga in",
+    "mobile_device_open": "Öppna i webbläsaren",
+    "mobile_device_match": "Ange den här koden i webbläsaren och gå sedan tillbaka hit för att logga in.",
+    "mobile_device_expired": "Den här enhetskoden gäller inte längre. Börja om med inloggningen.",
+    "mobile_device_pending": "Väntar på godkännande i webbläsaren.",
+    "mobile_account_security": "Kontosäkerhet",
+    "mobile_sign_in": "Logga in",
+    "mobile_save_history": "Spara chattar på mitt konto (obligatoriskt)",
+    "mobile_otp": "Kod via e-post"
+  }
+}

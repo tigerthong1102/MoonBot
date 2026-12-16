@@ -55,10 +55,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.openmausbot.companion.R
@@ -341,6 +341,7 @@ private fun RoutineRow(
     onDelete: () -> Unit,
 ) {
     val now = remember(routine.id, routine.updatedAt) { System.currentTimeMillis().toDouble() }
+    val formatting = RoutineFormatting(LocalContext.current)
     val canToggle = routine.canToggle(now)
     val badge = RoutineRules.pausedBadge(routine, now)
     var menuOpen by remember { mutableStateOf(false) }
@@ -376,11 +377,9 @@ private fun RoutineRow(
         ) {
             Text(routine.name, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             Text(
-                text = RoutineRules.routineSubtitle(routine, bot?.name),
+                text = formatting.routineSubtitle(routine, bot?.name),
                 fontSize = 12.sp,
                 color = secondaryTint,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
             )
         }
 
@@ -389,14 +388,14 @@ private fun RoutineRow(
             if (paused) {
                 Icon(
                     painter = painterResource(R.drawable.ic_pause_circle),
-                    contentDescription = it.label,
+                    contentDescription = stringResource(R.string.ui_run_paused),
                     tint = attentionTint,
                     modifier = Modifier.size(20.dp),
                 )
             } else {
                 Icon(
                     imageVector = Icons.Filled.CheckCircle,
-                    contentDescription = it.label,
+                    contentDescription = stringResource(R.string.ui_run_completed),
                     tint = secondaryTint,
                     modifier = Modifier.size(20.dp),
                 )
@@ -455,6 +454,7 @@ private fun RoutineRunRow(
     onOpenTask: (NotificationTarget) -> Unit,
 ) {
     var expanded by remember(run.id) { mutableStateOf(false) }
+    val formatting = RoutineFormatting(LocalContext.current)
     val status = RoutineRules.runStatus(run.status)
     val tint = runStatusTint(status)
 
@@ -475,16 +475,16 @@ private fun RoutineRunRow(
             ) {
                 Text(run.routineName, fontSize = 15.sp)
                 Text(
-                    text = RoutineRules.runSubtitle(run, bot?.name),
+                    text = formatting.runSubtitle(run, bot?.name),
                     fontSize = 12.sp,
                     color = secondaryTint,
                 )
+                Text(
+                    text = formatting.runStatusLabel(run.status),
+                    fontSize = 12.sp,
+                    color = tint,
+                )
             }
-            Text(
-                text = RoutineRules.runStatusLabel(run.status),
-                fontSize = 12.sp,
-                color = tint,
-            )
             Icon(
                 imageVector = if (expanded) {
                     Icons.Filled.KeyboardArrowUp

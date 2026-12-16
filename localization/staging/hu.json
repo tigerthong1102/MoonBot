@@ -1,0 +1,41 @@
+{
+  "source": "712537a76efe8bc82e00aff737779072190a0a7cc8dc107c55ea31afe0e31079",
+  "desktop": {
+    "brand.slogan": "Állítsa össze saját AI-csapatát",
+    "native.accountChat.deviceLogin": "Regisztráció vagy bejelentkezés",
+    "native.accountChat.browserOpen": "Megnyitás böngészőben",
+    "native.accountChat.deviceMatch": "Írja be ezt a kódot a böngészőben, majd térjen vissza ide a bejelentkezéshez.",
+    "native.accountChat.deviceExpired": "Ez az eszközkód már nem érvényes. Kezdje újra a bejelentkezést.",
+    "native.accountChat.devicePending": "Várakozás a jóváhagyásra a böngészőben.",
+    "native.accountChat.legacyCode": "Kód küldése e-mailben (csak jelszó nélküli fiókokhoz)",
+    "native.accountChat.accountSecurity": "A fiók biztonsága",
+    "personalInbox.signIn": "Bejelentkezés",
+    "native.accountChat.saving": "Beszélgetések mentése a fiókomba (kötelező)",
+    "native.accountChat.codeLabel": "E-mailben kapott kód",
+    "cloudBuy.signIn.codeLabel": "Írja be a következő címre küldött 8 számjegyű kódot: {email}",
+    "cloudBuy.signIn.invalidEmail": "Adjon meg egy e-mail-címet, például name@example.com.",
+    "onboarding.meet.sendCode": "Kód küldése",
+    "native.accountChat.terms": "Hozzájárulok, hogy az AI-szolgáltató megkapja az üzeneteimet és ennek a beszélgetésnek a legutóbbi részét, és hogy az AI használatának díját a fiókom egyenlegéből vonják le.",
+    "native.accountChat.change": "E-mail-cím módosítása",
+    "native.accountChat.sign": "Bejelentkezés",
+    "native.accountChat.emailLabel": "E-mail-cím"
+  },
+  "mobile": {
+    "mobile_legacy_code": "Az e-mailben kapott kód csak jelszó nélküli fiókokhoz használható.",
+    "mobile_send_code": "Kód küldése e-mailben",
+    "mobile_invalid_email": "Adjon meg egy érvényes e-mail-címet.",
+    "mobile_change_email": "E-mail-cím módosítása",
+    "mobile_code_help": "Ha kap kódot, írja be ide. Új kód kéréséhez válassza az „E-mail-cím módosítása”, majd a „Kód küldése e-mailben” lehetőséget.",
+    "mobile_email": "E-mail-cím",
+    "ui_onboardingcopy_welcome_subtitle": "Állítsa össze saját AI-csapatát",
+    "mobile_device_login": "Regisztráció vagy bejelentkezés",
+    "mobile_device_open": "Megnyitás böngészőben",
+    "mobile_device_match": "Írja be ezt a kódot a böngészőben, majd térjen vissza ide a bejelentkezéshez.",
+    "mobile_device_expired": "Ez az eszközkód már nem érvényes. Kezdje újra a bejelentkezést.",
+    "mobile_device_pending": "Várakozás a jóváhagyásra a böngészőben.",
+    "mobile_account_security": "A fiók biztonsága",
+    "mobile_sign_in": "Bejelentkezés",
+    "mobile_save_history": "Beszélgetések mentése a fiókomba (kötelező)",
+    "mobile_otp": "E-mailben kapott kód"
+  }
+}

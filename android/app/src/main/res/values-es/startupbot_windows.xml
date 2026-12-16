@@ -1,10 +1,10 @@
 <resources>
     <string name="usage_window">%1$d h · %2$s / %3$s</string>
-    <string name="usage_recovery">Próxima recuperación parcial · %1$s</string>
+    <string name="usage_recovery">Próximo restablecimiento parcial · %1$s</string>
     <string name="usage_committed">Usado o reservado</string>
-    <string name="usage_half">Al menos la mitad de tu saldo está usado o reservado.</string>
-    <string name="usage_low">Te queda poco saldo.</string>
-    <string name="usage_critical">Tu saldo está casi agotado.</string>
-    <string name="usage_full">Todo tu saldo está usado o reservado.</string>
+    <string name="usage_half">Ya se ha usado o reservado al menos la mitad de la cuota de IA de tu plan.</string>
+    <string name="usage_low">Te queda poca cuota de IA en tu plan.</string>
+    <string name="usage_critical">La cuota de IA de tu plan está casi agotada.</string>
+    <string name="usage_full">Ya se ha usado o reservado toda la cuota de IA de tu plan.</string>
     <string name="usage_alert">Alerta de uso</string>
 </resources>

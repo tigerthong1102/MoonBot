@@ -1,0 +1,41 @@
+{
+  "source": "712537a76efe8bc82e00aff737779072190a0a7cc8dc107c55ea31afe0e31079",
+  "desktop": {
+    "brand.slogan": "Garee AI keessan ijaaraa",
+    "native.accountChat.deviceLogin": "Galmaaʼaa ykn herrega keessan seenaa",
+    "native.accountChat.browserOpen": "Biraawzarii keessatti banaa",
+    "native.accountChat.deviceMatch": "Koodii kana biraawzarii keessan keessatti galchaa. Achiis herrega keessan seenuuf asitti deebiʼaa.",
+    "native.accountChat.deviceExpired": "Koodiin meeshaa kun kana booda hin hojjetu. Adeemsa herrega seenuu irra deebiʼaa jalqabaa.",
+    "native.accountChat.devicePending": "Mirkaneessa biraawzarii keessatti kennamu eegaa jirra.",
+    "native.accountChat.legacyCode": "Koodii imeeliidhaan ergaa (herregoota jecha iccitii hin qabne qofaaf)",
+    "native.accountChat.accountSecurity": "Nageenya herregaa",
+    "personalInbox.signIn": "Herrega keessan seenaa",
+    "native.accountChat.saving": "Haasawwan herrega koo keessatti olkaaʼaa (dirqama)",
+    "native.accountChat.codeLabel": "Koodii imeelii",
+    "cloudBuy.signIn.codeLabel": "Koodii dijiitii 8 qabu kan gara {email} ergame galchaa",
+    "cloudBuy.signIn.invalidEmail": "Teessoo imeelii akka name@example.com galchaa.",
+    "onboarding.meet.sendCode": "Koodii ergaa",
+    "native.accountChat.terms": "Ergaawwan koo fi wantoota dhiheenyatti haasawa kana keessatti dubbataman gara dhiyeessaa tajaajila AItti erguu fi baasii itti fayyadama AI haftee herrega koo irraa kaffaluuf nan walii gala.",
+    "native.accountChat.change": "Imeelii jijjiiraa",
+    "native.accountChat.sign": "Herrega keessan seenaa",
+    "native.accountChat.emailLabel": "Imeelii"
+  },
+  "mobile": {
+    "mobile_email": "Imeelii",
+    "mobile_change_email": "Imeelii jijjiiraa",
+    "mobile_invalid_email": "Teessoo imeelii sirrii galchaa.",
+    "mobile_send_code": "Koodii imeeliidhaan ergaa",
+    "mobile_legacy_code": "Koodii imeeliidhaan ergame fayyadamuu kan dandaʼan herregoota jecha iccitii hin qabne qofa.",
+    "mobile_code_help": "Yoo koodii argattan asitti galchaa. Koodii biraa gaafachuuf jalqaba “Imeelii jijjiiraa”, achiis “Koodii imeeliidhaan ergaa” filadhaa.",
+    "ui_onboardingcopy_welcome_subtitle": "Garee AI keessan ijaaraa",
+    "mobile_device_login": "Galmaaʼaa ykn herrega keessan seenaa",
+    "mobile_device_open": "Biraawzarii keessatti banaa",
+    "mobile_device_match": "Koodii kana biraawzarii keessan keessatti galchaa. Achiis herrega keessan seenuuf asitti deebiʼaa.",
+    "mobile_device_expired": "Koodiin meeshaa kun kana booda hin hojjetu. Adeemsa herrega seenuu irra deebiʼaa jalqabaa.",
+    "mobile_device_pending": "Mirkaneessa biraawzarii keessatti kennamu eegaa jirra.",
+    "mobile_account_security": "Nageenya herregaa",
+    "mobile_sign_in": "Herrega keessan seenaa",
+    "mobile_save_history": "Haasawwan herrega koo keessatti olkaaʼaa (dirqama)",
+    "mobile_otp": "Koodii imeelii"
+  }
+}

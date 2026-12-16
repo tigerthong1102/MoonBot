@@ -1,0 +1,41 @@
+{
+  "source": "712537a76efe8bc82e00aff737779072190a0a7cc8dc107c55ea31afe0e31079",
+  "desktop": {
+    "brand.slogan": "Dhis kooxdaada AI",
+    "native.accountChat.deviceLogin": "Isdiiwaangeli ama soo gal",
+    "native.accountChat.browserOpen": "Ku fur biraawsarka",
+    "native.accountChat.deviceMatch": "Geli koodhkan biraawsarkaaga, ka dibna halkan ku soo noqo si aad u soo gasho.",
+    "native.accountChat.deviceExpired": "Koodhka qalabkan mar dambe ma shaqaynayo. Mar kale bilow habka soo gelidda.",
+    "native.accountChat.devicePending": "Waxaa la sugayaa inaad ka oggolaato biraawsarka.",
+    "native.accountChat.legacyCode": "Koodh ku dir iimayl (keliya akoonnada aan lahayn erayga sirta ah)",
+    "native.accountChat.accountSecurity": "Amniga akoonka",
+    "personalInbox.signIn": "Soo gal",
+    "native.accountChat.saving": "Wada sheekeysiyada ku kaydi akoonkayga (waa qasab)",
+    "native.accountChat.codeLabel": "Koodhka iimaylka",
+    "cloudBuy.signIn.codeLabel": "Geli koodhka 8-da lambar ah ee loo diray {email}",
+    "cloudBuy.signIn.invalidEmail": "Geli cinwaan iimayl sida name@example.com.",
+    "onboarding.meet.sendCode": "Dir koodh",
+    "native.accountChat.terms": "Waxaan oggolahay in farriimahayga iyo qaybtii ugu dambaysay ee wada sheekeysigan loo diro bixiyaha adeegga AI, kharashka isticmaalka AI-na laga bixiyo haraaga akoonkayga.",
+    "native.accountChat.change": "Beddel iimaylka",
+    "native.accountChat.sign": "Soo gal",
+    "native.accountChat.emailLabel": "Iimayl"
+  },
+  "mobile": {
+    "mobile_email": "Iimayl",
+    "mobile_change_email": "Beddel iimaylka",
+    "mobile_invalid_email": "Geli cinwaan iimayl oo sax ah.",
+    "mobile_send_code": "Koodh ku dir iimayl",
+    "mobile_legacy_code": "Akoonnada aan lahayn erayga sirta ah oo keliya ayaa isticmaali kara koodh iimayl lagu soo diray.",
+    "mobile_code_help": "Haddii aad hesho koodh, halkan geli. Si aad mid kale u codsato, dooro “Beddel iimaylka”, ka dibna “Koodh ku dir iimayl”.",
+    "ui_onboardingcopy_welcome_subtitle": "Dhis kooxdaada AI",
+    "mobile_device_login": "Isdiiwaangeli ama soo gal",
+    "mobile_device_open": "Ku fur biraawsarka",
+    "mobile_device_match": "Geli koodhkan biraawsarkaaga, ka dibna halkan ku soo noqo si aad u soo gasho.",
+    "mobile_device_expired": "Koodhka qalabkan mar dambe ma shaqaynayo. Mar kale bilow habka soo gelidda.",
+    "mobile_device_pending": "Waxaa la sugayaa inaad ka oggolaato biraawsarka.",
+    "mobile_account_security": "Amniga akoonka",
+    "mobile_sign_in": "Soo gal",
+    "mobile_save_history": "Wada sheekeysiyada ku kaydi akoonkayga (waa qasab)",
+    "mobile_otp": "Koodhka iimaylka"
+  }
+}

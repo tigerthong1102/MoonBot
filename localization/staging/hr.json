@@ -1,0 +1,41 @@
+{
+  "source": "712537a76efe8bc82e00aff737779072190a0a7cc8dc107c55ea31afe0e31079",
+  "desktop": {
+    "brand.slogan": "Okupite svoj tim AI agenata",
+    "native.accountChat.deviceLogin": "Registracija ili prijava",
+    "native.accountChat.browserOpen": "Otvori u pregledniku",
+    "native.accountChat.deviceMatch": "Unesite ovaj kod u pregledniku, a zatim se vratite ovamo da biste se prijavili.",
+    "native.accountChat.deviceExpired": "Ovaj kod uređaja više ne vrijedi. Ponovno pokrenite prijavu.",
+    "native.accountChat.devicePending": "Čeka se odobrenje u pregledniku.",
+    "native.accountChat.legacyCode": "Pošalji kod e-poštom (samo za račune bez lozinke)",
+    "native.accountChat.accountSecurity": "Sigurnost korisničkog računa",
+    "personalInbox.signIn": "Prijava",
+    "native.accountChat.saving": "Spremi razgovore na moj korisnički račun (obavezno)",
+    "native.accountChat.codeLabel": "Kod iz e-poruke",
+    "cloudBuy.signIn.codeLabel": "Unesite kod od 8 znamenki poslan na adresu {email}",
+    "cloudBuy.signIn.invalidEmail": "Unesite adresu e-pošte, primjerice name@example.com.",
+    "onboarding.meet.sendCode": "Pošalji kod",
+    "native.accountChat.terms": "Pristajem na slanje svojih poruka i najnovijeg dijela ovog razgovora pružatelju usluge umjetne inteligencije te na plaćanje korištenja te usluge sredstvima sa svojeg korisničkog računa.",
+    "native.accountChat.change": "Promijeni adresu e-pošte",
+    "native.accountChat.sign": "Prijava",
+    "native.accountChat.emailLabel": "Adresa e-pošte"
+  },
+  "mobile": {
+    "mobile_legacy_code": "Kod poslan e-poštom možete upotrijebiti samo za korisničke račune bez lozinke.",
+    "mobile_send_code": "Pošalji kod e-poštom",
+    "mobile_invalid_email": "Unesite valjanu adresu e-pošte.",
+    "mobile_change_email": "Promijeni adresu e-pošte",
+    "mobile_code_help": "Ako dobijete kod, unesite ga ovdje. Za novi kod odaberite „Promijeni adresu e-pošte“, a zatim „Pošalji kod e-poštom“.",
+    "mobile_email": "Adresa e-pošte",
+    "ui_onboardingcopy_welcome_subtitle": "Okupite svoj tim AI agenata",
+    "mobile_device_login": "Registracija ili prijava",
+    "mobile_device_open": "Otvori u pregledniku",
+    "mobile_device_match": "Unesite ovaj kod u pregledniku, a zatim se vratite ovamo da biste se prijavili.",
+    "mobile_device_expired": "Ovaj kod uređaja više ne vrijedi. Ponovno pokrenite prijavu.",
+    "mobile_device_pending": "Čeka se odobrenje u pregledniku.",
+    "mobile_account_security": "Sigurnost korisničkog računa",
+    "mobile_sign_in": "Prijava",
+    "mobile_save_history": "Spremi razgovore na moj korisnički račun (obavezno)",
+    "mobile_otp": "Kod iz e-poruke"
+  }
+}

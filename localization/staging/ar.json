@@ -1,0 +1,41 @@
+{
+  "source": "712537a76efe8bc82e00aff737779072190a0a7cc8dc107c55ea31afe0e31079",
+  "desktop": {
+    "brand.slogan": "أنشئ فريق الذكاء الاصطناعي الخاص بك",
+    "native.accountChat.deviceLogin": "إنشاء حساب أو تسجيل الدخول",
+    "native.accountChat.browserOpen": "فتح في المتصفح",
+    "native.accountChat.deviceMatch": "أدخل هذا الرمز في المتصفح، ثم عُد إلى هنا لتسجيل الدخول.",
+    "native.accountChat.deviceExpired": "لم يعد رمز الجهاز هذا صالحًا. ابدأ تسجيل الدخول من جديد.",
+    "native.accountChat.devicePending": "في انتظار الموافقة في المتصفح.",
+    "native.accountChat.legacyCode": "إرسال رمز عبر البريد الإلكتروني (فقط للحسابات التي ليس لها كلمة مرور)",
+    "native.accountChat.accountSecurity": "أمان الحساب",
+    "personalInbox.signIn": "تسجيل الدخول",
+    "native.accountChat.saving": "حفظ المحادثات في حسابي (مطلوب)",
+    "native.accountChat.codeLabel": "رمز عبر البريد الإلكتروني",
+    "cloudBuy.signIn.codeLabel": "أدخل الرمز المكوّن من 8 أرقام المُرسَل إلى {email}",
+    "cloudBuy.signIn.invalidEmail": "أدخل عنوان بريد إلكتروني مثل name@example.com.",
+    "onboarding.meet.sendCode": "إرسال الرمز",
+    "native.accountChat.terms": "أوافق على إرسال رسائلي والجزء الأخير من سجل هذه المحادثة إلى مقدّم خدمة الذكاء الاصطناعي واستخدام رصيد حسابي لدفع رسوم استخدام الذكاء الاصطناعي.",
+    "native.accountChat.change": "تغيير البريد الإلكتروني",
+    "native.accountChat.sign": "تسجيل الدخول",
+    "native.accountChat.emailLabel": "البريد الإلكتروني"
+  },
+  "mobile": {
+    "mobile_legacy_code": "الرمز عبر البريد الإلكتروني متاح فقط للحسابات التي ليس لها كلمة مرور.",
+    "mobile_send_code": "إرسال رمز عبر البريد الإلكتروني",
+    "mobile_invalid_email": "أدخل عنوان بريد إلكتروني صالحًا.",
+    "mobile_change_email": "تغيير البريد الإلكتروني",
+    "mobile_code_help": "إذا وصلك رمز، فأدخله هنا. للحصول على رمز آخر، اختر «تغيير البريد الإلكتروني» ثم «إرسال رمز عبر البريد الإلكتروني».",
+    "mobile_email": "البريد الإلكتروني",
+    "ui_onboardingcopy_welcome_subtitle": "أنشئ فريق الذكاء الاصطناعي الخاص بك",
+    "mobile_device_login": "إنشاء حساب أو تسجيل الدخول",
+    "mobile_device_open": "فتح في المتصفح",
+    "mobile_device_match": "أدخل هذا الرمز في المتصفح، ثم عُد إلى هنا لتسجيل الدخول.",
+    "mobile_device_expired": "لم يعد رمز الجهاز هذا صالحًا. ابدأ تسجيل الدخول من جديد.",
+    "mobile_device_pending": "في انتظار الموافقة في المتصفح.",
+    "mobile_account_security": "أمان الحساب",
+    "mobile_sign_in": "تسجيل الدخول",
+    "mobile_save_history": "حفظ المحادثات في حسابي (مطلوب)",
+    "mobile_otp": "رمز عبر البريد الإلكتروني"
+  }
+}

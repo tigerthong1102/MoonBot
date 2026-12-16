@@ -5,10 +5,10 @@
     <string name="team_check">स्थिति जाँचें</string>
     <string name="team_stop">आगे के चरण रोकें</string>
     <string name="team_progress">चरण</string>
-    <string name="team_cost">लागत</string>
+    <string name="team_cost">खर्च</string>
     <string name="team_pending">लंबित</string>
-    <string name="team_uncertain">डिलीवरी की पुष्टि नहीं हुई। फिर से शुरू करने से पहले उपयोग जाँचें।</string>
-    <string name="team_changed">खाता या प्लान बदल गया है। उपयोग रीफ़्रेश करें।</string>
+    <string name="team_uncertain">अनुरोध पहुँचने की पुष्टि नहीं हुई। फिर शुरू करने से पहले इस्तेमाल का ब्योरा जाँचें।</string>
+    <string name="team_changed">खाता या प्लान बदल गया है। इस्तेमाल का ब्योरा रीफ़्रेश करें।</string>
     <string name="team_chief">रणनीति</string>
     <string name="team_sales_desk">बिक्री</string>
     <string name="team_finance">वित्त</string>
@@ -20,7 +20,7 @@
     <string name="team_completed">पूरा हुआ</string>
     <string name="team_wait">काम जारी है…</string>
     <string name="team_note">पाँच समीक्षाएँ और एक सारांश। हर चरण खुद शुरू करें।</string>
-    <string name="team_auto">Ken को टीम और मॉडल चुनने दें</string>
+    <string name="team_auto">Ken टीम और मॉडल चुनता है</string>
     <string name="team_auto_note">हर चरण को मंज़ूरी दें। अधिकतम सात चरण।</string>
     <string name="team_audit">स्वतंत्र जाँच</string>
 </resources>

@@ -5,6 +5,8 @@ import { Select } from "./Select";
 import { sameFields, useStoreSelector } from "@/state/store-select";
 import { t } from "@/lib/i18n";
 
+const terms = new Map(localeChoices.map(choice => [choice.code, choice.search]));
+
 export function LanguageSelect({ simple = false }: { simple?: boolean }) {
   useActiveLocale();
   const state = useStoreSelector((s) => ({ config: s.config }), sameFields);
@@ -13,6 +15,7 @@ export function LanguageSelect({ simple = false }: { simple?: boolean }) {
   return (
     <Select size="sm" variant={simple ? "ghost" : "field"} className={simple ? undefined : "w-full max-w-[240px]"}
       value={current}
+      search={{ label: t("settings.search"), empty: t("chat.find.noResults"), terms }}
       aria-label={t("settings.language.aria")}
       onChange={(event) => setLanguageChoice(event.target.value)}
     >

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_voice_header">Aramalar ve sesli yanıtlar</string>
+    <string name="ui_voice_header_footer">Aramalarda bilgisayarınızdaki ses ayarları kullanılır. Her botun sesini kendi profilinden seçebilirsiniz.</string>
+    <string name="ui_voice_system_note">Bilgisayarınız yerleşik sesleri kullanıyor. Buradan anahtar girmek için ElevenLabs’a geçin. Geçiş yaptığınızda tüm botların ses seçimleri sıfırlanır.</string>
+    <string name="ui_voice_key_footer">Bilgisayarınız anahtarı ElevenLabs üzerinden doğrular ve kaydeder. StartupBot anahtarı bu telefona kaydetmez. elevenlabs.io sitesindeki “API Keys” bölümünde bir anahtar oluşturabilirsiniz.</string>
+    <string name="ui_voice_saved">Anahtar kaydedildi.</string>
+    <string name="ui_voice_removed">Anahtar StartupBot’tan kaldırıldı.</string>
+    <string name="ui_voice_ready">Hazır</string>
+    <string name="ui_voice_not_set_up">Ayarlanmadı</string>
+    <string name="ui_voice_replace_key">Anahtarı değiştir</string>
+    <string name="ui_voice_save_key">Anahtarı kaydet</string>
+    <string name="ui_choose_custom_repeat_interval">Özel tekrar aralığı seç</string>
+    <string name="ui_repeat_interval_minutes">Tekrar aralığı: %1$s dakika</string>
+    <string name="ui_alignment_time">Tekrar aralığının başlangıç saati</string>
+    <string name="ui_update_thread_failure">Bu konu güncellenemedi. Tekrar deneyin.</string>
+    <string name="ui_pin">Sabitle</string>
+    <string name="ui_unpin">Sabitlemeyi kaldır</string>
+    <string name="ui_archive">Arşivle</string>
+    <string name="ui_unarchive">Arşivden çıkar</string>
+    <string name="ui_pin_thread">Konuyu sabitle: %1$s</string>
+    <string name="ui_unpin_thread">Sabitlemeyi kaldır: %1$s</string>
+    <string name="ui_archive_thread">Konuyu arşivle: %1$s</string>
+    <string name="ui_unarchive_thread">Arşivden çıkar: %1$s</string>
+    <string name="ui_agent_job_title">İş unvanı</string>
+    <string name="ui_thread_title">Konu başlığı</string>
+    <string name="ui_rename_thread">Konuyu yeniden adlandır</string>
+</resources>

@@ -1,0 +1,41 @@
+{
+  "source": "712537a76efe8bc82e00aff737779072190a0a7cc8dc107c55ea31afe0e31079",
+  "desktop": {
+    "brand.slogan": "Bou jou KI-span",
+    "native.accountChat.deviceLogin": "Registreer of meld aan",
+    "native.accountChat.browserOpen": "Maak in blaaier oop",
+    "native.accountChat.deviceMatch": "Voer hierdie kode in jou blaaier in en kom dan hierheen terug om aan te meld.",
+    "native.accountChat.deviceExpired": "Hierdie toestelkode is nie meer geldig nie. Begin weer met die aanmeldproses.",
+    "native.accountChat.devicePending": "Wag vir goedkeuring in die blaaier.",
+    "native.accountChat.legacyCode": "Stuur kode per e-pos (slegs vir gebruikersrekeninge sonder ’n wagwoord)",
+    "native.accountChat.accountSecurity": "Sekuriteit van jou gebruikersrekening",
+    "personalInbox.signIn": "Meld aan",
+    "native.accountChat.saving": "Stoor gesprekke in my gebruikersrekening (verpligtend)",
+    "native.accountChat.codeLabel": "Kode per e-pos",
+    "cloudBuy.signIn.codeLabel": "Voer die 8-syferkode in wat na {email} gestuur is",
+    "cloudBuy.signIn.invalidEmail": "Voer ’n e-posadres soos name@example.com in.",
+    "onboarding.meet.sendCode": "Stuur kode",
+    "native.accountChat.terms": "Ek stem in dat my boodskappe en die mees onlangse deel van hierdie gesprek aan die KI-diensverskaffer gestuur word en dat die koste van KI-gebruik van my rekeningsaldo afgetrek word.",
+    "native.accountChat.change": "Verander e-posadres",
+    "native.accountChat.sign": "Meld aan",
+    "native.accountChat.emailLabel": "E-pos"
+  },
+  "mobile": {
+    "mobile_email": "E-pos",
+    "mobile_change_email": "Verander e-posadres",
+    "mobile_invalid_email": "Voer ’n geldige e-posadres in.",
+    "mobile_send_code": "Stuur kode per e-pos",
+    "mobile_legacy_code": "Slegs gebruikersrekeninge sonder ’n wagwoord kan ’n kode gebruik wat per e-pos gestuur is.",
+    "mobile_code_help": "As jy ’n kode ontvang, voer dit hier in. Om nog ’n kode aan te vra, kies “Verander e-posadres” en dan “Stuur kode per e-pos”.",
+    "ui_onboardingcopy_welcome_subtitle": "Bou jou KI-span",
+    "mobile_device_login": "Registreer of meld aan",
+    "mobile_device_open": "Maak in blaaier oop",
+    "mobile_device_match": "Voer hierdie kode in jou blaaier in en kom dan hierheen terug om aan te meld.",
+    "mobile_device_expired": "Hierdie toestelkode is nie meer geldig nie. Begin weer met die aanmeldproses.",
+    "mobile_device_pending": "Wag vir goedkeuring in die blaaier.",
+    "mobile_account_security": "Sekuriteit van jou gebruikersrekening",
+    "mobile_sign_in": "Meld aan",
+    "mobile_save_history": "Stoor gesprekke in my gebruikersrekening (verpligtend)",
+    "mobile_otp": "Kode per e-pos"
+  }
+}

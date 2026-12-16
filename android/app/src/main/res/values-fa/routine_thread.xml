@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_interval_every">هر %1$s</string>
+    <string name="ui_interval_start">شروع</string>
+    <string name="ui_interval_from">از %1$s</string>
+    <string name="ui_interval_missing">فاصلهٔ زمانی در دسترس نیست</string>
+    <string name="ui_once_missing">یک بار · تاریخ نامشخص</string>
+    <string name="ui_all_days">هر روز</string>
+    <string name="ui_run_running">در حال اجرا</string>
+    <string name="ui_run_cancelled">لغو شد</string>
+    <string name="ui_run_missed">از دست رفت</string>
+    <string name="ui_run_failed">ناموفق</string>
+    <string name="ui_thread_opener">بازشده توسط ⁨%1$s⁩</string>
+    <string name="ui_thread_closer">بسته‌شده توسط ⁨%1$s⁩</string>
+    <string name="ui_thread_closed">بسته شده</string>
+    <string name="ui_thread_snoozed">به تعویق افتاده</string>
+    <string name="ui_thread_teammate">منتظر هم‌تیمی</string>
+    <string name="ui_thread_untitled">رشتهٔ گفت‌وگوی بدون عنوان</string>
+    <string name="ui_run_deleted">عامل حذف‌شده</string>
+    <string name="ui_run_maus">این رایانه</string>
+    <string name="ui_run_cloud">ماشین مجازی ابری</string>
+    <string name="ui_run_paused">موقتاً متوقف شده</string>
+    <string name="ui_run_needs_you">نیاز به توجه شما</string>
+    <string name="ui_run_completed">تکمیل شد</string>
+    <string name="ui_run_maus_note">از مدل و تنظیمات رایانه‌ای استفاده می‌کند که برای این عامل در رایانهٔ جفت‌شده انتخاب کرده‌اید.</string>
+    <string name="ui_run_cloud_note">عامل و ابزارهایش در ماشین مجازی Box اجرا می‌شوند. این ماشین برای هر اجرا به‌طور خودکار از حالت خواب خارج می‌شود. StartupBot را باز نگه دارید تا زمان‌بند آن بتواند کار را شروع کند.</string>
+    <string name="ui_run_blocked_note">انتخاب فعلی ماشین مجازی ابری حفظ می‌شود، اما اجرا زمانی ممکن است که کلید ⁦API⁩ سرویس Box روی رایانهٔ جفت‌شده تنظیم شده باشد و عامل Box در دسترس باشد.</string>
+    <string name="ui_run_limit">حداکثر %1$s دقیقه</string>
+    <string name="ui_run_limit_info">اختیاری است. با پایان زمان تعیین‌شده، اجرای فعلی متوقف می‌شود. این تنظیم فاصلهٔ بین اجراهای زمان‌بندی‌شده را تغییر نمی‌دهد.</string>
+    <string name="ui_desktop_browser">در این تلفن مرورگری برای باز کردن دسکتاپ ابری در دسترس نیست.</string>
+</resources>

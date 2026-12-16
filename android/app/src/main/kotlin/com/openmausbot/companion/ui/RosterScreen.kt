@@ -54,6 +54,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.focus.FocusRequester
@@ -82,7 +83,6 @@ import com.openmausbot.companion.core.Session
 import com.openmausbot.companion.core.chat
 import com.openmausbot.companion.core.chatSummaries
 import com.openmausbot.companion.core.forTask
-import java.util.Locale
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -203,7 +203,6 @@ fun RosterScreen(navigator: CompanionNavigator) {
                 onSettings = { navigator.push(Destination.Settings) },
             )
             StatusBanner()
-            PersonalInboxButton(Modifier.fillMaxWidth())
 
             PullToRefreshBox(
                 isRefreshing = refreshing,
@@ -503,6 +502,7 @@ private fun RosterHeader(name: String?, status: Session.Status, onSettings: () -
             )
         }
 
+        PersonalInboxButton(compact = true)
         ChromeButton(
             icon = Icons.Filled.Settings,
             contentDescription = stringResource(R.string.ui_settings),
@@ -740,7 +740,7 @@ private fun ChatRow(
                             text = RelativeStamp.list(
                                 summary.lastActivity,
                                 now,
-                                locale = Locale.getDefault(),
+                                locale = LocalConfiguration.current.locales[0],
                             ),
                             fontSize = 15.sp,
                             color = secondaryTint,
@@ -960,7 +960,7 @@ private fun SearchHitRow(hit: SearchHit, onClick: () -> Unit) {
                 }
                 Spacer(Modifier.weight(1f))
                 Text(
-                    text = RelativeStamp.list(hit.at, now, locale = Locale.getDefault()),
+                    text = RelativeStamp.list(hit.at, now, locale = LocalConfiguration.current.locales[0]),
                     fontSize = 12.sp,
                     color = secondaryTint,
                 )

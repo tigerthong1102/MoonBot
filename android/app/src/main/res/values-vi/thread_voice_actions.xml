@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_voice_header">Cuộc gọi và phản hồi bằng giọng nói</string>
+    <string name="ui_voice_header_footer">Cuộc gọi dùng cài đặt giọng nói trên máy tính của bạn. Bạn có thể chọn giọng cho từng bot trong hồ sơ của bot đó.</string>
+    <string name="ui_voice_system_note">Máy tính đang dùng giọng có sẵn. Để nhập khóa tại đây, hãy chuyển sang ElevenLabs. Khi chuyển, giọng đã chọn cho từng bot sẽ được đặt lại.</string>
+    <string name="ui_voice_key_footer">Máy tính của bạn xác minh khóa với ElevenLabs rồi lưu khóa. StartupBot không lưu khóa trên điện thoại này. Bạn có thể tạo khóa trong mục API Keys trên elevenlabs.io.</string>
+    <string name="ui_voice_saved">Đã lưu khóa.</string>
+    <string name="ui_voice_removed">Đã gỡ khóa khỏi StartupBot.</string>
+    <string name="ui_voice_ready">Sẵn sàng</string>
+    <string name="ui_voice_not_set_up">Chưa thiết lập</string>
+    <string name="ui_voice_replace_key">Thay khóa</string>
+    <string name="ui_voice_save_key">Lưu khóa</string>
+    <string name="ui_choose_custom_repeat_interval">Tùy chỉnh khoảng thời gian giữa các lần lặp</string>
+    <string name="ui_repeat_interval_minutes">Lặp lại mỗi %1$s phút</string>
+    <string name="ui_alignment_time">Giờ bắt đầu lặp</string>
+    <string name="ui_update_thread_failure">Không thể cập nhật luồng trò chuyện này. Hãy thử lại.</string>
+    <string name="ui_pin">Ghim</string>
+    <string name="ui_unpin">Bỏ ghim</string>
+    <string name="ui_archive">Lưu trữ</string>
+    <string name="ui_unarchive">Bỏ lưu trữ</string>
+    <string name="ui_pin_thread">Ghim %1$s</string>
+    <string name="ui_unpin_thread">Bỏ ghim %1$s</string>
+    <string name="ui_archive_thread">Lưu trữ %1$s</string>
+    <string name="ui_unarchive_thread">Bỏ lưu trữ %1$s</string>
+    <string name="ui_agent_job_title">Chức danh</string>
+    <string name="ui_thread_title">Tên luồng trò chuyện</string>
+    <string name="ui_rename_thread">Đổi tên luồng trò chuyện</string>
+</resources>

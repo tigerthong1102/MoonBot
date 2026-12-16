@@ -1,0 +1,41 @@
+{
+  "source": "712537a76efe8bc82e00aff737779072190a0a7cc8dc107c55ea31afe0e31079",
+  "desktop": {
+    "brand.slogan": "Kokoa oma tekoälytiimisi",
+    "native.accountChat.deviceLogin": "Luo tili tai kirjaudu sisään",
+    "native.accountChat.browserOpen": "Avaa selaimessa",
+    "native.accountChat.deviceMatch": "Syötä tämä koodi selaimessa ja palaa sitten tänne kirjautumaan sisään.",
+    "native.accountChat.deviceExpired": "Tämä laitekoodi ei ole enää voimassa. Aloita kirjautuminen alusta.",
+    "native.accountChat.devicePending": "Odotetaan hyväksyntää selaimessa.",
+    "native.accountChat.legacyCode": "Lähetä koodi sähköpostitse (vain tileille, joilla ei ole salasanaa)",
+    "native.accountChat.accountSecurity": "Tilin suojaus",
+    "personalInbox.signIn": "Kirjaudu sisään",
+    "native.accountChat.saving": "Tallenna keskustelut tililleni (pakollinen)",
+    "native.accountChat.codeLabel": "Sähköpostitse saatu koodi",
+    "cloudBuy.signIn.codeLabel": "Syötä 8-numeroinen koodi, joka lähetettiin osoitteeseen {email}",
+    "cloudBuy.signIn.invalidEmail": "Anna sähköpostiosoite, esimerkiksi name@example.com.",
+    "onboarding.meet.sendCode": "Lähetä koodi",
+    "native.accountChat.terms": "Hyväksyn, että viestini ja tämän keskustelun viimeisin osa lähetetään tekoälypalvelun tarjoajalle ja että tekoälyn käytöstä aiheutuvat kulut veloitetaan tilini saldosta.",
+    "native.accountChat.change": "Vaihda sähköpostiosoite",
+    "native.accountChat.sign": "Kirjaudu sisään",
+    "native.accountChat.emailLabel": "Sähköpostiosoite"
+  },
+  "mobile": {
+    "mobile_legacy_code": "Voit käyttää sähköpostitse saatua koodia vain, jos tililläsi ei ole salasanaa.",
+    "mobile_send_code": "Lähetä koodi sähköpostitse",
+    "mobile_invalid_email": "Anna kelvollinen sähköpostiosoite.",
+    "mobile_change_email": "Vaihda sähköpostiosoite",
+    "mobile_code_help": "Jos saat koodin, syötä se tähän. Pyydä uusi koodi valitsemalla ensin ”Vaihda sähköpostiosoite” ja sitten ”Lähetä koodi sähköpostitse”.",
+    "mobile_email": "Sähköpostiosoite",
+    "ui_onboardingcopy_welcome_subtitle": "Kokoa oma tekoälytiimisi",
+    "mobile_device_login": "Luo tili tai kirjaudu sisään",
+    "mobile_device_open": "Avaa selaimessa",
+    "mobile_device_match": "Syötä tämä koodi selaimessa ja palaa sitten tänne kirjautumaan sisään.",
+    "mobile_device_expired": "Tämä laitekoodi ei ole enää voimassa. Aloita kirjautuminen alusta.",
+    "mobile_device_pending": "Odotetaan hyväksyntää selaimessa.",
+    "mobile_account_security": "Tilin suojaus",
+    "mobile_sign_in": "Kirjaudu sisään",
+    "mobile_save_history": "Tallenna keskustelut tililleni (pakollinen)",
+    "mobile_otp": "Sähköpostitse saatu koodi"
+  }
+}

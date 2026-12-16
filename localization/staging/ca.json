@@ -1,0 +1,41 @@
+{
+  "source": "712537a76efe8bc82e00aff737779072190a0a7cc8dc107c55ea31afe0e31079",
+  "desktop": {
+    "brand.slogan": "Crea el teu equip d’IA",
+    "native.accountChat.deviceLogin": "Crea un compte o inicia la sessió",
+    "native.accountChat.browserOpen": "Obre al navegador",
+    "native.accountChat.deviceMatch": "Introdueix aquest codi al navegador i torna aquí per iniciar la sessió.",
+    "native.accountChat.deviceExpired": "Aquest codi de dispositiu ja no és vàlid. Torna a començar el procés d’inici de sessió.",
+    "native.accountChat.devicePending": "S’està esperant l’aprovació al navegador.",
+    "native.accountChat.legacyCode": "Envia el codi per correu electrònic (només per a comptes sense contrasenya)",
+    "native.accountChat.accountSecurity": "Seguretat del compte",
+    "personalInbox.signIn": "Inicia la sessió",
+    "native.accountChat.saving": "Desa les converses al meu compte (obligatori)",
+    "native.accountChat.codeLabel": "Codi del correu electrònic",
+    "cloudBuy.signIn.codeLabel": "Introdueix el codi de 8 dígits enviat a {email}",
+    "cloudBuy.signIn.invalidEmail": "Introdueix una adreça electrònica, per exemple name@example.com.",
+    "onboarding.meet.sendCode": "Envia el codi",
+    "native.accountChat.terms": "Accepto que s’enviïn els meus missatges i la part més recent d’aquesta conversa al proveïdor d’IA i que el cost de l’ús de la IA es descompti del saldo del meu compte.",
+    "native.accountChat.change": "Canvia l’adreça electrònica",
+    "native.accountChat.sign": "Inicia la sessió",
+    "native.accountChat.emailLabel": "Adreça electrònica"
+  },
+  "mobile": {
+    "mobile_legacy_code": "Només pots fer servir un codi enviat per correu electrònic si el compte no té contrasenya.",
+    "mobile_send_code": "Envia el codi per correu electrònic",
+    "mobile_invalid_email": "Introdueix una adreça electrònica vàlida.",
+    "mobile_change_email": "Canvia l’adreça electrònica",
+    "mobile_code_help": "Si reps un codi, introdueix-lo aquí. Per demanar-ne un altre, tria «Canvia l’adreça electrònica» i després «Envia el codi per correu electrònic».",
+    "mobile_email": "Adreça electrònica",
+    "ui_onboardingcopy_welcome_subtitle": "Crea el teu equip d’IA",
+    "mobile_device_login": "Crea un compte o inicia la sessió",
+    "mobile_device_open": "Obre al navegador",
+    "mobile_device_match": "Introdueix aquest codi al navegador i torna aquí per iniciar la sessió.",
+    "mobile_device_expired": "Aquest codi de dispositiu ja no és vàlid. Torna a començar el procés d’inici de sessió.",
+    "mobile_device_pending": "S’està esperant l’aprovació al navegador.",
+    "mobile_account_security": "Seguretat del compte",
+    "mobile_sign_in": "Inicia la sessió",
+    "mobile_save_history": "Desa les converses al meu compte (obligatori)",
+    "mobile_otp": "Codi del correu electrònic"
+  }
+}

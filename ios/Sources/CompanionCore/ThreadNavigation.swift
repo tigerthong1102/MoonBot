@@ -9,14 +9,16 @@ public struct BotThreadGroup: Identifiable, Hashable, Sendable {
 }
 
 extension BotTask {
-    public var displayTitle: String {
+    public var displayTitle: String { displayTitle(untitled: "Untitled thread") }
+
+    public func displayTitle(untitled: String) -> String {
         let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        return trimmed.isEmpty ? "Untitled thread" : trimmed
+        return trimmed.isEmpty ? untitled : trimmed
     }
 }
 
 extension Bot {
-    public func threadGroups(matching query: String = "") -> [BotThreadGroup] {
+    public func threadGroups(matching query: String = "", untitled: String = "Untitled thread") -> [BotThreadGroup] {
         let threads: [BotTask]
         if tasks == nil {
             threads = [BotTask(
@@ -45,7 +47,7 @@ extension Bot {
         guard !search.isEmpty else { return groups }
         return groups.compactMap { group in
             if group.project?.name.localizedStandardContains(search) == true { return group }
-            let matches = group.tasks.filter { $0.displayTitle.localizedStandardContains(search) }
+            let matches = group.tasks.filter { $0.displayTitle(untitled: untitled).localizedStandardContains(search) }
             return matches.isEmpty ? nil : BotThreadGroup(project: group.project, tasks: matches)
         }
     }

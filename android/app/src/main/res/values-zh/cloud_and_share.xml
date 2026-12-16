@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_desktop_preview">预览</string>
+    <string name="ui_desktop_idle">空闲</string>
+    <string name="ui_desktop_wait">正在等待画面…</string>
+    <string name="ui_desktop_empty">暂无内容</string>
+    <string name="ui_desktop_reason">仅在机器人工作时采集其电脑的屏幕画面。</string>
+    <string name="ui_desktop_open">打开实时云桌面</string>
+    <string name="ui_desktop_title">要打开实时云桌面吗？</string>
+    <string name="ui_desktop_control">此设备将获得云电脑的完全控制权，也能使用云电脑上已登录的所有账号和服务。</string>
+    <string name="ui_desktop_access">如要通过 VNC 操作云桌面，请在电脑的“设置”→“设备”中为此设备开启云桌面访问权限。</string>
+    <string name="ui_share_loading">正在准备分享内容…</string>
+    <string name="ui_share_ready">选择发送目标</string>
+    <string name="ui_share_sending">正在发送…</string>
+    <string name="ui_share_sent">已发送</string>
+    <string name="ui_share_failed">需要你处理</string>
+    <string name="ui_desktop_error">无法打开云桌面。</string>
+</resources>

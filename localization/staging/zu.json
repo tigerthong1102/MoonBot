@@ -1,0 +1,41 @@
+{
+  "source": "712537a76efe8bc82e00aff737779072190a0a7cc8dc107c55ea31afe0e31079",
+  "desktop": {
+    "brand.slogan": "Yakha ithimba lakho le-AI",
+    "native.accountChat.deviceLogin": "Bhalisa noma ungene ngemvume",
+    "native.accountChat.browserOpen": "Vula esipheqululini",
+    "native.accountChat.deviceMatch": "Faka le khodi esipheqululini sakho, bese ubuyela lapha ukuze ungene ngemvume.",
+    "native.accountChat.deviceExpired": "Le khodi yedivayisi ayisasebenzi. Qala kabusha inqubo yokungena ngemvume.",
+    "native.accountChat.devicePending": "Kulindwe imvume esipheqululini.",
+    "native.accountChat.legacyCode": "Thumela ikhodi nge-imeyili (kuma-akhawunti angenayo iphasiwedi kuphela)",
+    "native.accountChat.accountSecurity": "Ukuvikeleka kwe-akhawunti",
+    "personalInbox.signIn": "Ngena ngemvume",
+    "native.accountChat.saving": "Londoloza izingxoxo ku-akhawunti yami (kuyadingeka)",
+    "native.accountChat.codeLabel": "Ikhodi ye-imeyili",
+    "cloudBuy.signIn.codeLabel": "Faka ikhodi enamadijithi angu-8 ethunyelwe ekhelini elithi {email}",
+    "cloudBuy.signIn.invalidEmail": "Faka ikheli le-imeyili elifana nelithi name@example.com.",
+    "onboarding.meet.sendCode": "Thumela ikhodi",
+    "native.accountChat.terms": "Ngiyavuma ukuthi imilayezo yami nengxenye yakamuva yale ngxoxo kuthunyelwe kumhlinzeki wesevisi ye-AI nokuthi izindleko zokusebenzisa i-AI zikhokhwe ngebhalansi ye-akhawunti yami.",
+    "native.accountChat.change": "Shintsha i-imeyili",
+    "native.accountChat.sign": "Ngena ngemvume",
+    "native.accountChat.emailLabel": "I-imeyili"
+  },
+  "mobile": {
+    "mobile_email": "I-imeyili",
+    "mobile_change_email": "Shintsha i-imeyili",
+    "mobile_invalid_email": "Faka ikheli le-imeyili elivumelekile.",
+    "mobile_send_code": "Thumela ikhodi nge-imeyili",
+    "mobile_legacy_code": "Ama-akhawunti angenayo iphasiwedi kuphela angasebenzisa ikhodi ethunyelwe nge-imeyili.",
+    "mobile_code_help": "Uma uthola ikhodi, yifake lapha. Ukuze ucele enye, khetha okuthi “Shintsha i-imeyili” bese ukhetha okuthi “Thumela ikhodi nge-imeyili”.",
+    "ui_onboardingcopy_welcome_subtitle": "Yakha ithimba lakho le-AI",
+    "mobile_device_login": "Bhalisa noma ungene ngemvume",
+    "mobile_device_open": "Vula esipheqululini",
+    "mobile_device_match": "Faka le khodi esipheqululini sakho, bese ubuyela lapha ukuze ungene ngemvume.",
+    "mobile_device_expired": "Le khodi yedivayisi ayisasebenzi. Qala kabusha inqubo yokungena ngemvume.",
+    "mobile_device_pending": "Kulindwe imvume esipheqululini.",
+    "mobile_account_security": "Ukuvikeleka kwe-akhawunti",
+    "mobile_sign_in": "Ngena ngemvume",
+    "mobile_save_history": "Londoloza izingxoxo ku-akhawunti yami (kuyadingeka)",
+    "mobile_otp": "Ikhodi ye-imeyili"
+  }
+}

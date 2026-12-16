@@ -8977,6 +8977,7 @@
   "personalInbox.blockedPeople": "Zablokowani ludzie",
   "personalInbox.cancelledInvite": "Zaproszenie cofnięte.",
   "personalInbox.checkMail": "Sprawdź najnowszy email wysłany do {email}, w tym folderze spam. Kody wygasną po 10 minutach. Możesz żądać do trzech kodów co 15 minut.",
+  "personalInbox.codeHelp": "Brak kodu? Sprawdź folder ze spamem. Po ponownej prośbie o kod użyj najnowszego.",
   "personalInbox.chooseRoom": "Wybierz konwersację",
   "personalInbox.closeRoom": "Zamknij konwersację",
   "personalInbox.code": "Kod weryfikacyjny",

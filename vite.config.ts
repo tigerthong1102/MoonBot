@@ -63,6 +63,7 @@ const lazySkillDocuments: Plugin = {
 };
 
 const include = [
+  "skills/catalog/dataviz/scripts/validate_palette.test.js",
   "evals/**/*.test.ts",
   "server/**/*.test.ts",
   "electron/**/*.test.mjs",
@@ -127,11 +128,7 @@ export default defineConfig(({ command, mode }) => ({
     maxWorkers: workers,
     // --shard splits the files by recorded CI seconds, not count
     sequence: { sequencer: DurationSequencer },
-    // In CI only (CI=true, as retriesInCi in scripts/testing/ci-retry-list.mjs
-    // reads it), a failed test runs once more, and the known flakes in
-    // scripts/testing/ci-retry-list.json twice more. A test that passed on a
-    // retry is reported as a warning in its job's summary.
-    retry: /^(1|true)$/i.test(process.env.CI ?? "") ? 1 : 0,
+    retry: 0,
     runner: "./scripts/testing/ci-retry-runner.ts",
     // Doubled on Windows, whose runners are about 1.45x slower.
     testTimeout: hostTimeout(20_000),

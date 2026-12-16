@@ -8289,6 +8289,7 @@
   "personalInbox.blockedPeople": "Personas bloqueadas",
   "personalInbox.cancelledInvite": "Retiro de invitación procesado.",
   "personalInbox.checkMail": "Revisa el último correo enviado a {email}, incluyendo tu carpeta de spam. Los códigos expiran en 10 minutos. Puedes solicitar hasta tres códigos cada 15 minutos.",
+  "personalInbox.codeHelp": "¿No ves el código? Revisa la carpeta de spam. Si pediste otro código, usa el más reciente.",
   "personalInbox.chooseRoom": "Seleccionar una conversación",
   "personalInbox.closeRoom": "Cerrar conversación",
   "personalInbox.code": "Código de verificación",

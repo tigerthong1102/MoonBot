@@ -15174,6 +15174,7 @@
   "personalInbox.blockedPeople": "Pessoas bloqueadas",
   "personalInbox.cancelledInvite": "Solicitação de retirada de convite processada.",
   "personalInbox.checkMail": "Verifique o último e-mail enviado para {email}, incluindo sua pasta de spam. Códigos expiram em 10 minutos. Você pode solicitar até três códigos a cada 15 minutos.",
+  "personalInbox.codeHelp": "O código não chegou? Verifique a pasta de spam. Se pediu outro código, use o mais recente.",
   "personalInbox.chooseRoom": "Escolher conversa",
   "personalInbox.closeRoom": "Fechar conversa",
   "personalInbox.code": "Código de verificação",

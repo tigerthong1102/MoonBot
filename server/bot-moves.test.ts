@@ -382,9 +382,10 @@ describe("a bot coming back from My Cloud to this computer, and going there agai
   // The invariant (bot-moves.ts, top): in any order of the steps a move runs, lapses, crashes and stopped tries, the bot is
   // never live in two places; it is live in none only while a move holds it (paused for the move, never between moves);
   // and a try after all of it ends with it live where it went. The move is played as slice B will run it, both ways.
-  it("the invariant: one live copy at every point of any sequence of steps, lapses, crashes and stopped tries, both ways", async () => {
-    const random = (seed: number) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t ^= t + Math.imul(t ^ (t >>> 7), 61 | t); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-    for (let seed = 1; seed <= 150; seed++) {
+  it.each(Array.from({ length: 150 }, (_, i) => i + 1))(
+    "one live copy through steps, lapses, crashes and stopped tries in both directions (seed %i)",
+    async (seed) => {
+      const random = (value: number) => () => { value = (value + 0x6d2b79f5) | 0; let t = Math.imul(value ^ (value >>> 15), 1 | value); t ^= t + Math.imul(t ^ (t >>> 7), 61 | t); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
       const next = random(seed);
       const cloud = place({ computer: false, scout: "live" }), laptop = place({ scout: "stub" });
       cloud.routines[0]!.enabled = true;
@@ -439,8 +440,8 @@ describe("a bot coming back from My Cloud to this computer, and going there agai
       for (let guard = 0; journal.trips === trips && guard < 12; guard++) { await step(); check("the last try"); }
       expect(journal.trips, `seed ${seed}`).toBe(trips + 1);
       expect([live(scoutOf(cloud.bots)), live(scoutOf(laptop.bots))], `seed ${seed}`).toEqual(goingToLaptop ? [false, true] : [true, false]);
-    }
-  });
+    },
+  );
 
   it("a computer team is a place of the person's own; a team's own id never is", () => {
     expect([personalTeam(MY_CLOUD_TEAM), personalTeam("computer-inst-1"), personalTeam("computer-"), personalTeam("0b6f8e52-9d6c-4f0e-8f43-2f0c3cf8c1d2")]).toEqual([true, true, false, false]);

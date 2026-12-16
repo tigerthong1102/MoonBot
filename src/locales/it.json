@@ -14422,6 +14422,7 @@
   "personalInbox.blockedPeople": "Persone bloccate",
   "personalInbox.cancelledInvite": "Richiesta di ritiro dell'invito elaborata.",
   "personalInbox.checkMail": "Controlla l'ultimo'email inviata a {email}, incluso il tuo cassetto spam. I codici scadono in 10 minuti. Puoi richiedere fino a tre codici ogni 15 minuti.",
+  "personalInbox.codeHelp": "Non hai ricevuto il codice? Controlla la cartella spam. Se hai richiesto un altro codice, usa il più recente.",
   "personalInbox.chooseRoom": "Scegli una conversazione",
   "personalInbox.closeRoom": "Chiudi conversazione",
   "personalInbox.code": "Codice di verifica",

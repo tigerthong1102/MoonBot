@@ -39,6 +39,7 @@ export function judgeRun(jobs) {
   const gate = jobs.find((job) => job.name === "CI");
   if (!gate) return "no gate job";
   if (gate.conclusion === "success") {
+    if (jobs.some(job => !["success", "skipped"].includes(job.conclusion ?? ""))) return "red";
     const vitest = jobs.filter(isVitestJob);
     if (vitest.length === 0 || !vitest.every((job) => job.conclusion === "success")) return "scoped";
     return FULL_MATRIX.every((name) => vitest.some((job) => job.name === name)) ? "green" : "partial";

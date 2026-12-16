@@ -5566,6 +5566,7 @@
   "personalInbox.blockedPeople": "ब्लॉक किए हुए लोग",
   "personalInbox.cancelledInvite": "आमंत्रण निरसन प्रक्रिया की गई है.",
   "personalInbox.checkMail": "कृपया {email} पर आखिरी ईमेल की जांच करें, शायद डॉपलर में भी. कोड 10 मिनट में समाप्त हो जाते हैं. आपको प्रत्येक 15 मिनट में तीन बार तक इसकी मांग करने की अनुमति है.",
+  "personalInbox.codeHelp": "कोड नहीं मिला? स्पैम फ़ोल्डर देखें। अगर आपने दूसरा कोड माँगा है, तो सबसे नया कोड इस्तेमाल करें।",
   "personalInbox.chooseRoom": "चुनें एक चर्चा",
   "personalInbox.closeRoom": "चर्चा बंद करें",
   "personalInbox.code": "परीक्षण योग्य कोड",

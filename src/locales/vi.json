@@ -15192,6 +15192,7 @@
   "personalInbox.blockedPeople": "Người đã chặn",
   "personalInbox.cancelledInvite": "Đã xử lý yêu cầu thu hồi lời mời.",
   "personalInbox.checkMail": "Kiểm tra thư mới nhất của {email}, kể cả Thư rác. Mã có hiệu lực 10 phút. Mỗi địa chỉ được yêu cầu tối đa 3 mã trong 15 phút.",
+  "personalInbox.codeHelp": "Chưa thấy mã? Kiểm tra mục Thư rác. Nếu đã yêu cầu gửi lại, hãy dùng mã mới nhất.",
   "personalInbox.chooseRoom": "Chọn cuộc trò chuyện",
   "personalInbox.closeRoom": "Đóng cuộc trò chuyện",
   "personalInbox.code": "Mã xác minh",

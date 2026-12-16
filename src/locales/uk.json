@@ -5980,6 +5980,7 @@
   "personalInbox.blockedPeople": "Заблоковані люди",
   "personalInbox.cancelledInvite": "Запрошення скасовано.",
   "personalInbox.checkMail": "Перевірте останнє поштове повідомлення, відправлене на {email}, включаючи ваші спам-папки. Коди відкідаються через 10 хвилин. Ви можете запитувати до трьох кодів кожні 15 хвилин.",
+  "personalInbox.codeHelp": "Код не надійшов? Перевірте папку «Спам». Якщо ви запитали код повторно, використайте останній.",
   "personalInbox.chooseRoom": "Оберіть переговори",
   "personalInbox.closeRoom": "Закрити переговори",
   "personalInbox.code": "Код перевірки",

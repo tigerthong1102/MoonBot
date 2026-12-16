@@ -7,7 +7,7 @@ import { SELECTABLE_JOBS, vitestMatrix } from "./ci-scope.mjs";
 import { interpolate } from "./testing/github-expression.ts";
 
 const workflow = parse(readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8"));
-const requiredRuntimeJobs = ["build", "vitest", "behavior-evals", "packaged-server", "windows-cua", "electron-smokes"];
+const requiredRuntimeJobs = SELECTABLE_JOBS;
 
 function runGate(needs: Record<string, unknown>) {
   // Execute the actual gate, not a duplicate of its success/failure logic.
@@ -32,16 +32,35 @@ function gateNeeds(selected: string[]) {
 }
 
 describe("CI concurrency", () => {
-  it("supersedes PR and main checks while isolating merge queues and other events", () => {
+  it.each([2, 5, 20])("holds one active main run through %i arrivals including runner waits", (count) => {
     expect(workflow.on.push.branches).toEqual(["main"]);
     expect(workflow.on).toHaveProperty("merge_group");
-    expect(workflow.concurrency["cancel-in-progress"]).toBe("${{ github.event_name == 'pull_request' || github.event_name == 'push' }}");
+    expect(workflow.concurrency.queue ?? "single").toBe("single");
+    const slots = new Map<string, number[]>();
+    function enqueue(id: number, event: string, attempt = "1") {
+      const context = { github: { event_name: event, run_attempt: attempt, run_id: id, ref: "refs/heads/main",
+        event: { pull_request: { number: 7 }, merge_group: { head_ref: "queue" } } } };
+      const group = String(interpolate(workflow.concurrency.group, context));
+      const cancel = interpolate(workflow.concurrency["cancel-in-progress"], context);
+      const active = slots.get(group)?.[0];
+      slots.set(group, active && cancel === false ? [active, id] : [id]);
+      return group;
+    }
+    const main = enqueue(1, "push");
+    for (let id = 2; id <= count; id++) enqueue(id, "push");
+    enqueue(21, "pull_request");
+    expect(slots.get(enqueue(22, "pull_request"))).toEqual([22]);
+    enqueue(23, "push", "2");
+    enqueue(24, "schedule");
+    enqueue(25, "workflow_dispatch");
+    enqueue(26, "merge_group");
+    expect(slots.size).toBe(6);
+    expect(slots.get(main)).toEqual([1, count]);
   });
 
-  it("groups initial main pushes together and isolates manual reruns by run ID", () => {
-    expect(workflow.concurrency.group).toBe(
-      "ci-${{ github.event_name == 'merge_group' && github.event.merge_group.head_ref || github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.event_name == 'push' && github.run_attempt != '1' && format('rerun-{0}', github.run_id) || format('{0}-{1}', github.event_name, github.ref) }}",
-    );
+  it("rejects unknown or absent dependencies", () => {
+    expect(runGate(gateNeeds(["unknown"])).status).toBe(1);
+    expect(runGate({ static: gateNeeds([]).static }).status).toBe(1);
   });
 
   it("validates the model manifest before anything lands on main", () => {
@@ -71,9 +90,18 @@ describe("CI concurrency", () => {
     expect(stop.permissions).toEqual({});
   });
 
-  it("allows cancelled summary jobs to stop without skipping failure reporting", () => {
+  it("releases cancelled workflows without waiting for a summary runner", () => {
     expect(workflow.jobs.gate.if).toBe("${{ !cancelled() }}");
     expect(workflow.jobs.gate.needs).toEqual(["static", ...requiredRuntimeJobs]);
+  });
+
+  it("checks the private Windows install with the native shell before running tests", () => {
+    const steps = workflow.jobs.vitest.steps as { run?: string; shell?: string; if?: string }[];
+    const install = steps.findIndex(step => step.run?.includes("--virtual-store-dir"));
+    expect(install).toBeGreaterThanOrEqual(0);
+    expect(steps[install]).toMatchObject({ shell: "powershell", if: "runner.os == 'Windows'" });
+    expect(steps[install].run).toMatch(/--virtual-store-dir \$store\s+if .*exit \$LASTEXITCODE.*\s+node scripts\/testing\/check-source-claude-sdk\.mjs \$store/);
+    expect(install).toBeLessThan(steps.findIndex(step => step.run === "node scripts/ci-electron.cjs"));
   });
 
   it("schedules one read-only final gate over the selected platform matrix", () => {
@@ -159,7 +187,8 @@ describe("CI concurrency", () => {
     expect(release.jobs.ci.needs).toBe("prepare");
     expect(release.jobs.ci.permissions).toEqual({ actions: "write", contents: "write" });
     const wait = release.jobs.ci.steps.find((step: { run?: string }) => step.run === "node scripts/release-ci.mjs");
-    expect(wait.if).toBe("${{ !inputs.ship_without_ci }}");
+    expect(wait.if).toBeUndefined();
+    expect(release.on.workflow_dispatch.inputs).not.toHaveProperty("ship_without_ci");
     expect(wait.env).toMatchObject({ SHA: "${{ needs.prepare.outputs.sha }}", VERSION: "${{ needs.prepare.outputs.version }}" });
     // The script reads ci.yml's gate by its job name.
     expect(readFileSync(new URL("./release-ci.mjs", import.meta.url), "utf8")).toContain(`job.name === "${workflow.jobs.gate.name}"`);
@@ -300,7 +329,7 @@ describe("CI concurrency", () => {
     }
     expect((workflow.jobs.static.steps as { if?: string }[]).some((step) => step.if?.includes("outputs.build"))).toBe(false);
     expect(workflow.jobs.static.steps.some((step: { run?: string }) =>
-      step.run === "pnpm exec vitest run scripts/ci-scope.test.ts scripts/ci-linux-lanes.test.ts scripts/ci-workflow.test.ts scripts/testing/verification-docs.test.ts",
+      step.run === "pnpm exec vitest run scripts/ci-assurance.test.mjs scripts/ci-scope.test.ts scripts/ci-linux-lanes.test.ts scripts/ci-workflow.test.ts scripts/testing/verification-docs.test.ts",
     )).toBe(true);
     for (const [name, job] of Object.entries(workflow.jobs) as [string, { needs?: string | string[]; if?: string }][]) {
       if (["static", "gate"].includes(name)) continue;
@@ -422,6 +451,7 @@ describe("CI on Boat", () => {
     const boatOnly = steps.slice(steps.findIndex((step) => step.name === "Remove what Boat installs and GitHub's runners lack"));
     expect(boatOnly.map((step) => step.if)).toEqual([
       "steps.scope.outputs.linux_lanes", "steps.scope.outputs.linux_lanes", "steps.scope.outputs.linux_lanes",
+      `steps.scope.outputs.linux_lanes && github.event_name != 'pull_request' && contains(steps.scope.outputs.jobs, '"vitest"')`,
       "${{ !cancelled() && steps.scope.outputs.linux_lanes }}", "failure() && steps.scope.outputs.linux_lanes",
     ]);
     const lanes = boatOnly.find((step) => step.run === "node scripts/ci-linux-lanes.mjs")!;

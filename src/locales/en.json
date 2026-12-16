@@ -15192,6 +15192,7 @@
   "personalInbox.blockedPeople": "Blocked people",
   "personalInbox.cancelledInvite": "Invitation withdrawal processed.",
   "personalInbox.checkMail": "Check the latest email sent to {email}, including your spam folder. Codes expire in 10 minutes. You can request up to three codes every 15 minutes.",
+  "personalInbox.codeHelp": "No code yet? Check your spam folder. If you requested another code, use the latest one.",
   "personalInbox.chooseRoom": "Choose a conversation",
   "personalInbox.closeRoom": "Close conversation",
   "personalInbox.code": "Verification code",

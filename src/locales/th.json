@@ -13620,6 +13620,7 @@
   "personalInbox.blockedPeople": "ผู้ที่ถูกบล็อก",
   "personalInbox.cancelledInvite": "ดำเนินการถอนคำเชิญแล้ว",
   "personalInbox.checkMail": "ตรวจอีเมลฉบับล่าสุดที่ส่งถึง {email} รวมทั้งโฟลเดอร์สแปม รหัสหมดอายุใน 10 นาที ขอได้ไม่เกินสามรหัสทุก 15 นาที",
+  "personalInbox.codeHelp": "ยังไม่ได้รหัสใช่ไหม ตรวจสอบโฟลเดอร์สแปม หากขอรหัสอีกครั้ง ให้ใช้รหัสล่าสุด",
   "personalInbox.chooseRoom": "เลือกการสนทนา",
   "personalInbox.closeRoom": "ปิดการสนทนา",
   "personalInbox.code": "รหัสยืนยัน",

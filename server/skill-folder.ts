@@ -132,17 +132,15 @@ export function addSkillFileDigest(hash: ReturnType<typeof createHash>, path: st
   hash.update(`${path}\0${executable ? "x" : "-"}\0${createHash("sha256").update(bytes).digest("hex")}\n`);
 }
 
-const digests = new Map<string, { key: string; sha256: string }>();
-
 /** One hash over `paths` (the files beside SKILL.md that came in), each with its path, executable bit and bytes; null
  * when one is missing, is not a plain file, or is reached through a link at any level. SKILL.md keeps a hash of its own.
  * Security: only the files that came in are checked, so what a run adds beside them (a cache, a lockfile) leaves the
  * skill usable; a bot can add a file there, which a script may then load, but cannot change one that came in. */
-export function skillFolderDigest(dir: string, paths: readonly string[], options: { remember?: boolean } = {}): string | null {
+export function skillFolderDigest(dir: string, paths: readonly string[]): string | null {
   if (directoryEntryState(dir) !== "directory") return null;
   const folders = new Set<string>();
-  const files: Array<{ path: string; full: string; executable: boolean }> = [];
-  const stats: string[] = [];
+  // Same-size edits can preserve all reported timestamps. Approval requires the actual bytes.
+  const hash = createHash("sha256");
   for (const path of [...paths].sort()) {
     if (skillFilePathProblem(path)) return null;
     const parts = path.split("/");
@@ -160,21 +158,11 @@ export function skillFolderDigest(dir: string, paths: readonly string[], options
       return null;
     }
     if (!info.isFile()) return null;
-    stats.push(`${path}\0${info.ino}\0${info.size}\0${info.mtimeMs}\0${info.ctimeMs}\0${info.mode}`);
-    files.push({ path, full, executable: (info.mode & 0o100) !== 0 });
-  }
-  const key = createHash("sha256").update(stats.join("\n")).digest("hex");
-  const known = digests.get(dir);
-  if (known?.key === key) return known.sha256;
-  const hash = createHash("sha256");
-  for (const file of files) {
-    const bytes = readNoFollow(file.full);
+    const bytes = readNoFollow(full);
     if (bytes === null) return null;
-    addSkillFileDigest(hash, file.path, file.executable, bytes);
+    addSkillFileDigest(hash, path, (info.mode & 0o100) !== 0, bytes);
   }
-  const sha256 = hash.digest("hex");
-  if (options.remember !== false) digests.set(dir, { key, sha256 });
-  return sha256;
+  return hash.digest("hex");
 }
 
 export const githubSkillOriginSchema = z.object({

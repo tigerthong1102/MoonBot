@@ -6,7 +6,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, w
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { writeFileAtomic } from "./atomic.ts";
 import { HOST_WHILE_UPDATING, LOCAL_VM_UPDATING, LOCAL_VM_UPDATING_PROBLEM, VPS_OUTDATED_HINT } from "./desktop-updates.ts";
@@ -138,7 +138,7 @@ describe.skipIf(process.platform === "win32")("a bot's old desktop after an app 
     rmSync(finishFile, { force: true });
   }
 
-  beforeAll(() => {
+  beforeEach(() => {
     home = mkdtempSync(join(tmpdir(), "omb-desktop-updates-"));
     data = join(home, "data");
     stateFile = join(home, "vm.json");
@@ -166,12 +166,9 @@ describe.skipIf(process.platform === "win32")("a bot's old desktop after an app 
       environment: { ANTHROPIC_API_KEY: "sk-ant-fixture-turn", FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_DUMP_HISTORY_DIR: dumpDir, FAKE_CLAUDE_SLOW_FINISH_GATE: finishFile },
     } } }));
   });
-  afterAll(async () => {
-    await stop();
-    if (home) await removeTempDir(home);
-  });
   afterEach(async () => {
     await stop();
+    if (home) await removeTempDir(home);
   });
 
   it("gives an Auto chat no computer and a plain note, updates the desktop by itself keeping sign-ins, then uses it", async () => {
@@ -281,9 +278,10 @@ describe.skipIf(process.platform === "win32")("a bot's old desktop after an app 
   ])("never lands an Auto chat on this computer while its desktop on $server runs an older version", async ({ name, defaultAlias, botAlias }) => {
     // No Local VM can be made either, so without the rule the turn would fall through to this computer.
     vm({ noContainers: true });
-    rmSync(join(fakeBin, "docker.log"), { force: true });
     await start();
-    expect((await api("PUT", "/api/config", { vps: { sshAlias: defaultAlias } })).status).toBe(200);
+    expect(JSON.parse(readFileSync(join(data, "config.json"), "utf8")).vps?.sshAlias).toBeUndefined();
+    const saved = await api("PUT", "/api/config", { vps: { sshAlias: defaultAlias } });
+    expect(saved.status, saved.body?.error).toBe(200);
     const { bot } = await apiOk("POST", "/api/bots", { name, browser: false });
     await apiOk("PATCH", `/api/bots/${bot.id}`, { cloudBackend: "vps", computer: null, ...(botAlias ? { vpsAlias: botAlias } : {}) });
     const threadId = await send(bot.id, "Check the VPS desktop.");

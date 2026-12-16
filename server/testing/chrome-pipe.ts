@@ -28,7 +28,7 @@ export interface ChromePage {
 }
 
 export interface PipeChrome {
-  page(): Promise<ChromePage>;
+  page(onNetworkError?: (error: string) => void): Promise<ChromePage>;
   close(): Promise<void>;
 }
 
@@ -90,10 +90,19 @@ export async function launchPipeChrome(binary: string, args: string[]): Promise<
   });
   await send("Browser.getVersion");
   return {
-    async page() {
+    async page(onNetworkError) {
       const { targetId } = await send("Target.createTarget", { url: "about:blank" });
       const { sessionId } = await send("Target.attachToTarget", { targetId, flatten: true });
       await send("Page.enable", {}, sessionId);
+      if (onNetworkError) {
+        events.push(message => {
+          if (message.sessionId === sessionId && message.method === "Network.loadingFailed") {
+            // Record the Chromium error code only, never request URLs or headers.
+            onNetworkError(String(message.params?.errorText).match(/^net::ERR_[A-Z0-9_]+/)?.[0] ?? "unknown");
+          }
+        });
+        await send("Network.enable", {}, sessionId);
+      }
       const evaluate = async <T>(expression: string, timeoutMs = 20_000): Promise<T> => {
         const answer = await Promise.race([
           send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true }, sessionId),

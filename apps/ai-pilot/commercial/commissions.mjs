@@ -1,6 +1,6 @@
 import { Fault } from "../ledger.mjs";
 import { opcReferrals } from "../opc-commercial.mjs";
-import { plans } from "./catalog.mjs";
+import { commercialPlans, plans } from "./catalog.mjs";
 
 const initial = {
   periods: 1,
@@ -34,7 +34,7 @@ function validate(input) {
       allowed(methods, ["bank_transfer", "paypal"]) &&
       allowed(
         eligiblePlans,
-        plans.map((p) => p.id),
+        commercialPlans.map((p) => p.id),
       ),
     "invalid_referral_policy",
   );

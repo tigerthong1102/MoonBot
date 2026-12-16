@@ -68,7 +68,7 @@ export async function companionServer(settings, commercial, http = fetch) {
       if (!(req.method === "GET" && read.has(path)) && !(req.method === "POST" && write.has(path)))
         return json(404, { error: "not_found" });
       try {
-        await mobile(req, res, path, json);
+        await mobile(req, res, path, json, () => server.listening);
       } catch (error) {
         if (res.headersSent) return res.destroy();
         if (error instanceof Fault) return json(error.status, { error: error.message });

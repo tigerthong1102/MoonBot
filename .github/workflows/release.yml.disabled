@@ -34,11 +34,6 @@ on:
         required: false
         type: boolean
         default: false
-      ship_without_ci:
-        description: "Emergency only: skip waiting for the commit's passing CI check"
-        required: false
-        type: boolean
-        default: false
   push:
     branches:
       - main
@@ -139,7 +134,6 @@ jobs:
         with:
           node-version: 24
       - name: Wait for the CI check on the pinned commit
-        if: ${{ !inputs.ship_without_ci }}
         env:
           GH_TOKEN: ${{ github.token }}
           SHA: ${{ needs.prepare.outputs.sha }}

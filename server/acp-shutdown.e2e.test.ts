@@ -16,12 +16,26 @@ it("keeps an ACP partial reply in the transcript across graceful shutdown and re
   const port = Number(new URL(url).port);
   let server = fixture.child;
   let stopReceived = false;
+  const shutdownTrace = () => readFileSync(logPath, "utf8").split(/\r?\n/).filter(line => line.startsWith("[acp-stop]")).slice(-5).join(", ");
   const start = async () => {
     stopReceived = false;
     const env = verificationServerEnvironment({}, dataDir, port);
     const log = openSync(logPath, "a", 0o600);
     // Windows child.kill("SIGTERM") terminates immediately without running Node's signal handlers.
-    const bootstrap = `process.on('message', message => { if (message === 'stop') { process.send('stopping'); process.emit('SIGTERM'); } });
+    const bootstrap = `
+      import { writeSync } from "node:fs";
+      const trace = phase => writeSync(2, "[acp-stop] " + process.pid + " " + phase + "\\n");
+      process.once("message", message => {
+        if (message !== "stop") return;
+        trace("requested");
+        process.once("exit", code => trace("exit " + code));
+        process.once("disconnect", () => trace("disconnected"));
+        process.send("stopping", () => { if (process.connected) process.disconnect(); });
+        if (!process.emit("SIGTERM")) throw new Error("Missing SIGTERM handler");
+        trace("dispatched");
+        setTimeout(() => trace("deadline elapsed"), 9000).unref();
+      });
+      process.channel?.unref();
       await import(${JSON.stringify(new URL("./index.ts", import.meta.url).href)});`;
     server = spawn(process.execPath, [...verificationServerArgs(env).slice(0, -1), "--input-type=module", "-e", bootstrap], {
       cwd: fileURLToPath(new URL("..", import.meta.url)), env, stdio: ["ignore", log, log, "ipc"],
@@ -65,7 +79,7 @@ it("keeps an ACP partial reply in the transcript across graceful shutdown and re
     }, { timeout: 15_000 }).toBe(true);
 
     await stop();
-    expect(server.exitCode, `shutdown acknowledged=${stopReceived}, signal=${server.signalCode}, killed=${server.killed}`).toBe(0);
+    expect(server.exitCode, `shutdown acknowledged=${stopReceived}, signal=${server.signalCode}, killed=${server.killed}, ${shutdownTrace()}`).toBe(0);
     expect(stopReceived).toBe(true);
     const db = new DatabaseSync(join(dataDir, "messages.db"), { readOnly: true });
     try {

@@ -56,7 +56,7 @@ test("concurrent new checkouts share funding, pending re-entry is idempotent and
   await s.funding.refresh();
   await assert.rejects(checkout(), /funding_unknown/);
   await b.reconcile(payment.id);
-  assert.equal(s.active("buyer").credits, 10000000);
+  assert.equal(s.active("buyer").credits, 15000000);
   const after = exposure(s, "admin").sandbox;
   assert.equal(after.pending, 0);
   assert.equal(after.committed, 200000);

@@ -36,7 +36,7 @@ test("a restarted service can receive a late first payment and renewal after rot
     billing_period: { starts_at: at(1), ends_at: at(2) } });
   await service.reconcile(t.id);
   await service.reconcile(t.id);
-  assert.equal(s.active("buyer").credits, 10000000);
+  assert.equal(s.active("buyer").credits, 15000000);
   assert.equal(s.active("buyer").revision, 1);
   assert.equal(s.get("SELECT count(*) n FROM grants").n, 2);
   assert.equal(s.catalog.read().plans[0].allowance, replacement.allowance);
@@ -79,7 +79,7 @@ test("a webhook-only upgrade retains legacy USD bindings before the next launch"
   const api = async (path) => path.startsWith("/transactions/") ? t : sub;
   const upgraded = billing(s, config, api);
   await upgraded.reconcile(t.id);
-  assert.equal(s.active("buyer").credits, 10000000);
+  assert.equal(s.active("buyer").credits, 15000000);
   assert.throws(() => billing(s, latest, api), /paddle_mapping/);
   assert.equal(s.get("SELECT count(*) n FROM ai_paddle_base").n, 3);
 });

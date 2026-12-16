@@ -580,7 +580,7 @@ function storeLibraryFolder(
   try {
     mkdirSync(join(root, "skills"), { recursive: true, mode: 0o700 });
     writeSkillFolder(staged, skillMd, files);
-    const filesSha256 = skillFolderDigest(staged, files.map((file) => file.path), { remember: false });
+    const filesSha256 = skillFolderDigest(staged, files.map((file) => file.path));
     if (!filesSha256) throw new Error("the stored skill folder could not be read back");
     if (entryExistsWithoutFollowing(directory)) moveToUnreferencedArchive(root, directory, name);
     renameSync(staged, directory);

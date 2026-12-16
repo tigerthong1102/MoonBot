@@ -112,5 +112,5 @@ export function liveFunding(s, api, management, workspace, policy) {
     if (shortfall && (action === "checkout" || action === "upgrade"))
       throw new Fault(409, "renewal_shortfall");
   }
-  return { refresh, snapshot, requireCoverage };
+  return { refresh, snapshot, requireCoverage, pending: () => running };
 }

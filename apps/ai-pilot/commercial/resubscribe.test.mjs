@@ -42,7 +42,7 @@ test("only after confirmed end, new checkout binds a distinct subscription, old 
   await b.reconcile(t.id);
   const current = s.active("buyer");
   assert.notEqual(current.orderId, old.orderId);
-  assert.equal(current.credits, 10000000);
+  assert.equal(current.credits, 15000000);
   assert.equal(s.get("SELECT count(*) n FROM ai_commissions").n, 1);
   Object.assign(t, original);
   sub.id = original.subscription_id;

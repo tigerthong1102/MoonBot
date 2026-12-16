@@ -38,12 +38,13 @@ function age(path: string, days: number): void {
 /** Bytes of the files under `path`, each hard link once. */
 function bytesUnder(path: string, seen = new Set<string>()): number {
   let stats;
-  try { stats = lstatSync(path); } catch { return 0; }
+  try { stats = lstatSync(path, { bigint: true }); } catch { return 0; }
   if (stats.isDirectory()) return readdirSync(path).reduce((sum, name) => sum + bytesUnder(join(path, name), seen), 0);
+  if (stats.nlink === 1n) return Number(stats.size);
   const key = `${stats.dev}:${stats.ino}`;
   if (seen.has(key)) return 0;
   seen.add(key);
-  return stats.size;
+  return Number(stats.size);
 }
 
 type Task = { threadId: string; updatedAt?: number; cwd?: string };
@@ -167,6 +168,26 @@ describe("idle reclaim policy", () => {
     expect(readdirSync(join(f.dataDir, ".removing"))).toEqual([]);
     expect(describeIdleReclaim(report)).toMatch(/shed 1 install folder\(s\) from 1/);
     expect(idleReclaimSummary(f.dataDir).totals.folders).toBe(1);
+  });
+
+  it.each(["unavailable", "unchanged"])("preserves the next install when free space is %s after draining", async (reading) => {
+    const f = fixture();
+    const older = f.npmProject(f.folder("older"), 400);
+    const old = f.npmProject(f.folder("old"), 400);
+    age(f.dataDir, 30);
+    f.fill(0.71, 3 * 1024 * KB);
+    const before = await f.deps.volume!(f.dataDir);
+    const report = await reclaimIdle({
+      ...f.deps,
+      volume: async () => existsSync(older) || reading === "unchanged" ? before : null,
+    });
+    expect(existsSync(older)).toBe(false);
+    expect(existsSync(old)).toBe(true);
+    expect(report.conversations.shed).toBe(1);
+    expect(report.reachedTarget).toBe(false);
+    expect(report.bytes).toBe(0);
+    expect((await reclaimIdle(f.deps)).skipped).toMatch(/^below its budget/);
+    expect(existsSync(old)).toBe(true);
   });
 
   it("never touches a conversation idle for less than three days, nor the bot's own folder", async () => {

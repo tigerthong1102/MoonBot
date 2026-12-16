@@ -2,18 +2,10 @@ package com.openmausbot.companion.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialogDefaults
-import androidx.compose.material3.BasicAlertDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -36,7 +28,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
@@ -140,7 +131,7 @@ internal fun MobileChatEntry(
     requestCode: suspend (String) -> Boolean = { CompanionClient(connection, null).requestMobileCode(it).desktopHandoff },
     requestDevice: suspend (String) -> CompanionClient.MobileDevice = { CompanionClient(connection, null).startMobileDevice(it) },
     dialog: LoginDialogHost = { close, body, confirm, dismiss ->
-        MobileLoginDialog(close, body, confirm, dismiss)
+        MobileFormDialog(stringResource(R.string.mobile_standalone_chat), close, body, confirm, dismiss)
     },
 ) {
     var showing by rememberSaveable { mutableStateOf(false) }
@@ -162,35 +153,6 @@ internal typealias LoginDialogHost = @Composable (
     confirm: @Composable () -> Unit,
     dismiss: @Composable () -> Unit,
 ) -> Unit
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun MobileLoginDialog(
-    close: () -> Unit,
-    body: @Composable () -> Unit,
-    confirm: @Composable () -> Unit,
-    dismiss: @Composable () -> Unit,
-) {
-    BasicAlertDialog(onDismissRequest = close) {
-        Surface(shape = AlertDialogDefaults.shape, color = AlertDialogDefaults.containerColor) {
-            Column(
-                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                Text(
-                    stringResource(R.string.mobile_standalone_chat),
-                    modifier = Modifier.semantics { heading() },
-                    style = MaterialTheme.typography.headlineSmall,
-                )
-                body()
-                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    dismiss()
-                    confirm()
-                }
-            }
-        }
-    }
-}
 
 @Composable
 private fun LoginConsent(checked: Boolean, label: String, change: (Boolean) -> Unit) {

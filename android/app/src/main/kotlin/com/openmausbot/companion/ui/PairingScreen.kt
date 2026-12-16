@@ -1,6 +1,9 @@
 // Modified for StartupBot; original copyright and license retained.
 package com.openmausbot.companion.ui
 
+import android.content.Context
+import android.content.pm.PackageManager
+import android.icu.text.ListFormatter
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -283,7 +286,7 @@ fun PairingScreen(onCancel: () -> Unit) {
                 )
                 if (permissionSnapshot.discoveryNeedsRequest) {
                     Text(
-                        text = stringResource(R.string.pairing_discovery_permission, permissionSnapshot.missingDiscovery.joinToString()),
+                        text = discoveryPermissionHint(context, permissionSnapshot.missingDiscovery),
                         fontSize = 13.sp,
                         color = secondaryTint,
                     )
@@ -548,4 +551,21 @@ private fun SectionCard(title: String, content: @Composable () -> Unit) {
         Spacer(Modifier.height(2.dp))
         content()
     }
+}
+
+internal fun discoveryPermissionHint(context: Context, missing: List<String>): String {
+    val manager = context.packageManager
+    val labels = missing.map { permission ->
+        val label = try {
+            manager.getPermissionInfo(permission, 0).loadLabel(manager).toString()
+        } catch (_: PackageManager.NameNotFoundException) {
+            null
+        }
+        if (label.isNullOrBlank() || label.startsWith("android.permission.")) {
+            return context.getString(R.string.pairing_discovery_off)
+        }
+        label
+    }.distinct()
+    val list = ListFormatter.getInstance(context.resources.configuration.locales[0]).format(labels)
+    return context.getString(R.string.pairing_discovery_permission, list)
 }

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -39,7 +40,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -245,17 +245,13 @@ private fun OnboardingLayout(
     content: @Composable () -> Unit,
 ) {
     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        val scrollPage = maxHeight < 480.dp || LocalDensity.current.fontScale >= 1.3f
-        val pageScroll = rememberScrollState()
-        val bodyScroll = rememberScrollState()
-        Column(
-            Modifier.widthIn(max = 560.dp).fillMaxSize()
-                .then(if (scrollPage) Modifier.verticalScroll(pageScroll) else Modifier),
-        ) {
+        val actionsLimit = maxHeight * 0.55f
+        Column(Modifier.widthIn(max = 560.dp).fillMaxSize()) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .then(if (scrollPage) Modifier else Modifier.weight(1f).verticalScroll(bodyScroll))
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
                     .padding(horizontal = 24.dp, vertical = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -263,7 +259,11 @@ private fun OnboardingLayout(
                 content()
             }
             Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = actionsLimit)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 24.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 actions()

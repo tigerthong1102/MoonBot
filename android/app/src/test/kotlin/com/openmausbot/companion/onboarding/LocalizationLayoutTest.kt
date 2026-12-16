@@ -4,6 +4,8 @@ package com.openmausbot.companion.onboarding
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -19,7 +21,9 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.openmausbot.companion.R
 import com.openmausbot.companion.ui.LocalCompanion
+import com.openmausbot.companion.ui.MobileFormDialog
 import com.openmausbot.companion.ui.WelcomeScreen
+import com.openmausbot.companion.ui.discoveryPermissionHint
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
@@ -36,6 +40,47 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [34], qualifiers = "w320dp-h540dp")
 class LocalizationLayoutTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+
+    @Test @Config(qualifiers = "fa-w320dp-h540dp")
+    fun longConsentAndActionsScrollInRtl() {
+        val context = compose.activity
+        val consent = context.getString(R.string.ai_schedule_consent)
+        val approve = context.getString(R.string.ai_schedule_enable)
+        val cancel = context.getString(R.string.ui_cancel)
+        val amount = context.getString(R.string.ai_schedule_total, "USD 0.012345")
+        var approved = false
+        var dismissed = false
+        compose.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 1.5f)) {
+                MobileFormDialog(
+                    title = context.getString(R.string.ai_schedule_review),
+                    close = { dismissed = true },
+                    body = {
+                        Text(consent)
+                        Text("example ".repeat(250))
+                        Text(amount)
+                    },
+                    confirm = { TextButton({ approved = true }) { Text(approve) } },
+                    dismiss = { TextButton({ dismissed = true }) { Text(cancel) } },
+                )
+            }
+        }
+        for (copy in listOf(consent, amount, approve)) {
+            compose.onNodeWithText(copy).performScrollTo().assertIsDisplayed()
+        }
+        compose.onNodeWithText(cancel).performScrollTo().performClick()
+        assertTrue(dismissed)
+        assertFalse(approved)
+    }
+
+    @Test fun discoveryHintUsesReadablePermissionNames() {
+        val context = compose.activity
+        val unknown = discoveryPermissionHint(context, listOf("android.permission.MISSING_FOR_TEST"))
+        assertEquals(context.getString(R.string.pairing_discovery_off), unknown)
+        val known = discoveryPermissionHint(context, listOf(android.Manifest.permission.NEARBY_WIFI_DEVICES))
+        assertTrue(known.isNotBlank())
+        assertFalse(known.contains("android.permission."))
+    }
 
     private fun narrowScreen(tag: String) {
         val scene = OnboardingScene()

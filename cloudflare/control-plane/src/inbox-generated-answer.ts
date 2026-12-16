@@ -1,3 +1,4 @@
+import { contactTitle } from "./inbox-contact";
 import { twinHandleInput } from "./inbox-twin-username";
 import { groupMandate, historySnapshot, safeHistory, type GroupMandate } from "./inbox-group-mandate";
 import { delegated, invitedRef, seatHandle, twinAddress, twinMention } from "./inbox-group-twin";
@@ -173,8 +174,7 @@ export async function inboxGeneratedAnswer(
       .prepare(
         `SELECT r.id,r.kind,CASE WHEN r.kind='direct' THEN (SELECT peer.person FROM inbox_members peer WHERE peer.room=r.id AND peer.person!=m.person AND peer.state='active' LIMIT 1) END AS recipient,r.id||'.'||seat.stamp AS ref,
       ${invitedRef("r.id","m.person")} AS delegatedRef, ${seatHandle("r.id", "m.person")} AS handle,
-      CASE WHEN r.kind='direct' THEN (SELECT u.email FROM inbox_members peer JOIN "user" u ON u.id=peer.person
-      WHERE peer.room=r.id AND peer.person!=m.person AND peer.state='active' LIMIT 1) ELSE r.title END AS title
+      CASE WHEN r.kind='direct' THEN (${contactTitle}) ELSE r.title END AS title
       ${scope} WHERE m.person=? AND ${manages} ORDER BY r.created,r.id`,
       )
       .bind(owner)

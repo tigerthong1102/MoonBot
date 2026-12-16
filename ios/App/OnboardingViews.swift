@@ -26,6 +26,7 @@ private struct OnboardingActions<Content: View>: View {
 }
 
 private struct PhoneStartActions: View {
+    @State private var showingInbox = false
     let computerTitle: LocalizedStringKey
     let onConnect: () -> Void
 
@@ -41,13 +42,35 @@ private struct PhoneStartActions: View {
         } else {
             connect.buttonStyle(.borderedProminent)
         }
+        if let origin = PersonalInboxView.origin {
+            Button { showingInbox = true } label: {
+                Label("Messages", systemImage: "bubble.left.and.bubble.right")
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity)
+            }
+            .controlSize(.large)
+            .buttonStyle(.bordered)
+            .accessibilityIdentifier("open-personal-inbox")
+            .sheet(isPresented: $showingInbox) {
+                NavigationStack {
+                    PersonalInboxView(origin: origin)
+                        .navigationTitle("Messages")
+                        .navigationBarTitleDisplayMode(.inline)
+                        .toolbar {
+                            ToolbarItem(placement: .confirmationAction) {
+                                Button("Done") { showingInbox = false }
+                            }
+                        }
+                }
+            }
+        }
     }
 }
 
 private struct AccountChatIntro: View {
     var body: some View {
         Text("Sign in with your email to chat here. You can connect a computer later.", tableName: "StartupBotMobile")
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Color.primary.opacity(0.78))
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
     }
@@ -111,12 +134,12 @@ struct CompanionWelcomeView: View {
                         .multilineTextAlignment(.center)
                     if MobileChatButton.connection != nil {
                         AccountChatIntro()
-                            .font(.title3)
+                            .font(compactHeader && PersonalInboxView.origin != nil ? .body : .title3)
                             .accessibilityIdentifier("welcome-account-intro")
                     } else {
                         Text("Open chats, approve actions, and send new work from this device.")
                             .font(.title3)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.primary.opacity(0.78))
                             .multilineTextAlignment(.center)
                     }
                 }
@@ -159,10 +182,14 @@ struct CompanionWelcomeView: View {
         .safeAreaInset(edge: .bottom) {
             OnboardingActions {
                 PhoneStartActions(computerTitle: "Connect my computer", onConnect: onConnect)
-                Button("Not now", action: onSkip)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, minHeight: 44)
+                Button(action: onSkip) {
+                    Text("Not now")
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .foregroundStyle(Color.primary.opacity(0.78))
+                .accessibilityIdentifier("welcome-skip")
             }
             .accessibilityIdentifier("welcome-actions")
         }
@@ -186,7 +213,7 @@ private struct WelcomeBenefit: View {
                     .font(.headline)
                 Text(detail)
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.primary.opacity(0.78))
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
@@ -221,14 +248,14 @@ struct UnpairedHomeView: View {
                                 .font(.title2.bold())
                                 .multilineTextAlignment(.center)
                             Text("Pair this device with StartupBot to see your chats and respond to your bots.")
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Color.primary.opacity(0.78))
                                 .multilineTextAlignment(.center)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
 
                         Text("On your computer, open StartupBot → Settings → Phone.")
                             .font(.footnote)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.primary.opacity(0.78))
                             .multilineTextAlignment(.center)
                     }
 
@@ -285,7 +312,7 @@ struct NotificationOnboardingView: View {
                         .multilineTextAlignment(.center)
                     Text("Get alerts while StartupBot is open or was recently in the background. Alerts stop after iOS fully suspends or closes the app.")
                         .font(.title3)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.primary.opacity(0.78))
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -325,11 +352,14 @@ struct NotificationOnboardingView: View {
                 .controlSize(.large)
                 .disabled(enabling)
 
-                Button("Not now", action: onContinue)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, minHeight: 44)
-                    .disabled(enabling)
+                Button(action: onContinue) {
+                    Text("Not now")
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .foregroundStyle(Color.primary.opacity(0.78))
+                .disabled(enabling)
             }
         }
     }

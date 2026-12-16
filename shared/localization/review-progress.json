@@ -9,7 +9,7 @@
   "mobile": {
     "en": {"result": "ec0b08f0c887f716f69147d7b5ceac3f62670328fd8cdea622224a5a9e5db824", "profile": "d034b9e200036a86d871cddec355dec6c31e75de5c101e16c6e81d6ed6843ddf", "changes": 1, "followUp": 28},
     "de": {"result": "d22f2a6a47aaac005bae6b0436bd65a3f09b0f091acebba256463a36995f8e1e", "profile": "d0286b5fc8d0be4771d75c1f83789af2ad5ae64b3eff23cd4c82d87dea7be226", "changes": 710, "followUp": 28},
-    "es": {"result": "ac2135a8385844fcdffe7a485543785d5109aa23107ea0c404867f035456619b", "profile": "42fb60d41ac4f60d99621975f381f4507987f692b304c9700cf9d1b76503b1c5", "changes": 718, "followUp": 29},
+    "es": {"result": "07530db4bfc6d1fa01647d8d41e22d17a953d235605fcaade7dbae1506f8f73f", "profile": "42fb60d41ac4f60d99621975f381f4507987f692b304c9700cf9d1b76503b1c5", "changes": 718, "followUp": 29},
     "fr": {"result": "81459938b07cee709b62412c8ea53fa34ad0857edb585a4d4ee4fbdda014687c", "profile": "55359d929f6d1b81e6c1dd043ea550c8bddd7d4605900c1cb2fea0b8ed65f1ba", "changes": 730, "followUp": 27},
     "hi": {"result": "2efc22b10705e30bf5bb3b55066bbf2aee5b872d107718b2bae36a7898afbb64", "profile": "f4ef29ac0f72e37fd9d22b4109a8f2987c259433dfc16fc882022e9f5995ab62", "changes": 738, "followUp": 29},
     "ja": {"result": "fb51e94b83bb07fc409ae6276351e6c2ef93c4f730d9d259ab403d8dcdd76ef9", "profile": "4c22e9bc5f77b3533bb1e156e5b9da56e07904217c024658e7549d485571f6db", "changes": 675, "followUp": 26},
@@ -24,8 +24,8 @@
     "it": {"result": "470316e5030d612d95e805eb443bbd90ff6048dabd7658fef2eebf41e3013999", "profile": "1f7b50281bfa98ed3634ef7ae6592d28be45c38b75d01e0d3cad3f79e39e3678", "changes": 604, "followUp": 28},
     "ko": {"result": "6811d771a48e9dc1287df78dc0d46416efd3d11127e1ad9cd1aee0cf9cf484d0", "profile": "0df22bb93dfdb8f4694f18a7e2224f9c4291f923b8fe0f87dc24be6ff3853798", "changes": 608, "followUp": 27},
     "id": {"result": "4ce72f99c9437bd88cb4e1e23a6f3f771532ba07e6b2bfc47bc732714b873f50", "profile": "d2b3ef2aaad0d7bf48e16675057095ad9a67d4dbdca1a6e19a310f0d8cd62634", "changes": 610, "followUp": 28},
-    "th": {"result": "b5a6ff70c29d98945584b1f21ccc1e5ec7ba3db4d8d6d806e82be3f3abf9727c", "profile": "46e8b19704d4e86bb45e00406afc9ec3b157614fc10831a8961b4787c202f06e", "changes": 649, "followUp": 27},
-    "fa": {"result": "ad7fa94cb00a543b2b8697c335636f8cba6fa8f032eb4528ae67aca967659cd9", "profile": "8de3ae2d0383364cad36b1613f51d772ffd7f0a324fd3e0d5dcf2367c512fe87", "changes": 709, "followUp": 27}
+    "th": {"result": "b2e6d0e2203e42663b2dbae73c7c0fd982842704bc3f6093df66b1705d3b7276", "profile": "46e8b19704d4e86bb45e00406afc9ec3b157614fc10831a8961b4787c202f06e", "changes": 649, "followUp": 27},
+    "fa": {"result": "9b590103cd2906acdaf75f715c396331714e8c789416f344d2a47445586b34d0", "profile": "8de3ae2d0383364cad36b1613f51d772ffd7f0a324fd3e0d5dcf2367c512fe87", "changes": 709, "followUp": 27}
   },
   "stagedSignIn": {
     "ar": "145f94f346c3119dbd745c75540bca77bdf5061bea50095566594e7ff780705e",

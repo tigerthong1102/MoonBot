@@ -1,3 +1,4 @@
+import { checkAttachmentBytes, checkAttachmentName } from "./inbox-safety";
 import { Buffer } from "node:buffer";
 import { brotliDecompressSync, gzipSync, gunzipSync } from "node:zlib";
 import { z } from "zod";
@@ -94,6 +95,7 @@ function fileName(req: Request) {
     /^[. ]|[. ]$/.test(name)
   )
     throw new HTTPError(400, "invalid_filename");
+  checkAttachmentName(name);
   return name;
 }
 
@@ -174,13 +176,18 @@ export async function inboxFilePart(req: Request, db: D1Database, user: string, 
       .bind(entry.id).all<{part: number}>();
     return json({ published: entry.published, received: stored.results.map((r) => r.part) });
   }
-  const entry = await db.prepare(`SELECT id,digest,size,post FROM inbox_uploads
+  const entry = await db.prepare(`SELECT id,digest,size,post,name FROM inbox_uploads
     WHERE room=?1 AND author=?2 AND nonce=?3 AND EXISTS (${canPost})`)
-    .bind(room, user, nonce).first<{id: string; digest: string; size: number; post: number | null}>();
+    .bind(room, user, nonce).first<{id: string; name: string; digest: string; size: number; post: number | null}>();
   if (!entry || !entry.digest.startsWith("parts:")) throw new HTTPError(404, "unavailable");
+  checkAttachmentName(entry.name);
   const hashes = entry.digest.slice(6).split(",");
   if (action === "complete") {
     const started = Date.now();
+    const first = await db.prepare("SELECT data FROM inbox_upload_parts WHERE upload=? AND part=0")
+      .bind(entry.id).first<string>("data");
+    if (!first) throw new HTTPError(409, "upload_unavailable");
+    checkAttachmentBytes(decodePart(first));
     await publishUpload(db, room, user, nonce, entry.id, hashes.length);
     const result = json({ ok: true });
     result.headers.set("server-timing", "store;dur=" + (Date.now() - started));
@@ -198,6 +205,7 @@ export async function inboxFilePart(req: Request, db: D1Database, user: string, 
   const wire = await readBoundedBody(req, packed && count > maxRawBatchParts ? partBytes : length);
   const bytes = packed ? unpackUpload(wire, length, encoding === "br") : wire;
   if (bytes.length !== length) throw new HTTPError(400, "invalid_part");
+  if (part === 0) checkAttachmentBytes(bytes);
   const inserts = [];
   for (let i = 0; i < count; i++) {
     const raw = bytes.subarray(i * partBytes, (i + 1) * partBytes);
@@ -236,6 +244,7 @@ export async function inboxFile(
        UNION ALL SELECT NULL,length(f.bytes),f.name,f.bytes FROM inbox_files f ${access}`,
     ).bind(...params, ...params).first<{id: string | null; size: number; name: string; bytes: number[]}>();
     if (!row) throw new HTTPError(404, "unavailable");
+    checkAttachmentName(row.name);
     const query = new URL(req.url).searchParams;
     const isVoice = query.get("play") === "1";
     if (isVoice && row.size > voiceFileBytes) throw new HTTPError(415, "unavailable");
@@ -243,7 +252,8 @@ export async function inboxFile(
     const count = Math.ceil(row.size / partBytes);
     const firstPage = upload ? await readParts(db, upload, 0, Math.min(count, downloadPage)) : [];
     const first = upload ? decodePart(firstPage[0]!.data) : new Uint8Array(row.bytes);
-    const headers = new Headers({ "content-type": "application/octet-stream" });
+    checkAttachmentBytes(first);
+    const headers = new Headers({ "content-type": "application/octet-stream", "x-content-type-options": "nosniff" });
     if (isVoice) {
       const type = voiceType(row.name, first);
       if (!type) throw new HTTPError(415, "unavailable");
@@ -289,6 +299,7 @@ export async function inboxFile(
   const receivedAt = Date.now();
   const bytes = compressed ? unpackUpload(wire) : wire;
   if (!bytes.length) throw new HTTPError(400, "empty_file");
+  checkAttachmentBytes(bytes);
   const digest = await sha256(bytes);
   if (bytes.length <= partBytes * 2) {
     const parts = [];

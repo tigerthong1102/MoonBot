@@ -158,7 +158,7 @@
     <string name="ui_onboardingcopy_unpaired_home_connect">Conectar equipo</string>
     <string name="ui_onboardingcopy_unpaired_home_hint">En tu equipo, abre el menú de tu cuenta en StartupBot y elige «Conectar tu teléfono».</string>
     <string name="ui_onboardingcopy_unpaired_home_title">Conéctate cuando quieras</string>
-    <string name="ui_onboardingcopy_welcome_connect">Conectar mi equipo</string>
+    <string name="ui_onboardingcopy_welcome_connect">Conectar mi ordenador</string>
     <string name="ui_onboardingcopy_welcome_subtitle">Crea tu equipo de IA</string>
     <string name="ui_one_time">Una vez</string>
     <string name="ui_open">Abrir</string>

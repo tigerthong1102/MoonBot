@@ -502,6 +502,7 @@ private fun RosterHeader(name: String?, status: Session.Status, onSettings: () -
             )
         }
 
+        PersonalInboxButton(compact = true)
         ChromeButton(
             icon = Icons.Filled.Settings,
             contentDescription = stringResource(R.string.ui_settings),

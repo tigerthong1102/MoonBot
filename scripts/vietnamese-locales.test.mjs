@@ -222,7 +222,7 @@ test("inbox controls, invitation emails and codes follow every supported app lan
   const keys = Object.keys(reference).filter(key => key.startsWith("personalInbox."));
   const args = value => (value.match(/\{\w+\}/g) ?? []).sort();
   assert.deepEqual(Object.keys(mail).sort(), [...tags].sort());
-  for (const file of ["index.html", "inbox.js", "group-controls.js", "group-bots.js"]) {
+  for (const file of ["index.html", "inbox.js", "inbox-safety.js", "group-controls.js", "group-bots.js"]) {
     const source = readFileSync(new URL("../cloudflare/control-plane/inbox/public/" + file, import.meta.url), "utf8");
     for (const [, key] of source.matchAll(/"(personalInbox\.\w+)"/g)) assert.ok(reference[key], file + ": " + key);
   }

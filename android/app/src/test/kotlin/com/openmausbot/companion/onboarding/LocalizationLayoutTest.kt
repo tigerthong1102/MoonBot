@@ -26,6 +26,7 @@ import com.openmausbot.companion.ui.LocalCompanion
 import com.openmausbot.companion.ui.MobileFormDialog
 import com.openmausbot.companion.ui.WelcomeScreen
 import com.openmausbot.companion.ui.discoveryPermissionHint
+import com.openmausbot.companion.ui.personalInboxOrigin
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
@@ -139,6 +140,9 @@ class LocalizationLayoutTest {
         val actions = mutableListOf(R.string.ui_onboardingcopy_welcome_connect, R.string.ui_not_now)
         val mobile = localized.getString(R.string.startupbot_mobile_origin).isNotEmpty()
         if (mobile) actions += R.string.mobile_standalone_chat
+        if (personalInboxOrigin(localized.getString(R.string.startupbot_inbox_origin)) != null) {
+            actions += R.string.ui_messages
+        }
         val content = listOf(
             R.string.ui_language,
             R.string.ui_onboardingcopy_welcome_subtitle,

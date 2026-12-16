@@ -6937,7 +6937,7 @@
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Conectar meu computador"}},
         "vi": {"stringUnit": {"state": "translated", "value": "Kết nối với máy tính của tôi"}},
         "de": {"stringUnit": {"state": "translated", "value": "Computer verbinden"}},
-        "es": {"stringUnit": {"state": "translated", "value": "Conectar mi equipo"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Conectar mi ordenador"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Connecter mon ordinateur"}},
         "hi": {"stringUnit": {"state": "translated", "value": "मेरा कंप्यूटर कनेक्ट करें"}},
         "ja": {"stringUnit": {"state": "translated", "value": "パソコンを接続"}},

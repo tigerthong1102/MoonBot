@@ -1,3 +1,4 @@
+import {changeCompetitors,marketView} from "./opc-competitors.mjs";
 import nextCronRuns from "./daily-cron.cjs";
 import {compactGoal,goalUsage} from "./opc-ken-history.mjs";
 import {outcomeHistory} from "./opc-history.mjs";
@@ -142,7 +143,7 @@ export function companyStore(db, {localOnly = false} = {}) {
     for (const task of state.tasks) {
       if (task.kind==="brief" && task.ken===true) task.kind="ken";
     }
-    const view = current => ({id,revision:current,...state,...(localOnly?goalUsage(state):{}),...history.summary(owner,id),...(state.plan ? {workLimit:hostCapacity(),remaining:remaining(state)} : {}),stale:now-state.profile.updatedAt >= 86400000});
+    const view = current => ({id,revision:current,...state,...marketView(state,now),...(localOnly?goalUsage(state):{}),...history.summary(owner,id),...(state.plan ? {workLimit:hostCapacity(),remaining:remaining(state)} : {}),stale:now-state.profile.updatedAt >= 86400000});
     if (state.profile.revoked) delete state.skills;
     if (action === "read") return view(row.revision);
     if (action === "visit") {
@@ -191,7 +192,9 @@ export function companyStore(db, {localOnly = false} = {}) {
       bump.run(owner);
       return index();
     }
-    if (action==="kenSkillsCommit") {
+    if (["competitorAdd","competitorNote","competitorRemove"].includes(action)) {
+      changeCompetitors(state,body,now);
+    } else if (action==="kenSkillsCommit") {
       if (!localOnly || !Array.isArray(skills) || state.profile.revoked || state.objective) invalid();
       state.skills=skills;
     } else if (action==="kenLocationCommit") {
@@ -249,6 +252,7 @@ export function companyStore(db, {localOnly = false} = {}) {
       delete state.olderGoalUsage;
       delete state.location;
       delete state.skills;
+      delete state.competitors;
       history.clear(owner,id);
       state.history = [];
       delete state.schedule;

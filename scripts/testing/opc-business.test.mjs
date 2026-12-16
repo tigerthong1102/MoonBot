@@ -23,8 +23,13 @@ it.each(Object.keys(names))("provides every business choice and task correction 
   expect(apple.Priority.localizations[language].stringUnit.value).toBe(mac["kenGoal.company.priority"]);
   const ios=key=>apple["business."+key].localizations[language].stringUnit.value;
   expect([...android.matchAll(/<item>([^<]+)<\/item>/gu)].map(m=>m[1])).toEqual(businessTypes.map(ios));
+  for (const key of ["Title","Ask","Prompt"]) {
+    expect(android).toContain('name="ken_market_'+key.toLowerCase()+'">'+ios("market"+key)+"</string>");
+  }
   for (const key of ["correction","remember","saved","empty","expires","forget","unavailable"]) expect(android).toContain(ios(key));
-  for (const key of [...businessTypes,"businessLabel","useBusiness"]) {
+  for (const key of [...businessTypes,"businessLabel","useBusiness",
+    "marketTitle","marketDue","marketHelp","marketName","marketAdd","marketIdeas","marketNote",
+    "marketSave","marketRemove","marketDelete","marketAsk","marketPrompt"]) {
     const label=mac["kenGoal.company."+key];
     expect(label?.trim()).toBeTruthy();
     if (!["shop","agency","saas"].includes(key)) expect(label).toBe(ios(key));

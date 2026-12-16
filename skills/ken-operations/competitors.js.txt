@@ -1,0 +1,53 @@
+const a = args;
+const integer = Number.isSafeInteger;
+const id = x => typeof x === "string" && /^[A-Za-z][A-Za-z0-9_-]{0,31}$/.test(x);
+const number = x => typeof x === "string" && /^(0|[1-9][0-9]{0,15})$/.test(x) ? Number(x) : x;
+if (!a || !id(a.watch) || !integer(a.endsAt)) throw Error("Invalid watch");
+if (now >= a.endsAt) return { done: true, state: null };
+if (!a.account?.trim() || typeof a.sheet !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(a.sheet) ||
+    typeof a.range !== "string" || !/^[A-Za-z0-9_ ]{1,60}!A[1-9][0-9]{0,5}:G[1-9][0-9]{0,5}$/.test(a.range) ||
+    !integer(a.maxAgeHours) || a.maxAgeHours < 1 || a.maxAgeHours > 168 ||
+    !Array.isArray(a.offers) || !a.offers.length || a.offers.length > 12) throw Error("Invalid scope");
+const bounds = a.range.split("!")[1].split(":");
+if (Number(bounds[1].slice(1)) - Number(bounds[0].slice(1)) + 1 !== a.offers.length) throw Error("Invalid range");
+for (const item of a.offers) {
+  if (!id(item.id) || a.offers.filter(r => r.id === item.id).length !== 1 ||
+      typeof item.currency !== "string" || !/^[A-Z]{3}$/.test(item.currency) || !id(item.unit) || !id(item.source) ||
+      !integer(item.change) || item.change < 1) throw Error("Invalid offer");
+}
+const scope = JSON.stringify([a.watch, a.account, a.sheet, a.range, a.maxAgeHours, a.offers, a.endsAt]);
+if (state && state.scope !== scope) throw Error("Create a new watch for a changed scope");
+const result = await tools.app("googlesheets", "GOOGLESHEETS_VALUES_GET", {
+  spreadsheet_id: a.sheet, range: a.range
+}, a.account);
+const rows = Array.isArray(result?.values) && result.values.length <= a.offers.length ? result.values : [];
+const data = [], changes = [];
+for (const item of a.offers) {
+  const last = state?.data.find(row => row.id === item.id);
+  const matches = rows.filter(row => Array.isArray(row) && row[0] === item.id);
+  const row = matches[0] || [];
+  const price = number(row[3]), version = number(row[4]), at = number(row[6]);
+  if (matches.length !== 1 || row.length !== 7 || row[1] !== item.currency || row[2] !== item.unit ||
+      row[5] !== item.source || !integer(price) || price < 0 || !integer(version) || version < 1 ||
+      !integer(at) || at <= 0 || at > now || now - at > a.maxAgeHours * 3600000 ||
+      at < last?.at || version < last?.version ||
+      (at === last?.at && (price !== last.price || version !== last.version))) {
+    data.push({ ...last, id: item.id, unknown: true });
+    if (!last?.unknown) changes.push({ id: item.id, status: "unknown" });
+    continue;
+  }
+  const reset = last?.unknown || !last;
+  const status = last?.unknown ? "restored" : !last ? "baseline" : last.version !== version ? "offer_changed" :
+    Math.abs(price - last.anchor) >= item.change ? "price_changed" : null;
+  if (status && status !== "baseline") {
+    changes.push({ id: item.id, status, source: item.source, currency: item.currency, unit: item.unit,
+      price, version, at, ...(status === "price_changed" ? { prior: last.anchor, since: last.since } : {}) });
+  }
+  data.push({ id: item.id, at, price, version, anchor: reset || status ? price : last.anchor,
+    since: reset || status ? at : last.since });
+}
+const next = { state: { scope, data } };
+if (changes.length) next.send = { prompt: "Internal competitor observations in minor units. " +
+  "Unknown means hold. Recheck the original offer and terms before comparing. No repricing or outreach. " +
+  JSON.stringify(changes) };
+return next;

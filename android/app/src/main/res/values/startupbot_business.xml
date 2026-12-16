@@ -36,4 +36,7 @@
     <string name="ken_expires">Expires</string>
     <string name="ken_forget">Delete the saved copy and stop further steps?</string>
     <string name="ken_unavailable">Unable to open saved work. Refresh and try again.</string>
+    <string name="ken_market_title">Competitors</string>
+    <string name="ken_market_ask">Ask Ken for suggestions</string>
+    <string name="ken_market_prompt">Suggest direct competitors and substitutes. Write one per line (? Name | reason). Ask if the market is unclear. Do not invent facts.</string>
 </resources>

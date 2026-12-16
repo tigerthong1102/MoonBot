@@ -1,3 +1,4 @@
+import {marketPanel,suggestCompetitors} from "./opc-competitors.js";
 import {reading} from "./opc-reading.js";
 import {initiativeView,showTrial} from "./opc-initiative-view.js";
 import {skillPanel} from "./opc-skill-view.js";
@@ -127,6 +128,9 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice,sho
     },1000);
     try { await pending; } finally { active=false; clearInterval(timer); }
   }
+  const marketText=key=>t("kenGoal.company."+key);
+  let saveMarket=request;
+  const market=profile && !profile.revoked && marketPanel(data,{node,t:marketText,button,request:(...args)=>saveMarket(...args),locale});
   const conversation=o?.direct && o.advisory && o.status==="review" && !o.summary?.replaced?.length;
   const tracking=o?.direct && o.advisory && o.status==="accepted";
   box.append(node("h3",tracking?t("kenGoal.tracking"):conversation?t("kenGoal.direct"):"Ken · "+(o?states[o.status]:t("kenGoal.plan"))));
@@ -165,6 +169,10 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice,sho
     if (previous.costReview) showEstimate(history,previous.costReview,{node,t,locale});
     box.append(history);
   }
+  if (market) {
+    market.open=!!goalDraft?.marketOpen;
+    box.append(market);
+  }
   if (o?.initiative) return initiativeView(data,{box,t,node,button,line,checkbox,launch,request,scope,locale,show});
   if (data.location) displayPlace(data.location,{line,t,box,node});
   if (!o) {
@@ -175,12 +183,13 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice,sho
     const goal=node("textarea");
     const checks=new Map();
     function savePlace(action,fields) {
-      const draft={goal:goal.value,model:draftModel(),...(preference().skill===null?{skipSkill:true}:{}),roles:specialistIds.filter(k=>checks.get(k).checked)};
+      const draft={goal:goal.value,marketOpen:market?.open,model:draftModel(),...(preference().skill===null?{skipSkill:true}:{}),roles:specialistIds.filter(k=>checks.get(k).checked)};
       return request(action,fields,saved=>{
         const same=saved.id===id && saved.revision===revision+1 && saved.profile.updatedAt===profile.updatedAt;
         show(saved,same?draft:undefined);
       });
     }
+    saveMarket=savePlace;
     goal.value=goalDraft?.goal??profile.goal;
     goal.maxLength=400;
     const description=node("label",t("kenGoal.goal"));
@@ -188,7 +197,9 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice,sho
     const {select:model,refresh,status,selected,draftModel}=localModelPicker({node,t,api,initial:goalDraft?.model});
     const field=node("label",t("kenGoal.installedModel"));
     field.append(model);
-    box.append(description,field,node("p",t("kenGoal.context")));
+    box.append(description);
+    const refreshMarket=suggestCompetitors({goal,t:marketText,node,competitors:data.competitors,button,parent:box,update:()=>update()});
+    box.append(field,node("p",t("kenGoal.context")));
     box.append(node("p",t("kenGoal.scope")));
     if (profile.template) box.append(node("p",t("useBusiness")+" · "+
       (profile.template === "custom" ? profile.businessLabel : t(profile.template))));
@@ -217,6 +228,7 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice,sho
     box.append(node("p",t("kenGoal.lead.scope")));
     const lead=button(t("kenGoal.lead.start"),()=>launch("kenLead",{...preference(),goal:goal.value.trim(),model:selected(),localDrafts:true,limit:6}));
     const update=()=>{
+      refreshMarket();
       const unavailable=!selected() || !goal.value.trim();
       lead.disabled=direct.disabled=auto.disabled=unavailable;
       plan.disabled=unavailable || ![...checks.values()].some(c=>c.checked);

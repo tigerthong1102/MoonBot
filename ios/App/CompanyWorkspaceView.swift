@@ -180,6 +180,8 @@ struct CompanyWorkspaceView: View {
             }
         }
         if !value.revoked {
+            CompanyCompetitors(company: value, readOnly: value.paused || index?.reviewOnly == true) { run($0) }
+                .id(value.id)
             if let offer = value.ken, !value.tasks.contains(where: { $0.ken == true }), !value.stale, !value.paused {
                 KenPlanSection(offer: offer, revision: value.revision, goal: value.goal, company: value) { model, question, contextFrom, includeOutcome, sendType in
                     run(.kenPlan(value, model: model, question: question, contextFrom: contextFrom, includeOutcome: includeOutcome, includeBusinessType: sendType))
@@ -432,6 +434,23 @@ private struct KenPlanSection: View {
                     .lineLimit(1...5)
                     .focused($editingQuestion)
                     .accessibilityIdentifier("ken-question")
+                if slots > 0, company.competitors != nil, question.isEmpty {
+                    Button("business.marketAsk") {
+                        question = String(localized: "business.marketPrompt", locale: locale)
+                        editingQuestion = true
+                    }
+                    .accessibilityIdentifier("competitor-ask")
+                }
+                if slots > 0, let entries = company.competitors, !entries.isEmpty {
+                    Menu {
+                        ForEach(entries) { item in
+                            let line = String(localized: "business.marketTitle", locale: locale) + " · " + item.name
+                            let next = question.isEmpty ? line : question + "\n" + line
+                            Button { question = next } label: { Text(verbatim: item.name) }
+                                .disabled(!CompanyAction.validQuestion(next) || question.components(separatedBy: "\n").contains(line))
+                        }
+                    } label: { Label("business.marketTitle", systemImage: "plus") }
+                }
                 if let previous, previous.canInclude(in: offer) {
                     Button {
                         if !previous.canShareResult(in: offer) { includeOutcome = false }

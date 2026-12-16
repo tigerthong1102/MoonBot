@@ -71,9 +71,10 @@ it.each(["en","vi"])("opens Ken for any question before optional company setup o
   const profile={locale,goal:"Translate a sentence",audience:"Students",product:"Class",consent:true};
   const view=goalView({id:"company",profile,revision:2},{node,t:companyText(locale),request:vi.fn(),locale,api});
   const panels=Array.from(view.querySelectorAll(":scope > details"));
-  const [place,manual]=panels;
+  const [market,place,manual]=panels;
+  expect(market.dataset.competitors).toBe("");
   expect(panels.map(p=>p.querySelector("summary").textContent)).toEqual(
-    ["kenGoal.where","kenGoal.chooseRoles","kenGoal.skills"].map(key=>goalText(locale,key)));
+    [goalText(locale,"kenGoal.company.marketTitle")+" · 0",...["kenGoal.where","kenGoal.chooseRoles","kenGoal.skills"].map(key=>goalText(locale,key))]);
   expect(panels.every(p=>!p.open)).toBe(true);
   expect(place.querySelector("#companyForms")).toBeTruthy();
   const finance=Array.from(manual.querySelectorAll("label")).find(label=>label.textContent.trimStart().startsWith(goalText(locale,"kenGoal.finance")));

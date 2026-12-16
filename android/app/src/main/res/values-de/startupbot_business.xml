@@ -36,4 +36,7 @@
     <string name="ken_expires">Gültig bis</string>
     <string name="ken_forget">Gespeicherte Kopie löschen und weitere Schritte stoppen?</string>
     <string name="ken_unavailable">Gespeicherte Aufgabe nicht verfügbar. Aktualisiere die Ansicht und versuche es erneut.</string>
+    <string name="ken_market_title">Wettbewerber</string>
+    <string name="ken_market_ask">Ken um Vorschläge bitten</string>
+    <string name="ken_market_prompt">Nenne direkte Wettbewerber und Alternativen. Pro Zeile ein Vorschlag (? Name | Grund). Frage bei unklarem Markt nach. Erfinde keine Fakten.</string>
 </resources>

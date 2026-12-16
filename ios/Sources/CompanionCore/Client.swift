@@ -741,11 +741,11 @@ public struct CompanionClient: Sendable {
     public func companies(account: String) async throws -> CompanyIndex {
         try await send(makeRequest("POST", "/api/opc", body: ["action": "list", "account": account]), as: CompanyIndex.self)
     }
-
     public func company(account: String, action: CompanyAction) async throws -> CompanyRecord {
         var request = try makeRequest("POST", "/api/opc", body: action.body(account: account))
         if case .kenPlan = action { request.timeoutInterval = 180 }
         let result = try await send(request, as: CompanyRecord.self)
+        try action.verifyMarketChange(result)
         if case let .kenOutcome(source, id, text) = action {
             guard result.id == source.id, result.revision > source.revision,
                   let draft = result.tasks.first(where: { $0.ken == true }), draft.id == id,

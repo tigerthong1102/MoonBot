@@ -36,4 +36,7 @@
     <string name="ken_expires">Son kullanma</string>
     <string name="ken_forget">Kayıtlı kopya silinsin ve sonraki adımlar durdurulsun mu?</string>
     <string name="ken_unavailable">Kayıtlı görev açılamadı. Yenileyip tekrar deneyin.</string>
+    <string name="ken_market_title">Rakipler</string>
+    <string name="ken_market_ask">Ken’den öneri iste</string>
+    <string name="ken_market_prompt">Doğrudan rakipleri ve alternatifleri öner. Her satıra bir öneri yaz (? Ad | neden). Pazar belirsizse sor. Bilgi uydurma.</string>
 </resources>

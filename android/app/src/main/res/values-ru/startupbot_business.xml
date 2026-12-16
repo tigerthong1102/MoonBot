@@ -36,4 +36,7 @@
     <string name="ken_expires">Срок хранения до</string>
     <string name="ken_forget">Удалить сохранённую копию и остановить следующие шаги?</string>
     <string name="ken_unavailable">Не удалось открыть задачу. Обновите и повторите попытку.</string>
+    <string name="ken_market_title">Конкуренты</string>
+    <string name="ken_market_ask">Запросить предложения у Ken</string>
+    <string name="ken_market_prompt">Предложи прямых конкурентов и альтернативы. По одному варианту в строке (? Название | причина). Если рынок неясен, уточни. Не выдумывай факты.</string>
 </resources>

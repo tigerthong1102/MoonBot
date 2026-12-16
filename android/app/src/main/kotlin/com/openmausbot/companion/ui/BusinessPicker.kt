@@ -3,6 +3,7 @@ package com.openmausbot.companion.ui
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -21,18 +22,33 @@ private const val customType = 1
 internal class BusinessSelection {
     var choice by mutableIntStateOf(-1)
     var custom by mutableStateOf("")
+    var competitors by mutableStateOf("")
+    var suggest by mutableStateOf(false)
 
     fun reset() {
         choice = -1
+        competitors = ""
+        suggest = false
         custom = ""
     }
 
     @Composable
     fun withBrief(brief: String): String {
-        if (choice < 0) return brief
-        val label = if (choice == customType) custom.trim() else stringArrayResource(R.array.ken_business_choices)[choice]
-        if (brief.isBlank() || label.isBlank() || label.length > 100 || label.any { it.isISOControl() || it == '\u2028' || it == '\u2029' }) return ""
-        return stringResource(R.string.ken_business_title) + " · " + label + "\n" + brief
+        if (brief.isBlank()) return ""
+        val parts = mutableListOf<String>()
+        if (choice >= 0) {
+            val label = if (choice == customType) custom.trim() else stringArrayResource(R.array.ken_business_choices)[choice]
+            if (label.isBlank() || label.length > 100 || label.any { it.isISOControl() || it == '\u2028' || it == '\u2029' }) return ""
+            parts.add(stringResource(R.string.ken_business_title) + " · " + label)
+        }
+        if (competitors.isNotEmpty()) {
+            val names = competitors.trim()
+            if (names.isBlank() || names.length > 180 || names.any { it.isISOControl() || it == '\u2028' || it == '\u2029' }) return ""
+            parts.add(stringResource(R.string.ken_market_title) + " · " + names)
+        }
+        parts.add(brief)
+        if (suggest) parts.add(stringResource(R.string.ken_market_prompt))
+        return parts.joinToString("\n")
     }
 }
 
@@ -62,4 +78,18 @@ internal fun BusinessPicker(selection: BusinessSelection, enabled: Boolean) {
             isError = selection.custom.length > 100,
         )
     }
+    OutlinedTextField(
+        value = selection.competitors,
+        onValueChange = { selection.competitors = it },
+        enabled = enabled,
+        singleLine = true,
+        label = { Text(stringResource(R.string.ken_market_title)) },
+        supportingText = { Text("${selection.competitors.length}/180") },
+        isError = selection.competitors.length > 180,
+    )
+    FilterChip(
+        selected = selection.suggest, enabled = enabled, onClick = { selection.suggest = !selection.suggest },
+        label = { Text(stringResource(R.string.ken_market_ask)) },
+    )
+    if (selection.suggest) Text(stringResource(R.string.ken_market_prompt))
 }

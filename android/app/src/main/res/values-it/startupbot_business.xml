@@ -36,4 +36,7 @@
     <string name="ken_expires">Scadenza</string>
     <string name="ken_forget">Eliminare la copia salvata e interrompere i passaggi successivi?</string>
     <string name="ken_unavailable">Impossibile aprire l’attività salvata. Aggiorna e riprova.</string>
+    <string name="ken_market_title">Concorrenti</string>
+    <string name="ken_market_ask">Chiedi suggerimenti a Ken</string>
+    <string name="ken_market_prompt">Suggerisci concorrenti diretti e alternative. Una proposta per riga (? Nome | motivo). Chiedi chiarimenti se il mercato non è chiaro. Non inventare fatti.</string>
 </resources>

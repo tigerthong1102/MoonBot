@@ -36,4 +36,7 @@
     <string name="ken_expires">到期时间</string>
     <string name="ken_forget">删除已保存的副本并停止后续步骤？</string>
     <string name="ken_unavailable">无法打开已保存的任务。请刷新后重试。</string>
+    <string name="ken_market_title">竞争对手</string>
+    <string name="ken_market_ask">请 Ken 推荐</string>
+    <string name="ken_market_prompt">请推荐直接竞争对手和替代方案，每行一项（? 名称 | 理由）。市场不明确时先提问，不要编造事实。</string>
 </resources>

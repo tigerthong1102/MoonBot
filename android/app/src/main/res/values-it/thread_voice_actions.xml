@@ -12,7 +12,7 @@
     <string name="ui_voice_save_key">Salva chiave</string>
     <string name="ui_choose_custom_repeat_interval">Scegli un intervallo di ripetizione personalizzato</string>
     <string name="ui_repeat_interval_minutes">Ripeti ogni %1$s minuti</string>
-    <string name="ui_alignment_time">Ora di inizio della ripetizione</string>
+    <string name="ui_alignment_time">Ora di inizio dell’intervallo</string>
     <string name="ui_update_thread_failure">Impossibile aggiornare questa conversazione. Riprova.</string>
     <string name="ui_pin">Fissa</string>
     <string name="ui_unpin">Rimuovi dai fissati</string>

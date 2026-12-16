@@ -156,7 +156,7 @@
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "I tuoi messaggi, gli allegati e il contesto pertinente possono essere inviati tramite il computer abbinato o il servizio mobile ai fornitori di IA e agli strumenti di terze parti configurati per l’elaborazione. L’IA può sbagliare. Vuoi consentire la condivisione per questa connessione finché non ti disconnetti o non la disattivi nelle impostazioni?"
+            "value": "I messaggi, gli allegati e il contesto pertinente possono essere inviati tramite il computer abbinato o il servizio mobile ai fornitori di IA e agli strumenti di terze parti configurati per l’elaborazione. L’IA può sbagliare. Vuoi consentire la condivisione per questa connessione finché non ti disconnetti o non disattivi la condivisione in Impostazioni?"
           }
         },
         "pl": {

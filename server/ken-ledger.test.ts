@@ -49,7 +49,9 @@ describe("Ken ledger over local MCP", () => {
     const before = readFileSync(file);
     expect(await probeMcpServer({ command: process.execPath, args, env: {}, enabled: false }, 5000))
       .toMatchObject({ ok: true, tools: [{ name: "reconcile_ledger" }] });
-    expect(JSON.parse(call().result.content[0].text)).toMatchObject({
+    const report = JSON.parse(call().result.content[0].text);
+    expect(report.execution).toMatchObject({ tool: "reconcile_ledger", completedAt: new Date(report.readAt).toISOString(), scope: "this read only" });
+    expect(report).toMatchObject({
       evidence: "ledger_export", access: "read_completed", freshness: "within_limit", readAt: expect.any(Number), paymentVerified: false, revenueVerified: false,
       entity: "A", branch: "B", currency: "VND", entries: 2, netMinor: 800, varianceMinor: 0, status: "matched",
     });

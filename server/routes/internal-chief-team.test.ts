@@ -193,7 +193,9 @@ describe("a Chief checking one assignment before delegation", () => {
     expect(JSON.stringify(result.body)).not.toMatch(/manual-off|do-not-|SECRET/);
     expect(accountant.mcpServers).toEqual(["orders"]);
     accountant.mcpServers = ["orders", "ledger"];
-    expect((await get(endpoint)).body.mcp).toEqual({ name: "ledger", status: "selected_unverified" });
+    const selected = (await get(endpoint)).body;
+    expect(selected.mcp).toEqual({ name: "ledger", status: "selected_unverified" });
+    expect(selected.limits).toContain("confirms that read only");
     servers.ledger.enabled = false;
     expect((await get(endpoint)).body.mcp).toEqual({ name: "ledger", status: "disabled" });
     servers.ledger.bot = "different";

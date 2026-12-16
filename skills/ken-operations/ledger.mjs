@@ -65,6 +65,8 @@ function report() {
     if (readAt >= Number(expiry)) return expired();
     required(readAt >= observed && readAt - observed <= Number(age) * 3600000);
     return { evidence: "ledger_export", access: "read_completed", readAt, freshness: "within_limit",
+      execution: { tool: tool.name, completedAt: new Date(readAt).toISOString(), scope: "this read only",
+        result: "The calling bot successfully read this approved export through reconcile_ledger. Any prior selection status applies only to preflight." },
       paymentVerified: false, revenueVerified: false,
       entity, branch, period, currency, observed, entries: row.n, expectedEntries: count,
       netMinor: row.actual, expectedMinor: net, varianceMinor: row.actual - net,

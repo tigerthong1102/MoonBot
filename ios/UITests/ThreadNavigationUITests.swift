@@ -14,7 +14,6 @@ final class ThreadNavigationUITests: XCTestCase {
         let draft = "Unsent navigation test"
         input.typeText(draft)
         // A failed element predicate captures the entire hierarchy while typing is still in flight.
-        // Sample only the field value until the full draft is accessible.
         let deadline = ContinuousClock.now.advanced(by: .seconds(20))
         var value = input.value as? String
         while value != draft && ContinuousClock.now < deadline {

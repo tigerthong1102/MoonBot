@@ -11,6 +11,8 @@ it("uses enabled library instructions locally and respects opt out",async()=>{
   const http=vi.fn();
   const skills=companySkills("skills",http);
   expect(skills.pick({},"Sản xuất phim giới thiệu").name).toBe("video-studio");
+  expect(skills.pick({},"Ken vận hành công ty").name).toBe("ken-operations");
+  expect(skills.pick({},"Ken daily operations").excerpt).toContain("prior commitments");
   expect(skills.pick({},"Build a dashboard").name).toBe("data-dashboards");
   expect(skills.pick({},"Build a dashboard",null)).toBeUndefined();
   expect(skills.pick({},"campaign plan")).toBeUndefined();

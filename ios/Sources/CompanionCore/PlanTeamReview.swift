@@ -62,6 +62,26 @@ public struct PlanTeamReview: Sendable {
             && !brief.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
+    public struct Approval: Sendable {
+        fileprivate let task, owner, period: String
+        fileprivate let steps, total: Int
+        fileprivate let models: Set<String>
+        fileprivate let cost: Int64
+
+        public func allows(_ job: PlanTeamReview, account: String, using current: CompanionClient.PlanUsage) -> Bool {
+            job.adaptive && job.account == owner && account == owner && job.task == task && current.period == period
+                && job.total == total && (steps..<total).contains(job.steps) && job.cost >= cost
+                && Set(current.models) == models && job.canAdvance(using: current)
+        }
+    }
+
+    public func approveRemaining(account owner: String, using current: CompanionClient.PlanUsage) -> Approval? {
+        guard adaptive, owner == account, steps > 0, steps + 1 < total, total <= 7,
+              continuation != nil, canAdvance(using: current) else { return nil }
+        return Approval(task: task, owner: owner, period: current.period, steps: steps,
+                        total: total, models: Set(current.models), cost: cost)
+    }
+
     public mutating func markUnconfirmed() { uncertain = true }
 
     func body(_ operation: Operation, account owner: String, plan current: CompanionClient.PlanUsage, correction: String? = nil) throws -> [String: Any] {

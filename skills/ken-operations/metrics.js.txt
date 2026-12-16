@@ -1,0 +1,61 @@
+const a = args;
+const validId = x => typeof x === "string" && /^[a-zA-Z][a-zA-Z0-9_-]{0,39}$/.test(x);
+const integer = Number.isSafeInteger;
+if (!a || !validId(a.watch) || !integer(a.endsAt)) throw Error("Invalid watch");
+if (now >= a.endsAt) return { done: true, state: null };
+if (!a.account?.trim() || typeof a.sheet !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(a.sheet) ||
+    !/^[A-Za-z0-9_ ]{1,60}!A[1-9][0-9]{0,5}:C[1-9][0-9]{0,5}$/.test(a.range) ||
+    !integer(a.maxAgeHours) || a.maxAgeHours < 1 || a.maxAgeHours > 168 ||
+    !Array.isArray(a.rules) || !a.rules.length || a.rules.length > 20) throw Error("Invalid scope");
+const bounds = a.range.split("!")[1].split(":");
+if (Number(bounds[1].slice(1)) - Number(bounds[0].slice(1)) + 1 !== a.rules.length) throw Error("Invalid range");
+for (const rule of a.rules) {
+  if (rule.dueAt !== undefined && (!integer(rule.dueAt) || rule.dueAt <= 0 || rule.dueAt >= a.endsAt ||
+      !validId(rule.owner))) throw Error("A deadline needs an owner and time within the watch");
+  if (rule.remindHours !== undefined && (rule.dueAt === undefined || !integer(rule.remindHours) ||
+      rule.remindHours < 24 || rule.remindHours > 168)) throw Error("Invalid reminder");
+  if (!validId(rule.id) || a.rules.filter(r => r.id === rule.id).length !== 1 ||
+      (rule.min === undefined && rule.max === undefined) ||
+      (rule.min !== undefined && !integer(rule.min)) || (rule.max !== undefined && !integer(rule.max)) ||
+      rule.min > rule.max) throw Error("Invalid threshold");
+}
+const scope = JSON.stringify([a.watch, a.account, a.sheet, a.range, a.maxAgeHours, a.rules]);
+if (state && state.scope !== scope) throw Error("Create a new watch for a changed scope");
+const prior = state?.data || [];
+const read = await tools.app("googlesheets", "GOOGLESHEETS_VALUES_GET", {
+  spreadsheet_id: a.sheet, range: a.range
+}, a.account);
+if (!Array.isArray(read?.values) || read.values.length > a.rules.length) throw Error("Unrecognized sheet response");
+const parse = raw => typeof raw === "string" && /^-?(0|[1-9][0-9]{0,15})$/.test(raw) ? Number(raw) : raw;
+const data = [], changes = [];
+for (const rule of a.rules) {
+  const rows = read.values.filter(row => Array.isArray(row) && row[0] === rule.id);
+  const row = rows[0] || [];
+  const value = parse(row[1]), at = parse(row[2]);
+  const last = prior.find(item => item.id === rule.id);
+  const unknown = rows.length !== 1 || row.length !== 3 || !integer(at) || !integer(value) ||
+    at > now || now - at > a.maxAgeHours * 3600000 || at < last?.at ||
+    (at === last?.at && value !== last.value);
+  const status = unknown ? "unknown" : value < rule.min ? "low" : value > rule.max ? "high" : "ok";
+  const deadline = rule.dueAt !== undefined;
+  const phase = !deadline || status === "ok" ? null :
+    now >= rule.dueAt ? "overdue" : rule.dueAt - now <= 86400000 ? "dueSoon" : "open";
+  const reminder = phase === "overdue" && rule.remindHours !== undefined &&
+    last?.phase === phase && now - last.notifiedAt >= rule.remindHours * 3600000;
+  const changed = status !== (last?.status || "ok") || phase !== (last?.phase ?? null) || reminder ||
+    (status === "low" && value < last?.value) || (status === "high" && value > last?.value);
+  data.push({ id: rule.id, status, phase, notifiedAt: changed ? now : last?.notifiedAt ?? null,
+    at: unknown ? last?.at ?? null : at, value: unknown ? last?.value ?? null : value });
+  if (changed) {
+    changes.push({ id: rule.id, status, prior: last?.status || "initial", min: rule.min ?? null,
+      max: rule.max ?? null, value: unknown ? null : value, observed: unknown ? null : at,
+      ...(deadline ? { owner: rule.owner, dueAt: rule.dueAt, phase } : {}) });
+  }
+}
+const next = { state: { scope, data } };
+if (changes.length) {
+  const open = data.filter(item => item.status !== "ok").map(item => item.id);
+  next.send = { prompt: "Internal metric changes. Unknown means hold. Open checks: " +
+    JSON.stringify(open) + ". Changes: " + JSON.stringify(changes) };
+}
+return next;

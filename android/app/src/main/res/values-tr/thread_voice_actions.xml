@@ -11,8 +11,8 @@
     <string name="ui_voice_replace_key">Anahtarı değiştir</string>
     <string name="ui_voice_save_key">Anahtarı kaydet</string>
     <string name="ui_choose_custom_repeat_interval">Özel tekrar aralığı seç</string>
-    <string name="ui_repeat_interval_minutes">%1$s dakikada bir tekrarla</string>
-    <string name="ui_alignment_time">Tekrar başlangıç saati</string>
+    <string name="ui_repeat_interval_minutes">Tekrar aralığı: %1$s dakika</string>
+    <string name="ui_alignment_time">Tekrar aralığının başlangıç saati</string>
     <string name="ui_update_thread_failure">Bu konu güncellenemedi. Tekrar deneyin.</string>
     <string name="ui_pin">Sabitle</string>
     <string name="ui_unpin">Sabitlemeyi kaldır</string>

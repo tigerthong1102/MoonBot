@@ -96,7 +96,7 @@ jobs:
       - name: Stage the pinned CUA runtime
         run: pnpm build:cua:linux
       - name: Prove overlay-free X11 input routing
-        run: dbus-run-session -- xvfb-run -a pnpm smoke:cua-x11-input
+        run: dbus-run-session -- xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" pnpm smoke:cua-x11-input
       - name: Package from the verified offline CUA stage
         run: pnpm package:linux:offline
       - name: Verify package contents and metadata

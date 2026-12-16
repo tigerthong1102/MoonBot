@@ -239,3 +239,20 @@ it("does not reuse a candidate after an owner records newer information about th
   task.outcome="Sent invoices";
   expect(marketView(state,2).competitorIdeas.map(c=>c.name)).toEqual(["Sen"]);
 });
+
+it("retains a founder's correction when Ken fails to answer or a new reply is awaiting review",()=>{
+  const question="Sen delivers to Leeds\n? Name | Leeds | evidence";
+  const output="? Sen | Leeds | delivers to Leeds";
+  const state={profile:{name:"Warehouse"},marketArea:"Leeds",tasks:[]};
+  const correction="Sen no longer serves us.";
+  for (const status of ["unverified","failed"]) {
+    const room=[{question:correction,status,answer:output}];
+    const objective={status:"accepted",goal:question,marketNames:["Sen"],summary:{decision:output},room};
+    expect(marketView({...state,objective},2)).toEqual({});
+  }
+  const prior={ken:true,status:"accepted",question,output};
+  for (const status of ["review","rejected"]) {
+    const tasks=[{...prior,question:correction,status},prior];
+    expect(marketView({...state,tasks},2)).toEqual({});
+  }
+});

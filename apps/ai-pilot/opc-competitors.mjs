@@ -77,12 +77,13 @@ export function marketView(state,now) {
   // Bind a suggestion to the original request, never to the current address alone.
   const outputs=area ? [
     ...(job?.status==="accepted" && !answer?.replaced?.length ? [
-      ...(job.room??[]).filter(turn=>turn.status==="answered").map(turn=>[turn.question,turn.answer]).reverse(),
+      ...(job.room??[]).map(turn=>[turn.question,turn.status==="answered"?turn.answer:undefined]).reverse(),
       [job.goal,answer?.decision,job.marketNames],
     ] : []),
-    ...state.tasks.filter(t=>t.ken && t.status==="accepted" && !t.incomplete).map(t=>[t.question,t.output,undefined,t.outcome]),
+    ...state.tasks.filter(t=>t.ken).map(t=>[t.question,t.status==="accepted" && !t.incomplete?t.output:undefined,undefined,t.outcome]),
   ] : [];
-  // Newest first. An empty assessment supersedes earlier picks in this area.
+  // Newest first. Preserve owner corrections even if the reply was withheld.
+  // An empty assessment supersedes earlier picks in this area.
   // A later correction may mention a seller without repeating the area template.
   const updates=[];
   const skip=name=>seen.has(key(name)) || updates.some(note=>mentions(note,name));

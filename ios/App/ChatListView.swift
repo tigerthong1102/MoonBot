@@ -24,8 +24,6 @@ struct ChatListView: View {
     @State private var managingThreads: Chat?
     @FocusState private var searchFocused: Bool
 
-    private static let barClearance: CGFloat = 96
-
     var body: some View {
         NavigationStack(path: $path) {
             GeometryReader { geo in
@@ -43,7 +41,7 @@ struct ChatListView: View {
                                     ProgressView("Connecting…").frame(maxWidth: .infinity).padding()
                                 }
                                 ForEach(Array(session.loadingWork.enumerated()), id: \.offset) { _, label in
-                                    Text(verbatim: label).lineLimit(2).padding(.vertical, 6)
+                                    Text(verbatim: label).lineLimit(2).padding(.vertical, 6).padding(.horizontal, 20)
                                 }
                             } else {
                                 rosterSections
@@ -85,8 +83,9 @@ struct ChatListView: View {
                             botRows(chats)
                         }
                     }
-                    .padding(.bottom, Self.barClearance)
+                    .padding(.bottom, 12)
                 }
+                .scrollDismissesKeyboard(.immediately)
                 .refreshable { await session.refresh() }
                 .overlay {
                     if rosterIsEmpty && (!query.isEmpty || session.status == .live) {
@@ -101,12 +100,10 @@ struct ChatListView: View {
                         )
                     }
                 }
+                bottomBar
             }
             .frame(maxWidth: CompanionLayout.rosterWidth, maxHeight: .infinity, alignment: .top)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .overlay(alignment: .bottom) {
-                bottomBar.frame(maxWidth: CompanionLayout.rosterWidth)
-            }
             .overlay(alignment: .top) {
                 if CompanionLayout.supportsIslandPresentation {
                     NeedsYouIsland(
@@ -262,6 +259,7 @@ struct ChatListView: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
+                        .padding(.horizontal, 20)
                     }
                 }
             }
@@ -399,6 +397,7 @@ struct ChatListView: View {
                         TextField("Search threads", text: $query)
                             .font(.system(size: 17))
                             .submitLabel(.search)
+                            .onSubmit { searchFocused = false }
                             .autocorrectionDisabled()
                             .focused($searchFocused)
                         if !query.isEmpty {

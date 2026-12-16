@@ -29,7 +29,7 @@
   "kenGoal.unassigned": "Ken hat diese Teile als Kontext oder nicht unterstützte Arbeit hinterlassen. Prüfen Sie sie vor der Freigabe.",
   "kenGoal.archiveChat": "Gespräch speichern und neue Frage stellen (die letzten 5 Einträge bleiben erhalten)",
   "kenGoal.trackDecision": "Diese Entscheidung verfolgen",
-  "kenGoal.trackScope": "Dies gilt für Kens ursprüngliche Antwort. Sie erfassen die Ergebnisse. Nichts wird automatisch gesendet oder ausgeführt.",
+  "kenGoal.trackScope": "Verfolge die unten stehende Antwort. Du erfasst die Ergebnisse selbst. Es wird nichts automatisch gesendet oder ausgeführt.",
   "kenGoal.confirmTracking": "Ich habe die Fakten geprüft. Tracking starten",
   "kenGoal.tracking": "Deine Entscheidung wird verfolgt",
   "kenGoal.adaptDirect": "Ken nutzt dein letztes Ergebnis und dasselbe Modell für einen lokalen KI-Aufruf.",

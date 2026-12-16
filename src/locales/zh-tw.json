@@ -29,7 +29,7 @@
   "kenGoal.unassigned": "Ken 將這些部分保留為背景或無法支援的工作。批准前請檢查。",
   "kenGoal.archiveChat": "儲存對話並開始新問題（保留最近 5 項）",
   "kenGoal.trackDecision": "追蹤此決策",
-  "kenGoal.trackScope": "此適用 Ken 原始答案。您記錄結果。不會自動傳送或執行任何內容。",
+  "kenGoal.trackScope": "追蹤下方的回答。請自行記錄結果。系統不會自動傳送資訊或執行工作。",
   "kenGoal.confirmTracking": "已核實事實。開始追蹤",
   "kenGoal.tracking": "正在追蹤您的決策",
   "kenGoal.adaptDirect": "Ken 將使用您最新的結果與相同模型，僅進行一次本地 AI 呼叫。",

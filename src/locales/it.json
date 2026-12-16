@@ -29,7 +29,7 @@
   "kenGoal.unassigned": "Ken ha lasciato queste parti come contesto o lavoro non supportato. Controllale prima di approvare.",
   "kenGoal.archiveChat": "Salva la conversazione e inizia una nuova domanda (conserva gli ultimi 5 elementi)",
   "kenGoal.trackDecision": "Traccia questa decisione",
-  "kenGoal.trackScope": "Ciò si applica alla risposta originale di Ken. Registrerai i risultati. Non viene inviato o eseguito nulla automaticamente.",
+  "kenGoal.trackScope": "Monitora la risposta qui sotto. Sei tu a registrare i risultati. Non viene inviato né eseguito nulla in automatico.",
   "kenGoal.confirmTracking": "Ho verificato i fatti. Avvia il tracciamento",
   "kenGoal.tracking": "Tracciamento della tua decisione",
   "kenGoal.adaptDirect": "Ken utilizzerà l'ultimo risultato e lo stesso modello per una singola chiamata locale all'AI.",

@@ -29,7 +29,7 @@
   "kenGoal.unassigned": "Ken meninggalkan bagian ini sebagai konteks atau pekerjaan yang tidak didukung. Periksa sebelum menyetujui.",
   "kenGoal.archiveChat": "Simpan percakapan dan mulai pertanyaan baru (menjaga 5 item terakhir)",
   "kenGoal.trackDecision": "Lacak keputusan ini",
-  "kenGoal.trackScope": "Ini berlaku untuk jawaban asli Ken. Anda mencatat hasilnya. Tidak ada yang dikirim atau dijalankan secara otomatis.",
+  "kenGoal.trackScope": "Pantau jawaban di bawah ini. Anda mencatat hasilnya sendiri. Tidak ada yang dikirim atau dijalankan secara otomatis.",
   "kenGoal.confirmTracking": "Saya telah memverifikasi fakta. Mulai pelacakan",
   "kenGoal.tracking": "Melacak keputusan Anda",
   "kenGoal.adaptDirect": "Ken akan menggunakan hasil terbaru Anda dan model yang sama untuk satu panggilan AI lokal.",

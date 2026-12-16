@@ -3,10 +3,10 @@ import {selectionTask} from "./opc-selection.mjs";
 import {businessContext,businessGuidance} from "../apps/ai-pilot/opc-roles.js";
 import {approveTrial,initiative,leadCompany,recordResult} from "./opc-initiative.mjs";
 import {companySkills} from "./opc-skills.mjs";
-import {needsReach,reportedOutcome} from "./opc-measurement.js";
+import {needsReach,reportedOutcome,latestAdviceTurn} from "./opc-measurement.js";
 import {reviewCost} from "../apps/ai-pilot/opc-ken-history.mjs";
 import {approvedPolicyCheck,filmInvitation,campaignForTest,audienceTest,buyerQuestion,buyerQuestionsFor,pitchTest,compactInput,outputBudget,reusableTeam,usageRules} from "./opc-usage.mjs";
-import {adaptationBrief,chiefBrief,writingBrief,openTurn,checkTask,continueAdvice,discuss,finishTurn} from "./opc-room.mjs";
+import {adaptationBrief,chiefBrief,writingBrief,trackAnswer,trackedDecision,openTurn,checkTask,continueAdvice,discuss,finishTurn} from "./opc-room.mjs";
 import {companyLocation,localBrief,requiresLocalReview} from "./opc-jurisdiction.mjs";
 import {canRevise} from "./opc-revisions.js";
 import {adjust,intervention,assemble,companySearch,privatePlan,assignmentParts,matchAssignments,rehearse,approveTeam,observe,roster,videoSource} from "./opc-departments.mjs";
@@ -165,6 +165,8 @@ export function localObjectives(http,execute,skillRoot) {
         check(objective && body.objective===objective.id && objective.status==="review");
         const incomplete=objective.advisory && objective.summary?.replaced?.length;
         check(action==="kenReject" || (body.checkedFacts===true && !incomplete && !objective.answers.some(a=>a.warnings?.length)),"opc_invalid");
+        if (action==="kenAccept" && (body.trackTurn!==undefined || latestAdviceTurn(objective)))
+          objective=trackAnswer(objective,body.trackTurn);
         if (action==="kenAccept" && objective.initiative) objective=approveTrial(objective,body);
         return save({...objective,status:action==="kenAccept"?"accepted":"rejected",reviewedAt:Date.now()});
       }
@@ -222,7 +224,7 @@ export function localObjectives(http,execute,skillRoot) {
             outcome=reportedOutcome(measurement);
             privateAdvice=last.advisory===true && last.independent===true;
             direct=privateAdvice || (last.direct===true && last.advisory===true);
-            if (last.advisory && !last.summary?.replaced?.length) previousDecision=last.summary?.decision;
+            if (last.advisory && !last.summary?.replaced?.length) previousDecision=trackedDecision(last);
             priorVariable=last.variable;
             reuse=reusableTeam(last);
             const campaign=last.answers.find(a=>a.key==="marketing" && !a.warnings.length);

@@ -1,3 +1,10 @@
+// A readback of recorded metrics cannot replace a decision. Preserve an
+// unsuccessful newer question so the owner cannot accept a stale suggestion.
+export function latestAdviceTurn(job) {
+  if (!job?.direct || !job.advisory) return 0;
+  return (job.room??[]).findLastIndex(turn=>!turn.fact)+1;
+}
+
 export function reportedOutcome(row) {
   if (!row) return;
   const {metric,actual,target,gap,reach}=row;

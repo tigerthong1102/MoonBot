@@ -1,4 +1,4 @@
-import {reportedOutcome} from "./opc-measurement.js";
+import {reportedOutcome,latestAdviceTurn} from "./opc-measurement.js";
 import {unsupportedFigure} from "./opc-results.mjs";
 import {Fault} from "../apps/ai-pilot/ledger.mjs";
 
@@ -37,6 +37,18 @@ function requireRoom(job,body) {
     job.summary?.decision && !job.summary.replaced?.length;
   if (!job?.autoTeam || !(job.team || advisory) || job.id!==body.objective || !["accepted","review"].includes(job.status))
     throw new Fault(409,"opc_changed");
+}
+
+export function trackAnswer(job,turn) {
+  const last=job.room?.[turn-1];
+  if (!Number.isSafeInteger(turn) || turn<1 || turn!==latestAdviceTurn(job) ||
+      last?.status!=="answered" || last.target!=="ken" || !last.answer) throw new Fault(409,"opc_invalid");
+  return {...job,trackTurn:turn};
+}
+
+export function trackedDecision(job) {
+  const turn=job.trackTurn?job.room[job.trackTurn-1]:undefined;
+  return turn?turn.question+"\n"+turn.answer:job.summary?.decision;
 }
 
 export function checkTask(job,body) {
@@ -156,7 +168,7 @@ export async function continueAdvice(job,ask,review,profile) {
     if (response.status!=="summary") return;
     const label=vi?{actual:"Số thực tế",target:"Mục tiêu",gap:"Còn thiếu",reach:"Đã tiếp cận"}:
       {actual:"Actual",target:"Target",gap:"Shortfall",reach:"Reach"};
-    return fields.map(k=>outcome[k]===undefined?unknown:label[k]+" "+outcome[k]).join(" · ");
+    return {fact:"summary",answer:fields.map(k=>outcome[k]===undefined?unknown:label[k]+" "+outcome[k]).join(" · ")};
   }
   const summary=review(response,[job.goal,...history.map(turn=>turn.question),question].join("\n"));
   return summary.replaced?.length?undefined:summary.decision;

@@ -1925,3 +1925,24 @@ it("uses the selected local model once to interpret constraints and computes the
   expect(calls[0].keys).toEqual(["rule0"]);
   expect(job.providerCostMicros).toBe(0);
 });
+
+it("adapts the direct answer the owner confirmed even after another discussion",async()=>{
+  const {store,execute,plan,calls,page}=await setup("ken","How should I check demand?",undefined,undefined,{direct:true});
+  page.reply="Compare requests at the counter.";
+  const turn={...execute,action:"kenMeet",target:"ken",question:"Use only the counter.",limit:2};
+  const first=(await store.run(turn)).data;
+  expect(first.objective.room[0]).toMatchObject({answer:page.reply,status:"answered"});
+  const approve={...execute,revision:first.revision,action:"kenAccept",checkedFacts:true};
+  for(const trackTurn of [undefined,0,-1,2,"1"]) expect((await store.run({...approve,trackTurn})).error).toBe("opc_invalid");
+  const accepted=(await store.run({...approve,trackTurn:1})).data;
+  expect(accepted.objective.trackTurn).toBe(1);
+  page.reply="Keep a separate note.";
+  const later=(await store.run({...turn,question:"How should I log a complaint?",revision:accepted.revision,limit:3})).data;
+  const sample={...execute,action:"kenMeasure",metric:"leads",target:9,source:"Desk",confirmMeasurement:true};
+  const measured=(await store.run({...sample,revision:later.revision,actual:0,reach:27})).data;
+  const follow=await store.run({...plan,direct:undefined,revision:measured.revision,followUp:execute.objective});
+  expect(follow.error).toBeUndefined();
+  expect(calls.at(-1).data.previousDecision).toContain("Compare requests at the counter.");
+  expect(calls.at(-1).data.previousDecision).toContain("Use only the counter.");
+  expect(JSON.stringify(calls.at(-1).data)).not.toContain("Keep a separate note.");
+});

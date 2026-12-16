@@ -29,7 +29,7 @@
   "kenGoal.unassigned": "Ken はこれらの部分をコンテキストまたはサポートされていない作業として残しました。承認前に確認してください。",
   "kenGoal.archiveChat": "会話を保存し、新しい質問を開始（最後の 5 つの項目を保持）",
   "kenGoal.trackDecision": "この決定を追跡",
-  "kenGoal.trackScope": "これは Ken の元の回答に適用されます。結果を記録します。何も送信されたり自動実行されたりしません。",
+  "kenGoal.trackScope": "下の回答を追跡します。結果はご自身で記録してください。自動で送信や実行が行われることはありません。",
   "kenGoal.confirmTracking": "事実を確認しました。トラッキングを開始する",
   "kenGoal.tracking": "意思決定のトラッキング中",
   "kenGoal.adaptDirect": "Ken は最新の結果と同一モデルを使用して、1 回のローカル AI 呼び出しを実行します。",

@@ -165,7 +165,7 @@
   "kenGoal.unassigned": "Ken left these parts as context or unsupported work. Check them before approving.",
   "kenGoal.archiveChat": "Save conversation and start a new question (keeps the last 5 items)",
   "kenGoal.trackDecision": "Track this decision",
-  "kenGoal.trackScope": "This applies to Ken’s original answer. You record the results. Nothing is sent or run automatically.",
+  "kenGoal.trackScope": "Track the answer shown below. You record the results. Nothing is sent or run automatically.",
   "kenGoal.confirmTracking": "I checked the facts. Start tracking",
   "kenGoal.tracking": "Tracking your decision",
   "kenGoal.adaptDirect": "Ken will use your latest result and the same model for one local AI call.",

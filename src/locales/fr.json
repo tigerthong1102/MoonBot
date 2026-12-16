@@ -29,7 +29,7 @@
   "kenGoal.unassigned": "Ken a laissé ces parties comme contexte ou travail non pris en charge. Vérifiez-les avant d'approuver.",
   "kenGoal.archiveChat": "Enregistrer la conversation et poser une nouvelle question (conserve les 5 derniers éléments)",
   "kenGoal.trackDecision": "Suivre cette décision",
-  "kenGoal.trackScope": "Cela s'applique à la réponse originale de Ken. Vous enregistrez les résultats. Rien n'est envoyé ou exécuté automatiquement.",
+  "kenGoal.trackScope": "Suivez la réponse ci-dessous. Vous consignez les résultats. Rien n’est envoyé ni exécuté automatiquement.",
   "kenGoal.confirmTracking": "J'ai vérifié les faits. Commencer le suivi",
   "kenGoal.tracking": "Suivi de votre décision",
   "kenGoal.adaptDirect": "Ken utilisera votre dernier résultat et le même modèle pour un appel local IA unique.",

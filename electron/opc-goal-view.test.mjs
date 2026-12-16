@@ -634,3 +634,34 @@ it("keeps all sentences within their own bullet even when the item is long",asyn
   expect(view.querySelector("[data-bullet]").textContent).toBe(first);
   expect(view.querySelectorAll(":scope > span")).toHaveLength(2);
 });
+
+it.each(["en","vi"])("previews the latest direct answer and pins the approved turn in %s",locale=>{
+  const request=vi.fn(),labels=key=>goalText(locale,"kenGoal."+key);
+  const room=[{status:"answered",target:"ken",question:"Reduce cash cap",answer:"Revised choice"}];
+  const objective={id:"decision",direct:true,advisory:true,autoTeam:true,status:"review",model:"chosen",goal:"Original question",
+    room,calls:[],roles:[],answers:[],summary:{decision:"Old choice"}};
+  const render=overrides=>goalView({id:"co",revision:6,objective:{...objective,...overrides}},{node,locale,request,t:key=>key});
+  const tracking=view=>[...view.querySelectorAll("summary")].find(s=>s.textContent===labels("trackDecision"))?.parentElement;
+  const decision=view=>view.querySelector("[data-ken-decision]").textContent;
+  const view=render({});
+  expect(decision(view)).toContain("Revised choice");
+  const confirm=tracking(view);
+  expect(confirm.textContent).toContain("Reduce cash cap");
+  expect(confirm.textContent).toContain("Revised choice");
+  expect(confirm.textContent).not.toContain("Old choice");
+  confirm.querySelector("button").click();
+  expect(request).toHaveBeenCalledExactlyOnceWith("kenAccept",expect.objectContaining({trackTurn:1,revision:6,checkedFacts:true}));
+  for (const fact of ["summary","actual"]) {
+    const report={...room[0],answer:"Reported count",fact};
+    expect(decision(render({room:[report]}))).toContain("Old choice");
+    expect(decision(render({room:[...room,report]}))).toContain("Revised choice");
+  }
+  const later=[...room,{...room[0],answer:"Other question"}];
+  expect(decision(render({status:"accepted",trackTurn:1,room:later}))).toContain("Revised choice");
+  expect(decision(render({status:"accepted",room:later}))).toContain("Old choice");
+  for(const status of ["failed","unverified"]) {
+    const held=render({room:[...room,{status,target:"ken",question:"Withdraw this offer"}]});
+    expect(tracking(held)).toBeUndefined();
+    expect(decision(held)).not.toContain("Old choice");
+  }
+});

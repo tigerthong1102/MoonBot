@@ -29,7 +29,7 @@
   "kenGoal.unassigned": "Ken zostawił te fragmenty jako kontekst lub niezrealizowaną pracę. Sprawdź je przed zatwierdzeniem.",
   "kenGoal.archiveChat": "Zapisz rozmowę i rozpocznij nowe pytanie (zachowuje ostatnie 5 elementów)",
   "kenGoal.trackDecision": "Śledź to postanowienie",
-  "kenGoal.trackScope": "Dotyczy to pierwotnej odpowiedzi Kena. Ty rejestrujesz wyniki. Nic nie jest wysyłane ani uruchamiane automatycznie.",
+  "kenGoal.trackScope": "Śledź odpowiedź poniżej. Wyniki zapisujesz samodzielnie. Nic nie jest automatycznie wysyłane ani uruchamiane.",
   "kenGoal.confirmTracking": "Sprawdziłem fakty. Uruchom śledzenie",
   "kenGoal.tracking": "Śledzenie Twojej decyzji",
   "kenGoal.adaptDirect": "Ken wykorzysta Twój najnowszy wynik i ten sam model do jednego lokalnego wywołania AI.",

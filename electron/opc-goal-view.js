@@ -2,7 +2,7 @@ import {marketPanel,suggestCompetitors} from "./opc-competitors.js";
 import {reading} from "./opc-reading.js";
 import {initiativeView,showTrial} from "./opc-initiative-view.js";
 import {skillPanel} from "./opc-skill-view.js";
-import {measurementSummary,needsReach,validReach} from "./opc-measurement.js";
+import {measurementSummary,needsReach,validReach,latestAdviceTurn} from "./opc-measurement.js";
 import {costPanel,showEstimate} from "./opc-cost-view.js";
 import {marginPanel} from "./opc-margin.js";
 import {roomPanel,speaker} from "./opc-room-view.js";
@@ -158,7 +158,11 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice,sho
       line(t("kenGoal.verified"),answer.exact,history);
     }
     if (previous.advisory && previous.summary?.replaced?.length) history.append(node("p",t("kenGoal.invalidAnswer")));
-    else line(t("kenGoal.previous"),previous.summary?.decision,history);
+    else {
+      const pin=previous.trackTurn?previous.room[previous.trackTurn-1]:undefined;
+      line(t("kenGoal.previous"),pin?.answer??previous.summary?.decision,history);
+      if (pin) line(t("kenGoal.answer"),previous.summary?.decision,history);
+    }
     if (previous.direct) for (const turn of previous.room??[]) {
       if (turn.status!=="answered") continue;
       line(t("kenGoal.owner"),turn.question,history);
@@ -239,11 +243,18 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice,sho
     update();
     return box;
   }
+  const turnNumber=conversation?latestAdviceTurn(o):tracking?o.trackTurn:undefined;
+  const chosen=turnNumber?o.room[turnNumber-1]:undefined;
+  const ready=chosen?.target==="ken" && chosen.status==="answered" && !!chosen.answer;
   if (o.summary) {
     const summary=node("section");
     summary.dataset.kenDecision="";
     if (o.advisory && o.summary.replaced?.length) summary.append(node("p",t("kenGoal.invalidAnswer")));
-    else {
+    else if (chosen) {
+      line(t("kenGoal.owner"),chosen.question,summary);
+      if (ready) line(t("kenGoal.answer"),chosen.answer,summary);
+      else summary.append(node("p",t(chosen.status==="unverified"?"kenGoal.unverifiedReply":"kenGoal.noReply")));
+    } else {
       if (o.summary.replaced?.length) summary.append(node("p",t("kenGoal.unverifiedSummary")));
       line(t(o.advisory?"kenGoal.answer":"kenGoal.recommendation"),o.summary.decision,summary);
     }
@@ -252,7 +263,13 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice,sho
     box.append(summary);
   }
   if (o.skill) line(t("kenGoal.skills"),o.skill.name+" · "+o.skill.source);
-  const requestLine=line(t(o.direct?"kenGoal.owner":"goalField"),o.goal);
+  const original=chosen?node("details"):box;
+  if (chosen) {
+    original.append(node("summary",t("kenGoal.previous")));
+    box.append(original);
+  }
+  const requestLine=line(t(o.direct?"kenGoal.owner":"goalField"),o.goal,original);
+  if (chosen) line(t("kenGoal.answer"),o.summary.decision,original);
   if (requestLine) requestLine.dataset.owner="";
   if (o.autoTeam && (!o.advisory || o.locality)) line(t("kenGoal.locationStep"),o.locality?.check??t("kenGoal.noArea"));
   const tokens=o.calls.reduce((n,c)=>n+[c.input,c.output].filter(x=>Number.isSafeInteger(x) && x>0).reduce((a,b)=>a+b,0),0);
@@ -369,11 +386,13 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice,sho
   if (o.autoTeam && (o.team || (o.advisory && !o.summary?.replaced?.length)) &&
       ["review","accepted"].includes(o.status) && !data.paused && !data.stale)
     box.append(roomPanel(o,{node,t,names,scope,button,request,launch}));
-  if (conversation && !data.paused && !data.stale) {
+  if (conversation && (!turnNumber || ready) && !data.paused && !data.stale) {
     const track=node("details");
     track.append(node("summary",t("kenGoal.trackDecision")),node("p",t("kenGoal.trackScope")));
-    line(t("kenGoal.answer"),o.summary.decision,track);
-    button(t("kenGoal.confirmTracking"),()=>request("kenAccept",{...scope,checkedFacts:true}),track);
+    if (ready) line(t("kenGoal.owner"),chosen.question,track);
+    line(t("kenGoal.answer"),ready?chosen.answer:o.summary.decision,track);
+    const target=ready?{trackTurn:turnNumber}:{};
+    button(t("kenGoal.confirmTracking"),()=>request("kenAccept",{...scope,...target,checkedFacts:true}),track);
     box.append(track);
   }
   if (!conversation && o.status==="review" && !data.paused && !data.stale) {

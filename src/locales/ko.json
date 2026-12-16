@@ -29,7 +29,7 @@
   "kenGoal.unassigned": "Ken은 이 부분을 컨텍스트나 지원되지 않는 작업으로 남겨두었습니다. 승인 전 확인하세요.",
   "kenGoal.archiveChat": "대화 저장 및 새 질문 시작 (최근 5 개 항목 유지)",
   "kenGoal.trackDecision": "이 결정 추적",
-  "kenGoal.trackScope": "이는 Ken의 원래 답변에 적용됩니다. 결과를 기록합니다. 자동 전송 또는 실행은 없습니다.",
+  "kenGoal.trackScope": "아래 답변을 추적합니다. 결과는 직접 기록하세요. 자동으로 전송되거나 실행되는 작업은 없습니다.",
   "kenGoal.confirmTracking": "사실을 확인했습니다. 추적 시작",
   "kenGoal.tracking": "결정 사항 추적 중",
   "kenGoal.adaptDirect": "Ken은 최신 결과와 동일한 모델을 사용하여 로컬 AI 호출 1회를 수행합니다.",

@@ -29,7 +29,7 @@
   "kenGoal.unassigned": "Ken bu bölümleri bağlam veya desteklenmeyen iş olarak bıraktı. Onaylamadan önce kontrol edin.",
   "kenGoal.archiveChat": "Sohbeti kaydet ve yeni bir soru başlat (son 5 öğeyi korur)",
   "kenGoal.trackDecision": "Bu kararı takip et",
-  "kenGoal.trackScope": "Bu, Ken'in orijinal cevabına uygulanır. Sonuçları kaydedersiniz. Hiçbir şey otomatik olarak gönderilmez veya çalıştırılmaz.",
+  "kenGoal.trackScope": "Aşağıdaki yanıtı takip edin. Sonuçları siz kaydedersiniz. Hiçbir şey otomatik olarak gönderilmez veya çalıştırılmaz.",
   "kenGoal.confirmTracking": "Faktleri kontrol ettim. Takibi başlat",
   "kenGoal.tracking": "Kararınızı takip ediyor",
   "kenGoal.adaptDirect": "Ken, en son sonucu ve aynı modeli kullanarak yerel bir AI çağrısı yapacak.",

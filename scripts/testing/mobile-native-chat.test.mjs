@@ -761,7 +761,7 @@ it("binds companion history confirmation to its signed-in account and original g
 it("returns the active-turn erasure instruction in the mobile client's requested language", async () => {
   const token = await signIn("alice");
   fixture.ledger.db.prepare("INSERT INTO mobile_history_writers VALUES (?,?,?)").run(randomUUID(),"alice",Date.now()+60000);
-  for (const [language,notice] of [["vi","Hãy chờ lượt chat hiện tại hoàn tất rồi thử lại."],["en","Wait for the current chat request to finish, then try again."]]) {
+  for (const [language,notice] of [["vi","Hãy chờ yêu cầu hiện tại trong cuộc trò chuyện hoàn tất rồi thử lại."],["en","Wait for the current chat request to finish, then try again."]]) {
     const response = await fetch(fixture.url+"/api/mobile-history/erase",{method:"POST",
       headers:{authorization:"Bearer "+token,"content-type":"application/json","accept-language":language},
       body:JSON.stringify({account:"alice",historyGeneration:0,confirm:"erase-standalone-history"})});

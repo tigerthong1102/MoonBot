@@ -137,7 +137,9 @@ function manifestFromFile(path: string): SkillManifest | null {
     if (!result.success) return null;
     const manifest: SkillManifest = {};
     for (const [name, entry] of Object.entries(result.data)) {
-      if (isSkillName(name)) manifest[name] = entry;
+      // Unreleased builds could write a private lesson without an owner binding.
+      // Never load it as an ordinary skill, including on startup or library migration.
+      if (isSkillName(name) && !entry.privateLesson) manifest[name] = entry;
     }
     return manifest;
   } catch {
@@ -423,7 +425,7 @@ function skillContentMatches(botId: string, name: string, entry: SkillManifestEn
 }
 
 function skillListing(botId: string, name: string, entry: SkillManifestEntry): SkillListing {
-  const { appliedStageId, privateLesson: _privateLesson, storageRevision: _storageRevision, package: _package, allBots: mark, ...visible } = entry;
+  const { appliedStageId, storageRevision: _storageRevision, package: _package, allBots: mark, ...visible } = entry;
   const intact = skillContentMatches(botId, name, entry);
   return {
     name,
@@ -633,7 +635,6 @@ export function removeSkill(botId: string, name: string): { removed: true } | { 
 export type StagedSkillAction = "create" | "update";
 
 export interface StagedSkillWrite {
-  privateLesson?: true;
   id: string;
   action: StagedSkillAction;
   name: string;
@@ -686,7 +687,12 @@ function readStaged(botId: string): StagedStore {
     try {
       const parsed: unknown = JSON.parse(readFileSync(securePath, "utf8"));
       const result = stagedStoreSchema.safeParse(parsed);
-      if (result.success) return result.data;
+      if (result.success) {
+        for (const [id, write] of Object.entries(result.data.writes)) {
+          if (write.privateLesson) delete result.data.writes[id];
+        }
+        return result.data;
+      }
     } catch {
     }
     return { writes: {} };
@@ -808,7 +814,7 @@ function installPreparedSkill(
   botId: string,
   source: string,
   prepared: PreparedSkillFiles,
-  options: { enabled: boolean; privateLesson?: true; appliedStageId?: string; package?: SkillPackageStamp; github?: GitHubSkillOrigin },
+  options: { enabled: boolean; appliedStageId?: string; package?: SkillPackageStamp; github?: GitHubSkillOrigin },
 ): SkillListing | { error: string } {
   const name = prepared.parsed.name;
   const manifest = readManifest(botId);
@@ -842,7 +848,6 @@ function installPreparedSkill(
     skippedFiles: prepared.skippedFiles,
     ...(referencesSha256 ? { referencesSha256 } : {}),
     appliedStageId: options.appliedStageId,
-    ...(options.privateLesson && { privateLesson: true }),
     ...(options.package ? { package: options.package } : {}),
     ...(options.github ? { github: options.github } : {}),
   };
@@ -884,7 +889,7 @@ function updatePreparedSkill(
   botId: string,
   source: string,
   prepared: PreparedSkillFiles,
-  options: { appliedStageId: string; privateLesson?: true; baseSha256: string; baseAppliedStageId: string },
+  options: { appliedStageId: string; baseSha256: string; baseAppliedStageId: string },
 ): SkillListing | { error: string } {
   const name = prepared.parsed.name;
   const manifest = readManifest(botId);
@@ -941,7 +946,6 @@ function updatePreparedSkill(
       warnings: prepared.warnings,
       skippedFiles: prepared.skippedFiles,
       appliedStageId: options.appliedStageId,
-      ...(options.privateLesson && { privateLesson: true }),
       storageRevision,
     };
     latestManifest[name] = entry;
@@ -960,7 +964,6 @@ export function stageSkillWrite(
   botId: string,
   input: {
     action: StagedSkillAction;
-    privateLesson?: boolean;
     targetName?: string;
     /** A reference with empty content removes that file. */
     files: Array<{ path: string; content: string }>;
@@ -1058,7 +1061,6 @@ export function stageSkillWrite(
     return { error: `skill "${parsed.name}" already matches the proposed SKILL.md` };
   }
   const entry: StagedSkillWrite = {
-    ...((input.privateLesson || existing?.privateLesson) && { privateLesson: true }),
     id: randomUUID(),
     action: input.action,
     name: parsed.name,
@@ -1160,11 +1162,9 @@ export function applyStagedSkillWrite(
     ? installPreparedSkill(botId, staged.source, prepared, {
         enabled: true,
         appliedStageId: id,
-        privateLesson: staged.privateLesson,
       })
     : updatePreparedSkill(botId, staged.source, prepared, {
         appliedStageId: id,
-        privateLesson: staged.privateLesson,
         baseSha256: staged.baseSha256!,
         baseAppliedStageId: staged.baseAppliedStageId!,
       });
@@ -1272,7 +1272,6 @@ export function listBotSkillsWithOrigin(bot: LibraryBot, assignedLibrary: readon
 }
 
 export interface MigratableSkillCopy {
-  privateLesson?: true;
   name: string;
   directory: string | null;
   sha256: string;
@@ -1293,7 +1292,6 @@ export function listMigratableSkills(botId: string): MigratableSkillCopy[] {
     .map(([name, entry]) => ({
       name,
       directory: skillDirectory(botId, name, entry),
-      privateLesson: entry.privateLesson,
       sha256: entry.sha256,
       enabled: entry.enabled,
       source: entry.source,

@@ -562,9 +562,9 @@ export function createSkillsLibraryHost(deps: SkillsLibraryHostDeps) {
     },
 
     /** A settlement still pending keeps its stage bound to the private copy, so it waits for the receipt's Share button. */
-    afterOwnApply<T extends { settlementPending?: boolean }>(botId: string, threadId: string, staged: { id: string; name: string; privateLesson?: true }, applied: T):
+    afterOwnApply<T extends { settlementPending?: boolean }>(botId: string, threadId: string, staged: { id: string; name: string }, applied: T):
       T & { shared?: string; shareError?: string } {
-      if (staged.privateLesson || mode() !== "auto" || applied.settlementPending) return applied;
+      if (mode() !== "auto" || applied.settlementPending) return applied;
       const receipt = store.messagesFor(threadId).findLast((message) => message.card?.skillRequest?.stagedId === staged.id);
       const shared = shareFromBot(botId, staged.name, receipt ? { threadId, messageId: receipt.id } : undefined);
       return "error" in shared ? { ...applied, shareError: shared.error } : { ...applied, shared: summaryLine(shared) };

@@ -1,7 +1,7 @@
 <resources>
     <string name="team_title">بررسی گروهی</string>
     <string name="team_start">شروع بررسی گروهی</string>
-    <string name="team_next">مرحله بعد</string>
+    <string name="team_next">مرحلهٔ بعد</string>
     <string name="team_check">بررسی وضعیت</string>
     <string name="team_stop">توقف مراحل بعدی</string>
     <string name="team_progress">مراحل</string>

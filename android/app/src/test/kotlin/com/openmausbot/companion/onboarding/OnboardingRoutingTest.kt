@@ -83,7 +83,7 @@ class OnboardingRoutingTest {
         mount(OnboardingScene())
         compose.onNodeWithText(OnboardingCopy.WELCOME_TITLE).assertIsDisplayed()
         compose.onNodeWithText("Xây dựng đội ngũ AI của bạn").assertIsDisplayed()
-        val mobileEntry = compose.onNodeWithText("Chat không cần máy tính")
+        val mobileEntry = compose.onNodeWithText("Trò chuyện không cần máy tính")
         if (compose.activity.getString(com.openmausbot.companion.R.string.startupbot_mobile_origin).isEmpty()) {
             mobileEntry.assertDoesNotExist()
         } else {

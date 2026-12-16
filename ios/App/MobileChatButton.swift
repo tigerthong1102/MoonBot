@@ -38,6 +38,8 @@ struct MobileChatButton: View {
                 else { choosingAccount = true }
             } label: {
                 Label { Text(title, tableName: "StartupBotMobile") } icon: { Image(systemName: "bubble.left.and.bubble.right") }
+                    .lineLimit(nil)
+                    .multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -53,6 +55,24 @@ struct MobileChatButton: View {
                 Button { presenting = true } label: { Text("Sign in to another account", tableName: "StartupBotMobile") }
             }
             .sheet(isPresented: $presenting) { MobileEmailLogin(connection: connection, title: title).environmentObject(session) }
+        }
+    }
+}
+
+private struct LoginField: View {
+    let label: Text
+    @Binding var value: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            label
+                .font(.subheadline)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityHidden(true)
+            TextField(text: $value, prompt: Text(verbatim: "")) { label }
+                .accessibilityLabel(label)
+                .textFieldStyle(.roundedBorder)
+                .environment(\.layoutDirection, .leftToRight)
         }
     }
 }
@@ -77,7 +97,8 @@ private struct MobileEmailLogin: View {
                     .font(.title2)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
-                TextField("Email", text: $email)
+                LoginField(label: Text("Email", tableName: "StartupBotMobile"), value: $email)
+                    .accessibilityIdentifier("mobile-login-email")
                     .textInputAutocapitalization(.never).autocorrectionDisabled()
                     .keyboardType(.emailAddress).textContentType(.emailAddress)
                     .disabled(form.acceptsCode || submitting)
@@ -93,32 +114,48 @@ private struct MobileEmailLogin: View {
                 }
                 if form.acceptsCode {
                     if form.handoffAvailable {
-                        Toggle(isOn: $form.allowDrafts) { Text("Send desktop tasks to my receiving computer", tableName: "StartupBotMobile") }
+                        Toggle(isOn: $form.allowDrafts) {
+                            Text("Send desktop tasks to my receiving computer", tableName: "StartupBotMobile")
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
-                    Toggle(isOn: $form.saveHistory) { Text("Save chats to my account", tableName: "StartupBotMobile") }
+                    Toggle(isOn: $form.saveHistory) {
+                        Text("Save chats to my account (required)", tableName: "StartupBotMobile")
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                     if let device, let url = try? device.browserURL() {
                         Text("Enter this code in your browser, then return here to sign in.", tableName: "StartupBotMobile")
                         Text(verbatim: device.code).monospaced()
+                            .environment(\.layoutDirection, .leftToRight)
                         Link(destination: url) { Text("Open in browser", tableName: "StartupBotMobile") }
                     } else {
-                        TextField(text: $form.code) { Text("Email code", tableName: "StartupBotMobile") }
+                        LoginField(label: Text("Email code", tableName: "StartupBotMobile"), value: $form.code)
+                            .accessibilityIdentifier("mobile-login-code")
                             .keyboardType(.numberPad).textContentType(.oneTimeCode)
+                        Text("If you get a code, enter it here. To request another code, select “Change email”, then “Send email code”.", tableName: "StartupBotMobile")
+                            .font(.footnote).foregroundStyle(Color.primary.opacity(0.78))
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                     Button { device = nil; form = MobileCodeForm(); error = nil } label: {
-                        Text("Change email or resend", tableName: "StartupBotMobile")
+                        Text("Change email", tableName: "StartupBotMobile")
                     }.disabled(submitting)
                 }
                 if let error { Text(error).foregroundStyle(.red) }
                 if !form.acceptsCode {
-                    Text("Email code only for accounts without a password", tableName: "StartupBotMobile")
-                        .font(.footnote).foregroundStyle(.secondary)
+                    Text("Only accounts without a password can use a code sent by email.", tableName: "StartupBotMobile")
+                        .font(.footnote).foregroundStyle(Color.primary.opacity(0.78))
                 }
                 Button { submitting = true } label: {
                     if submitting { ProgressView() }
                     else if form.acceptsCode { Text("Sign in", tableName: "StartupBotMobile") }
                     else { Text("Send email code", tableName: "StartupBotMobile") }
-                }.disabled(submitting || email.isEmpty || (form.acceptsCode && ((device == nil && form.code.isEmpty) || !form.saveHistory)))
+                }
+                .accessibilityIdentifier("mobile-login-send")
+                .disabled(submitting || email.isEmpty || (form.acceptsCode && ((device == nil && form.code.isEmpty) || !form.saveHistory)))
             }
+            .multilineTextAlignment(.leading)
+            .lineLimit(nil)
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle(Text("Sign in", tableName: "StartupBotMobile"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { Button("Cancel") { dismiss() }.accessibilityIdentifier("mobile-login-cancel") }

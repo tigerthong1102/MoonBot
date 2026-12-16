@@ -266,3 +266,29 @@ describe("Select on a touch screen", () => {
     expect(picked).toEqual(["cherry"]);
   });
 });
+
+it("searches by native label, English name and id without changing selection while typing", async () => {
+  const search = { label: "Search", empty: "No results", terms: new Map([["vi", ["Vietnamese"]], ["ja", ["Japanese"]]]) };
+  await mount(createElement(Controlled, { initial: "ja", search }, option("", "System"), option("ja", "日本語"), option("vi", "Tiếng Việt")));
+  await act(async () => trigger().click());
+  const field = document.querySelector<HTMLInputElement>("input[role=combobox]")!;
+  expect(document.activeElement).toBe(field);
+  const input = async (value: string) => act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field, value);
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  for (const term of ["tieng viet", "Tiếng", "Vietnamese", "vi"]) {
+    await input(term);
+    expect(active()).toBe("vi");
+    expect(trigger().textContent).toBe("日本語");
+  }
+  await input("unknown");
+  expect(active()).toBeUndefined();
+  expect(document.querySelector("[role=status]")?.textContent).toBe("No results");
+  await key("Enter");
+  expect(trigger().textContent).toBe("日本語");
+  await input("vi");
+  await key("Enter");
+  expect(trigger().textContent).toBe("Tiếng Việt");
+  expect(document.activeElement).toBe(trigger());
+});

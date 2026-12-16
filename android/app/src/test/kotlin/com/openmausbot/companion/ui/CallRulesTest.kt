@@ -1,6 +1,7 @@
 // Modified for StartupBot; original copyright and license retained.
 package com.openmausbot.companion.ui
 
+import com.openmausbot.companion.R
 import com.openmausbot.companion.core.ConfigFlag
 import com.openmausbot.companion.core.ConfigStatus
 import com.openmausbot.companion.core.Message
@@ -139,14 +140,14 @@ class CallRulesTest {
     fun `voice settings offer the key only under ElevenLabs`() {
         val ready = ConfigStatus(tts = ConfigFlag(configured = true))
         val system = ConfigStatus(tts = ConfigFlag(configured = true, provider = "system"))
-        assertEquals("Ready", VoiceSettingsRules.statusText(ready))
-        assertEquals("Not set up", VoiceSettingsRules.statusText(ConfigStatus(tts = ConfigFlag(configured = false))))
+        assertEquals(R.string.ui_voice_ready, VoiceSettingsRules.statusText(ready))
+        assertEquals(R.string.ui_voice_not_set_up, VoiceSettingsRules.statusText(ConfigStatus(tts = ConfigFlag(configured = false))))
         assertNull(VoiceSettingsRules.statusText(null))
         assertTrue(VoiceSettingsRules.showsKeyField(ready))
         assertTrue(VoiceSettingsRules.showsKeyField(null))
         assertFalse(VoiceSettingsRules.showsKeyField(system))
-        assertEquals("Replace key", VoiceSettingsRules.saveLabel(ready))
-        assertEquals("Save key", VoiceSettingsRules.saveLabel(null))
+        assertEquals(R.string.ui_voice_replace_key, VoiceSettingsRules.saveLabel(ready))
+        assertEquals(R.string.ui_voice_save_key, VoiceSettingsRules.saveLabel(null))
         assertTrue(VoiceSettingsRules.canSave("sk", saving = false))
         assertFalse(VoiceSettingsRules.canSave("  ", saving = false))
         assertFalse(VoiceSettingsRules.canSave("sk", saving = true))

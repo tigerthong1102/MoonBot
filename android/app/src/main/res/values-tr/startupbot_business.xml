@@ -6,7 +6,7 @@
         <item>Henüz belli değil</item>
         <item>Diğer — kendiniz girin</item>
         <item>Yazılım aboneliği</item>
-        <item>Ajans veya serbest çalışma</item>
+        <item>Ajans veya serbest çalışan</item>
         <item>Çevrimiçi mağaza</item>
         <item>Pazarlama ve reklam</item>
         <item>Gayrimenkul</item>
@@ -15,11 +15,11 @@
         <item>Toptan satış ve dağıtım</item>
         <item>Üretim</item>
         <item>İnşaat ve iç tasarım</item>
-        <item>Yeme içme</item>
+        <item>Yeme içme ve ağırlama hizmetleri</item>
         <item>Seyahat ve konaklama</item>
         <item>Eğitim ve öğretim</item>
         <item>Sağlık ve bakım</item>
-        <item>Güzellik ve spor</item>
+        <item>Güzellik ve fitness</item>
         <item>Tarım</item>
         <item>Ulaşım ve lojistik</item>
         <item>Teknoloji ve BT hizmetleri</item>
@@ -33,7 +33,7 @@
     <string name="ken_remember">Bu görevi hesabımda en fazla 24 saat şifreli olarak sakla</string>
     <string name="ken_saved">Ken’in kayıtlı görevleri</string>
     <string name="ken_empty">Kayıtlı görev yok</string>
-    <string name="ken_expires">Son kullanma</string>
+    <string name="ken_expires">Geçerlilik sonu</string>
     <string name="ken_forget">Kayıtlı kopya silinsin ve sonraki adımlar durdurulsun mu?</string>
     <string name="ken_unavailable">Kayıtlı görev açılamadı. Yenileyip tekrar deneyin.</string>
 </resources>

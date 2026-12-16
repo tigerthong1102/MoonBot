@@ -495,7 +495,7 @@ struct NewSectionSheet: View {
                 }
 
                 VStack(alignment: .leading, spacing: 10) {
-                    Text("\(selection.selectedIDs.count) bot\(selection.selectedIDs.count == 1 ? "" : "s")")
+                    Text("\(selection.selectedIDs.count) bots")
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(Color.secondary)
                     selectedBotChips

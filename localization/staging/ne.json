@@ -1,0 +1,41 @@
+{
+  "source": "712537a76efe8bc82e00aff737779072190a0a7cc8dc107c55ea31afe0e31079",
+  "desktop": {
+    "brand.slogan": "आफ्नो AI टोली बनाउनुहोस्",
+    "native.accountChat.deviceLogin": "दर्ता गर्नुहोस् वा साइन इन गर्नुहोस्",
+    "native.accountChat.browserOpen": "ब्राउजरमा खोल्नुहोस्",
+    "native.accountChat.deviceMatch": "आफ्नो ब्राउजरमा यो कोड हाल्नुहोस्। त्यसपछि साइन इन गर्न यहाँ फर्कनुहोस्।",
+    "native.accountChat.deviceExpired": "यो डिभाइसको कोड अब मान्य छैन। साइन इन गर्ने प्रक्रिया फेरि सुरु गर्नुहोस्।",
+    "native.accountChat.devicePending": "ब्राउजरमा स्वीकृतिको प्रतीक्षा हुँदै छ।",
+    "native.accountChat.legacyCode": "इमेलबाट कोड पठाउनुहोस् (पासवर्ड नभएका खाताका लागि मात्र)",
+    "native.accountChat.accountSecurity": "खाताको सुरक्षा",
+    "personalInbox.signIn": "साइन इन गर्नुहोस्",
+    "native.accountChat.saving": "मेरो खातामा च्याटहरू सुरक्षित गर्नुहोस् (अनिवार्य)",
+    "native.accountChat.codeLabel": "इमेलमा आएको कोड",
+    "cloudBuy.signIn.codeLabel": "{email} मा पठाइएको ८ अङ्कको कोड हाल्नुहोस्",
+    "cloudBuy.signIn.invalidEmail": "name@example.com जस्तो इमेल ठेगाना हाल्नुहोस्।",
+    "onboarding.meet.sendCode": "कोड पठाउनुहोस्",
+    "native.accountChat.terms": "म आफ्ना सन्देशहरू र यस च्याटमा हालै भएको कुराकानी AI सेवा प्रदायकलाई पठाउन र AI प्रयोगको शुल्क मेरो खातामा बाँकी रहेको रकमबाट तिर्न सहमत छु।",
+    "native.accountChat.change": "इमेल बदल्नुहोस्",
+    "native.accountChat.sign": "साइन इन गर्नुहोस्",
+    "native.accountChat.emailLabel": "इमेल"
+  },
+  "mobile": {
+    "mobile_email": "इमेल",
+    "mobile_change_email": "इमेल बदल्नुहोस्",
+    "mobile_invalid_email": "मान्य इमेल ठेगाना हाल्नुहोस्।",
+    "mobile_send_code": "इमेलबाट कोड पठाउनुहोस्",
+    "mobile_legacy_code": "इमेलबाट पठाइएको कोड पासवर्ड नभएका खाताका लागि मात्र प्रयोग गर्न सकिन्छ।",
+    "mobile_code_help": "कोड पाउनुभयो भने यहाँ हाल्नुहोस्। अर्को कोड माग्न पहिले “इमेल बदल्नुहोस्” र त्यसपछि “इमेलबाट कोड पठाउनुहोस्” छान्नुहोस्।",
+    "ui_onboardingcopy_welcome_subtitle": "आफ्नो AI टोली बनाउनुहोस्",
+    "mobile_device_login": "दर्ता गर्नुहोस् वा साइन इन गर्नुहोस्",
+    "mobile_device_open": "ब्राउजरमा खोल्नुहोस्",
+    "mobile_device_match": "आफ्नो ब्राउजरमा यो कोड हाल्नुहोस्। त्यसपछि साइन इन गर्न यहाँ फर्कनुहोस्।",
+    "mobile_device_expired": "यो डिभाइसको कोड अब मान्य छैन। साइन इन गर्ने प्रक्रिया फेरि सुरु गर्नुहोस्।",
+    "mobile_device_pending": "ब्राउजरमा स्वीकृतिको प्रतीक्षा हुँदै छ।",
+    "mobile_account_security": "खाताको सुरक्षा",
+    "mobile_sign_in": "साइन इन गर्नुहोस्",
+    "mobile_save_history": "मेरो खातामा च्याटहरू सुरक्षित गर्नुहोस् (अनिवार्य)",
+    "mobile_otp": "इमेलमा आएको कोड"
+  }
+}

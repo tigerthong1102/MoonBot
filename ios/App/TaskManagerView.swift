@@ -34,7 +34,7 @@ struct TaskManagerView: View {
 
     private var matchingRoomTasks: [BotTask] {
         let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
-        return tasks.filter { query.isEmpty || $0.displayTitle.localizedCaseInsensitiveContains(query) }
+        return tasks.filter { query.isEmpty || $0.localizedDisplayTitle.localizedCaseInsensitiveContains(query) }
     }
 
     var body: some View {
@@ -113,7 +113,7 @@ struct TaskManagerView: View {
             Button("Cancel", role: .cancel) { taskToDelete = nil }
         } message: {
             if let task = taskToDelete {
-                Text("Delete “\(task.displayTitle)” and its conversation? This cannot be undone.")
+                Text("Delete “\(task.localizedDisplayTitle)” and its conversation? This cannot be undone.")
             }
         }
     }
@@ -121,7 +121,7 @@ struct TaskManagerView: View {
     @ViewBuilder private var threadSections: some View {
         switch current {
         case let .bot(bot):
-            let groups = bot.threadGroups(matching: search)
+            let groups = bot.localizedThreadGroups(matching: search)
             if groups.isEmpty {
                 emptySearch
             } else {
@@ -145,7 +145,7 @@ struct TaskManagerView: View {
                                 Text(verbatim: project.name)
                             }
                         } else {
-                            Text(bot.projects?.isEmpty == false ? "Unfiled" : "Threads")
+                            Text(bot.projects?.isEmpty == false ? LocalizedStringKey("Unfiled") : LocalizedStringKey("Threads"))
                         }
                     }
                 }
@@ -228,8 +228,8 @@ struct TaskManagerView: View {
         }
     }
 
-    private func showError(_ fallback: String) {
-        errorMessage = session.actionError ?? fallback
+    private func showError(_ fallback: LocalizedStringResource) {
+        errorMessage = session.actionError ?? AppLanguage.message(fallback)
         session.actionError = nil
     }
 

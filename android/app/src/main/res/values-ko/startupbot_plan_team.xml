@@ -1,6 +1,6 @@
 <resources>
-    <string name="team_title">팀 분석</string>
-    <string name="team_start">팀 분석 시작</string>
+    <string name="team_title">팀 검토</string>
+    <string name="team_start">팀 검토 시작</string>
     <string name="team_next">다음 단계</string>
     <string name="team_check">상태 확인</string>
     <string name="team_stop">이후 단계 중지</string>
@@ -16,11 +16,11 @@
     <string name="team_operations">운영</string>
     <string name="team_coordinator">요약</string>
     <string name="team_stopped">중지됨</string>
-    <string name="team_clear">분석 지우기</string>
+    <string name="team_clear">검토 내용 지우기</string>
     <string name="team_completed">완료됨</string>
     <string name="team_wait">처리 중…</string>
-    <string name="team_note">다섯 가지 분석과 요약이 제공됩니다. 각 단계는 직접 시작하세요.</string>
-    <string name="team_auto">Ken이 팀과 모델 선택</string>
+    <string name="team_note">검토 5건과 요약이 제공됩니다. 각 단계는 직접 시작하세요.</string>
+    <string name="team_auto">Ken이 팀과 모델을 선택합니다</string>
     <string name="team_auto_note">각 단계를 승인하세요. 최대 7단계입니다.</string>
     <string name="team_audit">독립 검토</string>
 </resources>

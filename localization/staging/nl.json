@@ -1,0 +1,41 @@
+{
+  "source": "712537a76efe8bc82e00aff737779072190a0a7cc8dc107c55ea31afe0e31079",
+  "desktop": {
+    "brand.slogan": "Stel je eigen AI-team samen",
+    "native.accountChat.deviceLogin": "Account aanmaken of inloggen",
+    "native.accountChat.browserOpen": "Openen in browser",
+    "native.accountChat.deviceMatch": "Voer deze code in je browser in en kom dan terug om in te loggen.",
+    "native.accountChat.deviceExpired": "Deze apparaatcode is niet meer geldig. Begin opnieuw met inloggen.",
+    "native.accountChat.devicePending": "Wachten op goedkeuring in de browser.",
+    "native.accountChat.legacyCode": "Code per e-mail versturen (alleen voor accounts zonder wachtwoord)",
+    "native.accountChat.accountSecurity": "Accountbeveiliging",
+    "personalInbox.signIn": "Inloggen",
+    "native.accountChat.saving": "Chats opslaan in mijn account (verplicht)",
+    "native.accountChat.codeLabel": "Code uit de e-mail",
+    "cloudBuy.signIn.codeLabel": "Voer de 8-cijferige code in die naar {email} is gestuurd",
+    "cloudBuy.signIn.invalidEmail": "Voer een e-mailadres in, bijvoorbeeld name@example.com.",
+    "onboarding.meet.sendCode": "Code versturen",
+    "native.accountChat.terms": "Ik ga ermee akkoord dat mijn berichten en het meest recente deel van deze chat naar de AI-aanbieder worden gestuurd en dat ik voor het gebruik van AI betaal met het tegoed op mijn account.",
+    "native.accountChat.change": "E-mailadres wijzigen",
+    "native.accountChat.sign": "Inloggen",
+    "native.accountChat.emailLabel": "E-mailadres"
+  },
+  "mobile": {
+    "mobile_legacy_code": "Je kunt alleen een code per e-mail gebruiken als je account geen wachtwoord heeft.",
+    "mobile_send_code": "Code per e-mail versturen",
+    "mobile_invalid_email": "Voer een geldig e-mailadres in.",
+    "mobile_change_email": "E-mailadres wijzigen",
+    "mobile_code_help": "Als je een code ontvangt, voer die dan hier in. Kies ‘E-mailadres wijzigen’ en daarna ‘Code per e-mail versturen’ om een nieuwe code aan te vragen.",
+    "mobile_email": "E-mailadres",
+    "ui_onboardingcopy_welcome_subtitle": "Stel je eigen AI-team samen",
+    "mobile_device_login": "Account aanmaken of inloggen",
+    "mobile_device_open": "Openen in browser",
+    "mobile_device_match": "Voer deze code in je browser in en kom dan terug om in te loggen.",
+    "mobile_device_expired": "Deze apparaatcode is niet meer geldig. Begin opnieuw met inloggen.",
+    "mobile_device_pending": "Wachten op goedkeuring in de browser.",
+    "mobile_account_security": "Accountbeveiliging",
+    "mobile_sign_in": "Inloggen",
+    "mobile_save_history": "Chats opslaan in mijn account (verplicht)",
+    "mobile_otp": "Code uit de e-mail"
+  }
+}

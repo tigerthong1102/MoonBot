@@ -2,14 +2,17 @@
 package com.openmausbot.companion.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -55,7 +58,7 @@ object OnboardingCopy {
     const val UNPAIRED_HOME_BODY =
         "Pair this phone with StartupBot to see your chats and respond to your bots."
     const val UNPAIRED_HOME_HINT =
-        "On your computer, open StartupBot → Settings → Phone."
+        "On your computer, open the account menu in StartupBot and choose “Connect your phone”."
     const val UNPAIRED_HOME_CONNECT = "Connect computer"
 
     const val NOTIFICATIONS_TITLE = "Stay in the loop"
@@ -74,28 +77,34 @@ fun WelcomeScreen(onConnect: () -> Unit, onSkip: () -> Unit) {
             MobileChatButton()
             PersonalInboxButton(Modifier.fillMaxWidth())
             Button(onClick = onConnect, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.ui_onboardingcopy_welcome_connect))
+                Text(stringResource(R.string.ui_onboardingcopy_welcome_connect), textAlign = TextAlign.Center)
             }
             TextButton(onClick = onSkip, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.ui_not_now))
+                Text(stringResource(R.string.ui_not_now), textAlign = TextAlign.Center)
             }
         },
-    ) {
+    ) { compact ->
         val context = LocalContext.current
         TextButton(onClick = { openLanguageSettings(context) }) {
-            Text(stringResource(R.string.ui_language))
+            Text(stringResource(R.string.ui_language), textAlign = TextAlign.Center)
         }
-        androidx.compose.foundation.Image(
-            painter = androidx.compose.ui.res.painterResource(com.openmausbot.companion.R.drawable.startupbot_logo),
-            contentDescription = null,
-            modifier = Modifier.size(88.dp),
-        )
-        Text(
-            text = stringResource(R.string.ui_startupbot),
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.SemiBold,
-            textAlign = TextAlign.Center,
-        )
+        val logo: @Composable () -> Unit = {
+            androidx.compose.foundation.Image(
+                painter = androidx.compose.ui.res.painterResource(R.drawable.startupbot_logo),
+                contentDescription = null,
+                modifier = Modifier.size(if (compact) 40.dp else 88.dp),
+            )
+        }
+        if (!compact) logo()
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (compact) logo()
+            Text(
+                text = stringResource(R.string.ui_startupbot),
+                style = if (compact) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.SemiBold,
+                textAlign = TextAlign.Center,
+            )
+        }
         Text(
             text = stringResource(R.string.ui_onboardingcopy_welcome_subtitle),
             style = MaterialTheme.typography.titleMedium,
@@ -154,11 +163,11 @@ fun UnpairedHomeScreen(onConnect: () -> Unit, onOpenSettings: () -> Unit) {
                 MobileChatButton()
                 PersonalInboxButton(Modifier.fillMaxWidth())
                 Button(onClick = onConnect, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(R.string.ui_onboardingcopy_unpaired_home_connect))
+                    Text(stringResource(R.string.ui_onboardingcopy_unpaired_home_connect), textAlign = TextAlign.Center)
                 }
             },
         ) {
-            TextButton(onClick = { phoneTwin = true }) { Text(stringResource(R.string.phone_twin_title)) }
+            TextButton(onClick = { phoneTwin = true }) { Text(stringResource(R.string.phone_twin_title), textAlign = TextAlign.Center) }
             OnboardingHero(Icons.Filled.Phone)
             Text(
                 text = stringResource(R.string.ui_onboardingcopy_unpaired_home_title),
@@ -199,7 +208,7 @@ fun NotificationOnboardingScreen(
                 if (enabling) {
                     CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                 } else {
-                    Text(stringResource(R.string.ui_onboardingcopy_notifications_enable))
+                    Text(stringResource(R.string.ui_onboardingcopy_notifications_enable), textAlign = TextAlign.Center)
                 }
             }
             TextButton(
@@ -207,7 +216,7 @@ fun NotificationOnboardingScreen(
                 enabled = !enabling,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Text(stringResource(R.string.ui_not_now))
+                Text(stringResource(R.string.ui_not_now), textAlign = TextAlign.Center)
             }
         },
     ) {
@@ -241,27 +250,33 @@ fun NotificationOnboardingScreen(
 @Composable
 private fun OnboardingLayout(
     actions: @Composable () -> Unit,
-    content: @Composable () -> Unit,
+    content: @Composable (compact: Boolean) -> Unit,
 ) {
-    Column(modifier = Modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 28.dp, vertical = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            content()
-        }
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            actions()
+    BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        val compact = maxHeight < 640.dp
+        val actionsLimit = maxHeight * 0.55f
+        Column(Modifier.widthIn(max = 560.dp).fillMaxSize()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 24.dp, vertical = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                content(compact)
+            }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = actionsLimit)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 24.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                actions()
+            }
         }
     }
 }

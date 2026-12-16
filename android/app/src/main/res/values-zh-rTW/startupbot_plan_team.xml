@@ -1,6 +1,6 @@
 <resources>
-    <string name="team_title">團隊分析</string>
-    <string name="team_start">開始團隊分析</string>
+    <string name="team_title">團隊評估</string>
+    <string name="team_start">開始團隊評估</string>
     <string name="team_next">下一步</string>
     <string name="team_check">查看狀態</string>
     <string name="team_stop">停止後續步驟</string>
@@ -16,11 +16,11 @@
     <string name="team_operations">營運</string>
     <string name="team_coordinator">摘要</string>
     <string name="team_stopped">已停止</string>
-    <string name="team_clear">清除分析</string>
+    <string name="team_clear">清除評估結果</string>
     <string name="team_completed">已完成</string>
     <string name="team_wait">處理中…</string>
-    <string name="team_note">五項分析和一份摘要。請手動開始每一步。</string>
+    <string name="team_note">五項評估和一份摘要。請逐步手動啟動。</string>
     <string name="team_auto">讓 Ken 選擇團隊和模型</string>
-    <string name="team_auto_note">逐步確認，最多七步。</string>
-    <string name="team_audit">獨立核查</string>
+    <string name="team_auto_note">請逐一核准每個步驟，最多七步。</string>
+    <string name="team_audit">獨立複核</string>
 </resources>

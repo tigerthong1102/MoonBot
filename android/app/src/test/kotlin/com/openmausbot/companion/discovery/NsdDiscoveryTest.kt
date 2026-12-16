@@ -2,6 +2,7 @@
 package com.openmausbot.companion.discovery
 
 import android.net.nsd.NsdManager
+import com.openmausbot.companion.R
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -239,7 +240,10 @@ class NsdDiscoveryTest {
         assertTrue(collectJob.isCompleted)
         val last = assertIs<DiscoveryState.Active>(states.last())
         assertFalse(last.browsing)
-        assertTrue(last.failure!!.contains("Local Network"))
+        assertEquals(
+            org.robolectric.RuntimeEnvironment.getApplication().getString(R.string.pairing_discovery_off),
+            last.failure,
+        )
     }
 
     @Test

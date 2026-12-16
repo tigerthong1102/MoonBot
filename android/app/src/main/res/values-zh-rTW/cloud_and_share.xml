@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_desktop_preview">預覽</string>
+    <string name="ui_desktop_idle">閒置</string>
+    <string name="ui_desktop_wait">正在等待畫面…</string>
+    <string name="ui_desktop_empty">暫無內容</string>
+    <string name="ui_desktop_reason">只有在這個機器人工作時，才會擷取它的電腦畫面。</string>
+    <string name="ui_desktop_open">開啟即時雲端桌面</string>
+    <string name="ui_desktop_title">要開啟即時雲端桌面嗎？</string>
+    <string name="ui_desktop_control">這會讓此裝置取得雲端電腦的完整控制權，包括操作該電腦上所有已登入的帳號和服務。</string>
+    <string name="ui_desktop_access">如要透過 VNC 操作雲端桌面，請在電腦的「設定」→「裝置」中，允許這部裝置存取雲端桌面。</string>
+    <string name="ui_share_loading">正在準備分享內容…</string>
+    <string name="ui_share_ready">選擇傳送對象</string>
+    <string name="ui_share_sending">傳送中…</string>
+    <string name="ui_share_sent">已傳送</string>
+    <string name="ui_share_failed">需要你處理</string>
+    <string name="ui_desktop_error">無法開啟雲端桌面。</string>
+</resources>

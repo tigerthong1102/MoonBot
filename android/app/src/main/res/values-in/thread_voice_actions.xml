@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_voice_header">Panggilan dan balasan suara</string>
+    <string name="ui_voice_header_footer">Panggilan menggunakan pengaturan suara di komputer Anda. Pilih suara setiap bot di profilnya.</string>
+    <string name="ui_voice_system_note">Komputer Anda menggunakan suara bawaan. Beralihlah ke ElevenLabs untuk memasukkan kunci di sini. Saat Anda beralih, pilihan suara semua bot akan diatur ulang.</string>
+    <string name="ui_voice_key_footer">Komputer Anda memverifikasi kunci melalui ElevenLabs lalu menyimpannya. StartupBot tidak menyimpan kunci di ponsel ini. Buka bagian “API Keys” di elevenlabs.io untuk membuat kunci.</string>
+    <string name="ui_voice_saved">Kunci disimpan.</string>
+    <string name="ui_voice_removed">Kunci dihapus dari StartupBot.</string>
+    <string name="ui_voice_ready">Siap</string>
+    <string name="ui_voice_not_set_up">Belum disiapkan</string>
+    <string name="ui_voice_replace_key">Ganti kunci</string>
+    <string name="ui_voice_save_key">Simpan kunci</string>
+    <string name="ui_choose_custom_repeat_interval">Tentukan sendiri interval pengulangan</string>
+    <string name="ui_repeat_interval_minutes">Ulangi setiap %1$s menit</string>
+    <string name="ui_alignment_time">Waktu mulai pengulangan</string>
+    <string name="ui_update_thread_failure">Percakapan ini tidak dapat diperbarui. Coba lagi.</string>
+    <string name="ui_pin">Sematkan</string>
+    <string name="ui_unpin">Lepas sematan</string>
+    <string name="ui_archive">Arsipkan</string>
+    <string name="ui_unarchive">Keluarkan dari arsip</string>
+    <string name="ui_pin_thread">Sematkan “%1$s”</string>
+    <string name="ui_unpin_thread">Lepas sematan “%1$s”</string>
+    <string name="ui_archive_thread">Arsipkan “%1$s”</string>
+    <string name="ui_unarchive_thread">Keluarkan “%1$s” dari arsip</string>
+    <string name="ui_agent_job_title">Jabatan</string>
+    <string name="ui_thread_title">Judul percakapan</string>
+    <string name="ui_rename_thread">Ubah nama percakapan</string>
+</resources>

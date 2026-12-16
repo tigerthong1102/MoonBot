@@ -1,11 +1,18 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { applyBrand, DEFAULT_BRAND } from "./brand";
-import { activePackComplete, documentLanguage, intlLocale, resolveLocale, setLocale, t, tFromServer } from "./i18n";
+import { activePackComplete, documentLanguage, intlLocale, isolateLtr, loadLocale, resolveLocale, setLocale, t, tFromServer } from "./i18n";
 import { en, localeChoices, locales } from "@/locales";
 
 afterEach(() => {
   setLocale("en");
+});
+
+it("isolates embedded addresses only in right-to-left copy", async () => {
+  const email = "1+demo@example.invalid";
+  expect(isolateLtr(email)).toBe(email);
+  expect(await loadLocale("fa")).toBe("fa");
+  expect(isolateLtr(email)).toBe("\u2066" + email + "\u2069");
 });
 
 describe("resolveLocale", () => {
@@ -94,11 +101,10 @@ describe("t", () => {
   });
 
   it("every registered pack carries only known keys with non-empty values", () => {
-    for (const pack of Object.values(locales)) {
-      for (const [key, value] of Object.entries(pack)) {
-        expect(Object.hasOwn(en, key)).toBe(true);
-        expect((value ?? "").trim().length).toBeGreaterThan(0);
-      }
+    for (const [tag, pack] of Object.entries(locales)) {
+      const invalid = Object.entries(pack).filter(([key, value]) =>
+        !Object.hasOwn(en, key) || typeof value !== "string" || !value.trim());
+      expect(invalid, tag).toEqual([]);
     }
   });
 

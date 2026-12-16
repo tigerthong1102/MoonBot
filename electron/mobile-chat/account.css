@@ -37,6 +37,9 @@ header {
   overflow-wrap: anywhere;
   flex: 1;
 }
+:root[dir="rtl"] #host {
+  text-align: right;
+}
 #host,
 label,
 p,
@@ -54,7 +57,13 @@ p,
   margin: auto;
   width: min(410px, 100%);
   padding: 24px;
+  overflow-wrap: anywhere;
+  scrollbar-gutter: stable both-edges;
   overflow: auto;
+}
+#heading,
+#intro {
+  text-align: match-parent;
 }
 h1 {
   font-size: 24px;
@@ -64,6 +73,15 @@ h1 {
 label {
   display: block;
   margin: 12px 0 6px;
+}
+label:has(input[type="checkbox"]) {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+label input[type="checkbox"] {
+  flex: none;
+  margin-inline: 0;
 }
 input:not([type="checkbox"]),
 textarea,
@@ -133,6 +151,10 @@ textarea {
   display: block;
   margin: 0 auto 12px;
 }
+#transcript {
+  display: flex;
+  flex-direction: column;
+}
 article {
   margin: 0 0 20px;
   white-space: pre-wrap;
@@ -143,7 +165,7 @@ article.user {
   color: var(--color-bubble-user-ink);
   max-width: 80%;
   width: fit-content;
-  margin-inline-start: auto;
+  align-self: flex-end;
   border-radius: var(--radius-4xl);
   padding: 10px 16px;
 }
@@ -157,20 +179,36 @@ article.user {
   align-self: stretch;
 }
 @media (max-width: 530px) {
-  nav,
-  header {
-    flex-wrap: wrap;
-  }
-  #threads {
-    flex-basis: 100%;
+  header,
+  nav {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px 8px;
+    padding: 8px 12px;
   }
   #host {
-    flex-basis: 100%;
-    order: 3;
+    font-size: 12px;
   }
-  nav,
+  #threads {
+    grid-column: 1 / -1;
+  }
+  header .ui-button,
+  nav .ui-button,
+  #compose .ui-button,
+  #older {
+    white-space: normal;
+    height: auto;
+    min-width: 0;
+    padding: 6px 8px;
+  }
   #compose,
   #history {
-    padding: 10px 12px;
+    padding: 8px 12px;
+  }
+  #compose label {
+    overflow-wrap: anywhere;
+  }
+  #compose div {
+    gap: 8px;
   }
 }

@@ -1,11 +1,11 @@
 package com.openmausbot.companion.ui
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -27,7 +27,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -125,15 +131,14 @@ internal fun MobileChatEntry(
     requestCode: suspend (String) -> Boolean = { CompanionClient(connection, null).requestMobileCode(it).desktopHandoff },
     requestDevice: suspend (String) -> CompanionClient.MobileDevice = { CompanionClient(connection, null).startMobileDevice(it) },
     dialog: LoginDialogHost = { close, body, confirm, dismiss ->
-        AlertDialog(onDismissRequest = close, title = { Text(stringResource(R.string.mobile_standalone_chat)) },
-            text = body, confirmButton = confirm, dismissButton = dismiss)
+        MobileFormDialog(stringResource(R.string.mobile_standalone_chat), close, body, confirm, dismiss)
     },
 ) {
     var showing by rememberSaveable { mutableStateOf(false) }
     var attemptId by rememberSaveable { mutableStateOf(UUID.randomUUID().toString()) }
     val codeRequest: MobileCodeRequestModel = viewModel()
     OutlinedButton(onClick = { showing = true }, modifier = Modifier.fillMaxWidth()) {
-        Text(stringResource(R.string.mobile_standalone_chat))
+        Text(stringResource(R.string.mobile_standalone_chat), textAlign = TextAlign.Center)
     }
     if (showing) MobileEmailLogin(connection, requestCode, requestDevice, codeRequest, attemptId, dialog) {
         codeRequest.reset(attemptId)
@@ -148,6 +153,19 @@ internal typealias LoginDialogHost = @Composable (
     confirm: @Composable () -> Unit,
     dismiss: @Composable () -> Unit,
 ) -> Unit
+
+@Composable
+private fun LoginConsent(checked: Boolean, label: String, change: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp)
+            .toggleable(value = checked, role = Role.Checkbox, onValueChange = change),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Checkbox(checked = checked, onCheckedChange = null)
+        Text(label, modifier = Modifier.weight(1f))
+    }
+}
 
 @Composable
 internal fun MobileEmailLogin(
@@ -209,14 +227,17 @@ internal fun MobileEmailLogin(
         }
     }
 
+    val actionSize = Modifier.fillMaxWidth().heightIn(min = 48.dp)
     dialog(close,
         {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val inputStyle = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Ltr)
                 OutlinedTextField(email, { email = it }, enabled = !busy && !sent && device == null, singleLine = true,
-                    label = { Text("Email") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
+                    modifier = Modifier.fillMaxWidth(), textStyle = inputStyle,
+                    label = { Text(stringResource(R.string.mobile_email)) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
                 val existingHandoff = MobileCodeRecovery.handoff(recoveryEmails, email)
                 if (!sent && device == null) {
-                    TextButton(enabled = !busy && email.isNotBlank(), onClick = {
+                    TextButton(modifier = actionSize, enabled = !busy && email.isNotBlank(), onClick = {
                         if (email.length > 254 || !EMAIL_PATTERN.matches(email.trim())) {
                             error = invalidEmailMessage
                         } else {
@@ -225,49 +246,42 @@ internal fun MobileEmailLogin(
                             saveHistory = false
                             codeRequest.startDevice(attemptId, email.trim(), requestDevice)
                         }
-                    }) { Text(stringResource(R.string.mobile_device_login)) }
+                    }) { Text(stringResource(R.string.mobile_device_login), textAlign = TextAlign.Center) }
                     Text(stringResource(R.string.mobile_legacy_code))
                 }
                 if (!sent && device == null && existingHandoff != null) {
-                    TextButton(enabled = !busy, onClick = {
+                    TextButton(modifier = actionSize, enabled = !busy, onClick = {
                         sent = true
                         handoffAvailable = existingHandoff
                         allowDrafts = false
                         saveHistory = false
                         error = null
                     }) {
-                        Text(stringResource(R.string.mobile_use_existing_code))
+                        Text(stringResource(R.string.mobile_use_existing_code), textAlign = TextAlign.Center)
                     }
                 }
                 if (sent || device != null) {
                     if (sent) Text(stringResource(R.string.mobile_code_help))
                     if (device?.desktopHandoff ?: handoffAvailable) {
-                        Row(Modifier.toggleable(value = allowDrafts, onValueChange = { allowDrafts = it }),
-                            verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(checked = allowDrafts, onCheckedChange = null)
-                            Text(stringResource(R.string.mobile_allow_drafts))
-                        }
+                        LoginConsent(allowDrafts, stringResource(R.string.mobile_allow_drafts)) { allowDrafts = it }
                     }
-                    Row(Modifier.toggleable(value = saveHistory, onValueChange = { saveHistory = it }),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = saveHistory, onCheckedChange = null)
-                        Text(stringResource(R.string.mobile_save_history))
-                    }
+                    LoginConsent(saveHistory, stringResource(R.string.mobile_save_history)) { saveHistory = it }
                     val grant = device
                     if (grant != null) {
                         Text(stringResource(R.string.mobile_device_match))
-                        Text(grant.code)
-                        TextButton(enabled = !busy, onClick = {
+                        Text(grant.code, style = inputStyle, fontFamily = FontFamily.Monospace)
+                        TextButton(modifier = actionSize, enabled = !busy, onClick = {
                             try { browser.openUri(grant.browserURL()) }
                             catch (_: Exception) { error = context.getString(R.string.mobile_browser_unavailable) }
-                        }) { Text(stringResource(R.string.mobile_device_open)) }
+                        }) { Text(stringResource(R.string.mobile_device_open), textAlign = TextAlign.Center) }
                     } else {
                         OutlinedTextField(code, { code = it }, enabled = !busy, singleLine = true,
+                            modifier = Modifier.fillMaxWidth(), textStyle = inputStyle,
                             label = { Text(stringResource(R.string.mobile_otp)) },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
                     }
-                    TextButton(enabled = !busy, onClick = { codeRequest.reset(attemptId); sent = false; code = ""; error = null }) {
-                        Text(stringResource(R.string.mobile_change_email))
+                    TextButton(modifier = actionSize, enabled = !busy, onClick = { codeRequest.reset(attemptId); sent = false; code = ""; error = null }) {
+                        Text(stringResource(R.string.mobile_change_email), textAlign = TextAlign.Center)
                     }
                 }
                 error?.let { Text(it) }
@@ -277,7 +291,7 @@ internal fun MobileEmailLogin(
             val grant = device
             val signingIn = sent || grant != null
             val canSubmit = !signingIn || (saveHistory && (grant != null || code.isNotBlank()))
-            TextButton(enabled = !busy && email.isNotBlank() && canSubmit, onClick = click@{
+            TextButton(modifier = actionSize, enabled = !busy && email.isNotBlank() && canSubmit, onClick = click@{
                 if (verifying || codeRequest.state(attemptId) == MobileCodeRequestState.Pending || email.isBlank() || !canSubmit) return@click
                 if (!signingIn && (email.length > 254 || !EMAIL_PATTERN.matches(email.trim()))) {
                     error = invalidEmailMessage
@@ -314,9 +328,9 @@ internal fun MobileEmailLogin(
                         finally { verifying = false }
                     }
                 }
-            }) { Text(stringResource(if (signingIn) R.string.mobile_sign_in else R.string.mobile_send_code)) }
+            }) { Text(stringResource(if (signingIn) R.string.mobile_sign_in else R.string.mobile_send_code), textAlign = TextAlign.Center) }
         },
-        { TextButton(onClick = close) { Text(stringResource(android.R.string.cancel)) } },
+        { TextButton(modifier = actionSize, onClick = close) { Text(stringResource(android.R.string.cancel), textAlign = TextAlign.Center) } },
     )
 }
 

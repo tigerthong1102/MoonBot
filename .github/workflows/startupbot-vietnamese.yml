@@ -116,8 +116,12 @@ jobs:
           simulator=$(xcrun simctl create StartupBot-Vietnamese "$device" "$runtime")
           xcrun simctl boot "$simulator"
           xcrun simctl bootstatus "$simulator" -b
-          command -v xcodegen || brew install xcodegen
-          xcodegen generate
+          archive="$RUNNER_TEMP/xcodegen.zip"
+          curl --fail --location --silent --show-error --retry 3 \
+            https://github.com/yonaskolb/XcodeGen/releases/download/2.49.0/xcodegen.zip -o "$archive"
+          (cd "$RUNNER_TEMP" && shasum -a 256 --check "$GITHUB_WORKSPACE/ios/xcodegen-2.49.0.sha256")
+          unzip -q "$archive" -d "$RUNNER_TEMP"
+          "$RUNNER_TEMP/xcodegen/bin/xcodegen" generate
           pins=StartupBot.xcodeproj/project.xcworkspace/xcshareddata/swiftpm
           mkdir -p "$pins"
           cp Package.resolved "$pins/"

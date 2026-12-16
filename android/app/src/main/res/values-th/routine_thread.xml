@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_interval_every">ทุก %1$s</string>
+    <string name="ui_interval_start">เริ่ม</string>
+    <string name="ui_interval_from">เริ่ม %1$s</string>
+    <string name="ui_interval_missing">ไม่มีข้อมูลช่วงเวลา</string>
+    <string name="ui_once_missing">หนึ่งครั้ง · ไม่มีข้อมูลวันที่</string>
+    <string name="ui_all_days">ทุกวัน</string>
+    <string name="ui_run_running">กำลังทำงาน</string>
+    <string name="ui_run_cancelled">ยกเลิกแล้ว</string>
+    <string name="ui_run_missed">พลาดรอบ</string>
+    <string name="ui_run_failed">ล้มเหลว</string>
+    <string name="ui_thread_opener">เปิดโดย %1$s</string>
+    <string name="ui_thread_closer">ปิดโดย %1$s</string>
+    <string name="ui_thread_closed">ปิดแล้ว</string>
+    <string name="ui_thread_snoozed">พักไว้แล้ว</string>
+    <string name="ui_thread_teammate">รอเพื่อนร่วมทีม</string>
+    <string name="ui_thread_untitled">เธรดไม่มีชื่อ</string>
+    <string name="ui_run_deleted">เอเจนต์ที่ถูกลบ</string>
+    <string name="ui_run_maus">คอมพิวเตอร์เครื่องนี้</string>
+    <string name="ui_run_cloud">Cloud VM</string>
+    <string name="ui_run_paused">หยุดชั่วคราวแล้ว</string>
+    <string name="ui_run_needs_you">ต้องการให้คุณช่วย</string>
+    <string name="ui_run_completed">เสร็จแล้ว</string>
+    <string name="ui_run_maus_note">ใช้โมเดลและการตั้งค่าคอมพิวเตอร์ที่เลือกไว้สำหรับเอเจนต์นี้บนคอมพิวเตอร์ที่จับคู่</string>
+    <string name="ui_run_cloud_note">เอเจนต์และเครื่องมือจะทำงานในเครื่องเสมือน Box ของเอเจนต์ ระบบจะปลุกเครื่องเสมือนโดยอัตโนมัติในแต่ละรอบ โปรดเปิด StartupBot ไว้เพื่อให้ระบบเริ่มงานตามกำหนดได้</string>
+    <string name="ui_run_blocked_note">ระบบจะเก็บตัวเลือก Cloud VM เดิมไว้ แต่จะยังเริ่มงานไม่ได้จนกว่าคอมพิวเตอร์ที่จับคู่ไว้จะตั้งค่าคีย์ API ของ Box และมีเอเจนต์ Box ที่พร้อมใช้งาน</string>
+    <string name="ui_run_limit">ไม่เกิน %1$s นาที</string>
+    <string name="ui_run_limit_info">ไม่บังคับ เมื่อครบเวลาที่กำหนด ระบบจะหยุดการทำงานในรอบนั้น การตั้งค่านี้ไม่มีผลต่อความถี่ของงานประจำ</string>
+    <string name="ui_desktop_browser">โทรศัพท์เครื่องนี้ไม่มีเบราว์เซอร์ที่ใช้เปิดเดสก์ท็อปบนคลาวด์ได้</string>
+</resources>

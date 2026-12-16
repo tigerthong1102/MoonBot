@@ -310,6 +310,17 @@ final class ApprovalClientTests: XCTestCase {
         XCTAssertEqual(body["id"] as? String, "studio")
     }
 
+    func testPersianBusinessTypesKeepTheirNonJoiners() throws {
+        let label = "فروشگاه خرده‌فروشی"
+        XCTAssertTrue(CompanySetup.validField(label, limit: 100))
+        XCTAssertTrue(CompanyAction.validQuestion(label))
+        XCTAssertFalse(CompanySetup.validField(label, limit: label.utf16.count - 1))
+        for invalid in ["\u{200C}", "a\u{200C}", "\u{200C}a", "a\u{202E}b", "a\u{200B}b"] {
+            XCTAssertFalse(CompanySetup.validField(invalid, limit: 100))
+            XCTAssertFalse(CompanyAction.validQuestion(invalid))
+        }
+    }
+
     func testNativeTodaySetupRequiresAnExplicitBusinessTypeAndStage() throws {
         var setup = CompanySetup()
         setup.name = "Studio"

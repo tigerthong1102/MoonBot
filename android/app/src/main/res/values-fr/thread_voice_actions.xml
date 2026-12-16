@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_voice_header">Appels et réponses vocales</string>
+    <string name="ui_voice_header_footer">Les appels utilisent les réglages vocaux de votre ordinateur. Choisissez la voix de chaque bot dans son profil.</string>
+    <string name="ui_voice_system_note">Votre ordinateur utilise les voix intégrées. Passez à ElevenLabs pour saisir une clé ici. Le changement de service réinitialise la voix choisie pour chaque bot.</string>
+    <string name="ui_voice_key_footer">Votre ordinateur vérifie la clé auprès d’ElevenLabs et l’enregistre. StartupBot ne l’enregistre pas sur ce téléphone. Créez une clé dans la rubrique « API Keys » sur elevenlabs.io.</string>
+    <string name="ui_voice_saved">Clé enregistrée.</string>
+    <string name="ui_voice_removed">Clé retirée de StartupBot.</string>
+    <string name="ui_voice_ready">Prêt</string>
+    <string name="ui_voice_not_set_up">Non configuré</string>
+    <string name="ui_voice_replace_key">Remplacer la clé</string>
+    <string name="ui_voice_save_key">Enregistrer la clé</string>
+    <string name="ui_choose_custom_repeat_interval">Choisir un intervalle de répétition personnalisé</string>
+    <string name="ui_repeat_interval_minutes">Répétition toutes les %1$s minutes</string>
+    <string name="ui_alignment_time">Heure de début de la répétition</string>
+    <string name="ui_update_thread_failure">Impossible de mettre à jour ce fil. Réessayez.</string>
+    <string name="ui_pin">Épingler</string>
+    <string name="ui_unpin">Désépingler</string>
+    <string name="ui_archive">Archiver</string>
+    <string name="ui_unarchive">Désarchiver</string>
+    <string name="ui_pin_thread">Épingler « %1$s »</string>
+    <string name="ui_unpin_thread">Désépingler « %1$s »</string>
+    <string name="ui_archive_thread">Archiver « %1$s »</string>
+    <string name="ui_unarchive_thread">Désarchiver « %1$s »</string>
+    <string name="ui_agent_job_title">Intitulé du poste</string>
+    <string name="ui_thread_title">Titre du fil</string>
+    <string name="ui_rename_thread">Renommer le fil</string>
+</resources>

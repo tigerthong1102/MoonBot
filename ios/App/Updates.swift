@@ -41,10 +41,10 @@ extension CompanionState {
                 let chat = Chat.bot(projected)
                 guard seen.insert(chat.conversationID).inserted else { continue }
                 if task.activity == "waiting-on-you" {
-                    out.append(ChatUpdate(chat: chat, kind: .needsYou, line: "Waiting on you", card: nil))
+                    out.append(ChatUpdate(chat: chat, kind: .needsYou, line: AppLanguage.message("Waiting on you"), card: nil))
                 } else if task.activity == "queued" || task.activity == "working" || projected.busy == true {
                     out.append(ChatUpdate(chat: chat, kind: .working,
-                        line: task.activity == "queued" ? "Queued — waiting for an available slot" : workingLine(threadId: task.threadId), card: nil))
+                        line: task.activity == "queued" ? AppLanguage.message("Queued — waiting for an available slot") : workingLine(threadId: task.threadId), card: nil))
                 } else if projected.unread {
                     out.append(ChatUpdate(chat: chat, kind: .toReview, line: lastLine(threadId: task.threadId), card: nil))
                 }
@@ -58,7 +58,7 @@ extension CompanionState {
                 guard seen.insert(chat.conversationID).inserted else { continue }
                 let task = room.tasks?.first { $0.threadId == thread }
                 if task?.activity == "waiting-on-you" {
-                    out.append(ChatUpdate(chat: chat, kind: .needsYou, line: "Waiting on you", card: nil))
+                    out.append(ChatUpdate(chat: chat, kind: .needsYou, line: AppLanguage.message("Waiting on you"), card: nil))
                 } else if projected.busyBotId != nil || task?.busy == true || task?.activity == "working" || task?.activity == "queued" {
                     out.append(ChatUpdate(chat: chat, kind: .working, line: workingLine(threadId: thread), card: nil))
                 } else if projected.unread {
@@ -82,7 +82,7 @@ extension CompanionState {
         if let last = visibleTranscript(forThread: threadId).last, last.kind == .activity, let tool = last.tool {
             return tool.name
         }
-        return "Working…"
+        return AppLanguage.message("Working…")
     }
 
     private func lastLine(threadId: String) -> String {
@@ -90,9 +90,9 @@ extension CompanionState {
         switch last.kind {
         case .text, .unknown: return last.text ?? ""
         case .options: return last.card?.title ?? ""
-        case .secret: return last.secret?.label ?? last.text ?? "Credential required"
+        case .secret: return last.secret?.label ?? last.text ?? AppLanguage.message("Credential required")
         case .activity: return last.tool?.name ?? ""
-        case .screen: return "Screenshot"
+        case .screen: return AppLanguage.message("Screenshot")
         case .digest: return ""
         }
     }

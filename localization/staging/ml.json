@@ -1,0 +1,41 @@
+{
+  "source": "712537a76efe8bc82e00aff737779072190a0a7cc8dc107c55ea31afe0e31079",
+  "desktop": {
+    "brand.slogan": "നിങ്ങളുടെ AI ടീം രൂപീകരിക്കുക",
+    "native.accountChat.deviceLogin": "അക്കൗണ്ട് തുടങ്ങുക അല്ലെങ്കിൽ സൈൻ ഇൻ ചെയ്യുക",
+    "native.accountChat.browserOpen": "ബ്രൗസറിൽ തുറക്കുക",
+    "native.accountChat.deviceMatch": "ബ്രൗസറിൽ ഈ കോഡ് നൽകുക. തുടർന്ന് സൈൻ ഇൻ ചെയ്യാൻ ഇവിടെ തിരിച്ചെത്തുക.",
+    "native.accountChat.deviceExpired": "ഈ ഉപകരണത്തിന്റെ കോഡ് ഇനി സാധുവല്ല. സൈൻ ഇൻ പ്രക്രിയ വീണ്ടും തുടങ്ങുക.",
+    "native.accountChat.devicePending": "ബ്രൗസറിലെ അംഗീകാരത്തിനായി കാത്തിരിക്കുന്നു.",
+    "native.accountChat.legacyCode": "ഇമെയിലിൽ കോഡ് അയയ്ക്കുക (പാസ്‌വേഡ് ഇല്ലാത്ത അക്കൗണ്ടുകൾക്ക് മാത്രം)",
+    "native.accountChat.accountSecurity": "അക്കൗണ്ട് സുരക്ഷ",
+    "personalInbox.signIn": "സൈൻ ഇൻ ചെയ്യുക",
+    "native.accountChat.saving": "ചാറ്റുകൾ എന്റെ അക്കൗണ്ടിൽ സൂക്ഷിക്കുക (നിർബന്ധം)",
+    "native.accountChat.codeLabel": "ഇമെയിലിൽ ലഭിച്ച കോഡ്",
+    "cloudBuy.signIn.codeLabel": "{email} എന്ന വിലാസത്തിലേക്ക് അയച്ച 8 അക്ക കോഡ് നൽകുക",
+    "cloudBuy.signIn.invalidEmail": "name@example.com പോലൊരു ഇമെയിൽ വിലാസം നൽകുക.",
+    "onboarding.meet.sendCode": "കോഡ് അയയ്ക്കുക",
+    "native.accountChat.terms": "എന്റെ സന്ദേശങ്ങളും ഈ ചാറ്റിലെ സമീപകാല സംഭാഷണവും AI സേവന ദാതാവിന് അയയ്ക്കാനും AI ഉപയോഗത്തിനുള്ള തുക എന്റെ അക്കൗണ്ട് ബാലൻസിൽ നിന്ന് അടയ്ക്കാനും ഞാൻ സമ്മതിക്കുന്നു.",
+    "native.accountChat.change": "ഇമെയിൽ മാറ്റുക",
+    "native.accountChat.sign": "സൈൻ ഇൻ ചെയ്യുക",
+    "native.accountChat.emailLabel": "ഇമെയിൽ"
+  },
+  "mobile": {
+    "mobile_email": "ഇമെയിൽ",
+    "mobile_change_email": "ഇമെയിൽ മാറ്റുക",
+    "mobile_invalid_email": "സാധുവായ ഇമെയിൽ വിലാസം നൽകുക.",
+    "mobile_send_code": "ഇമെയിലിൽ കോഡ് അയയ്ക്കുക",
+    "mobile_legacy_code": "പാസ്‌വേഡ് ഇല്ലാത്ത അക്കൗണ്ടുകൾക്ക് മാത്രമേ ഇമെയിലിൽ ലഭിച്ച കോഡ് ഉപയോഗിക്കാനാകൂ.",
+    "mobile_code_help": "കോഡ് ലഭിച്ചാൽ ഇവിടെ നൽകുക. മറ്റൊരു കോഡ് ആവശ്യപ്പെടാൻ ആദ്യം “ഇമെയിൽ മാറ്റുക” എന്നും തുടർന്ന് “ഇമെയിലിൽ കോഡ് അയയ്ക്കുക” എന്നും തിരഞ്ഞെടുക്കുക.",
+    "ui_onboardingcopy_welcome_subtitle": "നിങ്ങളുടെ AI ടീം രൂപീകരിക്കുക",
+    "mobile_device_login": "അക്കൗണ്ട് തുടങ്ങുക അല്ലെങ്കിൽ സൈൻ ഇൻ ചെയ്യുക",
+    "mobile_device_open": "ബ്രൗസറിൽ തുറക്കുക",
+    "mobile_device_match": "ബ്രൗസറിൽ ഈ കോഡ് നൽകുക. തുടർന്ന് സൈൻ ഇൻ ചെയ്യാൻ ഇവിടെ തിരിച്ചെത്തുക.",
+    "mobile_device_expired": "ഈ ഉപകരണത്തിന്റെ കോഡ് ഇനി സാധുവല്ല. സൈൻ ഇൻ പ്രക്രിയ വീണ്ടും തുടങ്ങുക.",
+    "mobile_device_pending": "ബ്രൗസറിലെ അംഗീകാരത്തിനായി കാത്തിരിക്കുന്നു.",
+    "mobile_account_security": "അക്കൗണ്ട് സുരക്ഷ",
+    "mobile_sign_in": "സൈൻ ഇൻ ചെയ്യുക",
+    "mobile_save_history": "ചാറ്റുകൾ എന്റെ അക്കൗണ്ടിൽ സൂക്ഷിക്കുക (നിർബന്ധം)",
+    "mobile_otp": "ഇമെയിലിൽ ലഭിച്ച കോഡ്"
+  }
+}

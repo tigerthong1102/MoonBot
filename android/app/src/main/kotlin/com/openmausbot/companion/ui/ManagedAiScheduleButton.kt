@@ -131,24 +131,42 @@ private fun ManagedAiSheet(session: Session, connectionId: String, close: () -> 
     }
     review?.let { r ->
         val q=r.quote
-        AlertDialog(onDismissRequest={review=null},title={Text(stringResource(R.string.ai_schedule_consent))},
-            text={Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text(r.input.prompt); Text("${r.input.time} · ${r.input.timeZone} · ${q.model}")
-                Text(stringResource(R.string.ai_schedule_count,r.input.runs))
-                Text(stringResource(R.string.ai_schedule_first,date(q.nextAt,r.input.timeZone)))
-                Text(stringResource(R.string.ai_schedule_expiry,date(q.expires,r.input.timeZone)))
-                Text(stringResource(R.string.ai_schedule_per,usd(q.perRunMicros)))
-                Text(stringResource(R.string.ai_schedule_total,usd(q.totalMicros)))
-            }},dismissButton={TextButton(onClick={review=null}){Text(stringResource(R.string.ui_cancel))}},
-            confirmButton={TextButton(enabled=!busy,onClick={
-                review=null
-                perform {
-                    if (!prefs.edit().putString(r.key,r.id).commit()) {feedback=R.string.ai_schedule_error;return@perform}
-                    val saved=session.mobileAccountRequest(connectionId){it.enableAiSchedule(r.account,r.input,r.id,q)}
-                    if(saved==null) feedback=R.string.ai_schedule_error
-                    else {prefs.edit().remove(r.key).commit();prompt="";feedback=0;list=saved}
-                }
-            }){Text(stringResource(R.string.ai_schedule_enable))}})
+        MobileFormDialog(
+            title = stringResource(R.string.ai_schedule_review),
+            close = { review = null },
+            body = {
+                Text(stringResource(R.string.ai_schedule_consent))
+                Text(r.input.prompt)
+                Text("${r.input.time} · ${r.input.timeZone} · ${q.model}")
+                Text(stringResource(R.string.ai_schedule_count, r.input.runs))
+                Text(stringResource(R.string.ai_schedule_first, date(q.nextAt, r.input.timeZone)))
+                Text(stringResource(R.string.ai_schedule_expiry, date(q.expires, r.input.timeZone)))
+                Text(stringResource(R.string.ai_schedule_per, usd(q.perRunMicros)))
+                Text(stringResource(R.string.ai_schedule_total, usd(q.totalMicros)))
+            },
+            dismiss = {
+                TextButton(onClick = { review = null }) { Text(stringResource(R.string.ui_cancel)) }
+            },
+            confirm = {
+                TextButton(enabled = !busy, onClick = {
+                    review = null
+                    perform {
+                        if (!prefs.edit().putString(r.key, r.id).commit()) {
+                            feedback = R.string.ai_schedule_error
+                            return@perform
+                        }
+                        val saved = session.mobileAccountRequest(connectionId) { it.enableAiSchedule(r.account, r.input, r.id, q) }
+                        if (saved == null) feedback = R.string.ai_schedule_error
+                        else {
+                            prefs.edit().remove(r.key).commit()
+                            prompt = ""
+                            feedback = 0
+                            list = saved
+                        }
+                    }
+                }) { Text(stringResource(R.string.ai_schedule_enable)) }
+            },
+        )
     }
 }
 

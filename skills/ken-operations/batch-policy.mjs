@@ -95,20 +95,21 @@ export function batchService(db, config, provider, clock = Date.now) {
     ).get(scope, after);
     if (after !== undefined && !boundary) throw Error("Unknown recovery cursor");
     const rows = db.prepare("SELECT job, model, state, cutoff FROM ken_batches " +
-      "WHERE scope=? AND state IN ('unknown','pending') AND rowid < ? ORDER BY rowid DESC LIMIT 26")
+      "WHERE scope=? AND (state IN ('unknown','pending') OR (state='stale' AND receipt IS NULL)) " +
+      "AND rowid < ? ORDER BY rowid DESC LIMIT 26")
       .all(scope, boundary?.position ?? Number.MAX_SAFE_INTEGER);
     const page = rows.slice(0, 25);
     return {
       ...(rows.length > page.length ? { nextAfter: page.at(-1).job } : {}),
       jobs: page.map(({job, model, state, cutoff}) => ({
         job, model, state: now >= cutoff ? "stale" : state,
-        ...(state === "unknown" ? { reconcile: true } : {}),
+        ...(state !== "pending" ? { reconcile: true } : {}),
       })),
     };
   }
   function receipt(row) {
     if (clock() >= row.cutoff || row.state === "stale") return { job: row.job, state: "stale",
-      ...(row.receipt ? {} : { note: "Submission uncertain. Reconcile with provider. Do not resubmit." }) };
+      ...(row.receipt ? {} : { reconcile: true, note: "Submission uncertain. Reconcile with provider. Do not resubmit." }) };
     const { windowHours, route, standardTokenDiscountPercent } = storedPlan(row);
     const next = row.created + windowHours * hour;
     const reviewAt = Math.min(config.expires, row.cutoff) - config.reviewHours * hour;
@@ -148,7 +149,8 @@ export function batchService(db, config, provider, clock = Date.now) {
     if (name === "check_batch") {
       if (!row) return { state: "missing" };
       if (now >= row.cutoff || row.state === "stale") {
-        db.prepare("UPDATE ken_batches SET state='stale' WHERE scope=? AND job=?").run(scope, row.job);
+        // Expiry makes the result unusable but cannot settle an uncertain charge.
+        if (row.receipt) db.prepare("UPDATE ken_batches SET state='stale' WHERE scope=? AND job=?").run(scope, row.job);
         return receipt(row);
       }
       if (!row.receipt) return receipt(row);

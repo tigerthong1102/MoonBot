@@ -84,7 +84,6 @@ final class Session: ObservableObject {
             LocalChatDrafts.forget(id)
         } else if let id = connection?.id {
             // A rejected companion session must not reconnect with its old token after relaunch.
-            // Keep the selected record for the Pair Again screen. Restore prunes tokenless records.
             stopActiveRuntime()
             preparedPhoneCredentials = preparedPhoneCredentials.filter { $0.value.connectionID != id }
             Keychain.remove(id)

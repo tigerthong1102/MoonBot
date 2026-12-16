@@ -162,6 +162,18 @@ final class EventBatchTests: XCTestCase {
         XCTAssertEqual(idle.next.url, batch.next.url)
     }
 
+    func testEventHeartbeatDoesNotAdvanceOrDiscardReplayedChanges() throws {
+        let request = URLRequest(url: URL(string: requestURL)!)
+        let ping = #"{"kind":"ping"}"#
+        let idle = try EventBatch(Data("[\(hello),\(ping)]".utf8), request: request)
+        XCTAssertEqual(idle.next.url, request.url)
+        let replay = try EventBatch(Data("[\(hello),\(ping),\(change),\(ping)]".utf8), request: request)
+        XCTAssertEqual(replay.frames[2].seq, 3)
+        XCTAssertEqual(replay.next.url?.absoluteString, requestURL.replacingOccurrences(of: "abc:2", with: "abc:3"))
+        let missing = #"{"kind":"config"}"#
+        XCTAssertThrowsError(try EventBatch(Data("[\(hello),\(missing)]".utf8), request: request))
+    }
+
     func testRejectsInvalidOrUnboundedBatches() {
         let request = URLRequest(url: URL(string: requestURL)!)
         let many = ([hello] + (3...50).map { #"{"kind":"config","seq":\#($0)}"# }).joined(separator: ",")

@@ -218,7 +218,6 @@ public struct CompanionState: Sendable {
     }
 
     public mutating func installWorkspacePreview(_ page: ThreadPage, threadId: String) {
-        // On-demand pages, live edits, clears and selection changes always win over a speculative read.
         guard !hasLoadedPage(forThread: threadId), messages[threadId]?.isEmpty != false,
               activeLeafIds[threadId] == nil, workspacePreviews().contains(threadId) else { return }
         merge(page, intoThread: threadId)

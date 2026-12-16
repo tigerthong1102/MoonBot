@@ -101,7 +101,6 @@ public func eventStream(
                             body.append(byte)
                         }
                         let batch = try EventBatch(body, request: next)
-                        // Let the session apply its normal reconnect policy if a batch host loses history.
                         if followingBatch && !batch.resumed { throw EventBatch.invalid }
                         for frame in batch.frames.dropFirst(followingBatch ? 1 : 0) {
                             guard case .enqueued = continuation.yield(frame) else { throw EventBatch.invalid }
@@ -190,6 +189,7 @@ struct EventBatch {
             sequence = offset
         }
         for item in frames.dropFirst() {
+            if case .unknown(kind: "ping") = item.frame, item.seq == nil { continue }
             if case .hello = item.frame { throw EventBatch.invalid }
             guard let seq = item.seq, seq > sequence else { throw EventBatch.invalid }
             sequence = seq

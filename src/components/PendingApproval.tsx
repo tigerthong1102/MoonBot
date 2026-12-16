@@ -148,7 +148,7 @@ const COMMAND_TOOLS = new Set(["Bash", "shell"]);
 
 function isDurable(pending: Pending): boolean {
   const card = pending.message.card;
-  return isSkillApproval(pending) || isProfileApproval(pending) || isRoutineApproval(pending) ||
+  return isSkillApproval(pending) || isProfileApproval(pending) ||
     titledCard(card) || Boolean(card?.modelRequest);
 }
 
@@ -164,6 +164,7 @@ function approvalWords(pending: Pending, botName?: string): { line: string; summ
   if (outbound) return { line: outbound.headline, ...(outbound.summary ? { summary: outbound.summary } : {}), detail };
   if (ask) return { line: ask.line, note: ask.detail, detail: "" };
   if (card?.mcpRequest || card?.lendingLift) return { line: card.title, inline: detail, detail };
+  if (isRoutineApproval(pending)) return { line: label(pending), inline: detail, detail };
   if (isDurable(pending)) return { line: label(pending), detail };
   const action = COMMAND_TOOLS.has(pending.tool) ? t("approval.tool.runCommand") : toolLabel(pending.tool);
   return { line: botName ? t("approval.card.namedWantsTo", { name: botName, action }) : label(pending), inline: detail, detail };

@@ -304,7 +304,6 @@ it("is ready only once the job's routine exists, not when the bot's first turn a
   expect(html).toContain("Morning news digest");
   expect(html).toContain("runs tomorrow at");
   expect(html).toContain("Run it now");
-  // A weekday alone is ambiguous when the next run is more than a week away.
   const later = new Date(tomorrow);
   later.setDate(later.getDate() + 14);
   f.state.routines = [{ ...f.state.routines[0], nextRunAt: later.getTime() }];

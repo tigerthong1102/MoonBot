@@ -50,12 +50,23 @@ describe("Ken ledger over local MCP", () => {
     expect(await probeMcpServer({ command: process.execPath, args, env: {}, enabled: false }, 5000))
       .toMatchObject({ ok: true, tools: [{ name: "reconcile_ledger" }] });
     expect(JSON.parse(call().result.content[0].text)).toMatchObject({
-      evidence: "ledger_export", paymentVerified: false, revenueVerified: false,
+      evidence: "ledger_export", access: "read_completed", freshness: "within_limit", readAt: expect.any(Number), paymentVerified: false, revenueVerified: false,
       entity: "A", branch: "B", currency: "VND", entries: 2, netMinor: 800, varianceMinor: 0, status: "matched",
     });
     expect(call({ branch: "C" }).error.code).toBe(-32602);
     expect(readFileSync(file).equals(before)).toBe(true);
+  });
+  it("reports expired approval as a terminal hold without opening the file or encouraging retries", () => {
+    const { args, file, call } = fixture();
     args[6] = String(Date.now() - 1);
+    rmSync(file);
+    const { result } = call();
+    expect(result.isError).toBeUndefined();
+    const hold = JSON.parse(result.content[0].text);
+    expect(hold).toMatchObject({ status: "approval_expired", evidence: "none", retryable: false,
+      action: "hold", paymentVerified: false, revenueVerified: false });
+    expect(result.content[0].text).not.toMatch(/Minor|observed|entries|read_completed/);
+    args[6] = "not a timestamp";
     expect(call().result.isError).toBe(true);
   });
   it("declines live exports and numeric scopes that could merge different company codes", () => {

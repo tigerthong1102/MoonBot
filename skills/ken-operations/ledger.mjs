@@ -8,18 +8,26 @@ import { DatabaseSync } from "node:sqlite";
 const [file, entity, branch, period, currency, expiry, age, ...extra] = process.argv.slice(2);
 const tool = {
   name: "reconcile_ledger",
-  description: "Compare one approved monthly export with its independent control. Signed book totals in currency minor units. Payment and revenue unverified. No posting.",
+  description: "Compare one approved monthly export with its independent control. read_completed confirms this scoped read only. Signed book totals in currency minor units. Hold on approval_expired. Payment and revenue unverified. No posting.",
   inputSchema: { type: "object", additionalProperties: false, properties: {} },
   annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
 };
 function required(value) {
   if (!value) throw Error("Unavailable");
 }
+// The access check itself can complete without a report. Returning a terminal
+// decision here avoids asking a model to correct arguments that do not exist.
+function expired() {
+  return { status: "approval_expired", evidence: "none", action: "hold", retryable: false,
+    paymentVerified: false, revenueVerified: false,
+    message: "Unverified export. Approval expired. No figures released. New owner consent required." };
+}
 function report() {
   const now = Date.now();
   required(extra.length === 0 && [entity, branch].every(x => typeof x === "string" && /^[A-Za-z0-9_-]{1,48}$/.test(x)));
   required(/^\d{4}-(0[1-9]|1[0-2])$/.test(period) && /^[A-Z]{3}$/.test(currency));
-  required(/^\d{13}$/.test(expiry) && now < Number(expiry) && /^[1-9]\d{0,2}$/.test(age) && Number(age) <= 168);
+  required(/^\d{13}$/.test(expiry) && /^[1-9]\d{0,2}$/.test(age) && Number(age) <= 168);
+  if (now >= Number(expiry)) return expired();
   required(isAbsolute(file) && !/^[\\/]{2}/.test(file) && /\.sqlite$/i.test(file) && realpathSync(file) === normalize(file));
   const info = lstatSync(file);
   required(info.isFile() && info.size > 0 && info.size <= 64 * 1024 * 1024);
@@ -52,8 +60,12 @@ function report() {
       FROM ken_entries WHERE entity COLLATE BINARY = ? AND branch COLLATE BINARY = ?
         AND period COLLATE BINARY = ? AND currency COLLATE BINARY = ?`).get(...scope);
     required(row.n === row.unique_n && row.n === row.valid_n && Number.isSafeInteger(row.actual) &&
-      Number.isSafeInteger(row.actual - net) && Date.now() < Number(expiry));
-    return { evidence: "ledger_export", paymentVerified: false, revenueVerified: false,
+      Number.isSafeInteger(row.actual - net));
+    const readAt = Date.now();
+    if (readAt >= Number(expiry)) return expired();
+    required(readAt >= observed && readAt - observed <= Number(age) * 3600000);
+    return { evidence: "ledger_export", access: "read_completed", readAt, freshness: "within_limit",
+      paymentVerified: false, revenueVerified: false,
       entity, branch, period, currency, observed, entries: row.n, expectedEntries: count,
       netMinor: row.actual, expectedMinor: net, varianceMinor: row.actual - net,
       status: row.n !== count || row.actual !== net ? "mismatch" : row.n === 0 ? "empty" : "matched" };

@@ -12559,7 +12559,7 @@
   "devicesPage.addFlow.chooseLede": "What would you like to add?",
   "devicesPage.addFlow.phoneLede": "You can use {app} on your phone without a computer. To chat with this computer’s bots, connect your phone to it.",
   "devicesPage.addFlow.computerLede": "Use the {app} app on another computer to access this computer and its bots.",
-  "devicesPage.addFlow.serverLede": "Run separate bots on a rented server or a computer you leave on at home.",
+  "devicesPage.addFlow.serverLede": "Run separate bots on a computer you rent or one you leave on at home.",
   "devicesPage.addFlow.cloudLede": "With StartupBot Cloud, your bots can do some tasks even when this computer is off. For tasks that depend on this computer, keep it on. The Cloud may sleep when idle.",
   "devicesPage.addFlow.stepOf": "Step {n}: ",
   "devicesPage.addFlow.connectedLine": "It’s in your list of devices now.",

@@ -4764,7 +4764,7 @@
   "devicesPage.addFlow.chooseLede": "आप क्या जोड़ना चाहते हैं?",
   "devicesPage.addFlow.phoneLede": "आप फ़ोन पर बिना कंप्यूटर के भी {app} इस्तेमाल कर सकते हैं। इस कंप्यूटर के बॉट से चैट करने के लिए फ़ोन को इससे कनेक्ट करें।",
   "devicesPage.addFlow.computerLede": "दूसरे कंप्यूटर पर {app} ऐप से आप इस कंप्यूटर और इसके बॉट को ऐक्सेस कर सकते हैं।",
-  "devicesPage.addFlow.serverLede": "किराए के सर्वर या घर पर चालू रहने वाले कंप्यूटर पर अलग से बॉट चलाएँ।",
+  "devicesPage.addFlow.serverLede": "किराए के सर्वर या घर पर चालू रहने वाले कंप्यूटर पर अलग बॉट चलाएँ।",
   "devicesPage.addFlow.cloudLede": "StartupBot Cloud के साथ, इस कंप्यूटर के बंद होने पर भी आपके बॉट कुछ काम कर सकते हैं। जिन कामों के लिए यह कंप्यूटर ज़रूरी है, उनके लिए इसे चालू रखें। इस्तेमाल न होने पर आपका Cloud स्लीप मोड में जा सकता है।",
   "devicesPage.addFlow.backToChoose": "“डिवाइस जोड़ें” पर लौटें",
   "devicesPage.addFlow.backToList": "“डिवाइस” पर लौटें",

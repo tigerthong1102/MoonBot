@@ -12559,7 +12559,7 @@
   "devicesPage.addFlow.chooseLede": "Bạn muốn thêm gì?",
   "devicesPage.addFlow.phoneLede": "Bạn có thể dùng {app} trên điện thoại mà không cần máy tính. Nếu muốn trò chuyện với các bot trên máy tính này, hãy kết nối điện thoại với máy.",
   "devicesPage.addFlow.computerLede": "Dùng ứng dụng {app} trên máy tính khác để truy cập máy tính này và các bot trên máy.",
-  "devicesPage.addFlow.serverLede": "Chạy các bot riêng trên máy chủ thuê hoặc máy tính bạn để bật ở nhà.",
+  "devicesPage.addFlow.serverLede": "Chạy các bot riêng trên máy chủ bạn thuê hoặc máy tính bạn để chạy ở nhà.",
   "devicesPage.addFlow.cloudLede": "Với StartupBot Cloud, bot vẫn có thể thực hiện một số tác vụ khi máy tính này tắt. Với những tác vụ cần dùng đến máy tính này, bạn phải để máy bật. Đám mây có thể chuyển sang chế độ ngủ khi không hoạt động.",
   "devicesPage.addFlow.stepOf": "Bước {n}:",
   "devicesPage.addFlow.connectedLine": "Thiết bị đã có trong danh sách của bạn.",

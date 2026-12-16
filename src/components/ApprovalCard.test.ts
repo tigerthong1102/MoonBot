@@ -143,6 +143,16 @@ describe("ApprovalCard routine proposals", () => {
     expect(spokenApprovalPrompt(pending, "Scout")).toContain("Review the schedule and instructions on screen.");
     const update: Message = { ...message, card: { ...message.card!, tool: "manage_routine", routineRequest: { ...routineRequest, operation: { action: "update", routineId: "r1", expectedUpdatedAt: 1, changes: { script } } } } };
     expect(pendingApprovals([update])).toHaveLength(1);
+    for (const proposal of [message, update]) {
+      const panel = renderToStaticMarkup(createElement(PendingApprovalPanel, {
+        pending: pendingApprovals([proposal])[0]!, count: 1, index: 0,
+        actions: createElement("button", null, "Confirm"),
+      }));
+      const [beforeConfirm] = panel.split("<button>Confirm</button>");
+      expect(beforeConfirm).not.toBe(panel);
+      expect(beforeConfirm).toContain(proposal.card!.subtitle);
+      expect(panel.split(proposal.card!.subtitle)).toHaveLength(2);
+    }
     const rename: Message = { ...message, card: { ...message.card!, tool: "manage_routine", routineRequest: { ...routineRequest, operation: { action: "update", routineId: "r1", expectedUpdatedAt: 1, changes: { name: "x" } } } } };
     expect(pendingApprovals([rename]), "any other routine card left open has expired").toEqual([]);
   });

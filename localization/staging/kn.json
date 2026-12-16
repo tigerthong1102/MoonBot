@@ -1,0 +1,41 @@
+{
+  "source": "712537a76efe8bc82e00aff737779072190a0a7cc8dc107c55ea31afe0e31079",
+  "desktop": {
+    "brand.slogan": "ನಿಮ್ಮ AI ತಂಡವನ್ನು ಕಟ್ಟಿಕೊಳ್ಳಿ",
+    "native.accountChat.deviceLogin": "ಖಾತೆ ತೆರೆಯಿರಿ ಅಥವಾ ಸೈನ್ ಇನ್ ಮಾಡಿ",
+    "native.accountChat.browserOpen": "ಬ್ರೌಸರ್‌ನಲ್ಲಿ ತೆರೆಯಿರಿ",
+    "native.accountChat.deviceMatch": "ನಿಮ್ಮ ಬ್ರೌಸರ್‌ನಲ್ಲಿ ಈ ಕೋಡ್ ನಮೂದಿಸಿ. ನಂತರ ಸೈನ್ ಇನ್ ಮಾಡಲು ಇಲ್ಲಿಗೆ ಹಿಂತಿರುಗಿ.",
+    "native.accountChat.deviceExpired": "ಈ ಸಾಧನದ ಕೋಡ್ ಇನ್ನು ಮಾನ್ಯವಾಗಿಲ್ಲ. ಸೈನ್ ಇನ್ ಪ್ರಕ್ರಿಯೆಯನ್ನು ಮತ್ತೆ ಪ್ರಾರಂಭಿಸಿ.",
+    "native.accountChat.devicePending": "ಬ್ರೌಸರ್‌ನಲ್ಲಿ ಅನುಮೋದನೆಗಾಗಿ ಕಾಯಲಾಗುತ್ತಿದೆ.",
+    "native.accountChat.legacyCode": "ಇಮೇಲ್ ಮೂಲಕ ಕೋಡ್ ಕಳುಹಿಸಿ (ಪಾಸ್‌ವರ್ಡ್ ಇಲ್ಲದ ಖಾತೆಗಳಿಗೆ ಮಾತ್ರ)",
+    "native.accountChat.accountSecurity": "ಖಾತೆಯ ಭದ್ರತೆ",
+    "personalInbox.signIn": "ಸೈನ್ ಇನ್ ಮಾಡಿ",
+    "native.accountChat.saving": "ಚಾಟ್‌ಗಳನ್ನು ನನ್ನ ಖಾತೆಯಲ್ಲಿ ಉಳಿಸಿ (ಕಡ್ಡಾಯ)",
+    "native.accountChat.codeLabel": "ಇಮೇಲ್ ಮೂಲಕ ಬಂದ ಕೋಡ್",
+    "cloudBuy.signIn.codeLabel": "{email} ಗೆ ಕಳುಹಿಸಿದ 8 ಅಂಕಿಗಳ ಕೋಡ್ ನಮೂದಿಸಿ",
+    "cloudBuy.signIn.invalidEmail": "name@example.com ನಂತಹ ಇಮೇಲ್ ವಿಳಾಸ ನಮೂದಿಸಿ.",
+    "onboarding.meet.sendCode": "ಕೋಡ್ ಕಳುಹಿಸಿ",
+    "native.accountChat.terms": "ನನ್ನ ಸಂದೇಶಗಳನ್ನು ಮತ್ತು ಈ ಚಾಟ್‌ನ ಇತ್ತೀಚಿನ ಸಂಭಾಷಣೆಯನ್ನು AI ಸೇವಾ ಪೂರೈಕೆದಾರರಿಗೆ ಕಳುಹಿಸಲು ಹಾಗೂ ನನ್ನ ಖಾತೆಯಲ್ಲಿ ಲಭ್ಯವಿರುವ ಮೊತ್ತದಿಂದ AI ಬಳಕೆಯ ಶುಲ್ಕವನ್ನು ಪಾವತಿಸಲು ನಾನು ಒಪ್ಪುತ್ತೇನೆ.",
+    "native.accountChat.change": "ಇಮೇಲ್ ಬದಲಿಸಿ",
+    "native.accountChat.sign": "ಸೈನ್ ಇನ್ ಮಾಡಿ",
+    "native.accountChat.emailLabel": "ಇಮೇಲ್"
+  },
+  "mobile": {
+    "mobile_email": "ಇಮೇಲ್",
+    "mobile_change_email": "ಇಮೇಲ್ ಬದಲಿಸಿ",
+    "mobile_invalid_email": "ಮಾನ್ಯವಾದ ಇಮೇಲ್ ವಿಳಾಸ ನಮೂದಿಸಿ.",
+    "mobile_send_code": "ಇಮೇಲ್ ಮೂಲಕ ಕೋಡ್ ಕಳುಹಿಸಿ",
+    "mobile_legacy_code": "ಪಾಸ್‌ವರ್ಡ್ ಇಲ್ಲದ ಖಾತೆಗಳಿಗೆ ಮಾತ್ರ ಇಮೇಲ್ ಮೂಲಕ ಬಂದ ಕೋಡ್ ಬಳಸಬಹುದು.",
+    "mobile_code_help": "ಕೋಡ್ ಬಂದರೆ ಇಲ್ಲಿ ನಮೂದಿಸಿ. ಇನ್ನೊಂದು ಕೋಡ್ ಕೇಳಲು ಮೊದಲು “ಇಮೇಲ್ ಬದಲಿಸಿ”, ನಂತರ “ಇಮೇಲ್ ಮೂಲಕ ಕೋಡ್ ಕಳುಹಿಸಿ” ಆಯ್ಕೆಮಾಡಿ.",
+    "ui_onboardingcopy_welcome_subtitle": "ನಿಮ್ಮ AI ತಂಡವನ್ನು ಕಟ್ಟಿಕೊಳ್ಳಿ",
+    "mobile_device_login": "ಖಾತೆ ತೆರೆಯಿರಿ ಅಥವಾ ಸೈನ್ ಇನ್ ಮಾಡಿ",
+    "mobile_device_open": "ಬ್ರೌಸರ್‌ನಲ್ಲಿ ತೆರೆಯಿರಿ",
+    "mobile_device_match": "ನಿಮ್ಮ ಬ್ರೌಸರ್‌ನಲ್ಲಿ ಈ ಕೋಡ್ ನಮೂದಿಸಿ. ನಂತರ ಸೈನ್ ಇನ್ ಮಾಡಲು ಇಲ್ಲಿಗೆ ಹಿಂತಿರುಗಿ.",
+    "mobile_device_expired": "ಈ ಸಾಧನದ ಕೋಡ್ ಇನ್ನು ಮಾನ್ಯವಾಗಿಲ್ಲ. ಸೈನ್ ಇನ್ ಪ್ರಕ್ರಿಯೆಯನ್ನು ಮತ್ತೆ ಪ್ರಾರಂಭಿಸಿ.",
+    "mobile_device_pending": "ಬ್ರೌಸರ್‌ನಲ್ಲಿ ಅನುಮೋದನೆಗಾಗಿ ಕಾಯಲಾಗುತ್ತಿದೆ.",
+    "mobile_account_security": "ಖಾತೆಯ ಭದ್ರತೆ",
+    "mobile_sign_in": "ಸೈನ್ ಇನ್ ಮಾಡಿ",
+    "mobile_save_history": "ಚಾಟ್‌ಗಳನ್ನು ನನ್ನ ಖಾತೆಯಲ್ಲಿ ಉಳಿಸಿ (ಕಡ್ಡಾಯ)",
+    "mobile_otp": "ಇಮೇಲ್ ಮೂಲಕ ಬಂದ ಕೋಡ್"
+  }
+}

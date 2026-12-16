@@ -1,0 +1,41 @@
+{
+  "source": "712537a76efe8bc82e00aff737779072190a0a7cc8dc107c55ea31afe0e31079",
+  "desktop": {
+    "brand.slogan": "Hibe otu AI gị",
+    "native.accountChat.deviceLogin": "Mepee akaụntụ ma ọ bụ banye",
+    "native.accountChat.browserOpen": "Mepee n’ihe nchọgharị",
+    "native.accountChat.deviceMatch": "Tinye koodu a n’ihe nchọgharị gị, laghachizie ebe a ka ị banye.",
+    "native.accountChat.deviceExpired": "Koodu ngwaọrụ a adịkwaghị irè. Malite usoro ịbanye ọzọ.",
+    "native.accountChat.devicePending": "A na-eche ka ị kwado ya n’ihe nchọgharị.",
+    "native.accountChat.legacyCode": "Jiri email zipụ koodu (naanị maka akaụntụ na-enweghị okwuntughe)",
+    "native.accountChat.accountSecurity": "Nchekwa akaụntụ",
+    "personalInbox.signIn": "Banye",
+    "native.accountChat.saving": "Chekwaa mkparịta ụka n’akaụntụ m (a ga-emerịrị nke a)",
+    "native.accountChat.codeLabel": "Koodu e ji email ziga",
+    "cloudBuy.signIn.codeLabel": "Tinye koodu nwere mkpụrụọnụọgụ 8 e zigara na {email}",
+    "cloudBuy.signIn.invalidEmail": "Tinye adreesị email dịka name@example.com.",
+    "onboarding.meet.sendCode": "Zipụ koodu",
+    "native.accountChat.terms": "Ekwenyere m ka e zigara onye na-enye ọrụ AI ozi m na akụkụ mkparịta ụka a mere n’oge na-adịbeghị anya, ka e jikwa ego fọdụrụ n’akaụntụ m kwụọ ụgwọ maka iji AI.",
+    "native.accountChat.change": "Gbanwee email",
+    "native.accountChat.sign": "Banye",
+    "native.accountChat.emailLabel": "Adreesị email"
+  },
+  "mobile": {
+    "mobile_email": "Adreesị email",
+    "mobile_change_email": "Gbanwee email",
+    "mobile_invalid_email": "Tinye adreesị email ziri ezi.",
+    "mobile_send_code": "Jiri email zipụ koodu",
+    "mobile_legacy_code": "Naanị akaụntụ na-enweghị okwuntughe nwere ike iji koodu e ji email ziga.",
+    "mobile_code_help": "Ọ bụrụ na ị nata koodu, tinye ya ebe a. Iji rịọ koodu ọzọ, họrọ “Gbanwee email”, họrọzie “Jiri email zipụ koodu”.",
+    "ui_onboardingcopy_welcome_subtitle": "Hibe otu AI gị",
+    "mobile_device_login": "Mepee akaụntụ ma ọ bụ banye",
+    "mobile_device_open": "Mepee n’ihe nchọgharị",
+    "mobile_device_match": "Tinye koodu a n’ihe nchọgharị gị, laghachizie ebe a ka ị banye.",
+    "mobile_device_expired": "Koodu ngwaọrụ a adịkwaghị irè. Malite usoro ịbanye ọzọ.",
+    "mobile_device_pending": "A na-eche ka ị kwado ya n’ihe nchọgharị.",
+    "mobile_account_security": "Nchekwa akaụntụ",
+    "mobile_sign_in": "Banye",
+    "mobile_save_history": "Chekwaa mkparịta ụka n’akaụntụ m (a ga-emerịrị nke a)",
+    "mobile_otp": "Koodu e ji email ziga"
+  }
+}

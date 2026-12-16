@@ -1,0 +1,41 @@
+{
+  "source": "712537a76efe8bc82e00aff737779072190a0a7cc8dc107c55ea31afe0e31079",
+  "desktop": {
+    "brand.slogan": "Shyiraho itsinda ryawe rya AI",
+    "native.accountChat.deviceLogin": "Iyandikishe cyangwa winjire",
+    "native.accountChat.browserOpen": "Fungura muri mushakisha",
+    "native.accountChat.deviceMatch": "Andika iyi kode muri mushakisha yawe, hanyuma ugaruke hano kugira ngo winjire.",
+    "native.accountChat.deviceExpired": "Iyi kode y’igikoresho ntigikora. Ongera utangire kwinjira.",
+    "native.accountChat.devicePending": "Hategerejwe ko wemeza muri mushakisha.",
+    "native.accountChat.legacyCode": "Ohereza kode kuri imeyili (kuri konti zidafite ijambobanga gusa)",
+    "native.accountChat.accountSecurity": "Umutekano wa konti",
+    "personalInbox.signIn": "Injira",
+    "native.accountChat.saving": "Bika ibiganiro kuri konti yanjye (ni ngombwa)",
+    "native.accountChat.codeLabel": "Kode yo kuri imeyili",
+    "cloudBuy.signIn.codeLabel": "Andika kode y’imibare 8 yoherejwe kuri {email}",
+    "cloudBuy.signIn.invalidEmail": "Andika aderesi ya imeyili nka name@example.com.",
+    "onboarding.meet.sendCode": "Ohereza kode",
+    "native.accountChat.terms": "Nemeye ko ubutumwa bwanjye n’ibiherutse kuvugwa muri iki kiganiro byohererezwa utanga serivisi ya AI kandi ko ikiguzi cyo gukoresha AI gikurwa ku mafaranga asigaye kuri konti yanjye.",
+    "native.accountChat.change": "Hindura imeyili",
+    "native.accountChat.sign": "Injira",
+    "native.accountChat.emailLabel": "Imeyili"
+  },
+  "mobile": {
+    "mobile_email": "Imeyili",
+    "mobile_change_email": "Hindura imeyili",
+    "mobile_invalid_email": "Andika aderesi ya imeyili yemewe.",
+    "mobile_send_code": "Ohereza kode kuri imeyili",
+    "mobile_legacy_code": "Konti zidafite ijambobanga ni zo zonyine zishobora gukoresha kode yoherejwe kuri imeyili.",
+    "mobile_code_help": "Nubona kode, yandike hano. Kugira ngo usabe indi, hitamo “Hindura imeyili”, hanyuma uhitemo “Ohereza kode kuri imeyili”.",
+    "ui_onboardingcopy_welcome_subtitle": "Shyiraho itsinda ryawe rya AI",
+    "mobile_device_login": "Iyandikishe cyangwa winjire",
+    "mobile_device_open": "Fungura muri mushakisha",
+    "mobile_device_match": "Andika iyi kode muri mushakisha yawe, hanyuma ugaruke hano kugira ngo winjire.",
+    "mobile_device_expired": "Iyi kode y’igikoresho ntigikora. Ongera utangire kwinjira.",
+    "mobile_device_pending": "Hategerejwe ko wemeza muri mushakisha.",
+    "mobile_account_security": "Umutekano wa konti",
+    "mobile_sign_in": "Injira",
+    "mobile_save_history": "Bika ibiganiro kuri konti yanjye (ni ngombwa)",
+    "mobile_otp": "Kode yo kuri imeyili"
+  }
+}

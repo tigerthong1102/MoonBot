@@ -2,6 +2,7 @@
 import hashlib
 import json
 import re
+import unicodedata
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
@@ -128,3 +129,22 @@ def findings(surface, source, text):
     if re.search(r"(?:OpenMausBot|MausBot)", text, re.I) and not re.search("MausBot", source, re.I):
         errors.append("upstream")
     return errors
+
+# Look for imported fragments in other writing systems. Latin product terms,
+# numerals, punctuation and symbols are shared with the surrounding text.
+SCRIPT_NAMES = {
+    "CYRILLIC": {"Cyrl"}, "THAI": {"Thai"}, "ARABIC": {"Arab"}, "HEBREW": {"Hebr"},
+    "DEVANAGARI": {"Deva"}, "HANGUL": {"Kore"}, "HIRAGANA": {"Jpan"}, "KATAKANA": {"Jpan"},
+    "CJK": {"Hans", "Hant", "Jpan", "Kore"}, "BENGALI": {"Beng"}, "MYANMAR": {"Mymr"},
+    "KHMER": {"Khmr"}, "GEORGIAN": {"Geor"}, "ARMENIAN": {"Armn"}, "GUJARATI": {"Gujr"},
+    "TAMIL": {"Taml"}, "TELUGU": {"Telu"}, "MALAYALAM": {"Mlym"}, "KANNADA": {"Knda"},
+    "SINHALA": {"Sinh"}, "ETHIOPIC": {"Ethi"}, "LAO": {"Laoo"}, "GURMUKHI": {"Guru"},
+}
+
+
+def foreign_scripts(script, source, text):
+    if text.isascii():
+        return set()
+    letters = {c for c in text if not c.isascii() and c.isalpha() and c not in source}
+    names = {unicodedata.name(c, "").split(" ", 1)[0] for c in letters}
+    return {name for name in names if name in SCRIPT_NAMES and script not in SCRIPT_NAMES[name]}

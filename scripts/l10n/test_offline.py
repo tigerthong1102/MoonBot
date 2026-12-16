@@ -4,7 +4,7 @@ import unittest
 from unittest.mock import patch
 
 from audit import evidence, source_delta
-from resources import digest, findings, unique, sensitive
+from resources import digest, findings, unique, sensitive, foreign_scripts
 from review import validate as validate_coverage
 from work import assignment, batches, invoke, validate
 
@@ -28,6 +28,11 @@ class OfflineTests(unittest.TestCase):
         self.assertIn("brand", findings("desktop", "OpenRouter", "Open Router"))
         self.assertNotIn("format", findings("ios", "%1$@ %%", "%% %1$@"))
         self.assertTrue(sensitive("confirm", "ok"))
+
+    def test_foreign_script_detection_respects_names_and_quoted_source(self):
+        self.assertEqual(foreign_scripts("Latn", "Read", "A Б"), {"CYRILLIC"})
+        self.assertEqual(foreign_scripts("Jpan", "AI", "AI 日本語 ひらがな カタカナ"), set())
+        self.assertEqual(foreign_scripts("Latn", "Follow 日本語", "日本語"), set())
 
     def test_review_assignment_cannot_omit_lines(self):
         items = [["x", "a", "b"]]

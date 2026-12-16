@@ -132,7 +132,8 @@ def main():
         if args.mode == "translate" or len(selected) != 1:
             parser.error("Review a single locale draft")
         draft = read(args.draft)
-        if (draft["mode"], draft["locale"], draft["surface"]) != ("translate", selected[0], args.surface):
+        if (draft.get("requestedModel") != MODEL or draft.get("requestedEffort") != "high" or not draft.get("thread")
+                or (draft["mode"], draft["locale"], draft["surface"]) != ("translate", selected[0], args.surface)):
             parser.error("Draft belongs to a different task")
     totals = {"units": 0, "sourceWords": 0, "reusedBatches": 0, "pendingBatches": 0, "executed": 0}
     for code in selected:
@@ -160,6 +161,8 @@ def main():
             elif value is None:
                 continue
             units.append({"key": key, "source": text, "candidate": value, "sensitive": risk})
+        if draft and not units:
+            raise ValueError("Draft is absent from the current scope")
         if draft:
             origin = assignment(rows[code], args.surface, [{**u, "candidate": current.get(u["key"])} for u in units],
                                 args.context, "translate", style)
@@ -174,7 +177,8 @@ def main():
             path = CACHE / code / args.mode / (fingerprint + ".json")
             if path.exists():
                 memo = read(path)
-                if memo["input"] != fingerprint or memo["requestedModel"] != MODEL:
+                if (memo["input"] != fingerprint or memo["requestedModel"] != MODEL
+                        or memo.get("requestedEffort") != "high" or not memo.get("thread")):
                     raise ValueError("Mismatched cached assignment")
                 validate(job, memo["response"])
                 totals["reusedBatches"] += 1

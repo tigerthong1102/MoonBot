@@ -7,7 +7,7 @@ import subprocess
 import sys
 
 from resources import (DATA, DESKTOP, ROOT, ANDROID, IOS, ET, catalogs, digest, findings,
-                       ios_units, read, registry, sensitive, VARS)
+                       ios_units, read, registry, sensitive, VARS, foreign_scripts)
 
 MODEL = "gpt-6.3-astra"
 PROFILES = ROOT / "docs/localization/profiles"
@@ -53,7 +53,7 @@ def source_delta(old, source):
     return dict(added=sorted(added), removed=sorted(removed), changed=sorted(changed), arguments=sorted(arguments))
 
 
-def candidate_units(source, current, hashes, lang, surface, issues):
+def candidate_units(source, current, hashes, lang, surface, issues, script):
     for key, value in source.items():
         target = current.get(key)
         flags = []
@@ -61,6 +61,8 @@ def candidate_units(source, current, hashes, lang, surface, issues):
             flags.append("missing")
         else:
             flags = findings(surface, value, target)
+            if flags != ["empty"] and foreign_scripts(script, value, target):
+                flags.append("mixedScript")
             if lang == "en":
                 flags = [f for f in flags if f != "unchanged"]
             if surface == "desktop" and lang != "en":
@@ -138,7 +140,7 @@ def main():
             if not present and args.action != "extract":
                 counts["missing"] += len(units)
                 continue
-            for key, text, flags in candidate_units(units, present, hashes.get(code, {}), code, surface, counts):
+            for key, text, flags in candidate_units(units, present, hashes.get(code, {}), code, surface, counts, row["script"]):
                 if args.action != "extract" or args.surface and args.surface != surface:
                     continue
                 if not key.startswith(args.namespace):
@@ -146,7 +148,7 @@ def main():
                 risk = sensitive(key, units[key])
                 if args.sensitive and not risk:
                     continue
-                if not args.review and not (set(flags) & (HARD | {"missing", "stale"})):
+                if not args.review and not (set(flags) & (HARD | {"missing", "stale", "mixedScript"})):
                     continue
                 extracted += 1
                 if extracted <= args.offset:

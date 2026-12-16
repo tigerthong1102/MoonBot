@@ -55,6 +55,7 @@ Run from the repository root with the project dependencies installed and Python 
 | Extract a review queue including unchanged values | `pnpm i18n:audit extract --locale vi --review --sensitive --surface ios --limit 40` |
 | Estimate a focused update | `pnpm i18n:work translate --locale vi,es --namespace native.accountChat. --context "Account chat sign-in on desktop"` |
 | Plan all changed desktop units | `pnpm i18n:work translate --locale all --base origin/main` |
+| Separate exact matches from invalidated reviews | `python3 -B scripts/l10n/progress.py` |
 | Count independent reviews still required | `pnpm i18n:review --section priority` |
 | Validate catalogs, registrations, pilot and offline tooling | `pnpm i18n:verify` |
 | Write the live inventory | `python3 -B scripts/l10n/audit.py report > .omb-scratch/locales.json` |

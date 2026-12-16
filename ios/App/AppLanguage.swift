@@ -80,7 +80,9 @@ enum AppLanguage: String, CaseIterable, Identifiable {
 
     func layoutDirection(preferredLanguage: String?) -> LayoutDirection {
         let tag = self == .system ? preferredLanguage : rawValue
-        return tag == Self.persian.rawValue ? .rightToLeft : .leftToRight
+        guard let tag else { return .leftToRight }
+        let language = Locale.Language(identifier: tag)
+        return language.characterDirection == .rightToLeft ? .rightToLeft : .leftToRight
     }
 
     static func message(_ resource: LocalizedStringResource) -> String {

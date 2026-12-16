@@ -156,8 +156,8 @@
     <string name="ui_onboardingcopy_notifications_title">Mantente al día</string>
     <string name="ui_onboardingcopy_unpaired_home_body">Vincula este teléfono a StartupBot para ver tus chats y responder a tus bots.</string>
     <string name="ui_onboardingcopy_unpaired_home_connect">Conectar ordenador</string>
-    <string name="ui_onboardingcopy_unpaired_home_hint">En tu ordenador → StartupBot → Ajustes → Teléfono</string>
-    <string name="ui_onboardingcopy_unpaired_home_title">Conéctate cuando quieras</string>
+    <string name="ui_onboardingcopy_unpaired_home_hint">En el ordenador, abre el menú de tu cuenta en StartupBot y elige «Conectar tu teléfono».</string>
+    <string name="ui_onboardingcopy_unpaired_home_title">Conecta el ordenador cuando quieras</string>
     <string name="ui_onboardingcopy_welcome_connect">Conectar mi ordenador</string>
     <string name="ui_onboardingcopy_welcome_subtitle">Crea tu equipo de IA</string>
     <string name="ui_one_time">Una vez</string>
@@ -205,7 +205,7 @@
     <string name="ui_resume">Reanudar</string>
     <string name="ui_retry">Reintentar</string>
     <string name="ui_retry_send">Reintentar envío</string>
-    <string name="ui_review_approvals_without_going_back_to_your_desk">Revisa solicitudes sin volver a tu escritorio.</string>
+    <string name="ui_review_approvals_without_going_back_to_your_desk">Revisa las solicitudes de aprobación sin volver al ordenador.</string>
     <string name="ui_routine_name">Nombre de Rutina</string>
     <string name="ui_routinerules_checking_cloud">Control de la disponibilidad de VM Cloud...</string>
     <string name="ui_routinerules_cloud_status_unavailable">El estado de Cloud VM no está disponible</string>
@@ -251,7 +251,7 @@
     <string name="ui_settings">Ajustes</string>
     <string name="ui_settingspolicy_edit_address_message">Usa la dirección que aparece en los ajustes de teléfono del ordenador. Se conserva la vinculación.</string>
     <string name="ui_settingspolicy_not_here">Las claves de API, la pared y la VM local se manejan en el ordenador. Este teléfono no está deliberadamente permitido para cambiarlos.</string>
-    <string name="ui_settingspolicy_notifications_footer">Se muestran aprobación y trabajo terminado mientras se conecta StartupBot, incluyendo los cuadros reproducidos después de una breve pausa de fondo. La aplicación cerrada necesita una liberación de push-relay separada que aún no existe.</string>
+    <string name="ui_settingspolicy_notifications_footer">Mientras StartupBot esté conectado, recibirás avisos de solicitudes de aprobación y tareas terminadas. Si la aplicación pasa brevemente a segundo plano, podrás recibir los avisos pendientes al volver. Con la aplicación cerrada no recibirás avisos.</string>
     <string name="ui_settingspolicy_unpair_confirm_message">Necesitarás un nuevo código para conectarte de nuevo.</string>
     <string name="ui_settingspolicy_unpair_confirm_title">¿Desvincular este teléfono?</string>
     <string name="ui_settingspolicy_unpair_footer">Solo se elimina la vinculación de este teléfono. Para bloquear por completo el acceso al ordenador, elimina el dispositivo en StartupBot → Ajustes → Teléfono.</string>
@@ -510,7 +510,8 @@
     <string name="usage_close">Cerrar</string>
     <string name="usage_prior">Las reservas anteriores de OpenRouter todavía están pendentes (hasta hoy, UTC)</string>
     <string name="usage_missing">Datos inaccesibles</string>
-    <string name="mobile_legacy_code">Código por correo solo para cuentas sin contraseña</string>
+    <string name="mobile_email">Correo electrónico</string>
+    <string name="mobile_legacy_code">Solo las cuentas sin contraseña pueden usar un código enviado por correo electrónico.</string>
     <string name="mobile_device_login">Registrarse o iniciar sesión</string>
     <string name="mobile_device_open">Abrir en el navegador</string>
     <string name="mobile_device_match">Introduce este código en el navegador y vuelve aquí para iniciar sesión.</string>
@@ -520,14 +521,14 @@
     <string name="mobile_standalone_chat">Chatear sin ordenador</string>
     <string name="mobile_browser_unavailable">Instalar un navegador para abrir el chat.</string>
     <string name="mobile_otp">Código del correo</string>
-    <string name="mobile_code_help">Introduce el código si llega. Para solicitar otro código, seleccione Cambia de correo electrónico.</string>
+    <string name="mobile_code_help">Si recibes un código, introdúcelo aquí. Para pedir otro, selecciona «Cambiar correo electrónico» y luego «Enviar código por correo».</string>
     <string name="mobile_invalid_email">Introduce una dirección de correo válida.</string>
     <string name="mobile_code_uncertain">No se pudo confirmar que el código fue enviado. Véase su correo electrónico o solicite otro código.</string>
-    <string name="mobile_change_email">Cambiar correo o reenviar código</string>
+    <string name="mobile_change_email">Cambiar correo electrónico</string>
     <string name="mobile_sign_in">Iniciar sesión</string>
     <string name="mobile_send_code">Enviar código por correo</string>
     <string name="mobile_sign_in_again">Vuelve a iniciar sesión para seguir chateando</string>
-    <string name="mobile_save_history">Guardar chats en mi cuenta</string>
+    <string name="mobile_save_history">Guardar los chats en mi cuenta (obligatorio)</string>
     <string name="mobile_allow_drafts">Enviar las tareas de escritorio a mi ordenador receptor</string>
     <string name="mobile_sign_out">Cerrar sesión</string>
     <string name="mobile_logout_confirmation">¿Quitar esta cuenta del teléfono y pedir al servidor que cierre esta sesión?</string>

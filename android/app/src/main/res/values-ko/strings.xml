@@ -156,8 +156,8 @@
     <string name="ui_onboardingcopy_notifications_title">최신 소식 받기</string>
     <string name="ui_onboardingcopy_unpaired_home_body">이 휴대전화를 StartupBot과 페어링하여 채팅을 확인하고 봇에 답장하세요.</string>
     <string name="ui_onboardingcopy_unpaired_home_connect">컴퓨터 연결</string>
-    <string name="ui_onboardingcopy_unpaired_home_hint">컴퓨터에서 → StartupBot → 설정 → 휴대폰</string>
-    <string name="ui_onboardingcopy_unpaired_home_title">준비되면 연결하세요</string>
+    <string name="ui_onboardingcopy_unpaired_home_hint">컴퓨터에서 StartupBot 계정 메뉴를 열고 ‘휴대폰 연결’을 선택하세요.</string>
+    <string name="ui_onboardingcopy_unpaired_home_title">준비되면 컴퓨터를 연결하세요</string>
     <string name="ui_onboardingcopy_welcome_connect">내 컴퓨터 연결</string>
     <string name="ui_onboardingcopy_welcome_subtitle">나만의 AI 팀을 만드세요</string>
     <string name="ui_one_time">한 번은</string>
@@ -251,7 +251,7 @@
     <string name="ui_settings">설정</string>
     <string name="ui_settingspolicy_edit_address_message">컴퓨터의 휴대전화 설정에 표시된 주소를 사용하세요. 페어링은 유지됩니다.</string>
     <string name="ui_settingspolicy_not_here">API 키, 쌍링 및 로컬 VM는 컴퓨터에서 관리됩니다. 이 전화는 의도적으로 그들을 변경할 수 없습니다.</string>
-    <string name="ui_settingspolicy_notifications_footer">승인 및 완료 작업은 StartupBot가 연결되어있는 동안 나타나며, 짧은 배경 휴식 후 재생되는 프레임을 포함합니다. 닫힌 앱 푸시는 아직 존재하지 않는 별도의 푸시 리레이를 필요로합니다.</string>
+    <string name="ui_settingspolicy_notifications_footer">StartupBot이 연결된 동안 승인 요청과 작업 완료 알림을 받을 수 있습니다. 앱이 잠시 백그라운드로 전환된 경우 돌아오면 놓친 알림이 표시될 수 있습니다. 앱을 종료하면 알림이 오지 않습니다.</string>
     <string name="ui_settingspolicy_unpair_confirm_message">다시 연결하기 위해서는 새 쌍 코드가 필요합니다.</string>
     <string name="ui_settingspolicy_unpair_confirm_title">이 휴대전화의 페어링 해제?</string>
     <string name="ui_settingspolicy_unpair_footer">이 휴대전화에서만 페어링이 해제됩니다. 컴퓨터 접근을 완전히 차단하려면 StartupBot → 설정 → 휴대폰 메뉴에서 기기를 제거하세요.</string>
@@ -510,7 +510,8 @@
     <string name="usage_close">닫기</string>
     <string name="usage_prior">이전 OpenRouter 예약은 여전히 연기 (오늘 이전, UTC)</string>
     <string name="usage_missing">데이터가 불가능</string>
-    <string name="mobile_legacy_code">비밀번호가 없는 계정만 이메일 코드를 사용할 수 있습니다</string>
+    <string name="mobile_email">이메일</string>
+    <string name="mobile_legacy_code">비밀번호를 설정하지 않은 계정만 이메일 인증 코드를 사용할 수 있습니다.</string>
     <string name="mobile_device_login">가입 또는 로그인</string>
     <string name="mobile_device_open">브라우저에서 열기</string>
     <string name="mobile_device_match">브라우저에 이 코드를 입력한 후 여기로 돌아와 로그인하세요.</string>
@@ -520,14 +521,14 @@
     <string name="mobile_standalone_chat">컴퓨터 없이 채팅</string>
     <string name="mobile_browser_unavailable">채팅을 열기 위해 브라우저를 설치합니다.</string>
     <string name="mobile_otp">이메일 인증 코드</string>
-    <string name="mobile_code_help">코드가 도착하면 입력합니다. 다른 코드를 요청하려면 이메일을 변경하십시오.</string>
+    <string name="mobile_code_help">코드를 받으면 여기에 입력하세요. 새 코드를 요청하려면 ‘이메일 변경’을 선택한 다음 ‘이메일로 코드 보내기’를 선택하세요.</string>
     <string name="mobile_invalid_email">올바른 이메일 주소를 입력하세요.</string>
     <string name="mobile_code_uncertain">코드가 발송되었는지 확인할 수 없었습니다. 이메일을 확인하거나 다른 코드를 요청하십시오.</string>
-    <string name="mobile_change_email">이메일 변경 또는 코드 다시 보내기</string>
+    <string name="mobile_change_email">이메일 변경</string>
     <string name="mobile_sign_in">로그인</string>
     <string name="mobile_send_code">이메일로 코드 보내기</string>
     <string name="mobile_sign_in_again">채팅을 계속하려면 다시 로그인하세요</string>
-    <string name="mobile_save_history">내 계정에 채팅 저장</string>
+    <string name="mobile_save_history">내 계정에 채팅 저장(필수)</string>
     <string name="mobile_allow_drafts">데스크톱 작업을 내 수신 컴퓨터로 보내기</string>
     <string name="mobile_sign_out">로그아웃</string>
     <string name="mobile_logout_confirmation">이 휴대전화에서 계정을 제거하고 서버에 이 로그인 세션의 종료를 요청할까요?</string>

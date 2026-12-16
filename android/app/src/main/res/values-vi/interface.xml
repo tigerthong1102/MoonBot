@@ -156,9 +156,9 @@
     <string name="ui_onboardingcopy_notifications_enable">Bật thông báo</string>
     <string name="ui_onboardingcopy_notifications_finished">Công việc đã hoàn thành và cập nhật quan trọng</string>
     <string name="ui_onboardingcopy_notifications_title">Nhận thông báo</string>
-    <string name="ui_onboardingcopy_unpaired_home_body">Ghép đôi điện thoại này với StartupBot để thấy các cuộc trò chuyện của bạn và trả lời các bot của bạn.</string>
+    <string name="ui_onboardingcopy_unpaired_home_body">Ghép nối điện thoại này với StartupBot để xem các cuộc trò chuyện và trả lời bot.</string>
     <string name="ui_onboardingcopy_unpaired_home_connect">Kết nối máy tính</string>
-    <string name="ui_onboardingcopy_unpaired_home_hint">Trên máy tính, mở StartupBot → Cài đặt → Điện thoại.</string>
+    <string name="ui_onboardingcopy_unpaired_home_hint">Trên máy tính, mở menu tài khoản trong StartupBot rồi chọn “Kết nối điện thoại”.</string>
     <string name="ui_onboardingcopy_unpaired_home_title">Kết nối khi bạn sẵn sàng</string>
     <string name="ui_onboardingcopy_welcome_connect">Kết nối với máy tính của tôi</string>
     <string name="ui_onboardingcopy_welcome_subtitle">Xây dựng đội ngũ AI của bạn</string>
@@ -207,7 +207,7 @@
     <string name="ui_resume">Tiếp tục</string>
     <string name="ui_retry">Thử lại</string>
     <string name="ui_retry_send">Thử gửi lại</string>
-    <string name="ui_review_approvals_without_going_back_to_your_desk">Duyệt yêu cầu ngay trên điện thoại.</string>
+    <string name="ui_review_approvals_without_going_back_to_your_desk">Xem xét yêu cầu phê duyệt ngay trên điện thoại.</string>
     <string name="ui_routine_name">Tên tác vụ định kỳ</string>
     <string name="ui_routinerules_checking_cloud">Đang kiểm tra khả năng sử dụng máy ảo đám mây…</string>
     <string name="ui_routinerules_cloud_status_unavailable">Chưa lấy được trạng thái máy ảo đám mây</string>
@@ -253,7 +253,7 @@
     <string name="ui_settings">Cài đặt</string>
     <string name="ui_settingspolicy_edit_address_message">Hãy nhập bất cứ thiết lập Phone nào trong chương trình máy tính. Việc ghép đôi được giữ nguyên.</string>
     <string name="ui_settingspolicy_not_here">Hãy quản lý khóa API, ghép nối và máy ảo cục bộ trên máy tính. Điện thoại này không được phép thay đổi các thiết lập đó.</string>
-    <string name="ui_settingspolicy_notifications_footer">Bạn nhận được yêu cầu phê duyệt và kết quả công việc khi StartupBot đang kết nối, kể cả các cập nhật được gửi lại sau khi ứng dụng tạm chạy nền. Chưa hỗ trợ thông báo đẩy sau khi đóng ứng dụng.</string>
+    <string name="ui_settingspolicy_notifications_footer">Khi StartupBot đang kết nối, bạn sẽ nhận thông báo về yêu cầu phê duyệt và công việc đã hoàn thành. Nếu ứng dụng chạy nền trong chốc lát, bạn có thể nhận thông báo bị lỡ khi quay lại. Khi ứng dụng đã đóng, bạn sẽ không nhận được thông báo.</string>
     <string name="ui_settingspolicy_unpair_confirm_message">Bạn sẽ cần mã ghép nối mới để kết nối lại.</string>
     <string name="ui_settingspolicy_unpair_confirm_title">Hủy ghép nối điện thoại này?</string>
     <string name="ui_settingspolicy_unpair_footer">Chỉ gỡ liên kết trên điện thoại này. Để thu hồi quyền kết nối với máy tính, hãy gỡ thiết bị trong StartupBot → Cài đặt → Điện thoại trên máy tính.</string>
@@ -330,7 +330,7 @@
     <string name="ui_work_personal_client">Công việc, cá nhân, khách hàng...</string>
     <string name="ui_workspace">Không gian làm việc</string>
     <string name="ui_you_choose_which_trusted_computer_this_phone_connects_to">Bạn chọn máy tính đáng tin cậy để ghép nối với điện thoại này.</string>
-    <string name="ui_your_chats_in_your_pocket">Mang cuộc trò chuyện theo bạn</string>
+    <string name="ui_your_chats_in_your_pocket">Trò chuyện mọi lúc, mọi nơi</string>
     <string name="ui_your_computer_could_not_open_its_credential_store_so_it_cannot_s">Máy tính chưa mở được kho thông tin xác thực nên chưa xác định được tài khoản nào đang kết nối. Các kết nối vẫn được giữ nguyên. Khởi động lại StartupBot trên máy tính thường sẽ khắc phục được lỗi này.</string>
     <string name="pairing_invalid_code">Đây không phải mã QR ghép nối của StartupBot.</string>
     <string name="pairing_failure">Không thể ghép nối.</string>

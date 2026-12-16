@@ -52,7 +52,9 @@ final class VietnameseOnboardingTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Đăng nhập bằng email để chat ngay trên điện thoại. Bạn có thể kết nối máy tính sau."].exists)
         accountChat.tap()
         XCTAssertTrue(app.buttons["Gửi mã qua email"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.textFields["Email"].exists)
+        let email = app.textFields["mobile-login-email"]
+        XCTAssertTrue(email.waitForExistence(timeout: 5))
+        XCTAssertEqual(email.label, "Email")
         app.buttons["mobile-login-cancel"].tap()
         #endif
         XCTAssertTrue(app.buttons["Kết nối với máy tính của tôi"].exists)

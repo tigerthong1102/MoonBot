@@ -12,9 +12,9 @@ import kotlinx.coroutines.flow.asStateFlow
 
 object SettingsPolicy {
     const val NOTIFICATIONS_FOOTER =
-        "Approvals and finished work appear while StartupBot is connected, including " +
-            "frames replayed after a short background pause. Closed-app push needs a " +
-            "separate push-relay release that does not exist yet."
+        "While StartupBot is connected, you can get alerts for approval requests and completed tasks. " +
+            "After a brief switch to another app, you may get missed alerts when you return. " +
+            "Alerts stop when the app closes."
 
     const val WORKSPACE_FOOTER =
         "Routine schedules are safe to manage here. Provider keys, webhook secrets, " +

@@ -35,7 +35,10 @@ final class AppLanguageTests: XCTestCase {
     func testLanguageOverrideCanChangeWritingDirection() {
         XCTAssertEqual(AppLanguage.persian.layoutDirection(preferredLanguage: "en"), .rightToLeft)
         XCTAssertEqual(AppLanguage.english.layoutDirection(preferredLanguage: "fa"), .leftToRight)
-        XCTAssertEqual(AppLanguage.system.layoutDirection(preferredLanguage: "fa"), .rightToLeft)
+        for tag in ["fa", "fa-IR", "fa_IR", "ar-EG", "ur-PK", "he-IL", "ps-AF"] {
+            XCTAssertEqual(AppLanguage.system.layoutDirection(preferredLanguage: tag), .rightToLeft, tag)
+        }
+        XCTAssertEqual(AppLanguage.system.layoutDirection(preferredLanguage: nil), .leftToRight)
     }
 
     @MainActor

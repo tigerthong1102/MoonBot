@@ -156,7 +156,7 @@
     <string name="ui_onboardingcopy_notifications_title">Будьте в курсі</string>
     <string name="ui_onboardingcopy_unpaired_home_body">Створіть пару між телефоном і StartupBot, щоб переглядати чати й відповідати ботам.</string>
     <string name="ui_onboardingcopy_unpaired_home_connect">Підключити комп’ютер</string>
-    <string name="ui_onboardingcopy_unpaired_home_hint">На комп’ютері → StartupBot → Налаштування → Телефон</string>
+    <string name="ui_onboardingcopy_unpaired_home_hint">На комп’ютері відкрийте меню облікового запису в StartupBot і виберіть «Підключити телефон».</string>
     <string name="ui_onboardingcopy_unpaired_home_title">Підключіться, коли будете готові</string>
     <string name="ui_onboardingcopy_welcome_connect">Підключити комп’ютер</string>
     <string name="ui_onboardingcopy_welcome_subtitle">Створіть свою команду ШІ</string>
@@ -205,7 +205,7 @@
     <string name="ui_resume">Відновити</string>
     <string name="ui_retry">Повторити</string>
     <string name="ui_retry_send">Надіслати ще раз</string>
-    <string name="ui_review_approvals_without_going_back_to_your_desk">Перевіряйте запити на схвалення далеко від комп’ютера.</string>
+    <string name="ui_review_approvals_without_going_back_to_your_desk">Переглядайте запити на схвалення, навіть коли ви не за комп’ютером.</string>
     <string name="ui_routine_name">Рутинне ім\'я</string>
     <string name="ui_routinerules_checking_cloud">Проведення перевірки доступності облачної VM.</string>
     <string name="ui_routinerules_cloud_status_unavailable">Статус Cloud VM недоступний</string>
@@ -251,7 +251,7 @@
     <string name="ui_settings">Параметри</string>
     <string name="ui_settingspolicy_edit_address_message">Використайте адресу з налаштувань телефона на комп’ютері. Пара збережеться.</string>
     <string name="ui_settingspolicy_not_here">Ключі API, пара і локальна VM керуються на комп\'ютері. Цей телефон навмисно не дозволяється змінювати їх.</string>
-    <string name="ui_settingspolicy_notifications_footer">Підтвердження та завершена робота з\'являються, коли StartupBot підключений, включаючи рамки, які відтворюються після короткої перерви. Закритий пристрій-поштовх потребує окремого випуску-поштівки, який ще не існує.</string>
+    <string name="ui_settingspolicy_notifications_footer">Поки StartupBot підключено, ви отримуєте сповіщення про запити на схвалення та завершені завдання. Якщо програма ненадовго перейшла у фоновий режим, після повернення можуть надійти пропущені сповіщення. Коли програму закрито, сповіщення не надходять.</string>
     <string name="ui_settingspolicy_unpair_confirm_message">Вам знадобиться новий код для підключення знову.</string>
     <string name="ui_settingspolicy_unpair_confirm_title">Розірвати пару з цим телефоном?</string>
     <string name="ui_settingspolicy_unpair_footer">Пару буде розірвано лише на цьому телефоні. Щоб повністю заблокувати доступ до комп’ютера, видаліть пристрій у StartupBot → Налаштування → Телефон.</string>
@@ -510,7 +510,8 @@
     <string name="usage_close">Закрити</string>
     <string name="usage_prior">Раніше відкриті резервації в OpenRouter все ще тривають (до сьогодні, UTC)</string>
     <string name="usage_missing">Недоступні дані</string>
-    <string name="mobile_legacy_code">Код поштою лише для облікових записів без пароля</string>
+    <string name="mobile_email">Електронна пошта</string>
+    <string name="mobile_legacy_code">Кодом із листа можна скористатися лише для входу в обліковий запис без пароля.</string>
     <string name="mobile_device_login">Реєстрація або вхід</string>
     <string name="mobile_device_open">Відкрити в браузері</string>
     <string name="mobile_device_match">Введіть цей код у браузері й поверніться сюди, щоб увійти.</string>
@@ -520,14 +521,14 @@
     <string name="mobile_standalone_chat">Чат без комп’ютера</string>
     <string name="mobile_browser_unavailable">Завантажити браузер для відкриття чату.</string>
     <string name="mobile_otp">Код із листа</string>
-    <string name="mobile_code_help">Введіть код, якщо він прийде. Щоб замовити інший код, виберіть змінити електронну пошту.</string>
+    <string name="mobile_code_help">Якщо отримаєте код, введіть його тут. Щоб отримати новий код, виберіть «Змінити адресу електронної пошти», а потім «Надіслати код на пошту».</string>
     <string name="mobile_invalid_email">Введіть дійсну адресу електронної пошти.</string>
     <string name="mobile_code_uncertain">Ми не змогли підтвердити, що код був відправлений. Перевірте свій електронний лист або запитуйте інший код.</string>
-    <string name="mobile_change_email">Змінити адресу або надіслати код ще раз</string>
+    <string name="mobile_change_email">Змінити адресу електронної пошти</string>
     <string name="mobile_sign_in">Увійти</string>
     <string name="mobile_send_code">Надіслати код на пошту</string>
     <string name="mobile_sign_in_again">Увійдіть знову, щоб продовжити спілкування</string>
-    <string name="mobile_save_history">Зберігати чати в моєму обліковому записі</string>
+    <string name="mobile_save_history">Зберігати чати в моєму обліковому записі (обов’язково)</string>
     <string name="mobile_allow_drafts">Надсилати завдання для ПК на мій комп’ютер-одержувач</string>
     <string name="mobile_sign_out">Вийти</string>
     <string name="mobile_logout_confirmation">Видалити обліковий запис із телефона й попросити сервер завершити цей сеанс?</string>

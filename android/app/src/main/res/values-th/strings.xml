@@ -156,7 +156,7 @@
     <string name="ui_onboardingcopy_notifications_title">ติดตามความเคลื่อนไหว</string>
     <string name="ui_onboardingcopy_unpaired_home_body">จับคู่โทรศัพท์เครื่องนี้กับ StartupBot เพื่อดูแชตและตอบกลับบอตของคุณ</string>
     <string name="ui_onboardingcopy_unpaired_home_connect">เชื่อมต่อคอมพิวเตอร์</string>
-    <string name="ui_onboardingcopy_unpaired_home_hint">บนคอมพิวเตอร์ของคุณ → StartupBot → การตั้งค่า → โทรศัพท์</string>
+    <string name="ui_onboardingcopy_unpaired_home_hint">เปิดเมนูบัญชีใน StartupBot บนคอมพิวเตอร์ แล้วเลือก “เชื่อมต่อโทรศัพท์”</string>
     <string name="ui_onboardingcopy_unpaired_home_title">เชื่อมต่อเมื่อพร้อม</string>
     <string name="ui_onboardingcopy_welcome_connect">เชื่อมต่อคอมพิวเตอร์ของฉัน</string>
     <string name="ui_onboardingcopy_welcome_subtitle">สร้างทีม AI ของคุณ</string>
@@ -251,7 +251,7 @@
     <string name="ui_settings">การตั้งค่า</string>
     <string name="ui_settingspolicy_edit_address_message">ใช้ที่อยู่ที่แสดงในการตั้งค่าโทรศัพท์บนคอมพิวเตอร์ การจับคู่จะยังคงอยู่</string>
     <string name="ui_settingspolicy_not_here">ปุ่ม API, คู่และ VM ท้องถิ่นจะถูกจัดการบนคอมพิวเตอร์ โทรศัพท์นี้ไม่ได้รับอนุญาตให้เปลี่ยนพวกเขา</string>
-    <string name="ui_settingspolicy_notifications_footer">การรับรองและงานเสร็จสิ้นจะปรากฏในขณะที่ StartupBot ที่เชื่อมต่อรวมถึงกรอบที่เล่นอีกครั้งหลังจากหยุดสั้น ปิดแอป push ต้องการการปล่อย push-relay ที่แยกต่างหากที่ยังไม่ได้มีอยู่</string>
+    <string name="ui_settingspolicy_notifications_footer">เมื่อ StartupBot เชื่อมต่ออยู่ คุณจะได้รับการแจ้งเตือนเกี่ยวกับคำขออนุมัติและงานที่เสร็จแล้ว หากแอปทำงานอยู่เบื้องหลังช่วงสั้น ๆ คุณอาจได้รับการแจ้งเตือนที่พลาดไปเมื่อกลับมา เมื่อปิดแอปแล้วจะไม่มีการแจ้งเตือน</string>
     <string name="ui_settingspolicy_unpair_confirm_message">คุณจะต้องมีรหัสคู่ใหม่เพื่อเชื่อมต่ออีกครั้ง</string>
     <string name="ui_settingspolicy_unpair_confirm_title">เลิกจับคู่โทรศัพท์เครื่องนี้หรือไม่</string>
     <string name="ui_settingspolicy_unpair_footer">ยกเลิกการจับคู่เฉพาะในโทรศัพท์เครื่องนี้ หากต้องการปิดกั้นการเข้าถึงคอมพิวเตอร์ทั้งหมด ให้ลบอุปกรณ์ใน StartupBot → การตั้งค่า → โทรศัพท์</string>
@@ -510,7 +510,8 @@
     <string name="usage_close">ปิด</string>
     <string name="usage_prior">การจอง OpenRouter ก่อนหน้านี้ยังคงรอ (ก่อนวันนี้ UTC)</string>
     <string name="usage_missing">ข้อมูลไม่สามารถใช้ได้</string>
-    <string name="mobile_legacy_code">รหัสอีเมลใช้ได้เฉพาะบัญชีที่ยังไม่มีรหัสผ่าน</string>
+    <string name="mobile_email">อีเมล</string>
+    <string name="mobile_legacy_code">เฉพาะบัญชีที่ไม่มีรหัสผ่านเท่านั้นที่ใช้รหัสที่ส่งทางอีเมลได้</string>
     <string name="mobile_device_login">สมัครหรือเข้าสู่ระบบ</string>
     <string name="mobile_device_open">เปิดในเบราว์เซอร์</string>
     <string name="mobile_device_match">ป้อนรหัสนี้ในเบราว์เซอร์ แล้วกลับมาที่นี่เพื่อเข้าสู่ระบบ</string>
@@ -520,14 +521,14 @@
     <string name="mobile_standalone_chat">แชตโดยไม่ใช้คอมพิวเตอร์</string>
     <string name="mobile_browser_unavailable">ติดตั้งเบราว์เซอร์เพื่อเปิดแชท</string>
     <string name="mobile_otp">รหัสจากอีเมล</string>
-    <string name="mobile_code_help">ใส่รหัสถ้ามันมาถึง หากต้องการรหัสอื่น ๆ เลือกเปลี่ยนอีเมล</string>
+    <string name="mobile_code_help">หากได้รับรหัส ให้กรอกที่นี่ หากต้องการขอรหัสใหม่ ให้เลือก “เปลี่ยนอีเมล” แล้วเลือก “ส่งรหัสทางอีเมล”</string>
     <string name="mobile_invalid_email">ป้อนที่อยู่อีเมลที่ถูกต้อง</string>
     <string name="mobile_code_uncertain">เราไม่สามารถยืนยันว่ารหัสถูกส่ง ตรวจสอบอีเมลของคุณหรือขอรหัสอื่น ๆ</string>
-    <string name="mobile_change_email">เปลี่ยนอีเมลหรือส่งรหัสอีกครั้ง</string>
-    <string name="mobile_sign_in">ลงชื่อเข้าใช้</string>
+    <string name="mobile_change_email">เปลี่ยนอีเมล</string>
+    <string name="mobile_sign_in">เข้าสู่ระบบ</string>
     <string name="mobile_send_code">ส่งรหัสทางอีเมล</string>
     <string name="mobile_sign_in_again">ลงชื่อเข้าใช้อีกครั้งเพื่อแชทต่อ</string>
-    <string name="mobile_save_history">บันทึกแชทลงในบัญชีของฉัน</string>
+    <string name="mobile_save_history">บันทึกแชทไว้ในบัญชีของฉัน (จำเป็น)</string>
     <string name="mobile_allow_drafts">ส่งงานเดสก์ท็อปไปยังคอมพิวเตอร์รับงานของฉัน</string>
     <string name="mobile_sign_out">ออกจากระบบ</string>
     <string name="mobile_logout_confirmation">นำบัญชีออกจากโทรศัพท์และขอให้เซิร์ฟเวอร์สิ้นสุดเซสชันการเข้าสู่ระบบนี้หรือไม่</string>

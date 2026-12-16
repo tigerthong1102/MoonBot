@@ -2,6 +2,7 @@
 package com.openmausbot.companion.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -37,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -55,7 +58,7 @@ object OnboardingCopy {
     const val UNPAIRED_HOME_BODY =
         "Pair this phone with StartupBot to see your chats and respond to your bots."
     const val UNPAIRED_HOME_HINT =
-        "On your computer, open StartupBot → Settings → Phone."
+        "On your computer, open the account menu in StartupBot and choose “Connect your phone”."
     const val UNPAIRED_HOME_CONNECT = "Connect computer"
 
     const val NOTIFICATIONS_TITLE = "Stay in the loop"
@@ -73,16 +76,16 @@ fun WelcomeScreen(onConnect: () -> Unit, onSkip: () -> Unit) {
         actions = {
             MobileChatButton()
             Button(onClick = onConnect, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.ui_onboardingcopy_welcome_connect))
+                Text(stringResource(R.string.ui_onboardingcopy_welcome_connect), textAlign = TextAlign.Center)
             }
             TextButton(onClick = onSkip, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.ui_not_now))
+                Text(stringResource(R.string.ui_not_now), textAlign = TextAlign.Center)
             }
         },
     ) {
         val context = LocalContext.current
         TextButton(onClick = { openLanguageSettings(context) }) {
-            Text(stringResource(R.string.ui_language))
+            Text(stringResource(R.string.ui_language), textAlign = TextAlign.Center)
         }
         androidx.compose.foundation.Image(
             painter = androidx.compose.ui.res.painterResource(com.openmausbot.companion.R.drawable.startupbot_logo),
@@ -152,11 +155,11 @@ fun UnpairedHomeScreen(onConnect: () -> Unit, onOpenSettings: () -> Unit) {
             actions = {
                 MobileChatButton()
                 Button(onClick = onConnect, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(R.string.ui_onboardingcopy_unpaired_home_connect))
+                    Text(stringResource(R.string.ui_onboardingcopy_unpaired_home_connect), textAlign = TextAlign.Center)
                 }
             },
         ) {
-            TextButton(onClick = { phoneTwin = true }) { Text(stringResource(R.string.phone_twin_title)) }
+            TextButton(onClick = { phoneTwin = true }) { Text(stringResource(R.string.phone_twin_title), textAlign = TextAlign.Center) }
             OnboardingHero(Icons.Filled.Phone)
             Text(
                 text = stringResource(R.string.ui_onboardingcopy_unpaired_home_title),
@@ -197,7 +200,7 @@ fun NotificationOnboardingScreen(
                 if (enabling) {
                     CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                 } else {
-                    Text(stringResource(R.string.ui_onboardingcopy_notifications_enable))
+                    Text(stringResource(R.string.ui_onboardingcopy_notifications_enable), textAlign = TextAlign.Center)
                 }
             }
             TextButton(
@@ -205,7 +208,7 @@ fun NotificationOnboardingScreen(
                 enabled = !enabling,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Text(stringResource(R.string.ui_not_now))
+                Text(stringResource(R.string.ui_not_now), textAlign = TextAlign.Center)
             }
         },
     ) {
@@ -241,25 +244,30 @@ private fun OnboardingLayout(
     actions: @Composable () -> Unit,
     content: @Composable () -> Unit,
 ) {
-    Column(modifier = Modifier.fillMaxSize()) {
+    BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        val scrollPage = maxHeight < 480.dp || LocalDensity.current.fontScale >= 1.3f
+        val pageScroll = rememberScrollState()
+        val bodyScroll = rememberScrollState()
         Column(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 28.dp, vertical = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
-            horizontalAlignment = Alignment.CenterHorizontally,
+            Modifier.widthIn(max = 560.dp).fillMaxSize()
+                .then(if (scrollPage) Modifier.verticalScroll(pageScroll) else Modifier),
         ) {
-            content()
-        }
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            actions()
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(if (scrollPage) Modifier else Modifier.weight(1f).verticalScroll(bodyScroll))
+                    .padding(horizontal = 24.dp, vertical = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                content()
+            }
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                actions()
+            }
         }
     }
 }

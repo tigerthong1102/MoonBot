@@ -1,13 +1,39 @@
 // Modified for StartupBot; original copyright and license retained.
 import SwiftUI
 
+private struct OnboardingActions<Content: View>: View {
+    @State private var contentHeight: CGFloat?
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        let measuredHeight = contentHeight
+        ScrollView {
+            VStack(spacing: 10, content: content)
+                .multilineTextAlignment(.center)
+                .lineLimit(nil)
+                .padding(.horizontal, 24)
+                .padding(.vertical, 12)
+                .frame(maxWidth: 560)
+                .frame(maxWidth: .infinity)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .containerRelativeFrame(.vertical) { height, _ in
+            min(measuredHeight ?? height, height * 0.55)
+        }
+        .background(.ultraThinMaterial)
+    }
+}
+
 private struct PhoneStartActions: View {
     let computerTitle: LocalizedStringKey
     let onConnect: () -> Void
 
     var body: some View {
         let connect = Button(action: onConnect) {
-            Text(computerTitle).frame(maxWidth: .infinity)
+            Text(computerTitle)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity)
         }.controlSize(.large)
         if MobileChatButton.connection != nil {
             MobileChatButton(prominent: true)
@@ -44,6 +70,7 @@ struct CompanionWelcomeView: View {
                 } label: {
                     Label(AppLanguage.resolved(language).label, systemImage: "globe")
                         .font(.subheadline)
+                        .fixedSize(horizontal: false, vertical: true)
                         .frame(minHeight: 44)
                 }
                 .accessibilityIdentifier("welcome-language")
@@ -96,7 +123,7 @@ struct CompanionWelcomeView: View {
 
                 Spacer(minLength: 10)
             }
-            .padding(.horizontal, 28)
+            .padding(.horizontal, 24)
             .frame(maxWidth: 560)
             .frame(maxWidth: .infinity)
         }
@@ -109,17 +136,14 @@ struct CompanionWelcomeView: View {
             .ignoresSafeArea()
         }
         .safeAreaInset(edge: .bottom) {
-            VStack(spacing: 10) {
+            OnboardingActions {
                 PhoneStartActions(computerTitle: "Connect my computer", onConnect: onConnect)
                 Button("Not now", action: onSkip)
                     .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 6)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, minHeight: 44)
             }
-            .padding(.horizontal, 24)
-            .padding(.top, 14)
-            .padding(.bottom, 8)
-            .background(.ultraThinMaterial)
+            .accessibilityIdentifier("welcome-actions")
         }
     }
 }
@@ -134,7 +158,7 @@ private struct WelcomeBenefit: View {
             Image(systemName: icon)
                 .font(.title3)
                 .foregroundStyle(MausPalette.color("blue"))
-                .frame(width: 30, height: 30)
+                .frame(minWidth: 30, minHeight: 30)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
                 Text(title)
@@ -174,6 +198,7 @@ struct UnpairedHomeView: View {
                         VStack(spacing: 8) {
                             Text("Connect when you're ready")
                                 .font(.title2.bold())
+                                .multilineTextAlignment(.center)
                             Text("Pair this device with StartupBot to see your chats and respond to your bots.")
                                 .foregroundStyle(.secondary)
                                 .multilineTextAlignment(.center)
@@ -189,17 +214,14 @@ struct UnpairedHomeView: View {
                     NavigationLink { PhoneTwinChatView() } label: { Text("On-device AI Twin", tableName: "PhoneTwin") }
                     Spacer(minLength: 30)
                 }
-                .padding(28)
-                .frame(maxWidth: 520)
+                .padding(24)
+                .frame(maxWidth: 560)
                 .frame(maxWidth: .infinity)
             }
             .safeAreaInset(edge: .bottom) {
-                VStack(spacing: 10) {
+                OnboardingActions {
                     PhoneStartActions(computerTitle: "Connect computer", onConnect: onConnect)
                 }
-                .padding(.horizontal, 24)
-                .padding(.vertical, 14)
-                .background(.ultraThinMaterial)
             }
             .navigationTitle("StartupBot")
             .toolbar {
@@ -239,6 +261,7 @@ struct NotificationOnboardingView: View {
                 VStack(spacing: 10) {
                     Text("Stay in the loop")
                         .font(.largeTitle.bold())
+                        .multilineTextAlignment(.center)
                     Text("Get alerts while StartupBot is open or was recently in the background. Alerts stop after iOS fully suspends or closes the app.")
                         .font(.title3)
                         .foregroundStyle(.secondary)
@@ -256,12 +279,12 @@ struct NotificationOnboardingView: View {
 
                 Spacer(minLength: 24)
             }
-            .padding(28)
+            .padding(24)
             .frame(maxWidth: 560)
             .frame(maxWidth: .infinity)
         }
         .safeAreaInset(edge: .bottom) {
-            VStack(spacing: 10) {
+            OnboardingActions {
                 Button {
                     enabling = true
                     Task {
@@ -273,6 +296,7 @@ struct NotificationOnboardingView: View {
                     HStack {
                         if enabling { ProgressView().tint(.white) }
                         Text("Enable notifications")
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                     .frame(maxWidth: .infinity)
                 }
@@ -282,13 +306,10 @@ struct NotificationOnboardingView: View {
 
                 Button("Not now", action: onContinue)
                     .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 6)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, minHeight: 44)
                     .disabled(enabling)
             }
-            .padding(.horizontal, 24)
-            .padding(.vertical, 14)
-            .background(.ultraThinMaterial)
         }
     }
 }

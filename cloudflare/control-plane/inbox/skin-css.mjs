@@ -1,5 +1,5 @@
 export function inboxSkinCSS(styles) {
-  const tokens = ["--code-color-scheme", "--font-sans", "--font-mono", ...["sm", "md", "lg", "xl", "4xl"].map(size => "--radius-" + size), ...["control", "raised-hover", "menu", "menu-hover", "accent", "accent-ink", "app", "panel", "card", "raised", "ink", "ink-secondary", "hairline", "accent-text", "focus", "bubble-user", "bubble-user-ink"].map((name) => "--color-" + name)];
+  const tokens = ["--code-color-scheme", "--font-sans", "--font-mono", ...["sm", "md", "lg", "xl", "4xl"].map(size => "--radius-" + size), ...["control", "raised-hover", "menu", "menu-hover", "accent", "accent-ink", "danger", "app", "panel", "card", "raised", "ink", "ink-secondary", "hairline", "accent-text", "focus", "bubble-user", "bubble-user-ink"].map((name) => "--color-" + name)];
   const defaults = styles.match(/@theme\s*\{([^}]+)\}/)?.[1] ?? "";
   const skins = new Map();
   for (const [, skin, declarations] of styles.matchAll(/^\[data-skin="([a-z-]+)"\] \{([^}]+)\}/gm)) {

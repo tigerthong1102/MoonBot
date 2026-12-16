@@ -15,3 +15,8 @@ it("labels human messages with a bare snapshot and only qualified Twin replies w
   expect(label({ author: viewer, botName:"@Twin.tigerthong" })).toBe("personalInbox.botOwner @Twin.tigerthong "+viewer);
   expect(label({ author: viewer, body:"@Twin.tigerthong" })).toBe(viewer);
 });
+
+it("keeps the human handle intact in private chats", () => {
+  expect(inboxAuthorLabel({author:"@river"},viewer,false,t)).toBe("@river");
+  expect(inboxAuthorLabel(source,viewer,false,t)).toBe("personalInbox.you");
+});

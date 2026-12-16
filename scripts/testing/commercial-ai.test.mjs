@@ -1,15 +1,16 @@
 import { spawnSync } from "node:child_process";
 import { readdirSync } from "node:fs";
-import { join, relative } from "node:path";
+import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { it, expect } from "vitest";
 import { hostTimeout } from "../../server/testing/host-timeout.ts";
-import { commercialTest } from "../ci-discovery.mjs";
+import { commercialLane } from "../ci-discovery.mjs";
 
 const cwd = fileURLToPath(new URL("../../apps/ai-pilot/commercial/", import.meta.url));
 const files = readdirSync(cwd, { recursive: true, withFileTypes: true })
-  .filter(entry => entry.isFile() && commercialTest(entry.name))
-  .map(entry => join(entry.parentPath, entry.name)).sort();
+  .filter(entry => entry.isFile())
+  .map(entry => join(entry.parentPath, entry.name))
+  .filter(file => commercialLane(relative(cwd, file).split(sep).join("/")) === "commercial").sort();
 const batchCount = Math.ceil(files.length / 8);
 
 it("discovers the commercial AI financial and account fixtures", () => {

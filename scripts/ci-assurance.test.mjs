@@ -7,12 +7,19 @@ import { inventory } from "./ci-discovery.mjs";
 import { nativeRequired } from "./ci-native.mjs";
 import { checkpointJobs, completeJobs, integrationPassed, verifiedCommit, ciOutputs, MAIN_SCOPE, WINDOWS_OS, moveLinuxIntoStatic } from "./ci-scope.mjs";
 
+it("requires the dedicated Workers journey alongside nested commercial fixtures", () => {
+  const file = "apps/ai-pilot/commercial/scripts/account-journey.test.mjs";
+  const workflow = parse(readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8"));
+  expect(inventory([file], new Set())[file]).toBe("control-plane");
+  expect(workflow.jobs["control-plane"].steps).toContainEqual(expect.objectContaining({ run: "node --test " + file }));
+});
+
 it("routes nested and renamed tests and reports unmatched tests", () => {
   for (const file of ["cloudflare/startupbot-accounts/web.test.ts", "cloudflare/startupbot-accounts/ui/session.test.ts"]) {
     expect(inventory([file], new Set())[file]).toBe("account-page");
   }
   const root = "apps/ai-pilot/commercial/";
-  for (const file of ["provider/new.test.mjs", "nested/api/renewal.spec.ts", "renamed.test.cjs"]) {
+  for (const file of ["provider/new.test.mjs", "nested/api/renewal.spec.ts", "scripts/new.test.mjs", "renamed.test.cjs"]) {
     expect(inventory([root + file], new Set())[root + file]).toBe("commercial");
   }
   for (const file of ["another/provider.test.ts", root + "new.spec.tsx", "relay/test/new/sub.test.ts"]) {

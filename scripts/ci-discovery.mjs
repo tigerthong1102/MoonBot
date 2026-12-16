@@ -2,7 +2,13 @@ import { execFileSync } from "node:child_process";
 import { posix, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const commercialTest = file => /(?:^|\/)[^/]+\.(?:test|spec)\.[cm]?[jt]s$/.test(file);
+const commercialTest = file => /(?:^|\/)[^/]+\.(?:test|spec)\.[cm]?[jt]s$/.test(file);
+const commercialRoot = "apps/ai-pilot/commercial/";
+export function commercialLane(relativePath) {
+  if (relativePath === "scripts/account-journey.test.mjs") return "control-plane";
+  return commercialTest(relativePath) ? "commercial" : "unassigned";
+}
+
 const special = {
   "cloudflare/startupbot-accounts/**/*.test.ts": "account-page",
   "cloudflare/composio-broker/src/**/*.test.ts": "broker",
@@ -24,7 +30,7 @@ export function inventory(files, vitest) {
     if (!/(?:^|\/)(?:test|spec)[.-]|\.(?:test|spec|node-test)\./i.test(file)) continue;
     if (["cloudflare/composio-broker/src/test-harness.ts", "server/testing/test-tls.ts"].includes(file)) continue;
     if (vitest.has(file)) rows[file] = "vitest";
-    else if (file.startsWith("apps/ai-pilot/commercial/") && commercialTest(file)) rows[file] = "commercial";
+    else if (file.startsWith(commercialRoot)) rows[file] = commercialLane(file.slice(commercialRoot.length));
     else rows[file] = Object.entries(special).find(([glob]) => posix.matchesGlob(file, glob))?.[1] ?? "unassigned";
   }
   return rows;

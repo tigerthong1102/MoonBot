@@ -24,7 +24,37 @@ function table(goal) {
   return {names,caps,items,rest};
 }
 
+const cardinalNumbers=[
+  ["one","một"],["two","hai"],["three","ba"],["four","bốn"],["five","năm"],["six","sáu"],
+  ["seven","bảy"],["eight","tám"],["nine","chín"],["ten","mười"],["eleven","mười một"],["twelve","mười hai"],
+];
+const action=/^(?:chỉ )?(?:chọn|lấy|pick|choose|select) /u;
+const quantifier=/^(at most|up to|no more than|tối đa|không quá|only|chỉ|exactly|đúng|chính xác|at least|ít nhất|tối thiểu) /u;
+const objects=/ (?:items?|options?|projects?|choices?|contracts?|orders?|mục|lựa chọn|phương án|dự án|hợp đồng|đơn hàng)$/u;
+
+// Count only whole, unqualified clauses. "At least 5" without an object
+// could be a benefit floor. A per-region quota is not a global limit.
+function countRule(text) {
+  const clause=text.toLowerCase().trim().replace(/\s+/gu," ");
+  const rest=clause.replace(action,"");
+  const bound=quantifier.exec(rest)?.[1];
+  if (clause===rest && (!bound || !objects.test(rest))) return;
+  const amount=rest.replace(quantifier,"").replace(objects,"");
+  const digit=/^\d+$/u.test(amount);
+  const count=digit?Number(amount):cardinalNumbers.findIndex(pair=>pair.includes(amount))+1;
+  if (!bounded(count) || (!count && !digit)) return;
+  const exact=["exactly","đúng","chính xác"].includes(bound) || (!bound && !clause.startsWith("chỉ "));
+  const minimum=["at least","ít nhất","tối thiểu"].includes(bound);
+  const op=exact?"exact":minimum?"minimum":"maximum";
+  return {text,options:{[op+" number of selected items"]:{op,keys:[],values:[count]}}};
+}
+
 function ruleChoices(text,{names,items}) {
+  const count=countRule(text);
+  if (count) return count;
+  const clause=text.toLowerCase().trim().replace(/\s+/gu," ");
+  if (action.test(clause) || (quantifier.test(clause) && (objects.test(clause) ||
+      / (?:per|each|mỗi|theo từng) /u.test(clause)))) return;
   const keys=text.match(/(?<![\p{L}\p{N}])[A-Z]{1,5}(?![\p{L}\p{N}])/gu)??[];
   const values=(text.match(/\d+/gu)??[]).map(Number);
   if (keys.some(k=>!items.has(k)) || !values.every(bounded) || /[-−+]\s*\d|\d,\d/.test(text)) return;
@@ -72,6 +102,8 @@ function optimum(items,limits,rules,extension) {
     let loss=0,expectedLoss=0,valid=true;
     for (const {op,index,keys,values:[x,y]} of rules) {
       const has=id=>ids.includes(id);
+      if ((op==="minimum" && ids.length<x) || (op==="maximum" && ids.length>x) ||
+          (op==="exact" && ids.length!==x)) valid=false;
       if (op==="requires" && has(keys[0]) && !has(keys[1])) valid=false;
       if (op==="exclude" && keys.every(has)) valid=false;
       if (op==="fixed") net-=x;
@@ -159,7 +191,7 @@ export function selectionTask(data,locale) {
       if (changes.has(key)) return unclear;
       changes.add(key);
     }
-    for (const op of ["fixed","extra","loss"]) if (parsed.filter(r=>r.op===op).length>1) return unclear;
+    for (const op of ["fixed","extra","loss","minimum","maximum","exact"]) if (parsed.filter(r=>r.op===op).length>1) return unclear;
     return describe(compareSelections(input,parsed),input.names,vi);
   }
   return {system,context,fields,read,unclear};

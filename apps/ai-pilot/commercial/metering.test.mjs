@@ -111,6 +111,7 @@ test("managed modules add no unreviewed provider transports or external SDK impo
       "../mobile.mjs",
       "../opc-commercial.mjs",
       "../opc-language.mjs",
+      "../opc-market-guidance.mjs",
       "../opc-roles.js",
       "../opc-work.mjs",
       "../request-body.mjs",

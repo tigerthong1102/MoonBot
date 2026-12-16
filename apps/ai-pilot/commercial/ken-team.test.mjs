@@ -489,3 +489,52 @@ test("independent turns stay isolated when over the context limit",()=>{
   assert.deepEqual(JSON.parse(body.messages[1].content).handoffs,[]);
   assert.doesNotMatch(JSON.stringify(body),/opinion/);
 });
+
+test("independently checks the arithmetic of specialists and the reviewer without leaking it to blind peers",async t=>{
+  const {run,calls}=await setup(t);
+  const team=roles.map(role=>({...role,independent:true}));
+  let r=await run({...start,saveProgress:true},proposal(team));
+  async function next(answer,extra={}) {
+    r=await run({operation:"step",step:r.steps,continuation:r.continuation,...extra},answer);
+    return JSON.parse(calls.at(-1).body.messages[1].content);
+  }
+  await next("| B | 240−161−12=79 | 300−161−12=139 |");
+  const peer=await next("240-143-12=85");
+  assert.deepEqual(peer.handoffs,[]);
+  assert.equal(peer.rechecks,undefined);
+  const before=await next("1+2×3=9",{correction:"Only one option. Capacity 16."});
+  assert.deepEqual(before.rechecks,[
+    {step:2,expression:"240-161-12",reported:79,calculated:67},
+    {step:2,expression:"300-161-12",reported:139,calculated:127},
+  ]);
+  const after=await next("Hold for fresh evidence.");
+  assert.deepEqual(after.rechecks.at(-1),{step:4,expression:"1+2*3",reported:9,calculated:7});
+  assert.equal(after.handoffs[0].answer,"| B | 240−161−12=79 | 300−161−12=139 |");
+  assert.deepEqual(after.corrections,[{beforeStep:4,text:"Only one option. Capacity 16."}]);
+  assert.equal(r.done,true);
+  assert.equal(calls.length,5);
+  assert.equal((await run({operation:"restore"})).log.at(-1).reply,r.reply);
+});
+
+test("do not infer corrections from fragments, unit conversions, dates, rounding or unsafe products",()=>{
+  const answers=["2+3=5","1,500−2=5","8+1=4.5","2026-04-03","3.5-1=0","1+2=3%","-7+8=1","2*3+4=10",
+    "11−4≈2","100000000*100000000=1","draft: 3+3=7","4+2=8+1","2+4=6 • may change"];
+  const state={text:"Review independently",roles:[roles[0]],history:[{role:"specialist",answer:answers.join("\n")}]};
+  for (const step of [2,3]) assert.equal(JSON.parse(kenTurn(state,step).body.messages[1].content).rechecks,undefined);
+});
+
+test("withhold an incorrect final equality without retry, preserve the charge and protect the owner's authority",async t=>{
+  const {run,calls}=await setup(t);
+  let r=await run({...start,saveProgress:true},proposal([roles[0]]));
+  for (const reply of ["240−161−12=67","Verify cash independently.","Tiền còn = 240−161−12=79"]) {
+    r=await run({operation:"step",step:r.steps,continuation:r.continuation},reply);
+  }
+  assert.match(calls.at(-1).body.messages[0].content,/You are Ken/);
+  assert.match(calls.at(-1).body.messages[0].content,/Never name Ken as approver/);
+  assert.equal(r.stopped,true);
+  assert.equal(r.incomplete,true);
+  assert.equal(r.reply,undefined);
+  assert.equal(calls.length,4);
+  assert.equal(r.cost,16);
+  assert.equal((await run({operation:"restore"})).log.some(row=>row.reply?.includes("=79")),false);
+});

@@ -423,7 +423,7 @@
       }},
     "For example: summarize this and list the next steps": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "For example: summarize this and list the next steps"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Ví dụ: tóm tắt điều này và liệt kê các bước tiếp theo"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Ví dụ: Tóm tắt nội dung này và liệt kê các bước tiếp theo"}},
         "de": {"stringUnit": {"state": "translated", "value": "Zum Beispiel: Zusammenfassung dieses und Liste der nächsten Schritte"}},
         "es": {"stringUnit": {"state": "translated", "value": "Por ejemplo: resumir esto y listar los siguientes pasos"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Par exemple : résumez ceci et envoyez les étapes suivantes"}},
@@ -465,7 +465,7 @@
       }},
     "LAST USED": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "LAST USED"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "DÙNG GẦN ĐÂY"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "DÙNG GẦN NHẤT"}},
         "de": {"stringUnit": {"state": "translated", "value": "letztes Gebrauch"}},
         "es": {"stringUnit": {"state": "translated", "value": "Último usado"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Dernière utilisation"}},
@@ -738,7 +738,7 @@
       }},
     "Sending took too long. Check your connection and try again.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Sending took too long. Check your connection and try again."}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Gửi nội dung quá lâu. Hãy kiểm tra kết nối rồi thử lại."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Quá trình gửi mất quá nhiều thời gian. Hãy kiểm tra kết nối rồi thử lại."}},
         "de": {"stringUnit": {"state": "translated", "value": "Die Sendung dauert zu lange. Überprüfen Sie Ihre Verbindung und versuchen Sie es wieder."}},
         "es": {"stringUnit": {"state": "translated", "value": "La entrega tardó demasiado tiempo. comprobar su conexión y intentarlo de nuevo."}},
         "fr": {"stringUnit": {"state": "translated", "value": "L'envoi a pris trop longtemps. vérifier votre connexion et essayer à nouveau."}},

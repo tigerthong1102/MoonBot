@@ -4,7 +4,7 @@
     <string name="notification_channel_blocking">Phê duyệt và câu hỏi</string>
     <string name="notification_channel_blocking_desc">Những yêu cầu cần trả lời kịp thời</string>
     <string name="notification_channel_done">Tin nhắn từ bot</string>
-    <string name="notification_channel_done_desc">Thông báo có âm thanh khi bot trả lời hoặc hoàn tất một lượt</string>
+    <string name="notification_channel_done_desc">Thông báo bật lên kèm âm thanh như tin nhắn thông thường khi bot trả lời hoặc hoàn tất một lượt</string>
     <string name="notification_channel_routine">Lỗi tác vụ định kỳ</string>
     <string name="notification_channel_routine_desc">Khi một tác vụ theo lịch gặp lỗi</string>
     <string name="notification_channel_always_on">Kết nối nền</string>
@@ -21,7 +21,7 @@
     <string name="ai_twin_disclosure">AI sử dụng %1$s (%2$s). Khi tra cứu, ứng dụng có thể chia sẻ câu hỏi trong các bài học bạn đã bật với nhà cung cấp. Khi soạn bản nháp, ứng dụng cũng có thể chia sẻ câu trả lời phù hợp và thói quen viết của bạn.</string>
     <string name="ai_twin_unavailable">Kết nối qua HTTPS hoặc Tailscale. Trên máy tính đã ghép nối, hãy cho phép điện thoại truy cập. Bạn cũng có thể tạo AI Twin trên đám mây cá nhân.</string>
     <string name="ai_twin_failed">AI Twin chưa trả lời được. Hãy tải lại và thử lại.</string>
-    <string name="ai_twin_refresh">Tải lại</string>
+    <string name="ai_twin_refresh">Làm mới</string>
     <string name="ai_twin_match">Bài học có thể phù hợp</string>
     <string name="ai_twin_approved">Bài học đã duyệt</string>
     <string name="ai_twin_scanning">Đang kiểm tra bài học đã lưu. Hãy tra cứu lại.</string>
@@ -36,8 +36,8 @@
     <string name="settings_background_off">Bạn chỉ nhận được thông báo khi ứng dụng đang mở hoặc vừa chuyển sang chạy nền. Bật tùy chọn này để nhận thông báo từ tác vụ định kỳ sau đó. Một thông báo thường trực có mức ưu tiên thấp sẽ xuất hiện và điện thoại sẽ tốn thêm một chút pin.</string>
     <string name="settings_connected">Máy tính này đã kết nối và phản hồi bình thường.</string>
     <string name="settings_connecting">StartupBot đang tự động thử kết nối đã lưu.</string>
-    <string name="settings_removed">Điện thoại này đã bị xóa khỏi máy tính. Hãy ghép đôi lại để kết nối.</string>
-    <string name="settings_unpaired">Điện thoại này chưa ghép đôi với máy tính nào.</string>
+    <string name="settings_removed">Điện thoại này đã bị gỡ khỏi máy tính. Hãy ghép nối lại để tiếp tục sử dụng.</string>
+    <string name="settings_unpaired">Điện thoại này chưa ghép nối với máy tính nào.</string>
     <string name="settings_always_on">Luôn bật</string>
-    <string name="usage_plan_draft">Soạn phản hồi bằng hạn mức gói</string>
+    <string name="usage_plan_draft">Soạn phản hồi bằng hạn mức của gói</string>
 </resources>

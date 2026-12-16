@@ -264,7 +264,7 @@
       "zh-Hans": {"stringUnit": {"state": "translated", "value": "尚未确认送达。重新开始前请检查用量。"}},
       "zh-Hant": {"stringUnit": {"state": "translated", "value": "尚未確認送達。重新開始前請檢查用量。"}},
       "uk": {"stringUnit": {"state": "translated", "value": "Доставку не підтверджено. Перед повторним запуском перевірте використання."}},
-      "vi": {"stringUnit": {"state": "translated", "value": "Chưa xác nhận được yêu cầu đã gửi. Hãy kiểm tra mức sử dụng trước khi bắt đầu lại."}},
+      "vi": {"stringUnit": {"state": "translated", "value": "Chưa thể xác nhận yêu cầu đã đến nơi. Hãy kiểm tra mức sử dụng trước khi bắt đầu lại."}},
       "tr": {"stringUnit": {"state": "translated", "value": "Teslimat doğrulanmadı. Yeniden başlamadan önce kullanımı kontrol edin."}},
       "pl": {"stringUnit": {"state": "translated", "value": "Nie potwierdzono dostarczenia. Przed ponownym rozpoczęciem sprawdź zużycie."}},
       "ru": {"stringUnit": {"state": "translated", "value": "Доставка не подтверждена. Перед повторным запуском проверьте расход."}},
@@ -617,7 +617,7 @@
       "zh-Hans": {"stringUnit": {"state": "translated", "value": "全部额度已使用或预留。"}},
       "zh-Hant": {"stringUnit": {"state": "translated", "value": "全部額度已使用或預留。"}}
     }},
-    "Draft a reply using plan allowance": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Draft a reply using plan allowance"}}, "vi": {"stringUnit": {"state": "translated", "value": "Soạn phản hồi bằng hạn mức gói"}}, "de": {"stringUnit": {"state": "translated", "value": "Antwort mit dem Tarifkontingent entwerfen"}}, "es": {"stringUnit": {"state": "translated", "value": "Redactar una respuesta con la cuota de IA del plan"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Criar rascunho de resposta usando a franquia do plano"}}, "fr": {"stringUnit": {"state": "translated", "value": "Rédiger une réponse avec le quota du forfait"}}, "hi": {"stringUnit": {"state": "translated", "value": "प्लान का कोटा इस्तेमाल करके जवाब का ड्राफ़्ट बनाएँ"}}, "it": {"stringUnit": {"state": "translated", "value": "Prepara una bozza di risposta usando la quota del piano"}}, "id": {"stringUnit": {"state": "translated", "value": "Buat draf balasan dengan kuota paket"}}, "ja": {"stringUnit": {"state": "translated", "value": "プランの利用枠で返信案を作成"}}, "ko": {"stringUnit": {"state": "translated", "value": "요금제 한도를 사용해 답장 초안 작성"}}, "pl": {"stringUnit": {"state": "translated", "value": "Przygotuj szkic odpowiedzi w ramach limitu planu"}}, "ru": {"stringUnit": {"state": "translated", "value": "Создать черновик ответа за счёт лимита тарифа"}}, "tr": {"stringUnit": {"state": "translated", "value": "Paket kotasını kullanarak yanıt taslağı oluştur"}}, "th": {"stringUnit": {"state": "translated", "value": "ร่างคำตอบโดยใช้โควตาของแพ็กเกจ"}}, "uk": {"stringUnit": {"state": "translated", "value": "Створити чернетку відповіді за рахунок ліміту тарифу"}}, "fa": {"stringUnit": {"state": "translated", "value": "تهیهٔ پیش‌نویس پاسخ با استفاده از سهمیهٔ طرح"}}, "zh-Hans": {"stringUnit": {"state": "translated", "value": "使用套餐额度起草回复"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "使用方案額度草擬回覆"}}}},
+    "Draft a reply using plan allowance": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Draft a reply using plan allowance"}}, "vi": {"stringUnit": {"state": "translated", "value": "Soạn phản hồi bằng hạn mức của gói"}}, "de": {"stringUnit": {"state": "translated", "value": "Antwort mit dem Tarifkontingent entwerfen"}}, "es": {"stringUnit": {"state": "translated", "value": "Redactar una respuesta con la cuota de IA del plan"}}, "pt-BR": {"stringUnit": {"state": "translated", "value": "Criar rascunho de resposta usando a franquia do plano"}}, "fr": {"stringUnit": {"state": "translated", "value": "Rédiger une réponse avec le quota du forfait"}}, "hi": {"stringUnit": {"state": "translated", "value": "प्लान का कोटा इस्तेमाल करके जवाब का ड्राफ़्ट बनाएँ"}}, "it": {"stringUnit": {"state": "translated", "value": "Prepara una bozza di risposta usando la quota del piano"}}, "id": {"stringUnit": {"state": "translated", "value": "Buat draf balasan dengan kuota paket"}}, "ja": {"stringUnit": {"state": "translated", "value": "プランの利用枠で返信案を作成"}}, "ko": {"stringUnit": {"state": "translated", "value": "요금제 한도를 사용해 답장 초안 작성"}}, "pl": {"stringUnit": {"state": "translated", "value": "Przygotuj szkic odpowiedzi w ramach limitu planu"}}, "ru": {"stringUnit": {"state": "translated", "value": "Создать черновик ответа за счёт лимита тарифа"}}, "tr": {"stringUnit": {"state": "translated", "value": "Paket kotasını kullanarak yanıt taslağı oluştur"}}, "th": {"stringUnit": {"state": "translated", "value": "ร่างคำตอบโดยใช้โควตาของแพ็กเกจ"}}, "uk": {"stringUnit": {"state": "translated", "value": "Створити чернетку відповіді за рахунок ліміту тарифу"}}, "fa": {"stringUnit": {"state": "translated", "value": "تهیهٔ پیش‌نویس پاسخ با استفاده از سهمیهٔ طرح"}}, "zh-Hans": {"stringUnit": {"state": "translated", "value": "使用套餐额度起草回复"}}, "zh-Hant": {"stringUnit": {"state": "translated", "value": "使用方案額度草擬回覆"}}}},
     "This removes the account from this device. It does not erase account history or revoke other sessions.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "This removes the account from this device. It does not erase account history or revoke other sessions."}},
         "vi": {"stringUnit": {"state": "translated", "value": "Thao tác này chỉ gỡ tài khoản khỏi thiết bị này. Lịch sử tài khoản được giữ lại và các phiên đăng nhập khác vẫn hoạt động."}},
@@ -746,7 +746,7 @@
       }},
     "Change draft saving with unconfirmed messages?": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Change draft saving with unconfirmed messages?"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Đổi chế độ lưu nháp khi còn tin chưa xác nhận?"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Đổi cách lưu bản nháp khi còn tin nhắn chưa được xác nhận?"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Alterar o salvamento de rascunhos com mensagens sem confirmação?"}},
         "de": {"stringUnit": {"state": "translated", "value": "Ändern Sie das Projekt mit unbekräftigen Nachrichten?"}},
         "es": {"stringUnit": {"state": "translated", "value": "¿Cambiar el proyecto de ahorro con mensajes no confirmados?"}},
@@ -767,7 +767,7 @@
       }},
     "Check history before resending after a restart or settings change. A new send may cost extra.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Check history before resending after a restart or settings change. A new send may cost extra."}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Sau khi khởi động lại hoặc đổi cài đặt, hãy kiểm tra lịch sử trước khi gửi lại để tránh phát sinh phí."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Sau khi khởi động lại hoặc đổi cài đặt, hãy kiểm tra lịch sử trò chuyện trước khi gửi lại. Gửi lại có thể phát sinh thêm phí."}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Após reiniciar ou alterar as configurações, confira o histórico antes de reenviar. Um novo envio pode gerar outra cobrança."}},
         "de": {"stringUnit": {"state": "translated", "value": "Prüfe nach einem Neustart oder einer Einstellungsänderung den Verlauf, bevor du erneut sendest. Erneutes Senden kann zusätzlich kosten."}},
         "es": {"stringUnit": {"state": "translated", "value": "Tras reiniciar o cambiar los ajustes, consulta el historial antes de reenviar. Un nuevo envío puede tener un coste adicional."}},
@@ -1166,7 +1166,7 @@
       }},
     "Earlier OpenRouter reservations still pending (before today, UTC)": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Earlier OpenRouter reservations still pending (before today, UTC)"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Khoản OpenRouter tạm giữ từ trước hôm nay (UTC) vẫn đang chờ"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Các khoản OpenRouter tạm giữ từ trước hôm nay (UTC) vẫn chờ xử lý"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Reservas pendentes do OpenRouter anteriores a hoje (UTC)"}},
         "de": {"stringUnit": {"state": "translated", "value": "Frühere OpenRouter-Besicherungen sind noch in Ablauf (vor heute, UTC)"}},
         "es": {"stringUnit": {"state": "translated", "value": "Las reservas anteriores de OpenRouter todavía están pendentes (hasta hoy, UTC)"}},
@@ -1313,7 +1313,7 @@
       }},
     "Workspace routines need a connected workspace": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Workspace routines need a connected workspace"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Lịch của không gian làm việc cần kết nối với không gian đó"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Cần kết nối với không gian làm việc để dùng các tác vụ định kỳ ở đó"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "As rotinas do espaço de trabalho precisam de uma conexão com esse espaço"}},
         "de": {"stringUnit": {"state": "translated", "value": "Arbeitsplatz-Routine benötigen einen verbundenen Arbeitsplatz"}},
         "es": {"stringUnit": {"state": "translated", "value": "Las rutinas de espacio de trabajo necesitan un espacio de trabajo conectado"}},
@@ -1334,7 +1334,7 @@
       }},
     "In Settings, connect to StartupBot Desktop or a StartupBot Cloud workspace you can access, then select that connection.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "In Settings, connect to StartupBot Desktop or a StartupBot Cloud workspace you can access, then select that connection."}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Trong Cài đặt, kết nối StartupBot Desktop hoặc không gian StartupBot Cloud mà bạn có quyền truy cập, rồi chọn kết nối đó."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Trong Cài đặt, hãy kết nối với StartupBot Desktop hoặc một không gian làm việc trên StartupBot Cloud mà bạn có quyền truy cập, rồi chọn kết nối đó."}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Em Ajustes, conecte-se ao StartupBot Desktop ou a um espaço de trabalho do StartupBot Cloud ao qual você tenha acesso. Depois, selecione essa conexão."}},
         "de": {"stringUnit": {"state": "translated", "value": "In Settings, verbinden Sie sich mit StartupBot Desktop oder einem StartupBat Cloud-Worksplatz, an dem Sie zugreifen können, und wählen Sie dann die Verbindung aus."}},
         "es": {"stringUnit": {"state": "translated", "value": "En Settings, conecte a StartupBot Desktop o a un espacio de trabajo de StartupBon Cloud que puede acceder, y seleccione esa conexión."}},
@@ -1376,7 +1376,7 @@
       }},
     "Sign in with your email to chat here. You can connect a computer later.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Sign in with your email to chat here. You can connect a computer later."}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Đăng nhập bằng email để chat ngay trên điện thoại. Bạn có thể kết nối máy tính sau."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Đăng nhập bằng email để trò chuyện tại đây. Bạn có thể kết nối máy tính sau."}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Entre com seu e-mail para conversar aqui. Você pode conectar um computador depois."}},
         "de": {"stringUnit": {"state": "translated", "value": "Melde dich mit deiner E-Mail-Adresse an, um hier zu chatten. Einen Computer kannst du später verbinden."}},
         "es": {"stringUnit": {"state": "translated", "value": "Inicia sesión con tu correo para chatear aquí. Puedes conectar un ordenador más tarde."}},
@@ -1397,7 +1397,7 @@
       }},
     "Chat without a computer": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Chat without a computer"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Chat không cần máy tính"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Trò chuyện không cần máy tính"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Conversar sem computador"}},
         "de": {"stringUnit": {"state": "translated", "value": "Ohne Computer chatten"}},
         "es": {"stringUnit": {"state": "translated", "value": "Chatear sin ordenador"}},
@@ -1586,7 +1586,7 @@
       }},
     "Send desktop tasks to my receiving computer": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Send desktop tasks to my receiving computer"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Gửi việc cần máy tính dưới dạng bản nháp đến máy đang nhận của tôi"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Gửi tác vụ cần máy tính đến máy nhận việc của tôi dưới dạng bản nháp"}},
         "de": {"stringUnit": {"state": "translated", "value": "Send Desktop-Task an meinen Empfangscomputer"}},
         "es": {"stringUnit": {"state": "translated", "value": "Envíe tareas de escritorio a mi ordenador receptor"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Envoyer des tâches de bureau à mon ordinateur recevant"}},
@@ -1712,7 +1712,7 @@
       }},
     "Erase standalone chat history": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Erase standalone chat history"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Xóa lịch sử chat độc lập"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Xóa lịch sử trò chuyện độc lập"}},
         "de": {"stringUnit": {"state": "translated", "value": "Chatverlauf des eigenständigen Kontos löschen"}},
         "es": {"stringUnit": {"state": "translated", "value": "Borrar historial de chats de la cuenta independiente"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Effacer l’historique des discussions du compte autonome"}},
@@ -1733,7 +1733,7 @@
       }},
     "Permanently erase all standalone chats for this account from the active chat database? Inbox, wallet records and backups are outside this action.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Permanently erase all standalone chats for this account from the active chat database? Inbox, wallet records and backups are outside this action."}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Xóa vĩnh viễn mọi hội thoại chat độc lập của tài khoản này khỏi cơ sở dữ liệu chat đang hoạt động? Hộp thư, sổ giao dịch ví và bản sao lưu nằm ngoài phạm vi xóa."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Xóa vĩnh viễn tất cả cuộc trò chuyện độc lập của tài khoản này khỏi cơ sở dữ liệu trò chuyện đang dùng? Thao tác này không xóa nội dung Hộp thư, lịch sử giao dịch ví hoặc bản sao lưu."}},
         "de": {"stringUnit": {"state": "translated", "value": "Alle eigenständigen Chats dieses Kontos dauerhaft aus der aktiven Chatdatenbank löschen? Posteingang, Wallet-Daten und Backups bleiben erhalten."}},
         "es": {"stringUnit": {"state": "translated", "value": "¿Borrar definitivamente todos los chats independientes de esta cuenta de la base de datos activa de chats? No se verán afectados la bandeja de entrada, los registros de la cartera ni las copias de seguridad."}},
         "fr": {"stringUnit": {"state": "translated", "value": "Effacer définitivement toutes les discussions autonomes de ce compte de la base de données active des discussions ? La boîte de réception, les relevés du portefeuille et les sauvegardes seront conservés."}},

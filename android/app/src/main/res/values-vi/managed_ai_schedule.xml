@@ -2,7 +2,7 @@
     <string name="ai_schedule_title">AI theo lịch</string>
     <string name="ai_schedule_error">Chưa xác nhận được thao tác. Hãy xem lại lịch trước khi thử lại.</string>
     <string name="ai_schedule_remaining">Số lượt còn lại: %1$d</string>
-    <string name="ai_schedule_expiry">Quyền hết hạn lúc %1$s</string>
+    <string name="ai_schedule_expiry">Quyền chạy theo lịch hết hạn lúc %1$s</string>
     <string name="ai_schedule_first">Lượt chạy đầu tiên: %1$s</string>
     <string name="ai_schedule_revoke">Dừng các lượt sau</string>
     <string name="ai_schedule_prompt">Yêu cầu dành cho AI</string>
@@ -15,9 +15,9 @@
     <string name="ai_schedule_total">Tổng tối đa: %1$s</string>
     <string name="ai_schedule_enable">Cho phép chạy theo lịch</string>
     <string name="ai_run_planned">Đã lên lịch</string>
-    <string name="ai_run_reserved">Đã giữ tiền</string>
+    <string name="ai_run_reserved">Đã tạm giữ tiền</string>
     <string name="ai_run_dispatched">Đã gửi đến nhà cung cấp</string>
-    <string name="ai_run_received">Đang đối soát</string>
+    <string name="ai_run_received">Đang chờ đối soát</string>
     <string name="ai_run_skipped">Đã bỏ qua</string>
     <string name="ai_run_completed">Đã hoàn thành</string>
     <string name="ai_run_incomplete">Chưa hoàn thành</string>

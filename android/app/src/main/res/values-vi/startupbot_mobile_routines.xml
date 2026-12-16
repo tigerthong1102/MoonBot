@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="mobile_routines_unavailable">Lịch của không gian làm việc cần kết nối với không gian đó</string>
-    <string name="mobile_routines_connect_host">Trong Cài đặt, kết nối StartupBot Desktop hoặc không gian StartupBot Cloud mà bạn có quyền truy cập, rồi chọn kết nối đó.</string>
+    <string name="mobile_routines_unavailable">Cần kết nối với không gian làm việc để dùng các tác vụ định kỳ ở đó</string>
+    <string name="mobile_routines_connect_host">Trong Cài đặt, hãy kết nối với StartupBot Desktop hoặc một không gian làm việc trên StartupBot Cloud mà bạn có quyền truy cập, rồi chọn kết nối đó.</string>
     <string name="mobile_routines_notifications_unavailable">Xem kết quả AI cá nhân trong AI theo lịch. Hiện chưa có thông báo đẩy cho các lượt chạy này.</string>
-    <string name="mobile_routines_background_limits">Cài đặt này có thể giữ kết nối chat hoạt động. Lịch AI cá nhân chạy trên máy chủ ngay cả khi điện thoại ngoại tuyến.</string>
+    <string name="mobile_routines_background_limits">Tùy chọn này có thể duy trì kết nối trò chuyện. Các tác vụ AI cá nhân vẫn chạy theo lịch trên máy chủ kết nối khi điện thoại ngoại tuyến.</string>
 </resources>

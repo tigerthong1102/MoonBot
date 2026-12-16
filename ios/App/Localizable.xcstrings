@@ -354,7 +354,7 @@
         "th": {"stringUnit": {"state": "translated", "value": "AI ทำงานภายในเฉพาะเมื่อเปิดหน้าจอนี้ คุณหยุดขั้นตอนถัดไปได้ ค่าใช้จ่ายเพิ่มเติม"}},
         "tr": {"stringUnit": {"state": "translated", "value": "Yapay zekâ yalnızca bu ekran açıkken dahili işler yapar. Sonraki adımları durdurabilirsiniz. Ek maliyet"}},
         "uk": {"stringUnit": {"state": "translated", "value": "ШІ виконує лише внутрішні завдання, поки відкрито цей екран. Наступні кроки можна зупинити. Додаткова вартість"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "AI chỉ làm việc nội bộ khi màn hình này còn mở. Bạn có thể dừng các bước sau. Phí thêm"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "AI chỉ thực hiện công việc nội bộ khi màn hình này còn mở. Bạn có thể dừng các bước tiếp theo. Chi phí bổ sung"}},
         "zh-Hans": {"stringUnit": {"state": "translated", "value": "仅在此页面打开时执行内部 AI 工作。可随时停止后续步骤。额外费用"}},
         "zh-Hant": {"stringUnit": {"state": "translated", "value": "僅在此畫面開啟時執行內部 AI 工作。可隨時停止後續步驟。額外費用"}}
     }},
@@ -375,7 +375,7 @@
         "th": {"stringUnit": {"state": "translated", "value": "บันทึกงานนี้แบบเข้ารหัสในบัญชีของฉันนานสูงสุด 24 ชั่วโมง"}},
         "tr": {"stringUnit": {"state": "translated", "value": "Bu görevi hesabımda en fazla 24 saat şifreli olarak sakla"}},
         "uk": {"stringUnit": {"state": "translated", "value": "Зберегти це завдання зашифрованим у моєму обліковому записі до 24 годин"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Lưu mã hóa việc này trong tài khoản của tôi tối đa 24 giờ"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Mã hóa và lưu tác vụ này trong tài khoản của tôi tối đa 24 giờ"}},
         "zh-Hans": {"stringUnit": {"state": "translated", "value": "将此任务加密保存到我的账户，最多 24 小时"}},
         "zh-Hant": {"stringUnit": {"state": "translated", "value": "將此工作加密儲存至我的帳戶，最長 24 小時"}}
     }},
@@ -396,7 +396,7 @@
         "th": {"stringUnit": {"state": "translated", "value": "งานที่บันทึกไว้ของ Ken"}},
         "tr": {"stringUnit": {"state": "translated", "value": "Ken’in kayıtlı görevleri"}},
         "uk": {"stringUnit": {"state": "translated", "value": "Збережені завдання Ken"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Việc đã lưu của Ken"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Tác vụ đã lưu của Ken"}},
         "zh-Hans": {"stringUnit": {"state": "translated", "value": "Ken 已保存的任务"}},
         "zh-Hant": {"stringUnit": {"state": "translated", "value": "Ken 已儲存的工作"}}
     }},
@@ -417,7 +417,7 @@
         "th": {"stringUnit": {"state": "translated", "value": "ไม่มีงานที่บันทึกไว้"}},
         "tr": {"stringUnit": {"state": "translated", "value": "Kayıtlı görev yok"}},
         "uk": {"stringUnit": {"state": "translated", "value": "Немає збережених завдань"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Chưa có việc đã lưu"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Chưa lưu tác vụ nào"}},
         "zh-Hans": {"stringUnit": {"state": "translated", "value": "没有已保存的任务"}},
         "zh-Hant": {"stringUnit": {"state": "translated", "value": "沒有已儲存的工作"}}
     }},
@@ -480,7 +480,7 @@
         "th": {"stringUnit": {"state": "translated", "value": "เปิดงานที่บันทึกไว้ไม่ได้ โปรดรีเฟรชแล้วลองอีกครั้ง"}},
         "tr": {"stringUnit": {"state": "translated", "value": "Kayıtlı görev açılamadı. Yenileyip tekrar deneyin."}},
         "uk": {"stringUnit": {"state": "translated", "value": "Не вдалося відкрити завдання. Оновіть і спробуйте ще раз."}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Không thể mở việc đã lưu. Hãy làm mới rồi thử lại."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Không thể mở tác vụ đã lưu. Hãy làm mới rồi thử lại."}},
         "zh-Hans": {"stringUnit": {"state": "translated", "value": "无法打开已保存的任务。请刷新后重试。"}},
         "zh-Hant": {"stringUnit": {"state": "translated", "value": "無法開啟已儲存的工作。請重新整理後再試。"}}
     }},
@@ -501,7 +501,7 @@
         "th": {"stringUnit": {"state": "translated", "value": "แก้ไขข้อมูลสำหรับขั้นตอนถัดไป (ไม่บังคับ)"}},
         "tr": {"stringUnit": {"state": "translated", "value": "Sonraki adımlar için düzeltme (isteğe bağlı)"}},
         "uk": {"stringUnit": {"state": "translated", "value": "Уточнення для наступних кроків (необов’язково)"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Đính chính cho các bước tiếp theo (tuỳ chọn)"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Điều chỉnh cho các bước tiếp theo (tùy chọn)"}},
         "zh-Hans": {"stringUnit": {"state": "translated", "value": "后续步骤的更正信息（可选）"}},
         "zh-Hant": {"stringUnit": {"state": "translated", "value": "後續步驟的更正資訊（選填）"}}
     }},
@@ -585,7 +585,7 @@
         "th": {"stringUnit": {"state": "translated", "value": "เอเจนซีหรือฟรีแลนซ์"}},
         "tr": {"stringUnit": {"state": "translated", "value": "Ajans veya serbest çalışma"}},
         "uk": {"stringUnit": {"state": "translated", "value": "Агенція або фриланс"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Dịch vụ hoặc làm tự do"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Công ty dịch vụ hoặc người làm tự do"}},
         "zh-Hans": {"stringUnit": {"state": "translated", "value": "代理机构或自由职业"}},
         "zh-Hant": {"stringUnit": {"state": "translated", "value": "代理商或自由工作者"}}
     }},
@@ -774,7 +774,7 @@
         "th": {"stringUnit": {"state": "translated", "value": "อาหารและบริการจัดเลี้ยง"}},
         "tr": {"stringUnit": {"state": "translated", "value": "Yeme içme"}},
         "uk": {"stringUnit": {"state": "translated", "value": "Харчування й кейтеринг"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Ẩm thực và dịch vụ ăn uống"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Ẩm thực và dịch vụ khách sạn"}},
         "zh-Hans": {"stringUnit": {"state": "translated", "value": "餐饮服务"}},
         "zh-Hant": {"stringUnit": {"state": "translated", "value": "餐飲服務"}}
     }},
@@ -1068,7 +1068,7 @@
         "th": {"stringUnit": {"state": "translated", "value": "ใช้ประเภทธุรกิจในการวิเคราะห์ของ Ken"}},
         "tr": {"stringUnit": {"state": "translated", "value": "Ken’in analizine işletme türünü ekle"}},
         "uk": {"stringUnit": {"state": "translated", "value": "Урахувати вид діяльності в аналізі Кена"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Để Ken dùng loại hình kinh doanh khi phân tích"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Cho phép Ken dùng thông tin về loại hình kinh doanh"}},
         "zh-Hans": {"stringUnit": {"state": "translated", "value": "将业务类型纳入 Ken 的分析"}},
         "zh-Hant": {"stringUnit": {"state": "translated", "value": "將業務類型納入 Ken 的分析"}}
     }},
@@ -1089,7 +1089,7 @@
         "th": {"stringUnit": {"state": "translated", "value": "อัตโนมัติ"}},
         "tr": {"stringUnit": {"state": "translated", "value": "Otomatik"}},
         "uk": {"stringUnit": {"state": "translated", "value": "Автоматично"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Tự chọn"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Tự động"}},
         "zh-Hans": {"stringUnit": {"state": "translated", "value": "自动"}},
         "zh-Hant": {"stringUnit": {"state": "translated", "value": "自動"}}
     }},
@@ -1116,7 +1116,7 @@
     }},
     "Business stage": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Business stage"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Giai đoạn"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Giai đoạn kinh doanh"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Fase do negócio"}},
         "de": {"stringUnit": {"state": "translated", "value": "Unternehmensphase"}},
         "es": {"stringUnit": {"state": "translated", "value": "Etapa del negocio"}},
@@ -1452,7 +1452,7 @@
     }},
     "Daily brief": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Daily brief"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Bản tin hôm nay"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Bản tin hằng ngày"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Resumo diário"}},
         "de": {"stringUnit": {"state": "translated", "value": "Tagesübersicht"}},
         "es": {"stringUnit": {"state": "translated", "value": "Resumen diario"}},
@@ -1725,7 +1725,7 @@
       }},
     "Add text from page %lld to draft": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Add text from page %lld to draft"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Thêm chữ từ trang %lld vào bản nháp"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Thêm văn bản từ trang %lld vào bản nháp"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Adicionar texto da página %lld ao rascunho"}},
         "de": {"stringUnit": {"state": "translated", "value": "Text von Seite %lld zum Entwurf hinzufügen"}},
         "es": {"stringUnit": {"state": "translated", "value": "Añadir el texto de la página %lld al borrador"}},
@@ -1977,7 +1977,7 @@
       }},
     "Authorization expires": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Authorization expires"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Quyền chi hết hạn"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Quyền chạy theo lịch hết hạn"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "A autorização expira em"}},
         "de": {"stringUnit": {"state": "translated", "value": "Autorisierung läuft ab"}},
         "es": {"stringUnit": {"state": "translated", "value": "Caducidad de la autorización"}},
@@ -2250,7 +2250,7 @@
       }},
     "Funds reserved": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Funds reserved"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Đã giữ tiền"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Đã tạm giữ tiền"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Créditos reservados"}},
         "de": {"stringUnit": {"state": "translated", "value": "Guthaben reserviert"}},
         "es": {"stringUnit": {"state": "translated", "value": "Fondos reservados"}},
@@ -2292,7 +2292,7 @@
       }},
     "Awaiting settlement": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Awaiting settlement"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Đang đối soát"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Đang chờ đối soát"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Aguardando conciliação"}},
         "de": {"stringUnit": {"state": "translated", "value": "Abrechnung ausstehend"}},
         "es": {"stringUnit": {"state": "translated", "value": "Pendiente de liquidación"}},
@@ -2439,7 +2439,7 @@
       }},
     "This thread as Markdown": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "This thread as Markdown"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Cuộc trò chuyện này dưới dạng Markdown"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Xuất luồng này dưới dạng Markdown"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Esta conversa em Markdown"}},
         "de": {"stringUnit": {"state": "translated", "value": "Dieser Thread als Markdown"}},
         "es": {"stringUnit": {"state": "translated", "value": "Este tema es Markdown"}},
@@ -2859,7 +2859,7 @@
       }},
     "Turn activity": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Turn activity"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Hoạt động của lượt chat"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Hoạt động trong lượt trò chuyện"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Atividade da interação"}},
         "de": {"stringUnit": {"state": "translated", "value": "Aktivität dieses Durchgangs"}},
         "es": {"stringUnit": {"state": "translated", "value": "Actividad del turno"}},
@@ -2943,7 +2943,7 @@
       }},
     "Next occurrence": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Next occurrence"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Lần tới"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Lần nhắc tiếp theo"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Próxima ocorrência"}},
         "de": {"stringUnit": {"state": "translated", "value": "Nächste Ausführung"}},
         "es": {"stringUnit": {"state": "translated", "value": "Próxima ejecución"}},
@@ -3785,7 +3785,7 @@
     "5–1,440": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "5–1,440"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "5–1.440"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "5–1,440"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "5–1.440"}},
         "de": {"stringUnit": {"state": "translated", "value": "5–1,440"}},
         "es": {"stringUnit": {"state": "translated", "value": "5–1,440"}},
         "fr": {"stringUnit": {"state": "translated", "value": "5–1,440"}},
@@ -3806,7 +3806,7 @@
     "A section can have one Chief. Go back and choose one Chief, or use a section without one.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "A section can have one Chief. Go back and choose one Chief, or use a section without one."}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Uma seção pode ter um Chefe. Volte e escolha um Chefe, ou use uma seção sem nenhum."}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Một khu vực có thể có một thủ lĩnh. Hãy quay lại và chọn một thủ lĩnh, hoặc sử dụng một khu vực không có thủ lĩnh."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Mỗi phần chỉ được có một trợ lý trưởng (Chief). Hãy quay lại chọn một trợ lý trưởng hoặc dùng phần không có trợ lý trưởng."}},
         "de": {"stringUnit": {"state": "translated", "value": "Eine Abschnitt kann einen Chef haben. gehen Sie zurück und wählen Sie einen Chef, oder verwenden Sie eine Abschnitt ohne einen."}},
         "es": {"stringUnit": {"state": "translated", "value": "Una sección puede tener un jefe.Vuelve y seleccione un jefe, o use una sección sin uno."}},
         "fr": {"stringUnit": {"state": "translated", "value": "Une section peut avoir un Chef. Allez à l'arrière et choisissez un Chef, ou utilisez une section sans une."}},
@@ -3826,7 +3826,7 @@
       }},
     "A server's code is 12 letters and digits, never 0, O, 1 or I.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "A server's code is 12 letters and digits, never 0, O, 1 or I."}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Mã của máy chủ là 12 chữ cái và chữ số, không bao giờ 0, O, 1 hoặc I."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Mã máy chủ gồm 12 chữ cái và chữ số, không chứa 0, O, 1 hoặc I."}},
         "de": {"stringUnit": {"state": "translated", "value": "Der Server-Code ist 12 Buchstaben und Zahlen, nie 0, O, 1 oder I."}},
         "es": {"stringUnit": {"state": "translated", "value": "El código de un servidor es de 12 letras y cifras, nunca 0, O, 1 o I."}},
         "fr": {"stringUnit": {"state": "translated", "value": "Le code d’un serveur est de 12 lettres et des chiffres, jamais 0, O, 1 ou I."}},
@@ -3848,7 +3848,7 @@
     "A task is one conversation and result, with its own context and working folder.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "A task is one conversation and result, with its own context and working folder."}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Uma tarefa é uma conversa e um resultado, com contexto e pasta de trabalho próprios."}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Một tác vụ là một cuộc trò chuyện và kết quả, với ngữ cảnh và thư mục làm việc riêng của nó."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Mỗi tác vụ có một cuộc trò chuyện và kết quả, cùng ngữ cảnh và thư mục làm việc riêng."}},
         "de": {"stringUnit": {"state": "translated", "value": "Eine Aufgabe ist eine Gespräche und ein Ergebnis, mit ihrem eigenen Kontext und Arbeitsfolder."}},
         "es": {"stringUnit": {"state": "translated", "value": "Una tarea es una conversación y un resultado, con su propio contexto y una carpeta de trabajo."}},
         "fr": {"stringUnit": {"state": "translated", "value": "Une tâche est une conversation et un résultat, avec son propre contexte et la dossier de travail."}},
@@ -3974,7 +3974,7 @@
     "Add a document from Files": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Add a document from Files"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Adicionar um documento do app Arquivos"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Thêm tài liệu từ tập tin"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Thêm tài liệu từ ứng dụng Tệp"}},
         "de": {"stringUnit": {"state": "translated", "value": "Ein Dokument aus Dateien hinzufügen"}},
         "es": {"stringUnit": {"state": "translated", "value": "Añadir un documento de archivos"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Ajouter un document à partir de fichiers"}},
@@ -4037,7 +4037,7 @@
     "Add the shared ElevenLabs key in this agent's profile on the computer. The key is never returned to iOS.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Add the shared ElevenLabs key in this agent's profile on the computer. The key is never returned to iOS."}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Adicione a chave compartilhada do ElevenLabs no perfil deste agente no computador. A chave nunca é devolvida ao iOS."}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Thêm khoá ElevenLabs đã chia sẻ vào hồ sơ của trợ lý này trên máy tính. Khóa này không bao giờ được trả về iOS."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Thêm khóa ElevenLabs dùng chung vào hồ sơ của trợ lý này trên máy tính. Khóa sẽ không bao giờ được gửi về iOS."}},
         "de": {"stringUnit": {"state": "translated", "value": "Füge den gemeinsamen ElevenLabs-Schlüssel im Profil dieses Agenten auf dem Computer hinzu. Der Schlüssel wird nie an iOS zurückgegeben."}},
         "es": {"stringUnit": {"state": "translated", "value": "Añade la clave compartida de ElevenLabs al perfil de este agente en el ordenador. La clave nunca se devuelve a iOS."}},
         "fr": {"stringUnit": {"state": "translated", "value": "Ajoutez la clé ElevenLabs partagée au profil de cet agent sur l’ordinateur. La clé n’est jamais renvoyée à iOS."}},
@@ -4184,7 +4184,7 @@
     "Agent tasks": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Agent tasks"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Tarefas do agente"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Nhiệm vụ của tác nhân"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Tác vụ của trợ lý"}},
         "de": {"stringUnit": {"state": "translated", "value": "Agent Aufgaben"}},
         "es": {"stringUnit": {"state": "translated", "value": "Tareas de agente"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Les tâches d’agent"}},
@@ -4205,7 +4205,7 @@
     "Alerts arrive while StartupBot is open or was recently in the background. Closed-app delivery is not available yet.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Alerts arrive while StartupBot is open or was recently in the background. Closed-app delivery is not available yet."}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Os alertas chegam enquanto o StartupBot está aberto ou esteve em segundo plano há pouco. A entrega com o app fechado ainda não está disponível."}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Cảnh báo đến trong khi StartupBot mở hoặc gần đây ở nền Phân phối ứng dụng đóng chưa có sẵn."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Bạn có thể nhận thông báo khi StartupBot đang mở hoặc vừa chuyển sang chạy nền. Hiện bạn chưa thể nhận thông báo khi ứng dụng đã đóng."}},
         "de": {"stringUnit": {"state": "translated", "value": "Hinweise erscheinen, wenn StartupBot geöffnet ist oder kürzlich im Hintergrund war. Bei geschlossener App ist die Zustellung noch nicht möglich."}},
         "es": {"stringUnit": {"state": "translated", "value": "Los avisos llegan mientras StartupBot está abierto o ha pasado recientemente a segundo plano. Aún no se entregan con la app cerrada."}},
         "fr": {"stringUnit": {"state": "translated", "value": "Les alertes arrivent quand StartupBot est ouvert ou vient de passer en arrière-plan. Leur réception avec l’application fermée n’est pas encore disponible."}},
@@ -4436,7 +4436,7 @@
     "Back to bots": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Back to bots"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Voltar aos bots"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Trở lại bot"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Quay lại danh sách bot"}},
         "de": {"stringUnit": {"state": "translated", "value": "Zurück zu Bots"}},
         "es": {"stringUnit": {"state": "translated", "value": "Volver a los robots"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Retour aux robots"}},
@@ -4457,7 +4457,7 @@
     "Bot chats": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Bot chats"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Conversas com bots"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Trò chuyện bot"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Trò chuyện với bot"}},
         "de": {"stringUnit": {"state": "translated", "value": "Bot-Chats"}},
         "es": {"stringUnit": {"state": "translated", "value": "Chats con bots"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Discussions avec les bots"}},
@@ -4478,7 +4478,7 @@
     "Bot intro animation": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Bot intro animation"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Animação de entrada do bot"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Hoạt hình giới thiệu bot"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Hiệu ứng giới thiệu bot"}},
         "de": {"stringUnit": {"state": "translated", "value": "Bottes Intro Animation"}},
         "es": {"stringUnit": {"state": "translated", "value": "Bot Intro Animación"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Animation Intro"}},
@@ -4583,7 +4583,7 @@
     "Built-in Mac voices are unavailable": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Built-in Mac voices are unavailable"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "As vozes nativas do Mac estão indisponíveis"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Giọng nói Mac có sẵn không sẵn sàng"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Không có giọng đọc tích hợp nào trên máy Mac"}},
         "de": {"stringUnit": {"state": "translated", "value": "In-Mac-Stimmen sind nicht verfügbar"}},
         "es": {"stringUnit": {"state": "translated", "value": "Las voces de Mac están desaconselladas"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Les voix Mac intégrées ne sont pas disponibles"}},
@@ -4604,7 +4604,7 @@
     "Built-in Mac voices need no key, and this computer has none available. Switch the voice engine to ElevenLabs in this agent's profile on the computer to keep using voice.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Built-in Mac voices need no key, and this computer has none available. Switch the voice engine to ElevenLabs in this agent's profile on the computer to keep using voice."}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "As vozes nativas do Mac não precisam de chave, e este computador não tem nenhuma disponível. Troque o motor de voz para ElevenLabs no perfil deste agente no computador para continuar usando voz."}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Giọng nói Mac có sẵn không cần phím nào, và máy tính này không có phím nào sẵn sàng. Chuyển công cụ giọng nói sang ElevenLabs trong hồ sơ tác vụ này trên máy tính để tiếp tục sử dụng giọng nói."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Các giọng đọc tích hợp trên máy Mac không cần khóa API, nhưng máy tính này không có giọng nào dùng được. Để tiếp tục dùng giọng nói, hãy chuyển sang ElevenLabs trong hồ sơ của trợ lý này trên máy tính."}},
         "de": {"stringUnit": {"state": "translated", "value": "In-Mac-Stimmen benötigen keine Schlüssel, und dieser Computer hat keine verfügbar. Schalten Sie den Stimmmotor auf ElevenLabs in diesem Agent-Profil auf dem Computer, um weiterhin die Stimme zu verwenden."}},
         "es": {"stringUnit": {"state": "translated", "value": "Las voces de Mac incorporadas no necesitan una llave, y este ordenador no tiene ninguna disponible.Cambiar el motor de voz a ElevenLabs en el perfil de este agente en el ordenador para seguir usando la voz."}},
         "fr": {"stringUnit": {"state": "translated", "value": "Les voix Mac intégrées n’ont pas besoin de clé, et ce ordinateur n’a pas de mot de voix. Transformer le moteur vocal à ElevenLabs dans le profil de cet agent sur l’ordinateur pour continuer à utiliser la voix."}},
@@ -4646,7 +4646,7 @@
     "Can reach": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Can reach"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Pode acessar"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Có thể chạm tới"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Có thể truy cập"}},
         "de": {"stringUnit": {"state": "translated", "value": "kann erreichen"}},
         "es": {"stringUnit": {"state": "translated", "value": "Puede alcanzar"}},
         "fr": {"stringUnit": {"state": "translated", "value": "peut atteindre"}},
@@ -4688,7 +4688,7 @@
     "Changes the language inside StartupBot. Buttons drawn by iOS itself follow the phone's language, which you can set for this app in iOS Settings.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Changes the language inside StartupBot. Buttons drawn by iOS itself follow the phone's language, which you can set for this app in iOS Settings."}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Muda o idioma dentro do StartupBot. Os botões desenhados pelo próprio iOS seguem o idioma do telefone, que você pode definir para este app nos Ajustes do iOS."}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Thay đổi ngôn ngữ bên trong StartupBot. Các nút được vẽ bởi chính iOS theo ngôn ngữ của điện thoại, mà bạn có thể thiết lập cho ứng dụng này trong Cài đặt iOS."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Thay đổi ngôn ngữ trong StartupBot. Các nút hệ thống dùng ngôn ngữ của điện thoại. Bạn có thể chọn ngôn ngữ riêng cho ứng dụng trong phần Cài đặt của iOS."}},
         "de": {"stringUnit": {"state": "translated", "value": "Ändert die Sprache in StartupBot. Die Sprache der iOS-Tasten kannst du in den iOS-Einstellungen für diese App festlegen."}},
         "es": {"stringUnit": {"state": "translated", "value": "Cambia el idioma de StartupBot. Los botones de iOS usan el idioma del teléfono, que puedes elegir para esta app en los ajustes de iOS."}},
         "fr": {"stringUnit": {"state": "translated", "value": "Change la langue de StartupBot. Les boutons d’iOS utilisent la langue du téléphone, que vous pouvez choisir pour cette app dans les réglages iOS."}},
@@ -4751,7 +4751,7 @@
     "Channel tasks": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Channel tasks"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Tarefas do canal"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Các tác vụ kênh"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Tác vụ trong kênh"}},
         "de": {"stringUnit": {"state": "translated", "value": "Channels Aufgaben"}},
         "es": {"stringUnit": {"state": "translated", "value": "Taller de canal"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Channels de tâches"}},
@@ -4877,7 +4877,7 @@
     "Choose File": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Choose File"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Escolher arquivo"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Chọn tập tin"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Chọn tệp"}},
         "de": {"stringUnit": {"state": "translated", "value": "Datei wählen"}},
         "es": {"stringUnit": {"state": "translated", "value": "Elegir archivo"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Choisir le fichier"}},
@@ -4918,7 +4918,7 @@
       }},
     "Choose a conversation or start a new thread": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Choose a conversation or start a new thread"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Chọn một cuộc trò chuyện hoặc bắt đầu một chủ đề mới"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Chọn một cuộc trò chuyện hoặc tạo luồng mới"}},
         "de": {"stringUnit": {"state": "translated", "value": "Wählen Sie eine Gespräche oder starten Sie einen neuen Thread"}},
         "es": {"stringUnit": {"state": "translated", "value": "Seleccione una conversación o comience un nuevo thread"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Choisissez une conversation ou commencez un nouveau thread"}},
@@ -5003,7 +5003,7 @@
     "Choose an agent voice": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Choose an agent voice"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Escolha uma voz para o agente"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Chọn giọng nói đại diện"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Chọn giọng nói cho trợ lý"}},
         "de": {"stringUnit": {"state": "translated", "value": "Wählen Sie eine Agent-Rücksprache"}},
         "es": {"stringUnit": {"state": "translated", "value": "Elegir una voz de agente"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Choisir une voix d'agent"}},
@@ -5192,7 +5192,7 @@
     "Cloud VM": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Cloud VM"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Cloud VM"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Cloud VM"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Máy ảo đám mây"}},
         "de": {"stringUnit": {"state": "translated", "value": "Cloud VM"}},
         "es": {"stringUnit": {"state": "translated", "value": "Nube VM"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Cloud VM"}},
@@ -5360,7 +5360,7 @@
     "Computers ready to pair will appear here.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Computers ready to pair will appear here."}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Os computadores prontos para parear vão aparecer aqui."}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Máy tính đã sẵn sàng để ghép đôi sẽ hiển thị tại đây."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Các máy tính sẵn sàng ghép nối sẽ xuất hiện tại đây."}},
         "de": {"stringUnit": {"state": "translated", "value": "Computer bereit für Paar werden hier erscheinen."}},
         "es": {"stringUnit": {"state": "translated", "value": "Los ordenadores listos para parir aparecerán aquí."}},
         "fr": {"stringUnit": {"state": "translated", "value": "Les ordinateurs prêts à se couvrir apparaîtront ici."}},
@@ -5780,7 +5780,7 @@
     "Continue with %lld bots": {"localizations": {
         "en": {"variations": {"plural": {"one": {"stringUnit": {"state": "translated", "value": "Continue with %lld bot"}}, "other": {"stringUnit": {"state": "translated", "value": "Continue with %lld bots"}}, "zero": {"stringUnit": {"state": "translated", "value": "Continue with %lld bots"}}}}},
         "pt-BR": {"variations": {"plural": {"one": {"stringUnit": {"state": "translated", "value": "Continuar com %lld bot"}}, "other": {"stringUnit": {"state": "translated", "value": "Continuar com %lld bots"}}, "zero": {"stringUnit": {"state": "translated", "value": "Continuar com %lld bots"}}}}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Tiếp tục với bot %lld"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Tiếp tục với %lld bot"}},
         "de": {"variations": {"plural": {"one": {"stringUnit": {"state": "translated", "value": "Mit %lld Bot fortfahren"}}, "other": {"stringUnit": {"state": "translated", "value": "Mit %lld Bots fortfahren"}}}}},
         "es": {"variations": {"plural": {"one": {"stringUnit": {"state": "translated", "value": "Continuar con %lld bot"}}, "other": {"stringUnit": {"state": "translated", "value": "Continuar con %lld bots"}}}}},
         "fr": {"variations": {"plural": {"one": {"stringUnit": {"state": "translated", "value": "Continuer avec %lld bot"}}, "other": {"stringUnit": {"state": "translated", "value": "Continuer avec %lld bots"}}}}},
@@ -5948,7 +5948,7 @@
     "Couldn't load": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Couldn't load"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Não foi possível carregar"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Không thể nạp"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Không thể tải"}},
         "de": {"stringUnit": {"state": "translated", "value": "kann nicht belastet werden"}},
         "es": {"stringUnit": {"state": "translated", "value": "No podría cargar"}},
         "fr": {"stringUnit": {"state": "translated", "value": "ne pouvait pas charger"}},
@@ -6032,7 +6032,7 @@
     "Couldn't start the microphone.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Couldn't start the microphone."}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Não foi possível iniciar o microfone."}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Không thể khởi chạy micro."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Không thể bật micrô."}},
         "de": {"stringUnit": {"state": "translated", "value": "Das Mikrofon kann nicht gestartet werden."}},
         "es": {"stringUnit": {"state": "translated", "value": "No podía abrir el micrófono."}},
         "fr": {"stringUnit": {"state": "translated", "value": "Je ne pouvais pas démarrer le micro."}},
@@ -6053,7 +6053,7 @@
     "Couldn't transcribe that.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Couldn't transcribe that."}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Não foi possível transcrever isso."}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Không sao chép được."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Không thể chuyển lời nói thành văn bản."}},
         "de": {"stringUnit": {"state": "translated", "value": "Das konnte ich nicht übersetzen."}},
         "es": {"stringUnit": {"state": "translated", "value": "No podía traducir eso."}},
         "fr": {"stringUnit": {"state": "translated", "value": "Je ne pourrais pas transcrire ça."}},
@@ -6514,7 +6514,7 @@
     }},
     "Next partial reset": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Next partial reset"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Bắt đầu phục hồi"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Lần khôi phục một phần hạn mức tiếp theo"}},
         "de": {"stringUnit": {"state": "translated", "value": "Nächste Teilfreigabe"}},
         "es": {"stringUnit": {"state": "translated", "value": "Próxima recuperación parcial"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Prochaine recharge partielle"}},
@@ -6620,7 +6620,7 @@
     "Create a bot first, then come back to group it into a section.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Create a bot first, then come back to group it into a section."}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Crie um bot primeiro e depois volte para agrupá-lo em uma seção."}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Tạo một bot trước, sau đó quay lại nhóm nó vào một phần."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Hãy tạo bot trước rồi quay lại để thêm bot vào một phần."}},
         "de": {"stringUnit": {"state": "translated", "value": "Erst einen Bot erstellen, dann zurück zu gruppieren in einen Abschnitt."}},
         "es": {"stringUnit": {"state": "translated", "value": "Crea un bot primero, luego vuelva a agruparlo en una sección."}},
         "fr": {"stringUnit": {"state": "translated", "value": "Créez d'abord un bot, puis revenez à le grouper dans une section."}},
@@ -6725,7 +6725,7 @@
     "Current agent voice": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Current agent voice"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Voz atual do agente"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Giọng nói tác vụ hiện tại"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Giọng nói hiện tại của trợ lý"}},
         "de": {"stringUnit": {"state": "translated", "value": "Aktuelle Agent Voice"}},
         "es": {"stringUnit": {"state": "translated", "value": "La voz del agente actual"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Voix actuelle"}},
@@ -6788,7 +6788,7 @@
     "Custom interval in minutes": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Custom interval in minutes"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Intervalo personalizado em minutos"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Khoảng tự chọn theo phút"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Khoảng thời gian tùy chỉnh (phút)"}},
         "de": {"stringUnit": {"state": "translated", "value": "Custom Interval in Minuten"}},
         "es": {"stringUnit": {"state": "translated", "value": "Intervalo personalizado en minutos"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Intervalle personnalisé en minutes"}},
@@ -6809,7 +6809,7 @@
     "Custom interval…": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Custom interval…"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Intervalo personalizado…"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Khoảng riêng..."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Khoảng thời gian tùy chỉnh…"}},
         "de": {"stringUnit": {"state": "translated", "value": "Custom Interval ..."}},
         "es": {"stringUnit": {"state": "translated", "value": "Intervalo personalizado..."}},
         "fr": {"stringUnit": {"state": "translated", "value": "Intervalle personnalisé..."}},
@@ -6956,7 +6956,7 @@
     "Deleted agent": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Deleted agent"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Agente excluído"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Bot đã bị xóa"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Trợ lý đã bị xóa"}},
         "de": {"stringUnit": {"state": "translated", "value": "Gelöschter Agent"}},
         "es": {"stringUnit": {"state": "translated", "value": "Agente eliminado"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Agent supprimé"}},
@@ -6977,7 +6977,7 @@
     "Dictation isn't available for this language.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Dictation isn't available for this language."}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "O ditado não está disponível para este idioma."}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Bản dịch không có sẵn cho ngôn ngữ này."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Ngôn ngữ này chưa hỗ trợ nhập bằng giọng nói."}},
         "de": {"stringUnit": {"state": "translated", "value": "Diktation ist für diese Sprache nicht verfügbar."}},
         "es": {"stringUnit": {"state": "translated", "value": "La dictadura no está disponible para este idioma."}},
         "fr": {"stringUnit": {"state": "translated", "value": "La dictature n'est pas disponible pour cette langue."}},
@@ -7061,7 +7061,7 @@
     "Does": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Does"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Faz"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Làm"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Công việc"}},
         "de": {"stringUnit": {"state": "translated", "value": "Das macht"}},
         "es": {"stringUnit": {"state": "translated", "value": "¿Qué"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Le fait"}},
@@ -7166,7 +7166,7 @@
     "Each occurrence creates a fresh task. If the previous run is still active, the next occurrence is skipped instead of queued.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Each occurrence creates a fresh task. If the previous run is still active, the next occurrence is skipped instead of queued."}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Cada ocorrência cria uma tarefa nova. Se a execução anterior ainda estiver ativa, a próxima ocorrência é pulada em vez de entrar na fila."}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Mỗi lần xuất hiện tạo ra một tác vụ mới. Nếu lần chạy trước vẫn còn hoạt động, lần xuất hiện tiếp theo sẽ bị bỏ qua thay vì xếp hàng."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Mỗi lần đến lịch, hệ thống sẽ tạo một tác vụ mới. Nếu lượt trước vẫn đang chạy, hệ thống sẽ bỏ qua lượt tiếp theo mà không đưa vào hàng đợi."}},
         "de": {"stringUnit": {"state": "translated", "value": "Jedes Ereignis schafft eine neue Aufgabe.Wenn der vorherige Rennen noch aktiv ist, wird der nächste Ereignis statt der Qued verschoben."}},
         "es": {"stringUnit": {"state": "translated", "value": "Cada evento crea una tarea fresca.Si el curso anterior sigue siendo activo, el siguiente evento se desliza en lugar de queuda."}},
         "fr": {"stringUnit": {"state": "translated", "value": "Chaque événement crée une tâche nouvelle.Si la course précédente est toujours active, la prochaine événement est éteinte au lieu de se décomposer."}},
@@ -7187,7 +7187,7 @@
     "Each occurrence creates a fresh task. No cron syntax is used.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Each occurrence creates a fresh task. No cron syntax is used."}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Cada ocorrência cria uma tarefa nova. Nenhuma sintaxe de cron é usada."}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Mỗi lần xuất hiện tạo ra một tác vụ mới. Không sử dụng cú pháp cron."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Mỗi lần đến lịch, hệ thống sẽ tạo một tác vụ mới. Không dùng cú pháp cron."}},
         "de": {"stringUnit": {"state": "translated", "value": "Jedes Ereignis schafft eine frische Aufgabe. Keine chron-Syntax wird verwendet."}},
         "es": {"stringUnit": {"state": "translated", "value": "Cada evento crea una tarea fresca. no se utiliza síntasa cron."}},
         "fr": {"stringUnit": {"state": "translated", "value": "Chaque événement crée une tâche fraîche. pas de syntaxe de cron est utilisée."}},
@@ -7207,7 +7207,7 @@
       }},
     "Each occurrence starts with fresh context. Results collect in one thread, and full run logs remain available. If the previous run is still active, the next occurrence is skipped instead of queued.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Each occurrence starts with fresh context. Results collect in one thread, and full run logs remain available. If the previous run is still active, the next occurrence is skipped instead of queued."}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Mỗi lần xuất hiện bắt đầu với ngữ cảnh mới. Kết quả được thu thập trong một luồng, và các bản ghi chạy đầy đủ vẫn còn sẵn sàng. Nếu chạy trước vẫn hoạt động, lần xuất hiện tiếp theo bị bỏ qua thay vì xếp hàng."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Mỗi lượt chạy bắt đầu với ngữ cảnh mới. Kết quả được lưu trong cùng một luồng trò chuyện. Bạn vẫn có thể xem đầy đủ nhật ký từng lượt. Nếu lượt trước vẫn đang chạy, hệ thống sẽ bỏ qua lượt tiếp theo mà không đưa vào hàng đợi."}},
         "de": {"stringUnit": {"state": "translated", "value": "Jede Veranstaltung beginnt mit einem frischen Kontext. Die Ergebnisse werden in einem thread gesammelt und die vollständigen run-logs bleiben verfügbar. Wenn die vorherige Runde noch aktiv ist, wird die nächste Vorkommnung statt der Qued verschwunden."}},
         "es": {"stringUnit": {"state": "translated", "value": "Cada evento comienza con un contexto fresco. Los resultados se recogen en un solo hilo, y los logs de ejecución completos permanecen disponibles. Si el curso anterior sigue siendo activo, el siguiente evento se desliza en lugar de que se deslize."}},
         "fr": {"stringUnit": {"state": "translated", "value": "Chaque événement commence par un contexte frais. Les résultats sont collectés en un seul fil et les logs de cours complets restent disponibles. Si la course précédente est toujours active, la prochaine apparition est échappée au lieu de la quoud."}},
@@ -7228,7 +7228,7 @@
       }},
     "Each occurrence starts with fresh context. Results collect in one thread, and full run logs remain available. No cron syntax is used.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Each occurrence starts with fresh context. Results collect in one thread, and full run logs remain available. No cron syntax is used."}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Mỗi lần xuất hiện bắt đầu với ngữ cảnh mới. Kết quả được thu thập trong một luồng, và nhật ký chạy đầy đủ vẫn sẵn sàng. Không sử dụng cú pháp cron."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Mỗi lượt chạy bắt đầu với ngữ cảnh mới. Kết quả được lưu trong cùng một luồng trò chuyện. Bạn vẫn có thể xem đầy đủ nhật ký từng lượt. Không dùng cú pháp cron."}},
         "de": {"stringUnit": {"state": "translated", "value": "Jede Veranstaltung beginnt mit einem frischen Kontext. Die Ergebnisse werden in einem thread gesammelt und die vollständigen run-logs bleiben verfügbar. Kein chron syntax wird verwendet."}},
         "es": {"stringUnit": {"state": "translated", "value": "Cada evento comienza con un contexto fresco. Los resultados se recogen en un solo hilo, y los logs de ejecución completos permanecen disponibles. No se utiliza la sintáctica cron."}},
         "fr": {"stringUnit": {"state": "translated", "value": "Chaque événement commence par un contexte frais. Les résultats sont collectés en un seul fil et les logs de cours complets restent disponibles. Aucun syntaxe de crone n’est utilisé."}},
@@ -7376,7 +7376,7 @@
     "Encrypted and saved on your computer": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Encrypted and saved on your computer"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Criptografado e salvo no seu computador"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Đã mã hóa và lưu vào máy tính của anh"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Đã mã hóa và lưu trên máy tính của bạn"}},
         "de": {"stringUnit": {"state": "translated", "value": "Verschlüsselt und auf Ihrem Computer gespeichert"}},
         "es": {"stringUnit": {"state": "translated", "value": "Cripto y guardado en tu ordenador"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Encrypté et sauvé sur votre ordinateur"}},
@@ -7397,7 +7397,7 @@
     "Encrypted and sent to your computer.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Encrypted and sent to your computer."}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Criptografado e enviado ao seu computador."}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Đã được mã hoá và gửi vào máy tính của anh."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Đã mã hóa và gửi đến máy tính của bạn."}},
         "de": {"stringUnit": {"state": "translated", "value": "Verschlüsselt und an Ihren Computer gesendet."}},
         "es": {"stringUnit": {"state": "translated", "value": "Encriptado y enviado a su ordenador."}},
         "fr": {"stringUnit": {"state": "translated", "value": "Encrypté et envoyé à votre ordinateur."}},
@@ -7440,7 +7440,7 @@
     "Enter a whole number from 5 to 1,440 minutes.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Enter a whole number from 5 to 1,440 minutes."}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Digite um número inteiro de 5 a 1.440 minutos."}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Nhập số nguyên từ 5 đến 1440 phút."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Nhập số phút từ 5 đến 1.440, chỉ dùng số nguyên."}},
         "de": {"stringUnit": {"state": "translated", "value": "Geben Sie eine ganze Zahl von 5 bis 1440 Minuten ein."}},
         "es": {"stringUnit": {"state": "translated", "value": "Introduce un número entero de 5 a 1.440 minutos."}},
         "fr": {"stringUnit": {"state": "translated", "value": "Entrez un nombre complet de 5 à 1440 minutes."}},
@@ -7482,7 +7482,7 @@
     "Enter it securely on this phone.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Enter it securely on this phone."}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Digite com segurança neste telefone."}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Nhập mật khẩu an toàn vào điện thoại này."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Nhập thông tin này một cách an toàn trên điện thoại."}},
         "de": {"stringUnit": {"state": "translated", "value": "Sie können es sicher auf diesem Telefon einfügen."}},
         "es": {"stringUnit": {"state": "translated", "value": "Introduce con seguridad en este teléfono."}},
         "fr": {"stringUnit": {"state": "translated", "value": "Entrez-le en toute sécurité sur ce téléphone."}},
@@ -7503,7 +7503,7 @@
     "Enter securely on this phone": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Enter securely on this phone"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Digitar com segurança neste telefone"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Nhập an toàn vào điện thoại này"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Nhập an toàn trên điện thoại này"}},
         "de": {"stringUnit": {"state": "translated", "value": "Sie kommen sicher auf diesem Telefon ein"}},
         "es": {"stringUnit": {"state": "translated", "value": "Entrar con seguridad en este teléfono"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Entrer en toute sécurité sur ce téléphone"}},
@@ -7629,7 +7629,7 @@
     "Every step a bot takes.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Every step a bot takes."}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Cada passo que um bot dá."}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Mỗi bước đi của robot."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Mọi thao tác của bot."}},
         "de": {"stringUnit": {"state": "translated", "value": "Jedes Schritt ein Bot nimmt."}},
         "es": {"stringUnit": {"state": "translated", "value": "Cada paso se toma por un bot."}},
         "fr": {"stringUnit": {"state": "translated", "value": "Chaque étape est prise par un bot."}},
@@ -7986,7 +7986,7 @@
     "Hides the steps": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Hides the steps"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Oculta os passos"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Che các bước"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Ẩn các bước"}},
         "de": {"stringUnit": {"state": "translated", "value": "Schließen Sie die Schritte"}},
         "es": {"stringUnit": {"state": "translated", "value": "Esconde los pasos"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Cache les pas"}},
@@ -8007,7 +8007,7 @@
     "How often this routine runs": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "How often this routine runs"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Com que frequência esta rotina roda"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Tác vụ định kỳ này diễn ra thường xuyên như thế nào"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Tần suất chạy tác vụ định kỳ này"}},
         "de": {"stringUnit": {"state": "translated", "value": "Wie oft diese Routine funktioniert"}},
         "es": {"stringUnit": {"state": "translated", "value": "¿Cuánto frecuente se realiza esta rutina?"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Combien de fois cette routine fonctionne"}},
@@ -8112,7 +8112,7 @@
     "Inspect latest git changes and patches": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Inspect latest git changes and patches"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Inspecionar as últimas mudanças e patches do git"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Kiểm tra các thay đổi và bản vá lỗi git mới nhất"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Xem các thay đổi và bản vá Git mới nhất"}},
         "de": {"stringUnit": {"state": "translated", "value": "Überprüfen Sie die neuesten Git Änderungen und Patches"}},
         "es": {"stringUnit": {"state": "translated", "value": "Inspeccionar los últimos cambios y patches de git"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Vérifier les dernières modifications et patches"}},
@@ -8133,7 +8133,7 @@
     "Interactive VNC session. Access must be enabled for this device in the Mac's Phone settings.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Interactive VNC session. Access must be enabled for this device in the Mac's Phone settings."}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Sessão VNC interativa. O acesso precisa estar ativado para este dispositivo nos ajustes de Telefone do Mac."}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Phiên VNC tương tác. Việc truy cập phải được bật cho thiết bị này trong thiết lập Điện thoại của Mac."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Phiên VNC tương tác. Bạn cần cấp quyền truy cập cho thiết bị này trong mục Điện thoại trên máy Mac."}},
         "de": {"stringUnit": {"state": "translated", "value": "Interaktive VNC-Sitzung. Zugriff muss für dieses Gerät in den Telefon-Einstellungen des Mac aktiviert werden."}},
         "es": {"stringUnit": {"state": "translated", "value": "Sesión VNC interactiva.El acceso debe ser activado para este dispositivo en las configuraciones de teléfono de Mac."}},
         "fr": {"stringUnit": {"state": "translated", "value": "Séance VNC interactive. l'accès doit être activé pour ce appareil dans les paramètres de téléphone de Mac."}},
@@ -8154,7 +8154,7 @@
     "Interrupt": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Interrupt"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Interromper"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Gián đoạn"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Ngắt lượt xử lý"}},
         "de": {"stringUnit": {"state": "translated", "value": "Unterbrechen"}},
         "es": {"stringUnit": {"state": "translated", "value": "Interrupción"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Interruption"}},
@@ -8175,7 +8175,7 @@
     "It will appear on both this device and your computer.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "It will appear on both this device and your computer."}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Ela vai aparecer neste dispositivo e no seu computador."}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Nó sẽ xuất hiện trên cả thiết bị và máy tính."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Tên này sẽ xuất hiện trên cả thiết bị này và máy tính của bạn."}},
         "de": {"stringUnit": {"state": "translated", "value": "Es wird sowohl auf diesem Gerät als auch auf Ihrem Computer angezeigt."}},
         "es": {"stringUnit": {"state": "translated", "value": "Aparecerá tanto en este dispositivo como en su ordenador."}},
         "fr": {"stringUnit": {"state": "translated", "value": "Il apparaîtra sur ce dispositif et sur votre ordinateur."}},
@@ -8301,7 +8301,7 @@
     "Loading models": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Loading models"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Carregando modelos"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Đang nạp các mô hình"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Đang tải mô hình"}},
         "de": {"stringUnit": {"state": "translated", "value": "Lademodelle"}},
         "es": {"stringUnit": {"state": "translated", "value": "Modelo de carga"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Modèles de chargement"}},
@@ -8322,7 +8322,7 @@
     "Loads the image preview": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Loads the image preview"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Carrega a pré-visualização da imagem"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Tải ô xem thử ảnh"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Tải bản xem trước của ảnh"}},
         "de": {"stringUnit": {"state": "translated", "value": "Laden Sie die Bildvorstellung"}},
         "es": {"stringUnit": {"state": "translated", "value": "Carga la imagen preview"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Télécharger l'image prévision"}},
@@ -8343,7 +8343,7 @@
     "Local Network access is off. Enable it in Settings, or enter a Tailscale address below.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Local Network access is off. Enable it in Settings, or enter a Tailscale address below."}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "O acesso à Rede Local está desativado. Ative nos Ajustes, ou digite um endereço Tailscale abaixo."}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Quyền truy cập Mạng cục bộ bị tắt. Bật nó trong Thiết lập, hoặc nhập địa chỉ Tailscale bên dưới."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Quyền truy cập Mạng cục bộ đang tắt. Hãy bật quyền này trong Cài đặt hoặc nhập địa chỉ Tailscale bên dưới."}},
         "de": {"stringUnit": {"state": "translated", "value": "Lokales Netzwerkzugang ist ausgeschaltet.In Settings aktivieren Sie es oder geben Sie unten eine Tailscale-Adresse ein."}},
         "es": {"stringUnit": {"state": "translated", "value": "El acceso a la red local está apagado.Entiende en Settings, o introduzca una dirección de Tailscale a continuación."}},
         "fr": {"stringUnit": {"state": "translated", "value": "L'accès au réseau local est désactivé.Activer dans les paramètres, ou entrez une adresse Tailscale ci-dessous."}},
@@ -8385,7 +8385,7 @@
     "Local discovery was interrupted. Retrying…": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Local discovery was interrupted. Retrying…"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "A descoberta local foi interrompida. Tentando de novo…"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Việc khám phá địa phương bị gián đoạn. Đang thử lại..."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Quá trình tìm máy tính trong mạng nội bộ bị gián đoạn. Đang thử lại…"}},
         "de": {"stringUnit": {"state": "translated", "value": "Die lokalen Entdeckungen wurden unterbrochen. Rücktritt..."}},
         "es": {"stringUnit": {"state": "translated", "value": "La descubrimiento local fue interrumpida. Retiro..."}},
         "fr": {"stringUnit": {"state": "translated", "value": "La découverte locale a été interrompue. Retrait..."}},
@@ -8448,7 +8448,7 @@
     "Make sure this is the computer you expect before connecting.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Make sure this is the computer you expect before connecting."}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Confirme que este é o computador esperado antes de conectar."}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Bạn cần chắc chắn rằng đây là máy tính mong muốn trước khi kết nối."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Trước khi kết nối, hãy kiểm tra xem đây có đúng là máy tính bạn muốn dùng không."}},
         "de": {"stringUnit": {"state": "translated", "value": "Stellen Sie sicher, dass dies der Computer ist, den Sie erwarten, bevor Sie verbinden."}},
         "es": {"stringUnit": {"state": "translated", "value": "Asegúrese de que este es el ordenador que esperas antes de conectarte."}},
         "fr": {"stringUnit": {"state": "translated", "value": "Assurez-vous que ce soit l’ordinateur que vous attendez avant de vous connecter."}},
@@ -8469,7 +8469,7 @@
     "Mascot": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Mascot"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Mascote"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Biểu tượng"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Linh vật"}},
         "de": {"stringUnit": {"state": "translated", "value": "Masken"}},
         "es": {"stringUnit": {"state": "translated", "value": "Mascota"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Masque"}},
@@ -8616,7 +8616,7 @@
     "Name section": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Name section"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Nomear a seção"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Phần tên"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Đặt tên cho phần"}},
         "de": {"stringUnit": {"state": "translated", "value": "Abschnitt benennen"}},
         "es": {"stringUnit": {"state": "translated", "value": "Nombrar sección"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Nommer la section"}},
@@ -8658,7 +8658,7 @@
     "Needs pairing": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Needs pairing"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Precisa parear"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Cần ghép đôi"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Cần ghép nối"}},
         "de": {"stringUnit": {"state": "translated", "value": "Notwendigkeit Paar"}},
         "es": {"stringUnit": {"state": "translated", "value": "Necesidades para par"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Les besoins de couple"}},
@@ -8679,7 +8679,7 @@
     "Needs you": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Needs you"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Precisa de você"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Cần bạn"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Cần bạn xử lý"}},
         "de": {"stringUnit": {"state": "translated", "value": "Braucht dich"}},
         "es": {"stringUnit": {"state": "translated", "value": "Te necesitan"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Besoin de vous"}},
@@ -8721,7 +8721,7 @@
     "New Quick Reply": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "New Quick Reply"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Nova resposta rápida"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Trả lời nhanh mới"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Câu trả lời nhanh mới"}},
         "de": {"stringUnit": {"state": "translated", "value": "Neue schnelle Antwort"}},
         "es": {"stringUnit": {"state": "translated", "value": "Nueva respuesta rápida"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Nouvelle réponse rapide"}},
@@ -8910,7 +8910,7 @@
     "No activity, only messages.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "No activity, only messages."}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Sem atividade, apenas mensagens."}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Không có hoạt động, chỉ có tin nhắn."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Chỉ hiển thị tin nhắn, ẩn hoạt động."}},
         "de": {"stringUnit": {"state": "translated", "value": "Keine Aktivität, nur Nachrichten."}},
         "es": {"stringUnit": {"state": "translated", "value": "No hay actividad, sólo mensajes."}},
         "fr": {"stringUnit": {"state": "translated", "value": "Pas d’activité, seulement des messages."}},
@@ -8994,7 +8994,7 @@
     "No cron syntax. Every run uses the agent's existing model, tools, permissions, computer, and connected apps. Times follow the paired computer's local timezone.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "No cron syntax is needed. Each run uses the agent’s current model, tools, permissions, computer, and connected apps. Times follow the paired computer’s local time zone."}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Sem sintaxe de cron. Cada execução usa o modelo, as ferramentas, as permissões, o computador e os apps conectados que o agente já tem. Os horários seguem o fuso local do computador pareado."}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Bạn không cần viết biểu thức cron. Mỗi lượt chạy dùng mô hình, công cụ, quyền, máy tính và các ứng dụng đã kết nối của bot. Lịch dùng múi giờ của máy tính đã ghép nối."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Bạn không cần viết biểu thức cron. Mỗi lượt chạy dùng mô hình, công cụ, quyền, máy tính và các ứng dụng đang kết nối của trợ lý tại thời điểm đó. Lịch dùng múi giờ của máy tính đã ghép nối."}},
         "de": {"stringUnit": {"state": "translated", "value": "Du brauchst keine Cron-Syntax. Bei jeder Ausführung nutzt der Agent sein aktuelles Modell, seine Tools und Berechtigungen, seinen Computer und seine verbundenen Apps. Für die Uhrzeiten gilt die lokale Zeitzone des gekoppelten Computers."}},
         "es": {"stringUnit": {"state": "translated", "value": "No necesitas usar la sintaxis de cron. Cada ejecución usa el modelo, las herramientas, los permisos, el equipo y las aplicaciones conectadas que el agente ya tiene configurados. Los horarios se rigen por la zona horaria del equipo vinculado."}},
         "fr": {"stringUnit": {"state": "translated", "value": "La syntaxe cron n’est pas nécessaire. Chaque exécution utilise le modèle, les outils, les autorisations, l’ordinateur et les applications connectées dont dispose déjà l’agent. Les horaires suivent le fuseau horaire de l’ordinateur associé."}},
@@ -9036,7 +9036,7 @@
     "No model providers are available": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "No model providers are available"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Nenhum provedor de modelos disponível"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Không có nhà cung cấp mô hình sẵn sàng"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Hiện không có nhà cung cấp mô hình nào khả dụng"}},
         "de": {"stringUnit": {"state": "translated", "value": "Keine Modellanbieter verfügbar"}},
         "es": {"stringUnit": {"state": "translated", "value": "No hay proveedores de modelos disponibles"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Aucun fournisseur de modèles n’est disponible"}},
@@ -9099,7 +9099,7 @@
     "No workspace default voice is selected. Choose an agent-specific voice above; synthesis still uses the built-in Mac voices on your computer.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "No workspace default voice is selected. Choose an agent-specific voice above; synthesis still uses the built-in Mac voices on your computer."}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Nenhuma voz padrão do espaço de trabalho está selecionada. Escolha acima uma voz específica do agente; a síntese continua usando as vozes nativas do Mac no seu computador."}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Chưa chọn giọng nói mặc định vùng làm việc. Hãy chọn giọng nói đặc trưng cho người dùng ở trên; sự tổng hợp vẫn còn dùng giọng nói Mac có sẵn trên máy tính của bạn."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Bạn chưa chọn giọng nói mặc định cho không gian làm việc. Hãy chọn giọng riêng cho trợ lý ở trên. Máy Mac vẫn dùng các giọng tích hợp để đọc văn bản."}},
         "de": {"stringUnit": {"state": "translated", "value": "Wählen Sie oben einen Agent-spezifischen Stimme; Synthese verwendet immer noch die eingebauten Mac-Stimme auf Ihrem Computer."}},
         "es": {"stringUnit": {"state": "translated", "value": "No se selecciona ninguna voz de espacio de trabajo por defecto. escoge una voz específica de agente arriba; la síntesis sigue utilizando las voces de Mac integradas en su ordenador."}},
         "fr": {"stringUnit": {"state": "translated", "value": "Choisissez une voix spécifique à l'agent ci-dessus; la synthèse utilise toujours les voix Mac intégrées sur votre ordinateur."}},
@@ -9120,7 +9120,7 @@
     "No workspace default voice is selected. Choose an agent-specific voice above; synthesis still uses the shared ElevenLabs key on your computer.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "No workspace default voice is selected. Choose an agent-specific voice above; synthesis still uses the shared ElevenLabs key on your computer."}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Nenhuma voz padrão do espaço de trabalho está selecionada. Escolha acima uma voz específica do agente; a síntese continua usando a chave compartilhada do ElevenLabs no seu computador."}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Chưa chọn giọng nói mặc định vùng làm việc. Hãy chọn giọng nói đặc trưng cho tác vụ ở trên; sự tổng hợp vẫn dùng phím ElevenLabs đã chia sẻ trên máy tính này."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Bạn chưa chọn giọng nói mặc định cho không gian làm việc. Hãy chọn giọng riêng cho trợ lý ở trên. Khi đọc văn bản, hệ thống vẫn dùng khóa ElevenLabs dùng chung trên máy tính của bạn."}},
         "de": {"stringUnit": {"state": "translated", "value": "Wählen Sie oben einen Agent-spezifischen Stimme; Synthese verwendet immer noch den gemeinsamen ElevenLabs-Schlüssel auf Ihrem Computer."}},
         "es": {"stringUnit": {"state": "translated", "value": "No se selecciona ninguna voz de espacio de trabajo por defecto. escoge una voz específica de agente arriba; la síntesis sigue utilizando la clave compartida de ElevenLabs en su ordenador."}},
         "fr": {"stringUnit": {"state": "translated", "value": "Choisissez une voix spécifique à l'agent ci-dessus; la synthèse utilise toujours la clé partagée ElevenLabs sur votre ordinateur."}},
@@ -9204,7 +9204,7 @@
     "Not paired": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Not paired"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Não pareado"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Chưa ghép đôi"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Chưa ghép nối"}},
         "de": {"stringUnit": {"state": "translated", "value": "Nicht gekoppelt"}},
         "es": {"stringUnit": {"state": "translated", "value": "Sin vincular"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Non associé"}},
@@ -9246,7 +9246,7 @@
     "Not provided.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Not provided."}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Não informado."}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Không được cung cấp."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Chưa cung cấp."}},
         "de": {"stringUnit": {"state": "translated", "value": "nicht bereitgestellt."}},
         "es": {"stringUnit": {"state": "translated", "value": "No se proporcionó."}},
         "fr": {"stringUnit": {"state": "translated", "value": "Pas fourni."}},
@@ -9267,7 +9267,7 @@
     "Nothing matches": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Nothing matches"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Nada corresponde"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Không khớp"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Không có kết quả phù hợp"}},
         "de": {"stringUnit": {"state": "translated", "value": "Nichts spielt"}},
         "es": {"stringUnit": {"state": "translated", "value": "Nada juega"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Rien ne joue"}},
@@ -9288,7 +9288,7 @@
     "Nothing needs you": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Nothing needs you"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Nada precisa de você"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Không có gì cần bạn"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Không có việc nào cần bạn xử lý"}},
         "de": {"stringUnit": {"state": "translated", "value": "Nichts braucht dich"}},
         "es": {"stringUnit": {"state": "translated", "value": "Nada te necesita"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Rien ne vous faut"}},
@@ -9309,7 +9309,7 @@
     "Nothing scheduled or learned yet.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Nothing scheduled or learned yet."}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Nada agendado ou aprendido ainda."}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Chưa có kế hoạch hay học hỏi gì cả."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Bot chưa có lịch làm việc và chưa học được gì."}},
         "de": {"stringUnit": {"state": "translated", "value": "Nichts noch geplant oder gelernt."}},
         "es": {"stringUnit": {"state": "translated", "value": "Nada programado o aprendido aún."}},
         "fr": {"stringUnit": {"state": "translated", "value": "Rien n’a été prévu ou appris."}},
@@ -9414,7 +9414,7 @@
     "OUTPUT": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "OUTPUT"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "SAÍDA"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "ĐẦU-RA"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "ĐẦU RA"}},
         "de": {"stringUnit": {"state": "translated", "value": "Ausgang"}},
         "es": {"stringUnit": {"state": "translated", "value": "Salida"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Sortie"}},
@@ -9435,7 +9435,7 @@
     "Off in Settings": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Off in Settings"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Desativadas nos Ajustes"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Tắt trong thiết lập"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Đã tắt trong Cài đặt"}},
         "de": {"stringUnit": {"state": "translated", "value": "Abschalten in Settings"}},
         "es": {"stringUnit": {"state": "translated", "value": "Desactivar en Settings"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Débarrassez dans les paramètres"}},
@@ -9561,7 +9561,7 @@
     "Only continue on a network you trust. Local connections are authenticated but are not encrypted by StartupBot.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Only continue on a network you trust. Local connections are authenticated but are not encrypted by StartupBot."}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Só continue em uma rede em que você confia. As conexões locais são autenticadas, mas não são criptografadas pelo StartupBot."}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Chỉ tiếp tục trên mạng bạn tin. Kết nối cục bộ được xác thực nhưng không được mã hóa bởi StartupBot."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Chỉ tiếp tục nếu bạn tin cậy mạng này. StartupBot xác thực kết nối cục bộ nhưng không mã hóa kết nối đó."}},
         "de": {"stringUnit": {"state": "translated", "value": "Fahre nur in einem vertrauenswürdigen Netzwerk fort. Lokale Verbindungen werden authentifiziert, aber von StartupBot nicht verschlüsselt."}},
         "es": {"stringUnit": {"state": "translated", "value": "Continúa solo en una red de confianza. Las conexiones locales se autentican, pero StartupBot no las cifra."}},
         "fr": {"stringUnit": {"state": "translated", "value": "Continuez uniquement sur un réseau de confiance. Les connexions locales sont authentifiées, mais StartupBot ne les chiffre pas."}},
@@ -9602,7 +9602,7 @@
       }},
     "Open chat to answer": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Open chat to answer"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Mở trò chuyện để trả lời"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Mở cuộc trò chuyện để trả lời"}},
         "de": {"stringUnit": {"state": "translated", "value": "Offen Chat zu beantworten"}},
         "es": {"stringUnit": {"state": "translated", "value": "El chat abierto para responder"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Chat ouvert pour répondre"}},
@@ -9624,7 +9624,7 @@
     "Open chat to review": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Open chat to review"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Abrir a conversa para revisar"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Mở trò chuyện để xem lại"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Mở cuộc trò chuyện để xem lại"}},
         "de": {"stringUnit": {"state": "translated", "value": "Offen Chat zum Überprüfen"}},
         "es": {"stringUnit": {"state": "translated", "value": "Chat abierto para revisar"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Chat ouvert pour la révision"}},
@@ -9708,7 +9708,7 @@
     "Open links to other computer files from the original chat message.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Open links to other computer files from the original chat message."}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Abra links para outros arquivos do computador pela mensagem original da conversa."}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Mở liên kết đến tập tin máy tính khác từ tin nhắn ban đầu."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Để mở các tệp khác trên máy tính, hãy dùng liên kết trong tin nhắn gốc."}},
         "de": {"stringUnit": {"state": "translated", "value": "Öffnen Sie Links zu anderen Computerdateien aus dem ursprünglichen Chat-Nachricht."}},
         "es": {"stringUnit": {"state": "translated", "value": "Abra los enlaces a otros archivos de ordenador desde el mensaje de chat original."}},
         "fr": {"stringUnit": {"state": "translated", "value": "Ouvrez des liens vers d'autres fichiers informatiques du message de chat original."}},
@@ -9729,7 +9729,7 @@
     "Open live cloud desktop": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Open live cloud desktop"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Abrir a área de trabalho na nuvem ao vivo"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Mở môi trường đám mây trực tiếp"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Mở màn hình trực tiếp của máy tính trên đám mây"}},
         "de": {"stringUnit": {"state": "translated", "value": "Live Cloud Desktop"}},
         "es": {"stringUnit": {"state": "translated", "value": "Desktop en Cloud Live"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Le Cloud Live Desktop"}},
@@ -9750,7 +9750,7 @@
     "Open live cloud desktop?": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Open live cloud desktop?"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Abrir a área de trabalho na nuvem ao vivo?"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Mở màn hình nền đám mây trực tiếp?"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Mở màn hình trực tiếp của máy tính trên đám mây?"}},
         "de": {"stringUnit": {"state": "translated", "value": "Live Cloud Desktop zu öffnen?"}},
         "es": {"stringUnit": {"state": "translated", "value": "¿Open Live Cloud Desktop?"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Ouverture du cloud desktop ?"}},
@@ -9771,7 +9771,7 @@
     "Open live screen & desktop controls": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Open live screen & desktop controls"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Abrir a tela ao vivo e os controles da área de trabalho"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Mở điều khiển & màn hình trực tiếp"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Xem màn hình trực tiếp và điều khiển máy tính"}},
         "de": {"stringUnit": {"state": "translated", "value": "Öffnen Sie Live Screen & Desktop-Controls"}},
         "es": {"stringUnit": {"state": "translated", "value": "Controles de pantalla y escritorio abiertos"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Écran en direct ouvert et contrôleurs de bureau"}},
@@ -9876,7 +9876,7 @@
     "Opens a preview": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Opens a preview"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Abre uma pré-visualização"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Mở ô xem thử"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Mở bản xem trước"}},
         "de": {"stringUnit": {"state": "translated", "value": "Öffnen Sie einen Vorschau"}},
         "es": {"stringUnit": {"state": "translated", "value": "Abre una previsión"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Ouvrir un prévisu"}},
@@ -9897,7 +9897,7 @@
     "Opens device Settings": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Opens device Settings"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Abre os Ajustes do dispositivo"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Mở thiết lập thiết bị"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Mở phần Cài đặt của thiết bị"}},
         "de": {"stringUnit": {"state": "translated", "value": "Öffnen Sie die Geräteinstellungen"}},
         "es": {"stringUnit": {"state": "translated", "value": "Descargar los dispositivos"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Ouverture des paramètres"}},
@@ -9918,7 +9918,7 @@
     "Opens the image full screen": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Opens the image full screen"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Abre a imagem em tela cheia"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Mở toàn màn hình ảnh"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Mở ảnh ở chế độ toàn màn hình"}},
         "de": {"stringUnit": {"state": "translated", "value": "Öffnen Sie das Bild volles Bildschirm"}},
         "es": {"stringUnit": {"state": "translated", "value": "Abrir la imagen a pantalla completa"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Ouvrez l’image à l’écran complet"}},
@@ -9960,7 +9960,7 @@
     "Optional. The clock starts when work actually begins and does not control how often the routine starts.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Optional. The clock starts when work actually begins and does not control how often the routine starts."}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Opcional. O relógio começa quando o trabalho realmente inicia e não controla com que frequência a rotina começa."}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Không bắt buộc. Đồng hồ bắt đầu khi công việc thực sự bắt đầu và không kiểm soát tần suất bắt đầu của tác vụ định kỳ."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Không bắt buộc. Thời gian được tính từ lúc tác vụ thực sự bắt đầu chạy. Giới hạn này không ảnh hưởng đến tần suất chạy."}},
         "de": {"stringUnit": {"state": "translated", "value": "Die Uhr beginnt, wenn die Arbeit tatsächlich beginnt und nicht kontrolliert, wie oft die Routine beginnt."}},
         "es": {"stringUnit": {"state": "translated", "value": "El reloj comienza cuando el trabajo realmente empieza y no controla cuánto a menudo comienza la rutina."}},
         "fr": {"stringUnit": {"state": "translated", "value": "L’horloge commence quand le travail commence et ne contrôle pas la fréquence de la routine."}},
@@ -10023,7 +10023,7 @@
     "PNG, JPEG, GIF, or WebP, up to 10 MB. Images are stored on your paired computer and loaded with this device's pairing token.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "PNG, JPEG, GIF, or WebP, up to 10 MB. Images are stored on your paired computer and loaded with this device's pairing token."}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "PNG, JPEG, GIF ou WebP, até 10 MB. As imagens ficam no computador pareado e são carregadas com o token de pareamento deste dispositivo."}},
-        "vi": {"stringUnit": {"state": "translated", "value": "PNG, JPEG, GIF hoặc WebP, tối đa 10 MB."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "PNG, JPEG, GIF hoặc WebP, tối đa 10 MB. Ảnh được lưu trên máy tính đã ghép nối. Thiết bị này dùng mã xác thực ghép nối để tải ảnh."}},
         "de": {"stringUnit": {"state": "translated", "value": "PNG, JPEG, GIF oder WebP, bis zu 10 MB. Bilder werden auf Ihrem Paar-Computer gespeichert und mit dem Paar-Token dieses Geräts geladen."}},
         "es": {"stringUnit": {"state": "translated", "value": "PNG, JPEG, GIF, o WebP, hasta 10 MB. Las imágenes se almacenan en su ordenador parado y se cargan con el token parado de este dispositivo."}},
         "fr": {"stringUnit": {"state": "translated", "value": "PNG, JPEG, GIF, ou WebP, jusqu'à 10 MB. Les images sont stockées sur votre ordinateur paré et chargées avec le token paré de ce dispositif."}},
@@ -10065,7 +10065,7 @@
     "Pair again by QR code, or finish on your computer.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Pair again by QR code, or finish on your computer."}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Pareie de novo por QR code, ou conclua no seu computador."}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Kết hợp lại bằng mã QR, hoặc hoàn tất trên máy tính."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Hãy ghép nối lại bằng mã QR hoặc hoàn tất trên máy tính."}},
         "de": {"stringUnit": {"state": "translated", "value": "Paare wieder mit QR-Code oder beenden Sie auf Ihrem Computer."}},
         "es": {"stringUnit": {"state": "translated", "value": "Poner de nuevo con el código QR, o terminar en su ordenador."}},
         "fr": {"stringUnit": {"state": "translated", "value": "Couvrir à nouveau par code QR, ou terminer sur votre ordinateur."}},
@@ -10086,7 +10086,7 @@
     "Pair again to enter here": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Pair again to enter here"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Pareie de novo para digitar aqui"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Nối tiếp để vào đây"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Ghép nối lại để nhập tại đây"}},
         "de": {"stringUnit": {"state": "translated", "value": "Paar wieder hier ein"}},
         "es": {"stringUnit": {"state": "translated", "value": "Vuelve a entrar aquí"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Couple pour entrer ici"}},
@@ -10254,7 +10254,7 @@
     "Pick a voice for this agent before enabling speech.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Pick a voice for this agent before enabling speech."}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Escolha uma voz para este agente antes de ativar a fala."}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Chọn một giọng cho tác nhân này trước khi cho phép phát âm."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Chọn giọng nói cho trợ lý này trước khi bật tính năng đọc to."}},
         "de": {"stringUnit": {"state": "translated", "value": "Wählen Sie eine Stimme für diesen Agent vor der Erlaubnis des Sprechens."}},
         "es": {"stringUnit": {"state": "translated", "value": "Ponga una voz para este agente antes de permitir el discurso."}},
         "fr": {"stringUnit": {"state": "translated", "value": "Choisissez une voix pour cet agent avant de permettre un discours."}},
@@ -10338,7 +10338,7 @@
     "Pinned bots stay in Pinned until you unpin them.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Pinned bots stay in Pinned until you unpin them."}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Os bots fixados continuam em Fixados até você desafixá-los."}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Bot được cấy ghép sẽ ở trong chương trình cấy ghép cho đến khi bạn mở khoá chúng."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Bot sẽ ở trong mục Đã ghim cho đến khi bạn bỏ ghim."}},
         "de": {"stringUnit": {"state": "translated", "value": "Pinned Bots bleiben in Pinned, bis Sie sie unpin."}},
         "es": {"stringUnit": {"state": "translated", "value": "Los botes pinned permanecen en Pinned hasta que los despeje."}},
         "fr": {"stringUnit": {"state": "translated", "value": "Les bots pins restent dans les pins jusqu'à ce que vous les dépeignez."}},
@@ -10381,7 +10381,7 @@
     "Preparing attachments…": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Preparing attachments…"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Preparando anexos…"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Đang chuẩn bị tập tin đính kèm..."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Đang chuẩn bị tệp đính kèm…"}},
         "de": {"stringUnit": {"state": "translated", "value": "Vorbereitung von Anlagen..."}},
         "es": {"stringUnit": {"state": "translated", "value": "Preparando los adjetivos..."}},
         "fr": {"stringUnit": {"state": "translated", "value": "Préparer les attachements..."}},
@@ -10402,7 +10402,7 @@
     "Preview": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Preview"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Prévia"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Xem thử"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Xem trước"}},
         "de": {"stringUnit": {"state": "translated", "value": "Vorabend"}},
         "es": {"stringUnit": {"state": "translated", "value": "Previsiones"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Prévisions"}},
@@ -10465,7 +10465,7 @@
     "Private by design": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Private by design"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Privacidade desde o início"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Quyền riêng tư do bạn kiểm soát"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Thiết kế bảo vệ quyền riêng tư"}},
         "de": {"stringUnit": {"state": "translated", "value": "Schutz deiner Privatsphäre"}},
         "es": {"stringUnit": {"state": "translated", "value": "Privacidad desde el inicio"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Respect de votre vie privée"}},
@@ -10570,7 +10570,7 @@
     "Quietly on": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Quietly on"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Ativadas em silêncio"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Bật im lặng"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Đã bật thông báo im lặng"}},
         "de": {"stringUnit": {"state": "translated", "value": "ruhig auf"}},
         "es": {"stringUnit": {"state": "translated", "value": "Silenciosamente en"}},
         "fr": {"stringUnit": {"state": "translated", "value": "tranquille sur"}},
@@ -10633,7 +10633,7 @@
     "Reduced": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Reduced"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Reduzida"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Thu nhỏ"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Rút gọn"}},
         "de": {"stringUnit": {"state": "translated", "value": "Reduziert"}},
         "es": {"stringUnit": {"state": "translated", "value": "Reducido"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Réduit"}},
@@ -11095,7 +11095,7 @@
     "Rounded": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Rounded"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Arredondado"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Tròn"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Bo góc"}},
         "de": {"stringUnit": {"state": "translated", "value": "Runde"}},
         "es": {"stringUnit": {"state": "translated", "value": "Roundado"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Roulée"}},
@@ -11116,7 +11116,7 @@
     "Routine = a schedule that creates a fresh task": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Routine = a schedule that creates a fresh task"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Rotina = um agendamento que cria uma tarefa nova"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Quy tắc = một lịch trình tạo ra một nhiệm vụ mới"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Mỗi lần đến lịch, tác vụ định kỳ sẽ tạo một tác vụ mới"}},
         "de": {"stringUnit": {"state": "translated", "value": "Routine = ein Zeitplan, der eine neue Aufgabe erstellt"}},
         "es": {"stringUnit": {"state": "translated", "value": "Routina = un calendario que crea una tarea fresca"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Routine = un calendrier qui crée une tâche fraîche"}},
@@ -11200,7 +11200,7 @@
     "Run all automated tests": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Run all automated tests"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Rodar todos os testes automatizados"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Chạy tất cả các kiểm tra tự động"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Chạy tất cả các bài kiểm thử tự động"}},
         "de": {"stringUnit": {"state": "translated", "value": "Alle automatisierten Tests durchführen"}},
         "es": {"stringUnit": {"state": "translated", "value": "Ejecutar todos los testes automatizados"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Exécutez tous les tests automatisés"}},
@@ -11221,7 +11221,7 @@
     "Run location": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Run location"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Local de execução"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Chạy vị trí"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Nơi chạy"}},
         "de": {"stringUnit": {"state": "translated", "value": "Ausführungsort"}},
         "es": {"stringUnit": {"state": "translated", "value": "Lugar de ejecución"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Lieu d’exécution"}},
@@ -11284,7 +11284,7 @@
     "Run tests": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Run tests"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Rodar testes"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Chạy thử"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Chạy kiểm thử"}},
         "de": {"stringUnit": {"state": "translated", "value": "Tests ausführen"}},
         "es": {"stringUnit": {"state": "translated", "value": "Ejecutar pruebas"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Exécuter les tests"}},
@@ -11347,7 +11347,7 @@
     "Runs the agent and its tools inside its Box virtual machine. The VM wakes automatically for each run; keep StartupBot running so its scheduler can launch the job.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Runs the agent and its tools inside its Box virtual machine. The VM wakes automatically for each run; keep StartupBot running so its scheduler can launch the job."}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Roda o agente e as ferramentas dele dentro da máquina virtual Box. A VM acorda automaticamente a cada execução; mantenha o StartupBot rodando para que o agendador consiga iniciar o trabalho."}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Chạy tác vụ và công cụ bên trong máy ảo Box. VM khởi động tự động mỗi lần chạy; giữ StartupBot chạy để bộ lập lịch có thể khởi chạy công việc."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Trợ lý và các công cụ sẽ chạy trong máy ảo Box của trợ lý. Máy ảo tự hoạt động trở lại mỗi khi đến lịch. Hãy để StartupBot tiếp tục chạy để ứng dụng có thể khởi động tác vụ theo lịch."}},
         "de": {"stringUnit": {"state": "translated", "value": "Der Agent und seine Werkzeuge laufen in seiner Box-Virtualmutine.Die VM weckt automatisch für jede laufen; hält StartupBot laufen, damit sein Programmplaner die Arbeit starten kann."}},
         "es": {"stringUnit": {"state": "translated", "value": "El agente y sus herramientas se despliegan dentro de su máquina virtual Box. El VM se despertan automáticamente para cada relojo; mantenga StartupBot en funcionamiento para que su programador pueda lanzar el trabajo."}},
         "fr": {"stringUnit": {"state": "translated", "value": "Le agent et ses outils fonctionnent à l'intérieur de sa machine virtuelle Box. Le VM se réveille automatiquement pour chaque fonctionnement; maintient StartupBot en fonction de sorte que son programmeur peut lancer le travail."}},
@@ -11431,7 +11431,7 @@
     "Saved securely on your computer.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Saved securely on your computer."}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Salvo com segurança no seu computador."}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Được lưu an toàn trên máy tính của anh."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Đã lưu an toàn trên máy tính của bạn."}},
         "de": {"stringUnit": {"state": "translated", "value": "Sichere Speicherung auf Ihrem Computer."}},
         "es": {"stringUnit": {"state": "translated", "value": "Salvo de forma segura en tu ordenador."}},
         "fr": {"stringUnit": {"state": "translated", "value": "Économisé en toute sécurité sur votre ordinateur."}},
@@ -11452,7 +11452,7 @@
     "Saved securely. The task resumed.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Saved securely. The task resumed."}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Salvo com segurança. A tarefa retomou."}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Được cứu an toàn, công việc lại tiếp tục."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Đã lưu an toàn. Tác vụ đã tiếp tục chạy."}},
         "de": {"stringUnit": {"state": "translated", "value": "Sicher gespart. die Aufgabe wieder aufgelöst."}},
         "es": {"stringUnit": {"state": "translated", "value": "Salvo de forma segura. la tarea se ha vuelto."}},
         "fr": {"stringUnit": {"state": "translated", "value": "Réservez en toute sécurité, la tâche est réinitialisée."}},
@@ -11578,7 +11578,7 @@
     "Schedule recurring or one-time agent work.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Schedule recurring or one-time agent work."}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Agende trabalhos do agente, recorrentes ou únicos."}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Lên lịch làm việc định kỳ hoặc một lần."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Lên lịch để trợ lý làm việc định kỳ hoặc một lần."}},
         "de": {"stringUnit": {"state": "translated", "value": "Wiederholungs- oder einstmalige Agentarbeit."}},
         "es": {"stringUnit": {"state": "translated", "value": "El horario de trabajo recurrente o de agente de una sola vez."}},
         "fr": {"stringUnit": {"state": "translated", "value": "- Travail d’agent récurrents ou de travail d’agent à une fois."}},
@@ -11641,7 +11641,7 @@
     "Search chats": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Search chats"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Buscar conversas"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Trò chuyện tìm kiếm"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Tìm cuộc trò chuyện"}},
         "de": {"stringUnit": {"state": "translated", "value": "Suche Chats"}},
         "es": {"stringUnit": {"state": "translated", "value": "Buscar los chats"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Les chats de recherche"}},
@@ -11683,7 +11683,7 @@
     "Secure connection required": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Secure connection required"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Conexão segura necessária"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Cần thiết kết nối bảo mật"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Cần kết nối bảo mật"}},
         "de": {"stringUnit": {"state": "translated", "value": "Sicherheitsverbindung erforderlich"}},
         "es": {"stringUnit": {"state": "translated", "value": "Conectar seguro necesario"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Une connexion sécurisée requise"}},
@@ -11851,7 +11851,7 @@
     "Set the interval to": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Set the interval to"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Definir o intervalo como"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Đặt khoảng thành"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Đặt khoảng cách giữa các lượt chạy là"}},
         "de": {"stringUnit": {"state": "translated", "value": "Setzen Sie den Intervall auf"}},
         "es": {"stringUnit": {"state": "translated", "value": "Establecer el intervalo de"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Définir l’intervalle à"}},
@@ -11935,7 +11935,7 @@
     "Share transcript": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Share transcript"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Compartilhar a transcrição"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Chia sẻ bản ghi"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Chia sẻ nội dung trò chuyện"}},
         "de": {"stringUnit": {"state": "translated", "value": "Teilen Sie Transcript"}},
         "es": {"stringUnit": {"state": "translated", "value": "Compartir transcripciones"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Partager le transcript"}},
@@ -11956,7 +11956,7 @@
     "Show diff": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Show diff"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Mostrar diff"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Hiện khác biệt"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Hiện phần thay đổi"}},
         "de": {"stringUnit": {"state": "translated", "value": "Änderungen ansehen"}},
         "es": {"stringUnit": {"state": "translated", "value": "Ver cambios"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Voir les modifications"}},
@@ -12209,7 +12209,7 @@
     "StartupBot is trying the saved connection automatically.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "StartupBot is trying the saved connection automatically."}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "O StartupBot está tentando a conexão salva automaticamente."}},
-        "vi": {"stringUnit": {"state": "translated", "value": "StartupBot đang thử tự động kết nối đã lưu."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "StartupBot đang tự động thử kết nối đã lưu."}},
         "de": {"stringUnit": {"state": "translated", "value": "StartupBot versucht die gesicherte Verbindung automatisch."}},
         "es": {"stringUnit": {"state": "translated", "value": "StartupBot está intentando la conexión salvada automáticamente."}},
         "fr": {"stringUnit": {"state": "translated", "value": "StartupBot essaye la connexion sauvée automatiquement."}},
@@ -12272,7 +12272,7 @@
     "Steer and redirect active execution": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Steer and redirect active execution"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Guiar e redirecionar a execução ativa"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Điều khiển và chuyển hướng tiến trình thực hiện đang chạy"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Điều chỉnh tác vụ đang chạy"}},
         "de": {"stringUnit": {"state": "translated", "value": "Steuern und umleiten aktive Ausführung"}},
         "es": {"stringUnit": {"state": "translated", "value": "Control y redirecion de la ejecución activa"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Réduire et rediriger l’exécution active"}},
@@ -12398,7 +12398,7 @@
     "Stop this bot before changing its model.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Stop this bot before changing its model."}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Pare este bot antes de mudar o modelo dele."}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Dừng robot này trước khi thay đổi mô hình của nó."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Dừng bot này trước khi đổi mô hình."}},
         "de": {"stringUnit": {"state": "translated", "value": "Stoppen Sie diesen Bot vor dem Ändern des Modells."}},
         "es": {"stringUnit": {"state": "translated", "value": "Detener este bot antes de cambiar su modelo."}},
         "fr": {"stringUnit": {"state": "translated", "value": "Arrêtez ce bot avant de changer son modèle."}},
@@ -12418,7 +12418,7 @@
       }},
     "Stops the current turn so this message runs now": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Stops the current turn so this message runs now"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Dừng vòng quay hiện tại để thông điệp này chạy ngay bây giờ"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Dừng lượt hiện tại để xử lý ngay tin nhắn này"}},
         "de": {"stringUnit": {"state": "translated", "value": "Stopp die aktuelle Dreh-Runde, so dass diese Nachricht jetzt läuft"}},
         "es": {"stringUnit": {"state": "translated", "value": "Detener la vuelta actual para que este mensaje se mueve ahora"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Arrêtez la tour actuelle pour que ce message fonctionne maintenant"}},
@@ -12440,7 +12440,7 @@
     "Structured transcript data": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Structured transcript data"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Dados estruturados da transcrição"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Dữ liệu sao chép có cấu trúc"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Dữ liệu hội thoại có cấu trúc"}},
         "de": {"stringUnit": {"state": "translated", "value": "Strukturierte Transcriptdaten"}},
         "es": {"stringUnit": {"state": "translated", "value": "Datos transcriptos estructurados"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Les données transcrites"}},
@@ -12461,7 +12461,7 @@
     "Swipe a section together": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Swipe a section together"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Junte uma seção deslizando"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Vuốt một phần cùng lúc"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Vuốt để nhóm các bot vào một phần"}},
         "de": {"stringUnit": {"state": "translated", "value": "Schweiße ein Abschnitt zusammen"}},
         "es": {"stringUnit": {"state": "translated", "value": "Descargar una sección juntos"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Mettre une section ensemble"}},
@@ -12482,7 +12482,7 @@
     "Swipe another section together, or tap Done.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Swipe another section together, or tap Done."}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Junte outra seção deslizando, ou toque em Concluído."}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Vuốt thêm một phần nữa hoặc nhấn Done (Xong)."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Vuốt để tạo thêm một phần hoặc nhấn Xong."}},
         "de": {"stringUnit": {"state": "translated", "value": "Schalten Sie eine andere Abschnitt zusammen oder drücken Sie Done."}},
         "es": {"stringUnit": {"state": "translated", "value": "Descargue otra sección juntos, o toque en Done."}},
         "fr": {"stringUnit": {"state": "translated", "value": "Mettez une autre section ensemble, ou tapez Done."}},
@@ -12503,7 +12503,7 @@
     "Switch to Secure phone access (HTTPS) or Tailscale, then try again. You can still finish this request on your computer.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Switch to Secure phone access (HTTPS) or Tailscale, then try again. You can still finish this request on your computer."}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Mude para Acesso seguro pelo telefone (HTTPS) ou Tailscale e tente de novo. Você ainda pode concluir esta solicitação no seu computador."}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Chuyển sang truy cập điện thoại bảo mật (HTTPS) hoặc Tailscale, rồi thử lại. Bạn vẫn còn có thể hoàn tất yêu cầu này trên máy tính."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Hãy chuyển sang chế độ truy cập bảo mật từ điện thoại (HTTPS) hoặc dùng Tailscale rồi thử lại. Bạn vẫn có thể hoàn tất yêu cầu này trên máy tính."}},
         "de": {"stringUnit": {"state": "translated", "value": "Wechsle zu sicherem Telefonzugriff (HTTPS) oder Tailscale und versuche es erneut. Du kannst diese Anfrage weiterhin auf dem Computer abschließen."}},
         "es": {"stringUnit": {"state": "translated", "value": "Cambia a Acceso seguro del teléfono (HTTPS) o a Tailscale e inténtalo de nuevo. Puedes terminar esta solicitud en el ordenador."}},
         "fr": {"stringUnit": {"state": "translated", "value": "Passez à l’accès sécurisé du téléphone (HTTPS) ou à Tailscale, puis réessayez. Vous pouvez toujours terminer cette demande sur l’ordinateur."}},
@@ -12608,7 +12608,7 @@
     "Tap bots individually, or hold and swipe through the grid.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Tap bots individually, or hold and swipe through the grid."}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Toque nos bots um a um, ou segure e deslize pela grade."}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Chạm vào bot, hoặc giữ và vuốt qua lưới."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Nhấn vào từng bot hoặc nhấn giữ rồi vuốt qua các bot trong lưới."}},
         "de": {"stringUnit": {"state": "translated", "value": "Tappt die Bots individuell oder hält und schleppt durch das Netz."}},
         "es": {"stringUnit": {"state": "translated", "value": "Tapa los botes individualmente, o mantiene y deslizará a través de la red."}},
         "fr": {"stringUnit": {"state": "translated", "value": "Tapez les bots individuellement, ou tenez et bougez par le filet."}},
@@ -12629,7 +12629,7 @@
     "Tap to preview": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Tap to preview"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Toque para pré-visualizar"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Nhấn vào xem thử"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Nhấn để xem trước"}},
         "de": {"stringUnit": {"state": "translated", "value": "Tap zu Preview"}},
         "es": {"stringUnit": {"state": "translated", "value": "Tapa para preview"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Tapez pour prévoir"}},
@@ -12671,7 +12671,7 @@
     "Task = one conversation and result": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Task = one conversation and result"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Tarefa = uma conversa e um resultado"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Tác vụ = một cuộc hội thoại và kết quả"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Mỗi tác vụ gồm một cuộc trò chuyện và kết quả."}},
         "de": {"stringUnit": {"state": "translated", "value": "Aufgabe = eine Gespräche und ein Ergebnis"}},
         "es": {"stringUnit": {"state": "translated", "value": "Tarefa = una conversación y resultado"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Task = une conversation et un résultat"}},
@@ -12713,7 +12713,7 @@
     "Tasks & Routines": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Tasks & Routines"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Tarefas e rotinas"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "& Hoạt động"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Tác vụ và tác vụ định kỳ"}},
         "de": {"stringUnit": {"state": "translated", "value": "Aufgaben und Routinen"}},
         "es": {"stringUnit": {"state": "translated", "value": "Tareas y rutinas"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Tâches et routines"}},
@@ -12734,7 +12734,7 @@
     "Temporarily on": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Temporarily on"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Ativadas temporariamente"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Tạm thời bật"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Đã bật tạm thời"}},
         "de": {"stringUnit": {"state": "translated", "value": "vorübergehend auf"}},
         "es": {"stringUnit": {"state": "translated", "value": "temporalmente en"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Temporairement sur"}},
@@ -12860,7 +12860,7 @@
     "That link couldn't be opened.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "That link couldn't be opened."}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Não foi possível abrir esse link."}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Đường dẫn đó không thể mở được."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Không thể mở liên kết đó."}},
         "de": {"stringUnit": {"state": "translated", "value": "Dieser Link konnte nicht geöffnet werden."}},
         "es": {"stringUnit": {"state": "translated", "value": "El enlace no podía abrirse."}},
         "fr": {"stringUnit": {"state": "translated", "value": "Ce lien ne pouvait pas être ouvert."}},
@@ -12986,7 +12986,7 @@
     "The connection was removed on your computer. Pair again to keep using your chats here.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "The connection was removed on your computer. Pair again to keep using your chats here."}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "A conexão foi removida no seu computador. Pareie de novo para continuar usando suas conversas aqui."}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Kết nối đã bị gỡ bỏ trên máy tính của bạn. Hãy kết nối lại để tiếp tục sử dụng các cuộc trò chuyện ở đây."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Kết nối đã bị gỡ trên máy tính. Hãy ghép nối lại để tiếp tục trò chuyện tại đây."}},
         "de": {"stringUnit": {"state": "translated", "value": "Die Verbindung wurde auf Ihrem Computer entfernt. Paar wieder, um Ihre Chats hier weiterhin zu verwenden."}},
         "es": {"stringUnit": {"state": "translated", "value": "La conexión se ha eliminado en su ordenador. para continuar usando sus chats aquí."}},
         "fr": {"stringUnit": {"state": "translated", "value": "La connexion a été supprimée sur votre ordinateur. Couple à nouveau pour continuer à utiliser vos chat ici."}},
@@ -13028,7 +13028,7 @@
     "The downloaded file couldn't be previewed.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "The downloaded file couldn't be previewed."}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Não foi possível pré-visualizar o arquivo baixado."}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Không thể xem trước tập tin đã tải về."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Không xem trước được tệp vừa tải."}},
         "de": {"stringUnit": {"state": "translated", "value": "Die heruntergeladenen Dateien konnten nicht vorübergehend angezeigt werden."}},
         "es": {"stringUnit": {"state": "translated", "value": "El archivo descargado no podía ser previsto."}},
         "fr": {"stringUnit": {"state": "translated", "value": "Le fichier téléchargé ne pouvait pas être prévisué."}},
@@ -13069,7 +13069,7 @@
       }},
     "The section could not be saved. Your bot selection is still here.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "The section could not be saved. Your bot selection is still here."}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Không thể lưu mục này. Các bot bạn đã chọn vẫn được giữ lại."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Không thể lưu phần này. Các bot bạn đã chọn vẫn được giữ lại."}},
         "de": {"stringUnit": {"state": "translated", "value": "Die Abschnitt konnte nicht gespeichert werden. Ihre Bott-Serie ist noch hier."}},
         "es": {"stringUnit": {"state": "translated", "value": "La sección no pudo ser salvada. su selección de bot está todavía aquí."}},
         "fr": {"stringUnit": {"state": "translated", "value": "La section ne pouvait pas être sauvée. votre sélection de bot est toujours ici."}},
@@ -13091,7 +13091,7 @@
     "The voice choice belongs to this agent. Workspace default uses the shared voice selected on your computer.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "The voice choice belongs to this agent. Workspace default uses the shared voice selected on your computer."}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "A escolha de voz pertence a este agente. Padrão do espaço de trabalho usa a voz compartilhada selecionada no seu computador."}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Lựa chọn giọng nói thuộc về tác vụ này. Đường dẫn mặc định trong vùng làm việc dùng giọng nói đã chọn chung trên máy tính."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Giọng bạn chọn chỉ áp dụng cho trợ lý này. Nếu chọn Mặc định của không gian làm việc, trợ lý sẽ dùng giọng nói chung bạn đã chọn trên máy tính."}},
         "de": {"stringUnit": {"state": "translated", "value": "Die Stimmenwahl gehört zu diesem Agent. Workspace-Default verwendet die gesellschaftliche Stimme, die auf Ihrem Computer ausgewählt wird."}},
         "es": {"stringUnit": {"state": "translated", "value": "La elección de voz pertenece a este agente.El espacio de trabajo estándar utiliza la voz compartida seleccionada en su ordenador."}},
         "fr": {"stringUnit": {"state": "translated", "value": "Le choix de la voix appartient à cet agent. Workspace défaut utilise la voix partagée sélectionnée sur votre ordinateur."}},
@@ -13133,7 +13133,7 @@
     "This bot's computer is only captured while it is working.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "This bot's computer is only captured while it is working."}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "O computador deste bot só é capturado enquanto ele está trabalhando."}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Máy tính của con robot này chỉ bị bắt khi nó đang làm việc."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Ứng dụng chỉ chụp màn hình máy tính của bot khi bot đang làm việc."}},
         "de": {"stringUnit": {"state": "translated", "value": "Der Computer dieses Bots wird nur während des Betriebs erfasst."}},
         "es": {"stringUnit": {"state": "translated", "value": "El ordenador de este bot sólo se captura mientras está trabajando."}},
         "fr": {"stringUnit": {"state": "translated", "value": "L’ordinateur de ce robot ne se capture que pendant qu’il fonctionne."}},
@@ -13196,7 +13196,7 @@
     "This computer is connected and responding normally.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "This computer is connected and responding normally."}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Este computador está conectado e respondendo normalmente."}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Máy tính này đã được kết nối và hoạt động bình thường."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Máy tính này đã kết nối và phản hồi bình thường."}},
         "de": {"stringUnit": {"state": "translated", "value": "Dieser Computer ist verbunden und reagiert normal."}},
         "es": {"stringUnit": {"state": "translated", "value": "Este ordenador está conectado y responde normalmente."}},
         "fr": {"stringUnit": {"state": "translated", "value": "Ce ordinateur est connecté et réagit normalement."}},
@@ -13301,7 +13301,7 @@
     "This device was unpaired": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "This device was unpaired"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Este dispositivo foi despareado"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Thiết bị này chưa ghép cặp"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Đã hủy ghép nối thiết bị này"}},
         "de": {"stringUnit": {"state": "translated", "value": "Dieses Gerät war unparäumig"}},
         "es": {"stringUnit": {"state": "translated", "value": "Este dispositivo no se ha"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Ce dispositif n’a pas été"}},
@@ -13322,7 +13322,7 @@
     "This device was unpaired on the computer.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "This device was unpaired on the computer."}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Este dispositivo foi despareado no computador."}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Thiết bị này chưa được ghép đôi trên máy tính."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Đã hủy ghép nối thiết bị này trên máy tính."}},
         "de": {"stringUnit": {"state": "translated", "value": "Dieses Gerät war auf dem Computer unparäumt."}},
         "es": {"stringUnit": {"state": "translated", "value": "Este dispositivo no se ha instalado en el ordenador."}},
         "fr": {"stringUnit": {"state": "translated", "value": "Ce dispositif n’a pas été installé sur l’ordinateur."}},
@@ -13343,7 +13343,7 @@
     "This existing Cloud VM choice is preserved, but it cannot run until the paired computer has a configured Box API key and an available Box agent.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "This existing Cloud VM choice is preserved, but it cannot run until the paired computer has a configured Box API key and an available Box agent."}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Esta escolha de Cloud VM é mantida, mas não pode rodar enquanto o computador pareado não tiver uma chave de API do Box configurada e um agente Box disponível."}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Lựa chọn Cloud VM hiện có này được bảo tồn, nhưng nó không thể chạy cho đến khi máy tính được ghép nối có phím Box API được cấu hình và tác nhân Box có sẵn."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Tùy chọn máy ảo đám mây được giữ nguyên. Bạn chỉ có thể chạy tác vụ khi máy tính đã ghép nối được thiết lập khóa API Box và có trợ lý Box sẵn sàng."}},
         "de": {"stringUnit": {"state": "translated", "value": "Diese bestehende Cloud VM-Wahl wird erhalten, aber sie kann nicht ausgeführt werden, bis der verpacktes Computer einen konfigurierten Box API-Schlüssel und einen verfügbaren Box-Agent hat."}},
         "es": {"stringUnit": {"state": "translated", "value": "Esta opción de VM en la nube existente se conserva, pero no puede funcionar hasta que el ordenador parado tenga una clave de API de Box configurada y un agente de Box disponible."}},
         "fr": {"stringUnit": {"state": "translated", "value": "Cette option Cloud VM existante est conservée, mais elle ne peut pas fonctionner jusqu'à ce que l'ordinateur paré ait une clé API Box configurée et un agent Box disponible."}},
@@ -13364,7 +13364,7 @@
     "This gives this device full control of the cloud computer, including anything signed in inside it.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "This gives this device full control of the cloud computer, including anything signed in inside it."}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Isto dá a este dispositivo controle total do computador na nuvem, incluindo tudo que estiver conectado dentro dele."}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Điều này cho phép thiết bị này kiểm soát hoàn toàn máy tính đám mây, bao gồm mọi thứ được đăng nhập bên trong nó."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Thiết bị này sẽ có toàn quyền điều khiển máy tính trên đám mây, kể cả quyền truy cập mọi tài khoản đang đăng nhập trên máy tính đó."}},
         "de": {"stringUnit": {"state": "translated", "value": "Dies gibt diesem Gerät die volle Kontrolle über den Cloud-Computer, einschließlich allem, was in ihm unterzeichnet wird."}},
         "es": {"stringUnit": {"state": "translated", "value": "Esto da a este dispositivo el control completo del ordenador en la nube, incluyendo cualquier cosa firmada dentro de él."}},
         "fr": {"stringUnit": {"state": "translated", "value": "Cela donne à ce dispositif le contrôle complet de l’ordinateur cloud, y compris tout ce qui est signé à l’intérieur."}},
@@ -13385,7 +13385,7 @@
     "This image couldn't be previewed.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "This image couldn't be previewed."}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Não foi possível pré-visualizar esta imagem."}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Không thể xem thử ảnh này."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Không thể xem trước ảnh này."}},
         "de": {"stringUnit": {"state": "translated", "value": "Dieses Bild konnte nicht vorausgesehen werden."}},
         "es": {"stringUnit": {"state": "translated", "value": "Esta imagen no podía ser previa."}},
         "fr": {"stringUnit": {"state": "translated", "value": "Cette image ne pouvait pas être prévisuée."}},
@@ -13405,7 +13405,7 @@
       }},
     "This link can't be opened securely.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "This link can't be opened securely."}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Không thể mở liên kết này qua kết nối an toàn."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Không thể mở liên kết này một cách an toàn."}},
         "de": {"stringUnit": {"state": "translated", "value": "Dieser Link kann nicht sicher geöffnet werden."}},
         "es": {"stringUnit": {"state": "translated", "value": "Este enlace no se puede abrir de manera segura."}},
         "fr": {"stringUnit": {"state": "translated", "value": "Ce lien ne peut pas être ouvert en toute sécurité."}},
@@ -13469,7 +13469,7 @@
     "This pairing predates secure phone entry. Scan a fresh QR from StartupBot, or finish this request on your computer.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "This pairing predates secure phone entry. Scan a fresh QR from StartupBot, or finish this request on your computer."}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Este pareamento é anterior à digitação segura pelo telefone. Escaneie um novo QR do StartupBot ou conclua esta solicitação no seu computador."}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Cặp này có trước mục nhập điện thoại bảo mật. Quét một QR mới từ StartupBot, hoặc hoàn tất yêu cầu này trên máy tính của bạn."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Thiết bị được ghép nối trước khi có tính năng nhập thông tin an toàn trên điện thoại. Hãy quét mã QR mới từ StartupBot hoặc hoàn tất yêu cầu này trên máy tính."}},
         "de": {"stringUnit": {"state": "translated", "value": "Diese Kopplung stammt aus der Zeit vor dem sicheren Telefonzugriff. Scanne einen neuen QR-Code von StartupBot oder schließe die Anfrage am Computer ab."}},
         "es": {"stringUnit": {"state": "translated", "value": "Esta vinculación es anterior al acceso seguro desde el teléfono. Escanea un nuevo código QR de StartupBot o termina la solicitud en el ordenador."}},
         "fr": {"stringUnit": {"state": "translated", "value": "Cette association est antérieure à l’accès sécurisé du téléphone. Scannez un nouveau code QR de StartupBot ou terminez la demande sur l’ordinateur."}},
@@ -13532,7 +13532,7 @@
     "This removes the saved connection from this device only.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "This removes the saved connection from this device only."}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "A conexão salva será removida apenas deste dispositivo."}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Kết nối đã lưu sẽ bị xoá khỏi thiết bị này."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Thao tác này chỉ gỡ kết nối đã lưu khỏi thiết bị này."}},
         "de": {"stringUnit": {"state": "translated", "value": "Die gespeicherte Verbindung wird nur von diesem Gerät entfernt."}},
         "es": {"stringUnit": {"state": "translated", "value": "La conexión guardada solo se eliminará de este dispositivo."}},
         "fr": {"stringUnit": {"state": "translated", "value": "La connexion enregistrée sera supprimée uniquement de cet appareil."}},
@@ -13616,7 +13616,7 @@
     "This routine uses a schedule added by a newer StartupBot. Choose One time, Selected days, or Every X minutes before saving.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "This routine uses a schedule added by a newer StartupBot. Choose One time, Selected days, or Every X minutes before saving."}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Esta rotina usa um agendamento adicionado por um StartupBot mais novo. Escolha Uma vez, Dias selecionados ou A cada X minutos antes de salvar."}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Thủ tục này sử dụng lịch được thêm bởi StartupBot mới hơn. Hãy chọn Một lần, Ngày đã chọn hoặc Mỗi X phút trước khi lưu."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Tác vụ định kỳ này dùng kiểu lịch có trong phiên bản StartupBot mới hơn. Trước khi lưu, hãy chọn Một lần, Ngày đã chọn hoặc Mỗi X phút."}},
         "de": {"stringUnit": {"state": "translated", "value": "Diese Routine verwendet einen Zeitplan, der von einem neuen StartupBot hinzugefügt wird. Wählen Sie eine Zeit, ausgewählte Tage oder jede X Minuten vor dem Sparen."}},
         "es": {"stringUnit": {"state": "translated", "value": "Esta rutina utiliza un horario añadido por un nuevo StartupBot. Seleccione 1 hora, días seleccionados o cada 10 minutos antes de ahorrar."}},
         "fr": {"stringUnit": {"state": "translated", "value": "Cette routine utilise un calendrier ajouté par un nouveau StartupBot. Choisissez Une fois, jours sélectionnés, ou Chaque X minutes avant de sauvegarder."}},
@@ -13658,7 +13658,7 @@
     "This task is waiting for your answer.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "This task is waiting for your answer."}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Esta tarefa está esperando sua resposta."}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Nhiệm vụ này đang chờ câu trả lời của bạn."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Tác vụ này đang chờ bạn trả lời."}},
         "de": {"stringUnit": {"state": "translated", "value": "Diese Aufgabe wartet auf Ihre Antwort."}},
         "es": {"stringUnit": {"state": "translated", "value": "Esta tarea está esperando su respuesta."}},
         "fr": {"stringUnit": {"state": "translated", "value": "Cette tâche attend votre réponse."}},
@@ -13869,7 +13869,7 @@
     "To review": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "To review"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Para revisar"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Để xem lại"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Cần xem lại"}},
         "de": {"stringUnit": {"state": "translated", "value": "zu überprüfen"}},
         "es": {"stringUnit": {"state": "translated", "value": "Para revisar"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Pour réviser"}},
@@ -13890,7 +13890,7 @@
     "Touch a bot, then glide. Pause briefly on each bot until it clicks.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Touch a bot, then glide. Pause briefly on each bot until it clicks."}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Toque em um bot e deslize. Pause um instante em cada bot até ele encaixar."}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Chạm vào một bot, sau đó lướt. Tạm dừng nhanh trên mỗi bot cho đến khi nó nhấp chuột."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Chạm vào một bot rồi lướt ngón tay qua các bot khác. Dừng ngón tay trên từng bot cho đến khi bot được chọn."}},
         "de": {"stringUnit": {"state": "translated", "value": "Drücken Sie einen Bot, schleiden Sie dann. Pause kurz auf jedem Bot, bis er klickt."}},
         "es": {"stringUnit": {"state": "translated", "value": "Toma un bot, luego deslizarse. descansar brevemente en cada bot hasta que haga clic."}},
         "fr": {"stringUnit": {"state": "translated", "value": "Touchez un bot, puis glissez. Pause brièvement sur chaque bot jusqu'à ce qu'il clique."}},
@@ -13995,7 +13995,7 @@
     "Try again.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Try again."}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Tente de novo."}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Thử lại đi."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Hãy thử lại."}},
         "de": {"stringUnit": {"state": "translated", "value": "Versuch es noch einmal."}},
         "es": {"stringUnit": {"state": "translated", "value": "Vuelve a intentarlo."}},
         "fr": {"stringUnit": {"state": "translated", "value": "Réessayez."}},
@@ -14037,7 +14037,7 @@
     "Try resuming the task": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Try resuming the task"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Tentar retomar a tarefa"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Thử tiếp tục lại tác vụ"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Thử tiếp tục tác vụ"}},
         "de": {"stringUnit": {"state": "translated", "value": "Versuchen Sie, die Aufgabe wiederzuführen"}},
         "es": {"stringUnit": {"state": "translated", "value": "Intentamos reanudar la tarea"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Essayez de reprendre la tâche"}},
@@ -14268,7 +14268,7 @@
     "Use Apple Passwords, 1Password, Bitwarden, or paste. The value is encrypted for your computer and never added to chat.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Use Apple Passwords, 1Password, Bitwarden, or paste. The value is encrypted for your computer and never added to chat."}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Use o Apple Senhas, 1Password, Bitwarden ou cole. O valor é criptografado para o seu computador e nunca é adicionado à conversa."}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Dùng Mật khẩu Apple, 1Mật khẩu, Bitwarden, hoặc dán. Giá trị này được mật mã cho máy tính của bạn và không bao giờ được thêm vào cuộc trò chuyện."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Dùng ứng dụng Mật khẩu của Apple, 1Password, Bitwarden hoặc dán thông tin. Thông tin này được mã hóa để gửi đến máy tính của bạn và không bao giờ được thêm vào cuộc trò chuyện."}},
         "de": {"stringUnit": {"state": "translated", "value": "Verwende Apple Passwörter, 1Password oder Bitwarden oder füge den Wert ein. Er wird für deinen Computer verschlüsselt und nie zum Chat hinzugefügt."}},
         "es": {"stringUnit": {"state": "translated", "value": "Usa Contraseñas de Apple, 1Password o Bitwarden, o pega el valor. Se cifra para tu ordenador y nunca se añade al chat."}},
         "fr": {"stringUnit": {"state": "translated", "value": "Utilisez Mots de passe d’Apple, 1Password ou Bitwarden, ou collez la valeur. Elle est chiffrée pour votre ordinateur et n’est jamais ajoutée à la discussion."}},
@@ -14331,7 +14331,7 @@
     "Use secure phone access or Tailscale, or finish on your computer.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Use secure phone access or Tailscale, or finish on your computer."}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Use o acesso seguro pelo telefone ou o Tailscale, ou conclua no seu computador."}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Sử dụng quyền truy cập điện thoại an toàn hoặc Tailscale, hoặc hoàn tất trên máy tính của bạn."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Hãy dùng chế độ truy cập bảo mật từ điện thoại hoặc Tailscale. Bạn cũng có thể hoàn tất trên máy tính."}},
         "de": {"stringUnit": {"state": "translated", "value": "Verwenden Sie sicheren Telefonzugang oder Tailscale oder fertigen Sie auf Ihrem Computer."}},
         "es": {"stringUnit": {"state": "translated", "value": "Utilice acceso seguro al teléfono o Tailscale, o termina en su ordenador."}},
         "fr": {"stringUnit": {"state": "translated", "value": "Utilisez un accès sécurisé au téléphone ou Tailscale, ou terminez sur votre ordinateur."}},
@@ -14415,7 +14415,7 @@
     "Uses this agent's selected model and computer setting on the paired computer.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Uses this agent's selected model and computer setting on the paired computer."}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Usa o modelo e a configuração de computador selecionados para este agente no computador pareado."}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Sử dụng mô hình đã chọn của tác nhân này và thiết lập máy tính trên máy tính được ghép nối."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Trên máy tính đã ghép nối, tác vụ dùng mô hình và cài đặt máy tính bạn đã chọn cho trợ lý này."}},
         "de": {"stringUnit": {"state": "translated", "value": "Verwenden Sie das ausgewählte Modell und die Computer-Einstellung dieses Agents auf dem verpackten Computer."}},
         "es": {"stringUnit": {"state": "translated", "value": "Utiliza el modelo seleccionado de este agente y la configuración del ordenador en el ordenador parado."}},
         "fr": {"stringUnit": {"state": "translated", "value": "Utilisez le modèle sélectionné de cet agent et la configuration informatique sur l'ordinateur paré."}},
@@ -14457,7 +14457,7 @@
     "View and manage bot task threads": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "View and manage bot task threads"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Ver e gerenciar as threads de tarefas do bot"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Xem và quản lý các luồng tác vụ bot"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Xem và quản lý các luồng tác vụ của bot"}},
         "de": {"stringUnit": {"state": "translated", "value": "Anzeigen und Verwaltung von Bot-Task-Treads"}},
         "es": {"stringUnit": {"state": "translated", "value": "Ver y gestionar las líneas de tareas de bot"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Voir et gérer les taches de tâches de bot"}},
@@ -14499,7 +14499,7 @@
     "Waiting for a frame…": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Waiting for a frame…"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Aguardando um quadro…"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Đang đợi một khung..."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Đang chờ khung hình…"}},
         "de": {"stringUnit": {"state": "translated", "value": "Warten auf einen Rahmen..."}},
         "es": {"stringUnit": {"state": "translated", "value": "Esperando un marco..."}},
         "fr": {"stringUnit": {"state": "translated", "value": "En attendant un cadre..."}},
@@ -14541,7 +14541,7 @@
     "Watch computer": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Watch computer"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Ver o computador"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Xem máy tính"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Xem màn hình máy tính"}},
         "de": {"stringUnit": {"state": "translated", "value": "Computerbildschirm ansehen"}},
         "es": {"stringUnit": {"state": "translated", "value": "Ver pantalla del ordenador"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Voir l’écran de l’ordinateur"}},
@@ -14583,7 +14583,7 @@
     "What gets sent to the bot when you tap the chip.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "What gets sent to the bot when you tap the chip."}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "O que é enviado ao bot quando você toca no chip."}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Những gì được gửi đến robot khi bạn chạm vào con chip."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Nội dung gửi đến bot khi bạn nhấn nút trả lời nhanh."}},
         "de": {"stringUnit": {"state": "translated", "value": "Was wird an den Bot gesendet, wenn Sie den Chip drücken."}},
         "es": {"stringUnit": {"state": "translated", "value": "Lo que se envía al bot cuando toque en el chip."}},
         "fr": {"stringUnit": {"state": "translated", "value": "Ce qui est envoyé au bot lorsque vous tapez le chip."}},
@@ -14625,7 +14625,7 @@
     "What should this section be called?": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "What should this section be called?"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Como esta seção deve se chamar?"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Phần này nên được gọi là gì?"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Bạn muốn đặt tên gì cho phần này?"}},
         "de": {"stringUnit": {"state": "translated", "value": "Was soll dieser Abschnitt genannt werden?"}},
         "es": {"stringUnit": {"state": "translated", "value": "¿Qué debe llamar esta sección?"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Qu’est-ce que cette section doit être appelée ?"}},
@@ -14709,7 +14709,7 @@
     "When a bot stops for an answer, is mid-task, or finishes something, it shows up here.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "When a bot stops for an answer, is mid-task, or finishes something, it shows up here."}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Quando um bot para para pedir uma resposta, está no meio de uma tarefa ou termina algo, ele aparece aqui."}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Khi một robot dừng lại để trả lời, đang làm giữa nhiệm vụ, hoặc hoàn thành một cái gì đó, nó sẽ xuất hiện ở đây."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Bot sẽ xuất hiện ở đây khi đang chờ bạn trả lời, đang xử lý tác vụ hoặc vừa hoàn thành công việc."}},
         "de": {"stringUnit": {"state": "translated", "value": "Wenn ein Bot aufhört, um eine Antwort zu erhalten, mittlere Aufgabe ist oder etwas beendet, erscheint es hier."}},
         "es": {"stringUnit": {"state": "translated", "value": "Cuando un bot se detiene para una respuesta, es en medio de la tarea, o termina algo, aparece aquí."}},
         "fr": {"stringUnit": {"state": "translated", "value": "Quand un bot s’arrête pour une réponse, est à la mi-tête, ou finit quelque chose, il apparaît ici."}},
@@ -14751,7 +14751,7 @@
     "Where to get this key": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Where to get this key"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Onde obter esta chave"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Lấy chìa khoá này ở đâu?"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Lấy khóa này ở đâu?"}},
         "de": {"stringUnit": {"state": "translated", "value": "Wo kann man diesen Schlüssel bekommen"}},
         "es": {"stringUnit": {"state": "translated", "value": "¿Dónde encontrar esta clave"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Où trouver cette clé"}},
@@ -14772,7 +14772,7 @@
     "Who": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Who"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Quem"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Người thực hiện"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Thông tin về bot"}},
         "de": {"stringUnit": {"state": "translated", "value": "Wer"}},
         "es": {"stringUnit": {"state": "translated", "value": "Quién"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Qui"}},
@@ -14793,7 +14793,7 @@
     "Won't": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Won't"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Não vai"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Sẽ không"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Những việc bot sẽ không làm"}},
         "de": {"stringUnit": {"state": "translated", "value": "Will nicht"}},
         "es": {"stringUnit": {"state": "translated", "value": "No se va"}},
         "fr": {"stringUnit": {"state": "translated", "value": "ne va pas"}},
@@ -14898,7 +14898,7 @@
     "Workspace default": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Workspace default"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Padrão do espaço de trabalho"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Mặc định vùng làm việc"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Mặc định của không gian làm việc"}},
         "de": {"stringUnit": {"state": "translated", "value": "Arbeitsplatz Default"}},
         "es": {"stringUnit": {"state": "translated", "value": "Descargar el espacio de trabajo"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Le défaut de l'espace"}},
@@ -14982,7 +14982,7 @@
     "You choose which trusted computer this device connects to.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "You choose which trusted computer this device connects to."}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Você escolhe a qual computador confiável este dispositivo se conecta."}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Bạn chọn máy tính đáng tin cậy để ghép nối với thiết bị này."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Bạn chọn máy tính đáng tin cậy để thiết bị này kết nối."}},
         "de": {"stringUnit": {"state": "translated", "value": "Du wählst aus, mit welchem vertrauenswürdigen Computer sich dieses Gerät verbindet."}},
         "es": {"stringUnit": {"state": "translated", "value": "Tú eliges a qué ordenador de confianza se conecta este móvil."}},
         "fr": {"stringUnit": {"state": "translated", "value": "Vous choisissez à quel ordinateur de confiance connecter ce téléphone."}},
@@ -15212,7 +15212,7 @@
       }},
     "This question format is not supported. Open it on your computer.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "This question format is not supported. Open it on your computer."}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Điện thoại chưa hỗ trợ dạng câu hỏi này. Hãy mở câu hỏi trên máy tính."}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Định dạng câu hỏi này chưa được hỗ trợ. Hãy mở câu hỏi trên máy tính."}},
         "de": {"stringUnit": {"state": "translated", "value": "Dieses Fragebogenformat wird nicht unterstützt. Öffnen Sie es auf Ihrem Computer."}},
         "es": {"stringUnit": {"state": "translated", "value": "Este formato de pregunta no está apoyado. Abrirlo en su ordenador."}},
         "fr": {"stringUnit": {"state": "translated", "value": "Ce format de question n’est pas soutenu. Ouvrez-le sur votre ordinateur."}},
@@ -15233,7 +15233,7 @@
       }},
     "View and manage threads": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "View and manage threads"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Xem và quản lý cuộc trò chuyện"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Xem và quản lý các luồng trò chuyện"}},
         "de": {"stringUnit": {"state": "translated", "value": "Sehen und verwalten Sie Thread"}},
         "es": {"stringUnit": {"state": "translated", "value": "Ver y gestionar las líneas"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Voir et gérer les filets"}},

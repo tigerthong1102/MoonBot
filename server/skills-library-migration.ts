@@ -95,6 +95,10 @@ export function migrateBotSkillsToLibrary(botId: string, root: string = skillsLi
   const outcomes: SkillMigrationOutcome[] = [];
   const assigned: string[] = [];
   for (const copy of listMigratableSkills(botId)) {
+    if (copy.privateLesson) {
+      outcomes.push({ botId, name: copy.name, outcome: "skipped", detail: "owner-taught procedure stays private to its bot" });
+      continue;
+    }
     if (!copy.intact || !copy.directory) {
       outcomes.push({ botId, name: copy.name, outcome: "skipped", detail: "stored SKILL.md is missing or changed after review" });
       continue;

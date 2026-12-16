@@ -1272,6 +1272,7 @@ export function listBotSkillsWithOrigin(bot: LibraryBot, assignedLibrary: readon
 }
 
 export interface MigratableSkillCopy {
+  privateLesson?: true;
   name: string;
   directory: string | null;
   sha256: string;
@@ -1292,6 +1293,7 @@ export function listMigratableSkills(botId: string): MigratableSkillCopy[] {
     .map(([name, entry]) => ({
       name,
       directory: skillDirectory(botId, name, entry),
+      privateLesson: entry.privateLesson,
       sha256: entry.sha256,
       enabled: entry.enabled,
       source: entry.source,

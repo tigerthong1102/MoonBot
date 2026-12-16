@@ -94,11 +94,10 @@ describe("t", () => {
   });
 
   it("every registered pack carries only known keys with non-empty values", () => {
-    for (const pack of Object.values(locales)) {
-      for (const [key, value] of Object.entries(pack)) {
-        expect(Object.hasOwn(en, key)).toBe(true);
-        expect((value ?? "").trim().length).toBeGreaterThan(0);
-      }
+    for (const [tag, pack] of Object.entries(locales)) {
+      const invalid = Object.entries(pack).filter(([key, value]) =>
+        !Object.hasOwn(en, key) || typeof value !== "string" || !value.trim());
+      expect(invalid, tag).toEqual([]);
     }
   });
 

@@ -248,7 +248,7 @@ call("info").then(({ language, host, labels: catalog, skin, styles, maxMessageBy
   labels = catalog;
   maxMessageBytes = limit;
   document.documentElement.lang = language;
-  document.documentElement.dir = language === "fa" ? "rtl" : "ltr";
+  document.documentElement.dir = /^(ar|fa|he|iw|ps|ur)(?:[-_]|$)/i.test(language) ? "rtl" : "ltr";
   for (const key of Object.keys(labels)) {
     if (!$(key)) continue;
     if (key === "prompt" || key === "threads") $(key).setAttribute("aria-label", t(key));

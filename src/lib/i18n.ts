@@ -1,19 +1,10 @@
+import { directionOf, languageCandidates } from "../../shared/localization/languages.ts";
 import { productName } from "@/lib/brand";
 import { en, loadLocalePack, localeChoices, localePacks, locales, type LocaleKey, type LocalePack } from "@/locales";
 
 export function resolveLocale(tag: string | undefined, available: ReadonlySet<string>): string {
-  if (!tag) return "en";
-  let candidate = tag.toLowerCase();
-  while (candidate) {
-    if (available.has(candidate)) return candidate;
-    const separator = candidate.lastIndexOf("-");
-    if (separator < 0) break;
-    candidate = candidate.slice(0, separator);
-  }
-  return "en";
+  return languageCandidates(tag).find(candidate => available.has(candidate)) ?? "en";
 }
-
-const RTL_LANGUAGES = new Set(["ar", "fa", "he", "ur"]);
 
 /** Every tag a pack is shown for, loaded or not. */
 export function knownLocales(): Set<string> {
@@ -43,7 +34,7 @@ function show(resolved: string): string {
   const root = typeof document === "undefined" ? undefined : document?.documentElement;
   if (root) {
     root.lang = documentLanguage(resolved);
-    root.dir = RTL_LANGUAGES.has(root.lang.split("-")[0]!) ? "rtl" : "ltr";
+    root.dir = directionOf(root.lang);
   }
   return resolved;
 }

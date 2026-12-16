@@ -1,5 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { loadLocale } from "@/lib/i18n";
+import { languageCandidates } from "../../shared/localization/languages.ts";
+import { knownLocales, loadLocale } from "@/lib/i18n";
 
 export const LANGUAGE_KEY = "omb-language";
 
@@ -47,11 +48,17 @@ export function effectiveLanguage(choice: string | null, serverDefault: string |
   return choice ?? serverDefault ?? "";
 }
 
-export function localeTag(language: string, system: string | undefined = globalThis.navigator?.language): string | undefined {
+function preferredSystemTag(): string | undefined {
+  const browser = globalThis.navigator;
+  const supported = knownLocales();
+  return browser?.languages?.find(tag => languageCandidates(tag).some(code => supported.has(code))) ?? browser?.language;
+}
+
+export function localeTag(language: string, system: string | undefined = preferredSystemTag()): string | undefined {
   return language || system;
 }
 
-export function startupLocaleTag(system: string | undefined = globalThis.navigator?.language): string | undefined {
+export function startupLocaleTag(system: string | undefined = preferredSystemTag()): string | undefined {
   return localeTag(effectiveLanguage(languageChoice(), undefined), system);
 }
 
@@ -111,7 +118,7 @@ export function useLanguageChoice(): string | null {
 
 /** The person's own language, loaded before a page first draws, so they never see another one first. */
 export function loadPageLanguage(): Promise<string> {
-  return loadLocale(effectiveLanguage(languageChoice(), undefined) || globalThis.navigator?.language);
+  return loadLocale(startupLocaleTag());
 }
 
 /** Shows `language` (the system's when empty) once its pack has loaded, and draws the caller again then. `windowPage`:
@@ -119,7 +126,7 @@ export function loadPageLanguage(): Promise<string> {
 export function usePageLanguage(language: string, windowPage = false): void {
   const [, setShown] = useState(0);
   useEffect(() => {
-    void loadLocale(language || globalThis.navigator?.language).then((shown) => {
+    void loadLocale(localeTag(language)).then((shown) => {
       if (windowPage) desktop()?.shown?.(shown);
       setShown((count) => count + 1);
     });

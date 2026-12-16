@@ -1,15 +1,17 @@
 import {reading} from "./opc-reading.js";
+import registry from "../shared/localization/registry.json" with {type:"json"};
 import languageNames from "../shared/app-language-names.json" with {type:"json"};
 import {catalogLanguage} from "../cloudflare/control-plane/inbox/public/catalog-i18n.js";
 import {companySelect} from "./opc-select.js";
 import {goalView,goalText,setGoalLabels,localModelPicker} from "./opc-goal-view.js";
 import {installCompany} from "../apps/ai-pilot/opc-ui.js";
 
+const direction = code => registry.find(row => row.id === code)?.dir ?? "ltr";
 const params = new URL(location.href).searchParams;
 const el = id => document.getElementById(id);
 const root = document.documentElement;
 root.lang = catalogLanguage(params.get("lang"),languageNames);
-root.dir = root.lang === "fa" ? "rtl" : "ltr";
+root.dir = direction(root.lang);
 root.dataset.skin = params.get("skin");
 el("loadError").textContent = params.get("error");
 setGoalLabels(await window.company.run({action:"kenLabels",locale:root.lang}));
@@ -22,7 +24,7 @@ profileGate(root.lang,workspace);
 
 function workspace(locale,sample) {
   el("opc").lang = el("location").lang = locale;
-  el("opc").dir = el("location").dir = locale==="fa"?"rtl":"ltr";
+  el("opc").dir = el("location").dir = direction(locale);
   const t = key=>goalText(locale,"kenGoal.company."+key);
   document.title = t("title") + " · StartupBot";
   el("location").textContent = sample ? t("localNote") : t("privateNote");
@@ -81,7 +83,7 @@ function profileGate(locale,show) {
       setGoalLabels(pack);
       locale=selected;
       root.lang=locale;
-      root.dir=locale==="fa"?"rtl":"ltr";
+      root.dir=direction(locale);
       language.setLabel(goalText(locale,"kenGoal.profileLanguage"));
       for (const [text,key] of labels) text.data=t(key);
     } catch {

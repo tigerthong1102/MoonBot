@@ -224,8 +224,8 @@ export default {
     return new Response(response.body, { status: response.status, headers, encodeBody: "automatic" });
   },
   async scheduled(_event, env) {
-    const { results } = await env.DB.prepare(`SELECT name FROM sqlite_master WHERE type='table'
-      AND name IN ('inbox_twin_pairings','inbox_exact_grants','inbox_generated_grants','inbox_generated_leases')`).all<{ name: string }>();
+    const { results } = await env.DB.prepare(`SELECT name FROM sqlite_master WHERE type IN ('table','index')
+      AND name IN ('inbox_twin_pairings','inbox_exact_grants','inbox_generated_grants','inbox_generated_leases','inbox_contact_pair')`).all<{ name: string }>();
     const tables = new Set(results.map(({ name }) => name));
     const onlineSchema = tables.has("inbox_generated_leases");
     const now = Date.now();
@@ -254,9 +254,11 @@ export default {
       env.DB.prepare("DELETE FROM inbox_bot_claims WHERE expires<=?").bind(Date.now()),
       env.DB.prepare("DELETE FROM inbox_uploads WHERE ready=0 AND created<?").bind(Date.now() - 3600_000),
       env.DB.prepare("DELETE FROM inbox_posts WHERE created<?").bind(Date.now() - inboxRetention),
-      env.DB.prepare(`DELETE FROM inbox_rooms WHERE contact_peer IS NOT NULL AND created<?
+      ...(tables.has("inbox_contact_pair") ? [
+        env.DB.prepare(`DELETE FROM inbox_rooms WHERE contact_peer IS NOT NULL AND created<?
         AND EXISTS (SELECT 1 FROM inbox_members WHERE room=inbox_rooms.id AND person=inbox_rooms.contact_peer AND state='pending')
         AND NOT EXISTS (SELECT 1 FROM inbox_posts WHERE room=inbox_rooms.id)`).bind(Date.now() - inboxRetention),
+      ] : []),
       env.DB.prepare("DELETE FROM inbox_guest_invites WHERE created<?").bind(Date.now() - 7 * 86400_000),
     ]);
   },

@@ -1,0 +1,133 @@
+import { describe, expect, it } from "vitest";
+import type { WireMessage } from "../shared/wire.ts";
+import { kenLesson, outsideLessons, type LessonBinding } from "./ken-lesson.ts";
+
+type Task = { threadId: string; projectId?: string; kenLesson?: LessonBinding; history: WireMessage[] };
+
+function notebook() {
+  const tasks: Task[] = [];
+  const settings = { enabled: true, botId: "ken", user: "alice", hidden: "" };
+  const create = (projectId = "one") => {
+    const task: Task = { threadId: String(tasks.length), projectId, history: [] };
+    tasks.push(task);
+    const send = (text: string, change: Partial<WireMessage> = {}, reply = true) => {
+      const history = task.history;
+      const current: WireMessage = { role: "user", kind: "text", id: String(history.length), at: 0,
+        sender: { id: settings.user, name: "Owner" }, text, ...change };
+      history.push(current);
+      const result = kenLesson({ ...settings, task, tasks, current, history, allowed: id => settings.hidden !== id,
+        path: id => tasks[Number(id)]!.history, save: binding => { task.kenLesson = structuredClone(binding); } }, text);
+      if (reply) history.push({ role: "bot", kind: "text", id: String(history.length), at: 0, text: "OK" });
+      expect(result?.publish).not.toBe(true);
+      return result?.text ?? "";
+    };
+    const teach = (name: string, step: string) => {
+      send("/learn --teach " + name);
+      send("/learn --step " + step);
+      expect(send("/learn --review")).toContain(step);
+      expect(send("/learn --save")).toContain("app saved");
+    };
+    return { task, send, teach };
+  };
+  return { create, settings, tasks };
+}
+
+describe("private CEO procedures", () => {
+  const name = "Xưởng Bắc | Giao hàng";
+  const use = "/learn --use " + name;
+  const check = "Cấm giao trước 09:41.";
+  it("separates tasks, companies, users, bots and projects even with identical chat titles", () => {
+    const { create, settings, tasks } = notebook();
+    const a = create(), b = create(), c = create(), blank = create();
+    a.teach(name, check);
+    b.teach("Xưởng Nam | Giao hàng", "Giao trước 07:30.");
+    c.teach("Xưởng Bắc | Nhập hàng", "Nhập trước 08:05.");
+    expect(a.send("Kiểm tra")).toContain(check);
+    expect(b.send("Kiểm tra")).not.toContain(check);
+    expect(c.send("Kiểm tra")).not.toContain(check);
+    expect(blank.send("Kiểm tra")).toBe("");
+    expect(tasks.filter(t => outsideLessons(tasks, blank.task.threadId)(t.threadId))).toEqual([blank.task]);
+    expect(tasks.filter(t => outsideLessons(tasks, b.task.threadId)(t.threadId))).toEqual([b.task]);
+    expect(create("two").send(use)).not.toContain(check);
+    settings.user = "another";
+    expect(create().send(use)).not.toContain(check);
+    expect(a.send("/learn --show")).not.toContain(check);
+    settings.user = "alice";
+    settings.botId = "elsewhere";
+    expect(create().send(use)).not.toContain(check);
+    settings.botId = "ken";
+    expect(blank.send(use.normalize("NFD"))).toContain(check);
+    expect(blank.send("Kiểm tra")).not.toMatch(/08:05|07:30/);
+    expect(JSON.stringify(a.task.kenLesson)).not.toMatch(/09:41|Xưởng Bắc/);
+    a.task.projectId = "two";
+    expect(blank.send("Kiểm tra")).not.toContain(check);
+  });
+
+  it("requires review of the exact steps, follows corrections and stops on an edited branch or missing source", () => {
+    const { create, settings, tasks } = notebook();
+    const a = create(), b = create();
+    a.teach(name, check);
+    expect(b.send(use)).toContain(check);
+    const replacement = "Giao sau 10:45.";
+    a.send("/learn --fix 1 " + replacement);
+    expect(a.send("/learn --save")).not.toContain("app saved");
+    expect(b.send("check")).toContain(check);
+    a.send("/learn --review");
+    expect(a.send("/learn --save")).toContain("app saved");
+    expect(b.send("/learn --show")).toContain(replacement);
+    expect(b.send("check")).not.toContain(check);
+    settings.hidden = a.task.threadId;
+    expect(b.send("check")).not.toContain(replacement);
+    settings.hidden = "";
+    const fix = a.task.history.find(m => m.text?.includes(replacement))!;
+    fix.text = "/learn --fix 1 edited";
+    expect(b.send("check")).not.toMatch(/edited|10:45/);
+    tasks.shift();
+    expect(b.send("check")).toContain("No verified procedure");
+  });
+
+  it("rejects a stale review, a missing answer, parallel duplicate saves and an unconfirmed deletion", () => {
+    const { create } = notebook();
+    const a = create(), b = create();
+    for (const chat of [a, b]) {
+      chat.send("/learn --teach " + name);
+      chat.send("/learn --step " + check);
+      chat.send("/learn --review", {}, false);
+      expect(chat.send("/learn --save")).not.toContain("app saved");
+      chat.send("/learn --review");
+    }
+    const first = a.task.history.find(m => m.text?.includes(check))!;
+    first.text = "/learn --step changed";
+    expect(a.send("/learn --save")).not.toContain("app saved");
+    expect(b.send("/learn --save")).toContain("app saved");
+    a.send("/learn --review");
+    expect(a.send("/learn --save")).not.toContain("app saved");
+    b.send("/learn --forget Xưởng Mới | Giao hàng");
+    expect(b.send("check")).toContain(check);
+    b.send("/learn --forget " + name);
+    expect(b.send("check")).not.toContain(check);
+  });
+
+  it("does not promote ordinary text, disabled training, calls, relays, guest prompts or automated lines", () => {
+    const { create, settings } = notebook();
+    const a = create();
+    expect(a.send("/learn --teach Pick orders")).toContain("company | task");
+    expect(a.send("/learn --teach [Tên công ty] | Đóng gói")).toContain("company | task");
+    expect(a.task.kenLesson).toBeUndefined();
+    a.teach(name, check);
+    const before = structuredClone(a.task.kenLesson);
+    for (const extra of [{ via: "api" as const }, { relayed: true }, { automated: true }, { webhookPost: true }, { role: "bot" as const }]) {
+      expect(a.send("check", extra)).not.toContain(check);
+      a.send("/learn --forget " + name, extra);
+    }
+    expect(a.task.kenLesson).toEqual(before);
+    settings.enabled = false;
+    expect(a.send("check")).toBe("");
+    expect(create().send(use)).not.toContain(check);
+    settings.enabled = true;
+    expect(a.send("check")).toContain(check);
+    a.send("/learn --teach Different | Task");
+    expect(a.send("check")).not.toContain(check);
+    expect(a.send(use)).toContain(check);
+  });
+});

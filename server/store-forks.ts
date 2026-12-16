@@ -66,6 +66,7 @@ export function createBotFork(bot: BotRecord, source: TaskRecord, path: Message[
   task.approvalMode = approval.mode;
   task.autoApprove = approval.mode === "auto";
   task.alwaysAllow = structuredClone(approval.alwaysAllow);
+  if (source.kenLesson) task.kenLesson = { owner: source.kenLesson.owner, scope: source.kenLesson.scope };
   task.outside = source.outside;
   task.botApi = source.botApi;
   if (source.botApiAsOwner) task.botApiAsOwner = true;

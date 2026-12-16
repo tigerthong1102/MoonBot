@@ -634,7 +634,7 @@
     "Offline Twin looks up your approved answers by exact question. It uses no AI model, provider, network or paired computer.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Offline Twin looks up your approved answers by exact question. It uses no AI model, provider, network or paired computer."}},
         "vi": {"stringUnit": {"state": "translated", "value": "Twin ngoại tuyến tra cứu câu trả lời bạn đã duyệt khi câu hỏi khớp chính xác. Chế độ này không dùng mô hình AI, nhà cung cấp, mạng hay máy tính đã ghép nối."}},
-        "pt-BR": {"stringUnit": {"state": "translated", "value": "O Twin offline busca suas respostas aprovadas pela pergunta exata. Não usa modelo de IA, provedor, rede ou computador emparelhado."}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "O Twin offline busca a resposta aprovada quando a pergunta é idêntica. Não usa modelo de IA, provedor, rede nem computador pareado."}},
         "de": {"stringUnit": {"state": "translated", "value": "Der Offline-Twin findet deine genehmigten Antworten anhand des genauen Wortlauts der Frage. Er nutzt weder ein KI-Modell noch einen Anbieter, ein Netzwerk oder einen gekoppelten Computer."}},
         "es": {"stringUnit": {"state": "translated", "value": "Sin conexión, AI Twin busca tus respuestas aprobadas solo si la pregunta coincide exactamente. No usa modelos de IA, proveedores, la red ni equipos vinculados."}},
         "fr": {"stringUnit": {"state": "translated", "value": "Le Twin hors ligne recherche vos réponses approuvées à partir du texte exact de la question. Il n’utilise ni modèle d’IA, ni fournisseur, ni réseau, ni ordinateur associé."}},
@@ -781,7 +781,7 @@
     "Export saves approved, unambiguous question and answer pairs as readable JSON. Anyone with the file can read them.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Export saves approved, unambiguous question and answer pairs as readable JSON. Anyone with the file can read them."}},
         "vi": {"stringUnit": {"state": "translated", "value": "Tệp JSON xuất ra chứa các cặp hỏi đáp đã duyệt và có đáp án duy nhất. Bất kỳ ai có tệp đều có thể đọc."}},
-        "pt-BR": {"stringUnit": {"state": "translated", "value": "A exportação salva pares aprovados e inequívocos de perguntas e respostas em JSON legível. Qualquer pessoa com o arquivo pode ler o conteúdo."}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "A exportação salva em JSON legível os pares de perguntas e respostas aprovados e sem ambiguidade. Qualquer pessoa com o arquivo pode ler o conteúdo."}},
         "de": {"stringUnit": {"state": "translated", "value": "Der Export speichert genehmigte, eindeutige Frage-Antwort-Paare als lesbares JSON. Wer die Datei hat, kann die Inhalte lesen."}},
         "es": {"stringUnit": {"state": "translated", "value": "Las preguntas y respuestas aprobadas y sin ambigüedades se exportan por pares en un archivo JSON legible. Cualquiera que tenga el archivo podrá leerlas."}},
         "fr": {"stringUnit": {"state": "translated", "value": "L’export enregistre les paires question-réponse approuvées et sans ambiguïté en JSON lisible. Toute personne qui possède le fichier peut les lire."}},
@@ -865,7 +865,7 @@
     "Delete the Twin, all messages, drafts and imported lessons from this phone?": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Delete this Twin and all its messages, drafts, and lessons from this phone? This includes imported lessons and those learned from answers."}},
         "vi": {"stringUnit": {"state": "translated", "value": "Xóa Twin này cùng toàn bộ tin nhắn, bản nháp và bài học của Twin khỏi điện thoại này? Các bài học đã nhập và những gì Twin học được từ câu trả lời cũng sẽ bị xóa."}},
-        "pt-BR": {"stringUnit": {"state": "translated", "value": "Excluir deste celular o Twin e todas as suas mensagens, rascunhos e lições? Isso inclui as lições importadas e as aprendidas com as respostas."}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Excluir este Twin do celular junto com todas as mensagens, todos os rascunhos e todas as lições dele? Isso inclui as lições importadas e as aprendidas com as respostas."}},
         "de": {"stringUnit": {"state": "translated", "value": "Diesen Twin mit allen zugehörigen Nachrichten, Entwürfen und Lektionen von diesem Smartphone löschen? Das gilt für importierte und aus Antworten erstellte Lektionen."}},
         "es": {"stringUnit": {"state": "translated", "value": "¿Eliminar de este teléfono el Twin y todos sus mensajes, borradores y lecciones? Se incluyen las lecciones importadas y las aprendidas a partir de las respuestas."}},
         "fr": {"stringUnit": {"state": "translated", "value": "Supprimer de ce téléphone le Twin et l’ensemble de ses messages, brouillons et leçons ? Les leçons importées et celles tirées des réponses seront aussi supprimées."}},

@@ -3,8 +3,8 @@
     <string name="ken_business_title">Tipo de negócio</string>
     <string name="ken_business_custom">Descreva seu tipo de negócio</string>
     <string-array name="ken_business_choices">
-        <item>Ainda não definido</item>
-        <item>Outro — preencher</item>
+        <item>Ainda não sei</item>
+        <item>Outro — especificar</item>
         <item>Assinatura de software</item>
         <item>Agência ou profissional autônomo</item>
         <item>Loja virtual</item>
@@ -15,7 +15,7 @@
         <item>Atacado e distribuição</item>
         <item>Indústria</item>
         <item>Construção e interiores</item>
-        <item>Alimentação e restaurantes</item>
+        <item>Alimentação e hotelaria</item>
         <item>Viagens e hospedagem</item>
         <item>Educação e treinamento</item>
         <item>Saúde e cuidados</item>
@@ -29,7 +29,7 @@
         <item>Eventos e entretenimento</item>
         <item>Terceiro setor e comunidade</item>
     </string-array>
-    <string name="ken_correction">Correção para os próximos passos (opcional)</string>
+    <string name="ken_correction">Correção para as próximas etapas (opcional)</string>
     <string name="ken_remember">Salvar esta tarefa criptografada na minha conta por até 24 horas</string>
     <string name="ken_saved">Tarefas salvas do Ken</string>
     <string name="ken_empty">Nenhuma tarefa salva</string>

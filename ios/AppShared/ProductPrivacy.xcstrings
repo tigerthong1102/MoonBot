@@ -168,7 +168,7 @@
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Suas mensagens, seus anexos e o contexto relevante podem passar pelo computador pareado ou pelo serviço móvel. Os provedores externos de IA e as ferramentas já configurados podem receber esses dados para processamento. A IA pode cometer erros. Permitir esse compartilhamento nesta conexão até você se desconectar ou desativar a opção nos Ajustes?"
+            "value": "Suas mensagens, seus anexos e o contexto relevante podem passar pelo computador pareado ou pelo serviço móvel. Os provedores externos de IA e as ferramentas de terceiros já configurados podem receber esses dados para processamento. A IA pode cometer erros. Permitir esse compartilhamento nesta conexão até você se desconectar ou desativá-lo nos Ajustes?"
           }
         },
         "uk": {

@@ -8,7 +8,7 @@
     <string name="team_cost">Custo</string>
     <string name="team_pending">Pendente</string>
     <string name="team_uncertain">Envio não confirmado. Confira o uso antes de recomeçar.</string>
-    <string name="team_changed">A conta ou o plano mudou. Atualize o uso.</string>
+    <string name="team_changed">Houve uma alteração na conta ou no plano. Atualize os dados de uso.</string>
     <string name="team_chief">Estratégia</string>
     <string name="team_sales_desk">Vendas</string>
     <string name="team_finance">Finanças</string>
@@ -20,7 +20,7 @@
     <string name="team_completed">Concluído</string>
     <string name="team_wait">Em andamento…</string>
     <string name="team_note">Cinco análises e um resumo. Inicie cada etapa manualmente.</string>
-    <string name="team_auto">Ken escolhe a equipe e os modelos</string>
+    <string name="team_auto">O Ken escolhe a equipe e os modelos</string>
     <string name="team_auto_note">Aprove cada etapa. Até sete etapas.</string>
     <string name="team_audit">Verificação independente</string>
 </resources>

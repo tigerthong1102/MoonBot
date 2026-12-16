@@ -11,8 +11,8 @@
     <string name="ui_voice_replace_key">Substituir chave</string>
     <string name="ui_voice_save_key">Salvar chave</string>
     <string name="ui_choose_custom_repeat_interval">Escolher um intervalo de repetição personalizado</string>
-    <string name="ui_repeat_interval_minutes">Repetir a cada %1$s minutos</string>
-    <string name="ui_alignment_time">Horário de início da repetição</string>
+    <string name="ui_repeat_interval_minutes">Intervalo de repetição de %1$s minutos</string>
+    <string name="ui_alignment_time">Horário de início do intervalo</string>
     <string name="ui_update_thread_failure">Não foi possível atualizar esta conversa. Tente novamente.</string>
     <string name="ui_pin">Fixar</string>
     <string name="ui_unpin">Desafixar</string>

@@ -2,6 +2,7 @@
 import SwiftUI
 
 private struct PhoneStartActions: View {
+    @State private var showingInbox = false
     let computerTitle: LocalizedStringKey
     let onConnect: () -> Void
 
@@ -14,6 +15,26 @@ private struct PhoneStartActions: View {
             connect.buttonStyle(.bordered)
         } else {
             connect.buttonStyle(.borderedProminent)
+        }
+        if let origin = PersonalInboxView.origin {
+            Button { showingInbox = true } label: {
+                Label("Messages", systemImage: "bubble.left.and.bubble.right").frame(maxWidth: .infinity)
+            }
+            .controlSize(.large)
+            .buttonStyle(.bordered)
+            .accessibilityIdentifier("open-personal-inbox")
+            .sheet(isPresented: $showingInbox) {
+                NavigationStack {
+                    PersonalInboxView(origin: origin)
+                        .navigationTitle("Messages")
+                        .navigationBarTitleDisplayMode(.inline)
+                        .toolbar {
+                            ToolbarItem(placement: .confirmationAction) {
+                                Button("Done") { showingInbox = false }
+                            }
+                        }
+                }
+            }
         }
     }
 }

@@ -72,6 +72,7 @@ fun WelcomeScreen(onConnect: () -> Unit, onSkip: () -> Unit) {
     OnboardingLayout(
         actions = {
             MobileChatButton()
+            PersonalInboxButton(Modifier.fillMaxWidth())
             Button(onClick = onConnect, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.ui_onboardingcopy_welcome_connect))
             }
@@ -151,6 +152,7 @@ fun UnpairedHomeScreen(onConnect: () -> Unit, onOpenSettings: () -> Unit) {
         OnboardingLayout(
             actions = {
                 MobileChatButton()
+                PersonalInboxButton(Modifier.fillMaxWidth())
                 Button(onClick = onConnect, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.ui_onboardingcopy_unpaired_home_connect))
                 }

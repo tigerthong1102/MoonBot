@@ -58,7 +58,7 @@ test("shared native controls reuse the renderer's catalog in the current languag
   const controls = ["rail.thisComputer", "rail.remove", "cloudHome.tryAgain", "computer.windows.start", "mcp.turnOn", "cloudSetup.myCloud", "computer.badge.local"];
   assert.deepEqual(controls.map(key => text.t(key)), ["This computer", "Remove from list", "Try again", "Start screen control", "Turn on", "My Cloud", "this computer"]);
   text.set("pt-br");
-  assert.deepEqual(controls.map(key => text.t(key)), ["Este computador", "Remover da lista", "Tentar novamente", "Iniciar o controle de tela", "Ligar", "My Cloud", "este computador"]);
+  assert.deepEqual(controls.map(key => text.t(key)), ["Este computador", "Remover da lista", "Tentar novamente", "Iniciar o controle de tela", "Ativar", "My Cloud", "este computador"]);
 });
 
 test("the saved language wins over the system's, \"\" follows the system again, and set says when the words change", (t) => {

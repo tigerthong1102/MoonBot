@@ -1,3 +1,4 @@
+import { inboxStatus } from "./inbox-status.js";
 import { inboxAuthorLabel } from "./inbox-identities.js";
 import { generatedComposerNotice, invokesGroupTwin, prepareInboxPost } from "./twin-generated-notice.js";
 import { installExactReview } from "./twin-exact.js";
@@ -39,12 +40,8 @@ const node = (tag, text) => {
 };
 const entry = new URLSearchParams(location.hash.slice(1));
 let joinToken = entry.get("join"), invitedRoom = entry.get("room"), moderators = new Set();
-let statusTimer;
-const status = (text, persistent = false) => {
-  clearTimeout(statusTimer);
-  el("status").textContent = text;
-  if (text && !persistent) statusTimer = setTimeout(() => { el("status").textContent = ""; }, 4500);
-};
+const notices = inboxStatus(el("status"));
+const status = notices.show;
 let pickedLanguage = false;
 let me,
   rooms = [],
@@ -105,11 +102,11 @@ function fail(error) {
   };
   status(errors[error.message] || t("personalInbox.retry"), true);
 }
-async function api(path, data) {
+async function api(path, data, signal) {
   const res = await fetch(
     "/api/" + path,
     data === undefined
-      ? {}
+      ? { signal }
       : {
           method: "POST",
           headers: { "Content-Type": "application/json", "x-inbox-language": language, "x-inbox-language-source": pickedLanguage || !el("desktop-back").hidden ? "app" : "default", ...(joinToken && path.startsWith("auth/") ? {"x-inbox-invite":joinToken} : {}) },
@@ -429,8 +426,9 @@ async function refreshRoom(poll) {
     if (poll && !readingOlder && lastDetailAt && performance.now() - lastDetailAt < 5000)
       { params.set("latest", String(posts.at(-1)?.seq ?? 0)); params.set("revision",String(rooms.find(r=>r.id===current)?.revision)); }
   }
-  const result = await api("rooms" + (params.size ? "?" + params : ""));
+  const result = await api("rooms" + (params.size ? "?" + params : ""), undefined, AbortSignal.timeout?.(15000));
   if (version !== revision || !me) return;
+  notices.restored();
   const previousRoom = rooms.find((room) => room.id === current);
   rooms = result.rooms;
   renderRooms();
@@ -1414,13 +1412,22 @@ async function pollRooms(immediate = false) {
   pendingSignal = false;
   lastPollAt = now;
   if (me.usernameRequired) return pollUsernameSetup();
+  const owner = me, expectedRevision = revision + 1;
   try {
     await refresh(true);
   } catch (error) {
-    fail(error);
+    if (error.message === "unauthorized" && !me) fail(error);
+    else if (owner === me && revision === expectedRevision && !document.hidden) notices.interrupted(t("personalInbox.retry"));
   }
 }
 setInterval(pollRooms, 500);
+window.addEventListener("offline", disconnectSignals);
+window.addEventListener("online", () => {
+  if (!me || document.hidden) return;
+  pendingSignal = true;
+  connectSignals();
+  pollRooms(true);
+});
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) disconnectSignals();
   else {

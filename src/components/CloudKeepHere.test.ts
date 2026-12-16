@@ -64,22 +64,22 @@ it("in Advanced mode, before the move: one switch and one plain line; turning it
   toggle()!.props.onClick!();
   await flush();
   expect(bridge.setKeepHere).toHaveBeenCalledExactlyOnceWith(true);
-  expect(render().html).not.toContain("Replace local workspace");
+  expect(render().html).not.toContain("Replace local app data");
 });
 
-it("after the move, turning it on first says what happens; only Replace local workspace brings this computer's bots home, and then it can't be turned back while they come", async () => {
+it("after the move, turning it on first says what happens; only Replace local app data brings this computer's bots home, and then it can't be turned back while they come", async () => {
   await ready(moved);
   toggle()!.props.onClick!();
   let html = render().html;
-  for (const text of ["Bring this computer&#x27;s bots back here?", "make a safety copy, then replace this computer&#x27;s workspace with a backup from My Cloud", "Pending delegations, queued messages and queued runs won&#x27;t resume",
+  for (const text of ["Bring this computer&#x27;s bots back here?", "The app will make a safety copy, then replace its data on this computer with a backup from My Cloud", "Pending delegations, queued messages and queued runs won&#x27;t resume",
     "Your other computers won&#x27;t change", "will stop on My Cloud and resume here after the app restarts"]) expect(html).toContain(text);
   expect(bridge.setKeepHere).not.toHaveBeenCalled();
   press("Cancel");
-  expect(render().html).not.toContain("Replace local workspace");
+  expect(render().html).not.toContain("Replace local app data");
   expect(bridge.setKeepHere).not.toHaveBeenCalled();
 
   toggle()!.props.onClick!();
-  press("Replace local workspace");
+  press("Replace local app data");
   await flush();
   expect(bridge.setKeepHere).toHaveBeenCalledExactlyOnceWith(true);
   html = render().html;

@@ -177,11 +177,11 @@ app
       await d.webContents.executeJavaScript(
         '(()=>{const s=document.querySelector("details select");s.selectedIndex=1;s.dispatchEvent(new Event("change",{bubbles:true}));document.querySelectorAll("details input[type=checkbox]")[1].click()})()',
       );
-      await until(d, '!document.querySelector("details fieldset button").disabled');
-      await d.webContents.executeJavaScript('document.querySelector("details fieldset button").click()');
+      await until(d, '!document.querySelector("details fieldset > button").disabled');
+      await d.webContents.executeJavaScript('document.querySelector("details fieldset > button").click()');
       await until(
         d,
-        'document.querySelector("details details [role=status]").textContent.includes("Awaiting approval")',
+        'document.querySelector("details details [role=status]").textContent.includes("Waiting for approval in the browser session where you compared the key fingerprints.")',
       );
       assert.equal(dialogs, 1);
       await b.webContents.executeJavaScript('document.querySelector("#twin-exact summary").click()');
@@ -232,7 +232,7 @@ app
       await post(cfg.question);
       await delay(2000);
       assert.deepEqual(await b.webContents.executeJavaScript(reads), [cfg.answer]);
-      await d.webContents.executeJavaScript('document.querySelector("details fieldset button").click()');
+      await d.webContents.executeJavaScript('document.querySelector("details fieldset > button").click()');
       await until(b, '(async()=>!!(await(await fetch("/api/twin-exact")).json()).grant)()');
       const account = session.fromPartition("persist:startupbot-personal-inbox");
       account.webRequest.onBeforeRequest({ urls: [cfg.origin + "/*"] }, (_details, reply) =>
@@ -245,7 +245,7 @@ app
       await d.webContents.executeJavaScript('document.querySelector("details details summary").click()');
       await until(
         d,
-        'document.querySelector("details details [role=status]").textContent.includes("Local signing stopped")',
+        'document.querySelector("details details [role=status]").textContent.includes("This desktop has stopped signing replies. Inbox hasn’t confirmed revocation yet.")',
       );
       account.webRequest.onBeforeRequest(null);
       await d.webContents.executeJavaScript(

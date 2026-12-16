@@ -20,7 +20,7 @@ it("permits eight explicit rooms and lets the reviewer change the selection", as
     await act(async () => host.querySelector("button")!.click());
     const scope = host.querySelector<HTMLSelectElement>("select")!;
     const scopeButton = scope.parentElement!.querySelector<HTMLButtonElement>("[data-select-trigger]")!;
-    expect([...scopeButton.labels!].map(label => label.textContent)).toEqual(["Room scope"]);
+    expect([...scopeButton.labels!].map(label => label.textContent)).toEqual(["Conversations covered"]);
     scopeButton.focus();
     expect(document.activeElement).toBe(scopeButton);
     const choices = Array.from(host.querySelectorAll<HTMLInputElement>("input"));
@@ -69,7 +69,7 @@ it("requires a separate while-open choice and a valid rolling daily limit", asyn
     });
     const input = host.querySelector<HTMLInputElement>("input[type=number]")!;
     expect(input.value).toBe("5");
-    expect(host.textContent).toContain("automatically renews permission");
+    expect(host.textContent).toContain("The desktop app renews permission for the same provider and rooms for up to 10 minutes at a time.");
     async function edit(value: string) {
       await act(async () => {
         Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
@@ -82,7 +82,7 @@ it("requires a separate while-open choice and a valid rolling daily limit", asyn
     expect(submit.disabled).toBe(false);
     await act(async () => submit.click());
     expect(offerGenerated).toHaveBeenCalledWith(provider, ["room-ref"], 12);
-    expect(host.textContent).toContain("12 per rolling 24 hours");
+    expect(host.textContent).toContain("The limit for any 24 hours is 12.");
   } finally {
     await act(async () => root.unmount());
     host.remove();
@@ -104,8 +104,8 @@ it("shows Stop and withholds changes while an existing grant is active", async (
     await act(async()=>host.querySelector("button")!.click());
     expect(choices).not.toHaveBeenCalled();
     expect(host.querySelector("select")).toBeNull();
-    expect(host.textContent).toContain("Stop this permission before changing");
-    const button = [...host.querySelectorAll("button")].find(node=>node.textContent?.includes("Stop"))!;
+    expect(host.textContent).toContain("Revoke this permission before changing the provider, rooms, or daily limit.");
+    const button = [...host.querySelectorAll("button")].find(node=>node.textContent === "Stop AI-generated replies")!;
     await act(async()=>button.click());
     expect(stop).toHaveBeenCalledWith({id:"grant",owner:"owner"});
     expect(host.textContent).toContain("no active or pending permission");

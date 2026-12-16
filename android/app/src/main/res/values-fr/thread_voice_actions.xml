@@ -2,7 +2,7 @@
 <resources>
     <string name="ui_voice_header">Appels et réponses vocales</string>
     <string name="ui_voice_header_footer">Les appels utilisent les réglages vocaux de votre ordinateur. Choisissez la voix de chaque bot dans son profil.</string>
-    <string name="ui_voice_system_note">Votre ordinateur utilise les voix intégrées. Passez à ElevenLabs pour saisir une clé ici. Ce changement réinitialise le choix de la voix de tous les bots.</string>
+    <string name="ui_voice_system_note">Votre ordinateur utilise les voix intégrées. Passez à ElevenLabs pour saisir une clé ici. Le changement de service réinitialise la voix choisie pour chaque bot.</string>
     <string name="ui_voice_key_footer">Votre ordinateur vérifie la clé auprès d’ElevenLabs et l’enregistre. StartupBot ne l’enregistre pas sur ce téléphone. Créez une clé dans la rubrique « API Keys » sur elevenlabs.io.</string>
     <string name="ui_voice_saved">Clé enregistrée.</string>
     <string name="ui_voice_removed">Clé retirée de StartupBot.</string>

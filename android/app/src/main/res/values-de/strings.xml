@@ -492,7 +492,7 @@
     <string name="twin_profile_export">Genehmigte Lektionen exportieren</string>
     <string name="twin_profile_write">Genehmigte Lektionen in der ausgewählten Datei speichern</string>
     <string name="twin_profile_delete">Lokalen Twin löschen</string>
-    <string name="twin_profile_delete_question">Diesen Twin mit allen zugehörigen Nachrichten, Entwürfen und Lektionen einschließlich der importierten Lektionen von diesem Smartphone löschen?</string>
+    <string name="twin_profile_delete_question">Diesen Twin mit allen zugehörigen Nachrichten, Entwürfen und Lektionen von diesem Smartphone löschen? Das gilt für importierte und aus Antworten erstellte Lektionen.</string>
     <string name="twin_profile_cancel">Abbrechen</string>
     <string name="twin_profile_edit">Antwort bearbeiten</string>
     <string name="twin_profile_revised">Überarbeitete Antwort</string>

@@ -3,7 +3,7 @@
     <string name="ui_voice_header">تماس‌ها و پاسخ‌های صوتی</string>
     <string name="ui_voice_header_footer">در تماس‌ها از تنظیمات صدای رایانه استفاده می‌شود. صدای هر ربات را در نمایهٔ آن انتخاب کنید.</string>
     <string name="ui_voice_system_note">در حال حاضر از صداهای داخلی رایانه استفاده می‌شود. برای وارد کردن کلید در اینجا، به ⁦ElevenLabs⁩ تغییر دهید. با این کار صدای انتخابی همهٔ ربات‌ها بازنشانی می‌شود.</string>
-    <string name="ui_voice_key_footer">رایانه کلید را از طریق ⁦ElevenLabs⁩ اعتبارسنجی و ذخیره می‌کند. ⁦StartupBot⁩ کلید را در این تلفن ذخیره نمی‌کند. در بخش «⁦API Keys⁩» سایت ⁦elevenlabs.io⁩ کلید بسازید.</string>
+    <string name="ui_voice_key_footer">رایانه اعتبار کلید را از طریق ⁦ElevenLabs⁩ بررسی می‌کند و کلید را روی رایانه ذخیره می‌کند. ⁦StartupBot⁩ کلید را در این تلفن ذخیره نمی‌کند. در بخش «⁦API Keys⁩» سایت ⁦elevenlabs.io⁩ کلید بسازید.</string>
     <string name="ui_voice_saved">کلید ذخیره شد.</string>
     <string name="ui_voice_removed">کلید از ⁦StartupBot⁩ حذف شد.</string>
     <string name="ui_voice_ready">آماده</string>

@@ -492,7 +492,7 @@
     <string name="twin_profile_export">Експортувати схвалені уроки</string>
     <string name="twin_profile_write">Зберегти схвалені уроки у вибраний файл</string>
     <string name="twin_profile_delete">Видалити локальний Twin</string>
-    <string name="twin_profile_delete_question">Видалити з цього телефона цей Twin, усі його повідомлення, чернетки й уроки, зокрема імпортовані?</string>
+    <string name="twin_profile_delete_question">Видалити з цього телефона цей Twin, усі його повідомлення, чернетки й уроки? Буде видалено як імпортовані уроки, так і створені на основі відповідей.</string>
     <string name="twin_profile_cancel">Скасувати</string>
     <string name="twin_profile_edit">Редагувати відповідь</string>
     <string name="twin_profile_revised">Рецензований відповідь</string>

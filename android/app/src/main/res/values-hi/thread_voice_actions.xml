@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="ui_voice_header">कॉल और आवाज़ में जवाब</string>
-    <string name="ui_voice_header_footer">कॉल के लिए कंप्यूटर की आवाज़ की सेटिंग इस्तेमाल होती है। हर बॉट की आवाज़ उसकी प्रोफ़ाइल में चुनें।</string>
-    <string name="ui_voice_system_note">अभी कंप्यूटर में पहले से मौजूद आवाज़ें इस्तेमाल हो रही हैं। यहाँ कुंजी डालने के लिए ElevenLabs पर स्विच करें। इससे सभी बॉट की चुनी हुई आवाज़ें रीसेट हो जाएँगी।</string>
+    <string name="ui_voice_header_footer">कॉल में कंप्यूटर की आवाज़ की सेटिंग लागू होती हैं। हर बॉट की आवाज़ उसकी प्रोफ़ाइल में चुनें।</string>
+    <string name="ui_voice_system_note">अभी कंप्यूटर में पहले से मौजूद आवाज़ें इस्तेमाल हो रही हैं। यहाँ कुंजी डालने के लिए ElevenLabs पर स्विच करें। स्विच करने पर सभी बॉट की चुनी हुई आवाज़ें रीसेट हो जाएँगी।</string>
     <string name="ui_voice_key_footer">कंप्यूटर ElevenLabs से कुंजी की पुष्टि करता है और उसे सेव करता है। StartupBot इस फ़ोन पर कुंजी सेव नहीं करता। elevenlabs.io पर “API Keys” में जाकर कुंजी बनाएँ।</string>
     <string name="ui_voice_saved">कुंजी सेव हो गई।</string>
     <string name="ui_voice_removed">StartupBot से कुंजी हटा दी गई।</string>

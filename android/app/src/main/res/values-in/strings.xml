@@ -492,7 +492,7 @@
     <string name="twin_profile_export">Ekspor pelajaran yang disetujui</string>
     <string name="twin_profile_write">Simpan pelajaran yang disetujui ke file yang dipilih</string>
     <string name="twin_profile_delete">Hapus AI Twin lokal</string>
-    <string name="twin_profile_delete_question">Hapus AI Twin ini beserta semua pesan, draf, dan pelajarannya dari ponsel ini, termasuk pelajaran yang diimpor?</string>
+    <string name="twin_profile_delete_question">Hapus AI Twin ini beserta semua pesan, draf, dan pelajarannya dari ponsel ini? Ini termasuk pelajaran yang diimpor dan yang dipelajari dari jawaban.</string>
     <string name="twin_profile_cancel">Batal</string>
     <string name="twin_profile_edit">Edit jawaban</string>
     <string name="twin_profile_revised">Jawaban yang direvisi</string>

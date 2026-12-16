@@ -492,7 +492,7 @@
     <string name="twin_profile_export">匯出已核准的學習記錄</string>
     <string name="twin_profile_write">將已核准的學習記錄儲存到所選檔案</string>
     <string name="twin_profile_delete">刪除本機 Twin</string>
-    <string name="twin_profile_delete_question">要從此手機刪除這個 Twin 和它的所有訊息、草稿及學習記錄（含匯入的記錄）嗎？</string>
+    <string name="twin_profile_delete_question">要從這支手機刪除這個 Twin 及其所有訊息、草稿和學習記錄嗎？匯入的記錄和從回答中學到的內容都會一併刪除。</string>
     <string name="twin_profile_cancel">取消</string>
     <string name="twin_profile_edit">編輯回答</string>
     <string name="twin_profile_revised">修訂答案</string>

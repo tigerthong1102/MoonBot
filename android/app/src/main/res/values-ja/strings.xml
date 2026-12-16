@@ -492,7 +492,7 @@
     <string name="twin_profile_export">承認済みレッスンを書き出す</string>
     <string name="twin_profile_write">承認済みレッスンを選択したファイルに保存</string>
     <string name="twin_profile_delete">ローカルの Twin を削除</string>
-    <string name="twin_profile_delete_question">このスマートフォンから、この Twin とそのすべてのメッセージ、下書き、レッスンを削除しますか？読み込んだレッスンも削除されます。</string>
+    <string name="twin_profile_delete_question">このスマートフォンから、この Twin とそのすべてのメッセージ、下書き、レッスンを削除しますか？読み込んだレッスンも、回答から学んだ内容も削除されます。</string>
     <string name="twin_profile_cancel">キャンセル</string>
     <string name="twin_profile_edit">回答を編集</string>
     <string name="twin_profile_revised">修正後の回答</string>

@@ -2,8 +2,8 @@
 <resources>
     <string name="ui_voice_header">Panggilan dan balasan suara</string>
     <string name="ui_voice_header_footer">Panggilan menggunakan pengaturan suara di komputer Anda. Pilih suara setiap bot di profilnya.</string>
-    <string name="ui_voice_system_note">Komputer Anda menggunakan suara bawaan. Beralihlah ke ElevenLabs untuk memasukkan kunci di sini. Pilihan suara semua bot akan diatur ulang.</string>
-    <string name="ui_voice_key_footer">Komputer Anda memverifikasi kunci melalui ElevenLabs lalu menyimpannya. StartupBot tidak menyimpan kunci di ponsel ini. Buat kunci di bagian “API Keys” di elevenlabs.io.</string>
+    <string name="ui_voice_system_note">Komputer Anda menggunakan suara bawaan. Beralihlah ke ElevenLabs untuk memasukkan kunci di sini. Saat Anda beralih, pilihan suara semua bot akan diatur ulang.</string>
+    <string name="ui_voice_key_footer">Komputer Anda memverifikasi kunci melalui ElevenLabs lalu menyimpannya. StartupBot tidak menyimpan kunci di ponsel ini. Buka bagian “API Keys” di elevenlabs.io untuk membuat kunci.</string>
     <string name="ui_voice_saved">Kunci disimpan.</string>
     <string name="ui_voice_removed">Kunci dihapus dari StartupBot.</string>
     <string name="ui_voice_ready">Siap</string>

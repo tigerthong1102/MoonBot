@@ -492,7 +492,7 @@
     <string name="twin_profile_export">خروجی گرفتن از درس‌های تأییدشده</string>
     <string name="twin_profile_write">ذخیرهٔ درس‌های تأییدشده در فایل انتخابی</string>
     <string name="twin_profile_delete">حذف AI Twin از این دستگاه</string>
-    <string name="twin_profile_delete_question">آیا این AI Twin همراه با همهٔ پیام‌ها، پیش‌نویس‌ها و درس‌هایش، از جمله درس‌های واردشده، از این تلفن حذف شود؟</string>
+    <string name="twin_profile_delete_question">آیا این ⁦AI Twin⁩ همراه با همهٔ پیام‌ها، پیش‌نویس‌ها و درس‌هایش از این تلفن حذف شود؟ درس‌های واردشده و درس‌های برگرفته از پاسخ‌ها نیز حذف می‌شوند.</string>
     <string name="twin_profile_cancel">لغو</string>
     <string name="twin_profile_edit">ویرایش پاسخ</string>
     <string name="twin_profile_revised">پاسخ ویرایش‌شده</string>

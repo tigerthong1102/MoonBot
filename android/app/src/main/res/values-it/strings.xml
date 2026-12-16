@@ -492,7 +492,7 @@
     <string name="twin_profile_export">Esporta lezioni approvate</string>
     <string name="twin_profile_write">Salva le lezioni approvate nel file selezionato</string>
     <string name="twin_profile_delete">Elimina AI Twin locale</string>
-    <string name="twin_profile_delete_question">Vuoi eliminare da questo telefono questo AI Twin e tutti i suoi messaggi, le bozze e le lezioni, incluse quelle importate?</string>
+    <string name="twin_profile_delete_question">Vuoi eliminare da questo telefono l’AI Twin con tutti i suoi messaggi, le bozze e le lezioni? Sono incluse sia le lezioni importate sia quelle ricavate dalle risposte.</string>
     <string name="twin_profile_cancel">Annulla</string>
     <string name="twin_profile_edit">Modifica risposta</string>
     <string name="twin_profile_revised">Risposta modificata</string>

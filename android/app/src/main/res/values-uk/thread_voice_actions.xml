@@ -2,7 +2,7 @@
 <resources>
     <string name="ui_voice_header">Дзвінки й голосові відповіді</string>
     <string name="ui_voice_header_footer">Для дзвінків використовуються налаштування голосу на комп’ютері. Голос кожного бота можна вибрати в його профілі.</string>
-    <string name="ui_voice_system_note">Зараз використовуються вбудовані голоси комп’ютера. Щоб ввести ключ тут, перейдіть на ElevenLabs. Вибір голосу для всіх ботів буде скинуто.</string>
+    <string name="ui_voice_system_note">Зараз використовуються вбудовані голоси комп’ютера. Щоб ввести ключ тут, перейдіть на ElevenLabs. Під час переходу вибір голосу для всіх ботів буде скинуто.</string>
     <string name="ui_voice_key_footer">Комп’ютер перевіряє ключ через ElevenLabs і зберігає його. StartupBot не зберігає ключ на цьому телефоні. Створіть ключ у розділі «API Keys» на сайті elevenlabs.io.</string>
     <string name="ui_voice_saved">Ключ збережено.</string>
     <string name="ui_voice_removed">Ключ видалено із застосунку StartupBot.</string>

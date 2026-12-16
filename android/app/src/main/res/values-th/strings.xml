@@ -492,7 +492,7 @@
     <string name="twin_profile_export">ส่งออกบทเรียนที่อนุมัติแล้ว</string>
     <string name="twin_profile_write">บันทึกบทเรียนที่อนุมัติแล้วลงในไฟล์ที่เลือก</string>
     <string name="twin_profile_delete">ลบ AI Twin ในเครื่อง</string>
-    <string name="twin_profile_delete_question">ลบ AI Twin นี้พร้อมข้อความ ฉบับร่าง และบทเรียนทั้งหมด รวมถึงบทเรียนที่นำเข้า ออกจากโทรศัพท์เครื่องนี้ไหม</string>
+    <string name="twin_profile_delete_question">ลบ AI Twin นี้พร้อมข้อความ ฉบับร่าง และบทเรียนทั้งหมดออกจากโทรศัพท์เครื่องนี้ไหม บทเรียนที่นำเข้าและบทเรียนที่ได้จากคำตอบจะถูกลบด้วย</string>
     <string name="twin_profile_cancel">ยกเลิก</string>
     <string name="twin_profile_edit">แก้ไขคำตอบ</string>
     <string name="twin_profile_revised">คำตอบที่แก้ไขแล้ว</string>

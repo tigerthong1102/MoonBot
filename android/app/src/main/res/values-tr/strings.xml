@@ -492,7 +492,7 @@
     <string name="twin_profile_export">Onaylanmış dersleri dışa aktar</string>
     <string name="twin_profile_write">Onaylanmış dersleri seçilen dosyaya kaydet</string>
     <string name="twin_profile_delete">Yerel Twin’i sil</string>
-    <string name="twin_profile_delete_question">Bu Twin ve ona ait tüm mesajlar, taslaklar ve dersler, içe aktarılan dersler de dahil olmak üzere bu telefondan silinsin mi?</string>
+    <string name="twin_profile_delete_question">Bu Twin ve ona ait tüm mesajlar, taslaklar ve dersler bu telefondan silinsin mi? İçe aktarılan ve yanıtlardan öğrenilen dersler de silinir.</string>
     <string name="twin_profile_cancel">İptal</string>
     <string name="twin_profile_edit">Yanıtı düzenle</string>
     <string name="twin_profile_revised">Değiştirilmiş Cevap</string>

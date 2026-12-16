@@ -469,7 +469,7 @@
     <string name="twin_profile_export">Exportar lições aprovadas</string>
     <string name="twin_profile_write">Salvar lições aprovadas no arquivo selecionado</string>
     <string name="twin_profile_delete">Excluir o Twin local</string>
-    <string name="twin_profile_delete_question">Excluir deste celular este Twin e todas as suas mensagens, rascunhos e lições, inclusive as importadas?</string>
+    <string name="twin_profile_delete_question">Excluir deste celular o Twin e todas as suas mensagens, rascunhos e lições? Isso inclui as lições importadas e as aprendidas com as respostas.</string>
     <string name="twin_profile_cancel">Cancelar</string>
     <string name="twin_profile_edit">Editar resposta</string>
     <string name="twin_profile_revised">Resposta Revisada</string>

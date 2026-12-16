@@ -2,8 +2,8 @@
 <resources>
     <string name="ui_voice_header">Chamadas e respostas por voz</string>
     <string name="ui_voice_header_footer">As chamadas usam as configurações de voz do seu computador. Escolha a voz de cada bot no perfil dele.</string>
-    <string name="ui_voice_system_note">O computador usa as vozes integradas. Mude para o ElevenLabs para inserir uma chave aqui. Isso vai redefinir a escolha de voz de todos os bots.</string>
-    <string name="ui_voice_key_footer">O computador verifica a chave com o ElevenLabs e a salva. O StartupBot não salva a chave neste celular. Crie uma chave na seção “API Keys” em elevenlabs.io.</string>
+    <string name="ui_voice_system_note">O computador usa as vozes integradas. Mude para a ElevenLabs para inserir uma chave aqui. A troca redefine a voz escolhida para cada bot.</string>
+    <string name="ui_voice_key_footer">O computador verifica a chave com a ElevenLabs e a salva. O StartupBot não salva a chave neste celular. Crie uma chave na seção “API Keys” de elevenlabs.io.</string>
     <string name="ui_voice_saved">Chave salva.</string>
     <string name="ui_voice_removed">Chave removida do StartupBot.</string>
     <string name="ui_voice_ready">Pronto</string>

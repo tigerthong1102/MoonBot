@@ -15,11 +15,11 @@
     <string name="ui_alignment_time">Beginn der Wiederholung</string>
     <string name="ui_update_thread_failure">Dieser Thread konnte nicht aktualisiert werden. Versuche es erneut.</string>
     <string name="ui_pin">Anheften</string>
-    <string name="ui_unpin">Lösen</string>
+    <string name="ui_unpin">Anheftung lösen</string>
     <string name="ui_archive">Archivieren</string>
-    <string name="ui_unarchive">Aus Archiv holen</string>
+    <string name="ui_unarchive">Aus dem Archiv holen</string>
     <string name="ui_pin_thread">„%1$s“ anheften</string>
-    <string name="ui_unpin_thread">„%1$s“ lösen</string>
+    <string name="ui_unpin_thread">Anheftung von „%1$s“ lösen</string>
     <string name="ui_archive_thread">„%1$s“ archivieren</string>
     <string name="ui_unarchive_thread">„%1$s“ aus dem Archiv holen</string>
     <string name="ui_agent_job_title">Berufsbezeichnung</string>

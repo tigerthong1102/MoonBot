@@ -2,7 +2,7 @@
 <resources>
     <string name="ui_voice_header">Calls and spoken replies</string>
     <string name="ui_voice_header_footer">Calls use the voice settings on your computer. Choose each bot’s voice in its profile.</string>
-    <string name="ui_voice_system_note">Your computer uses built-in voices. Switch to ElevenLabs to enter a key here. This resets the voice choices for all bots.</string>
+    <string name="ui_voice_system_note">Your computer uses built-in voices. Switch to ElevenLabs to enter a key here. Switching resets the voice choices for all bots.</string>
     <string name="ui_voice_key_footer">Your computer checks the key with ElevenLabs and saves it. StartupBot doesn’t save it on this phone. Create a key under API Keys at elevenlabs.io.</string>
     <string name="ui_voice_saved">Key saved.</string>
     <string name="ui_voice_removed">Key removed from StartupBot.</string>

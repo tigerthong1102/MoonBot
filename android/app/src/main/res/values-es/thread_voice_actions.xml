@@ -2,7 +2,7 @@
 <resources>
     <string name="ui_voice_header">Llamadas y respuestas de voz</string>
     <string name="ui_voice_header_footer">Las llamadas usan los ajustes de voz de tu equipo. Elige la voz de cada bot en su perfil.</string>
-    <string name="ui_voice_system_note">Tu equipo usa las voces integradas. Cambia a ElevenLabs para introducir una clave aquí. Esto restablecerá la selección de voz de todos los bots.</string>
+    <string name="ui_voice_system_note">Tu equipo usa las voces integradas. Cambia a ElevenLabs para introducir una clave aquí. Al cambiar de servicio, se restablecerá la voz elegida para cada bot.</string>
     <string name="ui_voice_key_footer">Tu equipo verifica la clave con ElevenLabs y la guarda. StartupBot no la guarda en este teléfono. Puedes crear una clave en la sección «API Keys» de elevenlabs.io.</string>
     <string name="ui_voice_saved">Clave guardada.</string>
     <string name="ui_voice_removed">Se quitó la clave de StartupBot.</string>
@@ -24,5 +24,5 @@
     <string name="ui_unarchive_thread">Desarchivar «%1$s»</string>
     <string name="ui_agent_job_title">Puesto</string>
     <string name="ui_thread_title">Título del hilo</string>
-    <string name="ui_rename_thread">Cambiar nombre del hilo</string>
+    <string name="ui_rename_thread">Cambiar el nombre del hilo</string>
 </resources>

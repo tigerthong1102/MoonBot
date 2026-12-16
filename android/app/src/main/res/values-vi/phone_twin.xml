@@ -39,7 +39,7 @@
     <string name="twin_profile_export">Xuất bài học đã duyệt</string>
     <string name="twin_profile_write">Lưu bài học đã duyệt vào tệp đã chọn</string>
     <string name="twin_profile_delete">Xóa Twin trên điện thoại này</string>
-    <string name="twin_profile_delete_question">Xóa Twin này cùng toàn bộ tin nhắn, bản nháp và bài học của Twin, kể cả bài học đã nhập, khỏi điện thoại này?</string>
+    <string name="twin_profile_delete_question">Xóa Twin này cùng toàn bộ tin nhắn, bản nháp và bài học của Twin khỏi điện thoại này? Các bài học đã nhập và những gì Twin học được từ câu trả lời cũng sẽ bị xóa.</string>
     <string name="twin_profile_cancel">Hủy</string>
     <string name="twin_profile_edit">Sửa câu trả lời</string>
     <string name="twin_profile_revised">Câu trả lời đã sửa</string>

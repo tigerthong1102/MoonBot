@@ -492,7 +492,7 @@
     <string name="twin_profile_export">Eksportuj zatwierdzone lekcje</string>
     <string name="twin_profile_write">Zapisz zatwierdzone lekcje w wybranym pliku</string>
     <string name="twin_profile_delete">Usuń lokalnego asystenta Twin</string>
-    <string name="twin_profile_delete_question">Usunąć z tego telefonu asystenta Twin oraz wszystkie jego wiadomości, szkice i lekcje, w tym zaimportowane?</string>
+    <string name="twin_profile_delete_question">Usunąć z tego telefonu asystenta Twin oraz wszystkie jego wiadomości, szkice i lekcje? Dotyczy to zarówno lekcji zaimportowanych, jak i utworzonych na podstawie odpowiedzi.</string>
     <string name="twin_profile_cancel">Anuluj</string>
     <string name="twin_profile_edit">Edytuj odpowiedź</string>
     <string name="twin_profile_revised">Przegląd odpowiedzi</string>

@@ -2,13 +2,13 @@
 <resources>
     <string name="ui_voice_header">通話と音声での返信</string>
     <string name="ui_voice_header_footer">通話にはパソコンの音声設定が使われます。ボットごとにプロフィールで声を選べます。</string>
-    <string name="ui_voice_system_note">現在はパソコンの内蔵音声を使用しています。ここでキーを入力するには ElevenLabs に切り替えてください。すべてのボットの音声選択がリセットされます。</string>
-    <string name="ui_voice_key_footer">パソコンが ElevenLabs にキーの有効性を確認し、パソコンに保存します。StartupBot はこのスマートフォンにはキーを保存しません。キーは elevenlabs.io の「API Keys」で作成できます。</string>
+    <string name="ui_voice_system_note">現在はパソコンの内蔵音声を使用しています。ここでキーを入力するには ElevenLabs に切り替えてください。切り替えると、すべてのボットで選択した音声がリセットされます。</string>
+    <string name="ui_voice_key_footer">パソコンは ElevenLabs にキーが有効かどうかを確認してから、キーをパソコンに保存します。StartupBot はこのスマートフォンにキーを保存しません。キーは elevenlabs.io の「API Keys」で作成できます。</string>
     <string name="ui_voice_saved">キーを保存しました。</string>
     <string name="ui_voice_removed">StartupBot からキーを削除しました。</string>
     <string name="ui_voice_ready">準備完了</string>
     <string name="ui_voice_not_set_up">未設定</string>
-    <string name="ui_voice_replace_key">キーを変更</string>
+    <string name="ui_voice_replace_key">キーを置き換える</string>
     <string name="ui_voice_save_key">キーを保存</string>
     <string name="ui_choose_custom_repeat_interval">繰り返し間隔を指定</string>
     <string name="ui_repeat_interval_minutes">%1$s分ごとに繰り返す</string>

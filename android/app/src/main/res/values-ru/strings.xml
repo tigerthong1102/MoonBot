@@ -492,7 +492,7 @@
     <string name="twin_profile_export">Экспортировать одобренные уроки</string>
     <string name="twin_profile_write">Сохранить одобренные уроки в выбранный файл</string>
     <string name="twin_profile_delete">Удалить локальный AI Twin</string>
-    <string name="twin_profile_delete_question">Удалить с этого телефона AI Twin и все его сообщения, черновики и уроки, включая импортированные?</string>
+    <string name="twin_profile_delete_question">Удалить с этого телефона AI Twin и все его сообщения, черновики и уроки? Будут удалены и импортированные уроки, и уроки, созданные на основе ответов.</string>
     <string name="twin_profile_cancel">Отмена</string>
     <string name="twin_profile_edit">Изменить ответ</string>
     <string name="twin_profile_revised">Изменённый ответ</string>

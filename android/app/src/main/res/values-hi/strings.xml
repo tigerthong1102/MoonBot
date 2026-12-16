@@ -492,7 +492,7 @@
     <string name="twin_profile_export">मंज़ूर किए गए पाठ एक्सपोर्ट करें</string>
     <string name="twin_profile_write">मंज़ूर किए गए पाठ चुनी गई फ़ाइल में सेव करें</string>
     <string name="twin_profile_delete">स्थानीय Twin मिटाएँ</string>
-    <string name="twin_profile_delete_question">क्या इस फ़ोन से इस Twin और इसके सभी संदेश, ड्राफ़्ट और पाठ मिटाएँ? इसमें इंपोर्ट किए गए पाठ भी शामिल हैं।</string>
+    <string name="twin_profile_delete_question">क्या इस फ़ोन से इस Twin और इसके सभी संदेश, ड्राफ़्ट और पाठ मिटाएँ? इंपोर्ट किए गए पाठ और जवाबों से सीखे गए पाठ भी मिट जाएँगे।</string>
     <string name="twin_profile_cancel">रद्द करें</string>
     <string name="twin_profile_edit">जवाब संपादित करें</string>
     <string name="twin_profile_revised">समीक्षा जवाब</string>

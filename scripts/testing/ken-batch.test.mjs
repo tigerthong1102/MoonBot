@@ -54,6 +54,21 @@ describe("Ken's deferred work", () => {
     expect(provider.submit).toHaveBeenCalledTimes(1);
     expect(JSON.stringify(db.prepare("SELECT * FROM ken_batches").all())).not.toMatch(/"one"|"two"|fixture/);
   });
+  it("never reports unpaid work for an uncertain or accepted job when access is withdrawn",async t=>{
+    const {client,provider}=setup(t);
+    provider.submit.mockRejectedValueOnce(Error("no confirmation"));
+    for(const bot of ["uncertain","accepted"]){
+      const outcome=await client({bot})("submit_batch",request);
+      expect(outcome.state).toBe(bot==="uncertain"?"unknown":"pending");
+      for(const revoked of [{key:""},{expires:now}]){
+        for(const name of ["assess_batch","submit_batch"]) {
+          expect(await client({bot,...revoked})(name,name==="assess_batch"?task:request)).toEqual({state:"renew_access"});
+        }
+      }
+      expect(await client({bot})("submit_batch",request)).toEqual(outcome);
+    }
+    expect(provider.submit).toHaveBeenCalledTimes(2);
+  });
   it("checks again after provider delay and never uses stale content",async t=>{
     const provider={submit:vi.fn(async()=>"job"),read:vi.fn(async()=>({state:"completed",text:"old"}))};
     const {client,change}=setup(t,provider);

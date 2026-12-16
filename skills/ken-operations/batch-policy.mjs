@@ -109,11 +109,13 @@ export function batchService(db, config, provider, clock = Date.now) {
       storedBackground: backgroundApproved(config),
       dailyLimit: config.dailyLimit, maxOutput: config.maxOutput, active: config.expires > now && !!(config.key || config.provider === "deepseek"),
     };
-    if (name === "assess_batch") return assess(config, args, now);
-    if (now >= config.expires || (!config.key && config.provider !== "deepseek"))
-      return name === "submit_batch" ? assess(config, args, now) : { state: "renew_access" };
+    const row = name === "pending_batches" ? undefined : lookup.get(scope, args.job);
+    if (now >= config.expires || (!config.key && config.provider !== "deepseek")) {
+      if (row || name === "check_batch" || name === "pending_batches") return { state: "renew_access" };
+      return assess(config, args, now);
+    }
     if (name === "pending_batches") return outstanding(args.after, now);
-    const row = lookup.get(scope, args.job);
+    if (name === "assess_batch") return row ? receipt(row) : assess(config, args, now);
     if (name === "check_batch") {
       if (!row) return { state: "missing" };
       if (now >= row.cutoff || row.state === "stale") {

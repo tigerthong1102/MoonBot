@@ -12,7 +12,7 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mỗi lần gửi sẽ lưu một cuộc trò chuyện mới và dùng số dư OpenRouter của bạn."
+            "value": "Mỗi tin nhắn bạn gửi sẽ được chuyển qua OpenRouter đến mô hình đã chọn và lưu thành một cuộc trò chuyện mới trong tài khoản của bạn. Phí sẽ được trừ vào số dư của bạn tại dịch vụ này."
           }
         },
         "es": {
@@ -48,13 +48,13 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Każda wysyłka zapisuje nowy czat i korzysta z Twojego salda OpenRouter."
+            "value": "Każda wiadomość trafia przez OpenRouter do wybranego modelu i jest zapisywana w nowym czacie na Twoim koncie. Opłata jest pobierana z Twojego salda w tej usłudze."
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Her gönderim yeni bir sohbet kaydeder ve OpenRouter kredinizi kullanır."
+            "value": "Her mesajınız OpenRouter üzerinden seçtiğiniz modele gönderilir ve hesabınızda yeni bir sohbete kaydedilir. Ücret, bu hizmetteki kredinizden düşülür."
           }
         },
         "ru": {
@@ -66,7 +66,7 @@
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Кожне надсилання зберігає новий чат і використовує ваш баланс OpenRouter."
+            "value": "Кожне повідомлення надсилається вибраній моделі через OpenRouter і зберігається в новому чаті у вашому обліковому записі. Плата списується з вашого балансу в цьому сервісі."
           }
         },
         "ja": {
@@ -90,7 +90,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "每次傳送都會儲存一個新對話，並使用你的 OpenRouter 餘額。"
+            "value": "每則訊息都會透過 OpenRouter 傳給所選模型，並儲存為你帳戶中的新對話。費用會從你在該服務的餘額中扣除。"
           }
         },
         "id": {
@@ -248,7 +248,7 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Kiểm tra lịch sử và chi phí trước khi gửi lại."
+            "value": "Kiểm tra lịch sử trò chuyện và mức sử dụng trước khi gửi lại."
           }
         },
         "es": {
@@ -302,7 +302,7 @@
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Перед повторним надсиланням перевірте історію та витрати."
+            "value": "Перед повторним надсиланням перевірте історію чатів і дані про використання."
           }
         },
         "ja": {

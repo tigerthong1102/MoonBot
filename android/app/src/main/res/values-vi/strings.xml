@@ -19,7 +19,7 @@
     <string name="ai_twin_semantic">Tra cứu theo nghĩa</string>
     <string name="ai_twin_draft">Soạn nháp bằng bộ nhớ</string>
     <string name="ai_twin_disclosure">AI sử dụng %1$s (%2$s). Khi tra cứu, ứng dụng có thể chia sẻ câu hỏi trong các bài học bạn đã bật với nhà cung cấp. Khi soạn bản nháp, ứng dụng cũng có thể chia sẻ câu trả lời phù hợp và thói quen viết của bạn.</string>
-    <string name="ai_twin_unavailable">Kết nối qua HTTPS hoặc Tailscale. Cho phép điện thoại truy cập trên máy đã ghép nối hoặc tạo AI Twin trên Cloud cá nhân.</string>
+    <string name="ai_twin_unavailable">Kết nối qua HTTPS hoặc Tailscale. Trên máy tính đã ghép nối, hãy cho phép điện thoại truy cập. Bạn cũng có thể tạo AI Twin trên đám mây cá nhân.</string>
     <string name="ai_twin_failed">AI Twin chưa trả lời được. Hãy tải lại và thử lại.</string>
     <string name="ai_twin_refresh">Tải lại</string>
     <string name="ai_twin_match">Bài học có thể phù hợp</string>

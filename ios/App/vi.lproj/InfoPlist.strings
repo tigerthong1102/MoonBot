@@ -1,5 +1,5 @@
-"NSLocalNetworkUsageDescription" = "StartupBot tìm máy tính của bạn trong mạng này để kết nối với các bot.";
+"NSLocalNetworkUsageDescription" = "StartupBot tìm máy tính của bạn trên mạng này để các bot có thể liên hệ với bạn qua điện thoại này.";
 "NSCameraUsageDescription" = "StartupBot chỉ dùng camera để quét mã QR ghép nối hiển thị trên máy tính của bạn.";
-"NSMicrophoneUsageDescription" = "StartupBot dùng micrô khi bạn đọc tin nhắn cho bot.";
+"NSMicrophoneUsageDescription" = "StartupBot dùng micrô khi bạn đọc lời nhắn để soạn tin cho bot.";
 "NSSpeechRecognitionUsageDescription" = "StartupBot chuyển lời nói thành văn bản để bạn gửi cho bot. Việc nhận dạng diễn ra trên điện thoại khi thiết bị hỗ trợ.";
 "NSFaceIDUsageDescription" = "Mở khóa cuộc trò chuyện AI Twin riêng trên điện thoại này.";

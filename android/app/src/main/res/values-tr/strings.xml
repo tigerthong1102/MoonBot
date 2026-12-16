@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="ui_1_open_startupbot_settings_phone">1. StartupBot → Ayarlar → Telefon</string>
+    <string name="ui_1_open_startupbot_settings_phone">1. StartupBot’ta hesap menüsünü açın</string>
     <string name="ui_1_row">1 satır</string>
     <string name="ui_1_step">1 adım</string>
-    <string name="ui_2_choose_set_up_a_phone">2. Telefon kur seçeneğini belirleyin</string>
+    <string name="ui_2_choose_set_up_a_phone">2. “Telefonunuzu bağlayın” seçeneğini belirleyin</string>
     <string name="ui_6_digit_or_abcd_efgh_jklm_code">6 haneli kod veya ABCD-EFGH-JKLM</string>
     <string name="ui_account_alias">Hesap takma adı</string>
-    <string name="ui_account_details_are_unavailable_from_this_provider_refresh_after">Hesap bilgisi bu sağlayıcıdan mevcut değildir. izin bittikten sonra temizlenir.</string>
+    <string name="ui_account_details_are_unavailable_from_this_provider_refresh_after">Bu sağlayıcıdan hesap bilgileri alınamıyor. Yetkilendirme tamamlandıktan sonra yenileyin.</string>
     <string name="ui_accounts_could_not_be_re_checked">Hesaplar yeniden kontrol edilemez</string>
     <string name="ui_actions_for">%1$s için eylemler</string>
     <string name="ui_active">Etkin</string>
@@ -20,7 +20,7 @@
     <string name="ui_agent">Aracı</string>
     <string name="ui_agent_composed_question">Ajan tarafından oluşturulan soru</string>
     <string name="ui_agent_notifications">Agent Bilgileri</string>
-    <string name="ui_allow_camera_access_to_scan_the_pairing_qr_code_shown_by_startup">Kamera erişimi StartupBot tarafından gösterilen çift QR kodunu taramak için izin verin.</string>
+    <string name="ui_allow_camera_access_to_scan_the_pairing_qr_code_shown_by_startup">StartupBot’un gösterdiği eşleştirme QR kodunu taramak için kameraya erişime izin verin.</string>
     <string name="ui_an_alias_makes_the_account_explicit_when_an_agent_uses_more_than">Bir alias, bir ajanın birden fazla %1$s hesabı kullandığı takdirde hesabı açıkça ifade eder.</string>
     <string name="ui_answered">Yanıtlandı</string>
     <string name="chat_models_loading">Yükleme Modeller</string>
@@ -54,7 +54,7 @@
     <string name="ui_close">Kapat</string>
     <string name="ui_close_slash_commands">Slayer komutları</string>
     <string name="ui_computer">bilgisayar</string>
-    <string name="ui_configure_composio_on_your_computer_first_provider_credentials_a">Önce bilgisayarınızda Composio’yu yapılandırın. Sağlayıcının oturum açma bilgileri bu telefona asla geri gönderilmez.</string>
+    <string name="ui_configure_composio_on_your_computer_first_provider_credentials_a">Önce bilgisayarınızda Composio’yu yapılandırın. Sağlayıcıya ait kimlik doğrulama bilgileri bu telefona asla geri gönderilmez.</string>
     <string name="ui_confirm_computer">Bilgisayarın doğrulaması</string>
     <string name="ui_connect">%1$s\'u bağla</string>
     <string name="ui_connect_291">Bağlan</string>
@@ -189,7 +189,7 @@
     <string name="ui_provider">Sağlayıcı</string>
     <string name="ui_quick_replies">Hızlı yanıtlar</string>
     <string name="ui_reading_shared_content">Paylaşımlı içerik okuyun</string>
-    <string name="ui_reasoning_effort">Mantıklı çaba</string>
+    <string name="ui_reasoning_effort">Akıl yürütme düzeyi</string>
     <string name="ui_refresh">Yenile</string>
     <string name="ui_refreshing">Temizleme...</string>
     <string name="ui_remove">%1$s ögesini kaldır</string>
@@ -210,7 +210,7 @@
     <string name="ui_routinerules_checking_cloud">Cloud VM’nin kullanılabilirliğini kontrol etmek...</string>
     <string name="ui_routinerules_cloud_status_unavailable">Cloud VM durumu mevcut değil</string>
     <string name="ui_routinerules_delete_message">Önceki çalıştırmaların kayıtları erişilebilir kalır.</string>
-    <string name="ui_routinerules_header_footer">Hiçbir kron sintazi yok. Her koşu, ajanın mevcut modeli, araçları, izinleri, bilgisayar ve bağlantılı uygulamaları kullanır. Zamanlar, ayarlanmış bilgisayarın yerel zaman aralığını takip eder.</string>
+    <string name="ui_routinerules_header_footer">Cron söz dizimi gerekmez. Her çalıştırmada yapay zekâ aracısının mevcut modeli, araçları, izinleri, bilgisayarı ve bağlı uygulamaları kullanılır. Saatler, eşleştirilmiş bilgisayarın yerel saat dilimine göre belirlenir.</string>
     <string name="ui_routinerules_header_routine">Routine = tek bir sonuç çubuğu ile planlanan çalışma</string>
     <string name="ui_routinerules_header_task">Thread = bir konuşma ve sonuç</string>
     <string name="ui_routinerules_interval_schedule_footer">Her olay yeni bir ortamla başlar. Sonuçlar tek bir çubukta toplanır ve tam çalışma logları mevcut kalır. Eğer önceki sürüş hala aktif ise, bir sonraki olay, çarpışma yerine kaybolur.</string>
@@ -244,18 +244,18 @@
     <string name="ui_select_text">Metni seç</string>
     <string name="ui_selected_days">Seçilen günler</string>
     <string name="ui_send">Gönder</string>
-    <string name="ui_send_to">Gönder</string>
-    <string name="ui_send_to_38">Gönder</string>
-    <string name="ui_send_to_startupbot">StartupBot\'a Gönder</string>
+    <string name="ui_send_to">ALICI</string>
+    <string name="ui_send_to_38">Alıcı</string>
+    <string name="ui_send_to_startupbot">StartupBot’a gönder</string>
     <string name="ui_sending">Gönderiliyor…</string>
     <string name="ui_settings">Ayarlar</string>
     <string name="ui_settingspolicy_edit_address_message">Bilgisayardaki telefon ayarlarında görünen adresi kullanın. Eşleme korunur.</string>
-    <string name="ui_settingspolicy_not_here">API anahtarları, çiftleşme ve Yerel VM bilgisayarda yönetilir. Bu telefon bunları değiştirmek için kasıtlı olarak izin verilmez.</string>
+    <string name="ui_settingspolicy_not_here">API anahtarları, eşleştirme ve yerel sanal makine (VM) bilgisayardan yönetilir. Sistem bu ayarları telefondan değiştirmenize izin vermez.</string>
     <string name="ui_settingspolicy_notifications_footer">StartupBot bağlıyken onay istekleri ve tamamlanan işler için bildirim alırsınız. Uygulama kısa süre arka planda kaldıysa geri döndüğünüzde kaçırdığınız bildirimleri alabilirsiniz. Uygulama kapalıyken bildirim gelmez.</string>
     <string name="ui_settingspolicy_unpair_confirm_message">Tekrar bağlantı kurmak için yeni bir çift kod gerekecektir.</string>
     <string name="ui_settingspolicy_unpair_confirm_title">Bu telefonun eşlemesini kaldır?</string>
-    <string name="ui_settingspolicy_unpair_footer">Eşleme yalnızca bu telefondan kaldırılır. Bilgisayara erişimi tamamen engellemek için cihazı StartupBot → Ayarlar → Telefon bölümünden kaldırın.</string>
-    <string name="ui_settingspolicy_workspace_footer">Rutin programlar burada güvenli bir şekilde yönetilebilir. Tedarikçi anahtarları, webhook sırları, çiftleşme, iptal, yerel VM ve ajan uygulama politikası bilgisayarınızda kalır.</string>
+    <string name="ui_settingspolicy_unpair_footer">Eşleştirme yalnızca bu telefondan kaldırılır. Telefonun bilgisayara erişimini iptal etmek için bilgisayarınızda StartupBot’u açın, Ayarlar → Cihazlar bölümüne gidin ve bu telefonu kaldırın.</string>
+    <string name="ui_settingspolicy_workspace_footer">Rutinlerin zamanlamasını buradan yönetebilirsiniz. Sağlayıcı anahtarları, webhook gizli anahtarları, eşleştirme, erişim iznini iptal etme, yerel sanal makine (VM) ve yapay zekâ aracısının çalışma kuralları bilgisayarınızdan yönetilir.</string>
     <string name="ui_share">Paylaş</string>
     <string name="ui_show">Göster</string>
     <string name="ui_show_full_address">Tam adres göster</string>
@@ -335,9 +335,9 @@
     <string name="pairing_invalid_code">Bu bir StartupBot eşleme QR kodu değil.</string>
     <string name="pairing_failure">Eşleme başarısız oldu.</string>
     <string name="pairing_no_address">Bilgisayar bir adresle cevap vermedi. Telefon ayarlarında gösterilen adresi yerine girin.</string>
-    <string name="pairing_discovery_permission">Bu ağın arama yapılması için %1$s\'e ihtiyacımız var. QR kodu ve aşağıdaki adres bunun olmadan çalışır.</string>
+    <string name="pairing_discovery_permission">Bu ağdaki cihazları bulmak için şu izni verin: %1$s. Bu izin şu anda kapalı. Yine de QR kodunu tarayabilir veya aşağıya bir adres girebilirsiniz.</string>
     <string name="pairing_scan_instructions">QR kodu tarayın, bilgisayarın adını kontrol edin ve doğrulayın. Adres ve tek seferlik kimlik sizin için güvenli bir şekilde doldurulur.</string>
-    <string name="pairing_wifi_help">Henüz hiçbir şey bulamadım. Bu telefonun ve bilgisayarınızın aynı Wi-Fi ağındaydından emin olun - bir misafir ağı genellikle birbirlerini görmemekten engeller. Aşağıdaki adresi her zaman girebilirsiniz.</string>
+    <string name="pairing_wifi_help">Henüz bir şey bulunamadı. Bu telefonun ve bilgisayarınızın aynı Wi-Fi ağına bağlı olduğundan emin olun. Misafir ağları genellikle cihazların birbirini görmesini engeller. Dilerseniz adresi aşağıya elle de girebilirsiniz.</string>
     <string name="pairing_tailscale_help">Hiç görünmüyorsa, her ikisinde de Tailscale\'i yükleme ve aynı hesabı giriş yapın - Telefon ayarları aşağıda giriş için .ts.net\'te sona eren bir isim gösterecektir.</string>
     <string name="pairing_invalid_address">Güvenli bir https:// adresi girin, 192.168.1.42:8810, ya da macbook.tail1234.ts.net gibi bir isim.</string>
     <string name="pairing_manual_help">Bilgisayarınızdaki telefon ayarları ne olursa olsun - güvenli bir https:// adresi, bu ağdaki bir adresi veya macbook.tail1234.ts.net:8810 gibi bir Tailscale adı.</string>
@@ -360,12 +360,12 @@
     <string name="settings_not_paired">Eşlenmedi</string>
     <string name="settings_unpaired_on_the_computer">Bilgisayarda Sıkıntılı</string>
     <string name="settings_allowed">İzin verildi</string>
-    <string name="settings_not_allowed">İzin verilmiyor</string>
+    <string name="settings_not_allowed">Henüz izin verilmedi</string>
     <string name="settings_turned_off_in_system_settings">Sistem ayarlarında devre dışı bırakılır</string>
     <string name="settings_notifications_are_on">Bildirimler açık</string>
     <string name="settings_open_notification_settings">Açılış bildirim ayarları</string>
     <string name="pairing_discovery_retrying">Yerel keşifler durduruldu. Emekli...</string>
-    <string name="pairing_discovery_off">Yerel ağ erişimi kapatıldı. Yakın cihazların izinini etkinleştirin veya aşağıdaki Tailscale adresini girin.</string>
+    <string name="pairing_discovery_off">Yerel ağ erişimi kapalı. Yakındaki cihazlar iznini etkinleştirin veya aşağıya bir Tailscale adresi girin.</string>
     <string name="pairing_discovery_unavailable">Yerel keşif şu anda mevcut değil. Aşağıdaki telefon ayarlarında gösterilen adresi girin.</string>
     <string name="pairing_discovery_interrupted">Bu telefonda yerel keşifler durdurulmaya devam ediyor. Aşağıdaki telefon ayarlarında gösterilen adresi girin.</string>
     <string name="ui_command_computer">Open Live Screen &amp; Desktop Kontrolü</string>
@@ -415,7 +415,7 @@
     <string name="ai_schedule_runs">En fazla çalıştırma sayısı (1–30)</string>
     <string name="ai_schedule_recovered">Daha önceki bir talep programı zaten kaydedildi. Listesi inceleyin</string>
     <string name="ai_schedule_review">Zamanlamayı ve maliyeti incele</string>
-    <string name="ai_schedule_consent">Telefon çevrimdışıyken bile StartupBot bu talimatı zamanlamaya göre harici yapay zekâ sağlayıcısına gönderip cüzdanınızdan ücret alabilsin mi? Sonraki çalıştırmaları buradan durdurabilirsiniz. Oturumu kapattıktan sonra da siz durdurana veya onaylanan sınırlara ulaşılana kadar zamanlanmış işlemler ve ücretlendirme devam eder.</string>
+    <string name="ai_schedule_consent">Telefonunuz çevrimdışıyken bile StartupBot’un bu talimatı belirlenen saatlerde harici yapay zekâ sağlayıcısına göndermesine ve ücreti hesap bakiyenizden düşmesine izin veriyor musunuz? Oturumu kapatsanız da siz durdurana veya onaylanan sınırlara ulaşılana kadar çalıştırmalar ve ücretlendirme devam eder. Sonraki çalıştırmaları buradan durdurabilirsiniz.</string>
     <string name="ai_schedule_count">En fazla çalıştırma sayısı: %1$d</string>
     <string name="ai_schedule_per">Çalıştırma başına sınır: %1$s</string>
     <string name="ai_schedule_total">Toplam sınır: %1$s</string>
@@ -444,7 +444,7 @@
     <string name="today_review">Değişimi doğrulayamazdım. Tekrar denemeden önce mevcut listesini inceleyin.</string>
     <string name="today_open_receipts">Bugün açın ve hatırlatmalar hesabınız için kaydedilen hatırlatmalar görmek için.</string>
     <string name="today_next">Sonraki hatırlatma: %1$s</string>
-    <string name="today_remove_scope">Bu günlük hatırlatıcıyı kaldırmak, hesaptaki geçmiş hatırlatma kayıtlarını da siler.</string>
+    <string name="today_remove_scope">Bu günlük hatırlatıcıyı kaldırdığınızda bu hatırlatıcıya ait kayıtlar da hesabınızdan silinir.</string>
     <string name="today_undo">Silme işlemini 10 saniye içinde geri al</string>
     <string name="today_edit">%1$s düzenle</string>
     <string name="today_edit_heading">Günlük hatırlatıcıyı düzenle</string>
@@ -452,7 +452,7 @@
     <string name="today_current">Geçerli hatırlatıcı</string>
     <string name="today_zone">Saat dilimi (ör. Asia/Tokyo)</string>
     <string name="today_draft">Edit\'i açın ve taslakınızı inceleyin.</string>
-    <string name="phone_twin_title">Bu cihazdaki yapay zekâ ikizi</string>
+    <string name="phone_twin_title">Bu cihazdaki AI Twin</string>
     <string name="phone_twin_failed">Bu sohbetleri okuma veya kaydetmeyin.</string>
     <string name="phone_twin_retry">Tekrar dene</string>
     <string name="phone_twin_withdraw">Dersi geri çek</string>
@@ -460,17 +460,17 @@
     <string name="phone_twin_delete">Mesajı sil</string>
     <string name="phone_twin_message">Mesaj</string>
     <string name="phone_twin_send">Gönder</string>
-    <string name="phone_twin_help">Bu sohbet telefonunuzda kalır. Sohbette bir soruyu yanıtlayın, dersi onaylayın ve yanıtı hatırlatmak için aynı soruyu tekrar gönderin.</string>
+    <string name="phone_twin_help">Bu sohbet telefonunuzda kalır. Sohbette bir soruyu yanıtlayın ve ilgili dersi onaylayın. Onayladığınız yanıtı görmek için aynı soruyu tekrar gönderin.</string>
     <string name="phone_twin_answer">Bu soruya cevap verin</string>
     <string name="phone_twin_cancel_reply">Yanıtı iptal et</string>
     <string name="phone_twin_unlock">Sohbetin kilidini aç</string>
     <string name="phone_twin_credentials">Devam etmek için telefonunuzun kilit açma yöntemiyle kimliğinizi doğrulayın.</string>
     <string name="phone_twin_older">Yaşlı Mesajlar</string>
     <string name="phone_twin_newer">Yeni mesajlar</string>
-    <string name="phone_twin_deleted_source">Kaynak sorusu kaldırıldı.</string>
+    <string name="phone_twin_deleted_source">Kaynak soru silindi.</string>
     <string name="twin_import_discard">İçe aktarma taslağını sil</string>
     <string name="twin_import_title">Alıntıları içe aktar</string>
-    <string name="twin_import_help">Metin yapıştırın veya TXT, MD ya da DOCX gövde metni seçin (en fazla 4 MiB). Dış bağlantı içeren DOCX dosyaları desteklenmez. PDF için kopyalama izniniz olan metni yapıştırın. Taramalar ayrıca metne dönüştürülmelidir. Çıkarılan metin en fazla 64 KiB ve 256 satır olabilir. Her biri en fazla 2.000 karakter olan soru ve yanıt satırlarını seçin. Özel taslağınız siz onaylayana veya silene kadar bu cihazda kalır. Yalnızca onaylanmış alıntılar ders olur. Kaynağı güncellemek için geri çekip yeniden içe aktarın.</string>
+    <string name="twin_import_help">Metin yapıştırın veya en fazla 4 MiB boyutunda bir TXT, MD ya da DOCX dosyası seçin. DOCX dosyalarında yalnızca ana metin okunur. Dış bağlantı içeren DOCX dosyaları desteklenmez. PDF’lerden yalnızca kopyalama izniniz olan metni yapıştırın. Taramaları ayrıca metne dönüştürün. Çıkarılan metin 64 KiB ve 256 satırı aşamaz. Her alıntı için bir soru satırı ve bir yanıt satırı seçin. Her satır en fazla 2.000 karakter olabilir. Özel taslağınız siz onaylayana veya silene kadar bu cihazda kalır. Yalnızca onaylanan alıntılar derse dönüşür. Kaynağı güncellemek için geri çekip yeniden içe aktarın.</string>
     <string name="twin_import_choose">Bir belge seçin</string>
     <string name="twin_import_transcript">Transcript</string>
     <string name="twin_import_question">Soru hattı</string>
@@ -480,10 +480,10 @@
     <string name="twin_import_pasted">Geçmiş Transcript</string>
     <string name="twin_import_withdraw">İçe aktarılan kaynağı geri çek</string>
     <string name="twin_import_error">Bu yazıyı içeri giremezsiniz. Formatı ve sınırlarını kontrol edin.</string>
-    <string name="twin_profile_title">İkiz profili ve izinleri</string>
-    <string name="twin_profile_offline">Çevrimdışı Twin, onayladığınız yanıtları sorunun tam metniyle arar. Yapay zekâ modeli, sağlayıcı, ağ veya eşlenmiş bilgisayar kullanmaz.</string>
-    <string name="twin_profile_name">İkiz Adı</string>
-    <string name="twin_profile_create">İsim: Twin</string>
+    <string name="twin_profile_title">Twin profili ve izinleri</string>
+    <string name="twin_profile_offline">Çevrimdışı Twin, yalnızca soru birebir eşleştiğinde onayladığınız yanıtı bulur. Yapay zekâ modeli, sağlayıcı, ağ veya eşleştirilmiş bilgisayar kullanmaz.</string>
+    <string name="twin_profile_name">Twin adı</string>
+    <string name="twin_profile_create">Twin oluştur ve adlandır</string>
     <string name="twin_profile_save">Adı kaydet</string>
     <string name="twin_profile_pause">Öğrenmeyi ve hatırlamayı duraklat</string>
     <string name="twin_profile_resume">Öğrenmeye ve hatırlamaya devam et</string>
@@ -492,7 +492,7 @@
     <string name="twin_profile_export">Onaylanmış dersleri dışa aktar</string>
     <string name="twin_profile_write">Onaylanmış dersleri seçilen dosyaya kaydet</string>
     <string name="twin_profile_delete">Yerel Twin’i sil</string>
-    <string name="twin_profile_delete_question">Twin, tüm mesajlar, taslaklar ve içe aktarılan dersler bu telefondan silinsin mi?</string>
+    <string name="twin_profile_delete_question">Bu Twin ve ona ait tüm mesajlar, taslaklar ve dersler, içe aktarılan dersler de dahil olmak üzere bu telefondan silinsin mi?</string>
     <string name="twin_profile_cancel">İptal</string>
     <string name="twin_profile_edit">Yanıtı düzenle</string>
     <string name="twin_profile_revised">Değiştirilmiş Cevap</string>
@@ -500,7 +500,7 @@
     <string name="phone_twin_sensitive">Kaydetmeden önce oturum açma veya ödeme bilgilerini kaldırın. Engellenen içerik kaydedilmedi.</string>
     <string name="usage_title">Bakiye ve kullanım</string>
     <string name="usage_available">Yapay zekâ için kullanılabilir</string>
-    <string name="usage_expiry">Sonraki kredi sona erme tarihi</string>
+    <string name="usage_expiry">En yakın kredi bitiş tarihi</string>
     <string name="usage_byok">Bugün kendi API anahtarınız (UTC)</string>
     <string name="usage_settled">Ödenen kullanım</string>
     <string name="usage_pending">Bekleyen rezervasyon</string>
@@ -608,5 +608,5 @@
     <string name="settings_removed">Bu telefon bilgisayardan kaldırıldı. Yeniden bağlanmak için tekrar eşleyin.</string>
     <string name="settings_unpaired">Bu telefon herhangi bir bilgisayarla eşlenmemiş.</string>
     <string name="settings_always_on">Her zaman açık</string>
-    <string name="usage_plan_draft">Plan kotasını kullanarak yanıt taslağı oluştur</string>
+    <string name="usage_plan_draft">Paket kotasını kullanarak yanıt taslağı oluştur</string>
 </resources>

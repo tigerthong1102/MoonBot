@@ -13,7 +13,7 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cho phép chia sẻ với AI"
+            "value": "Cho phép chia sẻ dữ liệu với nhà cung cấp AI và công cụ"
           }
         },
         "de": {
@@ -43,7 +43,7 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Udostępniaj AI"
+            "value": "Zezwól na udostępnianie danych dostawcom AI i narzędziom"
           }
         },
         "pt-BR": {
@@ -55,7 +55,7 @@
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ділитися з ШІ"
+            "value": "Дозволити передавання даних постачальникам ШІ та інструментам"
           }
         },
         "ru": {
@@ -67,7 +67,7 @@
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Yapay zekâyla paylaş"
+            "value": "Yapay zekâ sağlayıcıları ve araçlarıyla veri paylaşımına izin ver"
           }
         },
         "ja": {
@@ -91,7 +91,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "與 AI 分享"
+            "value": "允許與 AI 服務供應商和工具分享資料"
           }
         },
         "id": {
@@ -132,7 +132,7 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tin nhắn, tệp đính kèm và ngữ cảnh liên quan có thể qua máy tính ghép nối hoặc dịch vụ di động đến nhà cung cấp AI và công cụ bên thứ ba đã cấu hình để xử lý. AI có thể sai. Cho phép đến khi ngắt kết nối hoặc tắt trong Cài đặt?"
+            "value": "Tin nhắn, tệp đính kèm và ngữ cảnh liên quan của bạn có thể được chuyển qua máy tính đã ghép nối hoặc dịch vụ di động đến các nhà cung cấp AI và công cụ của bên thứ ba đã thiết lập để xử lý. AI có thể mắc lỗi. Bạn có cho phép chia sẻ dữ liệu trong kết nối này đến khi bạn ngắt kết nối hoặc tắt tính năng chia sẻ trong Cài đặt không?"
           }
         },
         "de": {
@@ -162,7 +162,7 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wiadomości, załączniki i kontekst mogą trafić przez sparowany komputer lub usługę mobilną do skonfigurowanych zewnętrznych dostawców AI i narzędzi w celu przetwarzania. AI może się mylić. Zezwolić do rozłączenia lub wyłączenia w ustawieniach?"
+            "value": "Twoje wiadomości, załączniki i istotne informacje kontekstowe mogą być przesyłane przez sparowany komputer lub usługę mobilną do skonfigurowanych zewnętrznych dostawców AI i narzędzi w celu przetworzenia. AI może się mylić. Zezwolić na udostępnianie tych danych w ramach tego połączenia do czasu rozłączenia lub wyłączenia udostępniania w ustawieniach?"
           }
         },
         "pt-BR": {
@@ -174,7 +174,7 @@
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Повідомлення, файли та контекст можуть передаватися через комп’ютер або мобільний сервіс налаштованим стороннім постачальникам ШІ та інструментам для обробки. ШІ може помилятися. Дозволити до відключення або скасування в налаштуваннях?"
+            "value": "Ваші повідомлення, вкладення й пов’язаний контекст можуть передаватися через сполучений комп’ютер або мобільний сервіс налаштованим стороннім постачальникам ШІ та інструментам для обробки. ШІ може помилятися. Дозволити таке передавання для цього підключення, доки ви не від’єднаєтеся або не вимкнете передавання даних у налаштуваннях?"
           }
         },
         "ru": {
@@ -186,7 +186,7 @@
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mesaj, ek ve bağlam eşlenmiş bilgisayar veya mobil hizmet üzerinden ayarlanmış üçüncü taraf yapay zekâ sağlayıcı ve araçlarına işlenmek üzere gidebilir. Yapay zekâ yanılabilir. Bağlantı kesilene veya ayarlardan kapatana kadar izin verilsin mi?"
+            "value": "Mesajlarınız, ekleriniz ve ilgili bağlam, işlenmek üzere eşleştirilmiş bilgisayar veya mobil hizmet üzerinden yapılandırılmış üçüncü taraf yapay zekâ sağlayıcılarına ve araçlarına gönderilebilir. Yapay zekâ hata yapabilir. Bağlantıyı kesene veya Ayarlar’dan paylaşımı kapatana kadar bu bağlantı için paylaşıma izin veriyor musunuz?"
           }
         },
         "ja": {
@@ -210,7 +210,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "訊息、附件與相關內容可能經配對電腦或行動服務傳至已設定的第三方 AI 供應商及工具進行處理。AI 可能出錯。是否允許直到中斷連線或在設定中關閉？"
+            "value": "你的訊息、附件和相關背景資訊可能會透過已配對的電腦或行動服務，傳給已設定的第三方 AI 服務供應商和工具處理。AI 可能會出錯。是否允許在這次連線期間分享這些資料，直到你中斷連線或在「設定」中關閉分享功能為止？"
           }
         },
         "id": {
@@ -329,7 +329,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "稍後"
+            "value": "暫時不要"
           }
         },
         "id": {

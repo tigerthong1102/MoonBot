@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="ui_1_open_startupbot_settings_phone">1. StartupBot → 設定 → 手機</string>
+    <string name="ui_1_open_startupbot_settings_phone">1. 開啟 StartupBot 的帳號選單</string>
     <string name="ui_1_row">1 行</string>
     <string name="ui_1_step">1 個步驟</string>
-    <string name="ui_2_choose_set_up_a_phone">2. 選擇「設定手機」</string>
+    <string name="ui_2_choose_set_up_a_phone">2. 選擇「連接你的手機」</string>
     <string name="ui_6_digit_or_abcd_efgh_jklm_code">6 位數字或 ABCD-EFGH-JKLM 格式的代碼</string>
     <string name="ui_account_alias">帳號別名</string>
-    <string name="ui_account_details_are_unavailable_from_this_provider_refresh_after">帳戶詳細信息不由此提供商提供。 許可完成後清潔。</string>
+    <string name="ui_account_details_are_unavailable_from_this_provider_refresh_after">目前無法從此供應商取得帳戶詳細資料。請在授權完成後重新整理。</string>
     <string name="ui_accounts_could_not_be_re_checked">賬戶不能重新檢查</string>
     <string name="ui_actions_for">%1$s 的操作</string>
     <string name="ui_active">啟用中</string>
@@ -20,7 +20,7 @@
     <string name="ui_agent">代理程式</string>
     <string name="ui_agent_composed_question">由機器人撰寫的問題</string>
     <string name="ui_agent_notifications">代理通知</string>
-    <string name="ui_allow_camera_access_to_scan_the_pairing_qr_code_shown_by_startup">允許相機訪問掃描由 StartupBot 顯示的雙重 QR 代碼。</string>
+    <string name="ui_allow_camera_access_to_scan_the_pairing_qr_code_shown_by_startup">請允許使用相機，以掃描 StartupBot 顯示的配對 QR 碼。</string>
     <string name="ui_an_alias_makes_the_account_explicit_when_an_agent_uses_more_than">一個標誌使帳戶明確,當代理人使用超過一個%1$s個帳戶時。</string>
     <string name="ui_answered">已回答</string>
     <string name="chat_models_loading">充電模型</string>
@@ -189,7 +189,7 @@
     <string name="ui_provider">供應商</string>
     <string name="ui_quick_replies">快速回覆</string>
     <string name="ui_reading_shared_content">閱讀共享內容</string>
-    <string name="ui_reasoning_effort">推理投入程度</string>
+    <string name="ui_reasoning_effort">推理強度</string>
     <string name="ui_refresh">重新整理</string>
     <string name="ui_refreshing">清潔...</string>
     <string name="ui_remove">移除 %1$s</string>
@@ -210,7 +210,7 @@
     <string name="ui_routinerules_checking_cloud">查看雲 VM 可用性</string>
     <string name="ui_routinerules_cloud_status_unavailable">雲 VM 狀態不適用</string>
     <string name="ui_routinerules_delete_message">先前的執行紀錄仍可查看。</string>
-    <string name="ui_routinerules_header_footer">沒有Cron合成。 每個運行都使用代理人的現有模型、工具、許可、計算機和連接應用。 時間跟隨計算機的當地時間區。</string>
+    <string name="ui_routinerules_header_footer">不需要使用 cron 語法。每次執行都會使用 AI 代理程式目前的模型、工具、權限、電腦和已連結的應用程式。排程以已配對電腦的當地時區為準。</string>
     <string name="ui_routinerules_header_routine">路由 = 一個結果線的計劃工作</string>
     <string name="ui_routinerules_header_task">特雷德 = 一次談話和結果</string>
     <string name="ui_routinerules_interval_schedule_footer">每一個事件都以新鮮的背景開始。 結果在一個條紋中收集,完整的運行日誌仍然可用。 如果前行仍活躍,則下一次事件將被排除在排除的位置。</string>
@@ -250,12 +250,12 @@
     <string name="ui_sending">傳送中…</string>
     <string name="ui_settings">設定</string>
     <string name="ui_settingspolicy_edit_address_message">請使用電腦上手機設定中顯示的位址。現有配對會保留。</string>
-    <string name="ui_settingspolicy_not_here">API 密鑰、配對和本地 VM 在計算機上進行管理。 這個電話故意不允許改變它們。</string>
+    <string name="ui_settingspolicy_not_here">API 金鑰、配對和本機虛擬機器（VM）由電腦管理。系統不允許你從這支手機變更這些設定。</string>
     <string name="ui_settingspolicy_notifications_footer">StartupBot 保持連線時，你會收到核准要求和工作完成的通知。如果應用程式短暫切換到背景，回到前景時可能會收到錯過的通知。關閉應用程式後，就不會收到通知。</string>
     <string name="ui_settingspolicy_unpair_confirm_message">您需要新的加密代碼才能重新連接。</string>
     <string name="ui_settingspolicy_unpair_confirm_title">取消此手機的配對？</string>
-    <string name="ui_settingspolicy_unpair_footer">僅取消此手機上的配對。若要完全阻止手機存取電腦，請在 StartupBot → 設定 → 手機 中移除此裝置。</string>
-    <string name="ui_settingspolicy_workspace_footer">日常時間表在這裡安全管理。 供應商密鑰,Webhook秘密,配對,撤銷,本地VM,和代理執行政策留在您的計算機上。</string>
+    <string name="ui_settingspolicy_unpair_footer">這只會取消此手機上的配對。若要撤銷手機的存取權，請在電腦上開啟 StartupBot，前往「設定」→「裝置」，然後移除此手機。</string>
+    <string name="ui_settingspolicy_workspace_footer">你可以在這裡管理例行任務排程。供應商金鑰、Webhook 密鑰、配對、撤銷存取權、本機虛擬機器（VM）和 AI 代理程式的執行原則都由電腦管理。</string>
     <string name="ui_share">分享</string>
     <string name="ui_show">顯示</string>
     <string name="ui_show_full_address">顯示完整地址</string>
@@ -335,9 +335,9 @@
     <string name="pairing_invalid_code">這不是 StartupBot 配對用的 QR 碼。</string>
     <string name="pairing_failure">配對失敗。</string>
     <string name="pairing_no_address">這個電腦沒有用地址回覆。 輸入電話設置中顯示的地址。</string>
-    <string name="pairing_discovery_permission">要搜索這個網絡需要%1$s,這仍然是關閉的。 下面的QR代碼和地址工作沒有它。</string>
+    <string name="pairing_discovery_permission">若要在此網路上搜尋裝置，請授予以下權限：%1$s。目前尚未授權。你仍可掃描 QR 碼或在下方輸入位址。</string>
     <string name="pairing_scan_instructions">掃描 QR 代碼,檢查計算機名稱,並確認。 地址和一次性身份證為您安全填寫。</string>
-    <string name="pairing_wifi_help">還沒有找到什麼。 確保這款手機和您的計算機在同一 Wi-Fi 網絡上 - 客人網絡經常阻止他們互相觀察。 您可以隨時輸入下面的地址。</string>
+    <string name="pairing_wifi_help">尚未找到裝置。請確認此手機和電腦已連上同一個 Wi-Fi 網路。訪客網路通常會阻止裝置互相偵測。你也可以直接在下方輸入位址。</string>
     <string name="pairing_tailscale_help">如果它從未出現,安裝 Tailscale 兩個,並登錄到相同的帳戶 - 電話設置將顯示一個名稱結束在 .ts.net 輸入下面的。</string>
     <string name="pairing_invalid_address">輸入一個安全的 https:// 地址, 192.168.1.42:8810,或一個名字,如 macbook.tail1234.ts.net。</string>
     <string name="pairing_manual_help">您的計算機上的任何電話設置都顯示 - 一個安全的 https:// 地址,這個網絡上的地址,或像 macbook.tail1234.ts.net:8810 這樣的 Tailscale 名稱。</string>
@@ -365,7 +365,7 @@
     <string name="settings_notifications_are_on">通知已開啟</string>
     <string name="settings_open_notification_settings">開放通知設置</string>
     <string name="pairing_discovery_retrying">地方發現被中斷。 退休...</string>
-    <string name="pairing_discovery_off">地方網絡接入已關閉。 允許附近設備許可,或者輸入下面的 Tailscale 地址。</string>
+    <string name="pairing_discovery_off">區域網路存取權已關閉。請啟用「附近的裝置」權限，或在下方輸入 Tailscale 位址。</string>
     <string name="pairing_discovery_unavailable">目前,本地發現並未可用。 輸入下面的電話設置中顯示的地址。</string>
     <string name="pairing_discovery_interrupted">當地發現在這個電話上繼續被中斷。 輸入下面的電話設置中顯示的地址。</string>
     <string name="ui_command_computer">打開直播屏幕和桌面控制器</string>
@@ -415,7 +415,7 @@
     <string name="ai_schedule_runs">最多執行次數 (1–30)</string>
     <string name="ai_schedule_recovered">此前的請求已經保存了時間表。 查看列表。</string>
     <string name="ai_schedule_review">檢視排程和費用</string>
-    <string name="ai_schedule_consent">允許 StartupBot 依排程將此指令傳送給外部 AI 服務供應商並從錢包扣款嗎？即使手機離線也會執行。你可在此停止後續執行。登出後仍會依排程執行並扣款，直到你停止排程或達到已核准的上限。</string>
+    <string name="ai_schedule_consent">是否允許 StartupBot 依排程將這項指示傳給外部 AI 服務供應商，並從帳戶餘額扣款？即使手機離線或你已登出，仍會依排程執行並扣款，直到你停止排程或達到核准的上限。你可以在這裡停止後續執行。</string>
     <string name="ai_schedule_count">最多執行次數：%1$d</string>
     <string name="ai_schedule_per">每次執行費用上限：%1$s</string>
     <string name="ai_schedule_total">總費用上限：%1$s</string>
@@ -452,25 +452,25 @@
     <string name="today_current">目前的提醒</string>
     <string name="today_zone">時區（例如 Asia/Tokyo）</string>
     <string name="today_draft">打開 Edit 來審查您的草案。</string>
-    <string name="phone_twin_title">本機 AI 分身</string>
+    <string name="phone_twin_title">裝置上的 AI Twin</string>
     <string name="phone_twin_failed">無法閱讀或保存這個聊天。</string>
     <string name="phone_twin_retry">重試</string>
     <string name="phone_twin_withdraw">撤回學習記錄</string>
     <string name="phone_twin_approve">核准學習記錄</string>
-    <string name="phone_twin_delete">刪除消息</string>
+    <string name="phone_twin_delete">刪除訊息</string>
     <string name="phone_twin_message">訊息</string>
     <string name="phone_twin_send">傳送</string>
-    <string name="phone_twin_help">聊天記錄保留在手機上。在聊天中回答問題並核准該筆學習記錄後，再次傳送相同問題即可叫出答案。</string>
+    <string name="phone_twin_help">這段對話會保留在你的手機上。請在對話中回答問題，並核准這筆學習記錄。再次傳送相同的問題，即可查到你核准的答案。</string>
     <string name="phone_twin_answer">回答這個問題</string>
     <string name="phone_twin_cancel_reply">取消回覆</string>
     <string name="phone_twin_unlock">解鎖聊天</string>
     <string name="phone_twin_credentials">請使用手機的解鎖方式驗證身分以繼續。</string>
     <string name="phone_twin_older">老消息</string>
     <string name="phone_twin_newer">新消息</string>
-    <string name="phone_twin_deleted_source">源問題已被刪除。</string>
+    <string name="phone_twin_deleted_source">原始問題已刪除。</string>
     <string name="twin_import_discard">捨棄匯入草稿</string>
     <string name="twin_import_title">匯入片段</string>
-    <string name="twin_import_help">貼上文字，或選擇 TXT、MD 或 DOCX 本文（最大 4 MiB）。不支援含外部連結的 DOCX。使用 PDF 時，請貼上你有權複製的文字。掃描檔需要另外轉錄。擷取的文字最多為 64 KiB、256 行。請選擇問題行和答案行，每行最多 2,000 個字元。私人草稿會保留在此裝置上，直到你核准或捨棄。只有核准的片段會成為學習記錄。如要更新來源，請先撤回，再重新匯入。</string>
+    <string name="twin_import_help">請貼上文字，或選擇不超過 4 MiB 的 TXT、MD 或 DOCX 檔案。DOCX 只會讀取本文，不支援含外部連結的檔案。使用 PDF 時，請只貼上你有權複製的文字。掃描檔需另行轉錄。擷取的文字不得超過 64 KiB 和 256 行。每筆摘錄請各選一行問題和答案，每行最多 2,000 個字元。私人草稿會保留在此裝置上，直到你核准或捨棄。只有核准的摘錄會成為學習記錄。若要更新來源，請先撤回再重新匯入。</string>
     <string name="twin_import_choose">選擇文件</string>
     <string name="twin_import_transcript">逐字稿</string>
     <string name="twin_import_question">問道線</string>
@@ -480,10 +480,10 @@
     <string name="twin_import_pasted">過去的翻譯</string>
     <string name="twin_import_withdraw">撤回匯入的來源</string>
     <string name="twin_import_error">不能引入這篇文章。 查看格式和限制。</string>
-    <string name="twin_profile_title">分身資料與權限</string>
+    <string name="twin_profile_title">Twin 個人資料與權限</string>
     <string name="twin_profile_offline">離線 Twin 僅在問題完全相符時查找你核准的答案。不使用 AI 模型、服務供應商、網路或已配對的電腦。</string>
-    <string name="twin_profile_name">雙胞胎名稱</string>
-    <string name="twin_profile_create">創建名為雙胞胎</string>
+    <string name="twin_profile_name">Twin 名稱</string>
+    <string name="twin_profile_create">建立並命名 Twin</string>
     <string name="twin_profile_save">儲存名稱</string>
     <string name="twin_profile_pause">暫停學習與回憶</string>
     <string name="twin_profile_resume">恢復學習與回憶</string>
@@ -492,7 +492,7 @@
     <string name="twin_profile_export">匯出已核准的學習記錄</string>
     <string name="twin_profile_write">將已核准的學習記錄儲存到所選檔案</string>
     <string name="twin_profile_delete">刪除本機 Twin</string>
-    <string name="twin_profile_delete_question">要從此手機刪除 Twin、所有訊息、草稿和匯入的學習記錄嗎？</string>
+    <string name="twin_profile_delete_question">要從此手機刪除這個 Twin 和它的所有訊息、草稿及學習記錄（含匯入的記錄）嗎？</string>
     <string name="twin_profile_cancel">取消</string>
     <string name="twin_profile_edit">編輯回答</string>
     <string name="twin_profile_revised">修訂答案</string>

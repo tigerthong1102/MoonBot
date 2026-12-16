@@ -318,7 +318,13 @@ export function localObjectives(http,execute,skillRoot) {
             " Apply the method without restating it. For writing requests address the intended reader directly with the finished text.";
           messages[1].content=JSON.stringify({skillReference:skill.excerpt,...JSON.parse(messages[1].content)});
         }
-        messages[0].content+=companyLanguageRule(record.profile.locale)+marketGuidance(meeting?objective.room?.at(-1)?.question:objective.goal);
+        const market=direct && !meeting && !selection && record.marketArea && keys.length===1 && keys[0]==="answer" &&
+          objective.goal.includes("| "+record.marketArea+" |");
+        if (market) {
+          keys=["answer","candidates"];
+          constraints={candidates:{type:"array",items:{type:"string",maxLength:80},maxItems:3}};
+        }
+        messages[0].content+=companyLanguageRule(record.profile.locale)+marketGuidance(meeting?objective.room?.at(-1)?.question:objective.goal,market);
         check(Buffer.byteLength(JSON.stringify(messages))<11000,"opc_limit");
         current();
         const parent=objective.initiative ? objective.calls.findLast(c=>c.role==="ken") : objective.calls[objective.autoTeam && !objective.reuse?1:0];
@@ -328,7 +334,7 @@ export function localObjectives(http,execute,skillRoot) {
         if (dependency) call.dependsOn.push(...[dependency].flat());
         save({...objective,previousCostReview:objective.costReview??objective.previousCostReview,costReview:undefined,
           digest:objective.digest??installed.digest,calls:[...objective.calls,call]});
-        const budget=objective.autoTeam?outputBudget(keys,constraints):768;
+        const budget=market?420:objective.autoTeam?outputBudget(keys,constraints):768;
         const result=await query(http,"chat",signal,{model,format:format(keys,constraints),stream:false,think:false,
           options:{num_ctx:4096,num_predict:budget,temperature:0},messages});
         current();
@@ -342,6 +348,7 @@ export function localObjectives(http,execute,skillRoot) {
         check(result.done_reason==="stop","opc_local_failed");
         const answer=JSON.parse(result.message.content);
         check(Object.keys(answer).length===keys.length && keys.every(k=>constraints?.[k]?.type==="array"?Array.isArray(answer[k]):plain(answer[k],1200)),"opc_local_failed");
+        if (market) check(answer.candidates.length<=3 && answer.candidates.every(name=>plain(name,80)),"opc_local_failed");
         return selection?{answer:selection.read(answer)}:answer;
       }
       if (objective.initiative) return await leadCompany({profile:record.profile,readJob:()=>objective,ask,save,mentionsOffer});
@@ -382,7 +389,8 @@ export function localObjectives(http,execute,skillRoot) {
           const answer=outcome?proposal.change+"\n"+proposal.check:proposal.answer;
           if (independent) objective={...objective,independent,locality:undefined};
           const summary=assess({answer},objective.goal,found);
-          return save({...objective,roles,lead,found,missing,direct,advisory:true,summary,status:"review",finishedAt:Date.now()});
+          const picks=proposal.candidates && !summary.replaced?.length ? {marketNames:proposal.candidates} : {};
+          return save({...objective,roles,lead,found,missing,direct,advisory:true,summary,...picks,status:"review",finishedAt:Date.now()});
         }
         if (selection.independent) {
           objective={...objective,independent:true,locality:undefined};

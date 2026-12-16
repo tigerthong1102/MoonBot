@@ -151,3 +151,17 @@ it("passes market constraints to planning, independent analysis, audit and final
   expect(body.messages[0].content).toContain("Never infer reach from headquarters");
   expect(body.messages[0].content).not.toContain("Bến Tre");
 });
+
+it("binds structured local choices to unique owner evidence even when the model paraphrases the answer",()=>{
+  const area="Bến Tre, VN";
+  const goal=["Vựa Mận giao sỉ toàn vùng Bến Tre, VN lúc 6h.", "Vựa Đào chỉ giao Huế, VN.", "? Tên | Bến Tre, VN | trích dẫn"].join("\n");
+  const objective={status:"accepted",goal,marketNames:["Vựa Mận","Vựa Đào","Vựa X"],
+    summary:{decision:"Vựa Mận giao lúc 6h. Chưa đủ căn cứ cho Vựa Đào và Vựa X."}};
+  const state={profile:{name:"Shop"},marketArea:area,tasks:[],objective};
+  expect(marketView(state,21).competitorIdeas).toEqual([{name:"Vựa Mận",reason:goal.split("\n")[0]}]);
+  objective.marketNames=[];
+  expect(marketView(state,22)).toEqual({});
+  objective.marketNames=["Vựa Mận"];
+  objective.goal+="\nVựa Mận ngừng giao Bến Tre, VN.";
+  expect(marketView(state,23)).toEqual({});
+});

@@ -48,15 +48,29 @@ export function marketView(state,now) {
   const outputs=area ? [
     ...(job?.status==="accepted" && !answer?.replaced?.length ? [
       ...(job.room??[]).filter(turn=>turn.status==="answered").map(turn=>[turn.question,turn.answer]).reverse(),
-      [job.goal,answer?.decision],
+      [job.goal,answer?.decision,job.marketNames],
     ] : []),
     ...state.tasks.filter(t=>t.ken && t.status==="accepted" && !t.incomplete).map(t=>[t.question,t.output]),
   ] : [];
-  for (const [request,text] of outputs) {
+  for (const [request,text,names] of outputs) {
     if (typeof text!=="string" || typeof request!=="string") continue;
     const lines=request.split("\n").map(key);
     if (!lines.some(line=>line.includes("| "+key(area)+" |"))) continue;
-    const evidence=lines.filter(line=>!line.includes("| "+key(area)+" |"));
+    const evidence=request.split("\n").map(line=>line.trim()).filter(line=>!key(line).includes("| "+key(area)+" |"));
+    if (Array.isArray(names)) {
+      // Local models return names separately. Show the original owner wording
+      // only when it identifies one unambiguous line in this market.
+      for (const raw of names.slice(0,3)) {
+        if (!valid(raw,80) || seen.has(key(raw)) || !key(text).includes(key(raw))) continue;
+        const matching=evidence.filter(row=>key(row).includes(key(raw)) && key(row).includes(key(area)));
+        if (matching.length!==1 || !valid(matching[0],240)) continue;
+        seen.add(key(raw));
+        ideas.push({name:raw.trim(),reason:matching[0]});
+        if (ideas.length===3) break;
+      }
+      if (ideas.length===3) break;
+      continue;
+    }
     for (const line of text.split("\n")) {
       const parts=/^\s*[-*•]?\s*[?？]\s*([^|｜]+)[|｜]([^|｜]+)[|｜]([^|｜]+)$/u.exec(line);
       if (!parts || key(parts[2])!==key(area)) continue;
@@ -65,7 +79,7 @@ export function marketView(state,now) {
       // A repeated location alone is not evidence. Require a supporting quote
       // alongside the name in the owner's brief. Human verification still applies.
       if (key(reason)===key(name) || key(reason)===key(area) ||
-          !key(reason).includes(key(area)) || !evidence.some(row=>row.includes(key(name)) && row.includes(key(reason)))) continue;
+          !key(reason).includes(key(area)) || !evidence.some(row=>key(row).includes(key(name)) && key(row).includes(key(reason)))) continue;
       seen.add(key(name));
       ideas.push({name,reason});
       if (ideas.length===3) break;

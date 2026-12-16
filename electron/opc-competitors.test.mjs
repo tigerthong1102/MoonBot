@@ -94,7 +94,7 @@ it("accepts delivery into the approved market and drops unsupported, out-of-area
     "? Tên | Bến Tre, VN | bằng chứng"].join("\n");
   const output=["? Vựa A | Bến Tre, VN | giao sỉ Bến Tre, VN", "? Vựa B | Huế, VN | chỉ giao Huế, VN",
     "? Vựa B | Bến Tre, VN | chỉ giao Huế, VN", "? Vựa B | Bến Tre, VN | giao Bến Tre, VN",
-    "? Vựa D | Bến Tre, VN | giao sỉ Bến Tre, VN", "? Vựa C | Bến Tre, VN | giao Bến Tre, VN trong ngày"].join("\n");
+    "? Vựa D | Bến Tre, VN | giao sỉ Bến Tre, VN", "? Vựa C | Bến Tre, VN | ở xa, giao Bến Tre, VN trong ngày"].join("\n");
   const task={ken:true,status:"accepted",question,output};
   const state={profile:{name:"Vựa thử"},location:{city:"Huế",country:"VN"},tasks:[task]};
   const ideas=()=>marketView(state,12).competitorIdeas?.map(x=>x.name)??[];
@@ -103,6 +103,9 @@ it("accepts delivery into the approved market and drops unsupported, out-of-area
   for (const invalid of [" ","bad|input","a\nb","a".repeat(91),1]) expect(()=>save(invalid)).toThrow();
   save(area.normalize("NFD"));
   expect(ideas()).toEqual(["Vựa A","Vựa C"]);
+  expect(marketView(state,12).competitorIdeas[1].reason).toBe("ở xa, giao Bến Tre, VN trong ngày");
+  state.tasks=[{...task,output:output.replace("ở xa, ","")}];
+  expect(ideas()).toEqual(["Vựa A"]);
   for (const override of [{status:"rejected"},{incomplete:true},{question:question.split("\n")[0]}]) {
     state.tasks=[{...task,...override}];
     expect(ideas()).toEqual([]);

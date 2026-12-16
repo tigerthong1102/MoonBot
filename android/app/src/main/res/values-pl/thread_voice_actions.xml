@@ -11,7 +11,7 @@
     <string name="ui_voice_replace_key">Zastąp klucz</string>
     <string name="ui_voice_save_key">Zapisz klucz</string>
     <string name="ui_choose_custom_repeat_interval">Ustaw własny odstęp między powtórzeniami</string>
-    <string name="ui_repeat_interval_minutes">Powtarzaj co %1$s minut</string>
+    <string name="ui_repeat_interval_minutes">Odstęp między powtórzeniami: %1$s min</string>
     <string name="ui_alignment_time">Godzina rozpoczęcia powtórzeń</string>
     <string name="ui_update_thread_failure">Nie udało się zaktualizować tego wątku. Spróbuj ponownie.</string>
     <string name="ui_pin">Przypnij</string>

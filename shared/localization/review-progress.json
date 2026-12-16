@@ -14,7 +14,9 @@
     "pt-br": {"result": "c9bc4500553ad2732a33b93964a0b852385920494d13f2ab6147bbf32a46eb36", "profile": "637020c03d2331bd1250f6ec9a775cc075d4f10c3171b80b526b2b08adc1946e", "changes": 468},
     "zh": {"result": "b8e3438dcb99b65d4c645c22e8722913036c6a609ee3dfd9201f9fb9f8477825", "profile": "5a43374f8f9015d468020e3f01a721bf8207a88d68e56c0e10276f7e8d2a7c65", "changes": 635},
     "zh-tw": {"result": "c09f449e727b62c3ac4bd857df094257025b69bf483b2143c9dc605e6aeaaef1", "profile": "6795bdf6adda02a24955b0ccc82f5194f2986fa7c2de956438a4c030a192887a", "changes": 666},
+    "uk": {"result": "f6fe2e7f0dee188dd9e0e37c6fd33145f80e199aec85c0b8f7357aaa2f05e8a7", "profile": "80ab03bd432870cb9ca170b01b43aa2296b4a592bfb0555d7ace911fcd203843", "changes": 734},
     "vi": {"result": "37bd311433b6e9af42a6e280fb01ba43391553bae1c75e1efe4d6f95319dac88", "profile": "374c933c611326cd681bf73aaf2eea1522cccb277990fb44e84ae191a13e0ad4", "changes": 261},
+    "pl": {"result": "c0b17378fd8ae6c687374e9e5c5aa77b60e7ca84f7b5f64cd84462963afc3605", "profile": "0448e67c63d5d18a3633557ab665226b425bc47eda4784de107022659e6cfb7b", "changes": 652},
     "ru": {"result": "2c36db417367ab55bc2d194369aa00b9f481675caeb974081ae00ec95486359d", "profile": "881c788150fc0d628a3d3833e1dd640c64aed70a13e6bcdcd76ade749b24ae80", "changes": 682},
     "ko": {"result": "d2e1758e88cb76ef7539d229a90fcdac2b6570ba28136cec84c6ddbe9ea1b068", "profile": "0df22bb93dfdb8f4694f18a7e2224f9c4291f923b8fe0f87dc24be6ff3853798", "changes": 608},
     "fa": {"result": "65473f8fd21d0071a26b08ec480600067b3d3df5d6367e0c9a9421d58dded09b", "profile": "8de3ae2d0383364cad36b1613f51d772ffd7f0a324fd3e0d5dcf2367c512fe87", "changes": 709}

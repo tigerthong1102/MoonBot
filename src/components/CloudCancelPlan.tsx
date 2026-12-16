@@ -87,7 +87,6 @@ export function CloudCancelSheet({ renewal, actions, onClose }: { renewal: Cloud
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     return () => { if (opener?.isConnected) opener.focus(); };
   }, []);
-  // Start at the warning, even when the first survey option is far below the fold.
   useEffect(() => {
     const panel = dialog.current;
     if (!panel) return;

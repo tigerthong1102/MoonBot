@@ -1,4 +1,3 @@
-/** Measure real account and consent components with the built CSS, no network and no account. */
 import { build } from "esbuild";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync, mkdtempSync, rmSync } from "node:fs";

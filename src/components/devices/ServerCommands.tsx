@@ -37,7 +37,7 @@ export function ServerCommands() {
     <CommandRow label={t("devicesPage.route.anywhere", { app: productName() })} command={`${cli} account login && ${cli} serve --tunnel`} />
     <CommandRow label={t("devicesPage.addFlow.serverPrivate")} command={`${cli} serve --tailscale`} />
     {release && !published && <button type="button" data-server-release-check="" disabled={state === "checking"} onClick={checkArchive}
-      className="settings-quiet w-fit cursor-pointer">{t(state === "checking" ? "common.checking" : "devicesPage.addFlow.checkArchive")}</button>}
+      className="settings-quiet w-fit max-w-full cursor-pointer whitespace-normal text-start text-[13px] max-sm:min-h-11 max-sm:min-w-11">{t(state === "checking" ? "common.checking" : "devicesPage.addFlow.checkArchive")}</button>}
     {state === "unavailable" && <p role="status" className="text-[13px] text-ink-secondary">{t("devicesPage.addFlow.archiveUnavailable")}</p>}
   </>;
 }

@@ -59,7 +59,7 @@ export function ActionButton({ device, action, onAction, main = false }: { devic
   return (
     <button type="button" data-device-action={action.type} data-danger={action.type === "remove" ? "" : undefined} onClick={() => onAction(device, action)}
       aria-label={`${actionLabel(action, device)}: ${device.name}`}
-      className={action.type === "remove" ? "ui-button ms-auto shrink-0 text-danger!" : main ? "ui-button ui-button-primary shrink-0" : "ui-button shrink-0"}>{actionLabel(action, device)}</button>
+      className={`ui-button max-w-full shrink-0 whitespace-normal max-sm:min-h-11 max-sm:min-w-11 ${action.type === "remove" ? "ms-auto text-danger!" : main ? "ui-button-primary" : ""}`}>{actionLabel(action, device)}</button>
   );
 }
 
@@ -71,9 +71,9 @@ function ConnectedBy({ device, signOut, onAction }: { device: Device; signOut: R
       {device.routes.length > 0 && <span className="block">{routeList(device.routes)}</span>}
       {signOut && <span data-device-signed-in="" className="block">
         {t("devicesPage.detail.alsoSignedIn")}
-        <span aria-hidden="true" className="text-ink-tertiary">{" ·"}</span>
+        <span aria-hidden="true" className="text-ink-tertiary max-sm:hidden">{" · "}</span>
         <button type="button" data-device-sign-out="" data-danger="" aria-describedby={hint} aria-label={`${t("devicesPage.action.signOut")}: ${device.name}`}
-          onClick={() => onAction(device, signOut)} className="settings-quiet cursor-pointer">{t("devicesPage.action.signOut")}</button>
+          onClick={() => onAction(device, signOut)} className="settings-quiet max-w-full cursor-pointer whitespace-normal text-start max-sm:block max-sm:min-h-11 max-sm:min-w-11 max-sm:text-[13px]">{t("devicesPage.action.signOut")}</button>
         <span id={hint} data-device-sign-out-line="" className="block text-[12px] leading-4 text-ink-tertiary">{t("devicesPage.detail.signOutLine")}</span>
       </span>}
     </Detail>
@@ -140,11 +140,11 @@ export function DeviceDetails({ device, onAction, onRemoved, now, pairing, onPai
       <dl className="flex flex-col gap-2">
         <Detail label={t("devicesPage.detail.type")}>{vps ? t("keys.vps.ownServer") : kindLabel(device.kind)}</Detail>
         {!device.here && (device.routes.length > 0 || signOut) && <ConnectedBy device={device} signOut={signOut} onAction={onAction} />}
-        {device.address && <Detail label={t("devicesPage.detail.address")}><span className="select-text break-all font-mono text-[12px]">{device.address}</span></Detail>}
-        {device.version && <Detail label={t("devicesPage.detail.version")}>{device.version}</Detail>}
+        {device.address && <Detail label={t("devicesPage.detail.address")}><bdi dir="ltr" className="select-text break-all font-mono text-[12px]">{device.address}</bdi></Detail>}
+        {device.version && <Detail label={t("devicesPage.detail.version")}><bdi dir="ltr">{device.version}</bdi></Detail>}
         {device.lastSeen && device.status !== "online" && <Detail label={t("devicesPage.detail.lastSeen")}>{lastSeen(device.lastSeen, now)}</Detail>}
         {device.access && <Detail label={t("devicesPage.detail.access")}>{t(device.access === "full" ? "remote.serverPairing.scope.admin" : "remote.serverPairing.scope.client")}</Detail>}
-        {device.email && <Detail label={t("devicesPage.detail.email")}><span className="select-text">{device.email}</span></Detail>}
+        {device.email && <Detail label={t("devicesPage.detail.email")}><bdi dir="ltr" className="select-text break-all">{device.email}</bdi></Detail>}
         {extra?.facts}
         <Detail label={t("devicesPage.detail.bots")}><BotsDetail device={device} /></Detail>
       </dl>

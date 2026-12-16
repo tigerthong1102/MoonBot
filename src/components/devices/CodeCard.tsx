@@ -20,10 +20,10 @@ export function Waiting({ connected, waiting = t("devicesPage.addFlow.waiting") 
 /** A code typed by hand: the code, in groups the eye can hold, then until when it works. */
 export function TypedCode({ label, code, expiresAt }: { label: string; code: string; expiresAt: number }) {
   return (
-    <div className="flex flex-col gap-0.5">
+    <div className="flex min-w-0 max-w-full flex-col gap-0.5">
       <span className="text-[12px] leading-4 text-ink-tertiary">{label}</span>
       <span className="flex flex-wrap items-baseline gap-x-2">
-        <span data-pairing-code="" className="font-mono text-[16px] font-medium leading-6 tracking-[0.12em] text-ink tabular-nums">{code}</span>
+        <span data-pairing-code="" dir="ltr" className="font-mono text-[16px] font-medium leading-6 tracking-[0.12em] text-ink tabular-nums">{code}</span>
         <span className="text-[12px] leading-4 text-ink-tertiary">{codeUntil(expiresAt)}</span>
       </span>
     </div>
@@ -33,7 +33,7 @@ export function TypedCode({ label, code, expiresAt }: { label: string; code: str
 /** Copy link, for a phone that can't scan: the link opened on the phone pairs it the same way. */
 export function CopyPhoneLink({ link }: { link: string }) {
   const { state, copy } = useCopyFeedback(link);
-  return <button type="button" onClick={copy} data-copy-link="" className="ui-button ui-button-sm w-fit">
+  return <button type="button" onClick={copy} data-copy-link="" className="ui-button ui-button-sm w-fit max-w-full whitespace-normal max-sm:min-h-11 max-sm:min-w-11">
     {t(state === "copied" ? "remote.serverPairing.copied" : state === "failed" ? "common.copyFailed" : "remote.serverPairing.copyLink")}
   </button>;
 }
@@ -97,7 +97,7 @@ export function PhoneCodeInline({ c, started: asked = false }: { c: PhoneSetupCo
     return <PhoneCodeCard link={c.pairingLink} code={code} expiresAt={pairing?.expiresAt ?? null} connected={null}
       noCode={<EncryptedNoCode />}>
       {code && pairing?.expiresAt && c.addressText && (
-        <div className="flex flex-col gap-0.5">
+        <div className="flex min-w-0 max-w-full flex-col gap-0.5">
           <span className="text-[12px] leading-4 text-ink-tertiary">{t("phone.code.address")}</span>
           <span data-pairing-address="" dir="ltr" className="select-text break-all font-mono text-[13px] leading-5 text-ink">{c.addressText}</span>
         </div>

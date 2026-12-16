@@ -7,7 +7,7 @@ import unittest
 from unittest.mock import patch
 
 from swift_audit import extracted, TARGETS
-from progress import independent_mobile
+from progress import desktop_sections, independent_mobile
 from pilot import check as check_account, source as account_source, STAGING
 from audit import MODEL, evidence, source_delta
 from resources import read, digest, findings, unique, sensitive, foreign_scripts
@@ -79,6 +79,20 @@ class OfflineTests(unittest.TestCase):
             validate(job, {"b": "{foo}"})
         with self.assertRaises(ValueError):
             validate({**job, "mode": "semantic"}, {"a": {"severity": "none", "finding": "ok"}})
+
+    def test_desktop_pass_tracks_changed_and_new_keys_in_its_namespace(self):
+        sample = {"a.example": "example"}
+        record = {"result": digest(sample), "profile": digest("p")}
+        section = {"source": digest(sample), "units": 1, "locales": {"en": record}}
+        proof = {"modelRequested": MODEL, "reasoningEffort": "high", "sections": {"a.": section}}
+        def status(source=sample, target=sample, profile="p", code="en"):
+            return desktop_sections(proof, code, source, target, profile)["a."]
+        self.assertEqual(status(target={**sample, "b.other": "another"}), "reviewed-awaiting-verification")
+        self.assertEqual(status(code="vi"), "pending")
+        self.assertEqual(status(profile="new"), "changed")
+        self.assertEqual(status(source={**sample, "a.new": "new"}), "changed")
+        self.assertEqual(status(target={"a.example": "different"}), "changed")
+        self.assertEqual(status(target={}), "changed")
 
     def test_no_evidence_does_not_qualify(self):
         self.assertFalse(any(evidence("en", "old", "stale").values()))

@@ -59,6 +59,27 @@ def independent_mobile(proof, code, source, current, profile):
     return "reviewed-awaiting-verification"
 
 
+def desktop_sections(proof, code, english, current, profile):
+    states = {}
+    for namespace, section in proof["sections"].items():
+        record = section["locales"].get(code)
+        if record is None:
+            states[namespace] = "pending"
+            continue
+        def values(pack):
+            return {k: v for k, v in pack.items() if k.startswith(namespace)}
+        source = values(english)
+        target = values(current)
+        valid = (
+            proof["modelRequested"] == MODEL and proof["reasoningEffort"] == "high"
+            and record["profile"] == digest(profile) and section["source"] == digest(source)
+            and record["result"] == digest(target) and len(source) == section["units"]
+            and source.keys() == target.keys() and bool(source)
+        )
+        states[namespace] = "reviewed-awaiting-verification" if valid else "changed"
+    return states
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--locale", default="shipping")
@@ -73,12 +94,15 @@ def main():
     english = catalogs(rows["en"], ios)
     results = {}
     proof = read(DATA / "review-progress.json")
+    sections = read(DATA / "desktop-reviews.json")
     sign_in = digest(sign_in_source())
     for code in selected:
         profile = (PROFILES / (code + ".md")).read_text(encoding="utf-8")
         current = catalogs(rows[code], ios)
         results[code] = status(code, english, current, profile)
         results[code]["mobilePass"] = independent_mobile(proof, code, english, current, profile)
+        results[code]["desktopSections"] = desktop_sections(
+            sections, code, english["desktop"], current["desktop"], profile)
         draft = STAGING / (code + ".json")
         if draft.is_file():
             reviewed = proof["stagedSignIn"].get(code)

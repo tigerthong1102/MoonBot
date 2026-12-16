@@ -10,7 +10,6 @@ from resources import DATA, DESKTOP, digest, read, registry
 
 
 def missing_records(proof, code, english, translated, profile, existing):
-    """Never replace an existing hash, including a stale one."""
     states = desktop_sections(proof, code, english, translated, profile)
     covered = []
     for namespace, state in states.items():

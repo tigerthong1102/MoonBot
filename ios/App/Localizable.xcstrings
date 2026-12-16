@@ -13551,7 +13551,7 @@
         "fa": {"stringUnit": {"state": "translated", "value": "انتخاب فعلی ماشین مجازی ابری حفظ می‌شود، اما اجرا زمانی ممکن است که کلید ⁦API⁩ سرویس Box روی رایانهٔ جفت‌شده تنظیم شده باشد و عامل Box در دسترس باشد."}}
       }},
     "This gives this device full control of the cloud computer, including anything signed in inside it.": {"localizations": {
-        "en": {"stringUnit": {"state": "translated", "value": "This gives this device full control of the cloud computer, including anything signed in inside it."}},
+        "en": {"stringUnit": {"state": "translated", "value": "This device will have full control of the cloud computer, including access to any accounts signed in there."}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Este dispositivo terá controle total do computador na nuvem, inclusive das contas com sessão iniciada nele."}},
         "vi": {"stringUnit": {"state": "translated", "value": "Thiết bị này sẽ có toàn quyền điều khiển máy tính trên đám mây, kể cả quyền truy cập mọi tài khoản đang đăng nhập trên máy tính đó."}},
         "de": {"stringUnit": {"state": "translated", "value": "Dieses Gerät erhält die volle Kontrolle über den Cloud-Computer und damit auch Zugriff auf alle dort angemeldeten Konten und Dienste."}},

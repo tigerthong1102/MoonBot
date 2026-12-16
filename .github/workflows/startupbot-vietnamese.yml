@@ -111,8 +111,6 @@ jobs:
           ' "$runtime")
           echo "Testing $device on $runtime"
           simulator=$(xcrun simctl create StartupBot-Vietnamese "$device" "$runtime")
-          # Finish first boot before compilation. Let background services settle
-          # during the two-job build, before the first in-app WebKit launch.
           xcrun simctl boot "$simulator"
           xcrun simctl bootstatus "$simulator" -b
           command -v xcodegen || brew install xcodegen

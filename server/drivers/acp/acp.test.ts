@@ -2100,7 +2100,6 @@ describe("ACP turns (fake CLI)", () => {
   it("does not expire an agent while a person is answering an approval", async () => {
     process.env.OPENMAUS_ACP_PROMPT_IDLE_TIMEOUT_MS = "150";
     await create(AcmeDriver, "permission");
-    // Keep real child IPC, but count idle intervals only once the approval is open.
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
     try {
       await instance.adapter.sendTurn({ threadId: "t-idle-approval", text: "go", approvalMode: "ask" });

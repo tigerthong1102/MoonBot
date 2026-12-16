@@ -266,8 +266,6 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Install frozen test dependencies in the Windows user profile
         if: runner.os == 'Windows'
-        # Start the same Windows PowerShell engine as the SDK ACL probe before
-        # pnpm installation, outside the probe's bounded security check.
         shell: powershell
         # The hosted checkout inherits shared-drive permissions that the SDK loader rejects.
         run: |

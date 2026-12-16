@@ -55,7 +55,7 @@ describe("asking what has the Cloud down", () => {
     await pass(1);
     expect(asks).toHaveBeenCalledTimes(1);
     expect(strip()?.getAttribute("data-live-connection")).toBe("working");
-    expect(strip()?.textContent).toBe("Updating My Cloud to the latest version. Back in a minute or two.");
+    expect(strip()?.textContent).toBe("Updating My Cloud to the latest version. Expected back in a few minutes.");
     const counts: number[] = [];
     for (const wait of [10_000, 20_000, 40_000, 60_000, 60_000]) { await pass(wait - 1); counts.push(asks.mock.calls.length); await pass(1); counts.push(asks.mock.calls.length); }
     expect(counts).toEqual([1, 2, 2, 3, 3, 4, 4, 5, 5, 6]);

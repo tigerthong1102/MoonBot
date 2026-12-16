@@ -18,17 +18,17 @@ export function planTitle(label: string, renewal?: CloudRenewal | null, trial = 
   return at ? t("settings.plan.ends", { plan: name, date: day(at) }) : name;
 }
 
-/** This week: one row per allowance, its bar in ink on an ink 8% track, and when it resets under the card. */
+/** Cloud usage: one row per allowance, its bar in ink on an ink 8% track, and when it resets under the card. */
 export function ThisWeek({ usage, upgrade }: { usage: CloudUsage; upgrade?: UpgradeUi }) {
   return (
-    <SettingsGroup label={t("settings.plan.thisWeek")} block="this-week" footnote={resetLine(usage)}
+    <SettingsGroup label={t("usageMeter.title")} block="this-week" footnote={resetLine(usage)}
       actions={upgrade ? <UpgradeButton usage={usage} upgrade={upgrade} secondary /> : undefined}>
       <SettingsRows>
         {usage.meters.map((meter) => (
           <div key={meter.kind} data-plan-meter={meter.kind} className="flex flex-col gap-2 px-4 py-3">
-            <div className="flex items-baseline justify-between gap-6">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 [overflow-wrap:anywhere]">
               <span className="text-[14px] leading-5 text-ink">{meterLabel(meter.kind)}</span>
-              <span className="shrink-0 text-[13px] leading-5 tabular-nums text-ink-secondary">{meterAmounts(meter)} · {meterPercent(meter)}%</span>
+              <span className="ms-auto min-w-0 max-w-full text-end text-[13px] leading-5 tabular-nums text-ink-secondary">{meterAmounts(meter)} · {meterPercent(meter)}%</span>
             </div>
             <MeterBar meter={meter} label={meterLabel(meter.kind)} compact />
           </div>

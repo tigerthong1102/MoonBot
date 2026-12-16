@@ -54,7 +54,7 @@ export function MeterRow({ meter, compact = false }: { meter: CloudUsageMeter; c
     <div className={compact ? "mt-2.5" : "py-2.5"}>
       <div className={cn("mb-1 flex flex-wrap items-baseline justify-between gap-x-3", compact ? "text-[12px]" : "text-[13px]")}>
         <span className="min-w-0 text-ink">{label}</span>
-        <span className={cn("ms-auto shrink-0 tabular-nums", AMOUNT[band])}>{meterAmounts(meter)}</span>
+        <span className={cn("ms-auto min-w-0 max-w-full text-end tabular-nums", AMOUNT[band])}>{meterAmounts(meter)}</span>
       </div>
       <MeterBar meter={meter} label={label} compact={compact} />
     </div>
@@ -83,7 +83,14 @@ export async function previewUpgrade(bridge: CloudPlanBridge, usage: CloudUsage,
   }
   const shown = await bridge.upgradePreview(tier, source);
   switch (shown.outcome) {
-    case "preview": return { preview: shown.preview };
+    case "preview": {
+      // A trial confirmation describes zero due at upgrade. Never present it over a contradictory quote.
+      const { preview } = shown;
+      if (preview.trial && (preview.chargeNow !== 0 || preview.tax !== 0)) {
+        return { note: { tone: "bad", text: t("usageMeter.err.trialCharge") } };
+      }
+      return { preview };
+    }
     case "settled": return shown.status === "upgraded" ? { note: done(shown.tier), upgraded: shown.tier } : { note: pending() };
     case "browser": return { note: { tone: "info", text: t("usageMeter.browser") } };
     case "refused": return { note: refused(shown.code) };
@@ -165,15 +172,15 @@ export function CloudUsageCardView({ usage, meters, band, upgrade, onHide, onSee
   const path = upgradePath(usage), target = nextPlan(usage);
   return (
     <section aria-labelledby="cloud-usage-card-title" data-cloud-usage-card={band}
-      className="mb-2 rounded-xl border border-hairline/50 bg-card p-3 text-ink shadow-sm">
+      className="mb-2 [overflow-wrap:anywhere] max-sm:[&_button]:min-h-11 rounded-xl border border-hairline/50 bg-card p-3 text-ink shadow-sm">
       <div className="flex items-start justify-between gap-2">
         <h2 id="cloud-usage-card-title" className="min-w-0 text-[13px] font-semibold leading-5">{t(band === "full" ? "usageMeter.card.full" : "usageMeter.card.near")}</h2>
-        <button type="button" onClick={onHide} aria-label={t("usageMeter.card.hide")} title={t("usageMeter.card.hide")} className="ui-icon-button -me-1 -mt-0.5 shrink-0"><X size={14} /></button>
+        <button type="button" onClick={onHide} aria-label={t("usageMeter.card.hide")} title={t("usageMeter.card.hide")} className="ui-icon-button max-sm:min-w-11 -me-1 -mt-0.5 shrink-0"><X size={14} /></button>
       </div>
       {meters.map((meter) => <MeterRow key={meter.kind} meter={meter} compact />)}
       <p className="mt-2 text-[12px] text-ink-secondary">{resetLine(usage)}</p>
       {path !== "top" && (
-        <button type="button" className="ui-button ui-button-primary mt-2.5 w-full justify-center gap-1.5" disabled={upgrade.busy !== null} onClick={() => upgrade.onUpgrade()}>
+        <button type="button" className="ui-button ui-button-primary whitespace-normal mt-2.5 w-full justify-center gap-1.5" disabled={upgrade.busy !== null} onClick={() => upgrade.onUpgrade()}>
           {upgrade.busy === "preview" && <Loader2 size={13} className="animate-spin" aria-hidden="true" />}
           {target ? t("usageMeter.upgradeToShort", { plan: cloudPlanLabel(target.tier) }) : t("usageMeter.upgrade")}
           {path === "browser" && <ArrowUpRight size={13} aria-hidden="true" />}
@@ -223,7 +230,7 @@ function OtherPlans({ usage, upgrade }: { usage: CloudUsage; upgrade: UpgradeUi 
 export function CloudUsageSettingsView({ usage, upgrade, children }: { usage: CloudUsage; upgrade: UpgradeUi; children?: ReactNode }) {
   return (
     <Card title={t("usageMeter.title")} subtitle={t("usageMeter.subtitle", { plan: cloudPlanLabel(usage.tier) })}>
-      <div data-cloud-usage={usage.tier}>
+      <div data-cloud-usage={usage.tier} className="[overflow-wrap:anywhere] max-sm:[&_button]:min-h-11 [&_button]:max-w-full [&_button]:whitespace-normal">
         <MeterList usage={usage} />
         <p className="mt-2 text-[12px] text-ink-secondary">{resetLine(usage)}</p>
         <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -248,7 +255,7 @@ export function UpgradeButton({ usage, upgrade, className, secondary = false }: 
   const path = upgradePath(usage), target = nextPlan(usage);
   if (path === "top") return null;
   return (
-    <button type="button" className={cn("ui-button gap-1.5", !secondary && "ui-button-primary", className)} disabled={upgrade.busy !== null} onClick={() => upgrade.onUpgrade()}>
+    <button type="button" data-plan-upgrade="" className={cn("ui-button max-w-full whitespace-normal max-sm:min-h-11 gap-1.5", !secondary && "ui-button-primary", className)} disabled={upgrade.busy !== null} onClick={() => upgrade.onUpgrade()}>
       {upgrade.busy === "preview" && <Loader2 size={13} className="animate-spin" aria-hidden="true" />}
       {target ? upgradeLabel(target) : t("usageMeter.upgrade")}
       {path === "browser" && <ArrowUpRight size={13} aria-hidden="true" />}

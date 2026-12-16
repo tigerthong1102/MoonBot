@@ -141,7 +141,7 @@ it("a payment problem or a stopped Cloud is never 'Free account' with a plan to 
   let html = render().html;
   all(html, ["StartupBot Cloud · not active right now", "problem with your payment", "Update payment in your browser"]); none(html, BUY);
   push({ ...free, machine: { status: "stopped", origin } });
-  html = render().html; all(html, ["Subscribe again on your Plan page", "Open your Plan page"]); none(html, BUY);
+  html = render().html; all(html, ["Check your Plan page for subscription options", "Open your Plan page"]); none(html, BUY);
   expect(html).not.toContain("shows why and how to fix it");
   push({ ...free, entitlement: { plan: "pro", tier: "pro", status: "inactive", expiresAt: null, version: 4 } });
   all(render().html, ["Pro · not active right now", "shows why and how to fix it"]);
@@ -243,7 +243,7 @@ it("setting up shows the Cloud page's steps, a slow setup and a failed setup's n
   push({ ...paid, machine: { status: "provisioning", setup: { step: "starting", slow: true } } });
   expect(render().html).toContain("taking longer than usual");
   push({ ...paid, machine: { status: "failed", retryAt: Date.UTC(2026, 9, 2, 12, 30) } });
-  html = render().html; all(html, ["Nothing was lost", "tried again automatically at"]);
+  html = render().html; all(html, ["Cloud setup failed.", "An automatic retry is scheduled for"]);
 });
 it("on the person's own Cloud, Settings shows the plan read only, with Manage, and Sign in again once this computer's sign-in ended", async () => {
   const plan = { state: vi.fn().mockResolvedValue({ status: "paid", tier: "max" }), manage: vi.fn().mockResolvedValue(undefined), signIn: vi.fn().mockResolvedValue(undefined) };
@@ -294,10 +294,10 @@ it("stays exactly as before when the account has no Cloud machine", async () => 
 });
 it.each([
   ["provisioning", "Setting up the Cloud", false],
-  ["ready", "Sign in there with your AI account", true],
+  ["ready", "Open it to check your bots", true],
   ["stopped", "The Cloud is stopped", false],
   ["payment-problem", "problem with your payment", false],
-  ["failed", "could not be set up yet", false],
+  ["failed", "Cloud setup failed.", false],
 ] as const)("shows the %s machine state plainly", async (status, text, connectable) => {
   await ready({ ...pro, machine: { status, ...(status === "provisioning" ? {} : { origin }) } });
   const html = render().html;
@@ -305,6 +305,12 @@ it.each([
   expect(html).toContain(text);
   expect(html.includes("data-plan-open-cloud")).toBe(connectable);
   expect(html).not.toContain("Could not complete this Cloud action");
+});
+it("explains idle sleep before opening a ready personal Cloud", async () => {
+  await ready({ ...pro, machine: { status: "ready", origin, power: { state: "asleep", since: 1, sleeps: true } } });
+  const html = render().html;
+  all(html, ["data-plan-open-cloud", "It sleeps when idle and wakes for you or a scheduled task."]);
+  none(html, ["Always on", "Open it to check your bots"]);
 });
 it("a ready Cloud keeps its link to Files, and a stopped one has none", async () => {
   vi.stubGlobal("window", { ogb: { cloudAccount: { ...bridge, files: {} } } });
@@ -319,13 +325,13 @@ it("while the bots move to My Cloud, says how the move goes, with nothing to ope
   const moving = async () => { await ready({ ...pro, machine: { status: "ready", origin } }); f.effects[2](); await flush(); return render(); };
   let view = await moving();
   all(view.html, ["Moving your bots to My Cloud… 3 of 12 chats", "data-cloud-moving"]);
-  none(view.html, ["data-plan-open-cloud", "Switch back to This computer", "Sign in there with your AI account"]);
+  none(view.html, ["data-plan-open-cloud", "Switch back to This computer", "Open it to check your bots"]);
   move = { phase: "finishing" };
   f.values = []; view = await moving();
   all(view.html, ["Moving to My Cloud… almost done"]); none(view.html, ["data-plan-open-cloud", "Switch back to This computer"]);
   move = undefined;
   f.values = []; view = await moving();
-  all(view.html, ["data-plan-open-cloud", "Sign in there with your AI account"]); none(view.html, ["data-cloud-moving", "Moving", "Switch back to This computer"]);
+  all(view.html, ["data-plan-open-cloud", "Open it to check your bots"]); none(view.html, ["data-cloud-moving", "Moving", "Switch back to This computer"]);
 });
 it("this computer's Settings has no lending card: no switch, no Which Cloud, nothing to choose, whatever the Cloud's state", async () => {
   for (const machine of [{ status: "ready", origin }, { status: "provisioning" }, { status: "stopped", origin }] as const) {
@@ -340,12 +346,12 @@ it("says why a ready Cloud can't be reached when the Admin knows, with no button
   await ready({ ...pro, machine: { status: "ready", origin, unreachable: { cause: "host", since } } });
   let html = render().html;
   expect(html).toContain('data-cloud-unreachable="host"');
-  expect(html).toContain("Our hosting provider is restarting the machine the Cloud runs on. The Cloud and its files are safe, and it comes back on its own, usually within about 20 minutes.");
+  expect(html).toContain("Our hosting provider is restarting the Cloud&#x27;s machine. The Cloud is usually back within about 20 minutes.");
   expect(html).not.toContain("data-plan-open-cloud");
-  expect(html).not.toContain("Sign in there with your AI account");
+  expect(html).not.toContain("Open it to check your bots");
   push({ ...pro, machine: { status: "ready", origin, unreachable: { cause: "no_answer", since } } });
   html = render().html;
-  expect(html).toContain("The Cloud hasn&#x27;t answered for a few minutes. Nothing was lost, and we&#x27;ve been told.");
+  expect(html).toContain("The Cloud isn&#x27;t responding. Try connecting again shortly.");
   expect(html).not.toContain("data-plan-open-cloud");
   // The Cloud link opens nothing while it can't be reached, and does once it answers again.
   render({ linkRequest: 1 }); f.effects[1](); await flush();
@@ -358,7 +364,7 @@ it("says why a ready Cloud can't be reached when the Admin knows, with no button
 it("promises no included AI: the person signs in with their own account there", async () => {
   await ready({ ...pro, machine: { status: "ready", origin } });
   const html = render().html;
-  expect(html).toContain("Sign in there with your AI account or a key");
+  expect(html).toContain("Open it to check your bots and connect an AI if needed.");
   expect(html).not.toMatch(/included/i);
 });
 it("connects with one click, sending nothing from the page", async () => {
@@ -526,9 +532,9 @@ it("an ended trial is one message: what happens to the files, and Subscribe to k
   await ready({ ...free, entitlement: { plan: "free", status: "inactive", expiresAt: null, version: 6 }, machine: { status: "stopped", origin },
     trial: onTrial("ended", { deleteAt: ENDS + 3 * DAY, keep: "checkout" }), credit: { grantedUsd: 5, remainingUsd: 0, state: "used_up" } });
   const html = render().html;
-  all(html, ["Your free trial has ended", "The Cloud is stopped. Its files are kept until Oct 18, then deleted.", 'data-cloud-home="stopped"', ">The Cloud is stopped.</p>",
+  all(html, ["Your free trial has ended", "The Cloud is stopped. Its files are kept until Oct 18, then deleted.", 'data-cloud-home="stopped"', ">The Cloud is unavailable. Check your trial and payment status on your Plan page.</p>",
     "You&#x27;ve used all $5 of your Claude trial credit. To continue, sign in to Claude or ChatGPT in the Cloud or add an API key there. Separate charges may apply."]);
-  none(html, ["Subscribe again on your Plan page", "Your plan is not active right now", ...BUY]);
+  none(html, ["Check your Plan page for subscription options", "Your plan is not active right now", ...BUY]);
   expect(button("Subscribe to keep it")).toBeTruthy();
 });
 it("signed out or with no plan, the Add a Cloud button names the trial only when the Admin offers one, with its money-back", async () => {
@@ -580,7 +586,7 @@ it("a Team plan has no Cloud of its own: the team's Cloud under its name, Open {
   bridge.openTeam = vi.fn().mockResolvedValue(undefined);
   await ready(onTeam({ status: "ready", origin: "https://omb-t-2.fly.dev" }));
   let html = render().html;
-  all(html, ['data-cloud-team="true"', "Acme is ready. It keeps your team&#x27;s bots running 24/7", "Open Acme"]);
+  all(html, ['data-cloud-team="true"', "Acme is ready. Your team&#x27;s Cloud bots can work even when this computer is off.", "Open Acme"]);
   none(html, ["Setting up", "Reserving your machine", "Open My Cloud", PHONE, "is not ready yet"]);
   click("Open Acme"); await flush();
   expect(bridge.openTeam).toHaveBeenCalledExactlyOnceWith("team-acme"); expect(bridge.connectHome).not.toHaveBeenCalled();

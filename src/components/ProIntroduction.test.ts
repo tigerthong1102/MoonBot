@@ -49,8 +49,8 @@ const press = (label: string, Component = ProSettingsCard) => {
 
 it("for someone who may buy: what Cloud does, the Admin's lowest price and money-back; Start free trial and Compare plans both open the sheet, never the website", async () => {
   const html = await card(signedOut);
-  for (const text of ["StartupBot Cloud", "Keeps your bots and routines running 24/7, even when this computer is off.", "StartupBot Cloud plans from $15/month + tax.",
-    "A 14-day refund window applies to eligible purchases.", "StartupBot on this computer stays free and open source.", "Compare plans", "Start free trial", "Sign in to your Cloud plan"]) expect(html).toContain(text);
+  for (const text of ["StartupBot Cloud", "Cloud bots and routines can run even when this computer is off.", "StartupBot Cloud plans from $15/month + tax.",
+    "A 14-day refund window applies to eligible purchases.", "The desktop app is free and open source. AI providers may charge separately.", "Compare plans", "Start free trial", "Sign in to your Cloud plan"]) expect(html).toContain(text);
   for (const gone of ["OMB", "$89", "launch price", "New features first", "Get Pro", "StartupBot Pro", "OpenMausBot Cloud", "MausBot Cloud"]) expect(html).not.toContain(gone);
   press("Start free trial");
   expect(f.dispatch).toHaveBeenCalledWith({ type: "openCloudAdd", source: "app_settings" });
@@ -79,7 +79,7 @@ it("someone with a plan sees that plan and the way to it, never an offer, and Cl
     [plan({ entitlement: paid("pro", "inactive") }), "Pro · not active right now"],
     [plan({ purchase: { state: "confirming", tier: "personal" } }), "Personal · payment received"],
     [{ status: "unavailable", lastPlan: { tier: "personal", active: true } }, "Personal · checking with StartupBot Cloud…"],
-    [{ status: "reauth-required", message: "expired", lastPlan: { tier: "max", active: true } }, "Sign in again to use the Cloud on this computer. Your plan is not affected."],
+    [{ status: "reauth-required", message: "expired", lastPlan: { tier: "max", active: true } }, "Sign in again on this computer to check your Cloud plan and access."],
   ] as const) {
     const html = await card(state as CloudAccountState);
     expect(html).toContain(text); expect(html).toContain("StartupBot Cloud settings");

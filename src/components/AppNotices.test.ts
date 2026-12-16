@@ -205,8 +205,8 @@ describe("the card after the update", () => {
   it("offers the free trial to someone signed out who has used the app before, in the Admin's numbers, with Start free trial and Show me how", async () => {
     returning();
     const html = await launch();
-    const words = [INTRO, "Free for 7 days", "StartupBot Cloud runs your bots for you in the cloud, always on.", "Routines run on time, day and night",
-      "Reach your bots from your phone, even with this computer off", "$5 of Claude credit to start", "Then from $15/month + tax. Cancel any time.",
+    const words = [INTRO, "Free for 7 days", "Run bots on StartupBot Cloud. Tasks that use this computer still need it to be awake with the app open.", "Schedule routines for any time of day",
+      "Reach your bots from your phone, even with this computer off", "$5 in Claude credit for eligible trials", "Card required. Plans start at $15/month plus tax. Billing starts automatically unless you cancel before the trial ends. Check your trial terms at checkout.",
       "A 14-day refund window applies to eligible purchases.", "Start free trial", "Show me how", "Sign in to your Cloud plan", "Not now"];
     for (const text of words) expect(html).toContain(text);
     for (let i = 1; i < words.length; i++) expect(html.indexOf(words[i - 1]!), words[i]).toBeLessThan(html.indexOf(words[i]!));
@@ -233,7 +233,7 @@ describe("the card after the update", () => {
     offer = null; expect(await relaunch()).not.toContain(INTRO);
     offer = { ...TRIAL_OFFER, refundDays: undefined, creditUsd: undefined };
     html = await relaunch();
-    expect(html).toContain(INTRO); expect(html).toContain("Voice and cloud desktops by Boat included");
+    expect(html).toContain(INTRO); expect(html).toContain("Check your plan for limits on voice and cloud desktops from Boat");
     expect(html).not.toContain("money-back"); expect(html).not.toContain("Claude credit");
   });
 
@@ -538,7 +538,7 @@ describe("What's new after the update", () => {
     const html = await launch();
     expect(html).toContain("Get Pro");
     expect(html).not.toContain("See the new Cloud");
-    expect(html).not.toContain("Start a Team");
+    expect(html).not.toContain("View team plans");
     expect(window.ogb?.openExternal).not.toHaveBeenCalled();
   });
 
@@ -551,7 +551,7 @@ describe("What's new after the update", () => {
       expect(html).not.toContain(PRO); expect(html).not.toContain("Get Pro");
       expect(steps()).toEqual([step("seen", "server", "own_plan", true)]);
     }
-    press("Start a Team"); await flush();
+    press("View team plans"); await flush();
     expect(f.dispatch, "the app's own Add a Cloud, which lists the Team plan").toHaveBeenCalledWith({ type: "openCloudAdd", source: "app_whats_new_team" });
     expect(window.ogb?.openExternal).not.toHaveBeenCalled();
     await keptForGood();
@@ -1296,7 +1296,7 @@ describe("What's new for everyone once more: your own server, the sponsor's, the
 
   it("your own server names Settings' page and steps as the app does; its button opens Settings → Devices at Add your own server and ends it for good", async () => {
     const html = await launch();
-    expect(html).toContain("Pick a Mac or Linux machine you can sign in to with SSH, like a Mac mini at home or one you rent. StartupBot installs itself there and stays connected. It&#x27;s in Settings → Devices → Add a device → Your own server.");
+    expect(html).toContain("Choose a Mac or Linux machine you can access over SSH. To install StartupBot there and connect remotely, go to Settings → Devices → Add a device → Your own server.");
     press("Add your own server"); await flush();
     expect(f.dispatch).toHaveBeenCalledWith({ type: "toggleAppSettings", open: true, section: "devices" });
     expect(takeServerSetup(), "Devices opens Add your own server once").toBe(true);
@@ -1356,7 +1356,7 @@ describe("What's new for everyone once more: your own server, the sponsor's, the
     f.state.config.onboarding.hintsSeen = [...hints(), "cloud-setup-hidden", CLOUD_WELCOME_DONE];
     const member = await relaunch();
     expect(member, "nothing for a member on the team's page").not.toContain("data-whats-new");
-    for (const sale of ["Get Pro", "Start a Team", "Invite your team", "See the new Cloud"]) expect(member).not.toContain(sale);
+    for (const sale of ["Get Pro", "View team plans", "Invite your team", "See the new Cloud"]) expect(member).not.toContain(sale);
   });
 
   for (const metChief of [false, true]) {
@@ -1750,7 +1750,7 @@ describe("the Teams What's new", () => {
         expect(steps()).toEqual([]);
       } else {
         expect(html).toContain('data-teams-popup="got-it"');
-        expect(html).not.toContain("Start a Team");
+        expect(html).not.toContain("View team plans");
         expect(steps()).toContain("seen");
       }
     }
@@ -1761,7 +1761,7 @@ describe("the Teams What's new", () => {
     onTeamCloud("admin", "browser");
     const html = await launch();
     expect(slidesOf(html)).toEqual(["team"]);
-    expect(html).toContain("Invite your team"); expect(html).not.toContain("Start a Team"); expect(html).not.toContain(TITLE);
+    expect(html).toContain("Invite your team"); expect(html).not.toContain("View team plans"); expect(html).not.toContain(TITLE);
     press("Invite your team"); await flush();
     expect(window.open, "a Cloud's page opens links as a browser does").toHaveBeenCalledWith("https://admin.openmausbot.com/cloud/team/team-acme/people?do=invite", "_blank", "noopener,noreferrer");
     expect(vi.mocked(track)).toHaveBeenCalledWith("whats_new", expect.objectContaining({ action: "invite", slide: "team", audience: "team_admin", campaign: WHATS_NEW_NOTICE }));
@@ -1842,7 +1842,7 @@ describe("bots together by default", () => {
     expect(html).toContain("Your bots are in one list now");
     expect(html).toContain("Let your Clouds&#x27; bots run commands on this computer");
     expect(html, "nothing sold to someone with a plan and a team").not.toContain("Get Pro");
-    expect(html).not.toContain("Start a Team");
+    expect(html).not.toContain("View team plans");
     expect(together.on(), "open on its first slide: the notice is not shown, so main turns nothing on").toBe(false);
     expect(await settle()).toContain(SLIDE);
     expect(together.on(), "still nothing while the person stays on the first slides").toBe(false);
@@ -1895,7 +1895,7 @@ describe("bots together by default", () => {
     const html = await launch();
     expect(slidesOf(html)).toEqual(["server", "pro", "together"]);
     expect(html).toContain("Meet the new StartupBot Cloud");
-    expect(html).not.toContain("Start a Team");
+    expect(html).not.toContain("View team plans");
   });
 
   it("someone who already saw this What's new never gets the carousel again for the notice: the corner notice, as before", async () => {
@@ -2101,8 +2101,8 @@ describe("ModelGo's sponsor card, once more on its own", () => {
 
 describe("the StartupBot Cloud popup, once after the update", () => {
   const TITLE = "Keep your bots working with StartupBot Cloud", POPUP = "data-cloud-offer-popup";
-  const POINTS = ["Your bots keep running when this computer is off or asleep", "Reach them from your phone, wherever you are", "Nothing to set up: we run it for you"];
-  const PRICE = "Plans from $15 a month", CREDIT = "Your first month includes Claude credit";
+  const POINTS = ["Cloud bots can work while this computer is off or asleep", "Reach them from your phone, wherever you are", "We manage the Cloud for you"];
+  const PRICE = "Plans from $15 a month plus tax", CREDIT = "Eligible trials or plans include Claude credit";
   const credit = (usd: number) => ({ cpus: 1, memoryMb: 1024, diskGb: 10, maxDiskGb: 10, computers: 1, computerHours: 10, voiceCharacters: 1, claudeCreditUsdPerMonth: usd, claudeCreditFirstMonthOnly: true as const });
   // What the Admin offers now: no trial, each plan's first month with Claude credit.
   const LIVE_OFFER: CloudOffer = { plans: [{ tier: "starter", label: "Starter", amount: 1500, allowances: credit(3) }, { tier: "pro", label: "Pro", amount: 4900, allowances: credit(5) },
@@ -2131,11 +2131,11 @@ describe("the StartupBot Cloud popup, once after the update", () => {
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "setTimeout", "clearTimeout"] });
   });
 
-  it("shows a few seconds into a quiet launch to someone signed out: what Cloud gives, the Admin's price and credit, Get StartupBot Cloud and Not now", async () => {
+  it("shows a few seconds into a quiet launch to someone signed out: what Cloud gives, the Admin's price and credit, View Cloud plans and Not now", async () => {
     const shown = await showsAfterQuiet(launch());
-    for (const text of [TITLE, ...POINTS, PRICE, CREDIT, "Get StartupBot Cloud", "Not now"]) expect(shown).toContain(text);
+    for (const text of [TITLE, ...POINTS, PRICE, CREDIT, "View Cloud plans", "Not now"]) expect(shown).toContain(text);
     expect(shown).toContain(POPUP); expect(shown).toContain('aria-modal="true"');
-    expect(tree().filter(node => node.type === "button"), "Get StartupBot Cloud, Not now, close").toHaveLength(3);
+    expect(tree().filter(node => node.type === "button"), "View Cloud plans, Not now, close").toHaveLength(3);
     expect(launchNotice()).toBe(CLOUD_OFFER_NOTICE); expect(launchDialogShown(), "it owns the launch").toBe("notices");
     expect(events()).toEqual([{ action: "shown", campaign: "cloud-offer-2026-12" }]);
     expect(await settle(), "stays up, counted once").toContain(TITLE);
@@ -2150,8 +2150,8 @@ describe("the StartupBot Cloud popup, once after the update", () => {
     expect(render()).toContain("ModelGo is now in StartupBot");
   });
 
-  it("Get StartupBot Cloud opens the app's own Cloud purchase, tagged as this popup, and it never shows again", async () => {
-    await showsAfterQuiet(launch()); press("Get StartupBot Cloud"); await flush();
+  it("View Cloud plans opens the app's own Cloud purchase, tagged as this popup, and it never shows again", async () => {
+    await showsAfterQuiet(launch()); press("View Cloud plans"); await flush();
     expect(f.dispatch).toHaveBeenCalledWith({ type: "openCloudAdd", source: "update_popup" });
     expect(events().at(-1)).toEqual({ action: "clicked", campaign: "cloud-offer-2026-12" });
     await gone();
@@ -2198,7 +2198,7 @@ describe("the StartupBot Cloud popup, once after the update", () => {
     offer = { ...LIVE_OFFER, plans: [{ tier: "starter", amount: 1900 }] };
     forget();
     const plain = await relaunch().then(quiet);
-    expect(plain, "the Admin's own price").toContain("Plans from $19 a month"); expect(plain, "no credit on that plan").not.toContain(CREDIT);
+    expect(plain, "the Admin's own price").toContain("Plans from $19 a month plus tax"); expect(plain, "no credit on that plan").not.toContain(CREDIT);
   });
 
   it("never on a Cloud's own page, a server's page or in client mode", async () => {
@@ -2259,7 +2259,7 @@ describe("the StartupBot Cloud popup, once after the update", () => {
     expect(await relaunch().then(quiet)).toContain(TITLE);
   });
 
-  it("focus starts on the dialog itself, never on Get StartupBot Cloud", async () => {
+  it("focus starts on the dialog itself, never on View Cloud plans", async () => {
     const html = await showsAfterQuiet(launch());
     expect(html).toMatch(/data-cloud-offer-popup="" tabindex="-1"/);
     expect(html, "no button marked to take focus").not.toContain("data-primary");
@@ -2347,7 +2347,7 @@ describe("the StartupBot Cloud popup where the server lets it come back", () => 
   it("no plan: the same popup with Don't show again, marked shown for the day, then at most once in fourteen days", async () => {
     expect(await launch(), "not at once").not.toContain(TITLE);
     const shown = await quiet();
-    for (const text of [TITLE, "Your bots keep running when this computer is off or asleep", "Reach them from your phone, wherever you are", "Nothing to set up: we run it for you", "Plans from $15 a month", "Get StartupBot Cloud", "Not now", NEVER]) expect(shown).toContain(text);
+    for (const text of [TITLE, "Cloud bots can work while this computer is off or asleep", "Reach them from your phone, wherever you are", "We manage the Cloud for you", "Plans from $15 a month plus tax", "View Cloud plans", "Not now", NEVER]) expect(shown).toContain(text);
     expect(shown).not.toMatch(/money-back|refund|free trial|discount|a year/i);
     expect(events()).toEqual([{ action: "shown", campaign: "cloud-offer-2026-12", variant: "cloud" }]);
     expect(hints()).toContain(shownNow()); expect(hints(), "the one-time popup counts as seen with it").toContain(CLOUD_OFFER_NOTICE);
@@ -2360,9 +2360,9 @@ describe("the StartupBot Cloud popup where the server lets it come back", () => 
     expect(hints().filter(id => id.startsWith("cloud-popup-s")), "one entry, replaced").toEqual([shownNow()]);
   });
 
-  it("Get StartupBot Cloud opens the usual purchase with the popup's own source; Don't show again ends it for good", async () => {
+  it("View Cloud plans opens the usual purchase with the popup's own source; Don't show again ends it for good", async () => {
     await launch(); await quiet();
-    press("Get StartupBot Cloud"); await flush();
+    press("View Cloud plans"); await flush();
     expect(f.dispatch).toHaveBeenCalledWith({ type: "openCloudAdd", source: "cloud_popup" });
     now += 15 * DAY;
     expect(await relaunch().then(quiet)).toContain(TITLE);
@@ -2428,7 +2428,7 @@ describe("the StartupBot Cloud popup where the server lets it come back", () => 
     onMyCloud();
     expect(await launch(), "not at once").not.toContain(UPGRADE_TITLE);
     const shown = await quiet();
-    for (const text of [UPGRADE_TITLE, "4 GB of memory and 2 CPUs, so more bots can work at once", "2 cloud desktops running at once", "50 cloud desktop hours a month", "Storage that grows to 100 GB",
+    for (const text of [UPGRADE_TITLE, "4 GB of memory and 2 CPUs for your bots", "2 cloud desktops running at once", "50 cloud desktop hours a month", "Up to 100 GB of storage",
       "$49 a month. Today you pay only for the rest of this month.", "Upgrade to Pro", "Not now", NEVER]) expect(shown).toContain(text);
     expect(shown).not.toContain(TITLE); expect(shown).not.toMatch(/money-back|refund|free trial|discount|a year|faster/i);
     expect(events()).toEqual([{ action: "shown", campaign: "cloud-offer-2026-12", variant: "upgrade" }]);

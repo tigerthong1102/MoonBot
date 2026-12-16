@@ -116,8 +116,8 @@ function ModeCards({ options, selected, compact, onChoose }: {
       className={cn(
         "grid gap-2.5",
         compact
-          ? options.length === 4 ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3"
-          : "grid-cols-1 sm:grid-cols-2",
+          ? options.length === 4 ? "grid-cols-2 @min-[40rem]/device-panel:grid-cols-4" : "grid-cols-1 @min-[28rem]/device-panel:grid-cols-3"
+          : "grid-cols-1 @min-[24rem]/device-panel:grid-cols-2",
       )}
     >
       {options.map((option) => {
@@ -130,8 +130,8 @@ function ModeCards({ options, selected, compact, onChoose }: {
             aria-pressed={active}
             onClick={() => onChoose(option.kind)}
             className={cn(
-              "group relative flex cursor-pointer text-start rounded-xl bg-menu transition-colors duration-[120ms] motion-reduce:transition-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus",
-              compact ? "flex-row items-center gap-2.5 px-3 py-2.5" : "flex-col items-start gap-2 p-4",
+              "group relative flex min-h-11 min-w-0 cursor-pointer text-start rounded-xl bg-menu transition-colors duration-[120ms] motion-reduce:transition-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus",
+              compact ? "flex-col items-center justify-center gap-1 px-2 py-2 text-center @min-[28rem]/device-panel:flex-row @min-[28rem]/device-panel:gap-2.5 @min-[28rem]/device-panel:px-3 @min-[28rem]/device-panel:text-start" : "flex-col items-start gap-2 p-4",
               active
                 ? "bg-ink/[0.06] shadow-[inset_0_0_0_1px_var(--color-accent)]"
                 : "shadow-[inset_0_0_0_0.5px_var(--settings-edge)] hover:bg-menu-hover",
@@ -140,8 +140,8 @@ function ModeCards({ options, selected, compact, onChoose }: {
             <span aria-hidden="true" className={cn("flex shrink-0 items-center justify-center", active ? "text-accent-text" : "text-ink-secondary")}>
               {compact ? option.icon : <SettingsMark>{option.icon}</SettingsMark>}
             </span>
-            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span className={cn("truncate font-medium leading-5 text-ink", compact ? "text-[13px]" : "text-[14px]")}>{option.title}</span>
+            <span className="flex min-w-0 max-w-full flex-1 flex-col gap-0.5">
+              <span className={cn("whitespace-normal font-medium leading-5 text-ink", compact ? "text-[13px]" : "text-[14px]")}>{option.title}</span>
               {!compact && <span className="text-[13px] leading-[18px] text-ink-secondary">{option.subtitle}</span>}
             </span>
           </button>
@@ -253,11 +253,11 @@ export function AddDevicePanel(props: AddDeviceProps) {
   ];
 
   return (
-    <div data-add-panel="" data-add-step={kind ?? "choose"} className="flex flex-col gap-4">
+    <div data-add-panel="" data-add-step={kind ?? "choose"} className="@container/device-panel flex flex-col gap-4 [overflow-wrap:anywhere]">
       <div ref={heading} tabIndex={-1} role="group" aria-label={title} className="flex flex-col gap-1 px-4 outline-none!">
         {!setSub && <>
           <button type="button" data-add-back="" onClick={back} aria-label={kind && !start ? t("devicesPage.addFlow.backToChoose") : t("devicesPage.addFlow.backToList")}
-            className="-ms-1.5 inline-flex h-7 w-fit cursor-pointer items-center gap-0.5 rounded-full pe-2 ps-1 text-[13px] font-medium leading-5 text-ink-secondary hover:bg-ink/[0.05] hover:text-ink">
+            className="-ms-1.5 inline-flex min-h-7 max-sm:min-h-11 max-sm:min-w-11 max-w-full w-fit cursor-pointer items-center gap-0.5 rounded-full pe-2 ps-1 text-[13px] font-medium leading-5 text-ink-secondary hover:bg-ink/[0.05] hover:text-ink">
             <ChevronLeft size={16} aria-hidden="true" className="rtl:-scale-x-100" />{backTo}
           </button>
           <h3 data-add-title="" className="text-[17px] font-semibold leading-6 tracking-[-0.01em] text-ink">{title}</h3>
@@ -323,7 +323,7 @@ export function AddDevicePanel(props: AddDeviceProps) {
             {kind === "cloud" && onGetCloud && (
               <div className="flex flex-col items-start gap-3">
                 <p className={BODY}>{t("devicesPage.addFlow.cloudLine", { app: productName() })}</p>
-                <button type="button" data-get-cloud="" className="ui-button ui-button-primary" onClick={onGetCloud}>{t("devicesPage.addFlow.seePlans")}</button>
+                <button type="button" data-get-cloud="" className="ui-button ui-button-primary max-w-full whitespace-normal max-sm:min-h-11 max-sm:min-w-11" onClick={onGetCloud}>{t("devicesPage.addFlow.seePlans")}</button>
                 <p className="text-[12px] leading-4 text-ink-tertiary">{t("devicesPage.addFlow.cloudLeaves")}</p>
               </div>
             )}

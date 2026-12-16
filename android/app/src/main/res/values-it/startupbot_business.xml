@@ -3,7 +3,7 @@
     <string name="ken_business_title">Tipo di attività</string>
     <string name="ken_business_custom">Descrivi il tipo di attività</string>
     <string-array name="ken_business_choices">
-        <item>Da definire</item>
+        <item>Non lo so ancora</item>
         <item>Altro — specifica</item>
         <item>Software in abbonamento</item>
         <item>Agenzia o libero professionista</item>

@@ -14,9 +14,14 @@ export function reportFor(record) {
     return task.id;
 }
 
+// For control checks only. Preserve the original spelling and count the full input against length limits.
+export function textForControlCheck(value) {
+  return value.replace(/(?<=\p{L})\u200c(?=\p{L})/gu,"");
+}
+
 function validText(value) {
   return typeof value==="string" && value.trim() && value.length<=600 &&
-    !/[\p{Cc}\p{Cf}\p{Cs}]/u.test(value.replaceAll("\n",""));
+    !/[\p{Cc}\p{Cf}\p{Cs}]/u.test(textForControlCheck(value).replaceAll("\n",""));
 }
 
 export function recordOutcome(record,{task,confirm,outcome}) {

@@ -1176,7 +1176,7 @@
   "cloudBuy.pay.planTrial.one": "{plan}・1日無料・今回のお支払いは{due}です。トライアル終了前に解約しない限り、終了時に月額料金の請求が始まります。",
   "cloudBuy.pay.planTrial.many": "{plan}・{days}日間無料・今回のお支払いは{due}です。トライアル終了前に解約しない限り、終了時に月額料金の請求が始まります。",
   "cloudBuy.pay.planPaid": "{plan}・月額{price}＋税",
-  "cloudBuy.pay.setup": "新しいCloudをセットアップ",
+  "cloudBuy.pay.setup": "新しいCloudの初期設定",
   "cloudBuy.pay.setupHint": "約2分、すべて自動で完了します",
   "cloudBuy.pay.copy": "リンクをコピー",
   "cloudBuy.pay.copied": "リンクをコピーしました",

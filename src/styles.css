@@ -1973,6 +1973,25 @@ body {
   line-height: 20px;
   font-weight: 500;
 }
+.workspace-backup-row,
+[data-settings-dialog]:has(#backup-export, #backup-import) {
+  overflow-wrap: anywhere;
+}
+.workspace-backup-row [data-settings-control] {
+  max-width: 100%;
+}
+@media (width < 640px) {
+  .workspace-backup-row [data-settings-control] {
+    flex-basis: 100%;
+    justify-content: end;
+  }
+  [data-settings-dialog]:has(#backup-export, #backup-import) :is(button, input) {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
+[data-settings-look] .workspace-backup-row .ui-button,
+[data-settings-dialog]:has(#backup-export, #backup-import) .ui-button,
 [data-settings-look] [data-server-row] .ui-button,
 [data-settings-look] [data-settings-page-open="devices"] .ui-button {
   height: auto;
@@ -1982,6 +2001,7 @@ body {
   overflow-wrap: anywhere;
 }
 @media (width < 640px) {
+  [data-settings-look] .workspace-backup-row button,
   [data-settings-look] [data-server-row] button,
   [data-settings-look] [data-settings-page-open="devices"] .ui-button {
     min-height: 44px;

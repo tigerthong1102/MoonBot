@@ -17,7 +17,7 @@ const entry = readFileSync(join(dist, "index.html"), "utf8");
 const cssPath = entry.match(/<link rel="stylesheet"[^>]*href="\/([^"]+)"/)[1];
 const css = readFileSync(join(dist, cssPath), "utf8").replace(/url\(\/?assets\/([\w.-]+\.woff2)\)/g,
   (_, font) => "url(data:font/woff2;base64," + readFileSync(join(dist, "assets", font)).toString("base64") + ")");
-const mode = moves || process.env.SERVER_SCENES ? "server" : process.env.CONNECTION_SCENES ? "connection" : process.env.LANGUAGE_SCENES ? "language" : process.env.DEVICE_SCENES ? "device" : process.env.CALL_SCENES ? "call" : process.env.COMPOSER_SCENES ? "composer" : process.env.APPROVAL_SCENES ? "approval" :
+const mode = process.env.BACKUP_SCENES ? "backup" : moves || process.env.SERVER_SCENES ? "server" : process.env.CONNECTION_SCENES ? "connection" : process.env.LANGUAGE_SCENES ? "language" : process.env.DEVICE_SCENES ? "device" : process.env.CALL_SCENES ? "call" : process.env.COMPOSER_SCENES ? "composer" : process.env.APPROVAL_SCENES ? "approval" :
   process.env.ACCESS_SCENES ? "access" : process.env.SETUP_SCENES ? "setup" : "billing";
 const bundle = await build({
   entryPoints: [`scripts/l10n/${mode === "setup" ? "billing" : mode}-scenes.jsx`], bundle: true, platform: "browser", format: "iife", loader: { ".css": "empty", ".png": "dataurl" },
@@ -30,6 +30,7 @@ const bundle = await build({
   define: { "process.env.NODE_ENV": '"production"', "import.meta.env": "{}", "import.meta.glob": "fixtureImages" },
 });
 const views = {
+  backup: ["scope", "export", "import", "preview", "blocked", "restart"],
   server: moves ? ["move", "moveFailed"] : ["lendOff", "lendOn", "update", "cantReach", "signedOut", "insecure", "permissions", "paused", "move"],
   connection: ["connectionEmpty", "connectionForm", "connectionInline", "connectionCode", "addressHidden", "addressVisible"],
   language: ["languageSystem", "languageChoice", "languageMenu"],
@@ -101,7 +102,7 @@ try {
         if (heading && heading.getBoundingClientRect().top < root.getBoundingClientRect().top) failures.push("hidden title");
         const warning = root.querySelector("#cloud-cancel-warning, p[data-autofocus]");
         if (warning && (warning.getBoundingClientRect().top < root.getBoundingClientRect().top || warning.getBoundingClientRect().top > innerHeight - 20)) failures.push("warning above viewport");
-        const nodes = root.querySelectorAll("[data-server-row],[data-server-where],[data-server-state],[data-lend-line],[data-server-behind],button,[data-pairing-details] summary,textarea,[data-own-server-link],[data-own-server-code],p,h1,h2,h3,li,[data-composer-sources] input,[data-composer-sources] summary,[data-composer-sources] select:not([aria-hidden=true]),[data-ask-card=approval] bdi,[data-approval-scope],[data-share-bot] label,[data-share-bot] bdi,[data-share-bot] input,#confirm-dialog-body,legend,code,[role=status],[data-dialog-title],[data-setting-row]");
+        const nodes = root.querySelectorAll("[data-backup-summary] dt,[data-backup-summary] dd,#backup-import bdi,#backup-import input,#backup-export input,[data-settings-dialog]:has(#backup-import) input,[data-server-row],[data-server-where],[data-server-state],[data-lend-line],[data-server-behind],button,[data-pairing-details] summary,textarea,[data-own-server-link],[data-own-server-code],p,h1,h2,h3,li,[data-composer-sources] input,[data-composer-sources] summary,[data-composer-sources] select:not([aria-hidden=true]),[data-ask-card=approval] bdi,[data-approval-scope],[data-share-bot] label,[data-share-bot] bdi,[data-share-bot] input,#confirm-dialog-body,legend,code,[role=status],[data-dialog-title],[data-setting-row]");
         for (const node of nodes) {
           if (!node.getClientRects().length || node.closest(".sr-only")) continue;
           const name = node.id || node.tagName;
@@ -151,7 +152,14 @@ try {
       if (output && width === 320 && font === 16) {
         const { data } = await page.send("Page.captureScreenshot", { format: "png" });
         writeFileSync(join(output, row.id + "-" + view + ".png"), Buffer.from(data, "base64"));
-        if (mode === "server" || mode === "device" || mode === "call" || ["commands", "stop", "mention", "command", "menuWide", "menuCompact", "phone", "edit", "cancel", "replace", "late", "pending", "devices", "intent", "signin", "files", "lent", "welcome", "usage"].includes(view)) {
+        if (mode === "backup" || mode === "server" || mode === "device" || mode === "call" || ["commands", "stop", "mention", "command", "menuWide", "menuCompact", "phone", "edit", "cancel", "replace", "late", "pending", "devices", "intent", "signin", "files", "lent", "welcome", "usage"].includes(view)) {
+          if (mode === "backup" && view === "preview") {
+            for (const [part, selector] of [["notice", "[data-backup-summary] li:nth-child(3)"], ["warning", "[data-backup-summary] + div"]]) {
+              await page.evaluate(`document.querySelector("${selector}").scrollIntoView({block:"start",behavior:"instant"})`);
+              const shot = await page.send("Page.captureScreenshot", { format: "png" });
+              writeFileSync(join(output, row.id + "-" + view + "-" + part + ".png"), Buffer.from(shot.data, "base64"));
+            }
+          }
           if (moves && await page.evaluate(`(() => {
             const dialog = document.querySelector("[role=alertdialog]");
             if (dialog.scrollHeight < dialog.clientHeight * 1.75) return false;

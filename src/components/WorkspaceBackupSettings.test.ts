@@ -182,6 +182,28 @@ describe("Settings full backups", () => {
     expect(render().html).toContain("Fully quit StartupBot");
   });
 
+  it.each(["upload", "preview"])("discards a late %s after closing the import dialog", async (phase) => {
+    await ready();
+    open("import");
+    const file = new File(["fixture"], "closed.ombbackup");
+    render().nodes.find(node => node.props.type === "file")!.props.onChange!({ target: { files: [file] } });
+    change(render().nodes.find(node => node.props.type === "password")!, "fixture password");
+    let finish!: (value: unknown) => void;
+    const pending = new Promise(resolve => { finish = resolve; });
+    fixture.api.mockResolvedValueOnce(phase === "upload" ? pending : { id: "upload" })
+      .mockResolvedValueOnce(phase === "preview" ? pending : { id: "stage-closed", summary });
+    submit(formOf("backup-import")); await flush();
+    render().nodes.find(node => node.type === "button" && node.props.children === "Cancel")!.props.onClick!();
+    finish(phase === "upload" ? { id: "upload" } : { id: "stage-closed", summary });
+    await flush();
+    open("import");
+    const html = render().html;
+    expect(html).not.toContain("Validated backup");
+    expect(html).not.toContain("Replace installation");
+    expect(html).not.toContain("closed.ombbackup");
+    expect(fixture.api).toHaveBeenCalledTimes(phase === "upload" ? 2 : 3);
+  });
+
   it("does not offer a replacement after failed password validation", async () => {
     await ready();
     open("import");
@@ -233,7 +255,8 @@ describe("Settings full backups", () => {
     storage.set("omb-pending-workspace-restore", "stage-id"); storage.set("omb-drafts", "old");
     fixture.api.mockResolvedValueOnce({ busy: false, restoreBlockedId: "stage-id", restoreBlockedReason: "Existing app automations must be reviewed." });
     render(true); fixture.effects[0](); await flush();
-    expect(render(true).html).toContain("The restore was canceled because the destination has app automations or held event receipts.");
+    expect(render(true).html).toContain("The restore was canceled to protect app automations or event records on this installation. Your data is unchanged.");
+    expect(render(true).html).not.toContain("Restoring chat drafts");
     expect(render(true).html).toContain("Return to this installation");
     expect(render(true).html).not.toContain("This does not undo the installation restore");
     expect(storage.get("omb-drafts")).toBe("old");

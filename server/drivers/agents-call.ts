@@ -460,7 +460,13 @@ export async function callTool(called: string, input: Json, context: ToolCallCon
     return { text: JSON.stringify(r) };
   }
   if (name === "list_team_setup") {
-    return { text: JSON.stringify(await api("/api/internal/team-setup-catalog")) };
+    const work = args;
+    if (work.bot_id == null && work.focus == null && work.server == null) return { text: JSON.stringify(await api("/api/internal/team-setup-catalog")) };
+    if (typeof work.bot_id !== "string" || !work.bot_id.trim() || typeof work.focus !== "string" ||
+        (work.server != null && typeof work.server !== "string")) return { text: "Work needs bot_id and focus keywords.", isError: true };
+    const query = new URLSearchParams({ workBot: work.bot_id, focus: work.focus });
+    if (typeof work.server === "string") query.set("server", work.server);
+    return { text: JSON.stringify(await api("/api/internal/team-setup-catalog?" + query)) };
   }
   if (name === "list_team_library") {
     return { text: JSON.stringify(await api("/api/internal/team-library")) };

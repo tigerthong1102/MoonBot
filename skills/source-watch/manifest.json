@@ -1,0 +1,9 @@
+{
+  "id": "source-watch",
+  "name": "Source watch",
+  "version": "1.0.0",
+  "description": "Monitor authorized sources for material changes. Verify evidence for a short, dated report.",
+  "defaultEnabled": true,
+  "triggerTerms": ["$source-watch", "theo dõi tin tức", "bản tin hằng ngày", "bot tin tức", "thu thập dữ liệu hàng ngày", "crawl dữ liệu", "cào dữ liệu", "theo dõi biến động giá", "monitor public sources", "daily news digest", "daily crawl", "monitor competitor prices", "watch a feed"],
+  "requiredCapabilities": []
+}

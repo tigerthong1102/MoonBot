@@ -680,7 +680,17 @@
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
-        "properties": {}
+        "properties": {
+          "bot_id": {
+            "type": "string"
+          },
+          "focus": {
+            "type": "string"
+          },
+          "server": {
+            "type": "string"
+          }
+        }
       }
     },
     {

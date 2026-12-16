@@ -1,0 +1,31 @@
+const a = args;
+if (!a || typeof a.watch !== "string" || !/^[a-zA-Z][a-zA-Z0-9_-]{0,39}$/.test(a.watch) ||
+    !Number.isSafeInteger(a.endsAt)) throw Error("Invalid watch");
+if (now >= a.endsAt) return { done: true, state: null };
+if (typeof a.url !== "string" || a.url.length > 512 ||
+    !/^https:\/\/[a-zA-Z0-9.-]+\.[a-zA-Z]{2,63}\/[a-zA-Z0-9_./~-]*$/.test(a.url) ||
+    /\/\.{1,2}(?:\/|$)/.test(a.url)) throw Error("Use the approved public feed URL");
+const scope = JSON.stringify([a.watch, a.url, a.endsAt]);
+if (state && state.scope !== scope) throw Error("Create a new watch for a changed scope");
+const response = await fetch(a.url, { method: "GET" });
+if (response.status !== 200) throw Error("Feed unavailable");
+const page = await response.json();
+if (!page || !Array.isArray(page.items) || page.next_url || page.items.length > 80) throw Error("Incomplete feed");
+const items = [];
+for (const entry of page.items) {
+  const id = entry?.id;
+  if (typeof id !== "string" || !/^[!-~]{1,220}$/.test(id) ||
+      items.some(old => old.id === id)) throw Error("Invalid or duplicate ID");
+  const date = entry.date_modified;
+  if (date !== undefined && (typeof date !== "string" || date.length > 40 ||
+      !Number.isFinite(Date.parse(date)))) throw Error("Invalid observation");
+  items.push({ id, date: date ?? null });
+}
+const result = { state: { scope, items } };
+if (state) {
+  const changed = items.filter(row => !state.items.some(old => old.id === row.id && old.date === row.date)).length;
+  const missing = state.items.filter(old => !items.some(row => row.id === old.id)).length;
+  if (changed + missing) result.send = { prompt: "Recheck the approved feed. New or updated items " + changed +
+    ". No longer listed " + missing + ". Confirm at the source before drawing conclusions." };
+}
+return result;

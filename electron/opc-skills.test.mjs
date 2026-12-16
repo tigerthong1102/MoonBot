@@ -13,6 +13,10 @@ it("uses enabled library instructions locally and respects opt out",async()=>{
   expect(skills.pick({},"Sản xuất phim giới thiệu").name).toBe("video-studio");
   expect(skills.pick({},"Ken vận hành công ty").name).toBe("ken-operations");
   expect(skills.pick({},"Ken daily operations").excerpt).toContain("prior commitments");
+  expect(skills.pick({},"ledger reconciliation").excerpt).toContain("read-only evidence");
+  expect(skills.pick({},"đối soát kế toán")?.name).toBe("kiem-toan");
+  expect(skills.pick({},"daily news digest")?.name).toBe("source-watch");
+  expect(skills.pick({},"crawl dữ liệu",null)).toBeUndefined();
   expect(skills.pick({},"Build a dashboard").name).toBe("data-dashboards");
   expect(skills.pick({},"Build a dashboard",null)).toBeUndefined();
   expect(skills.pick({},"campaign plan")).toBeUndefined();

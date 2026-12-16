@@ -385,8 +385,10 @@ const TOOL_DEFINITIONS = [
   },
   {
     name: "list_team_setup",
-    description: "Chief of Staff only: list authorized teams, teammate IDs, and exact engine/model choices for team setup. Call before proposing configuration; never invent model IDs. Existing thread models are independent of bot defaults.",
-    inputSchema: { type: "object", additionalProperties: false, properties: {} },
+    description: "Chief only. Authorized team IDs and models before setup. For enabled skills and MCP selection pass bot_id, focus keywords and optional server.",
+    inputSchema: { type: "object", additionalProperties: false, properties: {
+      bot_id: { type: "string" }, focus: { type: "string" }, server: { type: "string" },
+    } },
   },
   {
     name: "list_team_library",

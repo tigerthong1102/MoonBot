@@ -7,7 +7,7 @@
     <string name="team_progress">Étapes</string>
     <string name="team_cost">Coût</string>
     <string name="team_pending">En attente</string>
-    <string name="team_uncertain">Envoi non confirmé. Vérifiez la consommation avant de recommencer.</string>
+    <string name="team_uncertain">Réception non confirmée. Vérifiez votre consommation avant de recommencer.</string>
     <string name="team_changed">Le compte ou le forfait a changé. Actualisez vos données de consommation.</string>
     <string name="team_chief">Stratégie</string>
     <string name="team_sales_desk">Ventes</string>

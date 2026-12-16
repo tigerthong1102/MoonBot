@@ -18,13 +18,13 @@
     <string name="ui_thread_untitled">Fil sans titre</string>
     <string name="ui_run_deleted">Agent supprimé</string>
     <string name="ui_run_maus">Cet ordinateur</string>
-    <string name="ui_run_cloud">Machine virtuelle cloud</string>
+    <string name="ui_run_cloud">Machine virtuelle Cloud</string>
     <string name="ui_run_paused">En pause</string>
     <string name="ui_run_needs_you">Intervention requise</string>
     <string name="ui_run_completed">Terminée</string>
     <string name="ui_run_maus_note">Utilise le modèle et le réglage d’ordinateur choisis pour cet agent sur l’ordinateur associé.</string>
     <string name="ui_run_cloud_note">L’agent et ses outils s’exécutent dans sa machine virtuelle Box. Elle se réactive automatiquement à chaque exécution. Laissez StartupBot ouvert pour que son planificateur puisse lancer la tâche.</string>
-    <string name="ui_run_blocked_note">Le choix de la machine virtuelle cloud est conservé. Pour l’utiliser, l’ordinateur associé doit disposer d’une clé API Box configurée et d’un agent Box disponible.</string>
+    <string name="ui_run_blocked_note">Le choix de la machine virtuelle Cloud est conservé. Pour l’utiliser, l’ordinateur associé doit disposer d’une clé API Box configurée et d’un agent Box disponible.</string>
     <string name="ui_run_limit">%1$s min max.</string>
     <string name="ui_run_limit_info">Facultatif. L’exécution s’arrête une fois la durée maximale atteinte. Ce réglage ne change pas la fréquence de la routine.</string>
     <string name="ui_desktop_browser">Aucun navigateur n’est disponible sur ce téléphone pour ouvrir le bureau cloud.</string>

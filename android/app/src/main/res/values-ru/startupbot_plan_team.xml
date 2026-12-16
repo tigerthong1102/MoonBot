@@ -7,8 +7,8 @@
     <string name="team_progress">Шаги</string>
     <string name="team_cost">Стоимость</string>
     <string name="team_pending">В ожидании</string>
-    <string name="team_uncertain">Доставка не подтверждена. Перед повторным запуском проверьте расходы.</string>
-    <string name="team_changed">Изменился аккаунт или тариф. Обновите данные о расходах.</string>
+    <string name="team_uncertain">Доставка не подтверждена. Перед повторным запуском проверьте данные об использовании ИИ.</string>
+    <string name="team_changed">Изменился аккаунт или тариф. Обновите данные об использовании ИИ.</string>
     <string name="team_chief">Стратегия</string>
     <string name="team_sales_desk">Продажи</string>
     <string name="team_finance">Финансы</string>

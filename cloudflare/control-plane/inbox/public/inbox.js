@@ -1,5 +1,5 @@
-import { confirmReport, dismissSafety, requestDownload } from "./inbox-safety.js";
 import { inboxAuthorLabel } from "./inbox-identities.js";
+import { confirmReport, dismissSafety, requestDownload } from "./inbox-safety.js";
 import { generatedComposerNotice, invokesGroupTwin, prepareInboxPost } from "./twin-generated-notice.js";
 import { installExactReview } from "./twin-exact.js";
 import { installTwinPairing } from "./twin-pairing.js";

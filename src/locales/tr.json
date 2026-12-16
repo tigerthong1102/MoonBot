@@ -7796,7 +7796,7 @@
   "personalInbox.contactMissing": "Sohbet açılamıyor. E-postayı veya @kullanıcıadını kontrol edin.",
   "personalInbox.firstMessage": "Kısa bir mesaj gönderin. İstek kabul edilince daha fazla mesaj gönderebilirsiniz.",
   "personalInbox.reportSpam": "Spam bildir ve engelle",
-  "personalInbox.reportPrivacy": "Engelleyip spam bildirmek istiyor musun? İki hesap kimliğini, istek durumunu ve zamanı 30 gün saklarız. Mesaj ve dosyalar dahil değildir.",
+  "personalInbox.confirmReport": "Onayla",
   "personalInbox.downloadCaution": "Yalnızca güvendiğin kişilerden beklediğin dosyaları indir. Virüs taraması yapılmadı.",
   "personalInbox.fileBlocked": "Dosya türü veya içeriği engellendi. Fotoğraf veya PDF dene.",
   "personalInbox.introLimit": "Kabul edilene kadar bağlantı olmadan en fazla 500 karakter gönder.",

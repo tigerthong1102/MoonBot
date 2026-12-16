@@ -14260,7 +14260,7 @@
   "personalInbox.contactMissing": "チャットを開けません。メールアドレスまたは@ユーザー名をご確認ください。",
   "personalInbox.firstMessage": "短いメッセージを1件送れます。承認されると続けて送れます。",
   "personalInbox.reportSpam": "スパムを報告してブロック",
-  "personalInbox.reportPrivacy": "ブロックして報告しますか？ 両者のアカウントID、リクエストの状態、日時を30日間保存します。メッセージやファイルは含まれません。",
+  "personalInbox.confirmReport": "確認",
   "personalInbox.downloadCaution": "信頼できる人から届く予定のファイルだけをダウンロードしてください。ウイルス検査は行っていません。",
   "personalInbox.fileBlocked": "この種類または内容はブロックされています。写真かPDFをお試しください。",
   "personalInbox.introLimit": "承認されるまではリンクなしで500文字以内にしてください。",

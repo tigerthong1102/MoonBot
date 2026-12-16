@@ -9499,7 +9499,7 @@
   "personalInbox.contactMissing": "채팅을 열 수 없습니다. 이메일 또는 @사용자명을 확인하세요.",
   "personalInbox.firstMessage": "짧은 메시지 한 개를 보낼 수 있습니다. 상대방이 수락하면 계속 보낼 수 있습니다.",
   "personalInbox.reportSpam": "스팸 신고 및 차단",
-  "personalInbox.reportPrivacy": "차단하고 신고할까요? 두 계정 ID, 요청 상태 및 시각을 30일간 보관합니다. 메시지와 파일은 포함하지 않습니다.",
+  "personalInbox.confirmReport": "확인",
   "personalInbox.downloadCaution": "신뢰하는 사람이 보낸 예상한 파일만 다운로드하세요. 바이러스 검사를 하지 않았습니다.",
   "personalInbox.fileBlocked": "파일 형식이나 내용이 차단되었습니다. 사진이나 PDF를 사용하세요.",
   "personalInbox.introLimit": "수락 전에는 링크 없이 500자까지만 보내세요.",

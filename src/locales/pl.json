@@ -8992,7 +8992,7 @@
   "personalInbox.contactMissing": "Nie można otworzyć czatu. Sprawdź e-mail lub @nazwę użytkownika.",
   "personalInbox.firstMessage": "Wyślij jedną krótką wiadomość. Kolejne wyślesz po akceptacji.",
   "personalInbox.reportSpam": "Zgłoś spam i zablokuj",
-  "personalInbox.reportPrivacy": "Zablokować i zgłosić spam? Przez 30 dni przechowujemy oba identyfikatory kont, stan prośby i czas bez wiadomości i plików.",
+  "personalInbox.confirmReport": "Potwierdź",
   "personalInbox.downloadCaution": "Pobieraj tylko spodziewane pliki od zaufanych osób. Pliki nie były skanowane w poszukiwaniu wirusów.",
   "personalInbox.fileBlocked": "Typ pliku lub zawartość są zablokowane. Spróbuj zdjęcia lub PDF.",
   "personalInbox.introLimit": "Do chwili akceptacji wyślij do 500 znaków bez linków.",

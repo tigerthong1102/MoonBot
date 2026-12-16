@@ -14437,7 +14437,7 @@
   "personalInbox.contactMissing": "Impossibile aprire la chat. Controlla l’email o il @nomeutente.",
   "personalInbox.firstMessage": "Invia un breve messaggio. Potrai continuare dopo che la richiesta sarà accettata.",
   "personalInbox.reportSpam": "Segnala spam e blocca",
-  "personalInbox.reportPrivacy": "Bloccare e segnalare spam? Conserviamo i due ID degli account, lo stato e l’orario per 30 giorni, senza messaggi né file.",
+  "personalInbox.confirmReport": "Conferma",
   "personalInbox.downloadCaution": "Scarica solo file attesi da persone fidate. Nessuna scansione antivirus eseguita.",
   "personalInbox.fileBlocked": "Tipo di file o contenuto bloccato. Prova una foto o un PDF.",
   "personalInbox.introLimit": "Prima dell’accettazione, invia al massimo 500 caratteri senza link.",

@@ -14260,7 +14260,7 @@
   "personalInbox.contactMissing": "Obrolan tidak dapat dibuka. Periksa email atau @namapengguna.",
   "personalInbox.firstMessage": "Kirim satu pesan singkat. Anda bisa melanjutkan setelah permintaan diterima.",
   "personalInbox.reportSpam": "Laporkan spam dan blokir",
-  "personalInbox.reportPrivacy": "Blokir dan laporkan spam? Kami menyimpan kedua ID akun, status permintaan, dan waktu selama 30 hari, tanpa pesan atau file.",
+  "personalInbox.confirmReport": "Konfirmasi",
   "personalInbox.downloadCaution": "Unduh hanya file yang diharapkan dari orang tepercaya. File belum dipindai dari virus.",
   "personalInbox.fileBlocked": "Jenis atau isi file diblokir. Coba foto atau PDF.",
   "personalInbox.introLimit": "Sebelum diterima, kirim hingga 500 karakter tanpa tautan.",

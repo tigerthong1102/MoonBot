@@ -15189,7 +15189,7 @@
   "personalInbox.contactMissing": "Não foi possível abrir a conversa. Confira o e-mail ou @usuário.",
   "personalInbox.firstMessage": "Envie uma mensagem curta. Você poderá enviar mais após a aceitação.",
   "personalInbox.reportSpam": "Denunciar spam e bloquear",
-  "personalInbox.reportPrivacy": "Bloquear e denunciar spam? Guardamos os IDs das duas contas, o estado e o horário por 30 dias, sem mensagens ou arquivos.",
+  "personalInbox.confirmReport": "Confirmar",
   "personalInbox.downloadCaution": "Baixe apenas arquivos esperados de pessoas de confiança. Não houve verificação de vírus.",
   "personalInbox.fileBlocked": "Tipo de arquivo ou conteúdo bloqueado. Tente uma foto ou PDF.",
   "personalInbox.introLimit": "Antes da aceitação, envie até 500 caracteres sem links.",

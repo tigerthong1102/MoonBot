@@ -13792,7 +13792,7 @@
   "personalInbox.contactMissing": "无法打开会话。请检查邮箱或@用户名。",
   "personalInbox.firstMessage": "先发送一条简短消息。对方接受后即可继续发送。",
   "personalInbox.reportSpam": "举报垃圾消息并屏蔽",
-  "personalInbox.reportPrivacy": "确定屏蔽并举报吗？我们会保留双方账号 ID、请求状态和时间 30 天。不包含消息或文件。",
+  "personalInbox.confirmReport": "确认",
   "personalInbox.downloadCaution": "只下载你预期收到且来自可信联系人的文件。文件未经病毒扫描。",
   "personalInbox.fileBlocked": "文件类型或内容已被拦截。试试照片或 PDF。",
   "personalInbox.introLimit": "在对方接受前，最多发送 500 个字符，不能包含链接。",

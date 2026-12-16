@@ -14,7 +14,7 @@ export function dismissSafety() {
 
 export function confirmReport() {
   if (panel.open) return false;
-  message.textContent = t("personalInbox.reportPrivacy");
+  message.textContent = t("personalInbox.reportSpam");
   confirm.hidden = false;
   download.hidden = true;
   panel.returnValue = "";

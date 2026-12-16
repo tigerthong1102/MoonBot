@@ -5723,7 +5723,7 @@
   "personalInbox.contactMissing": "Impossible d’ouvrir la discussion. Vérifiez l’e-mail ou l’@identifiant.",
   "personalInbox.firstMessage": "Envoyez un message court. Vous pourrez continuer après acceptation.",
   "personalInbox.reportSpam": "Signaler le spam et bloquer",
-  "personalInbox.reportPrivacy": "Bloquer et signaler le spam ? Nous conservons les deux identifiants de compte, le statut et l’heure pendant 30 jours, sans messages ni fichiers.",
+  "personalInbox.confirmReport": "Confirmer",
   "personalInbox.downloadCaution": "Téléchargez uniquement les fichiers attendus de personnes de confiance. Aucune analyse antivirus effectuée.",
   "personalInbox.fileBlocked": "Type de fichier ou contenu bloqué. Essayez une photo ou un PDF.",
   "personalInbox.introLimit": "Avant acceptation, envoyez au plus 500 caractères sans lien.",

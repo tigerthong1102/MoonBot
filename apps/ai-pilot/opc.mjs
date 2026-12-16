@@ -1,7 +1,7 @@
 import nextCronRuns from "./daily-cron.cjs";
 import {compactGoal,goalUsage} from "./opc-ken-history.mjs";
 import {outcomeHistory} from "./opc-history.mjs";
-import {matchesKenTurn,recordOutcome} from "./opc-ken-turn.mjs";
+import {matchesKenTurn,recordOutcome,textForControlCheck} from "./opc-ken-turn.mjs";
 import {businessTypes,isCompanyDraft,roleFor,workKinds} from "./opc-roles.js";
 import {hostCapacity,planWork,remaining,requireFresh} from "./opc-work.mjs";
 import { reconcileCash } from "./opc-cash.js";
@@ -29,21 +29,21 @@ function approved(input, now) {
     consent:input.consent, updatedAt:now};
   for (const [key,max] of Object.entries(fields)) {
     const value = input[key] ?? "";
-    if (typeof value !== "string" || value.length > max || /[\p{Cc}\p{Cf}]/u.test(value)) invalid();
+    if (typeof value !== "string" || value.length > max || /[\p{Cc}\p{Cf}]/u.test(textForControlCheck(value))) invalid();
     profile[key] = value.trim();
   }
   if (!profile.name || !profile.source || !profile.goal || !profile.product || !profile.audience) invalid();
   if (profile.template === "custom") {
     const label = input.businessLabel;
     if (typeof label !== "string" || !label.trim() || label.length > 100 ||
-        /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u.test(label)) invalid();
+        /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u.test(textForControlCheck(label))) invalid();
     profile.businessLabel = label.trim();
   }
   if (input.cash !== undefined && input.cash !== "") {
     const report = reconcileCash(input.cash,input.locale);
     if (report.error) throw new Fault(400,report.error);
     if (typeof input.cashSource !== "string" || !input.cashSource.trim() || input.cashSource.length > 200 ||
-        /[\p{Cc}\p{Cf}]/u.test(input.cashSource)) invalid();
+        /[\p{Cc}\p{Cf}]/u.test(textForControlCheck(input.cashSource))) invalid();
     profile.cashSource = input.cashSource.trim();
     profile.cash = input.cash;
   } else if (input.cashSource !== undefined && input.cashSource !== "") invalid();

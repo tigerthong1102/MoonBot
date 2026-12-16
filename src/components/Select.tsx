@@ -371,7 +371,7 @@ function MenuSelect({ look, props, search }: { look: Look; search?: Search; prop
               <input type="text" role="combobox" aria-autocomplete="list" aria-expanded aria-controls={listId}
                 aria-label={search.label} placeholder={search.label} dir="auto"
                 aria-activedescendant={active >= 0 ? optionId(active) : undefined}
-                className="w-full rounded-md bg-inset px-2 py-1.5 text-sm text-ink focus-visible:ring-1 focus-visible:ring-focus"
+                className="w-full rounded-md bg-control px-2 py-1.5 text-sm text-ink focus-visible:ring-1 focus-visible:ring-focus"
                 value={query} onChange={event => {
                   setQuery(event.target.value);
                   setActive(nextEnabled(filter(original, event.target.value).choices, -1, 1));

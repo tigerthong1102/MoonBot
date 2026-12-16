@@ -114,6 +114,15 @@ it("keeps earlier usage separate from current drafts and drops it on revocation"
   expect(f.generations).toHaveLength(0);
 });
 
+it("preserves Persian word boundaries in the profile and custom business label",async()=>{
+  const create=businessLabel=>phone({action:"create",version:0,profile:{...profile,locale:"fa",template:"custom",name:businessLabel,businessLabel}});
+  for (const value of ["\u200c","a\u200c","\u200ca","a\u202eb","a\u200bb"]) expect((await create(value)).status).toBe(400);
+  const label="فروشگاه خرده‌فروشی";
+  const saved=await create(label);
+  expect(saved.status).toBe(200);
+  expect(await saved.json()).toMatchObject({businessLabel:label});
+});
+
 it("keeps the approved business type and omits stale custom values in the native view",async()=>{
   const create=(version,template,businessLabel)=>phone({action:"create",version,profile:{...profile,template,businessLabel}});
   for(const value of [" ","x".repeat(101),"Food\nservice",false]) expect((await create(0,"custom",value)).status).toBe(400);

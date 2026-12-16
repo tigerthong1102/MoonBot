@@ -7,7 +7,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Allow AI sharing"
+            "value": "Allow sharing with AI providers and tools"
           }
         },
         "vi": {
@@ -19,19 +19,19 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "KI-Freigabe"
+            "value": "Datenweitergabe an KI-Anbieter und Tools erlauben"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Compartir con IA"
+            "value": "Permitir compartir datos con proveedores de IA y herramientas"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Partager avec l’IA"
+            "value": "Autoriser le partage avec les fournisseurs d’IA et les outils"
           }
         },
         "it": {
@@ -49,7 +49,7 @@
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Compartilhar com IA"
+            "value": "Permitir compartilhamento com provedores de IA e ferramentas"
           }
         },
         "uk": {
@@ -73,7 +73,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "AIとの共有"
+            "value": "AIプロバイダーやツールとの共有を許可"
           }
         },
         "ko": {
@@ -85,7 +85,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "与 AI 分享"
+            "value": "允许与 AI 服务商和工具共享"
           }
         },
         "zh-Hant": {
@@ -103,7 +103,7 @@
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "एआई से साझा करें"
+            "value": "AI सेवा प्रदाताओं और टूल के साथ जानकारी साझा करने की अनुमति दें"
           }
         },
         "th": {
@@ -126,7 +126,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your messages, attachments and relevant context may go through the paired computer or mobile service to the configured third-party AI providers and tools for processing. AI can make mistakes. Allow for this connection until you disconnect or turn it off in Settings?"
+            "value": "Your messages, attachments, and relevant context may go through the paired computer or mobile service to the configured third-party AI providers and tools for processing. AI can make mistakes. Allow this sharing for this connection until you disconnect or turn off sharing in Settings?"
           }
         },
         "vi": {
@@ -138,19 +138,19 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nachrichten, Anhänge und Kontext können über den gekoppelten Computer oder Mobilservice an eingerichtete externe KI-Anbieter und Tools zur Verarbeitung gehen. KI kann irren. Bis zur Trennung oder zum Widerruf in den Einstellungen erlauben?"
+            "value": "Deine Nachrichten, Anhänge und der relevante Kontext können über den gekoppelten Computer oder den mobilen Dienst zur Verarbeitung an die eingerichteten KI-Anbieter und Tools von Drittanbietern übermittelt werden. KI kann Fehler machen. Diese Datenweitergabe für diese Verbindung erlauben, bis du die Verbindung trennst oder die Freigabe in den Einstellungen deaktivierst?"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Los mensajes, archivos y contexto pueden pasar por el equipo vinculado o el servicio móvil a proveedores externos de IA y herramientas configuradas para su tratamiento. La IA puede fallar. ¿Permitir hasta desconectar o desactivar en Ajustes?"
+            "value": "Tus mensajes, archivos adjuntos y el contexto pertinente pueden pasar por el equipo vinculado o el servicio móvil para que los procesen los proveedores de IA y las herramientas de terceros que se hayan configurado. La IA puede equivocarse. ¿Permites que se compartan estos datos en esta conexión hasta que te desconectes o desactives el permiso en Ajustes?"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Les messages, pièces jointes et éléments de contexte peuvent transiter par l’ordinateur jumelé ou le service mobile vers les outils et prestataires d’IA tiers configurés pour traitement. L’IA peut se tromper. Autoriser jusqu’à la déconnexion ou la désactivation dans Réglages ?"
+            "value": "Vos messages, vos pièces jointes et les éléments de contexte pertinents peuvent transiter par l’ordinateur associé ou le service mobile pour être traités par les fournisseurs d’IA et les outils tiers configurés. L’IA peut se tromper. Autoriser ce partage pour cette connexion jusqu’à ce que vous vous déconnectiez ou que vous désactiviez le partage dans Réglages ?"
           }
         },
         "it": {
@@ -168,7 +168,7 @@
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mensagens, anexos e contexto podem passar pelo computador pareado ou serviço móvel até provedores externos de IA e ferramentas configuradas para processamento. A IA pode errar. Permitir até desconectar ou desativar nos ajustes?"
+            "value": "Suas mensagens, seus anexos e o contexto relevante podem passar pelo computador pareado ou pelo serviço móvel. Os provedores externos de IA e as ferramentas já configurados podem receber esses dados para processamento. A IA pode cometer erros. Permitir esse compartilhamento nesta conexão até você se desconectar ou desativar a opção nos Ajustes?"
           }
         },
         "uk": {
@@ -192,7 +192,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "メッセージ、添付ファイルや関連情報は、ペアリングしたパソコンやモバイルサービス経由で設定した外部のAI事業者やツールに送られ処理される場合があります。AIは誤ることがあります。切断または設定で無効にするまで許可しますか？"
+            "value": "メッセージ、添付ファイル、関連情報は、ペアリング済みのパソコンまたはモバイルサービスを経由して、設定済みの外部AIプロバイダーやツールに送信され、処理される場合があります。AIは間違えることがあります。この接続に限り、接続を切断するか「設定」で共有をオフにするまで、共有を許可しますか？"
           }
         },
         "ko": {
@@ -204,7 +204,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "消息、附件和相关上下文可能通过配对电脑或移动服务发送至已配置的第三方 AI 提供商及工具进行处理。AI 可能出错。是否允许，直到断开连接或在设置中关闭？"
+            "value": "你的消息、附件和相关上下文可能会通过已配对的电脑或移动服务发送给已配置的第三方 AI 服务商和工具进行处理。AI 可能会出错。是否允许此连接共享这些内容？授权将持续到你断开此连接或在“设置”中关闭共享为止。"
           }
         },
         "zh-Hant": {
@@ -222,7 +222,7 @@
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "संदेश, अटैचमेंट और संदर्भ जुड़े कंप्यूटर या मोबाइल सेवा से चुने गए बाहरी एआई प्रदाताओं और टूल को संसाधन के लिए भेजे जा सकते हैं। एआई गलत हो सकता है। डिस्कनेक्ट होने या सेटिंग में बंद करने तक अनुमति दें?"
+            "value": "आपके संदेश, अटैचमेंट और संबंधित संदर्भ प्रोसेस करने के लिए पेयर किए गए कंप्यूटर या मोबाइल सेवा के ज़रिए पहले से सेट किए गए बाहरी AI सेवा प्रदाताओं और टूल को भेजे जा सकते हैं। AI से गलतियाँ हो सकती हैं। क्या इस कनेक्शन के लिए तब तक अनुमति दें, जब तक आप डिस्कनेक्ट न करें या सेटिंग्स में इसे बंद न कर दें?"
           }
         },
         "th": {

@@ -6,7 +6,7 @@
     <string name="ui_2_choose_set_up_a_phone">2. फ़ोन सेट अप करें चुनें</string>
     <string name="ui_6_digit_or_abcd_efgh_jklm_code">6 अंकों वाला कोड या ABCD-EFGH-JKLM</string>
     <string name="ui_account_alias">खाते का उपनाम</string>
-    <string name="ui_account_details_are_unavailable_from_this_provider_refresh_after">इस प्रदाता से खाता विवरण उपलब्ध नहीं है। अनुमति समाप्त होने के बाद ताज़ा करें।</string>
+    <string name="ui_account_details_are_unavailable_from_this_provider_refresh_after">इस प्रदाता से खाते का विवरण उपलब्ध नहीं है। अनुमति देने की प्रक्रिया पूरी होने के बाद रीफ़्रेश करें।</string>
     <string name="ui_accounts_could_not_be_re_checked">खातों को फिर से जांच नहीं की जा सकती</string>
     <string name="ui_actions_for">%1$s के लिए कार्रवाइयाँ</string>
     <string name="ui_active">सक्रिय</string>
@@ -189,7 +189,7 @@
     <string name="ui_provider">प्रदाता</string>
     <string name="ui_quick_replies">तुरंत जवाब</string>
     <string name="ui_reading_shared_content">साझा सामग्री पढ़ने के लिए</string>
-    <string name="ui_reasoning_effort">उचित प्रयास</string>
+    <string name="ui_reasoning_effort">तर्क का स्तर</string>
     <string name="ui_refresh">रीफ़्रेश करें</string>
     <string name="ui_refreshing">ताज़ा...</string>
     <string name="ui_remove">%1$s हटाएँ</string>
@@ -210,7 +210,7 @@
     <string name="ui_routinerules_checking_cloud">Cloud VM की उपलब्धता की जांच करें ...</string>
     <string name="ui_routinerules_cloud_status_unavailable">Cloud VM status उपलब्ध नहीं है</string>
     <string name="ui_routinerules_delete_message">पिछले रन के रिकॉर्ड उपलब्ध रहेंगे।</string>
-    <string name="ui_routinerules_header_footer">कोई सीन सिंथेटिक नहीं है। प्रत्येक दौड़ एजेंट के मौजूदा मॉडल, उपकरण, अनुमति, कंप्यूटर और कनेक्ट ऐप्स का उपयोग करती है। समय पेरित कंप्यूटर के स्थानीय समय क्षेत्र का अनुसरण करता है।</string>
+    <string name="ui_routinerules_header_footer">cron सिंटैक्स की ज़रूरत नहीं है। हर रन में एजेंट के मौजूदा मॉडल, टूल, अनुमतियों, कंप्यूटर और कनेक्ट किए गए ऐप्स का इस्तेमाल होता है। समय पेयर किए गए कंप्यूटर के स्थानीय समय क्षेत्र के अनुसार तय होता है।</string>
     <string name="ui_routinerules_header_routine">Routine = एक परिणाम तार के साथ योजनाबद्ध काम</string>
     <string name="ui_routinerules_header_task">Thread = एक बातचीत और परिणाम</string>
     <string name="ui_routinerules_interval_schedule_footer">प्रत्येक घटना एक ताजा संदर्भ के साथ शुरू होती है। परिणाम एक तार में एकत्र किए जाते हैं, और पूर्ण चलने वाले लॉग उपलब्ध रहते हैं। यदि पिछला दौड़ अभी भी सक्रिय है, तो अगला घटना को कवड के बजाय छोड़ दिया जाता है।</string>
@@ -244,18 +244,18 @@
     <string name="ui_select_text">टेक्स्ट चुनें</string>
     <string name="ui_selected_days">चुने हुए दिन</string>
     <string name="ui_send">भेजें</string>
-    <string name="ui_send_to">भेजें</string>
-    <string name="ui_send_to_38">भेजें</string>
-    <string name="ui_send_to_startupbot">StartupBot के लिए भेजें</string>
+    <string name="ui_send_to">किसे भेजें</string>
+    <string name="ui_send_to_38">किसे भेजें</string>
+    <string name="ui_send_to_startupbot">StartupBot को भेजें</string>
     <string name="ui_sending">भेजा जा रहा है…</string>
     <string name="ui_settings">सेटिंग्स</string>
     <string name="ui_settingspolicy_edit_address_message">कंप्यूटर पर फ़ोन सेटिंग में दिखाया गया पता इस्तेमाल करें। पेयरिंग बनी रहेगी।</string>
-    <string name="ui_settingspolicy_not_here">एपीआई कुंजी, जोड़ और स्थानीय वीएम कंप्यूटर पर प्रबंधित होते हैं। इस फोन को जानबूझकर उन्हें बदलने की अनुमति नहीं है।</string>
+    <string name="ui_settingspolicy_not_here">API कुंजियाँ, पेयरिंग और स्थानीय VM कंप्यूटर पर मैनेज किए जाते हैं। इस फ़ोन से इनमें बदलाव करने की अनुमति जानबूझकर नहीं दी गई है।</string>
     <string name="ui_settingspolicy_notifications_footer">StartupBot कनेक्ट होने पर आपको मंज़ूरी के अनुरोधों और पूरे हुए काम की सूचनाएँ मिलती हैं। अगर ऐप कुछ देर बैकग्राउंड में था, तो वापस आने पर छूटी हुई सूचनाएँ मिल सकती हैं। ऐप बंद होने पर सूचनाएँ नहीं मिलतीं।</string>
     <string name="ui_settingspolicy_unpair_confirm_message">आपको फिर से कनेक्ट करने के लिए एक नया जोड़ कोड की आवश्यकता होगी।</string>
     <string name="ui_settingspolicy_unpair_confirm_title">इस फ़ोन की पेयरिंग हटाएँ?</string>
     <string name="ui_settingspolicy_unpair_footer">पेयरिंग सिर्फ़ इस फ़ोन से हटेगी। कंप्यूटर का एक्सेस पूरी तरह बंद करने के लिए StartupBot → सेटिंग्स → फ़ोन में डिवाइस हटाएँ।</string>
-    <string name="ui_settingspolicy_workspace_footer">यहां रूटीन कार्यक्रम सुरक्षित हैं। प्रदाता कुंजी, वेबहॉक रहस्य, जोड़, रद्द, स्थानीय वीएम, और एजेंट निष्पादन नीति आपके कंप्यूटर पर रहता है।</string>
+    <string name="ui_settingspolicy_workspace_footer">आप यहाँ रूटीन का शेड्यूल सुरक्षित रूप से मैनेज कर सकते हैं। प्रदाता की कुंजियाँ, वेबहुक की गोपनीय कुंजियाँ, पेयरिंग, ऐक्सेस रद्द करने की सुविधा, स्थानीय VM और एजेंट चलाने की नीति आपके कंप्यूटर पर ही रहती हैं।</string>
     <string name="ui_share">शेयर करें</string>
     <string name="ui_show">दिखाएँ</string>
     <string name="ui_show_full_address">पूर्ण पता दिखाएं</string>
@@ -335,9 +335,9 @@
     <string name="pairing_invalid_code">यह StartupBot का पेयरिंग QR कोड नहीं है।</string>
     <string name="pairing_failure">पेयरिंग विफल रही।</string>
     <string name="pairing_no_address">उस कंप्यूटर ने एक पते के साथ जवाब नहीं दिया। इसके बजाय फोन सेटिंग्स में दिखाई देने वाले पते को दर्ज करें।</string>
-    <string name="pairing_discovery_permission">इस नेटवर्क की खोज करने के लिए %1$s की आवश्यकता होती है, जो अभी भी बंद है। QR कोड और नीचे दिए गए पते इसके बिना काम करते हैं।</string>
+    <string name="pairing_discovery_permission">इस नेटवर्क पर डिवाइस खोजने के लिए %1$s की अनुमति दें। अभी यह अनुमति बंद है। आप इसके बिना भी QR कोड स्कैन कर सकते हैं या नीचे पता दर्ज कर सकते हैं।</string>
     <string name="pairing_scan_instructions">QR कोड स्कैन करें, कंप्यूटर का नाम देखें और पुष्टि करें। पता और एक बार प्रमाण पत्र सुरक्षित रूप से आपके लिए भर दिया जाता है।</string>
-    <string name="pairing_wifi_help">अभी तक कुछ नहीं मिला। यह सुनिश्चित करें कि यह फोन और आपका कंप्यूटर एक ही वाई-फाई नेटवर्क पर हैं - एक मेहमान नेटवर्क अक्सर उन्हें एक-दूसरे को देखने से रोकता है। आप हमेशा नीचे दिए गए पते पर प्रवेश कर सकते हैं।</string>
+    <string name="pairing_wifi_help">अभी तक कुछ नहीं मिला। जाँचें कि यह फ़ोन और आपका कंप्यूटर एक ही वाई-फ़ाई नेटवर्क पर हैं। गेस्ट नेटवर्क पर अक्सर डिवाइस एक-दूसरे को नहीं खोज पाते। आप नीचे पता खुद भी दर्ज कर सकते हैं।</string>
     <string name="pairing_tailscale_help">यदि यह कभी नहीं दिखाई देता है, तो दोनों पर Tailscale स्थापित करें और एक ही खाते में साइन इन करें - फोन सेटिंग्स फिर नीचे साइन करने के लिए .ts.net में समाप्त होने वाले नाम को दिखाएंगे।</string>
     <string name="pairing_invalid_address">एक सुरक्षित https:// पता दर्ज करें, 192.168.1.42:8810, या macbook.tail1234.ts.net जैसे नाम।</string>
     <string name="pairing_manual_help">आपके कंप्यूटर पर फोन सेटिंग्स जो भी दिखाई देती है – एक सुरक्षित https:// पता, इस नेटवर्क पर एक पता, या एक Tailscale नाम जैसे macbook.tail1234.ts.net:8810।</string>
@@ -365,7 +365,7 @@
     <string name="settings_notifications_are_on">सूचनाएँ चालू हैं</string>
     <string name="settings_open_notification_settings">खुले सूचना सेटिंग्स</string>
     <string name="pairing_discovery_retrying">स्थानीय खोज को रोक दिया गया है। सेवानिवृत्त...</string>
-    <string name="pairing_discovery_off">स्थानीय नेटवर्क का उपयोग बंद हो गया है। निकट उपकरणों की अनुमति सक्षम करें, या नीचे एक Tailscale पता दर्ज करें।</string>
+    <string name="pairing_discovery_off">स्थानीय नेटवर्क का ऐक्सेस बंद है। आस-पास के डिवाइस की अनुमति चालू करें या नीचे Tailscale का पता दर्ज करें।</string>
     <string name="pairing_discovery_unavailable">स्थानीय खोज अभी उपलब्ध नहीं है। नीचे दिए गए फोन सेटिंग्स में दिखाए गए पते को दर्ज करें।</string>
     <string name="pairing_discovery_interrupted">इस फोन पर स्थानीय खोज अभी भी रुक जाती है। नीचे दिए गए फोन सेटिंग्स में दिखाए गए पते को दर्ज करें।</string>
     <string name="ui_command_computer">Open Live Screen &amp; डेस्कटॉप नियंत्रण</string>
@@ -410,12 +410,12 @@
     <string name="ai_schedule_remaining">शेष बार: %1$d</string>
     <string name="ai_schedule_expiry">अनुमति समाप्त होने का समय: %1$s</string>
     <string name="ai_schedule_first">पहली बार चलने का समय: %1$s</string>
-    <string name="ai_schedule_revoke">आगे चलाना बंद करें</string>
+    <string name="ai_schedule_revoke">आगे के रन रोकें</string>
     <string name="ai_schedule_prompt">एआई के लिए निर्देश</string>
     <string name="ai_schedule_runs">अधिकतम बार (1–30)</string>
     <string name="ai_schedule_recovered">पहले से ही एक अनुरोध कार्यक्रम को बचाया गया है। सूची की समीक्षा करें।</string>
     <string name="ai_schedule_review">शेड्यूल और खर्च देखें</string>
-    <string name="ai_schedule_consent">क्या StartupBot को तय समय पर यह निर्देश बाहरी AI प्रदाता को भेजने और आपके वॉलेट से शुल्क लेने दें, भले ही फ़ोन ऑफ़लाइन हो? आप यहाँ अगली बार चलने से रोक सकते हैं। साइन आउट करने के बाद भी शेड्यूल चलता रहेगा और शुल्क लगता रहेगा, जब तक आप इसे रोक न दें या स्वीकृत सीमा पूरी न हो जाए।</string>
+    <string name="ai_schedule_consent">क्या StartupBot को तय समय पर यह निर्देश बाहरी AI सेवा प्रदाता को भेजने और आपके खाते में बची राशि से शुल्क काटने की अनुमति दें, भले ही आपका फ़ोन ऑफ़लाइन हो? आप यहाँ आगे के रन रोक सकते हैं। साइन आउट करने के बाद भी रन जारी रहेंगे और शुल्क लगता रहेगा, जब तक आप उन्हें रोक न दें या मंज़ूर की गई सीमाएँ पूरी न हो जाएँ।</string>
     <string name="ai_schedule_count">अधिकतम बार: %1$d</string>
     <string name="ai_schedule_per">प्रति बार अधिकतम: %1$s</string>
     <string name="ai_schedule_total">अधिकतम कुल राशि: %1$s</string>
@@ -460,7 +460,7 @@
     <string name="phone_twin_delete">संदेश हटाएँ</string>
     <string name="phone_twin_message">संदेश</string>
     <string name="phone_twin_send">भेजें</string>
-    <string name="phone_twin_help">यह चैट आपके फ़ोन पर रहती है। चैट में सवाल का जवाब दें, उस पाठ को मंज़ूर करें और जवाब याद दिलाने के लिए वही सवाल फिर भेजें।</string>
+    <string name="phone_twin_help">यह चैट आपके फ़ोन पर ही रहती है। चैट में किसी सवाल का जवाब दें और उस पाठ को मंज़ूर करें। मंज़ूर किया गया जवाब पाने के लिए वही सवाल फिर भेजें।</string>
     <string name="phone_twin_answer">इस सवाल का जवाब</string>
     <string name="phone_twin_cancel_reply">जवाब रद्द करें</string>
     <string name="phone_twin_unlock">चैट का लॉक खोलें</string>
@@ -470,7 +470,7 @@
     <string name="phone_twin_deleted_source">स्रोत प्रश्न को हटा दिया गया है।</string>
     <string name="twin_import_discard">इंपोर्ट का ड्राफ़्ट हटाएँ</string>
     <string name="twin_import_title">अंश इंपोर्ट करें</string>
-    <string name="twin_import_help">टेक्स्ट पेस्ट करें या TXT, MD या DOCX का मुख्य टेक्स्ट चुनें (अधिकतम 4 MiB)। बाहरी लिंक वाली DOCX फ़ाइलें समर्थित नहीं हैं। PDF से सिर्फ़ वही टेक्स्ट पेस्ट करें जिसे कॉपी करने की अनुमति है। स्कैन को अलग से टेक्स्ट में बदलना होगा। निकाले गए टेक्स्ट की सीमा 64 KiB और 256 पंक्तियाँ है। सवाल और जवाब की एक-एक पंक्ति चुनें, हर पंक्ति में अधिकतम 2,000 अक्षर हों। आपका निजी ड्राफ़्ट तब तक इसी डिवाइस पर रहता है जब तक आप उसे मंज़ूर या खारिज नहीं करते। केवल मंज़ूर किए गए अंश पाठ बनते हैं। स्रोत अपडेट करने के लिए उसे वापस लें और फिर से इंपोर्ट करें।</string>
+    <string name="twin_import_help">टेक्स्ट पेस्ट करें या 4 MiB तक की TXT, MD या DOCX फ़ाइल चुनें। DOCX में सिर्फ़ मुख्य टेक्स्ट पढ़ा जाता है। बाहरी लिंक वाली DOCX फ़ाइलें समर्थित नहीं हैं। PDF से सिर्फ़ वही टेक्स्ट पेस्ट करें जिसे कॉपी करने की अनुमति है। स्कैन को अलग से टेक्स्ट में बदलें। निकाले गए टेक्स्ट की सीमा 64 KiB और 256 पंक्तियाँ है। हर अंश के लिए सवाल और जवाब की एक-एक पंक्ति चुनें। हर पंक्ति में अधिकतम 2,000 अक्षर हों। आपका निजी ड्राफ़्ट तब तक इसी डिवाइस पर रहता है जब तक आप उसे मंज़ूर या खारिज नहीं करते। केवल मंज़ूर किए गए अंश पाठ बनते हैं। स्रोत अपडेट करने के लिए उसे वापस लें और फिर से इंपोर्ट करें।</string>
     <string name="twin_import_choose">एक दस्तावेज़ चुनें</string>
     <string name="twin_import_transcript">ट्रांसमिशन</string>
     <string name="twin_import_question">प्रश्न लाइन</string>
@@ -482,9 +482,9 @@
     <string name="twin_import_error">इस पाठ को नहीं ले जाया जा सकता। प्रारूप और सीमाओं की जांच करें।</string>
     <string name="twin_profile_title">Twin की प्रोफ़ाइल और अनुमतियाँ</string>
     <string name="twin_profile_offline">ऑफ़लाइन Twin हूबहू सवाल के आधार पर आपके मंज़ूर किए जवाब खोजता है। यह किसी AI मॉडल, प्रदाता, नेटवर्क या पेयर किए गए कंप्यूटर का उपयोग नहीं करता।</string>
-    <string name="twin_profile_name">जुड़वां नाम</string>
-    <string name="twin_profile_create">नाम से जुड़े अन्य समाचार » Twin</string>
-    <string name="twin_profile_save">नाम बचाएं</string>
+    <string name="twin_profile_name">Twin का नाम</string>
+    <string name="twin_profile_create">नाम देकर Twin बनाएँ</string>
+    <string name="twin_profile_save">नाम सहेजें</string>
     <string name="twin_profile_pause">सीखना और याद करना रोकें</string>
     <string name="twin_profile_resume">सीखना और याद करना फिर शुरू करें</string>
     <string name="twin_profile_paused">सीखना और याद करना रुका हुआ है।</string>
@@ -492,7 +492,7 @@
     <string name="twin_profile_export">मंज़ूर किए गए पाठ एक्सपोर्ट करें</string>
     <string name="twin_profile_write">मंज़ूर किए गए पाठ चुनी गई फ़ाइल में सेव करें</string>
     <string name="twin_profile_delete">स्थानीय Twin मिटाएँ</string>
-    <string name="twin_profile_delete_question">इस फ़ोन से Twin, सभी संदेश, ड्राफ़्ट और इंपोर्ट किए गए पाठ मिटाएँ?</string>
+    <string name="twin_profile_delete_question">क्या इस फ़ोन से इस Twin और इसके सभी संदेश, ड्राफ़्ट और पाठ मिटाएँ? इसमें इंपोर्ट किए गए पाठ भी शामिल हैं।</string>
     <string name="twin_profile_cancel">रद्द करें</string>
     <string name="twin_profile_edit">जवाब संपादित करें</string>
     <string name="twin_profile_revised">समीक्षा जवाब</string>
@@ -588,7 +588,7 @@
     <string name="ai_twin_semantic">अर्थ के आधार पर खोजें</string>
     <string name="ai_twin_draft">मेमोरी की मदद से ड्राफ़्ट बनाएँ</string>
     <string name="ai_twin_disclosure">AI %1$s (%2$s) का इस्तेमाल करता है। खोज के दौरान आपके चालू किए गए पाठों के सवाल प्रदाता के साथ साझा किए जा सकते हैं। ड्राफ़्ट बनाते समय मेल खाने वाला जवाब और आपके लिखने की आदतें भी साझा की जा सकती हैं।</string>
-    <string name="ai_twin_unavailable">HTTPS या Tailscale से कनेक्ट करें। पेयर किए गए कंप्यूटर पर फ़ोन को अनुमति दें या अपने निजी Cloud में Twin बनाएँ।</string>
+    <string name="ai_twin_unavailable">HTTPS या Tailscale से कनेक्ट करें। पेयर किए गए कंप्यूटर पर फ़ोन से ऐक्सेस की अनुमति दें या अपने निजी Cloud में Twin बनाएँ।</string>
     <string name="ai_twin_failed">लेकिन ट्विन ने जवाब नहीं दिया। ताज़ा करें और फिर से कोशिश करें।</string>
     <string name="ai_twin_refresh">रीफ़्रेश करें</string>
     <string name="ai_twin_match">संभावित मेल खाने वाला पाठ</string>
@@ -608,5 +608,5 @@
     <string name="settings_removed">यह फ़ोन कंप्यूटर से हटा दिया गया है। कनेक्ट करने के लिए फिर से पेयर करें।</string>
     <string name="settings_unpaired">यह फ़ोन किसी कंप्यूटर से पेयर नहीं है।</string>
     <string name="settings_always_on">हमेशा चालू</string>
-    <string name="usage_plan_draft">प्लान की सीमा में उत्तर का मसौदा बनाएँ</string>
+    <string name="usage_plan_draft">प्लान का कोटा इस्तेमाल करके जवाब का ड्राफ़्ट बनाएँ</string>
 </resources>

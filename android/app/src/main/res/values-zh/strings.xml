@@ -6,7 +6,7 @@
     <string name="ui_2_choose_set_up_a_phone">2. 选择“设置手机”</string>
     <string name="ui_6_digit_or_abcd_efgh_jklm_code">6 位数字或 ABCD-EFGH-JKLM 格式的代码</string>
     <string name="ui_account_alias">账户别名</string>
-    <string name="ui_account_details_are_unavailable_from_this_provider_refresh_after">帐户详细信息不由此提供商提供。 许可完成后清洁。</string>
+    <string name="ui_account_details_are_unavailable_from_this_provider_refresh_after">暂时无法从此服务商获取账号详情。请在授权完成后刷新。</string>
     <string name="ui_accounts_could_not_be_re_checked">账户不能重新检查</string>
     <string name="ui_actions_for">%1$s 的操作</string>
     <string name="ui_active">激活中</string>
@@ -20,7 +20,7 @@
     <string name="ui_agent">智能体</string>
     <string name="ui_agent_composed_question">由智能体编写的问题</string>
     <string name="ui_agent_notifications">机器人通知</string>
-    <string name="ui_allow_camera_access_to_scan_the_pairing_qr_code_shown_by_startup">允许相机访问扫描由 StartupBot 显示的双重 QR 代码。</string>
+    <string name="ui_allow_camera_access_to_scan_the_pairing_qr_code_shown_by_startup">请允许访问相机，以扫描 StartupBot 显示的配对二维码。</string>
     <string name="ui_an_alias_makes_the_account_explicit_when_an_agent_uses_more_than">一个标志使帐户明确,当代理人使用超过一个%1$s个帐户时。</string>
     <string name="ui_answered">已回答</string>
     <string name="chat_models_loading">充电模型</string>
@@ -210,7 +210,7 @@
     <string name="ui_routinerules_checking_cloud">查看云 VM 可用性</string>
     <string name="ui_routinerules_cloud_status_unavailable">云 VM 状态不适用</string>
     <string name="ui_routinerules_delete_message">以往的运行记录仍可查看。</string>
-    <string name="ui_routinerules_header_footer">没有Cron合成。 每个运行都使用代理人的现有模型、工具、许可、计算机和连接应用。 时间跟随计算机的当地时间区。</string>
+    <string name="ui_routinerules_header_footer">无需使用 cron 语法。每次运行都会使用智能体现有的模型、工具、权限、电脑和已连接的应用。运行时间以已配对电脑的本地时区为准。</string>
     <string name="ui_routinerules_header_routine">路由 = 一个结果线的计划工作</string>
     <string name="ui_routinerules_header_task">特雷德 = 一次谈话和结果</string>
     <string name="ui_routinerules_interval_schedule_footer">每一个事件都以新鲜的背景开始。 结果在一个条纹中收集,完整的运行日志仍然可用。 如果前行仍活跃,则下一次事件将被排除在排除的位置。</string>
@@ -250,12 +250,12 @@
     <string name="ui_sending">正在发送…</string>
     <string name="ui_settings">设置</string>
     <string name="ui_settingspolicy_edit_address_message">请使用电脑上手机设置中显示的地址。现有配对会保留。</string>
-    <string name="ui_settingspolicy_not_here">API 密钥、配对和本地 VM 在计算机上进行管理。 这个电话故意不允许改变它们。</string>
+    <string name="ui_settingspolicy_not_here">API 密钥、配对和本地虚拟机均由电脑管理。系统不允许在此手机上更改这些设置。</string>
     <string name="ui_settingspolicy_notifications_footer">StartupBot 保持连接时，你会收到审批请求和任务完成通知。如果应用短暂切换到后台，返回时可能会收到错过的通知。关闭应用后，你将不会收到通知。</string>
     <string name="ui_settingspolicy_unpair_confirm_message">您需要新的加密代码才能重新连接。</string>
     <string name="ui_settingspolicy_unpair_confirm_title">取消此手机的配对？</string>
     <string name="ui_settingspolicy_unpair_footer">仅取消此手机上的配对。要彻底阻止手机访问电脑，请在 StartupBot → 设置 → 手机 中移除此设备。</string>
-    <string name="ui_settingspolicy_workspace_footer">日常时间表在这里安全管理。 供应商密钥,Webhook秘密,配对,撤销,本地VM,和代理执行政策留在您的计算机上。</string>
+    <string name="ui_settingspolicy_workspace_footer">可在此安全管理例行任务的运行计划。服务商密钥、Webhook 密钥、配对、授权撤销、本地虚拟机和智能体执行策略仍在电脑上管理。</string>
     <string name="ui_share">共享</string>
     <string name="ui_show">显示</string>
     <string name="ui_show_full_address">显示完整地址</string>
@@ -335,9 +335,9 @@
     <string name="pairing_invalid_code">这不是 StartupBot 配对二维码。</string>
     <string name="pairing_failure">配对失败。</string>
     <string name="pairing_no_address">这个电脑没有用地址回复。 输入电话设置中显示的地址。</string>
-    <string name="pairing_discovery_permission">要搜索这个网络需要%1$s,这仍然是关闭的。 下面的QR代码和地址工作没有它。</string>
+    <string name="pairing_discovery_permission">要在此网络上查找设备，请允许访问%1$s。此权限目前已关闭。你仍可扫描二维码或在下方输入地址。</string>
     <string name="pairing_scan_instructions">扫描 QR 代码,检查计算机名称,并确认。 地址和一次性身份证为您安全填写。</string>
-    <string name="pairing_wifi_help">还没有找到什么。 确保这款手机和您的计算机在同一 Wi-Fi 网络上 - 客人网络经常阻止他们互相观察。 您可以随时输入下面的地址。</string>
+    <string name="pairing_wifi_help">暂未找到设备。请确认此手机和电脑连接的是同一个 Wi-Fi 网络。访客网络通常会阻止设备相互发现。你也可以随时在下方输入地址。</string>
     <string name="pairing_tailscale_help">如果它从未出现,安装 Tailscale 两个,并登录到相同的帐户 - 电话设置将显示一个名称结束在 .ts.net 输入下面的。</string>
     <string name="pairing_invalid_address">输入一个安全的 https:// 地址, 192.168.1.42:8810,或一个名字,如 macbook.tail1234.ts.net。</string>
     <string name="pairing_manual_help">您的计算机上的任何电话设置都显示 - 一个安全的 https:// 地址,这个网络上的地址,或像 macbook.tail1234.ts.net:8810 这样的 Tailscale 名称。</string>
@@ -365,7 +365,7 @@
     <string name="settings_notifications_are_on">通知已开启</string>
     <string name="settings_open_notification_settings">开放通知设置</string>
     <string name="pairing_discovery_retrying">地方发现被中断。 退休...</string>
-    <string name="pairing_discovery_off">地方网络接入已关闭。 允许附近设备许可,或者输入下面的 Tailscale 地址。</string>
+    <string name="pairing_discovery_off">本地网络访问权限已关闭。请开启“附近的设备”权限，或在下方输入 Tailscale 地址。</string>
     <string name="pairing_discovery_unavailable">目前,本地发现并未可用。 输入下面的电话设置中显示的地址。</string>
     <string name="pairing_discovery_interrupted">当地发现在这个电话上继续被中断。 输入下面的电话设置中显示的地址。</string>
     <string name="ui_command_computer">打开直播屏幕和桌面控制器</string>
@@ -415,7 +415,7 @@
     <string name="ai_schedule_runs">最多执行次数 (1–30)</string>
     <string name="ai_schedule_recovered">此前的请求已经保存了时间表。 查看列表。</string>
     <string name="ai_schedule_review">查看计划和费用</string>
-    <string name="ai_schedule_consent">允许 StartupBot 按计划将此指令发送给外部 AI 服务商并从钱包扣费吗？即使手机离线也会执行。你可在此停止后续执行。退出登录后仍会按计划执行并扣费，直到你停止计划或达到已批准的限额。</string>
+    <string name="ai_schedule_consent">是否允许 StartupBot 按计划将此指令发送给外部 AI 服务商并从你的账号余额中扣费？即使手机离线也会执行。你可以在此停止后续执行。退出登录后仍会继续执行并扣费，直到你停止此计划或达到已批准的限额。</string>
     <string name="ai_schedule_count">最多执行次数：%1$d</string>
     <string name="ai_schedule_per">每次执行费用上限：%1$s</string>
     <string name="ai_schedule_total">总费用上限：%1$s</string>
@@ -452,7 +452,7 @@
     <string name="today_current">当前提醒</string>
     <string name="today_zone">时区（例如 Asia/Tokyo）</string>
     <string name="today_draft">打开 Edit 来审查您的草案。</string>
-    <string name="phone_twin_title">本机 AI 分身</string>
+    <string name="phone_twin_title">本机 AI Twin</string>
     <string name="phone_twin_failed">无法阅读或保存这个聊天。</string>
     <string name="phone_twin_retry">重试</string>
     <string name="phone_twin_withdraw">撤回学习记录</string>
@@ -460,7 +460,7 @@
     <string name="phone_twin_delete">删除消息</string>
     <string name="phone_twin_message">消息</string>
     <string name="phone_twin_send">发送</string>
-    <string name="phone_twin_help">聊天记录保留在手机上。在聊天中回答问题并批准该条学习记录后，再次发送相同问题即可调出答案。</string>
+    <string name="phone_twin_help">聊天记录保留在手机上。请在聊天中回答问题，并批准该条学习记录。再次发送相同的问题，即可调出你批准的答案。</string>
     <string name="phone_twin_answer">回答这个问题</string>
     <string name="phone_twin_cancel_reply">取消回复</string>
     <string name="phone_twin_unlock">解锁聊天</string>
@@ -470,7 +470,7 @@
     <string name="phone_twin_deleted_source">源问题已被删除。</string>
     <string name="twin_import_discard">丢弃导入草稿</string>
     <string name="twin_import_title">导入片段</string>
-    <string name="twin_import_help">粘贴文本，或选择 TXT、MD 或 DOCX 正文（最大 4 MiB）。不支持含外部链接的 DOCX。对于 PDF，请粘贴你有权复制的文本。扫描件需要单独转录。提取的文本最多为 64 KiB、256 行。请选择问题行和答案行，每行最多 2,000 个字符。私密草稿会保留在此设备上，直到你批准或丢弃。只有批准的片段才会成为学习记录。要更新来源，请先撤回，再重新导入。</string>
+    <string name="twin_import_help">粘贴文本，或选择不超过 4 MiB 的 TXT、MD 或 DOCX 文件。DOCX 文件仅读取正文，不支持含外部链接的 DOCX 文件。对于 PDF，请仅粘贴你有权复制的文本。扫描件需单独转录。提取的文本最多为 64 KiB、256 行。每段摘录请选择一行问题和一行答案，每行最多 2,000 个字符。私密草稿会保留在此设备上，直到你批准或丢弃。只有批准的摘录才会成为学习记录。要更新来源，请先撤回，再重新导入。</string>
     <string name="twin_import_choose">选择文件</string>
     <string name="twin_import_transcript">文字记录</string>
     <string name="twin_import_question">问道线</string>
@@ -480,10 +480,10 @@
     <string name="twin_import_pasted">过去的翻译</string>
     <string name="twin_import_withdraw">撤回导入的来源</string>
     <string name="twin_import_error">不能引入这篇文章。 查看格式和限制。</string>
-    <string name="twin_profile_title">分身资料和权限</string>
+    <string name="twin_profile_title">Twin 资料和权限</string>
     <string name="twin_profile_offline">离线 Twin 仅在问题完全匹配时查找你批准的答案。不使用 AI 模型、服务商、网络或已配对的电脑。</string>
-    <string name="twin_profile_name">双胞胎名称</string>
-    <string name="twin_profile_create">创建名为双胞胎</string>
+    <string name="twin_profile_name">Twin 名称</string>
+    <string name="twin_profile_create">创建并命名 Twin</string>
     <string name="twin_profile_save">保存名称</string>
     <string name="twin_profile_pause">暂停学习和回忆</string>
     <string name="twin_profile_resume">恢复学习和回忆</string>
@@ -491,8 +491,8 @@
     <string name="twin_profile_export_help">导出时会将已批准且对应关系明确的问答对保存为可读的 JSON 文件。任何拿到文件的人都能阅读内容。</string>
     <string name="twin_profile_export">导出已批准的学习记录</string>
     <string name="twin_profile_write">将已批准的学习记录保存到所选文件</string>
-    <string name="twin_profile_delete">删除本地 Twin</string>
-    <string name="twin_profile_delete_question">从此手机删除 Twin、所有消息、草稿和导入的学习记录吗？</string>
+    <string name="twin_profile_delete">删除本机 Twin</string>
+    <string name="twin_profile_delete_question">要从这部手机上删除此 Twin 及其全部消息、草稿和学习记录吗？导入的学习记录也会被删除。</string>
     <string name="twin_profile_cancel">取消</string>
     <string name="twin_profile_edit">编辑回答</string>
     <string name="twin_profile_revised">修订答案</string>

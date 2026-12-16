@@ -212,7 +212,7 @@
     <string name="ui_routinerules_checking_cloud">Checking Cloud VM availability…</string>
     <string name="ui_routinerules_cloud_status_unavailable">Cloud VM status is unavailable</string>
     <string name="ui_routinerules_delete_message">Past run receipts remain available.</string>
-    <string name="ui_routinerules_header_footer">No cron syntax. Every run uses the agent\'s existing model, tools, permissions, computer, and connected apps. Times follow the paired computer\'s local timezone.</string>
+    <string name="ui_routinerules_header_footer">No cron syntax is needed. Each run uses the agent’s current model, tools, permissions, computer, and connected apps. Times follow the paired computer’s local time zone.</string>
     <string name="ui_routinerules_header_routine">Routine = scheduled work with one results thread</string>
     <string name="ui_routinerules_header_task">Thread = one conversation and result</string>
     <string name="ui_routinerules_interval_schedule_footer">Each occurrence starts with fresh context. Results collect in one thread, and full run logs remain available. If the previous run is still active, the next occurrence is skipped instead of queued.</string>
@@ -257,7 +257,7 @@
     <string name="ui_settingspolicy_unpair_confirm_message">You\'ll need a new pairing code to connect again.</string>
     <string name="ui_settingspolicy_unpair_confirm_title">Unpair this phone?</string>
     <string name="ui_settingspolicy_unpair_footer">Removes the pairing from this phone only. To stop it reaching the computer at all, remove the device in StartupBot → Settings → Phone.</string>
-    <string name="ui_settingspolicy_workspace_footer">Routine schedules are safe to manage here. Provider keys, webhook secrets, pairing, revocation, Local VM, and agent execution policy stay on your computer.</string>
+    <string name="ui_settingspolicy_workspace_footer">You can manage routine schedules here. Provider keys, webhook secrets, pairing, access revocation, the local VM, and agent execution policies are managed on your computer.</string>
     <string name="ui_share">Share</string>
     <string name="ui_show">Show</string>
     <string name="ui_show_full_address">Show full address</string>
@@ -335,7 +335,7 @@
     <string name="pairing_invalid_code">This is not a StartupBot pairing QR code.</string>
     <string name="pairing_failure">Pairing failed.</string>
     <string name="pairing_no_address">That computer did not answer with an address. Enter the address shown in Phone settings instead.</string>
-    <string name="pairing_discovery_permission">Searching this network needs %1$s, which is still off. The QR code and the address below work without it.</string>
+    <string name="pairing_discovery_permission">To find devices on this network, allow access to %1$s. Access is currently off. You can still scan a QR code or enter an address below.</string>
     <string name="pairing_scan_instructions">Scan the QR code, check the computer name, and confirm. The address and one-time credential are filled securely for you.</string>
     <string name="pairing_wifi_help">Nothing found yet. Check that this phone and your computer are on the same Wi-Fi network — a guest network often blocks them from seeing each other. You can always enter the address below instead.</string>
     <string name="pairing_tailscale_help">If it never appears, install Tailscale on both and sign in to the same account — Phone settings will then show a name ending in .ts.net to enter below.</string>
@@ -365,7 +365,7 @@
     <string name="settings_notifications_are_on">Notifications are on</string>
     <string name="settings_open_notification_settings">Open notification settings</string>
     <string name="pairing_discovery_retrying">Local discovery was interrupted. Retrying…</string>
-    <string name="pairing_discovery_off">Local Network access is off. Enable nearby devices permission, or enter a Tailscale address below.</string>
+    <string name="pairing_discovery_off">Local network access is off. Allow access to nearby devices or enter a Tailscale address below.</string>
     <string name="pairing_discovery_unavailable">Local discovery isn\'t available right now. Enter the address shown in Phone settings below.</string>
     <string name="pairing_discovery_interrupted">Local discovery keeps getting interrupted on this phone. Enter the address shown in Phone settings below.</string>
     <string name="ui_command_computer">Open live screen &amp; desktop controls</string>

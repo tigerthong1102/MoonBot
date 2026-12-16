@@ -6,7 +6,7 @@
     <string name="ui_2_choose_set_up_a_phone">2. Choisissez Configurer un téléphone</string>
     <string name="ui_6_digit_or_abcd_efgh_jklm_code">Code à 6 chiffres ou ABCD-EFGH-JKLM</string>
     <string name="ui_account_alias">Alias du compte</string>
-    <string name="ui_account_details_are_unavailable_from_this_provider_refresh_after">Les informations de compte ne sont pas disponibles par ce fournisseur. Résoudre après la fin de l’autorisation.</string>
+    <string name="ui_account_details_are_unavailable_from_this_provider_refresh_after">Les informations du compte ne sont pas disponibles auprès de ce fournisseur. Actualisez la page une fois l’autorisation terminée.</string>
     <string name="ui_accounts_could_not_be_re_checked">Les comptes ne peuvent pas être réexaminés</string>
     <string name="ui_actions_for">Actions pour %1$s</string>
     <string name="ui_active">Actif</string>
@@ -20,7 +20,7 @@
     <string name="ui_agent">Agent</string>
     <string name="ui_agent_composed_question">Questions composées par agent</string>
     <string name="ui_agent_notifications">Notifications d\'agent</string>
-    <string name="ui_allow_camera_access_to_scan_the_pairing_qr_code_shown_by_startup">Permettez l\'accès à la caméra pour scanner le code QR couplé affiché par StartupBot.</string>
+    <string name="ui_allow_camera_access_to_scan_the_pairing_qr_code_shown_by_startup">Autorisez l’accès à la caméra pour scanner le code QR de jumelage affiché par StartupBot.</string>
     <string name="ui_an_alias_makes_the_account_explicit_when_an_agent_uses_more_than">Un alias rend l’account explicite lorsque un agent utilise plus d’un compte %1$s.</string>
     <string name="ui_answered">Répondu</string>
     <string name="chat_models_loading">Modèles de chargement</string>
@@ -77,11 +77,11 @@
     <string name="ui_custom">Personnalisé</string>
     <string name="ui_custom_interval">Intervalle personnalisé</string>
     <string name="ui_data_table">Tableau de données</string>
-    <string name="ui_delete">Supprimer %1$s ?</string>
+    <string name="ui_delete">Supprimer %1$s ?</string>
     <string name="ui_delete_14">Supprimer %1$s</string>
     <string name="ui_delete_9">Supprimer</string>
     <string name="ui_delete_routine">Supprimer la routine</string>
-    <string name="ui_delete_this_queued_message">Supprimer ce message en file</string>
+    <string name="ui_delete_this_queued_message">Supprimer ce message en attente</string>
     <string name="ui_dismiss">Ignorer</string>
     <string name="ui_done">Terminé</string>
     <string name="ui_each_computer_is_paired_separately_only_the_selected_computer_is">Chaque ordinateur est séparé. Seul l’ordinateur sélectionné est actif à un moment donné.</string>
@@ -210,7 +210,7 @@
     <string name="ui_routinerules_checking_cloud">Vérification de la disponibilité de la VM Cloud...</string>
     <string name="ui_routinerules_cloud_status_unavailable">Le Cloud VM est inaccessible</string>
     <string name="ui_routinerules_delete_message">Les justificatifs des exécutions précédentes resteront disponibles.</string>
-    <string name="ui_routinerules_header_footer">Pas de syntaxe. Chaque course utilise le modèle existant, les outils, les permissions, l’ordinateur et les applications connectées de l’agent. Les temps suivent la zone horaire locale de l\'ordinateur paré.</string>
+    <string name="ui_routinerules_header_footer">La syntaxe cron n’est pas nécessaire. Chaque exécution utilise le modèle, les outils, les autorisations, l’ordinateur et les applications connectées dont dispose déjà l’agent. Les horaires suivent le fuseau horaire de l’ordinateur associé.</string>
     <string name="ui_routinerules_header_routine">Routine = travail programmé avec un seul fil de résultats</string>
     <string name="ui_routinerules_header_task">Thread = une conversation et un résultat</string>
     <string name="ui_routinerules_interval_schedule_footer">Chaque événement commence par un contexte frais. Les résultats sont collectés en un seul fil et les logs de cours complets restent disponibles. Si la course précédente est toujours active, la prochaine apparition est échappée au lieu de la quoud.</string>
@@ -244,18 +244,18 @@
     <string name="ui_select_text">Sélectionner le texte</string>
     <string name="ui_selected_days">Les jours sélectionnés</string>
     <string name="ui_send">Envoyer</string>
-    <string name="ui_send_to">Envoyez à</string>
-    <string name="ui_send_to_38">Envoyez à</string>
+    <string name="ui_send_to">ENVOYER À</string>
+    <string name="ui_send_to_38">Envoyer à</string>
     <string name="ui_send_to_startupbot">Envoyer à StartupBot</string>
     <string name="ui_sending">Envoi…</string>
     <string name="ui_settings">Réglages</string>
     <string name="ui_settingspolicy_edit_address_message">Utilisez l’adresse indiquée dans les réglages du téléphone sur l’ordinateur. L’association est conservée.</string>
-    <string name="ui_settingspolicy_not_here">Les clés API, le pairing et la VM locale sont gérés sur l’ordinateur. Ce téléphone n’est pas délibérément autorisé à les changer.</string>
+    <string name="ui_settingspolicy_not_here">Les clés API, le jumelage et la machine virtuelle locale sont gérés sur l’ordinateur. Leur modification depuis ce téléphone est volontairement interdite.</string>
     <string name="ui_settingspolicy_notifications_footer">Tant que StartupBot est connecté, vous recevez des notifications pour les demandes d’approbation et les tâches terminées. Après un bref passage de l’application en arrière-plan, vous pouvez recevoir les notifications en attente. Vous n’en recevez plus quand l’application est fermée.</string>
     <string name="ui_settingspolicy_unpair_confirm_message">Vous aurez besoin d\'un nouveau code de couverture pour vous connecter à nouveau.</string>
     <string name="ui_settingspolicy_unpair_confirm_title">Dissocier ce téléphone ?</string>
     <string name="ui_settingspolicy_unpair_footer">L’association sera supprimée sur ce téléphone uniquement. Pour bloquer tout accès à l’ordinateur, retirez l’appareil dans StartupBot → Paramètres → Téléphone.</string>
-    <string name="ui_settingspolicy_workspace_footer">Les horaires de routine sont sûrs à gérer ici. Les clés de fournisseur, les secrets de webhook, les paires, la révocation, la VM locale et la politique d\'exécution de l\'agent restent sur votre ordinateur.</string>
+    <string name="ui_settingspolicy_workspace_footer">Vous pouvez gérer les horaires des routines ici. Les clés des fournisseurs, les secrets des webhooks, le jumelage, la révocation des accès, la machine virtuelle locale et la politique d’exécution des agents se gèrent sur votre ordinateur.</string>
     <string name="ui_share">Partager</string>
     <string name="ui_show">Afficher</string>
     <string name="ui_show_full_address">Afficher l’adresse complète</string>
@@ -335,9 +335,9 @@
     <string name="pairing_invalid_code">Ce code QR ne permet pas d’associer StartupBot.</string>
     <string name="pairing_failure">Échec de l’association.</string>
     <string name="pairing_no_address">Ce ordinateur ne répond pas avec une adresse. Entrez l’adresse indiquée dans les paramètres de téléphone au lieu.</string>
-    <string name="pairing_discovery_permission">Pour rechercher ce réseau, il faut %1$s, qui est encore hors de page. Le code QR et l’adresse ci-dessous fonctionnent sans.</string>
+    <string name="pairing_discovery_permission">Pour rechercher des appareils sur ce réseau, vous devez encore autoriser l’accès à %1$s. Sans cette autorisation, vous pouvez scanner le code QR ou saisir une adresse ci-dessous.</string>
     <string name="pairing_scan_instructions">Scanez le code QR, vérifiez le nom de l’ordinateur et confirmez-le. L’adresse et le certificat d’une seule fois sont remplis en toute sécurité pour vous.</string>
-    <string name="pairing_wifi_help">Rien n’a encore été trouvé. Vérifiez que ce téléphone et votre ordinateur sont sur le même réseau Wi-Fi – un réseau d’hôtes les bloque souvent de se voir. Vous pouvez toujours entrer l’adresse ci-dessous.</string>
+    <string name="pairing_wifi_help">Aucun appareil trouvé pour le moment. Vérifiez que ce téléphone et votre ordinateur sont connectés au même réseau Wi-Fi. Un réseau invité empêche souvent les appareils de se détecter. Vous pouvez toujours saisir l’adresse ci-dessous.</string>
     <string name="pairing_tailscale_help">Si cela ne se présente jamais, installez Tailscale sur les deux et entrez dans le même compte — les paramètres de téléphone affichent ensuite un nom qui se termine dans .ts.net pour entrer ci-dessous.</string>
     <string name="pairing_invalid_address">Entrez une adresse sécurisée https://, 192.168.1.42:8810, ou un nom comme macbook.tail1234.ts.net.</string>
     <string name="pairing_manual_help">Quels que soient les paramètres de téléphone sur votre ordinateur – une adresse https:// sécurisée, une adresse sur ce réseau, ou un nom Tailscale comme macbook.tail1234.ts.net:8810.</string>
@@ -365,7 +365,7 @@
     <string name="settings_notifications_are_on">Les notifications sont activées</string>
     <string name="settings_open_notification_settings">Définition de notification ouverte</string>
     <string name="pairing_discovery_retrying">La découverte locale a été interrompue. Retrait...</string>
-    <string name="pairing_discovery_off">L’accès au réseau local est désactivé. Activer la permission des appareils proches, ou entrez une adresse Tailscale ci-dessous.</string>
+    <string name="pairing_discovery_off">L’accès au réseau local est désactivé. Autorisez l’accès aux appareils à proximité ou saisissez une adresse Tailscale ci-dessous.</string>
     <string name="pairing_discovery_unavailable">La découverte locale n’est pas disponible en ce moment. Entrez l’adresse indiquée dans les paramètres téléphoniques ci-dessous.</string>
     <string name="pairing_discovery_interrupted">La découverte locale continue d’être interrompue sur ce téléphone. Entrez l’adresse indiquée dans les paramètres téléphoniques ci-dessous.</string>
     <string name="ui_command_computer">Écran en direct ouvert et contrôleurs de bureau</string>
@@ -415,7 +415,7 @@
     <string name="ai_schedule_runs">Nombre maximal d’exécutions (1–30)</string>
     <string name="ai_schedule_recovered">Une demande antérieure a déjà sauvé le calendrier. Revue de la liste.</string>
     <string name="ai_schedule_review">Vérifier le calendrier et le coût</string>
-    <string name="ai_schedule_consent">Autoriser StartupBot à envoyer cette instruction au fournisseur d’IA externe et à débiter votre portefeuille aux heures prévues, même si votre téléphone est hors ligne ? Vous pouvez arrêter les prochaines exécutions ici. Les exécutions et la facturation continuent après la déconnexion, jusqu’à votre arrêt de la tâche ou aux limites approuvées.</string>
+    <string name="ai_schedule_consent">Autoriser StartupBot à envoyer cette instruction au fournisseur d’IA externe et à débiter le solde de votre compte aux heures prévues, même si votre téléphone est hors ligne ? Vous pouvez arrêter les prochaines exécutions ici. Après votre déconnexion, les exécutions et les débits continuent jusqu’à ce que vous arrêtiez la tâche ou que les limites approuvées soient atteintes.</string>
     <string name="ai_schedule_count">Nombre maximal d’exécutions : %1$d</string>
     <string name="ai_schedule_per">Plafond par exécution : %1$s</string>
     <string name="ai_schedule_total">Plafond total : %1$s</string>
@@ -480,7 +480,7 @@
     <string name="twin_import_pasted">Transcription passée</string>
     <string name="twin_import_withdraw">Retirer la source importée</string>
     <string name="twin_import_error">Je ne pourrais pas importer ce texte. Vérifiez le format et les limites.</string>
-    <string name="twin_profile_title">Profil et autorisations de Twin</string>
+    <string name="twin_profile_title">Profil et autorisations du Twin</string>
     <string name="twin_profile_offline">Le Twin hors ligne recherche vos réponses approuvées à partir du texte exact de la question. Il n’utilise ni modèle d’IA, ni fournisseur, ni réseau, ni ordinateur associé.</string>
     <string name="twin_profile_name">Nom du Twin</string>
     <string name="twin_profile_create">Création de Twin</string>

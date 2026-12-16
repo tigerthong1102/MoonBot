@@ -6,7 +6,7 @@
     <string name="ui_2_choose_set_up_a_phone">2. Wähle „Telefon einrichten“</string>
     <string name="ui_6_digit_or_abcd_efgh_jklm_code">6-stelliger Code oder ABCD-EFGH-JKLM</string>
     <string name="ui_account_alias">Kontoname</string>
-    <string name="ui_account_details_are_unavailable_from_this_provider_refresh_after">Kontoinformationen sind von diesem Anbieter nicht verfügbar. Erfrischung nach Bewilligungsschluss.</string>
+    <string name="ui_account_details_are_unavailable_from_this_provider_refresh_after">Die Kontodaten sind bei diesem Anbieter nicht verfügbar. Aktualisiere die Ansicht, sobald die Autorisierung abgeschlossen ist.</string>
     <string name="ui_accounts_could_not_be_re_checked">Konten können nicht neu überprüft werden</string>
     <string name="ui_actions_for">Aktionen für %1$s</string>
     <string name="ui_active">Aktiv</string>
@@ -20,7 +20,7 @@
     <string name="ui_agent">Agent</string>
     <string name="ui_agent_composed_question">Vom Agenten formulierte Frage</string>
     <string name="ui_agent_notifications">Agent Notifikationen</string>
-    <string name="ui_allow_camera_access_to_scan_the_pairing_qr_code_shown_by_startup">Erlauben Sie Kameraschluss, um den QR-Code zu scannen, der von StartupBot angezeigt wird.</string>
+    <string name="ui_allow_camera_access_to_scan_the_pairing_qr_code_shown_by_startup">Erlaube den Kamerazugriff, um den QR-Code zu scannen, den StartupBot zum Koppeln anzeigt.</string>
     <string name="ui_an_alias_makes_the_account_explicit_when_an_agent_uses_more_than">Ein alias macht das konto explizit, wenn ein agent mehr als ein %1$s konto verwendet.</string>
     <string name="ui_answered">Beantwortet</string>
     <string name="chat_models_loading">Lademodelle</string>
@@ -210,7 +210,7 @@
     <string name="ui_routinerules_checking_cloud">Überprüfen Sie Cloud VM Verfügbarkeit ...</string>
     <string name="ui_routinerules_cloud_status_unavailable">Cloud VM Status nicht verfügbar</string>
     <string name="ui_routinerules_delete_message">Bisherige Ausführungsbelege bleiben verfügbar.</string>
-    <string name="ui_routinerules_header_footer">Kein Kron-Syntax Jedes Rennen verwendet das bestehende Modell, Werkzeuge, Erlaubnisse, Computer und verbundene Apps des Agenten. Zeit folgt der lokalen Zeitzone des verpackten Computers.</string>
+    <string name="ui_routinerules_header_footer">Du brauchst keine Cron-Syntax. Bei jeder Ausführung nutzt der Agent sein aktuelles Modell, seine Tools und Berechtigungen, seinen Computer und seine verbundenen Apps. Für die Uhrzeiten gilt die lokale Zeitzone des gekoppelten Computers.</string>
     <string name="ui_routinerules_header_routine">Routine = geplante Arbeit mit einem Ergebnis-Tread</string>
     <string name="ui_routinerules_header_task">Thread = eine Gespräche und ein Ergebnis</string>
     <string name="ui_routinerules_interval_schedule_footer">Jede Veranstaltung beginnt mit einem frischen Kontext. Die Ergebnisse werden in einem thread gesammelt und die vollständigen run-logs bleiben verfügbar. Wenn die vorherige Runde noch aktiv ist, wird die nächste Vorkommnung statt der Qued verschwunden.</string>
@@ -244,18 +244,18 @@
     <string name="ui_select_text">Text auswählen</string>
     <string name="ui_selected_days">ausgewählte Tage</string>
     <string name="ui_send">Senden</string>
-    <string name="ui_send_to">Senden Sie zu</string>
-    <string name="ui_send_to_38">Senden Sie zu</string>
+    <string name="ui_send_to">SENDEN AN</string>
+    <string name="ui_send_to_38">Senden an</string>
     <string name="ui_send_to_startupbot">An StartupBot senden</string>
     <string name="ui_sending">Wird gesendet…</string>
     <string name="ui_settings">Einstellungen</string>
     <string name="ui_settingspolicy_edit_address_message">Verwende die Adresse aus den Telefoneinstellungen auf dem Computer. Die Kopplung bleibt erhalten.</string>
-    <string name="ui_settingspolicy_not_here">API-Schlüssel, Pairing und die lokale VM werden auf dem Computer verwaltet. Dieses Telefon ist absichtlich nicht erlaubt, sie zu ändern.</string>
+    <string name="ui_settingspolicy_not_here">API-Schlüssel, Kopplung und die lokale VM werden auf dem Computer verwaltet. Änderungen daran sind auf diesem Smartphone bewusst gesperrt.</string>
     <string name="ui_settingspolicy_notifications_footer">Solange StartupBot verbunden ist, erhältst du Benachrichtigungen zu Genehmigungsanfragen und erledigten Aufgaben. War die App kurz im Hintergrund, können Meldungen nachträglich eintreffen. Bei geschlossener App erhältst du keine Benachrichtigungen.</string>
     <string name="ui_settingspolicy_unpair_confirm_message">Sie benötigen einen neuen Paar-Code, um wieder zu verbinden.</string>
     <string name="ui_settingspolicy_unpair_confirm_title">Kopplung mit diesem Telefon aufheben?</string>
     <string name="ui_settingspolicy_unpair_footer">Dies hebt die Kopplung nur auf diesem Telefon auf. Um den Zugriff auf den Computer vollständig zu sperren, entferne das Gerät unter StartupBot → Einstellungen → Telefon.</string>
-    <string name="ui_settingspolicy_workspace_footer">Routine-Schema sind hier sicher zu verwalten. Anbieter-Schlüssel, Webhook-Geheimnisse, Paarung, Rückgabe, Local VM und Agent-Exekution-Politik bleiben auf Ihrem Computer.</string>
+    <string name="ui_settingspolicy_workspace_footer">Hier kannst du Zeitpläne für Routinen verwalten. Anbieterschlüssel, Webhook-Geheimnisse, die Kopplung, der Widerruf von Zugriffsrechten, die lokale VM und die Ausführungsrichtlinie für Agenten werden auf deinem Computer verwaltet.</string>
     <string name="ui_share">Teilen</string>
     <string name="ui_show">Anzeigen</string>
     <string name="ui_show_full_address">Zeige die vollständige Adresse</string>
@@ -335,9 +335,9 @@
     <string name="pairing_invalid_code">Dies ist kein QR-Code zum Koppeln mit StartupBot.</string>
     <string name="pairing_failure">Kopplung fehlgeschlagen.</string>
     <string name="pairing_no_address">Der Computer antwortete nicht mit einer Adresse. Geben Sie stattdessen die Adresse in den Telefonsatzinstellungen angezeigt.</string>
-    <string name="pairing_discovery_permission">Für das Suchverhalten benötigt man %1$s, das noch nicht verfügbar ist. Der QR-Code und die unten enthaltene Adresse funktionieren ohne ihn.</string>
+    <string name="pairing_discovery_permission">Für die Gerätesuche in diesem Netzwerk fehlt noch die Freigabe für %1$s. Du kannst auch ohne diese Freigabe den QR-Code scannen oder unten eine Adresse eingeben.</string>
     <string name="pairing_scan_instructions">Scan Sie den QR-Code, prüfen Sie den Computernamen und bestätigen Sie. Die Adresse und einmalige Bestätigung werden für Sie sicher ausgefüllt.</string>
-    <string name="pairing_wifi_help">Nichts gefunden noch. Stellen Sie sicher, dass dieses Telefon und Ihr Computer auf demselben Wi-Fi-Netzwerk sind – ein Gastnetzwerk blockiert sie oft von der Sehenswürdigkeit. Sie können stets die unten angegebenen Adresse einführen.</string>
+    <string name="pairing_wifi_help">Noch nichts gefunden. Prüfe, ob dein Smartphone und dein Computer mit demselben WLAN verbunden sind. In einem Gastnetzwerk können sich Geräte oft nicht gegenseitig finden. Du kannst die Adresse auch jederzeit unten eingeben.</string>
     <string name="pairing_tailscale_help">Wenn es nie erscheint, installieren Sie Tailscale auf beiden und melden Sie sich an das gleiche Konto an - Telefonsetationen zeigen dann ein Name, das in .ts.net endet, um unten zu melden.</string>
     <string name="pairing_invalid_address">Geben Sie eine sichere https:// Adresse, 192.168.1.42:8810, oder ein Name wie macbook.tail1234.ts.net.</string>
     <string name="pairing_manual_help">Was auch immer die Telefonsatz-Einstellungen auf Ihrem Computer zeigen – eine sichere https:// Adresse, eine Adresse auf diesem Netzwerk oder ein Tailscale Name wie macbook.tail1234.ts.net:8810.</string>
@@ -360,12 +360,12 @@
     <string name="settings_not_paired">Nicht gekoppelt</string>
     <string name="settings_unpaired_on_the_computer">Unbequeme auf dem Computer</string>
     <string name="settings_allowed">Erlaubt</string>
-    <string name="settings_not_allowed">nicht erlaubt</string>
+    <string name="settings_not_allowed">Nicht erlaubt</string>
     <string name="settings_turned_off_in_system_settings">Abgeschaltet in Systeminstellungen</string>
     <string name="settings_notifications_are_on">Mitteilungen sind an</string>
     <string name="settings_open_notification_settings">Öffnen Notifizierungsinstellungen</string>
     <string name="pairing_discovery_retrying">Die lokalen Entdeckungen wurden unterbrochen. Rücktritt...</string>
-    <string name="pairing_discovery_off">Der Zugriff auf das lokale Netzwerk ist abgeschlossen. Aktivieren Sie die Berechtigung der nahe gelegenen Geräte oder geben Sie eine Tailscale-Adresse unten ein.</string>
+    <string name="pairing_discovery_off">Der Zugriff auf das lokale Netzwerk ist deaktiviert. Erlaube den Zugriff auf Geräte in der Nähe oder gib unten eine Tailscale-Adresse ein.</string>
     <string name="pairing_discovery_unavailable">Lokale Entdeckungen sind derzeit nicht verfügbar. Geben Sie die Adresse, die in den Telefoninstellungen unten angezeigt wird.</string>
     <string name="pairing_discovery_interrupted">Die lokalen Entdeckungen werden auf diesem Telefon weiterhin unterbrochen. Geben Sie die Adresse, die in den Telefoninstellungen unten angezeigt wird.</string>
     <string name="ui_command_computer">Öffnen Sie Live Screen &amp; Desktop-Controls</string>
@@ -415,7 +415,7 @@
     <string name="ai_schedule_runs">Maximale Ausführungen (1–30)</string>
     <string name="ai_schedule_recovered">Eine frühere Anfrage hat bereits den Zeitplan gespeichert. Überprüfen Sie die Liste.</string>
     <string name="ai_schedule_review">Zeitplan und Kosten prüfen</string>
-    <string name="ai_schedule_consent">Darf StartupBot diese Anweisung planmäßig an den externen KI-Anbieter senden und dein Wallet belasten, auch wenn dein Telefon offline ist? Hier kannst du weitere Ausführungen stoppen. Geplante Ausführungen und Kosten laufen nach der Abmeldung weiter, bis du den Zeitplan stoppst oder die genehmigten Grenzen erreicht sind.</string>
+    <string name="ai_schedule_consent">Darf StartupBot diese Anweisung planmäßig an den externen KI-Anbieter senden und dein Kontoguthaben belasten, auch wenn dein Smartphone offline ist? Du kannst weitere Ausführungen hier stoppen. Auch nach der Abmeldung werden die Ausführungen und Abbuchungen fortgesetzt, bis du sie stoppst oder die genehmigten Limits erreicht sind.</string>
     <string name="ai_schedule_count">Maximale Ausführungen: %1$d</string>
     <string name="ai_schedule_per">Höchstbetrag pro Ausführung: %1$s</string>
     <string name="ai_schedule_total">Höchstbetrag insgesamt: %1$s</string>
@@ -444,7 +444,7 @@
     <string name="today_review">Das Veränderung konnte nicht bestätigen. Überprüfen Sie die aktuelle Liste, bevor Sie es erneut versuchen.</string>
     <string name="today_open_receipts">Öffnen Sie heute und Erinnerungen, um Erinnerungen für Ihr Konto zu sehen.</string>
     <string name="today_next">Nächster Termin: %1$s</string>
-    <string name="today_remove_scope">Wenn du diese tägliche Erinnerung entfernst, werden auch die protokollierten Erinnerungen dazu aus deinem Konto gelöscht.</string>
+    <string name="today_remove_scope">Wenn du diese tägliche Erinnerung entfernst, werden auch alle aufgezeichneten Wiederholungen dieser Erinnerung aus deinem Konto gelöscht.</string>
     <string name="today_undo">Entfernen innerhalb von 10 Sekunden rückgängig machen</string>
     <string name="today_edit">%1$s bearbeiten</string>
     <string name="today_edit_heading">Tägliche Erinnerung bearbeiten</string>
@@ -456,7 +456,7 @@
     <string name="phone_twin_failed">Sie können diesen Chat nicht lesen oder speichern.</string>
     <string name="phone_twin_retry">Erneut versuchen</string>
     <string name="phone_twin_withdraw">Lektion zurückziehen</string>
-    <string name="phone_twin_approve">Lektion bestätigen</string>
+    <string name="phone_twin_approve">Lektion genehmigen</string>
     <string name="phone_twin_delete">Nachricht löschen</string>
     <string name="phone_twin_message">Nachricht</string>
     <string name="phone_twin_send">Senden</string>
@@ -476,7 +476,7 @@
     <string name="twin_import_question">Frage Linien</string>
     <string name="twin_import_answer">Antwort Linien</string>
     <string name="twin_import_add">Auszug hinzufügen</string>
-    <string name="twin_import_approve">Ausgewählte Auszüge bestätigen</string>
+    <string name="twin_import_approve">Ausgewählte Auszüge genehmigen</string>
     <string name="twin_import_pasted">Vergangenes Transcript</string>
     <string name="twin_import_withdraw">Importierte Quelle zurückziehen</string>
     <string name="twin_import_error">Ich konnte diesen Text nicht importieren. Überprüfen Sie Format und Grenzen.</string>
@@ -489,8 +489,8 @@
     <string name="twin_profile_resume">Lernen und Abrufen fortsetzen</string>
     <string name="twin_profile_paused">Lernen und Abrufen sind pausiert.</string>
     <string name="twin_profile_export_help">Der Export speichert bestätigte, eindeutige Frage-Antwort-Paare als lesbares JSON. Wer die Datei hat, kann sie lesen.</string>
-    <string name="twin_profile_export">Bestätigte Lektionen exportieren</string>
-    <string name="twin_profile_write">Bestätigte Lektionen in der gewählten Datei speichern</string>
+    <string name="twin_profile_export">Genehmigte Lektionen exportieren</string>
+    <string name="twin_profile_write">Genehmigte Lektionen in der ausgewählten Datei speichern</string>
     <string name="twin_profile_delete">Lokalen Twin löschen</string>
     <string name="twin_profile_delete_question">Den Twin, alle Nachrichten, Entwürfe und importierten Lektionen von diesem Telefon löschen?</string>
     <string name="twin_profile_cancel">Abbrechen</string>

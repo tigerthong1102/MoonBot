@@ -6,7 +6,7 @@
     <string name="ui_2_choose_set_up_a_phone">2. Elige Configurar un teléfono</string>
     <string name="ui_6_digit_or_abcd_efgh_jklm_code">Código de 6 dígitos o ABCD-EFGH-JKLM</string>
     <string name="ui_account_alias">Alias de la cuenta</string>
-    <string name="ui_account_details_are_unavailable_from_this_provider_refresh_after">Los datos de la cuenta no están disponibles de este proveedor. Refrigerar después de la finalización de la autorización.</string>
+    <string name="ui_account_details_are_unavailable_from_this_provider_refresh_after">Los datos de la cuenta no están disponibles en este proveedor. Actualiza la información cuando termine la autorización.</string>
     <string name="ui_accounts_could_not_be_re_checked">Las cuentas no pueden ser re-checadas</string>
     <string name="ui_actions_for">Acciones de %1$s</string>
     <string name="ui_active">Activa</string>
@@ -20,7 +20,7 @@
     <string name="ui_agent">Agente</string>
     <string name="ui_agent_composed_question">Pregunta redactada por el agente</string>
     <string name="ui_agent_notifications">Notificaciones de agentes</string>
-    <string name="ui_allow_camera_access_to_scan_the_pairing_qr_code_shown_by_startup">Permite el acceso de la cámara para escanear el código QR parado mostrado por StartupBot.</string>
+    <string name="ui_allow_camera_access_to_scan_the_pairing_qr_code_shown_by_startup">Permite el acceso a la cámara para escanear el código QR de vinculación que muestra StartupBot.</string>
     <string name="ui_an_alias_makes_the_account_explicit_when_an_agent_uses_more_than">Un alias hace que la cuenta sea explícita cuando un agente utiliza más de una cuenta de %1$s.</string>
     <string name="ui_answered">Respondida</string>
     <string name="chat_models_loading">Modelo de carga</string>
@@ -210,7 +210,7 @@
     <string name="ui_routinerules_checking_cloud">Control de la disponibilidad de VM Cloud...</string>
     <string name="ui_routinerules_cloud_status_unavailable">El estado de Cloud VM no está disponible</string>
     <string name="ui_routinerules_delete_message">Los registros de ejecuciones anteriores seguirán disponibles.</string>
-    <string name="ui_routinerules_header_footer">No hay síntesis cron. Cada relojo utiliza el modelo existente, las herramientas, las permisiones, el ordenador y las aplicaciones conectadas del agente. El tiempo sigue la zona horaria local del ordenador.</string>
+    <string name="ui_routinerules_header_footer">No necesitas usar la sintaxis de cron. Cada ejecución usa el modelo, las herramientas, los permisos, el equipo y las aplicaciones conectadas que el agente ya tiene configurados. Los horarios se rigen por la zona horaria del equipo vinculado.</string>
     <string name="ui_routinerules_header_routine">Routine = trabajo programado con un solo resultado</string>
     <string name="ui_routinerules_header_task">Thread = una conversación y un resultado</string>
     <string name="ui_routinerules_interval_schedule_footer">Cada evento comienza con un contexto fresco. Los resultados se recogen en un solo hilo, y los logs de ejecución completos permanecen disponibles. Si el curso anterior sigue siendo activo, el siguiente evento se desliza en lugar de que se deslize.</string>
@@ -244,18 +244,18 @@
     <string name="ui_select_text">Seleccionar texto</string>
     <string name="ui_selected_days">Días seleccionadas</string>
     <string name="ui_send">Enviar</string>
-    <string name="ui_send_to">Enviando a</string>
-    <string name="ui_send_to_38">Envío a</string>
-    <string name="ui_send_to_startupbot">Envío a StartupBot</string>
+    <string name="ui_send_to">ENVIAR A</string>
+    <string name="ui_send_to_38">Enviar a</string>
+    <string name="ui_send_to_startupbot">Enviar a StartupBot</string>
     <string name="ui_sending">Enviando…</string>
     <string name="ui_settings">Ajustes</string>
     <string name="ui_settingspolicy_edit_address_message">Usa la dirección que aparece en los ajustes de teléfono del ordenador. Se conserva la vinculación.</string>
-    <string name="ui_settingspolicy_not_here">Las claves de API, la pared y la VM local se manejan en el ordenador. Este teléfono no está deliberadamente permitido para cambiarlos.</string>
+    <string name="ui_settingspolicy_not_here">Las claves de API, la vinculación y la máquina virtual local se gestionan en el equipo. Por diseño, no puedes cambiar estos ajustes desde este teléfono.</string>
     <string name="ui_settingspolicy_notifications_footer">Mientras StartupBot esté conectado, recibirás avisos de solicitudes de aprobación y tareas terminadas. Si la aplicación pasa brevemente a segundo plano, podrás recibir los avisos pendientes al volver. Con la aplicación cerrada no recibirás avisos.</string>
     <string name="ui_settingspolicy_unpair_confirm_message">Necesitarás un nuevo código para conectarte de nuevo.</string>
     <string name="ui_settingspolicy_unpair_confirm_title">¿Desvincular este teléfono?</string>
     <string name="ui_settingspolicy_unpair_footer">Solo se elimina la vinculación de este teléfono. Para bloquear por completo el acceso al ordenador, elimina el dispositivo en StartupBot → Ajustes → Teléfono.</string>
-    <string name="ui_settingspolicy_workspace_footer">Los horarios de rutina son seguros para gestionar aquí. Las claves de proveedor, los secretos de webhook, la pared, la revocación, la VM local y la política de ejecución de agentes permanecen en su ordenador.</string>
+    <string name="ui_settingspolicy_workspace_footer">Aquí puedes gestionar los horarios de las rutinas. En tu equipo se gestionan las claves de los proveedores, los secretos de los webhooks, la vinculación, la revocación de acceso, la máquina virtual local y la política de ejecución de los agentes.</string>
     <string name="ui_share">Compartir</string>
     <string name="ui_show">Mostrar</string>
     <string name="ui_show_full_address">Mostrar la dirección completa</string>
@@ -335,9 +335,9 @@
     <string name="pairing_invalid_code">Este código QR no sirve para vincular StartupBot.</string>
     <string name="pairing_failure">No se pudo vincular.</string>
     <string name="pairing_no_address">El ordenador no respondió con una dirección. En lugar de ello, introduzca la dirección que se muestra en las configuraciones de teléfono.</string>
-    <string name="pairing_discovery_permission">Para buscar esta red necesita %1$s, que todavía está abierto. El código QR y la dirección que se encuentra a continuación funcionan sin él.</string>
+    <string name="pairing_discovery_permission">Para buscar dispositivos en esta red, aún debes permitir el acceso a %1$s. Sin ese permiso, puedes escanear el código QR o introducir una dirección abajo.</string>
     <string name="pairing_scan_instructions">Escanear el código QR, ver el nombre del ordenador y confirmarlo. El correo electrónico y la credencia de una vez se rellenan de forma segura para usted.</string>
-    <string name="pairing_wifi_help">No encontramos nada todavía. Verifique que este teléfono y su ordenador están en la misma red de Wi-Fi - una red de huéspedes a menudo les bloquea de verse unos a otros. Siempre puedes entrar en la dirección de abajo.</string>
+    <string name="pairing_wifi_help">Todavía no se ha encontrado nada. Comprueba que este teléfono y tu equipo estén en la misma red wifi. Las redes de invitados suelen impedir que los dispositivos se detecten entre sí. También puedes introducir la dirección abajo.</string>
     <string name="pairing_tailscale_help">Si nunca aparece, instale Tailscale en ambos y ingrese en la misma cuenta — las configuraciones de teléfono mostrarán un nombre que termina en .ts.net para ingresar a continuación.</string>
     <string name="pairing_invalid_address">Introduce una dirección segura https://, 192.168.1.42:8810, o un nombre como macbook.tail1234.ts.net.</string>
     <string name="pairing_manual_help">Cualquier configuración de teléfono que se muestra en su ordenador — una dirección segura https://, una dirección en esta red, o un nombre de Tailscale como macbook.tail1234.ts.net:8810.</string>
@@ -365,7 +365,7 @@
     <string name="settings_notifications_are_on">Las notificaciones están activadas</string>
     <string name="settings_open_notification_settings">Sitio de Notificación Abierta</string>
     <string name="pairing_discovery_retrying">La descubrimiento local fue interrumpida. Retiro...</string>
-    <string name="pairing_discovery_off">El acceso a la red local está abierto. Aplicar permiso de dispositivos cercanos, o introducir una dirección Tailscale a continuación.</string>
+    <string name="pairing_discovery_off">El acceso a la red local está desactivado. Permite el acceso a dispositivos cercanos o introduce una dirección de Tailscale abajo.</string>
     <string name="pairing_discovery_unavailable">La descubrimiento local no está disponible en este momento. Introduce la dirección que se muestra en las configuraciones de teléfono a continuación.</string>
     <string name="pairing_discovery_interrupted">La búsqueda local sigue siendo interrumpida en este teléfono. Introduce la dirección que se muestra en las configuraciones de teléfono a continuación.</string>
     <string name="ui_command_computer">Controles de pantalla y escritorio abiertos</string>
@@ -415,7 +415,7 @@
     <string name="ai_schedule_runs">Máximo de ejecuciones (1–30)</string>
     <string name="ai_schedule_recovered">Una solicitud anterior ya salvó el horario. Revisa la lista.</string>
     <string name="ai_schedule_review">Revisar programación y coste</string>
-    <string name="ai_schedule_consent">¿Permitir que StartupBot envíe esta instrucción al proveedor externo de IA y cobre el importe de tu cartera según el horario, incluso si tu teléfono no tiene conexión? Puedes detener futuras ejecuciones aquí. Las ejecuciones y los cobros continúan tras cerrar sesión hasta que detengas la programación o se alcancen los límites aprobados.</string>
+    <string name="ai_schedule_consent">¿Permites que StartupBot envíe esta instrucción al proveedor externo de IA y haga cargos en el saldo de tu cuenta según lo programado, incluso si tu teléfono está sin conexión? Puedes detener las próximas ejecuciones aquí. Las ejecuciones y los cobros continúan tras cerrar sesión hasta que los detengas o se alcancen los límites aprobados.</string>
     <string name="ai_schedule_count">Máximo de ejecuciones: %1$d</string>
     <string name="ai_schedule_per">Máximo por ejecución: %1$s</string>
     <string name="ai_schedule_total">Máximo total: %1$s</string>
@@ -444,7 +444,7 @@
     <string name="today_review">No podía confirmar el cambio. Revise la lista actual antes de intentarlo de nuevo.</string>
     <string name="today_open_receipts">Abre hoy y los recuerdos para ver los recuerdeos registrados para tu cuenta.</string>
     <string name="today_next">Próxima vez: %1$s</string>
-    <string name="today_remove_scope">Al eliminar este recordatorio diario, también se borran de tu cuenta sus apariciones registradas.</string>
+    <string name="today_remove_scope">Al eliminar este recordatorio diario, también se borrarán de tu cuenta los registros de todas sus repeticiones.</string>
     <string name="today_undo">Deshacer la eliminación en un plazo de 10 segundos</string>
     <string name="today_edit">Editar %1$s</string>
     <string name="today_edit_heading">Editar recordatorio diario</string>

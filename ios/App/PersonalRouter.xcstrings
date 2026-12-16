@@ -6,7 +6,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Each send saves a new chat and uses your OpenRouter credit."
+            "value": "Each message you send goes to the selected model through OpenRouter, uses your credit with that service, and is saved in a new chat in your account."
           }
         },
         "vi": {
@@ -18,25 +18,25 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cada envío guarda un chat nuevo y usa tu saldo de OpenRouter."
+            "value": "Cada vez que envías un mensaje, se transmite al modelo elegido a través de OpenRouter, se usa tu saldo de ese servicio y se guarda un chat nuevo en tu cuenta."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chaque envoi enregistre une nouvelle discussion et utilise votre crédit OpenRouter."
+            "value": "À chaque envoi, votre message est transmis au modèle choisi via OpenRouter. Votre crédit auprès de ce service est débité et une nouvelle discussion est enregistrée dans votre compte."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Jede Nachricht wird als neuer Chat gespeichert und nutzt dein OpenRouter-Guthaben."
+            "value": "Bei jedem Senden geht deine Nachricht über OpenRouter an das ausgewählte Modell. Dabei wird dein dortiges Guthaben belastet und ein neuer Chat in deinem Konto gespeichert."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cada envio salva uma nova conversa e usa seu saldo do OpenRouter."
+            "value": "Cada mensagem que você envia passa pelo OpenRouter até chegar ao modelo selecionado, consome seu crédito nesse serviço e é salva em uma nova conversa na sua conta."
           }
         },
         "it": {
@@ -72,7 +72,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "送信ごとに新しいチャットが保存され、OpenRouter のクレジットが使われます。"
+            "value": "送信するたびに、メッセージは OpenRouter 経由で選択したモデルに送られ、同サービスのクレジットが消費されます。メッセージは毎回、アカウントに新しいチャットとして保存されます。"
           }
         },
         "ko": {
@@ -84,7 +84,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "每次发送都会保存一个新对话，并使用你的 OpenRouter 余额。"
+            "value": "你发送的每条消息都会通过 OpenRouter 发送给所选模型，消耗你在该服务中的额度，并在你的账号中保存为一条新对话。"
           }
         },
         "zh-Hant": {
@@ -102,7 +102,7 @@
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "हर बार भेजने पर एक नई चैट सेव होती है और आपका OpenRouter क्रेडिट इस्तेमाल होता है।"
+            "value": "आपका हर संदेश OpenRouter के ज़रिए चुने गए मॉडल को भेजा जाता है। हर बार उस सेवा में आपका क्रेडिट इस्तेमाल होता है और संदेश आपके खाते में एक नई चैट में सेव होता है।"
           }
         },
         "th": {

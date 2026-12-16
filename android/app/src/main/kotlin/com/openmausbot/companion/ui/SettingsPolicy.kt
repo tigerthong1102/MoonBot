@@ -17,8 +17,8 @@ object SettingsPolicy {
             "Alerts stop when the app closes."
 
     const val WORKSPACE_FOOTER =
-        "Routine schedules are safe to manage here. Provider keys, webhook secrets, " +
-            "pairing, revocation, Local VM, and agent execution policy stay on your computer."
+        "You can manage routine schedules here. Provider keys, webhook secrets, pairing, access " +
+            "revocation, the local VM, and agent execution policies are managed on your computer."
 
     const val UNPAIR_FOOTER =
         "Removes the pairing from this phone only. To stop it reaching the computer at all, " +

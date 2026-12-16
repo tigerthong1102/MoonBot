@@ -43,8 +43,8 @@ object RoutineRules {
     const val HEADER_ROUTINE: String = "Routine = scheduled work with one results thread"
 
     const val HEADER_FOOTER: String =
-        "No cron syntax. Every run uses the agent's existing model, tools, permissions, " +
-            "computer, and connected apps. Times follow the paired computer's local timezone."
+        "No cron syntax is needed. Each run uses the agent’s current model, tools, permissions, " +
+            "computer, and connected apps. Times follow the paired computer’s local time zone."
 
     const val NO_ROUTINES_TITLE: String = "No routines"
     const val NO_ROUTINES_DESCRIPTION: String = "Schedule recurring or one-time agent work."

@@ -35,3 +35,7 @@ node --experimental-strip-types scripts/l10n/render-billing.mjs "$CHROME" dist "
 This runs the current React components and locale packs with the build's CSS in an offline tab. The fixture uses a dummy account and inert Cloud callbacks. It exercises different trial lengths, paid plans, delayed checkout, sign-in, sign-out failure, workspace replacement, cancellation and renewal failure. Inspect the initial and scrolled frames for each script. Keep a separate record of native device checks and any live billing checks. A browser fixture cannot establish either.
 
 The amount comes from the offer in USD. Only the display format follows the UI locale and matching system region. Keep the price and advertised trial length tied to the same offer. Before approving new copy, verify what the button actually does and ensure the translated reference matches its visible label. Closing the cancellation prompt and restoring renewal must stay distinct.
+
+### Record newly reviewed strings
+
+Run `python3 -B scripts/l10n/record.py` to preview the number of missing source hashes that can be filled. Use `--apply` to write them, inspect the diff and run `pnpm i18n:verify`. The command checks the model and effort recorded in the review manifest, the full key set, the source, translated strings, locale profile and the number reviewed. It ignores incomplete or changed sections and leaves all existing hashes untouched. A source hash only identifies the source revision. Keep evidence for linguistic and release acceptance separately.

@@ -151,7 +151,6 @@ self.onmessage = ({ data }) => {
     }
     Module._FPDFBitmap_FillRect(bitmap, 0, 0, w, h, 0xffffffff);
     Module._FPDF_RenderPageBitmap(bitmap, reference, 0, 0, w, h, 0, 0);
-    // Compare all four channels at once, including any row padding.
     const expected = new Uint32Array(original.buffer);
     const rendered = new Uint32Array(Module.HEAPU8.buffer, ptr, expected.length);
     for (let i = 0; i < expected.length; i++) {

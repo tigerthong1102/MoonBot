@@ -39,6 +39,11 @@ function measure(section, direction) {
     if (box.left < 12 || box.right > innerWidth - 12) defects.push(name + " gutter");
     if (item.matches('input[dir="ltr"], input[type="email"], input[type="password"]') && getComputedStyle(item).direction !== "ltr") defects.push(name + " input direction");
     if (item.matches("input,button,a,summary,textarea") && box.height < 44) defects.push(name + " touch");
+    if (item.id === "loginButton") {
+      const style = getComputedStyle(item);
+      const root = getComputedStyle(document.documentElement);
+      if (style.backgroundColor !== root.color || style.color !== root.backgroundColor) defects.push("primary colors");
+    }
     if (!item.matches("input") && (item.scrollHeight > item.clientHeight + 1 || item.scrollWidth > item.clientWidth + 1))
       defects.push(name + " overflow");
     if (!item.matches("input,textarea,[role=status]") && !item.textContent.trim()) defects.push(name + " empty");

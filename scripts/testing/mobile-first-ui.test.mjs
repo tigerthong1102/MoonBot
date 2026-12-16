@@ -530,7 +530,7 @@ it("explains a pending personal charge without retrying closure or displaying pr
 it.each([
   ["en","may continue and incur charges","cannot recall drafts or other copies"],
   ["vi","có thể tiếp tục và phát sinh phí","không thể thu hồi bản nháp hoặc bản sao"],
-  ["pt-BR","podem continuar e gerar cobranças","não pode recuperar nem apagar rascunhos"],
+  ["pt-BR","podem continuar e gerar cobranças","não permite retirar rascunhos nem outras cópias já enviadas a outro dispositivo"],
 ])("warns about ongoing work, charges and transferred copies before confirmation in %s",async(language,work,copies)=>{
   mountPage(language);
   const requests=[];

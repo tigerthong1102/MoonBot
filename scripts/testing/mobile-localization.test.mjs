@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
+import { readFileSync } from "node:fs";
 import { afterEach, expect, it } from "vitest";
-import { mobileCatalog, renderMobilePage } from "../../apps/ai-pilot/mobile-catalog.mjs";
+import { mobileCatalog, renderMobilePage, sharedKeys } from "../../apps/ai-pilot/mobile-catalog.mjs";
 import html from "../../apps/ai-pilot/mobile.html?raw";
 import inbox from "../../cloudflare/control-plane/inbox/public/index.html?raw";
 import { catalogDirection, localizeCodeField } from "../../cloudflare/control-plane/inbox/public/catalog-i18n.js";
@@ -27,7 +28,7 @@ it("uses the registered reading direction on initial render", () => {
 });
 
 it.each([
-  ['inbox', inbox, 'input[name="otp"]'],
+  ["inbox", inbox, 'input[name="otp"]'],
   ["sign-in", html, "#otp"],
   ["deletion", html, "#deletionOtp"],
 ])("normalizes decimal keyboards only in the intended field (%s)", (_, template, selector) => {
@@ -50,4 +51,17 @@ it.each([
   expect(enter("۱۲۳۴۵۶۷۸۹")).toBe("123456789");
   expect(input.pattern).toBe("[0-9]{8}");
   expect(input.dir).toBe("ltr");
+});
+
+it("ships the full sign-in, paired-device, chat and Inbox catalog in every enabled language", () => {
+  const readPack = id => JSON.parse(readFileSync(new URL("../../src/locales/" + id + ".json", import.meta.url), "utf8"));
+  const english = readPack("en");
+  const keys = Object.keys(english).filter(key => /^(mobileChat|personalInbox|remote\.devices|native\.accountChat)\./.test(key));
+  const aliases = Object.values(sharedKeys);
+  expect(aliases).toContain("native.accountChat.deviceLogin");
+  for (const row of registry.filter(item => item.shipping)) {
+    const current = readPack(row.id);
+    const missing = [...keys, ...aliases].filter(key => !current[key]?.trim());
+    expect(missing, row.id).toEqual([]);
+  }
 });

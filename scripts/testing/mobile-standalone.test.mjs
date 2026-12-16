@@ -1086,10 +1086,10 @@ it("serves a browser-ready shared clipboard module and uses neutral reference-sk
 
 it("serves mobile copy from the registered catalogs with script, region and fallback handling", async () => {
   for (const [tag, locale, signIn] of [
-    ["fr-CA", "fr", "Continuer par e-mail"], ["ja-JP", "ja", "メールで続行"],
-    ["zh_Hant_HK", "zh-tw", "使用電子郵件繼續"], ["zh-CN", "zh", "使用邮箱继续"],
-    ["pt-PT", "pt-br", "Continuar com e-mail"], ["vi-VN", "vi", "Tiếp tục bằng email"],
-    ["ar-EG", "en", "Continue with email"],
+    ["fr-CA", "fr", "Envoyer le code par e-mail"], ["ja-JP", "ja", "メールで確認コードを送信"],
+    ["zh_Hant_HK", "zh-tw", "傳送電子郵件驗證碼"], ["zh-CN", "zh", "发送邮箱验证码"],
+    ["pt-PT", "pt-br", "Enviar código por e-mail"], ["vi-VN", "vi", "Gửi mã qua email"],
+    ["ar-EG", "en", "Send code by email"],
   ]) {
     const response = await f.call("/messages?lang=" + encodeURIComponent(tag));
     expect(response.status).toBe(200);

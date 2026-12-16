@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { catalogDirection, catalogLanguage, catalogTranslator } from "../../cloudflare/control-plane/inbox/public/catalog-i18n.js";
 import languageNames from "../../shared/app-language-names.json" with { type: "json" };
 
-const sharedKeys = {
+export const sharedKeys = {
   accountSecurity: "native.accountChat.accountSecurity",
   deviceLogin: "native.accountChat.deviceLogin",
   deviceMatch: "native.accountChat.deviceMatch",

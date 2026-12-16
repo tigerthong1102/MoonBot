@@ -1,0 +1,41 @@
+{
+  "source": "712537a76efe8bc82e00aff737779072190a0a7cc8dc107c55ea31afe0e31079",
+  "desktop": {
+    "brand.slogan": "Өөрийн AI багаа бүрдүүлээрэй",
+    "native.accountChat.deviceLogin": "Бүртгүүлэх эсвэл нэвтрэх",
+    "native.accountChat.browserOpen": "Хөтөч дээр нээх",
+    "native.accountChat.deviceMatch": "Энэ кодыг хөтөч дээрээ оруулна уу. Дараа нь нэвтрэхийн тулд энд буцаж ирнэ үү.",
+    "native.accountChat.deviceExpired": "Төхөөрөмжийн энэ код хүчингүй болсон. Нэвтрэх үйлдлийг эхнээс нь хийнэ үү.",
+    "native.accountChat.devicePending": "Хөтөч дээр баталгаажуулахыг хүлээж байна.",
+    "native.accountChat.legacyCode": "Кодыг имэйлээр илгээх (зөвхөн нууц үггүй бүртгэлд)",
+    "native.accountChat.accountSecurity": "Бүртгэлийн аюулгүй байдал",
+    "personalInbox.signIn": "Нэвтрэх",
+    "native.accountChat.saving": "Чатуудыг миний бүртгэлд хадгалах (заавал)",
+    "native.accountChat.codeLabel": "Имэйлээр ирсэн код",
+    "cloudBuy.signIn.codeLabel": "{email} хаяг руу илгээсэн 8 оронтой кодыг оруулна уу",
+    "cloudBuy.signIn.invalidEmail": "name@example.com гэх мэт имэйл хаяг оруулна уу.",
+    "onboarding.meet.sendCode": "Код илгээх",
+    "native.accountChat.terms": "Би өөрийн зурвасууд болон энэ чатын сүүлийн хэсгийг AI үйлчилгээ үзүүлэгчид илгээхийг, мөн AI ашигласны төлбөрийг дансныхаа үлдэгдлээс төлөхийг зөвшөөрч байна.",
+    "native.accountChat.change": "Имэйл хаяг солих",
+    "native.accountChat.sign": "Нэвтрэх",
+    "native.accountChat.emailLabel": "Имэйл хаяг"
+  },
+  "mobile": {
+    "mobile_email": "Имэйл хаяг",
+    "mobile_change_email": "Имэйл хаяг солих",
+    "mobile_invalid_email": "Хүчинтэй имэйл хаяг оруулна уу.",
+    "mobile_send_code": "Кодыг имэйлээр илгээх",
+    "mobile_legacy_code": "Имэйлээр илгээсэн кодыг зөвхөн нууц үггүй бүртгэлд ашиглах боломжтой.",
+    "mobile_code_help": "Код ирвэл энд оруулна уу. Шинэ код авахын тулд эхлээд “Имэйл хаяг солих”, дараа нь “Кодыг имэйлээр илгээх” гэдгийг сонгоно уу.",
+    "ui_onboardingcopy_welcome_subtitle": "Өөрийн AI багаа бүрдүүлээрэй",
+    "mobile_device_login": "Бүртгүүлэх эсвэл нэвтрэх",
+    "mobile_device_open": "Хөтөч дээр нээх",
+    "mobile_device_match": "Энэ кодыг хөтөч дээрээ оруулна уу. Дараа нь нэвтрэхийн тулд энд буцаж ирнэ үү.",
+    "mobile_device_expired": "Төхөөрөмжийн энэ код хүчингүй болсон. Нэвтрэх үйлдлийг эхнээс нь хийнэ үү.",
+    "mobile_device_pending": "Хөтөч дээр баталгаажуулахыг хүлээж байна.",
+    "mobile_account_security": "Бүртгэлийн аюулгүй байдал",
+    "mobile_sign_in": "Нэвтрэх",
+    "mobile_save_history": "Чатуудыг миний бүртгэлд хадгалах (заавал)",
+    "mobile_otp": "Имэйлээр ирсэн код"
+  }
+}

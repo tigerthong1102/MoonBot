@@ -1,0 +1,41 @@
+{
+  "source": "712537a76efe8bc82e00aff737779072190a0a7cc8dc107c55ea31afe0e31079",
+  "desktop": {
+    "brand.slogan": "Oʻz AI jamoangizni tuzing",
+    "native.accountChat.deviceLogin": "Roʻyxatdan oʻtish yoki kirish",
+    "native.accountChat.browserOpen": "Brauzerda ochish",
+    "native.accountChat.deviceMatch": "Bu kodni brauzeringizga kiriting. Soʻng akkauntingizga kirish uchun shu yerga qayting.",
+    "native.accountChat.deviceExpired": "Bu qurilma kodi endi amal qilmaydi. Kirish jarayonini qaytadan boshlang.",
+    "native.accountChat.devicePending": "Brauzerda tasdiqlash kutilmoqda.",
+    "native.accountChat.legacyCode": "Kodni elektron pochtaga yuborish (faqat parolsiz akkauntlar uchun)",
+    "native.accountChat.accountSecurity": "Akkaunt xavfsizligi",
+    "personalInbox.signIn": "Kirish",
+    "native.accountChat.saving": "Suhbatlarni akkauntimda saqlash (majburiy)",
+    "native.accountChat.codeLabel": "Elektron pochtaga kelgan kod",
+    "cloudBuy.signIn.codeLabel": "{email} manziliga yuborilgan 8 xonali kodni kiriting",
+    "cloudBuy.signIn.invalidEmail": "name@example.com kabi elektron pochta manzilini kiriting.",
+    "onboarding.meet.sendCode": "Kodni yuborish",
+    "native.accountChat.terms": "Xabarlarim va shu suhbatning soʻnggi qismini AI xizmati provayderiga yuborishga hamda AI xizmatidan foydalanish haqini hisobimdagi qoldiqdan toʻlashga roziman.",
+    "native.accountChat.change": "Elektron pochtani oʻzgartirish",
+    "native.accountChat.sign": "Kirish",
+    "native.accountChat.emailLabel": "Elektron pochta"
+  },
+  "mobile": {
+    "mobile_email": "Elektron pochta",
+    "mobile_change_email": "Elektron pochtani oʻzgartirish",
+    "mobile_invalid_email": "Yaroqli elektron pochta manzilini kiriting.",
+    "mobile_send_code": "Kodni elektron pochtaga yuborish",
+    "mobile_legacy_code": "Elektron pochtaga yuborilgan koddan faqat parolsiz akkauntlar uchun foydalanish mumkin.",
+    "mobile_code_help": "Kod kelsa, uni shu yerga kiriting. Yangi kod soʻrash uchun avval «Elektron pochtani oʻzgartirish», soʻng «Kodni elektron pochtaga yuborish» tugmasini tanlang.",
+    "ui_onboardingcopy_welcome_subtitle": "Oʻz AI jamoangizni tuzing",
+    "mobile_device_login": "Roʻyxatdan oʻtish yoki kirish",
+    "mobile_device_open": "Brauzerda ochish",
+    "mobile_device_match": "Bu kodni brauzeringizga kiriting. Soʻng akkauntingizga kirish uchun shu yerga qayting.",
+    "mobile_device_expired": "Bu qurilma kodi endi amal qilmaydi. Kirish jarayonini qaytadan boshlang.",
+    "mobile_device_pending": "Brauzerda tasdiqlash kutilmoqda.",
+    "mobile_account_security": "Akkaunt xavfsizligi",
+    "mobile_sign_in": "Kirish",
+    "mobile_save_history": "Suhbatlarni akkauntimda saqlash (majburiy)",
+    "mobile_otp": "Elektron pochtaga kelgan kod"
+  }
+}

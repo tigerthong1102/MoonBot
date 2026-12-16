@@ -1,0 +1,41 @@
+{
+  "source": "712537a76efe8bc82e00aff737779072190a0a7cc8dc107c55ea31afe0e31079",
+  "desktop": {
+    "brand.slogan": "ສ້າງທີມ AI ຂອງທ່ານ",
+    "native.accountChat.deviceLogin": "ສະໝັກ ຫຼື ເຂົ້າສູ່ລະບົບ",
+    "native.accountChat.browserOpen": "ເປີດໃນບຣາວເຊີ",
+    "native.accountChat.deviceMatch": "ປ້ອນລະຫັດນີ້ໃນບຣາວເຊີ ແລ້ວກັບມາທີ່ນີ້ເພື່ອເຂົ້າສູ່ລະບົບ.",
+    "native.accountChat.deviceExpired": "ລະຫັດອຸປະກອນນີ້ໃຊ້ບໍ່ໄດ້ແລ້ວ. ເລີ່ມເຂົ້າສູ່ລະບົບໃໝ່.",
+    "native.accountChat.devicePending": "ກຳລັງລໍຖ້າການອະນຸມັດໃນບຣາວເຊີ.",
+    "native.accountChat.legacyCode": "ສົ່ງລະຫັດທາງອີເມວ (ສະເພາະບັນຊີທີ່ບໍ່ມີລະຫັດຜ່ານ)",
+    "native.accountChat.accountSecurity": "ຄວາມປອດໄພຂອງບັນຊີ",
+    "personalInbox.signIn": "ເຂົ້າສູ່ລະບົບ",
+    "native.accountChat.saving": "ບັນທຶກການສົນທະນາໄວ້ໃນບັນຊີຂອງຂ້ອຍ (ຈຳເປັນ)",
+    "native.accountChat.codeLabel": "ລະຫັດທາງອີເມວ",
+    "cloudBuy.signIn.codeLabel": "ປ້ອນລະຫັດ 8 ຕົວເລກທີ່ສົ່ງໄປຫາ {email}",
+    "cloudBuy.signIn.invalidEmail": "ປ້ອນທີ່ຢູ່ອີເມວ ເຊັ່ນ name@example.com.",
+    "onboarding.meet.sendCode": "ສົ່ງລະຫັດ",
+    "native.accountChat.terms": "ຂ້ອຍຍິນຍອມໃຫ້ສົ່ງຂໍ້ຄວາມຂອງຂ້ອຍ ແລະ ປະຫວັດຊ່ວງຫຼ້າສຸດຂອງການສົນທະນານີ້ໃຫ້ຜູ້ໃຫ້ບໍລິການ AI ແລະ ຕົກລົງຈ່າຍຄ່າໃຊ້ AI ຈາກຍອດເງິນຄົງເຫຼືອໃນບັນຊີຂອງຂ້ອຍ.",
+    "native.accountChat.change": "ປ່ຽນອີເມວ",
+    "native.accountChat.sign": "ເຂົ້າສູ່ລະບົບ",
+    "native.accountChat.emailLabel": "ອີເມວ"
+  },
+  "mobile": {
+    "mobile_email": "ອີເມວ",
+    "mobile_change_email": "ປ່ຽນອີເມວ",
+    "mobile_invalid_email": "ປ້ອນທີ່ຢູ່ອີເມວທີ່ຖືກຕ້ອງ.",
+    "mobile_send_code": "ສົ່ງລະຫັດທາງອີເມວ",
+    "mobile_legacy_code": "ສາມາດໃຊ້ລະຫັດທີ່ສົ່ງທາງອີເມວໄດ້ສະເພາະບັນຊີທີ່ບໍ່ມີລະຫັດຜ່ານເທົ່ານັ້ນ.",
+    "mobile_code_help": "ຖ້າທ່ານໄດ້ຮັບລະຫັດ ໃຫ້ປ້ອນຢູ່ທີ່ນີ້. ຫາກຕ້ອງການຂໍລະຫັດໃໝ່ ໃຫ້ເລືອກ “ປ່ຽນອີເມວ” ແລ້ວເລືອກ “ສົ່ງລະຫັດທາງອີເມວ”.",
+    "ui_onboardingcopy_welcome_subtitle": "ສ້າງທີມ AI ຂອງທ່ານ",
+    "mobile_device_login": "ສະໝັກ ຫຼື ເຂົ້າສູ່ລະບົບ",
+    "mobile_device_open": "ເປີດໃນບຣາວເຊີ",
+    "mobile_device_match": "ປ້ອນລະຫັດນີ້ໃນບຣາວເຊີ ແລ້ວກັບມາທີ່ນີ້ເພື່ອເຂົ້າສູ່ລະບົບ.",
+    "mobile_device_expired": "ລະຫັດອຸປະກອນນີ້ໃຊ້ບໍ່ໄດ້ແລ້ວ. ເລີ່ມເຂົ້າສູ່ລະບົບໃໝ່.",
+    "mobile_device_pending": "ກຳລັງລໍຖ້າການອະນຸມັດໃນບຣາວເຊີ.",
+    "mobile_account_security": "ຄວາມປອດໄພຂອງບັນຊີ",
+    "mobile_sign_in": "ເຂົ້າສູ່ລະບົບ",
+    "mobile_save_history": "ບັນທຶກການສົນທະນາໄວ້ໃນບັນຊີຂອງຂ້ອຍ (ຈຳເປັນ)",
+    "mobile_otp": "ລະຫັດທາງອີເມວ"
+  }
+}

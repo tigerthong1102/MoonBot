@@ -39,7 +39,7 @@
         "ru": {"stringUnit": {"state": "translated", "value": "Не удалось прочитать или сохранить этот чат."}},
         "it": {"stringUnit": {"state": "translated", "value": "Impossibile leggere o salvare questa chat."}},
         "ko": {"stringUnit": {"state": "translated", "value": "이 채팅을 읽거나 저장할 수 없습니다."}},
-        "id": {"stringUnit": {"state": "translated", "value": "Chat ini tidak dapat dibaca atau disimpan."}},
+        "id": {"stringUnit": {"state": "translated", "value": "Obrolan ini tidak dapat dibaca atau disimpan."}},
         "th": {"stringUnit": {"state": "translated", "value": "ไม่สามารถอ่านหรือบันทึกแชทนี้ได้"}},
         "fa": {"stringUnit": {"state": "translated", "value": "خواندن یا ذخیرهٔ این گفت‌وگو ممکن نشد."}}
       }},
@@ -207,7 +207,7 @@
         "ru": {"stringUnit": {"state": "translated", "value": "Этот чат остаётся на телефоне. Ответьте на вопрос в чате и одобрите урок. Чтобы получить одобренный ответ, снова отправьте тот же вопрос."}},
         "it": {"stringUnit": {"state": "translated", "value": "Questa chat resta sul telefono. Rispondi a una domanda nella chat e approva la lezione. Invia di nuovo la stessa domanda per recuperare la risposta approvata."}},
         "ko": {"stringUnit": {"state": "translated", "value": "이 채팅은 휴대전화에 보관됩니다. 채팅에서 질문에 답한 후 해당 학습 내용을 승인하세요. 같은 질문을 다시 보내면 승인한 답변을 불러올 수 있습니다."}},
-        "id": {"stringUnit": {"state": "translated", "value": "Chat ini tetap tersimpan di ponsel. Jawab pertanyaan di chat, lalu setujui pelajarannya. Kirim lagi pertanyaan yang sama untuk melihat jawaban yang sudah Anda setujui."}},
+        "id": {"stringUnit": {"state": "translated", "value": "Obrolan ini tetap tersimpan di ponsel Anda. Jawab pertanyaan dalam obrolan, lalu setujui pelajarannya. Kirim lagi pertanyaan yang sama untuk melihat jawaban yang sudah Anda setujui."}},
         "th": {"stringUnit": {"state": "translated", "value": "แชทนี้จะอยู่ในโทรศัพท์ของคุณ ตอบคำถามในแชทแล้วอนุมัติบทเรียน จากนั้นส่งคำถามเดิมอีกครั้งเพื่อเรียกดูคำตอบที่อนุมัติไว้"}},
         "fa": {"stringUnit": {"state": "translated", "value": "این گفت‌وگو روی تلفنتان می‌ماند. در گفت‌وگو به پرسشی پاسخ دهید و درس را تأیید کنید. برای بازیابی پاسخ تأییدشده، همان پرسش را دوباره بفرستید."}}
       }},
@@ -795,7 +795,7 @@
         "ru": {"stringUnit": {"state": "translated", "value": "В файл JSON экспортируются одобренные пары «вопрос — ответ» без неоднозначных соответствий. Их сможет прочитать любой, у кого есть файл."}},
         "it": {"stringUnit": {"state": "translated", "value": "L’esportazione salva le coppie di domande e risposte approvate e univoche in formato JSON leggibile. Chiunque abbia il file può leggerle."}},
         "ko": {"stringUnit": {"state": "translated", "value": "승인된 질문과 답변 중 짝이 명확한 항목을 읽을 수 있는 JSON 형식으로 내보냅니다. 이 파일이 있으면 누구나 내용을 읽을 수 있습니다."}},
-        "id": {"stringUnit": {"state": "translated", "value": "Ekspor menyimpan pasangan pertanyaan dan jawaban yang disetujui dan tidak ambigu dalam format JSON yang dapat dibaca. Siapa pun yang memiliki file dapat membacanya."}},
+        "id": {"stringUnit": {"state": "translated", "value": "Hasil ekspor berupa file JSON berisi pasangan pertanyaan dan jawaban yang sudah disetujui dan tidak ambigu. Siapa pun yang memiliki file tersebut bisa membacanya."}},
         "th": {"stringUnit": {"state": "translated", "value": "การส่งออกจะบันทึกคู่คำถามและคำตอบที่อนุมัติแล้วและจับคู่ได้ชัดเจนเป็น JSON ที่อ่านได้ ทุกคนที่มีไฟล์นี้สามารถอ่านเนื้อหาได้"}},
         "fa": {"stringUnit": {"state": "translated", "value": "هنگام خروجی گرفتن، جفت‌های تأییدشده و بدون ابهام پرسش و پاسخ به‌صورت JSON خوانا ذخیره می‌شوند. هر کسی که فایل را داشته باشد می‌تواند آن‌ها را بخواند."}}
       }},
@@ -879,7 +879,7 @@
         "ru": {"stringUnit": {"state": "translated", "value": "Удалить с этого телефона AI Twin и все его сообщения, черновики и уроки? Будут удалены и импортированные уроки, и уроки, созданные на основе ответов."}},
         "it": {"stringUnit": {"state": "translated", "value": "Vuoi eliminare dal telefono questo AI Twin con tutti i suoi messaggi, tutte le bozze e tutte le lezioni? Sono incluse sia le lezioni importate sia quelle apprese dalle risposte."}},
         "ko": {"stringUnit": {"state": "translated", "value": "이 휴대전화에서 이 AI Twin과 관련 메시지, 초안, 학습 내용을 모두 삭제할까요? 가져온 내용과 답변을 통해 학습한 내용도 삭제됩니다."}},
-        "id": {"stringUnit": {"state": "translated", "value": "Hapus AI Twin ini beserta semua pesan, draf, dan pelajarannya dari ponsel ini? Ini termasuk pelajaran yang diimpor dan yang dipelajari dari jawaban."}},
+        "id": {"stringUnit": {"state": "translated", "value": "Hapus AI Twin ini beserta semua pesan, draf, dan pelajarannya dari ponsel ini? Pelajaran yang diimpor dan yang diperoleh dari jawaban juga akan dihapus."}},
         "th": {"stringUnit": {"state": "translated", "value": "ลบ AI Twin นี้พร้อมข้อความ ฉบับร่าง และบทเรียนทั้งหมดออกจากโทรศัพท์เครื่องนี้ไหม บทเรียนที่นำเข้าและบทเรียนที่ได้จากคำตอบจะถูกลบด้วย"}},
         "fa": {"stringUnit": {"state": "translated", "value": "آیا این ⁦AI Twin⁩ همراه با همهٔ پیام‌ها، پیش‌نویس‌ها و درس‌هایش از این تلفن حذف شود؟ درس‌های واردشده و درس‌های برگرفته از پاسخ‌ها نیز حذف می‌شوند."}}
       }},

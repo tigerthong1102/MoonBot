@@ -216,7 +216,7 @@
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pesan, lampiran, dan konteks yang relevan dapat dikirim melalui komputer yang disandingkan atau layanan seluler ke penyedia AI dan alat pihak ketiga yang telah dikonfigurasi untuk diproses. AI bisa keliru. Izinkan berbagi data untuk koneksi ini hingga Anda memutuskan koneksi atau menonaktifkan berbagi data di Pengaturan?"
+            "value": "Pesan, lampiran, dan konteks yang relevan bisa diteruskan melalui komputer yang disandingkan atau layanan seluler untuk diproses oleh penyedia AI dan alat pihak ketiga yang telah dikonfigurasi. AI bisa keliru. Izinkan berbagi data untuk koneksi ini hingga Anda memutuskan koneksi atau menonaktifkan berbagi data di Pengaturan?"
           }
         },
         "hi": {
@@ -335,7 +335,7 @@
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Jangan sekarang"
+            "value": "Nanti saja"
           }
         },
         "hi": {

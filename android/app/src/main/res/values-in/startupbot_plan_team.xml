@@ -3,7 +3,7 @@
     <string name="team_start">Mulai analisis tim</string>
     <string name="team_next">Langkah berikutnya</string>
     <string name="team_check">Periksa status</string>
-    <string name="team_stop">Hentikan langkah berikutnya</string>
+    <string name="team_stop">Hentikan semua langkah berikutnya</string>
     <string name="team_progress">Langkah</string>
     <string name="team_cost">Biaya</string>
     <string name="team_pending">Tertunda</string>

@@ -221,8 +221,8 @@ describe("each screen of the sheet says one thing and offers one next step", () 
 
   it("Sign in, code: with new accounts closed it says a code comes only to an email that already has one", () => {
     const phase = { step: "code" as const, intent: true, email: EMAIL, resendAt: NOW + 21_000, problem: null, triesLeft: null };
-    expect(text(panel({ kind: "sign-in", phase: { ...phase, signupOpen: false } }).html)).toContain("New StartupBot accounts aren't open yet: a code comes only if this email already has one.");
-    expect(text(panel({ kind: "sign-in", phase }).html)).not.toContain("aren't open yet");
+    expect(text(panel({ kind: "sign-in", phase: { ...phase, signupOpen: false } }).html)).toContain("New StartupBot accounts aren’t available yet. We’ll only send a code to an email address linked to an existing account. Enter the address you signed up with.");
+    expect(text(panel({ kind: "sign-in", phase }).html)).not.toContain("aren’t available yet");
   });
 
   it("a sign-in that can't start says why truthfully, never 'couldn't reach', with its one way on", () => {
@@ -230,12 +230,12 @@ describe("each screen of the sheet says one thing and offers one next step", () 
     const saved = panel(email("saved"));
     expect(text(saved.html)).toContain("This computer has a saved StartupBot Cloud sign-in that it can't read, so a new sign-in can't start.");
     expect(text(saved.html)).not.toContain("Couldn't reach");
-    button(saved.tree, "Clear it and send the code")!.props.onClick(); expect(saved.handlers.resetSaved).toHaveBeenCalledOnce();
+    button(saved.tree, "Clear saved sign-in and send code")!.props.onClick(); expect(saved.handlers.resetSaved).toHaveBeenCalledOnce();
     const waiting = panel(email("saved-wait"));
-    expect(text(waiting.html)).toContain("The app tries again by itself"); expect(button(waiting.tree, "Clear it and send the code")).toBeUndefined();
+    expect(text(waiting.html)).toContain("The app tries again by itself"); expect(button(waiting.tree, "Clear saved sign-in and send code")).toBeUndefined();
     const browser = panel(email("connecting"));
     expect(text(browser.html)).toContain("A sign-in is still under way in your browser.");
-    button(browser.tree, "Cancel it and send the code")!.props.onClick(); expect(browser.handlers.cancelBrowser).toHaveBeenCalledOnce();
+    button(browser.tree, "Cancel browser sign-in and send code")!.props.onClick(); expect(browser.handlers.cancelBrowser).toHaveBeenCalledOnce();
     expect(text(panel(email("busy")).html)).toContain("Try again in a moment.");
     expect(text(panel(email("failed")).html)).toContain("Couldn't reach StartupBot Cloud. Check your connection and try again.");
   });
@@ -248,7 +248,7 @@ describe("each screen of the sheet says one thing and offers one next step", () 
     expect(text(expired.html)).toContain("That code can't be used any more. Send a new one.");
     button(expired.tree, "Send a new code")!.props.onClick(); expect(expired.handlers.resend).toHaveBeenCalledOnce();
     for (const [problem, line] of [["signup-closed", "New Cloud accounts aren't available yet."], ["device-limit", "Sign one out on your Plan page"],
-      ["rate-limited", "Too many codes were asked for just now."]] as const) expect(text(panel(code(problem)).html)).toContain(line);
+      ["rate-limited", "Too many sign-in attempts. Wait a minute, then try again."]] as const) expect(text(panel(code(problem)).html)).toContain(line);
     const sso = panel({ kind: "sign-in", phase: { step: "email", intent: true, problem: "sso" } });
     expect(text(sso.html)).toContain("Your organization uses single sign-on. Continue in browser");
     expect(text(sso.html)).not.toContain("Work account with single sign-on?");
@@ -452,7 +452,7 @@ describe("the sheet", () => {
     tree().find(node => node.type === "form")!.props.onSubmit({ preventDefault() {} }); await flush();
     const html = await settle();
     expect(html).toContain("saved StartupBot Cloud sign-in that it can't read"); expect(html).not.toContain("Couldn't reach");
-    await press("Clear it and send the code");
+    await press("Clear saved sign-in and send code");
     expect(bridge.resetSaved).toHaveBeenCalledOnce();
     expect(bridge.signInStart).toHaveBeenCalledTimes(2);
     expect(await settle()).toContain(`Enter the 8-digit code sent to ${EMAIL}`);
@@ -462,7 +462,7 @@ describe("the sheet", () => {
     bridge.signInStart.mockResolvedValueOnce({ outcome: "sent", email: EMAIL, expiresAt: NOW + 600_000, resendAt: NOW + 30_000, signupOpen: false });
     await settle(); await buy("pro");
     tree().find(node => node.type === "form")!.props.onSubmit({ preventDefault() {} }); await flush();
-    expect(await settle()).toContain("New StartupBot accounts aren't open yet");
+    expect(await settle()).toContain("New StartupBot accounts aren’t available yet");
   });
 
   it("signed in to an account whose own terms differ (a trial already used): back to Choose with its terms, never a checkout said to be $0.00", async () => {

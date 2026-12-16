@@ -8,6 +8,10 @@ import { decimalDigits } from "@/lib/decimal-digits";
 import { ACTIONS, BackLink, FIELD, Heading, LINK, PRIMARY, PRIMARY_WIDE, QUIET, SCREEN } from "./parts";
 
 const DIGITS = 8;
+const SIGN_IN_SCREEN = cn(
+  SCREEN,
+  "min-w-0 [overflow-wrap:anywhere] max-sm:[&_button]:min-h-11 max-sm:[&_input]:min-h-11 max-sm:[&_input[type=email]]:text-base",
+);
 const BROWSER_PROBLEMS: ReadonlySet<CloudSignInProblem> = new Set(["sso", "two-factor", "browser"]);
 
 export function problemLine(problem: CloudSignInProblem, triesLeft: number | null): string {
@@ -68,7 +72,7 @@ export function SignInScreen({ phase, email, code, profileEmail, busy, now, onBa
     focusBox(event.currentTarget, Math.min(DIGITS - 1, pasted.length));
   };
   const submit = (event: FormEvent) => { event.preventDefault(); if (!busy) onSend(); };
-  return <div data-cloud-add={`sign-in-${phase.step}`} className={SCREEN}>
+  return <div data-cloud-add={`sign-in-${phase.step}`} className={SIGN_IN_SCREEN}>
     <div className="flex flex-col gap-3">
       <BackLink label={t("cloudBuy.back")} onClick={onBack} />
       <Heading title={title} sub={t("cloudBuy.signIn.sub")} />
@@ -123,7 +127,7 @@ export function SignInScreen({ phase, email, code, profileEmail, busy, now, onBa
 export function BrowserSignInScreen({ code, checkout, trial, busy, onReopen, onCancel }: {
   code: string | null; checkout: boolean; trial: boolean; busy: boolean; onReopen: () => void; onCancel: () => void;
 }) {
-  return <div data-cloud-add="signing-in" className={SCREEN}>
+  return <div data-cloud-add="signing-in" className={SIGN_IN_SCREEN}>
     <Heading title={t("cloudAdd.browserTitle")} />
     {code ? <ol className="flex list-decimal flex-col gap-1.5 ps-5 text-[14px] leading-5 text-ink marker:text-ink-tertiary">
       <li>{t("cloudAdd.signInStep1")}</li>

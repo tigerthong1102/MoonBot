@@ -2,17 +2,18 @@
 import SwiftUI
 
 private struct OnboardingActions<Content: View>: View {
+    var compact = false
     @State private var contentHeight: CGFloat?
     @ViewBuilder let content: () -> Content
 
     var body: some View {
         let measuredHeight = contentHeight
         ScrollView {
-            VStack(spacing: 10, content: content)
+            VStack(spacing: compact ? 8 : 10, content: content)
                 .multilineTextAlignment(.center)
                 .lineLimit(nil)
                 .padding(.horizontal, 24)
-                .padding(.vertical, 12)
+                .padding(.vertical, compact ? 6 : 12)
                 .frame(maxWidth: 560)
                 .frame(maxWidth: .infinity)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
@@ -44,9 +45,13 @@ private struct PhoneStartActions: View {
         }
         if let origin = PersonalInboxView.origin {
             Button { showingInbox = true } label: {
-                Label("Messages", systemImage: "bubble.left.and.bubble.right")
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity)
+                ViewThatFits(in: .horizontal) {
+                    Label("Messages", systemImage: "bubble.left.and.bubble.right")
+                        .fixedSize()
+                    Text("Messages")
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity)
             }
             .controlSize(.large)
             .buttonStyle(.bordered)
@@ -90,10 +95,13 @@ struct CompanionWelcomeView: View {
                 }
             }
         } label: {
-            Label(AppLanguage.resolved(language).label, systemImage: "globe")
-                .font(.subheadline)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(minHeight: 44)
+            let name = AppLanguage.resolved(language).label
+            ViewThatFits(in: .horizontal) {
+                Label(name, systemImage: "globe").fixedSize()
+                Text(name).fixedSize(horizontal: false, vertical: true)
+            }
+            .font(.subheadline)
+            .frame(minHeight: 44)
         }
         .accessibilityIdentifier("welcome-language")
     }
@@ -188,7 +196,7 @@ struct CompanionWelcomeView: View {
             .ignoresSafeArea()
         }
         .safeAreaInset(edge: .bottom) {
-            OnboardingActions {
+            OnboardingActions(compact: compactHeader && !typeSize.isAccessibilitySize) {
                 PhoneStartActions(computerTitle: "Connect my computer", onConnect: onConnect)
                 Button(action: onSkip) {
                     Text("Not now")

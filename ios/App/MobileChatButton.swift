@@ -163,7 +163,19 @@ private struct MobileEmailLogin: View {
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle(Text("Sign in", tableName: "StartupBotMobile"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { Button("Cancel") { dismiss() }.accessibilityIdentifier("mobile-login-cancel") }
+            .toolbar {
+                ToolbarItem(placement: .principal) {
+                    Text("Sign in", tableName: "StartupBotMobile")
+                        .font(.headline)
+                        .multilineTextAlignment(.center)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.85)
+                        .accessibilityAddTraits(.isHeader)
+                }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }.accessibilityIdentifier("mobile-login-cancel")
+                }
+            }
             .task(id: submitting) {
                 guard submitting else { return }
                 defer { submitting = false; startingDevice = false }

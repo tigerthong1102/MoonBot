@@ -55,6 +55,8 @@ final class LocalizationLayoutTests: XCTestCase {
             XCTAssertGreaterThanOrEqual(entry.frame.height, 44, tag)
             let skip = app.buttons["welcome-skip"]
             XCTAssertTrue(skip.exists, tag)
+            XCTAssertTrue(skip.isHittable, tag)
+            XCTAssertLessThanOrEqual(skip.frame.maxY, screen.maxY + 1, tag)
             XCTAssertGreaterThanOrEqual(skip.frame.height, 44, tag)
             XCTAssertEqual(skip.frame.midX, screen.midX, accuracy: 2, tag)
             let inbox = app.buttons["open-personal-inbox"]
@@ -92,8 +94,10 @@ final class LocalizationLayoutTests: XCTestCase {
             XCTAssertLessThanOrEqual(email.frame.maxX, screen.maxX - 12, tag)
             let keyboard = app.keyboards.firstMatch
             if keyboard.exists {
-                let tutorial = keyboard.buttons["Continue"]
-                if tutorial.exists, tutorial.isHittable { tutorial.tap() }
+                let tutorial = app.buttons["Continue"].firstMatch
+                if tutorial.waitForExistence(timeout: 1), tutorial.isHittable, tutorial.frame.minY >= email.frame.maxY {
+                    tutorial.tap()
+                }
                 XCTAssertLessThanOrEqual(email.frame.maxY, keyboard.frame.minY + 1, tag)
                 snapshot(app, "\(tag)-keyboard")
             }

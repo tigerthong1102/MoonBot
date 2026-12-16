@@ -49,7 +49,7 @@ final class VietnameseOnboardingTests: XCTestCase {
         let accountChat = app.buttons["Trò chuyện không cần máy tính"]
         XCTAssertTrue(accountChat.isHittable)
         XCTAssertLessThan(accountChat.frame.midY, app.buttons["Kết nối với máy tính của tôi"].frame.midY)
-        XCTAssertTrue(app.staticTexts["Đăng nhập bằng email để chat ngay trên điện thoại. Bạn có thể kết nối máy tính sau."].exists)
+        XCTAssertEqual(app.staticTexts["welcome-account-intro"].label, "Đăng nhập bằng email để trò chuyện tại đây. Bạn có thể kết nối máy tính sau.")
         accountChat.tap()
         XCTAssertTrue(app.buttons["Gửi mã qua email"].waitForExistence(timeout: 5))
         let email = app.textFields["mobile-login-email"]

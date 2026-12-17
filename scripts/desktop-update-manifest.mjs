@@ -7,7 +7,7 @@ import source from "../electron/desktop-update-source.cjs";
 
 const [dir, platform, arch] = process.argv.slice(2);
 if (!["darwin", "win32"].includes(platform)) throw new Error("Unsupported update platform");
-const expected = source.updateFeed(arch);
+const expected = source.updateFeed(arch, platform);
 const { channel } = expected;
 const resources = platform === "darwin" ? join(dir, "zip-verify", "StartupBot.app", "Contents", "Resources") : join(dir, arch === "x64" ? "win-unpacked" : "win-arm64-unpacked", "resources");
 const installed = parse(await readFile(join(resources, "app-update.yml"), "utf8"));

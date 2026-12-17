@@ -107,16 +107,19 @@ def check(product, target, head, output, release=False):
             problems.append('Upstream product branding '+name)
         if name.endswith('licenses/elkjs.txt') and digest != guard.policy['notices']['public/licenses/elkjs.txt']:
             problems.append('Stale EPL source instructions '+name)
-        if name.endswith(('THIRD-PARTY-NOTICES.json','renderer-components.json')):
+        # ditto may add AppleDouble ._ sidecars. Inventory and scan them, but
+        # only literal basenames are package manifests or legal documents.
+        filename = Path(name).name
+        if filename in ('THIRD-PARTY-NOTICES.json','renderer-components.json'):
             for c in component_report(data):
                 key = c['name']+'@'+c['version']
                 modules[key] = c
-        if name.endswith('package.json'):
+        if filename == 'package.json':
             pkg = json.loads(data)
             if re.match(r'^(@cursor/sdk|@anthropic-ai/claude-(?:agent-sdk|code))', pkg.get('name','')):
                 problems.append('External-only SDK '+name)
-        if name.endswith(('THIRD_PARTY_NOTICES.txt', 'OpenMausBot-LICENSE.txt', 'OpenMausBot-NOTICE.txt',
-                          'ZIPFoundation-LICENSE.txt', 'StartupBot-NOTICE.txt', 'novnc-NOTICE.txt')):
+        if filename in ('THIRD_PARTY_NOTICES.txt', 'OpenMausBot-LICENSE.txt', 'OpenMausBot-NOTICE.txt',
+                        'ZIPFoundation-LICENSE.txt', 'StartupBot-NOTICE.txt', 'novnc-NOTICE.txt'):
             if product in ('ios','android'):
                 original = ('ios/App/Licenses/' if product=='ios' else 'android/app/src/main/assets/licenses/')+Path(name).name
                 if name.endswith('ZIPFoundation-LICENSE.txt'):

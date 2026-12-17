@@ -4,9 +4,10 @@ from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
 import unittest
+import zipfile
 
-from artifact import check, component_report
-from guard import Guard, sha, windows
+from artifact import REQUIRED, check, component_report
+from guard import ROOT, Guard, sha, windows
 
 
 class Boundaries(unittest.TestCase):
@@ -108,6 +109,33 @@ class Boundaries(unittest.TestCase):
             (root/'NOTICE').write_text('fixture')
             tip = save()
             self.assertTrue(any('derivative' in i for i in self.guard.post(tmp,base,tip)))
+
+    def test_appledouble_cannot_replace_or_invalidate_a_notice(self):
+        with TemporaryDirectory() as tmp:
+            target = Path(tmp)/'device.zip'
+            output = Path(tmp)/'device.cdx.json'
+            def archive(notice):
+                with zipfile.ZipFile(target,'w') as package:
+                    for name in REQUIRED['ios']:
+                        if name.startswith('PdfSandbox/'):
+                            data = b'fixture'
+                        elif name == 'ZIPFoundation-LICENSE.txt':
+                            data = (ROOT/'ios/App'/name).read_bytes()
+                        else:
+                            data = (ROOT/'ios/App/Licenses'/name).read_bytes()
+                        package.writestr('App/._'+name,b'fixture metadata')
+                        if name == 'OpenMausBot-NOTICE.txt' and notice == 'absent':
+                            continue
+                        if name == 'OpenMausBot-NOTICE.txt' and notice == 'changed':
+                            data = b'wrong'
+                        package.writestr('App/'+name,data)
+            archive('intact')
+            check('ios',target,'0'*40,output)
+            self.assertEqual(len(json.loads(output.read_text())['components']),2*len(REQUIRED['ios']))
+            for mode in ['absent','changed']:
+                archive(mode)
+                with self.assertRaisesRegex(ValueError,'blocked'):
+                    check('ios',target,'0'*40,output)
 
     def test_release_fails_without_approval(self):
         with TemporaryDirectory() as tmp:

@@ -4,7 +4,7 @@ import { readFileSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { openSse } from "./testing/sse.ts";
-import { BASE, WEBHOOK_BASE, api, connectorRelayCalls, deferredGate, drainSharedServer, fakeClaudeDump, fx, home, mintTestCapability, readJsonFileWhenReady, useIndexServer, waitForConnectorRows } from "./testing/index-fixture.ts";
+import { BASE, api, connectorRelayCalls, deferredGate, drainSharedServer, fakeClaudeDump, fx, home, mintTestCapability, readJsonFileWhenReady, useIndexServer, waitForConnectorRows } from "./testing/index-fixture.ts";
 useIndexServer();
 
 describe("harness HTTP API", () => {
@@ -300,6 +300,12 @@ describe("harness HTTP API", () => {
   });
 
   it("creates an independent webhook, accepts a delivery, deduplicates it, and rotates its secret", async () => {
+    const initial = await api("GET", "/api/webhooks");
+    expect(initial.status).toBe(200);
+    const receiver = initial.body.ingress;
+    expect(receiver.available, receiver.error).toBe(true);
+    expect(receiver.baseUrl).toMatch(/^http:\/\/127\.0\.0\.1:[1-9]\d{0,4}$/);
+    expect(receiver.baseUrl).not.toBe(BASE);
     const bots = await api("GET", "/api/bots");
     const created = await api("POST", "/api/webhooks", {
       name: "Incoming build",
@@ -308,8 +314,8 @@ describe("harness HTTP API", () => {
       runOn: "maus",
     });
     expect(created.status).toBe(201);
-    expect(created.body.ingress).toMatchObject({ available: true, baseUrl: WEBHOOK_BASE });
-    expect(created.body.credential.url).toMatch(new RegExp(`^${WEBHOOK_BASE}/hooks/wh_`));
+    expect(created.body.ingress).toMatchObject({ available: true, baseUrl: receiver.baseUrl });
+    expect(created.body.credential.url.startsWith(`${receiver.baseUrl}/hooks/wh_`)).toBe(true);
 
     const listed = await api("GET", "/api/webhooks");
     expect(listed.body.webhooks).toHaveLength(1);

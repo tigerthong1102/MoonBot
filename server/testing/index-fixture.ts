@@ -56,8 +56,6 @@ export const FAKE_MCP_SERVER = join(SERVER_DIR, "testing", "fake-mcp-server.ts")
 // Picked, not reserved: useIndexServer() picks again when another process already listens there.
 export let PORT = workerPort(18800, 10_000);
 export let BASE = `http://127.0.0.1:${PORT}`;
-export let WEBHOOK_PORT = workerPort(39000, 10_000);
-export let WEBHOOK_BASE = `http://127.0.0.1:${WEBHOOK_PORT}`;
 export const TEST_CAPABILITY_KEY = "index-fixture-internal-capability";
 
 export async function mintTestCapability(
@@ -1298,7 +1296,7 @@ export function useIndexServer(options: { starterChief?: boolean; generatedTitle
         HOME: home,
         USERPROFILE: home,
         OMB_PORT: String(PORT),
-        OMB_WEBHOOK_PORT: String(WEBHOOK_PORT),
+        OMB_WEBHOOK_PORT: "0",
         OMB_EXTRA_PATH: fakeDockerDir,
         OMB_BOAT_API: `http://127.0.0.1:${boatStubPort}`,
         OMB_COMPOSIO_API: `http://127.0.0.1:${boatStubPort}/api/v3.1`,
@@ -1328,7 +1326,7 @@ export function useIndexServer(options: { starterChief?: boolean; generatedTitle
     });
 
     // Only this file's own server counts as up: a port another process already listens on answers health too, and
-    // the tests would then run against that server. Such a start exits on EADDRINUSE and goes again on new ports.
+    // the tests would then run against that server. Such a start exits on EADDRINUSE and goes again on a new port.
     for (let attempt = 1; ; attempt++) {
       stderr = "";
       child = start();
@@ -1350,8 +1348,6 @@ export function useIndexServer(options: { starterChief?: boolean; generatedTitle
       if (attempt < 3 && /EADDRINUSE/.test(stderr)) {
         PORT = workerPort(18800, 10_000);
         BASE = `http://127.0.0.1:${PORT}`;
-        WEBHOOK_PORT = workerPort(39000, 10_000);
-        WEBHOOK_BASE = `http://127.0.0.1:${WEBHOOK_PORT}`;
         continue;
       }
       throw new Error(`server exited ${child.exitCode ?? child.signalCode}. stderr:\n${stderr}`);

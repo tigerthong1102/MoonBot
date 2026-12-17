@@ -37,37 +37,13 @@ final class LocalizationLayoutTests: XCTestCase {
             defer { app.terminate() }
             let welcome = app.staticTexts[slogan]
             XCTAssertTrue(welcome.waitForExistence(timeout: 12), tag)
-            let entry = app.buttons[chat]
-            guard entry.waitForExistence(timeout: 5) else {
-                XCTFail("Missing standalone action \(tag)")
-                continue
-            }
             let screen = app.frame
-            let intro = app.staticTexts["welcome-account-intro"]
-            XCTAssertTrue(intro.exists, tag)
-            XCTAssertLessThanOrEqual(intro.frame.maxY, entry.frame.minY - 8, tag)
-            XCTAssertGreaterThanOrEqual(intro.frame.minX, screen.minX + 12, tag)
-            XCTAssertLessThanOrEqual(intro.frame.maxX, screen.maxX - 12, tag)
-            XCTAssertTrue(entry.isHittable, tag)
-            XCTAssertGreaterThanOrEqual(entry.frame.minX, screen.minX + 12, tag)
-            XCTAssertLessThanOrEqual(entry.frame.maxX, screen.maxX - 12, tag)
-            XCTAssertEqual(entry.frame.midX, screen.midX, accuracy: 2, tag)
-            XCTAssertGreaterThanOrEqual(entry.frame.height, 44, tag)
-            let skip = app.buttons["welcome-skip"]
-            XCTAssertTrue(skip.exists, tag)
-            XCTAssertGreaterThanOrEqual(skip.frame.height, 44, tag)
-            XCTAssertEqual(skip.frame.midX, screen.midX, accuracy: 2, tag)
-            let inbox = app.buttons["open-personal-inbox"]
-            if inbox.exists {
-                XCTAssertFalse(inbox.label.isEmpty, tag)
-                XCTAssertTrue(inbox.isHittable, tag)
-                XCTAssertGreaterThanOrEqual(inbox.frame.height, 44, tag)
-                XCTAssertEqual(inbox.frame.minX, entry.frame.minX, accuracy: 2, tag)
-                XCTAssertEqual(inbox.frame.maxX, entry.frame.maxX, accuracy: 2, tag)
-                XCTAssertGreaterThanOrEqual(inbox.frame.minY, entry.frame.maxY + 8, tag)
-            }
+            XCTAssertFalse(app.buttons[chat].exists, tag)
+            XCTAssertFalse(app.buttons["welcome-skip"].exists, tag)
+            XCTAssertFalse(app.buttons["direct-chat-open"].exists, tag)
+            let connect = app.buttons["welcome-connect"]
+            XCTAssertTrue(connect.exists, tag)
             snapshot(app, "\(tag)-welcome")
-            entry.tap()
             let email = app.textFields["mobile-login-email"]
             XCTAssertTrue(email.waitForExistence(timeout: 6), tag)
             XCTAssertFalse(email.label.isEmpty, tag)
@@ -79,7 +55,13 @@ final class LocalizationLayoutTests: XCTestCase {
             XCTAssertFalse(send.label.isEmpty, tag)
             XCTAssertGreaterThanOrEqual(send.frame.minX, screen.minX, tag)
             XCTAssertLessThanOrEqual(send.frame.maxX, screen.maxX, tag)
-            XCTAssertTrue(app.buttons["mobile-login-cancel"].isHittable, tag)
+            XCTAssertLessThanOrEqual(welcome.frame.maxY, email.frame.minY, tag)
+            XCTAssertLessThanOrEqual(email.frame.maxY, send.frame.minY, tag)
+            XCTAssertLessThanOrEqual(send.frame.maxY, connect.frame.minY, tag)
+            if !connect.isHittable { app.swipeUp() }
+            XCTAssertTrue(connect.isHittable, tag)
+            XCTAssertGreaterThanOrEqual(connect.frame.minX, screen.minX, tag)
+            XCTAssertLessThanOrEqual(connect.frame.maxX, screen.maxX, tag)
             snapshot(app, "\(tag)-email")
         }
     }

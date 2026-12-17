@@ -30,6 +30,9 @@ struct ChatListView: View {
             VStack(spacing: 0) {
                 header
                 StatusBanner()
+                if session.isMobileAccount {
+                    DirectChatButton().buttonStyle(.bordered).padding(.horizontal, 16)
+                }
                 MobileChatButton(visible: offerStandalone, offerSavedAccounts: true)
                     .padding(.horizontal, 16)
 

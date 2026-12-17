@@ -121,7 +121,8 @@ jobs:
           "$RUNNER_TEMP/xcodegen/bin/xcodegen" generate
           pins=StartupBot.xcodeproj/project.xcworkspace/xcshareddata/swiftpm
           mkdir -p "$pins"
-          cp Package.resolved "$pins/"
+          # swift test prunes dependencies used only by the Xcode app.
+          git show HEAD:ios/Package.resolved > "$pins/Package.resolved"
           settings=(-project StartupBot.xcodeproj -scheme StartupBot -configuration Debug
             -skipPackageUpdates -onlyUsePackageVersionsFromResolvedFile
             -destination "platform=iOS Simulator,id=$simulator" -derivedDataPath "$RUNNER_TEMP/DerivedData"

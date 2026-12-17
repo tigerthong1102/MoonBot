@@ -313,6 +313,7 @@ struct AgentProfileView: View {
                     }
                 }
             }
+            .onAppear { ProductAnalytics.log(.agent) }
             .navigationTitle(session.isMobileAccount ? Text("Model") : Text("Bot settings"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

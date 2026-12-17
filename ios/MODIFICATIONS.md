@@ -1,5 +1,9 @@
 # StartupBot native modifications
 
+The welcome screen shows the localized “Build Your AI Team” slogan. Automatic mode uses the device region and the language packs included in the installed version. An unsupported region language falls back to English. The app never stores the calculated choice as a user preference. Users can override automatic selection in StartupBot. The app checks the region on activation and when iOS reports a locale change.
+
+Run `python3 scripts/mobile-store-subtitles.py` from the repository root to check both platforms and generate subtitle candidates. Storefront coverage and review are managed separately in App Store Connect.
+
 Paired workspaces now show loading progress, read-only task labels while approval pages load,
 and direct links to active conversations. Pulling to refresh requests a new host snapshot.
 The app resets navigation for a different connection and keeps pending actions tied to their thread.

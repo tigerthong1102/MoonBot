@@ -21,16 +21,27 @@ final class VietnameseOnboardingTests: XCTestCase {
     #endif
 
     @MainActor
-    func testSystemVietnameseWelcome() {
+    func testEnglishDeviceInVietnamGetsVietnameseWelcome() {
         let app = XCUIApplication()
         app.launchArguments = [
-            "-AppleLanguages", "(vi)", "-AppleLocale", "vi_VN",
+            "-AppleLanguages", "(en)", "-AppleLocale", "en_VN",
             "-companion.prefs.language", "system", "--startupbot-test-fresh-welcome"
         ]
         app.launch()
-        XCTAssertTrue(app.staticTexts["StartupBot"].waitForExistence(timeout: 15))
-        XCTAssertTrue(app.staticTexts["Xây dựng đội ngũ AI của bạn"].exists)
+        XCTAssertTrue(app.staticTexts["Xây dựng đội ngũ AI của bạn"].waitForExistence(timeout: 15))
         XCTAssertTrue(app.buttons["welcome-language"].exists)
+    }
+
+    @MainActor
+    func testAutoSwitchesAcrossRegionsWithoutSavingTheDetectedLanguage() {
+        let app = XCUIApplication()
+        for (locale, title) in [("en_JP", "自分だけのAIチームをつくろう"), ("vi_NL", "Build Your AI Team")] {
+            app.launchArguments = ["-AppleLanguages", "(vi)", "-AppleLocale", locale,
+                                   "-companion.prefs.language", "system", "--startupbot-test-fresh-welcome"]
+            app.launch()
+            XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 15), locale)
+            app.terminate()
+        }
     }
 
     @MainActor
@@ -43,33 +54,26 @@ final class VietnameseOnboardingTests: XCTestCase {
         let freshWelcome = "--startupbot-test-fresh-welcome"
         app.launchArguments.append(freshWelcome)
         app.launch()
-        XCTAssertTrue(app.staticTexts["StartupBot"].waitForExistence(timeout: 15))
-        XCTAssertTrue(app.staticTexts["Xây dựng đội ngũ AI của bạn"].exists)
-        #if MOBILE_CHAT_FIXTURE
-        let accountChat = app.buttons["Trò chuyện không cần máy tính"]
-        XCTAssertTrue(accountChat.isHittable)
-        XCTAssertLessThan(accountChat.frame.midY, app.buttons["Kết nối với máy tính của tôi"].frame.midY)
-        XCTAssertEqual(app.staticTexts["welcome-account-intro"].label, "Đăng nhập bằng email để trò chuyện tại đây. Bạn có thể kết nối máy tính sau.")
-        accountChat.tap()
-        XCTAssertTrue(app.buttons["Gửi mã qua email"].waitForExistence(timeout: 5))
-        let email = app.textFields["mobile-login-email"]
-        XCTAssertTrue(email.waitForExistence(timeout: 5))
-        XCTAssertEqual(email.label, "Email")
-        app.buttons["mobile-login-cancel"].tap()
-        #endif
+        XCTAssertTrue(app.staticTexts["Xây dựng đội ngũ AI của bạn"].waitForExistence(timeout: 15))
+        if app.staticTexts["Đăng nhập bằng email"].exists {
+            XCTAssertTrue(app.textFields["Email"].exists)
+            XCTAssertTrue(app.buttons["Gửi mã qua email"].exists)
+            XCTAssertFalse(app.buttons["Gửi mã qua email"].isEnabled)
+        }
         XCTAssertTrue(app.buttons["Kết nối với máy tính của tôi"].exists)
-        app.buttons["Để sau"].tap()
+        XCTAssertFalse(app.buttons["Tiếp tục với tư cách khách"].exists)
+        app.terminate()
+        app.launchArguments.removeAll { $0 == freshWelcome }
+        app.launchArguments += ["-companion.onboarding.welcomeSeen", "YES"]
+        app.launch()
         XCTAssertTrue(app.buttons["Kết nối máy tính"].waitForExistence(timeout: 8))
         #if MOBILE_CHAT_FIXTURE
+        let accountChat = app.buttons["Trò chuyện không cần máy tính"]
         XCTAssertTrue(accountChat.isHittable)
         XCTAssertLessThan(accountChat.frame.midY, app.buttons["Kết nối máy tính"].frame.midY)
         accountChat.tap()
         XCTAssertTrue(app.buttons["Gửi mã qua email"].waitForExistence(timeout: 5))
         app.buttons["mobile-login-cancel"].tap()
         #endif
-        app.terminate()
-        app.launchArguments.removeAll { $0 == freshWelcome }
-        app.launch()
-        XCTAssertTrue(app.buttons["Kết nối máy tính"].waitForExistence(timeout: 8))
     }
 }

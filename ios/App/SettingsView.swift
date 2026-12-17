@@ -13,6 +13,7 @@ struct SettingsView: View {
     @AppStorage(PrefKey.activityDetail) private var activityDetail = ActivityDetail.full.rawValue
     @AppStorage(PrefKey.islandIntro) private var islandIntro = IslandIntro.oncePerBot.rawValue
     @AppStorage(PrefKey.language) private var language = AppLanguage.system.rawValue
+    @AppStorage(ProductAnalytics.preference) private var shareAnalytics = false
     private let onConnect: (() -> Void)?
 
     init(onConnect: (() -> Void)? = nil) {
@@ -21,6 +22,9 @@ struct SettingsView: View {
 
     var body: some View {
         Form {
+            Section {
+                ProductPrivacyLinks()
+            }
             if session.connection != nil {
                 Section {
                     Toggle(isOn: Binding(get: { session.allowsAI }, set: { session.allowAI($0, for: session.clientRevision) })) {
@@ -29,6 +33,12 @@ struct SettingsView: View {
                 } footer: {
                     Text("disclosure", tableName: "ProductPrivacy")
                 }
+            }
+            Section {
+                Toggle("Share usage data with Google Analytics", isOn: $shareAnalytics)
+                    .onChange(of: shareAnalytics) { _, value in ProductAnalytics.configure(value) }
+            } footer: {
+                Text("Google receives feature usage, a random installation ID and a coded account ID when signed in. No messages, files or keys.")
             }
             if let origin = PersonalInboxView.origin {
                 NavigationLink {
@@ -45,6 +55,16 @@ struct SettingsView: View {
                     }
                 } header: {
                     Text("Standalone account", tableName: "StartupBotMobile")
+                }
+                if let origin = MobileChatButton.origin?.url,
+                   connection.serverEnvironmentId == "startupbot-mobile:" + origin.absoluteString {
+                    Section {
+                        Link(destination: origin.appending(path: "native-account", directoryHint: .isDirectory)) {
+                            Text("delete", tableName: "ProductPrivacy")
+                        }
+                    } footer: {
+                        Text("deleteHelp", tableName: "ProductPrivacy")
+                    }
                 }
                 Section {
                     NavigationLink { ConnectedComputersView() } label: {
@@ -78,6 +98,7 @@ struct SettingsView: View {
             }
             }
 
+            DirectChatButton()
             MobileChatButton(title: session.isMobileAccount ? "Sign in to another account" : "Chat without a computer")
             if session.isMobileAccount, let id = session.connection?.id {
                 if let drafts = session.localDrafts { LocalDraftPreference(store: drafts, revision: session.clientRevision).id(session.clientRevision) }

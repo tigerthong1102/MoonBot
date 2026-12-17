@@ -80,7 +80,6 @@ struct CompanionWelcomeView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @AppStorage(PrefKey.language) private var language = AppLanguage.system.rawValue
     let onConnect: () -> Void
-    let onSkip: () -> Void
 
     private func welcomeAvatar(size: CGFloat) -> some View {
         ZStack {
@@ -132,10 +131,8 @@ struct CompanionWelcomeView: View {
                     Text("Build Your AI Team")
                         .font(.title2.weight(.semibold))
                         .multilineTextAlignment(.center)
-                    if MobileChatButton.connection != nil {
-                        AccountChatIntro()
-                            .font(compactHeader && PersonalInboxView.origin != nil ? .body : .title3)
-                            .accessibilityIdentifier("welcome-account-intro")
+                    if let connection = MobileChatButton.connection {
+                        MobileEmailLogin(connection: connection, title: "Sign in", inline: true)
                     } else {
                         Text("Open chats, approve actions, and send new work from this device.")
                             .font(.title3)
@@ -165,6 +162,11 @@ struct CompanionWelcomeView: View {
                     .padding(.top, 4)
                 }
 
+                Button(action: onConnect) {
+                    Text("Connect my computer").frame(maxWidth: .infinity, minHeight: 44)
+                }
+                .buttonStyle(.bordered)
+                .accessibilityIdentifier("welcome-connect")
                 Spacer(minLength: 10)
             }
             .padding(.horizontal, 24)
@@ -179,20 +181,7 @@ struct CompanionWelcomeView: View {
             )
             .ignoresSafeArea()
         }
-        .safeAreaInset(edge: .bottom) {
-            OnboardingActions {
-                PhoneStartActions(computerTitle: "Connect my computer", onConnect: onConnect)
-                Button(action: onSkip) {
-                    Text("Not now")
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                        .contentShape(Rectangle())
-                }
-                .foregroundStyle(Color.primary.opacity(0.78))
-                .accessibilityIdentifier("welcome-skip")
-            }
-            .accessibilityIdentifier("welcome-actions")
-        }
+        .scrollDismissesKeyboard(.interactively)
     }
 }
 
@@ -268,6 +257,7 @@ struct UnpairedHomeView: View {
             }
             .safeAreaInset(edge: .bottom) {
                 OnboardingActions {
+                    DirectChatButton().buttonStyle(.bordered).controlSize(.large)
                     PhoneStartActions(computerTitle: "Connect computer", onConnect: onConnect)
                 }
             }

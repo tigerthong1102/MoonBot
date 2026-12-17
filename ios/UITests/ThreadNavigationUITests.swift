@@ -203,6 +203,17 @@ final class ThreadNavigationUITests: XCTestCase {
         XCTAssertEqual(XCTWaiter.wait(for: [typed], timeout: 15), .completed, file: file, line: line)
     }
 
+    #if MOBILE_CHAT_FIXTURE
+    @MainActor
+    func testStandalonePrivacyAndDeletionLinks() {
+        let app = launchPreview(standalone: true)
+        app.buttons["Settings"].tap()
+        for label in ["Privacy policy", "Terms of use", "Request account deletion"] {
+            XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).firstMatch.waitForExistence(timeout: 6), label)
+        }
+    }
+    #endif
+
     @MainActor
     private func launchPreview(standalone: Bool = false) -> XCUIApplication {
         continueAfterFailure = false

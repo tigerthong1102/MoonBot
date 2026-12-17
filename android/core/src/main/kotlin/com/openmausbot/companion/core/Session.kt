@@ -9,6 +9,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -17,6 +18,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -897,6 +899,38 @@ class Session(
         endpointRefreshJob = null
     }
 
+    private val accountSends = MutableStateFlow(0L)
+
+    // A proxy can accept the event stream but hold its greeting. Snapshot reads
+    // share the same authenticated client and are scoped to this stream attempt.
+    private suspend fun collectUpdates(
+        activeClient: CompanionClient,
+        since: String?,
+        consume: suspend (StreamFrame) -> Unit,
+    ) = coroutineScope {
+        val recovery = if (activeClient.connection.isMobileAccount) launch {
+            var interval = 2_000L
+            var seen = accountSends.value
+            while (isActive) {
+                val sent = withTimeoutOrNull(interval) { accountSends.first { it != seen } }
+                if (sent != null) seen = sent
+                hydrate(null, activeClient)
+                currentCoroutineContext().ensureActive()
+                if (client !== activeClient) return@launch
+                _status.value = Status.Live
+                interval = if (sent != null) 4_000L else minOf(interval * 2, 20_000L)
+            }
+        } else null
+        try {
+            eventsFn(activeClient, since, screenWatchers > 0).collect { frame ->
+                if (frame.frame is Frame.Hello) recovery?.cancelAndJoin()
+                consume(frame)
+            }
+        } finally {
+            recovery?.cancel()
+        }
+    }
+
     private suspend fun runStream(forceSnapshot: Boolean = false) {
         var fresh = forceSnapshot
         while (currentCoroutineContext().isActive) {
@@ -912,32 +946,31 @@ class Session(
                     }
                 }
                 val since = if (fresh) null else _state.value.cursor
-                eventsFn(activeClient, since, screenWatchers > 0)
-                    .collect { frame ->
-                        currentCoroutineContext().ensureActive()
-                        reconnectDelaySeconds = 0
+                collectUpdates(activeClient, since) { frame ->
+                    currentCoroutineContext().ensureActive()
+                    reconnectDelaySeconds = 0
 
-                        when (val payload = frame.frame) {
-                            is Frame.Hello -> {
-                                receivedHello = true
-                                if (!payload.resumed) {
-                                    hydrate(payload.cursor, activeClient)
-                                }
-                                fresh = false
-                                _status.value = Status.Live
-                                promoteWorkingRoute()
-                                refreshConnectionMetadata(activeClient)
+                    when (val payload = frame.frame) {
+                        is Frame.Hello -> {
+                            receivedHello = true
+                            if (!payload.resumed) {
+                                hydrate(payload.cursor, activeClient)
                             }
-                            else -> {
-                                _state.update { it.apply(frame) }
-                                if (payload is Frame.Notify) {
-                                    notificationSink.deliver(payload.notification, frame.seq, activeClient.connection.id, activeClient.connection.name)
-                                }
-                                notificationSink.setBadge(_state.value.unreadCount)
-                                _state.update { it.advance(frame.seq) }
+                            fresh = false
+                            _status.value = Status.Live
+                            promoteWorkingRoute()
+                            refreshConnectionMetadata(activeClient)
+                        }
+                        else -> {
+                            _state.update { it.apply(frame) }
+                            if (payload is Frame.Notify) {
+                                notificationSink.deliver(payload.notification, frame.seq, activeClient.connection.id, activeClient.connection.name)
                             }
+                            notificationSink.setBadge(_state.value.unreadCount)
+                            _state.update { it.advance(frame.seq) }
                         }
                     }
+                }
                 if (!receivedHello) throw MissingStreamHelloException()
                 _status.value = Status.Offline("Lost the connection.")
             } catch (error: Throwable) {
@@ -958,7 +991,7 @@ class Session(
         }
     }
 
-    private suspend fun hydrate(cursor: String, activeClient: CompanionClient) {
+    private suspend fun hydrate(cursor: String?, activeClient: CompanionClient) {
         val fleet = hydrateFn(activeClient, 50)
         val preview = gate.withLock {
             currentCoroutineContext().ensureActive()
@@ -974,7 +1007,7 @@ class Session(
         }
     }
 
-    private suspend fun installFleet(fleet: Fleet, cursor: String, activeClient: CompanionClient) {
+    private suspend fun installFleet(fleet: Fleet, cursor: String?, activeClient: CompanionClient) {
         val waiting = mutableMapOf<String, ThreadPage>()
         val owners = fleet.bots.map { it.threadId to it.tasks.orEmpty() } + fleet.groups.map { it.threadId to it.tasks.orEmpty() }
         for ((selected, tasks) in owners) for (task in tasks) {
@@ -988,9 +1021,14 @@ class Session(
             currentCoroutineContext().ensureActive()
             if (client !== activeClient) throw CancellationException("The originating computer changed")
             val mobile = activeClient.connection.serverEnvironmentId?.startsWith("startupbot-mobile:") == true
-            _state.update { it.hydrate(fleet, waiting).resetCursor(cursor, replayMobileText = mobile) }
+            _state.update { current ->
+                if (cursor != null) current.hydrate(fleet, waiting).resetCursor(cursor, replayMobileText = mobile)
+                else if (current.bots == fleet.bots && current.rooms == fleet.groups && current.streaming.isEmpty()) current
+                else current.hydrate(fleet, waiting).copy(streaming = emptyMap())
+            }
             notificationSink.setBadge(_state.value.unreadCount)
         }
+        if (cursor == null && _status.value == Status.Live) return
         scope.launch {
             _steeringInstanceIds.value = try {
                 instancesFn(activeClient)
@@ -1256,6 +1294,7 @@ class Session(
             )
             if (client !== activeClient) return false
             val queueRevision = if (to is Chat.BotChat) _state.value.botQueueRevision else null
+            if (activeClient.connection.isMobileAccount) accountSends.update { it + 1 }
             val receipt = activeClient.send(message, destination, sendId)
             currentCoroutineContext().ensureActive()
             if (client !== activeClient) return false
@@ -1263,6 +1302,7 @@ class Session(
                 if (client !== activeClient) false else {
                     record(receipt, text.trim().ifEmpty { message }, to.threadId, queueRevision)
                     attachmentSendIds.remove(key)
+                    if (activeClient.connection.isMobileAccount) accountSends.update { it + 1 }
                     _actionError.value = null
                     true
                 }

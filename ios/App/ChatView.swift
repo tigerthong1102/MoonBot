@@ -595,11 +595,10 @@ struct ChatView: View {
 
             Spacer(minLength: 4)
 
-            if case .bot = current {
+            if case .bot = current, !session.isMobileAccount {
                 GlassButton(systemImage: "display", size: 44, weight: .medium) {
                     showingComputer = true
                 }
-                .disabled(session.isMobileAccount)
                 .accessibilityLabel("Watch \(current.name)'s computer")
             } else {
                 Color.clear.frame(width: 44, height: 44)
@@ -652,8 +651,9 @@ struct ChatView: View {
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(Color.primary)
                         .lineLimit(1)
-                    if current.supportsTasks || !current.subtitle.isEmpty {
-                        Text(current.supportsTasks ? current.threadTitle : current.subtitle)
+                    let detail = current.supportsTasks ? current.threadTitle : current.subtitle
+                    if !detail.isEmpty && detail != current.name {
+                        Text(detail)
                             .font(.system(size: 13))
                             .foregroundStyle(Color.secondary)
                             .lineLimit(1)
@@ -776,10 +776,12 @@ struct ChatView: View {
                 id: "settings", systemImage: "gearshape", title: session.isMobileAccount ? "Model" : "Bot settings",
                 subtitle: session.isMobileAccount ? "Choose a model for this thread" : "Model, profile, voice and notifications"
             ) { showingProfile = true })
-            out.append(PlusAction(
-                id: "computer", systemImage: "display", title: "Watch computer",
-                subtitle: "Live view of what \(bot.name) is doing", disabled: session.isMobileAccount
-            ) { showingComputer = true })
+            if !session.isMobileAccount {
+                out.append(PlusAction(
+                    id: "computer", systemImage: "display", title: "Watch computer",
+                    subtitle: "Live view of what \(bot.name) is doing"
+                ) { showingComputer = true })
+            }
         }
         if case let .room(room) = current, room.dm != true {
             out.append(PlusAction(
@@ -823,7 +825,7 @@ struct ChatView: View {
                 subtitle: "Stop the current turn", destructive: true
             ) { Task { await session.interrupt(bot: bot) } })
         }
-        return out
+        return session.isMobileAccount ? out.filter { $0.id != "photos" } : out
     }
 
     private func startsANewStretch(at index: Int, in rows: [TranscriptRow]) -> Bool {

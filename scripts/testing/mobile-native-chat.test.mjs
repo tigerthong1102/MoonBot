@@ -1631,3 +1631,15 @@ it("moves only outstanding personal OpenRouter holds across UTC midnight", async
   db.prepare("UPDATE mobile_byok_usage SET cost=100 WHERE owner='alice' AND id=?").run(id);
   expect(await read()).toMatchObject({byokTodayUTC:{settled:0,pending:0},byokPendingBeforeTodayUTC:0});
 });
+
+it("shows recovery guidance without resubmitting a native turn when the provider outcome is unknown", async () => {
+  const token = await signIn("alice");
+  fixture.grant("alice");
+  const { bots: [bot] } = await (await request(token, "/api/bots")).json();
+  fixture.behavior.chatRejection = 503;
+  const turn = { threadId: bot.threadId, sendId: randomUUID(), text: "What is the capital of Canada?" };
+  const reply = await request(token, "/api/bots/" + bot.id + "/messages", turn);
+  expect(reply.status).toBe(503);
+  expect(await reply.json()).toEqual({ error: "Response interrupted. Check the conversation before sending again." });
+  expect(fixture.ledger.db.prepare("SELECT count(*) AS n FROM requests WHERE owner=? AND id=?").get("alice", turn.sendId).n).toBe(1);
+});

@@ -1,0 +1,59 @@
+# Standalone account chat continuity
+
+This check covers the native account conversation shared by a phone and the
+desktop account window. A paired computer, a desktop agent workspace and
+person-to-person Messages have separate data and authorization. Use an isolated
+account, empty profiles and an HTTPS gateway under the tester's control.
+
+## Regression checks
+
+Run the gateway and Electron tests from the repository root.
+
+```sh
+pnpm exec vitest run --maxWorkers=2 scripts/testing/mobile-native-chat.test.mjs electron/native-mobile-account.test.mjs electron/mobile-account-chat-window.test.mjs
+for mode in email sso device; do
+  pnpm exec electron scripts/testing/mobile-account-window.smoke.mjs --"$mode" --lang=en
+done
+```
+
+Run StartupBotAppTests/AccountRecoveryTests in a Debug iOS simulator build
+generated from ios/project.yml. Run the Android core tests with
+`./gradlew :core:test --tests '*MultiComputerSessionTest*'` inside android.
+These cover buffered greetings, account rejection, stream lifetime or
+cancellation using controlled transports. They do not contact a paid provider.
+
+## On-device acceptance
+
+1. Start with a signed test build and no paired computer. Sign in, enable
+   history for the test account, decline AI sharing once and verify the unsent
+   draft remains. No provider call should occur.
+2. On a normal streaming route, leave both clients idle for five minutes.
+   Expect one feed per client with heartbeats. A healthy feed should not
+   restart on a four-minute timer. Check deltas and the final reply separately.
+3. In a dedicated QA proxy, return the authenticated event headers but hold
+   the event body. Allow normal account reads to complete. The roster must
+   load through the same verified origin. Reads must not advance an event
+   cursor. A delayed greeting must stop periodic reads. Do not use a buffered
+   route for production streaming.
+4. Send one unique prompt from the phone and reply from the desktop account
+   window. Verify both replies once on both clients, including after relaunch.
+   Confirm exactly two accepted turns in the test ledger. Stop a separate
+   long-running fixture turn and verify its final state on the host.
+5. Temporarily return service errors for snapshot reads with a draft open.
+   Restore service and verify the draft and transcript. Return HTTP 401
+   separately. The old account must not remain usable. Repeat with a paired
+   workspace and verify the mobile account recovery path stays off.
+6. Test search, thread creation, rename, switch and removal. Check that the
+   selected conversation retains its own messages. Create, edit, undo removal
+   and remove a test reminder. Review and cancel a schedule without authorizing
+   any runs. Export a synthetic transcript without sending it outside the app.
+
+## Limits
+
+Fallback reads retrieve settled history. They cannot reconstruct token timing.
+A successful read does not imply that every desktop tool runs on a phone.
+Qualify cellular transitions, production login, real entitlement settlement,
+signed distribution builds and host-independent availability separately.
+The [Cloudflare Quick Tunnel limits](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/)
+explicitly exclude server-sent events. Use that route only as a development
+failure case.

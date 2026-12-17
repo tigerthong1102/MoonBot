@@ -20,6 +20,7 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
@@ -1109,6 +1110,45 @@ class MultiComputerSessionTest {
                 }
             }
         }
+    }
+
+    @Test
+    fun accountWithBufferedEventsLoadsHistoryButNeverInventsACursor() = runTest {
+        val origin = "https://mobile.example.invalid"
+        val identity = "startupbot-mobile:$origin"
+        val mobile = requireNotNull(Connection.parse(origin)).copy(id = "standalone", serverEnvironmentId = identity)
+        val started = CompletableDeferred<Unit>()
+        val greeting = CompletableDeferred<Unit>()
+        val http = OkHttpClient.Builder().addInterceptor { chain ->
+            val request = chain.request()
+            check(request.url.encodedPath == "/.well-known/openmausbot/environment")
+            Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("OK")
+                .body("""{"environmentId":"$identity","label":"Fixture"}""".toResponseBody("application/json".toMediaType())).build()
+        }.build()
+        var snapshots = 0
+        val session = Session(backgroundScope, RegistryStore(ConnectionRegistry(listOf(mobile), mobile.id)),
+            Tokens(mapOf(mobile.id to "sb_mobile_fixture")), InMemoryOnboardingStore(), { "Pixel" },
+            httpClient = http, instancesFn = { emptyList() }, eventsFn = { _, _, _ -> flow {
+                started.complete(Unit)
+                greeting.await()
+                emit(StreamFrame(Frame.Hello(cursor = "account:1", resumed = false)))
+                awaitCancellation()
+            } }, hydrateFn = { _, _ -> snapshots++; Fleet(emptyList(), emptyList()) })
+        session.awaitRestored()
+        session.connect()
+        started.await()
+        advanceTimeBy(1_999)
+        assertEquals(0, snapshots)
+        advanceTimeBy(2)
+        assertEquals(Session.Status.Live, session.status.value)
+        assertNull(session.state.value.cursor)
+        assertEquals(1, snapshots)
+        greeting.complete(Unit)
+        runCurrent()
+        assertEquals("account:1", session.state.value.cursor)
+        advanceTimeBy(30_000)
+        assertEquals(2, snapshots)
+        session.disconnect()
     }
 
     private enum class RemovalBoundary { TOKEN_REMOVED, REGISTRY_WRITE, REGISTRY_WRITE_FAILED }

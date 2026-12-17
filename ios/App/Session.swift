@@ -81,6 +81,8 @@ final class Session: ObservableObject {
     private func rejectCurrentSession(_ revision: UUID) {
         guard revision == clientRevision else { return }
         if isMobileAccount, let id = connection?.id {
+            stopSnapshotRecovery()
+            streamTask?.cancel()
             LocalChatDrafts.forget(id)
         } else if let id = connection?.id {
             // A rejected companion session must not reconnect with its old token after relaunch.
@@ -123,7 +125,11 @@ final class Session: ObservableObject {
     private var token: String?
     private var rotation = CandidateRotation(hosts: [])
     private var previewTask: Task<Void, Never>?
-    private var streamTask: Task<Void, Never>?
+    private var streamingSession: URLSession?
+    private var snapshotTask: Task<Void, Never>?
+    private var streamTask: Task<Void, Never>? {
+        didSet { stopSnapshotRecovery() }
+    }
 
     private var endpointRefreshTask: Task<Void, Never>?
     private var streamGeneration = 0
@@ -177,7 +183,8 @@ final class Session: ObservableObject {
     private var registry = CompanionConnectionRegistry()
 
 #if DEBUG && targetEnvironment(simulator)
-    init(fixtureClient: CompanionClient, fleet: Fleet? = nil, fixtureToken: String? = nil) {
+    init(fixtureClient: CompanionClient, fleet: Fleet? = nil, fixtureToken: String? = nil, streamingSession: URLSession? = nil) {
+        self.streamingSession = streamingSession
         token = fixtureToken
         client = fixtureClient
         connection = fixtureClient.connection
@@ -774,17 +781,57 @@ final class Session: ObservableObject {
         lingerTask = .invalid
     }
 
+    private func stopSnapshotRecovery() {
+        snapshotTask?.cancel()
+        snapshotTask = nil
+    }
+
+    // Some HTTPS intermediaries acknowledge the event request but buffer its greeting.
+    // Only account chat supports independent snapshots. Never replay a send to recover.
+    private func recoverAccount(using client: CompanionClient, revision: UUID, initialDelay: UInt64 = 2) {
+        guard isMobileAccount, snapshotTask == nil else { return }
+        let generation = streamGeneration
+        snapshotTask = Task { [weak self] in
+            var delay = initialDelay
+            while !Task.isCancelled {
+                do { try await Task.sleep(nanoseconds: delay * 1_000_000_000) }
+                catch { return }
+                guard let self, !Task.isCancelled, self.streamGeneration == generation,
+                      self.clientRevision == revision, self.isMobileAccount else { return }
+                do {
+                    try await self.hydrate(using: client, recovery: true)
+                    guard !Task.isCancelled, self.clientRevision == revision else { return }
+                    self.status = .live
+                } catch let error as APIError where error.isUnauthorized {
+                    if !Task.isCancelled { self.rejectCurrentSession(revision) }
+                    return
+                } catch {
+                    guard !Task.isCancelled, self.clientRevision == revision else { return }
+                    self.status = .offline(AppLanguage.message("Lost the connection."))
+                }
+                delay = min(max(4, delay * 2), 20)
+            }
+        }
+    }
+
+    private func refreshBufferedAccount(using client: CompanionClient, revision: UUID, delay: UInt64) {
+        guard snapshotTask != nil, clientRevision == revision else { return }
+        stopSnapshotRecovery()
+        recoverAccount(using: client, revision: revision, initialDelay: delay)
+    }
+
     private func run() async {
         while !Task.isCancelled {
             guard let client else { return }
             let revision = clientRevision
-            status = .connecting
+            if snapshotTask == nil { status = .connecting }
             // A replacement server must not receive a saved bearer credential.
             if let expected = client.connection.serverEnvironmentId {
                 let live = try? await client.environment()
                 if Task.isCancelled { return }
                 if let live, live.environmentId != expected {
                     log.error("server identity changed: \(expected, privacy: .public) is now \(live.environmentId, privacy: .public)")
+                    stopSnapshotRecovery()
                     status = .unauthorized
                     return
                 }
@@ -792,11 +839,14 @@ final class Session: ObservableObject {
             log.info("opening stream, cursor=\(self.state.cursor ?? "none", privacy: .public)")
             do {
                 let since = needsSnapshot ? nil : state.cursor
-                for try await frame in try client.events(since: since, screens: screenWatchers > 0) {
+                let feed = try client.events(since: since, screens: screenWatchers > 0, streamingSession: streamingSession)
+                recoverAccount(using: client, revision: revision)
+                for try await frame in feed {
                     if Task.isCancelled { return }
                     reconnectDelay = 0
 
                     if case let .hello(cursor, resumed) = frame.frame {
+                        stopSnapshotRecovery()
                         log.info("stream live, resumed=\(resumed, privacy: .public)")
                         if !resumed {
                             try await hydrate(using: client)
@@ -818,8 +868,11 @@ final class Session: ObservableObject {
                     NotificationCoordinator.shared.setBadge(state.unreadCount)
                     state.advance(to: frame.seq)
                 }
+                if Task.isCancelled { return }
                 log.notice("stream ended without an error")
-                status = .offline(AppLanguage.message("Lost the connection."))
+                if snapshotTask == nil || status != .live {
+                    status = .offline(AppLanguage.message("Lost the connection."))
+                }
             } catch let error as APIError where error.isUnauthorized {
                 log.error("stream refused: unauthorized")
                 rejectCurrentSession(revision)
@@ -830,7 +883,9 @@ final class Session: ObservableObject {
                     return
                 }
                 log.error("stream failed: \(error.localizedDescription, privacy: .public)")
-                status = .offline(failureMessage(for: error))
+                if snapshotTask == nil || status != .live {
+                    status = .offline(failureMessage(for: error))
+                }
             }
 
             if Task.isCancelled { return }
@@ -839,7 +894,7 @@ final class Session: ObservableObject {
         }
     }
 
-    private func hydrate(using client: CompanionClient) async throws {
+    private func hydrate(using client: CompanionClient, recovery: Bool = false) async throws {
         let generation = streamGeneration
         defer { if streamGeneration == generation { loadingWork = [] } }
         for _ in 0..<2 {
@@ -855,11 +910,18 @@ final class Session: ObservableObject {
             guard streamGeneration == generation, self.client?.connection.id == client.connection.id else {
                 throw CancellationError()
             }
+            // Keep older pages the reader has loaded when an idle snapshot is unchanged.
+            if recovery && status == .live && state.streaming.isEmpty &&
+                state.bots == fleet.bots && state.rooms == fleet.groups { return }
             guard state.hydrate(fleet, waitingThreads: waiting,
                                 ifCursorMatches: expectedCursor) else { continue }
             warmWorkspace(using: client, generation: generation)
             log.info("hydrated \(fleet.bots.count, privacy: .public) bots, \(fleet.groups.count, privacy: .public) rooms")
             NotificationCoordinator.shared.setBadge(state.unreadCount)
+            if recovery {
+                state.streaming.removeAll()
+                if status == .live { return }
+            }
             let runtime = runtimeGeneration
             Task { [weak self] in
                 let engines = (try? await client.instances()) ?? []
@@ -1152,6 +1214,7 @@ final class Session: ObservableObject {
             }
             let queueRevision = chat.isBot ? state.botQueueRevision : nil
             guard allowsAI, clientRevision == revision else { return false }
+            if mobileSend { refreshBufferedAccount(using: client, revision: revision, delay: 1) }
             let receipt = try await client.send(text: message, to: destination, sendId: sendID, draftScope: draftScope, requireAcknowledgement: mobileSend)
             try requireCurrent(client, generation: generation)
             record(
@@ -1162,6 +1225,7 @@ final class Session: ObservableObject {
             )
             if mobileSend {
                 mobileSendIDs.acknowledge(sendID, message: draftKey, scope: draftScope, revision: revision)
+                refreshBufferedAccount(using: client, revision: revision, delay: 0)
             } else if attachmentSendIDs[draftKey] == sendID {
                 attachmentSendIDs.removeValue(forKey: draftKey)
             }

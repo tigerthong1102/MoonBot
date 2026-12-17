@@ -260,3 +260,75 @@ it("refuses an HTTPS lookalike supplied by a gateway before opening the browser"
     client.dispose();
   }
 });
+
+function controlledFeed(greet) {
+  vi.useFakeTimers();
+  const connections = [];
+  const client = nativeAccount(origin, notify, async (url, {signal}) => {
+    const path = new URL(url).pathname;
+    if (path === "/mobile/code") return Response.json({});
+    if (path === "/mobile/login") return Response.json({
+      token: "sb_mobile_" + "t".repeat(43),
+      environment: { environmentId: "startupbot-mobile:" + origin },
+    });
+    if (path !== "/api/events") throw Error("Unexpected route");
+    return new Response(new ReadableStream({
+      start(controller) {
+        signal.addEventListener("abort", () => controller.error(signal.reason), { once: true });
+        const write = text => controller.enqueue(new TextEncoder().encode(text));
+        connections.push({signal,write});
+        if (greet) write('data: {"kind":"hello"}\n\n');
+      },
+    }), { headers: {"content-type":"text/event-stream"} });
+  });
+  return { client, connections };
+}
+
+it("keeps a healthy account feed alive past four minutes, then recovers from silence without sending a message", async () => {
+  const { client, connections } = controlledFeed(true);
+  try {
+    expect(await client.run("code", { email })).toEqual({ok:true});
+    expect(await client.run("login", {otp:"12345678",save:true})).toEqual({ok:true});
+    await vi.advanceTimersByTimeAsync(0);
+    for (let i = 0; i < 20; i++) {
+      await vi.advanceTimersByTimeAsync(15_000);
+      connections[0].write(": keepalive\n\n");
+      await vi.advanceTimersByTimeAsync(0);
+    }
+    expect(connections).toHaveLength(1);
+    expect(notify.mock.calls).toEqual([["refresh"]]);
+    await vi.advanceTimersByTimeAsync(65_000);
+    expect(connections[0].signal.aborted).toBe(true);
+    expect(connections).toHaveLength(2);
+    expect(notify.mock.calls).toEqual([["refresh"],["refresh"]]);
+    client.dispose();
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(connections).toHaveLength(2);
+    expect(connections[1].signal.aborted).toBe(true);
+  } finally {
+    client.dispose();
+    vi.useRealTimers();
+  }
+});
+
+it("requests only snapshots when HTTPS buffers the greeting and stops on a late hello", async () => {
+  const { client, connections } = controlledFeed(false);
+  try {
+    await client.run("code", { email });
+    await client.run("login", { otp: "12345678", save: true });
+    await vi.advanceTimersByTimeAsync(3_999);
+    expect(notify).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(8_001);
+    expect(notify.mock.calls).toEqual([["refresh"], ["refresh"]]);
+    connections[0].write('data: {"kind":"hello"}\n\n');
+    await vi.advanceTimersByTimeAsync(35_000);
+    expect(notify.mock.calls).toEqual([["refresh"], ["refresh"], ["refresh"]]);
+    expect(connections).toHaveLength(1);
+    client.dispose();
+    await vi.advanceTimersByTimeAsync(90_000);
+    expect(notify).toHaveBeenCalledTimes(3);
+  } finally {
+    client.dispose();
+    vi.useRealTimers();
+  }
+});

@@ -91,12 +91,24 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
   async function listen() {
     if (!token || lifetime.signal.aborted || stream) return;
     const active = (stream = new AbortController());
+    // The account gateway sends a heartbeat every 15 seconds, even when no chats change.
+    const idle = setTimeout(() => active.abort(), 60_000);
+    idle.unref?.();
+    let recovery;
+    function scheduleRefresh(delay) {
+      recovery = setTimeout(() => {
+        if (active.signal.aborted) return;
+        changed("refresh");
+        scheduleRefresh(Math.min(delay * 2, 20_000));
+      }, delay);
+      recovery.unref?.();
+    }
     try {
       const response = await http(origin + "/api/events", {
         redirect: "error",
         credentials: "omit",
         headers: headers(),
-        signal: AbortSignal.any([lifetime.signal, active.signal, AbortSignal.timeout(240000)]),
+        signal: active.signal,
       });
       if (!response.ok || !response.headers.get("content-type")?.startsWith("text/event-stream")) {
         await response.body?.cancel();
@@ -106,11 +118,15 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
         }
         return;
       }
+      // The renderer coalesces reads, skips hidden windows and preserves unsent drafts.
+      // A proxy may deliver the headers but hold the first event indefinitely.
+      scheduleRefresh(4_000);
       const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
       let buffer = "";
       for (;;) {
         const { done, value } = await reader.read();
         if (done || active.signal.aborted) return;
+        if (value) idle.refresh();
         buffer += value;
         if (buffer.length > 65536) return;
         const frames = buffer.split("\n\n");
@@ -118,12 +134,15 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
         // Only "hello" means the server has a new snapshot. Token deltas
         // must not cause a full transcript fetch for each partial answer.
         if (frames.some((frame) => frame.startsWith("data:") && JSON.parse(frame.slice(5)).kind === "hello")) {
+          clearTimeout(recovery);
           failures = 0;
           changed("refresh");
         }
       }
     } catch {
     } finally {
+      clearTimeout(idle);
+      clearTimeout(recovery);
       if (stream === active && !lifetime.signal.aborted) {
         active.abort();
         stream = undefined;
@@ -173,6 +192,7 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
     }
     const cursor = result.hasMore ? messages[0]?.id : undefined;
     if (cursor) binding.cursors.add(cursor);
+    failures = 0;
     view = { key, scope, threadId: current.id, bot: current.bot, binding, threads, phoneOnly: current.phoneOnly };
     return {
       id: current.id,

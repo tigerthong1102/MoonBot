@@ -1082,7 +1082,8 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
     } catch (error) {
       if (!(error instanceof Fault) || !(nativePath(path) || req.headers["x-startupbot-client"] === "companion")) throw error;
       const messages = mobileCatalog(preferredMobileLanguage(req.headers["accept-language"])).messages;
-      json(error.status, {error:messages[error.message] ?? error.message,unadmitted:error.unadmitted});
+      const message = error.message === "reconciliation_required" ? messages.interrupted : messages[error.message];
+      json(error.status, {error:message ?? error.message,unadmitted:error.unadmitted});
     } finally {
       if (request.writer) releaseWriter.run(request.writer);
       if (request.afterCompletion) void request.afterCompletion().catch(() => {});

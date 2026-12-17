@@ -529,6 +529,23 @@ test("no single department can crowd out warnings about another department or th
   assert.equal(recheckHandoffs([{answer:"A+B = 8−1 = 7\nLabel: 2+2=5\nA + 1 = 3+2=4"}]).length,0);
 });
 
+test("checks labeled combinations before review without treating quoted figures as calculations",async()=>{
+  const {recheckHandoffs}=await import("./ken-arithmetic.mjs");
+  const answer="A+B: tiền thấp nhất = 90 - 48 - 29 - 5 = 18.";
+  const check={step:3,expression:"90-48-29-5",reported:18,calculated:8};
+  const state={text:"Check capacity.",roles:roles.slice(0,2),history:[
+    {role:"specialist",answer:"Calculate the cash floor."}, {role:"specialist",answer},
+  ]};
+  const review=kenTurn(state,3);
+  assert.deepEqual(JSON.parse(review.body.messages[1].content).rechecks,[check]);
+  assert.equal(acceptTeamTurn(state,kenTurn(state,4),answer,true,"vendor/large"),undefined);
+  assert.deepEqual(recheckHandoffs([{step:3,answer:"East + West：Balance = 90−48−29−5 = 18"}]),[check]);
+  assert.deepEqual(recheckHandoffs([{answer:[
+    "The manager said: Balance = 90-48-29-5=18", "A+B: 90-48-29-5=18",
+    "A+B: Balance = 9.5-2=8", "A+B: Balance = 90-48-29-5=8",
+  ].join("\n")}]),[]);
+});
+
 test("a rejected handoff cannot change what the next lead sees",()=>{
   const state={text:"Review options.",roles,history:[]};
   const before=structuredClone(state);
@@ -626,6 +643,7 @@ test("four departments isolate staff, verify original step numbers and restore a
   await assert.rejects(run({...start,maxTeamSteps:11,budget:200001}),/invalid_work/);
   let r=await run({...start,maxTeamSteps:11,saveProgress:true},proposal(team));
   assert.match(r.reply,/Cash › Analyst/);
+  assert.match(calls[0].body.messages[0].content,/strongest available reasoning model suited to all constraints/);
   assert.equal(r.total,11);
   assert.equal(calls.length,1);
   const next=()=>({operation:"step",step:r.steps,continuation:r.continuation});
@@ -644,6 +662,7 @@ test("four departments isolate staff, verify original step numbers and restore a
     assert.equal(worker.rechecks,undefined);
     const head=await send("48 + 29 + 5 = 82",i===1?{correction:"Require an additional deposit."}:{});
     assert.match(calls.at(-1).body.messages[0].content,/owner's objective before local targets/);
+    assert.match(calls.at(-1).body.messages[0].content,/remaining plus used equals available/);
     assert.equal(r.model,"vendor/large");
     assert.equal(r.department,unit.name);
     assert.deepEqual(head.handoffs.map(h=>h.step),i===3?[3,5,7,8]:[2*i+2]);

@@ -574,3 +574,41 @@ it("cancels scoped erasure if the window closes during confirmation", async () =
   expect(await deleting).toEqual({error:"expired"});
   expect((await app.run("read")).id).toBe(view.id);
 });
+
+it("retires lost receipts on a confirmed history change and preserves current pending sends",async()=>{
+  const confirm = vi.fn(async()=>true);
+  let lost = true;
+  const client = nativeAccount(origin,notify,async (url,init)=>{
+    const response = await fetch(f.url+url.slice(origin.length),init);
+    if (lost && url.endsWith("/scoped-messages")) {
+      lost=false;
+      expect(response.ok).toBe(true);
+      await response.text();
+      throw Error("Lost reply");
+    }
+    return response;
+  },openBrowser,f.settings.accountOrigin,confirm);
+  const erase = view => client.run("eraseHistory",{viewId:view.viewId,threadId:view.id});
+  try {
+    await client.run("code",{email});
+    await client.run("login",{otp:"12345678",save:true});
+    const original = await client.run("read");
+    expect(await client.run("send",message(original))).toEqual({error:"uncertain"});
+    const another = await client.run("create",{viewId:original.viewId});
+    const sibling = await client.run("read",{threadId:another.id});
+    expect(await erase(sibling)).toEqual({error:"conflict"});
+    expect(confirm).not.toHaveBeenCalled();
+    const cookie = await f.login("alice");
+    const response = await f.call("/history/erase",cookie,{account:"alice",historyGeneration:0,confirm:"erase-standalone-history"});
+    expect(response.status).toBe(200);
+    expect(await client.run("read",{threadId:sibling.id})).toEqual({error:"removed"});
+    const fresh = await client.run("read");
+    expect(fresh.id).not.toBe(sibling.id);
+    expect(await client.run("send",message(original))).toEqual({error:"invalid"});
+    expect(await erase(fresh)).toEqual({erased:true});
+    expect(confirm).toHaveBeenCalledOnce();
+    expect(f.generations).toHaveLength(1);
+    expect(fresh.validViews).toEqual([fresh.viewId]);
+    expect(sibling.validViews).toContain(original.viewId);
+  } finally {client.dispose();}
+});

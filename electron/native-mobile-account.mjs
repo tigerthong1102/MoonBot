@@ -193,12 +193,24 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
       "/api/threads/" + current.id + "/messages?limit=50" + (before ? "&before=" + encodeURIComponent(before) : ""),
     );
     const { account, threadInstance, historyGeneration, messages } = result;
-    if (!uuid.test(threadInstance) || !Number.isSafeInteger(historyGeneration)) invalid();
+    if (!uuid.test(threadInstance) || !Number.isSafeInteger(historyGeneration) || historyGeneration < 0) invalid();
     bindOwner(account);
     const scope = { account, threadInstance, historyGeneration, threadId: current.id };
     const key = JSON.stringify(scope);
     if (before && view?.key !== key) throw Error("removed");
-    if (!drafts.has(key)) drafts.set(key, { id: randomUUID(), cursors: new Set() });
+    // Only a fresh roster and a validated message scope can retire another
+    // thread's pending receipt. Older pages reuse the previous roster.
+    if (!before) {
+      const active = new Set(threads.map(row => row.id));
+      for (const [savedKey, saved] of drafts) {
+        const prior = saved.scope;
+        if (prior.historyGeneration !== historyGeneration || !active.has(prior.threadId) ||
+            (prior.threadId === current.id && prior.threadInstance !== threadInstance)) {
+          drafts.delete(savedKey);
+        }
+      }
+    }
+    if (!drafts.has(key)) drafts.set(key, { id: randomUUID(), cursors: new Set(), scope });
     const binding = drafts.get(key);
     let delivered = false;
     if (
@@ -219,6 +231,7 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
       phoneOnly: current.phoneOnly,
       threads: threads.map(row => ({...row,turnId:row.id === current.id ? stop?.handle : undefined})),
       viewId: binding.id,
+      validViews: Array.from(drafts.values(), saved => saved.id),
       before: cursor,
       messages: messages.map((m) => ({ id: m.id, role: m.role, text: m.kind === "text" ? m.text : null })),
     };

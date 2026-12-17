@@ -117,6 +117,9 @@ async function read(threadId, before) {
     status();
     return;
   }
+  const validViews = new Set(data.validViews);
+  for (const id of drafts.keys()) if (!validViews.has(id)) drafts.delete(id);
+  for (const id of receipts.keys()) if (!validViews.has(id)) receipts.delete(id);
   const changed = data.viewId !== view?.viewId;
   const scroller = $("history");
   const follow = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 64;
@@ -126,10 +129,6 @@ async function read(threadId, before) {
     preferencesOpen = Boolean($("prompt").value.trim());
   }
   if (changed) {
-    if (data.id === view?.id) {
-      drafts.delete(view.viewId);
-      receipts.delete(view.viewId);
-    }
     sendError = undefined;
     $("prompt").value = drafts.get(data.viewId) || "";
     $("consent").checked = false;
@@ -165,10 +164,6 @@ async function read(threadId, before) {
       $("prompt").value = "";
     }
     sendError = undefined;
-  }
-  if (view && !data.threads.some(row => row.id === view.id)) {
-    drafts.delete(view.viewId);
-    receipts.delete(view.viewId);
   }
   view = data;
   const rank = row => row.archived ? 2 : row.pinned ? 0 : 1;

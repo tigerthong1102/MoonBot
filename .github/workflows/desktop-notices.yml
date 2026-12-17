@@ -1,0 +1,90 @@
+name: Installed desktop notices
+on:
+  pull_request:
+    paths:
+      - .github/workflows/desktop-notices.yml
+      - compliance/artifact.py
+      - scripts/preserve-electron-notices.mjs
+      - third_party/cua-driver/**
+      - electron-builder.yml
+permissions:
+  contents: read
+concurrency:
+  group: desktop-notices-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  installers:
+    name: Inspect installers on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-24.04]
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@ff378ebe6b225b0680b81c1ad4498ae0d1d3a5e3
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm package:prepare
+      - if: runner.os == 'Windows'
+        run: pnpm build:cua:win
+      - if: runner.os == 'Windows'
+        run: pnpm exec electron-builder --config electron-builder.internal.yml --win nsis --x64 --publish never
+      - name: Compare installed NSIS files and inspect the installed app
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $setup = @(Get-ChildItem release/internal/*-Setup.exe)
+          if ($setup.Count -ne 1) { throw 'Expected one NSIS installer' }
+          $dest = Join-Path $env:RUNNER_TEMP 'StartupBotInstalled'
+          $out = New-Item -Type Directory (Join-Path $env:RUNNER_TEMP 'inventory')
+          Get-FileHash $setup[0].FullName | Select-Object Algorithm, Hash | ConvertTo-Json > "$out/windows-wrapper.json"
+          $proc = Start-Process $setup[0].FullName -ArgumentList '/S', "/D=$dest" -Wait -PassThru
+          if ($proc.ExitCode -ne 0) { throw "Installer failed with code $($proc.ExitCode)" }
+          node scripts/package-payload.mjs --source release/internal/win-unpacked --installed "$dest" --report "$out/installed.json"
+          if ($LASTEXITCODE -ne 0) { throw 'Installed payload mismatch' }
+          python -B compliance/artifact.py desktop "$dest" "$out/windows.cdx.json"
+      - name: Prepare native tools
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get -o Acquire::Retries=3 update
+          sudo apt-get -o Acquire::Retries=3 install -y cpio desktop-file-utils rpm squashfs-tools
+          pnpm build:cua:linux
+      - if: runner.os == 'Linux'
+        run: pnpm exec electron-builder --linux --x64 --publish never
+      - name: Inspect the three extracted Linux payloads
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          node scripts/verify-linux-package.mjs
+          out="$RUNNER_TEMP/inventory"
+          mkdir "$out"
+          sha256sum release/*.{deb,rpm,AppImage} > "$out/linux-wrappers.sha256"
+          dpkg-deb --extract release/*.deb "$RUNNER_TEMP/deb"
+          mkdir "$RUNNER_TEMP/rpm"
+          rpm2cpio release/*.rpm | (cd "$RUNNER_TEMP/rpm" && cpio -idm --quiet --no-absolute-filenames)
+          chmod +x release/*.AppImage
+          images=(release/*.AppImage)
+          offset=$("${images[0]}" --appimage-offset)
+          unsquashfs -no-progress -offset "$offset" -d "$RUNNER_TEMP/AppImage" release/*.AppImage
+          for type in deb rpm AppImage; do
+            mapfile -t payloads < <(find "$RUNNER_TEMP/$type" -type f -path '*/resources/app.asar')
+            test "${#payloads[@]}" = 1
+            python3 -B compliance/artifact.py desktop "${payloads[0]%/resources/app.asar}" "$out/$type.cdx.json"
+          done
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: installed-inventory-${{ runner.os }}
+          path: ${{ runner.temp }}/inventory/
+          if-no-files-found: error
+          retention-days: 7

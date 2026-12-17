@@ -574,6 +574,17 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     expect(fx.recorder.events.find((e) => e.type === "turn.completed")).toMatchObject({ ok: false });
   });
 
+  it("requires an empty tool inventory for a private lesson", async () => {
+    await fx.create(undefined, { FAKE_CLAUDE_VERSION: "2.1.284", FAKE_CLAUDE_KEEP_BASH: "1" });
+    await fx.instance.adapter.sendTurn({
+      threadId: "lesson", text: "Teach me", noTools: true, guestConfined: true, approvalMode: "ask",
+      toolScope: { allow: ["native:*"] }, mcpFromUserConfig: false,
+    });
+    await fx.recorder.until((e) => e.type === "turn.completed");
+    expect(JSON.stringify(fx.recorder.events)).toContain("did not confirm a tool-free session");
+    expect(fx.recorder.events.find((e) => e.type === "turn.completed")).toMatchObject({ ok: false });
+  });
+
   it("stops a guest's turn when the CLI kept a shell, and refuses one too old to confine it", async () => {
     await fx.create(undefined, { FAKE_CLAUDE_VERSION: "2.1.284", FAKE_CLAUDE_KEEP_BASH: "1" });
     await fx.instance.adapter.sendTurn({ threadId: "t-kept", text: "hello", approvalMode: "ask", guestConfined: true, confinedWhy: "This routine was made before this update." });

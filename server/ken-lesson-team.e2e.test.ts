@@ -9,7 +9,8 @@ it("keeps two teachers' procedures separate on the same Team Cloud specialist", 
     onePasswordToken: "ops_fake-procedures",
     team: {
       id: "team-lessons", name: "Acme", env: { OMB_BOT_BOX: "0" },
-      engine: `process.env.FAKE_CLAUDE_DUMP = process.env.FAKE_CLAUDE_FIXTURE_DIR + "/dump.json";
+      engine: `process.env.FAKE_CLAUDE_TOOL_CALLS = "[]";
+        process.env.FAKE_CLAUDE_DUMP = process.env.FAKE_CLAUDE_FIXTURE_DIR + "/dump.json";
         process.env.FAKE_CLAUDE_REPLY_FILE = process.env.FAKE_CLAUDE_FIXTURE_DIR + "/reply.txt";`,
     },
   });
@@ -20,7 +21,7 @@ it("keeps two teachers' procedures separate on the same Team Cloud specialist", 
     await team.as(member, "GET", "/api/bots");
     const features = { skillAuthoring: true, skillsLibrary: true, shareLearnedSkills: "auto", autoRecall: true };
     expect((await team.as(owner, "PATCH", "/api/config", { features })).status).toBe(200);
-    const created = await team.as(owner, "POST", "/api/bots", { name: "Shipping", visibility: "everyone" });
+    const created = await team.as(owner, "POST", "/api/bots", { name: "Shipping", visibility: "everyone", approvalMode: "full" });
     expect(created.status).toBe(201);
     const base = "/api/bots/" + created.body.bot.id;
     const access = async (everyone: string) => {
@@ -51,8 +52,15 @@ it("keeps two teachers' procedures separate on the same Team Cloud specialist", 
           const result = await team.as(person, "GET", "/api/threads/" + threadId + "/messages?limit=100");
           return result.body.messages.some((row: { role: string; text?: string }) => row.role === "bot" && row.text === reply);
         }, { timeout: 30000, interval: 150 }).toBe(true);
-        const { prompt, systemPrompt, mcpConfig } = JSON.parse(readFileSync(dump, "utf8"));
-        expect(Boolean(mcpConfig?.mcpServers?.agents)).toBe(!privateLesson);
+        const { prompt, systemPrompt, mcpConfig, argv } = JSON.parse(readFileSync(dump, "utf8"));
+        const servers = Object.keys(mcpConfig?.mcpServers ?? {});
+        if (privateLesson) {
+          expect(servers).toEqual([]);
+          expect(argv).not.toContain("bypassPermissions");
+          expect(argv[argv.indexOf("--tools") + 1]).toBe("");
+        } else {
+          expect(servers).toContain("agents");
+        }
         return JSON.stringify({ prompt, systemPrompt });
       };
     }
@@ -79,6 +87,7 @@ it("keeps two teachers' procedures separate on the same Team Cloud specialist", 
     const alice = await first(check);
     expect(alice).toContain("78 kg");
     expect(alice).not.toContain("24 kg");
+    await ordinary("Which parcels arrived?", false);
     const ben = await second(check);
     expect(ben).toContain("24 kg");
     expect(ben).not.toContain("78 kg");

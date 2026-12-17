@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { win32 } from "node:path";
 import { splitCliString } from "../env-path.ts";
 import type { ProviderSnapshot } from "../contracts.ts";

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Scripted provider fixture that exercises the REAL injected agents MCP proxy.
 import { splitChangedNote, splitLaunchNote } from "./launch-note.ts";
 import { spawn } from "node:child_process";

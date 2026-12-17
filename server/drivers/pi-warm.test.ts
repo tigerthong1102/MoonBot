@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A conversation's pi process kept between turns, discarded when its launch would change, and started ahead (prestart).
 import { randomUUID } from "node:crypto";
 import { chmodSync, mkdtempSync, readFileSync } from "node:fs";

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Putting a skill on all of a person's bots, changing it there and taking it off again, and keeping each bot's own copy
 // in step with the person's record (skills-for-all-bots.ts). A bot that already had the very same skill keeps its copy,
 // now marked as shared ("adopted"), and keeps it as its own again when the skill is taken off all bots; a bot whose own

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { newerRelease } from "../../shared/org-capabilities";
 import { t } from "@/lib/i18n";
 import type { InstalledPackageMetadata } from "../../shared/wire";

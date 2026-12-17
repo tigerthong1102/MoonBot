@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Prove the built server starts with no node_modules in reach. dist-server is
 // copied out of the repo first: inside it, a bare import still resolves by
 // walking up to ./node_modules.

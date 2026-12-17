@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { Loader2, RefreshCw } from "lucide-react";
 import { api } from "@/state/store";

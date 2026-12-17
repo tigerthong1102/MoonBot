@@ -1,4 +1,4 @@
-import { env } from "cloudflare:workers";
+/* Modified for StartupBot. */ import { env } from "cloudflare:workers";
 import { applyD1Migrations, createExecutionContext, waitOnExecutionContext } from "cloudflare:test";
 import { describe, expect, it, vi } from "vitest";
 

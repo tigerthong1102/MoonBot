@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // @vitest-environment happy-dom
 // Cursor's card, and any engine's, on a Cloud: no terminal there, so nothing to copy and no CLI path to set; the app
 // installs Cursor itself, then signs it in with a link.

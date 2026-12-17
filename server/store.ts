@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, rmSync } from "node:fs";
+/* Modified for StartupBot. */ import { existsSync, mkdirSync, rmSync } from "node:fs";
 import { createStoreThreadReads } from "./store-thread-reads.ts";
 import { createHash } from "node:crypto";
 import { activeMessagePath, boundedActivePath, boundedCompleteEvidence, chargeCachedTwinHistory } from "./bounded-active-path.ts";

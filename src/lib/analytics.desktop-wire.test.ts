@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // @vitest-environment happy-dom
 // @vitest-environment-options {"url":"http://127.0.0.1:5174/","settings":{"disableJavaScriptFileLoading":true,"disableJavaScriptEvaluation":true,"disableCSSFileLoading":true,"disableIframePageLoading":true}}
 // The real posthog-js on a page the desktop app shows, behind a recording network stub. The app's user agent names the

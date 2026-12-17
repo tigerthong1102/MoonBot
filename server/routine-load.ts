@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Routines and runs as routines.json holds them, read back into the shapes RoutineManager works with: anything a hand
 // edit or an older version left out of range is dropped, never trusted.
 import { z } from "zod";

@@ -1,4 +1,4 @@
-import { anthropicAccount, shareCatalogRefresh } from "./account-catalog.ts";
+/* Modified for StartupBot. */ import { anthropicAccount, shareCatalogRefresh } from "./account-catalog.ts";
 import { installSupported } from "../provider-runtime/runtime.ts";
 export { claudeResultError } from "./claude-limits.ts";
 // Claude Code through the official Claude Agent SDK: one long-lived query (one CLI process) per thread, its prompt a

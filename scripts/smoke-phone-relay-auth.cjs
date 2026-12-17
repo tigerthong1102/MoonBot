@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // pnpm build:server && pnpm build:companion
 // pnpm exec electron scripts/smoke-phone-relay-auth.cjs
 // Real Electron children and pairing registry, disposable home, fake engine.

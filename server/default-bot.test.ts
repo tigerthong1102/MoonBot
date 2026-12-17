@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { canManage, canReach } from "./peer-roster.ts";
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

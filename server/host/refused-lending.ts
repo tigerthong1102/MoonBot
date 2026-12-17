@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A routine cannot use a lent computer until the person confirms the routine as theirs.
 // Listing a computer alone does not establish that the run used it.
 import { serverLine } from "../server-lines.ts";

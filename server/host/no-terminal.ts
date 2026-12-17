@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Chat-only engines have no built-in shell. Report a missing terminal only when the turn has no authorized execution tool.
 import { readRunReply } from "../automation-reports.ts";
 import { serverLine } from "../server-lines.ts";

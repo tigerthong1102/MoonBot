@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 "use strict";
 
 const { englishText } = require("./native-text.cjs");

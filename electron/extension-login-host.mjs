@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // MausBot's sign-in through this desktop app, as main wires it: the card's Connect with the code the person typed,
 // renewals this computer's server asks for, and the account's remote sign-out reaching This computer's MausBot sessions.
 import { createExtensionLoginMain, createGrantIssuers, createGrantRecord, grantPlaces, lendingIdFor } from "./extension-grants.mjs";

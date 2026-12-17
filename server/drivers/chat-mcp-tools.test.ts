@@ -1,4 +1,4 @@
-import { planToolMenu } from "../mcp-tool-menu.ts";
+/* Modified for StartupBot. */ import { planToolMenu } from "../mcp-tool-menu.ts";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { crc32 } from "node:zlib";

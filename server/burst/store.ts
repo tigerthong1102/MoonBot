@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Durable bursts. Counts live on the burst row and every change to a child updates them in one transaction, so reading a
 // burst's progress never scans its children, however large it is.
 import { chmodSync, closeSync, mkdirSync, openSync } from "node:fs";

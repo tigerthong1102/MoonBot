@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Dev-only gallery of the first run's screen for a computer with no AI yet, served at /onboarding-preview.html; not in
 // the packaged app.
 // It answers the app's own requests from a fixture, so it needs no server and never touches one.

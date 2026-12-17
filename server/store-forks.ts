@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { join } from "node:path";
 import { DATA_DIR } from "./config.ts";
 import { copyForkToolResults } from "./tool-result-spill.ts";

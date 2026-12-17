@@ -1,4 +1,4 @@
-export type { AcpConfig } from "./config-decode.ts";
+/* Modified for StartupBot. */ export type { AcpConfig } from "./config-decode.ts";
 export type { AccountErrorCode } from "./api-key-account.ts";
 import { type ServerText } from "../../../shared/server-text.ts";
 // The shared ACP (JSON-RPC 2.0 over stdio) driver; per-CLI quirks live in an AcpSupport.

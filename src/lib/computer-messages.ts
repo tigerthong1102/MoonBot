@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { t } from "./i18n";
 import type { LocaleKey } from "@/locales";
 

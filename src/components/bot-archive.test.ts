@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // @vitest-environment happy-dom
 // One archive path for the sidebar and the Simple bot panel: both end with the sidebar's "Archived · Undo" notice.
 import { createElement } from "react";

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { randomUUID } from "node:crypto";
 import { TalkServerError } from "./talk-server.mjs";
 

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { readFileSync } from "node:fs";
 // cgroup paths use POSIX separators.
 import { posix } from "node:path";

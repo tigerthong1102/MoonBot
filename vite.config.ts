@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { readFileSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { searchForWorkspaceRoot, type Connect, type Plugin } from "vite";

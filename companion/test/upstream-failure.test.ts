@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A fake harness, so the failure happens on demand: after the phone's response
 // has opened, when writeHead would throw ERR_HTTP_HEADERS_SENT.
 import { createServer, type Server, type ServerResponse } from "node:http";

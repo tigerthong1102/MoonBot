@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { observeEffect } from "./effect.ts";
 import { newId, type RuntimeEvent } from "../contracts.ts";
 import { setTimeout as delay } from "node:timers/promises";

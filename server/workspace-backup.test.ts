@@ -1,4 +1,4 @@
-import { createCipheriv, createHash, randomBytes, scryptSync } from "node:crypto";
+/* Modified for StartupBot. */ import { createCipheriv, createHash, randomBytes, scryptSync } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join, parse } from "node:path";

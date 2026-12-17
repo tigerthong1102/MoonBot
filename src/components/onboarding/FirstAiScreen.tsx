@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { useActiveLocale } from "@/lib/use-active-locale";
 import { Globe } from "lucide-react";
 import { ProviderGrid, ProviderPills } from "./ProviderGrid";

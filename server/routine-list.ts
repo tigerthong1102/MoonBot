@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { cloneAttachments } from "./routine-attachments.ts";
 import { routineHostWarning } from "./routine-execution.ts";
 import { noStartSpacing } from "./routine-no-start.ts";

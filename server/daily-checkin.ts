@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The daily check-in of a server no desktop app runs (Docker, a self-hosted install, a Cloud): one anonymous `app_active`
 // event per local day, the first time a page opens the server that day, so MausBot can count active installs. A desktop
 // app's own server sends none: the app sends it (electron/desktop-active.mjs). Security: it carries a random id of its

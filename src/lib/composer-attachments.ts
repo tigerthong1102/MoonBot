@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { attachmentBasename, escapeAttribute } from "../../shared/transcript-attachments.ts";
 export * from "../../shared/transcript-attachments.ts";
 import { isSourceLineReference, type SourceLineReference } from "../../shared/source-line-reference.ts";

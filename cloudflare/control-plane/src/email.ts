@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { inboxLanguage, mailText } from "./inbox-language";
 export interface TransactionalEmailSender {
   send(message: {

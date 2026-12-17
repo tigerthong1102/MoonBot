@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import type { AppConfig } from "./config.ts";
 import { backendFingerprint } from "./composio-backend-identity.ts";
 import { randomUUID } from "node:crypto";

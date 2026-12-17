@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { z } from "zod";
 
 import { planAccountLink } from "../../../shared/connector-account-link";

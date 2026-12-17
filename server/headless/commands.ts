@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // `--json` prints a tool's result unchanged; plain output is a line per item.
 import { cliCommand } from "../cli-invocation.ts";
 import { EXIT, flag, parseCount, parseDuration, requiredFlag, usageError } from "./args.ts";

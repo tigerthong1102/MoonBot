@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Private routines execute for the conversation owner. Shared-place routines execute for the team, irrespective
 // of who created them.
 import { basename } from "node:path";

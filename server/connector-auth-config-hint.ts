@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Composio answers "Composio does not manage auth for toolkit <slug> and no auth config without required fields is
 // available. Please create an auth config manually or specify one in auth_config_override." when a toolkit has no
 // Composio-managed sign-in and the Session names none of the project's own auth configs for it.

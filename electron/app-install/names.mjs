@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Names and identities of a saved app's launcher on this computer: what its file is called, which bundle or taskbar
 // identity it carries, and the link it opens.
 import { createHash } from "node:crypto";

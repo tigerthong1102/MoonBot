@@ -1,4 +1,4 @@
-import { MobileDraftReceiver } from "./MobileDraftReceiver";
+/* Modified for StartupBot. */ import { MobileDraftReceiver } from "./MobileDraftReceiver";
 import { useComposerDraftActions } from "@/lib/use-composer-draft-actions";
 import { ComposerSourceLines } from "./ComposerSourceLines";
 import { useComposerSourceCheck } from "@/lib/use-composer-source-check";

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // This suite requires GNU rm on Linux.
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";

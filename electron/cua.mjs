@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // macOS TCC attributes the packaged embedded driver to StartupBot.
 // Agents use the stdio MCP proxy, which executes nothing; the host-owned daemon does.
 

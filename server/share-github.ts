@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Reads a template from a public GitHub link: a repository, a folder (tree/<ref>/<path>), a bot.md or team.md (blob,
 // raw), or an older single file (a BotMRR Markdown playbook, a team or package JSON). Security: only https to github.com
 // links, fetched from raw.githubusercontent.com with no redirects, no token, a timeout and byte caps, and only the files

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { chmod, lstat, readFile, readdir } from "node:fs/promises";
 import { stageWindowsTeamHelper } from "./package-windows-team-helper.mjs";
 import { verifyDesktopRuntime } from "./verify-desktop-runtime.mjs";

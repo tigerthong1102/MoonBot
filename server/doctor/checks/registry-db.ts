@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // registry.db: the threads of bots.json and groups.json as rows (docs/design/threads-in-sqlite.md). Until a folder is
 // flipped (stage d, not built) the rows are a checked copy of the JSON, which holds every thread: a damaged database is
 // harmless, and the server makes it again from the JSON at its next start (registry-rows.ts). The fix removes it now,

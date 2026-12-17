@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { CARVED_BODIES } from "../../shared/carved-bodies";
 import { OBJECT_BODIES, OBJECT_BODY_IDS } from "../../shared/object-bodies";
 import { MASCOT_BODIES } from "../../shared/mascot-bodies";

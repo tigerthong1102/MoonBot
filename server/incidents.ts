@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import type { WireMessage as Message } from "../shared/wire.ts";
 import { envWhole } from "./env-limits.ts";
 import { HOST_FAULT_WHY, hostFaultOf, retryCannotFix } from "./host-fault.ts";

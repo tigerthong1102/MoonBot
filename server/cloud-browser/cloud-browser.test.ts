@@ -1,4 +1,4 @@
-// The Cloud's browser sandbox, against a fake Admin relay and provider (testing/fake-computer.ts): no real provider is
+/* Modified for StartupBot. */ // The Cloud's browser sandbox, against a fake Admin relay and provider (testing/fake-computer.ts): no real provider is
 // called and no billable resource is made.
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

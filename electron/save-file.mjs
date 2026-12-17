@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import fs from "node:fs";
 import nativeText from "./native-text.cjs";
 import path from "node:path";

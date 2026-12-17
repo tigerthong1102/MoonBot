@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 /** Markdown a person typed, as the one plain line a sidebar or an OS notification can show. */
 export function plainPreviewText(text: string): string {
   const escaped: string[] = [];

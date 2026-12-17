@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Known open risks: a foreign write racing trustedWrite in the same moment cannot be told apart, and a
 // guest-driven shell can still write after the pending window or edit this record (Full access owns the machine).
 import { createHash, randomUUID } from "node:crypto";

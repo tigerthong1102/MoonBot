@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 const { desktopViewerUrl, sameDesktopViewerOrigin } = require("./desktop-viewer.cjs");
 
 const MAX_WORKSPACE_VIEWS = 2;

@@ -1,4 +1,4 @@
-import type { AppSettingsSection, BotSettingsSection } from "./settings-sections";
+/* Modified for StartupBot. */ import type { AppSettingsSection, BotSettingsSection } from "./settings-sections";
 export type { AppSettingsSection, BotSettingsSection, SettingsPageId } from "./settings-sections";
 import { taskPatchFields, type TaskUpdatePatch } from "./task-update-patch";
 export type { TaskUpdatePatch } from "./task-update-patch";

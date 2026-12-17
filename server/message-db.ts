@@ -1,4 +1,4 @@
-import { createTwinSourceGenerations } from "./desktop-twin-revocations.ts";
+/* Modified for StartupBot. */ import { createTwinSourceGenerations } from "./desktop-twin-revocations.ts";
 import { createVerifiedMessageFile } from "./desktop-twin-database-identity.ts";
 import { createDesktopTwinProvenance, DESKTOP_TWIN_PROOF_SCHEMA, stageDesktopTwinRow } from "./desktop-twin-provenance.ts";
 import { clearTranscriptRows, deleteTranscriptRows, referencingThreads, TRANSCRIPT_RETENTION_SCHEMA } from "./transcript-rows.ts";

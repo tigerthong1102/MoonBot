@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The standalone package requires Node 24 or newer.
 //
 //   pnpm build:server && pnpm exec vite build && node scripts/build-npm-package.mjs

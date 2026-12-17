@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+/* Modified for StartupBot. */ import { describe, expect, it, vi } from "vitest";
 import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

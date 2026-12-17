@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { tapHaptic } from "./haptics";
 

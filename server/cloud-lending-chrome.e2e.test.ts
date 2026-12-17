@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // My Chrome on My Cloud, end to end on one machine: a real server booted as a personal Cloud home, and the real desktop
 // connector lending this test process's "Chrome" over the device link. A bot whose browser profile is My Chrome reaches
 // that Chrome only through the Cloud's per-session door, the link, and the computer's own door to the DevTools port it

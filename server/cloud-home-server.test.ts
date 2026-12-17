@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The full server as a Cloud home over its real HTTP boundary, still sent the OMB_HOSTED_* settings an Admin from before
 // Cloud Pro dropped included AI. Disposable home; no network; a synthetic Claude CLI.
 import { randomBytes, randomUUID } from "node:crypto";

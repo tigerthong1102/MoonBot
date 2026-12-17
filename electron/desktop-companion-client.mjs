@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The device credential stays in Electron's encrypted document; this loopback relay injects the bearer and strips browser-only headers.
 import { randomUUID } from "node:crypto";
 import fs from "node:fs";

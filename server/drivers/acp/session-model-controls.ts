@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { type ServerText } from "../../../shared/server-text.ts";
 import type { ModelCatalog, ModelVariantOption, SendTurnInput } from "../../contracts.ts";
 import { decodeInjectId } from "../local-inject.ts";

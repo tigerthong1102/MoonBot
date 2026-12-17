@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Bundles the harness-server entry points into ESM under dist-server: the
 // packaged app ships no node_modules. Entry points keep their exact relative
 // paths under dist-server, where the server locates each proxy by path.

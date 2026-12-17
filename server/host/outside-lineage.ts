@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // External input keeps its provenance in the conversation and in the requests, jobs and hand-offs it starts.
 import { CLOUD_OUTSIDE_KEY } from "../cloud-sharing.ts";
 import type { HandoffView } from "../coordinator.ts";

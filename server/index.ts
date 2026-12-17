@@ -1,4 +1,4 @@
-import { advanceDesktopApprovalGrant, clearDesktopApprovalGrant, type DesktopApprovalGrantResult } from "./host/desktop-approval-grant.ts";
+/* Modified for StartupBot. */ import { advanceDesktopApprovalGrant, clearDesktopApprovalGrant, type DesktopApprovalGrantResult } from "./host/desktop-approval-grant.ts";
 import { cachedOwnerHistory } from "./host/cloud-owner-history-cache.ts";
 // Import first: it reads a Cloud home's secrets off the launcher's pipe before any module can start a process.
 import { BOOT_CLOUD_SECRETS } from "./cloud-secrets-boot.ts";

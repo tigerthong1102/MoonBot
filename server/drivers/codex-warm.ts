@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import type { ChildProcessWithoutNullStreams } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileSync, statSync } from "node:fs";

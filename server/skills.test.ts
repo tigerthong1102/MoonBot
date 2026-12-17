@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+/* Modified for StartupBot. */ import { createHash } from "node:crypto";
 import { describe, expect, it, beforeEach, afterEach, vi } from "vitest";
 import {
   existsSync,

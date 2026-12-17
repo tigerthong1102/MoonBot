@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Cards keep their SQL and chart spec, never their rows: rows live in DuckDB, so the file is small enough to send whole.
 import { mkdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";

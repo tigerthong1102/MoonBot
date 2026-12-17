@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // POSIX signals to a child PID do not reach its descendants; signaling its process group does.
 // Windows taskkill /T stops a process tree.
 import { execFile, spawn, type ChildProcess, type SpawnOptions } from "node:child_process";

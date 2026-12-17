@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { useContext, useMemo, useSyncExternalStore } from "react";
 import { useStore, type AppState } from "./store";
 import { StoreSourceContext, type StoreActions, type StoreSource, type StoreValue } from "./store-context";

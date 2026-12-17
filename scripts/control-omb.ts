@@ -1,4 +1,5 @@
 #!/usr/bin/env -S node --experimental-strip-types
+// Modified for StartupBot.
 // The openmausbot headless verbs for verifying an isolated fixture. A verb that
 // changes something never runs on a server it merely found.
 import { spawn, type ChildProcess } from "node:child_process";

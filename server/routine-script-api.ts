@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 export const SCRIPT_API = [
   "A routine can carry a script: JavaScript run on each tick with no AI, so a check that usually finds nothing costs no AI tokens.",
   "It is the body of an async function. Globals: state (what the last run kept, null at first), now (epoch ms), runs (earlier runs), args (the routine's script_args), input = { state, now, runs, args }.",

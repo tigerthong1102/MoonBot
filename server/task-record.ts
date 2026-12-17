@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { approvalModeFor, type ApprovalMode } from "../shared/approval-mode.ts";
 import { sameModelSelection } from "../shared/thread-model.ts";
 import type { TaskOpenedBy, WireTask } from "../shared/wire.ts";

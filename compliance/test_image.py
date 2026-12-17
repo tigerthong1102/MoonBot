@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from guard import Guard
-from image import members
+from image import copyright_path, members
 
 
 def archive(items):
@@ -20,6 +20,15 @@ def archive(items):
 
 
 class ImageTest(unittest.TestCase):
+    def test_shared_documentation_and_link_loops(self):
+        files = {'usr/share/doc/runtime': ('hash','2','usr/share/doc/source'),
+                 'usr/share/doc/source/copyright': ('content','1',None)}
+        self.assertEqual(copyright_path(files,'runtime'), 'usr/share/doc/source/copyright')
+        del files['usr/share/doc/source/copyright']
+        self.assertFalse(copyright_path(files,'runtime'))
+        files['usr/share/doc/source'] = ('hash','2','usr/share/doc/runtime')
+        self.assertFalse(copyright_path(files,'runtime'))
+
     def test_whiteout_does_not_hide_old_layer(self):
         with TemporaryDirectory() as tmp:
             image = Path(tmp)/'container.tar'

@@ -3,6 +3,7 @@ import argparse
 from email.parser import Parser
 import hashlib
 import json
+import posixpath
 from pathlib import Path, PurePosixPath
 import tarfile
 
@@ -35,7 +36,10 @@ def members(image, guard):
                         continue
                     if member.issym() or member.islnk():
                         require(not denied_path(member.linkname, guard.policy), 'Excluded link target')
-                        yield 'link', name, sha(member.linkname.encode()), None
+                        base = path.parent if member.issym() else PurePosixPath('.')
+                        resolved = posixpath.normpath('/'+str(base/member.linkname)).lstrip('/')
+                        require(not denied_path(resolved, guard.policy), 'Excluded image link')
+                        yield 'link', name, sha(member.linkname.encode()), resolved
                         continue
                     require(member.isfile(), 'Unsupported layer member '+name)
                     data = entries.extractfile(member).read()
@@ -44,6 +48,22 @@ def members(image, guard):
                     if name.startswith('app/') and path.suffix in ('.js', '.mjs', '.ts', '.py', '.cjs'):
                         require(not list(guard.violations(name, oid, data, False)), 'Review image source '+name)
                     yield 'file', name, sha(data), data
+
+
+def copyright_path(visible, name):
+    # Debian often shares documentation directories between binary packages.
+    name = 'usr/share/doc/'+name+'/copyright'
+    seen = set()
+    while name not in seen and len(seen) < 40:
+        seen.add(name)
+        for part in (*reversed(PurePosixPath(name).parents), PurePosixPath(name)):
+            value = visible.get(str(part))
+            if value and value[2] is not None:
+                name = str(PurePosixPath(value[2])/PurePosixPath(name).relative_to(part))
+                break
+        else:
+            return name if name in visible and visible[name][0] != sha(b'') else ''
+    return ''
 
 
 def inventory(image, output):
@@ -63,15 +83,15 @@ def inventory(image, output):
             path = PurePosixPath(name)
             opaque = path.name == '.wh..wh..opq'
             base = str(path.parent if opaque else path.with_name(path.name[4:]))
-            for old, (_, origin) in list(visible.items()):
+            for old, (_, origin, _) in list(visible.items()):
                 if origin != layer and (old.startswith(base+'/') or base == '.' or (not opaque and old == base)):
                     del visible[old]
             continue
         else:
-            visible[name] = (digest if data is not None else None, layer)
+            visible[name] = (digest, layer, data if kind == 'link' else None)
         components.append({'type': 'file', 'name': f'{layer}/{kind}/{name}',
                            'hashes': [{'alg': 'SHA-256', 'content': digest}]})
-        if data is None:
+        if kind != 'file':
             continue
         require(digest not in excluded_bytes, 'Unresolved package file '+name)
         if name == 'var/lib/dpkg/status':
@@ -96,7 +116,8 @@ def inventory(image, output):
         require(visible['app/'+path][0] == sha((ROOT/path).read_bytes()), 'Stale '+path)
     for path in ('usr/share/doc/chromium/copyright','usr/share/doc/onepassword-sdk/copyright',
                  'usr/share/doc/startupbot/native-sources.md'):
-        require(visible[path][0] not in (None, sha(b'')), 'Missing '+path)
+        require(copyright_path(visible, 'chromium') if 'chromium/' in path else
+                visible[path][2] is None and visible[path][0] != sha(b''), 'Missing '+path)
     for path in ('app/dist-server/THIRD-PARTY-NOTICES.json','app/dist/licenses/renderer-components.json'):
         for item in modules[visible[path][0]]:
             components.append({'type':'library','name':item['name'],'version':item['version'],
@@ -106,7 +127,7 @@ def inventory(image, output):
     for name, version, arch, source in debs:
         components.append({'type':'library','name':name,'version':version,'properties':[
             {'name':'debian:architecture','value':arch}, {'name':'debian:source','value':source or name},
-            {'name':'debian:copyright-file','value':str('usr/share/doc/'+name+'/copyright' in visible)}]})
+            {'name':'debian:copyright-file','value':copyright_path(visible,name) or 'MISSING'}]})
     bom = {'bomFormat':'CycloneDX','specVersion':'1.6','version':1,
            'metadata':{'component':root},'components':components}
     output.write_text(json.dumps(bom,sort_keys=True)+'\n')

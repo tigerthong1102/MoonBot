@@ -766,6 +766,36 @@ test("reserve the approved lead's actual rate and both reviews before paying an 
   assert.throws(()=>chooseTeamModel(s,"a",200000,turn),/model_unavailable/);
 });
 
+test("ask for source verification when independent tables disagree on the same quantity",()=>{
+  const left="Item | Hours | Cash\n---|---:|---:\nNorth | 7 | 12\nSouth | 2 | -4";
+  const right="| Item | Cash | Units |\n|---|---:|---:|\n| South | −4 | 45 |\n| North | 17 | 8 |";
+  const state={text:"Select the best region.",roles:[{name:"Ops"},{name:"Sales"},{name:"Blind",independent:true}],
+    history:[{answer:left},{answer:right}]};
+  const read=step=>JSON.parse(kenTurn(state,step).body.messages[1].content);
+  assert.equal(read(3).tableDifferences,undefined);
+  for (const step of [4,5]) {
+    const body=read(step);
+    assert.deepEqual(body.tableDifferences,[{steps:[2,3],row:"North",column:"Cash"}]);
+    assert.equal(body.rechecks,undefined);
+    assert.equal(body.handoffs[1].answer,right);
+  }
+  for (const report of [right.replace("Cash","Cash USD"),right.replace("Item","Route"),
+    right.replace("17","12"),right.replace("17","1.7"),right.replace("17","17%"),
+    right.replace("---:","abc"),right+"\n| North | 18 | 1 |",right.replace("North","East")]) {
+    state.history[1].answer=report;
+    assert.equal(read(4).tableDifferences,undefined);
+  }
+  state.history[1].answer=right;
+  const before=Buffer.byteLength(JSON.stringify(kenTurn(state,4).body));
+  state.text+="z".repeat(13001-before);
+  assert.equal(read(4).tableDifferences,undefined);
+  assert.equal(read(4).brief,state.text);
+  assert.deepEqual(read(4).handoffs.map(r=>r.answer),[left,right]);
+  state.text="Select the best region.";
+  state.corrections=[{beforeStep:3,text:"New figures."}];
+  assert.equal(read(4).tableDifferences,undefined);
+});
+
 test("distinguish a possible headline conflict from a proven calculation error",()=>{
   const answer="Amount=5\nFirst = 109 - 41 - 16 = 52\nSecond = 52 - 25 - 8 = 19\nMinimum = max(0, 12 - 19) = 0";
   const roles=[{name:"Revenue"},{name:"Cash › Analyst",reportsTo:"Cash",independent:true},

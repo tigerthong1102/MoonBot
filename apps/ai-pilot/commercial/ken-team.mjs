@@ -1,5 +1,5 @@
 import { delegation, departmentReports, maxHandoffFocusBytes, readPlan } from "./ken-departments.mjs";
-import { recheckHandoffs, verifyHeadlines } from "./ken-arithmetic.mjs";
+import { recheckHandoffs, tableDifferences, verifyHeadlines } from "./ken-arithmetic.mjs";
 import {marketGuidance} from "../opc-market-guidance.mjs";
 import { councilRound } from "./council-round.mjs";
 import { enabledModels, spendable } from "./allowance.mjs";
@@ -43,6 +43,7 @@ export function kenTurn(state, step, options = []) {
     (state.corrections?.length ? "Apply beforeStep N from N onward. Later corrections do not imply earlier errors. " : "");
   const build = () => ({ messages: [
     { role: "system", content: guard + marketGuidance(brief) + timeline + (step ? execution : "") +
+      (context.tableDifferences ? "Cross-check tableDifferences against source data, units and scenarios. Different values alone do not prove error. Handoffs start at step 2. " : "") +
       (context.verifyHeadlines ? "Reconcile each verifyHeadlines step's opening figure with its calculations and your own. It may refer to a different quantity. " : "") +
       (context.rechecks || context.recheckSteps ? "Flagged steps have arithmetic discrepancies. Check inputs and quotations before assigning error. Recompute affected conclusions. " : "") + (round ? round.instruction + " " : "") + instruction },
     { role: "user", content: JSON.stringify(context) },
@@ -62,6 +63,14 @@ export function kenTurn(state, step, options = []) {
   if (context.verifyHeadlines && Buffer.byteLength(JSON.stringify(body)) > maxTeamBody) {
     delete context.verifyHeadlines;
     body = build();
+  }
+  if ((role === "audit" || role === "coordinator") && context.handoffs.length > 1) {
+    const differences = tableDifferences(context.handoffs, state.corrections);
+    if (differences.length) {
+      context.tableDifferences = differences;
+      const candidate = build();
+      if (Buffer.byteLength(JSON.stringify(candidate)) <= maxTeamBody) body = candidate;
+    }
   }
   const laterModels = job && roles.some(r => r.reportsTo) ? roles.slice(step).map(r => r.model) : [];
   return { role, body, job, options, laterModels, specialistsLeft: job ? roles.length - step : 0 };

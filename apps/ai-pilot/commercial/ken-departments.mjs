@@ -29,7 +29,6 @@ export function readPlan(reply, options, supportTeams) {
     parsed = JSON.parse(json);
   } catch {
     if (!supportTeams) return;
-    // Some multiline plans omit only the delimiter before a staff list.
     const repaired = json.replace(/^([ \t]*"reason"[ \t]*:[ \t]*"[^"\\\r\n]{1,360}")(?=[ \t]*\r?\n[ \t]*"staff"[ \t]*:[ \t]*\[)/gmu, "$1,");
     if (json === repaired || repaired.includes("\\u")) return;
     try {
@@ -67,7 +66,6 @@ export function readPlan(reply, options, supportTeams) {
   return { focus, roles };
 }
 
-// Number the original reports before selecting what this department may see.
 export function departmentReports(roles, job, history) {
   if (!job || !roles.some(role => role.reportsTo)) return history;
   return history.flatMap((report, i) => {

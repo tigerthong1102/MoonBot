@@ -40,6 +40,51 @@ export function recheckHandoffs(handoffs) {
   return [...first, ...more].slice(0, limit).sort((a, b) => a.step - b.step);
 }
 
+function tableFigures(answer) {
+  const cells = line => line.trim().replace(/^\||\|$/gu, "").split("|").map(s => s.trim());
+  const label = s => /^[\p{L}\p{M}\p{N} .+%()/-]{1,48}$/u.test(s);
+  const figures = new Map();
+  const lines = answer.split(/\r?\n/u);
+  for (let i = 1; i < lines.length; i++) {
+    if (!lines[i].includes("|") || !lines[i].includes("---")) continue;
+    const rule = cells(lines[i]);
+    if (rule.length < 2 || !rule.every(s => /^:?-{3,}:?$/u.test(s))) continue;
+    const headers = cells(lines[i - 1]);
+    if (headers.length !== rule.length || !headers.every(label) || new Set(headers).size !== headers.length) continue;
+    while (lines[i + 1]?.includes("|")) {
+      const values = cells(lines[++i]);
+      if (values.length !== headers.length || !label(values[0])) continue;
+      for (let col = 1; col < values.length; col++) {
+        const key = JSON.stringify([headers[0], values[0], headers[col]]);
+        const value = values[col].replace("−", "-");
+        figures.set(key, figures.has(key) || !/^-?\d{1,15}$/u.test(value) ? undefined : Number(value));
+      }
+    }
+  }
+  return figures;
+}
+
+// Identical headers may refer to different scenarios, so a mismatch is only a hint.
+export function tableDifferences(handoffs, corrections = []) {
+  const since = corrections.reduce((step, c) => Math.max(step, c.beforeStep), 2);
+  const seen = new Map(), hints = [];
+  for (const [index, report] of handoffs.entries()) {
+    const step = report.step ?? index + 2;
+    if (step < since || typeof report.answer !== "string") continue;
+    for (const [key, value] of tableFigures(report.answer)) {
+      if (value === undefined) continue;
+      const prior = seen.get(key);
+      if (!prior) seen.set(key, {step, value});
+      else if (prior.value !== value) {
+        const [, row, column] = JSON.parse(key);
+        hints.push({steps:[prior.step, step], row, column});
+        if (hints.length === 3) return hints;
+      }
+    }
+  }
+  return hints;
+}
+
 // An unmatched opening figure is a prompt to verify, never proof of an error.
 export function verifyHeadlines(handoffs) {
   return handoffs.flatMap(({ answer, step }, index) => {

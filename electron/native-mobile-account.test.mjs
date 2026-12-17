@@ -486,3 +486,36 @@ it("stops the observed phone turn from desktop without affecting the next turn",
     expect(f.generations).toHaveLength(1);
   } finally { phone.dispose(); }
 });
+
+it("lets a sending window stop its own turn and rejects a late interrupt on the next one", async () => {
+  const view = await login();
+  f.behavior.delay = 8000;
+  f.behavior.firstText = "Processing";
+  const scope = {viewId:view.viewId,threadId:view.id};
+  const progress = async () => {
+    let observed;
+    await vi.waitFor(async () => {
+      observed = await app.run("progress",scope);
+      expect(observed.turnId).toBeTruthy();
+    },{timeout:3000});
+    return observed.turnId;
+  };
+  const stop = turnId => app.run("task",{...scope,action:"stop",turnId});
+  const first = app.run("send",message(view,"First slow reply"));
+  expect(await app.run("progress",{...scope,threadId:randomUUID()})).toEqual({error:"invalid"});
+  const handle = await progress();
+  expect(handle).not.toBe(requests.find(r=>r.path.endsWith("/scoped-messages")).body.sendId);
+  expect(await app.run("create",scope)).toEqual({error:"busy"});
+  expect(await stop(handle)).toEqual({ok:true});
+  expect(await first).toEqual({ok:true});
+  await app.run("read");
+  const second = app.run("send",message(view,"Next slow reply"));
+  const next = await progress();
+  expect(next).not.toBe(handle);
+  expect(await stop(handle)).toEqual({error:"invalid"});
+  expect(await stop(next)).toEqual({ok:true});
+  expect(await second).toEqual({ok:true});
+  expect(requests.filter(r=>r.path.endsWith("/interrupt")).map(r=>r.body.turnId))
+    .toEqual(requests.filter(r=>r.path.endsWith("/scoped-messages")).map(r=>r.body.sendId));
+  expect(f.generations).toHaveLength(2);
+});

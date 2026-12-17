@@ -260,7 +260,7 @@ it("refreshes due receipts only while the reminder panel is visible and preserve
     const t = key => mobileCatalog("en").messages[key];
     let due=false, reads=0;
     const api=async path => {
-      if (path==="reminders") return Response.json({revision:1,reminders:[{id:saved,title:"Daily",time:"08:00",timeZone:"UTC"}]});
+      if (path==="reminders") return Response.json({revision:1,reminders:[{id:saved,title:"Daily",time:"08:00",timeZone:"UTC",nextAt:due?86400000:0}]});
       reads++;
       return Response.json({reminders:due?[{title:"Daily",scheduledFor:1,recordedAt:2}]:[],lines:[]});
     };
@@ -270,11 +270,13 @@ it("refreshes due receipts only while the reminder panel is visible and preserve
     await vi.advanceTimersByTimeAsync(1);
     const button=el("reminderList").querySelector("button");
     button.focus();
+    expect(el("reminderList").textContent).toContain(new Date(0).toLocaleString("en"));
     el("reminderTitle").value="unsaved draft";
     due=true;
     await vi.advanceTimersByTimeAsync(15001);
     expect(el("todayList").textContent).toContain("Daily");
     expect(el("reminderTitle").value).toBe("unsaved draft");
+    expect(el("reminderList").textContent).toContain(new Date(86400000).toLocaleString("en"));
     expect(document.activeElement).toBe(button);
     el("tools").open=false;
     el("tools").dispatchEvent(new Event("toggle"));
@@ -480,8 +482,8 @@ it("shows exhausted runs and uncertain receipts without offering another stop",a
   const id=crypto.randomUUID();
   vi.stubGlobal("fetch",vi.fn(async path=>{
     if(path==="/mobile/threads") return Response.json({account:"alice",threads:[]});
-    if(path.endsWith("/ai-routines/list")) return Response.json({schedules:[{id,prompt:"fixture",time:"09:00",timeZone:"UTC",model:"fixture",remaining:0,active:1,expires:Date.now()+86400000}],
-      runs:[{routine:id,due:Date.now(),status:"unconfirmed",output:null}]});
+    if(path.endsWith("/ai-routines/list")) return Response.json({schedules:[{id,prompt:"fixture",time:"09:00",timeZone:"UTC",model:"fixture",cap:3100,remaining:0,active:1,expires:Date.now()+86400000}],
+      runs:[{routine:id,due:Date.UTC(2026,0,15,9),status:"unconfirmed",output:"Unsettled text"}]});
     return Response.json({});
   }));
   await import("../../apps/ai-pilot/mobile-ui.js");await idle();
@@ -489,6 +491,9 @@ it("shows exhausted runs and uncertain receipts without offering another stop",a
   await el("aiRoutinePanel").ontoggle();
   await vi.waitFor(()=>expect(el("aiRoutineList").textContent).toContain("Outcome unconfirmed"));
   expect(el("aiRoutineList").textContent).toContain("Runs remaining 0");
+  expect(el("aiRoutineList").textContent).toContain("Maximum per run $0.0031");
+  expect(el("aiRoutineList").textContent).toContain(new Date(Date.UTC(2026,0,15,9)).toLocaleString("en",{timeZone:"UTC"}));
+  expect(el("aiRoutineList").textContent).not.toContain("Unsettled text");
   expect(el("aiRoutineList").querySelector("button")).toBeNull();
 });
 

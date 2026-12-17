@@ -36,8 +36,8 @@ export async function accountTask(request, view, args) {
     return {messages:result.messages.filter(row => row.kind === "text").map(({role,text}) => ({role,text}))};
   }
   if (action === "stop") {
-    requireValue(current.busy && id(args.turnId) && args.turnId === current.turnId);
-    await request("/api/bots/" + view.bot + "/interrupt",{threadId:view.threadId,turnId:args.turnId});
+    requireValue(view.stop && id(args.turnId) && args.turnId === view.stop.handle);
+    await request("/api/bots/" + view.bot + "/interrupt",{threadId:view.threadId,turnId:view.stop.id});
     return {ok:true};
   }
   if (action === "remove") {

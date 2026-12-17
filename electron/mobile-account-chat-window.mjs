@@ -19,6 +19,7 @@ function accountText(language) {
     settingsLabel: t("native.menu.settings"),
     maxMessageBytes: MAX_MESSAGE_BYTES,
     toolLabels: {
+      nextTime: t("alwaysOn.next"),
       tools: t("sidebar.tools"),
       history: t("personalInbox.conversations"),
       search: t("sidebar.search"),

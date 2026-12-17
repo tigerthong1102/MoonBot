@@ -26,6 +26,7 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
     email,
     device,
     view,
+    sending,
     busy = false;
   let stream,
     retry,
@@ -36,7 +37,7 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
     stream?.abort();
     clearTimeout(retry);
     drafts.clear();
-    view = token = owner = email = device = undefined;
+    sending = view = token = owner = email = device = undefined;
   }
   const headers = () => ({
     "accept-language": "en",
@@ -210,12 +211,13 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
     const cursor = result.hasMore ? messages[0]?.id : undefined;
     if (cursor) binding.cursors.add(cursor);
     failures = 0;
-    view = { key, scope, threadId: current.id, bot: current.bot, binding, threads, phoneOnly: current.phoneOnly };
+    const stop = current.busy && uuid.test(current.turnId) ? {id:current.turnId,handle:randomUUID()} : undefined;
+    view = { key, scope, threadId: current.id, bot: current.bot, binding, threads, phoneOnly: current.phoneOnly, stop };
     return {
       id: current.id,
       delivered,
       phoneOnly: current.phoneOnly,
-      threads,
+      threads: threads.map(row => ({...row,turnId:row.id === current.id ? stop?.handle : undefined})),
       viewId: binding.id,
       before: cursor,
       messages: messages.map((m) => ({ id: m.id, role: m.role, text: m.kind === "text" ? m.text : null })),
@@ -223,7 +225,9 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
   }
   async function run(op, args = {}) {
     if (lifetime.signal.aborted) return { error: "expired" };
-    const independent = op === "planner" || (op === "task" && args?.action === "models");
+    const interrupt = op === "task" && args?.action === "stop";
+    const independent = op === "planner" || (op === "task" && args?.action === "models") ||
+      (sending !== undefined && (op === "progress" || interrupt));
     if (busy && !independent) return { error: "busy" };
     if (!independent) busy = true;
     try {
@@ -268,7 +272,16 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
         email = device = undefined;
         void listen();
       } else if (!token) invalid();
-      else if (op === "planner") {
+      else if (op === "progress") {
+        const turn = sending;
+        if (!turn || args.viewId !== view.binding.id || args.threadId !== view.threadId) invalid();
+        const {bots} = await request("/api/bots?messages=1",undefined,5000);
+        if (turn !== sending) return {};
+        const row = bots.find(bot => bot.id === view.bot)?.tasks.find(task => task.threadId === view.threadId);
+        if (row?.busy !== true || row.mobileTurnId !== turn.id) return {};
+        view.stop = turn;
+        return {turnId:turn.handle};
+      } else if (op === "planner") {
         if (!owner) bindOwner((await request("/api/mobile-history")).account);
         return await accountPlanner(request,owner,args);
       } else if (op === "task") {
@@ -323,6 +336,8 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
         if (binding.pending && binding.pending.model !== args.model) throw Error("uncertain");
         if (binding.pending && binding.pending.text !== args.text) throw Error("uncertain");
         binding.pending ??= { sendId: randomUUID(), text: args.text, ...(args.model ? {model:args.model} : {}) };
+        sending = {id:binding.pending.sendId,handle:randomUUID()};
+        view.stop = undefined;
         try {
           await request("/api/bots/" + view.bot + "/scoped-messages", { ...view.scope, ...binding.pending }, 90000);
           binding.pending = undefined;
@@ -343,6 +358,9 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
             binding.pending = undefined;
           else if (!lifetime.signal.aborted) throw Error("uncertain");
           throw error;
+        } finally {
+          if (view?.stop === sending && view) view.stop = undefined;
+          sending = undefined;
         }
       } else if (op === "logout") {
         await request("/api/auth/logout", {});

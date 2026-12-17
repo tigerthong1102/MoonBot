@@ -319,9 +319,36 @@ async function smoke() {
       const edited = (await request("reminders")).reminders[0];
       assert.equal(edited.id,initial.id);
       assert.equal(edited.title,"Quarterly report");
+      const next = new Date(edited.nextAt).toLocaleString(text.intlTag());
+      assert.ok((await js("document.getElementById('reminderList').textContent")).includes(next));
+      console.log("Next reminder matches the phone session PASS");
       assert.equal(edited.timeZone,initial.timeZone);
       await js("document.querySelector('#reminderList li button:last-child').click();document.querySelector('#reminderList li button:last-child').click();document.getElementById('aiRoutinePanel').open=true");
       await check("Removal cancelled and schedule editor ready", () => js("!document.querySelector('#reminderList [role=status]').textContent && document.getElementById('aiRoutinePanel').open && !document.getElementById('toolStatus').textContent"));
+      await js(`
+        document.getElementById('reminderPanel').open=false;
+        document.getElementById('aiPrompt').value='Test sales summary';
+        document.getElementById('aiTime').value='09:00';
+        document.getElementById('aiRuns').value='2';
+        window.confirm=message=>{window.reviewed=message;return false};
+        document.getElementById('aiRoutineForm').requestSubmit()
+      `);
+      await check("Review before schedule activation", () => js("Boolean(window.reviewed) && !document.getElementById('tools').hasAttribute('aria-busy')"));
+      const schedules = async () => (await request("ai-routines/list",{account:"alice"})).schedules;
+      assert.equal((await schedules()).length,0);
+      assert.ok((await js("window.reviewed")).includes(fixture.config.model));
+      await js("window.confirm=()=>true;document.getElementById('aiRoutineForm').requestSubmit()");
+      await check("Schedule visible after confirmation", () => js("document.querySelector('#aiRoutineList li button')!==null"));
+      const [schedule]=await schedules();
+      assert.equal(schedule.remaining,2);
+      assert.equal(schedule.active,1);
+      const cap = new Intl.NumberFormat(text.intlTag(),{style:"currency",currency:"USD",maximumFractionDigits:6}).format(schedule.cap/1e6);
+      assert.ok((await js("document.getElementById('aiRoutineList').textContent")).includes(cap));
+      console.log("Schedule cap matches the phone session PASS");
+      await js("delete window.confirm;document.querySelector('#aiRoutineList li button').click()");
+      await check("Schedule stopped on the phone session", async () =>
+        !(await schedules()).some(row=>row.active) && await js("!document.getElementById('tools').hasAttribute('aria-busy')"));
+      assert.equal(fixture.generations.length,3);
       await js("document.getElementById('closeTools').click()");
       await check("Tools closed and form cleared", () => js("!document.getElementById('tools').open && !document.getElementById('reminderList').textContent && !document.getElementById('refresh').disabled"));
       await openTools();
@@ -348,6 +375,21 @@ async function smoke() {
         ),
       );
       assert.equal(fixture.generations.length, 3);
+      fixture.config.managedLimits.dailyMicros = 1000000;
+      fixture.save();
+      fixture.behavior.delay = 20000;
+      await js(`
+        document.getElementById('prompt').value='Slow response for cancellation';
+        document.getElementById('prompt').dispatchEvent(new Event('input'));
+        document.getElementById('consent').click();
+        document.getElementById('send').click()
+      `);
+      await check("Desktop can stop its own pending reply", () => js("!document.getElementById('stopTurn').hidden && !document.getElementById('stopTurn').disabled && document.getElementById('refresh').disabled"));
+      await js("document.getElementById('stopTurn').click()");
+      await check("The interrupted turn settled in the window", () => js("document.getElementById('stopTurn').hidden && !document.getElementById('refresh').disabled"));
+      const stopped = fixture.ledger.db.prepare("SELECT state FROM mobile_turns WHERE owner=? AND prompt=?").get("alice","Slow response for cancellation");
+      assert.ok(["stopped","stopping","interrupted"].includes(stopped.state));
+      assert.equal(fixture.generations.length,4);
     }
     if (!nativeMode) {
       await js("if (!document.querySelector('#tools').open) document.querySelector('#tools > summary').click()");

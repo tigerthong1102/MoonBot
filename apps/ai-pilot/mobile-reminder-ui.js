@@ -5,6 +5,7 @@ export function installReminders({el,t,api,action,owner,locale,status}) {
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const format = at => new Date(at).toLocaleString(locale);
   el("reminderZone").textContent = timeZone;
+  const nextTimes = new Map();
   const cancellations = new Set();
   function cancelRemovals() {
     for (const cancel of cancellations) cancel();
@@ -14,6 +15,7 @@ export function installReminders({el,t,api,action,owner,locale,status}) {
     version++;
     clearTimeout(timer);
     panel.open = false;
+    nextTimes.clear();
     revision = pending = undefined;
     el("reminderList").replaceChildren();
     el("todayList").replaceChildren();
@@ -36,10 +38,16 @@ export function installReminders({el,t,api,action,owner,locale,status}) {
       api("reminders",{includeCapabilities:true}).then(r=>r.json()),api("today",{since:midnight.getTime()}).then(r=>r.json()),
     ]);
     if (currentOwner !== owner() || request !== version || !visible()) return;
-    if (revision !== list.revision) cancelRemovals();
+    if (revision !== list.revision) {
+      cancelRemovals();
+      nextTimes.clear();
+    }
     if (revision !== list.revision) el("reminderList").replaceChildren(...list.reminders.map(reminder => {
       const item = document.createElement("li"), button = document.createElement("button");
       item.append(reminder.title+" · "+reminder.time+" "+reminder.timeZone+" ");
+      const next = document.createElement("span");
+      item.append(next);
+      nextTimes.set(reminder.id,next);
       button.type = "button";
       button.className = "ui-button";
       const notice = document.createElement("span");
@@ -87,8 +95,12 @@ export function installReminders({el,t,api,action,owner,locale,status}) {
       return item;
     }));
     revision = list.revision;
+    for (const row of list.reminders) {
+      const label = nextTimes.get(row.id);
+      if (label) label.textContent = Number.isSafeInteger(row.nextAt) ? "· "+t("nextTime")+" "+format(row.nextAt)+" " : "";
+    }
     const items = [
-      ...report.reminders.map(row=>({at:row.recordedAt,text:t("reminderLabel")+" · "+row.title+" · "+format(row.scheduledFor)})),
+      ...report.reminders.map(row=>({at:row.recordedAt,text:t("reminderLabel")+" · "+row.title+" · "+format(row.recordedAt)})),
       ...(report.aiRoutineRuns ?? []).filter(run=>run.status==="completed").map(run=>({at:run.finished,text:t("aiSchedule")+" · "+run.output})),
       ...report.lines.map(row=>({at:row.at,text:row.title+" · "+format(row.at)})),
     ].sort((a,b)=>b.at-a.at);

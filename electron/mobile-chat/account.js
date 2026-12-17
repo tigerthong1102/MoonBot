@@ -17,11 +17,13 @@ const status = (key) => {
 };
 const drafts = new Map();
 const receipts = new Map();
-let sendError;
+let sendError, flight;
 let preferencesOpen = false;
 function expire() {
   if (ended) return;
   ended = true;
+  clearTimeout(flight?.timer);
+  flight = undefined;
   signed = false;
   view = undefined;
   clearTimeout(timer);
@@ -43,8 +45,8 @@ function controls() {
   $("loginButton").disabled = busy || ($("otp").required && !$("otp").value.trim());
   $("toolsTitle").disabled = $("create").disabled = busy || !view;
   const active = view?.threads.find(row => row.id === view.id);
-  $("stopTurn").hidden = !active?.busy || !active.turnId;
-  $("stopTurn").disabled = busy;
+  $("stopTurn").hidden = flight ? !flight.turnId : !active?.busy || !active.turnId;
+  $("stopTurn").disabled = flight ? flight.stopping : busy;
   $("send").disabled = busy || active?.busy === true || !view || view.phoneOnly || !$("prompt").value.trim() || !$("consent").checked;
   $("prompt").disabled = !view || view.phoneOnly;
   $("consent").disabled = !view || view.phoneOnly;
@@ -243,6 +245,49 @@ function resetLogin() {
   controls();
   $("email").focus();
 }
+function monitor(turn, attempt = 0) {
+  const delays = [400,800,1600,3200,6000,10000,15000,20000];
+  if (turn !== flight || attempt >= delays.length) return;
+  turn.timer = setTimeout(async () => {
+    if (turn !== flight) return;
+    try {
+      const result = await call("progress",turn.scope);
+      if (flight !== turn) return;
+      if (result.turnId) {
+        turn.turnId = result.turnId;
+        controls();
+        return;
+      }
+    } catch (error) {
+      if (error.message === "expired") return expire();
+    }
+    monitor(turn,attempt+1);
+  }, delays[attempt]);
+}
+$("stopTurn").onclick = async () => {
+  const turn = flight;
+  if (!turn) {
+    const row = view?.threads.find(item => item.id === view.id);
+    if (!row?.turnId) return;
+    return run(async () => {
+      await call("task",{viewId:view.viewId,threadId:view.id,action:"stop",turnId:row.turnId});
+      await read(view.id);
+    });
+  }
+  if (!turn.turnId || turn.stopping) return;
+  turn.stopping = true;
+  controls();
+  try {
+    await call("task",{...turn.scope,action:"stop",turnId:turn.turnId});
+  } catch (error) {
+    if (error.message === "expired") return expire();
+    if (flight === turn) {
+      turn.stopping = false;
+      status(error.message);
+      controls();
+    }
+  }
+};
 $("compose").onsubmit = (event) => {
   event.preventDefault();
   if ($("send").disabled) return;
@@ -256,13 +301,20 @@ $("compose").onsubmit = (event) => {
     status("sending");
     sendError = undefined;
     receipts.set(view.viewId, text);
+    flight = {scope:{viewId:view.viewId,threadId:view.id},stopping:false};
+    monitor(flight);
     try {
       await call("send", { viewId: view.viewId, threadId: view.id, model: view.threads.find(row => row.id === view.id)?.model || undefined, text, consent: $("consent").checked });
     } catch (error) {
       if (error.message !== "uncertain" && view) receipts.delete(view.viewId);
       sendError = error.message;
       throw error;
+    } finally {
+      clearTimeout(flight?.timer);
+      flight = undefined;
+      controls();
     }
+    if (ended) return;
     receipts.delete(view.viewId);
     if ($("prompt").value === text) {
       $("prompt").value = "";

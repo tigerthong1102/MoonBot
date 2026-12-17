@@ -154,9 +154,5 @@ export function installAccountTools({ el, t, call, run, read, view, locale, expi
       }
     });
   };
-  el("stopTurn").onclick = () => run(async () => {
-    await call("task",{ ...scope(), action: "stop", turnId: current().turnId });
-    await read(view().id);
-  });
   return close;
 }

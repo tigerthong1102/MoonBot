@@ -1,27 +1,35 @@
 import { describe, expect, it } from "vitest";
 import type { WireMessage } from "../shared/wire.ts";
 import { assertLessonTurn, kenLesson, outsideLessons, privateLessonSettings, type LessonBinding } from "./ken-lesson.ts";
-import { canUseMcpServer } from "../shared/tool-scope.ts";
-import { assertToolScopeSupported, TOOL_SCOPE_SUPPORT } from "../shared/tool-scope-support.ts";
+import { allowsTool, canUseMcpServer } from "../shared/tool-scope.ts";
+import { TOOL_SCOPE_SUPPORT } from "../shared/tool-scope-support.ts";
+
+it("does not treat MCP restrictions or Ask mode as native isolation in OpenCode", () => {
+  expect(() => privateLessonSettings("opencodeGo", false)).toThrow(/tool-free/);
+});
 
 it("isolates the lesson from tools and the previous conversation across engine families", () => {
   for (const [engine, support] of Object.entries(TOOL_SCOPE_SUPPORT)) {
-    const settings = privateLessonSettings(engine, undefined, true);
-    expect(settings).toMatchObject({ noTools: true, noEngineImages: true, mcpFromUserConfig: false,
-      guestConfined: true, sessionReset: true, resumeCursor: undefined });
-    const scope = () => assertToolScopeSupported(engine, settings.toolScope);
-    if (support === "none") {
-      expect(scope).toThrow();
+    if (support !== "native-and-mcp" && engine !== "claudeAgent") {
+      for (const confined of [true, false]) {
+        expect(() => privateLessonSettings(engine, confined)).toThrow(/tool-free/);
+      }
       continue;
     }
-    for (const name of ["agents", "phone", "data", "custom", "email", "hooks"]) {
-      expect(canUseMcpServer(scope(), name)).toBe(false);
+    const settings = privateLessonSettings(engine, true);
+    expect(settings).toMatchObject({ noTools: true, noEngineImages: true, mcpFromUserConfig: false,
+      guestConfined: true, sessionReset: true, resumeCursor: undefined });
+    expect(settings.toolScope.allow).toEqual([]);
+    for (const name of ["bash", "read", "edit", "webfetch"]) {
+      expect(allowsTool(settings.toolScope, { kind: "native", name })).toBe(false);
     }
-    if (support === "native-and-mcp") expect(scope()?.allow).toEqual([]);
+    for (const name of ["agents", "phone", "data", "custom", "email", "hooks"]) {
+      expect(canUseMcpServer(settings.toolScope, name)).toBe(false);
+    }
   }
-  const restricted = privateLessonSettings("claudeAgent", { allow: [] }, false);
-  expect(restricted.toolScope.allow).toEqual([]);
-  expect(restricted).not.toHaveProperty("guestConfined");
+  expect(() => privateLessonSettings("claudeAgent", false)).toThrow(/tool-free/);
+  expect(() => privateLessonSettings("unknown", true)).toThrow(/tool-free/);
+  expect(privateLessonSettings("openai-compat", false)).not.toHaveProperty("guestConfined");
 });
 
 type Task = { threadId: string; projectId?: string; kenLesson?: LessonBinding; history: WireMessage[] };

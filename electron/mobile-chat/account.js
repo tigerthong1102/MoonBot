@@ -17,7 +17,7 @@ const status = (key) => {
 };
 const drafts = new Map();
 const receipts = new Map();
-let sendError, flight;
+let sendError, flight, eraseUnconfirmed = false;
 let preferencesOpen = false;
 function expire() {
   if (ended) return;
@@ -178,6 +178,7 @@ async function read(threadId, before) {
       return new Option(prefix + row.title,row.id,false,row.id === data.id);
     }),
   );
+  if (eraseUnconfirmed) { $("status").textContent = tools.unknownErase; return; }
   if (view.phoneOnly) return status("phoneOnly");
   if (receipts.has(view.viewId)) return status("uncertain");
   if (sendError) return status(sendError);
@@ -343,7 +344,7 @@ $("logout").onclick = () => {
       window.close();
     });
 };
-$("refresh").onclick = () => run(() => read(view?.id));
+$("refresh").onclick = () => run(() => { eraseUnconfirmed = false; return read(view?.id); });
 $("older").onclick = () => run(() => read(view.id, view.before));
 $("otp").oninput = controls;
 $("preferences").onclick = () => {
@@ -383,6 +384,13 @@ call("info").then(({ language, host, settingsLabel, toolLabels, labels: catalog,
   closeTools = installAccountTools({
     el: $, t: key => Object.hasOwn(tools,key) ? tools[key] : t(key),
     call, run, read, view: () => view, locale: language, expire, resume: queue, select,
+    resetHistory: async unconfirmed => {
+      clearConversation();
+      $("consent").checked = false;
+      preferencesOpen = false;
+      eraseUnconfirmed = Boolean(unconfirmed);
+      await read();
+    },
   });
   maxMessageBytes = limit;
   document.documentElement.lang = language;

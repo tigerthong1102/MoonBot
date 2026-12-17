@@ -18,7 +18,7 @@ export function accountOrigin(value) {
 }
 
 // Credentials, the thread scope and idempotency keys never enter the renderer.
-export function nativeAccount(origin, changed, http = fetch, openBrowser, trustedIssuer = "https://startupbot-accounts.startupbot-pilot-038904.workers.dev") {
+export function nativeAccount(origin, changed, http = fetch, openBrowser, trustedIssuer = "https://startupbot-accounts.startupbot-pilot-038904.workers.dev", confirmHistoryErase) {
   if (!accountOrigin(origin)) invalid();
   const lifetime = new AbortController();
   let token,
@@ -291,6 +291,26 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
           view = undefined;
         }
         return result;
+      } else if (op === "eraseHistory") {
+        if (!view || view.binding.id !== args.viewId || view.threadId !== args.threadId || !confirmHistoryErase) invalid();
+        if (view.threads.some(row => row.busy) || [...drafts.values()].some(row => row.pending)) throw Error("conflict");
+        const {account,historyGeneration} = view.scope;
+        const current = await request("/api/mobile-history");
+        if (current.account !== account || current.historyGeneration !== historyGeneration) throw Error("conflict");
+        if (await confirmHistoryErase() !== true) return {cancelled:true};
+        lifetime.signal.throwIfAborted();
+        try {
+          const result = await request("/api/mobile-history/erase", {account,historyGeneration,confirm:"erase-standalone-history"});
+          if (!Number.isSafeInteger(result.historyGeneration) || result.historyGeneration <= historyGeneration) invalid();
+        } catch (error) {
+          if (lifetime.signal.aborted || ["denied","conflict","limit","quota"].includes(error.message)) throw error;
+          drafts.clear();
+          view = undefined;
+          return {unconfirmed:true};
+        }
+        drafts.clear();
+        view = undefined;
+        return {erased:true};
       } else if (op === "usage") {
         if (args.viewId !== undefined && args.viewId !== view?.binding.id) invalid();
         if (!owner) bindOwner((await request("/api/mobile-history")).account);

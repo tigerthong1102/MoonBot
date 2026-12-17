@@ -5,7 +5,7 @@ import nativeText from "./native-text.cjs";
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { nativeAccount, accountOrigin, MAX_MESSAGE_BYTES } from "./native-mobile-account.mjs";
-import { BrowserWindow, session, shell } from "electron";
+import { BrowserWindow, dialog, session, shell } from "electron";
 import { companionAccountCleanupPending, storedAccount } from "./companion-account-documents.mjs";
 
 const cookieName = "__Host-startupbot-mobile";
@@ -20,6 +20,10 @@ function accountText(language) {
     maxMessageBytes: MAX_MESSAGE_BYTES,
     toolLabels: {
       nextTime: t("alwaysOn.next"),
+      unknownErase: t("mobileChat.aiState_unconfirmed"),
+      privacy: t("settings.general.privacy"),
+      eraseHistory: t("mobileChat.eraseHistory"),
+      eraseHistoryConfirm: t("mobileChat.eraseHistoryConfirm"),
       tools: t("sidebar.tools"),
       history: t("personalInbox.conversations"),
       search: t("sidebar.search"),
@@ -241,7 +245,15 @@ export function createMobileAccountChatWindow(environment, unavailable, packaged
     const contents = window.webContents;
     const client = nativeAccount(configured, change => {
       if (current === entry && !window.isDestroyed()) contents.send("account-update",change);
-    }, fetch, target => shell.openExternal(target), issuer);
+    }, fetch, target => shell.openExternal(target), issuer, async () => {
+      if (window.isDestroyed() || current !== entry) return false;
+      const labels = accountText(language).toolLabels;
+      const {response} = await dialog.showMessageBox(window, {
+        type:"warning", message:labels.eraseHistory, detail:labels.eraseHistoryConfirm,
+        buttons:[labels.cancel,labels.eraseHistory], defaultId:0, cancelId:0, noLink:true,
+      });
+      return response === 1 && !window.isDestroyed() && current === entry;
+    });
     window.once("closed", client.dispose);
     // A reload must not leave a signed-in main process behind a new login form.
     contents.once("did-finish-load", () => contents.once("did-start-navigation", () => {

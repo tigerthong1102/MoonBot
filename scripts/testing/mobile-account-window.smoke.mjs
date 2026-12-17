@@ -6,7 +6,7 @@ import { join } from "node:path";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
-import { app, BrowserWindow } from "electron";
+import { app, BrowserWindow, dialog } from "electron";
 import nativeText from "../../electron/native-text.cjs";
 import { createMobileAccountChatWindow } from "../../electron/mobile-account-chat-window.mjs";
 import { startMobileFixture } from "./mobile-chat-fixture.mjs";
@@ -390,6 +390,33 @@ async function smoke() {
       const stopped = fixture.ledger.db.prepare("SELECT state FROM mobile_turns WHERE owner=? AND prompt=?").get("alice","Slow response for cancellation");
       assert.ok(["stopped","stopping","interrupted"].includes(stopped.state));
       assert.equal(fixture.generations.length,4);
+      const previous = (await request("bots")).bots.flatMap(row=>row.tasks.map(t=>t.threadId));
+      const ledgerUsage = fixture.ledger.summary("alice").usage;
+      const nativeDialog = dialog.showMessageBox;
+      let confirmed = false, prompts = 0;
+      dialog.showMessageBox = async (parent,options) => {
+        assert.equal(parent,w);
+        assert.equal(options.defaultId,0);
+        assert.equal(options.cancelId,0);
+        assert.equal(options.buttons[0],text.t("native.common.cancel"));
+        assert.equal(options.detail,text.t("mobileChat.eraseHistoryConfirm"));
+        prompts++;
+        return {response:confirmed ? 1 : 0};
+      };
+      try {
+        await check("Ready for privacy controls", () => js("!document.getElementById('toolsTitle').disabled"));
+        await js("document.getElementById('toolsTitle').click();document.getElementById('historyPrivacy').open=true; document.getElementById('eraseHistory').click()");
+        await check("History erasure defaults to cancel", async () => prompts===1 && await js("document.getElementById('tools').open && !document.getElementById('tools').hasAttribute('aria-busy')"));
+        assert.deepEqual((await request("bots")).bots.flatMap(row=>row.tasks.map(t=>t.threadId)),previous);
+        confirmed=true;
+        await js("document.getElementById('eraseHistory').click()");
+        await check("Confirmed fixture erasure clears the desktop", async () => prompts===2 && await js("!document.getElementById('tools').open && !document.getElementById('refresh').disabled && !document.getElementById('consent').checked && !document.getElementById('transcript').textContent"));
+        assert.ok((await request("bots")).bots.every(row=>row.tasks.every(t=>!previous.includes(t.threadId))));
+        assert.equal((await request("reminders")).reminders[0].id,initial.id);
+        assert.deepEqual(fixture.ledger.summary("alice").usage,ledgerUsage);
+        assert.equal(fixture.generations.length,4);
+        console.log("Second account session sees fresh history and keeps the reminder PASS");
+      } finally { dialog.showMessageBox = nativeDialog; }
     }
     if (!nativeMode) {
       await js("if (!document.querySelector('#tools').open) document.querySelector('#tools > summary').click()");

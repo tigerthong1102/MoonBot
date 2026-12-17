@@ -1,7 +1,7 @@
 import { installReminders } from "../../apps/ai-pilot/mobile-reminder-ui.js";
 import { installAiRoutines } from "../../apps/ai-pilot/mobile-ai-routine-ui.js";
 
-export function installAccountTools({ el, t, call, run, read, view, locale, expire, resume, select }) {
+export function installAccountTools({ el, t, call, run, read, view, locale, expire, resume, select, resetHistory }) {
   const dialog = el("tools");
   const owner = crypto.randomUUID();
   let generation = 0, actionPending = false;
@@ -54,7 +54,7 @@ export function installAccountTools({ el, t, call, run, read, view, locale, expi
     el("manualCopy").hidden = true;
     el("hits").replaceChildren();
     status("");
-    el("conversationTools").open = false;
+    el("historyPrivacy").open = el("conversationTools").open = false;
   }
   dialog.oncancel = event => { event.preventDefault(); close(); resume(); };
   el("closeTools").onclick = () => { close(); resume(); };
@@ -112,6 +112,10 @@ export function installAccountTools({ el, t, call, run, read, view, locale, expi
   };
   el("pin").onclick = () => change("pin",{ pinned: !current().pinned });
   el("archive").onclick = () => change("archive",{ archived: !current().archived });
+  el("eraseHistory").onclick = () => action(async () => {
+    const result = await call("eraseHistory",scope());
+    if (result.erased || result.unconfirmed) await resetHistory(result.unconfirmed);
+  });
   el("deleteChat").onclick = () => {
     if (window.confirm(t("confirm"))) change("remove",{ confirm: true });
   };

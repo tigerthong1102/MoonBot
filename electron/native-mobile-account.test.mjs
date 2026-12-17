@@ -519,3 +519,58 @@ it("lets a sending window stop its own turn and rejects a late interrupt on the 
     .toEqual(requests.filter(r=>r.path.endsWith("/scoped-messages")).map(r=>r.body.sendId));
   expect(f.generations).toHaveLength(2);
 });
+
+it("requires native confirmation, binds history erasure to the viewed generation and does not replay it", async () => {
+  const desktop = await login();
+  const approve = vi.fn(async()=>false);
+  let erased = 0;
+  const client = nativeAccount(origin,notify,async (url,init)=>{
+    const result = await fetch(f.url+url.slice(origin.length),init);
+    if (url.endsWith("/api/mobile-history/erase")) {
+      erased++;
+      expect(JSON.parse(init.body).account).toBe("alice");
+      expect(result.ok).toBe(true);
+      await result.json();
+      throw Error("Lost receipt");
+    }
+    return result;
+  },openBrowser,f.settings.accountOrigin,approve);
+  try {
+    await client.run("code",{email});
+    expect(await client.run("login",{otp:"12345678",save:true})).toEqual({ok:true});
+    const view=await client.run("read");
+    const args={viewId:view.viewId,threadId:view.id,confirm:true,account:"bob"};
+    expect(await app.run("eraseHistory",{...args,viewId:desktop.viewId})).toEqual({error:"invalid"});
+    expect(await client.run("eraseHistory",{...args,threadId:randomUUID()})).toEqual({error:"invalid"});
+    expect(approve).not.toHaveBeenCalled();
+    expect(await client.run("eraseHistory",args)).toEqual({cancelled:true});
+    expect(erased).toBe(0);
+    expect((await app.run("read")).id).toBe(desktop.id);
+    approve.mockResolvedValue(true);
+    expect(await client.run("eraseHistory",args)).toEqual({unconfirmed:true});
+    const fresh=await client.run("read");
+    expect(fresh.id).not.toBe(view.id);
+    expect(fresh.viewId).not.toBe(view.viewId);
+    expect(await client.run("eraseHistory",args)).toEqual({error:"invalid"});
+    expect(await app.run("send",message(desktop))).toHaveProperty("error");
+    expect(approve).toHaveBeenCalledTimes(2);
+    expect(erased).toBe(1);
+    expect(f.generations).toHaveLength(0);
+  } finally {client.dispose();}
+});
+
+it("cancels scoped erasure if the window closes during confirmation", async () => {
+  let release;
+  const confirm = vi.fn(()=>new Promise(resolve=>{release=resolve;}));
+  const client = nativeAccount(origin,notify,(url,init)=>fetch(f.url+url.slice(origin.length),init),openBrowser,f.settings.accountOrigin,confirm);
+  const view=await login();
+  await client.run("code",{email});
+  await client.run("login",{otp:"12345678",save:true});
+  const selected=await client.run("read");
+  const deleting=client.run("eraseHistory",{viewId:selected.viewId,threadId:selected.id});
+  await vi.waitFor(()=>expect(confirm).toHaveBeenCalledOnce());
+  client.dispose();
+  release(true);
+  expect(await deleting).toEqual({error:"expired"});
+  expect((await app.run("read")).id).toBe(view.id);
+});

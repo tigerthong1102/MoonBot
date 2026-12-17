@@ -204,6 +204,14 @@ Scheduled AI requires explicit approval of the quoted cost and time.
 Keep all live payments, unattended jobs and real account deletion out of
 this test.
 
+On the synthetic account only, open Tools and Privacy. Check that the
+system dialog defaults to Cancel. Cancel once and compare the thread IDs.
+Confirm on the disposable fixture and verify the old threads disappear
+from both sessions. A reminder and the ledger must remain intact. Close
+the window during confirmation and verify no request was made. Simulate
+a lost receipt and check that a new generation cannot be erased by
+replaying an old action. Never exercise this against customer data.
+
 ~~~sh
 pnpm exec vitest run electron/native-mobile-account.test.mjs scripts/testing/mobile-{reminders,first-ui,native-chat}.test.mjs
 swift test --package-path ios --filter ThreadNavigationTests

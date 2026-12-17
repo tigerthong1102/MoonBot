@@ -14,8 +14,8 @@
     <string name="share_not_paired">अपडेट के बाद StartupBot ऐप एक बार खोलें। अगर यह फ़ोन अब भी कनेक्ट नहीं है, तो साझा करने से पहले इसे पेयर करें।</string>
     <string name="share_no_destinations">अभी इसे भेजने के लिए कोई बॉट या चैनल नहीं है। पहले अपने कंप्यूटर पर एक बॉट या चैनल बनाएँ।</string>
     <string name="share_image_update">तस्वीरें साझा करने से पहले इस कंप्यूटर पर StartupBot अपडेट करें।</string>
-    <string name="share_offline">%1$s से कनेक्ट नहीं हो सका। StartupBot खुला रखें और फ़ोन से ऐक्सेस चालू रखें। फिर से कोशिश करें।</string>
-    <string name="share_offline_unknown">आपके कंप्यूटर से कनेक्ट नहीं हो सका। StartupBot खुला रखें और फ़ोन से ऐक्सेस चालू रखें। फिर से कोशिश करें।</string>
+    <string name="share_offline">%1$s से कनेक्ट नहीं हो सका। कंप्यूटर पर StartupBot खुला रखें और पक्का करें कि फ़ोन से कनेक्ट करने की अनुमति है। फिर से कोशिश करें।</string>
+    <string name="share_offline_unknown">आपके कंप्यूटर से कनेक्ट नहीं हो सका। कंप्यूटर पर StartupBot खुला रखें और पक्का करें कि फ़ोन से कनेक्ट करने की अनुमति है। फिर से कोशिश करें।</string>
     <string name="share_empty">भेजने के लिए कोई टेक्स्ट, लिंक, तस्वीर या समर्थित दस्तावेज़ नहीं है।</string>
     <string name="share_too_many">एक बार में अधिकतम %1$d आइटम भेजें।</string>
     <string name="share_too_much_text">साझा करने के लिए यह टेक्स्ट बहुत लंबा है। छोटा हिस्सा चुनकर भेजें।</string>

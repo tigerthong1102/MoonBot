@@ -1,10 +1,12 @@
-"""Validate staged account resources and optionally export for native compiler tests."""
+"""Validate staged account and sharing resources and optionally export for native compiler tests."""
 import argparse
 import json
+import unicodedata
 from pathlib import Path
 from xml.sax.saxutils import escape
 
-from resources import ROOT, DESKTOP, read, registry, android_units, digest, findings, ios_units
+from audit import MODEL, PROFILES
+from resources import ROOT, DATA, DESKTOP, read, registry, android_units, digest, findings, ios_units
 
 STAGING = ROOT / "localization/staging"
 DESKTOP_KEYS = (
@@ -63,8 +65,15 @@ def source():
     added = [k for k in mobile if k.startswith("main/mobile_") and k[5:] not in MOBILE_KEYS]
     if added:
         raise ValueError(f"New mobile messages require staged translations {added}")
-    return {"desktop": {k: desktop[k] for k in DESKTOP_KEYS},
-            "mobile": {k: mobile["main/" + k] for k in MOBILE_KEYS}}
+    selected = {k: mobile["main/" + k] for k in MOBILE_KEYS}
+    selected.update({k[5:]: v for k, v in mobile.items() if k.startswith("main/share_")})
+    return {"desktop": {k: desktop[k] for k in DESKTOP_KEYS}, "mobile": selected}
+
+
+def check_instruction_limit(text):
+    digits = "".join(str(unicodedata.decimal(c)) for c in text if c.isdecimal())
+    if digits != "20000":
+        raise ValueError("share_instruction_limit must match the 20,000 character limit")
 
 
 def check(data, english):
@@ -75,9 +84,14 @@ def check(data, english):
             raise ValueError("Missing or unexpected " + surface + " keys")
         for k, original in english[surface].items():
             errors = findings(surface, original, data[surface][k])
+            if not errors and k.startswith("share_"):
+                for literal in ("HTTPS", "Word", "Excel", "PowerPoint", "PDF", "MB"):
+                    if literal in original and literal not in data[surface][k]:
+                        errors.append(literal)
             if errors:
                 raise ValueError(f"{k} {errors}")
     mobile, desktop = data["mobile"], data["desktop"]
+    check_instruction_limit(mobile["share_instruction_limit"])
     if desktop["native.menu.accountChat"] not in desktop["native.accountChat.expired"]:
         raise ValueError("Session recovery references the wrong menu")
     if mobile["mobile_device_pending"] != desktop["native.accountChat.devicePending"]:
@@ -121,7 +135,7 @@ def export(directory, rows, batches):
         for key, value in batch["mobile"].items():
             escaped = escape(value).replace("'", "\\'").replace('"', '\\"')
             xml.append(f'    <string name="{key}">{escaped}</string>')
-            if key in android_only:
+            if key in android_only or key.startswith("share_"):
                 continue
             message = shared.get(key, "App/StartupBotMobile/" + english[key])
             if ios.get(message) != english[key]:
@@ -135,6 +149,15 @@ def export(directory, rows, batches):
         (directory / (name + ".xcstrings")).write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
 
 
+def reviewed_draft(proof, code, english, sample, profile):
+    return (
+        proof.get("modelRequested") == MODEL and proof.get("reasoningEffort") == "high"
+        and proof.get("stagedSignInSource") == sample.get("source") == digest(english)
+        and proof.get("stagedSignIn", {}).get(code) == digest(sample)
+        and proof.get("stagedProfiles", {}).get(code) == digest(profile)
+    )
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--export", type=Path)
@@ -142,17 +165,25 @@ def main():
     rows = registry()
     english = source()
     batches = {"en": english}
+    for row in rows.values():
+        if row["shipping"]:
+            check_instruction_limit(android_units(row["folder"])["main/share_instruction_limit"])
+    proof = read(DATA / "review-progress.json")
+    expected = {code for code, row in rows.items() if not row["shipping"]}
+    if {p.stem for p in STAGING.glob("*.json")} != expected:
+        raise ValueError("Draft files must match the staged languages")
     for path in sorted(STAGING.glob("*.json")):
         code = path.stem
-        if rows[code]["shipping"]:
-            raise ValueError("Already shipped " + code)
         batches[code] = read(path)
         check(batches[code], english)
+        profile = (PROFILES / (code + ".md")).read_text(encoding="utf-8")
+        if not reviewed_draft(proof, code, english, batches[code], profile):
+            raise ValueError("Review changed resources or profile before refreshing " + code)
     if args.export:
         if args.export.exists() and any(args.export.iterdir()):
             parser.error("Use an empty output directory for compiler fixtures")
         export(args.export, rows, batches)
-    print("Sign-in drafts validated", ", ".join(list(batches)[1:]))
+    print("Account and sharing drafts validated", ", ".join(list(batches)[1:]))
 
 
 if __name__ == "__main__":

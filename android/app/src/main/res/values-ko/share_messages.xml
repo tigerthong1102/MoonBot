@@ -14,8 +14,8 @@
     <string name="share_not_paired">업데이트 후 StartupBot 앱을 한 번 여세요. 이 휴대전화가 아직 연결되지 않았다면 공유하기 전에 페어링하세요.</string>
     <string name="share_no_destinations">아직 보낼 수 있는 봇이나 채널이 없습니다. 먼저 컴퓨터에서 봇이나 채널을 만드세요.</string>
     <string name="share_image_update">이미지를 공유하기 전에 이 컴퓨터에서 StartupBot을 업데이트하세요.</string>
-    <string name="share_offline">%1$s에 연결할 수 없습니다. StartupBot을 열어 두고 휴대전화에서 접속할 수 있도록 허용한 후 다시 시도하세요.</string>
-    <string name="share_offline_unknown">컴퓨터에 연결할 수 없습니다. StartupBot을 열어 두고 휴대전화에서 접속할 수 있도록 허용한 후 다시 시도하세요.</string>
+    <string name="share_offline">%1$s에 연결할 수 없습니다. 컴퓨터에서 StartupBot을 열어 두고 휴대전화에서 연결할 수 있도록 허용되어 있는지 확인한 후 다시 시도하세요.</string>
+    <string name="share_offline_unknown">컴퓨터에 연결할 수 없습니다. 컴퓨터에서 StartupBot을 열어 두고 휴대전화에서 연결할 수 있도록 허용되어 있는지 확인한 후 다시 시도하세요.</string>
     <string name="share_empty">보낼 텍스트, 링크, 이미지 또는 지원되는 문서가 없습니다.</string>
     <string name="share_too_many">한 번에 최대 %1$d개까지 보내세요.</string>
     <string name="share_too_much_text">텍스트가 너무 길어 공유할 수 없습니다. 더 짧은 부분을 선택해 보내세요.</string>

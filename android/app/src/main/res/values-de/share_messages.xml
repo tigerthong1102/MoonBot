@@ -14,8 +14,8 @@
     <string name="share_not_paired">Öffne die StartupBot-App nach dem Update einmal. Ist dieses Smartphone noch nicht verbunden, kopple es vor dem Teilen.</string>
     <string name="share_no_destinations">Es gibt noch keine Bots oder Kanäle als Empfänger. Erstelle zuerst einen Bot oder Kanal auf deinem Computer.</string>
     <string name="share_image_update">Aktualisiere StartupBot auf diesem Computer, bevor du Bilder teilst.</string>
-    <string name="share_offline">%1$s ist nicht erreichbar. Prüfe, ob StartupBot geöffnet und der Zugriff vom Smartphone aus aktiviert ist. Versuche es dann erneut.</string>
-    <string name="share_offline_unknown">Dein Computer ist nicht erreichbar. Prüfe, ob StartupBot geöffnet und der Zugriff vom Smartphone aus aktiviert ist. Versuche es dann erneut.</string>
+    <string name="share_offline">%1$s ist nicht erreichbar. Lass StartupBot auf dem Computer geöffnet und prüfe, ob er Verbindungen von deinem Smartphone zulässt. Versuche es dann erneut.</string>
+    <string name="share_offline_unknown">Dein Computer ist nicht erreichbar. Lass StartupBot auf dem Computer geöffnet und prüfe, ob er Verbindungen von deinem Smartphone zulässt. Versuche es dann erneut.</string>
     <string name="share_empty">Es gibt keinen Text, keinen Link, kein Bild und kein unterstütztes Dokument zum Senden.</string>
     <string name="share_too_many">Sende bis zu %1$d Elemente gleichzeitig.</string>
     <string name="share_too_much_text">Der Text ist zu lang zum Teilen. Sende einen kürzeren Ausschnitt.</string>

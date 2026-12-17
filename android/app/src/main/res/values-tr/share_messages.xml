@@ -14,8 +14,8 @@
     <string name="share_not_paired">Güncellemeden sonra StartupBot uygulamasını bir kez açın. Bu telefon hâlâ bağlı değilse paylaşmadan önce eşleştirin.</string>
     <string name="share_no_destinations">Henüz gönderim yapabileceğiniz bir bot veya kanal yok. Önce bilgisayarınızda bir bot veya kanal oluşturun.</string>
     <string name="share_image_update">Görsel paylaşmadan önce bu bilgisayardaki StartupBot’u güncelleyin.</string>
-    <string name="share_offline">%1$s adlı bilgisayara bağlanılamadı. StartupBot’u ve telefon erişimini açık tutup tekrar deneyin.</string>
-    <string name="share_offline_unknown">Bilgisayarınıza ulaşılamadı. StartupBot’u ve telefon erişimini açık tutup tekrar deneyin.</string>
+    <string name="share_offline">%1$s adlı bilgisayara bağlanılamadı. Bilgisayarda StartupBot’u açık tutun ve telefonunuzdan gelen bağlantılara izin verildiğinden emin olun. Ardından tekrar deneyin.</string>
+    <string name="share_offline_unknown">Bilgisayarınıza ulaşılamadı. Bilgisayarda StartupBot’u açık tutun ve telefonunuzdan gelen bağlantılara izin verildiğinden emin olun. Ardından tekrar deneyin.</string>
     <string name="share_empty">Gönderilecek metin, bağlantı, görsel veya desteklenen belge yok.</string>
     <string name="share_too_many">Bir defada en fazla %1$d öğe gönderin.</string>
     <string name="share_too_much_text">Bu metin paylaşılamayacak kadar uzun. Daha kısa bir bölüm seçip gönderin.</string>

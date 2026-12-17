@@ -68,6 +68,21 @@ cancellation using controlled transports. They do not contact a paid provider.
     stays closed. Repeat across an account switch. The test contact must
     have no effect on account chat or the paired workspace.
 
+## Account stream renewal on iPhone
+
+Keep Threads visible for at least five minutes. Check both a long-lived feed
+and a test route that closes an otherwise healthy stream every 45 seconds.
+Record only elapsed time, connection state and stream boundaries. After the
+first successful load, a normal renewal must not show Offline or Connecting.
+Confirm a later change reaches the same conversation without a manual refresh.
+
+Repeat with the feed unavailable but authenticated reads healthy. Check for
+updated history and no duplicate sends. Then interrupt both paths. After
+four seconds without a successful reconnection or read, the warning should
+stay visible until recovery. Reject the session separately and verify that
+the client immediately requires sign-in. Keep the server authorization
+deadline and identity checks in place throughout.
+
 ## Account storage and first send
 
 Use an English QA build and an isolated account. Complete an email login and

@@ -1,10 +1,14 @@
+import Combine
 import Foundation
+import os
 import XCTest
 import CompanionCore
 @testable import StartupBot
 
 #if DEBUG && targetEnvironment(simulator)
 private final class BufferedAccountProtocol: URLProtocol {
+    private static let loaded = OSAllocatedUnfairLock(initialState: Set<String>())
+
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func stopLoading() {}
@@ -13,10 +17,28 @@ private final class BufferedAccountProtocol: URLProtocol {
         let url = request.url!
         let stream = url.path == "/api/events"
         let rejected = url.path == "/api/bots" && url.host == "expired.example.test"
-        let response = HTTPURLResponse(url: url, statusCode: rejected ? 401 : 200, httpVersion: nil,
+        let host = url.host ?? ""
+        let retry = stream && url.query?.contains("since=") == true
+        let lostRead = url.path == "/api/bots" && host.hasPrefix("outage-") &&
+            !Self.loaded.withLock { $0.insert(host).inserted }
+        let expired = rejected || (retry && host.hasPrefix("revoked-"))
+        let failed = lostRead || (retry && (host.hasPrefix("outage-") || host.hasPrefix("reads-")))
+        let code = expired ? 401 : (failed ? 503 : 200)
+        let response = HTTPURLResponse(url: url, statusCode: code, httpVersion: nil,
             headerFields: ["Content-Type": stream ? "text/event-stream" : "application/json"])!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-        if stream { return }
+        if code != 200 {
+            client?.urlProtocolDidFinishLoading(self)
+            return
+        }
+        if stream {
+            if ["cycle-", "outage-", "reads-", "revoked-"].contains(where: { host.hasPrefix($0) }) {
+                let hello = #"data: {"kind":"hello","cursor":"abc12345:0","resumed":false}"# + "\n\n"
+                client?.urlProtocol(self, didLoad: Data(hello.utf8))
+                if !retry { client?.urlProtocolDidFinishLoading(self) }
+            }
+            return
+        }
         let body: String
         switch url.path {
         case "/.well-known/openmausbot/environment":
@@ -61,6 +83,51 @@ final class AccountRecoveryTests: XCTestCase {
         first.allowAI(true, for: first.clientRevision)
         AccountSharingPreference.forget(id)
         XCTAssertFalse(try make("sb_mobile_first").allowsAI)
+    }
+
+    func testAccountStreamEndUsesAccountAvailabilityAndStillHonorsRevocation() async throws {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [BufferedAccountProtocol.self]
+        let transport = URLSession(configuration: config)
+        defer { transport.invalidateAndCancel() }
+        func account(_ scenario: String) throws -> Session {
+            let origin = "https://\(scenario)-\(UUID().uuidString.lowercased()).example.test"
+            var connection = try XCTUnwrap(Connection.parse(origin))
+            connection.serverEnvironmentId = "startupbot-mobile:" + origin
+            connection.id = UUID().uuidString
+            return Session(fixtureClient: CompanionClient(connection: connection, token: "sb_mobile_fixture",
+                                                           session: transport), streamingSession: transport)
+        }
+        let cycle = try account("cycle")
+        let reads = try account("reads")
+        let outage = try account("outage")
+        let revoked = try account("revoked")
+        let sessions = [cycle, reads, outage, revoked]
+        var traces = Array(repeating: [Session.Status](), count: sessions.count)
+        let observers = sessions.enumerated().map { index, session in
+            session.$status.dropFirst().sink { traces[index].append($0) }
+        }
+        defer {
+            observers.forEach { $0.cancel() }
+            sessions.forEach { $0.disconnect() }
+        }
+        revoked.allowAI(true, for: revoked.clientRevision)
+        sessions.forEach { $0.connect() }
+        for _ in 0..<200 {
+            if case .offline = outage.status, revoked.status == .unauthorized,
+               traces.prefix(2).allSatisfy({ $0.filter { $0 == .live }.count >= 2 }) { break }
+            try await Task.sleep(for: .milliseconds(75))
+        }
+        for trace in traces.prefix(2) {
+            let established = trace.drop(while: { $0 != .live })
+            XCTAssertGreaterThanOrEqual(established.count, 2)
+            XCTAssertTrue(established.allSatisfy { $0 == .live }, "A usable account must not flash offline or connecting")
+        }
+        XCTAssertEqual(reads.state.bots.map(\.name), ["Fixture"])
+        guard case .offline = outage.status else { return XCTFail("A sustained outage needs a warning") }
+        XCTAssertEqual(revoked.status, .unauthorized)
+        XCTAssertFalse(revoked.allowsAI)
+        XCTAssertFalse(traces[3].contains { if case .offline = $0 { return true }; return false })
     }
 
     func testBufferedGreetingDoesNotBlockAccountOrUnlockPairedWorkspaces() async throws {

@@ -48,6 +48,7 @@ final class Session: ObservableObject {
     var canAdminister: Bool { connection?.canAdminister ?? false }
     @Published private(set) var status: Status = .unpaired {
         didSet {
+            cancelAccountOutageCheck()
             if status == .unauthorized {
                 aiPermission = nil
                 savedSharing?.setAllowed(false)
@@ -146,8 +147,12 @@ final class Session: ObservableObject {
     private var previewTask: Task<Void, Never>?
     private var streamingSession: URLSession?
     private var snapshotTask: Task<Void, Never>?
+    private var accountOutageCheck: Task<Void, Never>?
     private var streamTask: Task<Void, Never>? {
-        didSet { stopSnapshotRecovery() }
+        didSet {
+            stopSnapshotRecovery()
+            cancelAccountOutageCheck()
+        }
     }
 
     private var endpointRefreshTask: Task<Void, Never>?
@@ -805,6 +810,37 @@ final class Session: ObservableObject {
         lingerTask = .invalid
     }
 
+    private func cancelAccountOutageCheck() {
+        accountOutageCheck?.cancel()
+        accountOutageCheck = nil
+    }
+
+    private func confirmAccountOutage() {
+        guard accountOutageCheck == nil else { return }
+        let revision = clientRevision
+        let generation = streamGeneration
+        accountOutageCheck = Task { [weak self] in
+            do { try await Task.sleep(for: .seconds(4)) }
+            catch { return }
+            guard let self, !Task.isCancelled, self.streamGeneration == generation,
+                  self.clientRevision == revision, self.isMobileAccount, self.status == .live else { return }
+            self.status = .offline(AppLanguage.message("Lost the connection."))
+        }
+    }
+
+    private func streamInterrupted(_ error: Error?, client: CompanionClient, revision: UUID) {
+        guard revision == clientRevision, status != .unauthorized else { return }
+        if isMobileAccount && status == .live {
+            if snapshotTask == nil {
+                confirmAccountOutage()
+                recoverAccount(using: client, revision: revision, initialDelay: 1)
+            }
+            return
+        }
+        if isMobileAccount, case .offline = status { return }
+        status = .offline(error.map { failureMessage(for: $0) } ?? AppLanguage.message("Lost the connection."))
+    }
+
     private func stopSnapshotRecovery() {
         snapshotTask?.cancel()
         snapshotTask = nil
@@ -831,6 +867,11 @@ final class Session: ObservableObject {
                     return
                 } catch {
                     guard !Task.isCancelled, self.clientRevision == revision else { return }
+                    if self.status == .live {
+                        self.confirmAccountOutage()
+                        delay = 1
+                        continue
+                    }
                     self.status = .offline(AppLanguage.message("Lost the connection."))
                 }
                 delay = min(max(4, delay * 2), 20)
@@ -849,6 +890,7 @@ final class Session: ObservableObject {
             guard let client else { return }
             let revision = clientRevision
             if snapshotTask == nil { status = .connecting }
+            var liveSince: ContinuousClock.Instant?
             // A replacement server must not receive a saved bearer credential.
             if let expected = client.connection.serverEnvironmentId {
                 let live = try? await client.environment()
@@ -867,7 +909,7 @@ final class Session: ObservableObject {
                 recoverAccount(using: client, revision: revision)
                 for try await frame in feed {
                     if Task.isCancelled { return }
-                    reconnectDelay = 0
+                    if !isMobileAccount { reconnectDelay = 0 }
 
                     if case let .hello(cursor, resumed) = frame.frame {
                         stopSnapshotRecovery()
@@ -877,6 +919,7 @@ final class Session: ObservableObject {
                             state.resetCursor(cursor, replayMobileText: isMobileAccount)
                         }
                         needsSnapshot = false
+                        if liveSince == nil { liveSince = .now }
                         status = .live
                         // Remember what actually carried the stream for
                         // display and legacy ordering. Typed routes retain
@@ -894,9 +937,7 @@ final class Session: ObservableObject {
                 }
                 if Task.isCancelled { return }
                 log.notice("stream ended without an error")
-                if snapshotTask == nil || status != .live {
-                    status = .offline(AppLanguage.message("Lost the connection."))
-                }
+                streamInterrupted(nil, client: client, revision: revision)
             } catch let error as APIError where error.isUnauthorized {
                 log.error("stream refused: unauthorized")
                 rejectCurrentSession(revision)
@@ -906,13 +947,15 @@ final class Session: ObservableObject {
                     log.info("stream closed by us")
                     return
                 }
-                log.error("stream failed: \(error.localizedDescription, privacy: .public)")
-                if snapshotTask == nil || status != .live {
-                    status = .offline(failureMessage(for: error))
-                }
+                log.error("stream failed")
+                streamInterrupted(error, client: client, revision: revision)
             }
 
             if Task.isCancelled { return }
+            if isMobileAccount, let liveSince, liveSince.duration(to: .now) >= .seconds(15) {
+                reconnectDelay = 0
+                continue
+            }
             reconnectDelay = reconnectDelay == 0 ? 1 : min(reconnectDelay * 2, 15)
             try? await Task.sleep(nanoseconds: reconnectDelay * 1_000_000_000)
         }

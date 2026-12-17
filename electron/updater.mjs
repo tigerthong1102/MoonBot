@@ -1,6 +1,7 @@
 // macOS auto-update requires a signed app, so this runs only when packaged. electron-updater is vendored
 // because the packaged app ships no node_modules.
-import { app, clipboard, ipcMain } from "electron";
+import { notice } from "./desktop-notice.mjs";
+import { app, clipboard, dialog, ipcMain, shell } from "electron";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
@@ -248,6 +249,22 @@ export async function startUpdater(signals = null, given = null) {
   if (!policy) {
     updaterCoordinator = null;
     setState({ status: "idle", disabled: true });
+    if (app.isPackaged && ["win32", "linux"].includes(process.platform) && app.getName().toLowerCase() === "startupbot") {
+      const showNotice = () => void notice({
+        target: process.platform + "-" + process.arch,
+        current: app.getVersion(),
+        locale: app.getLocale(),
+        enabled: () => automatic() && Boolean(win && !win.isDestroyed() && win.isVisible() && win.isFocused()),
+        request: fetch,
+        prompt: options => dialog.showMessageBox(win, options),
+        open: url => shell.openExternal(url),
+      });
+      setTimeout(() => {
+        if (!win || win.isDestroyed()) return;
+        if (win.isFocused()) showNotice();
+        else win.once("focus", showNotice);
+      }, 15_000).unref?.();
+    }
     return;
   }
   try {

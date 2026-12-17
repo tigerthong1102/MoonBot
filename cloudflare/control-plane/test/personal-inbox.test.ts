@@ -1,3 +1,4 @@
+import { Buffer } from "node:buffer";
 import { brotliCompressSync, gzipSync } from "node:zlib";
 import { env } from "cloudflare:workers";
 import {
@@ -526,7 +527,7 @@ it("publishes small compressed Markdown once and preserves its original bytes", 
   expect(posts).toHaveLength(1);
   expect(posts[0].fileSize).toBe(bytes.length);
   const copy = await call(room + "/files/" + posts[0].seq, member.cookie);
-  expect(await copy.arrayBuffer()).toEqual(bytes.buffer);
+  expect(Buffer.from(await copy.arrayBuffer()).equals(bytes)).toBe(true);
 });
 
 it("streams a bounded voice attachment only to members, with byte ranges and a download", async () => {
@@ -632,7 +633,7 @@ it("resumes verified parallel file parts and publishes once after checking membe
   expect((await call(rawPath + "/complete", b.cookie, {})).status).toBe(200);
   const rawPosts = await (await call(room, a.cookie)).json<{ posts: { seq: number }[] }>();
   const rawDownload = await call(room + "/files/" + rawPosts.posts.at(-1)!.seq, a.cookie);
-  expect(new Uint8Array(await rawDownload.arrayBuffer())).toEqual(joined);
+  expect(Buffer.from(await rawDownload.arrayBuffer()).equals(joined)).toBe(true);
   const four = room + "/files/" + uuid();
   const fourParts = new Uint8Array(2_250_003).fill(65);
   fourParts.set(parts[1], 2_250_000);

@@ -81,7 +81,11 @@ final class LocalizationLayoutTests: XCTestCase {
             XCTAssertLessThanOrEqual(send.frame.maxX, screen.maxX, tag)
             XCTAssertTrue(app.buttons["mobile-login-cancel"].isHittable, tag)
             snapshot(app, "\(tag)-email")
-            email.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: -5)).tap()
+            guard email.wait(for: \.isHittable, toEqual: true, timeout: 5) else {
+                XCTFail("Email field is not ready for input (\(tag))")
+                continue
+            }
+            email.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25)).tap()
             let address = "layout@example.invalid"
             email.typeText(address)
             let typed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", address), object: email)

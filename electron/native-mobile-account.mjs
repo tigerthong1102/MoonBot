@@ -198,8 +198,6 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
     const scope = { account, threadInstance, historyGeneration, threadId: current.id };
     const key = JSON.stringify(scope);
     if (before && view?.key !== key) throw Error("removed");
-    // Only a fresh roster and a validated message scope can retire another
-    // thread's pending receipt. Older pages reuse the previous roster.
     if (!before) {
       const active = new Set(threads.map(row => row.id));
       for (const [savedKey, saved] of drafts) {

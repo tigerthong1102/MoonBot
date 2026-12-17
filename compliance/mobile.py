@@ -40,13 +40,15 @@ Android upstream source 16ad4080f20fcd2fb310e27d527ce0f6a36e3724
 PDFium credits are in assets/third_party/pdfium-8193.
 CameraX includes libyuv. DataStore includes repackaged Protocol Buffers.
 Apache-2.0 text accompanies this file in OpenMausBot-LICENSE.txt.
-https://developers.google.com/ml-kit/terms
-https://developer.android.com/studio/terms
+ZXing Core 3.5.4 (Apache-2.0), copyright ZXing authors and contributors.
+https://github.com/zxing/zxing/tree/zxing-3.5.4/core
+Barcode4J credits for the PDF417 code in the core archive follow below.
 
 Gradle releaseRuntimeClasspath inputs (coordinate, SHA-256, declared terms)
 """
         common.extend(['third_party/provider-icons/LICENSE-Lobe-Icons.txt',
-                       'third_party/android/libyuv-LICENSE.txt', 'third_party/android/protobuf-LICENSE.txt'])
+                       'third_party/android/libyuv-LICENSE.txt', 'third_party/android/protobuf-LICENSE.txt',
+                       'third_party/android/zxing-NOTICE.txt'])
         rows = []
         for line in inputs.read_text().splitlines():
             if not line.startswith('RELEASE\t'):
@@ -59,6 +61,8 @@ Gradle releaseRuntimeClasspath inputs (coordinate, SHA-256, declared terms)
             if hashlib.sha1(path.read_bytes()).hexdigest() != path.parent.name.zfill(40):
                 raise ValueError('Unexpected Gradle artifact bytes ' + name)
             pom = next(path.parents[1].glob('*/*.pom'))
+            if name.startswith(('com.google.mlkit:', 'com.google.android.gms:', 'com.google.android.odml:')):
+                raise ValueError('Review Android service terms before adding '+name)
             rows.append(f'{name}  {digest}  {terms(pom)}')
         if not rows:
             raise ValueError('Missing Gradle evidence')

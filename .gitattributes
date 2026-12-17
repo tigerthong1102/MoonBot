@@ -119,3 +119,4 @@ shared/settings-places.ts text eol=lf
 /third_party/onepassword-sdk/LICENSE text eol=lf
 /compliance/reviewed-inputs.tsv text eol=lf
 /third_party/cua-driver/macos-saved-steps.patch text eol=lf
+/third_party/android/zxing-NOTICE.txt text eol=lf

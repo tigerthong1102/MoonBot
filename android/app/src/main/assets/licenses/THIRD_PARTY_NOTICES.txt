@@ -12,8 +12,9 @@ Android upstream source 16ad4080f20fcd2fb310e27d527ce0f6a36e3724
 PDFium credits are in assets/third_party/pdfium-8193.
 CameraX includes libyuv. DataStore includes repackaged Protocol Buffers.
 Apache-2.0 text accompanies this file in OpenMausBot-LICENSE.txt.
-https://developers.google.com/ml-kit/terms
-https://developer.android.com/studio/terms
+ZXing Core 3.5.4 (Apache-2.0), copyright ZXing authors and contributors.
+https://github.com/zxing/zxing/tree/zxing-3.5.4/core
+Barcode4J credits for the PDF417 code in the core archive follow below.
 
 Gradle releaseRuntimeClasspath inputs (coordinate, SHA-256, declared terms)
 androidx.activity:activity-compose:1.11.0  03d5232a9371338475a3d9e40cabeb072faab16dd01d94b481c1ebf13535c59a  The Apache Software License, Version 2.0
@@ -22,7 +23,6 @@ androidx.activity:activity:1.11.0  26726186b34f90b0fe55bbf0ebbf640ade99915bc35f4
 androidx.annotation:annotation-experimental:1.4.1  6bd4c7c7476f8260cd3bdbb81183583e93fc9f790c27dea7dc314181cbf87aa0  The Apache Software License, Version 2.0
 androidx.annotation:annotation-jvm:1.9.1  1e343917ebf27ba96fe4dc52b1cad7fd32b738fbc6355bb6cd5b3b305d7212d0  The Apache Software License, Version 2.0
 androidx.appcompat:appcompat-resources:1.6.1  db915dbf49357863de1669ff9fdd8e9008d65fe357af6cce9ae63043ad5f6617  The Apache Software License, Version 2.0
-androidx.appcompat:appcompat:1.6.1  7ea5573b93ababd3bd32312451c6ea48a662b03a140dda81aebe75776a20a422  The Apache Software License, Version 2.0
 androidx.appcompat:appcompat:1.6.1  7ea5573b93ababd3bd32312451c6ea48a662b03a140dda81aebe75776a20a422  The Apache Software License, Version 2.0
 androidx.arch.core:core-common:2.2.0  65308a06b1c00ee186cb9e19321383f043b993813f1522c47f4a3e3303bdba41  The Apache Software License, Version 2.0
 androidx.arch.core:core-runtime:2.2.0  a1be5e0caa2b07623862af6ae21b3ab0718123245184d0e30dea81b53f990a47  The Apache Software License, Version 2.0
@@ -72,8 +72,6 @@ androidx.drawerlayout:drawerlayout:1.0.0  9402442cdc5a43cf62fb14f8cf98c63342d4d9
 androidx.emoji2:emoji2-views-helper:1.4.0  ed5d3ed772a5fbf0d570f7526f585cd61a180e60f9372584c328a68e2cff3375  The Apache Software License, Version 2.0
 androidx.emoji2:emoji2:1.4.0  433febd3434a45667176c76a64f3f205ca6335a6b544c5b5d57f25a38a375242  The Apache Software License, Version 2.0
 androidx.exifinterface:exifinterface:1.3.7  0e8f1832266c5b0667ad3d3b1098e624e49a09075493a014a7e88af01fd30ad3  The Apache Software License, Version 2.0
-androidx.exifinterface:exifinterface:1.3.7  0e8f1832266c5b0667ad3d3b1098e624e49a09075493a014a7e88af01fd30ad3  The Apache Software License, Version 2.0
-androidx.fragment:fragment:1.3.6  12f0831b4f08092d5dda272c1923c11a022ff20ceffed3e801751e21bb8d1c1e  The Apache Software License, Version 2.0
 androidx.fragment:fragment:1.3.6  12f0831b4f08092d5dda272c1923c11a022ff20ceffed3e801751e21bb8d1c1e  The Apache Software License, Version 2.0
 androidx.graphics:graphics-path:1.0.1  8ca4032b6d79b351f0b59ad4b580eddbb9423e1652f7c958830687f1eee2ec03  The Apache Software License, Version 2.0
 androidx.interpolator:interpolator:1.0.0  33193135a64fe21fa2c35eec6688f1a76e512606c0fc83dc1b689e37add7732a  The Apache Software License, Version 2.0
@@ -106,37 +104,20 @@ androidx.vectordrawable:vectordrawable-animated:1.1.0  76da2c502371d9c38054df5e2
 androidx.vectordrawable:vectordrawable:1.1.0  46fd633ac01b49b7fcabc263bf098c5a8b9e9a69774d234edcca04fb02df8e26  The Apache Software License, Version 2.0
 androidx.versionedparcelable:versionedparcelable:1.1.1  57e8d93260d18d5b9007c9eed3c64ad159de90c8609ebfc74a347cbd514535a4  The Apache Software License, Version 2.0
 androidx.viewpager:viewpager:1.0.0  147af4e14a1984010d8f155e5e19d781f03c1d70dfed02a8e0d18428b8fc8682  The Apache Software License, Version 2.0
-com.google.android.datatransport:transport-api:2.2.1  e62f73ba1c7f5d15f5d86d8e9a298c42ccd0648e7ce60b9e312f2ecd123b5ed0  The Apache Software License, Version 2.0
-com.google.android.datatransport:transport-backend-cct:2.3.3  b22a14d560a590dc875e902424b29a13a02d1faf297b7c39a9007967ffadccbd  The Apache Software License, Version 2.0
-com.google.android.datatransport:transport-runtime:2.2.6  d83ad23c134429691161c92476a3c83df236cd1f8badbfd4f00723b4eccd741c  The Apache Software License, Version 2.0
-com.google.android.gms:play-services-base:18.5.0  59a5c0c2da12311d75d965ce1f419498536b1a167fb28ff7dfc2dfd9cefa4157  Android Software Development Kit License
-com.google.android.gms:play-services-basement:18.4.0  ce5c936fd66814b3602f5c6a5e929911ff973d4b05f6de9996da596bef97cad2  Android Software Development Kit License
-com.google.android.gms:play-services-mlkit-barcode-scanning:18.3.1  f58096b98867417a698db55ddfd7c8ed0383b2117fa8f3692fa701d6132f1462  ML Kit Terms of Service
-com.google.android.gms:play-services-tasks:18.2.0  7f2aaa8f502068eaf54356ca92aec04271d6e7c416c52c45c0d23440fcbd1654  Android Software Development Kit License
-com.google.android.odml:image:1.0.0-beta1  2e71aa31f83a9415277f119de67195726f07d1760e9542c111778c320e3aa1f2  Android Software Development Kit License
 com.google.auto.value:auto-value-annotations:1.6.3  0e951fee8c31f60270bc46553a8586001b7b93dbb12aec06373aa99a150392c0  Apache 2.0
 com.google.code.gson:gson:2.8.9  d3999291855de495c94c743761b8ab5176cfeabe281a5ab0d8e8d45326fd703e  Apache-2.0
 com.google.crypto.tink:tink-android:1.8.0  5efe8f1cb6e75814ae06793d5ff8d9b01e6f88ef97ecc062d14ebc27027dbf78  Apache License, Version 2.0
 com.google.errorprone:error_prone_annotations:2.47.0  5364bc6f22e72e98195e406a58d3ba1c09ffa11dea0729592cb870dc2de4056d  Apache 2.0
-com.google.firebase:firebase-annotations:16.0.0  8830f2e8a5e434cbc5e4bd18133073b6e8518a8ce8ec2ce6f3b273c91d9664c2  The Apache Software License, Version 2.0
-com.google.firebase:firebase-components:16.1.0  82e91aa5ed186eedaf1f2210f5d241ba6e4456cf0c32949d5cdbe152b0e2e88b  The Apache Software License, Version 2.0
-com.google.firebase:firebase-encoders-json:17.1.0  8295c755bcadc87a2aaee5b9e568f27fd138fd45ff1159a8ee747cf4c3a38d85  The Apache Software License, Version 2.0
-com.google.firebase:firebase-encoders:16.1.0  8f89a74298bbccc2c543385208a2f0c67f603ce67e6ec21cc772e98e688f7cf5  The Apache Software License, Version 2.0
 com.google.guava:failureaccess:1.0.3  cbfc3906b19b8f55dd7cfd6dfe0aa4532e834250d7f080bd8d211a3e246b59cb  Apache License, Version 2.0
 com.google.guava:guava:33.6.0-android  9532ca9ba8aceb4cd2067171f981c799988b7f5844e3e274811a3bb757034bc4  Apache License, Version 2.0
 com.google.guava:listenablefuture:9999.0-empty-to-avoid-conflict-with-guava  b372a037d4230aa57fbeffdef30fd6123f9c0c2db85d0aced00c91b974f33f99  The Apache Software License, Version 2.0
 com.google.j2objc:j2objc-annotations:3.1  84d3a150518485f8140ea99b8a985656749629f6433c92b80c75b36aba3b099b  Apache License, Version 2.0
-com.google.mlkit:barcode-scanning-common:17.0.0  cd0e9e71b834078d4a8a7f09e72d7d7c3a22e258e9602da7ac86146677043f14  ML Kit Terms of Service
-com.google.mlkit:barcode-scanning:17.3.0  64c5cf48bb94b6c54f2c785c660640a7d167aff6ad72bc2c920706dc4187b79a  ML Kit Terms of Service
-com.google.mlkit:common:18.11.0  66408a08dbb2465687ff5dd0c8f6410b56549ce3ecf449d9096f3712282131d0  ML Kit Terms of Service
-com.google.mlkit:vision-common:17.3.0  c0085ca5fba00f11529c0a83b12851ea6c599bbcc8affd927e914b29a743459f  ML Kit Terms of Service
-com.google.mlkit:vision-interfaces:16.3.0  8f0192a26d01b728a01a15a620d829fff7095822822694438a93127c04cb16fb  ML Kit Terms of Service
+com.google.zxing:core:3.5.4  71de5d89341b5fcf5dd89da7f44e84d825d0e084cdf3ec77c9abe26b0f0ceb13  The Apache Software License, Version 2.0
 com.squareup.okhttp3:okhttp:4.12.0  b1050081b14bb7a3a7e55a4d3ef01b5dcfabc453b4573a4fc019767191d5f4e0  The Apache Software License, Version 2.0
 com.squareup.okio:okio-jvm:3.6.0  67543f0736fc422ae927ed0e504b98bc5e269fda0d3500579337cb713da28412  The Apache Software License, Version 2.0
 io.legere:pdfiumandroid-api:2.0.3  a47a0cc8210d3d435996ccb47a3c666361f8c7cb774efbe58ab02ac478731f3f  Apache License, Version 2.0 AND The Apache Software License, Version 2.0
 io.legere:pdfiumandroid-core:2.0.3  f80b8d2166f226e0ed0a50b7014cea91e297952c5e0ac158f10ff62c74d7e318  Apache License, Version 2.0 AND The Apache Software License, Version 2.0
 io.legere:pdfiumandroid:2.0.3  1f07a9160c9a5975d6efff72404c5e49217d46f2651bfe02c67c8afb133e02d7  Apache License, Version 2.0 AND The Apache Software License, Version 2.0
-javax.inject:javax.inject:1  91c77044a50c481636c32d916fd89c9118a72195390452c81065080f957de7ff  The Apache Software License, Version 2.0
 org.jetbrains.kotlin:kotlin-android-extensions-runtime:1.9.22  f00537c7023e604933f6a9563b1bb3b83e61fbfd2cc3d0e9900d616bab6862a4  The Apache License, Version 2.0
 org.jetbrains.kotlin:kotlin-parcelize-runtime:1.9.22  f0077f35ec828e148ac92d0c6aa141a732b5eb7a4a391679aeefa59fa9a1a5cc  The Apache License, Version 2.0
 org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.9.10  ac6361bf9ad1ed382c2103d9712c47cdec166232b4903ed596e8876b0681c9b7  The Apache License, Version 2.0
@@ -311,3 +292,17 @@ Code generated by the Protocol Buffer compiler is owned by the owner
 of the input file used when generating it.  This code is not
 standalone and requires a support library to be linked with it.  This
 support library is itself covered by the above license.
+
+
+===== third_party/android/zxing-NOTICE.txt =====
+--------------------------------------------------------------------------------
+NOTICES FOR BARCODE4J
+--------------------------------------------------------------------------------
+
+Barcode4J
+Copyright 2002-2010 Jeremias Märki
+Copyright 2005-2006 Dietmar Bürkle
+
+Portions of this software were contributed under section 5 of the
+Apache License. Contributors are listed under:
+http://barcode4j.sourceforge.net/contributors.html

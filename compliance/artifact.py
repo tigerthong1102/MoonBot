@@ -124,6 +124,9 @@ def check(product, target, head, output, release=False):
                 'Ambiguous member '+name)
         digest = sha(data)
         files[name] = digest
+        if product == 'android' and (name.lower().endswith('/libbarhopper_v3.so') or
+                (name.endswith('.dex') and b'Lcom/google/mlkit/' in data)):
+            problems.append('Review Android SDK terms '+name)
         if digest in excluded_bytes:
             problems.append('Unresolved package file '+excluded_bytes[digest]+' at '+name)
         blob = hashlib.sha1(b'blob '+str(len(data)).encode()+b'\0'+data).hexdigest()

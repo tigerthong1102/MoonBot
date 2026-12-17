@@ -131,6 +131,26 @@
       "category": "A",
       "sha256": "2596b60f128cd720802a4a8de7455a0ec64f99729bac97d1866a98c656836fc9",
       "evidence": "Existing first-party crate in upstream OSS snapshot 52116a9baf, outside enterprise. Root LICENSE and LICENSING.md. No change to dependency grants."
+    },
+    "android/app/build.gradle.kts": {
+      "category": "A",
+      "sha256": "caccb5f22d9fceaf5b12bcaecdf65df7c92903e17dc0a5101769bfb4d6bf13ed",
+      "evidence": "ZXing Core 3.5.4 Apache-2.0, Maven Central JAR 71de5d89341b5fcf5dd89da7f44e84d825d0e084cdf3ec77c9abe26b0f0ceb13. Retain existing AndroidX versions."
+    },
+    "third_party/android/zxing-NOTICE.txt": {
+      "category": "A",
+      "sha256": "51771c45e75552741f1d781a1663b5f144daaf2d4e0e052e4afc091b3c6a58cd",
+      "evidence": "Applicable Barcode4J portion of https://github.com/zxing/zxing/blob/zxing-3.5.4/NOTICE for PDF417 code. No JCommander or jai-imageio in core."
+    },
+    "LICENSE_GAP.md": {
+      "category": "A",
+      "sha256": "5387acf1ce5a5abf04c1a8343d8d85c59f805b2e9829c291c5b80566f28965fc",
+      "evidence": "Document the Android scanner change. Keep legacy disclosures and rights review in place."
+    },
+    "android/app/src/main/assets/licenses/THIRD_PARTY_NOTICES.txt": {
+      "category": "A",
+      "sha256": "5d44e02ca8db0f175bbb89bf2fd310d3b6dfac76d82e236bd9403cf0a4ff0c9c",
+      "evidence": "Archived attribution text before QR dependency replacement. Only the current notice digest belongs in a new APK or AAB."
     }
   },
   "imports": {},
@@ -142,7 +162,7 @@
     "THIRD_PARTY_NOTICES": "938d18db319e1e92506c50a4fa96622bde830de326c1a2b089cd1cb097838a74",
     "public/novnc-NOTICE.txt": "d9d212fa1610e05dced8ccc248c91a4567a3e4c1a8f87b947b0ffbec79d1336a",
     "ios/App/ZIPFoundation-LICENSE.txt": "a1b3078a6d85d20b533ac9861f409f06f5f06b7b13ffd1b63d2734eb489ced83",
-    "android/app/src/main/assets/licenses/THIRD_PARTY_NOTICES.txt": "5d44e02ca8db0f175bbb89bf2fd310d3b6dfac76d82e236bd9403cf0a4ff0c9c",
+    "android/app/src/main/assets/licenses/THIRD_PARTY_NOTICES.txt": "df5fbee59e7c95f60a5614e11ac763fe2e3b8b03f0545946881ba731c482f335",
     "ios/App/Licenses/THIRD_PARTY_NOTICES.txt": "3467afe7a567f8ba0720391f0a4152900ce06cbed704f2733f7374717fc95f74",
     "ios/App/Licenses/OpenMausBot-LICENSE.txt": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
     "ios/App/Licenses/OpenMausBot-NOTICE.txt": "b25708725a7b0e42fde060431026d61b4403d7ff7c8b61bbf4c86fc6e91b34d1",

@@ -1,5 +1,5 @@
 {
-  "source": "03bde0c6a7814b454556b7a7c4cc4aee0db7a095aaefa41b8fd86744016a78c6",
+  "source": "d497c773d72d50376a5449784a2f89ad832a5c364b7cec58f7424286046d9dee",
   "desktop": {
     "brand.slogan": "Ẹ dá ẹgbẹ́ AI yín sílẹ̀",
     "native.accountChat.deviceLogin": "Ṣí àkọọ́lẹ̀ tàbí wọlé",
@@ -52,7 +52,15 @@
     "native.accountChat.confirm": "Ṣé ẹ fẹ́ jáde kúrò nínú àkọọ́lẹ̀ yín lórí kọ̀ǹpútà yìí? Èyí lè dá àwọn iṣẹ́ AI tí a ti ṣètò àkókò fún nínú àkọọ́lẹ̀ yín dúró fún ìgbà díẹ̀. Láti parí àkókò lílò yìí nìkan lórí kọ̀ǹpútà yìí, ẹ ti fèrèsé náà láìjáde kúrò nínú àkọọ́lẹ̀ yín.",
     "native.accountChat.opening": "Ẹ ṣí iṣẹ́ yìí lórí fóònù yín.",
     "native.accountChat.empty": "Ẹ bẹ̀rẹ̀ ìjíròrò níbí tàbí lórí fóònù yín.",
-    "native.menu.accountChat": "Àkọọ́lẹ̀ fóònù"
+    "native.menu.accountChat": "Àkọọ́lẹ̀ fóònù",
+    "common.cancel": "Fagilé",
+    "rail.makeHome": "Yàn {name} gẹ́gẹ́ bí olùpín àkọ́kọ́ mi",
+    "rail.makeHomeSub": "Gbogbo àwọn bọ́ọ̀tì tó wà lórí kọ̀ǹpútà yìí yóò lọ sí {name} pẹ̀lú àwọn ìjíròrò wọn, ohun tí wọ́n ti fi sí ìrántí àti àwọn iṣẹ́ déédéé wọn. Wọn ò ní ṣiṣẹ́ níbí mọ́.",
+    "rail.makeHomeDataStays": "Àwọn tábìlì tí àwọn bọ́ọ̀tì yín gbé sínú abala “Dátà” yóò wà lórí kọ̀ǹpútà yìí síbẹ̀. Àwọn bọ́ọ̀tì lórí {name} ò ní lè ṣí wọn.",
+    "rail.makeHomeFailed": "A kò bẹ̀rẹ̀ sí í kó àwọn bọ́ọ̀tì yín lọ. Ẹ dúró díẹ̀, kí ẹ sì gbìyànjú lẹ́ẹ̀kan sí i.",
+    "servers.makeHomeSharing": "Lẹ́yìn ìmúdájú, kọ̀ǹpútà yìí yóò bẹ̀rẹ̀ sí í pín àwọn ohun èlò rẹ̀ fúnra rẹ̀ àyàfi tí a bá ti dá ìpín náà dúró fún ìgbà díẹ̀. Ní gbogbo ìgbà tí ìṣàfilọ́lẹ̀ yìí bá wà ní àsopọ̀, àwọn bọ́ọ̀tì tó wà níbẹ̀ lè lo Chrome àti ìsopọ̀ Íńtánẹ́ẹ̀tì kọ̀ǹpútà yìí. Wọ́n lè ka àwọn fáìlì inú fódà pàtàkì àkọọ́lẹ̀ yín lórí kọ̀ǹpútà yìí àti àwọn fódà iṣẹ́ àkànṣe wọn, kí wọ́n sì ṣàtúnṣe sí wọn. Tí ètò kọ̀ǹpútà bá fún wọn láṣẹ, wọ́n lè rí ojú ìṣàfihàn yín kí wọ́n sì ṣàkóso àwọn ìṣàfilọ́lẹ̀.",
+    "servers.makeHomeAfter": "Kọ̀ǹpútà yìí ò ní hàn lórí ọ̀pá ẹ̀gbẹ́ mọ́. Láti tún ṣí ẹ̀dà tó wà lórí kọ̀ǹpútà yìí bí ó ti rí kí a tó kó àwọn bọ́ọ̀tì lọ, ẹ yọ ìsopọ̀ sí {name} tí ẹ ti fipamọ́ kúrò lórí ọ̀pá ẹ̀gbẹ́. Àwọn àyípadà tó bá wáyé lẹ́yìn náà ò ní hàn nínú ẹ̀dà yẹn.",
+    "servers.makeHomeConfirm": "Kó àwọn bọ́ọ̀tì mi lọ"
   },
   "mobile": {
     "mobile_email": "Ímeèlì",

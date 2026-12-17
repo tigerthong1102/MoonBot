@@ -1,5 +1,5 @@
 {
-  "source": "03bde0c6a7814b454556b7a7c4cc4aee0db7a095aaefa41b8fd86744016a78c6",
+  "source": "d497c773d72d50376a5449784a2f89ad832a5c364b7cec58f7424286046d9dee",
   "desktop": {
     "brand.slogan": "Sett sammen ditt eget KI-team",
     "native.accountChat.deviceLogin": "Opprett konto eller logg inn",
@@ -52,7 +52,15 @@
     "native.accountChat.confirm": "Vil du logge ut på denne datamaskinen? Det kan sette planlagte KI-oppgaver på kontoen din på pause. Lukk heller vinduet hvis du bare vil avslutte denne lokale økten.",
     "native.accountChat.opening": "Åpne denne handlingen på telefonen.",
     "native.accountChat.empty": "Start en samtale her eller på telefonen.",
-    "native.menu.accountChat": "Mobilkonto"
+    "native.menu.accountChat": "Mobilkonto",
+    "common.cancel": "Avbryt",
+    "rail.makeHome": "Velg {name} som hovedserver",
+    "rail.makeHomeSub": "Alle botene på denne datamaskinen flyttes til {name} sammen med samtalene, de lagrede opplysningene og rutinene sine. De kjører ikke lenger her.",
+    "rail.makeHomeDataStays": "Tabeller som botene dine har lastet inn under «Data», blir værende på denne datamaskinen. Botene på {name} kan ikke åpne dem.",
+    "rail.makeHomeFailed": "Flyttingen av botene dine kom ikke i gang. Prøv på nytt om litt.",
+    "servers.makeHomeSharing": "Hvis deling ikke er satt på pause, slås den automatisk på etter verifiseringen. Så lenge denne appen er tilkoblet, kan botene der bruke Chrome og internettforbindelsen på denne datamaskinen. De kan lese og redigere filer i hjemmemappen din og i prosjektmappene sine. Med tillatelse fra systemet kan de se skjermen din og styre apper.",
+    "servers.makeHomeAfter": "Denne datamaskinen forsvinner fra sidepanelet. Fjern den lagrede tilkoblingen til {name} fra sidepanelet for å åpne den lokale kopien igjen slik den var før flyttingen. Senere endringer synkroniseres ikke til denne kopien.",
+    "servers.makeHomeConfirm": "Flytt botene mine"
   },
   "mobile": {
     "mobile_legacy_code": "Du kan bare bruke en kode sendt på e-post hvis kontoen din ikke har passord.",

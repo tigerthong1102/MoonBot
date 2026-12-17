@@ -1,5 +1,5 @@
 {
-  "source": "03bde0c6a7814b454556b7a7c4cc4aee0db7a095aaefa41b8fd86744016a78c6",
+  "source": "d497c773d72d50376a5449784a2f89ad832a5c364b7cec58f7424286046d9dee",
   "desktop": {
     "brand.slogan": "Shyiraho itsinda ryawe rya AI",
     "native.accountChat.deviceLogin": "Iyandikishe cyangwa winjire",
@@ -52,7 +52,15 @@
     "native.accountChat.confirm": "Urashaka gusohoka muri konti yawe kuri iyi mudasobwa? Ibi bishobora guhagarika by’agateganyo imirimo ya AI iteganyijwe kuri konti yawe. Niba ushaka gusoza gusa iki gihe winjiriyemo kuri iyi mudasobwa, funga idirishya.",
     "native.accountChat.opening": "Fungura iki gikorwa kuri telefoni yawe.",
     "native.accountChat.empty": "Tangira ikiganiro hano cyangwa kuri telefoni yawe.",
-    "native.menu.accountChat": "Konti yo kuri telefoni"
+    "native.menu.accountChat": "Konti yo kuri telefoni",
+    "common.cancel": "Reka",
+    "rail.makeHome": "Hitamo {name} nka seriveri yanjye y’ibanze",
+    "rail.makeHomeSub": "Boti zose ziri kuri iyi mudasobwa zizimurirwa kuri {name} hamwe n’ibiganiro byazo, ibyo zibuka n’imirimo yazo ya buri gihe. Ntizizongera gukorera hano.",
+    "rail.makeHomeDataStays": "Imbonerahamwe boti zawe zashyize mu gice cyitwa “Amakuru” zizaguma kuri iyi mudasobwa. Boti ziri kuri {name} ntizizashobora kuzifungura.",
+    "rail.makeHomeFailed": "Kwimura boti zawe ntibyatangiye. Ongera ugerageze mu kanya.",
+    "servers.makeHomeSharing": "Nyuma yo kwemeza, iyi mudasobwa izatangira gusangiza ibikoresho byayo ku buryo bwikora keretse gusangiza byarahagaritswe by’agateganyo. Igihe iyi porogaramu ihujwe, boti ziri kuri iyo seriveri zishobora gukoresha Chrome n’umuyoboro wa interineti w’iyi mudasobwa. Zishobora gusoma no guhindura dosiye ziri mu bubiko bwawe bw’ibanze no mu bubiko bw’imishinga yazo. Iyo sisitemu izihaye uburenganzira, zishobora kubona ibiri kuri mugaragaza wawe no kugenzura porogaramu.",
+    "servers.makeHomeAfter": "Iyi mudasobwa ntizongera kugaragara ku rutonde rwo ku ruhande. Kugira ngo wongere ufungure kopi iri kuri iyi mudasobwa uko yari imeze mbere yo kwimura boti, kura kuri urwo rutonde ihuza ryabitswe rya {name}. Impinduka zizakorwa nyuma ntizizagaruka kuri iyo kopi.",
+    "servers.makeHomeConfirm": "Imura boti zanjye"
   },
   "mobile": {
     "mobile_email": "Imeyili",

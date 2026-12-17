@@ -1,5 +1,5 @@
 {
-  "source": "03bde0c6a7814b454556b7a7c4cc4aee0db7a095aaefa41b8fd86744016a78c6",
+  "source": "d497c773d72d50376a5449784a2f89ad832a5c364b7cec58f7424286046d9dee",
   "desktop": {
     "brand.slogan": "Creează-ți propria echipă de agenți AI",
     "native.accountChat.deviceLogin": "Creează un cont sau conectează-te",
@@ -52,7 +52,15 @@
     "native.accountChat.confirm": "Te deconectezi de pe acest computer? Este posibil ca activitățile AI programate în contul tău să fie suspendate temporar. Pentru a încheia doar această sesiune locală, închide fereastra fără să te deconectezi.",
     "native.accountChat.opening": "Deschide această acțiune pe telefon.",
     "native.accountChat.empty": "Începe o conversație aici sau pe telefon.",
-    "native.menu.accountChat": "Cont mobil"
+    "native.menu.accountChat": "Cont mobil",
+    "common.cancel": "Anulează",
+    "rail.makeHome": "Alege {name} ca server principal",
+    "rail.makeHomeSub": "Toți boții de pe acest computer se vor muta pe {name} împreună cu conversațiile, memoria și rutinele lor. Nu vor mai rula aici.",
+    "rail.makeHomeDataStays": "Tabelele încărcate de boții tăi în secțiunea „Date” vor rămâne pe acest computer. Boții de pe {name} nu le vor putea deschide.",
+    "rail.makeHomeFailed": "Mutarea boților tăi nu a început. Încearcă din nou peste câteva clipe.",
+    "servers.makeHomeSharing": "Partajarea se activează automat după verificare dacă nu este pusă pe pauză. Cât timp această aplicație este conectată, boții de acolo pot folosi Chrome și conexiunea la internet a acestui computer. Pot citi și modifica fișiere din dosarul tău personal și din dosarele proiectelor lor. Cu permisiunea sistemului, îți pot vedea ecranul și pot controla aplicațiile.",
+    "servers.makeHomeAfter": "Acest computer va dispărea din bara laterală. Ca să redeschizi copia locală așa cum era înainte de mutare, elimină din bara laterală conexiunea salvată la {name}. Modificările ulterioare nu se vor sincroniza cu această copie.",
+    "servers.makeHomeConfirm": "Mută-mi boții"
   },
   "mobile": {
     "mobile_legacy_code": "Poți folosi un cod primit prin e-mail doar pentru conturi fără parolă.",

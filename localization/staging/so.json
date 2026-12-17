@@ -1,5 +1,5 @@
 {
-  "source": "03bde0c6a7814b454556b7a7c4cc4aee0db7a095aaefa41b8fd86744016a78c6",
+  "source": "d497c773d72d50376a5449784a2f89ad832a5c364b7cec58f7424286046d9dee",
   "desktop": {
     "brand.slogan": "Dhis kooxdaada AI",
     "native.accountChat.deviceLogin": "Isdiiwaangeli ama soo gal",
@@ -52,7 +52,15 @@
     "native.accountChat.confirm": "Ma ka baxaysaa akoonkaaga kombiyuutarkan? Tani waxay si ku meel gaar ah u hakin kartaa hawlaha AI ee ku jadwalaysan akoonkaaga. Haddii aad rabto inaad soo afjarto kalfadhigan kombiyuutarkan oo keliya, xir daaqadda.",
     "native.accountChat.opening": "Falkan ka fur taleefankaaga.",
     "native.accountChat.empty": "Halkan ama taleefankaaga ka bilow wada sheekeysi.",
-    "native.menu.accountChat": "Akoonka taleefanka"
+    "native.menu.accountChat": "Akoonka taleefanka",
+    "common.cancel": "Baaji",
+    "rail.makeHome": "Ka dhig {name} adeegahayga ugu weyn",
+    "rail.makeHomeSub": "Dhammaan botayaasha kombiyuutarkan waxay u guuri doonaan {name} iyagoo wata wada sheekeysigooda, xusuustooda iyo hawlahooda joogtada ah. Halkan mar dambe kama shaqayn doonaan.",
+    "rail.makeHomeDataStays": "Jadwallada xogta ee botayaashaadu ku shubeen qaybta “Xogta” waxay ku hadhi doonaan kombiyuutarkan. Botayaasha ku jira {name} ma furi karaan.",
+    "rail.makeHomeFailed": "Wareejinta botayaashaada ma bilaaban. Wax yar ka dib mar kale isku day.",
+    "servers.makeHomeSharing": "Xaqiijinta ka dib, kombiyuutarkani si toos ah ayuu u bilaabayaa wadaagista haddii aan si ku meel gaar ah loo hakinin. Inta uu abkani ku xiran yahay, botayaasha halkaas jooga waxay isticmaali karaan Chrome iyo xiriirka internetka ee kombiyuutarkan. Waxay akhrin karaan waxna ka beddeli karaan faylasha ku jira galkaaga gaarka ah iyo galalka mashaariicdooda. Haddii nidaamku oggolaado, waxay arki karaan shaashaddaada oo ay maamuli karaan ababka.",
+    "servers.makeHomeAfter": "Kombiyuutarkani wuu ka baxayaa liiska dhinaca. Si aad nuqulka ku jira kombiyuutarkan dib ugu furto sidii uu ahaa ka hor wareejinta, liiska dhinaca ka saar xiriirka la kaydiyey ee {name}. Isbeddellada dambe dib looguma soo gudbin doono nuqulkaas.",
+    "servers.makeHomeConfirm": "Wareeji botayaashayda"
   },
   "mobile": {
     "mobile_email": "Iimayl",

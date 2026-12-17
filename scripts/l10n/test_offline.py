@@ -50,6 +50,23 @@ class OfflineTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, error):
                     check_account(sample, english)
 
+    def test_move_confirmation_keeps_the_consent_details_and_reuses_cancel(self):
+        english = account_source()
+        sample = read(STAGING / "ar.json")
+        self.assertEqual(english["desktop"]["common.cancel"], english["mobile"]["ui_cancel"])
+        for key, replacement, error in [
+            ("common.cancel", "unrelated", "cancel"),
+            ("servers.makeHomeSharing", "This computer", "Chrome"),
+            ("rail.makeHomeSub", "No destination", "variables"),
+        ]:
+            with self.subTest(key=key):
+                altered = {**sample, "desktop": {**sample["desktop"], key: replacement}}
+                with self.assertRaisesRegex(ValueError, error):
+                    check_account(altered, english)
+        del sample["desktop"]["servers.makeHomeSharing"]
+        with self.assertRaisesRegex(ValueError, "Missing"):
+            check_account(sample, english)
+
     def test_share_instruction_limit_allows_localized_digits_and_separators(self):
         check_instruction_limit("۲۰٬۰۰۰")
         check_instruction_limit("20 000")

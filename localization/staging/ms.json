@@ -1,5 +1,5 @@
 {
-  "source": "03bde0c6a7814b454556b7a7c4cc4aee0db7a095aaefa41b8fd86744016a78c6",
+  "source": "d497c773d72d50376a5449784a2f89ad832a5c364b7cec58f7424286046d9dee",
   "desktop": {
     "brand.slogan": "Bina pasukan AI anda",
     "native.accountChat.deviceLogin": "Daftar atau log masuk",
@@ -52,7 +52,15 @@
     "native.accountChat.confirm": "Log keluar pada komputer ini? Tindakan ini mungkin menjeda tugas AI yang dijadualkan dalam akaun anda. Untuk menamatkan sesi pada komputer ini sahaja, tutup tetingkap tanpa log keluar.",
     "native.accountChat.opening": "Buka tindakan ini di telefon anda.",
     "native.accountChat.empty": "Mulakan perbualan di sini atau di telefon anda.",
-    "native.menu.accountChat": "Akaun mudah alih"
+    "native.menu.accountChat": "Akaun mudah alih",
+    "common.cancel": "Batal",
+    "rail.makeHome": "Jadikan {name} hos utama bot saya",
+    "rail.makeHomeSub": "Semua bot pada komputer ini akan dipindahkan ke {name} bersama perbualan, memori dan rutin masing-masing. Semua bot itu akan berhenti berjalan di sini.",
+    "rail.makeHomeDataStays": "Jadual yang dimuatkan oleh bot anda dalam bahagian Data akan kekal pada komputer ini. Bot di {name} tidak akan dapat membukanya.",
+    "rail.makeHomeFailed": "Pemindahan bot anda tidak dapat dimulakan. Cuba lagi sebentar nanti.",
+    "servers.makeHomeSharing": "Perkongsian komputer ini akan diaktifkan secara automatik selepas pengesahan kecuali jika dijeda. Selagi aplikasi ini disambungkan, bot di sana boleh menggunakan Chrome dan sambungan internet komputer ini. Bot boleh membaca dan menyunting fail dalam folder utama anda dan folder projek masing-masing. Dengan kebenaran sistem, bot boleh melihat skrin anda dan mengawal aplikasi.",
+    "servers.makeHomeAfter": "Komputer ini akan hilang daripada bar sisi. Untuk membuka semula salinan setempat dalam keadaan asal sebelum pemindahan, alih keluar sambungan ke {name} yang disimpan pada bar sisi. Perubahan selepas pemindahan tidak akan disegerakkan ke salinan itu.",
+    "servers.makeHomeConfirm": "Pindahkan bot saya"
   },
   "mobile": {
     "mobile_legacy_code": "Kod melalui e-mel hanya untuk akaun tanpa kata laluan.",

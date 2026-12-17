@@ -1,5 +1,5 @@
 {
-  "source": "03bde0c6a7814b454556b7a7c4cc4aee0db7a095aaefa41b8fd86744016a78c6",
+  "source": "d497c773d72d50376a5449784a2f89ad832a5c364b7cec58f7424286046d9dee",
   "desktop": {
     "brand.slogan": "Állítsa össze saját AI-csapatát",
     "native.accountChat.deviceLogin": "Regisztráció vagy bejelentkezés",
@@ -52,7 +52,15 @@
     "native.accountChat.confirm": "Kijelentkezik ezen a számítógépen? Ezzel átmenetileg leállhatnak a fiókjához tartozó ütemezett AI-feladatok. Ha csak ezt a helyi munkamenetet szeretné lezárni, kijelentkezés helyett zárja be az ablakot.",
     "native.accountChat.opening": "Nyissa meg ezt a műveletet a telefonján.",
     "native.accountChat.empty": "Kezdjen beszélgetést itt vagy a telefonján.",
-    "native.menu.accountChat": "Mobilfiók"
+    "native.menu.accountChat": "Mobilfiók",
+    "common.cancel": "Mégse",
+    "rail.makeHome": "Elsődleges szerver beállítása – {name}",
+    "rail.makeHomeSub": "Erről a számítógépről minden bot átkerül a célgépre ({name}) a beszélgetéseivel, mentett adataival és rutinjaival együtt. A botok ezen a gépen már nem fognak futni.",
+    "rail.makeHomeDataStays": "Azok a táblázatok, amelyeket a botjai az „Adatok” részben betöltöttek, ezen a számítógépen maradnak. A célgépen ({name}) futó botok nem tudják majd megnyitni őket.",
+    "rail.makeHomeFailed": "A botok áthelyezése nem indult el. Próbálja újra egy kis idő múlva.",
+    "servers.makeHomeSharing": "Az ellenőrzés után a megosztás automatikusan bekapcsol, kivéve, ha szünetel. Amíg az alkalmazás kapcsolata aktív, az ott futó botok használhatják a Chrome böngészőt és ennek a számítógépnek az internetkapcsolatát. Az Ön saját mappájában és a projektjeik mappáiban lévő fájlokat olvashatják és szerkeszthetik. A rendszer engedélyével láthatják a képernyőjét és vezérelhetik az alkalmazásokat.",
+    "servers.makeHomeAfter": "Ez a számítógép eltűnik az oldalsávról. Ha újra meg szeretné nyitni a helyi másolatot az áthelyezés előtti állapotában, távolítsa el az oldalsávról a célgéphez ({name}) mentett kapcsolatot. A későbbi változások nem szinkronizálódnak ezzel a másolattal.",
+    "servers.makeHomeConfirm": "Botjaim áthelyezése"
   },
   "mobile": {
     "mobile_legacy_code": "Az e-mailben kapott kód csak jelszó nélküli fiókokhoz használható.",

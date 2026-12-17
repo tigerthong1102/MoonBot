@@ -1,5 +1,5 @@
 {
-  "source": "03bde0c6a7814b454556b7a7c4cc4aee0db7a095aaefa41b8fd86744016a78c6",
+  "source": "d497c773d72d50376a5449784a2f89ad832a5c364b7cec58f7424286046d9dee",
   "desktop": {
     "brand.slogan": "Garee AI keessan ijaaraa",
     "native.accountChat.deviceLogin": "Galmaaʼaa ykn herrega keessan seenaa",
@@ -52,7 +52,15 @@
     "native.accountChat.confirm": "Kompiitara kana irratti herrega keessan keessaa baʼuu barbaadduu? Kun hojiiwwan AI herrega keessan irratti yeroon isaanii saganteeffame yeroodhaaf dhaabuu dandaʼa. Kompiitara kana irratti yeroo itti fayyadamaa kana qofa xumuruuf foddaa cufaa.",
     "native.accountChat.opening": "Gocha kana bilbila keessan irratti banaa.",
     "native.accountChat.empty": "Asitti ykn bilbila keessan irratti haasawa jalqabaa.",
-    "native.menu.accountChat": "Herrega appii bilbilaa"
+    "native.menu.accountChat": "Herrega appii bilbilaa",
+    "common.cancel": "Dhiisaa",
+    "rail.makeHome": "{name} akka sarvarii koo isa ijoo taʼutti filadhaa",
+    "rail.makeHomeSub": "Botoonni kompiitara kana irra jiran hundi haasawa isaanii, waan yaadatan fi hojiiwwan idilee isaanii waliin gara {name} ni darbu. Asitti hojjechuu ni dhaabu.",
+    "rail.makeHomeDataStays": "Gabateewwan botoonni keessan kutaa “Daataa” keessatti feʼan kompiitara kana irratti hafu. Botoonni {name} irra jiran isaan banuu hin dandaʼan.",
+    "rail.makeHomeFailed": "Dabarsi botoota keessanii hin jalqabne. Yeroo gabaabaa booda irra deebiʼaa yaalaa.",
+    "servers.makeHomeSharing": "Qooduun yeroodhaaf yoo dhaabbate malee, erga mirkanaaʼee booda kompiitarri kun ofumaan qooduu jalqaba. Yeroo appilikeeshiniin kun walqabatee jiru, botoonni achi jiran Chrome fi qunnamtii interneetii kompiitara kanaa fayyadamuu dandaʼu. Faayiloota fooldara dhuunfaa keessanii fi fooldaroota pirojektoota isaanii keessa jiran dubbisuu fi gulaaluu dandaʼu. Sirni yoo hayyameef, iskiriinii keessan arguu fi appilikeeshinoota toʼachuu dandaʼu.",
+    "servers.makeHomeAfter": "Kompiitarri kun tarree cinaa irraa ni bada. Garagalcha kompiitara kana irra jiru haala dabarsa dura tureen deebitanii banuuf, qunnamtii gara {name} deemtu kan olkaaʼamte tarree cinaa irraa haqaa. Jijjiiramoonni booda taasifaman gara garagalcha sanaatti deebiʼanii hin darban.",
+    "servers.makeHomeConfirm": "Botoota koo dabarsaa"
   },
   "mobile": {
     "mobile_email": "Imeelii",

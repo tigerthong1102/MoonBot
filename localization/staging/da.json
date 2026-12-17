@@ -1,5 +1,5 @@
 {
-  "source": "03bde0c6a7814b454556b7a7c4cc4aee0db7a095aaefa41b8fd86744016a78c6",
+  "source": "d497c773d72d50376a5449784a2f89ad832a5c364b7cec58f7424286046d9dee",
   "desktop": {
     "brand.slogan": "Sammensæt dit eget AI-team",
     "native.accountChat.deviceLogin": "Opret en konto eller log ind",
@@ -52,7 +52,15 @@
     "native.accountChat.confirm": "Vil du logge ud på denne computer? Det kan sætte planlagte AI-opgaver på din konto på pause. Luk i stedet vinduet, hvis du kun vil afslutte denne lokale session.",
     "native.accountChat.opening": "Åbn denne handling på din telefon.",
     "native.accountChat.empty": "Start en samtale her eller på din telefon.",
-    "native.menu.accountChat": "Mobilkonto"
+    "native.menu.accountChat": "Mobilkonto",
+    "common.cancel": "Annuller",
+    "rail.makeHome": "Vælg {name} som min primære server",
+    "rail.makeHomeSub": "Alle bots på denne computer flyttes til {name} sammen med deres samtaler, gemte oplysninger og rutiner. De kører ikke længere her.",
+    "rail.makeHomeDataStays": "De tabeller, som dine bots har indlæst under »Data«, bliver på denne computer. Dine bots på {name} kan ikke åbne dem.",
+    "rail.makeHomeFailed": "Flytningen af dine bots kom ikke i gang. Prøv igen om lidt.",
+    "servers.makeHomeSharing": "Deling slås automatisk til efter verificeringen, medmindre deling er sat på pause. Så længe denne app er forbundet, kan bots på serveren bruge Chrome og denne computers internetforbindelse. De kan læse og redigere filer i din hjemmemappe og i deres projektmapper. Med tilladelse fra systemet kan de se din skærm og styre apps.",
+    "servers.makeHomeAfter": "Denne computer forsvinder fra sidepanelet. Fjern den gemte forbindelse til {name} fra sidepanelet for at åbne den lokale kopi igen, som den var før flytningen. Senere ændringer synkroniseres ikke til denne kopi.",
+    "servers.makeHomeConfirm": "Flyt mine bots"
   },
   "mobile": {
     "mobile_legacy_code": "Du kan kun bruge en kode sendt via e-mail, hvis din konto ikke har en adgangskode.",

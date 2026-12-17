@@ -9,7 +9,7 @@ export type ConfirmTone = "danger" | "neutral";
 
 export interface ConfirmDialogProps {
   open: boolean;
-  title: string;
+  title: string | React.ReactElement;
   body: ReactNode;
   confirmLabel: string;
   /** The way out, "Cancel" unless given. */

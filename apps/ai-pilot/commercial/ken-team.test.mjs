@@ -767,6 +767,13 @@ test("distinguish a possible headline conflict from a proven calculation error",
   }
   state.history[1].answer="Con số = −19\n1 - 20 = -19";
   assert.equal(check(3).verifyHeadlines,undefined);
+  const report="KQ=0\nBiên = 19 - 12 = 7\nVốn = max(0, 12 - 19) = **0**";
+  for (const formatted of [report, report.replace("Vốn =", "| Vốn |").concat(" |")]) {
+    state.history[1].answer=formatted;
+    assert.equal(check(3).verifyHeadlines,undefined);
+    state.history[1].answer=formatted.replace("KQ=0","KQ=5");
+    assert.deepEqual(check(3).verifyHeadlines,[3]);
+  }
 });
 
 test("simple and missing-evidence requests can finish without analysts or paid review",async t=>{

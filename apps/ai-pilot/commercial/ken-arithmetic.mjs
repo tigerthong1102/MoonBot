@@ -45,9 +45,9 @@ export function verifyHeadlines(handoffs) {
     if (!title) return [];
     let equations = 0;
     for (const row of rest) {
-      const end = /=\s*(-?\d{1,15})[.。]?\s*$/u.exec(row);
+      const end = /=\s*(?:\*\*(-?\d{1,15})\*\*|(-?\d{1,15}))[.。]?\s*\|?$/u.exec(row.trimEnd());
       if (!end) continue;
-      if (Number(end[1]) === Number(title[1])) return [];
+      if (Number(end[1] ?? end[2]) === Number(title[1])) return [];
       equations++;
     }
     return equations ? [step ?? index + 2] : [];

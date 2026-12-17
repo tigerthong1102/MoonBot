@@ -20,6 +20,8 @@ data class PlanTeamRequest(
     val correction: String? = null,
     val saveProgress: Boolean = false,
 ) {
+    internal val maxSteps get() = if (adaptive) MAX_KEN_TEAM_STEPS else 6
+
     init {
         require(account.isNotBlank() && period.isNotBlank() && UUID.fromString(task).toString() == task)
         require(operation in setOf("step", "status", "stop"))
@@ -27,7 +29,7 @@ data class PlanTeamRequest(
         if (correction != null) require(operation == "step" && adaptive && step != null && step > 0 &&
             correction.isNotBlank() && correction.toByteArray().size <= 600)
         if (operation == "step") {
-            require(step != null && step in (if (adaptive) 0 until MAX_KEN_TEAM_STEPS else 0..5))
+            require(step != null && step in 0 until maxSteps)
             require(if (adaptive) model == null else !model.isNullOrBlank())
             require(if (step == 0) !text.isNullOrBlank() && text.toByteArray().size <= 6000 && continuation == null
                 else text == null && !continuation.isNullOrBlank())

@@ -36,8 +36,6 @@ export function changeCompetitors(state,body,now) {
   item.observations=[{note:note.trim(),source:source.trim(),at:now,...(state.marketArea?{area:state.marketArea}:{})},...item.observations].slice(0,6);
 }
 
-// Keep word boundaries in languages with and without spaces. In particular,
-// a request for District 1 cannot be supported by a quote about District 10.
 const words=new Intl.Segmenter("und",{granularity:"word"});
 function mentions(value,phrase) {
   const text=key(value),part=key(phrase);
@@ -74,7 +72,6 @@ export function marketView(state,now) {
   const job=state.objective;
   const answer=job?.summary;
   const area=state.marketArea;
-  // Bind a suggestion to the original request, never to the current address alone.
   const outputs=area ? [
     ...(job?.status==="accepted" && !answer?.replaced?.length ? [
       ...(job.room??[]).map(turn=>[turn.question,turn.status==="answered"?turn.answer:undefined]).reverse(),
@@ -82,9 +79,6 @@ export function marketView(state,now) {
     ] : []),
     ...state.tasks.filter(t=>t.ken).map(t=>[t.question,t.status==="accepted" && !t.incomplete?t.output:undefined,undefined,t.outcome]),
   ] : [];
-  // Newest first. Preserve owner corrections even if the reply was withheld.
-  // An empty assessment supersedes earlier picks in this area.
-  // A later correction may mention a seller without repeating the area template.
   const updates=[];
   const skip=name=>seen.has(key(name)) || updates.some(note=>mentions(note,name));
   for (const [request,text,names,outcome] of outputs) {
@@ -99,8 +93,6 @@ export function marketView(state,now) {
     if (typeof text!=="string") break;
     const evidence=lines.filter(line=>!scoped(line));
     if (Array.isArray(names)) {
-      // Local models return names separately. Show the original owner wording
-      // only when it identifies one unambiguous line in this market.
       for (const raw of names.slice(0,3)) {
         if (!valid(raw,340)) continue;
         const parts=raw.split(/[|｜]/u).map(x=>x.trim());

@@ -1,5 +1,3 @@
-// A metric can have a combination as its subject, e.g. "East + West: Balance =".
-// Require a metric after the colon. Never search for equations inside prose.
 const metric = /^(?:\p{L}[\p{L}\p{M}\d]{0,15}(?: *\+ *\p{L}[\p{L}\p{M}\d]{0,15}){1,5}[:：] *)?[\p{L}\p{M}][\p{L}\p{M} +]{0,47}= */u;
 
 // Check only complete integer equalities on a line or in a table cell. Do not

@@ -23,7 +23,6 @@ function setup(t) {
   return { fixture, runtime: fixture.connect() };
 }
 
-// A shared Windows runner took 381s to finish the 10,000 cases with synchronous=FULL. Keep each durable write and read-back.
 test("10,000-case synthetic corpus verifies every accepted draft and rejects known bad outcomes", { timeout: process.platform === "win32" ? 480_000 : 60_000 }, async (t) => {
   const { runtime } = setup(t);
   const totals = { VERIFIED: 0, UNKNOWN: 0, FAILED: 0, BLOCKED: 0 };

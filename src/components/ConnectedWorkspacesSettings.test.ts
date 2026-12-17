@@ -70,7 +70,7 @@ it("lists the servers, then local environments (Advanced) with their folders, ma
   expect(html.indexOf("bots.example.test")).toBeLessThan(html.indexOf("Environments on this computer"));
   expect(html).toContain("/home/me/.openmausbot-work");
   expect(html.match(/ · missing/g)).toHaveLength(1);
-  expect(html).toContain("bots.example.test · HTTPS");
+  expect(html).toContain('<bdi dir="ltr">bots.example.test</bdi> · HTTPS');
 });
 
 it("hides local environments and the create form in a dev build", async () => {

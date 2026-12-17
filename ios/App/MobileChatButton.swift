@@ -161,6 +161,7 @@ private struct MobileEmailLogin: View {
             .multilineTextAlignment(.leading)
             .lineLimit(nil)
             .scrollDismissesKeyboard(.interactively)
+            .safeAreaPadding(.bottom, 24)
             .navigationTitle(Text("Sign in", tableName: "StartupBotMobile"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 import unittest
 import zipfile
 
-from artifact import REQUIRED, check, component_report
+from artifact import REQUIRED, check, component_report, desktop_notices
 from guard import ROOT, Guard, sha, windows
 
 
@@ -136,6 +136,29 @@ class Boundaries(unittest.TestCase):
                 archive(mode)
                 with self.assertRaisesRegex(ValueError,'blocked'):
                     check('ios',target,'0'*40,output)
+
+    def test_desktop_notices_are_platform_specific_and_outside_asar(self):
+        policy = self.guard.policy
+        files = {'resources/app.asar': 'archive', 'StartupBot.exe': 'executable'}
+        paths = {'1password-sdk-LICENSE.txt': 'onepassword-sdk/LICENSE',
+                 'native-sources.md': 'native-runtime/README.md',
+                 'cua-driver-LICENSE.txt': 'cua-driver/LICENSE.md'}
+        for name, src in paths.items():
+            files['resources/licenses/'+name] = policy['notices']['third_party/'+src]
+        for name, digest in policy['notices'].items():
+            if name.startswith('third_party/cua-driver/sdk/'):
+                files['resources/licenses/cua-sdk/'+Path(name).name] = digest
+        files['resources/licenses/Electron-LICENSE'] = '5154e165bd6c2cc0cfbcd8916498c7abab0497923bafcd5cb07673fe8480087d'
+        credits = 'resources/licenses/Electron-LICENSES.chromium.html'
+        files[credits] = '7ae82e97b8a60b9d97871e0e11a05285aea2d42bef665f93f6a4f415235839ed'
+        with self.assertRaisesRegex(ValueError, 'chromium'):
+            desktop_notices(files, policy)
+        files[credits] = 'c971fa90cb787337e9df73773f3b43cd5621f035e53cded439bd927b3b759e0c'
+        desktop_notices(files, policy)
+        key = 'resources/licenses/cua-sdk/node-runtime-NOTICE.md'
+        files['resources/app.asar!/'+key] = files.pop(key)
+        with self.assertRaisesRegex(ValueError, 'node-runtime-NOTICE'):
+            desktop_notices(files, policy)
 
     def test_release_fails_without_approval(self):
         with TemporaryDirectory() as tmp:

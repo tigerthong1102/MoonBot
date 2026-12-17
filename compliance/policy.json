@@ -121,6 +121,16 @@
       "category": "A",
       "sha256": "6e5e117324afd944dcf67f36cf329843bc1a92229a8cd9bb573d7a83130fea7d",
       "evidence": "Notice packaging only. See compliance/README.md and third_party/android for the BSD texts."
+    },
+    "connector/rust/Cargo.toml": {
+      "category": "A",
+      "sha256": "93009d545a5f120d0a8653df3b2a6bccbc5bebcf4a5fb551a62f8bbf5f3c6ca4",
+      "evidence": "Existing first-party crate in upstream OSS snapshot 52116a9baf, outside enterprise. Root LICENSE and LICENSING.md. No change to dependency grants."
+    },
+    "relay/rust/Cargo.toml": {
+      "category": "A",
+      "sha256": "2596b60f128cd720802a4a8de7455a0ec64f99729bac97d1866a98c656836fc9",
+      "evidence": "Existing first-party crate in upstream OSS snapshot 52116a9baf, outside enterprise. Root LICENSE and LICENSING.md. No change to dependency grants."
     }
   },
   "imports": {},
@@ -156,7 +166,15 @@
     "third_party/provider-icons/LICENSE-Lobe-Icons.txt": "add9d7531d1b21646317a8958e38fc727506fa39d24bdecb44154d943c82753a",
     "packages/phone-protocol/src/open-bot-avatar/LICENSE": "891ecc8c486c4067b259a326895c539296e0a6d62afb9e2d21b410938badde24",
     "third_party/agenticos-memory-evals/NOTICE": "2ff0049eb6b1df600493593e325e1c4486eef19430f0c0c856c717b72b2970d4",
-    "third_party/bundle-licenses/better-auth-utils.txt": "b5052b5db9a8720634e5243aaf019269ddd93c2e43f46a09f72b99e0004c8680"
+    "third_party/bundle-licenses/better-auth-utils.txt": "b5052b5db9a8720634e5243aaf019269ddd93c2e43f46a09f72b99e0004c8680",
+    "third_party/cua-driver/sdk/MPL-2.0.txt": "4b89d4518bd135ab4ee154a7bce722246b57a98c3d7efc1a09409898160c2bd1",
+    "third_party/cua-driver/sdk/node-runtime-NOTICE.md": "6108c4abd38b0c7f1f1323b793a654123c3f049442f9232cbc9cc792107487c1",
+    "third_party/cua-driver/sdk/resolve-lib.ts.txt": "c0c59953998f5b56fdf615ce3725c77669f276858c12c9c92549903be0f2e1cc",
+    "third_party/cua-driver/sdk/rust-credits.md": "5860ee54b73d3d84f8af8a3c3fc996739755297d91e259314416378548ee8f6d",
+    "third_party/cua-driver/sdk/sources.md": "37a16ead99826044c613924df3e70121a19575e47cbf078c3271ff714883643b",
+    "third_party/cua-driver/macos-saved-steps.patch": "44be231a2751edc738a50c192483aaeaa861db987e46fc8172e9d057a500fc2a",
+    "third_party/cua-driver/LICENSE.md": "c0779290c1d4783169aa3dbfb55feb505e563ef8a004bbf55298ceffcfbda8d9",
+    "third_party/onepassword-sdk/LICENSE": "73640cd487337718201bbec4ae0b9bcdac152192ddf263d927e27a98a30da6b1"
   },
   "projectAuthors": [
     "tigerthong1102"

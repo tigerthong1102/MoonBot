@@ -90,6 +90,30 @@ def component_report(data):
         yield c
 
 
+def desktop_notices(files, policy):
+    roots = [name[:-len('app.asar')] for name in ('Contents/Resources/app.asar', 'resources/app.asar') if name in files]
+    require(len(roots) == 1, 'Expected one desktop resources tree')
+    root = roots[0]
+    mac = root.startswith('Contents/')
+    windows = 'StartupBot.exe' in files
+    expected = {
+        'Electron-LICENSE': '5154e165bd6c2cc0cfbcd8916498c7abab0497923bafcd5cb07673fe8480087d',
+        'Electron-LICENSES.chromium.html': ('c971fa90cb787337e9df73773f3b43cd5621f035e53cded439bd927b3b759e0c' if windows
+                                            else '7ae82e97b8a60b9d97871e0e11a05285aea2d42bef665f93f6a4f415235839ed'),
+        '1password-sdk-LICENSE.txt': policy['notices']['third_party/onepassword-sdk/LICENSE'],
+        'native-sources.md': policy['notices']['third_party/native-runtime/README.md'],
+        'cua-driver-LICENSE.txt': policy['notices']['third_party/cua-driver/LICENSE.md'],
+    }
+    if mac or windows or root+'cua-sdk/cua-sdk.mjs' in files:
+        for path, digest in policy['notices'].items():
+            if path.startswith('third_party/cua-driver/sdk/'):
+                expected['cua-sdk/'+Path(path).name] = digest
+    if mac:
+        expected['cua-sdk/macos-saved-steps.patch'] = policy['notices']['third_party/cua-driver/macos-saved-steps.patch']
+    for name, digest in expected.items():
+        require(files.get(root+'licenses/'+name) == digest, 'Missing or stale desktop attribution '+name)
+
+
 def check(product, target, head, output, release=False):
     guard = Guard()
     files, modules, problems = {}, {}, []
@@ -137,6 +161,8 @@ def check(product, target, head, output, release=False):
                 path = 'public/novnc-NOTICE.txt' if name.endswith('novnc-NOTICE.txt') else ('LICENSE' if name.endswith('LICENSE.txt') else 'NOTICE')
                 if digest != guard.policy['notices'][path]:
                     problems.append('Stale attribution '+name)
+    if product == 'desktop':
+        desktop_notices(files,guard.policy)
     for suffix in REQUIRED[product]:
         if not any((p == suffix or p.endswith('/'+suffix)) and h != sha(b'') for p,h in files.items()):
             problems.append('Missing '+suffix)

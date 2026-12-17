@@ -1693,7 +1693,6 @@ class Session(
             if (landing.isRendered(_state.value)) return
             landing.leaf(_state.value)
         }
-        // Account history is linear. Walk back from the loaded leaf so interrupted reads leave no gap.
         if (!activeClient.connection.isMobileAccount || initialLeaf == null) {
             val page = activeClient.messagesAround(hit.threadId, hit.messageId)
             currentCoroutineContext().ensureActive()

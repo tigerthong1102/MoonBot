@@ -199,7 +199,6 @@ data class CompanionState(
             val owner = botForThread(thread) ?: continue
             val oldOwner = previous.botForThread(thread) ?: continue
             if (owner.id != oldOwner.id) continue
-            // A search window can include the root but still be missing intervening pages.
             if (!more && cached.first().parentId != null) continue
             if ((1 until cached.size).any { cached[it - 1].id != cached[it].parentId }) continue
             val fresh = messages[thread]

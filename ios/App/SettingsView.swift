@@ -210,12 +210,14 @@ struct SettingsView: View {
                 Text("Changes the language inside StartupBot. Buttons drawn by iOS itself follow the phone's language, which you can set for this app in iOS Settings.")
             }
 
-            if session.connection != nil && !session.isMobileAccount {
+            if session.connection != nil {
                 Section("Workspace") {
-                    NavigationLink {
-                        AiTwinView().id(session.connection?.id)
-                    } label: {
-                        Label("AI Twin", systemImage: "sparkles")
+                    if !session.isMobileAccount {
+                        NavigationLink {
+                            AiTwinView().id(session.connection?.id)
+                        } label: {
+                            Label("AI Twin", systemImage: "sparkles")
+                        }
                     }
 
                     NavigationLink {
@@ -229,7 +231,7 @@ struct SettingsView: View {
                         }
                     }
 
-                    if session.canAdminister {
+                    if !session.isMobileAccount && session.canAdminister {
                         NavigationLink {
                             ConnectedAppsView()
                         } label: {

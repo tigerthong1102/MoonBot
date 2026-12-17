@@ -297,9 +297,9 @@ fun SettingsScreen(
                 }
             }
 
-            if (!mobileAccount && (onOpenRoutines != null || onOpenConnectedApps != null || onOpenVoice != null)) {
+            if (onOpenRoutines != null || (!mobileAccount && (onOpenConnectedApps != null || onOpenVoice != null))) {
                 SettingsSection(stringResource(R.string.ui_workspace)) {
-                    if (connection != null) {
+                    if (connection != null && !mobileAccount) {
                         SettingsButton(stringResource(R.string.ai_twin_title)) { showingTwin = true }
                     }
                     onOpenRoutines?.let { openRoutines ->
@@ -309,20 +309,22 @@ fun SettingsScreen(
                             onClick = openRoutines,
                         )
                     }
-                    onOpenConnectedApps?.let { openConnectedApps ->
-                        SettingsButton(
-                            text = stringResource(R.string.ui_connected_apps),
-                            onClick = openConnectedApps,
-                        )
+                    if (!mobileAccount) {
+                        onOpenConnectedApps?.let { openConnectedApps ->
+                            SettingsButton(
+                                text = stringResource(R.string.ui_connected_apps),
+                                onClick = openConnectedApps,
+                            )
+                        }
+                        onOpenVoice?.let { openVoice ->
+                            SettingsButton(
+                                text = stringResource(R.string.ui_voice),
+                                icon = R.drawable.ic_phone,
+                                onClick = openVoice,
+                            )
+                        }
+                        Footnote(stringResource(R.string.ui_settingspolicy_workspace_footer))
                     }
-                    onOpenVoice?.let { openVoice ->
-                        SettingsButton(
-                            text = stringResource(R.string.ui_voice),
-                            icon = R.drawable.ic_phone,
-                            onClick = openVoice,
-                        )
-                    }
-                    Footnote(stringResource(R.string.ui_settingspolicy_workspace_footer))
                 }
             }
 

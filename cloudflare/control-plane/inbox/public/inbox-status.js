@@ -19,7 +19,6 @@ export function inboxStatus(element) {
   };
 }
 
-// Keep an open list in sync without rebuilding unchanged buttons under keyboard focus.
 export function blockedPeopleSync({ current, open, read, render }) {
   let latest = 0, shown;
   return async function refreshBlocked() {

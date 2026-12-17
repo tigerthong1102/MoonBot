@@ -183,7 +183,6 @@ public struct CompanionState: Sendable {
         for (thread, more) in previous.hasMore {
             guard let cached = previous.messages[thread], !cached.isEmpty,
                   let owner = bot(forThread: thread), previous.bot(forThread: thread)?.id == owner.id else { continue }
-            // A search window can include the root but still be missing intervening pages.
             guard more || cached.first?.parentId == nil,
                   zip(cached, cached.dropFirst()).allSatisfy({ $0.id == $1.parentId }) else { continue }
             if let fresh = messages[thread] {

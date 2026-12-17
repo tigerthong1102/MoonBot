@@ -324,7 +324,6 @@ export async function inboxRoutes(req: Request, env: InboxEnv, user: string, ctx
         OR (r.owner!=?1 AND owner.email=?2))
       ORDER BY (SELECT count(*) FROM inbox_members WHERE room=r.id AND state='active') DESC,r.created,r.id LIMIT 1`;
     if (input.kind === "direct") {
-      // Reopening a room sends nothing. A guest invitation is still outreach.
       if (!input.guest) {
         const known = await db.prepare(direct).bind(user, title).first<string>("id");
         if (known) return json({ id: known });

@@ -33,6 +33,7 @@ private struct RouterForm: View {
     @State private var receipt: PersonalRouter?
     @State private var prompt = ""
     @State private var operation: Task<Void, Never>?
+    @State private var unavailable = false
     @State private var failed = false
     @State private var uncertain = false
     @State private var confirm = false
@@ -70,7 +71,7 @@ private struct RouterForm: View {
                     Text("Authorize OpenRouter for this session. StartupBot stores the encrypted key on its gateway.", tableName: "PersonalRouter")
                     Button("Connect") { run { try await connect() } }
                 }
-            } else if catalog?.enabled == false {
+            } else if unavailable || catalog?.enabled == false {
                 Text("Current provider (unavailable)")
             }
             if uncertain {
@@ -141,7 +142,16 @@ private struct RouterForm: View {
         }
         guard account == nil || owner == account else { throw CancellationError() }
         account = owner
-        let status = try await fetch(.status)
+        let status: PersonalRouter
+        do {
+            status = try await fetch(.status)
+        } catch APIError.status(code: 404, message: _) {
+            catalog = nil
+            choice = nil
+            unavailable = true
+            return
+        }
+        unavailable = false
         catalog = status
         if status.enabled == true, status.connected == true {
             catalog = try await fetch(.models)

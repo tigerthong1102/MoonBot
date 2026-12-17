@@ -1847,7 +1847,6 @@ final class Session: ObservableObject {
         guard isCurrent(client, generation: generation) else { throw CancellationError() }
         if landing.isRendered(in: state) { return }
         let revision = state.clearRevisions[hit.threadId]
-        // Account history is linear. Walk back from the loaded leaf so interrupted reads leave no gap.
         if !isMobileAccount || landing.leaf(in: state) == nil {
             let leafAtRequest = landing.leaf(in: state)
             let page = try currentResult(try await client.messages(threadId: hit.threadId, around: hit.messageId), using: client, generation: generation)

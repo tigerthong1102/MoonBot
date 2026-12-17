@@ -92,6 +92,11 @@ class Boundaries(unittest.TestCase):
             self.assertTrue(self.guard.presync(tmp,plan))
             p['imports'][pin] = dict(evidence='review fixture',plan=sha(json.dumps(plan,sort_keys=True).encode()))
             self.assertFalse(self.guard.presync(tmp,plan))
+            merged = subprocess.check_output(['git','-C',tmp,'-c','user.name=CI',
+                '-c','user.email=ci@example.invalid','commit-tree',pin+'^{tree}','-p',base,'-p',pin,'-m','merge']).decode().strip()
+            run('update-ref','HEAD',merged)
+            self.assertFalse(self.guard.post(tmp,base,'HEAD'))
+            run('update-ref','HEAD',pin)
             (root/'NOTICE').write_text('new terms')
             (root/'alias.js').write_bytes(self.payload)
             changed = save()

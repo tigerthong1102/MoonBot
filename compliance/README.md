@@ -106,3 +106,25 @@ container layers and each service, keep those channels closed.
 For a correction, revert the affected PR on a branch, keep release disabled,
 and run the same controls on the new tip. Retain audit hashes and old
 notices. Never restore a raw Enterprise parent as a rollback.
+
+## Worker handoff
+
+Use a fresh output directory for every configuration. For example, from
+the project root, with OUT set to a new absolute directory, run
+
+```sh
+worker=cloudflare/control-plane
+pnpm exec wrangler deploy --dry-run --config "$worker/wrangler.jsonc" --outdir "$OUT/raw" --metafile "$OUT/meta.json"
+node scripts/worker-notices.mjs "$worker" "$OUT/meta.json" "$OUT/payload"
+python3 -B compliance/artifact.py cloud "$OUT/payload" "$OUT/cloud.cdx.json"
+```
+
+Retain the metafile with the evidence. The local handoff includes the
+single emitted JS file, the source acknowledgements and notices for
+contributing npm files. Maps, Wrangler bindings, external assets, linked
+services and live deployments are outside that package. The two
+@better-auth/utils archives declare MIT in both package metadata and
+the release READMEs at [0.4.2](https://github.com/better-auth/utils/blob/b20329a32d78f1f9bcc088bbd6f982b28c4192f1/README.md)
+and [0.5.0](https://github.com/better-auth/utils/blob/f03c1c76aff7bfa3f4de4af47b112315c770a0d1/README.md).
+They omit the text. Preserve the [maintainer's subsequent MIT notice](https://github.com/better-auth/utils/blob/ef522888b7b2ff77ca13f0afb476dfae8f297862/LICENSE)
+as a supplement. Confirm applicability before distribution.

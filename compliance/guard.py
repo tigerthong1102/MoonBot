@@ -170,6 +170,9 @@ class Guard:
         return issues
 
     def post(self, repo, base, head):
+        # Compare commit IDs even when CI checked out a synthetic merge as HEAD.
+        base, head = (git(repo, 'rev-parse', '--verify', '--end-of-options', ref+'^{commit}').decode().strip()
+                      for ref in (base, head))
         previous = tree(repo, base)
         current = tree(repo, head)
         issues = self.scan(repo, current, previous)

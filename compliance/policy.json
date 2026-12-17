@@ -155,7 +155,8 @@
     "third_party/hpke-js/core-LICENSE.txt": "ab49bdfb96b9c0117f908b82eb1f690be42028658f5a52fba5553b95fa90cd35",
     "third_party/provider-icons/LICENSE-Lobe-Icons.txt": "add9d7531d1b21646317a8958e38fc727506fa39d24bdecb44154d943c82753a",
     "packages/phone-protocol/src/open-bot-avatar/LICENSE": "891ecc8c486c4067b259a326895c539296e0a6d62afb9e2d21b410938badde24",
-    "third_party/agenticos-memory-evals/NOTICE": "2ff0049eb6b1df600493593e325e1c4486eef19430f0c0c856c717b72b2970d4"
+    "third_party/agenticos-memory-evals/NOTICE": "2ff0049eb6b1df600493593e325e1c4486eef19430f0c0c856c717b72b2970d4",
+    "third_party/bundle-licenses/better-auth-utils.txt": "b5052b5db9a8720634e5243aaf019269ddd93c2e43f46a09f72b99e0004c8680"
   },
   "projectAuthors": [
     "tigerthong1102"

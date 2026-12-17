@@ -1,5 +1,6 @@
 import { toolScopeWidens } from "../../shared/tool-scope.ts";
 import { failedTurnTool } from "../../shared/failed-turn.ts";
+import { lessonCommand } from "../skill-lesson.ts";
 import { admit } from "../admission.ts";
 import { engineMemory, memoryStopped } from "../engine-memory.ts";
 import { outOfProcesses } from "../process-shortage.ts";
@@ -114,7 +115,8 @@ export function createChiefNotices(deps: ChiefNoticeDeps) {
     if (roomRetries.size > 500) roomRetries.delete(roomRetries.keys().next().value!);
     const failedAt = Date.now();
     later(() => {
-      if (!store.bot(bot.id) || !store.taskByThread(bot.id, threadId)) return;
+      const current = store.taskByThread(bot.id, threadId);
+      if (!store.bot(bot.id) || !current || current.kenLesson) return;
       if (store.activePath(threadId).some((line) => line.role === "user" && line.at > failedAt)) return;
       if (deps.threadBusy(bot.id, threadId) || deps.threadQueued?.(bot.id, threadId)) return;
       continueRequest(bot.id, threadId, text)
@@ -125,6 +127,7 @@ export function createChiefNotices(deps: ChiefNoticeDeps) {
 
   /** Why a teammate's stopped thread cannot be retried now, in words a Chief can act on, or null. */
   function retryRefusal(botId: string, threadId: string): string | null {
+    if (store.taskByThread(botId, threadId)?.kenLesson) return "Only the teacher can continue a private lesson.";
     const blocked = deps.threadBusy(botId, threadId) ? (deps.threadSettling?.(threadId) ? "settling" : "running")
       : deps.threadQueued?.(botId, threadId) ? "queued" : null;
     if (blocked) return RETRY_BLOCKED[blocked];
@@ -213,9 +216,10 @@ export function createChiefNotices(deps: ChiefNoticeDeps) {
 
   function deliver(input: {
     chief: BotRecord | null; title: string; bot: BotRecord; threadId: string; chip: string; text: string; alreadyNotified: boolean;
-  }): "chief" | "person" {
+  }): "chief" | "person" | "suppressed" {
     const { chief, bot, threadId } = input;
     const task = store.taskByThread(bot.id, threadId);
+    if (task?.kenLesson) return "suppressed";
     const group = store.groupByThread(threadId);
     const tellThePerson = () => {
       if (!input.alreadyNotified) {
@@ -230,7 +234,7 @@ export function createChiefNotices(deps: ChiefNoticeDeps) {
     const person = chief && routing ? routing.personOf(chief) : null;
     if (!chief || !reachesChief(chief, bot, threadId)) return tellThePerson();
     const notices = store.tasks(chief.id).find((candidate) => (candidate.title === input.title || (input.title === INCIDENTS_THREAD_TITLE && candidate.title === OLD_INCIDENTS_THREAD_TITLE)) && !candidate.archivedAt &&
-        (!routing || routing.startedBy(candidate.threadId) === (person ?? undefined)))
+        !candidate.kenLesson && (!routing || routing.startedBy(candidate.threadId) === (person ?? undefined)))
       ?? store.createTask(chief.id, input.title, false, undefined, { botId: chief.id, name: chief.name, at: Date.now() }, undefined, undefined, undefined,
         routing && person ? (created) => routing.open(created.threadId, person) : undefined);
     if (!notices || notices.threadId === threadId) return tellThePerson();
@@ -273,7 +277,10 @@ export function createChiefNotices(deps: ChiefNoticeDeps) {
     const { bot, threadId } = input;
     if (deps.quietThread?.(bot.id, threadId)) return;
     const task = store.taskByThread(bot.id, threadId);
-    if (deps.assignerOf(threadId)) return;
+    if (task?.kenLesson || deps.assignerOf(threadId)) return;
+    // Setup may have failed before the first teaching command acquired a binding.
+    const context = incidentContext(store.messagesFor(threadId));
+    if (lessonCommand.test(context.lastRequest?.trim() ?? "")) return;
     const group = store.groupByThread(threadId);
     const incident: Incident = {
       kind: input.kind,
@@ -283,7 +290,7 @@ export function createChiefNotices(deps: ChiefNoticeDeps) {
       room: group?.name ?? null,
       detail: redactSecretsInText(input.detail),
       failure: { text: input.failure ?? input.detail, stopReason: input.facts?.stopReason },
-      ...incidentContext(deps.store.messagesFor(threadId)),
+      ...context,
     };
     const count = incidentLedger.note(threadId);
     if (count.muted) return;
@@ -311,7 +318,8 @@ export function createChiefNotices(deps: ChiefNoticeDeps) {
     if (input.kind !== "failed" || answered.startsWith(RETRY_LEAD) || !count.mayRetry || !retriesTeammateThread(input.detail, input.facts)) return report();
     const failedAt = Date.now();
     schedule(() => {
-      if (!store.bot(bot.id) || !store.taskByThread(bot.id, threadId)) return;
+      const current = store.taskByThread(bot.id, threadId);
+      if (!store.bot(bot.id) || !current || current.kenLesson) return;
       if (store.activePath(threadId).some((line) => line.role === "user" && line.at > failedAt)) return report({ notRetried: "someone wrote in that thread since" });
       retryThread({ chief, bot, threadId, unattended: true, automatic: true })
         .catch((error) => report({ notRetried: `its retry could not start (${error instanceof Error ? error.message : String(error)})` }));

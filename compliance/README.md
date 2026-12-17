@@ -128,3 +128,30 @@ the release READMEs at [0.4.2](https://github.com/better-auth/utils/blob/b20329a
 and [0.5.0](https://github.com/better-auth/utils/blob/f03c1c76aff7bfa3f4de4af47b112315c770a0d1/README.md).
 They omit the text. Preserve the [maintainer's subsequent MIT notice](https://github.com/better-auth/utils/blob/ef522888b7b2ff77ca13f0afb476dfae8f297862/LICENSE)
 as a supplement. Confirm applicability before distribution.
+
+## Internal qualification record, 2026-12-17
+
+Application revision `4b383be5a7acdb1e72bd04f1f200d61eba3bd5bc`.
+The archive checker in `3ae40cac50f518ad1f6eb3deb473fdc8c81636ab`
+counts AppleDouble sidecars as files. The actual notice must exist
+separately with the approved digest. The mounted app count includes
+ASAR members. Its outer ad hoc DMG had SHA-256
+`60c326edf7fcc570f1677fbb099c67c61c83bf173279f6cf41412e1c69055f86`.
+
+| Internal sample | Files | SHA-256 of wrapper or directory manifest |
+| --- | ---: | --- |
+| Mounted macOS arm64 app | 3293 | `75dcbfca0a6205962161c848826a27ed96694a31aac8b4e5abf8341b3f88e5eb` |
+| npm tarball | 2024 | `57f2eeb1a735a41f61b912f206ef8a633dccc7b768ad733a1516dc203019e966` |
+| Unsigned Android AAB | 598 | `49404abf0629c58beab25114d6a9dff6c8ee4d4c667c012df6840070bd73fb58` |
+| Unsigned device archive ZIP | 758 | `f9961736b4c581dc661399c4fdbc33323c6d370483787ddb3a135fb3736172b5` |
+| Renderer directory | 873 | `1c09de8a0673b8e28af052cc3a41d3fbab4844a25db3912d5f33f1e9e54d87a7` |
+| Packaged server directory | 336 | `7407546e57cfbc2092ded619e302742a44d1ed8c1a12aeceba2fc1ec80b9b023` |
+
+These samples carry no approval to ship. Keep the original source and
+SBOM pair with each build. Running the checker on another revision, signing
+a new wrapper or replacing a component requires new evidence. For store
+distribution, inspect the delivered application separately. For historical
+redistribution, the removal commit does not remove any earlier Git objects.
+Keep third-party brand grants, linked native sources, SDK and service rights,
+the contents of older public downloads and public repository history on
+the release checklist until resolved. See LICENSING.md and LICENSE_GAP.md.

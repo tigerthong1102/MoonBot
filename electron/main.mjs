@@ -3024,7 +3024,7 @@ app.whenReady().then(async () => { launchRecord.mark("ready");
       if (!desktopRemoteAccess) return null;
       if (!desktopCompanionRelay) return Promise.reject(new Error("Companion connection unavailable"));
       return fetch(`http://127.0.0.1:${desktopCompanionRelay.port}/api/live/call`, init);
-    }, place: () => homeWindow.placeOrigin(), cloudFetch: (...args) => session.defaultSession.fetch(...args), asleep: origin => homeWindow.asleepAt(origin), busy: () => ((oneHome.oneHome.busy() || ownHome?.busy()) && "move") || (computerSharing?.busy() && "lending") || (talk.busy() && "talk") || (companyBackupController || companyRestoreCommitting ? "backup" : null) }), desktopPrefs); alwaysOnHome.start(powerMonitor);
+    }, place: () => homeWindow.placeOrigin(), cloudFetch: (...args) => session.defaultSession.fetch(...args), asleep: origin => homeWindow.asleepAt(origin), busy: () => ((oneHome.oneHome.busy() || ownHome?.busy()) && "move") || (computerSharing?.busy() && "lending") || (talk.busy() && "talk") || (companyBackupController || companyRestoreCommitting ? "backup" : null) }), desktopPrefs, nativeT); alwaysOnHome.start(powerMonitor);
   refreshApplicationMenu();
   openWindowForLink = () => {
     if (!mainWindow || mainWindow.isDestroyed()) createWindow({ deferNavigation: homeWindow.current().kind !== "computer" });

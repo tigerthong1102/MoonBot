@@ -243,17 +243,17 @@ export function attachUpdaterWindow(mainWindow) {
   win = mainWindow;
 }
 
-export async function startUpdater(signals = null, given = null) {
+export async function startUpdater(signals = null, given = null, t = null) {
   prefs = given;
   const policy = desktopUpdatePolicy(app);
   if (!policy) {
     updaterCoordinator = null;
     setState({ status: "idle", disabled: true });
-    if (app.isPackaged && ["win32", "linux"].includes(process.platform) && app.getName().toLowerCase() === "startupbot") {
+    if (t && app.isPackaged && ["win32", "linux"].includes(process.platform) && app.getName().toLowerCase() === "startupbot") {
       const showNotice = () => void notice({
         target: process.platform + "-" + process.arch,
         current: app.getVersion(),
-        locale: app.getLocale(),
+        t,
         enabled: () => automatic() && Boolean(win && !win.isDestroyed() && win.isVisible() && win.isFocused()),
         request: fetch,
         prompt: options => dialog.showMessageBox(win, options),

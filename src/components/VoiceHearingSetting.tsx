@@ -86,7 +86,7 @@ export function VoiceHearingSetting() {
         {toggle}
       </div>
       {on && (
-        <div className="flex items-center justify-between gap-4 px-3 py-2.5">
+        <div data-hearing-language="" className="px-3 py-2.5">
           <div className="min-w-0">
             <div className="text-[14px] font-medium leading-5 text-ink">{t("voice.hearLanguage")}</div>
             <div className="mt-0.5 text-[12px] leading-4 text-ink-secondary">{t("voice.hearLanguage.help")}</div>

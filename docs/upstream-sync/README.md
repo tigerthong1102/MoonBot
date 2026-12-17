@@ -37,7 +37,7 @@ pnpm i18n:verify
 pnpm exec vitest run src/locales/registry.test.ts src/components/VoiceHearingSetting.test.ts server/host/first-hour.test.ts server/setup-suggestions.test.ts
 ```
 
-Use 简体中文 and 繁體中文 as the native names. Use Simplified Chinese and Traditional Chinese for the corresponding English names. Keep `zh`, `zh-tw`, the platform mappings and regional aliases for saved choices and fallback. Check new language lists, `Intl.DisplayNames` calls and model prompts for regional labels. Prefer the shipping registry and `chineseScript` for Chinese script choices. Preserve genuine territory names in settings for billing, currency, time zones and service regions. Stage the reviewed changes along with the merge.
+Use 简体中文 and 繁體中文 as the native names. Use Simplified Chinese and Traditional Chinese for the corresponding English names. Keep `zh`, `zh-tw`, the platform mappings and regional aliases for saved choices and fallback. The command also restores the known English prompt lookups in first-hour setup, suggestions and quick actions when present. Check new language lists, `Intl.DisplayNames` calls and model prompts for regional labels. Prefer the shipping registry and `chineseScript` for Chinese script choices. Preserve genuine territory names in settings for billing, currency, time zones and service regions. Stage the reviewed changes along with the merge.
 
 ## Verify the result
 

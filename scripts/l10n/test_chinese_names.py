@@ -5,7 +5,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from chinese_names import LABELS, check, review_versions
+from chinese_names import LABELS, check, restore_prompt, review_versions
 from resources import DATA, ROOT, digest, read
 
 
@@ -45,6 +45,30 @@ class ScriptNames(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Swift"):
                 check(root, write=True)
             self.assertIn(b"Changed", index.read_bytes())
+
+    def test_upstream_prompt_uses_script_before_fallback(self):
+        for name in ("first-hour.ts", "quick-actions.ts", "setup-suggestions.ts"):
+            path = Path(name)
+            first = name == "first-hour.ts"
+            code = "language" if first else "place.languageCode"
+            lookup = 'new Intl.DisplayNames(["en"], { type: "language" }).of(' + code + ')'
+            line = ('return (language && ' + lookup + ') || "fallback";' if first
+                    else 'try { language = ' + lookup + ' ?? "English"; } catch { language = "English"; }')
+            source = 'import { a } from "./module.ts";\r\n  ' + line
+            result = restore_prompt(source, path)
+            self.assertIn(f"chineseScript({code})?.english", result)
+            self.assertEqual(restore_prompt(result, path), result)
+            self.assertEqual(result.count("\r\n"), 2)
+            self.assertEqual(result.count("import { chineseScript }"), 1)
+            with self.assertRaisesRegex(ValueError, "prompt"):
+                restore_prompt(source + "\n" + line, path)
+
+    def test_prompt_sync_restores_the_multiline_product_lookup(self):
+        path = ROOT / "server/setup-suggestions.ts"
+        current = path.read_text(encoding="utf-8")
+        unguarded = current.replace("chineseScript(place.languageCode)?.english ?? ", "")
+        self.assertNotEqual(current, unguarded)
+        self.assertEqual(restore_prompt(unguarded, path), current)
 
     def test_profile_equivalence_is_specific_to_the_display_name_edit(self):
         for code in LABELS:

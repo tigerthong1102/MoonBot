@@ -35,6 +35,29 @@ def replace_one(text, pattern, value, path):
     return result
 
 
+def restore_prompt(text, path):
+    # Only the known upstream expressions are safe to change without inspecting the caller.
+    first_hour = path.name == "first-hour.ts"
+    display = 'new Intl.DisplayNames(["en"], { type: "language" }).of'
+    code = "language" if first_hour else "place.languageCode"
+    prefix = "return " if first_hour else "language = "
+    lookup = ("(language && " if first_hour else "") + display + f"({code})"
+    guard = f"chineseScript({code})?.english " + ("|| " if first_hour else "?? ")
+    raw = prefix + lookup
+    if raw not in text:
+        return text
+    module = ("../../" if first_hour else "../") + "shared/localization/languages.ts"
+    statement = 'import { chineseScript } from "' + module + '";'
+    if text.count(raw) != 1 or not re.search(r"^[ \t]*(?:try \{ )?" + re.escape(raw), text, re.M):
+        raise ValueError(f"Inspect the language prompt in {path}")
+    if statement not in text:
+        if "chineseScript" in text or module in text or not re.search("^import ", text, re.M):
+            raise ValueError(f"Inspect language imports in {path}")
+        newline = "\r\n" if "\r\n" in text else "\n"
+        text = re.sub("^import ", statement + newline + "import ", text, count=1, flags=re.M)
+    return text.replace(raw, prefix + guard + lookup)
+
+
 def corrections(root):
     registry = root / "shared/localization/registry.json"
     names = root / "shared/app-language-names.json"
@@ -75,6 +98,11 @@ def corrections(root):
             pattern = rf"^([ \t]*\* entry offering ){script}中文[（(][^）)\r\n]+[）)](?=\. \*/)"
             text = re.sub(pattern, lambda m: m[1] + LABELS[code][0], text, flags=re.M)
         updated[path] = text
+    for prompt in ("server/host/first-hour.ts", "server/setup-suggestions.ts", "server/quick-actions.ts"):
+        path = root / prompt
+        if path.is_file():
+            originals[path] = path.read_bytes().decode("utf-8")
+            updated[path] = restore_prompt(originals[path], path)
     return {path: text for path, text in updated.items() if originals[path] != text}
 
 

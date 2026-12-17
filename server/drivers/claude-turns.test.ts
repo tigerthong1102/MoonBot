@@ -578,7 +578,7 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     await fx.create(undefined, { FAKE_CLAUDE_VERSION: "2.1.284", FAKE_CLAUDE_KEEP_BASH: "1" });
     await fx.instance.adapter.sendTurn({
       threadId: "lesson", text: "Teach me", noTools: true, guestConfined: true, approvalMode: "ask",
-      toolScope: { allow: ["native:*"] }, mcpFromUserConfig: false,
+      toolScope: { allow: [] }, mcpFromUserConfig: false,
     });
     await fx.recorder.until((e) => e.type === "turn.completed");
     expect(JSON.stringify(fx.recorder.events)).toContain("did not confirm a tool-free session");

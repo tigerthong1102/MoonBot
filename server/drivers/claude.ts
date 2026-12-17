@@ -653,7 +653,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       requirePayer(environment(turn.model));
       if (turn.internalDeliveryOnly) turn = { ...turn, guestConfined: true, approvalMode: "ask", approvalModeNow: () => "ask", mcpFromUserConfig: false, userSkillsDir: undefined };
       if (startupModelRefresh) await startupRefreshNow(startupModelRefresh);
-      turn = { ...turn, toolScope: assertToolScopeSupported(DRIVER_KIND, turn.toolScope) };
+      turn = { ...turn, toolScope: turn.noTools ? { allow: [] } : assertToolScopeSupported(DRIVER_KIND, turn.toolScope) };
       if (config.managedModels && (!turn.model || !config.managedModels.includes(turn.model))) throw new Error("This model is not assigned to this workspace.");
 
       if (config.managed && (!turn.model || turn.model.includes("::") || !config.configDir ||

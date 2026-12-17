@@ -1,17 +1,19 @@
 import { createHash } from "node:crypto";
 import { redactSecretsInText } from "../shared/redact.ts";
-import { narrowsNativeTools } from "../shared/tool-scope.ts";
 import { TOOL_SCOPE_SUPPORT } from "../shared/tool-scope-support.ts";
 import type { WireMessage } from "../shared/wire.ts";
 import { lessonCommand, ownerLesson, personal } from "./skill-lesson.ts";
 import type { TaskRecord } from "./task-record.ts";
 
-// A private lesson may not inherit an MCP server or a prior tool session.
-// MCP-only drivers handle their native tools separately via noTools or shell confinement.
-export function privateLessonSettings(engine: string, original: unknown, confined: boolean) {
-  const mcpOnly = TOOL_SCOPE_SUPPORT[engine as keyof typeof TOOL_SCOPE_SUPPORT] === "mcp";
+// Ask mode and a restricted shell cannot disable standing native permissions.
+// Claude also supports an all-off launch and verifies the empty inventory on init.
+export function privateLessonSettings(engine: string, confined: boolean) {
+  const support = TOOL_SCOPE_SUPPORT[engine as keyof typeof TOOL_SCOPE_SUPPORT];
+  if (support !== "native-and-mcp" && !(engine === "claudeAgent" && confined)) {
+    throw new Error("Private lessons require a tool-free session. Choose an engine that can disable all native and connected tools.");
+  }
   return {
-    toolScope: { allow: mcpOnly && !narrowsNativeTools(original) ? ["native:*"] : [] },
+    toolScope: { allow: [] },
     noTools: true, noEngineImages: true as const, mcpFromUserConfig: false,
     sessionReset: true, resumeCursor: undefined, ...(confined ? { guestConfined: true } : {}),
   };

@@ -7673,6 +7673,7 @@ async function beginTurn(
         save: kenLesson => { if (!directTurnClaimIsCurrent(botId, dispatchClaimId, threadId) || !store.patchTask(botId, threadId, { kenLesson })) throw new DirectTurnSetupCancelled("training task changed"); },
       }, providerText);
       const privateLesson = Boolean(task.kenLesson || lesson), skillAuthoring = authoring && !privateLesson;
+      const lessonSettings = privateLesson ? privateLessonSettings(instance.driverKind, instance.adapter.capabilities.guestTurns === "confined") : undefined;
       const skillCommandText = supportsWorkspaceFiles(instance.driverKind)
         ? skillsHost.expandSkillCommand(bot, threadId, providerText, instance, personLine ? activeMessages.filter((line) => skipTranscript.has(line.id)) : [], (personLine && !userMessage.relayed && !startedOutside(threadId)) || ["schedule", "manual", "startup"].includes(opts?.automationSource ?? ""), cloudGuestOpened(threadId) || botApiThread(threadId), { generation: dispatchClaimId, message: userMessage.id })
         : providerText;
@@ -8295,7 +8296,7 @@ async function beginTurn(
         mentionTurn: tagged.length > 0,
         integrations,
         ...(integrations.browser && browserIsThePlace(turnSurfacePlan(bot, undefined, threadId, true)) ? { preloadBrowserTools: true } : {}),
-        ...(privateLesson ? privateLessonSettings(instance.driverKind, toolScope, instance.adapter.capabilities.guestTurns === "confined") : skillsHost.turnSettings(bot, threadId, instance, managedPolicy.restrictsMcp(), cwd)),
+        ...(lessonSettings ?? skillsHost.turnSettings(bot, threadId, instance, managedPolicy.restrictsMcp(), cwd)),
         ...(delivery ? { guestConfined: true, internalDeliveryOnly: true, confinedWhy: INTERNAL_DELIVERY_ONLY, mcpFromUserConfig: false, userSkillsDir: undefined, sessionReset: true, resumeCursor: undefined } : {}),
         cwd, ...(worksInWorkspace || guestConfined || cloudGuestOpened(threadId) ? {} : { toolResultFolder: messageFileRootsForThread(bot.id, threadId).find((root) => root !== ATTACHMENTS_DIR) }),
         botSettingsFile: privateLesson ? undefined : botSettingsFile(bot),

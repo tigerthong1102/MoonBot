@@ -3,6 +3,7 @@ import { Loader2, PackageOpen, RefreshCw, Sparkles, X } from "lucide-react";
 import { updaterMessage, useUpdaterState } from "@/lib/updater";
 import { productName } from "../lib/brand";
 import { t } from "@/lib/i18n";
+import { openExternalLink } from "@/lib/app-links";
 import { NoticeToast } from "./NoticeCard";
 
 const primaryAction =
@@ -51,9 +52,10 @@ export function UpdateBanner({ sidebarIndicator = false }: UpdateBannerProps) {
   if (s?.updated && ["idle", "checking", "downloading", "preparing"].includes(s.status)) {
     return <UpdatedLine version={s.updated} onSeen={() => void window.ogb?.updater?.seen?.().catch(() => {})} />;
   }
-  if (!s || s.status === "idle" || s.status === "checking" || s.status === "downloading" || s.status === "preparing") return null;
+  const website = s?.status === "idle" && s.automatic !== false && s.websiteVersion;
+  if (!s || (s.status === "idle" && !website) || s.status === "checking" || s.status === "downloading" || s.status === "preparing") return null;
   if (sidebarIndicator && (s.status === "downloaded" || s.status === "installing")) return null;
-  const key = `${s.status}:${s.version ?? ""}`;
+  const key = `${s.status}:${website || s.version || ""}`;
   if (dismissed === key) return null;
   const updater = window.ogb!.updater!;
 
@@ -61,7 +63,7 @@ export function UpdateBanner({ sidebarIndicator = false }: UpdateBannerProps) {
   // Ubuntu system packages can't be swapped under a running app: the command is copied and a terminal opens.
   const handoff = s.installMode === "handoff";
 
-  const title =
+  const title = website ? t("update.card.title") :
     s.status === "downloaded"
       ? t("update.banner.ready", { app: productName(), version: s.version ?? "" })
       : installing
@@ -71,7 +73,7 @@ export function UpdateBanner({ sidebarIndicator = false }: UpdateBannerProps) {
         : s.status === "handed-off"
           ? t("update.banner.finishInTerminal")
           : t("update.banner.failed");
-  const subtitle =
+  const subtitle = website ? `${productName()} ${website} · startupbot.ai` :
     s.status === "downloaded"
       ? handoff
         ? t("update.banner.copyCommand")
@@ -130,6 +132,14 @@ export function UpdateBanner({ sidebarIndicator = false }: UpdateBannerProps) {
 
       {!installing && (
         <div className="mt-2.5 flex gap-2">
+          {website && (
+            <button
+              className={primaryAction}
+              onClick={() => void openExternalLink("https://startupbot.ai/download/").catch(() => {})}
+            >
+              {t("native.viewer.open")}
+            </button>
+          )}
           {s.status === "downloaded" && (
             <button
               onClick={() => {

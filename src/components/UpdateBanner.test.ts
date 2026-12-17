@@ -9,6 +9,7 @@ const fixture = vi.hoisted(() => ({ state: { status: "idle" } as UpdaterState })
 // As the real hook: no state without the desktop app's updater bridge.
 vi.mock("@/lib/updater", async (original) => ({ ...(await original<typeof import("@/lib/updater")>()), useUpdaterState: () => (window.ogb?.updater ? fixture.state : null) }));
 vi.mock("../lib/brand", () => ({ brand: () => ({ name: "StartupBot" }), productName: () => "StartupBot" }));
+import { setLocale } from "@/lib/i18n";
 import { UpdateBanner } from "./UpdateBanner";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -40,6 +41,22 @@ function serverPageBridge(origin: string, answered: boolean) {
 }
 
 describe("UpdateBanner", () => {
+  it("offers a localized nonmodal website update even with the sidebar open", () => {
+    const state = { status: "idle", disabled: true, websiteVersion: "1.0.3" } as const;
+    try {
+      setLocale("vi");
+      const html = render(state, undefined, true);
+      expect(html).toContain("Có bản cập nhật mới");
+      expect(html).toContain("StartupBot 1.0.3");
+      expect(html).toContain("Mở trong trình duyệt");
+      expect(html).toContain("Để sau");
+      expect(html).not.toContain('role="dialog"');
+      expect(render({ ...state, automatic: false })).toBe("");
+    } finally {
+      setLocale("en");
+    }
+  });
+
   it("shows the ready update and its restart on My Cloud's page", () => {
     const html = render({ status: "downloaded", version: "0.2.0" }, { location: { origin: CLOUD }, ogb: serverPageBridge(CLOUD, true) });
     expect(html).toContain("StartupBot 0.2.0 is ready");

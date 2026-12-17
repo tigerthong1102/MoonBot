@@ -1,7 +1,7 @@
 // macOS auto-update requires a signed app, so this runs only when packaged. electron-updater is vendored
 // because the packaged app ships no node_modules.
 import { notice } from "./desktop-notice.mjs";
-import { app, clipboard, dialog, ipcMain, shell } from "electron";
+import { app, clipboard, ipcMain } from "electron";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
@@ -243,27 +243,21 @@ export function attachUpdaterWindow(mainWindow) {
   win = mainWindow;
 }
 
-export async function startUpdater(signals = null, given = null, t = null) {
+export async function startUpdater(signals = null, given = null) {
   prefs = given;
   const policy = desktopUpdatePolicy(app);
   if (!policy) {
     updaterCoordinator = null;
     setState({ status: "idle", disabled: true });
-    if (t && app.isPackaged && ["win32", "linux"].includes(process.platform) && app.getName().toLowerCase() === "startupbot") {
-      const showNotice = () => void notice({
-        target: process.platform + "-" + process.arch,
-        current: app.getVersion(),
-        t,
-        enabled: () => automatic() && Boolean(win && !win.isDestroyed() && win.isVisible() && win.isFocused()),
-        request: fetch,
-        prompt: options => dialog.showMessageBox(win, options),
-        open: url => shell.openExternal(url),
-      });
-      setTimeout(() => {
-        if (!win || win.isDestroyed()) return;
-        if (win.isFocused()) showNotice();
-        else win.once("focus", showNotice);
-      }, 15_000).unref?.();
+    if (app.isPackaged && ["win32", "linux"].includes(process.platform) && app.getName().toLowerCase() === "startupbot") {
+      setTimeout(whenAutomatic(async () => {
+        const websiteVersion = await notice({
+          target: process.platform + "-" + process.arch,
+          current: app.getVersion(),
+          request: fetch,
+        });
+        if (websiteVersion && automatic()) setState({ websiteVersion });
+      }), 15_000).unref?.();
     }
     return;
   }

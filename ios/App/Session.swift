@@ -46,7 +46,14 @@ final class Session: ObservableObject {
     @Published private(set) var connections: [Connection] = []
     var isMobileAccount: Bool { connection?.serverEnvironmentId?.hasPrefix("startupbot-mobile:") == true }
     var canAdminister: Bool { connection?.canAdminister ?? false }
-    @Published private(set) var status: Status = .unpaired
+    @Published private(set) var status: Status = .unpaired {
+        didSet {
+            if status == .unauthorized {
+                aiPermission = nil
+                savedSharing?.setAllowed(false)
+            }
+        }
+    }
     @Published var actionError: String?
     @Published private(set) var focusedMessageId: String?
     @Published private(set) var notificationAuthorization: UNAuthorizationStatus = .notDetermined
@@ -68,7 +75,19 @@ final class Session: ObservableObject {
 
     func allowAI(_ allowed: Bool, for revision: UUID) {
         guard revision == clientRevision else { return }
-        aiPermission = allowed && client != nil ? revision : nil
+        guard client != nil, !allowed || status != .unauthorized else { return }
+        aiPermission = allowed ? revision : nil
+        savedSharing?.setAllowed(allowed)
+    }
+
+    private var savedSharing: AccountSharingPreference? {
+        guard isMobileAccount, let connection, let origin = connection.baseURL, let token,
+              !token.isEmpty, client?.connection.id == connection.id else { return nil }
+        return AccountSharingPreference(connection: connection.id, origin: origin.absoluteString, session: token)
+    }
+
+    private func restoreAccountSharing() {
+        if savedSharing?.allowed == true { aiPermission = clientRevision }
     }
 
     private var client: CompanionClient? {
@@ -189,6 +208,7 @@ final class Session: ObservableObject {
         client = fixtureClient
         connection = fixtureClient.connection
         status = .live
+        restoreAccountSharing()
         if let fleet { state.hydrate(fleet) }
     }
 
@@ -284,6 +304,7 @@ final class Session: ObservableObject {
             return
         }
         guard let stored else {
+            AccountSharingPreference.forget(saved.id)
             LocalChatDrafts.forget(saved.id)
             registry.remove(id: saved.id)
             persistRegistry()
@@ -388,6 +409,7 @@ final class Session: ObservableObject {
     /// Device tokens must remain in Keychain, separate from backed-up connection metadata.
     private func commitPairing(_ stored: Connection, token: String, winner: CompanionEndpoint? = nil) throws {
         try Keychain.save(token, for: stored.id)
+        AccountSharingPreference.forget(stored.id)
         LocalChatDrafts.forget(stored.id)
         let firstPairing = registry.connections.isEmpty
         var updatedRegistry = registry
@@ -508,6 +530,7 @@ final class Session: ObservableObject {
         }
         if wasActive { stopActiveRuntime() }
         preparedPhoneCredentials = preparedPhoneCredentials.filter { $0.value.connectionID != id }
+        AccountSharingPreference.forget(id)
         LocalChatDrafts.forget(id)
         Keychain.remove(id)
         registry.remove(id: id)
@@ -577,6 +600,7 @@ final class Session: ObservableObject {
         rotation = CandidateRotation(endpoints: saved.orderedEndpoints)
         let first = rotation.currentEndpoint.map(saved.dialing) ?? saved
         client = CompanionClient(connection: first, token: stored)
+        restoreAccountSharing()
         status = .connecting
     }
 

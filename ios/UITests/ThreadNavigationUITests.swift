@@ -112,6 +112,30 @@ final class ThreadNavigationUITests: XCTestCase {
     }
 
     @MainActor
+    func testFirstSendOffersInlineSharingWithoutAModalAndPreservesDeclinedDraft() {
+        let app = launchPreview(standalone: true)
+        app.buttons["threads-toggle.preview-pepper"].tap()
+        app.buttons["thread.preview-icloud"].tap()
+        assertThread("Triage iCloud", in: app)
+        XCTAssertFalse(app.alerts.firstMatch.exists)
+        let action = app.buttons["Allow and send"]
+        XCTAssertFalse(action.exists)
+        let input = app.descendants(matching: .any).matching(identifier: "message-input").firstMatch
+        input.tap()
+        input.typeText("Review the orchard notes")
+        XCTAssertTrue(action.waitForExistence(timeout: 5))
+        XCTAssertTrue(action.isHittable)
+        XCTAssertFalse(app.alerts.firstMatch.exists)
+        app.buttons["Not now"].tap()
+        XCTAssertFalse(action.exists)
+        waitForDraft("Review the orchard notes", in: input)
+        app.buttons["Send message"].tap()
+        XCTAssertTrue(action.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.alerts.firstMatch.exists)
+        waitForDraft("Review the orchard notes", in: input)
+    }
+
+    @MainActor
     func testStandaloneRosterAndComposerOnlyOfferAccountActions() {
         let app = launchPreview(standalone: true)
         XCTAssertTrue(app.buttons["New thread"].exists)

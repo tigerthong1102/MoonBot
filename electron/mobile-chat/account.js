@@ -15,6 +15,7 @@ const status = (key) => {
 const drafts = new Map();
 const receipts = new Map();
 let sendError;
+let preferencesOpen = false;
 function expire() {
   if (ended) return;
   ended = true;
@@ -30,14 +31,17 @@ function expire() {
 }
 function controls() {
   if (ended) return;
-  for (const id of ["loginButton", "legacyCode", "browserOpen", "accountSecurity", "logout", "change", "threads", "refresh", "older", "otp", "save"])
+  for (const id of ["loginButton", "legacyCode", "browserOpen", "accountSecurity", "logout", "change", "threads", "refresh", "older", "otp"])
     $(id).disabled = busy;
   $("email").readOnly = busy || !$("verify").hidden;
-  $("loginButton").disabled = busy || (!$("verify").hidden && !$("save").checked);
+  $("loginButton").disabled = busy || ($("otp").required && !$("otp").value.trim());
   $("create").disabled = busy || !view;
   $("send").disabled = busy || !view || view.phoneOnly || !$("prompt").value.trim() || !$("consent").checked;
   $("prompt").disabled = !view || view.phoneOnly;
   $("consent").disabled = !view || view.phoneOnly;
+  $("preferences").disabled = !view || view.phoneOnly;
+  $("sharing").hidden = !view || view.phoneOnly || !preferencesOpen;
+  $("preferences").setAttribute("aria-expanded", String(!$("sharing").hidden));
 }
 function queue() {
   if (!signed || ended) return;
@@ -97,6 +101,7 @@ async function read(threadId, before) {
     sendError = undefined;
     $("prompt").value = drafts.get(data.viewId) || "";
     $("consent").checked = false;
+    preferencesOpen = Boolean($("prompt").value.trim());
   }
   if (!changed && view) {
     const first = view.messages.findIndex((m) => m.id === data.messages[0]?.id);
@@ -152,10 +157,11 @@ $("login").onsubmit = (event) => {
       $("deviceCode").textContent = legacy ? "" : result.code;
       $("otp").hidden = $("codeLabel").hidden = !legacy;
       $("loginButton").textContent = t("sign");
+      $("loginButton").setAttribute("aria-describedby", "saving");
       status();
       requestAnimationFrame(() => $(legacy ? "otp" : "browserOpen").focus());
     } else {
-      await call("login", { otp: $("otp").value.trim(), save: $("save").checked });
+      await call("login", { otp: $("otp").value.trim(), save: true });
       $("otp").value = $("email").value = "";
       signed = true;
       $("login").hidden = true;
@@ -168,7 +174,8 @@ $("change").onclick = resetLogin;
 function resetLogin() {
   $("deviceCode").textContent = "";
   $("verify").hidden = $("change").hidden = true;
-  $("otp").required = $("save").checked = false;
+  $("otp").required = false;
+  $("loginButton").removeAttribute("aria-describedby");
   $("otp").value = "";
   $("legacyCode").hidden = false;
   $("loginButton").textContent = t("deviceLogin");
@@ -223,13 +230,24 @@ $("logout").onclick = () => {
 };
 $("refresh").onclick = () => run(() => read(view?.id));
 $("older").onclick = () => run(() => read(view.id, view.before));
-$("save").onchange = $("consent").onchange = controls;
+$("otp").oninput = controls;
+$("preferences").onclick = () => {
+  preferencesOpen = !preferencesOpen || (!$("consent").checked && Boolean($("prompt").value.trim()));
+  controls();
+  if (preferencesOpen) $("consent").focus();
+};
+$("consent").onchange = () => {
+  preferencesOpen = !$("consent").checked;
+  controls();
+  if (!preferencesOpen) $("prompt").focus();
+};
 $("prompt").oninput = () => {
   if (sendError && sendError !== "uncertain") {
     sendError = undefined;
     status();
   }
   if (view) drafts.set(view.viewId, $("prompt").value);
+  if (!$("consent").checked) preferencesOpen = Boolean($("prompt").value.trim());
   controls();
 };
 window.account.listen((event) => {
@@ -240,7 +258,7 @@ window.account.listen((event) => {
 });
 document.addEventListener("visibilitychange", queue);
 window.addEventListener("focus", queue);
-call("info").then(({ language, host, labels: catalog, skin, styles, maxMessageBytes: limit }) => {
+call("info").then(({ language, host, settingsLabel, labels: catalog, skin, styles, maxMessageBytes: limit }) => {
   const sheet = new CSSStyleSheet();
   sheet.replaceSync(styles);
   document.adoptedStyleSheets = [sheet];
@@ -254,6 +272,8 @@ call("info").then(({ language, host, labels: catalog, skin, styles, maxMessageBy
     if (key === "prompt" || key === "threads") $(key).setAttribute("aria-label", t(key));
     else $(key).textContent = t(key);
   }
+  $("preferences").title = settingsLabel;
+  $("preferences").setAttribute("aria-label", settingsLabel);
   $("prompt").placeholder = t("prompt");
   $("host").textContent = host;
   $("loginButton").textContent = t("deviceLogin");

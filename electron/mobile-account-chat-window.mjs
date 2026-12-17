@@ -16,6 +16,7 @@ function accountText(language) {
   const { t, intlTag } = nativeText.createNativeText({ saved: language });
   return {
     language: intlTag(),
+    settingsLabel: t("native.menu.settings"),
     maxMessageBytes: MAX_MESSAGE_BYTES,
     labels: {
       accountSecurity: t("native.accountChat.accountSecurity"),

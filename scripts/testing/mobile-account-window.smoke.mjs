@@ -149,6 +149,8 @@ async function smoke() {
         const label = await js(`document.getElementById("${key}").textContent`);
         assert.equal(label, text.t("native.accountChat." + key));
       }
+      assert.equal(await js("document.querySelector('#saving').textContent"), text.t("native.accountChat.saving"));
+      assert.equal(await js("document.querySelector('#save') === null && !document.querySelector('#consent').checked"), true);
       console.log("Account language " + text.language(), "PASS");
       await js("document.querySelector('#email').value='alice@example.test'");
       if (deviceMode) {
@@ -156,9 +158,9 @@ async function smoke() {
         await check("Device code shown", () => js(
           `!document.querySelector('#verify').hidden && !document.querySelector('#device').hidden &&
            document.querySelector('#deviceCode').textContent === "${code}" &&
-           document.querySelector('#otp').hidden && document.querySelector('#loginButton').disabled`,
+           document.querySelector('#otp').hidden && !document.querySelector('#loginButton').disabled`,
         ));
-        await js("document.querySelector('#save').click();document.querySelector('#loginButton').click()");
+        await js("document.querySelector('#loginButton').click()");
         await check("Waiting for approval", async () =>
           await js("document.querySelector('#status').textContent") === text.t("native.accountChat.devicePending") &&
           await js("document.querySelector('main').hidden && !document.querySelector('#loginButton').disabled"),
@@ -171,7 +173,7 @@ async function smoke() {
           "!document.querySelector('#verify').hidden && !document.querySelector('#otp').hidden && document.querySelector('#loginButton').disabled",
         ));
         await js(
-          "document.querySelector('#otp').value='12345678';document.querySelector('#save').click();document.querySelector('#loginButton').click()",
+          "document.querySelector('#otp').value='12345678';document.querySelector('#otp').dispatchEvent(new Event('input'));document.querySelector('#loginButton').click()",
         );
       }
     }
@@ -179,6 +181,9 @@ async function smoke() {
     await check("History on open", () =>
       js("document.querySelector('#transcript')?.innerText.includes('Phone before opening Mac')"),
     );
+    if (nativeMode) {
+      assert.ok(await js("document.querySelector('#sharing').hidden && document.querySelector('#preferences').getAttribute('aria-expanded') === 'false'"));
+    }
     await js(
       "document.querySelector('#prompt').value = 'Draft on Mac';document.querySelector('#prompt').dispatchEvent(new Event('input'))",
     );
@@ -196,8 +201,14 @@ async function smoke() {
         await js("document.documentElement.dataset.skin === 'midnight'") && await background() !== day,
       );
       assert.equal(await js("document.querySelector('#prompt').value"), "Draft on Mac");
+      assert.ok(await js("document.querySelector('#send').disabled && !document.querySelector('#sharing').hidden"));
+      assert.equal(await js("document.querySelector('#preferences').title"), text.t("native.menu.settings"));
+      await js("document.querySelector('#consent').click()");
+      assert.ok(await js("document.querySelector('#sharing').hidden && !document.querySelector('#send').disabled"));
+      await js("document.querySelector('#preferences').click(); document.querySelector('#consent').click()");
       assert.ok(await js("document.querySelector('#send').disabled"));
       await js("document.querySelector('#consent').click()");
+      console.log("Sharing can be withdrawn before sending PASS");
       const editPrompt = (value) => js(
         `document.querySelector('#prompt').value = ${JSON.stringify(value)};document.querySelector('#prompt').dispatchEvent(new Event('input'))`,
       );

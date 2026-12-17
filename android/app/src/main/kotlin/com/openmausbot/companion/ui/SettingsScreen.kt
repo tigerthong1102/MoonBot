@@ -643,6 +643,7 @@ private fun EraseMobileHistoryButton(session: Session) {
     val language = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].toLanguageTag()
     var busy by remember { mutableStateOf(false) }
     var erase by remember { mutableStateOf<(suspend () -> Unit)?>(null) }
+    Text(stringResource(R.string.mobile_save_history), style = MaterialTheme.typography.bodySmall)
     TextButton(enabled = !busy, onClick = {
         busy = true
         scope.launch {

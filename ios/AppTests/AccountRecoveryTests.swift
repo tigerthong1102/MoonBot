@@ -38,6 +38,31 @@ private final class BufferedAccountProtocol: URLProtocol {
 
 @MainActor
 final class AccountRecoveryTests: XCTestCase {
+    func testAccountSharingIsBoundToOneApprovedLogin() throws {
+        let id = UUID().uuidString
+        defer { AccountSharingPreference.forget(id) }
+        func make(_ token: String, host: String = "account") throws -> Session {
+            let origin = "https://\(host).example.test"
+            var connection = try XCTUnwrap(Connection.parse(origin))
+            connection.id = id
+            connection.serverEnvironmentId = "startupbot-mobile:" + origin
+            return Session(fixtureClient: CompanionClient(connection: connection, token: token), fixtureToken: token)
+        }
+        let first = try make("sb_mobile_first")
+        XCTAssertFalse(first.allowsAI)
+        first.allowAI(true, for: first.clientRevision)
+        XCTAssertTrue(try make("sb_mobile_first").allowsAI)
+        XCTAssertFalse(try make("sb_mobile_first", host: "other").allowsAI)
+        let next = try make("sb_mobile_next")
+        next.allowAI(true, for: first.clientRevision)
+        XCTAssertFalse(next.allowsAI)
+        first.allowAI(false, for: first.clientRevision)
+        XCTAssertFalse(try make("sb_mobile_first").allowsAI)
+        first.allowAI(true, for: first.clientRevision)
+        AccountSharingPreference.forget(id)
+        XCTAssertFalse(try make("sb_mobile_first").allowsAI)
+    }
+
     func testBufferedGreetingDoesNotBlockAccountOrUnlockPairedWorkspaces() async throws {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [BufferedAccountProtocol.self]
@@ -57,6 +82,8 @@ final class AccountRecoveryTests: XCTestCase {
         let disconnected = try make("stopped")
         let sessions = [live, revoked, paired, disconnected]
         defer { sessions.forEach { $0.disconnect() } }
+        revoked.allowAI(true, for: revoked.clientRevision)
+        XCTAssertTrue(revoked.allowsAI)
         for session in sessions { session.connect() }
         try await Task.sleep(for: .milliseconds(250))
         disconnected.disconnect()
@@ -67,6 +94,7 @@ final class AccountRecoveryTests: XCTestCase {
         XCTAssertEqual(live.state.bots.map(\.name), ["Fixture"])
         XCTAssertNil(live.state.cursor)
         XCTAssertEqual(revoked.status, .unauthorized)
+        XCTAssertFalse(revoked.allowsAI)
         XCTAssertTrue(revoked.state.bots.isEmpty)
         XCTAssertEqual(paired.status, .connecting)
         XCTAssertTrue(paired.state.bots.isEmpty)

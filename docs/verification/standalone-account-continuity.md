@@ -48,6 +48,22 @@ cancellation using controlled transports. They do not contact a paid provider.
    and remove a test reminder. Review and cancel a schedule without authorizing
    any runs. Export a synthetic transcript without sending it outside the app.
 
+## Account storage and first send
+
+Use an English QA build and an isolated account. Complete an email login and
+a browser-approved login. Both show the required account storage notice.
+Neither requires a separate history checkbox. Desktop handoff stays off unless
+chosen. Account history and permission to send a prompt to AI are independent.
+
+On iOS, open an idle conversation with default appearance settings. The avatar
+should remain in the header. Verify no sharing alert on open. Type a draft and
+choose Not now. Verify no request was sent and the draft remains. Reopen the
+inline control, then choose Allow and send once. Confirm one question and one
+answer. Relaunch with the same login. Sending should use the ordinary send
+button. Turn sharing off in Settings and confirm that the next draft requires
+a new decision. Also check a new login, a different account and a rejected
+session. A paired host must never inherit a standalone grant.
+
 ## Limits
 
 Fallback reads retrieve settled history. They cannot reconstruct token timing.

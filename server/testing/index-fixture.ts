@@ -1373,6 +1373,10 @@ export function useIndexServer(options: { starterChief?: boolean; generatedTitle
 /** One shared server and store: drain busy holds between tests so a leak fails in its own test, not the next one's 409. */
 export async function drainSharedServer(): Promise<void> {
     // One shared server and store: drain busy holds between tests so a leak fails in its own test, not the next one's 409.
+    fx.boatSlowGate?.release();
+    fx.boatSlowGate = null;
+    fx.managedBoatRenameGate?.release();
+    fx.managedBoatRenameGate = null;
     fx.managedBoatListGate?.release();
     fx.managedBoatListGate = null;
     fx.managedBoatCreateGate?.release();

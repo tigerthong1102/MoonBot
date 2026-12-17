@@ -175,6 +175,27 @@ describe("harness HTTP API", () => {
     }
   }, 45_000);
 
+  it("releases stalled Boat validation and rename waits when draining the shared server", async () => {
+    const validation = deferredGate();
+    const rename = deferredGate();
+    fx.boatSlowGate = validation;
+    fx.managedBoatRenameGate = rename;
+    try {
+      const released = new Set<string>();
+      void validation.wait.then(() => released.add("validation"));
+      void rename.wait.then(() => released.add("rename"));
+      await drainSharedServer();
+      expect(released).toEqual(new Set(["validation", "rename"]));
+      expect(fx.boatSlowGate).toBeNull();
+      expect(fx.managedBoatRenameGate).toBeNull();
+    } finally {
+      validation.release();
+      rename.release();
+      fx.boatSlowGate = null;
+      fx.managedBoatRenameGate = null;
+    }
+  });
+
   it("excludes new Boat turns, lifecycle actions, and bot deletion while a token change validates", async () => {
     let botId = "";
     const validation = deferredGate();
@@ -208,7 +229,7 @@ describe("harness HTTP API", () => {
       botId = "";
     } finally {
       validation.release();
-      fx.boatSlowGate = null;
+      if (fx.boatSlowGate === validation) fx.boatSlowGate = null;
       await changing?.catch(() => undefined);
       if (botId) await api("DELETE", `/api/bots/${botId}`).catch(() => undefined);
       await api("PUT", "/api/config", { box: { token: "" } }).catch(() => undefined);
@@ -252,7 +273,7 @@ describe("harness HTTP API", () => {
       botId = "";
     } finally {
       renameGate.release();
-      fx.managedBoatRenameGate = null;
+      if (fx.managedBoatRenameGate === renameGate) fx.managedBoatRenameGate = null;
       await provisioning?.catch(() => undefined);
       fx.managedBoatCreateMode = "refuse";
       fx.managedBoatCreateId = "bx_cdefghjk";

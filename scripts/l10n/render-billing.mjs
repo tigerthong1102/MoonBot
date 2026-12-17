@@ -25,7 +25,7 @@ const bundle = await build({
   define: { "process.env.NODE_ENV": '"production"', "import.meta.env": "{}", "import.meta.glob": "fixtureImages" },
 });
 const views = {
-  connection: ["connectionEmpty", "connectionForm", "connectionInline", "connectionCode"],
+  connection: ["connectionEmpty", "connectionForm", "connectionInline", "connectionCode", "addressHidden", "addressVisible"],
   language: ["languageSystem", "languageChoice", "languageMenu"],
   device: ["typed", "linked", "details", "guestShare", "ownerShare", "emptyShare", "phones", "shared", "removed", "serverCommands"],
   call: ["openai", "azure", "custom", "gemini", "elevenlabs", "fish", "codex", "overrideFish", "overrideOpen"],
@@ -81,20 +81,28 @@ try {
         }
         const close = root.querySelector(":scope > button[aria-label], [data-dialog-title] button");
         if (close && close.getBoundingClientRect().top < root.getBoundingClientRect().top - 1) failures.push("hidden close button");
+        const pairingDetails = root.querySelector("[data-pairing-details][open]");
+        if (pairingDetails) {
+          const address = pairingDetails.querySelector("[data-pairing-address]");
+          const cancel = pairingDetails.nextElementSibling;
+          if (innerHeight >= 568 && "${font}" === "16" && cancel.getBoundingClientRect().bottom > innerHeight + 1) failures.push("cancel below fold");
+          if (getComputedStyle(address).direction !== "ltr") failures.push("address direction");
+          if (address.scrollWidth > address.clientWidth + 1) failures.push("address clipped");
+        }
         const koreanForm = root.querySelector('form:is([data-place-add="connect-server"], [data-place-add="own-server"]):lang(ko)');
         if (koreanForm && getComputedStyle(koreanForm).wordBreak !== "keep-all") failures.push("Korean word wrapping");
         const heading = root.querySelector("#cloud-add-title");
         if (heading && heading.getBoundingClientRect().top < root.getBoundingClientRect().top) failures.push("hidden title");
         const warning = root.querySelector("#cloud-cancel-warning, p[data-autofocus]");
         if (warning && (warning.getBoundingClientRect().top < root.getBoundingClientRect().top || warning.getBoundingClientRect().top > innerHeight - 20)) failures.push("warning above viewport");
-        const nodes = root.querySelectorAll("button,textarea,[data-own-server-link],[data-own-server-code],p,h1,h2,h3,li,[data-composer-sources] input,[data-composer-sources] summary,[data-composer-sources] select:not([aria-hidden=true]),[data-ask-card=approval] bdi,[data-approval-scope],[data-share-bot] label,[data-share-bot] bdi,[data-share-bot] input,#confirm-dialog-body,legend,code,[role=status],[data-dialog-title],[data-setting-row]");
+        const nodes = root.querySelectorAll("button,[data-pairing-details] summary,textarea,[data-own-server-link],[data-own-server-code],p,h1,h2,h3,li,[data-composer-sources] input,[data-composer-sources] summary,[data-composer-sources] select:not([aria-hidden=true]),[data-ask-card=approval] bdi,[data-approval-scope],[data-share-bot] label,[data-share-bot] bdi,[data-share-bot] input,#confirm-dialog-body,legend,code,[role=status],[data-dialog-title],[data-setting-row]");
         for (const node of nodes) {
           if (!node.getClientRects().length || node.closest(".sr-only")) continue;
           const name = node.id || node.tagName;
           const box = node.getBoundingClientRect();
           if (box.left < 10 || box.right > innerWidth - 10) failures.push(name + " outside gutter");
           if (node.scrollWidth > node.clientWidth + 1 || (node.scrollHeight > node.clientHeight + 1 && !(node.matches("textarea") && node.value && getComputedStyle(node).overflowY === "auto"))) failures.push(name + " clipped " + node.className + " " + [node.clientWidth,node.scrollWidth,node.clientHeight,node.scrollHeight].join(","));
-          if (innerWidth < 640 && node.matches("button,textarea,input,[data-composer-sources] summary,[data-composer-sources] select:not([aria-hidden=true]),[data-share-suggestion]") && box.height < 44) failures.push(name + " touch height");
+          if (innerWidth < 640 && node.matches("button,[data-pairing-details] summary,textarea,input,[data-composer-sources] summary,[data-composer-sources] select:not([aria-hidden=true]),[data-share-suggestion]") && box.height < 44) failures.push(name + " touch height");
           if (innerWidth < 640 && node.matches("button") && box.width < 44) failures.push(name + " touch width " + node.className);
           if (node.matches("code") && getComputedStyle(node).direction !== "ltr") failures.push("code direction");
           if (node.matches("[role=status]") && (box.width < 5 || box.height < 5)) failures.push("hidden status");
@@ -117,7 +125,7 @@ try {
         const rect = panel.getBoundingClientRect();
         if (rect.top < -1 || rect.bottom > innerHeight + 1) failures.push("unreachable dialog");
         const options = root.querySelector("[data-share-suggestion]");
-        for (const action of root.querySelectorAll(options ? "[data-share-suggestion],input" : "button,textarea,[data-own-server-link],[data-own-server-code],[data-composer-sources] summary,[data-composer-sources] input,[data-composer-sources] select:not([aria-hidden=true]),[role=switch],[data-share-bot] input")) {
+        for (const action of root.querySelectorAll(options ? "[data-share-suggestion],input" : "button,[data-pairing-details] summary,textarea,[data-own-server-link],[data-own-server-code],[data-composer-sources] summary,[data-composer-sources] input,[data-composer-sources] select:not([aria-hidden=true]),[role=switch],[data-share-bot] input")) {
           if (!action.getClientRects().length || action.closest(".sr-only")) continue;
           const offsets = [];
           for (let p = action.parentElement; p; p = p.parentElement) offsets.push([p,p.scrollTop,p.scrollLeft]);

@@ -8,8 +8,27 @@ const hash = value => createHash("sha256").update(value).digest();
 
 export function connectPreview({ origin, key, target, invite, stopAt, stillAllowed }) {
   const url = new URL(origin);
+  if (!validHostSecret(key) || origin !== url.origin || url.protocol !== "https:") throw Error("Invalid preview");
+  const bridge = createPreviewBridge({ origin, target, invite, stopAt, stillAllowed }, message => {
+    if (ws.readyState !== WebSocket.OPEN || ws.bufferedAmount > 1024 * 1024) return bridge.stop();
+    ws.send(JSON.stringify(message));
+  }, () => { if (ws.readyState < WebSocket.CLOSING) ws.terminate(); });
+  const ws = new WebSocket("wss://" + url.host + "/connect", {
+    headers: { authorization: "Bearer " + key }, followRedirects: false, handshakeTimeout: 10000,
+    maxPayload: 160000, perMessageDeflate: false,
+  });
+  ws.on("error", bridge.stop);
+  ws.on("close", bridge.stop);
+  ws.on("message", raw => {
+    try { bridge.receive(JSON.parse(raw.toString())); } catch { bridge.stop(); }
+  });
+  return { ws, stop: bridge.stop };
+}
+
+export function createPreviewBridge({ origin, target, invite, stopAt, stillAllowed }, deliver, onStop) {
+  const url = new URL(origin);
   if (origin !== url.origin || url.protocol !== "https:" || !validCompanionOriginTarget(target)
-    || !validHostSecret(key) || !validQR(invite) || typeof stillAllowed !== "function"
+    || !validQR(invite) || typeof stillAllowed !== "function"
     || !Number.isSafeInteger(stopAt) || stopAt <= Date.now() || stopAt - Date.now() > 1800000) throw Error("Invalid preview");
   const { socketPath } = target;
   const pending = new Map();
@@ -17,31 +36,26 @@ export function connectPreview({ origin, key, target, invite, stopAt, stillAllow
   let device = null;
   let pairing = false;
   if (stillAllowed() !== true) throw Error("Access denied");
-  const ws = new WebSocket("wss://" + url.host + "/connect", {
-    headers: { authorization: "Bearer " + key }, followRedirects: false, handshakeTimeout: 10000,
-    maxPayload: 160000, perMessageDeflate: false,
-  });
+  let stopped = false;
   const active = () => {
-    try { return Date.now() < stopAt && stillAllowed() === true; } catch { return false; }
+    try { return !stopped && Date.now() < stopAt && stillAllowed() === true; } catch { return false; }
   };
   const monitor = setInterval(() => { if (!active()) stop(); }, 500);
   function stop() {
+    if (stopped) return;
+    stopped = true;
     clearInterval(monitor);
     for (const req of pending.values()) req.destroy();
     pending.clear();
     device = null;
-    if (ws.readyState < WebSocket.CLOSING) ws.terminate();
+    onStop();
   }
   function send(message) {
-    if (!active() || ws.readyState !== WebSocket.OPEN || ws.bufferedAmount > 1024 * 1024) return stop();
-    ws.send(JSON.stringify(message));
-  }
-  ws.on("error", stop);
-  ws.on("close", stop);
-  ws.on("message", raw => {
     if (!active()) return stop();
-    let frame;
-    try { frame = JSON.parse(raw.toString()); } catch { return stop(); }
+    deliver(message);
+  }
+  function receive(frame) {
+    if (!active()) return stop();
     const { id, method, target: path, auth, body } = frame || {};
     if (typeof id !== "string" || !/^[a-f0-9-]{36}$/.test(id)) return stop();
     if (frame.cancel) { pending.get(id)?.destroy(); return; }
@@ -73,7 +87,7 @@ export function connectPreview({ origin, key, target, invite, stopAt, stillAllow
     req.on("close", () => {
       if (pair) pairing = false;
       pending.delete(id);
-      if (!complete && ws.readyState === WebSocket.OPEN) send({ id, failure: true });
+      if (!complete && !stopped) send({ id, failure: true });
     });
     req.on("response", res => {
       const status = res.statusCode;
@@ -108,6 +122,6 @@ export function connectPreview({ origin, key, target, invite, stopAt, stillAllow
       });
     });
     req.end(payload);
-  });
-  return { ws, stop };
+  }
+  return { receive, stop };
 }

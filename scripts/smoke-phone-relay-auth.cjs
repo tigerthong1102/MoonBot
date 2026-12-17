@@ -11,6 +11,8 @@ const { createServer } = require("node:net");
 const { once } = require("node:events");
 const { setTimeout: delay } = require("node:timers/promises");
 
+const preview = process.argv.includes("--disposable-https-preview");
+let origin;
 const root = resolve(__dirname, "..");
 const home = mkdtempSync(join(tmpdir(), "omb-phone-auth-smoke-"));
 app.setPath("userData", join(home, "electron"));
@@ -55,6 +57,7 @@ function fork(entry, env) {
   return child;
 }
 app.whenReady().then(async () => {
+  if (preview) origin = (await import("../electron/companion-origin-gateway.mjs")).createCompanionOriginEndpoint();
   const ports = new Set();
   while (ports.size < 4) ports.add(await freePort());
   const [harnessPort, webhookPort, phonePort, controlPort] = [...ports];
@@ -65,7 +68,8 @@ app.whenReady().then(async () => {
     HOME: home, USERPROFILE: home, OMB_DATA_DIR: home, PATH: "",
     ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
     OMB_PORT: String(harnessPort), OMB_WEBHOOK_PORT: String(webhookPort),
-    OMB_COMPANION_PORT: String(phonePort), OMB_CONTROL_PORT: String(controlPort), OMB_COMPANION_ROUTES: "wifi",
+    OMB_COMPANION_PORT: String(phonePort), OMB_CONTROL_PORT: String(controlPort), OMB_COMPANION_ROUTES: preview ? "" : "wifi",
+    ...(preview ? { OMB_COMPANION_INTERNAL_ORIGIN: origin.socketPath } : {}),
     FAKE_CLAUDE_MODE: "happy",
   };
   const harness = fork("dist-server/index.js", { ...env, OMB_DESKTOP_PARENT: "1",
@@ -79,6 +83,15 @@ app.whenReady().then(async () => {
   sidecar.once("spawn", () => sidecar.postMessage({ type: "openmausbot:companion-mutation-token", controlToken: control }));
   await until(() => api(controlPort, "/state", "GET", undefined, controlHeaders).catch(() => null));
   assert.equal((await api(controlPort, "/pairing", "POST")).status, 403, "control needs the app's token");
+  if (preview) {
+    sidecar.postMessage({ type: "openmausbot:companion-mutation-token", token: relay });
+    const { runPreview } = require("../cloudflare/phone-preview/workspace.cjs");
+    return runPreview({
+      home, root, target: origin, alive: () => Boolean(harness.pid && sidecar.pid),
+      control: (path, method, data) => api(controlPort, path, method, data, controlHeaders),
+      desktop: (path, method, data) => api(harnessPort, path, method, data, { "x-openmausbot-desktop-owner": owner }),
+    });
+  }
   const pairing = await api(controlPort, "/pairing", "POST", undefined, controlHeaders);
   assert.equal(pairing.status, 201);
   const paired = await api(phonePort, "/api/pair", "POST", { credential: pairing.body.token, deviceName: "Fixture phone" });
@@ -126,18 +139,21 @@ app.whenReady().then(async () => {
     botCreated: true, readMarked: true, replyVerified: true, forgedHeadersIgnored: true,
     unpairedAndRevokedDenied: true, bootstrapFailsClosed: true, existingPairingAfterRestart: true, controlTokenRequired: true }));
 }).catch((error) => {
-  console.error(error);
+  console.error(preview ? "Disposable phone preview failed" : error);
   process.exitCode = 1;
 }).finally(async () => {
-  const evidence = join(tmpdir(), `omb-phone-auth-${Date.now()}.log`);
-  writeFileSync(evidence, logs.replaceAll(owner, "[redacted]").replaceAll(relay, "[redacted]").replaceAll(control, "[redacted]"));
-  console.log(`Fixture log: ${evidence}`);
+  if (!preview) {
+    const evidence = join(tmpdir(), `omb-phone-auth-${Date.now()}.log`);
+    writeFileSync(evidence, logs.replaceAll(owner, "[redacted]").replaceAll(relay, "[redacted]").replaceAll(control, "[redacted]"));
+    console.log(`Fixture log: ${evidence}`);
+  }
   for (const child of children.reverse()) {
     if (!child.pid) continue;
     const exited = once(child, "exit");
     child.kill();
     await Promise.race([exited, delay(5000)]);
   }
+  if (origin) (await import("../electron/companion-origin-gateway.mjs")).cleanupCompanionOriginEndpoint(origin);
   rmSync(home, { recursive: true, force: true });
   app.exit(process.exitCode || 0);
 });

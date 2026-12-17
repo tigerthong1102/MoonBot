@@ -14,6 +14,13 @@ it("requires the dedicated Workers journey alongside nested commercial fixtures"
   expect(workflow.jobs["control-plane"].steps).toContainEqual(expect.objectContaining({ run: "node --test " + file }));
 });
 
+it("runs the standalone phone preview test during preflight", () => {
+  const file = "cloudflare/phone-preview/tunnel.test.mjs";
+  const workflow = parse(readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8"));
+  expect(inventory([file], new Set())[file]).toBe("static");
+  expect(workflow.jobs.static.steps).toContainEqual(expect.objectContaining({ run: "node --test " + file }));
+});
+
 it("routes nested and renamed tests and reports unmatched tests", () => {
   for (const file of ["cloudflare/startupbot-accounts/web.test.ts", "cloudflare/startupbot-accounts/ui/session.test.ts"]) {
     expect(inventory([file], new Set())[file]).toBe("account-page");

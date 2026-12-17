@@ -46,12 +46,12 @@ it("Screen panel on your own server, not lent: what it means and one switch, whi
   view = own();
   await show(createElement(LendHere));
   expect(host.textContent).toContain("Let hetzner-1’s bots use this computer");
-  expect(line()).toBe("Its bots can then see and use the apps on your screen while StartupBot is open here.");
+  expect(line()).toBe("If you turn this on, bots can see and control apps on your screen while StartupBot is open here.");
   expect(toggle()?.getAttribute("aria-checked")).toBe("false");
   await click(toggle());
   expect(lendComputer.set).toHaveBeenCalledWith(null, true);
   expect(toggle()?.getAttribute("aria-checked")).toBe("true");
-  expect(line()).toBe("On: hetzner-1’s bots can use the apps on your screen while StartupBot is open here.");
+  expect(line()).toBe("Bots on hetzner-1 can see and control apps on your screen while StartupBot is open here.");
   await click(toggle());
   expect(lendComputer.set).toHaveBeenLastCalledWith(null, false);
   expect(toggle()?.getAttribute("aria-checked")).toBe("false");
@@ -60,7 +60,7 @@ it("Screen panel on your own server, not lent: what it means and one switch, whi
 it("Screen panel on your own server, lent: on, connecting, paused, and macOS's permission with the button that asks for it", async () => {
   view = own({ on: true, connected: true });
   await show(createElement(LendHere));
-  expect(line()).toBe("On: hetzner-1’s bots can use the apps on your screen while StartupBot is open here.");
+  expect(line()).toBe("Bots on hetzner-1 can see and control apps on your screen while StartupBot is open here.");
   expect(host.querySelector("[data-lend-allow]")).toBeNull();
   await act(async () => root!.unmount()); root = null;
 
@@ -73,7 +73,7 @@ it("Screen panel on your own server, lent: on, connecting, paused, and macOS's p
   expect(host.querySelector("[data-lend-allow]"), "gone once the permission is there").toBeNull();
 
   expect(lendLine(own({ on: true }))).toBe("On: connecting to hetzner-1…");
-  expect(lendLine(own({ on: true, paused: true }))).toBe("Paused from the StartupBot icon’s menu. Resume it there.");
+  expect(lendLine(own({ on: true, paused: true }))).toBe("Sharing is paused. Open the StartupBot icon’s menu to resume.");
   expect(lendLine(own({ on: true, connected: true, screen: "blocked" }))).toContain("computer control is blocked on this computer");
 });
 
@@ -91,8 +91,8 @@ it("Screen panel on a server it can't be lent to: the reason in one line, no swi
   await show(createElement(LendHere, { appNeeded: true }));
   expect(host.querySelector("[data-lend-reason]")?.textContent).toBe("Bots on Acme can’t use this computer: it’s a team’s server.");
 
-  expect(lendLine({ name: "My Cloud", lendable: false, why: "cloud" })).toBe("My Cloud uses this computer by its own Cloud rules, not this switch. Pause it from the StartupBot icon’s menu.");
-  expect(lendLine({ name: "box", lendable: false, why: "not-owner" })).toBe("Bots on box can’t use this computer: this app isn’t paired with it as its owner.");
+  expect(lendLine({ name: "My Cloud", lendable: false, why: "cloud" })).toBe("This switch doesn’t control sharing with My Cloud. To pause Cloud access, open the StartupBot icon’s menu.");
+  expect(lendLine({ name: "box", lendable: false, why: "not-owner" })).toBe("This app needs owner access to box before its bots can use this computer.");
   expect(lendLine({ name: "box", lendable: false, why: "old" })).toBe("Update box to let its bots use this computer.");
   expect(lendLine({ name: "box", lendable: false, why: "off" })).toBe("Computer sharing is turned off on box, so its bots can’t use this computer. Ask a bot there to turn Computer sharing back on.");
   expect(lendLine({ name: "box", lendable: false, why: "unreachable" })).toBe("Can’t reach box to check whether its bots can use this computer.");
@@ -102,7 +102,7 @@ it("in a browser, for a bot set to This computer: only the app on a computer can
   Object.assign(window, { ogb: undefined });
   capabilities = { host: { label: "Browser", platform: "unknown" }, localComputer: { available: false } };
   await show(createElement(LendHere, { appNeeded: true }));
-  expect(host.querySelector("[data-lend-browser]")?.textContent).toContain("Or, in the StartupBot app on a computer, connect to this server and turn on “Let its bots use this computer”.");
+  expect(host.querySelector("[data-lend-browser]")?.textContent).toContain("Open StartupBot on a computer, connect to this server, and turn on “Let its bots use this computer”.");
   expect(host.querySelector("a")?.getAttribute("href")).toBe("https://github.com/tigerthong1102/MoonBot/releases");
   await act(async () => root!.unmount()); root = null;
   await show(createElement(LendHere));
@@ -124,7 +124,7 @@ it("this app's own page: the panel shows nothing, while a server's row has the s
 it("the add form: off by default, and its switch tells main what to do once that server is paired", async () => {
   await show(createElement(AddFormLendSwitch, { address: "https://maus.example.com" }));
   expect(host.textContent).toContain("Let its bots use this computer");
-  expect(host.textContent).toContain("Only for a server that’s yours alone.");
+  expect(host.textContent).toContain("Only turn this on for a server you own and use alone.");
   expect(toggle()?.getAttribute("aria-checked")).toBe("false");
   expect(lendComputer.wish).toHaveBeenLastCalledWith("https://maus.example.com", false);
   await click(toggle());

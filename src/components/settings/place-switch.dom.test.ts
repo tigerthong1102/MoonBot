@@ -51,9 +51,15 @@ it("asks before Make … my home, saying what it does and how to go back, and st
   const makeHome = vi.fn(async () => ({ started: true }));
   vi.stubGlobal("ogb", { workspaces: { makeHome, places: async () => ({ places: [] }) } });
   flushSync(() => root.render(createElement(MakeHomeLine, { id: "croissant", name: "croissant.home.arpa" })));
-  expect(host.textContent).toContain("Moves this computer's bots, chats, memory and routines to croissant.home.arpa");
+  expect(host.textContent).toContain("All bots on this computer will move to croissant.home.arpa with their chats, memory, and routines. They’ll stop running here.");
   host.querySelector<HTMLButtonElement>("[data-make-home-start]")!.click();
-  await vi.waitFor(() => expect(document.body.textContent).toContain("To go back, remove croissant.home.arpa from that list"));
+  await vi.waitFor(() => expect(document.body.textContent).toContain("Remove the saved connection to croissant.home.arpa from the sidebar to reopen the local copy as it was before the move"));
+  const warning = document.querySelector("[role=alertdialog] #confirm-dialog-body");
+  expect(warning?.textContent).toContain("Sharing turns on automatically after verification unless paused.");
+  expect(warning?.textContent).toContain("read and edit files in your home folder and their project folders");
+  expect(warning?.textContent).toContain("With system permission, they can see your screen and control apps.");
+  expect(warning?.textContent).toContain("Tables your bots loaded in Data will stay on this computer. Bots on croissant.home.arpa won’t be able to open them.");
+  expect(warning?.textContent).toContain("Later changes won’t sync back to that copy.");
   expect(makeHome).not.toHaveBeenCalled();
   const confirm = [...document.body.querySelectorAll("button")].find((button) => button.textContent === "Move my bots")!;
   confirm.click();

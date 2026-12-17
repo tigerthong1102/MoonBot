@@ -631,14 +631,14 @@ it("a server of the person's own that main offers as home: its menu asks first, 
   await act(async () => { host.querySelector("[data-rail-menu]")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
   const menu = await menuOf("garage");
   const row = menu!.querySelector("[data-rail-make-home-start]");
-  expect(row?.textContent).toBe("Make Garage server my homeMoves this computer's bots, chats, memory and routines to Garage server, and this computer then works for it. Tables your bots loaded in Data don't move: they stay on this computer, where your bots can't open them once they live on Garage server.");
+  expect(row?.textContent).toBe("Make Garage server my homeAll bots on this computer will move to Garage server with their chats, memory, and routines. They’ll stop running here. Tables your bots loaded in Data will stay on this computer. Bots on Garage server won’t be able to open them.");
   await click(row);
   await settle();
   expect(host.querySelector("[data-rail-menu]"), "asked: the menu gives way to the question").toBeNull();
   expect(makeHome).not.toHaveBeenCalled();
   const dialog = document.body.querySelector("[role='alertdialog']");
   expect(dialog?.querySelector("h2")?.textContent).toBe("Make Garage server my home");
-  expect(dialog?.textContent).toContain("To go back, remove Garage server from that list");
+  expect(dialog?.textContent).toContain("Remove the saved connection to Garage server from the sidebar to reopen the local copy as it was before the move");
   const yes = () => [...document.body.querySelectorAll<HTMLButtonElement>("[role='alertdialog'] button")].find((button) => button.textContent === "Move my bots");
   await click(yes());
   await settle();

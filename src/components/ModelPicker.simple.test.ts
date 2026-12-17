@@ -1,4 +1,4 @@
-import { Children, createElement, isValidElement, type ComponentProps, type ReactElement, type ReactNode } from "react";
+/* Modified for StartupBot. */ import { Children, createElement, isValidElement, type ComponentProps, type ReactElement, type ReactNode } from "react";
 import { forgetFavoriteModelsForTest, toggleFavoriteModel } from "@/lib/favorite-models";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";

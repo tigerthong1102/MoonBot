@@ -21,6 +21,7 @@ verify_image() (
   codesign --verify --deep --strict "$app"
   codesign --verify --strict -R "=$requirement and identifier \"ai.startupbot.desktop\"" "$app"
   if [[ $phase == distribution ]]; then
+    python3 -B compliance/artifact.py desktop "$app" "$image.cdx.json" --release
     xcrun stapler validate "$image"
     spctl --assess --type open --context context:primary-signature "$image"
     spctl --assess --type execute "$app"
@@ -37,6 +38,9 @@ case ${1:-} in
 esac
 
 [[ $# == 1 ]] || die "Set STARTUPBOT_SIGNING_SHA1 and STARTUPBOT_NOTARY_PROFILE in the signing environment."
+if [[ $1 == build ]]; then
+  python3 -B compliance/preflight.py desktop
+fi
 requested=$(printf '%s' "${STARTUPBOT_SIGNING_SHA1:-}" | tr '[:lower:]' '[:upper:]')
 [[ -z $requested || $requested =~ ^[A-F0-9]{40}$ ]] || die "Invalid certificate fingerprint."
 identities=$(security find-identity -v -p codesigning | awk -v key="$requested" '/"Developer ID Application:/ && (key == "" || $2 == key)')

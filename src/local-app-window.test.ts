@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // @vitest-environment happy-dom
 // A saved app in its own window: the app and its slim header only, and Go to chat hands the chat to the main window.
 import { act, createElement } from "react";

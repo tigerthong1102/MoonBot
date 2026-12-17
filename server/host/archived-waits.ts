@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import type { Coordinator } from "../coordinator.ts";
 import type { StoreChange } from "../store.ts";
 

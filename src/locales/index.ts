@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { shippedLanguages } from "../../shared/localization/languages.ts";
 import en from "./en.json";
 

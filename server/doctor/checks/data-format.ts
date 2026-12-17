@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A data folder a newer version left in a format this one cannot read. Never fixed: the only safe way is the version
 // that wrote it, or the copy from before that update.
 import { DATA_FORMAT, DataFormatError, readDataFormat } from "../../data-format.ts";

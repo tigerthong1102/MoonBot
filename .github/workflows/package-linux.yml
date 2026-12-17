@@ -160,6 +160,7 @@ jobs:
           echo "version: $version"
           echo "commit:  $(git rev-parse HEAD)"
           cat release/SHA256SUMS-ubuntu-x64.txt
+          python3 -B compliance/artifact.py desktop release/linux-unpacked release/linux.cdx.json
       - name: Upload smoke diagnostics on failure
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: failure()
@@ -181,6 +182,7 @@ jobs:
             release/STARTUPBOT_LINUX_VI.md
             release/StartupBot-*-x86_64.rpm
             release/SHA256SUMS-ubuntu-x64.txt
+            release/linux.cdx.json
           if-no-files-found: error
           retention-days: 14
 
@@ -246,6 +248,15 @@ jobs:
         run: |
           node scripts/stage-internal-arch.mjs --source release/internal --destination release/downloads/arm64 --arch arm64
           node scripts/stage-internal-arch.mjs --source release/internal --destination release/downloads/x64 --arch x64
+          for arch in arm64 x64; do
+            mount=$(mktemp -d)
+            trap 'hdiutil detach "$mount"' EXIT
+            hdiutil attach -nobrowse -readonly -mountpoint "$mount" release/downloads/"$arch"/*.dmg
+            python3 -B compliance/artifact.py desktop "$mount/StartupBot.app" "release/downloads/$arch/mac.cdx.json"
+            hdiutil detach "$mount"
+            trap - EXIT
+            test ! -d "$mount" || rmdir "$mount"
+          done
           for arch in arm64 x64; do cp docs/STARTUPBOT_INTERNAL_TEST.md "release/downloads/$arch/STARTUPBOT_INTERNAL_TEST.md"; done
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
@@ -327,6 +338,8 @@ jobs:
           $unpacked = if ((node -p process.arch) -eq 'arm64') { 'win-arm64-unpacked' } else { 'win-unpacked' }
           node scripts/package-payload.mjs --source "release/internal/$unpacked" --installed "$destination" --report release/internal/smoke/payload-integrity.json
           if ($LASTEXITCODE -ne 0) { throw 'Installed payload bytes differ' }
+          python -B compliance/artifact.py desktop "$destination" release/internal/smoke/windows.cdx.json
+          if ($LASTEXITCODE -ne 0) { throw 'Installed desktop compliance check failed' }
           if ((node -p process.arch) -eq 'arm64') {
             node scripts/smoke-windows-arm64.mjs "$destination"
             if ($LASTEXITCODE -ne 0) { throw 'Installed ARM64 payload failed' }
@@ -425,6 +438,11 @@ jobs:
           export AAPT2="$aapt2"
           python3 scripts/test-mobile-package-origin.py
           python3 scripts/mobile_package_origin.py android
+      - name: Check the ABI and universal APKs and the release bundle
+        run: |
+          for file in mobile-artifacts/downloads/android/*/*.apk mobile-artifacts/downloads/android/bundle/*.aab; do
+            python3 -B compliance/artifact.py android "$file" "$file.cdx.json"
+          done
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
           name: StartupBot-Android-arm64-v8a-INTERNAL-${{ inputs.mobile_mode }}-${{ steps.mobile_checkout.outputs.commit }}-${{ github.run_attempt }}
@@ -529,6 +547,13 @@ jobs:
         run: bash scripts/stage-ios-simulators.sh
       - name: Verify the origin embedded in every staged package
         run: python3 scripts/mobile_package_origin.py ios
+      - name: Check the two staged simulator packages
+        run: |
+          for arch in arm64 x86_64; do
+            for file in mobile-artifacts/ios-"$arch"/*.zip; do
+              python3 -B compliance/artifact.py ios "$file" "$file.cdx.json"
+            done
+          done
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
           name: StartupBot-iOS-arm64-SIMULATOR-${{ inputs.mobile_mode }}-${{ steps.mobile_checkout.outputs.commit }}-${{ github.run_attempt }}
@@ -582,6 +607,11 @@ jobs:
         run: STARTUPBOT_INTERNAL_OFFLINE=1 bash scripts/archive-ios-device.sh
       - name: Verify the origin embedded in every staged package
         run: python3 scripts/mobile_package_origin.py ios-device
+      - name: Check the unsigned device archive
+        run: |
+          for file in mobile-artifacts/ios-device/*.xcarchive.zip; do
+            python3 -B compliance/artifact.py ios "$file" "$file.cdx.json"
+          done
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
           name: StartupBot-iOS-DEVICE-UNSIGNED-${{ inputs.mobile_mode }}-${{ steps.mobile_checkout.outputs.commit }}-${{ github.run_attempt }}

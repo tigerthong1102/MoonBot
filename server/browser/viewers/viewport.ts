@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The page a bot's browser shows its viewers: the size a setting gives it within the screen, and how a zoom lays it out.
 import { fitPage } from "../chrome/flags.ts";
 

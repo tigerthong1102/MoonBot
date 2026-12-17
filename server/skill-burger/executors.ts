@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { authorizeWorkflowAction, type WorkflowGuard } from "./guarded-executors.ts";
 // Where a Skill Burger's steps really run. Security invariant: each one goes through the same door the bot's own call
 // went through, so a replay is never allowed more than the bot was: a command on the bot's own computer runs in its bot

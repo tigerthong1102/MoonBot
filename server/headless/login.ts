@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // login, logout, whoami, use and servers. The session goes to the Keychain (or a file only you can read) and is never
 // printed or taken on the command line; it is sent only to the exact address it was made at.
 import { createHash, randomBytes } from "node:crypto";

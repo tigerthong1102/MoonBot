@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Modified for StartupBot.
 # Updates this Docker Compose install to the stable version, with a way back:
 #
 #   ./update.sh                  the stable version (the newest release until a first version is made stable)

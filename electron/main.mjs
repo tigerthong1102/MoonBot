@@ -1,4 +1,4 @@
-import { isCompanyWindow, localCompanyWindow } from "./opc-window.mjs";
+/* Modified for StartupBot. */ import { isCompanyWindow, localCompanyWindow } from "./opc-window.mjs";
 import { clearForgottenEnvironment } from "./remote-sessions.mjs";
 import { phonePairingReadiness } from "./phone-pairing-readiness.mjs";
 import { createMacKeychainQuit, installQuitSignals } from "./mac-keychain-quit.mjs";

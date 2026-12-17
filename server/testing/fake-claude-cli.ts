@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Fake of the claude CLI's stream-json surface for driver tests. Env knobs:
+/* Modified for StartupBot. */ // Fake of the claude CLI's stream-json surface for driver tests. Env knobs:
 //   FAKE_CLAUDE_MODE  happy (default) | exit-early | hang | malformed | dead-session (fails on --resume)
 //     | stale-session (--resume answers 2.1.295's no-session error result, no init, stays up)
 //     | error-result | resume-dies-after-init | stream (partial deltas plus subagent noise)

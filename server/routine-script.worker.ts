@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A non-yielding program must remain interruptible from outside its worker. Tool calls execute under the bot's
 // capabilities on the server.
 import { parentPort } from "node:worker_threads";

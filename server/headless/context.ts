@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { RuntimeCoordinator } from "./runtime-coordinator.ts";
 import type { WorkOrigin } from "./peer-provenance.ts";
 import type { RuntimeStore } from "./runtime/store.ts";

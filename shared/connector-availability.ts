@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 export type ConnectedAppsMode = "managed" | "self-hosted" | "unavailable";
 
 const MANAGED_CUSTOM_AUTH_TOOLKITS = new Set(["twitter", "x"]);

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Sentinel's files live outside the data dir it scans: it never writes where it only reads, and backups never carry them.
 import { createHash } from "node:crypto";
 import { existsSync, realpathSync } from "node:fs";

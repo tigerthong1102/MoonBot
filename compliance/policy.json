@@ -1,0 +1,214 @@
+{
+  "version": 1,
+  "repository": "https://github.com/milind-soni/OpenMausBot",
+  "branch": "main",
+  "terms": "Apache-2.0 outside enterprise, subject to third-party terms and marks",
+  "audited": "7272536473671d58babe5bc4b557d2dd73ef65c4",
+  "auditDate": "2026-12-17",
+  "sourceBaseline": "d6686966cb8cea9d5a4b30d6bc397133271e4471",
+  "lastCommercialClearance": null,
+  "previousOriginal": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3",
+  "previousVendor": "52116a9baf08ea860f2a21fe0293842a27e608f8",
+  "exclusions": "scripts/upstream-sync/policy/v0.1.201.json",
+  "exclusionsSha256": "4cb2a2310838e783c12e5572e4d6bab196057baaf74589216c59204683abae83",
+  "fingerprintsSha256": "a1b79f9f786da6c0b5b1c61c0f0751f68032a075a6602515e154a0cae93a3654",
+  "denySegments": [
+    "enterprise"
+  ],
+  "denyPaths": [
+    "src/assets/bubblav/logo.png"
+  ],
+  "enterpriseHistory": {
+    "enterprise/FEATURES": [
+      "11d99cba5af4ef1f2ab1ae12fad407acdc6619bc",
+      "23d4cef5ddeff45af00555f8d5098a2dc1753a47",
+      "432468f26c77cf19678b19b701682bd2476d3cf1",
+      "59322e089d164b1cdb4e9306dd0f0d779dcf3654",
+      "a0a0eda0064323f0fc5f6b4637c4279375c53580",
+      "f28c91ae3c985a9eca9aa498a35b4fc397212d63"
+    ],
+    "enterprise/LICENSE": [
+      "9096da6409b4fa33ede3bc471ca35040cbfcfd03",
+      "d318278f0756cef2bdd9e07d4b15c28b544e68c8"
+    ],
+    "enterprise/README.md": [
+      "22ecee68379fe60550ac2aa25d0a97b4652a96f3",
+      "4f2bad160ae9744d131996866ff9a0d10c216299",
+      "51e9822f750062bf3d956c9108ae648f3a95420c",
+      "566d3076c6bd25eca16dabfed94f9cf0ed47a712",
+      "b2dc7cf5deb852bd74148482ae74d1efd4e0d124",
+      "d124d2b1f08e587ecab9550323721c997ed6f833",
+      "e79ddffc3e93bf390cfbea7127ee2a09349b8744",
+      "f6ab22d017ca1aa4433851708cecfd6ebf883b2e"
+    ],
+    "enterprise/scripts/issue-license.mjs": [
+      "54a4facca4787e0f54386ed3b12834ff34fedbb5",
+      "eca14de9a6ab508860e54529c8351773b3950b45"
+    ],
+    "enterprise/server/index.ts": [
+      "3700df7b3d51ba1cc79082c73aaf4eedee501862",
+      "5e56ec1a5fd79b5bda8839245a96ea4330b86911",
+      "ab943a7abba2c18b37751d336fa9e3cb113bfa80",
+      "f51d96573cafd172116d4f5686eea1ae7285883e",
+      "f5a86a7fe335bff67d71930a8aa131f960269595"
+    ],
+    "enterprise/server/license.test.ts": [
+      "1b101dbff789ec760937059f23784e3a6aed3902",
+      "883f0dc150a50a8a991fa1108676589e744461c8"
+    ],
+    "enterprise/server/license.ts": [
+      "13eba6a542781edc95e6c221bd3b546072bd162f",
+      "414ce54f626693cbfa9447bb2960905019ce2b1d",
+      "7c1b21228b79208630783ac2711351e59078962e",
+      "7f1de95da363023eec175164e7471bc4ad052456"
+    ],
+    "enterprise/server/register.test.ts": [
+      "35a1fec96848f9e9746a993304c864ee07f3efba",
+      "c53c7d6245c7bf86daaee382a87648ec5c359f77"
+    ],
+    "enterprise/server/workspace-access.test.ts": [
+      "3b1e3f88f02a8091045f6738cba588ece50abc34",
+      "d95a9ef46fc424b0414764483c9b82d2e90539e4"
+    ],
+    "enterprise/server/workspace-access.ts": [
+      "1e76774202042607beb2b9da4c07c39728ec60ae",
+      "fe39d5b5d18c9e3eb0fbf82585981d15fe931de0"
+    ]
+  },
+  "upstreamDocuments": {
+    "LICENSE": "d645695673349e3947e8e5ae42332d0ac3164cd7",
+    "NOTICE": "96cd5ee0581bdac07efb478d830bb01191c4ca37",
+    "LICENSING.md": "0c68f59bfb373c64fd4de0634497f33054cfbd83",
+    "CLA.md": "841924e8f95204e2394fea27858a18a7d70b4bb4",
+    "CONTRIBUTING.md": "1b329aea539595d220439a7cdd723d78958c6289",
+    "README.md": "32df6970462c7a7f4f8d4e2f2d548e65e342c63b",
+    "enterprise/LICENSE": "9096da6409b4fa33ede3bc471ca35040cbfcfd03"
+  },
+  "reviewRequired": [
+    "new imports and ancestry",
+    "legal or dependency changes",
+    "assets, native components and binary payloads",
+    "source, service, brand and reciprocal obligations"
+  ],
+  "allowedAfterReview": [
+    "A",
+    "C"
+  ],
+  "exceptions": {
+    "@cursor/sdk": "external installation only",
+    "@anthropic-ai/claude-agent-sdk": "external installation only",
+    "Android Platform Tools": "no desktop redistribution",
+    "B": "requires separate source and linking review",
+    "D/E/F/G": "no commercial clearance"
+  },
+  "reviews": {
+    "Dockerfile": {
+      "category": "A",
+      "sha256": "2fd6c86a454acbf57e5c6a3e894ca2636fc867e4bfd76f1fdb5c6cd267177648",
+      "evidence": "Historical notice packaging before adding third_party/cloud-home/pnpm-NOTICE.txt. Pin the current notice copy instructions in notices."
+    },
+    "electron-builder.yml": {
+      "category": "A",
+      "sha256": "594a4800fc06919062c7fc94745bc603b6feede47c5b25d2e403436e83e26a74",
+      "evidence": "Notice packaging only. See compliance/README.md and third_party/android for the BSD texts."
+    },
+    "third_party/android/libyuv-LICENSE.txt": {
+      "category": "A",
+      "sha256": "2b2cc1180c7e6988328ad2033b04b80117419db9c4c584918bbb3cfec7e9364f",
+      "evidence": "Notice packaging only. See compliance/README.md and third_party/android for the BSD texts."
+    },
+    "third_party/android/protobuf-LICENSE.txt": {
+      "category": "A",
+      "sha256": "6e5e117324afd944dcf67f36cf329843bc1a92229a8cd9bb573d7a83130fea7d",
+      "evidence": "Notice packaging only. See compliance/README.md and third_party/android for the BSD texts."
+    },
+    "connector/rust/Cargo.toml": {
+      "category": "A",
+      "sha256": "93009d545a5f120d0a8653df3b2a6bccbc5bebcf4a5fb551a62f8bbf5f3c6ca4",
+      "evidence": "Existing first-party crate in upstream OSS snapshot 52116a9baf, outside enterprise. Root LICENSE and LICENSING.md. No change to dependency grants."
+    },
+    "relay/rust/Cargo.toml": {
+      "category": "A",
+      "sha256": "2596b60f128cd720802a4a8de7455a0ec64f99729bac97d1866a98c656836fc9",
+      "evidence": "Existing first-party crate in upstream OSS snapshot 52116a9baf, outside enterprise. Root LICENSE and LICENSING.md. No change to dependency grants."
+    },
+    "android/app/build.gradle.kts": {
+      "category": "A",
+      "sha256": "caccb5f22d9fceaf5b12bcaecdf65df7c92903e17dc0a5101769bfb4d6bf13ed",
+      "evidence": "ZXing Core 3.5.4 Apache-2.0, Maven Central JAR 71de5d89341b5fcf5dd89da7f44e84d825d0e084cdf3ec77c9abe26b0f0ceb13. Retain existing AndroidX versions."
+    },
+    "third_party/android/zxing-NOTICE.txt": {
+      "category": "A",
+      "sha256": "51771c45e75552741f1d781a1663b5f144daaf2d4e0e052e4afc091b3c6a58cd",
+      "evidence": "Applicable Barcode4J portion of https://github.com/zxing/zxing/blob/zxing-3.5.4/NOTICE for PDF417 code. No JCommander or jai-imageio in core."
+    },
+    "LICENSE_GAP.md": {
+      "category": "A",
+      "sha256": "5387acf1ce5a5abf04c1a8343d8d85c59f805b2e9829c291c5b80566f28965fc",
+      "evidence": "Document the Android scanner change. Keep legacy disclosures and rights review in place."
+    },
+    "android/app/src/main/assets/licenses/THIRD_PARTY_NOTICES.txt": {
+      "category": "A",
+      "sha256": "5d44e02ca8db0f175bbb89bf2fd310d3b6dfac76d82e236bd9403cf0a4ff0c9c",
+      "evidence": "Archived attribution text before QR dependency replacement. Only the current notice digest belongs in a new APK or AAB."
+    }
+  },
+  "imports": {},
+  "releaseProducts": {},
+  "notices": {
+    "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "NOTICE": "658797aa03af6b141d5309f53191cd00af38a843f0977255bef4e6fcc190b464",
+    "LICENSING.md": "658f2accdf0b201e149195f40be74778c3ddce693cd3933389f290f037dda4d1",
+    "THIRD_PARTY_NOTICES": "938d18db319e1e92506c50a4fa96622bde830de326c1a2b089cd1cb097838a74",
+    "public/novnc-NOTICE.txt": "d9d212fa1610e05dced8ccc248c91a4567a3e4c1a8f87b947b0ffbec79d1336a",
+    "ios/App/ZIPFoundation-LICENSE.txt": "a1b3078a6d85d20b533ac9861f409f06f5f06b7b13ffd1b63d2734eb489ced83",
+    "android/app/src/main/assets/licenses/THIRD_PARTY_NOTICES.txt": "df5fbee59e7c95f60a5614e11ac763fe2e3b8b03f0545946881ba731c482f335",
+    "ios/App/Licenses/THIRD_PARTY_NOTICES.txt": "3467afe7a567f8ba0720391f0a4152900ce06cbed704f2733f7374717fc95f74",
+    "ios/App/Licenses/OpenMausBot-LICENSE.txt": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "ios/App/Licenses/OpenMausBot-NOTICE.txt": "b25708725a7b0e42fde060431026d61b4403d7ff7c8b61bbf4c86fc6e91b34d1",
+    "android/app/src/main/assets/licenses/OpenMausBot-LICENSE.txt": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "android/app/src/main/assets/licenses/OpenMausBot-NOTICE.txt": "0e1d25e49508fa4cba3630f5103848a27f46a90574ac891f8055f98fdcaf7956",
+    "CLA.md": "8d416e942e9b9d4bd96789ccbb9a8cd9894e51ab74b52f34e1ca0c3b3d0acd50",
+    "CONTRIBUTING.md": "877072347a058c1da260f32c24a53f16c9c7ec505cb70986c5a95ec2a3c1b594",
+    "startupbot-site/web/notices.txt": "162a63fd79ddbe8b2be168eda3f87b40c0bd13da5b866489676d71f9c2f0e8ce",
+    "public/licenses/agenticos-citation.txt": "ec9b0fcf7a5a0965e170425810ab13fede80036adc38433560659ef86f5c55d9",
+    "public/licenses/elkjs.txt": "3c5f105a0f798240547ea9504c294d32f51ba8218d41e30cd0959bfbd3e1f56f",
+    "public/licenses/hermes-agent.txt": "821556e6336796450ab852d375117b48a4887e71d255794fd6318d99982a5ab6",
+    "public/licenses/noble-hashes.txt": "4f221aee6e072336700c408c68ab3b96a3fc09f6aebe6f48f1bd99e5ef13faec",
+    "public/licenses/orca.txt": "ff1b611f80580d49f4b97e93a97b24eb050b0671b26b8afe16341fab699112f3",
+    "public/licenses/pdfjs-dist.txt": "a5d8367a0c2817c9e418381a5bbaf12ee9d31a5d1a928c770eca8e86f6aec530",
+    "public/licenses/reconciliation-document-parsers.txt": "91199b8d1352c71c802d77f74d910f8ccc9bdb5f63b38132abb7761626f0b72c",
+    "public/licenses/zca-js.txt": "a28a18d9105f091ca6ed29e8bbf32b353a06a29bc7a7fdc0128ad2e2cd6a113f",
+    "third_party/native-runtime/README.md": "23af2efedffcd59edd6830ebbc3170a27a02980bf3ef2e2a7573dc36b644d6bd",
+    "third_party/t3-code/LICENSE": "935d8f2af0c703f9c39517ee57cc4930b19d02d533be930b63f0e82f93614b43",
+    "third_party/hpke-js/common-LICENSE.txt": "95e193aa2d18b52a542e5ad897ffff83d0d68a1bb045b5a9c370e853ca6d0e4d",
+    "third_party/hpke-js/core-LICENSE.txt": "ab49bdfb96b9c0117f908b82eb1f690be42028658f5a52fba5553b95fa90cd35",
+    "third_party/provider-icons/LICENSE-Lobe-Icons.txt": "add9d7531d1b21646317a8958e38fc727506fa39d24bdecb44154d943c82753a",
+    "packages/phone-protocol/src/open-bot-avatar/LICENSE": "891ecc8c486c4067b259a326895c539296e0a6d62afb9e2d21b410938badde24",
+    "third_party/agenticos-memory-evals/NOTICE": "2ff0049eb6b1df600493593e325e1c4486eef19430f0c0c856c717b72b2970d4",
+    "third_party/bundle-licenses/better-auth-utils.txt": "b5052b5db9a8720634e5243aaf019269ddd93c2e43f46a09f72b99e0004c8680",
+    "third_party/cua-driver/sdk/MPL-2.0.txt": "4b89d4518bd135ab4ee154a7bce722246b57a98c3d7efc1a09409898160c2bd1",
+    "third_party/cua-driver/sdk/node-runtime-NOTICE.md": "6108c4abd38b0c7f1f1323b793a654123c3f049442f9232cbc9cc792107487c1",
+    "third_party/cua-driver/sdk/resolve-lib.ts.txt": "c0c59953998f5b56fdf615ce3725c77669f276858c12c9c92549903be0f2e1cc",
+    "third_party/cua-driver/sdk/rust-credits.md": "5860ee54b73d3d84f8af8a3c3fc996739755297d91e259314416378548ee8f6d",
+    "third_party/cua-driver/sdk/sources.md": "37a16ead99826044c613924df3e70121a19575e47cbf078c3271ff714883643b",
+    "third_party/cua-driver/macos-saved-steps.patch": "44be231a2751edc738a50c192483aaeaa861db987e46fc8172e9d057a500fc2a",
+    "third_party/cua-driver/LICENSE.md": "c0779290c1d4783169aa3dbfb55feb505e563ef8a004bbf55298ceffcfbda8d9",
+    "third_party/onepassword-sdk/LICENSE": "73640cd487337718201bbec4ae0b9bcdac152192ddf263d927e27a98a30da6b1",
+    "third_party/cloud-home/pnpm-NOTICE.txt": "9d37a05d10495bd49bd43f266b9960844e15baba7b1b74ebcf80635ac57866a5",
+    "Dockerfile": "b0658f0eeb9aef36ac8d9fbcdf3b1a1b03efdbd3906a673a47944e082f9472ee"
+  },
+  "projectAuthors": [
+    "tigerthong1102"
+  ],
+  "cloudHomePnpm": {
+    "LICENSE": "e0a867ff513ea7be2a0ddc339ac6a031e459a38668e077b8f0e649544062f9f2",
+    "package.json": "93c546f5767c5b13bca1a73100fdcd1a7eccd783cee3fb60f71d6c8430a246ca",
+    "dist/pnpm.cjs": "cdd88c62c16accc702dcf6a6103b4c5ca61e1f0d3883ed24a8941423248f8dca",
+    "dist/node_modules/err-code/.eslintrc.json": "40a49a05cd0651e460fbad5728dcc2268ec93add68266efc045d1df5f18eead1",
+    "dist/node_modules/err-code/bower.json": "df976fe4bf93ac8ff560126417996ebb67c60fb31e1b1ce38ed83ede7b859978",
+    "dist/node_modules/err-code/index.js": "d523ab544dd4e8d0b4b48e7d47c37addd2d53d28a98fe799ed63862ae1efb6db",
+    "dist/node_modules/err-code/index.umd.js": "b21b9af33fceb86a5a2bbcccb9f97a0c6319448f74acf4a3993804ea56097980",
+    "dist/node_modules/err-code/package.json": "ff5360c17c3e197fc4a4a4fa0d07640292556d585a49c8651fd198e926d47bcc"
+  }
+}

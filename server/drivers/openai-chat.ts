@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+/* Modified for StartupBot. */ import { createHash } from "node:crypto";
 import { outputTokenBudget } from "./openai-chat-protocol.ts";
 import { completionUsage, reportedCount, usageFrom, type CompletionJson, type Usage } from "./openai-chat-usage.ts";
 import { prepareVerifiedOpenAITransport } from "./verified-openai-transport.ts";

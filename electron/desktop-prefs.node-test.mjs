@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import assert from "node:assert/strict";
 import fs, { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";

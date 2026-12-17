@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { groupDisplayName } from "@/lib/group-name";
 import { BellDot, CircleAlert, Clock3, Loader2, Pin, Users, type LucideIcon } from "lucide-react";
 import type { Dispatch } from "react";

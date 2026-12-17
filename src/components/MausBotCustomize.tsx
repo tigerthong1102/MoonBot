@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { useState, type RefObject } from "react";
 import { ImagePlus, Loader2, Sparkles, Trash2 } from "lucide-react";
 

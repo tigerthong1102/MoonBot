@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A wait's follow-up starts its turn with a user-role line the app wrote; keyed on role alone it would read as the person's own.
 import { t } from "@/lib/i18n";
 import { peerLine } from "@/lib/peer-message";

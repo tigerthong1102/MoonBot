@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import type { ModelCatalog, ModelListProblem } from "../../contracts.ts";
 import { readStartupModelCacheEntry, unconfirmedModelCatalog, writeStartupModelCache } from "../../startup-model-catalog.ts";
 import { discoveryCutShort } from "./custom-model-catalog.ts";

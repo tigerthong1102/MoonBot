@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import sshService from "./ssh-service.cjs";
 // The system ssh client, as the server install and its tunnels use it: the person's own ~/.ssh/config, keys and agent
 // decide how to connect. This app never reads a key file.

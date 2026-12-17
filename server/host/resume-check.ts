@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { summaryWithToolReferences, toolRecallEnabled } from "../compacted-tool-results.ts";
 import type { ToolScope } from "../../shared/tool-scope.ts";
 import { stoppedWorkNeedsFreshSession } from "../delta-context.ts";

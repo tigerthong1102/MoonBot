@@ -1,0 +1,14 @@
+allprojects { p ->
+ p.afterEvaluate {
+  if (p.path == ':app') {
+   p.tasks.register('licensedInputs') {
+    doLast {
+     def config = p.configurations.releaseRuntimeClasspath
+     config.resolvedConfiguration.resolvedArtifacts.each {
+       println "RELEASE\t${it.moduleVersion.id}\t${it.file.absolutePath}"
+     }
+    }
+   }
+  }
+ }
+}

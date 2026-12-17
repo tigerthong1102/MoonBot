@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Real server on a hand-flipped folder (docs/design/threads-in-sqlite.md, section 4 (c2)): it starts and serves its
 // threads from rows; a folder whose rows are older stops the start with exit code 78 and one line, however often it is
 // restarted; and the choice a person names to the doctor gets them back in.

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The harness-side verdict for connected-app tool calls: every Composio call crosses POST /api/internal/connectors/mcp,
 // where the loopback token names the bot. Unrecognized argument shapes are denied: "this bot may call exactly these tools"
 // must hold even against a model that garbles the protocol.

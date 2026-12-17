@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import type { Bot } from "@/state/store";
 import { InstructionStudio } from "./InstructionStudio";
 import { SoulField } from "../SoulField";

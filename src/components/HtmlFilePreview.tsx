@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { ArtifactLink } from "./ArtifactLink";
 import { Component, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { Check, Code2, Download, ExternalLink, Eye, LoaderCircle, RotateCcw } from "lucide-react";

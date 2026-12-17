@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A Cloud home's signed routes and the health report behind them (server/host/README.md): what the Admin reads with the
 // bootstrap secret. Null on any server that is not a Cloud home. The bot box's report rides both the health report and
 // its own route, `GET /api/cloud/box`.

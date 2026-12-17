@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // @vitest-environment happy-dom
 // New in Team mode: a member's three slides and an admin's four, Next and Back, the arrow keys, and every way out ending it.
 import { act, createElement } from "react";

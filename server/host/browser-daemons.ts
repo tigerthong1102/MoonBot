@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A Cloud volume can outlive its browser daemon, and the OS may recycle the recorded PID.
 // Verify the daemon identity, session and process start time before attributing a PID or its children to a bot.
 // Linux exposes process identity through /proc. Other platforms require ps.

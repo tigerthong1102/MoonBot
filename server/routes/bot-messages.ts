@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+/* Modified for StartupBot. */ import { randomUUID } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { guardedSendSchema } from "./guarded-send-schema.ts";
 

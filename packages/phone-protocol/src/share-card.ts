@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 /** A shareable template of one bot or one department, as its chat card and the department Share modal show it
  * (WireMessage.template). The template itself is a folder of files (bot.md or team.md, skills/<name>/SKILL.md,
  * avatars/<key>.<ext>) that never holds chats, memory, keys or connection addresses. */

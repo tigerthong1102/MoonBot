@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { DEFAULT_BOT_NAME, isDefaultCeo } from "../../shared/default-bot";
 import { X } from "lucide-react";
 

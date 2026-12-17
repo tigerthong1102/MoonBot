@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { botShowsUnread } from "@/lib/bot-unread";
 import { shownChatIsUnread } from "@/lib/shown-chat-unread";
 import type { Action, AppState, BotAnnouncement, Group } from "./store";

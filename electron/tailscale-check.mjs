@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Never launch the macOS GUI or log CLI output. Status can contain auth keys and private node names.
 import { execFile } from "node:child_process";
 import { Resolver } from "node:dns/promises";

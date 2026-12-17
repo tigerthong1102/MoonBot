@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { betterAuth } from "better-auth";
 import { bearer, emailOTP } from "better-auth/plugins";
 

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // What work that reaches a place over a link may do there depends on what this place is and where the work came from,
 // never on which side of the link asked.
 // - A computer (the desktop app, a home computer shared by link too) confines work from every other place unless that

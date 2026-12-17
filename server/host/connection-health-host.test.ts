@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The host as a Team Cloud runs it: a real sign-in store and a fake authorization server on loopback. No real service is
 // called and HOME is a temporary folder.
 import { createServer, type Server } from "node:http";

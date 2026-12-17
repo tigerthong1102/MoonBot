@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A flipped folder (docs/design/threads-in-sqlite.md, section 4 (c2)) that cannot safely load stops the start instead
 // of loading no threads. There are two kinds of stop:
 // - "try again": the database is busy, the folder cannot be written, the disk is full, or something unexpected failed.

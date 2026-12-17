@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
@@ -322,8 +323,15 @@ describe("CI concurrency", () => {
     const buildRuns = (workflow.jobs.build.steps as { run?: string }[]).map((step) => step.run).filter(Boolean);
     expect(buildRuns.slice(0, 4)).toEqual(["pnpm install --frozen-lockfile", "pnpm typecheck", "pnpm check:electron", "pnpm exec vite build"]);
     // Then the one test that needs root on a real kernel (the browsers' memory limit), which fails rather than skips there.
-    expect(buildRuns).toHaveLength(5);
-    expect(buildRuns[4]).toMatch(/sudo setpriv .*--bounding-set=-sys_admin.*OMB_CGROUP_TEST=require .*vitest run server\/browser\/memory-cgroup\.linux\.test\.ts/s);
+    expect(buildRuns).toHaveLength(6);
+    expect(buildRuns[4]).toBe('python3 -B compliance/artifact.py web dist "$RUNNER_TEMP/web.cdx.json"');
+    const preflight = workflow.jobs.static.steps[1].run!;
+    expect(preflight).toContain('test "$second" = "$PR_HEAD"');
+    expect(preflight).toContain('git merge-base --is-ancestor "$base" "$first"');
+    expect(preflight).toContain('git merge-base --is-ancestor "$first" "refs/remotes/origin/$PR_BASE_REF"');
+    expect(preflight.indexOf('base=$first')).toBeGreaterThan(preflight.indexOf('git merge-base --is-ancestor "$first"'));
+    expect(workflow.jobs.static.steps[1].run).toContain('compliance/guard.py" post --repo "$PWD" --base "$base"');
+    expect(buildRuns[5]).toMatch(/sudo setpriv .*--bounding-set=-sys_admin.*OMB_CGROUP_TEST=require .*vitest run server\/browser\/memory-cgroup\.linux\.test\.ts/s);
     for (const run of ["pnpm typecheck", "pnpm check:electron", "pnpm exec vite build"]) {
       expect((workflow.jobs.static.steps as { run?: string }[]).some((step) => step.run === run), run).toBe(false);
     }

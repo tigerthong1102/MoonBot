@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Security: local files and videos load only after an explicit action, through the server's exact-message file
 // authorization.
 import { ArtifactLink } from "./ArtifactLink";

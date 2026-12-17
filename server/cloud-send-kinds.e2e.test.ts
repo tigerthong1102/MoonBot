@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Everything else the one-time move carries, end to end: this computer's server and a Cloud home
 // (scripts/testing/cloud-send-fixture.ts) with main's own wiring between them and the connected-apps service with a fake
 // Composio behind it. Automations, bot files, memory, the bot and conversation fields, a row over 1 MB, skill extras and

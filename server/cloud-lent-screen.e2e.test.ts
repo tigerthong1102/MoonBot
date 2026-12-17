@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The real Cloud home server with a synthetic engine and a synthetic lent PC (Windows, apps and screen and Chrome lent,
 // no terminal). A conversation on Auto that an earlier turn pinned to the cloud computer: its turn is told the PC is
 // reached through shared_computer, never that everything on screen happens on the cloud computer, and the PC's apps and

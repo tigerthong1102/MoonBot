@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The container boundary is the group-local-vm fixture; the provider is an in-process stub recording the tool list per request.
 import { spawn, type ChildProcess } from "node:child_process";
 import { createServer, type Server } from "node:http";

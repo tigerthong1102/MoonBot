@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A container's cgroup pids.max limits processes and threads; exceeding it makes spawns fail with EAGAIN.
 import { readFileSync } from "node:fs";
 import { availableParallelism } from "node:os";

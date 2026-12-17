@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // What a schedule may count on: failures never turn a routine off, nothing holds it up without end, every occurrence
 // that does not run leaves a row, and a routines.json that cannot be read is kept, reported and read again.
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";

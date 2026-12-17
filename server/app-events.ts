@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // What a connected-app event becomes on its way to a run: the plain filter check, the one-line preview, and the run
 // prompt, where events that arrive together share one run.
 import type { AppTrigger, AppTriggerFilter } from "../shared/app-triggers.ts";

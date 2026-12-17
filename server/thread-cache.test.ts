@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { rmSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 

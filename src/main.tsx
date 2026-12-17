@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { readReportLink } from "./lib/report-link";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";

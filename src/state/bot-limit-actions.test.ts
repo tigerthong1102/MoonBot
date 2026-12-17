@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // @vitest-environment happy-dom
 import { createElement, type Dispatch } from "react";
 import { flushSync } from "react-dom";

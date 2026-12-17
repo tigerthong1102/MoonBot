@@ -74,6 +74,12 @@ jobs:
           export JAVA_HOME="$JAVA_HOME_17_X64"
           ./gradlew "-PstartupbotMobileOrigin=$MOBILE_ORIGIN" :app:assemblePreview :core:test :app:testDebugUnitTest
           python3 verify_pdfium_apks.py app/build/outputs/apk/preview
+          ./gradlew -q --init-script ../compliance/android-inputs.gradle :app:licensedInputs > "$RUNNER_TEMP/android-inputs.tsv"
+          cd ..
+          python3 -B compliance/mobile.py "$RUNNER_TEMP/android-inputs.tsv" --check
+          for file in android/app/build/outputs/apk/preview/*.apk; do
+            python3 -B compliance/artifact.py android "$file" "$RUNNER_TEMP/$(basename "$file").cdx.json"
+          done
       - name: Save the installable Android pilot
         if: vars.STARTUPBOT_MOBILE_PILOT_ORIGIN != '' && github.event.pull_request.head.repo.full_name == github.repository
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a

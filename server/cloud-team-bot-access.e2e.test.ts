@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Who may see, chat with and change each bot on a real Team Cloud: Acme's Owner (Olive), an Admin (Ada) and four Users,
 // each paired with the Admin's signed claim. One bot, Payroll, is shared with Bob to view, Cara to chat and Dan to edit;
 // Eve is not added. Every route a member reaches is tried as each of them, the live stream follows a change, sharing

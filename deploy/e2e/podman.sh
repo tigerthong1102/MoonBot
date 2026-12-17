@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Modified for StartupBot.
 # The rootless Podman install (deploy/podman/install.sh) on a stock Ubuntu 24.04 host, as its own user runs it: install a
 # published release as the user's systemd service, run it again, a bot turn with the repository's fake engine, Chrome in
 # the server's container, a kill of the server and a restart of the user's systemd (what a boot does), the LAN switch and

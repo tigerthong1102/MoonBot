@@ -1,0 +1,11 @@
+elkjs 0.9.3 • Eclipse Public License 2.0
+
+The StartupBot renderer bundles elkjs. Its license text and package
+identity are in licenses/renderer-components.json. Source and build
+instructions for this version are available under the EPL 2.0 at
+https://github.com/kieler/elkjs/tree/a8304cf79fde75bc2ab1a89d28320f53f8637436
+Source archive
+https://github.com/kieler/elkjs/archive/a8304cf79fde75bc2ab1a89d28320f53f8637436.tar.gz
+Eclipse Layout Kernel sources
+https://github.com/eclipse-elk/elk
+No endorsement or warranty from the upstream contributors is implied.

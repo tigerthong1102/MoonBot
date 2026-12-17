@@ -1,0 +1,308 @@
+StartupBot mobile
+Derived from the open-source portions of OpenMausBot
+Copyright 2026 Milind Soni and OpenMausBot contributors
+https://github.com/milind-soni/OpenMausBot
+
+Modified for StartupBot including identity, localizations, account and
+pairing flows, device sessions and notifications. See the accompanying
+OpenMausBot-LICENSE.txt and OpenMausBot-NOTICE.txt. Third-party marks
+belong to their respective owners. No endorsement is implied.
+
+Android upstream source 16ad4080f20fcd2fb310e27d527ce0f6a36e3724
+PDFium credits are in assets/third_party/pdfium-8193.
+CameraX includes libyuv. DataStore includes repackaged Protocol Buffers.
+Apache-2.0 text accompanies this file in OpenMausBot-LICENSE.txt.
+ZXing Core 3.5.4 (Apache-2.0), copyright ZXing authors and contributors.
+https://github.com/zxing/zxing/tree/zxing-3.5.4/core
+Barcode4J credits for the PDF417 code in the core archive follow below.
+
+Gradle releaseRuntimeClasspath inputs (coordinate, SHA-256, declared terms)
+androidx.activity:activity-compose:1.11.0  03d5232a9371338475a3d9e40cabeb072faab16dd01d94b481c1ebf13535c59a  The Apache Software License, Version 2.0
+androidx.activity:activity-ktx:1.11.0  3663f6811a3c6c0c28f8ba82ba5e9f363f4bc12ee53155794f456d3c5b2acae3  The Apache Software License, Version 2.0
+androidx.activity:activity:1.11.0  26726186b34f90b0fe55bbf0ebbf640ade99915bc35f4cb0153ddcf751499bd3  The Apache Software License, Version 2.0
+androidx.annotation:annotation-experimental:1.4.1  6bd4c7c7476f8260cd3bdbb81183583e93fc9f790c27dea7dc314181cbf87aa0  The Apache Software License, Version 2.0
+androidx.annotation:annotation-jvm:1.9.1  1e343917ebf27ba96fe4dc52b1cad7fd32b738fbc6355bb6cd5b3b305d7212d0  The Apache Software License, Version 2.0
+androidx.appcompat:appcompat-resources:1.6.1  db915dbf49357863de1669ff9fdd8e9008d65fe357af6cce9ae63043ad5f6617  The Apache Software License, Version 2.0
+androidx.appcompat:appcompat:1.6.1  7ea5573b93ababd3bd32312451c6ea48a662b03a140dda81aebe75776a20a422  The Apache Software License, Version 2.0
+androidx.arch.core:core-common:2.2.0  65308a06b1c00ee186cb9e19321383f043b993813f1522c47f4a3e3303bdba41  The Apache Software License, Version 2.0
+androidx.arch.core:core-runtime:2.2.0  a1be5e0caa2b07623862af6ae21b3ab0718123245184d0e30dea81b53f990a47  The Apache Software License, Version 2.0
+androidx.autofill:autofill:1.0.0  c9468f56e05006ea151a426c54957cd0799b8b83a579d2846dd22061f33e5ecd  The Apache Software License, Version 2.0
+androidx.browser:browser:1.9.0  b6aa2d575d27252233aee98fd93575e8327715f2ebd1dc14ad7ea4a7d2ec4592  The Apache Software License, Version 2.0
+androidx.camera.featurecombinationquery:featurecombinationquery:1.5.0  0b092912ad9dda46cbb5b259e88a43355d3b595fe2f2119934f58aec442f1aa5  The Apache Software License, Version 2.0
+androidx.camera:camera-camera2:1.5.0  beedea69bfc133519136455c18c9f136df791371d3c773d4f4e4df61c5050e4d  The Apache Software License, Version 2.0
+androidx.camera:camera-core:1.5.0  71697e064cd6c0d4c6130634e04a2947c33dc4f2a887b9e3bdf305e50a4ff140  The Apache Software License, Version 2.0 AND BSD License
+androidx.camera:camera-lifecycle:1.5.0  ac77e364773fa977aba2f9aa6afab6a78b0e604d9aaa347399d7e999af7b8a17  The Apache Software License, Version 2.0
+androidx.camera:camera-video:1.5.0  443084fba6dcbe934a411c9c55b2eeb3f4a54f65677545f0baec30d1356aa371  The Apache Software License, Version 2.0
+androidx.camera:camera-view:1.5.0  e4ea4efad3e14ebe0e0aec3b73d40c6cbf81a203ea96cb60a097a2c528789716  The Apache Software License, Version 2.0
+androidx.collection:collection-jvm:1.5.0  70b35924e4babcdffa37d0e575ee039c56a2d97123342624c48b603233704341  The Apache Software License, Version 2.0
+androidx.collection:collection-ktx:1.5.0  939b4a8697640e77d83e4e8b4c4a9d18f8130198c5961194af8dd9db9dc7c353  The Apache Software License, Version 2.0
+androidx.compose.animation:animation-android:1.9.4  5f73c368c07c0a83f65f9d5c2aa9fb05e8e36819a071c4225d591c016e01869e  The Apache Software License, Version 2.0
+androidx.compose.animation:animation-core-android:1.9.4  28f69959521b86dd47a66d9138f709bf16e51b8479c7e163905fc9f5c8acef66  The Apache Software License, Version 2.0
+androidx.compose.foundation:foundation-android:1.9.4  1b566a1c9f1e741bea937a812b3af628a51fbf0c7151b4587381e2645d6f9729  The Apache Software License, Version 2.0
+androidx.compose.foundation:foundation-layout-android:1.9.4  f4a594f3e9966db6eadea24142acf267c324933958133f2a5955ca6c725ae3c1  The Apache Software License, Version 2.0
+androidx.compose.material3:material3-android:1.4.0  3a37e8b36df3822fe1e6059f0f9fafda8800388860477624ac1b9422c418a36e  The Apache Software License, Version 2.0
+androidx.compose.material:material-icons-core-android:1.7.8  332c06b25e662cc417fb087e76b8faa5cb249f4992ffa3360084a3d4ab882284  The Apache Software License, Version 2.0
+androidx.compose.material:material-ripple-android:1.9.4  175bdfd522b2d2f6f9674f0fc6edea91f764ec35979c471ac0598d940554a648  The Apache Software License, Version 2.0
+androidx.compose.runtime:runtime-android:1.9.4  caf1bfc6a83ed9e6cc7c8d7cc15f9fd8522955304f4e5d878473541814a23f67  The Apache Software License, Version 2.0
+androidx.compose.runtime:runtime-annotation-android:1.9.4  a23f74b8aa389e27145544bb4e91a3de1c75e200351211a57965533eb4b41cf0  The Apache Software License, Version 2.0
+androidx.compose.runtime:runtime-saveable-android:1.9.4  da0880a83e8c9f841bfe3d67b03b0eed1e4476499ecd6fae814e8531809c9128  The Apache Software License, Version 2.0
+androidx.compose.ui:ui-android:1.9.4  f49671f5b9174cc9f25206ff23d5234ef0b927ef04b2a847bd361e12c79c9cee  The Apache Software License, Version 2.0
+androidx.compose.ui:ui-geometry-android:1.9.4  ee3f89f74ef72a9f69608211c1af9124febe7498f0c448a7a1e4734b50564fa4  The Apache Software License, Version 2.0
+androidx.compose.ui:ui-graphics-android:1.9.4  9f07bc209a07e8655e66a5aca4668cf700d9ce292f358874f498be305565f4e7  The Apache Software License, Version 2.0
+androidx.compose.ui:ui-text-android:1.9.4  c456cbff1eb863b3fda101330f962268f7df1984f7f9b0f5302ebe6461b055aa  The Apache Software License, Version 2.0
+androidx.compose.ui:ui-unit-android:1.9.4  26e943da2cbaa4b6c9c20c4b12cc390f64dbc66f3991834665f185da31bd33a5  The Apache Software License, Version 2.0
+androidx.compose.ui:ui-util-android:1.9.4  50f8fd06f7827c36bbe39b55f26c009633456fd1d520791cd1dbec024733d2c5  The Apache Software License, Version 2.0
+androidx.concurrent:concurrent-futures-ktx:1.1.0  1968bf52039e38636aa6f114cd17d7256919d1e8997417716fef9d1da1f24d85  The Apache Software License, Version 2.0
+androidx.concurrent:concurrent-futures:1.1.0  0ce067c514a0d1049d1bebdf709e344ed3266fe9744275682937cdcb13334e9e  The Apache Software License, Version 2.0
+androidx.core:core-ktx:1.17.0  4d23190b8623b8abb3c5247a0a7727eca347062d026335c427a09e82711b15f8  The Apache Software License, Version 2.0
+androidx.core:core-viewtree:1.0.0  dc1b678d58ebcf2bfa1587be68ff826694ce3d221251b9ef30d4d4b36297e6de  The Apache Software License, Version 2.0
+androidx.core:core:1.17.0  e1bd22bbcf5cee3a992dedb7d2d3c3b31c9f761c01e56d00ea443c8aaa981182  The Apache Software License, Version 2.0
+androidx.core:core:1.17.0  e1bd22bbcf5cee3a992dedb7d2d3c3b31c9f761c01e56d00ea443c8aaa981182  The Apache Software License, Version 2.0
+androidx.cursoradapter:cursoradapter:1.0.0  a81c8fe78815fa47df5b749deb52727ad11f9397da58b16017f4eb2c11e28564  The Apache Software License, Version 2.0
+androidx.customview:customview-poolingcontainer:1.0.0  3584102fc49bf399c56e3b7be4bfe12000c46112320cd8cf85cc0a8f93f3e752  The Apache Software License, Version 2.0
+androidx.customview:customview:1.0.0  20e5b8f6526a34595a604f56718da81167c0b40a7a94a57daa355663f2594df2  The Apache Software License, Version 2.0
+androidx.datastore:datastore-android:1.1.7  26c12c6417e7e4cfd36386aa8cc2b9839fe87a6792f820805827bde4d27f9e6e  The Apache Software License, Version 2.0
+androidx.datastore:datastore-core-android:1.1.7  adca1d7cde73406fcca2a0eeabac63459adc9d1fe201b79ba08711fa2e331984  The Apache Software License, Version 2.0
+androidx.datastore:datastore-core-okio-jvm:1.1.7  291506b4fce398249793e327207635bd4df25181d9539808d7181a4abd0875f5  The Apache Software License, Version 2.0
+androidx.datastore:datastore-preferences-android:1.1.7  1b3d703abc765b60517334b04c5b520e6e25168a2f2d73d5b0cd975d20054f8d  The Apache Software License, Version 2.0
+androidx.datastore:datastore-preferences-core-android:1.1.7  31cebf4444b1df57876e695109a0a63c9a93ff05df503d27a3927b86af0cfac0  The Apache Software License, Version 2.0
+androidx.datastore:datastore-preferences-external-protobuf:1.1.7  fcb3f373cf743426c85ebb0d3cc644aefaf26f39b7fa55bb90238d41b689eca7  BSD-3-Clause
+androidx.datastore:datastore-preferences-proto:1.1.7  63686a612f39b8ca603bebe3376d55fb6c9ee28a4a5173efa49c89cbcca8a127  The Apache Software License, Version 2.0
+androidx.drawerlayout:drawerlayout:1.0.0  9402442cdc5a43cf62fb14f8cf98c63342d4d9d9b805c8033c6cf7e802749ac1  The Apache Software License, Version 2.0
+androidx.emoji2:emoji2-views-helper:1.4.0  ed5d3ed772a5fbf0d570f7526f585cd61a180e60f9372584c328a68e2cff3375  The Apache Software License, Version 2.0
+androidx.emoji2:emoji2:1.4.0  433febd3434a45667176c76a64f3f205ca6335a6b544c5b5d57f25a38a375242  The Apache Software License, Version 2.0
+androidx.exifinterface:exifinterface:1.3.7  0e8f1832266c5b0667ad3d3b1098e624e49a09075493a014a7e88af01fd30ad3  The Apache Software License, Version 2.0
+androidx.fragment:fragment:1.3.6  12f0831b4f08092d5dda272c1923c11a022ff20ceffed3e801751e21bb8d1c1e  The Apache Software License, Version 2.0
+androidx.graphics:graphics-path:1.0.1  8ca4032b6d79b351f0b59ad4b580eddbb9423e1652f7c958830687f1eee2ec03  The Apache Software License, Version 2.0
+androidx.interpolator:interpolator:1.0.0  33193135a64fe21fa2c35eec6688f1a76e512606c0fc83dc1b689e37add7732a  The Apache Software License, Version 2.0
+androidx.lifecycle:lifecycle-common-java8:2.9.4  497dd84de9f2fd46324f25f9a3af032d3a23d087e87af515c4b19435f6d6a651  The Apache Software License, Version 2.0
+androidx.lifecycle:lifecycle-common-jvm:2.9.4  37d89b2101f074ac6c260917dabb185607645ee200aa3018c7c5bde70edcf184  The Apache Software License, Version 2.0
+androidx.lifecycle:lifecycle-livedata-core-ktx:2.9.4  f55b7a8d433e9b8163154ccaa42fa2be55c70cd1ede5eeea521a4b4b884dd4fe  The Apache Software License, Version 2.0
+androidx.lifecycle:lifecycle-livedata-core:2.9.4  ea866f0c379d1f92837994010ab5ac0a5d5499dbab521efc71b3bc2b497d6ba4  The Apache Software License, Version 2.0
+androidx.lifecycle:lifecycle-livedata:2.9.4  f240c2c94a96d4a5eae5d379c2a8589d426a33b989d83ae9f0e01f69502c0181  The Apache Software License, Version 2.0
+androidx.lifecycle:lifecycle-livedata:2.9.4  f240c2c94a96d4a5eae5d379c2a8589d426a33b989d83ae9f0e01f69502c0181  The Apache Software License, Version 2.0
+androidx.lifecycle:lifecycle-process:2.9.4  4784b8d083c211e076d9115bfa1737f7e0f62b553e801cf50caa4400e34a95d6  The Apache Software License, Version 2.0
+androidx.lifecycle:lifecycle-runtime-android:2.9.4  86f16a1330eb23600ba90d0334b3e1db38d3a30c8b1efcd92ca21aa85afa8173  The Apache Software License, Version 2.0
+androidx.lifecycle:lifecycle-runtime-compose-android:2.9.4  b6803f906a89fd85c77df343dd4aeeb349125ca79e12d55d68d4cf42f42231f6  The Apache Software License, Version 2.0
+androidx.lifecycle:lifecycle-runtime-ktx-android:2.9.4  970199c9ed1ac13d620aa8de7f8abbc28ce80653c3ce328d0ac2f15272b56e1b  The Apache Software License, Version 2.0
+androidx.lifecycle:lifecycle-viewmodel-android:2.9.4  4b236b2e504db5ca5d09334fef05aa8cdc31ee35a433c3aa4d0420efa9613332  The Apache Software License, Version 2.0
+androidx.lifecycle:lifecycle-viewmodel-compose-android:2.9.4  f7825a08ca661de84044b6891293084bea8fbcc84aa08d8c13a3c558fc5956c9  The Apache Software License, Version 2.0
+androidx.lifecycle:lifecycle-viewmodel-ktx:2.9.4  b7d58bb86bb8e2ccc607d1f8570e714810f7cfb3feba37d375ff1646383435a1  The Apache Software License, Version 2.0
+androidx.lifecycle:lifecycle-viewmodel-savedstate-android:2.9.4  079441c43fa3ff8ea7a02df3b12eec483c3e57583f832cfaff663750527c1421  The Apache Software License, Version 2.0
+androidx.lifecycle:lifecycle-viewmodel:2.9.4  cab404b05d5faed209104a2aef14c0cbb316ab9fabe4a8f037b043e5d2f43435  The Apache Software License, Version 2.0
+androidx.loader:loader:1.0.0  11f735cb3b55c458d470bed9e25254375b518b4b1bad6926783a7026db0f5025  The Apache Software License, Version 2.0
+androidx.profileinstaller:profileinstaller:1.4.0  d502141fcce902430f62b674c32aecd0f75262e7ee2cd15c74adb617cd13130a  The Apache Software License, Version 2.0
+androidx.resourceinspection:resourceinspection-annotation:1.0.1  8cff870ec6fb31db48a52f4a792335b4bf8de07e03bd37823181526433ccd5cb  The Apache Software License, Version 2.0
+androidx.savedstate:savedstate-android:1.3.3  3d40baf742e6bdc90ada4650502e1d08c55cb5d8c045870d2c7c6d89f237d064  The Apache Software License, Version 2.0
+androidx.savedstate:savedstate-compose-android:1.3.3  ec3c09338a005136697824e8ca52ebb4a51b055258e670d4bd2e1f992e32945e  The Apache Software License, Version 2.0
+androidx.savedstate:savedstate-ktx:1.3.3  c4df27ba3fef3674da4c5cae64f43ff251f8f9b7507c6597e95a5b7f64860c6c  The Apache Software License, Version 2.0
+androidx.security:security-crypto:1.1.0-alpha07  86f95d50e497561600cc67b5a229d646a20f49877574e4d2237c81978669970a  The Apache Software License, Version 2.0
+androidx.startup:startup-runtime:1.1.1  e0a6329a371262fe4c450372b70fdaf33b769ef6917094723787cfce896b1dd3  The Apache Software License, Version 2.0
+androidx.tracing:tracing-ktx:1.2.0  c33f9cbd931e6190ca38aa09bf8a7a8a19391d4b0fb7a7605a6b59f2d42580d1  The Apache Software License, Version 2.0
+androidx.tracing:tracing:1.2.0  6faa90390d1fdbf0adb9a99bf99de67b94c6c6f35aea9510593a9d17973736a2  The Apache Software License, Version 2.0
+androidx.vectordrawable:vectordrawable-animated:1.1.0  76da2c502371d9c38054df5e2b248d00da87809ed058f3363eae87ce5e2403f8  The Apache Software License, Version 2.0
+androidx.vectordrawable:vectordrawable:1.1.0  46fd633ac01b49b7fcabc263bf098c5a8b9e9a69774d234edcca04fb02df8e26  The Apache Software License, Version 2.0
+androidx.versionedparcelable:versionedparcelable:1.1.1  57e8d93260d18d5b9007c9eed3c64ad159de90c8609ebfc74a347cbd514535a4  The Apache Software License, Version 2.0
+androidx.viewpager:viewpager:1.0.0  147af4e14a1984010d8f155e5e19d781f03c1d70dfed02a8e0d18428b8fc8682  The Apache Software License, Version 2.0
+com.google.auto.value:auto-value-annotations:1.6.3  0e951fee8c31f60270bc46553a8586001b7b93dbb12aec06373aa99a150392c0  Apache 2.0
+com.google.code.gson:gson:2.8.9  d3999291855de495c94c743761b8ab5176cfeabe281a5ab0d8e8d45326fd703e  Apache-2.0
+com.google.crypto.tink:tink-android:1.8.0  5efe8f1cb6e75814ae06793d5ff8d9b01e6f88ef97ecc062d14ebc27027dbf78  Apache License, Version 2.0
+com.google.errorprone:error_prone_annotations:2.47.0  5364bc6f22e72e98195e406a58d3ba1c09ffa11dea0729592cb870dc2de4056d  Apache 2.0
+com.google.guava:failureaccess:1.0.3  cbfc3906b19b8f55dd7cfd6dfe0aa4532e834250d7f080bd8d211a3e246b59cb  Apache License, Version 2.0
+com.google.guava:guava:33.6.0-android  9532ca9ba8aceb4cd2067171f981c799988b7f5844e3e274811a3bb757034bc4  Apache License, Version 2.0
+com.google.guava:listenablefuture:9999.0-empty-to-avoid-conflict-with-guava  b372a037d4230aa57fbeffdef30fd6123f9c0c2db85d0aced00c91b974f33f99  The Apache Software License, Version 2.0
+com.google.j2objc:j2objc-annotations:3.1  84d3a150518485f8140ea99b8a985656749629f6433c92b80c75b36aba3b099b  Apache License, Version 2.0
+com.google.zxing:core:3.5.4  71de5d89341b5fcf5dd89da7f44e84d825d0e084cdf3ec77c9abe26b0f0ceb13  The Apache Software License, Version 2.0
+com.squareup.okhttp3:okhttp:4.12.0  b1050081b14bb7a3a7e55a4d3ef01b5dcfabc453b4573a4fc019767191d5f4e0  The Apache Software License, Version 2.0
+com.squareup.okio:okio-jvm:3.6.0  67543f0736fc422ae927ed0e504b98bc5e269fda0d3500579337cb713da28412  The Apache Software License, Version 2.0
+io.legere:pdfiumandroid-api:2.0.3  a47a0cc8210d3d435996ccb47a3c666361f8c7cb774efbe58ab02ac478731f3f  Apache License, Version 2.0 AND The Apache Software License, Version 2.0
+io.legere:pdfiumandroid-core:2.0.3  f80b8d2166f226e0ed0a50b7014cea91e297952c5e0ac158f10ff62c74d7e318  Apache License, Version 2.0 AND The Apache Software License, Version 2.0
+io.legere:pdfiumandroid:2.0.3  1f07a9160c9a5975d6efff72404c5e49217d46f2651bfe02c67c8afb133e02d7  Apache License, Version 2.0 AND The Apache Software License, Version 2.0
+org.jetbrains.kotlin:kotlin-android-extensions-runtime:1.9.22  f00537c7023e604933f6a9563b1bb3b83e61fbfd2cc3d0e9900d616bab6862a4  The Apache License, Version 2.0
+org.jetbrains.kotlin:kotlin-parcelize-runtime:1.9.22  f0077f35ec828e148ac92d0c6aa141a732b5eb7a4a391679aeefa59fa9a1a5cc  The Apache License, Version 2.0
+org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.9.10  ac6361bf9ad1ed382c2103d9712c47cdec166232b4903ed596e8876b0681c9b7  The Apache License, Version 2.0
+org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.9.10  a4c74d94d64ce1abe53760fe0389dd941f6fc558d0dab35e47c085a11ec80f28  The Apache License, Version 2.0
+org.jetbrains.kotlin:kotlin-stdlib:2.4.10  4ec0293bc3751423b203f1d8493251c57c42e73eb6377a6b8560d0974ff0a6df  Apache-2.0
+org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2  e713f1f874244115a07571065cffa0f24f5e78300e9720fea16de3af1d75fd41  Apache-2.0
+org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.10.2  5ca175b38df331fd64155b35cd8cae1251fa9ee369709b36d42e0a288ccce3fd  Apache-2.0
+org.jetbrains.kotlinx:kotlinx-serialization-core-jvm:1.9.0  1f0afa172110e45a7231ef1b44ae8fd84c1ebaff96f3fc3ad68ef8c48120b59c  Apache-2.0
+org.jetbrains.kotlinx:kotlinx-serialization-json-jvm:1.9.0  d94cc34cae39246a1af74fda63f9c4812ce12216ef641d5fa3bbbb539a6922d8  Apache-2.0
+org.jetbrains:annotations:23.0.0  7b0f19724082cbfcbc66e5abea2b9bc92cf08a1ea11e191933ed43801eb3cd05  The Apache Software License, Version 2.0
+org.jspecify:jspecify:1.0.0  1fad6e6be7557781e4d33729d49ae1cdc8fdda6fe477bb0cc68ce351eafdfbab  The Apache License, Version 2.0
+
+
+===== third_party/hpke-js/common-LICENSE.txt =====
+MIT License
+
+Copyright (c) 2024 Ajitomi Daisuke
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+===== third_party/hpke-js/core-LICENSE.txt =====
+MIT License
+
+Copyright (c) 2023 Ajitomi Daisuke
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+===== third_party/t3-code/LICENSE =====
+MIT License
+
+Copyright (c) 2026 T3 Tools Inc.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+===== third_party/provider-icons/LICENSE-Lobe-Icons.txt =====
+MIT License
+
+Copyright (c) 2023 LobeHub
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+===== third_party/android/libyuv-LICENSE.txt =====
+Copyright 2011 The LibYuv Project Authors. All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+  * Redistributions of source code must retain the above copyright
+    notice, this list of conditions and the following disclaimer.
+
+  * Redistributions in binary form must reproduce the above copyright
+    notice, this list of conditions and the following disclaimer in
+    the documentation and/or other materials provided with the
+    distribution.
+
+  * Neither the name of Google nor the names of its contributors may
+    be used to endorse or promote products derived from this software
+    without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+
+===== third_party/android/protobuf-LICENSE.txt =====
+Copyright 2008 Google Inc.  All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+    * Redistributions of source code must retain the above copyright
+notice, this list of conditions and the following disclaimer.
+    * Redistributions in binary form must reproduce the above
+copyright notice, this list of conditions and the following disclaimer
+in the documentation and/or other materials provided with the
+distribution.
+    * Neither the name of Google Inc. nor the names of its
+contributors may be used to endorse or promote products derived from
+this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+Code generated by the Protocol Buffer compiler is owned by the owner
+of the input file used when generating it.  This code is not
+standalone and requires a support library to be linked with it.  This
+support library is itself covered by the above license.
+
+
+===== third_party/android/zxing-NOTICE.txt =====
+--------------------------------------------------------------------------------
+NOTICES FOR BARCODE4J
+--------------------------------------------------------------------------------
+
+Barcode4J
+Copyright 2002-2010 Jeremias Märki
+Copyright 2005-2006 Dietmar Bürkle
+
+Portions of this software were contributed under section 5 of the
+Apache License. Contributors are listed under:
+http://barcode4j.sourceforge.net/contributors.html

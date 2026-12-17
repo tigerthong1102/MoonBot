@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // POSIX-gated: the fakes are shebang scripts.
 import { randomBytes } from "node:crypto";
 import { spawn, type ChildProcess } from "node:child_process";

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("ws", () => ({ WebSocket: class { constructor(url: string) { return new globalThis.WebSocket(url); } } }));

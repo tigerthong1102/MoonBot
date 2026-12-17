@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { describe, expect, it } from "vitest";
 
 import { createAttachmentReferences, type MessageRow, type MessageRows } from "./attachment-references.ts";

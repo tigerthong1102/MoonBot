@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // One conversation's agents tools on every kind of turn it gets. The tools/list a turn's server answers is the same bytes
 // whatever started the turn and whatever the turn may do, so the provider's cached prompt carries over from turn to turn.
 import { createHash } from "node:crypto";

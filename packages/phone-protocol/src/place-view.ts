@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Where a bot works, said once: one plain line and at most one next action for
 // every state a place can be in. The server words a failed turn's row from it
 // in English; the app renders the same state in the person's language. The

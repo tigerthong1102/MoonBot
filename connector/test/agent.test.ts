@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { createServer, type Server } from "node:http";
 import { createConnection, type AddressInfo } from "node:net";
 import type { Duplex } from "node:stream";

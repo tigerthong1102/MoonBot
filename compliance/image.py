@@ -7,6 +7,7 @@ from pathlib import Path, PurePosixPath
 import tarfile
 
 from artifact import component_report
+from inputs import exclusions
 from guard import Guard, ROOT, denied_path, require, sha
 
 
@@ -47,6 +48,7 @@ def members(image, guard):
 
 def inventory(image, output):
     guard = Guard()
+    excluded_names, excluded_bytes = exclusions()
     components, visible, packages, modules = [], {}, {}, {}
     layers = 0
     for kind, name, digest, data in members(image, guard):
@@ -71,6 +73,7 @@ def inventory(image, output):
                            'hashes': [{'alg': 'SHA-256', 'content': digest}]})
         if data is None:
             continue
+        require(digest not in excluded_bytes, 'Unresolved package file '+name)
         if name == 'var/lib/dpkg/status':
             packages[digest] = []
             for record in data.decode().split('\n\n'):
@@ -79,9 +82,11 @@ def inventory(image, output):
                     packages[digest].append((pkg['Package'], pkg['Version'], pkg['Architecture'], pkg['Source']))
         if name in ('app/dist-server/THIRD-PARTY-NOTICES.json','app/dist/licenses/renderer-components.json'):
             modules[digest] = list(component_report(data))
+            require(not any(c['name'] in excluded_names for c in modules[digest]), 'Unresolved bundle input '+name)
         if name.endswith('/package.json') and '/node_modules/' in name:
             pkg = json.loads(data)
             title = pkg.get('name', '')
+            require(title not in excluded_names, 'Unresolved image input '+title)
             require(not title.startswith(('@cursor/sdk','@anthropic-ai/claude-agent-sdk','@anthropic-ai/claude-code')),
                     'External-only SDK in layer '+name)
             if title and pkg.get('version'):

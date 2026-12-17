@@ -155,3 +155,40 @@ redistribution, the removal commit does not remove any earlier Git objects.
 Keep third-party brand grants, linked native sources, SDK and service rights,
 the contents of older public downloads and public repository history on
 the release checklist until resolved. See LICENSING.md and LICENSE_GAP.md.
+
+## Rechecking the 234 missing or ambiguous package notices
+
+`reviewed-inputs.tsv` is a point-in-time exception list, separate from the
+product SBOM. Each row binds one lock scope and version to an archive digest
+(or the local Cargo manifest), the license declaration, the upstream revision
+when available and a digest of the review record. The review record is the
+canonical sorted UTF-8 JSON object in the internal evidence set, using compact
+separators. It links the release archive to the individual hashed documents.
+Registry provenance statements locate source revisions. The review does not
+certify publisher signatures or that a binary was built from that source.
+
+The 229 npm rows plus three external Rust rows represent 231 distinct
+archives. The two remaining rows identify local crates under the existing
+Apache terms. `python3 -B -m unittest discover -s compliance` checks the
+234 identities against pnpm and Cargo inputs. Refresh the review for any
+affected upgrade. The ordinary dependency guard applies to all changes
+outside this cohort too.
+
+The 17 unresolved names are excluded from packaged manifests and recorded
+bundle inputs. File hashes cover 249 recognizable files, including copies
+under another path. A direct match blocks internal qualification too.
+Transformed, linked or stripped files still need their build input records.
+Keep development tools out of shipped trees even when their license text
+is known. A/B/C/H describe license conditions or the observed tooling scope.
+None is a product release decision.
+
+The desktop checker verifies Electron 43.8.13 notices against all six official
+x64 and arm64 archives. Windows has a separate Chromium text. On macOS and
+Windows the Cua 0.63.3 SDK, its MPL runtime and the modified library resolver
+need the accompanying source records. The Linux CLI uses its separate
+staged notices. The installed desktop workflow builds and inspects disposable
+installers and uploads only evidence. The Docker workflow inventories all
+layers, including superseded files, as well as final Debian package records.
+Its container identity is the image configuration digest. A registry manifest
+or index, other architectures, fetched engines, signing, store processing and
+external service entitlements need separate evidence.

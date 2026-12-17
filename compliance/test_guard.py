@@ -7,6 +7,7 @@ import unittest
 import zipfile
 
 from artifact import REQUIRED, check, component_report, desktop_notices
+from inputs import verify
 from guard import ROOT, Guard, sha, windows
 
 
@@ -159,6 +160,16 @@ class Boundaries(unittest.TestCase):
         files['resources/app.asar!/'+key] = files.pop(key)
         with self.assertRaisesRegex(ValueError, 'node-runtime-NOTICE'):
             desktop_notices(files, policy)
+
+    def test_input_review_and_exclusion(self):
+        verify()
+        with TemporaryDirectory() as tmp:
+            target = Path(tmp)/'app'
+            target.mkdir()
+            (target/'LICENSE').write_text('fixture')
+            (target/'package.json').write_text(json.dumps(dict(name='@posthog/core',version='1.47.0')))
+            with self.assertRaisesRegex(ValueError,'blocked'):
+                check('native',target,'0'*40,Path(tmp)/'sample.json')
 
     def test_release_fails_without_approval(self):
         with TemporaryDirectory() as tmp:

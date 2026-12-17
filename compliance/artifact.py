@@ -8,6 +8,7 @@ import subprocess
 import struct
 import tarfile
 import zipfile
+from inputs import exclusions
 from guard import ROOT, Guard, enforce, git, require, sha
 
 MOBILE = ('OpenMausBot-LICENSE.txt', 'OpenMausBot-NOTICE.txt','THIRD_PARTY_NOTICES.txt')
@@ -116,12 +117,15 @@ def desktop_notices(files, policy):
 
 def check(product, target, head, output, release=False):
     guard = Guard()
+    excluded_names, excluded_bytes = exclusions()
     files, modules, problems = {}, {}, []
     for name, data in unpacked(target):
         require('..' not in Path(name).parts and not name.startswith('/') and '\\' not in name and name not in files,
                 'Ambiguous member '+name)
         digest = sha(data)
         files[name] = digest
+        if digest in excluded_bytes:
+            problems.append('Unresolved package file '+excluded_bytes[digest]+' at '+name)
         blob = hashlib.sha1(b'blob '+str(len(data)).encode()+b'\0'+data).hexdigest()
         for why in guard.violations(name, blob, data, False):
             problems.append(name+': '+why)
@@ -137,9 +141,13 @@ def check(product, target, head, output, release=False):
         if filename in ('THIRD-PARTY-NOTICES.json','renderer-components.json'):
             for c in component_report(data):
                 key = c['name']+'@'+c['version']
+                if c['name'] in excluded_names:
+                    problems.append('Unresolved bundle input '+key)
                 modules[key] = c
         if filename == 'package.json':
             pkg = json.loads(data)
+            if pkg.get('name') in excluded_names:
+                problems.append('Unresolved package '+pkg['name']+' at '+name)
             if re.match(r'^(@cursor/sdk|@anthropic-ai/claude-(?:agent-sdk|code))', pkg.get('name','')):
                 problems.append('External-only SDK '+name)
         if filename in ('THIRD_PARTY_NOTICES.txt', 'OpenMausBot-LICENSE.txt', 'OpenMausBot-NOTICE.txt',

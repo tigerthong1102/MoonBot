@@ -910,7 +910,6 @@ final class Session: ObservableObject {
             guard streamGeneration == generation, self.client?.connection.id == client.connection.id else {
                 throw CancellationError()
             }
-            // Keep older pages the reader has loaded when an idle snapshot is unchanged.
             if recovery && status == .live && state.streaming.isEmpty &&
                 state.bots == fleet.bots && state.rooms == fleet.groups { return }
             guard state.hydrate(fleet, waitingThreads: waiting,

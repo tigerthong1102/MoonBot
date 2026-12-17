@@ -112,6 +112,25 @@ final class ThreadNavigationUITests: XCTestCase {
     }
 
     @MainActor
+    func testStandaloneRosterAndComposerOnlyOfferAccountActions() {
+        let app = launchPreview(standalone: true)
+        XCTAssertTrue(app.buttons["New thread"].exists)
+        XCTAssertFalse(app.buttons["New bot"].exists)
+        XCTAssertFalse(app.buttons["New group"].exists)
+        openGmail(in: app)
+        let more = app.buttons["More"]
+        XCTAssertTrue(more.waitForExistence(timeout: 5))
+        more.tap()
+        func action(_ title: String) -> XCUIElement {
+            app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
+        }
+        XCTAssertTrue(action("Import text").waitForExistence(timeout: 5))
+        XCTAssertTrue(action("Model").exists)
+        XCTAssertFalse(action("Photo Library").exists)
+        XCTAssertFalse(action("Watch computer").exists)
+    }
+
+    @MainActor
     func testStandaloneCommandPickerOffersThreadsAndLeavesUnknownSlashTextAlone() {
         let app = launchPreview(standalone: true)
         openGmail(in: app)

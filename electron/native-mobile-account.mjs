@@ -118,7 +118,6 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
         }
         return;
       }
-      // The renderer coalesces reads, skips hidden windows and preserves unsent drafts.
       // A proxy may deliver the headers but hold the first event indefinitely.
       scheduleRefresh(4_000);
       const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();

@@ -12,7 +12,8 @@ import { createMobileAccountChatWindow } from "../../electron/mobile-account-cha
 import { startMobileFixture } from "./mobile-chat-fixture.mjs";
 
 const deviceMode = process.argv.includes("--device");
-const nativeMode = deviceMode || process.argv.includes("--email");
+const reportOnly = process.argv.includes("--plan-only");
+const nativeMode = reportOnly || deviceMode || process.argv.includes("--email");
 const language = process.argv.find(arg => arg.startsWith("--lang="))?.slice(7) ?? "vi";
 const text = nativeText.createNativeText({ saved: language });
 const origin = "https://mobile.example.test";
@@ -38,10 +39,24 @@ async function smoke() {
       assert.equal(response.status, 200, path);
       return response.json();
     };
+    if (reportOnly) {
+      fixture.settings.commercialOnly = true;
+      fixture.settings.commercial = {
+        accountReport(owner) {
+          assert.equal(owner, "alice");
+          const totals = {cost:300, input:60, output:9, tokens:69};
+          return {
+            commercial:{name:"Test plan",active:true,spendable:2700,pending:0,used:300},
+            breakdown:[{source:"plan",...totals,models:[{model:fixture.config.model,...totals}]}],
+          };
+        },
+      };
+    }
     const [bot] = (await request("bots")).bots;
     const send = (text) =>
       request("bots/" + bot.id + "/messages", { threadId: bot.threadId, sendId: randomUUID(), text });
-    await send("Phone before opening Mac");
+    if (reportOnly) assert.equal(bot, undefined);
+    else await send("Phone before opening Mac");
     let failed = false;
     const code = "12AB34CD56";
     let approved = false;
@@ -179,6 +194,22 @@ async function smoke() {
     }
     const visible = () => js("document.visibilityState === 'visible'");
     await check(nativeMode ? "Visible desktop account" : "Visible SSO page", visible);
+    if (reportOnly) {
+      const ready = () => js("document.querySelector('main').hidden && document.querySelector('#report[open] #reportBody summary') !== null");
+      await check("Plan without a chat roster", ready);
+      await js("document.querySelector('#reportBody summary').click()");
+      const detail = await js("document.querySelector('#reportBody').innerText");
+      assert.ok(detail.includes("Test plan") && detail.includes(fixture.config.model) && detail.includes("69"));
+      await js("document.querySelector('#closeReport').click()");
+      await check("Account toolbar without threads", () => js("!document.querySelector('#reportTitle').disabled && document.querySelector('#send').disabled"));
+      await js("document.querySelector('#reportTitle').click()");
+      await check("Reopened standalone balance", ready);
+      assert.equal(fixture.generations.length, 0);
+      chat.sync({});
+      assert.ok(w.isDestroyed());
+      console.log("Closed plan report on account change PASS");
+      return;
+    }
     await check("History on open", () =>
       js("document.querySelector('#transcript')?.innerText.includes('Phone before opening Mac')"),
     );

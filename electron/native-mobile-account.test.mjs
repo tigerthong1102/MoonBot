@@ -103,6 +103,33 @@ it("rejects untrusted configuration and prevents sign-in without consent", async
   expect(requests.map((r) => r.path)).toEqual(["/mobile/code"]);
 });
 
+it("binds usage to authenticated history even before a thread is selected",async()=>{
+  expect(await app.run("code", { email })).toEqual({ ok:true });
+  expect(await app.run("login", { otp:"12345678", save:true })).toEqual({ ok:true });
+  const first = await app.run("usage");
+  expect(first.available).toBeGreaterThan(0);
+  expect(requests.some(r => r.path === "/api/mobile-history")).toBe(true);
+  expect(requests.some(r => r.path === "/api/bots")).toBe(false);
+  const view = await app.run("read");
+  expect(await app.run("usage", {viewId:view.viewId})).toEqual(first);
+});
+
+it("rejects another owner's totals on an account without threads",async()=>{
+  const client = nativeAccount(origin, notify, async (url, init) => {
+    if (url.endsWith("/api/account-usage")) return Response.json({
+      account:"bob",unit:"microUSD",available:23,byokTodayUTC:{settled:0,pending:0},
+    });
+    return fetch(f.url + url.slice(origin.length), init);
+  });
+  try {
+    await client.run("code", {email});
+    expect(await client.run("login", {otp:"12345678",save:true})).toEqual({ok:true});
+    expect(await client.run("usage", {account:"bob"})).toEqual({error:"invalid"});
+  } finally {
+    client.dispose();
+  }
+});
+
 it("only returns the signed-in account's usage for a current desktop view",async()=>{
   expect((await app.run("usage",{})).error).toBeTruthy();
   const view = await login();

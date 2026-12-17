@@ -35,7 +35,7 @@ function controls() {
   if (ended) return;
   for (const id of ["loginButton", "legacyCode", "browserOpen", "accountSecurity", "logout", "change", "threads", "refresh", "older", "otp"])
     $(id).disabled = busy;
-  $("refreshReport").disabled = $("reportTitle").disabled = busy || !view;
+  $("refreshReport").disabled = $("reportTitle").disabled = busy || !signed;
   $("email").readOnly = busy || !$("verify").hidden;
   $("loginButton").disabled = busy || ($("otp").required && !$("otp").value.trim());
   $("create").disabled = busy || !view;
@@ -68,14 +68,7 @@ async function run(work, silent = false) {
     if (err.message === "deviceExpired") resetLogin();
     if (err.message === "removed") {
       closeUsage();
-      sendError = undefined;
-      drafts.clear();
-      receipts.clear();
-      view = undefined;
-      $("prompt").value = "";
-      $("transcript").replaceChildren();
-      $("older").hidden = true;
-      $("threads").replaceChildren();
+      clearConversation();
     }
     status(err.message);
   } finally {
@@ -89,10 +82,26 @@ async function call(op, args) {
   if (result.error) throw Error(result.error);
   return result;
 }
+function clearConversation() {
+  sendError = undefined;
+  drafts.clear();
+  receipts.clear();
+  view = undefined;
+  $("prompt").value = "";
+  $("transcript").replaceChildren();
+  $("older").hidden = true;
+  $("threads").replaceChildren();
+}
 async function read(threadId, before) {
   pending = false;
   const data = await call("read", { threadId, before });
   if (ended) return;
+  main.hidden = data.empty === true;
+  if (data.empty) {
+    clearConversation();
+    status();
+    return;
+  }
   const changed = data.viewId !== view?.viewId;
   const scroller = $("history");
   const follow = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 64;
@@ -152,23 +161,21 @@ function closeUsage() {
   $("report").close();
   $("reportBody").replaceChildren();
 }
-function openUsage() {
-  if (!signed || busy || !view || ended) return;
+async function loadUsage() {
+  if (!signed || ended) return;
   const dialog = $("report");
   const body = $("reportBody");
   if (!dialog.open) dialog.showModal();
   body.textContent = t("loading");
-  run(async () => {
-    try {
-      const usage = await call("usage",{viewId:view.viewId});
-      if (!ended && dialog.open) showAccountUsage(body,usage,t,document.documentElement.lang);
-    } catch (error) {
-      if (error.message === "expired") throw error;
-      if (dialog.open) body.textContent = t("reportMissing");
-    }
-  },true);
+  try {
+    const usage = await call("usage");
+    if (!ended && dialog.open) showAccountUsage(body,usage,t,document.documentElement.lang);
+  } catch (error) {
+    if (error.message === "expired") throw error;
+    if (dialog.open) body.textContent = t("reportMissing");
+  }
 }
-$("reportTitle").onclick = $("refreshReport").onclick = openUsage;
+$("reportTitle").onclick = $("refreshReport").onclick = () => run(loadUsage, true);
 $("closeReport").onclick = closeUsage;
 $("report").oncancel = closeUsage;
 $("accountSecurity").onclick = () => run(async () => { await call("security"); status(); });
@@ -194,6 +201,7 @@ $("login").onsubmit = (event) => {
       $("login").hidden = true;
       main.hidden = $("reportTitle").hidden = $("accountSecurity").hidden = $("logout").hidden = false;
       await read();
+      if (!view && !ended) await loadUsage();
     }
   });
 };

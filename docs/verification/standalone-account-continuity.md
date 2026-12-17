@@ -11,7 +11,7 @@ Run the gateway and Electron tests from the repository root.
 
 ```sh
 pnpm exec vitest run --maxWorkers=2 scripts/testing/mobile-native-chat.test.mjs electron/native-mobile-account.test.mjs electron/mobile-account-chat-window.test.mjs
-for mode in email sso device; do
+for mode in email sso device plan-only; do
   pnpm exec electron scripts/testing/mobile-account-window.smoke.mjs --"$mode" --lang=en
 done
 ```
@@ -152,6 +152,9 @@ Compare the same time window and funding source on each screen.
   to the account ledger. Missing counters stay unknown even if other
   requests have counters. A legacy server should retain its existing
   balance and show **Data unavailable** for the breakdown.
+- Sign in with a plan-only account with an empty roster. The desktop
+  report opens without creating a thread. Close and reopen it from the
+  toolbar. No composer or send action should be enabled.
 - Switch accounts, sign out and repeat. No previous report should remain.
   The report is a read-only snapshot. It must never trigger inference,
   settlement, a provider lookup or a payment.

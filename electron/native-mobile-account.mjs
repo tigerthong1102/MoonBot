@@ -21,6 +21,7 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
   if (!accountOrigin(origin)) invalid();
   const lifetime = new AbortController();
   let token,
+    owner,
     email,
     device,
     view,
@@ -34,7 +35,7 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
     stream?.abort();
     clearTimeout(retry);
     drafts.clear();
-    view = token = email = device = undefined;
+    view = token = owner = email = device = undefined;
   }
   const headers = () => ({
     "accept-language": "en",
@@ -150,6 +151,10 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
       }
     }
   }
+  function bindOwner(account) {
+    if (typeof account !== "string" || !account || (owner && account !== owner)) invalid();
+    owner = account;
+  }
   async function snapshot(threadId, before) {
     if (before && (!view || view.threadId !== threadId || !view.binding.cursors.has(before))) invalid();
     const threads = before
@@ -165,6 +170,11 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
             model: t.modelSelection?.model || "",
           })),
         );
+    if (!threadId && !threads.length) {
+      view = undefined;
+      drafts.clear();
+      return {empty:true};
+    }
     const current = threadId ? threads.find((t) => t.id === threadId) : threads.find((t) => t.selected);
     if (!current || !uuid.test(current.bot) || !uuid.test(current.id)) {
       view = undefined;
@@ -174,8 +184,8 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
       "/api/threads/" + current.id + "/messages?limit=50" + (before ? "&before=" + encodeURIComponent(before) : ""),
     );
     const { account, threadInstance, historyGeneration, messages } = result;
-    if (typeof account !== "string" || !uuid.test(threadInstance) || !Number.isSafeInteger(historyGeneration))
-      invalid();
+    if (!uuid.test(threadInstance) || !Number.isSafeInteger(historyGeneration)) invalid();
+    bindOwner(account);
     const scope = { account, threadInstance, historyGeneration, threadId: current.id };
     const key = JSON.stringify(scope);
     if (before && view?.key !== key) throw Error("removed");
@@ -250,9 +260,11 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
         void listen();
       } else if (!token) invalid();
       else if (op === "usage") {
-        if (!view || args.viewId !== view.binding.id) invalid();
+        if (args.viewId !== undefined && args.viewId !== view?.binding.id) invalid();
+        // Commercial-only sessions have an owner but no selected thread.
+        if (!owner) bindOwner((await request("/api/mobile-history")).account);
         const data = await request("/api/account-usage");
-        if (data.account !== view.scope.account || data.unit !== "microUSD" || !data.byokTodayUTC) invalid();
+        if (data.account !== owner || data.unit !== "microUSD" || !data.byokTodayUTC) invalid();
         const {available,expires,byokPendingBeforeTodayUTC,commercial:plan} = data;
         const {settled,pending} = data.byokTodayUTC;
         const metrics = ({cost,input,output,tokens}) => ({cost,input,output,tokens});

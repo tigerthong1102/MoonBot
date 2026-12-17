@@ -1,4 +1,6 @@
 {
+  "mobileChat.computerNeeded": "Tugas ini memerlukan komputer.",
+  "mobileChat.computerOptions": "Anda dapat menggunakan komputer yang terhubung, termasuk PC cloud, atau mengunduh StartupBot Desktop.",
   "native.accountChat.legacyCode": "Kirim kode lewat email (khusus akun tanpa kata sandi)",
   "native.accountChat.deviceLogin": "Daftar atau masuk",
   "native.accountChat.browserOpen": "Buka di browser",

@@ -17,6 +17,7 @@ const sharedKeys = {
   invalid_model: "knowledge.answerProviderUnavailable",
   transcript: "settings.appearance.chat",
   copy: "connect.copy",
+  copyLink: "task.copyLink",
   cancel: "common.cancel",
   retry: "connectors.action.reconnect",
   email: "email.address",

@@ -350,6 +350,34 @@ it.each(["title","time","unchanged"])("only resets the submitted reminder draft 
   } finally { clear(); }
 });
 
+it("offers a fixed download link without a handoff or installation requirement", async () => {
+  const writeText = vi.fn(async () => {});
+  vi.stubGlobal("navigator", {onLine:true,clipboard:{writeText}});
+  const calls = [];
+  vi.stubGlobal("fetch",vi.fn(async path => {
+    calls.push(path);
+    if (path.endsWith("/threads")) return Response.json({account:"alice",threads:[{id:saved,title:"Saved",provider:"managed"}]});
+    if (path.endsWith("/send")) return new Response('{"text":"This task needs a computer."}\n{"state":"complete","computerNeeded":true}\n');
+    return Response.json({turns:[{id:"ordinary",prompt:"Quote me",answer:"This task needs a computer.",state:"complete"}],next:null});
+  }));
+  await import("../../apps/ai-pilot/mobile-ui.js");
+  await vi.waitFor(() => expect(el("threads").value).toBe(saved));
+  await idle();
+  expect(document.querySelector("[data-computer-options]")).toBeNull();
+  el("prompt").value = "Open Excel";
+  el("compose").dispatchEvent(new SubmitEvent("submit",{cancelable:true,submitter:el("send")}));
+  await idle();
+  const options = document.querySelector("[data-computer-options]");
+  expect(options.textContent).toContain("cloud PC");
+  expect(options.querySelector("a").href).toBe("https://startupbot.ai/en/download/");
+  expect(options.querySelector("a").rel).toContain("noreferrer");
+  expect(writeText).not.toHaveBeenCalled();
+  options.querySelector("button").click();
+  expect(writeText).toHaveBeenCalledWith("https://startupbot.ai/en/download/");
+  expect(calls.filter(path=>path.endsWith("/desktop-draft"))).toEqual([]);
+  expect(el("prompt").disabled).toBe(false);
+});
+
 it("offers a desktop draft from a synced notice only after its receiver is chosen", async () => {
   const choices=[];
   let received=false;
@@ -374,6 +402,7 @@ it("offers a desktop draft from a synced notice only after its receiver is chose
     expect(button).toBeTruthy();
     button.click();await idle();
   };
+  expect(document.querySelectorAll("[data-computer-options] a")).toHaveLength(1);
   expect(choices).toEqual([]);
   await click("Transfer draft to a computer");
   await click("Cancel");
@@ -382,6 +411,7 @@ it("offers a desktop draft from a synced notice only after its receiver is chose
   await click("Desk · abc123");
   expect(choices).toEqual([undefined,undefined,"fixture-proof"]);
   expect(el("transcript").textContent).toContain("Draft opened");
+  expect(document.querySelector("[data-computer-options]")).toBeNull();
   expect(document.querySelector("[data-transfer]")).toBeNull();
 });
 it("shows the managed schedule quote before sending consent, and allows cancellation",async()=>{

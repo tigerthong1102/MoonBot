@@ -1,4 +1,6 @@
 {
+  "mobileChat.computerNeeded": "งานนี้ต้องใช้คอมพิวเตอร์",
+  "mobileChat.computerOptions": "คุณใช้คอมพิวเตอร์ที่เชื่อมต่อไว้ รวมถึงพีซีบนคลาวด์ หรือดาวน์โหลด StartupBot Desktop ได้",
   "native.accountChat.legacyCode": "ส่งรหัสทางอีเมล (เฉพาะบัญชีที่ไม่มีรหัสผ่าน)",
   "native.accountChat.deviceLogin": "สมัครหรือเข้าสู่ระบบ",
   "native.accountChat.browserOpen": "เปิดในเบราว์เซอร์",

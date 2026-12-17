@@ -906,6 +906,7 @@ class Session(
     private suspend fun collectUpdates(
         activeClient: CompanionClient,
         since: String?,
+        available: suspend () -> Unit,
         consume: suspend (StreamFrame) -> Unit,
     ) = coroutineScope {
         val recovery = if (activeClient.connection.isMobileAccount) launch {
@@ -917,7 +918,7 @@ class Session(
                 hydrate(null, activeClient)
                 currentCoroutineContext().ensureActive()
                 if (client !== activeClient) return@launch
-                _status.value = Status.Live
+                available()
                 interval = if (sent != null) 4_000L else minOf(interval * 2, 20_000L)
             }
         } else null
@@ -931,24 +932,36 @@ class Session(
         }
     }
 
-    private suspend fun runStream(forceSnapshot: Boolean = false) {
+    private suspend fun runStream(forceSnapshot: Boolean = false) = coroutineScope {
+        var confirmation: Job? = null
+        suspend fun available() {
+            confirmation?.cancelAndJoin()
+            confirmation = null
+            currentCoroutineContext().ensureActive()
+            _status.value = Status.Live
+        }
         var fresh = forceSnapshot
-        while (currentCoroutineContext().isActive) {
-            val activeClient = client ?: return
-            _status.value = Status.Connecting
+        var firstAttempt = true
+        while (isActive) {
+            val activeClient = client ?: return@coroutineScope
+            val account = activeClient.connection.isMobileAccount
+            if (firstAttempt || !account) _status.value = Status.Connecting
+            firstAttempt = false
             var receivedHello = false
-            try {
+            var liveSince: kotlin.time.TimeMark? = null
+            val failure = try {
                 activeClient.connection.serverEnvironmentId?.let { expected ->
                     // Fail closed before sending the bearer if the address serves a new workspace.
                     if (activeClient.environment().environmentId != expected) {
+                        confirmation?.cancel()
                         _status.value = Status.Unauthorized
-                        return
+                        return@coroutineScope
                     }
                 }
                 val since = if (fresh) null else _state.value.cursor
-                collectUpdates(activeClient, since) { frame ->
+                collectUpdates(activeClient, since, ::available) { frame ->
                     currentCoroutineContext().ensureActive()
-                    reconnectDelaySeconds = 0
+                    if (!account) reconnectDelaySeconds = 0
 
                     when (val payload = frame.frame) {
                         is Frame.Hello -> {
@@ -957,7 +970,8 @@ class Session(
                                 hydrate(payload.cursor, activeClient)
                             }
                             fresh = false
-                            _status.value = Status.Live
+                            if (liveSince == null) liveSince = kotlin.time.TimeSource.Monotonic.markNow()
+                            available()
                             promoteWorkingRoute()
                             refreshConnectionMetadata(activeClient)
                         }
@@ -972,20 +986,38 @@ class Session(
                     }
                 }
                 if (!receivedHello) throw MissingStreamHelloException()
-                _status.value = Status.Offline("Lost the connection.")
+                null
             } catch (error: Throwable) {
                 if (!currentCoroutineContext().isActive || error is kotlinx.coroutines.CancellationException) {
-                    return
+                    return@coroutineScope
                 }
                 val apiError = error as? APIError
                 if (apiError?.isUnauthorized == true) {
+                    confirmation?.cancel()
                     _status.value = Status.Unauthorized
-                    return
+                    return@coroutineScope
                 }
-                _status.value = Status.Offline(failureMessage(error))
+                error
             }
 
-            if (!currentCoroutineContext().isActive) return
+            currentCoroutineContext().ensureActive()
+            if (account && _status.value == Status.Live) {
+                if (confirmation == null) confirmation = launch {
+                    delay(4_000)
+                    gate.withLock {
+                        currentCoroutineContext().ensureActive()
+                        if (client === activeClient) {
+                            _status.compareAndSet(Status.Live, Status.Offline("Lost the connection."))
+                        }
+                    }
+                }
+            } else if (!account || _status.value !is Status.Offline) {
+                _status.value = Status.Offline(failure?.let { failureMessage(it) } ?: "Lost the connection.")
+            }
+            if (account && (liveSince?.elapsedNow()?.inWholeSeconds ?: 0) >= 15) {
+                reconnectDelaySeconds = 0
+                continue
+            }
             reconnectDelaySeconds = if (reconnectDelaySeconds == 0L) 1L else minOf(reconnectDelaySeconds * 2, 15L)
             delay(reconnectDelaySeconds * 1_000)
         }

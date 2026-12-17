@@ -14712,6 +14712,7 @@
   "mobileChat.managed_ai_paused": "L’IA è in pausa.",
   "mobileChat.signed_out": "Accedi per continuare.",
   "mobileChat.useWallet": "Usa il credito StartupBot per questa conversazione",
+  "mobileChat.computerOptions": "Puoi usare un computer collegato, anche nel cloud, oppure scaricare StartupBot Desktop.",
   "mobileChat.computerNeeded": "Per questa attività serve un computer.",
   "mobileChat.desktop_required": "Serve un computer collegato. Apri l’opzione di collegamento computer in StartupBot. Nessuna azione è stata eseguita.",
   "mobileChat.thread_full": "Avvia una nuova conversazione per continuare.",

@@ -9,6 +9,7 @@ private final class ApprovalRequestStub: URLProtocol {
     static var capturedBody: Data?
     static var responseBody = Data()
     static var status = 200
+    static var routerStatus: Int?
     static var paths: [String] = []
 
     override class func canInit(with request: URLRequest) -> Bool { true }
@@ -20,7 +21,7 @@ private final class ApprovalRequestStub: URLProtocol {
         Self.capturedBody = Self.readBody(from: request)
         let response = HTTPURLResponse(
             url: request.url!,
-            statusCode: Self.status,
+            statusCode: request.url?.path == "/api/mobile-openrouter" ? Self.routerStatus ?? Self.status : Self.status,
             httpVersion: "HTTP/1.1",
             headerFields: ["Content-Type": "application/json"]
         )!
@@ -793,6 +794,13 @@ extension ApprovalClientTests {
         XCTAssertEqual(body["modelQuote"] as? String, quote)
         XCTAssertEqual(body["payer"] as? String, "personal")
         XCTAssertEqual(body["historyGeneration"] as? Int, 4)
+        ApprovalRequestStub.routerStatus = 409
+        defer { ApprovalRequestStub.routerStatus = nil }
+        ApprovalRequestStub.responseBody = Data(#"{"error":"Computer required","computerNeeded":true}"#.utf8)
+        do {
+            _ = try await mobile.personalRouter(account: "alice", operation: request)
+            XCTFail("A computer request must not appear as a completed paid turn")
+        } catch is PersonalRouter.ComputerNeeded {}
         XCTAssertThrowsError(try result.validate(request, owner: "bob", origin: origin))
         for key in ["id", "model", "payer"] {
             let saved = reply[key]

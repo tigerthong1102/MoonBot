@@ -99,6 +99,42 @@ button. Turn sharing off in Settings and confirm that the next draft requires
 a new decision. Also check a new login, a different account and a rejected
 session. A paired host must never inherit a standalone grant.
 
+## Idle Threads and computer suggestions
+
+Leave the foreground account roster open for at least five minutes, including
+several authenticated feed renewals. A normal server close after a healthy
+stream should resume without showing a disconnected banner. Hold both the
+replacement greeting and authenticated reads past four seconds to check the
+offline state. Reject the login separately and verify the rejection takes
+effect immediately. A successful snapshot must never invent a stream cursor.
+
+Use an account with chat enabled and desktop draft delivery turned off.
+Ask “Open Excel”. Check for a computer notice, the option to use an existing
+cloud computer, and the link to [StartupBot Desktop](https://startupbot.ai/en/download/).
+Copy the link and verify the exact HTTPS address, with no query, account
+or prompt. Continue with “Explain the formula instead” without installing
+anything. Reopen the thread on another account client. A normal assistant
+answer quoting the notice should have no controls on a current gateway.
+Inspect the ledger to confirm the notice did not invoke a provider. With
+delivery enabled, opening or copying the link must not transfer a draft.
+Only an explicit transfer to an authorized receiver can do that. The link
+should disappear when that receiver confirms receipt.
+
+Repeat with a paired computer or an existing cloud workspace. Verify that
+the account suggestion is absent and normal workspace permissions still
+apply. An account chat cannot discover, provision or control a cloud PC on
+its own. Recognition is rule-based for common English and Vietnamese actions.
+Older account servers without the signal can only be recognized by an exact
+notice in the device language or English on a matching reply.
+
+~~~sh
+pnpm exec vitest run scripts/testing/mobile-{desktop-task,explicit-handoff,first-ui,native-chat}.test.mjs scripts/testing/native-openrouter.test.mjs
+(cd android && ./gradlew :app:testDebugUnitTest --tests '*ComputerHelpTest*')
+~~~
+
+Run ComputerHelpTests and ThreadNavigationUITests on iOS. The preview uses
+a sample conversation and does not make a live provider call.
+
 ## Limits
 
 Fallback reads retrieve settled history. They cannot reconstruct token timing.

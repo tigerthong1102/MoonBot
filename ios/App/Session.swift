@@ -234,6 +234,7 @@ final class Session: ObservableObject {
 #if DEBUG
         let arguments = ProcessInfo.processInfo.arguments
         let previewResource = arguments.contains("-structured-question-preview") ? "QuestionPreview"
+            : arguments.contains("-computer-help-preview") ? "ComputerPreview"
             : arguments.contains("-threads-preview") ? "ThreadPreview" : "StorePreview"
         if (arguments.contains("-store-preview") || arguments.contains("-computer-switcher-preview")),
            let url = Bundle.main.url(

@@ -14063,6 +14063,7 @@
   "mobileChat.managed_ai_paused": "AI 已暂停。",
   "mobileChat.signed_out": "请登录以继续。",
   "mobileChat.useWallet": "此对话使用 StartupBot 钱包",
+  "mobileChat.computerOptions": "你可以使用已连接的电脑（包括云电脑），也可以下载 StartupBot Desktop。",
   "mobileChat.computerNeeded": "这项任务需要在电脑上完成。",
   "mobileChat.desktop_required": "此操作需要已连接的电脑。请打开 StartupBot 中的连接电脑选项。尚未执行任何操作。",
   "mobileChat.thread_full": "请新建对话以继续。",

@@ -15600,6 +15600,7 @@
   "mobileChat.managed_ai_paused": "AI is paused.",
   "mobileChat.signed_out": "Sign in to continue.",
   "mobileChat.useWallet": "Use the StartupBot wallet for this conversation",
+  "mobileChat.computerOptions": "You can use a connected computer, including a cloud PC, or download StartupBot Desktop.",
   "mobileChat.computerNeeded": "This task needs a computer.",
   "mobileChat.desktop_required": "This action needs a connected computer. Open Connect computer in StartupBot. Nothing has been run.",
   "mobileChat.thread_full": "Start a new conversation to continue.",

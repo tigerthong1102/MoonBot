@@ -953,6 +953,9 @@ it("replays an explicit model on a computer-needed receipt without charging for 
   expect((await request(alice,path,body)).status).toBe(200);
   expect((await request(alice,path,body)).status).toBe(200);
   expect((await request(alice,path,{...body,model:"another/model"})).status).toBe(409);
+  const history = await (await request(alice,"/api/threads/"+bot.threadId+"/messages")).json();
+  expect(history.messages).toMatchObject([{role:"user"},{role:"bot",computerNeeded:true}]);
+  expect(history.messages[0]).not.toHaveProperty("computerNeeded");
   expect(fixture.generations).toEqual([]);
 });
 

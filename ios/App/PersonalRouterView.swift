@@ -36,6 +36,7 @@ private struct RouterForm: View {
     @State private var unavailable = false
     @State private var failed = false
     @State private var uncertain = false
+    @State private var computerNeeded = false
     @State private var confirm = false
 
     var body: some View {
@@ -73,6 +74,12 @@ private struct RouterForm: View {
                 }
             } else if unavailable || catalog?.enabled == false {
                 Text("Current provider (unavailable)")
+            }
+            if computerNeeded {
+                Section {
+                    Text("This task needs a computer.", tableName: "StartupBotMobile")
+                    ComputerHelp()
+                }
             }
             if uncertain {
                 Section {
@@ -120,6 +127,7 @@ private struct RouterForm: View {
     private func run(_ action: @escaping @MainActor () async throws -> Void) {
         guard operation == nil else { return }
         failed = false
+        computerNeeded = false
         operation = Task { @MainActor in
             defer { operation = nil }
             do { try await action() }
@@ -172,7 +180,13 @@ private struct RouterForm: View {
         run {
             receipt = nil
             uncertain = true
-            receipt = try await fetch(.ask(choice, generation: generation, prompt: question, id: UUID()))
+            do {
+                receipt = try await fetch(.ask(choice, generation: generation, prompt: question, id: UUID()))
+            } catch is PersonalRouter.ComputerNeeded {
+                uncertain = false
+                computerNeeded = true
+                return
+            }
             uncertain = false
             prompt = ""
         }

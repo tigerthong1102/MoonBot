@@ -1,4 +1,7 @@
 {
+  "mobileChat.computerNeeded": "این کار به رایانه نیاز دارد.",
+  "task.copyLink": "کپی پیوند",
+  "mobileChat.computerOptions": "می‌توانید از رایانهٔ متصل، از جمله رایانهٔ ابری، استفاده کنید یا StartupBot Desktop را دانلود کنید.",
   "native.accountChat.legacyCode": "ارسال کد با ایمیل (فقط برای حساب‌های بدون گذرواژه)",
   "native.accountChat.deviceLogin": "ثبت‌نام یا ورود",
   "native.accountChat.browserOpen": "باز کردن در مرورگر",

@@ -8069,6 +8069,7 @@
   "mobileChat.managed_ai_paused": "Yapay zekâ duraklatıldı.",
   "mobileChat.signed_out": "Devam etmek için giriş yapın.",
   "mobileChat.useWallet": "Bu sohbette StartupBot cüzdanını kullan",
+  "mobileChat.computerOptions": "Bulut bilgisayar dahil bağlı bir bilgisayarı kullanabilir veya StartupBot Desktop uygulamasını indirebilirsiniz.",
   "mobileChat.computerNeeded": "Bu iş için bilgisayar gerekiyor.",
   "mobileChat.desktop_required": "Bu işlem bağlı bir bilgisayar gerektirir. StartupBot’ta bilgisayar bağlama seçeneğini açın. Hiçbir işlem yapılmadı.",
   "mobileChat.thread_full": "Devam etmek için yeni bir sohbet başlatın.",

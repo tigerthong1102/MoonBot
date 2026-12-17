@@ -226,6 +226,7 @@ public struct Message: Codable, Hashable, Identifiable, Sendable {
     /// that is showing the held message knows which placeholder to retire
     /// when the real line finally lands.
     public var queueId: String?
+    public var computerNeeded: Bool?
 
     public var selectableText: String {
         guard kind != .digest else { return "" }
@@ -1064,6 +1065,7 @@ public struct ConnectorStatuses: Codable, Sendable {
 /// The harness's error body. Every non-2xx response carries one.
 public struct APIErrorBody: Codable, Sendable {
     public var error: String
+    public var computerNeeded: Bool?
     public var verification: String?
 }
 

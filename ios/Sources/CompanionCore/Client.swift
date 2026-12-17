@@ -526,13 +526,13 @@ public struct CompanionClient: Sendable {
 
     @discardableResult
     private func send<T: Decodable>(_ request: URLRequest, as type: T.Type, mobileAuth: MobileAuthStep? = nil,
-                                    recoverConflict: ((APIErrorBody) -> T?)? = nil) async throws -> T {
+                                    recoverConflict: ((APIErrorBody) throws -> T?)? = nil) async throws -> T {
         let (data, response) = try await perform(request)
         if let mobileAuth, let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
             throw mobileAuth.error(status: http.statusCode)
         }
         if let recoverConflict, (response as? HTTPURLResponse)?.statusCode == 409,
-           let body = try? JSONDecoder().decode(APIErrorBody.self, from: data), let result = recoverConflict(body) {
+           let body = try? JSONDecoder().decode(APIErrorBody.self, from: data), let result = try recoverConflict(body) {
             return result
         }
         try Self.check(response, data)
@@ -1996,7 +1996,10 @@ extension CompanionClient {
         let body = try PersonalRouter.request(operation, account: account, origin: origin)
         var request = try makeRequest("POST", "/api/mobile-openrouter", body: body)
         if case .ask = operation { request.timeoutInterval = 120 }
-        let response = try await send(request, as: PersonalRouter.self)
+        let response = try await send(request, as: PersonalRouter.self, recoverConflict: { error in
+            if case .ask = operation, error.computerNeeded == true { throw PersonalRouter.ComputerNeeded() }
+            return nil
+        })
         try response.validate(operation, owner: account, origin: origin)
         return response
     }

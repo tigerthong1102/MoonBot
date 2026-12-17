@@ -1679,6 +1679,10 @@ struct MessageRow: View {
         VStack(alignment: message.role == .user ? .trailing : .leading, spacing: 6) {
             content
 
+            if session.isMobileAccount, message.needsComputerHelp {
+                ComputerHelp().id(message.id)
+            }
+
             if let comm = message.comm {
                 Label(message.tool?.name ?? "Messaged \(comm.withName)", systemImage: "arrow.up.right.bubble")
                     .font(.system(size: 12))

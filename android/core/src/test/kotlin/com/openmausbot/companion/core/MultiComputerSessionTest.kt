@@ -1163,6 +1163,82 @@ class MultiComputerSessionTest {
         session.disconnect()
     }
 
+    private fun accountEnvironment(identity: String) = OkHttpClient.Builder().addInterceptor { chain ->
+        val request = chain.request()
+        check(request.url.encodedPath == "/.well-known/openmausbot/environment")
+        Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("OK")
+            .body("""{"environmentId":"$identity","label":"Fixture"}""".toResponseBody("application/json".toMediaType())).build()
+    }.build()
+
+    @Test
+    fun accountRotationKeepsThreadsStableUntilRevocation() = checkAccountRenewal(true)
+
+    @Test
+    fun accountRotationReportsOutageIfNoReadSucceeds() = checkAccountRenewal(false)
+
+    private fun checkAccountRenewal(readable: Boolean) = runTest {
+        val origin = "https://mobile.example.invalid"
+        val identity = "startupbot-mobile:$origin"
+        val mobile = requireNotNull(Connection.parse(origin)).copy(id = "standalone", serverEnvironmentId = identity)
+        val close = CompletableDeferred<Unit>()
+        val first = CompletableDeferred<Unit>()
+        val second = CompletableDeferred<Unit>()
+        val expire = CompletableDeferred<Unit>()
+        var opens = 0
+        var reads = 0
+        val session = Session(backgroundScope, RegistryStore(ConnectionRegistry(listOf(mobile), mobile.id)),
+            Tokens(mapOf(mobile.id to "sb_mobile_fixture")), InMemoryOnboardingStore(), { "Pixel" },
+            httpClient = accountEnvironment(identity), instancesFn = { emptyList() }, eventsFn = { _, _, _ -> flow {
+                when (++opens) {
+                    1 -> {
+                        emit(StreamFrame(Frame.Hello(cursor = "account:1", resumed = false)))
+                        first.complete(Unit)
+                        close.await()
+                    }
+                    2 -> {
+                        second.complete(Unit)
+                        expire.await()
+                        throw APIError.Status(401)
+                    }
+                    else -> error("A rejected login must not reconnect")
+                }
+            } }, hydrateFn = { _, _ ->
+                reads++
+                if (reads > 2 || (reads == 2 && !readable)) awaitCancellation()
+                Fleet(emptyList(), emptyList())
+            })
+        session.awaitRestored()
+        session.connect()
+        first.await()
+        assertEquals(Session.Status.Live, session.status.value)
+        close.complete(Unit)
+        runCurrent()
+        assertEquals(Session.Status.Live, session.status.value)
+        advanceTimeBy(1_001)
+        // OkHttp verifies the server identity off the virtual test clock.
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+        while (!second.isCompleted && System.nanoTime() < deadline) {
+            Thread.sleep(2)
+            runCurrent()
+        }
+        assertTrue(second.isCompleted)
+        assertEquals(Session.Status.Live, session.status.value)
+        advanceTimeBy(3_100)
+        assertEquals(2, reads)
+        if (readable) {
+            assertEquals(Session.Status.Live, session.status.value)
+        } else {
+            assertTrue(session.status.value is Session.Status.Offline)
+        }
+        expire.complete(Unit)
+        runCurrent()
+        assertEquals(Session.Status.Unauthorized, session.status.value)
+        advanceTimeBy(10_000)
+        assertEquals(Session.Status.Unauthorized, session.status.value)
+        assertEquals(2, opens)
+        session.disconnect()
+    }
+
     @Test
     fun accountWithBufferedEventsLoadsHistoryButNeverInventsACursor() = runTest {
         val origin = "https://mobile.example.invalid"
@@ -1170,12 +1246,7 @@ class MultiComputerSessionTest {
         val mobile = requireNotNull(Connection.parse(origin)).copy(id = "standalone", serverEnvironmentId = identity)
         val started = CompletableDeferred<Unit>()
         val greeting = CompletableDeferred<Unit>()
-        val http = OkHttpClient.Builder().addInterceptor { chain ->
-            val request = chain.request()
-            check(request.url.encodedPath == "/.well-known/openmausbot/environment")
-            Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("OK")
-                .body("""{"environmentId":"$identity","label":"Fixture"}""".toResponseBody("application/json".toMediaType())).build()
-        }.build()
+        val http = accountEnvironment(identity)
         var snapshots = 0
         val session = Session(backgroundScope, RegistryStore(ConnectionRegistry(listOf(mobile), mobile.id)),
             Tokens(mapOf(mobile.id to "sb_mobile_fixture")), InMemoryOnboardingStore(), { "Pixel" },

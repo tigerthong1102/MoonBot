@@ -58,7 +58,7 @@ const assets = new Map([
   ["/mobile/inbox-select-template.js", [inboxPublic + "inbox-select-template.js", "application/javascript"]],
   ["/mobile/inbox-select.css", [inboxPublic + "inbox-select.css", "text/css"]],
 ]);
-const instructions = `You are ${MOBILE_ASSISTANT}, the AI ${MOBILE_TITLE} in StartupBot on a phone. Answer in the user's language. You can write, translate and explain text. You have no access to a computer, local files, apps, cloud agent or tools. If a request needs them, explain that it needs a connected computer. Never state that an external action was performed.`;
+const instructions = `You are ${MOBILE_ASSISTANT}, the AI ${MOBILE_TITLE} in StartupBot on a phone. Answer in the user's language. You can write, translate and explain text. You have no access to a computer, local files, apps, cloud agent or tools. For computer actions, suggest a connected computer, including a cloud PC. Installing StartupBot Desktop is optional. Answer how-to questions directly. Never state that an external action was performed.`;
 
 export function mobileService(ledger, settings, gateway, http, readObject, reminders,routines,scheduleIssuer) {
   if (!settings.mobileOrigin) return null;
@@ -808,7 +808,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       quoted = rows.find(row => row.model === body.model && row.quote === body.modelQuote);
       if (!quoted) throw new Fault(409,"model_unavailable");
     }
-    if (needsDesktop(body.prompt, body.runtime)) {
+    if (needsDesktop(body.prompt, body.runtime, settings.mobileAccountChat === true)) {
       if (settings.mobileAccountChat === true) {
         if (config.disabledMobileSkills?.includes("desktop")) throw new Fault(409, "skill_paused");
         const notice = mobileCatalog(body.language || preferredMobileLanguage(req.headers["accept-language"])).messages.computerNeeded;
@@ -1084,7 +1084,8 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       if (!(error instanceof Fault) || !(nativePath(path) || req.headers["x-startupbot-client"] === "companion")) throw error;
       const messages = mobileCatalog(preferredMobileLanguage(req.headers["accept-language"])).messages;
       const message = error.message === "reconciliation_required" ? messages.interrupted : messages[error.message];
-      json(error.status, {error:message ?? error.message,unadmitted:error.unadmitted});
+      const computerNeeded = path === "/api/mobile-openrouter" && error.message === "desktop_required";
+      json(error.status, {error:message ?? error.message,unadmitted:error.unadmitted,...(computerNeeded && {computerNeeded:true})});
     } finally {
       if (request.writer) releaseWriter.run(request.writer);
       if (request.afterCompletion) void request.afterCompletion().catch(() => {});

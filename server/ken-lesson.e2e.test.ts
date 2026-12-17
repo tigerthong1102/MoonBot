@@ -1,11 +1,18 @@
-import { readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { expect, it } from "vitest";
 import { launchVerificationServer, runControlOmb } from "../scripts/control-omb.ts";
 import { ownTurnText } from "./testing/room-handoff-agent.ts";
 import { waitForExit } from "./testing/cleanup.ts";
 
-it("keeps reviewed company procedures out of the default CEO's other tasks, recall and skills", async () => {
-  const fixture = await launchVerificationServer({ FAKE_CLAUDE_VERSION: "2.1.284", FAKE_CLAUDE_TOOL_CALLS: "[]" });
+it("keeps reviewed company procedures out of the default CEO's other tasks, rooms, recall and skills", async ({ onTestFinished }) => {
+  const scratch = mkdtempSync(join(tmpdir(), "ken-room-"));
+  onTestFinished(() => rmSync(scratch, { recursive: true, force: true }));
+  const replyFile = join(scratch, "reply.txt");
+  const fixture = await launchVerificationServer({
+    FAKE_CLAUDE_VERSION: "2.1.284", FAKE_CLAUDE_TOOL_CALLS: "[]", FAKE_CLAUDE_REPLY_FILE: replyFile,
+  });
   try {
     const { url } = fixture.info;
     const cli = (...args: string[]) => runControlOmb([...args, "--url", url]) as Promise<any>;
@@ -24,6 +31,7 @@ it("keeps reviewed company procedures out of the default CEO's other tasks, reca
     const send = async (thread: string, text: string, lesson = true) => {
       const args = ["--bot", bot.id, "--task", thread];
       rmSync(fixture.fixtureDumpPath, { force: true });
+      writeFileSync(replyFile, lesson ? "Private packing rule acknowledged." : "Public shipping backlog reviewed.");
       await cli("send", ...args, "--text", text);
       expect((await cli("wait", ...args, "--timeout", "25")).status).toBe("settled");
       const { prompt, mcpConfig, argv } = JSON.parse(readFileSync(fixture.fixtureDumpPath, "utf8"));
@@ -52,6 +60,23 @@ it("keeps reviewed company procedures out of the default CEO's other tasks, reca
     expect(JSON.stringify(await send(south, "Check packing and hold cartons."))).not.toContain("73 kg");
     const next = await task();
     expect(JSON.stringify(await send(next, "Check packing and hold cartons.", false))).not.toMatch(/73 kg|36 kg/);
+    const { bot: helper } = await cli("new-bot", "--name", "Dispatch");
+    const { group } = await api("groups", {
+      name: "Daily standup", memberIds: [bot.id, helper.id],
+      setup: { bulletin: "", defaultResponder: { kind: "member", botId: bot.id } },
+    });
+    rmSync(fixture.fixtureDumpPath, { force: true });
+    await api("groups/" + group.id + "/messages", { text: "What did we review today?" });
+    const roomInput = () => {
+      try {
+        const { prompt, systemPrompt } = JSON.parse(readFileSync(fixture.fixtureDumpPath, "utf8"));
+        return JSON.stringify({ prompt, systemPrompt });
+      } catch { return ""; }
+    };
+    await expect.poll(roomInput, { timeout: 30_000 }).toContain("Reply to the conversation above as");
+    await cli("wait", "--bot", bot.id, "--timeout", "30");
+    expect(roomInput()).toContain("Public shipping backlog reviewed.");
+    expect(roomInput()).not.toMatch(/Private packing rule|73 kg|36 kg/);
     expect(ownTurnText(await send(next, "/learn --use North | Billing"))).not.toContain("73 kg");
     expect(ownTurnText(await send(next, "/learn --use North | Packing"))).toContain("73 kg");
     expect(ownTurnText(await send(next, "Check this shipment."))).toContain("73 kg");

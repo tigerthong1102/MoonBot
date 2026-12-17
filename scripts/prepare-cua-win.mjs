@@ -1,5 +1,5 @@
 // Stage the Windows CUA executable and native SDK outside ASAR.
-import { createHash } from "node:crypto";
+import { downloadWindowsDriver } from "./cua-windows-download.mjs";
 import { copyFile, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { existsSync, realpathSync } from "node:fs";
 import { execFile } from "node:child_process";
@@ -49,16 +49,7 @@ async function officialBinary() {
   await mkdir(cache, { recursive: true });
   const url = `https://github.com/trycua/cua/releases/download/cua-driver-rs-v${release.version}/${release.file}`;
   console.log(`Downloading CUA Driver ${release.version} from the official release…`);
-  const response = await fetch(url, {
-    headers: { "user-agent": "StartupBot-packager" },
-    signal: AbortSignal.timeout(120_000),
-  });
-  if (!response.ok) throw new Error(`CUA Driver download failed: HTTP ${response.status}`);
-  const bytes = Buffer.from(await response.arrayBuffer());
-  const digest = createHash("sha256").update(bytes).digest("hex");
-  if (digest !== release.sha256) {
-    throw new Error(`CUA Driver checksum mismatch: expected ${release.sha256}, got ${digest}`);
-  }
+  const bytes = await downloadWindowsDriver(url, release.sha256);
   const archive = join(cache, release.file);
   await writeFile(archive, bytes);
   // Windows' own bsdtar reads zip archives, and says so when it cannot. PowerShell's Expand-Archive, run from here,

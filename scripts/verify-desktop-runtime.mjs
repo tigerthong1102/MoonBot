@@ -1,6 +1,6 @@
 import { extractFile } from "@electron/asar";
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, normalize } from "node:path";
 import registry from "../shared/localization/registry.json" with { type: "json" };
 
 export function verifyDesktopRuntime(archive, sourceRoot) {
@@ -16,7 +16,7 @@ export function verifyDesktopRuntime(archive, sourceRoot) {
     "electron/opc-window.mjs", "electron/opc-goal-view.js", "dist-electron/opc-store.mjs", "dist-electron/opc-renderer.js",
     ...["ui","today","roles","plan","cash","copy","objective"].map(name => "apps/ai-pilot/opc-" + name + ".js"),
   ]) {
-    if (!extractFile(archive, module).equals(readFileSync(join(sourceRoot, module)))) {
+    if (!extractFile(archive, normalize(module)).equals(readFileSync(join(sourceRoot, module)))) {
       throw new Error(`Packaged runtime module differs from source: ${module}`);
     }
   }

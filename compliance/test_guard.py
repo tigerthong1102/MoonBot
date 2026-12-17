@@ -171,6 +171,18 @@ class Boundaries(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,'blocked'):
                 check('native',target,'0'*40,Path(tmp)/'sample.json')
 
+    def test_embedded_dependencies_block_parent_only_bundle_report(self):
+        with TemporaryDirectory() as tmp:
+            target = Path(tmp)/'app'
+            target.mkdir()
+            (target/'LICENSE').write_text('fixture')
+            digest = sha(b'fixture')
+            report = {'schema':1, 'texts':{digest:'fixture'}, 'components':[
+                {'name':'posthog-js', 'version':'1.415.6', 'files':{'LICENSE':digest}}]}
+            (target/'renderer-components.json').write_text(json.dumps(report))
+            with self.assertRaisesRegex(ValueError, 'blocked'):
+                check('native',target,'0'*40,Path(tmp)/'sample.json')
+
     def test_release_fails_without_approval(self):
         with TemporaryDirectory() as tmp:
             root = Path(tmp)

@@ -74,6 +74,10 @@ export function initAnalytics(): Promise<void> {
   wanted = true;
   if (!analyticsEnabled()) pending = [];
   if (client || !analyticsEnabled() || !usageEventsMayStart()) return Promise.resolve();
+  // Eliminate the SDK and its vendored dependencies in unconfigured production bundles.
+  if (import.meta.env.PROD && (!import.meta.env.VITE_STARTUPBOT_POSTHOG_TOKEN || !import.meta.env.VITE_STARTUPBOT_POSTHOG_HOST)) {
+    return Promise.resolve();
+  }
   loading ??= import("posthog-js")
     .then(({ default: posthog }) => start(posthog))
     .catch(() => {

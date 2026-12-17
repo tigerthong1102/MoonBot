@@ -174,9 +174,14 @@ Apache terms. `python3 -B -m unittest discover -s compliance` checks the
 affected upgrade. The ordinary dependency guard applies to all changes
 outside this cohort too.
 
-The 13 unresolved names, two build-only tools and two scoped dependencies
-are excluded by default. File hashes cover 249 recognizable files, including
+The 13 unresolved names, two build-only tools, two scoped dependencies and
+one prebundled parent are excluded by default. File hashes cover 251 files, including
 copies under another path. An unresolved match blocks internal qualification.
+
+The posthog-js 1.415.6 module source map identifies 37 core and 23
+browser-common inputs, even though the bundler reports just the parent.
+Unconfigured production builds omit this optional SDK. Its presence in
+a configured build blocks artifact verification pending a scoped review.
 
 All four published files of keyv 4.5.4 match packages/keyv at
 `jaredwray/keyv@e4d608eccdfc094b80f6e9545c5307ee0810af72`, including

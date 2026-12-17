@@ -18,6 +18,8 @@ def exclusions():
     names.update({'err-code', 'truncate-utf8-bytes'})
     # Source-confirmed build tools still have no product packaging review.
     names.update({'keyv', 'read-binary-file-arch'})
+    # The npm entry bundles both @posthog/core and @posthog/browser-common before Vite runs.
+    names.add('posthog-js')
     files = json.loads((ROOT/'compliance/excluded-inputs.json').read_text())
     require(names and names == {key.rsplit('@',1)[0] for key in files.values()}, 'Incomplete exclusion inventory')
     return names, files

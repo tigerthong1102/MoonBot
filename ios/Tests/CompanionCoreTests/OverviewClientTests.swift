@@ -86,3 +86,32 @@ final class OverviewClientTests: XCTestCase {
         XCTAssertNil(OverviewRequestStub.capturedRequest)
     }
 }
+
+extension OverviewClientTests {
+    func testDeletionPreflightValidatesServerAndOnlyRequestsAvailability() async throws {
+        let connection = try XCTUnwrap(Connection.parse("https://gateway.example.invalid"))
+        let gateway = CompanionClient(connection: connection, token: "fixture", session: session)
+        let contract = #"{"version":1,"acceptanceState":"external_review_required","maskedEmail":"a***@b***"}"#
+        for (code, value, available) in [
+            (200, contract, true),
+            (202, contract, false),
+            (200, contract.replacingOccurrences(of: "a***@b***", with: "a@invalid"), false),
+            (200, contract.replacingOccurrences(of: "external_review_required", with: "unknown"), false),
+            (200, contract.replacingOccurrences(of: "1", with: "2"), false),
+            (200, "{}", false)
+        ] {
+            OverviewRequestStub.statusCode = code
+            OverviewRequestStub.responseBody = Data(value.utf8)
+            let allowed = try await gateway.supportsDeletionReview(account: "sample")
+            XCTAssertEqual(allowed, available)
+            let request = try XCTUnwrap(OverviewRequestStub.capturedRequest)
+            XCTAssertEqual(request.httpMethod, "POST")
+            XCTAssertEqual(request.url?.absoluteString, "https://gateway.example.invalid/api/account-deletion/preflight")
+        }
+        OverviewRequestStub.capturedRequest = nil
+        let empty = try await gateway.supportsDeletionReview(account: "")
+        let cleartext = try await client.supportsDeletionReview(account: "sample")
+        XCTAssertFalse(empty || cleartext)
+        XCTAssertNil(OverviewRequestStub.capturedRequest)
+    }
+}

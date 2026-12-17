@@ -1,0 +1,204 @@
+import Foundation
+import Security
+import CryptoKit
+
+enum DirectProvider: String, CaseIterable, Codable {
+    case openAI = "OpenAI"
+    case gemini = "Gemini"
+    case claude = "Claude"
+    case deepSeek = "DeepSeek"
+    case openRouter = "OpenRouter"
+
+    var endpoint: String {
+        switch self {
+        case .openAI: "https://api.openai.com/v1/chat/completions"
+        case .gemini: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+        case .claude: "https://api.anthropic.com/v1/messages"
+        case .deepSeek: "https://api.deepseek.com/chat/completions"
+        case .openRouter: "https://openrouter.ai/api/v1/chat/completions"
+        }
+    }
+
+    var example: String {
+        switch self {
+        case .openAI: "gpt-5.4-mini"
+        case .gemini: "gemini-4-hydrogen"
+        case .claude: "claude-haiku-4-5"
+        case .deepSeek: "deepseek-flash"
+        case .openRouter: "openai/gpt-5.4-mini"
+        }
+    }
+}
+
+enum DirectChatError: Error {
+    case invalid, unavailable, tooLong, failed, incomplete
+}
+
+struct DirectCredential: Codable {
+    let provider: DirectProvider
+    let model: String
+    let key: String
+    let id: UUID
+
+    init(provider: DirectProvider, model: String, key: String) throws {
+        self.provider = provider
+        self.model = model.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.key = key.trimmingCharacters(in: .whitespacesAndNewlines)
+        id = UUID()
+        try validate()
+    }
+
+    func validate() throws {
+        guard (8...2048).contains(key.utf8.count), key.utf8.allSatisfy({ (33...126).contains($0) }),
+              (1...160).contains(model.utf8.count), !model.contains(key),
+              !model.split(separator: "/").contains(where: { $0.hasPrefix("sk-") || $0.hasPrefix("AIza") }),
+              model.range(of: #"^[a-zA-Z0-9][a-zA-Z0-9._:-]*(/[a-zA-Z0-9][a-zA-Z0-9._:-]*)*\z"#, options: .regularExpression) != nil,
+              provider == .openRouter || !model.contains("/"),
+              provider != .gemini || !model.contains(":") else { throw DirectChatError.invalid }
+    }
+}
+
+struct DirectKeychain {
+    let service: String
+    init(service: String = "ai.startupbot.ios.direct-chat") { self.service = service }
+
+    init(connectionID: String?) {
+        if let connectionID {
+            let hash = SHA256.hash(data: Data(connectionID.utf8))
+            self.init(service: "ai.startupbot.ios.direct-chat." + Data(hash).base64EncodedString())
+        } else {
+            self.init()
+        }
+    }
+
+    private var query: [String: Any] {
+        [kSecClass as String: kSecClassGenericPassword,
+         kSecAttrService as String: service,
+         kSecAttrAccount as String: "personal",
+         kSecAttrSynchronizable as String: false]
+    }
+
+    func read() throws -> DirectCredential? {
+        var lookup = query
+        lookup[kSecReturnData as String] = true
+        var item: CFTypeRef?
+        let status = SecItemCopyMatching(lookup as CFDictionary, &item)
+        if status == errSecItemNotFound { return nil }
+        guard status == errSecSuccess, let data = item as? Data,
+              let credential = try? JSONDecoder().decode(DirectCredential.self, from: data)
+        else { throw DirectChatError.unavailable }
+        try credential.validate()
+        return credential
+    }
+
+    func save(_ credential: DirectCredential) throws {
+        try credential.validate()
+        let fields: [String: Any] = [
+            kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly,
+            kSecValueData as String: try JSONEncoder().encode(credential)
+        ]
+        let status = SecItemUpdate(query as CFDictionary, fields as CFDictionary)
+        if status == errSecItemNotFound {
+            let item = query.merging(fields) { _, new in new }
+            guard SecItemAdd(item as CFDictionary, nil) == errSecSuccess else { throw DirectChatError.unavailable }
+        } else if status != errSecSuccess { throw DirectChatError.unavailable }
+    }
+
+    func delete() throws {
+        let status = SecItemDelete(query as CFDictionary)
+        guard status == errSecSuccess || status == errSecItemNotFound else { throw DirectChatError.unavailable }
+    }
+}
+
+struct DirectMessage: Identifiable {
+    let id = UUID()
+    let fromUser: Bool
+    let text: String
+}
+
+final class DirectChatTransport: NSObject, URLSessionTaskDelegate {
+    func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void) {
+        completionHandler(nil)
+    }
+
+    func request(_ credential: DirectCredential, messages: [DirectMessage]) throws -> URLRequest {
+        try credential.validate()
+        guard let url = URL(string: credential.provider.endpoint),
+              messages.last?.fromUser == true,
+              !messages.contains(where: { $0.text.contains(credential.key) }) else { throw DirectChatError.invalid }
+        guard messages.count <= 101, messages.reduce(0, { $0 + $1.text.utf8.count }) <= 128_000
+        else { throw DirectChatError.tooLong }
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("no-store", forHTTPHeaderField: "Cache-Control")
+        let turns = messages.map { ["role": $0.fromUser ? "user" : "assistant", "content": $0.text] }
+        var body: [String: Any] = ["model": credential.model, "messages": turns]
+        if credential.provider == .claude {
+            request.setValue(credential.key, forHTTPHeaderField: "x-api-key")
+            request.setValue("2023-06-01", forHTTPHeaderField: "anthropic-version")
+            body["max_tokens"] = 4096
+        } else {
+            request.setValue("Bearer " + credential.key, forHTTPHeaderField: "Authorization")
+            body[credential.provider == .openAI ? "max_completion_tokens" : "max_tokens"] = 4096
+            if credential.provider == .openAI { body["store"] = false }
+        }
+        request.httpBody = try JSONSerialization.data(withJSONObject: body)
+        return request
+    }
+
+    func reply(_ data: Data, status: Int, credential: DirectCredential) throws -> (text: String, incomplete: Bool) {
+        if [400, 401, 403, 404, 422].contains(status) { throw DirectChatError.invalid }
+        guard status == 200, let body = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              body["error"] == nil else { throw DirectChatError.failed }
+        let answer: String
+        let incomplete: Bool
+        if credential.provider == .claude {
+            guard let stop = body["stop_reason"] as? String, ["end_turn", "max_tokens"].contains(stop),
+                  let blocks = body["content"] as? [[String: Any]] else { throw DirectChatError.incomplete }
+            incomplete = stop == "max_tokens"
+            answer = blocks.compactMap {
+                ($0["type"] as? String) == "text" ? $0["text"] as? String : nil
+            }.joined(separator: "\n")
+        } else {
+            guard let choices = body["choices"] as? [[String: Any]], let first = choices.first,
+                  let stop = first["finish_reason"] as? String, ["stop", "length"].contains(stop),
+                  let message = first["message"] as? [String: Any],
+                  let text = message["content"] as? String else { throw DirectChatError.incomplete }
+            incomplete = stop == "length"
+            answer = text
+        }
+        guard !answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              !answer.contains(credential.key) else { throw DirectChatError.failed }
+        return (answer, incomplete)
+    }
+
+    func send(_ credential: DirectCredential, messages: [DirectMessage]) async throws -> (text: String, incomplete: Bool) {
+        let request = try request(credential, messages: messages)
+        let config = URLSessionConfiguration.ephemeral
+        config.urlCache = nil
+        config.httpCookieStorage = nil
+        config.urlCredentialStorage = nil
+        config.timeoutIntervalForResource = 120
+        let session = URLSession(configuration: config, delegate: self, delegateQueue: nil)
+        defer { session.invalidateAndCancel() }
+        do {
+            try Task.checkCancellation()
+            let (bytes, response) = try await session.bytes(for: request)
+            guard let http = response as? HTTPURLResponse, http.url == request.url else { throw DirectChatError.failed }
+            var data = Data()
+            if http.statusCode == 200 {
+                for try await byte in bytes {
+                    guard data.count < 512_000 else { throw DirectChatError.incomplete }
+                    data.append(byte)
+                }
+            }
+            return try reply(data, status: http.statusCode, credential: credential)
+        } catch let failure as DirectChatError {
+            throw failure
+        } catch {
+            throw DirectChatError.failed
+        }
+    }
+}

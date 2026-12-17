@@ -7,6 +7,7 @@ import UserNotifications
 struct CompanionApp: App {
     @StateObject private var session = Session()
     @Environment(\.scenePhase) private var scenePhase
+    @State private var region = Locale.current.region?.identifier
     @State private var liveActivities = LiveActivityCoordinator()
     @AppStorage(PrefKey.language) private var language = AppLanguage.system.rawValue
 
@@ -20,11 +21,16 @@ struct CompanionApp: App {
 
     var body: some Scene {
         WindowGroup {
+            let selected = AppLanguage.resolved(language)
+            let locale = selected.displayLocale(region: region)
             RootView()
                 .environmentObject(session)
-                .environment(\.locale, AppLanguage.resolved(language).locale ?? .autoupdatingCurrent)
-                .environment(\.layoutDirection, AppLanguage.resolved(language).layoutDirection(preferredLanguage: Bundle.main.preferredLocalizations.first))
+                .environment(\.locale, locale)
+                .environment(\.layoutDirection, selected.layoutDirection(preferredLanguage: locale.identifier))
                 .id(language)
+                .onReceive(NotificationCenter.default.publisher(for: NSLocale.currentLocaleDidChangeNotification)) { _ in
+                    region = Locale.current.region?.identifier
+                }
                 .onAppear {
                     #if DEBUG && targetEnvironment(simulator)
                     StartupBotInternalProbe.runIfRequested()
@@ -35,9 +41,14 @@ struct CompanionApp: App {
                     liveActivities.attach(to: session)
                 }
                 .onOpenURL { session.receivePairingURL($0) }
+                .onChange(of: session.connection?.id, initial: true) { _, id in
+                    ProductAnalytics.updateAccount(session.isMobileAccount ? id : nil)
+                    ProductAnalytics.configure(UserDefaults.standard.bool(forKey: ProductAnalytics.preference))
+                }
                 .onChange(of: scenePhase) { _, phase in
                     switch phase {
                     case .active:
+                        region = Locale.current.region?.identifier
                         OpenMausSharedInbox.removeDirectories(olderThan: 60 * 60)
                         LocalChatDrafts.sweep()
                         session.connect()
@@ -62,13 +73,7 @@ struct RootView: View {
         Group {
             switch route {
             case .welcome:
-                CompanionWelcomeView(
-                    onConnect: startPairing,
-                    onSkip: {
-                        hasSeenWelcome = true
-                        session.endPairing()
-                    }
-                )
+                CompanionWelcomeView(onConnect: startPairing)
             case .pairing:
                 PairingView {
                     hasSeenWelcome = true

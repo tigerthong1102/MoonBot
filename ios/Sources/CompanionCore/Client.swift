@@ -1006,6 +1006,22 @@ public struct CompanionClient: Sendable {
         return result
     }
 
+    public func supportsDeletionReview(account: String) async throws -> Bool {
+        struct Availability: Decodable {
+            let version: Int
+            let acceptanceState: String
+            let maskedEmail: String
+        }
+        guard !account.isEmpty, connection.baseURL?.scheme == "https" else { return false }
+        let request = try makeRequest("POST", "/api/account-deletion/preflight", body: ["account": account])
+        let (data, response) = try await perform(request, maximumBytes: 4096)
+        guard (response as? HTTPURLResponse)?.statusCode == 200,
+              let status = try? JSONDecoder().decode(Availability.self, from: data) else { return false }
+        return status.version == 1 && status.acceptanceState == "external_review_required" &&
+            status.maskedEmail.utf8.count == 9 &&
+            status.maskedEmail.range(of: #"^[A-Za-z0-9][*]{3}@[A-Za-z0-9][*]{3}$"#, options: .regularExpression) != nil
+    }
+
     public func mobileHistoryScope() async throws -> MobileHistoryScope {
         try await send(makeRequest("GET", "/api/mobile-history"), as: MobileHistoryScope.self)
     }

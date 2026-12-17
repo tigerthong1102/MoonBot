@@ -579,7 +579,7 @@ jobs:
           cd ios
           xcodegen generate
       - name: Compile device SDK and archive without signing or uploading
-        run: bash scripts/archive-ios-device.sh
+        run: STARTUPBOT_INTERNAL_OFFLINE=1 bash scripts/archive-ios-device.sh
       - name: Verify the origin embedded in every staged package
         run: python3 scripts/mobile_package_origin.py ios-device
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a

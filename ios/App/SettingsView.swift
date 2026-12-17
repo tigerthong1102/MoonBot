@@ -13,6 +13,7 @@ struct SettingsView: View {
     @AppStorage(PrefKey.activityDetail) private var activityDetail = ActivityDetail.full.rawValue
     @AppStorage(PrefKey.islandIntro) private var islandIntro = IslandIntro.oncePerBot.rawValue
     @AppStorage(PrefKey.language) private var language = AppLanguage.system.rawValue
+    @AppStorage(ProductAnalytics.preference) private var shareAnalytics = false
     private let onConnect: (() -> Void)?
 
     init(onConnect: (() -> Void)? = nil) {
@@ -32,6 +33,12 @@ struct SettingsView: View {
                 } footer: {
                     Text("disclosure", tableName: "ProductPrivacy")
                 }
+            }
+            Section {
+                Toggle("Share usage data with Google Analytics", isOn: $shareAnalytics)
+                    .onChange(of: shareAnalytics) { _, value in ProductAnalytics.configure(value) }
+            } footer: {
+                Text("Google receives feature usage, a random installation ID and a coded account ID when signed in. No messages, files or keys.")
             }
             if let origin = PersonalInboxView.origin {
                 NavigationLink {
@@ -91,6 +98,7 @@ struct SettingsView: View {
             }
             }
 
+            DirectChatButton()
             MobileChatButton(title: session.isMobileAccount ? "Sign in to another account" : "Chat without a computer")
             if session.isMobileAccount, let id = session.connection?.id {
                 if let drafts = session.localDrafts { LocalDraftPreference(store: drafts, revision: session.clientRevision).id(session.clientRevision) }
@@ -682,34 +690,6 @@ private struct LocalDraftPreference: View {
             } label: { Text("Change anyway", tableName: "StartupBotMobile") }
         } message: {
             Text("Messages may already have been processed. Changing this setting or restarting can give a retry a new ID and charge you twice. Check history before resending. Turning saving off also removes local drafts.", tableName: "StartupBotMobile")
-        }
-    }
-}
-
-
-enum PrivacyLinks {
-    static func page(_ page: String, locale: Locale) -> URL {
-        let tag = locale.identifier.replacingOccurrences(of: "_", with: "-").lowercased()
-        let code: String
-        switch locale.language.languageCode?.identifier {
-        case "zh": code = tag.contains("hant") || tag.contains("-tw") || tag.contains("-hk") ? "zh-tw" : "zh-cn"
-        case "pt": code = "pt-br"
-        case let language? where ["de","en","es","fa","fr","hi","id","it","ja","ko","pl","ru","th","tr","uk","vi"].contains(language):
-            code = language
-        default: code = "en"
-        }
-        return URL(string: "https://startupbot.ai/")!.appending(path: code + "/" + page + "/", directoryHint: .isDirectory)
-    }
-}
-
-struct ProductPrivacyLinks: View {
-    @Environment(\.locale) private var locale
-    var body: some View {
-        Link(destination: PrivacyLinks.page("privacy", locale: locale)) {
-            Text("privacy", tableName: "ProductPrivacy")
-        }
-        Link(destination: PrivacyLinks.page("terms", locale: locale)) {
-            Text("terms", tableName: "ProductPrivacy")
         }
     }
 }

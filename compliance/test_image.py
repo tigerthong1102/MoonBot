@@ -6,7 +6,8 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from guard import Guard
-from image import copyright_path, members
+from image import cloud_home_inputs, copyright_path, members, verify_layer_input, verify_tool_files
+from inputs import exclusions
 
 
 def archive(items):
@@ -20,6 +21,27 @@ def archive(items):
 
 
 class ImageTest(unittest.TestCase):
+    def test_home_tool_is_bound_to_path_hash_and_visible_notice(self):
+        pins = cloud_home_inputs(Guard().policy)
+        _, denied = exclusions()
+        js = 'usr/local/lib/node_modules/pnpm/dist/node_modules/err-code/index.js'
+        notice = 'usr/share/doc/startupbot/pnpm-NOTICE.txt'
+        digest = pins[js]
+        self.assertIn(digest, denied)
+        verify_layer_input(js, digest, pins, denied)
+        for path, content, scope in ((js, digest, {}), ('app/other.js', digest, pins),
+                                     (js, '0'*64, pins), (notice, digest, pins)):
+            with self.assertRaises(ValueError):
+                verify_layer_input(path, content, scope, denied)
+        files = {k:(v, 3, None) for k,v in pins.items()}
+        verify_tool_files(files, pins)
+        files[notice] = (pins[notice], 4, 'some/link')
+        with self.assertRaises(ValueError):
+            verify_tool_files(files, pins)
+        del files[notice]
+        with self.assertRaises(ValueError):
+            verify_tool_files(files, pins)
+
     def test_shared_documentation_and_link_loops(self):
         files = {'usr/share/doc/runtime': ('hash','2','usr/share/doc/source'),
                  'usr/share/doc/source/copyright': ('content','1',None)}

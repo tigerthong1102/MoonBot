@@ -14,6 +14,8 @@ def reviewed():
 
 def exclusions():
     names = {row['name'] for row in reviewed() if row['category'] == 'F'}
+    # These two have a reviewed grant and notice only in the pinned Cloud Home tool.
+    names.update({'err-code', 'truncate-utf8-bytes'})
     files = json.loads((ROOT/'compliance/excluded-inputs.json').read_text())
     require(names and names == {key.rsplit('@',1)[0] for key in files.values()}, 'Incomplete exclusion inventory')
     return names, files

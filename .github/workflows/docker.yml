@@ -609,9 +609,8 @@ jobs:
         run: |
           set -euo pipefail
           mkdir "$RUNNER_TEMP/image-boms"
-          for name in server home; do
-            python3 -B compliance/image.py "$RUNNER_TEMP/$name.tar" "$RUNNER_TEMP/image-boms/$name.cdx.json"
-          done
+          python3 -B compliance/image.py "$RUNNER_TEMP/server.tar" "$RUNNER_TEMP/image-boms/server.cdx.json"
+          python3 -B compliance/image.py --cloud-home "$RUNNER_TEMP/home.tar" "$RUNNER_TEMP/image-boms/home.cdx.json"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
           name: image-inventory-amd64

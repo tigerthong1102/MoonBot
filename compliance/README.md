@@ -174,9 +174,18 @@ Apache terms. `python3 -B -m unittest discover -s compliance` checks the
 affected upgrade. The ordinary dependency guard applies to all changes
 outside this cohort too.
 
-The 17 unresolved names are excluded from packaged manifests and recorded
-bundle inputs. File hashes cover 249 recognizable files, including copies
-under another path. A direct match blocks internal qualification too.
+The 15 unresolved names and two conditionally documented tool dependencies
+are excluded by default. File hashes cover 249 recognizable files, including
+copies under another path. An unresolved match blocks internal qualification.
+
+Cloud Home includes pnpm 10.33.0 (npm archive SHA-256
+`bfcc1bcbad279b13a516c446a75b3c58b6904b45d57a1951411015e50b751a80`).
+Its err-code 2.0.3 files match the MIT-linked upstream revision. Its bundle
+contains truncate-utf8-bytes 1.0.2. The matching source manifest specifies
+the SPDX identifier WTFPL. See `third_party/cloud-home/pnpm-NOTICE.txt`.
+Only the exact files in this image have that review. The image checker
+requires the pinned tool, bundled code, path, author credits and texts.
+The regular server image and all desktop artifacts retain the full deny list.
 Transformed, linked or stripped files still need their build input records.
 Keep development tools out of shipped trees even when their license text
 is known. A/B/C/H describe license conditions or the observed tooling scope.

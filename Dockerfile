@@ -153,6 +153,7 @@ RUN apt-get update \
   && bwrap --version && socat -V | head -1 && test -x /usr/bin/Xvnc && { Xvnc -version 2>&1 | head -1; } && HOME=/tmp/omb-build-home pnpm --version && uv --version | grep -qF "uv ${UV_VERSION}" \
   && rm -rf /tmp/omb-build-home /tmp/uv-install /tmp/node-compile-cache
 # Caddy is pinned, so it sits beneath the engines, which change more often.
+COPY --from=build /src/third_party/cloud-home/pnpm-NOTICE.txt /usr/share/doc/startupbot/pnpm-NOTICE.txt
 COPY --from=edge /caddy /usr/local/bin/caddy
 COPY --from=tunnel /cloudflared /usr/local/bin/cloudflared
 COPY --from=build /src/third_party/cloudflared /usr/share/doc/cloudflared

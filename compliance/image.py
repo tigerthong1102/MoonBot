@@ -66,8 +66,29 @@ def copyright_path(visible, name):
     return ''
 
 
-def inventory(image, output):
+def cloud_home_inputs(policy):
+    root = 'usr/local/lib/node_modules/pnpm/'
+    required = {root+name:digest for name, digest in policy['cloudHomePnpm'].items()}
+    required['usr/share/doc/startupbot/pnpm-NOTICE.txt'] = policy['notices']['third_party/cloud-home/pnpm-NOTICE.txt']
+    return required
+
+
+def verify_tool_files(visible, required):
+    for path, digest in required.items():
+        entry = visible.get(path)
+        require(entry and entry[2] is None and entry[0] == digest, 'Missing or changed tool input '+path)
+
+
+def verify_layer_input(name, digest, required, excluded):
+    if name in required:
+        require(digest == required[name], 'Changed tool input '+name)
+    elif digest in excluded:
+        raise ValueError('Unresolved package file '+name)
+
+
+def inventory(image, output, cloud_home=False):
     guard = Guard()
+    required = cloud_home_inputs(guard.policy) if cloud_home else {}
     excluded_names, excluded_bytes = exclusions()
     components, visible, packages, modules = [], {}, {}, {}
     layers = 0
@@ -93,7 +114,7 @@ def inventory(image, output):
                            'hashes': [{'alg': 'SHA-256', 'content': digest}]})
         if kind != 'file':
             continue
-        require(digest not in excluded_bytes, 'Unresolved package file '+name)
+        verify_layer_input(name, digest, required, excluded_bytes)
         if name == 'var/lib/dpkg/status':
             packages[digest] = []
             for record in data.decode().split('\n\n'):
@@ -106,12 +127,16 @@ def inventory(image, output):
         if name.endswith('/package.json') and '/node_modules/' in name:
             pkg = json.loads(data)
             title = pkg.get('name', '')
-            require(title not in excluded_names, 'Unresolved image input '+title)
+            require(title not in excluded_names or name in required, 'Unresolved image input '+title)
             require(not title.startswith(('@cursor/sdk','@anthropic-ai/claude-agent-sdk','@anthropic-ai/claude-code')),
                     'External-only SDK in layer '+name)
             if title and pkg.get('version'):
                 components.append({'type':'library','name':title,'version':str(pkg['version']),
                                    'properties':[{'name':'startupbot:layer-path','value':layer+'/'+name}]})
+    verify_tool_files(visible, required)
+    if cloud_home:
+        components.append({'type':'library','name':'truncate-utf8-bytes','version':'1.0.2',
+                           'properties':[{'name':'startupbot:bundle','value':'pnpm@10.33.0/dist/pnpm.cjs'}]})
     for path in ('LICENSE', 'NOTICE', 'THIRD_PARTY_NOTICES'):
         require(visible['app/'+path][0] == sha((ROOT/path).read_bytes()), 'Stale '+path)
     for path in ('usr/share/doc/chromium/copyright','usr/share/doc/onepassword-sdk/copyright',
@@ -139,5 +164,6 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('image',type=Path)
     parser.add_argument('output',type=Path)
+    parser.add_argument('--cloud-home', action='store_true')
     args = parser.parse_args()
-    inventory(args.image,args.output)
+    inventory(args.image,args.output,args.cloud_home)

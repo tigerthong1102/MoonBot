@@ -194,7 +194,7 @@ describe("the @ list's shape", () => {
   it("says in one line that no one has the name typed, and Enter still sends", () => {
     type(drafts[2]!, "@Eng");
     expect(options()).toEqual([]);
-    expect(container.querySelector("[data-mention-unmatched]")?.textContent).toBe("No one called “Eng” here");
+    expect(container.querySelector("[data-mention-unmatched]")?.textContent).toBe("No matches for “Eng”");
     type(drafts[2]!, "@Eng team");
     expect(container.querySelector("[data-mention-unmatched]"), "a space ends the name").toBeNull();
     type(drafts[2]!, "@dev");

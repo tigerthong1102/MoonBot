@@ -58,7 +58,7 @@ export function MentionMenu({ listRef, motion, choices, highlight, onPick, onHig
   unmatched?: string | null;
 }) {
   if (!motion.shown) return null;
-  const sheet = cn("absolute bottom-full start-2 z-20 mb-2 max-h-72 w-72 overflow-x-hidden overflow-y-auto overscroll-contain rounded-xl border border-hairline/40 bg-raised shadow-lg", motion.className, className);
+  const sheet = cn("absolute bottom-full start-2 z-20 mb-2 max-h-72 w-72 max-w-[calc(100%-1rem)] [overflow-wrap:anywhere] overflow-x-hidden overflow-y-auto overscroll-contain rounded-xl border border-hairline/40 bg-raised shadow-lg", motion.className, className);
   if (!choices.length) {
     return unmatched ? <div role="status" data-mention-unmatched className={cn(sheet, "px-3 py-2.5 text-[13px] leading-[18px] text-ink-secondary")} {...motion.exitProps}>
       {t("composer.mention.noMatch", { name: unmatched })}
@@ -68,7 +68,7 @@ export function MentionMenu({ listRef, motion, choices, highlight, onPick, onHig
   return (
     <div
       ref={listRef}
-      role="listbox"
+      data-composer-menu="mentions" role="listbox"
       aria-label={t("composer.mention.aria")}
       className={sheet} {...motion.exitProps}
     >

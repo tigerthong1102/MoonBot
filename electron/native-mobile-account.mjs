@@ -261,7 +261,6 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
       } else if (!token) invalid();
       else if (op === "usage") {
         if (args.viewId !== undefined && args.viewId !== view?.binding.id) invalid();
-        // Commercial-only sessions have an owner but no selected thread.
         if (!owner) bindOwner((await request("/api/mobile-history")).account);
         const data = await request("/api/account-usage");
         if (data.account !== owner || data.unit !== "microUSD" || !data.byokTodayUTC) invalid();

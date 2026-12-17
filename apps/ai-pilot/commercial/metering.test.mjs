@@ -103,7 +103,7 @@ test("managed modules add no unreviewed provider transports or external SDK impo
     [...dependencies].sort(),
     [
       "../../../electron/control-plane-client.mjs",
-      "../account-usage.mjs", // Read-only settlement totals from the existing SQLite ledger.
+      "../account-usage.mjs",
       "../ledger.mjs",
       "../mobile-ai-routines.mjs",
       "../mobile-schedule-issuer.mjs",

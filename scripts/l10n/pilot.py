@@ -1,4 +1,4 @@
-"""Validate staged sign-in resources and optionally export for native compiler tests."""
+"""Validate staged account resources and optionally export for native compiler tests."""
 import argparse
 import json
 from pathlib import Path
@@ -14,6 +14,23 @@ DESKTOP_KEYS = (
     "native.accountChat.saving", "native.accountChat.codeLabel", "cloudBuy.signIn.codeLabel",
     "cloudBuy.signIn.invalidEmail", "onboarding.meet.sendCode", "native.accountChat.terms",
     "native.accountChat.change", "native.accountChat.sign", "native.accountChat.emailLabel",
+    "native.accountChat.heading", "native.accountChat.intro",
+    "native.accountChat.loginButton", "native.accountChat.phoneOnly",
+    "native.accountChat.historyFull", "native.accountChat.create",
+    "native.accountChat.budget", "native.accountChat.quota",
+    "native.accountChat.full", "native.accountChat.refresh",
+    "native.accountChat.logout", "native.accountChat.older",
+    "native.accountChat.send", "native.accountChat.prompt",
+    "native.accountChat.threads", "native.accountChat.loading",
+    "native.accountChat.sending", "native.accountChat.waiting",
+    "native.accountChat.invalid", "native.accountChat.tooLong",
+    "native.accountChat.code", "native.accountChat.denied",
+    "native.accountChat.expired", "native.accountChat.balance",
+    "native.accountChat.limit", "native.accountChat.unavailable",
+    "native.accountChat.uncertain", "native.accountChat.conflict",
+    "native.accountChat.removed", "native.accountChat.offline",
+    "native.accountChat.confirm", "native.accountChat.opening",
+    "native.accountChat.empty", "native.menu.accountChat",
 )
 MOBILE_KEYS = (
     "mobile_email", "mobile_change_email", "mobile_invalid_email", "mobile_send_code",
@@ -25,6 +42,9 @@ MOBILE_KEYS = (
 
 def source():
     desktop = read(DESKTOP / "en.json")
+    missing = [k for k in desktop if k.startswith("native.accountChat.") and k not in DESKTOP_KEYS]
+    if missing:
+        raise ValueError(f"New account messages require staged translations {missing}")
     mobile = android_units("values")
     return {"desktop": {k: desktop[k] for k in DESKTOP_KEYS},
             "mobile": {k: mobile["main/" + k] for k in MOBILE_KEYS}}
@@ -40,7 +60,15 @@ def check(data, english):
             errors = findings(surface, original, data[surface][k])
             if errors:
                 raise ValueError(f"{k} {errors}")
-    mobile = data["mobile"]
+    mobile, desktop = data["mobile"], data["desktop"]
+    if desktop["native.menu.accountChat"] not in desktop["native.accountChat.expired"]:
+        raise ValueError("Session recovery references the wrong menu")
+    if mobile["mobile_device_pending"] != desktop["native.accountChat.devicePending"]:
+        raise ValueError("Device approval retry instructions differ")
+    if any(desktop[k] != mobile["mobile_sign_in"] for k in ("personalInbox.signIn", "native.accountChat.sign")):
+        raise ValueError("Device approval references the wrong action")
+    if mobile["mobile_sign_in"] not in mobile["mobile_device_pending"]:
+        raise ValueError("Device approval references the wrong action")
     if data["desktop"]["brand.slogan"] != mobile["ui_onboardingcopy_welcome_subtitle"]:
         raise ValueError("Slogan mismatch")
     for key in ["mobile_change_email", "mobile_send_code"]:

@@ -1,3 +1,4 @@
+import { localizeCodeField } from "./catalog-i18n.js";
 import { inboxStatus } from "./inbox-status.js";
 import { inboxAuthorLabel } from "./inbox-identities.js";
 import { renderRequest, confirmReport, dismissSafety, requestDownload } from "./inbox-safety.js";
@@ -224,6 +225,7 @@ function signedOut() {
   el("create-room").reset();
   createLabels();
 }
+localizeCodeField(el("verify").elements.otp);
 el("send-code").onsubmit = run(async () => {
   const form = el("send-code"),
     field = form.elements.email,

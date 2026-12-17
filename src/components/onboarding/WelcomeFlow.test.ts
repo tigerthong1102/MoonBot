@@ -307,7 +307,7 @@ describe("with no AI working yet", () => {
     await press("Open in browser");
     expect(open).toHaveBeenCalledWith("123456ABCD");
     await press("Sign in");
-    expect(text()).toContain("Waiting for browser approval.");
+    expect(text()).toContain("Approve the device in your browser, then return here and select “Sign in” again.");
     await press("Sign in");
     expect(text()).toContain("123456ABCD");
     await press("Sign in");

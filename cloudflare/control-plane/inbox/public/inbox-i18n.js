@@ -1,5 +1,5 @@
 import { messages, languageNames } from "./inbox-messages.js";
-import { catalogLanguage, catalogTranslator } from "./catalog-i18n.js";
+import { catalogDirection, catalogLanguage, catalogTranslator } from "./catalog-i18n.js";
 
 export { languageNames };
 const url = new URL(location.href);
@@ -14,6 +14,7 @@ export function setLanguage(tag) {
   language = catalogLanguage(tag, messages);
   translate = catalogTranslator(messages[language], messages.en);
   document.documentElement.lang = language;
+  document.documentElement.dir = catalogDirection(language);
   for (const element of document.querySelectorAll("[data-i18n]")) {
     element.textContent = t(element.dataset.i18n);
   }

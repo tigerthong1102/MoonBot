@@ -21,7 +21,7 @@ export function saveTranscript(log) {
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
 
-export function mobileWork(root, usage, { t, usd, current, api, session, authorized }, model) {
+export function mobileWork(root, usage, { t, usd, current, api, locale, session, authorized }, model) {
   const period = usage.period;
   if (session.work?.period !== period) session.work = { period, kind: "chat", text: "", log: "" };
   const w = session.work;
@@ -57,10 +57,12 @@ export function mobileWork(root, usage, { t, usd, current, api, session, authori
   file.accept = ".xlsx";
   file.setAttribute("aria-label", t("commercialSheet"));
   column.setAttribute("aria-label", t("commercialColumn"));
-  column.placeholder = t("commercialColumn");
+  const columnLabel = add("label", t("commercialColumn"));
+  column.dir = "ltr";
   column.maxLength = 3;
   column.value = "A";
-  box.insertBefore(column, file);
+  columnLabel.append(column);
+  box.insertBefore(columnLabel, file);
   const text = add("textarea");
   text.maxLength = 6000;
   text.value = w.text;
@@ -168,11 +170,11 @@ export function mobileWork(root, usage, { t, usd, current, api, session, authori
     step.textContent = t(w.job && w.kind !== "chat" ? "commercialNext" : "send");
     text.readOnly = !!w.pending || (!!w.job && w.kind !== "chat");
     mode.disabled = column.disabled = file.disabled = !!w.job || !!w.pending;
-    file.hidden = column.hidden = w.kind !== "sheet";
+    file.hidden = columnLabel.hidden = column.hidden = w.kind !== "sheet";
     reset.disabled = !!w.pending;
     download.hidden = !w.log;
     if (!model) {
-      mode.hidden = column.hidden = file.hidden = step.hidden = reset.hidden = true;
+      mode.hidden = columnLabel.hidden = column.hidden = file.hidden = step.hidden = reset.hidden = true;
       text.remove();
     }
     validate();
@@ -300,7 +302,7 @@ export function mobileWork(root, usage, { t, usd, current, api, session, authori
           steps,
           usd(cost),
           t("commercialPending") + " " + usd(pending),
-          t("expires") + " " + new Date(expires).toLocaleString(),
+          t("expires") + " " + new Date(expires).toLocaleString(locale),
         ].join(" · ");
         saved.append(row);
         savedAction(row, info, "restore", "commercialOpen");

@@ -18,3 +18,28 @@ export function catalogTranslator(pack, english) {
     return template?.replace(/\{(\w+)\}/g, (placeholder, name) => values[name] ?? placeholder);
   };
 }
+
+export function catalogDirection(locale) {
+  return /^(ar|fa|he|iw|ps|ur)(?:[-_]|$)/i.test(locale) ? "rtl" : "ltr";
+}
+
+export function localizeCodeField(input) {
+  input.dir = "ltr";
+  function normalize() {
+    const value = input.value;
+    const digits = value.replace(/\p{Decimal_Number}/gu, char => {
+      if (char <= "9") return char;
+      const point = char.codePointAt(0);
+      let first = point;
+      while (/\p{Decimal_Number}/u.test(String.fromCodePoint(first - 1))) first--;
+      return String((point - first) % 10);
+    });
+    if (digits !== value) {
+      const caret = value.slice(0, input.selectionStart).replace(/\p{Decimal_Number}/gu, "0").length;
+      input.value = digits;
+      input.setSelectionRange(caret, caret);
+    }
+  }
+  input.addEventListener("input", event => { if (!event.isComposing) normalize(); });
+  input.addEventListener("compositionend", normalize);
+}

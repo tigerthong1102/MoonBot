@@ -3,7 +3,19 @@
 <title>StartupBot</title><link rel="stylesheet" href="/mobile/inbox-select.css"><link rel="stylesheet" href="/mobile/skin.css"><link rel="stylesheet" href="/mobile/inbox.css">
 <style>
 #chat{display:flex;flex:1;min-height:0;flex-direction:column}#history{min-height:5rem}#login{width:min(440px,94%);margin:5vh auto;padding:1rem;overflow:auto}
-#tools{max-height:45dvh;overflow:auto;padding:.3rem 1rem;border-bottom:1px solid var(--color-hairline)}#tools summary{padding:.6rem 0}
+#tools{max-height:45dvh;overflow:auto;padding:.3rem 1rem;border-bottom:1px solid var(--color-hairline)}#tools summary{padding:.8rem 0;min-height:44px}
+#tools,#receiptPanel{overflow-wrap:anywhere}
+#tools :is(.ui-button,input:not([type=checkbox]),textarea),#receiptPanel :is(.ui-button,input){max-width:100%;min-height:44px;min-width:0}
+#tools .ui-button,#receiptPanel .ui-button{white-space:normal;height:auto;line-height:1.4;text-align:center;overflow-wrap:anywhere}
+#tools :is(input:not([type=checkbox]),textarea),#receiptPanel input{font-size:max(16px,1rem)}
+#tools form{grid-template-columns:minmax(0,1fr)}
+#tools .controls{margin-block:.4rem}
+#deviceApproval:not([hidden]){display:grid;gap:.6rem;justify-items:center;text-align:center}
+#deviceApproval p{margin:0;text-wrap:balance}
+:lang(ko):is(#login,#tools){word-break:keep-all}
+#deviceApproval:lang(ja){word-break:auto-phrase}
+:is(#login,#tools):is(:lang(zh),:lang(ja)){line-break:strict}
+#deviceCode{font-size:1.25rem;letter-spacing:.06em;font-variant-numeric:tabular-nums}
 .controls{display:flex;flex-wrap:wrap;gap:.4rem}#compose{padding-bottom:max(.7rem,env(safe-area-inset-bottom));overflow:auto}
 #prompt{flex:1;min-width:0;border:0;background:transparent;resize:vertical;font-size:max(16px,1rem)}
 #send,#stop{min-height:44px}
@@ -19,39 +31,42 @@
 #opc [data-today]>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(10rem,100%),1fr));gap:.4rem}
 #opc [data-today] button{margin:0;max-width:100%;white-space:normal;line-height:1.3}
 #opc pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}
-#legacyCode,#loginButton{white-space:normal;height:auto;min-height:44px;max-width:100%}
+#login,#login>*{min-width:0;overflow-wrap:anywhere}#login{grid-template-columns:minmax(0,1fr)}
+#loginButton{background:var(--color-ink);color:var(--color-app)}
+#login input{width:100%;font-size:max(16px,1rem);min-height:44px}
+#login button,#browserOpen{white-space:normal;height:auto;min-height:44px;max-width:100%}
 #posts pre{white-space:pre-wrap;overflow-wrap:anywhere}header #logout{margin-inline-start:auto}#status{overflow-wrap:anywhere}
 </style></head><body><header><b>StartupBot</b><button class="ui-button" hidden id="logout" data-t="logout"></button></header>
 <main><a id="startupRetry" href="/mobile"><!--mobile-retry-label--></a><form id="login" hidden>
-<label for="email" data-t="email"></label><input type="email" id="email" autocomplete="email" required maxlength="254">
-<div id="codeBox" hidden><label for="otp" data-t="otp"></label><input id="otp" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" autocomplete="one-time-code"></div>
+<label for="email" data-t="email"></label><input type="email" id="email" dir="ltr" autocomplete="email" required maxlength="254">
+<div id="codeBox" hidden><label for="otp" data-t="otp"></label><input id="otp" dir="ltr" inputmode="numeric" pattern="[0-9]{8}" maxlength="16" autocomplete="one-time-code"></div>
 <div id="deviceApproval" hidden><p data-t="deviceMatch"></p><strong dir="ltr" id="deviceCode"></strong>
 <a class="ui-button" id="browserOpen" target="_blank" rel="noopener noreferrer" data-t="browserOpen"></a></div>
 <button class="ui-button ui-button-primary" id="loginButton" data-t="deviceLogin"></button>
 <button class="ui-button" id="legacyCode" type="submit" data-t="legacyCode"></button> <button class="ui-button" type="button" id="changeEmail" hidden data-t="change"></button></form>
-<details id="receiptPanel" hidden><summary data-t="receiptCheck"></summary><label data-t="receiptKey" for="receiptLookup"></label><input id="receiptLookup" type="password" autocomplete="off" maxlength="43"><button class="ui-button" id="receiptCheck" data-t="receiptCheck"></button><p role="status" id="receiptResult"></p></details>
+<details id="receiptPanel" hidden><summary data-t="receiptCheck"></summary><label data-t="receiptKey" for="receiptLookup"></label><input id="receiptLookup" dir="ltr" type="password" autocomplete="off" maxlength="43"><button class="ui-button" id="receiptCheck" data-t="receiptCheck"></button><p role="status" id="receiptResult"></p></details>
 <section id="chat" hidden>
 <details id="opc" hidden><summary id="opcTitle"></summary><p role="status" id="opcStatus"></p><div id="opcContent"></div></details><details id="tools"><summary data-t="history"></summary><label class="sr" for="threads" data-t="history"></label><inbox-select id="threads"></inbox-select>
 <div class="controls"><button class="ui-button" id="new" data-t="new"></button><button class="ui-button" id="rename" data-t="rename"></button><button class="ui-button" id="remove" data-t="remove"></button></div>
 <button class="ui-button" id="eraseHistory" data-t="eraseHistory"></button>
 <details id="deletionPanel" hidden><summary data-t="deletionRequest"></summary>
 <strong id="deletionOwner"></strong><p data-t="deletionScope"></p><button class="ui-button" id="deletionStart" data-t="code"></button>
-<form hidden id="deletionForm"><label for="deletionToken" data-t="receiptKey"></label><input readonly id="deletionToken" autocomplete="off">
+<form hidden id="deletionForm"><label for="deletionToken" data-t="receiptKey"></label><input readonly id="deletionToken" dir="ltr" autocomplete="off">
 <button class="ui-button" type="button" id="receiptSave" data-t="receiptSaved"></button>
-<div id="deletionVerify" hidden><label for="receiptRepeat" data-t="receiptRepeat"></label><input id="receiptRepeat" type="password" autocomplete="off" required maxlength="43">
-<label for="deletionOtp" data-t="otp"></label><input id="deletionOtp" aria-describedby="deletionCopies" required pattern="[0-9]{8}" maxlength="8" inputmode="numeric" autocomplete="one-time-code">
+<div id="deletionVerify" hidden><label for="receiptRepeat" data-t="receiptRepeat"></label><input id="receiptRepeat" dir="ltr" type="password" autocomplete="off" required maxlength="43">
+<label for="deletionOtp" data-t="otp"></label><input id="deletionOtp" dir="ltr" aria-describedby="deletionCopies" required pattern="[0-9]{8}" maxlength="16" inputmode="numeric" autocomplete="one-time-code">
 <p id="deletionCopies" data-t="deletionCopies"></p>
 <button class="ui-button" aria-describedby="deletionCopies" data-t="deletionConfirm"></button></div><button class="ui-button" type="button" id="deletionCancel" data-t="deletionCancel"></button></form></details>
 <details id="aiRoutinePanel"><summary data-t="aiSchedule"></summary><ul id="aiRoutineList"></ul>
-<form id="aiRoutineForm"><label for="aiPrompt" data-t="aiPrompt"></label><textarea id="aiPrompt" maxlength="2000" required></textarea>
-<label for="aiTime" data-t="dailyAt"></label><input type="time" id="aiTime" required>
+<form id="aiRoutineForm"><label for="aiPrompt" data-t="aiPrompt"></label><textarea id="aiPrompt" dir="auto" maxlength="2000" required></textarea>
+<label for="aiTime" data-t="dailyAt"></label><input type="time" id="aiTime" dir="ltr" required>
 <label for="aiRuns" data-t="aiRuns"></label><input type="number" id="aiRuns" min="1" max="30" value="1" required>
 <button type="submit" class="ui-button" data-t="aiReview"></button></form></details>
 <details id="reminderPanel"><summary data-t="todayAndReminders"></summary>
 <ul id="todayList"></ul><p data-t="reminderNote"></p><ul id="reminderList"></ul>
 <form id="reminderForm"><label for="reminderTitle" data-t="reminderLabel"></label>
-<input required id="reminderTitle" maxlength="120"><label for="reminderTime" data-t="dailyAt"></label>
-<input required id="reminderTime" type="time"><span id="reminderZone"></span>
+<input required id="reminderTitle" dir="auto" maxlength="120"><label for="reminderTime" data-t="dailyAt"></label>
+<input required id="reminderTime" dir="ltr" type="time"><span id="reminderZone"></span>
 <button type="submit" class="ui-button" data-t="addReminder"></button></form></details>
 <details id="usage"><summary data-t="usage"></summary><p id="usageReceipt" role="status"></p><p id="usageText"></p><div class="controls" id="usageReview"></div></details>
 <a class="ui-button" href="/mobile/account-security" target="_blank" rel="noopener noreferrer" data-t="accountSecurity"></a>
@@ -61,7 +76,7 @@
 <details id="providers" hidden><summary data-t="providers"></summary><p data-t="providerNote"></p><div class="controls"><button class="ui-button" id="connectProvider" data-t="connectProvider"></button><button class="ui-button" id="disconnectProvider" data-t="disconnectProvider"></button><a id="providerKeys" rel="noreferrer" target="_blank" href="https://openrouter.ai/keys" data-t="providerKeys"></a></div></details>
 <details id="skills"><summary data-t="skill"></summary><div id="billing" hidden><label for="provider" data-t="billing"></label><inbox-select id="provider"><option value="managed" data-t="managed"></option><option value="openrouter" data-t="personal"></option></inbox-select>
 <div id="personalCatalog" hidden>
-<label for="findModel" data-t="findModel"></label><input type="search" id="findModel" autocomplete="off">
+<label for="findModel" data-t="findModel"></label><input type="search" id="findModel" dir="auto" autocomplete="off">
 <label for="personalModel" data-t="chooseModel"></label><inbox-select id="personalModel"></inbox-select>
 <small id="modelRate" role="status"></small><button type="button" class="ui-button" id="refreshModels" data-t="refreshModels"></button>
 </div></div><label for="skill" data-t="skill"></label><inbox-select id="skill"><option value="chat" data-t="ask"></option><option value="write" data-t="write"></option><option value="translate" data-t="translate"></option><option value="summarize" data-t="summarize"></option><option value="campaign-plan" data-t="campaign"></option><option value="draft-outreach" data-t="outreach"></option><option value="desktop" data-t="desktop"></option></inbox-select></details>

@@ -11,7 +11,7 @@ if (output) mkdirSync(output, { recursive: true });
 const root = new URL("../../", import.meta.url);
 const read = (path: string) => readFileSync(new URL(path, root), "utf8");
 const styles = inboxSkinCSS(read("src/styles.css"));
-const fallback = JSON.parse(read("src/locales/en.json"));
+const accountKeys = Object.keys(JSON.parse(read("src/locales/en.json"))).filter(key => key.startsWith("native.accountChat."));
 const checks: { locale: string; width: number; stage: string; defects: string[] }[] = [];
 const chrome = await launchChrome(executable);
 
@@ -50,7 +50,7 @@ async function checkNotice(page: Page, locale: string, stage: string, label: str
     throw Error(locale + " incorrect notice for " + stage);
   for (const width of [320, 390, 800]) {
     await page.send("Emulation.setDeviceMetricsOverride", { width, height: width === 320 ? 568 : 844, deviceScaleFactor: 1, mobile: false });
-    const defects = await page.evaluate<string[]>(`(() => {
+    const defects = await page.evaluate<string[]>(`(async () => {
       const get = id => document.getElementById(id);
       const failures = [];
       const notice = get("status");
@@ -64,13 +64,31 @@ async function checkNotice(page: Page, locale: string, stage: string, label: str
         if (get("loginButton").disabled || !get("save").checked) failures.push("approval retry");
       } else {
         if (get("prompt").value !== "draft" || get("send").disabled) failures.push("lost retry");
-        if (get("send").getBoundingClientRect().bottom > innerHeight + 1) failures.push("retry offscreen");
-        if (get("history").clientHeight < 44) failures.push("no visible transcript");
+        const action = get("send");
+        if (action.getBoundingClientRect().bottom > innerHeight + 1) failures.push("retry offscreen");
+        if ("${stage}" === "budget" && innerWidth === 320) {
+          for (const skin of ["midnight", "daylight"]) {
+            document.documentElement.dataset.skin = skin;
+            const style = getComputedStyle(action);
+            void style.backgroundColor;
+            for (const animation of document.getAnimations()) animation.finish();
+            const probe = document.createElement("span");
+            probe.style.color = "var(--color-ink)";
+            probe.style.backgroundColor = "var(--color-app)";
+            document.body.append(probe);
+            const palette = getComputedStyle(probe);
+            if (style.color !== palette.backgroundColor || style.backgroundColor !== palette.color)
+              failures.push(skin + " primary colors");
+            probe.remove();
+          }
+        }
+        if (get("history").clientHeight < 60) failures.push("no visible transcript");
+        if (get("terms").scrollHeight > get("terms").clientHeight + 1) failures.push("clipped consent");
       }
       return failures;
     })()`);
     checks.push({ locale, width, stage, defects });
-    if (output && width === 320 && defects.length) {
+    if (output && width === 320 && (defects.length || stage === "budget")) {
       const { data } = await page.send("Page.captureScreenshot", { format: "png" });
       writeFileSync(join(output, locale + "-" + stage + ".png"), Buffer.from(String(data), "base64"));
     }
@@ -148,11 +166,12 @@ async function chat(page: Page, locale: string, direction: string, labels: Recor
 try {
   for (const row of registry) {
     const staged = "localization/staging/" + row.id + ".json";
-    if (!row.shipping && !existsSync(new URL(staged, root))) continue;
+    if (!row.shipping && !existsSync(new URL(staged, root))) throw Error(row.id + " missing account fixture");
     const strings = row.shipping ? JSON.parse(read("src/locales/" + row.id + ".json")) : JSON.parse(read(staged)).desktop;
-    const labels = Object.fromEntries(Object.entries({ ...fallback, ...strings })
-      .filter(([key]) => key.startsWith("native.accountChat."))
-      .map(([key, text]) => [key.slice("native.accountChat.".length), text]));
+    const labels = Object.fromEntries(accountKeys.map(key => {
+      if (typeof strings[key] !== "string" || !strings[key].trim()) throw Error(row.id + " missing " + key);
+      return [key.slice("native.accountChat.".length), strings[key]];
+    }));
     const info = { language: row.tag, host: "mobile.example.invalid", labels, styles, maxMessageBytes: 1024, skin: "daylight" };
     const page = await chrome.newPage({ storage: {} });
     try {

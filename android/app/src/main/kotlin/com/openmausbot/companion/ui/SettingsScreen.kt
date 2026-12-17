@@ -111,7 +111,7 @@ fun SettingsScreen(
         return
     }
     var showingTwin by remember(connection?.id) { mutableStateOf(false) }
-    if (showingTwin && connection != null) {
+    if (showingTwin && connection != null && !mobileAccount) {
         key(connection?.id) { AiTwinScreen { showingTwin = false } }
         return
     }
@@ -297,7 +297,7 @@ fun SettingsScreen(
                 }
             }
 
-            if (onOpenRoutines != null || onOpenConnectedApps != null || onOpenVoice != null) {
+            if (!mobileAccount && (onOpenRoutines != null || onOpenConnectedApps != null || onOpenVoice != null)) {
                 SettingsSection(stringResource(R.string.ui_workspace)) {
                     if (connection != null) {
                         SettingsButton(stringResource(R.string.ai_twin_title)) { showingTwin = true }

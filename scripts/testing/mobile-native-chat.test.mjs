@@ -505,6 +505,30 @@ it("finishes an accepted native turn after the phone disconnects without chargin
   expect(fixture.generations).toHaveLength(1);
 });
 
+it("updates an already connected native roster after an account web rename and deletion", async () => {
+  const token = await signIn("alice"), web = await fixture.login("alice");
+  const roster = async () => (await (await request(token,"/api/bots")).json()).bots[0];
+  const root = await roster();
+  const {bot} = await (await request(token,"/api/bots/"+root.id+"/tasks",{title:"Second"})).json();
+  const thread = bot.threadId;
+  const feed = await previewFeed(token);
+  try {
+    const initial = await feed.next();
+    expect(initial).toMatchObject({kind:"hello",resumed:false});
+    expect((await fixture.call("/rename",web,{account:"alice",thread,title:"Updated on web"})).status).toBe(200);
+    const renamed = await feed.next();
+    expect(renamed).toMatchObject({kind:"hello",resumed:false});
+    expect(renamed.cursor).not.toBe(initial.cursor);
+    expect((await roster()).tasks.find(row => row.threadId === thread)?.title).toBe("Updated on web");
+    expect((await fixture.call("/delete",web,{account:"alice",thread})).status).toBe(200);
+    const deleted = await feed.next();
+    expect(deleted).toMatchObject({kind:"hello",resumed:false});
+    expect(deleted.cursor).not.toBe(renamed.cursor);
+    expect((await roster()).tasks.map(row => row.threadId)).toEqual([root.threadId]);
+    expect(fixture.generations).toHaveLength(0);
+  } finally { await feed.close(); }
+});
+
 it("deletes and renames tasks only in their owning native roster", async () => {
   const token = await signIn("alice");
   const { bots:[root] } = await (await request(token,"/api/bots")).json();

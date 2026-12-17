@@ -183,11 +183,16 @@ public struct CompanionState: Sendable {
         for (thread, more) in previous.hasMore {
             guard let cached = previous.messages[thread], !cached.isEmpty,
                   let owner = bot(forThread: thread), previous.bot(forThread: thread)?.id == owner.id else { continue }
+            // A search window can include the root but still be missing intervening pages.
+            guard more || cached.first?.parentId == nil,
+                  zip(cached, cached.dropFirst()).allSatisfy({ $0.id == $1.parentId }) else { continue }
             if let fresh = messages[thread] {
                 guard hasMore[thread] == true, let first = fresh.first,
-                      let overlap = cached.firstIndex(where: { $0.id == first.id }), overlap > 0 else { continue }
-                let prefix = cached.prefix(overlap).filter { $0.kind == .text }
-                prepend(ThreadPage(messages: prefix, hasMore: more), toThread: thread)
+                      let overlap = cached.firstIndex(where: { $0.id == first.id }), overlap > 0,
+                      cached[overlap - 1].id == first.parentId else { continue }
+                let prefix = cached.prefix(overlap)
+                guard prefix.allSatisfy({ $0.kind == .text }) else { continue }
+                prepend(ThreadPage(messages: Array(prefix), hasMore: more), toThread: thread)
             } else if let task = owner.tasks?.first(where: { $0.threadId == thread }),
                       task == previous.bot(forThread: thread)?.tasks?.first(where: { $0.threadId == thread }),
                       cached.allSatisfy({ $0.kind == .text }) {

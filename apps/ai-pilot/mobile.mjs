@@ -788,6 +788,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
         if (typeof body.title !== "string" || !body.title.trim() || body.title.length > 100) throw new Fault(400, "invalid_title");
         admitHistory(() => db.prepare("UPDATE mobile_threads SET title=? WHERE owner=? AND id=?").run(body.title.trim(), owner, thread));
       }
+      native.changed(owner);
       return json(200, { ok: true });
     }
     if (path !== "/mobile/send") throw new Fault(404, "not_found");

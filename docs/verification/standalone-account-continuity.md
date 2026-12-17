@@ -47,7 +47,6 @@ cancellation using controlled transports. They do not contact a paid provider.
    selected conversation retains its own messages. Create, edit, undo removal
    and remove a test reminder. Review and cancel a schedule without authorizing
    any runs. Export a synthetic transcript without sending it outside the app.
-
 7. Open a conversation with at least three pages of messages. Load older
    pages. With the greeting delayed, update a different conversation and
    then append to the open one. Verify that the overlapping text history
@@ -57,6 +56,17 @@ cancellation using controlled transports. They do not contact a paid provider.
    switch and open a known reply after a cold launch on each network.
    Check that connection errors are still visible. In paired mode, verify
    that the name of the computer remains visible under Threads.
+9. Interrupt a search for the oldest message after the first older page.
+   Restore the connection. Retry and verify every intervening message is
+   present exactly once, including after the next account snapshot.
+10. Leave the phone on Threads. Rename a test conversation in the account
+    web client, then delete it. Confirm both changes appear without sending
+    another message. Check that account settings only show features available
+    without a host. Switch to a paired workspace and check its own controls.
+11. In Messages, open Blocked people on one device. Block and unblock a test
+    contact on another. Verify the list updates in place and a closed list
+    stays closed. Repeat across an account switch. The test contact must
+    have no effect on account chat or the paired workspace.
 
 ## Account storage and first send
 

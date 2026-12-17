@@ -199,13 +199,18 @@ data class CompanionState(
             val owner = botForThread(thread) ?: continue
             val oldOwner = previous.botForThread(thread) ?: continue
             if (owner.id != oldOwner.id) continue
+            // A search window can include the root but still be missing intervening pages.
+            if (!more && cached.first().parentId != null) continue
+            if ((1 until cached.size).any { cached[it - 1].id != cached[it].parentId }) continue
             val fresh = messages[thread]
             if (fresh != null) {
                 if (hasMore[thread] != true || fresh.isEmpty()) continue
                 val overlap = cached.indexOfFirst { it.id == fresh.first().id }
-                if (overlap <= 0) continue
+                if (overlap <= 0 || cached[overlap - 1].id != fresh.first().parentId) continue
+                val prefix = cached.subList(0, overlap)
+                if (prefix.any { it.kind != Message.Kind.TEXT }) continue
                 val ids = fresh.mapTo(mutableSetOf(), Message::id)
-                rows[thread] = cached.take(overlap).filter { it.kind == Message.Kind.TEXT && it.id !in ids } + fresh
+                rows[thread] = prefix.filterNot { it.id in ids } + fresh
             } else {
                 val task = owner.tasks?.firstOrNull { it.threadId == thread } ?: continue
                 if (task != oldOwner.tasks?.firstOrNull { it.threadId == thread } || cached.any { it.kind != Message.Kind.TEXT }) continue

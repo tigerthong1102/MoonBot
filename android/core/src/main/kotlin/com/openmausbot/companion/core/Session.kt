@@ -1688,25 +1688,27 @@ class Session(
                 landing.merge(page, it, leafAtRequest)
             }
         }
-        val rendered = gate.withLock {
+        val initialLeaf = gate.withLock {
             if (client !== activeClient) throw CancellationException("The originating computer changed")
-            landing.isRendered(_state.value)
+            if (landing.isRendered(_state.value)) return
+            landing.leaf(_state.value)
         }
-        if (rendered) return
-        var leafAtRequest = gate.withLock { landing.leaf(_state.value) }
-        var page = activeClient.messagesAround(hit.threadId, hit.messageId)
-        currentCoroutineContext().ensureActive()
-        gate.withLock {
-            if (client !== activeClient) throw CancellationException("The originating computer changed")
-            mergeSearchPage(page, leafAtRequest)
+        // Account history is linear. Walk back from the loaded leaf so interrupted reads leave no gap.
+        if (!activeClient.connection.isMobileAccount || initialLeaf == null) {
+            val page = activeClient.messagesAround(hit.threadId, hit.messageId)
+            currentCoroutineContext().ensureActive()
+            gate.withLock {
+                if (client !== activeClient) throw CancellationException("The originating computer changed")
+                mergeSearchPage(page, initialLeaf)
+            }
         }
         while (true) {
             val cursor = gate.withLock {
                 if (client !== activeClient) throw CancellationException("The originating computer changed")
                 landing.next(_state.value)
             } ?: return
-            leafAtRequest = gate.withLock { landing.leaf(_state.value) }
-            page = when (cursor) {
+            val leafAtRequest = gate.withLock { landing.leaf(_state.value) }
+            val page = when (cursor) {
                 SearchHistoryCursor.Latest -> activeClient.messages(hit.threadId, limit = 200)
                 is SearchHistoryCursor.Around -> activeClient.messagesAround(hit.threadId, cursor.messageId, limit = 200)
             }

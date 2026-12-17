@@ -9,6 +9,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
@@ -18,6 +19,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
@@ -1110,6 +1112,55 @@ class MultiComputerSessionTest {
                 }
             }
         }
+    }
+
+    @Test
+    fun accountSearchRetriesFromTheLastConnectedParent() = runTest {
+        val origin = "https://mobile.example.invalid"
+        val identity = "startupbot-mobile:$origin"
+        val mobile = requireNotNull(Connection.parse(origin)).copy(id = "standalone", serverEnvironmentId = identity)
+        val anchors = mutableListOf<String?>()
+        val http = OkHttpClient.Builder().addInterceptor { chain ->
+            val request = chain.request()
+            var status = 200
+            val body = when (request.url.encodedPath) {
+                "/.well-known/openmausbot/environment" -> """{"environmentId":"$identity","label":"Fixture"}"""
+                "/api/threads/thread-1/messages" -> {
+                    anchors.add(request.url.queryParameter("around"))
+                    when (anchors.size) {
+                        1 -> """{"messages":[{"id":"c","parentId":"b","role":"bot","kind":"text","at":3}],"hasMore":true,"activeLeafId":"d"}"""
+                        2 -> { status = 503; "{}" }
+                        else -> """{"messages":[{"id":"a","role":"bot","kind":"text","at":1},{"id":"b","parentId":"a","role":"bot","kind":"text","at":2}],"hasMore":false,"activeLeafId":"d"}"""
+                    }
+                }
+                else -> error("Unexpected account request")
+            }
+            Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(status).message("Fixture")
+                .body(body.toResponseBody("application/json".toMediaType())).build()
+        }.build()
+        val bot = sampleBot.copy(activeLeafId = "d", hasMore = true, messages = listOf(
+            Message("d", Message.Role.BOT, Message.Kind.TEXT, 4.0, parentId = "c"),
+        ))
+        val session = Session(backgroundScope, RegistryStore(ConnectionRegistry(listOf(mobile), mobile.id)),
+            Tokens(mapOf(mobile.id to "sb_mobile_fixture")), InMemoryOnboardingStore(), { "Pixel" },
+            httpClient = http, instancesFn = { emptyList() }, eventsFn = { _, _, _ -> flow {
+                emit(StreamFrame(Frame.Hello(cursor = "account:1", resumed = false)))
+                awaitCancellation()
+            } }, hydrateFn = { _, _ -> Fleet(listOf(bot), emptyList()) })
+        session.awaitRestored()
+        session.connect()
+        session.status.first { it == Session.Status.Live }
+        assertEquals(listOf("d"), session.state.value.transcript(bot.threadId).map(Message::id))
+        val hit = SearchHit(bot.threadId, "a", 1.0, Message.Role.BOT, Message.Kind.TEXT, "A", 0, 1,
+            botId = bot.id, name = bot.name, onActivePath = true)
+        assertNull(session.open(hit))
+        assertEquals(listOf("c", "d"), session.state.value.transcript(bot.threadId).map(Message::id))
+        assertEquals(true, session.state.value.hasMore[bot.threadId])
+        assertNotNull(session.open(hit))
+        assertEquals(listOf("a", "b", "c", "d"), session.state.value.visibleTranscript(bot.threadId).map(Message::id))
+        assertEquals(false, session.state.value.hasMore[bot.threadId])
+        assertEquals(listOf<String?>("c", "b", "b"), anchors)
+        session.disconnect()
     }
 
     @Test

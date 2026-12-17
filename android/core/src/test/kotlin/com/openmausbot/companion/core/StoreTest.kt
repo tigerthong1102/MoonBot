@@ -151,19 +151,42 @@ class StoreTest {
     }
 
     @Test
+    fun interruptedAccountSearchCannotCloseTheGapOnRefresh() {
+        val base = fleet().bots.first()
+        val id = base.threadId
+        val d = message("d", 4.0).copy(parentId = "c")
+        val e = message("e", 5.0).copy(parentId = "d")
+        val bot = base.copy(tasks = listOf(BotTask(id, "First", 1.0)), messages = listOf(d, e), hasMore = true, activeLeafId = "e")
+        val latest = CompanionState().hydrate(Fleet(listOf(bot), emptyList()))
+        val sparse = SearchLanding(id, "a").merge(ThreadPage(listOf(message("a")), false, "e"), latest)
+        assertEquals(listOf("a", "d", "e"), sparse.transcript(id).map(Message::id))
+        val sibling = bot.copy(threadId = "other", messages = emptyList())
+        val switched = sparse.hydrate(Fleet(listOf(sibling), emptyList())).retainAccountPages(sparse)
+        assertFalse(switched.hasLoadedPage(id))
+        val updated = bot.copy(messages = listOf(e, message("f", 6.0).copy(parentId = "e")), activeLeafId = "f")
+        val recovered = sparse.hydrate(Fleet(listOf(updated), emptyList())).retainAccountPages(sparse)
+        assertEquals(listOf("e", "f"), recovered.transcript(id).map(Message::id))
+        assertEquals(true, recovered.hasMore[id])
+    }
+
+    @Test
     fun accountRefreshKeepsLoadedPagesOnlyAcrossMatchingHistory() {
         val base = fleet().bots.first()
         val id = base.threadId
         val bot = base.copy(
             tasks = listOf(BotTask(id, "First", 1.0)),
-            messages = listOf(message("b"), message("c")), hasMore = true, activeLeafId = "c",
+            messages = listOf(message("b").copy(parentId = "a"), message("c").copy(parentId = "b")),
+            hasMore = true, activeLeafId = "c",
         )
         var state = CompanionState().hydrate(Fleet(listOf(bot), emptyList()))
             .prepend(ThreadPage(listOf(message("a")), false), id)
         fun update(next: Bot) {
             state = state.hydrate(Fleet(listOf(next), emptyList())).retainAccountPages(state)
         }
-        val updated = bot.copy(messages = listOf(message("c", text = "updated"), message("d")), activeLeafId = "d")
+        val updated = bot.copy(
+            messages = listOf(message("c", text = "updated").copy(parentId = "b"), message("d").copy(parentId = "c")),
+            activeLeafId = "d",
+        )
         update(updated)
         assertEquals(listOf("a", "b", "c", "d"), state.transcript(id).map(Message::id))
         assertEquals("updated", state.transcript(id)[2].text)

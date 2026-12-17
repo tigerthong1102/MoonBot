@@ -1847,12 +1847,16 @@ final class Session: ObservableObject {
         guard isCurrent(client, generation: generation) else { throw CancellationError() }
         if landing.isRendered(in: state) { return }
         let revision = state.clearRevisions[hit.threadId]
-        var leafAtRequest = landing.leaf(in: state)
-        var page = try currentResult(try await client.messages(threadId: hit.threadId, around: hit.messageId), using: client, generation: generation)
-        guard state.clearRevisions[hit.threadId] == revision else { throw CancellationError() }
-        state = try landing.merge(page, into: state, leafAtRequest: leafAtRequest)
+        // Account history is linear. Walk back from the loaded leaf so interrupted reads leave no gap.
+        if !isMobileAccount || landing.leaf(in: state) == nil {
+            let leafAtRequest = landing.leaf(in: state)
+            let page = try currentResult(try await client.messages(threadId: hit.threadId, around: hit.messageId), using: client, generation: generation)
+            guard state.clearRevisions[hit.threadId] == revision else { throw CancellationError() }
+            state = try landing.merge(page, into: state, leafAtRequest: leafAtRequest)
+        }
         while let cursor = try landing.next(in: state) {
-            leafAtRequest = landing.leaf(in: state)
+            let leafAtRequest = landing.leaf(in: state)
+            let page: ThreadPage
             switch cursor {
             case .latest:
                 page = try currentResult(try await client.messages(threadId: hit.threadId, limit: 200), using: client, generation: generation)

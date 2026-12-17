@@ -251,11 +251,75 @@ final class StoreTests: XCTestCase {
         XCTAssertEqual(state.transcript(forThread: threadId).count, before + 1)
     }
 
+    func testAccountScrollbackSurvivesRepeatedPageShiftsUntilCleared() throws {
+        var bot = try XCTUnwrap(fleet().bots.first)
+        let id = bot.threadId
+        let all = (0..<250).map { index in
+            var row = message("m\(index)", at: Double(index))
+            if index > 0 { row.parentId = "m\(index - 1)" }
+            return row
+        }
+        bot.messages = Array(all[100..<150])
+        bot.hasMore = true
+        bot.activeLeafId = "m149"
+        var state = CompanionState()
+        state.hydrate(Fleet(bots: [bot], groups: []))
+        state.prepend(ThreadPage(messages: Array(all.prefix(100)), hasMore: false), toThread: id)
+        for end in 151...250 {
+            bot.messages = Array(all[(end - 50)..<end])
+            bot.activeLeafId = bot.messages?.last?.id
+            XCTAssertTrue(state.hydrate(Fleet(bots: [bot], groups: []), ifCursorMatches: nil, retainingAccountHistory: true))
+            XCTAssertEqual(state.visibleTranscript(forThread: id).map(\.id), all.prefix(end).map(\.id))
+            XCTAssertEqual(state.hasMore[id], false)
+        }
+        bot.messages = []
+        bot.activeLeafId = nil
+        bot.hasMore = false
+        XCTAssertTrue(state.hydrate(Fleet(bots: [bot], groups: []), ifCursorMatches: nil, retainingAccountHistory: true))
+        XCTAssertTrue(state.transcript(forThread: id).isEmpty)
+    }
+
+    func testInterruptedAccountSearchCannotCloseTheGapOnRefresh() throws {
+        var bot = try XCTUnwrap(fleet().bots.first)
+        let id = bot.threadId
+        bot.tasks = [BotTask(threadId: id, title: "First", createdAt: 1)]
+        var d = message("d", at: 4)
+        d.parentId = "c"
+        var e = message("e", at: 5)
+        e.parentId = "d"
+        bot.messages = [d, e]
+        bot.activeLeafId = "e"
+        bot.hasMore = true
+        var state = CompanionState()
+        state.hydrate(Fleet(bots: [bot], groups: []))
+        let landing = SearchLanding(threadID: id, messageID: "a")
+        state = try landing.merge(ThreadPage(messages: [message("a")], hasMore: false, activeLeafId: "e"), into: state)
+        XCTAssertEqual(state.messages[id]?.map(\.id), ["a", "d", "e"])
+        var updated = bot
+        var f = message("f", at: 6)
+        f.parentId = "e"
+        updated.messages = [e, f]
+        updated.activeLeafId = "f"
+        var sibling = bot
+        sibling.threadId = "other"
+        sibling.messages = []
+        var switched = state
+        XCTAssertTrue(switched.hydrate(Fleet(bots: [sibling], groups: []), ifCursorMatches: nil, retainingAccountHistory: true))
+        XCTAssertFalse(switched.hasLoadedPage(forThread: id))
+        XCTAssertTrue(state.hydrate(Fleet(bots: [updated], groups: []), ifCursorMatches: nil, retainingAccountHistory: true))
+        XCTAssertEqual(state.messages[id]?.map(\.id), ["e", "f"])
+        XCTAssertEqual(state.hasMore[id], true)
+    }
+
     func testAccountRefreshKeepsLoadedPagesOnlyAcrossMatchingHistory() throws {
         var bot = try XCTUnwrap(fleet().bots.first)
         let id = bot.threadId
         bot.tasks = [BotTask(threadId: id, title: "First", createdAt: 1)]
-        bot.messages = [message("b"), message("c")]
+        var b = message("b"), c = message("c"), d = message("d")
+        b.parentId = "a"
+        c.parentId = "b"
+        d.parentId = "c"
+        bot.messages = [b, c]
         bot.hasMore = true
         bot.activeLeafId = "c"
         var state = CompanionState()
@@ -264,7 +328,8 @@ final class StoreTests: XCTestCase {
         func update(_ next: Bot) {
             XCTAssertTrue(state.hydrate(Fleet(bots: [next], groups: []), ifCursorMatches: nil, retainingAccountHistory: true))
         }
-        bot.messages = [message("c", text: "updated"), message("d")]
+        c.text = "updated"
+        bot.messages = [c, d]
         bot.activeLeafId = "d"
         update(bot)
         XCTAssertEqual(state.messages[id]?.map(\.id), ["a", "b", "c", "d"])

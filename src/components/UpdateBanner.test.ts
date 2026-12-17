@@ -49,6 +49,7 @@ describe("UpdateBanner", () => {
       expect(html).toContain("Có bản cập nhật mới");
       expect(html).toContain("StartupBot 1.0.3");
       expect(html).toContain("Mở trong trình duyệt");
+      expect(html).toContain("ui-button-primary");
       expect(html).toContain("Để sau");
       expect(html).not.toContain('role="dialog"');
       expect(render({ ...state, automatic: false })).toBe("");

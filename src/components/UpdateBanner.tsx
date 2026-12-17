@@ -6,8 +6,7 @@ import { t } from "@/lib/i18n";
 import { openExternalLink } from "@/lib/app-links";
 import { NoticeToast } from "./NoticeCard";
 
-const primaryAction =
-  "flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-accent py-1.5 text-[13px] font-medium text-white transition-colors disabled:cursor-default disabled:bg-control disabled:text-ink-secondary";
+const primaryAction = "ui-button ui-button-sm ui-button-primary flex-1";
 
 // electron-updater surfaces failures as a whole HTTP dump (status line, every header, stack trace).
 function friendlyError(message?: string): string {
@@ -105,7 +104,8 @@ export function UpdateBanner({ sidebarIndicator = false }: UpdateBannerProps) {
         {!installing && (
           <button
             onClick={() => setDismissed(key)}
-            className="shrink-0 rounded-md p-1 text-ink-secondary hover:bg-control hover:text-ink"
+            className="ui-icon-button ui-button-ghost shrink-0"
+            aria-label={t("update.banner.dismiss")}
             title={t("update.banner.dismiss")}
           >
             <X size={14} />
@@ -120,7 +120,7 @@ export function UpdateBanner({ sidebarIndicator = false }: UpdateBannerProps) {
       )}
 
       {installing && (
-        <div className="mt-2.5 flex gap-2">
+        <div className="mt-2.5 flex flex-wrap gap-2">
           <button
             disabled
             className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-control py-1.5 text-[13px] font-medium text-ink-secondary"
@@ -131,7 +131,7 @@ export function UpdateBanner({ sidebarIndicator = false }: UpdateBannerProps) {
       )}
 
       {!installing && (
-        <div className="mt-2.5 flex gap-2">
+        <div className="mt-2.5 flex flex-wrap gap-2">
           {website && (
             <button
               className={primaryAction}
@@ -185,7 +185,7 @@ export function UpdateBanner({ sidebarIndicator = false }: UpdateBannerProps) {
           <button
             onClick={() => setDismissed(key)}
             disabled={pending !== null}
-            className="rounded-lg px-3 py-1.5 text-[13px] text-ink-secondary hover:bg-control hover:text-ink disabled:opacity-50 disabled:hover:bg-transparent"
+            className="ui-button ui-button-sm ui-button-ghost"
           >
             {t(s.status === "handed-off" || s.retryable === false ? "update.banner.dismiss" : "update.card.later")}
           </button>

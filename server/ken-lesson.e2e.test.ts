@@ -28,10 +28,10 @@ it("keeps reviewed company procedures out of the default CEO's other tasks, room
     const task = async () => (await api(base + "/tasks", { title: "Packing" })).task.threadId;
     const skills = async () => (await api(base + "/skills")).skills.map((s: any) => s.name).sort();
     const before = await skills();
-    const send = async (thread: string, text: string, lesson = true) => {
+    const send = async (thread: string, text: string, lesson = true, reply?: string) => {
       const args = ["--bot", bot.id, "--task", thread];
       rmSync(fixture.fixtureDumpPath, { force: true });
-      writeFileSync(replyFile, lesson ? "Private packing rule acknowledged." : "Public shipping backlog reviewed.");
+      writeFileSync(replyFile, reply ?? (lesson ? "Private packing rule acknowledged." : "Public shipping backlog reviewed."));
       await cli("send", ...args, "--text", text);
       expect((await cli("wait", ...args, "--timeout", "25")).status).toBe("settled");
       const { prompt, mcpConfig, argv } = JSON.parse(readFileSync(fixture.fixtureDumpPath, "utf8"));
@@ -49,7 +49,11 @@ it("keeps reviewed company procedures out of the default CEO's other tasks, room
     };
     async function teach(id: string, name: string, step: string) {
       expect(ownTurnText(await send(id, "/learn --teach " + name))).toContain("Confirm the company");
-      await send(id, "/learn --step " + step);
+      await send(id, "/learn --step " + step, true, "Are any parcels exempt?");
+      const clarification = ownTurnText(await send(id, "Only sealed cartons."));
+      expect(clarification).toContain(name);
+      expect(clarification).toContain(step);
+      expect(clarification).toContain("Are any parcels exempt?");
       expect(ownTurnText(await send(id, "/learn --review"))).toContain(step);
       expect(ownTurnText(await send(id, "/learn --save"))).toContain("app saved");
     }

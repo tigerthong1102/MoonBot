@@ -643,6 +643,7 @@ test("four departments isolate staff, verify original step numbers and restore a
     assert.equal(worker.focus,undefined);
     assert.equal(worker.rechecks,undefined);
     const head=await send("48 + 29 + 5 = 82",i===1?{correction:"Require an additional deposit."}:{});
+    assert.match(calls.at(-1).body.messages[0].content,/owner's objective before local targets/);
     assert.equal(r.model,"vendor/large");
     assert.equal(r.department,unit.name);
     assert.deepEqual(head.handoffs.map(h=>h.step),i===3?[3,5,7,8]:[2*i+2]);
@@ -656,6 +657,7 @@ test("four departments isolate staff, verify original step numbers and restore a
     }
   }
   const review=await send("5+5=11");
+  assert.match(calls.at(-1).body.messages[0].content,/tradeoffs against the owner's objective/);
   assert.deepEqual(review.rechecks.map(c=>c.step),[2,4,6,8]);
   const pending=send("Hold for the owner.");
   await new Promise(resolve=>setImmediate(resolve));

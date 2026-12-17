@@ -744,3 +744,37 @@ test("reserve the approved lead's actual rate and both reviews before paying an 
   s.modelRates=()=>[{id:basic,prompt:0.5,completion:1}];
   assert.throws(()=>chooseTeamModel(s,"a",200000,turn),/model_unavailable/);
 });
+
+test("distinguish a possible headline conflict from a proven calculation error",()=>{
+  const answer="Amount=5\nFirst = 109 - 41 - 16 = 52\nSecond = 52 - 25 - 8 = 19\nMinimum = max(0, 12 - 19) = 0";
+  const roles=[{name:"Revenue"},{name:"Cash › Analyst",reportsTo:"Cash",independent:true},
+    {name:"Cash",staffCount:1,independent:true},{name:"Blind",independent:true}];
+  const state={text:"Verify the floor.",roles,history:[{answer:"Other"}, {answer}]};
+  function check(step){
+    const turn=kenTurn(state,step);
+    return JSON.parse(turn.body.messages[1].content);
+  }
+  assert.deepEqual(check(3).verifyHeadlines,[3]);
+  assert.equal(check(3).rechecks,undefined);
+  assert.equal(check(4).verifyHeadlines,undefined);
+  for (const i of [5,6]) {
+    assert.deepEqual(check(i).verifyHeadlines,[3]);
+    assert.equal(check(i).handoffs[1].answer,answer);
+  }
+  for (const value of ["Amount=0","Budget = 20.5","3+2=5","Amount = 15%"]) {
+    state.history[1].answer=answer.replace("Amount=5",value);
+    assert.equal(check(3).verifyHeadlines,undefined);
+  }
+  state.history[1].answer="Con số = −19\n1 - 20 = -19";
+  assert.equal(check(3).verifyHeadlines,undefined);
+});
+
+test("simple and missing-evidence requests can finish without analysts or paid review",async t=>{
+  const {run,calls}=await setup(t);
+  const response=await run({...start,maxTeamSteps:11},proposal([]));
+  assert.equal(response.total,1);
+  assert.equal(response.done,true);
+  assert.equal(calls.length,1);
+  assert.match(calls[0].body.messages[0].content,/Solve routine internal requests directly/);
+  assert.match(calls[0].body.messages[0].content,/Missing critical evidence/);
+});

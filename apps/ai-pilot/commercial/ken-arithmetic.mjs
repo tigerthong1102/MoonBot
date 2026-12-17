@@ -35,3 +35,21 @@ export function recheckHandoffs(handoffs) {
   }
   return [...first, ...more].slice(0, limit).sort((a, b) => a.step - b.step);
 }
+
+// An unmatched opening figure is a prompt to verify, never proof of an error.
+export function verifyHeadlines(handoffs) {
+  return handoffs.flatMap(({ answer, step }, index) => {
+    if (typeof answer !== "string") return [];
+    const [line, ...rest] = answer.trim().replaceAll("−", "-").split(/\r?\n/u);
+    const title = /^[\p{L}\p{M}][\p{L}\p{M} ]{0,47}=\s*(-?\d{1,15})[.。]?$/u.exec(line);
+    if (!title) return [];
+    let equations = 0;
+    for (const row of rest) {
+      const end = /=\s*(-?\d{1,15})[.。]?\s*$/u.exec(row);
+      if (!end) continue;
+      if (Number(end[1]) === Number(title[1])) return [];
+      equations++;
+    }
+    return equations ? [step ?? index + 2] : [];
+  });
+}

@@ -1,5 +1,5 @@
 import { delegation, departmentReports, maxHandoffFocusBytes, readPlan } from "./ken-departments.mjs";
-import { recheckHandoffs } from "./ken-arithmetic.mjs";
+import { recheckHandoffs, verifyHeadlines } from "./ken-arithmetic.mjs";
 import {marketGuidance} from "../opc-market-guidance.mjs";
 import { councilRound } from "./council-round.mjs";
 import { enabledModels, spendable } from "./allowance.mjs";
@@ -28,7 +28,7 @@ export function kenTurn(state, step, options = []) {
         : job.level === "analysis" ? lead : "Deliver the requested draft directly. Omit unsupported features, availability and promises. ") +
       (job.staffCount ? "Check your staff independently against owner facts. Resolve conflicts with evidence. Give your own recommendation. " : "") +
       ((job.staffCount || !job.independent) && history.length ? dependent : "") +
-      "Use only verified brief facts for claims. Never invent fees, allocations or attribution. Plain text under " + (job.reportsTo ? 65 : 120) + " words."
+      "Check your opening claim against your own calculations. Leave final-only answer formatting to Ken. Use only verified brief facts for claims. Never invent fees, allocations or attribution. Plain text under " + (job.reportsTo ? 65 : 120) + " words."
     : role === "audit" ? audit : decide;
   const context = {
     brief, corrections:state.corrections, focus:job?.independent ? undefined : state.focus,
@@ -36,10 +36,13 @@ export function kenTurn(state, step, options = []) {
   };
   const checks = step ? recheckHandoffs(context.handoffs) : [];
   if (checks.length) context.rechecks = checks;
-  const timeline = (state.corrections?.length || checks.length ? "Handoffs start at step 2. " : "") +
+  const headlines = step ? verifyHeadlines(context.handoffs) : [];
+  if (headlines.length) context.verifyHeadlines = headlines;
+  const timeline = (state.corrections?.length || checks.length || headlines.length ? "Handoffs start at step 2. " : "") +
     (state.corrections?.length ? "Apply beforeStep N from N onward. Later corrections do not imply earlier errors. " : "");
   const build = () => ({ messages: [
     { role: "system", content: guard + marketGuidance(brief) + timeline + (step ? execution : "") +
+      (context.verifyHeadlines ? "Reconcile each verifyHeadlines step's opening figure with its calculations and your own. It may refer to a different quantity. " : "") +
       (context.rechecks || context.recheckSteps ? "Flagged steps have arithmetic discrepancies. Check inputs and quotations before assigning error. Recompute affected conclusions. " : "") + (round ? round.instruction + " " : "") + instruction },
     { role: "user", content: JSON.stringify(context) },
   ] });
@@ -53,6 +56,10 @@ export function kenTurn(state, step, options = []) {
   if (context.rechecks && Buffer.byteLength(JSON.stringify(body)) > maxTeamBody) {
     context.recheckSteps = [...new Set(checks.map(check => check.step))];
     delete context.rechecks;
+    body = build();
+  }
+  if (context.verifyHeadlines && Buffer.byteLength(JSON.stringify(body)) > maxTeamBody) {
+    delete context.verifyHeadlines;
     body = build();
   }
   const laterModels = job && roles.some(r => r.reportsTo) ? roles.slice(step).map(r => r.model) : [];

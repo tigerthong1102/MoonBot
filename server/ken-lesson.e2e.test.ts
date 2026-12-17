@@ -57,6 +57,11 @@ it("keeps reviewed company procedures out of the default CEO's other tasks, room
     await teach(bot.threadId, "North | Packing", "Hold cartons below 73 kg.");
     const south = await task();
     await teach(south, "South | Packing", "Hold cartons above 36 kg.");
+    const title = await fetch(url + "/api/" + base + "/tasks/" + south + "/title", {
+      method: "POST", headers: { origin: url },
+    });
+    expect(title.status).toBe(409);
+    expect(await title.json()).toMatchObject({ error: expect.stringContaining("background models") });
     await send(south, "Parcel S204 weighs 18 kg.");
     expect(ownTurnText(await send(south, "/learn --show"))).toContain("36 kg");
     await send(south, "Correction for S204, it weighs 27 kg.");

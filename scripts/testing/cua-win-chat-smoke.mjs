@@ -40,7 +40,7 @@ export async function qualifyWindowsChat(invoke, connection) {
     const config = await request("/api/config", "PATCH", { features: { savedSteps: true } });
     assert.equal(config.features?.savedStepsHere, true, "Windows Saved Steps is unavailable");
     assert.equal(config.features?.savedSteps, true, "Windows Saved Steps did not opt in");
-    const { bot } = await run("new-bot", "--name", "Windows Navigation Fixture");
+    const { bot } = await run("new-bot", "--name", "Windows Navigation Fixture", "--instance", "claude", "--model", "claude-sonnet-5-5");
     assert.ok(bot.id && bot.activeTaskId, "fixture bot/task was not created");
     const args = ["--bot", bot.id, "--task", bot.activeTaskId];
     await request("/api/bots/" + bot.id + "/tasks/" + bot.activeTaskId, "PATCH", { surface: "local" });

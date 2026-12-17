@@ -23,7 +23,7 @@ import { hostTimeout } from "./host-timeout.ts";
 /** The stubs' state the tests set: one object, since a test file cannot assign another module's `let`. */
 export const fx = {
   /** Holds a "box_slow" credential check open until released; unset, it takes 150 ms. */
-  boatSlowHold: null as Promise<void> | null,
+  boatSlowGate: null as DeferredGate | null,
   managedBoatRows: [] as Array<Record<string, unknown>>,
   managedBoatListRowsOverride: null as Array<Record<string, unknown>> | null,
   managedBoatListStatus: 200,
@@ -121,7 +121,6 @@ export let boatStub: Server;
 export let boatStubPort = 0;
 export const boatRouteCalls: Array<{ method: string; path: string }> = [];
 export const boatPromptBodies: Array<Record<string, unknown>> = [];
-export let boatSlowRequestCount = 0;
 export type DeferredGate = {
   wait: Promise<void>;
   release: () => void;
@@ -1056,8 +1055,9 @@ export function useIndexServer(options: { starterChief?: boolean; generatedTitle
         req.headers.authorization === "Bearer box_slow"
         && new URL(req.url ?? "/", "http://box.invalid").pathname === "/sandboxes"
       ) {
-        boatSlowRequestCount += 1;
-        await (fx.boatSlowHold ?? new Promise((resolve) => setTimeout(resolve, 150)));
+        const gate = fx.boatSlowGate;
+        gate?.enter();
+        await (gate?.wait ?? new Promise((resolve) => setTimeout(resolve, 150)));
       }
       if (
         req.headers.authorization === "Bearer box_route" ||

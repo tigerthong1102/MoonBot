@@ -6,7 +6,8 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from chinese_names import LABELS, check, restore_prompt, review_versions
-from resources import DATA, ROOT, digest, read
+from progress import MODEL, independent_mobile
+from resources import ROOT, digest
 
 
 class ScriptNames(unittest.TestCase):
@@ -63,6 +64,16 @@ class ScriptNames(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "prompt"):
                 restore_prompt(source + "\n" + line, path)
 
+    def test_prompt_sync_leaves_unknown_fallback_for_review(self):
+        for name, suffix in [("first-hour.ts", ' ?? "English";'), ("setup-suggestions.ts", ' || "English";'),
+                             ("quick-actions.ts", ' || "English";')]:
+            with self.subTest(name=name):
+                expression = ('return (language && new Intl.DisplayNames(["en"], { type: "language" }).of(language))'
+                              if name == "first-hour.ts" else
+                              'language = new Intl.DisplayNames(["en"], { type: "language" }).of(place.languageCode)')
+                with self.assertRaisesRegex(ValueError, "prompt"):
+                    restore_prompt('import { a } from "./module.ts";\n' + expression + suffix, Path(name))
+
     def test_prompt_sync_restores_the_multiline_product_lookup(self):
         path = ROOT / "server/setup-suggestions.ts"
         current = path.read_text(encoding="utf-8")
@@ -71,10 +82,22 @@ class ScriptNames(unittest.TestCase):
         self.assertEqual(restore_prompt(unguarded, path), current)
 
     def test_profile_equivalence_is_specific_to_the_display_name_edit(self):
-        for code in LABELS:
+        old_profiles = {
+            "zh": "5a43374f8f9015d468020e3f01a721bf8207a88d68e56c0e10276f7e8d2a7c65",
+            "zh-tw": "6795bdf6adda02a24955b0ccc82f5194f2986fa7c2de956438a4c030a192887a",
+        }
+        self.assertEqual(old_profiles.keys(), LABELS.keys())
+        for code, prior in old_profiles.items():
             body = (ROOT / f"docs/localization/profiles/{code}.md").read_text(encoding="utf-8")
             versions = review_versions(code, body)
-            prior = read(DATA / "review-progress.json")["mobile"][code]["profile"]
             self.assertEqual(versions, (digest(body), prior))
+            source = {"ios": {"key": "Language"}, "android": {}}
+            current = {"ios": {"key": LABELS[code][0]}, "android": {}}
+            record = {"profile": prior, "result": digest({"ios/key": LABELS[code][0]})}
+            proof = {"modelRequested": MODEL, "reasoningEffort": "high", "mobile": {code: record},
+                     "mobileSource": digest({"ios/key": "Language"})}
+            self.assertEqual(independent_mobile(proof, code, source, current, body), "reviewed-awaiting-verification")
+            self.assertEqual(independent_mobile(proof, code, source, current, body + "new glossary"), "changed")
+            self.assertEqual(independent_mobile(proof, code, source, source, body), "changed")
             self.assertEqual(review_versions(code, body + "new glossary"), (digest(body + "new glossary"),))
             self.assertEqual(review_versions("fr", body), (digest(body),))

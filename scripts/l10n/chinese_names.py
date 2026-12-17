@@ -48,7 +48,8 @@ def restore_prompt(text, path):
         return text
     module = ("../../" if first_hour else "../") + "shared/localization/languages.ts"
     statement = 'import { chineseScript } from "' + module + '";'
-    if text.count(raw) != 1 or not re.search(r"^[ \t]*(?:try \{ )?" + re.escape(raw), text, re.M):
+    fallback = r'\)\s*\|\|\s*"[^"\r\n]*";' if first_hour else r'\s*\?\?\s*"English";'
+    if text.count(raw) != 1 or not re.search(r"^[ \t]*(?:try \{ )?" + re.escape(raw) + fallback, text, re.M):
         raise ValueError(f"Inspect the language prompt in {path}")
     if statement not in text:
         if "chineseScript" in text or module in text or not re.search("^import ", text, re.M):

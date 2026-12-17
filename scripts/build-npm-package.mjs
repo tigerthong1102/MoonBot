@@ -19,12 +19,13 @@ for (const required of ["dist-server/index.js", "dist-server/openmausbot.js", "d
   }
 }
 
+verifyEnginePayload(join(root, "dist-server"));
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
-cpSync(join(root, "dist-server"), join(out, "dist-server"), { recursive: true, filter: (file) => file !== join(root, "dist-server", "enterprise") });
+cpSync(join(root, "dist-server"), join(out, "dist-server"), { recursive: true });
 cpSync(join(root, "dist"), join(out, "dist"), { recursive: true });
 if (existsSync(join(root, "skills"))) cpSync(join(root, "skills"), join(out, "skills"), { recursive: true });
-for (const file of ["LICENSE", "NOTICE"]) copyFileSync(join(root, file), join(out, file));
+for (const file of ["LICENSE", "NOTICE", "THIRD_PARTY_NOTICES"]) copyFileSync(join(root, file), join(out, file));
 
 // The bin lives next to the bundle so serverEntry() finds index.js by path.
 writeFileSync(join(out, "cli.js"), `#!/usr/bin/env node\nimport "./dist-server/openmausbot.js";\n`);
@@ -44,7 +45,7 @@ writeFileSync(
         "@duckdb/node-api": app.dependencies["@duckdb/node-api"],
         "@resvg/resvg-js": app.dependencies["@resvg/resvg-js"],
       },
-      files: ["cli.js", "dist-server", "dist", "skills", "LICENSE", "NOTICE", "README.md"],
+      files: ["cli.js", "dist-server", "dist", "skills", "LICENSE", "NOTICE", "THIRD_PARTY_NOTICES", "README.md"],
       engines: { node: ">=24" },
       repository: { type: "git", url: "https://github.com/tigerthong1102/MoonBot.git" },
       homepage: "https://github.com/tigerthong1102/MoonBot#readme",

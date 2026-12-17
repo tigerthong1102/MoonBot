@@ -33,6 +33,8 @@ if ($Action -in 'verify','accept') {
   Confirm-Signature $app
   & node (Join-Path $PSScriptRoot 'smoke-internal-desktop.mjs') --app $app --output (Join-Path $scratch 'smoke')
   if ($LASTEXITCODE -ne 0) { throw 'Installed desktop failed its launch test.' }
+  & python -B (Join-Path $PSScriptRoot '../compliance/artifact.py') desktop $installed (Join-Path $scratch 'windows.cdx.json') --release
+  if ($LASTEXITCODE -ne 0) { throw 'Commercial release review failed.' }
   $customer = New-Item -ItemType Directory -Path (Join-Path $scratch 'customer')
   $file = Copy-Item -LiteralPath $image.FullName -Destination $customer.FullName -PassThru
   Confirm-Signature $file.FullName
@@ -41,6 +43,10 @@ if ($Action -in 'verify','accept') {
   Set-Content -LiteralPath (Join-Path $customer.FullName 'SHA256SUMS.txt') -Encoding ascii -Value "$hash  $($file.Name)"
   Write-Output "Customer files: $($customer.FullName)"
   return
+}
+if ($Action -eq 'build') {
+  & python -B (Join-Path $PSScriptRoot '../compliance/preflight.py') desktop
+  if ($LASTEXITCODE -ne 0) { throw 'Commercial build blocked pending review.' }
 }
 $cert = Get-ChildItem Cert:\CurrentUser\My,Cert:\LocalMachine\My -CodeSigningCert |
   Where-Object { $_.Thumbprint -eq $Thumbprint -and $_.HasPrivateKey -and $_.NotBefore -le (Get-Date) -and $_.NotAfter -gt (Get-Date) } |

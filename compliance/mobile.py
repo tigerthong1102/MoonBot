@@ -1,0 +1,80 @@
+"""Regenerate mobile notices from the resolved Gradle runtime artifacts."""
+import argparse
+import hashlib
+from pathlib import Path
+from xml.etree import ElementTree
+
+def terms(pom):
+    root = ElementTree.parse(pom)
+    labels = [l.findtext('{*}name') for l in root.findall('./{*}licenses/{*}license')]
+    if labels:
+        return ' AND '.join(dict.fromkeys(labels))
+    parent = root.find('./{*}parent')
+    if parent is None:
+        raise ValueError(f'No declared license for {pom.name}')
+    group, artifact, version = (parent.findtext('{*}' + key) for key in ['groupId', 'artifactId', 'version'])
+    return terms(next((pom.parents[4]/group/artifact/version).glob('*/*.pom')))
+
+def mobile(platform, inputs):
+    common = ['third_party/hpke-js/common-LICENSE.txt', 'third_party/hpke-js/core-LICENSE.txt', 'third_party/t3-code/LICENSE']
+    notes = """StartupBot mobile
+Derived from the open-source portions of OpenMausBot
+Copyright 2026 Milind Soni and OpenMausBot contributors
+https://github.com/milind-soni/OpenMausBot
+
+Modified for StartupBot including identity, localizations, account and
+pairing flows, device sessions and notifications. See the accompanying
+OpenMausBot-LICENSE.txt and OpenMausBot-NOTICE.txt. Third-party marks
+belong to their respective owners. No endorsement is implied.
+"""
+    if platform == 'ios':
+        notes += """
+iOS upstream source 37a9d185d825641750b865114497c0ddab43e6dd
+ZIPFoundation 0.9.21 (MIT), see ZIPFoundation-LICENSE.txt
+https://github.com/weichsel/ZIPFoundation/tree/e7048f0569f0ba37df26f8357f560b9d25e9a284
+PDFium and third-party credits are distributed in PdfSandbox.
+"""
+    else:
+        notes += """
+Android upstream source 16ad4080f20fcd2fb310e27d527ce0f6a36e3724
+PDFium credits are in assets/third_party/pdfium-8193.
+CameraX includes libyuv. DataStore includes repackaged Protocol Buffers.
+Apache-2.0 text accompanies this file in OpenMausBot-LICENSE.txt.
+https://developers.google.com/ml-kit/terms
+https://developer.android.com/studio/terms
+
+Gradle releaseRuntimeClasspath inputs (coordinate, SHA-256, declared terms)
+"""
+        common.extend(['third_party/provider-icons/LICENSE-Lobe-Icons.txt',
+                       'third_party/android/libyuv-LICENSE.txt', 'third_party/android/protobuf-LICENSE.txt'])
+        rows = []
+        for line in inputs.read_text().splitlines():
+            if not line.startswith('RELEASE\t'):
+                continue
+            _, name, file = line.split('\t')
+            if name == 'startupbot-android:core:unspecified':
+                continue
+            path = Path(file)
+            digest = hashlib.sha256(path.read_bytes()).hexdigest()
+            if hashlib.sha1(path.read_bytes()).hexdigest() != path.parent.name.zfill(40):
+                raise ValueError('Unexpected Gradle artifact bytes ' + name)
+            pom = next(path.parents[1].glob('*/*.pom'))
+            rows.append(f'{name}  {digest}  {terms(pom)}')
+        if not rows:
+            raise ValueError('Missing Gradle evidence')
+        notes += '\n'.join(sorted(rows)) + '\n'
+    return notes + ''.join('\n\n===== ' + p + ' =====\n' + Path(p).read_text() for p in common)
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser()
+    parser.add_argument('inputs', type=Path)
+    parser.add_argument('--check', action='store_true')
+    args = parser.parse_args()
+    for target in ['ios/App/Licenses', 'android/app/src/main/assets/licenses']:
+        path = Path(target, 'THIRD_PARTY_NOTICES.txt')
+        text = mobile(target.split('/')[0], args.inputs)
+        if args.check:
+            if path.read_text() != text:
+                raise SystemExit('Stale notices in ' + target)
+        else:
+            path.write_text(text)

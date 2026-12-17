@@ -1,5 +1,6 @@
 // Record the npm code that actually entered each bundle. Deduplicate license texts
 // by content, retaining a per-package list of the original file names.
+import { distributionNotices } from "./distribution-notices.mjs";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -65,6 +66,7 @@ export const rendererNotices = {
   name: "startupbot-renderer-notices",
   apply: "build",
   generateBundle() {
+    this.emitFile({ type: "asset", fileName: "licenses/THIRD_PARTY_NOTICES.txt", source: distributionNotices() });
     this.emitFile({ type: "asset", fileName: "licenses/renderer-components.json", source: bundleNotices(this.getModuleIds()) });
   },
 };

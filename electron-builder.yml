@@ -66,6 +66,8 @@ asar: true
 
 extraResources:
   # Ship the app's own license terms in every desktop distribution.
+  - from: dist-server/licenses/THIRD_PARTY_NOTICES.txt
+    to: licenses/THIRD_PARTY_NOTICES.txt
   - from: NOTICE
     to: licenses/StartupBot-NOTICE.txt
   - from: LICENSE

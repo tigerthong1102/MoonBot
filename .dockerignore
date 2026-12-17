@@ -1,3 +1,5 @@
+enterprise
+**/enterprise
 # Dependencies and build outputs
 node_modules
 **/node_modules
@@ -47,6 +49,17 @@ docs
 evals
 third_party/*
 !third_party/bundle-licenses
+!third_party/agenticos-memory-evals
+!third_party/cache-tax
+!third_party/hermes-agent
+!third_party/hpke-js
+!third_party/minimock
+!third_party/models-dev
+!third_party/opencode
+!third_party/orca
+!third_party/provider-icons
+!third_party/psychoscript
+!third_party/t3-code
 !third_party/cloudflared
 !third_party/onepassword-sdk
 !third_party/native-runtime

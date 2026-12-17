@@ -1,0 +1,105 @@
+import hashlib
+import json
+from pathlib import Path
+import subprocess
+from tempfile import TemporaryDirectory
+import unittest
+
+from artifact import check, component_report
+from guard import Guard, sha, windows
+
+
+class Boundaries(unittest.TestCase):
+    def setUp(self):
+        self.guard = Guard()
+        self.payload = b' '.join(('symbol'+str(i)).encode() for i in range(150))
+        self.guard.fingerprints.update(windows(self.payload, 8))
+
+    def problems(self, path, data):
+        oid = hashlib.sha1(b'blob '+str(len(data)).encode()+b'\0'+data).hexdigest()
+        return list(self.guard.violations(path,oid,data,True))
+
+    def test_denies_paths_and_aliases(self):
+        for path in ['Enterprise/main.js', 'dist/server/ENTERPRISE/index.js', 'out\\enterprise\\entry']:
+            self.assertTrue(self.problems(path,b'x'))
+        for oid in self.guard.forbidden:
+            self.assertTrue(list(self.guard.violations('renamed.dat',oid,b'x',False)))
+
+    def test_similar_copy_with_changed_name_format_and_header(self):
+        self.assertTrue(self.problems('tools/billing.bin',b'new header\n'+self.payload.replace(b' ',b'; ')))
+        self.assertTrue(self.problems('compiled.js',self.payload[80:550]))
+        self.assertFalse(self.problems('server/independent.ts',b'export const mayAccess = session => session.active;'))
+
+    def test_rejects_new_exceptions(self):
+        for name,data in [('docs/LICENSE.md',b'reserved'), ('src/a.ts',b'// SPDX-License-Identifier: LicenseRef-Custom'),
+                          ('vendor/x.js',b'code'), ('pnpm-lock.yaml',b'new-package'), ('node.bin',b'\0\x01'),
+                          ('app.js', b'import ' + b'"../enter' + b'prise/server/adapter.js"')]:
+            self.assertTrue(self.problems(name,data),name)
+
+    def test_requires_evidence_even_for_permissive_dependency(self):
+        p = 'package.json'
+        b = b'{"dependencies":{"approved":"1.0.0"}}'
+        self.assertTrue(self.problems(p,b))
+        self.guard.policy['reviews'][p] = dict(category='A',sha256=sha(b),evidence='Fixture MIT text and archive checked')
+        self.assertFalse(self.problems(p,b))
+        self.assertTrue(self.problems(p,b.replace(b'approved',b'unknown')))
+        self.assertFalse(self.problems('src/example.ts',b'// SPDX-License-Identifier: Apache-2.0\nexport const okay = true;'))
+
+    def test_bundle_component_integrity(self):
+        value = {'schema':1,'components':[dict(name='fixture',version='1',files={'LICENSE':sha(b'MIT')})],
+                 'texts':{sha(b'MIT'):'MIT'}}
+        self.assertEqual(len(list(component_report(json.dumps(value)))),1)
+        value['texts'][sha(b'MIT')] = 'changed'
+        with self.assertRaises(ValueError):
+            list(component_report(json.dumps(value)))
+
+    def test_history_and_pre_import(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            def run(*args):
+                return subprocess.check_output(['git','-C',tmp,'-c','user.name=tigerthong1102',
+                    '-c','user.email=fixture@example.invalid','-c','commit.gpgsign=false',*args]).decode().strip()
+            def save():
+                run('add','.')
+                run('commit','-qm','fixture')
+                return run('rev-parse','HEAD')
+            run('init','-q')
+            p = self.guard.policy
+            p['notices'] = {}
+            p['upstreamDocuments'] = {}
+            for name in ['LICENSE','NOTICE','LICENSING.md']:
+                (root/name).write_text('fixture')
+                p['notices'][name] = sha(b'fixture')
+                p['upstreamDocuments'][name] = run('hash-object',name)
+            base = save()
+            p['previousOriginal'] = base
+            (root/'app.ts').write_text('// SPDX-License-Identifier: Apache-2.0\nexport const x = 1;')
+            pin = save()
+            p['audited'] = pin
+            plan = dict(upstream_sha=pin,upstream_tree=run('rev-parse','HEAD^{tree}'),exclusions=[])
+            self.assertTrue(self.guard.presync(tmp,plan))
+            p['imports'][pin] = dict(evidence='review fixture',plan=sha(json.dumps(plan,sort_keys=True).encode()))
+            self.assertFalse(self.guard.presync(tmp,plan))
+            (root/'NOTICE').write_text('new terms')
+            (root/'alias.js').write_bytes(self.payload)
+            changed = save()
+            plan.update(upstream_sha=changed,upstream_tree=run('rev-parse','HEAD^{tree}'))
+            issues = self.guard.presync(tmp,plan)
+            self.assertTrue(any('Changed upstream terms' in i for i in issues))
+            self.assertTrue(any('derivative' in i for i in issues))
+            (root/'alias.js').unlink()
+            (root/'NOTICE').write_text('fixture')
+            tip = save()
+            self.assertTrue(any('derivative' in i for i in self.guard.post(tmp,base,tip)))
+
+    def test_release_fails_without_approval(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            target = root/'native'
+            target.mkdir()
+            (target/'LICENSE').write_text('MIT')
+            with self.assertRaisesRegex(ValueError,'blocked'):
+                check('native',target,'0'*40,root/'out.json',True)
+            (target/'LICENSE').unlink()
+            with self.assertRaisesRegex(ValueError,'blocked'):
+                check('native',target,'0'*40,root/'out.json')

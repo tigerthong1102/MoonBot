@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { buildWindowsTeamHelper } from "./package-windows-team-helper.mjs";
 import { shipAboutDocs } from "../server/self-help.ts";
+import { shipServerNotices } from "./distribution-notices.mjs";
 import { bundleNotices } from "./bundle-notices.mjs";
 import { verifyEngineModule } from "./verify-engine-payload.mjs";
 import { serverLocalePlugin } from "./server-locale-plugin.mjs";
@@ -25,6 +26,8 @@ async function build(options) {
     noticeInputs.add(file);
   }
 }
+
+if (existsSync(join(root, "enterprise"))) throw new Error("Restricted source in server build context");
 
 // Clear stale bundles and hashed chunks from earlier builds so Docker and
 // desktop packages only ship the current entry points and chunks.
@@ -64,7 +67,7 @@ const NODE_REQUIRE = {
   js: 'import { createRequire as __ombCreateRequire } from "node:module";\nconst require = __ombCreateRequire(import.meta.url);',
 };
 
-mkdirSync(join(root, "dist-server", "licenses"), { recursive: true });
+shipServerNotices(outdir);
 copyFileSync(join(root, "public", "licenses", "reconciliation-document-parsers.txt"), join(root, "dist-server", "licenses", "reconciliation-document-parsers.txt"));
 copyFileSync(join(root, "public", "licenses", "zca-js.txt"), join(root, "dist-server", "licenses", "zca-js.txt"));
 
@@ -224,25 +227,6 @@ await build({
   allowOverwrite: true,
   logLevel: "info",
 });
-
-// The enterprise layer (enterprise/LICENSE; delete the folder for pure OSS).
-// Shipped bundled to dist-server/enterprise/server/index.js, where the server
-// finds it; its own license travels with it.
-if (existsSync(join(root, "enterprise", "server", "index.ts"))) {
-  await build({
-    entryPoints: [join(root, "enterprise", "server", "index.ts")],
-    bundle: true,
-    platform: "node",
-    target: "node20",
-    format: "esm",
-    outfile: join(outdir, "enterprise", "server", "index.js"),
-    ...MINIFY_OPTIONS,
-    allowOverwrite: true,
-    logLevel: "info",
-    plugins: [serverLocalePlugin],
-  });
-  copyFileSync(join(root, "enterprise", "LICENSE"), join(outdir, "enterprise", "LICENSE"));
-}
 
 // The packaged desktop and the container launcher run this bootstrap to turn on Node's compile cache.
 // Copied, not bundled: esbuild would inline index.js into it.

@@ -133,6 +133,10 @@ export default async function afterPack(context) {
     for (const file of listPackage(archive)) {
       verifyEngineEntry(file, () => extractFile(archive, file.replace(/^[/\\]+/, "")).toString("utf8"));
     }
+    for (const file of ["licenses/THIRD_PARTY_NOTICES.txt", "server/THIRD-PARTY-NOTICES.json",
+      "ui/licenses/renderer-components.json", "ui/licenses/THIRD_PARTY_NOTICES.txt"]) {
+      await requireRegularFile(path.join(resources, file));
+    }
     verifyDesktopRuntime(archive, root);
     const metadata = JSON.parse(extractFile(archive, "package.json"));
     if ((metadata.startupbotInboxOrigin ?? "") !== packageInboxOrigin()) throw new Error("Packaged Inbox origin differs from configuration");

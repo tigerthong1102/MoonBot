@@ -1,0 +1,148 @@
+{
+  "version": 1,
+  "repository": "https://github.com/milind-soni/OpenMausBot",
+  "branch": "main",
+  "terms": "Apache-2.0 outside enterprise, subject to third-party terms and marks",
+  "audited": "7272536473671d58babe5bc4b557d2dd73ef65c4",
+  "auditDate": "2026-12-17",
+  "sourceBaseline": "d6686966cb8cea9d5a4b30d6bc397133271e4471",
+  "lastCommercialClearance": null,
+  "previousOriginal": "3597bf62b61c40ea6adf7b5c9ced599ddf7118b3",
+  "previousVendor": "52116a9baf08ea860f2a21fe0293842a27e608f8",
+  "exclusions": "scripts/upstream-sync/policy/v0.1.201.json",
+  "exclusionsSha256": "4cb2a2310838e783c12e5572e4d6bab196057baaf74589216c59204683abae83",
+  "fingerprintsSha256": "a1b79f9f786da6c0b5b1c61c0f0751f68032a075a6602515e154a0cae93a3654",
+  "denySegments": [
+    "enterprise"
+  ],
+  "denyPaths": [
+    "src/assets/bubblav/logo.png"
+  ],
+  "enterpriseHistory": {
+    "enterprise/FEATURES": [
+      "11d99cba5af4ef1f2ab1ae12fad407acdc6619bc",
+      "23d4cef5ddeff45af00555f8d5098a2dc1753a47",
+      "432468f26c77cf19678b19b701682bd2476d3cf1",
+      "59322e089d164b1cdb4e9306dd0f0d779dcf3654",
+      "a0a0eda0064323f0fc5f6b4637c4279375c53580",
+      "f28c91ae3c985a9eca9aa498a35b4fc397212d63"
+    ],
+    "enterprise/LICENSE": [
+      "9096da6409b4fa33ede3bc471ca35040cbfcfd03",
+      "d318278f0756cef2bdd9e07d4b15c28b544e68c8"
+    ],
+    "enterprise/README.md": [
+      "22ecee68379fe60550ac2aa25d0a97b4652a96f3",
+      "4f2bad160ae9744d131996866ff9a0d10c216299",
+      "51e9822f750062bf3d956c9108ae648f3a95420c",
+      "566d3076c6bd25eca16dabfed94f9cf0ed47a712",
+      "b2dc7cf5deb852bd74148482ae74d1efd4e0d124",
+      "d124d2b1f08e587ecab9550323721c997ed6f833",
+      "e79ddffc3e93bf390cfbea7127ee2a09349b8744",
+      "f6ab22d017ca1aa4433851708cecfd6ebf883b2e"
+    ],
+    "enterprise/scripts/issue-license.mjs": [
+      "54a4facca4787e0f54386ed3b12834ff34fedbb5",
+      "eca14de9a6ab508860e54529c8351773b3950b45"
+    ],
+    "enterprise/server/index.ts": [
+      "3700df7b3d51ba1cc79082c73aaf4eedee501862",
+      "5e56ec1a5fd79b5bda8839245a96ea4330b86911",
+      "ab943a7abba2c18b37751d336fa9e3cb113bfa80",
+      "f51d96573cafd172116d4f5686eea1ae7285883e",
+      "f5a86a7fe335bff67d71930a8aa131f960269595"
+    ],
+    "enterprise/server/license.test.ts": [
+      "1b101dbff789ec760937059f23784e3a6aed3902",
+      "883f0dc150a50a8a991fa1108676589e744461c8"
+    ],
+    "enterprise/server/license.ts": [
+      "13eba6a542781edc95e6c221bd3b546072bd162f",
+      "414ce54f626693cbfa9447bb2960905019ce2b1d",
+      "7c1b21228b79208630783ac2711351e59078962e",
+      "7f1de95da363023eec175164e7471bc4ad052456"
+    ],
+    "enterprise/server/register.test.ts": [
+      "35a1fec96848f9e9746a993304c864ee07f3efba",
+      "c53c7d6245c7bf86daaee382a87648ec5c359f77"
+    ],
+    "enterprise/server/workspace-access.test.ts": [
+      "3b1e3f88f02a8091045f6738cba588ece50abc34",
+      "d95a9ef46fc424b0414764483c9b82d2e90539e4"
+    ],
+    "enterprise/server/workspace-access.ts": [
+      "1e76774202042607beb2b9da4c07c39728ec60ae",
+      "fe39d5b5d18c9e3eb0fbf82585981d15fe931de0"
+    ]
+  },
+  "upstreamDocuments": {
+    "LICENSE": "d645695673349e3947e8e5ae42332d0ac3164cd7",
+    "NOTICE": "96cd5ee0581bdac07efb478d830bb01191c4ca37",
+    "LICENSING.md": "0c68f59bfb373c64fd4de0634497f33054cfbd83",
+    "CLA.md": "841924e8f95204e2394fea27858a18a7d70b4bb4",
+    "CONTRIBUTING.md": "1b329aea539595d220439a7cdd723d78958c6289",
+    "README.md": "32df6970462c7a7f4f8d4e2f2d548e65e342c63b",
+    "enterprise/LICENSE": "9096da6409b4fa33ede3bc471ca35040cbfcfd03"
+  },
+  "reviewRequired": [
+    "new imports and ancestry",
+    "legal or dependency changes",
+    "assets, native components and binary payloads",
+    "source, service, brand and reciprocal obligations"
+  ],
+  "allowedAfterReview": [
+    "A",
+    "C"
+  ],
+  "exceptions": {
+    "@cursor/sdk": "external installation only",
+    "@anthropic-ai/claude-agent-sdk": "external installation only",
+    "Android Platform Tools": "no desktop redistribution",
+    "B": "requires separate source and linking review",
+    "D/E/F/G": "no commercial clearance"
+  },
+  "reviews": {
+    "Dockerfile": {
+      "category": "A",
+      "sha256": "2fd6c86a454acbf57e5c6a3e894ca2636fc867e4bfd76f1fdb5c6cd267177648",
+      "evidence": "Notice packaging only. See compliance/README.md and third_party/android for the BSD texts."
+    },
+    "electron-builder.yml": {
+      "category": "A",
+      "sha256": "594a4800fc06919062c7fc94745bc603b6feede47c5b25d2e403436e83e26a74",
+      "evidence": "Notice packaging only. See compliance/README.md and third_party/android for the BSD texts."
+    },
+    "third_party/android/libyuv-LICENSE.txt": {
+      "category": "A",
+      "sha256": "2b2cc1180c7e6988328ad2033b04b80117419db9c4c584918bbb3cfec7e9364f",
+      "evidence": "Notice packaging only. See compliance/README.md and third_party/android for the BSD texts."
+    },
+    "third_party/android/protobuf-LICENSE.txt": {
+      "category": "A",
+      "sha256": "6e5e117324afd944dcf67f36cf329843bc1a92229a8cd9bb573d7a83130fea7d",
+      "evidence": "Notice packaging only. See compliance/README.md and third_party/android for the BSD texts."
+    }
+  },
+  "imports": {},
+  "releaseProducts": {},
+  "notices": {
+    "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "NOTICE": "658797aa03af6b141d5309f53191cd00af38a843f0977255bef4e6fcc190b464",
+    "LICENSING.md": "658f2accdf0b201e149195f40be74778c3ddce693cd3933389f290f037dda4d1",
+    "THIRD_PARTY_NOTICES": "938d18db319e1e92506c50a4fa96622bde830de326c1a2b089cd1cb097838a74",
+    "public/novnc-NOTICE.txt": "d9d212fa1610e05dced8ccc248c91a4567a3e4c1a8f87b947b0ffbec79d1336a",
+    "ios/App/ZIPFoundation-LICENSE.txt": "a1b3078a6d85d20b533ac9861f409f06f5f06b7b13ffd1b63d2734eb489ced83",
+    "android/app/src/main/assets/licenses/THIRD_PARTY_NOTICES.txt": "5d44e02ca8db0f175bbb89bf2fd310d3b6dfac76d82e236bd9403cf0a4ff0c9c",
+    "ios/App/Licenses/THIRD_PARTY_NOTICES.txt": "3467afe7a567f8ba0720391f0a4152900ce06cbed704f2733f7374717fc95f74",
+    "ios/App/Licenses/OpenMausBot-LICENSE.txt": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "ios/App/Licenses/OpenMausBot-NOTICE.txt": "b25708725a7b0e42fde060431026d61b4403d7ff7c8b61bbf4c86fc6e91b34d1",
+    "android/app/src/main/assets/licenses/OpenMausBot-LICENSE.txt": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "android/app/src/main/assets/licenses/OpenMausBot-NOTICE.txt": "0e1d25e49508fa4cba3630f5103848a27f46a90574ac891f8055f98fdcaf7956",
+    "CLA.md": "8d416e942e9b9d4bd96789ccbb9a8cd9894e51ab74b52f34e1ca0c3b3d0acd50",
+    "CONTRIBUTING.md": "877072347a058c1da260f32c24a53f16c9c7ec505cb70986c5a95ec2a3c1b594",
+    "startupbot-site/web/notices.txt": "162a63fd79ddbe8b2be168eda3f87b40c0bd13da5b866489676d71f9c2f0e8ce"
+  },
+  "projectAuthors": [
+    "tigerthong1102"
+  ]
+}

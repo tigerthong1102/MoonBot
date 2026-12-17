@@ -127,8 +127,8 @@ describe("owner tool selection status", () => {
   it("keeps the selection editor open while a task is active and says when a change applies", () => {
     const markup = render(makeBot({ busy: true }));
     expect(markup).not.toContain('aria-label="Tool selection" disabled=""');
-    expect(markup).toContain("This bot is working. Added access applies from its next turn; removed access may stop sooner.");
-    expect(render(makeBot())).not.toContain("Added access applies from its next turn");
+    expect(markup).toContain("This bot is working. New access starts on its next turn. Removed access may end sooner. Stop the current turn to prevent further use of tools already loaded.");
+    expect(render(makeBot())).not.toContain("New access starts on its next turn");
   });
 });
 
@@ -138,14 +138,14 @@ describe("AccessSection always-allowed list", () => {
     const markup = render(makeBot({ busy: true, mcpServers: ["notes"] }));
     expect(markup).not.toContain('disabled="" aria-label="Let this bot use notes"');
     expect(markup).toContain('disabled="" aria-label="Let this bot use offline"');
-    expect(markup).not.toMatch(/<button type="button" disabled=""[^>]*>Use every enabled server<\/button>/);
-    expect(markup).toContain(">Use every enabled server</button>");
-    expect(markup).toContain("Added access applies from its next turn");
+    expect(markup).not.toMatch(/<button type="button" disabled=""[^>]*>Use all enabled servers, including future ones<\/button>/);
+    expect(markup).toContain(">Use all enabled servers, including future ones</button>");
+    expect(markup).toContain("New access starts on its next turn");
     expect(markup).toContain("Individual tool approvals depend on the model provider and approval mode.");
     const idle = render(makeBot({ mcpServers: ["notes"] }));
     expect(idle).not.toContain('disabled="" aria-label="Let this bot use notes"');
     expect(idle).toContain('disabled="" aria-label="Let this bot use offline"');
-    expect(idle).not.toContain("Added access applies from its next turn");
+    expect(idle).not.toContain("New access starts on its next turn");
   });
 
   it("opens the established app connection flow without authorizing a second way", () => {
@@ -178,7 +178,7 @@ describe("AccessSection always-allowed list", () => {
 
   it("shows a placeholder when nothing is standing yet", () => {
     const markup = render(makeBot());
-    expect(markup).toContain("Nothing standing yet.");
+    expect(markup).toContain("No ongoing tool approvals.");
   });
 
   it("lists each always-allowed entry with a Remove button", () => {
@@ -187,7 +187,7 @@ describe("AccessSection always-allowed list", () => {
     expect(markup).toContain("fs.write");
     expect(markup).toContain('aria-label="Remove shell.run from always allowed"');
     expect(markup).toContain('aria-label="Remove fs.write from always allowed"');
-    expect(markup).not.toContain("Nothing standing yet.");
+    expect(markup).not.toContain("No ongoing tool approvals.");
   });
 });
 
@@ -227,7 +227,7 @@ describe("AccessSection Works on", () => {
     };
     const { html } = draft(makeBot({ name: "" }));
     expect(html).not.toContain("Open the Screen panel");
-    expect(html).not.toContain("Auto cloud preference");
+    expect(html).not.toContain("Cloud settings for Auto.");
     expect(html).toContain("Works on");
     expect(html).toContain("Cloud desktop");
     expect(html).toMatch(/aria-pressed="true"[^>]*>.*?Auto/);
@@ -385,10 +385,10 @@ describe("AccessSection Record browser steps", () => {
 
   it("asks for the browser first, then says what it saves and for how long, with no prompt", () => {
     expect(render(makeBot())).toContain("Turn on the browser first.");
-    expect(render(makeBot(), browserOn())).toContain("Browser steps are not saved.");
+    expect(render(makeBot(), browserOn())).toContain("New browser steps aren&#x27;t recorded.");
     const on = render(makeBot({ recordBrowserSteps: true }), browserOn());
-    expect(on).toContain("Saves a screenshot and a short note of each click, typing and page change");
-    expect(on).toContain("Kept with this conversation for 30 days.");
+    expect(on).toContain("StartupBot saves notes about this bot&#x27;s clicks, typing and page changes");
+    expect(on).toContain("Cleanup can remove recordings after 30 days of inactivity and screenshots sooner if space runs low.");
     expect(on).toContain('aria-label="Record browser steps"');
   });
 
@@ -404,7 +404,7 @@ describe("AccessSection Record browser steps", () => {
 
   it("says the screenshots show the person's own Chrome when the bot uses it", () => {
     fixture.config = { browserEngine: { myChrome: true }, browserProfiles: [{ id: "mine", browser: "chrome" }] } as unknown as Partial<ConfigStatus>;
-    expect(render(makeBot({ recordBrowserSteps: true, browserProfile: "mine" }), browserOn())).toContain("This bot uses your own Chrome, so the screenshots show your Chrome.");
+    expect(render(makeBot({ recordBrowserSteps: true, browserProfile: "mine" }), browserOn())).toContain("This bot uses your own Chrome. Screenshots may include private information visible there.");
     expect(render(makeBot({ recordBrowserSteps: true }), browserOn())).not.toContain("your own Chrome");
   });
 });

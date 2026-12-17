@@ -5,6 +5,7 @@ import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { loadLocale } from "@/lib/i18n";
 import type { Bot } from "@/state/store";
 
 const server = vi.hoisted(() => ({ calls: [] as Array<{ path: string; body: unknown }>, bots: [] as unknown[], answer: {} as unknown,
@@ -86,8 +87,8 @@ it("lists each team bot once with its owner and a plain summary, leaving out eac
   await overview();
   expect(botRows().map((row) => row.dataset.accessRow)).toEqual(["helpdesk", "payroll"]);
   expect(document.querySelector('[data-access-row="payroll"]')!.textContent).toContain("Owner: Cara");
-  expect(summaryOf("payroll")).toBe("Only people added");
-  expect(summaryOf("helpdesk")).toBe("Everyone can use it");
+  expect(summaryOf("payroll")).toBe("Restricted access");
+  expect(summaryOf("helpdesk")).toBe("Everyone can chat");
   expect(document.querySelector("[data-access-overview] table, [data-access-overview] select")).toBeNull();
 });
 
@@ -95,7 +96,7 @@ it("says a bot nobody owns has no owner yet", async () => {
   server.bots = [bot({ id: "orphan", name: "Orphan", createdBy: undefined, access: { everyone: "view", people: {} } })];
   await overview();
   expect(document.querySelector('[data-access-row="orphan"]')!.textContent).toContain("No owner yet");
-  expect(summaryOf("orphan"), "one column: a stored level reads the same").toBe("Everyone can use it");
+  expect(summaryOf("orphan")).toBe("Everyone can view");
 });
 
 it("stacks up to four faces of those with their own access, then +N, naming them all", async () => {
@@ -117,7 +118,7 @@ it("opens the bot's Share dialog from its row, and a change there applies at onc
   await choose("Bob's access", "remove");
   expect(server.calls.at(-1)).toEqual({ path: "/api/bots/payroll/access", body: { everyone: "none", people: {} } });
   const toast = document.querySelector<HTMLElement>("[data-access-toast]")!;
-  expect(toast.textContent).toContain("Removed Bob");
+  expect(toast.textContent).toContain("Removed direct access for Bob. Other access may still apply.");
   toast.querySelector("button")!.click();
   await settle();
   expect(server.calls.at(-1)).toEqual({ path: "/api/bots/payroll/access", body: payroll.access });
@@ -147,17 +148,32 @@ it("lists every User by person with how many bots they have, and the search foll
   expect(document.querySelector("[data-access-overview]")!.textContent).toContain("Nobody in the team matches");
 });
 
+it("uses the active locale's count forms even when a person has no bots", async () => {
+  server.bots = [payroll];
+  try {
+    await loadLocale("fr");
+    await overview();
+    await byPerson();
+    const count = (email: string) => document.querySelector(`[data-access-person="${email}"]`)!.lastElementChild!.textContent;
+    expect(count(BOB.email)).toBe("1 bot");
+    expect(count(DAN.email)).toBe("0 bot");
+    expect(server.calls).toHaveLength(0);
+  } finally {
+    await loadLocale("en");
+  }
+});
+
 it("shows a person's bots with a Remove on each they were added to, Undo after it, and goes back to their row", async () => {
   await overview();
   await byPerson();
   await openPerson(BOB.email);
   expect([...document.querySelectorAll<HTMLElement>("[data-access-person-bot]")].map((row) => row.dataset.accessPersonBot)).toEqual(["helpdesk", "payroll"]);
   expect(document.querySelector('[data-access-person-bot="payroll"]')!.textContent).not.toContain("Can view");
-  document.querySelector<HTMLElement>('button[aria-label="Remove Bob from Payroll"]')!.click();
+  document.querySelector<HTMLElement>('button[aria-label="Remove direct access to Payroll for Bob"]')!.click();
   await settle();
   expect(server.calls.at(-1)).toEqual({ path: "/api/bots/payroll/access", body: { everyone: "none", people: {} } });
   const toast = document.querySelector<HTMLElement>("[data-access-toast]")!;
-  expect(toast.textContent).toContain("Payroll: removed Bob");
+  expect(toast.textContent).toContain("Removed direct access to Payroll for Bob. Other access may still apply.");
   toast.querySelector("button")!.click();
   await settle();
   expect(server.calls.at(-1)!.body).toEqual(payroll.access);
@@ -171,7 +187,7 @@ it("offers no Remove for access that comes from everyone, and marks the bots the
   await byPerson();
   await openPerson(BOB.email);
   const shared = document.querySelector('[data-access-person-bot="helpdesk"]')!;
-  expect(shared.textContent).toContain("Everyone in Acme can use it");
+  expect(shared.textContent).toContain("Everyone in Acme can chat with this bot");
   expect(shared.querySelector("button")).toBeNull();
   document.querySelector<HTMLElement>("[data-access-back]")!.click();
   await settle();
@@ -187,7 +203,7 @@ it("says so when there are no bots, nobody but admins, or a person with no bots"
   expect(document.querySelector("[data-access-overview]")!.textContent).toContain("There are no team bots yet.");
   await byPerson();
   await openPerson(BOB.email);
-  expect(document.querySelector("[data-access-overview]")!.textContent).toContain("Bob has no bots yet.");
+  expect(document.querySelector("[data-access-overview]")!.textContent).toContain("No team bots are listed for Bob.");
   document.querySelector<HTMLElement>("[data-access-back]")!.click();
   await settle();
   setTeamPeople({ people: [{ ...ADA, you: true }], me: { ...ADA, you: true }, admin: true, needsYou: [] });
@@ -213,14 +229,14 @@ it("asks the bot's owner by name, then says it asked", async () => {
   server.answer = { asked: [{ email: CARA.email, name: "Cara" }] };
   render(createElement(AskToChat, { bot: payroll }));
   const button = host.querySelector<HTMLButtonElement>("[data-ask-to-chat]")!;
-  expect(button.textContent).toBe("Ask Cara to chat");
+  expect(button.textContent).toBe("Ask Cara for chat access");
   button.click();
   await settle();
   expect(server.calls).toEqual([{ path: "/api/bots/payroll/access-request", body: {} }]);
-  expect(host.querySelector('[data-ask-to-chat="asked"]')!.textContent).toBe("Asked Cara");
+  expect(host.querySelector('[data-ask-to-chat="asked"]')!.textContent).toBe("Chat access requested from Cara");
 });
 
 it("asks the admins when nobody on the team owns the bot", () => {
   render(createElement(AskToChat, { bot: bot({ id: "orphan", createdBy: "gone@acme.test" }) }));
-  expect(host.querySelector("[data-ask-to-chat]")!.textContent).toBe("Ask an admin to chat");
+  expect(host.querySelector("[data-ask-to-chat]")!.textContent).toBe("Ask the admins for chat access");
 });

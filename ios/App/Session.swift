@@ -80,7 +80,14 @@ final class Session: ObservableObject {
     }
     private func rejectCurrentSession(_ revision: UUID) {
         guard revision == clientRevision else { return }
-        if isMobileAccount, let id = connection?.id { LocalChatDrafts.forget(id) }
+        if isMobileAccount, let id = connection?.id {
+            LocalChatDrafts.forget(id)
+        } else if let id = connection?.id {
+            // A rejected companion session must not reconnect with its old token after relaunch.
+            stopActiveRuntime()
+            preparedPhoneCredentials = preparedPhoneCredentials.filter { $0.value.connectionID != id }
+            Keychain.remove(id)
+        }
         status = .unauthorized
     }
 
@@ -115,6 +122,7 @@ final class Session: ObservableObject {
     /// it is persisted.
     private var token: String?
     private var rotation = CandidateRotation(hosts: [])
+    private var previewTask: Task<Void, Never>?
     private var streamTask: Task<Void, Never>?
 
     private var endpointRefreshTask: Task<Void, Never>?
@@ -528,6 +536,8 @@ final class Session: ObservableObject {
 
     private func clearActiveConnection() {
         resetCredentialEntry()
+        previewTask?.cancel()
+        previewTask = nil
         streamTask?.cancel()
         streamTask = nil
         endpointRefreshTask?.cancel()
@@ -569,6 +579,8 @@ final class Session: ObservableObject {
         runtimeGeneration += 1
         resetCredentialEntry()
         streamGeneration += 1
+        previewTask?.cancel()
+        previewTask = nil
         streamTask?.cancel()
         streamTask = nil
         endpointRefreshTask?.cancel()
@@ -713,6 +725,8 @@ final class Session: ObservableObject {
 
     private func restartStream() {
         guard streamTask != nil else { return }
+        previewTask?.cancel()
+        previewTask = nil
         streamTask?.cancel()
         streamTask = nil
         connect()
@@ -720,6 +734,8 @@ final class Session: ObservableObject {
 
     func disconnect() {
         resetCredentialEntry()
+        previewTask?.cancel()
+        previewTask = nil
         streamTask?.cancel()
         streamTask = nil
         endpointRefreshTask?.cancel()
@@ -841,6 +857,7 @@ final class Session: ObservableObject {
             }
             guard state.hydrate(fleet, waitingThreads: waiting,
                                 ifCursorMatches: expectedCursor) else { continue }
+            warmWorkspace(using: client, generation: generation)
             log.info("hydrated \(fleet.bots.count, privacy: .public) bots, \(fleet.groups.count, privacy: .public) rooms")
             NotificationCoordinator.shared.setBadge(state.unreadCount)
             let runtime = runtimeGeneration
@@ -854,6 +871,26 @@ final class Session: ObservableObject {
             return
         }
         throw APIError.status(code: 409, message: AppLanguage.message("Conversations changed while loading. Please try opening this notification again."))
+    }
+
+    private func warmWorkspace(using client: CompanionClient, generation: Int) {
+        previewTask?.cancel()
+        guard !isMobileAccount else { return }
+        let revision = clientRevision
+        let threads = state.workspacePreviews()
+        previewTask = Task(priority: .utility) { [weak self] in
+            for thread in threads {
+                guard !Task.isCancelled, self?.clientRevision == revision,
+                      self?.streamGeneration == generation else { return }
+                do {
+                    let page = try await client.messages(threadId: thread, limit: 50)
+                    guard !Task.isCancelled, self?.clientRevision == revision,
+                          self?.streamGeneration == generation else { return }
+                    self?.state.installWorkspacePreview(page, threadId: thread)
+                } catch let error as APIError where error.isUnauthorized { return }
+                catch { if Task.isCancelled { return } }
+            }
+        }
     }
 
     // Unauthorized credentials must not trigger an address failover.

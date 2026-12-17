@@ -49,7 +49,7 @@ describe("the Let my other computers connect row", () => {
     const off = row({ routes: { tailscale: tailscale(false) } as CompanionState["routes"] });
     expect(off).toContain('data-settings-block="computers"');
     expect(off).toContain("Let my other computers connect");
-    expect(off).toContain("Open this computer's bots from another computer signed in to the same Tailscale account. Needs Tailscale on both.");
+    expect(off).toContain("Use this computer's bots on another computer. Both computers need to be signed in to the same Tailscale account.");
     expect(off).not.toContain("tailnet");
     expect(off).toMatch(/role="switch"[^>]*aria-checked="false"/);
     expect(off).not.toContain("data-tailnet-share");

@@ -292,7 +292,7 @@ it("Connect to another computer says how another computer's desktop app is opene
   await click(host.querySelector("[data-rail-add]"));
   await click(document.querySelector('[data-place-add-choice="server"]'));
   const form = document.querySelector('[data-place-add="own-server"]')!;
-  expect(form.querySelector("[data-connect-other-computer]")?.textContent).toBe("For another computer running the StartupBot app: on that computer, open Settings → Devices → Add a device and choose Computer, then paste the link it makes here.");
+  expect(form.querySelector("[data-connect-other-computer]")?.textContent).toBe("On the other computer, open StartupBot and go to Settings → Devices → Add a device → Computer. Choose “Open this computer elsewhere” if shown. Copy the pairing link and paste it here.");
   await type(form.querySelector("[data-own-server-link]"), "192.168.1.30:8799");
   await settle();
   const line = form.querySelector("[data-connect-problem]")?.textContent ?? "";
@@ -351,7 +351,7 @@ it("Connect to another computer takes an address and a code typed apart: a code 
   await type(form.querySelector("[data-own-server-link]"), "192.168.1.20:8799");
   await settle();
   expect(probe).toHaveBeenLastCalledWith("192.168.1.20:8799", "ABCD-EFGH-JKLM");
-  expect(form.querySelector("[data-connect-found]")?.textContent).toBe("✓ kitchen-box · StartupBot 0.1.147 · Private network, not encrypted. Fine on your own network or Tailscale.");
+  expect(form.querySelector("[data-connect-found]")?.textContent).toBe("✓ kitchen-box · StartupBot 0.1.147 · Private network · HTTP is unencrypted");
   expect(form.querySelector("[data-connect-problem]")).toBeNull();
   const button = form.querySelector("[data-own-server-connect]") as HTMLButtonElement;
   expect([button.disabled, button.textContent]).toEqual([false, "Connect to kitchen-box"]);

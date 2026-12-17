@@ -31,7 +31,7 @@ struct KenReading: View {
                         .fixedSize(horizontal: false, vertical: true)
                 } else {
                     ViewThatFits(in: .horizontal) {
-                        table(part.rows, compact: false).fixedSize(horizontal: true, vertical: true)
+                        table(part.rows, compact: false)
                         ScrollView(.horizontal) {
                             table(part.rows, compact: true)
                         }
@@ -62,12 +62,15 @@ struct KenReading: View {
                             .frame(width: compact && i == 0 ? headerWidth : nil, alignment: .leading)
                             .padding(.horizontal, compact ? 5 : 8)
                             .padding(.vertical, 8)
+                            // GridRow applies backgrounds per cell. Fill the measured row and column.
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                     }
                 }
                 .background(i == 0 ? Color.accentColor.opacity(0.10) : Color.secondary.opacity(i.isMultiple(of: 2) ? 0.06 : 0))
             }
         }
         .font(.subheadline.monospacedDigit())
+        .fixedSize()
     }
 
     private func styled(_ part: KenParagraph) -> AttributedString {

@@ -119,6 +119,21 @@ export function assertLessonTurn(botId: string, task: Task, turn?: LessonTurn) {
       task.kenLesson.owner !== digest(botId, teachingProject(task), person)) refusePrivateTurn();
 }
 
+export function lessonHistory<T extends WireMessage>(messages: T[], lesson: ReturnType<typeof kenLesson>) {
+  if (!lesson || !("replay" in lesson) || !lesson.replay) return [];
+  const conversation: T[] = [];
+  let include = false;
+  for (const message of messages) {
+    if (message.role === "user") {
+      const command = lessonCommand.exec(message.text?.trim() ?? "");
+      if (command && (command[1]?.toLowerCase() !== "show" || command[2])) conversation.length = 0;
+      include = !command;
+    }
+    if (include) conversation.push(message);
+  }
+  return conversation;
+}
+
 export function kenLesson(input: Input, text: string) {
   const { current, task, botId, history } = input;
   const match = lessonCommand.exec(text.trim());
@@ -147,7 +162,7 @@ export function kenLesson(input: Input, text: string) {
     if (binding.paused) return coach(separate);
     const source = binding.source ? input.tasks.find(t => t.threadId === binding.source) : task;
     const data = source && readLesson(input, source, owner, binding.scope);
-    return { text: (data ? rules + "\n" + data : missing) + "\n\nCurrent request:\n" + text };
+    return { text: (data ? rules + "\n" + data : missing) + "\n\nCurrent request:\n" + text, replay: Boolean(data) };
   }
   if (op === "use" || op === "teach") {
     if (!scope || redactSecretsInText(value, botId) !== value || (binding?.scope && binding.scope !== scope)) {

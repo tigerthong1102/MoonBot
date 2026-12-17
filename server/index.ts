@@ -452,7 +452,7 @@ import { createSkillsLibraryHost } from "./host/skills-library.ts"; import { sta
 import { skillExport } from "./skill-export.ts";
 import { pickBotName } from "./names.ts";
 import { botSkillTemplateSchema, newBotApproval, newBotDefaultsSchema } from "./new-bot-defaults.ts";
-import { assertLessonTurn, kenLesson, outsideLessons, privateLessonSettings } from "./ken-lesson.ts";
+import { assertLessonTurn, kenLesson, lessonHistory, outsideLessons, privateLessonSettings } from "./ken-lesson.ts";
 import { expandLearnTurnText, learnSource, lessonSuggestion, prepareLesson } from "./skill-learn.ts";
 import { connectedAppsForSetup, expandSetupTurnText, setupModeActive, setupSystemPrompt, type SetupConnectedApps } from "./setup-mode.ts"; import { forgetSetupPresser, setupPresser, setupTurnText, takeSetupRequest } from "./setup-request.ts"; import { setupSuggestionsFor } from "./setup-suggestions.ts"; import { createSetupRequestRoutes } from "./routes/setup-request.ts";
 import { isSkillSwitchAction, type SkillRequestCardData } from "../shared/skill-request.ts"; import { createSkillSwitchHost } from "./host/skill-switch-host.ts"; import { createTeammateSkillsHost } from "./host/teammate-skills-host.ts"; import { liveTeammateSkillsMode } from "./config-switches-live.ts";
@@ -7649,7 +7649,17 @@ async function beginTurn(
         if ((m.roomRequest.phase === "request" && m.roomRequest.id === opts.coordination.id) ||
           (m.roomRequest.phase === "result" && coordinationChildren?.has(m.roomRequest.id))) skipTranscript.add(m.id);
       }
-      const { context, stopped, replayable, record, selection } = replayInputs(bot, threadId, activeMessages, skipTranscript, { instance, model, task });
+      const ownerLine = personLine && !startedOutside(threadId) && !botApiThread(threadId)
+        && (CLOUD_TEAM ? !!userMessage.sender?.id && teamHost.privateTo(threadId) === userMessage.sender.id : !cloudGuestOpened(threadId)) ? userMessage : undefined;
+      const authoring = skillAuthoringEnabled(cfg) && agentsMounted;
+      const lesson = kenLesson({ botId, task, current: ownerLine, history: activeMessages, tasks: store.tasks(botId),
+        enabled: authoring && bot.memoryEnabled !== false, path: id => store.activePath(id),
+        allowed: id => !notesRefused && !cloudGuestDriven(id) && !startedOutside(id) && threadReadableFrom(threadId)(id) && !conversationShares.readers(id) && (!workspaceTeam() || !!ownerLine?.sender?.id) && (!CLOUD_TEAM || teamHost.privateTo(id) === ownerLine?.sender?.id),
+        save: kenLesson => { if (!directTurnClaimIsCurrent(botId, dispatchClaimId, threadId) || !store.patchTask(botId, threadId, { kenLesson })) throw new DirectTurnSetupCancelled("training task changed"); },
+      }, providerText);
+      const privateLesson = Boolean(task.kenLesson || lesson), skillAuthoring = authoring && !privateLesson;
+      const lessonSettings = privateLesson ? privateLessonSettings(instance.driverKind, instance.adapter.capabilities.guestTurns === "confined") : undefined;
+      const { context, stopped, replayable, record, selection } = replayInputs(bot, threadId, privateLesson ? lessonHistory(activeMessages, lesson) : activeMessages, skipTranscript, { instance, model, task });
       const contextOrder = context.map(m => m.id);
       const transcript = selection.transcript.map(({ role, text }) => ({ role, text }));
       // Engines keep a session in the folder it started in, so a thread that follows its bot to the bot's working folder starts a new one there.
@@ -7664,16 +7674,6 @@ async function beginTurn(
       if (followed) store.patchTask(bot.id, threadId, { cwd: followed, resumeCursors: {} });
       const sessionConfig = sessionConfigFor(bot, instance.driverKind, model, effort);
       const plannedConfig = sessionConfig(bot.soul);
-      const ownerLine = personLine && !startedOutside(threadId) && !botApiThread(threadId)
-        && (CLOUD_TEAM ? !!userMessage.sender?.id && teamHost.privateTo(threadId) === userMessage.sender.id : !cloudGuestOpened(threadId)) ? userMessage : undefined;
-      const authoring = skillAuthoringEnabled(cfg) && agentsMounted;
-      const lesson = kenLesson({ botId, task, current: ownerLine, history: activeMessages, tasks: store.tasks(botId),
-        enabled: authoring && bot.memoryEnabled !== false, path: id => store.activePath(id),
-        allowed: id => !notesRefused && !cloudGuestDriven(id) && !startedOutside(id) && threadReadableFrom(threadId)(id) && !conversationShares.readers(id) && (!workspaceTeam() || !!ownerLine?.sender?.id) && (!CLOUD_TEAM || teamHost.privateTo(id) === ownerLine?.sender?.id),
-        save: kenLesson => { if (!directTurnClaimIsCurrent(botId, dispatchClaimId, threadId) || !store.patchTask(botId, threadId, { kenLesson })) throw new DirectTurnSetupCancelled("training task changed"); },
-      }, providerText);
-      const privateLesson = Boolean(task.kenLesson || lesson), skillAuthoring = authoring && !privateLesson;
-      const lessonSettings = privateLesson ? privateLessonSettings(instance.driverKind, instance.adapter.capabilities.guestTurns === "confined") : undefined;
       const skillCommandText = supportsWorkspaceFiles(instance.driverKind)
         ? skillsHost.expandSkillCommand(bot, threadId, providerText, instance, personLine ? activeMessages.filter((line) => skipTranscript.has(line.id)) : [], (personLine && !userMessage.relayed && !startedOutside(threadId)) || ["schedule", "manual", "startup"].includes(opts?.automationSource ?? ""), cloudGuestOpened(threadId) || botApiThread(threadId), { generation: dispatchClaimId, message: userMessage.id })
         : providerText;
@@ -7687,11 +7687,11 @@ async function beginTurn(
         : { transcript: selection.inline, images: [] };
       const decideContext = (config: string) => {
         const handedStale = resuming.stale(config);
-        const { block: unseenBlock, placed } = unseen && !handedStale ? renderUnseen(unseen) : { block: "", placed: [] };
+        const { block: unseenBlock, placed } = !privateLesson && unseen && !handedStale ? renderUnseen(unseen) : { block: "", placed: [] };
         const { turnText: contextTurnText, resume, replayed } = buildTurnContext({
           text: userTurnText,
           transcript: replay.transcript,
-          rewound, fresh: fresh || contextReset, continuation: opts?.coordination?.resumed,
+          rewound, fresh: privateLesson || fresh || contextReset, continuation: opts?.coordination?.resumed,
           continuingAfterFold: contextReset && (opts?.cardContinuation === true || !(text.trim() || opts?.app?.pointed?.length)),
           externallyUpdated: Boolean(externalContextMarker) || handedStale,
           replaysNatively: replaysNatively(instance.driverKind),

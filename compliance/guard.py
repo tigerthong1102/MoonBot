@@ -124,7 +124,11 @@ class Guard:
                     findings.append(path + ': ' + issue)
         if not pre:
             for path, digest in self.policy['notices'].items():
-                if path not in entries or sha(git(repo, 'cat-file', 'blob', entries[path][1])) != digest:
+                actual = sha(git(repo, 'cat-file', 'blob', entries[path][1])) if path in entries else None
+                review = self.policy['reviews'].get(path, {})
+                if actual != digest and not (actual and review.get('action') == 'replace-notice'
+                        and review.get('sha256') == actual and review.get('evidence')
+                        and review.get('category') in self.policy['allowedAfterReview']):
                     findings.append(path + ': required notice missing or stale')
         for path in previous.keys() - entries.keys():
             if SENSITIVE.search(path) and self.policy['reviews'].get(path, {}).get('action') != 'reviewed-deletion':

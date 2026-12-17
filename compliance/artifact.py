@@ -12,7 +12,7 @@ from guard import ROOT, Guard, enforce, git, require, sha
 
 MOBILE = ('OpenMausBot-LICENSE.txt', 'OpenMausBot-NOTICE.txt','THIRD_PARTY_NOTICES.txt')
 SERVER = ('licenses/THIRD_PARTY_NOTICES.txt','THIRD-PARTY-NOTICES.json')
-WEB = ('licenses/THIRD_PARTY_NOTICES.txt','licenses/renderer-components.json','novnc-NOTICE.txt')
+WEB = ('licenses/THIRD_PARTY_NOTICES.txt','licenses/renderer-components.json','novnc-NOTICE.txt','licenses/elkjs.txt')
 REQUIRED = {
     'ios': MOBILE + ('ZIPFoundation-LICENSE.txt','PdfSandbox/LICENSE','PdfSandbox/pdfium.wasm'),
     'android': tuple('assets/licenses/'+f for f in MOBILE) + ('assets/third_party/pdfium-8193/LICENSE',),
@@ -105,6 +105,8 @@ def check(product, target, head, output, release=False):
             problems.append('Unapproved bundled program '+name)
         if re.search(r'(^|/)(openmausbot|mausbot)\.(exe|app|icns|ico|desktop)(/|$)', name,re.I):
             problems.append('Upstream product branding '+name)
+        if name.endswith('licenses/elkjs.txt') and digest != guard.policy['notices']['public/licenses/elkjs.txt']:
+            problems.append('Stale EPL source instructions '+name)
         if name.endswith(('THIRD-PARTY-NOTICES.json','renderer-components.json')):
             for c in component_report(data):
                 key = c['name']+'@'+c['version']
@@ -168,9 +170,11 @@ def check(product, target, head, output, release=False):
 
 def release_review(product, head):
     # Approval can land after the build without a circular commit hash.
-    policy = json.loads(git(ROOT,'show','refs/remotes/origin/main:compliance/policy.json'))
+    policy = json.loads(subprocess.check_output(
+        ['git', '-C', ROOT, 'show', 'refs/remotes/origin/main:compliance/policy.json'], stderr=subprocess.PIPE))
     review = policy['releaseProducts'].get(product,{})
     require(review.get('source') == head and review.get('evidence') and review.get('decision') == 'GO'
+            and all(re.fullmatch(r'[a-f0-9]{64}', review.get(field, '')) for field in ('bom','digest'))
             and review.get('unresolved') == [], 'Commercial build blocked pending rights review: ' + product)
     return review
 

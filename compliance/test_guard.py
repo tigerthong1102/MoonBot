@@ -45,6 +45,18 @@ class Boundaries(unittest.TestCase):
         self.assertTrue(self.problems(p,b.replace(b'approved',b'unknown')))
         self.assertFalse(self.problems('src/example.ts',b'// SPDX-License-Identifier: Apache-2.0\nexport const okay = true;'))
 
+    def test_notice_change_requires_prior_exact_approval(self):
+        with TemporaryDirectory() as tmp:
+            subprocess.check_call(['git','init','-q',tmp])
+            oid = subprocess.check_output(['git','-C',tmp,'hash-object','-w','--stdin'], input=b'next').decode().strip()
+            entries = {'NOTICE': ('100644',oid)}
+            self.guard.policy['notices'] = {'NOTICE': sha(b'previous')}
+            self.assertTrue(self.guard.scan(tmp,entries,{}))
+            self.guard.policy['reviews']['NOTICE'] = dict(action='replace-notice',sha256=sha(b'next'),
+                                                           category='A',evidence='reviewed fixture')
+            self.assertFalse(self.guard.scan(tmp,entries,{}))
+            self.assertTrue(self.guard.scan(tmp,{},{}))
+
     def test_bundle_component_integrity(self):
         value = {'schema':1,'components':[dict(name='fixture',version='1',files={'LICENSE':sha(b'MIT')})],
                  'texts':{sha(b'MIT'):'MIT'}}

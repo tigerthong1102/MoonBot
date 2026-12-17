@@ -140,7 +140,22 @@
     "android/app/src/main/assets/licenses/OpenMausBot-NOTICE.txt": "0e1d25e49508fa4cba3630f5103848a27f46a90574ac891f8055f98fdcaf7956",
     "CLA.md": "8d416e942e9b9d4bd96789ccbb9a8cd9894e51ab74b52f34e1ca0c3b3d0acd50",
     "CONTRIBUTING.md": "877072347a058c1da260f32c24a53f16c9c7ec505cb70986c5a95ec2a3c1b594",
-    "startupbot-site/web/notices.txt": "162a63fd79ddbe8b2be168eda3f87b40c0bd13da5b866489676d71f9c2f0e8ce"
+    "startupbot-site/web/notices.txt": "162a63fd79ddbe8b2be168eda3f87b40c0bd13da5b866489676d71f9c2f0e8ce",
+    "public/licenses/agenticos-citation.txt": "ec9b0fcf7a5a0965e170425810ab13fede80036adc38433560659ef86f5c55d9",
+    "public/licenses/elkjs.txt": "3c5f105a0f798240547ea9504c294d32f51ba8218d41e30cd0959bfbd3e1f56f",
+    "public/licenses/hermes-agent.txt": "821556e6336796450ab852d375117b48a4887e71d255794fd6318d99982a5ab6",
+    "public/licenses/noble-hashes.txt": "4f221aee6e072336700c408c68ab3b96a3fc09f6aebe6f48f1bd99e5ef13faec",
+    "public/licenses/orca.txt": "ff1b611f80580d49f4b97e93a97b24eb050b0671b26b8afe16341fab699112f3",
+    "public/licenses/pdfjs-dist.txt": "a5d8367a0c2817c9e418381a5bbaf12ee9d31a5d1a928c770eca8e86f6aec530",
+    "public/licenses/reconciliation-document-parsers.txt": "91199b8d1352c71c802d77f74d910f8ccc9bdb5f63b38132abb7761626f0b72c",
+    "public/licenses/zca-js.txt": "a28a18d9105f091ca6ed29e8bbf32b353a06a29bc7a7fdc0128ad2e2cd6a113f",
+    "third_party/native-runtime/README.md": "23af2efedffcd59edd6830ebbc3170a27a02980bf3ef2e2a7573dc36b644d6bd",
+    "third_party/t3-code/LICENSE": "935d8f2af0c703f9c39517ee57cc4930b19d02d533be930b63f0e82f93614b43",
+    "third_party/hpke-js/common-LICENSE.txt": "95e193aa2d18b52a542e5ad897ffff83d0d68a1bb045b5a9c370e853ca6d0e4d",
+    "third_party/hpke-js/core-LICENSE.txt": "ab49bdfb96b9c0117f908b82eb1f690be42028658f5a52fba5553b95fa90cd35",
+    "third_party/provider-icons/LICENSE-Lobe-Icons.txt": "add9d7531d1b21646317a8958e38fc727506fa39d24bdecb44154d943c82753a",
+    "packages/phone-protocol/src/open-bot-avatar/LICENSE": "891ecc8c486c4067b259a326895c539296e0a6d62afb9e2d21b410938badde24",
+    "third_party/agenticos-memory-evals/NOTICE": "2ff0049eb6b1df600493593e325e1c4486eef19430f0c0c856c717b72b2970d4"
   },
   "projectAuthors": [
     "tigerthong1102"

@@ -25,7 +25,10 @@ excluded upstream blobs remain denied. Do not assume a path establishes origin.
    vendor commit. Review dependency archives, not a package name. For a
    reviewed input, bind its repository path in reviews to category A or C,
    a SHA-256 over its exact bytes and an evidence reference. Deletions use
-   action reviewed-deletion. Keep all required notices pinned. Review new
+   action reviewed-deletion. For an existing pinned notice, approve the next
+   SHA-256 in reviews with action replace-notice first. In a subsequent PR
+   change the document and its pin together and retire the temporary review.
+   Both the base and the proposed policy run in CI. Review new
    contributors by commit in contributions. Author strings are triage only.
 4. After policy review, build using scripts/upstream-sync/vendor.py.
    Its gate runs before object transfer. Follow the existing qualification

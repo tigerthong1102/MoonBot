@@ -56,14 +56,22 @@ private struct UsageSnapshot: View {
                         if usage.commercial != nil { Text(verbatim: "StartupBot · Pilot") }
                     }
                 }
+                AccountModelUsage(usage: usage)
                 Section {
-                    LabeledContent {
-                        Text(verbatim: usageAmount(usage.byokTodayUTC.settled, locale: locale))
-                    } label: { Text("Settled usage", tableName: "StartupBotMobile") }
+                    if usage.breakdown?.contains(where: { $0.source == .openrouter }) != true {
+                        LabeledContent {
+                            Text(verbatim: usageAmount(usage.byokTodayUTC.settled, locale: locale))
+                        } label: { Text("Settled usage", tableName: "StartupBotMobile") }
+                    }
                     LabeledContent {
                         Text(verbatim: usageAmount(usage.byokTodayUTC.pending, locale: locale))
                     } label: { Text("Pending reservation", tableName: "StartupBotMobile") }
-                } header: { Text("Your own API key today (UTC)", tableName: "StartupBotMobile") }
+                } header: {
+                    HStack {
+                        Text(verbatim: "OpenRouter")
+                        Text("Your own API key today (UTC)", tableName: "StartupBotMobile")
+                    }.textCase(nil)
+                }
                 LabeledContent {
                     if let prior = usage.byokPendingBeforeTodayUTC {
                         Text(verbatim: usageAmount(prior, locale: locale))

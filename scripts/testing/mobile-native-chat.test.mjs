@@ -1585,6 +1585,49 @@ it("reads only the bearer owner's account usage without issuing credit or recove
   expect(await (await f.call("/account-usage",cookie,{account:"alice"})).json()).toEqual({...snapshot,byokReview:[]});
 });
 
+it("shares settled model totals across devices, respecting owner, routine cap and the payer", async () => {
+  const {ledger} = fixture;
+  const {db} = ledger;
+  const phone = await signIn("alice"), mac = await signIn("alice"), bob = await signIn("bob");
+  fixture.grant("alice");
+  fixture.grant("bob");
+  const cookie = await fixture.login("alice");
+  const now = Date.now();
+  const grant = (owner,id,model,input,output,cost,state="settled") => {
+    db.prepare("INSERT INTO requests(owner,id,fingerprint,state,created,cost) VALUES (?,?,?,?,?,?)").run(owner,id,"fixture",state,now,cost);
+    db.prepare("INSERT INTO usage_details(owner,requestId,model,input,output) VALUES (?,?,?,?,?)").run(owner,id,model,input,output);
+  };
+  grant("alice","first","fixture/alpha",17,21,900);
+  grant("alice","second","fixture/alpha",1,2,11);
+  grant("alice","third","fixture/beta",30,40,15);
+  grant("alice","hold","fixture/pending",400,800,null,"held");
+  grant("bob","first","fixture/other",1000,2000,50);
+  db.prepare("INSERT INTO managed_routine_charges VALUES ('alice','first',500,900,?)").run(now);
+  const personal = db.prepare("INSERT INTO mobile_byok_usage(owner,id,created,model,keyHash,reserved,cost,input,output,provider) VALUES ('alice',?,?,?,'hidden-key-hash',100,?,?,?,?)");
+  personal.run("own",now,"fixture/alpha",7,4,5,"openrouter");
+  personal.run("prior",now-86400000,"fixture/old",5,1,2,"openrouter");
+  personal.run("direct",now,"fixture/direct",9,null,12,"openai-direct");
+  const read = async token => (await fetch(fixture.url+"/api/account-usage?account=alice",
+    {headers:{authorization:"Bearer "+token,"x-startupbot-usage":"models-v1"}})).json();
+  const first = await read(phone);
+  expect(first).toEqual(await read(mac));
+  expect(first.breakdown).toEqual((await (await fixture.call("/account-usage",cookie,{account:"alice",details:"models-v1"})).json()).breakdown);
+  expect(first.breakdown).toEqual([
+    {source:"wallet",input:48,output:63,tokens:111,cost:526,models:[
+      {model:"fixture/alpha",input:18,output:23,tokens:41,cost:511},
+      {model:"fixture/beta",input:30,output:40,tokens:70,cost:15}]},
+    {source:"openrouter",input:4,output:5,tokens:9,cost:7,models:[
+      {model:"fixture/alpha",input:4,output:5,tokens:9,cost:7}]},
+    {source:"openai-direct",input:null,output:12,tokens:null,cost:9,models:[
+      {model:"fixture/direct",input:null,output:12,tokens:null,cost:9}]},
+  ]);
+  const wallet = ledger.summary("alice");
+  expect(first.breakdown[0]).toMatchObject(wallet.usage);
+  expect((await read(bob)).breakdown).toMatchObject([{source:"wallet",cost:50,tokens:3000}]);
+  expect(JSON.stringify(first)).not.toContain("hidden-key-hash");
+  expect(fixture.generations).toEqual([]);
+});
+
 it("applies expiry, disabled extra spending, negative balances and paused trials to native usage", async () => {
   const f = fixture, {db} = f.ledger;
   const token = await signIn("alice");

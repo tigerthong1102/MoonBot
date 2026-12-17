@@ -1,3 +1,4 @@
+import { showAccountUsage } from "./usage-view.js";
 import { commercialUsage, showConfirmedResults } from "./mobile-commercial-ui.js";
 import { personalPicker } from "./mobile-model-picker.js";
 import { installCompany } from "./opc-ui.js";
@@ -502,13 +503,10 @@ async function showUsage() {
   const completed = session.completed;
   const review = session.uncertain;
   try {
-    const usage = await (await api("account-usage", {})).json();
+    const usage = await (await api("account-usage", {details:"models-v1"})).json();
     if (version !== usageVersion || !account || account !== initiatingAccount || !el("usage").open) return;
     const usd = micros => (micros/1000000).toLocaleString(locale, { style:"currency", currency:"USD", maximumFractionDigits:6 });
-    el("usageText").textContent = [t("balance") + " · " + usd(usage.available),
-      usage.expires && t("expires") + " · " + new Date(usage.expires).toLocaleDateString(locale),
-      t("byokUsage") + " · " + usd(usage.byokTodayUTC.settled) + " / " + usd(usage.byokTodayUTC.pending),
-      usage.byokPendingBeforeTodayUTC > 0 && t("byokCarried") + " · " + usd(usage.byokPendingBeforeTodayUTC)].filter(Boolean).join("\n");
+    showAccountUsage(el("usageText"),usage,t,locale,usd);
     if (review && !session.pending) session.uncertain = false;
     if (completed !== session.completed) return session.refresh();
     el("usageReview").replaceChildren();

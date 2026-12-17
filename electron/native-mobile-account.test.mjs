@@ -103,6 +103,19 @@ it("rejects untrusted configuration and prevents sign-in without consent", async
   expect(requests.map((r) => r.path)).toEqual(["/mobile/code"]);
 });
 
+it("only returns the signed-in account's usage for a current desktop view",async()=>{
+  expect((await app.run("usage",{})).error).toBeTruthy();
+  const view = await login();
+  expect((await app.run("usage",{viewId:randomUUID()})).error).toBeTruthy();
+  const usage = await app.run("usage",{viewId:view.viewId,account:"another-owner"});
+  expect(usage.breakdown).toMatchObject([{source:"wallet",models:[],tokens:0,cost:0}]);
+  expect(usage.available).toBeGreaterThan(0);
+  expect(usage).not.toHaveProperty("account");
+  expect(JSON.stringify(usage)).not.toContain("sb_mobile_");
+  expect(requests.filter(r=>r.path==="/api/account-usage")).toEqual([{path:"/api/account-usage",body:undefined}]);
+  expect(f.generations).toEqual([]);
+});
+
 it("uses only account history and rejects unconfirmed, stale and concurrent sends", async () => {
   const view = await login();
   expect(view.messages).toEqual([]);

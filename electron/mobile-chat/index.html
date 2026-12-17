@@ -12,7 +12,7 @@
   </head>
   <body>
     <header>
-      <strong>StartupBot</strong><span id="host" dir="ltr"></span><button class="ui-button" id="accountSecurity" type="button" hidden></button><button class="ui-button" id="logout" type="button" hidden></button>
+      <strong>StartupBot</strong><span id="host" dir="ltr"></span><button class="ui-button" id="reportTitle" type="button" aria-haspopup="dialog" hidden></button><button class="ui-button" id="accountSecurity" type="button" hidden></button><button class="ui-button" id="logout" type="button" hidden></button>
     </header>
     <div id="status" role="status" aria-live="polite"></div>
     <form id="login" hidden autocomplete="off">
@@ -52,6 +52,14 @@
         </div>
       </form>
     </main>
-    <script src="account.js"></script>
+    <dialog id="report" aria-labelledby="reportHeading">
+      <div class="report-top">
+        <h2 id="reportHeading"></h2>
+        <button class="ui-button" id="refreshReport" type="button"></button>
+        <button class="ui-button" id="closeReport" type="button" autofocus></button>
+      </div>
+      <div id="reportBody"></div>
+    </dialog>
+    <script type="module" src="account.js"></script>
   </body>
 </html>

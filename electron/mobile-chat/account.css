@@ -218,3 +218,32 @@ article.user {
     gap: 8px;
   }
 }
+
+#report {
+  color: var(--color-ink);
+  background: var(--color-app);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-lg);
+  width: min(34rem, 94vw);
+  max-height: 86dvh;
+  overflow-wrap: anywhere;
+  padding: 0 1.25rem 1rem;
+}
+#report::backdrop { background: var(--color-scrim); }
+.report-top {
+  background: var(--color-app);
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  border-bottom: 1px solid var(--color-hairline);
+  padding: 12px 0;
+}
+.report-top h2 { font-size: 1.125rem; flex: 1; margin: 0; }
+#report summary { min-height: 44px; padding-block: .65rem; cursor: pointer; }
+#report h3, #report h4 { font-size: 1rem; margin-block: 1rem .5rem; }
+#report section + section { border-top: 1px solid var(--color-hairline); margin-top: 1rem; }
+.usage-figure{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.25rem 1rem;padding:.25rem 0;font-variant-numeric:tabular-nums}
+.usage-figure bdi{font-weight:600}

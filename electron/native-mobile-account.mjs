@@ -48,7 +48,7 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
       method: body ? "POST" : "GET",
       redirect: "error",
       credentials: "omit",
-      headers: headers(),
+      headers: path === "/api/account-usage" ? { ...headers(), "x-startupbot-usage":"models-v1" } : headers(),
       signal: AbortSignal.any([lifetime.signal, AbortSignal.timeout(timeout)]),
       body: body && JSON.stringify(body),
     });
@@ -249,7 +249,20 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
         email = device = undefined;
         void listen();
       } else if (!token) invalid();
-      else if (op === "read") {
+      else if (op === "usage") {
+        if (!view || args.viewId !== view.binding.id) invalid();
+        const data = await request("/api/account-usage");
+        if (data.account !== view.scope.account || data.unit !== "microUSD" || !data.byokTodayUTC) invalid();
+        const {available,expires,byokPendingBeforeTodayUTC,commercial:plan} = data;
+        const {settled,pending} = data.byokTodayUTC;
+        const metrics = ({cost,input,output,tokens}) => ({cost,input,output,tokens});
+        return {
+          available,expires,byokPendingBeforeTodayUTC,byokTodayUTC:{settled,pending},
+          commercial: plan && {name:plan.name,active:plan.active,spendable:plan.spendable,remaining:plan.remaining,used:plan.used,pending:plan.pending},
+          breakdown:data.breakdown?.map(row => ({source:row.source,...metrics(row),
+            models:row.models.map(item => ({model:item.model,...metrics(item)}))})),
+        };
+      } else if (op === "read") {
         if (!stream) {
           clearTimeout(retry);
           failures = 0;

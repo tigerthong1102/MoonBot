@@ -1,3 +1,4 @@
+import { showAccountUsage } from "../../apps/ai-pilot/usage-view.js";
 const $ = (id) => document.getElementById(id);
 const main = document.querySelector("main");
 let labels = {},
@@ -24,15 +25,17 @@ function expire() {
   clearTimeout(timer);
   drafts.clear();
   receipts.clear();
+  closeUsage();
   main.remove();
   $("login").remove();
-  $("accountSecurity").hidden = $("logout").hidden = true;
+  $("reportTitle").hidden = $("accountSecurity").hidden = $("logout").hidden = true;
   status("expired");
 }
 function controls() {
   if (ended) return;
   for (const id of ["loginButton", "legacyCode", "browserOpen", "accountSecurity", "logout", "change", "threads", "refresh", "older", "otp"])
     $(id).disabled = busy;
+  $("refreshReport").disabled = $("reportTitle").disabled = busy || !view;
   $("email").readOnly = busy || !$("verify").hidden;
   $("loginButton").disabled = busy || ($("otp").required && !$("otp").value.trim());
   $("create").disabled = busy || !view;
@@ -64,6 +67,7 @@ async function run(work, silent = false) {
     if (err.message === "expired") return expire();
     if (err.message === "deviceExpired") resetLogin();
     if (err.message === "removed") {
+      closeUsage();
       sendError = undefined;
       drafts.clear();
       receipts.clear();
@@ -144,6 +148,29 @@ async function read(threadId, before) {
   status(data.threads.find((row) => row.id === data.id)?.busy ? "waiting" : data.messages.length ? "" : "empty");
 }
 $("browserOpen").onclick = () => run(async () => { await call("browser"); status(); });
+function closeUsage() {
+  $("report").close();
+  $("reportBody").replaceChildren();
+}
+function openUsage() {
+  if (!signed || busy || !view || ended) return;
+  const dialog = $("report");
+  const body = $("reportBody");
+  if (!dialog.open) dialog.showModal();
+  body.textContent = t("loading");
+  run(async () => {
+    try {
+      const usage = await call("usage",{viewId:view.viewId});
+      if (!ended && dialog.open) showAccountUsage(body,usage,t,document.documentElement.lang);
+    } catch (error) {
+      if (error.message === "expired") throw error;
+      if (dialog.open) body.textContent = t("reportMissing");
+    }
+  },true);
+}
+$("reportTitle").onclick = $("refreshReport").onclick = openUsage;
+$("closeReport").onclick = closeUsage;
+$("report").oncancel = closeUsage;
 $("accountSecurity").onclick = () => run(async () => { await call("security"); status(); });
 $("login").onsubmit = (event) => {
   event.preventDefault();
@@ -165,7 +192,7 @@ $("login").onsubmit = (event) => {
       $("otp").value = $("email").value = "";
       signed = true;
       $("login").hidden = true;
-      main.hidden = $("accountSecurity").hidden = $("logout").hidden = false;
+      main.hidden = $("reportTitle").hidden = $("accountSecurity").hidden = $("logout").hidden = false;
       await read();
     }
   });
@@ -272,6 +299,8 @@ call("info").then(({ language, host, settingsLabel, labels: catalog, skin, style
     if (key === "prompt" || key === "threads") $(key).setAttribute("aria-label", t(key));
     else $(key).textContent = t(key);
   }
+  $("reportHeading").textContent = t("reportTitle");
+  $("refreshReport").textContent = t("refresh");
   $("preferences").title = settingsLabel;
   $("preferences").setAttribute("aria-label", settingsLabel);
   $("prompt").placeholder = t("prompt");

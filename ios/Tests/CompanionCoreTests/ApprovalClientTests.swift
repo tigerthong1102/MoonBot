@@ -626,6 +626,28 @@ final class ApprovalClientTests: XCTestCase {
         } catch {}
     }
 
+    func testModelUsageBelongsToTheAuthenticatedAccount() async throws {
+        let body = #"{"account":"alice","unit":"microUSD","available":1200000,"expires":null,"byokTodayUTC":{"settled":0,"pending":0},"breakdown":[{"source":"wallet","cost":526,"input":48,"output":63,"tokens":111,"models":[{"model":"fixture/alpha","cost":511,"input":18,"output":23,"tokens":41},{"model":"fixture/beta","cost":15,"input":30,"output":40,"tokens":70}]}]}"#
+        ApprovalRequestStub.responseBody = Data(body.utf8)
+        let result = try await client.accountUsage("alice")
+        XCTAssertEqual(ApprovalRequestStub.capturedRequest?.value(forHTTPHeaderField: "X-StartupBot-Usage"), "models-v1")
+        let wallet = try XCTUnwrap(result.breakdown?.first)
+        XCTAssertEqual(wallet.source, .wallet)
+        XCTAssertEqual(wallet.total.tokens, 111)
+        XCTAssertEqual(wallet.total.cost, 526)
+        XCTAssertEqual(wallet.models.first?.model, "fixture/alpha")
+        XCTAssertEqual(wallet.models.last?.output, 40)
+        for edited in [body.replacingOccurrences(of: "alice", with: "bob"),
+                       body.replacingOccurrences(of: "526", with: "-1"),
+                       body.replacingOccurrences(of: "wallet", with: "other")] {
+            ApprovalRequestStub.responseBody = Data(edited.utf8)
+            do {
+                _ = try await client.accountUsage("alice")
+                XCTFail("Accepted an invalid usage breakdown")
+            } catch {}
+        }
+    }
+
     func testAccountUsageRequiresOwnerUnitsAndCompleteAmounts() async throws {
         let body = #"{"account":"alice","unit":"microUSD","available":-1,"expires":null,"byokTodayUTC":{"settled":0,"pending":1234567}}"#
         ApprovalRequestStub.responseBody = Data(body.utf8)

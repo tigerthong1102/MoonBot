@@ -177,7 +177,8 @@ async function smoke() {
         );
       }
     }
-    if (!nativeMode) await check("Visible SSO page", () => js("document.visibilityState === 'visible'"));
+    const visible = () => js("document.visibilityState === 'visible'");
+    await check(nativeMode ? "Visible desktop account" : "Visible SSO page", visible);
     await check("History on open", () =>
       js("document.querySelector('#transcript')?.innerText.includes('Phone before opening Mac')"),
     );
@@ -187,7 +188,16 @@ async function smoke() {
     await js(
       "document.querySelector('#prompt').value = 'Draft on Mac';document.querySelector('#prompt').dispatchEvent(new Event('input'))",
     );
+    if (deviceMode) {
+      w.hide();
+      await check("Background account", () => js("document.hidden"));
+    }
     await send("Phone while Mac active");
+    if (deviceMode) {
+      w.show();
+      w.focus();
+      await check("Account restored", visible);
+    }
     await check("Live sync", () =>
       js("document.querySelector('#transcript').innerText.includes('Phone while Mac active')"),
     );
@@ -229,6 +239,20 @@ async function smoke() {
     assert.equal(fixture.generations.length, 3);
     if (nativeMode) {
       await check("Ready for next turn", () => js("!document.querySelector('#refresh').disabled"));
+      await js("document.querySelector('#reportTitle').click()");
+      await check("Account model breakdown", () =>
+        js("document.querySelector('#report[open] #reportBody details summary') !== null"));
+      await js("document.querySelector('#reportBody summary').click()");
+      const wallet = fixture.ledger.summary("alice");
+      assert.equal(wallet.usage.input,60);
+      assert.equal(wallet.usage.output,9);
+      const report = await js("document.querySelector('#reportBody').innerText");
+      assert.ok(report.includes(fixture.config.model));
+      assert.ok(report.includes(text.t("native.accountChat.reportTokens")));
+      assert.ok(report.includes("69"));
+      await js("document.querySelector('#closeReport').click()");
+      await check("Balance closed", () => js("!document.querySelector('#report').open && !document.querySelector('#reportBody').textContent"));
+      assert.equal(fixture.generations.length, 3);
       fixture.config.managedLimits.dailyMicros = 1;
       fixture.save();
       await js(
@@ -247,6 +271,16 @@ async function smoke() {
           "!document.querySelector('#prompt').value && !document.querySelector('#consent').checked && !document.querySelector('#transcript').innerText",
         ),
       );
+      assert.equal(fixture.generations.length, 3);
+    }
+    if (!nativeMode) {
+      await js("if (!document.querySelector('#tools').open) document.querySelector('#tools > summary').click()");
+      await js("document.querySelector('#usage > summary').click()");
+      await check("Web account model breakdown", () => js("document.querySelector('#usageText details summary') !== null"));
+      await js("document.querySelector('#usageText summary').click()");
+      const content = await js("document.querySelector('#usageText').innerText");
+      assert.ok(content.includes(fixture.config.model));
+      assert.ok(content.includes("69"));
       assert.equal(fixture.generations.length, 3);
     }
     chat.sync({});

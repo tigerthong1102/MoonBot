@@ -135,6 +135,44 @@ pnpm exec vitest run scripts/testing/mobile-{desktop-task,explicit-handoff,first
 Run ComputerHelpTests and ThreadNavigationUITests on iOS. The preview uses
 a sample conversation and does not make a live provider call.
 
+## Account balance and token reconciliation
+
+Open **Balance and usage** in the desktop account window and in phone
+Settings with the same signed-in account. On the web, open the history
+menu first. Refresh after a completed turn and expand **By model**.
+Compare the same time window and funding source on each screen.
+
+- The plan uses its current grant period. The StartupBot pilot wallet uses
+  lifetime settled requests. Compare spendable credit separately from
+  pending holds. The cost of a capped routine uses the amount charged.
+- Personal OpenRouter and direct OpenAI usage have separate daily totals
+  in UTC. The pending and carried reservation controls apply to OpenRouter.
+  Do not add personal usage to StartupBot credit consumption.
+- Compare model IDs, input and output tokens, total tokens and settled USD
+  to the account ledger. Missing counters stay unknown even if other
+  requests have counters. A legacy server should retain its existing
+  balance and show **Data unavailable** for the breakdown.
+- Switch accounts, sign out and repeat. No previous report should remain.
+  The report is a read-only snapshot. It must never trigger inference,
+  settlement, a provider lookup or a payment.
+
+Native clients request `X-StartupBot-Usage: models-v1` and the browser
+requests `details: "models-v1"`. Both share one service calculation.
+Upgrade the account service before advertising model totals. No changes
+to the ledger schema or to local desktop workspace permissions are needed.
+Workspace-local engine traces and local budgets stay on that computer.
+
+~~~sh
+node --test apps/ai-pilot/commercial/{consumption,metering}.test.mjs
+pnpm exec vitest run scripts/testing/mobile-{first-ui,native-chat,provider-ui}.test.mjs electron/native-mobile-account.test.mjs
+swift test --package-path ios --filter ApprovalClientTests
+(cd android && ./gradlew :core:test --tests '*BotModelClientTest*' :app:testDebugUnitTest --tests '*AccountModelUsageTest*')
+~~~
+
+The Electron smoke uses simulated provider responses and real account
+service reads. It cannot establish agreement with a live subscription or
+payment statement.
+
 ## Limits
 
 Fallback reads retrieve settled history. They cannot reconstruct token timing.

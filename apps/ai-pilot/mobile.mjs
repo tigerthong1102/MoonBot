@@ -22,6 +22,7 @@ import { createControlPlaneClient, ControlPlaneError } from "../../electron/cont
 import { revokeWalletSessions } from "./accounts.mjs";
 import { inboxSkinCSS } from "../../cloudflare/control-plane/inbox/skin-css.mjs";
 import { personalReconciliation } from "./mobile-byok-reconcile.mjs";
+import { personalBreakdown, settledUsage } from "./account-usage.mjs";
 import { personalUsage } from "./mobile-byok-ledger.mjs";
 import { personalText } from "./mobile-personal-text.mjs";
 import { providerRegistry } from "./mobile-provider-registry.mjs";
@@ -53,6 +54,7 @@ const assets = new Map([
   ["/mobile/opc-copy.js", ["./opc-copy.js", "application/javascript"]],
   ["/mobile/mobile-reminder-ui.js", ["./mobile-reminder-ui.js", "application/javascript"]],
   ["/mobile/mobile-model-picker.js", ["./mobile-model-picker.js", "application/javascript"]],
+  ["/mobile/usage-view.js", ["./usage-view.js", "application/javascript"]],
   ["/mobile/app.js", ["./mobile-ui.js", "application/javascript"]],
   ["/mobile/inbox-select.js", [inboxPublic + "inbox-select.js", "application/javascript"]],
   ["/mobile/inbox-select-template.js", [inboxPublic + "inbox-select-template.js", "application/javascript"]],
@@ -231,14 +233,22 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
     });
     if (removed) native.changed(owner);
   }
-  function accountUsage(owner) {
+  function planUsage(owner, details) {
+    if (details && settings.commercial?.accountReport) return settings.commercial.accountReport(owner);
+    return {commercial:settings.commercial?.usage(owner)};
+  }
+  function accountUsage(owner, details) {
     const policy = catalog(settings.catalog);
     const now = Date.now();
     const extras = db.prepare("SELECT spendExtras FROM users WHERE id=?").get(owner)?.spendExtras;
     const buckets = ledger.balances(owner,now,policy.managedLimits?.trialPaused)
       .filter(b => b.end || extras || b.available < 0);
     const {carried,...byokTodayUTC} = personalUsage(db,owner,"openrouter",now);
-    return {commercial:settings.commercial?.usage(owner),unit:"microUSD",available:buckets.reduce((sum,b) => sum+b.available,0),
+    const {commercial,breakdown} = planUsage(owner,details);
+    const wallet = details && settledUsage(db,owner);
+    const sections = details ? [...(breakdown ?? []),
+      ...(!commercial || wallet.models.length ? [wallet] : []), ...personalBreakdown(db,owner,now)] : undefined;
+    return {commercial,breakdown:sections,unit:"microUSD",available:buckets.reduce((sum,b) => sum+b.available,0),
       expires:buckets.find(b => b.end && b.available > 0)?.end ?? null,
       byokTodayUTC,byokPendingBeforeTodayUTC:carried};
   }
@@ -413,7 +423,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
         if (path === "/api/bots") return json(200, { bots: [], groups: [] });
         if (path === "/api/instances") return json(200, { instances: [] });
         if (path === "/api/account-usage") return json(200, {
-          account: owner, unit: "microUSD", commercial: settings.commercial.usage(owner),
+          account: owner, unit: "microUSD", ...planUsage(owner,req.headers["x-startupbot-usage"] === "models-v1"),
           available: 0, expires: null, byokTodayUTC: { settled: 0, pending: 0 }, byokPendingBeforeTodayUTC: 0,
         });
       }
@@ -529,7 +539,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
     }
     if (path === "/api/account-usage") {
       if (method !== "GET") throw new Fault(404,"not_found");
-      return json(200,withSession(() => ({account:owner,...accountUsage(owner)})));
+      return json(200,withSession(() => ({account:owner,...accountUsage(owner,req.headers["x-startupbot-usage"] === "models-v1")})));
     }
     if (method==="POST" && aiRoutineRoute) {
       if (body.account!==owner) throw new Fault(409,"account_changed");
@@ -747,7 +757,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
     if (path === "/mobile/provider/complete") return json(200, await personalAI.complete(session, body,withSession));
     if (path === "/mobile/provider/disconnect") return json(200, withSession(() => personalAI.disconnect(session)));
     if (path === "/mobile/account-usage")
-      return json(200,withSession(() => ({...accountUsage(owner),byokReview:reconciliation.list(session)})));
+      return json(200,withSession(() => ({...accountUsage(owner,body.details === "models-v1"),byokReview:reconciliation.list(session)})));
     if (!companion && path === "/mobile/send" && (body.historyGeneration ?? 0) !== historyGeneration(owner))
       throw new Fault(409,"history_changed");
     const thread = body.thread;

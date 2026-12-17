@@ -350,6 +350,29 @@ it.each(["title","time","unchanged"])("only resets the submitted reminder draft 
   } finally { clear(); }
 });
 
+it("keeps unavailable token counts distinct from zero in the shared account report", async () => {
+  const {showAccountUsage} = await import("../../apps/ai-pilot/usage-view.js");
+  const {messages} = mobileCatalog("en");
+  const report = el("usageText");
+  const data = {available:2500000,byokTodayUTC:{settled:0,pending:500},byokPendingBeforeTodayUTC:0};
+  showAccountUsage(report,data, key=>messages[key],"en");
+  expect(report.textContent).toContain("Data unavailable");
+  expect(report.textContent).not.toContain("Total tokens");
+  const totals = {tokens:null,input:null,output:0,cost:3};
+  showAccountUsage(report,{...data,breakdown:[{source:"wallet",...totals,models:[{model:"<literal/model>",...totals}]}]},key=>messages[key],"en");
+  expect(report.querySelector("details h4").textContent).toBe("<literal/model>");
+  expect(report.querySelector("details h4").children).toHaveLength(0);
+  expect([...report.querySelectorAll("details bdi")].map(el=>el.textContent)).toEqual(["USD 0.000003","—","—","0"]);
+  const personal = {...data, byokTodayUTC:{settled:3,pending:500},
+    breakdown:[{source:"openrouter",...totals,models:[]}]};
+  showAccountUsage(report, personal, key=>messages[key],"en");
+  expect(report.textContent.match(/USD 0\.000003/g)).toHaveLength(1);
+  expect(report.textContent).toContain("USD 0.0005");
+  const native = report.textContent;
+  showAccountUsage(report, personal, key=>messages[key],"en", () => "legacy display");
+  expect(report.textContent).toEqual(native);
+});
+
 it("offers a fixed download link without a handoff or installation requirement", async () => {
   const writeText = vi.fn(async () => {});
   vi.stubGlobal("navigator", {onLine:true,clipboard:{writeText}});

@@ -609,4 +609,11 @@
     <string name="settings_unpaired">Ten telefon nie jest sparowany z komputerem.</string>
     <string name="settings_always_on">Włączone</string>
     <string name="usage_plan_draft">Przygotuj szkic odpowiedzi w ramach limitu planu</string>
+    <string name="usage_detail_tokens">Łączna liczba tokenów</string>
+    <string name="usage_detail_input">Wejście</string>
+    <string name="usage_detail_output">Wyjście</string>
+    <string name="usage_detail_models">Według modelu</string>
+    <string name="usage_detail_period">Bieżący okres</string>
+    <string name="usage_detail_lifetime">Od początku</string>
+    <string name="usage_detail_today">Dzisiaj (UTC)</string>
 </resources>

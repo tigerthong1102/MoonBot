@@ -3,6 +3,21 @@ import { catalogLanguage, catalogTranslator } from "../../cloudflare/control-pla
 import languageNames from "../../shared/app-language-names.json" with { type: "json" };
 
 const sharedKeys = {
+  reportTokens: "native.accountChat.reportTokens",
+  reportInput: "native.accountChat.reportInput",
+  reportOutput: "native.accountChat.reportOutput",
+  reportModels: "native.accountChat.reportModels",
+  reportPeriod: "native.accountChat.reportPeriod",
+  reportLifetime: "native.accountChat.reportLifetime",
+  reportToday: "native.accountChat.reportToday",
+  reportTitle: "native.accountChat.reportTitle",
+  reportAvailable: "native.accountChat.reportAvailable",
+  reportExpires: "native.accountChat.reportExpires",
+  reportSettled: "native.accountChat.reportSettled",
+  reportPending: "native.accountChat.reportPending",
+  reportOwn: "native.accountChat.reportOwn",
+  reportPrior: "native.accountChat.reportPrior",
+  reportMissing: "native.accountChat.reportMissing",
   accountSecurity: "native.accountChat.accountSecurity",
   deviceLogin: "native.accountChat.deviceLogin",
   deviceMatch: "native.accountChat.deviceMatch",

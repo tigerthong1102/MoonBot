@@ -980,8 +980,9 @@ public struct CompanionClient: Sendable {
         public let expires: Int64?
         public let byokTodayUTC: Usage
         public let byokPendingBeforeTodayUTC: Int64?
+        public let breakdown: [UsageSection]?
 
-        private enum Keys: String, CodingKey { case account, unit, commercial, available, expires, byokTodayUTC, byokPendingBeforeTodayUTC }
+        private enum Keys: String, CodingKey { case account, unit, commercial, available, expires, byokTodayUTC, byokPendingBeforeTodayUTC, breakdown }
 
         public init(from decoder: Decoder) throws {
             let fields = try decoder.container(keyedBy: Keys.self)
@@ -991,6 +992,7 @@ public struct CompanionClient: Sendable {
             expires = try fields.decode(Int64?.self, forKey: .expires)
             commercial = try fields.decodeIfPresent(PlanUsage.self, forKey: .commercial)
             guard commercial?.valid != false else { throw URLError(.cannotParseResponse) }
+            breakdown = try fields.decodeIfPresent([UsageSection].self, forKey: .breakdown)
             byokTodayUTC = try fields.decode(Usage.self, forKey: .byokTodayUTC)
             byokPendingBeforeTodayUTC = fields.contains(.byokPendingBeforeTodayUTC)
                 ? try fields.decode(Int64.self, forKey: .byokPendingBeforeTodayUTC) : nil
@@ -999,7 +1001,9 @@ public struct CompanionClient: Sendable {
     }
 
     public func accountUsage(_ account: String) async throws -> AccountUsage {
-        let result = try await send(makeRequest("GET", "/api/account-usage"), as: AccountUsage.self)
+        var request = try makeRequest("GET", "/api/account-usage")
+        request.setValue("models-v1", forHTTPHeaderField: "X-StartupBot-Usage")
+        let result = try await send(request, as: AccountUsage.self)
         guard !account.isEmpty, result.account == account, result.unit == "microUSD" else {
             throw URLError(.cannotParseResponse)
         }

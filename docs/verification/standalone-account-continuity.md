@@ -176,6 +176,43 @@ The Electron smoke uses simulated provider responses and real account
 service reads. It cannot establish agreement with a live subscription or
 payment statement.
 
+## Conversation and planner comparison
+
+Use two independent sign-ins to the same disposable account. Keep a separate
+account for the isolation check. Use English UI and a simulated provider.
+Use the mobile account window on desktop. A paired workspace has its own
+permissions and data.
+
+| Phone | Desktop | Compare after reopening |
+| --- | --- | --- |
+| Create a thread, rename it, select an available model and send once | Search for the text under Tools, open the result and reply once | Same thread ID, one copy of each turn and the same model and token totals |
+| Pin a thread, then unarchive it after the desktop change | Archive the pinned thread, then unpin after the phone restores it | Pin state and archive state persist separately. The archived thread remains searchable |
+| Start a slow test reply | Stop the observed turn | Refresh before trying a stale stop. A newer turn must keep running |
+| Create a daily reminder | Open Today and reminders, change the title and undo a removal | ID, time and original time zone stay the same. An older revision must be refused |
+| Request a schedule quote on the fixture | Inspect Scheduled AI after approval, close and reopen after revocation | The same model, cap and run count. Rejecting a quote must never activate a schedule |
+| Delete the disposable thread | Refresh and switch between remaining threads | No draft, consent or reply migrates to a different thread or account |
+
+In the iPhone thread manager, swipe right or use the context menu. On
+desktop, change the model under Tools and confirm that the next request
+needs consent again. If clipboard access is unavailable, a user can select
+the transcript manually. Close Tools and check that the transcript clears.
+
+The service advertises reminder editing only when enabled. The browser
+requests capabilities explicitly so older installed versions retain their
+previous response shape. Reminders still require a current revision.
+Scheduled AI requires explicit approval of the quoted cost and time.
+Keep all live payments, unattended jobs and real account deletion out of
+this test.
+
+~~~sh
+pnpm exec vitest run electron/native-mobile-account.test.mjs scripts/testing/mobile-{reminders,first-ui,native-chat}.test.mjs
+swift test --package-path ios --filter ThreadNavigationTests
+for mode in email device sso plan-only
+do
+  pnpm exec electron scripts/testing/mobile-account-window.smoke.mjs --"$mode" --lang=en
+done
+~~~
+
 ## Limits
 
 Fallback reads retrieve settled history. They cannot reconstruct token timing.

@@ -1857,6 +1857,11 @@ public struct CompanionClient: Sendable {
         try await send(try makeRequest("PATCH", "/api/bots/\(botId)/tasks/\(threadId)", body: ["title": title]))
     }
 
+    public func setThreadPreference(botId: String, threadId: String, preference: ThreadPreference) async throws -> Bot {
+        let request = try makeRequest("PATCH", "/api/bots/\(botId)/tasks/\(threadId)", body: preference.patch)
+        return try await send(request, as: BotResponse.self).bot
+    }
+
     public func deleteTask(botId: String, threadId: String) async throws -> Bot {
         try await send(try makeRequest("DELETE", "/api/bots/\(botId)/tasks/\(threadId)"), as: BotResponse.self).bot
     }

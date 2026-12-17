@@ -41,6 +41,8 @@ files:
   - electron/**
   - apps/ai-pilot/opc-*.js
   - apps/ai-pilot/usage-view.js
+  - apps/ai-pilot/mobile-ai-routine-ui.js
+  - apps/ai-pilot/mobile-reminder-ui.js
   - dist-electron/opc-store.mjs
   - dist-electron/opc-renderer.js
   - "!electron/**/*.test.*"

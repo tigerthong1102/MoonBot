@@ -42,6 +42,8 @@ const sharedKeys = {
   new: "personalInbox.newConversation",
   empty: "personalInbox.newConversation",
   rename: "rail.rename",
+  edit: "native.role.edit",
+  save: "common.save",
   remove: "common.delete",
   send: "chat.send",
   stop: "chat.stop",

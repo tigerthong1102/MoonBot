@@ -1,3 +1,4 @@
+import { accountTask, accountPlanner } from "./account-actions.mjs";
 import { validDeviceGrant } from "./control-plane-client.mjs";
 import { randomUUID } from "node:crypto";
 
@@ -44,9 +45,9 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
     origin,
     ...(token ? { authorization: "Bearer " + token } : {}),
   });
-  async function request(path, body, timeout = 15000) {
+  async function request(path, body, timeout = 15000, method = body ? "POST" : "GET") {
     const response = await http(origin + path, {
-      method: body ? "POST" : "GET",
+      method,
       redirect: "error",
       credentials: "omit",
       headers: path === "/api/account-usage" ? { ...headers(), "x-startupbot-usage":"models-v1" } : headers(),
@@ -74,6 +75,10 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
         throw Error("budget");
       if (response.status === 429 && ["account_rate_limit", "Too many requests. Try again later."].includes(detail))
         throw Error("limit");
+      if (path.startsWith("/api/reminders/") && response.status === 409) {
+        if (detail === "reminders_full" || detail === "This account already has 24 daily reminders. Remove one to add another.") throw Error("reminders_full");
+        throw Error("reminders_changed");
+      }
       if (detail === "history_full" || detail === "Delete a conversation to make room.") throw Error("historyFull");
       if (detail === "thread_full" || detail === "Start a new conversation to continue.") throw Error("full");
       throw Error(
@@ -167,6 +172,9 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
             phoneOnly: t.provider === "openai-direct",
             title: t.title || bot.name,
             busy: t.busy === true,
+            turnId: t.mobileTurnId,
+            pinned: t.pinned === true,
+            archived: t.archivedAt != null,
             model: t.modelSelection?.model || "",
           })),
         );
@@ -215,8 +223,9 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
   }
   async function run(op, args = {}) {
     if (lifetime.signal.aborted) return { error: "expired" };
-    if (busy) return { error: "busy" };
-    busy = true;
+    const independent = op === "planner" || (op === "task" && args?.action === "models");
+    if (busy && !independent) return { error: "busy" };
+    if (!independent) busy = true;
     try {
       if (op === "security" && token) {
         const { issuer } = await request("/mobile/device/issuer", { client: "companion" });
@@ -259,7 +268,17 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
         email = device = undefined;
         void listen();
       } else if (!token) invalid();
-      else if (op === "usage") {
+      else if (op === "planner") {
+        if (!owner) bindOwner((await request("/api/mobile-history")).account);
+        return await accountPlanner(request,owner,args);
+      } else if (op === "task") {
+        const result = await accountTask(request,view,args);
+        if (args.action === "remove") {
+          drafts.delete(view.key);
+          view = undefined;
+        }
+        return result;
+      } else if (op === "usage") {
         if (args.viewId !== undefined && args.viewId !== view?.binding.id) invalid();
         if (!owner) bindOwner((await request("/api/mobile-history")).account);
         const data = await request("/api/account-usage");
@@ -299,8 +318,11 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
         // Match the gateway before assigning an idempotency key to a send.
         if (Buffer.byteLength(args.text, "utf8") > MAX_MESSAGE_BYTES) return { error: "tooLong" };
         const binding = view.binding;
+        const model = view.threads.find(item => item.id === view.threadId)?.model;
+        if (args.model !== undefined && args.model !== model) invalid();
+        if (binding.pending && binding.pending.model !== args.model) throw Error("uncertain");
         if (binding.pending && binding.pending.text !== args.text) throw Error("uncertain");
-        binding.pending ??= { sendId: randomUUID(), text: args.text };
+        binding.pending ??= { sendId: randomUUID(), text: args.text, ...(args.model ? {model:args.model} : {}) };
         try {
           await request("/api/bots/" + view.bot + "/scoped-messages", { ...view.scope, ...binding.pending }, 90000);
           binding.pending = undefined;
@@ -329,6 +351,8 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
       return { ok: true };
     } catch (err) {
       const safe = [
+        "reminders_changed",
+        "reminders_full",
         "deviceExpired",
         "expired",
         "balance",
@@ -348,7 +372,7 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
         error: lifetime.signal.aborted ? "expired" : safe.includes(err.message) ? err.message : "unavailable",
       };
     } finally {
-      busy = false;
+      if (!independent) busy = false;
     }
   }
   return { run, dispose };

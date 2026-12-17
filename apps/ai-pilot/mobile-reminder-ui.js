@@ -33,7 +33,7 @@ export function installReminders({el,t,api,action,owner,locale,status}) {
     const midnight = new Date();
     midnight.setHours(0,0,0,0);
     const [list,report] = await Promise.all([
-      api("reminders",{}).then(r=>r.json()),api("today",{since:midnight.getTime()}).then(r=>r.json()),
+      api("reminders",{includeCapabilities:true}).then(r=>r.json()),api("today",{since:midnight.getTime()}).then(r=>r.json()),
     ]);
     if (currentOwner !== owner() || request !== version || !visible()) return;
     if (revision !== list.revision) cancelRemovals();
@@ -80,6 +80,9 @@ export function installReminders({el,t,api,action,owner,locale,status}) {
           }
         },10000);
       };
+      if (list.canEdit === true) reminderEditor({
+        item,reminder,revision:list.revision,api,action,render,current,t,cancelRemoval:cancel,
+      });
       item.append(button);
       return item;
     }));
@@ -126,4 +129,61 @@ export function installReminders({el,t,api,action,owner,locale,status}) {
     });
   };
   return clear;
+}
+
+function reminderEditor({item,reminder,revision,api,action,render,current,t,cancelRemoval}) {
+  const edit = document.createElement("button");
+  edit.className = "ui-button";
+  edit.type = "button";
+  edit.textContent = t("edit");
+  edit.setAttribute("aria-label",t("edit")+" "+reminder.title);
+  edit.onclick = () => {
+    if (!current()) return;
+    cancelRemoval();
+    const form = document.createElement("form");
+    const title = document.createElement("input"), time = document.createElement("input");
+    title.maxLength = 120;
+    title.dir = "auto";
+    title.value = reminder.title;
+    title.setAttribute("aria-label",t("reminderLabel"));
+    time.type = "time";
+    time.value = reminder.time;
+    time.setAttribute("aria-label",t("dailyAt"));
+    time.required = title.required = true;
+    const save = document.createElement("button"), cancel = document.createElement("button");
+    save.type = "submit";
+    cancel.type = "button";
+    save.className = cancel.className = "ui-button";
+    save.textContent = t("save");
+    cancel.textContent = t("cancel");
+    const close = () => {
+      form.remove();
+      edit.hidden = false;
+      edit.focus();
+    };
+    cancel.onclick = close;
+    form.append(title,time,reminder.timeZone,save,cancel);
+    form.onsubmit = event => {
+      event.preventDefault();
+      if (!title.value.trim() || !current()) return;
+      action(async () => {
+        if (!current() || !form.isConnected) return;
+        const body = { id:reminder.id,revision,title:title.value.trim(),time:time.value,timeZone:reminder.timeZone };
+        title.disabled = time.disabled = save.disabled = cancel.disabled = true;
+        try {
+          await api("reminders/update",body);
+          if (current()) { close(); await render(); }
+        } catch (error) {
+          if (error.code === "reminders_changed" && current()) await render();
+          throw error;
+        } finally {
+          title.disabled = time.disabled = save.disabled = cancel.disabled = false;
+        }
+      });
+    };
+    edit.hidden = true;
+    item.append(form);
+    title.focus();
+  };
+  item.append(edit);
 }

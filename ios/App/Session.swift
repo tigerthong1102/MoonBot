@@ -1960,6 +1960,22 @@ final class Session: ObservableObject {
         } catch { if isCurrent(client, generation: requestGeneration) { actionError = error.localizedDescription }; return false }
     }
 
+    func setThreadPreference(_ preference: ThreadPreference, for task: BotTask, bot: Bot) async -> Bool {
+        let generation = runtimeGeneration
+        guard isMobileAccount, let client,
+              state.bot(bot.id)?.visibleTasks.contains(where: { $0.threadId == task.threadId }) == true else { return false }
+        do {
+            let result = try await client.setThreadPreference(botId: bot.id, threadId: task.threadId, preference: preference)
+            try requireCurrent(client, generation: generation)
+            guard result.id == bot.id else { return false }
+            state.apply(.bot(result))
+            return true
+        } catch {
+            if isCurrent(client, generation: generation) { actionError = error.localizedDescription }
+            return false
+        }
+    }
+
     @discardableResult
     func deleteTask(_ task: BotTask, for bot: Bot) async -> Bot? {
         let requestGeneration = runtimeGeneration

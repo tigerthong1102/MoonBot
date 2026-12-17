@@ -1,4 +1,6 @@
 import { showAccountUsage } from "../../apps/ai-pilot/usage-view.js";
+import { installAccountTools } from "./tools.js";
+let closeTools, tools;
 const $ = (id) => document.getElementById(id);
 const main = document.querySelector("main");
 let labels = {},
@@ -26,6 +28,7 @@ function expire() {
   drafts.clear();
   receipts.clear();
   closeUsage();
+  closeTools?.();
   main.remove();
   $("login").remove();
   $("reportTitle").hidden = $("accountSecurity").hidden = $("logout").hidden = true;
@@ -38,8 +41,11 @@ function controls() {
   $("refreshReport").disabled = $("reportTitle").disabled = busy || !signed;
   $("email").readOnly = busy || !$("verify").hidden;
   $("loginButton").disabled = busy || ($("otp").required && !$("otp").value.trim());
-  $("create").disabled = busy || !view;
-  $("send").disabled = busy || !view || view.phoneOnly || !$("prompt").value.trim() || !$("consent").checked;
+  $("toolsTitle").disabled = $("create").disabled = busy || !view;
+  const active = view?.threads.find(row => row.id === view.id);
+  $("stopTurn").hidden = !active?.busy || !active.turnId;
+  $("stopTurn").disabled = busy;
+  $("send").disabled = busy || active?.busy === true || !view || view.phoneOnly || !$("prompt").value.trim() || !$("consent").checked;
   $("prompt").disabled = !view || view.phoneOnly;
   $("consent").disabled = !view || view.phoneOnly;
   $("preferences").disabled = !view || view.phoneOnly;
@@ -49,10 +55,10 @@ function controls() {
 function queue() {
   if (!signed || ended) return;
   pending = true;
-  if (busy || document.hidden) return;
+  if (busy || document.hidden || $("tools").open) return;
   clearTimeout(timer);
   timer = setTimeout(() => {
-    if (pending && !busy && !document.hidden) run(() => read(view?.id), true);
+    if (pending && !busy && !document.hidden && !$("tools").open) run(() => read(view?.id), true);
   }, 250);
 }
 async function run(work, silent = false) {
@@ -83,6 +89,7 @@ async function call(op, args) {
   return result;
 }
 function clearConversation() {
+  closeTools?.();
   sendError = undefined;
   drafts.clear();
   receipts.clear();
@@ -94,7 +101,13 @@ function clearConversation() {
 }
 async function read(threadId, before) {
   pending = false;
-  const data = await call("read", { threadId, before });
+  let data;
+  try {
+    data = await call("read", { threadId, before });
+  } catch (error) {
+    if (!threadId || before || error.message !== "removed") throw error;
+    data = await call("read");
+  }
   if (ended) return;
   main.hidden = data.empty === true;
   if (data.empty) {
@@ -106,6 +119,10 @@ async function read(threadId, before) {
   const scroller = $("history");
   const follow = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 64;
   const oldHeight = scroller.scrollHeight;
+  if (!changed && view?.threads.find(r => r.id === data.id)?.model !== data.threads.find(r => r.id === data.id)?.model) {
+    $("consent").checked = false;
+    preferencesOpen = Boolean($("prompt").value.trim());
+  }
   if (changed) {
     if (data.id === view?.id) {
       drafts.delete(view.viewId);
@@ -147,9 +164,17 @@ async function read(threadId, before) {
     }
     sendError = undefined;
   }
+  if (view && !data.threads.some(row => row.id === view.id)) {
+    drafts.delete(view.viewId);
+    receipts.delete(view.viewId);
+  }
   view = data;
+  const rank = row => row.archived ? 2 : row.pinned ? 0 : 1;
   $("threads").replaceChildren(
-    ...data.threads.map((row) => new Option(row.title, row.id, false, row.id === data.id)),
+    ...data.threads.toSorted((a,b) => rank(a) - rank(b)).map(row => {
+      const prefix = row.archived ? tools.archived + " · " : row.pinned ? "📌 " : "";
+      return new Option(prefix + row.title,row.id,false,row.id === data.id);
+    }),
   );
   if (view.phoneOnly) return status("phoneOnly");
   if (receipts.has(view.viewId)) return status("uncertain");
@@ -232,7 +257,7 @@ $("compose").onsubmit = (event) => {
     sendError = undefined;
     receipts.set(view.viewId, text);
     try {
-      await call("send", { viewId: view.viewId, threadId: view.id, text, consent: $("consent").checked });
+      await call("send", { viewId: view.viewId, threadId: view.id, model: view.threads.find(row => row.id === view.id)?.model || undefined, text, consent: $("consent").checked });
     } catch (error) {
       if (error.message !== "uncertain" && view) receipts.delete(view.viewId);
       sendError = error.message;
@@ -251,11 +276,14 @@ $("create").onclick = () =>
     const result = await call("create", { viewId: view.viewId });
     await read(result.id);
   });
-$("threads").onchange = () => {
-  const target = $("threads").value;
+$("threads").onchange = () => select($("threads").value);
+function select(target) {
   $("threads").value = view.id;
-  run(() => read(target));
-};
+  run(async () => {
+    await call("task", { viewId: view.viewId, threadId: view.id, action: "select", target });
+    await read(target);
+  });
+}
 $("logout").onclick = () => {
   if (confirm(t("confirm")))
     run(async () => {
@@ -293,12 +321,17 @@ window.account.listen((event) => {
 });
 document.addEventListener("visibilitychange", queue);
 window.addEventListener("focus", queue);
-call("info").then(({ language, host, settingsLabel, labels: catalog, skin, styles, maxMessageBytes: limit }) => {
+call("info").then(({ language, host, settingsLabel, toolLabels, labels: catalog, skin, styles, maxMessageBytes: limit }) => {
   const sheet = new CSSStyleSheet();
   sheet.replaceSync(styles);
   document.adoptedStyleSheets = [sheet];
   document.documentElement.dataset.skin ??= skin;
   labels = catalog;
+  tools = toolLabels;
+  closeTools = installAccountTools({
+    el: $, t: key => Object.hasOwn(tools,key) ? tools[key] : t(key),
+    call, run, read, view: () => view, locale: language, expire, resume: queue, select,
+  });
   maxMessageBytes = limit;
   document.documentElement.lang = language;
   document.documentElement.dir = /^(ar|fa|he|iw|ps|ur)(?:[-_]|$)/i.test(language) ? "rtl" : "ltr";

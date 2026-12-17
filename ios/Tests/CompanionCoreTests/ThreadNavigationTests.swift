@@ -2,6 +2,19 @@ import XCTest
 @testable import CompanionCore
 
 final class ThreadNavigationTests: XCTestCase {
+    func testAccountPreferencesSortWithinFoldersAndKeepArchivedChatsSearchable() throws {
+        var pinned = task("pinned")
+        pinned.pinned = true
+        let archived = try JSONDecoder().decode(BotTask.self, from: Data("""
+        {"threadId":"old","title":"Older notes","createdAt":1,"pinned":true,"archivedAt":0}
+        """.utf8))
+        let bot = makeBot(tasks: [task("first"), archived, task("second"), pinned])
+        XCTAssertEqual(bot.threadGroups().flatMap(\.tasks).map(\.threadId), ["pinned", "first", "second", "old"])
+        XCTAssertEqual(bot.threadGroups(matching: "Older").flatMap(\.tasks), [archived])
+        XCTAssertTrue(ThreadPreference.archive(false).patch["archivedAt"] is NSNull)
+        XCTAssertEqual(ThreadPreference.pin(false).patch["pinned"] as? Bool, false)
+    }
+
     func testSearchUsesSameUntitledFallbackAsTheRowAndPreservesUserTitles() {
         let blank = task("blank", title: "   ")
         let named = task("named", title: "Untitled thread")

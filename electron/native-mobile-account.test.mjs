@@ -7,7 +7,7 @@ const origin = "https://mobile.example.test";
 let f, app, loseResponse, requests, notify, authorized, openBrowser;
 const email = "alice@example.test";
 beforeEach(async () => {
-  f = await startMobileFixture();
+  f = await startMobileFixture({mobileReminderEditing:true});
   f.grant("alice");
   loseResponse = false;
   requests = [];
@@ -371,4 +371,118 @@ it("requests only snapshots when HTTPS buffers the greeting and stops on a late 
     client.dispose();
     vi.useRealTimers();
   }
+});
+
+async function secondClient() {
+  const client = nativeAccount(origin, notify, (url, init) => fetch(f.url + url.slice(origin.length), init));
+  expect(await client.run("code", {email})).toEqual({ok:true});
+  expect(await client.run("login", {otp:"12345678",save:true})).toEqual({ok:true});
+  return client;
+}
+
+it("shares conversation actions and model usage across two independent account sessions", async () => {
+  f.config.mobileModels = [{model:"fixture/alternate",maxOutput:37,maxPromptUsdPerMillion:0.5,maxOutputUsdPerMillion:2}];
+  f.save();
+  Object.assign(f.behavior,{firstText:"Ott", lastText:"awa"});
+  const initial = await login();
+  const phone = await secondClient();
+  try {
+    const created = await app.run("create",{viewId:initial.viewId});
+    const view = await app.run("read",{threadId:created.id});
+    const task = (action, fields = {}) => app.run("task",{action,viewId:view.viewId,threadId:view.id,...fields});
+    const model = "fixture/alternate";
+    expect((await task("models")).models).toContain(model);
+    expect(await task("model",{model})).toEqual({ok:true});
+    expect(await task("pin",{pinned:true})).toEqual({ok:true});
+    expect(await task("rename",{title:"Shared notes"})).toEqual({ok:true});
+    const other = await phone.run("read");
+    expect(other.id).toBe(view.id);
+    expect(other.threads.find(t=>t.id===view.id)).toMatchObject({title:"Shared notes",model,pinned:true});
+    expect(await phone.run("send",{...message(other,"Capital of Canada?"),model})).toEqual({ok:true});
+    const synced = await app.run("read",{threadId:view.id});
+    expect(synced.messages.at(-1).text).toBe("Ottawa");
+    expect((await task("search",{query:"Canada"})).hits[0].threadId).toBe(view.id);
+    expect((await task("transcript")).messages.map(m=>m.text)).toEqual(["Capital of Canada?","Ottawa"]);
+    expect(await app.run("send",{...message(synced),model:"unlisted"})).toEqual({error:"invalid"});
+    expect(await task("archive",{archived:true})).toEqual({ok:true});
+    expect((await phone.run("read")).threads.find(t=>t.id===view.id)).toMatchObject({pinned:true,archived:true});
+    expect(await task("select",{target:initial.id})).toEqual({id:initial.id});
+    expect((await phone.run("read")).id).toBe(initial.id);
+    expect(await task("remove",{confirm:true})).toEqual({id:initial.id});
+    expect(await task("rename",{title:"Wrong target"})).toEqual({error:"invalid"});
+    expect((await phone.run("read")).threads.map(t=>t.id)).toEqual([initial.id]);
+    expect(f.generations).toHaveLength(1);
+  } finally { phone.dispose(); }
+});
+
+it("requires a live conversation and exact operation before any mutation",async () => {
+  const v = await login();
+  const before = requests.length;
+  for (const attempt of [
+    {action:"remove",confirm:true}, {action:"remove"}, {action:"select",target:randomUUID()},
+    {action:"stop",turnId:randomUUID()}, {action:"pin",pinned:1}, {action:"archive",archived:"yes"},
+    {action:"rename",title:"wrong",viewId:randomUUID()}, {action:"rename",title:"stale",threadId:randomUUID()},
+    {action:"model",model:""}, {action:"rename",title:" "}, {action:"unknown"},
+  ]) expect(await app.run("task",{threadId:v.id,viewId:v.viewId,...attempt})).toEqual({error:"invalid"});
+  expect(requests).toHaveLength(before);
+});
+
+it("updates the same reminder, rejects stale edits and enforces the account and schedule quote",async () => {
+  await login();
+  const phone = await secondClient();
+  const plan = (op,body) => app.run("planner",{op,body});
+  try {
+    const id=randomUUID(), input={title:"Daily checklist",time:"08:45",timeZone:"UTC",id};
+    const initial=await plan("reminders");
+    expect(initial.canEdit).toBe(true);
+    expect(await plan("reminders/create",{...input,revision:initial.revision,account:"wrong"}))
+      .toMatchObject({reminders:[{id,title:input.title}]});
+    const saved=await phone.run("planner",{op:"reminders"});
+    expect(saved.reminders[0].id).toBe(id);
+    const updated=await plan("reminders/update",{...input,title:"Updated",revision:saved.revision});
+    expect(updated.reminders[0]).toMatchObject({id,title:"Updated",timeZone:"UTC"});
+    expect(await phone.run("planner",{op:"reminders/update",body:{...input,title:"Late",revision:saved.revision}}))
+      .toEqual({error:"reminders_changed"});
+    expect((await plan("reminders/remove",{id,revision:updated.revision})).reminders).toEqual([]);
+    expect(await plan("today",{since:Date.now()-60000})).toHaveProperty("lines");
+    expect(await plan("account-deletion/start",{})).toEqual({error:"invalid"});
+    const schedule={prompt:"Review these test notes",time:"12:45",timeZone:"UTC",runs:1};
+    expect(await plan("ai-routines/quote",schedule)).toEqual({error:"invalid"});
+    const quote=await plan("ai-routines/quote",{...schedule,afterLogout:true});
+    expect(quote.model).toBe(f.config.model);
+    const activation={...schedule,...quote,id:randomUUID()};
+    expect(await plan("ai-routines/enable",activation)).toEqual({error:"invalid"});
+    activation.consent="schedule-managed-ai-account";
+    expect(await plan("ai-routines/enable",{...activation,totalMicros:quote.totalMicros+1})).toHaveProperty("error");
+    expect((await plan("ai-routines/list")).schedules).toEqual([]);
+    expect(await plan("ai-routines/enable",activation)).not.toHaveProperty("error");
+    expect((await plan("ai-routines/receipt",{id:activation.id})).schedule.id).toBe(activation.id);
+    const {schedules:[row]}=await phone.run("planner",{op:"ai-routines/list"});
+    expect(row.prompt).toBe(schedule.prompt);
+    expect(await plan("ai-routines/revoke",{id:row.id,version:row.version})).not.toHaveProperty("error");
+    expect((await phone.run("planner",{op:"ai-routines/list"})).schedules.some(s=>s.active)).toBe(false);
+    expect(f.generations).toHaveLength(0);
+  } finally { phone.dispose(); }
+});
+
+it("stops the observed phone turn from desktop without affecting the next turn",async () => {
+  const view=await login();
+  const phone=await secondClient();
+  const scope={viewId:view.viewId,threadId:view.id,action:"stop"};
+  f.behavior.delay=5000;
+  f.behavior.firstText="Processing";
+  try {
+    const pending=phone.run("send",message(await phone.run("read")));
+    let active;
+    await vi.waitFor(async()=>{
+      active=(await app.run("read")).threads.find(r=>r.id===view.id);
+      expect(active?.busy).toBe(true);
+    },{timeout:3000});
+    expect(await app.run("task",{...scope,turnId:randomUUID()})).toEqual({error:"invalid"});
+    expect(await app.run("task",{...scope,turnId:active.turnId})).toEqual({ok:true});
+    expect(await pending).toEqual({ok:true});
+    expect((await app.run("read")).threads.find(t=>t.id===view.id).busy).toBe(false);
+    expect(await app.run("task",{...scope,turnId:active.turnId})).toEqual({error:"invalid"});
+    expect(f.generations).toHaveLength(1);
+  } finally { phone.dispose(); }
 });

@@ -219,7 +219,7 @@ article.user {
   }
 }
 
-#report {
+dialog {
   color: var(--color-ink);
   background: var(--color-app);
   border: 1px solid var(--color-hairline);
@@ -229,7 +229,7 @@ article.user {
   overflow-wrap: anywhere;
   padding: 0 1.25rem 1rem;
 }
-#report::backdrop { background: var(--color-scrim); }
+dialog::backdrop { background: var(--color-scrim); }
 .report-top {
   background: var(--color-app);
   position: sticky;
@@ -242,8 +242,20 @@ article.user {
   padding: 12px 0;
 }
 .report-top h2 { font-size: 1.125rem; flex: 1; margin: 0; }
-#report summary { min-height: 44px; padding-block: .65rem; cursor: pointer; }
+dialog summary { min-height: 44px; padding-block: .65rem; cursor: pointer; }
 #report h3, #report h4 { font-size: 1rem; margin-block: 1rem .5rem; }
 #report section + section { border-top: 1px solid var(--color-hairline); margin-top: 1rem; }
 .usage-figure{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.25rem 1rem;padding:.25rem 0;font-variant-numeric:tabular-nums}
 .usage-figure bdi{font-weight:600}
+
+#tools form, .tool-actions { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; margin-block: .75rem; }
+#tools form label { flex: 0 0 100%; margin: 0; }
+#tools form :is(select, input, textarea) { flex: 1 1 12rem; min-width: 0; max-width: 100%; }
+#tools details + details { border-top: 1px solid var(--color-hairline); }
+#tools li { margin-block: .6rem; }
+#tools ul { padding-inline-start: 1rem; }
+#tools .ui-button { max-width: 100%; white-space: normal; overflow-wrap: anywhere; height: auto; min-height: 44px; }
+#manualCopy { width: 100%; }
+#toolStatus:empty { display: none; }
+#tools .report-top { z-index: 1; }
+@media (max-width: 530px) { #toolsTitle { grid-column: 1 / -1; } }

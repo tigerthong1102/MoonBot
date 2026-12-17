@@ -1,6 +1,5 @@
 body { margin: 0; overflow: auto; overflow-wrap: anywhere; font-size: 15px; line-height: 1.5; }
 main { max-width: 760px; padding: 24px clamp(16px, 5vw, 48px); margin: auto; }
-/* Keep the profile controls above the company panel even when the header wraps. */
 main:has(> #opc[open]:not([hidden])) {
   display: flex; flex-direction: column; box-sizing: border-box; height: 100dvh;
 }

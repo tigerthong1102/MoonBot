@@ -23,8 +23,9 @@ export function kenTurn(state, step, options = []) {
   const round = job?.independent && !job.staffCount ? councilRound("answer", history)
     : role === "audit" ? councilRound("critique", history)
     : role === "coordinator" ? councilRound("summary", history) : undefined;
-  const instruction = !step ? plan + (state.supportTeams ? delegation : "") : job
-    ? (job.reportsTo ? "Report just the assigned evidence, method, uncertainty and stop condition to your lead. Do not decide for another function. "
+  const instruction = !step ? plan + (state.supportTeams ? delegation : "") +
+    " Check the requested quantity, unit, scope and period before answering. When extracting a value, copy it from the applicable source. Never substitute a total for a unit value or vice versa." : job
+    ? (job.reportsTo ? "Write your report in the owner's language. Give your lead only the assigned evidence, method, uncertainty and stop condition. Stay within your function. "
         : job.level === "analysis" ? lead : "Deliver the requested draft directly. Omit unsupported features, availability and promises. ") +
       (job.staffCount ? "Check your staff independently against owner facts. Resolve conflicts with evidence. Give your own recommendation. " : "") +
       ((job.staffCount || !job.independent) && history.length ? dependent : "") +

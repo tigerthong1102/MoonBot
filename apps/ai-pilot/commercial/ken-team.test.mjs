@@ -784,4 +784,8 @@ test("simple and missing-evidence requests can finish without analysts or paid r
   assert.equal(calls.length,1);
   assert.match(calls[0].body.messages[0].content,/Solve routine internal requests directly/);
   assert.match(calls[0].body.messages[0].content,/Missing critical evidence/);
+  assert.match(calls[0].body.messages[0].content,/requested quantity, unit, scope and period/);
+  assert.match(calls[0].body.messages[0].content,/extracting a value, copy it/);
+  const staff=kenTurn({text:"Kiểm tra giờ máy",roles:[{independent:true,name:"X",reportsTo:"Y"}],history:[]},1);
+  assert.match(staff.body.messages[0].content,/report in the owner's language/);
 });

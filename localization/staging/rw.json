@@ -1,5 +1,5 @@
 {
-  "source": "1ba3985aa9cac1058b63f9852510e88103649cc7c9adede25a45b86706598c01",
+  "source": "61dc9a6d12a2725e9adc3b59b13fbda530f4c7e3034dc9d769329e20f62331d3",
   "desktop": {
     "brand.slogan": "Shyiraho itsinda ryawe rya AI",
     "native.accountChat.deviceLogin": "Iyandikishe cyangwa winjire",
@@ -73,9 +73,9 @@
     "mobile_otp": "Kode yo kuri imeyili",
     "mobile_standalone_chat": "Ganira udakoresheje mudasobwa",
     "mobile_browser_unavailable": "Shyiramo mushakisha kugira ngo ufungure ikiganiro.",
-    "mobile_code_uncertain": "Ntitwashoboye kwemeza ko kode yoherejwe. Reba muri imeyili yawe cyangwa usabe indi kode.",
+    "mobile_code_uncertain": "Ntitwashoboye kwemeza ko kode yoherejwe. Reba muri imeyili yawe mbere yo gusaba indi kode.",
     "mobile_sign_in_again": "Ongera winjire kugira ngo ukomeze kuganira",
-    "mobile_allow_drafts": "Ohereza imirimo ya mudasobwa kuri mudasobwa yanjye igenewe kuyakira",
+    "mobile_allow_drafts": "Ohereza imirimo ya mudasobwa nk’inyandiko z’agateganyo kuri mudasobwa yanjye igenewe kuyakira",
     "mobile_sign_out": "Sohoka muri konti",
     "mobile_logout_confirmation": "Urashaka kuvana iyi konti kuri iyi telefoni no gusaba seriveri gusoza iyi sesiyo yo kwinjira?",
     "mobile_logout_unconfirmed": "Konti yakuwe kuri iyi telefoni. Seriveri ntiyemeje ko sesiyo yarangiye.",
@@ -83,7 +83,7 @@
     "mobile_logout_previous_unconfirmed": "Seriveri ntiyemeje ko sesiyo yabanje yarangiye. Iri huza riracyari kuri telefoni.",
     "mobile_logout_replacement_retained": "Iri huza riracyari kuri telefoni. Risuzume mbere yo kongera kugerageza kurivanaho.",
     "mobile_erase_history": "Siba amateka y’ibiganiro bidasaba mudasobwa",
-    "mobile_erase_history_confirm": "Urashaka gusiba burundu ibiganiro byose by’iyi konti bidasaba mudasobwa mu bubiko bw’amakuru y’ibiganiro bukoreshwa ubu? Ibi ntibireba «Ubutumwa bwakiriwe», inyandiko z’ikofi y’ikoranabuhanga na kopi z’ingoboka.",
+    "mobile_erase_history_confirm": "Urashaka gusiba burundu ibiganiro byose by’iyi konti bidasaba mudasobwa mu bubiko bw’amakuru y’ibiganiro bukoreshwa ubu? Ubutumwa buri mu gice cyitwa «Ubutumwa bwakiriwe», inyandiko z’ikofi y’ikoranabuhanga na kopi z’ingoboka ntibizasibwa.",
     "mobile_wait_for_turn": "Tegereza ko iki cyiciro cy’ikiganiro kirangira",
     "mobile_auth_rate_limited": "Wagerageje kwinjira inshuro nyinshi cyane. Tegereza gato mbere yo kongera kugerageza.",
     "mobile_auth_unavailable": "Serivisi yo kwinjira ntiboneka. Ongera ugerageze nyuma.",

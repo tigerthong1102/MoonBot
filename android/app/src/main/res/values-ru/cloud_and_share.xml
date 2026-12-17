@@ -4,7 +4,7 @@
     <string name="ui_desktop_idle">В простое</string>
     <string name="ui_desktop_wait">Ожидание кадра…</string>
     <string name="ui_desktop_empty">Здесь пока ничего нет</string>
-    <string name="ui_desktop_reason">Снимки экрана компьютера создаются только во время работы этого бота.</string>
+    <string name="ui_desktop_reason">Захват экрана бота ведётся только во время его работы.</string>
     <string name="ui_desktop_open">Подключиться к облачному рабочему столу</string>
     <string name="ui_desktop_title">Подключиться к облачному рабочему столу?</string>
     <string name="ui_desktop_control">С этого устройства можно будет полностью управлять облачным компьютером, в том числе пользоваться всеми аккаунтами, в которые на нём выполнен вход.</string>

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="share_instruction_limit">La consigne facultative peut contenir jusqu’à 20 000 caractères.</string>
+    <string name="share_channel_images">Tous les bots susceptibles de répondre dans ce canal doivent utiliser un modèle qui prend en charge les images.</string>
+    <string name="share_bot_images">Le modèle actuel de %1$s ne prend pas en charge les images. Choisissez un autre bot ou partagez le contenu sans l’image.</string>
+    <string name="share_automatic">Automatique</string>
+    <string name="share_https">HTTPS sécurisé</string>
+    <string name="share_tailscale">Tailscale</string>
+    <string name="share_local_network">Réseau local</string>
+    <string name="share_bot">Bot</string>
+    <string name="share_channel">Canal</string>
+    <string name="share_bot_task">Bot · %1$s</string>
+    <string name="share_channel_task">Canal · %1$s</string>
+    <string name="share_not_paired">Ouvrez l’app StartupBot une fois après la mise à jour. Si ce téléphone n’est toujours pas connecté, associez-le avant de partager du contenu.</string>
+    <string name="share_no_destinations">Aucun bot ni canal ne peut encore recevoir ce contenu. Créez-en un sur votre ordinateur.</string>
+    <string name="share_image_update">Mettez à jour StartupBot sur cet ordinateur avant de partager des images.</string>
+    <string name="share_offline">Impossible de joindre %1$s. Gardez StartupBot ouvert et l’accès depuis le téléphone activé, puis réessayez.</string>
+    <string name="share_offline_unknown">Impossible de joindre votre ordinateur. Gardez StartupBot ouvert et l’accès depuis le téléphone activé, puis réessayez.</string>
+    <string name="share_empty">Aucun texte, lien, image ou document pris en charge à envoyer.</string>
+    <string name="share_too_many">Envoyez jusqu’à %1$d éléments à la fois.</string>
+    <string name="share_too_much_text">Ce texte est trop long pour être partagé. Envoyez un extrait plus court.</string>
+    <string name="share_file_limit">%1$s dépasse %2$d Mo.</string>
+    <string name="share_total_limit">La taille totale des fichiers dépasse %1$d Mo.</string>
+    <string name="share_unsupported">Le format de %1$s n’est pas pris en charge. Essayez un fichier PDF, texte, Word, Excel ou PowerPoint.</string>
+    <string name="share_unreadable">StartupBot n’a pas pu lire %1$s. Enregistrez une copie sur votre téléphone et partagez-la.</string>
+    <string name="share_upload_timeout">Le transfert a pris trop de temps. Vérifiez votre connexion et réessayez.</string>
+    <string name="share_unconfirmed">La réception du message n’a pas pu être confirmée. Vérifiez la discussion choisie avant de réessayer.</string>
+    <string name="share_generic">StartupBot n’a pas pu envoyer ce contenu.</string>
+    <string name="share_expired">L’association de ce téléphone a expiré. Ouvrez StartupBot et associez-le à nouveau.</string>
+    <string name="share_unlock">Déverrouillez ce téléphone et réessayez de partager le contenu.</string>
+    <string name="share_unavailable">Cette connexion enregistrée n’est plus disponible sur ce téléphone. Supprimez-la et associez à nouveau le téléphone.</string>
+    <string name="share_ignored_count">Éléments non pris en charge ignorés : %1$d</string>
+    <string name="share_link_count">Liens : %1$d</string>
+    <string name="share_text_count">Extraits de texte : %1$d</string>
+</resources>

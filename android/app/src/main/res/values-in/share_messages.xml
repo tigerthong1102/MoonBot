@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="share_instruction_limit">Instruksi opsional dapat berisi hingga 20.000 karakter.</string>
+    <string name="share_channel_images">Setiap bot yang dapat menjawab di saluran ini harus menggunakan model yang mendukung gambar.</string>
+    <string name="share_bot_images">Model yang digunakan %1$s saat ini tidak mendukung gambar. Pilih bot lain atau bagikan konten tanpa gambar.</string>
+    <string name="share_automatic">Otomatis</string>
+    <string name="share_https">Koneksi HTTPS aman</string>
+    <string name="share_tailscale">Tailscale</string>
+    <string name="share_local_network">Jaringan lokal</string>
+    <string name="share_bot">Bot</string>
+    <string name="share_channel">Saluran</string>
+    <string name="share_bot_task">Bot · %1$s</string>
+    <string name="share_channel_task">Saluran · %1$s</string>
+    <string name="share_not_paired">Buka aplikasi StartupBot sekali setelah memperbaruinya. Jika ponsel ini masih belum terhubung, sandingkan ponsel sebelum berbagi.</string>
+    <string name="share_no_destinations">Belum ada bot atau saluran tujuan. Buat bot atau saluran di komputer terlebih dahulu.</string>
+    <string name="share_image_update">Perbarui StartupBot di komputer ini sebelum membagikan gambar.</string>
+    <string name="share_offline">Tidak dapat terhubung ke %1$s. Biarkan StartupBot tetap terbuka dan pastikan akses dari ponsel aktif, lalu coba lagi.</string>
+    <string name="share_offline_unknown">Tidak dapat terhubung ke komputer Anda. Biarkan StartupBot tetap terbuka dan pastikan akses dari ponsel aktif, lalu coba lagi.</string>
+    <string name="share_empty">Tidak ada teks, tautan, gambar, atau dokumen yang didukung untuk dikirim.</string>
+    <string name="share_too_many">Kirim maksimal %1$d item sekaligus.</string>
+    <string name="share_too_much_text">Teks terlalu panjang untuk dibagikan. Kirim bagian yang lebih pendek.</string>
+    <string name="share_file_limit">%1$s lebih besar dari %2$d MB.</string>
+    <string name="share_total_limit">Ukuran total file melebihi %1$d MB.</string>
+    <string name="share_unsupported">%1$s bukan dokumen yang didukung. Coba gunakan PDF, teks, Word, Excel, atau PowerPoint.</string>
+    <string name="share_unreadable">StartupBot tidak dapat membaca %1$s. Simpan salinannya di ponsel, lalu bagikan salinan tersebut.</string>
+    <string name="share_upload_timeout">Proses unggah terlalu lama. Periksa koneksi Anda dan coba lagi.</string>
+    <string name="share_unconfirmed">Belum bisa dipastikan apakah pesan sudah sampai. Periksa chat yang dipilih sebelum mencoba lagi.</string>
+    <string name="share_generic">StartupBot tidak dapat mengirim konten ini.</string>
+    <string name="share_expired">Penyandingan ponsel ini sudah kedaluwarsa. Buka StartupBot dan sandingkan lagi.</string>
+    <string name="share_unlock">Buka kunci ponsel ini dan coba bagikan lagi.</string>
+    <string name="share_unavailable">Koneksi tersimpan ini tidak lagi tersedia di ponsel ini. Hapus koneksi, lalu sandingkan ulang ponsel.</string>
+    <string name="share_ignored_count">Item yang dilewati karena tidak didukung: %1$d</string>
+    <string name="share_link_count">Tautan: %1$d</string>
+    <string name="share_text_count">Cuplikan teks: %1$d</string>
+</resources>

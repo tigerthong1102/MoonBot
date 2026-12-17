@@ -1,5 +1,5 @@
 {
-  "source": "1ba3985aa9cac1058b63f9852510e88103649cc7c9adede25a45b86706598c01",
+  "source": "61dc9a6d12a2725e9adc3b59b13fbda530f4c7e3034dc9d769329e20f62331d3",
   "desktop": {
     "brand.slogan": "Bina pasukan AI anda",
     "native.accountChat.deviceLogin": "Daftar atau log masuk",
@@ -73,9 +73,9 @@
     "mobile_otp": "Kod melalui e-mel",
     "mobile_standalone_chat": "Berbual tanpa komputer",
     "mobile_browser_unavailable": "Pasang pelayar untuk membuka perbualan.",
-    "mobile_code_uncertain": "Kami tidak dapat mengesahkan sama ada kod telah dihantar. Semak e-mel anda atau minta kod lain.",
+    "mobile_code_uncertain": "Kami tidak dapat mengesahkan sama ada kod telah dihantar. Semak e-mel anda sebelum meminta kod lain.",
     "mobile_sign_in_again": "Log masuk semula untuk terus berbual",
-    "mobile_allow_drafts": "Hantar tugas desktop ke komputer penerima saya",
+    "mobile_allow_drafts": "Hantar tugas desktop sebagai draf ke komputer penerima saya",
     "mobile_sign_out": "Log keluar",
     "mobile_logout_confirmation": "Alih keluar akaun ini daripada telefon ini dan minta pelayan menamatkan sesi log masuk ini?",
     "mobile_logout_unconfirmed": "Akaun telah dialih keluar daripada telefon ini. Pelayan tidak mengesahkan bahawa sesi telah tamat.",
@@ -83,7 +83,7 @@
     "mobile_logout_previous_unconfirmed": "Pelayan tidak mengesahkan bahawa sesi sebelumnya telah tamat. Sambungan ini masih disimpan pada telefon.",
     "mobile_logout_replacement_retained": "Sambungan ini masih ada pada telefon. Semak dahulu sebelum cuba mengalih keluar sambungan ini lagi.",
     "mobile_erase_history": "Padam sejarah “Berbual tanpa komputer”",
-    "mobile_erase_history_confirm": "Padam secara kekal semua perbualan akaun ini dalam mod “Berbual tanpa komputer” daripada pangkalan data perbualan yang aktif? Tindakan ini tidak melibatkan “Peti masuk”, rekod dompet atau sandaran.",
+    "mobile_erase_history_confirm": "Padam secara kekal semua perbualan akaun ini dalam mod “Berbual tanpa komputer” daripada pangkalan data perbualan yang aktif? Mesej dalam “Peti masuk”, rekod dompet dan sandaran tidak akan dipadamkan.",
     "mobile_wait_for_turn": "Tunggu sehingga giliran ini selesai",
     "mobile_auth_rate_limited": "Terlalu banyak percubaan log masuk. Tunggu sebentar sebelum mencuba lagi.",
     "mobile_auth_unavailable": "Perkhidmatan log masuk tidak tersedia. Cuba lagi kemudian.",

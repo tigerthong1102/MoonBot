@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="ui_section_chief">总协调机器人</string>
-    <string name="ui_section_chief_conflict">每个部门只能有一个总协调机器人。请最多选择一个。如果此部门已有其他总协调机器人，请改选尚未指定总协调机器人的部门。</string>
+    <string name="ui_section_chief_conflict">每个分区只能有一个总协调机器人。请最多选择一个。如果此分区已有其他总协调机器人，请选择尚无总协调机器人的分区。</string>
     <string name="ui_section_pinned_stay">已置顶的机器人会一直留在“已置顶”中，直到你取消置顶。</string>
-    <string name="ui_section_at_limit">已选 100 个机器人，这是每个部门可选的最大数量。</string>
-    <string name="ui_section_under_limit">每个部门最多可选 100 个机器人。</string>
+    <string name="ui_section_at_limit">已选 100 个机器人，已达到分区上限。</string>
+    <string name="ui_section_under_limit">每个分区最多可选 100 个机器人。</string>
 </resources>

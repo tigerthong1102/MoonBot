@@ -59,6 +59,22 @@ class ThreadNavigationTest {
     }
 
     @Test
+    fun localizedFallbackMatchesOnlyBlankTitlesAndPreservesNamedThreads() {
+        val label = "Luồng chưa đặt tên"
+        val blank = task("current", " \n")
+        val named = task("named", " Untitled thread ")
+        val grouped = bot.copy(tasks = listOf(blank, named))
+        assertEquals(listOf(blank), grouped.threadGroups("CHƯA ĐẶT", untitled = label).single().tasks)
+        assertEquals(listOf(named), grouped.threadGroups("untitled", untitled = label).single().tasks)
+        assertEquals(label, Chat.BotChat(grouped).threadTitle(label, "Trò chuyện"))
+        assertEquals(label, Chat.BotChat(bot).threadTitle(label, "Trò chuyện"))
+        assertEquals("Untitled thread", Chat.BotChat(grouped.copy(threadId = "named")).threadTitle(label, "Trò chuyện"))
+        val room = Room("room", "current", "Room", emptyList(), GroupResponder("all"), "", false, 0.0)
+        assertEquals("Trò chuyện", Chat.RoomChat(room).threadTitle(label, "Trò chuyện"))
+        assertEquals(label, Chat.RoomChat(room.copy(tasks = listOf(blank))).threadTitle(label, "Trò chuyện"))
+    }
+
+    @Test
     fun closedThreadsRemainAccessibleWhenCurrentUnreadRunningWaitingOrManaging() {
         val closed = listOf("quiet", "current", "unread", "busy", "waiting", "queued").map {
             task(it).copy(closedBy = closer, unread = it == "unread", busy = it == "busy",

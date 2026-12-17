@@ -130,8 +130,9 @@ fun RosterScreen(navigator: CompanionNavigator) {
     }
 
     val summaries = remember(state, activityDetail) { state.chatSummaries(activityDetail) }
-    val rows = remember(summaries, query, state.queuedThreadIds) {
-        rosterThreadRows(summaries, query, state.queuedThreadIds)
+    val untitled = stringResource(R.string.ui_thread_untitled)
+    val rows = remember(summaries, query, state.queuedThreadIds, untitled) {
+        rosterThreadRows(summaries, query, untitled, state.queuedThreadIds)
     }
     val approvals = remember(state) { state.pendingApprovals }
     val waiting = remember(state, approvals) { RosterLayout.waitingChats(state, approvals) }

@@ -1,5 +1,5 @@
 {
-  "source": "1ba3985aa9cac1058b63f9852510e88103649cc7c9adede25a45b86706598c01",
+  "source": "61dc9a6d12a2725e9adc3b59b13fbda530f4c7e3034dc9d769329e20f62331d3",
   "desktop": {
     "brand.slogan": "Bygg ditt eget AI-team",
     "native.accountChat.deviceLogin": "Skapa konto eller logga in",
@@ -73,9 +73,9 @@
     "mobile_otp": "Kod via e-post",
     "mobile_standalone_chat": "Chatta utan dator",
     "mobile_browser_unavailable": "Installera en webbläsare för att öppna chatten.",
-    "mobile_code_uncertain": "Vi kunde inte bekräfta att koden skickades. Kolla din e-post eller begär en ny kod.",
+    "mobile_code_uncertain": "Vi kunde inte bekräfta att koden skickades. Kontrollera din e-post innan du begär en ny kod.",
     "mobile_sign_in_again": "Logga in igen för att fortsätta chatta",
-    "mobile_allow_drafts": "Skicka datorjobb till min mottagardator",
+    "mobile_allow_drafts": "Skicka datorjobb som utkast till min mottagardator",
     "mobile_sign_out": "Logga ut",
     "mobile_logout_confirmation": "Vill du ta bort kontot från den här mobilen och be servern avsluta den aktuella sessionen?",
     "mobile_logout_unconfirmed": "Kontot har tagits bort från den här mobilen. Servern bekräftade inte att sessionen avslutades.",
@@ -83,7 +83,7 @@
     "mobile_logout_previous_unconfirmed": "Servern bekräftade inte att den förra sessionen avslutades. Den här anslutningen finns kvar på mobilen.",
     "mobile_logout_replacement_retained": "Den här anslutningen finns kvar på mobilen. Kontrollera den innan du försöker ta bort den igen.",
     "mobile_erase_history": "Radera historiken för chattar utan dator",
-    "mobile_erase_history_confirm": "Vill du radera alla chattar utan dator för det här kontot permanent från den aktiva chattdatabasen? Inkorgen, posterna i plånboken och säkerhetskopiorna påverkas inte.",
+    "mobile_erase_history_confirm": "Vill du radera alla chattar utan dator för det här kontot permanent från den aktiva chattdatabasen? Meddelanden i inkorgen, posterna i plånboken och säkerhetskopiorna raderas inte.",
     "mobile_wait_for_turn": "Vänta tills den här chattomgången är klar",
     "mobile_auth_rate_limited": "För många inloggningsförsök. Vänta en stund och försök igen.",
     "mobile_auth_unavailable": "Inloggningstjänsten är inte tillgänglig. Försök igen senare.",

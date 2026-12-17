@@ -18,13 +18,13 @@
     <string name="ui_thread_untitled">未命名對話</string>
     <string name="ui_run_deleted">已刪除的 AI 代理程式</string>
     <string name="ui_run_maus">這台電腦</string>
-    <string name="ui_run_cloud">雲端虛擬機器</string>
+    <string name="ui_run_cloud">Cloud 虛擬機器</string>
     <string name="ui_run_paused">已暫停</string>
     <string name="ui_run_needs_you">待你處理</string>
     <string name="ui_run_completed">已完成</string>
     <string name="ui_run_maus_note">使用已配對電腦上為這個 AI 代理程式選擇的模型和電腦設定。</string>
     <string name="ui_run_cloud_note">AI 代理程式及其工具會在專屬的 Box 虛擬機器中執行。每次執行時，虛擬機器都會自動喚醒。請讓 StartupBot 保持執行，排程器才能啟動工作。</string>
-    <string name="ui_run_blocked_note">已保留原有的雲端虛擬機器選項。已配對的電腦必須先設定 Box API 金鑰，且有可用的 Box 代理程式，才能執行這項工作。</string>
+    <string name="ui_run_blocked_note">已保留原有的「Cloud 虛擬機器」設定。已配對的電腦必須先設定 Box API 金鑰，且有可用的 Box 代理程式，才能執行這項工作。</string>
     <string name="ui_run_limit">最長 %1$s 分鐘</string>
     <string name="ui_run_limit_info">選填。每次執行達到時間上限後就會自動停止。這項設定不會改變例行工作的執行頻率。</string>
     <string name="ui_desktop_browser">這支手機沒有可用來開啟雲端桌面的瀏覽器。</string>

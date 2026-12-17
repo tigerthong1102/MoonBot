@@ -1,5 +1,5 @@
 {
-  "source": "1ba3985aa9cac1058b63f9852510e88103649cc7c9adede25a45b86706598c01",
+  "source": "61dc9a6d12a2725e9adc3b59b13fbda530f4c7e3034dc9d769329e20f62331d3",
   "desktop": {
     "brand.slogan": "Dhis kooxdaada AI",
     "native.accountChat.deviceLogin": "Isdiiwaangeli ama soo gal",
@@ -73,9 +73,9 @@
     "mobile_otp": "Koodhka iimaylka",
     "mobile_standalone_chat": "Wada sheekeyso adigoon kombiyuutar isticmaalin",
     "mobile_browser_unavailable": "Ku rakib biraawsar si aad u furto wada sheekeysiga.",
-    "mobile_code_uncertain": "Ma aannu xaqiijin karin in koodhka la diray. Eeg iimaylkaaga ama codso koodh kale.",
+    "mobile_code_uncertain": "Ma aannu xaqiijin karin in koodhka la diray. Eeg iimaylkaaga ka hor intaadan codsan koodh kale.",
     "mobile_sign_in_again": "Mar kale soo gal si aad u sii wada sheekeysato",
-    "mobile_allow_drafts": "Hawlaha kombiyuutarka u dir kombiyuutarkayga qaabila",
+    "mobile_allow_drafts": "Hawlaha kombiyuutarka oo qabyoqoraal ah u dir kombiyuutarkayga qaabila",
     "mobile_sign_out": "Ka bax akoonka",
     "mobile_logout_confirmation": "Ma rabtaa in akoonkan laga saaro taleefankan oo server-ka laga codsado inuu soo afjaro kalfadhigan soo gelidda?",
     "mobile_logout_unconfirmed": "Akoonka waa laga saaray taleefankan. Server-ku ma xaqiijin in kalfadhigu dhammaaday.",
@@ -83,7 +83,7 @@
     "mobile_logout_previous_unconfirmed": "Server-ku ma xaqiijin in kalfadhigii hore dhammaaday. Xiriirkani weli wuu ku jiraa taleefanka.",
     "mobile_logout_replacement_retained": "Xiriirkani weli wuu ku jiraa taleefanka. Hubi ka hor intaadan mar kale isku dayin inaad ka saarto.",
     "mobile_erase_history": "Tirtir taariikhda wada sheekeysiga aan kombiyuutar u baahnayn",
-    "mobile_erase_history_confirm": "Ma rabtaa in dhammaan wada sheekeysiyada akoonkan ee aan kombiyuutar u baahnayn si joogto ah looga tirtiro kaydka xogta wada sheekeysiga ee hadda la isticmaalo? Tani ma saamaynayso “Farriimaha soo galay”, diiwaannada jeebka elektaroonigga ah iyo nuqullada kaydka ah.",
+    "mobile_erase_history_confirm": "Ma rabtaa in dhammaan wada sheekeysiyada akoonkan ee aan kombiyuutar u baahnayn si joogto ah looga tirtiro kaydka xogta wada sheekeysiga ee hadda la isticmaalo? Farriimaha ku jira “Farriimaha soo galay”, diiwaannada jeebka elektaroonigga ah iyo nuqullada kaydka ah lama tirtiri doono.",
     "mobile_wait_for_turn": "Sug inta uu wareeggani dhammaanayo",
     "mobile_auth_rate_limited": "Waxaa la isku dayay in la soo galo marar aad u badan. Wax yar sug, ka dibna mar kale isku day.",
     "mobile_auth_unavailable": "Adeegga soo gelidda lama heli karo. Mar kale isku day hadhow.",

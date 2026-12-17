@@ -1,5 +1,5 @@
 {
-  "source": "1ba3985aa9cac1058b63f9852510e88103649cc7c9adede25a45b86706598c01",
+  "source": "61dc9a6d12a2725e9adc3b59b13fbda530f4c7e3034dc9d769329e20f62331d3",
   "desktop": {
     "brand.slogan": "Hibe otu AI gị",
     "native.accountChat.deviceLogin": "Mepee akaụntụ ma ọ bụ banye",
@@ -73,9 +73,9 @@
     "mobile_otp": "Koodu e ji email ziga",
     "mobile_standalone_chat": "Kpaa nkata n’enweghị kọmputa",
     "mobile_browser_unavailable": "Wụnye ihe nchọgharị ka ị mepee mkparịta ụka.",
-    "mobile_code_uncertain": "Anyị enweghị ike ịchọpụta ma e zipụrụ koodu ahụ. Lelee email gị ma ọ bụ rịọ koodu ọzọ.",
+    "mobile_code_uncertain": "Anyị enweghị ike ịchọpụta ma e zipụrụ koodu ahụ. Lelee email gị tupu ị rịọ koodu ọzọ.",
     "mobile_sign_in_again": "Banye ọzọ ka ị gaa n’ihu na mkparịta ụka",
-    "mobile_allow_drafts": "Zipụ ọrụ desktọpụ gaa na kọmputa m na-anata ha",
+    "mobile_allow_drafts": "Zipụ ọrụ desktọpụ dị ka ihe odide mbụ gaa na kọmputa m na-anata ha",
     "mobile_sign_out": "Pụọ n’akaụntụ",
     "mobile_logout_confirmation": "À ga-ewepụ akaụntụ a n’ekwentị a ma rịọ sava ka ọ kwụsị oge nbanye a?",
     "mobile_logout_unconfirmed": "E wepụrụ akaụntụ ahụ n’ekwentị a. Sava enyeghị nkwenye na oge nbanye ahụ agwụla.",
@@ -83,7 +83,7 @@
     "mobile_logout_previous_unconfirmed": "Sava enyeghị nkwenye na oge nbanye gara aga agwụla. Njikọ a ka dị n’ekwentị a.",
     "mobile_logout_replacement_retained": "Njikọ a ka dị n’ekwentị a. Lelee ya tupu ị nwaa iwepụ ya ọzọ.",
     "mobile_erase_history": "Hichapụ ndekọ mkparịta ụka e mere n’enweghị kọmputa",
-    "mobile_erase_history_confirm": "À ga-ehichapụ mkparịta ụka niile e mere n’enweghị kọmputa n’akaụntụ a kpamkpam n’ebe nchekwa data mkparịta ụka a na-eji ugbu a? Nke a agaghị emetụta “Ozi mbata”, ndekọ akpa ego ma ọ bụ nnomi ndabere.",
+    "mobile_erase_history_confirm": "À ga-ehichapụ mkparịta ụka niile e mere n’enweghị kọmputa n’akaụntụ a kpamkpam n’ebe nchekwa data mkparịta ụka a na-eji ugbu a? A gaghị ehichapụ ozi ndị dị na “Ozi mbata”, ndekọ akpa ego ma ọ bụ nnomi ndabere.",
     "mobile_wait_for_turn": "Chere ka agba mkparịta ụka a gwụ",
     "mobile_auth_rate_limited": "Ị nwaala ịbanye ugboro karịrị akarị. Chere ntakịrị tupu ị nwaa ọzọ.",
     "mobile_auth_unavailable": "Ọrụ nbanye adịghị ugbu a. Nwaa ọzọ ma e mechaa.",

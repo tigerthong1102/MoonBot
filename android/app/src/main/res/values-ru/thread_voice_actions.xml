@@ -11,7 +11,7 @@
     <string name="ui_voice_replace_key">Заменить ключ</string>
     <string name="ui_voice_save_key">Сохранить ключ</string>
     <string name="ui_choose_custom_repeat_interval">Задать свой интервал повтора</string>
-    <string name="ui_repeat_interval_minutes">Повтор каждые %1$s минут</string>
+    <string name="ui_repeat_interval_minutes">Интервал повтора: %1$s мин</string>
     <string name="ui_alignment_time">Время начала повторов</string>
     <string name="ui_update_thread_failure">Не удалось обновить эту ветку. Попробуйте ещё раз.</string>
     <string name="ui_pin">Закрепить</string>

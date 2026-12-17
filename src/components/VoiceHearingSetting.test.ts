@@ -17,3 +17,11 @@ describe("languageOptions", () => {
     expect(languageOptions("")).toHaveLength(HEAR_LANGUAGES.length);
   });
 });
+
+it.each([["zh-TW", "Traditional Chinese"], ["zh-CN", "Simplified Chinese"], ["zh_Hans", "Simplified Chinese"], ["zh-SG", "Simplified Chinese"]])(
+  "uses Chinese script names for the saved speech locale %s", (code, name) => {
+    const options = languageOptions(code);
+    expect(options.filter(option => option.name === name)).toEqual([{ code, name }]);
+    expect(options.filter(option => option.name === "Simplified Chinese")).toHaveLength(1);
+  },
+);

@@ -1,4 +1,5 @@
 import { useContext, useState } from "react";
+import { chineseScript } from "../../shared/localization/languages";
 import { api, type ConfigStatus } from "@/state/store";
 import { sameFields, useStoreDispatch, useStoreSelector } from "@/state/store-select";
 import { intlLocale, t } from "@/lib/i18n";
@@ -14,14 +15,25 @@ export const HEAR_LANGUAGES = [
 
 /** The picker's languages, plus the saved code when it is one the list does not offer, so the picker never shows "automatic" for it. */
 export function languageOptions(saved = ""): Array<{ code: string; name: string }> {
+  const locale = intlLocale();
   let names: Intl.DisplayNames | null = null;
   try {
-    names = new Intl.DisplayNames([intlLocale()], { type: "language" });
+    names = new Intl.DisplayNames([locale], { type: "language" });
   } catch {
     // Without display names the codes themselves are shown.
   }
-  const codes: readonly string[] = saved && !(HEAR_LANGUAGES as readonly string[]).includes(saved) ? [...HEAR_LANGUAGES, saved] : HEAR_LANGUAGES;
-  return codes.map((code) => ({ code, name: names?.of(code) ?? code })).sort((a, b) => a.name.localeCompare(b.name, intlLocale()));
+  const codes: string[] = [...HEAR_LANGUAGES];
+  if (saved && !codes.includes(saved)) {
+    const equivalent = codes.indexOf(chineseScript(saved)?.id ?? "");
+    if (equivalent >= 0) codes[equivalent] = saved;
+    else codes.push(saved);
+  }
+  return codes.map((code) => {
+    const script = chineseScript(code);
+    if (script && /^zh(?:-|$)/i.test(locale)) return { code, name: script.native };
+    if (script && /^en(?:-|$)/i.test(locale)) return { code, name: script.english };
+    return { code, name: names?.of(script?.tag ?? code) ?? script?.native ?? code };
+  }).sort((a, b) => a.name.localeCompare(b.name, locale));
 }
 
 /** "Hear me with ElevenLabs": dictation and Take turns go to Scribe with the person's own key, in the language they pick.

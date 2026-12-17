@@ -462,3 +462,11 @@ describe("renaming a new bot before its card is answered", () => {
     expect(plain.greeting().setupChoicesUpdating).toBeUndefined();
   });
 });
+
+it.each([
+  ["zh", "Simplified Chinese"], ["zh-tw", "Traditional Chinese"], ["zh-HK", "Traditional Chinese"],
+  ["zh-Hant-CN", "Traditional Chinese"], ["zh-SG", "Simplified Chinese"],
+])("uses Chinese script names without changing the setup code %s", (languageCode, language) => {
+  const basis = suggestionBasis({ name: "Scout" } as BotRecord, { bots: [], shared: false, languageCode, canBrowse: false });
+  expect(basis).toMatchObject({ language, languageCode });
+});

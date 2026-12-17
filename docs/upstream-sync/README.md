@@ -26,6 +26,19 @@ git -c rerere.enabled=true -c rerere.autoupdate=false -c merge.conflictStyle=dif
 
 The builder uses a temporary Git index. It compares the entire filtered tree to the declared original-minus-exclusions set, transfers objects reachable from that tree alone, and creates a single-parent commit with a reproducible identity and timestamp. The vendor commit records the policy digest. A repeat run with the same inputs must produce the same commit ID. The product merge preserves both parents. During a merge, `git ls-files --unmerged` lists the outstanding index stages. Re-running the vendor merge in an existing unresolved checkout discards the benefit of the saved work.
 
+## Preserve language names
+
+After resolving conflicts and before creating the product merge commit, restore the script labels in the product checkout. Keep the vendor tree intact.
+
+```sh
+python3 -B scripts/l10n/chinese_names.py --write
+git diff
+pnpm i18n:verify
+pnpm exec vitest run src/locales/registry.test.ts src/components/VoiceHearingSetting.test.ts server/host/first-hour.test.ts server/setup-suggestions.test.ts
+```
+
+Use 简体中文 and 繁體中文 as the native names. Use Simplified Chinese and Traditional Chinese for the corresponding English names. Keep `zh`, `zh-tw`, the platform mappings and regional aliases for saved choices and fallback. Check new language lists, `Intl.DisplayNames` calls and model prompts for regional labels. Prefer the shipping registry and `chineseScript` for Chinese script choices. Preserve genuine territory names in settings for billing, currency, time zones and service regions. Stage the reviewed changes along with the merge.
+
 ## Verify the result
 
 From the product worktree run the inventory against an immutable product commit containing the vendor merge. Supply the full original-source object store, installed frozen workspace dependencies and Mergiraf 0.20.0. The runner reproduces structural merges and parsed TypeScript source comparisons, then binds the content-reviewed decision ledgers beside the manifest. Any open row or stale decision produces a failure status. The inventory CLI documents the per-path decision fingerprint and requires repository evidence for manual exceptions. Store the acceptance attestation in a subsequent evidence commit or outside the candidate so it can reference the exact tested SHA.

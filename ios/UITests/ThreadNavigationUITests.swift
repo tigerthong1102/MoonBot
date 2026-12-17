@@ -32,6 +32,7 @@ final class ThreadNavigationUITests: XCTestCase {
     @MainActor
     func testRosterShowsFolderThreadsAndSwitchesLocally() {
         let app = launchPreview()
+        XCTAssertTrue(app.staticTexts["paired-computer-status"].exists)
         openGmail(in: app)
         assertThread("Triage Gmail", in: app)
 
@@ -138,6 +139,9 @@ final class ThreadNavigationUITests: XCTestCase {
     @MainActor
     func testStandaloneRosterAndComposerOnlyOfferAccountActions() {
         let app = launchPreview(standalone: true)
+        XCTAssertTrue(app.staticTexts["Threads"].exists)
+        XCTAssertFalse(app.staticTexts["paired-computer-status"].exists)
+        recordScreenshot("Account threads without a computer status", in: app)
         XCTAssertTrue(app.buttons["New thread"].exists)
         XCTAssertFalse(app.buttons["New bot"].exists)
         XCTAssertFalse(app.buttons["New group"].exists)

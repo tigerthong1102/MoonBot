@@ -194,10 +194,13 @@ struct ChatListView: View {
                 Text("Threads")
                     .font(.system(size: 17, weight: .semibold))
                     .foregroundStyle(Color.primary)
-                headerSubtitle
-                    .font(.system(size: 13))
-                    .foregroundStyle(Color.secondary)
-                    .lineLimit(1)
+                if !session.isMobileAccount {
+                    headerSubtitle
+                        .font(.system(size: 13))
+                        .foregroundStyle(Color.secondary)
+                        .lineLimit(1)
+                        .accessibilityIdentifier("paired-computer-status")
+                }
             }
 
             Spacer(minLength: 8)

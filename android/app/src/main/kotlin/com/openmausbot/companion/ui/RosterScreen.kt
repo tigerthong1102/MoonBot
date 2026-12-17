@@ -199,7 +199,7 @@ fun RosterScreen(navigator: CompanionNavigator) {
         Column(modifier = Modifier.fillMaxSize()) {
             RosterHeader(
                 name = connection?.name,
-                status = status,
+                subtitle = RosterLayout.headerSubtitle(connection?.name, status, standalone = connection?.isMobileAccount == true),
                 onSettings = { navigator.push(Destination.Settings) },
             )
             StatusBanner()
@@ -469,7 +469,7 @@ private val StringSetSaver = listSaver<Set<String>, String>(
 )
 
 @Composable
-private fun RosterHeader(name: String?, status: Session.Status, onSettings: () -> Unit) {
+private fun RosterHeader(name: String?, subtitle: String?, onSettings: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -494,13 +494,15 @@ private fun RosterHeader(name: String?, status: Session.Status, onSettings: () -
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             Text(stringResource(R.string.ui_threads), fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-            Text(
-                text = RosterLayout.headerSubtitle(name, status),
-                fontSize = 13.sp,
-                color = secondaryTint,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            if (subtitle != null) {
+                Text(
+                    text = subtitle,
+                    fontSize = 13.sp,
+                    color = secondaryTint,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
 
         PersonalInboxButton(compact = true)

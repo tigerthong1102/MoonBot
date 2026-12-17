@@ -24,9 +24,9 @@ cancellation using controlled transports. They do not contact a paid provider.
 
 ## On-device acceptance
 
-1. Start with a signed test build and no paired computer. Sign in, enable
-   history for the test account, decline AI sharing once and verify the unsent
-   draft remains. No provider call should occur.
+1. Start with a signed test build and no paired computer. Sign in and verify
+   that Threads has no computer status subtitle. Decline AI sharing once and
+   verify the unsent draft remains. No provider call should occur.
 2. On a normal streaming route, leave both clients idle for five minutes.
    Expect one feed per client with heartbeats. A healthy feed should not
    restart on a four-minute timer. Check deltas and the final reply separately.
@@ -47,6 +47,16 @@ cancellation using controlled transports. They do not contact a paid provider.
    selected conversation retains its own messages. Create, edit, undo removal
    and remove a test reminder. Review and cancel a schedule without authorizing
    any runs. Export a synthetic transcript without sending it outside the app.
+
+7. Open a conversation with at least three pages of messages. Load older
+   pages. With the greeting delayed, update a different conversation and
+   then append to the open one. Verify that the overlapping text history
+   stays in order without duplicates. An empty replacement history or a
+   change of owner must remove the old text.
+8. Switch from Wi-Fi to cellular and back. Verify the draft on the first
+   switch and open a known reply after a cold launch on each network.
+   Check that connection errors are still visible. In paired mode, verify
+   that the name of the computer remains visible under Threads.
 
 ## Account storage and first send
 

@@ -3,7 +3,7 @@ on:
   pull_request:
     paths:
       - .github/workflows/desktop-notices.yml
-      - compliance/artifact.py
+      - compliance/**
       - scripts/preserve-electron-notices.mjs
       - third_party/cua-driver/**
       - electron-builder.yml

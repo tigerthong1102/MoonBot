@@ -174,9 +174,16 @@ Apache terms. `python3 -B -m unittest discover -s compliance` checks the
 affected upgrade. The ordinary dependency guard applies to all changes
 outside this cohort too.
 
-The 15 unresolved names and two conditionally documented tool dependencies
+The 13 unresolved names, two build-only tools and two scoped dependencies
 are excluded by default. File hashes cover 249 recognizable files, including
 copies under another path. An unresolved match blocks internal qualification.
+
+All four published files of keyv 4.5.4 match packages/keyv at
+`jaredwray/keyv@e4d608eccdfc094b80f6e9545c5307ee0810af72`, including
+the source manifest. The repository MIT license retains two credit lines.
+All six files of read-binary-file-arch 1.0.6 match its release tag. The
+README and manifest declare MIT, with the author in the manifest. Neither
+tool is qualified for inclusion in the product.
 
 Cloud Home includes pnpm 10.33.0 (npm archive SHA-256
 `bfcc1bcbad279b13a516c446a75b3c58b6904b45d57a1951411015e50b751a80`).

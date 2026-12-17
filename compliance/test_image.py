@@ -5,7 +5,7 @@ import tarfile
 from tempfile import TemporaryDirectory
 import unittest
 
-from guard import Guard
+from guard import Guard, ROOT
 from image import cloud_home_inputs, copyright_path, members, verify_layer_input, verify_tool_files
 from inputs import exclusions
 
@@ -21,6 +21,15 @@ def archive(items):
 
 
 class ImageTest(unittest.TestCase):
+    def test_docker_context_retains_third_party_notice_sources(self):
+        rules = (ROOT/'.dockerignore').read_text().splitlines()
+        excluded = rules.index('third_party/*')
+        for line in (ROOT/'Dockerfile').read_text().splitlines():
+            if line.startswith('COPY --from=build /src/third_party/'):
+                source = line.split()[2].removeprefix('/src/')
+                self.assertTrue((ROOT/source).exists(), source)
+                self.assertIn('!third_party/'+source.split('/')[1], rules[excluded+1:], source)
+
     def test_home_tool_is_bound_to_path_hash_and_visible_notice(self):
         pins = cloud_home_inputs(Guard().policy)
         _, denied = exclusions()

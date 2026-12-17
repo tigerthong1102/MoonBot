@@ -61,6 +61,7 @@ third_party/*
 !third_party/psychoscript
 !third_party/t3-code
 !third_party/cloudflared
+!third_party/cloud-home
 !third_party/onepassword-sdk
 !third_party/native-runtime
 integrations

@@ -10,6 +10,8 @@ on:
     paths:
       - Dockerfile
       - .dockerignore
+      - compliance/**
+      - third_party/cloud-home/**
       - deploy/**
       - server/**
       - src/**
@@ -23,6 +25,8 @@ on:
     paths:
       - Dockerfile
       - .dockerignore
+      - compliance/**
+      - third_party/cloud-home/**
       - deploy/**
       - server/bot-box/**
       - server/procs.ts

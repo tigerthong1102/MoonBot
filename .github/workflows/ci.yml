@@ -80,10 +80,20 @@ jobs:
       - name: Check commercial license boundaries on every CI scope
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PR_BASE_REF: ${{ github.event.pull_request.base.ref }}
         run: |
           set -euo pipefail
           base=${BASE:-HEAD}
           test "$base" != 0000000000000000000000000000000000000000 || base=HEAD
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            # GitHub can create the test merge after the base in the event has advanced.
+            read -r first second extra <<< "$(git show -s --format=%P HEAD)"
+            test -z "$extra" && test "$second" = "$PR_HEAD" || exit 1
+            git merge-base --is-ancestor "$base" "$first"
+            git merge-base --is-ancestor "$first" "refs/remotes/origin/$PR_BASE_REF"
+            base=$first
+          fi
           python3 -B -m unittest discover -s compliance
           if git cat-file -e "$base:compliance/guard.py" 2>/dev/null; then
             trusted=$(mktemp -d)

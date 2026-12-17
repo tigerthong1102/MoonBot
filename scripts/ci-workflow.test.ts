@@ -325,6 +325,11 @@ describe("CI concurrency", () => {
     // Then the one test that needs root on a real kernel (the browsers' memory limit), which fails rather than skips there.
     expect(buildRuns).toHaveLength(6);
     expect(buildRuns[4]).toBe('python3 -B compliance/artifact.py web dist "$RUNNER_TEMP/web.cdx.json"');
+    const preflight = workflow.jobs.static.steps[1].run!;
+    expect(preflight).toContain('test "$second" = "$PR_HEAD"');
+    expect(preflight).toContain('git merge-base --is-ancestor "$base" "$first"');
+    expect(preflight).toContain('git merge-base --is-ancestor "$first" "refs/remotes/origin/$PR_BASE_REF"');
+    expect(preflight.indexOf('base=$first')).toBeGreaterThan(preflight.indexOf('git merge-base --is-ancestor "$first"'));
     expect(workflow.jobs.static.steps[1].run).toContain('compliance/guard.py" post --repo "$PWD" --base "$base"');
     expect(buildRuns[5]).toMatch(/sudo setpriv .*--bounding-set=-sys_admin.*OMB_CGROUP_TEST=require .*vitest run server\/browser\/memory-cgroup\.linux\.test\.ts/s);
     for (const run of ["pnpm typecheck", "pnpm check:electron", "pnpm exec vite build"]) {

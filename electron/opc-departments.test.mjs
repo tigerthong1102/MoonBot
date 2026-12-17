@@ -1926,6 +1926,18 @@ it("uses the selected local model once to interpret constraints and computes the
   expect(job.providerCostMicros).toBe(0);
 });
 
+it("lets the owner revise the original selection count and track the corrected decision",async()=>{
+  const request="Maximize benefit. Seats/time caps 5/9. X 3/4/6 Y 4/2/7 Z 2/5/5. Choose at most one option.";
+  const {store,execute,job,calls}=await setup("ken",request,undefined,undefined,{direct:true});
+  expect(job.summary.decision.split("\n")[0]).toContain("· Y");
+  const ask={...execute,action:"kenMeet",target:"ken",limit:2,question:"Choose at most two options."};
+  const revised=(await store.run(ask)).data;
+  expect(revised.objective.room[0].answer.split("\n")[0]).toContain("· X + Z");
+  const accepted=await store.run({...execute,action:"kenAccept",revision:revised.revision,checkedFacts:true,trackTurn:1});
+  expect(accepted.data.objective.trackTurn).toBe(1);
+  expect(calls).toHaveLength(2);
+});
+
 it("requires a resolved selection before a direct decision can be tracked",async()=>{
   const request="Maximize benefit. Seats/time caps 5/9. X 3/4/6 Y 4/2/7 Z 2/5/5.";
   const {store,execute}=await setup("ken",request,undefined,undefined,{direct:true});

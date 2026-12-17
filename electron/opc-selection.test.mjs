@@ -188,3 +188,22 @@ it("resumes only after the owner clarifies the same column",()=>{
   expect(check("Trần giờ 9.")).toContain("nhiều mức trần tiền");
   expect(check("Trần tiền 40.").split("\n")[0]).toContain("· B");
 });
+
+it("applies corrections to the same selection count while preserving other limits",()=>{
+  const check=(data,locale="en")=>{
+    const plan=selectionTask({goal:task,...data},locale);
+    return plan.read(classify(plan));
+  };
+  const goal=task+" Choose at most one option.";
+  expect(check({goal,question:"Choose at most two options."}).answer.split("\n")[0]).toContain("· X + Y");
+  expect(check({goal,previous:{question:"Cash limit 30."},question:"Choose at most two options."}).answer.split("\n")[0]).toContain("· Y + Z");
+  expect(check({earlierQuestions:["Select exactly two options."],question:"Select exactly one option."}).answer.split("\n")[0]).toMatch(/· X(?! \+)/u);
+  expect(check({goal:task+" Pick at least three items.",question:"Pick at least two items."}).answer.split("\n")[0]).toContain("· X + Y");
+  const conflict="Choose at most two items. Choose at most one item.";
+  expect(check({goal,question:conflict}).needsClarification).toBe(true);
+  expect(check({previous:{question:conflict},question:"Cash limit 30."}).needsClarification).toBe(true);
+  expect(check({previous:{question:conflict},question:"Choose at most two items. Choose at most two items."}).answer.split("\n")[0]).toContain("· X + Y");
+  expect(check({goal,question:"Choose at most two items per region."}).needsClarification).toBe(true);
+  const vi="Tối đa hóa lợi ích. Giờ/tiền trần 7/50. X 4/30/18 Y 3/18/15 Z 1/7/9. Chọn tối đa một phương án.";
+  expect(check({goal:vi,question:"Chọn tối đa hai phương án."},"vi").answer.split("\n")[0]).toContain("· X + Y");
+});

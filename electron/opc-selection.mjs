@@ -44,7 +44,7 @@ function countRule(text) {
   const exact=["exactly","đúng","chính xác"].includes(bound) || (!bound && !/^(?:chỉ|only) /u.test(clause));
   const minimum=["at least","ít nhất","tối thiểu"].includes(bound);
   const op=exact?"exact":minimum?"minimum":"maximum";
-  return {text,options:{[op+" number of selected items"]:{op,keys:[],values:[count]}}};
+  return {text,countOp:op,count,options:{[op+" number of selected items"]:{op,keys:[],values:[count]}}};
 }
 
 function explicitLimit(clause,names) {
@@ -209,7 +209,17 @@ export function selectionTask(data,locale) {
     return rule && {...rule,turn};
   }));
   const scope=constraints.filter(r=>r?.options["scope or wording only"]);
-  const rules=constraints.filter(r=>!scope.includes(r));
+  const latest=new Map();
+  for (const rule of constraints) if (rule?.countOp) latest.set(rule.countOp,rule.turn);
+  const counts=new Set();
+  const rules=constraints.filter(rule=>{
+    if (!rule?.countOp) return !scope.includes(rule);
+    if (rule.turn!==latest.get(rule.countOp)) return false;
+    const key=rule.countOp+"/"+rule.count;
+    if (counts.has(key)) return false;
+    counts.add(key);
+    return true;
+  });
   if (scope.length) rules.unshift({...scope[0],text:scope.map(r=>r.text).join(". ")});
   const fields={},choices={};
   if (rules.length<=16 && rules.every(Boolean)) {

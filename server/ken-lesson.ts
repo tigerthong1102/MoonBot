@@ -1,8 +1,21 @@
 import { createHash } from "node:crypto";
 import { redactSecretsInText } from "../shared/redact.ts";
+import { narrowsNativeTools } from "../shared/tool-scope.ts";
+import { TOOL_SCOPE_SUPPORT } from "../shared/tool-scope-support.ts";
 import type { WireMessage } from "../shared/wire.ts";
 import { lessonCommand, ownerLesson, personal } from "./skill-lesson.ts";
 import type { TaskRecord } from "./task-record.ts";
+
+// A private lesson may not inherit an MCP server or a prior tool session.
+// MCP-only drivers handle their native tools separately via noTools or shell confinement.
+export function privateLessonSettings(engine: string, original: unknown, confined: boolean) {
+  const mcpOnly = TOOL_SCOPE_SUPPORT[engine as keyof typeof TOOL_SCOPE_SUPPORT] === "mcp";
+  return {
+    toolScope: { allow: mcpOnly && !narrowsNativeTools(original) ? ["native:*"] : [] },
+    noTools: true, noEngineImages: true as const, mcpFromUserConfig: false,
+    sessionReset: true, resumeCursor: undefined, ...(confined ? { guestConfined: true } : {}),
+  };
+}
 
 // Only references and fingerprints belong in the task. The owner's original messages
 // stay in their private conversation and cease to be a source when that branch goes away.

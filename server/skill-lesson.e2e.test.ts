@@ -5,7 +5,7 @@ import { ownTurnText } from "./testing/room-handoff-agent.ts";
 import { waitForExit } from "./testing/cleanup.ts";
 
 it("keeps reviewed lessons out of a specialist bot's skills even with automatic sharing", async () => {
-  const fixture = await launchVerificationServer({});
+  const fixture = await launchVerificationServer({ FAKE_CLAUDE_VERSION: "2.1.284", FAKE_CLAUDE_TOOL_CALLS: "[]" });
   try {
     const { url } = fixture.info;
     const cli = (...args: string[]) => runControlOmb([...args, "--url", url]) as Promise<any>;

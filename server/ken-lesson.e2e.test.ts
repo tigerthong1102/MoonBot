@@ -5,7 +5,7 @@ import { ownTurnText } from "./testing/room-handoff-agent.ts";
 import { waitForExit } from "./testing/cleanup.ts";
 
 it("keeps reviewed company procedures out of the default CEO's other tasks, recall and skills", async () => {
-  const fixture = await launchVerificationServer({});
+  const fixture = await launchVerificationServer({ FAKE_CLAUDE_VERSION: "2.1.284", FAKE_CLAUDE_TOOL_CALLS: "[]" });
   try {
     const { url } = fixture.info;
     const cli = (...args: string[]) => runControlOmb([...args, "--url", url]) as Promise<any>;
@@ -17,15 +17,27 @@ it("keeps reviewed company procedures out of the default CEO's other tasks, reca
     await api("config", { features: { skillAuthoring: true, skillsLibrary: true, shareLearnedSkills: "auto", autoRecall: true } }, "PATCH");
     const bot = (await api("bots?messages=0")).bots.find((b: any) => b.defaultBot && b.chiefOfStaff);
     const base = "bots/" + bot.id;
+    await api(base, { approvalMode: "full", applyToAllThreads: true }, "PATCH");
     const task = async () => (await api(base + "/tasks", { title: "Packing" })).task.threadId;
     const skills = async () => (await api(base + "/skills")).skills.map((s: any) => s.name).sort();
     const before = await skills();
-    const send = async (thread: string, text: string) => {
+    const send = async (thread: string, text: string, lesson = true) => {
       const args = ["--bot", bot.id, "--task", thread];
       rmSync(fixture.fixtureDumpPath, { force: true });
       await cli("send", ...args, "--text", text);
       expect((await cli("wait", ...args, "--timeout", "25")).status).toBe("settled");
-      return JSON.parse(readFileSync(fixture.fixtureDumpPath, "utf8")).prompt;
+      const { prompt, mcpConfig, argv } = JSON.parse(readFileSync(fixture.fixtureDumpPath, "utf8"));
+      const servers = Object.keys(mcpConfig?.mcpServers ?? {});
+      if (lesson) {
+        expect(servers).toEqual([]);
+        expect(argv).not.toContain("bypassPermissions");
+        expect(argv).toContain("--strict-mcp-config");
+        expect(argv).not.toContain("--resume");
+        expect(argv[argv.indexOf("--tools") + 1]).toBe("");
+      } else {
+        expect(servers).toContain("agents");
+      }
+      return prompt;
     };
     async function teach(id: string, name: string, step: string) {
       expect(ownTurnText(await send(id, "/learn --teach " + name))).toContain("Confirm the company");
@@ -33,12 +45,13 @@ it("keeps reviewed company procedures out of the default CEO's other tasks, reca
       expect(ownTurnText(await send(id, "/learn --review"))).toContain(step);
       expect(ownTurnText(await send(id, "/learn --save"))).toContain("app saved");
     }
+    await send(bot.threadId, "How should I weigh a carton?", false);
     await teach(bot.threadId, "North | Packing", "Hold cartons below 73 kg.");
     const south = await task();
     await teach(south, "South | Packing", "Hold cartons above 36 kg.");
     expect(JSON.stringify(await send(south, "Check packing and hold cartons."))).not.toContain("73 kg");
     const next = await task();
-    expect(JSON.stringify(await send(next, "Check packing and hold cartons."))).not.toMatch(/73 kg|36 kg/);
+    expect(JSON.stringify(await send(next, "Check packing and hold cartons.", false))).not.toMatch(/73 kg|36 kg/);
     expect(ownTurnText(await send(next, "/learn --use North | Billing"))).not.toContain("73 kg");
     expect(ownTurnText(await send(next, "/learn --use North | Packing"))).toContain("73 kg");
     expect(ownTurnText(await send(next, "Check this shipment."))).toContain("73 kg");

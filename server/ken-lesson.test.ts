@@ -1,6 +1,28 @@
 import { describe, expect, it } from "vitest";
 import type { WireMessage } from "../shared/wire.ts";
-import { assertLessonTurn, kenLesson, outsideLessons, type LessonBinding } from "./ken-lesson.ts";
+import { assertLessonTurn, kenLesson, outsideLessons, privateLessonSettings, type LessonBinding } from "./ken-lesson.ts";
+import { canUseMcpServer } from "../shared/tool-scope.ts";
+import { assertToolScopeSupported, TOOL_SCOPE_SUPPORT } from "../shared/tool-scope-support.ts";
+
+it("isolates the lesson from tools and the previous conversation across engine families", () => {
+  for (const [engine, support] of Object.entries(TOOL_SCOPE_SUPPORT)) {
+    const settings = privateLessonSettings(engine, undefined, true);
+    expect(settings).toMatchObject({ noTools: true, noEngineImages: true, mcpFromUserConfig: false,
+      guestConfined: true, sessionReset: true, resumeCursor: undefined });
+    const scope = () => assertToolScopeSupported(engine, settings.toolScope);
+    if (support === "none") {
+      expect(scope).toThrow();
+      continue;
+    }
+    for (const name of ["agents", "phone", "data", "custom", "email", "hooks"]) {
+      expect(canUseMcpServer(scope(), name)).toBe(false);
+    }
+    if (support === "native-and-mcp") expect(scope()?.allow).toEqual([]);
+  }
+  const restricted = privateLessonSettings("claudeAgent", { allow: [] }, false);
+  expect(restricted.toolScope.allow).toEqual([]);
+  expect(restricted).not.toHaveProperty("guestConfined");
+});
 
 type Task = { threadId: string; projectId?: string; kenLesson?: LessonBinding; history: WireMessage[] };
 

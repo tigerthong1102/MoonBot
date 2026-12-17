@@ -169,11 +169,33 @@ public struct CompanionState: Sendable {
     public mutating func hydrate(
         _ fleet: Fleet,
         waitingThreads: [String: ThreadPage] = [:],
-        ifCursorMatches expectedCursor: String?
+        ifCursorMatches expectedCursor: String?,
+        retainingAccountHistory: Bool = false
     ) -> Bool {
         guard cursor == expectedCursor else { return false }
+        let previous = retainingAccountHistory ? self : nil
         hydrate(fleet, waitingThreads: waitingThreads)
+        if let previous { retainAccountPages(from: previous) }
         return true
+    }
+
+    private mutating func retainAccountPages(from previous: Self) {
+        for (thread, more) in previous.hasMore {
+            guard let cached = previous.messages[thread], !cached.isEmpty,
+                  let owner = bot(forThread: thread), previous.bot(forThread: thread)?.id == owner.id else { continue }
+            if let fresh = messages[thread] {
+                guard hasMore[thread] == true, let first = fresh.first,
+                      let overlap = cached.firstIndex(where: { $0.id == first.id }), overlap > 0 else { continue }
+                let prefix = cached.prefix(overlap).filter { $0.kind == .text }
+                prepend(ThreadPage(messages: prefix, hasMore: more), toThread: thread)
+            } else if let task = owner.tasks?.first(where: { $0.threadId == thread }),
+                      task == previous.bot(forThread: thread)?.tasks?.first(where: { $0.threadId == thread }),
+                      cached.allSatisfy({ $0.kind == .text }) {
+                messages[thread] = cached
+                hasMore[thread] = more
+                activeLeafIds[thread] = previous.activeLeafIds[thread]
+            }
+        }
     }
 
     public mutating func hydrate(_ fleet: Fleet, waitingThreads: [String: ThreadPage] = [:]) {

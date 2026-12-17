@@ -1022,9 +1022,11 @@ class Session(
             if (client !== activeClient) throw CancellationException("The originating computer changed")
             val mobile = activeClient.connection.serverEnvironmentId?.startsWith("startupbot-mobile:") == true
             _state.update { current ->
-                if (cursor != null) current.hydrate(fleet, waiting).resetCursor(cursor, replayMobileText = mobile)
-                else if (current.bots == fleet.bots && current.rooms == fleet.groups && current.streaming.isEmpty()) current
-                else current.hydrate(fleet, waiting).copy(streaming = emptyMap())
+                if (cursor == null && current.bots == fleet.bots && current.rooms == fleet.groups && current.streaming.isEmpty()) return@update current
+                val snapshot = current.hydrate(fleet, waiting)
+                val next = if (mobile) snapshot.retainAccountPages(current) else snapshot
+                if (cursor != null) next.resetCursor(cursor, replayMobileText = mobile)
+                else next.copy(streaming = emptyMap())
             }
             notificationSink.setBadge(_state.value.unreadCount)
         }

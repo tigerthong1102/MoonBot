@@ -251,6 +251,48 @@ final class StoreTests: XCTestCase {
         XCTAssertEqual(state.transcript(forThread: threadId).count, before + 1)
     }
 
+    func testAccountRefreshKeepsLoadedPagesOnlyAcrossMatchingHistory() throws {
+        var bot = try XCTUnwrap(fleet().bots.first)
+        let id = bot.threadId
+        bot.tasks = [BotTask(threadId: id, title: "First", createdAt: 1)]
+        bot.messages = [message("b"), message("c")]
+        bot.hasMore = true
+        bot.activeLeafId = "c"
+        var state = CompanionState()
+        state.hydrate(Fleet(bots: [bot], groups: []))
+        state.prepend(ThreadPage(messages: [message("a")], hasMore: false), toThread: id)
+        func update(_ next: Bot) {
+            XCTAssertTrue(state.hydrate(Fleet(bots: [next], groups: []), ifCursorMatches: nil, retainingAccountHistory: true))
+        }
+        bot.messages = [message("c", text: "updated"), message("d")]
+        bot.activeLeafId = "d"
+        update(bot)
+        XCTAssertEqual(state.messages[id]?.map(\.id), ["a", "b", "c", "d"])
+        XCTAssertEqual(state.messages[id]?[2].text, "updated")
+        XCTAssertEqual(state.activeLeafIds[id], "d")
+        XCTAssertEqual(state.hasMore[id], false)
+        var sibling = bot
+        sibling.threadId = "other"
+        sibling.messages = [message("new")]
+        sibling.activeLeafId = "new"
+        update(sibling)
+        XCTAssertEqual(state.messages[id]?.map(\.id), ["a", "b", "c", "d"])
+        XCTAssertEqual(state.activeLeafIds[id], "d")
+        update(bot)
+        bot.messages = [message("unrelated")]
+        update(bot)
+        XCTAssertEqual(state.messages[id]?.map(\.id), ["unrelated"])
+        XCTAssertEqual(state.hasMore[id], true)
+        bot.messages = []
+        bot.hasMore = false
+        bot.activeLeafId = nil
+        update(bot)
+        XCTAssertEqual(state.messages[id], [])
+        sibling.tasks = []
+        update(sibling)
+        XCTAssertNil(state.messages[id])
+    }
+
     func testScrollbackPrependsWithoutDuplicating() throws {
         var state = CompanionState()
         state.messages["t1"] = [message("c"), message("d")]

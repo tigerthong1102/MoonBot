@@ -190,6 +190,33 @@ data class CompanionState(
             .reconcileAllQueued()
     }
 
+    fun retainAccountPages(previous: CompanionState): CompanionState {
+        val rows = messages.toMutableMap()
+        val pagination = hasMore.toMutableMap()
+        val leaves = activeLeafIds.toMutableMap()
+        for ((thread, more) in previous.hasMore) {
+            val cached = previous.messages[thread]?.takeIf { it.isNotEmpty() } ?: continue
+            val owner = botForThread(thread) ?: continue
+            val oldOwner = previous.botForThread(thread) ?: continue
+            if (owner.id != oldOwner.id) continue
+            val fresh = messages[thread]
+            if (fresh != null) {
+                if (hasMore[thread] != true || fresh.isEmpty()) continue
+                val overlap = cached.indexOfFirst { it.id == fresh.first().id }
+                if (overlap <= 0) continue
+                val ids = fresh.mapTo(mutableSetOf(), Message::id)
+                rows[thread] = cached.take(overlap).filter { it.kind == Message.Kind.TEXT && it.id !in ids } + fresh
+            } else {
+                val task = owner.tasks?.firstOrNull { it.threadId == thread } ?: continue
+                if (task != oldOwner.tasks?.firstOrNull { it.threadId == thread } || cached.any { it.kind != Message.Kind.TEXT }) continue
+                rows[thread] = cached
+                leaves[thread] = previous.activeLeafIds[thread]
+            }
+            pagination[thread] = more
+        }
+        return copy(messages = rows, hasMore = pagination, activeLeafIds = leaves)
+    }
+
     fun prepend(page: ThreadPage, threadId: String): CompanionState {
         val existing = messages[threadId].orEmpty()
         val known = existing.mapTo(mutableSetOf(), Message::id)

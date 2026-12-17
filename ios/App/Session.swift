@@ -937,7 +937,7 @@ final class Session: ObservableObject {
             if recovery && status == .live && state.streaming.isEmpty &&
                 state.bots == fleet.bots && state.rooms == fleet.groups { return }
             guard state.hydrate(fleet, waitingThreads: waiting,
-                                ifCursorMatches: expectedCursor) else { continue }
+                                ifCursorMatches: expectedCursor, retainingAccountHistory: isMobileAccount) else { continue }
             warmWorkspace(using: client, generation: generation)
             log.info("hydrated \(fleet.bots.count, privacy: .public) bots, \(fleet.groups.count, privacy: .public) rooms")
             NotificationCoordinator.shared.setBadge(state.unreadCount)

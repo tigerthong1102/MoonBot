@@ -151,6 +151,39 @@ class StoreTest {
     }
 
     @Test
+    fun accountRefreshKeepsLoadedPagesOnlyAcrossMatchingHistory() {
+        val base = fleet().bots.first()
+        val id = base.threadId
+        val bot = base.copy(
+            tasks = listOf(BotTask(id, "First", 1.0)),
+            messages = listOf(message("b"), message("c")), hasMore = true, activeLeafId = "c",
+        )
+        var state = CompanionState().hydrate(Fleet(listOf(bot), emptyList()))
+            .prepend(ThreadPage(listOf(message("a")), false), id)
+        fun update(next: Bot) {
+            state = state.hydrate(Fleet(listOf(next), emptyList())).retainAccountPages(state)
+        }
+        val updated = bot.copy(messages = listOf(message("c", text = "updated"), message("d")), activeLeafId = "d")
+        update(updated)
+        assertEquals(listOf("a", "b", "c", "d"), state.transcript(id).map(Message::id))
+        assertEquals("updated", state.transcript(id)[2].text)
+        assertEquals("d", state.activeLeafIds[id])
+        assertEquals(false, state.hasMore[id])
+        val sibling = bot.copy(threadId = "other", messages = listOf(message("new")), activeLeafId = "new")
+        update(sibling)
+        assertEquals(listOf("a", "b", "c", "d"), state.transcript(id).map(Message::id))
+        assertEquals("d", state.activeLeafIds[id])
+        update(updated)
+        update(bot.copy(messages = listOf(message("unrelated"))))
+        assertEquals(listOf("unrelated"), state.transcript(id).map(Message::id))
+        assertEquals(true, state.hasMore[id])
+        update(bot.copy(messages = emptyList(), hasMore = false, activeLeafId = null))
+        assertTrue(state.transcript(id).isEmpty())
+        update(sibling.copy(tasks = emptyList()))
+        assertNull(state.messages[id])
+    }
+
+    @Test
     fun scrollbackPrependsWithoutDuplicating() {
         val state = CompanionState(messages = mapOf("t1" to listOf(message("c"), message("d"))))
             .prepend(ThreadPage(listOf(message("a"), message("b"), message("c")), true), "t1")

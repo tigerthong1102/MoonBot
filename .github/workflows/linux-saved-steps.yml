@@ -40,7 +40,7 @@ jobs:
       - run: pnpm exec vitest run server/index.test.ts -t 'keeps skill authoring on by default and persists an explicit opt-out'
       - run: pnpm exec tsc -p tsconfig.server.json
       - name: Record, save and replay on real GTK
-        run: dbus-run-session -- xvfb-run -a node --experimental-strip-types scripts/smoke-linux-saved-steps-probe.mjs
+        run: dbus-run-session -- xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" node --experimental-strip-types scripts/smoke-linux-saved-steps-probe.mjs
   gnome-wayland:
     runs-on: ubuntu-24.04
     timeout-minutes: 20

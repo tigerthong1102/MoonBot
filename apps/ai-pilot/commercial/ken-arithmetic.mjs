@@ -1,7 +1,7 @@
 // Check only complete integer equalities on a line or in a table cell. Do not
 // guess decimal separators, units, discounts, ratios or operator grouping.
 function discrepancy(cell) {
-  const text = cell.trim().replace(/[.。]$/u, "").replace(/^[\p{L}\p{M} ]{1,32}= */u, "").replaceAll("−", "-").replaceAll("×", "*");
+  const text = cell.trim().replace(/[.。]$/u, "").replace(/^[\p{L}\p{M}][\p{L}\p{M} +]{0,47}= */u, "").replaceAll("−", "-").replaceAll("×", "*");
   if (text.length > 120 || !/^-?\d{1,12}(?: *[+*-] *\d{1,12}%?){1,10} *= *-?\d{1,15}$/u.test(text)) return;
   const [expression, result] = text.replaceAll(" ", "").split("=");
   if (expression.includes("%*")) return;
@@ -19,14 +19,19 @@ function discrepancy(cell) {
 }
 
 export function recheckHandoffs(handoffs) {
-  const checks = [];
-  for (const [index, {answer}] of handoffs.entries()) {
+  const first = [], more = [];
+  const limit = Math.max(5, Math.min(9, handoffs.length));
+  for (const [index, {answer, step}] of handoffs.entries()) {
     if (typeof answer !== "string") continue;
+    let flagged = false;
     for (const cell of answer.split(/[|\n]/u)) {
       const issue = discrepancy(cell);
-      if (issue) checks.push({step: index + 2, ...issue});
-      if (checks.length === 4) return checks;
+      if (!issue) continue;
+      (flagged ? more : first).push({step: step ?? index + 2, ...issue});
+      flagged = true;
+      if (first.length + more.length >= limit) break;
     }
+    if (first.length === limit) break;
   }
-  return checks;
+  return [...first, ...more].slice(0, limit).sort((a, b) => a.step - b.step);
 }

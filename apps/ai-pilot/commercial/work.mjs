@@ -1,3 +1,4 @@
+import { maxTeamSteps } from "./ken-departments.mjs";
 import { acceptTeamTurn, chooseTeamModel, kenTurn, teamOptions } from "./ken-team.mjs";
 import { workbookTurn, workbookSelection } from "./workbook-turn.mjs";
 import { parallelReviews } from "./parallel-team.mjs";
@@ -6,13 +7,13 @@ import { randomUUID } from "node:crypto";
 import { roleFor, workKinds } from "../opc-roles.js";
 import { workAdmission } from "../opc-work.mjs";
 import { seal, open } from "../mobile-sessions.mjs";
-import { requireState as check } from "./periods.mjs";
+import { requestDelay, requireState as check } from "./periods.mjs";
 
 // User-triggered work only. No ambient company profile, memory, filesystem or connector access.
 // Cross-device progress requires an explicit opt-in on the first reservation.
 const recipe = new Map([
   ["team", workKinds.length + 1],
-  ["kenTeam", 7],
+  ["kenTeam", maxTeamSteps],
   ["sheet", 2],
   ["workbook", 2],
   ["chat", 30],
@@ -198,6 +199,10 @@ export function workEngine(s, master, generate, readCapacity) {
     validate();
     const scope = (n) => JSON.stringify(["work-v1", s.environment, owner, period, task, kind, budget, n]);
     let state = { text: input.text, history: [] };
+    if (input.maxTeamSteps !== undefined) {
+      check(adaptive && !step && input.maxTeamSteps === maxTeamSteps, "invalid_work");
+      state.supportTeams = true;
+    }
     if (["sheet", "workbook"].includes(kind) && !step && input.reportLanguage !== undefined) {
       check(["vi", "en"].includes(input.reportLanguage), "invalid_work");
       state.reportLanguage = input.reportLanguage;
@@ -270,12 +275,19 @@ export function workEngine(s, master, generate, readCapacity) {
       return { ...usage(owner, task), reviews, continuation, done: false };
     }
     const request = randomUUID();
-    const result = await admit(owner, () =>
-      generate(
+    const result = await admit(owner, async () => {
+      // Pace an approved continuation before reserving funds. Never replay a dispatch.
+      const delay = adaptive && step && state.supportTeams && requestDelay(s.get, owner, Date.now());
+      if (delay) {
+        await new Promise(resolve => setTimeout(resolve, delay));
+        await authorize(true);
+        validate();
+      }
+      return generate(
         owner,
         { id: request, model, ...body },
         async () => {
-          await authorize();
+          await authorize(true);
           validate();
         },
         {
@@ -300,8 +312,8 @@ export function workEngine(s, master, generate, readCapacity) {
           },
         },
         kind === "chat" ? onDelta : undefined,
-      ),
-    );
+      );
+    });
     await authorize();
     current();
     let reply = result.reply;

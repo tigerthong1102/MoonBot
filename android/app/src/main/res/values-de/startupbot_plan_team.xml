@@ -21,6 +21,6 @@
     <string name="team_wait">In Arbeit…</string>
     <string name="team_note">Fünf Analysen und eine Zusammenfassung. Du startest jeden Schritt selbst.</string>
     <string name="team_auto">Ken wählt Team und Modelle</string>
-    <string name="team_auto_note">Jeden Schritt einzeln genehmigen. Bis zu sieben Schritte.</string>
+    <string name="team_auto_note">Jeden Schritt einzeln genehmigen. Bis zu 11 Schritte.</string>
     <string name="team_audit">Unabhängige Prüfung</string>
 </resources>

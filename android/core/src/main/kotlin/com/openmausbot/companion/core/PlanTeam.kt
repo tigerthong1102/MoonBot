@@ -5,6 +5,8 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
+const val MAX_KEN_TEAM_STEPS = 11
+
 data class PlanTeamRequest(
     val account: String,
     val period: String,
@@ -25,7 +27,7 @@ data class PlanTeamRequest(
         if (correction != null) require(operation == "step" && adaptive && step != null && step > 0 &&
             correction.isNotBlank() && correction.toByteArray().size <= 600)
         if (operation == "step") {
-            require(step != null && step in (if (adaptive) 0..6 else 0..5))
+            require(step != null && step in (if (adaptive) 0 until MAX_KEN_TEAM_STEPS else 0..5))
             require(if (adaptive) model == null else !model.isNullOrBlank())
             require(if (step == 0) !text.isNullOrBlank() && text.toByteArray().size <= 6000 && continuation == null
                 else text == null && !continuation.isNullOrBlank())
@@ -41,6 +43,7 @@ data class PlanTeamRequest(
         put("operation", operation)
         if (operation == "step") {
             put("step", step)
+            if (adaptive && step == 0) put("maxTeamSteps", MAX_KEN_TEAM_STEPS)
             if (!adaptive) put("model", model)
             if (step == 0) put("text", text)
             correction?.let { put("correction", it) }
@@ -84,7 +87,7 @@ data class SavedTeam(
     val preview: String? = null,
 ) {
     val valid get() = kind == "kenTeam" && budget == 200000L && cost in 0..budget && expires > 0 &&
-        steps in 0..7 && runCatching { UUID.fromString(task).toString() == task }.getOrDefault(false)
+        steps in 0..MAX_KEN_TEAM_STEPS && runCatching { UUID.fromString(task).toString() == task }.getOrDefault(false)
 }
 
 @Serializable

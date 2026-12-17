@@ -420,8 +420,9 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       if (commercialDraft) {
         if (!settings.commercial || method!=="POST") throw new Fault(404,"not_found");
         if (body.account!==owner) throw new Fault(409,"account_changed");
-        const authorize = async () => {
+        const authorize = async (beforeDispatch = false) => {
           await verifyIssuer();
+          if (commercialWork && beforeDispatch && res.destroyed) throw new Fault(409, "work_changed");
           requireCurrentSession();
           ledger.requireOpen(owner);
           if (initialGeneration!==historyGeneration(owner)) throw new Fault(409,"history_changed");

@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import test from "node:test";
 import { consumption } from "./consumption.mjs";
 import { inferenceFixture, routeFixture } from "./inference-fixture.mjs";
-import { chooseTeamModel, kenTurn, teamOptions } from "./ken-team.mjs";
+import { acceptTeamTurn, chooseTeamModel, kenTurn, teamOptions } from "./ken-team.mjs";
 
 const roles = [
   {name:"Capacity",task:"Find the bottleneck",level:"analysis"},
@@ -490,6 +490,67 @@ test("independent turns stay isolated when over the context limit",()=>{
   assert.doesNotMatch(JSON.stringify(body),/opinion/);
 });
 
+test("a lead sees the arithmetic objection before using a handoff, without influencing blind peers",async t=>{
+  const {run,calls}=await setup(t);
+  const team=[{...roles[0],independent:true},{...roles[0],name:"Review",independent:true},
+    {...roles[0],name:"Delivery",task:"Reconcile the constraints",independent:false}];
+  let r=await run({...start,saveProgress:true},proposal(team));
+  async function next(answer,extra={}) {
+    r=await run({operation:"step",step:r.steps,continuation:r.continuation,...extra},answer);
+    return JSON.parse(calls.at(-1).body.messages[1].content);
+  }
+  const disputed="Tiền chi A+B = 48 + 29 + 5 = 72";
+  await next(disputed);
+  const blind=await next("Original recommendation based on the old terms.");
+  assert.deepEqual(blind.handoffs,[]);
+  assert.equal(blind.rechecks,undefined);
+  assert.equal(blind.recheckSteps,undefined);
+  assert.equal(blind.focus,undefined);
+  const lead=await next("Use the new terms.",{correction:"A now requires a refundable deposit of 6."});
+  assert.equal(lead.handoffs[0].answer,disputed);
+  assert.deepEqual(lead.rechecks,[{step:2,expression:"48+29+5",reported:72,calculated:82}]);
+  assert.equal(lead.corrections[0].beforeStep,4);
+  assert.equal(calls.length,4);
+  const review=await next("The updated cash floor binds.");
+  const final=await next("Wait for the owner.");
+  assert.deepEqual(review.rechecks,lead.rechecks);
+  assert.deepEqual(final.rechecks,lead.rechecks);
+  assert.equal(r.done,true);
+  assert.equal(calls.length,6);
+});
+
+test("no single department can crowd out warnings about another department or the audit",async()=>{
+  const {recheckHandoffs}=await import("./ken-arithmetic.mjs");
+  const noisy="2+2=5\n2+2=6\n2+2=7\n2+2=8\n2+2=9";
+  const rows=[noisy,"7-2=8","4*5=7","12+6=15","4+4=7"].map(answer=>({answer}));
+  const checks=recheckHandoffs(rows);
+  assert.deepEqual(checks.map(c=>c.step),[2,3,4,5,6]);
+  assert.equal(checks.at(-1).calculated,8);
+  assert.equal(recheckHandoffs([{answer:"A+B = 8−1 = 7\nLabel: 2+2=5\nA + 1 = 3+2=4"}]).length,0);
+});
+
+test("a rejected handoff cannot change what the next lead sees",()=>{
+  const state={text:"Review options.",roles,history:[]};
+  const before=structuredClone(state);
+  assert.equal(acceptTeamTurn(state,kenTurn(state,1),"x".repeat(13000),true,"vendor/large"),undefined);
+  assert.deepEqual(state,before);
+});
+
+test("a tight brief preserves the original and identifies each step that needs a fresh calculation",()=>{
+  const handoff=answer=>({role:"specialist",name:"Analyst",task:"Verify",model:"vendor/large",answer});
+  const state={text:"Compare the options.",roles:[roles[0],roles[1],roles[0]],
+    corrections:[{beforeStep:4,text:"Revised terms apply."}],
+    history:[handoff("2+3=6\n".repeat(5)+"x".repeat(10400)),handoff("4+5=8")]};
+  const {body}=kenTurn(state,3);
+  const context=JSON.parse(body.messages[1].content);
+  assert.ok(Buffer.byteLength(JSON.stringify(body))<=13000);
+  assert.deepEqual(context.recheckSteps,[2,3]);
+  assert.equal(context.rechecks,undefined);
+  assert.deepEqual(context.corrections,state.corrections);
+  assert.deepEqual(context.handoffs.map(x=>x.answer),state.history.map(x=>x.answer));
+  assert.match(body.messages[0].content,/Handoffs start at step 2/);
+});
+
 test("independently checks the arithmetic of specialists and the reviewer without leaking it to blind peers",async t=>{
   const {run,calls}=await setup(t);
   const team=roles.map(role=>({...role,independent:true}));
@@ -552,4 +613,134 @@ test("rechecks control-adjusted counts and net contribution, including terminal 
     {step:2,expression:"82-18-600*10%",reported:12,calculated:4},
     {step:2,expression:"4*800-4200",reported:1000,calculated:-1000},
   ]);
+});
+const deputy = {name:"Analyst",task:"Enumerate options",level:"analysis",independent:true,
+  model:"vendor/basic",reason:"Tabulate the supplied data"};
+const division = (name, independent = true) => ({...roles[0],name,independent,staff:[deputy]});
+
+test("four departments isolate staff, verify original step numbers and restore all eleven receipts",async t=>{
+  t.mock.timers.enable({apis:["Date","setTimeout"],now:Date.now()});
+  const {run,calls,s}=await setup(t);
+  const team=[division("Cash"),division("Delivery"),division("Supply"),division("Operations",false)];
+  await assert.rejects(run({...start,maxTeamSteps:12}),/invalid_work/);
+  await assert.rejects(run({...start,maxTeamSteps:11,budget:200001}),/invalid_work/);
+  let r=await run({...start,maxTeamSteps:11,saveProgress:true},proposal(team));
+  assert.match(r.reply,/Cash › Analyst/);
+  assert.equal(r.total,11);
+  assert.equal(calls.length,1);
+  const next=()=>({operation:"step",step:r.steps,continuation:r.continuation});
+  await assert.rejects(run({...next(),maxTeamSteps:11}),/invalid_work/);
+  async function send(text,extra={}) {
+    r=await run({...next(),...extra},text);
+    assert.equal(r.total,11);
+    return JSON.parse(calls.at(-1).body.messages[1].content);
+  }
+  for (const [i,unit] of team.entries()) {
+    const worker=await send("48 + 29 + 5 = 72");
+    assert.equal(r.model,"vendor/basic");
+    assert.equal(r.department,unit.name+" › Analyst");
+    assert.deepEqual(worker.handoffs,[]);
+    assert.equal(worker.focus,undefined);
+    assert.equal(worker.rechecks,undefined);
+    const head=await send("48 + 29 + 5 = 82",i===1?{correction:"Require an additional deposit."}:{});
+    assert.equal(r.model,"vendor/large");
+    assert.equal(r.department,unit.name);
+    assert.deepEqual(head.handoffs.map(h=>h.step),i===3?[3,5,7,8]:[2*i+2]);
+    assert.deepEqual(head.rechecks,[{step:2*i+2,expression:"48+29+5",reported:72,calculated:82}]);
+    if (i>0) assert.equal(head.corrections[0].beforeStep,5);
+    if (i===2) {
+      const restored=await run({operation:"restore"});
+      assert.equal(restored.steps,7);
+      assert.equal(restored.log[5].department,"Supply › Analyst");
+      r=restored;
+    }
+  }
+  const review=await send("5+5=11");
+  assert.deepEqual(review.rechecks.map(c=>c.step),[2,4,6,8]);
+  const pending=send("Hold for the owner.");
+  await new Promise(resolve=>setImmediate(resolve));
+  t.mock.timers.tick(59999);
+  assert.equal(calls.length,10);
+  t.mock.timers.tick(1);
+  const final=await pending;
+  assert.deepEqual(final.rechecks.map(c=>c.step),[2,4,6,8,10]);
+  assert.equal(final.handoffs.length,9);
+  assert.equal(r.done,true);
+  assert.equal(r.cost,44);
+  assert.equal(r.pending,0);
+  assert.equal(s.active("b").spent,0);
+  assert.equal((await run({operation:"restore"})).log.length,11);
+  assert.equal(calls.length,11);
+});
+
+test("legacy clients never schedule extra staff and the owner can stop at the roster",async t=>{
+  const legacy=await setup(t);
+  const stopped=await legacy.run(start,proposal([division("Sales")]));
+  assert.equal(stopped.stopped,true);
+  assert.equal(stopped.continuation,undefined);
+  assert.equal(legacy.calls.length,1);
+  const {run,calls}=await setup(t);
+  const r=await run({...start,maxTeamSteps:11},proposal([division("Sales")]));
+  assert.equal(r.total,5);
+  await run({operation:"stop"});
+  await assert.rejects(run({operation:"step",step:1,continuation:r.continuation}),/work_changed/);
+  assert.equal(calls.length,1);
+});
+
+test("only recover unambiguous missing separators before staff and validate every assignment",()=>{
+  const state={text:"Plan",history:[],supportTeams:true};
+  const opts=[{id:"vendor/basic"}];
+  const accept=text=>acceptTeamTurn({...state},kenTurn(state,0,opts),text,true,opts[0].id);
+  const head={...deputy,name:"Production",staff:[deputy]};
+  const malformed=JSON.stringify({focus:"Plan",team:[head]},null,2).replace('data",\n      "staff"', 'data"\n      "staff"');
+  assert.throws(()=>JSON.parse(malformed));
+  assert.equal(accept(malformed).total,5);
+  assert.equal(accept(malformed.replace('"staff"', '"staff": [], "staff"')),undefined);
+  assert.equal(accept(malformed.replace('"staff"', '"misc"')),undefined);
+  assert.equal(accept(malformed.slice(0,-1)),undefined);
+  for (const staff of [null,{},[deputy,deputy],[{...deputy,name:"production"}],
+    [{...deputy,staff:[]}],[{...deputy,independent:false}],[{...deputy,model:"unknown"}],
+    [{...deputy,name:"A › B"}],[deputy,{...deputy,name:"B"},{...deputy,name:"C"}]]) {
+    assert.equal(accept(proposal([{...head,staff}])),undefined);
+  }
+  const pair={...head,staff:[deputy,{...deputy,name:"Second"}]};
+  assert.equal(accept(proposal([pair])).total,6);
+  assert.equal(accept(proposal([pair,division("B"),division("C"),division("D")])),undefined);
+});
+
+test("stopping an approved team during the account wait prevents any new charge",async t=>{
+  t.mock.timers.enable({apis:["Date","setTimeout"],now:Date.now()});
+  const {run,calls,s}=await setup(t);
+  const team=["Cash","Delivery","Supply","Quality"].map(name=>division(name));
+  let r=await run({...start,maxTeamSteps:11},proposal(team));
+  const next=()=>run({operation:"step",step:r.steps,continuation:r.continuation});
+  for(let step=1;step<10;step++) r=await next();
+  const pending=next();
+  await new Promise(resolve=>setImmediate(resolve));
+  const stopped=await run({operation:"stop"});
+  assert.equal(stopped.stopped,true);
+  t.mock.timers.tick(60000);
+  await assert.rejects(pending,/work_changed/);
+  assert.equal(calls.length,10);
+  assert.equal(s.active("a").spent,40);
+  assert.equal(s.active("a").pending,0);
+});
+
+test("reserve the approved lead's actual rate and both reviews before paying an analyst",async t=>{
+  const {s}=await setup(t);
+  const model="vendor/large", basic="vendor/basic";
+  s.modelRates=()=>[{id:basic,prompt:0.5,completion:1},{id:model,prompt:2,completion:10}];
+  const text="Rank bids.";
+  const state={text,history:[],supportTeams:true};
+  const options=[{id:model},{id:basic}];
+  const plan=proposal([{...division("Finance"),model,reason:"Reconcile conflicting evidence"}]);
+  assert.equal(acceptTeamTurn(state,kenTurn(state,0,options),plan,true,model).total,5);
+  const turn=kenTurn(state,1);
+  assert.deepEqual(turn.laterModels,[model]);
+  const floor=2*(14200*0.5+768)+(14200*2+1536*10);
+  const required=floor+Math.ceil((Buffer.byteLength(JSON.stringify(turn.body))+1200)*0.5+768);
+  assert.throws(()=>chooseTeamModel(s,"a",required-1,turn),/model_unavailable/);
+  assert.equal(chooseTeamModel(s,"a",required,turn).model,basic);
+  s.modelRates=()=>[{id:basic,prompt:0.5,completion:1}];
+  assert.throws(()=>chooseTeamModel(s,"a",200000,turn),/model_unavailable/);
 });

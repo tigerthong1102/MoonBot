@@ -18,6 +18,7 @@ struct KenReference: View {
 struct KenReading: View {
     let source: String
     @State private var copied = false
+    @ScaledMetric(relativeTo: .subheadline) private var headerWidth = 60
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -29,20 +30,11 @@ struct KenReading: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .fixedSize(horizontal: false, vertical: true)
                 } else {
-                    ScrollView(.horizontal) {
-                        Grid(alignment: .leading, horizontalSpacing: 0, verticalSpacing: 0) {
-                            ForEach(part.rows.indices, id: \.self) { i in
-                                GridRow {
-                                    ForEach(part.rows[i].indices, id: \.self) { j in
-                                        Text(verbatim: part.rows[i][j])
-                                            .fontWeight(i == 0 || j == 0 ? .semibold : .regular)
-                                            .padding(8)
-                                    }
-                                }
-                                .background(i == 0 ? Color.accentColor.opacity(0.10) : Color.secondary.opacity(i.isMultiple(of: 2) ? 0.06 : 0))
-                            }
+                    ViewThatFits(in: .horizontal) {
+                        table(part.rows, compact: false).fixedSize(horizontal: true, vertical: true)
+                        ScrollView(.horizontal) {
+                            table(part.rows, compact: true)
                         }
-                        .font(.subheadline.monospacedDigit())
                     }
                     .clipShape(RoundedRectangle(cornerRadius: 8))
                 }
@@ -57,6 +49,25 @@ struct KenReading: View {
         }
         .onChange(of: source) { copied = false }
         .textSelection(.enabled)
+    }
+
+    private func table(_ rows: [[String]], compact: Bool) -> some View {
+        Grid(alignment: .leading, horizontalSpacing: 0, verticalSpacing: 0) {
+            ForEach(rows.indices, id: \.self) { i in
+                GridRow {
+                    ForEach(rows[i].indices, id: \.self) { j in
+                        Text(verbatim: rows[i][j])
+                            .fontWeight(i == 0 || j == 0 ? .semibold : .regular)
+                            .fixedSize(horizontal: i != 0, vertical: true)
+                            .frame(width: compact && i == 0 ? headerWidth : nil, alignment: .leading)
+                            .padding(.horizontal, compact ? 5 : 8)
+                            .padding(.vertical, 8)
+                    }
+                }
+                .background(i == 0 ? Color.accentColor.opacity(0.10) : Color.secondary.opacity(i.isMultiple(of: 2) ? 0.06 : 0))
+            }
+        }
+        .font(.subheadline.monospacedDigit())
     }
 
     private func styled(_ part: KenParagraph) -> AttributedString {

@@ -60,6 +60,7 @@ pre { white-space:pre-wrap; font:inherit; background:var(--color-raised); paddin
 [data-ken-text] > [data-ken-grid] { overflow:auto; border:1px solid var(--color-hairline); border-radius:9px; font-size:14px; }
 [data-ken-grid] [role=table] { display:table; width:100%; border-collapse:collapse; white-space:nowrap; }
 [data-ken-grid] [role=row] { display:table-row; }
+[data-ken-grid] [role=columnheader] { white-space:normal; overflow-wrap:normal; }
 [data-ken-grid] [role=cell], [data-ken-grid] [role=columnheader] { display:table-cell; padding:7px 6px; }
 [data-ken-grid] [role=row]:nth-of-type(odd) > [role=cell] { background:color-mix(in srgb,var(--color-ink) 3%,transparent); }
 [data-ken-grid] [role=cell]:first-of-type { font-weight:600; }

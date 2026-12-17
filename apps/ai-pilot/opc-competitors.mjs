@@ -55,8 +55,6 @@ function support(rows,name,area,quote) {
   const details=full.replace(seller," ");
   if (seller===key(area) || !mentions(details,area) || !/[\p{L}\p{N}]/u.test(details.replace(key(area)," "))) return;
   if (quote===undefined) return row;
-  // Dropping a qualification, e.g. “does not” or “after 9”, can reverse
-  // the meaning. Only omit the leading seller and terminal punctuation.
   const clean=text=>key(text).replace(/[.。!！]+$/u,"").trim();
   const body=full.startsWith(seller) ? full.slice(seller.length).replace(/^[\s:：–—-]+/u,"") : full;
   if (!valid(quote,240) || !mentions(quote,area) || clean(quote)===clean(area) ||

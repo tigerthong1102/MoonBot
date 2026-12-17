@@ -54,7 +54,6 @@ export function kenTurn(state, step, options = []) {
     context.handoffs = context.handoffs.map(({role,name,model,answer,step}) => ({role,name,model,answer,step}));
     body = build();
   }
-  // Derived hints must never displace the owner's wording or an original report.
   if (context.rechecks && Buffer.byteLength(JSON.stringify(body)) > maxTeamBody) {
     context.recheckSteps = [...new Set(checks.map(check => check.step))];
     delete context.rechecks;

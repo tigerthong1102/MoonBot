@@ -62,7 +62,6 @@ struct KenReading: View {
                             .frame(width: compact && i == 0 ? headerWidth : nil, alignment: .leading)
                             .padding(.horizontal, compact ? 5 : 8)
                             .padding(.vertical, 8)
-                            // GridRow applies backgrounds per cell. Fill the measured row and column.
                             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                     }
                 }

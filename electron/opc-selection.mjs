@@ -32,8 +32,6 @@ const action=/^(?:chỉ (?:được (?:phép )?)?|only )?(?:chọn|lấy|pick|ch
 const quantifier=/^(at most|up to|no more than|tối đa|không quá|only|chỉ|exactly|đúng|chính xác|at least|ít nhất|tối thiểu) /u;
 const objects=/ (?:items?|options?|projects?|choices?|contracts?|orders?|mục|lựa chọn|phương án|dự án|hợp đồng|đơn hàng)$/u;
 
-// Count only whole, unqualified clauses. "At least 5" without an object
-// could be a benefit floor. A per-region quota is not a global limit.
 function countRule(text) {
   const clause=text.toLowerCase().trim().replace(/\s+/gu," ");
   const rest=clause.replace(action,"");
@@ -65,8 +63,12 @@ function ruleChoices(text,{names,items}) {
   const limit=explicitLimit(clause,names);
   if (limit) return {text,options:limit};
   if (/(?:^| )(?:caps?|limits?|trần|giới hạn|tối đa(?! (?:hoá|hóa))|at most|no more than|chỉ được chọn)(?: |[:=]|$)/u.test(clause)) return;
-  if (action.test(clause) || (quantifier.test(clause) && (objects.test(clause) ||
-      / (?:per|each|mỗi|theo từng) /u.test(clause)))) return;
+  if (action.test(clause)) return;
+  if (quantifier.test(clause)) {
+    const rest=clause.replace(quantifier,"");
+    if (/^\d+$/u.test(rest) || cardinalNumbers.some(pair=>pair.includes(rest)) ||
+        objects.test(clause) || / (?:per|each|mỗi|theo từng) /u.test(clause)) return;
+  }
   const keys=text.match(/(?<![\p{L}\p{N}])[A-Z]{1,5}(?![\p{L}\p{N}])/gu)??[];
   const values=(text.match(/\d+/gu)??[]).map(Number);
   if (keys.some(k=>!items.has(k)) || !values.every(bounded) || /[-−+]\s*\d|\d,\d/.test(text)) return;
@@ -192,8 +194,8 @@ export function selectionTask(data,locale) {
   if (!goal || !["vi","en"].includes(locale) || !/(?:tối đa|cao nhất|maximi[sz]e|highest)/iu.test(goal)) return;
   if (!/(?:trần|limits?|caps?)\s*[:=]?\s*\d+\/\d+/iu.test(goal) || (goal.match(/\d+(?:\/\d+){2,}/gu)??[]).length<2) return;
   const vi=locale==="vi";
-  const unclear=vi?"Chưa thể đối chiếu mọi điều kiện. Hãy tách từng ràng buộc và ghi rõ cột bị ảnh hưởng trước khi chọn.":
-    "I could not check every constraint. Separate the rules and name the affected column before choosing.";
+  const unclear=vi?"Chưa thể đối chiếu mọi điều kiện. Mỗi giới hạn áp dụng cho chỉ tiêu nào, theo đơn vị nào và trong phạm vi nào? Hãy ghi mỗi điều kiện trên một dòng.":
+    "I could not check every constraint. Which measure, unit and scope does each limit apply to? Please put each rule on a separate line.";
   const followups=[...(data.earlierQuestions??[]),data.previous?.question,data.question];
   if ([goal,...followups].some(s=>s && /\d[.,]\d/u.test(s))) return {fields:{},unclear:vi?
     "Chưa thể so sánh số có dấu chấm hoặc dấu phẩy. Hãy nhập số nguyên không có dấu phân cách và dùng cùng đơn vị cho từng cột và mức trần.":

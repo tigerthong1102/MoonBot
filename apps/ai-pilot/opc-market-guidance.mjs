@@ -1,4 +1,3 @@
-// Only the owner-visible brief carries a service area into model calls.
 export function marketGuidance(brief,structured=false) {
   const rule=" For market decisions use the actual service area, customers and channels. Never infer reach from headquarters, language or legal address. Ask if unclear. ";
   if (!/[?？][^|\n]+\| [^|\n]+ \|/u.test(brief)) return rule;

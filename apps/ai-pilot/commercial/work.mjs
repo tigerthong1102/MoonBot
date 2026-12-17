@@ -276,7 +276,6 @@ export function workEngine(s, master, generate, readCapacity) {
     }
     const request = randomUUID();
     const result = await admit(owner, async () => {
-      // Pace an approved continuation before reserving funds. Never replay a dispatch.
       const delay = adaptive && step && state.supportTeams && requestDelay(s.get, owner, Date.now());
       if (delay) {
         await new Promise(resolve => setTimeout(resolve, delay));

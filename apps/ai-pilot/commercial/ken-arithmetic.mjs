@@ -1,7 +1,5 @@
 const metric = /^(?:\p{L}[\p{L}\p{M}\d]{0,15}(?: *\+ *\p{L}[\p{L}\p{M}\d]{0,15}){1,5}[:：] *)?[\p{L}\p{M}][\p{L}\p{M} +]{0,47}= */u;
 
-// Check only complete integer equalities on a line or in a table cell. Do not
-// guess decimal separators, units, discounts, ratios or operator grouping.
 function discrepancy(cell) {
   const text = cell.trim().replace(/[.。]$/u, "").replace(metric, "").replaceAll("−", "-").replaceAll("×", "*");
   if (text.length > 120 || !/^-?\d{1,12}(?: *[+*-] *\d{1,12}%?){1,10} *= *-?\d{1,15}$/u.test(text)) return;
@@ -62,7 +60,6 @@ function tableFigures(answer) {
   return figures;
 }
 
-// Identical headers may refer to different scenarios, so a mismatch is only a hint.
 export function tableDifferences(handoffs, corrections = []) {
   const since = corrections.reduce((step, c) => Math.max(step, c.beforeStep), 2);
   const seen = new Map(), hints = [];
@@ -83,7 +80,6 @@ export function tableDifferences(handoffs, corrections = []) {
   return hints;
 }
 
-// An unmatched opening figure is a prompt to verify, never proof of an error.
 export function verifyHeadlines(handoffs) {
   return handoffs.flatMap(({ answer, step }, index) => {
     if (typeof answer !== "string") return [];

@@ -77,6 +77,23 @@ it.each([
   }
 });
 
+it("asks what a bare threshold measures and keeps scoped quotas separate from global counts",()=>{
+  for (const question of ["At least 5.", "Ít nhất 5.", "At least five.", "Tối thiểu năm.",
+    "Select at least 5 items per region.", "Chọn ít nhất 5 phương án mỗi vùng."]) {
+    const vi=/vùng|nhất|thiểu/u.test(question);
+    const plan=selectionTask({goal:task,question},vi?"vi":"en");
+    const reply=plan.read(classify(plan));
+    expect(reply.needsClarification,question).toBe(true);
+    expect(reply.answer).toContain(vi?"đơn vị":"unit");
+  }
+  for (const question of ["At least 5 items.", "Ít nhất 5 phương án."]) {
+    const plan=selectionTask({goal:task,question},"en");
+    expect(plan.fields.rule1.enum).toEqual(["minimum number of selected items","?"]);
+  }
+  const threshold=selectionTask({goal:task,question:"Minimum net benefit 5."},"en");
+  expect(threshold.fields.rule1.enum).toEqual(["minimum net benefit","?"]);
+});
+
 it("does not treat impossible or ambiguous choice counts as optional wording or a fixed fee",()=>{
   for (const rule of ["Choose exactly 4 items.","Select at least three options.","Choose at most 1 per region.",
     "At most one per region.","Pick one item unless two qualify.","Choose at most 1 item and pay 4 cash."]) {

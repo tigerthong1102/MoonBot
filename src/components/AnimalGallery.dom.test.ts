@@ -5,8 +5,8 @@ import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 import { AnimalGallery } from "./AnimalGallery";
 import * as i18n from "../lib/i18n";
-import registry from "../../shared/localization/registry.json";
-import dictionary from "../../shared/animal-library/words.json";
+import registry from "../../shared/localization/registry.json" with { type: "json" };
+import dictionary from "../../shared/animal-library/words.json" with { type: "json" };
 import { BotAvatar } from "./Avatar";
 
 it("filters the actual grid, selects a pose and rolls within that species", () => {

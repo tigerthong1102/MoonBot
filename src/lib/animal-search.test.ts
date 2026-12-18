@@ -1,8 +1,8 @@
 import { expect, it } from "vitest";
 import { readdirSync, readFileSync } from "node:fs";
 import { ANIMAL_BODY_IDS, ANIMAL_PNG_IDS, animalArt, ANIMAL_SPECIES, animalLooks, animalSpecies, isAnimalBody, FEATURED_ANIMALS } from "../../shared/bot-body";
-import dictionary from "../../shared/animal-library/words.json";
-import registry from "../../shared/localization/registry.json";
+import dictionary from "../../shared/animal-library/words.json" with { type: "json" };
+import registry from "../../shared/localization/registry.json" with { type: "json" };
 import { animalLabel, searchAnimals, animalLanguage } from "./animal-search";
 
 it("offers three independently illustrated poses of each featured animal, including both cat and rabbit", () => {

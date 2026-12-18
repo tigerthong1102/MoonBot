@@ -1,6 +1,6 @@
 import { ANIMAL_BODY_IDS, ANIMAL_SPECIES, animalLooks, animalSpecies, type Animal, type AnimalBodyId } from "../../shared/bot-body";
-import registry from "../../shared/localization/registry.json";
-import words from "../../shared/animal-library/words.json";
+import registry from "../../shared/localization/registry.json" with { type: "json" };
+import words from "../../shared/animal-library/words.json" with { type: "json" };
 import { activeLocale } from "./i18n";
 
 type Language = keyof typeof words.names;

@@ -740,13 +740,14 @@ describe("a collection cut short", () => {
       for (let f = 0; f < 50; f += 1) writeFileSync(join(cwd, `dir${d}`, `file${f}.txt`), `dir ${d} file ${f}\n`.repeat(20));
     }
     const running = await snapshot(bot, cwd, "a turn still running", undefined, { pin: "dispatch-S" });
-    let last: string | null = null;
-    for (let turn = 0; turn < GC_EVERY_COMMITS; turn += 1) {
-      for (let f = 0; f < 50; f += 1) writeFileSync(join(cwd, "dir0", `file${f}.txt`), `turn ${turn} file ${f}\n`.repeat(20));
-      last = await snapshot(bot, cwd, `churn ${turn}`);
-    }
-    // The settled diff lets the collection start; the next message arrives while it runs.
-    await diffWorkingTree(bot, cwd, last!);
+    await drain(bot, cwd);
+    userGit(shadow, "commit", "--allow-empty", "-m", "legacy turn");
+    expect(snapshotsIn(bot, cwd)).toHaveLength(2);
+    for (let f = 0; f < 50; f += 1) writeFileSync(join(cwd, "dir0", `file${f}.txt`), `replacement ${f}\n`.repeat(20));
+    const last = await snapshot(bot, cwd, "before collection");
+    expect(snapshotsIn(bot, cwd)).toEqual([{ hash: last, label: "before collection" }]);
+    expect(userGit(shadow, "show", `${last}:dir0/file0.txt`)).toBe("replacement 0\n".repeat(20));
+    expect(await diffWorkingTree(bot, cwd, last!)).toEqual({ changed: [], added: [], deleted: [] });
     writeFileSync(join(cwd, "dir1", "file0.txt"), "the next turn's folder");
     const next = await snapshot(bot, cwd, "next turn", undefined, { pin: "dispatch-T" });
     expect(userGit(shadow, "rev-parse", "HEAD").trim()).toBe(next);

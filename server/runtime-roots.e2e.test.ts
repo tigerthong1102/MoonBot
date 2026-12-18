@@ -121,7 +121,10 @@ async function composioStub() {
 
 async function scenario(test: (f: any) => Promise<void>, options: { env?: Record<string, string>; fake?: Record<string, string>; scripted?: boolean } = {}) {
   const parentEnv: NodeJS.ProcessEnv = { ...process.env, ...options.fake };
-  const session = await launchVerificationServer(parentEnv, undefined, undefined, undefined, undefined, { scripted: options.scripted !== false, emptySkillCatalog: true });
+  const session = await launchVerificationServer(
+    parentEnv, undefined, undefined, undefined, undefined, { scripted: options.scripted !== false, emptySkillCatalog: true }, [], undefined, undefined,
+    (config) => { config.features = { ...config.features, skillsLibrary: false }; },
+  );
   const url = session.info.url;
   const dataDir = session.info.dataDir;
   let server: ChildProcess = session.child;

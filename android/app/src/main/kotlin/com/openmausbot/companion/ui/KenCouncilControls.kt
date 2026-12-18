@@ -74,13 +74,13 @@ internal fun KenCouncilControls(room: Room, mode: RoomCouncilMode, enabled: Bool
                 }
                 Box {
                     IconButton(onClick = { menu = true }) {
-                        Icon(Icons.Filled.Settings, stringResource(R.string.ui_settings), Modifier.size(16.dp),
+                        Icon(Icons.Filled.Settings, stringResource(R.string.ui_settings), Modifier.size(19.dp),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        DropdownMenuItem(text = { Text("AI Council") }, onClick = { menu = false; enabling = false; setup = true })
+                        DropdownMenuItem(text = { Text("AI Council", style = MaterialTheme.typography.bodyMedium) }, onClick = { menu = false; enabling = false; setup = true })
                         if (connection?.isMobileAccount == false) {
-                            DropdownMenuItem(text = { Text("AI Twin") }, onClick = { menu = false; twin = true })
+                            DropdownMenuItem(text = { Text("AI Twin", style = MaterialTheme.typography.bodyMedium) }, onClick = { menu = false; twin = true })
                         }
                     }
                 }

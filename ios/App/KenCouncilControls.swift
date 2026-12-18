@@ -8,10 +8,30 @@ struct KenCouncilControls: View {
     @State private var setup: Room?
     @State private var enabling = false
     @State private var showTwin = false
+    @State private var showSettings = false
+    @State private var requestedEditor: Editor?
+    @ScaledMetric(relativeTo: .footnote) private var menuWidth: CGFloat = 140
+    private enum Editor { case council, twin }
     @Environment(\.dynamicTypeSize) private var typeSize
 
     private var ordinary: Bool { selection == .independent || selection == .critique }
     private var board: Bool { room.kenBoardAvailable == true && room.kenBoardState != nil }
+
+    private func settingsRow(_ title: String, _ editor: Editor) -> some View {
+        Button {
+            requestedEditor = editor
+            showSettings = false
+        } label: {
+            Text(verbatim: title)
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(.primary)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 16)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
 
     var body: some View {
         let layout = typeSize.isAccessibilitySize
@@ -43,21 +63,38 @@ struct KenCouncilControls: View {
                     .accessibilityIdentifier("ken-twin")
                     .accessibilityHint("AI Twin uses only approved answers for this group. Set them up in AI Twin → Answer in groups.")
                     .fixedSize(horizontal: true, vertical: false)
-                    Menu {
-                        Button { enabling = false; setup = room } label: { Text(verbatim: "AI Council") }
-                        if !session.isMobileAccount {
-                            Button { showTwin = true } label: { Text(verbatim: "AI Twin") }
-                        }
-                    } label: {
+                    Button { showSettings = true } label: {
                         Image(systemName: "slider.horizontal.3")
-                            .font(typeSize.isAccessibilitySize ? .body : .system(size: 10, weight: .medium))
-                            .foregroundStyle(.secondary)
-                            .frame(width: 44, height: 44)
+                            .font(.system(size: typeSize.isAccessibilitySize ? 19 : 16, weight: .medium))
+                            .foregroundStyle(Color.primary.opacity(0.76))
+                            .frame(width: 32, height: 32)
+                            .background(Color.secondary.opacity(0.12), in: Circle())
+                            .frame(width: 48, height: 48)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Settings")
                     .accessibilityIdentifier("ken-quick-settings")
+                    .popover(isPresented: $showSettings) {
+                        VStack(spacing: 0) {
+                            settingsRow("AI Council", .council)
+                            if !session.isMobileAccount {
+                                Divider().padding(.horizontal, 12)
+                                settingsRow("AI Twin", .twin)
+                            }
+                        }
+                        .frame(width: min(menuWidth, 240))
+                        .padding(.vertical, 4)
+                        .presentationCompactAdaptation(.popover)
+                        .onDisappear {
+                            defer { requestedEditor = nil }
+                            switch requestedEditor {
+                            case .council: enabling = false; setup = room
+                            case .twin: if !session.isMobileAccount { showTwin = true }
+                            case nil: break
+                            }
+                        }
+                    }
                 } else if ordinary {
                     Toggle("Include critique round", isOn: Binding(
                         get: { selection == .critique },

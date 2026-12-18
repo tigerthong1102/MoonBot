@@ -1439,8 +1439,10 @@ public struct CompanionClient: Sendable {
         return try await send(try makeRequest("GET", "/api/bots/\(botId)/overview"), as: BotOverview.self)
     }
 
-    public func createBot() async throws -> Bot {
-        try await send(try makeRequest("POST", "/api/bots"), as: CreatedBot.self).bot
+    public func createBot(language: String? = nil) async throws -> Bot {
+        var request = try makeRequest("POST", "/api/bots")
+        if let language { request.setValue(language, forHTTPHeaderField: "Accept-Language") }
+        return try await send(request, as: CreatedBot.self).bot
     }
 
     /// The paired-device profile contract is deliberately narrower than the

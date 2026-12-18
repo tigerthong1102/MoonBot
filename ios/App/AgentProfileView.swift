@@ -15,6 +15,7 @@ struct AgentProfileView: View {
     @State private var crop: AvatarCrop
     @State private var voice: String
     @State private var speakReplies: Bool
+    @State private var animalPicker = false
     @State private var photo: PhotosPickerItem?
     @State private var prompt = ""
     @State private var voices: [Voice] = []
@@ -200,6 +201,25 @@ struct AgentProfileView: View {
                             }
                         }
                         .pickerStyle(.segmented)
+
+                        Button { animalPicker = true } label: {
+                            Label { Text(verbatim: AnimalCatalog.title(AppLanguage.currentLocale)) } icon: { Image(systemName: "pawprint.fill") }
+                        }
+                        .disabled(busy || AnimalCatalog.items.isEmpty)
+                        .sheet(isPresented: $animalPicker) {
+                            AnimalPicker(selected: current.avatarCrop == .mascot ? current.mascotBody : nil) { id in
+                                animalPicker = false
+                                busy = true
+                                Task {
+                                    defer { busy = false }
+                                    let patch = BotProfilePatch(avatarCrop: .mascot, mascotBody: id)
+                                    if let updated = await session.updateProfile(patch, for: current) {
+                                        crop = updated.avatarCrop ?? .mascot
+                                        baseline.crop = crop
+                                    }
+                                }
+                            }
+                        }
 
                         PhotosPicker(selection: $photo, matching: .images) {
                             Label("Upload image", systemImage: "photo.badge.plus")

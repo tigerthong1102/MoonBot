@@ -1,4 +1,5 @@
 // Modified for StartupBot.
+import { AnimalGallery } from "./AnimalGallery";
 import { useState, type RefObject } from "react";
 import { ImagePlus, Loader2, Sparkles, Trash2 } from "lucide-react";
 
@@ -63,6 +64,7 @@ export function MausBotCustomize({ preview, name, nameRef, image, onName, onPatc
       </div>
       <div>
         <span className={LABEL}>{t("mausbotWelcome.look")}</span>
+        <AnimalGallery selected={picture ? null : preview.mascotBody} disabled={image.busy} onSelect={mascotBody => shape({ mascotBody })} />
         <div className="mt-1.5 grid grid-cols-5 gap-1">
           {EVERYDAY_BODY_IDS.map((id) => (
             <button

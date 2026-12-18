@@ -907,6 +907,7 @@ data class BotProfilePatch(
     val avatarCrop: AvatarCrop? = null,
     val voice: String? = null,
     val speakReplies: Boolean? = null,
+    val mascotBody: String? = null,
 ) {
     sealed interface AvatarURL {
         data class Set(val path: String) : AvatarURL
@@ -922,6 +923,7 @@ object BotProfilePatchSerializer : KSerializer<BotProfilePatch> {
         "notifications",
         "avatarUrl",
         "avatarCrop",
+        "mascotBody",
         "voice",
         "speakReplies",
     )
@@ -933,6 +935,7 @@ object BotProfilePatchSerializer : KSerializer<BotProfilePatch> {
         element<Boolean>("notifications", isOptional = true)
         element<JsonElement>("avatarUrl", isOptional = true)
         element<String>("avatarCrop", isOptional = true)
+        element<String>("mascotBody", isOptional = true)
         element<String>("voice", isOptional = true)
         element<Boolean>("speakReplies", isOptional = true)
     }
@@ -951,6 +954,7 @@ object BotProfilePatchSerializer : KSerializer<BotProfilePatch> {
                 null -> Unit
             }
             value.avatarCrop?.let { put("avatarCrop", it.name.lowercase()) }
+            value.mascotBody?.let { put("mascotBody", it) }
             value.voice?.let { put("voice", it) }
             value.speakReplies?.let { put("speakReplies", it) }
         })
@@ -998,6 +1002,7 @@ object BotProfilePatchSerializer : KSerializer<BotProfilePatch> {
             notifications = boolean("notifications"),
             avatarUrl = avatarUrl,
             avatarCrop = crop,
+            mascotBody = string("mascotBody"),
             voice = string("voice"),
             speakReplies = boolean("speakReplies"),
         )

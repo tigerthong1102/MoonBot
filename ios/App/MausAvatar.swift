@@ -50,7 +50,10 @@ struct MausAvatar: View {
     @State private var engine = MausFaceEngine()
 
     var body: some View {
-        if MausSilhouette.usesDefaultBody(bodyId) {
+        if let bodyId, AnimalCatalog.ids.contains(bodyId) {
+            Image("animals/" + bodyId + ".png").resizable().scaledToFit()
+                .frame(width: size, height: size).accessibilityHidden(true)
+        } else if MausSilhouette.usesDefaultBody(bodyId) {
             Image("StartupBotMascot").resizable().scaledToFit().frame(width: size, height: size).accessibilityHidden(true)
         } else {
         let live = animated && !reduceMotion && scenePhase == .active
@@ -76,7 +79,10 @@ struct MausFaceStill: View {
     var at: Date = Date()
 
     var body: some View {
-        if MausSilhouette.usesDefaultBody(bodyId) {
+        if let bodyId, AnimalCatalog.ids.contains(bodyId) {
+            Image("animals/" + bodyId + ".png").resizable().scaledToFit()
+                .frame(width: size, height: size).accessibilityHidden(true)
+        } else if MausSilhouette.usesDefaultBody(bodyId) {
             Image("StartupBotMascot").resizable().scaledToFit().frame(width: size, height: size).accessibilityHidden(true)
         } else {
         Canvas { context, canvasSize in

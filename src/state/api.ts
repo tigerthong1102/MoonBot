@@ -2,6 +2,7 @@
 // The renderer's JSON request helper. A Cloud home that went to sleep is never woken by a background poll
 // (src/lib/cloud-power.ts), and a page out of sight sends none at all.
 import { asleepAnswer, BACKGROUND_HEADER, cloudAsleep, markCloudAsleep, markCloudAwake, pageHidden, pageShown } from "../lib/cloud-power";
+import { activeLocale } from "../lib/i18n";
 import { lacksAdminScope } from "../lib/admin-scope";
 import { isBotLimitRefusal, isBotPausedRefusal, showBotLimit } from "../lib/bot-limit";
 import { noteRefusedRequest } from "../lib/session-ended";
@@ -52,6 +53,7 @@ export async function apiFetch(input: RequestInfo | URL, init: ApiInit = {}): Pr
     markCloudAwake();
   }
   const sent = new Headers(headers ?? (input instanceof Request ? input.headers : undefined));
+  if (input === "/api/bots" && rest.method?.toUpperCase() === "POST" && !sent.has("Accept-Language")) sent.set("Accept-Language", activeLocale());
   if (background) sent.set(BACKGROUND_HEADER, "1");
   const write = (rest.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase() !== "GET";
   if (write) forgetSharedSession();

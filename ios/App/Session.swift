@@ -1731,7 +1731,7 @@ final class Session: ObservableObject {
         let requestGeneration = runtimeGeneration
         guard let client else { return nil }
         do {
-            let bot = try currentResult(try await client.createBot(), using: client, generation: requestGeneration)
+            let bot = try currentResult(try await client.createBot(language: AppLanguage.currentLocale.identifier.replacingOccurrences(of: "_", with: "-")), using: client, generation: requestGeneration)
             state.apply(.bot(bot))
             return bot
         } catch {

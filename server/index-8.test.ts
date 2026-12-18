@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { openSse } from "./testing/sse.ts";
 import { STARTER_COLORS } from "./bot-look.ts";
-import { DEFAULT_MASCOT_BODY } from "../shared/mascot-bodies.ts";
+import { isAnimalBody } from "../shared/bot-body.ts";
 import { BASE, api, boatRouteCalls, drainSharedServer, fakeClaudeDump, fx, home, managedBoatNameForFixture, readJsonFileWhenReady, setupAnswersDump, setupAnswersFile, useIndexServer } from "./testing/index-fixture.ts";
 useIndexServer();
 
@@ -485,7 +485,7 @@ describe("harness HTTP API", () => {
       const plain = (await api("POST", "/api/bots", { name: "Wren", useDefaults: false })).body.bot;
       await api("DELETE", `/api/bots/${plain.id}`);
       const fresh = (await stream.until((frame) => frame.kind === "bot" && frame.bot?.id === plain.id)).bot;
-      expect(fresh.mascotBody).toBe(DEFAULT_MASCOT_BODY);
+      expect(isAnimalBody(fresh.mascotBody)).toBe(true);
       expect(STARTER_COLORS).toContain(fresh.color);
     } finally {
       stream.close();

@@ -37,6 +37,9 @@ targets:
       - path: App
       - path: AppShared
       - path: Shared
+      - path: ../public/animals
+        type: folder
+        buildPhase: resources
     dependencies:
       - package: CompanionCore
         product: CompanionCore
@@ -193,6 +196,9 @@ targets:
     sources:
       - path: Widgets
       - path: Shared
+      - path: ../public/animals
+        type: folder
+        buildPhase: resources
       - path: App/MausAvatar.swift
       - path: App/MausFaceData.swift
     dependencies:

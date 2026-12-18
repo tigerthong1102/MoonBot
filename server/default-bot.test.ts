@@ -1,4 +1,5 @@
 // Modified for StartupBot.
+import { animalSpecies, starterAnimals } from "../shared/bot-body.ts";
 import { canManage, canReach } from "./peer-roster.ts";
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -125,6 +126,8 @@ describe("Ken, every person's helper", () => {
     expect(again.bots).toHaveLength(1);
     const maus = placeMausBots(again)[0]!;
     expect(maus).toMatchObject({ name: "Ken", color: "chrome", chiefOfStaff: true, defaultBot: {} });
+    expect(starterAnimals()).toContain(animalSpecies(maus?.mascotBody));
+    expect(boot(store)?.mascotBody).toBe(maus?.mascotBody);
     expect(intros(again, maus)).toHaveLength(1);
   });
 

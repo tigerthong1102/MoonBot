@@ -1,10 +1,11 @@
+import { isAnimalBody } from "../../../shared/bot-body";
 import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 import { avatarMarks } from "@/lib/avatar-marks";
 import { usePrefersReducedMotion } from "../mascot-clock";
 import type { MausAvatarHandle, MausAvatarProps } from "../Avatar";
 
 export const StartupBotAvatar = forwardRef<MausAvatarHandle, MausAvatarProps>(function StartupBotAvatar(
-  { size = 44, label, state = "idle", animated = true, motion = "none", motionKey = 0, color, kind }, ref,
+  { size = 44, label, state = "idle", animated = true, motion = "none", motionKey = 0, color, kind, bodyId }, ref,
 ) {
   const image = useRef<HTMLImageElement>(null);
   const animation = useRef<Animation | null>(null);
@@ -32,7 +33,7 @@ export const StartupBotAvatar = forwardRef<MausAvatarHandle, MausAvatarProps>(fu
   return (
     <span {...avatarMarks(kind, "picture")} data-startupbot-avatar="" data-avatar-state={state} data-avatar-color={color}
       className="relative inline-flex shrink-0" style={{ width: size, height: size }}>
-      <img ref={image} src="/startupbot-mascot-192.png" alt={label ?? ""} width={size} height={size} draggable={false}
+      <img ref={image} src={isAnimalBody(bodyId) ? `/animals/${bodyId}.png` : "/startupbot-mascot-192.png"} alt={label ?? ""} width={size} height={size} draggable={false}
         className="block size-full object-contain" />
     </span>
   );

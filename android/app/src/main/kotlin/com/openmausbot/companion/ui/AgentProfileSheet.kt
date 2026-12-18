@@ -346,6 +346,27 @@ internal fun AgentProfileSheet(bot: Bot, modelOnly: Boolean = false, onDismiss: 
                         )
                     }
 
+                    AnimalSelector(
+                        selected = current.mascotBody.takeIf { current.avatarCrop == null || current.avatarCrop == AvatarCrop.MASCOT },
+                        enabled = !busy,
+                    ) { id ->
+                        busy = true
+                        scope.launch {
+                            try {
+                                val updated = session.updateProfile(
+                                    BotProfilePatch(avatarCrop = AvatarCrop.MASCOT, mascotBody = id), liveBot(),
+                                )
+                                if (updated != null) {
+                                    val pickedCrop = updated.avatarCrop ?: AvatarCrop.MASCOT
+                                    form = form.copy(crop = pickedCrop)
+                                    baseline = baseline.copy(crop = pickedCrop)
+                                }
+                            } finally {
+                                busy = false
+                            }
+                        }
+                    }
+
                     SingleChoiceSegmentedButtonRow(
                         modifier = Modifier.fillMaxWidth().height(MIN_TOUCH_TARGET),
                     ) {

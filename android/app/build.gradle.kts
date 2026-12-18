@@ -55,6 +55,7 @@ private val appVersionCode = run {
 }
 
 android {
+    sourceSets.getByName("main").assets.directories.add("../../public/animals")
     namespace = "com.openmausbot.companion"
     compileSdk = 37
 

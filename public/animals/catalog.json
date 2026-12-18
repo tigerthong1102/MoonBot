@@ -1,0 +1,1192 @@
+{
+ "animals": [
+  {
+   "id": "animal-mouse",
+   "vi": "Chuột",
+   "en": "Mouse",
+   "key": "mouse",
+   "aliases": "tý tí rat",
+   "zh": "鼠",
+   "tw": "鼠"
+  },
+  {
+   "id": "animal-mouse-2",
+   "vi": "Chuột",
+   "en": "Mouse",
+   "key": "mouse",
+   "aliases": "tý tí rat",
+   "zh": "鼠",
+   "tw": "鼠"
+  },
+  {
+   "id": "animal-mouse-3",
+   "vi": "Chuột",
+   "en": "Mouse",
+   "key": "mouse",
+   "aliases": "tý tí rat",
+   "zh": "鼠",
+   "tw": "鼠"
+  },
+  {
+   "id": "animal-buffalo",
+   "vi": "Trâu",
+   "en": "Buffalo",
+   "key": "buffalo",
+   "aliases": "sửu water buffalo 牛",
+   "zh": "水牛",
+   "tw": "水牛"
+  },
+  {
+   "id": "animal-buffalo-2",
+   "vi": "Trâu",
+   "en": "Buffalo",
+   "key": "buffalo",
+   "aliases": "sửu water buffalo 牛",
+   "zh": "水牛",
+   "tw": "水牛"
+  },
+  {
+   "id": "animal-buffalo-3",
+   "vi": "Trâu",
+   "en": "Buffalo",
+   "key": "buffalo",
+   "aliases": "sửu water buffalo 牛",
+   "zh": "水牛",
+   "tw": "水牛"
+  },
+  {
+   "id": "animal-tiger",
+   "vi": "Hổ",
+   "en": "Tiger",
+   "key": "tiger",
+   "aliases": "dần cọp",
+   "zh": "虎",
+   "tw": "虎"
+  },
+  {
+   "id": "animal-tiger-2",
+   "vi": "Hổ",
+   "en": "Tiger",
+   "key": "tiger",
+   "aliases": "dần cọp",
+   "zh": "虎",
+   "tw": "虎"
+  },
+  {
+   "id": "animal-tiger-3",
+   "vi": "Hổ",
+   "en": "Tiger",
+   "key": "tiger",
+   "aliases": "dần cọp",
+   "zh": "虎",
+   "tw": "虎"
+  },
+  {
+   "id": "animal-cat",
+   "vi": "Mèo",
+   "en": "Cat",
+   "key": "cat",
+   "aliases": "mão 小猫 小貓",
+   "zh": "猫",
+   "tw": "貓"
+  },
+  {
+   "id": "animal-cat-2",
+   "vi": "Mèo",
+   "en": "Cat",
+   "key": "cat",
+   "aliases": "mão 小猫 小貓",
+   "zh": "猫",
+   "tw": "貓"
+  },
+  {
+   "id": "animal-cat-3",
+   "vi": "Mèo",
+   "en": "Cat",
+   "key": "cat",
+   "aliases": "mão 小猫 小貓",
+   "zh": "猫",
+   "tw": "貓"
+  },
+  {
+   "id": "animal-dragon",
+   "vi": "Rồng",
+   "en": "Dragon",
+   "key": "dragon",
+   "aliases": "thìn",
+   "zh": "龙",
+   "tw": "龍"
+  },
+  {
+   "id": "animal-dragon-2",
+   "vi": "Rồng",
+   "en": "Dragon",
+   "key": "dragon",
+   "aliases": "thìn",
+   "zh": "龙",
+   "tw": "龍"
+  },
+  {
+   "id": "animal-dragon-3",
+   "vi": "Rồng",
+   "en": "Dragon",
+   "key": "dragon",
+   "aliases": "thìn",
+   "zh": "龙",
+   "tw": "龍"
+  },
+  {
+   "id": "animal-snake",
+   "vi": "Rắn",
+   "en": "Snake",
+   "key": "snake",
+   "aliases": "tỵ tị",
+   "zh": "蛇",
+   "tw": "蛇"
+  },
+  {
+   "id": "animal-snake-2",
+   "vi": "Rắn",
+   "en": "Snake",
+   "key": "snake",
+   "aliases": "tỵ tị",
+   "zh": "蛇",
+   "tw": "蛇"
+  },
+  {
+   "id": "animal-snake-3",
+   "vi": "Rắn",
+   "en": "Snake",
+   "key": "snake",
+   "aliases": "tỵ tị",
+   "zh": "蛇",
+   "tw": "蛇"
+  },
+  {
+   "id": "animal-horse",
+   "vi": "Ngựa",
+   "en": "Horse",
+   "key": "horse",
+   "aliases": "ngọ",
+   "zh": "马",
+   "tw": "馬"
+  },
+  {
+   "id": "animal-horse-2",
+   "vi": "Ngựa",
+   "en": "Horse",
+   "key": "horse",
+   "aliases": "ngọ",
+   "zh": "马",
+   "tw": "馬"
+  },
+  {
+   "id": "animal-horse-3",
+   "vi": "Ngựa",
+   "en": "Horse",
+   "key": "horse",
+   "aliases": "ngọ",
+   "zh": "马",
+   "tw": "馬"
+  },
+  {
+   "id": "animal-goat",
+   "vi": "Dê",
+   "en": "Goat",
+   "key": "goat",
+   "aliases": "mùi",
+   "zh": "羊",
+   "tw": "羊"
+  },
+  {
+   "id": "animal-goat-2",
+   "vi": "Dê",
+   "en": "Goat",
+   "key": "goat",
+   "aliases": "mùi",
+   "zh": "羊",
+   "tw": "羊"
+  },
+  {
+   "id": "animal-goat-3",
+   "vi": "Dê",
+   "en": "Goat",
+   "key": "goat",
+   "aliases": "mùi",
+   "zh": "羊",
+   "tw": "羊"
+  },
+  {
+   "id": "animal-monkey",
+   "vi": "Khỉ",
+   "en": "Monkey",
+   "key": "monkey",
+   "aliases": "thân",
+   "zh": "猴",
+   "tw": "猴"
+  },
+  {
+   "id": "animal-monkey-2",
+   "vi": "Khỉ",
+   "en": "Monkey",
+   "key": "monkey",
+   "aliases": "thân",
+   "zh": "猴",
+   "tw": "猴"
+  },
+  {
+   "id": "animal-monkey-3",
+   "vi": "Khỉ",
+   "en": "Monkey",
+   "key": "monkey",
+   "aliases": "thân",
+   "zh": "猴",
+   "tw": "猴"
+  },
+  {
+   "id": "animal-rooster",
+   "vi": "Gà",
+   "en": "Rooster",
+   "key": "rooster",
+   "aliases": "dậu chicken",
+   "zh": "鸡",
+   "tw": "雞"
+  },
+  {
+   "id": "animal-rooster-2",
+   "vi": "Gà",
+   "en": "Rooster",
+   "key": "rooster",
+   "aliases": "dậu chicken",
+   "zh": "鸡",
+   "tw": "雞"
+  },
+  {
+   "id": "animal-rooster-3",
+   "vi": "Gà",
+   "en": "Rooster",
+   "key": "rooster",
+   "aliases": "dậu chicken",
+   "zh": "鸡",
+   "tw": "雞"
+  },
+  {
+   "id": "animal-dog",
+   "vi": "Chó",
+   "en": "Dog",
+   "key": "dog",
+   "aliases": "tuất puppy",
+   "zh": "狗",
+   "tw": "狗"
+  },
+  {
+   "id": "animal-dog-2",
+   "vi": "Chó",
+   "en": "Dog",
+   "key": "dog",
+   "aliases": "tuất puppy",
+   "zh": "狗",
+   "tw": "狗"
+  },
+  {
+   "id": "animal-dog-3",
+   "vi": "Chó",
+   "en": "Dog",
+   "key": "dog",
+   "aliases": "tuất puppy",
+   "zh": "狗",
+   "tw": "狗"
+  },
+  {
+   "id": "animal-pig",
+   "vi": "Heo",
+   "en": "Pig",
+   "key": "pig",
+   "aliases": "hợi lợn",
+   "zh": "猪",
+   "tw": "豬"
+  },
+  {
+   "id": "animal-pig-2",
+   "vi": "Heo",
+   "en": "Pig",
+   "key": "pig",
+   "aliases": "hợi lợn",
+   "zh": "猪",
+   "tw": "豬"
+  },
+  {
+   "id": "animal-pig-3",
+   "vi": "Heo",
+   "en": "Pig",
+   "key": "pig",
+   "aliases": "hợi lợn",
+   "zh": "猪",
+   "tw": "豬"
+  },
+  {
+   "id": "animal-rabbit",
+   "vi": "Thỏ",
+   "en": "Rabbit",
+   "key": "rabbit",
+   "aliases": "mão bunny 兔子",
+   "zh": "兔",
+   "tw": "兔"
+  },
+  {
+   "id": "animal-rabbit-2",
+   "vi": "Thỏ",
+   "en": "Rabbit",
+   "key": "rabbit",
+   "aliases": "mão bunny 兔子",
+   "zh": "兔",
+   "tw": "兔"
+  },
+  {
+   "id": "animal-rabbit-3",
+   "vi": "Thỏ",
+   "en": "Rabbit",
+   "key": "rabbit",
+   "aliases": "mão bunny 兔子",
+   "zh": "兔",
+   "tw": "兔"
+  },
+  {
+   "id": "animal-dinosaur",
+   "vi": "Khủng long",
+   "en": "Dinosaur",
+   "key": "dinosaur",
+   "aliases": "t rex trex",
+   "zh": "恐龙",
+   "tw": "恐龍"
+  },
+  {
+   "id": "animal-dinosaur-2",
+   "vi": "Khủng long",
+   "en": "Dinosaur",
+   "key": "dinosaur",
+   "aliases": "t rex trex",
+   "zh": "恐龙",
+   "tw": "恐龍"
+  },
+  {
+   "id": "animal-panda",
+   "vi": "Gấu trúc",
+   "en": "Panda",
+   "key": "panda",
+   "aliases": "",
+   "zh": "熊猫",
+   "tw": "熊貓"
+  },
+  {
+   "id": "animal-panda-2",
+   "vi": "Gấu trúc",
+   "en": "Panda",
+   "key": "panda",
+   "aliases": "",
+   "zh": "熊猫",
+   "tw": "熊貓"
+  },
+  {
+   "id": "animal-elephant",
+   "vi": "Voi",
+   "en": "Elephant",
+   "key": "elephant",
+   "aliases": "",
+   "zh": "大象",
+   "tw": "大象"
+  },
+  {
+   "id": "animal-elephant-3",
+   "vi": "Voi",
+   "en": "Elephant",
+   "key": "elephant",
+   "aliases": "",
+   "zh": "大象",
+   "tw": "大象"
+  },
+  {
+   "id": "animal-lion",
+   "vi": "Sư tử",
+   "en": "Lion",
+   "key": "lion",
+   "aliases": "",
+   "zh": "狮子",
+   "tw": "獅子"
+  },
+  {
+   "id": "animal-lion-3",
+   "vi": "Sư tử",
+   "en": "Lion",
+   "key": "lion",
+   "aliases": "",
+   "zh": "狮子",
+   "tw": "獅子"
+  },
+  {
+   "id": "animal-fox",
+   "vi": "Cáo",
+   "en": "Fox",
+   "key": "fox",
+   "aliases": "",
+   "zh": "狐狸",
+   "tw": "狐狸"
+  },
+  {
+   "id": "animal-fox-2",
+   "vi": "Cáo",
+   "en": "Fox",
+   "key": "fox",
+   "aliases": "",
+   "zh": "狐狸",
+   "tw": "狐狸"
+  },
+  {
+   "id": "animal-bear",
+   "vi": "Gấu nâu",
+   "en": "Bear",
+   "key": "bear",
+   "aliases": "",
+   "zh": "熊",
+   "tw": "熊"
+  },
+  {
+   "id": "animal-dolphin",
+   "vi": "Cá heo",
+   "en": "Dolphin",
+   "key": "dolphin",
+   "aliases": "",
+   "zh": "海豚",
+   "tw": "海豚"
+  },
+  {
+   "id": "animal-dolphin-3",
+   "vi": "Cá heo",
+   "en": "Dolphin",
+   "key": "dolphin",
+   "aliases": "",
+   "zh": "海豚",
+   "tw": "海豚"
+  },
+  {
+   "id": "animal-giraffe",
+   "vi": "Hươu cao cổ",
+   "en": "Giraffe",
+   "key": "giraffe",
+   "aliases": "",
+   "zh": "长颈鹿",
+   "tw": "長頸鹿"
+  },
+  {
+   "id": "animal-penguin",
+   "vi": "Chim cánh cụt",
+   "en": "Penguin",
+   "key": "penguin",
+   "aliases": "",
+   "zh": "企鹅",
+   "tw": "企鵝"
+  },
+  {
+   "id": "animal-koala",
+   "vi": "Gấu túi",
+   "en": "Koala",
+   "key": "koala",
+   "aliases": "",
+   "zh": "考拉",
+   "tw": "無尾熊"
+  },
+  {
+   "id": "animal-duck",
+   "vi": "Vịt",
+   "en": "Duck",
+   "key": "duck",
+   "aliases": "",
+   "zh": "鸭",
+   "tw": "鴨"
+  },
+  {
+   "id": "animal-deer",
+   "vi": "Hươu",
+   "en": "Deer",
+   "key": "deer",
+   "aliases": "",
+   "zh": "鹿",
+   "tw": "鹿"
+  },
+  {
+   "id": "animal-zebra",
+   "vi": "Ngựa vằn",
+   "en": "Zebra",
+   "key": "zebra",
+   "aliases": "",
+   "zh": "斑马",
+   "tw": "斑馬"
+  },
+  {
+   "id": "animal-rhino",
+   "vi": "Tê giác",
+   "en": "Rhino",
+   "key": "rhino",
+   "aliases": "",
+   "zh": "犀牛",
+   "tw": "犀牛"
+  },
+  {
+   "id": "animal-hippo",
+   "vi": "Hà mã",
+   "en": "Hippo",
+   "key": "hippo",
+   "aliases": "",
+   "zh": "河马",
+   "tw": "河馬"
+  },
+  {
+   "id": "animal-kangaroo",
+   "vi": "Kangaroo",
+   "en": "Kangaroo",
+   "key": "kangaroo",
+   "aliases": "",
+   "zh": "袋鼠",
+   "tw": "袋鼠"
+  },
+  {
+   "id": "animal-camel",
+   "vi": "Lạc đà",
+   "en": "Camel",
+   "key": "camel",
+   "aliases": "",
+   "zh": "骆驼",
+   "tw": "駱駝"
+  },
+  {
+   "id": "animal-leopard",
+   "vi": "Báo đốm",
+   "en": "Leopard",
+   "key": "leopard",
+   "aliases": "",
+   "zh": "豹",
+   "tw": "豹"
+  },
+  {
+   "id": "animal-wolf",
+   "vi": "Sói",
+   "en": "Wolf",
+   "key": "wolf",
+   "aliases": "",
+   "zh": "狼",
+   "tw": "狼"
+  },
+  {
+   "id": "animal-squirrel",
+   "vi": "Sóc",
+   "en": "Squirrel",
+   "key": "squirrel",
+   "aliases": "",
+   "zh": "松鼠",
+   "tw": "松鼠"
+  },
+  {
+   "id": "animal-raccoon",
+   "vi": "Gấu mèo",
+   "en": "Raccoon",
+   "key": "raccoon",
+   "aliases": "",
+   "zh": "浣熊",
+   "tw": "浣熊"
+  },
+  {
+   "id": "animal-hedgehog",
+   "vi": "Nhím",
+   "en": "Hedgehog",
+   "key": "hedgehog",
+   "aliases": "",
+   "zh": "刺猬",
+   "tw": "刺蝟"
+  },
+  {
+   "id": "animal-otter",
+   "vi": "Rái cá",
+   "en": "Otter",
+   "key": "otter",
+   "aliases": "",
+   "zh": "水獭",
+   "tw": "水獺"
+  },
+  {
+   "id": "animal-alpaca",
+   "vi": "Lạc đà Alpaca",
+   "en": "Alpaca",
+   "key": "alpaca",
+   "aliases": "",
+   "zh": "羊驼",
+   "tw": "羊駝"
+  },
+  {
+   "id": "animal-sheep",
+   "vi": "Cừu",
+   "en": "Sheep",
+   "key": "sheep",
+   "aliases": "",
+   "zh": "绵羊",
+   "tw": "綿羊"
+  },
+  {
+   "id": "animal-cow",
+   "vi": "Bò sữa",
+   "en": "Cow",
+   "key": "cow",
+   "aliases": "",
+   "zh": "奶牛",
+   "tw": "乳牛"
+  },
+  {
+   "id": "animal-donkey",
+   "vi": "Lừa",
+   "en": "Donkey",
+   "key": "donkey",
+   "aliases": "",
+   "zh": "驴",
+   "tw": "驢"
+  },
+  {
+   "id": "animal-whale",
+   "vi": "Cá voi",
+   "en": "Whale",
+   "key": "whale",
+   "aliases": "",
+   "zh": "鲸",
+   "tw": "鯨"
+  },
+  {
+   "id": "animal-shark",
+   "vi": "Cá mập",
+   "en": "Shark",
+   "key": "shark",
+   "aliases": "",
+   "zh": "鲨鱼",
+   "tw": "鯊魚"
+  },
+  {
+   "id": "animal-octopus",
+   "vi": "Bạch tuộc",
+   "en": "Octopus",
+   "key": "octopus",
+   "aliases": "",
+   "zh": "章鱼",
+   "tw": "章魚"
+  },
+  {
+   "id": "animal-turtle",
+   "vi": "Rùa biển",
+   "en": "Sea turtle",
+   "key": "turtle",
+   "aliases": "",
+   "zh": "海龟",
+   "tw": "海龜"
+  },
+  {
+   "id": "animal-seal",
+   "vi": "Hải cẩu",
+   "en": "Seal",
+   "key": "seal",
+   "aliases": "",
+   "zh": "海豹",
+   "tw": "海豹"
+  },
+  {
+   "id": "animal-walrus",
+   "vi": "Hải mã",
+   "en": "Walrus",
+   "key": "walrus",
+   "aliases": "",
+   "zh": "海象",
+   "tw": "海象"
+  },
+  {
+   "id": "animal-orca",
+   "vi": "Cá voi sát thủ",
+   "en": "Orca",
+   "key": "orca",
+   "aliases": "",
+   "zh": "虎鲸",
+   "tw": "虎鯨"
+  },
+  {
+   "id": "animal-ray",
+   "vi": "Cá đuối",
+   "en": "Manta ray",
+   "key": "ray",
+   "aliases": "",
+   "zh": "鳐鱼",
+   "tw": "魟魚"
+  },
+  {
+   "id": "animal-seahorse",
+   "vi": "Cá ngựa",
+   "en": "Seahorse",
+   "key": "seahorse",
+   "aliases": "",
+   "zh": "海马",
+   "tw": "海馬"
+  },
+  {
+   "id": "animal-clownfish",
+   "vi": "Cá hề",
+   "en": "Clownfish",
+   "key": "clownfish",
+   "aliases": "",
+   "zh": "小丑鱼",
+   "tw": "小丑魚"
+  },
+  {
+   "id": "animal-puffer",
+   "vi": "Cá nóc",
+   "en": "Pufferfish",
+   "key": "puffer",
+   "aliases": "",
+   "zh": "河豚",
+   "tw": "河豚"
+  },
+  {
+   "id": "animal-goldfish",
+   "vi": "Cá vàng",
+   "en": "Goldfish",
+   "key": "goldfish",
+   "aliases": "",
+   "zh": "金鱼",
+   "tw": "金魚"
+  },
+  {
+   "id": "animal-crab",
+   "vi": "Cua",
+   "en": "Crab",
+   "key": "crab",
+   "aliases": "",
+   "zh": "螃蟹",
+   "tw": "螃蟹"
+  },
+  {
+   "id": "animal-lobster",
+   "vi": "Tôm hùm",
+   "en": "Lobster",
+   "key": "lobster",
+   "aliases": "",
+   "zh": "龙虾",
+   "tw": "龍蝦"
+  },
+  {
+   "id": "animal-jellyfish",
+   "vi": "Sứa",
+   "en": "Jellyfish",
+   "key": "jellyfish",
+   "aliases": "",
+   "zh": "水母",
+   "tw": "水母"
+  },
+  {
+   "id": "animal-starfish",
+   "vi": "Sao biển",
+   "en": "Starfish",
+   "key": "starfish",
+   "aliases": "",
+   "zh": "海星",
+   "tw": "海星"
+  },
+  {
+   "id": "animal-owl",
+   "vi": "Cú mèo",
+   "en": "Owl",
+   "key": "owl",
+   "aliases": "",
+   "zh": "猫头鹰",
+   "tw": "貓頭鷹"
+  },
+  {
+   "id": "animal-parrot",
+   "vi": "Vẹt",
+   "en": "Parrot",
+   "key": "parrot",
+   "aliases": "",
+   "zh": "鹦鹉",
+   "tw": "鸚鵡"
+  },
+  {
+   "id": "animal-eagle",
+   "vi": "Đại bàng",
+   "en": "Eagle",
+   "key": "eagle",
+   "aliases": "",
+   "zh": "鹰",
+   "tw": "鷹"
+  },
+  {
+   "id": "animal-peacock",
+   "vi": "Công",
+   "en": "Peacock",
+   "key": "peacock",
+   "aliases": "",
+   "zh": "孔雀",
+   "tw": "孔雀"
+  },
+  {
+   "id": "animal-flamingo",
+   "vi": "Hồng hạc",
+   "en": "Flamingo",
+   "key": "flamingo",
+   "aliases": "",
+   "zh": "火烈鸟",
+   "tw": "紅鶴"
+  },
+  {
+   "id": "animal-swan",
+   "vi": "Thiên nga",
+   "en": "Swan",
+   "key": "swan",
+   "aliases": "",
+   "zh": "天鹅",
+   "tw": "天鵝"
+  },
+  {
+   "id": "animal-toucan",
+   "vi": "Chim tu căng",
+   "en": "Toucan",
+   "key": "toucan",
+   "aliases": "",
+   "zh": "巨嘴鸟",
+   "tw": "巨嘴鳥"
+  },
+  {
+   "id": "animal-pigeon",
+   "vi": "Bồ câu",
+   "en": "Pigeon",
+   "key": "pigeon",
+   "aliases": "",
+   "zh": "鸽子",
+   "tw": "鴿子"
+  },
+  {
+   "id": "animal-ostrich",
+   "vi": "Đà điểu",
+   "en": "Ostrich",
+   "key": "ostrich",
+   "aliases": "",
+   "zh": "鸵鸟",
+   "tw": "鴕鳥"
+  },
+  {
+   "id": "animal-hummingbird",
+   "vi": "Chim ruồi",
+   "en": "Hummingbird",
+   "key": "hummingbird",
+   "aliases": "",
+   "zh": "蜂鸟",
+   "tw": "蜂鳥"
+  },
+  {
+   "id": "animal-sparrow",
+   "vi": "Chim sẻ",
+   "en": "Sparrow",
+   "key": "sparrow",
+   "aliases": "",
+   "zh": "麻雀",
+   "tw": "麻雀"
+  },
+  {
+   "id": "animal-pelican",
+   "vi": "Bồ nông",
+   "en": "Pelican",
+   "key": "pelican",
+   "aliases": "",
+   "zh": "鹈鹕",
+   "tw": "鵜鶘"
+  },
+  {
+   "id": "animal-puffin",
+   "vi": "Chim hải âu cổ rụt",
+   "en": "Puffin",
+   "key": "puffin",
+   "aliases": "",
+   "zh": "海鹦",
+   "tw": "海鸚"
+  },
+  {
+   "id": "animal-kingfisher",
+   "vi": "Chim bói cá",
+   "en": "Kingfisher",
+   "key": "kingfisher",
+   "aliases": "",
+   "zh": "翠鸟",
+   "tw": "翠鳥"
+  },
+  {
+   "id": "animal-woodpecker",
+   "vi": "Chim gõ kiến",
+   "en": "Woodpecker",
+   "key": "woodpecker",
+   "aliases": "",
+   "zh": "啄木鸟",
+   "tw": "啄木鳥"
+  },
+  {
+   "id": "animal-chick",
+   "vi": "Gà con",
+   "en": "Chick",
+   "key": "chick",
+   "aliases": "",
+   "zh": "小鸡",
+   "tw": "小雞"
+  },
+  {
+   "id": "animal-frog",
+   "vi": "Ếch",
+   "en": "Frog",
+   "key": "frog",
+   "aliases": "",
+   "zh": "青蛙",
+   "tw": "青蛙"
+  },
+  {
+   "id": "animal-chameleon",
+   "vi": "Tắc kè hoa",
+   "en": "Chameleon",
+   "key": "chameleon",
+   "aliases": "",
+   "zh": "变色龙",
+   "tw": "變色龍"
+  },
+  {
+   "id": "animal-crocodile",
+   "vi": "Cá sấu",
+   "en": "Crocodile",
+   "key": "crocodile",
+   "aliases": "",
+   "zh": "鳄鱼",
+   "tw": "鱷魚"
+  },
+  {
+   "id": "animal-axolotl",
+   "vi": "Kỳ giông",
+   "en": "Axolotl",
+   "key": "axolotl",
+   "aliases": "",
+   "zh": "美西螈",
+   "tw": "墨西哥鈍口螈"
+  },
+  {
+   "id": "animal-bee",
+   "vi": "Ong",
+   "en": "Bee",
+   "key": "bee",
+   "aliases": "",
+   "zh": "蜜蜂",
+   "tw": "蜜蜂"
+  },
+  {
+   "id": "animal-butterfly",
+   "vi": "Bướm",
+   "en": "Butterfly",
+   "key": "butterfly",
+   "aliases": "",
+   "zh": "蝴蝶",
+   "tw": "蝴蝶"
+  },
+  {
+   "id": "animal-ladybug",
+   "vi": "Bọ rùa",
+   "en": "Ladybug",
+   "key": "ladybug",
+   "aliases": "",
+   "zh": "瓢虫",
+   "tw": "瓢蟲"
+  },
+  {
+   "id": "animal-dragonfly",
+   "vi": "Chuồn chuồn",
+   "en": "Dragonfly",
+   "key": "dragonfly",
+   "aliases": "",
+   "zh": "蜻蜓",
+   "tw": "蜻蜓"
+  },
+  {
+   "id": "animal-snail",
+   "vi": "Ốc sên",
+   "en": "Snail",
+   "key": "snail",
+   "aliases": "",
+   "zh": "蜗牛",
+   "tw": "蝸牛"
+  },
+  {
+   "id": "animal-ant",
+   "vi": "Kiến",
+   "en": "Ant",
+   "key": "ant",
+   "aliases": "",
+   "zh": "蚂蚁",
+   "tw": "螞蟻"
+  },
+  {
+   "id": "animal-grasshopper",
+   "vi": "Châu chấu",
+   "en": "Grasshopper",
+   "key": "grasshopper",
+   "aliases": "",
+   "zh": "蚱蜢",
+   "tw": "蚱蜢"
+  },
+  {
+   "id": "animal-caterpillar",
+   "vi": "Sâu bướm",
+   "en": "Caterpillar",
+   "key": "caterpillar",
+   "aliases": "",
+   "zh": "毛毛虫",
+   "tw": "毛毛蟲"
+  },
+  {
+   "id": "animal-bat",
+   "vi": "Dơi",
+   "en": "Bat",
+   "key": "bat",
+   "aliases": "",
+   "zh": "蝙蝠",
+   "tw": "蝙蝠"
+  },
+  {
+   "id": "animal-spider",
+   "vi": "Nhện",
+   "en": "Spider",
+   "key": "spider",
+   "aliases": "",
+   "zh": "蜘蛛",
+   "tw": "蜘蛛"
+  },
+  {
+   "id": "animal-beetle",
+   "vi": "Bọ cánh cứng",
+   "en": "Beetle",
+   "key": "beetle",
+   "aliases": "",
+   "zh": "甲虫",
+   "tw": "甲蟲"
+  },
+  {
+   "id": "animal-firefly",
+   "vi": "Đom đóm",
+   "en": "Firefly",
+   "key": "firefly",
+   "aliases": "",
+   "zh": "萤火虫",
+   "tw": "螢火蟲"
+  },
+  {
+   "id": "animal-capybara",
+   "vi": "Chuột lang nước",
+   "en": "Capybara",
+   "key": "capybara",
+   "aliases": "",
+   "zh": "水豚",
+   "tw": "水豚"
+  },
+  {
+   "id": "animal-sloth",
+   "vi": "Lười",
+   "en": "Sloth",
+   "key": "sloth",
+   "aliases": "",
+   "zh": "树懒",
+   "tw": "樹懶"
+  },
+  {
+   "id": "animal-redpanda",
+   "vi": "Gấu trúc đỏ",
+   "en": "Red panda",
+   "key": "redpanda",
+   "aliases": "",
+   "zh": "小熊猫",
+   "tw": "小熊貓"
+  },
+  {
+   "id": "animal-hamster",
+   "vi": "Chuột hamster",
+   "en": "Hamster",
+   "key": "hamster",
+   "aliases": "",
+   "zh": "仓鼠",
+   "tw": "倉鼠"
+  },
+  {
+   "id": "animal-polar",
+   "vi": "Gấu Bắc Cực",
+   "en": "Polar bear",
+   "key": "polar",
+   "aliases": "",
+   "zh": "北极熊",
+   "tw": "北極熊"
+  },
+  {
+   "id": "animal-beaver",
+   "vi": "Hải ly",
+   "en": "Beaver",
+   "key": "beaver",
+   "aliases": "",
+   "zh": "河狸",
+   "tw": "河狸"
+  },
+  {
+   "id": "animal-meerkat",
+   "vi": "Chồn đất",
+   "en": "Meerkat",
+   "key": "meerkat",
+   "aliases": "",
+   "zh": "狐獴",
+   "tw": "狐獴"
+  },
+  {
+   "id": "animal-skunk",
+   "vi": "Chồn hôi",
+   "en": "Skunk",
+   "key": "skunk",
+   "aliases": "",
+   "zh": "臭鼬",
+   "tw": "臭鼬"
+  },
+  {
+   "id": "animal-gorilla",
+   "vi": "Khỉ đột",
+   "en": "Gorilla",
+   "key": "gorilla",
+   "aliases": "",
+   "zh": "大猩猩",
+   "tw": "大猩猩"
+  },
+  {
+   "id": "animal-armadillo",
+   "vi": "Tatu",
+   "en": "Armadillo",
+   "key": "armadillo",
+   "aliases": "",
+   "zh": "犰狳",
+   "tw": "犰狳"
+  },
+  {
+   "id": "animal-platypus",
+   "vi": "Thú mỏ vịt",
+   "en": "Platypus",
+   "key": "platypus",
+   "aliases": "",
+   "zh": "鸭嘴兽",
+   "tw": "鴨嘴獸"
+  },
+  {
+   "id": "animal-unicorn",
+   "vi": "Kỳ lân",
+   "en": "Unicorn",
+   "key": "unicorn",
+   "aliases": "",
+   "zh": "独角兽",
+   "tw": "獨角獸"
+  }
+ ]
+}

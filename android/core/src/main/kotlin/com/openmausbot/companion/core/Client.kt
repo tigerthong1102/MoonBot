@@ -371,7 +371,8 @@ class CompanionClient(
     suspend fun overview(botId: String): BotOverview =
         send(makeRequest("GET", "/api/bots/${segment(botId)}/overview"))
 
-    suspend fun createBot(): Bot = send<CreatedBot>(makeRequest("POST", "/api/bots")).bot
+    suspend fun createBot(language: String = Locale.getDefault().toLanguageTag()): Bot = send<CreatedBot>(makeRequest("POST", "/api/bots")
+        .newBuilder().header("Accept-Language", language).build()).bot
 
     suspend fun assignSection(name: String, botIds: List<String>): List<Bot> = send<SidebarSectionResponse>(
         makeRequest(

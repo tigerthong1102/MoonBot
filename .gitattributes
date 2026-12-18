@@ -138,3 +138,6 @@ shared/settings-places.ts text eol=lf
 /third_party/cua-driver/README.md text eol=lf
 /third_party/cua-driver/THIRD_PARTY_LICENSES.html text eol=lf
 /third_party/cua-driver/THIRD_PARTY_NOTICES.md text eol=lf
+
+/public/animals/catalog.json text eol=lf
+/public/animals/*.png binary

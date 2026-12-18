@@ -730,7 +730,7 @@ export function createAiTwinHost(deps: {
   }
 
   function roomAnswer(auth: RequestAuth, group: GroupRecord, threadId: string, text: string) {
-    const question = /^(?:@AI Twin(?:[,:：]\s*|\s+)|\/twin\s+)(\S[\s\S]*)$/i.exec(text)?.[1];
+    const question = /^(?:@AI ?Twin(?:[,:：]\s*|\s+)|\/twin\s+)(\S[\s\S]*)$/i.exec(text)?.[1];
     if (!question || !deps.enabled || deps.blocked() || !deps.roomReady(group) ||
         (!desktopOwner(auth) && !phone(auth) && !signedIn(auth)) || deps.roomSendRefused(auth, threadId)) return;
     const visible = deps.visible(auth);
@@ -782,6 +782,20 @@ export function createAiTwinHost(deps: {
 
   return {
     reply,
+    sharedAnswer(group: GroupRecord, threadId: string, id?: string) {
+      if (!deps.enabled || deps.blocked() || !deps.roomReady(group) || group.dm ||
+          (group.threadId !== threadId && !store.groupTaskByThread(group.id, threadId))) return;
+      try {
+        const path = store.activePath(threadId);
+        const row = path.findLast(m => (!id || m.id === id) && m.role === "bot" && m.kind === "text" && m.from?.botId === "ai-twin");
+        if (!row?.text || !row.replyToId || row.text.length > 4000) return;
+        const prompt = path.find(m => m.id === row.replyToId && m.role === "user" && m.kind === "text");
+        const question = /^(?:@AI ?Twin(?:[,:：]\s*|\s+)|\/twin\s+)(\S[\s\S]*)$/i.exec(prompt?.text ?? "")?.[1];
+        if (!question) return;
+        const match = privateStore.roomReply(group.id, question);
+        if (match && match.answer === row.text && redactSecretsInText(row.text) === row.text) return row;
+      } catch { return; }
+    },
     routineIdentity: () => deps.enabled && desktop && !deps.blocked() ? privateStore.reviewContext().twin : null,
     drain(group: GroupRecord, threadId: string, item: ChannelQueueItem) {
       const pending = item.twinReply;

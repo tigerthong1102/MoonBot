@@ -58,15 +58,16 @@ internal fun KenCouncilControls(room: Room, mode: RoomCouncilMode, enabled: Bool
         val ordinary = mode == RoomCouncilMode.INDEPENDENT || mode == RoomCouncilMode.CRITIQUE
         val board = room.kenBoardAvailable && room.kenBoardState != null
         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            BoardToggle("AI Council", if (board) stringResource(R.string.ui_room_ken_board) else "AI Council", mode == RoomCouncilMode.BOARD || (setup && enabling) || ordinary, enabled) {
-                if (!it) change(RoomCouncilMode.OFF)
+            BoardToggle("AI Council", if (board) stringResource(R.string.ui_room_ken_board) else "AI Council", mode.hasBoard || (setup && enabling) || ordinary, enabled) {
+                if (!it) change(if (mode.hasTwin) RoomCouncilMode.TWIN else RoomCouncilMode.OFF)
                 else if (!board) change(RoomCouncilMode.INDEPENDENT)
-                else if (room.kenBoardState == "ready") change(RoomCouncilMode.BOARD)
+                else if (room.kenBoardState == "ready") change(if (mode.hasTwin) RoomCouncilMode.COMBINED else RoomCouncilMode.BOARD)
                 else { enabling = true; setup = true }
             }
             if (board) {
-                BoardToggle("AI Twin", stringResource(R.string.ui_council_twin), mode == RoomCouncilMode.TWIN, enabled) {
-                    change(if (it) RoomCouncilMode.TWIN else RoomCouncilMode.OFF)
+                BoardToggle("AI Twin", stringResource(R.string.ui_council_twin), mode.hasTwin, enabled) {
+                    if (mode.hasBoard) change(if (it) RoomCouncilMode.COMBINED else RoomCouncilMode.BOARD)
+                    else change(if (it) RoomCouncilMode.TWIN else RoomCouncilMode.OFF)
                 }
                 Box {
                     IconButton(onClick = { menu = true }) {
@@ -86,6 +87,7 @@ internal fun KenCouncilControls(room: Room, mode: RoomCouncilMode, enabled: Bool
                     { Text(stringResource(R.string.ui_room_council_critique)) }, enabled = enabled)
             }
         }
+        if (mode == RoomCouncilMode.COMBINED) Text(stringResource(R.string.ui_council_share_twin), style = MaterialTheme.typography.bodySmall)
         if (twin && connection?.isMobileAccount == false) {
             Dialog(onDismissRequest = { twin = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
                 key(connection?.id) { AiTwinScreen { twin = false } }
@@ -93,7 +95,7 @@ internal fun KenCouncilControls(room: Room, mode: RoomCouncilMode, enabled: Bool
         }
         if (setup) AdvisorSetup(room) { saved ->
             setup = false
-            if (saved && enabling) change(RoomCouncilMode.BOARD)
+            if (saved && enabling) change(if (mode.hasTwin) RoomCouncilMode.COMBINED else RoomCouncilMode.BOARD)
         }
     }
 }
@@ -148,9 +150,10 @@ private fun AdvisorSetup(room: Room, finish: (Boolean) -> Unit) {
     val members = picked
     val leader = chair(members)
     val key = leader?.modelSelection?.model?.let(::modelKey)
+    fun seat(bot: Bot) = if (bot.councilRole == "Ken") "Ken" else modelKey(bot.modelSelection.model).ifBlank { bot.councilRole.orEmpty() }
     val roles = options.filter { it.id in members && independent(it.councilRole, it.modelSelection.model, key) }
-        .mapNotNull { it.councilRole }.toSet()
-    val enough = leader != null && roles.size >= 3 && roles.size == picked.size && original.memberIds == room.memberIds && original.kenBoardIds == room.kenBoardIds
+        .map(::seat).toSet()
+    val enough = leader != null && roles.size in 3..4 && roles.size == picked.size && original.memberIds == room.memberIds && original.kenBoardIds == room.kenBoardIds
     AlertDialog(
         onDismissRequest = { if (!pending) finish(false) },
         title = { Text(stringResource(R.string.ui_room_council)) },
@@ -162,7 +165,7 @@ private fun AdvisorSetup(room: Room, finish: (Boolean) -> Unit) {
                     val checked = bot.id in picked
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked, { picked = if (it) picked + bot.id else picked - bot.id },
-                            enabled = !pending && (checked || (bot.councilRole !in roles && independent(bot.councilRole, bot.modelSelection.model, key))))
+                            enabled = !pending && (checked || (picked.size < 4 && seat(bot) !in roles && independent(bot.councilRole, bot.modelSelection.model, key))))
                         Text(listOfNotNull(bot.name, bot.councilRole, bot.modelSelection.model.takeIf { it.isNotBlank() }).joinToString(" · "), Modifier.weight(1f))
                         IconButton(enabled = !pending, onClick = { editing = bot }) {
                             Icon(Icons.Filled.Settings, stringResource(R.string.ui_model), Modifier.size(18.dp))

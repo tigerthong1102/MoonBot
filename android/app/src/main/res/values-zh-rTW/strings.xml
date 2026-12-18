@@ -581,7 +581,8 @@
     <string name="always_on_notification_title">StartupBot 正在背景執行</string>
     <string name="always_on_notification_text">已開啟背景連線。</string>
     <string name="ui_room_council">AI 委員會</string>
-    <string name="ui_council_setup">選擇一位 CEO 和兩位使用不同系列模型的顧問。儲存後會將所選機器人加入此群組。</string>
+    <string name="ui_council_setup">選擇一位 CEO 和兩到三位顧問，每人使用不同的模型。儲存後會將機器人加入此群組。</string>
+    <string name="ui_council_share_twin">請先在這裡詢問 @AITwin。開啟兩項後，會將最新或引用的回答分享給 AI Council 模型。</string>
     <string name="ui_council_twin">AI Twin 僅使用此群組已核准的回覆。請前往 AI Twin → 群組回覆設定。</string>
     <string name="ui_council_missing">請加入 Ken 及至少兩位顧問，並分別使用 Claude、GPT 或 Grok 中不同系列的可用模型。尚未呼叫 AI。</string>
     <string name="ui_room_ken_board">Ken 顧問團 · 呼叫 AI 5–7 次，額外使用權杖</string>

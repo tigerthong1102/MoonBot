@@ -581,7 +581,8 @@
     <string name="always_on_notification_title">StartupBot در پس‌زمینه اجرا می‌شود</string>
     <string name="always_on_notification_text">اتصال در پس‌زمینه روشن است.</string>
     <string name="ui_room_council">شورای هوش مصنوعی</string>
-    <string name="ui_council_setup">یک مدیرعامل و دو مشاور از دو خانواده مدل متفاوت انتخاب کنید. با ذخیره، ربات‌های انتخابی به گروه افزوده می‌شوند.</string>
+    <string name="ui_council_setup">یک مدیرعامل و ۲ تا ۳ مشاور با مدل‌های متفاوت انتخاب کنید. با ذخیره، ربات‌ها به گروه افزوده می‌شوند.</string>
+    <string name="ui_council_share_twin">ابتدا اینجا از @AITwin بپرسید. با فعال کردن هر دو گزینه، پاسخ اخیر یا نقل‌شده به مدل‌های AI Council فرستاده می‌شود.</string>
     <string name="ui_council_twin">AI Twin فقط پاسخ‌های تأییدشده برای این گروه را به کار می‌برد. تنظیمات در AI Twin ← پاسخ در گروه‌ها است.</string>
     <string name="ui_council_missing">Ken و دست‌کم دو مشاور با مدل‌های فعال از خانواده‌های متفاوت Claude، GPT یا Grok اضافه کنید. هنوز هیچ مدل هوش مصنوعی فراخوانی نشده است.</string>
     <string name="ui_room_ken_board">هیئت مشاوران Ken · ۵ تا ۷ فراخوانی هوش مصنوعی و توکن بیشتر</string>

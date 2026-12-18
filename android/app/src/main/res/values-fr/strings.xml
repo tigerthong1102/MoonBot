@@ -581,7 +581,8 @@
     <string name="always_on_notification_title">StartupBot fonctionne en arrière-plan</string>
     <string name="always_on_notification_text">La connexion en arrière-plan est activée.</string>
     <string name="ui_room_council">Conseil d’IA</string>
-    <string name="ui_council_setup">Choisissez un PDG et deux conseillers de familles de modèles distinctes. Enregistrer ajoute les bots choisis au groupe.</string>
+    <string name="ui_council_setup">Choisissez un PDG et 2 à 3 conseillers avec des modèles distincts. Enregistrer ajoute les bots au groupe.</string>
+    <string name="ui_council_share_twin">Interrogez ici @AITwin. Les deux options partagent sa réponse citée ou la plus récente avec les modèles AI Council.</string>
     <string name="ui_council_twin">AI Twin utilise uniquement les réponses approuvées pour ce groupe. Configurez-les dans AI Twin → Répondre dans les groupes.</string>
     <string name="ui_council_missing">Ajoutez Ken et au moins deux conseillers avec des modèles actifs de familles distinctes parmi Claude, GPT et Grok. Aucun appel IA effectué.</string>
     <string name="ui_room_ken_board">Conseil de Ken · 5 à 7 appels IA, jetons en plus</string>

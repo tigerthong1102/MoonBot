@@ -2516,6 +2516,24 @@ it("routes each qualified mention to its own signed Twin and rejects cross-Twin 
   expect(after.posts.filter(post => post.generatedReply)).toEqual(replies);
 },30000);
 
+it("renames only the current account, rejects races and never reassigns a retired address", async () => {
+  const a = await login("a@example.test"), b = await login("b@example.test");
+  const route = "account/twin-username";
+  const rename = (who: typeof a, previous: string, username: string) =>
+    call(route, who.cookie, { actor:who.id, previous, username });
+  const a0 = a.username!, b0 = b.username!;
+  expect((await rename(a, a0, b0)).status).toBe(409);
+  const results = await Promise.all([rename(a,a0,"ExampleOwner"),rename(b,b0,"exampleowner")]);
+  expect(results.map(r => r.status).sort()).toEqual([200,409]);
+  const [winner,other] = results[0].ok ? [a,b] : [b,a];
+  expect((await rename(winner,winner.username!,"AnotherOwner")).status).toBe(409);
+  expect((await rename(other,other.username!,winner.username!)).status).toBe(409);
+  expect((await rename(winner,"EXAMPLEOWNER","NewOwner")).status).toBe(200);
+  expect((await rename(other,other.username!,"EXAMPLEOWNER")).status).toBe(409);
+  expect(await (await call("me",winner.cookie)).json()).toMatchObject({id:winner.id,username:"newowner",twinHandle:"newowner"});
+  expect(await (await call("me",other.cookie)).json()).toMatchObject({id:other.id,username:other.username});
+},30000);
+
 it("requires a chosen username before Inbox and accepts exactly one concurrent case-insensitive claim", async () => {
   const a = await login("a@example.test",undefined,false), b = await login("b@example.test",undefined,false);
   for (const account of [a,b]) {

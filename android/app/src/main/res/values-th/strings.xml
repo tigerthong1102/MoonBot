@@ -581,7 +581,8 @@
     <string name="always_on_notification_title">StartupBot กำลังทำงานในเบื้องหลัง</string>
     <string name="always_on_notification_text">เปิดการเชื่อมต่อในเบื้องหลังแล้ว</string>
     <string name="ui_room_council">คณะที่ปรึกษา AI</string>
-    <string name="ui_council_setup">เลือก CEO หนึ่งคนและที่ปรึกษาสองคนจากโมเดลต่างตระกูล เมื่อบันทึกจะเพิ่มบอตที่เลือกเข้ากลุ่มนี้</string>
+    <string name="ui_council_setup">เลือก CEO หนึ่งคนและที่ปรึกษา 2–3 คนที่ใช้โมเดลต่างกัน เมื่อบันทึกจะเพิ่มบอตเข้ากลุ่ม</string>
+    <string name="ui_council_share_twin">ถาม @AITwin ที่นี่ก่อน เปิดทั้งสองตัวเพื่อส่งคำตอบล่าสุดหรือที่อ้างถึงให้โมเดล AI Council</string>
     <string name="ui_council_twin">AI Twin ใช้เฉพาะคำตอบที่อนุมัติสำหรับกลุ่มนี้ ตั้งค่าที่ AI Twin → ตอบในกลุ่ม</string>
     <string name="ui_council_missing">เพิ่ม Ken และที่ปรึกษาอย่างน้อยสองรายที่ใช้โมเดลที่เปิดใช้งานจากคนละตระกูลใน Claude, GPT หรือ Grok ยังไม่มีการเรียก AI</string>
     <string name="ui_room_ken_board">คณะที่ปรึกษาของ Ken · เรียก AI 5–7 ครั้ง ใช้โทเคนเพิ่ม</string>

@@ -107,7 +107,7 @@ it("runs independent ballots, the optional critique and the chair from a real ro
     expect(update.group.kenBoardIds).toEqual(seats);
     expect(update.group.memberIds).toEqual(members);
     await expect(api("PATCH", `/api/groups/${board.id}`, { ...switchPanel, expectedMemberIds: members, kenBoardIds: oldRoster })).rejects.toThrow();
-    await expect(api("PATCH", `/api/groups/${board.id}`, { ...switchPanel, expectedMemberIds: members, expectedKenBoardIds: seats, kenBoardIds: [ken.id, replacement.id, ids[1]] })).rejects.toThrow();
+    await expect(api("PATCH", `/api/groups/${board.id}`, { ...switchPanel, expectedMemberIds: members, expectedKenBoardIds: seats, kenBoardIds: [ken.id, ids[0], ids[1]], memberIds: [...members, ids[0]] })).rejects.toThrow();
     expect((await api("GET", "/api/bots?messages=0")).groups.find((room: { id: string }) => room.id === board.id).kenBoardIds).toEqual(seats);
     await phone("POST", `/api/groups/${board.id}/messages`, { text: "/council --board Reassign the work?", threadId: board.threadId, sendId: "board_fixture_review" });
     await expect.poll(async () => (await api("GET", `/api/threads/${board.threadId}/messages`)).messages.some(

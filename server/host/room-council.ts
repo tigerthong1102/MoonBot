@@ -10,12 +10,18 @@ import type { UsageCapsConfig } from "../usage-caps-config.ts";
 
 export async function invokeRoomCouncil(input: {
   store: Store; threadId: string; messageId: string; language?: string; signal: AbortSignal; chairId?: string;
-  members: BotRecord[]; botIds: Set<string>; question: { question: string; critique: boolean; board?: boolean }; trigger?: UsageTrigger;
+  members: BotRecord[]; selectedCount?: number; botIds: Set<string>; question: { question: string; critique: boolean; board?: boolean; twin?: boolean }; twinAnswer?(): string | undefined; trigger?: UsageTrigger;
   eligible(id: string): { bot: BotRecord; instance: ProviderInstance; model: string; seat: CouncilMember["seat"]; call: NonNullable<ProviderInstance["generateText"]> } | undefined;
   checkBudget(id: string): void; cap(): UsageCapsConfig["run"]; prices(): PriceList | null;
   book(row: Omit<UsageRow, "at" | "costSource">, tokensReported: boolean): void;
   refreshUsage(): Promise<void>;
 }) {
+  const ownerBrief = input.question.twin ? input.twinAnswer?.() : undefined;
+  if (input.question.twin && !ownerBrief) {
+    input.store.appendMessage(input.threadId, { role: "bot", kind: "activity", replyToId: input.messageId,
+      tool: { name: serverLine(input.language, "server.roomCouncil.shareTwin"), ok: false } });
+    return;
+  }
   const candidates: CouncilMember[] = [];
   const selected = input.question.board ? boardChair(input.members.filter(boardLeader), input.chairId) : undefined;
   const councilUsage: { tokens: number | null; usd: number | null } = { tokens: 0, usd: 0 };
@@ -29,6 +35,7 @@ export async function invokeRoomCouncil(input: {
       if (!live || live.model !== writer.model || live.instance !== writer.instance ||
           (input.question.board && boardLeader(live.bot) !== ceo)) throw new Error("Council membership or provider changed");
       const checkBudget = () => {
+        if (ownerBrief && input.twinAnswer?.() !== ownerBrief) throw new Error("Shared Twin answer changed");
         input.checkBudget(member.id);
         const cap = input.cap();
         if ((cap?.tokens && (councilUsage.tokens === null || councilUsage.tokens >= cap.tokens)) ||
@@ -58,6 +65,7 @@ export async function invokeRoomCouncil(input: {
           councilUsage.usd = null;
         }
       }
+      if (ownerBrief && input.twinAnswer?.() !== ownerBrief) throw new Error("Shared Twin answer changed");
       const current = input.eligible(member.id);
       if (!current || current.instance !== live.instance || current.model !== live.model ||
           (input.question.board && boardLeader(current.bot) !== ceo)) throw new Error("Council seat changed during this round");
@@ -66,7 +74,7 @@ export async function invokeRoomCouncil(input: {
   }
 
   for (const candidate of candidates) input.botIds.add(candidate.id);
-  await runCouncil({ ...input.question, members: candidates, chairId: input.chairId, signal: input.signal, language: input.language,
+  await runCouncil({ ...input.question, ownerBrief, selectedCount: input.selectedCount, members: candidates, chairId: input.chairId, signal: input.signal, language: input.language,
     notice: body => { input.store.appendMessage(input.threadId, { role: "bot", kind: "activity", replyToId: input.messageId, tool: { name: body, ok: false } }); },
     post: (member, phase, body) => {
       const bot = input.eligible(member.id)?.bot;

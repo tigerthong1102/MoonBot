@@ -22,7 +22,7 @@ const dispatch = vi.hoisted(() => vi.fn());
 vi.mock("@/state/store-select", () => ({ useStoreSelector: () => bots, useStoreDispatch: () => dispatch }));
 
 it("displays the question in a room without changing the stored command or other text", () => {
-  for (const prefix of ["/council --board ", "/twin "]) {
+  for (const prefix of ["/council --board ", "/council --board-twin ", "/twin "]) {
     const question = "Phân tích chi phí\nGiữ 20% dự phòng.";
     expect(roomQuestion(prefix + question)).toBe(question);
     expect(roomQuestion(prefix)).toBe(prefix);
@@ -82,10 +82,13 @@ it("activates with one switch, preserves the question and requires a successful 
     expect(JSON.parse(save.mock.calls[1]![1].body)).toEqual({ expectedMemberIds: ["k2", "b"], expectedKenBoardIds: [], kenBoardIds: ["k2", "b", "c"], memberIds: ["k2", "b", "c"] });
     render();
     container.querySelectorAll("input")[1]!.click();
-    expect(text).toBe("/twin " + question);
+    expect(text).toBe("/council --board-twin " + question);
     expect(text.slice(advisoryPrefix(text).length)).toBe(question);
     render();
     container.querySelectorAll("input")[1]!.click();
+    expect(text).toBe("/council --board " + question);
+    render();
+    toggle();
     expect(text).toBe(question);
     render();
     const settings = () => flushSync(() => container.querySelector("button")!.click());

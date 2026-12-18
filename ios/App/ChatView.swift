@@ -983,8 +983,8 @@ struct ChatView: View {
         let text = submission.text
         let modeAtSend = explicitText == nil && supportsCouncil ? council : .off
         guard explicitText != nil || council == .off || supportsCouncil else { return }
-        guard explicitText != nil || council != .board || supportsBoard else { return }
-        if explicitText == nil, council == .twin {
+        guard explicitText != nil || !council.hasBoard || supportsBoard else { return }
+        if explicitText == nil, council.hasTwin {
             guard case let .room(room) = current, room.kenBoardState != nil else { return }
         }
         guard modeAtSend == .off || (!text.isEmpty && attachments.isEmpty) else { return }

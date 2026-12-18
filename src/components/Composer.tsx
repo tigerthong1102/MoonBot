@@ -559,15 +559,15 @@ export function Composer({
       (fork.command ? fork : side).submit();
       return;
     }
+    if (group && effectiveChannelMode === "chat" && /^(?:\/(?:council|twin)|@AI(?:Council|Twin)(?:\.[\w-]+)?)(?:[\s,:：]|$)/i.test(draftText.trim()) && attachments.length) {
+      setAttachmentNotice(t("server.roomCouncil.textOnly"));
+      return;
+    }
     if (
       attachments.some((attachment) => attachment.kind === "image") &&
       !imageTargetsSupport(effectiveText, effectiveChannelMode)
     ) {
       dispatch({ type: "error", message: t("composer.error.noImages") });
-      return;
-    }
-    if (group?.councilAvailable && effectiveChannelMode === "chat" && /^\/(?:council|twin)(?:\s|$)/i.test(effectiveText.trim()) && attachments.length) {
-      setAttachmentNotice(t("server.roomCouncil.textOnly"));
       return;
     }
     const sentThread = freshPrompt && startedThread && bot ? newChatThreadId(bot.id) : threadId, sentDraftId = sentThread === threadId ? draftId : `bot:${bot?.id ?? ""}:${sentThread}`;

@@ -17,51 +17,57 @@ struct KenCouncilControls: View {
         let layout = typeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
             : AnyLayout(HStackLayout(spacing: 16))
-        layout {
-            Toggle(isOn: Binding(
-                get: { selection == .board || (setup != nil && enabling) || ordinary },
-                set: { on in
-                    if !on { selection = .off }
-                    else if !board { selection = .independent }
-                    else if room.kenBoardState == "ready" { selection = .board }
-                    else { enabling = true; setup = room }
-                }
-            )) { Text(verbatim: "AI Council") }
-            .accessibilityIdentifier("ken-board")
-            .accessibilityHint(board ? Text("Ken’s board · 5–7 AI calls, extra tokens") : Text("AI council"))
-            .fixedSize(horizontal: true, vertical: false)
-            if board {
+        VStack(alignment: .leading, spacing: 2) {
+            layout {
                 Toggle(isOn: Binding(
-                    get: { selection == .twin },
-                    set: { selection = $0 ? .twin : .off }
-                )) { Text(verbatim: "AI Twin") }
-                .accessibilityIdentifier("ken-twin")
-                .accessibilityHint("AI Twin uses only approved answers for this group. Set them up in AI Twin → Answer in groups.")
-                .fixedSize(horizontal: true, vertical: false)
-                Menu {
-                    Button { enabling = false; setup = room } label: { Text(verbatim: "AI Council") }
-                    if !session.isMobileAccount {
-                        Button { showTwin = true } label: { Text(verbatim: "AI Twin") }
+                    get: { selection.hasBoard || (setup != nil && enabling) || ordinary },
+                    set: { on in
+                        if !on { selection = selection.hasTwin ? .twin : .off }
+                        else if !board { selection = .independent }
+                        else if room.kenBoardState == "ready" { selection = selection.hasTwin ? .combined : .board }
+                        else { enabling = true; setup = room }
                     }
-                } label: {
-                    Image(systemName: "slider.horizontal.3").frame(width: 44, height: 44).contentShape(Rectangle())
+                )) { Text(verbatim: "AI Council") }
+                .accessibilityIdentifier("ken-board")
+                .accessibilityHint(board ? Text("Ken’s board · 5–7 AI calls, extra tokens") : Text("AI council"))
+                .fixedSize(horizontal: true, vertical: false)
+                if board {
+                    Toggle(isOn: Binding(
+                        get: { selection.hasTwin },
+                        set: { selection = selection.hasBoard ? ($0 ? .combined : .board) : ($0 ? .twin : .off) }
+                    )) { Text(verbatim: "AI Twin") }
+                    .accessibilityIdentifier("ken-twin")
+                    .accessibilityHint("AI Twin uses only approved answers for this group. Set them up in AI Twin → Answer in groups.")
+                    .fixedSize(horizontal: true, vertical: false)
+                    Menu {
+                        Button { enabling = false; setup = room } label: { Text(verbatim: "AI Council") }
+                        if !session.isMobileAccount {
+                            Button { showTwin = true } label: { Text(verbatim: "AI Twin") }
+                        }
+                    } label: {
+                        Image(systemName: "slider.horizontal.3").frame(width: 44, height: 44).contentShape(Rectangle())
+                    }
+                    .accessibilityLabel("Settings")
+                    .accessibilityIdentifier("ken-quick-settings")
+                } else if ordinary {
+                    Toggle("Include critique round", isOn: Binding(
+                        get: { selection == .critique },
+                        set: { selection = $0 ? .critique : .independent }
+                    )).toggleStyle(.button)
                 }
-                .accessibilityLabel("Settings")
-                .accessibilityIdentifier("ken-quick-settings")
-            } else if ordinary {
-                Toggle("Include critique round", isOn: Binding(
-                    get: { selection == .critique },
-                    set: { selection = $0 ? .critique : .independent }
-                )).toggleStyle(.button)
+            }
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .controlSize(.small)
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            if selection == .combined {
+                Text("Ask @AITwin here first. Both switches share its latest or quoted answer with the AI Council models.")
+                    .font(.caption).foregroundStyle(.secondary)
             }
         }
-        .font(.caption)
-        .foregroundStyle(.secondary)
-        .controlSize(.small)
-        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
         .sheet(item: $setup) { snapshot in
             KenAdvisorSetup(room: snapshot, bots: session.state.bots) {
-                if enabling && room.threadId == $0 { selection = .board }
+                if enabling && room.threadId == $0 { selection = selection.hasTwin ? .combined : .board }
             }
         }
         .sheet(isPresented: $showTwin) {
@@ -100,16 +106,19 @@ private struct KenAdvisorSetup: View {
         guard bot.councilRole != "Ken", let chair, let key = model(chair) else { return true }
         return model(bot) != key
     }
-    private var roles: Set<String> {
-        Set(options.filter { selected($0) && independent($0) }.compactMap(\.councilRole))
+    private func seat(_ bot: Bot) -> String? {
+        bot.councilRole == "Ken" ? "Ken" : model(bot) ?? bot.councilRole
     }
-    private var enough: Bool { chair != nil && roles.count >= 3 && roles.count == picked.count }
+    private var roles: Set<String> {
+        Set(options.filter { selected($0) && independent($0) }.compactMap(seat))
+    }
+    private var enough: Bool { chair != nil && (3...4).contains(roles.count) && roles.count == picked.count }
 
     var body: some View {
         NavigationStack {
             List {
                 Section {
-                    Text("Choose one CEO and two advisors from different model families. Saving adds the selected bots to this group.")
+                    Text("Choose one CEO and 2–3 advisors with different models. Saving adds the selected bots to this group.")
                     Text("Ken’s board · 5–7 AI calls, extra tokens").font(.footnote).foregroundStyle(.secondary)
                 }
                 ForEach(options) { bot in
@@ -121,7 +130,7 @@ private struct KenAdvisorSetup: View {
                             Text(verbatim: bot.name)
                             Text(verbatim: [bot.councilRole ?? "", bot.modelSelection.model].filter { !$0.isEmpty }.joined(separator: " · ")).font(.caption)
                         }
-                        .disabled(saving || (!picked.contains(bot.id) && (!independent(bot) || roles.contains(bot.councilRole ?? ""))))
+                        .disabled(saving || (!picked.contains(bot.id) && (picked.count >= 4 || !independent(bot) || roles.contains(seat(bot) ?? ""))))
                         Button { editing = bot } label: { Image(systemName: "slider.horizontal.3").frame(width: 40, height: 44) }
                             .buttonStyle(.borderless).accessibilityLabel("Bot settings").disabled(saving)
                     }

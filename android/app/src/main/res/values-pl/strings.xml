@@ -581,7 +581,8 @@
     <string name="always_on_notification_title">StartupBot działa w tle</string>
     <string name="always_on_notification_text">Połączenie w tle jest włączone.</string>
     <string name="ui_room_council">Rada AI</string>
-    <string name="ui_council_setup">Wybierz prezesa i dwóch doradców z różnych rodzin modeli. Zapisanie doda wybrane boty do grupy.</string>
+    <string name="ui_council_setup">Wybierz prezesa i 2–3 doradców z różnymi modelami. Zapisanie doda boty do grupy.</string>
+    <string name="ui_council_share_twin">Zapytaj tu najpierw @AITwin. Obie opcje udostępnią ostatnią lub cytowaną odpowiedź modelom AI Council.</string>
     <string name="ui_council_twin">AI Twin używa tylko odpowiedzi zatwierdzonych dla tej grupy. Ustaw je w AI Twin → Odpowiadanie w grupach.</string>
     <string name="ui_council_missing">Dodaj Kena i co najmniej dwóch doradców z aktywnymi modelami z różnych rodzin spośród Claude, GPT i Grok. Nie wywołano AI.</string>
     <string name="ui_room_ken_board">Rada Kena · 5–7 wywołań AI, dodatkowe tokeny</string>

@@ -5,7 +5,7 @@ import { t } from "@/lib/i18n";
 import type { Group } from "@/state/store";
 import { KenBoardSetup } from "./KenBoardSetup";
 
-const prefix = /^\/(?:council(?:\s+--(critique|board)(?=\s|$))?|(twin))(?=\s|$)\s?/i;
+const prefix = /^\/(?:council(?:\s+--(critique|board(?:-twin)?)(?=\s|$))?|(twin))(?=\s|$)\s?/i;
 
 const switchStyle = "h-4 w-7 shrink-0 cursor-pointer appearance-none rounded-full bg-current/25 p-0.5 before:block before:size-3 before:rounded-full before:bg-white before:shadow-sm checked:bg-blue-600 checked:before:translate-x-3 focus-visible:outline-2";
 
@@ -15,17 +15,19 @@ export function CouncilPicker({ text, edit, board, group }: { text: string; edit
   const [menu, setMenu] = useState(false);
   const match = prefix.exec(text);
   const mode = match?.[1]?.toLowerCase();
-  const twin = Boolean(match?.[2]);
+  const combined = mode === "board-twin";
+  const twin = combined || Boolean(match?.[2]);
   const ordinary = !!match && !twin && mode !== "board";
   const select = (command: string) => edit(command + text.replace(prefix, ""));
-  const active = mode === "board";
+  const active = combined || mode === "board";
+  const enableBoard = () => select(twin ? "/council --board-twin " : "/council --board ");
   const state = group?.kenBoardState;
   const available = board && Boolean(state);
   const toggle = (enabled: boolean) => {
-    if (!enabled) select("");
+    if (!enabled) select(twin ? "/twin " : "");
     else if (!available) select("/council ");
     else if (state !== "ready") setSetup("enable");
-    else select("/council --board ");
+    else enableBoard();
   };
   return (
     <div className="flex flex-wrap items-center gap-x-3 text-xs text-ink-secondary">
@@ -37,7 +39,7 @@ export function CouncilPicker({ text, edit, board, group }: { text: string; edit
       {available && <label className="flex cursor-pointer items-center gap-1.5 py-1">
         AI Twin
         <input type="checkbox" role="switch" checked={twin} aria-description={t("room.councilTwin")}
-          onChange={event => select(event.target.checked ? "/twin " : "")} className={switchStyle}/>
+          onChange={event => select(active ? (event.target.checked ? "/council --board-twin " : "/council --board ") : (event.target.checked ? "/twin " : ""))} className={switchStyle}/>
       </label>}
       {!available && ordinary && <label><input type="checkbox" checked={mode === "critique"}
         onChange={event => select(event.target.checked ? "/council --critique " : "/council ")} /> {t("room.councilCritique")}</label>}
@@ -52,7 +54,8 @@ export function CouncilPicker({ text, edit, board, group }: { text: string; edit
           }}>AI Twin</button>
         </div>}
       </div>}
-      {setup && group && <KenBoardSetup group={group} close={enable => { setSetup(null); if (enable && setup === "enable") select("/council --board "); }} />}
+      {combined && <small className="basis-full text-ink-secondary">{t("server.roomCouncil.shareTwin")}</small>}
+      {setup && group && <KenBoardSetup group={group} close={enable => { setSetup(null); if (enable && setup === "enable") enableBoard(); }} />}
     </div>
   );
 }

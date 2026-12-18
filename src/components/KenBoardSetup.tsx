@@ -9,6 +9,8 @@ import { api } from "@/state/api";
 type Candidate = Pick<Bot, "id" | "councilRole"> & { modelSelection?: { model: string } };
 const modelKey = (bot: Candidate) => bot.modelSelection?.model.trim().toLowerCase().split("/").pop();
 
+export const boardKey = (bot: Candidate) => bot.councilRole === "Ken" ? "Ken" : modelKey(bot) || bot.councilRole;
+
 function boardSeats(bots: Candidate[], ids: string[], selected?: string) {
   const leaders = bots.filter(bot => ids.includes(bot.id) && bot.councilRole === "Ken");
   const chair = leaders.length === 1 ? leaders[0] : leaders.find(b => b.id === selected);
@@ -64,8 +66,9 @@ export function KenBoardSetup({ group, close }: { group: Group; close(enabled: b
     return () => { live.current = false; dialog.close(); };
   }, []);
   const members = [...new Set([...original, ...picked])];
-  const { roles, independent, complete } = boardSeats(bots, picked, selected);
-  const enough = complete && roles.size === picked.length;
+  const { independent } = boardSeats(bots, picked, selected);
+  const keys = new Set(bots.filter(b => picked.includes(b.id) && independent(b)).map(boardKey));
+  const enough = keys.has("Ken") && keys.size >= 3 && keys.size <= 4 && keys.size === picked.length;
   const changed = JSON.stringify(original) !== JSON.stringify(group.memberIds) ||
     JSON.stringify(originalSeats) !== JSON.stringify(group.kenBoardIds ?? []);
   const save = async () => {
@@ -91,7 +94,7 @@ export function KenBoardSetup({ group, close }: { group: Group; close(enabled: b
     {bots.map(bot => <div key={bot.id} className="flex items-center gap-2 py-1 text-sm">
       <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3">
         <input type="checkbox" checked={picked.includes(bot.id)} disabled={pending ||
-            (!picked.includes(bot.id) && (!independent(bot) || roles.has(bot.councilRole)))}
+            (!picked.includes(bot.id) && (picked.length >= 4 || !independent(bot) || keys.has(boardKey(bot))))}
           onChange={() => { setError(""); setPicked(ids => ids.includes(bot.id) ? ids.filter(id => id !== bot.id) : [...ids, bot.id]); }}/>
         <span className="min-w-0 break-words">{bot.name}<small className="block text-ink-secondary">
           {[bot.councilRole, bot.modelSelection?.model].filter(Boolean).join(" · ")}</small></span>

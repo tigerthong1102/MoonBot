@@ -26,6 +26,7 @@ import { bumpThreadUpdatedAt, mergeTaskStamps, rewindThreadUpdatedAt } from "./t
 import { botOpensTo, closeTrayUnlessShown, closeUnpinnedTray, focusSwitchedWait, openBot, openThread, visibleNotificationThread, withRememberedTrayPin } from "./thread-navigation";
 import { patchGroupTask } from "./thread-edits"; import { unreadBeyondFrame, wholeBotFrame } from "./bot-thread-frame";
 import type { EngineInstall } from "./engine-install"; import { holdRestoredUnread, launchNavigation } from "./read-visible";
+import { roomAdvisorText } from "@/lib/room-advisors";
 import { leafAfterOptimisticRollback, optimisticMessageId, optimisticUserMessage, sendArrived, sendReconciled } from "./optimistic-send";
 import { patchedGroups, roomAnswers, snapshotPatch } from "./room-frames";
 import { createdBotSnapshot } from "./created-bot-snapshot";
@@ -2545,10 +2546,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
               ? panel.messages : stateRef.current.groups.find((group) => group.id === action.groupId && group.threadId === threadId)?.messages, sendId);
           };
           void waitForExecutionSettings(executionBotsBeforeAction)
-            .then(() => sendReconciled(() => api(`/api/groups/${action.groupId}/messages`, {
+            .then(() => sendReconciled(async () => api(`/api/groups/${action.groupId}/messages`, {
               method: "POST",
               body: JSON.stringify({
-                text: action.text,
+                text: await roomAdvisorText(action.text),
                 replyToId: action.replyToId,
                 threadId,
                 sendId,

@@ -3,7 +3,7 @@ import { t } from "./i18n";
 import { peerLine } from "./peer-message";
 import { citationPreviewText } from "./citations";
 
-export const advisoryPrefix = (text: string) => /^\/(?:council --board|twin) /i.exec(text)?.[0] ?? "";
+export const advisoryPrefix = (text: string) => /^\/(?:council --board(?:-twin)?|twin) /i.exec(text)?.[0] ?? "";
 
 export function roomQuestion(text: string) {
   const question = text.slice(advisoryPrefix(text).length);

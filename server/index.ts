@@ -3955,7 +3955,7 @@ function councilWriter(id: string, board: boolean, room?: GroupRecord, thread?: 
 function liveBoardState(record: GroupRecord) {
   if (record.kenBoardIds?.some(id => !record.memberIds.includes(id))) return "setup";
   return record.dm ? undefined : boardState(boardMembers(record.memberIds.map(id => store.bot(id)).filter((b): b is BotRecord => !!b), record.kenBoardIds),
-      record.defaultResponder.kind === "member" ? record.defaultResponder.botId : undefined, b => councilWriter(b.id, true, record, record.threadId));
+      record.defaultResponder.kind === "member" ? record.defaultResponder.botId : undefined, b => councilWriter(b.id, true, record, record.threadId), !!record.kenBoardIds);
 }
 function publicGroupState(record: GroupRecord): WireGroup {
   const { installedPackage: _installedPackage, ...group } = record;
@@ -10604,7 +10604,7 @@ function startGroupTurn(
     }
     if (council) {
       const language = threadLanguage(threadId), eligible = (id: string) => routableMembers.some(m => m.id === id) ? councilWriter(id, Boolean(council.board), store.group(groupId), threadId) : undefined;
-      await invokeRoomCouncil({ store, threadId, messageId: message.id, language, members: council.board ? boardMembers(members, group.kenBoardIds) : routableMembers, eligible, question: council,
+      await invokeRoomCouncil({ store, threadId, messageId: message.id, language, members: council.board ? boardMembers(members, group.kenBoardIds) : routableMembers, eligible, question: council, twinAnswer: () => replyTo && aiTwin.sharedAnswer(group, threadId, replyTo.id)?.text, selectedCount: group.kenBoardIds?.length,
         signal: operation.cancellation.signal, botIds: operation.botIds, trigger: options.trigger,
         chairId: group.defaultResponder.kind === "member" ? group.defaultResponder.botId : undefined,
         cap: () => cfg.usageCaps?.run, prices: operatorPrices, book: bookTurnUsage, refreshUsage: () => flushUsageLedger(DATA_DIR).then(() => groupUsageReader.refresh()).catch(() => {}),
@@ -11978,7 +11978,7 @@ ROUTES.push(createChannelRoutes({
   messagePage,
   resolveReplyTarget,
   runningTurnInstance,
-  startGroupTurn, engineSteersImages, twinReply: aiTwin.reply,
+  startGroupTurn, engineSteersImages, twinReply: aiTwin.reply, sharedAnswer: aiTwin.sharedAnswer,
   applyRoomHoldsFromMessage,
   cancelGroupTurnOperations,
   drainQueuedChannelSends,

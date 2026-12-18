@@ -665,8 +665,8 @@ private fun LoadedChat(
         val text = (explicitText ?: draft).trim()
         val council = if (explicitText == null && supportsCouncil) composer.council else RoomCouncilMode.OFF
         if (explicitText == null && composer.council != RoomCouncilMode.OFF && !supportsCouncil) return
-        if (explicitText == null && composer.council == RoomCouncilMode.TWIN && (chat as? Chat.RoomChat)?.room?.kenBoardState == null) return
-        if (explicitText == null && composer.council == RoomCouncilMode.BOARD && !supportsBoard) return
+        if (explicitText == null && composer.council.hasTwin && (chat as? Chat.RoomChat)?.room?.kenBoardState == null) return
+        if (explicitText == null && composer.council.hasBoard && !supportsBoard) return
         if (council != RoomCouncilMode.OFF && attachments.isNotEmpty()) return
         if (text.isEmpty() && (council != RoomCouncilMode.OFF || attachments.isEmpty())) return
         if (preparingAttachments || sendingMessage || (!desktopControls && chat.busy)) return

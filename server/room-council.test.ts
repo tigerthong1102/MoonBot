@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { boardState, councilRequest, councilSeat, runCouncil, seats } from "./room-council.ts";
+import { boardPatch, boardState, councilRequest, councilSeat, runCouncil, seats } from "./room-council.ts";
 
 it("requires an explicit chair with two CEOs and excludes the other CEO from both rounds", async () => {
   const calls: string[] = [];
@@ -70,4 +70,32 @@ it("requires an explicit board and an independent quorum before Ken can decide",
   expect(pitches).toHaveLength(4);
   expect(votes).toEqual([]);
   expect(notices.at(-1)).toContain("At least two");
+});
+
+it("uses distinct models from one family only for a saved board and keeps ballot attribution separate", async () => {
+  const posts: string[] = [], notices: string[] = [], prompts: string[] = [];
+  const members = ["gpt-chief", "gpt-a", "gpt-b"].map((model, i) => ({
+    id: String(i), title: i ? "" : "CEO", model, ceo: i === 0, seat: i ? "GPT" as const : "Ken" as const,
+    ask: async (prompt: string) => { prompts.push(prompt); return model; },
+  }));
+  const ids = members.map(m => m.id);
+  const patch = () => boardPatch({ kenBoardIds: ids, expectedKenBoardIds: [], expectedMemberIds: ids },
+    { memberIds: ids }, ids, id => members[Number(id)]);
+  expect(boardState(members, "0", x => x)).toBe("setup");
+  expect(boardState(members, "0", x => x, true)).toBe("ready");
+  const run = () => runCouncil({ board: true, selectedCount: 3, critique: true, question: "Reallocate?",
+    members, signal: new AbortController().signal, post: m => posts.push(m.model), notice: n => notices.push(n) });
+  expect(patch()).toEqual({ kenBoardIds: ids });
+  await run();
+  expect(posts).toEqual(["gpt-a", "gpt-b", "gpt-a", "gpt-b", "gpt-chief"]);
+  expect(prompts[2]).toContain("You are GPT · gpt-a.");
+  expect(prompts[3]).toContain("You are GPT · gpt-b.");
+  members[2]!.model = "vendor/GPT-A";
+  expect(patch).toThrow();
+  expect(boardState(members, "0", x => x, true)).toBe("setup");
+  await run();
+  members.pop();
+  await run();
+  expect(notices).toHaveLength(2);
+  expect(prompts).toHaveLength(5);
 });

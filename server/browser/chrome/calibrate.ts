@@ -52,9 +52,12 @@ export async function loopbackPage(): Promise<{ url: string; close: () => void }
  * about:blank; that tab's next navigation went through. A second request went through every time, so a page of our own,
  * which has no side effects, is opened once more.
  */
-export async function openOwnPage(tab: CdpPage, url: string, timeoutMs: number): Promise<void> {
+export async function openOwnPage(tab: CdpPage, url: string, timeoutMs: number, platform = process.platform): Promise<void> {
+  // Our loopback server answers immediately. On Windows, detect a missing first reply
+  // early without shortening the load wait or the single recovery attempt.
+  const replyTimeoutMs = platform === "win32" ? 1_500 : timeoutMs;
   try {
-    await tab.navigate(url, { timeoutMs });
+    await tab.navigate(url, { timeoutMs, replyTimeoutMs });
   } catch (error) {
     if (!lostFirstNavigation(error)) throw error;
     await tab.navigate(url, { timeoutMs });

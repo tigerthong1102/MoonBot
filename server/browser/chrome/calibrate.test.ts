@@ -64,6 +64,58 @@ describe("opening a page of our own", () => {
     expect(navigations(chrome)).toBe(2);
   });
 
+  it.each([
+    ["win32", 15_000, 1_500],
+    ["win32", 200, 200],
+    ["linux", 15_000, 15_000],
+    ["darwin", 15_000, 15_000],
+  ] as const)("recovers a missing first loopback reply on %s with a %i ms load timeout after %i ms", async (platform, timeout, firstWait) => {
+    const chrome = new FakeChrome();
+    const tab = await firstTab(chrome);
+    let lost = 1;
+    chrome.hang = (method) => method === "Page.navigate" && lost-- > 0;
+    vi.useFakeTimers();
+    try {
+      const opened = openOwnPage(tab, url, timeout, platform);
+      await vi.advanceTimersByTimeAsync(firstWait - 1);
+      expect(navigations(chrome)).toBe(1);
+      await vi.advanceTimersByTimeAsync(2); // FakeChrome delivers the load event one tick after navigation.
+      await opened;
+      expect(navigations(chrome)).toBe(2);
+      expect(tab.url()).toBe(url);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps the full wait for a Windows page loading after an answer and for a silent second attempt", async () => {
+    const slow = new NeverLoads();
+    const silent = new FakeChrome();
+    silent.hang = (method) => method === "Page.navigate";
+    const first = await firstTab(slow);
+    const other = await firstTab(silent);
+    vi.useFakeTimers();
+    try {
+      const done = vi.fn();
+      const loading = openOwnPage(first, url, 15_000, "win32").catch(done);
+      const unanswered = openOwnPage(other, url, 15_000, "win32").catch(done);
+      await vi.advanceTimersByTimeAsync(14_999);
+      expect(done).not.toHaveBeenCalled();
+      expect(navigations(slow)).toBe(1);
+      expect(navigations(silent)).toBe(2);
+      await vi.advanceTimersByTimeAsync(1);
+      await loading;
+      expect(done).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ code: "timeout" }));
+      await vi.advanceTimersByTimeAsync(1_500);
+      await unanswered;
+      expect(done).toHaveBeenLastCalledWith(expect.objectContaining({ message: expect.stringMatching(/Page.navigate got no answer within 15000 ms/) }));
+      expect(navigations(slow)).toBe(1);
+      expect(navigations(silent)).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("gives up when the second navigation goes unanswered too, and never repeats a page that was slow to load", async () => {
     const silent = new FakeChrome();
     silent.hang = (method) => method === "Page.navigate";

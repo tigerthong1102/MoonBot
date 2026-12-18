@@ -210,14 +210,16 @@ export class CdpPage implements ActionContext, WaitContext {
     return this.#host.bringToFront(this);
   }
 
-  async navigate(url: string, { readiness = "load", timeoutMs = DEFAULT_NAVIGATION_TIMEOUT_MS, personExtension = false }: NavigateOptions = {}): Promise<NavigationResult> {
+  async navigate(url: string, {
+    readiness = "load", timeoutMs = DEFAULT_NAVIGATION_TIMEOUT_MS, personExtension = false, replyTimeoutMs = timeoutMs,
+  }: NavigateOptions & { replyTimeoutMs?: number } = {}): Promise<NavigationResult> {
     if (!navigable(url) && !(personExtension && extensionPage(url))) throw new DriverError("refused", `Only http(s), about:blank and data: addresses open here, not ${url.slice(0, 80)}.`);
     this.#usable();
     await this.bringToFront();
     return this.dialogs.acceptingBeforeUnload(async () => {
       const sameDocument = this.session.waitFor("Page.navigatedWithinDocument", { match: (params) => params.frameId === this.targetId, timeoutMs });
       sameDocument.catch(() => {});
-      const navigating = this.session.send<{ loaderId?: string; errorText?: string; isDownload?: boolean }>("Page.navigate", { url }, { timeoutMs });
+      const navigating = this.session.send<{ loaderId?: string; errorText?: string; isDownload?: boolean }>("Page.navigate", { url }, { timeoutMs: Math.min(replyTimeoutMs, timeoutMs) });
       navigating.catch(() => {});
       let stopAsking = () => {};
       const asked = new Promise<AuthChallenge>((resolve) => {

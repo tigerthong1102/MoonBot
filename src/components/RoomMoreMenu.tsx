@@ -144,6 +144,7 @@ function RoundRoomMoreMenu({ group }: { group: Group }) {
   const { items, on, statusDialog } = useRoomMoreItems(group);
   return (<>
     <SidebarPopoverMenu
+      typeahead
       items={items}
       ariaLabel={t("chat.more")}
       triggerClassName="inline-flex items-center justify-center rounded-full touch:min-h-11 touch:min-w-11"

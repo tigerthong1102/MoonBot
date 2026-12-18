@@ -22,6 +22,34 @@ afterEach(async () => {
 });
 
 describe("channel tasks", () => {
+  it("publishes changes in each task's status without sending the room again for every message", async () => {
+    const { store } = await freshStore();
+    const { watchRoomStatus } = await import("./ken-room-status.ts");
+    const room = store.createGroup("Accounting", [store.createBot().id]);
+    const first = room.threadId;
+    const second = store.createGroupTask(room.id, "Expenses")!.threadId;
+    const states: unknown[] = [];
+    const stop = watchRoomStatus(store, () => states.push([store.roomPulse(first), store.roomPulse(second)]));
+    try {
+      for (let i = 0; i < 60; i++) {
+        store.appendMessage(first, { role: "user", kind: "text", text: String(i) });
+        await Promise.resolve();
+      }
+      expect(states).toEqual([["request", undefined]]);
+      store.appendMessage(second, { role: "user", kind: "text", text: "Check" });
+      await Promise.resolve();
+      expect(states.at(-1)).toEqual(["request", "request"]);
+      store.appendMessage(first, { role: "bot", kind: "text", text: "Reconciled" });
+      const failed = store.appendMessage(second, { role: "bot", kind: "activity", tool: { name: "Verify", ok: false } });
+      await Promise.resolve();
+      expect(states.at(-1)).toEqual(["reply", "issue"]);
+      store.patchMessage(second, failed.id, { tool: { name: "Verify", ok: true } });
+      await Promise.resolve();
+      expect(states.at(-1)).toEqual(["reply", undefined]);
+      expect(states).toHaveLength(4);
+    } finally { stop(); }
+  });
+
   it("keeps a compact status in one task across restarts and guards stale edits", async () => {
     const { store, Store } = await freshStore();
     const { editKenBrief, kenRoomStatus, memberStatus } = await import("./ken-room-status.ts");
@@ -94,7 +122,14 @@ describe("channel tasks", () => {
     turn.finalize!("stock");
     const newcomer = store.createBot();
     const expanded = store.patchGroup(group.id, { memberIds: [bot.id, newcomer.id] })!;
-    expect(prepareMemberStatus(store, expanded, id).text).toContain("Stock counted");
+    const { buildSystemPrompt } = await import("./system-prompt.ts");
+    const prompt = (text: string) => buildSystemPrompt("Member", "", [{ id: "room-status", label: "Task status", text }]);
+    const before = prompt(turn.text);
+    const after = prompt(prepareMemberStatus(store, expanded, id).text);
+    expect(after.text).toContain("Stock counted");
+    expect(after.volatile).toContain("Stock counted");
+    expect(before.volatile).not.toContain("Stock counted");
+    expect(after.stable).toBe(before.stable);
     const cold = () => new Store(() => ({ instanceId: "claude", model: "m" }));
     for (const source of [store, cold()]) {
       expect(source.boundedActivePath(id, 24, 16_384)).toBeNull();

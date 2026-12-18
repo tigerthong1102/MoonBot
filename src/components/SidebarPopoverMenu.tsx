@@ -187,6 +187,7 @@ export function SidebarPopoverMenu({
   items,
   ariaLabel,
   openOnHover = false,
+  typeahead = false,
   placement = "above",
   align = "start",
   triggerClassName = "w-full",
@@ -204,6 +205,7 @@ export function SidebarPopoverMenu({
   items: SidebarMenuItem[];
   ariaLabel: string;
   openOnHover?: boolean;
+  typeahead?: boolean;
   triggerClassName?: string;
   triggerTitle?: string;
   /** the trigger's own name, when it says more than the menu's */
@@ -367,7 +369,7 @@ export function SidebarPopoverMenu({
     const list = menuItems(menu);
     const current = list.indexOf(document.activeElement as HTMLElement);
     const continuing = event.key === " " && typed.current && event.timeStamp - typed.current.at < TYPEAHEAD_RESET_MS;
-    if (current >= 0 && !event.nativeEvent.isComposing && (isTypeaheadKey(event) || continuing)) {
+    if (typeahead && current >= 0 && !event.nativeEvent.isComposing && (isTypeaheadKey(event) || continuing)) {
       event.preventDefault();
       event.stopPropagation();
       typed.current = typeaheadText(typed.current, event.key, event.timeStamp);

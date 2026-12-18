@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { expect, it } from "vitest";
+import { openSse } from "./testing/sse.ts";
 import { launchVerificationServer } from "../scripts/control-omb.ts";
 import { AI_TWIN_DELEGATION_PATH, AI_TWIN_FORGET_MANY_PATH, AI_TWIN_LESSONS_PATH, AI_TWIN_PATH, type AiTwinView } from "../shared/ai-twin.ts";
 
@@ -121,6 +122,19 @@ it.each(["grant", "lessons", "checkpoint"])("queues an approved Twin reply and c
     expect(after.filter((row) => row.from?.name === "AI Twin")).toHaveLength(1);
     expect(after.some((row) => row.text?.includes(otherQuestion) || row.text === otherAnswer)).toBe(false);
     expect(startedPrompts()).not.toContain(otherQuestion);
+    if (revocation === "checkpoint") {
+      const stream = await openSse(fixture.info.url + "/api/events", { origin: fixture.info.url });
+      try {
+        const sent = await send(`@AI Twin ${question}`);
+        const { message } = await sent.json() as { message: { id: string } };
+        expect(message.id).toBeTruthy();
+        await stream.until(frame => frame.kind === "message" && frame.message.replyToId === message.id);
+        const reply = stream.frames.findIndex(frame => frame.kind === "message" && frame.message.replyToId === message.id);
+        await expect.poll(() => stream.frames.slice(reply + 1).some(frame => frame.kind === "group" &&
+          frame.group.id === group.id && frame.group.tasks.some((task: { threadId: string; kenPulse?: string }) =>
+            task.threadId === group.threadId && task.kenPulse === "reply")), { timeout: 5000 }).toBe(true);
+      } finally { stream.close(); }
+    }
   } finally {
     await fixture.close();
     rmSync(work, { recursive: true, force: true });

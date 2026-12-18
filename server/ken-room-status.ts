@@ -14,7 +14,6 @@ export function editKenBrief(task: GroupTaskRecord, input: unknown) {
   if (task.archivedAt !== undefined || (task.kenBrief?.at ?? 0) !== parsed.data.at) {
     throw Object.assign(new Error("Shared update changed"), { status: 409 });
   }
-  // Retain a revision even when all three values were cleared.
   return { ...parsed.data, at: Math.max(Date.now(), parsed.data.at + 1) };
 }
 
@@ -24,8 +23,6 @@ function label(value: string | null | undefined, limit: number) {
 
 type Source = Pick<Store, "groupTaskByThread" | "group" | "roomPulse" | "messagesFor">;
 
-// Take only contiguous, visible rows from the current branch. Never promote a Twin
-// handoff to a reusable report, or revive an older one when the owner clears a note.
 function recentDecision(store: Source, threadId: string, after: number, onBranch: boolean) {
   if (!onBranch) return;
   const rows = store.messagesFor(threadId);
@@ -66,7 +63,6 @@ export function memberStatus(store: Source, group: GroupRecord, threadId: string
     JSON.stringify(status.facts);
 }
 
-// Reuse Ken's existing response. Never charge a second turn to write a recap.
 export function prepareMemberStatus(store: Store, group: GroupRecord, threadId: string, chairId?: string) {
   const text = memberStatus(store, group, threadId);
   const note = text && chairId && store.groupTaskByThread(group.id, threadId)?.kenBrief;
@@ -79,11 +75,27 @@ export function prepareMemberStatus(store: Store, group: GroupRecord, threadId: 
       if (!task || task.archivedAt !== undefined || task.kenBrief?.at !== revision ||
           !chairId || !store.group(group.id)?.memberIds.includes(chairId)) return;
       const m = store.activePath(threadId).findLast(row => row.turnId === turnId && row.role === "bot" && row.kind === "text");
-      if (m?.from?.botId !== chairId || !m.turnTerminal || !m.text) return;
+      if (m?.from?.botId !== chairId || !m.turnTerminal || m.turnSucceeded === false || !m.text) return;
       const lines = m.text.trim().split(/\r?\n/).map(s => s.trim()).filter(Boolean).slice(0, 3);
       if (lines.length === 3 && lines.every(s => s.startsWith("**") && s.length <= 160 && safe(s))) {
         store.patchMessage(threadId, m.id, { kenDecision: "solo" });
       }
     },
   };
+}
+
+export function watchRoomStatus(store: Store, publish: (group: GroupRecord) => void) {
+  const pending = new Set<string>();
+  return store.onChange(change => {
+    if (change.type !== "message" && change.type !== "thread" && change.type !== "message.patch") return;
+    if (change.type === "message.patch" && !change.message.tool) return;
+    const group = store.groupByThread(change.threadId);
+    if (!group || group.dm || pending.has(group.id)) return;
+    pending.add(group.id);
+    queueMicrotask(() => {
+      if (!pending.delete(group.id)) return;
+      const fresh = store.group(group.id);
+      if (fresh && !fresh.dm) publish(fresh);
+    });
+  });
 }

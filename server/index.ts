@@ -227,7 +227,7 @@ import { adminAuditPlan, type AuditPlan } from "./admin-audit-plan.ts"; import {
 import { onKeyRejectionChange } from "./key-rejections.ts";
 import { budgetRoot, createRequestBudgets } from "./request-budget.ts";
 import { appendRoomInput, noteAbsentRoomMembers, roomTurnTarget, type StartGroupTurnOptions } from "./host/room-turn-input.ts";
-import { prepareMemberStatus } from "./ken-room-status.ts";
+import { prepareMemberStatus, watchRoomStatus } from "./ken-room-status.ts";
 import { invokeRoomCouncil } from "./host/room-council.ts";
 import { boardLeader, boardMembers, boardPatch, boardState, councilRequest, councilSeat } from "./room-council.ts";
 import { assertWithinBudget, noteSpend, spendAlertText, spendState, takeSpendAlert } from "./spend.ts"; import { personWaiting, personWaitingInRoom, type ThreadStanding } from "./usage-caps.ts"; import { createUsageCapGate, USAGE_CAP_CODE } from "./host/usage-cap-gate.ts"; import { createUsageCapRoutes } from "./routes/usage-caps.ts";
@@ -4373,10 +4373,8 @@ store.onChange((change) => {
       broadcast({ kind: "sections", sections: store.sections });
       break;
     case "message":
-      broadcast({ kind: "message", threadId: change.threadId, message: pageMessage(change.message) });
-      break;
     case "message.patch":
-      broadcast({ kind: "message.patch", threadId: change.threadId, message: pageMessage(change.message) });
+      broadcast({ kind: change.type, threadId: change.threadId, message: pageMessage(change.message) });
       break;
     case "thread":
       queueMicrotask(() => reconcileWorkBotBranch(change.threadId));
@@ -4428,6 +4426,7 @@ store.onChange((change) => {
   }
 });
 
+watchRoomStatus(store, group => broadcast({ kind: "group", group: publicGroupState(group) }));
 const DEFAULT_PAGE = 50;
 
 function guardedRequestSnapshot(botId: string, threadId: string, sendId: string) {

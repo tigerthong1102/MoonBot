@@ -10,7 +10,8 @@ async function createWithLanguage(language: string, name: string) {
     method: "POST", headers: { "Content-Type": "application/json", "Accept-Language": language },
     body: JSON.stringify({ name, useDefaults: false }),
   });
-  const { bot } = await response.json();
+  expect(response.ok).toBe(true);
+  const { bot } = await response.json() as { bot: { id: string; mascotBody: string } };
   expect(bot?.id).toBeTruthy();
   return bot;
 }

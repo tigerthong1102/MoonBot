@@ -79,9 +79,10 @@ describe("opening a page of our own", () => {
       const opened = openOwnPage(tab, url, timeout, platform);
       await vi.advanceTimersByTimeAsync(firstWait - 1);
       expect(navigations(chrome)).toBe(1);
-      await vi.advanceTimersByTimeAsync(2); // FakeChrome delivers the load event one tick after navigation.
-      await opened;
+      await vi.advanceTimersByTimeAsync(1);
       expect(navigations(chrome)).toBe(2);
+      await vi.advanceTimersToNextTimerAsync();
+      await opened;
       expect(tab.url()).toBe(url);
     } finally {
       vi.useRealTimers();

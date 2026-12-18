@@ -61,7 +61,7 @@ describe("uploaded bot identity portraits", () => {
   it("keeps a deleted receipt sender readable with a mascot fallback", () => {
     const html = render(createElement(RoomToolChip, { message: { ...receipt, comm: { ...receipt.comm!, withBotId: "deleted" } } }));
     expect(html).toContain("<svg");
-    expect(html).toContain('src="/startupbot-icon-192.png"');
+    expect(html).toContain('src="/startupbot-mascot-192.png"');
     expect(html).not.toContain('src="/api/attachments/fixture-1.png"');
     expect(html).toContain("Message from @Juniper");
   });

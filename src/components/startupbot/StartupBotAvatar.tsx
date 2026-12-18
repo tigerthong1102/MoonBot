@@ -32,7 +32,7 @@ export const StartupBotAvatar = forwardRef<MausAvatarHandle, MausAvatarProps>(fu
   return (
     <span {...avatarMarks(kind, "picture")} data-startupbot-avatar="" data-avatar-state={state} data-avatar-color={color}
       className="relative inline-flex shrink-0" style={{ width: size, height: size }}>
-      <img ref={image} src="/startupbot-icon-192.png" alt={label ?? ""} width={size} height={size} draggable={false}
+      <img ref={image} src="/startupbot-mascot-192.png" alt={label ?? ""} width={size} height={size} draggable={false}
         className="block size-full object-contain" />
     </span>
   );

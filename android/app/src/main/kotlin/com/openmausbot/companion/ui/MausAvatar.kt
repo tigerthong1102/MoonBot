@@ -54,7 +54,7 @@ internal fun MausAvatar(
 ) {
     if (MausBodies.body(bodyId).id == MausBodies.DEFAULT_ID) {
         androidx.compose.foundation.Image(
-            painter = androidx.compose.ui.res.painterResource(com.openmausbot.companion.R.drawable.startupbot_logo),
+            painter = androidx.compose.ui.res.painterResource(com.openmausbot.companion.R.drawable.startupbot_mascot),
             contentDescription = null,
             modifier = modifier.size(size),
             contentScale = androidx.compose.ui.layout.ContentScale.Fit,

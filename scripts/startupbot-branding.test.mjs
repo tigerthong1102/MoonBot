@@ -24,6 +24,13 @@ describe("StartupBot distribution branding", () => {
       .toBe("50cbd625f00cebbd62a565be45897b1ef0f365a2b12472d298e42faf840bc310");
   });
 
+  it("keeps the mascot distinct from the launcher and preserves the owner artwork", () => {
+    expect(createHash("sha256").update(read("branding/startupbot-mascot.png")).digest("hex"))
+      .toBe("43dac864d40aea6f6aa6b7036be66fc2b39c35222f212f6ed3286a5296918634");
+    expect(read("public/startupbot-mascot-192.png")).toEqual(read("src/assets/startupbot/cursor-192.png"));
+    expect(read("public/startupbot-mascot-192.png")).not.toEqual(read("public/startupbot-icon-192.png"));
+  });
+
   const expectPng = (bytes, size) => {
     expect(bytes.subarray(1, 4).toString()).toBe("PNG");
     expect(bytes.readUInt32BE(16)).toBe(size);

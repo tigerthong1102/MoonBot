@@ -161,6 +161,56 @@
       "category": "A",
       "sha256": "177ac653e6df4ca6249fc6bf161a81247aeaf49590f1bfb3c690d045e584a5cf",
       "evidence": "BRANDING_AUDIT.md. Description only. Private package, CLI name, Apache-2.0 license and dependencies unchanged."
+    },
+    "branding/startupbot-mascot.png": {
+      "category": "C",
+      "sha256": "43dac864d40aea6f6aa6b7036be66fc2b39c35222f212f6ed3286a5296918634",
+      "evidence": "BRANDING_AUDIT.md. StartupBot mascot generated from an owner-provided reference. Technical use only pending release review."
+    },
+    "public/startupbot-mascot-192.png": {
+      "category": "C",
+      "sha256": "6d508edb9c82ac46a62bfb330f9d1d4aca851ef7938267bf1263a7d4d6dc7e6d",
+      "evidence": "BRANDING_AUDIT.md. StartupBot mascot generated from an owner-provided reference. Technical use only pending release review."
+    },
+    "android/app/src/main/res/drawable-nodpi/startupbot_mascot.png": {
+      "category": "C",
+      "sha256": "60c367c37cf517f5446d407416cf512a0df7159eda14d146a6b5e97cf9bf5fff",
+      "evidence": "BRANDING_AUDIT.md. StartupBot mascot generated from an owner-provided reference. Technical use only pending release review."
+    },
+    "ios/Shared/Assets.xcassets/StartupBotMascot.imageset/startupbot-mascot.png": {
+      "category": "C",
+      "sha256": "60c367c37cf517f5446d407416cf512a0df7159eda14d146a6b5e97cf9bf5fff",
+      "evidence": "BRANDING_AUDIT.md. StartupBot mascot generated from an owner-provided reference. Technical use only pending release review."
+    },
+    "src/assets/startupbot/cursor-128.png": {
+      "category": "C",
+      "sha256": "b0350ad4be5a5ae851df0a207b06eeb62bd120dd389e5abb6d7b5b43b77acfba",
+      "evidence": "BRANDING_AUDIT.md. StartupBot mascot generated from an owner-provided reference. Technical use only pending release review."
+    },
+    "src/assets/startupbot/cursor-192.png": {
+      "category": "C",
+      "sha256": "6d508edb9c82ac46a62bfb330f9d1d4aca851ef7938267bf1263a7d4d6dc7e6d",
+      "evidence": "BRANDING_AUDIT.md. StartupBot mascot generated from an owner-provided reference. Technical use only pending release review."
+    },
+    "src/assets/startupbot/cursor-256.png": {
+      "category": "C",
+      "sha256": "32d33ca5e8dcb169c752a4d2a6d03602deda429d50ee48796823dd457a07018c",
+      "evidence": "BRANDING_AUDIT.md. StartupBot mascot generated from an owner-provided reference. Technical use only pending release review."
+    },
+    "src/assets/startupbot/cursor-40.png": {
+      "category": "C",
+      "sha256": "98ed88de959ed6c5a1c3a2b74ffb2038294ca4762b032e08fd627e8c023c5523",
+      "evidence": "BRANDING_AUDIT.md. StartupBot mascot generated from an owner-provided reference. Technical use only pending release review."
+    },
+    "src/assets/startupbot/cursor-56.png": {
+      "category": "C",
+      "sha256": "6ff158de4147888da5b4f5feeebc0a10e05dde4915cd850ec0e5c5a48596a3a4",
+      "evidence": "BRANDING_AUDIT.md. StartupBot mascot generated from an owner-provided reference. Technical use only pending release review."
+    },
+    "src/assets/startupbot/cursor-88.png": {
+      "category": "C",
+      "sha256": "8e90bbb03ad629e6642e78df84169277e96ad901a2206dc472c8420728ade2be",
+      "evidence": "BRANDING_AUDIT.md. StartupBot mascot generated from an owner-provided reference. Technical use only pending release review."
     }
   },
   "imports": {},

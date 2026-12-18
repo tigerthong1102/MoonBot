@@ -51,7 +51,7 @@ struct MausAvatar: View {
 
     var body: some View {
         if MausSilhouette.usesDefaultBody(bodyId) {
-            Image("StartupBotLogo").resizable().scaledToFit().frame(width: size, height: size).accessibilityHidden(true)
+            Image("StartupBotMascot").resizable().scaledToFit().frame(width: size, height: size).accessibilityHidden(true)
         } else {
         let live = animated && !reduceMotion && scenePhase == .active
         TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !live)) { timeline in
@@ -77,7 +77,7 @@ struct MausFaceStill: View {
 
     var body: some View {
         if MausSilhouette.usesDefaultBody(bodyId) {
-            Image("StartupBotLogo").resizable().scaledToFit().frame(width: size, height: size).accessibilityHidden(true)
+            Image("StartupBotMascot").resizable().scaledToFit().frame(width: size, height: size).accessibilityHidden(true)
         } else {
         Canvas { context, canvasSize in
             let engine = MausFaceEngine()

@@ -77,6 +77,7 @@ it("runs independent ballots, the optional critique and the chair from a real ro
     expect(councilRows).toHaveLength(7);
     expect(calls).toHaveLength(7);
     expect(calls.every(c => c.prompt.includes("Read taskStatus first") && c.prompt.includes("Dock not available"))).toBe(true);
+    expect(calls.every(c => c.prompt.includes("changes in restricted balances") && c.prompt.includes("missing evidence"))).toBe(true);
     expect(councilRows.every(row => row.threadId === group.threadId && row.usageId)).toBe(true);
     expect(new Set(councilRows.map(row => row.usageId)).size).toBe(7);
     const ballots = calls.filter(c => c.prompt.includes("Give your independent answer"));

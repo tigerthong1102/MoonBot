@@ -135,17 +135,15 @@ describe("the anchored menu in a document", () => {
     expect(document.activeElement).toBe(rows[0]);
   });
 
-  it("moves to a matching row on a letter only when the menu opts in", async () => {
+  it("matches labels from the keyboard without selecting an item", async () => {
     await key(trigger(), "ArrowDown");
     await flush();
     const rows = [...sheet()!.querySelectorAll<HTMLElement>('[role="menuitem"]')];
-    await key(rows[0]!, "h");
+    await key(rows[0]!, "z");
     expect(document.activeElement).toBe(rows[0]);
-    await act(async () => {
-      root.render(createElement(SidebarPopoverMenu, { items, ariaLabel: "You", typeahead: true, renderTrigger: () => "You" }));
-    });
     await key(rows[0]!, "h");
     expect(document.activeElement).toBe(rows[1]);
+    expect(picked).toEqual([]);
   });
 
   it("opens the submenu with the inline end arrow and closes only it with Escape", async () => {

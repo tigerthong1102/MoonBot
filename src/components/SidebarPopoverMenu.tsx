@@ -129,6 +129,7 @@ function MenuRows({
             aria-checked={item.checked}
             data-tour={item.tourId}
             data-menu-key={item.key}
+            data-menu-label={item.label}
             title={item.title}
             disabled={item.disabled}
             aria-haspopup={item.submenu ? "menu" : undefined}
@@ -187,7 +188,6 @@ export function SidebarPopoverMenu({
   items,
   ariaLabel,
   openOnHover = false,
-  typeahead = false,
   placement = "above",
   align = "start",
   triggerClassName = "w-full",
@@ -205,7 +205,6 @@ export function SidebarPopoverMenu({
   items: SidebarMenuItem[];
   ariaLabel: string;
   openOnHover?: boolean;
-  typeahead?: boolean;
   triggerClassName?: string;
   triggerTitle?: string;
   /** the trigger's own name, when it says more than the menu's */
@@ -368,13 +367,14 @@ export function SidebarPopoverMenu({
     const menu = event.currentTarget;
     const list = menuItems(menu);
     const current = list.indexOf(document.activeElement as HTMLElement);
-    const continuing = event.key === " " && typed.current && event.timeStamp - typed.current.at < TYPEAHEAD_RESET_MS;
-    if (typeahead && current >= 0 && !event.nativeEvent.isComposing && (isTypeaheadKey(event) || continuing)) {
+    const continuing = event.key === " " && !event.ctrlKey && !event.metaKey && !event.altKey && typed.current && event.timeStamp - typed.current.at < TYPEAHEAD_RESET_MS;
+    if (current >= 0 && !event.defaultPrevented && !event.nativeEvent.isComposing && (isTypeaheadKey(event) || continuing)) {
       event.preventDefault();
       event.stopPropagation();
       typed.current = typeaheadText(typed.current, event.key, event.timeStamp);
-      const match = typeaheadMatch(list.map(row => row.textContent ?? ""), current, typed.current.text);
+      const match = typeaheadMatch(list.map(row => row.dataset.menuLabel ?? ""), current, typed.current.text);
       if (match !== null) list[match]?.focus();
+      else typed.current = null;
       return;
     }
     typed.current = null;

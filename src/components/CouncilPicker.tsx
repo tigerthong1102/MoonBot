@@ -43,7 +43,6 @@ export function CouncilPicker({ text, edit, board, group }: { text: string; edit
       {!available && ordinary && <label className="flex cursor-pointer items-center gap-1.5 touch:min-h-11"><input type="checkbox" checked={mode === "critique"}
         onChange={event => select(event.target.checked ? "/council --critique " : "/council ")} /> {t("room.councilCritique")}</label>}
       {available && <SidebarPopoverMenu
-        typeahead
         ariaLabel={t("settings.title")}
         width={124}
         triggerClassName="ui-icon-button touch:size-11 rounded-full bg-control"

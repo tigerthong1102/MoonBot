@@ -616,4 +616,6 @@
     <string name="usage_detail_period">Aktueller Zeitraum</string>
     <string name="usage_detail_lifetime">Gesamter Zeitraum</string>
     <string name="usage_detail_today">Heute (UTC)</string>
+    <string name="share_google_analytics">Nutzungsdaten mit Google Analytics teilen</string>
+    <string name="google_analytics_details">Google erhält Daten zur Funktionsnutzung, eine zufällige Installations-ID und bei Anmeldung eine pseudonyme Konto-ID. Keine Nachrichten, Dateien oder Schlüssel.</string>
 </resources>

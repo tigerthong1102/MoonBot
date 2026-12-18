@@ -616,4 +616,6 @@
     <string name="usage_detail_period">Periode saat ini</string>
     <string name="usage_detail_lifetime">Sepanjang waktu</string>
     <string name="usage_detail_today">Hari ini (UTC)</string>
+    <string name="share_google_analytics">Bagikan data penggunaan dengan Google Analytics</string>
+    <string name="google_analytics_details">Google menerima data penggunaan fitur, ID instalasi acak, dan ID akun tersamar saat masuk. Pesan, file, dan kunci tidak dikirim.</string>
 </resources>

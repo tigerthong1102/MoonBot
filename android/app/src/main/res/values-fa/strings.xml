@@ -616,4 +616,6 @@
     <string name="usage_detail_period">دورهٔ جاری</string>
     <string name="usage_detail_lifetime">همهٔ زمان‌ها</string>
     <string name="usage_detail_today">امروز (UTC)</string>
+    <string name="share_google_analytics">اشتراک‌گذاری داده‌های استفاده با Google Analytics</string>
+    <string name="google_analytics_details">Google اطلاعات استفاده از قابلیت‌ها، شناسهٔ تصادفی نصب و در صورت ورود، شناسهٔ مستعار حساب را دریافت می‌کند. پیام‌ها، فایل‌ها یا کلیدها ارسال نمی‌شوند.</string>
 </resources>

@@ -616,4 +616,6 @@
     <string name="usage_detail_period">Поточний період</string>
     <string name="usage_detail_lifetime">За весь час</string>
     <string name="usage_detail_today">Сьогодні (UTC)</string>
+    <string name="share_google_analytics">Ділитися даними про використання з Google Analytics</string>
+    <string name="google_analytics_details">Google отримує відомості про використання функцій, випадковий ID встановлення та після входу псевдонімізований ID облікового запису. Без повідомлень, файлів і ключів.</string>
 </resources>

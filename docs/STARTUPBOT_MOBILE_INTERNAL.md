@@ -18,6 +18,8 @@ launcher/default avatar artwork are modified for StartupBot.
 
 ## Select the mobile mode
 
+For [Firebase package verification](verification/startupbot-ga4.md), dispatch on main with the optional ref empty. Other revisions run without the Firebase files. Only the Android Release bundle and device Release archive include the production configuration. Never use them for test traffic.
+
 In **Internal package verification**, enable mobile and select the intended mode.
 The default `standalone` requires the repository variable `STARTUPBOT_MOBILE_PILOT_ORIGIN`.
 Set it to the approved public HTTPS origin for this build, using a lowercase DNS host

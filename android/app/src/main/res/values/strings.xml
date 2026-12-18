@@ -39,4 +39,6 @@
     <string name="settings_removed">This phone was removed from the computer. Pair it again to reconnect.</string>
     <string name="settings_unpaired">This phone is not paired with a computer.</string>
     <string name="settings_always_on">On</string>
+    <string name="share_google_analytics">Share usage data with Google Analytics</string>
+    <string name="google_analytics_details">Google receives feature usage, a random installation ID and a coded account ID when signed in. No messages, files or keys.</string>
 </resources>

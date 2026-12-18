@@ -1,5 +1,7 @@
 package com.openmausbot.companion.ui
 
+import com.openmausbot.companion.ProductAnalytics
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -33,6 +35,7 @@ import com.openmausbot.companion.core.AiTwinStatus
 
 @Composable
 internal fun AiTwinScreen(onBack: () -> Unit) {
+    androidx.compose.runtime.LaunchedEffect(Unit) { ProductAnalytics.log(ProductAnalytics.Event.Twin) }
     val session = LocalCompanion.current.session
     var status by remember { mutableStateOf<AiTwinStatus?>(null) }
     var resumed by remember { mutableStateOf(false) }

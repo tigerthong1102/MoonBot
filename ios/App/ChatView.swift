@@ -1049,6 +1049,7 @@ struct ChatView: View {
                 session.actionError = nil
                 return
             }
+            ProductAnalytics.log(.message)
             if threadId != chatAtSend.threadId {
                 if let submittedDraft { threadDrafts[chatAtSend.threadId]?.acknowledge(submittedDraft) }
                 if threadDrafts[chatAtSend.threadId]?.attachments.map(\.id) == outgoingAttachments.map(\.id) {

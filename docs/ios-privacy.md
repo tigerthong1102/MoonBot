@@ -83,7 +83,7 @@ account. A user may separately sign in on the desktop to enable the optional
   a temporary local preview only while it is open, then removes it. Ordinary
   web links continue to open in the system browser. The hosted control plane
   does not store either the source file or its preview.
-- The app contains no advertising or analytics SDKs, does not track users
+- The app asks at first launch before enabling [Google Analytics for Firebase](analytics.md) to improve StartupBot. You can decline or turn it off later in Settings. The app does not track users
   across other companies' apps or websites, and does not sell personal data.
 
 Local HTTP connections should only be used on a network the user trusts.

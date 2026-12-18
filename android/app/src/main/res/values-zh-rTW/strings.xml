@@ -616,4 +616,6 @@
     <string name="usage_detail_period">目前週期</string>
     <string name="usage_detail_lifetime">所有時間</string>
     <string name="usage_detail_today">今天（UTC）</string>
+    <string name="share_google_analytics">與 Google Analytics 分享使用資料</string>
+    <string name="google_analytics_details">Google 會收到功能使用情形、隨機安裝 ID 及登入後的假名化帳戶 ID。不會傳送訊息、檔案或金鑰。</string>
 </resources>

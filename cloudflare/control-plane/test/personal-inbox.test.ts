@@ -2600,7 +2600,11 @@ it("keeps human authorship separate from automation and preserves earlier userna
   const beforeText = "AI Twin · @Twin.old";
   expect((await post(beforeText)).ok).toBe(true);
   expect((await read()).posts).toMatchObject([{body:beforeText,authorUsername:owner.username}]);
-  await env.INBOX_DB.prepare("UPDATE inbox_twin_handles SET handle='tigerthong' WHERE owner=?").bind(owner.id).run();
+  const revision = () => env.INBOX_DB.prepare("SELECT revision FROM inbox_rooms WHERE id=?").bind(id).first<number>("revision");
+  const prior = await revision();
+  expect((await call("account/twin-username",owner.cookie,{actor:owner.id,previous:owner.username,username:"tigerthong"})).ok).toBe(true);
+  expect(await revision()).toBe(prior! + 1);
+  expect((await read()).members.find(member => member.id === owner.id)?.username).toBe("tigerthong");
   expect((await post("New human label")).ok).toBe(true);
   await env.INBOX_DB.prepare("INSERT INTO inbox_posts(room,author,nonce,kind,body,created,bot_name) VALUES(?,?,?,'text',?,?,'Notes bot')")
     .bind(id,owner.id,uuid(),"Generic bot output",Date.now()).run();

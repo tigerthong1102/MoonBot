@@ -111,7 +111,7 @@ export interface ChannelRouteDeps {
     sendId: string | undefined,
     channelMode: "chat" | "goal",
     queueId: undefined,
-    options: { via?: "api"; sender?: ResolvedSender; trigger?: UsageTrigger; threadId?: string; mentions?: string[]; pointed?: RoomPick },
+    options: { via?: "api"; sender?: ResolvedSender; trigger?: UsageTrigger; sharedTwinId?: string; threadId?: string; mentions?: string[]; pointed?: RoomPick },
   ): Message;
   sharedAnswer?(group: GroupRecord, threadId: string, id?: string): Message | undefined;
   twinReply?(
@@ -587,7 +587,8 @@ export function createChannelRoutes(deps: ChannelRouteDeps): RouteHandler {
           const decision = admit("room", {}, { roomWorking: threadWorking, threadWorking });
           if (decision.action === "queue") {
             const queued = queueChannelMessage(current.id, threadId, lineText, {
-              replyToId: (shared ?? replyTo)?.id,
+              replyToId: replyTo?.id,
+              sharedTwinId: shared?.id,
               sendId,
               mode: channelMode,
               via,
@@ -599,7 +600,7 @@ export function createChannelRoutes(deps: ChannelRouteDeps): RouteHandler {
             board?.resume();
             return { ok: true as const, queued: true as const, queueId: queued.id, threadId, at: queued.queuedAt };
           }
-          const message = startGroupTurn(current.id, lineText, shared ?? replyTo, sendId, channelMode, undefined, { via, sender: messageSender(auth), trigger, threadId, mentions: lineMentions, ...(pick ? { pointed: pick } : {}) });
+          const message = startGroupTurn(current.id, lineText, replyTo, sendId, channelMode, undefined, { via, sharedTwinId: shared?.id, sender: messageSender(auth), trigger, threadId, mentions: lineMentions, ...(pick ? { pointed: pick } : {}) });
           board?.resume();
           return { ok: true as const, threadId, message };
         },

@@ -602,13 +602,20 @@ it("publishes only explicitly released answers in the approved room and revokes 
     expect(await replayed.json()).toMatchObject({ message: { id: message.id } });
     expect(await replies(approved)).toEqual([expect.objectContaining({ text: answer, replyToId: message.id, from: expect.objectContaining({ name: "AI Twin" }) })]);
 
-    expect((await send(approved, "@AICouncil @AITwin Share")).status).toBe(202);
+    const combinedId = randomUUID();
+    const share = () => send(approved, "@AICouncil @AITwin Share", combinedId);
+    expect((await share()).status).toBe(202);
+    await expect.poll(async () => (await messages(approved)).filter(m => m.sendId === combinedId).length).toBe(1);
+    expect((await share()).status).toBe(202);
+    expect((await messages(approved)).find(m => m.sendId === combinedId)?.replyToId).toBeUndefined();
     expect((await send(other, "/council --board-twin Share")).status).toBe(409);
     const edit = await request(AI_TWIN_LESSONS_PATH, "POST", {
       ...version, revision: granted.twin!.revision, lessonId: taught.lessons![0]!.id, question, answer: "Mốc mới chỉ dùng riêng.", saveAsLesson: true,
     });
     expect(edit.status).toBe(200);
     expect((await edit.json() as AiTwinView).controls?.delegations).toEqual([]);
+    expect((await share()).status).toBe(202);
+    expect((await messages(approved)).filter(m => m.sendId === combinedId)).toHaveLength(1);
     expect((await send(approved, "/council --board-twin Share")).status).toBe(409);
     expect((await send(approved, "@AI Twin " + question)).status).toBe(202);
     expect(await replies(approved)).toHaveLength(1);

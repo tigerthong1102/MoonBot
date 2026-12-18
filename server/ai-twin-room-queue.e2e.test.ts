@@ -95,6 +95,11 @@ it.each(["grant", "lessons"])("queues an approved Twin reply and cancels it when
 
     rmSync(gate);
     await hold("Hold the room before the revoked Twin reply");
+    const combinedId = randomUUID();
+    const share = () => send("/council --board-twin Check the brief", combinedId);
+    const ticketForBoard = await (await share()).json() as { queueId: string };
+    expect(ticketForBoard).toMatchObject({ queued: true, queueId: expect.any(String) });
+    expect(await (await share()).json()).toMatchObject({ queued: true, queueId: ticketForBoard.queueId });
     const revokedSendId = randomUUID();
     const pending = await send(`@AI Twin ${otherQuestion}`, revokedSendId);
     expect(pending.status).toBe(202);

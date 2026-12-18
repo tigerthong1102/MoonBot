@@ -49,6 +49,18 @@ function KenReport({ messages, task, close }: { messages: readonly Message[]; ta
   </section>;
 }
 
+export function useConversationStatus(group: Group, enabled: boolean, onSource?: () => void) {
+  const task = enabled && !group.dm ? group.tasks?.find(t => t.threadId === group.threadId && t.archivedAt === undefined) : undefined;
+  const id = task && group.id + "/" + task.threadId;
+  const [viewing, setViewing] = useState<string>();
+  useEffect(() => setViewing(undefined), [id]);
+  return {
+    openStatus: id ? () => setViewing(id) : undefined,
+    statusDialog: task && viewing === id && <KenTaskStatus key={id} group={group} task={task} messages={group.messages}
+      close={() => setViewing(undefined)} onSource={onSource} />,
+  };
+}
+
 export function KenTaskStatus({ group, task, messages, close, onSource }: { group: Group; task: GroupTask; messages: readonly Message[]; close(): void; onSource?(): void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [draft, setDraft] = useState(() => task.kenBrief ?? { progress: "", blocker: "", next: "", at: 0 });

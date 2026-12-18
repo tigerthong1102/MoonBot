@@ -74,6 +74,16 @@ describe("task picker IME keyboard handling", () => {
     delete document.documentElement.dataset.reducedMotion;
   });
 
+  it("opens only the current room's Status inside the thread picker and dismisses it on switch", () => {
+    const status = host.querySelector<HTMLButtonElement>("[data-thread-status]")!;
+    expect(status.textContent?.trim()).toBe("Status");
+    flushSync(() => status.click());
+    expect(document.querySelector("dialog")?.textContent).toContain("Current chat");
+    expect(document.querySelector("dialog")?.textContent).not.toContain("Other chat");
+    flushSync(() => root.render(createElement(GroupTaskPicker, { group: { ...group, threadId: "other" } })));
+    expect(document.querySelector("dialog")).toBeNull();
+  });
+
   it.each(composing)("does not select or close on a composing search Enter: %j", (init) => {
     type(search()!, "Other");
     expect(press(search()!, "Enter", init).defaultPrevented).toBe(false);

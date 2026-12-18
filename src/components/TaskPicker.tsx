@@ -6,6 +6,7 @@ import { sameFields, useStoreDispatch, useStoreSelector } from "@/state/store-se
 import { cn } from "@/lib/cn";
 import { MENU_ITEM_SEPARATOR, MENU_SHEET } from "./menu-recipe";
 import { roomThreadsWorkingElsewhere } from "@/lib/room-threads";
+import { useConversationStatus } from "./KenTaskStatus";
 import { useMenuMotion } from "./MenuMotion";
 import { t } from "@/lib/i18n";
 import { localizedTaskTitle } from "@/lib/task-title";
@@ -84,6 +85,7 @@ function ConversationTaskPicker({
   busy,
   bot,
   onNew,
+  openStatus,
   onSwitch,
   onRename,
   onDelete,
@@ -99,6 +101,7 @@ function ConversationTaskPicker({
   workingElsewhere?: number;
   bot?: Bot;
   onNew: () => void;
+  openStatus?: () => void;
   onSwitch: (threadId: string) => void;
   onRename: (threadId: string, title: string) => void;
   onDelete: (threadId: string) => void;
@@ -408,6 +411,11 @@ function ConversationTaskPicker({
             })}
           </div>
           <div role="separator" className={MENU_ITEM_SEPARATOR} />
+          {openStatus && <button type="button" data-thread-status="" aria-haspopup="dialog"
+            onClick={() => { closeMenu(); openStatus(); }}
+            className="flex min-h-8 w-full items-center gap-2 rounded-md px-2 py-1.5 text-start text-[14px] text-ink hover:bg-menu-hover touch:min-h-11">
+            <Activity size={16} className="text-ink-secondary" aria-hidden /> {t("room.kenStatus")}
+          </button>}
           {bot ? <NewThreadButton bot={bot} onCreated={closeMenu} className="min-h-[30px] w-full rounded-md px-2 text-[14px] text-ink hover:bg-menu-hover" /> : <button
             type="button"
             onClick={() => {
@@ -485,8 +493,10 @@ export function GroupTaskPicker({ group }: { group: Group }) {
       closedBy: threadRowCloser(task),
     }));
   }, [group.tasks]);
-  return (
+  const { openStatus, statusDialog } = useConversationStatus(group, true);
+  return (<>
     <ConversationTaskPicker
+      openStatus={openStatus}
       threadId={group.threadId}
       tasks={orderedThreadList(tasks)}
       busy={false}
@@ -497,5 +507,6 @@ export function GroupTaskPicker({ group }: { group: Group }) {
       onDelete={(threadId) => dispatch({ type: "deleteGroupTask", groupId: group.id, threadId })}
       onPin={(threadId, pinned) => dispatch({ type: "pinGroupTask", groupId: group.id, threadId, pinned })}
     />
-  );
+    {statusDialog}
+  </>);
 }

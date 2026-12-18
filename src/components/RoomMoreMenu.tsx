@@ -21,7 +21,7 @@ import { ShortcutHint } from "./ShortcutHint";
 import { SidebarPopoverMenu, type SidebarMenuItem } from "./SidebarPopoverMenu";
 import { orderedThreadList } from "./SidebarThreadRow";
 import { closeRoomPanel } from "@/lib/room-panel";
-import { KenTaskStatus } from "./KenTaskStatus";
+import { useConversationStatus } from "./KenTaskStatus";
 import { useRoomFeed } from "./room-feed/use-room-feed";
 
 /** What acts on the room's current thread. With the feed that thread is one row among many, so these live in the menu
@@ -34,7 +34,7 @@ function turnLimitLabel(minutes: number): string {
   return t("room.panel.minutes", { minutes });
 }
 
-function useRoomMoreItems(group: Group, showStatus: () => void) {
+function useRoomMoreItems(group: Group) {
   const dispatch = useStoreDispatch();
   const showThreads = useShowThreads();
   const findOpen = useChatFindOpen(group.threadId);
@@ -46,7 +46,7 @@ function useRoomMoreItems(group: Group, showStatus: () => void) {
   const threads = showThreads ? [] : orderedThreadList(group.tasks ?? []);
   const usage = groupUsageSummary(group.usage);
   const feed = useRoomFeed(group);
-  const task = feed || group.dm ? undefined : group.tasks?.find(t => t.threadId === group.threadId && t.archivedAt === undefined);
+  const { openStatus, statusDialog } = useConversationStatus(group, !feed, () => closeRoomPanel());
   const items: SidebarMenuItem[] = [
     {
       key: "find",
@@ -56,11 +56,11 @@ function useRoomMoreItems(group: Group, showStatus: () => void) {
       trailing: <ShortcutHint id="find-conversation" />,
       onSelect: () => requestChatFind(group.threadId),
     },
-    ...(task ? [{
+    ...(openStatus ? [{
       key: "status",
       label: t("room.kenStatus"),
       icon: <Activity size={16} />,
-      onSelect: showStatus,
+      onSelect: openStatus,
     }] : []),
     ...(showThreads ? [] : [{
       key: "new-thread",
@@ -137,12 +137,11 @@ function useRoomMoreItems(group: Group, showStatus: () => void) {
       onSelect: () => {},
     } satisfies SidebarMenuItem] : []),
   ];
-  return { task, items: feed ? items.filter((item) => !THREAD_ITEMS.has(item.key)) : items, on: findOpen && !feed };
+  return { statusDialog, items: feed ? items.filter((item) => !THREAD_ITEMS.has(item.key)) : items, on: findOpen && !feed };
 }
 
 function RoundRoomMoreMenu({ group }: { group: Group }) {
-  const [viewing, setViewing] = useState(false);
-  const { items, on, task } = useRoomMoreItems(group, () => setViewing(true));
+  const { items, on, statusDialog } = useRoomMoreItems(group);
   return (<>
     <SidebarPopoverMenu
       items={items}
@@ -162,8 +161,7 @@ function RoundRoomMoreMenu({ group }: { group: Group }) {
         </span>
       )}
     />
-    {viewing && task && <KenTaskStatus group={group} task={task} messages={group.messages}
-      close={() => setViewing(false)} onSource={() => closeRoomPanel()} />}
+    {statusDialog}
   </>);
 }
 

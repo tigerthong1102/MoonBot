@@ -173,6 +173,7 @@ export const VITEST_SUBSETS = {
       "server/host/brief-words.test.ts",
       "server/host/lending-lifts.test.ts",
       "server/skill-burger/cloud-team.e2e.test.ts",
+      "server/ken-lesson-team.e2e.test.ts",
       "server/lent-folders.e2e.test.ts",
       "server/move-back.e2e.test.ts",
       "server/move-chosen-bots.e2e.test.ts",

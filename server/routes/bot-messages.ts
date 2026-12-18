@@ -34,7 +34,7 @@ import type { RequestAuth } from "../request-auth.ts";
 import type { RoutineManager } from "../routines.ts";
 import { acceptedSendMatch, parseSendId } from "../send-idempotency.ts";
 import type { DirectSendInput, DirectSendReceipt } from "../direct-send.ts";
-import { cancelSteeredMessage, holdSteeredQueue, queuedSteerSender, queuedSteeredMessage, restoreHeldSteeredQueue, settleHeldSteeredQueue } from "../steer-queue.ts";
+import { cancelSteeredMessage, holdSteeredQueue, needsLessonTurn, queuedSteerSender, queuedSteeredMessage, restoreHeldSteeredQueue, settleHeldSteeredQueue } from "../steer-queue.ts";
 import { routeRunOwners, type Actor, type RouteRunOwners } from "../host/run-owner.ts";
 import type { BotRecord, GroupRecord, Message, Store } from "../store.ts";
 import { extractSteerImages } from "../turn-images.ts";
@@ -441,7 +441,7 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
       if (pressKey) pressesInFlight.set(pressKey, sendId);
       const ownWindowSettled = ownWindowSend ? ownWindowSendStarting(threadId, sendId, text) : undefined;
       try {
-        const workBotOfferOwner = !retried && !guarded && !press && !appSent && !pointing && !mentions?.length &&
+        const workBotOfferOwner = !needsLessonTurn(store, bot.id, threadId, text) && !retried && !guarded && !press && !appSent && !pointing && !mentions?.length &&
           personPresent && bot.defaultBot && mayFollowUp(bot, auth) ? defaultBotPerson(bot) : undefined;
         const send = () => withWorkBotUploadSend(auth, threadId, sendId, text, workBotOfferOwner === undefined ? undefined : body.workBotUploadReceipts, () => acceptDirectSend({
           botId: bot.id, threadId, text, sendId, replyTo, sender, trigger, dataContext, ...(app ? { app } : {}),
@@ -491,6 +491,7 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
       requirePinnedClientThread(m[1], body?.threadId);
       const bot = requestedTaskBot(m[1], body?.threadId);
       // Hold the whole queue atomically: a racing settle drains it or this request steers it, never both.
+      const teaching = needsLessonTurn(store, bot.id, bot.threadId);
       const held = holdSteeredQueue(bot.id, bot.threadId, m[2]);
       if (!held) return json(res, 404, { error: "no such queued message" });
       const waitsItsTurn = owners.joinRefusal(auth, bot.threadId, held.items.map((item) => item.sender));
@@ -500,7 +501,7 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
       }
       const currentAtStart = store.projectBotForTask(bot.id, bot.threadId);
       const instance = currentAtStart?.busy ? runningTurnInstance(currentAtStart, bot.threadId) : undefined;
-      const engineCanSteer = Boolean(currentAtStart?.busy && instance?.adapter.capabilities.queueing && instance.adapter.steer);
+      const engineCanSteer = Boolean(!teaching && currentAtStart?.busy && instance?.adapter.capabilities.queueing && instance.adapter.steer);
       const steerInput = extractSteerImages(held.items.map((item) => item.prompt));
       const steerAdmission = admit("direct-busy", {
         carriesImages: !steerInput || steerInput.images.length > 0,

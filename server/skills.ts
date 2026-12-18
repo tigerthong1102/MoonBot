@@ -137,7 +137,9 @@ function manifestFromFile(path: string): SkillManifest | null {
     if (!result.success) return null;
     const manifest: SkillManifest = {};
     for (const [name, entry] of Object.entries(result.data)) {
-      if (isSkillName(name)) manifest[name] = entry;
+      // Unreleased builds could write a private lesson without an owner binding.
+      // Never load it as an ordinary skill, including on startup or library migration.
+      if (isSkillName(name) && !entry.privateLesson) manifest[name] = entry;
     }
     return manifest;
   } catch {
@@ -654,6 +656,7 @@ interface StagedStore {
 }
 
 const stagedSkillWriteSchema = z.object({
+  privateLesson: z.literal(true).optional(),
   id: z.string(),
   action: z.enum(["create", "update"]),
   name: z.string().refine(isSkillName),
@@ -684,7 +687,12 @@ function readStaged(botId: string): StagedStore {
     try {
       const parsed: unknown = JSON.parse(readFileSync(securePath, "utf8"));
       const result = stagedStoreSchema.safeParse(parsed);
-      if (result.success) return result.data;
+      if (result.success) {
+        for (const [id, write] of Object.entries(result.data.writes)) {
+          if (write.privateLesson) delete result.data.writes[id];
+        }
+        return result.data;
+      }
     } catch {
     }
     return { writes: {} };

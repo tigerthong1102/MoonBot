@@ -1,3 +1,5 @@
+import { ownerLesson } from "./skill-lesson.ts";
+export { lessonSuggestion } from "./skill-lesson.ts";
 import { SAVE_RUN_AS_SKILL_LINE } from "../shared/learn-request.ts";
 
 export const LEARN_SOURCE_PREFIX = "learn:";
@@ -62,7 +64,14 @@ export function buildLearnPrompt(userRequest: string): string {
   );
 }
 
+// Shared rooms and generic command expansion have no private task binding.
+export function prepareLesson(text: string) {
+  return ownerLesson(text);
+}
+
 export function expandLearnTurnText(userText: string): string {
+  const lesson = prepareLesson(userText);
+  if (lesson) return lesson.text;
   const learn = parseLearnCommand(userText) ?? parseSaveRunRequest(userText);
   return learn ? buildLearnPrompt(learn.request) : userText;
 }

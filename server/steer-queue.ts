@@ -6,15 +6,17 @@ import { queuedUploadMessage } from "./work-bot-upload-context.ts";
 import { promptWithDataContext } from "../shared/data-context.ts";
 import { chatFollowups, portableWorkBotUpload, saveChatFollowup, settleChatFollowups, type FollowupPayload } from "./message-db.ts";
 import { drainCoalesceHead } from "./admission.ts";
+import { lessonCommand } from "./skill-lesson.ts";
 import { spokenLineFields } from "./live-call-record.ts";
 import { workOriginSchema, type WorkOrigin } from "./peer-provenance.ts";
 import type { BotQueuedMessages, ResolvedSender, SteerQueueReason } from "../shared/wire.ts";
-import type { BotRecord, Message } from "./store.ts";
+import type { BotRecord, Message, Store } from "./store.ts";
 import type { UsageTrigger } from "./usage-ledger.ts";
 import { unsupportedWorkBotContext } from "./work-bot-context.ts";
 import type { FollowUp } from "../shared/follow-up.ts";
 
 export interface SteerStore {
+  taskByThread?: Store["taskByThread"];
   bot(id: string): BotRecord | null;
   projectBotForTask?(botId: string, threadId: string): BotRecord | null;
   appendMessage(threadId: string, message: Omit<Message, "id" | "at">): Message;
@@ -201,6 +203,14 @@ export function hasQueuedSteeredMessages(botId: string, threadId: string): boole
   return entry?.botId === botId && entry.items.length > 0;
 }
 
+const lessonItem = (item: { text: string }) => lessonCommand.test(item.text.trim());
+
+export function needsLessonTurn(store: Pick<SteerStore, "taskByThread">, botId: string, threadId: string, text = "") {
+  const entry = queues.get(threadId);
+  return Boolean(store.taskByThread?.(botId, threadId)?.kenLesson || lessonCommand.test(text.trim()) ||
+    (entry?.botId === botId && entry.items.some(lessonItem)));
+}
+
 /** A message the person typed waits to run next, not a teammate's ask, an incident report, a relay or unattended work. */
 export function hasQueuedPersonMessage(botId: string, threadId: string): boolean {
   const entry = queues.get(threadId);
@@ -272,8 +282,10 @@ export function drainSteeredMessages(
     if (queues.get(threadId) !== entry) continue;
     const first = entry.items[0];
     const canRoute = (item: QueueEntry["items"][number]) => Boolean(routeWorkBot && typeof item.workBotOfferOwner === "string" && !item.rowId && (!item.dataContext || canRouteData?.(entry.botId, item.dataContext)) && !item.mentions?.length && (item.trigger?.kind === "user" || item.trigger?.kind === "owner") && (!item.replyToId || store.messagesFor?.(threadId).some(row => row.id === item.replyToId && row.kind === "text")));
-    const separatelyRouted = canRoute(first);
-    const group = separatelyRouted ? [first] : drainCoalesceHead(entry.items, item => `${coalesceIdentity(item)}:${canRoute(item)}`, (item) => item.queuedAt);
+    const teaching = Boolean(store.taskByThread?.(entry.botId, threadId)?.kenLesson) || lessonItem(first);
+    const separatelyRouted = !teaching && canRoute(first);
+    const group = teaching || separatelyRouted ? [first] : drainCoalesceHead(entry.items,
+      item => lessonItem(item) ? "lesson" : `${coalesceIdentity(item)}:${canRoute(item)}`, item => item.queuedAt);
     const ids = group.map((item) => item.messageId);
     settleChatFollowups(ids, "dispatching");
     const rest = entry.items.slice(group.length);
@@ -308,9 +320,9 @@ export function drainSteeredMessages(
       settleChatFollowups(ids, null);
       continue;
     }
-    for (const [index, item] of group.entries()) if (typeof item.workBotOfferOwner === "string") offerWorkBot?.(entry.botId, threadId, item.text, item.workBotOfferOwner, appended[index]!.id);
+    if (!teaching) for (const [index, item] of group.entries()) if (typeof item.workBotOfferOwner === "string") offerWorkBot?.(entry.botId, threadId, item.text, item.workBotOfferOwner, appended[index]!.id);
     // A blank line keeps each message its own Markdown block; otherwise a trailing attachment tag merges into the next and stops being an image.
-    const prompt = group.map((item) => refreshPrompt?.(threadId, item) ?? item.prompt).join("\n\n");
+    const prompt = teaching ? first.text : group.map((item) => refreshPrompt?.(threadId, item) ?? item.prompt).join("\n\n");
     const mentions = group.flatMap((item) => item.mentions ?? []);
     let running: void | Promise<void>;
     try {

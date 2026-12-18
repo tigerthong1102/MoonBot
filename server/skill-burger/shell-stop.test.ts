@@ -10,7 +10,7 @@ import { expect, it, vi } from "vitest";
 import { workflowSchema } from "../../shared/skill-burger/format.ts";
 import * as procs from "../procs.ts";
 import { createExecutors, shellQuote } from "./executors.ts";
-import { startRun, type RunEnvelope } from "./runner.ts";
+import { OUTPUT_MAX_BYTES, startRun, type RunEnvelope } from "./runner.ts";
 
 function bounded<T>(promise: Promise<T>, label: string): Promise<T> {
   let timer: ReturnType<typeof setTimeout>;
@@ -55,6 +55,52 @@ it.each(["abort", "overflow", "incomplete"])("waits for tree cleanup after shell
     finish(false);
     spawn.mockRestore();
     kill.mockRestore();
+  }
+});
+
+it.each(["timeout", "unconfirmed", "overflow then timeout", "cancel"])("waits for local cleanup before ending the workflow on %s", async reason => {
+  vi.useFakeTimers();
+  const child = Object.assign(new EventEmitter(), {
+    stdin: new PassThrough(), stdout: new PassThrough(), stderr: new PassThrough(),
+  });
+  let finish!: (stopped: boolean) => void;
+  const cleanup = new Promise<boolean>(resolve => { finish = resolve; });
+  const spawn = vi.spyOn(procs, "spawnCli").mockReturnValue(child as unknown as ReturnType<typeof procs.spawnCli>);
+  const kill = vi.spyOn(procs, "killCliTree").mockReturnValue(cleanup);
+  const controller = new AbortController();
+  try {
+    const workflow = workflowSchema.parse({ version: 1, summary: "Local cleanup", args: {}, steps: [
+      { id: "shell", kind: "shell", label: "Run child command", run: "fixture", timeoutMs: 1_000 },
+    ] });
+    const ended = vi.fn();
+    const running = startRun({ name: "child-command", botId: "shell-reporter", threadId: "t", sha256: "fixture", workflow }, {
+      exec: createExecutors({ botId: "shell-reporter", cwd: tmpdir(), internal: async () => ({ ok: false, body: {} }) }),
+      signal: controller.signal, events: { started: () => {}, ended }, save: () => {},
+    });
+    const settled = vi.fn();
+    void running.then(settled);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(spawn).toHaveBeenCalledOnce();
+    if (reason === "overflow then timeout") child.stdout.write(Buffer.alloc(OUTPUT_MAX_BYTES + 1));
+    if (reason === "cancel") controller.abort();
+    await vi.advanceTimersByTimeAsync(1_001);
+    child.emit("close", 0);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(kill).toHaveBeenCalledOnce();
+    expect(settled).not.toHaveBeenCalled();
+    expect(ended).not.toHaveBeenCalled();
+    finish(reason !== "unconfirmed");
+    const result = await running;
+    if (reason === "cancel") expect(result).toMatchObject({ status: "cancelled" });
+    else {
+      expect(result).toMatchObject({ ok: false, error: { type: "timeout", step: "shell" } });
+      expect(result.error?.message).toContain(reason === "unconfirmed" ? "could not confirm" : "The step was stopped.");
+    }
+  } finally {
+    finish(false);
+    spawn.mockRestore();
+    kill.mockRestore();
+    vi.useRealTimers();
   }
 });
 

@@ -653,7 +653,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       requirePayer(environment(turn.model));
       if (turn.internalDeliveryOnly) turn = { ...turn, guestConfined: true, approvalMode: "ask", approvalModeNow: () => "ask", mcpFromUserConfig: false, userSkillsDir: undefined };
       if (startupModelRefresh) await startupRefreshNow(startupModelRefresh);
-      turn = { ...turn, toolScope: assertToolScopeSupported(DRIVER_KIND, turn.toolScope) };
+      turn = { ...turn, toolScope: turn.noTools ? { allow: [] } : assertToolScopeSupported(DRIVER_KIND, turn.toolScope) };
       if (config.managedModels && (!turn.model || !config.managedModels.includes(turn.model))) throw new Error("This model is not assigned to this workspace.");
 
       if (config.managed && (!turn.model || turn.model.includes("::") || !config.configDir ||
@@ -698,7 +698,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         throw new Error(turn.guestConfined ? "A guest's turn on this Cloud runs only in Ask." : "Work from the person's other place runs here only in Ask or Auto-accept edits.");
       }
       if (shellOff(turn)) extraArgs.restricted = null;
-      const tools = turn.internalDeliveryOnly ? [...DELIVERY_TOOLS] : shellOff(turn) ? [...GUEST_CLAUDE_TOOLS] : config.tools;
+      const tools = turn.noTools ? [] : turn.internalDeliveryOnly ? [...DELIVERY_TOOLS] : shellOff(turn) ? [...GUEST_CLAUDE_TOOLS] : config.tools;
       const turnEnvironment = environment();
       const turnModel = config.managed ? turn.model : await resolveClaudeTurnModel(turn.model, turnEnvironment, config.endpointModels);
       const injected = config.managed || config.endpointModels ? { model: turnModel ?? null, injected: false } : applyClaudeInject({ ...turnEnvironment }, turnModel);
@@ -1179,8 +1179,9 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
               // A guest's CLI that kept a command-running tool is stopped before it does anything.
               const initTools: unknown[] = Array.isArray(o.tools) ? o.tools : [];
               const deliveryChanged = session.turn?.input.internalDeliveryOnly && !deliveryInventoryAllowed(o.tools);
-              if (deliveryChanged || session.turn && shellOff(session.turn.input) && (o.permissionMode !== (session.turn.input.linkLimited && session.turn.input.approvalMode === "edits" ? "acceptEdits" : "default") || initTools.some((tool) => typeof tool === "string" && GUEST_FORBIDDEN_TOOLS.has(tool)))) {
-                emit({ ...base(threadId, currentTurnId()), type: "runtime.error", message: withWhy(deliveryChanged ? "Claude Code exposed tools outside this reconciliation." : "This Claude Code kept its shell, so it can't run this turn. Update Claude Code.", session.turn?.input.confinedWhy) });
+              const unexpectedTools = session.turn?.input.noTools && (!Array.isArray(o.tools) || initTools.length !== 0);
+              if (unexpectedTools || deliveryChanged || session.turn && shellOff(session.turn.input) && (o.permissionMode !== (session.turn.input.linkLimited && session.turn.input.approvalMode === "edits" ? "acceptEdits" : "default") || initTools.some((tool) => typeof tool === "string" && GUEST_FORBIDDEN_TOOLS.has(tool)))) {
+                emit({ ...base(threadId, currentTurnId()), type: "runtime.error", message: withWhy(unexpectedTools ? "Claude Code did not confirm a tool-free session." : deliveryChanged ? "Claude Code exposed tools outside this reconciliation." : "This Claude Code kept its shell, so it can't run this turn. Update Claude Code.", session.turn?.input.confinedWhy) });
                 session.closing = true;
                 stopSession(session);
                 break;

@@ -379,10 +379,29 @@ describe("warm summaries for a Claude conversation", () => {
   });
 });
 
+it("skips both idle summary paths when teaching starts while a summary is pending", async () => {
+  for (const native of [true, false]) {
+    const f = setup({}, { native, tokens: 170_000 });
+    f.finishTurn();
+    Object.assign(f.task, { kenLesson: { owner: "teacher" } });
+    await f.advance(WARM_SUMMARY_IDLE_MS);
+    expect(f.compactCalls).toHaveLength(0);
+    expect(f.fold).not.toHaveBeenCalled();
+    expect(f.book).not.toHaveBeenCalled();
+  }
+});
+
 describe("Compact now", () => {
   const target = { threadId: "t1", botId: "b1", instanceId: "claude" };
   const check = (overrides: Partial<EngineCompactCheck> = {}): EngineCompactCheck => ({ model: "m", compactAtSet: false, resumes: () => true, selectionNow: () => ({ instanceId: "claude", model: "m" }), current: () => true, ...overrides });
   const ok = (usage: { input: number; output: number; cachedInput: number } | null = null): EngineCompactResult => ({ ok: true, usage, model: null });
+
+  it("keeps a private lesson off the engine even with an old session cursor", async () => {
+    const f = setup({}, { inPlace: async () => ok() });
+    Object.assign(f.task, { kenLesson: { owner: "teacher" } });
+    await expect(f.host.compactNow(target, new AbortController().signal, check())).resolves.toBe("skipped");
+    expect(f.adapter.compactSession).not.toHaveBeenCalled();
+  });
 
   it("compacts in place: the cursor and the delivery ledger stay, the session and its engine are remembered, and one engine row is written", async () => {
     const f = setup({}, { inPlace: async () => ok({ input: 90, output: 10, cachedInput: 30 }) });

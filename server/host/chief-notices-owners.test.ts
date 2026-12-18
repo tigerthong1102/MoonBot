@@ -23,7 +23,7 @@ function fixture() {
       return task;
     },
     appendMessage: (threadId: string, row: unknown) => { lines.push({ threadId, row }); },
-    messagesFor: () => [],
+    messagesFor: vi.fn(() => [] as Array<{role: string; kind: string; text: string}>),
     activePath: () => [],
   };
   const notified: unknown[] = [];
@@ -38,10 +38,31 @@ function fixture() {
       open: (threadId, person) => { starters.set(threadId, person); },
     },
   });
-  return { notices, notified, startTurn, starters, fox: bots[1]! };
+  return { notices, notified, startTurn, starters, lines, store, fox: bots[1]! };
 }
 
 describe("a Team Cloud Chief's notices", () => {
+  it("keeps failures in private teaching chats even when the Chief serves the same person", () => {
+    const f = fixture();
+    Object.assign(f.store.taskByThread("fox", "fox-main")!, { kenLesson: { owner: BOB } });
+    f.store.messagesFor.mockReturnValue([{ role: "user", kind: "text", text: "/learn --step A private step" }]);
+    for (const kind of ["failed", "stalled", "could-not-start"] as const) {
+      f.notices.reportIncident({ kind, bot: f.fox as never, threadId: "fox-main", detail: "Stopped during a lesson" });
+    }
+    expect(f.store.messagesFor).not.toHaveBeenCalled();
+    expect(f.startTurn).not.toHaveBeenCalled();
+    expect(f.lines).toEqual([]);
+    expect(f.notified).toEqual([]);
+  });
+
+  it("does not forward a teaching command that failed before the first lesson was saved", () => {
+    const f = fixture();
+    f.store.messagesFor.mockReturnValue([{ role: "user", kind: "text", text: " /learn --teach North | Delivery" }]);
+    f.notices.reportIncident({ kind: "could-not-start", bot: f.fox as never, threadId: "fox-main", detail: "Could not start" });
+    expect(f.startTurn).not.toHaveBeenCalled();
+    expect(f.lines).toEqual([]);
+  });
+
   it("reach the owner's Chief, in a notices chat of the owner's own", () => {
     const f = fixture();
     f.notices.reportIncident({ kind: "stalled", bot: f.fox as never, threadId: "fox-main", detail: "no activity for 20 minutes" });

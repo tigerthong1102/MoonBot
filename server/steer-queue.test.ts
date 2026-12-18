@@ -74,6 +74,21 @@ function fakeStore(bots: BotRecord[]): SteerStore & { messages: Message[] } {
 }
 
 describe("steer-queue module", () => {
+  it("delivers each private lesson command separately after restart without routing it to a work bot", () => {
+    const bot = fakeBot("trainer", "teaching", false);
+    const store = fakeStore([bot]);
+    const lines = ["Routine work", "/learn --teach Warehouse | Packing", "/learn --step Inspect sealed cartons", "Only if returned"];
+    for (const text of lines) queueSteeredMessage(bot.id, bot.threadId, text,
+      { trigger: { kind: "user" }, workBotOfferOwner: text.startsWith("/") ? "owner" : undefined, prompt: "wrapped " + text });
+    restoreSteeredMessages();
+    const delivered: string[] = [];
+    const route = vi.fn(() => true);
+    for (const _ of lines) drainSteeredMessages(store, (_bot, _thread, prompt) => { delivered.push(prompt); }, undefined, undefined, route);
+    expect(route).not.toHaveBeenCalled();
+    expect(delivered).toEqual(["wrapped Routine work", lines[1], lines[2], "wrapped Only if returned"]);
+    expect(store.messages.map(line => line.text)).toEqual(lines);
+  });
+
   it("offers only for delivered, owner-authored messages after restoring a queue", () => {
     const bot = fakeBot("offer-bot", "offer-thread", true);
     const store = fakeStore([bot]);

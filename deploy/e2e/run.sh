@@ -51,7 +51,8 @@ as_root() { sudo "$@"; }
 step() { printf '\n== %s\n' "$*"; }
 fail() {
   printf 'FAILED: %s\n' "$*" >&2
-  as_root docker compose --project-directory "$DIR" logs --tail 80 >"$OUT/compose.log" 2>&1 || true
+  (cd "$DIR" && as_root docker compose ps -a --format '{{.Service}} {{.State}} {{.Status}} {{.ExitCode}}') >"$OUT/compose-state.txt" 2>&1 || true
+  (cd "$DIR" && as_root docker compose logs --tail 80) >"$OUT/compose.log" 2>&1 || true
   if [ -f "$DIR/compose.box.yaml" ]; then
     echo "the sandbox self-check, as it is now:"
     (cd "$DIR" && sudo docker compose exec -T omb node dist-server/bot-box/box-check.js --public=none 2>&1 | tee "$OUT/box-check-failed.txt" | head -c 6000) || true
@@ -228,7 +229,9 @@ fi
 
 step "HTTPS comes back by itself whenever the server restarts without Caddy"
 # Caddy used to share the server's network, and stayed in the old, dead one after each of these, with 443 refused.
-(cd "$DIR" && sudo docker compose restart >/dev/null 2>&1) && healthy_again && through_caddy "docker compose restart"
+(cd "$DIR" && sudo docker compose restart) || fail "docker compose restart failed"
+healthy_again
+through_caddy "docker compose restart"
 before=$(sudo docker inspect -f '{{.RestartCount}}' "$(cd "$DIR" && sudo docker compose ps -q omb)")
 launcher=$(sudo docker top "$(cd "$DIR" && sudo docker compose ps -q omb)" -eo pid,args | awk '/server-launcher/ { print $1; exit }')
 [ -n "$launcher" ] || fail "no server process to kill"
@@ -236,7 +239,20 @@ sudo kill -9 "$launcher"
 sleep 5
 healthy_again && through_caddy "kill -9 of the server process"
 [ "$(sudo docker inspect -f '{{.RestartCount}}' "$(cd "$DIR" && sudo docker compose ps -q omb)")" -gt "$before" ] || fail "Docker did not restart the killed server"
-(cd "$DIR" && sudo docker compose stop omb >/dev/null 2>&1 && sudo docker compose start omb >/dev/null 2>&1) && healthy_again && through_caddy "stop omb, then start omb"
+step "stop the recovered server and start the same container"
+server_id=$(cd "$DIR" && sudo docker compose ps -q omb) || fail "could not identify the recovered server"
+[ -n "$server_id" ] || fail "no running server before stop"
+(cd "$DIR" && sudo docker compose stop omb) || fail "docker compose stop omb failed"
+for _ in $(seq 1 15); do
+  state=$(sudo docker inspect -f '{{.State.Status}}' "$server_id") || fail "lost the server container after stop"
+  [ "$state" = exited ] && break
+  sleep 1
+done
+[ "$state" = exited ] || fail "server state after stop was $state"
+(cd "$DIR" && sudo docker compose start omb) || fail "docker compose start omb failed"
+healthy_again
+[ "$(cd "$DIR" && sudo docker compose ps -q omb)" = "$server_id" ] || fail "server was replaced during stop/start"
+through_caddy "stop omb, then start omb"
 
 step "the documented backup and restore, each with the whole project stopped and started"
 echo before-backup | sudo tee "$DIR/data/e2e-backup" >/dev/null

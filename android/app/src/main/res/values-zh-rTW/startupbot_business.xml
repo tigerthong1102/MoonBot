@@ -36,4 +36,8 @@
     <string name="ken_expires">到期時間</string>
     <string name="ken_forget">要刪除已儲存的副本並停止後續步驟嗎？</string>
     <string name="ken_unavailable">無法開啟已儲存的工作。請重新整理後再試。</string>
+    <string name="ken_market_area">服務範圍 · 國家、地區和配送範圍</string>
+    <string name="ken_market_title">競爭對手</string>
+    <string name="ken_market_ask">請 Ken 推薦</string>
+    <string name="ken_market_prompt">僅推薦在當地提供服務的競爭對手。逐行引用任務中的證據（? 名稱 | ◇ | 服務範圍證據）。資訊不足時先詢問。</string>
 </resources>

@@ -85,9 +85,9 @@ describe("RoomMoreMenu, the Room panel's round ⋯", () => {
   });
 
   it("offers find, threads, share and the time per turn, and usage once the room has some", () => {
-    expect(menuOf(room()).items.map((entry) => entry.key)).toEqual(["find", "new-thread", "threads", "copy", "download", "turn-limit"]);
+    expect(menuOf(room()).items.map((entry) => entry.key)).toEqual(["find", "status", "new-thread", "threads", "copy", "download", "turn-limit"]);
     const used = room({ usage: { input: 1200, output: 300, costUsd: 0.42, turns: 2 } });
-    expect(menuOf(used).items.map((entry) => entry.key)).toEqual(["find", "new-thread", "threads", "copy", "download", "turn-limit", "usage"]);
+    expect(menuOf(used).items.map((entry) => entry.key)).toEqual(["find", "status", "new-thread", "threads", "copy", "download", "turn-limit", "usage"]);
     expect(menuOf(room()).items.find((entry) => entry.key === "new-thread")).toMatchObject({ label: "New thread", heading: "Threads", separatorBefore: true });
     expect(menuOf(room()).items.find((entry) => entry.key === "copy")).toMatchObject({ label: "Copy as Markdown", heading: "Share", separatorBefore: true });
   });
@@ -98,6 +98,13 @@ describe("RoomMoreMenu, the Room panel's round ⋯", () => {
     const used = room({ usage: { input: 1200, output: 300, costUsd: 0.42, turns: 2 } });
     expect(menuOf(used).items.map((entry) => entry.key)).toEqual(["new-thread", "threads", "usage"]);
     expect(menuOf(used).trigger).not.toContain("text-accent");
+  });
+
+  it("offers Status only for the visible conversation's active room task", () => {
+    expect(item(room(), "status").label).toBe("Status");
+    expect(item(room({ threadId: "missing" }), "status")).toBeUndefined();
+    expect(item(room({ tasks: [task("launch", "Archived", 1, { archivedAt: 2 })] }), "status")).toBeUndefined();
+    expect(item(room({ dm: true }), "status")).toBeUndefined();
   });
 
   it("opens the room's find bar for the thread on screen", () => {
@@ -124,7 +131,7 @@ describe("RoomMoreMenu, the Room panel's round ⋯", () => {
 
   it("leaves the thread items to the sidebar when it shows threads, and All threads out with one thread", () => {
     fixture.threadsShown = true;
-    expect(menuOf(room()).items.map((entry) => entry.key)).toEqual(["find", "copy", "download", "turn-limit"]);
+    expect(menuOf(room()).items.map((entry) => entry.key)).toEqual(["find", "status", "copy", "download", "turn-limit"]);
     fixture.threadsShown = false;
     expect(menuOf(room({ tasks: [task("launch", "Launch plan", 3)] })).items.map((entry) => entry.key)).not.toContain("threads");
   });

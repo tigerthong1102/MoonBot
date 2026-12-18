@@ -21,7 +21,8 @@ test("English is the source and every app language loads its own desktop pack wi
     .filter(file => file.endsWith(".json") && file !== "source-hashes.json").map(file => file.slice(0, -5));
   assert.deepEqual(files.sort(), [...desktopLanguages].sort());
   const keys = Object.keys(en);
-  const ken = keys.filter(key => key.startsWith("kenGoal."));
+  const ken = keys.filter(key => key.startsWith("kenGoal.") || key.startsWith("server.roomCouncil.") ||
+    key === "room.kenBoard" || key.startsWith("room.council"));
   assert.ok(ken.length);
   const report = [
     "### Desktop language coverage", "",

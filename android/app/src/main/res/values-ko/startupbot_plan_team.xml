@@ -21,6 +21,6 @@
     <string name="team_wait">처리 중…</string>
     <string name="team_note">검토 5건과 요약이 제공됩니다. 각 단계는 직접 시작하세요.</string>
     <string name="team_auto">Ken이 팀과 모델을 선택합니다</string>
-    <string name="team_auto_note">각 단계를 승인하세요. 최대 7단계입니다.</string>
+    <string name="team_auto_note">각 단계를 승인하세요. 최대 11단계입니다.</string>
     <string name="team_audit">독립 검토</string>
 </resources>

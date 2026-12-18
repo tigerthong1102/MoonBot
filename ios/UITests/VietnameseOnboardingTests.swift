@@ -7,6 +7,7 @@ final class VietnameseOnboardingTests: XCTestCase {
     func testOfflineComputerAllowsStandaloneSignIn() {
         let app = XCUIApplication()
         app.launchArguments = [
+            "-startupbot.ga4.optIn", "NO",
             "-AppleLanguages", "(vi)", "-AppleLocale", "vi_VN", "-companion.prefs.language", "vi",
             "-store-preview", "-offline-computer-preview", "-companion.onboarding.notificationsSeen", "YES"
         ]
@@ -24,6 +25,7 @@ final class VietnameseOnboardingTests: XCTestCase {
     func testSystemVietnameseWelcome() {
         let app = XCUIApplication()
         app.launchArguments = [
+            "-startupbot.ga4.optIn", "NO",
             "-AppleLanguages", "(vi)", "-AppleLocale", "vi_VN",
             "-companion.prefs.language", "system", "--startupbot-test-fresh-welcome"
         ]
@@ -37,6 +39,7 @@ final class VietnameseOnboardingTests: XCTestCase {
     func testVietnameseWelcomeAndUnpairedHome() {
         let app = XCUIApplication()
         app.launchArguments = [
+            "-startupbot.ga4.optIn", "NO",
             "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
             "-companion.prefs.language", "vi"
         ]

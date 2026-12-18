@@ -581,6 +581,25 @@
     <string name="always_on_notification_title">StartupBot กำลังทำงานในเบื้องหลัง</string>
     <string name="always_on_notification_text">เปิดการเชื่อมต่อในเบื้องหลังแล้ว</string>
     <string name="ui_room_council">คณะที่ปรึกษา AI</string>
+    <string name="ui_council_setup">เลือก CEO หนึ่งคนและที่ปรึกษา 2–3 คนที่ใช้โมเดลต่างกัน เมื่อบันทึกจะเพิ่มบอตเข้ากลุ่ม</string>
+    <string name="ui_council_twin">AI Twin ใช้เฉพาะคำตอบที่อนุมัติสำหรับกลุ่มนี้ ตั้งค่าที่ AI Twin → ตอบในกลุ่ม</string>
+    <string name="ui_council_missing">เพิ่ม Ken และที่ปรึกษาอย่างน้อยสองรายที่ใช้โมเดลที่เปิดใช้งานจากคนละตระกูลใน Claude, GPT หรือ Grok ยังไม่มีการเรียก AI</string>
+    <string name="ui_ken_status_notes">บันทึก</string>
+    <string name="ui_ken_status_source">แหล่งข้อมูล</string>
+    <string name="ui_ken_status_title">สถานะ</string>
+    <string name="ui_ken_status_progress">ความคืบหน้า</string>
+    <string name="ui_ken_status_blocker">อุปสรรค</string>
+    <string name="ui_ken_status_next">ขั้นตอนถัดไป</string>
+    <string name="ui_ken_status_updated">อัปเดตแล้ว</string>
+    <string name="ui_ken_status_closed">ปิดแล้ว</string>
+    <string name="ui_ken_status_waiting">รอคุณ</string>
+    <string name="ui_ken_status_working">กำลังทำงาน</string>
+    <string name="ui_ken_status_blocked">ถูกบล็อก</string>
+    <string name="ui_ken_status_issue">มีปัญหา</string>
+    <string name="ui_ken_status_reply">ตอบแล้ว</string>
+    <string name="ui_ken_status_open">เปิด</string>
+    <string name="ui_ken_status_close">ปิด</string>
+    <string name="ui_room_ken_board">คณะที่ปรึกษาของ Ken · เรียก AI 5–7 ครั้ง ใช้โทเคนเพิ่ม</string>
     <string name="ui_room_council_critique">เพิ่มรอบวิจารณ์</string>
     <string name="ai_twin_title">AI Twin</string>
     <string name="ai_twin_question">ถาม AI Twin</string>
@@ -616,4 +635,6 @@
     <string name="usage_detail_period">รอบปัจจุบัน</string>
     <string name="usage_detail_lifetime">ทั้งหมด</string>
     <string name="usage_detail_today">วันนี้ (UTC)</string>
+    <string name="share_google_analytics">แชร์ข้อมูลการใช้งานกับ Google Analytics</string>
+    <string name="google_analytics_details">Google จะได้รับข้อมูลการใช้ฟีเจอร์ รหัสการติดตั้งแบบสุ่ม และรหัสบัญชีแฝงเมื่อเข้าสู่ระบบ โดยไม่ส่งข้อความ ไฟล์ หรือคีย์</string>
 </resources>

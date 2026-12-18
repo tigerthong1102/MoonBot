@@ -1,4 +1,8 @@
 // Modified for StartupBot.
+import { editKenBrief } from "../ken-room-status.ts";
+import { ownerOrAdmin } from "../request-auth.ts";
+import { councilRequest } from "../room-council.ts";
+import { serverLine } from "../server-lines.ts";
 import { z } from "zod";
 import { routeRunOwners, type Actor, type RouteRunOwners } from "../host/run-owner.ts";
 import type { ResolvedSender, RoomTaskCreateResponse, RoomTaskUpdateResponse, RoomUpdateResponse, WireGroup } from "../../shared/wire.ts";
@@ -55,7 +59,7 @@ export interface ChannelRouteDeps {
   store: Pick<Store,
     | "group" | "groupTaskByThread" | "bot" | "switchGroupTask" | "patchGroupTask" | "patchGroup" | "markGroupThreadUnread" | "messagesFor" | "groupTasks" | "deleteGroupTasks" | "deleteGroup"
     | "createGroupTask" | "forkGroupTask" | "appendMessage">;
-  cfg: Pick<AppConfig, "budgets">;
+  cfg: Pick<AppConfig, "budgets" | "language">;
   /** What people's lines are called in this conversation (replies.ts PersonName). */
   userName(threadId: string): PersonName;
   /** The desktop app owns this server, so a loopback caller is its owner. */
@@ -110,8 +114,9 @@ export interface ChannelRouteDeps {
     sendId: string | undefined,
     channelMode: "chat" | "goal",
     queueId: undefined,
-    options: { via?: "api"; sender?: ResolvedSender; trigger?: UsageTrigger; threadId?: string; mentions?: string[]; pointed?: RoomPick },
+    options: { via?: "api"; sender?: ResolvedSender; trigger?: UsageTrigger; sharedTwinId?: string; threadId?: string; mentions?: string[]; pointed?: RoomPick },
   ): Message;
+  sharedAnswer?(group: GroupRecord, threadId: string, id?: string): Message | undefined;
   twinReply?(
     input: { auth: RequestAuth; group: GroupRecord; threadId: string; text: string; replyTo?: Message; sendId?: string },
     working: boolean,
@@ -296,10 +301,17 @@ export function createChannelRoutes(deps: ChannelRouteDeps): RouteHandler {
       if (!body || typeof body !== "object" || Array.isArray(body)) {
         return json(res, 400, { error: "body must be a JSON object" });
       }
-      const allowed = new Set(["title", "pinned", "turnTimeoutMinutes", "archivedAt", "closed", "owner"]);
+      const allowed = new Set(["title", "pinned", "turnTimeoutMinutes", "archivedAt", "closed", "owner", "kenBrief"]);
       if (Object.keys(body).some((key) => !allowed.has(key))) return json(res, 400, { error: "unsupported channel thread setting" });
       const existing = store.groupTaskByThread(group.id, m[2]);
       if (!existing || (deps.threadShown && !deps.threadShown(auth, m[2]))) return json(res, 404, { error: "no such channel task" });
+      if (body.kenBrief !== undefined) {
+        if (!ownerOrAdmin(auth)) return json(res, 403, { error: "Owner or admin required" });
+        if (Object.keys(body).length !== 1) return json(res, 400, { error: "Save the update separately" });
+        const kenBrief = editKenBrief(existing, body.kenBrief);
+        const task = store.patchGroupTask(group.id, m[2], { kenBrief });
+        return json(res, 200, { task });
+      }
       const pinning = body.pinned !== undefined;
       const renaming = body.title !== undefined;
       const limiting = Object.prototype.hasOwnProperty.call(body, "turnTimeoutMinutes");
@@ -373,6 +385,9 @@ export function createChannelRoutes(deps: ChannelRouteDeps): RouteHandler {
         if (field) return json(res, 403, { error: `forbidden: this session may rename or mark a room, not change "${field}" (needs the admin scope)` });
       }
       const renamed = store.group(m[1]);
+      if (body?.expectedMemberIds !== undefined && (!renamed || JSON.stringify(renamed.memberIds) !== JSON.stringify(body.expectedMemberIds))) {
+        return json(res, 409, { error: "Group membership changed. Review the current members and try again." });
+      }
       if (renamed && body && typeof body === "object" &&
         ((body.name !== undefined && body.name !== renamed.name) || (body.bulletin !== undefined && body.bulletin !== (renamed.bulletin ?? "")))) {
         const notYours = cloudThreadRefusal(auth, renamed.threadId);
@@ -542,6 +557,14 @@ export function createChannelRoutes(deps: ChannelRouteDeps): RouteHandler {
               status: 404,
             });
           }
+          const advisory = councilRequest(text);
+          if (/^(?:@AI(?:Twin|Council)\.|@AICouncil\s+@AITwin\.)/i.test(text)) throw Object.assign(new Error("Use @AITwin or @AICouncil in this group."), { status: 400 });
+          if ((advisory || /^(?:@AITwin|\/twin)(?:[\s,:：]|$)/i.test(text)) &&
+              (current.dm || via || pointing || channelMode !== "chat" || (trigger.kind !== "owner" && trigger.kind !== "user"))) {
+            throw Object.assign(new Error("Advisors require a direct group question."), { status: 409 });
+          }
+          const shared = advisory?.twin ? deps.sharedAnswer?.(current, threadId, replyTo?.id) : undefined;
+          if (advisory?.twin && !shared) throw Object.assign(new Error(serverLine(cfg.language, "server.roomCouncil.shareTwin")), { status: 409 });
           if (channelMode === "chat" && !via && !pointing) {
             const twin = deps.twinReply?.({ auth, group: current, threadId, text, replyTo, sendId }, groupThreadIsWorking(current.id, threadId));
             if (twin && "message" in twin) return { ok: true as const, threadId, message: twin.message };
@@ -552,6 +575,7 @@ export function createChannelRoutes(deps: ChannelRouteDeps): RouteHandler {
               return { ok: true as const, queued: true as const, queueId: queued.id, threadId };
             }
           }
+          if (/^(?:@AITwin|\/twin)(?:[\s,:：]|$)/i.test(text)) throw Object.assign(new Error("AI Twin needs an approved answer for this question in this group. Check AI Twin → Answer in groups."), { status: 409 });
           const members = current.memberIds.map((id) => store.bot(id)).filter((bot): bot is BotRecord => Boolean(bot));
           // A new pick only (a retry above keeps its receipt): every page bot must still be here and free to answer.
           const pageBotIds = roomPickBots(pick);
@@ -567,13 +591,14 @@ export function createChannelRoutes(deps: ChannelRouteDeps): RouteHandler {
             : sameNameRefusal(text, members, mentions, conversationLanguage(threadId));
           if (sameName) throw Object.assign(new Error(sameName), { status: 409 });
           if (channelMode === "chat" && !owners.stopRefusal(auth, threadId)) applyRoomHoldsFromMessage(current.id, text, mentions);
-          const board = channelMode === "chat" && !via && (trigger.kind === "user" || trigger.kind === "owner") ? deps.boardReply?.(current.id, threadId, text) ?? null : null;
+          const board = !advisory && channelMode === "chat" && !via && (trigger.kind === "user" || trigger.kind === "owner") ? deps.boardReply?.(current.id, threadId, text) ?? null : null;
           const lineText = board?.text ?? text, lineMentions = board ? [...new Set([...(mentions ?? []), board.botId])] : mentions;
           const threadWorking = groupThreadIsWorking(current.id, threadId);
           const decision = admit("room", {}, { roomWorking: threadWorking, threadWorking });
           if (decision.action === "queue") {
             const queued = queueChannelMessage(current.id, threadId, lineText, {
               replyToId: replyTo?.id,
+              sharedTwinId: shared?.id,
               sendId,
               mode: channelMode,
               via,
@@ -585,7 +610,7 @@ export function createChannelRoutes(deps: ChannelRouteDeps): RouteHandler {
             board?.resume();
             return { ok: true as const, queued: true as const, queueId: queued.id, threadId, at: queued.queuedAt };
           }
-          const message = startGroupTurn(current.id, lineText, replyTo, sendId, channelMode, undefined, { via, sender: messageSender(auth), trigger, threadId, mentions: lineMentions, ...(pick ? { pointed: pick } : {}) });
+          const message = startGroupTurn(current.id, lineText, replyTo, sendId, channelMode, undefined, { via, sharedTwinId: shared?.id, sender: messageSender(auth), trigger, threadId, mentions: lineMentions, ...(pick ? { pointed: pick } : {}) });
           board?.resume();
           return { ok: true as const, threadId, message };
         },
@@ -662,7 +687,7 @@ export function createChannelRoutes(deps: ChannelRouteDeps): RouteHandler {
         restoreHeldChannelQueue(held);
         return json(res, 409, { error: "only the first queued message can steer" });
       }
-      if (decision.action === "queue" || !steerInput || headGroup.some((item) => item.pointed || item.twinReply)) {
+      if (decision.action === "queue" || !steerInput || headGroup.some((item) => item.pointed || item.twinReply || councilRequest(item.text))) {
         restoreHeldChannelQueue(held);
         return json(res, 200, {
           ok: true,

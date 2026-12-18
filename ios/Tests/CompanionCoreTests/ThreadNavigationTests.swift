@@ -143,6 +143,20 @@ final class ThreadNavigationTests: XCTestCase {
         XCTAssertEqual(bot.tasks?.last, working)
     }
 
+    func testStatusUsesTheViewedTaskWhenAnotherDeviceChangesTheRoomThread() throws {
+        var first = task("a", title: "Orders")
+        first.kenBrief = KenBrief(at: 1, progress: "Packed", blocker: "", next: "Dispatch")
+        var second = task("b", title: "Orders")
+        second.kenBrief = KenBrief(at: 2, progress: "Paused", blocker: "Deposit", next: "Call")
+        var room = Room(id: "work", threadId: "b", name: "ABC", memberIds: [],
+                        defaultResponder: GroupResponder(kind: "all"), bulletin: "", unread: true, createdAt: 1)
+        room.tasks = [second, first]
+        let selected = try XCTUnwrap(room.projected(forThread: "a"))
+        XCTAssertEqual(selected.tasks?.first { $0.threadId == selected.threadId }?.kenBrief, first.kenBrief)
+        room.tasks = [second]
+        XCTAssertNil(room.projected(forThread: "a"))
+    }
+
     func testSiblingNavigationProjectionsKeepTheirOwnThreadAndRuntime() throws {
         var selected = task("current", title: "Current")
         selected.unread = false

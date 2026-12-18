@@ -9,7 +9,7 @@ import unittest
 import zipfile
 
 from artifact import REQUIRED, check, check_gallery, component_report, desktop_notices, gallery_inputs
-from inputs import verify
+from inputs import check_removed, verify
 from guard import ROOT, Guard, sha, windows
 
 
@@ -235,6 +235,12 @@ class Boundaries(unittest.TestCase):
         files['resources/app.asar!/'+key] = files.pop(key)
         with self.assertRaisesRegex(ValueError, 'node-runtime-NOTICE'):
             desktop_notices(files, policy)
+
+    def test_removed_dependencies_cannot_return(self):
+        check_removed("  unrelated-posthog-js@1.0.0:")
+        for key in ("'@posthog/browser-common@0.5.0'", "'@posthog/core@9.0.0'", "posthog-js@1.415.6"):
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError, 'Reintroduced'):
+                check_removed(f"packages:\n  {key}:\n")
 
     def test_input_review_and_exclusion(self):
         verify()

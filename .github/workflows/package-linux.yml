@@ -390,6 +390,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
+      STARTUPBOT_INTERNAL_OFFLINE: "1"
       MOBILE_MODE: ${{ inputs.mobile_mode }}
       STARTUPBOT_MOBILE_ORIGIN: ${{ inputs.mobile_mode == 'standalone' && vars.STARTUPBOT_MOBILE_PILOT_ORIGIN || '' }}
     steps:
@@ -415,9 +416,22 @@ jobs:
           echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
           node scripts/verify-startupbot-mobile.mjs
           python3 scripts/verify-android-apk-payload-test.py
+      - name: Stage Firebase client configuration for the main revision
+        if: github.ref == 'refs/heads/main' && steps.mobile_checkout.outputs.commit == github.sha
+        env:
+          PRODUCTION_B64: ${{ secrets.STARTUPBOT_FIREBASE_ANDROID_PRODUCTION_B64 }}
+          QA_B64: ${{ secrets.STARTUPBOT_FIREBASE_ANDROID_QA_B64 }}
+        run: python3 scripts/stage-firebase-ci.py android
       - name: Build and test native Android code
         working-directory: android
         run: ./gradlew "-PstartupbotMobileOrigin=$STARTUPBOT_MOBILE_ORIGIN" --no-daemon --max-workers=2 :core:test :app:testDebugUnitTest :app:assembleDebug :app:bundleRelease
+      - name: Verify Firebase isolation in Android packages
+        if: env.STARTUPBOT_FIREBASE_REQUIRED == '1'
+        run: |
+          android/gradlew -p android --no-daemon --max-workers=2 :app:assemblePreview
+          python3 scripts/verify-firebase-package.py production android/app/build/outputs/bundle/release/app-release.aab
+          python3 scripts/verify-firebase-package.py qa android/app/build/outputs/apk/preview/*.apk
+          python3 scripts/verify-firebase-package.py off android/app/build/outputs/apk/debug/*.apk
       - name: Test APK on a clean emulator
         run: |
           sudo chmod a+rw /dev/kvm
@@ -533,6 +547,11 @@ jobs:
           node --test scripts/ios-simulator-entitlements.node-test.mjs scripts/package-payload.node-test.mjs scripts/opaque-icon.node-test.mjs
           xcodebuild -version
           swift test --package-path ios
+      - name: Stage Firebase client configuration for the main revision
+        if: github.ref == 'refs/heads/main' && steps.mobile_checkout.outputs.commit == github.sha
+        env:
+          QA_B64: ${{ secrets.STARTUPBOT_FIREBASE_IOS_QA_B64 }}
+        run: python3 scripts/stage-firebase-ci.py ios
       - name: Generate StartupBot Xcode project
         run: |
           command -v xcodegen || brew install xcodegen
@@ -581,6 +600,7 @@ jobs:
     runs-on: ${{ inputs.ios_runner || 'macos-26' }}
     timeout-minutes: 45
     env:
+      STARTUPBOT_INTERNAL_OFFLINE: "1"
       MOBILE_MODE: ${{ inputs.mobile_mode }}
       STARTUPBOT_MOBILE_ORIGIN: ${{ inputs.mobile_mode == 'standalone' && vars.STARTUPBOT_MOBILE_PILOT_ORIGIN || '' }}
     steps:
@@ -598,6 +618,11 @@ jobs:
         run: node --input-type=module -e "import { packageInboxOrigin } from './scripts/package-inbox-origin.mjs'; packageInboxOrigin()"
       - name: Require the selected mobile configuration
         run: python3 scripts/mobile_package_origin.py config
+      - name: Stage Firebase client configuration for the main revision
+        if: github.ref == 'refs/heads/main' && steps.mobile_checkout.outputs.commit == github.sha
+        env:
+          PRODUCTION_B64: ${{ secrets.STARTUPBOT_FIREBASE_IOS_PRODUCTION_B64 }}
+        run: python3 scripts/stage-firebase-ci.py ios-device
       - name: Generate StartupBot Xcode project
         run: |
           command -v xcodegen || brew install xcodegen

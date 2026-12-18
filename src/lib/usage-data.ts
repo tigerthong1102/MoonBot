@@ -4,7 +4,7 @@
 // it; website icons and Settings read it.
 import type { PrivacyStatus, UsageDataForcedBy } from "../../shared/privacy";
 
-// Read before init(): an opted-out install must never call posthog.init(), so no request leaves the machine.
+// Read before init(): no request leaves an opted-out installation.
 export const OPT_OUT_KEY = "omb-analytics-opt-out";
 // The desktop app's own page is served on whichever of its ports was free, and each port has its own storage.
 export const desktopSwitch = () => globalThis.window?.ogb?.desktopAnalytics;
@@ -22,7 +22,7 @@ const changed = () => { for (const listener of listeners) listener(); };
 export function localUsageChoice(): boolean {
   if (choice !== undefined) return choice;
   const desktop = desktopSwitch()?.enabled();
-  if (typeof desktop === "boolean") return desktop;
+  if (desktopSwitch()) return desktop === true;
   try {
     return localStorage.getItem(OPT_OUT_KEY) === "0";
   } catch {

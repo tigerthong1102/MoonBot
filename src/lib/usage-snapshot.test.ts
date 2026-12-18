@@ -16,21 +16,7 @@ const NEXT_DAY = Date.parse("2026-10-16T00:00:01.000Z");
 
 const ph = vi.hoisted(() => ({
   captured: [] as Array<{ event: string; props: Record<string, unknown> }>,
-  module: () => ({
-    default: {
-      init: () => {},
-      has_opted_out_capturing: () => false,
-      opt_in_capturing: () => {},
-      opt_out_capturing: () => {},
-      register: () => {},
-      unregister: () => {},
-      capture: (event: string, props?: Record<string, unknown>) => void ph.captured.push({ event, props: props ?? {} }),
-      identify: () => {},
-    },
-  }),
-}));
-vi.mock("posthog-js", () => ph.module());
-
+ }));
 const storage = new Map<string, string>();
 const memoryStorage = {
   getItem: (key: string) => storage.get(key) ?? null,
@@ -39,8 +25,8 @@ const memoryStorage = {
 };
 
 beforeEach(() => {
-  vi.stubEnv("VITE_STARTUPBOT_POSTHOG_TOKEN", "phc_startupbot_fixture");
-  vi.stubEnv("VITE_STARTUPBOT_POSTHOG_HOST", "https://analytics.example.test");
+
+
   storage.clear();
   ph.captured = [];
   vi.stubGlobal("localStorage", memoryStorage);
@@ -183,7 +169,13 @@ function hostileSources(overrides: Partial<UsageSources> = {}): UsageSources & {
 
 async function freshModules() {
   vi.resetModules();
-  vi.doMock("posthog-js", () => ph.module());
+  vi.doUnmock("./analytics");
+  vi.doMock("./analytics", async () => {
+    const usage = await import("./usage-data");
+    return { ...usage, initAnalytics: async () => {}, setAnalyticsEnabled: usage.setLocalUsageChoice, analyticsEnabled: usage.localUsageChoice,
+      track: (event: string, props: Record<string, unknown>) => { if (usage.localUsageChoice()) ph.captured.push({ event, props }); } };
+  });
+
   const analytics = await import("./analytics");
   const snapshot = await import("./usage-snapshot");
   analytics.serverPrivacyArrived(undefined);

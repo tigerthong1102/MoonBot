@@ -581,6 +581,25 @@
     <string name="always_on_notification_title">StartupBot працює у фоновому режимі</string>
     <string name="always_on_notification_text">Фонове підключення ввімкнено.</string>
     <string name="ui_room_council">Рада ШІ</string>
+    <string name="ui_council_setup">Виберіть директора та 2–3 радників із різними моделями. Після збереження боти приєднаються до групи.</string>
+    <string name="ui_council_twin">AI Twin використовує лише схвалені для цієї групи відповіді. Налаштуйте їх в AI Twin → Відповіді у групах.</string>
+    <string name="ui_council_missing">Додайте Кена та щонайменше двох радників з активними моделями з різних сімейств Claude, GPT або Grok. Викликів ШІ не було.</string>
+    <string name="ui_ken_status_notes">Нотатки</string>
+    <string name="ui_ken_status_source">Джерело</string>
+    <string name="ui_ken_status_title">Статус</string>
+    <string name="ui_ken_status_progress">Перебіг роботи</string>
+    <string name="ui_ken_status_blocker">Перешкода</string>
+    <string name="ui_ken_status_next">Наступний крок</string>
+    <string name="ui_ken_status_updated">Оновлено</string>
+    <string name="ui_ken_status_closed">Закрито</string>
+    <string name="ui_ken_status_waiting">Очікуємо на вас</string>
+    <string name="ui_ken_status_working">Працює</string>
+    <string name="ui_ken_status_blocked">Блоковано</string>
+    <string name="ui_ken_status_issue">Проблема</string>
+    <string name="ui_ken_status_reply">Відповідено</string>
+    <string name="ui_ken_status_open">Відкрито</string>
+    <string name="ui_ken_status_close">Закрити</string>
+    <string name="ui_room_ken_board">Рада Кена · 5–7 викликів ШІ, додаткові токени</string>
     <string name="ui_room_council_critique">Додати раунд критичного аналізу</string>
     <string name="ai_twin_title">AI Twin</string>
     <string name="ai_twin_question">Запитати AI Twin</string>
@@ -616,4 +635,6 @@
     <string name="usage_detail_period">Поточний період</string>
     <string name="usage_detail_lifetime">За весь час</string>
     <string name="usage_detail_today">Сьогодні (UTC)</string>
+    <string name="share_google_analytics">Ділитися даними про використання з Google Analytics</string>
+    <string name="google_analytics_details">Google отримує відомості про використання функцій, випадковий ID встановлення та після входу псевдонімізований ID облікового запису. Без повідомлень, файлів і ключів.</string>
 </resources>

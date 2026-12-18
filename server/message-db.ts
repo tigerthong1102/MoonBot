@@ -361,7 +361,7 @@ export interface ThreadTailRows extends ThreadRows {
   hasMore?: boolean;
 }
 
-export const { readDesktopLinearEvidence, readTwinLinearEvidence, readBoundedThreadTail, readBoundedActivePath, readSavedSourcePath } = createBoundedMessageReads(prepared);
+export const { readRoomPulse, readDesktopLinearEvidence, readTwinLinearEvidence, readBoundedThreadTail, readBoundedActivePath, readSavedSourcePath } = createBoundedMessageReads(prepared);
 
 
 export function decodeMessagePage(rows: Array<{ json: string }>, limit: number): { messages: Message[]; hasMore: boolean } {

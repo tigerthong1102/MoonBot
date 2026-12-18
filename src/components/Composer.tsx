@@ -1,4 +1,5 @@
-/* Modified for StartupBot. */ import { MobileDraftReceiver } from "./MobileDraftReceiver";
+/* Modified for StartupBot. */ import { CouncilPicker } from "./CouncilPicker";
+import { MobileDraftReceiver } from "./MobileDraftReceiver";
 import { useComposerDraftActions } from "@/lib/use-composer-draft-actions";
 import { ComposerSourceLines } from "./ComposerSourceLines";
 import { useComposerSourceCheck } from "@/lib/use-composer-source-check";
@@ -90,7 +91,7 @@ import { PhonePlus } from "./PhonePlus";
 import { useThreadApproval } from "./thread-approval";
 import { useTallPill } from "./composer-wrap";
 import { ComposerReplyStrip } from "./ReplyQuote";
-import { escapeCancelsReply } from "@/lib/replies";
+import { advisoryPrefix, escapeCancelsReply } from "@/lib/replies";
 import { useThreadRefs } from "./ThreadRefs";
 import {
   QueuedComposerMessages,
@@ -172,7 +173,7 @@ export function Composer({
   const draftId = group
     ? `group:${group.id}:${group.threadId}`
     : `bot:${bot?.id ?? ""}:${bot?.threadId ?? ""}`;
-  const [text, setText, attachments, setAttachments] = useComposerDraft(
+  const [draftText, setText, attachments, setAttachments] = useComposerDraft(
     draftId,
     !group && bot && !state.config?.team ? `bot:${bot.id}` : undefined,
   );
@@ -180,7 +181,10 @@ export function Composer({
   const attachmentPending = useDraftAttachmentPending(draftId);
   const failedSends = useFailedComposerSends(draftId); const picks = mentionPicksFor(draftId);
   const [channelMode, setChannelMode] = useComposerChannelMode(draftId);
-  const { editText, editAttachments } = useComposerDraftActions(draftId, setText, setAttachments);
+  const { editText: editDraft, editAttachments } = useComposerDraftActions(draftId, setText, setAttachments);
+  const commandPrefix = group?.kenBoardState && channelMode === "chat" ? advisoryPrefix(draftText) : "";
+  const text = draftText.slice(commandPrefix.length);
+  const editText = useCallback((value: string) => editDraft(commandPrefix + value), [commandPrefix, editDraft]);
   const restoreDraft = useCallback(
     /** `keepBeside`: the send's pointed parts no longer fit back into the message box, so it waits beside it. */
     (sent: ComposerDraftSnapshot, keepBeside = false) => {
@@ -287,8 +291,8 @@ export function Composer({
     const route = roomRouteForComposer(message, members ?? [], group, picks.ids(message));
     return route.ambiguous || (route.responders.length > 0 && route.responders.every(botSupportsImages));
   };
-  const typedGoalText = !group?.dm ? goalTextFromComposer(text) : null;
-  const effectiveText = typedGoalText ?? text;
+  const typedGoalText = !group?.dm && !commandPrefix ? goalTextFromComposer(text) : null;
+  const effectiveText = typedGoalText ?? (text.trim() ? draftText : text);
   const threadCommandAvailable = !group && Boolean(composerTask);
   const startedThread = Boolean(bot && threadCommandAvailable && !isNewChatThread(threadId) && visibleMessages(bot).length > 0);
   const { command: threadCommand, freshPrompt, run: runThreadCommand, dialog: threadCommandDialog, contextMenu } = useComposerThreadCommand({
@@ -384,7 +388,7 @@ export function Composer({
     const revision = draftRevision(draftId);
     const insert = () => {
       if (draftRevision(draftId) !== revision) return;
-      editText(next.text);
+      if (command.kind === "command" && command.id === "goal") editDraft(next.text); else editText(next.text);
       setCaret(next.caret);
       setDismissedSlashAt(slash.start);
       setChannelMode(command.kind === "command" && command.id === "goal" ? "goal" : "chat");
@@ -555,15 +559,15 @@ export function Composer({
       (fork.command ? fork : side).submit();
       return;
     }
+    if (group && effectiveChannelMode === "chat" && /^(?:\/(?:council|twin)|@AI(?:Council|Twin)(?:\.[\w-]+)?)(?:[\s,:：]|$)/i.test(draftText.trim()) && attachments.length) {
+      setAttachmentNotice(t("server.roomCouncil.textOnly"));
+      return;
+    }
     if (
       attachments.some((attachment) => attachment.kind === "image") &&
       !imageTargetsSupport(effectiveText, effectiveChannelMode)
     ) {
       dispatch({ type: "error", message: t("composer.error.noImages") });
-      return;
-    }
-    if (group?.councilAvailable && effectiveChannelMode === "chat" && /^\/council(?:\s|$)/i.test(effectiveText.trim()) && attachments.length) {
-      setAttachmentNotice(t("server.roomCouncil.textOnly"));
       return;
     }
     const sentThread = freshPrompt && startedThread && bot ? newChatThreadId(bot.id) : threadId, sentDraftId = sentThread === threadId ? draftId : `bot:${bot?.id ?? ""}:${sentThread}`;
@@ -580,7 +584,7 @@ export function Composer({
       draftId: sentDraftId,
       revision: draftRevision(sentDraftId),
       sendId: restoredSendId(sentDraftId) ?? randomUuid(),
-      text: freshPrompt || text,
+      text: freshPrompt || draftText,
       requestText: body,
       attachments: sentThread === threadId ? [...attachments] : sentAttachments,
       ...(sourceReferences.length ? { sourceReferences } : {}),
@@ -709,6 +713,7 @@ export function Composer({
       });
       return;
     }
+    if (commandPrefix) editDraft(text);
     setChannelMode((current) => current === "goal" ? "chat" : "goal");
   };
   const goal = !group?.dm ? { on: effectiveChannelMode === "goal", onToggle: toggleGoal, solo: !group } : undefined;
@@ -772,12 +777,7 @@ export function Composer({
           onEdit={locked ? undefined : editQueued}
         /><FollowConversationSide bot={bot} group={group} />
         {group?.councilAvailable && !group.dm && !locked && channelMode === "chat" && (
-          <div className="flex items-center gap-3 text-xs text-ink-secondary">
-            <label><input type="checkbox" checked={/^\/council(?:\s|$)/i.test(text)}
-              onChange={event => editText(event.target.checked ? "/council " + text : text.replace(/^\/council(?:\s+--critique)?\s*/i, ""))} /> {t("room.council")}</label>
-            {/^\/council(?:\s|$)/i.test(text) && <label><input type="checkbox" checked={/^\/council\s+--critique(?:\s|$)/i.test(text)}
-              onChange={event => editText(text.replace(/^\/council(?:\s+--critique)?\s*/i, event.target.checked ? "/council --critique " : "/council "))} /> {t("room.councilCritique")}</label>}
-          </div>
+          <CouncilPicker key={threadId} group={group} text={draftText} edit={editDraft} board={group.kenBoardAvailable === true} />
         )}
         <div className="relative">
           {/* Plain canvas from the composer's middle down, so the transcript wraps the corners of its top half. The

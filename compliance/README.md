@@ -173,7 +173,8 @@ certify publisher signatures or that a binary was built from that source.
 The 229 npm rows plus three external Rust rows represent 231 distinct
 archives. The two remaining rows identify local crates under the existing
 Apache terms. `python3 -B -m unittest discover -s compliance` checks the
-234 identities against pnpm and Cargo inputs. Refresh the review for any
+234 historical identities. It verifies 232 current inputs against pnpm and
+Cargo and checks that the two retired PostHog dependencies stay absent. Refresh the review for any
 affected upgrade. The ordinary dependency guard applies to all changes
 outside this cohort too.
 
@@ -183,8 +184,8 @@ copies under another path. An unresolved match blocks internal qualification.
 
 The posthog-js 1.415.6 module source map identifies 37 core and 23
 browser-common inputs, even though the bundler reports just the parent.
-Unconfigured production builds omit this optional SDK. Its presence in
-a configured build blocks artifact verification pending a scoped review.
+The current lock excludes the SDK and both bundled dependencies. Keep
+their excluded file hashes for old packages and renamed copies.
 
 All four published files of keyv 4.5.4 match packages/keyv at
 `jaredwray/keyv@e4d608eccdfc094b80f6e9545c5307ee0810af72`, including
@@ -246,3 +247,25 @@ together before enabling changed conditions. Verify that a signed-in
 user can decline and still manage or cancel an existing subscription.
 Test with a disposable account fixture. A successful receipt test
 does not authorize additional providers, sales or production deployment.
+
+## Mobile analytics inputs
+
+The mobile audit keeps the optional Analytics integration from main. It
+does not enable collection. Check the [Firebase service terms](https://firebase.google.com/terms)
+and [Analytics SDK policy](https://developers.google.com/analytics/devguides/collection/protocol/ga4/policy)
+separately before activating a service. The package notices do not grant
+rights to distribute a standalone SDK or access a service.
+
+The Android inventory pins the 18 Firebase and Google Play services
+archives resolved with Firebase Analytics 23.2.0. The generator reads
+the byte ranges from each embedded third_party_licenses.json and retains
+each distinct notice with its component names. See the
+[Google Play services notice guide](https://developers.google.com/android/guides/opensource).
+ML Kit and ODML remain excluded. Any changed, missing or additional Google
+SDK archive in these groups requires another review.
+
+The iOS inventory covers the Swift package resolution, including optional
+products. Use the LICENSE or LICENSE.txt files at the linked revisions in
+third_party/ios/swift-package-credits.txt, grouping identical texts only.
+ZIPFoundation has a separate notice. A repository license does not establish
+the terms of every binary SDK. Recheck binary terms when updating the lock.

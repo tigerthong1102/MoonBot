@@ -7,20 +7,18 @@ import { signInGateShown } from "./sign-in-gate";
 
 const ph = vi.hoisted(() => ({
   captured: [] as Array<{ event: string; props: unknown }>,
-  module: () => ({
-    default: {
-      init: () => {},
-      has_opted_out_capturing: () => false,
-      opt_in_capturing: () => {},
-      opt_out_capturing: () => {},
-      register: () => {},
-      unregister: () => {},
-      capture: (event: string, props?: unknown) => void ph.captured.push({ event, props }),
-      identify: () => {},
+ }));
+vi.mock("./analytics", async (original) => {
+  const usage = await import("./usage-data");
+  const analytics = await original<typeof import("./analytics")>();
+  return {
+    ...analytics,
+    analyticsEnabled: () => usage.localUsageChoice(),
+    track: (event: string, props: Record<string, unknown> = {}) => {
+      if (usage.localUsageChoice()) ph.captured.push({ event, props });
     },
-  }),
-}));
-vi.mock("posthog-js", () => ph.module());
+  };
+});
 
 const store = new Map<string, string>();
 vi.stubGlobal("localStorage", {
@@ -35,8 +33,8 @@ const sent = (event: string) => ph.captured.filter((entry) => entry.event === ev
 beforeEach(async () => {
   store.clear();
   store.set("omb-analytics-opt-out", "0");
-  vi.stubEnv("VITE_STARTUPBOT_POSTHOG_TOKEN", "phc_startupbot_fixture");
-  vi.stubEnv("VITE_STARTUPBOT_POSTHOG_HOST", "https://analytics.startupbot.test");
+
+
   ph.captured = [];
   const { analyticsOnboardingPassed, initAnalytics, serverPrivacyArrived } = await import("./analytics");
   serverPrivacyArrived(undefined);

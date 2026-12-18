@@ -167,7 +167,7 @@ describe("the Simple header's buttons", () => {
     expect(onOpenMembers).toHaveBeenCalledTimes(1);
   });
 
-  it("cuts both buttons out of the window's drag region", () => {
+  it("keeps room and member buttons out of the drag region without a separate Status trigger", () => {
     fixture.chrome = captionChrome("mac-inset");
     // Read off the markup: happy-dom's CSSStyleDeclaration drops the Electron-only property.
     const markup = renderToStaticMarkup(createElement(RoomHeader, {
@@ -177,6 +177,7 @@ describe("the Simple header's buttons", () => {
     expect(markup).toMatch(/<div data-window-drag="" style="-webkit-app-region:drag"/);
     const buttons = markup.match(/<button[^>]*>/g)!;
     expect(buttons).toHaveLength(2);
+    expect(buttons.filter(button => button.includes("data-thread-status"))).toHaveLength(0);
     for (const button of buttons) expect(button).toContain('style="-webkit-app-region:no-drag"');
   });
 });

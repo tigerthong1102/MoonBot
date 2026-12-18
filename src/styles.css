@@ -1714,11 +1714,13 @@ body {
     background: color-mix(in srgb, var(--color-ink) 12%, transparent);
   }
   /* Dims the app under a first-run dialog as a sheet does: half in a light skin, deeper in a dark one. */
+  dialog.ui-modal::backdrop,
   .ui-scrim {
     background: rgb(0 0 0 / 0.5);
     animation: fade-in 200ms ease-out both;
   }
   @container style(--code-color-scheme: dark) {
+    dialog.ui-modal::backdrop,
     .ui-scrim { background: rgb(0 0 0 / 0.7); }
   }
   /* A lighter dim, for a dialog about the app behind it, which should still show through as it changes. */

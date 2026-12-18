@@ -2,6 +2,7 @@
 import { canManageSetup, hasTeamAuthority, peerAllowed, setupChangeCovered } from "../peer-roster.ts"; import { chiefLevel } from "../chief-level.ts";
 import { mcpServerNameError } from "../mcp-registry.ts";
 import { teamWork, type WorkSources } from "../team-work.ts";
+import type { staffReceipts } from "../ken-staffing.ts";
 import type { BotRecord } from "../store.ts";
 import { libraryTeamRoles } from "../team-library.ts";
 import { PASS, type RouteHandler } from "./table.ts";
@@ -27,6 +28,7 @@ export function createInternalChiefTeamRoutes(deps: {
   instances(): Promise<readonly CatalogInstance[]>;
   library?: typeof libraryTeamRoles;
   workSources?(): WorkSources;
+  receipts?(sender: string, target: string): ReturnType<typeof staffReceipts>;
 }): RouteHandler {
   const chief = () => {
     const bot = deps.bot();
@@ -57,7 +59,7 @@ export function createInternalChiefTeamRoutes(deps: {
       if (!focus || focus.length > 160 || /[\p{Cc}\p{Cf}]/u.test(focus) || (server !== null && mcpServerNameError(server)))
         return json(res, 400, { error: "Use short task keywords and an optional configured MCP name" });
       if (!deps.workSources) return json(res, 503, { error: "Work sources unavailable" });
-      return json(res, 200, teamWork(target, focus, server, deps.workSources()));
+      return json(res, 200, { ...teamWork(target, focus, server, deps.workSources()), recentWork: deps.receipts?.(owner.id, target.id) });
     }
     const instances = await deps.instances();
     deps.requireActive();

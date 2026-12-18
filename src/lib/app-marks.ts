@@ -9,7 +9,7 @@ const SITES: Readonly<Record<string, string>> = {
   "gmail.com": "gmail", "mail.google.com": "gmail", "calendar.google.com": "googlecalendar", "sheets.google.com": "googlesheets",
   "docs.google.com": "googledocs", "drive.google.com": "googledrive", "slides.google.com": "googleslides", "meet.google.com": "googlemeet",
   "maps.google.com": "googlemaps", "youtube.com": "youtube", "github.com": "github", "gitlab.com": "gitlab", "bitbucket.org": "bitbucket",
-  "notion.so": "notion", "notion.com": "notion", "linear.app": "linear", "sentry.io": "sentry", "posthog.com": "posthog", "discord.com": "discord",
+  "notion.so": "notion", "notion.com": "notion", "linear.app": "linear", "sentry.io": "sentry", "discord.com": "discord",
   "x.com": "twitter", "twitter.com": "twitter", "reddit.com": "reddit", "hubspot.com": "hubspot", "atlassian.net": "jira", "atlassian.com": "jira",
   "asana.com": "asana", "trello.com": "trello", "dropbox.com": "dropbox", "airtable.com": "airtable", "figma.com": "figma", "stripe.com": "stripe",
   "zoom.us": "zoom", "shopify.com": "shopify", "clickup.com": "clickup", "intercom.com": "intercom", "zendesk.com": "zendesk", "webflow.com": "webflow",

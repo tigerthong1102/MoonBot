@@ -14,6 +14,7 @@ export interface DesktopNoticesBridge {
 }
 /** The desktop's own switch, the same on every port its page is served from. */
 export interface DesktopAnalyticsBridge {
+  track?(name: string, milliseconds?: number): void;
   /** null until a choice is saved; a server's page is told only false, when this desktop turned analytics off. */
   enabled(): boolean | null;
   /** This computer's page only: the id the app itself sends its usage events under; null with analytics off. */

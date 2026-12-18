@@ -1,6 +1,8 @@
 // Modified for StartupBot; original copyright and license retained.
 package com.openmausbot.companion.ui
 
+import com.openmausbot.companion.ProductAnalytics
+
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.Context
@@ -360,6 +362,18 @@ fun SettingsScreen(
                 if (showAddress) SelectionContainer { Text(privacy) }
             }
 
+            SettingsSection(null) {
+                val analyticsContext = LocalContext.current
+                var analytics by remember { mutableStateOf(ProductAnalytics.choice(analyticsContext)) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.share_google_analytics), modifier = Modifier.weight(1f))
+                    androidx.compose.material3.Switch(checked = analytics, onCheckedChange = {
+                        analytics = it
+                        ProductAnalytics.setChoice(analyticsContext, it)
+                    })
+                }
+                Footnote(stringResource(R.string.google_analytics_details))
+            }
             SettingsSection(stringResource(R.string.ui_not_here)) {
                 Footnote(stringResource(R.string.ui_settingspolicy_not_here))
             }

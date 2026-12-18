@@ -13,6 +13,9 @@ settings:
     CURRENT_PROJECT_VERSION: "18"
 
 packages:
+  Firebase:
+    url: https://github.com/firebase/firebase-ios-sdk.git
+    exactVersion: 12.6.0
   CompanionCore:
     path: .
 
@@ -35,6 +38,7 @@ targets:
     platform: iOS
     sources:
       - path: App
+        excludes: ["GoogleService-Info.plist"]
       - path: AppShared
       - path: Shared
       - path: ../shared/animal-library
@@ -43,7 +47,14 @@ targets:
       - path: ../public/animals
         type: folder
         buildPhase: resources
+    postBuildScripts:
+      - name: Embed verified Firebase configuration
+        basedOnDependencyAnalysis: false
+        script: |
+          python3 "$SRCROOT/../scripts/embed-ios-firebase.py"
     dependencies:
+      - package: Firebase
+        product: FirebaseAnalyticsCore
       - package: CompanionCore
         product: CompanionCore
       - target: StartupBotWidgets
@@ -66,6 +77,13 @@ targets:
       path: App/Info.plist
       properties:
         CFBundleDisplayName: StartupBot
+        FIREBASE_ANALYTICS_COLLECTION_ENABLED: false
+        FirebaseAutomaticScreenReportingEnabled: false
+        FirebaseAppDelegateProxyEnabled: false
+        GOOGLE_ANALYTICS_IDFV_COLLECTION_ENABLED: false
+        GOOGLE_ANALYTICS_DEFAULT_ALLOW_AD_PERSONALIZATION_SIGNALS: false
+        GOOGLE_ANALYTICS_DEFAULT_ALLOW_AD_STORAGE: false
+        GOOGLE_ANALYTICS_DEFAULT_ALLOW_AD_USER_DATA: false
         NSFaceIDUsageDescription: Unlock the private AI Twin chat on this phone.
         StartupBotMobileOrigin: $(STARTUPBOT_MOBILE_ORIGIN)
         StartupBotInboxOrigin: $(STARTUPBOT_INBOX_ORIGIN)

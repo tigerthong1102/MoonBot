@@ -255,7 +255,8 @@ test("a run that sends no analytics reads as switched off on every page of the w
     assert.equal(main.read(null), null, "a page outside this desktop's window is told nothing");
     assert.deepEqual(main.saved(), record, "nothing is written: the kept choice holds for a run that does send");
   }
-  assert.equal(desktopMain({ record: { analytics: true }, silenced: () => false }).read("local"), true);
+  assert.equal(desktopMain({ record: { analytics: true }, silenced: () => false }).read("local"), false);
+  assert.equal(desktopMain({ record: { analytics: true, ga4: true }, silenced: () => false }).read("local"), true);
 });
 
 test("the app language picked on any page of the window is the one every page reads, and it outlives a restart", async () => {
@@ -428,7 +429,7 @@ test("production wiring: main answers this computer's page, My Cloud's own page 
   const windows = [window("team"), window("home"), window("closed")];
   let switched = async id => { calls.push(["switch", id]); }, loads = true, broadcasts = 0;
   const context = vm.createContext({
-    registerDesktopPrefs: value => { options = value; }, jsonFile: file => ({ read: () => file, write: () => {} }), ipcMain: {}, updatesConsent: null, cloudAccount: "the client",
+    sendAnalytics: () => {}, registerDesktopPrefs: value => { options = value; }, jsonFile: file => ({ read: () => file, write: () => {} }), ipcMain: {}, updatesConsent: null, cloudAccount: "the client",
     nativeText: { prefs: { kept: true }, set: code => { calls.push(["language", code]); return code === "pt-br"; }, follow: code => { calls.push(["shown", code]); return code === "de"; } }, applyNativeLanguage: () => calls.push("relabel"), talk: { relabel: () => calls.push("talk relabel") },
     path: { join: (...parts) => parts.join("/") }, app: { getPath: () => "/user-data" }, desktopDataDir: () => "/home/.openmausbot",
     navigateMainWindow: async url => { calls.push(["navigate", url]); return loads; },

@@ -1,0 +1,81 @@
+const a = args;
+const id = x => typeof x === "string" && /^[A-Za-z0-9_-]{1,80}$/.test(x);
+const model = x => typeof x === "string" && /^[A-Za-z0-9._:/-]{1,150}$/.test(x);
+const integer = x => Number.isSafeInteger(x) && x >= 0;
+const bps = x => integer(x) && x <= 10000;
+const day = 86400000;
+if (!a || !id(a.watch) || !integer(a.endsAt)) throw Error("Invalid watch");
+if (now >= a.endsAt) return { done: true, state: null };
+if (!id(a.company) || !id(a.job) || !id(a.bot) || !id(a.reviewer) || a.reviewer === a.bot ||
+    !id(a.sheet) || typeof a.account !== "string" || !a.account.trim() ||
+    !id(a.control) || !id(a.revision) || a.control === a.revision ||
+    !model(a.incumbent) || !model(a.challenger) || a.incumbent === a.challenger ||
+    !["arena", "artificial_analysis"].includes(a.source) || !id(a.track) ||
+    !integer(a.publishedAt) || !integer(a.checkedAt) || a.publishedAt > a.checkedAt ||
+    typeof a.pinned !== "boolean" || !integer(a.samples) || a.samples < 10 || a.samples > 50 ||
+    !bps(a.minQuality) || !a.minQuality || !bps(a.minOnTime) || !a.minOnTime ||
+    !integer(a.deadlineMs) || !a.deadlineMs || !integer(a.maxUnitCost) || !a.maxUnitCost ||
+    typeof a.currency !== "string" || !/^[A-Z]{3}$/.test(a.currency) ||
+    typeof a.range !== "string" || !/^[A-Za-z0-9_ ]{1,60}!A[1-9][0-9]{0,5}:O[1-9][0-9]{0,5}$/.test(a.range)) throw Error("Invalid trial");
+const bounds = a.range.split("!")[1].split(":");
+const expected = 4 * a.samples;
+if (Number(bounds[1].slice(1)) - Number(bounds[0].slice(1)) + 1 !== expected) throw Error("Need four arms per case");
+const scope = JSON.stringify(a);
+if (state && state.scope !== scope) throw Error("Use a separate watch");
+const hold = reason => {
+  const next = { state: { scope, reason } };
+  if (state?.reason !== reason) next.send = { prompt: JSON.stringify({ trial: "hold", reason }) };
+  return next;
+};
+if (a.checkedAt > now || now - a.checkedAt > 7 * day || now - a.publishedAt > 30 * day) return hold("refresh_benchmark");
+let response;
+try {
+  response = await tools.app("googlesheets", "GOOGLESHEETS_VALUES_GET", { spreadsheet_id: a.sheet, range: a.range }, a.account);
+} catch {
+  return hold("unavailable");
+}
+if (!Array.isArray(response?.values) || response.values.length !== expected) return hold("coverage");
+const number = x => typeof x === "string" && /^(0|[1-9][0-9]{0,15})$/.test(x) ? Number(x) : x;
+const arms = [];
+for (const name of [a.incumbent, a.challenger]) {
+  for (const flow of [a.control, a.revision]) {
+    arms.push({ name, flow, passed: 0, onTime: 0, quality: 0, total: 0, time: 0, critical: 0, seen: [] });
+  }
+}
+for (const r of response.values) {
+  if (!Array.isArray(r) || r.length !== 15 || r[0] !== a.company || r[1] !== a.job || r[2] !== a.bot ||
+      r[7] !== a.currency || r[13] !== a.reviewer || r[14] !== a.watch) return hold("scope");
+  const arm = arms.find(x => x.name === r[4] && x.flow === r[5]);
+  const at = number(r[6]);
+  const [quality, ok, ms, cost, critical] = r.slice(8, 13).map(number);
+  if (!arm || !id(r[3]) || arm.seen.includes(r[3]) || !integer(at) || at < a.checkedAt || at > now ||
+      !bps(quality) || ![0, 1].includes(ok) || ![0, 1].includes(critical) ||
+      !integer(ms) || !integer(cost) || cost > 10000000000 || ms > 30 * day) return hold("evidence");
+  arm.seen.push(r[3]);
+  arm.passed += ok;
+  arm.onTime += ms <= a.deadlineMs ? 1 : 0;
+  arm.quality += quality;
+  arm.total += cost;
+  arm.time += ms;
+  arm.critical += critical;
+}
+for (const arm of arms) {
+  if (arm.seen.length !== a.samples || !arms[0].seen.every(x => arm.seen.includes(x))) return hold("pairing");
+  arm.unitCost = arm.passed ? Math.ceil(arm.total / arm.passed) : null;
+  arm.meanQuality = Math.floor(arm.quality / a.samples);
+  arm.meanTimeMs = Math.ceil(arm.time / a.samples);
+}
+const base = arms[0];
+const valid = arms.filter(x => !x.critical && x.unitCost !== null && x.unitCost <= a.maxUnitCost &&
+  x.meanQuality >= a.minQuality && x.passed * 10000 >= a.samples * a.minQuality &&
+  x.onTime * 10000 >= a.samples * a.minOnTime && x.passed >= base.passed &&
+  x.meanQuality >= base.meanQuality && (!a.pinned || x.name === a.incumbent));
+valid.sort((x, y) => y.passed - x.passed || y.meanQuality - x.meanQuality || x.unitCost - y.unitCost || x.time - y.time);
+const best = valid[0];
+const trial = !best ? "revise" : best === base ? "keep" : best.name === a.incumbent ? "workflow" :
+  best.flow === a.control ? "model" : "both";
+const scores = arms.map(x => ({ model: x.name, workflow: x.flow, passed: x.passed, qualityBps: x.meanQuality,
+  onTime: x.onTime, elapsedMs: x.meanTimeMs, costPerPass: x.unitCost, totalCost: x.total, critical: x.critical }));
+const report = { trial, reviewOnly: true, source: a.source, track: a.track, checkedAt: a.checkedAt,
+  publishedAt: a.publishedAt, currency: a.currency, samples: a.samples, scores, preferred: best ? arms.indexOf(best) : null };
+return { done: true, state: { scope, report }, send: { prompt: JSON.stringify(report) } };

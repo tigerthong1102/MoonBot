@@ -1,7 +1,7 @@
 import {reading} from "./opc-reading.js";
 import {companySelect} from "./opc-select.js";
 export function speaker(name,turn,t) {
-  const key=turn.fact==="reach"?"reached":turn.fact;
+  const key=turn.fact==="summary"?"reported":turn.fact==="reach"?"reached":turn.fact;
   return key?name+" · "+t("kenGoal."+key):name;
 }
 

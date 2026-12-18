@@ -5,6 +5,7 @@
 // A model the tables do not name ranks after every one they do, in the order its provider lists it. One model offered by
 // several providers ranks once, at its maker's own key when that is connected, else on OpenRouter, then ModelGo.
 import { IMAGE_MODEL_CHOICES } from "../shared/image-generation.ts";
+import { videoBenchmarks } from "./video-benchmarks.ts";
 import type { VideoProvider } from "../shared/video-generation.ts";
 import { createOpenRouterModelCatalog } from "./decider/openrouter-models.ts";
 import type { ImageCredentials, ImageSlot } from "./image-generation.ts";
@@ -94,6 +95,7 @@ export function rankImages(choices: readonly MediaModelChoice[], ask: ImageRoute
 export interface RoutedClip {
   provider: VideoProvider;
   settings: VideoSettings;
+  benchmark?: "Artificial Analysis";
 }
 
 export interface VideoRouteAsk extends VideoAsk {
@@ -144,8 +146,9 @@ export function rankVideos(models: ReadonlyArray<{ provider: VideoProvider; mode
 /** How many routed models a call tries when the ones before refused before any work. */
 export const ROUTE_TRIES = 3;
 
-export function createMediaRouter(deps: { providers: VideoProviders; fetch?: typeof fetch }) {
+export function createMediaRouter(deps: { providers: VideoProviders; fetch?: typeof fetch; benchmarkKey?: string }) {
   const fetchImpl = deps.fetch ?? fetch;
+  const compare = videoBenchmarks(deps.benchmarkKey, fetchImpl);
   const openrouter = createOpenRouterModelCatalog({ fetch: deps.fetch, output: "image", curated: IMAGE_MODEL_CHOICES.openrouter });
   let modelgo: { key: string; at: number; ids: string[] | null } | null = null;
   const listing = {
@@ -158,7 +161,10 @@ export function createMediaRouter(deps: { providers: VideoProviders; fetch?: typ
   };
   return {
     images: async (cfg: ImageCredentials, ask: ImageRouteAsk): Promise<ImageSlot[]> => rankImages(await imageModels(cfg, listing), ask),
-    videos: async (cfg: VideoCredentials, ask: VideoRouteAsk): Promise<RoutedClip[]> => rankVideos(await videoModels(cfg, deps.providers), ask),
+    videos: async (cfg: VideoCredentials, ask: VideoRouteAsk): Promise<RoutedClip[]> => {
+      const clips = rankVideos(await videoModels(cfg, deps.providers), ask);
+      return cfg.videoGen?.provider || cfg.videoGen?.model?.trim() ? clips : compare(clips, ask);
+    },
   };
 }
 

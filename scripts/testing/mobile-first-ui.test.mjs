@@ -260,7 +260,7 @@ it("refreshes due receipts only while the reminder panel is visible and preserve
     const t = key => mobileCatalog("en").messages[key];
     let due=false, reads=0;
     const api=async path => {
-      if (path==="reminders") return Response.json({revision:1,reminders:[{id:saved,title:"Daily",time:"08:00",timeZone:"UTC"}]});
+      if (path==="reminders") return Response.json({revision:1,reminders:[{id:saved,title:"Daily",time:"08:00",timeZone:"UTC",nextAt:due?86400000:0}]});
       reads++;
       return Response.json({reminders:due?[{title:"Daily",scheduledFor:1,recordedAt:2}]:[],lines:[]});
     };
@@ -270,11 +270,13 @@ it("refreshes due receipts only while the reminder panel is visible and preserve
     await vi.advanceTimersByTimeAsync(1);
     const button=el("reminderList").querySelector("button");
     button.focus();
+    expect(el("reminderList").textContent).toContain(new Date(0).toLocaleString("en"));
     el("reminderTitle").value="unsaved draft";
     due=true;
     await vi.advanceTimersByTimeAsync(15001);
     expect(el("todayList").textContent).toContain("Daily");
     expect(el("reminderTitle").value).toBe("unsaved draft");
+    expect(el("reminderList").textContent).toContain(new Date(86400000).toLocaleString("en"));
     expect(document.activeElement).toBe(button);
     el("tools").open=false;
     el("tools").dispatchEvent(new Event("toggle"));
@@ -350,6 +352,57 @@ it.each(["title","time","unchanged"])("only resets the submitted reminder draft 
   } finally { clear(); }
 });
 
+it("keeps unavailable token counts distinct from zero in the shared account report", async () => {
+  const {showAccountUsage} = await import("../../apps/ai-pilot/usage-view.js");
+  const {messages} = mobileCatalog("en");
+  const report = el("usageText");
+  const data = {available:2500000,byokTodayUTC:{settled:0,pending:500},byokPendingBeforeTodayUTC:0};
+  showAccountUsage(report,data, key=>messages[key],"en");
+  expect(report.textContent).toContain("Data unavailable");
+  expect(report.textContent).not.toContain("Total tokens");
+  const totals = {tokens:null,input:null,output:0,cost:3};
+  showAccountUsage(report,{...data,breakdown:[{source:"wallet",...totals,models:[{model:"<literal/model>",...totals}]}]},key=>messages[key],"en");
+  expect(report.querySelector("details h4").textContent).toBe("<literal/model>");
+  expect(report.querySelector("details h4").children).toHaveLength(0);
+  expect([...report.querySelectorAll("details bdi")].map(el=>el.textContent)).toEqual(["USD 0.000003","—","—","0"]);
+  const personal = {...data, byokTodayUTC:{settled:3,pending:500},
+    breakdown:[{source:"openrouter",...totals,models:[]}]};
+  showAccountUsage(report, personal, key=>messages[key],"en");
+  expect(report.textContent.match(/USD 0\.000003/g)).toHaveLength(1);
+  expect(report.textContent).toContain("USD 0.0005");
+  const native = report.textContent;
+  showAccountUsage(report, personal, key=>messages[key],"en", () => "legacy display");
+  expect(report.textContent).toEqual(native);
+});
+
+it("offers a fixed download link without a handoff or installation requirement", async () => {
+  const writeText = vi.fn(async () => {});
+  vi.stubGlobal("navigator", {onLine:true,clipboard:{writeText}});
+  const calls = [];
+  vi.stubGlobal("fetch",vi.fn(async path => {
+    calls.push(path);
+    if (path.endsWith("/threads")) return Response.json({account:"alice",threads:[{id:saved,title:"Saved",provider:"managed"}]});
+    if (path.endsWith("/send")) return new Response('{"text":"This task needs a computer."}\n{"state":"complete","computerNeeded":true}\n');
+    return Response.json({turns:[{id:"ordinary",prompt:"Quote me",answer:"This task needs a computer.",state:"complete"}],next:null});
+  }));
+  await import("../../apps/ai-pilot/mobile-ui.js");
+  await vi.waitFor(() => expect(el("threads").value).toBe(saved));
+  await idle();
+  expect(document.querySelector("[data-computer-options]")).toBeNull();
+  el("prompt").value = "Open Excel";
+  el("compose").dispatchEvent(new SubmitEvent("submit",{cancelable:true,submitter:el("send")}));
+  await idle();
+  const options = document.querySelector("[data-computer-options]");
+  expect(options.textContent).toContain("cloud PC");
+  expect(options.querySelector("a").href).toBe("https://startupbot.ai/en/download/");
+  expect(options.querySelector("a").rel).toContain("noreferrer");
+  expect(writeText).not.toHaveBeenCalled();
+  options.querySelector("button").click();
+  expect(writeText).toHaveBeenCalledWith("https://startupbot.ai/en/download/");
+  expect(calls.filter(path=>path.endsWith("/desktop-draft"))).toEqual([]);
+  expect(el("prompt").disabled).toBe(false);
+});
+
 it("offers a desktop draft from a synced notice only after its receiver is chosen", async () => {
   const choices=[];
   let received=false;
@@ -374,6 +427,7 @@ it("offers a desktop draft from a synced notice only after its receiver is chose
     expect(button).toBeTruthy();
     button.click();await idle();
   };
+  expect(document.querySelectorAll("[data-computer-options] a")).toHaveLength(1);
   expect(choices).toEqual([]);
   await click("Transfer draft to a computer");
   await click("Cancel");
@@ -382,6 +436,7 @@ it("offers a desktop draft from a synced notice only after its receiver is chose
   await click("Desk · abc123");
   expect(choices).toEqual([undefined,undefined,"fixture-proof"]);
   expect(el("transcript").textContent).toContain("Draft opened");
+  expect(document.querySelector("[data-computer-options]")).toBeNull();
   expect(document.querySelector("[data-transfer]")).toBeNull();
 });
 it("shows the managed schedule quote before sending consent, and allows cancellation",async()=>{
@@ -427,8 +482,8 @@ it("shows exhausted runs and uncertain receipts without offering another stop",a
   const id=crypto.randomUUID();
   vi.stubGlobal("fetch",vi.fn(async path=>{
     if(path==="/mobile/threads") return Response.json({account:"alice",threads:[]});
-    if(path.endsWith("/ai-routines/list")) return Response.json({schedules:[{id,prompt:"fixture",time:"09:00",timeZone:"UTC",model:"fixture",remaining:0,active:1,expires:Date.now()+86400000}],
-      runs:[{routine:id,due:Date.now(),status:"unconfirmed",output:null}]});
+    if(path.endsWith("/ai-routines/list")) return Response.json({schedules:[{id,prompt:"fixture",time:"09:00",timeZone:"UTC",model:"fixture",cap:3100,remaining:0,active:1,expires:Date.now()+86400000}],
+      runs:[{routine:id,due:Date.UTC(2026,0,15,9),status:"unconfirmed",output:"Unsettled text"}]});
     return Response.json({});
   }));
   await import("../../apps/ai-pilot/mobile-ui.js");await idle();
@@ -436,6 +491,9 @@ it("shows exhausted runs and uncertain receipts without offering another stop",a
   await el("aiRoutinePanel").ontoggle();
   await vi.waitFor(()=>expect(el("aiRoutineList").textContent).toContain("Outcome unconfirmed"));
   expect(el("aiRoutineList").textContent).toContain("Runs remaining 0");
+  expect(el("aiRoutineList").textContent).toContain("Maximum per run $0.0031");
+  expect(el("aiRoutineList").textContent).toContain(new Date(Date.UTC(2026,0,15,9)).toLocaleString("en",{timeZone:"UTC"}));
+  expect(el("aiRoutineList").textContent).not.toContain("Unsettled text");
   expect(el("aiRoutineList").querySelector("button")).toBeNull();
 });
 

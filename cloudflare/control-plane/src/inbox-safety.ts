@@ -31,7 +31,9 @@ export function spamReport(db: D1Database, user: string, room: string) {
     JOIN inbox_members peer ON peer.room=r.id AND peer.person!=?1 AND peer.state='active'
     WHERE r.id=?2 AND r.kind='direct'
     ON CONFLICT(reporter,sender) DO UPDATE SET created=excluded.created,unsolicited=excluded.unsolicited
-    WHERE inbox_spam_reports.created<?4`).bind(user,room,Date.now(),Date.now()-day);
+    WHERE inbox_spam_reports.created < ?3 - ${day}
+      AND (excluded.unsolicited=1 OR inbox_spam_reports.unsolicited=0
+        OR inbox_spam_reports.created < ?3 - ${7 * day})`).bind(user,room,Date.now());
 }
 
 export const attachmentExtensions = [

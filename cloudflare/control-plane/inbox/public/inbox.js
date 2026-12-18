@@ -1,4 +1,4 @@
-import { inboxStatus } from "./inbox-status.js";
+import { blockedPeopleSync, inboxStatus } from "./inbox-status.js";
 import { inboxAuthorLabel } from "./inbox-identities.js";
 import { renderRequest, confirmReport, dismissSafety, requestDownload } from "./inbox-safety.js";
 import { generatedComposerNotice, invokesGroupTwin, prepareInboxPost } from "./twin-generated-notice.js";
@@ -433,7 +433,7 @@ async function refreshRoom(poll) {
     if (poll && !readingOlder && lastDetailAt && performance.now() - lastDetailAt < 5000)
       { params.set("latest", String(posts.at(-1)?.seq ?? 0)); params.set("revision",String(rooms.find(r=>r.id===current)?.revision)); }
   }
-  const result = await api("rooms" + (params.size ? "?" + params : ""), undefined, AbortSignal.timeout?.(15000));
+  const result = await api("rooms" + (params.size ? "?" + params : ""), undefined, poll ? AbortSignal.timeout?.(15000) : undefined);
   if (version !== revision || !me) return;
   notices.restored();
   const previousRoom = rooms.find((room) => room.id === current);
@@ -1398,8 +1398,13 @@ async function showSaved() {
   if (!saved.length) el("saved-list").append(node("p", t("personalInbox.noSaved")));
 }
 el("open-saved").onclick = run(showSaved);
-async function showBlocked() {
-  const { people } = await api("blocks");
+const showBlocked = blockedPeopleSync({
+  current: () => me,
+  open: () => el("blocked").open,
+  read: () => api("blocks", undefined, AbortSignal.timeout?.(15000)),
+  render: renderBlocked,
+});
+function renderBlocked(people) {
   el("blocked-list").replaceChildren(
     ...people.map((p) => {
       const li = node("li", p.email);
@@ -1465,16 +1470,17 @@ async function pollUsernameSetup() {
   } finally { checkingUsername = false; }
 }
 async function pollRooms(immediate = false) {
-  if (refreshes || checkingUsername || !me || viewingSaved || document.hidden) return;
+  if (refreshes || checkingUsername || !me || (viewingSaved && !el("blocked").open) || document.hidden) return;
   const now = Date.now();
   const interval = signalSocket?.readyState === WebSocket.OPEN ? 15000 : current && now - lastActivity < 60_000 ? 2500 : 5000;
   if (!immediate && !pendingSignal && now - lastPollAt < interval) return;
   pendingSignal = false;
   lastPollAt = now;
   if (me.usernameRequired) return pollUsernameSetup();
-  const owner = me, expectedRevision = revision + 1;
+  const owner = me, expectedRevision = viewingSaved ? revision : revision + 1;
   try {
-    await refresh(true);
+    if (!viewingSaved) await refresh(true);
+    if (owner === me) await showBlocked();
   } catch (error) {
     if (error.message === "unauthorized" && !me) fail(error);
     else if (owner === me && revision === expectedRevision && !document.hidden) notices.interrupted(t("personalInbox.retry"));

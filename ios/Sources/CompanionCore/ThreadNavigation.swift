@@ -8,7 +8,25 @@ public struct BotThreadGroup: Identifiable, Hashable, Sendable {
     public var id: String { project.map { "project:\($0.id)" } ?? "unfiled" }
 }
 
+public enum ThreadPreference: Sendable {
+    case pin(Bool)
+    case archive(Bool)
+
+    var patch: [String: Any] {
+        switch self {
+        case .pin(let value): return ["pinned": value]
+        case .archive(false): return ["archivedAt": NSNull()]
+        case .archive(true): return ["archivedAt": Int64(Date().timeIntervalSince1970 * 1000)]
+        }
+    }
+}
+
 extension BotTask {
+    fileprivate var listOrder: Int {
+        if archivedAt != nil { return 2 }
+        return pinned == true ? 0 : 1
+    }
+
     public var displayTitle: String { displayTitle(untitled: "Untitled thread") }
 
     public func displayTitle(untitled: String) -> String {
@@ -27,7 +45,7 @@ extension Bot {
                 approvalMode: approvalMode, autoApprove: autoApprove, alwaysAllow: alwaysAllow
             )]
         } else {
-            threads = visibleTasks
+            threads = visibleTasks.sorted { $0.listOrder < $1.listOrder }
         }
 
         var projectIDs = Set<String>()

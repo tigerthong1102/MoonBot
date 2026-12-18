@@ -158,6 +158,7 @@ try {
         BETTER_AUTH_URL: origin,
         BETTER_AUTH_SECRET: randomBytes(32).toString("hex"),
         INBOX_PILOT_EMAILS: "owner@example.test,peer@example.test",
+        INBOX_TRUSTED_ROSTER: "owner@example.test,peer@example.test",
         ...(exact && { INBOX_EXACT_ANSWER: "1" }),
         ...(generated && { INBOX_GENERATED_ANSWER: "1" }),
         EMAIL_FROM: "service@example.test",
@@ -199,6 +200,11 @@ try {
       .getSetCookie()
       .find((c) => c.includes("session_token"))
       .split(";")[0];
+    const account = await (await call("me", cookie)).json();
+    if (account.usernameRequired) {
+      const username = addr.startsWith("peer@") ? "fixture-peer" : "fixture-owner";
+      assert.equal((await call("account/twin-username",cookie,{actor:account.id,username})).status,200);
+    }
     const split = cookie.indexOf("=");
     return { name: cookie.slice(0, split), value: cookie.slice(split + 1) };
   }

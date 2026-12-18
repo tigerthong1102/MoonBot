@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { createServer } from "node:http";
 import test from "node:test";
+import { nativeAccount } from "../../../electron/native-mobile-account.mjs";
 import { companionServer, companionSettings } from "./live-companion.mjs";
 import { listenLive } from "./live-listeners.mjs";
 import { consumption } from "./consumption.mjs";
@@ -129,6 +130,22 @@ test("native sign-in, hydration, plan work and logout share the paid account wit
   assert.ok(reply.commercial.used > 0);
   assert.equal(reply.commercial.used, s.active(account).spent);
   assert.equal(calls.length, 1);
+  const desktop = nativeAccount(mobileOrigin, () => {}, (input, init) =>
+    fetch(url + input.slice(mobileOrigin.length), init));
+  try {
+    assert.deepEqual(await desktop.run("code", { email:"a@example.test" }), {ok:true});
+    assert.deepEqual(await desktop.run("login", { otp:"12345678",save:true }), {ok:true});
+    assert.deepEqual(await desktop.run("read"), {empty:true});
+    const report = await desktop.run("usage");
+    assert.equal(report.commercial.used, reply.commercial.used);
+    assert.equal(report.breakdown[0].models[0].model, models[0]);
+    assert.equal(report.breakdown[0].cost, reply.commercial.used);
+    assert.equal(calls.length, 1);
+    assert.deepEqual(await desktop.run("logout"), {ok:true});
+    assert.deepEqual(await desktop.run("usage"), {error:"expired"});
+  } finally {
+    desktop.dispose();
+  }
   const second = await login("b@example.test");
   assert.equal(Object.hasOwn(await request("/api/account-usage", second), "commercial"), false);
   await request("/api/auth/logout", token, {});

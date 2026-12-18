@@ -609,4 +609,11 @@
     <string name="settings_unpaired">このスマートフォンはパソコンとペアリングされていません。</string>
     <string name="settings_always_on">オン</string>
     <string name="usage_plan_draft">プランの利用枠で返信案を作成</string>
+    <string name="usage_detail_tokens">合計トークン数</string>
+    <string name="usage_detail_input">入力</string>
+    <string name="usage_detail_output">出力</string>
+    <string name="usage_detail_models">モデル別</string>
+    <string name="usage_detail_period">現在の期間</string>
+    <string name="usage_detail_lifetime">全期間</string>
+    <string name="usage_detail_today">今日（UTC）</string>
 </resources>

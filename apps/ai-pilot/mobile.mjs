@@ -22,6 +22,7 @@ import { createControlPlaneClient, ControlPlaneError } from "../../electron/cont
 import { revokeWalletSessions } from "./accounts.mjs";
 import { inboxSkinCSS } from "../../cloudflare/control-plane/inbox/skin-css.mjs";
 import { personalReconciliation } from "./mobile-byok-reconcile.mjs";
+import { personalBreakdown, settledUsage } from "./account-usage.mjs";
 import { personalUsage } from "./mobile-byok-ledger.mjs";
 import { personalText } from "./mobile-personal-text.mjs";
 import { providerRegistry } from "./mobile-provider-registry.mjs";
@@ -53,12 +54,13 @@ const assets = new Map([
   ["/mobile/opc-copy.js", ["./opc-copy.js", "application/javascript"]],
   ["/mobile/mobile-reminder-ui.js", ["./mobile-reminder-ui.js", "application/javascript"]],
   ["/mobile/mobile-model-picker.js", ["./mobile-model-picker.js", "application/javascript"]],
+  ["/mobile/usage-view.js", ["./usage-view.js", "application/javascript"]],
   ["/mobile/app.js", ["./mobile-ui.js", "application/javascript"]],
   ["/mobile/inbox-select.js", [inboxPublic + "inbox-select.js", "application/javascript"]],
   ["/mobile/inbox-select-template.js", [inboxPublic + "inbox-select-template.js", "application/javascript"]],
   ["/mobile/inbox-select.css", [inboxPublic + "inbox-select.css", "text/css"]],
 ]);
-const instructions = `You are ${MOBILE_ASSISTANT}, the AI ${MOBILE_TITLE} in StartupBot on a phone. Answer in the user's language. You can write, translate and explain text. You have no access to a computer, local files, apps, cloud agent or tools. If a request needs them, explain that it needs a connected computer. Never state that an external action was performed.`;
+const instructions = `You are ${MOBILE_ASSISTANT}, the AI ${MOBILE_TITLE} in StartupBot on a phone. Answer in the user's language. You can write, translate and explain text. You have no access to a computer, local files, apps, cloud agent or tools. For computer actions, suggest a connected computer, including a cloud PC. Installing StartupBot Desktop is optional. Answer how-to questions directly. Never state that an external action was performed.`;
 
 export function mobileService(ledger, settings, gateway, http, readObject, reminders,routines,scheduleIssuer) {
   if (!settings.mobileOrigin) return null;
@@ -231,14 +233,22 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
     });
     if (removed) native.changed(owner);
   }
-  function accountUsage(owner) {
+  function planUsage(owner, details) {
+    if (details && settings.commercial?.accountReport) return settings.commercial.accountReport(owner);
+    return {commercial:settings.commercial?.usage(owner)};
+  }
+  function accountUsage(owner, details) {
     const policy = catalog(settings.catalog);
     const now = Date.now();
     const extras = db.prepare("SELECT spendExtras FROM users WHERE id=?").get(owner)?.spendExtras;
     const buckets = ledger.balances(owner,now,policy.managedLimits?.trialPaused)
       .filter(b => b.end || extras || b.available < 0);
     const {carried,...byokTodayUTC} = personalUsage(db,owner,"openrouter",now);
-    return {commercial:settings.commercial?.usage(owner),unit:"microUSD",available:buckets.reduce((sum,b) => sum+b.available,0),
+    const {commercial,breakdown} = planUsage(owner,details);
+    const wallet = details && settledUsage(db,owner);
+    const sections = details ? [...(breakdown ?? []),
+      ...(!commercial || wallet.models.length ? [wallet] : []), ...personalBreakdown(db,owner,now)] : undefined;
+    return {commercial,breakdown:sections,unit:"microUSD",available:buckets.reduce((sum,b) => sum+b.available,0),
       expires:buckets.find(b => b.end && b.available > 0)?.end ?? null,
       byokTodayUTC,byokPendingBeforeTodayUTC:carried};
   }
@@ -413,7 +423,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
         if (path === "/api/bots") return json(200, { bots: [], groups: [] });
         if (path === "/api/instances") return json(200, { instances: [] });
         if (path === "/api/account-usage") return json(200, {
-          account: owner, unit: "microUSD", commercial: settings.commercial.usage(owner),
+          account: owner, unit: "microUSD", ...planUsage(owner,req.headers["x-startupbot-usage"] === "models-v1"),
           available: 0, expires: null, byokTodayUTC: { settled: 0, pending: 0 }, byokPendingBeforeTodayUTC: 0,
         });
       }
@@ -529,7 +539,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
     }
     if (path === "/api/account-usage") {
       if (method !== "GET") throw new Fault(404,"not_found");
-      return json(200,withSession(() => ({account:owner,...accountUsage(owner)})));
+      return json(200,withSession(() => ({account:owner,...accountUsage(owner,req.headers["x-startupbot-usage"] === "models-v1")})));
     }
     if (method==="POST" && aiRoutineRoute) {
       if (body.account!==owner) throw new Fault(409,"account_changed");
@@ -624,11 +634,11 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
     if (method === "GET" && path === "/api/reminders") return json(200,{account:owner,canEdit,...withSession(() => reminders.listing(owner))});
     if (method === "POST" && (path === "/mobile/today" || path === "/mobile/reminders")) {
       if (body.account !== owner) throw new Fault(409,"account_changed");
-      return json(200,path.endsWith("/today") ? today(body.since) : withSession(() => reminders.listing(owner)));
+      return json(200,path.endsWith("/today") ? today(body.since) : withSession(() => ({...reminders.listing(owner),...(body.includeCapabilities === true ? {canEdit} : {})})));
     }
-    if (method === "POST" && (nativeReminderEdit || path === "/mobile/reminders/create" || path === "/mobile/reminders/remove")) {
+    if (method === "POST" && (nativeReminderEdit || path === "/mobile/reminders/update" || path === "/mobile/reminders/create" || path === "/mobile/reminders/remove")) {
       if (body.account !== owner) throw new Fault(409,"account_changed");
-      if (path === "/api/reminders/update" && !canEdit) throw new Fault(501,"reminder_edit_unavailable");
+      if (path.endsWith("/reminders/update") && !canEdit) throw new Fault(501,"reminder_edit_unavailable");
       const result = reminders.edit(owner,body,path.split("/").pop(),requireCurrentSession);
       return json(200,nativeReminderEdit ? {account:owner,canEdit,...result} : result);
     }
@@ -747,7 +757,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
     if (path === "/mobile/provider/complete") return json(200, await personalAI.complete(session, body,withSession));
     if (path === "/mobile/provider/disconnect") return json(200, withSession(() => personalAI.disconnect(session)));
     if (path === "/mobile/account-usage")
-      return json(200,withSession(() => ({...accountUsage(owner),byokReview:reconciliation.list(session)})));
+      return json(200,withSession(() => ({...accountUsage(owner,body.details === "models-v1"),byokReview:reconciliation.list(session)})));
     if (!companion && path === "/mobile/send" && (body.historyGeneration ?? 0) !== historyGeneration(owner))
       throw new Fault(409,"history_changed");
     const thread = body.thread;
@@ -788,6 +798,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
         if (typeof body.title !== "string" || !body.title.trim() || body.title.length > 100) throw new Fault(400, "invalid_title");
         admitHistory(() => db.prepare("UPDATE mobile_threads SET title=? WHERE owner=? AND id=?").run(body.title.trim(), owner, thread));
       }
+      native.changed(owner);
       return json(200, { ok: true });
     }
     if (path !== "/mobile/send") throw new Fault(404, "not_found");
@@ -807,7 +818,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       quoted = rows.find(row => row.model === body.model && row.quote === body.modelQuote);
       if (!quoted) throw new Fault(409,"model_unavailable");
     }
-    if (needsDesktop(body.prompt, body.runtime)) {
+    if (needsDesktop(body.prompt, body.runtime, settings.mobileAccountChat === true)) {
       if (settings.mobileAccountChat === true) {
         if (config.disabledMobileSkills?.includes("desktop")) throw new Fault(409, "skill_paused");
         const notice = mobileCatalog(body.language || preferredMobileLanguage(req.headers["accept-language"])).messages.computerNeeded;
@@ -1082,7 +1093,9 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
     } catch (error) {
       if (!(error instanceof Fault) || !(nativePath(path) || req.headers["x-startupbot-client"] === "companion")) throw error;
       const messages = mobileCatalog(preferredMobileLanguage(req.headers["accept-language"])).messages;
-      json(error.status, {error:messages[error.message] ?? error.message,unadmitted:error.unadmitted});
+      const message = error.message === "reconciliation_required" ? messages.interrupted : messages[error.message];
+      const computerNeeded = path === "/api/mobile-openrouter" && error.message === "desktop_required";
+      json(error.status, {error:message ?? error.message,unadmitted:error.unadmitted,...(computerNeeded && {computerNeeded:true})});
     } finally {
       if (request.writer) releaseWriter.run(request.writer);
       if (request.afterCompletion) void request.afterCompletion().catch(() => {});

@@ -609,4 +609,11 @@
     <string name="settings_unpaired">این تلفن با هیچ رایانه‌ای جفت نشده است.</string>
     <string name="settings_always_on">روشن</string>
     <string name="usage_plan_draft">تهیهٔ پیش‌نویس پاسخ با استفاده از سهمیهٔ طرح</string>
+    <string name="usage_detail_tokens">کل توکن‌ها</string>
+    <string name="usage_detail_input">ورودی</string>
+    <string name="usage_detail_output">خروجی</string>
+    <string name="usage_detail_models">بر اساس مدل</string>
+    <string name="usage_detail_period">دورهٔ جاری</string>
+    <string name="usage_detail_lifetime">همهٔ زمان‌ها</string>
+    <string name="usage_detail_today">امروز (UTC)</string>
 </resources>

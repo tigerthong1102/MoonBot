@@ -674,6 +674,34 @@ describe("staged skill writes", () => {
     expect(maintain("restore")).toMatchObject({ enabled: true, reviewedRevision: revision });
   });
 
+  it("excludes unscoped pre-release lessons from skills, native links, turn prompts and pending approvals", () => {
+    const name = "packing-proof";
+    const pending = "packing-next";
+    for (const key of [name, "ordinary", pending]) {
+      const staged = stageSkillWrite(bot, { action: "create", files: [{ path: "SKILL.md", content: SKILL(key) }] });
+      if ("error" in staged) throw new Error(staged.error);
+      if (key !== pending) expect(applyStagedSkillWrite(bot, staged.id)).toMatchObject({ enabled: true });
+      else {
+        const path = join(DATA_DIR, "skill-state", bot, "staged.json");
+        const record = JSON.parse(readFileSync(path, "utf8"));
+        record.writes[staged.id].privateLesson = true;
+        writeFileSync(path, JSON.stringify(record));
+        expect(listStagedSkillWrites(bot)).toEqual([]);
+        expect(applyStagedSkillWrite(bot, staged.id)).toHaveProperty("error");
+      }
+    }
+    const path = join(DATA_DIR, "skill-state", bot, "skills.json");
+    const entries = JSON.parse(readFileSync(path, "utf8"));
+    entries[name].privateLesson = true;
+    writeFileSync(path, JSON.stringify(entries));
+    syncSkillLinks(bot);
+    expect(listSkills(bot).map(skill => skill.name)).toEqual(["ordinary"]);
+    expect(readSkillFile(bot, name)).toBeNull();
+    expect(readSkillFile(bot, "ordinary")).toBe(SKILL("ordinary"));
+    expect(skillsSystemPrompt({ id: bot })).not.toContain(name);
+    expect(existsSync(join(workspaceDir(bot), ".agents", "skills", name))).toBe(false);
+  });
+
   it("lands a create as staged and only enables the reviewed bytes on approval", () => {
     const staged = stageSkillWrite(bot, {
       action: "create",

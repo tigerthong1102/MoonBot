@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from guard import Guard, ROOT
-from image import cloud_home_inputs, copyright_path, members, verify_layer_input, verify_tool_files
+from image import cloud_home_inputs, copyright_path, distribution_inputs, members, verify_layer_input, verify_tool_files
 from inputs import exclusions
 
 
@@ -29,6 +29,24 @@ class ImageTest(unittest.TestCase):
                 source = line.split()[2].removeprefix('/src/')
                 self.assertTrue((ROOT/source).exists(), source)
                 self.assertIn('!third_party/'+source.split('/')[1], rules[excluded+1:], source)
+
+    def test_native_notices_are_bound_to_their_content_in_both_images(self):
+        policy = Guard().policy
+        for home in (False, True):
+            pins = distribution_inputs(policy, home)
+            for name in ('usr/share/doc/onepassword-sdk/copyright', 'usr/share/doc/startupbot/native-sources.md'):
+                with self.subTest(home=home, name=name):
+                    files = {k: (v, 3, None) for k, v in pins.items()}
+                    verify_tool_files(files, pins)
+                    with self.assertRaisesRegex(ValueError, name):
+                        verify_layer_input(name, '0'*64, pins, {})
+                    for entry in [('0'*64, 4, None), (pins[name], 4, 'other/file')]:
+                        files[name] = entry
+                        with self.assertRaisesRegex(ValueError, name):
+                            verify_tool_files(files, pins)
+                    del files[name]
+                    with self.assertRaisesRegex(ValueError, name):
+                        verify_tool_files(files, pins)
 
     def test_home_tool_is_bound_to_path_hash_and_visible_notice(self):
         pins = cloud_home_inputs(Guard().policy)

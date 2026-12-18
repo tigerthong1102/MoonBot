@@ -76,20 +76,27 @@ def cloud_home_inputs(policy):
 def verify_tool_files(visible, required):
     for path, digest in required.items():
         entry = visible.get(path)
-        require(entry and entry[2] is None and entry[0] == digest, 'Missing or changed tool input '+path)
+        require(entry and entry[2] is None and entry[0] == digest, 'Missing or changed distribution input '+path)
 
 
 def verify_layer_input(name, digest, required, excluded):
     if name in required:
-        require(digest == required[name], 'Changed tool input '+name)
+        require(digest == required[name], 'Changed distribution input '+name)
     elif digest in excluded:
         raise ValueError('Unresolved package file '+name)
 
 
+def distribution_inputs(policy, cloud_home):
+    required = cloud_home_inputs(policy) if cloud_home else {}
+    required.update({'app/dist/'+path: digest for path, digest in gallery_inputs(policy, 'web').items()})
+    required['usr/share/doc/onepassword-sdk/copyright'] = policy['notices']['third_party/onepassword-sdk/LICENSE']
+    required['usr/share/doc/startupbot/native-sources.md'] = policy['notices']['third_party/native-runtime/README.md']
+    return required
+
+
 def inventory(image, output, cloud_home=False):
     guard = Guard()
-    required = cloud_home_inputs(guard.policy) if cloud_home else {}
-    required.update({'app/dist/'+path: digest for path, digest in gallery_inputs(guard.policy, 'web').items()})
+    required = distribution_inputs(guard.policy, cloud_home)
     excluded_names, excluded_bytes = exclusions()
     components, visible, packages, modules = [], {}, {}, {}
     layers = 0
@@ -140,10 +147,7 @@ def inventory(image, output, cloud_home=False):
                            'properties':[{'name':'startupbot:bundle','value':'pnpm@10.33.0/dist/pnpm.cjs'}]})
     for path in ('LICENSE', 'NOTICE', 'THIRD_PARTY_NOTICES'):
         require(visible['app/'+path][0] == sha((ROOT/path).read_bytes()), 'Stale '+path)
-    for path in ('usr/share/doc/chromium/copyright','usr/share/doc/onepassword-sdk/copyright',
-                 'usr/share/doc/startupbot/native-sources.md'):
-        require(copyright_path(visible, 'chromium') if 'chromium/' in path else
-                visible[path][2] is None and visible[path][0] != sha(b''), 'Missing '+path)
+    require(copyright_path(visible, 'chromium'), 'Missing Debian Chromium copyright')
     for path in ('app/dist-server/THIRD-PARTY-NOTICES.json','app/dist/licenses/renderer-components.json'):
         for item in modules[visible[path][0]]:
             components.append({'type':'library','name':item['name'],'version':item['version'],

@@ -85,12 +85,20 @@ class Guard:
         self.forbidden.update(h for values in p['enterpriseHistory'].values() for h in values)
         artwork = (root / 'compliance/upstream-artwork.json').read_bytes()
         require(sha(artwork) == p['artworkSha256'], 'Artwork evidence changed')
-        self.forbidden.update(json.loads(artwork))
+        marks = json.loads(artwork)
+        self.forbidden.update(marks)
+        self.shapes = {h for meta in marks.values() for h in meta.get('shapeSha256', {}).values()}
         self.fingerprints = {h for values in json.loads(fp).values() for h in values}
 
     def violations(self, path, oid, data, changed, mode='100644', *, historical_commit=None):
         if denied_path(path, self.policy) or oid in self.forbidden:
             yield 'excluded path or blob'
+        # Bundlers inline SVG paths in renamed chunks. Scan the geometry independently of its wrapper.
+        if b'M' in data and b'C' in data:
+            for path_data in re.finditer(rb'M[0-9.-][0-9 .,MCZ\t\r\n-]{70,}', data):
+                if sha(re.sub(rb'[\s,]', b'', path_data.group())) in self.shapes:
+                    yield 'excluded upstream avatar geometry'
+                    break
         if mode not in ('100644', '100755'):
             yield 'unreviewed link or submodule'
         if data.startswith(b'version https://git-lfs.github.com/spec/v1'):

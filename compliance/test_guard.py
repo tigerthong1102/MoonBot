@@ -35,6 +35,16 @@ class Boundaries(unittest.TestCase):
                 self.assertIn('excluded path or blob', list(self.guard.violations('resources/new-icon.png', oid, b'', changed)))
         self.assertFalse(list(self.guard.violations('licenses/NOTICE', '0'*40, b'OpenMausBot attribution', False)))
 
+    def test_detects_bundled_illustration_without_blocking_attribution(self):
+        self.assertEqual(len(self.guard.shapes), 21)
+        d = b'M14 21 ' + b'C25 43 46 51 55 61 ' * 6 + b'Z'
+        self.guard.shapes.add(sha(d.replace(b' ', b'')))
+        for payload in [d, d.replace(b' ', b','), d.replace(b' ', b'  ')]:
+            data = b'const chunk = {shape:"' + payload + b'"}'
+            self.assertIn('excluded upstream avatar geometry',
+                          list(self.guard.violations('assets/chunk.js', '0'*40, data, False)))
+        self.assertFalse(self.problems('public/original.svg', d.replace(b'25', b'29')))
+
     def test_similar_copy_with_changed_name_format_and_header(self):
         self.assertTrue(self.problems('tools/billing.bin',b'new header\n'+self.payload.replace(b' ',b'; ')))
         self.assertTrue(self.problems('compiled.js',self.payload[80:550]))

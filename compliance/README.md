@@ -216,3 +216,15 @@ layers, including superseded files, as well as final Debian package records.
 Its container identity is the image configuration digest. A registry manifest
 or index, other architectures, fetched engines, signing, store processing and
 external service entitlements need separate evidence.
+
+## Brand artwork
+
+The register in `upstream-artwork.json` identifies original source objects and
+selected SVG paths from the excluded mascot and seasonal avatar definitions.
+Check the Git object IDs in source and extracted files. Also check embedded
+paths in compiled chunks, independent of the file name and SVG separators.
+Changing the drawing, re-encoding it as a bitmap or transforming its coordinates
+can defeat these comparisons. Inspect every release visually, including store
+images, installers, default avatars and the updater payload. A match places the
+artifact on hold for review. It is not a legal determination about that image.
+Keep origin statements and upstream NOTICE entries intact.

@@ -89,6 +89,27 @@ describe("opening a page of our own", () => {
     }
   });
 
+  it.each([
+    ["win32", ["net::ERR_ABORTED"], 3, null],
+    ["win32", ["net::ERR_ABORTED", "net::ERR_ABORTED"], 3, "ERR_ABORTED"],
+    ["win32", ["net::ERR_CONNECTION_REFUSED"], 2, "ERR_CONNECTION_REFUSED"],
+    ["darwin", ["net::ERR_ABORTED"], 2, "ERR_ABORTED"],
+  ] as const)("bounds recovery after an unanswered request on %s followed by %j", async (platform, errors, count, failure) => {
+    const chrome = new FakeChrome({ navigationErrors: [...errors] });
+    const tab = await firstTab(chrome);
+    chrome.hang = (method) => method === "Page.navigate" && navigations(chrome) === 1;
+    vi.useFakeTimers();
+    try {
+      const opened = openOwnPage(tab, url, 15_000, platform);
+      const result = failure ? expect(opened).rejects.toThrow(failure) : expect(opened).resolves.toBeUndefined();
+      await Promise.all([result, vi.advanceTimersByTimeAsync(platform === "win32" ? 1_501 : 15_001)]);
+      expect(navigations(chrome)).toBe(count);
+      if (!failure) expect(tab.url()).toBe(url);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("keeps the full wait for a Windows page loading after an answer and for a silent second attempt", async () => {
     const slow = new NeverLoads();
     const silent = new FakeChrome();

@@ -741,11 +741,11 @@ public struct CompanionClient: Sendable {
     public func companies(account: String) async throws -> CompanyIndex {
         try await send(makeRequest("POST", "/api/opc", body: ["action": "list", "account": account]), as: CompanyIndex.self)
     }
-
     public func company(account: String, action: CompanyAction) async throws -> CompanyRecord {
         var request = try makeRequest("POST", "/api/opc", body: action.body(account: account))
         if case .kenPlan = action { request.timeoutInterval = 180 }
         let result = try await send(request, as: CompanyRecord.self)
+        try action.verifyMarketChange(result)
         if case let .kenOutcome(source, id, text) = action {
             guard result.id == source.id, result.revision > source.revision,
                   let draft = result.tasks.first(where: { $0.ken == true }), draft.id == id,
@@ -1632,6 +1632,12 @@ public struct CompanionClient: Sendable {
         else if input.clearTimeout { body["timeoutMinutes"] = NSNull() }
         if let enabled = input.enabled { body["enabled"] = enabled }
         return body
+    }
+
+    public func addAdvisors(to room: Room, ids: [String]) async throws -> Room {
+        let body = ["expectedMemberIds": room.memberIds, "memberIds": room.memberIds + ids.filter { !room.memberIds.contains($0) },
+                    "expectedKenBoardIds": room.kenBoardIds ?? [], "kenBoardIds": ids]
+        return try await send(try makeRequest("PATCH", "/api/groups/\(room.id)", body: body), as: RoomResponse.self).group
     }
 
     public func createRoom(name: String?, memberIds: [String]) async throws -> Room {

@@ -2516,6 +2516,24 @@ it("routes each qualified mention to its own signed Twin and rejects cross-Twin 
   expect(after.posts.filter(post => post.generatedReply)).toEqual(replies);
 },30000);
 
+it("renames only the current account, rejects races and never reassigns a retired address", async () => {
+  const a = await login("a@example.test"), b = await login("b@example.test");
+  const route = "account/twin-username";
+  const rename = (who: typeof a, previous: string, username: string) =>
+    call(route, who.cookie, { actor:who.id, previous, username });
+  const a0 = a.username!, b0 = b.username!;
+  expect((await rename(a, a0, b0)).status).toBe(409);
+  const results = await Promise.all([rename(a,a0,"ExampleOwner"),rename(b,b0,"exampleowner")]);
+  expect(results.map(r => r.status).sort()).toEqual([200,409]);
+  const [winner,other] = results[0].ok ? [a,b] : [b,a];
+  expect((await rename(winner,winner.username!,"AnotherOwner")).status).toBe(409);
+  expect((await rename(other,other.username!,winner.username!)).status).toBe(409);
+  expect((await rename(winner,"EXAMPLEOWNER","NewOwner")).status).toBe(200);
+  expect((await rename(other,other.username!,"EXAMPLEOWNER")).status).toBe(409);
+  expect(await (await call("me",winner.cookie)).json()).toMatchObject({id:winner.id,username:"newowner",twinHandle:"newowner"});
+  expect(await (await call("me",other.cookie)).json()).toMatchObject({id:other.id,username:other.username});
+},30000);
+
 it("requires a chosen username before Inbox and accepts exactly one concurrent case-insensitive claim", async () => {
   const a = await login("a@example.test",undefined,false), b = await login("b@example.test",undefined,false);
   for (const account of [a,b]) {
@@ -2582,7 +2600,11 @@ it("keeps human authorship separate from automation and preserves earlier userna
   const beforeText = "AI Twin · @Twin.old";
   expect((await post(beforeText)).ok).toBe(true);
   expect((await read()).posts).toMatchObject([{body:beforeText,authorUsername:owner.username}]);
-  await env.INBOX_DB.prepare("UPDATE inbox_twin_handles SET handle='tigerthong' WHERE owner=?").bind(owner.id).run();
+  const revision = () => env.INBOX_DB.prepare("SELECT revision FROM inbox_rooms WHERE id=?").bind(id).first<number>("revision");
+  const prior = await revision();
+  expect((await call("account/twin-username",owner.cookie,{actor:owner.id,previous:owner.username,username:"tigerthong"})).ok).toBe(true);
+  expect(await revision()).toBe(prior! + 1);
+  expect((await read()).members.find(member => member.id === owner.id)?.username).toBe("tigerthong");
   expect((await post("New human label")).ok).toBe(true);
   await env.INBOX_DB.prepare("INSERT INTO inbox_posts(room,author,nonce,kind,body,created,bot_name) VALUES(?,?,?,'text',?,?,'Notes bot')")
     .bind(id,owner.id,uuid(),"Generic bot output",Date.now()).run();

@@ -297,6 +297,7 @@ final class ThreadNavigationUITests: XCTestCase {
         let app = XCUIApplication()
         app.terminate()
         app.launchArguments = [
+            "-startupbot.ga4.optIn", "NO",
             "-store-preview", "-threads-preview",
             "-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-companion.prefs.language", "en",
             "-companion.prefs.islandIntro", "never",

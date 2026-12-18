@@ -836,6 +836,11 @@ struct ChatView: View {
         return false
     }
 
+    private var supportsBoard: Bool {
+        if case let .room(room) = current { return supportsCouncil && room.kenBoardAvailable == true }
+        return false
+    }
+
     private var canSend: Bool {
         let hasText = !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         let acceptsAttachmentsOnly = !supportsCouncil || council == .off
@@ -977,6 +982,11 @@ struct ChatView: View {
         let submittedDraft = submission.submittedDraft
         let text = submission.text
         let modeAtSend = explicitText == nil && supportsCouncil ? council : .off
+        guard explicitText != nil || council == .off || supportsCouncil else { return }
+        guard explicitText != nil || !council.hasBoard || supportsBoard else { return }
+        if explicitText == nil, council.hasTwin {
+            guard case let .room(room) = current, room.kenBoardState != nil else { return }
+        }
         guard modeAtSend == .off || (!text.isEmpty && attachments.isEmpty) else { return }
         let outgoingAttachments = submission.attachments
         let chatAtSend = current
@@ -1049,6 +1059,7 @@ struct ChatView: View {
                 session.actionError = nil
                 return
             }
+            ProductAnalytics.log(.message)
             if threadId != chatAtSend.threadId {
                 if let submittedDraft { threadDrafts[chatAtSend.threadId]?.acknowledge(submittedDraft) }
                 if threadDrafts[chatAtSend.threadId]?.attachments.map(\.id) == outgoingAttachments.map(\.id) {
@@ -1386,23 +1397,10 @@ struct ChatView: View {
 
     private var composer: some View {
         VStack(spacing: 6) {
-            if supportsCouncil {
-                HStack(spacing: 8) {
-                    Toggle("AI council", isOn: Binding(
-                        get: { council != .off },
-                        set: { council = $0 ? .independent : .off }
-                    ))
-                    if council != .off {
-                        Toggle("Include critique round", isOn: Binding(
-                            get: { council == .critique },
-                            set: { council = $0 ? .critique : .independent }
-                        ))
-                    }
-                }
-                .toggleStyle(.button)
-                .controlSize(.small)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .disabled(preparingAttachments || sendingMessage || (council == .off && !attachments.isEmpty))
+            if supportsCouncil, case let .room(room) = current {
+                KenCouncilControls(room: room, selection: $council)
+                    .id(threadId)
+                    .disabled(preparingAttachments || sendingMessage || (council == .off && !attachments.isEmpty))
             }
 
             if preparingAttachments || sendingMessage {
@@ -1844,7 +1842,11 @@ struct TextBubble: View {
     let openLink: (URL, Message) -> OpenURLAction.Result
 
     private var attachedContent: AttachedMessageContent {
-        AttachedMessageContent.parse(message.text ?? "")
+        let text = message.text ?? ""
+        if message.role == .user, case let .room(room) = chat, room.councilAvailable == true {
+            return AttachedMessageContent.parse(RoomCouncilMode.question(text))
+        }
+        return AttachedMessageContent.parse(text)
     }
 
     private var parsedDiff: (filename: String, diff: String)? {

@@ -30,6 +30,7 @@ import { forkMessageItem, ForkLinks } from "./ForkMessage";
 import { RawMarkdownView, RawToggleAction } from "./RawMarkdownToggle";
 import { SpeakButton, speakReady } from "./SpeakButton";
 import { SentCitations } from "./CitationUI";
+import { roomQuestion } from "@/lib/replies";
 import { ReplyQuote } from "./ReplyQuote";
 import { AttachmentGallery, MessageAttachmentGallery, replyAttachmentGroup } from "./AttachmentGallery";
 import { VoiceNoteBubble, type VoiceNoteAttachment } from "./VoiceNoteBubble";
@@ -100,7 +101,7 @@ export const RoomTextMessage = memo(function RoomTextMessage({
   const rawText = user ? (m.text ?? "") : stripLeakedSystemHarnessMessages(m.text ?? "");
   const cited = user && m.text ? splitTranscriptCitations(m.text) : null;
   const attachments = user && m.text ? splitTranscriptAttachments(cited?.display ?? m.text) : null;
-  const display = attachments?.display ?? rawText;
+  const display = user && !dm ? roomQuestion(attachments?.display ?? rawText) : attachments?.display ?? rawText;
   const [expanded, setExpanded] = useState(false);
   const [viewRaw, setViewRaw] = useState(false);
   const speech = useSpeech();
@@ -168,7 +169,7 @@ export const RoomTextMessage = memo(function RoomTextMessage({
           {replyTarget && (
             <div className="mb-2">
               <ReplyQuote
-                message={replyTarget}
+                message={!dm && replyTarget.role === "user" && replyTarget.text ? { ...replyTarget, text: roomQuestion(replyTarget.text) } : replyTarget}
                 fallbackName={t("room.fallbackBot")}
                 compact
                 onJump={() =>

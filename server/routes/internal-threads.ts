@@ -4,7 +4,7 @@ import { mainThreadChoicePatch } from "../main-thread.ts";
 import { reachablePeers } from "../peer-roster.ts";
 import { isProjectEmoji, threadTitleFrom, type BotRecord, type Store, type TaskRecord } from "../store.ts";
 import { PASS, type RouteHandler } from "./table.ts";
-import { closeRoomThreadAtTurnEnd } from "../room-thread-close.ts";
+import { closeRoomThreadAtTurnEnd, mayFinishRoomTask } from "../room-thread-close.ts";
 import { conversationLanguage, serverLine } from "../server-lines.ts";
 import { WAIT_THREAD_ENDED_REASON } from "../host/archived-waits.ts";
 
@@ -196,7 +196,12 @@ export function createInternalThreadRoutes(deps: {
     if (room && !room.dm) {
       const task = store.groupTaskByThread(room.id, threadId);
       if (!task || !room.memberIds.includes(from.id)) return json(res, 404, { error: "this room thread is gone, or you are no longer in its room" });
-      if (task.closedAt === undefined) closeRoomThreadAtTurnEnd(threadId, from);
+      if (task.closedAt === undefined) {
+        if (!mayFinishRoomTask(store, room, task, from.id)) return json(res, 409, {
+          error: "This project still has work in Status. Leave it open for the owner or its CEO and report your findings.",
+        });
+        closeRoomThreadAtTurnEnd(threadId, from, task.kenBrief?.at);
+      }
       return json(res, 200, { closed: true, room: true, threadId, title: task.title, ...(task.closedAt !== undefined ? { alreadyClosed: true } : {}) });
     }
     const owner = [from, ...reachablePeers(store.bots, from)].find((bot) => store.taskByThread(bot.id, threadId));

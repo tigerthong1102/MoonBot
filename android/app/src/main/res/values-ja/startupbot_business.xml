@@ -36,4 +36,8 @@
     <string name="ken_expires">有効期限</string>
     <string name="ken_forget">保存したコピーを削除し、以降のステップを停止しますか？</string>
     <string name="ken_unavailable">保存済みの作業を開けません。更新してから再試行してください。</string>
+    <string name="ken_market_area">提供エリア · 国、地域、配送範囲</string>
+    <string name="ken_market_title">競合</string>
+    <string name="ken_market_ask">Ken に候補を聞く</string>
+    <string name="ken_market_prompt">この地域に対応する競合のみを挙げ、依頼文から根拠を引用してください（? 名前 | ◇ | 対応の根拠）。情報不足なら質問してください。</string>
 </resources>

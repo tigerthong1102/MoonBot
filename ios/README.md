@@ -1,5 +1,7 @@
 # StartupBot companion (iOS)
 
+For an iOS device Release, install the [Firebase client configuration](../docs/verification/startupbot-ga4.md) under STARTUPBOT_FIREBASE_DIR/production before building. Debug and simulator builds select qa. Regenerate the project with XcodeGen after pulling changes to project.yml.
+
 Your bots keep running on the laptop. This is the phone you watch them from,
 answer their approvals on, and send them the next thing.
 

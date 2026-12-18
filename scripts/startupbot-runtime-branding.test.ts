@@ -40,7 +40,8 @@ describe("StartupBot product text", () => {
   it("permits old names only in bounded compatibility, attribution and OSS dependency literals", () => {
     const files = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard"], { encoding: "utf8" }).split("\n")
       .filter(file => (/^(?:src|server|electron|companion|relay|shared|packages\/phone-protocol\/src)\//.test(file) || file === "scripts/mcp-server.ts" ||
-        ["cloudflare/control-plane/src/auth.ts", "cloudflare/control-plane/src/email.ts", "apps/ai-pilot/cloudflare-pilot-handoff.mjs"].includes(file))
+        ["skills/publish-to-netlify/deploy.mjs", "skills/wrap-api/mcp-stdio.mjs", "scripts/doctor.mjs",
+          "scripts/generate-cua-sbom.mjs", "scripts/cua-linux-release.mjs", "cloudflare/control-plane/src/auth.ts", "cloudflare/control-plane/src/email.ts", "apps/ai-pilot/cloudflare-pilot-handoff.mjs"].includes(file))
         && /\.(?:[cm]?js|tsx?)$/.test(file) && !/(?:\.test\.|\.node-test\.|\/testing\/|\/test\/|\.d\.[cm]?ts$)/.test(file));
     const found: string[] = [];
     for (const file of files) {
@@ -61,6 +62,28 @@ describe("StartupBot product text", () => {
       visit(ast);
     }
     expect(found).toEqual([]);
+  });
+
+  it("identifies requests from the packager, skills and Git broker as StartupBot", () => {
+    const agents = [
+      ["scripts/cua-linux-release.mjs", "StartupBot-packager"],
+      ["skills/publish-to-netlify/deploy.mjs", "StartupBot publish-to-netlify skill"],
+      ["skills/wrap-api/mcp-stdio.mjs", "StartupBot wrap-api"],
+      ["server/bot-box/broker-github.ts", "git/2.0 (startupbot-broker)"],
+    ];
+    for (const [file, userAgent] of agents) expect(readFileSync(file, "utf8")).toContain(userAgent);
+  });
+
+  it("labels the Linux Cua reports without relicensing MPL components", () => {
+    const notices = readFileSync("third_party/cua-driver/THIRD_PARTY_NOTICES.md", "utf8");
+    const html = readFileSync("third_party/cua-driver/THIRD_PARTY_LICENSES.html", "utf8");
+    const generator = readFileSync("scripts/generate-cua-sbom.mjs", "utf8");
+    for (const source of [notices, generator]) {
+      expect(source).toContain("The MPL-2.0 components retain their own license.");
+      expect(source).not.toMatch(retired);
+    }
+    expect(html).toContain("<title>StartupBot — Cua Driver third-party licenses</title>");
+    expect(generator).toContain("<title>StartupBot — Cua Driver third-party licenses</title>");
   });
 
   it("uses StartupBot distribution and support metadata while retaining author attribution", () => {

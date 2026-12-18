@@ -8,6 +8,16 @@ enum class RoomCouncilMode {
     BOARD,
     TWIN;
 
+    companion object {
+        fun question(text: String): String {
+            for (mode in listOf(BOARD, TWIN)) {
+                val prefix = mode.message("")
+                if (text.startsWith(prefix) && text.length > prefix.length) return text.removePrefix(prefix)
+            }
+            return text
+        }
+    }
+
     fun message(question: String): String = when (this) {
         OFF -> question
         INDEPENDENT -> "/council $question"

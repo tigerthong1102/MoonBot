@@ -822,7 +822,6 @@ export interface GroupTask extends TaskCreation {
 export interface WireGroup {
   councilAvailable?: boolean;
   kenBoardAvailable?: boolean;
-  /** Explicit seats, independent of room membership and the ordinary responder. */
   kenBoardIds?: string[];
   kenBoardState?: "none" | "setup" | "ready";
   /** Computed from the usage ledger, not stored in groups.json. */

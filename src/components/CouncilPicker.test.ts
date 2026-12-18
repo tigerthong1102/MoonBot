@@ -3,7 +3,8 @@ import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
-import { advisoryPrefix, CouncilPicker } from "./CouncilPicker";
+import { advisoryPrefix, roomQuestion } from "@/lib/replies";
+import { CouncilPicker } from "./CouncilPicker";
 
 import { boardRoster } from "./KenBoardSetup";
 import type { Group } from "@/state/store";
@@ -19,6 +20,15 @@ const save = vi.hoisted(() => vi.fn());
 vi.mock("@/state/api", () => ({ api: save }));
 const dispatch = vi.hoisted(() => vi.fn());
 vi.mock("@/state/store-select", () => ({ useStoreSelector: () => bots, useStoreDispatch: () => dispatch }));
+
+it("displays the question in a room without changing the stored command or other text", () => {
+  for (const prefix of ["/council --board ", "/twin "]) {
+    const question = "Phân tích chi phí\nGiữ 20% dự phòng.";
+    expect(roomQuestion(prefix + question)).toBe(question);
+    expect(roomQuestion(prefix)).toBe(prefix);
+    expect(roomQuestion("Example " + prefix + question)).toBe("Example " + prefix + question);
+  }
+});
 
 it("preselects only missing roles and does not substitute a second model from the same family", () => {
   expect(boardRoster([...bots], []).add).toEqual(["a", "c"]);

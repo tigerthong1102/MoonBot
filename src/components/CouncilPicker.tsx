@@ -7,9 +7,6 @@ import { KenBoardSetup } from "./KenBoardSetup";
 
 const prefix = /^\/(?:council(?:\s+--(critique|board)(?=\s|$))?|(twin))(?=\s|$)\s?/i;
 
-// Keep the command in the thread's draft for retries. The editor sees the question only.
-export const advisoryPrefix = (text: string) => /^\/(?:council --board|twin) /i.exec(text)?.[0] ?? "";
-
 const switchStyle = "h-4 w-7 shrink-0 cursor-pointer appearance-none rounded-full bg-current/25 p-0.5 before:block before:size-3 before:rounded-full before:bg-white before:shadow-sm checked:bg-blue-600 checked:before:translate-x-3 focus-visible:outline-2";
 
 export function CouncilPicker({ text, edit, board, group }: { text: string; edit(value: string): void; board: boolean; group?: Group }) {

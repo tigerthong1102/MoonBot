@@ -25,7 +25,6 @@ export function councilSeat(driver: string, model: string): Seat | undefined {
 
 type ChairCandidate = DefaultBotFields & { id: string; title?: string; chiefOfStaff?: boolean; section?: string };
 
-// A meeting chair has no additional workspace permissions.
 export function boardLeader(bot: ChairCandidate) {
   return isDefaultCeo(bot) || (!bot.defaultBot && bot.title?.trim().toUpperCase() === "CEO");
 }
@@ -34,7 +33,6 @@ export function boardChair<T extends { id: string }>(leaders: T[], selected?: st
   return leaders.length === 1 ? leaders[0] : leaders.find(leader => leader.id === selected);
 }
 
-// A direct model and the same model reached through a provider prefix are one voice.
 function modelKey(model: string) {
   return model.trim().toLowerCase().split("/").pop();
 }
@@ -55,7 +53,6 @@ export function boardState<T extends ChairCandidate>(members: T[], selected: str
   return distinct.size >= 2 ? "ready" : "setup";
 }
 
-// A saved panel is a subset of a room. Never fill an unavailable seat with another room member.
 export function boardMembers<T extends { id: string }>(members: T[], ids?: string[]) {
   if (!ids) return members;
   const selected = members.filter(member => ids.includes(member.id));

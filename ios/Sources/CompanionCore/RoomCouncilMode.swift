@@ -6,6 +6,16 @@ public enum RoomCouncilMode: Sendable {
     case board
     case twin
 
+    public static func question(_ text: String) -> String {
+        for mode in [Self.board, Self.twin] {
+            let prefix = mode.message("")
+            if text.hasPrefix(prefix), text.count > prefix.count {
+                return String(text.dropFirst(prefix.count))
+            }
+        }
+        return text
+    }
+
     public func message(_ question: String) -> String {
         switch self {
         case .off: question

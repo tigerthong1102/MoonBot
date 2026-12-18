@@ -1,4 +1,4 @@
-import { advisoryPrefix, CouncilPicker } from "./CouncilPicker";
+import { CouncilPicker } from "./CouncilPicker";
 import { MobileDraftReceiver } from "./MobileDraftReceiver";
 import { useComposerDraftActions } from "@/lib/use-composer-draft-actions";
 import { ComposerSourceLines } from "./ComposerSourceLines";
@@ -91,7 +91,7 @@ import { PhonePlus } from "./PhonePlus";
 import { useThreadApproval } from "./thread-approval";
 import { useTallPill } from "./composer-wrap";
 import { ComposerReplyStrip } from "./ReplyQuote";
-import { escapeCancelsReply } from "@/lib/replies";
+import { advisoryPrefix, escapeCancelsReply } from "@/lib/replies";
 import { useThreadRefs } from "./ThreadRefs";
 import {
   QueuedComposerMessages,

@@ -1841,7 +1841,11 @@ struct TextBubble: View {
     let openLink: (URL, Message) -> OpenURLAction.Result
 
     private var attachedContent: AttachedMessageContent {
-        AttachedMessageContent.parse(message.text ?? "")
+        let text = message.text ?? ""
+        if message.role == .user, case let .room(room) = chat, room.councilAvailable == true {
+            return AttachedMessageContent.parse(RoomCouncilMode.question(text))
+        }
+        return AttachedMessageContent.parse(text)
     }
 
     private var parsedDiff: (filename: String, diff: String)? {

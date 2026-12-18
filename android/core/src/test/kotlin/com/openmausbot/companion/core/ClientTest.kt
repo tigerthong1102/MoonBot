@@ -40,6 +40,9 @@ class ClientTest {
     fun roomCouncilReusesTheRoomSendRoute() = runBlocking {
         val question = "Should we launch?\nInclude rollback options."
         assertEquals(question, RoomCouncilMode.OFF.message(question))
+        assertEquals(question, RoomCouncilMode.question(RoomCouncilMode.BOARD.message(question)))
+        assertEquals(question, RoomCouncilMode.question(RoomCouncilMode.TWIN.message(question)))
+        assertEquals("Explain /twin here", RoomCouncilMode.question("Explain /twin here"))
         assertEquals("/council $question", RoomCouncilMode.INDEPENDENT.message(question))
         assertEquals("/twin $question", RoomCouncilMode.TWIN.message(question))
         assertEquals("/council --board $question", RoomCouncilMode.BOARD.message(question))

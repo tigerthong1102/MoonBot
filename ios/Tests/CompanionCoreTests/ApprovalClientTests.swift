@@ -758,6 +758,9 @@ final class ApprovalClientTests: XCTestCase {
         ApprovalRequestStub.responseBody = Data(#"{"ok":true}"#.utf8)
         let question = "Should we launch?\nInclude rollback options."
         XCTAssertEqual(RoomCouncilMode.off.message(question), question)
+        XCTAssertEqual(RoomCouncilMode.question(RoomCouncilMode.board.message(question)), question)
+        XCTAssertEqual(RoomCouncilMode.question(RoomCouncilMode.twin.message(question)), question)
+        XCTAssertEqual(RoomCouncilMode.question("Explain /twin here"), "Explain /twin here")
         XCTAssertEqual(RoomCouncilMode.independent.message(question), "/council " + question)
         XCTAssertEqual(RoomCouncilMode.twin.message(question), "/twin \(question)")
         XCTAssertEqual(RoomCouncilMode.board.message(question), "/council --board " + question)

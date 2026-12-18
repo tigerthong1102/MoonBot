@@ -14922,7 +14922,7 @@
   "server.roomCouncil.summary": "Síntese da presidência do conselho",
   "room.council": "Conselho de IA",
   "room.councilSetup": "Escolha um CEO e 2 a 3 consultores com modelos distintos. Ao salvar, os bots entrarão no grupo.",
-  "server.roomCouncil.shareTwin": "Pergunte aqui ao @AITwin. As duas opções compartilham a resposta mais recente ou citada com os modelos do AI Council.",
+  "server.roomCouncil.shareTwin": "Não há resposta aprovada do AI Twin para compartilhar com o AI Council nesta tarefa.",
   "room.councilTwin": "O AI Twin só usa respostas aprovadas para o grupo. Configure em AI Twin → Responder em grupos.",
   "room.kenNotes": "Notas",
   "room.kenSource": "Fonte",

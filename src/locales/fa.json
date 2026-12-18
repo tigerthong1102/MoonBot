@@ -10,7 +10,7 @@
   "server.roomCouncil.critique": "نقد",
   "server.roomCouncil.summary": "جمع‌بندی رئیس شورا",
   "room.councilSetup": "یک مدیرعامل و ۲ تا ۳ مشاور با مدل‌های متفاوت انتخاب کنید. با ذخیره، ربات‌ها به گروه افزوده می‌شوند.",
-  "server.roomCouncil.shareTwin": "ابتدا اینجا از @AITwin بپرسید. با فعال کردن هر دو گزینه، پاسخ اخیر یا نقل‌شده به مدل‌های AI Council فرستاده می‌شود.",
+  "server.roomCouncil.shareTwin": "برای این کار، پاسخی تأییدشده از AI Twin برای اشتراک با AI Council وجود ندارد.",
   "room.councilTwin": "AI Twin فقط پاسخ‌های تأییدشده برای این گروه را به کار می‌برد. تنظیمات در AI Twin ← پاسخ در گروه‌ها است.",
   "widget.progress": "پیشرفت",
   "chat.preview.updated": "به‌روزرسانی شد",

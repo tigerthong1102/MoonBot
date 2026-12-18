@@ -77,7 +77,7 @@ fun TaskSheet(
             is Chat.BotChat -> state.bots.firstOrNull { it.id == chat.id }?.let {
                 Chat.BotChat(it.forTask(chat.threadId) ?: it)
             }
-            is Chat.RoomChat -> state.rooms.firstOrNull { it.id == chat.id }?.let(Chat::RoomChat)
+            is Chat.RoomChat -> state.rooms.firstOrNull { it.id == chat.id }?.forTask(chat.threadId)?.let(Chat::RoomChat)
         }
     }
     if (current == null) {

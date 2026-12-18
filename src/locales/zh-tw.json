@@ -14360,7 +14360,7 @@
   "server.roomCouncil.summary": "委員會主席總結",
   "room.council": "人工智慧委員會",
   "room.councilSetup": "選擇一位 CEO 和兩到三位顧問，每人使用不同的模型。儲存後會將機器人加入此群組。",
-  "server.roomCouncil.shareTwin": "請先在這裡詢問 @AITwin。開啟兩項後，會將最新或引用的回答分享給 AI Council 模型。",
+  "server.roomCouncil.shareTwin": "此任務沒有可與 AI Council 分享的已核准 AI Twin 回覆。",
   "room.councilTwin": "AI Twin 僅使用此群組已核准的回覆。請前往 AI Twin → 群組回覆設定。",
   "room.kenNotes": "筆記",
   "room.kenSource": "來源",

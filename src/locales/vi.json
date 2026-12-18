@@ -14940,7 +14940,7 @@
   "server.roomCouncil.summary": "Tổng hợp của chủ tọa",
   "room.council": "Hội đồng AI",
   "room.councilSetup": "Chọn một CEO và 2–3 cố vấn, mỗi người dùng một model khác nhau. Khi lưu, các bot đã chọn sẽ được thêm vào nhóm.",
-  "server.roomCouncil.shareTwin": "Hỏi @AITwin tại đây trước. Bật cả hai sẽ gửi câu trả lời mới nhất hoặc được trích dẫn của Twin tới các model AI Council.",
+  "server.roomCouncil.shareTwin": "Việc này chưa có câu trả lời đã duyệt của AI Twin để chia sẻ với AI Council.",
   "room.councilTwin": "AI Twin chỉ dùng câu trả lời đã duyệt cho nhóm này. Thiết lập tại AI Twin → Trả lời trong nhóm.",
   "room.kenNotes": "Ghi chú",
   "room.kenSource": "Nguồn",

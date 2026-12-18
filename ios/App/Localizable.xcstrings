@@ -5482,27 +5482,6 @@
         "zh-Hans": {"stringUnit": {"state": "translated", "value": "Ken 顾问团 · 调用 AI 5–7 次，额外消耗令牌"}},
         "zh-Hant": {"stringUnit": {"state": "translated", "value": "Ken 顧問團 · 呼叫 AI 5–7 次，額外使用權杖"}}
       }},
-    "Ask @AITwin here first. Both switches share its latest or quoted answer with the AI Council models.": {"localizations": {
-        "en": {"stringUnit": {"state": "translated", "value": "Ask @AITwin here first. Both switches share its latest or quoted answer with the AI Council models."}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Hỏi @AITwin tại đây trước. Bật cả hai sẽ gửi câu trả lời mới nhất hoặc được trích dẫn của Twin tới các model AI Council."}},
-        "de": {"stringUnit": {"state": "translated", "value": "Frage hier zuerst @AITwin. Beide Schalter teilen die letzte oder zitierte Antwort mit den Modellen des AI Council."}},
-        "es": {"stringUnit": {"state": "translated", "value": "Pregunta aquí a @AITwin. Ambos controles comparten su última respuesta o la citada con los modelos de AI Council."}},
-        "fa": {"stringUnit": {"state": "translated", "value": "ابتدا اینجا از @AITwin بپرسید. با فعال کردن هر دو گزینه، پاسخ اخیر یا نقل‌شده به مدل‌های AI Council فرستاده می‌شود."}},
-        "fr": {"stringUnit": {"state": "translated", "value": "Interrogez ici @AITwin. Les deux options partagent sa réponse citée ou la plus récente avec les modèles AI Council."}},
-        "hi": {"stringUnit": {"state": "translated", "value": "पहले यहाँ @AITwin से पूछें। दोनों विकल्प चालू करने पर उसका ताज़ा या उद्धृत उत्तर AI Council के मॉडल को भेजा जाएगा।"}},
-        "id": {"stringUnit": {"state": "translated", "value": "Tanya @AITwin di sini dahulu. Kedua sakelar membagikan jawaban terbaru atau yang dikutip ke model AI Council."}},
-        "it": {"stringUnit": {"state": "translated", "value": "Prima chiedi qui a @AITwin. Entrambi i comandi condividono la risposta più recente o citata con i modelli AI Council."}},
-        "ja": {"stringUnit": {"state": "translated", "value": "先にここで @AITwin に質問してください。両方をオンにすると、最新または引用した回答を AI Council のモデルと共有します。"}},
-        "ko": {"stringUnit": {"state": "translated", "value": "여기서 @AITwin 에 먼저 질문하세요. 두 옵션을 켜면 최신 답변이나 인용한 답변을 AI Council 모델과 공유합니다."}},
-        "pl": {"stringUnit": {"state": "translated", "value": "Zapytaj tu najpierw @AITwin. Obie opcje udostępnią ostatnią lub cytowaną odpowiedź modelom AI Council."}},
-        "pt-BR": {"stringUnit": {"state": "translated", "value": "Pergunte aqui ao @AITwin. As duas opções compartilham a resposta mais recente ou citada com os modelos do AI Council."}},
-        "ru": {"stringUnit": {"state": "translated", "value": "Сначала спросите здесь @AITwin. Обе опции передают последний или цитируемый ответ моделям AI Council."}},
-        "th": {"stringUnit": {"state": "translated", "value": "ถาม @AITwin ที่นี่ก่อน เปิดทั้งสองตัวเพื่อส่งคำตอบล่าสุดหรือที่อ้างถึงให้โมเดล AI Council"}},
-        "tr": {"stringUnit": {"state": "translated", "value": "Önce burada @AITwin ile konuşun. İki seçenek birlikte son veya alıntılanan yanıtı AI Council modellerine gönderir."}},
-        "uk": {"stringUnit": {"state": "translated", "value": "Спершу запитайте тут @AITwin. Обидві опції передають останню або цитовану відповідь моделям AI Council."}},
-        "zh-Hans": {"stringUnit": {"state": "translated", "value": "请先在这里询问 @AITwin。开启两项后，会将其最新或引用的回答分享给 AI Council 模型。"}},
-        "zh-Hant": {"stringUnit": {"state": "translated", "value": "請先在這裡詢問 @AITwin。開啟兩項後，會將最新或引用的回答分享給 AI Council 模型。"}}
-    }},
     "Choose one CEO and 2–3 advisors with different models. Saving adds the selected bots to this group.": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Choose one CEO and 2–3 advisors with different models. Saving adds the selected bots to this group."}},
         "vi": {"stringUnit": {"state": "translated", "value": "Chọn một CEO và 2–3 cố vấn, mỗi người dùng một model khác nhau. Khi lưu, các bot đã chọn sẽ được thêm vào nhóm."}},

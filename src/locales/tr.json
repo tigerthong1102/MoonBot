@@ -7659,7 +7659,7 @@
   "server.roomCouncil.summary": "Konsey başkanının özeti",
   "room.council": "yapay zeka konseyi",
   "room.councilSetup": "Farklı modeller kullanan bir CEO ve 2–3 danışman seçin. Kaydedince botlar gruba eklenir.",
-  "server.roomCouncil.shareTwin": "Önce burada @AITwin ile konuşun. İki seçenek birlikte son veya alıntılanan yanıtı AI Council modellerine gönderir.",
+  "server.roomCouncil.shareTwin": "Bu görevde AI Council ile paylaşılabilecek onaylı bir AI Twin yanıtı yok.",
   "room.councilTwin": "AI Twin yalnızca bu grup için onaylı yanıtları kullanır. AI Twin → Gruplarda yanıtla bölümünden ayarlayın.",
   "chat.handoff.waitingOnYou": "Sizi bekliyor",
   "room.kenNotes": "Notlar",

@@ -47,7 +47,7 @@ struct KenStatusView: View {
                     }
                     NavigationLink {
                         ScrollView {
-                            MarkdownText(source: body) { _ in .discarded }
+                            MarkdownText(source: body, preserveLineBreaks: true) { _ in .discarded }
                                 .frame(maxWidth: .infinity, alignment: .leading).padding()
                         }
                         .navigationTitle("Source")

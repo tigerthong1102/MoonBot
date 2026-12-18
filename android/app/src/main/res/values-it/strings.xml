@@ -582,7 +582,6 @@
     <string name="always_on_notification_text">La connessione in background è attiva.</string>
     <string name="ui_room_council">Consiglio di agenti IA</string>
     <string name="ui_council_setup">Scegli un CEO e 2–3 consulenti con modelli diversi. Salvando aggiungi i bot al gruppo.</string>
-    <string name="ui_council_share_twin">Prima chiedi qui a @AITwin. Entrambi i comandi condividono la risposta più recente o citata con i modelli AI Council.</string>
     <string name="ui_council_twin">AI Twin usa solo risposte approvate per questo gruppo. Configurale in AI Twin → Rispondi nei gruppi.</string>
     <string name="ui_council_missing">Aggiungi Ken e almeno due consulenti con modelli attivi di famiglie diverse tra Claude, GPT e Grok. Nessuna chiamata IA effettuata.</string>
     <string name="ui_ken_status_notes">Note</string>

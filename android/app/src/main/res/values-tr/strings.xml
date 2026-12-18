@@ -582,7 +582,6 @@
     <string name="always_on_notification_text">Arka plan bağlantısı açık.</string>
     <string name="ui_room_council">Yapay zekâ konseyi</string>
     <string name="ui_council_setup">Farklı modeller kullanan bir CEO ve 2–3 danışman seçin. Kaydedince botlar gruba eklenir.</string>
-    <string name="ui_council_share_twin">Önce burada @AITwin ile konuşun. İki seçenek birlikte son veya alıntılanan yanıtı AI Council modellerine gönderir.</string>
     <string name="ui_council_twin">AI Twin yalnızca bu grup için onaylı yanıtları kullanır. AI Twin → Gruplarda yanıtla bölümünden ayarlayın.</string>
     <string name="ui_council_missing">Ken ile Claude, GPT veya Grok ailelerinden ayrı etkin modeller kullanan en az iki danışman ekleyin. Henüz yapay zekâ çağrısı yapılmadı.</string>
     <string name="ui_ken_status_notes">Notlar</string>

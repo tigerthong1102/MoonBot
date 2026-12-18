@@ -16,7 +16,7 @@ struct KenCouncilControls: View {
     var body: some View {
         let layout = typeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
-            : AnyLayout(HStackLayout(spacing: 16))
+            : AnyLayout(HStackLayout(spacing: 12))
         VStack(alignment: .leading, spacing: 2) {
             layout {
                 Toggle(isOn: Binding(
@@ -28,6 +28,8 @@ struct KenCouncilControls: View {
                         else { enabling = true; setup = room }
                     }
                 )) { Text(verbatim: "AI Council") }
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
                 .accessibilityIdentifier("ken-board")
                 .accessibilityHint(board ? Text("Ken’s board · 5–7 AI calls, extra tokens") : Text("AI council"))
                 .fixedSize(horizontal: true, vertical: false)
@@ -36,6 +38,8 @@ struct KenCouncilControls: View {
                         get: { selection.hasTwin },
                         set: { selection = selection.hasBoard ? ($0 ? .combined : .board) : ($0 ? .twin : .off) }
                     )) { Text(verbatim: "AI Twin") }
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
                     .accessibilityIdentifier("ken-twin")
                     .accessibilityHint("AI Twin uses only approved answers for this group. Set them up in AI Twin → Answer in groups.")
                     .fixedSize(horizontal: true, vertical: false)
@@ -45,8 +49,13 @@ struct KenCouncilControls: View {
                             Button { showTwin = true } label: { Text(verbatim: "AI Twin") }
                         }
                     } label: {
-                        Image(systemName: "slider.horizontal.3").frame(width: 44, height: 44).contentShape(Rectangle())
+                        Image(systemName: "slider.horizontal.3")
+                            .font(typeSize.isAccessibilitySize ? .body : .system(size: 10, weight: .medium))
+                            .foregroundStyle(.secondary)
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
                     .accessibilityLabel("Settings")
                     .accessibilityIdentifier("ken-quick-settings")
                 } else if ordinary {
@@ -56,14 +65,10 @@ struct KenCouncilControls: View {
                     )).toggleStyle(.button)
                 }
             }
-            .font(.caption)
+            .font(typeSize.isAccessibilitySize ? .caption : .caption2)
             .foregroundStyle(.secondary)
             .controlSize(.small)
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-            if selection == .combined {
-                Text("Ask @AITwin here first. Both switches share its latest or quoted answer with the AI Council models.")
-                    .font(.caption).foregroundStyle(.secondary)
-            }
         }
         .sheet(item: $setup) { snapshot in
             KenAdvisorSetup(room: snapshot, bots: session.state.bots) {

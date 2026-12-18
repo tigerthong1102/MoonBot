@@ -582,7 +582,6 @@
     <string name="always_on_notification_text">백그라운드 연결이 켜져 있습니다.</string>
     <string name="ui_room_council">AI 협의회</string>
     <string name="ui_council_setup">모델이 서로 다른 CEO 한 명과 자문 2~3명을 선택하세요. 저장하면 봇이 그룹에 추가됩니다.</string>
-    <string name="ui_council_share_twin">여기서 @AITwin 에 먼저 질문하세요. 두 옵션을 켜면 최신 답변이나 인용한 답변을 AI Council 모델과 공유합니다.</string>
     <string name="ui_council_twin">AI Twin은 이 그룹에서 승인된 답변만 사용합니다. AI Twin → 그룹에서 답변에서 설정하세요.</string>
     <string name="ui_council_missing">Ken과 함께 Claude, GPT, Grok 중 서로 다른 계열의 활성 모델을 쓰는 자문 봇을 두 개 이상 추가하세요. 아직 AI를 호출하지 않았습니다.</string>
     <string name="ui_ken_status_notes">메모</string>

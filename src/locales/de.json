@@ -6066,7 +6066,7 @@
   "server.roomCouncil.summary": "Zusammenfassung des Ratsvorsitzes",
   "room.council": "KI-Rat",
   "room.councilSetup": "Wähle einen CEO und 2–3 Berater mit jeweils eigenen Modellen. Speichern fügt die Bots der Gruppe hinzu.",
-  "server.roomCouncil.shareTwin": "Frage hier zuerst @AITwin. Beide Schalter teilen die letzte oder zitierte Antwort mit den Modellen des AI Council.",
+  "server.roomCouncil.shareTwin": "Für diese Aufgabe ist keine freigegebene Antwort von AI Twin für AI Council verfügbar.",
   "room.councilTwin": "AI Twin nutzt nur für diese Gruppe freigegebene Antworten. Richte sie unter AI Twin → In Gruppen antworten ein.",
   "widget.progress": "Fortschritt",
   "task.closed": "Geschlossen",

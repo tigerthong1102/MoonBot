@@ -8906,7 +8906,7 @@
   "server.roomCouncil.summary": "Итог председателя совета",
   "room.council": "Совет ИИ",
   "room.councilSetup": "Выберите директора и 2–3 советников с разными моделями. После сохранения боты войдут в группу.",
-  "server.roomCouncil.shareTwin": "Сначала спросите здесь @AITwin. Обе опции передают последний или цитируемый ответ моделям AI Council.",
+  "server.roomCouncil.shareTwin": "В этой задаче нет одобренного ответа AI Twin, который можно передать AI Council.",
   "room.councilTwin": "AI Twin использует только одобренные для этой группы ответы. Настройте их в AI Twin → Ответы в группах.",
   "chat.handoff.waitingOnYou": "Ожидает вашего ответа",
   "room.kenNotes": "Заметки",

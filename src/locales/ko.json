@@ -9360,7 +9360,7 @@
   "server.roomCouncil.summary": "의장의 종합 답변",
   "room.council": "AI 협의회",
   "room.councilSetup": "모델이 서로 다른 CEO 한 명과 자문 2~3명을 선택하세요. 저장하면 봇이 그룹에 추가됩니다.",
-  "server.roomCouncil.shareTwin": "여기서 @AITwin 에 먼저 질문하세요. 두 옵션을 켜면 최신 답변이나 인용한 답변을 AI Council 모델과 공유합니다.",
+  "server.roomCouncil.shareTwin": "이 작업에는 AI Council과 공유할 수 있는 승인된 AI Twin 답변이 없습니다.",
   "room.councilTwin": "AI Twin은 이 그룹에서 승인된 답변만 사용합니다. AI Twin → 그룹에서 답변에서 설정하세요.",
   "chat.handoff.waitingOnYou": "응답 대기 중",
   "room.kenNotes": "메모",

@@ -21,8 +21,15 @@ struct TaskManagerView: View {
             guard let live = session.state.bot(bot.id) else { return chat }
             return .bot(live.projected(forThread: bot.threadId) ?? live)
         case let .room(room):
-            return session.state.rooms.first(where: { $0.id == room.id }).map(Chat.room) ?? chat
+            guard let live = session.state.rooms.first(where: { $0.id == room.id }) else { return chat }
+            return .room(live.projected(forThread: room.threadId) ?? live)
         }
+    }
+
+    private var statusRoom: Room? {
+        guard case let .room(room) = chat,
+              let live = session.state.rooms.first(where: { $0.id == room.id && $0.dm != true }) else { return nil }
+        return live.projected(forThread: room.threadId)
     }
 
     private var tasks: [BotTask] {
@@ -61,7 +68,7 @@ struct TaskManagerView: View {
                     }
                 }
 
-                if case let .room(room) = current, room.dm != true, taskToRename == nil, search.isEmpty,
+                if let room = statusRoom, taskToRename == nil, search.isEmpty,
                    let task = room.tasks?.first(where: { $0.threadId == room.threadId && $0.archivedAt == nil }) {
                     Section {
                         NavigationLink(value: task.threadId) {
@@ -74,7 +81,7 @@ struct TaskManagerView: View {
                 threadSections
             }
             .navigationDestination(for: String.self) { threadId in
-                if case let .room(room) = current, room.dm != true, room.threadId == threadId,
+                if let room = statusRoom, room.threadId == threadId,
                    let task = room.tasks?.first(where: { $0.threadId == threadId && $0.archivedAt == nil }) {
                     KenStatusView(room: room, task: task)
                 } else {

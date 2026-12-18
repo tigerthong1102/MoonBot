@@ -14121,7 +14121,7 @@
   "server.roomCouncil.summary": "議長によるまとめ",
   "room.council": "AI協議会",
   "room.councilSetup": "それぞれ異なるモデルの CEO 1 人と顧問 2～3 人を選択してください。保存するとボットがグループに加わります。",
-  "server.roomCouncil.shareTwin": "先にここで @AITwin に質問してください。両方をオンにすると、最新または引用した回答を AI Council のモデルと共有します。",
+  "server.roomCouncil.shareTwin": "このタスクには AI Council と共有できる承認済みの AI Twin の回答がありません。",
   "room.councilTwin": "AI Twin はこのグループで承認された回答のみを使います。AI Twin → グループで回答 で設定してください。",
   "room.kenNotes": "メモ",
   "room.kenSource": "出典",

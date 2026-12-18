@@ -49,11 +49,11 @@ it("shows the current task only, keeps stale edits out and never calls a reply c
   expect(taskPhase(active)).toBe("question.status.answered");
   expect(taskPhase({ ...active, closedAt: 987 })).toBe("task.closed");
   const render = (at: number) => flushSync(() => root.render(createElement(RoomStatusButton, {
-    group: { messages: [],
+    group: { messages: [], defaultResponder: { kind: "auto" }, bulletin: "", unread: false, createdAt: 123,
       id: "team", name: "One", threadId: active.threadId, kenBoardState: "ready", memberIds: ["k2", "b"],
       tasks: [{ ...active, threadId: "one", title: "Sibling" }, { ...active,
         kenBrief: { progress: "Reviewed", blocker: "Missing quote", next: "Call", at } }],
-    } as Group,
+    } satisfies Group,
   })));
   try {
     render(456);
@@ -115,6 +115,8 @@ it("activates with one switch, preserves the question and requires a successful 
     expect(text).toBe("/council --board-twin " + question);
     expect(text.slice(advisoryPrefix(text).length)).toBe(question);
     render();
+    expect(container.querySelector("small")).toBeNull();
+    expect(container.querySelectorAll("input:checked")).toHaveLength(2);
     container.querySelectorAll("input")[1]!.click();
     expect(text).toBe("/council --board " + question);
     render();

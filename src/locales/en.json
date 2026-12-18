@@ -14940,7 +14940,7 @@
   "server.roomCouncil.summary": "Chair’s synthesis",
   "room.council": "AI council",
   "room.councilSetup": "Choose one CEO and 2–3 advisors with different models. Saving adds the selected bots to this group.",
-  "server.roomCouncil.shareTwin": "Ask @AITwin here first. Both switches share its latest or quoted answer with the AI Council models.",
+  "server.roomCouncil.shareTwin": "No approved AI Twin answer is available to share with AI Council for this task.",
   "room.councilTwin": "AI Twin uses only approved answers for this group. Set them up in AI Twin → Answer in groups.",
   "room.kenNotes": "Notes",
   "room.kenSource": "Source",

@@ -46,7 +46,7 @@ export function CouncilPicker({ text, edit, board, group }: { text: string; edit
       {available && <div className="relative" onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setMenu(false); }}
         onKeyDown={e => { if (e.key === "Escape" && menu) { e.stopPropagation(); setMenu(false); e.currentTarget.querySelector("button")?.focus(); } }}>
         <button type="button" className="grid size-7 place-items-center rounded-md hover:bg-current/10"
-          aria-label={t("settings.title")} aria-expanded={menu} onClick={() => setMenu(!menu)}><SlidersHorizontal size={15} /></button>
+          aria-label={t("settings.title")} aria-expanded={menu} onClick={() => setMenu(!menu)}><SlidersHorizontal size={13} /></button>
         {menu && <div className="absolute bottom-full end-0 z-30 mb-1 grid min-w-32 popover-surface rounded-lg border border-hairline p-1 text-ink shadow-lg">
           <button type="button" className="rounded-md px-3 py-2 text-start hover:bg-menu-hover" onClick={() => { setMenu(false); setSetup("edit"); }}>AI Council</button>
           <button type="button" className="rounded-md px-3 py-2 text-start hover:bg-menu-hover" onClick={() => {
@@ -54,7 +54,6 @@ export function CouncilPicker({ text, edit, board, group }: { text: string; edit
           }}>AI Twin</button>
         </div>}
       </div>}
-      {combined && <small className="basis-full text-ink-secondary">{t("server.roomCouncil.shareTwin")}</small>}
       {setup && group && <KenBoardSetup group={group} close={enable => { setSetup(null); if (enable && setup === "enable") enableBoard(); }} />}
     </div>
   );

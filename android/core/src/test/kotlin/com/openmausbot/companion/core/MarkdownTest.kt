@@ -6,6 +6,14 @@ import kotlin.test.assertTrue
 
 class MarkdownTest {
     @Test
+    fun statusEvidenceKeepsLinesAndFencedCode() {
+        assertEquals(
+            listOf(MarkdownBlock.Paragraph("**Decision** Hold\n**Risk** Unpaid"), MarkdownBlock.Code(null, "a\nb")),
+            Markdown.blocks("**Decision** Hold\r\n**Risk** Unpaid\n```\na\nb\n```", preserveLineBreaks = true),
+        )
+    }
+
+    @Test
     fun plainTextIsOneParagraph() {
         assertEquals(listOf(MarkdownBlock.Paragraph("just a reply")), Markdown.blocks("just a reply"))
     }

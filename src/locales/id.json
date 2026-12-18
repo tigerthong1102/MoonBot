@@ -10,7 +10,7 @@
   "server.roomCouncil.critique": "Kritik",
   "server.roomCouncil.summary": "Kesimpulan ketua",
   "room.councilSetup": "Pilih satu CEO dan 2–3 penasihat dengan model berbeda. Bot terpilih ditambahkan ke grup saat disimpan.",
-  "server.roomCouncil.shareTwin": "Tanya @AITwin di sini dahulu. Kedua sakelar membagikan jawaban terbaru atau yang dikutip ke model AI Council.",
+  "server.roomCouncil.shareTwin": "Belum ada jawaban AI Twin yang disetujui untuk dibagikan dengan AI Council dalam tugas ini.",
   "room.councilTwin": "AI Twin hanya memakai jawaban yang disetujui untuk grup ini. Atur di AI Twin → Jawab di grup.",
   "room.kenNotes": "Catatan",
   "room.kenSource": "Sumber",

@@ -15,6 +15,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.openmausbot.companion.core.Bot
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.layout.Row
@@ -55,10 +56,11 @@ internal fun KenCouncilControls(room: Room, mode: RoomCouncilMode, enabled: Bool
         var setup by remember { mutableStateOf(false) }
         var enabling by remember { mutableStateOf(false) }
         var menu by remember { mutableStateOf(false) }
+        var twin by remember { mutableStateOf(false) }
         val connection by LocalCompanion.current.session.connection.collectAsState()
         val ordinary = mode == RoomCouncilMode.INDEPENDENT || mode == RoomCouncilMode.CRITIQUE
         val board = room.kenBoardAvailable && room.kenBoardState != null
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             BoardToggle("AI Council", if (board) stringResource(R.string.ui_room_ken_board) else "AI Council", mode.hasBoard || (setup && enabling) || ordinary, enabled) {
                 if (!it) change(if (mode.hasTwin) RoomCouncilMode.TWIN else RoomCouncilMode.OFF)
                 else if (!board) change(RoomCouncilMode.INDEPENDENT)
@@ -72,7 +74,7 @@ internal fun KenCouncilControls(room: Room, mode: RoomCouncilMode, enabled: Bool
                 }
                 Box {
                     IconButton(onClick = { menu = true }) {
-                        Icon(Icons.Filled.Settings, stringResource(R.string.ui_settings), Modifier.size(18.dp),
+                        Icon(Icons.Filled.Settings, stringResource(R.string.ui_settings), Modifier.size(16.dp),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -88,7 +90,6 @@ internal fun KenCouncilControls(room: Room, mode: RoomCouncilMode, enabled: Bool
                     { Text(stringResource(R.string.ui_room_council_critique)) }, enabled = enabled)
             }
         }
-        if (mode == RoomCouncilMode.COMBINED) Text(stringResource(R.string.ui_council_share_twin), style = MaterialTheme.typography.bodySmall)
         if (twin && connection?.isMobileAccount == false) {
             Dialog(onDismissRequest = { twin = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
                 key(connection?.id) { AiTwinScreen { twin = false } }
@@ -108,8 +109,8 @@ private fun BoardToggle(label: String, hint: String, selected: Boolean, enabled:
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Switch(checked = selected, onCheckedChange = null, enabled = enabled)
+        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Switch(checked = selected, onCheckedChange = null, enabled = enabled, modifier = Modifier.scale(0.82f))
     }
 }
 
@@ -214,7 +215,7 @@ internal fun KenTaskStatus(room: Room, task: com.openmausbot.companion.core.BotT
             onDismissRequest = { source = false },
             title = { Text(stringResource(R.string.ui_ken_status_source)) },
             confirmButton = { TextButton(onClick = { source = false }) { Text(stringResource(R.string.ui_ken_status_close)) } },
-            text = { SelectionContainer { MarkdownText(body, modifier = Modifier.verticalScroll(rememberScrollState()), openLink = {}) } },
+            text = { SelectionContainer { MarkdownText(body, modifier = Modifier.verticalScroll(rememberScrollState()), preserveLineBreaks = true, openLink = {}) } },
         )
         return
     }

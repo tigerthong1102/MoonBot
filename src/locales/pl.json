@@ -8853,7 +8853,7 @@
   "server.roomCouncil.summary": "Podsumowanie przewodniczącego rady",
   "room.council": "Rada AI",
   "room.councilSetup": "Wybierz prezesa i 2–3 doradców z różnymi modelami. Zapisanie doda boty do grupy.",
-  "server.roomCouncil.shareTwin": "Zapytaj tu najpierw @AITwin. Obie opcje udostępnią ostatnią lub cytowaną odpowiedź modelom AI Council.",
+  "server.roomCouncil.shareTwin": "To zadanie nie ma zatwierdzonej odpowiedzi AI Twin, którą można udostępnić AI Council.",
   "room.councilTwin": "AI Twin używa tylko odpowiedzi zatwierdzonych dla tej grupy. Ustaw je w AI Twin → Odpowiadanie w grupach.",
   "chat.handoff.waitingOnYou": "Czeka na Ciebie",
   "room.kenNotes": "Notatki",

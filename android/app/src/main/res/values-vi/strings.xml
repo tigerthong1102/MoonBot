@@ -13,7 +13,6 @@
     <string name="always_on_notification_text">Đã bật kết nối nền.</string>
     <string name="ui_room_council">Hội đồng AI</string>
     <string name="ui_council_setup">Chọn một CEO và 2–3 cố vấn, mỗi người dùng một model khác nhau. Khi lưu, các bot đã chọn sẽ được thêm vào nhóm.</string>
-    <string name="ui_council_share_twin">Hỏi @AITwin tại đây trước. Bật cả hai sẽ gửi câu trả lời mới nhất hoặc được trích dẫn của Twin tới các model AI Council.</string>
     <string name="ui_council_twin">AI Twin chỉ dùng câu trả lời đã duyệt cho nhóm này. Thiết lập tại AI Twin → Trả lời trong nhóm.</string>
     <string name="ui_council_missing">Thêm Ken và ít nhất hai cố vấn dùng các model đang hoạt động thuộc các dòng khác nhau trong Claude, GPT hoặc Grok. Chưa gọi AI.</string>
     <string name="ui_ken_status_notes">Ghi chú</string>

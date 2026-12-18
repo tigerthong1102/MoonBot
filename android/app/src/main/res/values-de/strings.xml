@@ -582,7 +582,6 @@
     <string name="always_on_notification_text">Die Hintergrundverbindung ist aktiviert.</string>
     <string name="ui_room_council">KI-Rat</string>
     <string name="ui_council_setup">Wähle einen CEO und 2–3 Berater mit jeweils eigenen Modellen. Speichern fügt die Bots der Gruppe hinzu.</string>
-    <string name="ui_council_share_twin">Frage hier zuerst @AITwin. Beide Schalter teilen die letzte oder zitierte Antwort mit den Modellen des AI Council.</string>
     <string name="ui_council_twin">AI Twin nutzt nur für diese Gruppe freigegebene Antworten. Richte sie unter AI Twin → In Gruppen antworten ein.</string>
     <string name="ui_council_missing">Füge Ken und mindestens zwei Berater mit aktiven Modellen aus verschiedenen Familien hinzu (Claude, GPT oder Grok). Keine KI-Aufrufe erfolgt.</string>
     <string name="ui_ken_status_notes">Notizen</string>

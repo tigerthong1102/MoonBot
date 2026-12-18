@@ -10,7 +10,7 @@
   "server.roomCouncil.critique": "คำวิจารณ์",
   "server.roomCouncil.summary": "ข้อสรุปของประธาน",
   "room.councilSetup": "เลือก CEO หนึ่งคนและที่ปรึกษา 2–3 คนที่ใช้โมเดลต่างกัน เมื่อบันทึกจะเพิ่มบอตเข้ากลุ่ม",
-  "server.roomCouncil.shareTwin": "ถาม @AITwin ที่นี่ก่อน เปิดทั้งสองตัวเพื่อส่งคำตอบล่าสุดหรือที่อ้างถึงให้โมเดล AI Council",
+  "server.roomCouncil.shareTwin": "งานนี้ยังไม่มีคำตอบที่อนุมัติแล้วจาก AI Twin สำหรับแชร์กับ AI Council",
   "room.councilTwin": "AI Twin ใช้เฉพาะคำตอบที่อนุมัติสำหรับกลุ่มนี้ ตั้งค่าที่ AI Twin → ตอบในกลุ่ม",
   "room.kenNotes": "บันทึก",
   "room.kenSource": "แหล่งข้อมูล",

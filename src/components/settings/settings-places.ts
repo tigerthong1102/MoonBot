@@ -77,6 +77,7 @@ export function buildSettingsPlaces(labels: Readonly<Record<string, string>>): S
 
 export function settingsPlacesFile(labels: Readonly<Record<string, string>>): string {
   return [
+    "// Modified for StartupBot.",
     "/** A real place in Settings, as the person reads it in English. `advanced`: only Advanced mode shows it; `simplePath`:",
     " * where Simple mode shows it instead. `only`: the one kind of place or app it shows on. `note`: what it is and the state",
     " * it depends on, said with the path. */",

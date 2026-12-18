@@ -121,14 +121,14 @@ async function composioStub() {
 
 async function scenario(test: (f: any) => Promise<void>, options: { env?: Record<string, string>; fake?: Record<string, string>; scripted?: boolean } = {}) {
   const parentEnv: NodeJS.ProcessEnv = { ...process.env, ...options.fake };
-  const session = await launchVerificationServer(parentEnv, undefined, undefined, undefined, undefined, { scripted: options.scripted !== false });
+  const session = await launchVerificationServer(parentEnv, undefined, undefined, undefined, undefined, { scripted: options.scripted !== false, emptySkillCatalog: true });
   const url = session.info.url;
   const dataDir = session.info.dataDir;
   let server: ChildProcess = session.child;
   let restarted = false;
   const restart = async (signal: NodeJS.Signals, extraEnv: Record<string, string> = {}) => {
     await waitForExit(server, { signal });
-    const env = { ...verificationServerEnvironment(parentEnv, dataDir, Number(new URL(url).port)), ...extraEnv };
+    const env = { ...verificationServerEnvironment(parentEnv, dataDir, Number(new URL(url).port)), OMB_SKILLS_DIR: join(dataDir, "empty-skills"), ...extraEnv };
     const log = openSync(session.info.logPath, "a", 0o600);
     server = spawn(process.execPath, verificationServerArgs(env), { cwd: ROOT, env, stdio: ["ignore", log, log] });
     restarted = true;

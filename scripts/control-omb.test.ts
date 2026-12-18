@@ -21,6 +21,13 @@ describe("a fixture driven from a real browser", () => {
     expect(childEnv({ OMB_DISABLE_MODEL_MANIFEST_FETCH: "0" }).OMB_DISABLE_MODEL_MANIFEST_FETCH).toBe("1");
   });
 
+  it("never takes a license fixture or key from the shell", () => {
+    const env = childEnv({ OMB_ENTERPRISE_DIR: "outside", OMB_TEST_LICENSE_FIXTURE_DIR: "outside", OMB_LICENSE_KEY: "outside" });
+    expect(env).not.toHaveProperty("OMB_ENTERPRISE_DIR");
+    expect(env).not.toHaveProperty("OMB_TEST_LICENSE_FIXTURE_DIR");
+    expect(env).not.toHaveProperty("OMB_LICENSE_KEY");
+  });
+
   it("checks every narrowed save of bots.json against the whole serialization", () => {
     expect(childEnv({}).OMB_BOTS_SAVE_CHECK).toBe("1");
   });

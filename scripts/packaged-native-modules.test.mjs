@@ -43,7 +43,8 @@ describe("packaged native modules", () => {
       mkdirSync(join(checkout, file, ".."), { recursive: true });
       writeFileSync(join(checkout, file), "");
     }
-    copyFileSync(join(root, "NOTICE"), join(checkout, "NOTICE"));
+    const notices = ["NOTICE", "THIRD_PARTY_NOTICES"];
+    for (const file of notices) copyFileSync(join(root, file), join(checkout, file));
     mkdirSync(join(checkout, "scripts"));
     for (const file of ["build-npm-package.mjs", "verify-engine-payload.mjs"]) copyFileSync(join(root, "scripts", file), join(checkout, "scripts", file));
     execFileSync(process.execPath, [join(checkout, "scripts", "build-npm-package.mjs")], { stdio: "pipe" });
@@ -55,8 +56,10 @@ describe("packaged native modules", () => {
     const stale = join(checkout, "dist-server", "stale", "@cursor", "sdk");
     mkdirSync(stale, { recursive: true });
     expect(() => execFileSync(process.execPath, [join(checkout, "scripts", "build-npm-package.mjs")], { stdio: "pipe" })).toThrow(/External engine payload/);
-    expect(manifest.files).toContain("NOTICE");
-    expect(readFileSync(join(checkout, "release", "npm", "NOTICE"))).toEqual(readFileSync(join(root, "NOTICE")));
+    for (const file of notices) {
+      expect(manifest.files).toContain(file);
+      expect(readFileSync(join(published, file))).toEqual(readFileSync(join(root, file)));
+    }
   });
 
   it.each(["@anthropic-ai/claude-agent-sdk", "@cursor/sdk"])("rejects a real Vite renderer build importing %s", async name => {

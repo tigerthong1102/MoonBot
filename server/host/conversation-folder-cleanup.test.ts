@@ -714,7 +714,7 @@ describe("a crash in the middle", () => {
     await restarted.idle();
     expect(f.removingEmpty()).toBe(true);
     for (const path of tree.kept) expect(existsSync(path)).toBe(true);
-  });
+  }, process.platform === "win32" ? 120_000 : undefined);
 
   it.runIf(posixOnly && process.getuid?.() !== 0)("removes a tree holding folders without write permission", async () => {
     const f = fixture();

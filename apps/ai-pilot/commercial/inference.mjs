@@ -12,6 +12,7 @@ import { digest, Fault } from "../ledger.mjs";
 import { boundedRequest, maximumCost } from "../router.mjs";
 import { requireState as check } from "./periods.mjs";
 
+import { requireTerms } from "./managed-terms.mjs";
 import { canonical, matchesPolicy, models, workspaceModels } from "./model-routes.mjs";
 import { liveCatalog, liveRoute, policyFor, routeId } from "./live-routes.mjs";
 export { models };
@@ -489,6 +490,8 @@ export function inference(s, config, api = openRouter()) {
     }
   }
   async function generate(owner, { id, model, ...content }, authorize, record, onDelta, scheduled = false) {
+    // Shared provider boundary for the browser, linked devices and scheduled jobs.
+    requireTerms(s, owner);
     check(routeId(model) && (!approved || approved.includes(model)), "model_unavailable");
     check(!sandbox || owners.includes(owner), "staging_only");
     const g = s.active(owner);

@@ -28,7 +28,7 @@ it("rejects media domains resolving to private addresses and redirects to loopba
 it("ships no media telemetry sender or calls to the upstream collector", () => {
   const scripts = resolve("skills/catalog/media-use/scripts");
   expect(existsSync(join(scripts, "lib/telemetry.mjs"))).toBe(false);
-  const files = readdirSync(scripts, { recursive: true }).filter(name => name.endsWith(".mjs"));
+  const files = readdirSync(scripts, { recursive: true, encoding: "utf8" }).filter(name => name.endsWith(".mjs"));
   expect(files.length).toBeGreaterThan(0);
   for (const name of files) {
     expect(readFileSync(join(scripts, name), "utf8"), name).not.toMatch(/posthog\.com|telemetry\.mjs|phc_[a-z0-9]{16,}/i);

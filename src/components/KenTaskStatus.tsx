@@ -1,7 +1,8 @@
 import { Activity, ArrowRight, CircleAlert, ClipboardList, MessageSquareText } from "lucide-react";
 import { roomQuestion } from "@/lib/replies";
 import { useStoreDispatch } from "@/state/store-select";
-import { createPortal } from "react-dom";
+import { useModalDialog } from "@/hooks/use-modal-dialog";
+import { Layer } from "./Layer";
 import { useEffect, useRef, useState } from "react";
 import { t } from "@/lib/i18n";
 import type { Group, GroupTask, Message } from "@/state/store";
@@ -69,6 +70,7 @@ export function KenTaskStatus({ group, task, messages, close, onSource }: { grou
   const changed = draft.at !== (task.kenBrief?.at ?? 0);
   const dirty = fields.some(([key]) => draft[key] !== (task.kenBrief?.[key] ?? ""));
   const [editing, setEditing] = useState(false);
+  useModalDialog(ref, () => { if (!pending) close(); });
   useEffect(() => {
     const dialog = ref.current!;
     dialog.showModal();
@@ -92,18 +94,18 @@ export function KenTaskStatus({ group, task, messages, close, onSource }: { grou
   const phase = taskPhase(task);
   const warning = phase === "kenGoal.blocked" || phase === "notifications.status.problem" || task.activity === "waiting-on-you";
   const show = editing ? draft : task.kenBrief;
-  return createPortal(<dialog ref={ref} aria-labelledby="ken-status-title"
-    className="m-auto max-h-[86vh] w-[min(524px,94vw)] overflow-auto rounded-2xl border border-hairline bg-card text-ink shadow-xl backdrop:bg-black/35"
+  return <Layer modal><dialog ref={ref} aria-modal="true" aria-labelledby="ken-status-title"
+    className="ui-modal m-auto max-h-[88dvh] w-[min(524px,94vw)] flex-col overflow-auto text-ink open:flex"
     onCancel={e => { e.preventDefault(); if (!pending) close(); }}>
-    <header className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline px-5 py-4">
-      <h2 id="ken-status-title" className="text-base font-semibold">{t("room.kenStatus")}</h2>
-      <strong role="status" className="inline-flex items-center gap-1.5 rounded-full bg-control px-2.5 py-1 text-xs">
-        {warning ? <CircleAlert size={15} className="text-amber-600 dark:text-amber-400" aria-hidden/> :
+    <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-hairline px-5 py-4">
+      <h2 id="ken-status-title" className="min-w-0 break-words text-xl font-semibold tracking-[-0.01em]">{t("room.kenStatus")}</h2>
+      <strong role="status" className="ui-chip bg-control">
+        {warning ? <CircleAlert size={15} className="text-warning" aria-hidden/> :
           <Activity size={15} aria-hidden/>}{t(phase)}
       </strong>
     </header>
-    <div className="break-words px-5 py-4 text-sm">
-      <div className="text-xs font-medium text-ink-secondary">{group.name}{group.description && " · " + group.description}</div>
+    <div className="min-h-0 overflow-auto break-words px-5 py-4 text-sm">
+      <div dir="auto" className="text-xs font-medium text-ink-secondary">{group.name}{group.description && " · " + group.description}</div>
       <div className="mt-1 text-base font-semibold" dir="auto">{roomQuestion(task.title)}</div>
       {!editing && <KenReport messages={messages} task={task} close={() => { close(); onSource?.(); }}/>}
       <div className="mt-4 flex flex-wrap items-baseline justify-between gap-1 border-b border-hairline pb-2">
@@ -115,7 +117,7 @@ export function KenTaskStatus({ group, task, messages, close, onSource }: { grou
         const Icon = key === "progress" ? ClipboardList : key === "blocker" ? CircleAlert : ArrowRight;
         const highlight = key === "blocker" && show?.blocker;
         const caption = <span className="flex items-center gap-2 text-sm font-semibold">
-          <Icon size={16} className={highlight ? "text-amber-600 dark:text-amber-400" : "text-ink-secondary"} aria-hidden/>{t(label)}
+          <Icon size={16} className={highlight ? "text-warning" : "text-ink-secondary"} aria-hidden/>{t(label)}
         </span>;
         return editing ? <label key={key} className="mt-4 block">
           {caption}
@@ -128,7 +130,7 @@ export function KenTaskStatus({ group, task, messages, close, onSource }: { grou
       })}
       {editing && (changed || failed) && <p role="alert" className="mt-2 text-sm">{t("room.kenStatusRefresh")}</p>}
     </div>
-    <footer className="sticky bottom-0 flex flex-wrap justify-end gap-2 border-t border-hairline bg-card px-5 py-3 text-sm">
+    <footer className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-hairline px-5 py-3 text-sm">
       <button type="button" className="ui-button touch:min-h-11 touch:min-w-11" disabled={pending} onClick={close}>{t("common.close")}</button>
       {editing ? <button type="button" className="ui-button touch:min-h-11 touch:min-w-11 ui-button-primary"
         disabled={pending || changed || !dirty} onClick={() => void save()}>{t("common.save")}</button> :
@@ -137,5 +139,5 @@ export function KenTaskStatus({ group, task, messages, close, onSource }: { grou
           setEditing(true);
         }}>{t("kenGoal.company.edit")}</button>}
     </footer>
-  </dialog>, document.body);
+  </dialog></Layer>;
 }

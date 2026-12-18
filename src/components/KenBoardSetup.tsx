@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { useModalDialog } from "@/hooks/use-modal-dialog";
+import { Layer } from "./Layer";
 import { t } from "@/lib/i18n";
 import type { Bot, Group } from "@/state/store";
 import { SlidersHorizontal } from "lucide-react";
@@ -59,6 +60,7 @@ export function KenBoardSetup({ group, close }: { group: Group; close(enabled: b
   const [error, setError] = useState("");
   const modal = useRef<HTMLDialogElement>(null);
   const live = useRef(true);
+  useModalDialog(modal, () => { if (!pending) close(false); });
   useEffect(() => {
     live.current = true;
     const dialog = modal.current!;
@@ -85,10 +87,10 @@ export function KenBoardSetup({ group, close }: { group: Group; close(enabled: b
       if (live.current) setError(reason instanceof Error ? reason.message : t("room.members.changed"));
     } finally { if (live.current) setPending(false); }
   };
-  return createPortal(<dialog ref={modal} aria-labelledby="ken-council-heading"
-    className="m-auto max-h-[85vh] w-[min(420px,92vw)] overflow-auto rounded-2xl border border-hairline bg-card p-5 text-ink shadow-xl backdrop:bg-black/35"
+  return <Layer modal><dialog ref={modal} aria-modal="true" aria-labelledby="ken-council-heading"
+    className="ui-modal m-auto max-h-[88dvh] w-[min(420px,92vw)] overflow-auto p-5 text-ink"
     onCancel={event => { event.preventDefault(); if (!pending) close(false); }}>
-    <h2 id="ken-council-heading" className="text-base font-semibold">AI Council · {group.name}</h2>
+    <h2 id="ken-council-heading" className="min-w-0 break-words text-xl font-semibold tracking-[-0.01em]">AI Council · <bdi>{group.name}</bdi></h2>
     <p className="my-2 text-sm">{t("room.councilSetup")}</p>
     <p className="mb-3 text-xs text-ink-secondary">{t("room.kenBoard")}</p>
     {bots.map(bot => <div key={bot.id} className="flex items-center gap-2 py-1 text-sm">
@@ -96,20 +98,20 @@ export function KenBoardSetup({ group, close }: { group: Group; close(enabled: b
         <input type="checkbox" checked={picked.includes(bot.id)} disabled={pending ||
             (!picked.includes(bot.id) && (picked.length >= 4 || !independent(bot) || keys.has(boardKey(bot))))}
           onChange={() => { setError(""); setPicked(ids => ids.includes(bot.id) ? ids.filter(id => id !== bot.id) : [...ids, bot.id]); }}/>
-        <span className="min-w-0 break-words">{bot.name}<small className="block text-ink-secondary">
+        <span dir="auto" className="min-w-0 break-words">{bot.name}<small className="block text-ink-secondary">
           {[bot.councilRole, bot.modelSelection?.model].filter(Boolean).join(" · ")}</small></span>
       </label>
       <button type="button" disabled={pending} aria-label={bot.name + " · " + t("settings.title")}
-        className="grid size-8 shrink-0 touch:size-11 place-items-center rounded-md hover:bg-current/10" onClick={() => {
+        className="ui-icon-button shrink-0 touch:size-11" onClick={() => {
           close(false); dispatch({ type: "toggleSettings", open: true, section: "model", botId: bot.id });
-        }}><SlidersHorizontal size={15}/></button>
+        }}><SlidersHorizontal size={16} aria-hidden/></button>
     </div>)}
     {!enough && <p className="mt-2 text-sm">{t("server.roomCouncil.boardMissing")}</p>}
     {(changed || error) && <p role="alert" className="mt-2 text-sm">{changed ? t("room.members.changed") : error}</p>}
-    <div className="mt-5 flex justify-end gap-4 text-sm">
-      <button type="button" className="rounded-lg px-3 py-2 touch:min-h-11 touch:min-w-11 hover:bg-control" disabled={pending} onClick={() => close(false)}>{t("common.cancel")}</button>
-      <button type="button" className="rounded-lg bg-blue-600 px-4 py-2 touch:min-h-11 touch:min-w-11 font-medium text-white disabled:opacity-40"
+    <div className="mt-5 flex flex-wrap justify-end gap-2 text-sm">
+      <button type="button" className="ui-button touch:min-h-11 touch:min-w-11" disabled={pending} onClick={() => close(false)}>{t("common.cancel")}</button>
+      <button type="button" className="ui-button ui-button-primary touch:min-h-11 touch:min-w-11"
         disabled={pending || changed || !enough} onClick={() => void save()}>{t("common.save")}</button>
     </div>
-  </dialog>, document.body);
+  </dialog></Layer>;
 }

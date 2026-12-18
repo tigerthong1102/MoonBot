@@ -62,6 +62,7 @@ it("shows the current task only, keeps stale edits out and never calls a reply c
     flushSync(() => container.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')!.click());
     flushSync(() => document.querySelector<HTMLButtonElement>('[data-menu-key="status"]')!.click());
     const dialog = document.querySelector("dialog")!;
+    expect(dialog.classList.contains("ui-modal")).toBe(true);
     expect(dialog.textContent).toContain("Current task");
     expect(dialog.textContent).not.toContain("Sibling");
     expect(dialog.textContent).toContain("Missing quote");
@@ -87,7 +88,7 @@ it("activates with one switch, preserves the question and requires a successful 
     root.render(createElement(CouncilPicker, { key: threadId, text, board: true,
       group: { id: "team", name: "One", threadId, tasks: [{ threadId, title: "Task", createdAt: 10 }], kenBoardState, memberIds: ["k2", "b"] } as Group,
       edit: next => { text = next; } })));
-  const toggle = () => flushSync(() => container.querySelector("input")!.click());
+  const toggle = () => flushSync(() => container.querySelector<HTMLButtonElement>('[role="switch"]')!.click());
   const buttons = () => [...document.querySelectorAll<HTMLButtonElement>("dialog button:not([aria-label])")];
   try {
     render();
@@ -101,7 +102,7 @@ it("activates with one switch, preserves the question and requires a successful 
     expect(text).toBe(question);
     render("setup");
     toggle();
-    expect(document.querySelector("dialog")).toBeTruthy();
+    expect(document.querySelector("dialog.ui-modal")).toBeTruthy();
     const options = document.querySelectorAll<HTMLInputElement>("dialog input");
     expect([...options].map(x => x.disabled)).toEqual([true, false, true, false, false]);
     expect(text).toBe(question);
@@ -118,20 +119,20 @@ it("activates with one switch, preserves the question and requires a successful 
     await vi.waitFor(() => expect(text).toBe("/council --board " + question));
     expect(JSON.parse(save.mock.calls[1]![1].body)).toEqual({ expectedMemberIds: ["k2", "b"], expectedKenBoardIds: [], kenBoardIds: ["k2", "b", "c"], memberIds: ["k2", "b", "c"] });
     render();
-    container.querySelectorAll("input")[1]!.click();
+    container.querySelectorAll<HTMLButtonElement>('[role="switch"]')[1]!.click();
     expect(text).toBe("/council --board-twin " + question);
     expect(text.slice(advisoryPrefix(text).length)).toBe(question);
     render();
     expect(container.querySelector("small")).toBeNull();
-    expect(container.querySelectorAll("input:checked")).toHaveLength(2);
-    container.querySelectorAll("input")[1]!.click();
+    expect(container.querySelectorAll('[role="switch"][aria-checked="true"]')).toHaveLength(2);
+    container.querySelectorAll<HTMLButtonElement>('[role="switch"]')[1]!.click();
     expect(text).toBe("/council --board " + question);
     render();
     toggle();
     expect(text).toBe(question);
     render();
-    const settings = () => flushSync(() => container.querySelector("button")!.click());
-    const trigger = container.querySelector("button")!;
+    const settings = () => flushSync(() => container.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')!.click());
+    const trigger = container.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')!;
     const key = (key: string) => flushSync(() =>
       document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })));
     trigger.focus();

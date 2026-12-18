@@ -7,7 +7,8 @@ import { advisoryPrefix, roomQuestion } from "@/lib/replies";
 import { CouncilPicker } from "./CouncilPicker";
 
 import { boardRoster } from "./KenBoardSetup";
-import type { Group } from "@/state/store";
+import { taskPhase } from "./KenTaskStatus";
+import type { Group, GroupTask } from "@/state/store";
 
 const bots = [
   { id: "k1", name: "Lead", councilRole: "Ken" },
@@ -39,6 +40,36 @@ it("preselects only missing roles and does not substitute a second model from th
   expect(boardRoster(candidates, ["k1", "a"])).toEqual({ add: ["b", "c"], complete: true });
   expect(boardRoster([...bots], ["k2", "b"])).toEqual({ add: ["c"], complete: true });
   expect(boardRoster(bots.slice(0, 4), ["k1"])).toEqual({ add: ["a"], complete: false });
+});
+
+it("shows the current task only, keeps stale edits out and never calls a reply completed", () => {
+  const container = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(container);
+  const active = { threadId: "two", title: "Current task", createdAt: 123, kenPulse: "reply" } as GroupTask;
+  expect(taskPhase(active)).toBe("question.status.answered");
+  expect(taskPhase({ ...active, closedAt: 987 })).toBe("task.closed");
+  const render = (at: number) => flushSync(() => root.render(createElement(CouncilPicker, {
+    text: "", board: true, edit: vi.fn(), group: {
+      id: "team", name: "One", threadId: active.threadId, kenBoardState: "ready", memberIds: ["k2", "b"],
+      tasks: [{ ...active, threadId: "one", title: "Sibling" }, { ...active,
+        kenBrief: { progress: "Reviewed", blocker: "Missing quote", next: "Call", at } }],
+    } as Group,
+  })));
+  try {
+    render(456);
+    flushSync(() => container.querySelector<HTMLButtonElement>("button[aria-expanded]")!.click());
+    flushSync(() => Array.from(container.querySelectorAll("button")).at(-1)!.click());
+    const dialog = document.querySelector("dialog")!;
+    expect(dialog.textContent).toContain("Current task");
+    expect(dialog.textContent).not.toContain("Sibling");
+    expect(dialog.textContent).toContain("Missing quote");
+    expect(dialog.querySelector("textarea")).toBeNull();
+    flushSync(() => Array.from(dialog.querySelectorAll<HTMLButtonElement>("footer button")).at(-1)!.click());
+    expect([...dialog.querySelectorAll("textarea")].map(f => f.value)).toEqual(["Reviewed", "Missing quote", "Call"]);
+    render(789);
+    expect(dialog.querySelector("[role=alert]")).not.toBeNull();
+    expect(dialog.querySelector("textarea")!.disabled).toBe(true);
+  } finally { root.unmount(); container.remove(); }
 });
 
 it("activates with one switch, preserves the question and requires a successful setup before enabling", async () => {

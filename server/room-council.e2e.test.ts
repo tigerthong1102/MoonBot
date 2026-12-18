@@ -8,6 +8,8 @@ import { openSse, type SseRecorder } from "./testing/sse.ts";
 it("runs independent ballots, the optional critique and the chair from a real room send", async () => {
   const models = ["gpt-council", "claude-council", "grok-council"];
   const calls: Array<{ model: string; prompt: string }> = [];
+  let onBallot: (() => Promise<unknown>) | undefined;
+  let editInFlight: Promise<unknown> | undefined;
   let metered = true;
   let firstUnmeteredRequests: typeof calls | undefined;
   const provider = createServer(async (req, res) => {
@@ -20,6 +22,10 @@ it("runs independent ballots, the optional critique and the chair from a real ro
     const prompt = body.messages[0].content;
     const stage = prompt.includes("Chair this council") ? "final" : prompt.includes("Critique the arguments") ? "critique" : "ballot";
     calls.push({ model: body.model, prompt });
+    if (onBallot && prompt.includes("Hold checkpoint")) {
+      editInFlight ??= onBallot();
+      await editInFlight;
+    }
     if (!metered && !firstUnmeteredRequests) firstUnmeteredRequests = calls.filter(call => call.prompt.includes("Unmetered fixture"));
     res.end(JSON.stringify({ model: body.model, usage: metered ? { prompt_tokens: 10, completion_tokens: 5 } : undefined,
       choices: [{ message: { content: `${stage} from ${body.model}` }, finish_reason: "stop" }] }));
@@ -109,11 +115,18 @@ it("runs independent ballots, the optional critique and the chair from a real ro
     await expect(api("PATCH", `/api/groups/${board.id}`, { ...switchPanel, expectedMemberIds: members, kenBoardIds: oldRoster })).rejects.toThrow();
     await expect(api("PATCH", `/api/groups/${board.id}`, { ...switchPanel, expectedMemberIds: members, expectedKenBoardIds: seats, kenBoardIds: [ken.id, ids[0], ids[1]], memberIds: [...members, ids[0]] })).rejects.toThrow();
     expect((await api("GET", "/api/bots?messages=0")).groups.find((room: { id: string }) => room.id === board.id).kenBoardIds).toEqual(seats);
+    const statusPath = "/api/groups/" + board.id + "/tasks/" + board.threadId;
+    const kenBrief = { at: 0, progress: "Verified local quote", blocker: "Expired certificate", next: "Validate renewal" };
+    await expect(phone("PATCH", statusPath, { kenBrief })).rejects.toThrow();
+    const saved = await api("PATCH", statusPath, { kenBrief });
+    expect(saved.task.kenBrief.at).toBeGreaterThan(0);
+    await expect(api("PATCH", statusPath, { kenBrief })).rejects.toThrow();
     await phone("POST", `/api/groups/${board.id}/messages`, { text: "/council --board Reassign the work?", threadId: board.threadId, sendId: "board_fixture_review" });
     await expect.poll(async () => (await api("GET", `/api/threads/${board.threadId}/messages`)).messages.some(
       (m: { text?: string; from?: { botId: string } }) => m.from?.botId === ken.id && m.text?.includes("final from gpt-council")), { timeout: 10000 }).toBe(true);
     const boardCalls = calls.filter(c => c.prompt.includes("Reassign the work?"));
     expect(boardCalls).toHaveLength(5);
+    expect(boardCalls.every(c => c.prompt.includes("Expired certificate") && c.prompt.includes("Validate renewal"))).toBe(true);
     expect(boardCalls.filter(c => c.model === "claude-second")).toHaveLength(2);
     expect(boardCalls.some(c => c.model === models[1])).toBe(false);
     expect(boardCalls.filter(c => c.model === models[0])).toHaveLength(1);
@@ -132,7 +145,18 @@ it("runs independent ballots, the optional critique and the chair from a real ro
       (m: { text?: string; from?: { botId: string } }) => m.from?.botId === second.id && m.text?.includes("final from gpt-council")), { timeout: 10000 }).toBe(true);
     const studioCalls = calls.filter(c => c.prompt.includes("Studio workload?"));
     expect(studioCalls).toHaveLength(5);
+    expect(studioCalls.every(c => !c.prompt.includes("Expired certificate"))).toBe(true);
     expect(studioCalls.every(c => !c.prompt.includes("Reassign the work?"))).toBe(true);
+    onBallot = () => api("PATCH", statusPath, { kenBrief: { ...saved.task.kenBrief, blocker: "Replacement quote pending" } });
+    await phone("POST", "/api/groups/" + board.id + "/messages", {
+      text: "/council --board Hold checkpoint", threadId: board.threadId, sendId: "board_stale_review",
+    });
+    await expect.poll(async () => (await api("GET", "/api/threads/" + board.threadId + "/messages")).messages.some(
+      (m: { tool?: { name?: string } }) => m.tool?.name?.includes("did not finish")), { timeout: 10000 }).toBe(true);
+    expect(editInFlight).toBeDefined();
+    const stale = calls.filter(c => c.prompt.includes("Hold checkpoint"));
+    expect(stale.length).toBeGreaterThan(0);
+    expect(stale.every(c => c.prompt.includes("Give your independent answer"))).toBe(true);
     // Three concurrent requests may already be in flight. Their usage must stop the next round.
     await api("PUT", "/api/usage/caps", { run: { tokens: 40 } });
     await send("/council --critique Budget fixture");

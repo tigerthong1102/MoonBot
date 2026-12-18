@@ -201,6 +201,7 @@ public struct Message: Codable, Hashable, Identifiable, Sendable {
     public var kind: Kind
     public var at: Double
     public var text: String?
+    public var kenDecision: String?
     public var card: OptionCard?
     public var digest: TurnDigestSummary?
     public var secret: SecretRequestCardData?
@@ -267,7 +268,19 @@ public struct BotProject: Codable, Hashable, Identifiable, Sendable {
     public var emoji: String?
 }
 
+public struct KenBrief: Codable, Hashable, Sendable {
+    public let at: Double
+    public let progress: String
+    public let blocker: String
+    public let next: String
+}
+
 public struct BotTask: Codable, Hashable, Sendable {
+    public var kenBrief: KenBrief?
+    public var kenPulse: String?
+    public var working: Bool?
+    public var closedAt: Double?
+    public var updatedAt: Double?
     public var threadId: String
     public var title: String
     public var createdAt: Double
@@ -437,6 +450,7 @@ public struct Room: Codable, Hashable, Identifiable, Sendable {
     public var kenBoardAvailable: Bool?
     public var kenBoardIds: [String]?
     public var kenBoardState: String?
+    public var description: String?
     /// Desktop sidebar section. Missing or blank means the built-in Channels area.
     public var section: String?
     public var busyBotId: String?

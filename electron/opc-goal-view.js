@@ -134,6 +134,25 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice,sho
   const conversation=o?.direct && o.advisory && o.status==="review" && !o.summary?.replaced?.length;
   const tracking=o?.direct && o.advisory && o.status==="accepted";
   box.append(node("h3",tracking?t("kenGoal.tracking"):conversation?t("kenGoal.direct"):"Ken · "+(o?states[o.status]:t("kenGoal.plan"))));
+  if (o?.roles?.length) {
+    const reports=o.roles.map(key=>o.answers.find(answer=>answer.key===key));
+    const pending=o.roles.filter((_,i)=>!reports[i]);
+    const issues=o.roles.filter((_,i)=>reports[i]?.warnings?.length);
+    const checked=reports.filter(r=>r?.checkedAt && !r.warnings?.length).length;
+    const panel=node("details");
+    panel.append(node("summary",t("kenGoal.statusTitle")+" · "+(reports.length-pending.length)+"/"+reports.length));
+    panel.open=!!issues.length;
+    const list=keys=>keys.map(k=>names[k]??k).join(" · ");
+    line(t("kenGoal.statusChecked"),checked+"/"+reports.length,panel);
+    if (issues.length) line(t("kenGoal.company.blocker"),list(issues),panel);
+    else if (o.status==="blocked") line(t("kenGoal.company.blocker"),o.reason?t(o.reason)??states.blocked:states.blocked,panel);
+    if (!data.paused && !data.stale && !["rejected","stopped","blocked"].includes(o.status)) {
+      const next=issues.length?t("kenGoal.checkFirst")+" · "+list(issues):o.status==="proposed"?t("kenGoal.approve"):
+        pending.length?list(pending):o.status==="accepted"?t("kenGoal.tracking"):t("kenGoal.review");
+      line(t("kenGoal.next"),next,panel);
+    }
+    box.append(panel);
+  }
   for (const previous of data.previousGoals??[]) {
     const history=node("details");
     history.dataset.kenArchive="";

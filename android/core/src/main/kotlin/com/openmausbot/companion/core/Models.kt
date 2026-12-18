@@ -242,6 +242,7 @@ data class Message(
     val turnId: String? = null,
     val turnTerminal: Boolean? = null,
     val computerNeeded: Boolean? = null,
+    val kenDecision: String? = null,
 ) {
     @Serializable(with = MessageKindSerializer::class)
     enum class Kind { TEXT, OPTIONS, ACTIVITY, SCREEN, DIGEST, COMPACTION, UNKNOWN }
@@ -323,6 +324,9 @@ data class ThreadCloser(
 data class BotProject(val id: String, val name: String, val emoji: String? = null)
 
 @Serializable
+data class KenBrief(val at: Double, val progress: String, val blocker: String, val next: String)
+
+@Serializable
 data class BotTask(
     val threadId: String,
     val title: String,
@@ -356,6 +360,10 @@ data class BotTask(
      */
     val snoozedUntil: Double? = null,
     val mobileTurnId: String? = null,
+    val kenBrief: KenBrief? = null,
+    val kenPulse: String? = null,
+    val working: Boolean? = null,
+    val closedAt: Double? = null,
 )
 
 /** The time the thread list sorts and stamps by. */
@@ -495,6 +503,7 @@ data class Room(
     val kenBoardAvailable: Boolean = false,
     val kenBoardState: String? = null,
     val kenBoardIds: List<String>? = null,
+    val description: String? = null,
 )
 
 @Serializable(with = FleetSerializer::class)

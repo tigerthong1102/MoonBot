@@ -1,3 +1,4 @@
+import { kenRoomStatus } from "../ken-room-status.ts";
 import { randomUUID } from "node:crypto";
 import type { BotRecord, Store } from "../store.ts";
 import type { ProviderInstance } from "../contracts.ts";
@@ -16,6 +17,14 @@ export async function invokeRoomCouncil(input: {
   book(row: Omit<UsageRow, "at" | "costSource">, tokensReported: boolean): void;
   refreshUsage(): Promise<void>;
 }) {
+  const readStatus = () => {
+    const group = input.store.groupByThread(input.threadId);
+    return group && kenRoomStatus(input.store, group.id, input.threadId, input.messageId);
+  };
+  const checkpoint = input.question.board ? readStatus() : undefined;
+  const checkStatus = () => {
+    if (input.question.board && (!checkpoint || readStatus()?.revision !== checkpoint.revision)) throw new Error("Task status changed");
+  };
   const ownerBrief = input.question.twin ? input.twinAnswer?.() : undefined;
   if (input.question.twin && !ownerBrief) {
     input.store.appendMessage(input.threadId, { role: "bot", kind: "activity", replyToId: input.messageId,
@@ -35,6 +44,7 @@ export async function invokeRoomCouncil(input: {
       if (!live || live.model !== writer.model || live.instance !== writer.instance ||
           (input.question.board && boardLeader(live.bot) !== ceo)) throw new Error("Council membership or provider changed");
       const checkBudget = () => {
+        checkStatus();
         if (ownerBrief && input.twinAnswer?.() !== ownerBrief) throw new Error("Shared Twin answer changed");
         input.checkBudget(member.id);
         const cap = input.cap();
@@ -66,6 +76,7 @@ export async function invokeRoomCouncil(input: {
         }
       }
       if (ownerBrief && input.twinAnswer?.() !== ownerBrief) throw new Error("Shared Twin answer changed");
+      checkStatus();
       const current = input.eligible(member.id);
       if (!current || current.instance !== live.instance || current.model !== live.model ||
           (input.question.board && boardLeader(current.bot) !== ceo)) throw new Error("Council seat changed during this round");
@@ -74,13 +85,15 @@ export async function invokeRoomCouncil(input: {
   }
 
   for (const candidate of candidates) input.botIds.add(candidate.id);
-  await runCouncil({ ...input.question, ownerBrief, selectedCount: input.selectedCount, members: candidates, chairId: input.chairId, signal: input.signal, language: input.language,
+  await runCouncil({ ...input.question, status: checkpoint?.facts, ownerBrief, selectedCount: input.selectedCount, members: candidates, chairId: input.chairId, signal: input.signal, language: input.language,
     notice: body => { input.store.appendMessage(input.threadId, { role: "bot", kind: "activity", replyToId: input.messageId, tool: { name: body, ok: false } }); },
     post: (member, phase, body) => {
+      checkStatus();
       const bot = input.eligible(member.id)?.bot;
       if (!bot) return;
       const label = serverLine(input.language, ({ answer: "server.roomCouncil.answer", critique: "server.roomCouncil.critique", summary: "server.roomCouncil.summary" } as const)[phase]);
       input.store.appendMessage(input.threadId, { role: "bot", kind: "text", from: { botId: bot.id, name: bot.name, color: bot.color },
+        ...(input.question.board && phase === "summary" ? { kenDecision: ownerBrief ? "twin" as const : "board" as const } : {}),
         replyToId: input.messageId, text: `**${label} · ${member.seat} (${member.model})**\n\n${body}` });
     },
   }).finally(input.refreshUsage);

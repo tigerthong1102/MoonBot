@@ -308,6 +308,7 @@ test("a long decision keeps the entire brief, corrections and answers without ch
   const {body} = kenTurn(state, 3);
   const context = JSON.parse(body.messages.at(-1).content);
   assert.ok(Buffer.byteLength(JSON.stringify(body)) <= 13000);
+  assert.deepEqual(context.taskStatus, {stage:"coordinator", reports:1, expected:1});
   assert.equal(context.brief,state.text);
   assert.deepEqual(context.corrections,state.corrections);
   assert.equal(context.focus,undefined);

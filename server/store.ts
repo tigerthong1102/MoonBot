@@ -92,7 +92,7 @@ export function isProjectEmoji(value: unknown): value is string {
 
 const ASK_NOW = { approvalMode: "ask" as const, autoApprove: false, alwaysAllow: [] as string[] };
 
-export type GroupTaskPatch = Partial<Pick<GroupTaskRecord, "title" | "titleMode" | "pinned">> & { turnTimeoutMinutes?: number | null; archivedAt?: number | null; activity?: "waiting-on-you" | null; closed?: { at: number; by: NonNullable<GroupTaskRecord["closedBy"]> } | null; owner?: NonNullable<GroupTaskRecord["owner"]> | null };
+export type GroupTaskPatch = Partial<Pick<GroupTaskRecord, "title" | "titleMode" | "pinned" | "kenBrief">> & { turnTimeoutMinutes?: number | null; archivedAt?: number | null; activity?: "waiting-on-you" | null; closed?: { at: number; by: NonNullable<GroupTaskRecord["closedBy"]> } | null; owner?: NonNullable<GroupTaskRecord["owner"]> | null };
 
 
 export { ACTIVITY_BUSY };
@@ -890,6 +890,7 @@ export class Store {
       if (patch.pinned) task.pinned = true; else if (patch.pinned === false) delete task.pinned; if (patch.activity) task.activity = patch.activity; else if (patch.activity === null) delete task.activity;
       for (const key of ["turnTimeoutMinutes", "archivedAt"] as const) if (patch[key] === null) delete task[key]; else if (patch[key] !== undefined) task[key] = patch[key];
       if (patch.closed) Object.assign(task, { closedAt: patch.closed.at, closedBy: structuredClone(patch.closed.by) }); else if (patch.closed === null) { delete task.closedAt; delete task.closedBy; }
+      if (patch.kenBrief) task.kenBrief = { ...patch.kenBrief };
       if (patch.owner) task.owner = structuredClone(patch.owner); else if (patch.owner === null) delete task.owner;
     });
     this.emit({ type: "group", groupId });
@@ -964,6 +965,13 @@ export class Store {
   }
 
   messagesFor(threadId: string): Message[] { return this.thread(threadId).messages; }
+  roomPulse(threadId: string, before?: string): GroupTaskRecord["kenPulse"] {
+    const state = this.threads.get(threadId), rows = state?.messages;
+    if (!rows?.length || rows.at(-1)?.id !== state?.activeLeafId) return;
+    const event = before && rows.at(-1)?.id === before ? (rows.at(-1)?.parentId === rows.at(-2)?.id ? rows.at(-2) : undefined) : rows.at(-1);
+    if (event?.tool?.ok === false) return "issue";
+    return event?.kind === "text" ? event.role === "user" ? "request" : "reply" : undefined;
+  }
   newestMessageId(threadId: string): string | undefined { return newestMessageId(threadId, this.threads.get(threadId)); }
 
   messagesBefore(threadId: string, before: string, limit: number) {

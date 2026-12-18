@@ -10,6 +10,7 @@ import type { UsageTrigger } from "./usage-ledger.ts";
 import type { RoomPick } from "./room-pointed.ts";
 
 export type QueuedTwinReply = {
+  checkpoint?: string;
   twinId: string;
   revision: number;
   actor: { kind: "desktop" }

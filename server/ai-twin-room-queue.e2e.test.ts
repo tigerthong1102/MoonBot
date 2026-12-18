@@ -7,7 +7,7 @@ import { expect, it } from "vitest";
 import { launchVerificationServer } from "../scripts/control-omb.ts";
 import { AI_TWIN_DELEGATION_PATH, AI_TWIN_FORGET_MANY_PATH, AI_TWIN_LESSONS_PATH, AI_TWIN_PATH, type AiTwinView } from "../shared/ai-twin.ts";
 
-it.each(["grant", "lessons"])("queues an approved Twin reply and cancels it when %s is revoked", async (revocation) => {
+it.each(["grant", "lessons", "checkpoint"])("queues an approved Twin reply and cancels it when %s changes", async (revocation) => {
   const work = mkdtempSync(join(tmpdir(), "startupbot-twin-room-"));
   const gate = join(work, "finish");
   const prompts = join(work, "prompts");
@@ -105,7 +105,11 @@ it.each(["grant", "lessons"])("queues an approved Twin reply and cancels it when
     expect(pending.status).toBe(202);
     expect(await pending.json()).toMatchObject({ queued: true, queueId: expect.any(String) });
     const revokedLesson = current.lessons!.find((lesson) => lesson.question === otherQuestion)!.id;
-    if (revocation === "grant") await view(AI_TWIN_DELEGATION_PATH, "PATCH", {
+    if (revocation === "checkpoint") {
+      expect((await request(groupPath + "/tasks/" + group.threadId, "PATCH", {
+        kenBrief: { at: 0, progress: "Updated quote", blocker: "Expired bid", next: "Get a fresh quote" },
+      })).status).toBe(200);
+    } else if (revocation === "grant") await view(AI_TWIN_DELEGATION_PATH, "PATCH", {
       ...revisions(), room: group.id, lesson: revokedLesson, enabled: false,
     });
     else await view(AI_TWIN_FORGET_MANY_PATH, "DELETE", {

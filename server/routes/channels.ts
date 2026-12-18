@@ -1,3 +1,5 @@
+import { editKenBrief } from "../ken-room-status.ts";
+import { ownerOrAdmin } from "../request-auth.ts";
 import { councilRequest } from "../room-council.ts";
 import { serverLine } from "../server-lines.ts";
 import { z } from "zod";
@@ -298,10 +300,17 @@ export function createChannelRoutes(deps: ChannelRouteDeps): RouteHandler {
       if (!body || typeof body !== "object" || Array.isArray(body)) {
         return json(res, 400, { error: "body must be a JSON object" });
       }
-      const allowed = new Set(["title", "pinned", "turnTimeoutMinutes", "archivedAt", "closed", "owner"]);
+      const allowed = new Set(["title", "pinned", "turnTimeoutMinutes", "archivedAt", "closed", "owner", "kenBrief"]);
       if (Object.keys(body).some((key) => !allowed.has(key))) return json(res, 400, { error: "unsupported channel thread setting" });
       const existing = store.groupTaskByThread(group.id, m[2]);
       if (!existing || (deps.threadShown && !deps.threadShown(auth, m[2]))) return json(res, 404, { error: "no such channel task" });
+      if (body.kenBrief !== undefined) {
+        if (!ownerOrAdmin(auth)) return json(res, 403, { error: "Owner or admin required" });
+        if (Object.keys(body).length !== 1) return json(res, 400, { error: "Save the update separately" });
+        const kenBrief = editKenBrief(existing, body.kenBrief);
+        const task = store.patchGroupTask(group.id, m[2], { kenBrief });
+        return json(res, 200, { task });
+      }
       const pinning = body.pinned !== undefined;
       const renaming = body.title !== undefined;
       const limiting = Object.prototype.hasOwnProperty.call(body, "turnTimeoutMinutes");

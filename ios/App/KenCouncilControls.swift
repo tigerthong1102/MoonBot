@@ -8,6 +8,7 @@ struct KenCouncilControls: View {
     @State private var setup: Room?
     @State private var enabling = false
     @State private var showTwin = false
+    @State private var statusThread: String?
     @Environment(\.dynamicTypeSize) private var typeSize
 
     private var ordinary: Bool { selection == .independent || selection == .critique }
@@ -44,6 +45,10 @@ struct KenCouncilControls: View {
                         if !session.isMobileAccount {
                             Button { showTwin = true } label: { Text(verbatim: "AI Twin") }
                         }
+                        if room.tasks?.contains(where: { $0.threadId == room.threadId && $0.archivedAt == nil }) == true {
+                            Button("Shared status") { statusThread = room.threadId }
+                                .accessibilityIdentifier("ken-shared-status")
+                        }
                     } label: {
                         Image(systemName: "slider.horizontal.3").frame(width: 44, height: 44).contentShape(Rectangle())
                     }
@@ -65,6 +70,12 @@ struct KenCouncilControls: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
         }
+        .sheet(isPresented: Binding(get: { statusThread != nil }, set: { if !$0 { statusThread = nil } })) {
+            if let task = room.tasks?.first(where: { $0.threadId == statusThread && $0.archivedAt == nil }) {
+                KenStatusSheet(room: room, task: task)
+            }
+        }
+        .onChange(of: room.threadId) { _, _ in statusThread = nil }
         .sheet(item: $setup) { snapshot in
             KenAdvisorSetup(room: snapshot, bots: session.state.bots) {
                 if enabling && room.threadId == $0 { selection = selection.hasTwin ? .combined : .board }
@@ -77,6 +88,86 @@ struct KenCouncilControls: View {
             }
         }
     }
+}
+
+private struct KenStatusSheet: View {
+    let room: Room
+    let task: BotTask
+    @EnvironmentObject private var session: Session
+    private var report: Message? {
+        let after = task.kenBrief?.at ?? 0
+        return session.state.visibleTranscript(forThread: task.threadId).last {
+            $0.kenDecision != nil && $0.role == .bot && $0.kind == .text && $0.at > after && $0.text != nil
+        }
+    }
+    @Environment(\.dismiss) private var dismiss
+
+    private func statusRow(_ label: LocalizedStringKey, _ icon: String, _ content: String?) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Label(label, systemImage: icon).font(.subheadline.weight(.semibold))
+            Text(verbatim: value(content)).fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.vertical, 4)
+    }
+
+    private var phase: LocalizedStringKey {
+        if task.closedAt != nil { return "Closed" }
+        if task.activity == "waiting-on-you" { return "Waiting on you" }
+        if task.working == true { return "Working" }
+        if task.kenBrief?.blocker.isEmpty == false { return "Blocked" }
+        if task.kenPulse == "issue" { return "Problem" }
+        if task.kenPulse == "reply" { return "Answered" }
+        return "Open"
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    Text(verbatim: room.name).font(.subheadline).foregroundStyle(.secondary)
+                    Text(verbatim: task.title).font(.headline)
+                    if let scope = room.description, !scope.isEmpty { Text(verbatim: scope).font(.subheadline) }
+                    Label(phase, systemImage: task.kenBrief?.blocker.isEmpty == false || task.kenPulse == "issue"
+                        ? "exclamationmark.circle" : "waveform.path.ecg").font(.subheadline.bold())
+                }
+                if let report, let body = report.text {
+                    Section {
+                        let lines = body.split(whereSeparator: \.isNewline).dropFirst(report.kenDecision == "solo" ? 0 : 1).prefix(3)
+                        ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
+                            MarkdownText(source: String(line)) { _ in .discarded }
+                        }
+                        NavigationLink {
+                            ScrollView {
+                                MarkdownText(source: body) { _ in .discarded }
+                                    .frame(maxWidth: .infinity, alignment: .leading).padding()
+                            }
+                            .navigationTitle("Source")
+                            .textSelection(.enabled)
+                        } label: {
+                            Label("Source", systemImage: "text.bubble")
+                        }
+                        .accessibilityIdentifier("ken-status-source")
+                    } header: {
+                        Text(verbatim: "Ken · " + Date(timeIntervalSince1970: report.at / 1000).formatted())
+                    }
+                }
+                Section("Shared notes") {
+                    if let stamp = task.kenBrief?.at {
+                        LabeledContent("Updated", value: Date(timeIntervalSince1970: stamp / 1000).formatted())
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
+                    statusRow("Progress", "list.bullet", task.kenBrief?.progress)
+                    statusRow("Blocker", "exclamationmark.circle", task.kenBrief?.blocker)
+                    statusRow("Next step", "arrow.forward", task.kenBrief?.next)
+                }
+            }
+            .textSelection(.enabled)
+            .navigationTitle("Shared status")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Close") { dismiss() } } }
+        }
+    }
+    private func value(_ text: String?) -> String { text.flatMap { $0.isEmpty ? nil : $0 } ?? "—" }
 }
 
 private struct KenAdvisorSetup: View {

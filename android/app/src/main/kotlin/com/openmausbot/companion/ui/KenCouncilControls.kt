@@ -1,5 +1,6 @@
 package com.openmausbot.companion.ui
 
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -42,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.openmausbot.companion.R
+import com.openmausbot.companion.core.Message
 import com.openmausbot.companion.core.Room
 import com.openmausbot.companion.core.RoomCouncilMode
 import kotlinx.coroutines.ensureActive
@@ -53,6 +55,8 @@ internal fun KenCouncilControls(room: Room, mode: RoomCouncilMode, enabled: Bool
         var setup by remember { mutableStateOf(false) }
         var enabling by remember { mutableStateOf(false) }
         var menu by remember { mutableStateOf(false) }
+        var status by remember { mutableStateOf(false) }
+        val task = room.tasks?.find { it.threadId == room.threadId && it.archivedAt == null }
         var twin by remember { mutableStateOf(false) }
         val connection by LocalCompanion.current.session.connection.collectAsState()
         val ordinary = mode == RoomCouncilMode.INDEPENDENT || mode == RoomCouncilMode.CRITIQUE
@@ -79,6 +83,8 @@ internal fun KenCouncilControls(room: Room, mode: RoomCouncilMode, enabled: Bool
                         if (connection?.isMobileAccount == false) {
                             DropdownMenuItem(text = { Text("AI Twin") }, onClick = { menu = false; twin = true })
                         }
+                        if (task != null) DropdownMenuItem(text = { Text(stringResource(R.string.ui_ken_status_title)) },
+                            onClick = { menu = false; status = true })
                     }
                 }
             } else if (ordinary) {
@@ -88,6 +94,7 @@ internal fun KenCouncilControls(room: Room, mode: RoomCouncilMode, enabled: Bool
             }
         }
         if (mode == RoomCouncilMode.COMBINED) Text(stringResource(R.string.ui_council_share_twin), style = MaterialTheme.typography.bodySmall)
+        if (status && task != null) KenTaskStatus(room, task) { status = false }
         if (twin && connection?.isMobileAccount == false) {
             Dialog(onDismissRequest = { twin = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
                 key(connection?.id) { AiTwinScreen { twin = false } }
@@ -187,5 +194,70 @@ private fun AdvisorSetup(room: Room, finish: (Boolean) -> Unit) {
             }) { Text(stringResource(R.string.ui_save)) }
         },
         dismissButton = { TextButton(enabled = !pending, onClick = { finish(false) }) { Text(stringResource(R.string.ui_cancel)) } },
+    )
+}
+
+@Composable
+private fun KenTaskStatus(room: Room, task: com.openmausbot.companion.core.BotTask, close: () -> Unit) {
+    val phase = when {
+        task.closedAt != null -> R.string.ui_ken_status_closed
+        task.activity == "waiting-on-you" -> R.string.ui_ken_status_waiting
+        task.working == true -> R.string.ui_ken_status_working
+        !task.kenBrief?.blocker.isNullOrEmpty() -> R.string.ui_ken_status_blocked
+        task.kenPulse == "issue" -> R.string.ui_ken_status_issue
+        task.kenPulse == "reply" -> R.string.ui_ken_status_reply
+        else -> R.string.ui_ken_status_open
+    }
+    val state by LocalCompanion.current.session.state.collectAsState()
+    val report = state.visibleTranscript(task.threadId).lastOrNull {
+        it.role == Message.Role.BOT && it.kind == Message.Kind.TEXT && it.kenDecision != null &&
+            it.at > (task.kenBrief?.at ?: 0.0) && it.text != null
+    }
+    var source by remember(report?.id) { mutableStateOf(false) }
+    val body = report?.text.orEmpty()
+    if (source && body.isNotBlank()) {
+        AlertDialog(
+            onDismissRequest = { source = false },
+            title = { Text(stringResource(R.string.ui_ken_status_source)) },
+            confirmButton = { TextButton(onClick = { source = false }) { Text(stringResource(R.string.ui_ken_status_close)) } },
+            text = { SelectionContainer { MarkdownText(body, modifier = Modifier.verticalScroll(rememberScrollState()), openLink = {}) } },
+        )
+        return
+    }
+    fun date(at: Double) = java.text.DateFormat.getDateTimeInstance().format(java.util.Date(at.toLong()))
+    AlertDialog(
+        onDismissRequest = close,
+        title = { Text(stringResource(R.string.ui_ken_status_title)) },
+        confirmButton = { TextButton(onClick = close) { Text(stringResource(R.string.ui_ken_status_close)) } },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(room.name, style = MaterialTheme.typography.labelMedium)
+                Text(task.title, style = MaterialTheme.typography.titleMedium)
+                room.description?.takeIf { it.isNotBlank() }?.let { Text(it) }
+                Text(stringResource(phase), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                if (report != null && body.isNotBlank()) {
+                    androidx.compose.material3.HorizontalDivider()
+                    Text("Ken · " + date(report.at), style = MaterialTheme.typography.labelLarge)
+                    body.lineSequence().filter { it.isNotBlank() }.drop(if (report.kenDecision == "solo") 0 else 1).take(3).toList().forEach {
+                        MarkdownText(it, openLink = {})
+                    }
+                    TextButton(onClick = { source = true }) { Text(stringResource(R.string.ui_ken_status_source)) }
+                }
+                androidx.compose.material3.HorizontalDivider()
+                Text(stringResource(R.string.ui_ken_status_notes), style = MaterialTheme.typography.titleSmall)
+                task.kenBrief?.let {
+                    Text(stringResource(R.string.ui_ken_status_updated) + " · " + date(it.at),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                listOf(
+                    R.string.ui_ken_status_progress to task.kenBrief?.progress,
+                    R.string.ui_ken_status_blocker to task.kenBrief?.blocker,
+                    R.string.ui_ken_status_next to task.kenBrief?.next,
+                ).forEach { (heading, value) ->
+                    Text(stringResource(heading), style = MaterialTheme.typography.labelLarge)
+                    Text(value?.takeIf { it.isNotBlank() } ?: "—")
+                }
+            }
+        },
     )
 }

@@ -3,6 +3,7 @@ import { useStoreDispatch } from "@/state/store-select";
 import { useState } from "react";
 import { t } from "@/lib/i18n";
 import type { Group } from "@/state/store";
+import { KenTaskStatus } from "./KenTaskStatus";
 import { KenBoardSetup } from "./KenBoardSetup";
 
 const prefix = /^\/(?:council(?:\s+--(critique|board(?:-twin)?)(?=\s|$))?|(twin))(?=\s|$)\s?/i;
@@ -12,6 +13,8 @@ const switchStyle = "h-4 w-7 shrink-0 cursor-pointer appearance-none rounded-ful
 export function CouncilPicker({ text, edit, board, group }: { text: string; edit(value: string): void; board: boolean; group?: Group }) {
   const dispatch = useStoreDispatch();
   const [setup, setSetup] = useState<"enable" | "edit" | null>(null);
+  const [status, setStatus] = useState(false);
+  const task = group?.tasks?.find(t => t.threadId === group.threadId && t.archivedAt === undefined);
   const [menu, setMenu] = useState(false);
   const match = prefix.exec(text);
   const mode = match?.[1]?.toLowerCase();
@@ -52,9 +55,12 @@ export function CouncilPicker({ text, edit, board, group }: { text: string; edit
           <button type="button" className="rounded-md px-3 py-2 text-start hover:bg-menu-hover" onClick={() => {
             setMenu(false); dispatch({ type: "toggleAppSettings", open: true, section: "aiTwin" });
           }}>AI Twin</button>
+          {task && <button type="button" className="rounded-md px-3 py-2 text-start hover:bg-menu-hover"
+            onClick={() => { setMenu(false); setStatus(true); }}>{t("room.kenStatus")}</button>}
         </div>}
       </div>}
       {combined && <small className="basis-full text-ink-secondary">{t("server.roomCouncil.shareTwin")}</small>}
+      {status && group && task && <KenTaskStatus key={group.id + "/" + task.threadId} group={group} task={task} close={() => setStatus(false)}/>}
       {setup && group && <KenBoardSetup group={group} close={enable => { setSetup(null); if (enable && setup === "enable") enableBoard(); }} />}
     </div>
   );

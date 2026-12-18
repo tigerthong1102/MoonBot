@@ -444,6 +444,8 @@ export const EXCERPT_SUMMARY_HEADER = "Historical excerpts in chronological orde
 
 /** One transcript line, serialized as stored. */
 export interface WireMessage extends ServerTextLine, HelperIntroField, SetupCardFields, WaitLineField, CheckBackLineField, HandoffStatusField, BugReportField, EmailDraftField, DraftBlockField, WorkBotMessageFields {
+  /** Only on Ken's final post. Excerpts stay bound to the visible source. */
+  kenDecision?: "board" | "twin" | "solo";
   roomRequest?: { id: string; phase: "request" | "result" };
   id: string;
   role: "bot" | "user";
@@ -791,6 +793,9 @@ export type GroupDefaultResponder =
 
 /** One independent conversation inside a user-created channel. */
 export interface GroupTask extends TaskCreation {
+  /** Owner-published checkpoint. The live phase is projected from task and message events. */
+  kenBrief?: { at: number; progress: string; blocker: string; next: string };
+  kenPulse?: "request" | "reply" | "issue";
   threadId: string;
   /** Replies in this conversation that have not been read. */
   unread?: boolean;

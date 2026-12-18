@@ -10,6 +10,7 @@ import { MAX_TWIN_HISTORY_MESSAGES } from "../twin-evidence-limits.ts";
 import { fingerprintDesktopTwinRows, type TwinReceiptFingerprint } from "../desktop-twin-provenance.ts";
 import { twinSourceIndex, type ReviewedTwinSource, type TwinExampleSource } from "../ai-twin-lesson-sources.ts";
 import { createHash, randomUUID } from "node:crypto";
+import { kenRoomStatus } from "../ken-room-status.ts";
 import { createAiTwinStore } from "../ai-twin.ts";
 import { indirectTwinMessage, unresolvedIndirectTwinEvidence, hasExplicitTwinCorrection, hasInlineTwinAnswer, hasMultipleTwinAnswers, hasTwinAnswerMarker, hasTwinQuestionAncestor, hasAmbiguousTwinAnswerQuestion, hasUnlabeledTwinPair, hasUnboundTwinAnswer, hasWrappedTwinQuestion, isIndependentTwinQuestion, isTwinAcknowledgment, MAX_TWIN_EVIDENCE_ROWS, recentTwinStyle, TWIN_STYLE_SAMPLE_LIMIT, twinEvidenceHash, twinHasMultipleQuestions, twinHasQuestionMarker, twinLearningSample, twinLearningText, twinLearningView, twinSourceRows, twinSupplementalEvidence, type TwinLearningRow } from "../ai-twin-learning.ts";
 import { twinLessonKey } from "../ai-twin-lessons.ts";
@@ -735,7 +736,13 @@ export function createAiTwinHost(deps: {
         (!desktopOwner(auth) && !phone(auth) && !signedIn(auth)) || deps.roomSendRefused(auth, threadId)) return;
     const visible = deps.visible(auth);
     if (!visible.group(group.id) || !visible.thread(threadId)) return;
-    try { return privateStore.roomReply(group.id, question); }
+    try {
+      const status = kenRoomStatus(store, group.id, threadId);
+      if (!status) return;
+      // Status can invalidate a queued reply, but cannot grant or rewrite a lesson.
+      const match = privateStore.roomReply(group.id, question);
+      if (match) return { ...match, checkpoint: createHash("sha256").update(status.revision).digest("hex") };
+    }
     catch { return; }
   }
 
@@ -776,7 +783,7 @@ export function createAiTwinHost(deps: {
   const reply: NonNullable<ChannelRouteDeps["twinReply"]> = ({ auth, group, threadId, text, replyTo, sendId }, working) => {
     const match = roomAnswer(auth, group, threadId, text);
     if (!match) return;
-    if (working) return { pending: { twinId: match.twinId, revision: match.revision, actor: queueActor(auth) } };
+    if (working) return { pending: { twinId: match.twinId, revision: match.revision, checkpoint: match.checkpoint, actor: queueActor(auth) } };
     return { message: publish(threadId, { text, replyToId: replyTo?.id, sendId, sender: deps.sender(auth) }, match.answer) };
   };
 
@@ -792,6 +799,8 @@ export function createAiTwinHost(deps: {
         const prompt = path.find(m => m.id === row.replyToId && m.role === "user" && m.kind === "text");
         const question = /^(?:@AI ?Twin(?:[,:：]\s*|\s+)|\/twin\s+)(\S[\s\S]*)$/i.exec(prompt?.text ?? "")?.[1];
         if (!question) return;
+        const status = kenRoomStatus(store, group.id, threadId);
+        if (!status) return;
         const match = privateStore.roomReply(group.id, question);
         if (match && match.answer === row.text && redactSecretsInText(row.text) === row.text) return row;
       } catch { return; }
@@ -802,7 +811,7 @@ export function createAiTwinHost(deps: {
       if (!pending) return "cancelled" as const;
       const auth = liveActor(pending.actor);
       const match = auth && roomAnswer(auth, group, threadId, item.text);
-      if (!match || match.twinId !== pending.twinId || match.revision !== pending.revision) return "cancelled" as const;
+      if (!match || match.twinId !== pending.twinId || match.revision !== pending.revision || match.checkpoint !== pending.checkpoint) return "cancelled" as const;
       publish(threadId, {
         text: item.text, replyToId: item.replyToId, sendId: item.sendId, sender: item.sender, queueId: item.id,
       }, match.answer);

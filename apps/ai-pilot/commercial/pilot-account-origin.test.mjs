@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { pilotAccountOrigin } from "./pilot-account-origin.mjs";
+import { pilotAccountOrigin } from "../pilot-account-origin.mjs";
 
 test("the pilot never defaults to the upstream operator or shares an account outside the configured HTTPS origin", () => {
   for (const value of [

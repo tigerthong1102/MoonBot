@@ -228,3 +228,21 @@ can defeat these comparisons. Inspect every release visually, including store
 images, installers, default avatars and the updater payload. A match places the
 artifact on hold for review. It is not a legal determination about that image.
 Keep origin statements and upstream NOTICE entries intact.
+
+### Gallery and managed AI
+
+The web, desktop, npm and Docker payloads must retain the gallery catalog,
+reviewed PNGs and the Unicode data license next to them. The Android and
+iOS packages must also contain the reviewed dictionary. Check each copy,
+including widgets. The shared dictionary is built from localized data
+described in BRANDING_AUDIT.md. Keep the Unicode permission notice when
+redistributing that data separately.
+
+Before enabling paid AI, verify both published account languages point to
+the managed AI section of the current terms, privacy and refund pages.
+Record the reviewed provider routes and the exact conditions that apply
+to each model. Republish changed terms and advance managedTermsRevision
+together before enabling changed conditions. Verify that a signed-in
+user can decline and still manage or cancel an existing subscription.
+Test with a disposable account fixture. A successful receipt test
+does not authorize additional providers, sales or production deployment.

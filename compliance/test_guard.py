@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 import unittest
 import zipfile
 
-from artifact import REQUIRED, check, component_report, desktop_notices
+from artifact import REQUIRED, check, check_gallery, component_report, desktop_notices, gallery_inputs
 from inputs import verify
 from guard import ROOT, Guard, sha, windows
 
@@ -160,12 +160,36 @@ class Boundaries(unittest.TestCase):
             tip = save()
             self.assertTrue(any('derivative' in i for i in self.guard.post(tmp,base,tip)))
 
+    def test_each_gallery_requires_its_own_notice_assets_and_dictionary(self):
+        for product in ('web', 'desktop', 'npm', 'container', 'ios', 'android'):
+            expected = gallery_inputs(self.guard.policy, product)
+            self.assertEqual(sum(name.endswith('.png') for name in expected), 132)
+            self.assertEqual(any(name.endswith('words.json') for name in expected), product in ('ios','android'))
+            files = {'app/'+path:digest for path,digest in expected.items()}
+            check_gallery(files, self.guard.policy, product)
+            for name in files:
+                if name.endswith(('UNICODE-LICENSE.txt','words.json','animal-snake-2.png','catalog.json')):
+                    with self.subTest(product=product, name=name):
+                        broken = dict(files)
+                        broken['unrelated/'+name] = broken.pop(name)
+                        with self.assertRaisesRegex(ValueError, 'gallery'):
+                            check_gallery(broken, self.guard.policy, product)
+                        broken[name] = sha(b'outdated')
+                        with self.assertRaisesRegex(ValueError, 'gallery'):
+                            check_gallery(broken, self.guard.policy, product)
+        widget = {'Widget.appex/'+path:digest for path,digest in gallery_inputs(self.guard.policy,'ios').items()}
+        with self.assertRaisesRegex(ValueError, 'application gallery'):
+            check_gallery(widget, self.guard.policy, 'ios')
+
     def test_appledouble_cannot_replace_or_invalidate_a_notice(self):
         with TemporaryDirectory() as tmp:
             target = Path(tmp)/'device.zip'
             output = Path(tmp)/'device.cdx.json'
             def archive(notice):
                 with zipfile.ZipFile(target,'w') as package:
+                    for file in (ROOT/'public/animals').iterdir():
+                        package.writestr('App/animals/'+file.name,file.read_bytes())
+                    package.writestr('App/animal-library/words.json',(ROOT/'shared/animal-library/words.json').read_bytes())
                     for name in REQUIRED['ios']:
                         if name.startswith('PdfSandbox/'):
                             data = b'fixture'
@@ -181,7 +205,7 @@ class Boundaries(unittest.TestCase):
                         package.writestr('App/'+name,data)
             archive('intact')
             check('ios',target,'0'*40,output)
-            self.assertEqual(len(json.loads(output.read_text())['components']),2*len(REQUIRED['ios']))
+            self.assertEqual(len(json.loads(output.read_text())['components']),2*len(REQUIRED['ios'])+len(gallery_inputs(self.guard.policy,'ios')))
             for mode in ['absent','changed']:
                 archive(mode)
                 with self.assertRaisesRegex(ValueError,'blocked'):

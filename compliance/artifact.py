@@ -115,6 +115,39 @@ def desktop_notices(files, policy):
         require(files.get(root+'licenses/'+name) == digest, 'Missing or stale desktop attribution '+name)
 
 
+def gallery_inputs(policy, product):
+    if product not in ('web', 'npm', 'desktop', 'container', 'ios', 'android'):
+        return {}
+    folder = 'assets/' if product == 'android' else 'animals/'
+    files = {folder+'UNICODE-LICENSE.txt': policy['notices']['public/animals/UNICODE-LICENSE.txt'],
+             folder+'catalog.json': sha((ROOT/'public/animals/catalog.json').read_bytes())}
+    for path, review in policy['reviews'].items():
+        if path.startswith('public/animals/') and path.endswith('.png'):
+            files[folder+Path(path).name] = review['sha256']
+    if product in ('ios', 'android'):
+        location = 'animal-library/' if product == 'ios' else folder
+        files[location+'words.json'] = policy['reviews']['shared/animal-library/words.json']['sha256']
+    return files
+
+
+def check_gallery(files, policy, product):
+    expected = gallery_inputs(policy, product)
+    if not expected:
+        return
+    marker = 'assets/catalog.json' if product == 'android' else 'animals/catalog.json'
+    roots = {name[:-len(marker)] for name in files if name == marker or name.endswith('/'+marker)}
+    require(roots, 'Missing gallery catalog')
+    for prefix in roots:
+        for path, digest in expected.items():
+            require(files.get(prefix+path) == digest, 'Missing or stale gallery input '+prefix+path)
+    # A widget or another bundle must not supply the notice on behalf of the app.
+    if product == 'ios':
+        require(any('.appex/' not in root for root in roots), 'Missing application gallery')
+        for path in files:
+            if path == 'animal-library/words.json' or path.endswith('/animal-library/words.json'):
+                require(path[:-len('animal-library/words.json')] in roots, 'Missing gallery notice for '+path)
+
+
 def check(product, target, head, output, release=False):
     guard = Guard()
     excluded_names, excluded_bytes = exclusions()
@@ -172,6 +205,7 @@ def check(product, target, head, output, release=False):
                 path = 'public/novnc-NOTICE.txt' if name.endswith('novnc-NOTICE.txt') else ('LICENSE' if name.endswith('LICENSE.txt') else 'NOTICE')
                 if digest != guard.policy['notices'][path]:
                     problems.append('Stale attribution '+name)
+    check_gallery(files,guard.policy,product)
     if product == 'desktop':
         desktop_notices(files,guard.policy)
     for suffix in REQUIRED[product]:

@@ -7,7 +7,7 @@ import posixpath
 from pathlib import Path, PurePosixPath
 import tarfile
 
-from artifact import component_report
+from artifact import component_report, gallery_inputs
 from inputs import exclusions
 from guard import Guard, ROOT, denied_path, require, sha
 
@@ -89,6 +89,7 @@ def verify_layer_input(name, digest, required, excluded):
 def inventory(image, output, cloud_home=False):
     guard = Guard()
     required = cloud_home_inputs(guard.policy) if cloud_home else {}
+    required.update({'app/dist/'+path: digest for path, digest in gallery_inputs(guard.policy, 'web').items()})
     excluded_names, excluded_bytes = exclusions()
     components, visible, packages, modules = [], {}, {}, {}
     layers = 0

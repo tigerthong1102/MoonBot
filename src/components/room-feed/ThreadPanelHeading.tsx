@@ -58,7 +58,11 @@ export function ThreadPanelHeading({ group, task, messages, working, work, onClo
     onArchive: (thread, archivedAt) => { if (archivedAt !== null) onClose(); actions.onArchive(thread, archivedAt); },
     deletable: (group.tasks?.length ?? 1) > 1,
     extra: (done) => <>
-      {statusId && <button type="button" data-thread-status="" className={ITEM} aria-haspopup="dialog" onClick={() => { done(); setViewing(statusId); }}>
+      {statusId && <button type="button" data-thread-status="" className={ITEM} aria-haspopup="dialog" onClick={() => {
+        moreRef.current?.focus({ preventScroll: true });
+        done();
+        setViewing(statusId);
+      }}>
         <Activity size={16} aria-hidden="true" />{t("room.kenStatus")}
       </button>}
       <button type="button" data-thread-find="" className={ITEM} onClick={() => { done(); requestChatFind(task.threadId); }}>

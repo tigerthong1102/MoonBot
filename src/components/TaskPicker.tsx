@@ -116,6 +116,7 @@ function ConversationTaskPicker({
   const [draft, setDraft] = useState("");
   const [query, setQuery] = useState("");
   const ref = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
   const dismissTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const finishingRename = useRef(false);
   const now = useRelativeNow();
@@ -227,6 +228,7 @@ function ConversationTaskPicker({
   return (
     <div className="relative" ref={ref}>
       <button
+        ref={trigger}
         type="button"
         onClick={() => {
           if (open) closeMenu();
@@ -413,7 +415,11 @@ function ConversationTaskPicker({
           </div>
           <div role="separator" className={MENU_ITEM_SEPARATOR} />
           {openStatus && <button type="button" data-thread-status="" aria-haspopup="dialog"
-            onClick={() => { closeMenu(); openStatus(); }}
+            onClick={() => {
+              trigger.current?.focus({ preventScroll: true });
+              closeMenu();
+              openStatus();
+            }}
             className="flex min-h-8 w-full items-center gap-2 rounded-md px-2 py-1.5 text-start text-[14px] text-ink hover:bg-menu-hover touch:min-h-11">
             <Activity size={16} className="text-ink-secondary" aria-hidden /> {t("room.kenStatus")}
           </button>}

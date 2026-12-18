@@ -78,14 +78,14 @@ it("keeps the draft clean while sending the selected advisor exactly once in the
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(editor, question);
     editor.dispatchEvent(new Event("input", { bubbles: true }));
   });
-  const toggles = () => container.querySelectorAll<HTMLInputElement>('[role="switch"]');
+  const toggles = () => container.querySelectorAll<HTMLButtonElement>('[role="switch"]');
   expect(toggles()).toHaveLength(2);
   flushSync(() => toggles()[0]!.click());
   expect(editor.value).toBe(question);
-  expect(toggles()[0]!.checked).toBe(true);
+  expect(toggles()[0]!.getAttribute("aria-checked")).toBe("true");
   flushSync(() => toggles()[1]!.click());
-  expect(toggles()[0]!.checked).toBe(true);
-  expect(toggles()[1]!.checked).toBe(true);
+  expect(toggles()[0]!.getAttribute("aria-checked")).toBe("true");
+  expect(toggles()[1]!.getAttribute("aria-checked")).toBe("true");
   expect(editor.value).toBe(question);
   flushSync(() => editor.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", bubbles: true })));
   await vi.waitFor(() => expect(dispatched()).toContain("sendGroup"));
@@ -93,21 +93,21 @@ it("keeps the draft clean while sending the selected advisor exactly once in the
   expect(sends).toHaveLength(1);
   expect(sends[0]).toMatchObject({ threadId: group.threadId, text: "/council --board-twin " + question });
   expect(editor.value).toBe("");
-  expect(toggles()[0]!.checked).toBe(false);
+  expect(toggles()[0]!.getAttribute("aria-checked")).toBe("false");
 });
 
 it.each([0, 1])("keeps attachment-only drafts out of ordinary group sends for advisor %i", async index => {
   const group: Group = { ...room(null), threadId: "guard-" + index, working: false,
     councilAvailable: true, kenBoardAvailable: true, kenBoardState: "ready" };
   render(group);
-  const toggle = container.querySelectorAll<HTMLInputElement>('[role="switch"]')[index]!;
+  const toggle = container.querySelectorAll<HTMLButtonElement>('[role="switch"]')[index]!;
   flushSync(() => toggle.click());
   flushSync(() => appendDraftAttachments("group:room:" + group.threadId, [{ kind: "paste", id: "p1", text: "private", size: 7, lines: 1 }]));
   const editor = container.querySelector("textarea")!;
   expect(editor.value).toBe("");
   flushSync(() => editor.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", bubbles: true })));
   await vi.waitFor(() => expect(container.textContent).toContain(t("server.roomCouncil.textOnly")));
-  expect(toggle.checked).toBe(true);
+  expect(toggle.getAttribute("aria-checked")).toBe("true");
   expect(dispatched()).not.toContain("sendGroup");
 });
 

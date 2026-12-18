@@ -74,6 +74,16 @@ describe("task picker IME keyboard handling", () => {
     delete document.documentElement.dataset.reducedMotion;
   });
 
+  it("returns focus to All threads after dismissing Status", () => {
+    const trigger = host.querySelector<HTMLButtonElement>("button")!;
+    const item = host.querySelector<HTMLButtonElement>("[data-thread-status]")!;
+    item.focus();
+    flushSync(() => item.click());
+    press(document.querySelector("dialog footer button")!, "Escape");
+    expect(document.querySelector("dialog")).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+  });
+
   it("opens only the current room's Status inside the thread picker and dismisses it on switch", () => {
     const status = host.querySelector<HTMLButtonElement>("[data-thread-status]")!;
     expect(status.textContent?.trim()).toBe("Status");

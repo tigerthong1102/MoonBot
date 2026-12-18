@@ -729,6 +729,56 @@ final class SessionRequestTests: XCTestCase {
     }
 
     @MainActor
+    func testAccountSearchRetriesFromTheLastConnectedParent() async throws {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [DeferredResponseProtocol.self]
+        let transport = URLSession(configuration: config)
+        defer { transport.invalidateAndCancel(); DeferredResponseProtocol.started = nil }
+        let origin = "https://mobile.example.invalid"
+        var connection = try XCTUnwrap(Connection.parse(origin))
+        connection.serverEnvironmentId = "startupbot-mobile:" + origin
+        var shown = try bot()
+        shown.activeLeafId = "d"
+        shown.hasMore = true
+        shown.messages = try JSONDecoder().decode([Message].self, from: Data(
+            #"[{"id":"d","role":"bot","kind":"text","at":4,"parentId":"c"}]"#.utf8))
+        let session = Session(fixtureClient: CompanionClient(connection: connection, token: "sb_mobile_fixture", session: transport),
+                              fleet: Fleet(bots: [shown], groups: []))
+        let hit = try JSONDecoder().decode(SearchHit.self, from: Data(#"""
+        {"threadId":"thread","messageId":"a","at":1,"role":"bot","kind":"text","snippet":"A","matchStart":0,"matchLength":1,"botId":"bot","name":"Fixture","onActivePath":true}
+        """#.utf8))
+        DeferredResponseProtocol.resetRequests()
+        DeferredResponseProtocol.started = {
+            let requests = DeferredResponseProtocol.requests()
+            if requests.last?.url?.path == "/.well-known/openmausbot/environment" {
+                try? DeferredResponseProtocol.finish(status: 200, body: #"{"environmentId":"startupbot-mobile:https://mobile.example.invalid","label":"Fixture"}"#)
+                return
+            }
+            let reads = requests.filter { $0.url?.path == "/api/threads/thread/messages" }.count
+            if reads == 2 {
+                try? DeferredResponseProtocol.finish(status: 503, body: "{}")
+                return
+            }
+            let page = reads == 1
+                ? #"{"messages":[{"id":"c","parentId":"b","role":"bot","kind":"text","at":3}],"hasMore":true,"activeLeafId":"d"}"#
+                : #"{"messages":[{"id":"a","role":"bot","kind":"text","at":1},{"id":"b","parentId":"a","role":"bot","kind":"text","at":2}],"hasMore":false,"activeLeafId":"d"}"#
+            try? DeferredResponseProtocol.finish(status: 200, body: page)
+        }
+        let interrupted = await session.open(hit)
+        XCTAssertNil(interrupted)
+        XCTAssertEqual(session.state.transcript(forThread: "thread").map(\.id), ["c", "d"])
+        XCTAssertEqual(session.state.hasMore["thread"], true)
+        let retry = await session.open(hit)
+        XCTAssertNotNil(retry)
+        XCTAssertEqual(session.state.visibleTranscript(forThread: "thread").map(\.id), ["a", "b", "c", "d"])
+        XCTAssertEqual(session.state.hasMore["thread"], false)
+        XCTAssertEqual(DeferredResponseProtocol.requests().compactMap { request in
+            request.url.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false) }?
+                .queryItems?.first(where: { $0.name == "around" })?.value
+        }, ["c", "b", "b"])
+    }
+
+    @MainActor
     func testSearchLandingCannotFocusOrMergeIntoAReplacementRuntime() async throws {
         let target = try bot()
         let hit = try JSONDecoder().decode(SearchHit.self, from: Data(#"""

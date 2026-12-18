@@ -32,6 +32,7 @@ final class ThreadNavigationUITests: XCTestCase {
     @MainActor
     func testRosterShowsFolderThreadsAndSwitchesLocally() {
         let app = launchPreview()
+        XCTAssertTrue(app.staticTexts["paired-computer-status"].exists)
         openGmail(in: app)
         assertThread("Triage Gmail", in: app)
 
@@ -109,6 +110,82 @@ final class ThreadNavigationUITests: XCTestCase {
         XCTAssertTrue(done.waitForExistence(timeout: 5))
         done.tap()
         XCTAssertEqual(input.value as? String, "Unsent manual command draft")
+    }
+
+    @MainActor
+    func testFirstSendOffersInlineSharingWithoutAModalAndPreservesDeclinedDraft() {
+        let app = launchPreview(standalone: true)
+        app.buttons["threads-toggle.preview-pepper"].tap()
+        app.buttons["thread.preview-icloud"].tap()
+        assertThread("Triage iCloud", in: app)
+        XCTAssertFalse(app.alerts.firstMatch.exists)
+        let action = app.buttons["Allow and send"]
+        XCTAssertFalse(action.exists)
+        let input = app.descendants(matching: .any).matching(identifier: "message-input").firstMatch
+        input.tap()
+        input.typeText("Review the orchard notes")
+        XCTAssertTrue(action.waitForExistence(timeout: 5))
+        XCTAssertTrue(action.isHittable)
+        XCTAssertFalse(app.alerts.firstMatch.exists)
+        app.buttons["Not now"].tap()
+        XCTAssertFalse(action.exists)
+        waitForDraft("Review the orchard notes", in: input)
+        app.buttons["Send message"].tap()
+        XCTAssertTrue(action.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.alerts.firstMatch.exists)
+        waitForDraft("Review the orchard notes", in: input)
+    }
+
+    @MainActor
+    func testComputerSuggestionIsOptionalAndOnlyInAccountChat() {
+        func openExample(standalone: Bool) -> XCUIApplication {
+            let app = launchPreview(standalone: standalone, computerHelp: true)
+            app.buttons["threads-toggle.preview-pepper"].tap()
+            let thread = app.buttons["thread.preview-help"]
+            XCTAssertTrue(thread.waitForExistence(timeout: 5))
+            thread.tap()
+            XCTAssertTrue(app.descendants(matching: .any)["message-input"].waitForExistence(timeout: 5))
+            return app
+        }
+        let app = openExample(standalone: true)
+        let link = app.descendants(matching: .any)["desktop-download"]
+        XCTAssertTrue(link.waitForExistence(timeout: 5))
+        XCTAssertTrue(link.label.contains("startupbot.ai/en/download"))
+        let copy = app.buttons["desktop-copy-link"]
+        XCTAssertTrue(copy.isHittable)
+        recordScreenshot("Optional computer choices", in: app)
+        copy.tap()
+        XCTAssertEqual(copy.label, "Copied")
+        let input = app.descendants(matching: .any)["message-input"]
+        input.tap()
+        input.typeText("Explain the formula instead")
+        waitForDraft("Explain the formula instead", in: input)
+        app.terminate()
+        let paired = openExample(standalone: false)
+        XCTAssertFalse(paired.buttons["desktop-copy-link"].exists)
+        XCTAssertFalse(paired.descendants(matching: .any)["desktop-download"].exists)
+    }
+
+    @MainActor
+    func testStandaloneRosterAndComposerOnlyOfferAccountActions() {
+        let app = launchPreview(standalone: true)
+        XCTAssertTrue(app.staticTexts["Threads"].exists)
+        XCTAssertFalse(app.staticTexts["paired-computer-status"].exists)
+        recordScreenshot("Account threads without a computer status", in: app)
+        XCTAssertTrue(app.buttons["New thread"].exists)
+        XCTAssertFalse(app.buttons["New bot"].exists)
+        XCTAssertFalse(app.buttons["New group"].exists)
+        openGmail(in: app)
+        let more = app.buttons["More"]
+        XCTAssertTrue(more.waitForExistence(timeout: 5))
+        more.tap()
+        func action(_ title: String) -> XCUIElement {
+            app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
+        }
+        XCTAssertTrue(action("Import text").waitForExistence(timeout: 5))
+        XCTAssertTrue(action("Model").exists)
+        XCTAssertFalse(action("Photo Library").exists)
+        XCTAssertFalse(action("Watch computer").exists)
     }
 
     @MainActor
@@ -204,7 +281,7 @@ final class ThreadNavigationUITests: XCTestCase {
     }
 
     @MainActor
-    private func launchPreview(standalone: Bool = false) -> XCUIApplication {
+    private func launchPreview(standalone: Bool = false, computerHelp: Bool = false) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.terminate()
@@ -215,6 +292,7 @@ final class ThreadNavigationUITests: XCTestCase {
             "-companion.onboarding.welcomeSeen", "YES",
             "-companion.onboarding.notificationsSeen", "YES"
         ]
+        if computerHelp { app.launchArguments.append("-computer-help-preview") }
         if standalone { app.launchArguments.append("-standalone-threads-preview") }
         app.launch()
         let roster = app.buttons["threads-toggle.preview-pepper"]

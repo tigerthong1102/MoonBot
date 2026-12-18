@@ -126,7 +126,7 @@ export async function workspaceRoutes(api, config, key, remember, verifyCandidat
     key,
   );
   if (!approved) {
-    const policy = policyFor(data, config.guardrail);
+    const policy = policyFor(data, config.guardrail, config.environment);
     const { data: rows } = await api("models");
     const catalog = liveCatalog(rows, policy);
     if (verifyCandidate) {
@@ -367,7 +367,7 @@ export function inference(s, config, api = openRouter()) {
     if (approved)
       check(approved.includes(model) && matchesPolicy(policy.data, guardrail, approved), "guardrail_review");
     else {
-      const active = policyFor(policy.data, guardrail);
+      const active = policyFor(policy.data, guardrail, s.environment);
       check(active.version(selected.pin) && active.provider(selected.tag), "guardrail_review");
     }
     return open(master, scope(g, k), k.sealed);
@@ -533,7 +533,7 @@ export function inference(s, config, api = openRouter()) {
         output: 2,
       };
     } else {
-      const allowed = policyFor(policy, guardrail);
+      const allowed = policyFor(policy, guardrail, s.environment);
       const item = liveCatalog(rows, allowed).get(model);
       const previous = prices.get(model);
       check(item && (!previous || item.pin === previous.pin), "model_unavailable");

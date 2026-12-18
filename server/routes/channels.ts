@@ -372,6 +372,9 @@ export function createChannelRoutes(deps: ChannelRouteDeps): RouteHandler {
         if (field) return json(res, 403, { error: `forbidden: this session may rename or mark a room, not change "${field}" (needs the admin scope)` });
       }
       const renamed = store.group(m[1]);
+      if (body?.expectedMemberIds !== undefined && (!renamed || JSON.stringify(renamed.memberIds) !== JSON.stringify(body.expectedMemberIds))) {
+        return json(res, 409, { error: "Group membership changed. Review the current members and try again." });
+      }
       if (renamed && body && typeof body === "object" &&
         ((body.name !== undefined && body.name !== renamed.name) || (body.bulletin !== undefined && body.bulletin !== (renamed.bulletin ?? "")))) {
         const notYours = cloudThreadRefusal(auth, renamed.threadId);
@@ -551,6 +554,7 @@ export function createChannelRoutes(deps: ChannelRouteDeps): RouteHandler {
               return { ok: true as const, queued: true as const, queueId: queued.id, threadId };
             }
           }
+          if (/^\/twin(?:\s|$)/i.test(text)) throw Object.assign(new Error("AI Twin needs an approved answer for this question in this group. Check AI Twin → Answer in groups."), { status: 409 });
           const members = current.memberIds.map((id) => store.bot(id)).filter((bot): bot is BotRecord => Boolean(bot));
           // A new pick only (a retry above keeps its receipt): every page bot must still be here and free to answer.
           const pageBotIds = roomPickBots(pick);

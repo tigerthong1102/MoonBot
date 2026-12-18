@@ -14937,6 +14937,8 @@
   "server.roomCouncil.critique": "Critique",
   "server.roomCouncil.summary": "Chair’s synthesis",
   "room.council": "AI council",
+  "room.councilSetup": "Choose one CEO and two advisors from different model families. Saving adds the selected bots to this group.",
+  "room.councilTwin": "AI Twin uses only approved answers for this group. Set them up in AI Twin → Answer in groups.",
   "room.kenBoard": "Ken’s board · 5–7 AI calls, extra tokens",
   "server.roomCouncil.boardMissing": "Add Ken and at least two advisors with distinct active models from Claude, GPT or Grok. No AI calls were made.",
   "room.councilCritique": "Include critique round",

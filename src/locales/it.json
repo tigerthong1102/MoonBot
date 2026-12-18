@@ -14295,6 +14295,8 @@
   "server.roomCouncil.critique": "Critica",
   "server.roomCouncil.summary": "Sintesi della presidenza del consiglio",
   "room.council": "Consiglio dell'AI",
+  "room.councilSetup": "Scegli un CEO e due consulenti di famiglie di modelli diverse. Il salvataggio aggiunge i bot scelti al gruppo.",
+  "room.councilTwin": "AI Twin usa solo risposte approvate per questo gruppo. Configurale in AI Twin → Rispondi nei gruppi.",
   "room.kenBoard": "Consiglio di Ken · 5–7 chiamate IA, token extra",
   "server.roomCouncil.boardMissing": "Aggiungi Ken e almeno due consulenti con modelli attivi di famiglie diverse tra Claude, GPT e Grok. Nessuna chiamata IA effettuata.",
   "room.councilCritique": "Includere un giro di critiche",

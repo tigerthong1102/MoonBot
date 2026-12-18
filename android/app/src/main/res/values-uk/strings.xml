@@ -581,6 +581,9 @@
     <string name="always_on_notification_title">StartupBot працює у фоновому режимі</string>
     <string name="always_on_notification_text">Фонове підключення ввімкнено.</string>
     <string name="ui_room_council">Рада ШІ</string>
+    <string name="ui_council_setup">Виберіть директора та двох радників із різних родин моделей. Збереження додасть обраних ботів до групи.</string>
+    <string name="ui_council_twin">AI Twin використовує лише схвалені для цієї групи відповіді. Налаштуйте їх в AI Twin → Відповіді у групах.</string>
+    <string name="ui_council_missing">Додайте Кена та щонайменше двох радників з активними моделями з різних сімейств Claude, GPT або Grok. Викликів ШІ не було.</string>
     <string name="ui_room_ken_board">Рада Кена · 5–7 викликів ШІ, додаткові токени</string>
     <string name="ui_room_council_critique">Додати раунд критичного аналізу</string>
     <string name="ai_twin_title">AI Twin</string>

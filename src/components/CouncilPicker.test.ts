@@ -2,32 +2,101 @@
 import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
-import { expect, it } from "vitest";
-import { CouncilPicker } from "./CouncilPicker";
+import { expect, it, vi } from "vitest";
+import { advisoryPrefix, CouncilPicker } from "./CouncilPicker";
 
-it("keeps the board off by default, shows the cost before selection and preserves the question", () => {
+import { boardRoster } from "./KenBoardSetup";
+import type { Group } from "@/state/store";
+
+const bots = [
+  { id: "k1", name: "Lead", councilRole: "Ken" },
+  { id: "k2", name: "Second", councilRole: "Ken" },
+  { id: "a", name: "A", councilRole: "GPT" },
+  { id: "b", name: "B", councilRole: "GPT" },
+  { id: "c", name: "C", councilRole: "Claude" },
+] as const;
+const save = vi.hoisted(() => vi.fn());
+vi.mock("@/state/api", () => ({ api: save }));
+const dispatch = vi.hoisted(() => vi.fn());
+vi.mock("@/state/store-select", () => ({ useStoreSelector: () => bots, useStoreDispatch: () => dispatch }));
+
+it("preselects only missing roles and does not substitute a second model from the same family", () => {
+  expect(boardRoster([...bots], []).add).toEqual(["a", "c"]);
+  expect(boardRoster([...bots], ["k1", "k2", "b", "c"]).complete).toBe(false);
+  expect(boardRoster([...bots], ["k1", "k2", "b", "c"], "k2").complete).toBe(true);
+  const models = ["gpt-one", "gpt-two", "openai/GPT-one", "gpt-other", "claude-one"];
+  const candidates = bots.map((bot, index) => ({ ...bot, modelSelection: { model: models[index]! } }));
+  expect(boardRoster(candidates, ["k1", "a"])).toEqual({ add: ["b", "c"], complete: true });
+  expect(boardRoster([...bots], ["k2", "b"])).toEqual({ add: ["c"], complete: true });
+  expect(boardRoster(bots.slice(0, 4), ["k1"])).toEqual({ add: ["a"], complete: false });
+});
+
+it("activates with one switch, preserves the question and requires a successful setup before enabling", async () => {
   const container = document.body.appendChild(document.createElement("div"));
   const root = createRoot(container);
-  const question = "Kiểm tra đề xuất\nGiữ quỹ dự phòng.";
+  const question = " Kiểm tra đề xuất\nGiữ quỹ dự phòng.";
   let text = question;
-  const render = (board = true) => flushSync(() => root.render(createElement(CouncilPicker, { text, board, edit: next => { text = next; } })));
-  const inputs = () => [...container.querySelectorAll("input")];
+  const render = (kenBoardState: Group["kenBoardState"] = "ready", threadId = "one") => flushSync(() =>
+    root.render(createElement(CouncilPicker, { key: threadId, text, board: true,
+      group: { id: "team", name: "One", threadId, kenBoardState, memberIds: ["k2", "b"] } as Group,
+      edit: next => { text = next; } })));
+  const toggle = () => flushSync(() => container.querySelector("input")!.click());
+  const buttons = () => [...document.querySelectorAll<HTMLButtonElement>("dialog button:not([aria-label])")];
   try {
     render();
-    expect(inputs()).toHaveLength(1);
-    expect(inputs()[0]?.checked).toBe(false);
-    inputs()[0]!.click();
-    render(false);
-    expect(inputs()).toHaveLength(2);
-    render();
-    expect(container.textContent).toContain("5–7");
-    expect(inputs()[2]?.checked).toBe(false);
-    inputs()[2]!.click();
-    render();
+    expect(container.textContent).toBe("AI CouncilAI Twin");
+    expect(container.querySelectorAll('[role="switch"]')).toHaveLength(2);
+    toggle();
     expect(text).toBe("/council --board " + question);
-    expect(inputs()[1]?.disabled).toBe(true);
-    inputs()[0]!.click();
+    expect(text.slice(advisoryPrefix(text).length)).toBe(question);
     render();
+    toggle();
+    expect(text).toBe(question);
+    render("setup");
+    toggle();
+    expect(document.querySelector("dialog")).toBeTruthy();
+    const options = document.querySelectorAll<HTMLInputElement>("dialog input");
+    expect([...options].map(x => x.disabled)).toEqual([true, false, true, false, false]);
+    expect(text).toBe(question);
+    flushSync(() => buttons()[0]!.click());
+    expect(document.querySelector("dialog")).toBeNull();
+    expect(save).not.toHaveBeenCalled();
+    toggle();
+    save.mockRejectedValueOnce(new Error("Access refused"));
+    buttons()[1]!.click();
+    await vi.waitFor(() => expect(document.querySelector("dialog")?.textContent).toContain("Access refused"));
+    expect(text).toBe(question);
+    save.mockResolvedValueOnce({ group: { kenBoardState: "ready" } });
+    buttons()[1]!.click();
+    await vi.waitFor(() => expect(text).toBe("/council --board " + question));
+    expect(JSON.parse(save.mock.calls[1]![1].body)).toEqual({ expectedMemberIds: ["k2", "b"], expectedKenBoardIds: [], kenBoardIds: ["k2", "b", "c"], memberIds: ["k2", "b", "c"] });
+    render();
+    container.querySelectorAll("input")[1]!.click();
+    expect(text).toBe("/twin " + question);
+    expect(text.slice(advisoryPrefix(text).length)).toBe(question);
+    render();
+    container.querySelectorAll("input")[1]!.click();
+    expect(text).toBe(question);
+    render();
+    const settings = () => flushSync(() => container.querySelector("button")!.click());
+    settings();
+    flushSync(() => container.querySelectorAll("button")[2]!.click());
+    expect(dispatch).toHaveBeenCalledWith({ type: "toggleAppSettings", open: true, section: "aiTwin" });
+    settings();
+    flushSync(() => container.querySelectorAll("button")[1]!.click());
+    expect(document.querySelector("dialog")).toBeTruthy();
+    flushSync(() => document.querySelectorAll<HTMLInputElement>("dialog input")[3]!.click());
+    flushSync(() => document.querySelectorAll<HTMLInputElement>("dialog input")[2]!.click());
+    save.mockResolvedValueOnce({ group: { kenBoardState: "ready" } });
+    buttons()[1]!.click();
+    await vi.waitFor(() => expect(document.querySelector("dialog")).toBeNull());
+    expect(JSON.parse(save.mock.calls[2]![1].body)).toEqual({ expectedMemberIds: ["k2", "b"], expectedKenBoardIds: [],
+      kenBoardIds: ["k2", "c", "a"], memberIds: ["k2", "b", "c", "a"] });
+    expect(text).toBe(question);
+    render("setup");
+    toggle();
+    render("setup", "two");
+    expect(document.querySelector("dialog")).toBeNull();
     expect(text).toBe(question);
   } finally {
     root.unmount();

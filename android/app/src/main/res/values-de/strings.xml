@@ -581,6 +581,9 @@
     <string name="always_on_notification_title">StartupBot läuft im Hintergrund</string>
     <string name="always_on_notification_text">Die Hintergrundverbindung ist aktiviert.</string>
     <string name="ui_room_council">KI-Rat</string>
+    <string name="ui_council_setup">Wähle einen CEO und zwei Berater aus verschiedenen Modellfamilien. Beim Speichern werden die gewählten Bots der Gruppe hinzugefügt.</string>
+    <string name="ui_council_twin">AI Twin nutzt nur für diese Gruppe freigegebene Antworten. Richte sie unter AI Twin → In Gruppen antworten ein.</string>
+    <string name="ui_council_missing">Füge Ken und mindestens zwei Berater mit aktiven Modellen aus verschiedenen Familien hinzu (Claude, GPT oder Grok). Keine KI-Aufrufe erfolgt.</string>
     <string name="ui_room_ken_board">Kens Beirat · 5–7 KI-Aufrufe, zusätzliche Token</string>
     <string name="ui_room_council_critique">Kritikrunde einbeziehen</string>
     <string name="ai_twin_title">AI Twin</string>

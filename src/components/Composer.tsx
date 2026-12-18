@@ -1,4 +1,4 @@
-import { CouncilPicker } from "./CouncilPicker";
+import { advisoryPrefix, CouncilPicker } from "./CouncilPicker";
 import { MobileDraftReceiver } from "./MobileDraftReceiver";
 import { useComposerDraftActions } from "@/lib/use-composer-draft-actions";
 import { ComposerSourceLines } from "./ComposerSourceLines";
@@ -173,7 +173,7 @@ export function Composer({
   const draftId = group
     ? `group:${group.id}:${group.threadId}`
     : `bot:${bot?.id ?? ""}:${bot?.threadId ?? ""}`;
-  const [text, setText, attachments, setAttachments] = useComposerDraft(
+  const [draftText, setText, attachments, setAttachments] = useComposerDraft(
     draftId,
     !group && bot && !state.config?.team ? `bot:${bot.id}` : undefined,
   );
@@ -181,7 +181,10 @@ export function Composer({
   const attachmentPending = useDraftAttachmentPending(draftId);
   const failedSends = useFailedComposerSends(draftId); const picks = mentionPicksFor(draftId);
   const [channelMode, setChannelMode] = useComposerChannelMode(draftId);
-  const { editText, editAttachments } = useComposerDraftActions(draftId, setText, setAttachments);
+  const { editText: editDraft, editAttachments } = useComposerDraftActions(draftId, setText, setAttachments);
+  const commandPrefix = group?.kenBoardState && channelMode === "chat" ? advisoryPrefix(draftText) : "";
+  const text = draftText.slice(commandPrefix.length);
+  const editText = useCallback((value: string) => editDraft(commandPrefix + value), [commandPrefix, editDraft]);
   const restoreDraft = useCallback(
     /** `keepBeside`: the send's pointed parts no longer fit back into the message box, so it waits beside it. */
     (sent: ComposerDraftSnapshot, keepBeside = false) => {
@@ -288,8 +291,8 @@ export function Composer({
     const route = roomRouteForComposer(message, members ?? [], group, picks.ids(message));
     return route.ambiguous || (route.responders.length > 0 && route.responders.every(botSupportsImages));
   };
-  const typedGoalText = !group?.dm ? goalTextFromComposer(text) : null;
-  const effectiveText = typedGoalText ?? text;
+  const typedGoalText = !group?.dm && !commandPrefix ? goalTextFromComposer(text) : null;
+  const effectiveText = typedGoalText ?? (text.trim() ? draftText : text);
   const threadCommandAvailable = !group && Boolean(composerTask);
   const startedThread = Boolean(bot && threadCommandAvailable && !isNewChatThread(threadId) && visibleMessages(bot).length > 0);
   const { command: threadCommand, freshPrompt, run: runThreadCommand, dialog: threadCommandDialog, contextMenu } = useComposerThreadCommand({
@@ -385,7 +388,7 @@ export function Composer({
     const revision = draftRevision(draftId);
     const insert = () => {
       if (draftRevision(draftId) !== revision) return;
-      editText(next.text);
+      if (command.kind === "command" && command.id === "goal") editDraft(next.text); else editText(next.text);
       setCaret(next.caret);
       setDismissedSlashAt(slash.start);
       setChannelMode(command.kind === "command" && command.id === "goal" ? "goal" : "chat");
@@ -563,7 +566,7 @@ export function Composer({
       dispatch({ type: "error", message: t("composer.error.noImages") });
       return;
     }
-    if (group?.councilAvailable && effectiveChannelMode === "chat" && /^\/council(?:\s|$)/i.test(effectiveText.trim()) && attachments.length) {
+    if (group?.councilAvailable && effectiveChannelMode === "chat" && /^\/(?:council|twin)(?:\s|$)/i.test(effectiveText.trim()) && attachments.length) {
       setAttachmentNotice(t("server.roomCouncil.textOnly"));
       return;
     }
@@ -581,7 +584,7 @@ export function Composer({
       draftId: sentDraftId,
       revision: draftRevision(sentDraftId),
       sendId: restoredSendId(sentDraftId) ?? randomUuid(),
-      text: freshPrompt || text,
+      text: freshPrompt || draftText,
       requestText: body,
       attachments: sentThread === threadId ? [...attachments] : sentAttachments,
       ...(sourceReferences.length ? { sourceReferences } : {}),
@@ -710,6 +713,7 @@ export function Composer({
       });
       return;
     }
+    if (commandPrefix) editDraft(text);
     setChannelMode((current) => current === "goal" ? "chat" : "goal");
   };
   const goal = !group?.dm ? { on: effectiveChannelMode === "goal", onToggle: toggleGoal, solo: !group } : undefined;
@@ -773,7 +777,7 @@ export function Composer({
           onEdit={locked ? undefined : editQueued}
         /><FollowConversationSide bot={bot} group={group} />
         {group?.councilAvailable && !group.dm && !locked && channelMode === "chat" && (
-          <CouncilPicker text={text} edit={editText} board={group.kenBoardAvailable === true} />
+          <CouncilPicker key={threadId} group={group} text={draftText} edit={editDraft} board={group.kenBoardAvailable === true} />
         )}
         <div className="relative">
           {/* Plain canvas from the composer's middle down, so the transcript wraps the corners of its top half. The

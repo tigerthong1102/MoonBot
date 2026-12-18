@@ -581,6 +581,9 @@
     <string name="always_on_notification_title">StartupBot이 백그라운드에서 실행 중</string>
     <string name="always_on_notification_text">백그라운드 연결이 켜져 있습니다.</string>
     <string name="ui_room_council">AI 협의회</string>
+    <string name="ui_council_setup">CEO 한 명과 서로 다른 모델 계열의 자문 두 명을 선택하세요. 저장하면 선택한 봇이 이 그룹에 추가됩니다.</string>
+    <string name="ui_council_twin">AI Twin은 이 그룹에서 승인된 답변만 사용합니다. AI Twin → 그룹에서 답변에서 설정하세요.</string>
+    <string name="ui_council_missing">Ken과 함께 Claude, GPT, Grok 중 서로 다른 계열의 활성 모델을 쓰는 자문 봇을 두 개 이상 추가하세요. 아직 AI를 호출하지 않았습니다.</string>
     <string name="ui_room_ken_board">Ken 자문단 · AI 호출 5~7회, 추가 토큰 사용</string>
     <string name="ui_room_council_critique">비판적 검토 단계 포함</string>
     <string name="ai_twin_title">AI Twin</string>

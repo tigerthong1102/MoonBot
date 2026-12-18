@@ -410,6 +410,7 @@ data class Bot(
     /** Desktop sidebar section. Missing or blank means the built-in Bots area. */
     val section: String? = null,
     val chiefOfStaff: Boolean? = null,
+    val councilRole: String? = null,
     /** ask, auto, full, or custom; null when paired to an older harness. */
     val approvalMode: String? = null,
     val autoApprove: Boolean? = null,
@@ -492,6 +493,8 @@ data class Room(
     val hasMore: Boolean? = null,
     val councilAvailable: Boolean = false,
     val kenBoardAvailable: Boolean = false,
+    val kenBoardState: String? = null,
+    val kenBoardIds: List<String>? = null,
 )
 
 @Serializable(with = FleetSerializer::class)

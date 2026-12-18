@@ -536,6 +536,9 @@
     <string name="always_on_notification_title">O StartupBot está em segundo plano</string>
     <string name="always_on_notification_text">A conexão em segundo plano está ativada.</string>
     <string name="ui_room_council">Conselho de IA</string>
+    <string name="ui_council_setup">Escolha um CEO e dois consultores de famílias de modelos diferentes. Ao salvar, os bots escolhidos entrarão neste grupo.</string>
+    <string name="ui_council_twin">O AI Twin só usa respostas aprovadas para o grupo. Configure em AI Twin → Responder em grupos.</string>
+    <string name="ui_council_missing">Adicione Ken e pelo menos dois consultores com modelos ativos de famílias distintas entre Claude, GPT e Grok. Nenhuma chamada de IA foi feita.</string>
     <string name="ui_room_ken_board">Conselho do Ken · 5 a 7 chamadas de IA, tokens extras</string>
     <string name="ui_room_council_critique">Incluir rodada de críticas</string>
     <string name="ai_twin_title">AI Twin</string>

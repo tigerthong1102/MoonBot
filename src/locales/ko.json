@@ -9357,6 +9357,8 @@
   "server.roomCouncil.critique": "비평",
   "server.roomCouncil.summary": "의장의 종합 답변",
   "room.council": "AI 협의회",
+  "room.councilSetup": "CEO 한 명과 서로 다른 모델 계열의 자문 두 명을 선택하세요. 저장하면 선택한 봇이 이 그룹에 추가됩니다.",
+  "room.councilTwin": "AI Twin은 이 그룹에서 승인된 답변만 사용합니다. AI Twin → 그룹에서 답변에서 설정하세요.",
   "room.kenBoard": "Ken 자문단 · AI 호출 5~7회, 추가 토큰 사용",
   "server.roomCouncil.boardMissing": "Ken과 함께 Claude, GPT, Grok 중 서로 다른 계열의 활성 모델을 쓰는 자문 봇을 두 개 이상 추가하세요. 아직 AI를 호출하지 않았습니다.",
   "room.councilCritique": "비평 라운드 포함",

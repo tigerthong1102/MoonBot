@@ -14357,6 +14357,8 @@
   "server.roomCouncil.critique": "批評",
   "server.roomCouncil.summary": "委員會主席總結",
   "room.council": "人工智慧委員會",
+  "room.councilSetup": "選擇一位 CEO 和兩位使用不同系列模型的顧問。儲存後會將所選機器人加入此群組。",
+  "room.councilTwin": "AI Twin 僅使用此群組已核准的回覆。請前往 AI Twin → 群組回覆設定。",
   "room.kenBoard": "Ken 顧問團 · 呼叫 AI 5–7 次，額外使用權杖",
   "server.roomCouncil.boardMissing": "請加入 Ken 及至少兩位顧問，並分別使用 Claude、GPT 或 Grok 中不同系列的可用模型。尚未呼叫 AI。",
   "room.councilCritique": "包括批評輪",

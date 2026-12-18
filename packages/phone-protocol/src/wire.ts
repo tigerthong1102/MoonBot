@@ -260,6 +260,7 @@ export const helperModelAllowed = (bot: { helperModel?: unknown }): boolean => b
 /** A bot as a client may see it. avatarUrl is always present (null when the
  * bot has none). */
 export interface WireBot extends DefaultBotFields, BotAccessFields {
+  councilRole?: "Ken" | "Claude" | "GPT" | "Grok" | null;
   /** Public identifier for group invitations, when assigned. */
   groupUsername?: string;
   waitingForTeammates?: boolean;
@@ -821,6 +822,9 @@ export interface GroupTask extends TaskCreation {
 export interface WireGroup {
   councilAvailable?: boolean;
   kenBoardAvailable?: boolean;
+  /** Explicit seats, independent of room membership and the ordinary responder. */
+  kenBoardIds?: string[];
+  kenBoardState?: "none" | "setup" | "ready";
   /** Computed from the usage ledger, not stored in groups.json. */
   usage?: GroupThreadUsage | null; /** Transient: the department's Chief of Staff, when this room is without it. Null clears an earlier value. */ chiefAbsent?: { botId: string; name: string } | null; /** The room's members that live in another of the person's places: who each is, where it lives, and whether it can be reached now ("off": the link is off or its place is unlinked; "missing": its place no longer has it). Only on a room that has one. */ farMembers?: Array<{ id: string; name: string; place: string; state: "ok" | "off" | "missing" }>;
   /** transient: each member's context in the active thread, from its last

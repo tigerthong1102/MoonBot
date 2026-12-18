@@ -5,12 +5,14 @@ enum class RoomCouncilMode {
     OFF,
     INDEPENDENT,
     CRITIQUE,
-    BOARD;
+    BOARD,
+    TWIN;
 
     fun message(question: String): String = when (this) {
         OFF -> question
         INDEPENDENT -> "/council $question"
         CRITIQUE -> "/council --critique $question"
         BOARD -> "/council --board $question"
+        TWIN -> "/twin $question"
     }
 }

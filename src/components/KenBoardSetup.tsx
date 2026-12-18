@@ -1,0 +1,112 @@
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { t } from "@/lib/i18n";
+import type { Bot, Group } from "@/state/store";
+import { SlidersHorizontal } from "lucide-react";
+import { useStoreDispatch, useStoreSelector } from "@/state/store-select";
+import { api } from "@/state/api";
+
+type Candidate = Pick<Bot, "id" | "councilRole"> & { modelSelection?: { model: string } };
+const modelKey = (bot: Candidate) => bot.modelSelection?.model.trim().toLowerCase().split("/").pop();
+
+function boardSeats(bots: Candidate[], ids: string[], selected?: string) {
+  const leaders = bots.filter(bot => ids.includes(bot.id) && bot.councilRole === "Ken");
+  const chair = leaders.length === 1 ? leaders[0] : leaders.find(b => b.id === selected);
+  const chairModel = chair && modelKey(chair);
+  const independent = (bot: Candidate) => bot.councilRole === "Ken" || !chairModel || modelKey(bot) !== chairModel;
+  const roles = new Set(bots.filter(bot => ids.includes(bot.id) && independent(bot)).map(b => b.councilRole).filter(Boolean));
+  return { roles, independent, complete: Boolean(chair) && roles.size >= 3 };
+}
+
+export function boardRoster(bots: Candidate[], ids: string[], selected?: string) {
+  const leaders = bots.filter(bot => bot.councilRole === "Ken");
+  const add: string[] = [];
+  if (leaders.length === 1 && !ids.includes(leaders[0]!.id)) add.push(leaders[0]!.id);
+  const { roles, independent } = boardSeats(bots, [...ids, ...add], selected);
+  for (const bot of bots) {
+    const role = bot.councilRole;
+    if (!role || role === "Ken" || roles.has(role) || !independent(bot) || roles.size - Number(roles.has("Ken")) >= 2) continue;
+    add.push(bot.id);
+    roles.add(role);
+  }
+  return { add, complete: boardSeats(bots, [...ids, ...add], selected).complete };
+}
+
+export function KenBoardSetup({ group, close }: { group: Group; close(enabled: boolean): void }) {
+  const bots = useStoreSelector(s => s.bots).filter(b => !b.hidden && b.councilRole);
+  const dispatch = useStoreDispatch();
+  const [original] = useState(() => group.memberIds);
+  const [originalSeats] = useState(() => group.kenBoardIds ?? []);
+  const selected = group.defaultResponder?.kind === "member" ? group.defaultResponder.botId : undefined;
+  const [picked, setPicked] = useState(() => {
+    if (originalSeats.length) return originalSeats.filter(id => original.includes(id) && bots.some(bot => bot.id === id));
+    const suggested = boardRoster(bots, original, selected).add;
+    const ids = [...original, ...suggested];
+    const { independent } = boardSeats(bots, ids, selected);
+    const chosen = new Set<string>();
+    const leaders = bots.filter(bot => ids.includes(bot.id) && bot.councilRole === "Ken");
+    return ids.filter(id => {
+      const bot = bots.find(bot => bot.id === id);
+      if (!bot?.councilRole || chosen.has(bot.councilRole) || !independent(bot)) return false;
+      if (bot.councilRole === "Ken" && leaders.length > 1 && id !== selected) return false;
+      chosen.add(bot.councilRole);
+      return true;
+    });
+  });
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+  const modal = useRef<HTMLDialogElement>(null);
+  const live = useRef(true);
+  useEffect(() => {
+    live.current = true;
+    const dialog = modal.current!;
+    dialog.showModal();
+    return () => { live.current = false; dialog.close(); };
+  }, []);
+  const members = [...new Set([...original, ...picked])];
+  const { roles, independent, complete } = boardSeats(bots, picked, selected);
+  const enough = complete && roles.size === picked.length;
+  const changed = JSON.stringify(original) !== JSON.stringify(group.memberIds) ||
+    JSON.stringify(originalSeats) !== JSON.stringify(group.kenBoardIds ?? []);
+  const save = async () => {
+    if (pending || !enough || changed) return;
+    setPending(true);
+    try {
+      const result = await api<{group: Group}>(`/api/groups/${group.id}`, {
+        method: "PATCH", body: JSON.stringify({ memberIds: members, expectedMemberIds: original, kenBoardIds: picked, expectedKenBoardIds: originalSeats }),
+      });
+      if (!live.current) return;
+      if (result.group.kenBoardState !== "ready") setError(t("server.roomCouncil.boardMissing"));
+      else close(true);
+    } catch (reason) {
+      if (live.current) setError(reason instanceof Error ? reason.message : t("room.members.changed"));
+    } finally { if (live.current) setPending(false); }
+  };
+  return createPortal(<dialog ref={modal} aria-labelledby="ken-council-heading"
+    className="m-auto max-h-[85vh] w-[min(420px,92vw)] overflow-auto rounded-2xl bg-surface p-5 text-ink shadow-xl backdrop:bg-black/35"
+    onCancel={event => { event.preventDefault(); if (!pending) close(false); }}>
+    <h2 id="ken-council-heading" className="text-base font-semibold">AI Council · {group.name}</h2>
+    <p className="my-2 text-sm">{t("room.councilSetup")}</p>
+    <p className="mb-3 text-xs text-ink-secondary">{t("room.kenBoard")}</p>
+    {bots.map(bot => <div key={bot.id} className="flex items-center gap-2 py-1 text-sm">
+      <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3">
+        <input type="checkbox" checked={picked.includes(bot.id)} disabled={pending ||
+            (!picked.includes(bot.id) && (!independent(bot) || roles.has(bot.councilRole)))}
+          onChange={() => { setError(""); setPicked(ids => ids.includes(bot.id) ? ids.filter(id => id !== bot.id) : [...ids, bot.id]); }}/>
+        <span className="min-w-0 break-words">{bot.name}<small className="block text-ink-secondary">
+          {[bot.councilRole, bot.modelSelection?.model].filter(Boolean).join(" · ")}</small></span>
+      </label>
+      <button type="button" disabled={pending} aria-label={bot.name + " · " + t("settings.title")}
+        className="grid size-8 place-items-center rounded-md hover:bg-current/10" onClick={() => {
+          close(false); dispatch({ type: "toggleSettings", open: true, section: "model", botId: bot.id });
+        }}><SlidersHorizontal size={15}/></button>
+    </div>)}
+    {!enough && <p className="mt-2 text-sm">{t("server.roomCouncil.boardMissing")}</p>}
+    {(changed || error) && <p role="alert" className="mt-2 text-sm">{changed ? t("room.members.changed") : error}</p>}
+    <div className="mt-5 flex justify-end gap-4 text-sm">
+      <button type="button" disabled={pending} onClick={() => close(false)}>{t("common.cancel")}</button>
+      <button type="button" className="rounded-lg bg-blue-600 px-4 py-2 font-medium text-white disabled:opacity-40"
+        disabled={pending || changed || !enough} onClick={() => void save()}>{t("common.save")}</button>
+    </div>
+  </dialog>, document.body);
+}

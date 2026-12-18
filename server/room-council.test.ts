@@ -1,5 +1,30 @@
 import { expect, it } from "vitest";
-import { councilRequest, councilSeat, runCouncil, seats } from "./room-council.ts";
+import { boardState, councilRequest, councilSeat, runCouncil, seats } from "./room-council.ts";
+
+it("requires an explicit chair with two CEOs and excludes the other CEO from both rounds", async () => {
+  const calls: string[] = [];
+  const member = (id: string, seat: "Ken" | "Claude" | "Grok") => ({
+    id, seat, model: id, ceo: seat === "Ken", title: seat === "Ken" ? "CEO" : "",
+    ask: async () => { calls.push(id); return "Assess"; },
+  });
+  const members = [member("a", "Ken"), member("b", "Ken"), member("c", "Claude"), member("d", "Grok")];
+  const ask = (chairId?: string) => runCouncil({ members, board: true, critique: true, question: "Approve?",
+    signal: new AbortController().signal, post: () => {}, notice: () => {}, chairId });
+  expect(boardState(members, undefined, x => x)).toBe("setup");
+  expect(boardState(members, "b", x => x)).toBe("ready");
+  expect(boardState(members, "b", x => x.id === "b" ? undefined : x)).toBe("setup");
+  await ask();
+  expect(calls).toEqual([]);
+  await ask("b");
+  expect(calls).toEqual(["c", "d", "c", "d", "b"]);
+  calls.length = 0;
+  members[2]!.model = "vendor/B";
+  expect(boardState(members, "b", x => x)).toBe("setup");
+  await ask("b");
+  expect(calls).toEqual([]);
+  await ask("a");
+  expect(calls).toEqual(["c", "d", "c", "d", "a"]);
+});
 
 it("requires all three distinct seats before spending anything and rejects unsupported agent drivers", async () => {
   expect(councilSeat("grok-acp", "grok-agent")).toBeUndefined();

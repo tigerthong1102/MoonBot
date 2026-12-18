@@ -1,8 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { isDefaultCeo } from "../../shared/default-bot.ts";
 import type { BotRecord, Store } from "../store.ts";
 import type { ProviderInstance } from "../contracts.ts";
-import { runCouncil, type CouncilMember } from "../room-council.ts";
+import { boardChair, boardLeader, runCouncil, type CouncilMember } from "../room-council.ts";
 import { serverLine } from "../server-lines.ts";
 import { measuredSpend } from "../model-prices.ts";
 import type { PriceList } from "../prices.ts";
@@ -18,15 +17,17 @@ export async function invokeRoomCouncil(input: {
   refreshUsage(): Promise<void>;
 }) {
   const candidates: CouncilMember[] = [];
+  const selected = input.question.board ? boardChair(input.members.filter(boardLeader), input.chairId) : undefined;
   const councilUsage: { tokens: number | null; usd: number | null } = { tokens: 0, usd: 0 };
   for (const member of input.members) {
     const writer = input.eligible(member.id);
     if (!writer) continue;
-    const ceo = input.question.board && isDefaultCeo(writer.bot);
+    const ceo = input.question.board && boardLeader(writer.bot);
+    if (ceo && selected?.id !== member.id) continue;
     candidates.push({ id: member.id, model: writer.model, seat: writer.seat, ceo, ask: async (prompt, signal) => {
       const live = input.eligible(member.id);
       if (!live || live.model !== writer.model || live.instance !== writer.instance ||
-          (input.question.board && isDefaultCeo(live.bot) !== ceo)) throw new Error("Council membership or provider changed");
+          (input.question.board && boardLeader(live.bot) !== ceo)) throw new Error("Council membership or provider changed");
       const checkBudget = () => {
         input.checkBudget(member.id);
         const cap = input.cap();
@@ -59,7 +60,7 @@ export async function invokeRoomCouncil(input: {
       }
       const current = input.eligible(member.id);
       if (!current || current.instance !== live.instance || current.model !== live.model ||
-          (input.question.board && isDefaultCeo(current.bot) !== ceo)) throw new Error("Council seat changed during this round");
+          (input.question.board && boardLeader(current.bot) !== ceo)) throw new Error("Council seat changed during this round");
       return answer;
     } });
   }

@@ -53,7 +53,6 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
@@ -665,6 +664,8 @@ private fun LoadedChat(
         dictation.stop()
         val text = (explicitText ?: draft).trim()
         val council = if (explicitText == null && supportsCouncil) composer.council else RoomCouncilMode.OFF
+        if (explicitText == null && composer.council != RoomCouncilMode.OFF && !supportsCouncil) return
+        if (explicitText == null && composer.council == RoomCouncilMode.TWIN && (chat as? Chat.RoomChat)?.room?.kenBoardState == null) return
         if (explicitText == null && composer.council == RoomCouncilMode.BOARD && !supportsBoard) return
         if (council != RoomCouncilMode.OFF && attachments.isNotEmpty()) return
         if (text.isEmpty() && (council != RoomCouncilMode.OFF || attachments.isEmpty())) return
@@ -888,7 +889,7 @@ private fun LoadedChat(
                 name = chat.name,
                 draft = draft,
                 council = composer.council.takeIf { supportsCouncil },
-                supportsBoard = supportsBoard,
+                councilRoom = (chat as? Chat.RoomChat)?.room,
                 onCouncilChange = { composer.council = it },
                 accessory = ComposerAccessories.accessory(
                     hudOpen = hudOpen,
@@ -1354,7 +1355,7 @@ private fun Composer(
     name: String,
     draft: String,
     council: RoomCouncilMode?,
-    supportsBoard: Boolean,
+    councilRoom: com.openmausbot.companion.core.Room?,
     onCouncilChange: (RoomCouncilMode) -> Unit,
     accessory: ComposerAccessory,
     commands: List<SlashCommand>,
@@ -1401,34 +1402,8 @@ private fun Composer(
             .padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 8.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        if (council != null) {
-            Row(
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                FilterChip(
-                    selected = council != RoomCouncilMode.OFF,
-                    onClick = { onCouncilChange(if (council == RoomCouncilMode.OFF) RoomCouncilMode.INDEPENDENT else RoomCouncilMode.OFF) },
-                    label = { Text(stringResource(R.string.ui_room_council)) },
-                    enabled = !inFlight && (council != RoomCouncilMode.OFF || attachments.isEmpty()),
-                )
-                if (council != RoomCouncilMode.OFF) {
-                    FilterChip(
-                        selected = council == RoomCouncilMode.CRITIQUE || council == RoomCouncilMode.BOARD,
-                        onClick = { onCouncilChange(if (council == RoomCouncilMode.CRITIQUE) RoomCouncilMode.INDEPENDENT else RoomCouncilMode.CRITIQUE) },
-                        label = { Text(stringResource(R.string.ui_room_council_critique)) },
-                        enabled = !inFlight && council != RoomCouncilMode.BOARD,
-                    )
-                }
-            }
-        }
-        if (supportsBoard && council != null && council != RoomCouncilMode.OFF) {
-            FilterChip(
-                selected = council == RoomCouncilMode.BOARD,
-                onClick = { onCouncilChange(if (council == RoomCouncilMode.BOARD) RoomCouncilMode.INDEPENDENT else RoomCouncilMode.BOARD) },
-                label = { Text(stringResource(R.string.ui_room_ken_board)) },
-                enabled = !inFlight,
-            )
+        if (council != null && councilRoom != null) {
+            KenCouncilControls(councilRoom, council, !inFlight && (council != RoomCouncilMode.OFF || attachments.isEmpty()), onCouncilChange)
         }
         if (dictationError != null) {
             Text(

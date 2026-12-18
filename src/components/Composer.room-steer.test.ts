@@ -67,6 +67,33 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+it("keeps the draft clean while sending the selected advisor exactly once in the current room", async () => {
+  const group: Group = { ...room(null), working: false, councilAvailable: true, kenBoardAvailable: true, kenBoardState: "ready" };
+  render(group);
+  const editor = container.querySelector("textarea")!;
+  const question = "Compare capacity with 12 hours in reserve";
+  flushSync(() => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(editor, question);
+    editor.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  const toggles = () => container.querySelectorAll<HTMLInputElement>('[role="switch"]');
+  expect(toggles()).toHaveLength(2);
+  flushSync(() => toggles()[0]!.click());
+  expect(editor.value).toBe(question);
+  expect(toggles()[0]!.checked).toBe(true);
+  flushSync(() => toggles()[1]!.click());
+  expect(toggles()[0]!.checked).toBe(false);
+  expect(editor.value).toBe(question);
+  flushSync(() => toggles()[0]!.click());
+  flushSync(() => editor.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", bubbles: true })));
+  await vi.waitFor(() => expect(dispatched()).toContain("sendGroup"));
+  const sends = fixture.dispatch.mock.calls.map(([action]) => action).filter(action => action.type === "sendGroup");
+  expect(sends).toHaveLength(1);
+  expect(sends[0]).toMatchObject({ threadId: group.threadId, text: "/council --board " + question });
+  expect(editor.value).toBe("");
+  expect(toggles()[0]!.checked).toBe(false);
+});
+
 describe("a queued message in a working room", () => {
   it("steers when no bot is marked busy, instead of stopping the room", () => {
     render(room(null));

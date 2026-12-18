@@ -13635,6 +13635,8 @@
   "server.roomCouncil.critique": "批评",
   "server.roomCouncil.summary": "委员会主席总结",
   "room.council": "人工智能委员会",
+  "room.councilSetup": "选择一位 CEO 和两位使用不同系列模型的顾问。保存后会将所选机器人加入本群。",
+  "room.councilTwin": "AI Twin 仅使用本群已批准的回答。请前往 AI Twin → 群组回复设置。",
   "room.kenBoard": "Ken 顾问团 · 调用 AI 5–7 次，额外消耗令牌",
   "server.roomCouncil.boardMissing": "请添加 Ken 和至少两名顾问，分别使用 Claude、GPT 或 Grok 中不同系列的可用模型。尚未调用 AI。",
   "room.councilCritique": "包括批评轮",

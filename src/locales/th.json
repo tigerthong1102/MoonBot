@@ -9,6 +9,8 @@
   "server.roomCouncil.answer": "คำตอบอิสระ",
   "server.roomCouncil.critique": "คำวิจารณ์",
   "server.roomCouncil.summary": "ข้อสรุปของประธาน",
+  "room.councilSetup": "เลือก CEO หนึ่งคนและที่ปรึกษาสองคนจากโมเดลต่างตระกูล เมื่อบันทึกจะเพิ่มบอตที่เลือกเข้ากลุ่มนี้",
+  "room.councilTwin": "AI Twin ใช้เฉพาะคำตอบที่อนุมัติสำหรับกลุ่มนี้ ตั้งค่าที่ AI Twin → ตอบในกลุ่ม",
   "room.kenBoard": "คณะที่ปรึกษาของ Ken · เรียก AI 5–7 ครั้ง ใช้โทเคนเพิ่ม",
   "server.roomCouncil.boardMissing": "เพิ่ม Ken และที่ปรึกษาอย่างน้อยสองรายที่ใช้โมเดลที่เปิดใช้งานจากคนละตระกูลใน Claude, GPT หรือ Grok ยังไม่มีการเรียก AI",
   "mobileChat.computerNeeded": "งานนี้ต้องใช้คอมพิวเตอร์",

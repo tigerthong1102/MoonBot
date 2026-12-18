@@ -9,6 +9,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
 import com.openmausbot.companion.core.*
 import java.io.ByteArrayOutputStream
@@ -98,8 +99,9 @@ class GeneratedImageWiringTest {
         }
         imageNode.assertIsDisplayed()
         if (failFirst) {
-            compose.waitUntil(5_000) { requests.size == 1 }
-            compose.waitForIdle()
+            compose.waitUntil(5_000) {
+                requests.size == 1 && compose.onAllNodesWithText("Image unavailable").fetchSemanticsNodes().size == 1
+            }
             compose.onNodeWithText("Image unavailable").assertIsDisplayed()
             compose.onNodeWithText("Retry").performClick()
         }

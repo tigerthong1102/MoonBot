@@ -1,5 +1,6 @@
 import { councilRound } from "../apps/ai-pilot/commercial/council-round.mjs";
 import { serverLine } from "./server-lines.ts";
+import { isDefaultCeo, type DefaultBotFields } from "../shared/default-bot.ts";
 
 /** Council rounds take only the explicit question and completed round records. A room transcript
  * may contain private attachments and also spoils the independence of the first ballot. */
@@ -22,6 +23,65 @@ export function councilSeat(driver: string, model: string): Seat | undefined {
   return undefined;
 }
 
+type ChairCandidate = DefaultBotFields & { id: string; title?: string; chiefOfStaff?: boolean; section?: string };
+
+// A meeting chair has no additional workspace permissions.
+export function boardLeader(bot: ChairCandidate) {
+  return isDefaultCeo(bot) || (!bot.defaultBot && bot.title?.trim().toUpperCase() === "CEO");
+}
+
+export function boardChair<T extends { id: string }>(leaders: T[], selected?: string): T | undefined {
+  return leaders.length === 1 ? leaders[0] : leaders.find(leader => leader.id === selected);
+}
+
+// A direct model and the same model reached through a provider prefix are one voice.
+function modelKey(model: string) {
+  return model.trim().toLowerCase().split("/").pop();
+}
+
+export function boardState<T extends ChairCandidate>(members: T[], selected: string | undefined,
+  usable: (bot: T) => { model: string; seat: CouncilMember["seat"] } | undefined) {
+  const leaders = members.filter(boardLeader);
+  if (!leaders.length) return "none";
+  const chair = boardChair(leaders, selected);
+  const writer = chair && usable(chair);
+  if (!writer || writer.seat !== "Ken") return "setup";
+  const distinct = new Set<string>();
+  for (const member of members) {
+    if (boardLeader(member)) continue;
+    const advisor = usable(member);
+    if (advisor && advisor.seat !== "Ken" && modelKey(advisor.model) !== modelKey(writer.model)) distinct.add(advisor.seat);
+  }
+  return distinct.size >= 2 ? "ready" : "setup";
+}
+
+// A saved panel is a subset of a room. Never fill an unavailable seat with another room member.
+export function boardMembers<T extends { id: string }>(members: T[], ids?: string[]) {
+  if (!ids) return members;
+  const selected = members.filter(member => ids.includes(member.id));
+  return selected.length === ids.length ? selected : [];
+}
+
+export function boardPatch(body: Record<string, unknown>, room: { memberIds: string[]; kenBoardIds?: string[] },
+  members: string[], read: (id: string) => { model: string; seat: CouncilMember["seat"] } | undefined) {
+  const ids = body.kenBoardIds;
+  if (ids === undefined) return {};
+  if (JSON.stringify(body.expectedMemberIds) !== JSON.stringify(room.memberIds) ||
+      JSON.stringify(body.expectedKenBoardIds) !== JSON.stringify(room.kenBoardIds ?? [])) {
+    throw Object.assign(new Error("Council changed. Reopen settings and review the current members."), { status: 409 });
+  }
+  const valid = Array.isArray(ids) && ids.length >= 3 && ids.length <= 4 && new Set(ids).size === ids.length &&
+    ids.every(id => typeof id === "string" && members.includes(id)) && room.memberIds.every(id => members.includes(id)) &&
+    members.every(id => room.memberIds.includes(id) || ids.includes(id));
+  if (valid) {
+    const roles = ids.map(id => read(id));
+    const chair = roles.find(role => role?.seat === "Ken");
+    if (chair && new Set(roles.map(role => role?.seat)).size === ids.length &&
+        roles.every(role => role && (role === chair || modelKey(role.model) !== modelKey(chair.model)))) return { kenBoardIds: ids };
+  }
+  throw Object.assign(new Error("Invalid council seats. Check members and models."), { status: 409 });
+}
+
 export function councilRequest(text: string) {
   const match = /^\/council(?:\s+(--critique|--board)(?=\s|$))?(?:\s+([\s\S]+))?$/i.exec(text.trim());
   return match ? { critique: Boolean(match[1]), ...(match[1]?.toLowerCase() === "--board" ? { board: true } : {}), question: match[2]?.trim() ?? "" } : null;
@@ -35,8 +95,8 @@ export async function runCouncil(input: {
   const { question, members, signal, language, notice } = input;
   if (/<(?:attached-(?:image|file)|pasted-text)\b|<!--omb-citation-v1:/i.test(question)) return notice(serverLine(language, "server.roomCouncil.textOnly"));
   if (!question || question.length > 16000) return notice(serverLine(language, "server.roomCouncil.question"));
-  const ceo = input.board ? members.find(member => member.ceo) : undefined;
-  const advisors = input.board ? members.filter(m => !m.ceo && m.id !== ceo?.id && m.model !== ceo?.model) : members;
+  const ceo = input.board ? boardChair(members.filter(member => member.ceo), input.chairId) : undefined;
+  const advisors = input.board ? members.filter(m => !m.ceo && m.id !== ceo?.id && ceo && modelKey(m.model) !== modelKey(ceo.model)) : members;
   const panel: CouncilMember[] = [];
   for (const seat of seats) {
     const available = advisors.filter(m => m.seat === seat && !panel.some(chosen => chosen.id === m.id));

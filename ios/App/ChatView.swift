@@ -982,7 +982,11 @@ struct ChatView: View {
         let submittedDraft = submission.submittedDraft
         let text = submission.text
         let modeAtSend = explicitText == nil && supportsCouncil ? council : .off
+        guard explicitText != nil || council == .off || supportsCouncil else { return }
         guard explicitText != nil || council != .board || supportsBoard else { return }
+        if explicitText == nil, council == .twin {
+            guard case let .room(room) = current, room.kenBoardState != nil else { return }
+        }
         guard modeAtSend == .off || (!text.isEmpty && attachments.isEmpty) else { return }
         let outgoingAttachments = submission.attachments
         let chatAtSend = current
@@ -1392,32 +1396,10 @@ struct ChatView: View {
 
     private var composer: some View {
         VStack(spacing: 6) {
-            if supportsCouncil {
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack(spacing: 8) {
-                        Toggle("AI council", isOn: Binding(
-                            get: { council != .off },
-                            set: { council = $0 ? .independent : .off }
-                        ))
-                        if council != .off {
-                            Toggle("Include critique round", isOn: Binding(
-                                get: { council == .critique || council == .board },
-                                set: { council = $0 ? .critique : .independent }
-                            ))
-                            .disabled(council == .board)
-                        }
-                    }
-                    if council != .off && supportsBoard {
-                        Toggle("Ken’s board · 5–7 AI calls, extra tokens", isOn: Binding(
-                            get: { council == .board },
-                            set: { council = $0 ? .board : .independent }
-                        ))
-                    }
-                }
-                .toggleStyle(.button)
-                .controlSize(.small)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .disabled(preparingAttachments || sendingMessage || (council == .off && !attachments.isEmpty))
+            if supportsCouncil, case let .room(room) = current {
+                KenCouncilControls(room: room, selection: $council)
+                    .id(threadId)
+                    .disabled(preparingAttachments || sendingMessage || (council == .off && !attachments.isEmpty))
             }
 
             if preparingAttachments || sendingMessage {

@@ -1634,6 +1634,12 @@ public struct CompanionClient: Sendable {
         return body
     }
 
+    public func addAdvisors(to room: Room, ids: [String]) async throws -> Room {
+        let body = ["expectedMemberIds": room.memberIds, "memberIds": room.memberIds + ids.filter { !room.memberIds.contains($0) },
+                    "expectedKenBoardIds": room.kenBoardIds ?? [], "kenBoardIds": ids]
+        return try await send(try makeRequest("PATCH", "/api/groups/\(room.id)", body: body), as: RoomResponse.self).group
+    }
+
     public func createRoom(name: String?, memberIds: [String]) async throws -> Room {
         var body: [String: Any] = ["memberIds": memberIds]
         if let name, !name.trimmingCharacters(in: .whitespaces).isEmpty { body["name"] = name }

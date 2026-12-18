@@ -14937,6 +14937,8 @@
   "server.roomCouncil.critique": "Phản biện",
   "server.roomCouncil.summary": "Tổng hợp của chủ tọa",
   "room.council": "Hội đồng AI",
+  "room.councilSetup": "Chọn một CEO và hai cố vấn dùng hai dòng model khác nhau. Khi lưu, các bot được chọn sẽ được thêm vào nhóm này.",
+  "room.councilTwin": "AI Twin chỉ dùng câu trả lời đã duyệt cho nhóm này. Thiết lập tại AI Twin → Trả lời trong nhóm.",
   "room.kenBoard": "Hội đồng cố vấn Ken · 5–7 lượt AI, tốn thêm token",
   "server.roomCouncil.boardMissing": "Thêm Ken và ít nhất hai cố vấn dùng các model đang hoạt động thuộc các dòng khác nhau trong Claude, GPT hoặc Grok. Chưa gọi AI.",
   "room.councilCritique": "Thêm vòng phản biện",

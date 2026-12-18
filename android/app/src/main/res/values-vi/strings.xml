@@ -12,6 +12,9 @@
     <string name="always_on_notification_title">StartupBot đang chạy nền</string>
     <string name="always_on_notification_text">Đã bật kết nối nền.</string>
     <string name="ui_room_council">Hội đồng AI</string>
+    <string name="ui_council_setup">Chọn một CEO và hai cố vấn dùng hai dòng model khác nhau. Khi lưu, các bot được chọn sẽ được thêm vào nhóm này.</string>
+    <string name="ui_council_twin">AI Twin chỉ dùng câu trả lời đã duyệt cho nhóm này. Thiết lập tại AI Twin → Trả lời trong nhóm.</string>
+    <string name="ui_council_missing">Thêm Ken và ít nhất hai cố vấn dùng các model đang hoạt động thuộc các dòng khác nhau trong Claude, GPT hoặc Grok. Chưa gọi AI.</string>
     <string name="ui_room_ken_board">Hội đồng cố vấn Ken · 5–7 lượt AI, tốn thêm token</string>
     <string name="ui_room_council_critique">Thêm vòng phản biện</string>
     <string name="ai_twin_title">AI Twin</string>

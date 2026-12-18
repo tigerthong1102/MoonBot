@@ -315,6 +315,7 @@ public struct Bot: Codable, Hashable, Identifiable, Sendable {
     /// Desktop sidebar section. Missing or blank means the built-in Bots area.
     public var section: String?
     public var chiefOfStaff: Bool?
+    public var councilRole: String?
     /// ask, auto, full, or custom. Missing on older harnesses; autoApprove
     /// remains the compatibility mirror for older companion builds.
     public var approvalMode: String?
@@ -434,6 +435,8 @@ public struct Room: Codable, Hashable, Identifiable, Sendable {
     public var dm: Bool?
     public var councilAvailable: Bool?
     public var kenBoardAvailable: Bool?
+    public var kenBoardIds: [String]?
+    public var kenBoardState: String?
     /// Desktop sidebar section. Missing or blank means the built-in Channels area.
     public var section: String?
     public var busyBotId: String?

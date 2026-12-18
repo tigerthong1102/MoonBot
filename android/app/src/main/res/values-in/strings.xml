@@ -581,6 +581,9 @@
     <string name="always_on_notification_title">StartupBot berjalan di latar belakang</string>
     <string name="always_on_notification_text">Koneksi latar belakang aktif.</string>
     <string name="ui_room_council">Dewan AI</string>
+    <string name="ui_council_setup">Pilih satu CEO dan dua penasihat dari keluarga model berbeda. Bot yang dipilih akan ditambahkan ke grup saat disimpan.</string>
+    <string name="ui_council_twin">AI Twin hanya memakai jawaban yang disetujui untuk grup ini. Atur di AI Twin → Jawab di grup.</string>
+    <string name="ui_council_missing">Tambahkan Ken dan minimal dua penasihat dengan model aktif dari keluarga yang berbeda di antara Claude, GPT, dan Grok. Belum ada panggilan AI.</string>
     <string name="ui_room_ken_board">Dewan Ken · 5–7 panggilan AI, token tambahan</string>
     <string name="ui_room_council_critique">Sertakan sesi kritik</string>
     <string name="ai_twin_title">AI Twin</string>

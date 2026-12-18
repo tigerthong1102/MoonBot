@@ -581,6 +581,9 @@
     <string name="always_on_notification_title">StartupBot がバックグラウンドで実行中</string>
     <string name="always_on_notification_text">バックグラウンド接続がオンです。</string>
     <string name="ui_room_council">AI協議会</string>
+    <string name="ui_council_setup">CEO と異なるモデル系統の顧問を 2 人選んでください。保存すると選択したボットがこのグループに追加されます。</string>
+    <string name="ui_council_twin">AI Twin はこのグループで承認された回答のみを使います。AI Twin → グループで回答 で設定してください。</string>
+    <string name="ui_council_missing">Ken と、Claude、GPT、Grok のうち異なる系列の有効なモデルを使うアドバイザーを 2 名以上追加してください。AI はまだ呼び出されていません。</string>
     <string name="ui_room_ken_board">Ken の諮問会議 · AI 呼び出し 5～7 回、追加トークンを消費</string>
     <string name="ui_room_council_critique">批評ラウンドを含める</string>
     <string name="ai_twin_title">AI Twin</string>

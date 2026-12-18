@@ -228,7 +228,7 @@ import { onKeyRejectionChange } from "./key-rejections.ts";
 import { budgetRoot, createRequestBudgets } from "./request-budget.ts";
 import { appendRoomInput, noteAbsentRoomMembers, roomTurnTarget, type StartGroupTurnOptions } from "./host/room-turn-input.ts";
 import { invokeRoomCouncil } from "./host/room-council.ts";
-import { councilRequest, councilSeat } from "./room-council.ts";
+import { boardLeader, boardMembers, boardPatch, boardState, councilRequest, councilSeat } from "./room-council.ts";
 import { assertWithinBudget, noteSpend, spendAlertText, spendState, takeSpendAlert } from "./spend.ts"; import { personWaiting, personWaitingInRoom, type ThreadStanding } from "./usage-caps.ts"; import { createUsageCapGate, USAGE_CAP_CODE } from "./host/usage-cap-gate.ts"; import { createUsageCapRoutes } from "./routes/usage-caps.ts";
 import { fleetAvailable, fleetSocketPath } from "./fleet-client.ts";
 import { HOSTED_CONTRACT_HEADER, HOSTED_CONTRACT_METADATA, HOSTED_CONTRACT_VERSION } from "./hosted-contract.ts";
@@ -2953,7 +2953,7 @@ const wireBot = (bot: BotRecord, onlyThreadId?: string): WireBot => {
     : { ...rest, approvalMode: approvalModeFor(rest) };
   const awaiting = threadsAwaitingTeammates(), main = botMainThread(bot.id);
   return { ...visible, ...(isDefaultCeo(bot) ? { title: CEO_TITLE } : {}), ...(sameModelSelection(bot.modelSelection, bot.strictVariant) ? { strictModelVariant: true } : {}), waitingForTeammates: awaiting.has(bot.threadId) && !threadBusy(bot.id, bot.threadId),
-    mainThreadId: main,
+    mainThreadId: main, councilRole: councilWriter(bot.id, true)?.seat ?? null,
     avatarUrl: visible.avatarUrl ?? null, ...(tasks ? { tasks: withMainThreadTitle(tasks.filter((task) => (onlyThreadId === undefined || task.threadId === onlyThreadId) && !preparedThreads.hidden(task.threadId)).map((task) => wireTask(task, bot.modelSelection, awaiting, bot)), main) } : {}) };
 };
 
@@ -3459,10 +3459,7 @@ function updateChannel(groupId: string, value: unknown): GroupRecord {
   if (body.memberIds !== undefined && phoneSecretSubmissions.hasGroup(existing.id)) {
     throw Object.assign(new Error("this channel is securely saving a credential — try again when it finishes"), { status: 409 });
   }
-  if (
-    channelTaskBlocked(existing) &&
-    (body.memberIds !== undefined || body.defaultResponder !== undefined || body.bulletin !== undefined)
-  ) {
+  if (channelTaskBlocked(existing) && (body.memberIds !== undefined || body.defaultResponder !== undefined || body.bulletin !== undefined)) {
     throw Object.assign(new Error("this channel is working or waiting on you — finish that turn first"), { status: 409 });
   }
   const patch: Record<string, unknown> = {};
@@ -3500,15 +3497,10 @@ function updateChannel(groupId: string, value: unknown): GroupRecord {
     const audienceConflict = roomAudienceConflict(roster.memberIds, existing.memberIds);
     if (audienceConflict) throw Object.assign(new Error(audienceConflict), { status: 400 });
     const removedGoalLead = routines!.listRoutines().some(
-      (routine) =>
-        routine.enabled &&
-        routine.target === "room-goal" &&
-        routine.groupId === existing.id &&
+      (routine) => routine.enabled && routine.target === "room-goal" && routine.groupId === existing.id &&
         !roster.memberIds.includes(routine.botId),
     ) || routines!.listRuns().some(
-      (run) =>
-        run.target === "room-goal" &&
-        run.groupId === existing.id &&
+      (run) => run.target === "room-goal" && run.groupId === existing.id &&
         ["queued", "running", "waiting"].includes(run.status) &&
         !roster.memberIds.includes(run.botId),
     );
@@ -3516,7 +3508,8 @@ function updateChannel(groupId: string, value: unknown): GroupRecord {
       throw Object.assign(new Error("pause or reassign this room's team-goal routine before removing its lead"), { status: 409 });
     }
     patch.memberIds = roster.memberIds;
-  }
+    Object.assign(patch, boardPatch(body, existing, roster.memberIds, id => councilWriter(id, true, { ...existing, memberIds: roster.memberIds }, existing.threadId)));
+  } else if (body.kenBoardIds !== undefined) throw Object.assign(new Error("Council requires a room roster"), { status: 400 });
   if (body.defaultResponder !== undefined) {
     const memberIds = (patch.memberIds as string[] | undefined) ?? existing.memberIds;
     const responder = checkedGroupResponder(body.defaultResponder, memberIds);
@@ -3561,6 +3554,9 @@ function updateChannel(groupId: string, value: unknown): GroupRecord {
   if (resetAudience) {
     if (body.resetAudience !== true) throw Object.assign(new Error("resetAudience must be true"), { status: 400 });
     patch.audienceFloor = undefined;
+  }
+  if (body.expectedMemberIds !== undefined && liveBoardState({ ...existing, ...patch }) !== "ready") {
+    throw Object.assign(new Error(serverLine(threadLanguage(existing.threadId), "server.roomCouncil.boardMissing")), { status: 409 });
   }
   const group = store.patchGroup(groupId, patch);
   if (resetAudience) audienceChanged();
@@ -3945,6 +3941,22 @@ function readCursor(threadId: string): { lastReadMessageId?: string } {
   return newest ? { lastReadMessageId: newest } : {};
 }
 
+function councilWriter(id: string, board: boolean, room?: GroupRecord, thread?: string) {
+  const bot = store.bot(id);
+  if (!bot || bot.hidden || (thread && (!room?.memberIds.includes(id) || roomHeld(room, id))) || botHolds.held(id) || bot.approvalGrant ||
+      workspaceMaintenance.active || moveFreeze.frozen() || starterAwake.paused().includes(id) || botLink.rooms.forwards(bot) || bot.home?.gone || providerInstancesChanging.has(bot.modelSelection.instanceId)) return;
+  const instance = registry.get(bot.modelSelection.instanceId), model = bot.modelSelection.model || instance?.models.default;
+  if (!instance?.enabled || !model || policyModelRefusal(instance) || heldKeys?.refusal(instance.instanceId) ||
+      (hostedModels && !hostedModels.allows({ instanceId: instance.instanceId, model })) || (thread && cloudGuestDriven(thread) && instance.adapter.capabilities.guestTurns !== "confined")) return;
+  const seat = board && boardLeader(bot) && ["codex", "claudeAgent", "openai-compat", "grok"].includes(instance.driverKind) ? "Ken" as const : councilSeat(instance.driverKind, model);
+  const call = instance.driverKind === "codex" ? instance.generateMemoryText : instance.generateText;
+  if (seat && call) return { bot, instance, model, seat, call };
+}
+function liveBoardState(record: GroupRecord) {
+  if (record.kenBoardIds?.some(id => !record.memberIds.includes(id))) return "setup";
+  return record.dm ? undefined : boardState(boardMembers(record.memberIds.map(id => store.bot(id)).filter((b): b is BotRecord => !!b), record.kenBoardIds),
+      record.defaultResponder.kind === "member" ? record.defaultResponder.botId : undefined, b => councilWriter(b.id, true, record, record.threadId));
+}
 function publicGroupState(record: GroupRecord): WireGroup {
   const { installedPackage: _installedPackage, ...group } = record;
   let usage: WireGroup["usage"];
@@ -3964,6 +3976,7 @@ function publicGroupState(record: GroupRecord): WireGroup {
   return {
     ...group,
     councilAvailable: !record.dm, kenBoardAvailable: !record.dm,
+    kenBoardState: liveBoardState(record),
     tasks: record.dm ? undefined : tasks,
     // Always present (null when cleared), so a client's shallow merge clears a stale value.
     description: record.description ?? null,
@@ -10590,22 +10603,8 @@ function startGroupTurn(
       return;
     }
     if (council) {
-      const language = threadLanguage(threadId);
-      const eligible = (id: string) => {
-        const room = store.group(groupId);
-        const bot = store.bot(id);
-        if (workspaceMaintenance.active || moveFreeze.frozen() || starterAwake.paused().includes(id) || !bot || !room?.memberIds.includes(id) || bot.hidden || roomHeld(room, id) || botHolds.held(id) ||
-            bot.approvalGrant || botLink.rooms.forwards(bot) || bot.home?.gone || providerInstancesChanging.has(bot.modelSelection.instanceId)) return;
-        const instance = registry.get(bot.modelSelection.instanceId);
-        const model = bot.modelSelection.model || instance?.models.default;
-        if (!instance?.enabled || !model || policyModelRefusal(instance) || heldKeys?.refusal(instance.instanceId) ||
-            (hostedModels && !hostedModels.allows({ instanceId: instance.instanceId, model })) ||
-            (cloudGuestDriven(threadId) && instance.adapter.capabilities.guestTurns !== "confined")) return;
-        const seat = council.board && isDefaultCeo(bot) && ["codex", "claudeAgent", "openai-compat", "grok"].includes(instance.driverKind) ? "Ken" as const : councilSeat(instance.driverKind, model);
-        const call = instance.driverKind === "codex" ? instance.generateMemoryText : instance.generateText;
-        if (seat && call) return { bot, instance, model, seat, call };
-      };
-      await invokeRoomCouncil({ store, threadId, messageId: message.id, language, members: routableMembers, eligible, question: council,
+      const language = threadLanguage(threadId), eligible = (id: string) => routableMembers.some(m => m.id === id) ? councilWriter(id, Boolean(council.board), store.group(groupId), threadId) : undefined;
+      await invokeRoomCouncil({ store, threadId, messageId: message.id, language, members: council.board ? boardMembers(members, group.kenBoardIds) : routableMembers, eligible, question: council,
         signal: operation.cancellation.signal, botIds: operation.botIds, trigger: options.trigger,
         chairId: group.defaultResponder.kind === "member" ? group.defaultResponder.botId : undefined,
         cap: () => cfg.usageCaps?.run, prices: operatorPrices, book: bookTurnUsage, refreshUsage: () => flushUsageLedger(DATA_DIR).then(() => groupUsageReader.refresh()).catch(() => {}),

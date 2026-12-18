@@ -8850,6 +8850,8 @@
   "server.roomCouncil.critique": "Krytyka",
   "server.roomCouncil.summary": "Podsumowanie przewodniczącego rady",
   "room.council": "Rada AI",
+  "room.councilSetup": "Wybierz prezesa i dwóch doradców z różnych rodzin modeli. Zapisanie doda wybrane boty do grupy.",
+  "room.councilTwin": "AI Twin używa tylko odpowiedzi zatwierdzonych dla tej grupy. Ustaw je w AI Twin → Odpowiadanie w grupach.",
   "room.kenBoard": "Rada Kena · 5–7 wywołań AI, dodatkowe tokeny",
   "server.roomCouncil.boardMissing": "Dodaj Kena i co najmniej dwóch doradców z aktywnymi modelami z różnych rodzin spośród Claude, GPT i Grok. Nie wywołano AI.",
   "room.councilCritique": "Dołącz rundę krytyki",

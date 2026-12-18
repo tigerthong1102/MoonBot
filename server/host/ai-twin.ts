@@ -730,7 +730,7 @@ export function createAiTwinHost(deps: {
   }
 
   function roomAnswer(auth: RequestAuth, group: GroupRecord, threadId: string, text: string) {
-    const question = /^@AI Twin(?:[,:：]\s*|\s+)(\S[\s\S]*)$/i.exec(text)?.[1];
+    const question = /^(?:@AI Twin(?:[,:：]\s*|\s+)|\/twin\s+)(\S[\s\S]*)$/i.exec(text)?.[1];
     if (!question || !deps.enabled || deps.blocked() || !deps.roomReady(group) ||
         (!desktopOwner(auth) && !phone(auth) && !signedIn(auth)) || deps.roomSendRefused(auth, threadId)) return;
     const visible = deps.visible(auth);

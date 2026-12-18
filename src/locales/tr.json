@@ -7656,6 +7656,8 @@
   "server.roomCouncil.critique": "Eleştiri",
   "server.roomCouncil.summary": "Konsey başkanının özeti",
   "room.council": "yapay zeka konseyi",
+  "room.councilSetup": "Bir CEO ve farklı model ailelerinden iki danışman seçin. Kaydedince seçili botlar bu gruba eklenir.",
+  "room.councilTwin": "AI Twin yalnızca bu grup için onaylı yanıtları kullanır. AI Twin → Gruplarda yanıtla bölümünden ayarlayın.",
   "room.kenBoard": "Ken’in danışma kurulu · 5–7 yapay zekâ çağrısı, ek token",
   "server.roomCouncil.boardMissing": "Ken ile Claude, GPT veya Grok ailelerinden ayrı etkin modeller kullanan en az iki danışman ekleyin. Henüz yapay zekâ çağrısı yapılmadı.",
   "room.councilCritique": "Eleştiri turunu dahil et",

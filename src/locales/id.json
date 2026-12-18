@@ -9,6 +9,8 @@
   "server.roomCouncil.answer": "Jawaban mandiri",
   "server.roomCouncil.critique": "Kritik",
   "server.roomCouncil.summary": "Kesimpulan ketua",
+  "room.councilSetup": "Pilih satu CEO dan dua penasihat dari keluarga model berbeda. Bot yang dipilih akan ditambahkan ke grup saat disimpan.",
+  "room.councilTwin": "AI Twin hanya memakai jawaban yang disetujui untuk grup ini. Atur di AI Twin → Jawab di grup.",
   "room.kenBoard": "Dewan Ken · 5–7 panggilan AI, token tambahan",
   "server.roomCouncil.boardMissing": "Tambahkan Ken dan minimal dua penasihat dengan model aktif dari keluarga yang berbeda di antara Claude, GPT, dan Grok. Belum ada panggilan AI.",
   "mobileChat.computerNeeded": "Tugas ini memerlukan komputer.",

@@ -759,6 +759,7 @@ final class ApprovalClientTests: XCTestCase {
         let question = "Should we launch?\nInclude rollback options."
         XCTAssertEqual(RoomCouncilMode.off.message(question), question)
         XCTAssertEqual(RoomCouncilMode.independent.message(question), "/council " + question)
+        XCTAssertEqual(RoomCouncilMode.twin.message(question), "/twin \(question)")
         XCTAssertEqual(RoomCouncilMode.board.message(question), "/council --board " + question)
         _ = try await client.send(
             text: RoomCouncilMode.critique.message(question),

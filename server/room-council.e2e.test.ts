@@ -12,7 +12,7 @@ it("runs independent ballots, the optional critique and the chair from a real ro
   let firstUnmeteredRequests: typeof calls | undefined;
   const provider = createServer(async (req, res) => {
     res.setHeader("content-type", "application/json");
-    if (req.url === "/v1/models") return res.end(JSON.stringify({ data: models.map(id => ({ id })) }));
+    if (req.url === "/v1/models") return res.end(JSON.stringify({ data: [...models, "claude-second"].map(id => ({ id })) }));
     if (req.url !== "/v1/chat/completions") return res.writeHead(404).end();
     let raw = "";
     for await (const chunk of req) raw += chunk;
@@ -41,6 +41,7 @@ it("runs independent ballots, the optional critique and the chair from a real ro
     await api("PATCH", `/api/groups/${group.id}/setup`, { action: "complete", cwd: null, bulletin: "", defaultResponder: { kind: "member", botId: ids[0] } });
     expect(group.councilAvailable).toBe(true);
     expect(group.kenBoardAvailable).toBe(true);
+    expect(group.kenBoardState).toBe("none");
     const { code } = await api("POST", "/api/auth/pairing", { scopes: ["client"] });
     const { token } = await api("POST", "/api/auth/pair", { code, label: "Council phone fixture" });
     expect(token).toContain("omb_");
@@ -90,18 +91,48 @@ it("runs independent ballots, the optional critique and the chair from a real ro
     expect(ken?.id).toBeTruthy();
     await api("PATCH", `/api/bots/${ken.id}`, { modelSelection: { instanceId: "openaiCompat", model: models[0] } });
     const responder = { kind: "member", botId: ids[1] };
-    const { group: board } = await api("POST", "/api/groups", { name: "Board", memberIds: [ken.id, ...ids.slice(1)], defaultResponder: responder });
+    const { group: board } = await api("POST", "/api/groups", { name: "Board", memberIds: [ken.id, ids[1]], defaultResponder: responder });
     await api("PATCH", `/api/groups/${board.id}/setup`, { action: "complete", cwd: null, bulletin: "", defaultResponder: responder });
+    expect(board.kenBoardState).toBe("setup");
+    await expect(api("PATCH", `/api/groups/${board.id}`, { memberIds: [...board.memberIds, ids[0]], expectedMemberIds: board.memberIds })).rejects.toThrow();
+    const installed = await api("PATCH", `/api/groups/${board.id}`, { memberIds: [...board.memberIds, ids[2]], expectedMemberIds: board.memberIds });
+    expect(installed.group.kenBoardState).toBe("ready");
+    await expect(api("PATCH", `/api/groups/${board.id}`, { memberIds: board.memberIds, expectedMemberIds: board.memberIds })).rejects.toThrow();
+    const oldRoster = installed.group.memberIds;
+    const { bot: replacement } = await api("POST", "/api/bots", { name: "New advisor", modelSelection: { instanceId: "openaiCompat", model: "claude-second" } });
+    const members = [...oldRoster, replacement.id];
+    const seats = [ken.id, replacement.id, ids[2]];
+    const switchPanel = { expectedMemberIds: oldRoster, memberIds: members, expectedKenBoardIds: [], kenBoardIds: seats };
+    const update = await api("PATCH", `/api/groups/${board.id}`, switchPanel);
+    expect(update.group.kenBoardIds).toEqual(seats);
+    expect(update.group.memberIds).toEqual(members);
+    await expect(api("PATCH", `/api/groups/${board.id}`, { ...switchPanel, expectedMemberIds: members, kenBoardIds: oldRoster })).rejects.toThrow();
+    await expect(api("PATCH", `/api/groups/${board.id}`, { ...switchPanel, expectedMemberIds: members, expectedKenBoardIds: seats, kenBoardIds: [ken.id, replacement.id, ids[1]] })).rejects.toThrow();
+    expect((await api("GET", "/api/bots?messages=0")).groups.find((room: { id: string }) => room.id === board.id).kenBoardIds).toEqual(seats);
     await phone("POST", `/api/groups/${board.id}/messages`, { text: "/council --board Reassign the work?", threadId: board.threadId, sendId: "board_fixture_review" });
     await expect.poll(async () => (await api("GET", `/api/threads/${board.threadId}/messages`)).messages.some(
       (m: { text?: string; from?: { botId: string } }) => m.from?.botId === ken.id && m.text?.includes("final from gpt-council")), { timeout: 10000 }).toBe(true);
     const boardCalls = calls.filter(c => c.prompt.includes("Reassign the work?"));
     expect(boardCalls).toHaveLength(5);
+    expect(boardCalls.filter(c => c.model === "claude-second")).toHaveLength(2);
+    expect(boardCalls.some(c => c.model === models[1])).toBe(false);
     expect(boardCalls.filter(c => c.model === models[0])).toHaveLength(1);
     expect(boardCalls[4]?.prompt).toContain("strongest dissent");
     expect(boardCalls.every(c => !c.prompt.includes("Another question"))).toBe(true);
     expect(readUsage(host.info.dataDir, { from: new Date(Date.now() - 60_000), to: new Date() })
-      .filter(row => row.threadId === board.threadId && row.model.endsWith("-council"))).toHaveLength(5);
+      .filter(row => row.threadId === board.threadId && (row.model.endsWith("-council") || row.model === "claude-second"))).toHaveLength(5);
+    const { bot: second } = await api("POST", "/api/bots", { name: "Studio lead", modelSelection: { instanceId: "openaiCompat", model: models[0] } });
+    await api("PATCH", `/api/bots/${second.id}`, { title: "CEO" });
+    const studio = { kind: "member", botId: second.id };
+    const { group: other } = await api("POST", "/api/groups", { name: "Studio", memberIds: [second.id, ids[1], ids[2]], defaultResponder: studio });
+    await api("PATCH", `/api/groups/${other.id}/setup`, { action: "complete", cwd: null, bulletin: "", defaultResponder: studio });
+    expect(other.kenBoardState).toBe("ready");
+    await phone("POST", `/api/groups/${other.id}/messages`, { text: "/council --board Studio workload?", threadId: other.threadId, sendId: "studio_board_review" });
+    await expect.poll(async () => (await api("GET", `/api/threads/${other.threadId}/messages`)).messages.some(
+      (m: { text?: string; from?: { botId: string } }) => m.from?.botId === second.id && m.text?.includes("final from gpt-council")), { timeout: 10000 }).toBe(true);
+    const studioCalls = calls.filter(c => c.prompt.includes("Studio workload?"));
+    expect(studioCalls).toHaveLength(5);
+    expect(studioCalls.every(c => !c.prompt.includes("Reassign the work?"))).toBe(true);
     // Three concurrent requests may already be in flight. Their usage must stop the next round.
     await api("PUT", "/api/usage/caps", { run: { tokens: 40 } });
     await send("/council --critique Budget fixture");

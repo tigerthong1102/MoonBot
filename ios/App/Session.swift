@@ -50,6 +50,8 @@ final class Session: ObservableObject {
         didSet {
             cancelAccountOutageCheck()
             if status == .unauthorized {
+                stopSteeringRead()
+                steeringInstanceIds = []
                 aiPermission = nil
                 savedSharing?.setAllowed(false)
             }
@@ -93,6 +95,8 @@ final class Session: ObservableObject {
 
     private var client: CompanionClient? {
         didSet {
+            stopSteeringRead()
+            if oldValue?.connection.id != client?.connection.id { steeringInstanceIds = [] }
             mobileSendIDs = .init()
             clientRevision = UUID()
             aiPermission = nil
@@ -147,9 +151,11 @@ final class Session: ObservableObject {
     private var previewTask: Task<Void, Never>?
     private var streamingSession: URLSession?
     private var snapshotTask: Task<Void, Never>?
+    private var steeringTask: Task<Void, Never>?
     private var accountOutageCheck: Task<Void, Never>?
     private var streamTask: Task<Void, Never>? {
         didSet {
+            stopSteeringRead()
             stopSnapshotRecovery()
             cancelAccountOutageCheck()
         }
@@ -222,6 +228,12 @@ final class Session: ObservableObject {
         client = replacement
         connection = replacement.connection
         status = .live
+    }
+
+    func disconnectFixtureAndWait() async {
+        let tasks = [streamTask, snapshotTask, steeringTask, previewTask, endpointRefreshTask]
+        disconnect()
+        for task in tasks { await task?.value }
     }
 #endif
 
@@ -847,6 +859,11 @@ final class Session: ObservableObject {
         snapshotTask = nil
     }
 
+    private func stopSteeringRead() {
+        steeringTask?.cancel()
+        steeringTask = nil
+    }
+
     // Some HTTPS intermediaries acknowledge the event request but buffer its greeting.
     // Only account chat supports independent snapshots. Never replay a send to recover.
     private func recoverAccount(using client: CompanionClient, revision: UUID, initialDelay: UInt64 = 2) {
@@ -990,9 +1007,12 @@ final class Session: ObservableObject {
                 if status == .live { return }
             }
             let runtime = runtimeGeneration
-            Task { [weak self] in
+            stopSteeringRead()
+            steeringTask = Task { [weak self] in
+                guard !Task.isCancelled else { return }
                 let engines = (try? await client.instances()) ?? []
-                guard let self, self.isCurrent(client, generation: runtime) else { return }
+                guard let self, self.streamGeneration == generation,
+                      self.isCurrent(client, generation: runtime) else { return }
                 self.steeringInstanceIds = Set(
                     engines.filter { $0.capabilities?.queueing == true }.map(\.instanceId)
                 )

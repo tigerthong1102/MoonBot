@@ -43,17 +43,17 @@ const effortArg = () => { const { argv } = dump(); const at = argv.indexOf("--ef
 
 let botId: string;
 let model: string;
-async function send(text: string) {
-  const sent = await api("POST", `/api/bots/${botId}/messages`, { text });
+async function send(text: string, target = botId) {
+  const sent = await api("POST", `/api/bots/${target}/messages`, { text });
   await expect.poll(async () => {
-    const bot = (await api("GET", "/api/bots?messages=200")).bots.find((one: { id: string }) => one.id === botId);
+    const bot = (await api("GET", "/api/bots?messages=200")).bots.find((one: { id: string }) => one.id === target);
     return !bot.busy && bot.messages.some((message: { role: string; kind: string; at: number }) => message.role === "bot" && message.kind === "text" && message.at >= sent.message.at);
   }, { timeout: 25_000, interval: 100 }).toBe(true);
 }
 
 beforeAll(async () => {
   await new Promise<void>((resolve) => helper.listen(0, "127.0.0.1", resolve));
-  fixture = await launchVerificationServer();
+  fixture = await launchVerificationServer({ FAKE_CLAUDE_VERSION: "2.1.284", FAKE_CLAUDE_TOOL_CALLS: "[]" });
   await api("PUT", "/api/config", { decider: { baseUrl: `http://127.0.0.1:${(helper.address() as AddressInfo).port}` } });
   await api("PUT", "/api/config", { decider: { enabled: true, key: "tsk_fixture_only" } });
   const catalog = await runControlOmb(["models", "--url", fixture.info.url]) as { instances: Array<{ instanceId: string; models: { options: Array<{ id: string; effortLevels?: string[] }> } }> };
@@ -97,6 +97,18 @@ it("keeps today's behaviour when the choice is uncertain or the helper fails", a
     failureStatus = 200;
   }
 }, 60_000);
+
+it("keeps the first teaching command, steps and plain answers off the effort helper", async () => {
+  await api("PATCH", "/api/config", { features: { skillAuthoring: true } });
+  const id = (await api("POST", "/api/bots", { name: "Private training", modelSelection: { instanceId: "claude", model } })).bot.id;
+  await send("Check routine effort", id);
+  expect(requests.at(-1)?.state).toMatchObject({ message: "Check routine effort" });
+  const count = requests.length;
+  await send("/learn --teach Warehouse | Packing", id);
+  await send("/learn --step Weigh every crate", id);
+  await send("Only sealed crates are exempt", id);
+  expect(requests.slice(count)).toEqual([]);
+}, 100_000);
 
 it("leaves a fixed effort alone without asking the helper", async () => {
   await api("PATCH", `/api/bots/${botId}`, { modelSelection: { instanceId: "claude", model, effort: "low" } });

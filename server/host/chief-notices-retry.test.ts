@@ -145,6 +145,18 @@ const RETRIED = "StartupBot already retried this run once by itself; the failure
 const NO_ROUTE = "Internal error: Unsupported package for chutes/deepseek-ai/DeepSeek-V4.1-Flash-1017: unknown (session/prompt, service: session, provider.no-route)";
 
 describe("StartupBot's one automatic retry of a teammate's failed thread", () => {
+  it("cancels a pending retry when its thread becomes a private lesson", () => {
+    const pending: Array<() => void> = [];
+    const f = fixture({ schedule: run => { pending.push(run); } });
+    f.store.appendMessage("ada-job", { role: "user", kind: "text", text: "Check the shipping schedule." });
+    f.notices.reportIncident({ kind: "failed", bot: f.ada as never, threadId: "ada-job", detail: CRASH });
+    expect(pending).toHaveLength(1);
+    Object.assign(f.store.taskByThread("ada", "ada-job")!, { kenLesson: { owner: "teacher" } });
+    pending[0]!();
+    expect(f.notices.retryRefusal("ada", "ada-job")).toMatch(/teacher/);
+    expect(f.startTurn).not.toHaveBeenCalled();
+  });
+
   it("runs the thread once more before its Chief hears, then tells the Chief how that retry ended, and never retries the retry", () => {
     const f = fixture();
     f.store.appendMessage("ada-job", { role: "user", kind: "text", text: "Reconcile the September invoices." });

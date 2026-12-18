@@ -50,10 +50,22 @@ async function setup(extra: NodeJS.ProcessEnv) {
     const lastPrompt = () => readFileSync(prompts, "utf8").trim().split("\n").filter(Boolean).map((l) => JSON.parse(l)).at(-1);
     const lastLaunch = () => JSON.parse(readFileSync(session.fixtureDumpPath, "utf8")).argv as string[];
     const compactDump = () => existsSync(env.FAKE_CLAUDE_COMPACT_DUMP) ? JSON.parse(readFileSync(env.FAKE_CLAUDE_COMPACT_DUMP, "utf8")) : null;
-    const waitForSummaryStart = () => vi.waitFor(() => {
-      expect(compactDump()?.argv).toContain("--fork-session");
+    const waitForSummaryStart = (tokens: number, previousPid?: number) => vi.waitFor(() => {
+      const dump = compactDump();
+      expect(dump?.argv).toContain("--fork-session");
+      expect(dump.contextTokens).toBe(tokens);
+      expect(dump.pid).toBeGreaterThan(0);
+      expect(dump.pid).not.toBe(previousPid);
+      return dump.pid as number;
     }, { timeout: COMPACT_MS });
-    return { session, bot, thread, task, send, messages, lastPrompt, lastLaunch, compactDump, waitForSummaryStart, cli,
+    const startNeededSummary = async () => {
+      await send("MSG-1 build the landing page");
+      await send("MSG-2 make the title bold");
+      const aheadPid = await waitForSummaryStart(150_000);
+      await send("MSG-3 and the subtitle");
+      await waitForSummaryStart(170_000, aheadPid);
+    };
+    return { session, bot, thread, task, send, messages, lastPrompt, lastLaunch, compactDump, startNeededSummary, cli,
       close: async () => { try { await session.close(); } finally { await removeTempDir(scratch); } } };
   } catch (error) {
     await session.close();
@@ -81,9 +93,11 @@ it("before: the next turn waits for Claude Code to summarize a conversation past
 }), 120_000);
 
 it("after: the conversation is summarized while idle, so the next turn starts small and fast and keeps the last messages word for word", () => fixture({}, async (f) => {
-  for (const text of ["MSG-1 build the landing page", "MSG-2 make the title bold", "MSG-3 and the subtitle"]) await f.send(text);
+  await f.startNeededSummary();
   const before = f.task().resumeCursors.claude;
-  await sleep(COMPACT_MS + 3_000);
+  await vi.waitFor(() => {
+    expect(f.task().resumeCursors.claude).not.toBe(before);
+  }, { timeout: COMPACT_MS + 3_000 });
   // The summary ran on a fork of the conversation's session, with Claude Code's own /compact.
   const dump = f.compactDump();
   expect(dump.prompt).toMatch(/^\/compact Keep the person's latest requests/);
@@ -108,8 +122,7 @@ it("after: the conversation is summarized while idle, so the next turn starts sm
 }), 120_000);
 
 it("a message sent while the summary it needs is being written waits for it rather than starting a second one", () => fixture({}, async (f) => {
-  for (const text of ["MSG-1 build the landing page", "MSG-2 make the title bold", "MSG-3 and the subtitle"]) await f.send(text);
-  await f.waitForSummaryStart();
+  await f.startNeededSummary();
   const waited = await f.send("MSG-4 what changed?");
   record({ case: "sent during the summary it needs", nextReplyMs: waited });
   expect(waited).toBeLessThan(COMPACT_MS + 3_000);
@@ -128,9 +141,8 @@ it("a summary that fails while a turn waits for it lets the turn run on its own 
   FAKE_CLAUDE_AUTOCOMPACT_AT: "900000",
   FAKE_CLAUDE_COMPACT_RESULT: JSON.stringify({ type: "result", subtype: "error_during_execution", is_error: true, result: "API Error: 529 overloaded" }),
 }, async (f) => {
-  for (const text of ["MSG-1 build the landing page", "MSG-2 make the title bold", "MSG-3 and the subtitle"]) await f.send(text);
+  await f.startNeededSummary();
   const session = f.task().resumeCursors.claude;
-  await f.waitForSummaryStart();
   const waited = await f.send("MSG-4 what changed?");
   record({ case: "sent during a summary that failed", nextReplyMs: waited });
   expect(waited).toBeLessThan(COMPACT_MS + 3_000);
@@ -143,8 +155,7 @@ it("a summary that fails while a turn waits for it lets the turn run on its own 
 }), 120_000);
 
 it("Stop ends a turn that waits for a summary, and the next message is answered", () => fixture({ FAKE_CLAUDE_AUTOCOMPACT_AT: "900000" }, async (f) => {
-  for (const text of ["MSG-1 build the landing page", "MSG-2 make the title bold", "MSG-3 and the subtitle"]) await f.send(text);
-  await f.waitForSummaryStart();
+  await f.startNeededSummary();
   await f.cli("send", "--bot", f.bot.id, "--task", f.thread, "--text", "MSG-4 what changed?");
   await sleep(1_000);
   const stopped = performance.now();

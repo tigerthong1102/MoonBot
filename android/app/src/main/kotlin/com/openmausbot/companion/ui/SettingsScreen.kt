@@ -342,6 +342,24 @@ fun SettingsScreen(
                 }
             }
 
+            SettingsSection(null) {
+                val context = LocalContext.current
+                val edition = stringResource(R.string.startupbot_privacy_edition)
+                val privacy = "https://startupbot.ai/$edition/privacy/#delete-account"
+                var showAddress by remember(privacy) { mutableStateOf(false) }
+                SettingsButton(stringResource(R.string.startupbot_privacy_delete)) {
+                    showAddress = try {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(privacy)))
+                        false
+                    } catch (_: ActivityNotFoundException) {
+                        true
+                    } catch (_: SecurityException) {
+                        true
+                    }
+                }
+                if (showAddress) SelectionContainer { Text(privacy) }
+            }
+
             SettingsSection(stringResource(R.string.ui_not_here)) {
                 Footnote(stringResource(R.string.ui_settingspolicy_not_here))
             }

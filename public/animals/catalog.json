@@ -195,8 +195,8 @@
    "en": "Goat",
    "key": "goat",
    "aliases": "mùi",
-   "zh": "羊",
-   "tw": "羊"
+   "zh": "山羊",
+   "tw": "山羊"
   },
   {
    "id": "animal-goat-2",
@@ -204,8 +204,8 @@
    "en": "Goat",
    "key": "goat",
    "aliases": "mùi",
-   "zh": "羊",
-   "tw": "羊"
+   "zh": "山羊",
+   "tw": "山羊"
   },
   {
    "id": "animal-goat-3",
@@ -213,8 +213,8 @@
    "en": "Goat",
    "key": "goat",
    "aliases": "mùi",
-   "zh": "羊",
-   "tw": "羊"
+   "zh": "山羊",
+   "tw": "山羊"
   },
   {
    "id": "animal-monkey",
@@ -245,30 +245,30 @@
   },
   {
    "id": "animal-rooster",
-   "vi": "Gà",
+   "vi": "Gà trống",
    "en": "Rooster",
    "key": "rooster",
    "aliases": "dậu chicken",
-   "zh": "鸡",
-   "tw": "雞"
+   "zh": "公鸡",
+   "tw": "公雞"
   },
   {
    "id": "animal-rooster-2",
-   "vi": "Gà",
+   "vi": "Gà trống",
    "en": "Rooster",
    "key": "rooster",
    "aliases": "dậu chicken",
-   "zh": "鸡",
-   "tw": "雞"
+   "zh": "公鸡",
+   "tw": "公雞"
   },
   {
    "id": "animal-rooster-3",
-   "vi": "Gà",
+   "vi": "Gà trống",
    "en": "Rooster",
    "key": "rooster",
    "aliases": "dậu chicken",
-   "zh": "鸡",
-   "tw": "雞"
+   "zh": "公鸡",
+   "tw": "公雞"
   },
   {
    "id": "animal-dog",
@@ -560,7 +560,7 @@
   },
   {
    "id": "animal-leopard",
-   "vi": "Báo đốm",
+   "vi": "Báo hoa mai",
    "en": "Leopard",
    "key": "leopard",
    "aliases": "",
@@ -596,7 +596,7 @@
   },
   {
    "id": "animal-hedgehog",
-   "vi": "Nhím",
+   "vi": "Nhím gai",
    "en": "Hedgehog",
    "key": "hedgehog",
    "aliases": "",
@@ -713,12 +713,12 @@
   },
   {
    "id": "animal-ray",
-   "vi": "Cá đuối",
+   "vi": "Cá đuối manta",
    "en": "Manta ray",
    "key": "ray",
    "aliases": "",
-   "zh": "鳐鱼",
-   "tw": "魟魚"
+   "zh": "蝠鲼",
+   "tw": "鬼蝠魟"
   },
   {
    "id": "animal-seahorse",
@@ -965,7 +965,7 @@
   },
   {
    "id": "animal-axolotl",
-   "vi": "Kỳ giông",
+   "vi": "Kỳ giông Mexico",
    "en": "Axolotl",
    "key": "axolotl",
    "aliases": "",

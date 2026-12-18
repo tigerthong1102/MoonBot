@@ -23,7 +23,7 @@ export function starterAnimals(language?: string) {
   return FEATURED_ANIMALS.filter(id => id !== excluded);
 }
 
-export function animalLooks(species: Animal) {
+function illustrations(species: Animal) {
   const id = `animal-${species}` as const;
   return [
     id,
@@ -31,9 +31,26 @@ export function animalLooks(species: Animal) {
     ...(featured.has(species) || bonus.has(species) ? [`${id}-3` as const] : []),
   ];
 }
+export const ANIMAL_PNG_IDS = ANIMAL_SPECIES.flatMap(illustrations);
+const artwork = new Set<string>(ANIMAL_PNG_IDS);
+export const animalLooks = (species: Animal) => [
+  `animal-${species}`, `animal-${species}-2`, `animal-${species}-3`,
+] as const;
+
 export const ANIMAL_BODY_IDS = ANIMAL_SPECIES.flatMap(animalLooks);
 export type AnimalBodyId = (typeof ANIMAL_BODY_IDS)[number];
 const index = new Map<string, Animal>(ANIMAL_SPECIES.flatMap(species =>
   animalLooks(species).map(id => [id, species] as const)));
 export const animalSpecies = (id: unknown): Animal | undefined => typeof id === "string" ? index.get(id) : undefined;
 export const isAnimalBody = (id: unknown): id is AnimalBodyId => animalSpecies(id) !== undefined;
+
+/** Keep the stored ID stable. A missing second or third pose is a color variant of the first PNG. */
+export function animalArt(id: AnimalBodyId) {
+  const key = animalSpecies(id);
+  if (!key) throw new Error("Unknown animal");
+  const original = artwork.has(id);
+  return {
+    src: `/animals/${original ? id : "animal-" + key}.png`,
+    hue: original ? 0 : id.endsWith("-2") ? 110 : -110,
+  };
+}

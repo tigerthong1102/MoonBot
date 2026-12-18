@@ -12,7 +12,7 @@ struct AnimalPicker: View {
     // Keep the dice button available while the keyboard is open, including on iOS
     // versions that hide the navigation bar during a system search.
     private var filter: some View {
-        let title = Text(verbatim: AnimalCatalog.localized(locale, "Tìm con vật", "Find an animal", "搜索动物", "搜尋動物"))
+        let title = Text(verbatim: AnimalCatalog.text("search", locale))
         return HStack(spacing: 8) {
             Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
             TextField("", text: $search, prompt: title)
@@ -27,7 +27,7 @@ struct AnimalPicker: View {
                 Button { search = "" } label: {
                     Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary).frame(width: 44, height: 44)
                 }
-                .accessibilityLabel(Text(verbatim: AnimalCatalog.localized(locale, "Xóa tìm kiếm", "Clear search", "清除搜索", "清除搜尋")))
+                .accessibilityLabel(Text(verbatim: AnimalCatalog.text("clear", locale)))
             }
         }
         .padding(.leading, 14).padding(.trailing, 4).frame(minHeight: 44)
@@ -36,28 +36,17 @@ struct AnimalPicker: View {
     }
 
     var body: some View {
-        let visible = AnimalCatalog.matches(search)
+        let visible = AnimalCatalog.matches(search, locale: locale)
         NavigationStack {
             VStack(spacing: 0) {
                 filter
                 ScrollView {
                     if visible.isEmpty {
-                        ContentUnavailableView.search(text: search)
+                        Text(verbatim: AnimalCatalog.text("empty", locale)).foregroundStyle(.secondary).padding()
                     } else {
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 64), spacing: 10)], spacing: 12) {
                             ForEach(visible) { animal in
-                                if let image = AnimalCatalog.image(for: animal.id) {
-                                    Button { pick(animal.id) } label: {
-                                        Image(uiImage: image)
-                                            .resizable().scaledToFit().frame(width: 52, height: 52)
-                                            .padding(6)
-                                            .background(selected == animal.id ? Color.accentColor.opacity(0.15) : Color.secondary.opacity(0.06),
-                                                        in: RoundedRectangle(cornerRadius: 16))
-                                    }
-                                    .buttonStyle(.plain)
-                                    .accessibilityLabel(Text(verbatim: animal.label(locale)))
-                                    .accessibilityAddTraits(selected == animal.id ? .isSelected : [])
-                                }
+                                AnimalChoice(animal: animal, selected: selected == animal.id, pick: pick)
                             }
                         }.padding()
                     }
@@ -70,7 +59,7 @@ struct AnimalPicker: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button { dismiss() } label: { Image(systemName: "xmark") }
-                        .accessibilityLabel(Text(verbatim: AnimalCatalog.localized(locale, "Đóng", "Close", "关闭", "關閉")))
+                        .accessibilityLabel(Text(verbatim: AnimalCatalog.text("close", locale)))
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button {
@@ -78,9 +67,45 @@ struct AnimalPicker: View {
                         if let animal = (others.isEmpty ? visible : others).randomElement() { pick(animal.id) }
                     } label: { Image(systemName: "dice") }
                     .disabled(visible.isEmpty)
-                    .accessibilityLabel(Text(verbatim: AnimalCatalog.localized(locale, "Chọn ngẫu nhiên", "Surprise me", "随机挑选", "隨機挑選")))
+                    .accessibilityLabel(Text(verbatim: AnimalCatalog.text("random", locale)))
                 }
             }
+        }
+    }
+}
+
+struct AnimalVariants: View {
+    let selected: String
+    let pick: (String) -> Void
+
+    var body: some View {
+        HStack(spacing: 12) {
+            ForEach(AnimalCatalog.variants(of: selected)) { animal in
+                AnimalChoice(animal: animal, selected: animal.id == selected, pick: pick)
+            }
+        }.frame(maxWidth: .infinity)
+    }
+}
+
+private struct AnimalChoice: View {
+    let animal: AnimalIcon
+    let selected: Bool
+    let pick: (String) -> Void
+
+    var body: some View {
+        if let image = AnimalCatalog.image(for: animal.id) {
+            Button { pick(animal.id) } label: {
+                Image(uiImage: image).resizable().scaledToFit()
+                    .hueRotation(.degrees(AnimalCatalog.hue(animal.id)))
+                    .frame(width: 52, height: 52).padding(6)
+                    .background(selected ? Color.accentColor.opacity(0.12) : Color.secondary.opacity(0.06),
+                                in: RoundedRectangle(cornerRadius: 16))
+                    .overlay { if selected { RoundedRectangle(cornerRadius: 16).stroke(Color.accentColor, lineWidth: 2) } }
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text(verbatim: animal.label(AppLanguage.currentLocale)))
+            .accessibilityIdentifier("animal-choice-" + animal.id)
+            .accessibilityAddTraits(selected ? .isSelected : [])
         }
     }
 }

@@ -195,6 +195,12 @@ struct AgentProfileView: View {
                         }
                         .listRowBackground(Color.clear)
 
+                        if crop == .mascot, let selected = current.mascotBody, AnimalCatalog.ids.contains(selected) {
+                            AnimalVariants(selected: selected, pick: chooseAnimal)
+                                .disabled(busy)
+                                .listRowBackground(Color.clear)
+                        }
+
                         Picker("Shape", selection: $crop) {
                             ForEach(AvatarCrop.allCases, id: \.self) { shape in
                                 Text(shape.label).tag(shape)
@@ -208,16 +214,7 @@ struct AgentProfileView: View {
                         .disabled(busy || AnimalCatalog.items.isEmpty)
                         .sheet(isPresented: $animalPicker) {
                             AnimalPicker(selected: current.avatarCrop == .mascot ? current.mascotBody : nil) { id in
-                                animalPicker = false
-                                busy = true
-                                Task {
-                                    defer { busy = false }
-                                    let patch = BotProfilePatch(avatarCrop: .mascot, mascotBody: id)
-                                    if let updated = await session.updateProfile(patch, for: current) {
-                                        crop = updated.avatarCrop ?? .mascot
-                                        baseline.crop = crop
-                                    }
-                                }
+                                chooseAnimal(id)
                             }
                         }
 
@@ -361,6 +358,19 @@ struct AgentProfileView: View {
             .onChange(of: photo) { _, item in
                 guard let item else { return }
                 Task { await upload(item) }
+            }
+        }
+    }
+
+    private func chooseAnimal(_ id: String) {
+        animalPicker = false
+        busy = true
+        Task {
+            defer { busy = false }
+            let patch = BotProfilePatch(avatarCrop: .mascot, mascotBody: id)
+            if let updated = await session.updateProfile(patch, for: current) {
+                crop = updated.avatarCrop ?? .mascot
+                baseline.crop = crop
             }
         }
     }

@@ -4,69 +4,115 @@ import UIKit
 struct AnimalIcon: Decodable, Identifiable {
     let id: String
     let key: String
-    let vi: String
-    let en: String
-    let zh: String
-    let tw: String
-    let aliases: String
 
     func label(_ locale: Locale) -> String {
-        let suffix = id.hasSuffix("-2") ? " 2" : id.hasSuffix("-3") ? " 3" : ""
-        return AnimalCatalog.localized(locale, vi, en, zh, tw) + suffix
+        let name = AnimalCatalog.name(key, locale)
+        return name + (id.hasSuffix("-2") ? " 2" : id.hasSuffix("-3") ? " 3" : "")
     }
-
-    var keywords: String { AnimalCatalog.clean([vi, en, zh, tw, key, aliases].joined(separator: " ")) }
 }
 
 enum AnimalCatalog {
     private struct Manifest: Decodable { let animals: [AnimalIcon] }
-
-    static func localized(_ locale: Locale, _ vi: String, _ en: String, _ zh: String, _ tw: String) -> String {
-        switch locale.language.languageCode?.identifier {
-        case "vi": return vi
-        case "zh": return locale.language.script?.identifier == "Hant" ? tw : zh
-        default: return en
-        }
+    private struct Words: Decodable {
+        let names: [String: [String: String]]
+        let aliases: [String: [String: [String]]]
+        let ui: [String: [String: String]]
     }
-    static func title(_ locale: Locale) -> String {
-        localized(locale, "Kho linh vật", "Animal gallery", "吉祥物图库", "吉祥物圖庫")
+    private static func read<T: Decodable>(_ type: T.Type, _ file: String, in folder: String) -> T? {
+        guard let url = Bundle.main.url(forResource: file, withExtension: "json", subdirectory: folder),
+              let bytes = try? Data(contentsOf: url) else { return nil }
+        return try? JSONDecoder().decode(type, from: bytes)
     }
-    static let items: [AnimalIcon] = {
-        guard let url = Bundle.main.url(forResource: "catalog", withExtension: "json", subdirectory: "animals"),
-              let bytes = try? Data(contentsOf: url),
-              let catalog = try? JSONDecoder().decode(Manifest.self, from: bytes) else { return [] }
-        return catalog.animals
-    }()
-    static let ids = Set(items.map(\.id))
 
-    // Folder references are bundle files. SwiftUI's named Image lookup may resolve only
-    // asset-catalog names on a physical device, leaving an accessible but empty button.
+    private static let words = read(Words.self, "words", in: "animal-library") ?? Words(names: [:], aliases: [:], ui: [:])
+    static var languages: Set<String> { Set(words.names.keys) }
+    static func code(_ locale: Locale) -> String {
+        let tag = locale.language.languageCode?.identifier ?? "en"
+        if tag == "zh", locale.language.script?.identifier == "Hant" { return "zh-tw" }
+        return ["pt": "pt-br", "in": "id", "iw": "he", "tl": "fil", "no": "nb"][tag] ?? tag
+    }
+    static func name(_ key: String, _ locale: Locale) -> String {
+        words.names[code(locale)]?[key] ?? words.names["en"]?[key] ?? key
+    }
+    static func text(_ key: String, _ locale: Locale) -> String {
+        words.ui[code(locale)]?[key] ?? words.ui["en"]?[key] ?? key
+    }
+    static func title(_ locale: Locale) -> String { text("title", locale) }
+
+    private static let originals = read(Manifest.self, "catalog", in: "animals")?.animals ?? []
+    private static let files = Set(originals.map(\.id))
+    private static let base = originals.filter { $0.id == "animal-" + $0.key }
+    static let items = base.flatMap { item in
+        ["", "-2", "-3"].map { AnimalIcon(id: item.id + $0, key: item.key) }
+    }
+    private static let byID = Dictionary(uniqueKeysWithValues: items.map { ($0.id, $0) })
+    static let ids = Set(byID.keys)
+    static func variants(of id: String) -> [AnimalIcon] {
+        guard let key = byID[id]?.key else { return [] }
+        return items.filter { $0.key == key }
+    }
+
+    // Prefer an independently illustrated pose. For single-pose art use a display-only colour rotation.
+    static func hue(_ id: String) -> Double {
+        guard ids.contains(id), !files.contains(id) else { return 0 }
+        return id.hasSuffix("-2") ? 110 : -110
+    }
     private static let cache: NSCache<NSString, UIImage> = {
         let images = NSCache<NSString, UIImage>()
         images.countLimit = 32
         return images
     }()
-
     static func image(for id: String) -> UIImage? {
-        guard ids.contains(id) else { return nil }
-        if let cached = cache.object(forKey: id as NSString) { return cached }
-        guard let url = Bundle.main.url(forResource: id, withExtension: "png", subdirectory: "animals"),
+        guard let item = byID[id] else { return nil }
+        let file = files.contains(id) ? id : "animal-" + item.key
+        if let cached = cache.object(forKey: file as NSString) { return cached }
+        guard let url = Bundle.main.url(forResource: file, withExtension: "png", subdirectory: "animals"),
               let image = UIImage(contentsOfFile: url.path) else { return nil }
-        cache.setObject(image, forKey: id as NSString)
+        cache.setObject(image, forKey: file as NSString)
         return image
     }
 
-    static func clean(_ s: String) -> String {
-        s.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-            .folding(options: .diacriticInsensitive, locale: Locale(identifier: "vi"))
-            .replacingOccurrences(of: "đ", with: "d")
+    static func clean(_ value: String) -> String {
+        // Strip only the combining accents shared with Android and web. Preserve vowel signs in other scripts.
+        let folded = value.trimmingCharacters(in: .whitespacesAndNewlines).lowercased().decomposedStringWithCanonicalMapping
+        let scalars = folded.unicodeScalars.filter { !(0x300...0x36f).contains($0.value) }
+        return String(scalars).precomposedStringWithCanonicalMapping
+            .replacingOccurrences(of: "đ", with: "d").replacingOccurrences(of: "ı", with: "i")
+            .replacingOccurrences(of: "’", with: "'").replacingOccurrences(of: "‘", with: "'")
     }
-    static func matches(_ q: String) -> [AnimalIcon] {
-        let term = clean(q)
+    private typealias Index = [String: Set<String>]
+    private struct Search {
+        var literal: [String: Index] = [:]
+        var folded: [String: Index] = [:]
+        var all: Index = [:]
+
+        init() {
+            for (lang, names) in words.names {
+                for (key, name) in names {
+                    for value in [name] + (words.aliases[lang]?[key] ?? []) {
+                        let term = clean(value)
+                        literal[lang, default: [:]][value.lowercased(), default: []].insert(key)
+                        folded[lang, default: [:]][term, default: []].insert(key)
+                        all[term, default: []].insert(key)
+                    }
+                }
+            }
+        }
+    }
+    private static let search = Search()
+    static func matches(_ query: String, locale: Locale = .current) -> [AnimalIcon] {
+        let term = clean(query)
         if term.isEmpty { return items }
-        let names = items.filter { [$0.vi, $0.en, $0.zh, $0.tw, $0.key].map(clean).contains(term) }
-        if !names.isEmpty { return names }
-        let exact = items.filter { (" " + $0.keywords + " ").contains(" " + term + " ") }
-        return exact.isEmpty ? items.filter { $0.keywords.contains(term) } : exact
+        let lang = code(locale)
+        let literal = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let local = search.folded[lang] ?? search.folded["en"] ?? [:]
+        var matches = search.literal[lang]?[literal] ?? local[term] ?? search.all[term] ?? []
+        if matches.isEmpty {
+            for (word, keys) in local where word.contains(term) { matches.formUnion(keys) }
+        }
+        if matches.isEmpty {
+            for (word, keys) in search.all where word.contains(term) { matches.formUnion(keys) }
+        }
+        return items.filter { matches.contains($0.key) }
     }
 }

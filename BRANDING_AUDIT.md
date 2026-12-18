@@ -86,3 +86,11 @@ Nine new sheets were generated with OpenAI image generation for StartupBot. The 
 | 9 | `7588149b744f11869a6a175a62b540ed44d3a3ae0f3d7fcb6555fac72bbf2292` |
 
 These records support technical provenance. They do not establish exclusive rights, trademark clearance or authorization to distribute a release. Preserve the upstream license and notices. Uploaded images remain separate from bundled assets.
+
+### Localized animal search
+
+The gallery uses 100 species with three options each. It displays the 132 original illustrations above and applies a hue rotation to the base illustration for the other 168 options. These transformations happen at display time. The bot profile stores a stable selection identifier. It does not need a regenerated image when the UI language changes.
+
+The shared dictionary covers the 69 language identifiers in the localization registry. The app still controls which complete interface packs are available. Labels, alternate search terms and the six gallery controls are stored locally. The gallery does not send queries to a translation service.
+
+The starting vocabulary included data from [Unicode CLDR](https://cldr.unicode.org/) via cldr-annotations-full 49.0.0 and [Wikidata structured labels](https://www.wikidata.org/wiki/Wikidata:Licensing) under CC0. The names and search aliases were edited and supplemented for this gallery. The [Unicode license](https://www.unicode.org/license.txt) for the data is included unchanged in public/animals/UNICODE-LICENSE.txt and must accompany copies of the dictionary. No Unicode standards text or external artwork is included. The licensing review records the hashes in compliance/policy.json. Automated language checks verify retrieval. A model reviewed the wording across all 69 languages. Regional terms and loanwords have not received native-speaker certification.

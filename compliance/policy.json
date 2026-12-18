@@ -134,8 +134,8 @@
     },
     "android/app/build.gradle.kts": {
       "category": "A",
-      "sha256": "903457b60f05f782bebd6bea6752609d3ba4c1afdec16e25318a43422293ba82",
-      "evidence": "ZXing Core 3.5.4 Apache-2.0, Maven Central JAR 71de5d89341b5fcf5dd89da7f44e84d825d0e084cdf3ec77c9abe26b0f0ceb13. Retain existing AndroidX versions. Adds the shared animal gallery assets directory only. See BRANDING_AUDIT.md."
+      "sha256": "19470c44648a5b1ffa2d7b63de93ad8cfe704595020d9bacb8a38aa722dab889",
+      "evidence": "ZXing Core 3.5.4 Apache-2.0, Maven Central JAR 71de5d89341b5fcf5dd89da7f44e84d825d0e084cdf3ec77c9abe26b0f0ceb13. Retain existing AndroidX versions. Adds the shared animal gallery assets and animal dictionary directories only. See BRANDING_AUDIT.md."
     },
     "third_party/android/zxing-NOTICE.txt": {
       "category": "A",
@@ -871,6 +871,16 @@
       "category": "C",
       "sha256": "c4544648fcbf157ea37d62623a7e1ae257d0d22fc8a55b2d0cd2c91ef1aa2a6d",
       "evidence": "BRANDING_AUDIT.md. Generated animal sheet 3, tile [358, 16, 245, 288]. Internal review only."
+    },
+    "public/animals/UNICODE-LICENSE.txt": {
+      "category": "A",
+      "sha256": "65eb33419e22a297550a811b5b535f5e532f9a7e0114b516c0ea18afd53c3804",
+      "evidence": "Unmodified Unicode permission notice from cldr-annotations-full 49.0.0. See BRANDING_AUDIT.md."
+    },
+    "shared/animal-library/words.json": {
+      "category": "A",
+      "sha256": "17fc96d8a25e5cb41edf196e4770bed2d14b232f9058ab7f4aab1c50a25c3d5f",
+      "evidence": "Animal names and local search aliases. Unicode CLDR data under Unicode-3.0, Wikidata labels under CC0, with editorial changes. Retain public/animals/UNICODE-LICENSE.txt. See BRANDING_AUDIT.md."
     }
   },
   "imports": {},
@@ -919,7 +929,8 @@
     "third_party/cua-driver/LICENSE.md": "c0779290c1d4783169aa3dbfb55feb505e563ef8a004bbf55298ceffcfbda8d9",
     "third_party/onepassword-sdk/LICENSE": "73640cd487337718201bbec4ae0b9bcdac152192ddf263d927e27a98a30da6b1",
     "third_party/cloud-home/pnpm-NOTICE.txt": "9d37a05d10495bd49bd43f266b9960844e15baba7b1b74ebcf80635ac57866a5",
-    "Dockerfile": "b0658f0eeb9aef36ac8d9fbcdf3b1a1b03efdbd3906a673a47944e082f9472ee"
+    "Dockerfile": "b0658f0eeb9aef36ac8d9fbcdf3b1a1b03efdbd3906a673a47944e082f9472ee",
+    "public/animals/UNICODE-LICENSE.txt": "65eb33419e22a297550a811b5b535f5e532f9a7e0114b516c0ea18afd53c3804"
   },
   "projectAuthors": [
     "tigerthong1102"
@@ -947,6 +958,13 @@
         "category": "A",
         "sha256": "caccb5f22d9fceaf5b12bcaecdf65df7c92903e17dc0a5101769bfb4d6bf13ed",
         "evidence": "ZXing Core 3.5.4 Apache-2.0, Maven Central JAR 71de5d89341b5fcf5dd89da7f44e84d825d0e084cdf3ec77c9abe26b0f0ceb13. Retain existing AndroidX versions."
+      }
+    },
+    "5c9b56c85b08cfb973440ea42fe6c40c637ec2d8": {
+      "android/app/build.gradle.kts": {
+        "category": "A",
+        "sha256": "903457b60f05f782bebd6bea6752609d3ba4c1afdec16e25318a43422293ba82",
+        "evidence": "ZXing Core 3.5.4 Apache-2.0, Maven Central JAR 71de5d89341b5fcf5dd89da7f44e84d825d0e084cdf3ec77c9abe26b0f0ceb13. Retain existing AndroidX versions. Adds the shared animal gallery assets directory only. See BRANDING_AUDIT.md."
       }
     }
   },

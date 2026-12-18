@@ -40,44 +40,37 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.json.JSONObject
-import java.text.Normalizer
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.ColorFilter
+import kotlin.math.cos
+import kotlin.math.sin
 
-private val marks = Regex("\\p{M}+")
-private fun clean(value: String) = Normalizer.normalize(value.lowercase().trim(), Normalizer.Form.NFD)
-    .replace(marks, "").replace('đ', 'd')
-
-internal data class AnimalIcon(val id: String, val vi: String, val en: String, val zh: String, val tw: String, val keywords: String) {
-    fun label(language: String): String {
-        val number = id.substringAfterLast('-').toIntOrNull()
-        return (when (language) { "vi" -> vi; "tw" -> tw; "zh" -> zh; else -> en }) + (number?.let { " $it" } ?: "")
-    }
+// CSS hue-rotate matrix for additional looks that share a single source illustration.
+private fun hueFilter(degrees: Int): ColorFilter? {
+    if (degrees == 0) return null
+    val c = cos(Math.toRadians(degrees.toDouble())).toFloat()
+    val s = sin(Math.toRadians(degrees.toDouble())).toFloat()
+    return ColorFilter.colorMatrix(ColorMatrix(floatArrayOf(
+        .213f + .787f*c - .213f*s, .715f - .715f*c - .715f*s, .072f - .072f*c + .928f*s, 0f, 0f,
+        .213f - .213f*c + .143f*s, .715f + .285f*c + .140f*s, .072f - .072f*c - .283f*s, 0f, 0f,
+        .213f - .213f*c - .787f*s, .715f - .715f*c + .715f*s, .072f + .928f*c + .072f*s, 0f, 0f,
+        0f, 0f, 0f, 1f, 0f,
+    )))
 }
 
 internal object AnimalCatalog {
-    private var loaded: Map<String, AnimalIcon>? = null
+    private var loaded: AnimalDictionary? = null
     private val images = LruCache<String, ImageBitmap>(24)
 
     @Synchronized
-    fun entries(context: Context): Map<String, AnimalIcon> {
-        loaded?.let { return it }
-        val rows = context.assets.open("catalog.json").bufferedReader().use {
-            JSONObject(it.readText()).getJSONArray("animals")
-        }
-        return List(rows.length()) { i ->
-            val item = rows.getJSONObject(i)
-            val keywords = listOf("vi", "en", "zh", "tw", "key", "aliases").joinToString(" ") { item.getString(it) }
-            AnimalIcon(item.getString("id"), item.getString("vi"), item.getString("en"),
-                item.getString("zh"), item.getString("tw"), clean(keywords))
-        }.associateBy { it.id }.also { loaded = it }
-    }
+    fun dictionary(context: Context) = loaded ?: AnimalDictionary(context).also { loaded = it }
 
-    fun contains(context: Context, id: String) = entries(context).containsKey(id)
+    fun contains(context: Context, id: String) = id in dictionary(context).icons
 
     fun decode(context: Context, id: String): ImageBitmap? {
-        if (!contains(context, id)) return null
-        return images.get(id) ?: context.assets.open("$id.png").use {
-            BitmapFactory.decodeStream(it)?.asImageBitmap()?.also { bitmap -> images.put(id, bitmap) }
+        val file = dictionary(context).icons[id]?.file ?: return null
+        return images.get(file) ?: context.assets.open("$file.png").use {
+            BitmapFactory.decodeStream(it)?.asImageBitmap()?.also { bitmap -> images.put(file, bitmap) }
         }
     }
 }
@@ -91,7 +84,9 @@ internal fun AnimalArt(id: String, description: String?, modifier: Modifier) {
         }
         val image = bitmap
         if (image == null) androidx.compose.foundation.layout.Spacer(modifier)
-        else Image(image, description, modifier)
+        else Image(image, description, modifier, colorFilter = remember(id) {
+            hueFilter(AnimalCatalog.dictionary(context).icons[id]?.hue ?: 0)
+        })
     }
 }
 
@@ -99,26 +94,27 @@ internal fun AnimalArt(id: String, description: String?, modifier: Modifier) {
 internal fun AnimalSelector(selected: String?, enabled: Boolean, onSelect: (String) -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
     val config = LocalConfiguration.current
-    val locale = config.locales[0]
-    val language = if (locale.language == "zh" && (locale.script == "Hant" || locale.country in listOf("TW", "HK", "MO"))) "tw" else locale.language
-    fun label(vi: String, en: String, zh: String, tw: String) = when (language) {
-        "vi" -> vi
-        "zh" -> zh
-        "tw" -> tw
-        else -> en
+    val context = LocalContext.current
+    val dictionary = remember(context) { AnimalCatalog.dictionary(context) }
+    val language = dictionary.language(config.locales[0])
+    fun label(key: String) = dictionary.text(language, key)
+    val title = label("title")
+    val current = selected?.let { dictionary.icons[it] }
+    if (current != null) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)) {
+            dictionary.icons.values.filter { it.key == current.key }.forEach { item ->
+                val active = current.id == item.id
+                AnimalArt(item.id, dictionary.label(item, language), Modifier
+                    .background(if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                        MaterialTheme.shapes.medium)
+                    .selectable(active, enabled = enabled) { onSelect(item.id) }.padding(6.dp).size(52.dp))
+            }
+        }
     }
-    val title = label("Kho linh vật", "Animal gallery", "吉祥物", "吉祥物")
     TextButton(onClick = { open = true }, enabled = enabled) { Text(title) }
     if (!open) return
     var search by rememberSaveable { mutableStateOf("") }
-    val context = LocalContext.current
-    val visible = remember(context, search) {
-        val all = AnimalCatalog.entries(context).values.toList()
-        val term = clean(search)
-        if (term.isEmpty()) all else all.filter { clean(it.vi) == term || clean(it.en) == term || it.zh == term || it.tw == term }
-            .ifEmpty { all.filter { " $term " in " ${it.keywords} " } }
-            .ifEmpty { all.filter { term in it.keywords } }
-    }
+    val visible = remember(dictionary, search, language) { dictionary.matches(search, language) }
     fun choose(item: AnimalIcon) {
         open = false
         onSelect(item.id)
@@ -128,8 +124,8 @@ internal fun AnimalSelector(selected: String?, enabled: Boolean, onSelect: (Stri
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(title, style = MaterialTheme.typography.titleLarge)
                 OutlinedTextField(value = search, onValueChange = { search = it }, singleLine = true,
-                    modifier = Modifier.fillMaxWidth(), label = { Text(label("Tìm con vật", "Find an animal", "搜索动物", "搜尋動物")) })
-                if (visible.isEmpty()) Text(label("Không tìm thấy", "No matches", "未找到动物", "找不到動物"))
+                    modifier = Modifier.fillMaxWidth(), label = { Text(label("search")) })
+                if (visible.isEmpty()) Text(label("empty"))
                 key(search) {
                     LazyVerticalGrid(
                         columns = GridCells.Adaptive(64.dp),
@@ -144,16 +140,16 @@ internal fun AnimalSelector(selected: String?, enabled: Boolean, onSelect: (Stri
                                     .selectable(active, enabled = enabled) { choose(item) }.padding(6.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                             ) {
-                                AnimalArt(item.id, item.label(language), Modifier.size(52.dp))
+                                AnimalArt(item.id, dictionary.label(item, language), Modifier.size(52.dp))
                             }
                         }
                     }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    TextButton(onClick = { open = false }) { Text(label("Đóng", "Close", "关闭", "關閉")) }
+                    TextButton(onClick = { open = false }) { Text(label("close")) }
                     TextButton(enabled = enabled && visible.isNotEmpty(), onClick = {
                         choose(visible.filter { it.id != selected }.ifEmpty { visible }.random())
-                    }) { Text(label("Chọn ngẫu nhiên", "Surprise me", "随机挑选", "隨機挑選")) }
+                    }) { Text(label("random")) }
                 }
             }
         }

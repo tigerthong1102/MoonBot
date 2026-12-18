@@ -50,8 +50,8 @@ struct MausAvatar: View {
     @State private var engine = MausFaceEngine()
 
     var body: some View {
-        if let bodyId, AnimalCatalog.ids.contains(bodyId) {
-            Image("animals/" + bodyId + ".png").resizable().scaledToFit()
+        if let bodyId, let image = AnimalCatalog.image(for: bodyId) {
+            Image(uiImage: image).resizable().scaledToFit()
                 .frame(width: size, height: size).accessibilityHidden(true)
         } else if MausSilhouette.usesDefaultBody(bodyId) {
             Image("StartupBotMascot").resizable().scaledToFit().frame(width: size, height: size).accessibilityHidden(true)
@@ -79,8 +79,8 @@ struct MausFaceStill: View {
     var at: Date = Date()
 
     var body: some View {
-        if let bodyId, AnimalCatalog.ids.contains(bodyId) {
-            Image("animals/" + bodyId + ".png").resizable().scaledToFit()
+        if let bodyId, let image = AnimalCatalog.image(for: bodyId) {
+            Image(uiImage: image).resizable().scaledToFit()
                 .frame(width: size, height: size).accessibilityHidden(true)
         } else if MausSilhouette.usesDefaultBody(bodyId) {
             Image("StartupBotMascot").resizable().scaledToFit().frame(width: size, height: size).accessibilityHidden(true)

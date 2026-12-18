@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 
 struct AnimalIcon: Decodable, Identifiable {
     let id: String
@@ -28,7 +29,7 @@ enum AnimalCatalog {
         }
     }
     static func title(_ locale: Locale) -> String {
-        localized(locale, "Kho linh vật", "Animal gallery", "吉祥物", "吉祥物")
+        localized(locale, "Kho linh vật", "Animal gallery", "吉祥物图库", "吉祥物圖庫")
     }
     static let items: [AnimalIcon] = {
         guard let url = Bundle.main.url(forResource: "catalog", withExtension: "json", subdirectory: "animals"),
@@ -37,6 +38,23 @@ enum AnimalCatalog {
         return catalog.animals
     }()
     static let ids = Set(items.map(\.id))
+
+    // Folder references are bundle files. SwiftUI's named Image lookup may resolve only
+    // asset-catalog names on a physical device, leaving an accessible but empty button.
+    private static let cache: NSCache<NSString, UIImage> = {
+        let images = NSCache<NSString, UIImage>()
+        images.countLimit = 32
+        return images
+    }()
+
+    static func image(for id: String) -> UIImage? {
+        guard ids.contains(id) else { return nil }
+        if let cached = cache.object(forKey: id as NSString) { return cached }
+        guard let url = Bundle.main.url(forResource: id, withExtension: "png", subdirectory: "animals"),
+              let image = UIImage(contentsOfFile: url.path) else { return nil }
+        cache.setObject(image, forKey: id as NSString)
+        return image
+    }
 
     static func clean(_ s: String) -> String {
         s.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()

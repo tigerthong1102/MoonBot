@@ -86,7 +86,7 @@ export function KenBoardSetup({ group, close }: { group: Group; close(enabled: b
     } finally { if (live.current) setPending(false); }
   };
   return createPortal(<dialog ref={modal} aria-labelledby="ken-council-heading"
-    className="m-auto max-h-[85vh] w-[min(420px,92vw)] overflow-auto rounded-2xl bg-surface p-5 text-ink shadow-xl backdrop:bg-black/35"
+    className="m-auto max-h-[85vh] w-[min(420px,92vw)] overflow-auto rounded-2xl border border-hairline bg-card p-5 text-ink shadow-xl backdrop:bg-black/35"
     onCancel={event => { event.preventDefault(); if (!pending) close(false); }}>
     <h2 id="ken-council-heading" className="text-base font-semibold">AI Council · {group.name}</h2>
     <p className="my-2 text-sm">{t("room.councilSetup")}</p>

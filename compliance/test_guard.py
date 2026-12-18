@@ -1,3 +1,5 @@
+from contextlib import redirect_stdout
+from io import StringIO
 import hashlib
 import json
 from pathlib import Path
@@ -262,8 +264,14 @@ class Boundaries(unittest.TestCase):
             target = root/'native'
             target.mkdir()
             (target/'LICENSE').write_text('MIT')
-            with self.assertRaisesRegex(ValueError,'blocked'):
+            out = StringIO()
+            with redirect_stdout(out), self.assertRaisesRegex(ValueError,'blocked'):
                 check('native',target,'0'*40,root/'out.json',True)
+            self.assertEqual(out.getvalue(), '')
+            self.assertTrue((root/'out.json').is_file())
+            with redirect_stdout(out):
+                check('native',target,'0'*40,root/'out.json')
+            self.assertIs(json.loads(out.getvalue())['commercial'], False)
             (target/'LICENSE').unlink()
             with self.assertRaisesRegex(ValueError,'blocked'):
                 check('native',target,'0'*40,root/'out.json')

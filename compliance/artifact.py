@@ -228,8 +228,6 @@ def check(product, target, head, output, release=False):
                                     'hashes':[{'alg':'SHA-256','content':artifact}]}},'components':components}
     encoded = (json.dumps(bom,sort_keys=True,ensure_ascii=False)+'\n').encode()
     output.write_bytes(encoded)
-    print(json.dumps(dict(product=product,source=head,files=len(files),packages=len(modules),
-                          digest=artifact,manifest=manifest,bom=sha(encoded),commercial=release)))
     if release:
         try:
             review = release_review(product,head)
@@ -240,6 +238,9 @@ def check(product, target, head, output, release=False):
                 review.get('evidence') and review.get('unresolved') == []):
             problems.append('No exact cleared source, rights review and artifact SBOM for '+product)
     enforce(problems)
+    # A blocked inventory still helps investigation, but must never claim approval.
+    print(json.dumps(dict(product=product,source=head,files=len(files),packages=len(modules),
+                          digest=artifact,manifest=manifest,bom=sha(encoded),commercial=release)))
 
 
 def release_review(product, head):

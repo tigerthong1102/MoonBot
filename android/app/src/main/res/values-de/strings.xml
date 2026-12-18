@@ -609,4 +609,11 @@
     <string name="settings_unpaired">Dieses Smartphone ist mit keinem Computer gekoppelt.</string>
     <string name="settings_always_on">Ein</string>
     <string name="usage_plan_draft">Antwort mit dem Tarifkontingent entwerfen</string>
+    <string name="usage_detail_tokens">Token insgesamt</string>
+    <string name="usage_detail_input">Eingabe</string>
+    <string name="usage_detail_output">Ausgabe</string>
+    <string name="usage_detail_models">Nach Modell</string>
+    <string name="usage_detail_period">Aktueller Zeitraum</string>
+    <string name="usage_detail_lifetime">Gesamter Zeitraum</string>
+    <string name="usage_detail_today">Heute (UTC)</string>
 </resources>

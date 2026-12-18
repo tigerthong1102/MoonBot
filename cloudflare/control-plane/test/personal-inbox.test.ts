@@ -2676,6 +2676,20 @@ it("requires consent for private and group invitations outside a trusted roster"
   expect((await call("rooms/"+group,b.cookie)).ok).toBe(true);
 });
 
+it("does not count a direct chat reopened from another client as a new introduction", async () => {
+  const owner = await login("owner@example.test");
+  const peer = await login("peer@example.test");
+  const room = uuid();
+  const direct = (id:string) => ({kind:"direct",id,email:peer.email});
+  expect((await call("rooms",owner.cookie,direct(room))).status).toBe(200);
+  for (let i=0; i<5; i++) {
+    const response = await call("rooms",owner.cookie,direct(uuid()));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({id:room});
+  }
+  expect((await call("rooms",owner.cookie,{kind:"direct",id:uuid(),email:"next@example.test"})).status).toBe(200);
+});
+
 it("keeps reports content-free, blocks the sender and pauses only new outreach after three distinct requests", async () => {
   const a = await login("a@example.test");
   const established = await login("owner@example.test");
@@ -2702,6 +2716,9 @@ it("keeps reports content-free, blocks the sender and pauses only new outreach a
   expect(rows.results.every(r=>r.unsolicited===1)).toBe(true);
   await env.INBOX_DB.prepare("DELETE FROM control_action_rate_limits WHERE user_id=? AND action='inbox_new_contact'").bind(a.id).run();
   const input={kind:"direct",id:uuid(),email:"next@example.test"};
+  const reopen = await call("rooms", a.cookie, {kind:"direct", id:uuid(), email:established.email});
+  expect(reopen.status).toBe(200);
+  expect(await reopen.json()).toEqual({id:known});
   expect((await call("rooms",a.cookie,input)).status).toBe(429);
   expect(await (await call("me",a.cookie)).json()).toMatchObject({id:a.id,email:a.email,username:a.username});
   expect(await (await call("account/updates",a.cookie)).json()).toEqual(account);
@@ -2803,6 +2820,21 @@ it("syncs dismissals only for the recipient and resurfaces new risk until indepe
   expect((await call(path+"/accept",recipient.cookie,{})).ok).toBe(true);
   expect((await request(second.cookie))?.requestBanner).toBeNull();
   expect((await call(path+"/hide-banner",second.cookie,{})).status).toBe(404);
+});
+
+it("keeps an earlier unsolicited report for its original week when an established chat is reported", async () => {
+  const sender = await login("a@example.test");
+  const recipient = await login("b@example.test");
+  const id = uuid();
+  expect((await call("rooms",sender.cookie,{id,kind:"contact",target:recipient.email})).ok).toBe(true);
+  expect((await call("rooms/"+id+"/posts",sender.cookie,{kind:"text",nonce:uuid(),body:"Hello"})).ok).toBe(true);
+  expect((await call("rooms/"+id+"/accept",recipient.cookie,{})).ok).toBe(true);
+  const created = Date.now() - 2 * 86_400_000;
+  await env.INBOX_DB.prepare("INSERT INTO inbox_spam_reports VALUES(?,?,?,1)").bind(recipient.id,sender.id,created).run();
+  expect((await call("rooms/"+id+"/report",recipient.cookie,{})).ok).toBe(true);
+  expect(await env.INBOX_DB.prepare("SELECT created,unsolicited FROM inbox_spam_reports WHERE reporter=? AND sender=?")
+    .bind(recipient.id,sender.id).first()).toEqual({created,unsolicited:1});
+  expect(await (await call("rooms",recipient.cookie)).json()).toEqual({rooms:[]});
 });
 
 it("counts repeat outreach across a week, protects unsent introductions and restores them automatically", async () => {

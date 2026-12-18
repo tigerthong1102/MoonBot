@@ -609,4 +609,11 @@
     <string name="settings_unpaired">Цей телефон не об’єднано в пару з комп’ютером.</string>
     <string name="settings_always_on">Увімкнено</string>
     <string name="usage_plan_draft">Створити чернетку відповіді в межах ліміту тарифного плану</string>
+    <string name="usage_detail_tokens">Усього токенів</string>
+    <string name="usage_detail_input">Вхід</string>
+    <string name="usage_detail_output">Вихід</string>
+    <string name="usage_detail_models">За моделлю</string>
+    <string name="usage_detail_period">Поточний період</string>
+    <string name="usage_detail_lifetime">За весь час</string>
+    <string name="usage_detail_today">Сьогодні (UTC)</string>
 </resources>

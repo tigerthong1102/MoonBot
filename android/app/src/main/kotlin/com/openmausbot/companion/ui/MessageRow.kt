@@ -161,6 +161,10 @@ fun MessageRow(
                 openThread = openThread,
             )
 
+            if (connection?.isMobileAccount == true && message.needsComputerHelp(stringResource(R.string.mobile_computer_needed))) {
+                ComputerHelp(message.id)
+            }
+
             message.comm?.let {
                 Text(
                     text = stringResource(R.string.ui_messaged, it.withName),

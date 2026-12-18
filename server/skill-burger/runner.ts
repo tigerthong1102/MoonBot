@@ -105,10 +105,12 @@ export interface JobExecutors {
   status(input: { processId: string; dir: string; waitSeconds: number; signal: AbortSignal }): Promise<JobStatus>;
 }
 
+type TrackShellCleanup = (cleanup: Promise<boolean>) => void;
+
 export interface StepExecutors extends Partial<DelegateExecutors> {
   /** Script burgers' `vm.job`. */
   job?: JobExecutors;
-  shell(input: { command: string; cwd?: string; env: Record<string, string>; stdin?: string; shell?: "bash"; where: "bot" | "vm"; tool: string; signal: AbortSignal; maxBytes: number }): Promise<ExecResult>;
+  shell(input: { command: string; cwd?: string; env: Record<string, string>; stdin?: string; shell?: "bash"; where: "bot" | "vm"; tool: string; signal: AbortSignal; maxBytes: number; onCleanup?: TrackShellCleanup }): Promise<ExecResult>;
   app(input: { app: string; tool: string; args: Record<string, unknown>; account?: string; signal: AbortSignal; maxBytes: number }): Promise<ExecResult>;
   browser(input: { url: string; where?: "browser" | "vm"; signal: AbortSignal }): Promise<ExecResult>;
   file(input: { path: string; content: string; signal: AbortSignal }): Promise<ExecResult>;
@@ -482,9 +484,13 @@ export async function runFrom(state: Omit<RunState, "waiting" | "createdAt"> & {
     }
     const trace = step.kind === "app" && batch ? { tool: step.tool, source: batch.rows, rows: [] as BatchRowStatus[] } : undefined;
     const detail = trace ? { batch: trace } : undefined;
+    // The deadline interrupts execution immediately. Only local shells register a bounded tree cleanup.
+    let cleanup: Promise<boolean> | undefined;
     const outcome = await timed(limit, deps.signal, (signal, waitForApproval) => {
       const actions = deps.actionExec ?? deps.exec;
-      if (step.kind !== "app" || !batch || !trace) return execute(step, args, results, actions, signal);
+      if (step.kind !== "app" || !batch || !trace) {
+        return execute(step, args, results, actions, signal, pending => { cleanup = pending; });
+      }
       const call: StepExecutors["app"] = async input => {
         const auth = deps.authorizationExec;
         if (auth) {
@@ -499,11 +505,17 @@ export async function runFrom(state: Omit<RunState, "waiting" | "createdAt"> & {
       };
       return runReadBatch(step, batch, resolve(batch.rows, args, results), resolve(step.args, args, results) as Record<string, unknown>, call, signal, trace.rows);
     });
+    const stopped = cleanup && await cleanup;
     if (deps.signal?.aborted) {
       if (detail) end(step, { state: "failed", detail, error: "The owning turn was stopped." });
       return envelope({ status: "cancelled" });
     }
-    if (outcome === "timeout") return fail(step, "timeout", `"${step.label}" took longer than ${Math.round(limit / 1000)} s.${step.kind === "shell" && step.where === "vm" ? " The cloud command may still be running." : " The step was stopped."} Check the action's result before trying again.`, detail, false);
+    if (outcome === "timeout") {
+      const status = step.kind === "shell" && step.where === "vm" ? "The cloud command may still be running."
+        : step.kind === "shell" && !stopped ? "We could not confirm that the command and its children stopped."
+        : "The step was stopped.";
+      return fail(step, "timeout", `"${step.label}" took longer than ${Math.round(limit / 1000)} s. ${status} Check the action's result before trying again.`, detail, false);
+    }
     if (!outcome.ok) return fail(step, outcome.tooLarge ? "output_too_large" : "step_failed", `${clip(redactSecretsInText(outcome.error), ERROR_MAX)}. Check the action's result before trying again.`, detail, false);
     const output = parsed(outcome.output);
     const issue = step.kind === "app" && step.resultContract && resultContractError(step.resultContract, output);
@@ -526,12 +538,12 @@ function takeCase(workflow: Workflow, index: number, chosen: string): boolean {
   return !workflow.steps.slice(index + 1).some((step) => { const on = caseOf(step); return on?.decide === decide && on.case === chosen; });
 }
 
-async function execute(step: WorkflowStep, args: Record<string, unknown>, results: Record<string, StepResult>, exec: StepExecutors, signal: AbortSignal): Promise<ExecResult> {
+async function execute(step: WorkflowStep, args: Record<string, unknown>, results: Record<string, StepResult>, exec: StepExecutors, signal: AbortSignal, onCleanup?: TrackShellCleanup): Promise<ExecResult> {
   switch (step.kind) {
     case "shell": {
       const stdin = step.stdin ? asText(resolve(step.stdin, args, results)) : undefined;
       const where = step.where === "vm" ? "vm" : "bot";
-      return exec.shell({ command: step.run, ...(step.cwd ? { cwd: step.cwd } : {}), ...(step.shell === "bash" ? { shell: "bash" as const } : {}), env: argEnv(args), ...(stdin !== undefined ? { stdin } : {}), where, tool: where === "vm" ? "vm_exec" : "shell", signal, maxBytes: OUTPUT_MAX_BYTES });
+      return exec.shell({ command: step.run, ...(step.cwd ? { cwd: step.cwd } : {}), ...(step.shell === "bash" ? { shell: "bash" as const } : {}), env: argEnv(args), ...(stdin !== undefined ? { stdin } : {}), where, tool: where === "vm" ? "vm_exec" : "shell", signal, maxBytes: OUTPUT_MAX_BYTES, ...(where === "bot" && onCleanup ? { onCleanup } : {}) });
     }
     case "app":
       return exec.app({ app: step.app, tool: step.tool, args: resolve(step.args, args, results) as Record<string, unknown>, ...(step.account ? { account: step.account } : {}), signal, maxBytes: OUTPUT_MAX_BYTES });

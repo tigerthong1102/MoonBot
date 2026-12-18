@@ -408,7 +408,17 @@ describe.each([
 
   it("tells the bot a plain exec that ran out of time may still be running, and not to repeat it blindly", async () => {
     hold = true;
-    const late = await call("exec", { command: "sleep 600" }, BOX, 400).done;
+    const deadline = new AbortController();
+    const timer = vi.spyOn(AbortSignal, "timeout").mockReturnValueOnce(deadline.signal);
+    const pending = call("exec", { command: "sleep 600" }, BOX, 400).done;
+    try {
+      await vi.waitFor(() => expect(calls.filter(entry => entry.method === "POST")).toHaveLength(1), { timeout: 5_000 });
+      expect(timer.mock.calls[0]![0]).toBeLessThanOrEqual(400);
+    } finally {
+      timer.mockRestore();
+      deadline.abort();
+    }
+    const late = await pending;
     expect(late).toEqual({ isError: true, content: [{ type: "text", text: background.EXEC_LATE }] });
     expect(background.EXEC_LATE).toMatch(/may still be running.*do not run it again blindly.*background: true.*exec_status/s);
     server.closeAllConnections();

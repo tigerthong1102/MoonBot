@@ -1080,7 +1080,7 @@ private fun ChatHeader(
         ) {
             BackPill(unreadElsewhere = unreadElsewhere, onBack = onBack)
             Spacer(Modifier.weight(1f))
-            if (chat is Chat.BotChat) {
+            if (chat is Chat.BotChat && desktopControls) {
                 ChromeButton(
                     painter = painterResource(R.drawable.ic_phone),
                     contentDescription = stringResource(R.string.ui_call, chat.name),

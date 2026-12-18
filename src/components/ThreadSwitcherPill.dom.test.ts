@@ -177,7 +177,7 @@ describe("the pill's thread switcher", () => {
     act(() => trigger().click());
     expect(pill().hasAttribute("data-pointer-used")).toBe(true);
     act(() => rows()[1]!.focus());
-    press("q"); // An unmatched letter. “a” now moves to Archive.
+    press("q");
     press("Shift");
     expect(document.activeElement).toBe(rows()[1]);
     expect(pill().hasAttribute("data-pointer-used")).toBe(true);

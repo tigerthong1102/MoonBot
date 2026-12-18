@@ -609,4 +609,11 @@
     <string name="settings_unpaired">यह फ़ोन किसी कंप्यूटर से पेयर नहीं है।</string>
     <string name="settings_always_on">चालू</string>
     <string name="usage_plan_draft">प्लान का कोटा इस्तेमाल करके जवाब का ड्राफ़्ट बनाएँ</string>
+    <string name="usage_detail_tokens">कुल टोकन</string>
+    <string name="usage_detail_input">इनपुट</string>
+    <string name="usage_detail_output">आउटपुट</string>
+    <string name="usage_detail_models">मॉडल के अनुसार</string>
+    <string name="usage_detail_period">मौजूदा अवधि</string>
+    <string name="usage_detail_lifetime">अब तक</string>
+    <string name="usage_detail_today">आज (UTC)</string>
 </resources>

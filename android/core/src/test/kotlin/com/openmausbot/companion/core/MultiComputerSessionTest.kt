@@ -9,6 +9,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
@@ -18,8 +19,10 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
@@ -1109,6 +1112,165 @@ class MultiComputerSessionTest {
                 }
             }
         }
+    }
+
+    @Test
+    fun accountSearchRetriesFromTheLastConnectedParent() = runTest {
+        val origin = "https://mobile.example.invalid"
+        val identity = "startupbot-mobile:$origin"
+        val mobile = requireNotNull(Connection.parse(origin)).copy(id = "standalone", serverEnvironmentId = identity)
+        val anchors = mutableListOf<String?>()
+        val http = OkHttpClient.Builder().addInterceptor { chain ->
+            val request = chain.request()
+            var status = 200
+            val body = when (request.url.encodedPath) {
+                "/.well-known/openmausbot/environment" -> """{"environmentId":"$identity","label":"Fixture"}"""
+                "/api/threads/thread-1/messages" -> {
+                    anchors.add(request.url.queryParameter("around"))
+                    when (anchors.size) {
+                        1 -> """{"messages":[{"id":"c","parentId":"b","role":"bot","kind":"text","at":3}],"hasMore":true,"activeLeafId":"d"}"""
+                        2 -> { status = 503; "{}" }
+                        else -> """{"messages":[{"id":"a","role":"bot","kind":"text","at":1},{"id":"b","parentId":"a","role":"bot","kind":"text","at":2}],"hasMore":false,"activeLeafId":"d"}"""
+                    }
+                }
+                else -> error("Unexpected account request")
+            }
+            Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(status).message("Fixture")
+                .body(body.toResponseBody("application/json".toMediaType())).build()
+        }.build()
+        val bot = sampleBot.copy(activeLeafId = "d", hasMore = true, messages = listOf(
+            Message("d", Message.Role.BOT, Message.Kind.TEXT, 4.0, parentId = "c"),
+        ))
+        val session = Session(backgroundScope, RegistryStore(ConnectionRegistry(listOf(mobile), mobile.id)),
+            Tokens(mapOf(mobile.id to "sb_mobile_fixture")), InMemoryOnboardingStore(), { "Pixel" },
+            httpClient = http, instancesFn = { emptyList() }, eventsFn = { _, _, _ -> flow {
+                emit(StreamFrame(Frame.Hello(cursor = "account:1", resumed = false)))
+                awaitCancellation()
+            } }, hydrateFn = { _, _ -> Fleet(listOf(bot), emptyList()) })
+        session.awaitRestored()
+        session.connect()
+        session.status.first { it == Session.Status.Live }
+        assertEquals(listOf("d"), session.state.value.transcript(bot.threadId).map(Message::id))
+        val hit = SearchHit(bot.threadId, "a", 1.0, Message.Role.BOT, Message.Kind.TEXT, "A", 0, 1,
+            botId = bot.id, name = bot.name, onActivePath = true)
+        assertNull(session.open(hit))
+        assertEquals(listOf("c", "d"), session.state.value.transcript(bot.threadId).map(Message::id))
+        assertEquals(true, session.state.value.hasMore[bot.threadId])
+        assertNotNull(session.open(hit))
+        assertEquals(listOf("a", "b", "c", "d"), session.state.value.visibleTranscript(bot.threadId).map(Message::id))
+        assertEquals(false, session.state.value.hasMore[bot.threadId])
+        assertEquals(listOf<String?>("c", "b", "b"), anchors)
+        session.disconnect()
+    }
+
+    private fun accountEnvironment(identity: String) = OkHttpClient.Builder().addInterceptor { chain ->
+        val request = chain.request()
+        check(request.url.encodedPath == "/.well-known/openmausbot/environment")
+        Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("OK")
+            .body("""{"environmentId":"$identity","label":"Fixture"}""".toResponseBody("application/json".toMediaType())).build()
+    }.build()
+
+    @Test
+    fun accountRotationKeepsThreadsStableUntilRevocation() = checkAccountRenewal(true)
+
+    @Test
+    fun accountRotationReportsOutageIfNoReadSucceeds() = checkAccountRenewal(false)
+
+    private fun checkAccountRenewal(readable: Boolean) = runTest {
+        val origin = "https://mobile.example.invalid"
+        val identity = "startupbot-mobile:$origin"
+        val mobile = requireNotNull(Connection.parse(origin)).copy(id = "standalone", serverEnvironmentId = identity)
+        val close = CompletableDeferred<Unit>()
+        val first = CompletableDeferred<Unit>()
+        val second = CompletableDeferred<Unit>()
+        val expire = CompletableDeferred<Unit>()
+        var opens = 0
+        var reads = 0
+        val session = Session(backgroundScope, RegistryStore(ConnectionRegistry(listOf(mobile), mobile.id)),
+            Tokens(mapOf(mobile.id to "sb_mobile_fixture")), InMemoryOnboardingStore(), { "Pixel" },
+            httpClient = accountEnvironment(identity), instancesFn = { emptyList() }, eventsFn = { _, _, _ -> flow {
+                when (++opens) {
+                    1 -> {
+                        emit(StreamFrame(Frame.Hello(cursor = "account:1", resumed = false)))
+                        first.complete(Unit)
+                        close.await()
+                    }
+                    2 -> {
+                        second.complete(Unit)
+                        expire.await()
+                        throw APIError.Status(401)
+                    }
+                    else -> error("A rejected login must not reconnect")
+                }
+            } }, hydrateFn = { _, _ ->
+                reads++
+                if (reads > 2 || (reads == 2 && !readable)) awaitCancellation()
+                Fleet(emptyList(), emptyList())
+            })
+        session.awaitRestored()
+        session.connect()
+        first.await()
+        assertEquals(Session.Status.Live, session.status.value)
+        close.complete(Unit)
+        runCurrent()
+        assertEquals(Session.Status.Live, session.status.value)
+        advanceTimeBy(1_001)
+        // OkHttp verifies the server identity off the virtual test clock.
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+        while (!second.isCompleted && System.nanoTime() < deadline) {
+            Thread.sleep(2)
+            runCurrent()
+        }
+        assertTrue(second.isCompleted)
+        assertEquals(Session.Status.Live, session.status.value)
+        advanceTimeBy(3_100)
+        assertEquals(2, reads)
+        if (readable) {
+            assertEquals(Session.Status.Live, session.status.value)
+        } else {
+            assertTrue(session.status.value is Session.Status.Offline)
+        }
+        expire.complete(Unit)
+        runCurrent()
+        assertEquals(Session.Status.Unauthorized, session.status.value)
+        advanceTimeBy(10_000)
+        assertEquals(Session.Status.Unauthorized, session.status.value)
+        assertEquals(2, opens)
+        session.disconnect()
+    }
+
+    @Test
+    fun accountWithBufferedEventsLoadsHistoryButNeverInventsACursor() = runTest {
+        val origin = "https://mobile.example.invalid"
+        val identity = "startupbot-mobile:$origin"
+        val mobile = requireNotNull(Connection.parse(origin)).copy(id = "standalone", serverEnvironmentId = identity)
+        val started = CompletableDeferred<Unit>()
+        val greeting = CompletableDeferred<Unit>()
+        val http = accountEnvironment(identity)
+        var snapshots = 0
+        val session = Session(backgroundScope, RegistryStore(ConnectionRegistry(listOf(mobile), mobile.id)),
+            Tokens(mapOf(mobile.id to "sb_mobile_fixture")), InMemoryOnboardingStore(), { "Pixel" },
+            httpClient = http, instancesFn = { emptyList() }, eventsFn = { _, _, _ -> flow {
+                started.complete(Unit)
+                greeting.await()
+                emit(StreamFrame(Frame.Hello(cursor = "account:1", resumed = false)))
+                awaitCancellation()
+            } }, hydrateFn = { _, _ -> snapshots++; Fleet(emptyList(), emptyList()) })
+        session.awaitRestored()
+        session.connect()
+        started.await()
+        advanceTimeBy(1_999)
+        assertEquals(0, snapshots)
+        advanceTimeBy(2)
+        assertEquals(Session.Status.Live, session.status.value)
+        assertNull(session.state.value.cursor)
+        assertEquals(1, snapshots)
+        greeting.complete(Unit)
+        runCurrent()
+        assertEquals("account:1", session.state.value.cursor)
+        advanceTimeBy(30_000)
+        assertEquals(2, snapshots)
+        session.disconnect()
     }
 
     private enum class RemovalBoundary { TOKEN_REMOVED, REGISTRY_WRITE, REGISTRY_WRITE_FAILED }

@@ -564,4 +564,11 @@
     <string name="settings_unpaired">Este celular não está pareado com nenhum computador.</string>
     <string name="settings_always_on">Ativada</string>
     <string name="usage_plan_draft">Criar rascunho de resposta usando a franquia do plano</string>
+    <string name="usage_detail_tokens">Total de tokens</string>
+    <string name="usage_detail_input">Entrada</string>
+    <string name="usage_detail_output">Saída</string>
+    <string name="usage_detail_models">Por modelo</string>
+    <string name="usage_detail_period">Período atual</string>
+    <string name="usage_detail_lifetime">Todo o período</string>
+    <string name="usage_detail_today">Hoje (UTC)</string>
 </resources>

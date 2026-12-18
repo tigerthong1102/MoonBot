@@ -13,7 +13,10 @@ export function choiceRequestId(choice) {
 export function nativeHistory(db) {
   const latestTurn = db.prepare("SELECT id,created,answer<>'' AS answered FROM mobile_turns WHERE owner=? AND thread=? ORDER BY created DESC,id DESC LIMIT 1");
   const cursorTurn = db.prepare("SELECT id,created,answer<>'' AS answered FROM mobile_turns WHERE owner=? AND thread=? AND id=?");
-  const precedingTurns = db.prepare(`SELECT t.id,t.prompt,t.answer,t.created,u.model FROM mobile_turns t
+  const precedingTurns = db.prepare(`SELECT t.id,t.prompt,t.answer,t.created,u.model,
+    t.state='computer_needed' AND NOT EXISTS (
+      SELECT 1 FROM mobile_handoff_attempts a WHERE a.owner=t.owner AND a.source=t.id AND a.received=1
+    ) AS computerNeeded FROM mobile_turns t
     LEFT JOIN mobile_byok_usage u ON u.owner=t.owner AND u.id=t.id AND u.provider='openai-direct'
     WHERE t.owner=? AND t.thread=? AND (t.created,t.id)<=(?,?)
     ORDER BY t.created DESC,t.id DESC LIMIT ?`);
@@ -45,7 +48,7 @@ export function nativeHistory(db) {
       parentId = user.id;
       if (turn.answer) {
         parentId = turn.id + "-answer";
-        messages.push({ ...source,id:parentId, parentId:user.id, role:"bot", kind:"text", text:turn.answer, at:turn.created });
+        messages.push({ ...source,id:parentId, parentId:user.id, role:"bot", kind:"text", text:turn.answer, at:turn.created, computerNeeded:Boolean(turn.computerNeeded) });
       }
     }
     if (choice && (!anchor || anchor === choiceId)) messages.push({ id:choiceId, parentId, role:"bot",kind:"options",at:choice.expires-120000,

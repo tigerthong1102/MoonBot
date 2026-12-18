@@ -237,6 +237,7 @@ function ConversationTaskPicker({
         className={cn(
           "flex max-w-[220px] items-center gap-1.5 rounded-full border border-hairline/40 px-2.5 py-1 text-[13px] text-ink-secondary hover:bg-raised hover:text-ink",
           COMPACT_BUBBLE,
+          openStatus && "touch:min-h-11 touch:min-w-11",
         )}
       >
         <span className="truncate @max-4xl/chathead:hidden">{t("task.switch")}</span>

@@ -56,7 +56,7 @@ export function kenRoomStatus(store: Source, groupId: string, threadId: string, 
 
 export function reviewTaskFigures(status?: Record<string, unknown>) {
   if (!status?.asOf) return "";
-  return " Derive figures from current records, ignoring format examples. For cash, reconcile opening to closing including changes in restricted balances before flagging gaps. Separate spendable funds from profit. If classification is unclear, quantify both cases and name the missing evidence.";
+  return " Derive figures from current records, ignoring format examples. For cash show the bridge: opening + external inflows − outflows = bank closing. Include changes in restricted balances (closing − opening) once when externally received or returned per records, zero for internal transfers. Flag only the unexplained residual. Deduct closing restrictions from total cash for availability, not profit. If unclear, quantify alternatives and name missing evidence.";
 }
 
 export function memberStatus(store: Source, group: GroupRecord, threadId: string) {

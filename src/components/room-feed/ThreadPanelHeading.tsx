@@ -18,7 +18,7 @@ import { RoomAudienceMark } from "../TeamPrivateChatsLine";
 import { THREAD_MENU_WIDTH, threadMenuAt, threadUpdatedLabel, useRelativeNow, useThreadRowMenu, type ThreadMenuAt } from "../SidebarThreadRow";
 import { ThreadRenameField } from "./ThreadRenameField";
 
-const ITEM = "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[14px] leading-[18px] text-ink hover:bg-menu-hover disabled:opacity-40";
+const ITEM = "flex touch:min-h-11 w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[14px] leading-[18px] text-ink hover:bg-menu-hover disabled:opacity-40";
 
 /** The title of a room thread open beside its feed, and its menu: what the feed row's menu offers, and what the room's
  * header and menu offered for its one thread before the feed: find, the export (its lines are loaded here) and its
@@ -117,7 +117,7 @@ export function ThreadPanelHeading({ group, task, messages, working, work, onClo
     </div>
     {closer && <button type="button" data-thread-reopen="" className="ui-button ui-button-sm shrink-0" onClick={() => actions.onSetClosed(task, false)}>{t("task.reopenThread")}</button>}
     <button data-thread-actions={task.threadId} ref={moreRef} type="button" aria-label={t("task.actions", { title })} title={t("task.actions", { title })} aria-expanded={Boolean(menu)}
-      className="ui-icon-button shrink-0"
+      className="ui-icon-button shrink-0 touch:min-h-11 touch:min-w-11"
       onClick={(event) => { if (menu) { setMenu(null); return; } const rect = event.currentTarget.getBoundingClientRect(); setMenu(threadMenuAt(rect.right - THREAD_MENU_WIDTH, rect.bottom)); }}>
       <MoreHorizontal size={16} aria-hidden="true" />
     </button>

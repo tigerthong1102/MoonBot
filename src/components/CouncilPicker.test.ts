@@ -51,7 +51,7 @@ it("shows the current task only, keeps stale edits out and never calls a reply c
   expect(taskPhase(active)).toBe("question.status.answered");
   expect(taskPhase({ ...active, closedAt: 987 })).toBe("task.closed");
   const render = (at: number) => flushSync(() => root.render(createElement(RoomMoreMenu, {
-    group: { messages: [], defaultResponder: { kind: "auto" }, bulletin: "", unread: false, createdAt: 123,
+    group: { messages: [{ id: "decision", role: "bot", kind: "text", text: "Verified balance", kenDecision: "solo", at: 500 }], defaultResponder: { kind: "auto" }, bulletin: "", unread: false, createdAt: 123,
       id: "team", name: "One", threadId: active.threadId, kenBoardState: "ready", memberIds: ["k2", "b"],
       tasks: [{ ...active, threadId: "one", title: "Sibling" }, { ...active,
         kenBrief: { progress: "Reviewed", blocker: "Missing quote", next: "Call", at } }],
@@ -66,8 +66,12 @@ it("shows the current task only, keeps stale edits out and never calls a reply c
     expect(dialog.textContent).not.toContain("Sibling");
     expect(dialog.textContent).toContain("Missing quote");
     expect(dialog.querySelector("textarea")).toBeNull();
+    expect(dialog.textContent).toContain("Verified balance");
+    const touchActions = () => dialog.querySelectorAll("button.ui-button.touch\\:min-h-11.touch\\:min-w-11");
+    expect(touchActions()).toHaveLength(3);
     flushSync(() => Array.from(dialog.querySelectorAll<HTMLButtonElement>("footer button")).at(-1)!.click());
     expect([...dialog.querySelectorAll("textarea")].map(f => f.value)).toEqual(["Reviewed", "Missing quote", "Call"]);
+    expect(touchActions()).toHaveLength(2);
     render(789);
     expect(dialog.querySelector("[role=alert]")).not.toBeNull();
     expect(dialog.querySelector("textarea")!.disabled).toBe(true);

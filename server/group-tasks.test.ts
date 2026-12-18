@@ -44,6 +44,7 @@ describe("channel tasks", () => {
     expect(kenRoomStatus(store, other.id, other.threadId)?.facts.progress).toBeUndefined();
     expect(memberStatus(store, room, first)).toContain("No advance");
     expect(memberStatus(store, room, first)).toContain("changes in restricted balances");
+    expect(memberStatus(store, room, first)).toContain("zero for internal transfers");
     expect(memberStatus(store, room, sibling.threadId)).not.toContain("changes in restricted balances");
     expect(memberStatus(store, room, first)).not.toContain(message.text);
     store.appendMessage(first, { role: "bot", kind: "activity", tool: { name: "Sensitive input", ok: false } });

@@ -30,7 +30,7 @@ export function CouncilPicker({ text, edit, board, group }: { text: string; edit
     else enableBoard();
   };
   return (
-    <div className="flex flex-wrap items-center gap-x-3 text-xs text-ink-secondary">
+    <div className="relative -mx-4 flex flex-wrap items-center gap-x-3 bg-app px-4 text-xs text-ink-secondary">
       <label className="flex cursor-pointer items-center gap-1.5 py-1 touch:min-h-11">
         AI Council
         <input type="checkbox" role="switch" checked={active || setup === "enable" || ordinary}

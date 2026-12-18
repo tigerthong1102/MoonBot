@@ -43,7 +43,7 @@ function KenReport({ messages, task, close }: { messages: readonly Message[]; ta
         {heading && <strong>{heading} </strong>}{(body ?? line).replaceAll("**", "")}
       </p>;
     })}
-    <button type="button" onClick={jump} className="mt-2 inline-flex items-center gap-1 py-1 text-sm font-medium underline underline-offset-4">
+    <button type="button" onClick={jump} className="mt-2 ui-button touch:min-h-11 touch:min-w-11 gap-1">
       <MessageSquareText size={15} aria-hidden/>{t("room.kenSource")}
     </button>
   </section>;
@@ -128,11 +128,11 @@ export function KenTaskStatus({ group, task, messages, close, onSource }: { grou
       })}
       {editing && (changed || failed) && <p role="alert" className="mt-2 text-sm">{t("room.kenStatusRefresh")}</p>}
     </div>
-    <footer className="sticky bottom-0 flex justify-end gap-4 border-t border-hairline bg-card px-5 py-3 text-sm">
-      <button type="button" className="px-2 py-2" disabled={pending} onClick={close}>{t("common.close")}</button>
-      {editing ? <button type="button" className="rounded-lg bg-blue-600 px-4 py-2 font-medium text-white disabled:opacity-40"
+    <footer className="sticky bottom-0 flex flex-wrap justify-end gap-2 border-t border-hairline bg-card px-5 py-3 text-sm">
+      <button type="button" className="ui-button touch:min-h-11 touch:min-w-11" disabled={pending} onClick={close}>{t("common.close")}</button>
+      {editing ? <button type="button" className="ui-button touch:min-h-11 touch:min-w-11 ui-button-primary"
         disabled={pending || changed || !dirty} onClick={() => void save()}>{t("common.save")}</button> :
-        <button type="button" className="rounded-lg bg-control px-4 py-2 font-medium" onClick={() => {
+        <button type="button" className="ui-button touch:min-h-11 touch:min-w-11" onClick={() => {
           setDraft(task.kenBrief ?? { progress: "", blocker: "", next: "", at: 0 });
           setEditing(true);
         }}>{t("kenGoal.company.edit")}</button>}

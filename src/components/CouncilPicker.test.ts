@@ -7,9 +7,11 @@ import { advisoryPrefix, roomQuestion } from "@/lib/replies";
 import { CouncilPicker } from "./CouncilPicker";
 
 import { boardRoster } from "./KenBoardSetup";
-import { RoomStatusButton, taskPhase } from "./KenTaskStatus";
+import { RoomMoreMenu } from "./RoomMoreMenu";
+import { taskPhase } from "./KenTaskStatus";
 import type { Group, GroupTask } from "@/state/store";
 
+vi.mock("./room-feed/use-room-feed", () => ({ useRoomFeed: () => false }));
 const bots = [
   { id: "k1", name: "Lead", councilRole: "Ken" },
   { id: "k2", name: "Second", councilRole: "Ken" },
@@ -48,7 +50,7 @@ it("shows the current task only, keeps stale edits out and never calls a reply c
   const active = { threadId: "two", title: "Current task", createdAt: 123, kenPulse: "reply" } as GroupTask;
   expect(taskPhase(active)).toBe("question.status.answered");
   expect(taskPhase({ ...active, closedAt: 987 })).toBe("task.closed");
-  const render = (at: number) => flushSync(() => root.render(createElement(RoomStatusButton, {
+  const render = (at: number) => flushSync(() => root.render(createElement(RoomMoreMenu, {
     group: { messages: [], defaultResponder: { kind: "auto" }, bulletin: "", unread: false, createdAt: 123,
       id: "team", name: "One", threadId: active.threadId, kenBoardState: "ready", memberIds: ["k2", "b"],
       tasks: [{ ...active, threadId: "one", title: "Sibling" }, { ...active,
@@ -57,7 +59,8 @@ it("shows the current task only, keeps stale edits out and never calls a reply c
   })));
   try {
     render(456);
-    flushSync(() => container.querySelector<HTMLButtonElement>("[data-thread-status]")!.click());
+    flushSync(() => container.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')!.click());
+    flushSync(() => document.querySelector<HTMLButtonElement>('[data-menu-key="status"]')!.click());
     const dialog = document.querySelector("dialog")!;
     expect(dialog.textContent).toContain("Current task");
     expect(dialog.textContent).not.toContain("Sibling");

@@ -32,7 +32,7 @@ export function kenTurn(state, step, options = []) {
       "Check your opening claim against your own calculations. Leave final-only answer formatting to Ken. Use only verified brief facts for claims. Never invent fees, allocations or attribution. Plain text under " + (job.reportsTo ? 65 : 120) + " words."
     : role === "audit" ? audit : decide;
   const context = {
-    brief, corrections:state.corrections, focus:job?.independent ? undefined : state.focus,
+    brief, corrections:state.corrections, focus:job?.independent || role === "audit" ? undefined : state.focus,
     assignment:job && {name:job.name,task:job.task}, handoffs:round?.records ?? departmentReports(roles, job, history), options:step ? undefined : options,
   };
   const checks = step ? recheckHandoffs(context.handoffs) : [];
@@ -72,7 +72,8 @@ export function kenTurn(state, step, options = []) {
     }
   }
   const laterModels = job && roles.some(r => r.reportsTo) ? roles.slice(step).map(r => r.model) : [];
-  return { role, body, job, options, laterModels, specialistsLeft: job ? roles.length - step : 0 };
+  return { role, body, job, options, laterModels, specialistsLeft: job ? roles.length - step : 0,
+    ...(role === "audit" ? { authors: history.map(entry => entry.model).filter(Boolean) } : {}) };
 }
 
 const maxTeamBody = 13000;
@@ -142,10 +143,11 @@ export function teamOptions(s, owner, remaining) {
   const pool = fit.length ? fit : automatic;
   const ordered = [];
   const vendors = new Set();
-  for (const dimension of ["intelligence", "strategy_and_ops", "finance_and_accounting", "engineering", "multilingual", "intelligence"]) {
+  for (const dimension of ["intelligence", "strategy_and_ops", "finance_and_accounting", "engineering", "multilingual", "coding_agent"]) {
     const unused = pool.filter(row => !ordered.some(o => o.id === row.id));
     const other = unused.filter(row => !vendors.has(row.id.split("/")[0]));
-    const candidates = other.length ? other : unused;
+    const measured = unused.some(row => Number.isFinite(row.scores?.[dimension]) || Number.isFinite(row.scores?.intelligence));
+    const candidates = measured || !other.length ? unused : other;
     const pick = kenRecommendation(candidates, { budget, dimension });
     if (!pick) continue;
     const { id, reasoning, structured, tools, context, maxOutput, created, scores, prompt, completion } = candidates.find(row => row.id === pick);
@@ -174,7 +176,17 @@ function reviewWithMoreRoom(offers, preferred, input) {
   if (model) return { model, output };
 }
 
-export function chooseTeamModel(s, owner, remaining, { body, job, role, laterModels, specialistsLeft = 0 }) {
+function independentReview(offers, preferred, authors, budget) {
+  const score = preferred.scores?.intelligence;
+  if (!Number.isFinite(score) || !authors.includes(preferred.id)) return;
+  const peers = offers.filter(o => !authors.includes(o.id) && o.scores?.intelligence >= score - 1 &&
+    o.output >= preferred.output && o.limit <= preferred.limit && o.estimate <= preferred.estimate &&
+    (!preferred.reasoning || o.reasoning));
+  const model = kenRecommendation(peers, { budget });
+  if (model) return { model, output:preferred.output };
+}
+
+export function chooseTeamModel(s, owner, remaining, { body, job, role, authors = [], laterModels, specialistsLeft = 0 }) {
   const followUps = job ? 2 : role === "audit" ? 1 : 0;
   const input = Buffer.byteLength(JSON.stringify(body)) + inputPadding;
   const share = job?.level === "analysis" ? 1 / (1 + specialistsLeft)
@@ -183,6 +195,10 @@ export function chooseTeamModel(s, owner, remaining, { body, job, role, laterMod
   const model = kenRecommendation(offers, { budget, decision: job?.level !== "draft", selected: job?.model });
   check(model, "model_unavailable");
   const preferred = offers.find(row => row.id === model);
+  if (!job && role === "audit") {
+    const independent = independentReview(offers, preferred, authors, budget);
+    if (independent) return independent;
+  }
   if (!job && (role === "audit" || role === "coordinator") &&
       preferred.reasoning && preferred.output < reviewOutputTarget) {
     const reviewer = reviewWithMoreRoom(offers, preferred, input);

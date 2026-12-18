@@ -9,7 +9,7 @@ import { expect, it, vi } from "vitest";
 import { workflowSchema } from "../../shared/skill-burger/format.ts";
 import * as procs from "../procs.ts";
 import { createExecutors, shellQuote } from "./executors.ts";
-import { startRun, type RunEnvelope } from "./runner.ts";
+import { OUTPUT_MAX_BYTES, startRun, type RunEnvelope } from "./runner.ts";
 
 function bounded<T>(promise: Promise<T>, label: string): Promise<T> {
   let timer: ReturnType<typeof setTimeout>;
@@ -57,7 +57,8 @@ it.each(["abort", "overflow", "incomplete"])("waits for tree cleanup after shell
   }
 });
 
-it.each([true, false])("waits for local tree cleanup on a workflow timeout (confirmed: %s)", async confirmed => {
+it.each(["timeout", "unconfirmed", "overflow then timeout", "cancel"])("waits for local cleanup before ending the workflow on %s", async reason => {
+  vi.useFakeTimers();
   const child = Object.assign(new EventEmitter(), {
     stdin: new PassThrough(), stdout: new PassThrough(), stderr: new PassThrough(),
   });
@@ -65,36 +66,40 @@ it.each([true, false])("waits for local tree cleanup on a workflow timeout (conf
   const cleanup = new Promise<boolean>(resolve => { finish = resolve; });
   const spawn = vi.spyOn(procs, "spawnCli").mockReturnValue(child as unknown as ReturnType<typeof procs.spawnCli>);
   const kill = vi.spyOn(procs, "killCliTree").mockReturnValue(cleanup);
-  vi.useFakeTimers();
+  const controller = new AbortController();
   try {
-    const exec = createExecutors({ botId: "shell-reporter", cwd: tmpdir(), internal: async () => ({ ok: false, body: {} }) });
-    const workflow = workflowSchema.parse({ version: 1, summary: "Timeout", args: {}, steps: [
-      { id: "shell", kind: "shell", label: "Run job", run: "fixture", timeoutMs: 1_000 },
+    const workflow = workflowSchema.parse({ version: 1, summary: "Local cleanup", args: {}, steps: [
+      { id: "shell", kind: "shell", label: "Run child command", run: "fixture", timeoutMs: 1_000 },
     ] });
-    const running = startRun({ name: "timeout", botId: "shell-reporter", threadId: "t", sha256: "fixture", workflow }, {
-      exec, events: { started: () => {}, ended: () => {} }, save: () => {},
-    });
     const ended = vi.fn();
-    void running.then(ended);
+    const running = startRun({ name: "child-command", botId: "shell-reporter", threadId: "t", sha256: "fixture", workflow }, {
+      exec: createExecutors({ botId: "shell-reporter", cwd: tmpdir(), internal: async () => ({ ok: false, body: {} }) }),
+      signal: controller.signal, events: { started: () => {}, ended }, save: () => {},
+    });
+    const settled = vi.fn();
+    void running.then(settled);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(spawn).toHaveBeenCalledOnce();
+    if (reason === "overflow then timeout") child.stdout.write(Buffer.alloc(OUTPUT_MAX_BYTES + 1));
+    if (reason === "cancel") controller.abort();
     await vi.advanceTimersByTimeAsync(1_001);
-    expect(kill).toHaveBeenCalledOnce();
     child.emit("close", 0);
-    await vi.advanceTimersByTimeAsync(1);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(kill).toHaveBeenCalledOnce();
+    expect(settled).not.toHaveBeenCalled();
     expect(ended).not.toHaveBeenCalled();
-    finish(confirmed);
+    finish(reason !== "unconfirmed");
     const result = await running;
-    expect(result.ok).toBe(false);
-    if (confirmed) expect(result.error?.type).toBe("timeout");
+    if (reason === "cancel") expect(result).toMatchObject({ status: "cancelled" });
     else {
-      expect(result.error?.message).toContain("could not confirm");
-      expect(result.error?.message).not.toContain("The step was stopped");
-      expect(result.error?.resumeToken).toBeUndefined();
+      expect(result).toMatchObject({ ok: false, error: { type: "timeout", step: "shell" } });
+      expect(result.error?.message).toContain(reason === "unconfirmed" ? "could not confirm" : "The step was stopped.");
     }
   } finally {
     finish(false);
-    vi.useRealTimers();
     spawn.mockRestore();
     kill.mockRestore();
+    vi.useRealTimers();
   }
 });
 

@@ -241,6 +241,7 @@ data class Message(
     /** Completed provider turns can fold narration without guessing which reply is final. */
     val turnId: String? = null,
     val turnTerminal: Boolean? = null,
+    val computerNeeded: Boolean? = null,
 ) {
     @Serializable(with = MessageKindSerializer::class)
     enum class Kind { TEXT, OPTIONS, ACTIVITY, SCREEN, DIGEST, COMPACTION, UNKNOWN }
@@ -490,6 +491,7 @@ data class Room(
     val messages: List<Message>? = null,
     val hasMore: Boolean? = null,
     val councilAvailable: Boolean = false,
+    val kenBoardAvailable: Boolean = false,
 )
 
 @Serializable(with = FleetSerializer::class)

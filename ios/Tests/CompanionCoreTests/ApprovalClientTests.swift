@@ -9,6 +9,7 @@ private final class ApprovalRequestStub: URLProtocol {
     static var capturedBody: Data?
     static var responseBody = Data()
     static var status = 200
+    static var routerStatus: Int?
     static var paths: [String] = []
 
     override class func canInit(with request: URLRequest) -> Bool { true }
@@ -20,7 +21,7 @@ private final class ApprovalRequestStub: URLProtocol {
         Self.capturedBody = Self.readBody(from: request)
         let response = HTTPURLResponse(
             url: request.url!,
-            statusCode: Self.status,
+            statusCode: request.url?.path == "/api/mobile-openrouter" ? Self.routerStatus ?? Self.status : Self.status,
             httpVersion: "HTTP/1.1",
             headerFields: ["Content-Type": "application/json"]
         )!
@@ -625,6 +626,28 @@ final class ApprovalClientTests: XCTestCase {
         } catch {}
     }
 
+    func testModelUsageBelongsToTheAuthenticatedAccount() async throws {
+        let body = #"{"account":"alice","unit":"microUSD","available":1200000,"expires":null,"byokTodayUTC":{"settled":0,"pending":0},"breakdown":[{"source":"wallet","cost":526,"input":48,"output":63,"tokens":111,"models":[{"model":"fixture/alpha","cost":511,"input":18,"output":23,"tokens":41},{"model":"fixture/beta","cost":15,"input":30,"output":40,"tokens":70}]}]}"#
+        ApprovalRequestStub.responseBody = Data(body.utf8)
+        let result = try await client.accountUsage("alice")
+        XCTAssertEqual(ApprovalRequestStub.capturedRequest?.value(forHTTPHeaderField: "X-StartupBot-Usage"), "models-v1")
+        let wallet = try XCTUnwrap(result.breakdown?.first)
+        XCTAssertEqual(wallet.source, .wallet)
+        XCTAssertEqual(wallet.total.tokens, 111)
+        XCTAssertEqual(wallet.total.cost, 526)
+        XCTAssertEqual(wallet.models.first?.model, "fixture/alpha")
+        XCTAssertEqual(wallet.models.last?.output, 40)
+        for edited in [body.replacingOccurrences(of: "alice", with: "bob"),
+                       body.replacingOccurrences(of: "526", with: "-1"),
+                       body.replacingOccurrences(of: "wallet", with: "other")] {
+            ApprovalRequestStub.responseBody = Data(edited.utf8)
+            do {
+                _ = try await client.accountUsage("alice")
+                XCTFail("Accepted an invalid usage breakdown")
+            } catch {}
+        }
+    }
+
     func testAccountUsageRequiresOwnerUnitsAndCompleteAmounts() async throws {
         let body = #"{"account":"alice","unit":"microUSD","available":-1,"expires":null,"byokTodayUTC":{"settled":0,"pending":1234567}}"#
         ApprovalRequestStub.responseBody = Data(body.utf8)
@@ -736,6 +759,7 @@ final class ApprovalClientTests: XCTestCase {
         let question = "Should we launch?\nInclude rollback options."
         XCTAssertEqual(RoomCouncilMode.off.message(question), question)
         XCTAssertEqual(RoomCouncilMode.independent.message(question), "/council " + question)
+        XCTAssertEqual(RoomCouncilMode.board.message(question), "/council --board " + question)
         _ = try await client.send(
             text: RoomCouncilMode.critique.message(question),
             to: .room(id: "channel-1", threadId: "thread-a"),
@@ -793,6 +817,13 @@ extension ApprovalClientTests {
         XCTAssertEqual(body["modelQuote"] as? String, quote)
         XCTAssertEqual(body["payer"] as? String, "personal")
         XCTAssertEqual(body["historyGeneration"] as? Int, 4)
+        ApprovalRequestStub.routerStatus = 409
+        defer { ApprovalRequestStub.routerStatus = nil }
+        ApprovalRequestStub.responseBody = Data(#"{"error":"Computer required","computerNeeded":true}"#.utf8)
+        do {
+            _ = try await mobile.personalRouter(account: "alice", operation: request)
+            XCTFail("A computer request must not appear as a completed paid turn")
+        } catch is PersonalRouter.ComputerNeeded {}
         XCTAssertThrowsError(try result.validate(request, owner: "bob", origin: origin))
         for key in ["id", "model", "payer"] {
             let saved = reply[key]

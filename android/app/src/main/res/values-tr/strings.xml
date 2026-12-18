@@ -581,6 +581,7 @@
     <string name="always_on_notification_title">StartupBot arka planda çalışıyor</string>
     <string name="always_on_notification_text">Arka plan bağlantısı açık.</string>
     <string name="ui_room_council">Yapay zekâ konseyi</string>
+    <string name="ui_room_ken_board">Ken’in danışma kurulu · 5–7 yapay zekâ çağrısı, ek token</string>
     <string name="ui_room_council_critique">Eleştiri turunu dahil et</string>
     <string name="ai_twin_title">AI Twin</string>
     <string name="ai_twin_question">AI Twin’e sor</string>
@@ -609,4 +610,11 @@
     <string name="settings_unpaired">Bu telefon bir bilgisayarla eşleştirilmemiş.</string>
     <string name="settings_always_on">Açık</string>
     <string name="usage_plan_draft">Paket kotasını kullanarak yanıt taslağı oluştur</string>
+    <string name="usage_detail_tokens">Toplam token</string>
+    <string name="usage_detail_input">Girdi</string>
+    <string name="usage_detail_output">Çıktı</string>
+    <string name="usage_detail_models">Modele göre</string>
+    <string name="usage_detail_period">Geçerli dönem</string>
+    <string name="usage_detail_lifetime">Tüm zamanlar</string>
+    <string name="usage_detail_today">Bugün (UTC)</string>
 </resources>

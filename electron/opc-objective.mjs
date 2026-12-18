@@ -1,5 +1,5 @@
 import {marketGuidance} from "../apps/ai-pilot/opc-market-guidance.mjs";
-import {selectionTask} from "./opc-selection.mjs";
+import {selectionTask,selectionTotals} from "./opc-selection.mjs";
 import {businessContext,businessGuidance} from "../apps/ai-pilot/opc-roles.js";
 import {approveTrial,initiative,leadCompany,recordResult} from "./opc-initiative.mjs";
 import {companySkills} from "./opc-skills.mjs";
@@ -353,9 +353,17 @@ export function localObjectives(http,execute,skillRoot) {
         return selection?selection.read(answer):answer;
       }
       if (objective.initiative) return await leadCompany({profile:record.profile,readJob:()=>objective,ask,save,mentionsOffer});
-      const assess=(response,goal,found=objective.found??[])=>reviewAdvice(response,record.profile.locale==="vi",
-        value=>advisoryOffer(value,goal,objective.independent?undefined:record.profile.product),[goal,...found.map(note=>note.text)].join("\n"),
-        objective.independent?{...record.profile,product:undefined,audience:undefined}:record.profile,reportedOutcome(objective.measurements?.at(-1)??objective.outcome),goal,objective.locality,{businessType:sharedBusinessType});
+      const assess=(response,goal,found=objective.found??[])=>{
+        const summary=reviewAdvice(response,record.profile.locale==="vi",
+          value=>advisoryOffer(value,goal,objective.independent?undefined:record.profile.product),[goal,...found.map(note=>note.text)].join("\n"),
+          objective.independent?{...record.profile,product:undefined,audience:undefined}:record.profile,reportedOutcome(objective.measurements?.at(-1)??objective.outcome),goal,objective.locality,{businessType:sharedBusinessType});
+        if (!summary.replaced && response[selectionTotals]) {
+          const lines=summary.decision.split("\n");
+          lines.splice(1,0,response[selectionTotals]);
+          summary.decision=lines.join("\n");
+        }
+        return summary;
+      };
       if (meeting) {
         const answer=objective.advisory?await continueAdvice(objective,ask,assess,record.profile):await discuss(objective,ask,record.profile.locale);
         current();
@@ -389,7 +397,7 @@ export function localObjectives(http,execute,skillRoot) {
             outcome?["change","check"]:["answer"]);
           const answer=outcome?proposal.change+"\n"+proposal.check:proposal.answer;
           if (independent) objective={...objective,independent,locality:undefined};
-          const summary=assess({answer},objective.goal,found);
+          const summary=assess(outcome?{answer}:proposal,objective.goal,found);
           if (proposal.needsClarification) summary.needsClarification=true;
           const picks=proposal.candidates && !summary.replaced?.length ? {marketNames:proposal.candidates} : {};
           return save({...objective,roles,lead,found,missing,direct,advisory:true,summary,...picks,status:"review",finishedAt:Date.now()});

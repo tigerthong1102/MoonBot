@@ -40,6 +40,7 @@ it("runs independent ballots, the optional critique and the chair from a real ro
     const { group } = await api("POST", "/api/groups", { name: "Council fixture", memberIds: ids, defaultResponder: { kind: "member", botId: ids[0] } });
     await api("PATCH", `/api/groups/${group.id}/setup`, { action: "complete", cwd: null, bulletin: "", defaultResponder: { kind: "member", botId: ids[0] } });
     expect(group.councilAvailable).toBe(true);
+    expect(group.kenBoardAvailable).toBe(true);
     const { code } = await api("POST", "/api/auth/pairing", { scopes: ["client"] });
     const { token } = await api("POST", "/api/auth/pair", { code, label: "Council phone fixture" });
     expect(token).toContain("omb_");
@@ -82,6 +83,25 @@ it("runs independent ballots, the optional critique and the chair from a real ro
     const messages = async (): Promise<Array<{ id: string; replyToId?: string; text?: string; tool?: { name?: string } }>> =>
       (await api("GET", `/api/threads/${group.threadId}/messages`)).messages;
     await expect.poll(async () => (await messages()).filter(m => m.text?.includes("Chair’s synthesis")).length).toBe(2);
+    await send("/council --board No CEO fixture");
+    await expect.poll(async () => (await messages()).some(m => m.tool?.name?.includes("Add Ken"))).toBe(true);
+    expect(calls.some(call => call.prompt.includes("No CEO fixture"))).toBe(false);
+    const ken = (await api("GET", "/api/bots?messages=0")).bots.find((b: { defaultBot?: unknown; chiefOfStaff?: boolean }) => b.defaultBot && b.chiefOfStaff);
+    expect(ken?.id).toBeTruthy();
+    await api("PATCH", `/api/bots/${ken.id}`, { modelSelection: { instanceId: "openaiCompat", model: models[0] } });
+    const responder = { kind: "member", botId: ids[1] };
+    const { group: board } = await api("POST", "/api/groups", { name: "Board", memberIds: [ken.id, ...ids.slice(1)], defaultResponder: responder });
+    await api("PATCH", `/api/groups/${board.id}/setup`, { action: "complete", cwd: null, bulletin: "", defaultResponder: responder });
+    await phone("POST", `/api/groups/${board.id}/messages`, { text: "/council --board Reassign the work?", threadId: board.threadId, sendId: "board_fixture_review" });
+    await expect.poll(async () => (await api("GET", `/api/threads/${board.threadId}/messages`)).messages.some(
+      (m: { text?: string; from?: { botId: string } }) => m.from?.botId === ken.id && m.text?.includes("final from gpt-council")), { timeout: 10000 }).toBe(true);
+    const boardCalls = calls.filter(c => c.prompt.includes("Reassign the work?"));
+    expect(boardCalls).toHaveLength(5);
+    expect(boardCalls.filter(c => c.model === models[0])).toHaveLength(1);
+    expect(boardCalls[4]?.prompt).toContain("strongest dissent");
+    expect(boardCalls.every(c => !c.prompt.includes("Another question"))).toBe(true);
+    expect(readUsage(host.info.dataDir, { from: new Date(Date.now() - 60_000), to: new Date() })
+      .filter(row => row.threadId === board.threadId && row.model.endsWith("-council"))).toHaveLength(5);
     // Three concurrent requests may already be in flight. Their usage must stop the next round.
     await api("PUT", "/api/usage/caps", { run: { tokens: 40 } });
     await send("/council --critique Budget fixture");

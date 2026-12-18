@@ -1,9 +1,25 @@
 import {expect,it} from "vitest";
-import {compareSelections,selectionTask} from "./opc-selection.mjs";
+import {compareSelections,selectionTask,selectionTotals} from "./opc-selection.mjs";
 
 const task="Maximize benefit. Days/cash caps 7/50. X 4/30/18 Y 3/18/15 Z 1/7/9.";
 const classify=(plan,overrides={})=>Object.fromEntries(Object.entries(plan.fields)
   .map(([key,field])=>[key,overrides[key]??field.enum[0]]));
+
+it("uses only local totals and keeps expected value separate from downside",()=>{
+  const plan=selectionTask({goal:task+" X 25% risk of loss 3."},"en");
+  const reply=plan.read({...classify(plan),selectionTotals:"Expected benefit 999"});
+  expect(reply[selectionTotals]).toBe("Expected benefit 32.25\nWorst case 30\nFully used · days 7/7\nUsed · cash 48/50");
+  expect(plan.read(classify(plan,{rule1:"?"}))[selectionTotals]).toBeUndefined();
+  const vi=selectionTask({goal:"Tối đa hóa lợi ích. Giờ/tiền trần 7/50. X 4/30/18 Y 3/18/15 Z 1/7/9. Chọn tối đa hai phương án."},"vi");
+  expect(vi.read(classify(vi))[selectionTotals]).toBe("Lợi ích kỳ vọng 33\nĐã dùng hết · giờ 7/7\nĐã dùng · tiền 48/50");
+});
+
+it("does not offer a decision to approve when the feasible set is empty",()=>{
+  const plan=selectionTask({goal:task+" Choose exactly four items."},"en");
+  const reply=plan.read(classify(plan));
+  expect(reply.needsClarification).toBe(true);
+  expect(reply[selectionTotals]).toBeUndefined();
+});
 
 it("computes a selection from owner values without asking the model to add, contact or spend",()=>{
   const plan=selectionTask({goal:task},"en");

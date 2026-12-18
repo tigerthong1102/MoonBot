@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { isDefaultCeo } from "../../shared/default-bot.ts";
 import type { BotRecord, Store } from "../store.ts";
 import type { ProviderInstance } from "../contracts.ts";
 import { runCouncil, type CouncilMember } from "../room-council.ts";
@@ -10,7 +11,7 @@ import type { UsageCapsConfig } from "../usage-caps-config.ts";
 
 export async function invokeRoomCouncil(input: {
   store: Store; threadId: string; messageId: string; language?: string; signal: AbortSignal; chairId?: string;
-  members: BotRecord[]; botIds: Set<string>; question: { question: string; critique: boolean }; trigger?: UsageTrigger;
+  members: BotRecord[]; botIds: Set<string>; question: { question: string; critique: boolean; board?: boolean }; trigger?: UsageTrigger;
   eligible(id: string): { bot: BotRecord; instance: ProviderInstance; model: string; seat: CouncilMember["seat"]; call: NonNullable<ProviderInstance["generateText"]> } | undefined;
   checkBudget(id: string): void; cap(): UsageCapsConfig["run"]; prices(): PriceList | null;
   book(row: Omit<UsageRow, "at" | "costSource">, tokensReported: boolean): void;
@@ -21,9 +22,11 @@ export async function invokeRoomCouncil(input: {
   for (const member of input.members) {
     const writer = input.eligible(member.id);
     if (!writer) continue;
-    candidates.push({ id: member.id, model: writer.model, seat: writer.seat, ask: async (prompt, signal) => {
+    const ceo = input.question.board && isDefaultCeo(writer.bot);
+    candidates.push({ id: member.id, model: writer.model, seat: writer.seat, ceo, ask: async (prompt, signal) => {
       const live = input.eligible(member.id);
-      if (!live || live.model !== writer.model || live.instance !== writer.instance) throw new Error("Council membership or provider changed");
+      if (!live || live.model !== writer.model || live.instance !== writer.instance ||
+          (input.question.board && isDefaultCeo(live.bot) !== ceo)) throw new Error("Council membership or provider changed");
       const checkBudget = () => {
         input.checkBudget(member.id);
         const cap = input.cap();
@@ -55,7 +58,8 @@ export async function invokeRoomCouncil(input: {
         }
       }
       const current = input.eligible(member.id);
-      if (!current || current.instance !== live.instance || current.model !== live.model) throw new Error("Council seat changed during this round");
+      if (!current || current.instance !== live.instance || current.model !== live.model ||
+          (input.question.board && isDefaultCeo(current.bot) !== ceo)) throw new Error("Council seat changed during this round");
       return answer;
     } });
   }

@@ -66,6 +66,43 @@ describe("private CEO procedures", () => {
   const name = "Xưởng Bắc | Giao hàng";
   const use = "/learn --use " + name;
   const check = "Cấm giao trước 09:41.";
+  it("answers the coach with the active draft but only records marked steps", () => {
+    const { create } = notebook();
+    const a = create(), b = create();
+    a.send("/learn --teach " + name);
+    a.send("/learn --step " + check);
+    a.task.history.at(-1)!.text = "Which parcels are exempt?";
+    const answer = a.send("Only sealed cartons.");
+    expect(answer).toContain(name);
+    expect(answer).toContain(check);
+    expect(answer).toContain("Which parcels are exempt?");
+    expect(answer).toContain("Only sealed cartons.");
+    expect(a.send("Repeat my exception")).toContain("Only sealed cartons.");
+    expect(b.send(use)).not.toContain(check);
+    expect(a.send("/learn --review")).not.toContain("sealed cartons");
+    expect(a.send("/learn --save")).toContain("app saved");
+    expect(b.send(use)).toContain(check);
+    expect(b.send("Apply")).not.toContain("sealed cartons");
+    a.send("/learn --fix 1 Wait for inspection");
+    expect(a.send("What do you need?")).toContain("Wait for inspection");
+    expect(b.send("Apply")).not.toContain("Wait for inspection");
+    a.send("/learn --cancel");
+    expect(a.send("Check again")).not.toContain("Wait for inspection");
+  });
+
+  it("rejects a draft on a different branch or after ending the lesson", () => {
+    const { create } = notebook();
+    const a = create();
+    a.send("/learn --teach " + name);
+    a.send("/learn --step " + check);
+    a.task.history[0]!.id = "new-branch";
+    expect(a.send("Clarify")).not.toContain(check);
+    a.send("/learn --teach " + name);
+    a.send("/learn --step " + check);
+    a.send("/learn --forget " + name);
+    expect(a.send("Clarify again")).not.toContain(check);
+  });
+
   it("separates tasks, companies, users, bots and projects even with identical chat titles", () => {
     const { create, settings, tasks } = notebook();
     const a = create(), b = create(), c = create(), blank = create();

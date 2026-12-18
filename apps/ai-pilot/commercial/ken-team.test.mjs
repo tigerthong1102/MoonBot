@@ -283,7 +283,7 @@ test("task memory preserves original instructions, corrections in order and assi
   for (const call of calls.slice(2)) {
     const content = JSON.parse(call.body.messages.at(-1).content);
     assert.equal(content.brief,start.text);
-    assert.equal(content.focus,"Optimize output");
+    assert.equal(content.focus,call === calls[3] ? undefined : "Optimize output");
     assert.deepEqual(content.corrections,[{beforeStep:2,text:first},{beforeStep:3,text:second}]);
     assert.equal(content.handoffs[0].task,roles[0].task);
     assert.match(call.body.messages[0].content,/corrections in order/);
@@ -839,4 +839,36 @@ test("simple and missing-evidence requests can finish without analysts or paid r
   assert.match(calls[0].body.messages[0].content,/extracting a value, copy it/);
   const staff=kenTurn({text:"Kiểm tra giờ máy",roles:[{independent:true,name:"X",reportsTo:"Y"}],history:[]},1);
   assert.match(staff.body.messages[0].content,/report in the owner's language/);
+});
+
+test("refresh specialists by measured fit even when a provider already has a seat", async t => {
+  const {s} = await setup(t);
+  const scores = new Map([["a/ceo", {intelligence:92}],["a/ledger",{intelligence:85,finance_and_accounting:94}]]);
+  for (let n=0; n<7; n++) scores.set("vendor"+n+"/cheap",{intelligence:54,finance_and_accounting:42});
+  s.modelRates = () => [...scores.keys()].map(id => ({id, prompt:1, completion:2}));
+  s.kenCapabilities = id => ({scores:scores.get(id),reasoning:true,maxOutput:8192});
+  const options = () => teamOptions(s,"a",200000).map(r=>r.id);
+  assert.equal(options()[0],"a/ceo");
+  assert.ok(options().includes("a/ledger"));
+  scores.set("a/new",{intelligence:98});
+  assert.equal(options()[0],"a/new");
+  scores.set("a/new",{intelligence:46});
+  assert.equal(options()[0],"a/ceo");
+});
+
+test("use a comparably strong independent reviewer within the same allowance without an extra turn", async t => {
+  const {s} = await setup(t);
+  const scores = new Map([["a/ceo",90],["b/reviewer",89],["c/fast",50]]);
+  s.modelRates = () => [...scores.keys()].map(id => ({id, prompt:1, completion:id==="c/fast"?1:2}));
+  s.kenCapabilities = id => ({scores:{intelligence:scores.get(id)},reasoning:true,maxOutput:8192});
+  const state = { text: "Choose a plan", focus: "I prefer A", roles: [roles[0]],
+    history: [{name:"Finance",role:"specialist",model:"a/ceo",answer:"Check B."}] };
+  const turn = kenTurn(state,2);
+  const route = () => chooseTeamModel(s,"a",200000,turn).model;
+  assert.equal(turn.role,"audit");
+  assert.equal(JSON.parse(turn.body.messages[1].content).focus,undefined);
+  assert.equal(route(),"b/reviewer");
+  scores.set("b/reviewer",80);
+  assert.equal(route(),"a/ceo");
+  assert.equal(chooseTeamModel(s,"a",200000,{body:turn.body,job:{model:"c/fast",level:"analysis"}}).model,"c/fast");
 });

@@ -581,6 +581,7 @@
     <string name="always_on_notification_title">StartupBot กำลังทำงานในเบื้องหลัง</string>
     <string name="always_on_notification_text">เปิดการเชื่อมต่อในเบื้องหลังแล้ว</string>
     <string name="ui_room_council">คณะที่ปรึกษา AI</string>
+    <string name="ui_room_ken_board">คณะที่ปรึกษาของ Ken · เรียก AI 5–7 ครั้ง ใช้โทเคนเพิ่ม</string>
     <string name="ui_room_council_critique">เพิ่มรอบวิจารณ์</string>
     <string name="ai_twin_title">AI Twin</string>
     <string name="ai_twin_question">ถาม AI Twin</string>
@@ -609,4 +610,11 @@
     <string name="settings_unpaired">โทรศัพท์เครื่องนี้ยังไม่ได้จับคู่กับคอมพิวเตอร์</string>
     <string name="settings_always_on">เปิด</string>
     <string name="usage_plan_draft">ร่างคำตอบโดยใช้โควตาของแพ็กเกจ</string>
+    <string name="usage_detail_tokens">โทเคนทั้งหมด</string>
+    <string name="usage_detail_input">อินพุต</string>
+    <string name="usage_detail_output">เอาต์พุต</string>
+    <string name="usage_detail_models">ตามโมเดล</string>
+    <string name="usage_detail_period">รอบปัจจุบัน</string>
+    <string name="usage_detail_lifetime">ทั้งหมด</string>
+    <string name="usage_detail_today">วันนี้ (UTC)</string>
 </resources>

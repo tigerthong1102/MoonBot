@@ -581,6 +581,7 @@
     <string name="always_on_notification_title">StartupBot działa w tle</string>
     <string name="always_on_notification_text">Połączenie w tle jest włączone.</string>
     <string name="ui_room_council">Rada AI</string>
+    <string name="ui_room_ken_board">Rada Kena · 5–7 wywołań AI, dodatkowe tokeny</string>
     <string name="ui_room_council_critique">Dodaj rundę krytycznej oceny</string>
     <string name="ai_twin_title">AI Twin</string>
     <string name="ai_twin_question">Zapytaj AI Twin</string>
@@ -609,4 +610,11 @@
     <string name="settings_unpaired">Ten telefon nie jest sparowany z komputerem.</string>
     <string name="settings_always_on">Włączone</string>
     <string name="usage_plan_draft">Przygotuj szkic odpowiedzi w ramach limitu planu</string>
+    <string name="usage_detail_tokens">Łączna liczba tokenów</string>
+    <string name="usage_detail_input">Wejście</string>
+    <string name="usage_detail_output">Wyjście</string>
+    <string name="usage_detail_models">Według modelu</string>
+    <string name="usage_detail_period">Bieżący okres</string>
+    <string name="usage_detail_lifetime">Od początku</string>
+    <string name="usage_detail_today">Dzisiaj (UTC)</string>
 </resources>

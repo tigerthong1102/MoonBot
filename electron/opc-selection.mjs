@@ -1,6 +1,7 @@
 // Only owner-supplied integers and identifiers enter the solver. Model output
 // selects operations from a closed set, never operands, expressions or actions.
 const bounded=n=>Number.isSafeInteger(n) && n>=0 && n<=1e9;
+export const selectionTotals=Symbol("selectionTotals");
 const vector=/\d+\/\d+/u;
 const words=text=>text.normalize("NFC").toLowerCase().trim().split(/[^\p{L}]+/u);
 const split=text=>text.split(/[.;!?\n]+/u).map(x=>x.trim()).filter(Boolean);
@@ -161,8 +162,9 @@ function describe(result,names,vi) {
   const {base,expanded,extra}=result;
   const prefer=expanded && (!base || expanded.score>base.score || (expanded.score===base.score && expanded.worst>base.worst));
   const best=prefer?expanded:base;
-  if (!best) return vi?"Không tìm được tổ hợp thỏa các điều kiện đã hiểu. Hãy kiểm tra lại giới hạn trước khi quyết định.":
-    "No combination meets the interpreted constraints. Check the limits before deciding.";
+  if (!best) return {needsClarification:true,answer:vi?
+    "Không tìm được tổ hợp thỏa các điều kiện đã hiểu. Hãy kiểm tra lại giới hạn trước khi quyết định.":
+    "No combination meets the interpreted constraints. Check the limits before deciding."};
   const list=x=>x.ids.join(" + ") || (vi?"Không chọn mục nào":"Select none");
   const line=prefer?(vi?"Mở rộng":"Expand"):(vi?"Giữ nguyên":"Keep capacity");
   const other=prefer?base:expanded;
@@ -178,15 +180,24 @@ function describe(result,names,vi) {
       "Same expected benefit, but "+name(best)+" beats "+name(other)+" in the worst case.";
     return name(best)+(vi?" và ":" and ")+name(other)+(vi?" ngang nhau về kỳ vọng và kết quả xấu nhất.":" tie on expected and worst-case benefit.");
   }
-  const binding=names.filter((_,i)=>best.load[i]===best.limits[i]);
-  return [
+  const answer=[
     (vi?"Đề xuất có điều kiện":"Conditional recommendation")+" · "+list(best)+(extra?" · "+line:""),
     runnerUp && compare(runnerUp),
     over && list(over)+(vi?" vượt trần ":" exceeds the limit on ")+exceeded+".",
-    binding.length && (vi?"Đã dùng hết":"Fully used")+" · "+binding.join(", "),
     extra && other && (prefer?(vi?"Không mở rộng":"Without expansion"):(vi?"Nếu mở rộng":"With expansion"))+" · "+list(other),
     vi?"Kiểm tra lại cách hiểu các ràng buộc trước khi duyệt.":"Check the interpreted constraints before approval.",
   ].filter(Boolean).join("\n");
+  const number=new Intl.NumberFormat(vi?"vi":"en",{useGrouping:false,maximumFractionDigits:2});
+  const totals=[
+    (vi?"Lợi ích kỳ vọng ":"Expected benefit ")+number.format(best.score/100),
+    best.worst*100!==best.score && (vi?"Trường hợp xấu nhất ":"Worst case ")+number.format(best.worst),
+    ...names.map((name,i)=>{
+      const full=best.load[i]===best.limits[i];
+      const label=full?(vi?"Đã dùng hết":"Fully used"):(vi?"Đã dùng":"Used");
+      return label+" · "+name+" "+best.load[i]+"/"+best.limits[i];
+    }),
+  ].filter(Boolean).join("\n");
+  return {answer,[selectionTotals]:totals};
 }
 
 export function selectionTask(data,locale) {
@@ -258,7 +269,7 @@ export function selectionTask(data,locale) {
       changes.add(key);
     }
     for (const op of ["fixed","extra","loss","minimum","maximum","exact"]) if (parsed.filter(r=>r.op===op).length>1) return clarify(unclear);
-    return {answer:describe(compareSelections(input,parsed),input.names,vi)};
+    return describe(compareSelections(input,parsed),input.names,vi);
   }
   return {system,context,fields,read,unclear};
 }

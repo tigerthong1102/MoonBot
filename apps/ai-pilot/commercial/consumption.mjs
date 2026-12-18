@@ -1,3 +1,4 @@
+import { settledUsage } from "../account-usage.mjs";
 import {kenPlanning} from "./ken.mjs";
 import { spendable, enabledModels, windowsFor } from "./allowance.mjs";
 import { requireState as check } from "./periods.mjs";
@@ -62,5 +63,12 @@ export function consumption(s, ai, owners) {
     await authorize();
     return { ...result, account: owner, task: body.task, commercial: usage(owner) };
   }
-  return { usage, draft, work, ken:kenPlanning(s,ai,usage) };
+  function accountReport(owner) {
+    const read = () => {
+      const commercial = usage(owner);
+      return { commercial, breakdown:commercial ? [settledUsage(s.db,owner,commercial.period)] : [] };
+    };
+    return s.db.isTransaction ? read() : s.ledger.tx(read);
+  }
+  return { usage, accountReport, draft, work, ken:kenPlanning(s,ai,usage) };
 }

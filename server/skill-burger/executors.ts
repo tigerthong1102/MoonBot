@@ -14,7 +14,6 @@ import { writeFileAtomic } from "../atomic.ts";
 import { engineHomes } from "../engine-homes/engine-homes.ts";
 import { killCliTree, spawnCli } from "../procs.ts";
 import { unsafeFileNameProblem } from "../skill-folder.ts";
-import { trackShellStop } from "./execution-deadline.ts";
 import { runComputerStep } from "./computer-step.ts";
 import type { DeskReach } from "./desk-caller.ts";
 import type { ExecResult, JobExecutors, JobFinished, JobStatus, StepExecutors } from "./runner.ts";
@@ -142,7 +141,9 @@ function runInBox(context: ExecutorContext, input: Parameters<StepExecutors["she
       if (stopping) return;
       stopping = true;
       // Closing the shell pipes can precede the exit of its descendants.
-      const stopped = await trackShellStop(input.signal, killCliTree(child, process.platform === "win32" ? undefined : 0));
+      const cleanup = killCliTree(child, process.platform === "win32" ? undefined : 0).catch(() => false);
+      input.onCleanup?.(cleanup);
+      const stopped = await cleanup;
       input.signal.removeEventListener("abort", stop);
       if (!stopped) {
         return done({ ok: false, error: "could not confirm that the command and its children stopped", ...(over ? { tooLarge: true as const } : {}) });

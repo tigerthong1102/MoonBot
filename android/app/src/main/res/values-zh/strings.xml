@@ -581,6 +581,7 @@
     <string name="always_on_notification_title">StartupBot 正在后台运行</string>
     <string name="always_on_notification_text">已开启后台连接。</string>
     <string name="ui_room_council">AI 委员会</string>
+    <string name="ui_room_ken_board">Ken 顾问团 · 调用 AI 5–7 次，额外消耗令牌</string>
     <string name="ui_room_council_critique">增加一轮评议</string>
     <string name="ai_twin_title">AI Twin</string>
     <string name="ai_twin_question">询问 AI Twin</string>
@@ -609,4 +610,11 @@
     <string name="settings_unpaired">此手机尚未与电脑配对。</string>
     <string name="settings_always_on">已开启</string>
     <string name="usage_plan_draft">使用套餐额度起草回复</string>
+    <string name="usage_detail_tokens">总词元数</string>
+    <string name="usage_detail_input">输入</string>
+    <string name="usage_detail_output">输出</string>
+    <string name="usage_detail_models">按模型</string>
+    <string name="usage_detail_period">当前周期</string>
+    <string name="usage_detail_lifetime">全部时间</string>
+    <string name="usage_detail_today">今天（UTC）</string>
 </resources>

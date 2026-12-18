@@ -581,6 +581,7 @@
     <string name="always_on_notification_title">StartupBot이 백그라운드에서 실행 중</string>
     <string name="always_on_notification_text">백그라운드 연결이 켜져 있습니다.</string>
     <string name="ui_room_council">AI 협의회</string>
+    <string name="ui_room_ken_board">Ken 자문단 · AI 호출 5~7회, 추가 토큰 사용</string>
     <string name="ui_room_council_critique">비판적 검토 단계 포함</string>
     <string name="ai_twin_title">AI Twin</string>
     <string name="ai_twin_question">AI Twin에 질문</string>
@@ -609,4 +610,11 @@
     <string name="settings_unpaired">이 휴대전화는 컴퓨터와 페어링되지 않았습니다.</string>
     <string name="settings_always_on">켜짐</string>
     <string name="usage_plan_draft">요금제 한도를 사용해 답장 초안 작성</string>
+    <string name="usage_detail_tokens">총 토큰 수</string>
+    <string name="usage_detail_input">입력</string>
+    <string name="usage_detail_output">출력</string>
+    <string name="usage_detail_models">모델별</string>
+    <string name="usage_detail_period">현재 기간</string>
+    <string name="usage_detail_lifetime">전체 기간</string>
+    <string name="usage_detail_today">오늘(UTC)</string>
 </resources>

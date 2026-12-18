@@ -581,6 +581,7 @@
     <string name="always_on_notification_title">StartupBot در پس‌زمینه اجرا می‌شود</string>
     <string name="always_on_notification_text">اتصال در پس‌زمینه روشن است.</string>
     <string name="ui_room_council">شورای هوش مصنوعی</string>
+    <string name="ui_room_ken_board">هیئت مشاوران Ken · ۵ تا ۷ فراخوانی هوش مصنوعی و توکن بیشتر</string>
     <string name="ui_room_council_critique">افزودن یک دور نقد و بررسی</string>
     <string name="ai_twin_title">AI Twin</string>
     <string name="ai_twin_question">پرسش از AI Twin</string>
@@ -609,4 +610,11 @@
     <string name="settings_unpaired">این تلفن با هیچ رایانه‌ای جفت نشده است.</string>
     <string name="settings_always_on">روشن</string>
     <string name="usage_plan_draft">تهیهٔ پیش‌نویس پاسخ با استفاده از سهمیهٔ طرح</string>
+    <string name="usage_detail_tokens">کل توکن‌ها</string>
+    <string name="usage_detail_input">ورودی</string>
+    <string name="usage_detail_output">خروجی</string>
+    <string name="usage_detail_models">بر اساس مدل</string>
+    <string name="usage_detail_period">دورهٔ جاری</string>
+    <string name="usage_detail_lifetime">همهٔ زمان‌ها</string>
+    <string name="usage_detail_today">امروز (UTC)</string>
 </resources>

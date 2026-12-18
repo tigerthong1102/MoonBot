@@ -1920,6 +1920,9 @@ it("uses the selected local model once to interpret constraints and computes the
   expect(job.status).toBe("review");
   expect(job.summary.decision).toContain("X + Z");
   expect(job.summary.decision).toContain("Fully used");
+  expect(job.summary.decision).toContain("Expected benefit 11");
+  expect(job.summary.decision).toContain("seats 5/5");
+  expect(job.summary.decision).toContain("time 9/9");
   expect(calls).toHaveLength(1);
   expect(calls[0].model).toBe(model);
   expect(calls[0].keys).toEqual(["rule0"]);
@@ -1933,6 +1936,11 @@ it("lets the owner revise the original selection count and track the corrected d
   const ask={...execute,action:"kenMeet",target:"ken",limit:2,question:"Choose at most two options."};
   const revised=(await store.run(ask)).data;
   expect(revised.objective.room[0].answer.split("\n")[0]).toContain("· X + Z");
+  expect(revised.objective.room[0].answer).toContain("Expected benefit 11");
+  expect(revised.objective.room[0].answer).toContain("seats 5/5");
+  expect(revised.objective.room[0].answer).toContain("time 9/9");
+  expect(revised.objective.summary.decision).toContain("Expected benefit 7");
+  expect(revised.objective.summary.decision).toContain("time 2/9");
   const accepted=await store.run({...execute,action:"kenAccept",revision:revised.revision,checkedFacts:true,trackTurn:1});
   expect(accepted.data.objective.trackTurn).toBe(1);
   expect(calls).toHaveLength(2);
@@ -1944,12 +1952,25 @@ it("requires a resolved selection before a direct decision can be tracked",async
   const ask={...execute,action:"kenMeet",target:"ken",limit:2,question:"Time cap 4. Time cap 9."};
   const first=(await store.run(ask)).data;
   expect(first.objective.room[0].answer).toContain("conflicting values");
+  expect(first.objective.room[0].answer).not.toContain("Expected benefit");
   const approve={...execute,action:"kenAccept",revision:first.revision,checkedFacts:true};
   for (const trackTurn of [undefined,1]) expect((await store.run({...approve,trackTurn})).error).toBe("opc_invalid");
   const second=(await store.run({...ask,revision:first.revision,limit:3,question:"Time cap 4."})).data;
   expect(second.objective.room[1].answer).toContain("· Y");
   const accepted=await store.run({...approve,revision:second.revision,trackTurn:2});
   expect(accepted.data.objective.trackTurn).toBe(2);
+});
+
+it("blocks tracking for impossible choices and recalculates when the owner relaxes the count",async()=>{
+  const request="Maximize benefit. Seats/time caps 5/9. X 3/4/6 Y 4/2/7 Z 2/5/5. Choose exactly three items.";
+  const {store,execute,job}=await setup("ken",request,undefined,undefined,{direct:true});
+  expect(job.summary.needsClarification).toBe(true);
+  expect(job.summary.decision).not.toContain("Expected benefit");
+  expect((await store.run({...execute,action:"kenAccept",checkedFacts:true})).error).toBe("opc_invalid");
+  const fix=await store.run({...execute,action:"kenMeet",limit:2,target:"ken",question:"Choose exactly two items."});
+  expect(fix.data.objective.room[0].answer).toContain("Expected benefit 11");
+  const approved=await store.run({...execute,action:"kenAccept",checkedFacts:true,revision:fix.data.revision,trackTurn:1});
+  expect(approved.data.objective.trackTurn).toBe(1);
 });
 
 it("keeps a request to correct ambiguous table values out of tracking without spending an inference",async()=>{

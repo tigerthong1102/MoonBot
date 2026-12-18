@@ -19,6 +19,10 @@ Use the owner's language and existing business context. Ask only for missing inp
 6. Complete authorized private work now. Use actual tools, check their receipts and report exactly what changed. An unknown result requires reconciliation before any retry. Bring drafts, calendar proposals, payments, messages, account or access changes and commitments to the owner for applicable approval. Never infer approval from a prior run.
 7. Close with a short checkpoint. Record the decision, evidence, responsible bot, next check, expected outcome, stop threshold and open approvals. Compare the next result, then keep, revise or stop. Preserve missing evidence as an open issue. Send the owner only significant changes and decisions needing attention.
 
+## Team performance
+
+For staffing, role KPIs, recurring work or model upgrades, consult staffing.md when available. Ask for the review cadence and first close if missing. Offer weekly, every two weeks or a custom interval. Save or update the same approved automation and confirm the next review. Use independent evidence, check external blockers, compare workflows and exact model versions with current independent benchmarks using models.md. Repair weak performance. Only retire proven surplus capacity. Preserve history and owner model choices. Ken decides. For material unresolved dissent only, offer the optional AI council in a group with Ken and two independent advisors. Explain visibility and the extra 5–7 AI calls. Only the owner initiates `/council --board` for a single question. Never enable it by default.
+
 ## Competitors
 
 When customers compare alternatives or a market change could affect this goal, consult competitors.md if available. Start from the confirmed service area, buyer, channel and delivery limits. Ask if unclear. Include competitors based elsewhere only with evidence of local service. Propose relevant rivals even if the owner has not listed any. Keep owner input, unverified suggestions and dated observations separate. Offer a scoped recurring check with competitors.js.txt only after the owner approves its source and cadence.

@@ -420,6 +420,7 @@ private fun LoadedChat(
     }
     val draft = composer.text
     val supportsCouncil = (chat as? Chat.RoomChat)?.room?.let { it.councilAvailable && it.dm != true } == true
+    val supportsBoard = supportsCouncil && (chat as? Chat.RoomChat)?.room?.kenBoardAvailable == true
     val connection by session.connection.collectAsState()
     val desktopControls = connection?.serverEnvironmentId?.startsWith("startupbot-mobile:") != true
     val canAddAttachment = desktopControls &&
@@ -664,6 +665,7 @@ private fun LoadedChat(
         dictation.stop()
         val text = (explicitText ?: draft).trim()
         val council = if (explicitText == null && supportsCouncil) composer.council else RoomCouncilMode.OFF
+        if (explicitText == null && composer.council == RoomCouncilMode.BOARD && !supportsBoard) return
         if (council != RoomCouncilMode.OFF && attachments.isNotEmpty()) return
         if (text.isEmpty() && (council != RoomCouncilMode.OFF || attachments.isEmpty())) return
         if (preparingAttachments || sendingMessage || (!desktopControls && chat.busy)) return
@@ -886,6 +888,7 @@ private fun LoadedChat(
                 name = chat.name,
                 draft = draft,
                 council = composer.council.takeIf { supportsCouncil },
+                supportsBoard = supportsBoard,
                 onCouncilChange = { composer.council = it },
                 accessory = ComposerAccessories.accessory(
                     hudOpen = hudOpen,
@@ -1080,7 +1083,7 @@ private fun ChatHeader(
         ) {
             BackPill(unreadElsewhere = unreadElsewhere, onBack = onBack)
             Spacer(Modifier.weight(1f))
-            if (chat is Chat.BotChat) {
+            if (chat is Chat.BotChat && desktopControls) {
                 ChromeButton(
                     painter = painterResource(R.drawable.ic_phone),
                     contentDescription = stringResource(R.string.ui_call, chat.name),
@@ -1351,6 +1354,7 @@ private fun Composer(
     name: String,
     draft: String,
     council: RoomCouncilMode?,
+    supportsBoard: Boolean,
     onCouncilChange: (RoomCouncilMode) -> Unit,
     accessory: ComposerAccessory,
     commands: List<SlashCommand>,
@@ -1410,13 +1414,21 @@ private fun Composer(
                 )
                 if (council != RoomCouncilMode.OFF) {
                     FilterChip(
-                        selected = council == RoomCouncilMode.CRITIQUE,
+                        selected = council == RoomCouncilMode.CRITIQUE || council == RoomCouncilMode.BOARD,
                         onClick = { onCouncilChange(if (council == RoomCouncilMode.CRITIQUE) RoomCouncilMode.INDEPENDENT else RoomCouncilMode.CRITIQUE) },
                         label = { Text(stringResource(R.string.ui_room_council_critique)) },
-                        enabled = !inFlight,
+                        enabled = !inFlight && council != RoomCouncilMode.BOARD,
                     )
                 }
             }
+        }
+        if (supportsBoard && council != null && council != RoomCouncilMode.OFF) {
+            FilterChip(
+                selected = council == RoomCouncilMode.BOARD,
+                onClick = { onCouncilChange(if (council == RoomCouncilMode.BOARD) RoomCouncilMode.INDEPENDENT else RoomCouncilMode.BOARD) },
+                label = { Text(stringResource(R.string.ui_room_ken_board)) },
+                enabled = !inFlight,
+            )
         }
         if (dictationError != null) {
             Text(

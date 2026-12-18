@@ -31,7 +31,7 @@ describe("Ken operations", () => {
     const skills = loadBundledSkills(root);
     const routine = composeExecutionPrompt({ id: "ops", name: "Daily review", trigger: "schedule", runOn: "maus" },
       "$ken-operations", undefined, { finishedAt: now, output: "Recheck a late order", truncated: false });
-    for (const request of [routine, "Ken vận hành công ty", "Ken daily operations"]) {
+    for (const request of [routine, "Ken vận hành công ty", "Ken daily operations", "Đổi lịch đánh giá sang hai tuần", "Change the review cadence"]) {
       expect(selectBundledSkills(request, [], skills).map(skill => skill.manifest.id)).toContain("ken-operations");
     }
     expect(selectBundledSkills("Analyze a price", [], skills).map(skill => skill.manifest.id)).not.toContain("ken-operations");
@@ -286,5 +286,43 @@ describe("Ken competitor watch", () => {
     }
     values = [row];
     expect(await run(scope,baseline.state,now+7_200_001)).toMatchObject({ ok: true, send: { prompt: expect.stringContaining('"unknown"') } });
+  });
+});
+
+describe("Ken controlled workflow review", () => {
+  const settings = { ...common, company:"client", job:"production", bot:"editor", reviewer:"quality", account:"ops",
+    sheet:"approved", range:"Trials!A2:O41", currency:"USD", control:"old", revision:"new", incumbent:"one/v1",
+    challenger:"two/v2", source:"arena", track:"text-to-video", publishedAt:now-86400000, checkedAt:now,
+    samples:10, minQuality:9000, minOnTime:9000, deadlineMs:5000, maxUnitCost:50, pinned:false };
+  const arms = (quality: number[]) => quality.flatMap((score, i) => Array.from({length:10}, (_, n) =>
+    ["client","production","editor","case"+n,i<2?"one/v1":"two/v2",i%2?"new":"old",String(now),"USD",
+      String(score),"1","400",i<2?"40":"20","0","quality","private"]));
+  const compare = (values: string[][], input = settings) => watch("trials", async () => ({ values }))(input);
+
+  it.each([
+    ["workflow",[8100,9900,9000,9200]], ["model",[8000,9000,9700,9300]], ["both",[8500,9100,9000,9800]],
+    ["keep",[9900,9800,9700,9700]], ["model",[9500,9500,9500,9500]], ["revise",[8100,8200,8500,8900]],
+  ] as const)("identifies the intervention %s in a four-arm comparison", async (trial, scores) => {
+    expect(await compare(arms([...scores]).reverse())).toMatchObject({ok:true,done:true,state:{report:{trial,reviewOnly:true}}});
+  });
+
+  it("does not promote a higher-scoring model past an owner pin, a safety failure, a deadline or the unit cost", async () => {
+    const values = arms([8000,9100,9800,9700]);
+    const workflow = {ok:true,state:{report:{trial:"workflow"}}};
+    expect(await compare(values,{...settings,pinned:true})).toMatchObject(workflow);
+    for (const [col, bad] of [[9,"0"],[10,"5001"],[11,"51"],[12,"1"]] as const) {
+      const failing = values.map((row,i)=>row.map((cell,j)=>i>=20 && j===col?bad:cell));
+      expect(await compare(failing)).toMatchObject(workflow);
+    }
+  });
+
+  it("holds on replay, a different case set, stale benchmarks and out-of-scope results", async () => {
+    const values = arms([8600,9300,9500,9900]);
+    const stale = await compare(values,{...settings,publishedAt:now-31*86400000});
+    expect(stale).toMatchObject({ok:true,state:{reason:"refresh_benchmark"}});
+    for (const [col,bad] of [[3,"case2"],[3,"unmatched"],[0,"wrong"],[7,"VND"],[13,"editor"],[14,"old"]] as const) {
+      const altered = values.map((row,i)=>row.map((cell,j)=>i===0 && j===col?bad:cell));
+      expect(await compare(altered)).toMatchObject({ok:true,send:{prompt:expect.stringContaining('"trial":"hold"')}});
+    }
   });
 });

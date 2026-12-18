@@ -5461,6 +5461,27 @@
         "th": {"stringUnit": {"state": "translated", "value": "คณะที่ปรึกษา AI"}},
         "fa": {"stringUnit": {"state": "translated", "value": "شورای هوش مصنوعی"}}
       }},
+    "Ken’s board · 5–7 AI calls, extra tokens": {"localizations": {
+        "en": {"stringUnit": {"state": "translated", "value": "Ken’s board · 5–7 AI calls, extra tokens"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Hội đồng cố vấn Ken · 5–7 lượt AI, tốn thêm token"}},
+        "de": {"stringUnit": {"state": "translated", "value": "Kens Beirat · 5–7 KI-Aufrufe, zusätzliche Token"}},
+        "es": {"stringUnit": {"state": "translated", "value": "Consejo de Ken · 5–7 llamadas a la IA, más tokens"}},
+        "fr": {"stringUnit": {"state": "translated", "value": "Conseil de Ken · 5 à 7 appels IA, jetons en plus"}},
+        "it": {"stringUnit": {"state": "translated", "value": "Consiglio di Ken · 5–7 chiamate IA, token extra"}},
+        "hi": {"stringUnit": {"state": "translated", "value": "Ken का सलाहकार मंडल · 5–7 AI कॉल, अतिरिक्त टोकन"}},
+        "id": {"stringUnit": {"state": "translated", "value": "Dewan Ken · 5–7 panggilan AI, token tambahan"}},
+        "ja": {"stringUnit": {"state": "translated", "value": "Ken の諮問会議 · AI 呼び出し 5～7 回、追加トークンを消費"}},
+        "ko": {"stringUnit": {"state": "translated", "value": "Ken 자문단 · AI 호출 5~7회, 추가 토큰 사용"}},
+        "fa": {"stringUnit": {"state": "translated", "value": "هیئت مشاوران Ken · ۵ تا ۷ فراخوانی هوش مصنوعی و توکن بیشتر"}},
+        "pl": {"stringUnit": {"state": "translated", "value": "Rada Kena · 5–7 wywołań AI, dodatkowe tokeny"}},
+        "pt-BR": {"stringUnit": {"state": "translated", "value": "Conselho do Ken · 5 a 7 chamadas de IA, tokens extras"}},
+        "ru": {"stringUnit": {"state": "translated", "value": "Совет Кена · 5–7 вызовов ИИ, дополнительные токены"}},
+        "uk": {"stringUnit": {"state": "translated", "value": "Рада Кена · 5–7 викликів ШІ, додаткові токени"}},
+        "th": {"stringUnit": {"state": "translated", "value": "คณะที่ปรึกษาของ Ken · เรียก AI 5–7 ครั้ง ใช้โทเคนเพิ่ม"}},
+        "tr": {"stringUnit": {"state": "translated", "value": "Ken’in danışma kurulu · 5–7 yapay zekâ çağrısı, ek token"}},
+        "zh-Hans": {"stringUnit": {"state": "translated", "value": "Ken 顾问团 · 调用 AI 5–7 次，额外消耗令牌"}},
+        "zh-Hant": {"stringUnit": {"state": "translated", "value": "Ken 顧問團 · 呼叫 AI 5–7 次，額外使用權杖"}}
+      }},
     "Include critique round": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Include critique round"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Incluir rodada de críticas"}},

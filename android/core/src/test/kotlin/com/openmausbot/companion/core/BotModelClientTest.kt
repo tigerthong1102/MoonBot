@@ -124,6 +124,23 @@ class BotModelClientTest {
     }
 
     @Test
+    fun modelUsageBelongsToTheAuthenticatedAccount() = runBlocking {
+        val body = """{"account":"alice","unit":"microUSD","available":1200000,"expires":null,"byokTodayUTC":{"settled":0,"pending":0},"breakdown":[{"source":"wallet","cost":526,"input":48,"output":63,"tokens":111,"models":[{"model":"fixture/alpha","cost":511,"input":18,"output":23,"tokens":41},{"model":"fixture/beta","cost":15,"input":30,"output":40,"tokens":70}]}]}"""
+        server.enqueue(json(body))
+        val wallet = requireNotNull(client.accountUsage("alice").breakdown).single()
+        assertEquals("models-v1", server.takeRequest().getHeader("X-StartupBot-Usage"))
+        assertEquals("wallet", wallet.source)
+        assertEquals(111L, wallet.total.tokens)
+        assertEquals(526L, wallet.total.cost)
+        assertEquals("fixture/alpha", wallet.models.first().model)
+        assertEquals(40L, wallet.models.last().output)
+        for (edited in listOf(body.replace("alice","bob"), body.replace("526","-1"), body.replace("wallet","other"))) {
+            server.enqueue(json(edited))
+            assertFailsWith<Exception> { client.accountUsage("alice") }
+        }
+    }
+
+    @Test
     fun accountUsagePreservesSignedMicrosAndRejectsUnknownValues() = runBlocking {
         val body = """{"account":"alice","unit":"microUSD","available":-1,"expires":null,"byokTodayUTC":{"settled":0,"pending":1234567}}"""
         server.enqueue(json(body))

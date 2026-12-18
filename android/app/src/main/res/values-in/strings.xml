@@ -581,6 +581,7 @@
     <string name="always_on_notification_title">StartupBot berjalan di latar belakang</string>
     <string name="always_on_notification_text">Koneksi latar belakang aktif.</string>
     <string name="ui_room_council">Dewan AI</string>
+    <string name="ui_room_ken_board">Dewan Ken · 5–7 panggilan AI, token tambahan</string>
     <string name="ui_room_council_critique">Sertakan sesi kritik</string>
     <string name="ai_twin_title">AI Twin</string>
     <string name="ai_twin_question">Tanya AI Twin</string>
@@ -609,4 +610,11 @@
     <string name="settings_unpaired">Ponsel ini belum disandingkan dengan komputer.</string>
     <string name="settings_always_on">Aktif</string>
     <string name="usage_plan_draft">Buat draf balasan dengan kuota paket</string>
+    <string name="usage_detail_tokens">Total token</string>
+    <string name="usage_detail_input">Input</string>
+    <string name="usage_detail_output">Output</string>
+    <string name="usage_detail_models">Per model</string>
+    <string name="usage_detail_period">Periode saat ini</string>
+    <string name="usage_detail_lifetime">Sepanjang waktu</string>
+    <string name="usage_detail_today">Hari ini (UTC)</string>
 </resources>

@@ -581,6 +581,7 @@
     <string name="always_on_notification_title">StartupBot がバックグラウンドで実行中</string>
     <string name="always_on_notification_text">バックグラウンド接続がオンです。</string>
     <string name="ui_room_council">AI協議会</string>
+    <string name="ui_room_ken_board">Ken の諮問会議 · AI 呼び出し 5～7 回、追加トークンを消費</string>
     <string name="ui_room_council_critique">批評ラウンドを含める</string>
     <string name="ai_twin_title">AI Twin</string>
     <string name="ai_twin_question">AI Twin に質問</string>
@@ -609,4 +610,11 @@
     <string name="settings_unpaired">このスマートフォンはパソコンとペアリングされていません。</string>
     <string name="settings_always_on">オン</string>
     <string name="usage_plan_draft">プランの利用枠で返信案を作成</string>
+    <string name="usage_detail_tokens">合計トークン数</string>
+    <string name="usage_detail_input">入力</string>
+    <string name="usage_detail_output">出力</string>
+    <string name="usage_detail_models">モデル別</string>
+    <string name="usage_detail_period">現在の期間</string>
+    <string name="usage_detail_lifetime">全期間</string>
+    <string name="usage_detail_today">今日（UTC）</string>
 </resources>

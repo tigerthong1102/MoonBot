@@ -41,6 +41,7 @@ class ClientTest {
         val question = "Should we launch?\nInclude rollback options."
         assertEquals(question, RoomCouncilMode.OFF.message(question))
         assertEquals("/council $question", RoomCouncilMode.INDEPENDENT.message(question))
+        assertEquals("/council --board $question", RoomCouncilMode.BOARD.message(question))
         server.enqueue(json("{}"))
         val sendId = "native_council_fixture"
         client.send(RoomCouncilMode.CRITIQUE.message(question), MessageDestination.Room("g1", "t1"), sendId)

@@ -581,6 +581,7 @@
     <string name="always_on_notification_title">StartupBot работает в фоновом режиме</string>
     <string name="always_on_notification_text">Фоновое подключение включено.</string>
     <string name="ui_room_council">Совет ИИ</string>
+    <string name="ui_room_ken_board">Совет Кена · 5–7 вызовов ИИ, дополнительные токены</string>
     <string name="ui_room_council_critique">Добавить этап критического разбора</string>
     <string name="ai_twin_title">AI Twin</string>
     <string name="ai_twin_question">Спросить AI Twin</string>
@@ -609,4 +610,11 @@
     <string name="settings_unpaired">Этот телефон не сопряжён с компьютером.</string>
     <string name="settings_always_on">Включено</string>
     <string name="usage_plan_draft">Создать черновик ответа за счёт лимита тарифа</string>
+    <string name="usage_detail_tokens">Всего токенов</string>
+    <string name="usage_detail_input">Ввод</string>
+    <string name="usage_detail_output">Вывод</string>
+    <string name="usage_detail_models">По модели</string>
+    <string name="usage_detail_period">Текущий период</string>
+    <string name="usage_detail_lifetime">За всё время</string>
+    <string name="usage_detail_today">Сегодня (UTC)</string>
 </resources>

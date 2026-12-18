@@ -1,3 +1,4 @@
+import { CouncilPicker } from "./CouncilPicker";
 import { MobileDraftReceiver } from "./MobileDraftReceiver";
 import { useComposerDraftActions } from "@/lib/use-composer-draft-actions";
 import { ComposerSourceLines } from "./ComposerSourceLines";
@@ -772,12 +773,7 @@ export function Composer({
           onEdit={locked ? undefined : editQueued}
         /><FollowConversationSide bot={bot} group={group} />
         {group?.councilAvailable && !group.dm && !locked && channelMode === "chat" && (
-          <div className="flex items-center gap-3 text-xs text-ink-secondary">
-            <label><input type="checkbox" checked={/^\/council(?:\s|$)/i.test(text)}
-              onChange={event => editText(event.target.checked ? "/council " + text : text.replace(/^\/council(?:\s+--critique)?\s*/i, ""))} /> {t("room.council")}</label>
-            {/^\/council(?:\s|$)/i.test(text) && <label><input type="checkbox" checked={/^\/council\s+--critique(?:\s|$)/i.test(text)}
-              onChange={event => editText(text.replace(/^\/council(?:\s+--critique)?\s*/i, event.target.checked ? "/council --critique " : "/council "))} /> {t("room.councilCritique")}</label>}
-          </div>
+          <CouncilPicker text={text} edit={editText} board={group.kenBoardAvailable === true} />
         )}
         <div className="relative">
           {/* Plain canvas from the composer's middle down, so the transcript wraps the corners of its top half. The

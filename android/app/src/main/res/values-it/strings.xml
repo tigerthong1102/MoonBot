@@ -581,6 +581,7 @@
     <string name="always_on_notification_title">StartupBot è in esecuzione in background</string>
     <string name="always_on_notification_text">La connessione in background è attiva.</string>
     <string name="ui_room_council">Consiglio di agenti IA</string>
+    <string name="ui_room_ken_board">Consiglio di Ken · 5–7 chiamate IA, token extra</string>
     <string name="ui_room_council_critique">Includi una fase di revisione critica</string>
     <string name="ai_twin_title">AI Twin</string>
     <string name="ai_twin_question">Chiedi ad AI Twin</string>
@@ -609,4 +610,11 @@
     <string name="settings_unpaired">Questo telefono non è abbinato a un computer.</string>
     <string name="settings_always_on">Attivata</string>
     <string name="usage_plan_draft">Prepara una bozza di risposta usando la quota del piano</string>
+    <string name="usage_detail_tokens">Token totali</string>
+    <string name="usage_detail_input">Input</string>
+    <string name="usage_detail_output">Output</string>
+    <string name="usage_detail_models">Per modello</string>
+    <string name="usage_detail_period">Periodo corrente</string>
+    <string name="usage_detail_lifetime">Dall’inizio</string>
+    <string name="usage_detail_today">Oggi (UTC)</string>
 </resources>

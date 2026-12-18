@@ -91,7 +91,6 @@ describe("independent bot tasks through the isolated control surface", () => {
         `process.env.FAKE_CLAUDE_DUMP = join(${JSON.stringify(dataDir)}, model + ".json");`,
         `await import(${JSON.stringify(fake)});`,
       ].join("\n"), { mode: 0o700 });
-      // These tests use the gated provider. Installing the bundled skills in every fresh home can exhaust Windows setup time.
       config.features = { ...config.features, skillsLibrary: false };
       config.instances.claude.config.cli = wrapper;
     };

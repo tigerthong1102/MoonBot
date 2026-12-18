@@ -125,7 +125,10 @@ it("activates with one switch, preserves the question and requires a successful 
     render();
     const settings = () => flushSync(() => container.querySelector("button")!.click());
     settings();
-    expect([...container.querySelectorAll("button")].slice(1).map(b => b.textContent)).toEqual(["AI Council", "AI Twin"]);
+    const [trigger, ...items] = container.querySelectorAll("button");
+    expect(trigger?.classList.contains("touch:size-11")).toBe(true);
+    expect(items.map(b => b.textContent)).toEqual(["AI Council", "AI Twin"]);
+    expect(items.every(b => b.classList.contains("touch:min-h-11"))).toBe(true);
     flushSync(() => container.querySelectorAll("button")[2]!.click());
     expect(dispatch).toHaveBeenCalledWith({ type: "toggleAppSettings", open: true, section: "aiTwin" });
     settings();

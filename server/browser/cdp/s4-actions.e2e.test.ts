@@ -108,16 +108,21 @@ suite("S4 snapshot, refs and actions on real Chrome", () => {
       };
     </script>`);
     const child = fx.crossSiteUrl("/vault-user");
-    await open(`<iframe src="${child}"></iframe><script>
+    await open(`<iframe src="${child}"
+      onload="requestAnimationFrame(() => requestAnimationFrame(() => document.body.dataset.frame = 'ready'))"></iframe><script>
       addEventListener('message', (event) => {
         if (event.origin !== ${JSON.stringify(new URL(child).origin)}) return;
         if (event.data === 'password') {
           const next = document.createElement('iframe');
+          document.body.dataset.frame = 'replacing';
+          next.onload = () => { document.body.dataset.frame = 'replaced'; };
           next.src = ${JSON.stringify(fx.crossSiteUrl("/vault-password"))};
           document.querySelector('iframe').replaceWith(next);
         } else if (event.data === 'done') document.body.dataset.signedIn = 'true';
       });
     </script>`);
+    const fixtureFrame = () => read<string>("document.body.dataset.frame");
+    await expect.poll(fixtureFrame, { timeout: hostTimeout(5_000) }).toBe("ready");
     const login = { ...loginPlace("127.0.0.1", ["127.0.0.1", "localhost"]), id: "fixture", username: account, source: "settings" as const, secrets: async () => ({ password, totp: null }) };
     const result = await fillLogin({ candidates: async () => [login], available: async () => [] }, {
       engine: async (args) => args[0] === "get" ? { url: page.url() } : { result: await page.evaluate(args[1]!) },
@@ -127,6 +132,7 @@ suite("S4 snapshot, refs and actions on real Chrome", () => {
       click: async (selector) => { await page.click({ selector }); },
       remember: () => {},
     });
+    await expect.poll(fixtureFrame, { timeout: hostTimeout(5_000) }).toBe("replaced");
     expect(result).toMatchObject({ ok: true, filled: ["username", "password"] });
     expect(await read("document.body.dataset.signedIn")).toBe("true");
   }, hostTimeout(35_000));

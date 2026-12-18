@@ -511,11 +511,9 @@ function slog(line) {
   }
 }
 
-// Synchronous: a fatal exception can end Electron before an async write flushes.
-// uncaughtExceptionMonitor observes Node's fatal path without handling it, so the process still exits.
-const readLocalConfig = () => jsonFile(path.join(desktopDataDir(), "config.json")).read(), sendAnalytics = createDesktopGa({ app, session, WebContentsView, prefs: nativeText.prefs, readConfig: readLocalConfig, account: () => companionAccountCleanupPending(secureCredentials) ? null : storedAccount(secureCredentials)?.userId ?? cloudAccount?.state()?.account?.id }); installDesktopCrashListeners({
-  appTarget: app,
-  processTarget: process,
+const readLocalConfig = () => jsonFile(path.join(desktopDataDir(), "config.json")).read(), sendAnalytics = createDesktopGa({ app, session, WebContentsView, prefs: nativeText.prefs, readConfig: readLocalConfig, account: () => companionAccountCleanupPending(secureCredentials) ? null : storedAccount(secureCredentials)?.userId ?? cloudAccount?.state()?.account?.id });
+installDesktopCrashListeners({
+  appTarget: app, processTarget: process,
   record: (event) => { appendDesktopCrashRecord(DESKTOP_CRASH_LOG, DESKTOP_CRASH_LOG_MAX_BYTES, formatDesktopCrashRecord(event)); },
   isShuttingDown: () => desktopShutdownStarted,
   mainWebContents: () => mainWindow?.webContents ?? null,

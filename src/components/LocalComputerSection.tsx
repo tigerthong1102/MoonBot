@@ -942,10 +942,8 @@ export function LocalComputerSection({ privateOnly = false }: { privateOnly?: bo
 
   const post = async (action: Exclude<Action, "recreate">, signal: AbortSignal) => {
     const response = await serverFetch(`/api/local-computer/${action}`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: "{}",
-      signal,
+      method: "POST", headers: { "content-type": "application/json" },
+      body: "{}", signal,
     });
     const body = await response.json().catch(() => ({}));
     const errorKeys: Record<Exclude<Action, "recreate">, LocaleKey> = {

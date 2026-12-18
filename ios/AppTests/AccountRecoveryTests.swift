@@ -8,16 +8,25 @@ import CompanionCore
 #if DEBUG && targetEnvironment(simulator)
 private final class BufferedAccountProtocol: URLProtocol {
     private static let loaded = OSAllocatedUnfairLock(initialState: Set<String>())
+    static let pendingInstances = OSAllocatedUnfairLock(initialState: [String: Bool]())
 
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
-    override func stopLoading() {}
+    override func stopLoading() {
+        guard let url = request.url, url.path == "/api/instances", let host = url.host,
+              host.hasPrefix("pending-") else { return }
+        Self.pendingInstances.withLock { $0[host] = false }
+    }
 
     override func startLoading() {
         let url = request.url!
         let stream = url.path == "/api/events"
         let rejected = url.path == "/api/bots" && url.host == "expired.example.test"
         let host = url.host ?? ""
+        if url.path == "/api/instances", host.hasPrefix("pending-") {
+            Self.pendingInstances.withLock { $0[host] = true }
+            return
+        }
         let retry = stream && url.query?.contains("since=") == true
         let lostRead = url.path == "/api/bots" && host.hasPrefix("outage-") &&
             !Self.loaded.withLock { $0.insert(host).inserted }
@@ -60,6 +69,31 @@ private final class BufferedAccountProtocol: URLProtocol {
 
 @MainActor
 final class AccountRecoveryTests: XCTestCase {
+    func testDisconnectCancelsPendingInstanceReadBeforeTransportCloses() async throws {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [BufferedAccountProtocol.self]
+        let transport = URLSession(configuration: config)
+        let host = "pending-\(UUID().uuidString.lowercased()).example.test"
+        let origin = "https://\(host)"
+        var connection = try XCTUnwrap(Connection.parse(origin))
+        connection.id = UUID().uuidString
+        connection.serverEnvironmentId = "startupbot-mobile:" + origin
+        let client = CompanionClient(connection: connection, token: "sb_mobile_fixture", session: transport)
+        let session = Session(fixtureClient: client, streamingSession: transport)
+        addTeardownBlock {
+            await session.disconnectFixtureAndWait()
+            transport.invalidateAndCancel()
+            BufferedAccountProtocol.pendingInstances.withLock { $0[host] = nil }
+        }
+        func pending() -> Bool? { BufferedAccountProtocol.pendingInstances.withLock { $0[host] } }
+        session.connect()
+        for _ in 0..<160 where pending() == nil { try await Task.sleep(for: .milliseconds(50)) }
+        XCTAssertEqual(pending(), true)
+        session.disconnect()
+        for _ in 0..<40 where pending() == true { try await Task.sleep(for: .milliseconds(50)) }
+        XCTAssertEqual(pending(), false)
+    }
+
     func testAccountSharingIsBoundToOneApprovedLogin() throws {
         let id = UUID().uuidString
         defer { AccountSharingPreference.forget(id) }
@@ -89,7 +123,6 @@ final class AccountRecoveryTests: XCTestCase {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [BufferedAccountProtocol.self]
         let transport = URLSession(configuration: config)
-        defer { transport.invalidateAndCancel() }
         func account(_ scenario: String) throws -> Session {
             let origin = "https://\(scenario)-\(UUID().uuidString.lowercased()).example.test"
             var connection = try XCTUnwrap(Connection.parse(origin))
@@ -107,9 +140,10 @@ final class AccountRecoveryTests: XCTestCase {
         let observers = sessions.enumerated().map { index, session in
             session.$status.dropFirst().sink { traces[index].append($0) }
         }
-        defer {
-            observers.forEach { $0.cancel() }
-            sessions.forEach { $0.disconnect() }
+        defer { observers.forEach { $0.cancel() } }
+        addTeardownBlock {
+            for session in sessions { await session.disconnectFixtureAndWait() }
+            transport.invalidateAndCancel()
         }
         revoked.allowAI(true, for: revoked.clientRevision)
         sessions.forEach { $0.connect() }
@@ -134,7 +168,6 @@ final class AccountRecoveryTests: XCTestCase {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [BufferedAccountProtocol.self]
         let transport = URLSession(configuration: config)
-        defer { transport.invalidateAndCancel() }
         func make(_ name: String) throws -> Session {
             let origin = "https://\(name).example.test"
             var connection = try XCTUnwrap(Connection.parse(origin))
@@ -148,7 +181,10 @@ final class AccountRecoveryTests: XCTestCase {
         let paired = try make("paired")
         let disconnected = try make("stopped")
         let sessions = [live, revoked, paired, disconnected]
-        defer { sessions.forEach { $0.disconnect() } }
+        addTeardownBlock {
+            for session in sessions { await session.disconnectFixtureAndWait() }
+            transport.invalidateAndCancel()
+        }
         revoked.allowAI(true, for: revoked.clientRevision)
         XCTAssertTrue(revoked.allowsAI)
         for session in sessions { session.connect() }

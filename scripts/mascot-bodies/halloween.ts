@@ -51,10 +51,8 @@ export const HALLOWEEN = [
     [mirror(polygon([[88,190],[10,146],[30,213],[119,200]])), "#ae2457"],
   ], [[polygon([[45,65],[92,28],[156,25],[196,68],[151,54],[120,84],[87,53]]), midnight],
       [mirror(polygon([[72,168],[94,175],[84,202]])), frost], [ray(120,202,15), coral]]),
-  helmet("spider", "Spider", [
-    ...[0,1,2,3].map(i => [
+  helmet("spider", "Spider", [0, 1, 2, 3].map(i => [
       mirror(stroke([57,91+26*i],[16,35+42*i],[14,29+44*i],[6,77+45*i],9,5)), midnight,
-    ] as [ReturnType<typeof mirror>, string]),
-  ], [[mirror(circle(89,61,11)), midnight], [mirror(circle(89,61,5)), coral],
+    ] as [ReturnType<typeof mirror>, string]), [[mirror(circle(89,61,11)), midnight], [mirror(circle(89,61,5)), coral],
       [circle(120,57,14), midnight], [circle(120,57,7), coral]]),
 ]

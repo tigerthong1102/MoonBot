@@ -129,25 +129,22 @@ run in the Windows Vitest/Electron jobs.
 
 ## Vitest shards
 
-The slowest shard sets how long a PR and a release wait. Linux and Windows run
-eight shards each, macOS five (the full lane only); `scripts/ci-scope.mjs`
-builds the matrix. A pull request that runs Windows (unless it is labelled
-`full-ci`) runs it in four shards of four files at once (`PR_VITEST_SHARDS`,
-`PR_VITEST_WORKERS`): eight shards of
-two cost about 122 runner-minutes on a main push in December 2026, 15 of them
-setting up, and GitHub runs only about 35 of this repository's jobs at once.
+The matrix in `scripts/ci-scope.mjs` uses eight Linux shards, sixteen Windows
+shards and five macOS shards. A pull request that selects Windows uses the
+same Windows matrix as main. The existing rules for selecting platforms and
+deferring slow tests still apply.
 
-**Files at once.** A Linux shard runs four files at a time (`VITEST_WORKERS`,
-`OMB_VITEST_WORKERS` in `vite.config.ts`), one for each of the runner's vCPUs.
-Most of a shard's time is waiting on real servers and fake engines: one file at
-a time it took 16 minutes with the machine 70% idle, and four at a time 5.
-A Windows shard runs two files at a time: one at a time it took 9 to 14
-minutes and was the last job of every run that had one. macOS shards, and
-every local run, still run one file at a time. So
-that files side by side never share a port, each worker picks from its own
-(`server/testing/worker-port.ts`); a test that picks a port some other way can
-meet another file's. Files share the runner's CPU, so test and hook
-timeouts double there, as on Windows (`server/testing/host-timeout.ts`).
+**Files at once.** Each Windows runner executes one file at a time. Several
+test files can each start a server, write a skill catalog and launch child
+processes. Running them together has exhausted startup deadlines on Windows.
+The sixteen shards retain sixteen parallel workers across separate runners.
+This increases setup work and can increase queue times.
+
+Linux runs four files per shard. macOS and local runs default to one.
+`OMB_VITEST_WORKERS` sets the count in `vite.config.ts`.
+`server/testing/worker-port.ts` assigns separate port ranges to workers.
+`server/testing/host-timeout.ts` doubles test and hook deadlines on Windows
+and on hosts running several files at once.
 
 **Which files run where.** Linux runs every file. Most e2e files drive
 OMB's own logic through a real server and fake engines, which is the same on

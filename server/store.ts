@@ -967,9 +967,9 @@ export class Store {
   messagesFor(threadId: string): Message[] { return this.thread(threadId).messages; }
   roomPulse(threadId: string, before?: string): GroupTaskRecord["kenPulse"] {
     const state = this.threads.get(threadId), rows = state?.messages;
-    if (!rows?.length || rows.at(-1)?.id !== state?.activeLeafId) return;
+    if (!rows?.length || rows.at(-1)?.id !== state?.activeLeafId) return mdb.readRoomPulse(threadId, before);
     const event = before && rows.at(-1)?.id === before ? (rows.at(-1)?.parentId === rows.at(-2)?.id ? rows.at(-2) : undefined) : rows.at(-1);
-    if (event?.tool?.ok === false) return "issue";
+    if (!event) return mdb.readRoomPulse(threadId, before); if (event.kind === "activity" && event.tool?.ok === false) return "issue";
     return event?.kind === "text" ? event.role === "user" ? "request" : "reply" : undefined;
   }
   newestMessageId(threadId: string): string | undefined { return newestMessageId(threadId, this.threads.get(threadId)); }

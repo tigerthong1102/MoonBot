@@ -49,6 +49,7 @@ describe("channel tasks", () => {
     store.appendMessage(first, { role: "bot", kind: "text", text: "Still checking" });
     expect(kenRoomStatus(store, room.id, first)?.facts).toMatchObject({ last: "reply", state: "open" });
     const next = new Store(() => ({ instanceId: "claude", model: "m" }));
+    expect(next.roomPulse(first)).toBe("reply");
     const restored = next.groupTaskByThread(room.id, first)!;
     expect(restored.kenBrief).toEqual(kenBrief);
     expect(() => editKenBrief(restored, update)).toThrow();
@@ -58,6 +59,19 @@ describe("channel tasks", () => {
     expect(memberStatus(next, room, first)).not.toContain("No advance");
     next.patchGroupTask(room.id, first, { archivedAt: 1 });
     expect(kenRoomStatus(next, room.id, first)).toBeUndefined();
+  });
+
+  it("keeps an issue visible on a cold start and reads only the selected path", async () => {
+    const { store, Store } = await freshStore();
+    const group = store.createGroup("Repair", [store.createBot().id]);
+    const id = group.threadId;
+    store.appendMessage(id, { role: "bot", kind: "activity", tool: { name: "Unreachable", ok: false } });
+    const cold = () => new Store(() => ({ instanceId: "claude", model: "m" }));
+    expect(cold().roomPulse(id)).toBe("issue");
+    const ask = store.appendMessage(id, { role: "user", kind: "text", text: "Try again" });
+    expect(cold().roomPulse(id, ask.id)).toBe("issue");
+    expect(cold().roomPulse(id)).toBe("request");
+    expect(cold().roomPulse("no-such-task")).toBeUndefined();
   });
 
   it("only reuses a verified Ken decision in the current branch until the owner revises it", async () => {

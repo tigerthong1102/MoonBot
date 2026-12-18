@@ -11,6 +11,21 @@ type Meta = { id: string; kind: string; role: string; size: number; small_json: 
 type Bounded = { message: Message; screenBytes: number };
 
 export function createBoundedMessageReads(prepared: (sql: string) => StatementSync) {
+  function readRoomPulse(threadId: string, before?: string) {
+    const row = prepared(`
+      SELECT m.role, m.kind, CASE WHEN m.kind = 'activity' AND json_valid(m.json)
+        THEN json_type(m.json, '$.tool.ok') END AS tool_ok
+      FROM thread_state AS t
+      JOIN messages AS leaf ON leaf.thread_id = t.thread_id AND leaf.id = t.active_leaf_id
+      JOIN messages AS m ON m.thread_id = t.thread_id AND m.id = CASE
+        WHEN leaf.id = ? AND json_valid(leaf.json) THEN json_extract(leaf.json, '$.parentId')
+        ELSE leaf.id END
+      WHERE t.thread_id = ?`).get(before ?? null, threadId);
+    if (row?.tool_ok === "false") return "issue" as const;
+    if (row?.kind !== "text") return;
+    return row.role === "user" ? "request" as const : "reply" as const;
+  }
+
   function boundedMessage(threadId: string, id: string, kind: string, role: string, size: number, maxRowBytes: number, omitBotText = false): Bounded | null {
     const screen = size > maxRowBytes && kind === "screen" && role === "bot";
     const botText = omitBotText && size > maxRowBytes && kind === "text" && role === "bot";
@@ -147,5 +162,5 @@ export function createBoundedMessageReads(prepared: (sql: string) => StatementSy
     }
     return path.length === ids.size ? path : null;
   }
-  return { readDesktopLinearEvidence, readTwinLinearEvidence, readBoundedThreadTail, readBoundedActivePath, readSavedSourcePath };
+  return { readRoomPulse, readDesktopLinearEvidence, readTwinLinearEvidence, readBoundedThreadTail, readBoundedActivePath, readSavedSourcePath };
 }

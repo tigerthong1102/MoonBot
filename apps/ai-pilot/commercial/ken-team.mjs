@@ -32,7 +32,6 @@ export function kenTurn(state, step, options = []) {
       "Check your opening claim against your own calculations. Leave final-only answer formatting to Ken. Use only verified brief facts for claims. Never invent fees, allocations or attribution. Plain text under " + (job.reportsTo ? 65 : 120) + " words."
     : role === "audit" ? audit : decide;
   const context = {
-    // A blind department sees the stage and corrections without another team's conclusions.
     taskStatus: step ? { stage: role, reports: history.filter(item => item.role === "specialist").length, expected: roles.length } : undefined,
     brief, corrections:state.corrections, focus:job?.independent || role === "audit" ? undefined : state.focus,
     assignment:job && {name:job.name,task:job.task}, handoffs:round?.records ?? departmentReports(roles, job, history), options:step ? undefined : options,

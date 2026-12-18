@@ -21,14 +21,13 @@ function label(value: string | null | undefined, limit: number) {
   return value && value.length <= limit && safe(value) ? value.trim() || undefined : undefined;
 }
 
-type Source = Pick<Store, "groupTaskByThread" | "group" | "roomPulse" | "messagesFor">;
+type Source = Pick<Store, "groupTaskByThread" | "group" | "roomPulse" | "boundedActivePath">;
 
-function recentDecision(store: Source, threadId: string, after: number, onBranch: boolean) {
-  if (!onBranch) return;
-  const rows = store.messagesFor(threadId);
-  for (let i = rows.length - 1; i >= Math.max(0, rows.length - 24); --i) {
+function recentDecision(store: Source, threadId: string, after: number) {
+  const rows = store.boundedActivePath(threadId, 24, 16_384);
+  if (!rows) return;
+  for (let i = rows.length - 1; i >= 0; --i) {
     const m = rows[i]!;
-    if (i + 1 < rows.length && rows[i + 1]?.parentId !== m.id) return;
     if (!m.kenDecision) continue;
     if (m.kenDecision === "twin" || (m.kenDecision === "board" && !m.replyToId) || m.role !== "bot" || !m.from?.botId || m.at <= after) return;
     const lines = m.text?.split(/\r?\n/).slice(m.kenDecision === "solo" ? 0 : 1).map(s => s.trim()).filter(Boolean).slice(0, 3);
@@ -48,7 +47,7 @@ export function kenRoomStatus(store: Source, groupId: string, threadId: string, 
     room: label(group.name, 100), scope: label(group.description, 120),
     task: task.titleMode === "manual" ? label(task.title, 80) : undefined,
     state: task.closedAt !== undefined ? "closed" : task.activity ?? "open",
-    last, priorAdvice: recentDecision(store, threadId, note?.at ?? 0, Boolean(store.roomPulse(threadId))),
+    last, priorAdvice: recentDecision(store, threadId, note?.at ?? 0),
     progress: progress || undefined, blocker: blocker || undefined, next: next || undefined,
     asOf: note && (progress || blocker || next) ? new Date(note.at).toISOString() : undefined,
   };

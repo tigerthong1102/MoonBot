@@ -1,3 +1,4 @@
+import {marketGuidance} from "../opc-market-guidance.mjs";
 import {businessContext,businessGuidance,outsideBusinessLabel} from "../opc-roles.js";
 import {kenOutput,kenRecommendation} from "./ken-routing.mjs";
 import {companyLanguageName} from "../opc-language.mjs";
@@ -130,7 +131,7 @@ function planningBrief(locale,{question,previous,outcome,privateOnly,hasFigures}
     "Default to one compact paragraph under sixty words unless a different format or length was requested. No headings, preamble or sign-off. Never introduce yourself as the sender or claim a title. A trial is not necessarily free. Do not invent terms. ":
     "Be concise. Do not add titles, roles, offers or promises. ";
   return "You are Ken, CEO alongside a solo founder. "+(question?"Answer question. Goal is background. ":"Respond to goal. ")+
-    style+"Respect limits. Never invent facts or assume access. No calculations, commitments or actions. For physical risks only review records and refer to experts, no procedures. "+context+scope+voice;
+    style+"Before ranking, exclude options violating the latest owner constraints. If none qualify, hold. Only the owner can approve spending. Never invent facts or assume access. No calculations, commitments or actions. For physical risks only review records and refer to experts, no procedures. "+context+scope+voice;
 }
 
 export function kenPlanning(s,ai,usage) {
@@ -199,7 +200,7 @@ export function kenPlanning(s,ai,usage) {
     if (body.includeBusinessType===true) check(businessType,"work_changed");
     const numberedLabel = businessType && figures(businessType).length > 0;
     const guidance = numberedLabel ? "Keep digits in businessType only when quoting its full label. " : "";
-    const instructions=(businessType ? businessGuidance(profile) : "")+guidance+planningBrief(locale,{
+    const instructions=marketGuidance(question||goal)+(businessType ? businessGuidance(profile) : "")+guidance+planningBrief(locale,{
       question,previous,outcome,privateOnly,hasFigures:numberedLabel || figures(facts).length>0,
     });
     const job={kind:"chat",task,operation:"step",step:0,budget:limit,model,period,text:JSON.stringify({goal,previous,outcome,question,businessType})};

@@ -32,6 +32,36 @@ class BotModelClientTest {
     }
 
     @Test
+    fun adaptiveReceiptsContinueThroughTheLastReviewAndStayBounded() = runBlocking {
+        val task = "00000000-0000-4000-8000-000000000001"
+        fun receipt(n: Int) = json("""
+            {"account":"alice","task":"$task","cost":$n,"pending":0,"steps":$n,"reply":"Report $n",
+             "continuation":"next-$n","done":${n == MAX_KEN_TEAM_STEPS},"stopped":false,
+             "commercial":{"period":"p","name":"Plus","end":1234,"allowance":100,"used":30,
+                           "pending":0,"remaining":70,"active":true,"models":["small"]}}
+        """.trimIndent())
+        var token: String? = null
+        for (step in 0 until MAX_KEN_TEAM_STEPS) {
+            server.enqueue(receipt(step + 1))
+            val request = PlanTeamRequest("alice", "p", task, "step", step, adaptive = true,
+                text = if (step == 0) "Compare the reports" else null, continuation = token)
+            val result = client.planTeam(request)
+            val sent = CompanionJson.parseToJsonElement(server.takeRequest().body.readUtf8()).jsonObject
+            assertEquals(token, sent["continuation"]?.jsonPrimitive?.content)
+            assertEquals("Report ${step + 1}", result.reply)
+            assertEquals(step + 1 == MAX_KEN_TEAM_STEPS, result.done)
+            token = result.continuation
+        }
+        for ((adaptive, limit) in listOf(true to MAX_KEN_TEAM_STEPS, false to 6)) {
+            val status = PlanTeamRequest("alice", "p", task, "status", adaptive = adaptive)
+            server.enqueue(receipt(limit))
+            assertEquals(limit, client.planTeam(status).steps)
+            server.enqueue(receipt(limit + 1))
+            assertFailsWith<IllegalArgumentException> { client.planTeam(status) }
+        }
+    }
+
+    @Test
     fun planChatRequiresBoundAccountAndTask() = runBlocking {
         val grant = CompanionClient.PlanUsage("p","Plus",1234,100,30,0,70,true,listOf("small"))
         val prior = CompanionClient.PlanTurn("alice","t",1,false,"Hi",grant,"sealed")

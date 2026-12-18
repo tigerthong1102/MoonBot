@@ -11,13 +11,13 @@ sealed interface MarkdownBlock {
 }
 
 object Markdown {
-    fun blocks(source: String): List<MarkdownBlock> {
+    fun blocks(source: String, preserveLineBreaks: Boolean = false): List<MarkdownBlock> {
         val blocks = mutableListOf<MarkdownBlock>()
         val paragraph = mutableListOf<String>()
 
         fun flushParagraph() {
             if (paragraph.isEmpty()) return
-            blocks += MarkdownBlock.Paragraph(paragraph.joinToString(" "))
+            blocks += MarkdownBlock.Paragraph(paragraph.joinToString(if (preserveLineBreaks) "\n" else " "))
             paragraph.clear()
         }
 

@@ -27,6 +27,23 @@ class Boundaries(unittest.TestCase):
         for oid in self.guard.forbidden:
             self.assertTrue(list(self.guard.violations('renamed.dat',oid,b'x',False)))
 
+    def test_pinned_inputs_survive_a_windows_checkout(self):
+        policy = self.guard.policy
+        paths = set(policy['notices']) | {
+            policy['exclusions'], 'compliance/policy.json', 'compliance/enterprise-fingerprints.json',
+            'compliance/upstream-artwork.json', 'compliance/reviewed-inputs.tsv',
+            'connector/rust/Cargo.toml', 'relay/rust/Cargo.toml',
+        }
+        with TemporaryDirectory() as directory:
+            # Use Git's actual filters, and keep the developer's checkout and config intact.
+            root = Path(directory)
+            subprocess.run(['git', '-c', 'core.autocrlf=true', 'checkout-index',
+                            '--prefix=' + root.as_posix() + '/', *sorted(paths)], cwd=ROOT, check=True)
+            for path in sorted(paths):
+                with self.subTest(path=path):
+                    self.assertEqual(sha((root/path).read_bytes()), sha((ROOT/path).read_bytes()))
+            Guard(root)
+
     def test_upstream_artwork_cannot_return_under_a_local_name(self):
         marks = json.loads((ROOT / 'compliance/upstream-artwork.json').read_bytes())
         for prefix in ['android/', 'ios/', 'build/', 'src/assets/mausbot-steel/']:

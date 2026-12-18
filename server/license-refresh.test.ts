@@ -204,7 +204,8 @@ describe("reading the licence again while the server runs", () => {
     await loadEnterpriseLayer({ dir: layer, dataDir: data, licenseKey: undefined });
     const refreshed = vi.fn<() => Promise<unknown>>();
     let last: Promise<unknown> = Promise.resolve();
-    refreshed.mockImplementation(() => (last = refreshLicense(log)));
+    let completed = 0;
+    refreshed.mockImplementation(() => (last = refreshLicense(log).finally(() => { completed++; })));
     const refresh = startLicenseRefresh({ dataDir: data, refresh: refreshed, stamp: contents });
     try {
       await vi.advanceTimersByTimeAsync(LICENSE_CHECK_MS * 3);
@@ -219,7 +220,11 @@ describe("reading the licence again while the server runs", () => {
       expect(refreshed).toHaveBeenCalledTimes(2);
     } finally {
       refresh.stop();
+      // Advancing fake timers starts the hourly read. Drain it before teardown resets the shared licence state.
+      await last;
     }
+    expect(completed).toBe(2);
+    expect(licenseState()).toMatchObject({ valid: true, seats: 25, expiresAt: "2027-02-01" });
   });
 
   it("never reads twice within the minimum gap, however often the file changes", async () => {

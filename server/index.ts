@@ -959,6 +959,7 @@ const emailSignIn = createEmailSignIn({
   allow: signInAllowList,
 });
 const { savedCustomDomain, publicUrl, customDomainStatus } = createCustomDomainStatus({ desktop: DESKTOP_MANAGED, domain: () => cfg.customDomain, fallback: FALLBACK_PUBLIC_URL, tailnet: () => tailnetShare.origin(), lan: () => lanUrl(PORT), port: PORT, webhookPort: WEBHOOK_PORT });
+const providerInstancesChanging = new Set<string>();
 const registry = new ProviderRegistry(BUILT_IN_DRIVERS, { statusFile: join(DATA_DIR, "providers", "engine-status.json"), ...probeGate() });
 const supportsApprovalMode = createApprovalModeSupport(registry);
 registerEnginesBinDir(); const engineUpdates = engineUpdatesFor({ drivers: BUILT_IN_DRIVERS, turnRunning: () => store.bots.some((bot) => botHasActiveTurn(bot.id)) || store.groups.some(groupIsWorking) || Boolean(routines?.hasActiveRuns()), configuredClis: () => Object.values(providerConfigs()).flatMap((entry) => { const cli = (entry.config as { cli?: unknown } | undefined)?.cli; return typeof cli === "string" && cli ? [cli] : []; }), antigravityWanted: () => antigravityInUse(providerConfigs(), [cfg.defaultModelSelection, ...store.bots.flatMap((bot) => [bot.modelSelection, ...(bot.tasks ?? []).map((task) => task.modelSelection)])]), updated: () => { registry.forgetSnapshots(); broadcast({ kind: "config", ...configStatus() }); } });
@@ -11702,7 +11703,6 @@ async function reloadProviders(before: Record<string, unknown>) {
 
 // Config writes replace the engines they change. Single-flight, so two settings requests cannot drop each other's changes.
 let providerConfigBusy = false;
-const providerInstancesChanging = new Set<string>();
 let mcpConfigBusy = false;
 
 const workspaceBackupAccess = {

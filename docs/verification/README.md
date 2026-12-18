@@ -82,6 +82,7 @@ Use only mapped, tested commands:
 - [Chat widgets: prompts to try with a real bot](widget-prompts.md)
 - [Phone web app installation and safe areas](phone-web-app.md)
 - [Phone pairing, permissions and workspace sync](phone-workspace.md)
+- [Standalone account chat and first send](standalone-account-continuity.md)
 - [Welcome flow and guided tour](onboarding.md)
 - [Channels](channels.md)
 - [Erase a paired Zalo source and verify workspace restore](zalo-source-erasure.md)

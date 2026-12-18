@@ -609,4 +609,11 @@
     <string name="settings_unpaired">Ce téléphone n’est associé à aucun ordinateur.</string>
     <string name="settings_always_on">Activée</string>
     <string name="usage_plan_draft">Rédiger une réponse avec le quota du forfait</string>
+    <string name="usage_detail_tokens">Total des tokens</string>
+    <string name="usage_detail_input">Entrée</string>
+    <string name="usage_detail_output">Sortie</string>
+    <string name="usage_detail_models">Par modèle</string>
+    <string name="usage_detail_period">Période en cours</string>
+    <string name="usage_detail_lifetime">Depuis le début</string>
+    <string name="usage_detail_today">Aujourd’hui (UTC)</string>
 </resources>

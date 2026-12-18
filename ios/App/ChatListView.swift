@@ -17,6 +17,7 @@ struct ChatListView: View {
     @State private var searchOpen = false
     @State private var showingUpdates = false
     @State private var showingNewGroup = false
+    @State private var creatingBot = false
     @State private var showingNewSection = false
     @State private var expandedBots = Set<String>()
     @State private var collapsedFolders = Set<String>()
@@ -193,10 +194,13 @@ struct ChatListView: View {
                 Text("Threads")
                     .font(.system(size: 17, weight: .semibold))
                     .foregroundStyle(Color.primary)
-                headerSubtitle
-                    .font(.system(size: 13))
-                    .foregroundStyle(Color.secondary)
-                    .lineLimit(1)
+                if !session.isMobileAccount {
+                    headerSubtitle
+                        .font(.system(size: 13))
+                        .foregroundStyle(Color.secondary)
+                        .lineLimit(1)
+                        .accessibilityIdentifier("paired-computer-status")
+                }
             }
 
             Spacer(minLength: 8)
@@ -286,11 +290,13 @@ struct ChatListView: View {
             botRows(pinned)
         }
 
-        channelsStrip(
-            title: "Groups",
-            rooms: session.state.unsectionedChannels,
-            showsCreate: true
-        )
+        if !session.isMobileAccount {
+            channelsStrip(
+                title: "Groups",
+                rooms: session.state.unsectionedChannels,
+                showsCreate: true
+            )
+        }
 
         if !session.state.botChats.isEmpty {
             channelsStrip(title: "Bot threads", rooms: session.state.botChats, showsCreate: false)
@@ -512,7 +518,8 @@ struct ChatListView: View {
 
     private var newBotButton: some View {
         GlassButton(systemImage: "square.and.pencil", size: 48, weight: .medium, action: createBot)
-            .accessibilityLabel("New bot")
+            .disabled(creatingBot)
+            .accessibilityLabel(session.isMobileAccount ? Text("New thread") : Text("New bot"))
     }
 
     private var hasVisibleBots: Bool {
@@ -525,7 +532,10 @@ struct ChatListView: View {
     }
 
     private func createBot() {
+        guard !creatingBot else { return }
+        creatingBot = true
         Task {
+            defer { creatingBot = false }
             if let bot = await session.createBot() {
                 Haptics.success()
                 path.append(Chat.bot(bot))

@@ -65,6 +65,7 @@ interface Run {
   controller: AbortController;
   done: Promise<void>;
   awaited: boolean;
+  afterAbort?: Pending;
 }
 
 interface Pending {
@@ -119,6 +120,13 @@ export function createWarmSummary(deps: WarmSummaryDeps) {
     p.timer = deps.after(ms, () => { void fire(p); });
   };
 
+  const arm = (p: Pending) => {
+    const { plan, target, turnEndedAt } = p;
+    const delay = plan.soon ? nowMs : plan.ahead && !overtaken.has(target.threadId) ? soonMs : idleMs;
+    pending.set(target.threadId, p);
+    schedule(p, Math.max(1, delay - (deps.now() - turnEndedAt)));
+  };
+
   const fire = async (p: Pending): Promise<void> => {
     p.timer = null;
     p.dueAt = null;
@@ -145,6 +153,10 @@ export function createWarmSummary(deps: WarmSummaryDeps) {
       }
       if (p.run === run) p.run = null;
       if (pending.get(p.target.threadId) !== p) return;
+      if (run.afterAbort) {
+        arm(run.afterAbort);
+        return note(p.target.threadId, outcome.ok ? "summarized" : `abandoned: ${outcome.reason}`);
+      }
       if (outcome.ok) { overtaken.delete(p.target.threadId); return drop(p, "summarized"); }
       if (outcome.retry && !controller.signal.aborted && deps.now() + retryMs - p.turnEndedAt < giveUpMs) {
         note(p.target.threadId, `waiting: ${outcome.reason}`);
@@ -160,22 +172,25 @@ export function createWarmSummary(deps: WarmSummaryDeps) {
     turnCompleted(target: WarmSummaryTarget, turn: { ok: boolean; contextTokens?: number }): void {
       if (disposed) return;
       const existing = pending.get(target.threadId);
-      if (existing?.run) return;
-      if (existing) drop(existing);
+      const draining = existing?.run;
+      if (draining && !draining.controller.signal.aborted) return;
+      if (draining) delete draining.afterAbort;
+      else if (existing) drop(existing);
       if (!turn.ok) return;
       const plan = deps.plan(target, turn.contextTokens);
       if (!plan?.ahead) overtaken.delete(target.threadId);
       if (!plan) return;
       const p: Pending = { target, plan, turnEndedAt: deps.now(), dueAt: null, timer: null, run: null };
-      pending.set(target.threadId, p);
-      schedule(p, plan.soon ? nowMs : plan.ahead && !overtaken.has(target.threadId) ? soonMs : idleMs);
+      if (draining) draining.afterAbort = p;
+      else arm(p);
     },
 
     /** A turn began on this conversation: what the summary would cover is no longer the whole of it. */
     turnStarted(threadId: string): void {
       const p = pending.get(threadId);
       if (!p) return;
-      if (p.run && !p.run.awaited) {
+      if (p.run) delete p.run.afterAbort;
+      if (p.run && !p.run.awaited && !p.run.controller.signal.aborted) {
         deps.log?.(`warm summary ${threadId}: a turn started while it was being written`);
         overtake(p);
         p.run.controller.abort();
@@ -193,6 +208,10 @@ export function createWarmSummary(deps: WarmSummaryDeps) {
         return "none";
       }
       const run = p.run;
+      if (run.controller.signal.aborted) {
+        delete run.afterAbort;
+        return "none";
+      }
       if (!p.plan.soon) {
         deps.log?.(`warm summary ${threadId}: a turn that does not need it starts now`);
         overtake(p);

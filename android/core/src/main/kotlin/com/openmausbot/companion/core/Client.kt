@@ -22,6 +22,7 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -948,10 +949,13 @@ class CompanionClient(
         val pending: Long,
         val pendingBeforeToday: Long? = null,
         val commercial: PlanUsage? = null,
+        val breakdown: List<UsageSection>? = null,
     )
 
     suspend fun accountUsage(account: String): AccountUsage {
-        val data: JsonObject = send(makeRequest("GET", "/api/account-usage"))
+        val request = makeRequest("GET", "/api/account-usage").newBuilder()
+            .header("X-StartupBot-Usage", "models-v1").build()
+        val data: JsonObject = send(request)
         fun JsonObject.amount(key: String): Long {
             val value = getValue(key) as JsonPrimitive
             require(!value.isString)
@@ -964,7 +968,8 @@ class CompanionClient(
             data.amount("byokPendingBeforeTodayUTC").also { require(it >= 0) }
         } else null
         val commercial = data["commercial"]?.let { CompanionJson.decodeFromString<PlanUsage>(it.toString()) }
-        return AccountUsage(data.amount("available"), expires, byok.amount("settled"), byok.amount("pending"), prior, commercial)
+        return AccountUsage(data.amount("available"), expires, byok.amount("settled"), byok.amount("pending"),
+            prior, commercial = commercial, breakdown = data["breakdown"]?.jsonArray?.map { UsageSection.read(it.jsonObject) })
     }
 
     suspend fun mobileHistoryScope(): MobileHistoryScope = send(makeRequest("GET", "/api/mobile-history"))

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mobile_computer_options">你可以使用已連線的電腦（包括雲端電腦），也可以下載 StartupBot Desktop。</string>
+    <string name="mobile_copy_link">複製連結</string>
+    <string name="mobile_computer_needed">這項工作需要在電腦上完成。</string>
+</resources>

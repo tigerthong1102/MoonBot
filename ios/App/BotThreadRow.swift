@@ -42,10 +42,17 @@ struct BotThreadRow: View {
     var body: some View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 5) {
-                Text(verbatim: task.localizedDisplayTitle)
-                    .font(.body.weight(task.unread == true ? .semibold : .regular))
-                    .foregroundStyle(Color.primary)
-                    .lineLimit(2)
+                HStack(spacing: 5) {
+                    if task.archivedAt != nil {
+                        Image(systemName: "archivebox").accessibilityLabel(Text("Archived", tableName: "StartupBotMobile"))
+                    } else if task.pinned == true {
+                        Image(systemName: "pin.fill").accessibilityLabel(Text("Pinned"))
+                    }
+                    Text(verbatim: task.localizedDisplayTitle)
+                        .font(.body.weight(task.unread == true ? .semibold : .regular))
+                        .foregroundStyle(Color.primary)
+                        .lineLimit(2)
+                }
 
                 if runtime != nil || task.unread == true {
                     ViewThatFits(in: .horizontal) {

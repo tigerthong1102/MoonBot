@@ -73,7 +73,7 @@
 //     (PreCompact, FAKE_CLAUDE_COMPACT_MS of nothing, compact_boundary, then SessionStart "compact")
 //   FAKE_CLAUDE_COMPACT_MS  how long a compaction takes: that one, or a one-shot `/compact` on a fork
 //   FAKE_CLAUDE_COMPACT_DUMP  path: a one-shot `/compact` on a fork (`--resume S --fork-session`) writes its {argv, env, prompt,
-//     systemPrompt, mcpConfig, settings} here and answers with a new session; FAKE_CLAUDE_COMPACT_RESULT is its raw answer
+//     systemPrompt, mcpConfig, settings, pid, contextTokens} here and answers with a new session; FAKE_CLAUDE_COMPACT_RESULT is its raw answer
 //   FAKE_CLAUDE_CONTEXT_TOKENS  latest-prompt size reported in a scripted room-plan reply
 //   FAKE_CLAUDE_AUTH  in (default) | out | unsupported | malformed | inherited-api-key: what `auth status` says
 //     | api-key: signed in on the CLI's own API key (authMethod "api_key")
@@ -578,15 +578,15 @@ async function playOneShot(prompt: string): Promise<void> {
       if (value.trimStart().startsWith("{")) return value;
       try { return readFileSync(value, "utf8"); } catch { return null; }
     };
+    const parent = argAfter("--resume") ?? "fake-session";
     if (process.env.FAKE_CLAUDE_COMPACT_DUMP) {
       writeDumpAtomic(process.env.FAKE_CLAUDE_COMPACT_DUMP, JSON.stringify({
-        pid: process.pid, argv, env: process.env, prompt, cwd: process.cwd(), mcpConfig: JSON.parse(file("--mcp-config") ?? "null"),
+        pid: process.pid, contextTokens: readContext(parent), argv, env: process.env, prompt, cwd: process.cwd(), mcpConfig: JSON.parse(file("--mcp-config") ?? "null"),
         settings: JSON.parse(file("--settings") ?? "null"), systemPrompt: file("--append-system-prompt-file"),
         hookEnv: Object.keys(process.env).filter((key) => key.startsWith("OMB_HOOK_")),
       }, null, 2));
     }
     compactionPause();
-    const parent = argAfter("--resume") ?? "fake-session";
     const forked = argv.includes("--no-session-persistence") ? parent : `fork-${process.pid}-${Date.now()}`;
     const read = readContext(parent);
     writeContext(forked, compactedTokens());
@@ -714,7 +714,7 @@ const mcpStatus = () => process.env.FAKE_CLAUDE_MCP_FAILED
   ? { mcp_servers: process.env.FAKE_CLAUDE_MCP_FAILED.split(",").map((name) => ({ name, status: "failed" })) }
   : {};
 const toolsFlag = argAfter("--tools");
-const tools = [...new Set([...(toolsFlag ? toolsFlag.split(",") : ["Bash", "Read", "Edit", "Write", "Glob", "Grep", "WebFetch", "WebSearch"]),
+const tools = [...new Set([...(toolsFlag !== null ? toolsFlag.split(",").filter(Boolean) : ["Bash", "Read", "Edit", "Write", "Glob", "Grep", "WebFetch", "WebSearch"]),
   ...(process.env.FAKE_CLAUDE_KEEP_BASH === "1" ? ["Bash"] : [])])];
 let launchFiles: Record<string, unknown> | null = null;
 let turnRunning = false;

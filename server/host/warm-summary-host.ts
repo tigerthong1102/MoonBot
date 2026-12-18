@@ -125,10 +125,11 @@ export function keptAfterSummary(messages: readonly Message[], session: string, 
 export function createWarmSummaryHost(deps: WarmSummaryHostDeps) {
   const { store } = deps;
   const now = deps.now ?? Date.now;
+  const blocked = ({ botId, threadId }: WarmSummaryTarget) =>
+    deps.skip?.(botId, threadId) || Boolean(store.taskByThread(botId, threadId)?.kenLesson);
 
   const native = async (target: WarmSummaryTarget, control: { signal: AbortSignal; awaited(): boolean }, askedByPerson = false): Promise<WarmSummaryOutcome> => {
     const { threadId, botId, instanceId } = target;
-    if (deps.skip?.(botId, threadId)) return { ok: false, reason: "background summaries are disabled for this conversation" };
     const compact = deps.instance(instanceId)?.adapter.cacheKeepWarm?.compact;
     const session = store.taskByThread(botId, threadId)?.resumeCursors[instanceId];
     if (!compact || typeof session !== "string") return { ok: false, reason: "the conversation has no session to summarize" };
@@ -173,7 +174,7 @@ export function createWarmSummaryHost(deps: WarmSummaryHostDeps) {
     timeScale: Number(process.env.OMB_WARM_SUMMARY_TIME_SCALE) || 1,
     after: deps.after ?? ((ms, fn) => { const timer = setTimeout(fn, ms); timer.unref?.(); return { cancel: () => clearTimeout(timer) }; }),
     plan: (target, contextTokens): WarmSummaryPlan | null => {
-      if (!deps.enabled() || deps.skip?.(target.botId, target.threadId) || store.groupByThread(target.threadId) || !store.taskByThread(target.botId, target.threadId)) return null;
+      if (!deps.enabled() || blocked(target) || store.groupByThread(target.threadId) || !store.taskByThread(target.botId, target.threadId)) return null;
       const instance = deps.instance(target.instanceId);
       if (!instance) return null;
       if (!instance.adapter.cacheKeepWarm?.compact) return { way: "harness", soon: false };
@@ -203,6 +204,7 @@ export function createWarmSummaryHost(deps: WarmSummaryHostDeps) {
       return (deps.slots ?? backgroundTextSlots).run(async () => {
         const stale = waited && !control.awaited() ? control.stale() : null;
         if (stale) return { ok: false, reason: `${stale.reason} (after waiting for a free slot)`, retry: stale.retry };
+        if (blocked(target)) return { ok: false, reason: "background summaries are disabled for this conversation", retry: false };
         if (plan.way === "native") return native(target, control);
         return await deps.fold(target, control.signal) ? { ok: true } : { ok: false, reason: "the conversation does not need a summary yet", nothingToDo: true };
       }, { signal: control.signal, urgent: control.awaited, onWait: () => { waited = true; } });
@@ -218,6 +220,7 @@ export function createWarmSummaryHost(deps: WarmSummaryHostDeps) {
      * conversation as it was. */
     async compactNow(target: WarmSummaryTarget, signal: AbortSignal, check: EngineCompactCheck): Promise<EngineCompactOutcome> {
       warm.forget(target.threadId);
+      if (blocked(target)) return "skipped";
       const session = store.taskByThread(target.botId, target.threadId)?.resumeCursors[target.instanceId];
       if (typeof session === "string" && !check.resumes(session)) {
         deps.log?.(`compact now ${target.threadId}: not by the engine (the next turn would not carry on its session)`);

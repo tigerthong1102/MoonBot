@@ -83,7 +83,7 @@ export function createConversationCompaction(deps: ConversationCompactionDeps) {
     const { bot, threadId, generation, instance, model, excludedIds, manual, idle } = input;
     const task = store.taskByThread(bot.id, threadId);
     const settings = deps.context();
-    if (!task || (!manual && settings?.autoCompact === false)) return;
+    if (!task || task.kenLesson || (!manual && settings?.autoCompact === false)) return;
     const messages = sinceFreshStart(store.activePath(threadId));
     const context = deps.directContext(bot, threadId, messages);
     const record = deps.latestCompaction(messages) as ({ id: string; firstKeptId?: string; summary: string; foldedThroughId?: string; by?: string; tokensBefore?: number } | undefined);

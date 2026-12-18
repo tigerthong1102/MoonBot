@@ -46,7 +46,17 @@ final class Session: ObservableObject {
     @Published private(set) var connections: [Connection] = []
     var isMobileAccount: Bool { connection?.serverEnvironmentId?.hasPrefix("startupbot-mobile:") == true }
     var canAdminister: Bool { connection?.canAdminister ?? false }
-    @Published private(set) var status: Status = .unpaired
+    @Published private(set) var status: Status = .unpaired {
+        didSet {
+            cancelAccountOutageCheck()
+            if status == .unauthorized {
+                stopSteeringRead()
+                steeringInstanceIds = []
+                aiPermission = nil
+                savedSharing?.setAllowed(false)
+            }
+        }
+    }
     @Published var actionError: String?
     @Published private(set) var focusedMessageId: String?
     @Published private(set) var notificationAuthorization: UNAuthorizationStatus = .notDetermined
@@ -68,11 +78,25 @@ final class Session: ObservableObject {
 
     func allowAI(_ allowed: Bool, for revision: UUID) {
         guard revision == clientRevision else { return }
-        aiPermission = allowed && client != nil ? revision : nil
+        guard client != nil, !allowed || status != .unauthorized else { return }
+        aiPermission = allowed ? revision : nil
+        savedSharing?.setAllowed(allowed)
+    }
+
+    private var savedSharing: AccountSharingPreference? {
+        guard isMobileAccount, let connection, let origin = connection.baseURL, let token,
+              !token.isEmpty, client?.connection.id == connection.id else { return nil }
+        return AccountSharingPreference(connection: connection.id, origin: origin.absoluteString, session: token)
+    }
+
+    private func restoreAccountSharing() {
+        if savedSharing?.allowed == true { aiPermission = clientRevision }
     }
 
     private var client: CompanionClient? {
         didSet {
+            stopSteeringRead()
+            if oldValue?.connection.id != client?.connection.id { steeringInstanceIds = [] }
             mobileSendIDs = .init()
             clientRevision = UUID()
             aiPermission = nil
@@ -81,6 +105,8 @@ final class Session: ObservableObject {
     private func rejectCurrentSession(_ revision: UUID) {
         guard revision == clientRevision else { return }
         if isMobileAccount, let id = connection?.id {
+            stopSnapshotRecovery()
+            streamTask?.cancel()
             LocalChatDrafts.forget(id)
         } else if let id = connection?.id {
             // A rejected companion session must not reconnect with its old token after relaunch.
@@ -123,7 +149,17 @@ final class Session: ObservableObject {
     private var token: String?
     private var rotation = CandidateRotation(hosts: [])
     private var previewTask: Task<Void, Never>?
-    private var streamTask: Task<Void, Never>?
+    private var streamingSession: URLSession?
+    private var snapshotTask: Task<Void, Never>?
+    private var steeringTask: Task<Void, Never>?
+    private var accountOutageCheck: Task<Void, Never>?
+    private var streamTask: Task<Void, Never>? {
+        didSet {
+            stopSteeringRead()
+            stopSnapshotRecovery()
+            cancelAccountOutageCheck()
+        }
+    }
 
     private var endpointRefreshTask: Task<Void, Never>?
     private var streamGeneration = 0
@@ -177,11 +213,13 @@ final class Session: ObservableObject {
     private var registry = CompanionConnectionRegistry()
 
 #if DEBUG && targetEnvironment(simulator)
-    init(fixtureClient: CompanionClient, fleet: Fleet? = nil, fixtureToken: String? = nil) {
+    init(fixtureClient: CompanionClient, fleet: Fleet? = nil, fixtureToken: String? = nil, streamingSession: URLSession? = nil) {
+        self.streamingSession = streamingSession
         token = fixtureToken
         client = fixtureClient
         connection = fixtureClient.connection
         status = .live
+        restoreAccountSharing()
         if let fleet { state.hydrate(fleet) }
     }
 
@@ -190,6 +228,12 @@ final class Session: ObservableObject {
         client = replacement
         connection = replacement.connection
         status = .live
+    }
+
+    func disconnectFixtureAndWait() async {
+        let tasks = [streamTask, snapshotTask, steeringTask, previewTask, endpointRefreshTask]
+        disconnect()
+        for task in tasks { await task?.value }
     }
 #endif
 
@@ -202,6 +246,7 @@ final class Session: ObservableObject {
 #if DEBUG
         let arguments = ProcessInfo.processInfo.arguments
         let previewResource = arguments.contains("-structured-question-preview") ? "QuestionPreview"
+            : arguments.contains("-computer-help-preview") ? "ComputerPreview"
             : arguments.contains("-threads-preview") ? "ThreadPreview" : "StorePreview"
         if (arguments.contains("-store-preview") || arguments.contains("-computer-switcher-preview")),
            let url = Bundle.main.url(
@@ -277,6 +322,7 @@ final class Session: ObservableObject {
             return
         }
         guard let stored else {
+            AccountSharingPreference.forget(saved.id)
             LocalChatDrafts.forget(saved.id)
             registry.remove(id: saved.id)
             persistRegistry()
@@ -381,6 +427,7 @@ final class Session: ObservableObject {
     /// Device tokens must remain in Keychain, separate from backed-up connection metadata.
     private func commitPairing(_ stored: Connection, token: String, winner: CompanionEndpoint? = nil) throws {
         try Keychain.save(token, for: stored.id)
+        AccountSharingPreference.forget(stored.id)
         LocalChatDrafts.forget(stored.id)
         let firstPairing = registry.connections.isEmpty
         var updatedRegistry = registry
@@ -501,6 +548,7 @@ final class Session: ObservableObject {
         }
         if wasActive { stopActiveRuntime() }
         preparedPhoneCredentials = preparedPhoneCredentials.filter { $0.value.connectionID != id }
+        AccountSharingPreference.forget(id)
         LocalChatDrafts.forget(id)
         Keychain.remove(id)
         registry.remove(id: id)
@@ -570,6 +618,7 @@ final class Session: ObservableObject {
         rotation = CandidateRotation(endpoints: saved.orderedEndpoints)
         let first = rotation.currentEndpoint.map(saved.dialing) ?? saved
         client = CompanionClient(connection: first, token: stored)
+        restoreAccountSharing()
         status = .connecting
     }
 
@@ -774,17 +823,99 @@ final class Session: ObservableObject {
         lingerTask = .invalid
     }
 
+    private func cancelAccountOutageCheck() {
+        accountOutageCheck?.cancel()
+        accountOutageCheck = nil
+    }
+
+    private func confirmAccountOutage() {
+        guard accountOutageCheck == nil else { return }
+        let revision = clientRevision
+        let generation = streamGeneration
+        accountOutageCheck = Task { [weak self] in
+            do { try await Task.sleep(for: .seconds(4)) }
+            catch { return }
+            guard let self, !Task.isCancelled, self.streamGeneration == generation,
+                  self.clientRevision == revision, self.isMobileAccount, self.status == .live else { return }
+            self.status = .offline(AppLanguage.message("Lost the connection."))
+        }
+    }
+
+    private func streamInterrupted(_ error: Error?, client: CompanionClient, revision: UUID) {
+        guard revision == clientRevision, status != .unauthorized else { return }
+        if isMobileAccount && status == .live {
+            if snapshotTask == nil {
+                confirmAccountOutage()
+                recoverAccount(using: client, revision: revision, initialDelay: 1)
+            }
+            return
+        }
+        if isMobileAccount, case .offline = status { return }
+        status = .offline(error.map { failureMessage(for: $0) } ?? AppLanguage.message("Lost the connection."))
+    }
+
+    private func stopSnapshotRecovery() {
+        snapshotTask?.cancel()
+        snapshotTask = nil
+    }
+
+    private func stopSteeringRead() {
+        steeringTask?.cancel()
+        steeringTask = nil
+    }
+
+    // Some HTTPS intermediaries acknowledge the event request but buffer its greeting.
+    // Only account chat supports independent snapshots. Never replay a send to recover.
+    private func recoverAccount(using client: CompanionClient, revision: UUID, initialDelay: UInt64 = 2) {
+        guard isMobileAccount, snapshotTask == nil else { return }
+        let generation = streamGeneration
+        snapshotTask = Task { [weak self] in
+            var delay = initialDelay
+            while !Task.isCancelled {
+                do { try await Task.sleep(nanoseconds: delay * 1_000_000_000) }
+                catch { return }
+                guard let self, !Task.isCancelled, self.streamGeneration == generation,
+                      self.clientRevision == revision, self.isMobileAccount else { return }
+                do {
+                    try await self.hydrate(using: client, recovery: true)
+                    guard !Task.isCancelled, self.clientRevision == revision else { return }
+                    self.status = .live
+                } catch let error as APIError where error.isUnauthorized {
+                    if !Task.isCancelled { self.rejectCurrentSession(revision) }
+                    return
+                } catch {
+                    guard !Task.isCancelled, self.clientRevision == revision else { return }
+                    if self.status == .live {
+                        self.confirmAccountOutage()
+                        delay = 1
+                        continue
+                    }
+                    self.status = .offline(AppLanguage.message("Lost the connection."))
+                }
+                delay = min(max(4, delay * 2), 20)
+            }
+        }
+    }
+
+    private func refreshBufferedAccount(using client: CompanionClient, revision: UUID, delay: UInt64) {
+        guard snapshotTask != nil, clientRevision == revision else { return }
+        stopSnapshotRecovery()
+        recoverAccount(using: client, revision: revision, initialDelay: delay)
+    }
+
     private func run() async {
         while !Task.isCancelled {
             guard let client else { return }
             let revision = clientRevision
-            status = .connecting
+            if snapshotTask == nil { status = .connecting }
+            var liveSince: ContinuousClock.Instant?
             // A replacement server must not receive a saved bearer credential.
             if let expected = client.connection.serverEnvironmentId {
                 let live = try? await client.environment()
                 if Task.isCancelled { return }
                 if let live, live.environmentId != expected {
                     log.error("server identity changed: \(expected, privacy: .public) is now \(live.environmentId, privacy: .public)")
+                    stopSnapshotRecovery()
                     status = .unauthorized
                     return
                 }
@@ -792,17 +923,21 @@ final class Session: ObservableObject {
             log.info("opening stream, cursor=\(self.state.cursor ?? "none", privacy: .public)")
             do {
                 let since = needsSnapshot ? nil : state.cursor
-                for try await frame in try client.events(since: since, screens: screenWatchers > 0) {
+                let feed = try client.events(since: since, screens: screenWatchers > 0, streamingSession: streamingSession)
+                recoverAccount(using: client, revision: revision)
+                for try await frame in feed {
                     if Task.isCancelled { return }
-                    reconnectDelay = 0
+                    if !isMobileAccount { reconnectDelay = 0 }
 
                     if case let .hello(cursor, resumed) = frame.frame {
+                        stopSnapshotRecovery()
                         log.info("stream live, resumed=\(resumed, privacy: .public)")
                         if !resumed {
                             try await hydrate(using: client)
                             state.resetCursor(cursor, replayMobileText: isMobileAccount)
                         }
                         needsSnapshot = false
+                        if liveSince == nil { liveSince = .now }
                         status = .live
                         // Remember what actually carried the stream for
                         // display and legacy ordering. Typed routes retain
@@ -818,8 +953,9 @@ final class Session: ObservableObject {
                     NotificationCoordinator.shared.setBadge(state.unreadCount)
                     state.advance(to: frame.seq)
                 }
+                if Task.isCancelled { return }
                 log.notice("stream ended without an error")
-                status = .offline(AppLanguage.message("Lost the connection."))
+                streamInterrupted(nil, client: client, revision: revision)
             } catch let error as APIError where error.isUnauthorized {
                 log.error("stream refused: unauthorized")
                 rejectCurrentSession(revision)
@@ -829,17 +965,21 @@ final class Session: ObservableObject {
                     log.info("stream closed by us")
                     return
                 }
-                log.error("stream failed: \(error.localizedDescription, privacy: .public)")
-                status = .offline(failureMessage(for: error))
+                log.error("stream failed")
+                streamInterrupted(error, client: client, revision: revision)
             }
 
             if Task.isCancelled { return }
+            if isMobileAccount, let liveSince, liveSince.duration(to: .now) >= .seconds(15) {
+                reconnectDelay = 0
+                continue
+            }
             reconnectDelay = reconnectDelay == 0 ? 1 : min(reconnectDelay * 2, 15)
             try? await Task.sleep(nanoseconds: reconnectDelay * 1_000_000_000)
         }
     }
 
-    private func hydrate(using client: CompanionClient) async throws {
+    private func hydrate(using client: CompanionClient, recovery: Bool = false) async throws {
         let generation = streamGeneration
         defer { if streamGeneration == generation { loadingWork = [] } }
         for _ in 0..<2 {
@@ -855,15 +995,24 @@ final class Session: ObservableObject {
             guard streamGeneration == generation, self.client?.connection.id == client.connection.id else {
                 throw CancellationError()
             }
+            if recovery && status == .live && state.streaming.isEmpty &&
+                state.bots == fleet.bots && state.rooms == fleet.groups { return }
             guard state.hydrate(fleet, waitingThreads: waiting,
-                                ifCursorMatches: expectedCursor) else { continue }
+                                ifCursorMatches: expectedCursor, retainingAccountHistory: isMobileAccount) else { continue }
             warmWorkspace(using: client, generation: generation)
             log.info("hydrated \(fleet.bots.count, privacy: .public) bots, \(fleet.groups.count, privacy: .public) rooms")
             NotificationCoordinator.shared.setBadge(state.unreadCount)
+            if recovery {
+                state.streaming.removeAll()
+                if status == .live { return }
+            }
             let runtime = runtimeGeneration
-            Task { [weak self] in
+            stopSteeringRead()
+            steeringTask = Task { [weak self] in
+                guard !Task.isCancelled else { return }
                 let engines = (try? await client.instances()) ?? []
-                guard let self, self.isCurrent(client, generation: runtime) else { return }
+                guard let self, self.streamGeneration == generation,
+                      self.isCurrent(client, generation: runtime) else { return }
                 self.steeringInstanceIds = Set(
                     engines.filter { $0.capabilities?.queueing == true }.map(\.instanceId)
                 )
@@ -1152,6 +1301,7 @@ final class Session: ObservableObject {
             }
             let queueRevision = chat.isBot ? state.botQueueRevision : nil
             guard allowsAI, clientRevision == revision else { return false }
+            if mobileSend { refreshBufferedAccount(using: client, revision: revision, delay: 1) }
             let receipt = try await client.send(text: message, to: destination, sendId: sendID, draftScope: draftScope, requireAcknowledgement: mobileSend)
             try requireCurrent(client, generation: generation)
             record(
@@ -1162,6 +1312,7 @@ final class Session: ObservableObject {
             )
             if mobileSend {
                 mobileSendIDs.acknowledge(sendID, message: draftKey, scope: draftScope, revision: revision)
+                refreshBufferedAccount(using: client, revision: revision, delay: 0)
             } else if attachmentSendIDs[draftKey] == sendID {
                 attachmentSendIDs.removeValue(forKey: draftKey)
             }
@@ -1760,12 +1911,15 @@ final class Session: ObservableObject {
         guard isCurrent(client, generation: generation) else { throw CancellationError() }
         if landing.isRendered(in: state) { return }
         let revision = state.clearRevisions[hit.threadId]
-        var leafAtRequest = landing.leaf(in: state)
-        var page = try currentResult(try await client.messages(threadId: hit.threadId, around: hit.messageId), using: client, generation: generation)
-        guard state.clearRevisions[hit.threadId] == revision else { throw CancellationError() }
-        state = try landing.merge(page, into: state, leafAtRequest: leafAtRequest)
+        if !isMobileAccount || landing.leaf(in: state) == nil {
+            let leafAtRequest = landing.leaf(in: state)
+            let page = try currentResult(try await client.messages(threadId: hit.threadId, around: hit.messageId), using: client, generation: generation)
+            guard state.clearRevisions[hit.threadId] == revision else { throw CancellationError() }
+            state = try landing.merge(page, into: state, leafAtRequest: leafAtRequest)
+        }
         while let cursor = try landing.next(in: state) {
-            leafAtRequest = landing.leaf(in: state)
+            let leafAtRequest = landing.leaf(in: state)
+            let page: ThreadPage
             switch cursor {
             case .latest:
                 page = try currentResult(try await client.messages(threadId: hit.threadId, limit: 200), using: client, generation: generation)
@@ -1824,6 +1978,22 @@ final class Session: ObservableObject {
             try requireCurrent(client, generation: requestGeneration)
             return true
         } catch { if isCurrent(client, generation: requestGeneration) { actionError = error.localizedDescription }; return false }
+    }
+
+    func setThreadPreference(_ preference: ThreadPreference, for task: BotTask, bot: Bot) async -> Bool {
+        let generation = runtimeGeneration
+        guard isMobileAccount, let client,
+              state.bot(bot.id)?.visibleTasks.contains(where: { $0.threadId == task.threadId }) == true else { return false }
+        do {
+            let result = try await client.setThreadPreference(botId: bot.id, threadId: task.threadId, preference: preference)
+            try requireCurrent(client, generation: generation)
+            guard result.id == bot.id else { return false }
+            state.apply(.bot(result))
+            return true
+        } catch {
+            if isCurrent(client, generation: generation) { actionError = error.localizedDescription }
+            return false
+        }
     }
 
     @discardableResult

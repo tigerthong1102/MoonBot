@@ -609,4 +609,11 @@
     <string name="settings_unpaired">โทรศัพท์เครื่องนี้ยังไม่ได้จับคู่กับคอมพิวเตอร์</string>
     <string name="settings_always_on">เปิด</string>
     <string name="usage_plan_draft">ร่างคำตอบโดยใช้โควตาของแพ็กเกจ</string>
+    <string name="usage_detail_tokens">โทเคนทั้งหมด</string>
+    <string name="usage_detail_input">อินพุต</string>
+    <string name="usage_detail_output">เอาต์พุต</string>
+    <string name="usage_detail_models">ตามโมเดล</string>
+    <string name="usage_detail_period">รอบปัจจุบัน</string>
+    <string name="usage_detail_lifetime">ทั้งหมด</string>
+    <string name="usage_detail_today">วันนี้ (UTC)</string>
 </resources>

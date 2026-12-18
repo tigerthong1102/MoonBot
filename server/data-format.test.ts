@@ -9,6 +9,7 @@ import { encryptBrowserState } from "./browser-sites.ts";
 import {
   checkDataFormat, DATA_FORMAT, DATA_FORMAT_FILE, DataFormatError, dataFormatStepProblem, prepareDataFormat, readDataFormat, stampDataFormat, type ReleasedDataFormat,
 } from "./data-format.ts";
+import { hostTimeout } from "./testing/host-timeout.ts";
 import { freePortBlock } from "./testing/ports.ts";
 import { LOGINS_FILE, LOGINS_KEY_FILE } from "./vault-store.ts";
 
@@ -230,55 +231,63 @@ describe("the data folder's format marker", () => {
 
 describe("a server starting on a data folder", () => {
   /** The real server on `dir`, until it exits or `until` holds. */
-  async function start(dir: string, until: () => boolean): Promise<{ code: number | null; stderr: string }> {
+  async function start(signal: AbortSignal, dir: string, until: () => boolean): Promise<{ code: number | null; stderr: string }> {
+    const port = await freePortBlock([0, 1]);
+    signal.throwIfAborted();
     const child = spawn(process.execPath, [join(import.meta.dirname, "index.ts")], {
       cwd: ROOT,
+      signal,
+      killSignal: "SIGKILL",
       env: {
         ...(process.env.NODE_COMPILE_CACHE ? { NODE_COMPILE_CACHE: process.env.NODE_COMPILE_CACHE } : {}),
         ...(process.env.PATH ? { PATH: process.env.PATH } : {}),
         ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
-        HOME: dir, USERPROFILE: dir, OMB_DATA_DIR: join(dir, "data"), OMB_PORT: String(await freePortBlock([0, 1])),
+        HOME: dir, USERPROFILE: dir, OMB_DATA_DIR: join(dir, "data"), OMB_PORT: String(port),
       },
       stdio: ["ignore", "ignore", "pipe"],
     });
     let stderr = "";
     child.stderr!.on("data", (chunk) => (stderr += chunk));
+    let failure: Error | undefined;
+    child.once("error", (error) => { failure = error; });
     const exited = new Promise<number | null>((resolve) => child.once("close", resolve));
     const watch = setInterval(() => { if (until()) child.kill("SIGTERM"); }, 50);
     try {
-      return { code: await exited, stderr };
+      const code = await exited;
+      if (failure) throw failure;
+      return { code, stderr };
     } finally {
       clearInterval(watch);
     }
   }
 
-  it("exits with the one plain line, and creates nothing, when a newer version wrote the data", async () => {
+  it("exits with the one plain line, and creates nothing, when a newer version wrote the data", async ({ signal }) => {
     const dir = dataDir();
     const data = join(dir, "data");
     mkdirSync(data);
     writeFileSync(join(data, DATA_FORMAT_FILE), JSON.stringify({ format: DATA_FORMAT.reads + 1, writtenBy: "99.0.0", writtenAt: "2027-01-01T00:00:00.000Z" }));
-    const { code, stderr } = await start(dir, () => false);
+    const { code, stderr } = await start(signal, dir, () => false);
     expect(code).toBe(1);
     expect(stderr.trim().split("\n").at(-1)).toBe(
       `StartupBot startup failed: the data in ${data} was written by a newer StartupBot (99.0.0), in a format this version (${VERSION}) cannot read. Nothing was changed. Install StartupBot 99.0.0 or newer, or put back the copy of the data taken before that update.`,
     );
     expect(readdirSync(data)).toEqual([DATA_FORMAT_FILE]);
-  }, 60_000);
+  }, hostTimeout(60_000));
 
-  it.runIf(WRITES_ONE)("starts, and puts a good marker back, on a marker a power loss left empty or full of NULs", async () => {
+  it.runIf(WRITES_ONE)("starts, and puts a good marker back, on a marker a power loss left empty or full of NULs", async ({ signal }) => {
     for (const text of ["", "\0".repeat(64)]) {
       const dir = dataDir();
       const data = join(dir, "data");
       mkdirSync(data);
       writeFileSync(join(data, DATA_FORMAT_FILE), text);
       const marker = join(data, DATA_FORMAT_FILE);
-      const { stderr } = await start(dir, () => existsSync(join(data, "environment-id")) && readFileSync(marker, "utf8").includes('"format"'));
+      const { stderr } = await start(signal, dir, () => existsSync(join(data, "environment-id")) && readFileSync(marker, "utf8").includes('"format"'));
       expect(stderr).not.toContain("startup failed");
       expect(JSON.parse(readFileSync(marker, "utf8"))).toMatchObject({ format: DATA_FORMAT.writes, writtenBy: VERSION });
     }
-  }, 120_000);
+  }, hostTimeout(120_000));
 
-  it.runIf(!WRITES_ONE)("refuses to open a Vault with a large value and an unreadable format marker", async () => {
+  it.runIf(!WRITES_ONE)("refuses to open a Vault with a large value and an unreadable format marker", async ({ signal }) => {
     for (const text of ["", "\0".repeat(64)]) {
       const dir = dataDir();
       const data = join(dir, "data");
@@ -293,30 +302,30 @@ describe("a server starting on a data folder", () => {
       ] }), key);
       writeFileSync(join(data, LOGINS_KEY_FILE), key);
       writeFileSync(vault, sealed);
-      const { code, stderr } = await start(dir, () => existsSync(join(data, "environment-id")) && readFileSync(marker, "utf8").includes('"format"'));
+      const { code, stderr } = await start(signal, dir, () => existsSync(join(data, "environment-id")) && readFileSync(marker, "utf8").includes('"format"'));
       expect(code).toBe(1);
       expect(stderr).toContain("cannot be read, so this version cannot tell");
       expect(readFileSync(marker, "utf8")).toBe(text);
       expect(readFileSync(vault).equals(sealed)).toBe(true);
       expect(existsSync(join(data, "environment-id"))).toBe(false);
     }
-  }, 120_000);
+  }, hostTimeout(120_000));
 
-  it("starts on data the next version marked, as after the Admin rolls a Cloud back one image", async () => {
+  it("starts on data the next version marked, as after the Admin rolls a Cloud back one image", async ({ signal }) => {
     const dir = dataDir();
     const data = join(dir, "data");
     mkdirSync(data);
     const marker = `${JSON.stringify({ format: DATA_FORMAT.reads, writtenBy: "99.0.0", writtenAt: "2027-01-01T00:00:00.000Z" }, null, 2)}\n`;
     writeFileSync(join(data, DATA_FORMAT_FILE), marker);
-    const { stderr } = await start(dir, () => existsSync(join(data, "environment-id")));
+    const { stderr } = await start(signal, dir, () => existsSync(join(data, "environment-id")));
     expect(stderr).not.toContain("startup failed");
     expect(readFileSync(join(data, DATA_FORMAT_FILE), "utf8")).toBe(marker);
-  }, 60_000);
+  }, hostTimeout(60_000));
 
-  it("marks a new data folder with the format it writes", async () => {
+  it("marks a new data folder with the format it writes", async ({ signal }) => {
     const dir = dataDir();
     const marker = join(dir, "data", DATA_FORMAT_FILE);
-    await start(dir, () => existsSync(marker));
+    await start(signal, dir, () => existsSync(marker));
     expect(JSON.parse(readFileSync(marker, "utf8"))).toMatchObject({ format: DATA_FORMAT.writes, writtenBy: VERSION });
-  }, 60_000);
+  }, hostTimeout(60_000));
 });

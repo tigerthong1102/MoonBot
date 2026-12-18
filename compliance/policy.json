@@ -109,8 +109,8 @@
     },
     "electron-builder.yml": {
       "category": "A",
-      "sha256": "594a4800fc06919062c7fc94745bc603b6feede47c5b25d2e403436e83e26a74",
-      "evidence": "Notice packaging only. See compliance/README.md and third_party/android for the BSD texts."
+      "sha256": "2611f32b588e2a8cf31aab3d90f8b3d9bd84109d36c9d90fde4680110463eab4",
+      "evidence": "Against main 6fec968d41 the only addition is the third-party notice. The three account scripts from PR 614 are local UI modules with no external imports."
     },
     "third_party/android/libyuv-LICENSE.txt": {
       "category": "A",
@@ -151,6 +151,11 @@
       "category": "A",
       "sha256": "5d44e02ca8db0f175bbb89bf2fd310d3b6dfac76d82e236bd9403cf0a4ff0c9c",
       "evidence": "Archived attribution text before QR dependency replacement. Only the current notice digest belongs in a new APK or AAB."
+    },
+    "server/testing/license-fixture-hooks.mjs": {
+      "category": "A",
+      "sha256": "acf73a6e8dd59f121a74c72eb31e60d8bd1525334f000d7d95eb2fdd2d210175",
+      "evidence": "First-party isolated test hook. Imports only node:module and the OSS interface. Excluded by tsconfig.server.build.json."
     }
   },
   "imports": {},
@@ -210,5 +215,14 @@
     "dist/node_modules/err-code/index.js": "d523ab544dd4e8d0b4b48e7d47c37addd2d53d28a98fe799ed63862ae1efb6db",
     "dist/node_modules/err-code/index.umd.js": "b21b9af33fceb86a5a2bbcccb9f97a0c6319448f74acf4a3993804ea56097980",
     "dist/node_modules/err-code/package.json": "ff5360c17c3e197fc4a4a4fa0d07640292556d585a49c8651fd198e926d47bcc"
+  },
+  "historicalReviews": {
+    "614547b11a5ff379217c7ce89c86598dcd991af8": {
+      "electron-builder.yml": {
+        "category": "A",
+        "sha256": "594a4800fc06919062c7fc94745bc603b6feede47c5b25d2e403436e83e26a74",
+        "evidence": "Notice packaging only. See compliance/README.md and third_party/android for the BSD texts."
+      }
+    }
   }
 }

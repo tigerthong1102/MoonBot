@@ -47,6 +47,20 @@ class Boundaries(unittest.TestCase):
         self.assertTrue(self.problems(p,b.replace(b'approved',b'unknown')))
         self.assertFalse(self.problems('src/example.ts',b'// SPDX-License-Identifier: Apache-2.0\nexport const okay = true;'))
 
+    def test_historical_review_only_applies_to_the_exact_intermediate_commit(self):
+        path, data, commit = 'electron-builder.yml', b'prior', 'a' * 40
+        record = dict(category='A', sha256=sha(data), evidence='Reviewed fixture')
+        self.guard.policy['historicalReviews'] = {commit: {path: record}}
+        def issues(ref, name=path, content=data):
+            return list(self.guard.violations(name, 'blob', content, True, historical_commit=ref))
+        self.assertFalse(issues(commit))
+        self.assertTrue(issues(None))
+        self.assertTrue(issues('b' * 40))
+        self.assertTrue(issues(commit, name='package.json'))
+        self.assertTrue(issues(commit, content=b'changed'))
+        record['evidence'] = ''
+        self.assertTrue(issues(commit))
+
     def test_notice_change_requires_prior_exact_approval(self):
         with TemporaryDirectory() as tmp:
             subprocess.check_call(['git','init','-q',tmp])

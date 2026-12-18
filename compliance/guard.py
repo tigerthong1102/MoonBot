@@ -85,7 +85,7 @@ class Guard:
         self.forbidden.update(h for values in p['enterpriseHistory'].values() for h in values)
         self.fingerprints = {h for values in json.loads(fp).values() for h in values}
 
-    def violations(self, path, oid, data, changed, mode='100644'):
+    def violations(self, path, oid, data, changed, mode='100644', *, historical_commit=None):
         if denied_path(path, self.policy) or oid in self.forbidden:
             yield 'excluded path or blob'
         if mode not in ('100644', '100755'):
@@ -97,6 +97,9 @@ class Guard:
         if changed and (SENSITIVE.search(path) or b'\0' in data[:8192] or RESTRICTED.search(data)):
             # The earlier legal document pin remains authoritative until a separate review.
             review = self.policy['reviews'].get(path, {})
+            # An older reviewed input may occur in a PR's history. Never accept it at the tip or on import.
+            if historical_commit and review.get('sha256') != sha(data):
+                review = self.policy.get('historicalReviews', {}).get(historical_commit, {}).get(path, {})
             if self.policy['notices'].get(path) != sha(data) and not (review.get('sha256') == sha(data) and review.get('evidence')
                     and review.get('category') in self.policy['allowedAfterReview']):
                 yield 'license, binary, third-party or dependency review required'
@@ -109,7 +112,7 @@ class Guard:
                         yield 'possible restricted derivative'
                         break
 
-    def scan(self, repo, entries, previous, pre=False):
+    def scan(self, repo, entries, previous, pre=False, *, historical_commit=None):
         findings = []
         by_oid = {}
         for path, (mode, oid) in entries.items():
@@ -120,7 +123,7 @@ class Guard:
         for oid, data in blobs(repo, by_oid):
             for path in by_oid[oid]:
                 changed = previous.get(path) != entries[path]
-                for issue in self.violations(path, oid, data, changed, entries[path][0]):
+                for issue in self.violations(path, oid, data, changed, entries[path][0], historical_commit=historical_commit):
                     findings.append(path + ': ' + issue)
         if not pre:
             for path, digest in self.policy['notices'].items():
@@ -203,7 +206,7 @@ class Guard:
                 if action != 'D' and current.get(path) != (mode,oid):
                     extra[path] = (mode,oid)
             if extra:
-                issues.extend(commit + ' ' + issue for issue in self.scan(repo, extra, {}, True))
+                issues.extend(commit + ' ' + issue for issue in self.scan(repo, extra, {}, True, historical_commit=commit))
         return issues
 
 

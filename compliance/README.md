@@ -28,6 +28,9 @@ excluded upstream blobs remain denied. Do not assume a path establishes origin.
    action reviewed-deletion. For an existing pinned notice, approve the next
    SHA-256 in reviews with action replace-notice first. In a subsequent PR
    change the document and its pin together and retire the temporary review.
+   For an already reviewed version superseded within a PR, keep its record
+   under historicalReviews keyed by the original commit ID and path. It
+   applies only to that intermediate object, never to the tip or a new import.
    Both the base and the proposed policy run in CI. Review new
    contributors by commit in contributions. Author strings are triage only.
 4. After policy review, build using scripts/upstream-sync/vendor.py.

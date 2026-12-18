@@ -217,15 +217,26 @@ final class ThreadNavigationUITests: XCTestCase {
     func testSwitchingThreadsKeepsSeparateUnsentDrafts() {
         let app = launchPreview()
         openGmail(in: app)
+        assertThread("Triage Gmail", in: app)
         let input = app.descendants(matching: .any).matching(identifier: "message-input").firstMatch
-        XCTAssertTrue(input.waitForExistence(timeout: 5))
-        input.tap()
-        input.typeText("Gmail draft only")
+        // The field can already exist during navigation, before it accepts a tap.
+        func enterDraft(_ draft: String) {
+            guard input.wait(for: \.isHittable, toEqual: true, timeout: 5) else {
+                XCTFail("The composer is not ready for input")
+                return
+            }
+            input.tap()
+            guard app.keyboards.firstMatch.waitForExistence(timeout: 10) else {
+                XCTFail("Tapping the composer did not open the keyboard")
+                return
+            }
+            input.typeText(draft)
+        }
+        enterDraft("Gmail draft only")
 
         selectThread("preview-icloud", title: "Triage iCloud", in: app)
         XCTAssertNotEqual(input.value as? String, "Gmail draft only")
-        input.tap()
-        input.typeText("iCloud draft only")
+        enterDraft("iCloud draft only")
 
         selectThread("preview-gmail", title: "Triage Gmail", in: app)
         XCTAssertEqual(input.value as? String, "Gmail draft only")

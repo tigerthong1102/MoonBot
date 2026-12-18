@@ -92,10 +92,12 @@ describe("vitest matrix", () => {
     expect(vitestMatrix(["ubuntu-latest", "windows-latest"]).include.some((entry) => entry.os === "macos-latest")).toBe(false);
   });
 
-  it("gives a pull request four Windows shards of four files at once, Linux's eight as main has, and its left-out files", () => {
-    const { include } = vitestMatrix(["ubuntu-latest", "windows-latest"], { lane: "pr", skip: ["server/a.e2e.test.ts", "server/b.e2e.test.ts"] });
+  it("isolates Windows test files on pull requests with the same shards as main and keeps the PR exclusions", () => {
+    const { include } = vitestMatrix(["ubuntu-latest", "windows-latest"], { skip: ["server/a.e2e.test.ts", "server/b.e2e.test.ts"] });
     const windows = include.filter((entry) => entry.os === "windows-latest");
-    expect(windows.map((entry) => [entry.part, entry.workers])).toEqual([1, 2, 3, 4].map((shard) => [`shard ${shard}/4`, 4]));
+    expect(windows).toHaveLength(16);
+    expect(windows.every((entry) => entry.workers === 1 && entry.shards === 16)).toBe(true);
+    expect(windows.map((entry) => ({ ...entry, skip: "" }))).toEqual(vitestMatrix(["windows-latest"]).include);
     expect(include.filter((entry) => entry.os === "ubuntu-latest").map((entry) => [entry.part, entry.workers]))
       .toEqual(vitestMatrix(["ubuntu-latest"]).include.map((entry) => [entry.part, entry.workers]));
     expect(include.every((entry) => entry.skip === "server/a.e2e.test.ts server/b.e2e.test.ts")).toBe(true);
@@ -1214,7 +1216,7 @@ describe("CI scope CLI on a pull request's Windows jobs", () => {
     return { output: outputs(readFileSync(outputPath, "utf8")), stdout, stderr };
   }
 
-  const serverJobs = (oses: string[]) => ({ jobs: SERVER_JOBS, vitest_os: oses, packaged_server_os: oses, vitest_matrix: vitestMatrix(oses, { lane: "pr" }) });
+  const serverJobs = (oses: string[]) => ({ jobs: SERVER_JOBS, vitest_os: oses, packaged_server_os: oses, vitest_matrix: vitestMatrix(oses) });
 
   it("runs the Windows jobs for a changed line that names Windows, and says why", async () => {
     const { directory, payload } = serverChange('if (process.platform === "win32") quote();\n');

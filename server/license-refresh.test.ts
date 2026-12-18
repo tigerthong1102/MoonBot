@@ -220,7 +220,6 @@ describe("reading the licence again while the server runs", () => {
       expect(refreshed).toHaveBeenCalledTimes(2);
     } finally {
       refresh.stop();
-      // Advancing fake timers starts the hourly read. Drain it before teardown resets the shared licence state.
       await last;
     }
     expect(completed).toBe(2);

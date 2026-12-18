@@ -309,7 +309,11 @@ describe("CI concurrency", () => {
     // ready_for_review: a draft runs only the static checks, so marking it ready must run CI again.
     expect(workflow.on.pull_request).toEqual({ types: ["opened", "synchronize", "reopened", "ready_for_review"] });
     expect(workflow.jobs.static.if).toBeUndefined();
-    expect(workflow.jobs.static.steps[0].with["fetch-depth"]).toBe(0);
+    const checkout = workflow.jobs.static.steps[0].with;
+    expect(checkout["fetch-depth"]).toBe(0);
+    expect(checkout["persist-credentials"]).toBe(false);
+    expect(checkout).not.toHaveProperty("filter");
+    expect(checkout).not.toHaveProperty("sparse-checkout");
     expect(workflow.jobs.static.steps.find((step: { id?: string }) => step.id === "scope").run).toBe("node scripts/ci-scope.mjs");
     expect(workflow.jobs.static.outputs).toEqual({
       jobs: "${{ steps.scope.outputs.jobs }}",

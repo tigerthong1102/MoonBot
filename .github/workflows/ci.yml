@@ -70,12 +70,9 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # Full history lets PR selection use the merge base, including deletes
-          # and both sides of renames, without GitHub's changed-file page limit.
-          # Its trees are enough for that; git fetches an old file's contents
-          # when one is read. The whole history took 2m41s to reach a Boat VM.
+          # The license audit reads historical blobs after checkout removes credentials.
+          # A partial clone would still need network access during that audit.
           fetch-depth: 0
-          filter: blob:none
           persist-credentials: false
       - name: Check commercial license boundaries on every CI scope
         env:

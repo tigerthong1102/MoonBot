@@ -62,6 +62,8 @@ it("runs independent ballots, the optional critique and the chair from a real ro
     )).toBe(true);
     expect(calls).toHaveLength(0);
     events = await openSse(`${host.info.url}/api/events`, { origin: host.info.url });
+    const briefPath = "/api/groups/" + group.id + "/tasks/" + group.threadId;
+    const owner = await api("PATCH", briefPath, { kenBrief: { at: 0, progress: "Plan D", blocker: "Dock not available", next: "Verify shift" } });
     await send("/council --critique Should we launch?");
     const transcript = async () => (await api("GET", `/api/threads/${group.threadId}/messages`)).messages as Array<{ tool?: { name?: string }; text?: string }>;
     await expect.poll(async () => {
@@ -73,6 +75,8 @@ it("runs independent ballots, the optional critique and the chair from a real ro
     const councilRows = readUsage(host.info.dataDir, { from: new Date(Date.now() - 60_000), to: new Date() })
       .filter(row => row.model.endsWith("-council"));
     expect(councilRows).toHaveLength(7);
+    expect(calls).toHaveLength(7);
+    expect(calls.every(c => c.prompt.includes("Read taskStatus first") && c.prompt.includes("Dock not available"))).toBe(true);
     expect(councilRows.every(row => row.threadId === group.threadId && row.usageId)).toBe(true);
     expect(new Set(councilRows.map(row => row.usageId)).size).toBe(7);
     const ballots = calls.filter(c => c.prompt.includes("Give your independent answer"));
@@ -84,12 +88,15 @@ it("runs independent ballots, the optional critique and the chair from a real ro
     const chair = calls.find(c => c.prompt.includes("Chair this council"))!;
     expect(chair.model).toBe(models[0]);
     expect(models.every(m => chair.prompt.includes("critique from " + m))).toBe(true);
+    await api("PATCH", briefPath, { kenBrief: { ...owner.task.kenBrief, blocker: "Permit pending" } });
     await send("/council Another question");
     await expect.poll(() => calls.filter(c => c.prompt.includes("Chair this council")).length, { timeout: 15000 }).toBe(2);
     expect(calls.filter(c => c.prompt.includes("Critique the arguments"))).toHaveLength(3);
     const messages = async (): Promise<Array<{ id: string; replyToId?: string; text?: string; tool?: { name?: string } }>> =>
       (await api("GET", `/api/threads/${group.threadId}/messages`)).messages;
     await expect.poll(async () => (await messages()).filter(m => m.text?.includes("Chair’s synthesis")).length).toBe(2);
+    expect(calls.slice(7)).toHaveLength(4);
+    expect(calls.slice(7).every(c => c.prompt.includes("Permit pending") && !c.prompt.includes("Dock not available"))).toBe(true);
     await send("/council --board No CEO fixture");
     await expect.poll(async () => (await messages()).some(m => m.tool?.name?.includes("Add Ken"))).toBe(true);
     expect(calls.some(call => call.prompt.includes("No CEO fixture"))).toBe(false);

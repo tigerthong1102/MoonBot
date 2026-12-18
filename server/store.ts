@@ -1003,7 +1003,8 @@ export class Store {
   }
   readonly savedSourcePath = mdb.readSavedSourcePath;
 
-  boundedActivePath(threadId: string, limit: number, maxRowBytes: number, requireComplete = false, onHistory?: (history: Message[]) => void, omitBotText = false, budget?: { rows: number; bytes: number }): Message[] | null {
+  boundedActivePath(threadId: string, limit: number, maxRowBytes: number, mode: boolean | "suffix" = false, onHistory?: (history: Message[]) => void, omitBotText = false, budget?: { rows: number; bytes: number }): Message[] | null {
+    const requireComplete = mode === true;
     if (budget && (budget.rows <= 0 || budget.bytes <= 0)) return null;
     const cached = this.threads.get(threadId);
     const state = cached ?? mdb.readBoundedThreadTail(threadId, messagesFile(threadId), limit, maxRowBytes, budget);
@@ -1014,8 +1015,8 @@ export class Store {
       if (complete) onHistory(complete.history);
       return complete?.path ?? null;
     }
-    return boundedActivePath(state, limit, maxRowBytes, requireComplete, omitBotText) ??
-      (!requireComplete && state.activeLeafId ? mdb.readBoundedActivePath(threadId, state.activeLeafId, limit, maxRowBytes, omitBotText, undefined, undefined, budget) : null);
+    return boundedActivePath(state, limit, maxRowBytes, mode, omitBotText) ??
+      (!requireComplete && state.activeLeafId ? mdb.readBoundedActivePath(threadId, state.activeLeafId, limit, maxRowBytes, omitBotText, undefined, undefined, budget, mode === "suffix") : null);
   }
 
   markTerminalAssistantMessage(threadId: string, turnId: string): Message | null {

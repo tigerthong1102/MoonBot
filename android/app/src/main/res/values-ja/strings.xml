@@ -585,9 +585,9 @@
     <string name="ui_council_share_twin">先にここで @AITwin に質問してください。両方をオンにすると、最新または引用した回答を AI Council のモデルと共有します。</string>
     <string name="ui_council_twin">AI Twin はこのグループで承認された回答のみを使います。AI Twin → グループで回答 で設定してください。</string>
     <string name="ui_council_missing">Ken と、Claude、GPT、Grok のうち異なる系列の有効なモデルを使うアドバイザーを 2 名以上追加してください。AI はまだ呼び出されていません。</string>
-    <string name="ui_ken_status_notes">共有メモ</string>
+    <string name="ui_ken_status_notes">メモ</string>
     <string name="ui_ken_status_source">出典</string>
-    <string name="ui_ken_status_title">進捗の共有</string>
+    <string name="ui_ken_status_title">ステータス</string>
     <string name="ui_ken_status_progress">進捗</string>
     <string name="ui_ken_status_blocker">課題</string>
     <string name="ui_ken_status_next">次のステップ</string>

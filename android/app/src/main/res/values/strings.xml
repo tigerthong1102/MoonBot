@@ -16,9 +16,9 @@
     <string name="ui_council_share_twin">Ask @AITwin here first. Both switches share its latest or quoted answer with the AI Council models.</string>
     <string name="ui_council_twin">AI Twin uses only approved answers for this group. Set them up in AI Twin → Answer in groups.</string>
     <string name="ui_council_missing">Add Ken and at least two advisors with distinct active models from Claude, GPT or Grok. No AI calls were made.</string>
-    <string name="ui_ken_status_notes">Shared notes</string>
+    <string name="ui_ken_status_notes">Notes</string>
     <string name="ui_ken_status_source">Source</string>
-    <string name="ui_ken_status_title">Shared status</string>
+    <string name="ui_ken_status_title">Status</string>
     <string name="ui_ken_status_progress">Progress</string>
     <string name="ui_ken_status_blocker">Blocker</string>
     <string name="ui_ken_status_next">Next step</string>

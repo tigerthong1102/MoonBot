@@ -55,9 +55,6 @@ internal fun KenCouncilControls(room: Room, mode: RoomCouncilMode, enabled: Bool
         var setup by remember { mutableStateOf(false) }
         var enabling by remember { mutableStateOf(false) }
         var menu by remember { mutableStateOf(false) }
-        var status by remember { mutableStateOf(false) }
-        val task = room.tasks?.find { it.threadId == room.threadId && it.archivedAt == null }
-        var twin by remember { mutableStateOf(false) }
         val connection by LocalCompanion.current.session.connection.collectAsState()
         val ordinary = mode == RoomCouncilMode.INDEPENDENT || mode == RoomCouncilMode.CRITIQUE
         val board = room.kenBoardAvailable && room.kenBoardState != null
@@ -83,8 +80,6 @@ internal fun KenCouncilControls(room: Room, mode: RoomCouncilMode, enabled: Bool
                         if (connection?.isMobileAccount == false) {
                             DropdownMenuItem(text = { Text("AI Twin") }, onClick = { menu = false; twin = true })
                         }
-                        if (task != null) DropdownMenuItem(text = { Text(stringResource(R.string.ui_ken_status_title)) },
-                            onClick = { menu = false; status = true })
                     }
                 }
             } else if (ordinary) {
@@ -94,7 +89,6 @@ internal fun KenCouncilControls(room: Room, mode: RoomCouncilMode, enabled: Bool
             }
         }
         if (mode == RoomCouncilMode.COMBINED) Text(stringResource(R.string.ui_council_share_twin), style = MaterialTheme.typography.bodySmall)
-        if (status && task != null) KenTaskStatus(room, task) { status = false }
         if (twin && connection?.isMobileAccount == false) {
             Dialog(onDismissRequest = { twin = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
                 key(connection?.id) { AiTwinScreen { twin = false } }
@@ -198,7 +192,7 @@ private fun AdvisorSetup(room: Room, finish: (Boolean) -> Unit) {
 }
 
 @Composable
-private fun KenTaskStatus(room: Room, task: com.openmausbot.companion.core.BotTask, close: () -> Unit) {
+internal fun KenTaskStatus(room: Room, task: com.openmausbot.companion.core.BotTask, close: () -> Unit) {
     val phase = when {
         task.closedAt != null -> R.string.ui_ken_status_closed
         task.activity == "waiting-on-you" -> R.string.ui_ken_status_waiting

@@ -585,9 +585,9 @@
     <string name="ui_council_share_twin">Tanya @AITwin di sini dahulu. Kedua sakelar membagikan jawaban terbaru atau yang dikutip ke model AI Council.</string>
     <string name="ui_council_twin">AI Twin hanya memakai jawaban yang disetujui untuk grup ini. Atur di AI Twin → Jawab di grup.</string>
     <string name="ui_council_missing">Tambahkan Ken dan minimal dua penasihat dengan model aktif dari keluarga yang berbeda di antara Claude, GPT, dan Grok. Belum ada panggilan AI.</string>
-    <string name="ui_ken_status_notes">Catatan bersama</string>
+    <string name="ui_ken_status_notes">Catatan</string>
     <string name="ui_ken_status_source">Sumber</string>
-    <string name="ui_ken_status_title">Status bersama</string>
+    <string name="ui_ken_status_title">Status</string>
     <string name="ui_ken_status_progress">Progres</string>
     <string name="ui_ken_status_blocker">Kendala</string>
     <string name="ui_ken_status_next">Langkah selanjutnya</string>

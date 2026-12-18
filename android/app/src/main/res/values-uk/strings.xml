@@ -585,9 +585,9 @@
     <string name="ui_council_share_twin">Спершу запитайте тут @AITwin. Обидві опції передають останню або цитовану відповідь моделям AI Council.</string>
     <string name="ui_council_twin">AI Twin використовує лише схвалені для цієї групи відповіді. Налаштуйте їх в AI Twin → Відповіді у групах.</string>
     <string name="ui_council_missing">Додайте Кена та щонайменше двох радників з активними моделями з різних сімейств Claude, GPT або Grok. Викликів ШІ не було.</string>
-    <string name="ui_ken_status_notes">Спільні нотатки</string>
+    <string name="ui_ken_status_notes">Нотатки</string>
     <string name="ui_ken_status_source">Джерело</string>
-    <string name="ui_ken_status_title">Спільний статус</string>
+    <string name="ui_ken_status_title">Статус</string>
     <string name="ui_ken_status_progress">Перебіг роботи</string>
     <string name="ui_ken_status_blocker">Перешкода</string>
     <string name="ui_ken_status_next">Наступний крок</string>

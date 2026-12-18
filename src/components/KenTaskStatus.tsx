@@ -2,9 +2,9 @@ import { Activity, ArrowRight, CircleAlert, ClipboardList, MessageSquareText } f
 import { roomQuestion } from "@/lib/replies";
 import { useStoreDispatch } from "@/state/store-select";
 import { createPortal } from "react-dom";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { t } from "@/lib/i18n";
-import type { Group, GroupTask } from "@/state/store";
+import type { Group, GroupTask, Message } from "@/state/store";
 import { api } from "@/state/api";
 
 const fields = [
@@ -23,9 +23,9 @@ export function taskPhase(task: GroupTask) {
   return "sidebar.newChat.open";
 }
 
-function KenReport({ group, task, close }: { group: Group; task: GroupTask; close(): void }) {
+function KenReport({ messages, task, close }: { messages: readonly Message[]; task: GroupTask; close(): void }) {
   const dispatch = useStoreDispatch();
-  const report = group.messages?.findLast(m => m.kenDecision && m.role === "bot" && m.kind === "text" && m.text);
+  const report = messages.findLast(m => m.kenDecision && m.role === "bot" && m.kind === "text" && m.text);
   if (!report?.text || report.at <= (task.kenBrief?.at ?? 0)) return null;
   const lines = report.text.split(/\r?\n/).slice(report.kenDecision === "solo" ? 0 : 1).map(line => line.trim()).filter(Boolean).slice(0, 3);
   const jump = () => {
@@ -49,7 +49,21 @@ function KenReport({ group, task, close }: { group: Group; task: GroupTask; clos
   </section>;
 }
 
-export function KenTaskStatus({ group, task, close }: { group: Group; task: GroupTask; close(): void }) {
+export function RoomStatusButton({ group, style }: { group: Group; style?: CSSProperties }) {
+  const [viewing, setViewing] = useState<string>();
+  const task = group.tasks?.find(t => t.threadId === group.threadId && t.archivedAt === undefined);
+  if (group.dm || !task) return null;
+  const id = group.id + "/" + task.threadId;
+  return <>
+    <button type="button" data-thread-status="" style={style} aria-haspopup="dialog" className="ui-icon-button"
+      title={t("room.kenStatus")} aria-label={t("room.kenStatus")} onClick={() => setViewing(id)}>
+      <Activity size={16} aria-hidden="true"/>
+    </button>
+    {viewing === id && <KenTaskStatus key={id} group={group} task={task} messages={group.messages} close={() => setViewing(undefined)}/>}
+  </>;
+}
+
+export function KenTaskStatus({ group, task, messages, close }: { group: Group; task: GroupTask; messages: readonly Message[]; close(): void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [draft, setDraft] = useState(() => task.kenBrief ?? { progress: "", blocker: "", next: "", at: 0 });
   const [pending, setPending] = useState(false);
@@ -93,7 +107,7 @@ export function KenTaskStatus({ group, task, close }: { group: Group; task: Grou
     <div className="break-words px-5 py-4 text-sm">
       <div className="text-xs font-medium text-ink-secondary">{group.name}{group.description && " · " + group.description}</div>
       <div className="mt-1 text-base font-semibold" dir="auto">{roomQuestion(task.title)}</div>
-      {!editing && <KenReport group={group} task={task} close={close}/>}
+      {!editing && <KenReport messages={messages} task={task} close={close}/>}
       <div className="mt-4 flex flex-wrap items-baseline justify-between gap-1 border-b border-hairline pb-2">
         <h3 className="font-semibold">{t("room.kenNotes")}</h3>
         {task.kenBrief && <time className="text-xs text-ink-secondary">{t("chat.preview.updated")} · {new Date(task.kenBrief.at).toLocaleString()}</time>}

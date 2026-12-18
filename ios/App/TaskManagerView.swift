@@ -61,7 +61,25 @@ struct TaskManagerView: View {
                     }
                 }
 
+                if case let .room(room) = current, room.dm != true, taskToRename == nil, search.isEmpty,
+                   let task = room.tasks?.first(where: { $0.threadId == room.threadId && $0.archivedAt == nil }) {
+                    Section {
+                        NavigationLink(value: task.threadId) {
+                            Label("Status", systemImage: "waveform.path.ecg")
+                        }
+                        .accessibilityIdentifier("ken-task-status")
+                        .disabled(isMutating)
+                    }
+                }
                 threadSections
+            }
+            .navigationDestination(for: String.self) { threadId in
+                if case let .room(room) = current, room.dm != true, room.threadId == threadId,
+                   let task = room.tasks?.first(where: { $0.threadId == threadId && $0.archivedAt == nil }) {
+                    KenStatusView(room: room, task: task)
+                } else {
+                    ContentUnavailableView("This thread is no longer available. Choose another thread.", systemImage: "text.bubble")
+                }
             }
             .safeAreaInset(edge: .top, spacing: 0) {
                 if let errorMessage {

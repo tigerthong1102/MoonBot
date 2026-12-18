@@ -585,9 +585,9 @@
     <string name="ui_council_share_twin">ابتدا اینجا از @AITwin بپرسید. با فعال کردن هر دو گزینه، پاسخ اخیر یا نقل‌شده به مدل‌های AI Council فرستاده می‌شود.</string>
     <string name="ui_council_twin">AI Twin فقط پاسخ‌های تأییدشده برای این گروه را به کار می‌برد. تنظیمات در AI Twin ← پاسخ در گروه‌ها است.</string>
     <string name="ui_council_missing">Ken و دست‌کم دو مشاور با مدل‌های فعال از خانواده‌های متفاوت Claude، GPT یا Grok اضافه کنید. هنوز هیچ مدل هوش مصنوعی فراخوانی نشده است.</string>
-    <string name="ui_ken_status_notes">یادداشت‌های مشترک</string>
+    <string name="ui_ken_status_notes">یادداشت‌ها</string>
     <string name="ui_ken_status_source">منبع</string>
-    <string name="ui_ken_status_title">وضعیت مشترک</string>
+    <string name="ui_ken_status_title">وضعیت</string>
     <string name="ui_ken_status_progress">پیشرفت</string>
     <string name="ui_ken_status_blocker">مانع</string>
     <string name="ui_ken_status_next">مرحله بعد</string>

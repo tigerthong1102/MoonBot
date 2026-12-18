@@ -585,9 +585,9 @@
     <string name="ui_council_share_twin">ถาม @AITwin ที่นี่ก่อน เปิดทั้งสองตัวเพื่อส่งคำตอบล่าสุดหรือที่อ้างถึงให้โมเดล AI Council</string>
     <string name="ui_council_twin">AI Twin ใช้เฉพาะคำตอบที่อนุมัติสำหรับกลุ่มนี้ ตั้งค่าที่ AI Twin → ตอบในกลุ่ม</string>
     <string name="ui_council_missing">เพิ่ม Ken และที่ปรึกษาอย่างน้อยสองรายที่ใช้โมเดลที่เปิดใช้งานจากคนละตระกูลใน Claude, GPT หรือ Grok ยังไม่มีการเรียก AI</string>
-    <string name="ui_ken_status_notes">บันทึกร่วม</string>
+    <string name="ui_ken_status_notes">บันทึก</string>
     <string name="ui_ken_status_source">แหล่งข้อมูล</string>
-    <string name="ui_ken_status_title">สถานะร่วม</string>
+    <string name="ui_ken_status_title">สถานะ</string>
     <string name="ui_ken_status_progress">ความคืบหน้า</string>
     <string name="ui_ken_status_blocker">อุปสรรค</string>
     <string name="ui_ken_status_next">ขั้นตอนถัดไป</string>

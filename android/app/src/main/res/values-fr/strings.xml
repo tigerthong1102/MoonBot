@@ -585,9 +585,9 @@
     <string name="ui_council_share_twin">Interrogez ici @AITwin. Les deux options partagent sa réponse citée ou la plus récente avec les modèles AI Council.</string>
     <string name="ui_council_twin">AI Twin utilise uniquement les réponses approuvées pour ce groupe. Configurez-les dans AI Twin → Répondre dans les groupes.</string>
     <string name="ui_council_missing">Ajoutez Ken et au moins deux conseillers avec des modèles actifs de familles distinctes parmi Claude, GPT et Grok. Aucun appel IA effectué.</string>
-    <string name="ui_ken_status_notes">Notes partagées</string>
+    <string name="ui_ken_status_notes">Notes</string>
     <string name="ui_ken_status_source">Source</string>
-    <string name="ui_ken_status_title">État partagé</string>
+    <string name="ui_ken_status_title">Statut</string>
     <string name="ui_ken_status_progress">Avancement</string>
     <string name="ui_ken_status_blocker">Obstacle</string>
     <string name="ui_ken_status_next">Étape suivante</string>

@@ -21,9 +21,9 @@ export async function invokeRoomCouncil(input: {
     const group = input.store.groupByThread(input.threadId);
     return group && kenRoomStatus(input.store, group.id, input.threadId, input.messageId);
   };
-  const checkpoint = input.question.board ? readStatus() : undefined;
+  const checkpoint = readStatus();
   const checkStatus = () => {
-    if (input.question.board && (!checkpoint || readStatus()?.revision !== checkpoint.revision)) throw new Error("Task status changed");
+    if (!checkpoint || readStatus()?.revision !== checkpoint.revision) throw new Error("Task status changed");
   };
   const ownerBrief = input.question.twin ? input.twinAnswer?.() : undefined;
   if (input.question.twin && !ownerBrief) {

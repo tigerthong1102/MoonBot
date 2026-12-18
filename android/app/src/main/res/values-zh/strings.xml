@@ -585,9 +585,9 @@
     <string name="ui_council_share_twin">请先在这里询问 @AITwin。开启两项后，会将其最新或引用的回答分享给 AI Council 模型。</string>
     <string name="ui_council_twin">AI Twin 仅使用本群已批准的回答。请前往 AI Twin → 群组回复设置。</string>
     <string name="ui_council_missing">请添加 Ken 和至少两名顾问，分别使用 Claude、GPT 或 Grok 中不同系列的可用模型。尚未调用 AI。</string>
-    <string name="ui_ken_status_notes">共享备注</string>
+    <string name="ui_ken_status_notes">备注</string>
     <string name="ui_ken_status_source">来源</string>
-    <string name="ui_ken_status_title">共享进度</string>
+    <string name="ui_ken_status_title">状态</string>
     <string name="ui_ken_status_progress">进度</string>
     <string name="ui_ken_status_blocker">阻碍</string>
     <string name="ui_ken_status_next">下一步</string>

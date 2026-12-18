@@ -585,9 +585,9 @@
     <string name="ui_council_share_twin">Önce burada @AITwin ile konuşun. İki seçenek birlikte son veya alıntılanan yanıtı AI Council modellerine gönderir.</string>
     <string name="ui_council_twin">AI Twin yalnızca bu grup için onaylı yanıtları kullanır. AI Twin → Gruplarda yanıtla bölümünden ayarlayın.</string>
     <string name="ui_council_missing">Ken ile Claude, GPT veya Grok ailelerinden ayrı etkin modeller kullanan en az iki danışman ekleyin. Henüz yapay zekâ çağrısı yapılmadı.</string>
-    <string name="ui_ken_status_notes">Ortak notlar</string>
+    <string name="ui_ken_status_notes">Notlar</string>
     <string name="ui_ken_status_source">Kaynak</string>
-    <string name="ui_ken_status_title">Ortak durum</string>
+    <string name="ui_ken_status_title">Durum</string>
     <string name="ui_ken_status_progress">İlerleme</string>
     <string name="ui_ken_status_blocker">Engel</string>
     <string name="ui_ken_status_next">Sonraki adım</string>

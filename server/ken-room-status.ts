@@ -24,7 +24,7 @@ function label(value: string | null | undefined, limit: number) {
 type Source = Pick<Store, "groupTaskByThread" | "group" | "roomPulse" | "boundedActivePath">;
 
 function recentDecision(store: Source, threadId: string, after: number) {
-  const rows = store.boundedActivePath(threadId, 24, 16_384);
+  const rows = store.boundedActivePath(threadId, 24, 16_384, "suffix");
   if (!rows) return;
   for (let i = rows.length - 1; i >= 0; --i) {
     const m = rows[i]!;
@@ -64,15 +64,14 @@ export function memberStatus(store: Source, group: GroupRecord, threadId: string
 
 export function prepareMemberStatus(store: Store, group: GroupRecord, threadId: string, chairId?: string) {
   const text = memberStatus(store, group, threadId);
-  const note = text && chairId && store.groupTaskByThread(group.id, threadId)?.kenBrief;
-  if (!note || !(note.progress || note.next || note.blocker)) return { text };
-  const revision = note.at;
+  if (!text || !chairId) return { text };
+  const revision = store.groupTaskByThread(group.id, threadId)?.kenBrief?.at;
   return {
-    text: text + "\nFor a substantive decision, start with three short lines with bold headings in the user's language: progress or proposal, blocker or uncertainty, next action and owner. Skip this for short replies or a requested format.",
+    text: text + "\nFor a substantive business decision, start with three short lines (up to 160 characters each) with bold headings in the user's language: progress or proposal, blocker or uncertainty, next action and owner. Skip this for short replies or a requested format.",
     finalize(turnId: string) {
       const task = store.groupTaskByThread(group.id, threadId);
       if (!task || task.archivedAt !== undefined || task.kenBrief?.at !== revision ||
-          !chairId || !store.group(group.id)?.memberIds.includes(chairId)) return;
+          !store.group(group.id)?.memberIds.includes(chairId)) return;
       const m = store.activePath(threadId).findLast(row => row.turnId === turnId && row.role === "bot" && row.kind === "text");
       if (m?.from?.botId !== chairId || !m.turnTerminal || m.turnSucceeded === false || !m.text) return;
       const lines = m.text.trim().split(/\r?\n/).map(s => s.trim()).filter(Boolean).slice(0, 3);

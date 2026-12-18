@@ -74,6 +74,41 @@ describe("channel tasks", () => {
     expect(cold().roomPulse("no-such-task")).toBeUndefined();
   });
 
+  it("briefs a newly invited member on just the last 24 active messages, warm or cold", async () => {
+    const { store, Store } = await freshStore();
+    const { memberStatus, prepareMemberStatus } = await import("./ken-room-status.ts");
+    const bot = store.createBot();
+    const group = store.createGroup("Workshop", [bot.id]);
+    const id = group.threadId;
+    const ask = () => store.appendMessage(id, { role: "user", kind: "text", text: "Check again" });
+    for (let i = 0; i < 40; i++) ask();
+    const anchor = ask();
+    const turn = prepareMemberStatus(store, group, id, bot.id);
+    store.appendMessage(id, {
+      role: "bot", kind: "text", from: { botId: bot.id, name: bot.name, color: bot.color },
+      turnTerminal: true, turnId: "stock", text: "**Progress** Stock counted\n**Risk** Low supply\n**Next** Confirm quantities",
+    });
+    turn.finalize!("stock");
+    const newcomer = store.createBot();
+    const expanded = store.patchGroup(group.id, { memberIds: [bot.id, newcomer.id] })!;
+    expect(prepareMemberStatus(store, expanded, id).text).toContain("Stock counted");
+    const cold = () => new Store(() => ({ instanceId: "claude", model: "m" }));
+    for (const source of [store, cold()]) {
+      expect(source.boundedActivePath(id, 24, 16_384)).toBeNull();
+      expect(memberStatus(source, group, id)).toContain("Stock counted");
+    }
+    const selected = store.activeLeaf(id)!;
+    store.branchMessage(id, anchor.id, "Other branch");
+    for (let i = 0; i < 26; i++) ask();
+    for (const source of [store, cold()]) expect(memberStatus(source, group, id)).not.toContain("Stock counted");
+    expect(store.setActiveLeaf(id, selected)).toBe(selected);
+    for (const source of [store, cold()]) expect(memberStatus(source, group, id)).toContain("Stock counted");
+    for (let i = 0; i < 23; i++) ask();
+    for (const source of [store, cold()]) expect(memberStatus(source, group, id)).toContain("Stock counted");
+    ask();
+    for (const source of [store, cold()]) expect(memberStatus(source, group, id)).not.toContain("Stock counted");
+  });
+
   it("only reuses a verified Ken decision in the current branch until the owner revises it", async () => {
     const { store } = await freshStore();
     const { editKenBrief, prepareMemberStatus, memberStatus } = await import("./ken-room-status.ts");

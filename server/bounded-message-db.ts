@@ -70,7 +70,7 @@ export function createBoundedMessageReads(prepared: (sql: string) => StatementSy
     return { messages, activeLeafId, hasMore };
   }
 
-  function readBoundedActivePath(threadId: string, leaf: string, limit: number, maxRowBytes: number, omitBotText = false, targets?: readonly string[], unresolved?: (line: Message, referenced: ReadonlySet<string>) => boolean, budget?: { rows: number; bytes: number }): Message[] | null {
+  function readBoundedActivePath(threadId: string, leaf: string, limit: number, maxRowBytes: number, omitBotText = false, targets?: readonly string[], unresolved?: (line: Message, referenced: ReadonlySet<string>) => boolean, budget?: { rows: number; bytes: number }, suffix = false): Message[] | null {
     const path: Message[] = [], seen = new Set<string>();
     let screenBytes = 0;
     const wanted = targets && new Map(targets.map(target => [target, 2]));
@@ -78,7 +78,11 @@ export function createBoundedMessageReads(prepared: (sql: string) => StatementSy
     let scannedBytes = 0;
     let id: string | null = leaf;
     while (id) {
-      if (seen.has(id) || seen.size >= limit) return null;
+      if (seen.has(id)) return null;
+      if (seen.size >= limit) {
+        if (suffix && !targets && !budget && !unresolved) break;
+        return null;
+      }
       seen.add(id);
       if (budget && (budget.rows <= 0 || budget.bytes <= 0)) return null;
       if (budget) budget.rows--;

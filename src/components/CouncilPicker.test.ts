@@ -7,7 +7,7 @@ import { advisoryPrefix, roomQuestion } from "@/lib/replies";
 import { CouncilPicker } from "./CouncilPicker";
 
 import { boardRoster } from "./KenBoardSetup";
-import { taskPhase } from "./KenTaskStatus";
+import { RoomStatusButton, taskPhase } from "./KenTaskStatus";
 import type { Group, GroupTask } from "@/state/store";
 
 const bots = [
@@ -48,8 +48,8 @@ it("shows the current task only, keeps stale edits out and never calls a reply c
   const active = { threadId: "two", title: "Current task", createdAt: 123, kenPulse: "reply" } as GroupTask;
   expect(taskPhase(active)).toBe("question.status.answered");
   expect(taskPhase({ ...active, closedAt: 987 })).toBe("task.closed");
-  const render = (at: number) => flushSync(() => root.render(createElement(CouncilPicker, {
-    text: "", board: true, edit: vi.fn(), group: {
+  const render = (at: number) => flushSync(() => root.render(createElement(RoomStatusButton, {
+    group: { messages: [],
       id: "team", name: "One", threadId: active.threadId, kenBoardState: "ready", memberIds: ["k2", "b"],
       tasks: [{ ...active, threadId: "one", title: "Sibling" }, { ...active,
         kenBrief: { progress: "Reviewed", blocker: "Missing quote", next: "Call", at } }],
@@ -57,8 +57,7 @@ it("shows the current task only, keeps stale edits out and never calls a reply c
   })));
   try {
     render(456);
-    flushSync(() => container.querySelector<HTMLButtonElement>("button[aria-expanded]")!.click());
-    flushSync(() => Array.from(container.querySelectorAll("button")).at(-1)!.click());
+    flushSync(() => container.querySelector<HTMLButtonElement>("[data-thread-status]")!.click());
     const dialog = document.querySelector("dialog")!;
     expect(dialog.textContent).toContain("Current task");
     expect(dialog.textContent).not.toContain("Sibling");
@@ -79,7 +78,7 @@ it("activates with one switch, preserves the question and requires a successful 
   let text = question;
   const render = (kenBoardState: Group["kenBoardState"] = "ready", threadId = "one") => flushSync(() =>
     root.render(createElement(CouncilPicker, { key: threadId, text, board: true,
-      group: { id: "team", name: "One", threadId, kenBoardState, memberIds: ["k2", "b"] } as Group,
+      group: { id: "team", name: "One", threadId, tasks: [{ threadId, title: "Task", createdAt: 10 }], kenBoardState, memberIds: ["k2", "b"] } as Group,
       edit: next => { text = next; } })));
   const toggle = () => flushSync(() => container.querySelector("input")!.click());
   const buttons = () => [...document.querySelectorAll<HTMLButtonElement>("dialog button:not([aria-label])")];
@@ -124,6 +123,7 @@ it("activates with one switch, preserves the question and requires a successful 
     render();
     const settings = () => flushSync(() => container.querySelector("button")!.click());
     settings();
+    expect([...container.querySelectorAll("button")].slice(1).map(b => b.textContent)).toEqual(["AI Council", "AI Twin"]);
     flushSync(() => container.querySelectorAll("button")[2]!.click());
     expect(dispatch).toHaveBeenCalledWith({ type: "toggleAppSettings", open: true, section: "aiTwin" });
     settings();

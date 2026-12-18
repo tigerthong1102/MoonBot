@@ -702,6 +702,30 @@ posixOnly("mid-turn steering e2e", () => {
     expect(stderr).not.toContain("signal SIGTERM");
   }, 40_000);
 
+  it("keeps a private lesson and pending replies out of a busy tool-enabled turn", async () => {
+    rmSync(steerFinishGate, { force: true });
+    const created = (await api("POST", "/api/bots")).body.bot;
+    const base = `/api/bots/${created.id}`;
+    await api("PATCH", base, { modelSelection: { instanceId: "claudeSteer", model: "claude-fake" } });
+    await api("POST", base + "/messages", { text: "first" });
+    await waitFor(async () => (await getBot(created.id)).messages.some((m: any) => m.kind === "activity"), "the tool chip");
+    const pending: string[] = [];
+    try {
+      for (const text of ["/learn --teach Warehouse | Packing", "/learn --step Inspect sealed cartons", "Weigh them first"]) {
+        const sent = await api("POST", base + "/messages", { text, followUp: "steer" });
+        expect(sent.body).toMatchObject({ queued: true, queueId: expect.any(String) });
+        pending.push(sent.body.queueId);
+        const forced = await api("POST", base + "/queue/" + sent.body.queueId + "/steer", { threadId: created.threadId });
+        expect(forced.body).toMatchObject({ queued: true });
+      }
+      expect(JSON.stringify((await getBot(created.id)).messages)).not.toMatch(/Packing|sealed cartons|Weigh them/);
+    } finally {
+      for (const id of pending) await api("DELETE", base + "/queue/" + id, { threadId: created.threadId });
+      writeFileSync(steerFinishGate, "finish");
+    }
+    await waitFor(async () => (await getBot(created.id)).busy === false, "ordinary turn to settle");
+  }, 40_000);
+
   it("the queue steer endpoint pulls a codex queue into the running turn once the engine can steer", async () => {
     const created = (await api("POST", "/api/bots")).body.bot;
     const instances = (await api("GET", "/api/instances")).body.instances;

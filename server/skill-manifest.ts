@@ -18,6 +18,7 @@ export const skillManifestEntrySchema = z.object({
   ...skillFolderRecordSchema,
   github: githubSkillOriginSchema.optional(),
   appliedStageId: z.string().optional(),
+  privateLesson: z.literal(true).optional(),
   storageRevision: z.string().regex(/^[a-f0-9]{64}$/).optional(),
   package: z.object({
     installId: z.string().regex(/^[a-f0-9]{32}$/),

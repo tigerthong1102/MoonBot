@@ -484,6 +484,7 @@ export async function runFrom(state: Omit<RunState, "waiting" | "createdAt"> & {
     }
     const trace = step.kind === "app" && batch ? { tool: step.tool, source: batch.rows, rows: [] as BatchRowStatus[] } : undefined;
     const detail = trace ? { batch: trace } : undefined;
+    // The deadline interrupts execution immediately. Only local shells register a bounded tree cleanup.
     let cleanup: Promise<boolean> | undefined;
     const outcome = await timed(limit, deps.signal, (signal, waitForApproval) => {
       const actions = deps.actionExec ?? deps.exec;

@@ -13,6 +13,7 @@ struct SettingsView: View {
     @AppStorage(PrefKey.activityDetail) private var activityDetail = ActivityDetail.full.rawValue
     @AppStorage(PrefKey.islandIntro) private var islandIntro = IslandIntro.defaultValue.rawValue
     @AppStorage(PrefKey.language) private var language = AppLanguage.system.rawValue
+    @AppStorage(ProductAnalytics.preference) private var shareAnalytics = false
     private let onConnect: (() -> Void)?
 
     init(onConnect: (() -> Void)? = nil) {
@@ -29,6 +30,12 @@ struct SettingsView: View {
                 } footer: {
                     Text("disclosure", tableName: "ProductPrivacy")
                 }
+            }
+            Section {
+                Toggle("Share usage data with Google Analytics", isOn: $shareAnalytics)
+                    .onChange(of: shareAnalytics) { _, value in ProductAnalytics.configure(value) }
+            } footer: {
+                Text("Google receives feature usage, a random installation ID and a coded account ID when signed in. No messages, files or keys.")
             }
             if let origin = PersonalInboxView.origin {
                 NavigationLink {

@@ -635,4 +635,6 @@
     <string name="usage_detail_period">현재 기간</string>
     <string name="usage_detail_lifetime">전체 기간</string>
     <string name="usage_detail_today">오늘(UTC)</string>
+    <string name="share_google_analytics">Google Analytics와 사용 데이터 공유</string>
+    <string name="google_analytics_details">Google에 기능 사용 정보와 임의 설치 ID를 보내며 로그인 시 가명 처리된 계정 ID도 보냅니다. 메시지, 파일, 키는 보내지 않습니다.</string>
 </resources>

@@ -1,5 +1,7 @@
 package com.openmausbot.companion.ui
 
+import com.openmausbot.companion.ProductAnalytics
+
 import android.app.Activity
 import android.app.KeyguardManager
 import android.view.WindowManager
@@ -38,6 +40,7 @@ import java.io.File
 
 @Composable
 internal fun PhoneTwinChatScreen(onBack: () -> Unit) {
+    androidx.compose.runtime.LaunchedEffect(Unit) { ProductAnalytics.log(ProductAnalytics.Event.LocalTwin) }
     BackHandler(onBack = onBack)
     val window = LocalActivity.current?.window
     DisposableEffect(window) {

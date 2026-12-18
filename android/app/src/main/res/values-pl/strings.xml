@@ -635,4 +635,6 @@
     <string name="usage_detail_period">Bieżący okres</string>
     <string name="usage_detail_lifetime">Od początku</string>
     <string name="usage_detail_today">Dzisiaj (UTC)</string>
+    <string name="share_google_analytics">Udostępniaj dane o użytkowaniu usłudze Google Analytics</string>
+    <string name="google_analytics_details">Google otrzymuje dane o użyciu funkcji, losowy identyfikator instalacji i po zalogowaniu pseudonimowy identyfikator konta. Bez wiadomości, plików ani kluczy.</string>
 </resources>

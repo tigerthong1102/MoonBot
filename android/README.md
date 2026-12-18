@@ -58,6 +58,8 @@ themselves.
 
 ## Building a release APK
 
+Set up the [Firebase client files](../docs/verification/startupbot-ga4.md) before building. Release requires production/google-services.json under STARTUPBOT_FIREBASE_DIR. Debug omits Firebase. Preview uses qa/google-services.json.
+
 ```sh
 cd android
 ./gradlew :app:assembleRelease

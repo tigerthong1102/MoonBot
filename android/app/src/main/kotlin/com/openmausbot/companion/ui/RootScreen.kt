@@ -1,6 +1,8 @@
 // Modified for StartupBot; original copyright and license retained.
 package com.openmausbot.companion.ui
 
+import com.openmausbot.companion.ProductAnalytics
+
 import androidx.activity.compose.BackHandler
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.foundation.layout.Arrangement
@@ -56,6 +58,9 @@ fun CompanionRoot(
     val status by session.status.collectAsState()
     val textImport: MobileTextImportModel = viewModel()
     val connection by session.connection.collectAsState()
+    LaunchedEffect(connection?.id) {
+        ProductAnalytics.identify(connection?.takeIf { it.isMobileAccount }?.id)
+    }
     val connections by session.connections.collectAsState()
     val pairingRequested by session.pairingRequested.collectAsState()
     val invite by session.pairingInvite.collectAsState()

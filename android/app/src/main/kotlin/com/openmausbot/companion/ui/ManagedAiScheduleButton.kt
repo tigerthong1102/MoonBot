@@ -1,5 +1,7 @@
 package com.openmausbot.companion.ui
 
+import com.openmausbot.companion.ProductAnalytics
+
 import android.content.Context
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -42,6 +44,7 @@ internal fun ManagedAiScheduleButton(session: Session, connectionId: String) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ManagedAiSheet(session: Session, connectionId: String, close: () -> Unit) {
+    androidx.compose.runtime.LaunchedEffect(Unit) { ProductAnalytics.log(ProductAnalytics.Event.Automation) }
     val prefs=LocalContext.current.getSharedPreferences("ai-routine-receipts",Context.MODE_PRIVATE)
     val scope=rememberCoroutineScope()
     val zone=remember { mobileScheduleTimeZone(ZoneId.systemDefault().id) }

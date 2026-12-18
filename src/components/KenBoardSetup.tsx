@@ -92,7 +92,7 @@ export function KenBoardSetup({ group, close }: { group: Group; close(enabled: b
     <p className="my-2 text-sm">{t("room.councilSetup")}</p>
     <p className="mb-3 text-xs text-ink-secondary">{t("room.kenBoard")}</p>
     {bots.map(bot => <div key={bot.id} className="flex items-center gap-2 py-1 text-sm">
-      <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3">
+      <label className="flex min-w-0 flex-1 touch:min-h-11 cursor-pointer items-center gap-3">
         <input type="checkbox" checked={picked.includes(bot.id)} disabled={pending ||
             (!picked.includes(bot.id) && (picked.length >= 4 || !independent(bot) || keys.has(boardKey(bot))))}
           onChange={() => { setError(""); setPicked(ids => ids.includes(bot.id) ? ids.filter(id => id !== bot.id) : [...ids, bot.id]); }}/>
@@ -100,15 +100,15 @@ export function KenBoardSetup({ group, close }: { group: Group; close(enabled: b
           {[bot.councilRole, bot.modelSelection?.model].filter(Boolean).join(" · ")}</small></span>
       </label>
       <button type="button" disabled={pending} aria-label={bot.name + " · " + t("settings.title")}
-        className="grid size-8 place-items-center rounded-md hover:bg-current/10" onClick={() => {
+        className="grid size-8 shrink-0 touch:size-11 place-items-center rounded-md hover:bg-current/10" onClick={() => {
           close(false); dispatch({ type: "toggleSettings", open: true, section: "model", botId: bot.id });
         }}><SlidersHorizontal size={15}/></button>
     </div>)}
     {!enough && <p className="mt-2 text-sm">{t("server.roomCouncil.boardMissing")}</p>}
     {(changed || error) && <p role="alert" className="mt-2 text-sm">{changed ? t("room.members.changed") : error}</p>}
     <div className="mt-5 flex justify-end gap-4 text-sm">
-      <button type="button" disabled={pending} onClick={() => close(false)}>{t("common.cancel")}</button>
-      <button type="button" className="rounded-lg bg-blue-600 px-4 py-2 font-medium text-white disabled:opacity-40"
+      <button type="button" className="rounded-lg px-3 py-2 touch:min-h-11 touch:min-w-11 hover:bg-control" disabled={pending} onClick={() => close(false)}>{t("common.cancel")}</button>
+      <button type="button" className="rounded-lg bg-blue-600 px-4 py-2 touch:min-h-11 touch:min-w-11 font-medium text-white disabled:opacity-40"
         disabled={pending || changed || !enough} onClick={() => void save()}>{t("common.save")}</button>
     </div>
   </dialog>, document.body);

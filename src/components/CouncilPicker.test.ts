@@ -124,15 +124,31 @@ it("activates with one switch, preserves the question and requires a successful 
     expect(text).toBe(question);
     render();
     const settings = () => flushSync(() => container.querySelector("button")!.click());
+    const trigger = container.querySelector("button")!;
+    const key = (key: string) => flushSync(() =>
+      document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })));
+    trigger.focus();
+    key("ArrowDown");
+    const items = [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')];
+    await vi.waitFor(() => expect(document.activeElement).toBe(items[0]));
+    for (const [name, index] of [["ArrowUp", 1], ["ArrowDown", 0], ["End", 1], ["Home", 0], ["a", 1], ["a", 0]] as const) {
+      key(name);
+      expect(document.activeElement).toBe(items[index]);
+    }
+    key("Escape");
+    expect(document.activeElement).toBe(trigger);
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
     settings();
-    const [trigger, ...items] = container.querySelectorAll("button");
     expect(trigger?.classList.contains("touch:size-11")).toBe(true);
     expect(items.map(b => b.textContent)).toEqual(["AI Council", "AI Twin"]);
     expect(items.every(b => b.classList.contains("touch:min-h-11"))).toBe(true);
-    flushSync(() => container.querySelectorAll("button")[2]!.click());
+    flushSync(() => document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')[1]!.click());
     expect(dispatch).toHaveBeenCalledWith({ type: "toggleAppSettings", open: true, section: "aiTwin" });
     settings();
-    flushSync(() => container.querySelectorAll("button")[1]!.click());
+    flushSync(() => document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')[0]!.click());
+    for (const target of document.querySelectorAll("dialog label, dialog button")) {
+      expect(target.classList.contains(target.hasAttribute("aria-label") ? "touch:size-11" : "touch:min-h-11")).toBe(true);
+    }
     expect(document.querySelector("dialog")).toBeTruthy();
     flushSync(() => document.querySelectorAll<HTMLInputElement>("dialog input")[3]!.click());
     flushSync(() => document.querySelectorAll<HTMLInputElement>("dialog input")[2]!.click());

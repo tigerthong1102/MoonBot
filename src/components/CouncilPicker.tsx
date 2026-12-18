@@ -3,6 +3,7 @@ import { useStoreDispatch } from "@/state/store-select";
 import { useState } from "react";
 import { t } from "@/lib/i18n";
 import type { Group } from "@/state/store";
+import { SidebarPopoverMenu } from "./SidebarPopoverMenu";
 import { KenBoardSetup } from "./KenBoardSetup";
 
 const prefix = /^\/(?:council(?:\s+--(critique|board(?:-twin)?)(?=\s|$))?|(twin))(?=\s|$)\s?/i;
@@ -12,7 +13,6 @@ const switchStyle = "h-4 w-7 shrink-0 cursor-pointer appearance-none rounded-ful
 export function CouncilPicker({ text, edit, board, group }: { text: string; edit(value: string): void; board: boolean; group?: Group }) {
   const dispatch = useStoreDispatch();
   const [setup, setSetup] = useState<"enable" | "edit" | null>(null);
-  const [menu, setMenu] = useState(false);
   const match = prefix.exec(text);
   const mode = match?.[1]?.toLowerCase();
   const combined = mode === "board-twin";
@@ -43,17 +43,17 @@ export function CouncilPicker({ text, edit, board, group }: { text: string; edit
       </label>}
       {!available && ordinary && <label><input type="checkbox" checked={mode === "critique"}
         onChange={event => select(event.target.checked ? "/council --critique " : "/council ")} /> {t("room.councilCritique")}</label>}
-      {available && <div className="relative" onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setMenu(false); }}
-        onKeyDown={e => { if (e.key === "Escape" && menu) { e.stopPropagation(); setMenu(false); e.currentTarget.querySelector("button")?.focus(); } }}>
-        <button type="button" className="grid size-8 touch:size-11 place-items-center rounded-full bg-control hover:bg-current/10"
-          aria-label={t("settings.title")} aria-expanded={menu} onClick={() => setMenu(!menu)}><SlidersHorizontal size={16} /></button>
-        {menu && <div className="absolute bottom-full end-0 z-30 mb-1 grid min-w-28 popover-surface rounded-lg border border-hairline p-1 text-[12px] leading-4 text-ink shadow-lg">
-          <button type="button" className="min-h-8 touch:min-h-11 rounded-md px-2.5 py-2 text-start hover:bg-menu-hover" onClick={() => { setMenu(false); setSetup("edit"); }}>AI Council</button>
-          <button type="button" className="min-h-8 touch:min-h-11 rounded-md px-2.5 py-2 text-start hover:bg-menu-hover" onClick={() => {
-            setMenu(false); dispatch({ type: "toggleAppSettings", open: true, section: "aiTwin" });
-          }}>AI Twin</button>
-        </div>}
-      </div>}
+      {available && <SidebarPopoverMenu
+        ariaLabel={t("settings.title")}
+        width={124}
+        triggerClassName="grid size-8 touch:size-11 place-items-center rounded-full bg-control hover:bg-current/10"
+        renderTrigger={() => <SlidersHorizontal size={16} />}
+        items={[
+          { key: "council", label: "AI Council", compact: true, onSelect: () => setSetup("edit") },
+          { key: "twin", label: "AI Twin", compact: true,
+            onSelect: () => dispatch({ type: "toggleAppSettings", open: true, section: "aiTwin" }) },
+        ]}
+      />}
       {setup && group && <KenBoardSetup group={group} close={enable => { setSetup(null); if (enable && setup === "enable") enableBoard(); }} />}
     </div>
   );

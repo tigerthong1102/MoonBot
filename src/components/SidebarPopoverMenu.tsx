@@ -5,6 +5,7 @@ import { cn } from "@/lib/cn";
 import { MENU_ENTER, useMenuMotion } from "./MenuMotion";
 import { returnMenuFocus, useMenuPress } from "./menu-press";
 import { popoverClosesOnKey, usePopoverDismiss } from "@/hooks/use-popover-dismiss";
+import { isTypeaheadKey, TYPEAHEAD_RESET_MS, typeaheadMatch, typeaheadText, type Typeahead } from "@/lib/menu-keys";
 import { submenuIntent, type Point, type SubmenuIntent } from "@/lib/submenu-intent";
 import { MENU_HEADING, MENU_ITEM_SEPARATOR, MENU_SHEET } from "./menu-recipe";
 
@@ -29,6 +30,7 @@ export interface SidebarMenuItem {
   chevron?: boolean;
   /** a 32 px leading picture and a 48 px row: the account at the top of the menu */
   large?: boolean;
+  compact?: boolean;
   /** a sentence that wraps instead of being cut short */
   wrap?: boolean;
   /** the row's tooltip, for what its one line leaves out */
@@ -138,6 +140,7 @@ function MenuRows({
             onBlur={item.rowIntent?.onBlur}
             className={cn(
               "flex min-h-8 w-full items-center gap-2 rounded-lg px-2 py-1.5 text-start text-[14px] leading-5 disabled:opacity-60 focus-visible:bg-menu-hover focus-visible:outline-none",
+              item.compact && "text-[12px] leading-4 touch:min-h-11",
               item.large && "min-h-12 py-1.5",
               item.active || (item.submenu && openSubmenu === item.key && (engaged || dense)) ? "bg-menu-active text-ink" : "text-ink hover:bg-menu-hover",
             )}
@@ -231,6 +234,7 @@ export function SidebarPopoverMenu({
     submenuBox: () => subRef.current?.getBoundingClientRect() ?? null,
   });
   const intent = intentRef.current;
+  const typed = useRef<Typeahead | null>(null);
   const focusFirst = useRef(false);
   const openTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -275,6 +279,7 @@ export function SidebarPopoverMenu({
   const close = useCallback((refocus = false) => {
     clearTimers();
     intentRef.current?.reset();
+    typed.current = null;
     setPinned(false);
     setOpen(false);
     setSubmenu(null);
@@ -360,6 +365,16 @@ export function SidebarPopoverMenu({
     const menu = event.currentTarget;
     const list = menuItems(menu);
     const current = list.indexOf(document.activeElement as HTMLElement);
+    const continuing = event.key === " " && typed.current && event.timeStamp - typed.current.at < TYPEAHEAD_RESET_MS;
+    if (current >= 0 && !event.nativeEvent.isComposing && (isTypeaheadKey(event) || continuing)) {
+      event.preventDefault();
+      event.stopPropagation();
+      typed.current = typeaheadText(typed.current, event.key, event.timeStamp);
+      const match = typeaheadMatch(list.map(row => row.textContent ?? ""), current, typed.current.text);
+      if (match !== null) list[match]?.focus();
+      return;
+    }
+    typed.current = null;
     const next = nextMenuIndex(event.key, current, list.length);
     if (next != null) {
       event.preventDefault();

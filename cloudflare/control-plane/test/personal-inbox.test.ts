@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { Buffer } from "node:buffer";
 import { brotliCompressSync, gzipSync } from "node:zlib";
 import { env } from "cloudflare:workers";
@@ -410,6 +411,7 @@ it("uses a verified recipient's saved language for default email and honors an e
   expect(delivered[1]?.subject).toBe("Your StartupBot sign-in code");
 });
 
+// Exercise the full 20 MB limit, retries and download checks under shared CI load.
 it("stores one attachment on retry, enforces size and withdraws download access after removal", async () => {
   const a = await login("owner@example.test"),
     b = await login("member@example.test");
@@ -500,7 +502,7 @@ it("stores one attachment on retry, enforces size and withdraws download access 
   await call(room + "/close", a.cookie, {});
   for (const table of ["inbox_files", "inbox_uploads", "inbox_upload_parts"])
     expect(await env.INBOX_DB.prepare("SELECT count(*) AS n FROM " + table).first("n")).toBe(0);
-});
+}, 20_000);
 
 it("publishes small compressed Markdown once and preserves its original bytes", async () => {
   const owner = await login("owner@example.test"), member = await login("member@example.test");

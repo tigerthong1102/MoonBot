@@ -17,20 +17,20 @@ export interface OTPEmailInput {
 }
 
 const SUBJECTS = {
-  "sign-in": "Your OpenMausBot sign-in code",
-  "email-verification": "Verify your OpenMausBot email",
-  "forget-password": "Reset your OpenMausBot password",
-  "change-email": "Confirm your OpenMausBot email change",
+  "sign-in": "Your StartupBot sign-in code",
+  "email-verification": "Verify your StartupBot email",
+  "forget-password": "Reset your StartupBot password",
+  "change-email": "Confirm your StartupBot email change",
 } as const satisfies Record<OTPEmailInput["type"], string>;
 
-export function buildOTPEmail(from: string, input: OTPEmailInput, brand = "OpenMausBot", language = "en") {
-  if (brand === "StartupBot" && input.type === "sign-in") {
+export function buildOTPEmail(from: string, input: OTPEmailInput, brand: "StartupBot" = "StartupBot", language = "en") {
+  if (input.type === "sign-in") {
     const tag = inboxLanguage(language);
     const subject = mailText(tag,"otpSubject",{brand});
     const text = mailText(tag,"otpBody",{otp:input.otp});
     return {to:input.email,from:{email:from,name:brand},subject,text,html:"<p>"+text.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;")+"</p>"};
   }
-  const subject = SUBJECTS[input.type].replace("OpenMausBot", brand);
+  const subject = SUBJECTS[input.type];
   const text = `${subject}\n\nYour one-time code is: ${input.otp}\n\nIt expires in 10 minutes. If you did not request this code, you can ignore this email.`;
   const html = `<!doctype html><html><body><h1>${subject}</h1><p>Your one-time code is:</p><p style="font-size:32px;font-weight:700;letter-spacing:0.15em">${input.otp}</p><p>It expires in 10 minutes. If you did not request this code, you can ignore this email.</p></body></html>`;
   return {
@@ -47,7 +47,7 @@ export async function sendOTPEmail(
   from: string,
   input: OTPEmailInput,
   requestId: string,
-  brand = "OpenMausBot",
+  brand: "StartupBot" = "StartupBot",
   language = "en",
 ): Promise<void> {
   try {

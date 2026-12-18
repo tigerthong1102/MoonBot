@@ -83,6 +83,9 @@ class Guard:
         require(sha(old) == p['exclusionsSha256'] and sha(fp) == p['fingerprintsSha256'], 'Evidence changed')
         self.forbidden = {item['blob'] for item in json.loads(old)['exclusions']}
         self.forbidden.update(h for values in p['enterpriseHistory'].values() for h in values)
+        artwork = (root / 'compliance/upstream-artwork.json').read_bytes()
+        require(sha(artwork) == p['artworkSha256'], 'Artwork evidence changed')
+        self.forbidden.update(json.loads(artwork))
         self.fingerprints = {h for values in json.loads(fp).values() for h in values}
 
     def violations(self, path, oid, data, changed, mode='100644', *, historical_commit=None):

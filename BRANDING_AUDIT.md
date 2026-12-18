@@ -51,3 +51,14 @@ claimed here. Existing copyright/trademark/distribution gaps remain in LICENSE_G
 HPKE v1 keeps its original domain separator, pinned by both an exact-value
 regression and the independent Apple CryptoKit ciphertext test. Packaging gates
 run credential-envelope compatibility tests before building installers.
+
+## Follow-up on the commercial license review
+
+The earlier table is a historical snapshot. The following findings supersede its rows about display names, artwork and distribution metadata.
+
+- Upstream identifies its names and mascot as marks in [LICENSING.md](https://github.com/milind-soni/OpenMausBot/blob/571c8cf2bbdb72f4e283d05080562d521ce77cb2/LICENSING.md). Apache 2.0 section 6 reserves trademark rights while allowing customary descriptions of origin and reproduction of NOTICE. Preserve copyright, authorship, required notices and accurate statements of origin.
+- StartupBot uses owner-provided robot art. The gradient catalog uses the local launch pod outline and expression geometry. The twenty seasonal IDs now select original helmet drawings with independent silhouettes, accessories and visor geometry. The generic renderer, path algorithms and wire IDs remain under their existing licenses. Older release packages may still contain the previous seasonal drawings. Review each release independently.
+- The artwork register records source commits, original paths, Git object IDs and SHA-256 for upstream visuals, store screenshots, avatar definitions and excluded provider logos. Source and unpacked artifact checks block exact copies even under new paths. Re-encoded graphics, bundled vector data and lookalike imagery still need visual review. Keep the register outside the commercial payload.
+- Localized display strings and distribution assets have automated checks. The README uses StartupBot for its avatars. The upstream sponsorship pointer was removed. The private connector description names StartupBot. The existing connector package identifier, CLI, service records, Chrome extension identity, cache ownership signatures, old storage locations and wire-protocol names support compatibility or identify the other product.
+- Control-plane mail defaults to StartupBot. The optional pilot handoff requires an explicitly configured account origin. An unconfigured or upstream account service fails closed. Confirm the operated HTTPS account origin before deploying that Worker.
+- Review account communications, installers, desktop icons, web previews and native store submissions again against the exact release. Passing these checks does not establish registered trademark rights, exclusive ownership of generated artwork or approval for commercial distribution.

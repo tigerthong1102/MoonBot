@@ -1,10 +1,11 @@
+// Modified for StartupBot.
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import ts from "@typescript/typescript6";
 import { describe, expect, it } from "vitest";
 import { locales } from "../src/locales/index.ts";
 
-const retired = /\b(?:OpenMausBot|MausBot|Mausbot)\b/;
+const retired = /\b(?:OpenMausBot|MausBot|Mausbot|SupaMaus|Supamaus)\b/;
 const exceptions: Record<string, readonly string[]> = {
   // Persisted desktop-entry ownership marker and launcher folder used by earlier releases.
   "electron/app-install/launchers.mjs": ["X-OpenMausBot-LocalApp"],
@@ -30,7 +31,7 @@ describe("StartupBot product text", () => {
     const found: string[] = [];
     for (const [locale, catalog] of Object.entries(locales)) {
       for (const [key, value] of Object.entries(catalog)) {
-        if (/OpenMausBot|MausBot|Mausbot/.test(String(value))) found.push(`${locale}:${key}`);
+        if (/OpenMausBot|MausBot|Mausbot|SupaMaus|Supamaus/.test(String(value))) found.push(`${locale}:${key}`);
       }
     }
     expect(found).toEqual([]);
@@ -38,7 +39,8 @@ describe("StartupBot product text", () => {
 
   it("permits old names only in bounded compatibility, attribution and OSS dependency literals", () => {
     const files = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard"], { encoding: "utf8" }).split("\n")
-      .filter(file => (/^(?:src|server|electron|companion|relay|shared|packages\/phone-protocol\/src)\//.test(file) || file === "scripts/mcp-server.ts")
+      .filter(file => (/^(?:src|server|electron|companion|relay|shared|packages\/phone-protocol\/src)\//.test(file) || file === "scripts/mcp-server.ts" ||
+        ["cloudflare/control-plane/src/auth.ts", "cloudflare/control-plane/src/email.ts", "apps/ai-pilot/cloudflare-pilot-handoff.mjs"].includes(file))
         && /\.(?:[cm]?js|tsx?)$/.test(file) && !/(?:\.test\.|\.node-test\.|\/testing\/|\/test\/|\.d\.[cm]?ts$)/.test(file));
     const found: string[] = [];
     for (const file of files) {

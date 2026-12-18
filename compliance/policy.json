@@ -156,6 +156,11 @@
       "category": "A",
       "sha256": "acf73a6e8dd59f121a74c72eb31e60d8bd1525334f000d7d95eb2fdd2d210175",
       "evidence": "First-party isolated test hook. Imports only node:module and the OSS interface. Excluded by tsconfig.server.build.json."
+    },
+    "connector/package.json": {
+      "category": "A",
+      "sha256": "177ac653e6df4ca6249fc6bf161a81247aeaf49590f1bfb3c690d045e584a5cf",
+      "evidence": "BRANDING_AUDIT.md. Description only. Private package, CLI name, Apache-2.0 license and dependencies unchanged."
     }
   },
   "imports": {},
@@ -224,5 +229,6 @@
         "evidence": "Notice packaging only. See compliance/README.md and third_party/android for the BSD texts."
       }
     }
-  }
+  },
+  "artworkSha256": "77df8583b49864e031cefb62fbea7543117a3fac2826e9085e8b889861a95ff9"
 }

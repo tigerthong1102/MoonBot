@@ -669,6 +669,12 @@ describe("Better Auth email OTP and bearer boundary", () => {
       otp: "12345678",
       type: "sign-in",
     });
+    expect(message.from.name).toBe("StartupBot");
+    for (const type of ["sign-in", "email-verification", "forget-password", "change-email"] as const) {
+      const mail = buildOTPEmail("noreply@example.com", { email: "recipient@example.com", otp: "12345678", type });
+      expect(mail.subject).toContain("StartupBot");
+      expect(JSON.stringify(mail)).not.toMatch(/(?:Open)?MausBot|SupaMaus/i);
+    }
     expect(message.text).toContain("12345678");
     expect(message.html).toContain("12345678");
 

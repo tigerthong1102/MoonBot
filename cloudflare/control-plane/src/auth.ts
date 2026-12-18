@@ -10,7 +10,7 @@ export function createAuth(
   ctx: ExecutionContext,
   config: Pick<ControlPlaneConfig, "authBaseURL" | "allowedOrigins" | "emailFrom">,
   requestId: string,
-  brand: "OpenMausBot" | "StartupBot" = "OpenMausBot",
+  brand: "StartupBot" = "StartupBot",
   language = "en",
 ) {
   return betterAuth({

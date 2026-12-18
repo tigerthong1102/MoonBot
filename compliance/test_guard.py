@@ -27,6 +27,14 @@ class Boundaries(unittest.TestCase):
         for oid in self.guard.forbidden:
             self.assertTrue(list(self.guard.violations('renamed.dat',oid,b'x',False)))
 
+    def test_upstream_artwork_cannot_return_under_a_local_name(self):
+        marks = json.loads((ROOT / 'compliance/upstream-artwork.json').read_bytes())
+        for prefix in ['android/', 'ios/', 'build/', 'src/assets/mausbot-steel/']:
+            oid = next(oid for oid, record in marks.items() if record['path'].startswith(prefix))
+            for changed in [True, False]:
+                self.assertIn('excluded path or blob', list(self.guard.violations('resources/new-icon.png', oid, b'', changed)))
+        self.assertFalse(list(self.guard.violations('licenses/NOTICE', '0'*40, b'OpenMausBot attribution', False)))
+
     def test_similar_copy_with_changed_name_format_and_header(self):
         self.assertTrue(self.problems('tools/billing.bin',b'new header\n'+self.payload.replace(b' ',b'; ')))
         self.assertTrue(self.problems('compiled.js',self.payload[80:550]))

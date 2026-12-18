@@ -309,6 +309,8 @@ The [GitHub Copilot engine checks](copilot-engine.md) cover its ACP catalog,
 model and effort selection, sign-in detection, and moving a bot or conversation
 between Claude, Copilot and a custom ACP agent with fake engines.
 
+The [StartupBot analytics checks](startupbot-ga4.md) cover consent, event filtering and isolated Firebase builds.
+
 The [standalone draft restore rehearsal](mobile-restore-rehearsal.md) checks
 scoped draft invalidation and demonstrates remaining risks on disposable backups.
 

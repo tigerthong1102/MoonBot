@@ -1,6 +1,6 @@
 import type { RoomThreadCloser, RoomThreadOwner } from "../shared/room-threads.ts";
 import { endHeldUnread, isReply } from "./held-unread.ts";
-import { boardChair, boardLeader, boardMembers } from "./room-council.ts";
+import { boardChair, boardLeader } from "./room-council.ts";
 import type { BotRecord, GroupRecord, GroupTaskRecord, Store } from "./store.ts";
 
 type Line = { role: string; kind?: string };
@@ -13,11 +13,11 @@ const closesAtTurnEnd = new Map<string, { by: RoomThreadCloser; revision?: numbe
 export function mayFinishRoomTask(store: Pick<Store, "bot">, room: GroupRecord, task: GroupTaskRecord, botId: string) {
   if (!room.memberIds.includes(botId) || task.archivedAt !== undefined) return false;
   if (!task.kenBrief?.next && !task.kenBrief?.blocker) return true;
-  const members = room.memberIds.map(id => store.bot(id)).filter((b): b is BotRecord => !!b);
-  if (!members.some(boardLeader)) return true;
-  const chairs = boardMembers(members, room.kenBoardIds).filter(boardLeader);
+  const leaders = room.memberIds.map(id => store.bot(id)).filter((b): b is BotRecord => !!b && boardLeader(b));
+  if (!leaders.length) return true;
+  const chairs = leaders.filter(leader => room.kenBoardIds?.includes(leader.id));
   const selected = room.defaultResponder.kind === "member" ? room.defaultResponder.botId : undefined;
-  return boardChair(chairs, selected)?.id === botId;
+  return boardChair(chairs.length ? chairs : leaders, selected)?.id === botId;
 }
 
 export function setRoomThreadClosed(store: Pick<Store, "patchGroupTask">, groupId: string, threadId: string, by: RoomThreadCloser | null) {

@@ -74,6 +74,25 @@ describe("task picker IME keyboard handling", () => {
     delete document.documentElement.dataset.reducedMotion;
   });
 
+  it("fits the entire menu under the trigger and inside narrow windows", () => {
+    const item = host.querySelector<HTMLButtonElement>("[data-thread-status]")!;
+    const menu = item.parentElement!;
+    const rect = vi.spyOn(menu.parentElement!, "getBoundingClientRect").mockReturnValue(new DOMRect(120, 40, 100, 44));
+    try {
+      vi.stubGlobal("innerWidth", 560);
+      vi.stubGlobal("innerHeight", 520);
+      window.dispatchEvent(new Event("resize"));
+      expect(menu.style.maxHeight).toBe("424px");
+      expect(menu.style.right).toBe("-88px");
+      vi.stubGlobal("innerWidth", 300);
+      window.dispatchEvent(new Event("resize"));
+      expect(menu.style.width).toBe("284px");
+    } finally {
+      rect.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("returns focus to All threads after dismissing Status", () => {
     const trigger = host.querySelector<HTMLButtonElement>("button")!;
     const item = host.querySelector<HTMLButtonElement>("[data-thread-status]")!;

@@ -1774,6 +1774,19 @@ final class Session: ObservableObject {
         }
     }
 
+    func addAdvisors(to current: Room, ids: [String]) async -> Room? {
+        let requestGeneration = runtimeGeneration
+        guard let client else { return nil }
+        do {
+            let room = try currentResult(try await client.addAdvisors(to: current, ids: ids), using: client, generation: requestGeneration)
+            state.apply(.room(room))
+            return room
+        } catch {
+            if isCurrent(client, generation: requestGeneration) { actionError = error.localizedDescription }
+            return nil
+        }
+    }
+
     @discardableResult
     func assignSection(name: String, botIds: [String]) async -> [Bot]? {
         let requestGeneration = runtimeGeneration

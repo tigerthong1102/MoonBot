@@ -1,5 +1,30 @@
 import { expect, it } from "vitest";
-import { councilRequest, councilSeat, runCouncil, seats } from "./room-council.ts";
+import { boardPatch, boardState, councilRequest, councilSeat, runCouncil, seats } from "./room-council.ts";
+
+it("requires an explicit chair with two CEOs and excludes the other CEO from both rounds", async () => {
+  const calls: string[] = [];
+  const member = (id: string, seat: "Ken" | "Claude" | "Grok") => ({
+    id, seat, model: id, ceo: seat === "Ken", title: seat === "Ken" ? "CEO" : "",
+    ask: async () => { calls.push(id); return "Assess"; },
+  });
+  const members = [member("a", "Ken"), member("b", "Ken"), member("c", "Claude"), member("d", "Grok")];
+  const ask = (chairId?: string) => runCouncil({ members, board: true, critique: true, question: "Approve?",
+    signal: new AbortController().signal, post: () => {}, notice: () => {}, chairId });
+  expect(boardState(members, undefined, x => x)).toBe("setup");
+  expect(boardState(members, "b", x => x)).toBe("ready");
+  expect(boardState(members, "b", x => x.id === "b" ? undefined : x)).toBe("setup");
+  await ask();
+  expect(calls).toEqual([]);
+  await ask("b");
+  expect(calls).toEqual(["c", "d", "c", "d", "b"]);
+  calls.length = 0;
+  members[2]!.model = "vendor/B";
+  expect(boardState(members, "b", x => x)).toBe("setup");
+  await ask("b");
+  expect(calls).toEqual([]);
+  await ask("a");
+  expect(calls).toEqual(["c", "d", "c", "d", "a"]);
+});
 
 it("requires all three distinct seats before spending anything and rejects unsupported agent drivers", async () => {
   expect(councilSeat("grok-acp", "grok-agent")).toBeUndefined();
@@ -23,4 +48,54 @@ it("keeps a missing ballot out of the chair’s evidence and preserves minority 
   expect(summary).toContain('"text":"hold"');
   expect(summary).toContain('"text":"launch"');
   expect(summary).not.toContain('"seat":"Grok"');
+});
+
+it("requires an explicit board and an independent quorum before Ken can decide", async () => {
+  expect(councilRequest("Board advice")).toBeNull();
+  expect(councilRequest("/council Budget")).toEqual({ question: "Budget", critique: false });
+  expect(councilRequest("/council --critique Budget")).toEqual({ question: "Budget", critique: true });
+  expect(councilRequest("/council --board Budget")).toEqual({ question: "Budget", critique: true, board: true });
+  const pitches: string[] = [], votes: string[] = [], notices: string[] = [];
+  const peer = (seat: typeof seats[number], id: string) => ({ seat, id, model: id, ask: async (prompt: string) => {
+    pitches.push(prompt);
+    if (prompt.includes("Critique the arguments") && seat === "Claude") throw Error("Offline");
+    return "Hold";
+  } });
+  const head = { ...peer("GPT", "ken"), ceo: true, ask: async () => { votes.push("CEO"); return "Decision"; } };
+  const input = { question: "Change process?", board: true, critique: true, signal: new AbortController().signal,
+    post: () => {}, notice: (message: string) => notices.push(message) };
+  await runCouncil({ ...input, members: [head, peer("Claude","a"), peer("Claude","b")] });
+  expect(pitches).toEqual([]);
+  await runCouncil({ ...input, members: [head, peer("Claude","a"), peer("Grok","b")] });
+  expect(pitches).toHaveLength(4);
+  expect(votes).toEqual([]);
+  expect(notices.at(-1)).toContain("At least two");
+});
+
+it("uses distinct models from one family only for a saved board and keeps ballot attribution separate", async () => {
+  const posts: string[] = [], notices: string[] = [], prompts: string[] = [];
+  const members = ["gpt-chief", "gpt-a", "gpt-b"].map((model, i) => ({
+    id: String(i), title: i ? "" : "CEO", model, ceo: i === 0, seat: i ? "GPT" as const : "Ken" as const,
+    ask: async (prompt: string) => { prompts.push(prompt); return model; },
+  }));
+  const ids = members.map(m => m.id);
+  const patch = () => boardPatch({ kenBoardIds: ids, expectedKenBoardIds: [], expectedMemberIds: ids },
+    { memberIds: ids }, ids, id => members[Number(id)]);
+  expect(boardState(members, "0", x => x)).toBe("setup");
+  expect(boardState(members, "0", x => x, true)).toBe("ready");
+  const run = () => runCouncil({ board: true, selectedCount: 3, critique: true, question: "Reallocate?",
+    members, signal: new AbortController().signal, post: m => posts.push(m.model), notice: n => notices.push(n) });
+  expect(patch()).toEqual({ kenBoardIds: ids });
+  await run();
+  expect(posts).toEqual(["gpt-a", "gpt-b", "gpt-a", "gpt-b", "gpt-chief"]);
+  expect(prompts[2]).toContain("You are GPT · gpt-a.");
+  expect(prompts[3]).toContain("You are GPT · gpt-b.");
+  members[2]!.model = "vendor/GPT-A";
+  expect(patch).toThrow();
+  expect(boardState(members, "0", x => x, true)).toBe("setup");
+  await run();
+  members.pop();
+  await run();
+  expect(notices).toHaveLength(2);
+  expect(prompts).toHaveLength(5);
 });

@@ -1583,6 +1583,10 @@ class Session(
         _state.update { it.apply(Frame.Bot(bot)) }
     }) { it.createBot() }
 
+    suspend fun addAdvisors(current: Room, ids: List<String>): Room? = requestCurrent(apply = { room ->
+        _state.update { it.apply(Frame.Room(room)) }
+    }) { it.addAdvisors(current, ids) }
+
     suspend fun createRoom(name: String?, memberIds: List<String>): Room? = requestCurrent(apply = { room ->
         _state.update { it.apply(Frame.Room(room)) }
     }) { it.createRoom(name, memberIds) }

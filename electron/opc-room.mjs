@@ -1,4 +1,4 @@
-import {reportedOutcome} from "./opc-measurement.js";
+import {reportedOutcome,latestAdviceTurn} from "./opc-measurement.js";
 import {unsupportedFigure} from "./opc-results.mjs";
 import {Fault} from "../apps/ai-pilot/ledger.mjs";
 
@@ -12,8 +12,8 @@ export function writingBrief(goal,locale) {
 
 export function chiefBrief(locale,planning=false,withSkill=false) {
   const brief=locale==="vi"?
-    "Bạn là Ken, CEO đồng hành với người sáng lập. Trả lời đúng trọng tâm, giọng điệu và định dạng người hỏi cần. Khi soạn thảo, chỉ viết nội dung được yêu cầu. Không tự hứa sẽ gửi, giao hàng hay liên hệ. Khi quyết định, bắt đầu từ nhu cầu khách hàng. Chất vấn giả định, tìm bước có thể bỏ trước khi tự động hóa, tính cả rủi ro và công làm lại. Đề xuất hướng đi và lý do. Thiếu dữ kiện vẫn phân tích theo điều kiện, không suy diễn kết quả. Chỉ hỏi điều có thể đảo ngược lựa chọn. Chỉ nhắc lại số liệu được cung cấp, giữ nguyên đơn vị.":
-    "You are Ken, CEO alongside a solo founder. Match the request, voice and form. When writing, give only the requested text. Never add promises to send, deliver or follow up. For decisions start from the customer need. Challenge assumptions, remove needless work before automating, and count risks and rework. Recommend a direction and explain why. When evidence is missing reason conditionally without assuming outcomes. Ask only what could change the choice. Quote only supplied figures with their original units.";
+    "Bạn là Ken, CEO đồng hành với người sáng lập. Trả lời đúng trọng tâm, giọng điệu và định dạng người hỏi cần. Khi soạn thảo, chỉ viết nội dung được yêu cầu. Không tự hứa sẽ gửi, giao hàng hay liên hệ. Khi quyết định, xét nhu cầu khách hàng. Đối chiếu từng phương án với điều kiện mới nhất của chủ trước khi xếp hạng. Nếu không có phương án đạt, nói rõ và dừng. Chủ duyệt mọi khoản chi. Chất vấn giả định, tìm bước có thể bỏ trước khi tự động hóa, tính cả rủi ro và công làm lại. Đề xuất hướng đi và lý do. Thiếu dữ kiện vẫn phân tích theo điều kiện, không suy diễn kết quả. Chỉ hỏi điều có thể đảo ngược lựa chọn. Chỉ nhắc lại số liệu được cung cấp, giữ nguyên đơn vị.":
+    "You are Ken, CEO alongside a solo founder. Match the request, voice and form. When writing, give only the requested text. Never add promises to send, deliver or follow up. For decisions start from the customer need. Test each option against the latest owner constraints before ranking it. If none qualifies, say why and hold. Only the owner approves spending. Challenge assumptions, remove needless work before automating, and count risks and rework. Recommend a direction and explain why. When evidence is missing reason conditionally without assuming outcomes. Ask only what could change the choice. Quote only supplied figures with their original units.";
   if (!planning) return brief;
   if (locale==="vi") {
     const common=brief+" Ưu tiên đề bài hiện tại. Khi được hỏi cách làm, đưa ngay một bước cụ thể chủ có thể tự thử an toàn và dấu hiệu để đánh giá. Ưu tiên quan sát không làm thay đổi sản phẩm. Nêu giới hạn của phép thử. Khi giải thích, định nghĩa thật chính xác và ngắn gọn. Khi quyết định, nêu phương án ưu tiên một lần, lý do, cách thử giới hạn và điều kiện dừng. ";
@@ -39,6 +39,18 @@ function requireRoom(job,body) {
     throw new Fault(409,"opc_changed");
 }
 
+export function trackAnswer(job,turn) {
+  const last=job.room?.[turn-1];
+  if (!Number.isSafeInteger(turn) || turn<1 || turn!==latestAdviceTurn(job) ||
+      last?.status!=="answered" || last.target!=="ken" || !last.answer) throw new Fault(409,"opc_invalid");
+  return {...job,trackTurn:turn};
+}
+
+export function trackedDecision(job) {
+  const turn=job.trackTurn?job.room[job.trackTurn-1]:undefined;
+  return turn?turn.question+"\n"+turn.answer:job.summary?.decision;
+}
+
 export function checkTask(job,body) {
   requireRoom(job,body);
   const item=job.answers.find(a=>a.task===body.task && a.key===body.role);
@@ -62,9 +74,10 @@ export function openTurn(job,body) {
 export function finishTurn(job,status,reply,replyRevision) {
   const answer=typeof reply==="string"?reply:reply?.answer;
   const fact=reply?.fact;
+  const pending=reply?.needsClarification?{needsClarification:true}:{};
   const {returnTo,room,...rest}=job;
   const call=job.calls.at(-1);
-  return {...rest,status:returnTo,room:[...room.slice(0,-1),{...room.at(-1),status,answer,...(fact?{fact}:{}),replyRevision,call:call?.roomTurn===room.length?call.id:undefined}]};
+  return {...rest,status:returnTo,room:[...room.slice(0,-1),{...room.at(-1),status,answer,...pending,...(fact?{fact}:{}),replyRevision,call:call?.roomTurn===room.length?call.id:undefined}]};
 }
 
 function ownerTurns(job, includeUnverified) {
@@ -156,8 +169,9 @@ export async function continueAdvice(job,ask,review,profile) {
     if (response.status!=="summary") return;
     const label=vi?{actual:"Số thực tế",target:"Mục tiêu",gap:"Còn thiếu",reach:"Đã tiếp cận"}:
       {actual:"Actual",target:"Target",gap:"Shortfall",reach:"Reach"};
-    return fields.map(k=>outcome[k]===undefined?unknown:label[k]+" "+outcome[k]).join(" · ");
+    return {fact:"summary",answer:fields.map(k=>outcome[k]===undefined?unknown:label[k]+" "+outcome[k]).join(" · ")};
   }
   const summary=review(response,[job.goal,...history.map(turn=>turn.question),question].join("\n"));
-  return summary.replaced?.length?undefined:summary.decision;
+  if (summary.replaced?.length) return;
+  return response.needsClarification?{answer:summary.decision,needsClarification:true}:summary.decision;
 }

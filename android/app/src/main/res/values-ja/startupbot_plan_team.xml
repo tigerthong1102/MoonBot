@@ -21,6 +21,6 @@
     <string name="team_wait">処理中…</string>
     <string name="team_note">5つの分析とまとめ。各ステップは手動で開始します。</string>
     <string name="team_auto">チームとモデルの選択をKenに任せる</string>
-    <string name="team_auto_note">各ステップで承認が必要です。最大7ステップです。</string>
+    <string name="team_auto_note">各ステップで承認が必要です。最大11ステップです。</string>
     <string name="team_audit">独立した検証</string>
 </resources>

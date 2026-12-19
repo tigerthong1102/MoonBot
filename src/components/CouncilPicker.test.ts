@@ -4,6 +4,7 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 import { advisoryPrefix, roomQuestion } from "@/lib/replies";
+import { KenCycle } from "./KenCycle";
 import { CouncilPicker } from "./CouncilPicker";
 
 import { boardRoster } from "./KenBoardSetup";
@@ -93,6 +94,49 @@ it("binds operating reviews to the visible task when the group is focused elsewh
     expect(save).not.toHaveBeenCalledWith("/api/ken-reviews/team/main");
   } finally {
     root.unmount();
+    vi.unstubAllGlobals();
+    save.mockReset();
+  }
+});
+
+it("allows the owner to replace removed staff and advisers without silently appointing anyone", async () => {
+  const node = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(node);
+  try {
+    vi.stubGlobal("ogb", { platform: "darwin" });
+    const seats = ["ken", "retained", "new-ops", "original", "new-adviser"].map(id => ({
+      id, name: id, specialty: id, model: "selected-" + id, connection: "current", instance: "source", chair: id === "ken",
+    }));
+    save.mockResolvedValue({ seats, schedule: { state: "paused", due: Date.now(), members: seats,
+      config: { chair: "ken", staff: ["retained", "removed-ops"], advisers: ["original", "removed-seat"],
+        goal: "Margin", unit: "EUR", warning: 8, everyDays: 30, seats: 2 } } });
+    flushSync(() => root.render(createElement(KenCycle, { group: { id: "team" } as Group, threadId: "fork", closed: false })));
+    const review = node.querySelector("details")!;
+    flushSync(() => { review.open = true; review.dispatchEvent(new Event("toggle")); });
+    await vi.waitFor(() => expect(node.querySelector("button")).toBeTruthy());
+    flushSync(() => node.querySelector("button")!.click());
+    const saveButton = node.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    expect(saveButton.disabled).toBe(true);
+    const sections = node.querySelectorAll("form section");
+    const choose = (index: number, id: string) => {
+      const el = Array.from(sections[index]!.querySelectorAll("label")).find(l => l.querySelector("bdi")?.textContent === id)!;
+      const input = el.querySelector("input")!;
+      expect(input.checked).toBe(false);
+      flushSync(() => input.click());
+    };
+    choose(0, "new-ops");
+    expect(saveButton.disabled).toBe(true);
+    choose(1, "new-adviser");
+    expect(saveButton.disabled).toBe(false);
+    flushSync(() => node.querySelector("form")!.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true })));
+    await vi.waitFor(() => expect(node.querySelector("form")).toBeNull());
+    const sent = JSON.parse(save.mock.calls.find(call => call[1]?.method === "POST")![1].body);
+    expect(sent.data.staff).toEqual(["retained", "new-ops"]);
+    expect(sent.data.advisers).toEqual(["original", "new-adviser"]);
+    expect(sent.approval.map((p: { id: string }) => p.id)).toEqual(seats.map(p => p.id));
+  } finally {
+    root.unmount();
+    node.remove();
     vi.unstubAllGlobals();
     save.mockReset();
   }

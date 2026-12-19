@@ -160,12 +160,15 @@ export function kenReviews(input: Host) {
       if (type === "setup" || type === "update") {
         if ((type === "setup") !== !s || (s && (running.has(s) || s.latest)) || (!s && list.length >= 100)) throw new Error("Busy");
         const config = mandate.parse(data);
-        const created = startSchedule(groupId, threadId, config, current(groupId, threadId).seats);
+        const { seats } = current(groupId, threadId);
+        const created = startSchedule(groupId, threadId, config, seats);
         if (!approval || !approved(created, approval) || config.first < now() - DAY) throw new Error("Approval missing");
         validate(created);
         if (s) {
-          if (config.warning !== s.config.warning || config.unit !== s.config.unit || config.chair !== s.config.chair)
+          if (config.warning !== s.config.warning || config.unit !== s.config.unit)
             throw new Error("Cannot change scoring basis");
+          if (config.chair !== s.config.chair && seats.some(v => v.chair && v.id === s.config.chair))
+            throw new Error("Current chair is still available");
           list[list.indexOf(s)] = { ...created, reassign: true, results: s.results, observations: s.observations,
             key: randomUUID(), revision: s.revision + 1 };
         } else list.push({ ...created, key: randomUUID() });

@@ -31,10 +31,14 @@ function Setup({ snapshot, group, submit, busy, cancel }: {
   const { seats, schedule, shared } = snapshot;
   const old = schedule?.config;
   const chiefs = seats.filter(p => p.chair);
-  const [chair, setChair] = useState(old?.chair ?? (chiefs.length === 1 ? chiefs[0]!.id : ""));
-  const [staff, setStaff] = useState(old?.staff ?? []);
+  // Only retain assignments the owner can still see and edit. Do not add a
+  // replacement or switch to a different chair without an explicit selection.
+  const available = (ids: string[]) => ids.filter(id => seats.some(p => p.id === id && !p.chair));
+  const incumbent = chiefs.find(p => p.id === old?.chair);
+  const [chair, setChair] = useState(incumbent?.id ?? (!old && chiefs.length === 1 ? chiefs[0]!.id : ""));
+  const [staff, setStaff] = useState(() => available(old?.staff ?? []));
   const [council, setCouncil] = useState(Boolean(old?.advisers.length));
-  const [advisers, setAdvisers] = useState(old?.advisers ?? seats.filter(p => !p.chair && group.kenBoardIds?.includes(p.id)).map(p => p.id));
+  const [advisers, setAdvisers] = useState(() => available(old?.advisers ?? group.kenBoardIds ?? []));
   const [cases, setCases] = useState(JSON.stringify(old?.twin?.precedents ?? []));
   const [twin, setTwin] = useState(Boolean(old?.twin));
   const selected = council ? advisers : [];
@@ -63,7 +67,7 @@ function Setup({ snapshot, group, submit, busy, cancel }: {
     seats.filter(p => !p.chair).map(p => <label key={p.id} className="flex min-h-10 items-center gap-2">
       <input type="checkbox" checked={chosen.includes(p.id)} disabled={!chosen.includes(p.id) && (other.includes(p.id) || chosen.length >= max)}
         onChange={() => set(toggle(chosen, p.id))} />
-      <span className="min-w-0 break-words"><bdi>{p.name}</bdi> <small className="text-ink-secondary">{p.specialty} · {p.model}</small></span>
+      <span className="min-w-0 break-words"><bdi>{p.name}</bdi> <small className="text-ink-secondary">{p.specialty !== p.name && p.specialty + " · "}{p.model}</small></span>
     </label>);
   return <form onSubmit={save} className="mt-3">
     <fieldset className="space-y-3" disabled={busy}>
@@ -74,14 +78,14 @@ function Setup({ snapshot, group, submit, busy, cancel }: {
         <label>{t("routines.trigger.schedule")}<input className={field} type="datetime-local" name="first" required defaultValue={date}/></label>
         <label>{t("room.review.cadence")}<input type="number" required className={field} min={1} max={365} name="everyDays" defaultValue={old?.everyDays ?? 7}/></label>
       </div>
-      <label className="block">CEO<Select className="mt-1 w-full" value={chair} required disabled={!!old} onChange={e => setChair(e.target.value)}>
+      <label className="block">CEO<Select className="mt-1 w-full" value={chair} required disabled={!!incumbent} onChange={e => setChair(e.target.value)}>
         <option value="">—</option>{chiefs.map(p => <option key={p.id} value={p.id}>{p.name} · {p.model}</option>)}
       </Select></label>
       <section><strong>{t("room.review.staff")} · {staff.length}/2+</strong>{choices(staff, selected, setStaff, 10)}</section>
       <label className="flex items-center gap-2"><input type="checkbox" checked={council} onChange={() => setCouncil(!council)}/>AI Council</label>
       {council && <section>
         {choices(advisers, staff, setAdvisers, 12)}
-        <label>AI Council<Select className="mt-1 w-full" name="seats" defaultValue={old?.seats ?? 2}><option>2</option><option disabled={advisers.length < 3}>3</option></Select></label>
+        <label>{t("room.panel.members")}<Select className="mt-1 w-full" name="seats" defaultValue={old?.seats ?? 2}><option>2</option><option disabled={advisers.length < 3}>3</option></Select></label>
       </section>}
       <label className="flex items-center gap-2"><input type="checkbox" checked={twin} onChange={() => setTwin(!twin)}/>AI Twin</label>
       {twin && <section className="space-y-2">

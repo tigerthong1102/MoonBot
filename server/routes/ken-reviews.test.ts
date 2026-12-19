@@ -23,7 +23,7 @@ function make() {
   const statement = { asOf: first, source: "Bank A", unit: "CAD", opening: 60, receipts: 40, payments: 20, statement: 80,
     restricted: 10, due: 30, receivables: 900, floor: 25, capacity: [1], limit: 1, offers: [], risks: [], context: "Internal" };
   const control = { connection: "connection1", capped: false, closed: false, paused: false, shared: "Earlier case", cap: 1000, now: first };
-  const room = { id: "group", name: "One", memberIds: people.map(p => p.id) };
+  const room = { id: "group", name: "One", get memberIds() { return people.map(a => a.id); } };
   const store = {
     group: () => room, groupTaskByThread: () => ({ closedAt: control.closed ? first : undefined }),
     boundedActivePath: () => [], roomPulse: () => undefined,
@@ -36,7 +36,7 @@ function make() {
     book, eligible: ((id: string) => {
       const actor = people.find(a => a.id === id);
       if (!actor || control.paused) return;
-      return { bot: { id, name: id }, instance, seat: id === "ken" ? "Ken" : "GPT", model: actor.model,
+      return { bot: { id, name: id }, instance, seat: id.startsWith("ken") ? "Ken" : "GPT", model: actor.model,
         async call(prompt: string, opts: { timeoutMs: number; beforeRequest(): void; requireIsolatedText: boolean; onUsage(usage: unknown): void }) {
           opts.beforeRequest();
           expect(opts.timeoutMs).toBe(240000);
@@ -132,6 +132,22 @@ it("keeps a closed task's existing record readable and removable without letting
   for (const action of ["pause", "update", "resume", "statement", "close"]) expect((await x.submit(action)).code).toBe(409);
   expect((await x.submit("remove")).code).toBe(200);
   expect((await x.request()).schedule).toBeUndefined();
+});
+
+it("requires a fresh selection and consent to replace an unavailable chair without losing results", async () => {
+  const x = make();
+  await x.request(x.setup);
+  await x.submit("statement", x.statement);
+  await x.tick();
+  const successor = { ...x.people[0], id: "ken-next" };
+  x.people.push(successor);
+  const { key, revision } = (await x.request()).schedule!;
+  const replace = () => x.request({ key, revision, action: "update", data: { ...x.setup.data, chair: successor.id },
+    approval: x.people.filter(p => p.id !== "ken") });
+  expect((await replace()).code).toBe(409);
+  x.people.shift();
+  expect((await replace()).code).toBe(200);
+  expect((await x.request()).schedule?.count).toBe(1);
 });
 
 it("pins the approved lesson when a newer answer exists and keeps scores after reapproval", async () => {

@@ -21,7 +21,7 @@ import { WORKSPACE_BACKUP_CLIENT_KEYS } from "../shared/workspace-backup-client.
 import { INSTRUCTION_FILE, restoreWorkspacePaths, validRelative, ensurePrivateBackupFolder as folder } from "./workspace-backup-paths.ts";
 import { cjkSearchText } from "./cjk-search.ts";
 export { EXCLUDED } from "./workspace-backup-policy.ts";
-import { EXCLUDED, WAITS_FILE, setAsideRegistryCopy, threadRowsFile, browserProfileFolder, bytecodeCache, carriedTwice, dataEngineSpillPath, dataRelativePath, dataRelativePaths, examplePaths, ephemeralWorkspaceTokenPath, excludedWorkspaceAuthPath, installedDependencyFolder, legacyMailboxCredentialPath, managedTaskSkillLink, pathUnder, portableWorkspaceConfig, redownloadedOrgLibraryPath, restoredWorkspaceConfig, topLevelLinksOut, type FollowedTopLevelLink, EXCLUSION_NOTES, RESTORE_WARNING } from "./workspace-backup-policy.ts";
+import { EXCLUDED, WAITS_FILE, setAsideRegistryCopy, threadRowsFile, browserProfileFolder, bytecodeCache, carriedTwice, dataEngineSpillPath, dataRelativePath, dataRelativePaths, examplePaths, ephemeralWorkspaceTokenPath, excludedWorkspaceAuthPath, installedDependencyFolder, legacyMailboxCredentialPath, managedTaskSkillLink, pathUnder, portableWorkspaceConfig, redownloadedOrgLibraryPath, restoredWorkspaceConfig, runtimeWriteTemp, topLevelLinksOut, type FollowedTopLevelLink, EXCLUSION_NOTES, RESTORE_WARNING } from "./workspace-backup-policy.ts";
 import { omittedAsTeamPrivate, routinesWithoutTeamPrivate, stripTeamPrivate, TEAM_PRIVATE_NOTE, teamPrivateAttachments, teamPrivateThreads, withoutTeamPrivate, assertTeamAttachmentInventory, teamAttachmentInventory, readPrivateTeamAppEvents } from "./workspace-backup-team-private.ts";
 import { flushLaterSaves } from "./save-batch.ts";
 import { materializedRegistryRecords, readRegistryFolder, type RegistryPart } from "./registry-folder.ts";
@@ -302,7 +302,7 @@ export async function createWorkspaceBackupSnapshot(dataDir: string, options: Cr
     }
     const walk = (directory: string, prefix = "", chain: string[] = [root]) => {
       for (const name of readdirSync(directory).sort()) {
-        if (!prefix && (excluded(name) || LEGACY_SIDECARS.has(name))) continue;
+        if (!prefix && (excluded(name) || runtimeWriteTemp(name) || LEGACY_SIDECARS.has(name))) continue;
         const path = prefix ? `${prefix}/${name}` : name;
         if (omitAppEvents && !prefix && appEventRoot(name)) continue;
         if (privacy && ["app-triggers.json", "app-triggers.json.held"].includes(path.toLowerCase()) && path !== path.toLowerCase()) throw new Error("Noncanonical Team app event ledger filename.");
@@ -977,5 +977,5 @@ export function removeWorkspaceBackupJob(dataDir: string, id: string): void {
 }
 
 export function omittedFromWorkspaceBackup(path: string): boolean {
-  return excluded(path.split("/")[0]) || excludedWorkspaceAuthPath(path) || ephemeralWorkspaceTokenPath(path) || redownloadedOrgLibraryPath(path) || dataEngineSpillPath(path);
+  return runtimeWriteTemp(path) || excluded(path.split("/")[0]) || excludedWorkspaceAuthPath(path) || ephemeralWorkspaceTokenPath(path) || redownloadedOrgLibraryPath(path) || dataEngineSpillPath(path);
 }

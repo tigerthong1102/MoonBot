@@ -221,12 +221,19 @@ export function carriedTwice(followed: readonly FollowedTopLevelLink[], target: 
   return followed.some((link) => pathUnder(target, link.target) !== undefined);
 }
 
+// The server can publish these machine-local records between readdir and lstat, even during export.
+export function runtimeWriteTemp(name: string): boolean {
+  return /^(?:engine-launches|prepared-threads)\.json\.\d+\.[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.tmp$/.test(name)
+    || /^listen-url\.json\.\d+\.tmp$/.test(name);
+}
+
 /** The top-level items of the data folder `root` (its real path) that link to a place outside it, as the backup follows
  * them. Read before the walk, so a link into one of them is judged the same whatever the names sort like. A dangling
  * link, or one to a folder holding `root`, is left out here; the backup itself refuses both. */
 export function topLevelLinksOut(root: string): FollowedTopLevelLink[] {
   const links: FollowedTopLevelLink[] = [];
   for (const name of readdirSync(root)) {
+    if (runtimeWriteTemp(name)) continue;
     const source = join(root, name);
     if (!lstatSync(source).isSymbolicLink()) continue;
     let target: string;

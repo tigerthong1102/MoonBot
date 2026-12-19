@@ -222,7 +222,7 @@ export function carriedTwice(followed: readonly FollowedTopLevelLink[], target: 
 }
 
 export function runtimeWriteTemp(name: string): boolean {
-  return /^(?:engine-launches|prepared-threads)\.json\.\d+\.[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.tmp$/.test(name)
+  return /^(?:engine-launches|prepared-threads|registry-history)\.json\.\d+\.[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.tmp$/.test(name)
     || /^listen-url\.json\.\d+\.tmp$/.test(name);
 }
 

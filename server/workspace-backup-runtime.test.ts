@@ -14,7 +14,7 @@ vi.mock("node:fs", async (original) => {
       if (path !== scan.root || options.length) return Reflect.apply(fs.readdirSync, fs, [path, ...options]);
       const names = fs.readdirSync(path);
       if (names.includes(scan.vanished)) {
-        fs.renameSync(join(path, scan.vanished), join(path, "engine-launches.json"));
+        fs.renameSync(join(path, scan.vanished), join(path, scan.vanished.slice(0, -suffix.length)));
       }
       return names;
     },
@@ -23,9 +23,10 @@ vi.mock("node:fs", async (original) => {
 
 const suffix = ".38773.b62c53fd-c1f6-40bf-aa02-5772b5023034.tmp";
 const engine = "engine-launches.json" + suffix;
-const temporary = [engine, "prepared-threads.json" + suffix, "listen-url.json.38773.tmp"];
+const registry = "registry-history.json" + suffix;
+const temporary = [engine, registry, "prepared-threads.json" + suffix, "listen-url.json.38773.tmp"];
 
-it("exports the workspace even if the engine publishes its launch list after directory enumeration", async () => {
+it.each([engine, registry])("exports the workspace even if %s is renamed after directory enumeration", async (pending) => {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "omb-runtime-export-")));
   const target = mkdtempSync(join(tmpdir(), "omb-runtime-stage-"));
   const password = "test workspace password";
@@ -33,18 +34,21 @@ it("exports the workspace even if the engine publishes its launch list after dir
   try {
     expect(() => backupEntryStat(join(root, "notes.tmp"), "notes.tmp")).toThrow(expect.objectContaining({ code: "ENOENT" }));
     for (const name of temporary) writeFileSync(join(root, name), "[]");
+    writeFileSync(join(root, "registry-history.json.notes.tmp"), "user notes");
     mkdirSync(join(root, folder));
     writeFileSync(join(root, folder, "keep"), "user folder");
     mkdirSync(join(root, "team-files"));
     writeFileSync(join(root, "team-files", engine), "user data");
     writeFileSync(join(root, "engine-launches.json.notes.tmp"), "ordinary file");
     scan.root = root;
-    scan.vanished = engine;
+    scan.vanished = pending;
     const archive = await createWorkspaceBackupSnapshot(root, { password, appVersion: "test" });
-    expect(existsSync(join(root, "engine-launches.json"))).toBe(true);
+    const published = pending.slice(0, -suffix.length);
+    expect(existsSync(join(root, published))).toBe(true);
     const staged = await stageWorkspaceBackup(target, archive.path, { password, currentAppVersion: "test" });
     const { data } = stagedWorkspaceData(target, staged.id);
-    for (const name of [...temporary, "engine-launches.json"]) expect(existsSync(join(data, name))).toBe(false);
+    for (const name of [...temporary, published]) expect(existsSync(join(data, name))).toBe(false);
+    expect(readFileSync(join(data, "registry-history.json.notes.tmp"), "utf8")).toBe("user notes");
     expect(readFileSync(join(data, folder, "keep"), "utf8")).toBe("user folder");
     expect(readFileSync(join(data, "team-files", engine), "utf8")).toBe("user data");
     expect(readFileSync(join(data, "engine-launches.json.notes.tmp"), "utf8")).toBe("ordinary file");
@@ -57,7 +61,7 @@ it("exports the workspace even if the engine publishes its launch list after dir
 
 it("omits only the runtime writers' root file patterns from backup and Cloud send inventories", () => {
   for (const name of temporary) expect(omittedFromWorkspaceBackup(name)).toBe(true);
-  for (const name of ["notes.json" + suffix, "engine-launches.json.notes.tmp", "listen-url.json.bak.tmp", "team-files/" + engine]) {
+  for (const name of ["notes.json" + suffix, "engine-launches.json.notes.tmp", "listen-url.json.bak.tmp", "team-files/" + engine, "team-files/" + registry, "registry-history.json.notes.tmp"]) {
     expect(omittedFromWorkspaceBackup(name)).toBe(false);
   }
 });

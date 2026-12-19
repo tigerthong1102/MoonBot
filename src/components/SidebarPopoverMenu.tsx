@@ -33,6 +33,7 @@ export interface SidebarMenuItem {
   compact?: boolean;
   /** a sentence that wraps instead of being cut short */
   wrap?: boolean;
+  keepTogether?: string;
   /** the row's tooltip, for what its one line leaves out */
   title?: string;
   onSelect: () => void;
@@ -99,6 +100,13 @@ export function nextMenuIndex(key: string, current: number, count: number): numb
   }
 }
 
+function rowText(text: string, term?: string) {
+  if (!term || !text.includes(term)) return text;
+  return text.split(term).flatMap((part, index) => index
+    ? [<bdi key={index} className="inline-block max-w-full align-bottom [overflow-wrap:anywhere]">{term}</bdi>, part]
+    : [part]);
+}
+
 function MenuRows({
   items,
   openSubmenu,
@@ -156,12 +164,12 @@ function MenuRows({
             )}
             {item.subtitle || item.note ? (
               <span className="flex min-w-0 flex-1 flex-col">
-                <span className={cn(item.wrap ? "break-words" : "truncate", item.large && "font-medium leading-[18px]")}>{item.label}</span>
+                <span className={cn(item.wrap ? "break-words" : "truncate", item.large && "font-medium leading-[18px]")}>{rowText(item.label, item.keepTogether)}</span>
                 {item.subtitle && <span className="truncate text-[12px] font-normal leading-4 text-ink-secondary">{item.subtitle}</span>}
-                {item.note && <span className="text-[12px] font-normal leading-snug text-ink-tertiary">{item.note}</span>}
+                {item.note && <span className="text-[12px] font-normal leading-snug text-ink-tertiary">{rowText(item.note, item.keepTogether)}</span>}
               </span>
             ) : (
-              <span className={cn("flex-1", item.wrap ? "min-w-0 break-words" : "truncate")}>{item.label}</span>
+              <span className={cn("flex-1", item.wrap ? "min-w-0 break-words" : "truncate")}>{rowText(item.label, item.keepTogether)}</span>
             )}
             {item.value && <span className="shrink-0 text-[13px] font-normal leading-[18px] tabular-nums text-ink-secondary">{item.value}</span>}
             {item.trailing}

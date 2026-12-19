@@ -2165,7 +2165,7 @@
   "cloudSend.move.stayedHere": "{name}: it only works on that computer, so bots here can't use it.",
   "cloudSend.move.phone": "Pair your phone with My Cloud",
   "cloudSend.move.homeAgain": "My Cloud has ended, so your bots are back on this computer. What you did on My Cloud is on its way back too.",
-  "cloudSend.move.back": "My Cloud has ended, so your bots are back on this computer, with what you did on My Cloud. Logins and keys you added on My Cloud didn't come back: add them here again if you need them.",
+  "cloudSend.move.back": "My Cloud has ended. Your bots and the work you did there are back on this computer. Credentials you added there, including logins and API keys, weren’t restored. Add them here again if needed.",
   "cloudSend.move.backLost": "My Cloud has ended, so your bots are back on this computer as they were when they moved. What you did on My Cloud since couldn't come back.",
   "cloudSend.move.backGone": "The Cloud your bots moved to has ended, so they're back on this computer as they were when they moved. Their automations are off: switch on the ones you want.",
   "cloudSend.move.elsewhere": "Your bots came back to {name}. This computer keeps its copy from {date}, with automations off.",

@@ -146,7 +146,23 @@ describe("the one-time move's line", () => {
     expect(moveLine({ phase: "done", phone: true, held: [] }, "local"), "the done line is My Cloud's").toBeNull();
     expect(moveLine({ phase: "home-again" }, "local")?.text).toContain("your bots are back on this computer");
     expect(moveLine({ phase: "back", lost: true }, "local")?.text).toContain("couldn't come back");
+    const returned = moveLine({ phase: "back" }, "local")?.text;
+    expect(returned).toContain("logins and API keys");
+    expect(returned).toContain("weren’t restored");
+    expect(returned).toContain("Add them here again if needed.");
     expect(moveLine({ phase: "back" }, "cloud")).toBeNull();
+  });
+
+  it("has distinct localized recovery outcomes and transfer details in each language", () => {
+    const rows = JSON.parse(readFileSync(new URL("../../shared/localization/registry.json", import.meta.url), "utf8")) as { shipping: boolean; id: string }[];
+    const keys = Object.keys(en).filter((key) => /^cloudSend\.(move|list|strip|result)\./.test(key) || key.startsWith("sidebar.account.mov"));
+    for (const { id } of rows.filter((row) => row.shipping)) {
+      const pack = JSON.parse(readFileSync(new URL(`../locales/${id}.json`, import.meta.url), "utf8")) as Record<string, string>;
+      expect(keys.filter((key) => !pack[key]?.trim()), id).toEqual([]);
+      const outcomes = ["homeAgain", "back", "backLost"].map((key) => pack[`cloudSend.move.${key}`]);
+      expect(new Set(outcomes).size, id).toBe(3);
+      expect(outcomes[1], id).toContain("API");
+    }
   });
 
   it("is in every language's own words", () => {

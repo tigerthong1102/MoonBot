@@ -46,5 +46,5 @@ export async function loadLocalePack(tag: string): Promise<LocalePack | undefine
 }
 
 export const localeChoices = shippedLanguages.map(({ id, native, english, aliases, tag }) => ({
-  code: id, label: native, english, search: [native, english, id, tag, ...aliases],
+  code: id, label: native, english, tag, search: [native, english, id, tag, ...aliases],
 }));

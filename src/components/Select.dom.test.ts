@@ -292,3 +292,19 @@ it("searches by native label, English name and id without changing selection whi
   expect(trigger().textContent).toBe("Tiếng Việt");
   expect(document.activeElement).toBe(trigger());
 });
+
+it("shows script tags without changing the saved Chinese language IDs", async () => {
+  const search = {
+    label: "Search", empty: "No results", terms: new Map<string, string[]>(),
+    hints: new Map([["zh", "zh-Hans"], ["zh-tw", "zh-Hant"]]),
+  };
+  const onChange = vi.fn();
+  await mount(createElement(Controlled, { initial: "zh", search, onChange }, option("zh", "简体中文"), option("zh-tw", "繁體中文")));
+  await act(async () => trigger().click());
+  expect(menu()?.querySelector('[data-value="zh"] bdi')?.textContent).toBe("zh-Hans");
+  const traditional = menu()!.querySelector<HTMLElement>('[data-value="zh-tw"]')!;
+  expect(traditional.querySelector("bdi")?.textContent).toBe("zh-Hant");
+  await act(async () => traditional.click());
+  expect(trigger().textContent).toBe("繁體中文");
+  expect(onChange.mock.calls[0]![0].target.value).toBe("zh-tw");
+});

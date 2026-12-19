@@ -278,6 +278,28 @@
     --chat-bubble-inset: 44px;
   }
 }
+:root[data-chat-text-size="xl"] {
+  --chat-text-font-size: 20px;
+  --chat-text-line-height: 30px;
+}
+:root[data-chat-text-size="xxl"] {
+  --chat-text-font-size: 24px;
+  --chat-text-line-height: 36px;
+}
+:root[data-chat-paper] :is([data-chat-canvas], [data-personal-inbox-pane], [data-reading-preview]) {
+  background: linear-gradient(var(--paper-shade), var(--paper-shade)), var(--chat-paper) center / cover no-repeat var(--color-app);
+  --paper-shade: color-mix(in srgb, var(--color-app) 82%, transparent);
+}
+:root[data-chat-paper] [data-personal-inbox-pane] {
+  --paper-shade: transparent;
+}
+:root[data-chat-paper] [data-reading-preview] {
+  --paper-shade: color-mix(in srgb, var(--color-app) 65%, transparent);
+}
+:root[data-chat-text-size] :is([data-reading-preview], .chat-column-dock .mention-editor textarea) {
+  font-size: var(--chat-text-font-size);
+  line-height: var(--chat-text-line-height);
+}
 :root[data-chat-text-size="small"] {
   --chat-text-font-size: 13px;
   --chat-text-line-height: 20px;

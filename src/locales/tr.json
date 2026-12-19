@@ -8221,5 +8221,16 @@
   "kenGoal.financeDeposit": "Tahsilatı yatırma belgesiyle karşılaştırın.",
   "kenGoal.financeCategory": "Kaydı makbuzla karşılaştırıp kategoriyi kontrol edin.",
   "kenGoal.finance": "Nakit akışı",
-  "native.dialog.phoneStoreRetry": "StartupBot eşleştirme anahtarını kaydedemedi. Sistemin kimlik bilgileri deposunun kilidini açıp eşleştirmeyi yeniden deneyin."
+  "native.dialog.phoneStoreRetry": "StartupBot eşleştirme anahtarını kaydedemedi. Sistemin kimlik bilgileri deposunun kilidini açıp eşleştirmeyi yeniden deneyin.",
+  "settings.chatTextSize.title": "Metin boyutu",
+  "settings.customThemes.canvas": "Arka plan",
+  "settings.profile.avatar.choose": "Fotoğraf seç",
+  "settings.profile.avatar.saveError": "Fotoğraf kaydedilemedi.",
+  "settings.chatTextSize.line": "Bu cihazda metin boyutunu ayarlayın.",
+  "model.effort.default": "Varsayılan",
+  "settings.chatTextSize.large": "Büyük",
+  "settings.chatTextSize.small": "Küçük",
+  "settings.chatTextSize.medium": "Orta",
+  "native.role.zoom": "Yakınlaştırma",
+  "settings.chatTextSize.aria": "Metin boyutu"
 }

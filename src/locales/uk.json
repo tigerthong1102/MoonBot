@@ -6440,5 +6440,21 @@
   "engineSetup.chatgpt.start": "Увійти через ChatGPT",
   "helperIntro.chip.ai": "Підключити модель",
   "onboarding.meet.orConnect": "Або підключіть",
-  "onboarding.meet.seeMore": "Показати більше"
+  "onboarding.meet.seeMore": "Показати більше",
+  "settings.chatTextSize.title": "Розмір тексту",
+  "settings.chatWidth.title": "Ширина чату",
+  "settings.chatWidth.standard": "Стандартна",
+  "settings.chatWidth.wide": "Широка",
+  "settings.chatWidth.full": "На всю ширину",
+  "settings.customThemes.canvas": "Тло",
+  "settings.profile.avatar.choose": "Вибрати фото",
+  "settings.profile.avatar.saveError": "Не вдалося зберегти фото.",
+  "settings.chatTextSize.line": "Змініть розмір тексту на цьому пристрої.",
+  "model.effort.default": "Типово",
+  "settings.chatTextSize.large": "Великий",
+  "settings.chatTextSize.small": "Малий",
+  "settings.chatTextSize.medium": "Середній",
+  "native.role.zoom": "Масштаб",
+  "settings.chatTextSize.aria": "Розмір тексту",
+  "settings.chatWidth.aria": "Ширина чату"
 }

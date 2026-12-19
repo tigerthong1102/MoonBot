@@ -16,6 +16,7 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -207,17 +208,21 @@ internal fun PersonalInboxScreen(origin: Uri, onBack: () -> Unit) {
             Text(stringResource(R.string.ui_messages))
         }
         HorizontalDivider()
-        AndroidView(
-            modifier = Modifier.weight(1f),
-            factory = {
-                controller.open(context, language, { picker.launch(arrayOf("*/*")) }) { download ->
-                    if (pendingDownload == null) {
-                        pendingDownload = download
-                        downloadPicker.launch(download.name)
+        val reading = LocalReading.current
+        Box(Modifier.weight(1f)) {
+            ReadingPaper(1f)
+            AndroidView(
+                modifier = Modifier.fillMaxSize(),
+                factory = {
+                    controller.open(context, language, reading, { picker.launch(arrayOf("*/*")) }) { download ->
+                        if (pendingDownload == null) {
+                            pendingDownload = download
+                            downloadPicker.launch(download.name)
+                        }
                     }
-                }
-            },
-        )
+                },
+            )
+        }
     }
 }
 
@@ -236,7 +241,7 @@ private class InboxWebView(
 
     private fun trusted(url: String?): Boolean = url != null && origin.matchesInbox(Uri.parse(url))
 
-    fun open(context: Context, language: String, choose: () -> Unit, download: (InboxDownload) -> Unit): WebView = WebView(context).apply {
+    fun open(context: Context, language: String, reading: ReadingPreferences?, choose: () -> Unit, download: (InboxDownload) -> Unit): WebView = WebView(context).apply {
         page = this
         settings.javaScriptEnabled = true
         settings.domStorageEnabled = true
@@ -297,7 +302,8 @@ private class InboxWebView(
             if (!trusted(url)) return@setDownloadListener
             download(InboxDownload(url, URLUtil.guessFileName(url, disposition, mime)))
         }
-        loadUrl(origin.buildUpon().path("/").appendQueryParameter("mobile", "android").appendQueryParameter("lang", language).build().toString())
+        if (!reading?.paper.isNullOrEmpty()) setBackgroundColor(android.graphics.Color.TRANSPARENT)
+        loadUrl((reading?.inbox(origin) ?: origin).buildUpon().path("/").appendQueryParameter("mobile", "android").appendQueryParameter("lang", language).build().toString())
     }
 
     private fun command(raw: String?) {

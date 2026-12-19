@@ -746,15 +746,17 @@ private fun LoadedChat(
                         detectTapGestures { focusManager.clearFocus() }
                     },
             ) {
+                val reading = LocalReading.current
+                ReadingPaper(0.26f)
                 LazyColumn(
                     state = listState,
                     modifier = Modifier
                         .align(Alignment.Center)
-                        .widthIn(max = CHAT_CONTENT_MAX_WIDTH)
+                        .widthIn(max = LocalReading.current?.maximum ?: CHAT_CONTENT_MAX_WIDTH)
                         .fillMaxSize(),
                     contentPadding = PaddingValues(
-                        start = 16.dp,
-                        end = 16.dp,
+                        start = reading?.inset ?: 16.dp,
+                        end = reading?.inset ?: 16.dp,
                         top = HEADER_CLEARANCE,
                         bottom = 12.dp,
                     ),
@@ -881,14 +883,14 @@ private fun LoadedChat(
                     },
                     modifier = Modifier
                         .align(Alignment.TopCenter)
-                        .widthIn(max = CHAT_CONTENT_MAX_WIDTH),
+                        .widthIn(max = LocalReading.current?.maximum ?: CHAT_CONTENT_MAX_WIDTH),
                 )
             }
 
             Composer(
                 modifier = Modifier
                     .align(Alignment.CenterHorizontally)
-                    .widthIn(max = CHAT_CONTENT_MAX_WIDTH),
+                    .widthIn(max = LocalReading.current?.maximum ?: CHAT_CONTENT_MAX_WIDTH),
                 name = chat.name,
                 draft = draft,
                 council = composer.council.takeIf { supportsCouncil },

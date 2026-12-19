@@ -63,6 +63,9 @@ struct PersonalInboxView: UIViewRepresentable {
 
     let origin: URL
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @AppStorage("reading.width") private var width = ReadingWidth.standard
+    @AppStorage("reading.paper") private var paper = ChatPaper.standard
 
     func makeCoordinator() -> Coordinator { Coordinator(origin: origin) }
 
@@ -71,6 +74,11 @@ struct PersonalInboxView: UIViewRepresentable {
         configuration.allowsInlineMediaPlayback = true
         configuration.userContentController.add(context.coordinator, name: "startupbotVoice")
         let view = WKWebView(frame: .zero, configuration: configuration)
+        if paper != .standard {
+            view.isOpaque = false
+            view.backgroundColor = .clear
+            view.scrollView.backgroundColor = .clear
+        }
         view.navigationDelegate = context.coordinator
         view.uiDelegate = context.coordinator
         context.coordinator.view = view
@@ -78,6 +86,9 @@ struct PersonalInboxView: UIViewRepresentable {
         address.queryItems = [
             URLQueryItem(name: "mobile", value: "ios"),
             URLQueryItem(name: "lang", value: locale.identifier),
+            URLQueryItem(name: "readingSize", value: ReadingSize.web(typeSize)),
+            URLQueryItem(name: "readingWidth", value: width.rawValue),
+            URLQueryItem(name: "readingPaper", value: paper == .standard ? "" : "on"),
         ]
         view.load(URLRequest(url: address.url!))
         return view

@@ -1,0 +1,19 @@
+<resources>
+    <string name="reading_text">Metin boyutu</string>
+    <string name="reading_width">Sohbet genişliği</string>
+    <string name="reading_standard">Standart</string>
+    <string name="reading_wide">Geniş</string>
+    <string name="reading_full">Tam genişlik</string>
+    <string name="reading_canvas">Arka plan</string>
+    <string name="reading_photo">Fotoğraf seç</string>
+    <string name="reading_error">Fotoğraf kaydedilemedi.</string>
+    <string name="reading_blue">Mavi</string>
+    <string name="reading_pink">Pembe</string>
+    <string name="reading_purple">Mor</string>
+    <string name="reading_green">Yeşil</string>
+    <string name="reading_reset">Sıfırla</string>
+    <string name="reading_preview">Bu cihazda metin boyutunu ayarlayın.</string>
+    <string name="reading_default">Varsayılan</string>
+    <string name="reading_large">Büyük</string>
+    <string name="reading_title">Görünüm</string>
+</resources>

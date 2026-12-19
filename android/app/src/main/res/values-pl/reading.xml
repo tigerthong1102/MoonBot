@@ -1,0 +1,19 @@
+<resources>
+    <string name="reading_text">Rozmiar tekstu</string>
+    <string name="reading_width">Szerokość czatu</string>
+    <string name="reading_standard">Standardowa</string>
+    <string name="reading_wide">Szeroki</string>
+    <string name="reading_full">Pełna szerokość</string>
+    <string name="reading_canvas">Tło</string>
+    <string name="reading_photo">Wybierz zdjęcie</string>
+    <string name="reading_error">Nie udało się zapisać tego zdjęcia.</string>
+    <string name="reading_blue">Niebieski</string>
+    <string name="reading_pink">Różowy</string>
+    <string name="reading_purple">Fioletowy</string>
+    <string name="reading_green">Zielony</string>
+    <string name="reading_reset">Resetuj</string>
+    <string name="reading_preview">Dostosuj rozmiar tekstu na tym urządzeniu.</string>
+    <string name="reading_default">Domyślny</string>
+    <string name="reading_large">Duży</string>
+    <string name="reading_title">Wygląd</string>
+</resources>

@@ -9,6 +9,7 @@ import { bootstrapBrand, productName } from "./lib/brand";
 import { t } from "./lib/i18n";
 import { loadPageLanguage } from "./lib/language-preference";
 import { applySkinChoice, readSkinChoice } from "./lib/skins";
+import { restoreReading } from "./lib/chat-paper";
 import { applyChatWidth, readChatWidth } from "./lib/chat-width";
 import { applyChatTextSize, readChatTextSize } from "./lib/chat-text-size";
 import { applyFont, readFont } from "./lib/fonts";
@@ -35,6 +36,7 @@ applyFont(readFont());
 applySoftwareRendering();
 applyChatWidth(readChatWidth());
 applyChatTextSize(readChatTextSize());
+restoreReading();
 startTheme();
 const pageLanguage = loadPageLanguage();
 

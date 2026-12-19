@@ -9419,5 +9419,13 @@
   "kenGoal.financeDeposit": "Porównaj wpływ z potwierdzeniem wpłaty.",
   "kenGoal.financeCategory": "Porównaj wpis z rachunkiem i sprawdź kategorię.",
   "kenGoal.finance": "Przepływy pieniężne",
-  "native.dialog.phoneStoreRetry": "StartupBot nie mógł zapisać klucza parowania. Odblokuj systemowy magazyn poświadczeń i spróbuj ponownie sparować urządzenia."
+  "native.dialog.phoneStoreRetry": "StartupBot nie mógł zapisać klucza parowania. Odblokuj systemowy magazyn poświadczeń i spróbuj ponownie sparować urządzenia.",
+  "settings.chatTextSize.title": "Rozmiar tekstu",
+  "settings.customThemes.canvas": "Tło",
+  "settings.chatTextSize.line": "Dostosuj rozmiar tekstu na tym urządzeniu.",
+  "settings.chatTextSize.large": "Duży",
+  "settings.chatTextSize.small": "Mały",
+  "settings.chatTextSize.medium": "Średni",
+  "native.role.zoom": "Powiększenie",
+  "settings.chatTextSize.aria": "Rozmiar tekstu"
 }

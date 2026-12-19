@@ -9471,5 +9471,13 @@
   "kenGoal.financeDeposit": "Сверьте поступление с документом о зачислении.",
   "kenGoal.financeCategory": "Сверьте запись с чеком и проверьте категорию.",
   "kenGoal.finance": "Денежный поток",
-  "native.dialog.phoneStoreRetry": "StartupBot не удалось сохранить ключ сопряжения. Разблокируйте системное хранилище учётных данных и повторите сопряжение."
+  "native.dialog.phoneStoreRetry": "StartupBot не удалось сохранить ключ сопряжения. Разблокируйте системное хранилище учётных данных и повторите сопряжение.",
+  "settings.chatTextSize.title": "Размер текста",
+  "settings.customThemes.canvas": "Фон",
+  "settings.chatTextSize.line": "Настройте размер текста на этом устройстве.",
+  "settings.chatTextSize.large": "Крупный",
+  "settings.chatTextSize.small": "Мелкий",
+  "settings.chatTextSize.medium": "Средний",
+  "native.role.zoom": "Масштаб",
+  "settings.chatTextSize.aria": "Размер текста"
 }

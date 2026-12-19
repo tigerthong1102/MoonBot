@@ -15,6 +15,8 @@ struct CompanionApp: App {
     @StateObject private var session = Session()
     @Environment(\.scenePhase) private var scenePhase
     @State private var liveActivities = LiveActivityCoordinator()
+    @AppStorage("reading.size") private var readingSize = ReadingSize.system
+    @Environment(\.dynamicTypeSize) private var deviceTextSize
     @State private var inboxRecovery = InboxTransferRecovery()
     @AppStorage(PrefKey.language) private var language = AppLanguage.system.rawValue
 
@@ -29,6 +31,7 @@ struct CompanionApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
+                .dynamicTypeSize(readingSize.adjusted(deviceTextSize))
                 .alert("Share usage data with Google Analytics", isPresented: $askAnalytics) {
                     Button("OK") { chooseAnalytics(true) }
                     Button("Cancel", role: .cancel) { chooseAnalytics(false) }

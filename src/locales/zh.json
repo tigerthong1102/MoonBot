@@ -14216,5 +14216,11 @@
   "kenGoal.financeDeposit": "将收款与入账凭证进行核对。",
   "kenGoal.financeCategory": "将记录与收据进行核对并检查类别。",
   "kenGoal.finance": "现金流",
-  "native.dialog.phoneStoreRetry": "StartupBot 无法保存配对密钥。请先解锁系统凭据存储区，再重新配对。"
+  "native.dialog.phoneStoreRetry": "StartupBot 无法保存配对密钥。请先解锁系统凭据存储区，再重新配对。",
+  "settings.chatTextSize.title": "字号",
+  "settings.chatTextSize.line": "调整此设备上的文字大小。",
+  "settings.chatTextSize.large": "大",
+  "settings.chatTextSize.small": "小",
+  "settings.chatTextSize.medium": "中",
+  "settings.chatTextSize.aria": "字号"
 }

@@ -34,7 +34,14 @@ for (const back of document.querySelectorAll(".list-back")) {
 const hostAuth = !el("desktop-back").hidden && new URLSearchParams(location.search).get("hostAuth") === "1";
 const accountOnly = !el("desktop-back").hidden && new URLSearchParams(location.search).get("account") === "1";
 const desktopBots = !el("desktop-back").hidden && new URLSearchParams(location.search).has("bots");
-const skin = new URLSearchParams(location.search).get("skin");
+const device = new URLSearchParams(location.search);
+if (device.has("mobile")) {
+  for (const key of ["readingSize", "readingWidth", "readingPaper"]) {
+    const setting = device.get(key);
+    if (setting && /^[a-z]{1,10}$/.test(setting)) document.documentElement.dataset[key] = setting;
+  }
+}
+const skin = device.get("skin");
 if (skin) document.documentElement.dataset.skin = skin;
 else {
   const preferred = matchMedia("(prefers-color-scheme: dark)");

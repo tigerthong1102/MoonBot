@@ -8731,5 +8731,16 @@
   "kenGoal.financeDeposit": "Coteja el cobro con el comprobante del depósito.",
   "kenGoal.financeCategory": "Compara el movimiento con su recibo y comprueba la categoría.",
   "kenGoal.finance": "Flujo de caja",
-  "native.dialog.phoneStoreRetry": "StartupBot no pudo guardar la clave de vinculación. Desbloquea el almacén de credenciales del sistema e intenta vincular los dispositivos de nuevo."
+  "native.dialog.phoneStoreRetry": "StartupBot no pudo guardar la clave de vinculación. Desbloquea el almacén de credenciales del sistema e intenta vincular los dispositivos de nuevo.",
+  "settings.chatTextSize.title": "Tamaño del texto",
+  "settings.customThemes.canvas": "Fondo",
+  "settings.profile.avatar.choose": "Elegir foto",
+  "settings.profile.avatar.saveError": "No se pudo guardar esta foto.",
+  "settings.chatTextSize.line": "Ajusta el tamaño del texto en este dispositivo.",
+  "model.effort.default": "Predeterminado",
+  "settings.chatTextSize.large": "Grande",
+  "settings.chatTextSize.small": "Pequeño",
+  "settings.chatTextSize.medium": "Mediano",
+  "native.role.zoom": "Zoom",
+  "settings.chatTextSize.aria": "Tamaño del texto"
 }

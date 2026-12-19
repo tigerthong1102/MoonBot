@@ -13967,5 +13967,11 @@
   "kenGoal.financeDeposit": "เทียบเงินเข้ากับหลักฐานการฝากเงิน",
   "kenGoal.financeCategory": "เทียบรายการกับใบเสร็จและตรวจสอบหมวดหมู่",
   "kenGoal.finance": "กระแสเงินสด",
-  "native.dialog.phoneStoreRetry": "StartupBot บันทึกคีย์การจับคู่ไม่ได้ โปรดปลดล็อกที่เก็บข้อมูลประจำตัวของระบบ แล้วลองจับคู่อีกครั้ง"
+  "native.dialog.phoneStoreRetry": "StartupBot บันทึกคีย์การจับคู่ไม่ได้ โปรดปลดล็อกที่เก็บข้อมูลประจำตัวของระบบ แล้วลองจับคู่อีกครั้ง",
+  "settings.chatTextSize.title": "ขนาดตัวอักษร",
+  "settings.chatTextSize.line": "ปรับขนาดข้อความบนอุปกรณ์นี้",
+  "settings.chatTextSize.large": "ใหญ่",
+  "settings.chatTextSize.small": "เล็ก",
+  "settings.chatTextSize.medium": "ปานกลาง",
+  "settings.chatTextSize.aria": "ขนาดตัวอักษร"
 }

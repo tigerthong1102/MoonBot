@@ -6649,5 +6649,21 @@
   "engineSetup.chatgpt.start": "Mit ChatGPT anmelden",
   "helperIntro.chip.ai": "Modell verbinden",
   "onboarding.meet.orConnect": "Oder verbinden mit",
-  "onboarding.meet.seeMore": "Mehr anzeigen"
+  "onboarding.meet.seeMore": "Mehr anzeigen",
+  "settings.chatTextSize.title": "Schriftgröße",
+  "settings.chatWidth.title": "Chatbreite",
+  "settings.chatWidth.standard": "Standard",
+  "settings.chatWidth.wide": "Breit",
+  "settings.chatWidth.full": "Volle Breite",
+  "settings.customThemes.canvas": "Hintergrund",
+  "settings.profile.avatar.choose": "Foto auswählen",
+  "settings.profile.avatar.saveError": "Foto konnte nicht gespeichert werden.",
+  "settings.chatTextSize.line": "Passe die Textgröße auf diesem Gerät an.",
+  "model.effort.default": "Standard",
+  "settings.chatTextSize.large": "Groß",
+  "settings.chatTextSize.small": "Klein",
+  "settings.chatTextSize.medium": "Mittel",
+  "native.role.zoom": "Zoom",
+  "settings.chatTextSize.aria": "Schriftgröße",
+  "settings.chatWidth.aria": "Chatbreite"
 }

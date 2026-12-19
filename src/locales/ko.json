@@ -9925,5 +9925,13 @@
   "kenGoal.financeDeposit": "입금 내역을 입금 증빙과 대조하세요.",
   "kenGoal.financeCategory": "내역과 영수증을 대조하고 분류를 확인하세요.",
   "kenGoal.finance": "현금흐름",
-  "native.dialog.phoneStoreRetry": "StartupBot이 페어링 키를 저장하지 못했습니다. 시스템 자격 증명 저장소의 잠금을 해제한 후 다시 페어링하세요."
+  "native.dialog.phoneStoreRetry": "StartupBot이 페어링 키를 저장하지 못했습니다. 시스템 자격 증명 저장소의 잠금을 해제한 후 다시 페어링하세요.",
+  "settings.chatTextSize.title": "글자 크기",
+  "settings.customThemes.canvas": "배경",
+  "settings.chatTextSize.line": "이 기기에서 글자 크기를 조절하세요.",
+  "settings.chatTextSize.large": "크게",
+  "settings.chatTextSize.small": "작게",
+  "settings.chatTextSize.medium": "보통",
+  "native.role.zoom": "확대/축소",
+  "settings.chatTextSize.aria": "글자 크기"
 }

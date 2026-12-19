@@ -9,14 +9,67 @@ import type { PriceList } from "../prices.ts";
 import type { UsageRow, UsageTrigger } from "../usage-ledger.ts";
 import type { UsageCapsConfig } from "../usage-caps-config.ts";
 
-export async function invokeRoomCouncil(input: {
+interface CouncilInput {
   store: Store; threadId: string; messageId: string; language?: string; signal: AbortSignal; chairId?: string;
   members: BotRecord[]; selectedCount?: number; botIds: Set<string>; question: { question: string; critique: boolean; board?: boolean; twin?: boolean }; twinAnswer?(): string | undefined; trigger?: UsageTrigger;
   eligible(id: string): { bot: BotRecord; instance: ProviderInstance; model: string; seat: CouncilMember["seat"]; call: NonNullable<ProviderInstance["generateText"]> } | undefined;
   checkBudget(id: string): void; cap(): UsageCapsConfig["run"]; prices(): PriceList | null;
   book(row: Omit<UsageRow, "at" | "costSource">, tokensReported: boolean): void;
   refreshUsage(): Promise<void>;
-}) {
+}
+
+export type Meter = Pick<CouncilInput, "threadId" | "trigger" | "eligible" | "checkBudget" | "book" | "prices" | "cap" | "refreshUsage">;
+
+export function meteredCouncil(input: Meter, checkStatus: () => void, timeoutMs = 120000) {
+  const councilUsage: { tokens: number | null; usd: number | null } = { tokens: 0, usd: 0 };
+  return async (writer: NonNullable<ReturnType<Meter["eligible"]>>, prompt: string, signal: AbortSignal) => {
+    const live = input.eligible(writer.bot.id);
+    if (!live || live.model !== writer.model || live.instance !== writer.instance ||
+        live.seat !== writer.seat) throw new Error("Council membership or provider changed");
+    const checkBudget = () => {
+      signal.throwIfAborted();
+      checkStatus();
+      const authorized = input.eligible(writer.bot.id);
+      if (!authorized || authorized.instance !== live.instance || authorized.model !== live.model || authorized.seat !== live.seat)
+        throw new Error("Council seat changed");
+      input.checkBudget(writer.bot.id);
+      const cap = input.cap();
+      if ((cap?.tokens && (councilUsage.tokens === null || councilUsage.tokens >= cap.tokens)) ||
+          (cap?.usd && (councilUsage.usd === null || councilUsage.usd >= cap.usd))) throw new Error("Council budget reached");
+    };
+    checkBudget();
+    let reported = false;
+    let answer: string;
+    try {
+      answer = await live.call.call(live.instance, prompt, {
+        model: live.model, requireIsolatedText: true, signal, timeoutMs, beforeRequest: checkBudget,
+        onUsage: usage => {
+          reported = true;
+          const { tokens, usd: cost } = measuredSpend(usage.model, live.instance.driverKind, usage, input.prices());
+          const row = { botId: writer.bot.id, botName: writer.bot.name, threadId: input.threadId, usageId: randomUUID(),
+            model: usage.model, instanceId: live.instance.instanceId, driverKind: live.instance.driverKind,
+            input: usage.input ?? 0, output: usage.output ?? 0, cachedInput: usage.cachedInput,
+            costUsd: usage.costUsd ?? null, trigger: input.trigger ?? { kind: "owner" as const } };
+          councilUsage.tokens = councilUsage.tokens === null || tokens === null ? null : councilUsage.tokens + tokens;
+          councilUsage.usd = councilUsage.usd === null || cost === null ? null : councilUsage.usd + cost;
+          input.book(row, tokens !== null);
+        },
+      });
+    } finally {
+      if (!reported) {
+        councilUsage.tokens = null;
+        councilUsage.usd = null;
+      }
+    }
+    checkStatus();
+    const current = input.eligible(writer.bot.id);
+    if (!current || current.instance !== live.instance || current.model !== live.model ||
+        current.seat !== writer.seat) throw new Error("Council seat changed during this round");
+    return answer;
+  };
+}
+
+export async function invokeRoomCouncil(input: CouncilInput) {
   const readStatus = () => {
     const group = input.store.groupByThread(input.threadId);
     return group && kenRoomStatus(input.store, group.id, input.threadId, input.messageId);
@@ -33,55 +86,17 @@ export async function invokeRoomCouncil(input: {
   }
   const candidates: CouncilMember[] = [];
   const selected = input.question.board ? boardChair(input.members.filter(boardLeader), input.chairId) : undefined;
-  const councilUsage: { tokens: number | null; usd: number | null } = { tokens: 0, usd: 0 };
+  const send = meteredCouncil(input, () => {
+    checkStatus();
+    if (ownerBrief && input.twinAnswer?.() !== ownerBrief) throw new Error("Shared Twin answer changed");
+  });
   for (const member of input.members) {
     const writer = input.eligible(member.id);
     if (!writer) continue;
     const ceo = input.question.board && boardLeader(writer.bot);
     if (ceo && selected?.id !== member.id) continue;
-    candidates.push({ id: member.id, model: writer.model, seat: writer.seat, ceo, ask: async (prompt, signal) => {
-      const live = input.eligible(member.id);
-      if (!live || live.model !== writer.model || live.instance !== writer.instance ||
-          (input.question.board && boardLeader(live.bot) !== ceo)) throw new Error("Council membership or provider changed");
-      const checkBudget = () => {
-        checkStatus();
-        if (ownerBrief && input.twinAnswer?.() !== ownerBrief) throw new Error("Shared Twin answer changed");
-        input.checkBudget(member.id);
-        const cap = input.cap();
-        if ((cap?.tokens && (councilUsage.tokens === null || councilUsage.tokens >= cap.tokens)) ||
-            (cap?.usd && (councilUsage.usd === null || councilUsage.usd >= cap.usd))) throw new Error("Council budget reached");
-      };
-      checkBudget();
-      let reported = false;
-      let answer: string;
-      try {
-        answer = await live.call.call(live.instance, prompt, {
-          model: live.model, requireIsolatedText: true, signal, timeoutMs: 120000, beforeRequest: checkBudget,
-          onUsage: usage => {
-            reported = true;
-            const { tokens, usd: cost } = measuredSpend(usage.model, live.instance.driverKind, usage, input.prices());
-            const row = { botId: member.id, botName: member.name, threadId: input.threadId, usageId: randomUUID(),
-              model: usage.model, instanceId: live.instance.instanceId, driverKind: live.instance.driverKind,
-              input: usage.input ?? 0, output: usage.output ?? 0, cachedInput: usage.cachedInput,
-              costUsd: usage.costUsd ?? null, trigger: input.trigger ?? { kind: "owner" as const } };
-            councilUsage.tokens = councilUsage.tokens === null || tokens === null ? null : councilUsage.tokens + tokens;
-            councilUsage.usd = councilUsage.usd === null || cost === null ? null : councilUsage.usd + cost;
-            input.book(row, tokens !== null);
-          },
-        });
-      } finally {
-        if (!reported) {
-          councilUsage.tokens = null;
-          councilUsage.usd = null;
-        }
-      }
-      if (ownerBrief && input.twinAnswer?.() !== ownerBrief) throw new Error("Shared Twin answer changed");
-      checkStatus();
-      const current = input.eligible(member.id);
-      if (!current || current.instance !== live.instance || current.model !== live.model ||
-          (input.question.board && boardLeader(current.bot) !== ceo)) throw new Error("Council seat changed during this round");
-      return answer;
-    } });
+    candidates.push({ id: member.id, model: writer.model, seat: writer.seat, ceo,
+      ask: (prompt, signal) => send(writer, prompt, signal) });
   }
 
   for (const candidate of candidates) input.botIds.add(candidate.id);

@@ -96,6 +96,10 @@ final class ThreadNavigationUITests: XCTestCase {
         app.buttons["thread-switcher"].tap()
         let iCloud = app.buttons["thread-preview-icloud"]
         XCTAssertTrue(iCloud.waitForExistence(timeout: 5))
+        let gmail = app.buttons["thread-preview-gmail"]
+        XCTAssertTrue(gmail.label.contains("Working"))
+        XCTAssertTrue(gmail.isSelected)
+        XCTAssertGreaterThanOrEqual(gmail.frame.height, 44)
         XCTAssertTrue(iCloud.label.contains("Unread"))
         XCTAssertTrue(app.buttons["thread-preview-weekend"].label.contains("Queued"))
         XCTAssertFalse(app.buttons["thread-preview-routine"].exists)

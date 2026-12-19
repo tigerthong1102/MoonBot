@@ -14494,6 +14494,8 @@
   "personalInbox.dictatingVoice": "Mengubah ucapan menjadi teks…",
   "personalInbox.microphoneUnavailable": "Mikrofon tidak tersedia. Periksa izin mikrofon.",
   "personalInbox.recordingFailed": "Rekaman gagal. Coba lagi.",
+  "mobileChat.eraseHistory": "Hapus riwayat mode “Mengobrol tanpa komputer”",
+  "mobileChat.eraseHistoryConfirm": "Hapus secara permanen semua obrolan di akun ini dalam mode “Mengobrol tanpa komputer” dari basis data obrolan yang sedang digunakan? Pesan di kotak masuk, catatan dompet, dan cadangan tidak ikut dihapus.",
   "mobileChat.commercialScope": "Setiap pengiriman menjalankan satu langkah. Periksa masukan terlebih dahulu. Batas biaya per tugas (USD, opsional). Kosongkan untuk menggunakan sisa saldo paket Anda.",
   "mobileChat.desktopListen": "Terima tugas dari ponsel saya",
   "pilot.open": "Buka dompet uji coba",

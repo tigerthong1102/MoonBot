@@ -9736,6 +9736,8 @@
   "workflow.resume": "재개",
   "workflow.approve": "승인 후 재개",
   "workflow.resumeMessage": "이 대화에서 승인한 워크플로를 계속하세요. resume {token} 및 response \"continue\"로 run_workflow를 호출하세요.",
+  "mobileChat.eraseHistory": "‘컴퓨터 없이 채팅’ 기록 삭제",
+  "mobileChat.eraseHistoryConfirm": "현재 사용 중인 채팅 데이터베이스에서 이 계정의 ‘컴퓨터 없이 채팅’ 모드 대화를 모두 영구 삭제할까요? 이 작업으로 받은 편지함의 메시지, 지갑 기록, 백업은 삭제되지 않습니다.",
   "mobileChat.commercialScope": "보낼 때마다 한 단계씩 실행됩니다. 먼저 입력 내용을 확인하세요. 작업별 지출 한도(미국 달러, 선택 사항). 비워 두면 요금제의 남은 한도 내에서 사용합니다.",
   "mobileChat.offline": "오프라인입니다. 작성 중인 내용은 그대로 남아 있습니다.",
   "mobileChat.currentSession": "현재 세션",

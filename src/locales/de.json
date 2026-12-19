@@ -6446,6 +6446,8 @@
   "workflow.resume": "Fortsetzen",
   "workflow.approve": "Freigeben und fortsetzen",
   "workflow.resumeMessage": "Setze den freigegebenen Ablauf in diesem Chat fort. Rufe run_workflow mit resume {token} und response \"continue\" auf.",
+  "mobileChat.eraseHistory": "Chatverlauf im Modus „Ohne Computer chatten“ löschen",
+  "mobileChat.eraseHistoryConfirm": "Alle Chats dieses Kontos im Modus „Ohne Computer chatten“ endgültig aus der aktiven Chatdatenbank löschen? Nachrichten im Posteingang, Wallet-Einträge und Backups werden dabei nicht gelöscht.",
   "mobileChat.commercialScope": "Ein Schritt pro Sendung. Prüfe deine Eingabe. Ausgabenlimit pro Aufgabe (USD, optional). Leer lassen, um das verbleibende Kontingent deines Tarifs zu nutzen.",
   "mobileChat.offline": "Du bist offline. Dein Entwurf ist noch hier.",
   "mobileChat.currentSession": "Aktuelle Sitzung",

@@ -9229,6 +9229,8 @@
   "workflow.resume": "Wznów",
   "workflow.approve": "Zatwierdź i wznów",
   "workflow.resumeMessage": "Kontynuuj zatwierdzony proces w tej rozmowie. Wywołaj run_workflow z resume {token} i response \"continue\".",
+  "mobileChat.eraseHistory": "Usuń historię trybu „Czat bez komputera”",
+  "mobileChat.eraseHistoryConfirm": "Trwale usunąć z aktywnej bazy danych czatów wszystkie rozmowy prowadzone na tym koncie w trybie „Czat bez komputera”? Ta operacja nie usunie wiadomości ze skrzynki odbiorczej, wpisów w portfelu ani kopii zapasowych.",
   "mobileChat.commercialScope": "Każde wysłanie uruchamia jeden krok. Najpierw sprawdź dane. Limit wydatków na zadanie (USD, opcjonalnie). Pozostaw puste pole, aby korzystać z pozostałych środków w planie.",
   "mobileChat.offline": "Brak połączenia. Twój szkic jest nadal tutaj.",
   "mobileChat.currentSession": "Bieżąca sesja",

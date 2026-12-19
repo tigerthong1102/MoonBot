@@ -5967,6 +5967,8 @@
   "workflow.resume": "Reprendre",
   "workflow.approve": "Valider et reprendre",
   "workflow.resumeMessage": "Reprenez le processus validé dans cette conversation. Appelez run_workflow avec resume {token} et response \"continue\".",
+  "mobileChat.eraseHistory": "Effacer l’historique du mode « Discuter sans ordinateur »",
+  "mobileChat.eraseHistoryConfirm": "Supprimer définitivement de la base de données active du chat toutes les discussions de ce compte en mode « Discuter sans ordinateur » ? Les messages de la boîte de réception, les écritures du portefeuille et les sauvegardes ne seront pas supprimés.",
   "mobileChat.commercialScope": "Chaque envoi lance une étape. Vérifiez les données avant l’envoi. Plafond de dépenses par tâche (USD, facultatif). Laissez ce champ vide pour utiliser le solde disponible de votre forfait.",
   "mobileChat.offline": "Vous êtes hors ligne. Votre brouillon est conservé.",
   "mobileChat.currentSession": "Session actuelle",

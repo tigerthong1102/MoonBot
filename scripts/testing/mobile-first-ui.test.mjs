@@ -28,6 +28,20 @@ beforeEach(() => {
   });
 });
 
+it("identifies standalone history before asking to erase it in each app language", () => {
+  const { messages, languageNames } = mobileCatalog("en");
+  expect(messages.eraseHistory).toBe("Erase standalone chat history");
+  expect(messages.eraseHistoryConfirm).toContain("Inbox messages, wallet records, or backups");
+  for (const language of Object.keys(languageNames)) {
+    if (language === "en") continue;
+    const localized = mobileCatalog(language).messages;
+    for (const key of ["eraseHistory", "eraseHistoryConfirm"]) {
+      expect(localized[key]?.trim(), language).toBeTruthy();
+      expect(localized[key], language).not.toBe(messages[key]);
+    }
+  }
+});
+
 it("shows translated account actions on the phone", () => {
   const { messages } = mobileCatalog("vi");
   expect(messages.deviceLogin).toBe("Đăng ký hoặc đăng nhập");

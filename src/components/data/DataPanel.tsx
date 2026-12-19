@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { ChevronDown, Database, History, Loader2, Maximize2, Minimize2, Pin } from "lucide-react";
 import { DATA_ROUTES, type DataRunRequest } from "../../../shared/data-surface";

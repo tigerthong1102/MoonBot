@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Main's side of the link between this computer's bots and My Cloud's (server/bot-link/link.ts). There is no switch of
 // its own: it follows "This computer and My Cloud together" (places-together.mjs). When that is on and both places
 // exist, main pairs without a code or a prompt: the app is already signed in to My Cloud, so it asks My Cloud, over that

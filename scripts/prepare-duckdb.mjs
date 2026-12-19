@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Stage the Data engine's native modules outside ASAR, one tree per platform
 // and CPU (dist-native/duckdb/<platform>-<arch>/node_modules/): DuckDB, resvg,
 // the 1Password SDK, which reads its WebAssembly core from beside itself so

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A real server in a temporary home with the fake engines and a stand-in control plane: two paired phones register for
 // closed-app alerts; a finished reply and a question reach, as content-free pushes carrying the stream's own
 // identifier, only the phone that holds no live event stream; signing a phone out unregisters its token; a phone whose

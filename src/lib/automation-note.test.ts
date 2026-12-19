@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { afterEach, describe, expect, it } from "vitest";
 import { bubbleGroup } from "@/components/chat-bubble";
 import { lastLine } from "@/components/sidebar-preview";

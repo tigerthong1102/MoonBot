@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The full server as a Cloud home, from boot to Connected apps: it registers its own installation with the connected-apps
 // service (a local stand-in), keeps it across a restart, and serves the service's whole catalog. Disposable home; every
 // other request is offline.

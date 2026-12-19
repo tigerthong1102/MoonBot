@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { createPackage } from "@electron/asar";
 import fs from "node:fs";
 import os from "node:os";

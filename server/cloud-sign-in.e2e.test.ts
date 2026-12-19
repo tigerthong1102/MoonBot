@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A real Team Cloud holds maintenance for a supported device sign-in, redacts its code,
 // recovers the interrupted flow on restart, and refuses subscription sign-in for the Claude SDK.
 import { randomBytes } from "node:crypto";

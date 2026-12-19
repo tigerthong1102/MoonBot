@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { track } from "@/lib/analytics";
 // What a person can do to an automation, the same from the page, its panel and the chat card.
 import { useLayoutEffect, useRef, useState } from "react";

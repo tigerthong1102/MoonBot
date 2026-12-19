@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import type { Store } from "../store.ts";
 
 /** A confined poster must stay in the current thread because the confinement belongs to that thread. */

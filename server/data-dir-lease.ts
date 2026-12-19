@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Plain ESM so Electron's main process and the server enforce exactly the same lease protocol.
 import type { DataDirLease } from "../electron/data-dir-lease.mjs";
 

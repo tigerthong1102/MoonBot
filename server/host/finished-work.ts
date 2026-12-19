@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import type { HandoffView } from "../coordinator.ts";
 import { STOPPED_BEFORE_RESUME, STOPPED_BEFORE_START, STOPPED_BY_USER, STOPPED_WITH_REQUEST, TURN_CUT } from "../runtime/types.ts";
 import type { Message, Store, TaskRecord } from "../store.ts";

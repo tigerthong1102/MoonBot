@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { snoozedUntil } from "./bot-notification-snooze";
 import type { Notification } from "../../shared/notification";
 import { plainPreviewText } from "../../shared/plain-preview";

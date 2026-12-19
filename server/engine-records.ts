@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { randomBytes } from "node:crypto";
 import { execFile, execFileSync, type ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, readlinkSync, rmSync, writeFileSync } from "node:fs";

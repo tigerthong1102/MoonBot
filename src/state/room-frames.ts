@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A room's frames and answers: a frame naming another thread without its transcript is stale, an answer overtaken by a
 // newer switch in the same room is dropped, and a snapshot keeps what streamed into the shown thread while it was out.
 import { optimisticMessageId } from "./optimistic-send";

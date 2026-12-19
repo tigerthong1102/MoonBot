@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { EventEmitter } from "node:events";
 import { createServer as createHttpServer, request as httpRequest } from "node:http";
 import { createConnection } from "node:net";

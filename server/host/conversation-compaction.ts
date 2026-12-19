@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { draftSummary, foldPoint } from "../compaction-summary.ts";
 import { compactBudget, contextWindowFor, lastContextReading, shouldCompact } from "../context-budget.ts";
 import { MAX_SUMMARY_BYTES, selectReplay } from "../context-rebuild.ts";

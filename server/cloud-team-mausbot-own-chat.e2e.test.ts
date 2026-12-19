@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A Team Cloud member's own MausBot: its main chat is theirs alone, on a Team Cloud with the synthetic Claude CLI. No
 // admin or other member reads it through any route, and its notes go to the person's own layer. A MausBot made before
 // this gets the same at the next start, its earlier notes moved out of the bot's own folder.

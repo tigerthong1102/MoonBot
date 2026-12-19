@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 export const APP_NAME = "StartupBot";
 export const APP_REPOSITORY = "https://github.com/tigerthong1102/MoonBot";
 export const DOCS_URL = `${APP_REPOSITORY}/tree/main/docs`;

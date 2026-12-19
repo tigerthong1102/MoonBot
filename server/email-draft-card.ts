@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The draft card: after a bot's Gmail draft call succeeds, the server shows that draft in chat as a card the person can
 // edit and save, send, or open in Gmail. Save and Send run from here through the bot's connected apps, under the same
 // Rules and app permissions as the bot's own calls; no model sees or runs it.

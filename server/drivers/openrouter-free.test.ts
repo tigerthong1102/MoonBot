@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { RuntimeEvent } from "../contracts.ts";

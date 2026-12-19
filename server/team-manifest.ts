@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { z } from "zod";
 
 import { schemaIssue, type JsonValue } from "./schema.ts";

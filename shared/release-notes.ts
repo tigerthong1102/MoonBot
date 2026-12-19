@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // What each app release brought, for the Announcements page: announcements/releases.json on main, delivered like the
 // announcement cards (server/announcements/feed.ts). Each release is a version, a date and a few titled sections of
 // short lines. A line is plain text with two marks only, **bold** and `code`; the app draws them itself, never as HTML,

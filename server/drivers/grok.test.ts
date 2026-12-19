@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The API driver rides fetch, so the fake is a stubbed globalThis.fetch scripting HTTP failures and SSE bodies.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";

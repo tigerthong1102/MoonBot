@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Plain sentences for a lent screen that cannot work, with the fix the person can make on this computer. They reach
 // the bot through the server and this computer's lending activity, so they name no path.
 import capabilitiesModule from "./capabilities.cjs";

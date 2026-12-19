@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A flipped folder that stops, and the way back in (docs/design/threads-in-sqlite.md, section 4 (c2), "the recovery
 // choice when the server stops"): the stop's record and its one line, which choices are offered (only ones that can
 // work), each choice end to end, and the rule that a choice moves aside and never deletes.

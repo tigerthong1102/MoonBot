@@ -1,3 +1,4 @@
+import { acceptTerms, acceptedTerms, managedTermsRevision, requireTerms } from "./managed-terms.mjs";
 import { prepareLiveAccount } from "./live-account.mjs";
 import { SandboxInvitations } from "./enrollment.mjs";
 import { payosBilling } from "./payos.mjs";
@@ -217,6 +218,7 @@ function createAccount(
   const files = new Map([
     ["/", "index.html"],
     ["/account.js", "account.js"],
+    ["/managed-terms-ui.js", "managed-terms-ui.js"],
     ["/billing-login.js", "billing-login.js"],
     ["/commission-ui.js", "commission-ui.js"],
     ["/account-lookup-ui.js", "account-lookup-ui.js"],
@@ -290,6 +292,7 @@ function createAccount(
               !order.url || order.subscription || paymentReported(s, order.session) ||
               (req.method === "HEAD" && req.headers["x-checkout-view"] !== paymentView))
             throw new Fault(403, "checkout_unavailable");
+          requireTerms(s, session.owner);
           if (req.method === "HEAD") {
             res.writeHead(204);
             return res.end();
@@ -452,6 +455,7 @@ function createAccount(
           view,
           email: user.email,
           admin: owner === config.admin,
+          modelTerms: live && owner !== config.admin ? { revision: managedTermsRevision, accepted: acceptedTerms(s, owner) } : undefined,
           scheduling: !!ai.recurring && owner !== config.admin,
 
           code: live ? undefined : s.referrals.code(owner),
@@ -561,6 +565,14 @@ function createAccount(
         return json({ ...data, payosRates: vn.rates(), payosSummary });
       }
       check(config.owners.includes(owner), "staging_only");
+      if (live && path === "/model-terms" && owner !== config.admin) {
+        acceptTerms(s, owner, body);
+        return json({ accepted: true, revision: managedTermsRevision });
+      }
+      // Leave history, cancellation, exports, sign-out and stopping jobs available.
+      if (path === "/checkout" || (path === "/manage" && body.action === "change") ||
+          path === "/draft" || (path === "/work" && body.operation === "step") ||
+          (path === "/routine" && body.operation === "enable")) requireTerms(s, owner);
       if (live && (path === "/payos" || path === "/referral")) throw new Fault(403, "not_available");
       if (path === "/payos") return json(await vn.checkout(owner, body, authorize));
       if (path === "/checkout" || path === "/manage")

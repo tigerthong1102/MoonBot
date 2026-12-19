@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { connect } from "node:net";
 import { describe, expect, it } from "vitest";
 

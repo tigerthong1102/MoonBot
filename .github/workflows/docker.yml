@@ -10,6 +10,8 @@ on:
     paths:
       - Dockerfile
       - .dockerignore
+      - compliance/**
+      - third_party/cloud-home/**
       - deploy/**
       - server/**
       - src/**
@@ -23,6 +25,8 @@ on:
     paths:
       - Dockerfile
       - .dockerignore
+      - compliance/**
+      - third_party/cloud-home/**
       - deploy/**
       - server/bot-box/**
       - server/procs.ts
@@ -605,6 +609,19 @@ jobs:
               print(f"{path}: {len(files)} files, each once; no build cache; {native[0]}")
           PY
 
+      - name: Check every image layer and record Debian, Node and bundle inputs
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/image-boms"
+          python3 -B compliance/image.py "$RUNNER_TEMP/server.tar" "$RUNNER_TEMP/image-boms/server.cdx.json"
+          python3 -B compliance/image.py --cloud-home "$RUNNER_TEMP/home.tar" "$RUNNER_TEMP/image-boms/home.cdx.json"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: image-inventory-amd64
+          path: ${{ runner.temp }}/image-boms/*.cdx.json
+          if-no-files-found: error
+          retention-days: 7
+
   arm64-smoke:
     name: arm64 image + boot smoke
     # Raspberry Pi 4/5 and ARM servers pull the arm64 image; GitHub's ARM
@@ -632,6 +649,19 @@ jobs:
           timeout 90 docker exec omb agent-browser --session ci-browser open 'data:text/html,<title>OMB browser smoke</title><h1>Browser ready</h1>'
           timeout 15 docker exec omb agent-browser --session ci-browser get title | grep -Fx 'OMB browser smoke'
           timeout 15 docker exec omb agent-browser --session ci-browser close
+
+      - name: Check every image layer and record Debian, Node and bundle inputs
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/image-boms"
+          docker save openmausbot:arm64 -o "$RUNNER_TEMP/server.tar"
+          python3 -B compliance/image.py "$RUNNER_TEMP/server.tar" "$RUNNER_TEMP/image-boms/server.cdx.json"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: image-inventory-arm64
+          path: ${{ runner.temp }}/image-boms/*.cdx.json
+          if-no-files-found: error
+          retention-days: 7
 
   publish:
     name: publish to GHCR

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The fake SDK rejects the fixture's configured payer until a simulated credential recovery.
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { rangeOf } from "./http-byte-range.ts";
 // A folder page's files, served to its sandboxed frame at /api/page-files/<token>/<path>. The frame's requests carry no
 // sign-in, so the route answers before the sign-in gate, and the token is the whole of its authority:

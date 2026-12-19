@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Generated project files survive deletion, including build output. Only positively identified installs and tool results are eligible.
 // Retain folders with live references, open files or mappings, and folders whose ownership cannot be established.
 // Resolve aliases and compare case as the filesystem does. Reject symlinks and recheck device and inode across each move.

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // deploy/podman/install.sh with stand-ins for Podman, its generator (quadlet), the user's systemd, loginctl and curl: which
 // image it pins, which folder it keeps, what it refuses, and the unit it writes. The real thing runs in
 // deploy/e2e/podman.sh on a CI runner.

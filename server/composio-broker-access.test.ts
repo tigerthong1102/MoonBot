@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { brokerAccess, eraseManagedBrokerInstallation, setManagedBrokerAccess } from "./composio-broker-access.ts";

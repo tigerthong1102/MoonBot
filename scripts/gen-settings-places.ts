@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The store is the only state: tick() is the only place work is admitted or dispatched, and no timer lives here.
 import { randomUUID } from "node:crypto";
 import { redactSecretsInText } from "../../shared/redact.ts";

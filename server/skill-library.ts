@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { cpSync, existsSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { createHash, randomUUID } from "node:crypto";

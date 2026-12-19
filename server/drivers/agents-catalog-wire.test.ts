@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Pins the agents proxy's tools/list wire byte for byte, from source and from the bundle, and budgets its
 // size: every engine converts this JSON for its provider, and it rides every turn. To change a tool on
 // purpose, run with UPDATE_AGENTS_CATALOG_GOLDENS=1, review the golden diff, and move BUDGET_BASELINE by hand.

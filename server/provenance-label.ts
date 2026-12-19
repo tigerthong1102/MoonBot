@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The one note on every line a bot reads that is not its own person's typed line in a one-on-one chat:
 //
 //   [From <who> · <what> · <authority>]

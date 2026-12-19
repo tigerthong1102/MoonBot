@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { openUserSignIn } from "@/lib/user-sign-in";
 import { aiTwinAvailable } from "@/lib/ai-twin";
 import { t } from "@/lib/i18n";

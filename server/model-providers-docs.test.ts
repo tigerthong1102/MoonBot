@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Pins each workaround the "Other model providers" docs page gives to the code it depends on: when one fails, update the page.
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

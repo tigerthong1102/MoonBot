@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // What crosses from the launching shell into a fixture server: only what a
 // test scripted on purpose. A real OpenAI key must never reach a fixture that
 // could send it to OpenAI.
@@ -18,6 +19,13 @@ describe("a fixture driven from a real browser", () => {
   it("boots on the bundled model list, never the one published on main", () => {
     expect(childEnv({}).OMB_DISABLE_MODEL_MANIFEST_FETCH).toBe("1");
     expect(childEnv({ OMB_DISABLE_MODEL_MANIFEST_FETCH: "0" }).OMB_DISABLE_MODEL_MANIFEST_FETCH).toBe("1");
+  });
+
+  it("never takes a license fixture or key from the shell", () => {
+    const env = childEnv({ OMB_ENTERPRISE_DIR: "outside", OMB_TEST_LICENSE_FIXTURE_DIR: "outside", OMB_LICENSE_KEY: "outside" });
+    expect(env).not.toHaveProperty("OMB_ENTERPRISE_DIR");
+    expect(env).not.toHaveProperty("OMB_TEST_LICENSE_FIXTURE_DIR");
+    expect(env).not.toHaveProperty("OMB_LICENSE_KEY");
   });
 
   it("checks every narrowed save of bots.json against the whole serialization", () => {

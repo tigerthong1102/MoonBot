@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { toolsOffFromEnv, type ToolGroup } from "../../shared/tool-groups.ts";
 
 // The OMB_* switches the harness gives the agents proxy, read into the profile agents-catalog.ts lists tools for.

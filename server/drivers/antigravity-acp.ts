@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Google's Antigravity ACP server as a child process: its isolated profile and launch environment, the sign-in link it
 // announces, the redirect it waits for, and its model catalog.
 //

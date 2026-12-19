@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 export interface TurnStartLog {
   botId: string;
   images: number;

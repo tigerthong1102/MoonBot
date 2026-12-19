@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Unattended routine runs that recover by themselves: the real server and Claude driver, with the fake engine's mode
 // read from a file at each launch, the stall watchdog's twenty minutes brought forward by a marker file, and a run's
 // automatic second start a second away instead of 15 (server/testing/retry-clock-hooks.mjs).

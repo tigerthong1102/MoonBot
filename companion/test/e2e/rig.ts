@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The real sidecar process in front of a fake harness, reached through a relay (the real relay process, or the fake
 // one for attacks), driven by the reference phone.
 import { spawn, type ChildProcess } from "node:child_process";

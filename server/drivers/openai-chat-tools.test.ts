@@ -1,4 +1,4 @@
-// Real HTTP + stdio MCP contract tests; tools write only in a fresh temporary directory.
+/* Modified for StartupBot. */ // Real HTTP + stdio MCP contract tests; tools write only in a fresh temporary directory.
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type ServerResponse } from "node:http";

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A loopback-only page for pairing and revoking devices. Never serve it
 // anywhere else: it is the control plane the companion listener withholds
 // from phones. Every route but the page itself needs the per-launch control

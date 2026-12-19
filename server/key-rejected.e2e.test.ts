@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { createServer } from "node:http";
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";

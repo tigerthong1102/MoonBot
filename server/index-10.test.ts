@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Part 10 of the server's HTTP API suite; the fixture (one server per file) is server/testing/index-fixture.ts.
 import { connect, type Socket } from "node:net";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";

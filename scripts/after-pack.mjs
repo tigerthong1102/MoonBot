@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { chmod, lstat, readFile, readdir } from "node:fs/promises";
 import { stageWindowsTeamHelper } from "./package-windows-team-helper.mjs";
 import { verifyDesktopRuntime } from "./verify-desktop-runtime.mjs";
@@ -132,6 +133,10 @@ export default async function afterPack(context) {
     const archive = path.join(resources, "app.asar");
     for (const file of listPackage(archive)) {
       verifyEngineEntry(file, () => extractFile(archive, file.replace(/^[/\\]+/, "")).toString("utf8"));
+    }
+    for (const file of ["licenses/THIRD_PARTY_NOTICES.txt", "server/THIRD-PARTY-NOTICES.json",
+      "ui/licenses/renderer-components.json", "ui/licenses/THIRD_PARTY_NOTICES.txt"]) {
+      await requireRegularFile(path.join(resources, file));
     }
     verifyDesktopRuntime(archive, root);
     const metadata = JSON.parse(extractFile(archive, "package.json"));

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";

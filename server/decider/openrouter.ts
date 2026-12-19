@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // No `reasoning` parameter is sent, and `provider.require_parameters` keeps the request on hosts that honour the
 // schema. Error bodies are never read into a message: they can echo the request.
 import type { BackendRequest, BackendResult, DeciderBackend, DeciderQuestion, OpenRouterApi } from "./types.ts";

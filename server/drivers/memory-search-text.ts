@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import type { Json } from "./agents-client.ts";
 
 export function memorySearchText(memoryHits: readonly Json[], teamHits: readonly Json[]): string {

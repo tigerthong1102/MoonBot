@@ -174,8 +174,6 @@ export function createOwnPlaces({ environments, fetch: fetchImpl, local, tunnels
         }
         if (flag && !self) { const id = (await get("/.well-known/openmausbot/environment"))?.environmentId; self = typeof id === "string" && id ? id : null; }
       } catch {}
-      // The local server may still be starting. Allow one earlier look if its first answer was missing.
-      // A disabled flag is an answer. The remote places keep their own one-minute schedule.
       if (first && (!received || (flag && !self))) flagDue = now() + STARTUP_RETRY_MS;
       flagAsking = null;
       const is = flag && Boolean(self);

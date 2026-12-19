@@ -16,6 +16,7 @@ import { Worker } from "node:worker_threads";
 import { writeFileAtomic } from "./atomic.ts";
 import { appEventRoot, assertNoDestinationEventFence, assertOmittedAppEventDestination, assertPortableAppEvents, clearBlockedAppEventRestore, omitTeamAppEvents, prepareOrCancelAppEventRestore, TEAM_APP_EVENT_OMISSION } from "./workspace-backup-app-events.ts";
 import { userErrorFields, userErrorThrown } from "./user-errors.ts";
+import { backupWarnings, countedWarnings } from "../shared/workspace-backup-notes.ts";
 import { WORKSPACE_BACKUP_CLIENT_KEYS } from "../shared/workspace-backup-client.ts";
 import { INSTRUCTION_FILE, restoreWorkspacePaths, validRelative, ensurePrivateBackupFolder as folder } from "./workspace-backup-paths.ts";
 import { cjkSearchText } from "./cjk-search.ts";
@@ -25,6 +26,7 @@ import { omittedAsTeamPrivate, routinesWithoutTeamPrivate, stripTeamPrivate, TEA
 import { flushLaterSaves } from "./save-batch.ts";
 import { materializedRegistryRecords, readRegistryFolder, type RegistryPart } from "./registry-folder.ts";
 import { DATA_TABLES, foldLegacySidecars, LEGACY_SIDECARS, LIVE_DATABASE_SIDECARS, SNAPSHOT_DATABASES, snapshotDatabases, tooLargeError } from "./workspace-backup-databases.ts";
+import { validWorkspaceBackupPassword } from "../shared/workspace-backup.ts";
 import type { WorkspaceBackupClientState, WorkspaceBackupPrivateMetadata, WorkspaceBackupSummary, WorkspaceLeftBehind } from "../shared/workspace-backup.ts";
 
 export type { WorkspaceBackupSummary, WorkspaceBackupPrivateMetadata } from "../shared/workspace-backup.ts";
@@ -158,8 +160,8 @@ function assertLocalAuthOutsideSnapshot(dataDir: string, followed: readonly Foll
   }
 }
 function passwordKey(password: string, salt: Buffer): Promise<Buffer> {
-  if (typeof password !== "string" || password.length < 12 || Buffer.byteLength(password) > 1024) {
-    throw new Error("Use a backup password of at least 12 characters (at most 1024 bytes).");
+  if (!validWorkspaceBackupPassword(password)) {
+    throw userErrorThrown("serverError.workspaceBackup.passwordLimits");
   }
   return new Promise((resolveKey, reject) => {
     scrypt(password, salt, 32, { N: 131_072, r: 8, p: 1, maxmem: 256 * 1024 ** 2 }, (error, key) => {
@@ -271,7 +273,7 @@ export async function createWorkspaceBackupSnapshot(dataDir: string, options: Cr
   folder(join(snapshot, "data"));
   const entries: Entry[] = [];
   const foldedPaths = new Map<string, string>();
-  const warnings = ["Stop external editors and managed desktops before exporting; files written outside this server cannot be frozen by the backup gate.", "Conversation text and user files are not redacted and may contain secrets you pasted. Keep the encrypted backup private.", RESTORE_WARNING];
+  const warnings = [backupWarnings.editors, backupWarnings.privacy, RESTORE_WARNING];
   let bytes = 0;
   let dataBytes = 0;
   let skippedLinks = 0;
@@ -397,13 +399,13 @@ export async function createWorkspaceBackupSnapshot(dataDir: string, options: Cr
     walk(root);
     if (privacy && !omitAppEvents) readTeamAppEvents();
     if (attachmentInventory) assertTeamAttachmentInventory(root, attachmentInventory);
-    if (skippedLinks) warnings.push(`${skippedLinks} managed skill discovery link(s) were omitted and are recreated by the app.`);
-    if (skippedDependencies) warnings.push(`${skippedDependencies} installed dependency folder(s) (node_modules or Python virtual environments) were omitted; reinstall them in the project after restoring.`);
-    if (moved.length) warnings.push(`${moved.length} top-level item(s) of the data folder link to another place and were saved as copies of what they point to; restoring puts them back as regular folders and files: ${examplePaths(moved.map((link) => link.name))}.`);
-    if (copiedLinks) warnings.push(`${copiedLinks} symbolic link(s) inside a workspace were saved as copies of what they point to; restoring creates regular files and folders there.`);
-    if (leftProfiles.length) warnings.push(`${leftProfiles.length} browser profile folder(s) in bot folders were left out with their sign-ins, cookies and caches; sign in again after restoring: ${examplePaths(leftProfiles)}.`);
-    if (leftLinks.length) warnings.push(`${leftLinks.length} symbolic link(s) in bot folders were left out because they point to nothing or outside this backup: ${examplePaths(leftLinks)}.`);
-    if (skippedWorkLinks) warnings.push(`${skippedWorkLinks} symbolic link(s) in conversation work folders were omitted; what they point to is outside this backup.`);
+    if (skippedLinks) warnings.push(`${skippedLinks}${countedWarnings.skills}`);
+    if (skippedDependencies) warnings.push(`${skippedDependencies}${countedWarnings.dependencies}`);
+    if (moved.length) warnings.push(`${moved.length}${countedWarnings.moved}${examplePaths(moved.map((link) => link.name))}.`);
+    if (copiedLinks) warnings.push(`${copiedLinks}${countedWarnings.copied}`);
+    if (leftProfiles.length) warnings.push(`${leftProfiles.length}${countedWarnings.profiles}${examplePaths(leftProfiles)}.`);
+    if (leftLinks.length) warnings.push(`${leftLinks.length}${countedWarnings.links}${examplePaths(leftLinks)}.`);
+    if (skippedWorkLinks) warnings.push(`${skippedWorkLinks}${countedWarnings.workLinks}`);
     const summary: WorkspaceBackupSummary = {
       format: "openmaus.workspace-backup", version: omitAppEvents ? 2 : 1, id: job.id, createdAt: new Date().toISOString(),
       appVersion: options.appVersion ?? "unknown", files: entries.filter((entry) => entry.type === "file").length,
@@ -500,7 +502,7 @@ async function decryptArchive(inputPath: string, plaintext: string, password: st
       await pipeline(createReadStream(inputPath, { fd, autoClose: false, start: HEADER_BYTES, end: stat.size - TAG_BYTES - 1 }), decipher,
         createWriteStream(plaintext, { flags: "wx", mode: 0o600 }));
     } catch {
-      throw new Error("The backup password is incorrect, or the backup file is damaged. Nothing was restored.");
+      throw userErrorThrown("serverError.workspaceBackup.previewFailed");
     }
   } finally { key?.fill(0); closeSync(fd); }
 }

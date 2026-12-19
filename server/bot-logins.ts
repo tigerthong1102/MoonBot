@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { createHash } from "node:crypto";
 
 import { browserMatesOf, loginPageCheck, loginPlace, loginSite, loginUsableBy, type LoginBots, type LoginPlace, type LoginSummary } from "../shared/logins.ts";

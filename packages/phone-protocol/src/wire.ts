@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 /** The client-visible wire model for tasks, bots, messages and rooms. A field
  * here is one the server emits in every response and SSE frame that carries
  * the shape. */
@@ -260,6 +261,7 @@ export const helperModelAllowed = (bot: { helperModel?: unknown }): boolean => b
 /** A bot as a client may see it. avatarUrl is always present (null when the
  * bot has none). */
 export interface WireBot extends DefaultBotFields, BotAccessFields {
+  councilRole?: "Ken" | "Claude" | "GPT" | "Grok" | null;
   /** Public identifier for group invitations, when assigned. */
   groupUsername?: string;
   waitingForTeammates?: boolean;
@@ -443,6 +445,8 @@ export const EXCERPT_SUMMARY_HEADER = "Historical excerpts in chronological orde
 
 /** One transcript line, serialized as stored. */
 export interface WireMessage extends ServerTextLine, HelperIntroField, SetupCardFields, WaitLineField, CheckBackLineField, HandoffStatusField, BugReportField, EmailDraftField, DraftBlockField, WorkBotMessageFields {
+  /** Only on Ken's final post. Excerpts stay bound to the visible source. */
+  kenDecision?: "board" | "twin" | "solo";
   roomRequest?: { id: string; phase: "request" | "result" };
   id: string;
   role: "bot" | "user";
@@ -790,6 +794,9 @@ export type GroupDefaultResponder =
 
 /** One independent conversation inside a user-created channel. */
 export interface GroupTask extends TaskCreation {
+  /** Owner-published checkpoint. The live phase is projected from task and message events. */
+  kenBrief?: { at: number; progress: string; blocker: string; next: string };
+  kenPulse?: "request" | "reply" | "issue";
   threadId: string;
   /** Replies in this conversation that have not been read. */
   unread?: boolean;
@@ -820,6 +827,9 @@ export interface GroupTask extends TaskCreation {
 /** A room as a client may see it: the record plus the computed working flag. */
 export interface WireGroup {
   councilAvailable?: boolean;
+  kenBoardAvailable?: boolean;
+  kenBoardIds?: string[];
+  kenBoardState?: "none" | "setup" | "ready";
   /** Computed from the usage ledger, not stored in groups.json. */
   usage?: GroupThreadUsage | null; /** Transient: the department's Chief of Staff, when this room is without it. Null clears an earlier value. */ chiefAbsent?: { botId: string; name: string } | null; /** The room's members that live in another of the person's places: who each is, where it lives, and whether it can be reached now ("off": the link is off or its place is unlinked; "missing": its place no longer has it). Only on a room that has one. */ farMembers?: Array<{ id: string; name: string; place: string; state: "ok" | "off" | "missing" }>;
   /** transient: each member's context in the active thread, from its last

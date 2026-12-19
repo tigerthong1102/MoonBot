@@ -1,5 +1,8 @@
+// Modified for StartupBot.
 /** Every body a bot can wear: the gradient catalog, the festival bodies and the object avatars. */
 
+import { ANIMAL_BODY_IDS } from "./animal-bodies.ts";
+export * from "./animal-bodies.ts";
 import { z } from "zod";
 
 import { DEFAULT_MASCOT_BODY, MASCOT_BODY_IDS } from "./mascot-bodies.ts";
@@ -7,11 +10,11 @@ import { CARVED_BODY_IDS, DIWALI_BODY_IDS, HALLOWEEN_BODY_IDS, type CarvedBodyId
 import { OBJECT_BODY_IDS, type ObjectBodyId } from "./object-bodies.ts";
 import type { MausColor } from "./wire.ts";
 
-export const BOT_BODY_IDS = [...MASCOT_BODY_IDS, ...CARVED_BODY_IDS, ...OBJECT_BODY_IDS] as const;
+export const BOT_BODY_IDS = [...MASCOT_BODY_IDS, ...CARVED_BODY_IDS, ...OBJECT_BODY_IDS, ...ANIMAL_BODY_IDS] as const;
 
 export type BotBodyId = (typeof BOT_BODY_IDS)[number];
 
-/** The bodies a look picker always offers, in its order: the shapes, then the objects. */
+/** Classic shapes and objects. Animal avatars have their own searchable gallery. */
 export const EVERYDAY_BODY_IDS = [...MASCOT_BODY_IDS, ...OBJECT_BODY_IDS] as const;
 
 export const botBodySchema = z.enum(BOT_BODY_IDS);

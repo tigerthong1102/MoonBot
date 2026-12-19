@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { spawn, type ChildProcess } from "node:child_process";
 import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type ServerResponse } from "node:http";
@@ -120,14 +121,17 @@ async function composioStub() {
 
 async function scenario(test: (f: any) => Promise<void>, options: { env?: Record<string, string>; fake?: Record<string, string>; scripted?: boolean } = {}) {
   const parentEnv: NodeJS.ProcessEnv = { ...process.env, ...options.fake };
-  const session = await launchVerificationServer(parentEnv, undefined, undefined, undefined, undefined, { scripted: options.scripted !== false });
+  const session = await launchVerificationServer(
+    parentEnv, undefined, undefined, undefined, undefined, { scripted: options.scripted !== false, emptySkillCatalog: true }, [], undefined, undefined,
+    (config) => { config.features = { ...config.features, skillsLibrary: false }; },
+  );
   const url = session.info.url;
   const dataDir = session.info.dataDir;
   let server: ChildProcess = session.child;
   let restarted = false;
   const restart = async (signal: NodeJS.Signals, extraEnv: Record<string, string> = {}) => {
     await waitForExit(server, { signal });
-    const env = { ...verificationServerEnvironment(parentEnv, dataDir, Number(new URL(url).port)), ...extraEnv };
+    const env = { ...verificationServerEnvironment(parentEnv, dataDir, Number(new URL(url).port)), OMB_SKILLS_DIR: join(dataDir, "empty-skills"), ...extraEnv };
     const log = openSync(session.info.logPath, "a", 0o600);
     server = spawn(process.execPath, verificationServerArgs(env), { cwd: ROOT, env, stdio: ["ignore", log, log] });
     restarted = true;

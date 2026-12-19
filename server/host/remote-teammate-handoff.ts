@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Cross-server handoffs use the remote Bot API. File, room and thread access stays on the originating server.
 import { readFileSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";

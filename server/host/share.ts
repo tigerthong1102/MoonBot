@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { userInfo } from "node:os";
 
 import { botAvatarUrlFromStoredPath } from "../../shared/bot-avatar.ts";

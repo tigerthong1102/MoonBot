@@ -1,3 +1,4 @@
+import { roomQuestion } from "@/lib/replies";
 import { memo, useMemo, useRef, useState } from "react";
 import { MoreHorizontal, Pin } from "lucide-react";
 import type { RoomThreadLine, RoomThreadSpeaker } from "../../../shared/room-threads";
@@ -127,7 +128,7 @@ export const RoomFeedRow = memo(function RoomFeedRow({ row, groupId, bots, you, 
     onStartRename: () => { setMenu(null); setRenaming(true); }, onDelete: actions?.onDelete ?? (() => {}), onPin: actions?.onPin, onArchive: actions?.onArchive, onSetClosed: actions?.onSetClosed,
     deletable: actions?.deletable !== false });
   const fromBot = "botId" in row.speaker;
-  const text = useMemo(() => previewText(row, fromBot), [row, fromBot]);
+  const text = useMemo(() => fromBot ? previewText(row, true) : roomQuestion(previewText(row, false)), [row, fromBot]);
   // A name a person gave shows as typed; one equal to the first line as drawn would only repeat it.
   const firstLine = text.split("\n", 1)[0]!;
   const heading = row.named && row.title && row.title.trim() !== (fromBot ? plainPreviewText(firstLine) : firstLine).trim() ? row.title : undefined;

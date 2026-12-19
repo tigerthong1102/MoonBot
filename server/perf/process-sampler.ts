@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Who used the CPU here lately, by process bucket, and how responsive the server's event loop was. One sample
 // a minute on Linux from /proc (a few hundred small file reads), one every five minutes elsewhere from a single `ps`; no
 // other process, no network. The event loop is read from the sampler's own timer (how late it fired) and Node's

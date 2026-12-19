@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { useEffect, useMemo, useState } from "react";
 
 import { askOf, burgerLayers, burgerWorthy, type RunMessage } from "../../../shared/skill-burger/layers";

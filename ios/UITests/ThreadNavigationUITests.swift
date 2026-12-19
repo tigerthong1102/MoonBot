@@ -7,12 +7,8 @@ final class ThreadNavigationUITests: XCTestCase {
         let app = launchPreview()
         openGmail(in: app)
         let input = app.descendants(matching: .any).matching(identifier: "message-input").firstMatch
-        XCTAssertTrue(input.waitForExistence(timeout: 5))
-        input.tap()
-        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10),
-                          "Disconnect the hardware keyboard to exercise the software keyboard.")
         let draft = "Unsent navigation test"
-        input.typeText(draft)
+        enterDraft(draft, into: input, in: app)
         // A failed element predicate captures the entire hierarchy while typing is still in flight.
         let deadline = ContinuousClock.now.advanced(by: .seconds(20))
         var value = input.value as? String
@@ -32,6 +28,7 @@ final class ThreadNavigationUITests: XCTestCase {
     @MainActor
     func testRosterShowsFolderThreadsAndSwitchesLocally() {
         let app = launchPreview()
+        XCTAssertTrue(app.staticTexts["paired-computer-status"].exists)
         openGmail(in: app)
         assertThread("Triage Gmail", in: app)
 
@@ -98,9 +95,8 @@ final class ThreadNavigationUITests: XCTestCase {
         let app = launchPreview()
         openGmail(in: app)
         let input = app.descendants(matching: .any).matching(identifier: "message-input").firstMatch
-        XCTAssertTrue(input.waitForExistence(timeout: 5))
-        input.tap()
-        input.typeText("Unsent manual command draft")
+        enterDraft("Unsent manual command draft", into: input, in: app)
+        waitForDraft("Unsent manual command draft", in: input)
         app.buttons["Slash commands"].tap()
         let threads = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "/threads")).firstMatch
         XCTAssertTrue(threads.waitForExistence(timeout: 15))
@@ -109,6 +105,80 @@ final class ThreadNavigationUITests: XCTestCase {
         XCTAssertTrue(done.waitForExistence(timeout: 5))
         done.tap()
         XCTAssertEqual(input.value as? String, "Unsent manual command draft")
+    }
+
+    @MainActor
+    func testFirstSendOffersInlineSharingWithoutAModalAndPreservesDeclinedDraft() {
+        let app = launchPreview(standalone: true)
+        app.buttons["threads-toggle.preview-pepper"].tap()
+        app.buttons["thread.preview-icloud"].tap()
+        assertThread("Triage iCloud", in: app)
+        XCTAssertFalse(app.alerts.firstMatch.exists)
+        let action = app.buttons["Allow and send"]
+        XCTAssertFalse(action.exists)
+        let input = app.descendants(matching: .any).matching(identifier: "message-input").firstMatch
+        enterDraft("Review the orchard notes", into: input, in: app)
+        XCTAssertTrue(action.waitForExistence(timeout: 5))
+        XCTAssertTrue(action.isHittable)
+        XCTAssertFalse(app.alerts.firstMatch.exists)
+        app.buttons["Not now"].tap()
+        XCTAssertFalse(action.exists)
+        waitForDraft("Review the orchard notes", in: input)
+        app.buttons["Send message"].tap()
+        XCTAssertTrue(action.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.alerts.firstMatch.exists)
+        waitForDraft("Review the orchard notes", in: input)
+    }
+
+    @MainActor
+    func testComputerSuggestionIsOptionalAndOnlyInAccountChat() {
+        func openExample(standalone: Bool) -> XCUIApplication {
+            let app = launchPreview(standalone: standalone, computerHelp: true)
+            app.buttons["threads-toggle.preview-pepper"].tap()
+            let thread = app.buttons["thread.preview-help"]
+            XCTAssertTrue(thread.waitForExistence(timeout: 5))
+            thread.tap()
+            XCTAssertTrue(app.descendants(matching: .any)["message-input"].waitForExistence(timeout: 5))
+            return app
+        }
+        let app = openExample(standalone: true)
+        let link = app.descendants(matching: .any)["desktop-download"]
+        XCTAssertTrue(link.waitForExistence(timeout: 5))
+        XCTAssertTrue(link.label.contains("startupbot.ai/en/download"))
+        let copy = app.buttons["desktop-copy-link"]
+        XCTAssertTrue(copy.isHittable)
+        recordScreenshot("Optional computer choices", in: app)
+        copy.tap()
+        XCTAssertEqual(copy.label, "Copied")
+        let input = app.descendants(matching: .any)["message-input"]
+        enterDraft("Explain the formula instead", into: input, in: app)
+        waitForDraft("Explain the formula instead", in: input)
+        app.terminate()
+        let paired = openExample(standalone: false)
+        XCTAssertFalse(paired.buttons["desktop-copy-link"].exists)
+        XCTAssertFalse(paired.descendants(matching: .any)["desktop-download"].exists)
+    }
+
+    @MainActor
+    func testStandaloneRosterAndComposerOnlyOfferAccountActions() {
+        let app = launchPreview(standalone: true)
+        XCTAssertTrue(app.staticTexts["Threads"].exists)
+        XCTAssertFalse(app.staticTexts["paired-computer-status"].exists)
+        recordScreenshot("Account threads without a computer status", in: app)
+        XCTAssertTrue(app.buttons["New thread"].exists)
+        XCTAssertFalse(app.buttons["New bot"].exists)
+        XCTAssertFalse(app.buttons["New group"].exists)
+        openGmail(in: app)
+        let more = app.buttons["More"]
+        XCTAssertTrue(more.waitForExistence(timeout: 5))
+        more.tap()
+        func action(_ title: String) -> XCUIElement {
+            app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
+        }
+        XCTAssertTrue(action("Import text").waitForExistence(timeout: 5))
+        XCTAssertTrue(action("Model").exists)
+        XCTAssertFalse(action("Photo Library").exists)
+        XCTAssertFalse(action("Watch computer").exists)
     }
 
     @MainActor
@@ -121,14 +191,12 @@ final class ThreadNavigationUITests: XCTestCase {
         XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "/steer")).firstMatch.exists)
         app.buttons["Close slash commands"].tap()
         let input = app.descendants(matching: .any).matching(identifier: "message-input").firstMatch
-        input.tap()
-        input.typeText("/steer")
+        enterDraft("/steer", into: input, in: app)
         waitForDraft("/steer", in: input)
         XCTAssertFalse(app.buttons["Close slash commands"].exists)
 
         selectThread("preview-icloud", title: "Triage iCloud", in: app)
-        input.tap()
-        input.typeText("/thr")
+        enterDraft("/thr", into: input, in: app)
         waitForDraft("/thr", in: input)
         XCTAssertTrue(threads.waitForExistence(timeout: 15))
         app.buttons["Close slash commands"].tap()
@@ -140,15 +208,13 @@ final class ThreadNavigationUITests: XCTestCase {
     func testSwitchingThreadsKeepsSeparateUnsentDrafts() {
         let app = launchPreview()
         openGmail(in: app)
+        assertThread("Triage Gmail", in: app)
         let input = app.descendants(matching: .any).matching(identifier: "message-input").firstMatch
-        XCTAssertTrue(input.waitForExistence(timeout: 5))
-        input.tap()
-        input.typeText("Gmail draft only")
+        enterDraft("Gmail draft only", into: input, in: app)
 
         selectThread("preview-icloud", title: "Triage iCloud", in: app)
         XCTAssertNotEqual(input.value as? String, "Gmail draft only")
-        input.tap()
-        input.typeText("iCloud draft only")
+        enterDraft("iCloud draft only", into: input, in: app)
 
         selectThread("preview-gmail", title: "Triage Gmail", in: app)
         XCTAssertEqual(input.value as? String, "Gmail draft only")
@@ -198,23 +264,40 @@ final class ThreadNavigationUITests: XCTestCase {
     }
 
     @MainActor
+    private func enterDraft(_ draft: String, into input: XCUIElement, in app: XCUIApplication,
+                            file: StaticString = #filePath, line: UInt = #line) {
+        guard input.wait(for: \.isHittable, toEqual: true, timeout: 5) else {
+            XCTFail("The composer is not ready for input", file: file, line: line)
+            return
+        }
+        input.tap()
+        guard app.keyboards.firstMatch.waitForExistence(timeout: 10) else {
+            XCTFail("Tapping the composer did not open the software keyboard", file: file, line: line)
+            return
+        }
+        input.typeText(draft)
+    }
+
+    @MainActor
     private func waitForDraft(_ text: String, in input: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
         let typed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", text), object: input)
         XCTAssertEqual(XCTWaiter.wait(for: [typed], timeout: 15), .completed, file: file, line: line)
     }
 
     @MainActor
-    private func launchPreview(standalone: Bool = false) -> XCUIApplication {
+    private func launchPreview(standalone: Bool = false, computerHelp: Bool = false) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.terminate()
         app.launchArguments = [
+            "-startupbot.ga4.optIn", "NO",
             "-store-preview", "-threads-preview",
             "-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-companion.prefs.language", "en",
             "-companion.prefs.islandIntro", "never",
             "-companion.onboarding.welcomeSeen", "YES",
             "-companion.onboarding.notificationsSeen", "YES"
         ]
+        if computerHelp { app.launchArguments.append("-computer-help-preview") }
         if standalone { app.launchArguments.append("-standalone-threads-preview") }
         app.launch()
         let roster = app.buttons["threads-toggle.preview-pepper"]

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import type { Dispatch } from "react";
 import { noteNewChatLanding } from "@/lib/drafts";
 import { isBotLimitRefusal } from "@/lib/bot-limit";

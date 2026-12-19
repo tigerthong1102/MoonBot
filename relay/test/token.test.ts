@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import assert from "node:assert/strict";
 import { createPrivateKey, createPublicKey, createHash, sign } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";

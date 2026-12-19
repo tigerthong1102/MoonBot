@@ -13,6 +13,19 @@ const make = (extra={}) => ({id:randomUUID(),account:"alice",title:"Fixture remi
 const read = (path,cookie=alice,account="alice") => f.call(path,cookie,{account,since:0});
 const create = (input,cookie=alice) => f.call("/reminders/create",cookie,input);
 
+it("offers editing on request and preserves the previous web contract for installed clients", async () => {
+  const input = make();
+  const saved = await (await create(input)).json();
+  expect(await (await read("/reminders")).json()).toEqual(saved);
+  const capabilities = await f.call("/reminders",alice,{account:"alice",includeCapabilities:true});
+  expect(await capabilities.json()).toEqual({...saved,canEdit:true});
+  const patch = {...input,revision:saved.revision,title:"Revised"};
+  expect((await f.call("/reminders/update",bob,patch)).status).toBe(409);
+  const changed = await f.call("/reminders/update",alice,patch);
+  expect(await changed.json()).toMatchObject({reminders:[{id:input.id,title:"Revised",timeZone:input.timeZone}]});
+  expect((await f.call("/reminders/update",alice,{...patch,title:"Stale"})).status).toBe(409);
+});
+
 it("validates ownership, handles response loss, caps reminders and never recreates a cancelled request", async () => {
   const input = make();
   expect((await create(input,bob)).status).toBe(409);

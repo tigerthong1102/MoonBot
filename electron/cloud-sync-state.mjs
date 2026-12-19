@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The desktop's record for Sync with My Cloud, one SQLite file in user data: each folder's base (every file as it was
 // when last in step on both sides), where each bot output folder landed on this PC, per-file failures, and flags.
 import { mkdirSync } from "node:fs";

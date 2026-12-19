@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // @vitest-environment happy-dom
 // One connection path for every in-app desktop: the panel's live desktop and the full-page viewer.
 import { createElement } from "react";

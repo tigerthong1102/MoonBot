@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { readFileSync } from "node:fs";
 import names from "../shared/app-language-names.json" with { type: "json" };
 import { addServerLinePacks } from "./server-lines.ts";

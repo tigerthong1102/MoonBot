@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Model Context Protocol (MCP) server for StartupBot over JSON-RPC 2.0 stdio,
+/* Modified for StartupBot. */ // Model Context Protocol (MCP) server for StartupBot over JSON-RPC 2.0 stdio,
 // for external agents (Hermes, Claude Desktop, Cursor, etc.).
 import { isRecord, projectMessage, sendReceipt } from "./mcp-message-projection.ts";
 import { jobStatus } from "./mcp-job-status.ts";

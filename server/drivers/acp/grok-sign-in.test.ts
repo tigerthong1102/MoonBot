@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The Grok engine's sign-in status against a fake `grok models`, never a real login.
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

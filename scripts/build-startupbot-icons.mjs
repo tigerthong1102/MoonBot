@@ -1,3 +1,4 @@
+import "./build-startupbot-mascot.mjs";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -20,10 +21,6 @@ for (const [file, size] of Object.entries({
   "public/startupbot-icon-192.png": 192, "public/app-icon-192.png": 192,
   "public/startupbot-icon-512.png": 512, "public/app-icon-512.png": 512,
 })) writeFileSync(path.join(root, file), sizes.get(size));
-mkdirSync(path.join(root, "src/assets/startupbot"), { recursive: true });
-for (const size of [40, 56, 88, 128, 192, 256]) {
-  writeFileSync(path.join(root, `src/assets/startupbot/cursor-${size}.png`), sizes.get(size));
-}
 const chunks = Object.entries({ icp4: 16, icp5: 32, icp6: 64, ic07: 128, ic08: 256, ic09: 512, ic10: 1024, ic11: 32, ic12: 64, ic13: 256, ic14: 512 }).map(([kind, size]) => {
   const image = sizes.get(size);
   const header = Buffer.alloc(8); header.write(kind); header.writeUInt32BE(image.length + 8, 4);

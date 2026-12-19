@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { SourceLineChip } from "./ComposerSourceLines";
 import { useEffect, useRef, useState } from "react";
 import { ClipboardPaste, File as FileIcon, Image as ImageIcon, LoaderCircle, MessageSquareText, X } from "lucide-react";

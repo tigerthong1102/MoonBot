@@ -70,9 +70,13 @@ export abstract class BaseWorld {
   /** The scripted engine's evidence log for offline worlds; the live world
    * overrides this to derive the same row shape from real thread messages,
    * so it may return a promise. */
-  protected evidence(): Array<Record<string, any>> | Promise<Array<Record<string, any>>> {
+  protected evidence(mode: "snapshot" | "poll" = "snapshot"): Array<Record<string, any>> | Promise<Array<Record<string, any>>> {
     if (!existsSync(this.evidencePath)) return [];
-    return readFileSync(this.evidencePath, "utf8").trim().split("\n").filter(Boolean).map((line) => JSON.parse(line));
+    const log = readFileSync(this.evidencePath, "utf8");
+    // The scripted engine terminates every turn with a newline. A poll may
+    // race its append. Final snapshots still parse the entire file strictly.
+    const rows = mode === "poll" ? log.slice(0, log.lastIndexOf("\n") + 1) : log;
+    return rows.trim().split("\n").filter(Boolean).map((line) => JSON.parse(line));
   }
 
   protected botState(botKey: string): Promise<any> {
@@ -112,7 +116,7 @@ export abstract class BaseWorld {
         const key = this.botKey(step.bot);
         await waitUntil(
           "turns for " + key,
-          async () => (await this.evidence()).filter((turn) => this.botKeyOf(turn.botId) === key).length,
+          async () => (await this.evidence("poll")).filter((turn) => this.botKeyOf(turn.botId) === key).length,
           (count) => count >= step.count,
           step.timeoutMs ?? 20_000,
         );

@@ -9,21 +9,36 @@ import { launchVerificationServer, runControlOmb } from "../control-omb.ts";
 
 const promptCount = async path => (await readFile(path, "utf8")).trim().split("\n").filter(Boolean).length;
 
+export async function requireNavigationProvider(request, probes) {
+  const { instances } = await request("/api/instances?fresh=1");
+  const instance = instances.find(item => item.instanceId === "claude");
+  const snapshot = instance?.snapshot;
+  if (instance?.driverKind === "claudeAgent" && snapshot?.state === "available") return;
+  const calls = (await readFile(probes, "utf8")).split(/\r?\n/).map(line => line.split(" ")[0])
+    .filter(name => ["version", "help", "auth"].includes(name));
+  throw new Error("Windows navigation fixture CLI is not ready " + JSON.stringify({
+    driver: instance?.driverKind, state: snapshot?.state, busy: snapshot?.busy,
+    reason: snapshot?.reasonCode?.code, probes: calls,
+  }));
+}
+
 export async function qualifyWindowsChat(invoke, connection) {
   assert.equal(process.platform, "win32");
   assert.equal(process.env.OMB_CUA_ISOLATED_DESKTOP, "1");
   const temp = await mkdtemp(join(tmpdir(), "startupbot-win-chat-"));
   const grant = join(temp, "cua.json"), calls = join(temp, "calls.json"), prompts = join(temp, "prompts.jsonl");
+  const probes = join(temp, "probes.log");
   let server;
   try {
     await writeFile(grant, JSON.stringify(connection), { flag: "wx" });
     await writeFile(calls, "[]", { flag: "wx" });
     await writeFile(prompts, "", { flag: "wx" });
+    await writeFile(probes, "", { flag: "wx" });
     server = await launchVerificationServer({
       WINDIR: process.env.WINDIR, SYSTEMROOT: process.env.SYSTEMROOT,
       COMSPEC: process.env.COMSPEC, PATHEXT: process.env.PATHEXT,
       OMB_TEST_DESKTOP_CUA_CONNECTION: grant,
-      FAKE_CLAUDE_WINDOWS_NAVIGATION_FIXTURE: "1",
+      FAKE_CLAUDE_WINDOWS_NAVIGATION_FIXTURE: "1", FAKE_CLAUDE_PROBE_LOG: probes,
       FAKE_CLAUDE_TOOL_CALLS_FILE: calls, FAKE_CLAUDE_PROMPTS: prompts,
       FAKE_CLAUDE_REPLIES: '["Fixture navigation completed."]',
     }, AbortSignal.timeout(45_000));
@@ -40,7 +55,8 @@ export async function qualifyWindowsChat(invoke, connection) {
     const config = await request("/api/config", "PATCH", { features: { savedSteps: true } });
     assert.equal(config.features?.savedStepsHere, true, "Windows Saved Steps is unavailable");
     assert.equal(config.features?.savedSteps, true, "Windows Saved Steps did not opt in");
-    const { bot } = await run("new-bot", "--name", "Windows Navigation Fixture");
+    await requireNavigationProvider(request, probes);
+    const { bot } = await run("new-bot", "--name", "Windows Navigation Fixture", "--instance", "claude", "--model", "claude-sonnet-5-5");
     assert.ok(bot.id && bot.activeTaskId, "fixture bot/task was not created");
     const args = ["--bot", bot.id, "--task", bot.activeTaskId];
     await request("/api/bots/" + bot.id + "/tasks/" + bot.activeTaskId, "PATCH", { surface: "local" });

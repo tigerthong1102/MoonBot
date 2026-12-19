@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { withTemplateFolder } from "../template-fs.ts";
 // Templates over HTTP (the department Share modal, the chat card, Import) and behind the bots' `share` tool.
 import type { ServerResponse } from "node:http";

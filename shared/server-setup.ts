@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The wire shapes of setting up a server over ssh (electron/server-install.mjs): what main sends Settings → Devices.
 
 /** The defaults Advanced mode shows; electron/server-install-plan.mjs uses the same (its test checks). */

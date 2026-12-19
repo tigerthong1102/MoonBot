@@ -34,4 +34,7 @@
     <string name="mobile_auth_unverified_code">Không xác minh được mã. Hãy kiểm tra lại mã hoặc yêu cầu mã mới.</string>
     <string name="mobile_auth_failed">Đăng nhập thất bại. Hãy kiểm tra lại mã và thử lại.</string>
     <string name="mobile_use_existing_code">Tôi đã có mã</string>
+    <string name="mobile_computer_options">Bạn có thể dùng máy tính đã kết nối, kể cả máy tính trên đám mây, hoặc tải StartupBot Desktop.</string>
+    <string name="mobile_copy_link">Sao chép liên kết</string>
+    <string name="mobile_computer_needed">Việc này cần thực hiện trên máy tính.</string>
 </resources>

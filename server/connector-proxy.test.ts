@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { createServer, type RequestListener, type Server } from "node:http";
 import { once } from "node:events";
 import { dirname, join } from "node:path";

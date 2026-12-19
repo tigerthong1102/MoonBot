@@ -36,4 +36,8 @@
     <string name="ken_expires">Gültig bis</string>
     <string name="ken_forget">Gespeicherte Kopie löschen und weitere Schritte stoppen?</string>
     <string name="ken_unavailable">Die gespeicherte Aufgabe lässt sich nicht öffnen. Aktualisiere die Ansicht und versuche es erneut.</string>
+    <string name="ken_market_area">Liefergebiet · Land, Ort und Reichweite</string>
+    <string name="ken_market_title">Wettbewerber</string>
+    <string name="ken_market_ask">Ken um Vorschläge bitten</string>
+    <string name="ken_market_prompt">Nur Anbieter in diesem Gebiet. Zitiere je einen Beleg aus der Aufgabe (? Name | ◇ | Liefernachweis). Frage bei Unklarheiten nach.</string>
 </resources>

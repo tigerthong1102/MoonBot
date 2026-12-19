@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A teammate's hand-off, read in place of the asker's chat: the two bots' exchange, live, with no message box.
 import { createContext, Fragment, use, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
 import { ArrowLeftRight, ChevronLeft } from "lucide-react";

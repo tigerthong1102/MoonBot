@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // contextIsolation stays on: the renderer sees only window.ogb, never Node or ipcRenderer.
 const { contextBridge, ipcRenderer, webFrame, webUtils } = require("electron");
 
@@ -966,7 +967,7 @@ const bridge = {
       if (analyticsChoice === undefined) analyticsChoice = savedAnalyticsChoice();
       return analyticsChoice;
     },
-    ...(isLocalPage ? { set: enabled => { analyticsChoice = enabled === true; return ipcRenderer.invoke("desktop-analytics:set", analyticsChoice); },
+    ...(isLocalPage ? { track: (name, milliseconds) => ipcRenderer.send("desktop-analytics:event", name, milliseconds), set: enabled => { analyticsChoice = enabled === true; return ipcRenderer.invoke("desktop-analytics:set", analyticsChoice); },
       id: () => { try { const id = ipcRenderer.sendSync("desktop-analytics:id"); return typeof id === "string" ? id : null; } catch { return null; } } } : {}),
   },
   desktopLanguage: {

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { parseServerInput } from "../../electron/server-address.mjs";
 import { t } from "@/lib/i18n";

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { failedTurnTool, type FailedTurnTool } from "../shared/failed-turn.ts";
 import { formatServerText, isReferenceParam, type ServerText, type ServerTextParams } from "../shared/server-text.ts";
 import { redactParams } from "../shared/redact.ts";

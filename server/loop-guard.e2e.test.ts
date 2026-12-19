@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The loop guard end to end, through a real harness server and the fake
 // Claude engine playing a turn that runs one shell command twelve times,
 // failing the same way every time, and then holds. Off, the turn is left

@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { cleanSuggestion, lastExchange, SUGGESTION_MAX_WORDS, type LastExchange, type SuggestionRow } from "../../shared/suggested-reply.ts";
 import type { RequestAuth } from "../request-auth.ts";
+import { lessonCommand } from "../skill-lesson.ts";
 import { PASS, type RouteHandler } from "./table.ts";
 
 export const SUGGESTED_REPLY_PATH = "/api/suggested-reply";
@@ -12,7 +13,7 @@ export const SUGGESTED_REPLY_TIMEOUT_MS = 20_000;
 
 export interface SuggestedReplyDeps {
   /** Settings → Features → Suggested replies. */
-  enabled(): boolean;
+  enabled(botId: string, threadId: string): boolean;
   /** True when this thread is one of the bot's own conversations. */
   owns(botId: string, threadId: string): boolean;
   sees(auth: RequestAuth, threadId: string): boolean;
@@ -50,10 +51,11 @@ export function createSuggestedReplyRoutes(deps: SuggestedReplyDeps): RouteHandl
     const { botId, threadId, after } = parsed.data;
     if (!deps.owns(botId, threadId) || !deps.sees(auth, threadId) || !deps.mayChat(auth, botId)) return json(res, 404, { error: "No such conversation." });
     const current = () => {
+      if (!deps.enabled(botId, threadId)) return null;
       const exchange = lastExchange(deps.messages(threadId));
-      return exchange?.replyId === after && !deps.busy(botId, threadId) ? exchange : null;
+      return exchange?.replyId === after && !lessonCommand.test(exchange.ask.trim()) && !deps.busy(botId, threadId) ? exchange : null;
     };
-    const exchange = deps.enabled() ? current() : null;
+    const exchange = current();
     const writer = exchange ? deps.writer(botId) : null;
     if (!exchange || !writer) return json(res, 200, { text: null });
     running.get(threadId)?.abort();

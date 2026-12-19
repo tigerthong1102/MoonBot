@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import type { InspectorPage } from "../shared/inspector.ts";
 // Part 9 of the server's HTTP API suite; the fixture (one server per file) is server/testing/index-fixture.ts.
 import { request } from "node:http";

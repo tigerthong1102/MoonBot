@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { deferred } from "./testing/deferred.ts";
 import { createServer } from "node:http";
 import { once } from "node:events";

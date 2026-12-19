@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Connection requests become OpenMausBot chat cards: the agent never authors an auth URL and credentials never pass
 // through its transcript. stdout is the MCP transport: never log there.
 import { randomUUID } from "node:crypto";

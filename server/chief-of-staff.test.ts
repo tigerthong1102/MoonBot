@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { describe, expect, it } from "vitest";
 
 import { chiefOfStaffSystemPrompt, chiefTidies, EVERYONE_ON_THE_MAP } from "./chief-of-staff.ts";
@@ -55,7 +56,16 @@ describe("chiefOfStaffSystemPrompt roster caps", () => {
 });
 
 describe("chiefOfStaffSystemPrompt", () => {
-  it("introduces only the personal default chief as the AI CEO", () => {
+  it("keeps a second CEO's advice and review cadence scoped to the assigned department", () => {
+    const bot = { id: "ops", name: "Work", section: "Studio", title: "CEO", chiefOfStaff: true };
+    const prompt = chiefOfStaffSystemPrompt(bot.id, [bot], true);
+    expect(prompt).toContain("AI CEO for the Studio");
+    expect(prompt).toContain("two weeks");
+    expect(prompt).not.toContain("coordinating the General department");
+    expect(chiefOfStaffSystemPrompt(bot.id, [{ ...bot, chiefOfStaff: false }], true)).not.toContain("AI CEO");
+  });
+
+  it("retains the default CEO rules without relying on the bot name", () => {
     const bot = { id: "starter", name: "Ken", defaultBot: {}, chiefOfStaff: true };
     expect(chiefOfStaffSystemPrompt(bot.id, [bot], true)).toContain("AI CEO");
     for (const other of [{ chiefOfStaff: false }, { section: "Sales" }, { title: "Analyst" }, { defaultBot: undefined }]) {

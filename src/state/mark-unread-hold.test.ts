@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // @vitest-environment happy-dom
 // The real provider and its live stream: what the person does after "Mark as unread" on the open chat decides whether
 // the next announcement of that chat is read.

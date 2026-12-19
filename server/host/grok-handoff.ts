@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A handoff is an external event. Its untrusted task and claimed identity confer no approval or automation authority.
 // A connector may read back only the tasks it submitted.
 import { randomBytes } from "node:crypto";

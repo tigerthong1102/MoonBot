@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The Chrome agent-browser starts for the bots, prepared once per binary: found or downloaded, its identity read, and a
 // launcher written that gives it that identity. The engine's own browser stays when nothing here applies, or with
 // OMB_BROWSER_LEGACY_SHELL=1; once a machine's choice is made it is not switched while the server runs.

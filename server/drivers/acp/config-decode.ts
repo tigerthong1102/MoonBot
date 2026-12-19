@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The ACP driver's config decode, moved out of core.ts (file-size ratchet).
 export interface AcpConfig {
   cli: string; fullAuto: boolean; workspace?: string;

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import type { ModelSelection } from "./wire.ts";
 
 export type WorkBotIcon = "ledger" | "chart" | "calendar" | "mail" | "tasks" | "box";

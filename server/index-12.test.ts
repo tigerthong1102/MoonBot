@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Part 12 of the server's HTTP API suite; the fixture (one server per file) is server/testing/index-fixture.ts.
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

@@ -1,7 +1,7 @@
 import { groupDisplayName } from "@/lib/group-name";
 import { useState, type JSX } from "react";
 import { useStoreDispatch } from "@/state/store-select";
-import { Copy, Download, Gauge, MessagesSquare, MoreHorizontal, Search, SquarePen, Timer } from "lucide-react";
+import { Activity, Copy, Download, Gauge, MessagesSquare, MoreHorizontal, Search, SquarePen, Timer } from "lucide-react";
 
 import { requestChatFind, useChatFindOpen } from "@/lib/chat-find";
 import { cn } from "@/lib/cn";
@@ -20,6 +20,8 @@ import { groupUsageSummary } from "./GroupUsageChip";
 import { ShortcutHint } from "./ShortcutHint";
 import { SidebarPopoverMenu, type SidebarMenuItem } from "./SidebarPopoverMenu";
 import { orderedThreadList } from "./SidebarThreadRow";
+import { closeRoomPanel } from "@/lib/room-panel";
+import { useConversationStatus } from "./KenTaskStatus";
 import { useRoomFeed } from "./room-feed/use-room-feed";
 
 /** What acts on the room's current thread. With the feed that thread is one row among many, so these live in the menu
@@ -32,7 +34,7 @@ function turnLimitLabel(minutes: number): string {
   return t("room.panel.minutes", { minutes });
 }
 
-function useRoomMoreItems(group: Group): { items: SidebarMenuItem[]; on: boolean } {
+function useRoomMoreItems(group: Group) {
   const dispatch = useStoreDispatch();
   const showThreads = useShowThreads();
   const findOpen = useChatFindOpen(group.threadId);
@@ -44,6 +46,7 @@ function useRoomMoreItems(group: Group): { items: SidebarMenuItem[]; on: boolean
   const threads = showThreads ? [] : orderedThreadList(group.tasks ?? []);
   const usage = groupUsageSummary(group.usage);
   const feed = useRoomFeed(group);
+  const { openStatus, statusDialog } = useConversationStatus(group, !feed, () => closeRoomPanel());
   const items: SidebarMenuItem[] = [
     {
       key: "find",
@@ -53,6 +56,12 @@ function useRoomMoreItems(group: Group): { items: SidebarMenuItem[]; on: boolean
       trailing: <ShortcutHint id="find-conversation" />,
       onSelect: () => requestChatFind(group.threadId),
     },
+    ...(openStatus ? [{
+      key: "status",
+      label: t("room.kenStatus"),
+      icon: <Activity size={16} />,
+      onSelect: openStatus,
+    }] : []),
     ...(showThreads ? [] : [{
       key: "new-thread",
       heading: t("task.list"),
@@ -128,16 +137,16 @@ function useRoomMoreItems(group: Group): { items: SidebarMenuItem[]; on: boolean
       onSelect: () => {},
     } satisfies SidebarMenuItem] : []),
   ];
-  return { items: feed ? items.filter((item) => !THREAD_ITEMS.has(item.key)) : items, on: findOpen && !feed };
+  return { statusDialog, items: feed ? items.filter((item) => !THREAD_ITEMS.has(item.key)) : items, on: findOpen && !feed };
 }
 
 function RoundRoomMoreMenu({ group }: { group: Group }) {
-  const { items, on } = useRoomMoreItems(group);
-  return (
+  const { items, on, statusDialog } = useRoomMoreItems(group);
+  return (<>
     <SidebarPopoverMenu
       items={items}
       ariaLabel={t("chat.more")}
-      triggerClassName="rounded-full"
+      triggerClassName="inline-flex items-center justify-center rounded-full touch:min-h-11 touch:min-w-11"
       triggerTitle={t("chat.more")}
       renderTrigger={({ open }) => (
         <span
@@ -152,10 +161,11 @@ function RoundRoomMoreMenu({ group }: { group: Group }) {
         </span>
       )}
     />
-  );
+    {statusDialog}
+  </>);
 }
 
 export function RoomMoreMenu({ group }: { group: Group }): JSX.Element {
   // Keyed by thread so a "Copied" note never follows the panel into another conversation.
-  return <RoundRoomMoreMenu key={group.threadId} group={group} />;
+  return <RoundRoomMoreMenu key={group.id + "/" + group.threadId} group={group} />;
 }

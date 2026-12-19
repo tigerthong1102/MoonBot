@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { useCallback, useEffect, useState } from "react";
 
 import { api } from "@/state/api";

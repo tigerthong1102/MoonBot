@@ -1,4 +1,5 @@
 #!/bin/sh
+# Modified for StartupBot.
 # StartupBot's server as your own user's service, with rootless Podman: no root, no Docker. One line, run as yourself:
 #
 #   curl -fsSL https://raw.githubusercontent.com/tigerthong1102/MoonBot/main/deploy/podman/install.sh | sh

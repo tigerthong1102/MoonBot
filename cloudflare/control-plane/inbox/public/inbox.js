@@ -1,4 +1,4 @@
-import { inboxStatus } from "./inbox-status.js";
+import { blockedPeopleSync, inboxStatus } from "./inbox-status.js";
 import { inboxAuthorLabel } from "./inbox-identities.js";
 import { renderRequest, confirmReport, dismissSafety, requestDownload } from "./inbox-safety.js";
 import { generatedComposerNotice, invokesGroupTwin, prepareInboxPost } from "./twin-generated-notice.js";
@@ -272,15 +272,39 @@ function renderTwinUsername() {
   el("twin-address-value").textContent = username ? "@Twin." + username : "";
 }
 
+el("username-edit").onclick = () => {
+  if (!me?.username) return;
+  const form = el("twin-username-form");
+  form.dataset.previous = me.username;
+  form.dataset.owner = me.id;
+  form.elements.username.value = me.username;
+  el("twin-username-error").hidden = true;
+  el("username-cancel").hidden = false;
+  el("twin-username-setup").hidden = false;
+  el("inbox").hidden = true;
+  form.elements.username.select();
+};
+el("username-cancel").onclick = () => {
+  if (me?.usernameRequired || el("twin-username-form").querySelector('button[type="submit"]').disabled) return;
+  el("twin-username-setup").hidden = true;
+  el("inbox").hidden = false;
+  const form = el("twin-username-form");
+  delete form.dataset.previous;
+  delete form.dataset.owner;
+  form.reset();
+};
+
 el("twin-username-form").onsubmit = run(async () => {
   const owner = me?.id, form = el("twin-username-form");
   const submit = form.querySelector('button[type="submit"]');
-  if (!owner || me.usernameRequired !== true || submit.disabled) return;
+  const previous = form.dataset.previous;
+  if (!owner || submit.disabled || (me.usernameRequired !== true &&
+      (!previous || form.dataset.owner !== owner || previous !== me.username))) return;
   const error = el("twin-username-error");
   error.hidden = true;
   submit.disabled = true;
   try {
-    await api("account/twin-username", { actor: owner, username: form.elements.username.value });
+    await api("account/twin-username", { actor: owner, username: form.elements.username.value, previous });
     if (me?.id === owner) await start();
   } catch (cause) {
     if (me?.id !== owner) return;
@@ -297,13 +321,18 @@ async function start(profile) {
   el("account").textContent = me.email;
   el("signin").hidden = true;
   el("logout").hidden = false;
+  const usernameForm = el("twin-username-form");
+  delete usernameForm.dataset.previous;
+  delete usernameForm.dataset.owner;
+  el("username-cancel").hidden = true;
   el("twin-username-setup").hidden = me.usernameRequired !== true;
   if (me.usernameRequired) {
     if (!pickedLanguage && el("desktop-back").hidden && me.locale) chooseLanguage(me.locale);
     el("inbox").hidden = true;
     el("join-prompt").hidden = true;
     status("");
-    el("twin-username-form").elements.username.focus();
+    if (!usernameForm.elements.username.value) usernameForm.elements.username.value = "user_" + crypto.randomUUID().slice(0, 8);
+    usernameForm.elements.username.focus();
     return;
   }
   el("twin-exact").hidden=me.exactAnswer!==true;
@@ -433,7 +462,7 @@ async function refreshRoom(poll) {
     if (poll && !readingOlder && lastDetailAt && performance.now() - lastDetailAt < 5000)
       { params.set("latest", String(posts.at(-1)?.seq ?? 0)); params.set("revision",String(rooms.find(r=>r.id===current)?.revision)); }
   }
-  const result = await api("rooms" + (params.size ? "?" + params : ""), undefined, AbortSignal.timeout?.(15000));
+  const result = await api("rooms" + (params.size ? "?" + params : ""), undefined, poll ? AbortSignal.timeout?.(15000) : undefined);
   if (version !== revision || !me) return;
   notices.restored();
   const previousRoom = rooms.find((room) => room.id === current);
@@ -1398,8 +1427,13 @@ async function showSaved() {
   if (!saved.length) el("saved-list").append(node("p", t("personalInbox.noSaved")));
 }
 el("open-saved").onclick = run(showSaved);
-async function showBlocked() {
-  const { people } = await api("blocks");
+const showBlocked = blockedPeopleSync({
+  current: () => me,
+  open: () => el("blocked").open,
+  read: () => api("blocks", undefined, AbortSignal.timeout?.(15000)),
+  render: renderBlocked,
+});
+function renderBlocked(people) {
   el("blocked-list").replaceChildren(
     ...people.map((p) => {
       const li = node("li", p.email);
@@ -1465,16 +1499,17 @@ async function pollUsernameSetup() {
   } finally { checkingUsername = false; }
 }
 async function pollRooms(immediate = false) {
-  if (refreshes || checkingUsername || !me || viewingSaved || document.hidden) return;
+  if (refreshes || checkingUsername || !me || (viewingSaved && !el("blocked").open) || document.hidden) return;
   const now = Date.now();
   const interval = signalSocket?.readyState === WebSocket.OPEN ? 15000 : current && now - lastActivity < 60_000 ? 2500 : 5000;
   if (!immediate && !pendingSignal && now - lastPollAt < interval) return;
   pendingSignal = false;
   lastPollAt = now;
   if (me.usernameRequired) return pollUsernameSetup();
-  const owner = me, expectedRevision = revision + 1;
+  const owner = me, expectedRevision = viewingSaved ? revision : revision + 1;
   try {
-    await refresh(true);
+    if (!viewingSaved) await refresh(true);
+    if (owner === me) await showBlocked();
   } catch (error) {
     if (error.message === "unauthorized" && !me) fail(error);
     else if (owner === me && revision === expectedRevision && !document.hidden) notices.interrupted(t("personalInbox.retry"));

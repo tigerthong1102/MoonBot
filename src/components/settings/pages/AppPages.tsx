@@ -6,7 +6,7 @@ import { t } from "@/lib/i18n";
 import { useStoreDispatch } from "@/state/store-select";
 import { AboutDialog } from "../../AboutDialog";
 import { askUpdateAllWhenShown } from "../../devices/UpdateAll";
-import { DailyCheckinRow, OffTheGridRow, UsageDataRow } from "../../PrivacyRows";
+import { OffTheGridRow, UsageDataRow } from "../../PrivacyRows";
 import { ChatTextSizeRow, ChatWidthRow, FontRow, SidebarToolsLayoutRow, UsageIndicatorRow } from "../../AppearanceSelectRows";
 import {
   ColorUserBubblesRow, FollowUpRow, LanguageRow, PinnedCirclesRow, ReplayTourRow, SendKeyRow, ShowThreadsRow,
@@ -153,7 +153,7 @@ export function GeneralPage() {
 
 export function PrivacyPage() {
   return <SettingsGroup label={t("settings.general.privacy")} block="privacy">
-    <SettingsRows><OffTheGridRow /><UsageDataRow /><DailyCheckinRow /></SettingsRows>
+    <SettingsRows><OffTheGridRow /><UsageDataRow /></SettingsRows>
   </SettingsGroup>;
 }
 

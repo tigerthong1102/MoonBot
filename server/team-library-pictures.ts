@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The community gallery's pictures. The catalog names each bot's picture by its path in the templates repository; the
 // renderer never fetches from GitHub itself, so the catalog route reads each picture here (https to
 // raw.githubusercontent.com only, no redirects, 64 KB at most, checked to be the picture its name says) and hands it on

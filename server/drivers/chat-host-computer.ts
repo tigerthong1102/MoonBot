@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { noticeFailure, type ChatNoticeKey } from "../chat-notices.ts";
 import type { ServerText } from "../../shared/server-text.ts";
 

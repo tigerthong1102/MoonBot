@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Marks a file from My Cloud the way a browser marks a download, so Windows and macOS warn before opening or running it:
 // Windows' Mark of the Web (the Zone.Identifier stream, Internet zone) and macOS's quarantine flag.
 import { execFile } from "node:child_process";

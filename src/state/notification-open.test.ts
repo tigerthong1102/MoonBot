@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // @vitest-environment happy-dom
 // The real provider, its live stream and display preference, and a fake server answering in the real one's order.
 import { createElement } from "react";

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { AUTHORITY } from "./provenance-label.ts";
 import { redactSecretsInText } from "./redact.ts";
 import type { Message } from "./store.ts";

@@ -10,6 +10,18 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class ThreadNavigationTest {
+    @Test
+    fun statusUsesTheViewedTaskWhenAnotherDeviceChangesTheRoomThread() {
+        val first = BotTask(threadId = "a", title = "Orders", createdAt = 1.0,
+            kenBrief = KenBrief(1.0, "Packed", "", "Dispatch"))
+        val second = first.copy(threadId = "b", kenBrief = KenBrief(2.0, "Paused", "Deposit", "Call"))
+        val room = Room("work", "b", "ABC", emptyList(), GroupResponder("all"), "", true, 1.0,
+            tasks = listOf(second, first))
+        val selected = requireNotNull(room.forTask("a"))
+        assertEquals(first.kenBrief, selected.tasks?.first { it.threadId == selected.threadId }?.kenBrief)
+        assertNull(room.copy(tasks = listOf(second)).forTask("a"))
+    }
+
     private val bot = Bot(
         "scout", "current", "Scout", "Researcher", "", true, "blue", false,
         ModelSelection("default", "default"), 1.0,

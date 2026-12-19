@@ -1,0 +1,75 @@
+export function showAccountUsage(root, data, t, locale, personalCurrency) {
+  const total = new Intl.NumberFormat(locale);
+  const money = new Intl.NumberFormat(locale,{maximumFractionDigits:6});
+  const usd = n => Number.isSafeInteger(n) ? "USD " + money.format(n / 1_000_000) : "—";
+  const count = n => Number.isSafeInteger(n) ? total.format(n) : "—";
+  const node = (parent, tag, text) => {
+    const el = document.createElement(tag);
+    if (text != null) el.textContent = text;
+    parent.append(el);
+    return el;
+  };
+  const field = (parent, label, value) => {
+    const row = node(parent, "div");
+    row.className = "usage-figure";
+    node(row, "span", t(label));
+    node(row, "bdi", value);
+  };
+  const metrics = (parent, row) => {
+    field(parent,"reportSettled",usd(row.cost));
+    field(parent,"reportTokens",count(row.tokens));
+    field(parent,"reportInput",count(row.input));
+    field(parent,"reportOutput",count(row.output));
+  };
+  const group = (title) => {
+    const part = node(root,"section");
+    node(part,"h3",title).dir = "auto";
+    return part;
+  };
+  root.replaceChildren();
+  const plan = data.commercial;
+  if (plan) {
+    const panel = group(plan.name);
+    field(panel,"reportAvailable",usd(plan.active ? plan.spendable ?? plan.remaining : 0));
+    if (!data.breakdown?.some(row => row.source === "plan")) field(panel,"reportSettled",usd(plan.used));
+    field(panel,"reportPending",usd(plan.pending));
+  }
+  if (!plan || data.available || data.expires) {
+    const wallet = group(plan ? "StartupBot · Pilot" : "StartupBot");
+    field(wallet,"reportAvailable",usd(data.available));
+    if (data.expires) field(wallet,"reportExpires",new Date(data.expires).toLocaleString(locale));
+  }
+  const labels = {
+    wallet:["StartupBot","reportLifetime"],plan:[plan?.name,"reportPeriod"],
+    openrouter:["OpenRouter","reportToday"],"openai-direct":["OpenAI","reportToday"],
+  };
+  if (!data.breakdown) field(root,"reportModels",t("reportMissing"));
+  for (const section of data.breakdown ?? []) {
+    if (!Object.hasOwn(labels,section.source)) continue;
+    const [name, period] = labels[section.source];
+    const panel = group(name + " · " + t(period));
+    metrics(panel,section);
+    if (section.models.length) {
+      const details = node(panel,"details");
+      node(details,"summary",t("reportModels"));
+      for (const row of section.models) {
+        node(details,"h4",row.model ?? "—").dir = "auto";
+        metrics(details,row);
+      }
+    }
+  }
+  if (personalCurrency && !data.breakdown) {
+    const today = data.byokTodayUTC;
+    node(root,"p",t("byokUsage") + " · " + personalCurrency(today.settled) + " / " + personalCurrency(today.pending));
+    if (data.byokPendingBeforeTodayUTC > 0) {
+      node(root,"p",t("byokCarried") + " · " + personalCurrency(data.byokPendingBeforeTodayUTC));
+    }
+    return;
+  }
+  const personal = group("OpenRouter · " + t("reportOwn"));
+  if (!data.breakdown?.some(row => row.source === "openrouter")) {
+    field(personal,"reportSettled",usd(data.byokTodayUTC.settled));
+  }
+  field(personal,"reportPending",usd(data.byokTodayUTC.pending));
+  field(personal,"reportPrior",data.byokPendingBeforeTodayUTC == null ? t("reportMissing") : usd(data.byokPendingBeforeTodayUTC));
+}

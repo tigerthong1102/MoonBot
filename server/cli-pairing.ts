@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A browser on loopback still needs its own authenticated session.
 import qrcode from "qrcode-terminal";
 

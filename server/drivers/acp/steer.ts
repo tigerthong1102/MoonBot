@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // ACP has no steer method, so each agent takes a message into its running turn its own way: a slash command it
 // advertises (`available_commands_update`, Hermes), an extension request (`_session/steering`, OpenCode 2.3.0), or a
 // second session/prompt (Devin, 3000.13.4; Antigravity's CLI, 1.5.0).

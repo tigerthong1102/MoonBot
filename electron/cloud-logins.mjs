@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The private ask for one login's secrets, or one connection's (cloud-connections.mjs), which the one-time move
 // (cloud-send.mjs) carries to the person's own Cloud.
 //

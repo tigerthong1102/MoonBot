@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 
 const SEGMENT = /\s*(?:&&|\|\||;|\||\r?\n)\s*/;
 const ENV_ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/;

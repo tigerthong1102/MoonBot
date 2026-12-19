@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Real processes stand in for agent-browser's: node with Chrome's telltale
 // arguments, in a process group of its own, with the environment a daemon
 // hands its Chrome.

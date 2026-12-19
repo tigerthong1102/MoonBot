@@ -15,7 +15,7 @@ afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: tru
 /** A CI status the fake app answers with, one per call. */
 type Ci = { id: number; conclusion: "success" | "failure"; url: string };
 
-function harness(options: { timeoutMs?: number } = {}) {
+function harness(options: { timeoutMs?: number; sheet?: () => (number | string)[][] } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "omb-au-"));
   dirs.push(dir);
   let now = new Date(2026, 11, 6, 9, 0, 0).getTime();
@@ -31,6 +31,7 @@ function harness(options: { timeoutMs?: number } = {}) {
       openCalls++; mostOpen = Math.max(mostOpen, openCalls);
       try {
         await hold.wait;
+        if (app === "googlesheets" && options.sheet) return { values: options.sheet() };
         const next = ci.shift() ?? { id: 1, conclusion: "success", url: "https://ci/1" };
         return { workflow_runs: [{ id: next.id, conclusion: next.conclusion, html_url: next.url }] };
       } finally { openCalls--; }
@@ -98,6 +99,57 @@ const first = (h: ReturnType<typeof harness>) => { h.advance(CHECK_BOOT_HOLD_MS 
 const every = (h: ReturnType<typeof harness>) => { h.advance(5 * MINUTE); return h.tick(); };
 
 describe("a routine's script on the scheduler", () => {
+  it("changes the same approved Ken job from one to two weeks without extra calls or losing remediation", async () => {
+    const day = 86400000;
+    let close = 0;
+    let passed = 6;
+    const h = harness({ sheet: () => [["one", "reports", "ops", close, "VND", 10, 0, 10, passed, 10, 0, 0, 0, 100, 0, 0, 1, "owner"]] });
+    const code = readFileSync("skills/ken-operations/staffing.js.txt", "utf8");
+    close = h.now() + day;
+    const args = { kenStaffing: "manage", watch: "test", company: "one", job: "reports", reviewer: "owner", reviewDays: 7,
+      firstReviewAt: close, endsAt: close + 40 * day, account: "qa", sheet: "roster", currency: "VND", range: "Team!A2:R2",
+      team: [{ bot: "ops", protected: false, qualityBps: 9000, onTimeBps: 9500, minChecks: 5, maxBacklog: 4 }] };
+    const schedule = { type: "interval" as const, everyMinutes: 1440, anchorAt: close, endsAt: args.endsAt };
+    expect(() => h.create(code, { schedule, script: { code, args: { ...args, reviewDays: null } } })).toThrow(/owner/);
+    const routine = h.create(code, { schedule, script: { code, args } });
+    expect(() => h.create(code, { schedule, script: { code, args: { ...args, watch: "duplicate" } } })).toThrow(/already/);
+    h.advance(day);
+    await h.tick();
+    expect(h.started).toHaveLength(1);
+    expect(h.started[0]?.prompt).toContain("diagnose");
+    passed = 10;
+    h.complete(h.manager.listRuns()[0]!);
+    close += 14 * day;
+    const script = { code, args: { ...args, reviewDays: 14, firstReviewAt: close } };
+    expect(h.manager.update(routine.id, { script })?.id).toBe(routine.id);
+    h.restart();
+    h.advance(7 * day);
+    await h.tick();
+    expect(h.calls).toHaveLength(1);
+    expect(h.started).toHaveLength(1);
+    h.advance(7 * day);
+    await h.tick();
+    expect(h.started).toHaveLength(2);
+    expect(h.started[1]?.prompt).toContain("verify_fix");
+    expect(h.manager.listRuns()[0]?.staffing).toEqual({ eligible: [], until: close + 14 * day });
+    h.complete(h.manager.listRuns()[0]!);
+    h.manager.update(routine.id, { enabled: false });
+    h.advance(14 * day);
+    await h.tick();
+    expect(h.calls).toHaveLength(2);
+  });
+
+  it("binds the approved subset to the run and retains it over a restart", async () => {
+    const h = harness();
+    const code = 'return { state: { until: now + 60000, eligible: ["a","b","c"], benched: ["a"], needsProof: [] }, send: { prompt: "Weekly review" } };';
+    h.create(code, { script: { code, args: { kenStaffing: "manage", reviewDays: 7, firstReviewAt: h.now(), endsAt: h.now() + 86400000, team: [{ bot: "a" }, { bot: "b" }] } } });
+    await first(h);
+    const expected = { until: h.now() + 60000, eligible: ["b"] };
+    expect(h.manager.listRuns()[0]?.staffing).toEqual(expected);
+    h.restart();
+    expect(h.manager.listRuns()[0]?.staffing).toEqual(expected);
+  });
+
   it("checks CI with no AI turn until a run fails, then starts one run with the failure", async () => {
     const h = harness();
     const routine = h.create(CI_CHECK);

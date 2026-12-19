@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Script Skill Burgers through run_workflow's own routes: an approved skill's program runs by name, waits on the bot in
 // the envelope the tool already speaks, and goes on once answered; its paused runs are sealed, taken once, and the bot's
 // own.

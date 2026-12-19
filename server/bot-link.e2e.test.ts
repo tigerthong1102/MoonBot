@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Two real servers on this machine: one stands in for the person's computer, the other for a server that is theirs alone
 // (as My Cloud is). Only each provider's planning is scripted. Nothing outside this machine is asked.
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";

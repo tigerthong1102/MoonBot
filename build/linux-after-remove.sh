@@ -1,4 +1,5 @@
 #!/bin/sh
+# Modified for StartupBot.
 set -eu
 
 # dpkg runs the old postrm during an upgrade too. Keep the installed profile

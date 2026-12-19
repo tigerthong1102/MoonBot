@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // @vitest-environment happy-dom
 // The live desktop's own lifecycle, with the connection played by the test.
 import { readFileSync } from "node:fs";

@@ -21,6 +21,6 @@
     <string name="team_wait">Em andamento…</string>
     <string name="team_note">Cinco análises e um resumo. Inicie cada etapa manualmente.</string>
     <string name="team_auto">O Ken escolhe a equipe e os modelos</string>
-    <string name="team_auto_note">Aprove cada etapa. Até sete etapas.</string>
+    <string name="team_auto_note">Aprove cada etapa. Até 11 etapas.</string>
     <string name="team_audit">Verificação independente</string>
 </resources>

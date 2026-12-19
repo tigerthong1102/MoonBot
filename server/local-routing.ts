@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import type { ApprovalMode } from "../shared/approval-mode.ts";
 import type { PlaceSource } from "../shared/place-view.ts";
 import type { ProviderAdapter } from "./contracts.ts";

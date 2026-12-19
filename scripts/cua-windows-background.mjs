@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The native CUA SDK launches the daemon without CREATE_NO_WINDOW. Derive a
 // Windows GUI-subsystem copy for that daemon; keep the upstream CLI unchanged
 // for the stdio MCP proxy. No executable section or entry point is modified.

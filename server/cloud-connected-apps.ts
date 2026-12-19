@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A Cloud home's own installation on OpenMausBot's connected-apps service, which its plan includes. The server registers
 // it the way the desktop app registers itself (electron/managed-composio.mjs), keeps the token in a 0600 file on the
 // volume that no backup carries, and hands it to the one managed path (composio.setManagedBrokerAccess). A Composio

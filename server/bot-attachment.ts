@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The source opens through the message-file route's hardened resolver (realpath containment, O_NOFOLLOW, size cap) and is
 // copied into the private store, so the chat never reaches into a bot's workspace or VM home afterwards.
 import { createHash, createHmac, randomBytes } from "node:crypto";

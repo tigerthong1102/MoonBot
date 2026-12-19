@@ -304,7 +304,7 @@ export async function inboxRoutes(req: Request, env: InboxEnv, user: string, ctx
     const input = await body(req, create);
     await limit(db, user, "inbox_create", 20, 86400_000);
     if (input.kind === "contact") return openContact(db,user,input,beforeOutreach);
-    if (input.kind === "direct" || input.invitees.length) await beforeOutreach();
+    if (input.kind === "group" && input.invitees.length) await beforeOutreach();
     if (input.kind === "group" && input.accountsOnly) {
       if (input.guest) throw new HTTPError(400,"invalid_request");
       await requireAccounts(db,input.invitees);
@@ -323,6 +323,13 @@ export async function inboxRoutes(req: Request, env: InboxEnv, user: string, ctx
       ((r.owner=?1 AND (r.title=?2 OR r.contact_peer=(SELECT id FROM "user" WHERE email=?2)))
         OR (r.owner!=?1 AND owner.email=?2))
       ORDER BY (SELECT count(*) FROM inbox_members WHERE room=r.id AND state='active') DESC,r.created,r.id LIMIT 1`;
+    if (input.kind === "direct") {
+      if (!input.guest) {
+        const known = await db.prepare(direct).bind(user, title).first<string>("id");
+        if (known) return json({ id: known });
+      }
+      await beforeOutreach();
+    }
     const insertRoom = db.prepare(`INSERT INTO inbox_rooms(id,kind,title,owner,created,membership_history_complete)
         SELECT ?3,?4,?2,?1,?5,?4='group' WHERE (SELECT count(*) FROM inbox_rooms WHERE owner=?1)<100
         AND (?4!='direct' OR NOT EXISTS (${direct})) ON CONFLICT DO NOTHING`)

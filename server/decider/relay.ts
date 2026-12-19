@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Anything the relay does not accept never goes through the included token: only with the person's own key. Cloud's
 // Admin runs the same checks on its side, from the same fixtures (fixtures/relay-seams.json): change both together.
 import { jevRequestBody } from "./jev.ts";

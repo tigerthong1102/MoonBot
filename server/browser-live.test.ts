@@ -1,4 +1,4 @@
-import { EventEmitter } from "node:events";
+/* Modified for StartupBot. */ import { EventEmitter } from "node:events";
 import { createServer, get, type ServerResponse } from "node:http";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BrowserRuntime } from "./browser-runtime.ts";

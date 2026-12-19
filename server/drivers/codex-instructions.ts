@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Codex owns history; this receipt only remembers which bot rules and which
 // volatile context digest the native thread last carried.
 import { createHash } from "node:crypto";

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 /** Drops arguments a model filled with a blank when it meant to leave them out, before the call is checked. */
 import type { Json } from "./agents-client.ts";
 

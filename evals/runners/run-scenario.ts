@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import type { Scenario } from "../types.ts";
 import { evaluateAssertions } from "../scorers/assertions.ts";
 import type { ScenarioResult, StepResult, WorldSnapshot } from "../scorers/snapshot.ts";

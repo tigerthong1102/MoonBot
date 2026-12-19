@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Recall rides in front of the turn's message, never the system prompt; fence markers are neutralised so a note cannot close the block.
 import { withoutCitationMarkers } from "../src/lib/citations.ts";
 import { recallMessages, recallTerms, type MemoryHit, type RecallHit } from "./message-db.ts";

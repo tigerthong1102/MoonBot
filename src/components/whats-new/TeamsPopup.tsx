@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { useEffect, type CSSProperties } from "react";
 import { Bot, FolderOpen, Lock, X } from "lucide-react";
 import { MausAvatar } from "@/components/Avatar";

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A bot's API on a real server with the fake engine: switched on from the app, called with the very curl the card shows,
 // answered with the bot's reply in a thread the app shows as the API's; a wrong key, an API that is off, the rate limit;
 // and, on a bot that asks before acting, a call that stops at the approval nobody outside may give.

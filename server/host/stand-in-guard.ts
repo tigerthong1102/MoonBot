@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Linked bots are read-only here; mutation requests must not create or alter local state.
 import { botMoveRefusal } from "../bot-moves.ts";
 

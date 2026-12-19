@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { z } from "zod";
 import { MAX_TEAM_BACKUP_BYTES } from "../../shared/team-backup.ts";
 import type { BotVisibility, WireBot, WireGroup } from "../../shared/wire.ts";

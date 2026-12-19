@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Part 5 of the server's HTTP API suite; the fixture (one server per file) is server/testing/index-fixture.ts.
 import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 /** What MausBot is doing about a cloud computer that stopped answering, as `GET /api/bots/:id/computer/recovery` reports it.
  * `not-responding`, `restoring`, `restarting` and `replacing` are under way; the others are how it ended. `restoring`: the
  * provider says the computer's disk is still being put back after a wake, so it is waited for before any restart. */

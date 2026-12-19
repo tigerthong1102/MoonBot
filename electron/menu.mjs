@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Electron has no role for the macOS Preferences… item, so it is built explicitly.
 import { Menu, app } from "electron";
 import nativeText from "./native-text.cjs";

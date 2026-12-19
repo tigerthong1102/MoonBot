@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // What each thread's running turn is doing right now, read from the live runtime frames: the engine's own report of a
 // tool call (turn.progress), reasoning or reply text streaming, and the turn's end. Held per thread outside the app
 // reducer, so a frame re-renders only the chat that shows that thread, and only when what it shows changes.

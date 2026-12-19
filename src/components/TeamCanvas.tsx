@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { chiefRole } from "@/lib/chief-role";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { ArrowRight, BookOpen, Brain, Crown, MessageCircle, Minus, Monitor, MoreHorizontal, Pencil, Plus, Trash2, SlidersHorizontal, UserPlus, Users } from "lucide-react";

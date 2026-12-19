@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // deploy/update-runner.sh, the Update server button's host side, against the stand-in for Docker that update.sh's own
 // test drives (fake-compose-docker.mjs): the server's request in, root's copy of update.sh run, the outcome out. The
 // requester is treated as hostile throughout: anything running as the server's user can leave the request.

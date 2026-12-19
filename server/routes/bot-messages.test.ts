@@ -1,4 +1,4 @@
-// accept and replyTarget stand in for acceptDirectSend and resolveReplyTarget, which live in server/index.ts (a route
+/* Modified for StartupBot. */ // accept and replyTarget stand in for acceptDirectSend and resolveReplyTarget, which live in server/index.ts (a route
 // module never imports it); accept keeps only the receipt contract and starts no turn.
 import { rmSync } from "node:fs";
 import { createServer, type Server } from "node:http";

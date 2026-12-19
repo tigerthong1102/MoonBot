@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Peers' words arrive as user-role lines; keyed on role alone they would read as the person's own.
 import type { WireMessage as Message } from "../../shared/wire.ts";
 

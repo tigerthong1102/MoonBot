@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+/* Modified for StartupBot. */ import { describe, expect, it, vi } from "vitest";
 
 import { ControlPlaneError } from "./control-plane-client.mjs";
 import {

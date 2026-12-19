@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { IMAGE_MAX_BYTES } from "./attachments.ts";
 import type { RemoteMcpSpec } from "./contracts.ts";
 import { sniffRaster, type DecodedGeneratedImage } from "./generated-image.ts";

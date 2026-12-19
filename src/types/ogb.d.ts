@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The narrow bridge the Electron preload exposes. Absent in the browser.
 
 export interface InboxGroupTwinMandate {

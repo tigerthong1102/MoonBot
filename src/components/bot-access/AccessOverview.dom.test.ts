@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // @vitest-environment happy-dom
 // Settings → Bot access in a real DOM: the team's bots, each row opening the Share dialog; the team's people, each with
 // the bots they were added to and a Remove; and a viewer's "Ask Ada to chat".

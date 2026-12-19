@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Writes vectors/v1.json and vectors/v1.sha256 from fixed inputs: `node companion/src/e2e/gen-vectors.ts`.
 // The file is the contract between the desktop, the relay and the phone apps; `--check` fails if it would change.
 import { readFileSync, writeFileSync } from "node:fs";

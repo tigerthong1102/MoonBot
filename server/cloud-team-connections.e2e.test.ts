@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A real Team Cloud (OMB_CLOUD_ROLE=team) with the fake connected-apps service and fake MCP servers: connections the team
 // makes once, and connections each person makes for themselves. Ada's own Gmail and mail key reach only work her own
 // message started: her private chat, her own line in a group chat, and the work those hand on to other bots. Never

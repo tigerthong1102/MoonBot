@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // @vitest-environment happy-dom
 // A bot's Publish, from the chat's ⋯ and from the sidebar row's menu: each choice makes the bot's template at once and
 // runs on it, with no message to the bot.

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import type { GroupDefaultResponder } from "./store.ts";
 
 export function roomTurnMembers<Member extends { id: string; hidden?: boolean; home?: { gone?: unknown } }>(

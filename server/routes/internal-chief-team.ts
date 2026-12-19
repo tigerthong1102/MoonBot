@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { canManageSetup, hasTeamAuthority, peerAllowed, setupChangeCovered } from "../peer-roster.ts"; import { chiefLevel } from "../chief-level.ts";
 import { mcpServerNameError } from "../mcp-registry.ts";
 import { teamWork, type WorkSources } from "../team-work.ts";

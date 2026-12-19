@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The model's steps are scripted (the room-plan agent through the real agents tools, and FAKE_CLAUDE_TEXT_ROUTES for the
 // memory learner), so this proves what the server does with them, not what a model chooses to say.
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";

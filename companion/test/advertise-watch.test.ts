@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The watcher takes its addresses and its two moves as functions, so no sockets.
 import { describe, expect, it } from "vitest";
 

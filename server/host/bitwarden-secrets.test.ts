@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { createHmac, randomBytes } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import { createServer, type Server } from "node:http";

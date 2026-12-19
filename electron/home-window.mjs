@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The desktop window once the person's bots moved to My Cloud (one-home.mjs): every path that shows a window goes
 // through show(), which opens the place asked for (My Cloud, or a team's Cloud from the verified session), waking My
 // Cloud through the Admin and signing in again by itself, or this computer's own screen at HOME_SCREEN_PATH while that

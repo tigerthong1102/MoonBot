@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { isSkillName } from "../../shared/skill-md.ts";
 import { burgerBotOf } from "../../shared/skill-burger/saved.ts";
 import { z } from "zod";

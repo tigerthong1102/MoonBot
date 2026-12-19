@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A clip incurs a charge on the person's own provider key.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";

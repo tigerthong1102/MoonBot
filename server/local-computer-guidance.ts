@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // cua-driver 0.28.2 refuses browser_prepare's existing_profile strategy in standard mode unless its daemon was launched with
 // --grant existing-profile or an authorization host, and its embedded host (SDK through 0.37.0) takes neither. The refusal
 // names only those two, so a bot relays them to the person, who has no way to act on either.

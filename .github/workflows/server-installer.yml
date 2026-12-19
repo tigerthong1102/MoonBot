@@ -86,7 +86,15 @@ jobs:
           OUT: ${{ runner.temp }}/server-installer
           OMB_INSTALL_IMAGE: ${{ steps.image.outputs.image }}
           OLD_IMAGE: ${{ steps.image.outputs.old_image }}
-        run: bash deploy/e2e/run.sh
+        run: |
+          set -euo pipefail
+          if sudo ss -Hltnp 'sport = :443' | grep -F 'outbound-proxy'; then
+            fixture=$(mktemp -d)
+            python3 deploy/e2e/stage-https.py "$fixture"
+            bash "$fixture/deploy/e2e/run.sh"
+          else
+            bash deploy/e2e/run.sh
+          fi
       - name: Keep the evidence
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1

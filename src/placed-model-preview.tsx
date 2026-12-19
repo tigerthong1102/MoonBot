@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Dev-only picture of the model button of a My Cloud bot opened in place, served at /placed-model-preview.html; not in
 // the packaged app. The real button over a fake store, with a stand-in for what this computer's server hands back as My
 // Cloud's models. Beside it, one of this computer's own bots, to compare the two buttons.

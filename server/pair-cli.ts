@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { main } from "./cli.ts";
 import { endQuietlyOnClosedPipe, exitAfterFlush } from "./exit.ts";
 

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { readTranscriptPosition } from "@/lib/transcript-follow";
 import { latestWebPanels } from "@/lib/web-panel-preferences";
 import { placeUnreadDivider } from "@/lib/unread-divider";

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // This computer's own workspaces on the rail: main's own handlers in a real headless Chrome (testing/one-workspace-fixture.ts
 // with `profiles`), this computer's real server swapped between their folders at one address, the rail's own page in a tab of
 // its own, and, once My Cloud is home, this computer really lent to My Cloud all along. Every path a person can take is walked

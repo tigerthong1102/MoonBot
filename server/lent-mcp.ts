@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // MCP servers saved here that run on a computer lent to this server (`runsOn`). A bot's turn reaches each one as an MCP
 // server at this server's own address, and every call goes to that computer as a lending job: nothing here starts its
 // command or fetches its address. Security: the computer gets the server exactly as it is saved here, keys included,

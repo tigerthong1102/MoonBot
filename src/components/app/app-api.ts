@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { t } from "@/lib/i18n";
 import { api, ApiError } from "@/state/store";
 import type { AppBlockedReason, AppDocument } from "../../../shared/app";

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type SyntheticEvent } from "react";
 import { createPortal } from "react-dom";
 import { CircleDashed } from "lucide-react";

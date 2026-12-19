@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { t } from "@/lib/i18n";
 import type { CompanionState, PhoneDevice, PhoneSetupController } from "./PhoneSetupFlow";
 import { PhoneTwinGrant } from "./PhoneTwinGrant";

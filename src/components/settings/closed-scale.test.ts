@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The closed scales of the settings spec (§6.8): type, spacing, sizes and surfaces Settings, the outer menu and the
 // pairing dialog may use. Classes outside them are listed here as known debt, file by file, and the counts can only go
 // down: a new off-scale class fails the test, and fixing one asks for the count to be lowered with it.

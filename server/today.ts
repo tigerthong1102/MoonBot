@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import type { ReportDelivery } from "../shared/report-delivery.ts";
 import { routineIncidents } from "./routine-incidents.ts";
 import { noticeLine } from "./chat-notices.ts";

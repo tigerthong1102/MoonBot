@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The private displays the bots' browsers show their windows on when browserEngine.cloudDisplay is on: one Xvnc per
 // running browser, started with it and stopped when it exits, so a server with no browser open runs none.
 //

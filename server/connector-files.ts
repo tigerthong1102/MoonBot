@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Composio reads uploaded files by { name, mimetype, s3key }, not from the caller's disk.
 // File uploads require the final authorization and approval checks to succeed.
 import { createHash } from "node:crypto";

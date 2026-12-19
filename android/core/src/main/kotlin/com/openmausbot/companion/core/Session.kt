@@ -1579,9 +1579,9 @@ class Session(
         }
     }
 
-    suspend fun createBot(): Bot? = requestCurrent(apply = { bot ->
+    suspend fun createBot(language: String = java.util.Locale.getDefault().toLanguageTag()): Bot? = requestCurrent(apply = { bot ->
         _state.update { it.apply(Frame.Bot(bot)) }
-    }) { it.createBot() }
+    }) { it.createBot(language) }
 
     suspend fun addAdvisors(current: Room, ids: List<String>): Room? = requestCurrent(apply = { room ->
         _state.update { it.apply(Frame.Room(room)) }

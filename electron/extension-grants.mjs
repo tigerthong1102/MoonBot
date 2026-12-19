@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Security: only main allows MausBot, the Chrome extension, to sign in through this desktop app, and only after the person
 // typed the code MausBot shows on the card; only main builds its grants. A grant is the first place a saved place's address
 // leaves main, and it goes only to the holder of the sign-in's verifier, through this computer's own server. Renewal asks

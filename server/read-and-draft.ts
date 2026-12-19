@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Security invariant: a read-and-draft routine run is unattended and its prompt carries untrusted mail and invite text
 // beside the person's private data, so it gets no way to act outside or to persist anything. Everything is allow-only:
 // - the engine runs at Ask, and the server answers every request in the run itself: each is refused, never a card;

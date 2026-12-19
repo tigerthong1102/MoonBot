@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Windows differences for agent CLIs: CreateProcess cannot exec .cmd/.bat shims or shebang scripts (env-path
 // resolves them without a shell), there is no process-group kill (taskkill /T), GUI-spawned consoles flash without
 // windowsHide, and the command line is capped at 32,767 characters (prompts go on stdin or in files).

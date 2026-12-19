@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { branchLeafFrom } from "../../shared/conversation-branch";
 import type { AppState, Bot, Group, Message } from "./store";
 

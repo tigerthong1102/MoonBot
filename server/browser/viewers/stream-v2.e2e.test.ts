@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The v2 stream on real Chrome, through its routes and a real WebSocket, as the desktop panel uses it: the page fills
 // the panel at the screen's real scale and every drag ends sharp, a zoom follows new tabs, the person answers the
 // page's file picker and dropdown lists, takes its downloads and its copied text.

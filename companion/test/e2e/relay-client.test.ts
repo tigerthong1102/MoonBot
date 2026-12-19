@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { createHash, generateKeyPairSync, randomBytes } from "node:crypto";
 import { getDefaultAutoSelectFamilyAttemptTimeout, setDefaultAutoSelectFamilyAttemptTimeout } from "node:net";
 import { afterEach, describe, expect, it, vi } from "vitest";

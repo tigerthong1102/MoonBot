@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import type { ServerResponse } from "node:http";
 import { homedir } from "node:os";
 import { isAbsolute } from "node:path";

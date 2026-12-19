@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A person's own look for the app: colours derived onto the app's colour tokens, a stylesheet applied after the app's
 // own, and image or font files the stylesheet may use. Bots write themes through app_settings; Settings → Appearance
 // edits, imports and exports them.

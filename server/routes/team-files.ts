@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Security: every path goes through teamFilePath (no `..`, no control characters) and the folder never follows a link;
 // a file is served as an attachment unless it is text or a common picture, and text is never served as HTML.
 import { pipeline } from "node:stream/promises";

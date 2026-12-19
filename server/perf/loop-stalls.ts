@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // How long the event loop could not answer, measured all the time (perf_hooks.monitorEventLoopDelay), and the blocking
 // work the server times itself: whole-file saves and runtime-store reads. The process sampler's own "timer late" reads
 // one timer once a minute, so it missed 2–3 s stalls a probe saw; this does not. Numbers only, no names or content. A

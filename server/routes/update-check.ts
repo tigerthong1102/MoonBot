@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // GET /api/updates/check: whether a newer version exists, and how this install is updated. Read-only, so client sessions may ask.
 // ?fresh=1 is a press of Check for updates, which skips the hour-long cache (server/update-check.ts).
 // GET and POST /api/updates/server: the Update server button, for an admin's session only (server/server-update.ts).

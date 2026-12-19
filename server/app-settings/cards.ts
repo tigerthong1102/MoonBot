@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The settings a bot can ask the app to show in chat as the real control (app_settings show_card). The bot picks an id
 // from this list and hears one fixed status back. The person works the control; the row stores the id and fixed words.
 import type { SettingsCardId } from "../../shared/app-settings.ts";

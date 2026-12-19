@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // SKILL.md reading for the server skill store, the package format and the
 // renderer. Pure text, so the same rules validate a skill wherever it is read.
 

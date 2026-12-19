@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { useEffect, useState } from "react";
 import { api } from "@/state/api";
 import type { SlashSkill } from "./composer-commands";

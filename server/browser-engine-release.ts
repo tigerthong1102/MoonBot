@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Digests computed from the official GitHub assets on 2026-12-06 (and equal to the release's own published digests), except the versioned Windows vendor build; update pins
 // only through a reviewed native end-to-end run. The Dockerfile keeps the official Linux version.
 export const AGENT_BROWSER_VERSION = "0.45.0";

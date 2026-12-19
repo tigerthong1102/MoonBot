@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Meetings a bot is in: their records, a reader per meeting that follows its events on the cloud computer, and what the
 // events do here (the live card, @notes questions, speech tokens, the notes turn at the end).
 import { randomUUID } from "node:crypto";

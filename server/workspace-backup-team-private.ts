@@ -4,6 +4,7 @@ import { existsSync, lstatSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
+import { backupWarnings } from "../shared/workspace-backup-notes.ts";
 import { parseHeldEvents, type HeldEvent } from "./app-trigger-file.ts";
 import { isLayerId, layerAudience } from "./audience.ts";
 import { CLOUD_NOBODY_KEY, CLOUD_OUTSIDE_KEY } from "./cloud-sharing.ts";
@@ -225,7 +226,7 @@ export function stripTeamPrivate(snapshot: { messages: string; runtime: string }
   });
 }
 
-export const TEAM_PRIVATE_NOTE = "Members' private chats are theirs alone and are not in this export: their conversations, what bots remember from them, their own StartupBot and their About you stay out, and so do the bots' Data tables, which don't record whose chat loaded them.";
+export const TEAM_PRIVATE_NOTE = backupWarnings.private;
 
 export function teamAppEventLedger(main: unknown, sidecar: unknown, privacy: Pick<TeamPrivacy, "bots" | "threads">): unknown {
   const blocked = "Workspace backup cannot safely include held app events or format 2 receipts. Keep a protected copy of the closed data folder instead.";

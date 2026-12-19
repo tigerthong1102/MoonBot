@@ -92,7 +92,7 @@ const menu = async (bot: Record<string, unknown>) => { await act(async () => roo
 it("a bot's menu offers Move to My Cloud, and it goes after one confirm", async () => {
   await menu({ id: "ada", name: "Ada" });
   await click(q("[data-item]"));
-  expect(q("[data-bot-move-confirm]")!.textContent).toContain("Ada moves with its chats, memory, skills and routines, and works on My Cloud from then on. Your logins, saved secrets, profile and connections go too, except connections that only work on this computer.");
+  expect(q("[data-bot-move-confirm]")!.textContent).toContain("Ada will move to My Cloud with its chats, memory, skills and routines. It will run there from then on. Moving just one bot can also transfer your profile, saved login credentials (including passwords), saved secrets (such as API keys) and connections to My Cloud. This can include data unrelated to the bot. Connections that work only on this computer won’t transfer.");
   expect(q("[data-bot-move-confirm]")!.textContent).toContain("Tables Ada loaded in Data don't move: they stay on this computer, where Ada can't open them once it lives on My Cloud.");
   await click(all("button").find((button) => button.textContent === "Move") ?? null);
   expect(page.moveBots).toHaveBeenCalledWith(["ada"], { commands: false, together: false });
@@ -127,7 +127,11 @@ it("the folder is lent by default, commands only when turned on, and the choice 
   expect(q('[data-move-choice="folder"]')!.textContent).toBe("Let Ada open and edit ~/code/app");
   expect(toggle("folder")!.getAttribute("aria-checked")).toBe("true");
   expect(toggle("commands")!.getAttribute("aria-checked")).toBe("false");
-  expect(q('[data-move-choice="commands"]')!.textContent).toBe("Let your Clouds run commands on this computerAs you, for the bots on all your own Clouds, while this computer is on. You confirm on this computer and can turn it off from the StartupBot icon.");
+  expect(q('[data-move-choice="commands"]')!.textContent).toBe("Let your Clouds run commands on this computerIf you confirm on this computer, bots on all your Clouds will have ongoing permission to run commands here under your account whenever this computer is on. The app won’t ask you to approve each command. You can turn off this permission in the StartupBot icon’s menu.");
+  const description = toggle("commands")!.getAttribute("aria-describedby");
+  expect(description).toBeTruthy();
+  expect(document.getElementById(description!)?.textContent).toContain("StartupBot");
+  expect(toggle("folder")!.hasAttribute("aria-describedby")).toBe(false);
   await click(toggle("commands"));
   expect(q("[data-move-change=commands]")).toBeNull();
   await click(toggle("folder"));

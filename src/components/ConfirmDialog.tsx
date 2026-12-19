@@ -30,7 +30,7 @@ export interface ConfirmDialogProps {
 }
 
 /**
- * Cancel is focused by default so a stray Enter never confirms. A modal Layer: on <body>, where the sidebar's translate
+ * Focus the dialog for long messages and Cancel otherwise so Enter never confirms by default. A modal Layer on <body>, where the sidebar's translate
  * below md can't become the containing block, and above the modal that opened it, which then leaves Escape to it.
  */
 export function ConfirmDialog(props: ConfirmDialogProps) {
@@ -42,7 +42,6 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
   useEffect(() => {
     if (!open) return;
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    cancelRef.current?.focus();
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         event.preventDefault();
@@ -54,7 +53,7 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
         if (!controls?.length) { event.preventDefault(); dialogRef.current?.focus(); return; }
         const first = controls[0]!;
         const last = controls[controls.length - 1]!;
-        if (event.shiftKey && document.activeElement === first) {
+        if (event.shiftKey && (document.activeElement === first || document.activeElement === dialogRef.current)) {
           event.preventDefault();
           last.focus();
         } else if (!event.shiftKey && document.activeElement === last) {
@@ -74,8 +73,13 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
   // Capture the opener above before moving focus on open or pending changes.
   useEffect(() => {
     if (!open) return;
-    if (props.pending) dialogRef.current?.focus();
-    else cancelRef.current?.focus();
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (props.pending || dialog.scrollHeight > dialog.clientHeight) {
+      dialog.focus({ preventScroll: true });
+    } else {
+      cancelRef.current?.focus();
+    }
   }, [open, props.pending]);
 
   if (!open) return null;
@@ -83,7 +87,7 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
   return (
     <Layer modal>
       <div
-        className={`fixed inset-0 ${props.layer ?? "z-50"} flex items-center justify-center bg-black/55 p-6`}
+        className={`fixed inset-0 ${props.layer ?? "z-50"} flex items-center justify-center bg-black/55 p-3 sm:p-6`}
         onMouseDown={(event) => event.target === event.currentTarget && onCancel()}
       >
         <ConfirmDialogCard ref={dialogRef} cancelRef={cancelRef} {...props} />
@@ -121,7 +125,7 @@ export function ConfirmDialogCard({
       aria-labelledby="confirm-dialog-title"
       aria-describedby="confirm-dialog-body"
       className={cn(
-        "w-full max-w-[420px] rounded-2xl border bg-panel p-5 shadow-2xl",
+        "w-full max-w-[420px] max-h-full overflow-y-auto [overflow-wrap:anywhere] rounded-2xl border bg-panel p-4 sm:p-5 shadow-2xl",
         danger ? "border-danger/30" : "border-hairline/50",
       )}
     >
@@ -138,7 +142,7 @@ export function ConfirmDialogCard({
           </div>
         </div>
       </div>
-      <div className="mt-5 flex justify-end gap-2">
+      <div className="mt-5 flex flex-wrap justify-end gap-2 [&_button]:max-w-full max-sm:[&_button]:min-h-[max(44px,2.75rem)] max-sm:[&_button]:min-w-[44px]">
         <button
           ref={cancelRef}
           type="button"

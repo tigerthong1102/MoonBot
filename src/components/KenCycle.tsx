@@ -1,0 +1,192 @@
+import { useEffect, useState, type FormEvent } from "react";
+import { intlLocale, t } from "@/lib/i18n";
+import { Select } from "./Select";
+import { api } from "@/state/api";
+import type { Group } from "@/state/store";
+import type { Mandate, Result } from "../../server/ken-review";
+import type { Adviser, performance } from "../../server/ken-economics";
+
+type Seat = Adviser & { name: string; chair: boolean };
+type Snapshot = {
+  seats: Seat[];
+  shared?: string;
+  excerpt?: string;
+  schedule?: {
+    key: string; revision: number; state: "waiting" | "running" | "paused" | "blocked"; due: number;
+    config: Mandate; members: Adviser[]; last?: Result; count: number; pending: boolean;
+    ratings: { id: string; scores: ReturnType<typeof performance> }[];
+  };
+};
+const chip = "ui-button touch:min-h-11 text-sm";
+const field = "ui-input block w-full min-w-0 mt-1 p-2 bg-control rounded-lg";
+const stateLabel = { waiting: "task.waiting", paused: "routines.pausedSchedule", running: "kenGoal.running", blocked: "kenGoal.blocked" } as const;
+function toggle(list: string[], id: string) {
+  return list.includes(id) ? list.filter(s => s !== id) : [...list, id];
+}
+
+function Setup({ snapshot, group, submit, busy, cancel }: {
+  snapshot: Snapshot; group: Group; submit(data: Mandate): void; busy: boolean; cancel(): void;
+}) {
+  const { seats, schedule, shared } = snapshot;
+  const old = schedule?.config;
+  const chiefs = seats.filter(p => p.chair);
+  const [chair, setChair] = useState(old?.chair ?? (chiefs.length === 1 ? chiefs[0]!.id : ""));
+  const [staff, setStaff] = useState(old?.staff ?? []);
+  const [council, setCouncil] = useState(Boolean(old?.advisers.length));
+  const [advisers, setAdvisers] = useState(old?.advisers ?? seats.filter(p => !p.chair && group.kenBoardIds?.includes(p.id)).map(p => p.id));
+  const [cases, setCases] = useState(JSON.stringify(old?.twin?.precedents ?? []));
+  const [twin, setTwin] = useState(Boolean(old?.twin));
+  const selected = council ? advisers : [];
+  const ids = [chair, ...staff, ...selected];
+  const model = (id: string) => seats.find(p => p.id === id)?.model.split("/").pop()?.toLowerCase();
+  let precedents: NonNullable<Mandate["twin"]>["precedents"];
+  try { precedents = cases.trim() ? JSON.parse(cases) : []; } catch { /* Keep invalid draft visible. */ }
+  const valid = (!twin || Array.isArray(precedents)) && ids.every(id => model(id)) && new Set(ids).size === ids.length && staff.length >= 2 &&
+    (!council || new Set(selected.map(model).filter(m => m !== model(chair))).size >= 2);
+  const save = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!valid || busy) return;
+    const data = new FormData(event.currentTarget);
+    const str = (key: string) => String(data.get(key) ?? "").trim();
+    submit({
+      goal: str("goal"), language: intlLocale(), unit: old?.unit ?? str("unit"), warning: old?.warning ?? Number(str("warning")),
+      everyDays: Number(str("everyDays")), first: new Date(str("first")).getTime(), chair, staff, advisers: selected,
+      seats: council && selected.length >= 3 && str("seats") === "3" ? 3 : 2,
+      twin: twin ? { growth: str("growth"), risk: str("risk"), lessons: str("lessons").split(/\r?\n/).map(x => x.trim()).filter(Boolean),
+        sharedId: str("share") ? shared : undefined, precedents } : undefined,
+    });
+  };
+  const first = new Date(Math.max(schedule?.due ?? 0, Date.now()));
+  const date = new Date(+first - first.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+  const choices = (chosen: string[], other: string[], set: (ids: string[]) => void, max: number) =>
+    seats.filter(p => !p.chair).map(p => <label key={p.id} className="flex min-h-10 items-center gap-2">
+      <input type="checkbox" checked={chosen.includes(p.id)} disabled={!chosen.includes(p.id) && (other.includes(p.id) || chosen.length >= max)}
+        onChange={() => set(toggle(chosen, p.id))} />
+      <span className="min-w-0 break-words"><bdi>{p.name}</bdi> <small className="text-ink-secondary">{p.specialty} · {p.model}</small></span>
+    </label>);
+  return <form onSubmit={save} className="mt-3">
+    <fieldset className="space-y-3" disabled={busy}>
+      <label className="block">{t("kenGoal.company.goalField")}<input className={field} name="goal" required maxLength={500} defaultValue={old?.goal}/></label>
+      <div className="grid gap-2 sm:grid-cols-2">
+        <label>{t("room.review.unit")}<input className={field} required name="unit" maxLength={32} readOnly={!!old} defaultValue={old?.unit}/></label>
+        <label>{t("room.review.warning")}<input className={field} required name="warning" type="number" min={0} readOnly={!!old} defaultValue={old?.warning ?? 0}/></label>
+        <label>{t("routines.trigger.schedule")}<input className={field} type="datetime-local" name="first" required defaultValue={date}/></label>
+        <label>{t("room.review.cadence")}<input type="number" required className={field} min={1} max={365} name="everyDays" defaultValue={old?.everyDays ?? 7}/></label>
+      </div>
+      <label className="block">CEO<Select className="mt-1 w-full" value={chair} required disabled={!!old} onChange={e => setChair(e.target.value)}>
+        <option value="">—</option>{chiefs.map(p => <option key={p.id} value={p.id}>{p.name} · {p.model}</option>)}
+      </Select></label>
+      <section><strong>{t("room.review.staff")} · {staff.length}/2+</strong>{choices(staff, selected, setStaff, 10)}</section>
+      <label className="flex items-center gap-2"><input type="checkbox" checked={council} onChange={() => setCouncil(!council)}/>AI Council</label>
+      {council && <section>
+        {choices(advisers, staff, setAdvisers, 12)}
+        <label>AI Council<Select className="mt-1 w-full" name="seats" defaultValue={old?.seats ?? 2}><option>2</option><option disabled={advisers.length < 3}>3</option></Select></label>
+      </section>}
+      <label className="flex items-center gap-2"><input type="checkbox" checked={twin} onChange={() => setTwin(!twin)}/>AI Twin</label>
+      {twin && <section className="space-y-2">
+        <label className="block">{t("room.review.growth")}<input name="growth" required className={field} defaultValue={old?.twin?.growth} maxLength={200}/></label>
+        <label className="block">{t("room.review.risk")}<input name="risk" required className={field} defaultValue={old?.twin?.risk} maxLength={200}/></label>
+        <label className="block">{t("room.review.lessons")}<textarea className={field} name="lessons" defaultValue={old?.twin?.lessons.join("\n")}/></label>
+        <details><summary className="cursor-pointer text-xs">{t("room.review.lessons")} · JSON</summary>
+          <textarea className={field} aria-label="AI Twin JSON" value={cases} onChange={e => setCases(e.target.value)}/>
+          {!Array.isArray(precedents) && <span role="alert">{t("room.review.check")}</span>}
+        </details>
+        {shared && <label className="block"><input name="share" type="checkbox" defaultChecked={old?.twin?.sharedId === shared}/> AI Twin · {t("room.kenSource")} · <bdi>{snapshot.excerpt}</bdi></label>}
+      </section>}
+      <p className="text-xs leading-relaxed text-ink-secondary">{t("room.review.consent")}</p>
+      <div className="flex flex-wrap gap-2 justify-end">
+        <button type="button" className={chip} onClick={cancel}>{t("common.cancel")}</button>
+        <button type="submit" className={chip + " ui-button-primary"} disabled={!valid}>{t("common.save")}</button>
+      </div>
+    </fieldset>
+  </form>;
+}
+
+function Report({ data }: { data: NonNullable<Snapshot["schedule"]> }) {
+  const r = data.last;
+  if (!r) return null;
+  const fmt = (v: number) => v.toLocaleString(intlLocale(), { maximumFractionDigits: 2 });
+  const plan = r.decision.pick == null ? null : r.analysis.options[r.decision.pick];
+  return <section className="space-y-2 rounded-lg bg-control p-3">
+    <strong>Ken · {data.count} · {new Date(r.asOf).toLocaleDateString()}</strong>
+    <p>{r.decision.basis}</p>
+    <p>{r.decision.next}</p><p>{r.decision.reverse}</p>
+    <details><summary className="cursor-pointer">{t("room.kenSource")} · {r.source}</summary>
+      <p>{r.accounts.warning}</p><p>{r.operations.constraint}</p>
+      {r.advice.map(a => <p key={a.id} className="my-2"><strong>{r.forecasts.find(f => f.id === a.id)?.model}</strong> · {a.reason} {a.critique.reason}</p>)}
+    </details>
+    <div className="overflow-auto"><table className="w-full text-end text-xs tabular-nums"><thead><tr>
+      <th className="text-start">{data.config.unit}</th>{[30,90,365].map(d => <th className="p-1" key={d}>{d} {t("settings.threadCleanup.retention.unit")}</th>)}</tr></thead><tbody>
+      {plan && <tr><td className="text-start">{[...plan.jobs, plan.cover].filter(Boolean).join(" + ") || "—"}</td>{plan.expected.map((v,i) => <td className="p-1" key={i}>{fmt(v)}</td>)}</tr>}
+      <tr><td className="text-start">{t("room.review.inaction")}</td>{r.analysis.costsOfInaction.map((v,i) => <td className="p-1" key={i}>{fmt(v)}</td>)}</tr>
+      {r.analysis.risks.map(v => <tr key={v.id}><td className="text-start">{v.signal}</td>{v.loss.map((loss,i) => <td key={i} className="p-1">{fmt(v.probabilityBps[i]! / 100)}% · {fmt(loss)}</td>)}</tr>)}
+    </tbody></table></div>
+    {data.ratings.length > 0 && <details><summary className="cursor-pointer">{t("room.review.accuracy")} · 30 / 90 / 365</summary>
+      {data.ratings.map(a => <p key={a.id} className="my-1 text-xs">{data.members.find(m => m.id === a.id)?.model} · {a.scores.map(v => v.score == null ? "—" : fmt(v.score) + " (" + v.samples + ")").join(" / ")}</p>)}
+    </details>}
+  </section>;
+}
+
+export function KenCycle({ group }: { group: Group }) {
+  const [expanded, open] = useState(false);
+  const [snapshot, set] = useState<Snapshot>();
+  const [edit, editing] = useState(false);
+  const [busy, pending] = useState(false);
+  const [error, fail] = useState(false);
+  const [confirm, removing] = useState(false);
+  const s = snapshot?.schedule;
+  useEffect(() => { removing(false); }, [s?.key, s?.revision]);
+  const url = "/api/ken-reviews/" + group.id + "/" + group.threadId;
+  const load = async () => set(await api<Snapshot>(url));
+  useEffect(() => {
+    if (!expanded || edit || busy) return;
+    let live = true;
+    const read = () => void api<Snapshot>(url).then(value => { if (live) set(value); }).catch(() => { if (live) fail(true); });
+    read();
+    const handle = setInterval(read, 15000);
+    return () => { live = false; clearInterval(handle); };
+  }, [expanded, url, edit, busy]);
+  async function post(action: string, data?: unknown, approval?: Adviser[]) {
+    if (busy) return;
+    pending(true); fail(false);
+    try {
+      const payload = data instanceof File ? JSON.parse(await data.text()) : data;
+      await api(url, { method: "POST", body: JSON.stringify({
+        key: s?.key ?? "", revision: s?.revision ?? 0, action, data: payload,
+        approval: approval?.map(({ id, instance, model }) => ({ id, instance, model })),
+      }) });
+      editing(false); removing(false);
+      await load();
+    } catch { fail(true); } finally { pending(false); }
+  }
+  if (!window.ogb?.platform) return null;
+  return <details className="mt-4 border-t border-hairline pt-3" onToggle={e => open(e.currentTarget.open)}>
+    <summary className="cursor-pointer font-medium">{t("room.review.cycle")}</summary>
+    {error && <p role="alert" className="mt-2 text-warning">{t("room.review.check")}</p>}
+    {expanded && snapshot && (edit ? <Setup group={group} snapshot={snapshot} busy={busy} cancel={() => editing(false)}
+      submit={config => void post(s ? "update" : "setup", config, snapshot.seats.filter(p => [config.chair, ...config.advisers, ...config.staff].includes(p.id)))}/>
+      : <fieldset disabled={busy} className="mt-3 space-y-3">
+        {s && <>
+          <p>{t(stateLabel[s.state])} · {t("routines.nextRun", { time: new Date(s.due).toLocaleString() })}</p>
+          <Report data={s}/>
+          {s.state !== "running" && (!s.pending || s.state !== "waiting") && (["statement", "close"] as const).map(kind =>
+            kind === "close" && (s.pending || !s.last) ? null : <label className="block" key={kind}>
+              {t(kind === "statement" ? "room.review.ledger" : "room.review.closing")} · JSON
+              <input className="mt-1 block w-full" type="file" accept=".json" onChange={e => {
+                const file = e.target.files?.[0]; e.target.value = "";
+                if (file && file.size <= 60000) void post(kind, file); else fail(true);
+              }}/>
+            </label>)}
+        </>}
+        <div className="flex flex-wrap gap-2">
+          {!s?.pending && s?.state !== "running" && <button type="button" className={chip} onClick={() => editing(true)}>{t(s ? "routines.edit" : "common.add")}</button>}
+          {s && (s.state === "blocked" || s.state === "paused"
+            ? <button type="button" className={chip} onClick={() => void post("resume")}>{t("routines.resume")}</button>
+            : <button type="button" className={chip} onClick={() => void post("pause")}>{t("routines.pause")}</button>)}
+          {s && <button type="button" className={chip} onClick={() => confirm ? void post("remove") : removing(true)}>
+            {confirm ? t("routines.event.deleteConfirm", {title: s.config.goal}) : t("common.delete")}</button>}
+          {confirm && <button type="button" className={chip} onClick={() => removing(false)}>{t("common.cancel")}</button>}
+        </div>
+      </fieldset>)}
+  </details>;
+}

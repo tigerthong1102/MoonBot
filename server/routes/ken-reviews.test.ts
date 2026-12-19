@@ -1,0 +1,114 @@
+import { afterEach, expect, it, vi } from "vitest";
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { kenReviews } from "./ken-reviews.ts";
+import type { RouteContext } from "./pass.ts";
+import type { Meter } from "../host/room-council.ts";
+import type { Store } from "../store.ts";
+
+const folders: string[] = [];
+afterEach(() => {
+  while (folders.length) rmSync(folders.pop()!, { force: true, recursive: true });
+});
+
+function make() {
+  const directory = mkdtempSync(join(tmpdir(), "ken-review-"));
+  folders.push(directory);
+  const file = join(directory, "ken-reviews.json");
+  const first = Date.UTC(2025, 0, 1);
+  const people = ["ken", "cfo", "ops"].map(id => ({ id, model: "gpt-" + id, instance: "local" }));
+  const config = { goal: "Verify working capital", chair: "ken", staff: ["cfo", "ops"], advisers: [],
+    unit: "CAD", warning: 5, language: "en", first, everyDays: 7 };
+  const statement = { asOf: first, source: "Bank A", unit: "CAD", opening: 60, receipts: 40, payments: 20, statement: 80,
+    restricted: 10, due: 30, receivables: 900, floor: 25, capacity: [1], limit: 1, offers: [], risks: [], context: "Internal" };
+  const control = { closed: false, paused: false, shared: "Earlier case", cap: 1000, now: first };
+  const room = { id: "group", name: "One", memberIds: people.map(p => p.id) };
+  const store = {
+    group: () => room, groupTaskByThread: () => ({ closedAt: control.closed ? first : undefined }),
+    boundedActivePath: () => [], roomPulse: () => undefined,
+  } as unknown as Store;
+  const instance = { driverKind: "openai-compat", instanceId: "local" };
+  const calls: string[] = [];
+  const book = vi.fn();
+  const meter = (): Meter => ({
+    threadId: "task", checkBudget() {}, prices: () => null, refreshUsage: async () => {}, cap: () => ({ tokens: control.cap }),
+    book, eligible: ((id: string) => {
+      const actor = people.find(a => a.id === id);
+      if (!actor || control.paused) return;
+      return { bot: { id, name: id }, instance, seat: id === "ken" ? "Ken" : "GPT", model: actor.model,
+        async call(prompt: string, opts: { beforeRequest(): void; requireIsolatedText: boolean; onUsage(usage: unknown): void }) {
+          opts.beforeRequest();
+          expect(opts.requireIsolatedText).toBe(true);
+          calls.push(prompt);
+          opts.onUsage({ model: actor.model, input: 12, output: 8, costUsd: 0.01 });
+          if (id === "ops") return JSON.stringify({ pick: 0, constraint: "Available" });
+          if (id === "cfo") return JSON.stringify({ available: 40, variance: 0, warning: "Balance reconciled" });
+          if (prompt.includes("As Ken delegate")) return JSON.stringify({ finance: "cfo", operations: "ops", instructions: "Review" });
+          return JSON.stringify({ pick: 0, basis: "No offers", next: "Check demand", reverse: "New offer" });
+        } };
+    }) as Meter["eligible"],
+  });
+  const open = () => kenReviews({ directory, store, meter, now: () => control.now, shared: () => ({ id: "excerpt", text: control.shared }) });
+  let host = open();
+  async function request(body?: unknown, owner = true, thread = "task") {
+    let code = 0, result: Record<string, any> = {};
+    const ctx = { path: "/api/ken-reviews/group/" + thread, method: body ? "POST" : "GET",
+      auth: { kind: "loopback", desktopOwner: owner }, res: { setHeader() {} },
+      readBody: async () => body, json: (_res: unknown, status: number, value: Record<string, any>) => {
+        code = status; result = value;
+      } } as unknown as RouteContext;
+    await host.handler(ctx);
+    return { code, ...result } as { code: number; schedule?: Record<string, any> };
+  }
+  const setup = { action: "setup", key: "", revision: 0, data: config, approval: people };
+  const submit = async (action: string, data?: object) => {
+    const { key, revision } = (await request()).schedule!;
+    return request({ key, revision, action, data });
+  };
+  return { setup, file, request, submit, statement, people, control, calls, book, restart: () => { host = open(); }, tick: () => host.tick() };
+}
+
+it("runs a real timer tick after restart with owner consent and posts the reports only to the scoped decision", async () => {
+  const x = make();
+  expect((await x.request(undefined, false)).code).toBe(403);
+  expect((await x.request(x.setup, false)).code).toBe(403);
+  expect(existsSync(x.file)).toBe(false);
+  expect((await x.request({ ...x.setup, approval: [] })).code).toBe(409);
+  expect((await x.request(x.setup)).code).toBe(200);
+  expect((await x.request(x.setup)).code).toBe(409);
+  if (process.platform !== "win32") expect(statSync(x.file).mode & 0o777).toBe(0o600);
+  expect((await x.submit("statement", x.statement)).code).toBe(200);
+  x.restart();
+  await Promise.all([x.tick(), x.tick()]);
+  expect(x.book).toHaveBeenCalledTimes(4);
+  expect(x.calls.at(-1)).toContain("Balance reconciled");
+  expect((await x.request()).schedule?.count).toBe(1);
+  expect((await x.request(undefined, true, "other")).schedule).toBeUndefined();
+  x.restart();
+  await x.tick();
+  expect(x.calls).toHaveLength(4);
+  expect((await x.submit("remove")).code).toBe(200);
+  expect(JSON.parse(readFileSync(x.file, "utf8"))).toEqual([]);
+});
+
+it.each(["seat", "model", "close", "lesson", "cap", "crash"] as const)("blocks a stale or unauthorized schedule after %s", async reason => {
+  const x = make();
+  await x.request({ ...x.setup, data: { ...x.setup.data, twin: { sharedId: "excerpt", growth: "Margin", risk: "Low", lessons: [] } } });
+  await x.submit("statement", x.statement);
+  if (reason === "seat") x.control.paused = true;
+  if (reason === "model") x.people[2].model = "other";
+  if (reason === "close") x.control.closed = true;
+  if (reason === "lesson") x.control.shared = "";
+  if (reason === "cap") x.control.cap = 20;
+  if (reason === "crash") {
+    const data = JSON.parse(readFileSync(x.file, "utf8"));
+    data[0].state = "running";
+    writeFileSync(x.file, JSON.stringify(data));
+    x.restart();
+  }
+  await x.tick();
+  await x.tick();
+  expect(x.calls).toHaveLength(reason === "cap" ? 1 : 0);
+  expect(JSON.parse(readFileSync(x.file, "utf8"))[0].state).toBe("blocked");
+});

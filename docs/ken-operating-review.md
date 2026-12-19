@@ -1,0 +1,49 @@
+# Running a private operating review
+
+On a local desktop, open Status in an active group task that has a CEO. Choose Scheduled reviews, then Add. Set the goal, currency and scale, cash warning, first run, and number of days between runs. Choose a CEO and at least two separate staff. The clock uses fixed 24-hour days. The app must stay open. A late run takes one fresh snapshot and skips missed intervals.
+
+The owner can turn on a Council of two or three distinct advisory models. With a larger approved pool, Ken considers specialty and results from this task. The CEO, staff and advisers have separate bot identities. An explicit model choice stays pinned. A different provider, model, unavailable member or revoked shared answer requires a new check.
+
+Use AI Twin to teach this task about growth, risk and precedents. Only attach an existing room answer after checking its excerpt. The optional JSON field accepts an array of observed cohorts such as the following.
+
+```json
+[{"signal":"Cold room alarm","source":"Depot 7 inspection log","asOf":1748736000000,"days":30,"trials":40,"affected":24}]
+```
+
+Use the exact signal of the operational risk and a matching 30, 90 or 365 day window. The historical record must be no more than a year old when used. The range is a Wilson interval applied to the possible savings after intervention cost. A mismatch is a reason to investigate. Samples may be biased, overlap or describe a previous process. A new inspection may supersede a past owner decision.
+
+## Input contract
+
+Supply a fresh, de-identified export through New statement. Desktop integrations with the owner's existing access can also submit the same JSON to the task. No database or email access is granted. Importing the file queues it for the scheduled review. No agent or test operator needs to forward reports.
+
+Use a unique source reference and set `asOf` to the actual UTC observation time in milliseconds. The example uses an old timestamp and will be refused unchanged. Amounts are nonnegative integers in one stated unit. Use minor units for precision. Separate posted receipts and payments from restricted funds, remaining obligations and uncollected invoices.
+
+```json
+{
+  "asOf": 1748822400000,
+  "source": "Depot-7-2025-06-02",
+  "unit": "EUR",
+  "opening": 140, "receipts": 80, "payments": 60, "statement": 160,
+  "restricted": 40, "due": 50, "receivables": 150, "floor": 30,
+  "capacity": [18, 6], "limit": 1,
+  "offers": [
+    {"id":"A","revenue":100,"cost":40,"advance":20,"credit":0,"requires":[14,4],"eligible":true}
+  ],
+  "risks": [
+    {"id":"M","signal":"Cold room alarm","source":"Depot network",
+     "cost":3,"avoidedBps":10000,"exposure":[40,40,40],"probabilityBps":[400,400,400]}
+  ],
+  "context": "One incident possible. Eligibility confirmed by the owner."
+}
+```
+
+- The statement must equal opening plus receipts less payments. Spendable cash excludes restricted funds and outstanding obligations. The warning refers to the difference between this amount and the cash floor.
+- Each capacity position must match the corresponding resource in every offer. Advance is an immediate receipt against revenue. Credit is the deferred part of the cost. Record later settlement in future books. Eligibility must be established at the source.
+- Risks describe separate, non-overlapping loss components. Provide cumulative probability in basis points and loss given occurrence for each horizon. Do not sum the three horizons. The comparison considers at most three jobs and one mitigation, with upfront intervention cost. Cost of waiting compares the best feasible expected contribution with doing nothing. These are conditional estimates.
+- Closing statement only uses the same record shape with empty offers and risks. It logs a reconciled observation without a model call. An observed negative cash buffer can count as an adverse outcome. Forecast accuracy reports 100 times one minus mean squared probability error for the warning event, with sample counts. A dash means no scored cases. Use the first observation on or after each horizon within seven days. Missing forecasts or observations earn no points. Scores describe forecast calibration, never profit caused by an individual director.
+- The desk records reports and owner lessons in the local profile in a file with restricted permissions, without application-level encryption. Only use data cleared for the selected model providers. The ledger and status go to the selected team. Approved owner guidance is included for Ken and the selected advisers. The review does not post chat messages, contact customers, commit orders or move money.
+- Pause before changing a pending record. A reconciliation error, failed provider call or interrupted review holds the schedule for inspection. Resume can incur fresh charges. A malformed structured response may receive one correction attempt. Remove deletes this review journal entry including scores. It cannot retract previously sent data or erase usage receipts.
+
+## Desktop integration
+
+The authenticated local owner can read `/api/ken-reviews/{groupId}/{threadId}`. The owner setup screen submits the approved identities and model selections. For an existing schedule, send a JSON POST with `key` and `revision` from the latest schedule, `action` set to `statement` or `close`, and the raw object in `data`. Reload on a conflict. Never resubmit a decision after an ambiguous failure without checking the last saved state. A schedule key is a version identifier and grants no access by itself. No companion, service principal, hosted workspace or remote owner can issue this command.

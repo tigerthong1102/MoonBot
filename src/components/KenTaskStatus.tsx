@@ -1,3 +1,4 @@
+import { KenCycle } from "./KenCycle";
 import { Activity, ArrowRight, CircleAlert, ClipboardList, MessageSquareText } from "lucide-react";
 import { roomQuestion } from "@/lib/replies";
 import { useStoreDispatch } from "@/state/store-select";
@@ -108,6 +109,7 @@ export function KenTaskStatus({ group, task, messages, close, onSource }: { grou
       <div dir="auto" className="text-xs font-medium text-ink-secondary">{group.name}{group.description && " · " + group.description}</div>
       <div className="mt-1 text-base font-semibold" dir="auto">{roomQuestion(task.title)}</div>
       {!editing && <KenReport messages={messages} task={task} close={() => { close(); onSource?.(); }}/>}
+      {!editing && task.closedAt === undefined && group.kenBoardState && group.kenBoardState !== "none" && <KenCycle group={group}/>}
       <div className="mt-4 flex flex-wrap items-baseline justify-between gap-1 border-b border-hairline pb-2">
         <h3 className="font-semibold">{t("room.kenNotes")}</h3>
         {task.kenBrief && <time className="text-xs text-ink-secondary">{t("chat.preview.updated")} · {new Date(task.kenBrief.at).toLocaleString()}</time>}

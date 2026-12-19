@@ -260,7 +260,7 @@ export const helperModelAllowed = (bot: { helperModel?: unknown }): boolean => b
 /** A bot as a client may see it. avatarUrl is always present (null when the
  * bot has none). */
 export interface WireBot extends DefaultBotFields, BotAccessFields {
-  councilRole?: "Ken" | "Claude" | "GPT" | "Grok" | null;
+  councilRole?: "Ken" | "Claude" | "GPT" | "Grok" | "Gemini" | "DeepSeek" | "Qwen" | null;
   /** Public identifier for group invitations, when assigned. */
   groupUsername?: string;
   waitingForTeammates?: boolean;

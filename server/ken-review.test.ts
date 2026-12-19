@@ -1,0 +1,132 @@
+import { describe, expect, it, vi } from "vitest";
+import { DAY, opportunities, performance, rankAdvisers, type Adviser, type Books } from "./ken-economics.ts";
+import { evidenceReview } from "./ken-challenge.ts";
+import { ingest, processDue, recordClose, records, startSchedule, type ScheduleHost } from "./ken-schedule.ts";
+import { councilSeat } from "./room-council.ts";
+
+const first = Date.UTC(2025, 0, 1);
+const people: Adviser[] = ["chair", "cash", "ops", "audit", "risk"].map(id => ({
+  id, instance: "test", model: "model-" + id, specialty: id === "cash" ? "treasury" : id,
+}));
+const config = {
+  goal: "Check liquidity", unit: "EUR", chair: "chair", staff: ["cash", "ops"], advisers: ["audit", "risk"],
+  language: "en", everyDays: 30, first, warning: 60,
+};
+function statement(i = 0): Books {
+  return {
+    asOf: first + i * 30 * DAY, source: "Receipt " + i, unit: config.unit,
+    opening: 90, receipts: 50, payments: 20, statement: 120, restricted: 20, due: 30, receivables: 1234, floor: 30,
+    capacity: [8, 2], limit: 2, context: "Internal inventory",
+    offers: [{ id: "A", revenue: 70, cost: 35, advance: 10, credit: 0, requires: [5, 1], eligible: true },
+      { id: "B", revenue: 999, cost: 10, advance: 0, credit: 0, requires: [1, 1], eligible: false },
+      { id: "C", revenue: 25, cost: 15, advance: 0, credit: 0, requires: [4, 2], eligible: true }],
+    risks: [{ id: "M", signal: "Cold room", cost: 4, avoidedBps: 5000, exposure: [100,100,100],
+      probabilityBps: [100, 300, 2000], source: "Service logs" }],
+  };
+}
+
+function fixture() {
+  const s = startSchedule("store", "job", config, people);
+  const calls: { id: string; stage: string; prompt: string }[] = [];
+  const host: ScheduleHost = {
+    save: vi.fn(), dispatch: () => ({ people, check() {}, ask: async (who, stage, prompt) => {
+      calls.push({ id: who.id, stage, prompt });
+      return JSON.stringify({
+        assign: { finance: "cash", operations: "ops", instructions: "Reconcile and check capacity." },
+        finance: { available: 70, variance: 0, warning: "CASH_RECONCILED" },
+        operations: { pick: 0, constraint: "OPS_PROPOSAL" },
+        answer: { pick: 0, probabilities: [90, null, 50], reason: "Blind-" + who.id },
+        critique: { pick: 0, reason: "Alternative checked" },
+        decision: { pick: 1, basis: "Prioritize 70 cash", next: "Check orders", reverse: "After confirmation" },
+      }[stage]);
+    } }),
+  };
+  return { s, host, calls };
+}
+
+describe("Ken operating review", () => {
+  it("checks cash, authority, capacity, probability and inaction separately for each horizon", () => {
+    const b = statement();
+    const a = opportunities(b);
+    expect(a.baseline).toEqual([1, 3, 20]);
+    expect(a.costsOfInaction).toEqual([35, 35, 41]);
+    expect(a.options[0]).toEqual({ jobs: ["A"], cover: "M", cash: 41, margin: 35, expected: [30.5, 29.5, 21] });
+    expect(a.options.some(x => x.jobs.includes("B") || x.jobs.length > 1)).toBe(false);
+    expect(opportunities({ ...b, floor: 69 }).options).toHaveLength(1);
+    const record = { signal: "Cold room", days: 30 as const, trials: 90, affected: 65, asOf: first, source: "owner records" };
+    const review = evidenceReview(b, a, { growth: "cash", risk: "low", lessons: [], precedents: [
+      record, { ...record, asOf: first + 1 }, { ...record, signal: "other" }, { ...record, asOf: first - 366 * DAY },
+    ] });
+    expect(review.checks[0]).toMatchObject({ criticalPct: 8, cases: [{ overturns: true }] });
+    expect(review.checks[1].cases).toHaveLength(0);
+  });
+
+  it("delegates once, sends reports internally, isolates first votes and permits evidence-based vetoes", async () => {
+    const { s, host, calls } = fixture();
+    s.config.twin = { growth: "private goal", risk: "limited", lessons: ["bad debt"] };
+    for (let i = 0; i < 12; ++i) {
+      const b = statement(i);
+      ingest(s, b, b.asOf);
+      const [r, duplicate] = await Promise.all([processDue(s, b.asOf, host), processDue(s, b.asOf, host)]);
+      expect(duplicate).toBeUndefined();
+      expect(r?.rejectedAll).toBe(true);
+      expect(r?.change).toMatchObject({ from: 0, to: 1, cashDelta: 29 });
+      expect(() => ingest(s, b, b.asOf)).toThrow();
+    }
+    expect(calls.filter(c => c.stage === "assign")).toHaveLength(1);
+    expect(calls.filter(c => c.stage === "finance")).toHaveLength(12);
+    expect(calls.filter(c => c.stage === "operations")).toHaveLength(12);
+    expect(calls.filter(c => c.id === "ops" || c.id === "cash").every(c => !c.prompt.includes("private goal"))).toBe(true);
+    for (const c of calls.filter(c => c.stage === "answer")) {
+      expect(c.prompt).not.toContain("Blind-");
+      expect(c.prompt).not.toContain("OPS_PROPOSAL");
+    }
+    const decision = calls.find(c => c.stage === "decision")!.prompt;
+    for (const term of ["CASH_RECONCILED", "OPS_PROPOSAL", "Blind-audit", "Blind-risk", "private goal"]) expect(decision).toContain(term);
+    expect(performance(records(s), people[3], 60)[2].score).toBeNull();
+    const close = { ...statement(12), asOf: first + 365 * DAY };
+    expect(() => recordClose(s, { ...close, statement: 121 }, close.asOf)).toThrow();
+    recordClose(s, close, close.asOf);
+    expect(() => recordClose(s, close, close.asOf)).toThrow();
+    expect(performance(records(s), people[3], 60)).toMatchObject([
+      { days: 30, samples: 12, score: 99 }, { days: 90, samples: 0, abstained: 12, score: null },
+      { days: 365, samples: 1, score: 75 },
+    ]);
+    expect(performance(records(s), { ...people[3], model: "new" }, 60)[0].samples).toBe(0);
+    expect(rankAdvisers([people[1], people[3]], records(s), 60, "treasury")[0].person.id).toBe("audit");
+    expect(rankAdvisers([people[3], people[1]], [], 60, "treasury")[0].person.id).toBe("cash");
+  });
+
+  it("blocks unreconciled, stale or locked funds before calling any model", async () => {
+    for (const patch of [{ statement: 121 }, { restricted: 121 }, { due: 71 }, {}]) {
+      const { s, host, calls } = fixture();
+      expect(() => ingest(s, { ...statement(), unit: "USD" }, first)).toThrow();
+      ingest(s, { ...statement(), ...patch }, first);
+      await processDue(s, first + (Object.keys(patch).length ? 0 : 2 * DAY), host);
+      expect(calls).toHaveLength(0);
+      expect(s.state).toBe("blocked");
+    }
+  });
+
+  it("rejects duplicate advisers, aliases and incomplete approvals", () => {
+    const start = (advisers: string[], roster = people) => startSchedule("g", "t", { ...config, advisers }, roster);
+    expect(() => start(["audit", "cash"])).toThrow();
+    expect(() => start(["audit", "missing"])).toThrow();
+    expect(() => start(config.advisers, [...people.slice(0, 4), { ...people[4], model: "remote/MODEL-AUDIT" }])).toThrow();
+    expect(councilSeat("openai-compat", "google/gemini-4-neon")).toBe("Gemini");
+    expect(councilSeat("openai-compat", "deepseek/deepseek-v3")).toBe("DeepSeek");
+    expect(councilSeat("openai-compat", "qwen/qwen3")).toBe("Qwen");
+  });
+
+  it("never promotes an invalid report or retries an unacknowledged provider error", async () => {
+    for (const transport of [true, false]) {
+      const { s, host } = fixture();
+      ingest(s, statement(), first);
+      const ask = vi.fn(async () => { if (transport) throw new Error("provider"); return "{}"; });
+      await processDue(s, first, { ...host, dispatch: () => ({ people, check() {}, ask }) });
+      expect(ask).toHaveBeenCalledTimes(transport ? 1 : 2);
+      expect(s.results).toHaveLength(0);
+      expect(s.state).toBe("blocked");
+    }
+  });
+});

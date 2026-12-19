@@ -92,9 +92,11 @@ class OpenMausApp : Application() {
             var known = emptyList<Connection>()
             session.connections.collect { saved ->
                 for (prior in known) {
-                    if (saved.none { it.id == prior.id && it.serverEnvironmentId == prior.serverEnvironmentId }) {
-                        preferences.shortcuts(prior).forget()
+                    val retained = saved.any {
+                        it.id == prior.id && it.serverEnvironmentId == prior.serverEnvironmentId &&
+                            it.localPairingId == prior.localPairingId
                     }
+                    if (!retained) preferences.shortcuts(prior).forget()
                 }
                 known = saved
             }

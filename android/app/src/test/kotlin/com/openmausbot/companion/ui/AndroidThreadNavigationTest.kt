@@ -50,6 +50,7 @@ import com.openmausbot.companion.core.Chat
 import com.openmausbot.companion.core.ChatTarget
 import com.openmausbot.companion.core.CompanionJson
 import com.openmausbot.companion.core.Connection
+import com.openmausbot.companion.storage.ThreadShortcuts
 import com.openmausbot.companion.core.Fleet
 import com.openmausbot.companion.core.Frame
 import com.openmausbot.companion.core.StreamFrame
@@ -785,6 +786,36 @@ class AndroidThreadNavigationTest {
         assertEquals(4_102_444_800_000L, deadline(1))
         assertEquals(listOf("future", "expired", "pinned"), store.entries(state, 4_102_444_800_000L).map { it.title })
         assertEquals(null, deadline(4_102_444_800_000L))
+    }
+
+    @Test
+    fun replacementPairingDoesNotInheritSharedThreadSelections() {
+        val prefs = compose.activity.getSharedPreferences("shortcut-pairing", 0)
+        prefs.edit().clear().commit()
+        val legacy = Connection(id = "same", name = "Lab", host = "127.0.0.1", port = 443, serverEnvironmentId = "env")
+        val chat = Chat.BotChat(fixture)
+        fun restore(value: Connection) = CompanionJson.decodeFromString<Connection>(
+            CompanionJson.encodeToString(Connection.serializer(), value),
+        )
+        for (prior in listOf(legacy, legacy.forNewPairing())) {
+            val original = ThreadShortcuts(prefs, prior)
+            original.visited(chat)
+            val key = original.recent.single()
+            original.toggle(key)
+            val restored = ThreadShortcuts(prefs, restore(prior))
+            assertEquals(listOf(key), restored.saved)
+            assertEquals(listOf(key), restored.recent)
+            val replacement = prior.forNewPairing()
+            assertEquals(prior.id, replacement.id)
+            assertTrue(replacement.localPairingId != prior.localPairingId)
+            val next = ThreadShortcuts(prefs, replacement)
+            assertTrue(next.recent.isEmpty() && next.saved.isEmpty())
+            next.visited(chat)
+            assertTrue(next.recent.single() != key)
+            val reopened = ThreadShortcuts(prefs, restore(replacement))
+            assertEquals(next.recent, reopened.recent)
+            assertTrue(reopened.saved.isEmpty())
+        }
     }
 
     @Test

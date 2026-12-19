@@ -426,8 +426,12 @@ final class Session: ObservableObject {
     }
 
     /// Device tokens must remain in Keychain, separate from backed-up connection metadata.
-    private func commitPairing(_ stored: Connection, token: String, winner: CompanionEndpoint? = nil) throws {
+    private func commitPairing(_ paired: Connection, token: String, winner: CompanionEndpoint? = nil) throws {
+        let stored = paired.forNewPairing()
         try Keychain.save(token, for: stored.id)
+        if let previous = registry.connections.first(where: { $0.id == stored.id }) {
+            ThreadShortcuts(previous).forget()
+        }
         AccountSharingPreference.forget(stored.id)
         LocalChatDrafts.forget(stored.id)
         let firstPairing = registry.connections.isEmpty

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { mkdirSync, rmdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { executionLimits } from "./owner-status.mjs";
 import { pathToFileURL } from "node:url";
 import { z } from "zod";
 import { capitalUSD, company, storage, variants } from "./company.mjs";
@@ -159,6 +160,7 @@ export async function cycle(store, op, source, now = Date.now(), generate) {
     Math.max(...Object.values(intents).map((v) => v.at)),
   );
   reconcileApprovals(store, market, researchDate(now), previous.applied);
+  market.limits = executionLimits(store, seed, day);
   const next = settle(previous, seed, market, intents, fresh, now);
   store.put(day + "_book.json", fresh);
   store.put("journal.json", next);

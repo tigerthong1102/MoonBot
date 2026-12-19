@@ -13,15 +13,15 @@ import java.util.Base64
 
 internal class ThreadShortcuts(private val prefs: SharedPreferences, connection: Connection) {
     private val includeRooms = !connection.isMobileAccount
-    private val scope = digest(connection.id, connection.serverEnvironmentId.orEmpty())
+    private val scope = digest(connection.id, connection.serverEnvironmentId.orEmpty(), connection.localPairingId)
     private val recentKey = "switch.recent.$scope"
     private val savedKey = "switch.saved.$scope"
     private fun read(key: String) = prefs.getString(key, null).orEmpty().split(',').filter(String::isNotEmpty).distinct()
     val recent get() = read(recentKey)
     val saved get() = read(savedKey)
 
-    private fun digest(vararg parts: String): String {
-        val data = parts.joinToString("") { "${it.length}:$it" }.toByteArray()
+    private fun digest(vararg parts: String?): String {
+        val data = parts.filterNotNull().joinToString("") { "${it.length}:$it" }.toByteArray()
         return Base64.getEncoder().encodeToString(MessageDigest.getInstance("SHA-256").digest(data))
     }
 

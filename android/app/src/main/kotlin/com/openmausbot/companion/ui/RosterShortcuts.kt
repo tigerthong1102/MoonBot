@@ -35,7 +35,7 @@ internal fun RosterShortcuts(onOpen: (Chat) -> Unit) {
     val epoch by session.clientEpoch.collectAsState()
     val status by session.status.collectAsState()
     val current = connection
-    var showing by remember(current?.id, current?.serverEnvironmentId, epoch) { mutableStateOf(false) }
+    var showing by remember(current?.id, current?.serverEnvironmentId, current?.localPairingId, epoch) { mutableStateOf(false) }
     ChromeButton(
         painter = painterResource(R.drawable.ic_thread_history),
         onClick = { showing = true },
@@ -44,13 +44,14 @@ internal fun RosterShortcuts(onOpen: (Chat) -> Unit) {
         modifier = Modifier.testTag("roster-shortcuts"),
     )
     if (showing && current != null && status != Session.Status.Unauthorized) {
-        key(current.id, current.serverEnvironmentId, epoch) {
+        key(current.id, current.serverEnvironmentId, current.localPairingId, epoch) {
             val store = remember { environment.chatPreferences.shortcuts(current) }
             val revision = epoch
             ThreadSwitchSheet(store, session, close = { showing = false }) { entry ->
                 val state = session.state.value
                 if (session.clientEpoch.value == revision && current.id == session.connection.value?.id &&
                     current.serverEnvironmentId == session.connection.value?.serverEnvironmentId &&
+                    current.localPairingId == session.connection.value?.localPairingId &&
                     session.status.value != Session.Status.Unauthorized && store.entries(state).any { it.id == entry.id }) {
                     state.chat(entry.target)?.let {
                         showing = false

@@ -9,7 +9,7 @@ struct ThreadShortcuts {
 
     init(_ connection: Connection, defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        scope = Self.digest([connection.id, connection.serverEnvironmentId ?? ""])
+        scope = Self.digest([connection.id, connection.serverEnvironmentId ?? "", connection.localPairingId].compactMap { $0 })
     }
 
     private static func digest(_ parts: [String]) -> String {
@@ -106,10 +106,12 @@ struct ThreadShortcuts {
 struct RosterShortcuts: View {
     @EnvironmentObject private var session: Session
     @State private var showing = false
+    @State private var detent: PresentationDetent = .large
     let open: (Chat) -> Void
 
     var body: some View {
         Button {
+            detent = .large
             showing = true
         } label: {
             Image(systemName: "clock.arrow.circlepath")
@@ -130,7 +132,7 @@ struct RosterShortcuts: View {
                     showing = false
                     open(chat)
                 }
-                .presentationDetents([.medium, .large])
+                .presentationDetents([.medium, .large], selection: $detent)
                 .presentationDragIndicator(.visible)
             }
         }
@@ -164,7 +166,8 @@ private struct ThreadSwitchSheet: View {
 
     private var current: Bool {
         session.clientRevision == revision && session.connection?.id == connection.id &&
-            session.connection?.serverEnvironmentId == connection.serverEnvironmentId && session.status != .unauthorized
+            session.connection?.serverEnvironmentId == connection.serverEnvironmentId &&
+            session.connection?.localPairingId == connection.localPairingId && session.status != .unauthorized
     }
 
     var body: some View {

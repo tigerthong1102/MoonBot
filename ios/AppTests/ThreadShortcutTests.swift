@@ -36,6 +36,37 @@ final class ThreadShortcutTests: XCTestCase {
         XCTAssertNil(last.nextSnooze)
     }
 
+    func testReplacementPairingDoesNotInheritSharedThreadSelections() throws {
+        let name = "switch-pair-" + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let legacy = Connection(id: "same", name: "Lab", host: "127.0.0.1", port: 443, serverEnvironmentId: "env")
+        let url = try XCTUnwrap(Bundle.main.url(forResource: "ThreadPreview", withExtension: "json"))
+        let bot = try XCTUnwrap(JSONDecoder().decode(Fleet.self, from: Data(contentsOf: url)).bots.first)
+        let chat = Chat.bot(bot)
+        for prior in [legacy, legacy.forNewPairing()] {
+            let original = ThreadShortcuts(prior, defaults: defaults)
+            original.visited(chat)
+            let key = try XCTUnwrap(original.recent.first)
+            original.toggle(key)
+            let same = try JSONDecoder().decode(Connection.self, from: JSONEncoder().encode(prior))
+            let restored = ThreadShortcuts(same, defaults: defaults)
+            XCTAssertEqual(restored.saved, [key])
+            XCTAssertEqual(restored.recent, [key])
+            let replacement = prior.forNewPairing()
+            XCTAssertEqual(replacement.id, prior.id)
+            XCTAssertNotEqual(replacement.localPairingId, prior.localPairingId)
+            let next = ThreadShortcuts(replacement, defaults: defaults)
+            XCTAssertTrue(next.recent.isEmpty && next.saved.isEmpty)
+            next.visited(chat)
+            XCTAssertNotEqual(next.recent.first, key)
+            let relaunched = try JSONDecoder().decode(Connection.self, from: JSONEncoder().encode(replacement))
+            let reopened = ThreadShortcuts(relaunched, defaults: defaults)
+            XCTAssertEqual(reopened.recent, next.recent)
+            XCTAssertTrue(reopened.saved.isEmpty)
+        }
+    }
+
     func testScopeRetentionAndFiltering() throws {
         let name = "switch-tests-" + UUID().uuidString
         let defaults = try XCTUnwrap(UserDefaults(suiteName: name))

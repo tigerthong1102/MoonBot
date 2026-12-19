@@ -272,6 +272,17 @@ it("the boot-light page list names every Settings page and no other", () => {
 });
 
 describe("Off the grid", () => {
+  it.each([true, false])("offers only current privacy controls (admin %s)", (admin) => {
+    const ctx = fullContext({ admin });
+    for (const query of ["daily check-in", "check-in", "active installs"]) {
+      expect(find(query, ctx).filter(({ entry }) => entry.page === "privacy"), query).toEqual([]);
+    }
+    for (const query of ["@devs", "install id", "installation id"]) {
+      expect(find(query, ctx).some(({ entry }) => entry.id === "analytics"), query).toBe(true);
+    }
+    expect(find("off the grid", ctx).some(({ entry }) => entry.id === "off-the-grid")).toBe(true);
+  });
+
   it.each(["off the grid", "stealth", "privacy", "telemetry", "tracking", "analytics"])("is found on Privacy by \"%s\"", (query) => {
     expect(find(query).slice(0, 4).map((hit) => hit.entry.id)).toContain(query === "privacy" ? "page:privacy" : "off-the-grid");
     expect(find(query).some((hit) => hit.entry.page === "privacy")).toBe(true);

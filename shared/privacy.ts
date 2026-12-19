@@ -1,18 +1,13 @@
-// MausBot's privacy switches, as config.json keeps them and GET /api/config reports them (docs/analytics.md): Off the
-// grid over the two detailed ones.
-
+// Modified for StartupBot.
 /** The server's environment variable that turned a switch off for the server and every page of it. */
 export type UsageDataForcedBy = "OMB_TELEMETRY" | "DO_NOT_TRACK";
 export type DailyCheckinForcedBy = "OMB_DAILY_CHECKIN";
 export type OffTheGridForcedBy = "OMB_OFF_THE_GRID";
 
 /**
- * GET /api/config `privacy`. `usageData`: "Share usage data and fetch website icons": page events, the desktop's launch
- * events, @devs feedback, website icons and the engines' own telemetry. `dailyCheckin`: the one anonymous check-in a
- * day. Each is the value in force, after `…ForcedBy`, which is present only while the server's environment holds it off.
- * `offTheGrid`: MausBot sends nothing about the person; both detailed switches are then in force as off, while their own
- * kept choices (`usageDataChoice`, `dailyCheckinChoice`) stay as they were, to come back when it is turned off again. The
- * three are absent from servers older than Off the grid.
+ * GET /api/config `privacy`. The server can block usage sharing, @devs feedback and remote website icons.
+ * Desktop analytics also requires local consent. Off the grid preserves the saved choices.
+ * The dailyCheckin fields are retained for compatibility with clients that understand them.
  */
 export interface PrivacyStatus {
   offTheGrid?: boolean;
@@ -25,7 +20,7 @@ export interface PrivacyStatus {
   dailyCheckinForcedBy?: DailyCheckinForcedBy;
 }
 
-/** config.json `privacy`: absent means on, and Off the grid absent means off. */
+/** An absent config.json `privacy` does not force sharing off or grant local consent. */
 export interface PrivacyConfig {
   offTheGrid?: boolean;
   usageData?: boolean;
@@ -73,5 +68,4 @@ export function privacyStatus(config: PrivacyConfig | undefined, env: Env): Priv
   };
 }
 
-/** The Settings page both switches are on, by its page id. */
 export const PRIVACY_SETTINGS_PAGE = "privacy";

@@ -56,6 +56,15 @@ const render = (section: AppSettingsSection = fixture.section) => { fixture.sect
 const navPages = (html: string) => [...html.matchAll(/data-settings-page="([a-z]+)"/g)].map((match) => match[1]);
 
 describe("the Settings window", () => {
+  it("isolates the feedback handle in both privacy controls", () => {
+    fixture.advanced = true;
+    const html = render("privacy");
+    expect(html).not.toContain("Daily check-in");
+    expect(html.match(/<bdi dir="ltr">@devs<\/bdi>/g)).toHaveLength(2);
+    expect(html).toContain("Off the grid");
+    expect(html).toContain("Google Analytics");
+  });
+
   it("opens with the place, Your account and This app, each headed by an identity row", () => {
     fixture.advanced = true;
     const html = render();

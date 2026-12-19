@@ -3,7 +3,7 @@ import { useStoreDispatch } from "@/state/store-select";
 import { ChevronDown, Monitor, Send, ShieldCheck, TriangleAlert } from "lucide-react";
 import { type Bot, type Message } from "@/state/store";
 import { cn } from "@/lib/cn";
-import { t, tFromServer } from "@/lib/i18n";
+import { intlLocale, isolateLtr, t, tFromServer } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
 import { SkillRequestPreview } from "@/components/SkillRequestPreview";
 import { SkillBatchPreview } from "@/components/SkillBatchPreview";
@@ -14,6 +14,7 @@ import { reviewedSkillSha256 } from "../../shared/skill-request";
 import { awaitsScriptApproval } from "../../shared/routine-request";
 import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
 import { useInboxOrigin } from "./InboxLine";
+import { cleanSiteName } from "../../shared/your-computer";
 import { yourComputerAsk } from "@/lib/your-computer";
 import { computerAskWords } from "@/lib/computer-ask";
 import { DESKTOP_DOWNLOAD_URL } from "../../shared/computer-ask";
@@ -66,18 +67,34 @@ export function pendingApprovals(messages: Message[]): Pending[] {
     }));
 }
 
+function spokenTitle(title: string): string {
+  return /[.!?。！？؟۔।॥…]$/u.test(title) ? title : title + ".";
+}
+
 export function spokenApprovalPrompt(pending: Pending, requester: string): string {
   const turnOn = computerAskWords(pending.message.card, requester);
   if (turnOn) return `${turnOn.line}. ${turnOn.reason}`;
   const ask = yourComputerAsk(pending.message.card, requester);
-  if (ask) return `${requester}: ${ask.line}`;
+  if (ask) return `${ask.detail} ${ask.line}`;
   const card = pending.message.card;
   if (card && titledCard(card)) return t("approval.voice.titled", {
     requester,
     title: card.title,
     allow: titledCardAction(card),
-    cancel: t("approval.action.cancel"),
+    cancel: card.lendingLift ? card.options[1] ?? t("approval.action.cancel") : t("approval.action.cancel"),
   });
+  if (card?.skillBatch) return t("approval.voice.titled", {
+    requester,
+    title: card.title.trim() || t("approval.aria.reviewSkill"),
+    allow: t("approval.action.confirm"),
+    cancel: t("approval.action.deny"),
+  });
+  if (card?.routineRequest) {
+    const intro = t("approval.voice.routine", {
+      requester, title: spokenTitle(card.title.trim() || t("approval.voice.defaultConfirmRoutine")),
+    });
+    return [intro, t("approval.voice.routineReview")].join(" ");
+  }
   const isSkillRequest = isSkillApproval(pending);
   const isProfileRequest = isProfileApproval(pending);
   if (isSkillRequest) {
@@ -87,13 +104,20 @@ export function spokenApprovalPrompt(pending: Pending, requester: string): strin
     );
     return t("approval.voice.skill", {
       requester,
-      title: `${title}${/[.!?]$/.test(title) ? "" : "."}`,
+      title: spokenTitle(title),
       action: t(updating ? "approval.voice.actionUpdate" : "approval.voice.actionEnable"),
     });
   }
   if (isProfileRequest) {
-    const title = pending.message.card?.title.trim() || t("approval.voice.defaultUpdateProfile");
-    return t("approval.voice.profile", { requester, title });
+    const profile = card?.profileRequest;
+    if (!card?.title.trim() && profile && profile.targetBotId !== profile.botId) {
+      return t("approval.voice.titled", {
+        requester, title: t("approval.card.profileWantsToOther", { name: requester, target: profile.targetName }),
+        allow: t("approval.action.confirm"), cancel: t("approval.action.cancel"),
+      });
+    }
+    const title = card?.title.trim() || t("approval.voice.defaultUpdateProfile");
+    return t("approval.voice.profile", { requester, title: spokenTitle(title) });
   }
   return t("approval.voice.command", { requester, tool: toolLabel(pending.tool), detail: card ? approvalDetailText(card) : pending.detail });
 }
@@ -101,6 +125,8 @@ export function spokenApprovalPrompt(pending: Pending, requester: string): strin
 function label(pending: Pending): string {
   const card = pending.message.card;
   if (card && titledCard(card)) return card.title;
+  if (card?.skillBatch) return card.title.trim() || t("approval.aria.reviewSkill");
+  if (card?.routineRequest) return t(card.routineRequest.operation.action === "create" ? "approval.label.confirmRoutine" : "approval.label.confirmRoutineChange");
   if (isSkillApproval(pending)) {
     return pending.message.card?.skillRequest?.action === "update"
       ? t("approval.label.updateSkill")
@@ -136,18 +162,19 @@ function approvalWords(pending: Pending, botName?: string): { line: string; summ
   const outbound = card ? outboundSummary(card) : undefined;
   const turnOn = computerAskWords(card, botName ?? t("approval.someone"));
   if (turnOn) return { line: turnOn.line, summary: turnOn.why ?? turnOn.reason, ...(turnOn.why ? { note: turnOn.reason } : {}), detail: "" };
-  const ask = yourComputerAsk(card, botName ?? t("approval.someone"));
+  const ask = yourComputerAsk(card, botName);
   const detail = (pending.commandAllowlist?.command ?? ask?.detail ?? (card ? approvalDetailText(card) : pending.detail)).trim();
   if (outbound) return { line: outbound.headline, ...(outbound.summary ? { summary: outbound.summary } : {}), detail };
-  if (ask) return { line: ask.line, detail };
+  if (ask) return { line: ask.line, note: ask.detail, detail: "" };
   if (card?.mcpRequest || card?.lendingLift) return { line: card.title, inline: detail, detail };
+  if (isRoutineApproval(pending)) return { line: label(pending), inline: detail, detail };
   if (isDurable(pending)) return { line: label(pending), detail };
   const action = COMMAND_TOOLS.has(pending.tool) ? t("approval.tool.runCommand") : toolLabel(pending.tool);
   return { line: botName ? t("approval.card.namedWantsTo", { name: botName, action }) : label(pending), inline: detail, detail };
 }
 
 /** An inbox's copy names the conversation it was asked in, as the way back there. */
-function CopyHeader({ message, asker, line }: { message: Message; asker: Asker; line: string }) {
+function CopyHeader({ message, asker, line }: { message: Message; asker: Asker; line: ReactNode }) {
   return <AskHeader asker={asker} line={line} origin={useInboxOrigin(message)} />;
 }
 
@@ -178,6 +205,14 @@ export const PendingApprovalPanel = memo(function PendingApprovalPanel({
     ? t("approval.opaqueCode")
     : tFromServer(pending.heldCode, pending.held);
   const { line, summary, inline, note, detail } = approvalWords(pending, botName ?? asker?.name);
+  const site = cleanSiteName(pending.message.card?.yourComputer?.site);
+  const start = site ? line.indexOf(site) : -1;
+  let heading: ReactNode = line;
+  if (site && start >= 0) {
+    const rest = line.slice(start + site.length);
+    const stop = rest.match(/^[.。]/u)?.[0] ?? "";
+    heading = <>{line.slice(0, start)}<bdi dir="ltr" className="inline-block max-w-full"><span data-approval-site="">{site}</span>{stop}</bdi>{rest.slice(stop.length)}</>;
+  }
   const detailsId = `approval-details-${pending.requestId}`;
   const hidden = detail && detail !== inline ? detail : "";
   const skill = pending.message.card?.skillRequest;
@@ -198,32 +233,34 @@ export const PendingApprovalPanel = memo(function PendingApprovalPanel({
       data-ask-card="approval" data-look="approval-card" data-shell={placeCard ? "kicker" : undefined}
       className={placeCard ? "px-4 pb-4 pt-3.5" : "px-4 pb-3.5 pt-3"}
     >
-      <div className="flex min-w-0 items-center gap-2" aria-live="polite">
-        <div className="min-w-0 flex-1">
-          {placeCard ? <AskKickerRow kicker={{ icon: <Monitor />, label: line }} /> : asker ? pending.message.inbox?.origin ? <CopyHeader message={pending.message} asker={asker} line={line} /> : <AskHeader asker={asker} line={line} /> : (
+      <div className="flex min-w-0 flex-wrap items-center justify-end gap-x-2" aria-live="polite">
+        <div className={site ? "min-w-0 grow shrink-0 basis-[min(100%,230px)]" : "min-w-0 flex-1"}>
+          {placeCard ? <AskKickerRow kicker={{ icon: <Monitor />, label: line }} /> : asker ? pending.message.inbox?.origin ? <CopyHeader message={pending.message} asker={asker} line={heading} /> : <AskHeader asker={asker} line={heading} /> : (
             <div className="flex items-center gap-1.5 text-[13px] leading-[18px] text-ink-secondary">
-              <ShieldCheck size={15} className="shrink-0" aria-hidden="true" /><span className="min-w-0 truncate">{line}</span>
+              <ShieldCheck size={15} className="shrink-0" aria-hidden="true" /><span className="min-w-0 [overflow-wrap:anywhere]">{heading}</span>
             </div>
           )}
         </div>
-        {count > 1 && (
-          <span className="shrink-0 rounded-full bg-ink/[0.06] px-2 text-[12px] leading-5 tabular-nums text-ink-secondary">
-            {t("approval.position", { index: index + 1, count })}
-          </span>
-        )}
-        {(hidden || skill || batch || more) && (
-          <button
-            type="button"
-            aria-expanded={open}
-            aria-controls={detailsId}
-            aria-label={open ? t("approval.applied.hideDetails") : t("approval.applied.details")}
-            title={open ? t("approval.applied.hideDetails") : t("approval.applied.details")}
-            onClick={() => setOpen((value) => !value)}
-            className={cn(ASK_QUIET_BUTTON, "-me-2 w-7 px-0")}
-          >
-            <ChevronDown size={16} aria-hidden="true" className={cn("motion-safe:transition-transform", open && "rotate-180")} />
-          </button>
-        )}
+        <div className="flex items-center gap-2 empty:hidden">
+          {count > 1 && (
+            <span className="shrink-0 rounded-full bg-ink/[0.06] px-2 text-[12px] leading-5 tabular-nums text-ink-secondary">
+              {t("approval.position", { index: (index + 1).toLocaleString(intlLocale()), count: count.toLocaleString(intlLocale()) })}
+            </span>
+          )}
+          {(hidden || skill || batch || more) && (
+            <button
+              type="button"
+              aria-expanded={open}
+              aria-controls={detailsId}
+              aria-label={open ? t("approval.applied.hideDetails") : t("approval.applied.details")}
+              title={open ? t("approval.applied.hideDetails") : t("approval.applied.details")}
+              onClick={() => setOpen((value) => !value)}
+              className={cn(ASK_QUIET_BUTTON, "w-7 px-0")}
+            >
+              <ChevronDown size={16} aria-hidden="true" className={cn("motion-safe:transition-transform", open && "rotate-180")} />
+            </button>
+          )}
+        </div>
       </div>
       {summary && <p dir="auto" className={cn("break-words text-[15px] leading-[22px] text-ink", placeCard ? "mt-2 font-semibold" : "mt-1.5 font-medium")}>{summary}</p>}
       {inline && <AskDetail text={inline} mono label={t("approval.aria.reviewDetails")} />}
@@ -231,7 +268,7 @@ export const PendingApprovalPanel = memo(function PendingApprovalPanel({
       {heldNote && (outbound ? (
         <p className="mt-2 flex items-center gap-1.5 text-[13px] leading-[18px] text-warning">
           <Send size={13} aria-hidden="true" className="shrink-0" />
-          <span title={heldNote}>{t("approval.compact.maySend")}</span>
+          <span>{heldNote}</span>
         </p>
       ) : (
         <p className="mt-2 flex items-start gap-1.5 text-[13px] leading-[18px] text-warning">
@@ -327,9 +364,9 @@ export function PendingApprovalActions({
   }
   const always = durableRequest ? null
     : bot && pending.allowKey
-      ? { label: t("approval.action.alwaysAllow"), name: t("approval.action.alwaysAllow"), hint: t("approval.action.stopAsking", { name: bot.name, key: pending.allowKey }), run: () => decide("allow", true) }
+      ? { label: t("approval.action.alwaysAllow"), name: t("approval.action.alwaysAllow"), hint: t("approval.action.stopAsking", { name: bot.name, key: isolateLtr(pending.allowKey) }), run: () => decide("allow", true) }
       : canRememberCommand && pending.commandAllowlist
-        ? { label: t("approval.action.alwaysAllow"), name: t("approval.action.alwaysAllowCommand"), hint: t("approval.action.alwaysAllowCommandHint", { cwd: pending.commandAllowlist.cwd }), run: () => decide("allow", false, true) }
+        ? { label: t("approval.action.alwaysAllow"), name: t("approval.action.alwaysAllowCommand"), hint: t("approval.action.alwaysAllowCommandHint", { cwd: isolateLtr(pending.commandAllowlist.cwd) }), run: () => decide("allow", false, true) }
         : !pending.allowKey && pending.allowSession
           // Nothing is saved for this one: it lasts while the AI's session does, and the button says so.
           ? { label: t("approval.action.allowSession"), name: t("approval.action.allowSession"), hint: t("approval.action.alwaysAllowSessionHint"), run: () => decide("allow", true) }
@@ -340,13 +377,14 @@ export function PendingApprovalActions({
     </button>,
   ] : [];
   const primary = showPrimary ? [
+    always && <span key="scope" data-approval-scope="" className="basis-full text-start text-[12px] leading-[18px] text-ink-secondary [overflow-wrap:anywhere]">{always.hint}</span>,
     always && (
       <button
         key="always"
         type="button"
         onClick={always.run}
         aria-label={always.name}
-        title={always.hint}
+        aria-description={always.hint}
         className={ASK_QUIET_ANSWER}
       >
         {always.label}

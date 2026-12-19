@@ -139,8 +139,22 @@ describe("ApprovalCard routine proposals", () => {
     expect(markup).not.toContain("Expired");
     expect(markup).toContain("Waiting for your confirmation");
     expect(pendingApprovals([message])).toMatchObject([{ requestId: "routine-request", tool: "schedule_routine" }]);
+    const pending = pendingApprovals([message])[0]!;
+    expect(spokenApprovalPrompt(pending, "Scout")).toBe(
+      "Scout asks: Confirm routine. You can’t confirm this routine by voice. Open the chat and review the schedule, instructions, and script before confirming there. To decline, say “no”.",
+    );
     const update: Message = { ...message, card: { ...message.card!, tool: "manage_routine", routineRequest: { ...routineRequest, operation: { action: "update", routineId: "r1", expectedUpdatedAt: 1, changes: { script } } } } };
     expect(pendingApprovals([update])).toHaveLength(1);
+    for (const proposal of [message, update]) {
+      const panel = renderToStaticMarkup(createElement(PendingApprovalPanel, {
+        pending: pendingApprovals([proposal])[0]!, count: 1, index: 0,
+        actions: createElement("button", null, "Confirm"),
+      }));
+      const [beforeConfirm] = panel.split("<button>Confirm</button>");
+      expect(beforeConfirm).not.toBe(panel);
+      expect(beforeConfirm).toContain(proposal.card!.subtitle);
+      expect(panel.split(proposal.card!.subtitle)).toHaveLength(2);
+    }
     const rename: Message = { ...message, card: { ...message.card!, tool: "manage_routine", routineRequest: { ...routineRequest, operation: { action: "update", routineId: "r1", expectedUpdatedAt: 1, changes: { name: "x" } } } } };
     expect(pendingApprovals([rename]), "any other routine card left open has expired").toEqual([]);
   });
@@ -259,6 +273,12 @@ describe("ApprovalCard profile proposals", () => {
     expect(html).toContain("Scout wants to update @Peer");
     expect(html).toContain("profile</div>");
     expect(html).not.toContain("wants to update its profile");
+    crossCard.title = "";
+    expect(spokenApprovalPrompt(pendingApprovals([message])[0]!, "Scout")).toContain("@Peer");
+    crossCard.title = "Update @Peer?";
+    const spoken = spokenApprovalPrompt(pendingApprovals([message])[0]!, "Scout");
+    expect(spoken).toContain("Scout proposes a profile change. Update @Peer? Review");
+    expect(spoken).not.toContain("its profile");
   });
 
   it("speaks the card's concise title, not the full diff, and shows an imperative strip label", () => {
@@ -277,7 +297,7 @@ describe("ApprovalCard profile proposals", () => {
     };
 
     const spoken = spokenApprovalPrompt(pending, "Mochi");
-    expect(spoken).toBe('Mochi wants to update its profile: Set up Scout?. Review the change on screen. Should I confirm it?');
+    expect(spoken).toBe('Mochi proposes a profile change. Set up Scout? Review the change on screen. Should I confirm it?');
     expect(spoken).not.toContain("SOUL.md");
     expect(spoken).not.toContain("+Be brief.");
 
@@ -644,6 +664,7 @@ describe("ApprovalCard outbound holds", () => {
     expect(strip).toContain("Create linear comment ×2");
     expect(strip).not.toContain("Approval requested");
     expect(strip).not.toContain("LINEAR_CREATE_LINEAR_COMMENT");
+    expect(strip).toContain(">This sends something on your behalf, so it asks you first.<");
   });
 
   it("reads the subtitle back for a card from an older computer", () => {
@@ -719,7 +740,7 @@ describe("ApprovalCard for a change that applied on its own", () => {
     expect(markup).toContain(" · Undone");
     expect(markup).not.toContain(">Undo<");
     const run = render(routineCard({ action: "run_now", routineId: "routine-1", expectedUpdatedAt: 1 }, { name: "Backlog review" }));
-    expect(run).toContain("Scout ran an automation: Backlog review");
+    expect(run).toContain("Scout queued an automation to run now: Backlog review");
     expect(run).not.toContain(">Undo<");
   });
 
@@ -849,7 +870,7 @@ describe("one approval, one card", () => {
     expect(row).toContain("Dev wants to run a command");
     expect(row).toMatch(/font-mono[^"]*"[^>]*>git status<\/div>/);
     expect(panel).toContain('aria-label="Pending approval"');
-    expect(panel).not.toContain("Command approval requested");
+    expect(panel).not.toContain("Permission to run a command");
     expect(row).not.toContain("<pre");
     expect(row).toContain('aria-expanded="false"');
     expect(panel).toMatch(/id="approval-details-r-shell" hidden=""/);
@@ -882,8 +903,7 @@ describe("one approval, one card", () => {
     expect(row).toContain("Run code on Composio?");
     expect(row).not.toContain("code_to_execute");
     expect(row).toContain('aria-label="Details"');
-    expect(row).toMatch(/>May send<\/span>/);
-    expect(row).toContain('title="This runs code that could send or change things in your apps, so it always asks first."');
+    expect(row).toContain('>This code could send information or make changes in your apps. StartupBot always asks for your approval before running it.<');
     expect(panel).not.toContain("This sends something");
     expect(panel.slice(panel.indexOf('id="approval-details-'))).toContain("code_to_execute");
   });

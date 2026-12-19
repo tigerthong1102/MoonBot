@@ -32,6 +32,7 @@ Build the renderer with `pnpm exec vite build --manifest`. With a local Chrome e
 node --experimental-strip-types scripts/l10n/render-billing.mjs "$CHROME" dist "$SCREENSHOTS"
 SETUP_SCENES=1 node --experimental-strip-types scripts/l10n/render-billing.mjs "$CHROME" dist "$SETUP_SCREENSHOTS"
 ACCESS_SCENES=1 node --experimental-strip-types scripts/l10n/render-billing.mjs "$CHROME" dist "$ACCESS_SCREENSHOTS"
+APPROVAL_SCENES=1 node --experimental-strip-types scripts/l10n/render-billing.mjs "$CHROME" dist "$APPROVAL_SCREENSHOTS"
 ```
 
 This runs the current React components and locale packs with the build's CSS in an offline tab. The fixture uses a dummy account and inert Cloud callbacks. It exercises different trial lengths, paid plans, delayed checkout, sign-in, sign-out failure, workspace replacement, cancellation and renewal failure. Inspect the initial and scrolled frames for each script. Keep a separate record of native device checks and any live billing checks. A browser fixture cannot establish either.
@@ -39,6 +40,8 @@ This runs the current React components and locale packs with the build's CSS in 
 The second command mounts the setup checklist, first job, AI selection, personal and browser file access, final welcome step, usage meters and upgrade dialogs. Use separate capture directories. Verify that the previous request warning matches the pending state. Inspect the direction of the setup command and the gutter next to Send, the full file access notice and both confirm actions. Check the date, amount, tax and cancellation condition on the trial and paid previews. The runner measures seven viewport and root font combinations per language. A text field with user input can scroll after six lines. Its empty example must fit without scrolling.
 
 The third command checks the Share dialog with four levels of team access, a department and recipient suggestions, then the phone permissions panel with two paired phones. Check that the group label reflects the current access level, and that permission names, action buttons and hints remain legible at larger text sizes. Inspect mixed-direction names, margin alignment, the location lookup limit and the manual Send step in Messages.
+
+The fourth command checks approval settings, the compact menu above the composer and five types of requests. Check the session duration, tool permission, exact command and working folder, computer scope and outbound warning before answering. Both menus must fit the viewport, scroll through their full list and return focus on Escape. The command and tool identifiers retain their original direction in RTL text. The fixtures do not send answers.
 
 The amount comes from the offer in USD. Only the display format follows the UI locale and matching system region. Keep the price and advertised trial length tied to the same offer. Before approving new copy, verify what the button actually does and ensure the translated reference matches its visible label. Closing the cancellation prompt and restoring renewal must stay distinct.
 

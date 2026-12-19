@@ -4,6 +4,7 @@ import { Check, ChevronDown, ListChecks } from "lucide-react";
 import { approvalModeFor, type ApprovalMode } from "../../shared/approval-mode";
 import { cn } from "@/lib/cn";
 import { useMenuMotion } from "./MenuMotion";
+import { useFittedMenu } from "./use-fitted-menu";
 import { useMenuPress } from "./menu-press";
 import { MENU_ITEM_SEPARATOR, MENU_SHEET } from "./menu-recipe";
 import { APPROVAL_LEVELS_URL, openExternalLink } from "@/lib/app-links";
@@ -53,6 +54,7 @@ export function ApprovalModeSelector({
   const motion = useMenuMotion(open);
   const press = useMenuPress(() => setOpen((value) => !value));
   const wrapperRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const mode = shownApprovalMode(driverKind, approvalModeFor({ approvalMode, autoApprove }));
   const allOptions = approvalModeOptions();
@@ -65,6 +67,8 @@ export function ApprovalModeSelector({
     trustedModesAvailable,
   );
 
+  useFittedMenu(menuRef, open, menuDirection, align, 340, wide);
+
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
       if (wrapperRef.current && !wrapperRef.current.contains(event.target as Node)) setOpen(false);
@@ -76,7 +80,10 @@ export function ApprovalModeSelector({
   useEffect(() => {
     if (!open) return;
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
+      if (event.key === "Escape") {
+        setOpen(false);
+        triggerRef.current?.focus();
+      }
     };
     document.addEventListener("keydown", closeOnEscape);
     return () => document.removeEventListener("keydown", closeOnEscape);
@@ -93,14 +100,14 @@ export function ApprovalModeSelector({
         triggerRef.current?.focus();
         onManageCommandAllowlist();
       }}
-      className="flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-[14px] text-ink hover:bg-menu-hover"
+      className="flex items-center gap-2 rounded-md px-2 py-1.5 text-start text-[14px] text-ink hover:bg-menu-hover"
     >
       <ListChecks size={16} className="shrink-0 text-ink-secondary" />
       {t("commandAllowlist.title")}
     </button>
   );
   return (
-    <div className={cn("relative flex items-center", wide && "w-full")} ref={wrapperRef}>
+    <div data-approval-mode="" className={cn("relative flex items-center", wide && "w-full")} ref={wrapperRef}>
       <button
         ref={triggerRef}
         type="button"
@@ -111,14 +118,14 @@ export function ApprovalModeSelector({
         {...press.triggerProps}
         className={cn(
           wide
-            ? "flex h-10 w-full items-center justify-between rounded-lg border border-hairline/40 bg-inset px-3.5 text-[13px] text-ink hover:bg-raised"
+            ? "flex min-h-10 w-full items-center justify-between py-1.5 rounded-lg border border-hairline/40 bg-inset px-3.5 text-[13px] text-ink hover:bg-raised"
             : "flex size-8 shrink-0 items-center justify-center rounded-full text-ink-secondary hover:bg-control hover:text-ink",
         )}
       >
         {wide ? (
           <span className="flex min-w-0 items-center gap-2">
             <CurrentIcon size={14} className="shrink-0 opacity-70" />
-            <span className="truncate">{current.label}</span>
+            <span className="min-w-0 text-start [overflow-wrap:anywhere]">{current.label}</span>
           </span>
         ) : (
           <CurrentIcon size={16} className="shrink-0 opacity-80" />
@@ -128,14 +135,12 @@ export function ApprovalModeSelector({
 
       {motion.shown && (
         <div
+          ref={menuRef}
           role="menu"
           aria-label={t("approvalMode.menuAria", { provider: providerName })}
           {...motion.exitProps}
           className={cn(
-            "absolute z-40 w-[340px] overflow-hidden", MENU_SHEET,
-            menuDirection === "up" ? "bottom-full mb-2" : "top-full mt-2",
-            align === "right" ? "right-0" : "left-0",
-            wide && "w-full min-w-[340px]",
+            "absolute z-40 overflow-y-auto overscroll-contain [overflow-wrap:anywhere] [&>*]:shrink-0", MENU_SHEET,
             motion.className,
           )}
         >
@@ -171,7 +176,7 @@ export function ApprovalModeSelector({
                       setOpen(false);
                     }}
                     className={cn(
-                      "flex items-start gap-2 rounded-md px-2 py-1.5 text-left hover:bg-menu-hover",
+                      "flex items-start gap-2 rounded-md px-2 py-1.5 text-start hover:bg-menu-hover",
                       modesDisabled && "cursor-not-allowed opacity-45 hover:bg-transparent",
                     )}
                   >

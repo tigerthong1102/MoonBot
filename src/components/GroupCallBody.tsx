@@ -217,6 +217,12 @@ export default function GroupCall({ group, members }: { group: Group; members: B
         }
         // English is read exactly as before; chineseConsent only adds the Chinese answers.
         const decision = YES.test(said) ? "allow" : NO.test(said) ? "deny" : chineseConsent(said);
+        // Only a refusal can settle a scripted routine by voice. Review and confirm in chat.
+        if (openApproval.routine && decision !== "deny") {
+          setHeard("");
+          enqueueSpeech(t("approval.voice.routineReview"), openApproval.member, true);
+          return;
+        }
         if (decision) {
           const allow = decision === "allow";
           if (allow && openApproval.skill) {
@@ -343,7 +349,7 @@ export default function GroupCall({ group, members }: { group: Group; members: B
         submitted: false,
       };
       spokenIds.current.add(approval.message.id);
-      const name = member?.name ?? approval.message.from?.name ?? "A group member";
+      const name = member?.name ?? approval.message.from?.name ?? (approval.message.card?.yourComputer ? "" : "A group member");
       const skillPrompt = approval.message.card?.skillRequest?.action === "update"
         ? `${name} wants to update a learned skill. Open the group thread to review the complete skill before replacing the current version. You can say no to deny it.`
         : `${name} wants to enable a new learned skill. Open the group thread to review the complete skill before enabling it. You can say no to deny it.`;

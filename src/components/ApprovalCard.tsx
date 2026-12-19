@@ -523,9 +523,9 @@ export function ApprovalCard({
   }
   if (!isRoutineRequest && !isSkillRequest && !isProfileRequest && !titled && !card.modelRequest) {
     const waiting = !settled && !expired;
-    const ask = yourComputerAsk(card, bot?.name ?? t("approval.someone"));
+    const ask = yourComputerAsk(card, bot?.name);
     const header = ask ? ask.line : outbound
-      ? waiting ? outbound.headline : outbound.headline.replace(/\s*[?？]$/, "")
+      ? waiting ? outbound.headline : outbound.headline.replace(/^¿\s*|\s*[?？؟]$/gu, "")
       : bot
         ? t("approval.card.namedWantsTo", { name: bot.name, action: toolLabel(displayTool) })
         : t("approval.card.wantsTo", { action: toolLabel(displayTool) });

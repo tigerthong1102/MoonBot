@@ -107,11 +107,12 @@ describe("approval mode selector", () => {
     }));
     expect(compact).toContain('aria-label="Full access for Grok Build"');
     expect(compact).toContain('title="Full access"');
-    expect(compact).not.toMatch(/<span class="truncate">Full access<\/span>/);
+    expect(compact).not.toContain(">Full access</span>");
     const settings = renderToStaticMarkup(createElement(ApprovalModeSelector, {
       approvalMode: "full", providerName: "Grok Build", driverKind: "grokBuild", onSelect: () => {}, wide: true,
     }));
-    expect(settings).toMatch(/<span class="truncate">Full access<\/span>/);
+    expect(settings).toContain(">Full access</span>");
+    expect(settings).not.toContain("truncate");
   });
 
   it("locks an existing Custom bot to the local packaged desktop", () => {

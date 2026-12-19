@@ -224,7 +224,7 @@ describe("BotListItem", () => {
 
     it("says it got no answer in time once nothing can answer it", () => {
       const markup = renderRow(approval({ expired: true, options: [] }));
-      expect(markup).toContain("No answer in time");
+      expect(markup).toContain("No one answered in time");
       expect(markup).not.toContain("Approval needed");
     });
   });

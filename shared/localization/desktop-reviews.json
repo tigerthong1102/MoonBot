@@ -3859,6 +3859,208 @@
           "reviewed": 10
         }
       }
+    },
+    "approval.": {
+      "units": 172,
+      "source": "6a35d73e9bfaf4dcf912a8d8bdb06428c29d446bf45bf8ac109685c63c98fd21",
+      "locales": {
+        "en": {
+          "reviewed": 172,
+          "result": "6a35d73e9bfaf4dcf912a8d8bdb06428c29d446bf45bf8ac109685c63c98fd21",
+          "profile": "d034b9e200036a86d871cddec355dec6c31e75de5c101e16c6e81d6ed6843ddf"
+        },
+        "de": {
+          "reviewed": 172,
+          "result": "c46520a6fbf43b4c34cd7515995f4a34e0342ab7e1452d77f643bd06bbfca9bc",
+          "profile": "d0286b5fc8d0be4771d75c1f83789af2ad5ae64b3eff23cd4c82d87dea7be226"
+        },
+        "es": {
+          "reviewed": 172,
+          "result": "32bdc0fa0871a1789e6a3895a8de15999070f6253a37a726da5e609bd730cdc0",
+          "profile": "42fb60d41ac4f60d99621975f381f4507987f692b304c9700cf9d1b76503b1c5"
+        },
+        "fr": {
+          "reviewed": 172,
+          "result": "c8c3a8193b97225f2f6359319bab059f31bed4fcc2f101d21b97902984d53c74",
+          "profile": "55359d929f6d1b81e6c1dd043ea550c8bddd7d4605900c1cb2fea0b8ed65f1ba"
+        },
+        "hi": {
+          "reviewed": 172,
+          "result": "3eba5871932f26d5a0fe31e054c7022b3bde69069126764216ffbaf185932fca",
+          "profile": "f4ef29ac0f72e37fd9d22b4109a8f2987c259433dfc16fc882022e9f5995ab62"
+        },
+        "ja": {
+          "reviewed": 172,
+          "result": "a91ae30b00710e6ae2121d1e68998bb7c767175b83079398a7e1dfbbf598eaa1",
+          "profile": "4c22e9bc5f77b3533bb1e156e5b9da56e07904217c024658e7549d485571f6db"
+        },
+        "pt-br": {
+          "reviewed": 172,
+          "result": "c10e9d9852cd9d4f771862ed0d1c73c8a321231de383e8b5c5aebd28ffb816c8",
+          "profile": "637020c03d2331bd1250f6ec9a775cc075d4f10c3171b80b526b2b08adc1946e"
+        },
+        "zh": {
+          "reviewed": 172,
+          "result": "5c823b333f8b79a89deab529722880a002f4bd17182c5ca1c1b2aafd117db2a1",
+          "profile": "5a43374f8f9015d468020e3f01a721bf8207a88d68e56c0e10276f7e8d2a7c65"
+        },
+        "zh-tw": {
+          "reviewed": 172,
+          "result": "eebefd3f1693e19515f69cb23ecd33f76a56db15732e4d05e82f0abe9c7992e3",
+          "profile": "6795bdf6adda02a24955b0ccc82f5194f2986fa7c2de956438a4c030a192887a"
+        },
+        "uk": {
+          "reviewed": 172,
+          "result": "4cdd831b4e10fced1049d9e512daeae983fb38653b932204c74134377f192e83",
+          "profile": "80ab03bd432870cb9ca170b01b43aa2296b4a592bfb0555d7ace911fcd203843"
+        },
+        "vi": {
+          "reviewed": 172,
+          "result": "7c93591b979a8e877ed6497ef714a732192889bca59c0cd3bdf46e48820ae24c",
+          "profile": "374c933c611326cd681bf73aaf2eea1522cccb277990fb44e84ae191a13e0ad4"
+        },
+        "tr": {
+          "reviewed": 172,
+          "result": "74cd600bd48acfe1dbeb088ffa4857c30e01039a2187ef7d1f96549a9091f0e1",
+          "profile": "fe2ad26587bef74c26a9d6f903c18249de65c30fe0ce4339870cc59eb86506cd"
+        },
+        "pl": {
+          "reviewed": 172,
+          "result": "5cd81dec432b45a4b89617c45aeddb7864e30c891751349cf48f80b009572200",
+          "profile": "0448e67c63d5d18a3633557ab665226b425bc47eda4784de107022659e6cfb7b"
+        },
+        "ru": {
+          "reviewed": 172,
+          "result": "d2b893c156d867fd5b7d3c2b2580f2ba33e60f3c31125e09d1a1a49bb58fced4",
+          "profile": "881c788150fc0d628a3d3833e1dd640c64aed70a13e6bcdcd76ade749b24ae80"
+        },
+        "it": {
+          "reviewed": 172,
+          "result": "e256033463f4c23032b553ebe0e9d4509842e35c488101bdc0bea7082b06350b",
+          "profile": "1f7b50281bfa98ed3634ef7ae6592d28be45c38b75d01e0d3cad3f79e39e3678"
+        },
+        "ko": {
+          "reviewed": 172,
+          "result": "2dcbfd9c2ae192a88ca93a86570fefcb559f0b84a2e240eeaffb1e430358e6d2",
+          "profile": "0df22bb93dfdb8f4694f18a7e2224f9c4291f923b8fe0f87dc24be6ff3853798"
+        },
+        "id": {
+          "reviewed": 172,
+          "result": "ec8db345a6f1b0fce6e9c794eb075216db728a366a6413c9829501add85bdf42",
+          "profile": "d2b3ef2aaad0d7bf48e16675057095ad9a67d4dbdca1a6e19a310f0d8cd62634"
+        },
+        "th": {
+          "reviewed": 172,
+          "result": "703b25b20d9c606f3d249f082a92a78115ac072303a16799a0c78a41eda7fd5b",
+          "profile": "46e8b19704d4e86bb45e00406afc9ec3b157614fc10831a8961b4787c202f06e"
+        },
+        "fa": {
+          "reviewed": 172,
+          "result": "08109b0097ec7e8821b66de69da8a476b31037b57568c2854a3a0f7873b8de68",
+          "profile": "8de3ae2d0383364cad36b1613f51d772ffd7f0a324fd3e0d5dcf2367c512fe87"
+        }
+      }
+    },
+    "approvalMode.": {
+      "units": 31,
+      "source": "133202ca6003639f523f2cfd4f5b5aaa7aff5d38ca2bf0fdac22b6af44590d86",
+      "locales": {
+        "en": {
+          "reviewed": 31,
+          "result": "133202ca6003639f523f2cfd4f5b5aaa7aff5d38ca2bf0fdac22b6af44590d86",
+          "profile": "d034b9e200036a86d871cddec355dec6c31e75de5c101e16c6e81d6ed6843ddf"
+        },
+        "de": {
+          "reviewed": 31,
+          "result": "9df4469a7c86ceb4d9de2831e3af7ed294005bd2204323572c58e92a56024019",
+          "profile": "d0286b5fc8d0be4771d75c1f83789af2ad5ae64b3eff23cd4c82d87dea7be226"
+        },
+        "es": {
+          "reviewed": 31,
+          "result": "2ab1e405e5979258bfe1e9d20f7ef7b069cbfd168044e7e39a9a5b20cdae2461",
+          "profile": "42fb60d41ac4f60d99621975f381f4507987f692b304c9700cf9d1b76503b1c5"
+        },
+        "fr": {
+          "reviewed": 31,
+          "result": "0b69f44affdceb77d8495b7933a496cbe8e49d404dfdc48767fbb281a66f2a19",
+          "profile": "55359d929f6d1b81e6c1dd043ea550c8bddd7d4605900c1cb2fea0b8ed65f1ba"
+        },
+        "hi": {
+          "reviewed": 31,
+          "result": "cb3c065877156074e0e1c51e4c6ca912b065b31d98607174c352077604102c6a",
+          "profile": "f4ef29ac0f72e37fd9d22b4109a8f2987c259433dfc16fc882022e9f5995ab62"
+        },
+        "ja": {
+          "reviewed": 31,
+          "result": "7926d6e3647ffac8b95373c223a0783672b549c45d206ec9d07210c83bb29aea",
+          "profile": "4c22e9bc5f77b3533bb1e156e5b9da56e07904217c024658e7549d485571f6db"
+        },
+        "pt-br": {
+          "reviewed": 31,
+          "result": "3f692029af3f0e4a84a5fc522e42d93a967e5acd01c2b3f7c47765e4084d8ffe",
+          "profile": "637020c03d2331bd1250f6ec9a775cc075d4f10c3171b80b526b2b08adc1946e"
+        },
+        "zh": {
+          "reviewed": 31,
+          "result": "a47eb74106b7aa91dd16aeed38ce39aaacfb63de69506cfeec1586cd3e6812b0",
+          "profile": "5a43374f8f9015d468020e3f01a721bf8207a88d68e56c0e10276f7e8d2a7c65"
+        },
+        "zh-tw": {
+          "reviewed": 31,
+          "result": "9957c5a59a5705ffce9009f1d808f0a57f642d123dee892c285600e34f6908d2",
+          "profile": "6795bdf6adda02a24955b0ccc82f5194f2986fa7c2de956438a4c030a192887a"
+        },
+        "uk": {
+          "reviewed": 31,
+          "result": "f3514e19290df98d3d47f5fb7216330508c91ab5a1ad7a784bf62885caf1ec4e",
+          "profile": "80ab03bd432870cb9ca170b01b43aa2296b4a592bfb0555d7ace911fcd203843"
+        },
+        "vi": {
+          "reviewed": 31,
+          "result": "6a81ba5eefbc055beeff77913f8ab7641e20e4e58b7853e84d375ef0ad73c3e4",
+          "profile": "374c933c611326cd681bf73aaf2eea1522cccb277990fb44e84ae191a13e0ad4"
+        },
+        "tr": {
+          "reviewed": 31,
+          "result": "19e09437f0d0b23023e8017002a024d4bc853b7930488cb0b71051cb18d3307f",
+          "profile": "fe2ad26587bef74c26a9d6f903c18249de65c30fe0ce4339870cc59eb86506cd"
+        },
+        "pl": {
+          "reviewed": 31,
+          "result": "2f35c8754a4bf4e6aed654c260c07b05dc06012fa1bbc73f69370679dcba8831",
+          "profile": "0448e67c63d5d18a3633557ab665226b425bc47eda4784de107022659e6cfb7b"
+        },
+        "ru": {
+          "reviewed": 31,
+          "result": "bae149ed24f8e199c5d87a113d66745a4c276e4e3af5b278e9b18005eef212f4",
+          "profile": "881c788150fc0d628a3d3833e1dd640c64aed70a13e6bcdcd76ade749b24ae80"
+        },
+        "it": {
+          "reviewed": 31,
+          "result": "daa537fe4c4d6c83a783519fe9e8fa9be00bae92c44538f31be96d26a0b6f616",
+          "profile": "1f7b50281bfa98ed3634ef7ae6592d28be45c38b75d01e0d3cad3f79e39e3678"
+        },
+        "ko": {
+          "reviewed": 31,
+          "result": "427a256623485b80ccac2d8a0bee4ff3dfa2d08ba152cc7b908918ee2e81bad7",
+          "profile": "0df22bb93dfdb8f4694f18a7e2224f9c4291f923b8fe0f87dc24be6ff3853798"
+        },
+        "id": {
+          "reviewed": 31,
+          "result": "80e986f267355f4c3250440e8041e50998f52138f8b5966051a1c80b33f03d5b",
+          "profile": "d2b3ef2aaad0d7bf48e16675057095ad9a67d4dbdca1a6e19a310f0d8cd62634"
+        },
+        "th": {
+          "reviewed": 31,
+          "result": "2ab0a253c3e41d85346f8534e507fc025b256b5a4f28905b6633ab438181bdee",
+          "profile": "46e8b19704d4e86bb45e00406afc9ec3b157614fc10831a8961b4787c202f06e"
+        },
+        "fa": {
+          "reviewed": 31,
+          "result": "e62f275fdbb228a01f910c4960d9e8b6c755bd2ba28dfb90fa5a9bec54bc029f",
+          "profile": "8de3ae2d0383364cad36b1613f51d772ffd7f0a324fd3e0d5dcf2367c512fe87"
+        }
+      }
     }
   }
 }

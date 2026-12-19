@@ -2001,7 +2001,20 @@ body {
   word-break: keep-all;
   overflow-wrap: anywhere;
 }
+[data-ask-card="approval"] {
+  overflow-wrap: anywhere;
+}
+[data-ask-card="approval"] :is([data-ask-header], [data-ask-kicker]) > span[dir="auto"] {
+  white-space: normal;
+  overflow: visible;
+}
+[data-ask-card="approval"] :is(button, a) {
+  max-width: 100%;
+  white-space: normal;
+}
 @media (width < 40rem), (pointer: coarse) {
+  [data-approval-mode] button,
+  [data-ask-card="approval"] :is(button, a),
   :is([data-share-bot], [data-access-overview], [data-phone-permissions]) :is(button, input) {
     min-height: 44px;
     min-width: 44px;

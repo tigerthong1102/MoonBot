@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // No imports: harness-mcp-proxy bundles this file into the agent process.
 
 /** tools/list instructions for the device MCP server. */

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A real server and the real injected agents proxy; only the provider's planning is scripted (room-handoff-agent).
 // The bot is on Full access, the default: changes apply at once with Undo, and no card waits on an answer.
 import { spawn, type ChildProcess } from "node:child_process";

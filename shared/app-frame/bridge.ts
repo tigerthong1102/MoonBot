@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The host side of the MCP Apps bridge (io.modelcontextprotocol/ui, stable 2026-01-26) for one app frame. It
 // runs in the desktop renderer and, bundled, in the phones' web views, so it never touches a window: a platform
 // hands it each `message` event and an adapter for the rest.

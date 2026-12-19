@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Gates are per model, so two tasks on one bot stay in flight until the test completes or stops each.
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { connect, type Socket } from "node:net";

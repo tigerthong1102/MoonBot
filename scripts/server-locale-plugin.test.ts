@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { fileURLToPath } from "node:url";
 
 import { build } from "esbuild";

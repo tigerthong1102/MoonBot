@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // run_workflow for a script Skill Burger: starts or resumes its program and answers in the envelope the tool already
 // speaks (runner.ts's RunEnvelope), so the bot sees a script burger exactly as it sees a saved one: what ran, then the one
 // thing it must do next. Each step the program does shows in the chat as its own activity row while it runs.

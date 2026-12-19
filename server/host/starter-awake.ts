@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A person's explicit pause takes precedence over automatic routine wakeups. The Starter plan limits awake bots.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";

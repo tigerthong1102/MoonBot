@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A remote's session credential is the HttpOnly cookie /pair set, held by Chromium's cookie jar, never by this file.
 const { englishText } = require("./native-text.cjs");
 

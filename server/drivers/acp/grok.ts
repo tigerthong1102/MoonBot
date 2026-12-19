@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Grok Build: the official `grok` CLI over ACP stdio (`grok … agent stdio`) on the grok.com
 // subscription login (~/.grok/auth.json), not the xAI API key. Verified against grok 1.0.0.
 import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";

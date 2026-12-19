@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { EventEmitter } from "node:events";
 import type { LookupAddress } from "node:dns";
 import type { IncomingMessage } from "node:http";

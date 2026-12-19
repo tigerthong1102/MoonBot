@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The user-role instructions a chat turn injects between rounds (corrections, nudges) and the notes for a model that cannot see images.
 
 export const CORRECTIVE_ROUND = "[StartupBot: a tool call in this turn failed (its result is marked ok:false). Re-run the failed operations with corrected inputs where possible, check the results, then give your final answer. Do not report results you did not get.]";

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";

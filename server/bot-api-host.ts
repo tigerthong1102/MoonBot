@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Security: the owner may mark a key as acting for them (`acts-as-owner`, off by default, owner only, never on a team's
 // Cloud or a hosted workspace without the operator's policy). A thread such a key opens runs at the bot's own level with
 // its saved allowances, as the owner's work, and is not outside; the never-list, the safety floor and the level's own

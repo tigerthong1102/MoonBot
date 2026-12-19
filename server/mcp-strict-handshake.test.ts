@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Initialize payloads captured from the real engine binaries, against a server that deserializes initialize strictly.
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { once } from "node:events";

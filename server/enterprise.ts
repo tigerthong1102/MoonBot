@@ -1,7 +1,5 @@
-// Hook point for the source-available enterprise layer (enterprise/, under its own licence), loaded only when present:
-// core never imports it statically. Its one obligation is `register()`, turning a licence key into entitlements. The key
-// comes from <data>/license.key, OMB_LICENSE_KEY or the kept copy of the last one accepted (license-source.ts), and is
-// read again while a server install runs.
+// Modified for StartupBot. Production has no adapter discovery. Only isolated
+// contract tests supply an explicit directory and exercise the OSS key checks.
 import { timingSafeEqual } from "node:crypto";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -13,7 +11,6 @@ import type { SessionRegistry } from "./sessions.ts";
 
 import { licenseStateProof } from "./license-proof.ts";
 import { LAST_GOOD_FILE, LICENSE_FILE, licenseFilePath, readLicenseFile, writeLastGood, type LicenseFileRead, type LicenseSource } from "./license-source.ts";
-import { SERVER_ROOT } from "./proxy-paths.ts";
 
 export interface EditionStatus {
   edition: "oss" | "enterprise";
@@ -51,13 +48,6 @@ export const LICENSE_WARN_DAYS = 30;
 /** The one grace period: how long after expiry licensed features keep working. */
 export const LICENSE_GRACE_DAYS = 14;
 const DAY_MS = 24 * 60 * 60_000;
-
-/** OMB_ENTERPRISE_DIR alone when set; else beside the server root (a checkout, the npm package), then inside it (the Docker
- * image and the desktop ship dist-server/ alone). */
-export function enterpriseLayerDirs(env: NodeJS.ProcessEnv = process.env, serverRoot: string = SERVER_ROOT): string[] {
-  if (env.OMB_ENTERPRISE_DIR) return [env.OMB_ENTERPRISE_DIR];
-  return [join(serverRoot, "..", "enterprise"), join(serverRoot, "enterprise")];
-}
 
 function layerEntry(dir: string): string | undefined {
   return [join(dir, "server", "index.ts"), join(dir, "server", "index.js")].find((candidate) => existsSync(candidate));
@@ -159,21 +149,20 @@ const keyName = () => held && held.source !== "env" ? "license.key" : "OMB_LICEN
  * license.last-good are; server/index.ts leaves it out on a desktop, a Cloud home and a hosted workspace, which read
  * OMB_LICENSE_KEY alone. */
 export async function loadEnterpriseLayer(
-  options: { dir?: string; licenseKey?: string; env?: NodeJS.ProcessEnv; serverRoot?: string; dataDir?: string; serverInstall?: boolean } = {},
+  options: { dir?: string; licenseKey?: string; env?: NodeJS.ProcessEnv; dataDir?: string; serverInstall?: boolean } = {},
 ): Promise<EditionStatus> {
   workspaceAccessFactory = undefined;
   lastProblem = undefined;
   lastChangeLog = Number.NEGATIVE_INFINITY;
-  const dirs = options.dir ? [options.dir] : enterpriseLayerDirs(options.env, options.serverRoot);
   const envKey = options.licenseKey ?? process.env.OMB_LICENSE_KEY;
-  const entry = dirs.map(layerEntry).find((candidate) => candidate !== undefined);
+  const entry = options.dir ? layerEntry(options.dir) : undefined;
   const reads = await readSources(options.dataDir);
   const keyGiven = reads.file.state !== "absent" || reads.lastGood.state !== "absent" || Boolean(envKey);
   everOffered = keyGiven;
   loaded = { entry, dataDir: options.dataDir, envKey, keyAtStart: keyGiven || options.serverInstall === true };
   if (!entry) {
     const named = reads.file.state !== "absent" ? `${licenseFilePath(options.dataDir!)} holds a licence` : "OMB_LICENSE_KEY is set";
-    return oss(keyGiven ? `${named} but no enterprise layer exists at ${dirs.join(" or ")}` : undefined);
+    return oss(keyGiven ? `${named} but no enterprise layer exists in StartupBot` : undefined);
   }
   if (!keyGiven && !hostedWorkspaceConfigured(options.env)) return oss(LAYER_WITHOUT_KEY);
   try {

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A restartable fixture home lets tests seed bots.json between boots: the sourceless pin shapes only exist on disk.
 import { spawn, type ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";

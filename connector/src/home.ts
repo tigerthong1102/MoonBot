@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The home on this server: one container from our image on one data volume, run with exactly the settings the bot box
 // needs, kept running, updated with a safety copy and rolled back when the new version does not come up.
 import { createHash, randomBytes } from "node:crypto";

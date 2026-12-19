@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import type { ServerUpdateReason, ServerUpdateStatus } from "../../shared/server-update";
 import type { AppUpdateAnswer } from "@/types/ogb";
 import type { LocaleKey } from "@/locales";

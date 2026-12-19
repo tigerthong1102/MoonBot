@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The engines' own prompts stay the only gates: nothing here answers, holds or grants anything.
 import type { PersonWaitKind } from "../shared/person-wait.ts";
 import type { RuntimeEvent } from "./contracts.ts";

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // GitHub access uses the requesting person's connection where the team has personal accounts.
 // Team Rules still apply, and the relay keeps credentials out of the app and model.
 import type * as Composio from "../composio.ts";

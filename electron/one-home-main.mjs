@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Main's side of the one-time move to My Cloud (one-home.mjs) and of the send it runs (cloud-send-main.mjs): its
 // journal, this computer's server's freeze, My Cloud's owner sessions, the person's typing, and coming home when My
 // Cloud ends (one-home-again.mjs). The Admin's word decides: a move starts only for an account it lets move, to a Cloud

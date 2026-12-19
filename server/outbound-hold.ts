@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import type { OutboundPolicy } from "../shared/outbound.ts";
 import { effectiveOutboundPolicy } from "../shared/outbound.ts";
 import type { Notification } from "../shared/notification.ts";

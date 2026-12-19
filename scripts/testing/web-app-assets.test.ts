@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { Window } from "happy-dom";

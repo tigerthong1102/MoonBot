@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { userError } from "../user-errors.ts";
 import { savedLoginResumePrompt } from "../../shared/logins.ts";
 import { handoffNote, isHandoff, signInCardResumePrompt, signInOutcome, signInWaits } from "../../shared/sign-in-request.ts";

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Part 6 of the server's HTTP API suite; the fixture (one server per file) is server/testing/index-fixture.ts.
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";

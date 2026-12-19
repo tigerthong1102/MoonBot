@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { describe, expect, it, vi } from "vitest";
 import { ADAPTERS, attribute, chunkStream, noteQuestion, runSession, teamsSafeName, type CallPage, type MeetbotConfig, type SessionParts } from "./meetbot.ts";
 

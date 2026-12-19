@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { afterEach, describe, expect, it } from "vitest";
 import { awakeCandidates, botLimitReason, botLimitShown, botRoom, closeBotLimit, isBotLimitRefusal, isBotPausedRefusal, planRefusal, showBotLimit, stoppedAtBotLimit } from "./bot-limit";
 

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Drives the real <App/> through `control-omb ui` and reads outcomes from the
 // accessibility tree. Needs the pinned agent-browser binary: runs when one
 // resolves (tools directory, OMB_AGENT_BROWSER_PATH or PATH) or OMB_UI_E2E=1

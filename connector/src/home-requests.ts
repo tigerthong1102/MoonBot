@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The Admin's HTTP requests to the home, one per stream it opens: each is read up to its end, written to the audit log
 // with the home's answer, and passed to the home's edge on this server's loopback, the only place a stream can reach.
 // A second request on the same stream, a protocol upgrade or a chunked body is refused, so nothing passes unrecorded.

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The real server runs against the fake ACP CLI in "permission" mode: every turn asks to run `echo hi`.
 import { spawn, type ChildProcess } from "node:child_process";
 import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import type { Metadata } from 'next';
 import { Provider } from '@/components/provider';
 import { appName, siteUrl } from '@/lib/shared';

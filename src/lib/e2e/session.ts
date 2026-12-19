@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { configuredRelayUrl } from "./relay-policy.ts";
 import { b64u, type Bytes } from "./bytes.ts";
 import { encodePayload1, MAX_RECORD_BYTES, newConn, NoiseError, phoneHello, TRANSPORT_DIRECT, TRANSPORT_RELAY, type SessionKeys } from "./noise.ts";

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import type { McpServerSpec, StdioMcpSpec } from "../contracts.ts";
 import { BOX_NO_PROXY_ENV, BOX_PROXY_ENV, botBox } from "../bot-box/box.ts";
 import { tomlInlineTable } from "./codex-process.ts";

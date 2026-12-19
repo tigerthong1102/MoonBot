@@ -1,4 +1,4 @@
-import { CouncilPicker } from "./CouncilPicker";
+/* Modified for StartupBot. */ import { CouncilPicker } from "./CouncilPicker";
 import { MobileDraftReceiver } from "./MobileDraftReceiver";
 import { useComposerDraftActions } from "@/lib/use-composer-draft-actions";
 import { ComposerSourceLines } from "./ComposerSourceLines";

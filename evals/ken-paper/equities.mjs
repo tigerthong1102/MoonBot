@@ -46,10 +46,36 @@ const action = z.strictObject({
   id: z.string().min(1),
   ex: date,
   detail: z.discriminatedUnion("kind", [
-    z.strictObject({ kind: z.literal("dividend"), usd: z.number().positive(), pay: date }),
+    z.strictObject({
+      kind: z.literal("dividend"),
+      usd: z.number().positive(),
+      pay: date,
+      basis: z.enum(["preSplit", "postSplit"]).optional(),
+    }),
     z.strictObject({ kind: z.literal("split"), ratio: z.number().positive() }),
   ]),
 });
+// The ex-date alone cannot say whether a per-share amount refers to old or
+// new shares. Use the documented basis, never the provider's array order.
+function orderedActions(events) {
+  const key = (event) => event.ex + ":" + event.ticker;
+  const splits = new Set();
+  for (const event of events) {
+    if (event.detail.kind !== "split") continue;
+    assert.ok(!splits.has(key(event)), "Review multiple same-day splits");
+    splits.add(key(event));
+  }
+  for (const event of events) {
+    if (event.detail.kind !== "dividend") continue;
+    assert.ok(event.detail.pay >= event.ex, "Invalid dividend payment date");
+    if (splits.has(key(event))) assert.ok(event.detail.basis, "Review dividend share basis before settlement");
+    else assert.ok(!event.detail.basis, "Missing matching split for dividend share basis");
+  }
+  const phase = ({ detail }) => detail.kind === "split" ? 1 : detail.basis === "postSplit" ? 2 : 0;
+  return events.sort((a, b) =>
+    a.ex.localeCompare(b.ex) || phase(a) - phase(b) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+  );
+}
 export function beforeSession(previous, day, input) {
   const copy = structuredClone(previous);
   const last = copy.history.at(-1)?.day;
@@ -59,7 +85,7 @@ export function beforeSession(previous, day, input) {
     .parse(input);
   assert.ok(data.from === (last ?? day) && data.through === day);
   const seen = new Set();
-  for (const event of data.events.sort((a, b) => a.ex.localeCompare(b.ex))) {
+  for (const event of orderedActions(data.events)) {
     assert.ok(event.ex >= data.from && event.ex <= day && !seen.has(event.id));
     seen.add(event.id);
     const recorded = (copy.applied ??= []).find((existing) => existing.id === event.id);
@@ -79,8 +105,9 @@ export function beforeSession(previous, day, input) {
         assert.ok(Number.isSafeInteger(post), "Review fractional corporate action");
         book.positions[ticker] = post;
       } else {
-        assert.ok(detail.pay >= event.ex);
-        (book.accruals ??= []).push({ pay: detail.pay, amount: qty * detail.usd, id: event.id });
+        const amount = qty * detail.usd;
+        assert.ok(Number.isFinite(amount), "Invalid dividend amount");
+        (book.accruals ??= []).push({ pay: detail.pay, amount, id: event.id });
       }
     }
   }

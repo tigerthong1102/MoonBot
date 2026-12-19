@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Privacy: report only counts and fixed labels, never command lines, arguments, paths or user content.
 import { boxMemory } from "../box-memory.ts";
 import { CHAT_RUNTIME_KINDS, ENGINE_PROCESS_KINDS, engineMemory } from "../engine-memory.ts";

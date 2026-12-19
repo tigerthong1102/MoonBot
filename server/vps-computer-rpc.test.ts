@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The boxed VPS computer's host-side stand-in: the mount a boxed engine starts, and what the engine's harness proxy
 // reaches through it, against a stand-in MCP server in the child seat.
 import { spawn, type ChildProcess } from "node:child_process";

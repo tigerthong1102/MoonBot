@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The real server with two synthetic Claude engines: an image turn follows the bot's image model, a text turn stays on
 // the main one, and clearing the route sends images back to the main model. No real engine or account.
 import { spawn, type ChildProcess } from "node:child_process";

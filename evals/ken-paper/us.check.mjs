@@ -205,6 +205,35 @@ test("adjusted history requires 127 aligned sessions ending at prior close", () 
   assert.equal(examine(seed, initial(), source, at).facts.AAA.eligible, false);
   assert.throws(() => examine(seed, initial(), { ...source, adjustment: "raw" }, at));
 });
+test("cash dividends on a split date require the documented share basis, independent of feed order", () => {
+  const book = first(), through = "2026-12-22", pay = "2026-12-23";
+  book.books["strong-both"].positions.AAA = 10;
+  const original = structuredClone(book);
+  const split = { ticker: "AAA", id: "s", ex: through, detail: { kind: "split", ratio: 2 } };
+  const dividend = { ticker: "AAA", id: "d", ex: through, detail: { kind: "dividend", usd: 1, pay } };
+  const apply = (events) => beforeSession(book, through, { from: day, through, complete: true, events });
+  assert.throws(() => apply([split, { ...split, id: "s2" }]), /multiple same-day splits/);
+  assert.throws(() => apply([{ ...dividend, detail: { ...dividend.detail, basis: "postSplit" } }]), /matching split/);
+  assert.throws(() => apply([split, { ...dividend, detail: { ...dividend.detail, basis: "unknown" } }]));
+  for (const order of [[split, dividend], [dividend, split]]) {
+    assert.throws(() => apply(order), /share basis/);
+  }
+  assert.deepEqual(book, original);
+  assert.equal(apply([dividend, { ...split, ticker: "XYZ" }]).books["strong-both"].accruals[0].amount, 10);
+  for (const [basis, amount] of [["preSplit", 10], ["postSplit", 20]]) {
+    const ev = { ...dividend, detail: { ...dividend.detail, basis } };
+    const next = apply([split, ev]);
+    assert.deepEqual(next, apply([ev, split]));
+    const held = next.books["strong-both"];
+    assert.equal(held.positions.AAA, 20);
+    assert.equal(held.accruals[0].amount, amount);
+    next.history.push({ day: through });
+    const paid = beforeSession(next, pay, { from: through, through: pay, complete: true, events: [ev, split] });
+    assert.equal(paid.books["strong-both"].cash, held.cash + amount);
+    assert.deepEqual(paid.books["strong-both"].accruals, []);
+  }
+  assert.deepEqual(book, original);
+});
 test("close once, dividend accrual and payment, split, no duplicate actions", () => {
   const ledger = first(),
     end = at + 7 * 3600000;

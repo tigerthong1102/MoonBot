@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The Grok Build engine process: an ACP agent on stdio (newline-delimited JSON-RPC) whose sessions run on the official
 // `@cursor/sdk`. StartupBot starts it like any ACP engine, so the bot box, engine homes and its MCP servers apply.
 //   bridge.js [--sandbox on|off] [--auto-review on|off] [--settings user,team,…] [--model <id>] [--sdk-dir <dir>]

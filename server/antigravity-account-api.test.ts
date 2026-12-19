@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Real server and provider registry; only synthetic Google profiles and ACP.
 import { spawn, type ChildProcess } from "node:child_process";
 import { closeSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, writeFileSync } from "node:fs";

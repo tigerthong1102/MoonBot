@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The fake CLI plays the frames Claude Code 2.1.295 sent past its weekly limit.
 import { spawn, type ChildProcess } from "node:child_process";
 import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, writeFileSync } from "node:fs";

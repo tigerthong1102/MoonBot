@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { beforeEach, describe, expect, it } from "vitest";
 import type { RuntimeEvent } from "../contracts.ts";
 import { completeWindowState, windowState } from "../testing/saved-steps-fixtures.ts";

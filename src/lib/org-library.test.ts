@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createElement } from "react";

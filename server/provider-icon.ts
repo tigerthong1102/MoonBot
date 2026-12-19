@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { z } from "zod";
 import { persistableInstanceConfigs, type AppConfig } from "./config.ts";
 import type { InstanceConfig } from "./contracts.ts";

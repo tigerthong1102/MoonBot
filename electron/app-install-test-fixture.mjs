@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The installer's tests share these: an in-memory file system in either path flavour and an installer for each platform
 // with its folders and effects faked.
 import path from "node:path";

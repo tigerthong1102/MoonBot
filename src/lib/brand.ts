@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { serverFetch } from "./relay-server";
 export interface Brand {
   name: string;

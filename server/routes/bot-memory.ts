@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { z } from "zod";
 import type { ServerResponse } from "node:http";
 

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Sends a template folder to the MausBot Admin (openmaus-cloud server/community-submissions.ts), which opens a pull
 // request on the community repository from its own GitHub App: nobody needs a GitHub account. The request is signed the
 // way page publishing signs its token request: a desktop's MausBot sign-in token, or a Cloud home's machine signature

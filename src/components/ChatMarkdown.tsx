@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { blockDirection } from "@/lib/markdown-direction";
 export { blockDirection, textDirection } from "@/lib/markdown-direction";
 // Security: model output never reaches the DOM as raw HTML (no rehype-raw); Shiki's output is generator-escaped.

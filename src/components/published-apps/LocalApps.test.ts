@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // @vitest-environment happy-dom
 // Saved apps on the apps page: the section, its cards and their actions, and one app open in its own view.
 import { act, createElement } from "react";

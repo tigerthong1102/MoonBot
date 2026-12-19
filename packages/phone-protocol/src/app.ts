@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Chat apps: HTML in a sandboxed frame inside a chat row, speaking the MCP Apps bridge
 // (io.modelcontextprotocol/ui, SEP-1865). Bot HTML (show_html) and an MCP server's UI
 // (_meta.ui.resourceUri) share the one wire kind, `app`.

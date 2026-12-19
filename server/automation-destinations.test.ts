@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { describe, expect, it } from "vitest";
 
 import { createAutomationDestinations, type AutomationDestinationDeps } from "./automation-destinations.ts";

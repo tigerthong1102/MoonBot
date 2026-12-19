@@ -8,6 +8,7 @@ from pathlib import Path
 import re
 import subprocess
 import tempfile
+import sys
 
 
 def git(repo, *args, data=None, env=None):
@@ -60,6 +61,11 @@ def main():
     git(dst, "check-ref-format", args.ref)
     git(dst, "merge-base", "--is-ancestor", args.parent, args.baseline)
     require(lines(src, "rev-parse", pin + "^{tree}") == tree, "Policy targets different source tree")
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "compliance"))
+    from guard import Guard, enforce
+    gate = Guard()
+    require(args.parent == gate.policy["previousVendor"], "Unapproved vendor parent")
+    enforce(gate.presync(src, policy))
     before = entries(src, pin)
     allowed = dict(before)
     removed = set()

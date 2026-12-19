@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Segmented, SettingsEmptyRow, SettingsGroup, SettingsLook, SettingsRows, SIMPLE_CARD } from "./SettingsPrimitives";
 import { ArrowLeft, ChevronRight, Download, Loader2 } from "lucide-react";

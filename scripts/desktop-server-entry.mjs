@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import module from "node:module";
 import { lstatSync, readdirSync, rmSync, utimesSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Warm summary: a long conversation is summarized while it sits idle and its prompt cache is still warm, so the next turn
 // starts small and fast instead of summarizing on the person's time.
 //

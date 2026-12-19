@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { Check } from "lucide-react";
 
 import { cn } from "@/lib/cn";

@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+/* Modified for StartupBot. */ import { randomUUID } from "node:crypto";
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";

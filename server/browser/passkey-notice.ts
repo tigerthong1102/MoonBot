@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { GOOGLE_PAGE, GOOGLE_REJECTED, passkeyWallIn, type PasskeyWall } from "../../shared/passkey-wall.ts";
 import { attachesToChrome } from "../browser-runtime.ts";
 

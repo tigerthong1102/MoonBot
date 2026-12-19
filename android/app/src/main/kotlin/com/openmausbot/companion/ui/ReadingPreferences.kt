@@ -120,18 +120,28 @@ internal fun ReadingPaper(alpha: Float) {
     }
 }
 
+private const val maxWallpaperEdge = 1600
+
+internal fun wallpaperSampleSize(width: Int, height: Int): Int {
+    require(width > 0 && height > 0)
+    val longest = maxOf(width, height)
+    var sample = 1
+    while (longest > maxWallpaperEdge.toLong() * sample) sample *= 2
+    return sample
+}
+
 private fun savePhoto(context: Context, uri: Uri) {
     val resolver = context.contentResolver
     val image = if (Build.VERSION.SDK_INT >= 28) {
         ImageDecoder.decodeBitmap(ImageDecoder.createSource(resolver, uri)) { decoder, info, _ ->
             decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-            val scale = minOf(1f, 1600f / maxOf(info.size.width, info.size.height))
+            val scale = minOf(1f, maxWallpaperEdge.toFloat() / maxOf(info.size.width, info.size.height))
             decoder.setTargetSize(maxOf(1, (info.size.width * scale).toInt()), maxOf(1, (info.size.height * scale).toInt()))
         }
     } else {
         val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
-        while (maxOf(options.outWidth, options.outHeight) / options.inSampleSize > 1600) options.inSampleSize *= 2
+        options.inSampleSize = wallpaperSampleSize(options.outWidth, options.outHeight)
         options.inJustDecodeBounds = false
         requireNotNull(resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) })
     }

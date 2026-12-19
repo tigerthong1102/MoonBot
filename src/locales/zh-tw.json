@@ -11464,7 +11464,7 @@
   "native.talk.permissions": "對話需要「麥克風」和「語音辨識」存取權：系統設定 → 隱私權與安全性。",
   "native.talk.dictationOff": "請在「系統設定 → 鍵盤」中開啟聽寫，然後再試一次。",
   "native.talk.unavailable": "無法開始對話。請再試一次。",
-  "native.talk.failed": "StartupBot 無法接收這則內容 · 開啟聊天",
+  "native.talk.failed": "StartupBot 未能處理你的請求 · 開啟聊天",
   "activity.tool.team.cancelWait": "取消等待",
   "activity.tool.team.deleteTrigger": "刪除自動化",
   "activity.tool.team.listWaits": "列出等待",

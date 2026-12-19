@@ -8720,5 +8720,21 @@
   "kenGoal.financeDeposit": "Coteja el cobro con el comprobante del depósito.",
   "kenGoal.financeCategory": "Compara el movimiento con su recibo y comprueba la categoría.",
   "kenGoal.finance": "Flujo de caja",
-  "native.dialog.phoneStoreRetry": "StartupBot no pudo guardar la clave de vinculación. Desbloquea el almacén de credenciales del sistema e intenta vincular los dispositivos de nuevo."
+  "native.dialog.phoneStoreRetry": "StartupBot no pudo guardar la clave de vinculación. Desbloquea el almacén de credenciales del sistema e intenta vincular los dispositivos de nuevo.",
+  "native.talk.listening": "Escuchando…",
+  "native.talk.sending": "Enviando a StartupBot…",
+  "native.talk.thinking": "StartupBot está pensando…",
+  "native.talk.needsYou": "StartupBot necesita tu atención · Abrir chat",
+  "native.talk.stillWorking": "Aún en curso · Abrir chat",
+  "native.talk.dismiss": "Cerrar",
+  "native.talk.releaseToSend": "Suelta la tecla para enviar",
+  "native.talk.voiceBusy": "La función de voz está en uso en StartupBot",
+  "native.talk.openMausBot": "Abre StartupBot para hablar",
+  "native.talk.starting": "StartupBot aún se está iniciando. Inténtalo de nuevo en un momento.",
+  "native.talk.setUpFirst": "Primero configura StartupBot y luego inténtalo de nuevo.",
+  "native.talk.movedToCloud": "StartupBot ahora está en My Cloud. Habla con él allí",
+  "native.talk.permissions": "Para hablar, concede los permisos de Micrófono y Reconocimiento de voz en Ajustes del Sistema → Privacidad y seguridad.",
+  "native.talk.dictationOff": "Activa Dictado en Ajustes del Sistema → Teclado y vuelve a intentarlo.",
+  "native.talk.unavailable": "No se pudo iniciar la función de voz. Inténtalo de nuevo.",
+  "native.talk.failed": "StartupBot no pudo procesar tu solicitud · Abrir chat"
 }

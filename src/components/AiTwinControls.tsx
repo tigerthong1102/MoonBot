@@ -154,7 +154,10 @@ export function AiTwinControls({ view, changed, refresh, reviewExample, learning
       </section>
       <section className="flex flex-col gap-2">
         <h3 className="text-[13px] font-medium">{t("settings.aiTwin.delegation")}</h3>
-        <p className="text-[12px] text-ink-secondary">{t("settings.aiTwin.delegationDisclosure")}</p>
+        <p className="text-[12px] text-ink-secondary">
+          {t("settings.aiTwin.delegationDisclosure").split(/(@AI Twin)/).map((part, index) =>
+            part === "@AI Twin" ? <bdi key={index} dir="ltr" className="whitespace-nowrap">{part}</bdi> : part)}
+        </p>
         <SettingsField label={t("settings.aiTwin.room")}>
           <Select value={room} onChange={(event) => setRoom(event.target.value)} disabled={!scopes || pending || reviewDisabled}>
             <option value="">{t("settings.aiTwin.chooseRoom")}</option>

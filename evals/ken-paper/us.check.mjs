@@ -1,0 +1,264 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, rmSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { capitalUSD, company, estimate, top, variants, storage } from "./company.mjs";
+import { initial, mark, settle, trade, validateQuote } from "./portfolio.mjs";
+import { waves } from "./waves.mjs";
+import { beforeSession, closing, sessionAt, quotesFor, indicators, examine } from "./equities.mjs";
+import { cycle } from "./us-run.mjs";
+import { comparable } from "./filings.mjs";
+import { publish } from "./report.mjs";
+import { candidates } from "./paper-candidates.mjs";
+
+const at = Date.parse("2026-12-21T15:10:00Z"),
+  day = "2026-12-21";
+const q = { at, bid: 99.95, ask: 100, bids: [[99.95, 900]], asks: [[100, 900]] };
+const org = {
+  maxNamePct: 15,
+  firstPct: 5,
+  sectorPct: 25,
+  minCashPct: 10,
+  freezePct: 5,
+  drawdownPct: 8,
+  sectors: { AAA: "ONE", BBB: "ALL" },
+  watch: ["AAA", "BBB"],
+  minDollarVolume: 1000000,
+  reviewSessions: 3,
+};
+const seed = {
+  market: "us",
+  capitalUSD,
+  start: day,
+  end: "2027-06-21",
+  companies: Object.fromEntries(variants.map((id) => [id, org])),
+};
+const facts = { AAA: { eligible: true }, BBB: { eligible: true, mature: true }, SPY: { eligible: false } };
+const market = { day, at: at - 50, ttl: 120000, facts, benchmark: "SPY", whole: true, feeBps: 0 };
+const quotes = { AAA: q, BBB: q, SPY: q };
+const target = { action: "target", at: at - 5, weights: { AAA: 5 } };
+const intents = Object.fromEntries(variants.map((id) => [id, target]));
+const first = () => settle(initial(), seed, market, intents, quotes, at);
+function profile(t) {
+  const path = mkdtempSync(join(tmpdir(), "ken-paper-"));
+  t.after(() => rmSync(path, { recursive: true, force: true }));
+  const s = storage(path);
+  s.put("seed.json", seed);
+  return s;
+}
+test("separate alternatives share one allocation, no independent spend", () => {
+  const prev = initial(),
+    ledger = settle(prev, seed, market, intents, quotes, at);
+  assert.equal(variants.length, 8);
+  assert.equal(capitalUSD * 2, 100000);
+  for (const id of variants) {
+    assert.equal(ledger.books[id].positions.AAA, 25);
+    assert.equal(prev.books[id].cash, 50000);
+    assert.ok(ledger.books[id].nav < 50000);
+  }
+  assert.equal(ledger.books.benchmark.positions.SPY, 499);
+  assert.throws(() => settle(ledger, seed, market, intents, quotes, at));
+  assert.throws(() => settle({ ...prev, capitalUSD: 1 }, seed, market, intents, quotes, at));
+  assert.throws(() =>
+    settle(prev, seed, market, { ...intents, "strong-ken": { ...target, at: at + 1 } }, quotes, at),
+  );
+});
+test("only the selected book produces expiring, stable paper candidates", () => {
+  const ledger = first(),
+    list = candidates(seed, ledger, at);
+  assert.equal(list.length, 1);
+  assert.equal(list[0].qty, "25");
+  assert.deepEqual(list, candidates(seed, ledger, at + 1));
+  assert.equal(list[0].time_in_force, "ioc");
+  assert.deepEqual(candidates(seed, ledger, at + 120001), []);
+  ledger.history[0].closed = at;
+  assert.deepEqual(candidates(seed, ledger, at), []);
+});
+test("reject stale, incomplete, crossed, pre-decision, nonnumeric or unsorted books", () => {
+  for (const patch of [
+    { at: at - 130000 },
+    { at: at + 1 },
+    { ask: 98 },
+    { bid: "99.95" },
+    { asks: [] },
+    {
+      asks: [
+        [100, 2],
+        [99, 3],
+      ],
+    },
+  ]) {
+    assert.throws(() => validateQuote({ ...q, ...patch }, at, at - 10, 120000));
+  }
+  assert.throws(() => settle(initial(), seed, market, intents, { ...quotes, AAA: { ...q, at: at - 8 } }, at));
+});
+test("sector look-through, max name, scope, fill size, freeze and hard stop", () => {
+  const b = initial().books["strong-both"],
+    policy = { ...org, whole: true, feeBps: 0, firstPct: 15 };
+  for (const weights of [{ AAA: 16 }, { AAA: 14, BBB: 15 }, { UNKNOWN: 1 }, { SPY: 2 }, { BBB: -1 }]) {
+    assert.ok(trade(b, { ...target, weights }, quotes, policy, market)[0].refused);
+    assert.equal(b.cash, 50000);
+    assert.deepEqual(b.positions, {});
+  }
+  const fills = trade(b, target, { ...quotes, AAA: { ...q, asks: [[100, 2]] } }, policy, market);
+  assert.equal(fills[0].qty, 2);
+  assert.equal(fills[0].unfilled, 23);
+  b.peak = 53000;
+  mark(b, quotes, policy);
+  assert.ok(b.frozen);
+  assert.deepEqual(trade(b, target, quotes, policy, market), []);
+  b.peak = 55000;
+  mark(b, quotes, policy);
+  assert.ok(b.stopped);
+  assert.ok(trade(b, { ...target, weights: {} }, quotes, policy, market)[0].refused);
+  assert.equal(b.positions.AAA, 2);
+});
+test("NYSE open and DST, holidays, shortened session, quote shares", () => {
+  const open = (s) => sessionAt(Date.parse(s)).open;
+  assert.ok(!open("2026-12-21T14:29Z") && open("2026-12-21T14:30Z"));
+  assert.ok(open("2027-03-15T13:30Z") && !open("2027-03-15T20:00Z"));
+  assert.ok(!open("2026-12-24T18:00Z") && !open("2026-12-25T17:00Z"));
+  assert.ok(!open("2027-06-18T15:00Z") && !open("2027-06-22T15:00Z"));
+  const rows = { AAA: { t: new Date(at).toISOString(), bp: 9.99, ap: 10, as: 10, bs: 5 } };
+  assert.equal(quotesFor(["AAA"], rows, at).AAA.asks[0][1], 10);
+  assert.throws(() => quotesFor(["AAA"], rows, at + 130000));
+});
+test("no look ahead at the newest swing or filing", () => {
+  const rows = Array.from({ length: 90 }, (_, i) => ({ c: 100 - i, h: 101 - i, l: 99 - i, v: 100 }));
+  rows[1].h = 150;
+  rows[4].h = 130;
+  rows[10].h = 120;
+  const w = waves(rows);
+  assert.deepEqual(
+    w.highs.map((p) => p.ago),
+    [4, 10],
+  );
+  assert.equal(w.resistance, 150);
+  assert.equal(w.structure, "unconfirmed");
+  const entry = {
+    end: "2026-09-30",
+    start: "2026-07-01",
+    filed: "2026-11-15",
+    form: "10-Q",
+    accn: "0000001111-26-000001",
+    val: 12,
+  };
+  const prior = { ...entry, start: "2025-07-01", end: "2025-09-30", val: 10 };
+  assert.equal(comparable([entry, prior], "2026-11-15"), null);
+  assert.equal(comparable([entry, prior], day).yoyPct, 20);
+  assert.equal(comparable([entry, { ...prior, accn: "0000001111-25-000001" }], day), null);
+});
+test("adjusted history requires 127 aligned sessions ending at prior close", () => {
+  const bars = Array.from({ length: 127 }, (_, i) => ({
+    t: new Date(at - (3 + i) * 86400000).toISOString(),
+    h: 201 - i,
+    l: 199 - i,
+    c: 200 - i,
+    v: 200000,
+  }));
+  assert.ok(indicators(bars, day).signal.returns[126] > 0);
+  assert.throws(() => indicators(bars.slice(1), day));
+  assert.throws(() => indicators([{ ...bars[0], t: new Date(at).toISOString() }, ...bars], day));
+  const source = {
+    feed: "iex",
+    day,
+    marketOpen: true,
+    adjustment: "all",
+    bars: { AAA: bars, BBB: bars, SPY: bars },
+    quotes: Object.fromEntries(
+      Object.keys(facts).map((k) => [k, { t: new Date(at).toISOString(), bp: 9, ap: 10, as: 10, bs: 5 }]),
+    ),
+  };
+  assert.equal(examine(seed, initial(), source, at).facts.AAA.eligible, false);
+  assert.throws(() => examine(seed, initial(), { ...source, adjustment: "raw" }, at));
+});
+test("close once, dividend accrual and payment, split, no duplicate actions", () => {
+  const ledger = first(),
+    end = at + 7 * 3600000;
+  const source = {
+    day,
+    feed: "iex",
+    adjustment: "raw",
+    bars: Object.fromEntries(["AAA", "SPY"].map((t) => [t, { t: new Date(at).toISOString(), c: 100 }])),
+  };
+  assert.throws(() => closing(ledger, seed, source, at));
+  const closed = closing(ledger, seed, source, end);
+  assert.throws(() => closing(closed, seed, source, end));
+  const through = "2026-12-22",
+    pay = "2026-12-23";
+  const ev = { ticker: "AAA", id: "a", ex: through, detail: { kind: "dividend", usd: 1, pay } };
+  const batch = { from: day, through, complete: true, events: [ev] };
+  assert.throws(() => beforeSession(closed, through, { ...batch, complete: false }));
+  assert.throws(() => beforeSession(closed, through, { ...batch, events: [ev, ev] }));
+  const next = beforeSession(closed, through, batch);
+  assert.equal(next.books["strong-both"].accruals[0].amount, 25);
+  next.history.push({ day: through });
+  const paid = beforeSession(next, pay, {
+    from: through,
+    through: pay,
+    complete: true,
+    events: [ev, { ticker: "AAA", ex: pay, id: "d", detail: { kind: "split", ratio: 2 } }],
+  });
+  assert.equal(paid.books["strong-both"].cash, closed.books["strong-both"].cash + 25);
+  assert.equal(paid.books["strong-both"].positions.AAA, 50);
+});
+test("idempotent settlement and private dashboard with escaped prose", async (t) => {
+  const s = profile(t);
+  s.put(day + "_input.json", { actions: { from: day, through: day, complete: true, events: [] } });
+  s.put(day + "_research.json", market);
+  s.put(day + "_plans.json", { ...intents, "strong-both": { ...target, reason: "<script>test</script>" } });
+  const source = {
+    feed: "iex",
+    day,
+    marketOpen: true,
+    quotes: Object.fromEntries(
+      Object.keys(facts).map((k) => [
+        k,
+        { t: new Date(at).toISOString(), bp: q.bid, ap: q.ask, as: 900, bs: 900 },
+      ]),
+    ),
+  };
+  await cycle(s, "settle", source, at);
+  await assert.rejects(cycle(s, "settle", source, at));
+  publish(s);
+  const h = readFileSync(join(s.root, "dashboard.html"), "utf8");
+  assert.ok(!h.includes("<script>") && h.includes("&lt;script&gt;"));
+  assert.throws(() => s.get("../seed.json"));
+});
+test("only authorized Twin context, independent directors and metered model routing", async (t) => {
+  const s = profile(t);
+  s.put("owner.json", { lesson: "OWNER-ONLY" });
+  const seat = { role: "Analyst", job: "Audit", model: "gpt-6.2-sol" };
+  for (const id of variants) {
+    const calls = [];
+    const generate = async (model, prompt, report) => {
+      calls.push(model);
+      assert.equal(prompt.includes("OWNER-ONLY"), /-(twin|both)$/.test(id));
+      report({ model, input: 100, cachedInput: 80, output: 1 });
+      return JSON.stringify(
+        prompt.includes("As Ken, decide")
+          ? {
+              action: "hold",
+              weights: {},
+              nextWatch: [],
+              reason: "Wait",
+              invalidation: "Review",
+              shortTerm: "Down",
+              longTerm: "Up",
+              execution: "Cash",
+            }
+          : { thesis: "Watch", objection: "Costs", changeIf: "Fall" },
+      );
+    };
+    const firm = company(id, s, generate),
+      board = /-(both|council)$/.test(id) ? [seat, seat] : [];
+    await firm.decide(day, { desks: [seat], board }, {});
+    await firm.decide(day, { desks: [seat], board }, {});
+    assert.equal(calls.length, 2 + 2 * board.length);
+    assert.equal(calls.at(-1), top);
+    assert.equal(calls[0], id.startsWith("strong") ? top : seat.model);
+  }
+  assert.equal(estimate(top, { input: 10, cachedInput: 11, output: 1 }), null);
+  assert.equal(estimate(top, { input: 10, cachedInput: 5, output: 1 }), 0.000082);
+});

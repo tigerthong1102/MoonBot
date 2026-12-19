@@ -138,6 +138,23 @@ it("recognizes ordinary trading questions without mistaking business inventory f
     "the shop sells food", "Mua máy tính", "Sản xuất video quảng cáo",
   ])expect(marketGuidance(input),input).not.toContain("official broker");
 });
+it("recognizes retirement plans inside full requests without matching investments in training",()=>{
+  for(const text of ["I want to invest for retirement","Help me start investing for retirement",
+    "We want to invest our savings","I want to invest. What should I consider?"]){
+    expect(marketGuidance(text),text).toContain("editable paper plan");
+  }
+  for(const text of ["I want to invest in staff training","Help me start investing in better equipment"])
+    expect(marketGuidance(text),text).not.toContain("editable paper plan");
+});
+it("keeps merchandise prices and warehouse stock separate from portfolio questions",()=>{
+  for(const text of ["Track stocks in my warehouse","Compare stock prices from our wholesale suppliers",
+    "Compare stock prices for the grocery store","Track stocks of bananas","Track stocks across warehouses"])
+    expect(marketGuidance(text),text).not.toContain("official broker");
+  expect(marketGuidance("My shop wants to track US stocks and ETFs")).toContain("official broker");
+  const history=["I want to invest for retirement","Track stocks in my warehouse"];
+  expect(marketGuidance("Compare costs",false,history)).not.toContain("official broker");
+  expect(marketGuidance("Which provider?",false,[...history,"Trade stocks"])).toContain("official broker");
+});
 it("round-trips the full registry without enabling unshipped app languages",()=>{
   expect(Object.keys(translations).sort()).toEqual(registry.map(row=>row.id).sort());
   const fields=["market","goal","assets","style","risk"];

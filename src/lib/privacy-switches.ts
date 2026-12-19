@@ -1,5 +1,4 @@
-// The two privacy switches as Settings and the welcome change them: this page's own choice (lib/usage-data.ts) and the
-// server's config.json `privacy`, which @devs, the engines and the server's own check-in read.
+// Modified for StartupBot.
 import { useSyncExternalStore } from "react";
 import type { PrivacyConfig } from "../../shared/privacy";
 import type { ConfigStatus } from "@/state/config-status";
@@ -24,7 +23,4 @@ export async function saveUsageData(on: boolean, canSave: boolean): Promise<Conf
   return canSave ? savePrivacy({ usageData: on }) : null;
 }
 
-export const saveDailyCheckin = (on: boolean): Promise<ConfigStatus> => savePrivacy({ dailyCheckin: on });
-
-/** Off the grid leaves both detailed choices as they are, so turning it off again brings them back. */
 export const saveOffTheGrid = (on: boolean): Promise<ConfigStatus> => savePrivacy({ offTheGrid: on });

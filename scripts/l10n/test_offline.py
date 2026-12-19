@@ -13,7 +13,7 @@ from pilot import check as check_account, source as account_source, export as ex
 from audit import MODEL, evidence, source_delta
 from resources import registry, read, digest, findings, unique, sensitive, foreign_scripts
 from review import validate as validate_coverage
-from work import assignment, batches, invoke, validate
+from work import assignment, batches, invoke, validate, staged_candidates, needs_translation, main as plan_work
 
 
 class OfflineTests(unittest.TestCase):
@@ -69,6 +69,58 @@ class OfflineTests(unittest.TestCase):
         self.assertFalse(reviewed_draft(proof, "ar", english, sample, "profile"))
         with self.assertRaisesRegex(ValueError, "share_file_limit.*format"):
             check_account(sample, english)
+
+    def test_changed_base_does_not_retranslate_current_entries(self):
+        current = digest("Send")
+        self.assertFalse(needs_translation("desktop", "Send", "Gửi", current, True, "Latn"))
+        self.assertTrue(needs_translation("desktop", "Send", "Gửi", digest("Old"), False, "Latn"))
+        self.assertTrue(needs_translation("desktop", "Send", "Gửi", None, True, "Latn"))
+        self.assertFalse(needs_translation("desktop", "Send", "Gửi", None, False, "Latn"))
+        self.assertTrue(needs_translation("desktop", "Send", None, current, True, "Latn"))
+        self.assertTrue(needs_translation("desktop", "Send", "Gửi {amount}", current, True, "Latn"))
+        self.assertTrue(needs_translation("desktop", "Send", "Gửi試", current, True, "Latn"))
+
+    def test_planner_skips_matching_work_but_exposes_it_to_review(self):
+        def run(mode, code, key, *args):
+            argv = ["work.py", mode, "--locale", code, "--namespace", key, *args]
+            with patch("sys.argv", argv), patch("builtins.print") as report, patch("work.invoke") as execute:
+                plan_work()
+            execute.assert_not_called()
+            return json.loads(report.call_args.args[0])
+
+        with patch("work.subprocess.check_output", return_value=b"{}"):
+            matching = run("translate", "vi", "native.accountChat.", "--base", "older")
+        self.assertEqual(matching["units"], 0)
+        sample = read(STAGING / "ar.json")
+        units = sum(k.startswith("native.accountChat.") for k in sample["desktop"])
+        self.assertGreater(units, 0)
+        planned = run("translate", "ar", "native.accountChat.")
+        self.assertEqual((planned["units"], planned["stagedMatches"]), (0, units))
+        self.assertEqual(run("review", "ar", "native.accountChat.")["units"], units)
+        self.assertEqual(run("translate", "ar", "preview/share_", "--surface", "android")["stagedMatches"], 0)
+
+    def test_only_verified_staged_units_are_reused_in_their_own_context(self):
+        from resources import ios_units
+        english = account_source()
+        sample = read(STAGING / "ar.json")
+        proof = {"modelRequested": MODEL, "reasoningEffort": "high", "stagedSignInSource": digest(english),
+                 "stagedSignIn": {"ar": digest(sample)}, "stagedProfiles": {"ar": digest("profile")}}
+        ios = ios_units()
+        def reuse(surface, profile="profile"):
+            return staged_candidates(surface, proof, "ar", english, sample, profile, ios)
+        self.assertEqual(reuse("desktop"), sample["desktop"])
+        self.assertEqual(reuse("android"), {"main/" + k: v for k, v in sample["mobile"].items()})
+        mobile = reuse("ios")
+        self.assertEqual(len(mobile), 33)
+        self.assertIn("App/Localizable/Build Your AI Team", mobile)
+        self.assertEqual(mobile["App/StartupBotMobile/Send desktop tasks to my receiving computer"],
+                         sample["mobile"]["mobile_allow_drafts"])
+        self.assertNotIn("App/StartupBotMobile/" + english["mobile"]["share_unconfirmed"], mobile)
+        with self.assertRaisesRegex(ValueError, "Review staged"):
+            reuse("desktop", "changed")
+        sample["mobile"]["share_file_limit"] = "Changed"
+        with self.assertRaisesRegex(ValueError, "Review staged"):
+            reuse("android")
 
     def test_native_account_exports_respect_platform_and_table(self):
         english = account_source()

@@ -218,14 +218,12 @@ export function screenStocks(org, book, bars, day) {
   for (const key of keys) {
     const { signal } = indicators(bars[key], day, base.days);
     const delta = [21, 63, 126].map((i) => signal.returns[i] - base.signal.returns[i]);
+    const liquid = key !== "SPY" && signal.medianUSD >= org.minDollarVolume;
     const eligible =
-      key !== "SPY" &&
-      signal.medianUSD >= org.minDollarVolume &&
-      signal.returns[63] > 0 &&
-      delta[1] > 0 &&
-      delta.filter((x) => x > 0).length >= 2;
+      liquid && signal.returns[63] > 0 && delta[1] > 0 && delta.filter((x) => x > 0).length >= 2;
     facts[key] = {
       ...signal,
+      liquid,
       eligible,
       mature: eligible && !!prior?.eligible.includes(key),
       alphaMean: delta.reduce((a, b) => a + b) / 3,

@@ -146,6 +146,11 @@ export function coverage(rows, asOf, young = false) {
     days(asOf, rows.at(-1).end) < 470
   );
 }
+export function amendmentsClear(filings) {
+  return ["10-K", "10-Q"].every(
+    (form) => !filings[form + "/A"] || (filings[form] && filings[form + "/A"].date < filings[form].date),
+  );
+}
 export async function collect(store, ticker, asOf, limit = 10) {
   z.iso.date().parse(asOf);
   assert.ok(/^[A-Z0-9]{1,10}$/.test(ticker));
@@ -158,7 +163,8 @@ export async function collect(store, ticker, asOf, limit = 10) {
     ).padStart(10, "0");
   assert.ok(/^\d{10}$/.test(cik));
   const key = ticker + "-" + asOf + "-history.json";
-  if (store.has(key) && store.get(key).limit === limit) return store.get(key);
+  if (store.has(key) && store.get(key).limit === limit && store.get(key).amendmentCheck)
+    return store.get(key);
   const data = await request("https://data.sec.gov/api/xbrl/companyfacts/CIK" + cik + ".json", true);
   const sub = await request("https://data.sec.gov/submissions/CIK" + cik + ".json", true);
   assert.ok(
@@ -184,7 +190,7 @@ export async function collect(store, ticker, asOf, limit = 10) {
   }
   const filings = {};
   const latest = (form) => recent.form.findIndex((value, i) => value === form && recent.filingDate[i] < asOf);
-  for (const form of ["10-Q", "DEF 14A", "S-1", "10-K/A", "10-K"]) {
+  for (const form of ["10-Q", "10-Q/A", "DEF 14A", "S-1", "10-K/A", "10-K"]) {
     const i = latest(form);
     if (i < 0) continue;
     const accn = recent.accessionNumber[i],
@@ -193,7 +199,7 @@ export async function collect(store, ticker, asOf, limit = 10) {
     const issuer = succession && i >= sub.filings.recent.form.length ? "0000034088" : cik;
     const url = ref(issuer, accn) + name;
     const date = recent.filingDate[i];
-    if (form === "10-K" || form === "10-K/A") {
+    if (form === "10-K" || form.endsWith("/A")) {
       filings[form] = { date, url, accn };
       continue;
     }
@@ -223,11 +229,12 @@ export async function collect(store, ticker, asOf, limit = 10) {
     current?.accn === yearsData.at(-1)?.accn &&
     !!proxy?.text.length &&
     days(asOf, proxy.date) <= 450 &&
-    (!filings["10-K/A"] || filings["10-K/A"].date < current.date);
+    amendmentsClear(filings);
   const dossier = {
     ticker,
     asOf,
     limit,
+    amendmentCheck: true,
     succession,
     issuer: sub.name,
     industry: sub.sicDescription,
@@ -307,4 +314,33 @@ export async function newStatement(ticker, today, asOf, d) {
       rows.filingDate[i] >= asOf &&
       rows.filingDate[i] < today,
   );
+}
+const operatingSignals = [
+  /renewal rates? (?:were|was|of|at|in) [0-9]/gi,
+  /(?:retention rate|employee retention).{0,120}\d+\s?%/gi,
+  /(?:CET1 capital ratio|net charge-off rate|net interest margin).{0,100}\d+[.\d]*\s?%/gi,
+  /(?:cloud revenue|search & other|cloud gross margin|advertising revenues?).{0,120}\d+/gi,
+  /(?:liquids production|net production|oil-equivalent production|refining margins).{0,150}\d+/gi,
+];
+export async function operatingEvidence(s, d) {
+  const documents = [];
+  for (const r of [d.years.at(-1), d.filings["10-Q"]].filter(Boolean)) {
+    const key = "signals-" + r.accn + ".json";
+    if (!s.has(key)) {
+      const url = new URL(r.url);
+      assert.ok(
+        url.origin === "https://www.sec.gov" &&
+          url.pathname.startsWith("/Archives/edgar/data/") &&
+          accession.test(r.accn),
+      );
+      s.put(key, {
+        accn: r.accn,
+        url: r.url,
+        text: excerpts(await request(url.href), operatingSignals, 340),
+      });
+    }
+    const signals = s.get(key);
+    if (signals.text.length) documents.push(signals);
+  }
+  return documents;
 }

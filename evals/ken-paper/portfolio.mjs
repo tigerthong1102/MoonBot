@@ -157,7 +157,7 @@ export function trade(book, order, quotes, org, market) {
       const levels = buy ? q.asks : q.bids;
       for (const [price, depth] of levels) {
         const fillPrice = price * (1 + sign * 0.0005);
-        if (buy && fillPrice > (market.facts[k].priceCeiling ?? Infinity)) break;
+        if (buy && !org.passive && fillPrice > (market.facts[k].priceCeiling ?? Infinity)) break;
         const affordable = buy
           ? Math.max(0, (book.cash - floor - value * (1 + feeRate)) / (fillPrice * (1 + feeRate)))
           : amount;

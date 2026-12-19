@@ -62,6 +62,7 @@ struct MobileChatButton: View {
 private struct LoginField: View {
     let label: Text
     @Binding var value: String
+    var sensitive = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -69,7 +70,10 @@ private struct LoginField: View {
                 .font(.subheadline)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityHidden(true)
-            TextField(text: $value, prompt: Text(verbatim: "")) { label }
+            Group {
+                if sensitive { SecureField(text: $value, prompt: Text(verbatim: "")) { label } }
+                else { TextField(text: $value, prompt: Text(verbatim: "")) { label } }
+            }
                 .accessibilityLabel(label)
                 .textFieldStyle(.roundedBorder)
                 .environment(\.layoutDirection, .leftToRight)
@@ -88,6 +92,7 @@ private struct MobileEmailLogin: View {
     @State private var error: String?
     @State private var submitting = false
     @State private var startingDevice = false
+    @State private var offersBrowser = true
     @State private var device: CompanionClient.MobileDevice?
 
     var body: some View {
@@ -107,7 +112,7 @@ private struct MobileEmailLogin: View {
                         Text("I already have a code", tableName: "StartupBotMobile")
                     }.disabled(submitting)
                 }
-                if !form.acceptsCode {
+                if !form.acceptsCode && offersBrowser {
                     Button { startingDevice = true; submitting = true } label: {
                         Text("Sign up or sign in", tableName: "StartupBotMobile")
                     }.disabled(submitting || email.isEmpty)
@@ -130,9 +135,13 @@ private struct MobileEmailLogin: View {
                             .environment(\.layoutDirection, .leftToRight)
                         Link(destination: url) { Text("Open in browser", tableName: "StartupBotMobile") }
                     } else {
-                        LoginField(label: Text("Email code", tableName: "StartupBotMobile"), value: $form.code)
+                        LoginField(label: Text("Email code", tableName: "StartupBotMobile"), value: $form.code, sensitive: true)
                             .accessibilityIdentifier("mobile-login-code")
                             .keyboardType(.numberPad).textContentType(.oneTimeCode)
+                            .disabled(submitting)
+                            .onChange(of: form.code) { prior, _ in
+                                if !submitting && !prior.isEmpty { error = nil }
+                            }
                         Text("If you get a code, enter it here. To request another code, select “Change email”, then “Send email code”.", tableName: "StartupBotMobile")
                             .font(.footnote).foregroundStyle(Color.primary.opacity(0.78))
                             .fixedSize(horizontal: false, vertical: true)
@@ -160,6 +169,10 @@ private struct MobileEmailLogin: View {
             .navigationTitle(Text("Sign in", tableName: "StartupBotMobile"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { Button("Cancel") { dismiss() }.accessibilityIdentifier("mobile-login-cancel") }
+            .task {
+                let supported = await CompanionClient(connection: connection, token: nil, requestTimeout: 5).offersBrowserSignIn()
+                if !Task.isCancelled { offersBrowser = supported }
+            }
             .task(id: submitting) {
                 guard submitting else { return }
                 defer { submitting = false; startingDevice = false }

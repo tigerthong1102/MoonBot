@@ -49,6 +49,26 @@ function message(view, text = "A synthetic test") {
   return { viewId: view.viewId, threadId: view.id, consent: true, text };
 }
 
+it.each([401, 404, 429, 503])("checks browser support without starting sign-in on HTTP %i", async status => {
+  const http = vi.fn(async () => new Response(null, { status }));
+  const client = nativeAccount(origin, notify, http, openBrowser);
+  expect(await client.run("browserAvailable")).toEqual({ available: status === 429 || status === 503 });
+  expect(http).toHaveBeenCalledTimes(1);
+  expect(http).toHaveBeenCalledWith(origin + "/mobile/device/issuer", expect.objectContaining({
+    body: JSON.stringify({ client: "companion" }), credentials: "omit", redirect: "error",
+  }));
+  expect(openBrowser).not.toHaveBeenCalled();
+  client.dispose();
+});
+
+it("offers browser sign-in only for the configured issuer on a successful reply", async () => {
+  expect(await app.run("browserAvailable")).toEqual({ available: true });
+  const client = nativeAccount(origin, notify, async () => Response.json({ issuer: "https://other.invalid" }), openBrowser);
+  expect(await client.run("browserAvailable")).toEqual({ available: false });
+  expect(openBrowser).not.toHaveBeenCalled();
+  client.dispose();
+});
+
 it("exchanges only approved device grants and never sends credentials to the desktop renderer", async () => {
   const code = "12AB34CD56", secret = "b".repeat(64), token = randomUUID();
   let pending = true;

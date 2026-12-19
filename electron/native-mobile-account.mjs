@@ -237,6 +237,14 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
   async function run(op, args = {}) {
     if (lifetime.signal.aborted) return { error: "expired" };
     const interrupt = op === "task" && args?.action === "stop";
+    if (op === "browserAvailable" && !token) {
+      try {
+        const { issuer } = await request("/mobile/device/issuer", { client: "companion" }, 5000);
+        return { available: !!accountOrigin(issuer) && issuer === trustedIssuer };
+      } catch (error) {
+        return { available: !["code", "removed"].includes(error.message) };
+      }
+    }
     const independent = op === "planner" || (op === "task" && args?.action === "models") ||
       (sending !== undefined && (op === "progress" || interrupt));
     if (busy && !independent) return { error: "busy" };

@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { kenReviews } from "./ken-reviews.ts";
+import { connectionApprovals, kenReviews } from "./ken-reviews.ts";
 import type { RouteContext } from "./pass.ts";
 import type { Meter } from "../host/room-council.ts";
 import type { Store } from "../store.ts";
@@ -17,12 +17,12 @@ function make() {
   folders.push(directory);
   const file = join(directory, "ken-reviews.json");
   const first = Date.UTC(2025, 0, 1);
-  const people = ["ken", "cfo", "ops"].map(id => ({ id, model: "gpt-" + id, instance: "local" }));
+  const people = ["ken", "cfo", "ops"].map(id => ({ id, model: "gpt-" + id, instance: "local", connection: "connection1" }));
   const config = { goal: "Verify working capital", chair: "ken", staff: ["cfo", "ops"], advisers: [],
     unit: "CAD", warning: 5, language: "en", first, everyDays: 7 };
   const statement = { asOf: first, source: "Bank A", unit: "CAD", opening: 60, receipts: 40, payments: 20, statement: 80,
     restricted: 10, due: 30, receivables: 900, floor: 25, capacity: [1], limit: 1, offers: [], risks: [], context: "Internal" };
-  const control = { capped: false, closed: false, paused: false, shared: "Earlier case", cap: 1000, now: first };
+  const control = { connection: "connection1", capped: false, closed: false, paused: false, shared: "Earlier case", cap: 1000, now: first };
   const room = { id: "group", name: "One", memberIds: people.map(p => p.id) };
   const store = {
     group: () => room, groupTaskByThread: () => ({ closedAt: control.closed ? first : undefined }),
@@ -50,7 +50,7 @@ function make() {
         } };
     }) as Meter["eligible"],
   });
-  const open = () => kenReviews({ directory, store, meter,
+  const open = () => kenReviews({ directory, store, meter, connections: () => () => control.connection,
     assertBudget(_id, personWaiting) { if (!personWaiting && control.capped) throw new Error("Unattended cap reached"); },
     now: () => control.now, shared: (_room, _thread, id) => id === "excerpt" ? { id, text: control.shared } : { id: "later", text: "Later unrelated lesson" } });
   let host = open();
@@ -93,6 +93,45 @@ it("runs a real timer tick after restart with owner consent and posts the report
   expect(x.calls).toHaveLength(4);
   expect((await x.submit("remove")).code).toBe(200);
   expect(JSON.parse(readFileSync(x.file, "utf8"))).toEqual([]);
+});
+
+it("changes approval when the destination changes even under an existing connection name", () => {
+  const key = (url: string) => connectionApprovals({ team: { driver: "openai-compat", config: { url } } })("team");
+  expect(key("https://one.example")).not.toBe(key("https://two.example"));
+  expect(key("https://one.example")).not.toContain("one.example");
+  expect(connectionApprovals({})("team")).toBeUndefined();
+});
+
+it("invalidates stale connection approval before setup and after restart even for the same model name", async () => {
+  const x = make();
+  x.control.connection = "changed";
+  expect((await x.request(x.setup)).code).toBe(409);
+  x.control.connection = "connection1";
+  expect((await x.request(x.setup)).code).toBe(200);
+  await x.submit("statement", x.statement);
+  x.control.connection = "changed";
+  x.restart();
+  await x.tick();
+  expect((await x.request()).schedule?.state).toBe("blocked");
+  expect((await x.submit("resume")).code).toBe(409);
+  expect(x.calls).toHaveLength(0);
+});
+
+it("keeps a closed task's existing record readable and removable without letting it run", async () => {
+  const x = make();
+  await x.request(x.setup);
+  await x.submit("statement", x.statement);
+  await x.tick();
+  expect(x.calls.join(" ")).not.toContain("connection1");
+  x.control.closed = true;
+  x.control.paused = true;
+  x.restart();
+  const report = await x.request();
+  expect(report.schedule?.last.source).toBe("Bank A");
+  expect(report).toMatchObject({ seats: [], closed: true });
+  for (const action of ["pause", "update", "resume", "statement", "close"]) expect((await x.submit(action)).code).toBe(409);
+  expect((await x.submit("remove")).code).toBe(200);
+  expect((await x.request()).schedule).toBeUndefined();
 });
 
 it("pins the approved lesson when a newer answer exists and keeps scores after reapproval", async () => {

@@ -6,6 +6,7 @@ import { writeFileAtomic } from "../atomic.ts";
 import { DAY, performance, type Adviser } from "../ken-economics.ts";
 import { mandate } from "../ken-review.ts";
 import { ingest, processDue, recordClose, records, startSchedule, type Schedule } from "../ken-schedule.ts";
+import { configIdentity } from "../tested-ai.ts";
 import { kenRoomStatus } from "../ken-room-status.ts";
 import { meteredCouncil, type Meter } from "../host/room-council.ts";
 import type { GroupRecord, Store } from "../store.ts";
@@ -14,6 +15,7 @@ import { PASS, type RouteHandler } from "./pass.ts";
 type Room = Pick<Store, "group" | "groupTaskByThread" | "roomPulse" | "boundedActivePath">;
 interface Host {
   directory: string;
+  connections(): (id: string) => string | undefined;
   store: Room;
   meter(room: GroupRecord, thread: string): Omit<Meter, "checkBudget">;
   assertBudget(id: string, personWaiting: false, thread: string): void;
@@ -26,11 +28,17 @@ const change = z.strictObject({
   revision: z.number().int().nonnegative(), key: z.string().max(64),
   action: z.enum(["setup", "statement", "close", "pause", "resume", "remove", "update", "discard"]),
   data: z.unknown().optional(),
-  approval: z.array(z.strictObject({ id: z.string(), instance: z.string(), model: z.string() })).max(23).optional(),
+  approval: z.array(z.strictObject({ id: z.string(), instance: z.string(), model: z.string(), connection: z.string().min(1).max(128) })).max(23).optional(),
 });
-function approved(s: Schedule, members: Pick<Adviser, "id" | "model" | "instance">[]) {
+function approved(s: Schedule, members: Pick<Adviser, "id" | "model" | "instance" | "connection">[]) {
   return s.people.length === members.length && s.people.every(p =>
-    members.some(m => p.id === m.id && p.model === m.model && p.instance === m.instance));
+    members.some(m => p.id === m.id && p.model === m.model && p.instance === m.instance && p.connection === m.connection));
+}
+
+// Bind standing consent to the engine inputs, including its fallback environment.
+// Only a revision identifier is persisted. Configuration values stay on the host.
+export function connectionApprovals(launches: Record<string, unknown>) {
+  return (id: string) => Object.hasOwn(launches, id) ? configIdentity({ config: launches[id] }) : undefined;
 }
 
 export function kenReviews(input: Host) {
@@ -55,9 +63,11 @@ export function kenReviews(input: Host) {
     const meter: Meter = { ...input.meter(room, threadId),
       checkBudget: id => input.assertBudget(id, false, threadId),
     };
+    const connectionFor = input.connections();
     const seats = room.memberIds.flatMap(id => {
       const v = meter.eligible(id);
-      return v ? [{ id, model: v.model, instance: v.instance.instanceId, specialty: v.bot.title || v.bot.name,
+      const connection = v && connectionFor(v.instance.instanceId);
+      return v && connection ? [{ id, connection, model: v.model, instance: v.instance.instanceId, specialty: v.bot.title || v.bot.name,
         name: v.bot.name, chair: v.seat === "Ken" }] : [];
     });
     return { state, meter, seats, shared: (id?: string) => input.shared(room, threadId, id) };
@@ -66,7 +76,7 @@ export function kenReviews(input: Host) {
     const c = current(s.groupId, s.threadId);
     for (const p of s.people) {
       const live = c.seats.find(v => v.id === p.id);
-      if (!live || live.instance !== p.instance || live.model !== p.model || live.specialty !== p.specialty ||
+      if (!live || live.connection !== p.connection || live.instance !== p.instance || live.model !== p.model || live.specialty !== p.specialty ||
           live.chair !== (p.id === s.config.chair)) throw new Error("Membership changed");
     }
     const shared = s.config.twin?.sharedId;
@@ -130,9 +140,10 @@ export function kenReviews(input: Host) {
     const s = list.find(x => x.groupId === groupId && x.threadId === threadId);
     try {
       if (!action) {
-        const c = current(groupId, threadId);
-        const shared = c.shared(s?.config.twin?.sharedId) ?? c.shared();
-        return json(res, 200, { seats: c.seats, shared: shared?.id, excerpt: shared?.text, schedule: s && {
+        const closed = kenRoomStatus(input.store, groupId, threadId)?.facts.state === "closed";
+        const c = closed ? undefined : current(groupId, threadId);
+        const shared = c?.shared(s?.config.twin?.sharedId) ?? c?.shared();
+        return json(res, 200, { seats: c?.seats ?? [], closed, shared: shared?.id, excerpt: shared?.text, schedule: s && {
           key: s.key, revision: s.revision, state: s.state, due: s.due, config: s.config, failure: s.failure,
           pending: !!s.latest, members: s.people, count: s.results.length, last: s.results.at(-1),
           ratings: s.people.filter(p => s.config.advisers.includes(p.id)).map(p => ({
@@ -143,6 +154,8 @@ export function kenReviews(input: Host) {
       if (!action.success) return json(res, 400, { error: "invalid" });
       const { revision, key, action: type, data, approval } = action.data;
       if ((s?.revision ?? 0) !== revision || key !== (s?.key ?? "")) throw new Error("Changed");
+      if (type !== "remove" && kenRoomStatus(input.store, groupId, threadId)?.facts.state === "closed")
+        throw new Error("Task closed");
       const before = [...list];
       if (type === "setup" || type === "update") {
         if ((type === "setup") !== !s || (s && (running.has(s) || s.latest)) || (!s && list.length >= 100)) throw new Error("Busy");

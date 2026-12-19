@@ -105,7 +105,7 @@ export async function reviewPeriod(m: Mandate, b: Books, history: Result[], disp
   const prior = dispatch.reassign ? undefined : previous?.assignment;
   const team = prior && m.staff.includes(prior.finance) && m.staff.includes(prior.operations) ? prior : await call(chair, "assign", assignment,
     'As Ken delegate recurring accounting and operating reviews to two different listed staff by specialty. Set standing duties and escalation thresholds. {"finance":"staff id","operations":"other staff id","instructions":"under 200 characters"}',
-    staff, a => a.finance !== a.operations && m.staff.includes(a.finance) && m.staff.includes(a.operations));
+    staff.map(({ id, model, specialty }) => ({ id, model, specialty })), a => a.finance !== a.operations && m.staff.includes(a.finance) && m.staff.includes(a.operations));
   const { offers, risks: _risks, ...ledger } = b;
   const table = analysis.options.map((v, pick) => ({ pick, ...v }));
   const data = { offers, capacity: b.capacity, risks: analysis.risks, floor: b.floor, context: b.context, table,
@@ -161,5 +161,5 @@ export async function reviewPeriod(m: Mandate, b: Books, history: Result[], disp
     change: to && from.pick !== to.pick ? { from: from.pick, to: to.pick, cashDelta: to.cash - from.cash,
       expectedDelta: to.expected.map((v, i) => Number((v - from.expected[i]!).toFixed(6))) } : undefined,
     rejectedAll: advice.length > 0 && advice.every(v => v.pick !== decision.pick && v.critique?.pick !== decision.pick),
-    forecasts: first.map(({ id, probabilities }) => ({ id, probabilities, model: person(id).model, instance: person(id).instance })) };
+    forecasts: first.map(({ id, probabilities }) => ({ id, probabilities, model: person(id).model, instance: person(id).instance, connection: person(id).connection })) };
 }

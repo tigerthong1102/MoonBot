@@ -84,9 +84,10 @@ export interface Adviser {
   id: string;
   model: string;
   instance: string;
+  connection?: string;
   specialty: string;
 }
-export type Forecast = Pick<Adviser, "id" | "model" | "instance"> & { probabilities: (number | null)[] };
+export type Forecast = Pick<Adviser, "id" | "model" | "instance" | "connection"> & { probabilities: (number | null)[] };
 export type Observation = { asOf: number; source: string; headroom: number };
 export type Review = Observation & { forecasts: Forecast[] };
 
@@ -94,7 +95,7 @@ export function performance(reviews: Review[], person: Adviser, warning: number)
   return horizons.map((days, index) => {
     let samples = 0, squared = 0, abstained = 0, pending = 0;
     for (const r of reviews) {
-      const f = r.forecasts.find(v => v.id === person.id && v.model === person.model && v.instance === person.instance);
+      const f = r.forecasts.find(v => v.id === person.id && v.model === person.model && v.instance === person.instance && v.connection === person.connection);
       if (!f) continue;
       const due = r.asOf + days * DAY;
       const result = reviews.find(x => x.asOf >= due && x.asOf < due + 7 * DAY);

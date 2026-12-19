@@ -2,7 +2,7 @@
 
 On a local desktop, open Status in an active group task that has a CEO. Choose Scheduled reviews, then Add. Set the goal, currency and scale, cash warning, first run, and number of days between runs. Choose a CEO and at least two separate staff. The clock uses fixed 24-hour days. The app must stay open. A late run takes one fresh snapshot and skips missed intervals.
 
-The owner can turn on a Council of two or three distinct advisory models. With a larger approved pool, Ken considers specialty and results from this task. The CEO, staff and advisers have separate bot identities. An explicit model choice stays pinned. A different provider, model, unavailable member or revoked shared answer requires a new check.
+The owner can turn on a Council of two or three distinct advisory models. With a larger approved pool, Ken considers specialty and results from this task. The CEO, staff and advisers have separate bot identities. An explicit model choice stays pinned. A different provider, edited connection, model, unavailable member or revoked shared answer requires a new check. Closing a task leaves its last report and scores available for inspection or deletion, with no further execution while closed.
 
 Use AI Twin to teach this task about growth, risk and precedents. Only attach an existing room answer after checking its excerpt. The optional JSON field accepts an array of observed cohorts such as the following.
 

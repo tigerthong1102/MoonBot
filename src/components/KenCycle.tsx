@@ -9,6 +9,7 @@ import type { Adviser, performance } from "../../server/ken-economics";
 type Seat = Adviser & { name: string; chair: boolean };
 type Snapshot = {
   seats: Seat[];
+  closed: boolean;
   shared?: string;
   excerpt?: string;
   schedule?: {
@@ -146,7 +147,7 @@ function Report({ data }: { data: NonNullable<Snapshot["schedule"]> }) {
   </section>;
 }
 
-export function KenCycle({ group, threadId }: { group: Group; threadId: string }) {
+export function KenCycle({ group, threadId, closed }: { group: Group; threadId: string; closed: boolean }) {
   const [expanded, open] = useState(false);
   const [snapshot, set] = useState<Snapshot>();
   const [edit, editing] = useState(false);
@@ -154,17 +155,18 @@ export function KenCycle({ group, threadId }: { group: Group; threadId: string }
   const [error, fail] = useState(false);
   const [confirm, removing] = useState<"remove" | "discard">();
   const s = snapshot?.schedule;
+  const archived = closed || snapshot?.closed;
   useEffect(() => { removing(undefined); }, [s?.key, s?.revision]);
   const url = "/api/ken-reviews/" + group.id + "/" + threadId;
   const load = async () => set(await api<Snapshot>(url));
   useEffect(() => {
-    if (!expanded || edit || busy) return;
+    if (!expanded || (edit && !closed) || busy) return;
     let live = true;
     const read = () => void api<Snapshot>(url).then(value => { if (live) set(value); }).catch(() => { if (live) fail(true); });
     read();
     const handle = setInterval(read, 15000);
     return () => { live = false; clearInterval(handle); };
-  }, [expanded, url, edit, busy]);
+  }, [expanded, url, edit, busy, closed]);
   async function post(action: string, data?: unknown, approval?: Adviser[]) {
     if (busy) return;
     pending(true); fail(false);
@@ -172,7 +174,7 @@ export function KenCycle({ group, threadId }: { group: Group; threadId: string }
       const payload = data instanceof File ? JSON.parse(await data.text()) : data;
       await api(url, { method: "POST", body: JSON.stringify({
         key: s?.key ?? "", revision: s?.revision ?? 0, action, data: payload,
-        approval: approval?.map(({ id, instance, model }) => ({ id, instance, model })),
+        approval: approval?.map(({ id, instance, model, connection }) => ({ id, instance, model, connection })),
       }) });
       editing(false); removing(undefined);
       await load();
@@ -182,13 +184,14 @@ export function KenCycle({ group, threadId }: { group: Group; threadId: string }
   return <details className="mt-4 border-t border-hairline pt-3" onToggle={e => open(e.currentTarget.open)}>
     <summary className="cursor-pointer font-medium">{t("room.review.cycle")}</summary>
     {error && <p role="alert" className="mt-2 text-warning">{t("room.review.check")}</p>}
-    {expanded && snapshot && (edit ? <Setup group={group} snapshot={snapshot} busy={busy} cancel={() => editing(false)}
+    {expanded && snapshot && (edit && !archived ? <Setup group={group} snapshot={snapshot} busy={busy} cancel={() => editing(false)}
       submit={config => void post(s ? "update" : "setup", config, snapshot.seats.filter(p => [config.chair, ...config.advisers, ...config.staff].includes(p.id)))}/>
       : <fieldset disabled={busy} className="mt-3 space-y-3">
+        {archived && !s && <p>{t("task.closed")}</p>}
         {s && <>
-          <p>{t(stateLabel[s.state])} · {t("routines.nextRun", { time: new Date(s.due).toLocaleString() })}</p>
+          {!archived && <p>{t(stateLabel[s.state])} · {t("routines.nextRun", { time: new Date(s.due).toLocaleString() })}</p>}
           <Report data={s}/>
-          {s.state !== "running" && (!s.pending || s.state !== "waiting") && (["statement", "close"] as const).map(kind =>
+          {!archived && s.state !== "running" && (!s.pending || s.state !== "waiting") && (["statement", "close"] as const).map(kind =>
             kind === "close" && (s.pending || !s.last) ? null : <label className="block" key={kind}>
               {t(kind === "statement" ? "room.review.ledger" : "room.review.closing")} · JSON
               <input className="mt-1 block w-full" type="file" accept=".json" onChange={e => {
@@ -198,11 +201,11 @@ export function KenCycle({ group, threadId }: { group: Group; threadId: string }
             </label>)}
         </>}
         <div className="flex flex-wrap gap-2">
-          {!s?.pending && s?.state !== "running" && <button type="button" className={chip} onClick={() => editing(true)}>{t(s ? "routines.edit" : "common.add")} · {t("room.review.cycle")}</button>}
-          {s && (s.state === "blocked" || s.state === "paused"
+          {!archived && !s?.pending && s?.state !== "running" && <button type="button" className={chip} onClick={() => editing(true)}>{t(s ? "routines.edit" : "common.add")} · {t("room.review.cycle")}</button>}
+          {!archived && s && (s.state === "blocked" || s.state === "paused"
             ? <button type="button" className={chip} onClick={() => void post("resume")}>{t("routines.resume")}</button>
             : <button type="button" className={chip} onClick={() => void post("pause")}>{t("routines.pause")}</button>)}
-          {s && s.pending && (s.state === "paused" || s.state === "blocked") &&
+          {!archived && s && s.pending && (s.state === "paused" || s.state === "blocked") &&
             <button type="button" className={chip} onClick={() => confirm === "discard" ? void post("discard") : removing("discard")}>
               {confirm === "discard" ? t("routines.event.deleteConfirm", {title: t("room.review.ledger")})
                 : t("common.delete") + " · " + t("room.review.ledger")}</button>}

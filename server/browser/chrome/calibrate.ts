@@ -49,21 +49,26 @@ export async function loopbackPage(): Promise<{ url: string; close: () => void }
  * for Testing 155 cancels it, net::ERR_ABORTED a moment after the request starts with nothing else navigating: on
  * GitHub's Windows runner 35 of 150 fresh starts, none of 90 second starts, none on macOS, and a data: page first did not
  * prevent it. The runner's Google Chrome 156 sometimes never answers Page.navigate instead, and the tab stays on
- * about:blank; that tab's next navigation went through. A second request went through every time, so a page of our own,
- * which has no side effects, is opened once more.
+ * about:blank. The Windows identity probe can still report ERR_ABORTED on the next navigation.
  */
-export async function openOwnPage(tab: CdpPage, url: string, timeoutMs: number): Promise<void> {
+export async function openOwnPage(tab: CdpPage, url: string, timeoutMs: number, platform = process.platform): Promise<void> {
+  const replyTimeoutMs = platform === "win32" ? 1_500 : timeoutMs;
   try {
-    await tab.navigate(url, { timeoutMs });
-  } catch (error) {
-    if (!lostFirstNavigation(error)) throw error;
-    await tab.navigate(url, { timeoutMs });
+    await tab.navigate(url, { timeoutMs, replyTimeoutMs });
+  } catch (first) {
+    const unanswered = first instanceof DriverError && isUnanswered(first) && first.detail?.method === "Page.navigate";
+    if (!unanswered && !cancelledNavigation(first)) throw first;
+    try {
+      await tab.navigate(url, { timeoutMs });
+    } catch (second) {
+      if (platform !== "win32" || !unanswered || !cancelledNavigation(second)) throw second;
+      await tab.navigate(url, { timeoutMs });
+    }
   }
 }
 
-function lostFirstNavigation(error: unknown): boolean {
-  if (!(error instanceof DriverError)) return false;
-  return error.detail?.netError === "ERR_ABORTED" || (isUnanswered(error) && error.detail?.method === "Page.navigate");
+function cancelledNavigation(error: unknown): boolean {
+  return error instanceof DriverError && error.detail?.netError === "ERR_ABORTED";
 }
 
 export interface CalibrateOptions {

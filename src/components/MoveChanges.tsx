@@ -1,10 +1,10 @@
 // The move step's "what changes": a few lines from the chosen bots' real setup (shared/move-changes.ts), and what the
 // person can let them use on this computer from My Cloud. Nothing is lent here: the choice goes with Move, and main asks
 // its own dialog before commands are lent. Phrasing content only: it sits inside the confirm's paragraph.
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 import type { MoveChoice, MoveFacts, MoveLending } from "../../shared/move-changes.ts";
 import { MOVE_LINES_SHOWN, defaultMoveChoice, moveChanges, moveOffers } from "../../shared/move-changes.ts";
-import { t } from "@/lib/i18n";
+import { isolateLtr, t } from "@/lib/i18n";
 import { moveChangeText } from "@/lib/move-changes";
 import { usePlacesTogether } from "@/lib/places-together";
 import { Switch } from "./SettingsPrimitives";
@@ -20,12 +20,15 @@ function togetherState(together: ReturnType<typeof usePlacesTogether>): MoveLend
 }
 
 function Choice({ on, label, hint, onChange, id }: { on: boolean; label: string; hint?: string; onChange(next: boolean): void; id: string }) {
+  const hintId = useId();
   return <span className="flex items-start gap-2.5 py-1" data-move-choice={id}>
-    {/* Off, the track shows on the dialog's own colour too. */}
-    <Switch compact checked={on} aria-label={label} onClick={() => onChange(!on)} className={on ? "mt-0.5" : "mt-0.5 bg-ink/20"} />
+    <label className="flex shrink-0 cursor-pointer items-center justify-center max-sm:size-11 pointer-coarse:size-11">
+      <Switch compact checked={on} aria-label={label} aria-describedby={hint ? hintId : undefined}
+        onClick={() => onChange(!on)} className={on ? "mt-0.5" : "mt-0.5 bg-ink/20"} />
+    </label>
     <span className="flex min-w-0 flex-col">
       <span className="text-ink" dir="auto">{label}</span>
-      {hint && <span className="text-[12px] leading-4 text-ink-tertiary">{hint}</span>}
+      {hint && <span id={hintId} className="text-[12px] leading-4 text-ink-tertiary">{hint}</span>}
     </span>
   </span>;
 }
@@ -84,11 +87,11 @@ export function useMoveChanges(ids: readonly string[], bot: string | null): { vi
         </span>)}
       </span>
       {lines.length > shown.length && <button type="button" data-move-changes-more="" onClick={() => setAll(true)}
-        className="mt-1 self-start text-[12px] font-medium text-accent-text hover:text-ink">{t("cloudSend.changes.more", { count: lines.length - shown.length })}</button>}
+        className="mt-1 self-start text-[12px] font-medium text-accent-text hover:text-ink max-sm:min-h-11 max-sm:min-w-11 pointer-coarse:min-h-11 pointer-coarse:min-w-11">{t("cloudSend.changes.more", { count: lines.length - shown.length })}</button>}
     </>}
     {(offers.folder || offers.commands) && <span className="mt-2.5 flex flex-col border-t border-hairline/40 pt-1.5">
       {offers.folder && value.facts.folder && <Choice id="folder" on={choice.folder} onChange={(on) => set({ folder: on })}
-        label={value.facts.folders > 1 ? t("cloudSend.changes.lendFolders") : bot ? t("cloudSend.changes.lendFolder", { bot, folder: value.facts.folder }) : t("cloudSend.changes.lendFolderMany", { folder: value.facts.folder })} />}
+        label={value.facts.folders > 1 ? t("cloudSend.changes.lendFolders") : bot ? t("cloudSend.changes.lendFolder", { bot, folder: isolateLtr(value.facts.folder) }) : t("cloudSend.changes.lendFolderMany", { folder: isolateLtr(value.facts.folder) })} />}
       {offers.commands && <Choice id="commands" on={choice.commands} onChange={(on) => set({ commands: on })}
         label={t("cloudSend.changes.lendCommands")} hint={t("cloudSend.changes.lendCommandsHint")} />}
     </span>}

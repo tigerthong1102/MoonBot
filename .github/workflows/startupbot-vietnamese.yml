@@ -103,6 +103,7 @@ jobs:
       - name: Test native stop and stream replay
         working-directory: ios
         run: |
+          python3 -B -m unittest test_build_for_testing
           python3 verify_pdf_sandbox.py
           swift test
       - name: Generate the app and test it on an iPhone simulator
@@ -138,7 +139,7 @@ jobs:
             COMPILER_INDEX_STORE_ENABLE=NO STARTUPBOT_MOBILE_ORIGIN=https://mobile.example.invalid
             'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) DEBUG MOBILE_CHAT_FIXTURE'
             CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=)
-          xcodebuild build-for-testing -jobs 2 "${settings[@]}"
+          python3 -B build_for_testing.py "${settings[@]}"
           xcodebuild test-without-building "${settings[@]}" -parallel-testing-enabled NO -resultBundlePath "$RUNNER_TEMP/StartupBot.xcresult"
       - name: Preserve failed simulator results
         if: failure() && !cancelled()

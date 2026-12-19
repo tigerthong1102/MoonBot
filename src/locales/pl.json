@@ -1,4 +1,13 @@
 {
+  "kenGoal.invest.title": "Inwestowanie i handel",
+  "kenGoal.invest.market": "Jaki rynek?",
+  "kenGoal.invest.goal": "Cel i horyzont czasowy",
+  "kenGoal.invest.assets": "Aktywa lub rodzaje akcji",
+  "kenGoal.invest.style": "Styl inwestowania",
+  "kenGoal.invest.risk": "Tolerancja ryzyka i limit strat",
+  "kenGoal.invest.hint": "Ken zaproponuje opcje dla pustych pól. Tylko symulacja.",
+  "kenGoal.invest.region": "Sugestia regionalna",
+  "kenGoal.invest.reuse": "Użyj poprzednich ustawień",
   "native.accountChat.legacyCode": "Wyślij kod e-mailem (tylko dla kont bez hasła)",
   "native.accountChat.deviceLogin": "Zarejestruj się lub zaloguj",
   "native.accountChat.browserOpen": "Otwórz w przeglądarce",

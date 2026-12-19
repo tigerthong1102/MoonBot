@@ -336,7 +336,7 @@ export function localObjectives(http,execute,skillRoot) {
           keys=["answer","candidates"];
           constraints={candidates:{type:"array",items:{type:"string",maxLength:340},maxItems:3}};
         }
-        messages[0].content+=companyLanguageRule(record.profile.locale)+marketGuidance(meeting?objective.room?.at(-1)?.question:objective.goal,market);
+        messages[0].content+=companyLanguageRule(record.profile.locale)+marketGuidance(meeting?objective.room?.at(-1)?.question:objective.goal,market,meeting?objective.goal:"");
         check(Buffer.byteLength(JSON.stringify(messages))<11000,"opc_limit");
         current();
         const parent=objective.initiative ? objective.calls.findLast(c=>c.role==="ken") : objective.calls[objective.autoTeam && !objective.reuse?1:0];

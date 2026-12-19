@@ -1,4 +1,13 @@
 {
+  "kenGoal.invest.title": "投資と取引",
+  "kenGoal.invest.market": "どの市場ですか？",
+  "kenGoal.invest.goal": "目標と投資期間",
+  "kenGoal.invest.assets": "資産や株式の種類",
+  "kenGoal.invest.style": "投資スタイル",
+  "kenGoal.invest.risk": "リスク許容度と損失上限",
+  "kenGoal.invest.hint": "空欄の項目は Ken が提案します。シミュレーション専用です。",
+  "kenGoal.invest.region": "地域に基づく候補",
+  "kenGoal.invest.reuse": "前回の設定を使う",
   "native.accountChat.legacyCode": "メールで確認コードを送信（パスワード未設定のアカウントのみ）",
   "native.accountChat.deviceLogin": "新規登録またはサインイン",
   "native.accountChat.browserOpen": "ブラウザで開く",

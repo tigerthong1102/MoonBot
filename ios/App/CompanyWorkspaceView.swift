@@ -385,10 +385,63 @@ private struct KenPlanSection: View {
     @FocusState private var editingQuestion: Bool
     @State private var question = ""
     @State private var confirmedQuestion: String?
-    private var request: String? { question.isEmpty ? nil : question }
+    @State private var investment = InvestmentBrief()
+
+    private static let investmentLabels: [String: [String: String]] = {
+        guard let url = Bundle.main.url(forResource: "ken-investment", withExtension: "json"),
+              let data = try? Data(contentsOf: url),
+              let rows = try? JSONDecoder().decode([String: [String: String]].self, from: data) else { return [:] }
+        return rows
+    }()
+
+    private func investmentLabel(_ key: String) -> String {
+        let code = AppLanguage.companyDefault(for: locale).companyCode
+        if let value = Self.investmentLabels[code]?[key] { return value }
+        return String(localized: String.LocalizationValue("kenGoal.invest." + key), locale: locale)
+    }
+    private var suggestedRegion: String? {
+        guard let id = Locale.autoupdatingCurrent.region?.identifier, id.count == 2, id != "ZZ" else { return nil }
+        return locale.localizedString(forRegionCode: id)
+    }
+    private var composedQuestion: String {
+        investment.composed(question, region: suggestedRegion, label: investmentLabel)
+    }
+    private var request: String? { composedQuestion.isEmpty ? nil : composedQuestion }
+
+    @ViewBuilder private var investmentSettings: some View {
+        Toggle(isOn: $investment.enabled) { Text(verbatim: investmentLabel("title")) }
+            .accessibilityIdentifier("ken-investment")
+        if investment.enabled {
+            Text(verbatim: investmentLabel("hint"))
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+            let saved = InvestmentBrief.previous(previous?.question, translations: Array(Self.investmentLabels.values), label: investmentLabel)
+            if !saved.isEmpty {
+                Button { investment.answers = saved } label: { Text(verbatim: investmentLabel("reuse")) }
+            }
+            ForEach(InvestmentBrief.fields, id: \.self) { key in
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(verbatim: investmentLabel(key)).font(.subheadline.weight(.medium))
+                        .accessibilityHidden(true)
+                    TextField("", text: Binding(
+                        get: { investment.answers[key] ?? "" },
+                        set: { investment.answers[key] = $0 }
+                    ))
+                    .textFieldStyle(.roundedBorder)
+                    .accessibilityLabel(Text(verbatim: investmentLabel(key)))
+                    .accessibilityIdentifier("ken-investment-" + key)
+                    if key == "market", (investment.answers[key] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                       let region = suggestedRegion {
+                        Text(verbatim: investmentLabel("region") + " · " + region)
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
+                }
+            }
+        }
+    }
     private var fits: Bool {
         guard let goal else { return true }
-        return CompanyAction.fitsContext(goal: goal, question: question,
+        return CompanyAction.fitsContext(goal: goal, question: composedQuestion,
                                          draft: contextFrom == nil ? nil : previous, outcome: sharedOutcome, businessType: business)
     }
     private var ready: Bool {
@@ -434,6 +487,7 @@ private struct KenPlanSection: View {
                     .lineLimit(1...5)
                     .focused($editingQuestion)
                     .accessibilityIdentifier("ken-question")
+                if slots > 0 { investmentSettings }
                 if slots > 0, let area = company.marketArea {
                     let line = String(localized: "business.marketPrompt", locale: locale).replacingOccurrences(of: "◇", with: area)
                     let next = CompanyAction.appendingMarketLine(line, to: question)
@@ -492,7 +546,7 @@ private struct KenPlanSection: View {
                     Text("Drafts left for this goal")
                     Text(verbatim: String(slots))
                     Spacer()
-                    Text(verbatim: "\(question.utf16.count)/600").foregroundStyle(question.utf16.count > 600 ? Color.red : Color.secondary)
+                    Text(verbatim: "\(composedQuestion.utf16.count)/600").foregroundStyle(composedQuestion.utf16.count > 600 ? Color.red : Color.secondary)
                 }.font(.caption)
             } else if business == nil {
                 Text("Ken sends only the displayed goal for one Managed AI plan. Review it before use.")

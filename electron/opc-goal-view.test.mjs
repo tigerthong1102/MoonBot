@@ -110,7 +110,7 @@ it.each(["en","vi"])("lists the full local inventory, retains the explicit pick 
     expect(select.value).toBe("");
     expect(select.options[1].disabled).toBe(true);
     expect(select.options[1].textContent).toContain(goalText(locale,"kenGoal.localUnavailable"));
-    const role=view.querySelector('input[type="checkbox"]:not(:disabled)');
+    const role=view.querySelector('[data-ken-roles] input[type="checkbox"]:not(:disabled)');
     role.checked=true;
     role.dispatchEvent(new Event("input",{bubbles:true}));
     expect(plan.disabled).toBe(true);
@@ -364,7 +364,8 @@ it("keeps direct questions out of draft approval and shows only answered follow-
   expect(view.textContent).toContain("This is why.");
   expect(view.textContent).not.toContain("Unverified text");
   expect(view.querySelector("h3").textContent).toBe(goalText("en","kenGoal.direct"));
-  expect(view.querySelector('input[type="checkbox"]')).toBeNull();
+  expect(view.querySelector('input[type="checkbox"]:not([data-invest-toggle])')).toBeNull();
+  expect(view.querySelector("[data-invest-toggle]").checked).toBe(false);
   expect(view.textContent).toContain(goalText("en","kenGoal.archiveChat"));
   expect(view.querySelector("textarea")).not.toBeNull();
 });
@@ -494,7 +495,7 @@ it.each(["savePlace","lookup"])("keeps an unsent plan through %s only within thi
   expect(old.querySelector("details opc-picker [data-select-trigger]").getAttribute("aria-label")).toBe(en["kenGoal.formation"]);
   const goal=() => form().querySelector("textarea");
   const model=() => form().querySelector(':scope > label select');
-  const role=()=>[...form().querySelectorAll('input[type="checkbox"]')].find(x=>!x.disabled);
+  const role=()=>[...form().querySelectorAll('[data-ken-roles] input[type="checkbox"]')].find(x=>!x.disabled);
   goal().value="Custom goal";
   await vi.waitFor(()=>expect(model().options.length).toBe(2));
   model().value="local:1b";

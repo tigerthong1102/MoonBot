@@ -39,6 +39,8 @@ export function localCompanyWindow({ powerMonitor, language, unavailable, skin =
       const locale = language();
       const selectedSkin = skin();
       url.searchParams.set("lang",locale);
+      const region=app.getLocaleCountryCode?.();
+      if (/^[A-Z]{2}$/.test(region??"")) url.searchParams.set("region",region);
       url.searchParams.set("skin",isKnownSkin(selectedSkin) ? selectedSkin : "midnight");
       url.searchParams.set("heading",t("native.menu.localCompany"));
       url.searchParams.set("error",t("native.menu.companyError"));

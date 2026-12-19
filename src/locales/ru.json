@@ -1,4 +1,13 @@
 {
+  "kenGoal.invest.title": "Инвестиции и торговля",
+  "kenGoal.invest.market": "Какой рынок?",
+  "kenGoal.invest.goal": "Цель и срок",
+  "kenGoal.invest.assets": "Активы или типы акций",
+  "kenGoal.invest.style": "Стиль инвестирования",
+  "kenGoal.invest.risk": "Допустимый риск и предел убытков",
+  "kenGoal.invest.hint": "Ken предложит варианты для пустых полей. Только симуляция.",
+  "kenGoal.invest.region": "Предложение по региону",
+  "kenGoal.invest.reuse": "Использовать прежние настройки",
   "native.accountChat.legacyCode": "Отправить код на почту (только для аккаунтов без пароля)",
   "native.accountChat.deviceLogin": "Регистрация или вход",
   "native.accountChat.browserOpen": "Открыть в браузере",

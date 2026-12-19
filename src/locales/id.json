@@ -1,4 +1,13 @@
 {
+  "kenGoal.invest.title": "Investasi dan perdagangan",
+  "kenGoal.invest.market": "Pasar mana?",
+  "kenGoal.invest.goal": "Tujuan dan jangka waktu",
+  "kenGoal.invest.assets": "Aset atau jenis saham",
+  "kenGoal.invest.style": "Gaya investasi",
+  "kenGoal.invest.risk": "Toleransi risiko dan batas kerugian",
+  "kenGoal.invest.hint": "Ken dapat memberi saran untuk kolom kosong. Hanya simulasi.",
+  "kenGoal.invest.region": "Saran wilayah",
+  "kenGoal.invest.reuse": "Gunakan pengaturan sebelumnya",
   "room.council": "Dewan AI",
   "room.councilCritique": "Sertakan sesi kritik",
   "server.roomCouncil.textOnly": "Dewan hanya menerima teks. Hapus lampiran dan kirim ulang pertanyaan.",

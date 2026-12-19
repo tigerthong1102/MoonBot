@@ -1,4 +1,13 @@
 {
+  "kenGoal.invest.title": "Інвестиції та торгівля",
+  "kenGoal.invest.market": "Який ринок?",
+  "kenGoal.invest.goal": "Мета й термін",
+  "kenGoal.invest.assets": "Активи або типи акцій",
+  "kenGoal.invest.style": "Стиль інвестування",
+  "kenGoal.invest.risk": "Ставлення до ризику та межа втрат",
+  "kenGoal.invest.hint": "Ken запропонує варіанти для порожніх полів. Лише симуляція.",
+  "kenGoal.invest.region": "Пропозиція за регіоном",
+  "kenGoal.invest.reuse": "Використати попередні налаштування",
   "cloudBuy.signIn.invalidEmail": "Введіть адресу електронної пошти, наприклад name@example.com.",
   "cloudBuy.signIn.codeLabel": "Введіть 8-значний код, надісланий на адресу {email}.",
   "native.accountChat.legacyCode": "Надіслати код на пошту (лише для облікових записів без пароля)",

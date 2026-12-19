@@ -1,4 +1,13 @@
 {
+  "kenGoal.invest.title": "निवेश और ट्रेडिंग",
+  "kenGoal.invest.market": "कौन सा बाज़ार?",
+  "kenGoal.invest.goal": "लक्ष्य और समय सीमा",
+  "kenGoal.invest.assets": "संपत्तियाँ या शेयरों के प्रकार",
+  "kenGoal.invest.style": "निवेश की शैली",
+  "kenGoal.invest.risk": "जोखिम सहने की क्षमता और नुकसान की सीमा",
+  "kenGoal.invest.hint": "खाली जगहों के लिए Ken सुझाव दे सकता है। केवल सिमुलेशन।",
+  "kenGoal.invest.region": "क्षेत्र के अनुसार सुझाव",
+  "kenGoal.invest.reuse": "पिछली सेटिंग इस्तेमाल करें",
   "cloudBuy.signIn.invalidEmail": "ईमेल पता इस तरह दर्ज करें, जैसे name@example.com।",
   "cloudBuy.signIn.codeLabel": "{email} पर भेजा गया 8 अंकों का कोड दर्ज करें।",
   "native.accountChat.legacyCode": "ईमेल पर कोड भेजें (सिर्फ़ बिना पासवर्ड वाले खातों के लिए)",

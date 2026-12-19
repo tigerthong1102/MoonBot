@@ -1,4 +1,13 @@
 {
+  "kenGoal.invest.title": "Đầu tư và giao dịch",
+  "kenGoal.invest.market": "Bạn muốn tham gia thị trường nào?",
+  "kenGoal.invest.goal": "Mục tiêu và thời hạn",
+  "kenGoal.invest.assets": "Loại tài sản hoặc cổ phiếu",
+  "kenGoal.invest.style": "Phong cách đầu tư",
+  "kenGoal.invest.risk": "Mức chịu rủi ro và giới hạn lỗ",
+  "kenGoal.invest.hint": "Ken sẽ đề xuất phần bạn để trống. Chỉ mô phỏng.",
+  "kenGoal.invest.region": "Gợi ý theo khu vực",
+  "kenGoal.invest.reuse": "Dùng lại thiết lập trước",
   "native.accountChat.legacyCode": "Gửi mã qua email (chỉ dành cho tài khoản chưa có mật khẩu)",
   "native.accountChat.deviceLogin": "Đăng ký hoặc đăng nhập",
   "native.accountChat.browserOpen": "Mở trong trình duyệt",

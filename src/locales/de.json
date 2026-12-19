@@ -1,4 +1,13 @@
 {
+  "kenGoal.invest.title": "Anlegen und Handeln",
+  "kenGoal.invest.market": "Welcher Markt?",
+  "kenGoal.invest.goal": "Ziel und Zeithorizont",
+  "kenGoal.invest.assets": "Anlagen oder Aktienarten",
+  "kenGoal.invest.style": "Anlagestil",
+  "kenGoal.invest.risk": "Risikobereitschaft und Verlustgrenze",
+  "kenGoal.invest.hint": "Ken ergänzt leere Felder mit Vorschlägen. Nur eine Simulation.",
+  "kenGoal.invest.region": "Regionaler Vorschlag",
+  "kenGoal.invest.reuse": "Bisherige Einstellungen übernehmen",
   "cloudBuy.signIn.invalidEmail": "Gib eine E-Mail-Adresse im Format name@example.com ein.",
   "cloudBuy.signIn.codeLabel": "Gib den 8-stelligen Code ein, der an {email} gesendet wurde.",
   "native.accountChat.legacyCode": "Code per E-Mail senden (nur für Konten ohne Passwort)",

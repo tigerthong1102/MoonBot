@@ -39,6 +39,7 @@ targets:
     sources:
       - path: App
         excludes: ["GoogleService-Info.plist"]
+      - path: ../shared/localization/ken-investment.json
       - path: AppShared
       - path: Shared
     postBuildScripts:

@@ -1,4 +1,13 @@
 {
+  "kenGoal.invest.title": "投資與交易",
+  "kenGoal.invest.market": "想投資哪個市場？",
+  "kenGoal.invest.goal": "目標與期限",
+  "kenGoal.invest.assets": "資產或股票類型",
+  "kenGoal.invest.style": "投資風格",
+  "kenGoal.invest.risk": "風險承受度與虧損上限",
+  "kenGoal.invest.hint": "留白的部分由 Ken 提供建議。僅供模擬。",
+  "kenGoal.invest.region": "地區建議",
+  "kenGoal.invest.reuse": "沿用上次設定",
   "native.accountChat.legacyCode": "傳送電子郵件驗證碼（僅限未設定密碼的帳號）",
   "native.accountChat.deviceLogin": "註冊或登入",
   "native.accountChat.browserOpen": "在瀏覽器中開啟",

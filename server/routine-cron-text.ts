@@ -1,8 +1,10 @@
+import { cronMonth, cronWeekday } from "../shared/cron-calendar.ts";
+import { shippedLanguages } from "../shared/localization/languages.ts";
 import { cronPreset, type CronPreset } from "../shared/cron-label.ts";
 import { plainTimeZone } from "../shared/plain-time-zone.ts";
 import type { RoutineCronSchedule } from "../shared/routine-schedule.ts";
 import { byLanguage } from "./language.ts";
-import { serverLine, type ServerLineKey } from "./server-lines.ts";
+import { hasLocalizedServerLine, serverLine, type ServerLineKey } from "./server-lines.ts";
 
 type Nth = Extract<CronPreset, { kind: "monthlyNth" }>["nth"];
 const NTH: Record<Nth, ServerLineKey> = {
@@ -14,32 +16,34 @@ const NTH_WEEKEND: Record<Nth, ServerLineKey> = {
   4: "server.routines.cron.nthWeekend.fourth", 5: "server.routines.cron.nthWeekend.fifth", last: "server.routines.cron.nthWeekend.last",
 };
 
-/** A Chinese line must name its weekday, the month and the zone in Chinese: the table inside `presetText` has no
- * Chinese entry, so those words came out in English. */
-const lineLocale = (language: string | undefined) =>
-  byLanguage({ en: "en-US", de: "de-DE", "pt-br": "pt-BR", zh: "zh-CN", "zh-tw": "zh-TW" }, language);
+const locales = { ...Object.fromEntries(shippedLanguages.map(row => [row.id, row.tag])), en: "en-US" };
 
-function presetText(preset: CronPreset, language: string | undefined): string {
-  const locale = byLanguage({ en: "en-US", de: "de-DE", "pt-br": "pt-BR", "zh-tw": "zh-TW" }, language);
-  const time = locale === "en-US" ? preset.time.replace(/^0(?=\d:)/, "") : preset.time;
-  const weekdayName = (day: number) => new Intl.DateTimeFormat(lineLocale(language), { weekday: "long", timeZone: "UTC" }).format(Date.UTC(2023, 0, 1 + day));
-  // Chinese writes the month with its marker ("3月") rather than the word ("三月"), which is what the line expects.
-  const monthName = (month: number) => new Intl.DateTimeFormat(lineLocale(language), { month: lineLocale(language).startsWith("zh") ? "short" : "long", timeZone: "UTC" }).format(Date.UTC(2023, month, 1));
+function presetKey(preset: CronPreset): ServerLineKey {
   switch (preset.kind) {
-    case "everyDay": return serverLine(language, "server.routines.cron.everyDay", { time });
-    case "monthlyLastDay": return serverLine(language, "server.routines.cron.monthlyLastDay", { time });
-    case "monthlyDay": return serverLine(language, "server.routines.cron.monthlyDay", { day: preset.day, time });
-    case "yearly": return serverLine(language, "server.routines.cron.yearly", { month: monthName(preset.month), day: preset.day, time });
-    case "weekdays": return serverLine(language, "server.routines.cron.weekdays", { time });
-    case "weekly": return serverLine(language, preset.weekday === 0 || preset.weekday === 6 ? "server.routines.cron.weeklySaturdaySunday" : "server.routines.cron.weekly", { weekday: weekdayName(preset.weekday), time });
-    case "monthlyNth": return serverLine(language, (preset.weekday === 0 || preset.weekday === 6 ? NTH_WEEKEND : NTH)[preset.nth], { weekday: weekdayName(preset.weekday), time });
+    case "everyDay": return "server.routines.cron.everyDay";
+    case "monthlyLastDay": return "server.routines.cron.monthlyLastDay";
+    case "monthlyDay": return "server.routines.cron.monthlyDay";
+    case "yearly": return "server.routines.cron.yearly";
+    case "weekdays": return "server.routines.cron.weekdays";
+    case "weekly": return preset.weekday === 0 || preset.weekday === 6 ? "server.routines.cron.weeklySaturdaySunday" : "server.routines.cron.weekly";
+    case "monthlyNth": return (preset.weekday === 0 || preset.weekday === 6 ? NTH_WEEKEND : NTH)[preset.nth];
   }
 }
 
 export function routineCronText(schedule: RoutineCronSchedule, language?: string): string {
   const preset = cronPreset(schedule.expression);
-  const text = preset ? presetText(preset, language) : serverLine(language, "server.routines.cron.raw", { expression: schedule.expression });
-  return `${text} ${plainTimeZone(schedule.timeZone, lineLocale(language))}`;
+  const key = preset ? presetKey(preset) : "server.routines.cron.raw";
+  const locale = hasLocalizedServerLine(language, key) ? byLanguage(locales, language) : "en-US";
+  const params: Record<string, string | number> = {};
+  if (!preset) {
+    params.expression = schedule.expression;
+  } else {
+    params.time = locale === "en-US" ? preset.time.replace(/^0(?=\d:)/, "") : preset.time;
+    if ("weekday" in preset) params.weekday = cronWeekday(locale, preset.weekday);
+    if ("day" in preset) params.day = preset.day;
+    if ("month" in preset) params.month = cronMonth(locale, preset.month, "date");
+  }
+  return `${serverLine(language, key, params)} ${plainTimeZone(schedule.timeZone, locale)}`;
 }
 
 export function formatInstant(at: number, timeZone: string): string {

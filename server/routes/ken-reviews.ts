@@ -1,3 +1,4 @@
+import type { Snapshot } from "../../shared/ken-cycle.ts";
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -149,7 +150,7 @@ export function kenReviews(input: Host) {
           ratings: s.people.filter(p => s.config.advisers.includes(p.id)).map(p => ({
             id: p.id, scores: performance(records(s), p, s.config.warning),
           })),
-        } });
+        } } satisfies Snapshot);
       }
       if (!action.success) return json(res, 400, { error: "invalid" });
       const { revision, key, action: type, data, approval } = action.data;

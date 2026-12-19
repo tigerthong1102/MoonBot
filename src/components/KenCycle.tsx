@@ -3,21 +3,8 @@ import { intlLocale, t } from "@/lib/i18n";
 import { Select } from "./Select";
 import { api } from "@/state/api";
 import type { Group } from "@/state/store";
-import type { Mandate, Result } from "../../server/ken-review";
-import type { Adviser, performance } from "../../server/ken-economics";
+import type { Adviser, Mandate, Snapshot } from "../../shared/ken-cycle";
 
-type Seat = Adviser & { name: string; chair: boolean };
-type Snapshot = {
-  seats: Seat[];
-  closed: boolean;
-  shared?: string;
-  excerpt?: string;
-  schedule?: {
-    key: string; revision: number; state: "waiting" | "running" | "paused" | "blocked"; due: number;
-    config: Mandate; members: Adviser[]; last?: Result; count: number; pending: boolean;
-    ratings: { id: string; scores: ReturnType<typeof performance> }[];
-  };
-};
 const chip = "ui-button touch:min-h-11 text-sm";
 const field = "ui-input block w-full min-w-0 mt-1 p-2 bg-control rounded-lg";
 const stateLabel = { waiting: "task.waiting", paused: "routines.pausedSchedule", running: "kenGoal.running", blocked: "kenGoal.blocked" } as const;

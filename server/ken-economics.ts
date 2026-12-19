@@ -1,3 +1,4 @@
+import type { Adviser } from "../shared/ken-cycle.ts";
 import { z } from "zod";
 import { containsTwinCredential } from "../shared/ai-twin-sensitive.ts";
 import { redactSecretsInText } from "./redact.ts";
@@ -80,13 +81,7 @@ export function opportunities(b: Books) {
     risks, options: shortlist, feasible: ranked.length };
 }
 
-export interface Adviser {
-  id: string;
-  model: string;
-  instance: string;
-  connection?: string;
-  specialty: string;
-}
+export type { Adviser };
 export type Forecast = Pick<Adviser, "id" | "model" | "instance" | "connection"> & { probabilities: (number | null)[] };
 export type Observation = { asOf: number; source: string; headroom: number };
 export type Review = Observation & { forecasts: Forecast[] };

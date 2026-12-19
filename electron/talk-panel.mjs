@@ -82,7 +82,7 @@ const card=document.getElementById("card"),label=document.getElementById("label"
 function render(view){
   document.documentElement.lang=view.lang;
   document.documentElement.dir=view.dir;
-  text.dir=view.state==="reply"?"auto":view.dir;
+  text.dir=view.state==="error"||!view.text?view.dir:"auto";
   document.body.className=["on",view.state,view.theme].filter(Boolean).join(" ");
   label.textContent=(view.labels||LABELS)[view.state]||"";
   document.getElementById("close").setAttribute("aria-label",view.dismiss||"Dismiss");

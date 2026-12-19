@@ -4,6 +4,7 @@ import { EventEmitter } from "node:events";
 import { existsSync, readFileSync } from "node:fs";
 import test, { mock } from "node:test";
 import { fileURLToPath } from "node:url";
+import vm from "node:vm";
 import nativeText from "./native-text.cjs";
 import { TALK_LABELS, TALK_PANEL, createTalkPanel, isTalkPanel, replyPreview, talkPanelBounds, talkPanelHtml } from "./talk-panel.mjs";
 
@@ -111,6 +112,29 @@ test("later renders resize without showing again, and use only the latest view",
   await flush();
   assert.deepEqual(painted(made[0]), { state: "reply", text: "Hi there", ...englishLabels });
   assert.deepEqual(made[0].calls.filter(c => c[0] === "showInactive").length, 1);
+});
+
+test("speech and replies choose their text direction through every state while notices follow the interface", () => {
+  const nodes = {
+    card: { addEventListener() {}, getBoundingClientRect: () => ({ height: 56 }) },
+    close: { addEventListener() {}, setAttribute() {} },
+    text: {}, label: {},
+  };
+  const document = { documentElement: {}, body: {}, getElementById: id => nodes[id] };
+  const script = talkPanelHtml("AAAA").split("<script>")[1].split("</script>")[0];
+  const render = vm.runInNewContext(script + "\nrender", { document });
+  for (const [lang, dir, text] of [["fa", "rtl", "Ready?"], ["en", "ltr", "آماده‌ای؟"]]) {
+    for (const state of ["listening", "sending", "thinking", "reply", "needs-you", "still-working"]) {
+      render({ lang, dir, state, text });
+      assert.equal(document.documentElement.dir, dir);
+      assert.equal(nodes.text.dir, "auto", state);
+    }
+    render({ lang, dir, state: "error", text: "StartupBot" });
+    assert.equal(nodes.text.dir, dir);
+    render({ lang, dir, state: "listening", text: "", release: "Release" });
+    assert.equal(nodes.text.dir, dir);
+    assert.equal(nodes.text.textContent, "Release");
+  }
 });
 
 test("the page shows reply text as plain text, never HTML", () => {

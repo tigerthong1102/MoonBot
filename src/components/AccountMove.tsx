@@ -44,15 +44,17 @@ export function moveMenuItems(line: AccountMoveLine | null, { retrying = false, 
   onClose: () => void;
 }): SidebarMenuItem[] {
   if (!line) return [];
+  const keepTogether = line.place ? undefined : t("cloudSetup.myCloud");
   if (line.kind === "failed") {
     const title = failingWhy(line, unanswered);
-    if (!line.retry) return [{ key: "cloud-move", label: accountMoveWords("failed", line.place)!, title, note: title, wrap: true, icon: <CloudAlert size={16} className="text-warning" />, onSelect: onOpen }];
+    if (!line.retry) return [{ key: "cloud-move", label: accountMoveWords("failed", line.place)!, title, note: title, wrap: true, keepTogether, icon: <CloudAlert size={16} className="text-warning" />, onSelect: onOpen }];
     return [{
       key: "cloud-move",
       label: line.place ? t("sidebar.account.moveRetryNamed", { place: line.place }) : t("sidebar.account.moveRetry"),
       title,
       note: title,
       wrap: true,
+      keepTogether,
       icon: retrying ? <Loader2 size={16} className="animate-spin" /> : <RefreshCw size={16} className="text-warning" />,
       disabled: retrying,
       keepOpen: true,
@@ -61,9 +63,9 @@ export function moveMenuItems(line: AccountMoveLine | null, { retrying = false, 
   }
   if (line.kind === "sending") return [{ key: "cloud-move", label: accountMoveWords("sending", line.place)!, title: line.text, icon: <Loader2 size={16} className="animate-spin" />, onSelect: onOpen }];
   return [
-    { key: "cloud-move", label: line.text, ...(line.extra.length ? { note: line.extra.join(" ") } : {}), wrap: true, icon: <CloudCheck size={16} />, onSelect: onOpen },
-    ...(line.phone && onPairPhone ? [{ key: "cloud-move-phone", label: t("cloudSend.move.phone"), icon: <Smartphone size={16} />, onSelect: onPairPhone }] : []),
-    { key: "cloud-move-close", label: t("sidebar.account.moveDismiss"), icon: <X size={16} />, onSelect: onClose },
+    { key: "cloud-move", label: line.text, ...(line.extra.length ? { note: line.extra.join(" ") } : {}), wrap: true, keepTogether, icon: <CloudCheck size={16} />, onSelect: onOpen },
+    ...(line.phone && onPairPhone ? [{ key: "cloud-move-phone", label: t("cloudSend.move.phone"), wrap: true, keepTogether, icon: <Smartphone size={16} />, onSelect: onPairPhone }] : []),
+    { key: "cloud-move-close", label: t("sidebar.account.moveDismiss"), wrap: true, icon: <X size={16} />, onSelect: onClose },
   ];
 }
 

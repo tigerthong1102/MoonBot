@@ -61,3 +61,27 @@ it("puts what a one-line row leaves out in its tooltip, drawn the same as every 
   expect(look("cloud-move")).toBe(look("settings"));
   expect(row("cloud-move")).toContain('<span class="flex-1 truncate">Try My Cloud move again</span>');
 });
+
+it("keeps a multiword destination together without rewriting its label or its note", () => {
+  const html = render([
+    { key: "move", label: "الانتقال إلى My Cloud", note: "My Cloud انتهى", keepTogether: "My Cloud", wrap: true, onSelect: () => {} },
+    { key: "pair", label: "Pair with My Cloud", keepTogether: "My Cloud", wrap: true, onSelect: () => {} },
+    { key: "other", label: "My Cloud", onSelect: () => {} },
+  ]);
+  expect(html.match(/<bdi[^>]*class="[^"]*inline-block[^"]*"[^>]*>My Cloud<\/bdi>/g)).toHaveLength(3);
+  expect(html).toContain(">My Cloud</span>");
+});
+
+it.each([
+  ["Đám mây của tôi", "“Đám mây của tôi”"],
+  ["Meine Cloud", "„Meine Cloud“"],
+  ["Моя хмара", "«Моя хмара»"],
+])("keeps paired quotation marks with %s on narrow screens", (term, quoted) => {
+  const html = render([
+    { key: "move", label: quoted + " / " + term, note: quoted + ".", keepTogether: term, wrap: true, onSelect: () => {} },
+  ]);
+  const groups = [...html.matchAll(/<bdi[^>]*>([^<]*)<\/bdi>/g)].map(match => match[1]);
+  expect(groups).toEqual([term, term, term]);
+  const pairs = [...html.matchAll(/<span class="inline-block [^"]*">([^<])<bdi>([^<]*)<\/bdi>([^<])<\/span>/g)];
+  expect(pairs.map(([, open, label, close]) => open + label + close)).toEqual([quoted, quoted]);
+});

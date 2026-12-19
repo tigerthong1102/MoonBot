@@ -97,6 +97,33 @@ describe("Ken operating review", () => {
     expect(rankAdvisers([people[3], people[1]], [], 60, "treasury")[0].person.id).toBe("cash");
   });
 
+  it("prices a conditional loss separately from the missing trigger evidence", () => {
+    const b = statement();
+    b.risks[0].local = { source: "Inspection", asOf: b.asOf, condition: "uncertain", days: 30, trials: 40, affected: 20 };
+    const evidence = evidenceReview(b, opportunities(b));
+    expect(evidence.checks[0]).toMatchObject({ criticalPct: 8, cases: [{
+      origin: "ledger", net: 21, triggerThresholdPct: 16, condition: "uncertain",
+    }] });
+    expect(evidence.checks[1].cases).toHaveLength(0);
+    const { s } = fixture();
+    b.risks[0].local.asOf++;
+    expect(() => ingest(s, b, first)).toThrow();
+  });
+
+  it("retains blind votes and rotates one challenge only on closely aligned complete forecasts", async () => {
+    const { s, host, calls } = fixture();
+    const d = host.dispatch();
+    for (let i = 0; i < 2; i++) {
+      const b = statement(i);
+      ingest(s, b, b.asOf);
+      await processDue(s, b.asOf, { ...host, dispatch: () => ({ ...d, ask: async (who, stage, prompt) =>
+        (await d.ask(who, stage, prompt)).replace("[90,null,50]", "[90,70,50]") }) });
+    }
+    expect(calls.filter(c => c.stage === "answer")).toHaveLength(4);
+    expect(calls.filter(c => c.stage === "critique").map(c => c.id).sort()).toEqual(["audit", "risk"]);
+    expect(s.results.every(r => r.advice.filter(v => v.critique).length === 1)).toBe(true);
+  });
+
   it("blocks unreconciled, stale or locked funds before calling any model", async () => {
     for (const patch of [{ statement: 121 }, { restricted: 121 }, { due: 71 }, {}]) {
       const { s, host, calls } = fixture();

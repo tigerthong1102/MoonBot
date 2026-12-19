@@ -44,7 +44,7 @@ export type Result = Review & {
   assignment: Assignment;
   accounts: z.infer<typeof account>;
   operations: z.infer<typeof operating>;
-  advice: (z.infer<typeof ballot> & { id: string; critique: z.infer<typeof challenge> })[];
+  advice: (z.infer<typeof ballot> & { id: string; critique?: z.infer<typeof challenge> })[];
   decision: z.infer<typeof ruling>;
   analysis: ReturnType<typeof opportunities>;
   rejectedAll: boolean;
@@ -82,6 +82,7 @@ export async function reviewPeriod(m: Mandate, b: Books, history: Result[], disp
   if (m.advisers.length && panel.length !== m.seats) throw new Error("Independent board unavailable");
   const previous = history.at(-1);
   const context = {
+    cashWarning: numbers.headroom <= m.warning, warningThresholdAboveFloor: m.warning,
     goal: m.goal, unit: m.unit, day: new Date(b.asOf).toISOString().slice(0, 10), status: dispatch.status,
     last: previous && { asOf: previous.asOf, cashAboveFloor: previous.headroom, plan: previous.decision.pick === null ? null : previous.analysis.options[previous.decision.pick] },
     daysSince: previous && (b.asOf - previous.asOf) / DAY,
@@ -119,13 +120,15 @@ export async function reviewPeriod(m: Mandate, b: Books, history: Result[], disp
       { ...data, duty: team.instructions }, valid),
   ]);
   const evidence = evidenceReview(b, analysis, m.twin);
-  const packet = { ...data, ledger, accounts, ...(m.twin ? { approvedOwner: {
+  const packet = { ...data, ledger, accounts, comparableCases: evidence.checks.filter(c => c.cases.length),
+    ...(m.twin ? { approvedOwner: {
     growth: m.twin.growth, risk: m.twin.risk, lessons: m.twin.lessons, excerpt: dispatch.shared,
-    comparableCases: evidence.checks.filter(c => c.cases.length),
   } } : {}) };
   const policy = directorMandate + (m.twin ? " " + twinMandate : "") +
     " Pick only an existing pick ID (not row position). expected is contribution less modeled risk and intervention cost at each horizon, not a guaranteed result. The table has already excluded offers without eligibility, sufficient capacity or available funds. Flag specific contradictions rather than assuming the ledger should include all operating documents. Prefer robust net value over unproductive idle cash. Treat assumptions as estimates. " +
-    "criticalPct is the break-even probability. A comparable case netRange is a sensitivity interval after prevention cost, never a new forecast. If it reverses the baseline check the source and opportunity cost. ";
+    "criticalPct is the break-even probability. A comparable case netRange is a sensitivity interval after prevention cost, never a new forecast. " +
+    "A risk label alone is not a verified trigger. For confirmed local conditions compare the net intervention benefit to baseline and the best competing intervention. " +
+    "For uncertain conditions use triggerThresholdPct as a sensitivity test, not evidence the trigger happened. Favor current, relevant observations over broad averages or stale owner memory. Avoid double counting.";
   const first = await complete(panel.map(async ({ person: p }, index) => {
     // Independent first ballots see the figures but not operations' recommendation.
     const rows = [...table.slice(index + 1), ...table.slice(0, index + 1)];
@@ -137,19 +140,26 @@ export async function reviewPeriod(m: Mandate, b: Books, history: Result[], disp
     return { id: p.id, ...vote };
   }));
   const debate = councilRound("critique", first.map(v => ({ seat: v.id, model: person(v.id).model, text: JSON.stringify(v) })));
-  const advice = await complete(first.map(async v => ({
-    ...v, critique: await call(person(v.id), "critique", challenge, policy + debate.instruction +
+  // Keep independent ballots. Rotate one challenger only when all recommendations
+  // and forecast bands agree, with no local counterexample or missing probability.
+  const aligned = first.length > 1 && first.every(v => v.pick === operations.pick) &&
+    !evidence.checks.some(x => x.cases.length) && horizons.every((_, i) => {
+      const estimates = first.map(v => v.probabilities[i]).filter((p): p is number => p != null);
+      return estimates.length === first.length && Math.max(...estimates) - Math.min(...estimates) <= 10;
+    });
+  const advice = await complete(first.map(async (v, index) => ({
+    ...v, critique: aligned && index !== history.length % first.length ? undefined : await call(person(v.id), "critique", challenge, policy + debate.instruction +
       ' Challenge the most consequential claim from another seat or operations. Price the strongest alternative and name the observation that would overturn your position. Keep your own conclusion unless evidence changes it. {"pick":0,"reason":"under 240 characters"}',
       { ...packet, operations, own: v.id, votes: debate.records }, valid),
   })));
   const decision = await call(chair, "decision", ruling, policy + chairMandate +
-    ' Choose null if evidence is insufficient. Cite the numbers, explain any rejection and give next owner/KPI and stop condition. {"pick":0,"basis":"under 320 characters","next":"under 150 characters","reverse":"under 150 characters"}',
+    ' Choose null if evidence is insufficient. Use job and protection names instead of indexes. Cite numbers, explain any rejection and give next owner/KPI and stop condition. {"pick":0,"basis":"under 320 characters","next":"under 150 characters","reverse":"under 150 characters"}',
     { ...packet, operations, advice, performance: panel.map(p => ({ id: p.person.id, record: p.record })) },
     d => d.pick === null || d.pick < table.length);
   const from = table[operations.pick]!, to = decision.pick === null ? null : table[decision.pick]!;
   return { ...current, assignment: team, accounts, operations, advice, decision, analysis, evidence,
     change: to && from.pick !== to.pick ? { from: from.pick, to: to.pick, cashDelta: to.cash - from.cash,
       expectedDelta: to.expected.map((v, i) => Number((v - from.expected[i]!).toFixed(6))) } : undefined,
-    rejectedAll: advice.length > 0 && advice.every(v => v.pick !== decision.pick && v.critique.pick !== decision.pick),
+    rejectedAll: advice.length > 0 && advice.every(v => v.pick !== decision.pick && v.critique?.pick !== decision.pick),
     forecasts: first.map(({ id, probabilities }) => ({ id, probabilities, model: person(id).model, instance: person(id).instance })) };
 }

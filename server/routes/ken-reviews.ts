@@ -16,14 +16,14 @@ interface Host {
   directory: string;
   store: Room;
   meter(room: GroupRecord, thread: string): Meter;
-  shared(room: GroupRecord, thread: string): { id: string; text?: string } | undefined;
+  shared(room: GroupRecord, thread: string, id?: string): { id: string; text?: string } | undefined;
   now?: () => number;
 }
 type Entry = Schedule & { key: string };
 const route = /^\/api\/ken-reviews\/([a-zA-Z0-9_-]{1,100})\/([a-zA-Z0-9_-]{1,100})$/;
 const change = z.strictObject({
   revision: z.number().int().nonnegative(), key: z.string().max(64),
-  action: z.enum(["setup", "statement", "close", "pause", "resume", "remove", "update"]),
+  action: z.enum(["setup", "statement", "close", "pause", "resume", "remove", "update", "discard"]),
   data: z.unknown().optional(),
   approval: z.array(z.strictObject({ id: z.string(), instance: z.string(), model: z.string() })).max(23).optional(),
 });
@@ -57,7 +57,7 @@ export function kenReviews(input: Host) {
       return v ? [{ id, model: v.model, instance: v.instance.instanceId, specialty: v.bot.title || v.bot.name,
         name: v.bot.name, chair: v.seat === "Ken" }] : [];
     });
-    return { state, meter, seats, shared: () => input.shared(room, threadId) };
+    return { state, meter, seats, shared: (id?: string) => input.shared(room, threadId, id) };
   }
   function validate(s: Schedule) {
     const c = current(s.groupId, s.threadId);
@@ -67,7 +67,7 @@ export function kenReviews(input: Host) {
           live.chair !== (p.id === s.config.chair)) throw new Error("Membership changed");
     }
     const shared = s.config.twin?.sharedId;
-    const lesson = shared ? c.shared() : undefined;
+    const lesson = shared ? c.shared(shared) : undefined;
     if (shared && (!lesson?.text || lesson.id !== shared)) throw new Error("Lesson unavailable");
     return { ...c, lesson };
   }
@@ -125,7 +125,7 @@ export function kenReviews(input: Host) {
     try {
       if (!action) {
         const c = current(groupId, threadId);
-        const shared = c.shared();
+        const shared = c.shared(s?.config.twin?.sharedId) ?? c.shared();
         return json(res, 200, { seats: c.seats, shared: shared?.id, excerpt: shared?.text, schedule: s && {
           key: s.key, revision: s.revision, state: s.state, due: s.due, config: s.config, failure: s.failure,
           pending: !!s.latest, members: s.people, count: s.results.length, last: s.results.at(-1),
@@ -159,6 +159,13 @@ export function kenReviews(input: Host) {
         const copy = { ...s, observations: [...s.observations] };
         if (type === "statement") ingest(copy, data, now());
         if (type === "close") recordClose(copy, data, now());
+        if (type === "discard") {
+          if (!copy.latest || (s.state !== "blocked" && s.state !== "paused")) throw new Error("Pause first");
+          copy.latest = undefined;
+          copy.state = "paused";
+          copy.failure = undefined;
+          copy.revision++;
+        }
         if (type === "resume") {
           validate(copy);
           copy.revision++;

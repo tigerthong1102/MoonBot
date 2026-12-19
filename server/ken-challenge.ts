@@ -21,7 +21,10 @@ export function evidenceReview(b: Books, a: ReturnType<typeof opportunities>, ow
   const checks = a.risks.flatMap(r => horizons.map((days, i) => {
     const avoidable = r.exposure[i]! * (r.avoidedBps / 10000);
     const criticalPct = avoidable > 0 ? 100 * r.cost / avoidable : null;
-    const cases = matched.filter(v => v.signal === r.signal && v.days === days).map(v => {
+    const local = r.local?.days === days ? [{ ...r.local, signal: r.signal, origin: "ledger" as const }] : [];
+    const ownerCases = matched.filter(v => v.signal === r.signal && v.days === days)
+      .map(v => ({ ...v, origin: "owner" as const, condition: r.local?.condition }));
+    const cases = [...local, ...ownerCases].map(v => {
       const rate = v.affected / v.trials;
       // Wilson interval, descriptive only. Do not average duplicate or overlapping samples.
       const z = 1.96, k = z * z / v.trials;
@@ -29,7 +32,9 @@ export function evidenceReview(b: Books, a: ReturnType<typeof opportunities>, ow
       const range = [-half, half].map(offset => (rate + k / 2 + offset) / (1 + k));
       const netRange = range.map(p => Number((p * avoidable - r.cost).toFixed(3)));
       const overturns = (netRange[0]! > 0 && r.net[i]! < 0) || (netRange[1]! < 0 && r.net[i]! > 0);
-      return { ...v, netRange, overturns };
+      const net = Number((rate * avoidable - r.cost).toFixed(4));
+      return { ...v, netRange, net, overturns,
+        triggerThresholdPct: rate > 0 && criticalPct !== null ? Number((criticalPct / rate).toFixed(3)) : null };
     });
     return { id: r.id, days, criticalPct: criticalPct === null ? null : Number(criticalPct.toFixed(4)), cases };
   }));

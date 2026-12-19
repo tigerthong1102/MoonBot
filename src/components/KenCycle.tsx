@@ -109,17 +109,28 @@ function Report({ data }: { data: NonNullable<Snapshot["schedule"]> }) {
   const plan = r.decision.pick == null ? null : r.analysis.options[r.decision.pick];
   return <section className="space-y-2 rounded-lg bg-control p-3">
     <strong>Ken · {data.count} · {new Date(r.asOf).toLocaleDateString()}</strong>
-    <p>{r.decision.basis}</p>
-    <p>{r.decision.next}</p><p>{r.decision.reverse}</p>
+    {r.headroom <= data.config.warning && <p role="status" className="text-warning">
+      {t("room.review.warning")} · {fmt(r.headroom)} ≤ {fmt(data.config.warning)} {data.config.unit}
+    </p>}
+    <p className="leading-relaxed">{r.decision.basis}</p>
+    <p><strong>{t("kenGoal.next")}</strong> · {r.decision.next}</p>
+    <p><strong>{t("room.review.risk")}</strong> · {r.decision.reverse}</p>
+    {r.evidence.checks.flatMap(v => v.cases.map((c, i) =>
+      <p className="rounded-md border border-hairline p-2 text-xs" key={v.id + "-" + v.days + "-" + i}>
+        <strong>{c.origin === "owner" ? "AI Twin" : t("room.kenSource")} · {c.source}</strong>
+        <br/>{c.signal} · {v.days} {t("settings.threadCleanup.retention.unit")} · {c.affected}/{c.trials}
+        {" (" + fmt(100 * c.affected / c.trials) + "%)"}
+      </p>))}
+
     <details><summary className="cursor-pointer">{t("room.kenSource")} · {r.source}</summary>
       <p>{r.accounts.warning}</p><p>{r.operations.constraint}</p>
-      {r.advice.map(a => <p key={a.id} className="my-2"><strong>{r.forecasts.find(f => f.id === a.id)?.model}</strong> · {a.reason} {a.critique.reason}</p>)}
+      {r.advice.map(a => <p key={a.id} className="my-2"><strong>{r.forecasts.find(f => f.id === a.id)?.model}</strong> · {a.reason} {a.critique?.reason}</p>)}
     </details>
     <div className="overflow-auto"><table className="w-full text-end text-xs tabular-nums"><thead><tr>
       <th className="text-start">{data.config.unit}</th>{[30,90,365].map(d => <th className="p-1" key={d}>{d} {t("settings.threadCleanup.retention.unit")}</th>)}</tr></thead><tbody>
       {plan && <tr><td className="text-start">{[...plan.jobs, plan.cover].filter(Boolean).join(" + ") || "—"}</td>{plan.expected.map((v,i) => <td className="p-1" key={i}>{fmt(v)}</td>)}</tr>}
       <tr><td className="text-start">{t("room.review.inaction")}</td>{r.analysis.costsOfInaction.map((v,i) => <td className="p-1" key={i}>{fmt(v)}</td>)}</tr>
-      {r.analysis.risks.map(v => <tr key={v.id}><td className="text-start">{v.signal}</td>{v.loss.map((loss,i) => <td key={i} className="p-1">{fmt(v.probabilityBps[i]! / 100)}% · {fmt(loss)}</td>)}</tr>)}
+      {r.analysis.risks.map(v => <tr key={v.id}><td className="text-start">{v.signal} · {v.source}</td>{v.loss.map((loss,i) => <td key={i} className="p-1">{fmt(v.probabilityBps[i]! / 100)}% · {fmt(loss)}</td>)}</tr>)}
     </tbody></table></div>
     {data.ratings.length > 0 && <details><summary className="cursor-pointer">{t("room.review.accuracy")} · 30 / 90 / 365</summary>
       {data.ratings.map(a => <p key={a.id} className="my-1 text-xs">{data.members.find(m => m.id === a.id)?.model} · {a.scores.map(v => v.score == null ? "—" : fmt(v.score) + " (" + v.samples + ")").join(" / ")}</p>)}
@@ -127,16 +138,16 @@ function Report({ data }: { data: NonNullable<Snapshot["schedule"]> }) {
   </section>;
 }
 
-export function KenCycle({ group }: { group: Group }) {
+export function KenCycle({ group, threadId }: { group: Group; threadId: string }) {
   const [expanded, open] = useState(false);
   const [snapshot, set] = useState<Snapshot>();
   const [edit, editing] = useState(false);
   const [busy, pending] = useState(false);
   const [error, fail] = useState(false);
-  const [confirm, removing] = useState(false);
+  const [confirm, removing] = useState<"remove" | "discard">();
   const s = snapshot?.schedule;
-  useEffect(() => { removing(false); }, [s?.key, s?.revision]);
-  const url = "/api/ken-reviews/" + group.id + "/" + group.threadId;
+  useEffect(() => { removing(undefined); }, [s?.key, s?.revision]);
+  const url = "/api/ken-reviews/" + group.id + "/" + threadId;
   const load = async () => set(await api<Snapshot>(url));
   useEffect(() => {
     if (!expanded || edit || busy) return;
@@ -155,7 +166,7 @@ export function KenCycle({ group }: { group: Group }) {
         key: s?.key ?? "", revision: s?.revision ?? 0, action, data: payload,
         approval: approval?.map(({ id, instance, model }) => ({ id, instance, model })),
       }) });
-      editing(false); removing(false);
+      editing(false); removing(undefined);
       await load();
     } catch { fail(true); } finally { pending(false); }
   }
@@ -179,13 +190,17 @@ export function KenCycle({ group }: { group: Group }) {
             </label>)}
         </>}
         <div className="flex flex-wrap gap-2">
-          {!s?.pending && s?.state !== "running" && <button type="button" className={chip} onClick={() => editing(true)}>{t(s ? "routines.edit" : "common.add")}</button>}
+          {!s?.pending && s?.state !== "running" && <button type="button" className={chip} onClick={() => editing(true)}>{t(s ? "routines.edit" : "common.add")} · {t("room.review.cycle")}</button>}
           {s && (s.state === "blocked" || s.state === "paused"
             ? <button type="button" className={chip} onClick={() => void post("resume")}>{t("routines.resume")}</button>
             : <button type="button" className={chip} onClick={() => void post("pause")}>{t("routines.pause")}</button>)}
-          {s && <button type="button" className={chip} onClick={() => confirm ? void post("remove") : removing(true)}>
-            {confirm ? t("routines.event.deleteConfirm", {title: s.config.goal}) : t("common.delete")}</button>}
-          {confirm && <button type="button" className={chip} onClick={() => removing(false)}>{t("common.cancel")}</button>}
+          {s && s.pending && (s.state === "paused" || s.state === "blocked") &&
+            <button type="button" className={chip} onClick={() => confirm === "discard" ? void post("discard") : removing("discard")}>
+              {confirm === "discard" ? t("routines.event.deleteConfirm", {title: t("room.review.ledger")})
+                : t("common.delete") + " · " + t("room.review.ledger")}</button>}
+          {s && <button type="button" className={chip} onClick={() => confirm === "remove" ? void post("remove") : removing("remove")}>
+            {confirm === "remove" ? t("routines.event.deleteConfirm", {title: s.config.goal}) : t("common.delete")}</button>}
+          {confirm && <button type="button" className={chip} onClick={() => removing(undefined)}>{t("common.cancel")}</button>}
         </div>
       </fieldset>)}
   </details>;

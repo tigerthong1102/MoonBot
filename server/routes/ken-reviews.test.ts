@@ -49,7 +49,7 @@ function make() {
         } };
     }) as Meter["eligible"],
   });
-  const open = () => kenReviews({ directory, store, meter, now: () => control.now, shared: () => ({ id: "excerpt", text: control.shared }) });
+  const open = () => kenReviews({ directory, store, meter, now: () => control.now, shared: (_room, _thread, id) => id === "excerpt" ? { id, text: control.shared } : { id: "later", text: "Later unrelated lesson" } });
   let host = open();
   async function request(body?: unknown, owner = true, thread = "task") {
     let code = 0, result: Record<string, any> = {};
@@ -90,6 +90,33 @@ it("runs a real timer tick after restart with owner consent and posts the report
   expect(x.calls).toHaveLength(4);
   expect((await x.submit("remove")).code).toBe(200);
   expect(JSON.parse(readFileSync(x.file, "utf8"))).toEqual([]);
+});
+
+it("pins the approved lesson when a newer answer exists and keeps scores after reapproval", async () => {
+  const x = make();
+  const data = { ...x.setup.data, twin: { sharedId: "excerpt", growth: "Margin", risk: "Low", lessons: [] } };
+  expect((await x.request({ ...x.setup, data })).code).toBe(200);
+  await x.submit("statement", x.statement);
+  expect((await x.submit("discard")).code).toBe(409);
+  await x.tick();
+  expect(x.calls.at(-1)).toContain("Earlier case");
+  expect(x.calls.at(-1)).not.toContain("Later unrelated lesson");
+  x.control.now += 7 * 86400000;
+  const fresh = { ...x.statement, source: "Bank B", asOf: x.control.now };
+  await x.submit("statement", fresh);
+  x.people[2].model = "different";
+  await x.tick();
+  expect((await x.request()).schedule?.state).toBe("blocked");
+  expect((await x.submit("discard")).code).toBe(200);
+  const { key, revision } = (await x.request()).schedule!;
+  expect((await x.request({ key, revision, action: "update", data: { ...data, first: x.control.now }, approval: x.people })).code).toBe(200);
+  await x.tick();
+  expect(x.calls).toHaveLength(4);
+  expect((await x.request()).schedule?.count).toBe(1);
+  await x.submit("statement", fresh);
+  await x.tick();
+  expect((await x.request()).schedule?.count).toBe(2);
+  expect(x.calls).toHaveLength(8);
 });
 
 it.each(["seat", "model", "close", "lesson", "cap", "crash"] as const)("blocks a stale or unauthorized schedule after %s", async reason => {

@@ -8,7 +8,7 @@ import { CouncilPicker } from "./CouncilPicker";
 
 import { boardRoster } from "./KenBoardSetup";
 import { RoomMoreMenu } from "./RoomMoreMenu";
-import { taskPhase } from "./KenTaskStatus";
+import { KenTaskStatus, taskPhase } from "./KenTaskStatus";
 import type { Group, GroupTask } from "@/state/store";
 
 vi.mock("./room-feed/use-room-feed", () => ({ useRoomFeed: () => false }));
@@ -77,6 +77,25 @@ it("shows the current task only, keeps stale edits out and never calls a reply c
     expect(dialog.querySelector("[role=alert]")).not.toBeNull();
     expect(dialog.querySelector("textarea")!.disabled).toBe(true);
   } finally { root.unmount(); container.remove(); }
+});
+
+it("binds operating reviews to the visible task when the group is focused elsewhere", async () => {
+  const root = createRoot(document.createElement("div"));
+  const group = { id: "team", threadId: "main", name: "Scope", kenBoardState: "ready" } as Group;
+  const task = { threadId: "fork", title: "Displayed", createdAt: 123 } as GroupTask;
+  try {
+    vi.stubGlobal("ogb", { platform: "darwin" });
+    save.mockResolvedValue({ seats: [] });
+    flushSync(() => root.render(createElement(KenTaskStatus, { group, task, close() {}, messages: [] })));
+    const review = document.querySelector<HTMLDetailsElement>("dialog details")!;
+    flushSync(() => { review.open = true; review.dispatchEvent(new Event("toggle")); });
+    await vi.waitFor(() => expect(save).toHaveBeenCalledWith("/api/ken-reviews/team/fork"));
+    expect(save).not.toHaveBeenCalledWith("/api/ken-reviews/team/main");
+  } finally {
+    root.unmount();
+    vi.unstubAllGlobals();
+    save.mockReset();
+  }
 });
 
 it("activates with one switch, preserves the question and requires a successful setup before enabling", async () => {

@@ -15,7 +15,13 @@ const dimensions = z.array(money).min(1).max(6);
 const offer = z.strictObject({
   id: code, revenue: money, cost: money, advance: money, credit: money, requires: dimensions, eligible: z.boolean(),
 }).refine(x => x.advance <= x.revenue && x.credit <= x.cost);
+const localObservation = z.strictObject({
+  source: note(120), asOf: timestamp, trials: z.number().int().min(1).max(1e6),
+  affected: z.number().int().nonnegative(), days: z.union([z.literal(30), z.literal(90), z.literal(365)]),
+  condition: z.enum(["confirmed", "uncertain"]),
+}).refine(v => v.affected <= v.trials);
 const risk = z.strictObject({
+  local: localObservation.optional(),
   id: code, signal: note(140), cost: money, avoidedBps: bps,
   exposure: z.tuple([money, money, money]), probabilityBps: z.tuple([bps, bps, bps]), source: note(120),
 }).refine(x => x.probabilityBps.every((p, i, all) => !i || p >= all[i - 1]!));
@@ -25,6 +31,7 @@ export const books = z.strictObject({
   receivables: money, floor: money, capacity: dimensions, limit: z.number().int().min(1).max(3),
   offers: z.array(offer).max(12), risks: z.array(risk).max(5), context: note(800),
 }).refine(x => x.offers.every(o => o.requires.length === x.capacity.length) &&
+  x.risks.every(r => !r.local || (r.local.asOf <= x.asOf && x.asOf - r.local.asOf <= 365 * DAY)) &&
   [x.offers, x.risks].every(rows => new Set(rows.map(r => r.id)).size === rows.length));
 export type Books = z.infer<typeof books>;
 export type Plan = { jobs: string[]; cover: string | null; cash: number; margin: number; expected: number[] };

@@ -25,6 +25,7 @@ export const PLACES_EVERY_MS = 60_000;
 export const RECONNECTING_MS = 2 * 60_000;
 /** The switch that turns this on (`features.allPlaces`) is read from this computer's server this often. */
 const FLAG_EVERY_MS = 60_000;
+const STARTUP_RETRY_MS = 2_000;
 /** A place that answers every minute has its last-seen time written this often, not each time. */
 const SEEN_EVERY_MS = 10 * 60_000;
 const TIMEOUT_MS = 10_000;
@@ -105,7 +106,7 @@ export function createOwnPlaces({ environments, fetch: fetchImpl, local, tunnels
   focused, changed, now = Date.now, startQuietMs = 0, log = () => {} }) {
   /** What each saved entry's place gave last, by the entry's id. */
   const held = new Map();
-  let flag = false, flagAt = -Infinity, flagAsking = null, self = null;
+  let flag = false, flagDue = -Infinity, flagAsking = null, self = null;
   let disk = null, loaded = false, scope = null, epoch = 0, reading = null;
   const neverAsked = now() - PLACES_EVERY_MS + startQuietMs;
   /** What the page was last told, as `said()` words it: a place that went offline only by time passing is told too. */
@@ -157,17 +158,25 @@ export function createOwnPlaces({ environments, fetch: fetchImpl, local, tunnels
 
   /** Reads the switch, and this computer's own identity with it, from this computer's server. */
   function checkFlag() {
-    if (flagAsking || now() - flagAt < FLAG_EVERY_MS) return;
-    flagAt = now();
+    if (flagAsking || now() < flagDue) return;
+    const first = flagDue === -Infinity;
+    flagDue = now() + FLAG_EVERY_MS;
     const get = async (route) => { const response = await local(route, { signal: AbortSignal.timeout(TIMEOUT_MS), headers: { accept: "application/json" } }); return response?.ok ? response.json() : null; };
     flagAsking = (async () => {
       const was = flag && Boolean(self);
+      let received = false;
       // A server that does not answer just now (it is starting) leaves the switch as it was.
       try {
         const config = await get("/api/config");
-        if (record(config)) flag = config.features?.allPlaces === true;
+        if (record(config)) {
+          received = true;
+          flag = config.features?.allPlaces === true;
+        }
         if (flag && !self) { const id = (await get("/.well-known/openmausbot/environment"))?.environmentId; self = typeof id === "string" && id ? id : null; }
       } catch {}
+      // The local server may still be starting. Allow one earlier look if its first answer was missing.
+      // A disabled flag is an answer. The remote places keep their own one-minute schedule.
+      if (first && (!received || (flag && !self))) flagDue = now() + STARTUP_RETRY_MS;
       flagAsking = null;
       const is = flag && Boolean(self);
       if (is === was) return;

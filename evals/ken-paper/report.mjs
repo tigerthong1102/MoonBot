@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import assert from "node:assert/strict";
 import { capitalUSD, storage, variants } from "./company.mjs";
+import { renderStatus } from "./status.mjs";
 import { initial } from "./portfolio.mjs";
 const esc = (x) =>
   String(x ?? "")
@@ -302,7 +303,7 @@ export function publish(store) {
   const html = `<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>Ken · ${title}</title>
   <style>*{box-sizing:border-box}body{margin:0;background:#f2f5f7;color:#182e39;font:16px/1.55 system-ui,sans-serif}main{max-width:1110px;margin:auto;padding:28px 16px}header,section,article{padding:clamp(16px,3vw,32px);margin:16px 0;background:white;border:1px solid #d7dfe4;border-radius:16px;overflow-wrap:anywhere}header{background:#123942;color:white}h1{font-size:clamp(26px,5vw,42px);line-height:1.2;margin:14px 0}h2,h3{line-height:1.3;margin:6px 0 14px}h3{margin-top:22px;font-size:17px}small,.note{font-size:14px;color:#486471}header small{color:#bfe9df}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:12px}.grid b{display:block;font-size:24px}p{max-width:84ch}strong,a{color:#07634f}strong{display:block}details{border-top:1px solid #d8e2e7}summary{font-weight:600;padding:14px 0;cursor:pointer}li{padding:5px 0}.scroll{overflow:auto}table{width:100%;font-size:14px;font-variant-numeric:tabular-nums;border-collapse:collapse;white-space:nowrap}th,td{padding:10px;border-bottom:1px solid #dfe6eb;text-align:right}th{background:#edf5f4;color:#234a47}th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:#f0f6f8}a{text-underline-offset:3px}</style>
   <main><header><small>KEN &nbsp; / &nbsp; THỬ NGHIỆM NỘI BỘ &nbsp; / &nbsp; USD GIẢ LẬP</small>
-  <h1>${title}</h1><p>${status} · ${esc(new Date(stamp).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }))} giờ Việt Nam</p>
+  <h1>${title}</h1><p><a href="status.html">Status · Mua, bán và lý do quyết định →</a></p><p>${status} · ${esc(new Date(stamp).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }))} giờ Việt Nam</p>
   <div class="grid"><div><small>Ken + cả hai · Astra</small><b>${num(active.nav)} USD</b></div><div><small>Lãi lỗ từ đầu</small><b>${num(active.nav - capitalUSD)} USD</b></div><div><small>Tiền mặt</small><b>${num(active.cash)} USD</b></div><div><small>Đối chứng ${ref}</small><b>${day ? num(books.benchmark.nav) + " USD" : "Chưa mua"}</b></div></div></header>
   <article><h2>${day ? "Góc nhìn gần nhất của Ken" : "Trước phiên đầu tiên"}</h2>${reasoning(selected) || "Đang chờ dữ liệu."}
   <div class="note">Mỗi phương án dùng cùng 50.000 USD giả lập. Hai thị trường có tổng vốn 100.000 USD. Số liệu trong sổ mô phỏng tách riêng khỏi lệnh trên tài khoản demo. Từ ${esc(s.start)} đến ${esc(s.end)}.</div></article>
@@ -328,6 +329,7 @@ export function publish(store) {
         ];
       }),
   )}</section></main></html>`;
+  store.write("status.html", renderStatus(store));
   store.write("dashboard.html", html);
   if (day) {
     const label = day + (us && !last.closed ? "-intraday" : "");

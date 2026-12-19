@@ -655,7 +655,9 @@ it("exports a whole private mobile conversation in the formats the original shar
   const alice = await signIn("alice");
   const {bots:[bot]} = await (await request(alice,"/api/bots")).json();
   const insert = fixture.ledger.db.prepare("INSERT INTO mobile_turns(owner,thread,id,prompt,answer,state,created) VALUES (?,?,?,?,?,'complete',?)");
-  for (let i=0; i<54; i++) insert.run("alice",bot.threadId,randomUUID(),"Hỏi "+i,"Trả lời "+i,i);
+  fixture.ledger.tx(() => {
+    for (let i=0; i<54; i++) insert.run("alice",bot.threadId,randomUUID(),"Hỏi "+i,"Trả lời "+i,i);
+  });
   expect(bot).toMatchObject({name:"Ken",title:"CEO"});
   const route = "/api/threads/"+bot.threadId+"/export";
   const json = await request(alice,route+"?format=json");

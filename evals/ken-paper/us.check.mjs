@@ -16,7 +16,7 @@ import {
   indicators,
   examine,
 } from "./equities.mjs";
-import { researchDate, cycle } from "./us-run.mjs";
+import { researchDate, cycle, reconcileApprovals } from "./us-run.mjs";
 import {
   eventsReviewed,
   applyResearch,
@@ -256,6 +256,7 @@ test("idempotent settlement and private dashboard with escaped prose", async (t)
   };
   await assert.rejects(cycle(s, "research", { ...source, day: "2026-12-22" }, at + 86400000));
   await cycle(s, "settle", source, at);
+  assert.equal(s.get("journal.json").books["strong-both"].cash, capitalUSD);
   await assert.rejects(cycle(s, "settle", source, at));
   publish(s);
   const h = readFileSync(join(s.root, "dashboard.html"), "utf8");
@@ -516,4 +517,42 @@ test("collect every 8-K and amendment since the periodic report including exhibi
   assert.equal(eventsReviewed({ ...result, currentReports: undefined }), false);
   for (const key of ["analyst", "review", "owner"])
     assert.equal(eventsReviewed({ ...result, [key]: partial }), false);
+});
+test("a cached buy respects withdrawals, missing event citations and lower ceilings at settlement", (t) => {
+  const s = profile(t);
+  const record = {
+    ticker: "AAA",
+    date: day,
+    model: top,
+    effort: "high",
+    currentReports: ["8K"],
+    policy: preference(s),
+    analyst: { quality: "pass", evidence: ["8K"] },
+    review: { vote: "support", evidence: ["8K"] },
+    owner: {
+      understands: true,
+      durable: true,
+      resilient: true,
+      stewardship: true,
+      resolution: "agree",
+      evidence: ["8K"],
+    },
+    valuation: { verified: true, ceiling: 125 },
+  };
+  s.put("companies.json", { AAA: record });
+  const original = { ...market, rule: "", facts: { ...facts, AAA: { eligible: true, ask: 85 } } };
+  applyResearch(s, original, day);
+  assert.ok(original.facts.AAA.eligible);
+  const refreshed = (rows) => {
+    s.put("companies.json", rows);
+    const m = structuredClone(original);
+    reconcileApprovals(s, m, day, []);
+    return settle(initial(), seed, m, intents, quotes, at).books["strong-both"].cash;
+  };
+  assert.ok(refreshed({ AAA: record }) < capitalUSD);
+  assert.equal(refreshed({}), capitalUSD);
+  assert.equal(refreshed({ AAA: { ...record, review: { vote: "support", evidence: [] } } }), capitalUSD);
+  assert.equal(refreshed({ AAA: { ...record, valuation: { verified: true, ceiling: 90 } } }), capitalUSD);
+  delete original.facts.AAA.business.currentReports;
+  assert.equal(refreshed({ AAA: record }), capitalUSD);
 });

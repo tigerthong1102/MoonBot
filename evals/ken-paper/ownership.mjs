@@ -28,8 +28,17 @@ export async function ownerReview(agent, d, extra, operating, policy, a, b) {
     d.asOf,
     d.ticker + "_eventsRisk",
     instructions +
-      " Reconcile every currentReports filing and exhibit against the thesis, including amendments. Cite each current accession in evidence. Defer on unresolved risks.",
-    { reports: d, extra, operating, policy, analyst: a, auditor: b },
+      " Reconcile every currentReports filing and exhibit against the thesis, including amendments. Copy every ID in requiredEvidence verbatim. Cite only IDs from allowedEvidence, never links or unlabeled filings. Defer on unresolved risks.",
+    {
+      reports: d,
+      extra,
+      operating,
+      policy,
+      analyst: a,
+      auditor: b,
+      allowedEvidence: [...sourceIds],
+      requiredEvidence: [d.years.at(-1).accn, ...d.currentReports.map((r) => r.accn)],
+    },
     verdict.refine(
       (v) =>
         d.currentReports.every((r) => v.evidence.includes(r.accn)) &&

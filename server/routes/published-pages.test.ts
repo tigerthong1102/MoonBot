@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import type { PagePublisher } from "../pages/publisher.ts";

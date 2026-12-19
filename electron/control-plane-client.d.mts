@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Types for control-plane-client.mjs as the headless server uses it
 // (server/tunnel.ts). Keep in step with the implementation.
 export declare class ControlPlaneError extends Error {

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 /** The client-visible wire model for tasks, bots, messages and rooms. A field
  * here is one the server emits in every response and SSE frame that carries
  * the shape. */

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { describe, expect, it, vi } from "vitest";
 
 import { TRIAL_CREDIT_REFUSED } from "../../shared/trial-credit.ts";

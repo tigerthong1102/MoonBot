@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // PDF.js asks for a character map by name (for Japanese, Chinese and Korean text) and for a standard font by
 // file name (for PDFs that use the 14 base fonts without embedding them). Both ship inside pdfjs-dist; the build emits
 // each as its own asset, so the viewer reads them from the app and never from the network.

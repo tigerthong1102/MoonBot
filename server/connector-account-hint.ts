@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A connected app can have more than one connected account. A call that names one the app's installation cannot reach
 // is refused for lack of access, and GitHub's answer for that is "Resource not accessible by integration": the wording
 // of an app closed to the bot, not of one account closed to another. Composio refuses a call that names no account at

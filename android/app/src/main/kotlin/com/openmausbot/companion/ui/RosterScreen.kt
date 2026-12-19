@@ -109,6 +109,7 @@ fun RosterScreen(navigator: CompanionNavigator) {
     var expandedBots by rememberSaveable(stateSaver = StringSetSaver) { mutableStateOf(emptySet<String>()) }
     var collapsedFolders by rememberSaveable(stateSaver = StringSetSaver) { mutableStateOf(emptySet<String>()) }
     var creatingThreads by remember { mutableStateOf(emptySet<String>()) }
+    val botLanguage = LocalConfiguration.current.locales[0].toLanguageTag()
     var creatingBot by remember { mutableStateOf(false) }
     var managingThreads by remember { mutableStateOf<Chat?>(null) }
 
@@ -399,7 +400,7 @@ fun RosterScreen(navigator: CompanionNavigator) {
                     creatingBot = true
                     scope.launch {
                         try {
-                            session.createBot()?.let {
+                            session.createBot(botLanguage)?.let {
                                 haptics.play(TactileAction.CREATE_BOT_SUCCESS)
                                 navigator.open(Chat.BotChat(it))
                             }

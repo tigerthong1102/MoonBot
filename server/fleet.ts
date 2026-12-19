@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { startupbotRelease } from "../shared/startupbot-release.ts";
 // Many client workspaces on one Linux server, each its own OS user and `openmausbot@<slug>` service. This module only plans:
 // it renders files and fixed argument lists as steps, and never builds a shell command string.

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { createHash } from "node:crypto";
 import { execFile } from "node:child_process";
 import {
@@ -43,7 +44,7 @@ export const LINUX_CUA_RELEASE = Object.freeze({
   maxExpandedBytes: 128 * MIB,
 });
 
-// Pin the complete upstream archive shape, even though OpenMausBot extracts
+// Pin the complete upstream archive shape, even though StartupBot extracts
 // only the two CLI runtime files. A release that silently grows a new native
 // payload must receive an explicit review and checksum update first.
 const ARCHIVE_MEMBERS = Object.freeze({
@@ -432,7 +433,7 @@ async function readVerifiedArchive({
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
         response = await fetchImpl(LINUX_CUA_RELEASE.url, {
-          headers: { "user-agent": "OpenMausBot-packager" },
+          headers: { "user-agent": "StartupBot-packager" },
           signal: controller.signal,
         });
         break;

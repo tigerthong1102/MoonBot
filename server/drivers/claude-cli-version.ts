@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // What each Claude CLI release accepts, and what an Engines snapshot should tell the operator to update.
 import { parseVersionTriple, versionAtLeast } from "./acp/version-probe.ts";
 import type { ProviderSnapshot } from "../contracts.ts";

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A connected account whose sign-in expired or was revoked fails each call with an auth error the model reads as a dead
 // end. Only failed results are read: a successful answer may quote these words.
 import { annotateFailedCall } from "./connector-scope-hint.ts";

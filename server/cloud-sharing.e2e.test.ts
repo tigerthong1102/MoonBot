@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The real server on one data folder, booted as a Cloud home, then as a self-hosted server where a second person pairs,
 // then as the Cloud home again: what existed while only the owner used it stays at the bot's level, what the guest's
 // conversation made is confined, and the Cloud stays shared for good.

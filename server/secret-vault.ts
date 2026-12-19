@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // How a bot is handed a secret from a card or the Vault without seeing it.
 // Security: a `ref` value stays in this process's memory, behind a one-use reference bound to the asking bot and
 // conversation that only OpenMausBot's own tools accept. A `file` value goes to an owner-only file in a private folder

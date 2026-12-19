@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { connectorCallsIn } from "../outbound.ts";
 import { isReadOnlyAction } from "../connector-scopes.ts";
 import { isConnectedAppsServer } from "../own-apps.ts";

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A bot's Sign in card for an MCP server, end to end against a stand-in OAuth provider: the bot's mcp_server sign_in
 // posts the card, the card's routes start the provider's sign-in, the provider's callback settles the card and resumes
 // the bot, and the next turn mounts the server with the new token.

@@ -1,4 +1,4 @@
-import type { RoutineManagerOptions } from "./routine-manager-options.ts";
+/* Modified for StartupBot. */ import type { RoutineManagerOptions } from "./routine-manager-options.ts";
 export type { RoutineManagerOptions } from "./routine-manager-options.ts";
 import { RoutineEmailDeliveries } from "./routine-email-deliveries.ts";
 import type { ReportDelivery } from "../shared/report-delivery.ts";

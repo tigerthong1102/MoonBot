@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { serverTransport, tailnetMismatch, tailnetSuffix } from "../../electron/server-address.mjs";
 import { vpsServerId, type BotComputerState } from "../../shared/bot-computers";
 import type { ServerInstall, ServerStatus } from "../../electron/server-status.mjs";

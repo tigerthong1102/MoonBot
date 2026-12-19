@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // @vitest-environment happy-dom
 // MausBot's example asks live in its panel in Simple mode: a tap sends one.
 import { act, createElement } from "react";

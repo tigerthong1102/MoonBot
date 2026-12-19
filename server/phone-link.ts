@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Paired phones on an older MausBot app that can no longer connect away from the person's Wi-Fi, because this computer's
 // secure link for older phone apps ended. Only the desktop's main process says so, over the private parent port; 0 anywhere else.
 import type { PromptPart } from "./system-prompt.ts";

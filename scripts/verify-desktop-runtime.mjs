@@ -1,6 +1,6 @@
 import { extractFile } from "@electron/asar";
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, normalize } from "node:path";
 import registry from "../shared/localization/registry.json" with { type: "json" };
 
 export function verifyDesktopRuntime(archive, sourceRoot) {
@@ -8,7 +8,8 @@ export function verifyDesktopRuntime(archive, sourceRoot) {
     "shared/provider-terminal.mjs", "shared/service-hosts.mjs", "shared/startupbot-release.mjs",
     "electron/mobile-account-chat-window.mjs", "electron/native-mobile-account.mjs",
     "electron/mobile-chat/index.html", "electron/mobile-chat/account.css",
-    "electron/mobile-chat/account.js", "electron/mobile-chat/preload.cjs",
+    "electron/mobile-chat/account.js", "electron/mobile-chat/tools.js", "electron/mobile-chat/preload.cjs",
+    "apps/ai-pilot/usage-view.js", "apps/ai-pilot/mobile-ai-routine-ui.js", "apps/ai-pilot/mobile-reminder-ui.js",
     "cloudflare/control-plane/inbox/skin-css.mjs", "src/styles.css",
     "shared/localization/registry.json",
     ...registry.filter(row => row.shipping).map(row => `src/locales/${row.id}.json`),
@@ -16,7 +17,8 @@ export function verifyDesktopRuntime(archive, sourceRoot) {
     "electron/opc-window.mjs", "electron/opc-goal-view.js", "dist-electron/opc-store.mjs", "dist-electron/opc-renderer.js",
     ...["ui","today","roles","plan","cash","copy","objective"].map(name => "apps/ai-pilot/opc-" + name + ".js"),
   ]) {
-    if (!extractFile(archive, module).equals(readFileSync(join(sourceRoot, module)))) {
+    // ASAR walks nested directories using the host OS path separator.
+    if (!extractFile(archive, normalize(module)).equals(readFileSync(join(sourceRoot, module)))) {
       throw new Error(`Packaged runtime module differs from source: ${module}`);
     }
   }

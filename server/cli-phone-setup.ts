@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Phone onboarding only chooses a route; the caller starts, verifies and stops it, and mints or cancels its pairing code.
 import type { CliOptions } from "./cli.ts";
 import { SetupCancelled, type SetupIo } from "./cli-prompts.ts";

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import nativeText from "./native-text.cjs";
 import { fileURLToPath } from "node:url";
 

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Personal connector access uses the identity on the authenticated request. Keys and tokens stay on the server.
 import type * as Composio from "../composio.ts";
 import type { AppConfig } from "../config.ts";

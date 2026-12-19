@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { z } from "zod";
 
 import {
@@ -13,7 +14,7 @@ import {
 } from "../shared/bot-avatar.ts";
 import { BOT_PROFILE_LIMITS, fitsOnOneLine } from "../shared/bot-profile.ts";
 import { REPLY_STYLES } from "../shared/reply-style.ts";
-import { BOT_BODY_IDS, botBodySchema } from "../shared/bot-body.ts";
+import { botBodySchema } from "../shared/bot-body.ts";
 import { VOICE_PLAYBACK_RATES, type VoicePlaybackRate } from "../shared/voice-playback.ts";
 
 import type { BotRecord } from "./store.ts";
@@ -131,8 +132,7 @@ export function parseBotProfilePatch(input: BotProfilePatchInput, strict = false
       return { ok: false, error: `avatarCrop must be ${options}` };
     }
     if (issue?.path[0] === "mascotBody") {
-      const options = `${BOT_BODY_IDS.slice(0, -1).join(", ")}, or ${BOT_BODY_IDS.at(-1)}`;
-      return { ok: false, error: `mascotBody must be ${options}` };
+      return { ok: false, error: "mascotBody must be a supported shape, festival, object or animal ID" };
     }
     if (issue?.path[0] === "mascotFaceColor") {
       return { ok: false, error: "mascotFaceColor must be white, black, or null" };

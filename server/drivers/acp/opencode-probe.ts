@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // OpenCode's model discovery probe: an `opencode acp` in its own folder, opened just long enough to list the models.
 import { execFile } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";

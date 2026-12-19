@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import {
   ControlPlaneError,
   normalizeAccountEmail,

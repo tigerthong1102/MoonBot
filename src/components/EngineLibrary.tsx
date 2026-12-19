@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { useContext, useState, type ReactNode } from "react";
 import { SettingsLook } from "./SettingsPrimitives";
 import { useUpdatedOnce } from "@/hooks/use-updated-once";

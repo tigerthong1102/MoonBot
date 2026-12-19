@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Opening a flipped folder's registry.db (docs/design/threads-in-sqlite.md, section 4 (c2)): never created and never
 // removed here. What cannot be opened stops the start with a reason that tells damage from what passes, and a save
 // that was cut off between its commit and its rename is settled from the committed `undo` record before anything

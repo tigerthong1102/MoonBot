@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // contextIsolation stays on: the renderer sees only window.ogb, never Node or ipcRenderer.
 const { contextBridge, ipcRenderer, webFrame, webUtils } = require("electron");
 

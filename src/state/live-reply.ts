@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A bot's reply as it streams: each thread's assistant text deltas, keyed by the message id the server streams them
 // under and held outside the app reducer, so a delta re-renders only the transcript that shows that thread. A streamed
 // item stays drawn until the transcript holds the message saved under the same id, so the saved bubble replaces it in

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { connect, createServer, isIP, type AddressInfo } from "node:net";
 import { tmpdir } from "node:os";

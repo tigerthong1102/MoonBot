@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Per-agent isolated JSONL stores with cross-process directory locking and read-only migration from legacy flat stores.
 import { createHash, randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";

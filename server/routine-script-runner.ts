@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Untrusted programs run off the server thread under time, memory and concurrency limits. Every tool call must
 // match the approved slug and, for connected apps, its actual toolkit.
 import { existsSync } from "node:fs";

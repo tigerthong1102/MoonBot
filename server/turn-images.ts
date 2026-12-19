@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { lstatSync, realpathSync, statSync } from "node:fs";
 import { basename, dirname, extname, resolve } from "node:path";
 

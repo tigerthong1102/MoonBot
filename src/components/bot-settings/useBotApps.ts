@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { useEffect, useMemo, useState } from "react";
 
 import { botAppScope } from "@/lib/bot-app-access";

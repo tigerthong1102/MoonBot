@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import type { ServerText } from "../../shared/server-text.ts";
 // A routine's checks: plain code that reads Calendar and Gmail and other routines' runs on each tick, with no AI. What
 // needs no judgement goes to the brief straight away; what needs judgement goes to one run, and the cursors move only

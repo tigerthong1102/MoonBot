@@ -1,4 +1,4 @@
-import { spawn, type ChildProcess } from "node:child_process";
+/* Modified for StartupBot. */ import { spawn, type ChildProcess } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";

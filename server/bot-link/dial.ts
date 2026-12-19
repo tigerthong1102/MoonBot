@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A computer's end of the link (server/bot-link/link.ts): one exchange after another with its Cloud, each held open
 // there until it has something to say, so both directions travel over requests this computer makes. It runs in the
 // server, so the link holds with the app's window closed for as long as the computer is awake.

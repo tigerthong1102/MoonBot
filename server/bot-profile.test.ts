@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { describe, expect, it } from "vitest";
 
 import { parseBotProfilePatch } from "./bot-profile.ts";
@@ -111,7 +112,7 @@ describe("mascotBody", () => {
     });
   });
 
-  it.each(["pumpkin", "laddu", "obj-mug"])("accepts the festival or object body %s", (mascotBody) => {
+  it.each(["pumpkin", "laddu", "obj-mug", "animal-rabbit-2", "animal-snake-3"])("accepts the festival or object body %s", (mascotBody) => {
     expect(parseBotProfilePatch({ mascotBody } as never, true)).toEqual({
       ok: true,
       patch: { mascotBody },
@@ -121,13 +122,7 @@ describe("mascotBody", () => {
   it("maps an unknown body to a readable message", () => {
     expect(parseBotProfilePatch({ mascotBody: "hexagram" } as never, true)).toEqual({
       ok: false,
-      error:
-        "mascotBody must be cursor, blob, circle, squircle, capsule, drop, shield, hexagon, diamond, star, " +
-        "pumpkin, ghost, witch, bat, cat, skull, monster, mummy, vampire, spider, " +
-        "rocket, anaar, chakri, sparkler, bomb, laddu, chakli, jalebi, katli, karanji, " +
-        "obj-controller, obj-barbell, obj-mug, obj-lightbulb, obj-chat, obj-sprout, obj-watering-can, obj-book, " +
-        "obj-brain, obj-bull, obj-bunny, obj-camera, obj-cat, obj-cloud, obj-egg, obj-ghost, obj-magnifier, " +
-        "obj-paint-brush, obj-palette, obj-rocket, or obj-witch-hat",
+      error: "mascotBody must be a supported shape, festival, object or animal ID",
     });
   });
 });

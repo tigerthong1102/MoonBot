@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Encrypted filesystem snapshot: quiesce writers before create/commit; restore runs before config/store load.
 import { stripDesktopTwinProvenance } from "./desktop-twin-provenance.ts";
 import { databaseCounts } from "./workspace-backup-db.ts";

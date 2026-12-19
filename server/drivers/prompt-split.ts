@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The stable/volatile system-prompt split: the stable half stays byte-identical for a provider's
 // cached prefix; a changed volatile half rides inside the turn that changed it.
 import { createHash } from "node:crypto";

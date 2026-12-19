@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Verification recipes are followed by hand, so nothing else notices when a
 // command, file, route or link they cite stops existing. This reads every
 // recipe under docs/verification and checks each citation against the tree.

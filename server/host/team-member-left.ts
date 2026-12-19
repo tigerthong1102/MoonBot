@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The signed member-left request revokes the departing person's sessions and removes private data without transferring it to admins.
 // Shared routines and team-owned files remain with the team. Rejoining restores no former grants.
 // Retained usage and decision records remain private to their original conversation audience.

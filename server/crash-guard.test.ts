@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { AsyncResource } from "node:async_hooks";
 import { EventEmitter } from "node:events";
 import { afterEach, describe, expect, it, vi } from "vitest";

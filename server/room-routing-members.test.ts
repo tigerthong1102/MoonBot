@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { expect, it } from "vitest";
 
 import { autoRoomDefault, lastAddressedBot, roomTurnMembers } from "./room-routing-members.ts";

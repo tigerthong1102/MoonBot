@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { blankCode, offersSkillCommand } from "../../shared/skill-command";
 import { t } from "./i18n";
 

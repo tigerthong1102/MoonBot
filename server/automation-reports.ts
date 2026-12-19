@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A bot's automations report into the chat they belong to. A run still works in its own hidden conversation with a
 // fresh session; when it ends with something to say, its last reply lands in that chat as one bot message named after
 // the automation, and a run with nothing to tell writes nothing. A card a run waits on is copied there, and answering

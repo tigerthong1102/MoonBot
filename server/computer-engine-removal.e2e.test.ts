@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Real server, fake Claude CLI, and a loopback Boat that fails the test on any call to Boat's own agent
 // (/prompt, /prompts/{id}, /events, /interrupt).
 import { spawn, type ChildProcess } from "node:child_process";

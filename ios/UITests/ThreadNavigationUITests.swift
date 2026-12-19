@@ -7,12 +7,8 @@ final class ThreadNavigationUITests: XCTestCase {
         let app = launchPreview()
         openGmail(in: app)
         let input = app.descendants(matching: .any).matching(identifier: "message-input").firstMatch
-        XCTAssertTrue(input.waitForExistence(timeout: 5))
-        input.tap()
-        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10),
-                          "Disconnect the hardware keyboard to exercise the software keyboard.")
         let draft = "Unsent navigation test"
-        input.typeText(draft)
+        enterDraft(draft, into: input, in: app)
         // A failed element predicate captures the entire hierarchy while typing is still in flight.
         let deadline = ContinuousClock.now.advanced(by: .seconds(20))
         var value = input.value as? String
@@ -99,9 +95,8 @@ final class ThreadNavigationUITests: XCTestCase {
         let app = launchPreview()
         openGmail(in: app)
         let input = app.descendants(matching: .any).matching(identifier: "message-input").firstMatch
-        XCTAssertTrue(input.waitForExistence(timeout: 5))
-        input.tap()
-        input.typeText("Unsent manual command draft")
+        enterDraft("Unsent manual command draft", into: input, in: app)
+        waitForDraft("Unsent manual command draft", in: input)
         app.buttons["Slash commands"].tap()
         let threads = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "/threads")).firstMatch
         XCTAssertTrue(threads.waitForExistence(timeout: 15))
@@ -122,8 +117,7 @@ final class ThreadNavigationUITests: XCTestCase {
         let action = app.buttons["Allow and send"]
         XCTAssertFalse(action.exists)
         let input = app.descendants(matching: .any).matching(identifier: "message-input").firstMatch
-        input.tap()
-        input.typeText("Review the orchard notes")
+        enterDraft("Review the orchard notes", into: input, in: app)
         XCTAssertTrue(action.waitForExistence(timeout: 5))
         XCTAssertTrue(action.isHittable)
         XCTAssertFalse(app.alerts.firstMatch.exists)
@@ -157,8 +151,7 @@ final class ThreadNavigationUITests: XCTestCase {
         copy.tap()
         XCTAssertEqual(copy.label, "Copied")
         let input = app.descendants(matching: .any)["message-input"]
-        input.tap()
-        input.typeText("Explain the formula instead")
+        enterDraft("Explain the formula instead", into: input, in: app)
         waitForDraft("Explain the formula instead", in: input)
         app.terminate()
         let paired = openExample(standalone: false)
@@ -198,14 +191,12 @@ final class ThreadNavigationUITests: XCTestCase {
         XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "/steer")).firstMatch.exists)
         app.buttons["Close slash commands"].tap()
         let input = app.descendants(matching: .any).matching(identifier: "message-input").firstMatch
-        input.tap()
-        input.typeText("/steer")
+        enterDraft("/steer", into: input, in: app)
         waitForDraft("/steer", in: input)
         XCTAssertFalse(app.buttons["Close slash commands"].exists)
 
         selectThread("preview-icloud", title: "Triage iCloud", in: app)
-        input.tap()
-        input.typeText("/thr")
+        enterDraft("/thr", into: input, in: app)
         waitForDraft("/thr", in: input)
         XCTAssertTrue(threads.waitForExistence(timeout: 15))
         app.buttons["Close slash commands"].tap()
@@ -219,24 +210,11 @@ final class ThreadNavigationUITests: XCTestCase {
         openGmail(in: app)
         assertThread("Triage Gmail", in: app)
         let input = app.descendants(matching: .any).matching(identifier: "message-input").firstMatch
-        // The field can already exist during navigation, before it accepts a tap.
-        func enterDraft(_ draft: String) {
-            guard input.wait(for: \.isHittable, toEqual: true, timeout: 5) else {
-                XCTFail("The composer is not ready for input")
-                return
-            }
-            input.tap()
-            guard app.keyboards.firstMatch.waitForExistence(timeout: 10) else {
-                XCTFail("Tapping the composer did not open the keyboard")
-                return
-            }
-            input.typeText(draft)
-        }
-        enterDraft("Gmail draft only")
+        enterDraft("Gmail draft only", into: input, in: app)
 
         selectThread("preview-icloud", title: "Triage iCloud", in: app)
         XCTAssertNotEqual(input.value as? String, "Gmail draft only")
-        enterDraft("iCloud draft only")
+        enterDraft("iCloud draft only", into: input, in: app)
 
         selectThread("preview-gmail", title: "Triage Gmail", in: app)
         XCTAssertEqual(input.value as? String, "Gmail draft only")
@@ -283,6 +261,21 @@ final class ThreadNavigationUITests: XCTestCase {
         recordScreenshot("Separate updates for sibling threads", in: app)
         iCloud.tap()
         assertThread("Triage iCloud", in: app)
+    }
+
+    @MainActor
+    private func enterDraft(_ draft: String, into input: XCUIElement, in app: XCUIApplication,
+                            file: StaticString = #filePath, line: UInt = #line) {
+        guard input.wait(for: \.isHittable, toEqual: true, timeout: 5) else {
+            XCTFail("The composer is not ready for input", file: file, line: line)
+            return
+        }
+        input.tap()
+        guard app.keyboards.firstMatch.waitForExistence(timeout: 10) else {
+            XCTFail("Tapping the composer did not open the software keyboard", file: file, line: line)
+            return
+        }
+        input.typeText(draft)
     }
 
     @MainActor

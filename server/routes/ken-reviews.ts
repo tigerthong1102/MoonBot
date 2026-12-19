@@ -13,7 +13,7 @@ import { meteredCouncil, type Meter } from "../host/room-council.ts";
 import type { GroupRecord, Store } from "../store.ts";
 import { PASS, type RouteHandler } from "./pass.ts";
 
-type Room = Pick<Store, "group" | "groupTaskByThread" | "roomPulse" | "boundedActivePath">;
+type Room = Pick<Store, "group" | "groupTaskByThread" | "roomPulse" | "boundedActivePath" | "onChange">;
 interface Host {
   directory: string;
   connections(): (id: string) => string | undefined;
@@ -47,16 +47,39 @@ export function kenReviews(input: Host) {
   const file = join(input.directory, "ken-reviews.json");
   const list: Entry[] = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : [];
   if (!Array.isArray(list)) throw new Error("Invalid review journal");
-  const save = () => writeFileAtomic(file, JSON.stringify(list), { mode: 0o600 });
+  let cleanupPending = false;
+  const save = () => {
+    writeFileAtomic(file, JSON.stringify(list), { mode: 0o600 });
+    cleanupPending = false;
+  };
   const running = new Map<Entry, AbortController>();
+  function retire(matches: (s: Entry) => boolean) {
+    for (const s of list.filter(matches)) {
+      list.splice(list.indexOf(s), 1);
+      cleanupPending = true;
+      s.state = "paused";
+      s.revision++;
+      running.get(s)?.abort();
+    }
+  }
+  // Recover a deletion committed before the listener could persist it. Closed and
+  // archived tasks still own their reports.
+  retire(s => !input.store.groupTaskByThread(s.groupId, s.threadId));
   for (const s of list) {
     if (s.state === "running") {
       s.state = "blocked";
       s.failure = "interrupted";
       s.revision++;
-      save();
+      cleanupPending = true;
     }
   }
+  if (cleanupPending) save();
+  input.store.onChange(event => {
+    if (event.type === "thread.deleted") retire(s => s.threadId === event.threadId);
+    else if (event.type === "group.deleted") retire(s => s.groupId === event.groupId);
+    else return;
+    if (cleanupPending) save();
+  });
   function current(groupId: string, threadId: string) {
     const room = input.store.group(groupId);
     const state = kenRoomStatus(input.store, groupId, threadId);
@@ -86,10 +109,13 @@ export function kenReviews(input: Host) {
     return { ...c, lesson };
   }
   async function tick() {
+    if (cleanupPending) save();
     // A single timer, no request queue and no automatic replay after interruption.
     if (running.size) return;
-    for (const s of list) {
-      if (!list.includes(s) || s.state !== "waiting" || !s.latest || s.due > now() || running.size) continue;
+    // A deletion during a request must not skip the next task.
+    const waiting = list.filter(s => s.state === "waiting" && s.latest);
+    for (const s of waiting) {
+      if (!list.includes(s) || s.due > now() || running.size) continue;
       const controller = new AbortController();
       running.set(s, controller);
       let meter: Meter | undefined;

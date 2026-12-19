@@ -5,7 +5,8 @@ import { join } from "node:path";
 import { connectionApprovals, kenReviews } from "./ken-reviews.ts";
 import type { RouteContext } from "./pass.ts";
 import type { Meter } from "../host/room-council.ts";
-import type { Store } from "../store.ts";
+import type { Store, StoreChange } from "../store.ts";
+import { applyPendingWorkspaceRestore, commitPendingWorkspaceRestore, createWorkspaceBackup, stageWorkspaceBackup } from "../workspace-backup.ts";
 
 const folders: string[] = [];
 afterEach(() => {
@@ -24,12 +25,17 @@ function make() {
     restricted: 10, due: 30, receivables: 900, floor: 25, capacity: [1], limit: 1, offers: [], risks: [], context: "Internal" };
   const control = { connection: "connection1", capped: false, closed: false, paused: false, shared: "Earlier case", cap: 1000, now: first };
   const room = { id: "group", name: "One", get memberIds() { return people.map(a => a.id); } };
+  const missing = new Set<string>();
+  let emit = (_event: StoreChange) => {};
   const store = {
-    group: () => room, groupTaskByThread: () => ({ closedAt: control.closed ? first : undefined }),
+    onChange(listener: typeof emit) { emit = listener; return () => {}; },
+    group: () => room,
+    groupTaskByThread: (_group: string, thread: string) => missing.has(thread) ? undefined : { closedAt: control.closed ? first : undefined },
     boundedActivePath: () => [], roomPulse: () => undefined,
   } as unknown as Store;
   const instance = { driverKind: "openai-compat", instanceId: "local" };
   const calls: string[] = [];
+  const signals: AbortSignal[] = [];
   const book = vi.fn();
   const meter = (): Omit<Meter, "checkBudget"> => ({
     threadId: "task", prices: () => null, refreshUsage: async () => {}, cap: () => ({ tokens: control.cap }),
@@ -37,11 +43,12 @@ function make() {
       const actor = people.find(a => a.id === id);
       if (!actor || control.paused) return;
       return { bot: { id, name: id }, instance, seat: id.startsWith("ken") ? "Ken" : "GPT", model: actor.model,
-        async call(prompt: string, opts: { timeoutMs: number; beforeRequest(): void; requireIsolatedText: boolean; onUsage(usage: unknown): void }) {
+        async call(prompt: string, opts: { signal: AbortSignal; timeoutMs: number; beforeRequest(): void; requireIsolatedText: boolean; onUsage(usage: unknown): void }) {
           opts.beforeRequest();
           expect(opts.timeoutMs).toBe(240000);
           expect(opts.requireIsolatedText).toBe(true);
           calls.push(prompt);
+          signals.push(opts.signal);
           opts.onUsage({ model: actor.model, input: 12, output: 8, costUsd: 0.01 });
           if (id === "ops") return JSON.stringify({ pick: 0, constraint: "Available" });
           if (id === "cfo") return JSON.stringify({ available: 40, variance: 0, warning: "Balance reconciled" });
@@ -69,8 +76,66 @@ function make() {
     const { key, revision } = (await request()).schedule!;
     return request({ key, revision, action, data });
   };
-  return { setup, file, request, submit, statement, people, control, calls, book, restart: () => { host = open(); }, tick: () => host.tick() };
+  return { setup, directory, file, request, submit, statement, people, control, calls, signals, book, missing,
+    emit: (event: StoreChange) => emit(event), restart: () => { host = open(); }, tick: () => host.tick() };
 }
+
+it("does not replay a paid review from a same-home backup without new consent", async () => {
+  const x = make();
+  await x.request(x.setup);
+  await x.submit("statement", x.statement);
+  const { key, revision } = (await x.request()).schedule!;
+  const options = { password: "review test fixture only" };
+  const backup = await createWorkspaceBackup(x.directory, options);
+  await x.tick();
+  expect(x.calls).toHaveLength(4);
+  const staged = await stageWorkspaceBackup(x.directory, backup.path, options);
+  commitPendingWorkspaceRestore(x.directory, staged.id);
+  applyPendingWorkspaceRestore(x.directory);
+  x.restart();
+  await x.tick();
+  expect(x.calls).toHaveLength(4);
+  const restored = (await x.request()).schedule!;
+  expect(restored).toMatchObject({ state: "paused", pending: true, revision: revision + 1 });
+  expect(restored.key).not.toBe(key);
+  expect((await x.request({ action: "resume", key, revision })).code).toBe(409);
+  expect((await x.submit("resume")).code).toBe(200);
+  await x.tick();
+  expect(x.calls).toHaveLength(8);
+}, 30_000);
+
+it("aborts a deleted task during a metered request and removes only its journal", async () => {
+  const x = make();
+  await x.request(x.setup);
+  await x.submit("statement", x.statement);
+  await x.request(x.setup, true, "other");
+  x.book.mockImplementationOnce(() => x.emit({ type: "thread.deleted", threadId: "task" }));
+  await x.tick();
+  expect(x.signals[0]?.aborted).toBe(true);
+  expect(x.book).toHaveBeenCalledTimes(1);
+  expect(JSON.parse(readFileSync(x.file, "utf8"))).toEqual([expect.objectContaining({ threadId: "other" })]);
+  x.restart();
+  await x.tick();
+  expect(x.calls).toHaveLength(1);
+  x.emit({ type: "group.deleted", groupId: "group" });
+  expect(JSON.parse(readFileSync(x.file, "utf8"))).toEqual([]);
+});
+
+it("reclaims orphaned slots on restart while retaining closed tasks", async () => {
+  const x = make();
+  await x.request(x.setup);
+  const [entry] = JSON.parse(readFileSync(x.file, "utf8"));
+  const rows = Array.from({ length: 99 }, (_, i) => ({ ...entry, threadId: String(i) }));
+  writeFileSync(x.file, JSON.stringify([entry, ...rows]));
+  x.control.closed = true;
+  x.missing.add("0");
+  x.restart();
+  expect(JSON.parse(readFileSync(x.file, "utf8"))).toHaveLength(99);
+  expect((await x.request()).schedule?.key).toBe(entry.key);
+  x.control.closed = false;
+  expect((await x.request(x.setup, true, "new")).code).toBe(200);
+  expect((await x.request(x.setup, true, "overflow")).code).toBe(409);
+});
 
 it("runs a real timer tick after restart with owner consent and posts the reports only to the scoped decision", async () => {
   const x = make();

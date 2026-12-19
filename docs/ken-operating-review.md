@@ -46,6 +46,12 @@ Use a unique source reference and set `asOf` to the actual UTC observation time 
 - The desk records reports and owner lessons in the local profile in a file with restricted permissions, without application-level encryption. Only use data cleared for the selected model providers. The ledger and status go to the selected team. Approved owner guidance is included for Ken and the selected advisers. The review does not post chat messages, contact customers, commit orders or move money.
 - Pause before changing a pending record. To reapprove new models after a block, discard only the pending statement, edit the schedule and submit a fresh statement. Previous results stay in place. A reconciliation error, failed provider call or interrupted review holds the schedule for inspection. Each scheduled call has a four-minute deadline. Resume can incur fresh charges. A malformed structured response may receive one correction attempt. Remove deletes this review journal entry including scores. It cannot retract previously sent data or erase usage receipts.
 
+## Backups and deletion
+
+Restoring a workspace pauses active schedules, including on the original desktop. Check the pending statement against your latest records before selecting Resume. A backup may predate a completed review and resuming it can pay for that work twice. Discard the pending statement if it has already been processed.
+
+Deleting a task or its room cancels its active review and removes the corresponding schedules, statements and reports from the current journal. Archived or closed tasks retain their records. Earlier backups and recorded usage remain.
+
 ## Desktop integration
 
 The authenticated local owner can read `/api/ken-reviews/{groupId}/{threadId}`. The owner setup screen submits the approved identities and model selections. For an existing schedule, send a JSON POST with `key` and `revision` from the latest schedule, `action` set to `statement` or `close`, and the raw object in `data`. Reload on a conflict. Never resubmit a decision after an ambiguous failure without checking the last saved state. A schedule key is a version identifier and grants no access by itself. No companion, service principal, hosted workspace or remote owner can issue this command.

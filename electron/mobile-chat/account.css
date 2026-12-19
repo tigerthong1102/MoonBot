@@ -173,6 +173,7 @@ article.user {
   border-top: 1px solid var(--color-hairline);
 }
 #compose label {
+  min-height: 44px;
   margin: 0 0 10px;
 }
 #preferences {
@@ -180,6 +181,9 @@ article.user {
   min-height: 44px;
   justify-content: center;
   padding: 0;
+}
+#compose :is(#send, #stopTurn) {
+  min-width: 44px;
 }
 #send {
   align-self: stretch;
@@ -216,6 +220,19 @@ article.user {
   }
   #compose div {
     gap: 8px;
+  }
+}
+@media (max-width: 375px) {
+  #compose div:has(#stopTurn:not([hidden])) {
+    display: grid;
+    grid-template-columns: 44px repeat(2, minmax(0, 1fr));
+  }
+  #compose textarea {
+    grid-column: span 2;
+    min-width: 0;
+  }
+  #stopTurn {
+    grid-column: 2;
   }
 }
 

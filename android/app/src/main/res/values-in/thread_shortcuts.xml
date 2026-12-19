@@ -1,0 +1,11 @@
+<resources>
+    <string name="switch_title">Beralih cepat</string>
+    <string name="switch_saved">Favorit di perangkat ini</string>
+    <string name="switch_recent">Baru dibuka</string>
+    <string name="switch_save">Tambahkan ke favorit</string>
+    <string name="switch_remove">Hapus dari favorit</string>
+    <string name="switch_clear">Kosongkan daftar terbaru</string>
+    <string name="switch_empty">Belum ada percakapan</string>
+    <string name="switch_no_match">Tidak ada hasil</string>
+    <string name="switch_more">Percakapan lainnya</string>
+</resources>

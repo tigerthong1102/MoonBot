@@ -17,6 +17,20 @@ import okio.Buffer
 
 class ServerSessionPairingTest {
     @Test
+    fun rePairingSameServerReusesConnectionButRotatesLocalPairing() = runBlocking<Unit> {
+        Fixture().use { fixture ->
+            fixture.session.pair(fixture.invite, "attempt-first")
+            val first = assertNotNull(fixture.store.saved)
+            fixture.session.pair(fixture.invite.copy(credential = "BCDEFGHJKLMN"), "attempt-second")
+            val replacement = assertNotNull(fixture.store.saved)
+            assertEquals(first.id, replacement.id)
+            assertEquals(first.serverEnvironmentId, replacement.serverEnvironmentId)
+            assertNotEquals(assertNotNull(first.localPairingId), assertNotNull(replacement.localPairingId))
+            assertEquals(replacement.localPairingId, fixture.session.connection.value?.localPairingId)
+        }
+    }
+
+    @Test
     fun pairsWithServerPersistsBearerSeparatelyAndRestoresIdentity() = runBlocking<Unit> {
         Fixture().use { fixture ->
             fixture.session.pair(fixture.invite, "attempt-1234")

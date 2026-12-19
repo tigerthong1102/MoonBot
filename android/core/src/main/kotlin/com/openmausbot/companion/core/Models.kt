@@ -308,15 +308,17 @@ data class ThreadOpener(
 )
 
 /**
- * The bot that closed a thread with close_thread, once its result was read.
+ * Bot tasks use botId and at. Room tasks use kind and id, with closedAt on the task.
  * Absent means the thread is open; the computer clears it the moment a new
  * turn starts there, so a reopened thread simply loses the stamp.
  */
 @Serializable
 data class ThreadCloser(
-    val botId: String,
+    val botId: String? = null,
     val name: String,
-    val at: Double,
+    val at: Double? = null,
+    val kind: String? = null,
+    val id: String? = null,
 )
 
 /** A folder within one bot, in the order saved on the computer. */
@@ -374,9 +376,9 @@ val BotTask.listStamp: Double
 val BotTask.openedByLabel: String?
     get() = openedBy?.let { "opened by ${it.name}" }
 
-/** A bot closed this thread and nothing has happened there since. */
+/** A bot or person closed this thread and nothing has happened there since. */
 val BotTask.isClosed: Boolean
-    get() = closedBy != null
+    get() = closedBy != null || closedAt != null
 
 /** Archived is the presence of the stamp, not its value: archivedAt 0 counts. */
 val BotTask.isArchived: Boolean

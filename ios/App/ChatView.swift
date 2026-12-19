@@ -416,6 +416,7 @@ struct ChatView: View {
         .task(id: threadId) {
             if selectedThreadWasRemoved { dismiss(); return }
             let openedChat = current
+            if let connection = session.connection { ThreadShortcuts(connection).visited(openedChat) }
             await session.loadThreadIfNeeded(openedChat.threadId)
             if openedChat.unread { await session.markRead(openedChat) }
 #if DEBUG

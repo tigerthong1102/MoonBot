@@ -34,6 +34,13 @@ public struct Connection: Codable, Hashable, Identifiable, Sendable {
     /// servers could be paired directly.
     public var serverEnvironmentId: String?
     public var serverScopes: [String]?
+    public private(set) var localPairingId: String?
+
+    public func forNewPairing() -> Connection {
+        var stored = self
+        stored.localPairingId = UUID().uuidString
+        return stored
+    }
 
     public init(
         id: String = UUID().uuidString,

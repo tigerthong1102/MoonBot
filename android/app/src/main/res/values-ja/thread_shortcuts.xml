@@ -1,0 +1,11 @@
+<resources>
+    <string name="switch_title">クイック切り替え</string>
+    <string name="switch_saved">このデバイスのお気に入り</string>
+    <string name="switch_recent">最近開いたスレッド</string>
+    <string name="switch_save">お気に入りに追加</string>
+    <string name="switch_remove">お気に入りから削除</string>
+    <string name="switch_clear">履歴をクリア</string>
+    <string name="switch_empty">スレッドはまだありません</string>
+    <string name="switch_no_match">該当する項目はありません</string>
+    <string name="switch_more">ほかのスレッド</string>
+</resources>

@@ -199,7 +199,7 @@ fun RosterScreen(navigator: CompanionNavigator) {
     Box(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
             RosterHeader(
-                name = connection?.name,
+                onOpen = navigator::open,
                 subtitle = RosterLayout.headerSubtitle(connection?.name, status, standalone = connection?.isMobileAccount == true),
                 onSettings = { navigator.push(Destination.Settings) },
             )
@@ -470,7 +470,7 @@ private val StringSetSaver = listSaver<Set<String>, String>(
 )
 
 @Composable
-private fun RosterHeader(name: String?, subtitle: String?, onSettings: () -> Unit) {
+private fun RosterHeader(onOpen: (Chat) -> Unit, subtitle: String?, onSettings: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -478,16 +478,7 @@ private fun RosterHeader(name: String?, subtitle: String?, onSettings: () -> Uni
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        TouchTarget(onClick = onSettings, size = 44.dp, contentDescription = stringResource(R.string.ui_settings)) {
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .chromeCapsule(),
-                contentAlignment = Alignment.Center,
-            ) {
-                ProfileAvatar(name = name ?: "You", size = 30.dp)
-            }
-        }
+        RosterShortcuts(onOpen)
 
         Column(
             modifier = Modifier.weight(1f),

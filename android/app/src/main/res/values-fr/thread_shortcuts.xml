@@ -1,0 +1,11 @@
+<resources>
+    <string name="switch_title">Accès rapide</string>
+    <string name="switch_saved">Favoris sur cet appareil</string>
+    <string name="switch_recent">Ouverts récemment</string>
+    <string name="switch_save">Ajouter aux favoris</string>
+    <string name="switch_remove">Retirer des favoris</string>
+    <string name="switch_clear">Vider la liste</string>
+    <string name="switch_empty">Aucune conversation pour le moment</string>
+    <string name="switch_no_match">Aucun résultat</string>
+    <string name="switch_more">Autres discussions</string>
+</resources>

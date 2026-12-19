@@ -1,3 +1,4 @@
+import {textForControlCheck} from "../apps/ai-pilot/opc-ken-turn.mjs";
 import {reportedOutcome,latestAdviceTurn} from "./opc-measurement.js";
 import {unsupportedFigure} from "./opc-results.mjs";
 import {Fault} from "../apps/ai-pilot/ledger.mjs";
@@ -65,7 +66,7 @@ export function openTurn(job,body) {
   if (room.length>=6 || body.limit!==job.limit+1 || typeof target!=="string" ||
       !(target==="ken" || job.roles.includes(target)) ||
       body.model!==(target==="ken"?job.model:job.team[target].name) ||
-      typeof question!=="string" || !question.trim() || question.length>400 || /[\p{Cc}\p{Cf}]/u.test(question.replace(/\n/g,"")))
+      typeof question!=="string" || !question.trim() || question.length>400 || /[\p{Cc}\p{Cf}\p{Cs}]/u.test(textForControlCheck(question).replace(/\n/g,"")))
     throw new Fault(409,"opc_invalid");
   return {...job,returnTo:job.status,status:"running",limit:body.limit,
     room:[...room,{target,question:question.trim(),at:Date.now(),status:"running"}]};

@@ -2,6 +2,8 @@
 import {readFileSync} from "node:fs";
 import {it,expect,vi} from "vitest";
 import {investmentPanel,previousAnswers,regionName} from "./opc-investment.js";
+import {openTurn} from "./opc-room.mjs";
+import {skillPanel} from "./opc-skill-view.js";
 import {roomPanel} from "./opc-room-view.js";
 import {marketGuidance} from "../apps/ai-pilot/opc-market-guidance.mjs";
 import {companyText} from "../apps/ai-pilot/opc-copy.js";
@@ -137,5 +139,38 @@ it("round-trips the full registry without enabling unshipped app languages",()=>
     expect(view.textContent).toContain(row.title);
     expect(marketGuidance(message)).toContain("editable paper plan");
     expect(previousAnswers(message)).toEqual(answers);
+    const job={id:"task",autoTeam:true,team:{},roles:[],status:"review",model:"A",limit:2};
+    const follow=question=>openTurn(job,{question,model:"A",target:"ken",objective:"task",limit:3});
+    expect(follow(message).room[0].question).toBe(message);
   }
+});
+it("still rejects directional overrides, isolated join controls and overlong follow-ups",()=>{
+  const job={id:"task",autoTeam:true,team:{},roles:[],status:"review",model:"A",limit:2};
+  for(const question of ["a\u202eb","a\u200c","a\u200bb","a\u0000b","x".repeat(401)]) {
+    expect(()=>openTurn(job,{question,model:"A",target:"ken",objective:"task",limit:3})).toThrow();
+  }
+});
+it.each([true,false])("uses the same brief before skill launch or installation (local %s)",async automatic=>{
+  const box=node("div"),launch=vi.fn(),scope={id:"A",revision:2};
+  const task=["Paper",label("title"),label("market")+" · Japan",label("risk")+" · no debt"].join("\n");
+  let text=task;
+  const api=vi.fn(async(_,req)=>({json:async()=>req.action==="kenSkillInstall"?{id:"A",revision:3}:
+    [{name:"Analysis",excerpt:"Notes",digest:"hash",warnings:[],ticket:"install",automatic}]}));
+  const actions=new Map();
+  const button=(label,action,parent)=>{const el=node("button",label);parent.append(el);actions.set(label,action);return el;};
+  document.body.append(box);
+  try {
+    skillPanel({box,button,brief:()=>text,scope,launch,node,t:k=>k,selected:()=>"picked",api,data:{}});
+    await actions.get("kenGoal.findLocal")();
+    expect(api).toHaveBeenCalledWith("opc",{...scope,action:"kenSkillFind",term:task,share:false});
+    const start=actions.get(automatic?"kenGoal.useSkill":"kenGoal.installSkill");
+    text="X".repeat(401);
+    await start();
+    expect(api).toHaveBeenCalledTimes(1);
+    expect(launch).not.toHaveBeenCalled();
+    text=task;
+    await start();
+    expect(launch).toHaveBeenCalledWith("kenPlan",{goal:task,autoTeam:true,model:"picked",skill:"hash",...(automatic?{}:{revision:3})});
+    expect(api.mock.calls.every(([,req])=>!req.share)).toBe(true);
+  }finally{box.remove();}
 });

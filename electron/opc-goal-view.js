@@ -254,12 +254,13 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice,sho
       const roles=specialistIds.filter(k=>checks.get(k).checked);
       void launch("kenPlan",{...preference(),roles,model:selected(),goal:brief(),publicResearch:roles.includes("research")});
     },manual);
-    const preference=skillPanel({node,t,box,api,scope,goal,button,selected,launch,savePlace,data,skipSkill:goalDraft?.skipSkill});
+    const {preference,refresh:refreshSkills}=skillPanel({node,t,box,api,scope,brief,button,selected,launch,savePlace,data,skipSkill:goalDraft?.skipSkill});
     box.append(node("p",t("kenGoal.lead.scope")));
     const lead=button(t("kenGoal.lead.start"),()=>launch("kenLead",{...preference(),goal:brief(),model:selected(),localDrafts:true,limit:6}));
     const update=()=>{
       refreshMarket();
       const text=brief();
+      refreshSkills(text);
       const unavailable=!selected() || !text || text.length>400;
       lead.disabled=direct.disabled=auto.disabled=unavailable;
       plan.disabled=unavailable || ![...checks.values()].some(c=>c.checked);

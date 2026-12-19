@@ -205,3 +205,25 @@ test("the US view of a synthetic sale preserves the ticker, time and reason sepa
   recordChange(s, { ...note, market: "us", kind: "pause" });
   assert.ok(instructions(s, s.get("seed.json")).current.paused);
 });
+for (const [block, lift, ticker] of [
+  ["pause", "resume", ""],
+  ["avoid", "allow", "BBB"],
+]) {
+  test("a temporary " + block + " also vetoes cached purchases and pending paper candidates", (t) => {
+    const s = profile(t);
+    policyForReview(s, seed, date);
+    const original = executionLimits(s, seed, date);
+    const before = example(original);
+    recordChange(s, { ...note, kind: block, ticker });
+    recordChange(s, { ...note, kind: lift, ticker, version: 1 });
+    const limits = executionLimits(s, seed, date, original);
+    assert.equal(example(limits).history[0].accounts[main].attempts[0].blocked, "owner");
+    assert.deepEqual(candidates(seed, before, t0, limits), []);
+    const tomorrow = "2026-12-22";
+    policyForReview(s, seed, tomorrow);
+    const next = executionLimits(s, seed, tomorrow);
+    assert.equal(next.paused, false);
+    assert.deepEqual(next.avoid, []);
+    assert.equal(example(next).history[0].accounts[main].trades[1].side, "buy");
+  });
+}

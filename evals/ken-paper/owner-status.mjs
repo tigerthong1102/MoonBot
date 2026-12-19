@@ -79,12 +79,23 @@ export function policyForReview(store, seed, day) {
 }
 
 // A restriction made after planning can tighten execution, never reopen a denied buy.
-export function executionLimits(store, seed, day) {
-  const { current } = instructions(store, seed);
+export function executionLimits(store, seed, day, recorded) {
+  const { current, changes } = instructions(store, seed);
   const planned = store.has(day + "_instructions.json") ? policyForReview(store, seed, day) : current;
+  if (recorded) {
+    assert.equal(recorded.planned, planned.version, "Missing decision snapshot");
+    assert.ok(recorded.version <= current.version, "Incomplete owner history");
+  }
+  // A temporary veto invalidates the purchase even if it has already been lifted.
+  const later = changes.slice(planned.version);
   return {
-    paused: current.paused || planned.paused,
-    avoid: [...new Set([...current.avoid, ...planned.avoid])],
+    paused: planned.paused || later.some((change) => change.kind === "pause"),
+    avoid: [
+      ...new Set([
+        ...planned.avoid,
+        ...later.filter((change) => change.kind === "avoid").map((change) => change.ticker),
+      ]),
+    ],
     version: current.version,
     planned: planned.version,
   };

@@ -1,4 +1,4 @@
-import { instructions } from "./owner-status.mjs";
+import { executionLimits } from "./owner-status.mjs";
 import { pathToFileURL } from "node:url";
 import { capitalUSD, storage } from "./company.mjs";
 import assert from "node:assert/strict";
@@ -65,13 +65,12 @@ export function candidates(seed, ledger, now, limits) {
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const store = storage(process.env.KEN_FUND);
-  const list = store.has("journal.json")
-    ? candidates(
-        store.get("seed.json"),
-        store.get("journal.json"),
-        Date.now(),
-        instructions(store, store.get("seed.json")).current,
-      )
-    : [];
+  const ledger = store.has("journal.json") ? store.get("journal.json") : null;
+  const row = ledger?.history.at(-1);
+  const seed = store.get("seed.json");
+  const list =
+    row?.intents?.["strong-both"]?.action === "target"
+      ? candidates(seed, ledger, Date.now(), executionLimits(store, seed, row.day, row.limits))
+      : [];
   console.log(JSON.stringify(list));
 }

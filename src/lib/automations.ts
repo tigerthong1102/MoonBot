@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Automations as a person reads them: one plain sentence, one status word, "last ran" and "next". Built from the
 // store's schedules (routines), webhooks and runs, so the Automations page, its panel and the chat card never disagree.
 import { cronPresetText, cronText } from "@/lib/cron-text";

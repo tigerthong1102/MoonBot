@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { applyBrand, DEFAULT_BRAND } from "./brand";

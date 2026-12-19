@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import type { HandoffView } from "../coordinator.ts";
 import type { EngineWaits } from "../engine-memory.ts";
 import { serverLine } from "../server-lines.ts";

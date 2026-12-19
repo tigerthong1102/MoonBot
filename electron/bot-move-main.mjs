@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Moving some of this computer's bots to My Cloud, while the rest go on here. This computer stays home, kept there by the
 // switch that keeps its bots here, and never freezes: only the bots that go are held, each by its own hold on this
 // computer's server (server/bot-moves.ts). Moving a bot from My Cloud into a team runs on the same phases (team-move.mjs):

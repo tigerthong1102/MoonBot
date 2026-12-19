@@ -65,6 +65,31 @@ export function investmentPanel(parent,{node,t,locale,previous,draft,onChange}){
   const count=node("small");
   count.setAttribute("role","status");
   body.append(hint,count);
+  const connect=node("details");
+  connect.append(node("summary",label("connect")),node("p",label("access")));
+  if(typeof globalThis.window?.company?.run==="function"){
+    const status=node("p");
+    status.setAttribute("role","status");
+    for(const [section,name] of [["plugins","Plugins"],["mcp","MCP"],["skills","Skills"]]){
+      const button=node("button",name);
+      button.type="button";
+      button.className="ui-button";
+      button.dataset.connection=section;
+      button.onclick=async()=>{
+        status.textContent="";
+        button.disabled=true;
+        try {
+          // Fixed navigation only. No profile, draft, market or broker data leaves this window.
+          const response=await window.company.run({action:"investmentTools",section});
+          if(!response?.opened)status.textContent=t("kenGoal.localUnavailable");
+        } catch {status.textContent=t("kenGoal.localUnavailable");}
+        finally {button.disabled=false;}
+      };
+      connect.append(button,document.createTextNode(" "));
+    }
+    connect.append(status);
+  }
+  body.append(connect);
   parent.append(title,body);
   const snapshot=()=>({enabled:toggle.checked,answers:Object.fromEntries(fields.map(k=>[k,inputs[k].value.trim()]))});
   function update(){

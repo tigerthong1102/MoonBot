@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import type { MemoryModelStatus } from "../../shared/memory-model";
 import { ApiError, api } from "@/state/store";
 import { intlLocale, t } from "@/lib/i18n";

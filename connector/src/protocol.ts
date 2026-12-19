@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // MausBot connector protocol v2: what the connector on an own server (a "box") and the MausBot Cloud Admin say to each
 // other. The Admin side copies this file as it is: it imports nothing.
 //

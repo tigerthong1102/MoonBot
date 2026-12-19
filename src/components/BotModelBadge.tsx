@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { chiefRole } from "@/lib/chief-role";
 import type { Bot, InstanceInfo } from "@/state/store";
 import { cn } from "@/lib/cn";

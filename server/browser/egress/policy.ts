@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // What a bot's browser may connect to: every address a destination resolves to gets a class, and the host
 // OpenMausBot runs on decides which classes pass.
 import { BlockList, isIP } from "node:net";

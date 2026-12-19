@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The real sidecar process and the real relay process, with a fake harness, driven by the reference phone.
 import { createHash, randomBytes } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A burst from proposal to one merged result. Every step costs what its own child costs, never what the burst has queued:
 // counts live on the burst row, children are taken from an index, and a full read happens once, when the burst settles.
 import { randomUUID } from "node:crypto";

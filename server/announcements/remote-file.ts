@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A small JSON file the project publishes on main, kept the way the model manifest (server/model-manifest/manifest.ts)
 // keeps its list: a copy bundled with this release, a disk cache of the last good download, and a download from main on
 // raw.githubusercontent.com. The announcement cards (feed.ts) and the release notes (release-notes.ts) both use it.

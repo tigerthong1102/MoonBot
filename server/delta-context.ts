@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // What a resumed provider session has not received yet. Whenever the record cannot say what the session holds, the turn replays.
 
 import { workBotMarkers } from "../shared/work-bot-markers.ts";

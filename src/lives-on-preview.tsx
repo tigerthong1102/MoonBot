@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Dev-only gallery of where a bot lives, served at /lives-on-preview.html; not in the packaged app. It mounts the real rail,
 // sidebar and bot panel over fake bridges, with no server behind them: This computer, My Cloud and a Mac mini saved by hand.
 // ?mode=simple|advanced &skin=midnight|daylight &places=1|3 (1: This computer alone) &mini=online|offline|reconnecting|signedout|old|none

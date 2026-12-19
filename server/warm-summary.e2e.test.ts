@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Warm summaries end to end: the real server, the fake Claude Code. The fake's conversation grows 20k tokens a turn from
 // 110k and Claude Code's own compaction (at 162k, as measured on a Team trial) takes FAKE_CLAUDE_COMPACT_MS, standing in for
 // the 35-58 s a real one takes on Opus. Warm summaries run at 1/100 of their real delays (OMB_WARM_SUMMARY_TIME_SCALE).

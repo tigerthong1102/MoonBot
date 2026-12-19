@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { createECDH, createHash, type webcrypto } from "node:crypto";
 
 import { isCredentialTargetId, isProviderCredentialTarget } from "../shared/credential-request.ts";

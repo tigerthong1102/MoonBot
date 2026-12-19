@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { toolScopeWidens } from "../../shared/tool-scope.ts";
 import { failedTurnTool } from "../../shared/failed-turn.ts";
 import { lessonCommand } from "../skill-lesson.ts";

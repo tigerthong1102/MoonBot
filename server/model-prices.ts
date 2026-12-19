@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import type { ModelPrice, PriceList, PricedTurn } from "./prices.ts";
 import { antigravityRateModel } from "./drivers/antigravity-models.ts";
 import { codexTierOf } from "./drivers/codex-tier.ts";

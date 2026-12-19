@@ -1,4 +1,6 @@
 {
+  "kenGoal.invest.connect": "Conectar una plataforma de inversión",
+  "kenGoal.invest.access": "En el ordenador, elige el plugin o servidor MCP oficial de tu proveedor. Empieza con acceso de solo lectura. Una habilidad no autoriza operaciones.",
   "kenGoal.invest.title": "Inversión y operaciones",
   "kenGoal.invest.market": "¿En qué mercado?",
   "kenGoal.invest.goal": "Objetivo y plazo",

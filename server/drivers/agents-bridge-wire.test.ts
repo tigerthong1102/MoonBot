@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // What the agents proxy puts on the wire for `tools/list` with the tool
 // bridge on (OMB_AGENTS_TOOL_BRIDGE=1, agents-bridge.ts), pinned byte for
 // byte and measured, the way agents-catalog-wire.test.ts pins the whole

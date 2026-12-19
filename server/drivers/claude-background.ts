@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import type { ClaudeQueryOptions } from "./claude-sdk.ts";
 
 export class ClaudeTextIsolationError extends Error {

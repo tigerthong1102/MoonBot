@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { splitTranscriptAttachments } from "../shared/transcript-attachments.ts";
 import { alreadyCovered, topicKey } from "./work-bot-intent.ts";
 import { defaultBotPerson, isDefaultCeo } from "../shared/default-bot.ts";

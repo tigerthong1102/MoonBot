@@ -1,4 +1,6 @@
 {
+  "kenGoal.invest.connect": "Handelsplattform verbinden",
+  "kenGoal.invest.access": "Wähle am Computer das offizielle Plugin oder den MCP-Server deines Anbieters. Starte mit Lesezugriff. Ein Skill erteilt keine Handelsfreigabe.",
   "kenGoal.invest.title": "Anlegen und Handeln",
   "kenGoal.invest.market": "Welcher Markt?",
   "kenGoal.invest.goal": "Ziel und Zeithorizont",

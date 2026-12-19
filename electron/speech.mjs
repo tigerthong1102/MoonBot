@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // macOS privacy enforcement requires the code calling Speech/AVFoundation to launch with its own Info.plist identity.
 // Windows listens through its built-in recognizer, driven by resources/speech-helper-windows.ps1 over stdin/stdout.
 import { execFile, spawn } from "node:child_process";

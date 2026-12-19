@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { useRef, useState } from "react";
 import { AppWindow, CalendarClock, Send, Share2, X } from "lucide-react";
 

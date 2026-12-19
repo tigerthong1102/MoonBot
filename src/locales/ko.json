@@ -1,4 +1,6 @@
 {
+  "kenGoal.invest.connect": "거래 앱 연결",
+  "kenGoal.invest.access": "컴퓨터에서 제공업체의 공식 플러그인이나 MCP를 선택하세요. 먼저 읽기 전용으로 연결하세요. 스킬을 추가해도 거래 권한은 부여되지 않습니다.",
   "kenGoal.invest.title": "투자 및 거래",
   "kenGoal.invest.market": "어느 시장에 투자할까요?",
   "kenGoal.invest.goal": "목표 및 기간",

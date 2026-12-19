@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Linux cgroup limits may be unavailable on other platforms or inside restricted sandboxes.
 import { readFileSync, readdirSync, statfsSync } from "node:fs";
 import { posix } from "node:path";

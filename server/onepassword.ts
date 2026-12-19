@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The service account token lives in the sealed login store, never in config.json or a log.
 // The official SDK (@1password/sdk, MIT) is a CommonJS wrapper over a 14 MB
 // WebAssembly core it reads from beside itself, so it is never bundled: it is

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A real Team Cloud (OMB_CLOUD_ROLE=team): the phones its members paired with "Open on your phone" are listed beside the
 // code, each as its device and its member. A member sees and removes their own; the team's admins see and remove every
 // member's. Removing a phone ends its session, its open stream too. Nothing here runs a turn.

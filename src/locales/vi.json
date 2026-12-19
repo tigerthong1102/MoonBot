@@ -1,4 +1,6 @@
 {
+  "kenGoal.invest.connect": "Kết nối ứng dụng giao dịch",
+  "kenGoal.invest.access": "Trên máy tính, chọn plugin hoặc MCP chính thức của nhà cung cấp. Bắt đầu với quyền chỉ đọc. Cài skill không cấp quyền đặt lệnh.",
   "kenGoal.invest.title": "Đầu tư và giao dịch",
   "kenGoal.invest.market": "Bạn muốn tham gia thị trường nào?",
   "kenGoal.invest.goal": "Mục tiêu và thời hạn",

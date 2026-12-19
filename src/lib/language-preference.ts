@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { languageCandidates } from "../../shared/localization/languages.ts";
 import { knownLocales, loadLocale } from "@/lib/i18n";

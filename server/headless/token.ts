@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // An access token is a session made for a script: it ends on its date and never renews. It is listed and revoked like
 // any session, and, like `connect`'s, written to a file only you can read and never printed.
 import { existsSync } from "node:fs";

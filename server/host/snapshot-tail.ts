@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { peerLine } from "../../src/lib/peer-message.ts";
 import { isReceipt } from "../../src/lib/receipts.ts";
 import type { MessagePage } from "../routes/threads.ts";

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Check, ChevronLeft, ChevronRight, Copy, Download, ExternalLink, Maximize2, MoreHorizontal, PanelRight, X } from "lucide-react";

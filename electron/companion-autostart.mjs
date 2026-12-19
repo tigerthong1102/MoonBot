@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The first launch after an update is the slow one on Windows: the new files are scanned and the old companion may
 // still hold its ports, so the one start at launch can time out. A paired phone then has no way in until the app is
 // restarted by hand, so the launch start tries again a few times, as long as the companion is still wanted.

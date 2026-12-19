@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Script fetches may reach public addresses only. Pin connections to checked DNS answers and validate redirects
 // to prevent access to private networks and cloud metadata endpoints.
 import type { LookupAddress } from "node:dns";

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A setting's own control in the conversation (app_settings show_card). The row names the setting; the control reads
 // and changes the app directly, so nothing it shows goes through the bot. Where the setting belongs to another computer
 // than the one this window is on, the card says where it is set and draws no switches.

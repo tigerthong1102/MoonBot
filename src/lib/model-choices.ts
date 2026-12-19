@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import type { InstanceInfo, ModelSelection } from "@/state/store";
 import { offeredEffortLevels } from "../../shared/wire";
 import { openCodeRunsTypedModel, typedOpenCodeModel, typedOpenCodeModelId } from "../../shared/opencode-model-id";

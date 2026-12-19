@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A local model that is stuck says so by repeating itself: the same call, the same answer, until the round limit. Counted
 // per call rather than back to back, so taking turns between two stuck calls is still stuck. A different answer starts the
 // count over, because that is progress. Each round on a laptop costs tens of seconds, so this stops long before the limit.

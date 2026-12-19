@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Test before trusting: a new bot's default is an AI that answered one tiny test message whenever any AI did.
 //
 // The first bot the app made follows the default (the `follower`, kept with the results) until the person writes to it

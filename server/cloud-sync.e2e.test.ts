@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Files end to end: the full server as a Cloud home over its real HTTP boundary, and the desktop's Files service
 // driving it, with the owner's pairing token standing in for the desktop window's Cloud cookie. No network.
 import { randomBytes } from "node:crypto";

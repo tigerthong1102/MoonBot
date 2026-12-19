@@ -1,4 +1,6 @@
 {
+  "kenGoal.invest.connect": "Połącz aplikację do inwestowania",
+  "kenGoal.invest.access": "Na komputerze wybierz oficjalną wtyczkę lub serwer MCP dostawcy. Zacznij od dostępu tylko do odczytu. Umiejętność nie upoważnia do składania zleceń.",
   "kenGoal.invest.title": "Inwestowanie i handel",
   "kenGoal.invest.market": "Jaki rynek?",
   "kenGoal.invest.goal": "Cel i horyzont czasowy",

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import type { ServerTextParams } from "../../shared/server-text.ts";
 import { noticeSummary } from "../chat-notices.ts";
 // Per-bot checks for phone tool calls: the phone's grant decides which apps exist, the bot's grant decides read or write.

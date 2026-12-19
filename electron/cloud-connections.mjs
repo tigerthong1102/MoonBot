@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // This computer's connections, moved once with the rest of the person's things to their own Cloud: MCP servers with
 // their secrets and sign-ins, the AI keys bots run on, connected apps and mailboxes. Secrets reach main only over the
 // server's private port (cloud-logins.mjs) and go only to the move's owner session on My Cloud. A sign-in that

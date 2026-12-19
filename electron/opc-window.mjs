@@ -10,7 +10,7 @@ import { randomUUID } from "node:crypto";
 const windows = new WeakSet();
 export const isCompanyWindow = window => windows.has(window);
 
-export function localCompanyWindow({ powerMonitor, language, unavailable, skin = () => undefined, t = key => key }) {
+export function localCompanyWindow({ powerMonitor, language, unavailable, toolsWindow, skin = () => undefined, t = key => key }) {
   let current;
   ipcMain.handle("opc:local", (event, body) => {
     const frame = event.senderFrame;
@@ -18,6 +18,17 @@ export function localCompanyWindow({ powerMonitor, language, unavailable, skin =
         !frame || frame !== event.sender.mainFrame || frame.url !== current.url)
       return { error: "error" };
     if (body?.action==="kenLabels") return nativeText.kenLabels(body.locale);
+    if(body?.action==="investmentTools"){
+      if(!["plugins","mcp","skills"].includes(body.section))return {opened:false};
+      const win=toolsWindow?.();
+      if(!win||win.webContents.isLoadingMainFrame())return {opened:false};
+      const action=body.section==="skills"?"skills":body.section==="plugins"?"ken-plugins":"ken-mcp";
+      win.webContents.send("app:open-settings",action);
+      if(win.isMinimized())win.restore();
+      win.show();
+      win.focus();
+      return {opened:true};
+    }
     return current.store.run(body);
   });
   async function display() {

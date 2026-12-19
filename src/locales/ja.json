@@ -1,4 +1,6 @@
 {
+  "kenGoal.invest.connect": "取引アプリを接続",
+  "kenGoal.invest.access": "パソコンで取引先の公式プラグインまたは MCP を選び、まずは読み取り専用にしてください。スキルの追加だけでは売買は許可されません。",
   "kenGoal.invest.title": "投資と取引",
   "kenGoal.invest.market": "どの市場ですか？",
   "kenGoal.invest.goal": "目標と投資期間",

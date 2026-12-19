@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import type { ChildProcess } from "node:child_process";
 import { killCliTree, waitForExit } from "./procs.ts";
 

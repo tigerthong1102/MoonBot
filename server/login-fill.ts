@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The bot never holds the password. Values go through private browser input, and the bot hears what was filled or why not.
 import { randomBytes } from "node:crypto";
 

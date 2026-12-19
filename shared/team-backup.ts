@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { ROUTINE_ACCESS } from "./routines.ts";
 import { z } from "zod";
 import { mascotBodyColorSchema, mascotFaceColorSchema, mascotMaterialSchema } from "./bot-avatar.ts";

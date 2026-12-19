@@ -1,4 +1,6 @@
 {
+  "kenGoal.invest.connect": "連接交易應用程式",
+  "kenGoal.invest.access": "請在電腦上選擇服務商的官方外掛或 MCP 服務，先授予唯讀權限。安裝技能不代表授權交易。",
   "kenGoal.invest.title": "投資與交易",
   "kenGoal.invest.market": "想投資哪個市場？",
   "kenGoal.invest.goal": "目標與期限",

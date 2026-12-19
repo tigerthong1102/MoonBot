@@ -1,4 +1,4 @@
-import { env } from "cloudflare:workers";
+/* Modified for StartupBot. */ import { env } from "cloudflare:workers";
 import { createExecutionContext, createScheduledController, waitOnExecutionContext } from "cloudflare:test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 

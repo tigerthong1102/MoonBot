@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Loopback requests (Host and Origin both loopback) or paired sessions (bearer, cookie, stream ticket); a session swaps the loopback rule for same-origin (CSRF) and a scope check.
 // Browsers never get loopback trust: a page a bot opens is a browser on this machine too.
 import type { IncomingHttpHeaders, IncomingMessage } from "node:http";

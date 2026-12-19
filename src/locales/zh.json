@@ -1,4 +1,6 @@
 {
+  "kenGoal.invest.connect": "连接交易应用",
+  "kenGoal.invest.access": "在电脑上选择服务商的官方插件或 MCP 服务。先授予只读权限。安装技能不会授权交易。",
   "kenGoal.invest.title": "投资与交易",
   "kenGoal.invest.market": "你想投资哪个市场？",
   "kenGoal.invest.goal": "目标与期限",

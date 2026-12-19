@@ -8,7 +8,9 @@
     "risk": "Risk tolerance and loss limit",
     "hint": "Ken can suggest what you leave blank. Simulation only.",
     "region": "Region suggestion",
-    "reuse": "Use previous settings"
+    "reuse": "Use previous settings",
+    "connect": "Connect a trading app",
+    "access": "On desktop, choose your provider’s official plugin or MCP. Start with read-only access. A skill cannot authorize trades."
   },
   "vi": {
     "title": "Đầu tư và giao dịch",
@@ -19,7 +21,9 @@
     "risk": "Mức chịu rủi ro và giới hạn lỗ",
     "hint": "Ken sẽ đề xuất phần bạn để trống. Chỉ mô phỏng.",
     "region": "Gợi ý theo khu vực",
-    "reuse": "Dùng lại thiết lập trước"
+    "reuse": "Dùng lại thiết lập trước",
+    "connect": "Kết nối ứng dụng giao dịch",
+    "access": "Trên máy tính, chọn plugin hoặc MCP chính thức của nhà cung cấp. Bắt đầu với quyền chỉ đọc. Cài skill không cấp quyền đặt lệnh."
   },
   "de": {
     "title": "Anlegen und Handeln",
@@ -30,7 +34,9 @@
     "risk": "Risikobereitschaft und Verlustgrenze",
     "hint": "Ken ergänzt leere Felder mit Vorschlägen. Nur eine Simulation.",
     "region": "Regionaler Vorschlag",
-    "reuse": "Bisherige Einstellungen übernehmen"
+    "reuse": "Bisherige Einstellungen übernehmen",
+    "connect": "Handelsplattform verbinden",
+    "access": "Wähle am Computer das offizielle Plugin oder den MCP-Server deines Anbieters. Starte mit Lesezugriff. Ein Skill erteilt keine Handelsfreigabe."
   },
   "es": {
     "title": "Inversión y operaciones",
@@ -41,7 +47,9 @@
     "risk": "Tolerancia al riesgo y límite de pérdidas",
     "hint": "Ken puede sugerir lo que dejes en blanco. Solo simulación.",
     "region": "Sugerencia regional",
-    "reuse": "Usar los ajustes anteriores"
+    "reuse": "Usar los ajustes anteriores",
+    "connect": "Conectar una plataforma de inversión",
+    "access": "En el ordenador, elige el plugin o servidor MCP oficial de tu proveedor. Empieza con acceso de solo lectura. Una habilidad no autoriza operaciones."
   },
   "fr": {
     "title": "Investissement et trading",
@@ -52,7 +60,9 @@
     "risk": "Tolérance au risque et perte maximale",
     "hint": "Ken peut compléter les champs vides. Simulation uniquement.",
     "region": "Suggestion régionale",
-    "reuse": "Reprendre les réglages précédents"
+    "reuse": "Reprendre les réglages précédents",
+    "connect": "Connecter une plateforme de trading",
+    "access": "Sur ordinateur, choisissez le plugin ou le serveur MCP officiel de votre prestataire. Commencez en lecture seule. Une compétence ne donne pas le droit de passer des ordres."
   },
   "hi": {
     "title": "निवेश और ट्रेडिंग",
@@ -63,7 +73,9 @@
     "risk": "जोखिम सहने की क्षमता और नुकसान की सीमा",
     "hint": "खाली जगहों के लिए Ken सुझाव दे सकता है। केवल सिमुलेशन।",
     "region": "क्षेत्र के अनुसार सुझाव",
-    "reuse": "पिछली सेटिंग इस्तेमाल करें"
+    "reuse": "पिछली सेटिंग इस्तेमाल करें",
+    "connect": "ट्रेडिंग ऐप जोड़ें",
+    "access": "कंप्यूटर पर अपने सेवा प्रदाता का आधिकारिक प्लगइन या MCP चुनें। पहले केवल पढ़ने की अनुमति दें। स्किल से ट्रेड करने की अनुमति नहीं मिलती।"
   },
   "ja": {
     "title": "投資と取引",
@@ -74,7 +86,9 @@
     "risk": "リスク許容度と損失上限",
     "hint": "空欄の項目は Ken が提案します。シミュレーション専用です。",
     "region": "地域に基づく候補",
-    "reuse": "前回の設定を使う"
+    "reuse": "前回の設定を使う",
+    "connect": "取引アプリを接続",
+    "access": "パソコンで取引先の公式プラグインまたは MCP を選び、まずは読み取り専用にしてください。スキルの追加だけでは売買は許可されません。"
   },
   "pt-br": {
     "title": "Investimento e negociação",
@@ -85,7 +99,9 @@
     "risk": "Tolerância ao risco e limite de perdas",
     "hint": "Ken pode sugerir o que ficar em branco. Apenas simulação.",
     "region": "Sugestão regional",
-    "reuse": "Usar ajustes anteriores"
+    "reuse": "Usar ajustes anteriores",
+    "connect": "Conectar uma plataforma de negociação",
+    "access": "No computador, escolha o plugin ou servidor MCP oficial da sua plataforma. Comece com acesso somente para leitura. Uma habilidade não autoriza negociações."
   },
   "zh": {
     "title": "投资与交易",
@@ -96,7 +112,9 @@
     "risk": "风险承受能力与亏损上限",
     "hint": "留空的部分由 Ken 提出建议。仅限模拟。",
     "region": "地区建议",
-    "reuse": "沿用上次设置"
+    "reuse": "沿用上次设置",
+    "connect": "连接交易应用",
+    "access": "在电脑上选择服务商的官方插件或 MCP 服务。先授予只读权限。安装技能不会授权交易。"
   },
   "zh-tw": {
     "title": "投資與交易",
@@ -107,7 +125,9 @@
     "risk": "風險承受度與虧損上限",
     "hint": "留白的部分由 Ken 提供建議。僅供模擬。",
     "region": "地區建議",
-    "reuse": "沿用上次設定"
+    "reuse": "沿用上次設定",
+    "connect": "連接交易應用程式",
+    "access": "請在電腦上選擇服務商的官方外掛或 MCP 服務，先授予唯讀權限。安裝技能不代表授權交易。"
   },
   "uk": {
     "title": "Інвестиції та торгівля",
@@ -118,7 +138,9 @@
     "risk": "Ставлення до ризику та межа втрат",
     "hint": "Ken запропонує варіанти для порожніх полів. Лише симуляція.",
     "region": "Пропозиція за регіоном",
-    "reuse": "Використати попередні налаштування"
+    "reuse": "Використати попередні налаштування",
+    "connect": "Під’єднати торговий застосунок",
+    "access": "На комп’ютері виберіть офіційний плагін або MCP-сервер платформи. Спочатку надайте доступ лише для читання. Навичка не надає права торгувати."
   },
   "tr": {
     "title": "Yatırım ve alım satım",
@@ -129,7 +151,9 @@
     "risk": "Risk toleransı ve zarar sınırı",
     "hint": "Ken boş alanlar için öneri sunabilir. Yalnızca simülasyon.",
     "region": "Bölge önerisi",
-    "reuse": "Önceki ayarları kullan"
+    "reuse": "Önceki ayarları kullan",
+    "connect": "İşlem uygulaması bağla",
+    "access": "Bilgisayarda sağlayıcınızın resmî eklentisini veya MCP sunucusunu seçin. Önce yalnızca okuma izni verin. Beceri eklemek işlem yetkisi vermez."
   },
   "pl": {
     "title": "Inwestowanie i handel",
@@ -140,7 +164,9 @@
     "risk": "Tolerancja ryzyka i limit strat",
     "hint": "Ken zaproponuje opcje dla pustych pól. Tylko symulacja.",
     "region": "Sugestia regionalna",
-    "reuse": "Użyj poprzednich ustawień"
+    "reuse": "Użyj poprzednich ustawień",
+    "connect": "Połącz aplikację do inwestowania",
+    "access": "Na komputerze wybierz oficjalną wtyczkę lub serwer MCP dostawcy. Zacznij od dostępu tylko do odczytu. Umiejętność nie upoważnia do składania zleceń."
   },
   "ru": {
     "title": "Инвестиции и торговля",
@@ -151,7 +177,9 @@
     "risk": "Допустимый риск и предел убытков",
     "hint": "Ken предложит варианты для пустых полей. Только симуляция.",
     "region": "Предложение по региону",
-    "reuse": "Использовать прежние настройки"
+    "reuse": "Использовать прежние настройки",
+    "connect": "Подключить торговое приложение",
+    "access": "На компьютере выберите официальный плагин или MCP-сервер поставщика. Сначала разрешите только чтение. Установка навыка не разрешает сделки."
   },
   "it": {
     "title": "Investimenti e trading",
@@ -162,7 +190,9 @@
     "risk": "Tolleranza al rischio e limite di perdita",
     "hint": "Ken può suggerire come completare i campi vuoti. Solo simulazione.",
     "region": "Suggerimento regionale",
-    "reuse": "Usa le impostazioni precedenti"
+    "reuse": "Usa le impostazioni precedenti",
+    "connect": "Collega una piattaforma di trading",
+    "access": "Sul computer scegli il plugin o il server MCP ufficiale del fornitore. Inizia con accesso in sola lettura. Una competenza non autorizza operazioni."
   },
   "ko": {
     "title": "투자 및 거래",
@@ -173,7 +203,9 @@
     "risk": "위험 감수 수준 및 손실 한도",
     "hint": "빈 항목은 Ken이 제안합니다. 모의 투자 전용입니다.",
     "region": "지역별 제안",
-    "reuse": "이전 설정 사용"
+    "reuse": "이전 설정 사용",
+    "connect": "거래 앱 연결",
+    "access": "컴퓨터에서 제공업체의 공식 플러그인이나 MCP를 선택하세요. 먼저 읽기 전용으로 연결하세요. 스킬을 추가해도 거래 권한은 부여되지 않습니다."
   },
   "id": {
     "title": "Investasi dan perdagangan",
@@ -184,7 +216,9 @@
     "risk": "Toleransi risiko dan batas kerugian",
     "hint": "Ken dapat memberi saran untuk kolom kosong. Hanya simulasi.",
     "region": "Saran wilayah",
-    "reuse": "Gunakan pengaturan sebelumnya"
+    "reuse": "Gunakan pengaturan sebelumnya",
+    "connect": "Hubungkan aplikasi perdagangan",
+    "access": "Di komputer, pilih plugin atau MCP resmi penyedia Anda. Mulai dengan akses baca saja. Skill tidak memberi izin transaksi."
   },
   "th": {
     "title": "การลงทุนและการซื้อขาย",
@@ -195,7 +229,9 @@
     "risk": "ความเสี่ยงที่รับได้และขีดจำกัดการขาดทุน",
     "hint": "Ken จะแนะนำส่วนที่เว้นว่างไว้ ใช้เพื่อจำลองเท่านั้น",
     "region": "คำแนะนำตามภูมิภาค",
-    "reuse": "ใช้การตั้งค่าก่อนหน้า"
+    "reuse": "ใช้การตั้งค่าก่อนหน้า",
+    "connect": "เชื่อมต่อแอปซื้อขาย",
+    "access": "เลือกปลั๊กอินหรือ MCP อย่างเป็นทางการของผู้ให้บริการบนคอมพิวเตอร์ เริ่มด้วยสิทธิ์อ่านอย่างเดียว การเพิ่มสกิลไม่ได้ให้สิทธิ์ส่งคำสั่งซื้อขาย"
   },
   "fa": {
     "title": "سرمایه‌گذاری و معامله",
@@ -206,7 +242,9 @@
     "risk": "ریسک‌پذیری و سقف زیان",
     "hint": "Ken برای موارد خالی پیشنهاد می‌دهد. فقط شبیه‌سازی است.",
     "region": "پیشنهاد منطقه‌ای",
-    "reuse": "استفاده از تنظیمات قبلی"
+    "reuse": "استفاده از تنظیمات قبلی",
+    "connect": "اتصال برنامهٔ معاملاتی",
+    "access": "در رایانه، افزونه یا سرور MCP رسمی ارائه‌دهنده را انتخاب کنید. ابتدا فقط دسترسی خواندن بدهید. افزودن مهارت مجوز معامله نمی‌دهد."
   },
   "ar": {
     "title": "الاستثمار والتداول",
@@ -217,7 +255,9 @@
     "risk": "تحمّل المخاطر وحدّ الخسارة",
     "hint": "يمكن لـ Ken اقتراح ما تتركه فارغًا. للمحاكاة فقط.",
     "region": "اقتراح حسب المنطقة",
-    "reuse": "استخدام الإعدادات السابقة"
+    "reuse": "استخدام الإعدادات السابقة",
+    "connect": "ربط تطبيق تداول",
+    "access": "على الكمبيوتر، اختر الإضافة أو خادم MCP الرسمي لمزوّد الخدمة. ابدأ بصلاحية القراءة فقط. إضافة مهارة لا تمنح إذن التداول."
   },
   "ms": {
     "title": "Pelaburan dan dagangan",
@@ -228,7 +268,9 @@
     "risk": "Toleransi risiko dan had kerugian",
     "hint": "Ken boleh memberi cadangan untuk ruang kosong. Simulasi sahaja.",
     "region": "Cadangan mengikut rantau",
-    "reuse": "Gunakan tetapan sebelumnya"
+    "reuse": "Gunakan tetapan sebelumnya",
+    "connect": "Sambungkan aplikasi dagangan",
+    "access": "Pada komputer, pilih pemalam atau MCP rasmi penyedia anda. Mulakan dengan akses baca sahaja. Kemahiran tidak memberikan izin untuk berdagang."
   },
   "fil": {
     "title": "Pamumuhunan at trading",
@@ -239,7 +281,9 @@
     "risk": "Kayang tanggaping panganib at limitasyon sa pagkalugi",
     "hint": "Maaaring magmungkahi si Ken para sa mga iniwang blangko. Simulasyon lang.",
     "region": "Mungkahi batay sa rehiyon",
-    "reuse": "Gamitin ang mga dating setting"
+    "reuse": "Gamitin ang mga dating setting",
+    "connect": "Ikonekta ang trading app",
+    "access": "Sa computer, piliin ang opisyal na plugin o MCP ng provider. Magsimula sa pahintulot na magbasa lang. Hindi nagbibigay ng pahintulot na mag-trade ang isang skill."
   },
   "bn": {
     "title": "বিনিয়োগ ও ট্রেডিং",
@@ -250,7 +294,9 @@
     "risk": "ঝুঁকি নেওয়ার ক্ষমতা ও ক্ষতির সীমা",
     "hint": "যা ফাঁকা রাখবেন, সে বিষয়ে Ken পরামর্শ দিতে পারে। শুধু সিমুলেশন।",
     "region": "অঞ্চলভিত্তিক প্রস্তাব",
-    "reuse": "আগের সেটিংস ব্যবহার করুন"
+    "reuse": "আগের সেটিংস ব্যবহার করুন",
+    "connect": "ট্রেডিং অ্যাপ সংযুক্ত করুন",
+    "access": "কম্পিউটারে আপনার সেবাদাতার অফিসিয়াল প্লাগইন বা MCP বেছে নিন। প্রথমে শুধু পড়ার অনুমতি দিন। স্কিল যোগ করলে লেনদেনের অনুমতি দেওয়া হয় না।"
   },
   "ur": {
     "title": "سرمایہ کاری اور ٹریڈنگ",
@@ -261,7 +307,9 @@
     "risk": "خطرہ برداشت کرنے کی صلاحیت اور نقصان کی حد",
     "hint": "خالی خانوں کے لیے Ken تجاویز دے سکتا ہے۔ صرف مشق کے لیے۔",
     "region": "خطے کے لحاظ سے تجویز",
-    "reuse": "پچھلی ترتیبات استعمال کریں"
+    "reuse": "پچھلی ترتیبات استعمال کریں",
+    "connect": "ٹریڈنگ ایپ منسلک کریں",
+    "access": "کمپیوٹر پر اپنے فراہم کنندہ کا سرکاری پلگ ان یا MCP منتخب کریں۔ پہلے صرف پڑھنے کی اجازت دیں۔ اسکل سے تجارت کی اجازت نہیں ملتی۔"
   },
   "nl": {
     "title": "Beleggen en handelen",
@@ -272,7 +320,9 @@
     "risk": "Risicobereidheid en verlieslimiet",
     "hint": "Ken kan voorstellen doen voor lege velden. Alleen simulatie.",
     "region": "Suggestie op basis van regio",
-    "reuse": "Vorige instellingen gebruiken"
+    "reuse": "Vorige instellingen gebruiken",
+    "connect": "Handelsapp koppelen",
+    "access": "Kies op de computer de officiële plug-in of MCP-server van je aanbieder. Begin met alleen leestoegang. Een vaardigheid geeft geen toestemming voor transacties."
   },
   "he": {
     "title": "השקעות ומסחר",
@@ -283,7 +333,9 @@
     "risk": "סבילות לסיכון ומגבלת הפסד",
     "hint": "Ken יכול להציע ערכים לשדות ריקים. להדמיה בלבד.",
     "region": "הצעה לפי אזור",
-    "reuse": "שימוש בהגדרות הקודמות"
+    "reuse": "שימוש בהגדרות הקודמות",
+    "connect": "חיבור אפליקציית מסחר",
+    "access": "במחשב יש לבחור בתוסף או בשרת MCP הרשמי של הספק. כדאי להתחיל בגישה לקריאה בלבד. הוספת מיומנות אינה מעניקה הרשאת מסחר."
   },
   "ro": {
     "title": "Investiții și tranzacționare",
@@ -294,7 +346,9 @@
     "risk": "Toleranță la risc și limită de pierdere",
     "hint": "Ken poate face sugestii pentru câmpurile lăsate goale. Doar simulare.",
     "region": "Sugestie în funcție de regiune",
-    "reuse": "Folosește setările anterioare"
+    "reuse": "Folosește setările anterioare",
+    "connect": "Conectează o aplicație de tranzacționare",
+    "access": "Pe computer, alege modulul sau serverul MCP oficial al furnizorului. Începe cu acces doar pentru citire. O abilitate nu autorizează tranzacții."
   },
   "cs": {
     "title": "Investování a obchodování",
@@ -305,7 +359,9 @@
     "risk": "Tolerance rizika a limit ztráty",
     "hint": "Ken může navrhnout hodnoty pro prázdná pole. Pouze simulace.",
     "region": "Návrh podle oblasti",
-    "reuse": "Použít předchozí nastavení"
+    "reuse": "Použít předchozí nastavení",
+    "connect": "Připojit obchodní aplikaci",
+    "access": "Na počítači vyberte oficiální doplněk nebo server MCP poskytovatele. Začněte přístupem jen pro čtení. Dovednost neopravňuje k obchodování."
   },
   "sv": {
     "title": "Investeringar och handel",
@@ -316,7 +372,9 @@
     "risk": "Risktolerans och förlustgräns",
     "hint": "Ken kan ge förslag för tomma fält. Endast simulering.",
     "region": "Förslag utifrån region",
-    "reuse": "Använd tidigare inställningar"
+    "reuse": "Använd tidigare inställningar",
+    "connect": "Anslut en handelsapp",
+    "access": "Välj leverantörens officiella tillägg eller MCP-server på datorn. Börja med enbart läsåtkomst. En färdighet ger inget handelstillstånd."
   },
   "km": {
     "title": "ការវិនិយោគ និងការជួញដូរ",
@@ -327,7 +385,9 @@
     "risk": "កម្រិតហានិភ័យ និងកម្រិតខាតបង់ដែលអាចទទួលយកបាន",
     "hint": "Ken អាចផ្ដល់យោបល់សម្រាប់ចន្លោះដែលអ្នកទុកទំនេរ។ សម្រាប់ការសាកល្បងតែប៉ុណ្ណោះ។",
     "region": "សំណើតាមតំបន់",
-    "reuse": "ប្រើការកំណត់មុន"
+    "reuse": "ប្រើការកំណត់មុន",
+    "connect": "ភ្ជាប់កម្មវិធីជួញដូរ",
+    "access": "នៅលើកុំព្យូទ័រ សូមជ្រើសកម្មវិធីជំនួយ ឬ MCP ផ្លូវការរបស់អ្នកផ្តល់សេវា។ ដំបូងផ្តល់សិទ្ធិតែអាន។ ការបន្ថែមជំនាញមិនផ្តល់សិទ្ធិជួញដូរទេ។"
   },
   "lo": {
     "title": "ການລົງທຶນ ແລະການຊື້ຂາຍ",
@@ -338,7 +398,9 @@
     "risk": "ລະດັບຄວາມສ່ຽງ ແລະຂີດຈຳກັດການຂາດທຶນ",
     "hint": "Ken ສາມາດແນະນຳສິ່ງທີ່ທ່ານເວັ້ນວ່າງໄວ້. ໃຊ້ຈຳລອງເທົ່ານັ້ນ.",
     "region": "ຄຳແນະນຳຕາມພູມິພາກ",
-    "reuse": "ໃຊ້ການຕັ້ງຄ່າກ່ອນໜ້າ"
+    "reuse": "ໃຊ້ການຕັ້ງຄ່າກ່ອນໜ້າ",
+    "connect": "ເຊື່ອມຕໍ່ແອັບຊື້ຂາຍ",
+    "access": "ໃນຄອມພິວເຕີ ເລືອກປລັກອິນ ຫຼື MCP ທາງການຂອງຜູ້ໃຫ້ບໍລິການ. ເລີ່ມຈາກສິດອ່ານເທົ່ານັ້ນ. ການເພີ່ມທັກສະບໍ່ໄດ້ໃຫ້ສິດຊື້ຂາຍ."
   },
   "my": {
     "title": "ရင်းနှီးမြှုပ်နှံခြင်းနှင့် အရောင်းအဝယ်",
@@ -349,7 +411,9 @@
     "risk": "လက်ခံနိုင်သော စွန့်စားမှုနှင့် အရှုံးကန့်သတ်ချက်",
     "hint": "ချန်ထားသောအကွက်များအတွက် Ken က အကြံပြုနိုင်သည်။ သရုပ်ပြစမ်းသပ်မှုအတွက်သာ ဖြစ်သည်။",
     "region": "ဒေသအလိုက် အကြံပြုချက်",
-    "reuse": "ယခင်ဆက်တင်များကို သုံးမည်"
+    "reuse": "ယခင်ဆက်တင်များကို သုံးမည်",
+    "connect": "အရောင်းအဝယ်အက်ပ် ချိတ်ဆက်ရန်",
+    "access": "ကွန်ပျူတာတွင် ဝန်ဆောင်မှုပေးသူ၏ တရားဝင် ပလပ်အင် သို့မဟုတ် MCP ကို ရွေးပါ။ အစတွင် ဖတ်ခွင့်သာပေးပါ။ ကျွမ်းကျင်မှု ထည့်ခြင်းဖြင့် အရောင်းအဝယ်လုပ်ခွင့် မရပါ။"
   },
   "ta": {
     "title": "முதலீடும் வர்த்தகமும்",
@@ -360,7 +424,9 @@
     "risk": "ஏற்கக்கூடிய இடர் மற்றும் இழப்பு வரம்பு",
     "hint": "காலியாக விடும் புலங்களுக்கு Ken பரிந்துரை வழங்கலாம். உருவகப்படுத்தல் மட்டுமே.",
     "region": "பகுதி சார்ந்த பரிந்துரை",
-    "reuse": "முந்தைய அமைப்புகளைப் பயன்படுத்து"
+    "reuse": "முந்தைய அமைப்புகளைப் பயன்படுத்து",
+    "connect": "வர்த்தகச் செயலியை இணைக்கவும்",
+    "access": "கணினியில் வழங்குநரின் அதிகாரப்பூர்வ செருகுநிரல் அல்லது MCP சேவையகத்தைத் தேர்வுசெய்யவும். முதலில் படிக்க மட்டும் அனுமதிக்கவும். திறனைச் சேர்ப்பது வர்த்தக அனுமதியை வழங்காது."
   },
   "te": {
     "title": "పెట్టుబడి మరియు ట్రేడింగ్",
@@ -371,7 +437,9 @@
     "risk": "భరించగల రిస్క్ మరియు నష్ట పరిమితి",
     "hint": "ఖాళీగా ఉంచిన అంశాలకు Ken సూచనలు ఇవ్వగలదు. అనుకరణ మాత్రమే.",
     "region": "ప్రాంతం ఆధారంగా సూచన",
-    "reuse": "మునుపటి సెట్టింగ్‌లను ఉపయోగించండి"
+    "reuse": "మునుపటి సెట్టింగ్‌లను ఉపయోగించండి",
+    "connect": "ట్రేడింగ్ యాప్‌ను కనెక్ట్ చేయండి",
+    "access": "కంప్యూటర్‌లో మీ ప్రొవైడర్ అధికారిక ప్లగిన్ లేదా MCP ఎంచుకోండి. మొదట చదవడానికి మాత్రమే అనుమతించండి. స్కిల్ జోడించడం వల్ల ట్రేడింగ్ అనుమతి రాదు."
   },
   "mr": {
     "title": "गुंतवणूक आणि ट्रेडिंग",
@@ -382,7 +450,9 @@
     "risk": "जोखीम घेण्याची क्षमता आणि तोट्याची मर्यादा",
     "hint": "रिकाम्या ठेवलेल्या बाबींसाठी Ken सूचना देऊ शकतो. फक्त सिम्युलेशनसाठी.",
     "region": "प्रदेशानुसार सूचना",
-    "reuse": "मागील सेटिंग्ज वापरा"
+    "reuse": "मागील सेटिंग्ज वापरा",
+    "connect": "ट्रेडिंग अ‍ॅप जोडा",
+    "access": "संगणकावर सेवा प्रदात्याचे अधिकृत प्लगइन किंवा MCP निवडा. सुरुवातीला फक्त वाचण्याची परवानगी द्या. कौशल्य जोडल्याने व्यवहार करण्याची परवानगी मिळत नाही."
   },
   "gu": {
     "title": "રોકાણ અને ટ્રેડિંગ",
@@ -393,7 +463,9 @@
     "risk": "જોખમ સહન કરવાની ક્ષમતા અને નુકસાનની મર્યાદા",
     "hint": "તમે ખાલી રાખેલી વિગતો માટે Ken સૂચનો આપી શકે છે. ફક્ત સિમ્યુલેશન માટે.",
     "region": "પ્રદેશ મુજબ સૂચન",
-    "reuse": "અગાઉનાં સેટિંગ વાપરો"
+    "reuse": "અગાઉનાં સેટિંગ વાપરો",
+    "connect": "ટ્રેડિંગ ઍપ જોડો",
+    "access": "કમ્પ્યુટર પર તમારા પ્રદાતાનું સત્તાવાર પ્લગઇન અથવા MCP પસંદ કરો. શરૂઆતમાં માત્ર વાંચવાની પરવાનગી આપો. સ્કિલ ઉમેરવાથી સોદાની મંજૂરી મળતી નથી."
   },
   "pa": {
     "title": "ਨਿਵੇਸ਼ ਅਤੇ ਟ੍ਰੇਡਿੰਗ",
@@ -404,7 +476,9 @@
     "risk": "ਜੋਖਮ ਸਹਿਣ ਦੀ ਸਮਰੱਥਾ ਅਤੇ ਨੁਕਸਾਨ ਦੀ ਹੱਦ",
     "hint": "ਖਾਲੀ ਛੱਡੇ ਖੇਤਰਾਂ ਲਈ Ken ਸੁਝਾਅ ਦੇ ਸਕਦਾ ਹੈ। ਸਿਰਫ਼ ਸਿਮੂਲੇਸ਼ਨ ਲਈ।",
     "region": "ਖੇਤਰ ਮੁਤਾਬਕ ਸੁਝਾਅ",
-    "reuse": "ਪਿਛਲੀਆਂ ਸੈਟਿੰਗਾਂ ਵਰਤੋ"
+    "reuse": "ਪਿਛਲੀਆਂ ਸੈਟਿੰਗਾਂ ਵਰਤੋ",
+    "connect": "ਟ੍ਰੇਡਿੰਗ ਐਪ ਜੋੜੋ",
+    "access": "ਕੰਪਿਊਟਰ ਉੱਤੇ ਆਪਣੇ ਸੇਵਾ ਪ੍ਰਦਾਤਾ ਦਾ ਅਧਿਕਾਰਤ ਪਲੱਗਇਨ ਜਾਂ MCP ਚੁਣੋ। ਪਹਿਲਾਂ ਸਿਰਫ਼ ਪੜ੍ਹਨ ਦੀ ਇਜਾਜ਼ਤ ਦਿਓ। ਹੁਨਰ ਜੋੜਨ ਨਾਲ ਵਪਾਰ ਦੀ ਇਜਾਜ਼ਤ ਨਹੀਂ ਮਿਲਦੀ।"
   },
   "ne": {
     "title": "लगानी र कारोबार",
@@ -415,7 +489,9 @@
     "risk": "जोखिम सहने क्षमता र घाटाको सीमा",
     "hint": "खाली छोडेका विवरणका लागि Ken ले सुझाव दिन सक्छ। सिमुलेसनका लागि मात्र।",
     "region": "क्षेत्रअनुसार सुझाव",
-    "reuse": "अघिल्ला सेटिङ प्रयोग गर्नुहोस्"
+    "reuse": "अघिल्ला सेटिङ प्रयोग गर्नुहोस्",
+    "connect": "ट्रेडिङ एप जोड्नुहोस्",
+    "access": "कम्प्युटरमा सेवा प्रदायकको आधिकारिक प्लगइन वा MCP छान्नुहोस्। सुरुमा पढ्ने अनुमति मात्र दिनुहोस्। सीप थप्दा कारोबारको अनुमति दिइँदैन।"
   },
   "si": {
     "title": "ආයෝජන සහ ගනුදෙනු",
@@ -426,7 +502,9 @@
     "risk": "දැරිය හැකි අවදානම සහ පාඩු සීමාව",
     "hint": "හිස්ව තබන තැන් සඳහා Ken යෝජනා ලබා දෙයි. අනුකරණය සඳහා පමණි.",
     "region": "කලාපය අනුව යෝජනාව",
-    "reuse": "පෙර සැකසුම් භාවිත කරන්න"
+    "reuse": "පෙර සැකසුම් භාවිත කරන්න",
+    "connect": "වෙළෙඳ යෙදුම සම්බන්ධ කරන්න",
+    "access": "පරිගණකයෙන් ඔබේ සේවා සපයන්නාගේ නිල ප්ලගිනය හෝ MCP තෝරන්න. මුලින් කියවීමට පමණක් අවසර දෙන්න. කුසලතාවක් එක් කිරීමෙන් ගනුදෙනු කිරීමට අවසර ලැබෙන්නේ නැත."
   },
   "da": {
     "title": "Investering og handel",
@@ -437,7 +515,9 @@
     "risk": "Risikovillighed og tabsgrænse",
     "hint": "Ken kan komme med forslag til tomme felter. Kun simulering.",
     "region": "Forslag baseret på region",
-    "reuse": "Brug tidligere indstillinger"
+    "reuse": "Brug tidligere indstillinger",
+    "connect": "Forbind en handelsapp",
+    "access": "Vælg udbyderens officielle plugin eller MCP-server på computeren. Start med læseadgang. En færdighed giver ikke tilladelse til at handle."
   },
   "nb": {
     "title": "Investering og handel",
@@ -448,7 +528,9 @@
     "risk": "Risikotoleranse og tapsgrense",
     "hint": "Ken kan gi forslag til tomme felt. Kun simulering.",
     "region": "Forslag basert på region",
-    "reuse": "Bruk tidligere innstillinger"
+    "reuse": "Bruk tidligere innstillinger",
+    "connect": "Koble til en handelsapp",
+    "access": "Velg leverandørens offisielle programtillegg eller MCP-server på datamaskinen. Start med kun lesetilgang. En ferdighet gir ikke tillatelse til å handle."
   },
   "fi": {
     "title": "Sijoittaminen ja kaupankäynti",
@@ -459,7 +541,9 @@
     "risk": "Riskinsietokyky ja tappioraja",
     "hint": "Ken voi ehdottaa arvoja tyhjiin kenttiin. Vain simulaatio.",
     "region": "Alueeseen perustuva ehdotus",
-    "reuse": "Käytä aiempia asetuksia"
+    "reuse": "Käytä aiempia asetuksia",
+    "connect": "Yhdistä kaupankäyntisovellus",
+    "access": "Valitse tietokoneella palveluntarjoajan virallinen lisäosa tai MCP-palvelin. Aloita vain lukuoikeudella. Taidon lisääminen ei anna kaupankäyntioikeutta."
   },
   "el": {
     "title": "Επενδύσεις και συναλλαγές",
@@ -470,7 +554,9 @@
     "risk": "Ανοχή κινδύνου και όριο ζημιών",
     "hint": "Ο Ken μπορεί να κάνει προτάσεις για όσα αφήσετε κενά. Μόνο προσομοίωση.",
     "region": "Πρόταση βάσει περιοχής",
-    "reuse": "Χρήση προηγούμενων ρυθμίσεων"
+    "reuse": "Χρήση προηγούμενων ρυθμίσεων",
+    "connect": "Σύνδεση εφαρμογής συναλλαγών",
+    "access": "Στον υπολογιστή επιλέξτε το επίσημο πρόσθετο ή τον διακομιστή MCP του παρόχου. Ξεκινήστε με πρόσβαση μόνο για ανάγνωση. Μια δεξιότητα δεν επιτρέπει συναλλαγές."
   },
   "hu": {
     "title": "Befektetés és kereskedés",
@@ -481,7 +567,9 @@
     "risk": "Kockázattűrés és veszteséghatár",
     "hint": "Ken javaslatot tehet az üresen hagyott mezőkre. Csak szimuláció.",
     "region": "Régió szerinti javaslat",
-    "reuse": "Korábbi beállítások használata"
+    "reuse": "Korábbi beállítások használata",
+    "connect": "Kereskedési alkalmazás csatlakoztatása",
+    "access": "A számítógépen válaszd a szolgáltató hivatalos bővítményét vagy MCP-szerverét. Kezdd csak olvasási hozzáféréssel. Egy készség nem ad kereskedési engedélyt."
   },
   "bg": {
     "title": "Инвестиране и търговия",
@@ -492,7 +580,9 @@
     "risk": "Поносимост към риск и лимит на загубите",
     "hint": "Ken може да предложи стойности за празните полета. Само симулация.",
     "region": "Предложение според региона",
-    "reuse": "Използване на предишните настройки"
+    "reuse": "Използване на предишните настройки",
+    "connect": "Свързване на приложение за търговия",
+    "access": "На компютъра изберете официалната добавка или MCP сървър на доставчика. Започнете с достъп само за четене. Умението не дава право за търговия."
   },
   "hr": {
     "title": "Ulaganje i trgovanje",
@@ -503,7 +593,9 @@
     "risk": "Tolerancija na rizik i granica gubitka",
     "hint": "Ken može dati prijedloge za prazna polja. Samo simulacija.",
     "region": "Prijedlog prema regiji",
-    "reuse": "Upotrijebi prethodne postavke"
+    "reuse": "Upotrijebi prethodne postavke",
+    "connect": "Poveži aplikaciju za trgovanje",
+    "access": "Na računalu odaberite službeni dodatak ili MCP poslužitelj pružatelja usluge. Počnite s pristupom samo za čitanje. Vještina ne daje ovlasti za trgovanje."
   },
   "sr": {
     "title": "Улагање и трговање",
@@ -514,7 +606,9 @@
     "risk": "Толеранција на ризик и граница губитка",
     "hint": "Ken може да предложи вредности за празна поља. Само симулација.",
     "region": "Предлог на основу региона",
-    "reuse": "Користи претходна подешавања"
+    "reuse": "Користи претходна подешавања",
+    "connect": "Повежите апликацију за трговање",
+    "access": "На рачунару изаберите званични додатак или MCP сервер добављача. Прво дозволите само читање. Вештина не даје овлашћење за трговање."
   },
   "sk": {
     "title": "Investovanie a obchodovanie",
@@ -525,7 +619,9 @@
     "risk": "Tolerancia rizika a limit straty",
     "hint": "Ken môže navrhnúť hodnoty pre prázdne polia. Iba simulácia.",
     "region": "Návrh podľa regiónu",
-    "reuse": "Použiť predchádzajúce nastavenia"
+    "reuse": "Použiť predchádzajúce nastavenia",
+    "connect": "Pripojiť obchodnú aplikáciu",
+    "access": "Na počítači vyberte oficiálny doplnok alebo server MCP poskytovateľa. Začnite prístupom iba na čítanie. Zručnosť neudeľuje oprávnenie obchodovať."
   },
   "sl": {
     "title": "Vlaganje in trgovanje",
@@ -536,7 +632,9 @@
     "risk": "Sprejemljivo tveganje in meja izgube",
     "hint": "Ken lahko predlaga vrednosti za prazna polja. Samo simulacija.",
     "region": "Predlog glede na regijo",
-    "reuse": "Uporabi prejšnje nastavitve"
+    "reuse": "Uporabi prejšnje nastavitve",
+    "connect": "Poveži aplikacijo za trgovanje",
+    "access": "V računalniku izberite uradni vtičnik ali strežnik MCP ponudnika. Začnite z dostopom samo za branje. Veščina ne daje dovoljenja za trgovanje."
   },
   "sw": {
     "title": "Uwekezaji na biashara ya mali",
@@ -547,7 +645,9 @@
     "risk": "Hatari unayoweza kuvumilia na kikomo cha hasara",
     "hint": "Ken anaweza kutoa mapendekezo kwa sehemu zilizo wazi. Ni uigaji tu.",
     "region": "Pendekezo kulingana na eneo",
-    "reuse": "Tumia mipangilio ya awali"
+    "reuse": "Tumia mipangilio ya awali",
+    "connect": "Unganisha programu ya biashara",
+    "access": "Kwenye kompyuta, chagua programu-jalizi au MCP rasmi ya mtoa huduma. Anza na ruhusa ya kusoma tu. Kuongeza ujuzi hakutoi ruhusa ya kufanya miamala."
   },
   "ha": {
     "title": "Zuba jari da ciniki",
@@ -558,7 +658,9 @@
     "risk": "Haɗarin da za a iya ɗauka da iyakar asara",
     "hint": "Ken zai iya ba da shawara kan wuraren da aka bari babu komai. Gwajin kwaikwayo kawai.",
     "region": "Shawara bisa yanki",
-    "reuse": "Yi amfani da saitunan baya"
+    "reuse": "Yi amfani da saitunan baya",
+    "connect": "Haɗa manhajar ciniki",
+    "access": "A kwamfuta, zaɓi plugin ko MCP na hukuma daga mai ba da sabis. Fara da izinin karantawa kawai. Ƙara ƙwarewa ba ya ba da izinin yin ciniki."
   },
   "yo": {
     "title": "Ìdókòwò àti ìṣòwò",
@@ -569,7 +671,9 @@
     "risk": "Ewu tí o lè gbà àti ààlà àdánù",
     "hint": "Ken lè dábàá ohun tó yẹ fún àwọn ààyè tí o fi sílẹ̀. Àfarawé nìkan ni.",
     "region": "Àbá tó dá lórí agbègbè",
-    "reuse": "Lo ètò ìṣáájú"
+    "reuse": "Lo ètò ìṣáájú",
+    "connect": "So ètò ìṣòwò pọ̀",
+    "access": "Lórí kọ̀ǹpútà, yan àfikún tàbí MCP tí olùpèsè rẹ fọwọ́ sí. Bẹ̀rẹ̀ pẹ̀lú àṣẹ láti kà nìkan. Fífi ọgbọ́n kún un kò fúnni ní àṣẹ láti ṣòwò."
   },
   "ig": {
     "title": "Itinye ego na ịzụ ahịa",
@@ -580,7 +684,9 @@
     "risk": "Ihe ize ndụ ị ga-anabata na oke mfu",
     "hint": "Ken nwere ike ịtụ aro maka oghere ị hapụrụ. Ọ bụ naanị ịme anwansị.",
     "region": "Aro dabere na mpaghara",
-    "reuse": "Jiri ntọala gara aga"
+    "reuse": "Jiri ntọala gara aga",
+    "connect": "Jikọọ ngwa azụmahịa",
+    "access": "Na kọmputa, họrọ mgbakwunye ma ọ bụ MCP gọọmentị nke onye na-enye ọrụ gị. Bido na ikike ịgụ naanị. Ịgbakwunye nka anaghị enye ikike ịzụ ahịa."
   },
   "am": {
     "title": "ኢንቨስትመንት እና ግብይት",
@@ -591,7 +697,9 @@
     "risk": "መቀበል የሚችሉት ስጋት እና የኪሳራ ገደብ",
     "hint": "Ken ባዶ ለተተዉ ቦታዎች ሐሳብ ሊያቀርብ ይችላል። ለማስመሰያ ሙከራ ብቻ።",
     "region": "በክልል ላይ የተመሠረተ ሐሳብ",
-    "reuse": "ቀዳሚ ቅንብሮችን ተጠቀም"
+    "reuse": "ቀዳሚ ቅንብሮችን ተጠቀም",
+    "connect": "የግብይት መተግበሪያ ያገናኙ",
+    "access": "በኮምፒውተር ላይ የአቅራቢዎን ይፋዊ ተሰኪ ወይም MCP ይምረጡ። በንባብ ፈቃድ ብቻ ይጀምሩ። ክህሎት ማከል የግብይት ፈቃድ አይሰጥም።"
   },
   "zu": {
     "title": "Ukutshala imali nokuhweba",
@@ -602,7 +710,9 @@
     "risk": "Ubungozi obamukelekayo nomkhawulo wokulahlekelwa",
     "hint": "UKen anganikeza iziphakamiso kulokho okushiya kungenalutho. Ukulingisa kuphela.",
     "region": "Isiphakamiso ngokwesifunda",
-    "reuse": "Sebenzisa izilungiselelo zangaphambilini"
+    "reuse": "Sebenzisa izilungiselelo zangaphambilini",
+    "connect": "Xhuma uhlelo lokuhweba",
+    "access": "Kukhompyutha, khetha i-plugin noma i-MCP esemthethweni yomhlinzeki wakho. Qala ngemvume yokufunda kuphela. Ukwengeza ikhono akuniki imvume yokuhweba."
   },
   "af": {
     "title": "Belegging en handel",
@@ -613,7 +723,9 @@
     "risk": "Risikoverdraagsaamheid en verlieslimiet",
     "hint": "Ken kan voorstelle vir leë velde maak. Slegs simulasie.",
     "region": "Voorstel volgens streek",
-    "reuse": "Gebruik vorige instellings"
+    "reuse": "Gebruik vorige instellings",
+    "connect": "Koppel ’n handelsprogram",
+    "access": "Kies jou verskaffer se amptelike inprop of MCP-bediener op die rekenaar. Begin met slegs leestoegang. ’n Vaardigheid verleen nie toestemming om handel te dryf nie."
   },
   "so": {
     "title": "Maalgelinta iyo ganacsiga",
@@ -624,7 +736,9 @@
     "risk": "Khatarta la aqbali karo iyo xadka khasaaraha",
     "hint": "Ken ayaa talo ka bixin kara meelaha bannaan. Waa tijaabo keliya.",
     "region": "Talo ku salaysan gobolka",
-    "reuse": "Adeegso dejimihii hore"
+    "reuse": "Adeegso dejimihii hore",
+    "connect": "Ku xidh abka ganacsiga",
+    "access": "Kumbuyuutarka ka dooro plugin ama MCP rasmi ah oo bixiyahaagu leeyahay. Marka hore oggolow akhris keliya. Xirfaddu ma bixiso oggolaanshaha ganacsiga."
   },
   "rw": {
     "title": "Ishoramari n’ubucuruzi",
@@ -635,7 +749,9 @@
     "risk": "Ibyago wemera n’igihombo ntarengwa",
     "hint": "Ken ashobora gutanga ibitekerezo ku byo usize ubusa. Ni igerageza gusa.",
     "region": "Igitekerezo gishingiye ku karere",
-    "reuse": "Koresha igenamiterere rya mbere"
+    "reuse": "Koresha igenamiterere rya mbere",
+    "connect": "Huza porogaramu y’ubucuruzi",
+    "access": "Kuri mudasobwa, hitamo plugin cyangwa MCP byemewe n’uguha serivisi. Banza utange uburenganzira bwo gusoma gusa. Kongeramo ubushobozi ntibitanga uburenganzira bwo gucuruza."
   },
   "om": {
     "title": "Invastimantii fi daldala",
@@ -646,7 +762,9 @@
     "risk": "Balaa fudhachuu dandeessuu fi daangaa kasaaraa",
     "hint": "Ken bakka duwwaa dhiifteef yaada kennuu danda’a. Shaakala qofa.",
     "region": "Yaada naannoo irratti hundaaʼe",
-    "reuse": "Qindaa’inoota duraanii fayyadami"
+    "reuse": "Qindaa’inoota duraanii fayyadami",
+    "connect": "Appii daldalaa walqabsiisi",
+    "access": "Kompiitara irratti pilaagiinii ykn MCP dhiyeessaan kee mirkaneesse filadhu. Jalqaba hayyama dubbisuu qofa kenni. Dandeettii dabaluun hayyama daldalaa hin kennisiisu."
   },
   "kk": {
     "title": "Инвестиция және сауда",
@@ -657,7 +775,9 @@
     "risk": "Тәуекелге төзімділік пен шығын шегі",
     "hint": "Ken бос қалдырған өрістерге ұсыныс бере алады. Тек модельдеу үшін.",
     "region": "Аймаққа негізделген ұсыныс",
-    "reuse": "Алдыңғы параметрлерді қолдану"
+    "reuse": "Алдыңғы параметрлерді қолдану",
+    "connect": "Сауда қолданбасын қосу",
+    "access": "Компьютерде провайдердің ресми плагинін немесе MCP серверін таңдаңыз. Алдымен тек оқу рұқсатын беріңіз. Дағды қосу сауда жасауға рұқсат бермейді."
   },
   "uz": {
     "title": "Sarmoya va savdo",
@@ -668,7 +788,9 @@
     "risk": "Qabul qilinadigan xavf va zarar chegarasi",
     "hint": "Ken bo‘sh qoldirilgan maydonlar uchun taklif berishi mumkin. Faqat simulyatsiya.",
     "region": "Hududga asoslangan taklif",
-    "reuse": "Avvalgi sozlamalardan foydalanish"
+    "reuse": "Avvalgi sozlamalardan foydalanish",
+    "connect": "Savdo ilovasini ulash",
+    "access": "Kompyuterda provayderingizning rasmiy plagini yoki MCP serverini tanlang. Avval faqat oʻqishga ruxsat bering. Koʻnikma qoʻshish savdo qilish huquqini bermaydi."
   },
   "az": {
     "title": "İnvestisiya və ticarət",
@@ -679,7 +801,9 @@
     "risk": "Riskə dözümlülük və zərər həddi",
     "hint": "Ken boş saxladığınız sahələr üçün təklif verə bilər. Yalnız simulyasiya.",
     "region": "Regiona uyğun təklif",
-    "reuse": "Əvvəlki parametrlərdən istifadə et"
+    "reuse": "Əvvəlki parametrlərdən istifadə et",
+    "connect": "Ticarət tətbiqini qoşun",
+    "access": "Kompüterdə provayderinizin rəsmi plaginini və ya MCP serverini seçin. Əvvəlcə yalnız oxuma icazəsi verin. Bacarıq əlavə etmək ticarət icazəsi vermir."
   },
   "ka": {
     "title": "ინვესტირება და ვაჭრობა",
@@ -690,7 +814,9 @@
     "risk": "რისკისადმი დამოკიდებულება და ზარალის ზღვარი",
     "hint": "Ken-ს შეუძლია შემოგთავაზოთ ცარიელი ველების შევსების ვარიანტები. მხოლოდ სიმულაცია.",
     "region": "შემოთავაზება რეგიონის მიხედვით",
-    "reuse": "წინა პარამეტრების გამოყენება"
+    "reuse": "წინა პარამეტრების გამოყენება",
+    "connect": "სავაჭრო აპის დაკავშირება",
+    "access": "კომპიუტერზე აირჩიეთ პროვაიდერის ოფიციალური დანამატი ან MCP სერვერი. ჯერ მხოლოდ წაკითხვის უფლება მიეცით. უნარის დამატება ვაჭრობის უფლებას არ იძლევა."
   },
   "hy": {
     "title": "Ներդրումներ և առևտուր",
@@ -701,7 +827,9 @@
     "risk": "Ռիսկի հանդուրժողականություն և կորստի սահման",
     "hint": "Ken-ը կարող է առաջարկներ անել դատարկ դաշտերի համար։ Միայն մոդելավորում։",
     "region": "Առաջարկ ըստ տարածաշրջանի",
-    "reuse": "Օգտագործել նախորդ կարգավորումները"
+    "reuse": "Օգտագործել նախորդ կարգավորումները",
+    "connect": "Միացնել առևտրային հավելվածը",
+    "access": "Համակարգչում ընտրեք մատակարարի պաշտոնական հավելումը կամ MCP սերվերը։ Սկզբում տվեք միայն կարդալու իրավունք։ Հմտություն ավելացնելն առևտրի թույլտվություն չի տալիս։"
   },
   "mn": {
     "title": "Хөрөнгө оруулалт ба арилжаа",
@@ -712,7 +840,9 @@
     "risk": "Хүлээн зөвшөөрөх эрсдэл ба алдагдлын хязгаар",
     "hint": "Ken хоосон үлдээсэн талбарт санал өгөх боломжтой. Зөвхөн загварчлал.",
     "region": "Бүсэд тулгуурласан санал",
-    "reuse": "Өмнөх тохиргоог ашиглах"
+    "reuse": "Өмнөх тохиргоог ашиглах",
+    "connect": "Арилжааны апп холбох",
+    "access": "Компьютер дээр үйлчилгээ үзүүлэгчийн албан ёсны нэмэлт эсвэл MCP-г сонгоно уу. Эхлээд зөвхөн унших эрх өгнө үү. Ур чадвар нэмэх нь арилжаа хийх эрх олгохгүй."
   },
   "kn": {
     "title": "ಹೂಡಿಕೆ ಮತ್ತು ವಹಿವಾಟು",
@@ -723,7 +853,9 @@
     "risk": "ಅಪಾಯ ಸಹಿಷ್ಣುತೆ ಮತ್ತು ನಷ್ಟದ ಮಿತಿ",
     "hint": "ಖಾಲಿ ಬಿಟ್ಟ ವಿವರಗಳಿಗೆ Ken ಸಲಹೆ ನೀಡಬಹುದು. ಅನುಕರಣೆ ಮಾತ್ರ.",
     "region": "ಪ್ರದೇಶ ಆಧಾರಿತ ಸಲಹೆ",
-    "reuse": "ಹಿಂದಿನ ಸೆಟ್ಟಿಂಗ್‌ಗಳನ್ನು ಬಳಸಿ"
+    "reuse": "ಹಿಂದಿನ ಸೆಟ್ಟಿಂಗ್‌ಗಳನ್ನು ಬಳಸಿ",
+    "connect": "ಟ್ರೇಡಿಂಗ್ ಆ್ಯಪ್ ಸಂಪರ್ಕಿಸಿ",
+    "access": "ಕಂಪ್ಯೂಟರ್‌ನಲ್ಲಿ ನಿಮ್ಮ ಸೇವಾದಾರರ ಅಧಿಕೃತ ಪ್ಲಗಿನ್ ಅಥವಾ MCP ಆಯ್ಕೆಮಾಡಿ. ಮೊದಲು ಓದಲು ಮಾತ್ರ ಅನುಮತಿ ನೀಡಿ. ಕೌಶಲ ಸೇರಿಸುವುದರಿಂದ ವ್ಯಾಪಾರಕ್ಕೆ ಅನುಮತಿ ಸಿಗುವುದಿಲ್ಲ."
   },
   "ml": {
     "title": "നിക്ഷേപവും വ്യാപാരവും",
@@ -734,7 +866,9 @@
     "risk": "സ്വീകരിക്കാവുന്ന അപകടസാധ്യതയും നഷ്ടപരിധിയും",
     "hint": "ഒഴിച്ചിട്ട ഭാഗങ്ങൾക്ക് Ken നിർദേശങ്ങൾ നൽകാം. അനുകരണം മാത്രം.",
     "region": "പ്രദേശത്തെ അടിസ്ഥാനമാക്കിയുള്ള നിർദേശം",
-    "reuse": "മുൻ ക്രമീകരണങ്ങൾ ഉപയോഗിക്കുക"
+    "reuse": "മുൻ ക്രമീകരണങ്ങൾ ഉപയോഗിക്കുക",
+    "connect": "ട്രേഡിങ് ആപ്പ് ബന്ധിപ്പിക്കുക",
+    "access": "കമ്പ്യൂട്ടറിൽ സേവനദാതാവിന്റെ ഔദ്യോഗിക പ്ലഗിൻ അല്ലെങ്കിൽ MCP തിരഞ്ഞെടുക്കുക. ആദ്യം വായിക്കാനുള്ള അനുമതി മാത്രം നൽകുക. സ്‌കിൽ ചേർക്കുന്നത് ഇടപാടിന് അനുമതി നൽകുന്നില്ല."
   },
   "ca": {
     "title": "Inversió i negociació",
@@ -745,7 +879,9 @@
     "risk": "Tolerància al risc i límit de pèrdues",
     "hint": "Ken pot fer propostes per als camps que deixis en blanc. Només simulació.",
     "region": "Suggeriment segons la regió",
-    "reuse": "Utilitza la configuració anterior"
+    "reuse": "Utilitza la configuració anterior",
+    "connect": "Connecta una aplicació de negociació",
+    "access": "A l’ordinador, tria el connector o servidor MCP oficial del proveïdor. Comença amb accés només de lectura. Una habilitat no autoritza operacions."
   },
   "ps": {
     "title": "پانګونه او راکړه ورکړه",
@@ -756,6 +892,8 @@
     "risk": "د خطر زغم او د زیان حد",
     "hint": "Ken د تشو برخو لپاره وړاندیزونه کولی شي. یوازې د تمرین لپاره.",
     "region": "د سیمې له مخې وړاندیز",
-    "reuse": "پخواني تنظیمات وکاروئ"
+    "reuse": "پخواني تنظیمات وکاروئ",
+    "connect": "د معاملې کاریال ونښلوئ",
+    "access": "په کمپیوټر کې د خپل خدمت ورکوونکي رسمي پلګین یا MCP غوره کړئ. لومړی یوازې د لوستلو اجازه ورکړئ. مهارت زیاتول د معاملې اجازه نه ورکوي."
   }
 }

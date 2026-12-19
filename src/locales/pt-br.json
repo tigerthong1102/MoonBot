@@ -1,4 +1,6 @@
 {
+  "kenGoal.invest.connect": "Conectar uma plataforma de negociação",
+  "kenGoal.invest.access": "No computador, escolha o plugin ou servidor MCP oficial da sua plataforma. Comece com acesso somente para leitura. Uma habilidade não autoriza negociações.",
   "kenGoal.invest.title": "Investimento e negociação",
   "kenGoal.invest.market": "Qual mercado?",
   "kenGoal.invest.goal": "Objetivo e prazo",

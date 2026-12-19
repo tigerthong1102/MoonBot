@@ -174,3 +174,24 @@ it.each([true,false])("uses the same brief before skill launch or installation (
     expect(api.mock.calls.every(([,req])=>!req.share)).toBe(true);
   }finally{box.remove();}
 });
+
+it("only suggests tools for the investment task and opens them by explicit choice",async()=>{
+  const run=vi.fn(async()=>({opened:true}));
+  vi.stubGlobal("company",{run});
+  try {
+    const view=node("div");
+    const widget=investmentPanel(view,{node,t,locale:"vi",onChange:()=>{}});
+    toggle(view).click();
+    type(view,"market","Private broker");
+    const box=view.querySelector("details");
+    expect(box.open).toBe(false);
+    expect(box.textContent).toContain(translations.vi.access);
+    expect(run).not.toHaveBeenCalled();
+    box.open=true;
+    view.querySelector('[data-connection="mcp"]').click();
+    expect(run.mock.calls).toEqual([[{action:"investmentTools",section:"mcp"}]]);
+    expect(widget.compose("Research")).not.toContain(translations.vi.connect);
+    expect(marketGuidance(widget.compose("Research"))).toContain("never authorizes real orders");
+    expect(marketGuidance("Stock levels for the fruit shop")).not.toContain("MCP");
+  } finally {vi.unstubAllGlobals();}
+});

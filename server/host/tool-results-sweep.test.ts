@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { retainedToolOutputs } from "../tool-result-retention.ts";

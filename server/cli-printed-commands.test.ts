@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Every command the CLI prints is a command it accepts: a person pastes them as they are.
 import { describe, expect, it } from "vitest";
 

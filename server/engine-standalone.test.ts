@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A local HTTP server stands in for the vendor's download host: the test fetch maps https://<host>/<path> onto it, so the
 // installer's own HTTPS, host and redirect checks run unchanged. Nothing here reaches the internet.
 import { createHash } from "node:crypto";

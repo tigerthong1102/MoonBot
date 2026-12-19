@@ -1,4 +1,6 @@
 {
+  "kenGoal.invest.connect": "Connecter une plateforme de trading",
+  "kenGoal.invest.access": "Sur ordinateur, choisissez le plugin ou le serveur MCP officiel de votre prestataire. Commencez en lecture seule. Une compétence ne donne pas le droit de passer des ordres.",
   "kenGoal.invest.title": "Investissement et trading",
   "kenGoal.invest.market": "Quel marché ?",
   "kenGoal.invest.goal": "Objectif et horizon",

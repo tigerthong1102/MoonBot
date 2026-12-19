@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { createOTP } from "@better-auth/utils/otp";
 import { base32 } from "@better-auth/utils/base32";
 import { env } from "cloudflare:workers";
@@ -132,6 +133,7 @@ describe("standalone account protection", () => {
     expect((await call("set-password", { newPassword }, cookies(res))).status).toBe(400);
   });
 
+  // Several real workerd authentication round trips can exceed five seconds on hosted runners.
   it("rejects replayed TOTP and consumes recovery codes exactly once, even on trusted devices", async () => {
     const cookie = await signup();
     const { code, backupCodes, verified } = await totpSetup(cookie);
@@ -148,7 +150,7 @@ describe("standalone account protection", () => {
     const regenerated = await replacement.json<{ backupCodes: string[] }>();
     expect((await call("two-factor/disable", { password, code: backupCodes[2] }, cookies(replacement))).status).toBe(401);
     expect((await call("two-factor/disable", { password, code: regenerated.backupCodes[0] }, cookies(replacement))).status).toBe(200);
-  });
+  }, 20_000);
 
   it("requires both factors for password recovery and revokes sessions, challenges, passkeys and schedules", async () => {
     const cookie = await signup();

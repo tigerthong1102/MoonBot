@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Server: --url, --port, OPENMAUSBOT_URL or OMB_PORT, else the desktop ports. A credential never travels while a server
 // is being looked for; it comes from OPENMAUSBOT_TOKEN or --token-file only (a command line leaks).
 import { readFileSync } from "node:fs";

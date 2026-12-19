@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { track } from "@/lib/analytics";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {

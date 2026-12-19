@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // @vitest-environment happy-dom
 // What's new's slide for "This computer and My Cloud together": the corner notice's choice inside the carousel, writing
 // exactly what the notice writes, with the carousel's keyboard as it was.

@@ -415,6 +415,13 @@ private struct KenPlanSection: View {
             Text(verbatim: investmentLabel("hint"))
                 .font(.footnote)
                 .foregroundStyle(.secondary)
+            DisclosureGroup {
+                Text(verbatim: investmentLabel("access"))
+                    .font(.footnote).foregroundStyle(.secondary)
+            } label: {
+                Label { Text(verbatim: investmentLabel("connect")) } icon: { Image(systemName: "link") }
+            }
+            .accessibilityIdentifier("ken-investment-connect")
             let saved = InvestmentBrief.previous(previous?.question, translations: Array(Self.investmentLabels.values), label: investmentLabel)
             if !saved.isEmpty {
                 Button { investment.answers = saved } label: { Text(verbatim: investmentLabel("reuse")) }

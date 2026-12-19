@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { userError, userErrorFields } from "./user-errors.ts";
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";

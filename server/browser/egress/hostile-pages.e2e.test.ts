@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // S6: a hostile page in a bot's real Chrome tries every way it has to reach OpenMausBot, this machine's other services,
 // the local network and the cloud metadata service. Each attempt must be refused at the egress gate and reported, and
 // OpenMausBot's stand-in must see nothing.

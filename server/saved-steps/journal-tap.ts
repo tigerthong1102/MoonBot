@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { slimResponse, type JournalEntry } from "./driver-wire.ts";
 
 export const COMPUTER_JOURNAL_PATH = "/api/internal/computer/journal";

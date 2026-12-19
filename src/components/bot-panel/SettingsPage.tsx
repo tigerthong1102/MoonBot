@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { SnoozeBotNotifications } from "../SnoozeBotNotifications";
 import { useState, type ReactNode } from "react";
 import { AppWindow, Archive, AudioLines, Bell, CircleCheck, ExternalLink, FileText, LockKeyhole, Monitor, Plug, ShieldCheck, Slack, Sparkles, Trash2 } from "lucide-react";

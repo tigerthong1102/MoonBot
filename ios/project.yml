@@ -42,6 +42,12 @@ targets:
       - path: ../shared/localization/ken-investment.json
       - path: AppShared
       - path: Shared
+      - path: ../shared/animal-library
+        type: folder
+        buildPhase: resources
+      - path: ../public/animals
+        type: folder
+        buildPhase: resources
     postBuildScripts:
       - name: Embed verified Firebase configuration
         basedOnDependencyAnalysis: false
@@ -212,6 +218,12 @@ targets:
     sources:
       - path: Widgets
       - path: Shared
+      - path: ../shared/animal-library
+        type: folder
+        buildPhase: resources
+      - path: ../public/animals
+        type: folder
+        buildPhase: resources
       - path: App/MausAvatar.swift
       - path: App/MausFaceData.swift
     dependencies:

@@ -1,4 +1,4 @@
-import { isCompanyWindow, localCompanyWindow } from "./opc-window.mjs";
+/* Modified for StartupBot. */ import { isCompanyWindow, localCompanyWindow } from "./opc-window.mjs";
 import { clearForgottenEnvironment } from "./remote-sessions.mjs";
 import { phonePairingReadiness } from "./phone-pairing-readiness.mjs";
 import { createMacKeychainQuit, installQuitSignals } from "./mac-keychain-quit.mjs";
@@ -1493,7 +1493,7 @@ const inbox = createPersonalInbox({ safeStorage,
   previousChoice: () => nativeText.prefs.updatesConsent(),
 });
 inbox.install(ipcMain, localOnly, requireMainWindowSender);
-const openLocalCompany = localCompanyWindow({ powerMonitor, language: nativeText.language, skin: () => inbox.skin(mainWindow), t: nativeT, unavailable: () => void dialog.showMessageBox({ message: nativeT("native.menu.companyError") }) });
+const openLocalCompany = localCompanyWindow({ powerMonitor, toolsWindow: () => serverReady && !desktopRemoteAccess && !activeRemote(environmentsState) && mainWindow && !mainWindow.isDestroyed() && senderIsLocal({ sender: mainWindow.webContents }) ? mainWindow : null, language: nativeText.language, skin: () => inbox.skin(mainWindow), t: nativeT, unavailable: () => void dialog.showMessageBox({ message: nativeT("native.menu.companyError") }) });
 function refreshApplicationMenu() {
   Menu.setApplicationMenu(
     buildApplicationMenu({

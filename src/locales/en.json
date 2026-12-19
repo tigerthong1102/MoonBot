@@ -1,4 +1,6 @@
 {
+  "kenGoal.invest.connect": "Connect a trading app",
+  "kenGoal.invest.access": "On desktop, choose your provider’s official plugin or MCP. Start with read-only access. A skill cannot authorize trades.",
   "kenGoal.invest.title": "Investing & trading",
   "kenGoal.invest.market": "Which market?",
   "kenGoal.invest.goal": "Goal and time horizon",

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The Email tools: small flat inputs validated against their advertised schema. Reads say so in their annotations, so an
 // engine's normal approval quiets them and asks about a send or a move.
 import type { ValidateFunction } from "ajv";

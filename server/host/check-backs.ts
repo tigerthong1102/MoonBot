@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A check-back inherits the original requester and private conversation scope.
 import { randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync } from "node:fs";

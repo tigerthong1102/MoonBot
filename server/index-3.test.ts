@@ -743,7 +743,6 @@ describe("harness HTTP API", () => {
         FAKE_CLAUDE_PROMPTS: join(isolatedHome, "desktop-prompts.jsonl"),
         // seconds, not minutes: the point of this test is the computer cap firing (one second is the least it takes)
         OMB_COMPUTER_WAIT_MAX_MS: String(COMPUTER_WAIT_CEILING_MS),
-        // Parking waits for the engine to stop. Give this fixture a one-second interrupt grace inside the five-second poll.
         FAKE_CLAUDE_INTERRUPT_SCALE: "0.1",
         OMB_COMPUTER_CALL_WAIT_MS: "500",
       },

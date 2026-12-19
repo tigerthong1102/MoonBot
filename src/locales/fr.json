@@ -6184,5 +6184,13 @@
   "settings.chatTextSize.medium": "Moyenne",
   "native.role.zoom": "Zoom",
   "settings.chatTextSize.aria": "Taille du texte",
-  "settings.chatWidth.aria": "Largeur de la discussion"
+  "settings.chatWidth.aria": "Largeur de la discussion",
+  "personalInbox.settingsTitle": "Paramètres des messages",
+  "personalInbox.roomSettings": "Paramètres de la conversation",
+  "personalInbox.listPreviews": "Aperçu des messages dans la liste",
+  "personalInbox.showPreview": "Afficher",
+  "personalInbox.hidePreview": "Masquer",
+  "personalInbox.plainPaper": "Sans arrière-plan",
+  "personalInbox.localSettings": "Sur cet appareil uniquement. Chaque conversation peut avoir ses propres paramètres.",
+  "personalInbox.settingsError": "Impossible d’enregistrer ces paramètres sur cet appareil."
 }

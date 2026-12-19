@@ -16023,5 +16023,13 @@
   "kenGoal.cash.empty": "No matching entries",
   "kenGoal.cash.caution": "Balances match the entered rows. Completeness, revenue and profit are unverified.",
   "kenGoal.cash.out": "Other expenses",
-  "kenGoal.cash.ai": "AI"
+  "kenGoal.cash.ai": "AI",
+  "personalInbox.settingsTitle": "Message settings",
+  "personalInbox.roomSettings": "Conversation settings",
+  "personalInbox.listPreviews": "Message previews in the list",
+  "personalInbox.showPreview": "Show",
+  "personalInbox.hidePreview": "Hide",
+  "personalInbox.plainPaper": "No background",
+  "personalInbox.localSettings": "Only on this device. Individual conversations can use their own settings.",
+  "personalInbox.settingsError": "Couldn’t save these settings on this device."
 }

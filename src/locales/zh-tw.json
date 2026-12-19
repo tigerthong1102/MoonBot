@@ -14941,5 +14941,13 @@
   "kenGoal.financeDeposit": "將收款與入帳憑證核對。",
   "kenGoal.financeCategory": "核對紀錄與收據，並檢查類別。",
   "kenGoal.finance": "現金流量",
-  "native.dialog.phoneStoreRetry": "StartupBot 無法儲存配對金鑰。請先解鎖系統的認證資訊儲存區，再重新配對。"
+  "native.dialog.phoneStoreRetry": "StartupBot 無法儲存配對金鑰。請先解鎖系統的認證資訊儲存區，再重新配對。",
+  "personalInbox.settingsTitle": "訊息設定",
+  "personalInbox.roomSettings": "對話設定",
+  "personalInbox.listPreviews": "在清單中預覽訊息",
+  "personalInbox.showPreview": "顯示",
+  "personalInbox.hidePreview": "隱藏",
+  "personalInbox.plainPaper": "無背景",
+  "personalInbox.localSettings": "僅套用至此裝置。每個對話都可以單獨設定。",
+  "personalInbox.settingsError": "無法在這台裝置上儲存設定。"
 }

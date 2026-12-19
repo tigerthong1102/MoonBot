@@ -9933,5 +9933,13 @@
   "settings.chatTextSize.small": "작게",
   "settings.chatTextSize.medium": "보통",
   "native.role.zoom": "확대/축소",
-  "settings.chatTextSize.aria": "글자 크기"
+  "settings.chatTextSize.aria": "글자 크기",
+  "personalInbox.settingsTitle": "메시지 설정",
+  "personalInbox.roomSettings": "대화 설정",
+  "personalInbox.listPreviews": "목록에서 메시지 미리 보기",
+  "personalInbox.showPreview": "표시",
+  "personalInbox.hidePreview": "숨기기",
+  "personalInbox.plainPaper": "배경 없음",
+  "personalInbox.localSettings": "이 기기에만 적용됩니다. 대화마다 따로 설정할 수 있습니다.",
+  "personalInbox.settingsError": "이 기기에 설정을 저장하지 못했습니다."
 }

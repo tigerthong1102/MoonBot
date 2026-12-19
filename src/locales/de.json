@@ -6665,5 +6665,13 @@
   "settings.chatTextSize.medium": "Mittel",
   "native.role.zoom": "Zoom",
   "settings.chatTextSize.aria": "Schriftgröße",
-  "settings.chatWidth.aria": "Chatbreite"
+  "settings.chatWidth.aria": "Chatbreite",
+  "personalInbox.settingsTitle": "Nachrichteneinstellungen",
+  "personalInbox.roomSettings": "Einstellungen für diesen Chat",
+  "personalInbox.listPreviews": "Nachrichtenvorschau in der Liste",
+  "personalInbox.showPreview": "Anzeigen",
+  "personalInbox.hidePreview": "Ausblenden",
+  "personalInbox.plainPaper": "Kein Hintergrund",
+  "personalInbox.localSettings": "Nur auf diesem Gerät. Jeder Chat kann eigene Einstellungen haben.",
+  "personalInbox.settingsError": "Die Einstellungen konnten auf diesem Gerät nicht gespeichert werden."
 }

@@ -8742,5 +8742,13 @@
   "settings.chatTextSize.small": "Pequeño",
   "settings.chatTextSize.medium": "Mediano",
   "native.role.zoom": "Zoom",
-  "settings.chatTextSize.aria": "Tamaño del texto"
+  "settings.chatTextSize.aria": "Tamaño del texto",
+  "personalInbox.settingsTitle": "Ajustes de mensajes",
+  "personalInbox.roomSettings": "Ajustes de esta conversación",
+  "personalInbox.listPreviews": "Vista previa de mensajes en la lista",
+  "personalInbox.showPreview": "Mostrar",
+  "personalInbox.hidePreview": "Ocultar",
+  "personalInbox.plainPaper": "Sin fondo",
+  "personalInbox.localSettings": "Solo en este dispositivo. Cada conversación puede tener sus propios ajustes.",
+  "personalInbox.settingsError": "No se pudieron guardar los ajustes en este dispositivo."
 }

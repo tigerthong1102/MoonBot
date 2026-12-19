@@ -9427,5 +9427,13 @@
   "settings.chatTextSize.small": "Mały",
   "settings.chatTextSize.medium": "Średni",
   "native.role.zoom": "Powiększenie",
-  "settings.chatTextSize.aria": "Rozmiar tekstu"
+  "settings.chatTextSize.aria": "Rozmiar tekstu",
+  "personalInbox.settingsTitle": "Ustawienia wiadomości",
+  "personalInbox.roomSettings": "Ustawienia rozmowy",
+  "personalInbox.listPreviews": "Podgląd wiadomości na liście",
+  "personalInbox.showPreview": "Pokaż",
+  "personalInbox.hidePreview": "Ukryj",
+  "personalInbox.plainPaper": "Bez tła",
+  "personalInbox.localSettings": "Tylko na tym urządzeniu. Każda rozmowa może mieć własne ustawienia.",
+  "personalInbox.settingsError": "Nie udało się zapisać ustawień na tym urządzeniu."
 }

@@ -14592,5 +14592,13 @@
   "kenGoal.financeDeposit": "Cocokkan penerimaan dengan bukti setoran.",
   "kenGoal.financeCategory": "Cocokkan entri dengan kuitansi dan periksa kategorinya.",
   "kenGoal.finance": "Arus kas",
-  "native.dialog.phoneStoreRetry": "StartupBot tidak dapat menyimpan kunci penyandingan. Buka kunci penyimpanan kredensial sistem, lalu coba sandingkan lagi."
+  "native.dialog.phoneStoreRetry": "StartupBot tidak dapat menyimpan kunci penyandingan. Buka kunci penyimpanan kredensial sistem, lalu coba sandingkan lagi.",
+  "personalInbox.settingsTitle": "Pengaturan pesan",
+  "personalInbox.roomSettings": "Pengaturan percakapan",
+  "personalInbox.listPreviews": "Pratinjau pesan di daftar",
+  "personalInbox.showPreview": "Tampilkan",
+  "personalInbox.hidePreview": "Sembunyikan",
+  "personalInbox.plainPaper": "Tanpa latar belakang",
+  "personalInbox.localSettings": "Hanya di perangkat ini. Setiap percakapan dapat memiliki pengaturan sendiri.",
+  "personalInbox.settingsError": "Tidak dapat menyimpan pengaturan di perangkat ini."
 }

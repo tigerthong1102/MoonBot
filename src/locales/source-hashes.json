@@ -5638,7 +5638,15 @@
       "settings.chatTextSize.medium": "8e588cd187741f1cd76f5fab77b7208782a8c21d764ce7d7a4cf3ac4e0968873",
       "native.role.zoom": "509c517ede79fef060a5f3a109fd1f45951eef2c7970b25c20992011e36a4070",
       "settings.chatTextSize.aria": "dff7935fe2d19f62884571c9469c111b3756827aeb8fe019be79c25ad79fbfc2",
-      "settings.chatWidth.aria": "79e072027e0a723731534a6efa653598eab2355ff38c8a4ae22da8feff8cc7de"
+      "settings.chatWidth.aria": "79e072027e0a723731534a6efa653598eab2355ff38c8a4ae22da8feff8cc7de",
+      "personalInbox.settingsTitle": "f8269676c6d8fe9c376a9bef8a0292fe863a4e9d8e12cf79e78507dfb6f4bd7e",
+      "personalInbox.roomSettings": "8ace7e9f406ef06c108403188b28a6246980d6c20ca05575ed96aea6c59670d7",
+      "personalInbox.listPreviews": "373c930abe8f8da0779751e8387f3d93807df8ef2242ce90af0fa3a7b37d4081",
+      "personalInbox.showPreview": "0df6f1cad36c49da768a6efdcc2c4be102f5729f7381cb53e4ff8061d17eaeb6",
+      "personalInbox.hidePreview": "ac20a57bfde0bbc40bfe70895eb1cfacc944aaff06ca784053623c569b3e1b3d",
+      "personalInbox.plainPaper": "2207b41e4ed0c53707a976404f6dd8ac88eab0d6dd4b0987c6f28ffc08465409",
+      "personalInbox.localSettings": "4eab6d3f5bad345bf8461595737445c63b6303448097d726d33a1d0efb8367b9",
+      "personalInbox.settingsError": "2f6366eeb545b17fcc4056b530e696b593ca3f922bbea1b4d7c8d22adf6b34c6"
     },
     "es": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -13383,7 +13391,15 @@
       "settings.chatTextSize.small": "5263293fc202649bdc8135573ac9cd3b0bcea4355e0d8f0a59f1ddeea8eefc15",
       "settings.chatTextSize.medium": "8e588cd187741f1cd76f5fab77b7208782a8c21d764ce7d7a4cf3ac4e0968873",
       "native.role.zoom": "509c517ede79fef060a5f3a109fd1f45951eef2c7970b25c20992011e36a4070",
-      "settings.chatTextSize.aria": "dff7935fe2d19f62884571c9469c111b3756827aeb8fe019be79c25ad79fbfc2"
+      "settings.chatTextSize.aria": "dff7935fe2d19f62884571c9469c111b3756827aeb8fe019be79c25ad79fbfc2",
+      "personalInbox.settingsTitle": "f8269676c6d8fe9c376a9bef8a0292fe863a4e9d8e12cf79e78507dfb6f4bd7e",
+      "personalInbox.roomSettings": "8ace7e9f406ef06c108403188b28a6246980d6c20ca05575ed96aea6c59670d7",
+      "personalInbox.listPreviews": "373c930abe8f8da0779751e8387f3d93807df8ef2242ce90af0fa3a7b37d4081",
+      "personalInbox.showPreview": "0df6f1cad36c49da768a6efdcc2c4be102f5729f7381cb53e4ff8061d17eaeb6",
+      "personalInbox.hidePreview": "ac20a57bfde0bbc40bfe70895eb1cfacc944aaff06ca784053623c569b3e1b3d",
+      "personalInbox.plainPaper": "2207b41e4ed0c53707a976404f6dd8ac88eab0d6dd4b0987c6f28ffc08465409",
+      "personalInbox.localSettings": "4eab6d3f5bad345bf8461595737445c63b6303448097d726d33a1d0efb8367b9",
+      "personalInbox.settingsError": "2f6366eeb545b17fcc4056b530e696b593ca3f922bbea1b4d7c8d22adf6b34c6"
     },
     "fa": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -16455,7 +16471,15 @@
       "mascotColor.pink": "bd38ed7732402b1a93261916c5906016cdccd1a9600b3864208246f6a3299bd0",
       "mascotColor.purple": "7d465fb9b9314846b72698017691e756af05e0a548e347a3b7c54ca5b85270de",
       "mascotColor.green": "d486dfbd5fb578340bccbdd0a662527eab38550648d5f44517e5ac71b8824703",
-      "engines.reset": "daee7606b339f3c339076fe2c9f372a3ff40c8ee896005d829c7481b64ca5303"
+      "engines.reset": "daee7606b339f3c339076fe2c9f372a3ff40c8ee896005d829c7481b64ca5303",
+      "personalInbox.settingsTitle": "f8269676c6d8fe9c376a9bef8a0292fe863a4e9d8e12cf79e78507dfb6f4bd7e",
+      "personalInbox.roomSettings": "8ace7e9f406ef06c108403188b28a6246980d6c20ca05575ed96aea6c59670d7",
+      "personalInbox.listPreviews": "373c930abe8f8da0779751e8387f3d93807df8ef2242ce90af0fa3a7b37d4081",
+      "personalInbox.showPreview": "0df6f1cad36c49da768a6efdcc2c4be102f5729f7381cb53e4ff8061d17eaeb6",
+      "personalInbox.hidePreview": "ac20a57bfde0bbc40bfe70895eb1cfacc944aaff06ca784053623c569b3e1b3d",
+      "personalInbox.plainPaper": "2207b41e4ed0c53707a976404f6dd8ac88eab0d6dd4b0987c6f28ffc08465409",
+      "personalInbox.localSettings": "4eab6d3f5bad345bf8461595737445c63b6303448097d726d33a1d0efb8367b9",
+      "personalInbox.settingsError": "2f6366eeb545b17fcc4056b530e696b593ca3f922bbea1b4d7c8d22adf6b34c6"
     },
     "fr": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -21632,7 +21656,15 @@
       "settings.chatTextSize.medium": "8e588cd187741f1cd76f5fab77b7208782a8c21d764ce7d7a4cf3ac4e0968873",
       "native.role.zoom": "509c517ede79fef060a5f3a109fd1f45951eef2c7970b25c20992011e36a4070",
       "settings.chatTextSize.aria": "dff7935fe2d19f62884571c9469c111b3756827aeb8fe019be79c25ad79fbfc2",
-      "settings.chatWidth.aria": "79e072027e0a723731534a6efa653598eab2355ff38c8a4ae22da8feff8cc7de"
+      "settings.chatWidth.aria": "79e072027e0a723731534a6efa653598eab2355ff38c8a4ae22da8feff8cc7de",
+      "personalInbox.settingsTitle": "f8269676c6d8fe9c376a9bef8a0292fe863a4e9d8e12cf79e78507dfb6f4bd7e",
+      "personalInbox.roomSettings": "8ace7e9f406ef06c108403188b28a6246980d6c20ca05575ed96aea6c59670d7",
+      "personalInbox.listPreviews": "373c930abe8f8da0779751e8387f3d93807df8ef2242ce90af0fa3a7b37d4081",
+      "personalInbox.showPreview": "0df6f1cad36c49da768a6efdcc2c4be102f5729f7381cb53e4ff8061d17eaeb6",
+      "personalInbox.hidePreview": "ac20a57bfde0bbc40bfe70895eb1cfacc944aaff06ca784053623c569b3e1b3d",
+      "personalInbox.plainPaper": "2207b41e4ed0c53707a976404f6dd8ac88eab0d6dd4b0987c6f28ffc08465409",
+      "personalInbox.localSettings": "4eab6d3f5bad345bf8461595737445c63b6303448097d726d33a1d0efb8367b9",
+      "personalInbox.settingsError": "2f6366eeb545b17fcc4056b530e696b593ca3f922bbea1b4d7c8d22adf6b34c6"
     },
     "hi": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -26667,7 +26699,15 @@
       "settings.chatTextSize.medium": "8e588cd187741f1cd76f5fab77b7208782a8c21d764ce7d7a4cf3ac4e0968873",
       "native.role.zoom": "509c517ede79fef060a5f3a109fd1f45951eef2c7970b25c20992011e36a4070",
       "settings.chatTextSize.aria": "dff7935fe2d19f62884571c9469c111b3756827aeb8fe019be79c25ad79fbfc2",
-      "settings.chatWidth.aria": "79e072027e0a723731534a6efa653598eab2355ff38c8a4ae22da8feff8cc7de"
+      "settings.chatWidth.aria": "79e072027e0a723731534a6efa653598eab2355ff38c8a4ae22da8feff8cc7de",
+      "personalInbox.settingsTitle": "f8269676c6d8fe9c376a9bef8a0292fe863a4e9d8e12cf79e78507dfb6f4bd7e",
+      "personalInbox.roomSettings": "8ace7e9f406ef06c108403188b28a6246980d6c20ca05575ed96aea6c59670d7",
+      "personalInbox.listPreviews": "373c930abe8f8da0779751e8387f3d93807df8ef2242ce90af0fa3a7b37d4081",
+      "personalInbox.showPreview": "0df6f1cad36c49da768a6efdcc2c4be102f5729f7381cb53e4ff8061d17eaeb6",
+      "personalInbox.hidePreview": "ac20a57bfde0bbc40bfe70895eb1cfacc944aaff06ca784053623c569b3e1b3d",
+      "personalInbox.plainPaper": "2207b41e4ed0c53707a976404f6dd8ac88eab0d6dd4b0987c6f28ffc08465409",
+      "personalInbox.localSettings": "4eab6d3f5bad345bf8461595737445c63b6303448097d726d33a1d0efb8367b9",
+      "personalInbox.settingsError": "2f6366eeb545b17fcc4056b530e696b593ca3f922bbea1b4d7c8d22adf6b34c6"
     },
     "id": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -40668,7 +40708,15 @@
       "personalInbox.stickerLimit": "058f609f7c98f9a71926474514a97f3caa641d3664c2671e6ffe11fa30bb2107",
       "personalInbox.invalidSticker": "03a1f9fe7924a397004e5fa20454892c207c451453287379d33dc0b759ccdf89",
       "fileComments.sent": "c16bc82bf1f04ede04d1bc0bdf714b1a2e523ac5fa06fee7b9466c6d2d54af1e",
-      "personalInbox.keepOpen": "48a32c0953a1d287bc6f683dd0d8627e63bdaff326ee8804710ec3a573969045"
+      "personalInbox.keepOpen": "48a32c0953a1d287bc6f683dd0d8627e63bdaff326ee8804710ec3a573969045",
+      "personalInbox.settingsTitle": "f8269676c6d8fe9c376a9bef8a0292fe863a4e9d8e12cf79e78507dfb6f4bd7e",
+      "personalInbox.roomSettings": "8ace7e9f406ef06c108403188b28a6246980d6c20ca05575ed96aea6c59670d7",
+      "personalInbox.listPreviews": "373c930abe8f8da0779751e8387f3d93807df8ef2242ce90af0fa3a7b37d4081",
+      "personalInbox.showPreview": "0df6f1cad36c49da768a6efdcc2c4be102f5729f7381cb53e4ff8061d17eaeb6",
+      "personalInbox.hidePreview": "ac20a57bfde0bbc40bfe70895eb1cfacc944aaff06ca784053623c569b3e1b3d",
+      "personalInbox.plainPaper": "2207b41e4ed0c53707a976404f6dd8ac88eab0d6dd4b0987c6f28ffc08465409",
+      "personalInbox.localSettings": "4eab6d3f5bad345bf8461595737445c63b6303448097d726d33a1d0efb8367b9",
+      "personalInbox.settingsError": "2f6366eeb545b17fcc4056b530e696b593ca3f922bbea1b4d7c8d22adf6b34c6"
     },
     "it": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -54547,7 +54595,15 @@
       "personalInbox.stickerLimit": "058f609f7c98f9a71926474514a97f3caa641d3664c2671e6ffe11fa30bb2107",
       "personalInbox.invalidSticker": "03a1f9fe7924a397004e5fa20454892c207c451453287379d33dc0b759ccdf89",
       "fileComments.sent": "c16bc82bf1f04ede04d1bc0bdf714b1a2e523ac5fa06fee7b9466c6d2d54af1e",
-      "personalInbox.keepOpen": "48a32c0953a1d287bc6f683dd0d8627e63bdaff326ee8804710ec3a573969045"
+      "personalInbox.keepOpen": "48a32c0953a1d287bc6f683dd0d8627e63bdaff326ee8804710ec3a573969045",
+      "personalInbox.settingsTitle": "f8269676c6d8fe9c376a9bef8a0292fe863a4e9d8e12cf79e78507dfb6f4bd7e",
+      "personalInbox.roomSettings": "8ace7e9f406ef06c108403188b28a6246980d6c20ca05575ed96aea6c59670d7",
+      "personalInbox.listPreviews": "373c930abe8f8da0779751e8387f3d93807df8ef2242ce90af0fa3a7b37d4081",
+      "personalInbox.showPreview": "0df6f1cad36c49da768a6efdcc2c4be102f5729f7381cb53e4ff8061d17eaeb6",
+      "personalInbox.hidePreview": "ac20a57bfde0bbc40bfe70895eb1cfacc944aaff06ca784053623c569b3e1b3d",
+      "personalInbox.plainPaper": "2207b41e4ed0c53707a976404f6dd8ac88eab0d6dd4b0987c6f28ffc08465409",
+      "personalInbox.localSettings": "4eab6d3f5bad345bf8461595737445c63b6303448097d726d33a1d0efb8367b9",
+      "personalInbox.settingsError": "2f6366eeb545b17fcc4056b530e696b593ca3f922bbea1b4d7c8d22adf6b34c6"
     },
     "ja": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -68250,7 +68306,15 @@
       "personalInbox.stickerLimit": "058f609f7c98f9a71926474514a97f3caa641d3664c2671e6ffe11fa30bb2107",
       "personalInbox.invalidSticker": "03a1f9fe7924a397004e5fa20454892c207c451453287379d33dc0b759ccdf89",
       "fileComments.sent": "c16bc82bf1f04ede04d1bc0bdf714b1a2e523ac5fa06fee7b9466c6d2d54af1e",
-      "personalInbox.keepOpen": "48a32c0953a1d287bc6f683dd0d8627e63bdaff326ee8804710ec3a573969045"
+      "personalInbox.keepOpen": "48a32c0953a1d287bc6f683dd0d8627e63bdaff326ee8804710ec3a573969045",
+      "personalInbox.settingsTitle": "f8269676c6d8fe9c376a9bef8a0292fe863a4e9d8e12cf79e78507dfb6f4bd7e",
+      "personalInbox.roomSettings": "8ace7e9f406ef06c108403188b28a6246980d6c20ca05575ed96aea6c59670d7",
+      "personalInbox.listPreviews": "373c930abe8f8da0779751e8387f3d93807df8ef2242ce90af0fa3a7b37d4081",
+      "personalInbox.showPreview": "0df6f1cad36c49da768a6efdcc2c4be102f5729f7381cb53e4ff8061d17eaeb6",
+      "personalInbox.hidePreview": "ac20a57bfde0bbc40bfe70895eb1cfacc944aaff06ca784053623c569b3e1b3d",
+      "personalInbox.plainPaper": "2207b41e4ed0c53707a976404f6dd8ac88eab0d6dd4b0987c6f28ffc08465409",
+      "personalInbox.localSettings": "4eab6d3f5bad345bf8461595737445c63b6303448097d726d33a1d0efb8367b9",
+      "personalInbox.settingsError": "2f6366eeb545b17fcc4056b530e696b593ca3f922bbea1b4d7c8d22adf6b34c6"
     },
     "ko": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -77197,7 +77261,15 @@
       "settings.chatTextSize.small": "5263293fc202649bdc8135573ac9cd3b0bcea4355e0d8f0a59f1ddeea8eefc15",
       "settings.chatTextSize.medium": "8e588cd187741f1cd76f5fab77b7208782a8c21d764ce7d7a4cf3ac4e0968873",
       "native.role.zoom": "509c517ede79fef060a5f3a109fd1f45951eef2c7970b25c20992011e36a4070",
-      "settings.chatTextSize.aria": "dff7935fe2d19f62884571c9469c111b3756827aeb8fe019be79c25ad79fbfc2"
+      "settings.chatTextSize.aria": "dff7935fe2d19f62884571c9469c111b3756827aeb8fe019be79c25ad79fbfc2",
+      "personalInbox.settingsTitle": "f8269676c6d8fe9c376a9bef8a0292fe863a4e9d8e12cf79e78507dfb6f4bd7e",
+      "personalInbox.roomSettings": "8ace7e9f406ef06c108403188b28a6246980d6c20ca05575ed96aea6c59670d7",
+      "personalInbox.listPreviews": "373c930abe8f8da0779751e8387f3d93807df8ef2242ce90af0fa3a7b37d4081",
+      "personalInbox.showPreview": "0df6f1cad36c49da768a6efdcc2c4be102f5729f7381cb53e4ff8061d17eaeb6",
+      "personalInbox.hidePreview": "ac20a57bfde0bbc40bfe70895eb1cfacc944aaff06ca784053623c569b3e1b3d",
+      "personalInbox.plainPaper": "2207b41e4ed0c53707a976404f6dd8ac88eab0d6dd4b0987c6f28ffc08465409",
+      "personalInbox.localSettings": "4eab6d3f5bad345bf8461595737445c63b6303448097d726d33a1d0efb8367b9",
+      "personalInbox.settingsError": "2f6366eeb545b17fcc4056b530e696b593ca3f922bbea1b4d7c8d22adf6b34c6"
     },
     "pl": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -85626,7 +85698,15 @@
       "settings.chatTextSize.small": "5263293fc202649bdc8135573ac9cd3b0bcea4355e0d8f0a59f1ddeea8eefc15",
       "settings.chatTextSize.medium": "8e588cd187741f1cd76f5fab77b7208782a8c21d764ce7d7a4cf3ac4e0968873",
       "native.role.zoom": "509c517ede79fef060a5f3a109fd1f45951eef2c7970b25c20992011e36a4070",
-      "settings.chatTextSize.aria": "dff7935fe2d19f62884571c9469c111b3756827aeb8fe019be79c25ad79fbfc2"
+      "settings.chatTextSize.aria": "dff7935fe2d19f62884571c9469c111b3756827aeb8fe019be79c25ad79fbfc2",
+      "personalInbox.settingsTitle": "f8269676c6d8fe9c376a9bef8a0292fe863a4e9d8e12cf79e78507dfb6f4bd7e",
+      "personalInbox.roomSettings": "8ace7e9f406ef06c108403188b28a6246980d6c20ca05575ed96aea6c59670d7",
+      "personalInbox.listPreviews": "373c930abe8f8da0779751e8387f3d93807df8ef2242ce90af0fa3a7b37d4081",
+      "personalInbox.showPreview": "0df6f1cad36c49da768a6efdcc2c4be102f5729f7381cb53e4ff8061d17eaeb6",
+      "personalInbox.hidePreview": "ac20a57bfde0bbc40bfe70895eb1cfacc944aaff06ca784053623c569b3e1b3d",
+      "personalInbox.plainPaper": "2207b41e4ed0c53707a976404f6dd8ac88eab0d6dd4b0987c6f28ffc08465409",
+      "personalInbox.localSettings": "4eab6d3f5bad345bf8461595737445c63b6303448097d726d33a1d0efb8367b9",
+      "personalInbox.settingsError": "2f6366eeb545b17fcc4056b530e696b593ca3f922bbea1b4d7c8d22adf6b34c6"
     },
     "pt-br": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -99931,7 +100011,15 @@
       "personalInbox.waiting": "6e293a8c009e001103199768f7bcbea1729c59f9fc1ef2748958757f47ab99ed",
       "personalInbox.stickerLimit": "058f609f7c98f9a71926474514a97f3caa641d3664c2671e6ffe11fa30bb2107",
       "personalInbox.invalidSticker": "03a1f9fe7924a397004e5fa20454892c207c451453287379d33dc0b759ccdf89",
-      "personalInbox.keepOpen": "48a32c0953a1d287bc6f683dd0d8627e63bdaff326ee8804710ec3a573969045"
+      "personalInbox.keepOpen": "48a32c0953a1d287bc6f683dd0d8627e63bdaff326ee8804710ec3a573969045",
+      "personalInbox.settingsTitle": "f8269676c6d8fe9c376a9bef8a0292fe863a4e9d8e12cf79e78507dfb6f4bd7e",
+      "personalInbox.roomSettings": "8ace7e9f406ef06c108403188b28a6246980d6c20ca05575ed96aea6c59670d7",
+      "personalInbox.listPreviews": "373c930abe8f8da0779751e8387f3d93807df8ef2242ce90af0fa3a7b37d4081",
+      "personalInbox.showPreview": "0df6f1cad36c49da768a6efdcc2c4be102f5729f7381cb53e4ff8061d17eaeb6",
+      "personalInbox.hidePreview": "ac20a57bfde0bbc40bfe70895eb1cfacc944aaff06ca784053623c569b3e1b3d",
+      "personalInbox.plainPaper": "2207b41e4ed0c53707a976404f6dd8ac88eab0d6dd4b0987c6f28ffc08465409",
+      "personalInbox.localSettings": "4eab6d3f5bad345bf8461595737445c63b6303448097d726d33a1d0efb8367b9",
+      "personalInbox.settingsError": "2f6366eeb545b17fcc4056b530e696b593ca3f922bbea1b4d7c8d22adf6b34c6"
     },
     "ru": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -108413,7 +108501,15 @@
       "settings.chatTextSize.small": "5263293fc202649bdc8135573ac9cd3b0bcea4355e0d8f0a59f1ddeea8eefc15",
       "settings.chatTextSize.medium": "8e588cd187741f1cd76f5fab77b7208782a8c21d764ce7d7a4cf3ac4e0968873",
       "native.role.zoom": "509c517ede79fef060a5f3a109fd1f45951eef2c7970b25c20992011e36a4070",
-      "settings.chatTextSize.aria": "dff7935fe2d19f62884571c9469c111b3756827aeb8fe019be79c25ad79fbfc2"
+      "settings.chatTextSize.aria": "dff7935fe2d19f62884571c9469c111b3756827aeb8fe019be79c25ad79fbfc2",
+      "personalInbox.settingsTitle": "f8269676c6d8fe9c376a9bef8a0292fe863a4e9d8e12cf79e78507dfb6f4bd7e",
+      "personalInbox.roomSettings": "8ace7e9f406ef06c108403188b28a6246980d6c20ca05575ed96aea6c59670d7",
+      "personalInbox.listPreviews": "373c930abe8f8da0779751e8387f3d93807df8ef2242ce90af0fa3a7b37d4081",
+      "personalInbox.showPreview": "0df6f1cad36c49da768a6efdcc2c4be102f5729f7381cb53e4ff8061d17eaeb6",
+      "personalInbox.hidePreview": "ac20a57bfde0bbc40bfe70895eb1cfacc944aaff06ca784053623c569b3e1b3d",
+      "personalInbox.plainPaper": "2207b41e4ed0c53707a976404f6dd8ac88eab0d6dd4b0987c6f28ffc08465409",
+      "personalInbox.localSettings": "4eab6d3f5bad345bf8461595737445c63b6303448097d726d33a1d0efb8367b9",
+      "personalInbox.settingsError": "2f6366eeb545b17fcc4056b530e696b593ca3f922bbea1b4d7c8d22adf6b34c6"
     },
     "th": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -121795,7 +121891,15 @@
       "settings.chatTextSize.large": "ab80540d98d274565e355f59f0683df6fb23ff86f735a6f8da60020d3ce05d7b",
       "settings.chatTextSize.small": "5263293fc202649bdc8135573ac9cd3b0bcea4355e0d8f0a59f1ddeea8eefc15",
       "settings.chatTextSize.medium": "8e588cd187741f1cd76f5fab77b7208782a8c21d764ce7d7a4cf3ac4e0968873",
-      "settings.chatTextSize.aria": "dff7935fe2d19f62884571c9469c111b3756827aeb8fe019be79c25ad79fbfc2"
+      "settings.chatTextSize.aria": "dff7935fe2d19f62884571c9469c111b3756827aeb8fe019be79c25ad79fbfc2",
+      "personalInbox.settingsTitle": "f8269676c6d8fe9c376a9bef8a0292fe863a4e9d8e12cf79e78507dfb6f4bd7e",
+      "personalInbox.roomSettings": "8ace7e9f406ef06c108403188b28a6246980d6c20ca05575ed96aea6c59670d7",
+      "personalInbox.listPreviews": "373c930abe8f8da0779751e8387f3d93807df8ef2242ce90af0fa3a7b37d4081",
+      "personalInbox.showPreview": "0df6f1cad36c49da768a6efdcc2c4be102f5729f7381cb53e4ff8061d17eaeb6",
+      "personalInbox.hidePreview": "ac20a57bfde0bbc40bfe70895eb1cfacc944aaff06ca784053623c569b3e1b3d",
+      "personalInbox.plainPaper": "2207b41e4ed0c53707a976404f6dd8ac88eab0d6dd4b0987c6f28ffc08465409",
+      "personalInbox.localSettings": "4eab6d3f5bad345bf8461595737445c63b6303448097d726d33a1d0efb8367b9",
+      "personalInbox.settingsError": "2f6366eeb545b17fcc4056b530e696b593ca3f922bbea1b4d7c8d22adf6b34c6"
     },
     "tr": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -129031,7 +129135,15 @@
       "settings.chatTextSize.small": "5263293fc202649bdc8135573ac9cd3b0bcea4355e0d8f0a59f1ddeea8eefc15",
       "settings.chatTextSize.medium": "8e588cd187741f1cd76f5fab77b7208782a8c21d764ce7d7a4cf3ac4e0968873",
       "native.role.zoom": "509c517ede79fef060a5f3a109fd1f45951eef2c7970b25c20992011e36a4070",
-      "settings.chatTextSize.aria": "dff7935fe2d19f62884571c9469c111b3756827aeb8fe019be79c25ad79fbfc2"
+      "settings.chatTextSize.aria": "dff7935fe2d19f62884571c9469c111b3756827aeb8fe019be79c25ad79fbfc2",
+      "personalInbox.settingsTitle": "f8269676c6d8fe9c376a9bef8a0292fe863a4e9d8e12cf79e78507dfb6f4bd7e",
+      "personalInbox.roomSettings": "8ace7e9f406ef06c108403188b28a6246980d6c20ca05575ed96aea6c59670d7",
+      "personalInbox.listPreviews": "373c930abe8f8da0779751e8387f3d93807df8ef2242ce90af0fa3a7b37d4081",
+      "personalInbox.showPreview": "0df6f1cad36c49da768a6efdcc2c4be102f5729f7381cb53e4ff8061d17eaeb6",
+      "personalInbox.hidePreview": "ac20a57bfde0bbc40bfe70895eb1cfacc944aaff06ca784053623c569b3e1b3d",
+      "personalInbox.plainPaper": "2207b41e4ed0c53707a976404f6dd8ac88eab0d6dd4b0987c6f28ffc08465409",
+      "personalInbox.localSettings": "4eab6d3f5bad345bf8461595737445c63b6303448097d726d33a1d0efb8367b9",
+      "personalInbox.settingsError": "2f6366eeb545b17fcc4056b530e696b593ca3f922bbea1b4d7c8d22adf6b34c6"
     },
     "uk": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -134482,7 +134594,15 @@
       "settings.chatTextSize.medium": "8e588cd187741f1cd76f5fab77b7208782a8c21d764ce7d7a4cf3ac4e0968873",
       "native.role.zoom": "509c517ede79fef060a5f3a109fd1f45951eef2c7970b25c20992011e36a4070",
       "settings.chatTextSize.aria": "dff7935fe2d19f62884571c9469c111b3756827aeb8fe019be79c25ad79fbfc2",
-      "settings.chatWidth.aria": "79e072027e0a723731534a6efa653598eab2355ff38c8a4ae22da8feff8cc7de"
+      "settings.chatWidth.aria": "79e072027e0a723731534a6efa653598eab2355ff38c8a4ae22da8feff8cc7de",
+      "personalInbox.settingsTitle": "f8269676c6d8fe9c376a9bef8a0292fe863a4e9d8e12cf79e78507dfb6f4bd7e",
+      "personalInbox.roomSettings": "8ace7e9f406ef06c108403188b28a6246980d6c20ca05575ed96aea6c59670d7",
+      "personalInbox.listPreviews": "373c930abe8f8da0779751e8387f3d93807df8ef2242ce90af0fa3a7b37d4081",
+      "personalInbox.showPreview": "0df6f1cad36c49da768a6efdcc2c4be102f5729f7381cb53e4ff8061d17eaeb6",
+      "personalInbox.hidePreview": "ac20a57bfde0bbc40bfe70895eb1cfacc944aaff06ca784053623c569b3e1b3d",
+      "personalInbox.plainPaper": "2207b41e4ed0c53707a976404f6dd8ac88eab0d6dd4b0987c6f28ffc08465409",
+      "personalInbox.localSettings": "4eab6d3f5bad345bf8461595737445c63b6303448097d726d33a1d0efb8367b9",
+      "personalInbox.settingsError": "2f6366eeb545b17fcc4056b530e696b593ca3f922bbea1b4d7c8d22adf6b34c6"
     },
     "vi": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -148750,7 +148870,15 @@
       "personalInbox.waiting": "6e293a8c009e001103199768f7bcbea1729c59f9fc1ef2748958757f47ab99ed",
       "personalInbox.stickerLimit": "058f609f7c98f9a71926474514a97f3caa641d3664c2671e6ffe11fa30bb2107",
       "personalInbox.invalidSticker": "03a1f9fe7924a397004e5fa20454892c207c451453287379d33dc0b759ccdf89",
-      "personalInbox.keepOpen": "48a32c0953a1d287bc6f683dd0d8627e63bdaff326ee8804710ec3a573969045"
+      "personalInbox.keepOpen": "48a32c0953a1d287bc6f683dd0d8627e63bdaff326ee8804710ec3a573969045",
+      "personalInbox.settingsTitle": "f8269676c6d8fe9c376a9bef8a0292fe863a4e9d8e12cf79e78507dfb6f4bd7e",
+      "personalInbox.roomSettings": "8ace7e9f406ef06c108403188b28a6246980d6c20ca05575ed96aea6c59670d7",
+      "personalInbox.listPreviews": "373c930abe8f8da0779751e8387f3d93807df8ef2242ce90af0fa3a7b37d4081",
+      "personalInbox.showPreview": "0df6f1cad36c49da768a6efdcc2c4be102f5729f7381cb53e4ff8061d17eaeb6",
+      "personalInbox.hidePreview": "ac20a57bfde0bbc40bfe70895eb1cfacc944aaff06ca784053623c569b3e1b3d",
+      "personalInbox.plainPaper": "2207b41e4ed0c53707a976404f6dd8ac88eab0d6dd4b0987c6f28ffc08465409",
+      "personalInbox.localSettings": "4eab6d3f5bad345bf8461595737445c63b6303448097d726d33a1d0efb8367b9",
+      "personalInbox.settingsError": "2f6366eeb545b17fcc4056b530e696b593ca3f922bbea1b4d7c8d22adf6b34c6"
     },
     "zh": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -161979,7 +162107,15 @@
       "settings.chatTextSize.large": "ab80540d98d274565e355f59f0683df6fb23ff86f735a6f8da60020d3ce05d7b",
       "settings.chatTextSize.small": "5263293fc202649bdc8135573ac9cd3b0bcea4355e0d8f0a59f1ddeea8eefc15",
       "settings.chatTextSize.medium": "8e588cd187741f1cd76f5fab77b7208782a8c21d764ce7d7a4cf3ac4e0968873",
-      "settings.chatTextSize.aria": "dff7935fe2d19f62884571c9469c111b3756827aeb8fe019be79c25ad79fbfc2"
+      "settings.chatTextSize.aria": "dff7935fe2d19f62884571c9469c111b3756827aeb8fe019be79c25ad79fbfc2",
+      "personalInbox.settingsTitle": "f8269676c6d8fe9c376a9bef8a0292fe863a4e9d8e12cf79e78507dfb6f4bd7e",
+      "personalInbox.roomSettings": "8ace7e9f406ef06c108403188b28a6246980d6c20ca05575ed96aea6c59670d7",
+      "personalInbox.listPreviews": "373c930abe8f8da0779751e8387f3d93807df8ef2242ce90af0fa3a7b37d4081",
+      "personalInbox.showPreview": "0df6f1cad36c49da768a6efdcc2c4be102f5729f7381cb53e4ff8061d17eaeb6",
+      "personalInbox.hidePreview": "ac20a57bfde0bbc40bfe70895eb1cfacc944aaff06ca784053623c569b3e1b3d",
+      "personalInbox.plainPaper": "2207b41e4ed0c53707a976404f6dd8ac88eab0d6dd4b0987c6f28ffc08465409",
+      "personalInbox.localSettings": "4eab6d3f5bad345bf8461595737445c63b6303448097d726d33a1d0efb8367b9",
+      "personalInbox.settingsError": "2f6366eeb545b17fcc4056b530e696b593ca3f922bbea1b4d7c8d22adf6b34c6"
     },
     "zh-tw": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -175923,7 +176059,15 @@
       "personalInbox.waiting": "6e293a8c009e001103199768f7bcbea1729c59f9fc1ef2748958757f47ab99ed",
       "personalInbox.stickerLimit": "058f609f7c98f9a71926474514a97f3caa641d3664c2671e6ffe11fa30bb2107",
       "personalInbox.invalidSticker": "03a1f9fe7924a397004e5fa20454892c207c451453287379d33dc0b759ccdf89",
-      "personalInbox.keepOpen": "48a32c0953a1d287bc6f683dd0d8627e63bdaff326ee8804710ec3a573969045"
+      "personalInbox.keepOpen": "48a32c0953a1d287bc6f683dd0d8627e63bdaff326ee8804710ec3a573969045",
+      "personalInbox.settingsTitle": "f8269676c6d8fe9c376a9bef8a0292fe863a4e9d8e12cf79e78507dfb6f4bd7e",
+      "personalInbox.roomSettings": "8ace7e9f406ef06c108403188b28a6246980d6c20ca05575ed96aea6c59670d7",
+      "personalInbox.listPreviews": "373c930abe8f8da0779751e8387f3d93807df8ef2242ce90af0fa3a7b37d4081",
+      "personalInbox.showPreview": "0df6f1cad36c49da768a6efdcc2c4be102f5729f7381cb53e4ff8061d17eaeb6",
+      "personalInbox.hidePreview": "ac20a57bfde0bbc40bfe70895eb1cfacc944aaff06ca784053623c569b3e1b3d",
+      "personalInbox.plainPaper": "2207b41e4ed0c53707a976404f6dd8ac88eab0d6dd4b0987c6f28ffc08465409",
+      "personalInbox.localSettings": "4eab6d3f5bad345bf8461595737445c63b6303448097d726d33a1d0efb8367b9",
+      "personalInbox.settingsError": "2f6366eeb545b17fcc4056b530e696b593ca3f922bbea1b4d7c8d22adf6b34c6"
     }
   }
 }

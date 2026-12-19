@@ -8232,5 +8232,13 @@
   "settings.chatTextSize.small": "Küçük",
   "settings.chatTextSize.medium": "Orta",
   "native.role.zoom": "Yakınlaştırma",
-  "settings.chatTextSize.aria": "Metin boyutu"
+  "settings.chatTextSize.aria": "Metin boyutu",
+  "personalInbox.settingsTitle": "Mesaj ayarları",
+  "personalInbox.roomSettings": "Sohbet ayarları",
+  "personalInbox.listPreviews": "Listede mesaj önizlemeleri",
+  "personalInbox.showPreview": "Göster",
+  "personalInbox.hidePreview": "Gizle",
+  "personalInbox.plainPaper": "Arka plan yok",
+  "personalInbox.localSettings": "Yalnızca bu cihazda. Her sohbetin kendi ayarları olabilir.",
+  "personalInbox.settingsError": "Ayarlar bu cihaza kaydedilemedi."
 }

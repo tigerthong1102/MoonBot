@@ -4,7 +4,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
   AudioLines, Mic, Paperclip, ArrowUp, ArrowDown, ArrowLeft, Smile, Image, Copy, Check, Reply, ChevronDown, ChevronUp,
-  Settings, Bookmark, Plus, Clock, CircleAlert, LoaderCircle, FileText, Download, Users, Search, SquarePen, Ellipsis, X, MessageCircle, Info,
+  Settings, UserRound, RotateCcw, Bookmark, Plus, Clock, CircleAlert, LoaderCircle, FileText, Download, Users, Search, SquarePen, Ellipsis, X, MessageCircle, Info,
 } from "lucide-react";
 import { createServer } from "vite";
 import { build } from "esbuild";
@@ -22,6 +22,10 @@ for (const name of ["brotli_wasm.js", "brotli_wasm_bg.wasm"]) {
 await copyFile(join(pkg, "LICENSE"), join(out, "LICENSE"));
 
 const sharedKeys = new Set([
+  "model.effort.default", "engines.reset", "settings.profile.avatar.choose", "settings.profile.avatar.saveError",
+  "settings.chatTextSize.title", "settings.chatTextSize.small", "settings.chatTextSize.medium", "settings.chatTextSize.large",
+  "settings.chatWidth.title", "settings.chatWidth.standard", "settings.chatWidth.wide", "settings.chatWidth.full",
+  "settings.customThemes.canvas", "settings.chatTextSize.line", "mascotColor.blue", "mascotColor.green", "mascotColor.purple", "mascotColor.pink",
   "common.cancel", "common.close", "attach.image", "chat.retry", "chat.copyMessage", "chat.copyMessageDone", "chat.copyMessageFailed",
   "chat.jumpToLatestAria", "chat.day.today", "chat.day.yesterday", "chat.draftBlock.title", "chat.find",
   "chat.find.placeholder", "chat.find.position", "chat.find.noResults", "chat.find.previous", "chat.find.next", "chat.find.close",
@@ -74,7 +78,7 @@ await writeFile(new URL("./public/inbox-messages.js", import.meta.url), [
 
 
 const icons = { clip: Paperclip, send: ArrowUp, latest: ArrowDown, back: ArrowLeft, smile: Smile, image: Image, copy: Copy, sent: Check,
-  quote: Reply, previous: ChevronUp, next: ChevronDown, settings: Settings, bookmark: Bookmark,
+  quote: Reply, previous: ChevronUp, next: ChevronDown, settings: Settings, account: UserRound, reset: RotateCcw, bookmark: Bookmark,
   add: Plus, wait: Clock, error: CircleAlert, sending: LoaderCircle, file: FileText, down: Download, group: Users, search: Search, new: SquarePen, more: Ellipsis, close: X, chat: MessageCircle, info: Info, mic: Mic, "audio-lines": AudioLines };
 const symbols = Object.entries(icons).map(([name, Icon]) => {
   const svg = renderToStaticMarkup(createElement(Icon));

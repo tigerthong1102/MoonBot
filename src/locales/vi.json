@@ -16023,5 +16023,13 @@
   "kenGoal.cash.empty": "Không có dòng tương ứng",
   "kenGoal.cash.caution": "Số dư khớp với các dòng đã nhập. Chưa xác minh tính đầy đủ, doanh thu hoặc lợi nhuận.",
   "kenGoal.cash.out": "Chi khác",
-  "kenGoal.cash.ai": "AI"
+  "kenGoal.cash.ai": "AI",
+  "personalInbox.settingsTitle": "Cài đặt tin nhắn",
+  "personalInbox.roomSettings": "Cài đặt cuộc trò chuyện",
+  "personalInbox.listPreviews": "Xem trước tin nhắn trong danh sách",
+  "personalInbox.showPreview": "Hiện",
+  "personalInbox.hidePreview": "Ẩn",
+  "personalInbox.plainPaper": "Không dùng nền",
+  "personalInbox.localSettings": "Chỉ áp dụng trên thiết bị này. Bạn có thể đặt riêng cho từng cuộc trò chuyện.",
+  "personalInbox.settingsError": "Không thể lưu cài đặt trên thiết bị này."
 }

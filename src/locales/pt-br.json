@@ -16023,5 +16023,13 @@
   "kenGoal.cash.empty": "Nenhum lançamento correspondente",
   "kenGoal.cash.caution": "Os saldos conferem com os lançamentos. Não foram verificados a integridade dos dados, a receita nem o lucro.",
   "kenGoal.cash.out": "Outras despesas",
-  "kenGoal.cash.ai": "IA"
+  "kenGoal.cash.ai": "IA",
+  "personalInbox.settingsTitle": "Configurações de mensagens",
+  "personalInbox.roomSettings": "Configurações da conversa",
+  "personalInbox.listPreviews": "Prévia das mensagens na lista",
+  "personalInbox.showPreview": "Mostrar",
+  "personalInbox.hidePreview": "Ocultar",
+  "personalInbox.plainPaper": "Sem fundo",
+  "personalInbox.localSettings": "Apenas neste dispositivo. Cada conversa pode ter configurações próprias.",
+  "personalInbox.settingsError": "Não foi possível salvar as configurações neste dispositivo."
 }

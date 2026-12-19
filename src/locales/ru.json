@@ -9479,5 +9479,13 @@
   "settings.chatTextSize.small": "Мелкий",
   "settings.chatTextSize.medium": "Средний",
   "native.role.zoom": "Масштаб",
-  "settings.chatTextSize.aria": "Размер текста"
+  "settings.chatTextSize.aria": "Размер текста",
+  "personalInbox.settingsTitle": "Настройки сообщений",
+  "personalInbox.roomSettings": "Настройки беседы",
+  "personalInbox.listPreviews": "Предпросмотр сообщений в списке",
+  "personalInbox.showPreview": "Показывать",
+  "personalInbox.hidePreview": "Скрыть",
+  "personalInbox.plainPaper": "Без фона",
+  "personalInbox.localSettings": "Только на этом устройстве. Для каждой беседы можно задать свои настройки.",
+  "personalInbox.settingsError": "Не удалось сохранить настройки на этом устройстве."
 }

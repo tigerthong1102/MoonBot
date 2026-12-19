@@ -66,9 +66,9 @@ export function conversationTools({ el, t, icon, node, button, status, copyText,
     } catch (error) { fail(error); }
   };
   let lastWidth, lastValue;
-  function resizeDraft() {
+  function resizeDraft(force = false) {
     const width = draft.clientWidth;
-    if (!width || (width === lastWidth && lastValue === draft.value)) return;
+    if (!width || (!force && width === lastWidth && lastValue === draft.value)) return;
     lastWidth = width;
     lastValue = draft.value;
     const scroll = draft.scrollTop;

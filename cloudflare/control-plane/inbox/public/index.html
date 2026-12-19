@@ -7,7 +7,8 @@
     <link rel="stylesheet" href="/inbox-skins.css" />
     <link rel="stylesheet" href="/inbox.css?v=7" />
     <link rel="stylesheet" href="/messages.css" />
-    <script type="module" src="/inbox.js?v=20"></script>
+    <link rel="stylesheet" href="/inbox-preferences.css" />
+    <script type="module" src="/inbox.js?v=21"></script>
   </head>
   <body>
     <header>
@@ -55,6 +56,9 @@
         <aside>
           <div id="return-link"></div>
           <h2 data-i18n="personalInbox.messages">Messages</h2>
+          <button class="ui-icon-button round" id="message-settings" type="button" aria-haspopup="dialog" data-i18n-title="personalInbox.settingsTitle" data-i18n-aria-label="personalInbox.settingsTitle">
+            <svg class="icon" aria-hidden="true"><use href="/inbox-icons.svg#i-settings"></use></svg>
+          </button>
           <details id="new-room">
             <summary title="New conversation" data-i18n-title="personalInbox.newConversation"><svg class="icon" aria-hidden="true"><use href="/inbox-icons.svg#i-new"></use></svg><span class="sr" data-i18n="personalInbox.newConversation">New conversation</span></summary>
             <form id="create-room">
@@ -85,7 +89,7 @@
           <nav id="rooms" aria-label="Conversations" data-i18n-aria-label="personalInbox.conversations"></nav>
           <button class="ui-button" id="open-saved" ><svg class="icon" aria-hidden="true"><use href="/inbox-icons.svg#i-bookmark"></use></svg><span data-i18n="personalInbox.saved">Your skills and tasks</span></button>
           <details id="profile">
-            <summary><svg class="icon" aria-hidden="true"><use href="/inbox-icons.svg#i-settings"></use></svg><span id="profile-email"></span><svg class="icon" aria-hidden="true"><use href="/inbox-icons.svg#i-next"></use></svg></summary>
+            <summary><svg class="icon" aria-hidden="true"><use href="/inbox-icons.svg#i-account"></use></svg><span id="profile-email"></span><svg class="icon" aria-hidden="true"><use href="/inbox-icons.svg#i-next"></use></svg></summary>
             <div id="account-controls"></div>
             <div id="twin-username" hidden>
               <span data-i18n="personalInbox.humanUsername">Username</span>
@@ -146,6 +150,10 @@
           <div id="conversation" hidden>
             <details id="room-options">
               <summary title="Conversation info" data-i18n-title="personalInbox.roomInfo"><svg class="icon" aria-hidden="true"><use href="/inbox-icons.svg#i-info"></use></svg><span class="sr" data-i18n="personalInbox.roomInfo">Conversation info</span></summary>
+              <button class="ui-button" id="conversation-settings" type="button" aria-haspopup="dialog">
+                <svg class="icon" aria-hidden="true"><use href="/inbox-icons.svg#i-settings"></use></svg>
+                <span data-i18n="personalInbox.roomSettings">Conversation settings</span>
+              </button>
               <div id="invite-actions" hidden>
                 <button class="ui-button" type="button" id="invite-person" aria-expanded="false" aria-controls="invite" data-i18n="personalInbox.inviteGroup" hidden>Invite to group</button>
                 <button class="ui-button" type="button" id="invite-bot" aria-controls="invite-bot-panel" aria-expanded="false" data-i18n="personalInbox.inviteBot" hidden>Invite my bot</button>
@@ -191,6 +199,7 @@
               <button type="button" id="find-close" class="ui-icon-button round" data-i18n-aria-label="chat.find.close" data-i18n-title="chat.find.close" ><svg class="icon" aria-hidden="true"><use href="/inbox-icons.svg#i-close"></use></svg></button>
             </div>
             <div id="timeline">
+              <img alt="" id="conversation-paper" hidden />
               <div id="history" role="region" tabindex="0" data-i18n-aria-label="personalInbox.messages">
                 <button class="ui-button" id="older" hidden data-i18n="personalInbox.older">Show older messages</button>
                 <ol id="posts"></ol>
@@ -276,6 +285,67 @@
           <a id="safety-download" class="ui-button" hidden></a>
         </div>
       </form>
+    </dialog>
+    <dialog id="message-preferences" aria-labelledby="preferences-heading">
+      <div class="preferences-head">
+        <h2 id="preferences-heading"></h2>
+        <button class="ui-icon-button round" id="preferences-close" type="button" data-i18n-aria-label="common.close" autofocus>
+          <svg class="icon" aria-hidden="true"><use href="/inbox-icons.svg#i-close"></use></svg>
+        </button>
+      </div>
+      <fieldset id="preferences-controls">
+        <div id="preferences-scopes">
+          <button type="button" data-scope="direct" data-i18n="personalInbox.direct">Direct chat</button>
+          <button type="button" data-scope="group" data-i18n="personalInbox.group">Group chat</button>
+        </div>
+        <strong id="preferences-room" dir="auto" hidden></strong>
+        <div id="preferences-sample">
+          <img alt="" id="preview-paper" hidden />
+          <span data-i18n="settings.chatTextSize.line">Make message text larger or smaller on this device.</span>
+        </div>
+        <div class="preference-line">
+          <label for="preferences-size" data-i18n="settings.chatTextSize.title">Chat text size</label>
+          <inbox-select id="preferences-size">
+            <option value="" data-i18n="model.effort.default">Default</option>
+            <option value="small" data-i18n="settings.chatTextSize.small">Small</option>
+            <option value="medium" data-i18n="settings.chatTextSize.medium">Medium</option>
+            <option value="large" data-i18n="settings.chatTextSize.large">Large</option>
+            <option value="xl">20 px</option>
+            <option value="xxl">24 px</option>
+          </inbox-select>
+        </div>
+        <div class="preference-line">
+          <label for="preferences-column" data-i18n="settings.chatWidth.title">Chat width</label>
+          <inbox-select id="preferences-column">
+            <option value="" data-i18n="model.effort.default">Default</option>
+            <option value="standard" data-i18n="settings.chatWidth.standard">Standard</option>
+            <option value="wide" data-i18n="settings.chatWidth.wide">Wide</option>
+            <option value="full" data-i18n="settings.chatWidth.full">Full width</option>
+          </inbox-select>
+        </div>
+        <div class="preference-line">
+          <label for="preferences-snippets" data-i18n="personalInbox.listPreviews">Message previews in the list</label>
+          <inbox-select id="preferences-snippets">
+            <option value="" data-i18n="model.effort.default">Default</option>
+            <option value="show" data-i18n="personalInbox.showPreview">Show</option>
+            <option value="hide" data-i18n="personalInbox.hidePreview">Hide</option>
+          </inbox-select>
+        </div>
+        <div class="preference-line">
+          <span id="preferences-background" data-i18n="settings.customThemes.canvas">Background</span>
+          <div id="preferences-colors" role="group" aria-labelledby="preferences-background"></div>
+        </div>
+        <div class="preferences-actions">
+          <button type="button" class="ui-button" id="preferences-photo">
+            <svg class="icon" aria-hidden="true"><use href="/inbox-icons.svg#i-image"></use></svg>
+            <span data-i18n="settings.profile.avatar.choose">Choose photo</span>
+          </button>
+          <input type="file" id="preferences-file" accept="image/jpeg,image/png,image/webp" hidden />
+          <button type="button" class="ui-button" id="preferences-reset" data-i18n="engines.reset">Reset</button>
+        </div>
+      </fieldset>
+      <p role="status" id="preferences-status"></p>
+      <p data-i18n="personalInbox.localSettings">Only on this device. Individual conversations can use their own settings.</p>
     </dialog>
   </body>
 </html>

@@ -15,6 +15,7 @@ import { groupTwin, groupTwinInviteSuggestion } from "./group-twin.js";
 import { groupControls } from "./group-controls.js";
 import { copyText } from "./inbox-copy-text.js";
 import { installInboxSelects } from "./inbox-select.js";
+import { messagePreferences } from "./inbox-preferences.js";
 import { isVoiceMessage, voiceComposer } from "./inbox-voice.js";
 installInboxSelects();
 let questionTimer;
@@ -103,6 +104,7 @@ const tools = conversationTools({ el, t, icon, node, button, status, copyText, g
     }
   }, fail,
 });
+const preferences = messagePreferences({ el, t, icon, tools, renderRooms, roomName });
 const expressions = expressionPicker({ el, t, icon, stageFiles, status, account: () => me?.id, room: () => current });
 const transfers = transferStore({
   account: () => me?.id,
@@ -274,6 +276,7 @@ function clearRoom() {
   syncPending = false;
   revision++;
   current = null;
+  preferences.select(null);
   tools.close();
   expressions.close();
   voice.discard();
@@ -330,6 +333,7 @@ function signedOut() {
   el("twin-generated").hidden=true;
   el("twin-exact").hidden=true;
   me = null;
+  void preferences.identify(null);
   rooms = [];
   el("filter").value = "";
   pendingCreate = null;
@@ -461,6 +465,7 @@ async function start(profile) {
     expressions.reset();
   }
   me = next;
+  void preferences.identify(me.id);
   el("account").textContent = me.email;
   el("signin").hidden = true;
   el("logout").hidden = false;
@@ -562,6 +567,7 @@ function icon(name) {
 function roomSnippet(r) {
   const queued = outbox.entries(r.id);
   const draft = drafts.get(r.id);
+  if (r.state === "active" && preferences.hidePreview(r)) return node("small", t(r.kind === "group" ? "personalInbox.group" : "personalInbox.direct"));
   const snippet = node("small", r.state === "pending" ? t("personalInbox.invitation") :
     r.snippet || (r.kind === "group" ? t("personalInbox.group") : t("personalInbox.direct")));
   if (queued.some(item => item.state === "failed")) {
@@ -657,6 +663,7 @@ async function refreshRoom(poll) {
     await select(r.id);
     return;
   }
+  preferences.select(r.state === "active" ? r : null);
   if (me.generatedAnswer && r.state === "active") void generatedNotice.refresh();
   else generatedNotice.reset();
   if (r.state === "active" && result.unchanged) return;
@@ -1737,6 +1744,7 @@ document.addEventListener("visibilitychange", () => {
 });
 function chooseLanguage(tag) {
   setLanguage(tag);
+  preferences.localize();
   expressions.close();
   document.documentElement.dir = language === "fa" ? "rtl" : "ltr";
   el("mail-lang").value = language;

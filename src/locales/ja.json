@@ -14686,5 +14686,13 @@
   "kenGoal.financeDeposit": "入金を預入記録と照合してください。",
   "kenGoal.financeCategory": "記録を領収書と照合し、分類を確認してください。",
   "kenGoal.finance": "キャッシュフロー",
-  "native.dialog.phoneStoreRetry": "StartupBot がペアリングキーを保存できませんでした。システムの認証情報ストアのロックを解除してから、もう一度ペアリングしてください。"
+  "native.dialog.phoneStoreRetry": "StartupBot がペアリングキーを保存できませんでした。システムの認証情報ストアのロックを解除してから、もう一度ペアリングしてください。",
+  "personalInbox.settingsTitle": "メッセージ設定",
+  "personalInbox.roomSettings": "この会話の設定",
+  "personalInbox.listPreviews": "一覧でのメッセージのプレビュー",
+  "personalInbox.showPreview": "表示",
+  "personalInbox.hidePreview": "非表示",
+  "personalInbox.plainPaper": "背景なし",
+  "personalInbox.localSettings": "この端末にのみ適用されます。会話ごとに個別の設定もできます。",
+  "personalInbox.settingsError": "この端末に設定を保存できませんでした。"
 }

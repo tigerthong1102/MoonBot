@@ -6456,5 +6456,13 @@
   "settings.chatTextSize.medium": "Середній",
   "native.role.zoom": "Масштаб",
   "settings.chatTextSize.aria": "Розмір тексту",
-  "settings.chatWidth.aria": "Ширина чату"
+  "settings.chatWidth.aria": "Ширина чату",
+  "personalInbox.settingsTitle": "Налаштування повідомлень",
+  "personalInbox.roomSettings": "Налаштування розмови",
+  "personalInbox.listPreviews": "Попередній перегляд повідомлень у списку",
+  "personalInbox.showPreview": "Показати",
+  "personalInbox.hidePreview": "Приховати",
+  "personalInbox.plainPaper": "Без тла",
+  "personalInbox.localSettings": "Лише на цьому пристрої. Для кожної розмови можна вибрати окремі налаштування.",
+  "personalInbox.settingsError": "Не вдалося зберегти налаштування на цьому пристрої."
 }

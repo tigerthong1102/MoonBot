@@ -6042,5 +6042,13 @@
   "settings.chatTextSize.medium": "मध्यम",
   "native.role.zoom": "ज़ूम",
   "settings.chatTextSize.aria": "टेक्स्ट का आकार",
-  "settings.chatWidth.aria": "चैट की चौड़ाई"
+  "settings.chatWidth.aria": "चैट की चौड़ाई",
+  "personalInbox.settingsTitle": "मैसेज की सेटिंग",
+  "personalInbox.roomSettings": "इस चैट की सेटिंग",
+  "personalInbox.listPreviews": "सूची में मैसेज की झलक",
+  "personalInbox.showPreview": "दिखाएँ",
+  "personalInbox.hidePreview": "छिपाएँ",
+  "personalInbox.plainPaper": "बिना बैकग्राउंड",
+  "personalInbox.localSettings": "सिर्फ़ इस डिवाइस पर लागू होता है। हर चैट की सेटिंग अलग रख सकते हैं।",
+  "personalInbox.settingsError": "इस डिवाइस पर सेटिंग सेव नहीं हो सकी।"
 }

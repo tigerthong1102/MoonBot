@@ -14222,5 +14222,13 @@
   "settings.chatTextSize.large": "大",
   "settings.chatTextSize.small": "小",
   "settings.chatTextSize.medium": "中",
-  "settings.chatTextSize.aria": "字号"
+  "settings.chatTextSize.aria": "字号",
+  "personalInbox.settingsTitle": "消息设置",
+  "personalInbox.roomSettings": "会话设置",
+  "personalInbox.listPreviews": "在列表中预览消息",
+  "personalInbox.showPreview": "显示",
+  "personalInbox.hidePreview": "隐藏",
+  "personalInbox.plainPaper": "无背景",
+  "personalInbox.localSettings": "仅在此设备上生效。每个会话均可单独设置。",
+  "personalInbox.settingsError": "无法在此设备上保存设置。"
 }

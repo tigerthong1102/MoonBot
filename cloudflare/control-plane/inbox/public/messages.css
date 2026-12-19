@@ -292,24 +292,26 @@ body.compact #room-options[open] { max-height: 34%; }
 #compose:has(#generated-notice:not([hidden])) { max-height: 60%; overflow: auto; }
 #compose:has(#generated-notice:not([hidden])) #expressions { position: fixed; bottom: 8px; inset-inline: 8px; max-height: calc(100% - 16px); margin-inline: auto; }
 
-:root[data-reading-size="small"] { --reading: 13px; }
-:root[data-reading-size="large"] { --reading: 18px; }
-:root[data-reading-size="xl"] { --reading: 20px; }
-:root[data-reading-size="xxl"] { --reading: 24px; }
-:root[data-reading-size]:not([data-reading-size=""]) .bubble:not(.emotes) pre,
-:root[data-reading-size]:not([data-reading-size=""]) #draft {
+:is(:root, #preferences-sample, #rooms)[data-inbox-size="small"] { --reading: 13px; }
+:is(:root, #preferences-sample, #rooms)[data-inbox-size="large"] { --reading: 18px; }
+:is(:root, #preferences-sample, #rooms)[data-inbox-size="xl"] { --reading: 20px; }
+:is(:root, #preferences-sample, #rooms)[data-inbox-size="xxl"] { --reading: 24px; }
+:root[data-inbox-size]:not([data-inbox-size=""]) .bubble:not(.emotes) pre,
+:root[data-inbox-size]:not([data-inbox-size=""]) #draft {
   font-size: var(--reading, 16px);
   line-height: 1.45;
   overflow-wrap: anywhere;
 }
-:root[data-reading-size]:not([data-reading-size=""]) #draft {
+:root[data-inbox-size]:not([data-inbox-size=""]) #draft {
   min-height: calc(1.45 * var(--reading, 16px) + 12px);
 }
-:root:is([data-reading-size="large"], [data-reading-size="xl"], [data-reading-size="xxl"]) :is(.room-name strong, .file-details strong, .room-heading h2) {
+#rooms:is([data-inbox-size="large"], [data-inbox-size="xl"], [data-inbox-size="xxl"]) .room-name strong,
+:root:is([data-inbox-size="large"], [data-inbox-size="xl"], [data-inbox-size="xxl"]) :is(.file-details strong, .room-heading h2) {
   font-size: min(21px, var(--reading));
   line-height: 1.35;
 }
-:root:is([data-reading-size="large"], [data-reading-size="xl"], [data-reading-size="xxl"]) :is(.room-name small, .file-details small, .message > small, .message time, .quoted span) {
+#rooms:is([data-inbox-size="large"], [data-inbox-size="xl"], [data-inbox-size="xxl"]) .room-name small,
+:root:is([data-inbox-size="large"], [data-inbox-size="xl"], [data-inbox-size="xxl"]) :is(.file-details small, .message > small, .message time, .quoted span) {
   font-size: clamp(14px, calc(var(--reading) - 4px), 18px);
   line-height: 1.35;
 }
@@ -320,28 +322,28 @@ body.compact #room-options[open] { max-height: 34%; }
   overflow-wrap: anywhere;
   white-space: normal;
 }
-:root[data-reading-width="wide"] { --column: 1080px; --gutter: clamp(11px, 2vw, 28px); }
-:root[data-reading-width="full"] { --column: 100%; --gutter: 8px; }
-:root[data-reading-width="wide"] .message { max-width: min(88%, calc(100% - 42px)); }
-:root[data-reading-width="full"] .message { max-width: calc(100% - 42px); }
-:root:is([data-reading-width="wide"], [data-reading-width="full"]) .message.participant {
+:root[data-inbox-width="wide"] { --column: 1080px; --gutter: clamp(11px, 2vw, 28px); }
+:root[data-inbox-width="full"] { --column: 100%; --gutter: 8px; }
+:root[data-inbox-width="wide"] .message { max-width: min(88%, calc(100% - 42px)); }
+:root[data-inbox-width="full"] .message { max-width: calc(100% - 42px); }
+:root:is([data-inbox-width="wide"], [data-inbox-width="full"]) .message.participant {
   max-width: calc(100% - 84px);
 }
-:root[data-reading-paper="on"]:has(#conversation:not([hidden])),
-:root[data-reading-paper="on"] #room:has(#conversation:not([hidden])) { background: transparent; }
-:root[data-reading-paper="on"] :is(header, .room-heading, #saved, #inbox > aside) { background: var(--color-app); }
-:root[data-reading-paper="on"] #conversation { background: color-mix(in srgb, var(--color-app) 72%, transparent); }
-:root[data-reading-paper="on"] .message:not(.mine) .bubble:not(.emotes, :has(.sticker-card .thumbnail)) { background: var(--color-panel); }
-:root[data-reading-paper="on"] :is(.message > time, .message > small:not(.sr), #posts > .day) {
+:root[data-inbox-paper="host"]:has(#conversation:not([hidden])),
+:root[data-inbox-paper="host"] #room:has(#conversation:not([hidden])) { background: transparent; }
+:root[data-inbox-paper="host"] :is(header, .room-heading, #saved, #inbox > aside) { background: var(--color-app); }
+:root[data-inbox-paper="host"] #conversation { background: color-mix(in srgb, var(--color-app) 72%, transparent); }
+:root[data-inbox-paper="host"] .message:not(.mine) .bubble:not(.emotes, :has(.sticker-card .thumbnail)) { background: var(--color-panel); }
+:root[data-inbox-paper="host"] :is(.message > time, .message > small:not(.sr), #posts > .day) {
   background: var(--color-app);
   padding: 2px 6px;
   border-radius: 10px;
 }
 @media (max-width: 720px) {
-  :root:is([data-reading-width="wide"], [data-reading-width="full"]) .message.participant {
+  :root:is([data-inbox-width="wide"], [data-inbox-width="full"]) .message.participant {
     max-width: calc(100% - 74px);
   }
-  :root[data-reading-size="small"] #draft { font-size: 16px; }
-  :root[data-reading-width="wide"] #history { padding-inline: 10px; }
-  :root[data-reading-width="full"] #history { padding-inline: 6px; }
+  :root[data-inbox-size="small"] #draft { font-size: 16px; }
+  :root[data-inbox-width="wide"] #history { padding-inline: 10px; }
+  :root[data-inbox-width="full"] #history { padding-inline: 6px; }
 }

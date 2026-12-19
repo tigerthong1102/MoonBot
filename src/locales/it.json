@@ -14862,5 +14862,13 @@
   "kenGoal.financeDeposit": "Confronta l’incasso con la ricevuta di versamento.",
   "kenGoal.financeCategory": "Confronta la voce con la ricevuta e verifica la categoria.",
   "kenGoal.finance": "Flusso di cassa",
-  "native.dialog.phoneStoreRetry": "StartupBot non ha potuto salvare la chiave di abbinamento. Sblocca l’archivio delle credenziali di sistema e riprova ad abbinare i dispositivi."
+  "native.dialog.phoneStoreRetry": "StartupBot non ha potuto salvare la chiave di abbinamento. Sblocca l’archivio delle credenziali di sistema e riprova ad abbinare i dispositivi.",
+  "personalInbox.settingsTitle": "Impostazioni dei messaggi",
+  "personalInbox.roomSettings": "Impostazioni della conversazione",
+  "personalInbox.listPreviews": "Anteprime dei messaggi nell’elenco",
+  "personalInbox.showPreview": "Mostra",
+  "personalInbox.hidePreview": "Nascondi",
+  "personalInbox.plainPaper": "Senza sfondo",
+  "personalInbox.localSettings": "Solo su questo dispositivo. Ogni conversazione può avere impostazioni proprie.",
+  "personalInbox.settingsError": "Impossibile salvare le impostazioni su questo dispositivo."
 }

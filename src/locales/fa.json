@@ -3684,5 +3684,13 @@
   "mascotColor.pink": "صورتی",
   "mascotColor.purple": "بنفش",
   "mascotColor.green": "سبز",
-  "engines.reset": "بازنشانی"
+  "engines.reset": "بازنشانی",
+  "personalInbox.settingsTitle": "تنظیمات پیام‌ها",
+  "personalInbox.roomSettings": "تنظیمات این گفتگو",
+  "personalInbox.listPreviews": "پیش‌نمایش پیام‌ها در فهرست",
+  "personalInbox.showPreview": "نمایش",
+  "personalInbox.hidePreview": "پنهان کردن",
+  "personalInbox.plainPaper": "بدون پس‌زمینه",
+  "personalInbox.localSettings": "فقط در این دستگاه. می‌توانید برای هر گفتگو تنظیمات جداگانه داشته باشید.",
+  "personalInbox.settingsError": "ذخیرهٔ تنظیمات در این دستگاه ممکن نشد."
 }

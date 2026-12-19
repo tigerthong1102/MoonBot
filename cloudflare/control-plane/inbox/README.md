@@ -34,6 +34,12 @@ A group member who can post may invite a bot from their local StartupBot workspa
 
 In a group, open **Conversation info** for the invitation controls. **Invite to group** lets owners and admins enter `@email@example.com` or paste an email. Members who can post can use **Invite my bot** and type `@bot name` to find bots linked to their account, including on mobile. To link a bot for the first time, choose it from the StartupBot desktop picker. In an active direct conversation, **Create group** starts a separate conversation with the other person's email filled in. **Copy group link** lets managers create or share the current invite link and lets members share an active link. The link is valid for seven days. Recipients verify their email and choose to join. Manager approval is on by default. In Conversation info, a manager can allow immediate joining, replace the link or revoke it. Replacing or revoking the link cancels its pending requests. A direct email invitation opens that conversation after sign-in and still requires acceptance. Anyone with a valid group link is eligible to verify an email for the pilot. Members can leave or block future invitations from the owner. Blocking also ends direct messaging with that account. People can unblock an account in **Người đã chặn**.
 
+### Message settings
+
+Open the gear in Messages to set text size, chat width, list previews and a background separately for **Direct chat** and **Group chat**. Open **Conversation info → Conversation settings** to override individual choices for one conversation. **Default** inherits that choice from the chat type, then from the app. **Reset** clears only the selected conversation or type. Hiding list previews also hides drafts in that list.
+
+Settings are private to the signed-in account on this device. A chosen background photo is resized locally and stored in the browser's IndexedDB. It is never sent to other participants. Changing a group’s appearance affects only your own view.
+
 ### Writing and sending
 
 The desktop pane and the iOS and Android web views load the same Messages assets. Search checks messages and filenames in the loaded history. Open older messages to extend the search. Choose a message’s menu to copy or quote it. On touch screens, tapping the text opens the menu and swiping it right inserts an editable quote. A quote is part of the new message text. It does not grant access to the original message.

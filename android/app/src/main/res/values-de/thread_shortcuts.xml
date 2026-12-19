@@ -1,0 +1,11 @@
+<resources>
+    <string name="switch_title">Schnell wechseln</string>
+    <string name="switch_saved">Favoriten auf diesem Gerät</string>
+    <string name="switch_recent">Zuletzt geöffnet</string>
+    <string name="switch_save">Zu Favoriten hinzufügen</string>
+    <string name="switch_remove">Aus Favoriten entfernen</string>
+    <string name="switch_clear">Liste leeren</string>
+    <string name="switch_empty">Noch keine Chats</string>
+    <string name="switch_no_match">Keine Treffer</string>
+    <string name="switch_more">Weitere Chats</string>
+</resources>

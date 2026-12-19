@@ -251,7 +251,7 @@ class Session(
     }
 
     private suspend fun commitConnectionLocked(pairedConnection: Connection, pairedToken: String, qr: Boolean) {
-        var stored = pairedConnection
+        var stored = pairedConnection.forNewPairing()
         val winner = stored.activeEndpoint
             ?: CompanionEndpoint.direct(stored.host, stored.port, priority = 10_000)
         if (!pairedToken.startsWith("sb_mobile_")) {

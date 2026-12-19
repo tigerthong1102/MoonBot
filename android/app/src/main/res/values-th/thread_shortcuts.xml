@@ -1,0 +1,11 @@
+<resources>
+    <string name="switch_title">สลับด่วน</string>
+    <string name="switch_saved">รายการโปรดในอุปกรณ์นี้</string>
+    <string name="switch_recent">เปิดล่าสุด</string>
+    <string name="switch_save">เพิ่มในรายการโปรด</string>
+    <string name="switch_remove">นำออกจากรายการโปรด</string>
+    <string name="switch_clear">ล้างรายการล่าสุด</string>
+    <string name="switch_empty">ยังไม่มีบทสนทนา</string>
+    <string name="switch_no_match">ไม่พบผลลัพธ์</string>
+    <string name="switch_more">แชทอื่น ๆ</string>
+</resources>

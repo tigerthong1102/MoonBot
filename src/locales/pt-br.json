@@ -15287,6 +15287,7 @@
   "personalInbox.quote": "Citar mensagem",
   "personalInbox.previewImage": "Pré-visualizar imagem",
   "personalInbox.waiting": "Aguardando",
+  "personalInbox.keepOpen": "Mantenha as mensagens abertas até o envio terminar. Não foi possível salvar o arquivo neste dispositivo para retomar o envio.",
   "personalInbox.stickerLimit": "Você pode manter 12 figurinhas neste dispositivo. Remova uma para adicionar outra.",
   "personalInbox.invalidSticker": "Escolha uma imagem PNG, JPEG ou WebP de até 10 MB.",
   "personalInbox.messages": "Mensagens",

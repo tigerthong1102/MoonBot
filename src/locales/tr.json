@@ -7899,6 +7899,7 @@
   "personalInbox.quote": "Mesajı alıntıla",
   "personalInbox.previewImage": "Görseli önizle",
   "personalInbox.waiting": "Bekliyor",
+  "personalInbox.keepOpen": "Gönderim bitene kadar Mesajlar açık kalsın. Bu cihaz yüklemeye devam etmek için dosyayı kaydedemedi.",
   "personalInbox.stickerLimit": "Bu cihazda 12 çıkartma saklayabilirsin. Yenisini eklemek için birini kaldır.",
   "personalInbox.invalidSticker": "En fazla 10 MB boyutunda bir PNG, JPEG veya WebP görseli seç.",
   "personalInbox.messages": "Mesajlar",

@@ -5692,6 +5692,7 @@
   "personalInbox.quote": "संदेश उद्धृत करें",
   "personalInbox.previewImage": "चित्र का पूर्वावलोकन",
   "personalInbox.waiting": "प्रतीक्षा में",
+  "personalInbox.keepOpen": "भेजना पूरा होने तक संदेश खुले रखें। यह डिवाइस बाद में भेजने के लिए फ़ाइल सेव नहीं कर सका।",
   "personalInbox.stickerLimit": "इस डिवाइस पर 12 स्टिकर रख सकते हैं। नया जोड़ने के लिए एक हटाएँ।",
   "personalInbox.invalidSticker": "10 MB तक की PNG, JPEG या WebP इमेज चुनें।",
   "personalInbox.messages": "मैसेज",

@@ -589,6 +589,55 @@ it("streams a bounded voice attachment only to members, with byte ranges and a d
   expect((await call(clip + "?play=1", member.cookie)).status).toBe(404);
 });
 
+it("loads the recovery page without rendering or caching a conversation", async () => {
+  const ctx = createExecutionContext();
+  const response = await worker.fetch(new Request(origin + "/?resumeUploads=1"), testEnv, ctx);
+  await waitOnExecutionContext(ctx);
+  expect(response.status).toBe(200);
+  expect(response.headers.get("cache-control")).toContain("no-store");
+  expect(response.headers.get("content-security-policy")).toContain("script-src 'self'");
+  const page = await response.text();
+  expect(page).toContain('/inbox-resume.js');
+  expect(page).not.toContain("/inbox.js");
+});
+
+it("serves only small static PNG stickers inline to current members and checks the sending account", async () => {
+  const a = await login("owner@example.test"), b = await login("member@example.test");
+  const id = uuid(), room = "rooms/" + id;
+  await call("rooms", a.cookie, { kind:"group", id, title:"Stickers" });
+  await call(room + "/invite", a.cookie, { email:b.email });
+  await call(room + "/accept", b.cookie, {});
+  const png = new Uint8Array(Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=", "base64"));
+  async function send(bytes: Uint8Array<ArrayBuffer>, name = "sticker-" + uuid() + ".png", sender = a.id) {
+    const ctx = createExecutionContext();
+    const res = await worker.fetch(new Request(origin + "/api/" + room + "/files/" + uuid(), {
+      method:"POST", headers:{origin, cookie:a.cookie, "x-inbox-name":name, "x-inbox-sender":sender}, body:bytes,
+    }), testEnv, ctx);
+    await waitOnExecutionContext(ctx);
+    return res.status;
+  }
+  expect(await send(png, undefined, b.id)).toBe(403);
+  expect(await send(png)).toBe(201);
+  expect(await send(png, "photo.png")).toBe(201);
+  const wide = png.slice();
+  wide[19] = 161;
+  expect(await send(wide)).toBe(201);
+  expect(await send(new Uint8Array(131073))).toBe(201);
+  expect(await send(png.slice(0, 25))).toBe(201);
+  const animated = png.slice();
+  animated.set([97,99,84,76], 37);
+  expect(await send(animated)).toBe(201);
+  const {posts} = await (await call(room, b.cookie)).json<{posts:{seq:number}[]}>();
+  expect(posts).toHaveLength(6);
+  const view = (seq:number) => call(room + "/files/" + seq + "?sticker=1", b.cookie);
+  const sticker = await view(posts[0].seq);
+  expect(sticker.headers.get("content-type")).toBe("image/png");
+  expect(new Uint8Array(await sticker.arrayBuffer())).toEqual(png);
+  for (const post of posts.slice(1)) expect((await view(post.seq)).status).toBe(415);
+  await call(room + "/remove", a.cookie, {person:b.id});
+  expect((await view(posts[0].seq)).status).toBe(404);
+});
+
 it("resumes verified parallel file parts and publishes once after checking membership", async () => {
   const a = await login("owner@example.test"), b = await login("member@example.test");
   const id = uuid(), room = "rooms/" + id;
@@ -600,10 +649,10 @@ it("resumes verified parallel file parts and publishes once after checking membe
   const hashes = await Promise.all(parts.map(async (part) =>
     Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", part)), (n) => n.toString(16).padStart(2, "0")).join("")));
   const manifest = { size: 750003, hashes };
-  const post = async (route: string, cookie: string, data: BodyInit, type: string, encoding = "identity", count = 1) => {
+  const post = async (route: string, cookie: string, data: BodyInit, type: string, encoding = "identity", count = 1, publish = false) => {
     const ctx = createExecutionContext();
     const res = await worker.fetch(new Request(origin + "/api/" + route, {
-      method: "POST", headers: { origin, cookie, "content-type": type, "x-inbox-name": "document.pdf", "x-inbox-encoding": encoding, "x-inbox-parts": String(count) },
+      method: "POST", headers: { origin, cookie, "content-type": type, "x-inbox-name": "document.pdf", "x-inbox-encoding": encoding, "x-inbox-parts": String(count), ...(publish && {"x-inbox-publish":"1"}) },
       body: data,
     }), testEnv, ctx);
     await waitOnExecutionContext(ctx);
@@ -657,6 +706,19 @@ it("resumes verified parallel file parts and publishes once after checking membe
   }), "application/json")).status).toBe(200);
   expect((await post(four + "/0", b.cookie, fourParts, "application/octet-stream", "identity", 4)).status).toBe(200);
   expect((await call(four + "/complete", b.cookie, {})).status).toBe(200);
+  const auto = room + "/files/" + uuid();
+  await begin(auto);
+  const sendPart = (index: number) => post(auto + "/" + index, b.cookie, parts[index], "application/octet-stream", "identity", 1, true);
+  const before = await (await call(room, a.cookie)).json<{posts:unknown[]}>();
+  expect((await sendPart(1)).headers.get("x-inbox-published")).toBeNull();
+  expect(await (await begin(auto)).json()).toEqual({published:false, received:[1]});
+  expect((await sendPart(0)).headers.get("x-inbox-published")).toBe("1");
+  expect((await sendPart(0)).headers.get("x-inbox-published")).toBe("1");
+  expect(await (await begin(auto)).json()).toEqual({published:true, received:[0,1]});
+  const after = await (await call(room, a.cookie)).json<{posts:{seq:number}[]}>();
+  expect(after.posts).toHaveLength(before.posts.length + 1);
+  const result = await call(room + "/files/" + after.posts.at(-1)!.seq, a.cookie);
+  expect(Buffer.from(await result.arrayBuffer()).equals(joined)).toBe(true);
   const brPath = room + "/files/" + uuid();
   await begin(brPath);
   expect((await post(brPath + "/0", b.cookie, new Uint8Array(brotliCompressSync(joined)), "application/octet-stream", "br", 2)).status).toBe(200);

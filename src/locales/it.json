@@ -14536,6 +14536,7 @@
   "personalInbox.quote": "Cita messaggio",
   "personalInbox.previewImage": "Anteprima immagine",
   "personalInbox.waiting": "In attesa",
+  "personalInbox.keepOpen": "Tieni aperta la schermata Messaggi fino alla fine dell’invio. Il dispositivo non ha potuto salvare il file per riprendere l’invio.",
   "personalInbox.stickerLimit": "Puoi salvare 12 adesivi su questo dispositivo. Rimuovine uno per aggiungerne un altro.",
   "personalInbox.invalidSticker": "Scegli un’immagine PNG, JPEG o WebP fino a 10 MB.",
   "personalInbox.messages": "Messaggi",

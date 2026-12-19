@@ -1,3 +1,4 @@
+import { transferStore } from "./inbox-transfers.js";
 import { createOutbox } from "./inbox-outbox.js";
 import { isMarkdown, uploadFile } from "./inbox-upload.js";
 import { expressionPicker, stickerName } from "./inbox-expressions.js";
@@ -96,11 +97,15 @@ const tools = conversationTools({ el, t, icon, node, button, status, copyText, g
   }, fail,
 });
 const expressions = expressionPicker({ el, t, icon, stageFiles, status, account: () => me?.id, room: () => current });
+const transfers = transferStore({
+  account: () => me?.id,
+  warn: () => status(t("personalInbox.keepOpen"), true),
+});
 const outbox = createOutbox({
   visible: room => room === current && !viewingSaved,
-  deliver: (room, item, signal) => item.file
+  deliver: (room, item, signal) => transfers.send(item, signal, () => item.file
     ? uploadFile(room, item, me, signal, signedOut)
-    : api("rooms/" + room + "/posts", { nonce: item.nonce, kind: item.kind, body: item.body }, signal),
+    : api("rooms/" + room + "/posts", { nonce: item.nonce, kind: item.kind, body: item.body }, signal)),
   changed(room, scroll) {
     if (room === current) renderOutbox(scroll);
     updateRoomSnippet(room);
@@ -110,7 +115,10 @@ const outbox = createOutbox({
     syncPending = true;
     syncOutbox();
   },
-  release: releaseAttachment,
+  release(item) {
+    releaseAttachment(item);
+    void transfers.remove(item);
+  },
 });
 
 function errorText(error) {
@@ -145,13 +153,14 @@ function fail(error) {
   status(errorText(error), true);
 }
 async function api(path, data, signal) {
+  const sender = me && path.startsWith("rooms") ? { "x-inbox-sender": me.id } : {};
   const res = await fetch(
     "/api/" + path,
     data === undefined
-      ? { signal }
+      ? { signal, headers: sender }
       : {
           method: "POST", signal,
-          headers: { "Content-Type": "application/json", "x-inbox-language": language, "x-inbox-language-source": pickedLanguage || !el("desktop-back").hidden ? "app" : "default", ...(joinToken && path.startsWith("auth/") ? {"x-inbox-invite":joinToken} : {}) },
+          headers: { ...sender, "Content-Type": "application/json", "x-inbox-language": language, "x-inbox-language-source": pickedLanguage || !el("desktop-back").hidden ? "app" : "default", ...(joinToken && path.startsWith("auth/") ? {"x-inbox-invite":joinToken} : {}) },
           body: JSON.stringify(data),
         },
   );
@@ -374,9 +383,11 @@ el("verify").onsubmit = run(async () => {
   await start();
 });
 el("logout").onclick = run(async () => {
+  const owner = me?.id;
   await api("auth/sign-out", {});
+  retainRooms([]);
+  await transfers.clear(owner);
   if (hostAuth) {
-    retainRooms([]);
     location.assign("/desktop/back");
     return;
   }
@@ -437,6 +448,7 @@ el("twin-username-form").onsubmit = run(async () => {
 async function start(profile) {
   const next = profile ?? await api("me");
   if (me && me.id !== next.id) {
+    void transfers.clear(me.id);
     retainRooms([]);
     clearRoom();
     expressions.reset();
@@ -625,6 +637,7 @@ async function refreshRoom(poll) {
   const previousRoom = rooms.find((room) => room.id === current);
   rooms = result.rooms;
   retainRooms(rooms);
+  void transfers.restore(() => rooms, outbox, filePreview);
   renderRooms();
   if (viewingSaved || !current) return;
   const r = rooms.find((x) => x.id === current);
@@ -1106,7 +1119,7 @@ async function sendDraft() {
   if (post) items.push(post);
   attachments = [];
   resetDraft();
-  outbox.enqueue(room.id, room.afterSeq, items);
+  outbox.enqueue(room.id, room.afterSeq, transfers.stage(room, items));
 }
 
 el("compose").onsubmit = run(async () => {
@@ -1183,7 +1196,7 @@ function thumbnail(src) {
 function attachmentCard(post) {
   const url = "/api/rooms/" + current + "/files/" + post.seq;
   const link = requestDownload(post.body, url);
-  const sticker = stickerName(post.body);
+  const sticker = stickerName(post.body) && post.fileSize > 0 && post.fileSize <= 131072;
   link.className = "file-card";
   link.setAttribute("aria-label", t("personalInbox.downloadFile", { file: post.body }));
   const row = node("span", "");
@@ -1202,13 +1215,14 @@ function attachmentCard(post) {
     image.onerror = () => {
       image.remove();
       link.hidden = false;
-      status(t("personalInbox.unavailable"));
+      if (!sticker && card.isConnected) status(t("personalInbox.unavailable"));
     };
     card.prepend(image);
   };
   const local = post.author === me.email && (sticker
     ? expressions.localPreview(post.body) : sentPhotos.get(post.clientNonce));
   if (local) show(local);
+  else if (sticker) show(url + "?sticker=1");
   else {
     const preview = button(t("personalInbox.previewImage"), () => {
       preview.remove();
@@ -1278,7 +1292,7 @@ function renderPosts() {
     }
     const removable = room?.kind === "group" && (p.author === me.email || room.isOwner || (room.admin && !moderators.has(p.author)));
     const cached = existing.get(String(p.seq));
-    const view = p.kind === "text" && !p.routineQuestion
+    const view = (p.kind === "text" && !p.routineQuestion) || (p.kind === "file" && stickerName(p.body))
       ? JSON.stringify([current, language, me.email, room?.kind, removable, grouped, p]) : null;
     if (view && rowViews.get(cached) === view) {
       items.push(cached);
@@ -1412,7 +1426,12 @@ function renderOutbox(scroll) {
       row.className = "file-row";
       const image = item.preview && !isVoiceMessage(file.name);
       const name = stickerName(file.name) ? t("personalInbox.stickers") : file.name;
-      row.append(image ? thumbnail(item.preview) : icon("file"), fileDetails(name, file.size));
+      if (image && stickerName(file.name)) {
+        row.className = "sticker-card";
+        const sticker = thumbnail(item.preview);
+        sticker.alt = name;
+        row.append(sticker);
+      } else row.append(image ? thumbnail(item.preview) : icon("file"), fileDetails(name, file.size));
       bubble.append(row);
     } else bubble.append(node("pre", item.body));
     const footer = node("small", "");
@@ -1502,6 +1521,10 @@ function renderAttachments() {
   }));
   updateComposer();
 }
+function filePreview(file) {
+  return isVoiceMessage(file.name) || (canPreview(file.name) && /^image\/(png|jpeg|gif|webp)$/.test(file.type))
+    ? URL.createObjectURL(file) : null;
+}
 function stageFiles(files) {
   if (!files.length || !current || !me || el("conversation").hidden || el("compose").hidden || activeBatch || el("attach").disabled) return;
   status("");
@@ -1514,8 +1537,7 @@ function stageFiles(files) {
       fail(Error(file.size ? "request_too_large" : "empty_file"));
       continue;
     }
-    attachments.push({file, nonce:crypto.randomUUID(), preview:isVoiceMessage(file.name) || (canPreview(file.name) &&
-      /^image\/(png|jpeg|gif|webp)$/.test(file.type)) ? URL.createObjectURL(file) : null});
+    attachments.push({file, nonce:crypto.randomUUID(), preview:filePreview(file)});
   }
   renderAttachments();
 }
@@ -1696,7 +1718,7 @@ window.addEventListener("online", () => {
   if (!me || document.hidden) return;
   pendingSignal = true;
   connectSignals();
-  pollRooms(true);
+  void pollRooms(true).then(() => outbox.resume());
 });
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) disconnectSignals();

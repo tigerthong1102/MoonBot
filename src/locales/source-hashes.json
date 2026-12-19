@@ -5621,7 +5621,8 @@
       "attach.image": "1aa4cb0bcca76e92e30677e809bb3d4b5c066715ef4d558184e319496bcc5125",
       "chat.copyMessageDone": "8d525e5f158b9afe05f3122af363ac67763bdc4e1395b46597b320c289766ce3",
       "chat.copyMessageFailed": "5b50e7a693fee952b9ed0e7c240bf4cba69b1dbf02af718145b297e4110591f3",
-      "people.remove": "c3812fc4acb861d5182fc2b8155f327f736fbe5e5eb86a7bd7afcb6dc5497282"
+      "people.remove": "c3812fc4acb861d5182fc2b8155f327f736fbe5e5eb86a7bd7afcb6dc5497282",
+      "personalInbox.keepOpen": "48a32c0953a1d287bc6f683dd0d8627e63bdaff326ee8804710ec3a573969045"
     },
     "es": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -13354,7 +13355,8 @@
       "personalInbox.waiting": "6e293a8c009e001103199768f7bcbea1729c59f9fc1ef2748958757f47ab99ed",
       "personalInbox.stickerLimit": "058f609f7c98f9a71926474514a97f3caa641d3664c2671e6ffe11fa30bb2107",
       "personalInbox.invalidSticker": "03a1f9fe7924a397004e5fa20454892c207c451453287379d33dc0b759ccdf89",
-      "fileComments.sent": "c16bc82bf1f04ede04d1bc0bdf714b1a2e523ac5fa06fee7b9466c6d2d54af1e"
+      "fileComments.sent": "c16bc82bf1f04ede04d1bc0bdf714b1a2e523ac5fa06fee7b9466c6d2d54af1e",
+      "personalInbox.keepOpen": "48a32c0953a1d287bc6f683dd0d8627e63bdaff326ee8804710ec3a573969045"
     },
     "fa": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -16404,7 +16406,8 @@
       "chat.find.next": "bf56a193cb9f78861c3940b25976a6a2315571ad13b467006df5b12c14315a3b",
       "chat.find.close": "eb903c9fde774b58cb340382c6da87fcfc038cebba076d39607c47ea7b6da7ca",
       "composer.failed.dismissAria": "c9fd41f3f549507fdaf664c731d65004d1f8c70eccd2dca20a0119911ec0fc31",
-      "chat.draftBlock.title": "ebf12ef47cf575b3ba9a3cc019c5310146fdac88f6d1be6618d6e91158c2f174"
+      "chat.draftBlock.title": "ebf12ef47cf575b3ba9a3cc019c5310146fdac88f6d1be6618d6e91158c2f174",
+      "personalInbox.keepOpen": "48a32c0953a1d287bc6f683dd0d8627e63bdaff326ee8804710ec3a573969045"
     },
     "fr": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -21564,7 +21567,8 @@
       "attach.image": "1aa4cb0bcca76e92e30677e809bb3d4b5c066715ef4d558184e319496bcc5125",
       "chat.copyMessageDone": "8d525e5f158b9afe05f3122af363ac67763bdc4e1395b46597b320c289766ce3",
       "chat.copyMessageFailed": "5b50e7a693fee952b9ed0e7c240bf4cba69b1dbf02af718145b297e4110591f3",
-      "people.remove": "c3812fc4acb861d5182fc2b8155f327f736fbe5e5eb86a7bd7afcb6dc5497282"
+      "people.remove": "c3812fc4acb861d5182fc2b8155f327f736fbe5e5eb86a7bd7afcb6dc5497282",
+      "personalInbox.keepOpen": "48a32c0953a1d287bc6f683dd0d8627e63bdaff326ee8804710ec3a573969045"
     },
     "hi": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -26582,7 +26586,8 @@
       "attach.image": "1aa4cb0bcca76e92e30677e809bb3d4b5c066715ef4d558184e319496bcc5125",
       "chat.copyMessageDone": "8d525e5f158b9afe05f3122af363ac67763bdc4e1395b46597b320c289766ce3",
       "chat.copyMessageFailed": "5b50e7a693fee952b9ed0e7c240bf4cba69b1dbf02af718145b297e4110591f3",
-      "people.remove": "c3812fc4acb861d5182fc2b8155f327f736fbe5e5eb86a7bd7afcb6dc5497282"
+      "people.remove": "c3812fc4acb861d5182fc2b8155f327f736fbe5e5eb86a7bd7afcb6dc5497282",
+      "personalInbox.keepOpen": "48a32c0953a1d287bc6f683dd0d8627e63bdaff326ee8804710ec3a573969045"
     },
     "id": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -40582,7 +40587,8 @@
       "personalInbox.waiting": "6e293a8c009e001103199768f7bcbea1729c59f9fc1ef2748958757f47ab99ed",
       "personalInbox.stickerLimit": "058f609f7c98f9a71926474514a97f3caa641d3664c2671e6ffe11fa30bb2107",
       "personalInbox.invalidSticker": "03a1f9fe7924a397004e5fa20454892c207c451453287379d33dc0b759ccdf89",
-      "fileComments.sent": "c16bc82bf1f04ede04d1bc0bdf714b1a2e523ac5fa06fee7b9466c6d2d54af1e"
+      "fileComments.sent": "c16bc82bf1f04ede04d1bc0bdf714b1a2e523ac5fa06fee7b9466c6d2d54af1e",
+      "personalInbox.keepOpen": "48a32c0953a1d287bc6f683dd0d8627e63bdaff326ee8804710ec3a573969045"
     },
     "it": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -54460,7 +54466,8 @@
       "personalInbox.waiting": "6e293a8c009e001103199768f7bcbea1729c59f9fc1ef2748958757f47ab99ed",
       "personalInbox.stickerLimit": "058f609f7c98f9a71926474514a97f3caa641d3664c2671e6ffe11fa30bb2107",
       "personalInbox.invalidSticker": "03a1f9fe7924a397004e5fa20454892c207c451453287379d33dc0b759ccdf89",
-      "fileComments.sent": "c16bc82bf1f04ede04d1bc0bdf714b1a2e523ac5fa06fee7b9466c6d2d54af1e"
+      "fileComments.sent": "c16bc82bf1f04ede04d1bc0bdf714b1a2e523ac5fa06fee7b9466c6d2d54af1e",
+      "personalInbox.keepOpen": "48a32c0953a1d287bc6f683dd0d8627e63bdaff326ee8804710ec3a573969045"
     },
     "ja": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -68162,7 +68169,8 @@
       "personalInbox.waiting": "6e293a8c009e001103199768f7bcbea1729c59f9fc1ef2748958757f47ab99ed",
       "personalInbox.stickerLimit": "058f609f7c98f9a71926474514a97f3caa641d3664c2671e6ffe11fa30bb2107",
       "personalInbox.invalidSticker": "03a1f9fe7924a397004e5fa20454892c207c451453287379d33dc0b759ccdf89",
-      "fileComments.sent": "c16bc82bf1f04ede04d1bc0bdf714b1a2e523ac5fa06fee7b9466c6d2d54af1e"
+      "fileComments.sent": "c16bc82bf1f04ede04d1bc0bdf714b1a2e523ac5fa06fee7b9466c6d2d54af1e",
+      "personalInbox.keepOpen": "48a32c0953a1d287bc6f683dd0d8627e63bdaff326ee8804710ec3a573969045"
     },
     "ko": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -77100,7 +77108,8 @@
       "personalInbox.waiting": "6e293a8c009e001103199768f7bcbea1729c59f9fc1ef2748958757f47ab99ed",
       "personalInbox.stickerLimit": "058f609f7c98f9a71926474514a97f3caa641d3664c2671e6ffe11fa30bb2107",
       "personalInbox.invalidSticker": "03a1f9fe7924a397004e5fa20454892c207c451453287379d33dc0b759ccdf89",
-      "fileComments.sent": "c16bc82bf1f04ede04d1bc0bdf714b1a2e523ac5fa06fee7b9466c6d2d54af1e"
+      "fileComments.sent": "c16bc82bf1f04ede04d1bc0bdf714b1a2e523ac5fa06fee7b9466c6d2d54af1e",
+      "personalInbox.keepOpen": "48a32c0953a1d287bc6f683dd0d8627e63bdaff326ee8804710ec3a573969045"
     },
     "pl": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -85520,7 +85529,8 @@
       "personalInbox.waiting": "6e293a8c009e001103199768f7bcbea1729c59f9fc1ef2748958757f47ab99ed",
       "personalInbox.stickerLimit": "058f609f7c98f9a71926474514a97f3caa641d3664c2671e6ffe11fa30bb2107",
       "personalInbox.invalidSticker": "03a1f9fe7924a397004e5fa20454892c207c451453287379d33dc0b759ccdf89",
-      "fileComments.sent": "c16bc82bf1f04ede04d1bc0bdf714b1a2e523ac5fa06fee7b9466c6d2d54af1e"
+      "fileComments.sent": "c16bc82bf1f04ede04d1bc0bdf714b1a2e523ac5fa06fee7b9466c6d2d54af1e",
+      "personalInbox.keepOpen": "48a32c0953a1d287bc6f683dd0d8627e63bdaff326ee8804710ec3a573969045"
     },
     "pt-br": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -99824,7 +99834,8 @@
       "personalInbox.previewImage": "190571956ca008e8e12bc3df7d30aaa984dc71a1dc2f7dc51bc7b641d0e403e4",
       "personalInbox.waiting": "6e293a8c009e001103199768f7bcbea1729c59f9fc1ef2748958757f47ab99ed",
       "personalInbox.stickerLimit": "058f609f7c98f9a71926474514a97f3caa641d3664c2671e6ffe11fa30bb2107",
-      "personalInbox.invalidSticker": "03a1f9fe7924a397004e5fa20454892c207c451453287379d33dc0b759ccdf89"
+      "personalInbox.invalidSticker": "03a1f9fe7924a397004e5fa20454892c207c451453287379d33dc0b759ccdf89",
+      "personalInbox.keepOpen": "48a32c0953a1d287bc6f683dd0d8627e63bdaff326ee8804710ec3a573969045"
     },
     "ru": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -108297,7 +108308,8 @@
       "personalInbox.waiting": "6e293a8c009e001103199768f7bcbea1729c59f9fc1ef2748958757f47ab99ed",
       "personalInbox.stickerLimit": "058f609f7c98f9a71926474514a97f3caa641d3664c2671e6ffe11fa30bb2107",
       "personalInbox.invalidSticker": "03a1f9fe7924a397004e5fa20454892c207c451453287379d33dc0b759ccdf89",
-      "fileComments.sent": "c16bc82bf1f04ede04d1bc0bdf714b1a2e523ac5fa06fee7b9466c6d2d54af1e"
+      "fileComments.sent": "c16bc82bf1f04ede04d1bc0bdf714b1a2e523ac5fa06fee7b9466c6d2d54af1e",
+      "personalInbox.keepOpen": "48a32c0953a1d287bc6f683dd0d8627e63bdaff326ee8804710ec3a573969045"
     },
     "th": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -121672,7 +121684,8 @@
       "personalInbox.waiting": "6e293a8c009e001103199768f7bcbea1729c59f9fc1ef2748958757f47ab99ed",
       "personalInbox.stickerLimit": "058f609f7c98f9a71926474514a97f3caa641d3664c2671e6ffe11fa30bb2107",
       "personalInbox.invalidSticker": "03a1f9fe7924a397004e5fa20454892c207c451453287379d33dc0b759ccdf89",
-      "fileComments.sent": "c16bc82bf1f04ede04d1bc0bdf714b1a2e523ac5fa06fee7b9466c6d2d54af1e"
+      "fileComments.sent": "c16bc82bf1f04ede04d1bc0bdf714b1a2e523ac5fa06fee7b9466c6d2d54af1e",
+      "personalInbox.keepOpen": "48a32c0953a1d287bc6f683dd0d8627e63bdaff326ee8804710ec3a573969045"
     },
     "tr": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -128896,7 +128909,8 @@
       "personalInbox.waiting": "6e293a8c009e001103199768f7bcbea1729c59f9fc1ef2748958757f47ab99ed",
       "personalInbox.stickerLimit": "058f609f7c98f9a71926474514a97f3caa641d3664c2671e6ffe11fa30bb2107",
       "personalInbox.invalidSticker": "03a1f9fe7924a397004e5fa20454892c207c451453287379d33dc0b759ccdf89",
-      "fileComments.sent": "c16bc82bf1f04ede04d1bc0bdf714b1a2e523ac5fa06fee7b9466c6d2d54af1e"
+      "fileComments.sent": "c16bc82bf1f04ede04d1bc0bdf714b1a2e523ac5fa06fee7b9466c6d2d54af1e",
+      "personalInbox.keepOpen": "48a32c0953a1d287bc6f683dd0d8627e63bdaff326ee8804710ec3a573969045"
     },
     "uk": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -134330,7 +134344,8 @@
       "fileComments.sent": "c16bc82bf1f04ede04d1bc0bdf714b1a2e523ac5fa06fee7b9466c6d2d54af1e",
       "attach.image": "1aa4cb0bcca76e92e30677e809bb3d4b5c066715ef4d558184e319496bcc5125",
       "chat.copyMessageDone": "8d525e5f158b9afe05f3122af363ac67763bdc4e1395b46597b320c289766ce3",
-      "chat.copyMessageFailed": "5b50e7a693fee952b9ed0e7c240bf4cba69b1dbf02af718145b297e4110591f3"
+      "chat.copyMessageFailed": "5b50e7a693fee952b9ed0e7c240bf4cba69b1dbf02af718145b297e4110591f3",
+      "personalInbox.keepOpen": "48a32c0953a1d287bc6f683dd0d8627e63bdaff326ee8804710ec3a573969045"
     },
     "vi": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -148597,7 +148612,8 @@
       "personalInbox.previewImage": "190571956ca008e8e12bc3df7d30aaa984dc71a1dc2f7dc51bc7b641d0e403e4",
       "personalInbox.waiting": "6e293a8c009e001103199768f7bcbea1729c59f9fc1ef2748958757f47ab99ed",
       "personalInbox.stickerLimit": "058f609f7c98f9a71926474514a97f3caa641d3664c2671e6ffe11fa30bb2107",
-      "personalInbox.invalidSticker": "03a1f9fe7924a397004e5fa20454892c207c451453287379d33dc0b759ccdf89"
+      "personalInbox.invalidSticker": "03a1f9fe7924a397004e5fa20454892c207c451453287379d33dc0b759ccdf89",
+      "personalInbox.keepOpen": "48a32c0953a1d287bc6f683dd0d8627e63bdaff326ee8804710ec3a573969045"
     },
     "zh": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -161819,7 +161835,8 @@
       "personalInbox.waiting": "6e293a8c009e001103199768f7bcbea1729c59f9fc1ef2748958757f47ab99ed",
       "personalInbox.stickerLimit": "058f609f7c98f9a71926474514a97f3caa641d3664c2671e6ffe11fa30bb2107",
       "personalInbox.invalidSticker": "03a1f9fe7924a397004e5fa20454892c207c451453287379d33dc0b759ccdf89",
-      "fileComments.sent": "c16bc82bf1f04ede04d1bc0bdf714b1a2e523ac5fa06fee7b9466c6d2d54af1e"
+      "fileComments.sent": "c16bc82bf1f04ede04d1bc0bdf714b1a2e523ac5fa06fee7b9466c6d2d54af1e",
+      "personalInbox.keepOpen": "48a32c0953a1d287bc6f683dd0d8627e63bdaff326ee8804710ec3a573969045"
     },
     "zh-tw": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -175762,7 +175779,8 @@
       "personalInbox.previewImage": "190571956ca008e8e12bc3df7d30aaa984dc71a1dc2f7dc51bc7b641d0e403e4",
       "personalInbox.waiting": "6e293a8c009e001103199768f7bcbea1729c59f9fc1ef2748958757f47ab99ed",
       "personalInbox.stickerLimit": "058f609f7c98f9a71926474514a97f3caa641d3664c2671e6ffe11fa30bb2107",
-      "personalInbox.invalidSticker": "03a1f9fe7924a397004e5fa20454892c207c451453287379d33dc0b759ccdf89"
+      "personalInbox.invalidSticker": "03a1f9fe7924a397004e5fa20454892c207c451453287379d33dc0b759ccdf89",
+      "personalInbox.keepOpen": "48a32c0953a1d287bc6f683dd0d8627e63bdaff326ee8804710ec3a573969045"
     }
   }
 }

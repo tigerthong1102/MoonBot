@@ -6103,6 +6103,7 @@
   "personalInbox.quote": "Цитувати повідомлення",
   "personalInbox.previewImage": "Переглянути зображення",
   "personalInbox.waiting": "Очікування",
+  "personalInbox.keepOpen": "Не закривайте повідомлення до завершення надсилання. Пристрою не вдалося зберегти файл для подальшого надсилання.",
   "personalInbox.stickerLimit": "На цьому пристрої можна зберегти 12 наліпок. Видаліть одну, щоб додати іншу.",
   "personalInbox.invalidSticker": "Виберіть зображення PNG, JPEG або WebP розміром до 10 МБ.",
   "personalInbox.messages": "Повідомлення",

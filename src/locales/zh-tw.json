@@ -14612,6 +14612,7 @@
   "personalInbox.quote": "引用訊息",
   "personalInbox.previewImage": "預覽圖片",
   "personalInbox.waiting": "等待中",
+  "personalInbox.keepOpen": "請保持訊息畫面開啟，直到傳送完成。此裝置無法儲存檔案以便稍後續傳。",
   "personalInbox.stickerLimit": "此裝置最多可儲存 12 張貼圖。請先移除一張再新增。",
   "personalInbox.invalidSticker": "請選擇不超過 10 MB 的 PNG、JPEG 或 WebP 圖片。",
   "personalInbox.messages": "訊息",

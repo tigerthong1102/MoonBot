@@ -14359,6 +14359,7 @@
   "personalInbox.quote": "メッセージを引用",
   "personalInbox.previewImage": "画像をプレビュー",
   "personalInbox.waiting": "待機中",
+  "personalInbox.keepOpen": "送信が完了するまでメッセージ画面を開いたままにしてください。送信を再開するためのファイルを端末に保存できませんでした。",
   "personalInbox.stickerLimit": "この端末にはスタンプを12個まで保存できます。追加するには1個削除してください。",
   "personalInbox.invalidSticker": "10 MB以下のPNG、JPEG、WebP画像を選択してください。",
   "personalInbox.messages": "メッセージ",

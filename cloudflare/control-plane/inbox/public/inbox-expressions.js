@@ -5,7 +5,7 @@ const emoji = [
   "💙","💜","🩷","💕","💯","🔥","✨","🎉","🎂","🎁","🌹","☕","🚀","💡","✅","⭐",
 ];
 const png = /^data:image\/png;base64,[a-z0-9+/]+=*$/i;
-export const stickerName = name => /^sticker-[\da-f-]{36}\.png$/i.test(name);
+export const stickerName = name => /^sticker-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.png$/i.test(name);
 
 function thumbnail(file) {
   return new Promise((resolve, reject) => {

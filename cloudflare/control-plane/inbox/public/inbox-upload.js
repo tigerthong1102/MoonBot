@@ -44,7 +44,9 @@ function fileCompressor() {
 }
 
 export async function uploadFile(room, item, me, signal, signedOut) {
+  let committed = false;
   async function postFile(url, body, headers) {
+    if (item.saved) await item.saved;
     for (let attempt = 0; ; attempt++) {
       let response;
       try {
@@ -53,7 +55,10 @@ export async function uploadFile(room, item, me, signal, signedOut) {
       } catch (error) {
         if (!(error instanceof TypeError) || attempt >= 2) throw error;
       }
-      if (response?.ok) return response;
+      if (response?.ok) {
+        if (response.headers.get("x-inbox-published") === "1") committed = true;
+        return response;
+      }
       if (attempt < 2 && (!response || [502, 503, 504].includes(response.status))) {
         signal.throwIfAborted();
         await new Promise(resolve => {
@@ -93,17 +98,19 @@ export async function uploadFile(room, item, me, signal, signedOut) {
       }
       await Promise.all(Array.from({ length: Math.min(3, parts.length) }, hashNext));
       item.manifest = { partSize, json: JSON.stringify({ size: item.file.size, hashes }) };
+      item.checkpoint?.(item.manifest);
     }
     const manifest = item.manifest.json;
     const start = await postFile(url + "/start", manifest, { ...headers, "content-type": "application/json" });
     const { published, received } = await start.json();
     if (published) return;
-    let uploaded = received.length;
-    const progress = count => {
-      uploaded += count;
-      item.progress?.(Math.floor(uploaded * 100 / parts.length));
+    const partHeaders = me.fileAutoPublish ? { ...headers, "x-inbox-publish": "1" } : headers;
+    let uploaded = received.reduce((sum, index) => sum + parts[index].size, 0);
+    const progress = (index, count) => {
+      uploaded += Math.min(count * partSize, item.file.size - index * partSize);
+      item.progress?.(Math.floor(uploaded * 100 / item.file.size));
     };
-    progress(0);
+    progress(0, 0);
     const missing = parts.map((_, i) => i).filter((i) => !received.includes(i));
     const groups = [];
     for (const index of missing) {
@@ -119,9 +126,9 @@ export async function uploadFile(room, item, me, signal, signedOut) {
         const acceptsRawBatch = group.length <= rawBatchParts;
         if (acceptsRawBatch || (packed !== slice && packed.size <= partSize)) {
           await postFile(url + "/" + index, packed, {
-            ...headers, "x-inbox-encoding": packed === slice ? "identity" : encoding, "x-inbox-parts": String(group.length),
+            ...partHeaders, "x-inbox-encoding": packed === slice ? "identity" : encoding, "x-inbox-parts": String(group.length),
           });
-          progress(group.length);
+          progress(index, group.length);
           return;
         }
       }
@@ -132,9 +139,9 @@ export async function uploadFile(room, item, me, signal, signedOut) {
         const slice = span === 1 ? parts[first] : item.file.slice(first * partSize, (first + span) * partSize);
         const body = await pack(slice);
         await postFile(url + "/" + first, body, {
-          ...headers, "x-inbox-encoding": body === slice ? "identity" : encoding, "x-inbox-parts": String(span),
+          ...partHeaders, "x-inbox-encoding": body === slice ? "identity" : encoding, "x-inbox-parts": String(span),
         });
-        progress(span);
+        progress(first, span);
       }
     }
     let next = 0;
@@ -149,14 +156,21 @@ export async function uploadFile(room, item, me, signal, signedOut) {
         }
       }
     }
-    await Promise.all(Array.from({ length: Math.min(3, groups.length) }, sendNext));
+    const connection = globalThis.navigator?.connection;
+    const constrained = connection?.saveData || /2g|3g/.test(connection?.effectiveType ?? "");
+    const parallel = constrained ? 2 : !compressor && batchParts <= rawBatchParts ? 4 : 3;
+    await Promise.all(Array.from({ length: Math.min(parallel, groups.length) }, sendNext));
+    if (committed) return;
     if (failure) throw failure;
     await postFile(url + "/complete", null, headers);
   }
 
   const url = "/api/rooms/" + room + "/files/" + item.nonce;
   const headers = { "content-type": "application/octet-stream", "x-inbox-name": encodeURIComponent(item.file.name) };
+  if (me.id) headers["x-inbox-sender"] = me.id;
   const partSize = me.filePartBytes;
+  if (partSize && item.manifest?.partSize === partSize && me.fileRawBatchParts)
+    return uploadParts(url, item, headers, partSize, me.fileRawBatchParts, null, me.fileGzip);
   if (partSize && item.file.size > 2 * partSize) {
     const middle = Math.floor(item.file.size / 2);
     const sample = new Blob([item.file.slice(0, 65536), item.file.slice(middle, middle + 65536), item.file.slice(-65536)]);

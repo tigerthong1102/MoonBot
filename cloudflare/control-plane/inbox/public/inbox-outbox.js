@@ -52,7 +52,7 @@ export function createOutbox({ deliver, changed, refresh, release, visible = () 
     queues.set(room, queue);
     const batch = items[0].nonce;
     // All attachments and their caption stay ordered. Independent texts can pass a slow upload.
-    const lane = items.some(item => item.file) ? "upload" : "text";
+    const lane = items.some(item => item.file || item.transfer) ? "upload" : "text";
     for (const item of items) queue.items.push({ ...item, lane, batch, state: "waiting" });
     if (queue.running.has(lane)) changed(room, true);
     else void drain(room, queue, lane, true);
@@ -101,8 +101,16 @@ export function createOutbox({ deliver, changed, refresh, release, visible = () 
     }
   }
 
+  function resume() {
+    for (const [room, queue] of queues) {
+      for (const item of queue.items) {
+        if (item.transfer && item.state === "failed" && item.error instanceof TypeError) resolve(room, item, true);
+      }
+    }
+  }
+
   return {
-    enqueue, entries, resolve, reconcile, retain,
+    enqueue, entries, resolve, reconcile, retain, resume,
     confirmed: room => new Set(entries(room).filter(item => item.state === "sent").map(item => item.nonce)),
   };
 }

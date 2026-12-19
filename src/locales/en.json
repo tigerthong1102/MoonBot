@@ -15305,6 +15305,7 @@
   "personalInbox.quote": "Quote message",
   "personalInbox.previewImage": "Preview image",
   "personalInbox.waiting": "Waiting",
+  "personalInbox.keepOpen": "Keep Messages open until sending finishes. This device could not save the upload for later.",
   "personalInbox.stickerLimit": "You can keep 12 stickers on this device. Remove one to add another.",
   "personalInbox.invalidSticker": "Choose a PNG, JPEG or WebP image up to 10 MB.",
   "personalInbox.messages": "Messages",

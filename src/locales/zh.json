@@ -13891,6 +13891,7 @@
   "personalInbox.quote": "引用消息",
   "personalInbox.previewImage": "预览图片",
   "personalInbox.waiting": "等待中",
+  "personalInbox.keepOpen": "请保持消息页面打开，直到发送完成。此设备无法保存文件以供稍后续传。",
   "personalInbox.stickerLimit": "此设备最多可保存 12 张贴纸。请先移除一张再添加。",
   "personalInbox.invalidSticker": "请选择不超过 10 MB 的 PNG、JPEG 或 WebP 图片。",
   "personalInbox.messages": "消息",

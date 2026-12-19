@@ -15,6 +15,7 @@ struct CompanionApp: App {
     @StateObject private var session = Session()
     @Environment(\.scenePhase) private var scenePhase
     @State private var liveActivities = LiveActivityCoordinator()
+    @State private var inboxRecovery = InboxTransferRecovery()
     @AppStorage(PrefKey.language) private var language = AppLanguage.system.rawValue
 
     #if DEBUG
@@ -46,6 +47,7 @@ struct CompanionApp: App {
                     LocalChatDrafts.sweep()
                     session.connect()
                     liveActivities.attach(to: session)
+                    inboxRecovery.start()
                 }
                 .onOpenURL { session.receivePairingURL($0) }
                 .onChange(of: session.connection?.id, initial: true) { _, id in
@@ -58,6 +60,7 @@ struct CompanionApp: App {
                         OpenMausSharedInbox.removeDirectories(olderThan: 60 * 60)
                         LocalChatDrafts.sweep()
                         session.connect()
+                        inboxRecovery.start()
                         Task { await session.refreshNotificationAuthorization() }
                     case .background: session.linger()
                     case .inactive: break

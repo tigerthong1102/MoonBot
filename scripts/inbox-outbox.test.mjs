@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { createOutbox } from "../cloudflare/control-plane/inbox/public/inbox-outbox.js";
+import { transferStore } from "../cloudflare/control-plane/inbox/public/inbox-transfers.js";
 import { uploadFile } from "../cloudflare/control-plane/inbox/public/inbox-upload.js";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -129,7 +130,7 @@ it("uploads only missing parts and waits for publication, even at 100 percent", 
   await expect(uploadFile("a", {file, nonce:"n", progress}, {filePartBytes:4, fileRawBatchParts:1}, new AbortController().signal, vi.fn()))
     .rejects.toThrow("upload_unavailable");
   expect(fetch.mock.calls.map(([url]) => url.split("/").at(-1))).toEqual(["start","1","3","complete"]);
-  expect(progress.mock.calls.flat()).toEqual([50,75,100]);
+  expect(progress.mock.calls.flat()).toEqual([53,80,100]);
 });
 
 it("releases uploaded files when the sender has switched conversations", async () => {
@@ -233,4 +234,70 @@ it("stops retries after a server echo and releases the caption without waiting f
   box.reconcile("room", [{clientNonce:"file"}], new Set());
   await vi.waitFor(() => expect(caption).toHaveBeenCalledOnce(), {timeout:350});
   expect(fetch).toHaveBeenCalledOnce();
+});
+
+it("reuses a restored manifest and finishes on the final verified response", async () => {
+  const fetch = vi.fn(async (url, options) => {
+    expect(options.headers["x-inbox-sender"]).toBe("author");
+    if (url.endsWith("/start")) return Response.json({received:[0,1,2,3]});
+    expect(options.headers["x-inbox-publish"]).toBe("1");
+    return Response.json({ok:true}, {headers:{"x-inbox-published":"1"}});
+  });
+  vi.stubGlobal("fetch", fetch);
+  const file = new File(["abcdefghijklmnopq"], "doc.pdf");
+  const manifest = {partSize:4, json:JSON.stringify({size:17, hashes:Array(5).fill("a".repeat(64))})};
+  const item = {file, manifest, nonce:"stable", checkpoint:vi.fn(), progress:vi.fn()};
+  const me = {filePartBytes:4, fileRawBatchParts:4, fileAutoPublish:true, id:"author"};
+  await uploadFile("room", item, me, new AbortController().signal, vi.fn());
+  expect(fetch.mock.calls.map(([url]) => url.split("/").at(-1))).toEqual(["start","4"]);
+  expect(fetch.mock.calls[0][1].body).toBe(manifest.json);
+  expect(await fetch.mock.calls[1][1].body.text()).toBe("q");
+  expect(item.checkpoint).not.toHaveBeenCalled();
+  expect(item.progress.mock.calls.flat()).toEqual([94,100]);
+});
+
+it("still finalizes when reopening after all bytes arrived without confirmation", async () => {
+  const fetch = vi.fn(async url => url.endsWith("/start")
+    ? Response.json({received:[0,1,2,3,4]}) : Response.json({ok:true}));
+  vi.stubGlobal("fetch", fetch);
+  const file = new File(["abcdefghijklmnopq"], "doc.pdf");
+  const item = {file, nonce:"stable", checkpoint:vi.fn()};
+  await uploadFile("room", item, {filePartBytes:4,fileRawBatchParts:4,fileAutoPublish:true}, new AbortController().signal, vi.fn());
+  expect(fetch.mock.calls.map(([url]) => url.split("/").at(-1))).toEqual(["start","complete"]);
+  expect(item.checkpoint).toHaveBeenCalledWith(item.manifest);
+});
+
+it("retries network failures on reconnect, while keeping refused uploads for manual review", async () => {
+  const {box, calls, states} = fixture();
+  box.enqueue("a", 0, [{nonce:"file",file:{},transfer:{}},{nonce:"caption",transfer:{}}]);
+  calls[0].reject(new TypeError("offline"));
+  await Promise.resolve();
+  expect(states("a")).toEqual([["file","failed"],["caption","held"]]);
+  box.resume();
+  box.resume();
+  expect(calls).toHaveLength(2);
+  expect(calls[1].item.nonce).toBe("file");
+  calls[1].reject(Error("attachment_blocked"));
+  await Promise.resolve();
+  box.resume();
+  expect(calls).toHaveLength(2);
+  expect(states("a")).toEqual([["file","failed"],["caption","held"]]);
+});
+
+it("warns when device storage is disabled, still sends in the open view and never saves a standalone draft", async () => {
+  const warn = vi.fn(), deliver = vi.fn();
+  const open = vi.fn(() => { throw Error("unavailable"); });
+  vi.stubGlobal("indexedDB", {open});
+  vi.stubGlobal("navigator", {});
+  const store = transferStore({account:() => "owner", warn});
+  const room = {id:"a", afterSeq:1};
+  const text = [{nonce:"text",body:"hello"}];
+  expect(store.stage(room, text)).toBe(text);
+  expect(open).not.toHaveBeenCalled();
+  const file = new File(["abc"], "test.pdf");
+  const [item] = store.stage(room, [{nonce:"file", file}, {nonce:"caption", body:"details"}]);
+  expect(await item.saved).toBe(false);
+  expect(warn).toHaveBeenCalledOnce();
+  await store.send(item, new AbortController().signal, deliver);
+  expect(deliver).toHaveBeenCalledOnce();
 });

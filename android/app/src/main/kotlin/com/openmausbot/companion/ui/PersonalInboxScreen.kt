@@ -52,7 +52,9 @@ import java.net.URI
 import java.util.Locale
 import java.util.UUID
 import javax.net.ssl.HttpsURLConnection
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -69,6 +71,44 @@ internal fun personalInboxOrigin(setting: String): Uri? {
 private fun Uri.matchesInbox(candidate: Uri): Boolean =
     candidate.scheme == scheme && candidate.host == host && candidate.userInfo == null &&
         (if (candidate.port == -1) 443 else candidate.port) == (if (port == -1) 443 else port)
+
+@Composable
+internal fun ResumeInboxTransfers() {
+    val origin = personalInboxOrigin(stringResource(R.string.startupbot_inbox_origin)) ?: return
+    val context = LocalContext.current
+    LaunchedEffect(origin) {
+        val pending = withContext(Dispatchers.IO) {
+            runCatching {
+                CookieManager.getInstance().getCookie(origin.toString())?.split(';')
+                    ?.any { it.trim() == "__Host-inbox-pending=1" } == true
+            }.getOrDefault(false)
+        }
+        if (!pending) return@LaunchedEffect
+        val done = CompletableDeferred<Unit>()
+        val view = runCatching { WebView(context) }.getOrNull() ?: return@LaunchedEffect
+        try {
+            view.settings.javaScriptEnabled = true
+            view.settings.domStorageEnabled = true
+            view.settings.allowContentAccess = false
+            view.settings.allowFileAccess = false
+            view.webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                    if (request.isForMainFrame) done.complete(Unit)
+                    return true
+                }
+
+                override fun onReceivedError(view: WebView, request: WebResourceRequest, error: android.webkit.WebResourceError) {
+                    if (request.isForMainFrame) done.complete(Unit)
+                }
+            }
+            view.loadUrl(origin.buildUpon().path("/").appendQueryParameter("resumeUploads", "1").build().toString())
+            withTimeoutOrNull(600_000L) { done.await() }
+        } finally {
+            view.stopLoading()
+            view.destroy()
+        }
+    }
+}
 
 private data class InboxDownload(val url: String, val name: String)
 

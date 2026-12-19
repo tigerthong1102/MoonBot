@@ -14387,6 +14387,7 @@
   "personalInbox.quote": "Kutip pesan",
   "personalInbox.previewImage": "Pratinjau gambar",
   "personalInbox.waiting": "Menunggu",
+  "personalInbox.keepOpen": "Biarkan Pesan terbuka sampai pengiriman selesai. Perangkat ini tidak dapat menyimpan berkas untuk melanjutkan unggahan nanti.",
   "personalInbox.stickerLimit": "Anda dapat menyimpan 12 stiker di perangkat ini. Hapus satu untuk menambahkan yang lain.",
   "personalInbox.invalidSticker": "Pilih gambar PNG, JPEG, atau WebP hingga 10 MB.",
   "personalInbox.messages": "Pesan",

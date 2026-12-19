@@ -6313,6 +6313,7 @@
   "personalInbox.quote": "Nachricht zitieren",
   "personalInbox.previewImage": "Bildvorschau",
   "personalInbox.waiting": "Warten",
+  "personalInbox.keepOpen": "Lass die Nachrichten geöffnet, bis der Versand abgeschlossen ist. Dieses Gerät konnte den Upload nicht zum Fortsetzen speichern.",
   "personalInbox.stickerLimit": "Du kannst 12 Sticker auf diesem Gerät speichern. Entferne einen, um einen neuen hinzuzufügen.",
   "personalInbox.invalidSticker": "Wähle ein PNG-, JPEG- oder WebP-Bild bis 10 MB.",
   "personalInbox.messages": "Nachrichten",

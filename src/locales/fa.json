@@ -3444,6 +3444,7 @@
   "personalInbox.quote": "نقل قول پیام",
   "personalInbox.previewImage": "پیش‌نمایش تصویر",
   "personalInbox.waiting": "در انتظار",
+  "personalInbox.keepOpen": "تا پایان ارسال، پیام‌ها را باز نگه دارید. این دستگاه نتوانست فایل را برای ادامهٔ ارسال ذخیره کند.",
   "personalInbox.stickerLimit": "در این دستگاه تا ۱۲ برچسب می‌توانید نگه دارید. برای افزودن برچسب تازه یکی را حذف کنید.",
   "personalInbox.invalidSticker": "تصویر PNG، JPEG یا WebP با حجم حداکثر ۱۰ مگابایت انتخاب کنید.",
   "personalInbox.messages": "پیام‌ها",

@@ -3,6 +3,55 @@ import SwiftUI
 import UIKit
 import WebKit
 
+@MainActor
+final class InboxTransferRecovery: NSObject, WKNavigationDelegate {
+    private var page: WKWebView?
+    private var checking = false
+    private var address: URL?
+
+    func start() {
+        guard !checking, page == nil, let origin = PersonalInboxView.origin else { return }
+        checking = true
+        WKWebsiteDataStore.default().httpCookieStore.getAllCookies { [weak self] cookies in
+            guard let self else { return }
+            self.checking = false
+            guard cookies.contains(where: { $0.name == "__Host-inbox-pending" && $0.domain == origin.host }),
+                  let url = URL(string: "/?resumeUploads=1", relativeTo: origin)?.absoluteURL else { return }
+            let view = WKWebView(frame: .zero)
+            self.address = url
+            self.page = view
+            view.navigationDelegate = self
+            view.load(URLRequest(url: url))
+            Task { @MainActor [weak self, weak view] in
+                try? await Task.sleep(for: .seconds(600))
+                if let view { self?.finish(view) }
+            }
+        }
+    }
+
+    private func finish(_ webView: WKWebView) {
+        guard page === webView else { return }
+        webView.navigationDelegate = nil
+        webView.stopLoading()
+        page = nil
+    }
+
+    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
+                 decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        let initial = action.targetFrame?.isMainFrame == true && action.request.url == address
+        decisionHandler(initial ? .allow : .cancel)
+        if !initial { finish(webView) }
+    }
+
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        finish(webView)
+    }
+
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        finish(webView)
+    }
+}
+
 struct PersonalInboxView: UIViewRepresentable {
     static let origin: URL? = {
         guard let setting = Bundle.main.object(forInfoDictionaryKey: "StartupBotInboxOrigin") as? String,

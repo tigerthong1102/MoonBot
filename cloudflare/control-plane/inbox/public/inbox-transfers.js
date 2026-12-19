@@ -1,0 +1,174 @@
+let connection;
+function database() {
+  if (!connection) {
+    connection = new Promise((resolve, reject) => {
+      const request = indexedDB.open("startupbot-inbox-transfers", 1);
+      request.onupgradeneeded = () => {
+        const db = request.result;
+        const entries = db.createObjectStore("entries", { keyPath: ["owner", "nonce"] });
+        entries.createIndex("owner", "owner");
+        db.createObjectStore("manifests");
+      };
+      request.onsuccess = () => {
+        const db = request.result;
+        db.onversionchange = () => { db.close(); connection = null; };
+        db.onclose = () => { connection = null; };
+        resolve(db);
+      };
+      request.onerror = () => reject(request.error);
+    }).catch(error => { connection = null; throw error; });
+  }
+  return connection;
+}
+
+async function transact(mode, action) {
+  const db = await database();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(["entries", "manifests"], mode);
+    let result;
+    tx.oncomplete = () => resolve(result?.result);
+    tx.onabort = () => reject(tx.error ?? Error("storage_unavailable"));
+    try {
+      result = action(tx.objectStore("entries"), tx.objectStore("manifests"));
+    } catch (error) {
+      tx.abort();
+      reject(error);
+    }
+  });
+}
+
+function markPending(pending) {
+  try {
+    document.cookie = "__Host-inbox-pending=1; Path=/; Secure; SameSite=Strict; Max-Age=" + (pending ? 2592000 : 0);
+  } catch {}
+}
+
+export async function refreshTransferMarker() {
+  markPending(await transact("readonly", entries => entries.count()));
+}
+
+async function erase(keys) {
+  await transact("readwrite", (entries, manifests) => {
+    for (const key of keys) {
+      entries.delete(key);
+      manifests.delete(key);
+    }
+  });
+  await refreshTransferMarker();
+}
+
+export function transferStore({ account, warn }) {
+  let restored, lastTime = 0;
+  function bind(item, owner, saved) {
+    const key = [owner, item.nonce];
+    return {
+      ...item, transfer: { key, owner }, saved,
+      async checkpoint(manifest) {
+        if (!await saved) return;
+        try {
+          await transact("readwrite", (entries, manifests) => {
+            const found = entries.getKey(key);
+            found.onsuccess = () => { if (found.result) manifests.put(manifest, key); };
+          });
+        } catch {}
+      },
+    };
+  }
+
+  function stage(room, items) {
+    if (!items.some(item => item.file)) return items;
+    const owner = account();
+    const created = lastTime = Math.max(Date.now(), lastTime + 1);
+    const batch = items[0].nonce;
+    const records = items.map(({file, nonce, body}, index) => ({
+      owner, nonce, batch, created, index, room:room.id, afterSeq:room.afterSeq,
+      ...(file ? { name:file.name, bytes:file.slice(0, file.size, file.type) } : { body }),
+    }));
+    // Persist the whole batch atomically so a caption can never outlive a missing file.
+    markPending(true);
+    const saved = transact("readwrite", entries => {
+      for (const record of records) entries.add(record);
+    }).then(() => { markPending(true); return true; }, () => {
+      void refreshTransferMarker().catch(() => {});
+      if (owner === account()) warn();
+      return false;
+    });
+    return items.map(item => bind(item, owner, saved));
+  }
+
+  async function remove(item) {
+    if (!item.transfer || item.transfer.removing) return;
+    item.transfer.removing = true;
+    if (!await item.saved) return;
+    try { await erase([item.transfer.key]); }
+    catch { item.transfer.removing = false; }
+  }
+
+  async function send(item, signal, deliver) {
+    if (!item.transfer) return deliver();
+    const { owner, key } = item.transfer;
+    async function attempt() {
+      signal.throwIfAborted();
+      if (owner !== account()) throw Error("account_changed");
+      if (item.restored && !await transact("readonly", entries => entries.getKey(key))) return;
+      signal.throwIfAborted();
+      await deliver();
+      await remove(item);
+    }
+    if (!navigator.locks) return attempt();
+    return navigator.locks.request("inbox-send-" + item.nonce, { signal }, attempt);
+  }
+
+  async function restore(rooms, box, preview) {
+    const owner = account();
+    if (!owner || restored === owner) return;
+    restored = owner;
+    try {
+      const records = await transact("readonly", entries => entries.index("owner").getAll(owner));
+      const batches = new Map();
+      for (const record of records.sort((a,b) => a.created - b.created || a.index - b.index)) {
+        if (!batches.has(record.batch)) batches.set(record.batch, []);
+        batches.get(record.batch).push(record);
+      }
+      for (const records of batches.values()) {
+        const { room, afterSeq } = records[0];
+        const items = [];
+        for (const record of records) {
+          const { nonce, bytes, name, body } = record;
+          const item = bytes ? { nonce, file:new File([bytes], name, {type:bytes.type}) } : { nonce, kind:"text", body };
+          if (bytes) item.manifest = await transact("readonly", (_, manifests) => manifests.get([owner,nonce]));
+          items.push(bind({ ...item, restored:true }, owner, Promise.resolve(true)));
+        }
+        if (owner !== account() || restored !== owner) return;
+        const target = rooms().find(r => r.id === room && r.state === "active" && r.afterSeq === afterSeq);
+        if (!target || target.introduction || target.muted || (target.announcements && !target.isOwner && !target.admin)) {
+          await erase(items.map(item => item.transfer.key));
+          continue;
+        }
+        if (items.some(item => box.entries(room).some(entry => entry.nonce === item.nonce))) continue;
+        for (const item of items) if (item.file) item.preview = preview(item.file);
+        box.enqueue(room, afterSeq, items);
+      }
+    } catch {
+      if (owner === account()) restored = undefined;
+    }
+  }
+
+  async function clear(owner) {
+    restored = undefined;
+    if (!owner) return;
+    try {
+      await transact("readwrite", (entries, manifests) => {
+        const keys = entries.index("owner").getAllKeys(owner);
+        keys.onsuccess = () => {
+          for (const key of keys.result) {
+            entries.delete(key);
+            manifests.delete(key);
+          }
+        };
+      });
+      await refreshTransferMarker();
+    } catch {}
+  }
+  return { stage, send, remove, restore, clear };
+}

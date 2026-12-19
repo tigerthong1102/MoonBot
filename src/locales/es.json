@@ -8405,6 +8405,7 @@
   "personalInbox.quote": "Citar mensaje",
   "personalInbox.previewImage": "Vista previa de la imagen",
   "personalInbox.waiting": "En espera",
+  "personalInbox.keepOpen": "Mantén Mensajes abierto hasta que termine el envío. Este dispositivo no pudo guardar la carga para reanudarla.",
   "personalInbox.stickerLimit": "Puedes guardar 12 stickers en este dispositivo. Quita uno para añadir otro.",
   "personalInbox.invalidSticker": "Elige una imagen PNG, JPEG o WebP de hasta 10 MB.",
   "personalInbox.messages": "Mensajes",

@@ -9092,6 +9092,7 @@
   "personalInbox.quote": "Cytuj wiadomość",
   "personalInbox.previewImage": "Podgląd obrazu",
   "personalInbox.waiting": "Oczekiwanie",
+  "personalInbox.keepOpen": "Nie zamykaj wiadomości do końca wysyłania. Na urządzeniu nie udało się zapisać pliku do późniejszego wznowienia.",
   "personalInbox.stickerLimit": "Na tym urządzeniu można zapisać 12 naklejek. Usuń jedną, aby dodać kolejną.",
   "personalInbox.invalidSticker": "Wybierz obraz PNG, JPEG lub WebP o rozmiarze do 10 MB.",
   "personalInbox.messages": "Wiadomości",

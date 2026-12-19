@@ -9145,6 +9145,7 @@
   "personalInbox.quote": "Цитировать сообщение",
   "personalInbox.previewImage": "Предпросмотр изображения",
   "personalInbox.waiting": "Ожидание",
+  "personalInbox.keepOpen": "Оставьте сообщения открытыми до конца отправки. Устройство не смогло сохранить файл для возобновления отправки.",
   "personalInbox.stickerLimit": "На этом устройстве можно хранить 12 стикеров. Удалите один, чтобы добавить новый.",
   "personalInbox.invalidSticker": "Выберите изображение PNG, JPEG или WebP размером до 10 МБ.",
   "personalInbox.messages": "Сообщения",

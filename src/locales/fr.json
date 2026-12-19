@@ -5834,6 +5834,7 @@
   "personalInbox.quote": "Citer le message",
   "personalInbox.previewImage": "Aperçu de l’image",
   "personalInbox.waiting": "En attente",
+  "personalInbox.keepOpen": "Gardez Messages ouvert jusqu’à la fin de l’envoi. Cet appareil n’a pas pu enregistrer le fichier pour reprendre l’envoi.",
   "personalInbox.stickerLimit": "Vous pouvez conserver 12 autocollants sur cet appareil. Supprimez-en un pour en ajouter un autre.",
   "personalInbox.invalidSticker": "Choisissez une image PNG, JPEG ou WebP de 10 Mo maximum.",
   "personalInbox.messages": "Messages",

@@ -13762,6 +13762,7 @@
   "personalInbox.quote": "อ้างอิงข้อความ",
   "personalInbox.previewImage": "ดูตัวอย่างรูปภาพ",
   "personalInbox.waiting": "กำลังรอ",
+  "personalInbox.keepOpen": "เปิดหน้าข้อความไว้จนกว่าจะส่งเสร็จ อุปกรณ์นี้บันทึกไฟล์เพื่อส่งต่อในภายหลังไม่ได้",
   "personalInbox.stickerLimit": "คุณเก็บสติกเกอร์ได้ 12 รายการในอุปกรณ์นี้ ลบหนึ่งรายการเพื่อเพิ่มรายการใหม่",
   "personalInbox.invalidSticker": "เลือกรูปภาพ PNG, JPEG หรือ WebP ขนาดไม่เกิน 10 MB",
   "personalInbox.messages": "ข้อความ",

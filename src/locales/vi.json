@@ -15305,6 +15305,7 @@
   "personalInbox.quote": "Trích dẫn tin nhắn",
   "personalInbox.previewImage": "Xem trước ảnh",
   "personalInbox.waiting": "Đang chờ",
+  "personalInbox.keepOpen": "Hãy giữ màn hình Tin nhắn mở đến khi gửi xong. Thiết bị này chưa lưu được tệp để gửi tiếp sau.",
   "personalInbox.stickerLimit": "Bạn có thể lưu 12 nhãn dán trên thiết bị này. Hãy xóa một nhãn để thêm nhãn mới.",
   "personalInbox.invalidSticker": "Chọn ảnh PNG, JPEG hoặc WebP tối đa 10 MB.",
   "personalInbox.messages": "Tin nhắn",

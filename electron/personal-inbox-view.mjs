@@ -1,3 +1,4 @@
+import { resumeInboxTransfers } from "./inbox-transfer-recovery.mjs";
 import { sharedAccount, sharedIssuer } from "./shared-account.mjs";
 import { showInboxReview } from "./twin-inbox-review-window.mjs";
 import { confirmInboxPages } from "./twin-inbox-review.mjs";
@@ -171,6 +172,7 @@ export function createPersonalInbox({ window, locale, languageKey, isLocal, show
       jsonFile(path.join(app.getPath("userData"), "inbox-service.json")).read);
   }
   function watchIdentities(win) {
+    void resumeInboxTransfers(win, origin(), partition).catch(() => {});
     watchInboxIdentities({ win, origin, isLocal, inboxSession: () => session.fromPartition(partition), localRequest, locale, safeStorage, startBots: personalInboxBots });
   }
   async function requestSignIn(win, inbox) {

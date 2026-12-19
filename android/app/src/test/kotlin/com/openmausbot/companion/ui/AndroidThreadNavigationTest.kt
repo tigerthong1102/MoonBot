@@ -596,13 +596,32 @@ class AndroidThreadNavigationTest {
             } else json("""{"account":"alice","revision":9,"reminders":[]}""")
         }
         mount(mobile = true) { NativeTodayButton(scene.session, "thread-fixture") }
+        compose.waitUntil(5_000) { scene.session.mobileDraftGuard("thread-fixture") != null }
+        compose.waitForIdle()
         compose.onNodeWithText("Today and reminders").performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithText("Add daily reminder").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Add daily reminder").performClick()
         compose.onNodeWithText("Reminder title").performTextInput("Sales review")
-        compose.onAllNodesWithText("Add daily reminder").onLast().performClick()
-        compose.waitUntil(5_000) { compose.onAllNodesWithText("Could not confirm",substring = true).fetchSemanticsNodes().isNotEmpty() &&
-            compose.onAllNodesWithText("Add daily reminder").fetchSemanticsNodes().size == 1 }
+        // A fast conflict can arrive before Compose draws the saving state.
+        val beforeSave = compose.mainClock.currentTime
+        compose.mainClock.autoAdvance = false
+        try {
+            compose.onAllNodesWithText("Add daily reminder").onLast().performClick()
+            compose.waitUntil(5_000) {
+                compose.mainClock.advanceTimeBy(1, ignoreFrameDuration = true)
+                revisionConflict.get() == 1
+            }
+            compose.waitForIdle()
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Could not confirm", substring = true).fetchSemanticsNodes().isNotEmpty() &&
+                compose.onAllNodesWithText("Add daily reminder").fetchSemanticsNodes().size == 1
+        }
+        assertTrue(compose.mainClock.currentTime - beforeSave < 15_000, "Refresh must not wait for the periodic poll")
+        val afterCreate = requests.dropWhile { it.path != "/api/reminders/create" }
+        assertTrue(afterCreate.any { it.path == "/api/reminders" })
         assertEquals(1, revisionConflict.get())
         compose.onNodeWithText("Add daily reminder").performClick()
         compose.onAllNodesWithText("Add daily reminder").onLast().performClick()

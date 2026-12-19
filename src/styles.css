@@ -170,6 +170,10 @@
      ring, transparent everywhere else) of its own. */
   --color-composer: #1f1f1f;
   --color-composer-ring: #2a2a2a;
+  --color-chat-paper-blue: #479ee8;
+  --color-chat-paper-green: #47b58a;
+  --color-chat-paper-purple: #996bd9;
+  --color-chat-paper-pink: #ed869e;
   /* popover and right-click menus. Same story as the composer: every skin
      but Daylight paints them in `card`, which there is the bot's bubble and
      a shade too grey for a menu. */
@@ -353,6 +357,10 @@
   --color-raised-hover: #2c2c2c;
   --color-composer: #1f1f1f;
   --color-composer-ring: #2a2a2a;
+  --color-chat-paper-blue: #479ee8;
+  --color-chat-paper-green: #47b58a;
+  --color-chat-paper-purple: #996bd9;
+  --color-chat-paper-pink: #ed869e;
   --color-card: #1f1f1f;
   --color-menu: #1f1f1f;    /* = card: unchanged */
   --color-menu-hover: #f5f5f50f;
@@ -425,6 +433,10 @@
   --color-raised-hover: #f2e9dc;  /* warm beige doubles as the hover fill */
   --color-composer: #ffffff;    /* = raised: unchanged */
   --color-composer-ring: transparent;
+  --color-chat-paper-blue: #479ee8;
+  --color-chat-paper-green: #47b58a;
+  --color-chat-paper-purple: #996bd9;
+  --color-chat-paper-pink: #ed869e;
   --color-card: #ffffff;
   --color-menu: #ffffff;    /* = card: unchanged */
   --color-menu-hover: color-mix(in srgb, var(--color-raised) 70%, transparent);
@@ -504,6 +516,10 @@
   --color-raised-hover: #322b21;
   --color-composer: #262019;    /* = raised: unchanged */
   --color-composer-ring: transparent;
+  --color-chat-paper-blue: #479ee8;
+  --color-chat-paper-green: #47b58a;
+  --color-chat-paper-purple: #996bd9;
+  --color-chat-paper-pink: #ed869e;
   --color-card: #1e1a14;
   --color-menu: #1e1a14;    /* = card: unchanged */
   --color-menu-hover: color-mix(in srgb, var(--color-raised) 70%, transparent);
@@ -582,6 +598,10 @@
   --color-raised-hover: #cfe4e1;
   --color-composer: #ffffff;    /* = raised: unchanged */
   --color-composer-ring: transparent;
+  --color-chat-paper-blue: #479ee8;
+  --color-chat-paper-green: #47b58a;
+  --color-chat-paper-purple: #996bd9;
+  --color-chat-paper-pink: #ed869e;
   --color-card: #ffffff;
   --color-menu: #ffffff;    /* = card: unchanged */
   --color-menu-hover: color-mix(in srgb, var(--color-raised) 70%, transparent);
@@ -651,6 +671,10 @@
   --color-raised-hover: #353941;
   --color-composer: #2a2d32;    /* = raised: unchanged */
   --color-composer-ring: transparent;
+  --color-chat-paper-blue: #479ee8;
+  --color-chat-paper-green: #47b58a;
+  --color-chat-paper-purple: #996bd9;
+  --color-chat-paper-pink: #ed869e;
   --color-card: #22252a;
   --color-menu: #22252a;    /* = card: unchanged */
   --color-menu-hover: color-mix(in srgb, var(--color-raised) 70%, transparent);
@@ -714,6 +738,10 @@
   --color-raised-hover: #e1e6ed;
   --color-composer: #ffffff;    /* = raised: unchanged */
   --color-composer-ring: transparent;
+  --color-chat-paper-blue: #479ee8;
+  --color-chat-paper-green: #47b58a;
+  --color-chat-paper-purple: #996bd9;
+  --color-chat-paper-pink: #ed869e;
   --color-card: #ffffff;
   --color-menu: #ffffff;    /* = card: unchanged */
   --color-menu-hover: color-mix(in srgb, var(--color-raised) 70%, transparent);
@@ -776,6 +804,10 @@
   --color-raised-hover: #37303d;
   --color-composer: #2b2630;    /* = raised: unchanged */
   --color-composer-ring: transparent;
+  --color-chat-paper-blue: #479ee8;
+  --color-chat-paper-green: #47b58a;
+  --color-chat-paper-purple: #996bd9;
+  --color-chat-paper-pink: #ed869e;
   --color-card: #231f27;
   --color-menu: #231f27;    /* = card: unchanged */
   --color-menu-hover: color-mix(in srgb, var(--color-raised) 70%, transparent);
@@ -867,6 +899,10 @@
   --color-accent-ink: #ffffff;
   --color-composer: #ffffff;
   --color-composer-ring: #1c1c1c1f;
+  --color-chat-paper-blue: #479ee8;
+  --color-chat-paper-green: #47b58a;
+  --color-chat-paper-purple: #996bd9;
+  --color-chat-paper-pink: #ed869e;
   --color-menu: #ffffff;
   --color-menu-hover: #1c1c1c0f;
   --color-menu-active: #1c1c1c14;
@@ -935,6 +971,10 @@
   --color-accent-ink: #ffffff;
   --color-composer: #ffffff;
   --color-composer-ring: #e3e9e4;
+  --color-chat-paper-blue: #479ee8;
+  --color-chat-paper-green: #47b58a;
+  --color-chat-paper-purple: #996bd9;
+  --color-chat-paper-pink: #ed869e;
   --color-menu: #ffffff;
   --color-menu-hover: color-mix(in srgb, var(--color-raised) 70%, transparent);
   --color-menu-active: var(--color-raised);
@@ -1000,6 +1040,10 @@
   --color-accent-ink: #ffffff;
   --color-composer: #ffffff;
   --color-composer-ring: #1b1613;
+  --color-chat-paper-blue: #479ee8;
+  --color-chat-paper-green: #47b58a;
+  --color-chat-paper-purple: #996bd9;
+  --color-chat-paper-pink: #ed869e;
   --color-menu: #ffffff;
   --color-menu-hover: color-mix(in srgb, var(--color-raised) 70%, transparent);
   --color-menu-active: var(--color-raised);
@@ -1044,6 +1088,10 @@
   --color-raised-hover: #2e2539;
   --color-composer: #1d1725;
   --color-composer-ring: #352a40;
+  --color-chat-paper-blue: #479ee8;
+  --color-chat-paper-green: #47b58a;
+  --color-chat-paper-purple: #996bd9;
+  --color-chat-paper-pink: #ed869e;
   --color-card: #201a29;
   --color-menu: #1e1827;
   --color-menu-hover: color-mix(in srgb, var(--color-raised) 70%, transparent);
@@ -1102,6 +1150,10 @@
   --color-raised-hover: #30284d;
   --color-composer: #1c1732;
   --color-composer-ring: #342b52;
+  --color-chat-paper-blue: #479ee8;
+  --color-chat-paper-green: #47b58a;
+  --color-chat-paper-purple: #996bd9;
+  --color-chat-paper-pink: #ed869e;
   --color-card: #1f1936;
   --color-menu: #1d1834;
   --color-menu-hover: color-mix(in srgb, var(--color-raised) 70%, transparent);
@@ -1161,6 +1213,10 @@
   --color-raised-hover: #272a27;
   --color-composer: #161816;
   --color-composer-ring: #2c302c;
+  --color-chat-paper-blue: #479ee8;
+  --color-chat-paper-green: #47b58a;
+  --color-chat-paper-purple: #996bd9;
+  --color-chat-paper-pink: #ed869e;
   --color-card: #1a1c1a;
   --color-menu: #1a1c1a;
   --color-menu-hover: color-mix(in srgb, var(--color-raised) 70%, transparent);

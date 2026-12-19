@@ -1,8 +1,8 @@
 export const paperColors = {
-  blue: "#479ee8",
-  green: "#47b58a",
-  purple: "#996bd9",
-  pink: "#ed869e",
+  blue: "var(--color-chat-paper-blue)",
+  green: "var(--color-chat-paper-green)",
+  purple: "var(--color-chat-paper-purple)",
+  pink: "var(--color-chat-paper-pink)",
 };
 export type Paper = keyof typeof paperColors | "photo" | "default";
 export const zoomSteps = [90, 100, 110, 125, 140, 150];

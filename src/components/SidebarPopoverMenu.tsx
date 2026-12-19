@@ -102,9 +102,20 @@ export function nextMenuIndex(key: string, current: number, count: number): numb
 
 function rowText(text: string, term?: string) {
   if (!term || !text.includes(term)) return text;
-  return text.split(term).flatMap((part, index) => index
-    ? [<bdi key={index} className="inline-block max-w-full align-bottom [overflow-wrap:anywhere]">{term}</bdi>, part]
-    : [part]);
+  const group = "inline-block max-w-full align-bottom [overflow-wrap:anywhere]";
+  const parts = [];
+  let cursor = 0;
+  for (let at = text.indexOf(term); at !== -1; at = text.indexOf(term, cursor)) {
+    const end = at + term.length;
+    const quoted = at > cursor && ["“”", "„“", "«»", "「」", "『』"].includes(text[at - 1] + text[end]);
+    const start = quoted ? at - 1 : at;
+    parts.push(text.slice(cursor, start));
+    cursor = quoted ? end + 1 : end;
+    parts.push(quoted
+      ? <span key={at} className={group}>{text[start]}<bdi>{term}</bdi>{text[end]}</span>
+      : <bdi key={at} className={group}>{term}</bdi>);
+  }
+  return [...parts, text.slice(cursor)];
 }
 
 function MenuRows({

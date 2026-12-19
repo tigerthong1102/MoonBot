@@ -71,3 +71,17 @@ it("keeps a multiword destination together without rewriting its label or its no
   expect(html.match(/<bdi[^>]*class="[^"]*inline-block[^"]*"[^>]*>My Cloud<\/bdi>/g)).toHaveLength(3);
   expect(html).toContain(">My Cloud</span>");
 });
+
+it.each([
+  ["Đám mây của tôi", "“Đám mây của tôi”"],
+  ["Meine Cloud", "„Meine Cloud“"],
+  ["Моя хмара", "«Моя хмара»"],
+])("keeps paired quotation marks with %s on narrow screens", (term, quoted) => {
+  const html = render([
+    { key: "move", label: quoted + " / " + term, note: quoted + ".", keepTogether: term, wrap: true, onSelect: () => {} },
+  ]);
+  const groups = [...html.matchAll(/<bdi[^>]*>([^<]*)<\/bdi>/g)].map(match => match[1]);
+  expect(groups).toEqual([term, term, term]);
+  const pairs = [...html.matchAll(/<span class="inline-block [^"]*">([^<])<bdi>([^<]*)<\/bdi>([^<])<\/span>/g)];
+  expect(pairs.map(([, open, label, close]) => open + label + close)).toEqual([quoted, quoted]);
+});

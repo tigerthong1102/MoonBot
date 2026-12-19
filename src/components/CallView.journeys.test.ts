@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // @vitest-environment happy-dom
 // Pages get the bridge the real preload builds for them and the capabilities the real builder reports.
 import { readFileSync } from "node:fs";

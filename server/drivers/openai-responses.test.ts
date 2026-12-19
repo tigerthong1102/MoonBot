@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A real HTTP server speaking the event stream as OpenAI documents it (developers.openai.com/api/docs/guides/streaming-responses,
 // .../function-calling, .../reasoning). No model is called. OpenAI's own address is sent to that server by the fetch stub.
 import { randomUUID } from "node:crypto";

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { persistedPin, tightenRegistryFile } from "./store-persistence-helpers.ts";
 export { persistedPin } from "./store-persistence-helpers.ts";
 // Where the Store keeps its bots, rooms and their threads. The Store says what changed (one thread, one owner's record,

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A Team Cloud's network connector through the real server: its owner adds one and gets the install command with the
 // Cloud's public address, a User is refused, and the program the Cloud serves enrols and links with no session at all.
 // Disposable homes; the program runs as its own process; nothing leaves this machine.

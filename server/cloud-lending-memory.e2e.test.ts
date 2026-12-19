@@ -1,4 +1,4 @@
-// On a Cloud home nothing a guest's conversation produced may reach a bot's memory, log, recall, brief or folders. No
+/* Modified for StartupBot. */ // On a Cloud home nothing a guest's conversation produced may reach a bot's memory, log, recall, brief or folders. No
 // guest can connect any more, so the gates are kept for what a guest left behind, written in while the server is stopped.
 import { randomBytes, randomUUID } from "node:crypto";
 import { spawn, type ChildProcess } from "node:child_process";

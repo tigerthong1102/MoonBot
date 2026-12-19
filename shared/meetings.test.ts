@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { describe, expect, it } from "vitest";
 import { consentLine, findMeetingLink, parseMeetingLink, ZOOM_NOT_SUPPORTED } from "./meetings.ts";
 

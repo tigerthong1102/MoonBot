@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { lstatSync, readdirSync, readlinkSync, realpathSync, type Stats } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { parseStoredConfig } from "./config.ts";

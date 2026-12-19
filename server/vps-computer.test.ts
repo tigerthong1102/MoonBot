@@ -1,4 +1,4 @@
-import { ComputerIdleTimer } from "./computer-idle.ts";
+/* Modified for StartupBot. */ import { ComputerIdleTimer } from "./computer-idle.ts";
 import { describe, expect, it, vi } from "vitest";
 import { EventEmitter } from "node:events";
 import { execFileSync } from "node:child_process";

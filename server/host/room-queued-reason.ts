@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 export interface RoomQueuedReasonDeps {
   group(groupId: string): { id: string; name: string; threadId: string } | undefined;
   /** The room a thread belongs to, its own thread or one of its task threads. */

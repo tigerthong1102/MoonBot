@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { desktopSwitch, onUsageDataChange, setLocalUsageChoice, usageDataOn, usageEventsMayStart, offTheGrid } from "./usage-data";
 
 export { analyticsOnboardingPassed, remoteIconsAllowed, serverPrivacyArrived, settleAnalyticsChoice, usageDataForcedBy } from "./usage-data";

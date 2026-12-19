@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { allowsTool } from "../../shared/tool-scope.ts";
 import { newId, type ProviderAdapter, type ProviderInstance, type RuntimeEvent, type SendTurnInput, type TurnStartResult } from "../contracts.ts";
 import { createChatToolApproval } from "../drivers/chat-tool-approval.ts";

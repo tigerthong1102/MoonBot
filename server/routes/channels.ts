@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { editKenBrief } from "../ken-room-status.ts";
 import { ownerOrAdmin } from "../request-auth.ts";
 import { councilRequest } from "../room-council.ts";

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A Cloud home's record of engine sign-ins, for support: each attempt's engine, method, start and outcome, as one plain log
 // line per event and a small summary on the health report (`signIns`). Kept in sign-in-trace.json in the data folder, so a
 // stop (a restart, a stop for sleep) can't wipe the record of what it cut short: an attempt still open in the file when the

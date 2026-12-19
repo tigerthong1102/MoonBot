@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Who each thread is for (server-private, 0600, never on the wire): decides whose session may answer its cards on a shared workspace.
 import { readFileSync } from "node:fs";
 

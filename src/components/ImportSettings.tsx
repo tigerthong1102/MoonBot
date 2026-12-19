@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Settings → Import: everything that brings work in from elsewhere, in one place. "From your AI apps" brings the skills
 // and MCP servers another AI tool keeps on this computer.
 import { BookOpen, Check, ChevronDown, Info, Loader2, Plug } from "lucide-react";

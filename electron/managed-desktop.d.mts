@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 export type ManagedMessageCode = "clearFailed" | "disconnected" | "runtimeRunning" | "portalUnreachable" | "confirmStopped" | "expired" | "accessEnded"
   | "retrying" | "codeExpired" | "denied" | "completeFailed" | "removed" | "restoreFailed" | "startFailed";
 export declare const MANAGED_TEXT: Readonly<Record<ManagedMessageCode, string>>;

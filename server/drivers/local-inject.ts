@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Shared local-host inject: probe oMLX / Ollama / EXO / LM Studio / Unsloth / Rapid-MLX, list what they serve
 // under Custom, and decode a pick into a host + API id.
 import { readFileSync } from "node:fs";

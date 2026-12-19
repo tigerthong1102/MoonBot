@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Ollama's own API (docs/api.md in github.com/ollama/ollama): /api/tags lists the pulled models with their size and
 // details, /api/version answers with a version, and /api/show names a model's capabilities ("tools", "vision") from
 // v0.6.4. A default install takes no key on these routes or on the OpenAI-compatible ones under /v1.

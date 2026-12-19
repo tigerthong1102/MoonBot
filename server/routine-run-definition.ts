@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { cloneAttachments } from "./routine-attachments.ts";
 import { routineComputer } from "./routine-computer.ts";
 import type { Routine, RoutineInput, RoutineManagerOptions, RoutineRun } from "./routines.ts";

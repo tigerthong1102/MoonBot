@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The fake Claude CLI in `slow` mode holds the turn behind a gate; the test asks permissions through its ask socket, as Claude does mid-turn. POSIX-gated.
 import { spawn, type ChildProcess } from "node:child_process";
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync, statSync } from "node:fs";

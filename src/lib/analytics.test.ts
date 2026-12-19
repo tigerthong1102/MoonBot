@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // @vitest-environment happy-dom
 import { afterEach, expect, it, vi } from "vitest";
 

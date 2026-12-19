@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Who answers a teammate's question, end to end on a Team Cloud (docs/runtime-contract.md §2, docs/team-cloud.md):
 // Marco's Chief Fuchs, whose chat is his inbox, hands work to Dachs and Otter. At Full access (every
 // bot's default) nothing a bot can settle reaches Marco: Dachs's question goes to Fuchs, and Dachs goes on with its

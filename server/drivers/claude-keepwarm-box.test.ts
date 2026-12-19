@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A keep-warm ping and a warm summary where the bot box is on (every Cloud home). Both relaunch Claude Code with the live
 // process's MCP config, the bot's own command servers included, and Claude Code starts every listed command as it
 // launches, before any tool call and whatever its hooks deny. So a fork runs in a box like the bot's turns: the command

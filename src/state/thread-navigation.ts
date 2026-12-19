@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { notificationTrayPinned } from "@/lib/notification-preferences";
 import { newestWaitingHandoff } from "@/lib/handoff";
 import { openPersonWait, overtakenQuestions, restingOnPerson } from "../../shared/person-wait";

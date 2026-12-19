@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Meeting notes: a bot joins an online meeting as a guest on its cloud computer, transcribes it and writes notes.
 
 export type MeetingPlatform = "meet" | "teams" | "jitsi";

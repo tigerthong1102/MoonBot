@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // @vitest-environment happy-dom
 // When MausBot's first-launch card may open: like the Cloud Pro popup and the product-updates question, never over the
 // first chat before a reply, never in the launch the welcome finished, never while the app tour runs, and never in the

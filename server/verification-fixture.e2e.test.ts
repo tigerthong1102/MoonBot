@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { expect, it } from "vitest";

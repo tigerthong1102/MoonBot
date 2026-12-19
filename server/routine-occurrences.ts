@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A scheduled occurrence's start must be durable before its turn begins, including across restarts.
 import { randomUUID } from "node:crypto";
 import { hostname } from "node:os";

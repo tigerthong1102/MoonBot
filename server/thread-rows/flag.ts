@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The remote switch for thread rows (docs/design/threads-in-sqlite.md, section 4 (b), "Switch"): announcements/
 // thread-rows.json on main, kept like the announcement cards (remote-file.ts: a bundled copy, a disk cache, a download
 // from main, off with OMB_DISABLE_ANNOUNCEMENTS). It names the versions that must run with rows off ("*" names every

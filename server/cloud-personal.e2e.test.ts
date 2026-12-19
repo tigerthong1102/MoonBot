@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The first run, an ordinary self-hosted server, stands in for a v0.1.91 Cloud home where every device had its own key:
 // the owner's old phone and a friend unpaired before the upgrade cannot be told apart, so both are adopted, and only
 // proven keys reach lending and memory.

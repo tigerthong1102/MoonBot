@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { join } from "node:path";
 
 import { z } from "zod";

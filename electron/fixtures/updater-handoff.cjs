@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 "use strict";
 
 // Runs the production hand-off with nothing stubbed: a recording script on PATH stands in for the terminal emulator.

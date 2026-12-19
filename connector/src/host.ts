@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // What this server is and whether MausBot can run on it, from Docker's own report and the host's /proc (the
 // connector's container shares the host's kernel). Every failing check carries the plain-words fix for its owner.
 import { createHash, randomBytes } from "node:crypto";

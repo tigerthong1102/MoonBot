@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // What a newer or withdrawn release in the organization's catalog does to an install, after each relayed catalog.
 //
 // An update goes part by part, by the two hashes stamped on each part when it was written: `r`, the part as released,

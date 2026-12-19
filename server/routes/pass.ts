@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Leaf contract shared by route handlers and the dispatch table so built-in
 // routes do not form a circular ESM import with ./table.ts.
 import type { IncomingMessage, ServerResponse } from "node:http";

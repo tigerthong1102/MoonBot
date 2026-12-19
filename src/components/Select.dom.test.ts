@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // @vitest-environment happy-dom
 import { act, createElement, Fragment, useRef, useState, type ChangeEvent, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";

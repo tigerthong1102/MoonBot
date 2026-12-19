@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 export const DRIVER_NOTICE = {
   "chat.notice.grokBuildPaidPlan": "Grok Build needs a paid plan. Upgrade this account or sign in with a different one.",
   "chat.notice.elicitationUrlDeclined": "{server} asked you to open a link to continue. StartupBot can't open it from here, so the request was declined. Open the link yourself, then ask the bot to try again.",

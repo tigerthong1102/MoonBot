@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // "Share usage data and fetch website icons" as it stands on this page: this page's own choice (the desktop app's for
 // its own page, else this page's storage), under the server's say (GET /api/config `privacy`). analytics.ts sends by
 // it; website icons and Settings read it.

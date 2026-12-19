@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Only reproducible package installs in idle conversation folders are eligible. A bot's ongoing project files stay.
 // Require the manifest or lockfile, a package manager's installation markers, and ignore status in a Git checkout.
 // Reject nested checkouts and directories in use by a process. Recheck ownership, liveness and backup state before moving.

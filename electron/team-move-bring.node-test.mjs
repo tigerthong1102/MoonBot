@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A team's own page bringing a bot in from My Cloud: the team is the page's own by the Admin's word, the bots and their
 // names come from My Cloud, and nothing moves until the person says so in main's own confirm.
 import assert from "node:assert/strict";

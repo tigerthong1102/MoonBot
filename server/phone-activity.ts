@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A paired phone's Live Activities (iPhone) and ongoing "working" notification (Android) while its app is closed. The
 // phone registers its activity tokens and its own words; when a bot it would see starts needing the person, starts or
 // stops working, and the phone holds no live stream, this asks the push relay to start, update or end that bot's

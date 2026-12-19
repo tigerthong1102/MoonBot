@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Slack for Team Clouds on the Team Cloud (docs/team-slack.md, server/team-slack.ts): a message the Admin hands over
 // with the member's own session becomes that member's own line, sent the way their composer sends it, in a conversation
 // of the audience the message asks for. A Slack channel thread is a conversation its writer opened and shared with the

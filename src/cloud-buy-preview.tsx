@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Dev-only gallery of the Cloud buying sheet and the What's new popup, served at /cloud-buy-preview.html; not in the packaged app.
 // ?state=choose|choose-plain|sign-in-email|sign-in-code|sign-in-wrong|sign-in-sso|sign-in-done|sign-in-browser|pay|pay-late|setup|setup-slow|ready|has-cloud
 //   |team-setup|team-ready|unreachable|whats-new|whats-new-plan|whats-new-admin

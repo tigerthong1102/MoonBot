@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A Cloud home's clock against the outside world (docs/cloud-pro.md, "The home's clock"). A provider that suspends a home
 // and resumes it usually sets its clock on resume, and once in a while does not: the home then runs hours behind (Nov 2026:
 // 6 h for 8+ h after a 6-hour suspend), the Admin's signed reads are refused as `stale_request` so it calls the Cloud down,

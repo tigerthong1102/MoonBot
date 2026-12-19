@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { EventEmitter } from "node:events";
 import { PassThrough } from "node:stream";
 import { existsSync, readFileSync, mkdtempSync, rmSync } from "node:fs";

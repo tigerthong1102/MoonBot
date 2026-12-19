@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Every test file gets a throwaway home, so DATA_DIR (~/.openmausbot) never touches the real one;
 // os.homedir() reads HOME / USERPROFILE at call time, and this runs before server/config.ts is imported.
 import { mkdirSync, mkdtempSync } from "node:fs";

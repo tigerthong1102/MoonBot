@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { describe, expect, it } from "vitest";
 
 import { gapIn, readMcpPaste, shellCommands, type McpPaste, type PastedMcpServer } from "./mcp-paste";

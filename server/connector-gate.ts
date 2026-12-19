@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // One connector tool call made outside a bot's turn, by something the bot made that declared the tools it calls (a bot's
 // page today). Security invariant: such a call is never allowed more than the bot's own turn would be. It runs only a tool
 // the caller declared by exact name; only on a connected app or MCP server the bot is granted, with the same grant checks a

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Model-shaped widget inputs, written the way a bot or ChatKit's Widget Builder
 // writes them, using every node type between them. Tests, the phone fixtures
 // and the verification recipe all read these.

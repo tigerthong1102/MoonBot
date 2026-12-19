@@ -1,7 +1,8 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it, vi } from "vitest";
+import { backupEntryStat } from "./workspace-backup-policy.ts";
 import { createWorkspaceBackupSnapshot, omittedFromWorkspaceBackup, stagedWorkspaceData, stageWorkspaceBackup } from "./workspace-backup.ts";
 
 const scan = vi.hoisted(() => ({ root: "", vanished: "" }));
@@ -28,8 +29,12 @@ it("exports the workspace even if the engine publishes its launch list after dir
   const root = realpathSync(mkdtempSync(join(tmpdir(), "omb-runtime-export-")));
   const target = mkdtempSync(join(tmpdir(), "omb-runtime-stage-"));
   const password = "test workspace password";
+  const folder = engine.replace(".38773.", ".38774.");
   try {
+    expect(() => backupEntryStat(join(root, "notes.tmp"), "notes.tmp")).toThrow(expect.objectContaining({ code: "ENOENT" }));
     for (const name of temporary) writeFileSync(join(root, name), "[]");
+    mkdirSync(join(root, folder));
+    writeFileSync(join(root, folder, "keep"), "user folder");
     mkdirSync(join(root, "team-files"));
     writeFileSync(join(root, "team-files", engine), "user data");
     writeFileSync(join(root, "engine-launches.json.notes.tmp"), "ordinary file");
@@ -40,6 +45,7 @@ it("exports the workspace even if the engine publishes its launch list after dir
     const staged = await stageWorkspaceBackup(target, archive.path, { password, currentAppVersion: "test" });
     const { data } = stagedWorkspaceData(target, staged.id);
     for (const name of [...temporary, "engine-launches.json"]) expect(existsSync(join(data, name))).toBe(false);
+    expect(readFileSync(join(data, folder, "keep"), "utf8")).toBe("user folder");
     expect(readFileSync(join(data, "team-files", engine), "utf8")).toBe("user data");
     expect(readFileSync(join(data, "engine-launches.json.notes.tmp"), "utf8")).toBe("ordinary file");
   } finally {
@@ -53,5 +59,16 @@ it("omits only the runtime writers' root file patterns from backup and Cloud sen
   for (const name of temporary) expect(omittedFromWorkspaceBackup(name)).toBe(true);
   for (const name of ["notes.json" + suffix, "engine-launches.json.notes.tmp", "listen-url.json.bak.tmp", "team-files/" + engine]) {
     expect(omittedFromWorkspaceBackup(name)).toBe(false);
+  }
+});
+
+it.skipIf(process.platform === "win32")("keeps matching symlinks subject to normal backup link checks", () => {
+  const root = mkdtempSync(join(tmpdir(), "omb-runtime-link-"));
+  try {
+    const link = join(root, engine);
+    symlinkSync("missing-target", link);
+    expect(backupEntryStat(link, engine)?.isSymbolicLink()).toBe(true);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
   }
 });

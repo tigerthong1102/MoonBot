@@ -30,7 +30,7 @@ export interface ConfirmDialogProps {
 }
 
 /**
- * Focus the dialog for long messages and Cancel otherwise so Enter never confirms by default. A modal Layer on <body>, where the sidebar's translate
+ * Destructive confirmations focus Cancel without scrolling past the warning. A modal Layer on <body>, where the sidebar's translate
  * below md can't become the containing block, and above the modal that opened it, which then leaves Escape to it.
  */
 export function ConfirmDialog(props: ConfirmDialogProps) {
@@ -75,12 +75,12 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
     if (!open) return;
     const dialog = dialogRef.current;
     if (!dialog) return;
-    if (props.pending || dialog.scrollHeight > dialog.clientHeight) {
+    if (props.pending || (props.tone === "neutral" && dialog.scrollHeight > dialog.clientHeight)) {
       dialog.focus({ preventScroll: true });
     } else {
-      cancelRef.current?.focus();
+      cancelRef.current?.focus({ preventScroll: true });
     }
-  }, [open, props.pending]);
+  }, [open, props.pending, props.tone]);
 
   if (!open) return null;
 

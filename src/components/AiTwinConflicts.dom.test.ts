@@ -8,6 +8,24 @@ import { AiTwinControls } from "./AiTwinControls";
 
 vi.mock("@/state/api", async (load) => ({ ...await load<object>(), api: vi.fn() }));
 
+it("isolates the exact group mention from right-to-left instructions and keeps it on one line", async () => {
+  const host = document.createElement("div");
+  host.dir = "rtl";
+  document.body.append(host);
+  const root = createRoot(host);
+  const view: AiTwinView = { twin: { id: "twin", name: "Twin", style: "", paused: false, revision: 1, createdAt: 0, updatedAt: 0 },
+    creationEpoch: "initial", controls: { sourceIds: [], delegations: [], phone: false }, lessons: [] };
+  vi.mocked(api).mockResolvedValueOnce({ conversations: [], rooms: [], examples: [] });
+  try {
+    await act(async () => root.render(createElement(AiTwinControls, { view, changed: vi.fn(), refresh: vi.fn(), reviewExample: vi.fn() })));
+    await act(async () => [...host.querySelectorAll("button")].find(node => node.textContent?.trim() === "Sources and access")!.click());
+    const mentions = [...host.querySelectorAll('bdi[dir="ltr"]')].filter(node => node.textContent === "@AI Twin");
+    expect(mentions).toHaveLength(1);
+    expect(mentions[0].classList.contains("whitespace-nowrap")).toBe(true);
+    expect(mentions[0].closest("p")?.textContent?.split("@AI Twin")).toHaveLength(2);
+  } finally { await act(async () => root.unmount()); host.remove(); vi.mocked(api).mockReset(); }
+});
+
 it("identifies a source whose evidence could not be checked", async () => {
   const host = document.createElement("div"); document.body.append(host);
   const root = createRoot(host);

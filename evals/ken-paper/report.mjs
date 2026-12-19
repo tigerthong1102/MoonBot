@@ -6,6 +6,7 @@ import { capitalUSD, storage, variants } from "./company.mjs";
 import { initial } from "./portfolio.mjs";
 const esc = (x) =>
   String(x ?? "")
+    .replaceAll("extra.origin", "lịch sử chính thức")
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")
@@ -48,6 +49,120 @@ const cost = (rows) =>
     ? null
     : rows.reduce((a, r) => a + r.apiEquivalentUSD, 0);
 const sum = (rows, k) => rows.reduce((a, r) => a + (r.usage?.[k] ?? 0), 0);
+function businesses(store) {
+  if (!store.has("companies.json")) return "";
+  const opinions = Object.values(store.get("companies.json")).sort((a, b) =>
+    a.ticker.localeCompare(b.ticker),
+  );
+  if (!opinions.length) return "";
+  const amounts = (x) => (Number.isFinite(x) ? num(x / 1e6, 0) : "—");
+  const body = opinions
+    .map((o) => {
+      const d = store.get(o.ticker + "-" + o.date + "-history.json");
+      const a = o.analyst,
+        b = o.review,
+        v = o.valuation;
+      const narrative = Object.entries({
+        "Mô hình kinh doanh": a.business,
+        "Nguồn gốc": a.founder,
+        "Ban điều hành": a.governance,
+        "Lợi thế cạnh tranh": a.moat,
+        "Phân bổ vốn": a.capitalAllocation,
+        "Chất lượng lợi nhuận": a.earningsQuality,
+        "Chu kỳ ngành": a.industryCycle,
+        "Nguy cơ bị thay thế · 1–2 năm": a.disruptionNear,
+        "Nguy cơ bị thay thế · 5–10 năm": a.disruptionLong,
+        "Điểm yếu của luận điểm": a.counterCase,
+        "Còn thiếu": a.missing,
+        "Điều kiện đánh giá lại": a.invalidate,
+      })
+        .map(([k, x]) => "<p><strong>" + k + "</strong>" + esc(x) + "</p>")
+        .join("");
+      const figures = d.years.map((r) => [
+        r.end,
+        amounts(r.revenue),
+        amounts(r.net),
+        amounts(r.cashFlow) + (r.cashFlowScope === "continuing" ? "*" : ""),
+        amounts(r.capex),
+        amounts(r.fcfProxy),
+        amounts(r.equity),
+        amounts(r.assets),
+        num(r.eps),
+      ]);
+      const evidence = d.years
+        .map(
+          (r, i) => "<li>" + link(r.url, r.end + " · 10-K") + " &nbsp; " + esc(a.annual[i].finding) + "</li>",
+        )
+        .join("");
+      const forecast = ["downside", "base", "upside"].map((k, i) => [
+        ["Xấu", "Cơ sở", "Tốt"][i],
+        ...a[k].map((g) => num(g, 1) + "%"),
+        v.cap > 0 ? num(v.scenarios[k]) : "—",
+      ]);
+      const refs = Object.entries(d.filings).map(([form, r]) => link(r.url, form + " · " + r.date));
+      if (o.origin) refs.push(link(o.origin.url, "Lịch sử doanh nghiệp"));
+      if (d.succession) refs.push(link(d.succession, "Kế thừa pháp nhân"));
+      return (
+        "<details><summary>" +
+        esc(o.ticker) +
+        " · " +
+        esc(d.issuer) +
+        " · " +
+        o.history +
+        " năm · " +
+        (v.ceiling > 0 ? "Có ngưỡng định giá" : "Chưa đủ căn cứ mua") +
+        "</summary>" +
+        '<p class="note">' +
+        esc(o.date) +
+        " · " +
+        esc(d.industry) +
+        " · " +
+        refs.join(" · ") +
+        "</p>" +
+        narrative +
+        "<h3>Tài chính từng năm · triệu USD</h3>" +
+        table(
+          [
+            "Năm",
+            "Doanh thu",
+            "Lãi ròng",
+            "Dòng tiền HĐ",
+            "Đầu tư",
+            "Dòng tiền còn lại",
+            "Vốn chủ",
+            "Tài sản",
+            "EPS · USD",
+          ],
+          figures,
+        ) +
+        '<p class="note">Theo từng bản công bố gốc, chưa quy đổi lại các kỳ chia tách. * Chỉ hoạt động liên tục. Dấu gạch ngang là thiếu hoặc không áp dụng. Dòng tiền hoạt động trừ đầu tư chỉ là chỉ báo gần đúng, không dùng để định giá ngân hàng.</p><ol>' +
+        evidence +
+        "</ol>" +
+        "<h3>Kịch bản tăng trưởng mỗi cổ phần · giả định</h3>" +
+        table(["Kịch bản", "Năm 1", "Năm 2", "Năm 3", "Năm 4", "Năm 5", "Giá trị · USD"], forecast) +
+        "<p>" +
+        esc(a.forecastBasis) +
+        '</p><p class="note">Chiết khấu ' +
+        num(o.policy.discountPct) +
+        "%, tăng trưởng sau năm thứ 5 bằng 0%, biên an toàn " +
+        num(o.policy.marginPct) +
+        "%. " +
+        (v.ceiling > 0
+          ? "Ngưỡng lọc trong mô phỏng là " + num(v.ceiling) + " USD."
+          : "Chưa phê duyệt định giá để mua.") +
+        "</p>" +
+        "<h3>Phản biện độc lập</h3>" +
+        [b.objection, b.accounting, b.threat, b.valuation].map((x) => "<p>" + esc(x) + "</p>").join("") +
+        "</details>"
+      );
+    })
+    .join("");
+  return (
+    '<section><h2>Hồ sơ doanh nghiệp</h2><p class="note">Mở từng mã để xem lịch sử, dòng tiền, quản trị và đối thủ thay thế. AI phân tích số liệu và các đoạn trích từ hồ sơ gốc. Kịch bản là giả định thử nghiệm. Giá trị tính theo mô hình bảo thủ, không phải giá mục tiêu. Các số liệu tài chính theo triệu USD, trừ EPS.</p>' +
+    body +
+    "</section>"
+  );
+}
 export function publish(store) {
   const s = store.get("seed.json"),
     ledger = store.has("journal.json") ? store.get("journal.json") : initial();
@@ -60,7 +175,7 @@ export function publish(store) {
         .filter(Boolean)
         .map((x) => JSON.parse(x))
     : [];
-  const daily = rows.filter((r) => /^\d{4}-/.test(r.day));
+  const daily = rows.filter((r) => /^\d{4}-/.test(r.day) && /^(desk|board|challenge|ceo)/.test(r.stage));
   const last = history.at(-1),
     us = s.market === "us",
     ref = us ? "SPY" : "BTC";
@@ -77,10 +192,10 @@ export function publish(store) {
           : "Đã ghi sổ";
   const selected =
     history.findLast((r) => r.review)?.intents["strong-both"] ??
-    (store.has("outlook.json") ? store.get("outlook.json") : null);
+    (store.has("outlook-quality.json") ? store.get("outlook-quality.json") : null);
   const since = day ? new Date(Date.parse(day) - 7 * 86400000).toISOString().slice(0, 10) : "";
   const prior = history.findLast((r) => r.day <= since);
-  const marketKey = day ? day + "_research.json" : "preview.json";
+  const marketKey = day ? day + "_research.json" : "preview-quality.json";
   const m = store.has(marketKey) ? store.get(marketKey) : null;
   const title = us ? "Cổ phiếu Mỹ" : "Crypto giao ngay";
   const week = (id) => (prior ? num(books[id].nav - prior.accounts[id].nav) : "—");
@@ -175,7 +290,7 @@ export function publish(store) {
   <div class="grid"><div><small>Ken + cả hai · Astra</small><b>${num(active.nav)} USD</b></div><div><small>Lãi lỗ từ đầu</small><b>${num(active.nav - capitalUSD)} USD</b></div><div><small>Tiền mặt</small><b>${num(active.cash)} USD</b></div><div><small>Đối chứng ${ref}</small><b>${day ? num(books.benchmark.nav) + " USD" : "Chưa mua"}</b></div></div></header>
   <article><h2>${day ? "Góc nhìn gần nhất của Ken" : "Trước phiên đầu tiên"}</h2>${reasoning(selected) || "Đang chờ dữ liệu."}
   <div class="note">Mỗi phương án dùng cùng 50.000 USD giả lập. Hai thị trường có tổng vốn 100.000 USD. Số liệu trong sổ mô phỏng tách riêng khỏi lệnh trên tài khoản demo. Từ ${esc(s.start)} đến ${esc(s.end)}.</div></article>
-  <section><h2>So sánh hiệu quả</h2>${comparison}<p class="note">NAV đã tính phí giao dịch mô phỏng, chưa trừ AI. Lãi lỗ 7 ngày cần đủ lịch sử. Tiền nhàn rỗi hưởng 0%. Cùng giữ tiền hoặc chưa mở vị thế chưa thể chứng minh giá trị của cố vấn. ${ref} · ${esc(holding(books.benchmark))}.</p>${details}</section>
+  ${us ? businesses(store) : ""}<section><h2>So sánh hiệu quả</h2>${comparison}<p class="note">NAV đã tính phí giao dịch mô phỏng, chưa trừ AI. Lãi lỗ 7 ngày cần đủ lịch sử. Tiền nhàn rỗi hưởng 0%. Cùng giữ tiền hoặc chưa mở vị thế chưa thể chứng minh giá trị của cố vấn. ${ref} · ${esc(holding(books.benchmark))}.</p>${details}</section>
   <section><h2>Sóng và xu hướng</h2>${table(["Mã", "Bộ lọc", "Cấu trúc", "5 kỳ %", "20 kỳ %", "126 kỳ %", "KL ×", "Hỗ trợ", "Kháng cự", "ATR %"], signalRows)}
   <p class="note">Tính trên nến ngày đã đóng. Đỉnh và đáy cần hai nến xác nhận mỗi phía. Vùng 20 kỳ trước nến gần nhất, khối lượng so trung bình 20 kỳ, biên độ thực trung bình 14 kỳ. ${us ? "IEX là một sàn. Giá lịch sử đã điều chỉnh, không dùng trực tiếp để khớp." : "Coinbase USD. Sổ lệnh có thể đổi nhanh. Phí giả định 0,4% và tác động bổ sung 0,05% mỗi chiều."}</p></section>
   <section><h2>Chi phí AI</h2><p>${rows.length} lượt · ${num(sum(rows, "input"), 0)} token vào · ${num(sum(rows, "output"), 0)} token ra · ${num(total, 4)} USD tương đương API</p>

@@ -146,6 +146,7 @@ export function company(id, store, generate = isolated) {
     }
   }
   return {
+    analyze: (day, stage, request, data, shape) => ask(day, stage, top, request, data, shape),
     mandate: (request, input, shape) => ask("start", "mandate", top, request, input, shape),
     async setup() {
       const design = await ask(

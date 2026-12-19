@@ -1,11 +1,11 @@
 import { setTimeout as sleep } from "node:timers/promises";
 
-const issuers = {
+export const issuers = {
   MSFT: "0000789019",
   GOOGL: "0001652044",
   JPM: "0000019617",
   COST: "0000909832",
-  XOM: "0000034088",
+  XOM: "0002115436",
 };
 const tags = [
   "NetIncomeLoss",

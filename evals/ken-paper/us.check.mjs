@@ -6,8 +6,18 @@ import { join } from "node:path";
 import { capitalUSD, company, estimate, top, variants, storage } from "./company.mjs";
 import { initial, mark, settle, trade, validateQuote } from "./portfolio.mjs";
 import { waves } from "./waves.mjs";
-import { beforeSession, closing, sessionAt, quotesFor, indicators, examine } from "./equities.mjs";
+import {
+  priorSession,
+  beforeSession,
+  closing,
+  sessionAt,
+  quotesFor,
+  indicators,
+  examine,
+} from "./equities.mjs";
 import { cycle } from "./us-run.mjs";
+import { gate, preference, assess, policySchema, value } from "./underwrite.mjs";
+import { coverage, years } from "./annual.mjs";
 import { comparable } from "./filings.mjs";
 import { publish } from "./report.mjs";
 import { candidates } from "./paper-candidates.mjs";
@@ -150,8 +160,9 @@ test("no look ahead at the newest swing or filing", () => {
   assert.equal(comparable([entry, { ...prior, accn: "0000001111-25-000001" }], day), null);
 });
 test("adjusted history requires 127 aligned sessions ending at prior close", () => {
+  let cursor = day;
   const bars = Array.from({ length: 127 }, (_, i) => ({
-    t: new Date(at - (3 + i) * 86400000).toISOString(),
+    t: (cursor = priorSession(cursor)) + "T15:00:00Z",
     h: 201 - i,
     l: 199 - i,
     c: 200 - i,
@@ -159,6 +170,18 @@ test("adjusted history requires 127 aligned sessions ending at prior close", () 
   }));
   assert.ok(indicators(bars, day).signal.returns[126] > 0);
   assert.throws(() => indicators(bars.slice(1), day));
+  assert.throws(() =>
+    indicators(
+      bars.map((r, i) => (i === 2 ? { ...r, t: "2026-12-13T15:00:00Z" } : r)),
+      day,
+    ),
+  );
+  assert.throws(() =>
+    indicators(
+      [...bars.slice(0, 44), ...bars.slice(45), { ...bars.at(-1), t: priorSession(cursor) + "T15:00:00Z" }],
+      day,
+    ),
+  );
   assert.throws(() => indicators([{ ...bars[0], t: new Date(at).toISOString() }, ...bars], day));
   const source = {
     feed: "iex",
@@ -194,6 +217,9 @@ test("close once, dividend accrual and payment, split, no duplicate actions", ()
   const next = beforeSession(closed, through, batch);
   assert.equal(next.books["strong-both"].accruals[0].amount, 25);
   next.history.push({ day: through });
+  for (const events of [[], [{ ...ev, id: "late" }], [{ ...ev, detail: { ...ev.detail, usd: 2 } }]]) {
+    assert.throws(() => beforeSession(next, pay, { from: through, through: pay, complete: true, events }));
+  }
   const paid = beforeSession(next, pay, {
     from: through,
     through: pay,
@@ -206,7 +232,7 @@ test("close once, dividend accrual and payment, split, no duplicate actions", ()
 test("idempotent settlement and private dashboard with escaped prose", async (t) => {
   const s = profile(t);
   s.put(day + "_input.json", { actions: { from: day, through: day, complete: true, events: [] } });
-  s.put(day + "_research.json", market);
+  s.put(day + "_research.json", { ...market, policy: preference(s) });
   s.put(day + "_plans.json", { ...intents, "strong-both": { ...target, reason: "<script>test</script>" } });
   const source = {
     feed: "iex",
@@ -219,6 +245,7 @@ test("idempotent settlement and private dashboard with escaped prose", async (t)
       ]),
     ),
   };
+  await assert.rejects(cycle(s, "research", { ...source, day: "2026-12-22" }, at + 86400000));
   await cycle(s, "settle", source, at);
   await assert.rejects(cycle(s, "settle", source, at));
   publish(s);
@@ -261,4 +288,78 @@ test("only authorized Twin context, independent directors and metered model rout
   }
   assert.equal(estimate(top, { input: 10, cachedInput: 11, output: 1 }), null);
   assert.equal(estimate(top, { input: 10, cachedInput: 5, output: 1 }), 0.000082);
+});
+test("a 10-K with fiscal Q4 is annual, continuing CFO disclosed separately", () => {
+  const r = {
+    start: "2018-09-03",
+    end: "2019-09-01",
+    filed: "2019-10-11",
+    accn: "0000909832-19-000019",
+    fp: "Q4",
+    form: "10-K",
+    val: 12,
+  };
+  const unit = (x) => ({ units: { USD: [x] } });
+  const data = {
+    facts: {
+      "us-gaap": {
+        NetIncomeLoss: unit(r),
+        NetCashProvidedByUsedInOperatingActivitiesContinuingOperations: unit({ ...r, val: 15 }),
+      },
+    },
+  };
+  assert.equal(years(data, "1", r.filed).length, 0);
+  const result = years(data, "1", day);
+  assert.equal(result.length, 1);
+  assert.equal(result[0].cashFlowScope, "continuing");
+  assert.equal(result[0].cashFlow, 15);
+  assert.equal(result[0].fcfProxy, null);
+});
+test("a positive technical signal cannot override the fundamental gate", () => {
+  const rows = Array.from({ length: 5 }, (_, i) => ({
+    end: 2021 + i + "-12-31",
+    filed: 2022 + i + "-02-10",
+    assets: 100,
+    equity: 70,
+    revenue: 100,
+    net: 20,
+    cashFlow: 18,
+    dilutedShares: 2,
+    eps: 10,
+    text: ["test"],
+  }));
+  assert.equal(coverage(rows, day), true);
+  assert.equal(coverage(rows.slice(1), day), false);
+  assert.equal(coverage(rows.slice(1), day, true), true);
+  assert.equal(coverage([...rows.slice(0, 3), rows[4]], day, true), false);
+  assert.equal(coverage(rows, "2027-06-10"), false);
+  const zeros = [0, 0, 0, 0, 0],
+    policy = policySchema.parse({});
+  assert.ok(Math.abs(value(10, zeros, 10) - 100) < 1e-6);
+  const a = { quality: "pass", downside: zeros, base: zeros, upside: zeros, ownerEPS: 14 },
+    b = { vote: "support", ownerEPSCap: 11 };
+  const valuation = assess({ years: rows, complete: true }, policy, a, b);
+  assert.equal(valuation.cap, 10);
+  assert.equal(
+    assess(
+      { years: rows, complete: true, young: true, filings: { "S-1": { accn: "S", text: ["IPO"] } } },
+      policy,
+      a,
+      b,
+    ).ceiling,
+    0,
+  );
+  assert.ok(Math.abs(valuation.ceiling - 75) < 1e-6);
+  const result = { analyst: a, review: b, valuation, model: top, effort: "high", date: day, policy };
+  const fact = { eligible: true, ask: 70 };
+  assert.ok(gate(fact, result, policy, day).eligible);
+  assert.equal(gate({ ...fact, ask: 75 }, result, policy, day).eligible, false);
+  assert.equal(gate(fact, null, policy, day).eligible, false);
+  assert.equal(gate(fact, result, policy, "2027-03-01").eligible, false);
+  assert.equal(gate(fact, result, { ...policy, marginPct: 40 }, day).eligible, false);
+  assert.equal(assess({ years: rows, complete: true }, policy, a, { ...b, vote: "challenge" }).ceiling, 0);
+  assert.throws(() => policySchema.parse({ style: "custom" }));
+  assert.throws(() => policySchema.parse({ historyYears: 1 }));
+  const changed = { ...market, facts: { ...facts, AAA: gate(fact, result, policy, day) } };
+  assert.equal(settle(initial(), seed, changed, intents, quotes, at).books["strong-both"].cash, capitalUSD);
 });

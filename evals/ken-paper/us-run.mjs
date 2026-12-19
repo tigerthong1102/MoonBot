@@ -5,7 +5,16 @@ import { pathToFileURL } from "node:url";
 import { z } from "zod";
 import { capitalUSD, company, storage, variants } from "./company.mjs";
 import { initial, review, settle, mark } from "./portfolio.mjs";
-import { beforeSession, closing, examine, quotesFor, screenStocks, sessionAt } from "./equities.mjs";
+import {
+  priorSession,
+  beforeSession,
+  closing,
+  examine,
+  quotesFor,
+  screenStocks,
+  sessionAt,
+} from "./equities.mjs";
+import { applyResearch, preference } from "./underwrite.mjs";
 import { filings } from "./filings.mjs";
 
 async function supplement(market, news, asOf, now) {
@@ -31,7 +40,7 @@ export async function cycle(store, op, source, now = Date.now(), generate) {
   const org = seed.companies["adaptive-both"];
   if (op === "preview") {
     assert.ok(!last && day < seed.start && !open, "Preview only before inception");
-    if (store.has("outlook.json")) return;
+    if (store.has("outlook-quality.json")) return;
     const market = {
       day,
       at: now,
@@ -40,14 +49,15 @@ export async function cycle(store, op, source, now = Date.now(), generate) {
       rule: "Market is closed. Initial analysis using prior adjusted IEX bars only. No current quotes, no execution. Only hold with empty weights. Name prospective candidates, downside, price structure, long and short catalysts and evidence that could reverse your view. Daily bars. Support and resistance exclude latest bar.",
     };
     await supplement(market, source.news, day, now);
-    store.put("preview.json", market);
+    applyResearch(store, market, day, true);
+    store.put("preview-quality.json", market);
     const plan = await company("strong-both", store, generate).decide(
-      "preview",
+      "preview-quality",
       seed.companies["strong-both"],
       { book: ledger.books["strong-both"], market },
     );
     assert.ok(plan.action === "hold" && !Object.keys(plan.weights).length);
-    store.put("outlook.json", plan);
+    store.put("outlook-quality.json", plan);
     return;
   }
   assert.ok(day >= seed.start && day <= seed.end && source.day === day);
@@ -58,7 +68,10 @@ export async function cycle(store, op, source, now = Date.now(), generate) {
     return;
   }
   assert.ok(
-    open && source.marketOpen === true && source.feed === "iex" && (!last || (last.closed && last.day < day)),
+    open &&
+      source.marketOpen === true &&
+      source.feed === "iex" &&
+      (last ? last.closed && last.day === priorSession(day) : day === seed.start),
   );
   const key = day + "_research.json",
     state = day + "_input.json",
@@ -76,11 +89,13 @@ export async function cycle(store, op, source, now = Date.now(), generate) {
         return b.frozen || b.stopped;
       });
     if (market.review) await supplement(market, source.news, day, now);
+    applyResearch(store, market, day);
     store.put(state, source);
     store.put(key, market);
   }
   const market = store.get(key),
     previous = beforeSession(ledger, day, store.get(state).actions);
+  assert.deepEqual(market.policy, preference(store));
   assert.ok(market.day === day && market.at <= now && now - market.at < 3600000);
   if (op === "research") {
     if (store.has(plans)) return;

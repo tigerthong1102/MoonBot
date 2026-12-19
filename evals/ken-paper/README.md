@@ -30,3 +30,19 @@ The US window is December 21, 2026 through June 21, 2027. The experimental budge
 - Report writes a private HTML dashboard, dated snapshots and CSV. Marking uses bid at execution, then raw closes for equities. Depth caps fills and a conservative five basis points is charged each side in addition to spread. The SPY control invests available cash at the observed depth, which can leave residual cash for later sessions. USD cash earns zero. Data from one exchange is not a consolidated tape. No guarantee of filling or intraday protection.
 - The paper-candidates script emits time-limited suggestions for a separate simulated account only. It has no broker access. Never mirror an expired, unverified or previously submitted instruction. Check the actual paper account, available cash, quantities, existing orders, tradability, price and any broker restrictions separately. Do not use margin, transfer funds or use a real account.
 - API-equivalent estimates use a fixed price table for comparison, including cache accounting. They are not subscription invoices. Compare drawdown, time invested, turnover, net performance and the passive control over common dates before attributing value to a mode.
+
+## Business quality before timing
+
+For the equity pilot, first run the following inside the equity profile. Only include the approved individual companies. The current ETF list is reference-only. Never forward an ETF through the company valuation path.
+
+```sh
+node --experimental-strip-types evals/ken-paper/underwrite.mjs COST MSFT GOOGL JPM XOM
+```
+
+Repeat before research. SEC checks refresh a dossier after new filings or 28 days. A failed refresh blocks purchases. Reevaluate a material event independently before acting. An expired or incomplete analysis, negative review, missing issuer or an execution above the margin-adjusted limit blocks additional exposure. Price action alone is insufficient. A sale is still possible outside a hard drawdown halt. Issuer changes require evidence of legal succession. XOM uses the [successor registration](https://www.sec.gov/Archives/edgar/data/2115436/000119312526291990/d71068d8k12b.htm). Do not extrapolate that link to other corporate actions.
+
+Default policy uses ten years where available and requires five consecutive annual reports for mature businesses. An issuer with a shorter verifiable public history needs inception evidence, founder and financing review and all available annual records. Unverified founder claims and insufficient inputs count against investment. This US GAAP evaluation is intentionally conservative. Unsupported disclosure regimes and missing data stay uninvested.
+
+Optional style.json in the private profile supports style quality-value or custom with an additional focus, historyYears from 5 to 15, discountPct from 8 to 30 and marginPct from 20 to 80. Defaults are 10 years, 10 percent and 25 percent respectively. Set before the experiment. Start a new cohort for policy changes. A style cannot grant access, remove the evidence floor or override the capital controls.
+
+Analysts receive selected primary-source excerpts and annual facts as filed. Inspect the linked filings when the automated review cannot resolve accounting differences. The cash-flow proxy does not distinguish maintenance from growth investment. The bank analysis examines provision and capital risk instead. The discounted scenarios use the smaller defensible owner-earnings estimates, capped by annual net income per diluted share and diluted EPS, five explicit annual growth assumptions and zero growth thereafter. This is an uncertain sensitivity calculation. Missing evidence is not a zero-valued company. The method draws on the [Berkshire owner manual](https://www.berkshirehathaway.com/owners.html) and [SEC guidance](https://www.sec.gov/answers/reada10k.htm). It is not a reproduction of anyone's investment process.

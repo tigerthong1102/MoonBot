@@ -11,6 +11,9 @@ const fmt = new Intl.DateTimeFormat("sv-SE", {
   hourCycle: "h23",
 });
 const closed = new Set([
+  "2026-06-19",
+  "2026-07-03",
+  "2026-09-07",
   "2026-11-26",
   "2026-12-25",
   "2027-01-01",
@@ -30,7 +33,7 @@ export function sessionAt(ms) {
     ![0, 6].includes(new Date(day).getUTCDay());
   return { day, active, open: active && time >= "09:30:00" && time < close, ended: active && time >= close };
 }
-const priorSession = (day) => {
+export const priorSession = (day) => {
   let t = Date.parse(day);
   do {
     t -= 86400000;
@@ -59,7 +62,14 @@ export function beforeSession(previous, day, input) {
   for (const event of data.events.sort((a, b) => a.ex.localeCompare(b.ex))) {
     assert.ok(event.ex >= data.from && event.ex <= day && !seen.has(event.id));
     seen.add(event.id);
-    if (event.ex === last || !last) continue;
+    const recorded = (copy.applied ??= []).find((existing) => existing.id === event.id);
+    if (event.ex === last) {
+      assert.deepEqual(recorded, event, "Late or changed action at prior close");
+      continue;
+    }
+    assert.ok(!recorded, "Replayed corporate action");
+    copy.applied.push(event);
+    if (!last) continue;
     const { ticker, detail } = event;
     for (const book of Object.values(copy.books)) {
       const qty = book.positions[ticker] ?? 0;
@@ -74,6 +84,10 @@ export function beforeSession(previous, day, input) {
       }
     }
   }
+  assert.ok(
+    !(copy.applied ?? []).some((event) => event.ex === last && !seen.has(event.id)),
+    "Missing previous action",
+  );
   for (const book of Object.values(copy.books)) {
     for (const a of book.accruals ?? []) if (a.pay <= day) book.cash += a.amount;
     book.accruals = (book.accruals ?? []).filter((a) => a.pay > day);
@@ -87,8 +101,10 @@ export function indicators(bars, day, comparisonDays) {
     .sort((a, b) => b.day.localeCompare(a.day))
     .slice(0, 127);
   assert.equal(rows.length, 127);
-  assert.equal(rows[0].day, priorSession(day));
+  let expected = day;
   for (const [i, row] of rows.entries()) {
+    expected = priorSession(expected);
+    assert.equal(row.day, expected, "Missing or unexpected exchange session");
     assert.ok(Number.isFinite(row.price) && row.price > 0 && Number.isFinite(row.volume) && row.volume > 0);
     assert.ok((!i || row.day < rows[i - 1].day) && (!comparisonDays || row.day === comparisonDays[i]));
   }

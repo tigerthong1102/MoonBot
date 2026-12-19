@@ -257,8 +257,8 @@ function restoreDraft(room) {
   renderAttachments();
 }
 
-function retainRooms(next) {
-  outbox.retain(next);
+function retainRooms(next, dispose) {
+  outbox.retain(next, dispose);
   for (const [id, draft] of drafts) {
     if (next.some(room => room.id === id && room.state === "active" && room.afterSeq === draft.afterSeq)) continue;
     draft.attachments.forEach(releaseAttachment);
@@ -323,7 +323,8 @@ function placeAccount(inbox) {
   header.hidden = inbox;
 }
 function signedOut() {
-  retainRooms([]);
+  transfers.pause();
+  retainRooms([], releaseAttachment);
   placeAccount(false);
   expressions.reset();
   disconnectSignals();

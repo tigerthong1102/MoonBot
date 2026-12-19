@@ -90,13 +90,13 @@ export function createOutbox({ deliver, changed, refresh, release, visible = () 
     if (!queue.running.size && !queue.items.length) queues.delete(room);
   }
 
-  function retain(rooms) {
+  function retain(rooms, dispose = release) {
     for (const [id, queue] of queues) {
       if (rooms.some(r => r.id === id && r.state === "active" && r.afterSeq === queue.afterSeq)) continue;
       queues.delete(id);
       for (const item of queue.items) {
         item.controller?.abort();
-        release(item);
+        dispose(item);
       }
     }
   }

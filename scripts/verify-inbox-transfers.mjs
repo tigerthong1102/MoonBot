@@ -75,9 +75,22 @@ if (!process.versions.electron) {
         const items = store.stage({id:'team', afterSeq:7}, [
           {nonce:crypto.randomUUID(), file}, {nonce:crypto.randomUUID(), body:'caption'},
         ]);
-        return items[0].saved;
+        if (!await items[0].saved) return false;
+        const seen = [];
+        async function recover() {
+          await store.restore(() => [{id:"team", state:"active", afterSeq:7}], {
+            entries: () => [],
+            enqueue: (_room, _afterSeq, records) => seen.push(records.map(r => r.nonce)),
+          }, () => null);
+        }
+        await recover();
+        await recover();
+        store.pause();
+        await recover();
+        return seen.length === 2 && seen.every(batch => batch.length === items.length &&
+          items.every((item, i) => batch[i] === item.nonce));
       })()`);
-      assert(saved);
+      assert(saved, "An expired session must allow recovery on the next sign-in without requeuing on every refresh");
       await store.cookies.flushStore();
       assert.equal((await marker()).length, 1);
     } else {

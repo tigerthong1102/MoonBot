@@ -1,4 +1,5 @@
 let connection;
+const pendingWrites = new Set();
 function database() {
   if (!connection) {
     connection = new Promise((resolve, reject) => {
@@ -44,7 +45,8 @@ function markPending(pending) {
 }
 
 export async function refreshTransferMarker() {
-  markPending(await transact("readonly", entries => entries.count()));
+  const count = await transact("readonly", entries => entries.count());
+  markPending(count || pendingWrites.size);
 }
 
 async function erase(keys) {
@@ -55,6 +57,22 @@ async function erase(keys) {
     }
   });
   await refreshTransferMarker();
+}
+
+async function persistBatch(records) {
+  // WebKit can keep a live reference to the picked file after IndexedDB commits.
+  // A stream snapshot survives deletion of the original during reauthentication.
+  if (globalThis.navigator?.vendor === "Apple Computer, Inc.") {
+    for (const record of records) {
+      if (!record.bytes) continue;
+      const copy = await new Response(record.bytes.stream()).blob();
+      if (copy.size !== record.bytes.size) throw Error("incomplete_copy");
+      record.bytes = copy.slice(0, copy.size, record.bytes.type);
+    }
+  }
+  await transact("readwrite", entries => {
+    for (const record of records) entries.add(record);
+  });
 }
 
 export function transferStore({ account, warn }) {
@@ -84,14 +102,16 @@ export function transferStore({ account, warn }) {
       owner, nonce, batch, created, index, room:room.id, afterSeq:room.afterSeq,
       ...(file ? { name:file.name, bytes:file.slice(0, file.size, file.type) } : { body }),
     }));
-    // Persist the whole batch atomically so a caption can never outlive a missing file.
     markPending(true);
-    const saved = transact("readwrite", entries => {
-      for (const record of records) entries.add(record);
-    }).then(() => { markPending(true); return true; }, () => {
-      void refreshTransferMarker().catch(() => {});
+    const saved = persistBatch(records).then(() => true, () => {
       if (owner === account()) warn();
       return false;
+    });
+    pendingWrites.add(saved);
+    void saved.then(ok => {
+      pendingWrites.delete(saved);
+      if (ok) markPending(true);
+      else void refreshTransferMarker().catch(() => {});
     });
     return items.map(item => bind(item, owner, saved));
   }
@@ -154,9 +174,14 @@ export function transferStore({ account, warn }) {
     }
   }
 
-  async function clear(owner) {
+  function pause() {
     restored = undefined;
+  }
+
+  async function clear(owner) {
+    pause();
     if (!owner) return;
+    await Promise.allSettled(pendingWrites);
     try {
       await transact("readwrite", (entries, manifests) => {
         const keys = entries.index("owner").getAllKeys(owner);
@@ -170,5 +195,5 @@ export function transferStore({ account, warn }) {
       await refreshTransferMarker();
     } catch {}
   }
-  return { stage, send, remove, restore, clear };
+  return { stage, send, remove, restore, pause, clear };
 }

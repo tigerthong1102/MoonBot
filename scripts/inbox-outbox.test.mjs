@@ -301,3 +301,21 @@ it("warns when device storage is disabled, still sends in the open view and neve
   await store.send(item, new AbortController().signal, deliver);
   expect(deliver).toHaveBeenCalledOnce();
 });
+
+it("releases previews and stops sending without deleting stored transfers when the session expires", async () => {
+  const { box, calls, states, release, refresh } = fixture();
+  const releasePreview = vi.fn();
+  box.enqueue("team", 7, [
+    { nonce: "file", file: new File(["report"], "report.pdf"), transfer: {} },
+    { nonce: "caption", body: "Project report", transfer: {} },
+  ]);
+  box.retain([], releasePreview);
+  expect(calls[0].signal.aborted).toBe(true);
+  expect(states("team")).toEqual([]);
+  expect(releasePreview).toHaveBeenCalledTimes(2);
+  expect(release).not.toHaveBeenCalled();
+  calls[0].resolve();
+  await Promise.resolve();
+  expect(calls).toHaveLength(1);
+  expect(refresh).not.toHaveBeenCalled();
+});

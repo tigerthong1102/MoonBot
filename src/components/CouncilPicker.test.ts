@@ -82,7 +82,7 @@ it("shows the current task only, keeps stale edits out and never calls a reply c
 
 it("binds operating reviews to the visible task when the group is focused elsewhere", async () => {
   const root = createRoot(document.createElement("div"));
-  const group = { id: "team", threadId: "main", name: "Scope", kenBoardState: "ready" } as Group;
+  const group = { id: "team", threadId: "main", name: "Scope", kenBoardState: "ready", kenReviewsAvailable: true } as Group;
   const task = { threadId: "fork", title: "Displayed", createdAt: 123 } as GroupTask;
   try {
     vi.stubGlobal("ogb", { platform: "darwin" });
@@ -92,6 +92,36 @@ it("binds operating reviews to the visible task when the group is focused elsewh
     flushSync(() => { review.open = true; review.dispatchEvent(new Event("toggle")); });
     await vi.waitFor(() => expect(save).toHaveBeenCalledWith("/api/ken-reviews/team/fork"));
     expect(save).not.toHaveBeenCalledWith("/api/ken-reviews/team/main");
+  } finally {
+    root.unmount();
+    vi.unstubAllGlobals();
+    save.mockReset();
+  }
+});
+
+it("keeps an existing review manageable without a CEO and hides unsupported workspaces", async () => {
+  const root = createRoot(document.createElement("div"));
+  const task = { threadId: "fork", title: "Displayed", createdAt: 123 } as GroupTask;
+  const show = (enabled?: boolean, closedAt?: number) => {
+    const group = { id: "team", threadId: "main", name: "Scope", kenBoardState: "none", kenReviewsAvailable: enabled } as Group;
+    flushSync(() => root.render(createElement(KenTaskStatus, { group, task: { ...task, closedAt }, close() {}, messages: [] })));
+    return document.querySelector<HTMLDetailsElement>("dialog details");
+  };
+  try {
+    vi.stubGlobal("ogb", { platform: "darwin" });
+    save.mockReset();
+    expect(show()).toBeNull();
+    expect(show(false, 1234)).toBeNull();
+    expect(save).not.toHaveBeenCalled();
+    save.mockResolvedValue({ seats: [], schedule: { state: "blocked", members: [], due: Date.now(),
+      config: { goal: "Retain", staff: [], advisers: [], chair: "former-ceo" } } });
+    const review = show(true)!;
+    flushSync(() => { review.open = true; review.dispatchEvent(new Event("toggle")); });
+    await vi.waitFor(() => expect(review.querySelectorAll("button").length).toBeGreaterThanOrEqual(3));
+    expect(save).toHaveBeenCalledWith("/api/ken-reviews/team/fork");
+    expect(show(false)).toBeNull();
+    vi.stubGlobal("ogb", { platform: "darwin", remoteClient: { active: true } });
+    expect(show(true)).toBeNull();
   } finally {
     root.unmount();
     vi.unstubAllGlobals();

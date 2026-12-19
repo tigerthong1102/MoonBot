@@ -171,7 +171,7 @@ export function KenCycle({ group, threadId, closed }: { group: Group; threadId: 
       await load();
     } catch { fail(true); } finally { pending(false); }
   }
-  if (!window.ogb?.platform) return null;
+  if (!window.ogb?.platform || window.ogb.remoteClient?.active) return null;
   return <details className="mt-4 border-t border-hairline pt-3" onToggle={e => open(e.currentTarget.open)}>
     <summary className="cursor-pointer font-medium">{t("room.review.cycle")}</summary>
     {error && <p role="alert" className="mt-2 text-warning">{t("room.review.check")}</p>}
@@ -191,8 +191,9 @@ export function KenCycle({ group, threadId, closed }: { group: Group; threadId: 
               }}/>
             </label>)}
         </>}
+        {!archived && !s && !snapshot.seats.some(p => p.chair) && <p>{t("room.behavior.chooseLead")}</p>}
         <div className="flex flex-wrap gap-2">
-          {!archived && !s?.pending && s?.state !== "running" && <button type="button" className={chip} onClick={() => editing(true)}>{t(s ? "routines.edit" : "common.add")} · {t("room.review.cycle")}</button>}
+          {!archived && (s || snapshot.seats.some(p => p.chair)) && !s?.pending && s?.state !== "running" && <button type="button" className={chip} onClick={() => editing(true)}>{t(s ? "routines.edit" : "common.add")} · {t("room.review.cycle")}</button>}
           {!archived && s && (s.state === "blocked" || s.state === "paused"
             ? <button type="button" className={chip} onClick={() => void post("resume")}>{t("routines.resume")}</button>
             : <button type="button" className={chip} onClick={() => void post("pause")}>{t("routines.pause")}</button>)}

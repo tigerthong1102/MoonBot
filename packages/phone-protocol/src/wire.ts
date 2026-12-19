@@ -828,6 +828,7 @@ export interface GroupTask extends TaskCreation {
 export interface WireGroup {
   councilAvailable?: boolean;
   kenBoardAvailable?: boolean;
+  kenReviewsAvailable?: boolean;
   kenBoardIds?: string[];
   kenBoardState?: "none" | "setup" | "ready";
   /** Computed from the usage ledger, not stored in groups.json. */

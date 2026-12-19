@@ -196,12 +196,12 @@ describe("the call mode menu", () => {
     expect(items[1]).toMatch(/^ aria-checked="true"/);
   });
 
-  it("says where the OpenAI key stays: this computer, or the person's Cloud", () => {
+  it("identifies which host authenticates with OpenAI", () => {
     const props = { id: "m", mode: "live" as const, onChoose: vi.fn(), onClose: vi.fn() };
-    expect(renderToStaticMarkup(createElement(CallModeMenu, props))).toContain("The OpenAI key stays on your computer.");
+    expect(renderToStaticMarkup(createElement(CallModeMenu, props))).toContain("Your computer sends your API key to OpenAI to authenticate.");
     const cloud = renderToStaticMarkup(createElement(CallModeMenu, { ...props, cloudHome: true }));
-    expect(cloud).toContain("The OpenAI key stays in the Cloud.");
-    expect(cloud).not.toContain("stays on your computer");
+    expect(cloud).toContain("The Cloud sends your API key to OpenAI to authenticate.");
+    expect(cloud).not.toContain("Your computer sends your API key");
   });
 
   it("shows Take turns disabled with its reason where this page can't take turns", () => {

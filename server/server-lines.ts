@@ -37,6 +37,12 @@ export function addServerLinePacks(more: Readonly<Record<string, Source>>): void
   recent.clear();
 }
 
+/** Whether dynamic dates and units should use the requested language for this particular line. */
+export function hasLocalizedServerLine(language: string | undefined, key: ServerLineKey): boolean {
+  const source = byLanguage<Source>(packs, language);
+  return source !== ENGLISH && load(source)?.[key] != null;
+}
+
 /** The line in `language` (a language tag; undefined reads as English), with each `{name}` filled from `params`. A key
  * the language has no words for yet reads in English, as the app's own screens do. */
 export function serverLine(language: string | undefined, key: ServerLineKey, params?: Readonly<Record<string, string | number>>): string {

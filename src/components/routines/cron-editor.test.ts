@@ -59,7 +59,9 @@ describe("cron routine editor", () => {
     const markup = renderToStaticMarkup(createElement(CronScheduleFields, { choice: "monthly", value: draft, onChange: vi.fn(), runs: result.runs, error: result.error }));
     expect(markup).toContain("Last day");
     expect(markup).toContain("Time zone");
-    expect(markup).toContain("Next runs · UTC");
+    expect(markup.replace(/<[^>]*>/g, "")).toContain("Next runs · UTC");
+    expect(markup).toMatch(/Next runs · <bdi dir="ltr"[^>]*>UTC<\/bdi>/);
+    expect(markup).toContain("max-sm:min-h-11");
     expect(markup.match(/<time /g)).toHaveLength(3);
     expect(markup).not.toContain("Cron expression");
   });

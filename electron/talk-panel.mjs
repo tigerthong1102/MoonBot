@@ -1,5 +1,6 @@
 // Modified for StartupBot.
 import nativeText from "./native-text.cjs";
+import registry from "../shared/localization/registry.json" with { type: "json" };
 import { fileURLToPath } from "node:url";
 
 export const TALK_PANEL = Object.freeze({ width: 400, margin: 24, minHeight: 56, maxHeight: 240, fadeMs: 180 });
@@ -25,11 +26,12 @@ export function isTalkPanel(win) {
 }
 
 export function talkPanelBounds(workArea, height) {
+  const width = Math.min(TALK_PANEL.width, workArea.width);
   const h = Math.min(TALK_PANEL.maxHeight, Math.max(TALK_PANEL.minHeight, Math.round(height)));
   return {
-    x: Math.round(workArea.x + (workArea.width - TALK_PANEL.width) / 2),
+    x: Math.round(workArea.x + (workArea.width - width) / 2),
     y: Math.round(workArea.y + workArea.height - TALK_PANEL.margin - h),
-    width: TALK_PANEL.width,
+    width,
     height: h,
   };
 }
@@ -61,15 +63,16 @@ body.light{${LIGHT}}
 @media (prefers-color-scheme: light){body:not(.dark){${LIGHT}}}
 *{box-sizing:border-box}html,body{margin:0;background:transparent;overflow:hidden;font:13px/1.4 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;color:var(--ink);-webkit-user-select:none;user-select:none}
 body{opacity:0;transition:opacity 160ms ease}body.on{opacity:1}
-#card{position:relative;display:flex;gap:12px;align-items:flex-start;min-height:56px;padding:14px 40px 14px 14px;border:1px solid var(--border);border-radius:16px;background:var(--panel);cursor:pointer}
+#card{position:relative;display:flex;gap:12px;align-items:flex-start;min-height:56px;padding:14px;padding-inline-end:40px;border:1px solid var(--border);border-radius:16px;background:var(--panel);cursor:pointer}
 #mascot{position:relative;flex:none;width:${MASCOT_PX}px;height:${MASCOT_PX}px}#mascot img{width:${MASCOT_PX}px;height:${MASCOT_PX}px;object-fit:contain;display:block;-webkit-user-drag:none}
 #mascot::after{content:"";position:absolute;inset:-3px;border-radius:50%;border:2px solid var(--accent);opacity:0;pointer-events:none}
 body.listening #mascot::after{animation:pulse 1.4s ease-out infinite}
 #body{flex:1;min-width:0;align-self:center}
+body.error #text,#label{text-wrap:balance}
 #label{font-weight:600}#label:empty{display:none}
 body.needs-you #label,body.still-working #label{color:var(--warning)}body.error #text{color:var(--danger)}
 #text{color:var(--ink2);overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:${TEXT_LINES};overflow:hidden}#text:empty{display:none}#label:not(:empty)+#text{margin-top:2px}
-#close{position:absolute;top:8px;right:8px;width:24px;height:24px;display:grid;place-items:center;padding:0;border:0;border-radius:6px;background:transparent;color:var(--ink2);cursor:pointer}
+#close{position:absolute;top:8px;inset-inline-end:8px;width:24px;height:24px;display:grid;place-items:center;padding:0;border:0;border-radius:6px;background:transparent;color:var(--ink2);cursor:pointer}
 #close:hover{background:var(--hover);color:var(--ink)}#close svg{pointer-events:none}
 @keyframes pulse{from{transform:scale(.9);opacity:.8}to{transform:scale(1.35);opacity:0}}
 @media (prefers-reduced-motion: reduce){body{transition:none}body.listening #mascot::after{animation:none;opacity:.7}}
@@ -77,6 +80,9 @@ body.needs-you #label,body.still-working #label{color:var(--warning)}body.error 
 const LABELS=${labels};
 const card=document.getElementById("card"),label=document.getElementById("label"),text=document.getElementById("text");
 function render(view){
+  document.documentElement.lang=view.lang;
+  document.documentElement.dir=view.dir;
+  text.dir=view.state==="reply"?"auto":view.dir;
   document.body.className=["on",view.state,view.theme].filter(Boolean).join(" ");
   label.textContent=(view.labels||LABELS)[view.state]||"";
   document.getElementById("close").setAttribute("aria-label",view.dismiss||"Dismiss");
@@ -96,7 +102,7 @@ function mascotPng(nativeImage, iconPath) {
   return icon.resize({ width: 2 * MASCOT_PX, height: 2 * MASCOT_PX, quality: "best" }).toPNG().toString("base64");
 }
 
-export function createTalkPanel({ BrowserWindow, screen, nativeImage, iconPath, onOpen, onDismiss, theme: initialTheme = null, t = nativeText.englishText.t }) {
+export function createTalkPanel({ BrowserWindow, screen, nativeImage, iconPath, onOpen, onDismiss, theme: initialTheme = null, t = nativeText.englishText.t, language = nativeText.englishText.language }) {
   let win = null;
   let loaded = false;
   let shown = false;
@@ -165,7 +171,9 @@ export function createTalkPanel({ BrowserWindow, screen, nativeImage, iconPath, 
     const target = win;
     const ticket = ++latest;
     const labels = { ...TALK_LABELS, listening: t("native.talk.listening"), sending: t("native.talk.sending"), thinking: t("native.talk.thinking"), "needs-you": t("native.talk.needsYou"), "still-working": t("native.talk.stillWorking") };
-    const payload = JSON.stringify({ state: view.state, text: view.textCode ? t(view.textCode) : replyPreview(view.text), labels, dismiss: t("native.talk.dismiss"), release: t("native.talk.releaseToSend"), ...(theme ? { theme } : {}) });
+    const code = language();
+    const locale = registry.find(row => row.id === code && row.shipping);
+    const payload = JSON.stringify({ lang: locale?.tag ?? "en", dir: locale?.dir ?? "ltr", state: view.state, text: view.textCode ? t(view.textCode) : replyPreview(view.text), labels, dismiss: t("native.talk.dismiss"), release: t("native.talk.releaseToSend"), ...(theme ? { theme } : {}) });
     let height;
     try {
       height = await target.webContents.executeJavaScript(`render(${payload})`);

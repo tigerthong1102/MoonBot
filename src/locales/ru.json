@@ -9460,5 +9460,21 @@
   "kenGoal.financeDeposit": "Сверьте поступление с документом о зачислении.",
   "kenGoal.financeCategory": "Сверьте запись с чеком и проверьте категорию.",
   "kenGoal.finance": "Денежный поток",
-  "native.dialog.phoneStoreRetry": "StartupBot не удалось сохранить ключ сопряжения. Разблокируйте системное хранилище учётных данных и повторите сопряжение."
+  "native.dialog.phoneStoreRetry": "StartupBot не удалось сохранить ключ сопряжения. Разблокируйте системное хранилище учётных данных и повторите сопряжение.",
+  "native.talk.listening": "Слушаю…",
+  "native.talk.sending": "Отправка в StartupBot…",
+  "native.talk.thinking": "StartupBot думает…",
+  "native.talk.needsYou": "StartupBot нужна ваша помощь · Открыть чат",
+  "native.talk.stillWorking": "Ещё работаю · Открыть чат",
+  "native.talk.dismiss": "Закрыть",
+  "native.talk.releaseToSend": "Отпустите клавишу, чтобы отправить",
+  "native.talk.voiceBusy": "Голосовой ввод уже используется в StartupBot",
+  "native.talk.openMausBot": "Откройте StartupBot, чтобы поговорить",
+  "native.talk.starting": "StartupBot ещё запускается. Повторите попытку чуть позже.",
+  "native.talk.setUpFirst": "Сначала настройте StartupBot, затем повторите попытку.",
+  "native.talk.movedToCloud": "Теперь StartupBot работает в My Cloud — поговорите с ним там",
+  "native.talk.permissions": "Для голосового ввода разрешите доступ к микрофону и распознаванию речи в разделе «Системные настройки» → «Конфиденциальность и безопасность».",
+  "native.talk.dictationOff": "Откройте «Системные настройки» → «Клавиатура», включите функцию «Диктовка» и повторите попытку.",
+  "native.talk.unavailable": "Не удалось запустить голосовой ввод. Повторите попытку.",
+  "native.talk.failed": "StartupBot не удалось обработать запрос · Открыть чат"
 }

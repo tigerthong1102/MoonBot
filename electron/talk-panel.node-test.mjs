@@ -10,11 +10,22 @@ import { TALK_LABELS, TALK_PANEL, createTalkPanel, isTalkPanel, replyPreview, ta
 const flush = () => new Promise(resolve => setImmediate(resolve));
 const pick = (object, keys) => Object.fromEntries(keys.map(key => [key, object[key]]));
 const painted = win => JSON.parse(win.webContents.scripts.at(-1).slice(7, -1));
-const englishLabels = { labels: TALK_LABELS, dismiss: "Dismiss", release: "Let go to send" };
+const englishLabels = { lang: "en", dir: "ltr", labels: TALK_LABELS, dismiss: "Dismiss", release: "Let go to send" };
 
 const APP_ICON = fileURLToPath(new URL("./resources/app-icon.png", import.meta.url));
 
-function harness({ cursor = { x: 100, y: 100 }, workArea = { x: 0, y: 25, width: 1440, height: 875 }, loadFails = false, boundsFail = false, iconPath = APP_ICON, theme, t } = {}) {
+test("every shipping language includes the voice panel text without falling back to English", () => {
+  const load = path => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8"));
+  const keys = Object.keys(load("../src/locales/en.json")).filter(key => key.startsWith("native.talk."));
+  assert.ok(keys.length);
+  for (const { id, shipping } of load("../shared/localization/registry.json")) {
+    if (!shipping) continue;
+    const pack = load(`../src/locales/${id}.json`);
+    for (const key of keys) assert.ok(pack[key]?.trim(), `${id}: ${key}`);
+  }
+});
+
+function harness({ cursor = { x: 100, y: 100 }, workArea = { x: 0, y: 25, width: 1440, height: 875 }, loadFails = false, boundsFail = false, iconPath = APP_ICON, theme, t, language } = {}) {
   const made = [];
   const resized = [];
   const nativeImage = {
@@ -54,13 +65,14 @@ function harness({ cursor = { x: 100, y: 100 }, workArea = { x: 0, y: 25, width:
   const screen = { getCursorScreenPoint: () => state.cursor, getDisplayNearestPoint: () => ({ workArea: state.workArea }) };
   const opened = [];
   const dismissed = [];
-  const panel = createTalkPanel({ BrowserWindow: FakeBrowserWindow, screen, nativeImage, iconPath, onOpen: () => opened.push(1), onDismiss: () => dismissed.push(1), theme, t });
+  const panel = createTalkPanel({ BrowserWindow: FakeBrowserWindow, screen, nativeImage, iconPath, onOpen: () => opened.push(1), onDismiss: () => dismissed.push(1), theme, t, language });
   return { panel, made, opened, dismissed, state, resized };
 }
 
 test("talkPanelBounds sits the box bottom-centre of the work area, clamped", () => {
   assert.deepEqual(talkPanelBounds({ x: 0, y: 25, width: 1440, height: 875 }, 72), { x: 520, y: 804, width: 400, height: 72 });
   assert.deepEqual(talkPanelBounds({ x: 1440, y: 0, width: 1920, height: 1050 }, 500), { x: 2200, y: 786, width: 400, height: 240 });
+  assert.deepEqual(talkPanelBounds({ x: -320, y: 0, width: 320, height: 568 }, 80), { x: -320, y: 464, width: 320, height: 80 });
   assert.equal(talkPanelBounds({ x: 0, y: 0, width: 800, height: 600 }, 10).height, 56);
 });
 
@@ -223,7 +235,9 @@ test("a reply of wide characters is cut at whole lines, so the card's bottom edg
   const html = talkPanelHtml("AAAA");
   assert.match(html, /#text\{[^}]*display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:10;overflow:hidden\}/);
   assert.match(html, /font:13px\/1\.4 /);
-  assert.match(html, /padding:14px 40px 14px 14px;border:1px solid/);
+  assert.match(html, /padding:14px;padding-inline-end:40px;border:1px solid/);
+  assert.match(html, /inset-inline-end:8px/);
+  assert.match(html, /body\.error #text,#label\{text-wrap:balance\}/);
   assert.ok(28 + 2 + 2 + 11 * 18.2 <= TALK_PANEL.maxHeight, "label and ten lines of text fit the box");
 });
 
@@ -303,12 +317,19 @@ test("a box that fails to place itself is not an unhandled rejection", async () 
 
 test("an open box follows the current language without translating a reply or caching labels in its page", async () => {
   const text = nativeText.createNativeText({ saved: "en" });
-  const { panel, made } = harness({ t: text.t });
+  const { panel, made } = harness({ t: text.t, language: text.language });
   panel.render({ state: "error", text: "Turn on Dictation in System Settings → Keyboard, then try again.", textCode: "native.talk.dictationOff" });
   made[0].webContents.emit("did-finish-load");
   await flush();
   assert.equal(painted(made[0]).text, "Turn on Dictation in System Settings → Keyboard, then try again.");
   const page = made[0].url;
+  for (const [code, lang, dir] of [["fa", "fa", "rtl"], ["zh-tw", "zh-Hant", "ltr"], ["zh", "zh-Hans", "ltr"]]) {
+    text.set(code);
+    panel.relabel();
+    await flush();
+    assert.deepEqual(pick(painted(made[0]), ["lang", "dir"]), { lang, dir });
+    assert.equal(made[0].url, page);
+  }
   text.set("pt-br");
   panel.relabel();
   await flush();

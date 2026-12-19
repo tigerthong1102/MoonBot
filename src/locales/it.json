@@ -11407,7 +11407,7 @@
   "native.talk.permissions": "Per parlare servono i permessi Microfono e Riconoscimento vocale: Impostazioni di Sistema → Privacy e sicurezza.",
   "native.talk.dictationOff": "Attiva Dettatura in Impostazioni di Sistema → Tastiera, poi riprova.",
   "native.talk.unavailable": "Impossibile avviare la dettatura. Riprova.",
-  "native.talk.failed": "StartupBot non è riuscito a ricevere il messaggio · Apri chat",
+  "native.talk.failed": "StartupBot non è riuscito a elaborare la tua richiesta · Apri chat",
   "activity.tool.team.cancelWait": "Annulla attesa",
   "activity.tool.team.deleteTrigger": "Elimina automazione",
   "activity.tool.team.listWaits": "Elenca attese",

@@ -67,7 +67,7 @@ describe("a settings card in chat", () => {
     expect(chat.querySelector('[data-settings-card="other-computers"][data-settings-look="simple"]')).not.toBeNull();
     expect(chat.textContent).not.toContain(TEXT);
     expect(inChat.textContent).toContain("Let my other computers connect");
-    expect(inChat.textContent).toContain("Needs Tailscale on both.");
+    expect(inChat.textContent).toContain("Both computers need to be signed in to the same Tailscale account.");
     const toggle = inChat.querySelector<HTMLButtonElement>('[data-route-row="tailscale-computers"] [role="switch"]')!;
     expect(toggle.getAttribute("aria-checked")).toBe("false");
     toggle.click();

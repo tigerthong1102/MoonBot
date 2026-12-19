@@ -1345,7 +1345,7 @@
   "rail.update": "on {version}, {latest} is out",
   "rail.connectTitle": "Connect {name}",
   "connect.lede": "Paste a pairing link or enter the address and pairing code. The bots stay on the other computer.",
-  "connect.otherComputerDevices": "On the other computer, open {app} and go to Settings → Devices → Add a device → Computer. Choose “Open this computer elsewhere” if shown. Copy the pairing link and paste it here.",
+  "connect.otherComputerDevices": "On the other computer, open {app} and go to Settings → Devices → Add a device. Select Computer. Choose “Open this computer elsewhere” if shown. Copy the pairing link and paste it here.",
   "connect.signedInLede": "It's signed in to your account already. Paste its link, or type its address and a pairing code.",
   "connect.address": "Link or address",
   "connect.addressPlaceholder": "https://maus.example.com or 192.168.1.20:8799",

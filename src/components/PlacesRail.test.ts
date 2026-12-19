@@ -283,7 +283,7 @@ it("Connect to another computer never sits grey without saying why: it says it i
   expect(form.querySelector("[data-connect-problem]")?.textContent).toBe("Can't reach 192.168.1.21:8799. Check the server is running and reachable from this computer.");
 });
 
-it("Connect to another computer says how another computer's desktop app is opened from here: its Add a device → Computer link, or My Cloud", async () => {
+it("explains how to select Computer after opening Add a device and when to use My Cloud", async () => {
   const probe = vi.fn(async (address: string): Promise<unknown> => (address === "123456"
     ? { outcome: "problem", problem: "oldCode" }
     : { outcome: "problem", problem: "desktopApp", host: "192.168.1.30:8799" }));
@@ -292,7 +292,7 @@ it("Connect to another computer says how another computer's desktop app is opene
   await click(host.querySelector("[data-rail-add]"));
   await click(document.querySelector('[data-place-add-choice="server"]'));
   const form = document.querySelector('[data-place-add="own-server"]')!;
-  expect(form.querySelector("[data-connect-other-computer]")?.textContent).toBe("On the other computer, open StartupBot and go to Settings → Devices → Add a device → Computer. Choose “Open this computer elsewhere” if shown. Copy the pairing link and paste it here.");
+  expect(form.querySelector("[data-connect-other-computer]")?.textContent).toBe("On the other computer, open StartupBot and go to Settings → Devices → Add a device. Select Computer. Choose “Open this computer elsewhere” if shown. Copy the pairing link and paste it here.");
   await type(form.querySelector("[data-own-server-link]"), "192.168.1.30:8799");
   await settle();
   const line = form.querySelector("[data-connect-problem]")?.textContent ?? "";

@@ -70,13 +70,34 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # Full history lets PR selection use the merge base, including deletes
-          # and both sides of renames, without GitHub's changed-file page limit.
-          # Its trees are enough for that; git fetches an old file's contents
-          # when one is read. The whole history took 2m41s to reach a Boat VM.
+          # The license audit reads historical blobs after checkout removes credentials.
+          # A partial clone would still need network access during that audit.
           fetch-depth: 0
-          filter: blob:none
           persist-credentials: false
+      - name: Check commercial license boundaries on every CI scope
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PR_BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: |
+          set -euo pipefail
+          base=${BASE:-HEAD}
+          test "$base" != 0000000000000000000000000000000000000000 || base=HEAD
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            # GitHub can create the test merge after the base in the event has advanced.
+            read -r first second extra <<< "$(git show -s --format=%P HEAD)"
+            test -z "$extra" && test "$second" = "$PR_HEAD" || exit 1
+            git merge-base --is-ancestor "$base" "$first"
+            git merge-base --is-ancestor "$first" "refs/remotes/origin/$PR_BASE_REF"
+            base=$first
+          fi
+          python3 -B -m unittest discover -s compliance
+          if git cat-file -e "$base:compliance/guard.py" 2>/dev/null; then
+            trusted=$(mktemp -d)
+            git archive "$base" compliance scripts/upstream-sync/policy | tar -x -C "$trusted"
+            python3 -I -B "$trusted/compliance/guard.py" post --repo "$PWD" --base "$base"
+          fi
+          python3 -I -B compliance/guard.py post --base "$base"
       - uses: pnpm/action-setup@ff378ebe6b225b0680b81c1ad4498ae0d1d3a5e3 # v6.0.10
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
@@ -93,6 +114,8 @@ jobs:
         run: pnpm exec vitest run scripts/ci-assurance.test.mjs scripts/ci-scope.test.ts scripts/ci-linux-lanes.test.ts scripts/ci-workflow.test.ts scripts/testing/verification-docs.test.ts
       - name: Audit tracked tests against actual Vitest discovery
         run: node scripts/ci-discovery.mjs > "$RUNNER_TEMP/coverage.json"
+      - name: Verify the offline phone preview transport
+        run: node --test cloudflare/phone-preview/tunnel.test.mjs
       - name: Verify account page and session behavior
         run: node --test 'cloudflare/startupbot-accounts/**/*.test.ts'
       - name: Offline skill and workspace regression suites
@@ -199,6 +222,7 @@ jobs:
       - run: pnpm check:electron
       - name: production UI build
         run: pnpm exec vite build
+      - run: python3 -B compliance/artifact.py web dist "$RUNNER_TEMP/web.cdx.json"
       - name: The bots' browsers' kernel memory limit, on a real kernel, as root
         # A Cloud home's root supervisor puts the bots' Chrome under a cgroup v2 memory limit (server/browser/memory-cgroup.ts):
         # here a memory-hungry child started through the real launcher must be killed by the kernel while the unprivileged
@@ -377,6 +401,9 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm test:packaged-server
+      - name: Verify packaged server licenses
+        shell: bash
+        run: python3 -B compliance/artifact.py server dist-server "$RUNNER_TEMP/server.cdx.json"
 
   windows-cua:
     needs: static
@@ -424,6 +451,8 @@ jobs:
         # Builds dist-server/ and runs a copy of it outside the repo; the
         # phone-relay smoke below forks the same dist-server/index.js.
         run: pnpm test:packaged-server
+      - name: Verify packaged server licenses (macOS)
+        run: python3 -B compliance/artifact.py server dist-server "$RUNNER_TEMP/server.cdx.json"
       - name: Verify native approval mode transitions
         run: pnpm exec electron scripts/smoke-approval-modes.cjs
       - name: Verify app permissions and guarded display capture
@@ -509,10 +538,10 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Delete the enterprise folder
-        run: rm -rf enterprise
+      - name: Refuse a contaminated build context
+        run: test ! -e enterprise && test ! -L enterprise
       - run: pnpm typecheck
-      - run: pnpm exec vitest run server/enterprise.test.ts server/brand.test.ts
+      - run: pnpm exec vitest run server/enterprise.test.ts server/brand.test.ts server/hosted-oss.test.ts server/hosted-access.test.ts server/hosted-models-api.test.ts
       - name: The server boots and reports the open-source edition
         run: |
           mkdir -p /tmp/omb-foss/home
@@ -826,7 +855,7 @@ jobs:
       matrix:
         os: ${{ fromJSON(needs.static.outputs.vitest_os) }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 25
+    timeout-minutes: ${{ matrix.os == 'windows-latest' && 45 || 25 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

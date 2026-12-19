@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // How a server start meets a flipped folder that cannot safely load (docs/design/threads-in-sqlite.md, section 4
 // (c2)): the Store's constructor throws a RegistryLoadError, and the start ends here with one plain line, last in the
 // log, and a record of the stop (registry-stop.json) for whoever answers it: the doctor on a server, the recovery

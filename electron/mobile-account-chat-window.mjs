@@ -5,7 +5,7 @@ import nativeText from "./native-text.cjs";
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { nativeAccount, accountOrigin, MAX_MESSAGE_BYTES } from "./native-mobile-account.mjs";
-import { BrowserWindow, session, shell } from "electron";
+import { BrowserWindow, dialog, session, shell } from "electron";
 import { companionAccountCleanupPending, storedAccount } from "./companion-account-documents.mjs";
 
 const cookieName = "__Host-startupbot-mobile";
@@ -16,8 +16,84 @@ function accountText(language) {
   const { t, intlTag } = nativeText.createNativeText({ saved: language });
   return {
     language: intlTag(),
+    settingsLabel: t("native.menu.settings"),
     maxMessageBytes: MAX_MESSAGE_BYTES,
+    toolLabels: {
+      nextTime: t("alwaysOn.next"),
+      unknownErase: t("mobileChat.aiState_unconfirmed"),
+      privacy: t("settings.general.privacy"),
+      eraseHistory: t("mobileChat.eraseHistory"),
+      eraseHistoryConfirm: t("mobileChat.eraseHistoryConfirm"),
+      tools: t("sidebar.tools"),
+      history: t("personalInbox.conversations"),
+      search: t("sidebar.search"),
+      noResults: t("chat.find.noResults"),
+      rename: t("rail.rename"),
+      pin: t("sidebar.bot.pin"),
+      unpin: t("sidebar.bot.unpin"),
+      archive: t("task.archive"),
+      archived: t("task.archived"),
+      unarchive: t("task.unarchive"),
+      copy: t("chat.export.copyConversation"),
+      copied: t("chat.copyMessageDone"),
+      copyFailed: t("chat.copyMessageFailed"),
+      model: t("model.simple.model"),
+      save: t("native.picker.save"),
+      close: t("native.accountChat.closeReport"),
+      remove: t("native.role.delete"),
+      edit: t("native.role.edit"),
+      cancel: t("native.common.cancel"),
+      stop: t("kenGoal.stop"),
+      aiFirst: t("mobileChat.aiFirst"),
+      aiExpiry: t("mobileChat.aiExpiry"),
+      aiPriorConfirmed: t("mobileChat.aiPriorConfirmed"),
+      aiRemaining: t("mobileChat.aiRemaining"),
+      aiState_completed: t("mobileChat.aiState_completed"),
+      aiState_dispatched: t("mobileChat.aiState_dispatched"),
+      aiState_incomplete: t("mobileChat.aiState_incomplete"),
+      aiState_planned: t("mobileChat.aiState_planned"),
+      aiState_received: t("mobileChat.aiState_received"),
+      aiState_reserved: t("mobileChat.aiState_reserved"),
+      aiState_skipped: t("mobileChat.aiState_skipped"),
+      aiState_unconfirmed: t("mobileChat.aiState_unconfirmed"),
+      aiConsent: t("mobileChat.aiConsent"),
+      aiPerRun: t("mobileChat.aiPerRun"),
+      aiPrompt: t("mobileChat.aiPrompt"),
+      aiReview: t("mobileChat.aiReview"),
+      aiRuns: t("mobileChat.aiRuns"),
+      aiSchedule: t("mobileChat.aiSchedule"),
+      aiScheduleEnded: t("mobileChat.aiScheduleEnded"),
+      aiTotal: t("mobileChat.aiTotal"),
+      todayAndReminders: t("mobileChat.todayAndReminders"),
+      todayEmpty: t("mobileChat.todayEmpty"),
+      reminderNote: t("mobileChat.reminderNote"),
+      reminderLabel: t("mobileChat.reminderLabel"),
+      dailyAt: t("mobileChat.dailyAt"),
+      addReminder: t("mobileChat.addReminder"),
+      removalPending: t("mobileChat.removalPending"),
+      undo: t("mobileChat.undo"),
+      reminders_changed: t("mobileChat.reminders_changed"),
+      reminders_full: t("mobileChat.reminders_full"),
+      ai_routines_unavailable: t("mobileChat.ai_routines_unavailable"),
+      confirm: t("mobileChat.confirm"),
+    },
     labels: {
+      reportTokens: t("native.accountChat.reportTokens"),
+      reportInput: t("native.accountChat.reportInput"),
+      reportOutput: t("native.accountChat.reportOutput"),
+      reportModels: t("native.accountChat.reportModels"),
+      reportPeriod: t("native.accountChat.reportPeriod"),
+      reportLifetime: t("native.accountChat.reportLifetime"),
+      reportToday: t("native.accountChat.reportToday"),
+      closeReport: t("native.accountChat.closeReport"),
+      reportTitle: t("native.accountChat.reportTitle"),
+      reportAvailable: t("native.accountChat.reportAvailable"),
+      reportExpires: t("native.accountChat.reportExpires"),
+      reportSettled: t("native.accountChat.reportSettled"),
+      reportPending: t("native.accountChat.reportPending"),
+      reportOwn: t("native.accountChat.reportOwn"),
+      reportPrior: t("native.accountChat.reportPrior"),
+      reportMissing: t("native.accountChat.reportMissing"),
       accountSecurity: t("native.accountChat.accountSecurity"),
       deviceLogin: t("native.accountChat.deviceLogin"),
       deviceMatch: t("native.accountChat.deviceMatch"),
@@ -169,7 +245,15 @@ export function createMobileAccountChatWindow(environment, unavailable, packaged
     const contents = window.webContents;
     const client = nativeAccount(configured, change => {
       if (current === entry && !window.isDestroyed()) contents.send("account-update",change);
-    }, fetch, target => shell.openExternal(target), issuer);
+    }, fetch, target => shell.openExternal(target), issuer, async () => {
+      if (window.isDestroyed() || current !== entry) return false;
+      const labels = accountText(language).toolLabels;
+      const {response} = await dialog.showMessageBox(window, {
+        type:"warning", message:labels.eraseHistory, detail:labels.eraseHistoryConfirm,
+        buttons:[labels.cancel,labels.eraseHistory], defaultId:0, cancelId:0, noLink:true,
+      });
+      return response === 1 && !window.isDestroyed() && current === entry;
+    });
     window.once("closed", client.dispose);
     // A reload must not leave a signed-in main process behind a new login form.
     contents.once("did-finish-load", () => contents.once("did-start-navigation", () => {

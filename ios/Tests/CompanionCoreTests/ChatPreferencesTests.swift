@@ -161,7 +161,8 @@ final class ChatPreferencesTests: XCTestCase {
     }
 
 
-    func testIslandIntroDefaultsToOncePerBot() {
+    func testIslandIntroDefaultsToNeverAndSupportsExistingChoices() {
+        XCTAssertEqual(IslandIntro.defaultValue, .never)
         XCTAssertEqual(IslandIntro.oncePerBot.rawValue, "oncePerBot")
         XCTAssertEqual(IslandIntro(rawValue: "nonsense"), nil)
         XCTAssertEqual(IslandIntro.allCases.count, 3)

@@ -1,5 +1,6 @@
 package com.openmausbot.companion.ui
 
+import com.openmausbot.companion.core.MAX_KEN_TEAM_STEPS
 import com.openmausbot.companion.core.PlanTeamReceipt
 import com.openmausbot.companion.core.SavedTeam
 
@@ -18,7 +19,7 @@ internal data class PlanTeamState(
     val done: Boolean = false,
     val uncertain: Boolean = false,
     val stopped: Boolean = false,
-    val total: Int = if (model.isEmpty()) 7 else 6,
+    val total: Int = if (model.isEmpty()) MAX_KEN_TEAM_STEPS else 6,
     val departments: List<String?> = emptyList(),
     val usedModels: List<String> = emptyList(),
     val canCorrect: Boolean = false,
@@ -41,7 +42,7 @@ internal data class PlanTeamState(
                         stopped = true, uncertain = overBudget, continuation = null)
                 }
                 val size = requireNotNull(receipt.total)
-                require(size == 1 || size in 4..7)
+                require(size == 1 || size in 4..MAX_KEN_TEAM_STEPS)
                 require((steps == 0 || size == total) && receipt.done == (receipt.steps == size))
                 require(receipt.stopped == false && receipt.incomplete != true)
                 val expected = when (steps) {
@@ -90,7 +91,7 @@ internal fun restoreTeam(item: SavedTeam, r: PlanTeamReceipt, account: String, p
     val count = entries.first().total
     val brief = requireNotNull(entries.first().question)
     require(brief.isNotBlank() && brief.toByteArray().size <= 6000)
-    require((count == 1 || count in 4..7) && entries.size == r.steps && r.steps in item.steps..count)
+    require((count == 1 || count in 4..MAX_KEN_TEAM_STEPS) && entries.size == r.steps && r.steps in item.steps..count)
     val stopped = requireNotNull(r.stopped)
     val done = requireNotNull(r.done)
     require(done == (stopped || r.steps == count))

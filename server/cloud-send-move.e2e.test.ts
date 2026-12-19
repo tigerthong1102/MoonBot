@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The one-time move to the person's own Cloud, end to end: this computer's server and a Cloud home
 // (scripts/testing/cloud-send-fixture.ts) with main's own wiring between them, the move run and checked as main runs and
 // checks it, the connected-apps service with a fake Composio behind it and a fake sign-in server for an MCP server's

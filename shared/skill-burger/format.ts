@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { delegateMessage, HANDOFF_TOO_LONG, handoffFits, resultContract } from "./result-contract.ts";
 import { z } from "zod";
 

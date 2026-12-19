@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 export interface GracefulShutdownOptions {
   cleanup: ReadonlyArray<() => void | Promise<void>>;
   exit: (code: number) => void;

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A real server as a personal Cloud, told its plan as the Admin tells it, with the fake engine driving a real Chief turn.
 import { randomBytes } from "node:crypto";
 import { spawn, type ChildProcess } from "node:child_process";

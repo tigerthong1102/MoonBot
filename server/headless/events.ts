@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Resumes from its cursor after a drop: the server's hello line says whether it could (resumed: false means "read the
 // state again"). --until-settled ends when the job does, with the job's exit code.
 import { EXIT, flag, usageError } from "./args.ts";

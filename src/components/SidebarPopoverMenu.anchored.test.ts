@@ -135,6 +135,17 @@ describe("the anchored menu in a document", () => {
     expect(document.activeElement).toBe(rows[0]);
   });
 
+  it("matches labels from the keyboard without selecting an item", async () => {
+    await key(trigger(), "ArrowDown");
+    await flush();
+    const rows = [...sheet()!.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+    await key(rows[0]!, "z");
+    expect(document.activeElement).toBe(rows[0]);
+    await key(rows[0]!, "h");
+    expect(document.activeElement).toBe(rows[1]);
+    expect(picked).toEqual([]);
+  });
+
   it("opens the submenu with the inline end arrow and closes only it with Escape", async () => {
     await act(async () => trigger().click());
     const support = [...sheet()!.querySelectorAll<HTMLElement>('[role="menuitem"]')][1]!;

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Only an authenticated admin may approve a terminal session.
 // Security: a request grants nothing by itself. Any program here (a bot's shell too) can ask, so the person and the
 // matching code shown in both places are the boundary; asking is capped and every request ends after ten minutes.

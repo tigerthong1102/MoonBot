@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A hostile or prompt-injected server against the real connector and executor.
 import assert from "node:assert/strict";
 import { test } from "node:test";

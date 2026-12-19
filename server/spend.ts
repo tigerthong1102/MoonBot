@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { SPEND_LIMIT_REFUSAL } from "../shared/setting-fixes.ts";

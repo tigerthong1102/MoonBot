@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { CdpConnection, sessionKindOf, type CdpSession, type Params } from "./connection.ts";
 import { Downloads, type DownloadLimits } from "./downloads.ts";
 import { DriverError, isGone } from "./errors.ts";

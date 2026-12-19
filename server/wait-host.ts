@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { waitNoticeText } from "./wait-notice-text.ts";
 import { redactParams } from "../shared/redact.ts";
 import type { Notification } from "../shared/notification.ts";

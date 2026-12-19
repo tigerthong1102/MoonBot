@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { chmodSync, mkdtempSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";

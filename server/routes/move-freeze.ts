@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // /api/move/freeze: the desktop app freezes this computer's copy at the move's quiet moment (POST), lifts it when the
 // move can't finish or My Cloud ended (DELETE; `{ automations: "off" }` when another computer is home now), and asks who
 // is still busy (GET); POST /api/move/forget deletes the frozen copy once the move is long done. Every other change a

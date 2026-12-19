@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { useEffect, useState } from "react";
 import { ArrowLeft, ArrowRight, Cable, Network, Users, X } from "lucide-react";
 import { cn } from "@/lib/cn";

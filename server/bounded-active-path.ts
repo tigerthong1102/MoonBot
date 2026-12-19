@@ -24,7 +24,8 @@ function withinRowBytes(value: unknown, max: number): boolean {
   try { return Buffer.byteLength(JSON.stringify(value)) <= max; } catch { return false; }
 }
 
-export function boundedActivePath(state: { messages: Message[]; activeLeafId: string | null; hasMore?: boolean }, limit: number, maxRowBytes: number, requireComplete = false, omitBotText = false): Message[] | null {
+export function boundedActivePath(state: { messages: Message[]; activeLeafId: string | null; hasMore?: boolean }, limit: number, maxRowBytes: number, mode: boolean | "suffix" = false, omitBotText = false): Message[] | null {
+  const requireComplete = mode === true;
   const hasMore = state.hasMore || state.messages.length > limit;
   if (requireComplete && hasMore) return null;
   const tail = state.messages.slice(-limit);
@@ -60,6 +61,10 @@ export function boundedActivePath(state: { messages: Message[]; activeLeafId: st
     if (!line || line.parentId === undefined) return null;
     path.push(line);
     if (!requireComplete && isFreshStart(line)) break;
+    if (mode === "suffix" && path.length === limit) {
+      if (line.parentId && seen.has(line.parentId)) return null;
+      break;
+    }
     id = line.parentId;
   }
   return path.reverse();

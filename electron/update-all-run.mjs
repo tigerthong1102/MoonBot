@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { allowedServerOrigin } from "./server-address.mjs";
 
 /** `giveUpMs`: how long a server may stay unreachable, the two hours a server itself gives a run before calling it cut off.

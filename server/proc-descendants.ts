@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 

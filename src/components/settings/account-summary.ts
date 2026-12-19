@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { useEffect, useState } from "react";
 import type { CloudAccountState, CloudPlanSnapshot } from "../../../electron/cloud-account.mjs";
 import { cloudPlanLabel, cloudPlanView } from "@/lib/cloud-plan";

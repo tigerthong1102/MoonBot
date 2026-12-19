@@ -21,6 +21,6 @@
     <string name="team_wait">En curso…</string>
     <string name="team_note">Cinco análisis y un resumen. Inicia cada paso manualmente.</string>
     <string name="team_auto">Ken elige el equipo y los modelos</string>
-    <string name="team_auto_note">Aprueba cada paso. Puede haber hasta siete.</string>
+    <string name="team_auto_note">Aprueba cada paso. Puede haber hasta 11.</string>
     <string name="team_audit">Revisión independiente</string>
 </resources>

@@ -1244,7 +1244,7 @@ it("resumes a bounded saved profile and rechecks its proof during a grounded req
   expect(lookup.data.lesson).toBeNull();
   await preview();
   expect(f.writer.mock.calls.flat().join(" ")).not.toContain(source.answer);
-}, 120_000);
+}, hostTimeout(120_000));
 
 it("requires individual confirmation for older desktop answers and withdraws them when the source becomes external", async () => {
   const f = await fixture(false, undefined, true);

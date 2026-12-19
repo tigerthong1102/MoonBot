@@ -12,7 +12,7 @@
   </head>
   <body>
     <header>
-      <strong>StartupBot</strong><span id="host" dir="ltr"></span><button class="ui-button" id="accountSecurity" type="button" hidden></button><button class="ui-button" id="logout" type="button" hidden></button>
+      <strong>StartupBot</strong><span id="host" dir="ltr"></span><button class="ui-button" id="reportTitle" type="button" aria-haspopup="dialog" hidden></button><button class="ui-button" id="accountSecurity" type="button" hidden></button><button class="ui-button" id="logout" type="button" hidden></button>
     </header>
     <div id="status" role="status" aria-live="polite"></div>
     <form id="login" hidden autocomplete="off">
@@ -26,7 +26,7 @@
         </div>
         <label for="otp" id="codeLabel"></label>
         <input id="otp" dir="ltr" type="password" autocomplete="one-time-code" maxlength="128" />
-        <label><input type="checkbox" id="save" /> <span id="saving"></span></label>
+        <p id="saving"></p>
       </section>
       <button class="ui-button ui-button-primary" id="loginButton"></button><button class="ui-button" type="submit" id="legacyCode"></button><button class="ui-button" type="button" id="change" hidden></button>
     </form>
@@ -34,19 +34,83 @@
       <nav>
         <select id="threads"></select
         ><button class="ui-button" id="create"></button><button class="ui-button" id="refresh"></button>
+        <button class="ui-button" id="toolsTitle" type="button" aria-haspopup="dialog"></button>
       </nav>
       <section id="history">
         <button class="ui-button" id="older" hidden></button>
         <div id="transcript" role="log" aria-live="polite"></div>
       </section>
       <form id="compose">
-        <label><input type="checkbox" id="consent" /> <span id="terms"></span></label>
+        <label id="sharing" hidden><input type="checkbox" id="consent" /> <span id="terms"></span></label>
         <div>
+          <button class="ui-button" type="button" id="preferences" aria-controls="sharing" aria-expanded="false">
+            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+              <path d="M3 7h3m6 0h9M3 17h9m6 0h3"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/>
+            </svg>
+          </button>
           <textarea dir="auto" rows="2" required id="prompt"></textarea>
+          <button class="ui-button" type="button" id="stopTurn" hidden></button>
           <button class="ui-button ui-button-primary" id="send"></button>
         </div>
       </form>
     </main>
-    <script src="account.js"></script>
+    <dialog id="tools" aria-labelledby="toolsHeading">
+      <div class="report-top">
+        <h2 id="toolsHeading" data-t="tools"></h2>
+        <button class="ui-button" id="closeTools" type="button" data-t="close" autofocus></button>
+      </div>
+      <p id="toolStatus" role="status"></p>
+      <details id="conversationTools">
+        <summary data-t="history"></summary>
+        <form id="findChat">
+          <label for="query" data-t="search"></label>
+          <input required id="query" type="search" maxlength="120" dir="auto">
+          <button class="ui-button" data-t="search"></button>
+        </form>
+        <ul id="hits"></ul>
+        <form id="renameChat">
+          <label for="chatTitle" data-t="rename"></label>
+          <input required id="chatTitle" maxlength="100" dir="auto">
+          <button class="ui-button" data-t="save"></button>
+        </form>
+        <form id="chooseModel">
+          <label for="chatModel" data-t="model"></label>
+          <select id="chatModel" dir="ltr"></select>
+          <button class="ui-button" data-t="save"></button>
+        </form>
+        <div class="tool-actions">
+          <button class="ui-button" id="pin" type="button"></button>
+          <button class="ui-button" id="archive" type="button"></button>
+          <button class="ui-button" id="copyChat" type="button" data-t="copy"></button>
+          <button class="ui-button" id="deleteChat" type="button" data-t="remove"></button>
+        </div>
+        <textarea id="manualCopy" dir="auto" rows="6" readonly hidden></textarea>
+      </details>
+      <details id="aiRoutinePanel"><summary data-t="aiSchedule"></summary><ul id="aiRoutineList"></ul>
+      <form id="aiRoutineForm"><label for="aiPrompt" data-t="aiPrompt"></label><textarea id="aiPrompt" maxlength="2000" required></textarea>
+      <label for="aiTime" data-t="dailyAt"></label><input type="time" id="aiTime" required>
+      <label for="aiRuns" data-t="aiRuns"></label><input type="number" id="aiRuns" min="1" max="30" value="1" required>
+      <button type="submit" class="ui-button" data-t="aiReview"></button></form></details>
+      <details id="reminderPanel"><summary data-t="todayAndReminders"></summary>
+      <ul id="todayList"></ul><p data-t="reminderNote"></p><ul id="reminderList"></ul>
+      <form id="reminderForm"><label for="reminderTitle" data-t="reminderLabel"></label>
+      <input required id="reminderTitle" maxlength="120"><label for="reminderTime" data-t="dailyAt"></label>
+      <input required id="reminderTime" type="time"><span id="reminderZone"></span>
+      <button type="submit" class="ui-button" data-t="addReminder"></button></form></details>
+      <details id="historyPrivacy">
+        <summary data-t="privacy"></summary>
+        <p data-t="eraseHistoryConfirm"></p>
+        <button type="button" id="eraseHistory" class="ui-button" data-t="eraseHistory"></button>
+      </details>
+    </dialog>
+    <dialog id="report" aria-labelledby="reportHeading">
+      <div class="report-top">
+        <h2 id="reportHeading"></h2>
+        <button class="ui-button" id="refreshReport" type="button"></button>
+        <button class="ui-button" id="closeReport" type="button" autofocus></button>
+      </div>
+      <div id="reportBody"></div>
+    </dialog>
+    <script type="module" src="account.js"></script>
   </body>
 </html>

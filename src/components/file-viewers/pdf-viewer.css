@@ -1,4 +1,4 @@
-/* Text layer rules adapted from PDF.js 6.5 web/pdf_viewer.css (Apache-2.0, Mozilla Foundation). */
+/* Modified for StartupBot. */ /* Text layer rules adapted from PDF.js 6.5 web/pdf_viewer.css (Apache-2.0, Mozilla Foundation). */
 [data-pdf-viewer] .textLayer {
   position: absolute;
   --scale-round-x: 1px;

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import type { ServerTextParams } from "../../shared/server-text.ts";
 import type { RuntimeEvent } from "../contracts.ts";
 import { chatNotice, failedNoticeTool, type ChatNoticeKey } from "../chat-notices.ts";

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The upstream handshake is OMB's own, never the engine's: an engine's client adds capability fields a strict server
 // refuses. stdout carries only protocol frames.
 import { redactSecretsInText } from "../shared/redact.ts";

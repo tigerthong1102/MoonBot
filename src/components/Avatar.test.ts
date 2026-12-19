@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
@@ -21,7 +22,7 @@ const renderBot = (bot: Partial<BotAvatarProps["bot"]>) =>
 
 describe("MausAvatar body", () => {
   it("uses the approved StartupBot artwork when no body is given", () => {
-    expect(render({})).toContain('src="/startupbot-icon-192.png"');
+    expect(render({})).toContain('src="/startupbot-mascot-192.png"');
   });
 
   it("draws every shape but the flat cursor with the Open Bot Avatar engine", () => {
@@ -49,7 +50,7 @@ describe("MausAvatar body", () => {
     // SAFETY: "hexagram" is deliberately not a MascotBodyId, to exercise the runtime fallback for persisted or streamed
     // data.
     expect(render({ bodyId: "hexagram" as MausAvatarProps["bodyId"] })).toContain(
-      'src="/startupbot-icon-192.png"',
+      'src="/startupbot-mascot-192.png"',
     );
   });
 
@@ -74,10 +75,10 @@ describe("mascot facial feature colors", () => {
     }
   });
 
-  it("preserves the default logo and cuts unpainted festival faces from their bodies", () => {
-    expect(renderBot({ color: "chrome", mascotFaceColor: null })).toContain('src="/startupbot-icon-192.png"');
+  it("preserves the default mascot and cuts unpainted festival faces from their bodies", () => {
+    expect(renderBot({ color: "chrome", mascotFaceColor: null })).toContain('src="/startupbot-mascot-192.png"');
     expect(renderBot({ mascotBody: "ghost" })).toContain("<mask");
-    expect(renderBot({})).toContain('src="/startupbot-icon-192.png"');
+    expect(renderBot({})).toContain('src="/startupbot-mascot-192.png"');
   });
 
   it("does not paint features over an uploaded image", () => {
@@ -88,11 +89,11 @@ describe("mascot facial feature colors", () => {
 });
 
 describe("BotAvatar's two avatar outcomes", () => {
-  it("uses StartupBot's approved logo for its uncustomized helper and preserves chosen avatars", () => {
-    expect(renderBot({ defaultBot: {} })).toContain('src="/startupbot-icon-192.png"');
+  it("uses StartupBot's distinct mascot for its uncustomized helper and preserves chosen avatars", () => {
+    expect(renderBot({ defaultBot: {} })).toContain('src="/startupbot-mascot-192.png"');
     const uploaded = renderBot({ defaultBot: {}, avatarUrl: "/api/attachments/own.png", avatarCrop: "circle" });
     expect(uploaded).toContain('src="/api/attachments/own.png"');
-    expect(uploaded).not.toContain('src="/startupbot-icon-192.png"');
+    expect(uploaded).not.toContain('src="/startupbot-mascot-192.png"');
     expect(renderBot({ defaultBot: {}, mascotBody: "star" })).toContain('data-object-body="star"');
   });
 
@@ -125,13 +126,13 @@ describe("BotAvatar's two avatar outcomes", () => {
 
   it("renders the gradient mascot when the crop is mascot, image or not", () => {
     const markup = renderBot({ avatarUrl: "/api/attachments/cat.webp", avatarCrop: "mascot" });
-    expect(markup).toContain('src="/startupbot-icon-192.png"');
+    expect(markup).toContain('src="/startupbot-mascot-192.png"');
     expect(markup).not.toContain("<svg");
   });
 
   it("falls back to the gradient mascot when a flat crop has no valid image", () => {
     const markup = renderBot({ avatarUrl: undefined, avatarCrop: "circle" });
-    expect(markup).toContain('src="/startupbot-icon-192.png"');
+    expect(markup).toContain('src="/startupbot-mascot-192.png"');
     expect(markup).not.toContain("<svg");
   });
 });

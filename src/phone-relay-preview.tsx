@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Dev-only gallery of Remote access with the end-to-end phone connection, served at /phone-relay-preview.html; not in
 // the packaged app. It mounts the real Devices page and pairing screen over a fake companion bridge.
 // ?view=phones|qr&e2e=on|off&relay=connected|off&skin=midnight|daylight&lang=de

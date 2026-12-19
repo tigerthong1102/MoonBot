@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { useCallback, useMemo, useState, type CSSProperties } from "react";
 import { List } from "lucide-react";
 import { Switch } from "./SettingsPrimitives";

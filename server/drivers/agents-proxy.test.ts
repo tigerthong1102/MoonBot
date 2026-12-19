@@ -1,4 +1,4 @@
-// Spawns the agents proxy exactly as a driver's mcpServers entry does, against a stub of /api/internal.
+/* Modified for StartupBot. */ // Spawns the agents proxy exactly as a driver's mcpServers entry does, against a stub of /api/internal.
 import { spawn, type ChildProcess } from "node:child_process";
 import { createServer, type Server } from "node:http";
 import { dirname, join } from "node:path";

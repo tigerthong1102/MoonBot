@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import type { CloudAccountState } from "../../electron/cloud-account.mjs";
 import { track } from "@/lib/analytics";
 import { teamPeoplePage } from "@/lib/app-links";

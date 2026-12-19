@@ -33,6 +33,30 @@ const open = () => {
 const menuItem = (label: string) => [...document.querySelectorAll<HTMLButtonElement>("[data-thread-overlay] button")].find((button) => button.textContent?.trim() === label);
 
 describe("the heading of a room thread beside its feed", () => {
+  it("returns focus to the thread actions trigger after dismissing Status", () => {
+    open();
+    const trigger = document.querySelector<HTMLButtonElement>("[data-thread-actions]")!;
+    const item = document.querySelector<HTMLButtonElement>("[data-thread-status]")!;
+    item.focus();
+    act(() => item.click());
+    act(() => document.querySelector<HTMLButtonElement>("dialog footer button")!.click());
+    expect(document.querySelector("dialog")).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it("opens Status from the selected thread menu and keeps the room's other task out", () => {
+    open();
+    const status = document.querySelector<HTMLButtonElement>("[data-thread-status]")!;
+    expect(status.textContent).toBe("Status");
+    act(() => status.click());
+    expect(document.querySelector("[data-thread-overlay]")).toBeNull();
+    expect(document.querySelector("dialog")?.textContent).toContain("Logo files");
+    act(() => root!.render(createElement(ThreadPanelHeading, {
+      group, task: group.tasks![0]!, messages: [], working: false, onClose: vi.fn(),
+    })));
+    expect(document.querySelector("dialog")).toBeNull();
+  });
+
   it("on a team, says who reads the thread only when its room's own header is not beside it", () => {
     fixture.team = true;
     try {

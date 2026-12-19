@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Privacy invariants: the helper model is unset by default, never replaces an engine that can write the job itself, and
 // never writes for a bot whose own engine is disallowed or whose helperModel switch is anything but absent or true.
 import { randomUUID } from "node:crypto";

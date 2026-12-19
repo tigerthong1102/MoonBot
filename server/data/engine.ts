@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The binding loads on first use through a dynamic require so esbuild never bundles it (the packaged app ships no
 // node_modules). DuckDB's interrupt() is per connection, so each connection runs one statement at a time.
 import { existsSync, mkdirSync } from "node:fs";

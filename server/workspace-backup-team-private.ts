@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Security: every member reads "only you, not Acme's admins", and a Team Cloud's export is its Owner's. So the export leaves
 // out what is one member's alone, decided from the records of who opened each conversation, never from a line's text.
 import { existsSync, lstatSync, readdirSync, readFileSync } from "node:fs";

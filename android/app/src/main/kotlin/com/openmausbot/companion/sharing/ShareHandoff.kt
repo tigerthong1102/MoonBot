@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 package com.openmausbot.companion.sharing
 
 import com.openmausbot.companion.ui.ShareLoadException

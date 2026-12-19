@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Only the RFB WebSocket crosses the container boundary: container-controlled JavaScript on the app's origin would reach the person's workspace.
 import { createHash } from "node:crypto";
 import { request, type IncomingMessage } from "node:http";

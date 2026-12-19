@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { upstreamServiceHost } from "../shared/service-hosts.mjs";
 
 const TOKEN = /^[0-9a-f]{64}$/;

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { openUserSignIn } from "@/lib/user-sign-in";
 import { useEffect, useState } from "react";
 import { useStoreDispatch } from "@/state/store-select";

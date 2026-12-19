@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import type { InstanceConfig } from "./contracts.ts";
 import { CLAUDE_MODEL_ID } from "./drivers/claude-model-extras.ts";
 import { STATIC_CODEX_MODELS } from "./drivers/codex-catalog.ts";

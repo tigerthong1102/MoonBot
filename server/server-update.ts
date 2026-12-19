@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The server's half of the Update server button. A server in a container cannot replace its own image, so it only leaves
 // a file in the request folder its host gave it; root's deploy/update-runner.sh on the host sees the file, runs update.sh
 // as an owner would and writes how that ended into the status folder, which this container sees read-only.

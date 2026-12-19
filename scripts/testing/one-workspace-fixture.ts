@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The desktop window onto My Cloud, in a real headless Chrome, with main's own handlers: the home window
 // (electron/home-window.mjs), its IPC, the startup screen, the permission rule, and main.mjs's own chat-link delivery,
 // against the two real servers of cloud-send-fixture.ts. Chrome stands in for Electron: each window is a Chrome tab

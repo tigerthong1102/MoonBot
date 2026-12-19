@@ -31,6 +31,7 @@ struct ChatView: View {
     @State private var draftRetry = 0
     @State private var verifiedDraft: DraftRequest?
     @State private var permissionRequest: SendApproval?
+    @State private var deferredSharing = false
     @State private var draftScope: CompanionClient.DraftScope?
     @State private var draftUnavailable = false
     @State private var excludedDraft: String?
@@ -159,7 +160,7 @@ struct ChatView: View {
     @State private var islandVisible = false
     @State private var facePhase: CGFloat = 0
 
-    @AppStorage(PrefKey.islandIntro) private var islandIntro = IslandIntro.oncePerBot.rawValue
+    @AppStorage(PrefKey.islandIntro) private var islandIntro = IslandIntro.defaultValue.rawValue
     @AppStorage(PrefKey.islandSeen) private var islandSeen = ""
     @AppStorage(PrefKey.activityDetail) private var activityDetail = ActivityDetail.full.rawValue
     @AppStorage(PrefKey.quickReplies) private var quickReplies = ""
@@ -310,7 +311,7 @@ struct ChatView: View {
                 }
                 .task {
                     guard CompanionLayout.supportsIslandPresentation, !reduceMotion else { return }
-                    let intro = IslandIntro(rawValue: islandIntro) ?? .oncePerBot
+                    let intro = IslandIntro(rawValue: islandIntro) ?? .defaultValue
                     switch intro {
                     case .never:
                         return
@@ -455,6 +456,7 @@ struct ChatView: View {
             cancelThreadOpen()
         }
         .onChange(of: session.clientRevision) { _, _ in
+            deferredSharing = false
             permissionRequest = nil
             textImport = nil
             cancelThreadOpen()
@@ -509,18 +511,6 @@ struct ChatView: View {
 
     var body: some View {
         conversation
-        .alert(Text("sharing", tableName: "ProductPrivacy"),
-               isPresented: Binding(get: { permissionRequest != nil }, set: { if !$0 { permissionRequest = nil } }),
-               presenting: permissionRequest) { approval in
-            Button(role: .cancel) { permissionRequest = nil } label: { Text("decline", tableName: "ProductPrivacy") }
-            Button {
-                guard let accepted = SendApproval.take(&permissionRequest, id: approval.id, context: sendContext),
-                      !selectedThreadWasRemoved else { return }
-                submit(accepted.explicitText, commandQuery: accepted.commandQuery, approving: accepted.context.request.revision)
-            } label: { Text("allowAndSend", tableName: "ProductPrivacy") }
-        } message: { _ in
-            Text("disclosure", tableName: "ProductPrivacy")
-        }
         .sheet(isPresented: $showingTasks) {
             if current.supportsTasks {
                 TaskManagerView(chat: current) { selectedThreadId = $0 }
@@ -595,11 +585,10 @@ struct ChatView: View {
 
             Spacer(minLength: 4)
 
-            if case .bot = current {
+            if case .bot = current, !session.isMobileAccount {
                 GlassButton(systemImage: "display", size: 44, weight: .medium) {
                     showingComputer = true
                 }
-                .disabled(session.isMobileAccount)
                 .accessibilityLabel("Watch \(current.name)'s computer")
             } else {
                 Color.clear.frame(width: 44, height: 44)
@@ -652,8 +641,9 @@ struct ChatView: View {
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(Color.primary)
                         .lineLimit(1)
-                    if current.supportsTasks || !current.subtitle.isEmpty {
-                        Text(current.supportsTasks ? current.threadTitle : current.subtitle)
+                    let detail = current.supportsTasks ? current.threadTitle : current.subtitle
+                    if !detail.isEmpty && detail != current.name {
+                        Text(detail)
                             .font(.system(size: 13))
                             .foregroundStyle(Color.secondary)
                             .lineLimit(1)
@@ -776,10 +766,12 @@ struct ChatView: View {
                 id: "settings", systemImage: "gearshape", title: session.isMobileAccount ? "Model" : "Bot settings",
                 subtitle: session.isMobileAccount ? "Choose a model for this thread" : "Model, profile, voice and notifications"
             ) { showingProfile = true })
-            out.append(PlusAction(
-                id: "computer", systemImage: "display", title: "Watch computer",
-                subtitle: "Live view of what \(bot.name) is doing", disabled: session.isMobileAccount
-            ) { showingComputer = true })
+            if !session.isMobileAccount {
+                out.append(PlusAction(
+                    id: "computer", systemImage: "display", title: "Watch computer",
+                    subtitle: "Live view of what \(bot.name) is doing"
+                ) { showingComputer = true })
+            }
         }
         if case let .room(room) = current, room.dm != true {
             out.append(PlusAction(
@@ -823,7 +815,7 @@ struct ChatView: View {
                 subtitle: "Stop the current turn", destructive: true
             ) { Task { await session.interrupt(bot: bot) } })
         }
-        return out
+        return session.isMobileAccount ? out.filter { $0.id != "photos" } : out
     }
 
     private func startsANewStretch(at index: Int, in rows: [TranscriptRow]) -> Bool {
@@ -841,6 +833,11 @@ struct ChatView: View {
 
     private var supportsCouncil: Bool {
         if case let .room(room) = current { return room.councilAvailable == true && room.dm != true }
+        return false
+    }
+
+    private var supportsBoard: Bool {
+        if case let .room(room) = current { return supportsCouncil && room.kenBoardAvailable == true }
         return false
     }
 
@@ -985,6 +982,11 @@ struct ChatView: View {
         let submittedDraft = submission.submittedDraft
         let text = submission.text
         let modeAtSend = explicitText == nil && supportsCouncil ? council : .off
+        guard explicitText != nil || council == .off || supportsCouncil else { return }
+        guard explicitText != nil || !council.hasBoard || supportsBoard else { return }
+        if explicitText == nil, council.hasTwin {
+            guard case let .room(room) = current, room.kenBoardState != nil else { return }
+        }
         guard modeAtSend == .off || (!text.isEmpty && attachments.isEmpty) else { return }
         let outgoingAttachments = submission.attachments
         let chatAtSend = current
@@ -1006,7 +1008,7 @@ struct ChatView: View {
             session.allowAI(true, for: revision)
             guard session.allowsAI else { return }
         } else if !session.allowsAI {
-            guard permissionRequest == nil else { return }
+            deferredSharing = false
             permissionRequest = SendApproval(context: sendContext, explicitText: explicitText, commandQuery: commandQuery)
             return
         }
@@ -1057,6 +1059,7 @@ struct ChatView: View {
                 session.actionError = nil
                 return
             }
+            ProductAnalytics.log(.message)
             if threadId != chatAtSend.threadId {
                 if let submittedDraft { threadDrafts[chatAtSend.threadId]?.acknowledge(submittedDraft) }
                 if threadDrafts[chatAtSend.threadId]?.attachments.map(\.id) == outgoingAttachments.map(\.id) {
@@ -1342,25 +1345,62 @@ struct ChatView: View {
             .font(.footnote)
     }
 
+    private var showsSharingAction: Bool {
+        !session.allowsAI && !deferredSharing && (canSend || permissionRequest != nil)
+    }
+
+    private var sharingAction: some View {
+        let context = sendContext
+        let pending = permissionRequest
+        return VStack(alignment: .leading, spacing: 4) {
+            if let text = pending?.explicitText {
+                Text(verbatim: text).lineLimit(2)
+            }
+            ViewThatFits(in: .vertical) {
+                sharingDisclosure
+                ScrollView { sharingDisclosure }.frame(height: 100)
+            }
+            .frame(maxHeight: 110)
+            HStack {
+                Button {
+                    deferredSharing = true
+                    permissionRequest = nil
+                } label: {
+                    Text("decline", tableName: "ProductPrivacy").frame(minHeight: 44)
+                }
+                Spacer()
+                Button {
+                    guard !selectedThreadWasRemoved, context.request.active, context == sendContext else { return }
+                    if let pending {
+                        guard let accepted = SendApproval.take(&permissionRequest, id: pending.id, context: context) else { return }
+                        submit(accepted.explicitText, commandQuery: accepted.commandQuery, approving: context.request.revision)
+                    } else {
+                        submit(approving: context.request.revision)
+                    }
+                } label: {
+                    Text("allowAndSend", tableName: "ProductPrivacy").frame(minHeight: 32)
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(sendingMessage || preparingAttachments || (session.isMobileAccount && current.busy))
+            }
+        }
+        .padding(.horizontal, 8)
+        .onChange(of: context) { _, _ in permissionRequest = nil }
+        .onDisappear { permissionRequest = nil }
+    }
+
+    private var sharingDisclosure: some View {
+        Text("sendDisclosure", tableName: "ProductPrivacy")
+            .font(.footnote)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
     private var composer: some View {
         VStack(spacing: 6) {
-            if supportsCouncil {
-                HStack(spacing: 8) {
-                    Toggle("AI council", isOn: Binding(
-                        get: { council != .off },
-                        set: { council = $0 ? .independent : .off }
-                    ))
-                    if council != .off {
-                        Toggle("Include critique round", isOn: Binding(
-                            get: { council == .critique },
-                            set: { council = $0 ? .critique : .independent }
-                        ))
-                    }
-                }
-                .toggleStyle(.button)
-                .controlSize(.small)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .disabled(preparingAttachments || sendingMessage || (council == .off && !attachments.isEmpty))
+            if supportsCouncil, case let .room(room) = current {
+                KenCouncilControls(room: room, selection: $council)
+                    .id(threadId)
+                    .disabled(preparingAttachments || sendingMessage || (council == .off && !attachments.isEmpty))
             }
 
             if preparingAttachments || sendingMessage {
@@ -1483,6 +1523,7 @@ struct ChatView: View {
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
 
+            if showsSharingAction { sharingAction }
             GlassGroup(spacing: 10) {
                 HStack(alignment: .bottom, spacing: 10) {
                     Button {
@@ -1574,26 +1615,28 @@ struct ChatView: View {
                         .padding(.bottom, 6)
                         .accessibilityLabel(dictation.isListening ? "Stop dictation" : "Start dictation")
 
-                        Button { submit() } label: {
-                            Image(systemName: "arrow.up")
-                                .font(.system(size: 15, weight: .bold))
-                                .foregroundStyle(canSend ? Color.white : Color.secondary)
-                                .frame(width: 32, height: 32)
-                                .background(
-                                    Circle().fill(canSend ? BubbleColor.mine : Color.secondary.opacity(0.18))
-                                )
-                                .frame(width: 44, height: 44)
-                                .contentShape(Rectangle())
+                        if !showsSharingAction {
+                            Button { submit() } label: {
+                                Image(systemName: "arrow.up")
+                                    .font(.system(size: 15, weight: .bold))
+                                    .foregroundStyle(canSend ? Color.white : Color.secondary)
+                                    .frame(width: 32, height: 32)
+                                    .background(
+                                        Circle().fill(canSend ? BubbleColor.mine : Color.secondary.opacity(0.18))
+                                    )
+                                    .frame(width: 44, height: 44)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(!canSend)
+                            .animation(.easeOut(duration: 0.15), value: canSend)
+                            .accessibilityLabel(
+                                session.isMobileAccount && current.busy
+                                    ? "Wait for this turn to finish"
+                                    : willQueue ? "Queue this message for when the turn finishes"
+                                    : current.busy ? "Send into the running turn" : "Send message"
+                            )
                         }
-                        .buttonStyle(.plain)
-                        .disabled(!canSend)
-                        .animation(.easeOut(duration: 0.15), value: canSend)
-                        .accessibilityLabel(
-                            session.isMobileAccount && current.busy
-                                ? "Wait for this turn to finish"
-                                : willQueue ? "Queue this message for when the turn finishes"
-                                : current.busy ? "Send into the running turn" : "Send message"
-                        )
                     }
                     .frame(minHeight: 44)
                     .glassCapsule(interactive: false)
@@ -1633,6 +1676,10 @@ struct MessageRow: View {
     var body: some View {
         VStack(alignment: message.role == .user ? .trailing : .leading, spacing: 6) {
             content
+
+            if session.isMobileAccount, message.needsComputerHelp {
+                ComputerHelp().id(message.id)
+            }
 
             if let comm = message.comm {
                 Label(message.tool?.name ?? "Messaged \(comm.withName)", systemImage: "arrow.up.right.bubble")
@@ -1795,7 +1842,11 @@ struct TextBubble: View {
     let openLink: (URL, Message) -> OpenURLAction.Result
 
     private var attachedContent: AttachedMessageContent {
-        AttachedMessageContent.parse(message.text ?? "")
+        let text = message.text ?? ""
+        if message.role == .user, case let .room(room) = chat, room.councilAvailable == true {
+            return AttachedMessageContent.parse(RoomCouncilMode.question(text))
+        }
+        return AttachedMessageContent.parse(text)
     }
 
     private var parsedDiff: (filename: String, diff: String)? {

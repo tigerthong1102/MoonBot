@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import module from "node:module";
 import { app } from "electron";
 

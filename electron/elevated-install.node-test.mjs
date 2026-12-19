@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The root script runs through a real shell here, with a recording apt-get standing in for the package manager.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";

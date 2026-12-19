@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Design ported from Hermes Agent's background skill review
 // (agent/background_review.py, MIT, Copyright (c) 2025 Nous Research): the
 // step counter and its reset on a skill change, the review after a delivered

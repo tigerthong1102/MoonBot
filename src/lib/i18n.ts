@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { directionOf, languageCandidates } from "../../shared/localization/languages.ts";
 import { productName } from "@/lib/brand";
 import { en, loadLocalePack, localeChoices, localePacks, locales, type LocaleKey, type LocalePack } from "@/locales";

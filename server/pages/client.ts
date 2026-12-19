@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import type { PageFile } from "./bundle.ts";
 import { pagesAuthHeaders, type PagesAccess } from "./access.ts";
 

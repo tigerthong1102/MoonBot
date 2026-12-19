@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // An unanswered computer call may have completed its side effect. Losing the response must not cause the
 // unattended run to replay it.
 import { RUN_COMPUTER_LINES, type CloudComputerRecoveryState } from "../../shared/cloud-computer-recovery.ts";

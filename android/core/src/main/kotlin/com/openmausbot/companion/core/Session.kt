@@ -9,6 +9,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -17,6 +18,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -897,68 +899,131 @@ class Session(
         endpointRefreshJob = null
     }
 
-    private suspend fun runStream(forceSnapshot: Boolean = false) {
+    private val accountSends = MutableStateFlow(0L)
+
+    // A proxy can accept the event stream but hold its greeting. Snapshot reads
+    // share the same authenticated client and are scoped to this stream attempt.
+    private suspend fun collectUpdates(
+        activeClient: CompanionClient,
+        since: String?,
+        available: suspend () -> Unit,
+        consume: suspend (StreamFrame) -> Unit,
+    ) = coroutineScope {
+        val recovery = if (activeClient.connection.isMobileAccount) launch {
+            var interval = 2_000L
+            var seen = accountSends.value
+            while (isActive) {
+                val sent = withTimeoutOrNull(interval) { accountSends.first { it != seen } }
+                if (sent != null) seen = sent
+                hydrate(null, activeClient)
+                currentCoroutineContext().ensureActive()
+                if (client !== activeClient) return@launch
+                available()
+                interval = if (sent != null) 4_000L else minOf(interval * 2, 20_000L)
+            }
+        } else null
+        try {
+            eventsFn(activeClient, since, screenWatchers > 0).collect { frame ->
+                if (frame.frame is Frame.Hello) recovery?.cancelAndJoin()
+                consume(frame)
+            }
+        } finally {
+            recovery?.cancel()
+        }
+    }
+
+    private suspend fun runStream(forceSnapshot: Boolean = false) = coroutineScope {
+        var confirmation: Job? = null
+        suspend fun available() {
+            confirmation?.cancelAndJoin()
+            confirmation = null
+            currentCoroutineContext().ensureActive()
+            _status.value = Status.Live
+        }
         var fresh = forceSnapshot
-        while (currentCoroutineContext().isActive) {
-            val activeClient = client ?: return
-            _status.value = Status.Connecting
+        var firstAttempt = true
+        while (isActive) {
+            val activeClient = client ?: return@coroutineScope
+            val account = activeClient.connection.isMobileAccount
+            if (firstAttempt || !account) _status.value = Status.Connecting
+            firstAttempt = false
             var receivedHello = false
-            try {
+            var liveSince: kotlin.time.TimeMark? = null
+            val failure = try {
                 activeClient.connection.serverEnvironmentId?.let { expected ->
                     // Fail closed before sending the bearer if the address serves a new workspace.
                     if (activeClient.environment().environmentId != expected) {
+                        confirmation?.cancel()
                         _status.value = Status.Unauthorized
-                        return
+                        return@coroutineScope
                     }
                 }
                 val since = if (fresh) null else _state.value.cursor
-                eventsFn(activeClient, since, screenWatchers > 0)
-                    .collect { frame ->
-                        currentCoroutineContext().ensureActive()
-                        reconnectDelaySeconds = 0
+                collectUpdates(activeClient, since, ::available) { frame ->
+                    currentCoroutineContext().ensureActive()
+                    if (!account) reconnectDelaySeconds = 0
 
-                        when (val payload = frame.frame) {
-                            is Frame.Hello -> {
-                                receivedHello = true
-                                if (!payload.resumed) {
-                                    hydrate(payload.cursor, activeClient)
-                                }
-                                fresh = false
-                                _status.value = Status.Live
-                                promoteWorkingRoute()
-                                refreshConnectionMetadata(activeClient)
+                    when (val payload = frame.frame) {
+                        is Frame.Hello -> {
+                            receivedHello = true
+                            if (!payload.resumed) {
+                                hydrate(payload.cursor, activeClient)
                             }
-                            else -> {
-                                _state.update { it.apply(frame) }
-                                if (payload is Frame.Notify) {
-                                    notificationSink.deliver(payload.notification, frame.seq, activeClient.connection.id, activeClient.connection.name)
-                                }
-                                notificationSink.setBadge(_state.value.unreadCount)
-                                _state.update { it.advance(frame.seq) }
+                            fresh = false
+                            if (liveSince == null) liveSince = kotlin.time.TimeSource.Monotonic.markNow()
+                            available()
+                            promoteWorkingRoute()
+                            refreshConnectionMetadata(activeClient)
+                        }
+                        else -> {
+                            _state.update { it.apply(frame) }
+                            if (payload is Frame.Notify) {
+                                notificationSink.deliver(payload.notification, frame.seq, activeClient.connection.id, activeClient.connection.name)
                             }
+                            notificationSink.setBadge(_state.value.unreadCount)
+                            _state.update { it.advance(frame.seq) }
                         }
                     }
+                }
                 if (!receivedHello) throw MissingStreamHelloException()
-                _status.value = Status.Offline("Lost the connection.")
+                null
             } catch (error: Throwable) {
                 if (!currentCoroutineContext().isActive || error is kotlinx.coroutines.CancellationException) {
-                    return
+                    return@coroutineScope
                 }
                 val apiError = error as? APIError
                 if (apiError?.isUnauthorized == true) {
+                    confirmation?.cancel()
                     _status.value = Status.Unauthorized
-                    return
+                    return@coroutineScope
                 }
-                _status.value = Status.Offline(failureMessage(error))
+                error
             }
 
-            if (!currentCoroutineContext().isActive) return
+            currentCoroutineContext().ensureActive()
+            if (account && _status.value == Status.Live) {
+                if (confirmation == null) confirmation = launch {
+                    delay(4_000)
+                    gate.withLock {
+                        currentCoroutineContext().ensureActive()
+                        if (client === activeClient) {
+                            _status.compareAndSet(Status.Live, Status.Offline("Lost the connection."))
+                        }
+                    }
+                }
+            } else if (!account || _status.value !is Status.Offline) {
+                _status.value = Status.Offline(failure?.let { failureMessage(it) } ?: "Lost the connection.")
+            }
+            if (account && (liveSince?.elapsedNow()?.inWholeSeconds ?: 0) >= 15) {
+                reconnectDelaySeconds = 0
+                continue
+            }
             reconnectDelaySeconds = if (reconnectDelaySeconds == 0L) 1L else minOf(reconnectDelaySeconds * 2, 15L)
             delay(reconnectDelaySeconds * 1_000)
         }
     }
 
-    private suspend fun hydrate(cursor: String, activeClient: CompanionClient) {
+    private suspend fun hydrate(cursor: String?, activeClient: CompanionClient) {
         val fleet = hydrateFn(activeClient, 50)
         val preview = gate.withLock {
             currentCoroutineContext().ensureActive()
@@ -974,7 +1039,7 @@ class Session(
         }
     }
 
-    private suspend fun installFleet(fleet: Fleet, cursor: String, activeClient: CompanionClient) {
+    private suspend fun installFleet(fleet: Fleet, cursor: String?, activeClient: CompanionClient) {
         val waiting = mutableMapOf<String, ThreadPage>()
         val owners = fleet.bots.map { it.threadId to it.tasks.orEmpty() } + fleet.groups.map { it.threadId to it.tasks.orEmpty() }
         for ((selected, tasks) in owners) for (task in tasks) {
@@ -988,9 +1053,16 @@ class Session(
             currentCoroutineContext().ensureActive()
             if (client !== activeClient) throw CancellationException("The originating computer changed")
             val mobile = activeClient.connection.serverEnvironmentId?.startsWith("startupbot-mobile:") == true
-            _state.update { it.hydrate(fleet, waiting).resetCursor(cursor, replayMobileText = mobile) }
+            _state.update { current ->
+                if (cursor == null && current.bots == fleet.bots && current.rooms == fleet.groups && current.streaming.isEmpty()) return@update current
+                val snapshot = current.hydrate(fleet, waiting)
+                val next = if (mobile) snapshot.retainAccountPages(current) else snapshot
+                if (cursor != null) next.resetCursor(cursor, replayMobileText = mobile)
+                else next.copy(streaming = emptyMap())
+            }
             notificationSink.setBadge(_state.value.unreadCount)
         }
+        if (cursor == null && _status.value == Status.Live) return
         scope.launch {
             _steeringInstanceIds.value = try {
                 instancesFn(activeClient)
@@ -1256,6 +1328,7 @@ class Session(
             )
             if (client !== activeClient) return false
             val queueRevision = if (to is Chat.BotChat) _state.value.botQueueRevision else null
+            if (activeClient.connection.isMobileAccount) accountSends.update { it + 1 }
             val receipt = activeClient.send(message, destination, sendId)
             currentCoroutineContext().ensureActive()
             if (client !== activeClient) return false
@@ -1263,6 +1336,7 @@ class Session(
                 if (client !== activeClient) false else {
                     record(receipt, text.trim().ifEmpty { message }, to.threadId, queueRevision)
                     attachmentSendIds.remove(key)
+                    if (activeClient.connection.isMobileAccount) accountSends.update { it + 1 }
                     _actionError.value = null
                     true
                 }
@@ -1505,9 +1579,13 @@ class Session(
         }
     }
 
-    suspend fun createBot(): Bot? = requestCurrent(apply = { bot ->
+    suspend fun createBot(language: String = java.util.Locale.getDefault().toLanguageTag()): Bot? = requestCurrent(apply = { bot ->
         _state.update { it.apply(Frame.Bot(bot)) }
-    }) { it.createBot() }
+    }) { it.createBot(language) }
+
+    suspend fun addAdvisors(current: Room, ids: List<String>): Room? = requestCurrent(apply = { room ->
+        _state.update { it.apply(Frame.Room(room)) }
+    }) { it.addAdvisors(current, ids) }
 
     suspend fun createRoom(name: String?, memberIds: List<String>): Room? = requestCurrent(apply = { room ->
         _state.update { it.apply(Frame.Room(room)) }
@@ -1646,25 +1724,26 @@ class Session(
                 landing.merge(page, it, leafAtRequest)
             }
         }
-        val rendered = gate.withLock {
+        val initialLeaf = gate.withLock {
             if (client !== activeClient) throw CancellationException("The originating computer changed")
-            landing.isRendered(_state.value)
+            if (landing.isRendered(_state.value)) return
+            landing.leaf(_state.value)
         }
-        if (rendered) return
-        var leafAtRequest = gate.withLock { landing.leaf(_state.value) }
-        var page = activeClient.messagesAround(hit.threadId, hit.messageId)
-        currentCoroutineContext().ensureActive()
-        gate.withLock {
-            if (client !== activeClient) throw CancellationException("The originating computer changed")
-            mergeSearchPage(page, leafAtRequest)
+        if (!activeClient.connection.isMobileAccount || initialLeaf == null) {
+            val page = activeClient.messagesAround(hit.threadId, hit.messageId)
+            currentCoroutineContext().ensureActive()
+            gate.withLock {
+                if (client !== activeClient) throw CancellationException("The originating computer changed")
+                mergeSearchPage(page, initialLeaf)
+            }
         }
         while (true) {
             val cursor = gate.withLock {
                 if (client !== activeClient) throw CancellationException("The originating computer changed")
                 landing.next(_state.value)
             } ?: return
-            leafAtRequest = gate.withLock { landing.leaf(_state.value) }
-            page = when (cursor) {
+            val leafAtRequest = gate.withLock { landing.leaf(_state.value) }
+            val page = when (cursor) {
                 SearchHistoryCursor.Latest -> activeClient.messages(hit.threadId, limit = 200)
                 is SearchHistoryCursor.Around -> activeClient.messagesAround(hit.threadId, cursor.messageId, limit = 200)
             }

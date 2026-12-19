@@ -25,17 +25,36 @@ struct PlanTeamView: View {
     @State private var failed = false
     @State private var business = ""
     @State private var custom = ""
+    @State private var area = ""
+    @State private var competitors = ""
+    @State private var suggest = false
     @State private var amendment = ""
     private var correction: String? {
         let value = amendment.trimmingCharacters(in: .whitespacesAndNewlines)
         return value.isEmpty ? nil : value
     }
     private var typedBrief: String {
-        guard model.isEmpty, !business.isEmpty else { return brief }
-        let label = businessName(business, custom, locale)
-        guard !brief.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, CompanySetup.validField(label, limit: 100)
-        else { return "" }
-        return String(localized: "Business type", locale: locale) + " · " + label + "\n" + brief
+        guard model.isEmpty else { return brief }
+        guard !brief.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return "" }
+        var parts: [String] = []
+        if !business.isEmpty {
+            let label = businessName(business, custom, locale)
+            guard CompanySetup.validField(label, limit: 100) else { return "" }
+            parts.append(String(localized: "Business type", locale: locale) + " · " + label)
+        }
+        if !competitors.isEmpty {
+            guard let names = CompanyAction.marketField(competitors, 180) else { return "" }
+            parts.append(String(localized: "business.marketTitle", locale: locale) + " · " + names)
+        }
+        parts.append(brief)
+        if suggest {
+            guard let saved = CompanyAction.validArea(area) else { return "" }
+            parts.append(String(localized: "business.marketPrompt", locale: locale).replacingOccurrences(of: "◇", with: saved))
+        } else if !area.isEmpty {
+            guard let saved = CompanyAction.validArea(area) else { return "" }
+            parts.append(String(localized: "business.marketArea", locale: locale) + " · " + saved)
+        }
+        return parts.joined(separator: "\n")
     }
 
     var body: some View {
@@ -50,6 +69,17 @@ struct PlanTeamView: View {
                 Toggle("business.remember", isOn: $remember)
                     .accessibilityIdentifier("ken-save-progress")
                 BusinessTypePicker(selection: $business, custom: $custom, optional: true)
+                DisclosureGroup("business.marketTitle") {
+                    KenLabeledField(title: "business.marketArea", text: $area, axis: .vertical, identifier: "team-area")
+                    KenLabeledField(title: "business.marketName", text: $competitors, axis: .vertical, identifier: "team-competitors")
+                    Toggle("business.marketAsk", isOn: $suggest)
+                        .accessibilityIdentifier("team-competitor-suggestions")
+                    if suggest {
+                        let text = String(localized: "business.marketPrompt", locale: locale)
+                        Text(verbatim: text.replacingOccurrences(of: "◇", with: CompanyAction.validArea(area) ?? "…"))
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
+                }
             }
             let start = PlanTeamReview(account: account, plan: plan, model: model, brief: typedBrief, adaptive: model.isEmpty, saveProgress: remember)
             Button { run(start, .step) } label: {
@@ -163,7 +193,7 @@ struct PlanTeamView: View {
             .onChange(of: plan.models) { automatic = false; confirming = false }
             .onChange(of: plan.active) { if !plan.active { automatic = false; confirming = false } }
         if team.stopped || team.completed || team.uncertain || team.saveProgress {
-            Button { review = nil; failed = false; business = ""; custom = ""; amendment = ""; remember = false; saved = nil } label: { Text("Clear review", tableName: "StartupBotMobile") }
+            Button { review = nil; failed = false; business = ""; custom = ""; competitors = ""; area = ""; suggest = false; amendment = ""; remember = false; saved = nil } label: { Text("Clear review", tableName: "StartupBotMobile") }
                 .disabled(running != nil)
         }
     }

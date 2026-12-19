@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import type { Coordinator } from "../coordinator.ts";
 import { routineBots as botsOf } from "../routine-lanes.ts";
 import { conversationLanguage, serverLine, type ServerLineKey } from "../server-lines.ts";

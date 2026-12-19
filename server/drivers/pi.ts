@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The pi coding agent (@earendil-works/pi-coding-agent) over its own stdio JSON-RPC mode
 // (`pi --mode rpc`), not ACP. pi is BYOK and reads auth.json from its agent folder itself, so this driver
 // holds no key; resumeCursor is pi's `sessionFile` (launched with --session). A conversation's process is kept between

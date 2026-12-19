@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// Modified for StartupBot.
 // A scripted adb with a phone that runs scrcpy-server. Its state lives beside the script, so a test runs its own
 // copy in a throwaway folder:
 //   calls.ndjson   every invocation's arguments, one JSON array per line

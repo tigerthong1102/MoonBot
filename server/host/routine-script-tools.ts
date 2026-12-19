@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Routine scripts share the bot's connector grants, scopes and team rules; browser and shell access remain scoped to the bot.
 // Capabilities belong to a dedicated script turn and are revoked when the run ends.
 import { SCRIPT_CALLS, answerOf, askOf, textParts } from "../browser/script-tool.ts";

@@ -526,13 +526,13 @@ public struct CompanionClient: Sendable {
 
     @discardableResult
     private func send<T: Decodable>(_ request: URLRequest, as type: T.Type, mobileAuth: MobileAuthStep? = nil,
-                                    recoverConflict: ((APIErrorBody) -> T?)? = nil) async throws -> T {
+                                    recoverConflict: ((APIErrorBody) throws -> T?)? = nil) async throws -> T {
         let (data, response) = try await perform(request)
         if let mobileAuth, let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
             throw mobileAuth.error(status: http.statusCode)
         }
         if let recoverConflict, (response as? HTTPURLResponse)?.statusCode == 409,
-           let body = try? JSONDecoder().decode(APIErrorBody.self, from: data), let result = recoverConflict(body) {
+           let body = try? JSONDecoder().decode(APIErrorBody.self, from: data), let result = try recoverConflict(body) {
             return result
         }
         try Self.check(response, data)
@@ -741,11 +741,11 @@ public struct CompanionClient: Sendable {
     public func companies(account: String) async throws -> CompanyIndex {
         try await send(makeRequest("POST", "/api/opc", body: ["action": "list", "account": account]), as: CompanyIndex.self)
     }
-
     public func company(account: String, action: CompanyAction) async throws -> CompanyRecord {
         var request = try makeRequest("POST", "/api/opc", body: action.body(account: account))
         if case .kenPlan = action { request.timeoutInterval = 180 }
         let result = try await send(request, as: CompanyRecord.self)
+        try action.verifyMarketChange(result)
         if case let .kenOutcome(source, id, text) = action {
             guard result.id == source.id, result.revision > source.revision,
                   let draft = result.tasks.first(where: { $0.ken == true }), draft.id == id,
@@ -980,8 +980,9 @@ public struct CompanionClient: Sendable {
         public let expires: Int64?
         public let byokTodayUTC: Usage
         public let byokPendingBeforeTodayUTC: Int64?
+        public let breakdown: [UsageSection]?
 
-        private enum Keys: String, CodingKey { case account, unit, commercial, available, expires, byokTodayUTC, byokPendingBeforeTodayUTC }
+        private enum Keys: String, CodingKey { case account, unit, commercial, available, expires, byokTodayUTC, byokPendingBeforeTodayUTC, breakdown }
 
         public init(from decoder: Decoder) throws {
             let fields = try decoder.container(keyedBy: Keys.self)
@@ -991,6 +992,7 @@ public struct CompanionClient: Sendable {
             expires = try fields.decode(Int64?.self, forKey: .expires)
             commercial = try fields.decodeIfPresent(PlanUsage.self, forKey: .commercial)
             guard commercial?.valid != false else { throw URLError(.cannotParseResponse) }
+            breakdown = try fields.decodeIfPresent([UsageSection].self, forKey: .breakdown)
             byokTodayUTC = try fields.decode(Usage.self, forKey: .byokTodayUTC)
             byokPendingBeforeTodayUTC = fields.contains(.byokPendingBeforeTodayUTC)
                 ? try fields.decode(Int64.self, forKey: .byokPendingBeforeTodayUTC) : nil
@@ -999,7 +1001,9 @@ public struct CompanionClient: Sendable {
     }
 
     public func accountUsage(_ account: String) async throws -> AccountUsage {
-        let result = try await send(makeRequest("GET", "/api/account-usage"), as: AccountUsage.self)
+        var request = try makeRequest("GET", "/api/account-usage")
+        request.setValue("models-v1", forHTTPHeaderField: "X-StartupBot-Usage")
+        let result = try await send(request, as: AccountUsage.self)
         guard !account.isEmpty, result.account == account, result.unit == "microUSD" else {
             throw URLError(.cannotParseResponse)
         }
@@ -1435,8 +1439,10 @@ public struct CompanionClient: Sendable {
         return try await send(try makeRequest("GET", "/api/bots/\(botId)/overview"), as: BotOverview.self)
     }
 
-    public func createBot() async throws -> Bot {
-        try await send(try makeRequest("POST", "/api/bots"), as: CreatedBot.self).bot
+    public func createBot(language: String? = nil) async throws -> Bot {
+        var request = try makeRequest("POST", "/api/bots")
+        if let language { request.setValue(language, forHTTPHeaderField: "Accept-Language") }
+        return try await send(request, as: CreatedBot.self).bot
     }
 
     /// The paired-device profile contract is deliberately narrower than the
@@ -1628,6 +1634,12 @@ public struct CompanionClient: Sendable {
         else if input.clearTimeout { body["timeoutMinutes"] = NSNull() }
         if let enabled = input.enabled { body["enabled"] = enabled }
         return body
+    }
+
+    public func addAdvisors(to room: Room, ids: [String]) async throws -> Room {
+        let body = ["expectedMemberIds": room.memberIds, "memberIds": room.memberIds + ids.filter { !room.memberIds.contains($0) },
+                    "expectedKenBoardIds": room.kenBoardIds ?? [], "kenBoardIds": ids]
+        return try await send(try makeRequest("PATCH", "/api/groups/\(room.id)", body: body), as: RoomResponse.self).group
     }
 
     public func createRoom(name: String?, memberIds: [String]) async throws -> Room {
@@ -1853,6 +1865,11 @@ public struct CompanionClient: Sendable {
         try await send(try makeRequest("PATCH", "/api/bots/\(botId)/tasks/\(threadId)", body: ["title": title]))
     }
 
+    public func setThreadPreference(botId: String, threadId: String, preference: ThreadPreference) async throws -> Bot {
+        let request = try makeRequest("PATCH", "/api/bots/\(botId)/tasks/\(threadId)", body: preference.patch)
+        return try await send(request, as: BotResponse.self).bot
+    }
+
     public func deleteTask(botId: String, threadId: String) async throws -> Bot {
         try await send(try makeRequest("DELETE", "/api/bots/\(botId)/tasks/\(threadId)"), as: BotResponse.self).bot
     }
@@ -1996,7 +2013,10 @@ extension CompanionClient {
         let body = try PersonalRouter.request(operation, account: account, origin: origin)
         var request = try makeRequest("POST", "/api/mobile-openrouter", body: body)
         if case .ask = operation { request.timeoutInterval = 120 }
-        let response = try await send(request, as: PersonalRouter.self)
+        let response = try await send(request, as: PersonalRouter.self, recoverConflict: { error in
+            if case .ask = operation, error.computerNeeded == true { throw PersonalRouter.ComputerNeeded() }
+            return nil
+        })
         try response.validate(operation, owner: account, origin: origin)
         return response
     }

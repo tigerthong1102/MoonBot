@@ -47,9 +47,10 @@ fun MarkdownText(
     source: String,
     modifier: Modifier = Modifier,
     caret: Boolean = false,
+    preserveLineBreaks: Boolean = false,
     openLink: ((String) -> Unit)? = null,
 ) {
-    val blocks = Markdown.blocks(source)
+    val blocks = Markdown.blocks(source, preserveLineBreaks)
     CompositionLocalProvider(LocalLinkOpener provides openLink) {
         Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             blocks.forEachIndexed { index, block ->

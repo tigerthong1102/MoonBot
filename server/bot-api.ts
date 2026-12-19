@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A bot's API: one key per bot, off by default, that lets an outside caller send the bot a message through the webhook
 // receiver and read its reply. The key is random, shown once and kept hashed only, like a webhook secret.
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";

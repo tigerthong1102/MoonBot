@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // People's views of a bot's browser. v1 (GET …/browser/live as server-sent events, POST …/browser/action) is what the
 // phone apps speak, and its contract is frozen. v2 (GET …/browser/stream, a WebSocket) is the desktop panel's and the
 // web UI's, on the new engine only: a page's file picker is answered by POST …/browser/upload and a finished download

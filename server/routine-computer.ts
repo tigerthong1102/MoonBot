@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { ROUTINE_COMPUTERS, type RoutineComputer } from "../shared/routines.ts";
 import { chosenPin } from "./surface.ts";
 import type { Routine, RoutineRun } from "./routines.ts";

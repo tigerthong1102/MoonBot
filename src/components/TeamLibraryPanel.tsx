@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { track } from "@/lib/analytics";
 import { useStoreDispatch } from "@/state/store-select";
 import { t } from "@/lib/i18n";

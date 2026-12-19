@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Work started by a webhook, API key, guest or external runtime stays on its originating place. The receiving
 // place can run a handoff with the owner’s authority. A place with placesWorkTogether enabled or an automatic
 // cloud link also stops sending when someone else can sign in.

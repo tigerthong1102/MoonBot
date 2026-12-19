@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Tool caches on a Cloud home (docs/bot-box.md, "Tool caches"). With OMB_CACHE_ROOT on, what a bot's tools download again
 // whenever it is missing (npm's and pip's packages, uv's wheels, Hugging Face models, …) goes into one folder, `cache` in
 // the box's HOME, through each tool's own variable, so "never back up, cap, clean" becomes one rule for one folder. The

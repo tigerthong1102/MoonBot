@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import type { ServerResponse } from "node:http";
 import { expect, it } from "vitest";
 import { COPY_REFUSAL, createCloudMoveRoutes } from "./cloud-move-http.ts";

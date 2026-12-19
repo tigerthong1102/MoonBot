@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // /setup coaching rewrites only this turn's text and adds a prompt block; it grants no authority (the services still check the caller).
 
 const SETUP_COMMAND = /^\/setup(?:\s+|$)([\s\S]*)$/i;

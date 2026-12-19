@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // deploy/update.sh on a rootless Podman install (deploy/podman/install.sh): the server is the user's own systemd service
 // from a Quadlet unit, so the update goes through Podman and `systemctl --user`, and the unit's Image= follows the pin.
 // Podman, systemctl and journalctl are stand-ins over the Compose fake deploy-update.test.ts uses, with real folders for

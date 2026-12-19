@@ -1,6 +1,6 @@
 import { groupDisplayName } from "@/lib/group-name";
 import { useMemo, useRef, useState } from "react";
-import { Check, Copy, Download, MoreHorizontal, Search, Timer, UserCheck } from "lucide-react";
+import { Activity, Check, Copy, Download, MoreHorizontal, Search, Timer, UserCheck } from "lucide-react";
 import { requestChatFind } from "@/lib/chat-find";
 import { copyTranscriptToClipboard, downloadMarkdownTranscript, formatTranscriptMarkdown, slugifyTranscriptFilename } from "@/lib/export-transcript";
 import { t } from "@/lib/i18n";
@@ -13,11 +13,12 @@ import { useStoreRef } from "@/state/store-ref";
 import { useTeamPeople } from "@/state/team-people";
 import { PRESET_TURN_LIMITS, useConversationTurnLimit } from "../ConversationTurnLimit";
 import { roomThreadRowActions } from "../SidebarGroupThreadList";
+import { KenTaskStatus } from "../KenTaskStatus";
 import { RoomAudienceMark } from "../TeamPrivateChatsLine";
 import { THREAD_MENU_WIDTH, threadMenuAt, threadUpdatedLabel, useRelativeNow, useThreadRowMenu, type ThreadMenuAt } from "../SidebarThreadRow";
 import { ThreadRenameField } from "./ThreadRenameField";
 
-const ITEM = "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[14px] leading-[18px] text-ink hover:bg-menu-hover disabled:opacity-40";
+const ITEM = "flex touch:min-h-11 w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[14px] leading-[18px] text-ink hover:bg-menu-hover disabled:opacity-40";
 
 /** The title of a room thread open beside its feed, and its menu: what the feed row's menu offers, and what the room's
  * header and menu offered for its one thread before the feed: find, the export (its lines are loaded here) and its
@@ -28,6 +29,8 @@ export function ThreadPanelHeading({ group, task, messages, working, work, onClo
   const store = useStoreRef();
   const dispatch = store.dispatch;
   const [menu, setMenu] = useState<ThreadMenuAt | null>(null);
+  const [viewing, setViewing] = useState<string>();
+  const statusId = !group.dm && task.archivedAt === undefined ? group.id + "/" + task.threadId : undefined;
   const [renaming, setRenaming] = useState(false);
   const moreRef = useRef<HTMLButtonElement>(null);
   const title = localizedTaskTitle(task.title);
@@ -55,6 +58,13 @@ export function ThreadPanelHeading({ group, task, messages, working, work, onClo
     onArchive: (thread, archivedAt) => { if (archivedAt !== null) onClose(); actions.onArchive(thread, archivedAt); },
     deletable: (group.tasks?.length ?? 1) > 1,
     extra: (done) => <>
+      {statusId && <button type="button" data-thread-status="" className={ITEM} aria-haspopup="dialog" onClick={() => {
+        moreRef.current?.focus({ preventScroll: true });
+        done();
+        setViewing(statusId);
+      }}>
+        <Activity size={16} aria-hidden="true" />{t("room.kenStatus")}
+      </button>}
       <button type="button" data-thread-find="" className={ITEM} onClick={() => { done(); requestChatFind(task.threadId); }}>
         <Search size={16} aria-hidden="true" />{t("chat.find")}
       </button>
@@ -110,11 +120,12 @@ export function ThreadPanelHeading({ group, task, messages, working, work, onClo
         </p>}
     </div>
     {closer && <button type="button" data-thread-reopen="" className="ui-button ui-button-sm shrink-0" onClick={() => actions.onSetClosed(task, false)}>{t("task.reopenThread")}</button>}
-    <button ref={moreRef} type="button" aria-label={t("task.actions", { title })} title={t("task.actions", { title })} aria-expanded={Boolean(menu)}
-      className="ui-icon-button shrink-0"
+    <button data-thread-actions={task.threadId} ref={moreRef} type="button" aria-label={t("task.actions", { title })} title={t("task.actions", { title })} aria-expanded={Boolean(menu)}
+      className="ui-icon-button shrink-0 touch:min-h-11 touch:min-w-11"
       onClick={(event) => { if (menu) { setMenu(null); return; } const rect = event.currentTarget.getBoundingClientRect(); setMenu(threadMenuAt(rect.right - THREAD_MENU_WIDTH, rect.bottom)); }}>
       <MoreHorizontal size={16} aria-hidden="true" />
     </button>
     {menuSheet}
+    {statusId && viewing === statusId && <KenTaskStatus key={statusId} group={group} task={task} messages={messages} close={() => setViewing(undefined)} />}
   </>;
 }

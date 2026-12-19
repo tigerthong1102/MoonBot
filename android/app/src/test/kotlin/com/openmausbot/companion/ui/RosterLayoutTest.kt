@@ -87,6 +87,13 @@ class RosterLayoutTest {
     }
 
     @Test
+    fun `account threads leave connectivity notices to the status banner`() {
+        for (status in listOf(Session.Status.Live, Session.Status.Connecting, Session.Status.Offline("No network"), Session.Status.Unauthorized)) {
+            assertEquals(null, RosterLayout.headerSubtitle("StartupBot", status, standalone = true))
+        }
+    }
+
+    @Test
     fun `the header's second line names the computer and how it is doing`() {
         assertEquals("Studio · connected", RosterLayout.headerSubtitle("Studio", Session.Status.Live))
         assertEquals(

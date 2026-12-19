@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // StartupBot runs the operator's SDK with their separately installed Claude CLI.
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";

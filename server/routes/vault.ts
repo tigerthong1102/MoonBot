@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // No answer ever carries a saved value: a saved secret is only ever replaced. A Team Cloud member sees and deletes only
 // the secrets of their own; an admin, only the team's and their own.
 import { VAULT_SECRET_NAME_MAX, type LinkedSecret } from "../../shared/vault.ts";

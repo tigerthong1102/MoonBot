@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Runs one browser tool call: picks the tab, runs the action under the profile's control, and words the answer.
 //
 // Adapted from pingdotgg/t3code@00cdceb1 apps/server/src/preview/ServerBrowser.ts (runOperation, executeTabOperation,

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // An MCP server's key kept in the Vault: config.json holds `vault:<id>` in its env, headers or OAuth client secret, and
 // the value is read only when the server is started, tested or called, so there is one copy, one place to change it, and
 // no plain text in config.json.

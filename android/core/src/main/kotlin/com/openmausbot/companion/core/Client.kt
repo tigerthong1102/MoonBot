@@ -22,6 +22,7 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -370,7 +371,8 @@ class CompanionClient(
     suspend fun overview(botId: String): BotOverview =
         send(makeRequest("GET", "/api/bots/${segment(botId)}/overview"))
 
-    suspend fun createBot(): Bot = send<CreatedBot>(makeRequest("POST", "/api/bots")).bot
+    suspend fun createBot(language: String = Locale.getDefault().toLanguageTag()): Bot = send<CreatedBot>(makeRequest("POST", "/api/bots")
+        .newBuilder().header("Accept-Language", language).build()).bot
 
     suspend fun assignSection(name: String, botIds: List<String>): List<Bot> = send<SidebarSectionResponse>(
         makeRequest(
@@ -738,6 +740,16 @@ class CompanionClient(
         makeRequest("DELETE", "/api/bots/${segment(botId)}/tasks/${segment(threadId)}"),
     ).bot
 
+    suspend fun addAdvisors(room: Room, ids: List<String>): Room {
+        val body = buildJsonObject {
+            put("expectedMemberIds", JsonArray(room.memberIds.map(::JsonPrimitive)))
+            put("memberIds", JsonArray((room.memberIds + ids).distinct().map(::JsonPrimitive)))
+            put("expectedKenBoardIds", JsonArray(room.kenBoardIds.orEmpty().map(::JsonPrimitive)))
+            put("kenBoardIds", JsonArray(ids.map(::JsonPrimitive)))
+        }
+        return send<RoomResponse>(makeRequest("PATCH", "/api/groups/${segment(room.id)}", body = body)).group
+    }
+
     suspend fun createRoomTask(groupId: String, title: String? = null): Room {
         val body = buildJsonObject {
             title?.takeIf(String::isNotEmpty)?.let { put("title", it) }
@@ -919,7 +931,7 @@ class CompanionClient(
         val request = makeRequest("POST", "/api/commercial-work", body = input.toJson())
         val result: PlanTeamReceipt = send(request, twinRequestClient(300).newBuilder().retryOnConnectionFailure(false).build())
         require(result.account == input.account && result.task == input.task && result.commercial?.period == input.period)
-        require(result.cost >= 0 && result.pending >= 0 && result.steps in (if (input.adaptive) 0..7 else 0..6))
+        require(result.cost >= 0 && result.pending >= 0 && result.steps in 0..input.maxSteps)
         if (input.operation == "step") {
             require(result.steps == input.step!! + 1)
             require(!result.reply.isNullOrBlank() || (input.adaptive && result.stopped == true && result.done == true))
@@ -948,10 +960,13 @@ class CompanionClient(
         val pending: Long,
         val pendingBeforeToday: Long? = null,
         val commercial: PlanUsage? = null,
+        val breakdown: List<UsageSection>? = null,
     )
 
     suspend fun accountUsage(account: String): AccountUsage {
-        val data: JsonObject = send(makeRequest("GET", "/api/account-usage"))
+        val request = makeRequest("GET", "/api/account-usage").newBuilder()
+            .header("X-StartupBot-Usage", "models-v1").build()
+        val data: JsonObject = send(request)
         fun JsonObject.amount(key: String): Long {
             val value = getValue(key) as JsonPrimitive
             require(!value.isString)
@@ -964,7 +979,8 @@ class CompanionClient(
             data.amount("byokPendingBeforeTodayUTC").also { require(it >= 0) }
         } else null
         val commercial = data["commercial"]?.let { CompanionJson.decodeFromString<PlanUsage>(it.toString()) }
-        return AccountUsage(data.amount("available"), expires, byok.amount("settled"), byok.amount("pending"), prior, commercial)
+        return AccountUsage(data.amount("available"), expires, byok.amount("settled"), byok.amount("pending"),
+            prior, commercial = commercial, breakdown = data["breakdown"]?.jsonArray?.map { UsageSection.read(it.jsonObject) })
     }
 
     suspend fun mobileHistoryScope(): MobileHistoryScope = send(makeRequest("GET", "/api/mobile-history"))

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { useCallback, useState } from "react";
 import { Check, CircleAlert, LoaderCircle, RefreshCw } from "lucide-react";
 import { t } from "@/lib/i18n";

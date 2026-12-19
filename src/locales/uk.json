@@ -4408,7 +4408,7 @@
   "native.placeMove.refused.alreadyThere": "На {place} уже є власна копія бота {bot}, тому нічого не перенесено. Видаліть копію на {place} і спробуйте ще раз.",
   "native.placeMove.refused.shared": "Сервером {place} користуються й інші люди, тому боти туди не переїжджають.",
   "native.placeMove.refused.sharedHere": "На цей комп'ютер можуть входити й інші люди, тому його боти не переїжджають. Приберіть їхній доступ у налаштуваннях і спробуйте ще раз.",
-  "native.placeMove.refused.update": "Оновіть {place}, щоб переносити туди ботів.",
+  "native.placeMove.refused.update": "Щоб перенести бота, спочатку оновіть {place}.",
   "native.placeMove.refused.changed": "{place} — уже не той сервер, що був на початку перенесення. Почніть перенесення знову.",
   "native.placeMove.refused.tooBig": "Боту {bot} треба взяти із собою {size} (файли, вкладення з чатів і пам'ять). За одне перенесення можна взяти до {limit}. Видаліть частину файлів із його папки і спробуйте ще раз.",
   "native.placeMove.refused.tooManyFiles": "Файлів у бота {bot}: {count}. За одне перенесення можна взяти до {limit}. Видаліть частину з його папки і спробуйте ще раз.",
@@ -6426,5 +6426,7 @@
   "engineSetup.chatgpt.start": "Увійти через ChatGPT",
   "helperIntro.chip.ai": "Підключити модель",
   "onboarding.meet.orConnect": "Або підключіть",
-  "onboarding.meet.seeMore": "Показати більше"
+  "onboarding.meet.seeMore": "Показати більше",
+  "cloudSend.strip.close": "Закрити",
+  "cloudSend.strip.retry": "Спробувати ще раз"
 }

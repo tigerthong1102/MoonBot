@@ -4136,7 +4136,7 @@
   "native.placeMove.refused.alreadyThere": "{place} a déjà sa propre copie de {bot}, donc rien n'a été déplacé. Supprimez la copie sur {place}, puis réessayez.",
   "native.placeMove.refused.shared": "D'autres personnes utilisent {place}, donc les bots n'y sont pas déplacés.",
   "native.placeMove.refused.sharedHere": "D'autres personnes peuvent se connecter à cet ordinateur, donc ses bots ne sont pas déplacés. Retirez leur accès dans les Paramètres, puis réessayez.",
-  "native.placeMove.refused.update": "Mettez à jour {place} pour y déplacer des bots.",
+  "native.placeMove.refused.update": "Pour déplacer le bot, mettez d’abord {place} à jour.",
   "native.placeMove.refused.changed": "{place} n'est plus le même serveur qu'au début de ce déplacement. Relancez le déplacement.",
   "native.placeMove.refused.tooBig": "{bot} a {size} à emporter (fichiers, pièces jointes des conversations et mémoire). Un déplacement emporte jusqu'à {limit}. Retirez quelques fichiers de son dossier, puis réessayez.",
   "native.placeMove.refused.tooManyFiles": "{bot} a {count} fichiers. Un déplacement en emporte jusqu'à {limit}. Retirez-en quelques-uns de son dossier, puis réessayez.",
@@ -6153,5 +6153,7 @@
   "engineSetup.chatgpt.start": "Se connecter avec ChatGPT",
   "helperIntro.chip.ai": "Connecter un modèle",
   "onboarding.meet.orConnect": "Ou se connecter avec",
-  "onboarding.meet.seeMore": "Voir plus"
+  "onboarding.meet.seeMore": "Voir plus",
+  "cloudSend.strip.close": "Fermer",
+  "cloudSend.strip.retry": "Réessayer"
 }

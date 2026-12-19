@@ -3994,7 +3994,7 @@
   "native.placeMove.refused.alreadyThere": "{place} पर {bot} की अपनी कॉपी पहले से है, इसलिए कुछ नहीं ले जाया गया। {place} से वह कॉपी हटाएँ, फिर से कोशिश करें।",
   "native.placeMove.refused.shared": "{place} पर दूसरे लोग भी हैं, इसलिए बॉट वहाँ नहीं जाते।",
   "native.placeMove.refused.sharedHere": "दूसरे लोग भी इस कंप्यूटर में साइन इन कर सकते हैं, इसलिए इसके बॉट कहीं नहीं जाते। सेटिंग्स में उनकी पहुँच हटाएँ, फिर से कोशिश करें।",
-  "native.placeMove.refused.update": "बॉट वहाँ ले जाने के लिए {place} को अपडेट करें।",
+  "native.placeMove.refused.update": "बॉट को ट्रांसफ़र करने के लिए पहले {place} को अपडेट करें।",
   "native.placeMove.refused.changed": "{place} अब वही सर्वर नहीं है जो यह काम शुरू होते समय था। इसे फिर से शुरू करें।",
   "native.placeMove.refused.tooBig": "{bot} के पास ले जाने के लिए {size} है (फ़ाइलें, चैट अटैचमेंट और मेमोरी)। एक बार में {limit} तक ले जाया जा सकता है। उसके फ़ोल्डर से कुछ फ़ाइलें हटाएँ, फिर से कोशिश करें।",
   "native.placeMove.refused.tooManyFiles": "{bot} के पास {count} फ़ाइलें हैं। एक बार में {limit} तक ले जाई जा सकती हैं। उसके फ़ोल्डर से कुछ हटाएँ, फिर से कोशिश करें।",
@@ -6011,5 +6011,7 @@
   "engineSetup.chatgpt.start": "ChatGPT से साइन इन करें",
   "helperIntro.chip.ai": "मॉडल जोड़ें",
   "onboarding.meet.orConnect": "या इनसे कनेक्ट करें",
-  "onboarding.meet.seeMore": "और देखें"
+  "onboarding.meet.seeMore": "और देखें",
+  "cloudSend.strip.close": "बंद करें",
+  "cloudSend.strip.retry": "फिर से कोशिश करें"
 }

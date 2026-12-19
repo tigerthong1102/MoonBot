@@ -7915,7 +7915,7 @@
   "native.placeMove.refused.alreadyThere": "{place}에 이미 {bot}의 사본이 있어서 아무것도 옮기지 않았어요. {place}에 있는 사본을 지운 뒤 다시 시도하세요.",
   "native.placeMove.refused.shared": "{place}은(는) 다른 사람도 함께 써서 봇을 그곳으로 옮기지 않아요.",
   "native.placeMove.refused.sharedHere": "다른 사람도 이 컴퓨터에 로그인할 수 있어서 여기 있는 봇은 옮기지 않아요. 설정에서 그 사람들의 접근 권한을 없앤 뒤 다시 시도하세요.",
-  "native.placeMove.refused.update": "봇을 그곳으로 옮기려면 {place}을(를) 업데이트하세요.",
+  "native.placeMove.refused.update": "봇을 옮기려면 먼저 {place} 업데이트가 필요합니다.",
   "native.placeMove.refused.changed": "{place}은(는) 이 이동을 시작했을 때와 같은 서버가 아니에요. 이동을 다시 시작하세요.",
   "native.placeMove.refused.tooBig": "{bot}이(가) 가져갈 것이 {size} 있어요(파일, 채팅 첨부 파일, 메모리). 한 번에 {limit}까지 옮길 수 있어요. 봇 폴더에서 파일을 조금 지운 뒤 다시 시도하세요.",
   "native.placeMove.refused.tooManyFiles": "{bot}에는 파일이 {count}개 있어요. 한 번에 {limit}개까지 옮길 수 있어요. 봇 폴더에서 조금 지운 뒤 다시 시도하세요.",

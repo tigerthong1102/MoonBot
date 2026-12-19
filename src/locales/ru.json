@@ -7449,7 +7449,7 @@
   "native.placeMove.refused.alreadyThere": "На {place} уже есть своя копия бота {bot}, поэтому ничего не перенесено. Удалите копию на {place} и попробуйте снова.",
   "native.placeMove.refused.shared": "Сервером {place} пользуются и другие люди, поэтому боты туда не переезжают.",
   "native.placeMove.refused.sharedHere": "На этот компьютер могут входить и другие люди, поэтому его боты не переезжают. Уберите их доступ в настройках и попробуйте снова.",
-  "native.placeMove.refused.update": "Обновите {place}, чтобы переносить туда ботов.",
+  "native.placeMove.refused.update": "Чтобы перенести бота, сначала обновите {place}.",
   "native.placeMove.refused.changed": "{place} — уже не тот сервер, что был в начале переноса. Начните перенос заново.",
   "native.placeMove.refused.tooBig": "Боту {bot} нужно взять с собой {size} (файлы, вложения из чатов и память). За один перенос можно взять до {limit}. Удалите часть файлов из его папки и попробуйте снова.",
   "native.placeMove.refused.tooManyFiles": "Файлов у бота {bot}: {count}. За один перенос можно взять до {limit}. Удалите часть из его папки и попробуйте снова.",

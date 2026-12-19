@@ -11741,7 +11741,7 @@
   "native.placeMove.refused.alreadyThere": "{place} 上已經有自己的一份 {bot}，所以什麼都沒有移動。請先刪除 {place} 上的那一份，然後再試一次。",
   "native.placeMove.refused.shared": "{place} 上還有其他人在用，所以機器人不會移到那裡。",
   "native.placeMove.refused.sharedHere": "其他人也能登入這台電腦，所以這裡的機器人不會移動。請在設定中移除他們的存取權，然後再試一次。",
-  "native.placeMove.refused.update": "更新 {place} 後才能把機器人移到那裡。",
+  "native.placeMove.refused.update": "如要移轉機器人，請先更新 {place}。",
   "native.placeMove.refused.changed": "{place} 已經不是開始移動時的那台伺服器了。請重新開始移動。",
   "native.placeMove.refused.tooBig": "{bot} 要帶走 {size}（檔案、聊天附件和記憶）。一次最多能帶 {limit}。請從它的資料夾裡刪掉一些檔案，然後再試一次。",
   "native.placeMove.refused.tooManyFiles": "{bot} 有 {count} 個檔案。一次最多能帶 {limit} 個。請從它的資料夾裡刪掉一些，然後再試一次。",

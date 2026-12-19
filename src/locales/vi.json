@@ -11789,7 +11789,7 @@
   "native.placeMove.refused.alreadyThere": "{place} đã có bản sao {bot} của riêng nó nên không có gì được chuyển. Hãy xóa bản sao trên {place} rồi thử lại.",
   "native.placeMove.refused.shared": "{place} có người khác cùng dùng nên bot không chuyển sang đó.",
   "native.placeMove.refused.sharedHere": "Người khác có thể đăng nhập vào máy tính này nên bot ở đây không chuyển đi. Hãy gỡ quyền truy cập của họ trong Cài đặt rồi thử lại.",
-  "native.placeMove.refused.update": "Cập nhật {place} để chuyển bot sang đó.",
+  "native.placeMove.refused.update": "Để chuyển bot, hãy cập nhật {place} trước.",
   "native.placeMove.refused.changed": "{place} không còn là máy chủ như lúc bắt đầu chuyển. Hãy bắt đầu chuyển lại.",
   "native.placeMove.refused.tooBig": "{bot} có {size} cần mang theo (tệp, tệp đính kèm trong trò chuyện và bộ nhớ). Mỗi lần chuyển mang được tối đa {limit}. Hãy xóa bớt tệp trong thư mục của bot rồi thử lại.",
   "native.placeMove.refused.tooManyFiles": "{bot} có {count} tệp. Mỗi lần chuyển mang được tối đa {limit} tệp. Hãy xóa bớt trong thư mục của bot rồi thử lại.",

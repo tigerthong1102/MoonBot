@@ -7396,7 +7396,7 @@
   "native.placeMove.refused.alreadyThere": "Serwer {place} ma już własną kopię bota {bot}, więc nic nie zostało przeniesione. Usuń kopię z serwera {place} i spróbuj ponownie.",
   "native.placeMove.refused.shared": "Z serwera {place} korzystają też inne osoby, więc boty się tam nie przenoszą.",
   "native.placeMove.refused.sharedHere": "Na tym komputerze mogą logować się też inne osoby, więc jego boty się nie przenoszą. Usuń ich dostęp w Ustawieniach i spróbuj ponownie.",
-  "native.placeMove.refused.update": "Zaktualizuj {place}, aby przenosić tam boty.",
+  "native.placeMove.refused.update": "Aby przenieść bota, najpierw zaktualizuj {place}.",
   "native.placeMove.refused.changed": "{place} nie jest już tym samym serwerem, co na początku przenoszenia. Zacznij przenoszenie od nowa.",
   "native.placeMove.refused.tooBig": "{bot} ma do zabrania {size} (pliki, załączniki z czatów i pamięć). Jednorazowo można przenieść do {limit}. Usuń część plików z jego folderu i spróbuj ponownie.",
   "native.placeMove.refused.tooManyFiles": "Liczba plików bota {bot}: {count}. Jednorazowo można przenieść do {limit}. Usuń część z jego folderu i spróbuj ponownie.",

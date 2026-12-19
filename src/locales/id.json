@@ -11705,7 +11705,7 @@
   "native.placeMove.refused.alreadyThere": "{place} sudah punya salinan {bot} sendiri, jadi tidak ada yang dipindahkan. Hapus salinan di {place}, lalu coba lagi.",
   "native.placeMove.refused.shared": "Ada orang lain di {place}, jadi bot tidak pindah ke sana.",
   "native.placeMove.refused.sharedHere": "Orang lain bisa masuk ke komputer ini, jadi bot di sini tidak pindah. Hapus akses mereka di Pengaturan, lalu coba lagi.",
-  "native.placeMove.refused.update": "Perbarui {place} untuk memindahkan bot ke sana.",
+  "native.placeMove.refused.update": "Untuk memindahkan bot, perbarui {place} terlebih dahulu.",
   "native.placeMove.refused.changed": "{place} bukan lagi server yang sama seperti saat pemindahan ini dimulai. Mulai lagi pemindahannya.",
   "native.placeMove.refused.tooBig": "{bot} punya {size} untuk dibawa (file, lampiran obrolan, dan memori). Satu pemindahan membawa hingga {limit}. Hapus beberapa file dari foldernya, lalu coba lagi.",
   "native.placeMove.refused.tooManyFiles": "{bot} punya {count} file. Satu pemindahan membawa hingga {limit}. Hapus beberapa dari foldernya, lalu coba lagi.",

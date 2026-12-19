@@ -11584,7 +11584,7 @@
   "native.placeMove.refused.alreadyThere": "{place} にはすでに {bot} のコピーがあるため、何も移動しませんでした。{place} のコピーを削除してから、もう一度お試しください。",
   "native.placeMove.refused.shared": "{place} はほかの人も使っているため、ボットを移せません。",
   "native.placeMove.refused.sharedHere": "このコンピューターにはほかの人もサインインできるため、ここのボットは移せません。設定でその人たちのアクセスを外してから、もう一度お試しください。",
-  "native.placeMove.refused.update": "ボットをそこに移すには、{place} を更新してください。",
+  "native.placeMove.refused.update": "ボットを移動するには、先に {place} を更新してください。",
   "native.placeMove.refused.changed": "{place} は、この移動を始めたときと同じサーバーではなくなっています。移動をやり直してください。",
   "native.placeMove.refused.tooBig": "{bot} が持っていくデータは {size} あります（ファイル、チャットの添付、メモリー）。一度に移せるのは {limit} までです。フォルダーからファイルをいくつか減らして、もう一度お試しください。",
   "native.placeMove.refused.tooManyFiles": "{bot} には {count} 個のファイルがあります。一度に移せるのは {limit} 個までです。フォルダーからいくつか減らして、もう一度お試しください。",

@@ -1,0 +1,11 @@
+<resources>
+    <string name="switch_title">Cambio rápido</string>
+    <string name="switch_saved">Favoritos en este dispositivo</string>
+    <string name="switch_recent">Abiertos recientemente</string>
+    <string name="switch_save">Añadir a favoritos</string>
+    <string name="switch_remove">Quitar de favoritos</string>
+    <string name="switch_clear">Borrar recientes</string>
+    <string name="switch_empty">Aún no hay conversaciones</string>
+    <string name="switch_no_match">Sin resultados</string>
+    <string name="switch_more">Más conversaciones</string>
+</resources>

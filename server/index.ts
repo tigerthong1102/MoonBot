@@ -228,6 +228,7 @@ import { onKeyRejectionChange } from "./key-rejections.ts";
 import { budgetRoot, createRequestBudgets } from "./request-budget.ts";
 import { appendRoomInput, noteAbsentRoomMembers, roomTurnTarget, type StartGroupTurnOptions } from "./host/room-turn-input.ts";
 import { MEMBER_STATUS_RULE, prepareMemberStatus, watchRoomStatus } from "./ken-room-status.ts";
+import { connectionApprovals, startKenReviews } from "./routes/ken-reviews.ts";
 import { invokeRoomCouncil } from "./host/room-council.ts";
 import { boardLeader, boardMembers, boardPatch, boardState, councilRequest, councilSeat } from "./room-council.ts";
 import { assertWithinBudget, noteSpend, spendAlertText, spendState, takeSpendAlert } from "./spend.ts"; import { personWaiting, personWaitingInRoom, type ThreadStanding } from "./usage-caps.ts"; import { createUsageCapGate, USAGE_CAP_CODE } from "./host/usage-cap-gate.ts"; import { createUsageCapRoutes } from "./routes/usage-caps.ts";
@@ -915,7 +916,8 @@ const SESSION_COOKIE = sessionCookieName(PORT, ENVIRONMENT_ID);
 const HOSTED_WORKSPACE = hostedWorkspaceConfigured();
 let workspaceAccess: WorkspaceAccess | null = null;
 const DESKTOP_MANAGED = process.env.OMB_DESKTOP_PARENT === "1";
-const AI_TWIN_ENABLED = ((DESKTOP_MANAGED && !CLOUD_HOME && !HOSTED_WORKSPACE) || CLOUD_PERSONAL) && process.env.OMB_AI_TWIN !== "0";
+const LOCAL_MANAGED_DESKTOP = DESKTOP_MANAGED && !CLOUD_HOME && !HOSTED_WORKSPACE;
+const AI_TWIN_ENABLED = (LOCAL_MANAGED_DESKTOP || CLOUD_PERSONAL) && process.env.OMB_AI_TWIN !== "0";
 const SHARED_WORKSPACE_FULL_ACCESS = sharedWorkspaceFullAccessConfigured();
 const sharedWorkspaceFullAccessEnabled = () => SHARED_WORKSPACE_FULL_ACCESS && Boolean(workspaceAccess) && entitled("admin");
 const HOSTED_FULL_ACCESS_REFUSAL = "On a shared company workspace Full access comes only from the operator's dedicated policy";
@@ -3976,7 +3978,7 @@ function publicGroupState(record: GroupRecord): WireGroup {
   const activeWorking = groupThreadIsWorking(record.id, group.threadId);
   return {
     ...group,
-    councilAvailable: !record.dm, kenBoardAvailable: !record.dm,
+    councilAvailable: !record.dm, kenBoardAvailable: !record.dm, kenReviewsAvailable: LOCAL_MANAGED_DESKTOP && !record.dm,
     kenBoardState: liveBoardState(record),
     tasks: record.dm ? undefined : tasks,
     description: record.description ?? null,
@@ -11929,6 +11931,16 @@ if (CLOUD_TEAM) teamHost.adoptServerProfile(sessions.list().flatMap((session) =>
 const defaultGroupsDeps: DefaultGroupsDeps = { store, roomAudienceConflict, afterChange: (group) => broadcast({ kind: "group", group: publicGroupState(group) }) }; const sidebarRoutes = createSidebarSectionRoutes({ store, teamComputers, maxBots: MAX_WORKSPACE_BOTS, assertTeamComputerChangeIdle, wireBot, visibleFor: (auth) => visibleTo(viewerFor(auth)), renamed: (from, to) => (to ? botHolds.rename(from, to) : botHolds.forget("department", from)), broadcastDepartmentMeta: () => broadcast({ kind: "departmentMeta", departmentMeta: readDepartmentMeta() }), mayManage: mayManageDepartment, mayEditBot: (auth, botId) => ownerOrAdmin(auth) || levelOf(auth, botId) === "edit", peopleChanged: (section) => { if (!CLOUD_TEAM) return; forgetVisibility(); for (const bot of store.bots) if (sectionContextKey(bot.section) === section && !bot.hidden) broadcast({ kind: "bot", bot: wireBot(bot) }); for (const group of store.groups) if (sectionContextKey(group.section) === section) broadcast({ kind: "group", group: publicGroupState(group) }); broadcast({ kind: "sections", sections: store.sections }); audienceChanged(); }, syncDefaultGroups: (section) => syncExistingDefaultGroups(defaultGroupsDeps, section) }); ROUTES.push(teamPresence.routes, sidebarRoutes, signInBackupRoutes, createPresenceRoutes({ isOwner: ownerOrAdmin, heard: (auth, language) => personLanguages.heard(auth.kind === "session" ? actorKey(auth) : THIS_COMPUTER, language), sawChat: (_auth, threadId, typing) => { if (!store.botByThread(threadId)) return; if (typing) enginePrestart.typedIn(threadId); sawThread(threadId); }, active: async (source, zone, language) => { const answer = await proactive.brief.active(source, zone, language); firstHourHooks.arrived(); return answer; }, ...(CLOUD_TEAM ? { member: (auth) => { noAiNotice.flush(); return teamMessages.arrived(auth); } } : {}) }), createMeRoutes({ team: CLOUD_TEAM, session: (auth) => (auth.kind === "session" ? auth.session : null), welcome: teamWelcome, profile: teamHost.memberProfile, save: teamHost.saveMemberProfile, seed: teamHost.seedMemberProfile, seeded: teamHost.seededFields, changed: () => broadcast({ kind: "config", ...configStatus() }), names: SELF_HOSTED ? { store: personNames, shownAs: sessionPersonName } : null }), teamAway.routes, createTeamPhoneRoutes({ team: CLOUD_TEAM, sessions, publicBase: (req, auth) => pairingLinkBase(publicUrl(), auth.kind === "session" ? requestOrigin(req) : null) }), createMemberCodeRoutes({ sessions }), createShareComputerRoutes({ port: PORT, sessions, lan: lanShare, tailnetOrigin: () => tailnetShare.origin(), lanAddresses: () => reachableAddresses().lan, lanAllowed: !CLOUD_HOME && !HOSTED_WORKSPACE && !CLOUD_TEAM, remoteRefusal: () => managedPolicy.remoteAccessRefusal() ?? null }),
   createTeamConnectionRoutes({ host: teamConnections, cfg: () => cfg, composio, policy: managedPolicy, publicOrigin: CLOUD_HOME?.publicOrigin ?? null, record: (auth, row) => appendAdminAction(DATA_DIR, { ...row, actor: decisionActorFor(auth) }) }), createSignInCardRoutes({ settle: signInSettle.settle, saveLogin: (botId, threadId, messageId, body, auth) => CLOUD_TEAM && !auth.scopes.includes("admin") ? Promise.resolve({ status: 403 as const, body: memberLoginRefusal(CLOUD_TEAM) }) : saveLoginFromCard(botId, threadId, messageId, body), saveTarget: signInSaveTarget, threadVisible: (auth, threadId) => visibleTo(viewerFor(auth)).thread(threadId), vault: createSignInVaultChoices({ logins, cardBots: (id) => botLogins.cardBots(id), settle: signInSettle.settle, openCard: (botId, threadId, messageId) => { const card = signInMessage(botId, threadId, messageId)?.signIn; return card && card.place === "browser" && !card.superseded && !card.answeredInChat && !card.stopped && !signInOutcome(card) ? card : null; } }) })); const appSuggestions = createAppSuggestions({ dataDir: DATA_DIR, store, configured: () => composio.configured(cfg), catalog: () => composio.listToolkits(cfg), services: async (live) => live ? composio.connectedServices(cfg) : (await composio.sharedConnectedInventory(cfg)).services, offerable: (slug) => !managedPolicy.appRefusal(slug) && !managedConnectorUnavailableReason(composio.connectionMode(cfg), slug) && !teamConnections.personApps().includes(slug), pickAvailable: () => appPickAvailable(cfg), decider }); ROUTES.push(createAppSuggestionRoutes(appSuggestions)); const settingsApps = createSettingsApps({ host: teamConnections, composio, policy: managedPolicy });
 composio.holdPersonalKeyWhile(() => composioProjectShared() || sessions.hasGuests()); ROUTES.push(createConnectorListingRoutes({ cfg: () => cfg, composio, managedHost: DESKTOP_MANAGED || CLOUD_HOME !== null, own: (auth, services) => settingsApps.status(auth, services, true) }), createComposioUserRoutes({ cfg: () => cfg, shared: composioProjectShared, mode: composio.connectionMode, state: composioUsersState, switchUser: (current, userId) => switchComposioUser(current, userId, { shared: composioProjectShared }), rediscover: (current) => rediscoverComposioUser(current, { shared: composioProjectShared }), organizations: personalComposioOrganizations, chooseOrganization: choosePersonalComposioOrganization, signIn: createComposioSignIn(), personalHeld: () => sessions.hasGuests(), switched: () => void routineHolds?.connections("added") })); composio.rememberCatalogIn(DATA_DIR); composio.onCatalogChange(() => broadcast({ kind: "apps-catalog" }, { adminOnly: true })); const githubSignIn = createGithubSignIn({ dataDir: DATA_DIR, team: Boolean(CLOUD_TEAM), vault: logins, tools: createGhTools({ dataDir: DATA_DIR, personalAllowed: () => !CLOUD_HOME && !HOSTED_WORKSPACE && !botBox.enabled() }), remember: (token) => heldSecrets.remember(token, "password") }); provideGithubSignIn(githubSignIn); ROUTES.push(createGithubSignInRoutes({ signIn: githubSignIn, team: Boolean(CLOUD_TEAM) })); const githubSignInCards = createGithubSignInCards({ store, signIn: githubSignIn, team: Boolean(CLOUD_TEAM), turnPerson: (threadId, generation) => teamConnections.turnPerson(threadId, generation), language: threadLanguage, threadVisible: (auth, threadId) => visibleTo(viewerFor(auth)).thread(threadId), resume: (threadId, resumeKey) => void maybeResumeConnectors(threadId, resumeKey), release: (threadId, messageId) => releaseCardNode(threadId, messageId, "The connection request was dismissed") }); provideGithubSignInCards(githubSignInCards); ROUTES.push(retiredGitCredentialRoute);
+if (LOCAL_MANAGED_DESKTOP) ROUTES.push(startKenReviews({
+  directory: DATA_DIR, store, shared: (room, thread, id) => aiTwin.sharedAnswer(room, thread, id),
+  connections: () => connectionApprovals(engineLaunches(providerConfigs())),
+  assertBudget(id, personWaiting, thread) { assertWithinBudget(cfg, DATA_DIR); usageCapGate.assertTurn(id, personWaiting, threadLanguage(thread)); },
+  meter: (room, threadId) => ({
+    threadId, trigger: { kind: "routine", label: "Ken" }, eligible: id => councilWriter(id, true, store.group(room.id), threadId),
+    cap: () => cfg.usageCaps && (cfg.usageCaps.run ?? {}), prices: operatorPrices, book: bookTurnUsage,
+    refreshUsage: () => flushUsageLedger(DATA_DIR).then(() => groupUsageReader.refresh()).catch(() => {}),
+  }),
+}));
 ROUTES.push(createRoomHoldRoutes({
   group: (id) => store.group(id),
   groupFor: personRooms.groupForAuth,
@@ -11941,28 +11953,17 @@ ROUTES.push(createGroupRoutes({
   store,
   cloudHome: Boolean(CLOUD_HOME),
   visibleFor: (auth) => visibleTo(viewerFor(auth)),
-  actorKey,
-  threadStarters,
-  createChannel,
-  publicGroupState,
+  actorKey, threadStarters, createChannel, publicGroupState,
   groupFor: personRooms.groupForAuth, ...(CLOUD_TEAM ? { mayOpenDepartment: mayOpenDepartmentGroup } : {}), ensureDefaultGroup: (target) => target.kind === "team" ? ensureTeamDefaultGroup(defaultGroupsDeps) : ensureDepartmentDefaultGroup(defaultGroupsDeps, target.section), createCrossDepartmentGroup: (input) => createCrossDepartmentGroup(defaultGroupsDeps, input),
 }));
 ROUTES.push(createChannelRoutes({
   store, threadRead: teamMessages.seen, runOwners, runActor, boardReply: teamBoard.reply, boardAddressed: teamBoard.addressed,
   personMarkRoom: personRooms.personMarkRoom, restarting: () => restartHold.refusal(),
   groupFor: personRooms.groupForAuth, threadShown: (auth: RequestAuth, threadId: string) => visibleTo(viewerFor(auth)).thread(threadId),
-  cfg,
-  userName: userNameFor,
-  desktopManaged: DESKTOP_MANAGED,
-  routines: () => routines,
+  cfg, userName: userNameFor, desktopManaged: DESKTOP_MANAGED, routines: () => routines,
   broadcast, notificationListed,
-  actorKey,
-  threadStarters,
-  phoneSecretSubmissions,
-  sendSequencer,
-  roomMemberContexts,
-  skillReview,
-  groupSpeakers,
+  actorKey, threadStarters, phoneSecretSubmissions, sendSequencer,
+  roomMemberContexts, skillReview, groupSpeakers,
   groupTurnOperations, speakerOnHandedWork: (threadId, botId) => coordinator.runningIn(threadId).some((node) => node.botId === botId && node.parentId !== undefined),
   lastReply,
   cloudThreadRefusal, ...(CLOUD_TEAM ? { resolveThreadOwner: (input: { id: string; name?: string; email?: string }) => resolveTeamThreadOwner(input, teamOwners.people?.list() ?? [], teamHost.personName), threadOwnerChoices: teamMessages.ownerChoices, threadChanged: (actor, threadId, before, after) => { teamMessages.threadChanged(actor, threadId, before, after); if (before.closedAt === undefined && after.closedAt !== undefined && actor?.id) teamBoard.closed(threadId, actor.id); } } : {}),

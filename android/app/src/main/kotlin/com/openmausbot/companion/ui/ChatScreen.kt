@@ -540,6 +540,7 @@ private fun LoadedChat(
     LaunchedEffect(showingCall) { if (showingCall) dictation.stop() }
 
     LaunchedEffect(chatId, threadId, connection?.id) {
+        connection?.let { environment.chatPreferences.shortcuts(it).visited(chat) }
         environment.chatPreferences.rememberThread(chat, connection?.id)
     }
 

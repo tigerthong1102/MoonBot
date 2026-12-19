@@ -49,6 +49,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.exifinterface.media.ExifInterface
 import com.openmausbot.companion.R
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -130,7 +131,7 @@ internal fun wallpaperSampleSize(width: Int, height: Int): Int {
     return sample
 }
 
-private fun savePhoto(context: Context, uri: Uri) {
+internal fun saveWallpaperPhoto(context: Context, uri: Uri) {
     val resolver = context.contentResolver
     val image = if (Build.VERSION.SDK_INT >= 28) {
         ImageDecoder.decodeBitmap(ImageDecoder.createSource(resolver, uri)) { decoder, info, _ ->
@@ -143,7 +144,15 @@ private fun savePhoto(context: Context, uri: Uri) {
         resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
         options.inSampleSize = wallpaperSampleSize(options.outWidth, options.outHeight)
         options.inJustDecodeBounds = false
-        requireNotNull(resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) })
+        val orientation = try {
+            resolver.openInputStream(uri)?.use {
+                ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
+            }
+        } catch (_: java.io.IOException) {
+            null
+        }
+        val decoded = requireNotNull(resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) })
+        orientLegacyBitmap(decoded, orientation ?: ExifInterface.ORIENTATION_NORMAL)
     }
     val file = AtomicFile(photo(context))
     val output = file.startWrite()
@@ -183,7 +192,7 @@ internal fun ReadingSettings() {
             saving = true
             failed = false
             try {
-                withContext(Dispatchers.IO) { savePhoto(context, uri) }
+                withContext(Dispatchers.IO) { saveWallpaperPhoto(context, uri) }
                 prefs.save(paper = "photo")
             } catch (_: java.io.IOException) {
                 failed = true

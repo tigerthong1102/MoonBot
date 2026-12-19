@@ -220,8 +220,8 @@ function monthRows(file: string, requireReadable: boolean): ParsedFile["rows"] {
     return [];
   }
   try {
-    const stat = fstatSync(fd);
-    const stamp = `${stat.size}:${stat.mtimeMs}:${stat.ctimeMs}:${stat.ino}`;
+    const stat = fstatSync(fd, { bigint: true });
+    const stamp = `${stat.size}:${stat.mtimeNs}:${stat.ctimeNs}:${stat.dev}:${stat.ino}`;
     const held = parsedFiles.get(file);
     if (held?.stamp === stamp) return held.rows;
     const rows = parseMonth(readFileSync(fd, "utf8"));

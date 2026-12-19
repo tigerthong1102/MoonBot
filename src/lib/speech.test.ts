@@ -196,7 +196,7 @@ describe("call speech-end note", () => {
     expect(callSpeechEndNote("helper-build-failed")).toBe("call.turns.helperBuildFailed");
     expect(callSpeechEndNote("dictation-disabled")).toBe("composer.dictation.disabled");
     expect(callSpeechEndNote("speech-not-authorized")).toBe("call.turns.speechNotAuthorized");
-    expect(callSpeechEndNote("helper-start-failed")).toBe("composer.dictation.failed");
-    expect(callSpeechEndNote(undefined)).toBe("composer.dictation.failed");
+    expect(callSpeechEndNote("helper-start-failed")).toBe("call.turns.speechFailed");
+    expect(callSpeechEndNote(undefined)).toBe("call.turns.speechFailed");
   });
 });

@@ -15,8 +15,9 @@ export function LiveKeyNeeded({ override }: { override?: "openai" | "fish" } = {
   const titleId = useId();
   if (override) {
     const copy = liveKeyCopy(override);
-    return <section aria-labelledby={titleId} className="flex flex-col gap-2.5 rounded-xl border border-hairline bg-panel p-4 text-left text-[13px]">
+    return <section aria-labelledby={titleId} className="flex flex-col gap-2.5 rounded-xl border border-hairline bg-panel p-4 text-start [overflow-wrap:anywhere] text-[13px]">
       <h2 id={titleId} className="font-medium text-ink">{t(copy.needs)}</h2>
+      <p className="text-[12px] leading-[1.45] text-ink-secondary">{liveDisclosure({ cloudHome, fish: override === "fish" })} {t(copy.cost)} {t("call.live.workBilling")}</p>
       <button type="button" className="ui-button ui-button-primary self-start" onClick={() => { dismissLiveNotice(); dispatch(openKeySettings(override === "fish" ? "fishAudio" : "openai")); }}>{t("call.live.openApiKeys")}</button>
     </section>;
   }
@@ -30,7 +31,7 @@ export function LiveKeyNeeded({ override }: { override?: "openai" | "fish" } = {
   // A key is tied to the endpoint it is saved for, so the endpoint comes first.
   const keyForm = (Boolean((azure && live?.azureEndpoint) || (custom && live?.customEndpoint)) && live?.keySource !== "live") || (fish && live?.keySource !== "fishAudio") || (gemini && live?.keySource !== "gemini")
     || (elevenlabs && live?.keySource !== "elevenlabs");
-  return <section aria-labelledby={titleId} className="flex flex-col gap-2.5 rounded-xl border border-hairline bg-panel p-4 text-left text-[13px]">
+  return <section aria-labelledby={titleId} className="flex flex-col gap-2.5 rounded-xl border border-hairline bg-panel p-4 text-start [overflow-wrap:anywhere] text-[13px]">
     <div className="flex items-start gap-2.5">
       <KeyRound size={16} className="mt-0.5 shrink-0 text-ink-secondary" aria-hidden="true" />
       <h2 id={titleId} className="text-[14px] font-medium leading-[1.4] text-ink">{t(copy.needs)}</h2>

@@ -11327,7 +11327,7 @@
   "native.placeMove.refused.alreadyThere": "{place} มีสำเนาของ {bot} อยู่แล้ว จึงไม่ได้ย้ายอะไร ลบสำเนาบน {place} แล้วลองอีกครั้ง",
   "native.placeMove.refused.shared": "{place} มีคนอื่นใช้อยู่ด้วย บอทจึงไม่ย้ายไปที่นั่น",
   "native.placeMove.refused.sharedHere": "คนอื่นลงชื่อเข้าใช้คอมพิวเตอร์เครื่องนี้ได้ บอทในเครื่องนี้จึงไม่ย้าย นำสิทธิ์เข้าถึงของพวกเขาออกในการตั้งค่า แล้วลองอีกครั้ง",
-  "native.placeMove.refused.update": "อัปเดต {place} เพื่อย้ายบอทไปที่นั่น",
+  "native.placeMove.refused.update": "หากต้องการย้ายบอท โปรดอัปเดต {place} ก่อน",
   "native.placeMove.refused.changed": "{place} ไม่ใช่เซิร์ฟเวอร์เดิมกับตอนที่เริ่มย้ายแล้ว เริ่มย้ายใหม่อีกครั้ง",
   "native.placeMove.refused.tooBig": "{bot} มีของต้องนำไป {size} (ไฟล์ ไฟล์แนบในแชต และความจำ) ย้ายได้ครั้งละไม่เกิน {limit} ลบไฟล์บางส่วนออกจากโฟลเดอร์ของบอท แล้วลองอีกครั้ง",
   "native.placeMove.refused.tooManyFiles": "{bot} มี {count} ไฟล์ ย้ายได้ครั้งละไม่เกิน {limit} ไฟล์ ลบบางส่วนออกจากโฟลเดอร์ของบอท แล้วลองอีกครั้ง",

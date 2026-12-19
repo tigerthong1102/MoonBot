@@ -2400,7 +2400,7 @@
   "native.placeMove.refused.alreadyThere": "{place} از قبل نسخه خودش از {bot} را دارد، برای همین چیزی منتقل نشد. آن نسخه را از {place} بردارید و دوباره تلاش کنید.",
   "native.placeMove.refused.shared": "افراد دیگری هم از {place} استفاده می‌کنند، برای همین ربات‌ها به آنجا منتقل نمی‌شوند.",
   "native.placeMove.refused.sharedHere": "افراد دیگری هم می‌توانند وارد این کامپیوتر شوند، برای همین ربات‌هایش منتقل نمی‌شوند. دسترسی آن‌ها را در تنظیمات بردارید و دوباره تلاش کنید.",
-  "native.placeMove.refused.update": "برای انتقال ربات‌ها به {place}، آن را به‌روزرسانی کنید.",
+  "native.placeMove.refused.update": "برای انتقال ربات، ابتدا {place} را به‌روزرسانی کنید.",
   "native.placeMove.refused.changed": "{place} دیگر همان سروری نیست که هنگام شروع این انتقال بود. انتقال را از نو شروع کنید.",
   "native.placeMove.refused.tooBig": "{bot} باید {size} با خودش ببرد (فایل‌ها، پیوست‌های چت و حافظه). هر انتقال تا {limit} را می‌برد. چند فایل را از پوشه‌اش بردارید و دوباره تلاش کنید.",
   "native.placeMove.refused.tooManyFiles": "{bot} {count} فایل دارد. هر انتقال تا {limit} را می‌برد. چند فایل را از پوشه‌اش بردارید و دوباره تلاش کنید.",
@@ -3635,5 +3635,7 @@
   "helperIntro.chip.ai": "اتصال مدل",
   "onboarding.meet.orConnect": "یا اتصال از طریق",
   "engineSetup.chatgpt.expired": "مهلت ورود تمام شده است. دوباره با ChatGPT وارد شوید.",
-  "onboarding.meet.seeMore": "مشاهده بیشتر"
+  "onboarding.meet.seeMore": "مشاهده بیشتر",
+  "cloudSend.strip.close": "بستن",
+  "cloudSend.strip.retry": "تلاش دوباره"
 }

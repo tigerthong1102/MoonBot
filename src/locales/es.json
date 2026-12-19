@@ -6709,7 +6709,7 @@
   "native.placeMove.refused.alreadyThere": "{place} ya tiene su propia copia de {bot}, así que no se movió nada. Quita la copia de {place} e inténtalo de nuevo.",
   "native.placeMove.refused.shared": "En {place} hay otras personas, así que los bots no se mueven allí.",
   "native.placeMove.refused.sharedHere": "Otras personas pueden iniciar sesión en este equipo, así que sus bots no se mueven. Quita su acceso en Ajustes e inténtalo de nuevo.",
-  "native.placeMove.refused.update": "Actualiza {place} para mover bots allí.",
+  "native.placeMove.refused.update": "Para mover el bot, actualiza primero {place}.",
   "native.placeMove.refused.changed": "{place} ya no es el mismo servidor que cuando empezó este traslado. Empieza el traslado de nuevo.",
   "native.placeMove.refused.tooBig": "{bot} tiene {size} que llevar (archivos, adjuntos de chats y memoria). Un traslado lleva hasta {limit}. Quita algunos archivos de su carpeta e inténtalo de nuevo.",
   "native.placeMove.refused.tooManyFiles": "{bot} tiene {count} archivos. Un traslado lleva hasta {limit}. Quita algunos de su carpeta e inténtalo de nuevo.",

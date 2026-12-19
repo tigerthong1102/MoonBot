@@ -6203,7 +6203,7 @@
   "native.placeMove.refused.alreadyThere": "{place} sunucusunda {bot} botunun kendi kopyası zaten var, bu yüzden hiçbir şey taşınmadı. {place} sunucusundaki kopyayı kaldır, sonra tekrar dene.",
   "native.placeMove.refused.shared": "{place} sunucusunu başkaları da kullanıyor, bu yüzden botlar oraya taşınmaz.",
   "native.placeMove.refused.sharedHere": "Bu bilgisayara başkaları da giriş yapabiliyor, bu yüzden buradaki botlar taşınmaz. Ayarlar'dan erişimlerini kaldır, sonra tekrar dene.",
-  "native.placeMove.refused.update": "Botları oraya taşımak için {place} sunucusunu güncelle.",
+  "native.placeMove.refused.update": "Botu taşımak için önce {place} güncellenmeli.",
   "native.placeMove.refused.changed": "{place} artık bu taşıma başladığındaki sunucu değil. Taşımayı yeniden başlat.",
   "native.placeMove.refused.tooBig": "{bot} botunun taşıyacağı {size} var (dosyalar, sohbet ekleri ve hafıza). Bir taşımada en fazla {limit} taşınır. Klasöründen birkaç dosya kaldır, sonra tekrar dene.",
   "native.placeMove.refused.tooManyFiles": "{bot} botunun {count} dosyası var. Bir taşımada en fazla {limit} dosya taşınır. Klasöründen birkaçını kaldır, sonra tekrar dene.",
@@ -8210,5 +8210,7 @@
   "kenGoal.financeDeposit": "Tahsilatı yatırma belgesiyle karşılaştırın.",
   "kenGoal.financeCategory": "Kaydı makbuzla karşılaştırıp kategoriyi kontrol edin.",
   "kenGoal.finance": "Nakit akışı",
-  "native.dialog.phoneStoreRetry": "StartupBot eşleştirme anahtarını kaydedemedi. Sistemin kimlik bilgileri deposunun kilidini açıp eşleştirmeyi yeniden deneyin."
+  "native.dialog.phoneStoreRetry": "StartupBot eşleştirme anahtarını kaydedemedi. Sistemin kimlik bilgileri deposunun kilidini açıp eşleştirmeyi yeniden deneyin.",
+  "cloudSend.strip.close": "Kapat",
+  "cloudSend.strip.retry": "Tekrar dene"
 }

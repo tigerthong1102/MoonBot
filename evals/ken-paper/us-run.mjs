@@ -42,6 +42,28 @@ async function supplement(market, news, asOf, now, store) {
     " Read the latest operating evidence by reporting period. Do not conflate customer renewal with employee retention. Evidence cutoff is UTC, trading date is New York. Only ask for missing metrics, never request read permissions already granted. SEC facts are historical USD, year or quarter as specified. Compare only like periods from the same filing. Distinguish stale data, earnings quality and unverified headlines from forward growth. Do not add different revenue tags. No ETF look-through or live valuation multiples.";
 }
 
+// Plans may survive a failed or revised underwriting run. A new review can
+// revoke or tighten an existing buy, never authorize a new one on an old plan.
+export function reconcileApprovals(store, market, asOf, actions) {
+  const check = structuredClone(market);
+  for (const fact of Object.values(check.facts)) fact.eligible = fact.technicalEligible === true;
+  applyResearch(store, check, asOf, false, actions);
+  for (const [symbol, cached] of Object.entries(market.facts)) {
+    const live = check.facts[symbol];
+    const prior = cached.business;
+    const approved =
+      cached.eligible &&
+      live.eligible &&
+      cached.priceCeiling > 0 &&
+      Array.isArray(prior?.currentReports) &&
+      prior.asOf === live.business.asOf &&
+      JSON.stringify(prior.currentReports) === JSON.stringify(live.business.currentReports);
+    cached.eligible = Boolean(approved);
+    cached.priceCeiling = approved ? Math.min(cached.priceCeiling, live.priceCeiling) : 0;
+    if (!approved) cached.contrarian = false;
+  }
+}
+
 export async function cycle(store, op, source, now = Date.now(), generate) {
   const seed = store.get("seed.json");
   const ledger = store.has("journal.json") ? store.get("journal.json") : initial();
@@ -136,6 +158,7 @@ export async function cycle(store, op, source, now = Date.now(), generate) {
     now,
     Math.max(...Object.values(intents).map((v) => v.at)),
   );
+  reconcileApprovals(store, market, researchDate(now), previous.applied);
   const next = settle(previous, seed, market, intents, fresh, now);
   store.put(day + "_book.json", fresh);
   store.put("journal.json", next);

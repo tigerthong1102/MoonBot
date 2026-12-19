@@ -1,5 +1,3 @@
-// Reconcile only an explicit opening count and completed movements in the
-// current owner message. No prices, conversions, inferred trades or prior turns.
 const opening=/^(?:(?:we|i) (?:had|held)|opening balance|ban đầu có|tồn đầu kỳ) (0|[1-9]\d{0,11}) (boxes|shares|units|items|thùng|cổ phiếu|sản phẩm|đơn vị)(?: ((?:of )?[\p{L}\p{M}]+))?$/iu;
 const movement=/^(bought|received|sold|shipped|mua|nhập|bán|xuất) (0|[1-9]\d{0,11})(?: (.+))?$/iu;
 const question=/^(?:how many (.+?) (?:remain|are there|are left|do (?:i|we) have)|còn bao nhiêu (.+?))\?$/iu;
@@ -34,8 +32,7 @@ export function checkedBalance(request) {
   return movementBalance(request)?.proof;
 }
 
-// Carry one verified result only for an immediate reconciliation. Recompute
-// from the owner's words, never from a model-supplied equation or older job.
+// Model answers and unrelated jobs are not trusted sources for account balances.
 export function balanceEvidence(previous,question,answer) {
   if(previous?.status!=="answered" || previous.reused || previous.target!=="ken" || !previous.answer)return;
   if(!answer || !question || /\p{N}/u.test(question) ||
@@ -43,8 +40,6 @@ export function balanceEvidence(previous,question,answer) {
   const balance=movementBalance(previous.question);
   if(!balance || previous.answer!==balance.proof)return;
   const {result,asset,amount}=balance;
-  // Only remove exact count phrases for this check. A second use of the
-  // number as a different amount, unit, percentage or identifier fails closed.
   const mention=new RegExp("(?<![\\p{L}\\p{N}.,+−%/-])"+result+"(?![\\p{L}\\p{N}%/-])","gu");
   const text=answer.normalize("NFKC");
   const rest=text.replace(mention,(match,index)=>{

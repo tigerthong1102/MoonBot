@@ -298,8 +298,7 @@ export function localObjectives(http,execute,skillRoot) {
             system += " " + businessGuidance(record.profile);
           }
         }
-        // Match only the owner questions already visible to this role, before
-        // selection can narrow the payload. Model replies never set the topic.
+        // This role must never receive private questions outside its existing scope.
         const marketHistory=meeting?[objective.goal,...(data.earlierQuestions??[]),
           data.previous?.question,...(data.shared??[]).map(turn=>turn.question)]:[];
         const selection=role==="ken" && objective.autoTeam && !copy && !objective.skill && !objective.initiative &&

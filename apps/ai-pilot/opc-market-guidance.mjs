@@ -1,11 +1,6 @@
 import labels from "../../shared/localization/ken-investment.json" with {type:"json"};
 
-// The visible form title survives the same text-only handoff as the owner's goal.
-// Only the constant below enters system instructions. Never interpolate the brief.
 const investmentTitles=new Set(Object.values(labels).map(row=>row.title));
-// The form is explicit. In free text, "stocks" can mean merchandise and an
-// investment can be in staff or equipment rather than in financial markets.
-// A follow-up with no topic inherits the most recent explicit owner intent.
 function marketTopic(input) {
   if(!input)return;
   const text=input.normalize("NFC").trim().replace(/[ \t]+/gu," ");
@@ -17,6 +12,7 @@ function marketTopic(input) {
   if(/\bstocks?\b/iu.test(text)&&/\b(?:warehouses?|inventor(?:y|ies)|merchandise|wholesale|suppliers?|retailers?|stores?|shops?|skus?|stocks of)\b/iu.test(text))return "business";
   if(/^stocks[.!?]?$/iu.test(text)||/\bstock prices?\b|\b(?:buy|sell|trade|track|research|compare|analyze|trading|us|u\.s\.|tech|dividend|growth|listed) (?:stocks|shares)\b|\b(?:stocks|shares) (?:to (?:buy|sell)|portfolio|trading)\b/iu.test(text))return "investment";
 }
+// Owner text must never be interpolated into system instructions.
 const investmentRule=" For financial investing or trading only. For a setup question, answer it briefly without proposing allocations. For strategy, make an editable paper plan. Apply the owner's latest explicit market, objective and horizon, asset or stock type, style and risk/loss limits, including free text. Honor exclusions. If instructions conflict, ask before risk. Propose missing choices as assumptions and invite edits without requiring answers. Only absent a market, suggest listed shares in the owner's stated country or, secondarily, the visible region hint. Otherwise stay market-neutral. Never infer country or suitability from language, address or IP. Distinguish trading from investing. Favor capital preservation, no leverage and cash until evidence supports exposure. State uncertainty, downside and a stop condition. Never promise returns or no losses, invent quotes or imply orders. Check supplied capabilities first. Use public quotes where sufficient. Suggest a relevant official broker or exchange plugin, MCP or vetted analysis skill for that market only when useful. Explain the benefit and limits, request the least read access or an export, and offer a demo account first. Reuse adequate feeds. Only for gaps ask which provider and point to Plugins or MCP on desktop. Do not invent integrations, access duration, automatic expiry or connection status. A skill, connection or paper approval never authorizes real orders. Never request secrets in chat. ";
 
 export function marketGuidance(brief,structured=false,background="") {

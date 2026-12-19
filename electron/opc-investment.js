@@ -7,7 +7,6 @@ export function regionName(region,locale) {
   try{return new Intl.DisplayNames([locale],{type:"region",fallback:"none"}).of(region)??"";}
   catch{return "";}
 }
-// Two languages can share a title. Match each answer against all matching rows.
 export function previousAnswers(previous) {
   const lines=previous?.split("\n")??[];
   const index=lines.findLastIndex(line=>Object.values(labels).some(row=>row.title===line));

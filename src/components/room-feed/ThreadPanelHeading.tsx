@@ -13,7 +13,7 @@ import { useStoreRef } from "@/state/store-ref";
 import { useTeamPeople } from "@/state/team-people";
 import { PRESET_TURN_LIMITS, useConversationTurnLimit } from "../ConversationTurnLimit";
 import { roomThreadRowActions } from "../SidebarGroupThreadList";
-import { KenTaskStatus } from "../KenTaskStatus";
+import { KenTaskStatus, statusAvailable } from "../KenTaskStatus";
 import { RoomAudienceMark } from "../TeamPrivateChatsLine";
 import { THREAD_MENU_WIDTH, threadMenuAt, threadUpdatedLabel, useRelativeNow, useThreadRowMenu, type ThreadMenuAt } from "../SidebarThreadRow";
 import { ThreadRenameField } from "./ThreadRenameField";
@@ -30,7 +30,7 @@ export function ThreadPanelHeading({ group, task, messages, working, work, onClo
   const dispatch = store.dispatch;
   const [menu, setMenu] = useState<ThreadMenuAt | null>(null);
   const [viewing, setViewing] = useState<string>();
-  const statusId = !group.dm && task.archivedAt === undefined ? group.id + "/" + task.threadId : undefined;
+  const statusId = statusAvailable(group, task) ? group.id + "/" + task.threadId : undefined;
   const [renaming, setRenaming] = useState(false);
   const moreRef = useRef<HTMLButtonElement>(null);
   const title = localizedTaskTitle(task.title);

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { useState, type ReactNode } from "react";
 import { Check, ChevronDown, ChevronRight, ChevronUp, Download, Lightbulb, Loader2, LogIn, RefreshCw, Search, Settings, Star, X } from "lucide-react";
 import type { Bot, InstanceInfo } from "@/state/store";

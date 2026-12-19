@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A Team Cloud cannot run routine scripts with a member's identity. Executing them as the team would grant
 // access to another principal's apps and browser.
 let refused: string | null = null;

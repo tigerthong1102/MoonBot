@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The real server with a synthetic Codex on its own ChatGPT login, whose image tool makes two pictures each turn: what
 // lands in a person's reply, what a routine's turn gets, and what the bot is told. No real engine or account.
 import { spawn, type ChildProcess } from "node:child_process";

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The Docker Engine API over its Unix socket: only the calls the connector makes, and only the fields it reads.
 import { request } from "node:http";
 

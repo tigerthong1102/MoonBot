@@ -45,7 +45,7 @@ class SettingsReconnectWiringTest {
     @Test
     @Config(qualifiers = "de")
     fun `language opens settings for this app on Android 13 and above`() {
-        val intent = openLanguage("Sprache")
+        val intent = openSetting("Sprache")
         assertEquals(Settings.ACTION_APP_LOCALE_SETTINGS, intent.action)
         assertEquals("package:" + compose.activity.packageName, intent.dataString)
     }
@@ -53,7 +53,7 @@ class SettingsReconnectWiringTest {
     @Test
     @Config(sdk = [30])
     fun `Android 11 follows the system language`() {
-        assertEquals(Settings.ACTION_LOCALE_SETTINGS, openLanguage("Language").action)
+        assertEquals(Settings.ACTION_LOCALE_SETTINGS, openSetting("Language").action)
     }
 
     @Test
@@ -74,7 +74,32 @@ class SettingsReconnectWiringTest {
         }
     }
 
-    private fun openLanguage(label: String): Intent {
+    @Test
+    @Config(qualifiers = "vi")
+    fun `privacy and account deletion open a public page without any account or device details`() {
+        val intent = openSetting("Quyền riêng tư và xóa tài khoản")
+        assertEquals(Intent.ACTION_VIEW, intent.action)
+        assertEquals("https://startupbot.ai/vi/privacy/#delete-account", intent.dataString)
+        assertEquals(null, intent.extras)
+    }
+
+    @Test
+    fun `privacy links follow the website editions including regional packs`() {
+        val editions = mapOf(
+            "de" to "de", "es" to "es", "fa" to "fa", "fr" to "fr", "hi" to "hi", "id-ID" to "id",
+            "it" to "it", "ja" to "ja", "ko" to "ko", "pl" to "pl", "pt-BR" to "pt-br", "ru" to "ru",
+            "th" to "th", "tr" to "tr", "uk" to "uk", "vi" to "vi", "zh-CN" to "zh-cn", "zh-TW" to "zh-tw",
+            "en-US" to "en", "sv-SE" to "en",
+        )
+        for ((tag, expected) in editions) {
+            val config = Configuration().apply { setLocale(Locale.forLanguageTag(tag)) }
+            val context = compose.activity.createConfigurationContext(config)
+            assertEquals(expected, context.getString(R.string.startupbot_privacy_edition), tag)
+            assertTrue(context.getString(R.string.startupbot_privacy_delete).isNotBlank(), tag)
+        }
+    }
+
+    private fun openSetting(label: String): Intent {
         val scene = WiringScene(connection = mac)
         compose.setContent {
             CompositionLocalProvider(LocalCompanion provides scene.environment) {

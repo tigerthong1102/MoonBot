@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // @devs: a person's message that tags it sends exactly one bug report to the MausBot team. The bot answering it is
 // asked (a note on its turn, and report_bug) to add a summary; when none comes, because its engine has no tools, its
 // turn failed, it never called report_bug or no bot answered, the server sends the report with its own facts once

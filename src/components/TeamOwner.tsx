@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A team bot's owner on a Team Cloud: the picker that changes it (for an Admin, or its owner now), a teammate's face,
 // and this person's Needs you.
 import { useCallback, useEffect, useState } from "react";

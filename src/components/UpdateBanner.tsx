@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { useEffect, useState } from "react";
 import { Loader2, PackageOpen, RefreshCw, Sparkles, X } from "lucide-react";
 import { updaterMessage, useUpdaterState } from "@/lib/updater";

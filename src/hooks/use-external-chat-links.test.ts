@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import type { EffectCallback } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { initialState, type Action, type AppState, type Bot } from "@/state/store";

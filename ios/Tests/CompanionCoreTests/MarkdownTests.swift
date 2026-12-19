@@ -12,6 +12,13 @@ final class MarkdownTests: XCTestCase {
         XCTAssertEqual(Markdown.blocks("\n\n  \n"), [])
     }
 
+    func testStatusEvidenceKeepsLinesAndFencedCode() {
+        XCTAssertEqual(
+            Markdown.blocks("**Decision** Hold\r\n**Risk** Unpaid\n" + "```\na\nb\n```", preserveLineBreaks: true),
+            [.paragraph("**Decision** Hold\n**Risk** Unpaid"), .code(language: nil, text: "a\nb")]
+        )
+    }
+
     func testSoftBreaksBecomeSpaces() {
         XCTAssertEqual(
             Markdown.blocks("one line\nand its continuation"),

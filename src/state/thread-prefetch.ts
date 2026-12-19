@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import type { Message } from "./store";
 
 export const PREFETCH_DELAY_MS = 120;

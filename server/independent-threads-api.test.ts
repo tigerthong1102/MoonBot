@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Gates are per model, so two tasks on one bot stay in flight until the test completes or stops each.
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { connect, type Socket } from "node:net";
@@ -91,6 +92,7 @@ describe("independent bot tasks through the isolated control surface", () => {
         `process.env.FAKE_CLAUDE_DUMP = join(${JSON.stringify(dataDir)}, model + ".json");`,
         `await import(${JSON.stringify(fake)});`,
       ].join("\n"), { mode: 0o700 });
+      config.features = { ...config.features, skillsLibrary: false };
       config.instances.claude.config.cli = wrapper;
     };
     session = await launchVerificationServer({ ...process.env, OMB_TEST_APPROVAL_CLOCK: "1", OMB_TEST_DESKTOP_CUA_CONNECTION: cuaRecord },

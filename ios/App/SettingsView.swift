@@ -11,8 +11,9 @@ struct SettingsView: View {
     @State private var erasing = false
     @State private var enablingNotifications = false
     @AppStorage(PrefKey.activityDetail) private var activityDetail = ActivityDetail.full.rawValue
-    @AppStorage(PrefKey.islandIntro) private var islandIntro = IslandIntro.oncePerBot.rawValue
+    @AppStorage(PrefKey.islandIntro) private var islandIntro = IslandIntro.defaultValue.rawValue
     @AppStorage(PrefKey.language) private var language = AppLanguage.system.rawValue
+    @AppStorage(ProductAnalytics.preference) private var shareAnalytics = false
     private let onConnect: (() -> Void)?
 
     init(onConnect: (() -> Void)? = nil) {
@@ -29,6 +30,12 @@ struct SettingsView: View {
                 } footer: {
                     Text("disclosure", tableName: "ProductPrivacy")
                 }
+            }
+            Section {
+                Toggle("Share usage data with Google Analytics", isOn: $shareAnalytics)
+                    .onChange(of: shareAnalytics) { _, value in ProductAnalytics.configure(value) }
+            } footer: {
+                Text("Google receives feature usage, a random installation ID and a coded account ID when signed in. No messages, files or keys.")
             }
             if let origin = PersonalInboxView.origin {
                 NavigationLink {
@@ -119,6 +126,8 @@ struct SettingsView: View {
                     } message: {
                         Text("Permanently erase all standalone chats for this account from the active chat database? Inbox, wallet records and backups are outside this action.", tableName: "StartupBotMobile")
                     }
+                } footer: {
+                    Text("Save chats to my account (required)", tableName: "StartupBotMobile")
                 }
             }
             Section {
@@ -210,10 +219,12 @@ struct SettingsView: View {
 
             if session.connection != nil {
                 Section("Workspace") {
-                    NavigationLink {
-                        AiTwinView().id(session.connection?.id)
-                    } label: {
-                        Label("AI Twin", systemImage: "sparkles")
+                    if !session.isMobileAccount {
+                        NavigationLink {
+                            AiTwinView().id(session.connection?.id)
+                        } label: {
+                            Label("AI Twin", systemImage: "sparkles")
+                        }
                     }
 
                     NavigationLink {
@@ -227,7 +238,7 @@ struct SettingsView: View {
                         }
                     }
 
-                    if session.canAdminister {
+                    if !session.isMobileAccount && session.canAdminister {
                         NavigationLink {
                             ConnectedAppsView()
                         } label: {

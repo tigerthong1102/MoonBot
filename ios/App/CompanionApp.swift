@@ -5,6 +5,13 @@ import UserNotifications
 
 @main
 struct CompanionApp: App {
+    @State private var askAnalytics = UserDefaults.standard.object(forKey: ProductAnalytics.preference) == nil
+
+    private func chooseAnalytics(_ enabled: Bool) {
+        UserDefaults.standard.set(enabled, forKey: ProductAnalytics.preference)
+        ProductAnalytics.configure(enabled)
+    }
+
     @StateObject private var session = Session()
     @Environment(\.scenePhase) private var scenePhase
     @State private var liveActivities = LiveActivityCoordinator()
@@ -21,6 +28,12 @@ struct CompanionApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
+                .alert("Share usage data with Google Analytics", isPresented: $askAnalytics) {
+                    Button("OK") { chooseAnalytics(true) }
+                    Button("Cancel", role: .cancel) { chooseAnalytics(false) }
+                } message: {
+                    Text("Google receives feature usage, a random installation ID and a coded account ID when signed in. No messages, files or keys.")
+                }
                 .environmentObject(session)
                 .environment(\.locale, AppLanguage.resolved(language).locale ?? .autoupdatingCurrent)
                 .environment(\.layoutDirection, AppLanguage.resolved(language).layoutDirection(preferredLanguage: Bundle.main.preferredLocalizations.first))
@@ -35,6 +48,10 @@ struct CompanionApp: App {
                     liveActivities.attach(to: session)
                 }
                 .onOpenURL { session.receivePairingURL($0) }
+                .onChange(of: session.connection?.id, initial: true) { _, id in
+                    ProductAnalytics.updateAccount(session.isMobileAccount ? id : nil)
+                    ProductAnalytics.configure(UserDefaults.standard.bool(forKey: ProductAnalytics.preference))
+                }
                 .onChange(of: scenePhase) { _, phase in
                     switch phase {
                     case .active:

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { launchVerificationServer, runControlOmb, type VerificationServer } from "../scripts/control-omb.ts";
 import { hostTimeout } from "./testing/host-timeout.ts";

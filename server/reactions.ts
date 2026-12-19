@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { createHash } from "node:crypto";
 
 import { formatQuestionAnswers } from "../shared/ask-question.ts";

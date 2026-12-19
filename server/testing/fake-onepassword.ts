@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A stand-in for @1password/sdk with the SDK's own shapes (createClient → vaults.list, items.list, items.getAll
 // with individualResponses): no network, no WebAssembly, only the token it was made with, every call recorded.
 import type { OnePasswordSdk } from "../onepassword.ts";

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { INTERNAL_DELIVERY_ONLY } from "../routine-delivery-access.ts";
 // What server/index.ts needs from the Email connector, in one object so the host file gains next to nothing: the per-turn
 // mount, the prompt part, the internal MCP handler (per-bot verdict, decision rows, what a read marks) and the Cloud health

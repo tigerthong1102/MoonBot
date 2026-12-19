@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { AppWindow, Crosshair, MessageSquare } from "lucide-react";
 import type { Message } from "@/state/store";
 import { t } from "@/lib/i18n";

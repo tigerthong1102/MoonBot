@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The bot box runtime: one per server. Decides once at boot whether turns are boxed (detect.ts), opens the two gates the
 // boxes reach through unix sockets (egress-gate.ts, harness-gate.ts), and wraps each bot spawn (server/procs.ts spawnCli
 // with owner "bot") in bubblewrap by the plan (plan.ts). Nothing here changes a spawn when the box is off: the command,

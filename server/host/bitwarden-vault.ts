@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The vault lists names and sites only. Secret values are fetched on use. The session key stays in process memory.
 // Bitwarden collections belong to the connected account and are shared by its bots.
 import { join } from "node:path";

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { spawn } from "node:child_process";
 import { closeSync, openSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

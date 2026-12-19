@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { useSyncExternalStore } from "react";
 import { readSessionState } from "./session";
 import { forgetSharedSession } from "./session-reuse";

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // What the occurrence ledger promises under faults: every scheduled occurrence ends as ran, failed or missed with a
 // reason, starts once, and shows in the health report's `schedule` section as the contract with the control plane says.
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";

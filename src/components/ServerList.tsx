@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Settings → Servers: what this app connects to. Each server saved by hand says how it is reached and how it is doing,
 // with the one thing to do when it needs the person; My Cloud and teams are the Admin's. This app never stops a server:
 // Remove only forgets it here and signs this app out.

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { closeSync, openSync, readFileSync, readSync, statSync } from "node:fs";
 
 import { directTurnKind } from "./agents-turn.ts";

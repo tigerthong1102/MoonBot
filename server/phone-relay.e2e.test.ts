@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The real server with OMB_PHONE_RELAY=1, a fake control plane and the fake relay, driven by the reference phone: the
 // pairing code the owner makes on the server is redeemed through the relay, and the phone is then a session like any.
 import { readFileSync, rmSync } from "node:fs";

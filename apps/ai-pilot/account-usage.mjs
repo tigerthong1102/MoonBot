@@ -1,0 +1,43 @@
+import { Fault } from "./ledger.mjs";
+
+function amount(value) {
+  if (value == null) return null;
+  if (!Number.isSafeInteger(value) || value < 0) throw new Fault(503,"account_unavailable");
+  return value;
+}
+
+function metrics(cost, input, output) {
+  return {cost:amount(cost),input:amount(input),output:amount(output),
+    tokens:input == null || output == null ? null : amount(input + output)};
+}
+
+function section(source, rows) {
+  const models = rows.map(({model,cost,input,output}) => ({model,...metrics(cost,input,output)}));
+  const sum = key => models.some(row => row[key] == null) ? null : models.reduce((n,row) => n + row[key],0);
+  return {source, ...metrics(sum("cost"),sum("input"),sum("output")),models};
+}
+
+const totals = `model,sum(cost) cost,
+  CASE WHEN count(input)=count(*) THEN sum(input) END input,
+  CASE WHEN count(output)=count(*) THEN sum(output) END output`;
+
+export function settledUsage(db, owner, period) {
+  const filter = period ? `AND EXISTS(SELECT 1 FROM allocations a
+    WHERE a.owner=r.owner AND a.request=r.id AND a.grantId=?)` : "";
+  const rows = db.prepare(`SELECT ${totals} FROM (
+    SELECT d.model,d.input,d.output,CASE WHEN c.cap IS NULL THEN r.cost ELSE min(c.cap,r.cost) END cost
+    FROM requests r LEFT JOIN usage_details d ON d.owner=r.owner AND d.requestId=r.id
+    LEFT JOIN managed_routine_charges c ON c.owner=r.owner AND c.id=r.id
+    WHERE r.owner=? AND r.state='settled' ${filter}
+  ) GROUP BY model ORDER BY cost DESC,model`).all(owner,...(period ? [period] : []));
+  return section(period ? "plan" : "wallet", rows);
+}
+
+export function personalBreakdown(db, owner, now) {
+  const start = Math.floor(now / 86400000) * 86400000;
+  const statement = db.prepare(`SELECT ${totals} FROM mobile_byok_usage
+    WHERE owner=? AND provider=? AND created>=? AND cost IS NOT NULL
+    GROUP BY model ORDER BY cost DESC,model`);
+  return ["openrouter","openai-direct"].map(provider => section(provider,statement.all(owner,provider,start)))
+    .filter(part => part.models.length);
+}

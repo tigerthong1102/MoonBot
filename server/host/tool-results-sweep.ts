@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Gate results expire after a day. Hook results remain readable for as long as any retained transcript row
 // references them, including inactive branches and truncated spills. Both writers own only matching filenames.
 import { lstatSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";

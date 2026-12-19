@@ -44,6 +44,7 @@
           <label><span data-i18n="personalInbox.humanUsername">Username</span><input name="username" dir="ltr" required
             pattern="[A-Za-z][A-Za-z0-9_\-]{2,29}" maxlength="30" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
           <p data-i18n="personalInbox.groupTwinHandleTerms"></p>
+          <button class="ui-button" type="button" id="username-cancel" data-i18n="common.cancel" hidden>Cancel</button>
           <p id="twin-username-error" role="status" hidden></p>
           <button class="ui-button" type="submit" data-i18n="personalInbox.twinUsernameSave">Save username</button>
         </form>
@@ -84,6 +85,7 @@
           <div id="twin-username" hidden>
             <span data-i18n="personalInbox.humanUsername">Username</span>
             <code id="twin-username-value" dir="ltr"></code>
+            <button class="ui-button" type="button" id="username-edit" data-i18n="personalInbox.edit">Edit</button>
             <span data-i18n="personalInbox.twinAddress">AI Twin address</span>
             <code id="twin-address-value" dir="ltr"></code>
           </div>

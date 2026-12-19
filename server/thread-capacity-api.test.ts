@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Real provider processes with independent per-thread gates, under the disposable-home launcher.
 import { existsSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { connect, type Socket } from "node:net";

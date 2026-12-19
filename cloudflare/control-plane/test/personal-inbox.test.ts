@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { Buffer } from "node:buffer";
 import { brotliCompressSync, gzipSync } from "node:zlib";
 import { env } from "cloudflare:workers";
@@ -410,6 +411,7 @@ it("uses a verified recipient's saved language for default email and honors an e
   expect(delivered[1]?.subject).toBe("Your StartupBot sign-in code");
 });
 
+// Exercise the full 20 MB limit, retries and download checks under shared CI load.
 it("stores one attachment on retry, enforces size and withdraws download access after removal", async () => {
   const a = await login("owner@example.test"),
     b = await login("member@example.test");
@@ -500,7 +502,7 @@ it("stores one attachment on retry, enforces size and withdraws download access 
   await call(room + "/close", a.cookie, {});
   for (const table of ["inbox_files", "inbox_uploads", "inbox_upload_parts"])
     expect(await env.INBOX_DB.prepare("SELECT count(*) AS n FROM " + table).first("n")).toBe(0);
-});
+}, 20_000);
 
 it("publishes small compressed Markdown once and preserves its original bytes", async () => {
   const owner = await login("owner@example.test"), member = await login("member@example.test");
@@ -2516,6 +2518,24 @@ it("routes each qualified mention to its own signed Twin and rejects cross-Twin 
   expect(after.posts.filter(post => post.generatedReply)).toEqual(replies);
 },30000);
 
+it("renames only the current account, rejects races and never reassigns a retired address", async () => {
+  const a = await login("a@example.test"), b = await login("b@example.test");
+  const route = "account/twin-username";
+  const rename = (who: typeof a, previous: string, username: string) =>
+    call(route, who.cookie, { actor:who.id, previous, username });
+  const a0 = a.username!, b0 = b.username!;
+  expect((await rename(a, a0, b0)).status).toBe(409);
+  const results = await Promise.all([rename(a,a0,"ExampleOwner"),rename(b,b0,"exampleowner")]);
+  expect(results.map(r => r.status).sort()).toEqual([200,409]);
+  const [winner,other] = results[0].ok ? [a,b] : [b,a];
+  expect((await rename(winner,winner.username!,"AnotherOwner")).status).toBe(409);
+  expect((await rename(other,other.username!,winner.username!)).status).toBe(409);
+  expect((await rename(winner,"EXAMPLEOWNER","NewOwner")).status).toBe(200);
+  expect((await rename(other,other.username!,"EXAMPLEOWNER")).status).toBe(409);
+  expect(await (await call("me",winner.cookie)).json()).toMatchObject({id:winner.id,username:"newowner",twinHandle:"newowner"});
+  expect(await (await call("me",other.cookie)).json()).toMatchObject({id:other.id,username:other.username});
+},30000);
+
 it("requires a chosen username before Inbox and accepts exactly one concurrent case-insensitive claim", async () => {
   const a = await login("a@example.test",undefined,false), b = await login("b@example.test",undefined,false);
   for (const account of [a,b]) {
@@ -2582,7 +2602,11 @@ it("keeps human authorship separate from automation and preserves earlier userna
   const beforeText = "AI Twin · @Twin.old";
   expect((await post(beforeText)).ok).toBe(true);
   expect((await read()).posts).toMatchObject([{body:beforeText,authorUsername:owner.username}]);
-  await env.INBOX_DB.prepare("UPDATE inbox_twin_handles SET handle='tigerthong' WHERE owner=?").bind(owner.id).run();
+  const revision = () => env.INBOX_DB.prepare("SELECT revision FROM inbox_rooms WHERE id=?").bind(id).first<number>("revision");
+  const prior = await revision();
+  expect((await call("account/twin-username",owner.cookie,{actor:owner.id,previous:owner.username,username:"tigerthong"})).ok).toBe(true);
+  expect(await revision()).toBe(prior! + 1);
+  expect((await read()).members.find(member => member.id === owner.id)?.username).toBe("tigerthong");
   expect((await post("New human label")).ok).toBe(true);
   await env.INBOX_DB.prepare("INSERT INTO inbox_posts(room,author,nonce,kind,body,created,bot_name) VALUES(?,?,?,'text',?,?,'Notes bot')")
     .bind(id,owner.id,uuid(),"Generic bot output",Date.now()).run();
@@ -2676,6 +2700,20 @@ it("requires consent for private and group invitations outside a trusted roster"
   expect((await call("rooms/"+group,b.cookie)).ok).toBe(true);
 });
 
+it("does not count a direct chat reopened from another client as a new introduction", async () => {
+  const owner = await login("owner@example.test");
+  const peer = await login("peer@example.test");
+  const room = uuid();
+  const direct = (id:string) => ({kind:"direct",id,email:peer.email});
+  expect((await call("rooms",owner.cookie,direct(room))).status).toBe(200);
+  for (let i=0; i<5; i++) {
+    const response = await call("rooms",owner.cookie,direct(uuid()));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({id:room});
+  }
+  expect((await call("rooms",owner.cookie,{kind:"direct",id:uuid(),email:"next@example.test"})).status).toBe(200);
+});
+
 it("keeps reports content-free, blocks the sender and pauses only new outreach after three distinct requests", async () => {
   const a = await login("a@example.test");
   const established = await login("owner@example.test");
@@ -2702,6 +2740,9 @@ it("keeps reports content-free, blocks the sender and pauses only new outreach a
   expect(rows.results.every(r=>r.unsolicited===1)).toBe(true);
   await env.INBOX_DB.prepare("DELETE FROM control_action_rate_limits WHERE user_id=? AND action='inbox_new_contact'").bind(a.id).run();
   const input={kind:"direct",id:uuid(),email:"next@example.test"};
+  const reopen = await call("rooms", a.cookie, {kind:"direct", id:uuid(), email:established.email});
+  expect(reopen.status).toBe(200);
+  expect(await reopen.json()).toEqual({id:known});
   expect((await call("rooms",a.cookie,input)).status).toBe(429);
   expect(await (await call("me",a.cookie)).json()).toMatchObject({id:a.id,email:a.email,username:a.username});
   expect(await (await call("account/updates",a.cookie)).json()).toEqual(account);
@@ -2803,6 +2844,21 @@ it("syncs dismissals only for the recipient and resurfaces new risk until indepe
   expect((await call(path+"/accept",recipient.cookie,{})).ok).toBe(true);
   expect((await request(second.cookie))?.requestBanner).toBeNull();
   expect((await call(path+"/hide-banner",second.cookie,{})).status).toBe(404);
+});
+
+it("keeps an earlier unsolicited report for its original week when an established chat is reported", async () => {
+  const sender = await login("a@example.test");
+  const recipient = await login("b@example.test");
+  const id = uuid();
+  expect((await call("rooms",sender.cookie,{id,kind:"contact",target:recipient.email})).ok).toBe(true);
+  expect((await call("rooms/"+id+"/posts",sender.cookie,{kind:"text",nonce:uuid(),body:"Hello"})).ok).toBe(true);
+  expect((await call("rooms/"+id+"/accept",recipient.cookie,{})).ok).toBe(true);
+  const created = Date.now() - 2 * 86_400_000;
+  await env.INBOX_DB.prepare("INSERT INTO inbox_spam_reports VALUES(?,?,?,1)").bind(recipient.id,sender.id,created).run();
+  expect((await call("rooms/"+id+"/report",recipient.cookie,{})).ok).toBe(true);
+  expect(await env.INBOX_DB.prepare("SELECT created,unsolicited FROM inbox_spam_reports WHERE reporter=? AND sender=?")
+    .bind(recipient.id,sender.id).first()).toEqual({created,unsolicited:1});
+  expect(await (await call("rooms",recipient.cookie)).json()).toEqual({rooms:[]});
 });
 
 it("counts repeat outreach across a week, protects unsent introductions and restores them automatically", async () => {

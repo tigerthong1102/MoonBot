@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // @vitest-environment happy-dom
 // The real controller and view run against a fake preload bridge.
 import { createElement } from "react";

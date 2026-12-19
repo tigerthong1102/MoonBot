@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Whether Grok's own login still works, beyond auth.json being there: an expired or revoked login keeps the file. Only
 // `grok models` is asked, and auth.json is only stat'ed, never read.
 import { statSync } from "node:fs";

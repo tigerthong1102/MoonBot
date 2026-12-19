@@ -29,6 +29,7 @@ final class LocalizationLayoutTests: XCTestCase {
         for (tag, slogan, chat) in samples {
             let app = XCUIApplication()
             app.launchArguments = [
+                "-startupbot.ga4.optIn", "NO",
                 "-AppleLanguages", "(\(tag))", "-companion.prefs.language", tag,
                 "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXXL",
                 "--startupbot-test-fresh-welcome"

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // An 8-hour Local VM screen stream, compressed: about 10 GB in 12 KiB frames (some 870k records) through the real
 // sidecar and the real relay, with a relay token refresh and a control-socket replacement mid-run. Opt-in like the
 // nightly fuzz: OMB_E2E_SOAK=1 (OMB_E2E_SOAK_BYTES to change the size). Run it through the heavy-run lock.

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { describe, expect, it } from "vitest";
 
 import { OUTSIDE_REFUSAL, outsideRouteRefused } from "./outside-fence.ts";

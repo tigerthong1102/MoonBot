@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The page of a Cloud home on a plan that sleeps, against a real Cloud-mode server whose idle windows are a quarter
 // second: the home agrees to sleep, the person clicks Wake it now, and the page stays awake and shows the bot's reply.
 // A disposable home and a synthetic Claude CLI; nothing leaves loopback.

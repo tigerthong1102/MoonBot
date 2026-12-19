@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Codex model catalog: official ChatGPT rows stay in the main picker; everything wired in ~/.codex is
 // tagged `custom`. `codex app-server` thread/start takes `model` and `modelProvider` separately.
 import { readdirSync, readFileSync } from "node:fs";

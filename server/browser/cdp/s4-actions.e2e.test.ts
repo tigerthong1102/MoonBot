@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // S4 conformance on real Chrome: snapshots across frames and shadow roots,
 // refs, and every action. Cases marked (t3) are T3 Code's
 // ServerBrowserPage.test.ts, Copyright 2026 T3 Tools Inc., used under the MIT

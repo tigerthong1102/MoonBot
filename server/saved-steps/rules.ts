@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import type { Message } from "../store.ts";
 import { elementPath, type SlimStructured, type WireElement } from "./driver-wire.ts";
 import type { RecordedCall, RequestJournal } from "./journal.ts";

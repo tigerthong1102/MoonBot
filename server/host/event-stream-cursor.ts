@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 /** The sequence number in a cursor (`<stream id>:<seq>`, from Last-Event-ID or `since`); null when it is missing,
  * malformed or from another run of the server, whose numbers started again at 1. */
 export function streamCursorSeq(streamId: string, raw: string | string[] | undefined): number | null {

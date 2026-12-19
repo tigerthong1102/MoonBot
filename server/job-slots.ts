@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 export interface SlotOptions {
   signal?: AbortSignal;
   urgent?: () => boolean;

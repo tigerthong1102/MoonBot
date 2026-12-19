@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Reviewed vendor assets hashed on 2026-09-16: update all pins together and run each platform's packaged offline browser
 // smoke test. Chromium's headless shell, not full Chrome (which includes Widevine).
 import { join } from "node:path";

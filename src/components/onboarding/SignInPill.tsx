@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useStoreActions } from "@/state/store-select";
 import { ArrowUp, Check, Copy, LoaderCircle } from "lucide-react";

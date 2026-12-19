@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // @vitest-environment happy-dom
 import { readFileSync } from "node:fs";
 import { act, createElement } from "react";

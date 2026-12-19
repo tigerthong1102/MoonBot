@@ -67,8 +67,8 @@ function parse(raw) {
     ? Object.fromEntries(Object.entries(record.quickAsks).flatMap(([server, chat]) => { const parsed = parseChat(chat); return parsed ? [[server, parsed]] : []; }))
     : {};
   // Security: with usage data off, its id is not kept, whatever the file says.
-  const analyticsOn = record.analytics !== false;
-  return { seen, ...(typeof record.analytics === "boolean" ? { analytics: record.analytics } : {}),
+  const analyticsOn = record.analytics !== false && (record.analytics !== true || record.ga4 === true);
+  return { seen, ...(typeof record.analytics === "boolean" ? analyticsOn ? { analytics: true, ga4: true } : { analytics: false } : {}),
     ...(analyticsOn && typeof record.analyticsId === "string" && INSTALL_ID.test(record.analyticsId) ? { analyticsId: record.analyticsId } : {}),
     ...(typeof record.checkinId === "string" && INSTALL_ID.test(record.checkinId) ? { checkinId: record.checkinId } : {}),
     ...(typeof record.activeDay === "string" && LOCAL_DAY.test(record.activeDay) ? { activeDay: record.activeDay } : {}),
@@ -123,7 +123,7 @@ export function createDesktopPrefs({ read, write }) {
      * check-in keeps its own id and day: it has a switch of its own. */
     setAnalytics(enabled) {
       const { analyticsId: _id, ...rest } = current();
-      save(enabled === true ? { ...current(), analytics: true } : { ...rest, analytics: false });
+      save(enabled === true ? { ...current(), analytics: true, ga4: true } : { ...rest, analytics: false, ga4: undefined });
     },
     /**
      * The one name usage analytics know this install by, from the app itself and from this computer's own page: random,
@@ -228,10 +228,10 @@ export function createDesktopPrefs({ read, write }) {
  * `languageChanged(language, sender)`: tells this desktop's other pages the language picked on one of them;
  * `onLanguage(language)`: tells main, which draws its menus, tray and dialogs in it. `onShown(language, sender)`: the
  * language a page of the window shows, which main's words follow while nothing is picked. `prefs`: the record main reads too.
- * `silenced()`: this run sends no analytics whatever the switch says (launch-analytics.mjs analyticsSilenced).
+ * `silenced()`: this run sends no analytics whatever the switch says (ga4.mjs analyticsSilenced).
  * `analyticsChosen()`: this computer's page saved the usage-data choice.
  */
-export function registerDesktopPrefs({ prefs: given, ipcMain, read, write, page, cloudOffered, cloudAccount, localConfig = () => null, languageChanged = () => {}, onLanguage = () => {}, onShown = () => {}, frame = null, silenced = () => false, analyticsChosen = () => {}, now = Date.now, systemName = accountFullName }) {
+export function registerDesktopPrefs({ prefs: given, ipcMain, read, write, page, cloudOffered, cloudAccount, localConfig = () => null, languageChanged = () => {}, onLanguage = () => {}, onShown = () => {}, frame = null, silenced = () => false, analyticsChosen = () => {}, sendAnalytics = () => {}, now = Date.now, systemName = accountFullName }) {
   let prefs = given ?? null;
   const store = () => prefs ??= createDesktopPrefs({ read, write });
   const from = (channel, pages, handler) => (event, ...args) => {
@@ -262,6 +262,9 @@ export function registerDesktopPrefs({ prefs: given, ipcMain, read, write, page,
   });
   // Security: only this computer's own page learns the id, so its events and the app's are one install's; a server's
   // page, My Cloud's included, never does. None is made or told with the switch off or in a silenced run.
+  ipcMain.on("desktop-analytics:event", (event, name, milliseconds) => {
+    if (page(event) === "local" && typeof name === "string" && !silenced()) void sendAnalytics(name, milliseconds);
+  });
   ipcMain.on("desktop-analytics:id", event => {
     try { event.returnValue = page(event) === "local" && !silenced() ? store().analyticsId() : null; } catch { event.returnValue = null; }
   });

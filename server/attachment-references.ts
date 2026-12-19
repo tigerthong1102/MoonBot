@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Which stored uploads no remaining message names, for the clean-ups that remove uploads after a delete
 // (host/delete-leftovers.ts, host/team-member-left.ts). Asking SQLite once per name (instr over every row's JSON) is a
 // full read of the transcripts per name: thousands of them, on the main thread, held a large Cloud's server for minutes.

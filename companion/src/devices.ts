@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Paired phones. The harness trusts loopback, so off loopback a device token is
 // the credential. Only its SHA-256 is stored: a stolen devices.json is not a
 // stolen fleet.

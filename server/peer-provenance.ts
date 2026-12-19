@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Relayed text changes custody, not authorship: no bot's message is ever the user's approval or a permission grant.
 
 import { z } from "zod";

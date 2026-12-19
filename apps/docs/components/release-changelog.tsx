@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import type { Components } from 'react-markdown';
 import ReactMarkdown from 'react-markdown';
 

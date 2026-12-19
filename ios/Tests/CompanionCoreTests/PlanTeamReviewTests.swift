@@ -64,13 +64,14 @@ final class PlanTeamReviewTests: XCTestCase {
         var team = PlanTeamReview(account: "alice", plan: plan, model: "", brief: "Question", adaptive: true)
         let start = try team.body(.step, account: "alice", plan: plan)
         XCTAssertEqual(start["kind"] as? String, "kenTeam")
+        XCTAssertEqual(start["maxTeamSteps"] as? Int, 11)
         XCTAssertEqual(start["budget"] as? Int64, 200_000)
         XCTAssertNil(start["model"])
         let pinned = PlanTeamReview(account: "alice", plan: plan, model: "small", brief: "Plan", adaptive: true)
         XCTAssertFalse(pinned.canAdvance(using: plan))
         XCTAssertNil(team.approveRemaining(account: "alice", using: plan))
         var approval: PlanTeamReview.Approval?
-        let roles: [PlanTeamReview.Role] = [.chief, .specialist, .specialist, .audit, .coordinator]
+        let roles: [PlanTeamReview.Role] = [.chief] + Array(repeating: .specialist, count: 8) + [.audit, .coordinator]
         for (index, role) in roles.enumerated() {
             let last = index == roles.count - 1
             var result = PlanTeamReview.Response(account: "alice", task: team.task, steps: index + 1,
@@ -78,6 +79,11 @@ final class PlanTeamReviewTests: XCTestCase {
                 reply: "Answer", continuation: last ? nil : "sealed", total: roles.count, model: "unknown")
             XCTAssertThrowsError(try team.applying(result, operation: .step))
             result.model = "small"
+            if index == 0 {
+                result.total = 12
+                XCTAssertThrowsError(try team.applying(result, operation: .step))
+                result.total = roles.count
+            }
             if role == .specialist {
                 XCTAssertThrowsError(try team.applying(result, operation: .step))
                 result.department = "Dept \(index)"
@@ -87,6 +93,7 @@ final class PlanTeamReviewTests: XCTestCase {
             if let update {
                 let body = try team.body(.step, account: "alice", plan: plan, correction: update)
                 XCTAssertEqual(body["correction"] as? String, update)
+                XCTAssertNil(body["maxTeamSteps"])
                 XCTAssertThrowsError(try team.body(.step, account: "alice", plan: plan, correction: String(repeating:"a",count:601)))
             }
             team = try team.applying(result, operation: .step, correction: update)

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // What a person's Stop does to a direct thread: the Stop button (POST /api/bots/:id/interrupt), a typed "stop"
 // while the bot works (acceptDirectSend), and "Restart turn" from the send menu. A stop ends what the request handed out too.
 import type { Handoffs } from "../delta-context.ts";

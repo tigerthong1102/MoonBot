@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The mailboxes fill_login may look in for one turn, and what it remembers between calls.
 // Security: on a Team Cloud a Gmail or Outlook that each person connects for themselves is read only for the turn acting
 // for that person in a chat that is theirs alone (acting-person.ts, team-connections-host.ts), and the bot's own app

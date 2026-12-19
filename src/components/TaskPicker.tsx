@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Activity, Check, ChevronDown, FolderInput, Pin, PinOff, Search, SquarePen, Trash2 } from "lucide-react";
 import type { Bot, BotProject, Group, Task } from "@/state/store";
 import { useStoreRef } from "@/state/store-ref";
@@ -6,6 +6,7 @@ import { sameFields, useStoreDispatch, useStoreSelector } from "@/state/store-se
 import { cn } from "@/lib/cn";
 import { MENU_ITEM_SEPARATOR, MENU_SHEET } from "./menu-recipe";
 import { roomThreadsWorkingElsewhere } from "@/lib/room-threads";
+import { useConversationStatus } from "./KenTaskStatus";
 import { useMenuMotion } from "./MenuMotion";
 import { t } from "@/lib/i18n";
 import { localizedTaskTitle } from "@/lib/task-title";
@@ -84,6 +85,7 @@ function ConversationTaskPicker({
   busy,
   bot,
   onNew,
+  openStatus,
   onSwitch,
   onRename,
   onDelete,
@@ -99,6 +101,7 @@ function ConversationTaskPicker({
   workingElsewhere?: number;
   bot?: Bot;
   onNew: () => void;
+  openStatus?: () => void;
   onSwitch: (threadId: string) => void;
   onRename: (threadId: string, title: string) => void;
   onDelete: (threadId: string) => void;
@@ -113,6 +116,22 @@ function ConversationTaskPicker({
   const [draft, setDraft] = useState("");
   const [query, setQuery] = useState("");
   const ref = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const sheet = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const panel = sheet.current, anchor = ref.current;
+    if (!motion.shown || !panel || !anchor) return;
+    const fit = () => {
+      const { bottom, right } = anchor.getBoundingClientRect();
+      const width = Math.min(300, window.innerWidth - 16);
+      panel.style.width = width + "px";
+      panel.style.right = (right - Math.max(width + 8, Math.min(right, window.innerWidth - 8))) + "px";
+      panel.style.maxHeight = Math.max(0, window.innerHeight - bottom - 12) + "px";
+    };
+    fit();
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, [motion.shown]);
   const dismissTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const finishingRename = useRef(false);
   const now = useRelativeNow();
@@ -224,6 +243,7 @@ function ConversationTaskPicker({
   return (
     <div className="relative" ref={ref}>
       <button
+        ref={trigger}
         type="button"
         onClick={() => {
           if (open) closeMenu();
@@ -234,6 +254,7 @@ function ConversationTaskPicker({
         className={cn(
           "flex max-w-[220px] items-center gap-1.5 rounded-full border border-hairline/40 px-2.5 py-1 text-[13px] text-ink-secondary hover:bg-raised hover:text-ink",
           COMPACT_BUBBLE,
+          openStatus && "touch:min-h-11 touch:min-w-11",
         )}
       >
         <span className="truncate @max-4xl/chathead:hidden">{t("task.switch")}</span>
@@ -251,8 +272,8 @@ function ConversationTaskPicker({
       </button>
 
       {motion.shown && (
-        <div className={cn("absolute right-0 top-full z-40 mt-1 w-[300px] overflow-hidden", MENU_SHEET, motion.className)} {...motion.exitProps}>
-          <div>
+        <div ref={sheet} className={cn("absolute top-full z-40 mt-1 overflow-y-auto", MENU_SHEET, motion.className)} {...motion.exitProps}>
+          <div className="shrink-0">
             <div className="flex items-center gap-2 rounded-md bg-ink/[0.05] px-2 py-1.5 focus-within:ring-2 focus-within:ring-focus/60">
               <Search size={14} className="shrink-0 text-ink-secondary" />
               <input
@@ -285,7 +306,7 @@ function ConversationTaskPicker({
               />
             </div>
           </div>
-          <div className="max-h-[320px] overflow-y-auto" role="group" aria-label={looking ? t("task.matching", { count: results.length }) : t("task.list")}>
+          <div className="min-h-12 max-h-[320px] overflow-y-auto" role="group" aria-label={looking ? t("task.matching", { count: results.length }) : t("task.list")}>
             {attentionRows.length > 0 && <div className="pb-1">
               <div className="flex items-center gap-1.5 px-2 pb-1 pt-1.5 text-[12px] font-medium text-ink-secondary"><Activity size={14} />{t("attention.title")}</div>
               <AttentionThreadRows inset entries={attentionRows} onJump={(entry) => { onAttentionJump?.(entry); closeMenu(); }} />
@@ -408,6 +429,15 @@ function ConversationTaskPicker({
             })}
           </div>
           <div role="separator" className={MENU_ITEM_SEPARATOR} />
+          {openStatus && <button type="button" data-thread-status="" aria-haspopup="dialog"
+            onClick={() => {
+              trigger.current?.focus({ preventScroll: true });
+              closeMenu();
+              openStatus();
+            }}
+            className="flex min-h-8 w-full shrink-0 items-center gap-2 rounded-md px-2 py-1.5 text-start text-[14px] text-ink hover:bg-menu-hover touch:min-h-11">
+            <Activity size={16} className="text-ink-secondary" aria-hidden /> {t("room.kenStatus")}
+          </button>}
           {bot ? <NewThreadButton bot={bot} onCreated={closeMenu} className="min-h-[30px] w-full rounded-md px-2 text-[14px] text-ink hover:bg-menu-hover" /> : <button
             type="button"
             onClick={() => {
@@ -415,7 +445,7 @@ function ConversationTaskPicker({
               closeMenu();
             }}
             disabled={busy}
-            className="flex min-h-[30px] w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[14px] text-ink hover:bg-menu-hover disabled:opacity-40"
+            className="flex min-h-[30px] w-full shrink-0 items-center gap-2 rounded-md px-2 py-1.5 text-left text-[14px] text-ink hover:bg-menu-hover disabled:opacity-40 touch:min-h-11"
           >
             <SquarePen size={16} className="text-ink-secondary" /> {t("task.newShort")}
           </button>}
@@ -485,8 +515,10 @@ export function GroupTaskPicker({ group }: { group: Group }) {
       closedBy: threadRowCloser(task),
     }));
   }, [group.tasks]);
-  return (
+  const { openStatus, statusDialog } = useConversationStatus(group, true);
+  return (<>
     <ConversationTaskPicker
+      openStatus={openStatus}
       threadId={group.threadId}
       tasks={orderedThreadList(tasks)}
       busy={false}
@@ -497,5 +529,6 @@ export function GroupTaskPicker({ group }: { group: Group }) {
       onDelete={(threadId) => dispatch({ type: "deleteGroupTask", groupId: group.id, threadId })}
       onPin={(threadId, pinned) => dispatch({ type: "pinGroupTask", groupId: group.id, threadId, pinned })}
     />
-  );
+    {statusDialog}
+  </>);
 }

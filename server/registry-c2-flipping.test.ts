@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The states an unfinished flip, a restore or an older release can leave (the crash table of
 // docs/design/threads-in-sqlite.md, section 4 (d), and "which copy wins is decided per file" in 4 (c2)). This release
 // flips no folder; these folders are made by hand, the way each state would look.

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { describe, expect, it, vi } from "vitest";
 
 import { SPAWNED_PROXIES } from "../proxy-paths.ts";

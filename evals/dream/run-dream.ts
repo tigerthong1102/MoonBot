@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Live model evaluation requires OMB_EVAL_LIVE=1, may incur API charges, and uses an isolated data directory.
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

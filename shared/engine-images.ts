@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Which engines make pictures with a tool of their own, under the person's own sign-in, with no picture provider set
 // up in the app. Read from the engine's status, so the bot's instructions and the Images settings say the same thing.
 

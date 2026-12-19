@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { openUserSignIn } from "@/lib/user-sign-in";
 import { aiTwinAvailable } from "@/lib/ai-twin";
 import { t } from "@/lib/i18n";
@@ -66,11 +67,17 @@ export function AccountPage() {
         {summary.email && personal.browser && <SettingsLinkRow title={t("native.accountChat.accountSecurity")} external onClick={() => {
           void personal.browser?.open().catch(() => dispatch({ type: "error", message: t("settings.account.connectionFailed") }));
         }} />}
-        {summary.usernameRequired && <SettingsLinkRow title={t("personalInbox.twinUsernameChoose")} onClick={() => {
+        {(summary.usernameRequired || summary.username) && <SettingsLinkRow title={t("personalInbox.twinUsernameChoose")} onClick={() => {
           void window.ogb?.openPersonalInbox?.().catch(() => dispatch({ type: "error", message: t("settings.account.connectionFailed") }));
         }} />}
         {summary.username && <SettingRow title={t("settings.aiTwin.title")}>
           <span className="select-all" dir="ltr">@Twin.{summary.username}</span>
+        </SettingRow>}
+        {summary.username && <SettingRow title="AI Council · AI Twin">
+          <div className="grid gap-1 break-all" dir="ltr">
+            <span className="select-all">@AICouncil.{summary.username}</span>
+            <span className="select-all">@AITwin.{summary.username}</span>
+          </div>
         </SettingRow>}</SettingsRows>
       {signingOut && <SignOutConfirm here={place.name} onConfirm={() => personal.signOut()} onClose={() => setSigningOut(false)} />}
     </SettingsGroup>}

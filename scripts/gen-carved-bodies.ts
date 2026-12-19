@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 /**
  * Bakes every festival pack into `packages/phone-protocol/src/carved-bodies.ts`. Run with `pnpm gen:carved`.
  *
@@ -84,7 +85,7 @@ function emitTs(): string {
   })
   const all = PACKS.map(([pack]) => `...${pack.toUpperCase()}_BODY_IDS`).join(", ")
   return `/**
- * The festival bodies a bot can wear, drawn flat with a carved face.
+ * Modified for StartupBot. Original seasonal avatar drawings for the existing catalog.
  *
  * GENERATED FILE — do not hand-edit. Run \`pnpm gen:carved\` to rebuild it from
  * \`scripts/gen-carved-bodies.ts\`.

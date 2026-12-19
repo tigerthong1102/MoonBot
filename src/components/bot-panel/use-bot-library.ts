@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { useEffect, useState } from "react";
 import type { BotLibrary } from "../../../shared/bot-library";
 import { api } from "@/state/api";

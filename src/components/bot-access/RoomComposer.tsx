@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import type { ComponentProps } from "react";
 
 import { roomThreadWorking } from "@/lib/room-threads";

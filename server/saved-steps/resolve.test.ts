@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { windowStateOptions } from "./resolve.ts";
 import { beforeEach, describe, expect, it } from "vitest";
 import { completeWindowState, windowState } from "../testing/saved-steps-fixtures.ts";

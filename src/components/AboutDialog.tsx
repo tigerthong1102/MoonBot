@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { useEffect, useRef } from "react";
 
 import { appVersion, platformLabel } from "@/lib/app-links";

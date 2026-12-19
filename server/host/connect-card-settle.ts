@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import type { WireMessage as Message } from "../../shared/wire.ts";
 import { NEEDS_YOU_WINDOW_MS } from "../../shared/today.ts";
 

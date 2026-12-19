@@ -15,6 +15,7 @@ struct AgentProfileView: View {
     @State private var crop: AvatarCrop
     @State private var voice: String
     @State private var speakReplies: Bool
+    @State private var animalPicker = false
     @State private var photo: PhotosPickerItem?
     @State private var prompt = ""
     @State private var voices: [Voice] = []
@@ -194,12 +195,28 @@ struct AgentProfileView: View {
                         }
                         .listRowBackground(Color.clear)
 
+                        if crop == .mascot, let selected = current.mascotBody, AnimalCatalog.ids.contains(selected) {
+                            AnimalVariants(selected: selected, pick: chooseAnimal)
+                                .disabled(busy)
+                                .listRowBackground(Color.clear)
+                        }
+
                         Picker("Shape", selection: $crop) {
                             ForEach(AvatarCrop.allCases, id: \.self) { shape in
                                 Text(shape.label).tag(shape)
                             }
                         }
                         .pickerStyle(.segmented)
+
+                        Button { animalPicker = true } label: {
+                            Label { Text(verbatim: AnimalCatalog.title(AppLanguage.currentLocale)) } icon: { Image(systemName: "pawprint.fill") }
+                        }
+                        .disabled(busy || AnimalCatalog.items.isEmpty)
+                        .sheet(isPresented: $animalPicker) {
+                            AnimalPicker(selected: current.avatarCrop == .mascot ? current.mascotBody : nil) { id in
+                                chooseAnimal(id)
+                            }
+                        }
 
                         PhotosPicker(selection: $photo, matching: .images) {
                             Label("Upload image", systemImage: "photo.badge.plus")
@@ -313,6 +330,7 @@ struct AgentProfileView: View {
                     }
                 }
             }
+            .onAppear { ProductAnalytics.log(.agent) }
             .navigationTitle(session.isMobileAccount ? Text("Model") : Text("Bot settings"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -341,6 +359,19 @@ struct AgentProfileView: View {
             .onChange(of: photo) { _, item in
                 guard let item else { return }
                 Task { await upload(item) }
+            }
+        }
+    }
+
+    private func chooseAnimal(_ id: String) {
+        animalPicker = false
+        busy = true
+        Task {
+            defer { busy = false }
+            let patch = BotProfilePatch(avatarCrop: .mascot, mascotBody: id)
+            if let updated = await session.updateProfile(patch, for: current) {
+                crop = updated.avatarCrop ?? .mascot
+                baseline.crop = crop
             }
         }
     }

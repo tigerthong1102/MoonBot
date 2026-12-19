@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Pausing a bot, a department or every bot: GET what is paused; POST {kind, id, paused} pauses or resumes one
 // ({kind: "all", paused} every bot), and pausing also stops the work its bots are doing now. POST /api/turns/stop stops
 // that work without pausing ({all: true} or {botIds}). Admin-scope routes: on a Team Cloud only an owner or admin pauses.

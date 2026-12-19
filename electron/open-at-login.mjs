@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A launch at login starts out of sight in the tray or menu bar, like other tray apps, whoever added the login item: the
 // person (Settings, the app menu or the system's settings), the always-on home, or lending, which starts the app with the
 // person's session so My Cloud's bots can use it again after a restart. Lending only ever removes a login item it added.

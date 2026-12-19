@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Only a scheduled run whose computer did not wake can retry automatically. Once a turn may have started, replay
 // could repeat an external action.
 import { RUN_COMPUTER_LINES } from "../shared/cloud-computer-recovery.ts";

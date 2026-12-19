@@ -4,21 +4,24 @@ import CompanionCore
 
 struct MarkdownText: View {
     let source: String
+    let preserveLineBreaks: Bool
     var caret: Bool = false
     var openLink: ((URL) -> OpenURLAction.Result)?
 
     init(
         source: String,
         caret: Bool = false,
+        preserveLineBreaks: Bool = false,
         openLink: ((URL) -> OpenURLAction.Result)? = nil
     ) {
         self.source = source
         self.caret = caret
+        self.preserveLineBreaks = preserveLineBreaks
         self.openLink = openLink
     }
 
     var body: some View {
-        let blocks = Markdown.blocks(source)
+        let blocks = Markdown.blocks(source, preserveLineBreaks: preserveLineBreaks)
         VStack(alignment: .leading, spacing: 8) {
             ForEach(Array(blocks.enumerated()), id: \.offset) { item in
                 view(for: item.element, tail: caret && item.offset == blocks.count - 1)

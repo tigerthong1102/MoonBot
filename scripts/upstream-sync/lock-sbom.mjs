@@ -26,13 +26,15 @@ function identity(id) {
   return id.split("(")[0];
 }
 for (const id of Object.keys(lock.packages).sort()) {
-  const i = id.lastIndexOf("@"), name = id.slice(0, i), version = id.slice(i + 1);
+  const i = id.lastIndexOf("@"), name = id.slice(0, i), version = lock.packages[id].version ?? id.slice(i + 1);
   if (i <= 0 || !version) throw new Error("Unexpected package id " + id);
   const integrity = lock.packages[id].resolution.integrity;
   const match = integrity?.match(/^(sha1|sha256|sha384|sha512)-([A-Za-z0-9+/=]+)$/);
   const component = { type: "library", "bom-ref": id, name, version, purl: `pkg:npm/${name.replace("@", "%40")}@${version}` };
   if (match) component.hashes = [{ alg: match[1].toUpperCase().replace("SHA", "SHA-"), content: Buffer.from(match[2], "base64").toString("hex") }];
-  const license = licenses.get(id);
+  const tarball = lock.packages[id].resolution.tarball;
+  if (tarball) component.externalReferences = [{ type: "distribution", url: tarball }];
+  const license = licenses.get(name + "@" + version);
   if (license) component.licenses = [{ license: { name: license } }];
   components.push(component);
   edges.set(id, new Set());

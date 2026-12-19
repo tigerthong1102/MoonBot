@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { mkdtempSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

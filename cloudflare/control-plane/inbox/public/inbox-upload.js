@@ -55,7 +55,16 @@ export async function uploadFile(room, item, me, signal, signedOut) {
       }
       if (response?.ok) return response;
       if (attempt < 2 && (!response || [502, 503, 504].includes(response.status))) {
-        await new Promise((resolve) => setTimeout(resolve, 500 * 2 ** attempt));
+        signal.throwIfAborted();
+        await new Promise(resolve => {
+          const timer = setTimeout(finish, 500 * 2 ** attempt);
+          function finish() {
+            clearTimeout(timer);
+            signal.removeEventListener("abort", finish);
+            resolve();
+          }
+          signal.addEventListener("abort", finish, { once: true });
+        });
         continue;
       }
       if (!signal.aborted && response.status === 401) signedOut();
@@ -68,16 +77,24 @@ export async function uploadFile(room, item, me, signal, signedOut) {
     const pack = compressor ? (blob) => compressor.compress(blob) : mixed ? compressMixedRegion : smallerBody;
     const encoding = compressor ? "br" : "gzip";
     const rawBatchParts = me.fileRawBatchParts ?? 0;
-    const parts = [];
-    const hashes = [];
-    for (let offset = 0; offset < item.file.size; offset += partSize) {
-      signal.throwIfAborted();
-      const part = item.file.slice(offset, offset + partSize);
-      parts.push(part);
-      const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", await part.arrayBuffer()));
-      hashes.push(Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join(""));
+    const parts = Array.from({ length: Math.ceil(item.file.size / partSize) },
+      (_, i) => item.file.slice(i * partSize, (i + 1) * partSize));
+    // A File is immutable. Keep the manifest on this queued upload until success or dismissal.
+    if (item.manifest?.partSize !== partSize) {
+      const hashes = [];
+      let index = 0;
+      async function hashNext() {
+        while (index < parts.length) {
+          signal.throwIfAborted();
+          const i = index++;
+          const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", await parts[i].arrayBuffer()));
+          hashes[i] = Array.from(digest, byte => byte.toString(16).padStart(2, "0")).join("");
+        }
+      }
+      await Promise.all(Array.from({ length: Math.min(3, parts.length) }, hashNext));
+      item.manifest = { partSize, json: JSON.stringify({ size: item.file.size, hashes }) };
     }
-    const manifest = JSON.stringify({ size: item.file.size, hashes });
+    const manifest = item.manifest.json;
     const start = await postFile(url + "/start", manifest, { ...headers, "content-type": "application/json" });
     const { published, received } = await start.json();
     if (published) return;
@@ -145,6 +162,10 @@ export async function uploadFile(room, item, me, signal, signedOut) {
     const sample = new Blob([item.file.slice(0, 65536), item.file.slice(middle, middle + 65536), item.file.slice(-65536)]);
     const packedSample = me.fileGzip ? await smallerBody(sample) : sample;
     const compressible = packedSample !== sample;
+    if (item.file.size <= Math.min(3_000_000, (me.fileRawBatchParts ?? 0) * partSize)) {
+      const body = compressible ? await smallerBody(item.file) : item.file;
+      return postFile(body === item.file ? url : url + "/gzip", body, headers);
+    }
     if (!compressible && me.fileRawBatchParts)
       return uploadParts(url, item, headers, partSize, me.fileRawBatchParts, null, me.fileGzip);
     if (!compressible || item.file.size > 20_000_000 || item.file.size * packedSample.size / sample.size > 2 * partSize) {

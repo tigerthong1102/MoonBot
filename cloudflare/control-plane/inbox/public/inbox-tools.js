@@ -10,9 +10,25 @@ export function formatDay(date, language, t) {
   return date.toLocaleDateString(language, { day: "numeric", month: "long", year: "numeric" });
 }
 
+const formats = new Map();
 export function roomTime(date, language) {
-  const options = sameDate(date, new Date()) ? { hour: "2-digit", minute: "2-digit" } : { month: "short", day: "numeric" };
-  return new Intl.DateTimeFormat(language, options).format(date);
+  const today = sameDate(date, new Date());
+  const key = language + (today ? "-time" : "-date");
+  if (!formats.has(key)) {
+    const options = today ? { hour: "2-digit", minute: "2-digit" } : { month: "short", day: "numeric" };
+    formats.set(key, new Intl.DateTimeFormat(language, options));
+  }
+  return formats.get(key).format(date);
+}
+
+export function updateRows(list, rows) {
+  const retained = new Set(rows);
+  for (const child of Array.from(list.children)) if (!retained.has(child)) child.remove();
+  let cursor = list.firstElementChild;
+  for (const row of rows) {
+    if (cursor === row) cursor = cursor.nextElementSibling;
+    else list.insertBefore(row, cursor);
+  }
 }
 
 export function roomAvatar(target, name, kind, language) {
@@ -49,14 +65,18 @@ export function conversationTools({ el, t, icon, node, button, status, copyText,
       bottom();
     } catch (error) { fail(error); }
   };
+  let lastWidth, lastValue;
   function resizeDraft() {
-    if (!draft.clientWidth) return;
+    const width = draft.clientWidth;
+    if (!width || (width === lastWidth && lastValue === draft.value)) return;
+    lastWidth = width;
+    lastValue = draft.value;
     const scroll = draft.scrollTop;
     draft.style.height = "auto";
     draft.style.height = draft.scrollHeight + "px";
     draft.scrollTop = draft.selectionEnd === draft.value.length ? draft.scrollHeight : scroll;
   }
-  window.addEventListener("resize", resizeDraft);
+  window.addEventListener("resize", () => { lastWidth = 0; resizeDraft(); });
   function resizeViewport() {
     if (!window.visualViewport || window.visualViewport.scale !== 1) return;
     document.body.style.height = window.visualViewport.height + "px";
@@ -94,7 +114,19 @@ export function conversationTools({ el, t, icon, node, button, status, copyText,
     el("find").setAttribute("aria-expanded", "false");
     el("posts").querySelector(".found")?.classList.remove("found");
   }
+  const more = el("composer-more"), extra = el("extra-tools");
+  function closeExtra() { more.setAttribute("aria-expanded", "false"); }
+  more.onclick = () => {
+    const opened = more.getAttribute("aria-expanded") === "true";
+    more.setAttribute("aria-expanded", String(!opened));
+    if (!opened) extra.querySelector("button:enabled, select:enabled")?.focus({ preventScroll: true });
+  };
+  extra.addEventListener("click", event => {
+    if (event.target.closest("button")) closeExtra();
+  });
+  extra.addEventListener("change", closeExtra);
   function openFind() {
+    closeExtra();
     bar.hidden = false;
     el("find").setAttribute("aria-expanded", "true");
     query.focus();
@@ -102,7 +134,7 @@ export function conversationTools({ el, t, icon, node, button, status, copyText,
     search();
   }
   el("find").onclick = () => bar.hidden ? openFind() : closeFind();
-  el("find-close").onclick = () => { closeFind(); el("find").focus(); };
+  el("find-close").onclick = () => { closeFind(); (more.offsetWidth ? more : el("find")).focus(); };
   query.oninput = () => { selected = undefined; search(); };
   el("find-prev").onclick = () => search(-1);
   el("find-next").onclick = () => search(1);
@@ -118,6 +150,10 @@ export function conversationTools({ el, t, icon, node, button, status, copyText,
       event.preventDefault();
       openFind();
     }
+    if (event.key === "Escape" && more.getAttribute("aria-expanded") === "true") {
+      closeExtra();
+      more.focus();
+    }
     const options = event.target.closest?.(".message-options[open]");
     if (options && event.key === "Escape") {
       options.open = false;
@@ -125,6 +161,7 @@ export function conversationTools({ el, t, icon, node, button, status, copyText,
     }
   });
   for (const event of ["pointerdown", "focusin"]) document.addEventListener(event, e => {
+    if (!extra.contains(e.target) && !more.contains(e.target)) closeExtra();
     if (event === "focusin" && e.target === history) return;
     for (const open of el("posts").querySelectorAll(".message-options[open]")) {
       if (!open.contains(e.target)) open.open = false;
@@ -209,6 +246,6 @@ export function conversationTools({ el, t, icon, node, button, status, copyText,
   return {
     resizeDraft, actions, bottom, nearEnd,
     refresh: () => search(0, false),
-    close() { closeFind(); following = true; jump.hidden = true; },
+    close() { closeExtra(); closeFind(); following = true; jump.hidden = true; },
   };
 }

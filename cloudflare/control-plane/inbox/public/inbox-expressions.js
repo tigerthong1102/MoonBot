@@ -30,13 +30,28 @@ function thumbnail(file) {
   });
 }
 
+function stickerFile(sticker) {
+  const bytes = Uint8Array.from(atob(sticker.data.split(",")[1]), c => c.charCodeAt(0));
+  return new File([bytes], sticker.name, { type: "image/png" });
+}
+
 export function expressionPicker({ el, t, icon, stageFiles, status, account, room }) {
   const toggle = el("emoji-toggle"), panel = el("expressions"), draft = el("draft");
   const library = el("stickers"), list = el("emoji-list"), files = el("sticker-file");
   let owner, stickers = [], recents = [], version = 0;
 
+  const previews = new Map();
+  function preview(sticker) {
+    if (!previews.has(sticker)) previews.set(sticker, URL.createObjectURL(stickerFile(sticker)));
+    return previews.get(sticker);
+  }
+  function releasePreviews() {
+    for (const url of previews.values()) URL.revokeObjectURL(url);
+    previews.clear();
+  }
   function load() {
     if (owner === account()) return;
+    releasePreviews();
     owner = account();
     stickers = [];
     recents = [];
@@ -74,19 +89,20 @@ export function expressionPicker({ el, t, icon, stageFiles, status, account, roo
       const pick = document.createElement("button"), remove = document.createElement("button");
       pick.type = remove.type = "button";
       const image = new Image();
-      image.src = sticker.data;
+      image.src = preview(sticker);
       image.alt = t("personalInbox.stickers") + " " + (index + 1);
       pick.append(image);
       pick.onclick = () => {
         if (owner !== account() || el("attach").disabled) return;
-        const bytes = Uint8Array.from(atob(sticker.data.split(",")[1]), c => c.charCodeAt(0));
-        stageFiles([new File([bytes], sticker.name, { type: "image/png" })]);
+        stageFiles([stickerFile(sticker)]);
         close();
         el("submit-post").focus({ preventScroll: true });
       };
       remove.setAttribute("aria-label", t("people.remove") + " · " + image.alt);
       remove.append(icon("close"));
       remove.onclick = () => {
+        URL.revokeObjectURL(previews.get(sticker));
+        previews.delete(sticker);
         stickers.splice(index, 1);
         save();
         drawStickers();
@@ -172,10 +188,15 @@ export function expressionPicker({ el, t, icon, stageFiles, status, account, roo
   });
   return {
     close, update,
-    localPreview(name) { load(); return stickers.find(sticker => sticker.name === name)?.data; },
+    localPreview(name) {
+      load();
+      const sticker = stickers.find(s => s.name === name);
+      return sticker && preview(sticker);
+    },
     reset() {
       close();
       version++;
+      releasePreviews();
       owner = undefined;
       recents = [];
       stickers = [];

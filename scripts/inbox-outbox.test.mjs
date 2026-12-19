@@ -63,6 +63,7 @@ it("handles an echo before the request returns, and a lost response before an ec
   const { box, calls, send, states, release } = fixture();
   send("a", "early", "late", "caption");
   box.reconcile("a", [{ clientNonce:"early" }], new Set());
+  expect(calls[0].signal.aborted).toBe(true);
   calls[0].reject(Error("offline"));
   await Promise.resolve();
   calls[1].reject(Error("offline"));
@@ -138,4 +139,98 @@ it("releases uploaded files when the sender has switched conversations", async (
   await Promise.resolve();
   expect(release).toHaveBeenCalledOnce();
   expect(box.entries("background")).toEqual([]);
+});
+
+it("lets new texts pass an upload while keeping texts and the attachment batch in order", async () => {
+  const { box, calls, send, states } = fixture();
+  box.enqueue("a", 3, [{nonce:"photo", file:{}}, {nonce:"doc", file:{}}, {nonce:"caption"}]);
+  send("a", "first");
+  send("a", "second");
+  box.enqueue("a", 3, [{nonce:"later", file:{}}]);
+  const sent = () => calls.map(call => call.item.nonce);
+  expect(sent()).toEqual(["photo","first"]);
+  calls[1].resolve();
+  await Promise.resolve();
+  expect(sent()).toEqual(["photo","first","second"]);
+  calls[2].resolve();
+  await Promise.resolve();
+  box.reconcile("a", [], box.confirmed("a"));
+  expect(states("a")).toEqual([["photo","sending"],["doc","waiting"],["caption","waiting"],["later","waiting"]]);
+  calls[0].resolve();
+  await Promise.resolve();
+  calls[3].resolve();
+  await Promise.resolve();
+  calls[4].resolve();
+  await Promise.resolve();
+  expect(sent()).toEqual(["photo","first","second","doc","caption","later"]);
+});
+
+it("aborts both requests and discards an unsent caption on account change", async () => {
+  const { box, calls, send, states, release, refresh } = fixture();
+  box.enqueue("a", 3, [{nonce:"photo", file:{}}, {nonce:"caption"}]);
+  send("a", "next");
+  expect(calls).toHaveLength(2);
+  box.retain([]);
+  for (const call of calls) {
+    expect(call.signal.aborted).toBe(true);
+    call.resolve();
+  }
+  await Promise.resolve();
+  expect(states("a")).toEqual([]);
+  expect(calls).toHaveLength(2);
+  expect(release).toHaveBeenCalledTimes(3);
+  expect(refresh).not.toHaveBeenCalled();
+});
+
+it("sends one raw batch directly without a multipart handshake", async () => {
+  const fetch = vi.fn().mockResolvedValue(Response.json({ok:true}));
+  vi.stubGlobal("fetch", fetch);
+  const file = new File([new Uint8Array(3_000_000)], "photo.jpg");
+  const me = {filePartBytes:750_000, fileRawBatchParts:4};
+  await uploadFile("room", {file, nonce:"id"}, me, new AbortController().signal, vi.fn());
+  expect(fetch).toHaveBeenCalledOnce();
+  expect(fetch).toHaveBeenCalledWith("/api/rooms/room/files/id", expect.objectContaining({body:file}));
+});
+
+it("uses ordered checksums, reuses them on retry and sends only the missing tail", async () => {
+  const manifests = [];
+  const fetch = vi.fn(async (url, options) => {
+    if (url.endsWith("/start")) {
+      manifests.push(JSON.parse(options.body));
+      return Response.json({received:manifests.length === 1 ? [] : [0,1,2,3]});
+    }
+    if (url.endsWith("/4") && manifests.length === 1) return Response.json({error:"busy"},{status:429});
+    return Response.json({ok:true});
+  });
+  vi.stubGlobal("fetch", fetch);
+  const file = new File(["abcdefghijklmnopq"], "doc.pdf");
+  const item = {file, nonce:"stable"};
+  const run = () => uploadFile("room", item, {filePartBytes:4, fileRawBatchParts:4}, new AbortController().signal, vi.fn());
+  await expect(run()).rejects.toThrow("busy");
+  const manifest = item.manifest;
+  await run();
+  expect(item.manifest).toBe(manifest);
+  expect(manifests[1]).toEqual(manifests[0]);
+  const hashes = [];
+  for (const part of ["abcd","efgh","ijkl","mnop","q"]) {
+    const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(part));
+    hashes.push(Buffer.from(bytes).toString("hex"));
+  }
+  expect(manifests[1]).toEqual({size:17, hashes});
+  expect(fetch.mock.calls.slice(-3).map(([url]) => url.split("/").at(-1))).toEqual(["start","4","complete"]);
+});
+
+it("stops retries after a server echo and releases the caption without waiting for backoff", async () => {
+  const fetch = vi.fn(async () => { throw new TypeError("network"); });
+  vi.stubGlobal("fetch", fetch);
+  const caption = vi.fn();
+  const box = createOutbox({
+    changed: vi.fn(), refresh: vi.fn(), release: vi.fn(),
+    deliver: (room, item, signal) => item.file ? uploadFile(room, item, {}, signal, vi.fn()) : caption(),
+  });
+  box.enqueue("room", 0, [{file:new File(["hello"],"note.txt"),nonce:"file"}, {body:"caption",nonce:"text"}]);
+  await Promise.resolve();
+  box.reconcile("room", [{clientNonce:"file"}], new Set());
+  await vi.waitFor(() => expect(caption).toHaveBeenCalledOnce(), {timeout:350});
+  expect(fetch).toHaveBeenCalledOnce();
 });

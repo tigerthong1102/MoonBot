@@ -301,7 +301,7 @@ export async function inboxFile(
   if (!bytes.length) throw new HTTPError(400, "empty_file");
   checkAttachmentBytes(bytes);
   const digest = await sha256(bytes);
-  if (bytes.length <= partBytes * 2) {
+  if (bytes.length <= partBytes * maxRawBatchParts) {
     const parts = [];
     for (let offset = 0; offset < bytes.length; offset += partBytes) {
       const raw = bytes.subarray(offset, offset + partBytes);

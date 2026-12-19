@@ -233,19 +233,21 @@
                 <div class="compose-row">
                   <button id="attach" type="button" class="ui-icon-button round" aria-label="Attach file" data-i18n-aria-label="personalInbox.attach" title="Attach file" data-i18n-title="personalInbox.attach"><svg class="icon" aria-hidden="true"><use href="/inbox-icons.svg#i-clip"></use></svg></button>
                   <input dir="auto" id="files" type="file" multiple hidden />
-                  <button type="button" id="attach-image" class="ui-icon-button round" data-i18n-aria-label="attach.image" data-i18n-title="attach.image" ><svg class="icon" aria-hidden="true"><use href="/inbox-icons.svg#i-image"></use></svg></button>
-                  <input type="file" id="photos" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden>
                   <button type="button" id="emoji-toggle" class="ui-icon-button round" data-i18n-aria-label="personalInbox.emoji" data-i18n-title="personalInbox.emoji" aria-expanded="false" aria-controls="expressions"><svg class="icon" aria-hidden="true"><use href="/inbox-icons.svg#i-smile"></use></svg></button>
-                  <label class="kind round" title="Share a skill or task" data-i18n-title="personalInbox.shareWork"><svg class="icon" aria-hidden="true"><use href="/inbox-icons.svg#i-more"></use></svg>
-                    <inbox-select name="kind" aria-label="Message type" data-i18n-aria-label="personalInbox.messageKind">
-                      <option value="text" data-i18n="personalInbox.messages">Messages</option>
-                      <option value="skill" data-i18n="personalInbox.textSkill">Text skill</option>
-                      <option value="task" data-i18n="personalInbox.taskHandoff">Hand off a task</option>
-                    </inbox-select>
-                  </label>
-
+                  <button type="button" id="composer-more" class="ui-icon-button round" aria-controls="extra-tools" aria-expanded="false" data-i18n-aria-label="personalInbox.messageOptions"><svg class="icon" aria-hidden="true"><use href="/inbox-icons.svg#i-add"></use></svg></button>
+                  <div id="extra-tools">
+                    <button type="button" id="attach-image" class="ui-icon-button round" data-i18n-aria-label="attach.image" data-i18n-title="attach.image" ><svg class="icon" aria-hidden="true"><use href="/inbox-icons.svg#i-image"></use></svg><span data-i18n="attach.image"></span></button>
+                    <input type="file" id="photos" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden>
+                    <label class="kind round" title="Share a skill or task" data-i18n-title="personalInbox.shareWork"><svg class="icon" aria-hidden="true"><use href="/inbox-icons.svg#i-more"></use></svg><span data-i18n="personalInbox.shareWork"></span>
+                      <inbox-select name="kind" aria-label="Message type" data-i18n-aria-label="personalInbox.messageKind">
+                        <option value="text" data-i18n="personalInbox.messages">Messages</option>
+                        <option value="skill" data-i18n="personalInbox.textSkill">Text skill</option>
+                        <option value="task" data-i18n="personalInbox.taskHandoff">Hand off a task</option>
+                      </inbox-select>
+                    </label>
+                    <button type="button" id="find" class="ui-icon-button round" data-i18n-aria-label="chat.find" data-i18n-title="chat.find" aria-controls="find-bar" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="/inbox-icons.svg#i-search"></use></svg><span data-i18n="chat.find"></span></button>
+                  </div>
                   <div class="space"></div>
-                  <button type="button" id="find" class="ui-icon-button round" data-i18n-aria-label="chat.find" data-i18n-title="chat.find" aria-controls="find-bar" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="/inbox-icons.svg#i-search"></use></svg></button>
                   <button id="dictate-voice" type="button" class="ui-icon-button round" aria-label="Start dictation" hidden><svg class="icon" aria-hidden="true"><use href="/inbox-icons.svg#i-mic"></use></svg></button>
                   <button id="record-voice" type="button" class="ui-icon-button round voice-record" aria-label="Record voice message" hidden><svg class="icon" aria-hidden="true"><use href="/inbox-icons.svg#i-audio-lines"></use></svg></button>
                   <button id="submit-post" class="ui-icon-button round" aria-label="Send" data-i18n-aria-label="personalInbox.send" title="Send" data-i18n-title="personalInbox.send"><svg class="icon" aria-hidden="true"><use href="/inbox-icons.svg#i-send"></use></svg></button>

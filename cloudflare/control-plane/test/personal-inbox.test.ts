@@ -467,6 +467,16 @@ it("stores one attachment on retry, enforces size and withdraws download access 
     .toEqual(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)));
   expect((await upload(a.cookie, asBytes(gzipSync(new Uint8Array(20_000_001))), compressedPath + "/gzip")).status).toBe(413);
   expect((await upload(a.cookie, new Uint8Array([1,2,3]), compressedPath + "/gzip")).status).toBe(400);
+  const medium = bytes.slice(0, 3_000_000);
+  const mediumPath = room + "/files/" + uuid();
+  expect((await upload(a.cookie, medium, mediumPath)).status).toBe(201);
+  expect((await upload(a.cookie, medium, mediumPath)).status).toBe(200);
+  const mediumPost = await env.INBOX_DB.prepare("SELECT max(post) AS seq FROM inbox_uploads").first<number>("seq");
+  const mediumRead = await (await call(room + "/files/" + mediumPost, b.cookie)).arrayBuffer();
+  expect(new Uint8Array(await crypto.subtle.digest("SHA-256", mediumRead)))
+    .toEqual(new Uint8Array(await crypto.subtle.digest("SHA-256", medium)));
+  medium[medium.length - 1] ^= 1;
+  expect((await upload(a.cookie, medium, mediumPath)).status).toBe(409);
   const png = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
   expect((await upload(a.cookie, png, room + "/files/" + uuid())).status).toBe(201);
   const latest = await (await call(room, b.cookie)).json<{ posts: { seq: number; fileSize: number }[] }>();

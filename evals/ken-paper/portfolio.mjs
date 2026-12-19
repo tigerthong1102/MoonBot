@@ -1,5 +1,6 @@
+import { policyForReview } from "./owner-status.mjs";
 import assert from "node:assert/strict";
-import { capitalUSD as start, company, variants } from "./company.mjs";
+import { capitalUSD as start, company, variants, supportedDecision } from "./company.mjs";
 
 export const empty = () => ({
   cash: start,
@@ -70,6 +71,7 @@ export async function review(store, seed, journal, market, generate) {
     for (const fact of Object.values(market.facts)) {
       assert.ok(Number.isFinite(fact.priceCeiling) && fact.priceCeiling >= 0);
     }
+  const ownerGuidance = policyForReview(store, seed, day);
   const jobs = variants.slice();
   const answers = {};
   const workers = Array.from({ length: 2 }, async () => {
@@ -78,6 +80,9 @@ export async function review(store, seed, journal, market, generate) {
         file = day + "_" + id + "_intent.json";
       if (store.has(file)) {
         answers[id] = store.get(file);
+        const { at, ...plan } = answers[id];
+        assert.ok(Number.isFinite(at));
+        supportedDecision(journal.books[id].positions).parse(plan);
         continue;
       }
       const org = seed.companies[id],
@@ -87,7 +92,7 @@ export async function review(store, seed, journal, market, generate) {
         .filter((r) => r.intents?.[id])
         .slice(-2)
         .map((r) => ({ day: r.day, plan: r.intents[id], result: r.accounts[id] }));
-      const context = { book, market, last };
+      const context = { book, market, last, ownerGuidance };
       const result = await company(id, store, generate).decide(day, org, context);
       store.put(file, result);
       answers[id] = result;
@@ -98,7 +103,7 @@ export async function review(store, seed, journal, market, generate) {
     throw Error("Incomplete round. Keep all books unchanged. Check the usage log.");
   return answers;
 }
-export function trade(book, order, quotes, org, market) {
+export function trade(book, order, quotes, org, market, attempts = []) {
   mark(book, quotes, org);
   const original = structuredClone(book);
   if (order.action === "hold") return [];
@@ -107,9 +112,10 @@ export function trade(book, order, quotes, org, market) {
   const weights = order.weights,
     names = Object.keys(weights);
   const targets = Object.entries(weights).filter(([, w]) => w > 0);
-  const denied = () => {
+  const denied = (reason = "allocation") => {
+    attempts.length = 0;
     Object.assign(book, original);
-    return [{ refused: true }];
+    return [{ refused: true, reason }];
   };
   if (
     names.some((k) => !org.watch.includes(k) || !Object.hasOwn(quotes, k)) ||
@@ -142,13 +148,29 @@ export function trade(book, order, quotes, org, market) {
       let amount = round(Math.abs(goal[k] - held));
       if (goal[k] > held !== buy || amount < lot / 2) continue;
       const q = quotes[k];
-      if (
-        buy &&
-        (book.frozen ||
-          (!org.passive && !market.facts[k]?.eligible) ||
-          10000 * (q.ask / q.bid - 1) > (org.maxSpreadBps ?? Infinity))
-      )
+      const blocked = buy && !org.passive && (market.limits?.paused || market.limits?.avoid.includes(k));
+      const why = blocked
+        ? "owner"
+        : buy && book.frozen
+          ? "freeze"
+          : buy && !org.passive && !market.facts[k]?.eligible
+            ? "ineligible"
+            : buy && 10000 * (q.ask / q.bid - 1) > (org.maxSpreadBps ?? Infinity)
+              ? "spread"
+              : null;
+      const detail = {
+        symbol: k,
+        side: buy ? "buy" : "sell",
+        reason: org.passive ? "Đối chứng thụ động" : (order.grounds?.[k] ?? order.reason),
+        before: held,
+        target: weights[k] ?? 0,
+        requested: amount,
+      };
+      if (why) {
+        attempts.push({ ...detail, blocked: why });
         continue;
+      }
+      let limit = "depth";
       let qty = 0,
         value = 0,
         impact = 0;
@@ -157,19 +179,31 @@ export function trade(book, order, quotes, org, market) {
       const levels = buy ? q.asks : q.bids;
       for (const [price, depth] of levels) {
         const fillPrice = price * (1 + sign * 0.0005);
-        if (buy && !org.passive && fillPrice > (market.facts[k].priceCeiling ?? Infinity)) break;
+        if (buy && !org.passive && fillPrice > (market.facts[k].priceCeiling ?? Infinity)) {
+          limit = "valuation";
+          break;
+        }
         const affordable = buy
           ? Math.max(0, (book.cash - floor - value * (1 + feeRate)) / (fillPrice * (1 + feeRate)))
           : amount;
         const units = round(Math.min(amount, depth, affordable));
-        if (units <= 0) break;
+        if (units <= 0) {
+          if (affordable < lot) limit = "cash";
+          break;
+        }
         impact += Math.abs(fillPrice - (buy ? q.ask : q.bid)) * units;
         value += units * fillPrice;
         qty += units;
         amount -= units;
         if (amount < lot / 2) break;
       }
-      if (qty <= 0) continue;
+      if (qty <= 0) {
+        attempts.push({ ...detail, blocked: limit });
+        continue;
+      }
+      if (!org.passive && market.limits) {
+        assert.ok(order.grounds?.[k]?.trim(), "A new fill must have a recorded reason");
+      }
       const fee = value * feeRate;
       book.cash -= sign * value + fee;
       book.fees += fee;
@@ -178,8 +212,9 @@ export function trade(book, order, quotes, org, market) {
       if (Math.abs(book.positions[k]) < lot / 2) delete book.positions[k];
       assert.ok(book.cash >= -1e-6 && (book.positions[k] ?? 0) >= 0);
       trades.push({
-        symbol: k,
-        side: buy ? "buy" : "sell",
+        ...detail,
+        after: book.positions[k] ?? 0,
+        partial: amount >= lot / 2 ? limit : undefined,
         qty,
         value,
         fee,
@@ -204,7 +239,7 @@ export function trade(book, order, quotes, org, market) {
       const total = {};
       for (const [key, n] of Object.entries(book.positions)) {
         const sector = org.sectors[key];
-        if (!sector) return denied();
+        if (!sector) return denied("sector");
         total[sector] = (total[sector] ?? 0) + n * quotes[key].bid;
       }
       if (
@@ -217,7 +252,7 @@ export function trade(book, order, quotes, org, market) {
           ) >
         (before * org.sectorPct) / 100 + 1e-6
       )
-        return denied();
+        return denied("sector");
     }
   }
   return trades;
@@ -257,9 +292,10 @@ export function settle(prev, seed, market, intents, quotes, now) {
         }
       : intents[id];
     if (bench) org.maxSpreadBps = 20;
-    const trades = trade(book, order, quotes, org, market);
+    const attempts = [];
+    const trades = trade(book, order, quotes, org, market, attempts);
     if (bench && !prev.history.length) assert.ok(trades[0]?.qty > 0, "No benchmark execution");
-    accounts[id] = { ...structuredClone(book), trades };
+    accounts[id] = { ...structuredClone(book), trades, attempts };
   }
   ledger.history.push({
     day,
@@ -267,6 +303,7 @@ export function settle(prev, seed, market, intents, quotes, now) {
     accounts,
     intents,
     venue: market.venue,
+    limits: market.limits,
     review: market.review ?? true,
     eligible: Object.keys(market.facts).filter((k) => market.facts[k].eligible),
   });

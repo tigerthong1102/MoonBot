@@ -1,8 +1,9 @@
+import { instructions } from "./owner-status.mjs";
 import { pathToFileURL } from "node:url";
 import { capitalUSD, storage } from "./company.mjs";
 import assert from "node:assert/strict";
 
-export function candidates(seed, ledger, now) {
+export function candidates(seed, ledger, now, limits) {
   const row = ledger.history.at(-1);
   const us = seed.market === "us";
   assert.ok(us || seed.market === "crypto");
@@ -20,6 +21,11 @@ export function candidates(seed, ledger, now) {
     account = row.accounts[id];
   const mandate = seed.companies[id];
   if (row.intents[id]?.action !== "target" || account.stopped || account.cash < 0) return [];
+  if (
+    limits &&
+    account.trades.some((t) => t.side === "buy" && (limits.paused || limits.avoid.includes(t.symbol)))
+  )
+    return [];
   return account.trades
     .filter((t) => !t.refused)
     .map((t, i) => {
@@ -60,7 +66,12 @@ export function candidates(seed, ledger, now) {
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const store = storage(process.env.KEN_FUND);
   const list = store.has("journal.json")
-    ? candidates(store.get("seed.json"), store.get("journal.json"), Date.now())
+    ? candidates(
+        store.get("seed.json"),
+        store.get("journal.json"),
+        Date.now(),
+        instructions(store, store.get("seed.json")).current,
+      )
     : [];
   console.log(JSON.stringify(list));
 }

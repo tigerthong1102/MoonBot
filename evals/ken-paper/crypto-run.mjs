@@ -1,3 +1,4 @@
+import { executionLimits } from "./owner-status.mjs";
 import { pathToFileURL } from "node:url";
 import { capitalUSD, storage } from "./company.mjs";
 import { initial, review, settle } from "./portfolio.mjs";
@@ -46,6 +47,7 @@ export async function session(store) {
       if (tickers.some((k) => q[k].at < last || Date.now() - q[k].at > 60000)) continue;
       const now = Date.now();
       assert.equal(new Date(now).toISOString().slice(0, 10), day);
+      market.limits = executionLimits(store, seed, day);
       const next = settle(journal, seed, market, answers, q, now);
       store.put(day + "_book.json", q);
       store.put("journal.json", next);

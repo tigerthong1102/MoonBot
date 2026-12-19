@@ -8542,6 +8542,8 @@
   "workflow.resume": "Continuar",
   "workflow.approve": "Aprobar y continuar",
   "workflow.resumeMessage": "Continúa el flujo aprobado en este chat. Llama a run_workflow con resume {token} y response \"continue\".",
+  "mobileChat.eraseHistory": "Borrar el historial de «Chatear sin conectar un equipo»",
+  "mobileChat.eraseHistoryConfirm": "¿Borrar definitivamente de la base de datos activa de chats todos los chats de esta cuenta en el modo «Chatear sin conectar un equipo»? No se borrarán los mensajes de la bandeja de entrada, los registros de la cartera ni las copias de seguridad.",
   "mobileChat.commercialScope": "Cada envío ejecuta un paso. Revisa los datos antes de enviar. Límite de gasto por tarea (USD, opcional). Déjalo en blanco para usar el saldo disponible de tu plan.",
   "mobileChat.offline": "Sin conexión. Tu borrador sigue aquí.",
   "mobileChat.currentSession": "Sesión actual",

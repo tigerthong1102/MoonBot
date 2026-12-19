@@ -14673,6 +14673,8 @@
   "workflow.resume": "Riprendi",
   "workflow.approve": "Approva e riprendi",
   "workflow.resumeMessage": "Continua il flusso approvato in questa chat. Chiama run_workflow con resume {token} e response \"continue\".",
+  "mobileChat.eraseHistory": "Cancella la cronologia di «Chatta senza computer»",
+  "mobileChat.eraseHistoryConfirm": "Vuoi eliminare definitivamente dal database delle chat in uso tutte le chat di questo account nella modalità «Chatta senza computer»? I messaggi della posta in arrivo, i movimenti del portafoglio e i backup non verranno eliminati.",
   "mobileChat.commercialScope": "Ogni invio esegue un passaggio. Verifica prima i dati. Limite di spesa per attività (USD, facoltativo). Lascia il campo vuoto per usare il saldo disponibile del piano.",
   "mobileChat.offline": "Sei offline. La tua bozza è ancora qui.",
   "mobileChat.currentSession": "Sessione attuale",

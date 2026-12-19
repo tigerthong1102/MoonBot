@@ -8036,6 +8036,8 @@
   "workflow.resume": "Sürdür",
   "workflow.approve": "Onayla ve sürdür",
   "workflow.resumeMessage": "Bu sohbette onaylanan iş akışını sürdür. run_workflow aracını resume {token} ve response \"continue\" ile çağır.",
+  "mobileChat.eraseHistory": "“Bilgisayarsız sohbet et” modundaki sohbet geçmişini sil",
+  "mobileChat.eraseHistoryConfirm": "Bu hesabın “Bilgisayarsız sohbet et” modundaki tüm sohbetleri etkin sohbet veritabanından kalıcı olarak silinsin mi? Bu işlem gelen kutusundaki mesajları, cüzdan kayıtlarını veya yedekleri silmez.",
   "mobileChat.commercialScope": "Her gönderimde bir adım çalışır. Önce girdiyi kontrol edin. Görev başına harcama sınırı (USD, isteğe bağlı). Planınızda kalan bakiyeyi kullanmak için boş bırakın.",
   "mobileChat.offline": "Çevrimdışısınız. Taslağınız hâlâ burada.",
   "mobileChat.currentSession": "Geçerli oturum",

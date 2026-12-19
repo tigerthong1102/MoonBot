@@ -217,6 +217,12 @@ export default function GroupCall({ group, members }: { group: Group; members: B
         }
         // English is read exactly as before; chineseConsent only adds the Chinese answers.
         const decision = YES.test(said) ? "allow" : NO.test(said) ? "deny" : chineseConsent(said);
+        // Only a refusal can settle a scripted routine by voice. Review and confirm in chat.
+        if (openApproval.routine && decision !== "deny") {
+          setHeard("");
+          enqueueSpeech(t("approval.voice.routineReview"), openApproval.member, true);
+          return;
+        }
         if (decision) {
           const allow = decision === "allow";
           if (allow && openApproval.skill) {

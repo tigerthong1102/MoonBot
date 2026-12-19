@@ -15,7 +15,8 @@ type Room = Pick<Store, "group" | "groupTaskByThread" | "roomPulse" | "boundedAc
 interface Host {
   directory: string;
   store: Room;
-  meter(room: GroupRecord, thread: string): Meter;
+  meter(room: GroupRecord, thread: string): Omit<Meter, "checkBudget">;
+  assertBudget(id: string, personWaiting: false, thread: string): void;
   shared(room: GroupRecord, thread: string, id?: string): { id: string; text?: string } | undefined;
   now?: () => number;
 }
@@ -51,7 +52,9 @@ export function kenReviews(input: Host) {
     const room = input.store.group(groupId);
     const state = kenRoomStatus(input.store, groupId, threadId);
     if (!state || !room || state.facts.state === "closed") throw new Error("Task unavailable");
-    const meter = input.meter(room, threadId);
+    const meter: Meter = { ...input.meter(room, threadId),
+      checkBudget: id => input.assertBudget(id, false, threadId),
+    };
     const seats = room.memberIds.flatMap(id => {
       const v = meter.eligible(id);
       return v ? [{ id, model: v.model, instance: v.instance.instanceId, specialty: v.bot.title || v.bot.name,

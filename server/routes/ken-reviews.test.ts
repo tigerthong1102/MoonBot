@@ -22,7 +22,7 @@ function make() {
     unit: "CAD", warning: 5, language: "en", first, everyDays: 7 };
   const statement = { asOf: first, source: "Bank A", unit: "CAD", opening: 60, receipts: 40, payments: 20, statement: 80,
     restricted: 10, due: 30, receivables: 900, floor: 25, capacity: [1], limit: 1, offers: [], risks: [], context: "Internal" };
-  const control = { closed: false, paused: false, shared: "Earlier case", cap: 1000, now: first };
+  const control = { capped: false, closed: false, paused: false, shared: "Earlier case", cap: 1000, now: first };
   const room = { id: "group", name: "One", memberIds: people.map(p => p.id) };
   const store = {
     group: () => room, groupTaskByThread: () => ({ closedAt: control.closed ? first : undefined }),
@@ -31,8 +31,8 @@ function make() {
   const instance = { driverKind: "openai-compat", instanceId: "local" };
   const calls: string[] = [];
   const book = vi.fn();
-  const meter = (): Meter => ({
-    threadId: "task", checkBudget() {}, prices: () => null, refreshUsage: async () => {}, cap: () => ({ tokens: control.cap }),
+  const meter = (): Omit<Meter, "checkBudget"> => ({
+    threadId: "task", prices: () => null, refreshUsage: async () => {}, cap: () => ({ tokens: control.cap }),
     book, eligible: ((id: string) => {
       const actor = people.find(a => a.id === id);
       if (!actor || control.paused) return;
@@ -49,7 +49,9 @@ function make() {
         } };
     }) as Meter["eligible"],
   });
-  const open = () => kenReviews({ directory, store, meter, now: () => control.now, shared: (_room, _thread, id) => id === "excerpt" ? { id, text: control.shared } : { id: "later", text: "Later unrelated lesson" } });
+  const open = () => kenReviews({ directory, store, meter,
+    assertBudget(_id, personWaiting) { if (!personWaiting && control.capped) throw new Error("Unattended cap reached"); },
+    now: () => control.now, shared: (_room, _thread, id) => id === "excerpt" ? { id, text: control.shared } : { id: "later", text: "Later unrelated lesson" } });
   let host = open();
   async function request(body?: unknown, owner = true, thread = "task") {
     let code = 0, result: Record<string, any> = {};
@@ -119,7 +121,7 @@ it("pins the approved lesson when a newer answer exists and keeps scores after r
   expect(x.calls).toHaveLength(8);
 });
 
-it.each(["seat", "model", "close", "lesson", "cap", "crash"] as const)("blocks a stale or unauthorized schedule after %s", async reason => {
+it.each(["seat", "model", "close", "lesson", "cap", "crash", "unattended"] as const)("blocks a stale or unauthorized schedule after %s", async reason => {
   const x = make();
   await x.request({ ...x.setup, data: { ...x.setup.data, twin: { sharedId: "excerpt", growth: "Margin", risk: "Low", lessons: [] } } });
   await x.submit("statement", x.statement);
@@ -127,6 +129,7 @@ it.each(["seat", "model", "close", "lesson", "cap", "crash"] as const)("blocks a
   if (reason === "model") x.people[2].model = "other";
   if (reason === "close") x.control.closed = true;
   if (reason === "lesson") x.control.shared = "";
+  if (reason === "unattended") x.control.capped = true;
   if (reason === "cap") x.control.cap = 20;
   if (reason === "crash") {
     const data = JSON.parse(readFileSync(x.file, "utf8"));

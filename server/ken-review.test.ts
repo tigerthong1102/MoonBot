@@ -124,6 +124,16 @@ describe("Ken operating review", () => {
     expect(s.results.every(r => r.advice.filter(v => v.critique).length === 1)).toBe(true);
   });
 
+  it("accepts an empty warning on verified numbers without billing a second treasury report", async () => {
+    const { s, host, calls } = fixture();
+    ingest(s, statement(), first);
+    const d = host.dispatch();
+    const result = await processDue(s, first, { ...host, dispatch: () => ({ ...d, ask: async (who, stage, prompt) =>
+      (await d.ask(who, stage, prompt)).replace("CASH_RECONCILED", "") }) });
+    expect(result?.accounts).toEqual({ available: 70, variance: 0, warning: "" });
+    expect(calls.filter(c => c.stage === "finance")).toHaveLength(1);
+  });
+
   it("blocks unreconciled, stale or locked funds before calling any model", async () => {
     for (const patch of [{ statement: 121 }, { restricted: 121 }, { due: 71 }, {}]) {
       const { s, host, calls } = fixture();

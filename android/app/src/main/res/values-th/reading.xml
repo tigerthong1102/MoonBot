@@ -1,0 +1,19 @@
+<resources>
+    <string name="reading_text">ขนาดตัวอักษร</string>
+    <string name="reading_width">ความกว้างแชต</string>
+    <string name="reading_standard">มาตรฐาน</string>
+    <string name="reading_wide">กว้าง</string>
+    <string name="reading_full">เต็มความกว้าง</string>
+    <string name="reading_canvas">พื้นหลัง</string>
+    <string name="reading_photo">เลือกรูปภาพ</string>
+    <string name="reading_error">บันทึกรูปภาพนี้ไม่สำเร็จ</string>
+    <string name="reading_blue">สีน้ำเงิน</string>
+    <string name="reading_pink">สีชมพู</string>
+    <string name="reading_purple">สีม่วง</string>
+    <string name="reading_green">สีเขียว</string>
+    <string name="reading_reset">รีเซ็ต</string>
+    <string name="reading_preview">ปรับขนาดข้อความบนอุปกรณ์นี้</string>
+    <string name="reading_default">ค่าเริ่มต้น</string>
+    <string name="reading_large">ใหญ่</string>
+    <string name="reading_title">รูปลักษณ์</string>
+</resources>

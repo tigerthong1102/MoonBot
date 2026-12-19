@@ -1,0 +1,19 @@
+<resources>
+    <string name="reading_text">Ukuran teks percakapan</string>
+    <string name="reading_width">Lebar percakapan</string>
+    <string name="reading_standard">Standar</string>
+    <string name="reading_wide">Lebar</string>
+    <string name="reading_full">Lebar penuh</string>
+    <string name="reading_canvas">Latar belakang</string>
+    <string name="reading_photo">Pilih foto</string>
+    <string name="reading_error">Tidak dapat menyimpan foto ini.</string>
+    <string name="reading_blue">Biru</string>
+    <string name="reading_pink">Merah muda</string>
+    <string name="reading_purple">Ungu</string>
+    <string name="reading_green">Hijau</string>
+    <string name="reading_reset">Atur ulang</string>
+    <string name="reading_preview">Perbesar atau perkecil teks pesan di perangkat ini.</string>
+    <string name="reading_default">Bawaan</string>
+    <string name="reading_large">Besar</string>
+    <string name="reading_title">Tampilan</string>
+</resources>

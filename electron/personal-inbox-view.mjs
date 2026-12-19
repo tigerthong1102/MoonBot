@@ -1,3 +1,4 @@
+import { resumeInboxTransfers } from "./inbox-transfer-recovery.mjs";
 import { sharedAccount, sharedIssuer } from "./shared-account.mjs";
 import { showInboxReview } from "./twin-inbox-review-window.mjs";
 import { confirmInboxPages } from "./twin-inbox-review.mjs";
@@ -22,6 +23,23 @@ import { askForMicrophone } from "./privacy-settings.mjs";
 
 const panels = new WeakMap();
 const skins = new WeakMap();
+const reading = new WeakMap();
+
+function applyReading(page, settings) {
+  void page.executeJavaScript("Object.assign(document.documentElement.dataset, " + settings + ");void 0")
+    .catch(() => { if (reading.get(page) === settings) reading.delete(page); });
+}
+
+function syncReading(page, bounds) {
+  const text = ["small", "large", "xl", "xxl"].includes(bounds.text) ? bounds.text : "";
+  const column = ["wide", "full"].includes(bounds.column) ? bounds.column : "";
+  const paper = bounds.paper === true ? "on" : "";
+  const settings = JSON.stringify({ readingSize: text, readingWidth: column, readingPaper: paper });
+  if (reading.get(page) === settings) return;
+  reading.set(page, settings);
+  if (page.getURL() && !page.isLoadingMainFrame()) applyReading(page, settings);
+}
+
 const partition = "persist:startupbot-personal-inbox";
 const requestMicrophone = () => process.platform !== "darwin" || askForMicrophone({ available: true, systemPreferences });
 
@@ -88,6 +106,14 @@ export async function showPersonalInbox(window, origin, language, requestSignIn,
   } });
   const page = view.webContents;
   const workspace = window.webContents;
+  if (localWorkspace()) {
+    view.setBackgroundColor("#00000000");
+    page.on("did-finish-load", () => {
+      const settings = reading.get(page);
+      if (settings && new URL(page.getURL()).origin === origin) applyReading(page, settings);
+      if (!workspace.isDestroyed()) page.setZoomFactor(workspace.getZoomFactor());
+    });
+  }
   const bots = personalInboxBots(window, page, origin, localRequest, language, { safeStorage });
   const disposeVoice = registerInboxVoice({ page, workspace, origin, localWorkspace, requestMicrophone, canStartDictation: () => !speechBusy() });
   const invitePath = origin + "/desktop/invite-bot/";
@@ -171,6 +197,7 @@ export function createPersonalInbox({ window, locale, languageKey, isLocal, show
       jsonFile(path.join(app.getPath("userData"), "inbox-service.json")).read);
   }
   function watchIdentities(win) {
+    void resumeInboxTransfers(win, origin(), partition).catch(() => {});
     watchInboxIdentities({ win, origin, isLocal, inboxSession: () => session.fromPartition(partition), localRequest, locale, safeStorage, startBots: personalInboxBots });
   }
   async function requestSignIn(win, inbox) {
@@ -523,6 +550,10 @@ export function createPersonalInbox({ window, locale, languageKey, isLocal, show
       if (bounds === null) { view.setVisible(false); return; }
       if (!bounds || !["x", "y", "width", "height"].every(key => Number.isFinite(bounds[key]))) return;
       const zoom = event.sender.getZoomFactor();
+      if (!view.webContents.isDestroyed()) {
+        syncReading(view.webContents, bounds);
+        if (view.webContents.getZoomFactor() !== zoom) view.webContents.setZoomFactor(zoom);
+      }
       const [width, height] = win.getContentSize();
       const x = Math.max(0, Math.min(width, Math.round(bounds.x * zoom)));
       const y = Math.max(0, Math.min(height, Math.round(bounds.y * zoom)));

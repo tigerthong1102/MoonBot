@@ -102,6 +102,21 @@ function businesses(store) {
       const refs = Object.entries(d.filings).map(([form, r]) => link(r.url, form + " · " + r.date));
       if (o.origin) refs.push(link(o.origin.url, "Lịch sử doanh nghiệp"));
       if (d.succession) refs.push(link(d.succession, "Kế thừa pháp nhân"));
+      const values = o.owner
+        ? "<h3>Góc nhìn chủ doanh nghiệp</h3>" +
+          Object.entries({
+            "Có thể sở hữu 10 năm?": o.owner.tenYears,
+            "Tiền thực thuộc về cổ đông": o.owner.ownerCash,
+            "Nguy cơ mất vốn vĩnh viễn": o.owner.permanentLoss,
+            "Phân bổ vốn": o.owner.capitalUse,
+            "Kịch bản bất lợi": o.owner.stress,
+            "Khi thị trường hoảng loạn": o.owner.panicTest,
+            "Điều kiện thoát": o.owner.exit,
+            "Ken kết luận": o.owner.rationale,
+          })
+            .map(([k, v]) => "<p><strong>" + k + "</strong>" + esc(v) + "</p>")
+            .join("")
+        : "";
       return (
         "<details><summary>" +
         esc(o.ticker) +
@@ -119,6 +134,7 @@ function businesses(store) {
         " · " +
         refs.join(" · ") +
         "</p>" +
+        values +
         narrative +
         "<h3>Tài chính từng năm · triệu USD</h3>" +
         table(
@@ -158,7 +174,7 @@ function businesses(store) {
     })
     .join("");
   return (
-    '<section><h2>Hồ sơ doanh nghiệp</h2><p class="note">Mở từng mã để xem lịch sử, dòng tiền, quản trị và đối thủ thay thế. AI phân tích số liệu và các đoạn trích từ hồ sơ gốc. Kịch bản là giả định thử nghiệm. Giá trị tính theo mô hình bảo thủ, không phải giá mục tiêu. Các số liệu tài chính theo triệu USD, trừ EPS.</p>' +
+    '<section><h2>Hồ sơ doanh nghiệp</h2><p class="note">Mở từng mã để xem lịch sử, dòng tiền, quản trị và đối thủ thay thế. AI phân tích số liệu và các đoạn trích từ hồ sơ gốc. Kịch bản là giả định thử nghiệm. Giá trị tính theo mô hình bảo thủ, không phải giá mục tiêu. Ngưỡng mua lấy mức thấp hơn giữa giá trị kịch bản xấu và giá trị cơ sở sau biên an toàn. Các số liệu tài chính theo triệu USD, trừ EPS.</p>' +
     body +
     "</section>"
   );

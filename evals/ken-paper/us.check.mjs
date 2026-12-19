@@ -1,3 +1,4 @@
+import { ownerPass, conditions } from "./ownership.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync, readFileSync } from "node:fs";
@@ -15,7 +16,7 @@ import {
   indicators,
   examine,
 } from "./equities.mjs";
-import { cycle } from "./us-run.mjs";
+import { researchDate, cycle } from "./us-run.mjs";
 import { applyResearch, gate, preference, assess, policySchema, value } from "./underwrite.mjs";
 import { amendmentsClear, coverage, years } from "./annual.mjs";
 import { comparable } from "./filings.mjs";
@@ -338,7 +339,8 @@ test("a positive technical signal cannot override the fundamental gate", () => {
   assert.ok(Math.abs(value(10, zeros, 10) - 100) < 1e-6);
   const a = { quality: "pass", downside: zeros, base: zeros, upside: zeros, ownerEPS: 14 },
     b = { vote: "support", ownerEPSCap: 11 };
-  const valuation = assess({ years: rows, complete: true }, policy, a, b);
+  const owner = { understands: true, durable: true, resilient: true, stewardship: true, resolution: "agree" };
+  const valuation = assess({ years: rows, complete: true }, policy, a, b, owner);
   assert.equal(valuation.cap, 10);
   assert.equal(
     assess(
@@ -350,7 +352,7 @@ test("a positive technical signal cannot override the fundamental gate", () => {
     0,
   );
   assert.ok(Math.abs(valuation.ceiling - 75) < 1e-6);
-  const result = { analyst: a, review: b, valuation, model: top, effort: "high", date: day, policy };
+  const result = { analyst: a, review: b, owner, valuation, model: top, effort: "high", date: day, policy };
   const fact = { eligible: true, ask: 70 };
   assert.ok(gate(fact, result, policy, day).eligible);
   assert.equal(gate({ ...fact, ask: 75 }, result, policy, day).eligible, false);
@@ -386,6 +388,7 @@ test("interim amendments and splits invalidate unresolved financial evidence", (
     date: "2026-12-18",
     policy,
     shareBasis: "2026-06-30",
+    owner: { understands: true, durable: true, resilient: true, stewardship: true, resolution: "agree" },
     valuation: { verified: true, ceiling: 75 },
     analyst: { quality: "pass" },
     review: { vote: "support" },
@@ -399,4 +402,53 @@ test("interim amendments and splits invalidate unresolved financial evidence", (
   applyResearch(s, adjusted, day, false, [{ ticker: "AAA", ex: day, detail: { kind: "split", ratio: 2 } }]);
   assert.equal(adjusted.facts.AAA.priceCeiling, 0);
   assert.equal(adjusted.facts.AAA.eligible, false);
+});
+
+test("after the New York close the research cutoff follows UTC without shifting exchange sessions", () => {
+  const ms = Date.parse("2026-12-19T02:00:00Z");
+  assert.equal(researchDate(ms), "2026-12-19");
+  assert.equal(sessionAt(ms).day, "2026-12-18");
+});
+test("stress prompts selective owner review, never an automatic dip purchase", (t) => {
+  const s = profile(t),
+    policy = preference(s);
+  const analyst = { quality: "pass" },
+    review = { vote: "challenge" };
+  const owner = { understands: true, durable: true, resilient: true, stewardship: true, resolution: "rebut" };
+  assert.ok(ownerPass(owner, analyst, review));
+  assert.equal(ownerPass({ ...owner, resilient: false }, analyst, review), false);
+  assert.equal(ownerPass(owner, analyst, { vote: "insufficient" }), false);
+  const approved = {
+    ticker: "AAA",
+    date: day,
+    model: top,
+    effort: "high",
+    analyst,
+    review,
+    owner,
+    policy,
+    valuation: { verified: true, ceiling: 60, scenarios: { base: 100, downside: 60 } },
+  };
+  s.put("companies.json", { AAA: approved });
+  const sample = (ask, change20) => ({
+    benchmark: "SPY",
+    rule: "",
+    filings: { AAA: { values: { earnings: 10 } } },
+    facts: {
+      SPY: { waves: { change20 } },
+      AAA: { eligible: false, liquid: true, mature: false, spreadBps: 8, ask, waves: { change20: -28 } },
+    },
+  });
+  for (const [px, move, ok] of [
+    [50, -12, true],
+    [60, -12, false],
+    [50, -3, false],
+    [85, -25, false],
+  ]) {
+    const m = sample(px, move);
+    applyResearch(s, m, day);
+    assert.equal(m.facts.AAA.eligible, ok);
+    assert.equal(m.facts.AAA.mature, false);
+  }
+  assert.equal(conditions({ ask: 99 }, {}, approved, false).broadStress, false);
 });

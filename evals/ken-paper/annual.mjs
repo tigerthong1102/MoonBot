@@ -315,3 +315,32 @@ export async function newStatement(ticker, today, asOf, d) {
       rows.filingDate[i] < today,
   );
 }
+const operatingSignals = [
+  /renewal rates? (?:were|was|of|at|in) [0-9]/gi,
+  /(?:retention rate|employee retention).{0,120}\d+\s?%/gi,
+  /(?:CET1 capital ratio|net charge-off rate|net interest margin).{0,100}\d+[.\d]*\s?%/gi,
+  /(?:cloud revenue|search & other|cloud gross margin|advertising revenues?).{0,120}\d+/gi,
+  /(?:liquids production|net production|oil-equivalent production|refining margins).{0,150}\d+/gi,
+];
+export async function operatingEvidence(s, d) {
+  const documents = [];
+  for (const r of [d.years.at(-1), d.filings["10-Q"]].filter(Boolean)) {
+    const key = "signals-" + r.accn + ".json";
+    if (!s.has(key)) {
+      const url = new URL(r.url);
+      assert.ok(
+        url.origin === "https://www.sec.gov" &&
+          url.pathname.startsWith("/Archives/edgar/data/") &&
+          accession.test(r.accn),
+      );
+      s.put(key, {
+        accn: r.accn,
+        url: r.url,
+        text: excerpts(await request(url.href), operatingSignals, 340),
+      });
+    }
+    const signals = s.get(key);
+    if (signals.text.length) documents.push(signals);
+  }
+  return documents;
+}

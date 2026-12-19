@@ -1,10 +1,11 @@
+import { ownerReview, ownerPass, conditions } from "./ownership.mjs";
 import { mkdirSync, rmdirSync } from "node:fs";
 import { join } from "node:path";
 import assert from "node:assert/strict";
 import { pathToFileURL } from "node:url";
 import { z } from "zod";
 import { company, storage, top } from "./company.mjs";
-import { collect, supplementHistory, newStatement } from "./annual.mjs";
+import { collect, supplementHistory, newStatement, operatingEvidence } from "./annual.mjs";
 
 const text = z.string().trim().min(5).max(1250);
 const rate = z.number().min(-100).max(100);
@@ -67,21 +68,23 @@ export function value(perShare, growth, ratePct) {
   }
   return v + cash / (r * (1 + r) ** growth.length);
 }
-export function assess(d, policy, a, b) {
+export function assess(d, policy, a, b, owner) {
   const year = d.years.at(-1);
   const founderEvidence =
     !d.young ||
     (d.filings["S-1"]?.text.length > 0 &&
       a.evidence?.includes(d.filings["S-1"].accn) &&
       b.evidence?.includes(d.filings["S-1"].accn));
-  const verified = founderEvidence && d.complete && a.quality === "pass" && b.vote === "support";
+  const verified = founderEvidence && d.complete && ownerPass(owner, a, b);
   const unit = year.dilutedShares > 0 ? year.net / year.dilutedShares : 0;
   const cap = Math.max(0, Math.min(a.ownerEPS, b.ownerEPSCap, unit, year.eps ?? 0));
   const scenarios = Object.fromEntries(
     ["downside", "base", "upside"].map((k) => [k, value(cap, a[k], policy.discountPct)]),
   );
   const ceiling =
-    verified && Number.isFinite(scenarios.base) ? scenarios.base * (1 - policy.marginPct / 100) : 0;
+    verified && Number.isFinite(scenarios.base)
+      ? Math.min(scenarios.downside, scenarios.base * (1 - policy.marginPct / 100))
+      : 0;
   return { verified, cap, scenarios, ceiling, marginPct: policy.marginPct };
 }
 export function gate(fact, result, policy, asOf, priorClose = false) {
@@ -90,6 +93,8 @@ export function gate(fact, result, policy, asOf, priorClose = false) {
   const stale = !result || Date.parse(asOf) - Date.parse(result.date) > 30 * 86400000 || result.date > asOf;
   const approved =
     !stale &&
+    !!result?.owner &&
+    ownerPass(result.owner, result.analyst, result.review) &&
     JSON.stringify(result.policy) === JSON.stringify(policy) &&
     result.model === top &&
     result.effort === "high" &&
@@ -142,18 +147,43 @@ export function applyResearch(s, market, asOf, priorClose = false, actions = [])
       screened.priceCeiling = 0;
       screened.business.state = "Split since annual share basis. Reconcile per-share value before buying.";
     }
+    screened.stress = conditions(screened, market.facts[market.benchmark], result, priorClose);
+    if (
+      !priorClose &&
+      !screened.eligible &&
+      screened.stress.broadStress &&
+      screened.stress.stockStress &&
+      screened.liquid &&
+      screened.ask > 0 &&
+      screened.spreadBps <= 20 &&
+      screened.ask * 1.0005 <= screened.priceCeiling &&
+      !market.filings?.[ticker]?.unavailable &&
+      Object.keys(market.filings?.[ticker]?.values ?? {}).length > 0
+    ) {
+      screened.stress.researchOnly = false;
+      screened.contrarian = true;
+      screened.eligible = true;
+      screened.mature = false;
+    }
+    if (result?.owner)
+      Object.assign(screened.business, {
+        ownerVerdict: result.owner.resolution,
+        permanentLoss: result.owner.permanentLoss,
+        fearTest: result.owner.panicTest,
+        exit: result.owner.exit,
+      });
     market.facts[ticker] = screened;
   }
   market.policy = policy;
   market.rule +=
-    " Long-term business quality and margin of safety are mandatory before wave timing. No ETF purchases without equivalent research. Only eligible=true permits increasing. Price ceilings include simulated impact. Scenario values are uncertain hypotheses, not forecasts or price targets. Explain which financial, management, substitution or price evidence blocks a buy.";
+    " Act like a long-term owner. Protect against permanent loss, not every price move. Distinguish indiscriminate selling from a broken business. Price stress is not proof of emotion. For contrarian=true only, a first-size entry may replace the momentum rule if you can rebut structural impairment using current primary evidence. Otherwise keep cash. Never average down on price alone. Do not chase enthusiasm. Base margin plus downside-value ceiling must both hold. Describe opportunity cost, a disconfirming metric and an observable reason to exit. Long-term business quality and margin of safety are mandatory before wave timing. No ETF purchases without equivalent research. Only eligible=true permits increasing. Price ceilings include simulated impact. Scenario values are uncertain hypotheses, not forecasts or price targets. Explain which financial, management, substitution or price evidence blocks a buy.";
 }
 export async function analyze(s, ticker, date, generate) {
   const policy = preference(s),
     d = await collect(s, ticker, date, policy.historyYears);
   const key = ticker + "-" + date + "-quality.json";
   assert.ok(d.complete, "Insufficient annual evidence for " + ticker);
-  if (s.has(key)) {
+  if (s.has(key) && s.get(key).owner) {
     const cached = s.get(key);
     assert.deepEqual(cached.policy, policy, "Style changed, start a new cohort");
     assert.deepEqual(
@@ -201,9 +231,11 @@ export async function analyze(s, ticker, date, generate) {
     { facts, analyst: a },
     scrutiny.refine((r) => valid(r.evidence)),
   );
+  const owner = await ownerReview(agent, d, extra, await operatingEvidence(s, d), policy, a, b);
   const result = {
     ticker,
     date,
+    owner,
     shareBasis: d.years.at(-1).end,
     origin: extra.origin,
     policy,
@@ -212,7 +244,7 @@ export async function analyze(s, ticker, date, generate) {
     history: d.years.length,
     analyst: a,
     review: b,
-    valuation: assess(d, policy, a, b),
+    valuation: assess(d, policy, a, b, owner),
   };
   s.put(key, result);
   return result;
@@ -231,7 +263,12 @@ export async function refresh(s, tickers, date) {
         const age = (Date.parse(date) - Date.parse(old?.date)) / 86400000;
         if (old && age >= 0 && age < 28 && JSON.stringify(policy) === JSON.stringify(old.policy)) {
           const d = s.get(ticker + "-" + old.date + "-history.json");
-          if (d.amendmentCheck && old.shareBasis && !(await newStatement(ticker, date, old.date, d)))
+          if (
+            d.amendmentCheck &&
+            old.owner &&
+            old.shareBasis &&
+            !(await newStatement(ticker, date, old.date, d))
+          )
             continue;
         }
         const result = await analyze(s, ticker, date);

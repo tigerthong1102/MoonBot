@@ -15,9 +15,21 @@ import {
   sessionAt,
 } from "./equities.mjs";
 import { applyResearch, preference } from "./underwrite.mjs";
+import { operatingEvidence } from "./annual.mjs";
 import { filings } from "./filings.mjs";
 
-async function supplement(market, news, asOf, now) {
+export const researchDate = (ms) => new Date(ms).toISOString().slice(0, 10);
+async function supplement(market, news, asOf, now, store) {
+  const profiles = store.has("companies.json") ? store.get("companies.json") : {};
+  market.operatingEvidence = {};
+  for (const [k, r] of Object.entries(profiles)) {
+    if (Object.hasOwn(market.facts, k) && r.date <= asOf) {
+      market.operatingEvidence[k] = await operatingEvidence(
+        store,
+        store.get(k + "-" + r.date + "-history.json"),
+      );
+    }
+  }
   const observations = z
     .array(z.object({ at: z.number(), title: z.string().max(180), url: z.url({ protocol: /^https$/ }) }))
     .max(30)
@@ -27,7 +39,7 @@ async function supplement(market, news, asOf, now) {
     { id: "Alpaca", items: observations.filter((x) => x.at <= now && now - x.at <= 3 * 86400000) },
   ];
   market.rule +=
-    " SEC facts are historical USD, year or quarter as specified. Compare only like periods from the same filing. Distinguish stale data, earnings quality and unverified headlines from forward growth. Do not add different revenue tags. No ETF look-through or live valuation multiples.";
+    " Read the latest operating evidence by reporting period. Do not conflate customer renewal with employee retention. Evidence cutoff is UTC, trading date is New York. Only ask for missing metrics, never request read permissions already granted. SEC facts are historical USD, year or quarter as specified. Compare only like periods from the same filing. Distinguish stale data, earnings quality and unverified headlines from forward growth. Do not add different revenue tags. No ETF look-through or live valuation multiples.";
 }
 
 export async function cycle(store, op, source, now = Date.now(), generate) {
@@ -48,8 +60,8 @@ export async function cycle(store, op, source, now = Date.now(), generate) {
       facts: screenStocks(org, ledger, source.bars, seed.start),
       rule: "Market is closed. Initial analysis using prior adjusted IEX bars only. No current quotes, no execution. Only hold with empty weights. Name prospective candidates, downside, price structure, long and short catalysts and evidence that could reverse your view. Daily bars. Support and resistance exclude latest bar.",
     };
-    await supplement(market, source.news, day, now);
-    applyResearch(store, market, day, true);
+    await supplement(market, source.news, researchDate(now), now, store);
+    applyResearch(store, market, researchDate(now), true);
     store.put("preview-quality.json", market);
     const plan = await company("strong-both", store, generate).decide(
       "preview-quality",
@@ -81,6 +93,7 @@ export async function cycle(store, op, source, now = Date.now(), generate) {
     const market = examine(seed, previous, source, now);
     const lastReview = ledger.history.findLastIndex((r) => r.review);
     market.review =
+      market.facts.SPY.waves.change20 <= -10 ||
       lastReview < 0 ||
       ledger.history.length - lastReview >= org.reviewSessions ||
       variants.some((id) => {
@@ -88,8 +101,8 @@ export async function cycle(store, op, source, now = Date.now(), generate) {
         mark(b, market.facts, seed.companies[id]);
         return b.frozen || b.stopped;
       });
-    if (market.review) await supplement(market, source.news, day, now);
-    applyResearch(store, market, day, false, previous.applied);
+    if (market.review) await supplement(market, source.news, researchDate(now), now, store);
+    applyResearch(store, market, researchDate(now), false, previous.applied);
     store.put(state, source);
     store.put(key, market);
   }

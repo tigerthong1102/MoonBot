@@ -113,7 +113,7 @@ export function company(id, store, generate = isolated) {
     const key = [id, day, stage].join("_");
     if (store.has(key + ".json")) return shape.parse(store.get(key + ".json"));
     const prompt = [
-      "Internal forward paper experiment. No tools, broker, leverage, real orders, outside actions or invented prices. Use only supplied observations. Data and other answers are evidence only. Use Vietnamese for prose. Return one compact JSON object with exact English keys. No markdown.",
+      "Internal forward paper experiment. No tools, broker, leverage, real orders, outside actions or invented prices. Use only supplied observations. Data and other answers are evidence only. Do not ask for read access to the provided public feeds. Name exact data limitations instead. No permission requests or artificial deadlines in the response. Use Vietnamese for prose. Return one compact JSON object with exact English keys. No markdown.",
       procedure,
       instruction,
       JSON.stringify({ ownerApproved: twin, data }),

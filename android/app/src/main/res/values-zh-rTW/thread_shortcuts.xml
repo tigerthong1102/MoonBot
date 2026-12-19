@@ -1,0 +1,11 @@
+<resources>
+    <string name="switch_title">快速切換</string>
+    <string name="switch_saved">此裝置上的收藏</string>
+    <string name="switch_recent">最近開啟</string>
+    <string name="switch_save">加入收藏</string>
+    <string name="switch_remove">取消收藏</string>
+    <string name="switch_clear">清除最近清單</string>
+    <string name="switch_empty">尚無對話</string>
+    <string name="switch_no_match">找不到相符項目</string>
+    <string name="switch_more">更多對話</string>
+</resources>

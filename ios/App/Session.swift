@@ -322,6 +322,7 @@ final class Session: ObservableObject {
             return
         }
         guard let stored else {
+            ThreadShortcuts(saved).forget()
             AccountSharingPreference.forget(saved.id)
             LocalChatDrafts.forget(saved.id)
             registry.remove(id: saved.id)
@@ -548,6 +549,7 @@ final class Session: ObservableObject {
         }
         if wasActive { stopActiveRuntime() }
         preparedPhoneCredentials = preparedPhoneCredentials.filter { $0.value.connectionID != id }
+        ThreadShortcuts(forgotten).forget()
         AccountSharingPreference.forget(id)
         LocalChatDrafts.forget(id)
         Keychain.remove(id)

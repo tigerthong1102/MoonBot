@@ -1,0 +1,11 @@
+<resources>
+    <string name="switch_title">Hızlı geçiş</string>
+    <string name="switch_saved">Bu cihazdaki favoriler</string>
+    <string name="switch_recent">Son açılanlar</string>
+    <string name="switch_save">Favorilere ekle</string>
+    <string name="switch_remove">Favorilerden çıkar</string>
+    <string name="switch_clear">Listeyi temizle</string>
+    <string name="switch_empty">Henüz sohbet yok</string>
+    <string name="switch_no_match">Sonuç bulunamadı</string>
+    <string name="switch_more">Diğer sohbetler</string>
+</resources>

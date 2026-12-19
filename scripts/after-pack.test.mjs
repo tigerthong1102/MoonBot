@@ -3,6 +3,7 @@ import { createPackage } from "@electron/asar";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { finished } from "node:stream/promises";
 import { afterEach, describe, expect, it } from "vitest";
 import afterPack from "./after-pack.mjs";
 import { LICENSE_FILES } from "./cua-linux-release.mjs";
@@ -41,7 +42,9 @@ it("rejects an external runtime under an alias inside the actual ASAR before sig
   fs.mkdirSync(alias, { recursive: true });
   fs.writeFileSync(path.join(source, "package.json"), JSON.stringify({ name: "startupbot" }));
   fs.writeFileSync(path.join(alias, "package.json"), JSON.stringify({ name: "@cursor/sdk", version: "1.5.4" }));
-  await createPackage(source, path.join(resources, "app.asar"));
+  // createPackage resolves with the writer while its final bytes may still be buffered.
+  const writer = await createPackage(source, path.join(resources, "app.asar"));
+  await finished(writer);
   const context = { electronPlatformName: "linux", appOutDir, packager: { getResourcesDir: () => resources } };
   await expect(afterPack(context)).rejects.toThrow(/External engine package.*renamed/);
 });

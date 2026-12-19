@@ -6,7 +6,7 @@
 // plane not once, at start or after an alert. Two more servers, switched off in config.json and by OMB_PHONE_PUSH=0, keep
 // nothing and call nobody.
 import { spawn, type ChildProcess } from "node:child_process";
-import { chmodSync, rmSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -33,8 +33,10 @@ let on: Fixture;
 let off: Fixture;
 let envOff: Fixture;
 const streams: SseRecorder[] = [];
+const fixtures: Fixture[] = [];
 
 async function boot(env: Record<string, string>, features: Record<string, boolean> = {}): Promise<Fixture> {
+  const port = await freePortBlock([0, 1]);
   const home = mkdtempSync(join(tmpdir(), "omb-phone-push-"));
   const data = join(home, ".startupbot");
   mkdirSync(data, { recursive: true });
@@ -46,7 +48,6 @@ async function boot(env: Record<string, string>, features: Record<string, boolea
       curious: { driver: "customAcp", displayName: "Curious fixture", environment: { FAKE_ACP_MODELS: "fake-model", FAKE_ACP_MODE: "question" }, config: { cli: FAKE_ACP, fullAuto: true } },
     },
   }));
-  const port = await freePortBlock([0, 1]);
   let stderr = "";
   const child = spawn(process.execPath, [join(SERVER_DIR, "index.ts")], {
     cwd: ROOT,
@@ -60,17 +61,20 @@ async function boot(env: Record<string, string>, features: Record<string, boolea
       OMB_WEBHOOK_PORT: String(port + 1),
       ...env,
     },
-    stdio: ["ignore", "pipe", "pipe"],
+    stdio: ["ignore", "ignore", "pipe"],
   });
   child.stderr!.on("data", (chunk) => (stderr += chunk));
   const base = `http://127.0.0.1:${port}`;
+  // Own the child before waiting for health, even if startup never completes.
+  const fixture = { child, home, base, stderr: () => stderr };
+  fixtures.push(fixture);
   for (const deadline = Date.now() + 20_000; ;) {
     if (child.exitCode !== null) throw new Error(`server exited ${child.exitCode}: ${stderr}`);
-    try { if ((await fetch(`${base}/api/health`)).status === 200) break; } catch {}
+    try { if ((await fetch(`${base}/api/health`, { signal: AbortSignal.timeout(1_000) })).status === 200) break; } catch {}
     if (Date.now() >= deadline) throw new Error(`server never became healthy: ${stderr}`);
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
-  return { child, home, base, stderr: () => stderr };
+  return fixture;
 }
 
 const api = async (fixture: Fixture, method: string, path: string, body?: unknown, token?: string) => {
@@ -116,8 +120,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   for (const stream of streams) stream.close();
-  for (const fixture of [on, off, envOff]) {
-    if (!fixture) continue;
+  for (const fixture of fixtures) {
     await waitForExit(fixture.child, { signal: "SIGTERM" });
     await removeTempDir(fixture.home);
   }
@@ -243,14 +246,19 @@ describe("a phone off screen with its stream still open", () => {
 
 describe("Live Activities by push", () => {
   it("updates and ends a closed phone's activity for a bot as it works, with the phone's own words and no reply text", async () => {
+    // Waiting counts all bots on the host. An unrelated question from a previous
+    // test can settle after registration, so use a fresh installation and home.
+    const host = await boot({
+      OMB_CONTROL_PLANE_URL: stub.url,
+      OMB_PUSH_CREDENTIAL: stub.seedInstallation("Live Activity fixture"),
+    });
     const ACTIVITY = "ac".repeat(40);
     const firstPush = stub.pushes.length;
     const activityEvents = () => stub.pushes.slice(firstPush).filter(push => push.body.token === ACTIVITY);
-    rmSync(join(on.home, "finish-gate"), { force: true });
-    const phone = await pair(on, "Phone C");
-    const pip = await createBot(on, "Pip", "slow", "claude-sonnet-5");
-    expect((await api(on, "PUT", "/api/push/device", { platform: "apns", token: "c3".repeat(32) }, phone.token)).status).toBe(200);
-    const registered = await api(on, "PUT", "/api/push/activity", {
+    const phone = await pair(host, "Phone C");
+    const pip = await createBot(host, "Pip", "slow", "claude-sonnet-5");
+    expect((await api(host, "PUT", "/api/push/device", { platform: "apns", token: "c3".repeat(32) }, phone.token)).status).toBe(200);
+    const registered = await api(host, "PUT", "/api/push/activity", {
       scheme: "openmausbot",
       headlines: { needsYou: "{name} braucht dich", working: "{name} arbeitet" },
       statuses: { working: "Arbeitet", needsYou: { approval: "Braucht deine Freigabe", question: "Hat eine Frage", signIn: "Braucht deine Anmeldung", other: "Braucht dich" } },
@@ -262,9 +270,9 @@ describe("Live Activities by push", () => {
     expect(activityEvents().map(push => push.body)).toEqual([{ v: 1, platform: "apns", purpose: "activity", token: ACTIVITY, environment: "production" }]);
 
     const activityPushes = () => stub.pushes.slice(firstPush).filter((push) => push.path.endsWith("/push/activity")).map((push) => push.body);
-    expect((await api(on, "POST", `/api/bots/${pip.id}/messages`, { text: "go" })).status).toBe(202);
+    expect((await api(host, "POST", `/api/bots/${pip.id}/messages`, { text: "go" })).status).toBe(202);
     await expect.poll(() => activityPushes().map((body) => body.event), { timeout: 30_000 }).toEqual(["update"]);
-    writeFileSync(join(on.home, "finish-gate"), "");
+    writeFileSync(join(host.home, "finish-gate"), "");
     await expect.poll(() => activityPushes().map((body) => body.event), { timeout: 30_000 }).toEqual(["update", "end"]);
     expect(activityPushes()[0]).toEqual({
       v: 1,

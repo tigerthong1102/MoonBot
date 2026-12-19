@@ -38,7 +38,6 @@ const decision = z.strictObject({
   weights: z.record(symbol, z.number().min(0).max(100)),
   nextWatch: z.array(symbol).max(6),
 });
-// Even an omitted holding may be sold. Require an explanation before caching a target.
 export function supportedDecision(positions) {
   return decision.refine(
     (plan) =>

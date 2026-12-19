@@ -61,7 +61,6 @@ export function recordChange(store, input, now = Date.now()) {
   }
 }
 
-// All arms of a comparison read the same owner brief, including after a restart.
 export function policyForReview(store, seed, day) {
   const file = day + "_instructions.json";
   const { current, changes } = instructions(store, seed);
@@ -78,7 +77,6 @@ export function policyForReview(store, seed, day) {
   return result;
 }
 
-// A restriction made after planning can tighten execution, never reopen a denied buy.
 export function executionLimits(store, seed, day, recorded) {
   const { current, changes } = instructions(store, seed);
   const planned = store.has(day + "_instructions.json") ? policyForReview(store, seed, day) : current;
@@ -86,7 +84,6 @@ export function executionLimits(store, seed, day, recorded) {
     assert.equal(recorded.planned, planned.version, "Missing decision snapshot");
     assert.ok(recorded.version <= current.version, "Incomplete owner history");
   }
-  // A temporary veto invalidates the purchase even if it has already been lifted.
   const later = changes.slice(planned.version);
   return {
     paused: planned.paused || later.some((change) => change.kind === "pause"),

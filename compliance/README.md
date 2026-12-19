@@ -106,6 +106,29 @@ remain disabled. Internal tests and unsigned builds have no release grant.
 Until separate review covers the store, update archive, native components,
 container layers and each service, keep those channels closed.
 
+### Desktop review
+
+Keep separate records under `releaseProducts.desktop`. Select a target
+(`darwin-arm64`, `darwin-x64`, `win32-arm64`, `win32-x64` or `linux-x64`)
+and then a purpose. There is no fallback to a shared desktop grant.
+
+The `sign` record binds the reviewed internal build to its source, evidence,
+digest and SBOM. It only authorizes preparing signed candidates for that
+target. Do not use a signed candidate as its own prerequisite. The Mac build
+and Windows inspect commands report the actual final payload and wrapper.
+For Linux, invoke the inventory on the extracted application directory with
+`--desktop-target linux-x64 --installer /absolute/path/to/package.deb`.
+
+For each final format (`dmg` and `zip` on macOS, `exe` on Windows, `deb`,
+`rpm` or `AppImage` on Linux), review the corresponding evidence on main.
+The record needs the source, evidence, decision, unresolved list, digest,
+bom and the exact packageSha256. An example location is
+`releaseProducts.desktop.darwin-arm64.zip`. Each final inventory must pass
+`--release` against the original source checkout and that signed file.
+The customer scripts run acceptance on the same files without rebuilding.
+Changing the wrapper, installed payload or inventory invalidates that review.
+See [desktop packaging](../docs/startupbot/customer-packaging.md).
+
 For a correction, revert the affected PR on a branch, keep release disabled,
 and run the same controls on the new tip. Retain audit hashes and old
 notices. Never restore a raw Enterprise parent as a rollback.

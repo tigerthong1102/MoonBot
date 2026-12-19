@@ -20,7 +20,7 @@ interface CouncilInput {
 
 export type Meter = Pick<CouncilInput, "threadId" | "trigger" | "eligible" | "checkBudget" | "book" | "prices" | "cap" | "refreshUsage">;
 
-export function meteredCouncil(input: Meter, checkStatus: () => void) {
+export function meteredCouncil(input: Meter, checkStatus: () => void, timeoutMs = 120000) {
   const councilUsage: { tokens: number | null; usd: number | null } = { tokens: 0, usd: 0 };
   return async (writer: NonNullable<ReturnType<Meter["eligible"]>>, prompt: string, signal: AbortSignal) => {
     const live = input.eligible(writer.bot.id);
@@ -42,7 +42,7 @@ export function meteredCouncil(input: Meter, checkStatus: () => void) {
     let answer: string;
     try {
       answer = await live.call.call(live.instance, prompt, {
-        model: live.model, requireIsolatedText: true, signal, timeoutMs: 120000, beforeRequest: checkBudget,
+        model: live.model, requireIsolatedText: true, signal, timeoutMs, beforeRequest: checkBudget,
         onUsage: usage => {
           reported = true;
           const { tokens, usd: cost } = measuredSpend(usage.model, live.instance.driverKind, usage, input.prices());

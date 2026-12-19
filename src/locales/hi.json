@@ -5469,6 +5469,8 @@
   "room.review.ledger": "नया विवरण",
   "room.review.closing": "केवल समापन",
   "room.review.accuracy": "पूर्वानुमान की सटीकता",
+  "room.review.delta": "शर्त पूरी होने पर वैकल्पिक योजना से लाभ का अंतर",
+  "room.review.baseline": "विवरण के आधार पर अनुमान",
   "room.review.inaction": "प्रतीक्षा की लागत",
   "room.review.check": "टीम, सेटिंग और विवरण जाँचें।",
   "server.roomCouncil.boardMissing": "अलग सक्रिय मॉडल वाले एक CEO और कम से कम दो सलाहकार चुनें। कोई AI कॉल नहीं हुई।",

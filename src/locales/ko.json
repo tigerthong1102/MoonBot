@@ -9380,6 +9380,8 @@
   "room.review.ledger": "새 명세서",
   "room.review.closing": "결산만 기록",
   "room.review.accuracy": "예측 정확도",
+  "room.review.delta": "조건 충족 시 대안 대비 이익 차이",
+  "room.review.baseline": "명세서 기반 추정치",
   "room.review.inaction": "대기 비용",
   "room.review.check": "팀, 설정, 명세서를 확인하세요.",
   "server.roomCouncil.boardMissing": "서로 다른 활성 모델을 쓰는 CEO 한 명과 자문 두 명 이상을 선택하세요. AI를 호출하지 않았습니다.",

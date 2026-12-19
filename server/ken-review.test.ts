@@ -97,6 +97,33 @@ describe("Ken operating review", () => {
     expect(rankAdvisers([people[3], people[1]], [], 60, "treasury")[0].person.id).toBe("cash");
   });
 
+  it("compares actual feasible portfolios before using a local precedent to reverse the decision", () => {
+    const b = statement();
+    b.floor = 45; // A alone fits exactly. Protecting the line means dropping it in favor of C.
+    b.risks[0].local = { source: "Inspection", asOf: b.asOf, condition: "confirmed", days: 30, trials: 100, affected: 50 };
+    const a = opportunities(b);
+    const check = evidenceReview(b, a).checks[0]!;
+    expect(check).toMatchObject({ displaced: 25, criticalPct: 58, cases: [{ net: -4, overturns: false, triggerThresholdPct: 116 }] });
+    expect(a.options[check.protect!]).toMatchObject({ jobs: ["C"], cover: "M" });
+    expect(a.options[check.alternative]).toMatchObject({ jobs: ["A"], cover: null });
+    b.floor = 69;
+    expect(evidenceReview(b, opportunities(b)).checks[0]).toMatchObject({
+      protect: null, displaced: null, criticalPct: null, cases: [{ net: null, netRange: null, overturns: false }],
+    });
+  });
+
+  it("prices the competing mitigation and ignores ambiguous matches without losing direct measurements", () => {
+    const b = statement();
+    const sample = { source: "Shift log", asOf: b.asOf, days: 30 as const, trials: 100, affected: 60 };
+    b.risks.push({ ...b.risks[0], id: "D", probabilityBps: [4000, 4000, 4000] });
+    b.risks[0].local = { ...sample, condition: "confirmed" };
+    const a = opportunities(b);
+    const check = evidenceReview(b, a, { growth: "grow", risk: "low", lessons: [],
+      precedents: [{ ...sample, signal: "Cold room" }] }).checks[0]!;
+    expect(check).toMatchObject({ displaced: 16, criticalPct: 40, cases: [{ origin: "ledger", net: 10, overturns: true }] });
+    expect(a.options[check.alternative].cover).toBe("D");
+  });
+
   it("prices a conditional loss separately from the missing trigger evidence", () => {
     const b = statement();
     b.risks[0].local = { source: "Inspection", asOf: b.asOf, condition: "uncertain", days: 30, trials: 40, affected: 20 };

@@ -107,6 +107,10 @@ function Report({ data }: { data: NonNullable<Snapshot["schedule"]> }) {
   if (!r) return null;
   const fmt = (v: number) => v.toLocaleString(intlLocale(), { maximumFractionDigits: 2 });
   const plan = r.decision.pick == null ? null : r.analysis.options[r.decision.pick];
+  const describePlan = (index: number) => {
+    const option = r.analysis.options[index]!;
+    return [...option.jobs, option.cover].filter(Boolean).join(" + ") || "—";
+  };
   return <section className="space-y-2 rounded-lg bg-control p-3">
     <strong>Ken · {data.count} · {new Date(r.asOf).toLocaleDateString()}</strong>
     {r.headroom <= data.config.warning && <p role="status" className="text-warning">
@@ -120,13 +124,17 @@ function Report({ data }: { data: NonNullable<Snapshot["schedule"]> }) {
         <strong>{c.origin === "owner" ? "AI Twin" : t("room.kenSource")} · {c.source}</strong>
         <br/>{c.signal} · {v.days} {t("settings.threadCleanup.retention.unit")} · {c.affected}/{c.trials}
         {" (" + fmt(100 * c.affected / c.trials) + "%)"}
+        {v.protect != null && c.net != null && <span className="mt-1 block tabular-nums">
+          {t("room.review.delta")} · {describePlan(v.protect)} − ({describePlan(v.alternative)}) = {fmt(c.net)} {data.config.unit}
+        </span>}
       </p>))}
 
     <details><summary className="cursor-pointer">{t("room.kenSource")} · {r.source}</summary>
       <p>{r.accounts.warning}</p><p>{r.operations.constraint}</p>
       {r.advice.map(a => <p key={a.id} className="my-2"><strong>{r.forecasts.find(f => f.id === a.id)?.model}</strong> · {a.reason} {a.critique?.reason}</p>)}
     </details>
-    <div className="overflow-auto"><table className="w-full text-end text-xs tabular-nums"><thead><tr>
+    <div className="overflow-auto"><table className="w-full text-end text-xs tabular-nums">
+      <caption className="text-start font-medium">{t("room.review.baseline")}</caption><thead><tr>
       <th className="text-start">{data.config.unit}</th>{[30,90,365].map(d => <th className="p-1" key={d}>{d} {t("settings.threadCleanup.retention.unit")}</th>)}</tr></thead><tbody>
       {plan && <tr><td className="text-start">{[...plan.jobs, plan.cover].filter(Boolean).join(" + ") || "—"}</td>{plan.expected.map((v,i) => <td className="p-1" key={i}>{fmt(v)}</td>)}</tr>}
       <tr><td className="text-start">{t("room.review.inaction")}</td>{r.analysis.costsOfInaction.map((v,i) => <td className="p-1" key={i}>{fmt(v)}</td>)}</tr>

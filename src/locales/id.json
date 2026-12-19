@@ -30,6 +30,8 @@
   "room.review.ledger": "Laporan baru",
   "room.review.closing": "Hanya penutupan buku",
   "room.review.accuracy": "Akurasi prediksi",
+  "room.review.delta": "Selisih laba jika syarat terpenuhi",
+  "room.review.baseline": "Estimasi berdasarkan laporan",
   "room.review.inaction": "Biaya menunggu",
   "room.review.check": "Periksa tim, pengaturan, dan laporan.",
   "server.roomCouncil.boardMissing": "Pilih satu CEO dan setidaknya dua penasihat dengan model aktif berbeda. Belum ada panggilan AI.",

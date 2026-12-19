@@ -14317,6 +14317,8 @@
   "room.review.ledger": "Nuovo rendiconto",
   "room.review.closing": "Solo chiusura",
   "room.review.accuracy": "Accuratezza delle previsioni",
+  "room.review.delta": "Differenza di utile se la condizione si verifica",
+  "room.review.baseline": "Stime dal rendiconto",
   "room.review.inaction": "Costo dell’attesa",
   "room.review.check": "Controlla il team, le impostazioni e il rendiconto.",
   "server.roomCouncil.boardMissing": "Scegli un CEO e almeno due consulenti con modelli attivi diversi. Nessuna chiamata IA.",

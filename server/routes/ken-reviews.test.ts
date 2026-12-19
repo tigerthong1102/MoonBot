@@ -37,8 +37,9 @@ function make() {
       const actor = people.find(a => a.id === id);
       if (!actor || control.paused) return;
       return { bot: { id, name: id }, instance, seat: id === "ken" ? "Ken" : "GPT", model: actor.model,
-        async call(prompt: string, opts: { beforeRequest(): void; requireIsolatedText: boolean; onUsage(usage: unknown): void }) {
+        async call(prompt: string, opts: { timeoutMs: number; beforeRequest(): void; requireIsolatedText: boolean; onUsage(usage: unknown): void }) {
           opts.beforeRequest();
+          expect(opts.timeoutMs).toBe(240000);
           expect(opts.requireIsolatedText).toBe(true);
           calls.push(prompt);
           opts.onUsage({ model: actor.model, input: 12, output: 8, costUsd: 0.01 });

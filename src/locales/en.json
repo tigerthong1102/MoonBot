@@ -14959,6 +14959,8 @@
   "room.review.ledger": "New statement",
   "room.review.closing": "Closing statement only",
   "room.review.accuracy": "Forecast accuracy",
+  "room.review.delta": "Conditional gain over the alternative",
+  "room.review.baseline": "Estimates from the statement",
   "room.review.inaction": "Cost of waiting",
   "room.review.check": "Check the team, settings and statement.",
   "server.roomCouncil.boardMissing": "Add Ken and at least two advisers using distinct active models. No AI calls were made.",

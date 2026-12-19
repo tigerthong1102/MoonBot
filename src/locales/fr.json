@@ -5611,6 +5611,8 @@
   "room.review.ledger": "Nouveau relevé",
   "room.review.closing": "Clôture seule",
   "room.review.accuracy": "Précision des prévisions",
+  "room.review.delta": "Écart de gain si la condition est remplie",
+  "room.review.baseline": "Estimations du relevé",
   "room.review.inaction": "Coût de l’attente",
   "room.review.check": "Vérifiez l’équipe, les réglages et le relevé.",
   "server.roomCouncil.boardMissing": "Choisissez un PDG et au moins deux conseillers avec des modèles actifs différents. Aucun appel à l’IA.",

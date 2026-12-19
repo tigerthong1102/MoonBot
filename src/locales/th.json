@@ -30,6 +30,8 @@
   "room.review.ledger": "รายงานใหม่",
   "room.review.closing": "ปิดบัญชีเท่านั้น",
   "room.review.accuracy": "ความแม่นยำในการคาดการณ์",
+  "room.review.delta": "ผลต่างกำไรเมื่อเป็นไปตามเงื่อนไข",
+  "room.review.baseline": "ประมาณการจากรายงาน",
   "room.review.inaction": "ต้นทุนการรอ",
   "room.review.check": "ตรวจสอบทีม การตั้งค่า และรายงาน",
   "server.roomCouncil.boardMissing": "เลือก CEO หนึ่งคนและที่ปรึกษาอย่างน้อยสองคนที่ใช้โมเดลต่างกันและพร้อมใช้งาน ยังไม่ได้เรียก AI",

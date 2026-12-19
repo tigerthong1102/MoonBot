@@ -14140,6 +14140,8 @@
   "room.review.ledger": "新しい明細",
   "room.review.closing": "決算のみ",
   "room.review.accuracy": "予測精度",
+  "room.review.delta": "条件成立時の代替案との利益差",
+  "room.review.baseline": "明細に基づく試算",
   "room.review.inaction": "待機コスト",
   "room.review.check": "チーム、設定、明細を確認してください。",
   "server.roomCouncil.boardMissing": "異なる有効なモデルを使うCEO 1名と顧問2名以上を選択してください。AIはまだ呼び出していません。",

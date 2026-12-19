@@ -8186,6 +8186,8 @@
   "room.review.ledger": "Nuevo estado",
   "room.review.closing": "Solo cierre contable",
   "room.review.accuracy": "Precisión del pronóstico",
+  "room.review.delta": "Ganancia frente a la alternativa si se cumple la condición",
+  "room.review.baseline": "Estimaciones del informe",
   "room.review.inaction": "Costo de esperar",
   "room.review.check": "Revisa el equipo, los ajustes y el estado.",
   "server.roomCouncil.boardMissing": "Elige un CEO y al menos dos asesores con modelos activos distintos. No se llamó a la IA.",

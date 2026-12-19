@@ -5881,6 +5881,8 @@
   "room.review.ledger": "Новий звіт",
   "room.review.closing": "Лише закриття періоду",
   "room.review.accuracy": "Точність прогнозів",
+  "room.review.delta": "Різниця прибутку за виконання умови",
+  "room.review.baseline": "Оцінки за даними звіту",
   "room.review.inaction": "Ціна очікування",
   "room.review.check": "Перевірте команду, налаштування та звіт.",
   "server.roomCouncil.boardMissing": "Виберіть директора й щонайменше двох радників з різними активними моделями. Викликів ШІ не було.",

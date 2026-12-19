@@ -6090,6 +6090,8 @@
   "room.review.ledger": "Neue Abrechnung",
   "room.review.closing": "Nur Abschluss",
   "room.review.accuracy": "Prognosegenauigkeit",
+  "room.review.delta": "Bedingter Mehrertrag gegenüber der Alternative",
+  "room.review.baseline": "Schätzungen laut Abrechnung",
   "room.review.inaction": "Kosten des Wartens",
   "room.review.check": "Team, Einstellungen und Abrechnung prüfen.",
   "server.roomCouncil.boardMissing": "Einen CEO und mindestens zwei Berater mit unterschiedlichen aktiven Modellen wählen. Keine KI-Aufrufe.",

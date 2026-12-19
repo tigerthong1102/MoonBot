@@ -7680,6 +7680,8 @@
   "room.review.ledger": "Yeni hesap özeti",
   "room.review.closing": "Yalnızca kapanış",
   "room.review.accuracy": "Tahmin doğruluğu",
+  "room.review.delta": "Koşul sağlandığında kâr farkı",
+  "room.review.baseline": "Hesap özetine dayalı tahminler",
   "room.review.inaction": "Bekleme maliyeti",
   "room.review.check": "Ekibi, ayarları ve özeti kontrol edin.",
   "server.roomCouncil.boardMissing": "Farklı etkin modeller kullanan bir CEO ve en az iki danışman seçin. Yapay zekâ çağrısı yapılmadı.",

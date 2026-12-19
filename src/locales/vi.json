@@ -14959,6 +14959,8 @@
   "room.review.ledger": "Báo cáo mới",
   "room.review.closing": "Chỉ ghi nhận số liệu chốt sổ",
   "room.review.accuracy": "Độ chính xác dự báo",
+  "room.review.delta": "Chênh lệch nếu điều kiện này xảy ra",
+  "room.review.baseline": "Ước tính theo sổ đầu vào",
   "room.review.inaction": "Chi phí chờ đợi",
   "room.review.check": "Kiểm tra lại đội ngũ, thiết lập và báo cáo.",
   "server.roomCouncil.boardMissing": "Chọn một CEO và ít nhất hai cố vấn dùng các model khác nhau đang hoạt động. Chưa gọi AI.",

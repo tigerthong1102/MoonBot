@@ -13657,6 +13657,8 @@
   "room.review.ledger": "新报表",
   "room.review.closing": "仅记录期末数据",
   "room.review.accuracy": "预测准确度",
+  "room.review.delta": "条件成立时相对备选方案的收益差额",
+  "room.review.baseline": "按报表估算",
   "room.review.inaction": "等待成本",
   "room.review.check": "请检查团队、设置和报表。",
   "server.roomCouncil.boardMissing": "请选择一位 CEO 和至少两位顾问，使用不同的可用模型。尚未调用 AI。",

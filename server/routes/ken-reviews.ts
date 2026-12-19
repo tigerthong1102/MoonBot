@@ -93,7 +93,10 @@ export function kenReviews(input: Host) {
             if (live.state.revision !== fresh.state.revision || fresh.lesson?.text !== live.lesson?.text)
               throw new Error("Context changed");
           }
-          const send = meteredCouncil(channel, check);
+          // Scheduled reasoning can outlast interactive requests. Wait for that call
+          // instead of repeating the earlier, already metered parts of this review.
+          const timeoutMs = 240000;
+          const send = meteredCouncil(channel, check, timeoutMs);
           let queue = Promise.resolve();
           return { check, people: s.people, status: JSON.stringify(live.state.facts), shared: live.lesson?.text,
             async ask(person, _stage, prompt) {
@@ -101,7 +104,7 @@ export function kenReviews(input: Host) {
                 check();
                 const writer = channel.eligible(person.id);
                 if (!writer) throw new Error("Member unavailable");
-                return send(writer, prompt, AbortSignal.any([controller.signal, AbortSignal.timeout(120000)]));
+                return send(writer, prompt, AbortSignal.any([controller.signal, AbortSignal.timeout(timeoutMs)]));
               };
               if (!channel.cap()) return work();
               const next = queue.then(work);

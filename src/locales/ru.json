@@ -8926,6 +8926,8 @@
   "room.review.ledger": "Новый отчёт",
   "room.review.closing": "Только закрытие периода",
   "room.review.accuracy": "Точность прогнозов",
+  "room.review.delta": "Разница в прибыли при выполнении условия",
+  "room.review.baseline": "Оценки по данным отчёта",
   "room.review.inaction": "Цена ожидания",
   "room.review.check": "Проверьте команду, настройки и отчёт.",
   "server.roomCouncil.boardMissing": "Выберите директора и минимум двух советников с разными активными моделями. Вызовов ИИ не было.",

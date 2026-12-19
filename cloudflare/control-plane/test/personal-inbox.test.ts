@@ -446,6 +446,9 @@ it("stores one attachment on retry, enforces size and withdraws download access 
   const view = await (await call(room, b.cookie)).json<{ posts: { seq: number; kind: string }[] }>();
   expect(view.posts).toHaveLength(1);
   expect(view.posts[0].kind).toBe("file");
+  expect(view.posts[0]).not.toHaveProperty("clientNonce");
+  const mine = await (await call(room, a.cookie)).json<{ posts: { clientNonce: string }[] }>();
+  expect(mine.posts[0].clientNonce).toBe(path.split("/").at(-1));
   const download = room + "/files/" + view.posts[0].seq;
   const got = await call(download, b.cookie);
   expect(got.headers.get("content-disposition")).toContain("attachment;");

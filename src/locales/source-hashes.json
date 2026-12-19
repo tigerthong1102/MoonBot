@@ -5607,7 +5607,21 @@
       "engineSetup.chatgpt.expired": "2898233576aaf8f99e379f2f3eed9b2fdd60fbe16d4daad0ba35db8896edb1dc",
       "engineSetup.chatgpt.cancelled": "b0d1ce1d619c7bf1e159ee5315338aa4c674635792cdefe781ed54ba52d45553",
       "engineSetup.chatgpt.flowEnded": "88c4f3a8e5d517e4409e8179bb0faf413658399b1ca513303a0454b6cc263a0e",
-      "mobileChat.commercialScope": "3097dfd783a6807e7890b004e90baebdf05b8de6eaf2d90d15e35340bc7762b3"
+      "mobileChat.commercialScope": "3097dfd783a6807e7890b004e90baebdf05b8de6eaf2d90d15e35340bc7762b3",
+      "personalInbox.emoji": "61ad8976e650e1532db7504bf379154f4f7c2ab43de00bfa06ed1e1895dec1df",
+      "personalInbox.stickers": "dbf9cbbe0d379b63413340aa4637e03670be1b5af170d61dbfc9ebff23561804",
+      "personalInbox.newSticker": "81df74b45b240ca5cb00de2530245c3495a8b38d86a8a44d9d7922942a71baa7",
+      "personalInbox.notSent": "cd5f943d586317a053254e54e42d9979e79bec16124c3bde2e30c340aca5df87",
+      "personalInbox.quote": "3c2fc4a50fc6a84c17bdbaaa85ac26eb237ee6db79907c0fa16bdf25320eeb51",
+      "personalInbox.previewImage": "190571956ca008e8e12bc3df7d30aaa984dc71a1dc2f7dc51bc7b641d0e403e4",
+      "personalInbox.waiting": "6e293a8c009e001103199768f7bcbea1729c59f9fc1ef2748958757f47ab99ed",
+      "personalInbox.stickerLimit": "058f609f7c98f9a71926474514a97f3caa641d3664c2671e6ffe11fa30bb2107",
+      "personalInbox.invalidSticker": "03a1f9fe7924a397004e5fa20454892c207c451453287379d33dc0b759ccdf89",
+      "fileComments.sent": "c16bc82bf1f04ede04d1bc0bdf714b1a2e523ac5fa06fee7b9466c6d2d54af1e",
+      "attach.image": "1aa4cb0bcca76e92e30677e809bb3d4b5c066715ef4d558184e319496bcc5125",
+      "chat.copyMessageDone": "8d525e5f158b9afe05f3122af363ac67763bdc4e1395b46597b320c289766ce3",
+      "chat.copyMessageFailed": "5b50e7a693fee952b9ed0e7c240bf4cba69b1dbf02af718145b297e4110591f3",
+      "people.remove": "c3812fc4acb861d5182fc2b8155f327f736fbe5e5eb86a7bd7afcb6dc5497282"
     },
     "es": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -13330,7 +13344,17 @@
       "onboarding.meet.emailSignup": "0b82b8e08958ff7f24985ac5abf006cc2d74a27b179b17a41d094801e03c153f",
       "helperIntro.followup.noAi": "34e0d124ff6d8b58f45bd547423138d5dbb5ad3606c6d55d04538648ef83e224",
       "helperIntro.chip.ai": "87bdaaf8ac10de0f551d24a7e1bf3b64dcae03872f097937c919faed8f0b1d6a",
-      "mobileChat.commercialScope": "3097dfd783a6807e7890b004e90baebdf05b8de6eaf2d90d15e35340bc7762b3"
+      "mobileChat.commercialScope": "3097dfd783a6807e7890b004e90baebdf05b8de6eaf2d90d15e35340bc7762b3",
+      "personalInbox.emoji": "61ad8976e650e1532db7504bf379154f4f7c2ab43de00bfa06ed1e1895dec1df",
+      "personalInbox.stickers": "dbf9cbbe0d379b63413340aa4637e03670be1b5af170d61dbfc9ebff23561804",
+      "personalInbox.newSticker": "81df74b45b240ca5cb00de2530245c3495a8b38d86a8a44d9d7922942a71baa7",
+      "personalInbox.notSent": "cd5f943d586317a053254e54e42d9979e79bec16124c3bde2e30c340aca5df87",
+      "personalInbox.quote": "3c2fc4a50fc6a84c17bdbaaa85ac26eb237ee6db79907c0fa16bdf25320eeb51",
+      "personalInbox.previewImage": "190571956ca008e8e12bc3df7d30aaa984dc71a1dc2f7dc51bc7b641d0e403e4",
+      "personalInbox.waiting": "6e293a8c009e001103199768f7bcbea1729c59f9fc1ef2748958757f47ab99ed",
+      "personalInbox.stickerLimit": "058f609f7c98f9a71926474514a97f3caa641d3664c2671e6ffe11fa30bb2107",
+      "personalInbox.invalidSticker": "03a1f9fe7924a397004e5fa20454892c207c451453287379d33dc0b759ccdf89",
+      "fileComments.sent": "c16bc82bf1f04ede04d1bc0bdf714b1a2e523ac5fa06fee7b9466c6d2d54af1e"
     },
     "fa": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -16353,7 +16377,34 @@
       "engineSetup.chatgpt.expired": "2898233576aaf8f99e379f2f3eed9b2fdd60fbe16d4daad0ba35db8896edb1dc",
       "engineSetup.chatgpt.cancelled": "b0d1ce1d619c7bf1e159ee5315338aa4c674635792cdefe781ed54ba52d45553",
       "engineSetup.chatgpt.flowEnded": "88c4f3a8e5d517e4409e8179bb0faf413658399b1ca513303a0454b6cc263a0e",
-      "mobileChat.commercialScope": "3097dfd783a6807e7890b004e90baebdf05b8de6eaf2d90d15e35340bc7762b3"
+      "mobileChat.commercialScope": "3097dfd783a6807e7890b004e90baebdf05b8de6eaf2d90d15e35340bc7762b3",
+      "personalInbox.emoji": "61ad8976e650e1532db7504bf379154f4f7c2ab43de00bfa06ed1e1895dec1df",
+      "personalInbox.stickers": "dbf9cbbe0d379b63413340aa4637e03670be1b5af170d61dbfc9ebff23561804",
+      "personalInbox.newSticker": "81df74b45b240ca5cb00de2530245c3495a8b38d86a8a44d9d7922942a71baa7",
+      "personalInbox.notSent": "cd5f943d586317a053254e54e42d9979e79bec16124c3bde2e30c340aca5df87",
+      "personalInbox.quote": "3c2fc4a50fc6a84c17bdbaaa85ac26eb237ee6db79907c0fa16bdf25320eeb51",
+      "personalInbox.previewImage": "190571956ca008e8e12bc3df7d30aaa984dc71a1dc2f7dc51bc7b641d0e403e4",
+      "personalInbox.waiting": "6e293a8c009e001103199768f7bcbea1729c59f9fc1ef2748958757f47ab99ed",
+      "personalInbox.stickerLimit": "058f609f7c98f9a71926474514a97f3caa641d3664c2671e6ffe11fa30bb2107",
+      "personalInbox.invalidSticker": "03a1f9fe7924a397004e5fa20454892c207c451453287379d33dc0b759ccdf89",
+      "fileComments.sent": "c16bc82bf1f04ede04d1bc0bdf714b1a2e523ac5fa06fee7b9466c6d2d54af1e",
+      "chat.copyMessageDone": "8d525e5f158b9afe05f3122af363ac67763bdc4e1395b46597b320c289766ce3",
+      "chat.copyMessageFailed": "5b50e7a693fee952b9ed0e7c240bf4cba69b1dbf02af718145b297e4110591f3",
+      "people.remove": "c3812fc4acb861d5182fc2b8155f327f736fbe5e5eb86a7bd7afcb6dc5497282",
+      "chat.day.today": "2b065c7c9ce466e5ebcad757987d5d660ee4c9ea708bc62c43444b53334738ba",
+      "chat.day.yesterday": "566181254b293aa66653e43313be9e39c12d44f9ac4fcd3236ef1e9c50a2903f",
+      "chat.copyMessage": "457efe538b254dfb95785ca0ef7a9c5f7ae3e1bfbe715e469de3d9dfcb7ad87e",
+      "chat.retry": "942087cc2d41e01304b7195558d093d10c72af8e838c7556d6a02d471ee71852",
+      "chat.find": "30d2305aebbeb06f39c61d06b290399864f229d405c5be01592ca8c09c0f9b73",
+      "chat.jumpToLatestAria": "ef32661fdda07887161236d495044e5335558295c5137db0e825c3e643eb9cf7",
+      "chat.find.placeholder": "d25adf008fad60cc91e2fa6632ca493f13d374483e739a5cc714f183694bf6e6",
+      "chat.find.position": "f144dcc35b2082337fd3e692aee8402f09f9f3f85b153060b140114716e46c48",
+      "chat.find.noResults": "a43619f321175f57a27f2a38da381fd367f6806093031b1f82960bcbf542729d",
+      "chat.find.previous": "965bc32426d71ca7a31e14c73bf75bba016e22b7df368f3e053a1170fb4e7c16",
+      "chat.find.next": "bf56a193cb9f78861c3940b25976a6a2315571ad13b467006df5b12c14315a3b",
+      "chat.find.close": "eb903c9fde774b58cb340382c6da87fcfc038cebba076d39607c47ea7b6da7ca",
+      "composer.failed.dismissAria": "c9fd41f3f549507fdaf664c731d65004d1f8c70eccd2dca20a0119911ec0fc31",
+      "chat.draftBlock.title": "ebf12ef47cf575b3ba9a3cc019c5310146fdac88f6d1be6618d6e91158c2f174"
     },
     "fr": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -21499,7 +21550,21 @@
       "engineSetup.chatgpt.expired": "2898233576aaf8f99e379f2f3eed9b2fdd60fbe16d4daad0ba35db8896edb1dc",
       "engineSetup.chatgpt.cancelled": "b0d1ce1d619c7bf1e159ee5315338aa4c674635792cdefe781ed54ba52d45553",
       "engineSetup.chatgpt.flowEnded": "88c4f3a8e5d517e4409e8179bb0faf413658399b1ca513303a0454b6cc263a0e",
-      "mobileChat.commercialScope": "3097dfd783a6807e7890b004e90baebdf05b8de6eaf2d90d15e35340bc7762b3"
+      "mobileChat.commercialScope": "3097dfd783a6807e7890b004e90baebdf05b8de6eaf2d90d15e35340bc7762b3",
+      "personalInbox.emoji": "61ad8976e650e1532db7504bf379154f4f7c2ab43de00bfa06ed1e1895dec1df",
+      "personalInbox.stickers": "dbf9cbbe0d379b63413340aa4637e03670be1b5af170d61dbfc9ebff23561804",
+      "personalInbox.newSticker": "81df74b45b240ca5cb00de2530245c3495a8b38d86a8a44d9d7922942a71baa7",
+      "personalInbox.notSent": "cd5f943d586317a053254e54e42d9979e79bec16124c3bde2e30c340aca5df87",
+      "personalInbox.quote": "3c2fc4a50fc6a84c17bdbaaa85ac26eb237ee6db79907c0fa16bdf25320eeb51",
+      "personalInbox.previewImage": "190571956ca008e8e12bc3df7d30aaa984dc71a1dc2f7dc51bc7b641d0e403e4",
+      "personalInbox.waiting": "6e293a8c009e001103199768f7bcbea1729c59f9fc1ef2748958757f47ab99ed",
+      "personalInbox.stickerLimit": "058f609f7c98f9a71926474514a97f3caa641d3664c2671e6ffe11fa30bb2107",
+      "personalInbox.invalidSticker": "03a1f9fe7924a397004e5fa20454892c207c451453287379d33dc0b759ccdf89",
+      "fileComments.sent": "c16bc82bf1f04ede04d1bc0bdf714b1a2e523ac5fa06fee7b9466c6d2d54af1e",
+      "attach.image": "1aa4cb0bcca76e92e30677e809bb3d4b5c066715ef4d558184e319496bcc5125",
+      "chat.copyMessageDone": "8d525e5f158b9afe05f3122af363ac67763bdc4e1395b46597b320c289766ce3",
+      "chat.copyMessageFailed": "5b50e7a693fee952b9ed0e7c240bf4cba69b1dbf02af718145b297e4110591f3",
+      "people.remove": "c3812fc4acb861d5182fc2b8155f327f736fbe5e5eb86a7bd7afcb6dc5497282"
     },
     "hi": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -26503,7 +26568,21 @@
       "engineSetup.chatgpt.expired": "2898233576aaf8f99e379f2f3eed9b2fdd60fbe16d4daad0ba35db8896edb1dc",
       "engineSetup.chatgpt.cancelled": "b0d1ce1d619c7bf1e159ee5315338aa4c674635792cdefe781ed54ba52d45553",
       "engineSetup.chatgpt.flowEnded": "88c4f3a8e5d517e4409e8179bb0faf413658399b1ca513303a0454b6cc263a0e",
-      "mobileChat.commercialScope": "3097dfd783a6807e7890b004e90baebdf05b8de6eaf2d90d15e35340bc7762b3"
+      "mobileChat.commercialScope": "3097dfd783a6807e7890b004e90baebdf05b8de6eaf2d90d15e35340bc7762b3",
+      "personalInbox.emoji": "61ad8976e650e1532db7504bf379154f4f7c2ab43de00bfa06ed1e1895dec1df",
+      "personalInbox.stickers": "dbf9cbbe0d379b63413340aa4637e03670be1b5af170d61dbfc9ebff23561804",
+      "personalInbox.newSticker": "81df74b45b240ca5cb00de2530245c3495a8b38d86a8a44d9d7922942a71baa7",
+      "personalInbox.notSent": "cd5f943d586317a053254e54e42d9979e79bec16124c3bde2e30c340aca5df87",
+      "personalInbox.quote": "3c2fc4a50fc6a84c17bdbaaa85ac26eb237ee6db79907c0fa16bdf25320eeb51",
+      "personalInbox.previewImage": "190571956ca008e8e12bc3df7d30aaa984dc71a1dc2f7dc51bc7b641d0e403e4",
+      "personalInbox.waiting": "6e293a8c009e001103199768f7bcbea1729c59f9fc1ef2748958757f47ab99ed",
+      "personalInbox.stickerLimit": "058f609f7c98f9a71926474514a97f3caa641d3664c2671e6ffe11fa30bb2107",
+      "personalInbox.invalidSticker": "03a1f9fe7924a397004e5fa20454892c207c451453287379d33dc0b759ccdf89",
+      "fileComments.sent": "c16bc82bf1f04ede04d1bc0bdf714b1a2e523ac5fa06fee7b9466c6d2d54af1e",
+      "attach.image": "1aa4cb0bcca76e92e30677e809bb3d4b5c066715ef4d558184e319496bcc5125",
+      "chat.copyMessageDone": "8d525e5f158b9afe05f3122af363ac67763bdc4e1395b46597b320c289766ce3",
+      "chat.copyMessageFailed": "5b50e7a693fee952b9ed0e7c240bf4cba69b1dbf02af718145b297e4110591f3",
+      "people.remove": "c3812fc4acb861d5182fc2b8155f327f736fbe5e5eb86a7bd7afcb6dc5497282"
     },
     "id": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -40493,7 +40572,17 @@
       "onboarding.meet.seeMore": "bab37d62472990c0db166a7de5d37de8212d60efc9385e135a2a9d62284dacb9",
       "onboarding.meet.orConnect": "d31c485fd5ae9fd02e03a1af9671c5458c89966ecf2d778f70eaeea5e747dc4b",
       "onboarding.meet.emailSignup": "0b82b8e08958ff7f24985ac5abf006cc2d74a27b179b17a41d094801e03c153f",
-      "mobileChat.commercialScope": "3097dfd783a6807e7890b004e90baebdf05b8de6eaf2d90d15e35340bc7762b3"
+      "mobileChat.commercialScope": "3097dfd783a6807e7890b004e90baebdf05b8de6eaf2d90d15e35340bc7762b3",
+      "personalInbox.emoji": "61ad8976e650e1532db7504bf379154f4f7c2ab43de00bfa06ed1e1895dec1df",
+      "personalInbox.stickers": "dbf9cbbe0d379b63413340aa4637e03670be1b5af170d61dbfc9ebff23561804",
+      "personalInbox.newSticker": "81df74b45b240ca5cb00de2530245c3495a8b38d86a8a44d9d7922942a71baa7",
+      "personalInbox.notSent": "cd5f943d586317a053254e54e42d9979e79bec16124c3bde2e30c340aca5df87",
+      "personalInbox.quote": "3c2fc4a50fc6a84c17bdbaaa85ac26eb237ee6db79907c0fa16bdf25320eeb51",
+      "personalInbox.previewImage": "190571956ca008e8e12bc3df7d30aaa984dc71a1dc2f7dc51bc7b641d0e403e4",
+      "personalInbox.waiting": "6e293a8c009e001103199768f7bcbea1729c59f9fc1ef2748958757f47ab99ed",
+      "personalInbox.stickerLimit": "058f609f7c98f9a71926474514a97f3caa641d3664c2671e6ffe11fa30bb2107",
+      "personalInbox.invalidSticker": "03a1f9fe7924a397004e5fa20454892c207c451453287379d33dc0b759ccdf89",
+      "fileComments.sent": "c16bc82bf1f04ede04d1bc0bdf714b1a2e523ac5fa06fee7b9466c6d2d54af1e"
     },
     "it": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -54361,7 +54450,17 @@
       "onboarding.meet.seeMore": "bab37d62472990c0db166a7de5d37de8212d60efc9385e135a2a9d62284dacb9",
       "onboarding.meet.orConnect": "d31c485fd5ae9fd02e03a1af9671c5458c89966ecf2d778f70eaeea5e747dc4b",
       "onboarding.meet.emailSignup": "0b82b8e08958ff7f24985ac5abf006cc2d74a27b179b17a41d094801e03c153f",
-      "mobileChat.commercialScope": "3097dfd783a6807e7890b004e90baebdf05b8de6eaf2d90d15e35340bc7762b3"
+      "mobileChat.commercialScope": "3097dfd783a6807e7890b004e90baebdf05b8de6eaf2d90d15e35340bc7762b3",
+      "personalInbox.emoji": "61ad8976e650e1532db7504bf379154f4f7c2ab43de00bfa06ed1e1895dec1df",
+      "personalInbox.stickers": "dbf9cbbe0d379b63413340aa4637e03670be1b5af170d61dbfc9ebff23561804",
+      "personalInbox.newSticker": "81df74b45b240ca5cb00de2530245c3495a8b38d86a8a44d9d7922942a71baa7",
+      "personalInbox.notSent": "cd5f943d586317a053254e54e42d9979e79bec16124c3bde2e30c340aca5df87",
+      "personalInbox.quote": "3c2fc4a50fc6a84c17bdbaaa85ac26eb237ee6db79907c0fa16bdf25320eeb51",
+      "personalInbox.previewImage": "190571956ca008e8e12bc3df7d30aaa984dc71a1dc2f7dc51bc7b641d0e403e4",
+      "personalInbox.waiting": "6e293a8c009e001103199768f7bcbea1729c59f9fc1ef2748958757f47ab99ed",
+      "personalInbox.stickerLimit": "058f609f7c98f9a71926474514a97f3caa641d3664c2671e6ffe11fa30bb2107",
+      "personalInbox.invalidSticker": "03a1f9fe7924a397004e5fa20454892c207c451453287379d33dc0b759ccdf89",
+      "fileComments.sent": "c16bc82bf1f04ede04d1bc0bdf714b1a2e523ac5fa06fee7b9466c6d2d54af1e"
     },
     "ja": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -68053,7 +68152,17 @@
       "onboarding.meet.seeMore": "bab37d62472990c0db166a7de5d37de8212d60efc9385e135a2a9d62284dacb9",
       "onboarding.meet.orConnect": "d31c485fd5ae9fd02e03a1af9671c5458c89966ecf2d778f70eaeea5e747dc4b",
       "onboarding.meet.emailSignup": "0b82b8e08958ff7f24985ac5abf006cc2d74a27b179b17a41d094801e03c153f",
-      "mobileChat.commercialScope": "3097dfd783a6807e7890b004e90baebdf05b8de6eaf2d90d15e35340bc7762b3"
+      "mobileChat.commercialScope": "3097dfd783a6807e7890b004e90baebdf05b8de6eaf2d90d15e35340bc7762b3",
+      "personalInbox.emoji": "61ad8976e650e1532db7504bf379154f4f7c2ab43de00bfa06ed1e1895dec1df",
+      "personalInbox.stickers": "dbf9cbbe0d379b63413340aa4637e03670be1b5af170d61dbfc9ebff23561804",
+      "personalInbox.newSticker": "81df74b45b240ca5cb00de2530245c3495a8b38d86a8a44d9d7922942a71baa7",
+      "personalInbox.notSent": "cd5f943d586317a053254e54e42d9979e79bec16124c3bde2e30c340aca5df87",
+      "personalInbox.quote": "3c2fc4a50fc6a84c17bdbaaa85ac26eb237ee6db79907c0fa16bdf25320eeb51",
+      "personalInbox.previewImage": "190571956ca008e8e12bc3df7d30aaa984dc71a1dc2f7dc51bc7b641d0e403e4",
+      "personalInbox.waiting": "6e293a8c009e001103199768f7bcbea1729c59f9fc1ef2748958757f47ab99ed",
+      "personalInbox.stickerLimit": "058f609f7c98f9a71926474514a97f3caa641d3664c2671e6ffe11fa30bb2107",
+      "personalInbox.invalidSticker": "03a1f9fe7924a397004e5fa20454892c207c451453287379d33dc0b759ccdf89",
+      "fileComments.sent": "c16bc82bf1f04ede04d1bc0bdf714b1a2e523ac5fa06fee7b9466c6d2d54af1e"
     },
     "ko": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -76981,7 +77090,17 @@
       "onboarding.meet.seeMore": "bab37d62472990c0db166a7de5d37de8212d60efc9385e135a2a9d62284dacb9",
       "onboarding.meet.orConnect": "d31c485fd5ae9fd02e03a1af9671c5458c89966ecf2d778f70eaeea5e747dc4b",
       "onboarding.meet.emailSignup": "0b82b8e08958ff7f24985ac5abf006cc2d74a27b179b17a41d094801e03c153f",
-      "mobileChat.commercialScope": "3097dfd783a6807e7890b004e90baebdf05b8de6eaf2d90d15e35340bc7762b3"
+      "mobileChat.commercialScope": "3097dfd783a6807e7890b004e90baebdf05b8de6eaf2d90d15e35340bc7762b3",
+      "personalInbox.emoji": "61ad8976e650e1532db7504bf379154f4f7c2ab43de00bfa06ed1e1895dec1df",
+      "personalInbox.stickers": "dbf9cbbe0d379b63413340aa4637e03670be1b5af170d61dbfc9ebff23561804",
+      "personalInbox.newSticker": "81df74b45b240ca5cb00de2530245c3495a8b38d86a8a44d9d7922942a71baa7",
+      "personalInbox.notSent": "cd5f943d586317a053254e54e42d9979e79bec16124c3bde2e30c340aca5df87",
+      "personalInbox.quote": "3c2fc4a50fc6a84c17bdbaaa85ac26eb237ee6db79907c0fa16bdf25320eeb51",
+      "personalInbox.previewImage": "190571956ca008e8e12bc3df7d30aaa984dc71a1dc2f7dc51bc7b641d0e403e4",
+      "personalInbox.waiting": "6e293a8c009e001103199768f7bcbea1729c59f9fc1ef2748958757f47ab99ed",
+      "personalInbox.stickerLimit": "058f609f7c98f9a71926474514a97f3caa641d3664c2671e6ffe11fa30bb2107",
+      "personalInbox.invalidSticker": "03a1f9fe7924a397004e5fa20454892c207c451453287379d33dc0b759ccdf89",
+      "fileComments.sent": "c16bc82bf1f04ede04d1bc0bdf714b1a2e523ac5fa06fee7b9466c6d2d54af1e"
     },
     "pl": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -85391,7 +85510,17 @@
       "onboarding.meet.emailSignup": "0b82b8e08958ff7f24985ac5abf006cc2d74a27b179b17a41d094801e03c153f",
       "helperIntro.followup.noAi": "34e0d124ff6d8b58f45bd547423138d5dbb5ad3606c6d55d04538648ef83e224",
       "helperIntro.chip.ai": "87bdaaf8ac10de0f551d24a7e1bf3b64dcae03872f097937c919faed8f0b1d6a",
-      "mobileChat.commercialScope": "3097dfd783a6807e7890b004e90baebdf05b8de6eaf2d90d15e35340bc7762b3"
+      "mobileChat.commercialScope": "3097dfd783a6807e7890b004e90baebdf05b8de6eaf2d90d15e35340bc7762b3",
+      "personalInbox.emoji": "61ad8976e650e1532db7504bf379154f4f7c2ab43de00bfa06ed1e1895dec1df",
+      "personalInbox.stickers": "dbf9cbbe0d379b63413340aa4637e03670be1b5af170d61dbfc9ebff23561804",
+      "personalInbox.newSticker": "81df74b45b240ca5cb00de2530245c3495a8b38d86a8a44d9d7922942a71baa7",
+      "personalInbox.notSent": "cd5f943d586317a053254e54e42d9979e79bec16124c3bde2e30c340aca5df87",
+      "personalInbox.quote": "3c2fc4a50fc6a84c17bdbaaa85ac26eb237ee6db79907c0fa16bdf25320eeb51",
+      "personalInbox.previewImage": "190571956ca008e8e12bc3df7d30aaa984dc71a1dc2f7dc51bc7b641d0e403e4",
+      "personalInbox.waiting": "6e293a8c009e001103199768f7bcbea1729c59f9fc1ef2748958757f47ab99ed",
+      "personalInbox.stickerLimit": "058f609f7c98f9a71926474514a97f3caa641d3664c2671e6ffe11fa30bb2107",
+      "personalInbox.invalidSticker": "03a1f9fe7924a397004e5fa20454892c207c451453287379d33dc0b759ccdf89",
+      "fileComments.sent": "c16bc82bf1f04ede04d1bc0bdf714b1a2e523ac5fa06fee7b9466c6d2d54af1e"
     },
     "pt-br": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -99686,7 +99815,16 @@
       "onboarding.meet.seeMore": "bab37d62472990c0db166a7de5d37de8212d60efc9385e135a2a9d62284dacb9",
       "onboarding.meet.orConnect": "d31c485fd5ae9fd02e03a1af9671c5458c89966ecf2d778f70eaeea5e747dc4b",
       "onboarding.meet.emailSignup": "0b82b8e08958ff7f24985ac5abf006cc2d74a27b179b17a41d094801e03c153f",
-      "mobileChat.commercialScope": "3097dfd783a6807e7890b004e90baebdf05b8de6eaf2d90d15e35340bc7762b3"
+      "mobileChat.commercialScope": "3097dfd783a6807e7890b004e90baebdf05b8de6eaf2d90d15e35340bc7762b3",
+      "personalInbox.emoji": "61ad8976e650e1532db7504bf379154f4f7c2ab43de00bfa06ed1e1895dec1df",
+      "personalInbox.stickers": "dbf9cbbe0d379b63413340aa4637e03670be1b5af170d61dbfc9ebff23561804",
+      "personalInbox.newSticker": "81df74b45b240ca5cb00de2530245c3495a8b38d86a8a44d9d7922942a71baa7",
+      "personalInbox.notSent": "cd5f943d586317a053254e54e42d9979e79bec16124c3bde2e30c340aca5df87",
+      "personalInbox.quote": "3c2fc4a50fc6a84c17bdbaaa85ac26eb237ee6db79907c0fa16bdf25320eeb51",
+      "personalInbox.previewImage": "190571956ca008e8e12bc3df7d30aaa984dc71a1dc2f7dc51bc7b641d0e403e4",
+      "personalInbox.waiting": "6e293a8c009e001103199768f7bcbea1729c59f9fc1ef2748958757f47ab99ed",
+      "personalInbox.stickerLimit": "058f609f7c98f9a71926474514a97f3caa641d3664c2671e6ffe11fa30bb2107",
+      "personalInbox.invalidSticker": "03a1f9fe7924a397004e5fa20454892c207c451453287379d33dc0b759ccdf89"
     },
     "ru": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -108149,7 +108287,17 @@
       "onboarding.meet.emailSignup": "0b82b8e08958ff7f24985ac5abf006cc2d74a27b179b17a41d094801e03c153f",
       "helperIntro.followup.noAi": "34e0d124ff6d8b58f45bd547423138d5dbb5ad3606c6d55d04538648ef83e224",
       "helperIntro.chip.ai": "87bdaaf8ac10de0f551d24a7e1bf3b64dcae03872f097937c919faed8f0b1d6a",
-      "mobileChat.commercialScope": "3097dfd783a6807e7890b004e90baebdf05b8de6eaf2d90d15e35340bc7762b3"
+      "mobileChat.commercialScope": "3097dfd783a6807e7890b004e90baebdf05b8de6eaf2d90d15e35340bc7762b3",
+      "personalInbox.emoji": "61ad8976e650e1532db7504bf379154f4f7c2ab43de00bfa06ed1e1895dec1df",
+      "personalInbox.stickers": "dbf9cbbe0d379b63413340aa4637e03670be1b5af170d61dbfc9ebff23561804",
+      "personalInbox.newSticker": "81df74b45b240ca5cb00de2530245c3495a8b38d86a8a44d9d7922942a71baa7",
+      "personalInbox.notSent": "cd5f943d586317a053254e54e42d9979e79bec16124c3bde2e30c340aca5df87",
+      "personalInbox.quote": "3c2fc4a50fc6a84c17bdbaaa85ac26eb237ee6db79907c0fa16bdf25320eeb51",
+      "personalInbox.previewImage": "190571956ca008e8e12bc3df7d30aaa984dc71a1dc2f7dc51bc7b641d0e403e4",
+      "personalInbox.waiting": "6e293a8c009e001103199768f7bcbea1729c59f9fc1ef2748958757f47ab99ed",
+      "personalInbox.stickerLimit": "058f609f7c98f9a71926474514a97f3caa641d3664c2671e6ffe11fa30bb2107",
+      "personalInbox.invalidSticker": "03a1f9fe7924a397004e5fa20454892c207c451453287379d33dc0b759ccdf89",
+      "fileComments.sent": "c16bc82bf1f04ede04d1bc0bdf714b1a2e523ac5fa06fee7b9466c6d2d54af1e"
     },
     "th": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -121514,7 +121662,17 @@
       "onboarding.meet.seeMore": "bab37d62472990c0db166a7de5d37de8212d60efc9385e135a2a9d62284dacb9",
       "onboarding.meet.orConnect": "d31c485fd5ae9fd02e03a1af9671c5458c89966ecf2d778f70eaeea5e747dc4b",
       "onboarding.meet.emailSignup": "0b82b8e08958ff7f24985ac5abf006cc2d74a27b179b17a41d094801e03c153f",
-      "mobileChat.commercialScope": "3097dfd783a6807e7890b004e90baebdf05b8de6eaf2d90d15e35340bc7762b3"
+      "mobileChat.commercialScope": "3097dfd783a6807e7890b004e90baebdf05b8de6eaf2d90d15e35340bc7762b3",
+      "personalInbox.emoji": "61ad8976e650e1532db7504bf379154f4f7c2ab43de00bfa06ed1e1895dec1df",
+      "personalInbox.stickers": "dbf9cbbe0d379b63413340aa4637e03670be1b5af170d61dbfc9ebff23561804",
+      "personalInbox.newSticker": "81df74b45b240ca5cb00de2530245c3495a8b38d86a8a44d9d7922942a71baa7",
+      "personalInbox.notSent": "cd5f943d586317a053254e54e42d9979e79bec16124c3bde2e30c340aca5df87",
+      "personalInbox.quote": "3c2fc4a50fc6a84c17bdbaaa85ac26eb237ee6db79907c0fa16bdf25320eeb51",
+      "personalInbox.previewImage": "190571956ca008e8e12bc3df7d30aaa984dc71a1dc2f7dc51bc7b641d0e403e4",
+      "personalInbox.waiting": "6e293a8c009e001103199768f7bcbea1729c59f9fc1ef2748958757f47ab99ed",
+      "personalInbox.stickerLimit": "058f609f7c98f9a71926474514a97f3caa641d3664c2671e6ffe11fa30bb2107",
+      "personalInbox.invalidSticker": "03a1f9fe7924a397004e5fa20454892c207c451453287379d33dc0b759ccdf89",
+      "fileComments.sent": "c16bc82bf1f04ede04d1bc0bdf714b1a2e523ac5fa06fee7b9466c6d2d54af1e"
     },
     "tr": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -128728,7 +128886,17 @@
       "onboarding.meet.emailSignup": "0b82b8e08958ff7f24985ac5abf006cc2d74a27b179b17a41d094801e03c153f",
       "helperIntro.followup.noAi": "34e0d124ff6d8b58f45bd547423138d5dbb5ad3606c6d55d04538648ef83e224",
       "helperIntro.chip.ai": "87bdaaf8ac10de0f551d24a7e1bf3b64dcae03872f097937c919faed8f0b1d6a",
-      "mobileChat.commercialScope": "3097dfd783a6807e7890b004e90baebdf05b8de6eaf2d90d15e35340bc7762b3"
+      "mobileChat.commercialScope": "3097dfd783a6807e7890b004e90baebdf05b8de6eaf2d90d15e35340bc7762b3",
+      "personalInbox.emoji": "61ad8976e650e1532db7504bf379154f4f7c2ab43de00bfa06ed1e1895dec1df",
+      "personalInbox.stickers": "dbf9cbbe0d379b63413340aa4637e03670be1b5af170d61dbfc9ebff23561804",
+      "personalInbox.newSticker": "81df74b45b240ca5cb00de2530245c3495a8b38d86a8a44d9d7922942a71baa7",
+      "personalInbox.notSent": "cd5f943d586317a053254e54e42d9979e79bec16124c3bde2e30c340aca5df87",
+      "personalInbox.quote": "3c2fc4a50fc6a84c17bdbaaa85ac26eb237ee6db79907c0fa16bdf25320eeb51",
+      "personalInbox.previewImage": "190571956ca008e8e12bc3df7d30aaa984dc71a1dc2f7dc51bc7b641d0e403e4",
+      "personalInbox.waiting": "6e293a8c009e001103199768f7bcbea1729c59f9fc1ef2748958757f47ab99ed",
+      "personalInbox.stickerLimit": "058f609f7c98f9a71926474514a97f3caa641d3664c2671e6ffe11fa30bb2107",
+      "personalInbox.invalidSticker": "03a1f9fe7924a397004e5fa20454892c207c451453287379d33dc0b759ccdf89",
+      "fileComments.sent": "c16bc82bf1f04ede04d1bc0bdf714b1a2e523ac5fa06fee7b9466c6d2d54af1e"
     },
     "uk": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -134149,7 +134317,20 @@
       "engineSetup.chatgpt.expired": "2898233576aaf8f99e379f2f3eed9b2fdd60fbe16d4daad0ba35db8896edb1dc",
       "engineSetup.chatgpt.cancelled": "b0d1ce1d619c7bf1e159ee5315338aa4c674635792cdefe781ed54ba52d45553",
       "engineSetup.chatgpt.flowEnded": "88c4f3a8e5d517e4409e8179bb0faf413658399b1ca513303a0454b6cc263a0e",
-      "mobileChat.commercialScope": "3097dfd783a6807e7890b004e90baebdf05b8de6eaf2d90d15e35340bc7762b3"
+      "mobileChat.commercialScope": "3097dfd783a6807e7890b004e90baebdf05b8de6eaf2d90d15e35340bc7762b3",
+      "personalInbox.emoji": "61ad8976e650e1532db7504bf379154f4f7c2ab43de00bfa06ed1e1895dec1df",
+      "personalInbox.stickers": "dbf9cbbe0d379b63413340aa4637e03670be1b5af170d61dbfc9ebff23561804",
+      "personalInbox.newSticker": "81df74b45b240ca5cb00de2530245c3495a8b38d86a8a44d9d7922942a71baa7",
+      "personalInbox.notSent": "cd5f943d586317a053254e54e42d9979e79bec16124c3bde2e30c340aca5df87",
+      "personalInbox.quote": "3c2fc4a50fc6a84c17bdbaaa85ac26eb237ee6db79907c0fa16bdf25320eeb51",
+      "personalInbox.previewImage": "190571956ca008e8e12bc3df7d30aaa984dc71a1dc2f7dc51bc7b641d0e403e4",
+      "personalInbox.waiting": "6e293a8c009e001103199768f7bcbea1729c59f9fc1ef2748958757f47ab99ed",
+      "personalInbox.stickerLimit": "058f609f7c98f9a71926474514a97f3caa641d3664c2671e6ffe11fa30bb2107",
+      "personalInbox.invalidSticker": "03a1f9fe7924a397004e5fa20454892c207c451453287379d33dc0b759ccdf89",
+      "fileComments.sent": "c16bc82bf1f04ede04d1bc0bdf714b1a2e523ac5fa06fee7b9466c6d2d54af1e",
+      "attach.image": "1aa4cb0bcca76e92e30677e809bb3d4b5c066715ef4d558184e319496bcc5125",
+      "chat.copyMessageDone": "8d525e5f158b9afe05f3122af363ac67763bdc4e1395b46597b320c289766ce3",
+      "chat.copyMessageFailed": "5b50e7a693fee952b9ed0e7c240bf4cba69b1dbf02af718145b297e4110591f3"
     },
     "vi": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -148407,7 +148588,16 @@
       "onboarding.meet.seeMore": "bab37d62472990c0db166a7de5d37de8212d60efc9385e135a2a9d62284dacb9",
       "onboarding.meet.orConnect": "d31c485fd5ae9fd02e03a1af9671c5458c89966ecf2d778f70eaeea5e747dc4b",
       "onboarding.meet.emailSignup": "0b82b8e08958ff7f24985ac5abf006cc2d74a27b179b17a41d094801e03c153f",
-      "mobileChat.commercialScope": "3097dfd783a6807e7890b004e90baebdf05b8de6eaf2d90d15e35340bc7762b3"
+      "mobileChat.commercialScope": "3097dfd783a6807e7890b004e90baebdf05b8de6eaf2d90d15e35340bc7762b3",
+      "personalInbox.emoji": "61ad8976e650e1532db7504bf379154f4f7c2ab43de00bfa06ed1e1895dec1df",
+      "personalInbox.stickers": "dbf9cbbe0d379b63413340aa4637e03670be1b5af170d61dbfc9ebff23561804",
+      "personalInbox.newSticker": "81df74b45b240ca5cb00de2530245c3495a8b38d86a8a44d9d7922942a71baa7",
+      "personalInbox.notSent": "cd5f943d586317a053254e54e42d9979e79bec16124c3bde2e30c340aca5df87",
+      "personalInbox.quote": "3c2fc4a50fc6a84c17bdbaaa85ac26eb237ee6db79907c0fa16bdf25320eeb51",
+      "personalInbox.previewImage": "190571956ca008e8e12bc3df7d30aaa984dc71a1dc2f7dc51bc7b641d0e403e4",
+      "personalInbox.waiting": "6e293a8c009e001103199768f7bcbea1729c59f9fc1ef2748958757f47ab99ed",
+      "personalInbox.stickerLimit": "058f609f7c98f9a71926474514a97f3caa641d3664c2671e6ffe11fa30bb2107",
+      "personalInbox.invalidSticker": "03a1f9fe7924a397004e5fa20454892c207c451453287379d33dc0b759ccdf89"
     },
     "zh": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -161619,7 +161809,17 @@
       "onboarding.meet.seeMore": "bab37d62472990c0db166a7de5d37de8212d60efc9385e135a2a9d62284dacb9",
       "onboarding.meet.orConnect": "d31c485fd5ae9fd02e03a1af9671c5458c89966ecf2d778f70eaeea5e747dc4b",
       "onboarding.meet.emailSignup": "0b82b8e08958ff7f24985ac5abf006cc2d74a27b179b17a41d094801e03c153f",
-      "mobileChat.commercialScope": "3097dfd783a6807e7890b004e90baebdf05b8de6eaf2d90d15e35340bc7762b3"
+      "mobileChat.commercialScope": "3097dfd783a6807e7890b004e90baebdf05b8de6eaf2d90d15e35340bc7762b3",
+      "personalInbox.emoji": "61ad8976e650e1532db7504bf379154f4f7c2ab43de00bfa06ed1e1895dec1df",
+      "personalInbox.stickers": "dbf9cbbe0d379b63413340aa4637e03670be1b5af170d61dbfc9ebff23561804",
+      "personalInbox.newSticker": "81df74b45b240ca5cb00de2530245c3495a8b38d86a8a44d9d7922942a71baa7",
+      "personalInbox.notSent": "cd5f943d586317a053254e54e42d9979e79bec16124c3bde2e30c340aca5df87",
+      "personalInbox.quote": "3c2fc4a50fc6a84c17bdbaaa85ac26eb237ee6db79907c0fa16bdf25320eeb51",
+      "personalInbox.previewImage": "190571956ca008e8e12bc3df7d30aaa984dc71a1dc2f7dc51bc7b641d0e403e4",
+      "personalInbox.waiting": "6e293a8c009e001103199768f7bcbea1729c59f9fc1ef2748958757f47ab99ed",
+      "personalInbox.stickerLimit": "058f609f7c98f9a71926474514a97f3caa641d3664c2671e6ffe11fa30bb2107",
+      "personalInbox.invalidSticker": "03a1f9fe7924a397004e5fa20454892c207c451453287379d33dc0b759ccdf89",
+      "fileComments.sent": "c16bc82bf1f04ede04d1bc0bdf714b1a2e523ac5fa06fee7b9466c6d2d54af1e"
     },
     "zh-tw": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -175553,7 +175753,16 @@
       "onboarding.meet.seeMore": "bab37d62472990c0db166a7de5d37de8212d60efc9385e135a2a9d62284dacb9",
       "onboarding.meet.orConnect": "d31c485fd5ae9fd02e03a1af9671c5458c89966ecf2d778f70eaeea5e747dc4b",
       "onboarding.meet.emailSignup": "0b82b8e08958ff7f24985ac5abf006cc2d74a27b179b17a41d094801e03c153f",
-      "mobileChat.commercialScope": "3097dfd783a6807e7890b004e90baebdf05b8de6eaf2d90d15e35340bc7762b3"
+      "mobileChat.commercialScope": "3097dfd783a6807e7890b004e90baebdf05b8de6eaf2d90d15e35340bc7762b3",
+      "personalInbox.emoji": "61ad8976e650e1532db7504bf379154f4f7c2ab43de00bfa06ed1e1895dec1df",
+      "personalInbox.stickers": "dbf9cbbe0d379b63413340aa4637e03670be1b5af170d61dbfc9ebff23561804",
+      "personalInbox.newSticker": "81df74b45b240ca5cb00de2530245c3495a8b38d86a8a44d9d7922942a71baa7",
+      "personalInbox.notSent": "cd5f943d586317a053254e54e42d9979e79bec16124c3bde2e30c340aca5df87",
+      "personalInbox.quote": "3c2fc4a50fc6a84c17bdbaaa85ac26eb237ee6db79907c0fa16bdf25320eeb51",
+      "personalInbox.previewImage": "190571956ca008e8e12bc3df7d30aaa984dc71a1dc2f7dc51bc7b641d0e403e4",
+      "personalInbox.waiting": "6e293a8c009e001103199768f7bcbea1729c59f9fc1ef2748958757f47ab99ed",
+      "personalInbox.stickerLimit": "058f609f7c98f9a71926474514a97f3caa641d3664c2671e6ffe11fa30bb2107",
+      "personalInbox.invalidSticker": "03a1f9fe7924a397004e5fa20454892c207c451453287379d33dc0b759ccdf89"
     }
   }
 }

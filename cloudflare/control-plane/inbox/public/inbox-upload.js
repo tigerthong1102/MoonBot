@@ -1,0 +1,168 @@
+export const isMarkdown = name => /\.(?:md|markdown)$/i.test(name);
+
+async function smallerBody(blob, markdown = false) {
+  if (typeof CompressionStream !== "function" || blob.size < (markdown ? 2048 : 128 * 1024)) return blob;
+  const packed = await new Response(blob.stream().pipeThrough(new CompressionStream("gzip"))).blob();
+  return packed.size <= blob.size * 0.95 ? packed : blob;
+}
+
+async function compressMixedRegion(blob) {
+  const width = 8192;
+  if (blob.size <= width * 3) return smallerBody(blob, true);
+  const middle = Math.floor((blob.size - width) / 2);
+  const samples = new Blob([blob.slice(0, width), blob.slice(middle, middle + width), blob.slice(-width)]);
+  const packedSample = await smallerBody(samples, true);
+  return packedSample.size <= samples.size * 0.88 ? smallerBody(blob, true) : blob;
+}
+
+function fileCompressor() {
+  const worker = new Worker("/file-compressor.js", { type: "module" });
+  let next = 0;
+  let failed = false;
+  const pending = new Map();
+  worker.onmessage = ({ data }) => {
+    pending.get(data.id)?.(data.bytes);
+    pending.delete(data.id);
+  };
+  worker.onerror = () => {
+    failed = true;
+    for (const finish of pending.values()) finish(null);
+    pending.clear();
+  };
+  return {
+    async compress(blob) {
+      if (failed) return blob;
+      const id = next++;
+      const bytes = await new Promise((finish) => {
+        pending.set(id, finish);
+        worker.postMessage({ id, blob });
+      });
+      return bytes && bytes.length <= blob.size * 0.95 ? new Blob([bytes]) : blob;
+    },
+    close() { worker.terminate(); },
+  };
+}
+
+export async function uploadFile(room, item, me, signal, signedOut) {
+  async function postFile(url, body, headers) {
+    for (let attempt = 0; ; attempt++) {
+      let response;
+      try {
+        signal.throwIfAborted();
+        response = await fetch(url, { method: "POST", headers, body, signal });
+      } catch (error) {
+        if (!(error instanceof TypeError) || attempt >= 2) throw error;
+      }
+      if (response?.ok) return response;
+      if (attempt < 2 && (!response || [502, 503, 504].includes(response.status))) {
+        await new Promise((resolve) => setTimeout(resolve, 500 * 2 ** attempt));
+        continue;
+      }
+      if (!signal.aborted && response.status === 401) signedOut();
+      const details = await response.json().catch(() => ({}));
+      throw Error(details.error || "upload_failed");
+    }
+  }
+
+  async function uploadParts(url, item, headers, partSize, batchParts, compressor, mixed = false) {
+    const pack = compressor ? (blob) => compressor.compress(blob) : mixed ? compressMixedRegion : smallerBody;
+    const encoding = compressor ? "br" : "gzip";
+    const rawBatchParts = me.fileRawBatchParts ?? 0;
+    const parts = [];
+    const hashes = [];
+    for (let offset = 0; offset < item.file.size; offset += partSize) {
+      signal.throwIfAborted();
+      const part = item.file.slice(offset, offset + partSize);
+      parts.push(part);
+      const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", await part.arrayBuffer()));
+      hashes.push(Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join(""));
+    }
+    const manifest = JSON.stringify({ size: item.file.size, hashes });
+    const start = await postFile(url + "/start", manifest, { ...headers, "content-type": "application/json" });
+    const { published, received } = await start.json();
+    if (published) return;
+    let uploaded = received.length;
+    const progress = count => {
+      uploaded += count;
+      item.progress?.(Math.floor(uploaded * 100 / parts.length));
+    };
+    progress(0);
+    const missing = parts.map((_, i) => i).filter((i) => !received.includes(i));
+    const groups = [];
+    for (const index of missing) {
+      const last = groups.at(-1);
+      if (last && last.length < batchParts && last.at(-1) + 1 === index) last.push(index);
+      else groups.push([index]);
+    }
+    async function sendPart(group) {
+      const index = group[0];
+      if (mixed || group.length > 1) {
+        const slice = item.file.slice(index * partSize, (group.at(-1) + 1) * partSize);
+        const packed = await pack(slice);
+        const acceptsRawBatch = group.length <= rawBatchParts;
+        if (acceptsRawBatch || (packed !== slice && packed.size <= partSize)) {
+          await postFile(url + "/" + index, packed, {
+            ...headers, "x-inbox-encoding": packed === slice ? "identity" : encoding, "x-inbox-parts": String(group.length),
+          });
+          progress(group.length);
+          return;
+        }
+      }
+      const width = Math.max(rawBatchParts, 1);
+      for (let offset = 0; offset < group.length; offset += width) {
+        const first = group[offset];
+        const span = Math.min(width, group.length - offset);
+        const slice = span === 1 ? parts[first] : item.file.slice(first * partSize, (first + span) * partSize);
+        const body = await pack(slice);
+        await postFile(url + "/" + first, body, {
+          ...headers, "x-inbox-encoding": body === slice ? "identity" : encoding, "x-inbox-parts": String(span),
+        });
+        progress(span);
+      }
+    }
+    let next = 0;
+    let failure;
+    async function sendNext() {
+      while (!failure && next < groups.length) {
+        const group = groups[next++];
+        try {
+          await sendPart(group);
+        } catch (error) {
+          failure = error;
+        }
+      }
+    }
+    await Promise.all(Array.from({ length: Math.min(3, groups.length) }, sendNext));
+    if (failure) throw failure;
+    await postFile(url + "/complete", null, headers);
+  }
+
+  const url = "/api/rooms/" + room + "/files/" + item.nonce;
+  const headers = { "content-type": "application/octet-stream", "x-inbox-name": encodeURIComponent(item.file.name) };
+  const partSize = me.filePartBytes;
+  if (partSize && item.file.size > 2 * partSize) {
+    const middle = Math.floor(item.file.size / 2);
+    const sample = new Blob([item.file.slice(0, 65536), item.file.slice(middle, middle + 65536), item.file.slice(-65536)]);
+    const packedSample = me.fileGzip ? await smallerBody(sample) : sample;
+    const compressible = packedSample !== sample;
+    if (!compressible && me.fileRawBatchParts)
+      return uploadParts(url, item, headers, partSize, me.fileRawBatchParts, null, me.fileGzip);
+    if (!compressible || item.file.size > 20_000_000 || item.file.size * packedSample.size / sample.size > 2 * partSize) {
+      const codec = compressible && me.fileBrotli && typeof Worker === "function" ? fileCompressor() : null;
+      try {
+        const br = codec ? await codec.compress(sample) : sample;
+        const useBr = codec && br.size < packedSample.size * 0.98;
+        const ratio = sample.size / (useBr ? br.size : packedSample.size);
+        const batch = Math.min(me.fileBatchParts ?? 1, Math.max(me.fileRawBatchParts ?? 1, Math.floor(ratio * 0.85)));
+        await uploadParts(url, item, headers, partSize, batch, useBr ? codec : null);
+      } finally {
+        codec?.close();
+      }
+      return;
+    }
+  }
+  const body = me.fileGzip ? await smallerBody(item.file, isMarkdown(item.file.name)) : item.file;
+  if (partSize && body.size > 2 * partSize)
+    return uploadParts(url, item, headers, partSize, me.fileBatchParts ?? 1);
+  await postFile(body === item.file ? url : url + "/gzip", body, headers);
+}

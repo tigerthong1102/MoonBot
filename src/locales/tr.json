@@ -8237,5 +8237,21 @@
   "kenGoal.financeDeposit": "Tahsilatı yatırma belgesiyle karşılaştırın.",
   "kenGoal.financeCategory": "Kaydı makbuzla karşılaştırıp kategoriyi kontrol edin.",
   "kenGoal.finance": "Nakit akışı",
-  "native.dialog.phoneStoreRetry": "StartupBot eşleştirme anahtarını kaydedemedi. Sistemin kimlik bilgileri deposunun kilidini açıp eşleştirmeyi yeniden deneyin."
+  "native.dialog.phoneStoreRetry": "StartupBot eşleştirme anahtarını kaydedemedi. Sistemin kimlik bilgileri deposunun kilidini açıp eşleştirmeyi yeniden deneyin.",
+  "native.talk.listening": "Dinleniyor…",
+  "native.talk.sending": "StartupBot’a gönderiliyor…",
+  "native.talk.thinking": "StartupBot düşünüyor…",
+  "native.talk.needsYou": "StartupBot sizden işlem bekliyor · Sohbeti aç",
+  "native.talk.stillWorking": "Çalışma sürüyor · Sohbeti aç",
+  "native.talk.dismiss": "Kapat",
+  "native.talk.releaseToSend": "Göndermek için tuşu bırakın",
+  "native.talk.voiceBusy": "StartupBot’ta sesli konuşma şu anda kullanımda",
+  "native.talk.openMausBot": "Konuşmak için StartupBot’u açın",
+  "native.talk.starting": "StartupBot hâlâ başlatılıyor. Biraz sonra tekrar deneyin.",
+  "native.talk.setUpFirst": "Önce StartupBot’u ayarlayın, ardından tekrar deneyin.",
+  "native.talk.movedToCloud": "StartupBot artık My Cloud’da. Onunla orada konuşun",
+  "native.talk.permissions": "Konuşmak için Sistem Ayarları → Gizlilik ve Güvenlik bölümünden Mikrofon ve Konuşma Tanıma erişimine izin verin.",
+  "native.talk.dictationOff": "Sistem Ayarları → Klavye bölümünde Dikte’yi açın, ardından tekrar deneyin.",
+  "native.talk.unavailable": "Sesli konuşma başlatılamadı. Tekrar deneyin.",
+  "native.talk.failed": "StartupBot isteğinizi işleyemedi · Sohbeti aç"
 }

@@ -11517,7 +11517,7 @@
   "native.talk.permissions": "Talking needs Microphone + Speech Recognition access — System Settings → Privacy & Security.",
   "native.talk.dictationOff": "Turn on Dictation in System Settings → Keyboard, then try again.",
   "native.talk.unavailable": "Talking couldn't start. Try again.",
-  "native.talk.failed": "StartupBot couldn't take that · Open chat",
+  "native.talk.failed": "StartupBot couldn't process your request · Open chat",
   "activity.tool.team.cancelWait": "Cancel wait",
   "activity.tool.team.deleteTrigger": "Delete trigger",
   "activity.tool.team.listWaits": "List waits",

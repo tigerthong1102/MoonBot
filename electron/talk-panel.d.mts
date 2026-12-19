@@ -3,6 +3,7 @@ export type TalkViewState = "listening" | "sending" | "thinking" | "reply" | "ne
 export interface TalkView {
   state: TalkViewState;
   text: string;
+  textCode?: string;
 }
 export declare const TALK_LABELS: Readonly<Record<TalkViewState, string>>;
 export declare function talkPanelBounds(workArea: { x: number; y: number; width: number; height: number }, height: number): { x: number; y: number; width: number; height: number };
@@ -19,4 +20,6 @@ export declare function createTalkPanel(deps: {
   onDismiss: () => void;
   /** The app's skin as last painted; null follows macOS's appearance. */
   theme?: TalkTheme | null;
-}): { render(view: TalkView): void; setTheme(theme: TalkTheme | null): void; close(): void; hovered(): boolean };
+  t?: (key: string) => string;
+  language?: () => string;
+}): { render(view: TalkView): void; relabel(): void; setTheme(theme: TalkTheme | null): void; close(): void; hovered(): boolean };

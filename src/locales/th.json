@@ -11084,7 +11084,7 @@
   "native.talk.permissions": "การพูดคุยต้องใช้สิทธิ์ไมโครโฟนและการรู้จำเสียงพูด — การตั้งค่าระบบ → ความเป็นส่วนตัวและความปลอดภัย",
   "native.talk.dictationOff": "เปิดใช้การป้อนตามคำบอกที่ การตั้งค่าระบบ → แป้นพิมพ์ แล้วลองอีกครั้ง",
   "native.talk.unavailable": "เริ่มพูดคุยไม่สำเร็จ ลองอีกครั้ง",
-  "native.talk.failed": "StartupBot รับข้อความนี้ไม่ได้ · เปิดแชต",
+  "native.talk.failed": "StartupBot ไม่สามารถประมวลผลคำขอของคุณได้ · เปิดแชต",
   "activity.tool.team.cancelWait": "ยกเลิกการรอ",
   "activity.tool.team.deleteTrigger": "ลบ trigger",
   "activity.tool.team.listWaits": "แสดงรายการการรอ",

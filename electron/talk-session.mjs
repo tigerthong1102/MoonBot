@@ -13,7 +13,7 @@ export const TALK_TEXT = Object.freeze({
   permission: "Talking needs Microphone + Speech Recognition access — System Settings → Privacy & Security.",
   dictationOff: "Turn on Dictation in System Settings → Keyboard, then try again.",
   unavailable: "Talking couldn't start. Try again.",
-  failed: "StartupBot couldn't take that · Open chat",
+  failed: "StartupBot couldn't process your request · Open chat",
 });
 
 const SPEECH_PROBLEMS = new Map([

@@ -11455,7 +11455,7 @@
   "native.talk.permissions": "Berbicara memerlukan akses Mikrofon + Pengenalan Ucapan — Pengaturan Sistem → Privasi & Keamanan.",
   "native.talk.dictationOff": "Aktifkan Dikte di Pengaturan Sistem → Papan Ketik, lalu coba lagi.",
   "native.talk.unavailable": "Fitur bicara tidak dapat dimulai. Coba lagi.",
-  "native.talk.failed": "StartupBot tidak dapat menerimanya · Buka percakapan",
+  "native.talk.failed": "StartupBot tidak dapat memproses permintaan Anda · Buka percakapan",
   "activity.tool.team.cancelWait": "Batalkan penantian",
   "activity.tool.team.deleteTrigger": "Hapus pemicu",
   "activity.tool.team.listWaits": "Daftar penantian",

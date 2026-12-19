@@ -9435,5 +9435,21 @@
   "kenGoal.financeDeposit": "Porównaj wpływ z potwierdzeniem wpłaty.",
   "kenGoal.financeCategory": "Porównaj wpis z rachunkiem i sprawdź kategorię.",
   "kenGoal.finance": "Przepływy pieniężne",
-  "native.dialog.phoneStoreRetry": "StartupBot nie mógł zapisać klucza parowania. Odblokuj systemowy magazyn poświadczeń i spróbuj ponownie sparować urządzenia."
+  "native.dialog.phoneStoreRetry": "StartupBot nie mógł zapisać klucza parowania. Odblokuj systemowy magazyn poświadczeń i spróbuj ponownie sparować urządzenia.",
+  "native.talk.listening": "Słucham…",
+  "native.talk.sending": "Wysyłanie do aplikacji StartupBot…",
+  "native.talk.thinking": "StartupBot myśli…",
+  "native.talk.needsYou": "StartupBot potrzebuje Twojej pomocy · Otwórz czat",
+  "native.talk.stillWorking": "Praca nadal trwa · Otwórz czat",
+  "native.talk.dismiss": "Zamknij",
+  "native.talk.releaseToSend": "Zwolnij klawisz, aby wysłać",
+  "native.talk.voiceBusy": "Funkcja głosowa jest już używana w aplikacji StartupBot",
+  "native.talk.openMausBot": "Otwórz StartupBot, aby porozmawiać",
+  "native.talk.starting": "StartupBot nadal się uruchamia. Spróbuj ponownie za chwilę.",
+  "native.talk.setUpFirst": "Najpierw skonfiguruj StartupBot, a następnie spróbuj ponownie.",
+  "native.talk.movedToCloud": "StartupBot działa teraz w My Cloud — porozmawiaj z nim tam",
+  "native.talk.permissions": "Rozmowa wymaga dostępu do mikrofonu i rozpoznawania mowy — Ustawienia systemowe → Prywatność i ochrona.",
+  "native.talk.dictationOff": "Włącz Dyktowanie w Ustawieniach systemowych → Klawiatura, a następnie spróbuj ponownie.",
+  "native.talk.unavailable": "Nie udało się rozpocząć rozmowy. Spróbuj ponownie.",
+  "native.talk.failed": "StartupBot nie mógł przetworzyć Twojego żądania · Otwórz czat"
 }

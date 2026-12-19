@@ -11517,7 +11517,7 @@
   "native.talk.permissions": "Để trò chuyện bằng giọng nói, hãy bật Micrô và Nhận dạng giọng nói trong Cài đặt hệ thống → Quyền riêng tư & Bảo mật.",
   "native.talk.dictationOff": "Bật Đọc chính tả trong Cài đặt hệ thống → Bàn phím, rồi thử lại.",
   "native.talk.unavailable": "Không nói được. Thử lại đi.",
-  "native.talk.failed": "StartupBot chưa xử lý được yêu cầu này · Mở trò chuyện",
+  "native.talk.failed": "StartupBot không xử lý được yêu cầu của bạn · Mở trò chuyện",
   "activity.tool.team.cancelWait": "Hủy chờ",
   "activity.tool.team.deleteTrigger": "Xoá bộ gây ra",
   "activity.tool.team.listWaits": "Danh sách chờ",

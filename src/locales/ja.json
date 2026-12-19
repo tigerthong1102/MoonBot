@@ -11320,7 +11320,7 @@
   "native.talk.permissions": "話すにはマイクと音声認識へのアクセスが必要です。「システム設定 → プライバシーとセキュリティ」で許可してください。",
   "native.talk.dictationOff": "「システム設定 → キーボード」で音声入力をオンにしてから、もう一度お試しください。",
   "native.talk.unavailable": "話す機能を開始できませんでした。もう一度お試しください。",
-  "native.talk.failed": "StartupBot が受け取れませんでした · チャットを開く",
+  "native.talk.failed": "StartupBot はリクエストを処理できませんでした · チャットを開く",
   "activity.tool.team.cancelWait": "待機をキャンセル",
   "activity.tool.team.deleteTrigger": "トリガーを削除",
   "activity.tool.team.listWaits": "待機の一覧",

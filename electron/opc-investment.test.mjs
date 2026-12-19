@@ -122,6 +122,22 @@ it("recognizes every shipping form in both clients and keeps unrelated company w
   for(const input of ["Buy stock for my shop","Invest in training staff","Market my fruit shop"])expect(marketGuidance(input)).not.toContain("paper plan");
   expect(marketGuidance("? Shop | Area | proof",true)).toContain("qualifying business names");
 });
+it("recognizes ordinary trading questions without mistaking business inventory for investments",()=>{
+  for(const input of [
+    "đầu tư crypto, cập nhật ví sàn", "Mua BTC theo giá thị trường", "Đầu tư tiền mã hoá",
+    "Giao dịch tiền điện tử", "Bán ETH", "Tài khoản chứng khoán",
+    "I want to invest in Bitcoin", "compare crypto exchanges", "Follow BTC/USD",
+    "Trade stocks", "Research US stocks", "Compare stock prices", "Stocks", "Buy shares of ABC",
+  ]){
+    expect(marketGuidance(input),input).toContain("official broker");
+    expect(marketGuidance("Follow up",false,input),input).toContain("official broker");
+  }
+  for(const input of [
+    "The grocery store stocks fruit", "Show warehouse stocks", "Check our stocks of paper",
+    "We want to invest in training", "Buy stock for my shop", "Review the crypto library",
+    "the shop sells food", "Mua máy tính", "Sản xuất video quảng cáo",
+  ])expect(marketGuidance(input),input).not.toContain("official broker");
+});
 it("round-trips the full registry without enabling unshipped app languages",()=>{
   expect(Object.keys(translations).sort()).toEqual(registry.map(row=>row.id).sort());
   const fields=["market","goal","assets","style","risk"];

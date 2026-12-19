@@ -166,8 +166,10 @@ export function kenReviews(input: Host) {
     const action = method === "POST" ? change.safeParse(await readBody(req, 65_536)) : undefined;
     const s = list.find(x => x.groupId === groupId && x.threadId === threadId);
     try {
+      const task = input.store.groupTaskByThread(groupId, threadId);
+      if (!task) throw new Error("Task unavailable");
+      const closed = task.closedAt !== undefined || task.archivedAt !== undefined;
       if (!action) {
-        const closed = kenRoomStatus(input.store, groupId, threadId)?.facts.state === "closed";
         const c = closed ? undefined : current(groupId, threadId);
         const shared = c?.shared(s?.config.twin?.sharedId) ?? c?.shared();
         return json(res, 200, { seats: c?.seats ?? [], closed, shared: shared?.id, excerpt: shared?.text, schedule: s && {
@@ -181,8 +183,7 @@ export function kenReviews(input: Host) {
       if (!action.success) return json(res, 400, { error: "invalid" });
       const { revision, key, action: type, data, approval } = action.data;
       if ((s?.revision ?? 0) !== revision || key !== (s?.key ?? "")) throw new Error("Changed");
-      if (type !== "remove" && kenRoomStatus(input.store, groupId, threadId)?.facts.state === "closed")
-        throw new Error("Task closed");
+      if (type !== "remove" && closed) throw new Error("Task closed");
       const before = [...list];
       if (type === "setup" || type === "update") {
         if ((type === "setup") !== !s || (s && (running.has(s) || s.latest)) || (!s && list.length >= 100)) throw new Error("Busy");

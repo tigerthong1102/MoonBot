@@ -9,7 +9,7 @@ import { CouncilPicker } from "./CouncilPicker";
 
 import { boardRoster } from "./KenBoardSetup";
 import { RoomMoreMenu } from "./RoomMoreMenu";
-import { KenTaskStatus, taskPhase } from "./KenTaskStatus";
+import { KenTaskStatus, statusAvailable, taskPhase } from "./KenTaskStatus";
 import type { Group, GroupTask } from "@/state/store";
 
 vi.mock("./room-feed/use-room-feed", () => ({ useRoomFeed: () => false }));
@@ -122,6 +122,35 @@ it("keeps an existing review manageable without a CEO and hides unsupported work
     expect(show(false)).toBeNull();
     vi.stubGlobal("ogb", { platform: "darwin", remoteClient: { active: true } });
     expect(show(true)).toBeNull();
+  } finally {
+    root.unmount();
+    vi.unstubAllGlobals();
+    save.mockReset();
+  }
+});
+
+it("offers only removal for archived reviews even when the last snapshot predates archival", async () => {
+  const root = createRoot(document.createElement("div"));
+  const task = { threadId: "fork", title: "Archived review", createdAt: 123, archivedAt: 999 } as GroupTask;
+  const group = { id: "team", threadId: "fork", name: "Scope", tasks: [task], kenReviewsAvailable: true } as Group;
+  try {
+    vi.stubGlobal("ogb", { platform: "darwin", remoteClient: { active: true } });
+    expect(statusAvailable(group, task)).toBe(false);
+    vi.stubGlobal("ogb", { platform: "darwin" });
+    expect(statusAvailable(group, task)).toBe(true);
+    expect(statusAvailable({ ...group, dm: true }, task)).toBe(false);
+    expect(statusAvailable({ ...group, kenReviewsAvailable: false }, task)).toBe(false);
+    save.mockResolvedValue({ seats: [], schedule: { state: "waiting", members: [], due: Date.now(),
+      config: { goal: "Record", staff: [], advisers: [], chair: "former-ceo" } } });
+    flushSync(() => root.render(createElement(KenTaskStatus, { group, task, close() {}, messages: [] })));
+    const review = document.querySelector<HTMLDetailsElement>("dialog details")!;
+    flushSync(() => { review.open = true; review.dispatchEvent(new Event("toggle")); });
+    await vi.waitFor(() => expect(review.querySelector("button")).not.toBeNull());
+    expect(taskPhase(task)).toBe("kenGoal.archived");
+    expect(review.querySelectorAll("button")).toHaveLength(1);
+    expect(document.querySelectorAll("dialog footer button")).toHaveLength(1);
+    flushSync(() => review.querySelector("button")!.click());
+    expect(review.querySelectorAll("button")).toHaveLength(2);
   } finally {
     root.unmount();
     vi.unstubAllGlobals();

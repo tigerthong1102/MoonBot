@@ -16,6 +16,7 @@ const fields = [
 ] as const;
 
 export function taskPhase(task: GroupTask) {
+  if (task.archivedAt !== undefined) return "kenGoal.archived";
   if (task.closedAt !== undefined) return "task.closed";
   if (task.activity === "waiting-on-you") return "chat.handoff.waitingOnYou";
   if (task.working || task.busyBotId) return "chat.activity.working";
@@ -51,8 +52,13 @@ function KenReport({ messages, task, close }: { messages: readonly Message[]; ta
   </section>;
 }
 
+export function statusAvailable(group: Group, task: GroupTask) {
+  return !group.dm && (task.archivedAt === undefined ||
+    (group.kenReviewsAvailable === true && !!window.ogb?.platform && !window.ogb.remoteClient?.active));
+}
+
 export function useConversationStatus(group: Group, enabled: boolean, onSource?: () => void) {
-  const task = enabled && !group.dm ? group.tasks?.find(t => t.threadId === group.threadId && t.archivedAt === undefined) : undefined;
+  const task = enabled ? group.tasks?.find(t => t.threadId === group.threadId && statusAvailable(group, t)) : undefined;
   const id = task && group.id + "/" + task.threadId;
   const [viewing, setViewing] = useState<string>();
   useEffect(() => setViewing(undefined), [id]);
@@ -70,7 +76,9 @@ export function KenTaskStatus({ group, task, messages, close, onSource }: { grou
   const [failed, setFailed] = useState(false);
   const changed = draft.at !== (task.kenBrief?.at ?? 0);
   const dirty = fields.some(([key]) => draft[key] !== (task.kenBrief?.[key] ?? ""));
-  const [editing, setEditing] = useState(false);
+  const archived = task.archivedAt !== undefined;
+  const [edit, setEditing] = useState(false);
+  const editing = edit && !archived;
   useModalDialog(ref, () => { if (!pending) close(); });
   useEffect(() => {
     const dialog = ref.current!;
@@ -109,7 +117,7 @@ export function KenTaskStatus({ group, task, messages, close, onSource }: { grou
       <div dir="auto" className="text-xs font-medium text-ink-secondary">{group.name}{group.description && " · " + group.description}</div>
       <div className="mt-1 text-base font-semibold" dir="auto">{roomQuestion(task.title)}</div>
       {!editing && <KenReport messages={messages} task={task} close={() => { close(); onSource?.(); }}/>}
-      {!editing && group.kenReviewsAvailable === true && <KenCycle closed={task.closedAt !== undefined} key={group.id + "/" + task.threadId} group={group} threadId={task.threadId}/>}
+      {!editing && group.kenReviewsAvailable === true && <KenCycle closed={archived || task.closedAt !== undefined} key={group.id + "/" + task.threadId} group={group} threadId={task.threadId}/>}
       <div className="mt-4 flex flex-wrap items-baseline justify-between gap-1 border-b border-hairline pb-2">
         <h3 className="font-semibold">{t("room.kenNotes")}</h3>
         {task.kenBrief && <time className="text-xs text-ink-secondary">{t("chat.preview.updated")} · {new Date(task.kenBrief.at).toLocaleString()}</time>}
@@ -134,7 +142,7 @@ export function KenTaskStatus({ group, task, messages, close, onSource }: { grou
     </div>
     <footer className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-hairline px-5 py-3 text-sm">
       <button type="button" className="ui-button touch:min-h-11 touch:min-w-11" disabled={pending} onClick={close}>{t("common.close")}</button>
-      {editing ? <button type="button" className="ui-button touch:min-h-11 touch:min-w-11 ui-button-primary"
+      {archived ? null : editing ? <button type="button" className="ui-button touch:min-h-11 touch:min-w-11 ui-button-primary"
         disabled={pending || changed || !dirty} onClick={() => void save()}>{t("common.save")}</button> :
         <button type="button" className="ui-button touch:min-h-11 touch:min-w-11" onClick={() => {
           setDraft(task.kenBrief ?? { progress: "", blocker: "", next: "", at: 0 });

@@ -23,14 +23,16 @@ function make() {
     unit: "CAD", warning: 5, language: "en", first, everyDays: 7 };
   const statement = { asOf: first, source: "Bank A", unit: "CAD", opening: 60, receipts: 40, payments: 20, statement: 80,
     restricted: 10, due: 30, receivables: 900, floor: 25, capacity: [1], limit: 1, offers: [], risks: [], context: "Internal" };
-  const control = { connection: "connection1", capped: false, closed: false, paused: false, shared: "Earlier case", cap: 1000, now: first };
+  const control = { connection: "connection1", capped: false, closed: false, archived: false, paused: false, shared: "Earlier case", cap: 1000, now: first };
   const room = { id: "group", name: "One", get memberIds() { return people.map(a => a.id); } };
   const missing = new Set<string>();
   let emit = (_event: StoreChange) => {};
   const store = {
     onChange(listener: typeof emit) { emit = listener; return () => {}; },
     group: () => room,
-    groupTaskByThread: (_group: string, thread: string) => missing.has(thread) ? undefined : { closedAt: control.closed ? first : undefined },
+    groupTaskByThread: (_group: string, thread: string) => missing.has(thread) ? undefined : {
+      closedAt: control.closed ? first : undefined, archivedAt: control.archived ? first : undefined,
+    },
     boundedActivePath: () => [], roomPulse: () => undefined,
   } as unknown as Store;
   const instance = { driverKind: "openai-compat", instanceId: "local" };
@@ -182,21 +184,37 @@ it("invalidates stale connection approval before setup and after restart even fo
   expect(x.calls).toHaveLength(0);
 });
 
-it("keeps a closed task's existing record readable and removable without letting it run", async () => {
+it.each(["closed", "archived"] as const)("keeps reports readable and removable while a task is %s", async state => {
   const x = make();
   await x.request(x.setup);
   await x.submit("statement", x.statement);
   await x.tick();
   expect(x.calls.join(" ")).not.toContain("connection1");
-  x.control.closed = true;
+  x.control[state] = true;
   x.control.paused = true;
   x.restart();
   const report = await x.request();
   expect(report.schedule?.last.source).toBe("Bank A");
   expect(report).toMatchObject({ seats: [], closed: true });
-  for (const action of ["pause", "update", "resume", "statement", "close"]) expect((await x.submit(action)).code).toBe(409);
+  expect((await x.request(undefined, false)).code).toBe(403);
+  for (const action of ["pause", "update", "resume", "statement", "close", "discard"]) expect((await x.submit(action)).code).toBe(409);
   expect((await x.submit("remove")).code).toBe(200);
   expect((await x.request()).schedule).toBeUndefined();
+});
+
+it("does not run, edit or leak a pending archived schedule after restart", async () => {
+  const x = make();
+  await x.request(x.setup);
+  await x.submit("statement", x.statement);
+  x.control.archived = true;
+  x.restart();
+  await x.tick();
+  expect(x.calls).toHaveLength(0);
+  expect(await x.request()).toMatchObject({ code: 200, seats: [], closed: true, schedule: { pending: true } });
+  expect((await x.submit("discard")).code).toBe(409);
+  expect((await x.submit("resume")).code).toBe(409);
+  x.missing.add("task");
+  expect((await x.request()).code).toBe(409);
 });
 
 it("requires a fresh selection and consent to replace an unavailable chair without losing results", async () => {

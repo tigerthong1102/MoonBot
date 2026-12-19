@@ -50,7 +50,7 @@ Use a unique source reference and set `asOf` to the actual UTC observation time 
 
 Restoring a workspace pauses active schedules, including on the original desktop. Check the pending statement against your latest records before selecting Resume. A backup may predate a completed review and resuming it can pay for that work twice. Discard the pending statement if it has already been processed.
 
-Deleting a task or its room cancels its active review and removes the corresponding schedules, statements and reports from the current journal. Archived or closed tasks retain their records. Earlier backups and recorded usage remain.
+Deleting a task or its room cancels its active review and removes the corresponding schedules, statements and reports from the current journal. Archived or closed tasks retain their records. Open the task on the desktop and choose Status, then Scheduled reviews to inspect the last report or delete the record without reopening the task. Earlier backups and recorded usage remain.
 
 ## Desktop integration
 

@@ -221,13 +221,11 @@ export function carriedTwice(followed: readonly FollowedTopLevelLink[], target: 
   return followed.some((link) => pathUnder(target, link.target) !== undefined);
 }
 
-// The server can publish these machine-local records between readdir and lstat, even during export.
 export function runtimeWriteTemp(name: string): boolean {
   return /^(?:engine-launches|prepared-threads)\.json\.\d+\.[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.tmp$/.test(name)
     || /^listen-url\.json\.\d+\.tmp$/.test(name);
 }
 
-// Preserve directories and links, even with the same name. Only a known writer may vanish here.
 export function backupEntryStat(source: string, path: string): Stats | undefined {
   if (!runtimeWriteTemp(path)) return lstatSync(source);
   const entry = lstatSync(source, { throwIfNoEntry: false });

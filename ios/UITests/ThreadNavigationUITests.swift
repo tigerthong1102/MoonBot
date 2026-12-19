@@ -3,6 +3,67 @@ import XCTest
 
 final class ThreadNavigationUITests: XCTestCase {
     @MainActor
+    func testQuickSwitchAcrossThreadsAndRelaunch() {
+        let app = launchPreview(standalone: true)
+        let shortcut = app.buttons["roster-shortcuts"]
+        XCTAssertTrue(shortcut.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Settings"].exists)
+        recordScreenshot("Quick switch in the Threads header", in: app)
+        shortcut.tap()
+        if app.buttons["switch.more"].waitForExistence(timeout: 2) { app.buttons["switch.more"].tap() }
+        let favorite = app.buttons["switch.star.preview-icloud"]
+        XCTAssertTrue(favorite.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["switch.open.preview-routine"].exists)
+        if favorite.label.hasPrefix("Remove") { favorite.tap() }
+        favorite.tap()
+        XCTAssertTrue(app.staticTexts["Favorites on this device"].waitForExistence(timeout: 4))
+        app.buttons["switch.open.preview-gmail"].tap()
+        assertThread("Triage Gmail", in: app)
+        app.buttons["Back"].tap()
+        XCTAssertTrue(shortcut.waitForExistence(timeout: 5))
+        shortcut.tap()
+        XCTAssertTrue(app.staticTexts["Recently opened"].waitForExistence(timeout: 4))
+        XCTAssertTrue(app.buttons["switch.more"].exists)
+        XCTAssertFalse(app.buttons["switch.open.preview-weekend"].exists)
+        XCTAssertFalse(app.searchFields.firstMatch.exists)
+        recordScreenshot("Favorites and recently opened", in: app)
+        app.buttons["switch.more"].tap()
+        XCTAssertTrue(app.buttons["switch.open.preview-weekend"].waitForExistence(timeout: 4))
+        app.buttons["Done"].tap()
+        app.terminate()
+        let again = launchPreview(standalone: true)
+        again.buttons["roster-shortcuts"].tap()
+        XCTAssertTrue(again.staticTexts["Favorites on this device"].waitForExistence(timeout: 5))
+        XCTAssertFalse(again.buttons["Clear recents"].exists)
+        again.buttons["switch.recent.menu"].tap()
+        again.buttons["Clear recents"].tap()
+        XCTAssertFalse(again.staticTexts["Recently opened"].exists)
+        XCTAssertTrue(again.buttons["switch.star.preview-icloud"].label.hasPrefix("Remove"))
+        again.buttons["switch.open.preview-icloud"].tap()
+        assertThread("Triage iCloud", in: again)
+        again.buttons["Back"].tap()
+        again.buttons["roster-shortcuts"].tap()
+        again.buttons["switch.star.preview-icloud"].tap()
+        XCTAssertFalse(again.staticTexts["Favorites on this device"].exists)
+        again.buttons["Done"].tap()
+        again.buttons["Settings"].tap()
+        XCTAssertTrue(again.navigationBars["Settings"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testQuickSwitchOnPairedRoster() {
+        let app = launchPreview()
+        app.buttons["roster-shortcuts"].tap()
+        if !app.buttons["switch.open.preview-gmail"].waitForExistence(timeout: 2) {
+            app.buttons["switch.more"].tap()
+        }
+        XCTAssertTrue(app.buttons["switch.open.preview-gmail"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Settings"].exists && app.buttons["Settings"].isHittable)
+        app.buttons["switch.open.preview-gmail"].tap()
+        assertThread("Triage Gmail", in: app)
+    }
+
+    @MainActor
     func testBackCenterReturnsToRosterWithFocusedComposer() async throws {
         let app = launchPreview()
         openGmail(in: app)
@@ -35,6 +96,10 @@ final class ThreadNavigationUITests: XCTestCase {
         app.buttons["thread-switcher"].tap()
         let iCloud = app.buttons["thread-preview-icloud"]
         XCTAssertTrue(iCloud.waitForExistence(timeout: 5))
+        let gmail = app.buttons["thread-preview-gmail"]
+        XCTAssertTrue(gmail.label.contains("Working"))
+        XCTAssertTrue(gmail.isSelected)
+        XCTAssertGreaterThanOrEqual(gmail.frame.height, 44)
         XCTAssertTrue(iCloud.label.contains("Unread"))
         XCTAssertTrue(app.buttons["thread-preview-weekend"].label.contains("Queued"))
         XCTAssertFalse(app.buttons["thread-preview-routine"].exists)

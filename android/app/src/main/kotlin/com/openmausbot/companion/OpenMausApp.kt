@@ -6,6 +6,7 @@ import androidx.lifecycle.ProcessLifecycleOwner
 import com.openmausbot.companion.audio.VoicePreviewPlayer
 import com.openmausbot.companion.audio.VoiceNotePlayer
 import com.openmausbot.companion.avatar.AvatarImageStore
+import com.openmausbot.companion.core.Connection
 import com.openmausbot.companion.core.Session
 import com.openmausbot.companion.discovery.NsdDiscovery
 import com.openmausbot.companion.lifecycle.AlwaysOnConnectionService
@@ -18,6 +19,7 @@ import com.openmausbot.companion.permissions.CompanionPermissions
 import com.openmausbot.companion.pdf.isPdfSandboxProcess
 import com.openmausbot.companion.sharing.ShareInbox
 import com.openmausbot.companion.storage.AlwaysOnPreferences
+import com.openmausbot.companion.storage.ChatPreferences
 import com.openmausbot.companion.storage.DataStoreConnectionStore
 import com.openmausbot.companion.storage.OnboardingPreferences
 import com.openmausbot.companion.storage.KeystoreTokenStore
@@ -84,6 +86,21 @@ class OpenMausApp : Application() {
         avatars = AvatarImageStore(fetch = session::avatarData)
         voicePreview = VoicePreviewPlayer(this)
         voiceNotes = VoiceNotePlayer(this)
+
+        appScope.launch {
+            val preferences by lazy { ChatPreferences(this@OpenMausApp) }
+            var known = emptyList<Connection>()
+            session.connections.collect { saved ->
+                for (prior in known) {
+                    val retained = saved.any {
+                        it.id == prior.id && it.serverEnvironmentId == prior.serverEnvironmentId &&
+                            it.localPairingId == prior.localPairingId
+                    }
+                    if (!retained) preferences.shortcuts(prior).forget()
+                }
+                known = saved
+            }
+        }
 
         appScope.launch {
             session.status

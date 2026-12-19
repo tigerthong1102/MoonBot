@@ -4,11 +4,12 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 import { advisoryPrefix, roomQuestion } from "@/lib/replies";
+import { KenCycle } from "./KenCycle";
 import { CouncilPicker } from "./CouncilPicker";
 
 import { boardRoster } from "./KenBoardSetup";
 import { RoomMoreMenu } from "./RoomMoreMenu";
-import { taskPhase } from "./KenTaskStatus";
+import { KenTaskStatus, statusAvailable, taskPhase } from "./KenTaskStatus";
 import type { Group, GroupTask } from "@/state/store";
 
 vi.mock("./room-feed/use-room-feed", () => ({ useRoomFeed: () => false }));
@@ -77,6 +78,127 @@ it("shows the current task only, keeps stale edits out and never calls a reply c
     expect(dialog.querySelector("[role=alert]")).not.toBeNull();
     expect(dialog.querySelector("textarea")!.disabled).toBe(true);
   } finally { root.unmount(); container.remove(); }
+});
+
+it("binds operating reviews to the visible task when the group is focused elsewhere", async () => {
+  const root = createRoot(document.createElement("div"));
+  const group = { id: "team", threadId: "main", name: "Scope", kenBoardState: "ready", kenReviewsAvailable: true } as Group;
+  const task = { threadId: "fork", title: "Displayed", createdAt: 123 } as GroupTask;
+  try {
+    vi.stubGlobal("ogb", { platform: "darwin" });
+    save.mockResolvedValue({ seats: [] });
+    flushSync(() => root.render(createElement(KenTaskStatus, { group, task, close() {}, messages: [] })));
+    const review = document.querySelector<HTMLDetailsElement>("dialog details")!;
+    flushSync(() => { review.open = true; review.dispatchEvent(new Event("toggle")); });
+    await vi.waitFor(() => expect(save).toHaveBeenCalledWith("/api/ken-reviews/team/fork"));
+    expect(save).not.toHaveBeenCalledWith("/api/ken-reviews/team/main");
+  } finally {
+    root.unmount();
+    vi.unstubAllGlobals();
+    save.mockReset();
+  }
+});
+
+it("keeps an existing review manageable without a CEO and hides unsupported workspaces", async () => {
+  const root = createRoot(document.createElement("div"));
+  const task = { threadId: "fork", title: "Displayed", createdAt: 123 } as GroupTask;
+  const show = (enabled?: boolean, closedAt?: number) => {
+    const group = { id: "team", threadId: "main", name: "Scope", kenBoardState: "none", kenReviewsAvailable: enabled } as Group;
+    flushSync(() => root.render(createElement(KenTaskStatus, { group, task: { ...task, closedAt }, close() {}, messages: [] })));
+    return document.querySelector<HTMLDetailsElement>("dialog details");
+  };
+  try {
+    vi.stubGlobal("ogb", { platform: "darwin" });
+    save.mockReset();
+    expect(show()).toBeNull();
+    expect(show(false, 1234)).toBeNull();
+    expect(save).not.toHaveBeenCalled();
+    save.mockResolvedValue({ seats: [], schedule: { state: "blocked", members: [], due: Date.now(),
+      config: { goal: "Retain", staff: [], advisers: [], chair: "former-ceo" } } });
+    const review = show(true)!;
+    flushSync(() => { review.open = true; review.dispatchEvent(new Event("toggle")); });
+    await vi.waitFor(() => expect(review.querySelectorAll("button").length).toBeGreaterThanOrEqual(3));
+    expect(save).toHaveBeenCalledWith("/api/ken-reviews/team/fork");
+    expect(show(false)).toBeNull();
+    vi.stubGlobal("ogb", { platform: "darwin", remoteClient: { active: true } });
+    expect(show(true)).toBeNull();
+  } finally {
+    root.unmount();
+    vi.unstubAllGlobals();
+    save.mockReset();
+  }
+});
+
+it("offers only removal for archived reviews even when the last snapshot predates archival", async () => {
+  const root = createRoot(document.createElement("div"));
+  const task = { threadId: "fork", title: "Archived review", createdAt: 123, archivedAt: 999 } as GroupTask;
+  const group = { id: "team", threadId: "fork", name: "Scope", tasks: [task], kenReviewsAvailable: true } as Group;
+  try {
+    vi.stubGlobal("ogb", { platform: "darwin", remoteClient: { active: true } });
+    expect(statusAvailable(group, task)).toBe(false);
+    vi.stubGlobal("ogb", { platform: "darwin" });
+    expect(statusAvailable(group, task)).toBe(true);
+    expect(statusAvailable({ ...group, dm: true }, task)).toBe(false);
+    expect(statusAvailable({ ...group, kenReviewsAvailable: false }, task)).toBe(false);
+    save.mockResolvedValue({ seats: [], schedule: { state: "waiting", members: [], due: Date.now(),
+      config: { goal: "Record", staff: [], advisers: [], chair: "former-ceo" } } });
+    flushSync(() => root.render(createElement(KenTaskStatus, { group, task, close() {}, messages: [] })));
+    const review = document.querySelector<HTMLDetailsElement>("dialog details")!;
+    flushSync(() => { review.open = true; review.dispatchEvent(new Event("toggle")); });
+    await vi.waitFor(() => expect(review.querySelector("button")).not.toBeNull());
+    expect(taskPhase(task)).toBe("kenGoal.archived");
+    expect(review.querySelectorAll("button")).toHaveLength(1);
+    expect(document.querySelectorAll("dialog footer button")).toHaveLength(1);
+    flushSync(() => review.querySelector("button")!.click());
+    expect(review.querySelectorAll("button")).toHaveLength(2);
+  } finally {
+    root.unmount();
+    vi.unstubAllGlobals();
+    save.mockReset();
+  }
+});
+
+it("allows the owner to replace removed staff and advisers without silently appointing anyone", async () => {
+  const node = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(node);
+  try {
+    vi.stubGlobal("ogb", { platform: "darwin" });
+    const seats = ["ken", "retained", "new-ops", "original", "new-adviser"].map(id => ({
+      id, name: id, specialty: id, model: "selected-" + id, connection: "current", instance: "source", chair: id === "ken",
+    }));
+    save.mockResolvedValue({ seats, schedule: { state: "paused", due: Date.now(), members: seats,
+      config: { chair: "ken", staff: ["retained", "removed-ops"], advisers: ["original", "removed-seat"],
+        goal: "Margin", unit: "EUR", warning: 8, everyDays: 30, seats: 2 } } });
+    flushSync(() => root.render(createElement(KenCycle, { group: { id: "team" } as Group, threadId: "fork", closed: false })));
+    const review = node.querySelector("details")!;
+    flushSync(() => { review.open = true; review.dispatchEvent(new Event("toggle")); });
+    await vi.waitFor(() => expect(node.querySelector("button")).toBeTruthy());
+    flushSync(() => node.querySelector("button")!.click());
+    const saveButton = node.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    expect(saveButton.disabled).toBe(true);
+    const sections = node.querySelectorAll("form section");
+    const choose = (index: number, id: string) => {
+      const el = Array.from(sections[index]!.querySelectorAll("label")).find(l => l.querySelector("bdi")?.textContent === id)!;
+      const input = el.querySelector("input")!;
+      expect(input.checked).toBe(false);
+      flushSync(() => input.click());
+    };
+    choose(0, "new-ops");
+    expect(saveButton.disabled).toBe(true);
+    choose(1, "new-adviser");
+    expect(saveButton.disabled).toBe(false);
+    flushSync(() => node.querySelector("form")!.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true })));
+    await vi.waitFor(() => expect(node.querySelector("form")).toBeNull());
+    const sent = JSON.parse(save.mock.calls.find(call => call[1]?.method === "POST")![1].body);
+    expect(sent.data.staff).toEqual(["retained", "new-ops"]);
+    expect(sent.data.advisers).toEqual(["original", "new-adviser"]);
+    expect(sent.approval.map((p: { id: string }) => p.id)).toEqual(seats.map(p => p.id));
+  } finally {
+    root.unmount();
+    node.remove();
+    vi.unstubAllGlobals();
+    save.mockReset();
+  }
 });
 
 it("activates with one switch, preserves the question and requires a successful setup before enabling", async () => {

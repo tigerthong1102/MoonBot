@@ -182,11 +182,7 @@ struct ChatListView: View {
 
     private var header: some View {
         HStack(alignment: .center) {
-            ProfileAvatar(name: session.connection?.name ?? "You", size: 30)
-                .frame(width: 44, height: 44)
-                .glassCapsule(interactive: false)
-                .accessibilityLabel(session.connection.map { LocalizedStringKey("Connected to \($0.name)") }
-                    ?? "Connected to your computer")
+            RosterShortcuts { path.append($0) }
 
             Spacer(minLength: 8)
 
@@ -263,12 +259,30 @@ struct ChatListView: View {
                 let items = work.filter { $0.kind == kind }
                 if !items.isEmpty {
                     sectionLabel(kind == .needsYou ? Text("Needs you") : Text("Working"))
+                        .padding(.vertical, 6)
                     ForEach(items) { update in
                         NavigationLink(value: update.chat) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(verbatim: update.chat.name).font(.headline)
-                                Text(verbatim: update.chat.threadTitle).foregroundStyle(.secondary).lineLimit(2)
+                            HStack(spacing: 12) {
+                                VStack(alignment: .leading, spacing: 3) {
+                                    let title = update.chat.threadTitle
+                                    Text(verbatim: title.isEmpty ? update.chat.name : title)
+                                        .font(.body.weight(.medium))
+                                        .lineLimit(2)
+                                    if !title.isEmpty && title != update.chat.name {
+                                        Text(verbatim: update.chat.name)
+                                            .font(.subheadline)
+                                            .foregroundStyle(Color.primary.opacity(0.68))
+                                            .lineLimit(1)
+                                    }
+                                }
+                                .multilineTextAlignment(.leading)
+                                Spacer(minLength: 0)
+                                Image(systemName: "chevron.forward")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(Color.secondary)
+                                    .accessibilityHidden(true)
                             }
+                            .padding(.vertical, 8)
                             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                             .contentShape(Rectangle())
                         }

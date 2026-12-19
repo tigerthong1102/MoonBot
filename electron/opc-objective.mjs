@@ -1,4 +1,5 @@
 import {marketGuidance} from "../apps/ai-pilot/opc-market-guidance.mjs";
+import {balanceEvidence,checkedBalance} from "./opc-balance.mjs";
 import {selectionTask,selectionTotals} from "./opc-selection.mjs";
 import {businessContext,businessGuidance} from "../apps/ai-pilot/opc-roles.js";
 import {approveTrial,initiative,leadCompany,recordResult} from "./opc-initiative.mjs";
@@ -297,6 +298,9 @@ export function localObjectives(http,execute,skillRoot) {
             system += " " + businessGuidance(record.profile);
           }
         }
+        // This role must never receive private questions outside its existing scope.
+        const marketHistory=meeting?[objective.goal,...(data.earlierQuestions??[]),
+          data.previous?.question,...(data.shared??[]).map(turn=>turn.question)]:[];
         const selection=role==="ken" && objective.autoTeam && !copy && !objective.skill && !objective.initiative &&
           keys.length===1 && keys[0]==="answer" && !data.outcome && selectionTask(data,record.profile.locale);
         if (selection) {
@@ -336,7 +340,7 @@ export function localObjectives(http,execute,skillRoot) {
           keys=["answer","candidates"];
           constraints={candidates:{type:"array",items:{type:"string",maxLength:340},maxItems:3}};
         }
-        messages[0].content+=companyLanguageRule(record.profile.locale)+marketGuidance(meeting?objective.room?.at(-1)?.question:objective.goal,market);
+        messages[0].content+=companyLanguageRule(record.profile.locale)+marketGuidance(meeting?objective.room?.at(-1)?.question:objective.goal,market,marketHistory);
         check(Buffer.byteLength(JSON.stringify(messages))<11000,"opc_limit");
         current();
         const parent=objective.initiative ? objective.calls.findLast(c=>c.role==="ken") : objective.calls[objective.autoTeam && !objective.reuse?1:0];
@@ -365,10 +369,18 @@ export function localObjectives(http,execute,skillRoot) {
       }
       if (objective.initiative) return await leadCompany({profile:record.profile,readJob:()=>objective,ask,save,mentionsOffer});
       const assess=(response,goal,found=objective.found??[])=>{
-        const summary=reviewAdvice(response,record.profile.locale==="vi",
-          value=>advisoryOffer(value,goal,objective.independent?undefined:record.profile.product),[goal,...found.map(note=>note.text)].join("\n"),
-          objective.independent?{...record.profile,product:undefined,audience:undefined}:record.profile,reportedOutcome(objective.measurements?.at(-1)??objective.outcome),goal,objective.locality,{businessType:sharedBusinessType});
-        if (!summary.replaced && response[selectionTotals]) {
+        const outcome=reportedOutcome(objective.measurements?.at(-1)??objective.outcome);
+        const count=!outcome && !objective.skill && checkedBalance(meeting?objective.room.at(-1).question:objective.goal);
+        const sources=[goal,...found.map(note=>note.text)];
+        if(count)sources.push(count);
+        else if(meeting && !outcome && !objective.skill){
+          const evidence=balanceEvidence(objective.room.at(-2),objective.room.at(-1).question,response.answer);
+          if(evidence)sources.push(evidence);
+        }
+        const summary=reviewAdvice(count?{answer:count}:response,record.profile.locale==="vi",
+          value=>advisoryOffer(value,goal,objective.independent?undefined:record.profile.product),sources.join("\n"),
+          objective.independent?{...record.profile,product:undefined,audience:undefined}:record.profile,outcome,goal,objective.locality,{businessType:sharedBusinessType});
+        if (!count && !summary.replaced && response[selectionTotals]) {
           const lines=summary.decision.split("\n");
           lines.splice(1,0,response[selectionTotals]);
           summary.decision=lines.join("\n");

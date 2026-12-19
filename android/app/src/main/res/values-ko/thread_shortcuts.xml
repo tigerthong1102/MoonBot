@@ -1,0 +1,11 @@
+<resources>
+    <string name="switch_title">빠른 전환</string>
+    <string name="switch_saved">이 기기의 즐겨찾기</string>
+    <string name="switch_recent">최근에 연 대화</string>
+    <string name="switch_save">즐겨찾기에 추가</string>
+    <string name="switch_remove">즐겨찾기에서 삭제</string>
+    <string name="switch_clear">최근 목록 지우기</string>
+    <string name="switch_empty">아직 대화가 없습니다</string>
+    <string name="switch_no_match">검색 결과가 없습니다</string>
+    <string name="switch_more">다른 대화</string>
+</resources>

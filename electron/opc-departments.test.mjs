@@ -38,6 +38,7 @@ async function setup(lead="film",request=goal,post,matches,extra,company=profile
     const input=JSON.parse(opts.body);
     if (url.endsWith("show")) return Response.json({details:{format:"gguf"},model_info:{"general.architecture":"llama"}});
     const data=JSON.parse(input.messages[1].content);
+    page.lastSystem=input.messages[0].content;
     calls.push({model:input.model,data,keys:Object.keys(input.format.properties)});
     if (data.skillReference) calls.at(-1).brief=input.messages[0].content;
     const answer=Object.fromEntries(Object.entries(input.format.properties).map(([key,field])=>
@@ -1424,6 +1425,44 @@ it("can quote a follow-up commitment explicitly supplied by the owner",async()=>
   const promise="We will send the sample on request.";
   const {job}=await setup("ken","Write a note that includes: "+promise+" Do not mention travel.",promise);
   expect(job.summary.decision).toBe(promise);
+});
+
+it("checks a new balance against this question without trusting the draft or polluting later turns",async()=>{
+  const {store,execute,job,page}=await setup("ken","Write a welcome.");
+  let data={objective:job,revision:execute.revision};
+  async function ask(question,answer) {
+    page.reply=answer;
+    data=(await store.run({...execute,action:"kenMeet",target:"ken",limit:data.objective.limit+1,
+      question,revision:data.revision})).data;
+    return data.objective.room.at(-1);
+  }
+  const count=await ask("We had 18 boxes of mangoes, shipped 6 boxes, received 4. How many boxes are there?","16 boxes of mangoes.");
+  expect(count).toMatchObject({status:"answered",answer:"18 − 6 + 4 = 16 boxes"});
+  const reconcile=await ask("Which records should I reconcile for that count?","Compare the expected 16 boxes with a physical count.");
+  expect(reconcile.status).toBe("answered");
+  expect((await ask("How many labels?","16 labels.")).status).toBe("unverified");
+  const shares=await ask("I held 40 shares of ABC, bought 6, sold 2. How many shares remain?","40 shares.");
+  expect(shares).toMatchObject({status:"answered",answer:"40 + 6 − 2 = 44 shares"});
+});
+
+it("uses owner market history for provider follow-ups without promoting assistant answers",async()=>{
+  const {store,execute,job,page}=await setup("ken","Write a welcome.");
+  let data={objective:job,revision:execute.revision};
+  async function ask(question,answer) {
+    page.reply=answer;
+    data=(await store.run({...execute,action:"kenMeet",target:"ken",limit:data.objective.limit+1,
+      question,revision:data.revision})).data;
+    return page.lastSystem;
+  }
+  await ask("Suggest a topic.","US stocks");
+  expect(await ask("Please explain.","Clarify the scope.")).not.toContain("official broker");
+  await ask("Help me start investing for retirement.","Consider the risks.");
+  expect(await ask("Which provider should I connect?","Choose a demo.")).toContain("official broker");
+  expect(await ask("What access is needed?","Only read access.")).toContain("never authorizes real orders");
+  expect(page.lastSystem).not.toContain("Help me start investing");
+  expect(await ask("Compare stock prices from our wholesale suppliers.","Compare equivalent units.")).not.toContain("official broker");
+  const separate=await setup("ken","Which provider should I connect?");
+  expect(separate.page.lastSystem).not.toContain("official broker");
 });
 
 it("validates continued edits against owner facts without resending the full conversation",async()=>{

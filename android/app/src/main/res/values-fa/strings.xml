@@ -609,4 +609,6 @@
     <string name="settings_unpaired">این تلفن با هیچ رایانه‌ای جفت نشده است.</string>
     <string name="settings_always_on">روشن</string>
     <string name="usage_plan_draft">تهیهٔ پیش‌نویس پاسخ با استفاده از سهمیهٔ طرح</string>
+    <string name="pairing_camera_denied">برای اسکن کد QR جفت‌سازی که StartupBot نشان می‌دهد، اجازهٔ دسترسی به دوربین را بدهید. یا برگردید و نشانی و کد را دستی وارد کنید.</string>
+    <string name="pairing_camera_failed">دوربین در اینجا باز نشد. با برنامهٔ دوربین گوشی کد QR را اسکن کنید یا نشانی و کد را دستی وارد کنید.</string>
 </resources>

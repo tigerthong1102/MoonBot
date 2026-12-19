@@ -609,4 +609,6 @@
     <string name="settings_unpaired">此手機尚未與電腦配對。</string>
     <string name="settings_always_on">已開啟</string>
     <string name="usage_plan_draft">使用方案額度草擬回覆</string>
+    <string name="pairing_camera_denied">請允許使用相機，以掃描 StartupBot 顯示的配對 QR 碼。也可以返回上一頁，手動輸入位址和配對碼。</string>
+    <string name="pairing_camera_failed">無法啟動相機。請試著用手機的相機應用程式掃描 QR 碼，或手動輸入位址和配對碼。</string>
 </resources>

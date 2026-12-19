@@ -609,4 +609,6 @@
     <string name="settings_unpaired">このスマートフォンはパソコンとペアリングされていません。</string>
     <string name="settings_always_on">オン</string>
     <string name="usage_plan_draft">プランの利用枠で返信案を作成</string>
+    <string name="pairing_camera_denied">StartupBot に表示されたペアリング用 QR コードを読み取るには、カメラへのアクセスを許可してください。前の画面に戻ってアドレスとコードを手入力することもできます。</string>
+    <string name="pairing_camera_failed">カメラを起動できませんでした。スマートフォンのカメラアプリで QR コードを読み取るか、アドレスとコードを手入力してください。</string>
 </resources>

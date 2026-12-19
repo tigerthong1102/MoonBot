@@ -609,4 +609,6 @@
     <string name="settings_unpaired">此手机尚未与电脑配对。</string>
     <string name="settings_always_on">已开启</string>
     <string name="usage_plan_draft">使用套餐额度起草回复</string>
+    <string name="pairing_camera_denied">请允许访问相机，以扫描 StartupBot 显示的配对二维码。也可以返回上一步，手动输入地址和配对码。</string>
+    <string name="pairing_camera_failed">无法启动相机。请尝试用手机的相机应用扫描二维码，或手动输入地址和配对码。</string>
 </resources>

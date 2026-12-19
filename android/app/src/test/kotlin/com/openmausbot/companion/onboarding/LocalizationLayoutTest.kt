@@ -29,6 +29,8 @@ import androidx.compose.ui.unit.dp
 import com.openmausbot.companion.R
 import com.openmausbot.companion.core.Connection
 import com.openmausbot.companion.ui.MobileChatEntry
+import com.openmausbot.companion.ui.CameraAccess
+import com.openmausbot.companion.ui.ScannerLayout
 import com.openmausbot.companion.ui.BotPickerHeader
 import com.openmausbot.companion.ui.LocalCompanion
 import com.openmausbot.companion.ui.MobileFormDialog
@@ -53,6 +55,105 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [34], qualifiers = "w320dp-h540dp")
 class LocalizationLayoutTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+
+    private fun checkText(language: String, text: String, scroll: Boolean = true) {
+        val node = compose.onNodeWithText(text, useUnmergedTree = true)
+        if (scroll) node.performScrollTo()
+        node.assertIsDisplayed()
+        val results = mutableListOf<TextLayoutResult>()
+        node.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(results) }
+        val layout = results.single()
+        assertFalse(layout.didOverflowHeight, "$language $text")
+        assertEquals(text.length, layout.getLineEnd(layout.lineCount - 1), "$language $text")
+        for (line in 0 until layout.lineCount) {
+            assertFalse(layout.isLineEllipsized(line), "$language $text")
+            val lineWidth = layout.getLineRight(line) - layout.getLineLeft(line)
+            assertTrue(lineWidth <= layout.size.width + 1f, "$language $text $lineWidth vs ${layout.size.width}")
+        }
+    }
+
+    @Test fun scannerActionsStayReachableAtLargeTypeAcrossLanguages() = scannerLayout(320, listOf(520, 280))
+
+    @Test @Config(qualifiers = "w540dp-h320dp-land")
+    fun scannerActionsInLandscape() = scannerLayout(540, listOf(320))
+
+    private fun scannerLayout(width: Int, heights: List<Int>) {
+        val activity = compose.activity
+        val tag = mutableStateOf("en")
+        val access = mutableStateOf(CameraAccess.UNKNOWN)
+        val failed = mutableStateOf(false)
+        val height = mutableStateOf(heights.first())
+        var settings = 0
+        var cancels = 0
+        fun localized(language: String) = activity.createConfigurationContext(
+            android.content.res.Configuration(activity.resources.configuration).apply {
+                setLocale(java.util.Locale.forLanguageTag(language))
+            },
+        )
+        compose.setContent {
+            val context = localized(tag.value)
+            val configuration = context.resources.configuration
+            val rtl = configuration.layoutDirection == android.view.View.LAYOUT_DIRECTION_RTL
+            CompositionLocalProvider(
+                LocalDensity provides Density(LocalDensity.current.density, 1.5f),
+                androidx.compose.ui.platform.LocalLayoutDirection provides
+                    if (rtl) androidx.compose.ui.unit.LayoutDirection.Rtl else androidx.compose.ui.unit.LayoutDirection.Ltr,
+                androidx.compose.ui.platform.LocalContext provides context,
+                androidx.compose.ui.platform.LocalConfiguration provides configuration,
+            ) {
+                Box(Modifier.size(width.dp, height.value.dp)) {
+                    ScannerLayout(
+                        access.value, failed.value,
+                        onCancel = { cancels++ },
+                        openSettings = { settings++ },
+                    ) { error("No camera expected") }
+                }
+            }
+        }
+        for (language in "en de es fr hi ja pt-BR zh zh-TW uk vi tr pl ru it ko id th fa".split(" ")) {
+            val context = localized(language)
+            fun item(id: Int) = compose.onNodeWithText(context.getString(id))
+            fun visibleText(id: Int) = checkText(language, context.getString(id))
+            for (h in heights) {
+                compose.runOnIdle {
+                    tag.value = language
+                    height.value = h
+                    access.value = CameraAccess.UNKNOWN
+                    failed.value = false
+                    cancels = 0
+                    settings = 0
+                }
+                val cancel = item(R.string.ui_cancel).assertIsDisplayed().getUnclippedBoundsInRoot()
+                val title = item(R.string.ui_scan_qr_code).assertIsDisplayed().getUnclippedBoundsInRoot()
+                assertTrue(cancel.bottom - cancel.top >= 48.dp, "$language $cancel")
+                assertTrue(maxOf(title.bottom, cancel.bottom) <= h.dp, "$language $title")
+                if (language == "fa") assertTrue(title.right < cancel.left, "$language $title $cancel")
+                else assertTrue(cancel.right < title.left, "$language $title $cancel")
+                checkText(language, context.getString(R.string.ui_scan_qr_code), scroll = false)
+                checkText(language, context.getString(R.string.ui_cancel), scroll = false)
+                visibleText(R.string.ui_requesting_camera_access)
+                visibleText(R.string.ui_allow_camera_access_to_scan_the_pairing_qr_code_shown_by_startup)
+                compose.runOnIdle { access.value = CameraAccess.DENIED }
+                visibleText(R.string.ui_camera_access_needed)
+                visibleText(R.string.pairing_camera_denied)
+                val button = item(R.string.ui_open_settings).performScrollTo().assertIsDisplayed().assertIsEnabled()
+                val bounds = button.getUnclippedBoundsInRoot()
+                assertTrue(bounds.bottom - bounds.top >= 48.dp, "$language $bounds")
+                assertTrue(bounds.left >= 23.dp && bounds.right <= (width - 23).dp, "$language $bounds")
+                button.performClick()
+                compose.runOnIdle {
+                    assertEquals(1, settings)
+                    failed.value = true
+                    access.value = CameraAccess.GRANTED
+                }
+                visibleText(R.string.ui_scanner_unavailable)
+                visibleText(R.string.pairing_camera_failed)
+                item(R.string.ui_open_settings).assertDoesNotExist()
+                item(R.string.ui_cancel).assertIsDisplayed().performClick()
+                compose.runOnIdle { assertEquals(1, cancels) }
+            }
+        }
+    }
 
     @Test fun shareActionsAndFileLimitsRespectEachLocaleAtLargeType() {
         val activity = compose.activity
@@ -253,21 +354,7 @@ class LocalizationLayoutTest {
         assertEquals(direction, localized.resources.configuration.layoutDirection, tag)
         val slogan = localized.getString(R.string.ui_onboardingcopy_welcome_subtitle)
         if (tag != "en") assertNotEquals("Build Your AI Team", slogan, tag)
-        fun assertCompleteText(id: Int) {
-            val text = localized.getString(id)
-            val node = compose.onNodeWithText(text, useUnmergedTree = true)
-            node.performScrollTo().assertIsDisplayed()
-            val results = mutableListOf<TextLayoutResult>()
-            node.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(results) }
-            val layout = results.single()
-            assertFalse(layout.didOverflowHeight, "$tag $text")
-            assertEquals(text.length, layout.getLineEnd(layout.lineCount - 1), "$tag $text")
-            for (line in 0 until layout.lineCount) {
-                assertFalse(layout.isLineEllipsized(line), "$tag $text")
-                val width = layout.getLineRight(line) - layout.getLineLeft(line)
-                assertTrue(width <= layout.size.width + 1f, "$tag $text $width vs ${layout.size.width}")
-            }
-        }
+        fun assertCompleteText(id: Int) = checkText(tag, localized.getString(id))
         val actions = mutableListOf(R.string.ui_onboardingcopy_welcome_connect, R.string.ui_not_now)
         val mobile = localized.getString(R.string.startupbot_mobile_origin).isNotEmpty()
         if (mobile) actions += R.string.mobile_standalone_chat

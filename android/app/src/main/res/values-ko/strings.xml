@@ -609,4 +609,6 @@
     <string name="settings_unpaired">이 휴대전화는 컴퓨터와 페어링되지 않았습니다.</string>
     <string name="settings_always_on">켜짐</string>
     <string name="usage_plan_draft">요금제 한도를 사용해 답장 초안 작성</string>
+    <string name="pairing_camera_denied">StartupBot에 표시된 페어링 QR 코드를 스캔하려면 카메라 접근을 허용하세요. 이전 화면으로 돌아가 주소와 코드를 직접 입력해도 됩니다.</string>
+    <string name="pairing_camera_failed">카메라를 실행할 수 없습니다. 휴대전화의 카메라 앱으로 QR 코드를 스캔해 보거나 주소와 코드를 직접 입력하세요.</string>
 </resources>

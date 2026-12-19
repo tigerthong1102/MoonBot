@@ -609,4 +609,6 @@
     <string name="settings_unpaired">Este teléfono no está vinculado a ningún equipo.</string>
     <string name="settings_always_on">Activada</string>
     <string name="usage_plan_draft">Redactar una respuesta con la cuota de IA del plan</string>
+    <string name="pairing_camera_denied">Permite el acceso a la cámara para escanear el código QR de vinculación que muestra StartupBot. O vuelve atrás e introduce la dirección y el código manualmente.</string>
+    <string name="pairing_camera_failed">No se pudo iniciar la cámara aquí. Prueba a escanear el código QR con la app Cámara del teléfono o introduce la dirección y el código manualmente.</string>
 </resources>

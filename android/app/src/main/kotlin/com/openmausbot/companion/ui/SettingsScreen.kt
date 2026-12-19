@@ -162,8 +162,6 @@ fun SettingsScreen(
                 }
             }
 
-            SettingsSection(stringResource(R.string.reading_title)) { ReadingSettings() }
-
             SettingsSection(stringResource(R.string.ui_computer)) {
                 val bound = connection
                 if (bound != null) {
@@ -278,6 +276,10 @@ fun SettingsScreen(
                         stringResource(R.string.settings_background_off)
                     },
                 )
+            }
+
+            if (LocalReading.current != null) {
+                SettingsSection(stringResource(R.string.reading_title)) { ReadingSettings() }
             }
 
             SettingsSection(stringResource(R.string.ui_chat)) {

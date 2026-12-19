@@ -881,6 +881,11 @@
       "category": "A",
       "sha256": "17fc96d8a25e5cb41edf196e4770bed2d14b232f9058ab7f4aab1c50a25c3d5f",
       "evidence": "Animal names and local search aliases. Unicode CLDR data under Unicode-3.0, Wikidata labels under CC0, with editorial changes. Retain public/animals/UNICODE-LICENSE.txt. See BRANDING_AUDIT.md."
+    },
+    "android/settings.gradle.kts": {
+      "category": "A",
+      "sha256": "81678612613bd735ad9ed7f39b9af855ad57e16dc665fac48f1f8011238b54a1",
+      "evidence": "PR 611, 026cf236fd4b391eb2a2e2b3c732362233e86793. Only pluginManagement changes. Google Maven first, then the existing Google-hosted Central mirror. The cold buildEnvironment graph matches the original 326 lines (SHA-256 d32863d10f2f4b7ec051abfed7632bc203c7d1f4cfef6798e463965b5f9bd5c5). All 109 JARs, 167 POMs and 28 module files matched the baseline cache by SHA-256. Application repositories and versions unchanged."
     }
   },
   "imports": {},
@@ -985,6 +990,20 @@
         "category": "A",
         "sha256": "19470c44648a5b1ffa2d7b63de93ad8cfe704595020d9bacb8a38aa722dab889",
         "evidence": "ZXing Core 3.5.4 Apache-2.0, Maven Central JAR 71de5d89341b5fcf5dd89da7f44e84d825d0e084cdf3ec77c9abe26b0f0ceb13. Retain existing AndroidX versions. Adds the shared animal gallery assets and animal dictionary directories only. See BRANDING_AUDIT.md."
+      }
+    },
+    "514161d462cfb8bd4816871c91c4594c6ce9dce6": {
+      "electron-builder.yml": {
+        "category": "A",
+        "sha256": "2053966310d5cc26141e99a7e82806efe8f0727441d1427090ec81463694d750",
+        "evidence": "Historical merge of main 63fc42506250d615e22568c026d8708f26f90bc9. Identical blob 19fc1a84ef5d82f5bd73638fd4785668f7f59563 adds the three local account UI modules from PR 614. Superseded by the current notice packaging. History only."
+      }
+    },
+    "265126c8b5d9ee18c3db80c3018c463a6039f51c": {
+      "android/app/build.gradle.kts": {
+        "category": "C",
+        "sha256": "41e6bb1ff4177779f747c602d097cf206e400de4dc4b38576eb7258d337c5b3b",
+        "evidence": "Historical merge of main effd97d813bcd820812dcffb0f4c8dd8e9f1e5b5, blob 6ee62889177d0182a552c1910cb55ff3621a5f21. PR 622 added Firebase Analytics 23.2.0. This older configuration still named ML Kit. History only. Keep ML Kit excluded and retain the current ZXing and mobile SDK checks for distribution."
       }
     }
   },

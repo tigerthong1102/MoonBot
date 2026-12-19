@@ -4,10 +4,10 @@ import { Loader2, PackageOpen, RefreshCw, Sparkles, X } from "lucide-react";
 import { updaterMessage, useUpdaterState } from "@/lib/updater";
 import { productName } from "../lib/brand";
 import { t } from "@/lib/i18n";
+import { openExternalLink } from "@/lib/app-links";
 import { NoticeToast } from "./NoticeCard";
 
-const primaryAction =
-  "flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-accent py-1.5 text-[13px] font-medium text-white transition-colors disabled:cursor-default disabled:bg-control disabled:text-ink-secondary";
+const primaryAction = "ui-button ui-button-sm ui-button-primary flex-1";
 
 // electron-updater surfaces failures as a whole HTTP dump (status line, every header, stack trace).
 function friendlyError(message?: string): string {
@@ -52,9 +52,10 @@ export function UpdateBanner({ sidebarIndicator = false }: UpdateBannerProps) {
   if (s?.updated && ["idle", "checking", "downloading", "preparing"].includes(s.status)) {
     return <UpdatedLine version={s.updated} onSeen={() => void window.ogb?.updater?.seen?.().catch(() => {})} />;
   }
-  if (!s || s.status === "idle" || s.status === "checking" || s.status === "downloading" || s.status === "preparing") return null;
+  const website = s?.status === "idle" && s.automatic !== false && s.websiteVersion;
+  if (!s || (s.status === "idle" && !website) || s.status === "checking" || s.status === "downloading" || s.status === "preparing") return null;
   if (sidebarIndicator && (s.status === "downloaded" || s.status === "installing")) return null;
-  const key = `${s.status}:${s.version ?? ""}`;
+  const key = `${s.status}:${website || s.version || ""}`;
   if (dismissed === key) return null;
   const updater = window.ogb!.updater!;
 
@@ -62,7 +63,7 @@ export function UpdateBanner({ sidebarIndicator = false }: UpdateBannerProps) {
   // Ubuntu system packages can't be swapped under a running app: the command is copied and a terminal opens.
   const handoff = s.installMode === "handoff";
 
-  const title =
+  const title = website ? t("update.card.title") :
     s.status === "downloaded"
       ? t("update.banner.ready", { app: productName(), version: s.version ?? "" })
       : installing
@@ -72,7 +73,7 @@ export function UpdateBanner({ sidebarIndicator = false }: UpdateBannerProps) {
         : s.status === "handed-off"
           ? t("update.banner.finishInTerminal")
           : t("update.banner.failed");
-  const subtitle =
+  const subtitle = website ? `${productName()} ${website} · startupbot.ai` :
     s.status === "downloaded"
       ? handoff
         ? t("update.banner.copyCommand")
@@ -104,7 +105,8 @@ export function UpdateBanner({ sidebarIndicator = false }: UpdateBannerProps) {
         {!installing && (
           <button
             onClick={() => setDismissed(key)}
-            className="shrink-0 rounded-md p-1 text-ink-secondary hover:bg-control hover:text-ink"
+            className="ui-icon-button ui-button-ghost shrink-0"
+            aria-label={t("update.banner.dismiss")}
             title={t("update.banner.dismiss")}
           >
             <X size={14} />
@@ -119,7 +121,7 @@ export function UpdateBanner({ sidebarIndicator = false }: UpdateBannerProps) {
       )}
 
       {installing && (
-        <div className="mt-2.5 flex gap-2">
+        <div className="mt-2.5 flex flex-wrap gap-2">
           <button
             disabled
             className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-control py-1.5 text-[13px] font-medium text-ink-secondary"
@@ -130,7 +132,15 @@ export function UpdateBanner({ sidebarIndicator = false }: UpdateBannerProps) {
       )}
 
       {!installing && (
-        <div className="mt-2.5 flex gap-2">
+        <div className="mt-2.5 flex flex-wrap gap-2">
+          {website && (
+            <button
+              className={primaryAction}
+              onClick={() => void openExternalLink("https://startupbot.ai/download/").catch(() => {})}
+            >
+              {t("native.viewer.open")}
+            </button>
+          )}
           {s.status === "downloaded" && (
             <button
               onClick={() => {
@@ -176,7 +186,7 @@ export function UpdateBanner({ sidebarIndicator = false }: UpdateBannerProps) {
           <button
             onClick={() => setDismissed(key)}
             disabled={pending !== null}
-            className="rounded-lg px-3 py-1.5 text-[13px] text-ink-secondary hover:bg-control hover:text-ink disabled:opacity-50 disabled:hover:bg-transparent"
+            className="ui-button ui-button-sm ui-button-ghost"
           >
             {t(s.status === "handed-off" || s.retryable === false ? "update.banner.dismiss" : "update.card.later")}
           </button>

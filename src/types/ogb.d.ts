@@ -715,6 +715,7 @@ export interface UpdaterState {
     | "handed-off"
     | "error";
   version?: string;
+  websiteVersion?: string;
   /** the release's notes as published (HTML or Markdown), when the feed has them */
   releaseNotes?: string;
   percent?: number;

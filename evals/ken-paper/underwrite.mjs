@@ -122,13 +122,27 @@ export function gate(fact, result, policy, asOf, priorClose = false) {
   };
 }
 
-export function applyResearch(s, market, asOf, priorClose = false) {
+export function applyResearch(s, market, asOf, priorClose = false, actions = []) {
   const policy = preference(s);
   const records = s.has("companies.json") ? s.get("companies.json") : {};
   for (const [ticker, fact] of Object.entries(market.facts)) {
     const result = records[ticker];
     if (result) assert.equal(ticker, result.ticker);
-    market.facts[ticker] = gate(fact, result, policy, asOf, priorClose);
+    const screened = gate(fact, result, policy, asOf, priorClose);
+    if (
+      result &&
+      actions.some(
+        (a) =>
+          a.ticker === ticker &&
+          a.detail.kind === "split" &&
+          (!result.shareBasis || a.ex >= result.shareBasis),
+      )
+    ) {
+      screened.eligible = false;
+      screened.priceCeiling = 0;
+      screened.business.state = "Split since annual share basis. Reconcile per-share value before buying.";
+    }
+    market.facts[ticker] = screened;
   }
   market.policy = policy;
   market.rule +=
@@ -142,7 +156,11 @@ export async function analyze(s, ticker, date, generate) {
   if (s.has(key)) {
     const cached = s.get(key);
     assert.deepEqual(cached.policy, policy, "Style changed, start a new cohort");
-    return cached;
+    assert.deepEqual(
+      cached.analyst.annual.map((r) => r.end),
+      d.years.map((r) => r.end),
+    );
+    return { ...cached, shareBasis: d.years.at(-1).end };
   }
   const planKey = ticker + "-" + date + "-policy.json";
   if (s.has(planKey)) assert.deepEqual(s.get(planKey), policy, "Style changed during analysis");
@@ -186,6 +204,7 @@ export async function analyze(s, ticker, date, generate) {
   const result = {
     ticker,
     date,
+    shareBasis: d.years.at(-1).end,
     origin: extra.origin,
     policy,
     model: top,
@@ -212,7 +231,8 @@ export async function refresh(s, tickers, date) {
         const age = (Date.parse(date) - Date.parse(old?.date)) / 86400000;
         if (old && age >= 0 && age < 28 && JSON.stringify(policy) === JSON.stringify(old.policy)) {
           const d = s.get(ticker + "-" + old.date + "-history.json");
-          if (!(await newStatement(ticker, date, old.date, d))) continue;
+          if (d.amendmentCheck && old.shareBasis && !(await newStatement(ticker, date, old.date, d)))
+            continue;
         }
         const result = await analyze(s, ticker, date);
         records[ticker] = result;

@@ -89,7 +89,7 @@ export async function cycle(store, op, source, now = Date.now(), generate) {
         return b.frozen || b.stopped;
       });
     if (market.review) await supplement(market, source.news, day, now);
-    applyResearch(store, market, day);
+    applyResearch(store, market, day, false, previous.applied);
     store.put(state, source);
     store.put(key, market);
   }

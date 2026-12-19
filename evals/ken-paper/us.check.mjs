@@ -16,8 +16,8 @@ import {
   examine,
 } from "./equities.mjs";
 import { cycle } from "./us-run.mjs";
-import { gate, preference, assess, policySchema, value } from "./underwrite.mjs";
-import { coverage, years } from "./annual.mjs";
+import { applyResearch, gate, preference, assess, policySchema, value } from "./underwrite.mjs";
+import { amendmentsClear, coverage, years } from "./annual.mjs";
 import { comparable } from "./filings.mjs";
 import { publish } from "./report.mjs";
 import { candidates } from "./paper-candidates.mjs";
@@ -362,4 +362,41 @@ test("a positive technical signal cannot override the fundamental gate", () => {
   assert.throws(() => policySchema.parse({ historyYears: 1 }));
   const changed = { ...market, facts: { ...facts, AAA: gate(fact, result, policy, day) } };
   assert.equal(settle(initial(), seed, changed, intents, quotes, at).books["strong-both"].cash, capitalUSD);
+});
+test("the mandatory financial gate blocks missing research, never the SPY control", (t) => {
+  const s = profile(t),
+    m = structuredClone(market);
+  applyResearch(s, m, day);
+  assert.equal(m.facts.SPY.priceCeiling, 0);
+  const row = settle(initial(), seed, m, intents, quotes, at);
+  assert.ok(row.books.benchmark.positions.SPY > 0);
+  assert.ok(variants.every((id) => row.books[id].cash === capitalUSD));
+});
+test("interim amendments and splits invalidate unresolved financial evidence", (t) => {
+  const forms = { "10-Q": { date: "2026-10-16" }, "10-Q/A": { date: "2026-11-01" } };
+  assert.equal(amendmentsClear(forms), false);
+  assert.equal(amendmentsClear({ "10-Q/A": forms["10-Q/A"] }), false);
+  assert.equal(amendmentsClear({ ...forms, "10-Q": { date: "2027-01-27" } }), true);
+  const s = profile(t),
+    policy = preference(s);
+  const record = {
+    ticker: "AAA",
+    model: top,
+    effort: "high",
+    date: "2026-12-18",
+    policy,
+    shareBasis: "2026-06-30",
+    valuation: { verified: true, ceiling: 75 },
+    analyst: { quality: "pass" },
+    review: { vote: "support" },
+  };
+  s.put("companies.json", { AAA: record });
+  const sample = () => ({ ...market, facts: { ...facts, AAA: { eligible: true, ask: 50 } } });
+  const current = sample();
+  applyResearch(s, current, day, false, []);
+  assert.ok(current.facts.AAA.eligible);
+  const adjusted = sample();
+  applyResearch(s, adjusted, day, false, [{ ticker: "AAA", ex: day, detail: { kind: "split", ratio: 2 } }]);
+  assert.equal(adjusted.facts.AAA.priceCeiling, 0);
+  assert.equal(adjusted.facts.AAA.eligible, false);
 });

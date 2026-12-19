@@ -393,7 +393,10 @@ if (listening && process.platform !== "win32") {
     const launcherCache = join(launcherHome, ".openmausbot", "cache", "node-compile");
     let cached = false;
     for (const written = Date.now() + 30_000; serverPid !== null && !cached && Date.now() < written && launcher.exitCode === null;) {
-      try { cached = readdirSync(launcherCache).some((name) => /^v\d+\.\d+\.\d+-/.test(name)); } catch { /* not yet */ }
+      try {
+        cached = readdirSync(launcherCache).some((name) =>
+          /^v\d+\.\d+\.\d+-/.test(name) && readdirSync(join(launcherCache, name), { withFileTypes: true }).some((entry) => entry.isFile()));
+      } catch { /* not yet */ }
       if (!cached) await new Promise((resolve) => setTimeout(resolve, 300));
     }
     launcher.kill("SIGTERM");

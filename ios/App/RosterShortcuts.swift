@@ -249,7 +249,6 @@ private struct ThreadSwitchSheet: View {
         .onChange(of: scenePhase) { if scenePhase == .active { now = .now } }
         .task(id: snapshot.nextSnooze) {
             guard let deadline = snapshot.nextSnooze else { return }
-            // Sleep only while this sheet is visible. A changed deadline cancels the old task.
             let date = Date(timeIntervalSince1970: deadline / 1_000)
             do {
                 while date.timeIntervalSinceNow > 0 {

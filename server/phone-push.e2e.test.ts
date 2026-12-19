@@ -65,7 +65,6 @@ async function boot(env: Record<string, string>, features: Record<string, boolea
   });
   child.stderr!.on("data", (chunk) => (stderr += chunk));
   const base = `http://127.0.0.1:${port}`;
-  // Own the child before waiting for health, even if startup never completes.
   const fixture = { child, home, base, stderr: () => stderr };
   fixtures.push(fixture);
   for (const deadline = Date.now() + 20_000; ;) {
@@ -246,8 +245,6 @@ describe("a phone off screen with its stream still open", () => {
 
 describe("Live Activities by push", () => {
   it("updates and ends a closed phone's activity for a bot as it works, with the phone's own words and no reply text", async () => {
-    // Waiting counts all bots on the host. An unrelated question from a previous
-    // test can settle after registration, so use a fresh installation and home.
     const host = await boot({
       OMB_CONTROL_PLANE_URL: stub.url,
       OMB_PUSH_CREDENTIAL: stub.seedInstallation("Live Activity fixture"),

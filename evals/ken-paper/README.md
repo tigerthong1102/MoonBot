@@ -39,6 +39,8 @@ For the equity pilot, first run the following inside the equity profile. Only in
 node --experimental-strip-types evals/ken-paper/underwrite.mjs COST MSFT GOOGL JPM XOM
 ```
 
+Check each 8-K and 8-K/A since the latest periodic filing (including the filing date). All three reviewers receive the primary text and labeled exhibit excerpts. Missing documents, excess volume, or a missing event citation block purchases. Previously cached approvals without this check must be refreshed.
+
 Repeat before research. SEC checks refresh a dossier after new filings or 28 days. A failed refresh blocks purchases. Reevaluate a material event independently before acting. An expired or incomplete analysis, negative review, missing issuer or an execution above the margin-adjusted limit blocks additional exposure. Price action alone is insufficient. A sale is still possible outside a hard drawdown halt. Issuer changes require evidence of legal succession. XOM uses the [successor registration](https://www.sec.gov/Archives/edgar/data/2115436/000119312526291990/d71068d8k12b.htm). Do not extrapolate that link to other corporate actions.
 
 Default policy uses ten years where available and requires five consecutive annual reports for mature businesses. An issuer with a shorter verifiable public history needs inception evidence, founder and financing review and all available annual records. Unverified founder claims and insufficient inputs count against investment. This US GAAP evaluation is intentionally conservative. Unsupported disclosure regimes and missing data stay uninvested.

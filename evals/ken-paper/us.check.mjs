@@ -17,8 +17,16 @@ import {
   examine,
 } from "./equities.mjs";
 import { researchDate, cycle } from "./us-run.mjs";
-import { applyResearch, gate, preference, assess, policySchema, value } from "./underwrite.mjs";
-import { amendmentsClear, coverage, years } from "./annual.mjs";
+import {
+  eventsReviewed,
+  applyResearch,
+  gate,
+  preference,
+  assess,
+  policySchema,
+  value,
+} from "./underwrite.mjs";
+import { currentReports, amendmentsClear, coverage, years } from "./annual.mjs";
 import { comparable } from "./filings.mjs";
 import { publish } from "./report.mjs";
 import { candidates } from "./paper-candidates.mjs";
@@ -352,7 +360,17 @@ test("a positive technical signal cannot override the fundamental gate", () => {
     0,
   );
   assert.ok(Math.abs(valuation.ceiling - 75) < 1e-6);
-  const result = { analyst: a, review: b, owner, valuation, model: top, effort: "high", date: day, policy };
+  const result = {
+    currentReports: [],
+    analyst: a,
+    review: b,
+    owner,
+    valuation,
+    model: top,
+    effort: "high",
+    date: day,
+    policy,
+  };
   const fact = { eligible: true, ask: 70 };
   assert.ok(gate(fact, result, policy, day).eligible);
   assert.equal(gate({ ...fact, ask: 75 }, result, policy, day).eligible, false);
@@ -389,6 +407,7 @@ test("interim amendments and splits invalidate unresolved financial evidence", (
     policy,
     shareBasis: "2026-06-30",
     owner: { understands: true, durable: true, resilient: true, stewardship: true, resolution: "agree" },
+    currentReports: [],
     valuation: { verified: true, ceiling: 75 },
     analyst: { quality: "pass" },
     review: { vote: "support" },
@@ -427,6 +446,7 @@ test("stress prompts selective owner review, never an automatic dip purchase", (
     review,
     owner,
     policy,
+    currentReports: [],
     valuation: { verified: true, ceiling: 60, scenarios: { base: 100, downside: 60 } },
   };
   s.put("companies.json", { AAA: approved });
@@ -451,4 +471,49 @@ test("stress prompts selective owner review, never an automatic dip purchase", (
     assert.equal(m.facts.AAA.mature, false);
   }
   assert.equal(conditions({ ask: 99 }, {}, approved, false).broadStress, false);
+});
+test("collect every 8-K and amendment since the periodic report including exhibits, with no lookahead", async () => {
+  const base = "https://www.sec.gov/Archives/edgar/data/1/";
+  const id = "0000000001-26-000001",
+    amend = "0000000001-26-000002";
+  const rows = {
+    form: ["8-K/A", "8-K", "8-K", "8-K"],
+    filingDate: ["2026-12-15", "2026-12-11", "2026-12-10", "2026-12-16"],
+    accessionNumber: [amend, id],
+    primaryDocument: ["a.htm", "b.htm"],
+  };
+  const fake = async (url) => {
+    if (url.endsWith("-index.html")) {
+      const folder = url.slice(base.length).split("/")[0];
+      const name = url.includes(amend) ? "a.htm" : "b.htm";
+      return (
+        '<table summary="Document Format Files"><tr><td><a href="/' +
+        name +
+        '">current</a></td></tr><tr><td><a href="/Archives/edgar/data/1/' +
+        folder +
+        '/release.htm">release</a></td><td>EX-99.1</td></tr></table>'
+      );
+    }
+    return url.endsWith("release.htm")
+      ? "X".repeat(5000) + " material impairment recorded"
+      : "Financing risk. ".repeat(12);
+  };
+  const events = await currentReports(rows, "0000000001", "2026-12-11", "2026-12-16", fake);
+  assert.deepEqual(
+    events.map((r) => r.accn),
+    [amend, id],
+  );
+  assert.ok(events.every((r) => r.exhibits[0].excerpted && r.exhibits[0].text.includes("impairment")));
+  await assert.rejects(
+    currentReports(rows, "0000000001", "2026-12-11", "2026-12-16", async (url) =>
+      url.endsWith("release.htm") ? "" : fake(url),
+    ),
+  );
+  const full = { evidence: [id, amend] },
+    partial = { evidence: [id] };
+  const result = { currentReports: [amend, id], analyst: full, review: full, owner: full };
+  assert.ok(eventsReviewed(result));
+  assert.equal(eventsReviewed({ ...result, currentReports: undefined }), false);
+  for (const key of ["analyst", "review", "owner"])
+    assert.equal(eventsReviewed({ ...result, [key]: partial }), false);
 });

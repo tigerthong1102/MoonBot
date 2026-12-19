@@ -151,6 +151,76 @@ export function amendmentsClear(filings) {
     (form) => !filings[form + "/A"] || (filings[form] && filings[form + "/A"].date < filings[form].date),
   );
 }
+
+function reportText(raw) {
+  const text = raw
+    .replace(/<(script|style|ix:header)\b[^>]*>[\s\S]*?<\/\1>/gi, " ")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&#(?:160|8217|xA0);|&nbsp;/gi, " ")
+    .replace(/&amp;/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  assert.ok(text.length >= 80, "Unusable current report");
+  return text;
+}
+
+function exhibitEvidence(text) {
+  if (text.length <= 2000) return { text };
+  const sections = [text.slice(0, 800)];
+  const terms = [
+    /impairment|non.reliance|going concern|defaulted|restatement|insolvency|material weakness|bankruptcy/i,
+    /interest rate|maturity date|liquidity|net income|diluted|million|billion|% notes/i,
+  ];
+  for (const term of terms) {
+    const offset = text.slice(650).search(term);
+    if (offset >= 0) sections.push(text.slice(offset + 525, offset + 1075));
+  }
+  return { excerpted: true, characters: text.length, text: sections.join(" […] ") };
+}
+
+// Match EDGAR's document list, not arbitrary links from inside the filing.
+export async function currentReports(rows, cik, since, asOf, read = request) {
+  const reports = [];
+  let budget = 84000;
+  for (const [i, form] of rows.form.entries()) {
+    const date = rows.filingDate[i];
+    if (!["8-K", "8-K/A"].includes(form) || date < since || date >= asOf) continue;
+    const accn = rows.accessionNumber[i],
+      name = rows.primaryDocument[i];
+    assert.ok(
+      accession.test(accn) && /^[\w.-]+\.html?$/i.test(name) && reports.length < 12,
+      "Check current filings manually",
+    );
+    const base = ref(cik, accn),
+      index = base + accn + "-index.html";
+    const html = await read(index);
+    const documents = html.match(/<table\b[^>]*summary="Document Format Files"[^>]*>[\s\S]*?<\/table>/i)?.[0];
+    assert.ok(documents?.includes("/" + name + '"'), "Unverified filing index");
+    const url = base + name;
+    const text = reportText(await read(url));
+    budget -= text.length;
+    const exhibits = [];
+    for (const [row] of documents.matchAll(/<tr\b[^>]*>[\s\S]*?<\/tr>/gi)) {
+      const type = row.match(/<td\b[^>]*>\s*(EX-[\w.-]+)\s*<\/td>/i)?.[1];
+      if (!type || /^EX-(?:101|104)(?:\.|$)/i.test(type)) continue;
+      const href = row.match(
+        /href="(?:\/ix\?doc=)?(\/Archives\/edgar\/data\/\d+\/\d+\/[\w.-]+\.(?:html?|txt))"/i,
+      )?.[1];
+      assert.ok(
+        href && ("https://www.sec.gov" + href).startsWith(base) && exhibits.length < 10,
+        "Review current exhibit manually",
+      );
+      const link = "https://www.sec.gov" + href;
+      const content = exhibitEvidence(reportText(await read(link)));
+      budget -= content.text.length;
+      exhibits.push({ type, url: link, ...content });
+    }
+    assert.ok(budget >= 0, "Current reports exceed review window");
+    reports.push({ accn, form, date, index, url, text, exhibits });
+  }
+  return reports;
+}
+
 export async function collect(store, ticker, asOf, limit = 10) {
   z.iso.date().parse(asOf);
   assert.ok(/^[A-Z0-9]{1,10}$/.test(ticker));
@@ -163,7 +233,12 @@ export async function collect(store, ticker, asOf, limit = 10) {
     ).padStart(10, "0");
   assert.ok(/^\d{10}$/.test(cik));
   const key = ticker + "-" + asOf + "-history.json";
-  if (store.has(key) && store.get(key).limit === limit && store.get(key).amendmentCheck)
+  if (
+    store.has(key) &&
+    store.get(key).limit === limit &&
+    store.get(key).amendmentCheck &&
+    Array.isArray(store.get(key).currentReports)
+  )
     return store.get(key);
   const data = await request("https://data.sec.gov/api/xbrl/companyfacts/CIK" + cik + ".json", true);
   const sub = await request("https://data.sec.gov/submissions/CIK" + cik + ".json", true);
@@ -230,7 +305,10 @@ export async function collect(store, ticker, asOf, limit = 10) {
     !!proxy?.text.length &&
     days(asOf, proxy.date) <= 450 &&
     amendmentsClear(filings);
+  const since = [current?.date, filings["10-Q"]?.date].filter(Boolean).sort().at(-1);
+  const events = since ? await currentReports(sub.filings.recent, cik, since, asOf) : [];
   const dossier = {
+    currentReports: events,
     ticker,
     asOf,
     limit,

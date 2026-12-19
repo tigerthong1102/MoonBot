@@ -1,3 +1,4 @@
+import {investmentPanel} from "./opc-investment.js";
 import {marketPanel,suggestCompetitors} from "./opc-competitors.js";
 import {reading} from "./opc-reading.js";
 import {initiativeView,showTrial} from "./opc-initiative-view.js";
@@ -208,7 +209,7 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice,sho
     function savePlace(action,fields) {
       const previous=action==="competitorArea" && data.marketArea && marketText("marketPrompt").replace("◇",()=>data.marketArea);
       const text=previous ? goal.value.split("\n").filter(line=>line!==previous).join("\n") : goal.value;
-      const draft={goal:text,marketOpen:market?.open,model:draftModel(),...(preference().skill===null?{skipSkill:true}:{}),roles:specialistIds.filter(k=>checks.get(k).checked)};
+      const draft={goal:text,investment:investment.snapshot(),marketOpen:market?.open,model:draftModel(),...(preference().skill===null?{skipSkill:true}:{}),roles:specialistIds.filter(k=>checks.get(k).checked)};
       return request(action,fields,saved=>{
         const same=saved.id===id && saved.revision===revision+1 && saved.profile.updatedAt===profile.updatedAt;
         show(saved,same?draft:undefined);
@@ -223,15 +224,19 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice,sho
     const field=node("label",t("kenGoal.installedModel"));
     field.append(model);
     box.append(description);
+    const investment=investmentPanel(box,{node,t,locale,draft:goalDraft?.investment,
+      previous:data.previousGoals?.[0]?.goal,onChange:()=>update()});
+    const brief=()=>investment.compose(goal.value);
     const refreshMarket=suggestCompetitors({goal,t:marketText,node,marketArea:data.marketArea,competitors:data.competitors,button,parent:box,update:()=>update()});
     box.append(field,node("p",t("kenGoal.context")));
     box.append(node("p",t("kenGoal.scope")));
     if (profile.template) box.append(node("p",t("useBusiness")+" · "+
       (profile.template === "custom" ? profile.businessLabel : t(profile.template))));
-    const direct=button(t("kenGoal.direct"),()=>launch("kenPlan",{...preference(),autoTeam:true,direct:true,goal:goal.value.trim(),model:selected()}));
-    const auto=button(t("kenGoal.auto"),()=>launch("kenPlan",{...preference(),autoTeam:true,goal:goal.value.trim(),model:selected()}));
+    const direct=button(t("kenGoal.direct"),()=>launch("kenPlan",{...preference(),autoTeam:true,direct:true,goal:brief(),model:selected()}));
+    const auto=button(t("kenGoal.auto"),()=>launch("kenPlan",{...preference(),autoTeam:true,goal:brief(),model:selected()}));
     placeEditor({box,companySelect,location:data.location,t,node,button,request:savePlace,scope});
     const manual=node("details");
+    manual.dataset.kenRoles="";
     manual.append(node("summary",t("kenGoal.chooseRoles")),node("p",t("kenGoal.quoteDisclosure")));
     box.append(manual);
     field.after(refresh,status);
@@ -247,14 +252,16 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice,sho
     manual.append(node("p",t("kenGoal.local")));
     const plan=button(t("kenGoal.ask"),()=>{
       const roles=specialistIds.filter(k=>checks.get(k).checked);
-      void launch("kenPlan",{...preference(),roles,model:selected(),goal:goal.value.trim(),publicResearch:roles.includes("research")});
+      void launch("kenPlan",{...preference(),roles,model:selected(),goal:brief(),publicResearch:roles.includes("research")});
     },manual);
-    const preference=skillPanel({node,t,box,api,scope,goal,button,selected,launch,savePlace,data,skipSkill:goalDraft?.skipSkill});
+    const {preference,refresh:refreshSkills}=skillPanel({node,t,box,api,scope,brief,button,selected,launch,savePlace,data,skipSkill:goalDraft?.skipSkill});
     box.append(node("p",t("kenGoal.lead.scope")));
-    const lead=button(t("kenGoal.lead.start"),()=>launch("kenLead",{...preference(),goal:goal.value.trim(),model:selected(),localDrafts:true,limit:6}));
+    const lead=button(t("kenGoal.lead.start"),()=>launch("kenLead",{...preference(),goal:brief(),model:selected(),localDrafts:true,limit:6}));
     const update=()=>{
       refreshMarket();
-      const unavailable=!selected() || !goal.value.trim();
+      const text=brief();
+      refreshSkills(text);
+      const unavailable=!selected() || !text || text.length>400;
       lead.disabled=direct.disabled=auto.disabled=unavailable;
       plan.disabled=unavailable || ![...checks.values()].some(c=>c.checked);
     };
@@ -404,7 +411,7 @@ export function goalView(data,{node,t:companyLabel,request,locale,api,notice,sho
       o.answers.some(a=>a.film && !a.warnings?.length)) box.append(marginPanel(node,t,locale));
   if (o.autoTeam && (o.team || (o.advisory && !o.summary?.replaced?.length)) &&
       ["review","accepted"].includes(o.status) && !data.paused && !data.stale)
-    box.append(roomPanel(o,{node,t,names,scope,button,request,launch}));
+    box.append(roomPanel(o,{node,t,locale,names,scope,button,request,launch}));
   if (conversation && (!turnNumber || ready) && !needsClarification(o) && !data.paused && !data.stale) {
     const track=node("details");
     track.append(node("summary",t("kenGoal.trackDecision")),node("p",t("kenGoal.trackScope")));

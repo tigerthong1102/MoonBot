@@ -4,12 +4,13 @@ import { startMobileFixture } from "../scripts/testing/mobile-chat-fixture.mjs";
 import { accountOrigin, nativeAccount } from "./native-mobile-account.mjs";
 
 const origin = "https://mobile.example.test";
-let f, app, loseResponse, requests, notify, authorized, openBrowser;
+let f, app, loseResponse, requests, notify, authorized, openBrowser, issuerResponse;
 const email = "alice@example.test";
 beforeEach(async () => {
   f = await startMobileFixture({mobileReminderEditing:true});
   f.grant("alice");
   loseResponse = false;
+  issuerResponse = undefined;
   requests = [];
   notify = vi.fn();
   openBrowser = vi.fn();
@@ -27,6 +28,7 @@ beforeEach(async () => {
       authorized = init.headers.authorization;
       expect(authorized).toMatch(/^Bearer sb_mobile_/);
     }
+    if (path === "/mobile/device/issuer" && issuerResponse) return issuerResponse;
     const reply = await fetch(f.url + url.slice(origin.length), init);
     if (loseResponse && path.endsWith("/scoped-messages")) {
       loseResponse = false;
@@ -59,6 +61,16 @@ it.each([401, 404, 429, 503])("checks browser support without starting sign-in o
   }));
   expect(openBrowser).not.toHaveBeenCalled();
   client.dispose();
+});
+
+it("keeps a new session when a public issuer check finishes with a late 401", async () => {
+  let finish;
+  issuerResponse = new Promise(resolve => { finish = resolve; });
+  const checking = app.run("browserAvailable");
+  expect((await login()).threads).toBeDefined();
+  finish(new Response(null, { status: 401 }));
+  expect(await checking).toEqual({ available: false });
+  expect((await app.run("read")).threads).toBeDefined();
 });
 
 it("offers browser sign-in only for the configured issuer on a successful reply", async () => {

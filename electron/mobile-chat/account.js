@@ -412,8 +412,9 @@ call("info").then(({ language, host, settingsLabel, toolLabels, labels: catalog,
   controls();
   $("email").focus();
   void call("browserAvailable").then(({ available }) => {
-    if (ended || available !== false || !$("verify").hidden || busy || signed) return;
+    if (ended || available !== false) return;
     offersBrowser = false;
+    $("accountSecurity").hidden = true;
     controls();
   }).catch(() => {});
 });

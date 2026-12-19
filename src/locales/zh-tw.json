@@ -14344,7 +14344,6 @@
   "personalInbox.routineUnavailable": "請確認工作正在等待選擇題答案、帳號已登入，而且雙方仍是群組成員。",
   "personalInbox.routineReplyTo": "回覆問題 #{post}",
   "personalInbox.routineReplyTerms": "你選取的答案會張貼到此群組，並傳送給執行中的工作及其模型。",
-  "settings.analytics.subtitle": "匿名的產品事件，以及每天一次的設定統計：哪些供應商已設定金鑰（絕不包含金鑰本身），以及機器人、房間、例行工作和電腦的數量。絕不包含對話、提示、檔案內容、名稱或地址。只有在你於設定時分享了電子郵件，或登入 StartupBot Cloud 時在 Cloud Pro 彈出視窗中選擇升級、管理或比較方案時，才會附上你的電子郵件（即你 Cloud 帳號的電子郵件）。",
   "composer.mention.devsDesc": "向 StartupBot 回報錯誤",
   "usage.caps.perRun": "每次運行，包括委派的工作（支援的引擎）",
   "server.roomCouncil.textOnly": "委員會僅接受文字。請移除附件並重新傳送問題。",

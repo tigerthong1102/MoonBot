@@ -9344,7 +9344,6 @@
   "personalInbox.routineUnavailable": "자동화가 객관식 답변을 기다리고 있는지, 계정에 로그인되어 있는지, 두 사람 모두 여전히 그룹 구성원인지 확인하세요.",
   "personalInbox.routineReplyTo": "질문 #{post}에 대한 답변",
   "personalInbox.routineReplyTerms": "선택한 답변은 이 그룹에 게시되며 실행 중인 자동화와 해당 모델로 전송됩니다.",
-  "settings.analytics.subtitle": "익명 제품 이벤트와, 하루 한 번 설정 현황(어떤 제공자에 키가 있는지(키 자체는 절대 아님), 봇, 대화방, 루틴, 컴퓨터의 개수)을 보내요. 대화, 프롬프트, 파일 내용, 이름, 주소는 절대 보내지 않아요. 이메일은 설정할 때 직접 공유했거나, StartupBot Cloud에 로그인한 상태에서 Cloud Pro 팝업의 업그레이드, 관리, 요금제 비교를 누른 경우에만(클라우드 계정의 이메일) 함께 보내져요.",
   "composer.mention.devsDesc": "StartupBot에 버그 신고",
   "usage.caps.perRun": "위임된 작업을 포함한 실행당(지원되는 엔진)",
   "server.roomCouncil.textOnly": "협의회에는 텍스트만 보낼 수 있습니다. 첨부 파일을 제거하고 질문을 다시 보내세요.",

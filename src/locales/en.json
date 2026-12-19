@@ -14908,7 +14908,6 @@
   "settings.aiTwin.lookupLesson": "Look up a lesson",
   "settings.aiTwin.lessonMissing": "There’s no saved lesson for that question.",
   "settings.aiTwin.lessonSource": "Answer you approved",
-  "settings.analytics.subtitle": "Anonymous product events and a once-a-day count of what's set up: which providers have a key (never the key) and how many bots, rooms, routines and computers. Never conversations, prompts, file contents, names or addresses. Your email is only attached if you shared it during setup, or if you choose upgrade, manage or compare plans on the Cloud Pro popup while signed in to StartupBot Cloud (your Cloud account's email).",
   "orgLibrary.reviewUpdate": "Review update permissions",
   "orgLibrary.baselineMissing": "The previous release file is unavailable. Review all permissions requested by this release.",
   "orgLibrary.approveUpdate": "Approve this release",

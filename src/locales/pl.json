@@ -8837,7 +8837,6 @@
   "personalInbox.routineUnavailable": "Sprawdź, czy automatyzacja czeka na wybór odpowiedzi, konto jest zalogowane i obie osoby nadal należą do grupy.",
   "personalInbox.routineReplyTo": "Odpowiedź na pytanie nr {post}",
   "personalInbox.routineReplyTerms": "Twój wybór zostanie opublikowany w tej grupie i wysłany do działającej automatyzacji oraz jej modelu.",
-  "settings.analytics.subtitle": "Anonimowe zdarzenia produktowe i codzienne zliczanie skonfigurowanych elementów: u których dostawców skonfigurowano klucz (nigdy sam klucz) oraz ile jest botów, pokoi, rutyn i komputerów. Nigdy rozmowy, zapytania, zawartość plików, nazwy ani adresy. Twój adres e-mail jest dołączany tylko wtedy, gdy został podany podczas konfiguracji lub gdy po zalogowaniu do StartupBot Cloud wybierzesz uaktualnienie, zarządzanie lub porównanie planów w oknie Cloud Pro (adres e-mail twojego konta w Chmurze).",
   "composer.mention.devsDesc": "Zgłoś błąd do StartupBot",
   "usage.caps.perRun": "Na uruchomienie, łącznie z pracą delegowaną (obsługiwane silniki)",
   "server.roomCouncil.textOnly": "Rada przyjmuje tylko tekst. Usuń załączniki i wyślij pytanie ponownie.",

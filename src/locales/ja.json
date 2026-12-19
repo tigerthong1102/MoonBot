@@ -14105,7 +14105,6 @@
   "personalInbox.routineUnavailable": "自動化が選択式の回答を待っていること、サインイン済みであること、両者が現在もグループのメンバーであることを確認してください。",
   "personalInbox.routineReplyTo": "質問 #{post} への回答",
   "personalInbox.routineReplyTerms": "選んだ回答はこのグループに投稿され、実行中の自動化とそのモデルに送信されます。",
-  "settings.analytics.subtitle": "匿名の製品イベントと、1日1回集計される設定状況（キーが設定されているプロバイダー（キー自体は送信されません）、ボット・ルーム・ルーティン・コンピューターの数）を送信します。会話、プロンプト、ファイルの内容、名前、アドレスが送信されることはありません。メールアドレスが添付されるのは、セットアップ時に共有した場合、またはStartupBot Cloudにサインインした状態でCloud Proポップアップから「アップグレード」「管理」「プランを比較」を選択した場合（Cloudアカウントのメールアドレス）に限られます。",
   "composer.mention.devsDesc": "StartupBot に不具合を報告",
   "usage.caps.perRun": "実行ごと (委任された作業を含む) (サポートされているエンジン)",
   "server.roomCouncil.textOnly": "評議会にはテキストのみ送信できます。添付ファイルを削除して質問を再送してください。",

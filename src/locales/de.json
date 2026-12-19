@@ -6051,7 +6051,6 @@
   "personalInbox.routineUnavailable": "Prüfe, ob die Automatisierung auf eine Auswahl wartet, das Konto angemeldet ist und beide Personen noch zur Gruppe gehören.",
   "personalInbox.routineReplyTo": "Antwort auf Frage #{post}",
   "personalInbox.routineReplyTerms": "Deine Auswahl wird in dieser Gruppe veröffentlicht und an die laufende Automatisierung und ihr Modell gesendet.",
-  "settings.analytics.subtitle": "Anonyme Produktereignisse und einmal am Tag eine Zählung dessen, was eingerichtet ist: welche Anbieter einen Schlüssel haben (nie der Schlüssel) und wie viele Bots, Räume, Routinen und Computer. Nie Gespräche, Prompts, Dateiinhalte, Namen oder Adressen. Deine E-Mail wird nur angehängt, wenn du sie bei der Einrichtung geteilt hast oder im Cloud-Pro-Fenster, bei StartupBot Cloud angemeldet, Upgrade, Verwalten oder Pläne vergleichen wählst (die E-Mail deines Cloud-Kontos).",
   "composer.mention.devsDesc": "Einen Fehler an StartupBot melden",
   "usage.caps.perRun": "Pro Lauf, einschließlich delegierter Arbeit (unterstützte Engines)",
   "server.roomCouncil.textOnly": "Der Rat akzeptiert nur Text. Entferne die Anhänge und sende deine Frage erneut.",

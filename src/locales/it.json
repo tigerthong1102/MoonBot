@@ -14283,7 +14283,6 @@
   "personalInbox.routineUnavailable": "Verifica che l’automazione attenda una risposta a scelta multipla, che l’account sia connesso e che entrambe le persone facciano ancora parte del gruppo.",
   "personalInbox.routineReplyTo": "Risposta alla domanda n. {post}",
   "personalInbox.routineReplyTerms": "La tua scelta viene pubblicata in questo gruppo e inviata all’automazione in esecuzione e al suo modello.",
-  "settings.analytics.subtitle": "Eventi anonimi sul prodotto e, una volta al giorno, un conteggio di cosa è configurato: quali provider hanno una chiave (mai la chiave) e quanti bot, gruppi, routine e computer ci sono. Mai conversazioni, prompt, contenuti dei file, nomi o indirizzi. La tua email si allega solo se l'hai condivisa durante la configurazione, oppure se scegli di passare a un piano superiore, gestire o confrontare i piani nel popup Cloud Pro mentre sei connesso a StartupBot Cloud (l'email del tuo account Cloud).",
   "usage.caps.perRun": "Per esecuzione, incluso il lavoro delegato (motori supportati)",
   "server.roomCouncil.textOnly": "Il consiglio accetta solo testo. Rimuovi gli allegati e invia di nuovo la domanda.",
   "server.roomCouncil.question": "Inserisci una domanda del consiglio composta da 1 a 16.000 caratteri.",

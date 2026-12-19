@@ -14890,7 +14890,6 @@
   "settings.aiTwin.lookupLesson": "Consultar lição",
   "settings.aiTwin.lessonMissing": "Nenhuma lição foi salva para essa pergunta.",
   "settings.aiTwin.lessonSource": "Resposta que você aprovou",
-  "settings.analytics.subtitle": "Eventos anônimos do produto e uma contagem diária do que está configurado: quais provedores têm uma chave (nunca a chave) e quantos bots, grupos, rotinas e computadores. Nunca conversas, prompts, conteúdo de arquivos, nomes ou endereços. Seu e-mail só é anexado se você o compartilhou durante a configuração, ou se escolher fazer upgrade, gerenciar ou comparar planos no pop-up do Cloud Pro enquanto estiver conectado ao StartupBot Cloud (o e-mail da sua conta do Cloud).",
   "orgLibrary.reviewUpdate": "Revisar permissões da atualização",
   "orgLibrary.baselineMissing": "O arquivo da versão anterior não está disponível. Revise todas as permissões que esta versão solicita.",
   "orgLibrary.approveUpdate": "Aprovar esta versão",

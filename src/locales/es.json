@@ -8150,7 +8150,6 @@
   "personalInbox.routineUnavailable": "Comprueba que la automatización espera una respuesta de opción múltiple, que la sesión está iniciada y que ambas personas siguen en el grupo.",
   "personalInbox.routineReplyTo": "Respuesta a la pregunta #{post}",
   "personalInbox.routineReplyTerms": "Tu elección se publica en este grupo y se envía a la automatización en curso y a su modelo.",
-  "settings.analytics.subtitle": "Eventos anónimos del producto y un recuento diario de lo que está configurado: qué proveedores tienen una clave (nunca la clave) y cuántos bots, grupos, rutinas y equipos hay. Nunca conversaciones, prompts, contenido de archivos, nombres ni direcciones. Tu correo solo se adjunta si lo compartiste durante la configuración, o si eliges mejorar, gestionar o comparar planes en la ventana de Cloud Pro con la sesión iniciada en StartupBot Cloud (el correo de tu cuenta de Cloud).",
   "composer.mention.devsDesc": "Informar de un error a StartupBot",
   "usage.caps.perRun": "Por ejecución, incluido el trabajo delegado (motores compatibles)",
   "server.roomCouncil.textOnly": "El consejo solo acepta texto. Quita los archivos adjuntos y vuelve a enviar la pregunta.",

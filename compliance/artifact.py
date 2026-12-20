@@ -9,6 +9,7 @@ import struct
 import tarfile
 import zipfile
 from inputs import exclusions
+from msix import check_msix, check_store_identity, reject_links
 from guard import ROOT, Guard, enforce, git, require, sha
 
 MOBILE = ('OpenMausBot-LICENSE.txt', 'OpenMausBot-NOTICE.txt','THIRD_PARTY_NOTICES.txt')
@@ -72,8 +73,10 @@ def asar_files(data):
     yield from visit(json.loads(data[16:16+size])['files'],'')
 
 
-def unpacked(target):
+def unpacked(target, physical=None):
     for name, data in entries(target):
+        if physical is not None:
+            physical[name] = sha(data)
         yield name,data
         if name.lower().endswith('.asar'):
             for sub, contents in asar_files(data):
@@ -150,7 +153,7 @@ def check_gallery(files, policy, product):
 
 DESKTOP_FORMATS = {
     'darwin-arm64': ('dmg', 'zip'), 'darwin-x64': ('dmg', 'zip'),
-    'win32-arm64': ('exe',), 'win32-x64': ('exe',),
+    'win32-arm64': ('exe','msix'), 'win32-x64': ('exe','msix'),
     'linux-x64': ('deb', 'rpm', 'AppImage'),
 }
 
@@ -196,10 +199,14 @@ def check(product, target, head, output, release=False, desktop_target=None, ins
         require(installer.resolve() != output.resolve(), 'The inventory cannot replace the installer')
         details = dict(desktopTarget=desktop_target, format=kind, packageSha256=package_digest)
 
+    physical = {} if kind == 'msix' else None
+    if physical is not None:
+        require(not output.resolve().is_relative_to(target.resolve()), 'Write the MSIX inventory outside the payload')
+        reject_links(target)
     guard = Guard()
     excluded_names, excluded_bytes = exclusions()
     files, modules, problems = {}, {}, []
-    for name, data in unpacked(target):
+    for name, data in unpacked(target, physical):
         require('..' not in Path(name).parts and not name.startswith('/') and '\\' not in name and name not in files,
                 'Ambiguous member '+name)
         digest = sha(data)
@@ -254,6 +261,11 @@ def check(product, target, head, output, release=False, desktop_target=None, ins
                 path = 'public/novnc-NOTICE.txt' if name.endswith('novnc-NOTICE.txt') else ('LICENSE' if name.endswith('LICENSE.txt') else 'NOTICE')
                 if digest != guard.policy['notices'][path]:
                     problems.append('Stale attribution '+name)
+    if physical is not None:
+        identity = check_msix(installer, desktop_target, physical, package_digest)
+        details['msixIdentity'] = identity
+        if release:
+            check_store_identity(identity)
     check_gallery(files,guard.policy,product)
     if product == 'desktop':
         desktop_notices(files,guard.policy)
@@ -282,7 +294,9 @@ def check(product, target, head, output, release=False, desktop_target=None, ins
     if release:
         try:
             approved = release_review(product, head, desktop_target, kind)
-            verify_review(approved, artifact, sha(encoded), details.get('packageSha256'))
+            if kind == 'msix':
+                release_review(product, head, desktop_target, 'sign')
+            verify_review(approved, artifact, sha(encoded), details.get('packageSha256'), details.get('msixIdentity'))
         except (ValueError, subprocess.CalledProcessError):
             problems.append('No exact cleared source, rights review and artifact SBOM for '+product)
     enforce(problems)
@@ -291,10 +305,12 @@ def check(product, target, head, output, release=False, desktop_target=None, ins
                           digest=artifact,manifest=manifest,bom=sha(encoded),commercial=release,**details)))
 
 
-def verify_review(review, digest, bom, package_digest):
+def verify_review(review, digest, bom, package_digest, msix_identity=None):
     require(review['digest'] == digest and review['bom'] == bom, 'Payload or inventory changed')
     if package_digest is not None:
         require(review.get('packageSha256') == package_digest, 'Installer changed')
+    if msix_identity is not None:
+        require(review.get('msixIdentity') == msix_identity, 'Review does not match MSIX identity')
 
 
 def release_review(product, head, desktop_target=None, kind=None):

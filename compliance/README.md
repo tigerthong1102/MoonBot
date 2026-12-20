@@ -119,7 +119,7 @@ and Windows inspect commands report the actual final payload and wrapper.
 For Linux, invoke the inventory on the extracted application directory with
 `--desktop-target linux-x64 --installer /absolute/path/to/package.deb`.
 
-For each final format (`dmg` and `zip` on macOS, `exe` on Windows, `deb`,
+For each final format (`dmg` and `zip` on macOS, `exe` and `msix` on Windows, `deb`,
 `rpm` or `AppImage` on Linux), review the corresponding evidence on main.
 The record needs the source, evidence, decision, unresolved list, digest,
 bom and the exact packageSha256. An example location is
@@ -128,6 +128,32 @@ bom and the exact packageSha256. An example location is
 The customer scripts run acceptance on the same files without rebuilding.
 Changing the wrapper, installed payload or inventory invalidates that review.
 See [desktop packaging](../docs/startupbot/customer-packaging.md).
+
+### Windows Store inventory
+
+Use the exact MSIX file to be submitted and its complete package layout, including
+AppxManifest.xml. Keep the report and package outside that layout. For ARM64
+select `win32-arm64` and supply the native ARM64 files.
+
+```sh
+python3 -B compliance/artifact.py desktop "$LAYOUT" "$OUT/windows.cdx.json" \
+    --desktop-target win32-x64 --installer "$OUT/StartupBot.msix"
+```
+
+The checker matches decoded package paths and file hashes to the layout, including
+the app manifest. The archive hash covers the generated footprint and any signature.
+It checks the main executable architecture independently of the manifest. Review
+the exact output of this command. A local QA identity or an invalid Store version
+cannot pass release checks.
+
+The reviewed source needs its own `sign` record and a separate `msix` record on
+origin/main for the same Windows target. In addition to the standard final format
+fields, the MSIX record must contain the exact reported `msixIdentity` object.
+Confirm Name, Publisher, Version and ProcessorArchitecture against the actual
+Partner Center reservation. Run the inventory again with `--release` on the
+unchanged submission bytes. No EXE approval applies to MSIX. MakeAppx validation,
+capability review, Store certification and checking Microsoft's delivered signature
+remain separate from inventory review.
 
 For a correction, revert the affected PR on a branch, keep release disabled,
 and run the same controls on the new tip. Retain audit hashes and old

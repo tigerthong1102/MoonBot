@@ -33,6 +33,12 @@ Với fixture ngoại tuyến, cấp token bằng ID tài khoản đã xác minh
 
 Trong ví, khách xem riêng phần còn trong gói, credit mua thêm, ngày hết kỳ, đơn chờ và lịch sử dùng. Để nối vào bot, cấp mã engine từ ví rồi thêm endpoint tương thích OpenAI `http://127.0.0.1:8537/v1` trong **máy chủ StartupBot cá nhân**. Chat, tác vụ và helper dùng endpoint đó tính cho chủ mã. Mã engine chỉ gọi inference và đọc catalog. Trên Team Cloud, engine từ chối lưu mã pilot cá nhân. Người thử dùng giao diện ví theo đăng nhập khi dùng chung máy.
 
+## Mở trang gói AI từ ứng dụng
+
+Chỉ đặt `VITE_STARTUPBOT_AI_BILLING_ORIGIN` khi tạo bản desktop hoặc web sau khi đã xác minh trang thanh toán thương mại. Dùng đúng giá trị `STARTUPBOT_LIVE_ORIGIN` khớp với `origin` trong `AI_CONFIG`. Địa chỉ phải dùng HTTPS và có đúng một tên miền con trực tiếp của `startupbot.ai`. Chỉ dùng chữ thường ASCII, chữ số và dấu gạch nối trong tên miền con. Không thêm thông tin đăng nhập, cổng, dấu gạch chéo cuối, đường dẫn, truy vấn hay đoạn neo. Đây là giá trị công khai trong bản dựng.
+
+Trong **Cài đặt → Tài khoản**, chọn **So sánh các gói** để mở trang trong trình duyệt và đăng nhập tại đó. Ứng dụng không gửi mã phiên trong liên kết. Khi chưa cấu hình, địa chỉ sai hoặc bản dựng dùng ví thử nghiệm, ứng dụng ẩn liên kết thương mại. Máy khách ghép nối, trang Cloud và nhóm cũng không có liên kết này. Thay đổi địa chỉ cần dựng lại ứng dụng. Biến này không bật bán hàng và không áp dụng cho ứng dụng iOS hoặc Android.
+
 ## Đổi giá
 
 Chỉnh bản sao của `catalog.example.json` rồi thay tệp nguyên tử. Dịch vụ đọc lại catalog trên mỗi request. Tăng `version` khi thay báo giá. Mỗi dòng có `amountMinor` là đơn vị tiền nhỏ nhất của Stripe và `creditMicros` là phần triệu USD chi phí inference. Với USD, `900` là 9 USD. Ví dụ năm cấp toàn bộ allowance một lần cho năm đã thanh toán. Credit mua thêm giữ sang kỳ sau. Đổi giá chỉ ảnh hưởng checkout mới. Giá, tiền tệ và quyền sử dụng cho đơn đang chờ và các kỳ gia hạn của thuê bao cũ theo snapshot của đơn ban đầu. Khách có thể tắt gia hạn trong ví.

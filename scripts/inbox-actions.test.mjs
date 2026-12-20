@@ -5,6 +5,10 @@ import { conversationTools } from "../cloudflare/control-plane/inbox/public/inbo
 
 vi.mock("../cloudflare/control-plane/inbox/public/inbox-i18n.js", () => ({ t: key => key }));
 vi.mock("../cloudflare/control-plane/inbox/public/inbox-safety.js", () => ({ requestDownload: vi.fn() }));
+vi.mock("../cloudflare/control-plane/inbox/public/inbox-documents.js", () => ({
+  documentKind: name => name.endsWith(".pdf") ? "pdf" : undefined,
+  showDocument: vi.fn(),
+}));
 
 afterEach(() => {
   vi.useRealTimers();

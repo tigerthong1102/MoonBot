@@ -5859,6 +5859,8 @@
   "personalInbox.memberCount": "Membres : {count}",
   "personalInbox.messageKind": "Type de message",
   "personalInbox.messageOptions": "Options du message",
+  "personalInbox.caption": "Ajouter une légende…",
+  "personalInbox.useDraft": "Utiliser le brouillon du message",
   "personalInbox.messagePlaceholder": "Écrire un message…",
   "fileComments.sent": "Envoyé",
   "attach.image": "Image",

@@ -6338,6 +6338,8 @@
   "personalInbox.memberCount": "Mitglieder: {count}",
   "personalInbox.messageKind": "Nachrichtentyp",
   "personalInbox.messageOptions": "Nachrichtenoptionen",
+  "personalInbox.caption": "Bildunterschrift hinzufügen…",
+  "personalInbox.useDraft": "Nachrichtenentwurf verwenden",
   "personalInbox.messagePlaceholder": "Schreibe eine Nachricht…",
   "fileComments.sent": "Gesendet",
   "attach.image": "Bild",

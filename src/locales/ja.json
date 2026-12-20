@@ -14388,6 +14388,8 @@
   "personalInbox.memberCount": "メンバー: {count}",
   "personalInbox.messageKind": "メッセージタイプ",
   "personalInbox.messageOptions": "メッセージオプション",
+  "personalInbox.caption": "キャプションを追加…",
+  "personalInbox.useDraft": "メッセージの下書きを使う",
   "personalInbox.messagePlaceholder": "メッセージを書く…",
   "fileComments.sent": "送信済み",
   "personalInbox.emoji": "絵文字",

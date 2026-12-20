@@ -6129,6 +6129,8 @@
   "personalInbox.memberCount": "Членів: {count}",
   "personalInbox.messageKind": "Тип повідомлення",
   "personalInbox.messageOptions": "Опції повідомлення",
+  "personalInbox.caption": "Додати підпис…",
+  "personalInbox.useDraft": "Використати чернетку повідомлення",
   "personalInbox.messagePlaceholder": "Написати повідомлення…",
   "fileComments.sent": "Надіслано",
   "attach.image": "Зображення",

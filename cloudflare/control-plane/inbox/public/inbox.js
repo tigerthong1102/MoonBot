@@ -15,6 +15,8 @@ import { groupTwin, groupTwinInviteSuggestion } from "./group-twin.js";
 import { groupControls } from "./group-controls.js";
 import { copyText } from "./inbox-copy-text.js";
 import { installInboxSelects } from "./inbox-select.js";
+import { discardOldPreviews, fileIcon, revealFile } from "./inbox-documents.js";
+import { messageActions } from "./inbox-actions.js";
 import { messagePreferences } from "./inbox-preferences.js";
 import { isVoiceMessage, voiceComposer } from "./inbox-voice.js";
 installInboxSelects();
@@ -23,6 +25,7 @@ const drafts = new Map();
 const el = (id) => document.getElementById(id);
 el("desktop-back").hidden = new URLSearchParams(location.search).get("desktop") !== "1";
 function showRoomList() {
+  actionsMenu.reset();
   tools.close();
   expressions.close();
   voice.discard();
@@ -96,7 +99,7 @@ const voice = voiceComposer({
   maxBytes: () => me?.voiceFileBytes, stage: file => stageFiles([file]), changed: updateComposer, error: reason => fail(Error(reason)), t,
 });
 
-const tools = conversationTools({ el, t, icon, node, button, status, copyText, getLanguage: () => language,
+const tools = conversationTools({ el, t, status, getLanguage: () => language,
   latest: async () => {
     if (readingOlder) {
       readingOlder = false;
@@ -104,6 +107,8 @@ const tools = conversationTools({ el, t, icon, node, button, status, copyText, g
     }
   }, fail,
 });
+const actionsMenu = messageActions({ copyText, el, icon, node, button, status, account: () => me?.id, room: () => rooms.find(r => r.id === current),
+  destinations: () => rooms, roomName, select, stageFiles });
 const preferences = messagePreferences({ el, t, icon, tools, renderRooms, roomName });
 const expressions = expressionPicker({ el, t, icon, stageFiles, status, account: () => me?.id, room: () => current });
 const transfers = transferStore({
@@ -253,7 +258,6 @@ function restoreDraft(room) {
   el("draft").value = draft.body;
   el("compose").elements.kind.value = draft.kind;
   attachments = draft.attachments;
-  composeLabels();
   renderAttachments();
 }
 
@@ -267,6 +271,7 @@ function retainRooms(next, dispose) {
 }
 
 function clearRoom() {
+  actionsMenu.reset();
   clearTimeout(questionTimer);
   generatedNotice.reset();
   twinInvite.reset();
@@ -1072,12 +1077,12 @@ el("invite").onsubmit = run(async () => {
 function composeLabels() {
   const kind = el("compose").elements.kind.value;
   el("draft-label").textContent = {
-    text: t("personalInbox.messages"),
+    text: t(attachments.length ? "personalInbox.caption" : "personalInbox.messages"),
     skill: t("personalInbox.skillBody"),
     task: t("personalInbox.taskBody"),
   }[kind];
   const action = t("personalInbox.send");
-  el("draft").placeholder = kind === "text" ? t("personalInbox.messagePlaceholder") : el("draft-label").textContent;
+  el("draft").placeholder = kind === "text" ? t(attachments.length ? "personalInbox.caption" : "personalInbox.messagePlaceholder") : el("draft-label").textContent;
   el("submit-post").setAttribute("aria-label", action);
   el("submit-post").title = action;
   updateComposer();
@@ -1091,7 +1096,8 @@ el("draft").onkeydown = (event) => {
     event.preventDefault();
     return;
   }
-  if (event.key === "Enter" && !event.shiftKey && !event.isComposing && el("compose").elements.kind.value === "text") {
+  if (event.key === "Enter" && !event.shiftKey && !event.isComposing && el("compose").elements.kind.value === "text" &&
+      !el("compose").classList.contains("expanded") && !matchMedia("(pointer: coarse)").matches) {
     event.preventDefault();
     el("compose").requestSubmit();
   }
@@ -1102,7 +1108,6 @@ function resetDraft() {
   generatedNotice.emptyDraft();
   twinInvite.reset();
   expressions.close();
-  composeLabels();
   renderAttachments();
   readingOlder = false;
 }
@@ -1189,14 +1194,13 @@ async function shareMarkdown(item) {
 const canPreview = (name) => /\.(?:png|jpe?g|gif|webp)$/i.test(name);
 function fileSize(bytes) {
   if (bytes >= 1_000_000) return new Intl.NumberFormat(language, {maximumFractionDigits: 2}).format(bytes / 1_000_000) + " MB";
-  if (bytes < 1024) return bytes + " B";
-  return new Intl.NumberFormat(language, {maximumFractionDigits: 1}).format(bytes / 1024) + " KiB";
+  if (bytes < 1000) return bytes + " B";
+  return new Intl.NumberFormat(language, {maximumFractionDigits: 1}).format(bytes / 1000) + " KB";
 }
 function fileDetails(name, size) {
   const details = node("span", "");
   details.className = "file-details";
-  const type = /^skill\.md$/i.test(name) ? t("personalInbox.markdownSkill") : isMarkdown(name) ? t("personalInbox.markdown") : name.match(/\.([a-z0-9]{1,8})$/i)?.[1].toUpperCase() || t("personalInbox.file");
-  details.append(node("strong", name), node("small", size == null ? type : type + " · " + fileSize(size)));
+  details.append(node("strong", name), node("small", size == null ? "" : fileSize(size)));
   return details;
 }
 function thumbnail(src) {
@@ -1210,44 +1214,48 @@ function thumbnail(src) {
 }
 function attachmentCard(post) {
   const url = "/api/rooms/" + current + "/files/" + post.seq;
-  const link = requestDownload(post.body, url);
+  const link = node("div", "");
   const sticker = stickerName(post.body) && post.fileSize > 0 && post.fileSize <= 131072;
   link.className = "file-card";
-  link.setAttribute("aria-label", t("personalInbox.downloadFile", { file: post.body }));
   const row = node("span", "");
   row.className = "file-row";
-  row.append(icon(sticker ? "smile" : "file"), fileDetails(sticker ? t("personalInbox.stickers") : post.body, post.fileSize), icon("down"));
+  row.append(icon(sticker ? "smile" : "file"), fileDetails(sticker ? t("personalInbox.stickers") : post.body, post.fileSize));
   link.append(row);
-  if (!canPreview(post.body)) return link;
+  if (!canPreview(post.body)) {
+    fileIcon(row.firstChild, post.body, post.fileSize, url);
+    revealFile(link, post, url);
+    return link;
+  }
   const card = node("div", "");
   card.className = sticker ? "sticker-card" : "photo-card";
-  const show = src => {
-    const image = thumbnail(src);
-    image.alt = sticker ? t("personalInbox.stickers") : post.body;
-    image.onload = () => {
-      if (card.isConnected && el("jump-latest").hidden && el("find-bar").hidden) tools.bottom();
-    };
-    image.onerror = () => {
-      image.remove();
-      link.hidden = false;
-      if (!sticker && card.isConnected) status(t("personalInbox.unavailable"));
-    };
-    card.prepend(image);
-  };
   const local = post.author === me.email && (sticker
     ? expressions.localPreview(post.body) : sentPhotos.get(post.clientNonce));
-  if (local) show(local);
-  else if (sticker) show(url + "?sticker=1");
-  else {
-    const preview = button(t("personalInbox.previewImage"), () => {
-      preview.remove();
-      show(url + "?preview=1");
-    });
-    preview.classList.add("preview-image");
-    preview.prepend(icon("image"));
-    card.append(preview);
-  }
-  card.append(link);
+  const image = thumbnail(local || url + (sticker ? "?sticker=1" : "?preview=1"));
+  image.alt = sticker ? t("personalInbox.stickers") : post.body;
+  image.decoding = "async";
+  image.draggable = false;
+  const target = node("button", "");
+  target.type = "button";
+  target.className = "photo-open";
+  target.setAttribute("aria-label", image.alt);
+  target.setAttribute("aria-haspopup", "dialog");
+  image.onload = () => {
+    if (!sticker) {
+      target.setAttribute("aria-label", t("personalInbox.previewImage") + " · " + post.body);
+      const ratio = Math.max(0.35, Math.min(3, image.naturalWidth / image.naturalHeight));
+      target.style.aspectRatio = String(ratio);
+      target.style.width = "min(340px, " + Math.round(48 * ratio * 100) / 100 + "dvh)";
+    }
+    if (card.isConnected && el("jump-latest").hidden && el("find-bar").hidden) tools.bottom();
+  };
+  image.onerror = () => {
+    if (sticker) { image.remove(); return; }
+    target.classList.add("unavailable");
+    target.replaceChildren(icon("image"), node("span", t("personalInbox.unavailable")));
+    target.setAttribute("aria-label", t("chat.retry"));
+  };
+  if (sticker) card.append(image, link);
+  else { target.append(image); card.append(target); }
   return card;
 }
 function voicePlayer(src) {
@@ -1268,13 +1276,7 @@ function voiceMessage(post) {
   const card = node("div", "");
   card.className = "voice-message";
   const label = node("strong", t("personalInbox.voiceMessage"));
-  const link = requestDownload(post.body, src);
-  link.className = "ui-icon-button round";
-  const download = t("personalInbox.downloadFile", { file: label.textContent });
-  link.title = download;
-  link.setAttribute("aria-label", download);
-  link.append(icon("down"));
-  card.append(label, audio, link);
+  card.append(label, audio);
   return card;
 }
 
@@ -1284,9 +1286,8 @@ function renderPosts() {
   const list = el("posts");
   const active = document.activeElement;
   const focused = list.contains(active) ? active.closest("[data-seq]") : null;
-  const controls = "button, a, summary";
+  const controls = "button, a, summary, .bubble[tabindex]";
   const focusIndex = focused ? [...focused.querySelectorAll(controls)].indexOf(active) : -1;
-  const expanded = new Set([...list.querySelectorAll("details[open]")].map(option => option.closest("[data-seq]")?.dataset.seq));
   const relabeling = list.lang !== language;
   list.lang = language;
   const items = [];
@@ -1307,7 +1308,7 @@ function renderPosts() {
     }
     const removable = room?.kind === "group" && (p.author === me.email || room.isOwner || (room.admin && !moderators.has(p.author)));
     const cached = existing.get(String(p.seq));
-    const view = (p.kind === "text" && !p.routineQuestion) || (p.kind === "file" && stickerName(p.body))
+    const view = !p.routineQuestion
       ? JSON.stringify([current, language, me.email, room?.kind, removable, grouped, p]) : null;
     if (view && rowViews.get(cached) === view) {
       items.push(cached);
@@ -1317,7 +1318,8 @@ function renderPosts() {
     const li = node("li", "");
     if (view) rowViews.set(li, view);
     li.dataset.seq = String(p.seq);
-    li.className = p.author === me.email && !(p.generatedReply && p.twinHandle) ? "message mine" : "message";
+    li.className = p.author === me.email && !p.botName && !(p.generatedReply && p.twinHandle) ? "message mine" : "message";
+    if (p.botName || p.generatedReply || p.exactReply) li.classList.add("automated");
     const bubble = node("div", "");
     bubble.className = "bubble";
     const type = {skill:t("personalInbox.skillSuffix"),task:t("personalInbox.taskSuffix")}[p.kind] || "";
@@ -1399,7 +1401,8 @@ function renderPosts() {
     }
     bubble.title = meta.title;
     li.append(meta, bubble, label);
-    tools.actions(li, p.kind === "file" && stickerName(p.body) ? { body:t("personalInbox.stickers") } : p, expanded.has(String(p.seq)), remove);
+    const quoted = p.kind === "file" && stickerName(p.body) ? { body:t("personalInbox.stickers") } : p;
+    actionsMenu.connect(li, p, emoji => tools.reply(quoted, emoji), remove);
     previous = p;
     items.push(li);
   }
@@ -1408,6 +1411,8 @@ function renderPosts() {
     voicePlayers.delete(seq);
   }
   updateRows(list, items);
+  discardOldPreviews();
+  actionsMenu.refresh();
   tools.refresh();
   if (focusIndex >= 0) {
     const row = list.querySelector('[data-seq="' + CSS.escape(focused.dataset.seq) + '"]');
@@ -1441,12 +1446,11 @@ function renderOutbox(scroll) {
       row.className = "file-row";
       const image = item.preview && !isVoiceMessage(file.name);
       const name = stickerName(file.name) ? t("personalInbox.stickers") : file.name;
-      if (image && stickerName(file.name)) {
-        row.className = "sticker-card";
-        const sticker = thumbnail(item.preview);
-        sticker.alt = name;
-        row.append(sticker);
-      } else row.append(image ? thumbnail(item.preview) : icon("file"), fileDetails(name, file.size));
+      if (image) {
+        row.className = stickerName(file.name) ? "sticker-card" : "photo-card";
+        row.append(thumbnail(item.preview));
+        row.firstChild.alt = name;
+      } else row.append(icon("file"), fileDetails(name, file.size));
       bubble.append(row);
     } else bubble.append(node("pre", item.body));
     const footer = node("small", "");
@@ -1525,7 +1529,7 @@ function renderAttachments() {
       const player = item.player ??= voicePlayer(item.preview);
       player.setAttribute("aria-label", t("personalInbox.voiceMessage"));
       chip.append(player, remove);
-    } else chip.append(item.preview ? thumbnail(item.preview) : icon("file"), fileDetails(stickerName(item.file.name) ? t("personalInbox.stickers") : item.file.name, item.file.size), remove);
+    } else chip.append(item.preview ? thumbnail(item.preview) : fileIcon(icon("file"), item.file.name, item.file.size, item.file), fileDetails(stickerName(item.file.name) ? t("personalInbox.stickers") : item.file.name, item.file.size), remove);
     if (isMarkdown(item.file.name)) {
       const share = button(t("personalInbox.shareAsSkill"), () => shareMarkdown(item));
       share.classList.add("share-markdown");
@@ -1534,7 +1538,7 @@ function renderAttachments() {
     }
     return chip;
   }));
-  updateComposer();
+  composeLabels();
 }
 function filePreview(file) {
   return isVoiceMessage(file.name) || (canPreview(file.name) && /^image\/(png|jpeg|gif|webp)$/.test(file.type))
@@ -1552,7 +1556,9 @@ function stageFiles(files) {
       fail(Error(file.size ? "request_too_large" : "empty_file"));
       continue;
     }
-    attachments.push({file, nonce:crypto.randomUUID(), preview:filePreview(file)});
+    const nonce = crypto.randomUUID();
+    try { window.startupbotInboxFiles?.track(file, nonce); } catch {}
+    attachments.push({file, nonce, preview:filePreview(file)});
   }
   renderAttachments();
 }
@@ -1745,6 +1751,7 @@ document.addEventListener("visibilitychange", () => {
 });
 function chooseLanguage(tag) {
   setLanguage(tag);
+  tools.resizeDraft(true);
   preferences.localize();
   expressions.close();
   document.documentElement.dir = language === "fa" ? "rtl" : "ltr";

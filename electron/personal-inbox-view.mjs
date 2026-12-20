@@ -17,6 +17,7 @@ import { configuredInboxOrigin } from "./startupbot-identity.mjs";
 import { jsonFile } from "./desktop-prefs.mjs";
 import { app, dialog, session, shell, systemPreferences, WebContentsView } from "electron";
 import { fileURLToPath } from "node:url";
+import { registerInboxFiles } from "./personal-inbox-files.mjs";
 import { installInboxVoice, registerInboxVoice } from "./personal-inbox-voice.mjs";
 import { speechBusy } from "./speech.mjs";
 import { askForMicrophone } from "./privacy-settings.mjs";
@@ -106,6 +107,7 @@ export async function showPersonalInbox(window, origin, language, requestSignIn,
   } });
   const page = view.webContents;
   const workspace = window.webContents;
+  registerInboxFiles(page, origin);
   if (localWorkspace()) {
     view.setBackgroundColor("#00000000");
     page.on("did-finish-load", () => {

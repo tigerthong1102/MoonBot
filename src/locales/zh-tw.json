@@ -14642,6 +14642,8 @@
   "personalInbox.memberCount": "成員: {count}",
   "personalInbox.messageKind": "訊息類型",
   "personalInbox.messageOptions": "訊息選項",
+  "personalInbox.caption": "新增說明…",
+  "personalInbox.useDraft": "使用訊息草稿",
   "personalInbox.messagePlaceholder": "輸入訊息…",
   "personalInbox.emoji": "表情符號",
   "personalInbox.stickers": "貼圖",

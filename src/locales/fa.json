@@ -3456,6 +3456,8 @@
   "personalInbox.memberCount": "اعضا: {count}",
   "personalInbox.messageKind": "نوع پیام",
   "personalInbox.messageOptions": "گزینه‌های پیام",
+  "personalInbox.caption": "افزودن توضیح…",
+  "personalInbox.useDraft": "استفاده از پیش‌نویس پیام",
   "personalInbox.messagePlaceholder": "پیامی بنویسید…",
   "fileComments.sent": "ارسال شد",
   "chat.copyMessageDone": "کپی شد",

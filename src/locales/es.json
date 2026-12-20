@@ -8434,6 +8434,8 @@
   "personalInbox.memberCount": "Miembros: {count}",
   "personalInbox.messageKind": "Tipo de mensaje",
   "personalInbox.messageOptions": "Opciones de mensaje",
+  "personalInbox.caption": "Añade una descripción…",
+  "personalInbox.useDraft": "Usar borrador del mensaje",
   "personalInbox.messagePlaceholder": "Escribe un mensaje…",
   "fileComments.sent": "Enviado",
   "personalInbox.emoji": "Emojis",

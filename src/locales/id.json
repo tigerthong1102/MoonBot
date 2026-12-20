@@ -14416,6 +14416,8 @@
   "personalInbox.memberCount": "Anggota: {count}",
   "personalInbox.messageKind": "Jenis pesan",
   "personalInbox.messageOptions": "Opsi pesan",
+  "personalInbox.caption": "Tambahkan keterangan…",
+  "personalInbox.useDraft": "Gunakan draf pesan",
   "personalInbox.messagePlaceholder": "Tulis pesan…",
   "fileComments.sent": "Terkirim",
   "personalInbox.emoji": "Emoji",

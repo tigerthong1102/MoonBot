@@ -7928,6 +7928,8 @@
   "personalInbox.memberCount": "Üyeler: {count}",
   "personalInbox.messageKind": "Mesaj türü",
   "personalInbox.messageOptions": "Mesaj seçenekleri",
+  "personalInbox.caption": "Açıklama ekle…",
+  "personalInbox.useDraft": "Mesaj taslağını kullan",
   "personalInbox.messagePlaceholder": "Bir mesaj yaz…",
   "fileComments.sent": "Gönderildi",
   "personalInbox.emoji": "Emojiler",

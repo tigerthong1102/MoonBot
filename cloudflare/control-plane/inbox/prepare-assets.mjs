@@ -3,7 +3,7 @@ import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
-  AudioLines, Mic, Paperclip, ArrowUp, ArrowDown, ArrowLeft, Smile, Image, Copy, Check, Reply, ChevronDown, ChevronUp,
+  Pin, Forward, CircleCheck, Trash2, AudioLines, Mic, Paperclip, ArrowUp, ArrowDown, ArrowLeft, Smile, Image, Copy, Check, Reply, ChevronDown, ChevronUp,
   Settings, UserRound, RotateCcw, Bookmark, Plus, Clock, CircleAlert, LoaderCircle, FileText, Download, Users, Search, SquarePen, Ellipsis, X, MessageCircle, Info,
 } from "lucide-react";
 import { createServer } from "vite";
@@ -26,6 +26,9 @@ const sharedKeys = new Set([
   "settings.chatTextSize.title", "settings.chatTextSize.small", "settings.chatTextSize.medium", "settings.chatTextSize.large",
   "settings.chatWidth.title", "settings.chatWidth.standard", "settings.chatWidth.wide", "settings.chatWidth.full",
   "settings.customThemes.canvas", "settings.chatTextSize.line", "mascotColor.blue", "mascotColor.green", "mascotColor.purple", "mascotColor.pink",
+  "native.context.saveImageAs", "code.saveAsFile", "attach.showInFolder", "attach.showInFinder", "attach.previewAria",
+  "pdf.zoomIn", "pdf.fitWidth", "inbox.action.previous", "inbox.action.next", "settings.customThemes.loading", "remoteDesktop.previewUnavailable",
+  "sidebar.section.expand", "sidebar.section.collapse", "common.copy", "attach.copyImage", "attach.download", "chat.reply", "sidebar.bot.pin", "sidebar.section.pinned", "chat.unpin", "trace.action.select", "trace.action.forward", "common.delete",
   "common.cancel", "common.close", "attach.image", "chat.retry", "chat.copyMessage", "chat.copyMessageDone", "chat.copyMessageFailed",
   "chat.jumpToLatestAria", "chat.day.today", "chat.day.yesterday", "chat.draftBlock.title", "chat.find",
   "chat.find.placeholder", "chat.find.position", "chat.find.noResults", "chat.find.previous", "chat.find.next", "chat.find.close",
@@ -52,6 +55,13 @@ const mailContents = JSON.stringify(mail, null, 2) + "\n";
 if (await readFile(mailPath, "utf8").catch(() => "") !== mailContents) await writeFile(mailPath, mailContents);
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
+const pdf = dirname(require.resolve("pdfjs-dist/package.json"));
+const renderer = join(root, "cloudflare/control-plane/inbox/public/pdfjs");
+await mkdir(renderer, { recursive: true });
+await copyFile(join(pdf, "LICENSE"), join(renderer, "LICENSE"));
+for (const name of ["pdf", "pdf.worker"]) {
+  await copyFile(join(pdf, "legacy/build", name + ".min.mjs"), join(renderer, name + ".js"));
+}
 await build({
   entryPoints: [join(root, "src/lib/clipboard-write.ts")],
   outfile: fileURLToPath(new URL("./public/inbox-copy-text.js", import.meta.url)),
@@ -77,7 +87,7 @@ await writeFile(new URL("./public/inbox-messages.js", import.meta.url), [
 ].map(([name, value]) => "export const " + name + " = " + JSON.stringify(value) + ";").join("\n") + "\n");
 
 
-const icons = { clip: Paperclip, send: ArrowUp, latest: ArrowDown, back: ArrowLeft, smile: Smile, image: Image, copy: Copy, sent: Check,
+const icons = { pin: Pin, forward: Forward, select: CircleCheck, trash: Trash2, clip: Paperclip, send: ArrowUp, latest: ArrowDown, back: ArrowLeft, smile: Smile, image: Image, copy: Copy, sent: Check,
   quote: Reply, previous: ChevronUp, next: ChevronDown, settings: Settings, account: UserRound, reset: RotateCcw, bookmark: Bookmark,
   add: Plus, wait: Clock, error: CircleAlert, sending: LoaderCircle, file: FileText, down: Download, group: Users, search: Search, new: SquarePen, more: Ellipsis, close: X, chat: MessageCircle, info: Info, mic: Mic, "audio-lines": AudioLines };
 const symbols = Object.entries(icons).map(([name, Icon]) => {

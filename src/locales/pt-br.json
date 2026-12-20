@@ -15317,6 +15317,8 @@
   "personalInbox.memberCount": "Membros: {count}",
   "personalInbox.messageKind": "Tipo de mensagem",
   "personalInbox.messageOptions": "Opções de mensagem",
+  "personalInbox.caption": "Adicione uma legenda…",
+  "personalInbox.useDraft": "Usar rascunho da mensagem",
   "personalInbox.messagePlaceholder": "Escreva uma mensagem…",
   "personalInbox.emoji": "Emojis",
   "personalInbox.stickers": "Figurinhas",

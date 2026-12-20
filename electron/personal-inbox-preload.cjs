@@ -1,7 +1,18 @@
-const { contextBridge, ipcRenderer } = require("electron");
+const { contextBridge, ipcRenderer, webUtils } = require("electron");
 
 const origin = process.argv.find(arg => arg.startsWith("--startupbot-inbox-origin="))?.slice("--startupbot-inbox-origin=".length);
 if (process.isMainFrame && origin && location.origin === origin) {
+  contextBridge.exposeInMainWorld("startupbotInboxFiles", {
+    mac: process.platform === "darwin",
+    track: (file, nonce) => {
+      if (!(file instanceof File) || typeof nonce !== "string") return;
+      const path = webUtils.getPathForFile(file);
+      if (path) ipcRenderer.send("personal-inbox:file-picked", "picked:" + nonce, path);
+    },
+    has: keys => ipcRenderer.invoke("personal-inbox:file-lookup", keys, false),
+    reveal: keys => navigator.userActivation.isActive && ipcRenderer.invoke("personal-inbox:file-lookup", keys, true),
+    onSaved: listener => { ipcRenderer.on("personal-inbox:file-saved", (_event, key) => listener(key)); },
+  });
   contextBridge.exposeInMainWorld("startupbotInboxVoice", {
     requestMicrophone: () => navigator.userActivation.isActive &&
       ipcRenderer.invoke("personal-inbox:request-microphone"),

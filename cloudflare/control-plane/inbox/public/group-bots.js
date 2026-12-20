@@ -78,14 +78,31 @@ export function groupBots({ room, me, node, button, api, refresh, status, manage
       topic.required = true;
       topic.maxLength = 1800;
       const start = node("button", t("personalInbox.botStart"));
-      form.append(topic, start);
-      form.onchange = () => {
-        start.disabled = choices[0].value === choices[1].value;
+      const draft = document.getElementById("draft");
+      const use = button(t("personalInbox.useDraft"), () => {
+        const value = draft.value.trim();
+        if (!value || topic.value.trim()) return;
+        if (value.length > topic.maxLength) return status(t("personalInbox.tooLarge"), true);
+        topic.value = value;
+        topic.dispatchEvent(new Event("input"));
+        topic.focus();
+      });
+      const count = node("small", "");
+      const update = () => {
+        count.textContent = topic.value.length + " / " + topic.maxLength;
+        use.hidden = Boolean(topic.value.trim()) || !draft.value.trim();
+        start.disabled = !topic.value.trim() || choices[0].value === choices[1].value;
       };
+      topic.oninput = update;
+      form.append(topic, count, use, start);
+      update();
+      form.onchange = update;
       form.onsubmit = async (event) => {
         event.preventDefault();
         if (start.disabled || !topic.value.trim()) return;
         start.disabled = true;
+        topic.readOnly = true;
+        for (const select of choices) select.disabled = true;
         try {
           await api(endpoint, {
             action: "start",
@@ -99,7 +116,9 @@ export function groupBots({ room, me, node, button, api, refresh, status, manage
         } catch {
           status(t("personalInbox.unavailable"), true);
         } finally {
-          start.disabled = false;
+          topic.readOnly = false;
+          for (const select of choices) select.disabled = false;
+          update();
         }
       };
       children.push(form);

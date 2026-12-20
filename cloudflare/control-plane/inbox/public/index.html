@@ -6,9 +6,9 @@
     <title data-i18n="personalInbox.pageTitle">Messages · StartupBot</title>
     <link rel="stylesheet" href="/inbox-skins.css" />
     <link rel="stylesheet" href="/inbox.css?v=7" />
-    <link rel="stylesheet" href="/messages.css" />
+    <link rel="stylesheet" href="/messages.css?v=2" />
     <link rel="stylesheet" href="/inbox-preferences.css" />
-    <script type="module" src="/inbox.js?v=21"></script>
+    <script type="module" src="/inbox.js?v=22"></script>
   </head>
   <body>
     <header>
@@ -238,6 +238,11 @@
                 <div class="draft-field">
                   <label class="sr" id="draft-label" for="draft" data-i18n="personalInbox.messages">Messages</label>
                   <textarea dir="auto" id="draft" name="body" rows="1" placeholder="Write a message…" data-i18n-placeholder="personalInbox.messagePlaceholder" maxlength="8000"></textarea>
+                  <button type="button" id="expand-draft" class="ui-icon-button round" aria-expanded="false" aria-controls="draft" hidden>
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" aria-hidden="true">
+                      <path d="M14 4h6v6M10 20H4v-6"></path><path d="M20 10h-6V4M4 14h6v6"></path>
+                    </svg>
+                  </button>
                 </div>
                 <div class="compose-row">
                   <button id="attach" type="button" class="ui-icon-button round" aria-label="Attach file" data-i18n-aria-label="personalInbox.attach" title="Attach file" data-i18n-title="personalInbox.attach"><svg class="icon" aria-hidden="true"><use href="/inbox-icons.svg#i-clip"></use></svg></button>

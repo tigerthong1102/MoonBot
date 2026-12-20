@@ -829,7 +829,12 @@ async function refresh() {
       }, wait);
     } else {
       status.textContent = title + t("Chưa xác nhận kích hoạt. ", "Activation is pending. ") + advice;
-      if (!checkingCheckout && waiting.canResume && selected?.available)
+      if (isDodo && waiting.canCheckStatus && a.checkoutView)
+        action(summary, t("Kiểm tra trạng thái đơn", "Check order status"), async () => {
+          await checkoutRequest("checkout-status", { checkoutView: a.checkoutView });
+          await refresh();
+        });
+      if (!checkingCheckout && waiting.canResume && selected?.available && a.accepting !== false)
         action(summary, checkoutResumeLabel({ billingProvider: a.billingProvider, environment: a.environment, t }), async () => {
           const result = await checkoutRequest("checkout", { plan: selected.id, revision: a.revision, checkoutGeneration: a.checkoutGeneration, checkoutView: a.checkoutView });
           location.assign(checkoutDestination(result.url, a.billingProvider, a.environment, errors.checkout_domain));

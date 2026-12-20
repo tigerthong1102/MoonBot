@@ -29,7 +29,8 @@ export function hostedBilling(s, adapter) {
     return () => { listener = undefined; };
   }
 
-  async function resume(c, authorize, revision) {
+  async function checkPending(c, authorize) {
+    check(c?.state === "pending" && c.url && !c.subscription, "subscription_changed");
     const order = get("SELECT session FROM hosted_orders WHERE orderId=?", c.orderId);
     check(order?.session && c.session === ref(order.session), "checkout_in_review");
     const status = await adapter.session(order.session);
@@ -50,10 +51,9 @@ export function hostedBilling(s, adapter) {
       });
       check(false, "checkout_expired");
     }
-    s.enabled("checkout", c.owner);
-    s.catalog.sale(c.sku, revision);
-    check(s.contract(c.owner)?.state === "pending", "subscription_changed");
-    return c.url;
+    const current = s.contract(c.owner);
+    check(current?.orderId === c.orderId && current.state === "pending" && current.session === c.session,
+      "subscription_changed");
   }
 
   const busy = new Set();
@@ -61,12 +61,13 @@ export function hostedBilling(s, adapter) {
     check(!busy.has(owner), "checkout_in_review");
     busy.add(owner);
     try {
-      s.enabled("checkout", owner);
       const prior = s.contract(owner);
       const pending = prior?.state === "pending";
       if (pending) check(prior.sku === plan, "checkout_in_review");
+      if (pending && prior.url) await checkPending(prior, authorize);
+      s.enabled("checkout", owner);
       s.catalog.sale(plan, revision);
-      if (pending && prior.url) return await resume(prior, authorize, revision);
+      if (pending && prior.url) return prior.url;
       const restart = s.restartable(prior) ? prior.orderId : null;
       const pinned = pending ? prior.revision : revision;
       const offer = s.catalog.read(pinned).plans.find((p) => p.id === plan);
@@ -199,6 +200,6 @@ export function hostedBilling(s, adapter) {
     }
   }
   const unsupported = () => check(false, "not_available");
-  return { provider, checkout, accept, drain, watchPayments, revokeClosedKeys, manage: unsupported, cancelCheckout: unsupported,
+  return { provider, checkout, checkPending, accept, drain, watchPayments, revokeClosedKeys, manage: unsupported, cancelCheckout: unsupported,
     reprice: unsupported, release: unsupported };
 }

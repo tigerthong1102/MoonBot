@@ -86,6 +86,7 @@ function account(s, owner, billing) {
     paddlePending: pending
       ? {
           plan: c.sku,
+          ...(billing.provider === "dodo" && c.url ? { canCheckStatus: true } : {}),
           canResume: !confirming && !c.subscription && (!!c.url || c.phase === "pending"),
         }
       : undefined,
@@ -637,6 +638,11 @@ function createAccount(
         const result = await ai.draft(owner, body, authorize);
         await authorize();
         return json(result);
+      } else if (path === "/checkout-status" && billing.provider === "dodo") {
+        const pending = s.contract(owner);
+        check(body.checkoutView && body.checkoutView === checkoutView(pending), "subscription_changed");
+        await billing.checkPending(pending, authorize);
+        return json({ pending: true });
       } else if (path === "/cancel-checkout") {
         await billing.cancelCheckout(owner, body.checkoutView, authorize);
       } else if (path === "/checkout") {

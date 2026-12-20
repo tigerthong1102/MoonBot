@@ -432,3 +432,50 @@ for (const [delay, confirmed, accepted] of [[2645, true, true], [2645, false, fa
     }
   });
 }
+
+test("a withdrawn offer never returns a payment link but its expired order can be retired", async t => {
+  const { checkout, checkoutStatus, s, post, profile, buyer, other, checkouts } = await setup(t);
+  assert.equal((await checkout()).status, 200);
+  const { plans } = s.catalog.read();
+  s.catalog.publish("admin", 1, plans.map(p => ({ ...p, available: p.id !== "starter" })));
+  const { checkoutView, revision } = await profile(buyer);
+  const retry = () => post("/checkout", buyer, { plan: "starter", revision, checkoutView });
+  assert.equal((await (await retry()).json()).error, "sale_paused");
+  assert.equal((await post("/checkout-status", other, { checkoutView })).status, 409);
+  const result = await post("/checkout-status", buyer, { checkoutView });
+  assert.deepEqual(await result.json(), { pending: true });
+  checkoutStatus.created_at = new Date(Date.now() - 26 * 3600000).toISOString();
+  assert.equal((await (await retry()).json()).error, "checkout_expired");
+  assert.equal(s.contract("buyer"), undefined);
+  assert.equal(checkouts.length, 1);
+});
+
+test("status-only reconciliation stays available during a checkout pause and rejects stale views", async t => {
+  const { checkout, checkoutStatus, s, post, profile, buyer, checkouts } = await setup(t);
+  assert.equal((await checkout()).status, 200);
+  const { checkoutView } = await profile(buyer);
+  s.run("UPDATE ai_controls SET paused=1 WHERE scope='checkout'");
+  checkoutStatus.created_at = new Date(Date.now() - 26 * 3600000).toISOString();
+  assert.equal((await post("/checkout-status", buyer, { checkoutView: "stale" })).status, 409);
+  assert.ok(s.contract("buyer"));
+  const result = await post("/checkout-status", buyer, { checkoutView });
+  assert.equal((await result.json()).error, "checkout_expired");
+  assert.equal(s.contract("buyer"), undefined);
+  assert.equal(checkouts.length, 1);
+});
+
+test("status-only readback reconciles a delayed successful payment after sales close", async t => {
+  const { checkout, checkoutStatus, payment, s, buyer, profile, post, keys, checkouts } = await setup(t);
+  assert.equal((await checkout()).status, 200);
+  const { checkoutView, paddlePending } = await profile(buyer);
+  assert.equal(paddlePending.canCheckStatus, true);
+  s.run("UPDATE ai_controls SET paused=1 WHERE scope='checkout'");
+  Object.assign(checkoutStatus, { payment_id: payment.payment_id, payment_status: "succeeded" });
+  const response = await post("/checkout-status", buyer, { checkoutView });
+  assert.equal((await response.json()).error, "checkout_in_review");
+  await flush();
+  assert.equal(s.active("buyer").credits, 8000000);
+  assert.equal(keys.length, 1);
+  assert.equal(checkouts.length, 1);
+  assert.equal((await post("/checkout-status", buyer, { checkoutView })).status, 409);
+});

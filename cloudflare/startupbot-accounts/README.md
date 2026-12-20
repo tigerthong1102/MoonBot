@@ -51,7 +51,11 @@ the invitation-checking gateway can call the private service binding to the name
 `LegacySignIn` entrypoint. Bind it only to the gateway that enforces invitation and
 per-address limits. Do not expose it as a public route. It can request mail only
 for a verified user without credentials. New users and users who enabled passwords
-must use the browser. Verifying a code always goes through the issuer.
+must use the browser. Send a JSON email string to `POST https://legacy.internal/code`
+and a JSON object with `email` and `otp` to `POST https://legacy.internal/verify`
+through the same binding. Both endpoints are private. Legacy codes and send limits
+are independent of public signup. Upgrade the gateway with the issuer, after
+outstanding codes have expired.
 
 Preserve the named entrypoint on issuer updates. Before routing a release, check
 the gateway's issuer, start and poll endpoints, including a pending approval, a lost

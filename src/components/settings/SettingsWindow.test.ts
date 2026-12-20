@@ -55,6 +55,62 @@ afterEach(() => { vi.unstubAllGlobals(); setLocale("en"); });
 const render = (section: AppSettingsSection = fixture.section) => { fixture.section = section; return renderToStaticMarkup(createElement(SettingsModal)); };
 const navPages = (html: string) => [...html.matchAll(/data-settings-page="([a-z]+)"/g)].map((match) => match[1]);
 
+describe("AI plan access in Account settings", () => {
+  const flag = "VITE_STARTUPBOT_AI_BILLING_ORIGIN";
+  const origin = "https://billing-test.startupbot.ai";
+  const block = 'data-settings-block="ai-billing"';
+  beforeEach(() => { vi.stubEnv("VITE_STARTUPBOT_AI_PILOT", undefined); });
+  afterEach(() => { vi.unstubAllEnvs(); });
+
+  it("opens only the pinned portal without account data from the local desktop and browser", () => {
+    vi.stubEnv(flag, origin);
+    for (const advanced of [false, true]) {
+      fixture.advanced = advanced;
+      for (const surface of [desktopHere(), {}]) {
+        vi.stubGlobal("window", surface);
+        const html = render("account");
+        expect(html).toContain(block);
+        expect(html).toContain('href="' + origin + '" target="_blank" rel="noopener noreferrer"');
+        expect(html).toContain("Compare plans");
+        expect(html).toContain(">billing-test.startupbot.ai<");
+        expect(html).not.toContain("127.0.0.1:8537");
+      }
+    }
+  });
+
+  it("hides an absent, untrusted or noncanonical portal without falling back to the test wallet", () => {
+    for (const value of [
+      undefined, "", "http://billing.startupbot.ai", "https://startupbot.ai", "https://127.0.0.1",
+      origin + "/", origin + "/checkout", origin + ":443", origin + "?id=1", origin + "#test",
+      origin + ".example.org", origin + ".", "https://user:password@billing.startupbot.ai",
+      "https://a.b.startupbot.ai", "https://-a.startupbot.ai", "https://a-.startupbot.ai",
+      "https://xn--test.startupbot.ai", "https://" + "a".repeat(64) + ".startupbot.ai",
+    ]) {
+      vi.stubEnv(flag, value);
+      const html = render("account");
+      expect(html, value).not.toContain(block);
+      expect(html, value).not.toContain("127.0.0.1:8537");
+    }
+  });
+
+  it("keeps commercial access out of shared, remote, Cloud and sandbox contexts", () => {
+    vi.stubEnv(flag, origin);
+    for (const config of [{ cloudHome: true }, { team: { name: "Acme" } }]) {
+      fixture.config = config;
+      expect(render("account")).not.toContain(block);
+    }
+    fixture.config = {};
+    vi.stubGlobal("window", { ogb: { platform: "darwin" } });
+    expect(render("account")).not.toContain(block);
+    vi.stubGlobal("window", desktopHere({ remoteClient: { active: true } }));
+    expect(render("account")).not.toContain(block);
+    vi.stubGlobal("window", desktopHere());
+    vi.stubEnv("VITE_STARTUPBOT_AI_PILOT", "sandbox");
+    expect(render("account")).not.toContain(block);
+    expect(render("account")).toContain("127.0.0.1:8537");
+  });
+});
+
 describe("the Settings window", () => {
   it("opens with the place, Your account and This app, each headed by an identity row", () => {
     fixture.advanced = true;

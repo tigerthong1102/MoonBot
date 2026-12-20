@@ -88,7 +88,7 @@ export function offers({ ledger, get, run, audit, followWorkspace, commercial })
     audit("catalog", String(revision), { actor, previous: expected });
     return revision;
   }
-  function recordRate(actor, expected, { plan, price, amount, allowance, aiBps }) {
+  function recordRate(actor, expected, { plan, price, amount, allowance, aiBps }, provider = "paddle") {
     const atomic = (work) => ledger.db.isTransaction ? work() : ledger.tx(work);
     return atomic(() => {
       const current = read();
@@ -98,7 +98,7 @@ export function offers({ ledger, get, run, audit, followWorkspace, commercial })
       check(
         p &&
           typeof price === "string" &&
-          /^pri_[a-z0-9]{26}$/.test(price) &&
+          (provider === "dodo" ? /^pdt_[A-Za-z0-9_-]{1,124}$/.test(price) : /^pri_[a-z0-9]{26}$/.test(price)) &&
           Number.isSafeInteger(amount) &&
           amount > 0 &&
           amount <= 99999999 &&

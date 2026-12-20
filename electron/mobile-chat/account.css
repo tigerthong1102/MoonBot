@@ -259,6 +259,20 @@ dialog::backdrop { background: var(--color-scrim); }
   padding: 12px 0;
 }
 .report-top h2 { font-size: 1.125rem; flex: 1; margin: 0; }
+#report .ui-button {
+  min-inline-size: 44px;
+  max-inline-size: 100%;
+  height: auto;
+  white-space: normal;
+}
+@media (max-width: 33rem) {
+  #reportHeading {
+    flex-basis: 100%;
+  }
+  #report .ui-button {
+    flex: 1 1 auto;
+  }
+}
 dialog summary { min-height: 44px; padding-block: .65rem; cursor: pointer; }
 #report h3, #report h4 { font-size: 1rem; margin-block: 1rem .5rem; }
 #report section + section { border-top: 1px solid var(--color-hairline); margin-top: 1rem; }
@@ -276,3 +290,29 @@ dialog summary { min-height: 44px; padding-block: .65rem; cursor: pointer; }
 #toolStatus:empty { display: none; }
 #tools .report-top { z-index: 1; }
 @media (max-width: 530px) { #toolsTitle { grid-column: 1 / -1; } }
+
+@media (max-width: 530px) and (max-height: 640px) {
+  header,
+  nav {
+    padding-block: 4px;
+    row-gap: 4px;
+  }
+  #status:not(:empty) {
+    padding: 4px 12px;
+    line-height: 1.4;
+  }
+  #compose label {
+    margin-bottom: 6px;
+    line-height: 1.4;
+  }
+  #compose textarea {
+    height: 44px;
+  }
+  #history {
+    padding-block: 4px;
+    min-height: 60px;
+  }
+  main {
+    overflow-y: auto;
+  }
+}

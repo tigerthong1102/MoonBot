@@ -516,7 +516,7 @@
     <string name="mobile_device_open">Apri nel browser</string>
     <string name="mobile_device_match">Inserisci il codice nel browser e torna qui per accedere.</string>
     <string name="mobile_device_expired">Il codice del dispositivo non è più valido. Ripeti la procedura di accesso.</string>
-    <string name="mobile_device_pending">In attesa di approvazione nel browser.</string>
+    <string name="mobile_device_pending">Approva il dispositivo nel browser, poi torna qui e seleziona di nuovo «Accedi».</string>
     <string name="mobile_account_security">Sicurezza dell’account</string>
     <string name="mobile_standalone_chat">Chatta senza computer</string>
     <string name="mobile_browser_unavailable">Installa un browser per aprire la chat.</string>
@@ -528,7 +528,7 @@
     <string name="mobile_sign_in">Accedi</string>
     <string name="mobile_send_code">Invia codice via email</string>
     <string name="mobile_sign_in_again">Accedi di nuovo per continuare a chattare</string>
-    <string name="mobile_save_history">Salva le chat nel mio account (obbligatorio)</string>
+    <string name="mobile_save_history">Le chat vengono salvate automaticamente nel tuo account. Il salvataggio è obbligatorio.</string>
     <string name="mobile_allow_drafts">Invia le attività desktop al computer che ho scelto per riceverle</string>
     <string name="mobile_sign_out">Esci</string>
     <string name="mobile_logout_confirmation">Vuoi rimuovere questo account dal telefono e chiedere al server di terminare questa sessione di accesso?</string>

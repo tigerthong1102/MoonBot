@@ -516,7 +516,7 @@
     <string name="mobile_device_open">ब्राउज़र में खोलें</string>
     <string name="mobile_device_match">यह कोड ब्राउज़र में डालें और साइन इन करने के लिए यहाँ लौटें।</string>
     <string name="mobile_device_expired">डिवाइस का यह कोड अब मान्य नहीं है। साइन इन की प्रक्रिया फिर से शुरू करें।</string>
-    <string name="mobile_device_pending">ब्राउज़र में मंज़ूरी का इंतज़ार है।</string>
+    <string name="mobile_device_pending">ब्राउज़र में डिवाइस को मंज़ूरी दें, फिर यहाँ दोबारा “साइन इन करें” चुनें।</string>
     <string name="mobile_account_security">खाते की सुरक्षा</string>
     <string name="mobile_standalone_chat">कंप्यूटर के बिना चैट करें</string>
     <string name="mobile_browser_unavailable">चैट खोलने के लिए कोई ब्राउज़र इंस्टॉल करें।</string>
@@ -528,7 +528,7 @@
     <string name="mobile_sign_in">साइन इन करें</string>
     <string name="mobile_send_code">ईमेल पर कोड भेजें</string>
     <string name="mobile_sign_in_again">चैट जारी रखने के लिए फिर से साइन इन करें</string>
-    <string name="mobile_save_history">चैट मेरे खाते में सेव करें (ज़रूरी)</string>
+    <string name="mobile_save_history">चैट आपके खाते में अपने आप सेव होती हैं। यह अनिवार्य है।</string>
     <string name="mobile_allow_drafts">डेस्कटॉप के काम मेरे उस कंप्यूटर पर भेजें जो उन्हें लेने के लिए सेट है</string>
     <string name="mobile_sign_out">साइन आउट करें</string>
     <string name="mobile_logout_confirmation">इस फ़ोन से खाता हटाकर सर्वर से यह सत्र समाप्त करने को कहें?</string>

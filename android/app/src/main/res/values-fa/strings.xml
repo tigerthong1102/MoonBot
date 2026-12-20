@@ -516,7 +516,7 @@
     <string name="mobile_device_open">باز کردن در مرورگر</string>
     <string name="mobile_device_match">این کد را در مرورگر وارد کنید، سپس برای ورود به اینجا برگردید.</string>
     <string name="mobile_device_expired">این کد دستگاه دیگر معتبر نیست. فرایند ورود را از نو شروع کنید.</string>
-    <string name="mobile_device_pending">در انتظار تأیید در مرورگر.</string>
+    <string name="mobile_device_pending">دستگاه را در مرورگر تأیید کنید و سپس اینجا دوباره «ورود» را انتخاب کنید.</string>
     <string name="mobile_account_security">امنیت حساب</string>
     <string name="mobile_standalone_chat">گفت‌وگو بدون رایانه</string>
     <string name="mobile_browser_unavailable">برای باز کردن گفت‌وگو، یک مرورگر نصب کنید.</string>
@@ -528,7 +528,7 @@
     <string name="mobile_sign_in">ورود</string>
     <string name="mobile_send_code">ارسال کد با ایمیل</string>
     <string name="mobile_sign_in_again">برای ادامهٔ گفت‌وگو دوباره وارد شوید</string>
-    <string name="mobile_save_history">ذخیرهٔ گفت‌وگوها در حساب من (الزامی)</string>
+    <string name="mobile_save_history">گفت‌وگوها به‌طور خودکار در حساب شما ذخیره می‌شوند. ذخیره‌سازی آن‌ها الزامی است.</string>
     <string name="mobile_allow_drafts">ارسال وظایف دسکتاپ به رایانهٔ گیرندهٔ من</string>
     <string name="mobile_sign_out">خروج</string>
     <string name="mobile_logout_confirmation">حساب از این تلفن حذف شود و از سرور درخواست شود این نشست ورود را پایان دهد؟</string>

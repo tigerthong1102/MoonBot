@@ -127,7 +127,7 @@ struct SettingsView: View {
                         Text("Permanently erase all standalone chats for this account from the active chat database? Inbox, wallet records and backups are outside this action.", tableName: "StartupBotMobile")
                     }
                 } footer: {
-                    Text("Save chats to my account (required)", tableName: "StartupBotMobile")
+                    Text("Chats are automatically saved to your account. This is required.", tableName: "StartupBotMobile")
                 }
             }
             Section {

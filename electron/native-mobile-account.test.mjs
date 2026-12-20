@@ -238,6 +238,21 @@ it("never authenticates against a mismatched native environment or retries on we
   client.dispose();
 });
 
+it.each([
+  ["managed_budget_exhausted", "budget"],
+  ["The shared AI budget has reached its limit.", "budget"],
+  ["This request would exceed the shared AI budget.", "budget"],
+  ["account_rate_limit", "limit"],
+  ["unknown limit", "quota"],
+])("keeps the 429 meaning for %s", async (error, expected) => {
+  const client = nativeAccount(origin, notify, async () => Response.json({ error }, { status: 429 }));
+  try {
+    expect(await client.run("code", { email })).toEqual({ error: expected });
+  } finally {
+    client.dispose();
+  }
+});
+
 it("reports the shared allowance and rejects work before inference", async () => {
   const view = await login();
   f.config.managedLimits.dailyMicros = 1;

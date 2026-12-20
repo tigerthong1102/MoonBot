@@ -516,7 +516,7 @@
     <string name="mobile_device_open">Открыть в браузере</string>
     <string name="mobile_device_match">Введите этот код в браузере и вернитесь сюда, чтобы войти.</string>
     <string name="mobile_device_expired">Этот код устройства больше не действителен. Начните вход заново.</string>
-    <string name="mobile_device_pending">Ожидание подтверждения в браузере.</string>
+    <string name="mobile_device_pending">Подтвердите устройство в браузере, затем вернитесь сюда и снова нажмите «Войти».</string>
     <string name="mobile_account_security">Безопасность аккаунта</string>
     <string name="mobile_standalone_chat">Чат без компьютера</string>
     <string name="mobile_browser_unavailable">Чтобы открыть чат, установите браузер.</string>
@@ -528,7 +528,7 @@
     <string name="mobile_sign_in">Войти</string>
     <string name="mobile_send_code">Отправить код на почту</string>
     <string name="mobile_sign_in_again">Войдите снова, чтобы продолжить общение</string>
-    <string name="mobile_save_history">Сохранять чаты в моём аккаунте (обязательно)</string>
+    <string name="mobile_save_history">Чаты автоматически сохраняются в вашем аккаунте. Это обязательно.</string>
     <string name="mobile_allow_drafts">Отправлять задачи для ПК на мой компьютер, настроенный для их приёма</string>
     <string name="mobile_sign_out">Выйти</string>
     <string name="mobile_logout_confirmation">Удалить этот аккаунт с телефона и запросить у сервера завершение текущего сеанса входа?</string>

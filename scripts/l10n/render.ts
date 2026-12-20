@@ -22,6 +22,7 @@ const script = await build({
 });
 const styles = inboxSkinCSS(read("src/styles.css"));
 const fallback = JSON.parse(read("src/locales/en.json"));
+const accountKeys = Object.keys(fallback).filter(key => key.startsWith("native.accountChat."));
 const checks: { locale: string; width: number; stage: string; defects: string[] }[] = [];
 
 async function measure(page: Page, locale: string, width: number, stage: string, direction: string) {
@@ -59,7 +60,7 @@ async function checkNotice(page: Page, locale: string, stage: string, label: str
     throw Error(locale + " incorrect notice for " + stage);
   for (const width of [320, 390, 800]) {
     await page.send("Emulation.setDeviceMetricsOverride", { width, height: width === 320 ? 568 : 844, deviceScaleFactor: 1, mobile: false });
-    const defects = await page.evaluate<string[]>(`(() => {
+    const defects = await page.evaluate<string[]>(`(async () => {
       const get = id => document.getElementById(id);
       const failures = [];
       const notice = get("status");
@@ -74,13 +75,30 @@ async function checkNotice(page: Page, locale: string, stage: string, label: str
             get("loginButton").getAttribute("aria-describedby") !== "saving") failures.push("approval retry");
       } else {
         if (get("prompt").value !== "draft" || get("send").disabled) failures.push("lost retry");
-        if (get("send").getBoundingClientRect().bottom > innerHeight + 1) failures.push("retry offscreen");
-        if (get("history").clientHeight < 44) failures.push("no visible transcript");
+        const action = get("send");
+        if (action.getBoundingClientRect().bottom > innerHeight + 1) failures.push("retry offscreen");
+        if ("${stage}" === "budget" && innerWidth === 320) {
+          for (const skin of ["midnight", "daylight"]) {
+            document.documentElement.dataset.skin = skin;
+            const style = getComputedStyle(action);
+            void style.backgroundColor;
+            for (const animation of document.getAnimations()) animation.finish();
+            const probe = document.createElement("span");
+            probe.style.color = "var(--color-ink)";
+            probe.style.backgroundColor = "var(--color-app)";
+            document.body.append(probe);
+            const palette = getComputedStyle(probe);
+            if (style.color !== palette.backgroundColor || style.backgroundColor !== palette.color)
+              failures.push(skin + " primary colors");
+            probe.remove();
+          }
+        }
+        if (get("history").clientHeight < 60) failures.push("no visible transcript");
       }
       return failures;
     })()`);
     checks.push({ locale, width, stage, defects });
-    if (output && width === 320 && defects.length) {
+    if (output && width === 320 && (defects.length || stage === "budget")) {
       const { data } = await page.send("Page.captureScreenshot", { format: "png" });
       writeFileSync(join(output, locale + "-" + stage + ".png"), Buffer.from(String(data), "base64"));
     }
@@ -114,6 +132,7 @@ async function chat(page: Page, locale: string, direction: string, labels: Recor
       if (get("history").clientHeight < 60) failures.push("no room to read");
       for (const node of document.querySelectorAll("header button,nav button,#threads,#prompt,#preferences,#send,#older,article")) {
         const box = node.getBoundingClientRect();
+        if (node.closest("[hidden]")) continue;
         const key = node.id || node.tagName;
         if (box.left < 8 || box.right > innerWidth - 8) failures.push(key + " gutter");
         if (node.matches("button") && box.height < 44) failures.push(key + " touch");
@@ -131,7 +150,7 @@ async function chat(page: Page, locale: string, direction: string, labels: Recor
       target(get("sharing"));
       const terms = get("terms");
       const box = terms.getBoundingClientRect();
-      if (!terms.textContent || box.left < 8 || box.right > innerWidth - 8) failures.push("terms gutter");
+      if (!terms.textContent || !box.width || !box.height || box.left < 8 || box.right > innerWidth - 8) failures.push("terms gutter");
       if (terms.scrollWidth > terms.clientWidth + 1 || terms.scrollHeight > terms.clientHeight + 1)
         failures.push("terms overflow");
       get("preferences").click();
@@ -196,12 +215,13 @@ try {
   writeFileSync(join(fixture, "account.js"), script.outputFiles[0].text);
   for (const row of registry) {
     const staged = "localization/staging/" + row.id + ".json";
-    if (!row.shipping && !existsSync(new URL(staged, root))) continue;
+    if (!row.shipping && !existsSync(new URL(staged, root))) throw Error(row.id + " missing account fixture");
     const strings = row.shipping ? JSON.parse(read("src/locales/" + row.id + ".json")) : JSON.parse(read(staged)).desktop;
+    const labels = Object.fromEntries(accountKeys.map(key => {
+      if (typeof strings[key] !== "string" || !strings[key].trim()) throw Error(row.id + " missing " + key);
+      return [key.slice("native.accountChat.".length), strings[key]];
+    }));
     const catalog = { ...fallback, ...strings };
-    const labels = Object.fromEntries(Object.entries(catalog)
-      .filter(([key]) => key.startsWith("native.accountChat."))
-      .map(([key, text]) => [key.slice("native.accountChat.".length), text]));
     const toolLabels = { tools: catalog["sidebar.tools"], stop: catalog["kenGoal.stop"] };
     const info = {
       language: row.tag, toolLabels, settingsLabel: catalog["native.menu.settings"],

@@ -516,7 +516,7 @@
     <string name="mobile_device_open">브라우저에서 열기</string>
     <string name="mobile_device_match">브라우저에 이 코드를 입력한 후 여기로 돌아와 로그인하세요.</string>
     <string name="mobile_device_expired">이 기기 코드는 더 이상 유효하지 않습니다. 로그인을 처음부터 다시 진행하세요.</string>
-    <string name="mobile_device_pending">브라우저에서 승인을 기다리는 중입니다.</string>
+    <string name="mobile_device_pending">브라우저에서 기기를 승인한 후 여기에서 ‘로그인’을 다시 선택하세요.</string>
     <string name="mobile_account_security">계정 보안</string>
     <string name="mobile_standalone_chat">컴퓨터 없이 채팅</string>
     <string name="mobile_browser_unavailable">채팅을 열려면 브라우저를 설치하세요.</string>
@@ -528,7 +528,7 @@
     <string name="mobile_sign_in">로그인</string>
     <string name="mobile_send_code">이메일로 코드 보내기</string>
     <string name="mobile_sign_in_again">채팅을 계속하려면 다시 로그인하세요</string>
-    <string name="mobile_save_history">내 계정에 채팅 저장(필수)</string>
+    <string name="mobile_save_history">대화는 본인 계정에 자동으로 저장됩니다. 대화 저장은 필수입니다.</string>
     <string name="mobile_allow_drafts">수신 컴퓨터로 데스크톱 작업 보내기</string>
     <string name="mobile_sign_out">로그아웃</string>
     <string name="mobile_logout_confirmation">이 휴대전화에서 계정을 제거하고 서버에 이 로그인 세션의 종료를 요청할까요?</string>

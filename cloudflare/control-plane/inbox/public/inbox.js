@@ -1,3 +1,4 @@
+import { localizeCodeField } from "./catalog-i18n.js";
 import { transferStore } from "./inbox-transfers.js";
 import { createOutbox } from "./inbox-outbox.js";
 import { isMarkdown, uploadFile } from "./inbox-upload.js";
@@ -359,6 +360,7 @@ function signedOut() {
   el("create-room").reset();
   createLabels();
 }
+localizeCodeField(el("verify").elements.otp);
 el("send-code").onsubmit = run(async () => {
   const form = el("send-code"),
     field = form.elements.email,

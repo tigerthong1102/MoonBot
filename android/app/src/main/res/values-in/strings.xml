@@ -516,7 +516,7 @@
     <string name="mobile_device_open">Buka di browser</string>
     <string name="mobile_device_match">Masukkan kode ini di browser, lalu kembali ke sini untuk masuk.</string>
     <string name="mobile_device_expired">Kode perangkat ini sudah tidak berlaku. Mulai lagi proses masuk.</string>
-    <string name="mobile_device_pending">Menunggu persetujuan di browser.</string>
+    <string name="mobile_device_pending">Setujui perangkat ini di browser, lalu pilih “Masuk” lagi di sini.</string>
     <string name="mobile_account_security">Keamanan akun</string>
     <string name="mobile_standalone_chat">Mengobrol tanpa komputer</string>
     <string name="mobile_browser_unavailable">Instal browser untuk membuka chat.</string>
@@ -528,7 +528,7 @@
     <string name="mobile_sign_in">Masuk</string>
     <string name="mobile_send_code">Kirim kode lewat email</string>
     <string name="mobile_sign_in_again">Masuk lagi untuk melanjutkan chat</string>
-    <string name="mobile_save_history">Simpan chat di akun saya (wajib)</string>
+    <string name="mobile_save_history">Percakapan otomatis disimpan di akun Anda. Penyimpanan ini wajib.</string>
     <string name="mobile_allow_drafts">Kirim tugas desktop ke komputer penerima saya</string>
     <string name="mobile_sign_out">Keluar</string>
     <string name="mobile_logout_confirmation">Hapus akun ini dari ponsel ini dan minta server mengakhiri sesi masuk ini?</string>

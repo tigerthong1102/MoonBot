@@ -516,7 +516,7 @@
     <string name="mobile_device_open">Відкрити в браузері</string>
     <string name="mobile_device_match">Введіть цей код у браузері й поверніться сюди, щоб увійти.</string>
     <string name="mobile_device_expired">Код пристрою вже недійсний. Почніть вхід заново.</string>
-    <string name="mobile_device_pending">Очікування підтвердження в браузері.</string>
+    <string name="mobile_device_pending">Підтвердьте пристрій у браузері, потім поверніться сюди й знову натисніть «Увійти».</string>
     <string name="mobile_account_security">Безпека облікового запису</string>
     <string name="mobile_standalone_chat">Чат без комп’ютера</string>
     <string name="mobile_browser_unavailable">Щоб відкрити чат, установіть браузер.</string>
@@ -528,7 +528,7 @@
     <string name="mobile_sign_in">Увійти</string>
     <string name="mobile_send_code">Надіслати код на пошту</string>
     <string name="mobile_sign_in_again">Увійдіть знову, щоб продовжити спілкування</string>
-    <string name="mobile_save_history">Зберігати чати в моєму обліковому записі (обов’язково)</string>
+    <string name="mobile_save_history">Чати автоматично зберігаються у вашому обліковому записі. Це обов’язково.</string>
     <string name="mobile_allow_drafts">Надсилати завдання для ПК на мій комп’ютер-одержувач</string>
     <string name="mobile_sign_out">Вийти</string>
     <string name="mobile_logout_confirmation">Видалити обліковий запис із телефона й попросити сервер завершити цей сеанс?</string>

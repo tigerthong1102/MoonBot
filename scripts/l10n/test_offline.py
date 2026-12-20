@@ -7,14 +7,31 @@ import unittest
 from unittest.mock import patch
 
 from swift_audit import extracted, TARGETS
-from progress import independent_mobile
+from progress import desktop_sections, independent_mobile
+from pilot import check as check_account, source as account_source, STAGING
 from audit import MODEL, evidence, source_delta
-from resources import digest, findings, unique, sensitive, foreign_scripts
+from resources import read, digest, findings, unique, sensitive, foreign_scripts
 from review import validate as validate_coverage
 from work import assignment, batches, invoke, validate
 
 
 class OfflineTests(unittest.TestCase):
+    def test_account_instructions_match_visible_actions(self):
+        english = account_source()
+        for surface, key, error in (
+            ("desktop", "native.menu.accountChat", "wrong menu"),
+            ("mobile", "mobile_sign_in", "wrong action"),
+            ("desktop", "native.accountChat.sign", "wrong action"),
+            ("desktop", "personalInbox.signIn", "wrong action"),
+            ("mobile", "mobile_device_pending", "instructions differ"),
+        ):
+            with self.subTest(key=key):
+                sample = read(STAGING / "ar.json")
+                check_account(sample, english)
+                sample[surface][key] = "unrelated"
+                with self.assertRaisesRegex(ValueError, error):
+                    check_account(sample, english)
+
     def test_dictionary_integrity(self):
         with self.assertRaises(ValueError):
             unique([("x", 1), ("x", 2)])
@@ -62,6 +79,20 @@ class OfflineTests(unittest.TestCase):
             validate(job, {"b": "{foo}"})
         with self.assertRaises(ValueError):
             validate({**job, "mode": "semantic"}, {"a": {"severity": "none", "finding": "ok"}})
+
+    def test_desktop_pass_tracks_changed_and_new_keys_in_its_namespace(self):
+        sample = {"a.example": "example"}
+        record = {"result": digest(sample), "profile": digest("p")}
+        section = {"source": digest(sample), "units": 1, "locales": {"en": record}}
+        proof = {"modelRequested": MODEL, "reasoningEffort": "high", "sections": {"a.": section}}
+        def status(source=sample, target=sample, profile="p", code="en"):
+            return desktop_sections(proof, code, source, target, profile)["a."]
+        self.assertEqual(status(target={**sample, "b.other": "another"}), "reviewed-awaiting-verification")
+        self.assertEqual(status(code="vi"), "pending")
+        self.assertEqual(status(profile="new"), "changed")
+        self.assertEqual(status(source={**sample, "a.new": "new"}), "changed")
+        self.assertEqual(status(target={"a.example": "different"}), "changed")
+        self.assertEqual(status(target={}), "changed")
 
     def test_no_evidence_does_not_qualify(self):
         self.assertFalse(any(evidence("en", "old", "stale").values()))

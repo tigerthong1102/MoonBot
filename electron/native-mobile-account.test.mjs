@@ -4,12 +4,13 @@ import { startMobileFixture } from "../scripts/testing/mobile-chat-fixture.mjs";
 import { accountOrigin, nativeAccount } from "./native-mobile-account.mjs";
 
 const origin = "https://mobile.example.test";
-let f, app, loseResponse, requests, notify, authorized, openBrowser;
+let f, app, loseResponse, requests, notify, authorized, openBrowser, issuerResponse;
 const email = "alice@example.test";
 beforeEach(async () => {
   f = await startMobileFixture({mobileReminderEditing:true});
   f.grant("alice");
   loseResponse = false;
+  issuerResponse = undefined;
   requests = [];
   notify = vi.fn();
   openBrowser = vi.fn();
@@ -27,6 +28,7 @@ beforeEach(async () => {
       authorized = init.headers.authorization;
       expect(authorized).toMatch(/^Bearer sb_mobile_/);
     }
+    if (path === "/mobile/device/issuer" && issuerResponse) return issuerResponse;
     const reply = await fetch(f.url + url.slice(origin.length), init);
     if (loseResponse && path.endsWith("/scoped-messages")) {
       loseResponse = false;
@@ -48,6 +50,36 @@ async function login() {
 function message(view, text = "A synthetic test") {
   return { viewId: view.viewId, threadId: view.id, consent: true, text };
 }
+
+it.each([401, 404, 429, 503])("checks browser support without starting sign-in on HTTP %i", async status => {
+  const http = vi.fn(async () => new Response(null, { status }));
+  const client = nativeAccount(origin, notify, http, openBrowser);
+  expect(await client.run("browserAvailable")).toEqual({ available: status === 429 || status === 503 });
+  expect(http).toHaveBeenCalledTimes(1);
+  expect(http).toHaveBeenCalledWith(origin + "/mobile/device/issuer", expect.objectContaining({
+    body: JSON.stringify({ client: "companion" }), credentials: "omit", redirect: "error",
+  }));
+  expect(openBrowser).not.toHaveBeenCalled();
+  client.dispose();
+});
+
+it("keeps a new session when a public issuer check finishes with a late 401", async () => {
+  let finish;
+  issuerResponse = new Promise(resolve => { finish = resolve; });
+  const checking = app.run("browserAvailable");
+  expect((await login()).threads).toBeDefined();
+  finish(new Response(null, { status: 401 }));
+  expect(await checking).toEqual({ available: false });
+  expect((await app.run("read")).threads).toBeDefined();
+});
+
+it("offers browser sign-in only for the configured issuer on a successful reply", async () => {
+  expect(await app.run("browserAvailable")).toEqual({ available: true });
+  const client = nativeAccount(origin, notify, async () => Response.json({ issuer: "https://other.invalid" }), openBrowser);
+  expect(await client.run("browserAvailable")).toEqual({ available: false });
+  expect(openBrowser).not.toHaveBeenCalled();
+  client.dispose();
+});
 
 it("exchanges only approved device grants and never sends credentials to the desktop renderer", async () => {
   const code = "12AB34CD56", secret = "b".repeat(64), token = randomUUID();
@@ -236,6 +268,21 @@ it("never authenticates against a mismatched native environment or retries on we
   expect(await client.run("read")).toEqual({ error: "invalid" });
   expect(http).toHaveBeenCalledTimes(2);
   client.dispose();
+});
+
+it.each([
+  ["managed_budget_exhausted", "budget"],
+  ["The shared AI budget has reached its limit.", "budget"],
+  ["This request would exceed the shared AI budget.", "budget"],
+  ["account_rate_limit", "limit"],
+  ["unknown limit", "quota"],
+])("keeps the 429 meaning for %s", async (error, expected) => {
+  const client = nativeAccount(origin, notify, async () => Response.json({ error }, { status: 429 }));
+  try {
+    expect(await client.run("code", { email })).toEqual({ error: expected });
+  } finally {
+    client.dispose();
+  }
 });
 
 it("reports the shared allowance and rejects work before inference", async () => {

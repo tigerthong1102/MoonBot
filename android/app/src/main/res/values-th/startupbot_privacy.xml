@@ -1,4 +1,12 @@
 <resources>
+    <string name="startupbot_privacy_title">ความเป็นส่วนตัว</string>
     <string name="startupbot_privacy_delete">ความเป็นส่วนตัวและการลบบัญชี</string>
     <string name="startupbot_privacy_edition">th</string>
+    <string name="startupbot_privacy_inactive">เวอร์ชันนี้ปิดการวิเคราะห์ไว้ แต่จะบันทึกตัวเลือกของคุณ</string>
+    <string name="startupbot_account_terms">เมื่อดำเนินการต่อ แสดงว่าคุณยอมรับข้อกำหนดของ StartupBot</string>
+    <string name="startupbot_sign_in_with_ai">อนุญาต AI และลงชื่อเข้าใช้</string>
+    <string name="startupbot_sign_in_without_ai">ลงชื่อเข้าใช้โดยไม่ใช้ AI</string>
+    <string name="startupbot_chat_disclosure">StartupBot จะส่งข้อความและประวัติแชทล่าสุดของคุณไปยังผู้ให้บริการ AI ภายนอกเพื่อสร้างคำตอบ การใช้ AI อาจใช้เครดิต เปลี่ยนได้ในความเป็นส่วนตัว</string>
+    <string name="startupbot_sharing">อนุญาตให้แชร์ข้อมูลกับผู้ให้บริการ AI และเครื่องมือ</string>
+    <string name="startupbot_allow_and_send">อนุญาตและส่ง</string>
 </resources>

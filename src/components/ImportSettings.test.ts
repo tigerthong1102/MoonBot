@@ -38,7 +38,7 @@ describe("Settings → Import", () => {
     const shown = apps();
     expect(shown).toContain("2 from Claude Code and Codex");
     expect(shown).toContain("1 MCP server from Cursor");
-    expect(shown).toContain("Added switched off.");
+    expect(shown).toContain("They’ll be off when added. Turn them on in Apps → MCP servers.");
     expect(shown).toContain("Bring them in");
   });
 

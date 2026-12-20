@@ -42,9 +42,13 @@ pre { font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; 
 #signin, #stop-mail, #twin-username-setup { width: min(440px, 94%); padding: 24px; }
 #signin, #stop-mail, #twin-username-setup { margin: 5vh auto; overflow: auto; }
 #signin form { margin-top: 18px; }
+#signin, #signin form, #signin label { min-width: 0; overflow-wrap: anywhere; }
+#signin input, #signin button { min-width: 0; min-height: 44px; }
+#signin button { height: auto; white-space: normal; }
+#signin input { width: 100%; font-size: max(16px, 1rem); }
 #inbox { flex: 1; min-height: 0; display: grid; grid-template-columns: clamp(225px, 28%, 340px) minmax(0, 1fr); }
 aside { position: relative; min-height: 0; padding: 20px 12px 12px; display: flex; flex-direction: column; gap: 12px; background: var(--color-panel); border-inline-end: 1px solid var(--color-hairline); overflow: auto; }
-aside h2 { margin: 3px 45px 3px 8px; }
+aside h2 { margin-block: 3px; margin-inline: 8px 45px; }
 summary { color: var(--color-ink); }
 #new-room { margin: 0; }
 #new-room:not([open]) { height: 0; margin-bottom: -12px; }
@@ -72,7 +76,7 @@ summary::-webkit-details-marker { display: none; }
 #empty-room { margin: auto; text-align: center; color: var(--color-ink-secondary); }
 #empty-room .icon { width: 42px; height: 42px; margin-bottom: 12px; color: var(--color-accent-text); }
 #empty-room h2 { font-size: 17px; }
-.room-heading { display: flex; align-items: center; gap: 10px; min-height: 67px; padding: 10px 60px 10px 20px; border-bottom: 1px solid var(--color-hairline); }
+.room-heading { display: flex; align-items: center; gap: 10px; min-height: 67px; padding-block: 10px; padding-inline: 20px 60px; border-bottom: 1px solid var(--color-hairline); }
 .room-heading h2 { font-size: 17px; }
 .room-heading .avatar { width: 38px; height: 38px; }
 #invite-actions { display: flex; flex: none; flex-wrap: wrap; gap: 6px; padding: 6px 12px; border-bottom: 1px solid var(--color-hairline); }
@@ -135,9 +139,24 @@ summary::-webkit-details-marker { display: none; }
 .list-back { display: none; }
 @media (max-width: 640px) {
   header { gap: 8px; padding: 6px 10px; }
-  #language-control { max-width: 10rem; }
-header strong { display: none; }
+  #language-control { min-width: 0; max-width: min(15rem, 78%); flex-shrink: 0; }
+  #mail-lang { field-sizing: content; min-width: 7rem; padding-inline-end: 1.65rem; min-height: 44px; font-size: max(16px, 1rem); }
+  #logout { flex: none; white-space: normal; word-break: normal; overflow-wrap: normal; min-height: 44px; height: auto; }
+  #account { direction: ltr; unicode-bidi: isolate; }
+  header:has(#account:not(:empty)) { flex-wrap: wrap; justify-content: space-between; }
+  header:has(#account:not(:empty)) #account { flex: 1 0 100%; margin: 0; text-align: center; }
+  header strong { display: none; }
+  header button, header a { white-space: normal; overflow-wrap: anywhere; min-height: 44px; }
+  #signin { padding: 16px 12px; margin-block: 2vh; }
   #inbox { display: block; overflow: hidden; }
+  #inbox > aside { border-inline-end: 0; overflow-wrap: anywhere; }
+  aside h2 { margin-inline-end: 52px; }
+  #new-room > summary { width: 44px; height: 44px; top: 10px; }
+  aside summary { min-height: 44px; padding-block: 11px; }
+  aside form, aside label { grid-template-columns: minmax(0, 1fr); min-width: 0; }
+  aside :is(input:not([type=checkbox]), textarea, select) { min-height: 44px; min-width: 0; font-size: max(16px, 1rem); }
+  aside .ui-button { min-height: 44px; height: auto; white-space: normal; overflow-wrap: anywhere; }
+  aside :lang(ko) { word-break: keep-all; }
   #inbox > aside, #inbox > section { height: 100%; }
   body:not([data-thread]) #room, body:not([data-thread]) #saved, body[data-thread] aside { display: none; }
   .list-back { display: block; align-self: flex-start; padding: 5px 12px; border: 0; color: var(--color-accent-text); background: transparent; }

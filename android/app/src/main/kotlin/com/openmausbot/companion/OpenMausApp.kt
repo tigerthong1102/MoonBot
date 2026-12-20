@@ -70,10 +70,15 @@ class OpenMausApp : Application() {
         discovery = NsdDiscovery(this)
         permissions = CompanionPermissions(this)
         onboarding = OnboardingPreferences(this)
+        val sharing = getSharedPreferences("startupbot.mobile.chat.sharing", MODE_PRIVATE)
         session = Session(
             scope = appScope,
             connectionStore = DataStoreConnectionStore(this),
             tokenStore = KeystoreTokenStore(this),
+            mobileSharing = com.openmausbot.companion.core.MobileChatSharing(
+                read = { sharing.getString(it, null) },
+                write = { key, value -> sharing.edit().putString(key, value).apply() },
+            ),
             onboardingStore = onboarding,
             deviceNameProvider = {
                 // User-visible device name; Settings.Global.DEVICE_NAME on API 25+.

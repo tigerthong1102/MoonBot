@@ -125,6 +125,8 @@ it.each(Object.keys(languages))("reads the packaged account labels from the %s d
   const { readFileSync } = await import("node:fs");
   const pack = JSON.parse(readFileSync(new URL(`../src/locales/${language}.json`, import.meta.url), "utf8"));
   expect(info.language.toLowerCase()).toBe(language);
+  expect(info.toolLabels.nextTime).toBe(pack["mobileChat.nextTime"]);
+  expect(info.toolLabels.nextTime.trim()).not.toBe("");
   expect(info.labels).toMatchObject({ terms: expect.any(String), confirm: expect.any(String), emailLabel: expect.any(String) });
   for (const [key, value] of Object.entries(info.labels)) {
     expect(value).toBe(pack["native.accountChat." + key]);

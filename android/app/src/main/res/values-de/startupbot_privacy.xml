@@ -1,4 +1,12 @@
 <resources>
+    <string name="startupbot_privacy_title">Datenschutz</string>
     <string name="startupbot_privacy_delete">Datenschutz und Kontolöschung</string>
     <string name="startupbot_privacy_edition">de</string>
+    <string name="startupbot_privacy_inactive">Die Analyse ist in dieser Version deaktiviert. Deine Auswahl wird gespeichert.</string>
+    <string name="startupbot_account_terms">Wenn du fortfährst, stimmst du den Nutzungsbedingungen von StartupBot zu.</string>
+    <string name="startupbot_sign_in_with_ai">KI erlauben und anmelden</string>
+    <string name="startupbot_sign_in_without_ai">Ohne KI anmelden</string>
+    <string name="startupbot_chat_disclosure">Für Antworten sendet StartupBot deine Nachrichten und den jüngsten Chatverlauf an externe KI-Anbieter. KI kann Guthaben verbrauchen. Änderbar unter Datenschutz.</string>
+    <string name="startupbot_sharing">Datenweitergabe an KI-Anbieter und Tools erlauben</string>
+    <string name="startupbot_allow_and_send">Erlauben und senden</string>
 </resources>

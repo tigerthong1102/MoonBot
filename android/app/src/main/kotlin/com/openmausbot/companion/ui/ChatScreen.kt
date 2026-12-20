@@ -661,7 +661,9 @@ private fun LoadedChat(
         publishFrom(composer)
     }
 
-    fun submit(explicitText: String? = null) {
+    val sharing by session.mobileSharing.choice.collectAsState()
+    var consentAction by remember(sharing, chat.threadId, connection?.id) { mutableStateOf<(() -> Unit)?>(null) }
+    fun submit(explicitText: String? = null, confirmed: com.openmausbot.companion.core.MobileChatSharing.Choice? = null) {
         // Cancels an in-flight permission prompt before it can open the
         // microphone after the message has already been sent.
         dictation.stop()
@@ -673,6 +675,19 @@ private fun LoadedChat(
         if (council != RoomCouncilMode.OFF && attachments.isNotEmpty()) return
         if (text.isEmpty() && (council != RoomCouncilMode.OFF || attachments.isEmpty())) return
         if (preparingAttachments || sendingMessage || (!desktopControls && chat.busy)) return
+        if (!desktopControls) {
+            val choice = session.mobileSharing.choice.value ?: return
+            if (choice.connectionId != connection?.id || choice !== (confirmed ?: sharing)) return
+            if (!choice.allowed) {
+                val originalDraft = draft
+                consentAction = {
+                    if (draft == originalDraft && session.mobileSharing.set(choice, true)) {
+                        submit(explicitText, session.mobileSharing.choice.value)
+                    }
+                }
+                return
+            }
+        }
         val outgoing = attachments.toList()
         val draftAtSend = draft
         val originConnectionId = connection?.id
@@ -695,6 +710,22 @@ private fun LoadedChat(
             if (attachments.map { it.id } == outgoing.map { it.id }) attachments.clear()
             haptics.play(HapticCue.SEND)
         }
+    }
+
+    consentAction?.let { approve ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { consentAction = null },
+            title = { Text(stringResource(R.string.startupbot_sharing)) },
+            text = { Text(stringResource(R.string.startupbot_chat_disclosure)) },
+            confirmButton = {
+                TextButton(onClick = { consentAction = null; approve() }) {
+                    Text(stringResource(R.string.startupbot_allow_and_send))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { consentAction = null }) { Text(stringResource(R.string.ui_cancel)) }
+            },
+        )
     }
 
     fun selectCommand(command: SlashCommand) {

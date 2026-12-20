@@ -381,30 +381,32 @@ final class ApprovalClientTests: XCTestCase {
         let scope = CompanionClient.DraftScope(account: "alice", historyGeneration: 2, threadInstance: instance)
         let original: [String: Any] = ["sendId": id, "threadId": "thread", "scope": [
             "account": "alice", "historyGeneration": 2, "threadInstance": instance.uuidString] as [String: Any]]
-        for field in ["exact", "sendId", "threadId", "account", "historyGeneration", "threadInstance", "legacy"] {
-            var evidence = original
-            if field == "sendId" || field == "threadId" { evidence[field] = "other" }
-            if ["account", "historyGeneration", "threadInstance"].contains(field) {
-                var changed = try XCTUnwrap(evidence["scope"] as? [String: Any])
-                switch field {
-                case "historyGeneration": changed[field] = 3
-                case "threadInstance": changed[field] = UUID().uuidString
-                default: changed[field] = "other"
+        for responseStatus in [409, 402] {
+            for field in ["exact", "sendId", "threadId", "account", "historyGeneration", "threadInstance", "legacy"] {
+                var evidence = original
+                if field == "sendId" || field == "threadId" { evidence[field] = "other" }
+                if ["account", "historyGeneration", "threadInstance"].contains(field) {
+                    var changed = try XCTUnwrap(evidence["scope"] as? [String: Any])
+                    switch field {
+                    case "historyGeneration": changed[field] = 3
+                    case "threadInstance": changed[field] = UUID().uuidString
+                    default: changed[field] = "other"
+                    }
+                    evidence["scope"] = changed
                 }
-                evidence["scope"] = changed
-            }
-            var payload: [String: Any] = ["error": "Wait"]
-            if field != "legacy" { payload["unadmitted"] = evidence }
-            ApprovalRequestStub.status = 409
-            ApprovalRequestStub.responseBody = try JSONSerialization.data(withJSONObject: payload)
-            do {
-                _ = try await client.send(text: "draft", to: .bot(id: "bot", threadId: "thread"), sendId: id, draftScope: scope)
-                XCTFail("Unexpected acknowledgement")
-            } catch is CompanionClient.ScopedSendRefusal {
-                XCTAssertEqual(field, "exact")
-            } catch APIError.status(let status, _) {
-                XCTAssertEqual(status, 409)
-                XCTAssertNotEqual(field, "exact")
+                var payload: [String: Any] = ["error": "Wait"]
+                if field != "legacy" { payload["unadmitted"] = evidence }
+                ApprovalRequestStub.status = responseStatus
+                ApprovalRequestStub.responseBody = try JSONSerialization.data(withJSONObject: payload)
+                do {
+                    _ = try await client.send(text: "draft", to: .bot(id: "bot", threadId: "thread"), sendId: id, draftScope: scope)
+                    XCTFail("Unexpected acknowledgement")
+                } catch is CompanionClient.ScopedSendRefusal {
+                    XCTAssertEqual(field, "exact")
+                } catch APIError.status(let status, _) {
+                    XCTAssertEqual(status, responseStatus)
+                    XCTAssertNotEqual(field, "exact")
+                }
             }
         }
     }

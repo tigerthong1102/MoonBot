@@ -516,7 +516,7 @@
     <string name="mobile_device_open">Ouvrir dans le navigateur</string>
     <string name="mobile_device_match">Saisissez ce code dans le navigateur puis revenez ici pour vous connecter.</string>
     <string name="mobile_device_expired">Ce code d’appareil n’est plus valide. Recommencez la connexion.</string>
-    <string name="mobile_device_pending">En attente de confirmation dans le navigateur.</string>
+    <string name="mobile_device_pending">Approuvez l’appareil dans le navigateur, puis revenez ici et sélectionnez à nouveau « Se connecter ».</string>
     <string name="mobile_account_security">Sécurité du compte</string>
     <string name="mobile_standalone_chat">Discuter sans ordinateur</string>
     <string name="mobile_browser_unavailable">Installez un navigateur pour ouvrir la discussion.</string>
@@ -528,7 +528,7 @@
     <string name="mobile_sign_in">Se connecter</string>
     <string name="mobile_send_code">Envoyer le code par e-mail</string>
     <string name="mobile_sign_in_again">Reconnectez-vous pour continuer à discuter</string>
-    <string name="mobile_save_history">Enregistrer les discussions dans mon compte (obligatoire)</string>
+    <string name="mobile_save_history">Les conversations sont automatiquement enregistrées sur votre compte. Cet enregistrement est obligatoire.</string>
     <string name="mobile_allow_drafts">Envoyer les tâches de bureau à l’ordinateur désigné</string>
     <string name="mobile_sign_out">Se déconnecter</string>
     <string name="mobile_logout_confirmation">Retirer ce compte de ce téléphone et demander au serveur de fermer cette session ?</string>
@@ -635,6 +635,6 @@
     <string name="usage_detail_period">Période en cours</string>
     <string name="usage_detail_lifetime">Depuis le début</string>
     <string name="usage_detail_today">Aujourd’hui (UTC)</string>
-    <string name="share_google_analytics">Partager les données d’utilisation avec Google Analytics</string>
-    <string name="google_analytics_details">Google reçoit des données sur l’utilisation des fonctionnalités, un identifiant d’installation aléatoire et, après connexion, un identifiant de compte pseudonyme. Aucun message, fichier ou clé.</string>
+    <string name="share_google_analytics">Aider à améliorer StartupBot</string>
+    <string name="google_analytics_details">Google Analytics reçoit des données sur l’utilisation des fonctionnalités, un identifiant d’installation aléatoire et, après connexion, un identifiant de compte pseudonyme. Aucun message, fichier ou clé.</string>
 </resources>

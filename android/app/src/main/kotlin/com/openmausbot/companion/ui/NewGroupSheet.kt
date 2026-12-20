@@ -37,6 +37,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -62,60 +63,50 @@ internal fun NewGroupSheet(onCreated: (Room) -> Unit, onDismiss: () -> Unit) {
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
-                TextButton(
-                    onClick = onDismiss,
-                    modifier = Modifier.align(Alignment.CenterStart),
-                ) {
-                    Text(stringResource(R.string.ui_cancel))
-                }
-                Text(
-                    text = stringResource(R.string.ui_new_group),
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.align(Alignment.Center),
-                )
-                TextButton(
-                    onClick = {
-                        creating = true
-                        scope.launch {
-                            val ordered = NewGroupRules.members(bots, members)
-                            val room = session.createRoom(name, ordered)
-                            if (room != null) {
-                                haptics.play(TactileAction.CREATE_GROUP_SUCCESS)
-                                onCreated(room)
-                            }
-                            creating = false
+            BotPickerHeader(
+                title = stringResource(R.string.ui_new_group),
+                cancel = stringResource(R.string.ui_cancel),
+                save = stringResource(R.string.ui_create),
+                canDismiss = true,
+                canSave = NewGroupRules.canCreate(members, creating),
+                onDismiss = onDismiss,
+                onSave = {
+                    creating = true
+                    scope.launch {
+                        val ordered = NewGroupRules.members(bots, members)
+                        val room = session.createRoom(name, ordered)
+                        if (room != null) {
+                            haptics.play(TactileAction.CREATE_GROUP_SUCCESS)
+                            onCreated(room)
                         }
-                    },
-                    enabled = NewGroupRules.canCreate(members, creating),
-                    modifier = Modifier.align(Alignment.CenterEnd),
-                ) {
-                    Text(stringResource(R.string.ui_create))
+                        creating = false
+                    }
+                },
+            )
+            LazyColumn(modifier = Modifier.heightIn(max = 600.dp)) {
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedTextField(
+                            value = name,
+                            onValueChange = { name = it },
+                            label = { Text(stringResource(R.string.ui_group_name_optional)) },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(
+                                autoCorrectEnabled = false,
+                                imeAction = ImeAction.Done,
+                            ),
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                        )
+
+                        Text(
+                            text = stringResource(R.string.ui_bots),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = secondaryTint,
+                            modifier = Modifier.padding(horizontal = 20.dp),
+                        )
+                    }
                 }
-            }
-
-            OutlinedTextField(
-                value = name,
-                onValueChange = { name = it },
-                label = { Text(stringResource(R.string.ui_group_name_optional)) },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(
-                    autoCorrectEnabled = false,
-                    imeAction = ImeAction.Done,
-                ),
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-            )
-
-            Text(
-                text = stringResource(R.string.ui_bots),
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = secondaryTint,
-                modifier = Modifier.padding(horizontal = 20.dp),
-            )
-
-            LazyColumn(modifier = Modifier.heightIn(max = 420.dp)) {
                 items(bots, key = { it.id }) { bot ->
                     BotPickRow(
                         bot = bot,
@@ -126,6 +117,39 @@ internal fun NewGroupSheet(onCreated: (Room) -> Unit, onDismiss: () -> Unit) {
                         },
                     )
                 }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun BotPickerHeader(
+    title: String,
+    cancel: String,
+    save: String,
+    canDismiss: Boolean,
+    canSave: Boolean,
+    onDismiss: () -> Unit,
+    onSave: () -> Unit,
+) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+        Text(
+            text = title,
+            fontSize = 17.sp,
+            fontWeight = FontWeight.SemiBold,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TextButton(onClick = onDismiss, enabled = canDismiss, modifier = Modifier.weight(1f, fill = false)) {
+                Text(cancel, textAlign = TextAlign.Center)
+            }
+            TextButton(onClick = onSave, enabled = canSave, modifier = Modifier.weight(1f, fill = false)) {
+                Text(save, textAlign = TextAlign.Center)
             }
         }
     }
@@ -154,6 +178,9 @@ internal fun BotPickRow(bot: Bot, selected: Boolean, onToggle: () -> Unit) {
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            if (bot.chiefOfStaff == true) {
+                Text(stringResource(R.string.ui_section_chief), fontSize = 13.sp, color = secondaryTint)
+            }
             if (bot.title.isNotEmpty()) {
                 Text(
                     text = bot.title,

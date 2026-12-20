@@ -131,7 +131,7 @@ test("Add a Cloud… sits just under the saved servers only where main offers it
   const items = env.workspaceMenuTemplate(state, { ...base, onAddCloud: () => calls.push(["add-cloud"]), sublabels: { cloud: "Free trial until 15 Oct" } });
   assert.deepEqual(items.map(item => item.id ?? item.type), ["workspace-local", "workspace-cloud", "workspace-office", "workspace-add-cloud", "separator", "workspace-connect"]);
   const add = items.find(item => item.id === "workspace-add-cloud");
-  assert.deepEqual([add.label, add.sublabel, add.type], ["Add a Cloud…", "Keeps your bots running 24/7", undefined]);
+  assert.deepEqual([add.label, add.sublabel, add.type], ["Add a Cloud…", "Cloud bots can do some tasks while this computer is off", undefined]);
   add.click();
   assert.deepEqual(items.find(item => item.id === "workspace-cloud").sublabel, "Free trial until 15 Oct");
   assert.deepEqual(items.find(item => item.id === "workspace-office").sublabel, "office.example");

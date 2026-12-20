@@ -63,6 +63,7 @@ class Session(
     private val metadataFn: suspend (CompanionClient) -> CompanionConnectionMetadata = { client ->
         client.connectionMetadata()
     },
+    val mobileSharing: MobileChatSharing = MobileChatSharing(),
     private val afterAttachmentDownload: suspend () -> Unit = {},
 ) {
     sealed interface Status {
@@ -225,20 +226,20 @@ class Session(
         connect()
     }
 
-    suspend fun signInToMobile(connection: Connection, email: String, code: String, allowDrafts: Boolean) {
+    suspend fun signInToMobile(connection: Connection, email: String, code: String, allowDrafts: Boolean, aiSharing: Boolean = false) {
         awaitRestored()
         val result = CompanionClient(connection, null, httpClient).mobileLogin(email, code, allowDrafts)
-        commitMobile(connection, result)
+        commitMobile(connection, result, aiSharing)
     }
 
-    suspend fun finishMobileDevice(connection: Connection, email: String, device: CompanionClient.MobileDevice, allowDrafts: Boolean): Boolean {
+    suspend fun finishMobileDevice(connection: Connection, email: String, device: CompanionClient.MobileDevice, allowDrafts: Boolean, aiSharing: Boolean = false): Boolean {
         awaitRestored()
         val result = CompanionClient(connection, null, httpClient).pollMobileDevice(device, email, allowDrafts) ?: return false
-        commitMobile(connection, result)
+        commitMobile(connection, result, aiSharing)
         return true
     }
 
-    private suspend fun commitMobile(connection: Connection, result: CompanionClient.MobileLogin) {
+    private suspend fun commitMobile(connection: Connection, result: CompanionClient.MobileLogin, aiSharing: Boolean) {
         require(result.token.startsWith("sb_mobile_") &&
             result.environment.environmentId == "startupbot-mobile:" + connection.activeEndpoint?.url)
         val stored = connection.establishingRoutePolicyFromInvite().copy(
@@ -246,7 +247,10 @@ class Session(
             serverEnvironmentId = result.environment.environmentId,
             serverScopes = listOf("chat"),
         )
-        gate.withLock { commitConnectionLocked(stored, result.token, false) }
+        gate.withLock {
+            commitConnectionLocked(stored, result.token, false)
+            mobileSharing.activate(stored, result.token, aiSharing)
+        }
         connect()
     }
 
@@ -584,6 +588,7 @@ class Session(
                 removedBearer?.let { tokenStore.save(saved.id, it) }
                 throw error
             }
+            if (saved.isMobileAccount) mobileSharing.forget(saved.id)
             registry = updated
             _connections.value = updated.connections
             if (wasActive) {
@@ -634,6 +639,7 @@ class Session(
         endpointRefreshJob = null
         reconnectDelaySeconds = 0
         screenWatchers = 0
+        mobileSharing.clear()
         client = null
         token = null
         rotation = CandidateRotation(emptyList())
@@ -749,6 +755,7 @@ class Session(
         // computer still decides which protected route leads.
         rotation = CandidateRotation(saved.orderedEndpoints)
         val first = rotation.currentEndpoint?.let(saved::dialing) ?: saved
+        mobileSharing.activate(saved, storedToken)
         client = clientFactory(first, storedToken)
         _restoreState.value = RestoreState.Ready
         _status.value = Status.Connecting
@@ -1276,6 +1283,7 @@ class Session(
         }
         val connectionId = _connection.value?.id
         if (originConnectionId == null || connectionId != originConnectionId || activeClient.connection.id != originConnectionId) return false
+        if (!mobileSharing.permits(activeClient.connection)) return false
         _actionError.value = null
         return try {
             AttachmentPolicy.validate(attachments)
@@ -1307,6 +1315,7 @@ class Session(
             val uploaded = attachments.map { attachment ->
                 currentCoroutineContext().ensureActive()
                 if (client !== activeClient) throw CancellationException("The originating computer changed")
+                if (!mobileSharing.permits(activeClient.connection)) return false
                 val mime = AttachmentPolicy.normalizedMime(attachment.mime)
                 when (attachment.kind) {
                     PendingMessageAttachment.Kind.IMAGE -> SharedAttachmentReference(
@@ -1326,7 +1335,7 @@ class Session(
                 urls = emptyList(),
                 attachments = uploaded,
             )
-            if (client !== activeClient) return false
+            if (client !== activeClient || !mobileSharing.permits(activeClient.connection)) return false
             val queueRevision = if (to is Chat.BotChat) _state.value.botQueueRevision else null
             if (activeClient.connection.isMobileAccount) accountSends.update { it + 1 }
             val receipt = activeClient.send(message, destination, sendId)
@@ -1419,7 +1428,7 @@ class Session(
             throw IllegalStateException("The selected computer changed. Choose the destination again.")
         }
         val retry = try {
-            acceptCurrent(first) { Unit }
+            acceptCurrent(first) { check(mobileSharing.permits(first.connection)) { "Allow AI sharing in Privacy first." } }
             val result = action(first)
             return acceptCurrent(first) { result }
         } catch (error: CancellationException) {
@@ -1432,7 +1441,7 @@ class Session(
                 client?.takeIf { it !== first } ?: throw error
             }
         }
-        acceptCurrent(retry) { Unit }
+        acceptCurrent(retry) { check(mobileSharing.permits(retry.connection)) { "Allow AI sharing in Privacy first." } }
         val result = action(retry)
         return acceptCurrent(retry) { result }
     }
@@ -1476,6 +1485,7 @@ class Session(
         }
         var lastError: Throwable? = null
         for (endpoint in endpoints) {
+            check(mobileSharing.permitsSaved(saved, pairedToken)) { "Allow AI sharing in Privacy first." }
             val candidate = clientFactory(saved.dialing(endpoint), pairedToken)
             try {
                 return action(candidate)
@@ -1514,6 +1524,7 @@ class Session(
         val requestId = card.requestId ?: return
         val behavior = OptionCard.responseBehavior(choice, card.isPermission)
         perform { activeClient ->
+            if (behavior == "answer" && !mobileSharing.permits(activeClient.connection)) return@perform
             if (remember && chat is Chat.BotChat && card.isPermission && behavior == "allow") {
                 card.allowKey?.let { activeClient.alwaysAllow(chat.bot.id, it, chat.bot.threadId) }
                 currentCoroutineContext().ensureActive()
@@ -1539,6 +1550,7 @@ class Session(
     ) {
         perform {
             val behavior = OptionCard.responseBehavior(choice, isPermission)
+            if (behavior == "answer" && !mobileSharing.permits(it.connection)) return@perform
             it.respond(
                 threadId = threadId,
                 requestId = requestId,
@@ -1561,7 +1573,7 @@ class Session(
         val current = gate.withLock {
             if (client !== activeClient) false else { _actionError.value = null; true }
         }
-        if (!current) return false
+        if (!current || !mobileSharing.permits(activeClient.connection)) return false
         return try {
             activeClient.respond(threadId = threadId, requestId = requestId, behavior = "answer", message = answer)
             currentCoroutineContext().ensureActive()

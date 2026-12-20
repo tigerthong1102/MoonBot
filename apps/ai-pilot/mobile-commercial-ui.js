@@ -103,7 +103,7 @@ export function commercialUsage(root, usage, { t, usd, current, api, locale, ses
         saved.replaceChildren();
         commercialUsage(saved, snapshot, { t, usd, current, api, locale, session, authorized });
       };
-      mobileWork(saved, usage, { t, usd, current, api, session, authorized });
+      mobileWork(saved, usage, { t, usd, current, api, locale, session, authorized });
     }
     return;
   }
@@ -149,7 +149,7 @@ export function commercialUsage(root, usage, { t, usd, current, api, locale, ses
     button.disabled = !!session.pending || !!session.uncertain || !latest.active ||
       !(latest.spendable ?? latest.remaining) || !latest.models.includes(model.value);
   };
-  mobileWork(root, usage, { t, usd, current, api, session, authorized }, model);
+  mobileWork(root, usage, { t, usd, current, api, locale, session, authorized }, model);
   session.render();
   button.onclick = async () => {
     if (!current() || !authorized() || session.pending || button.disabled ||

@@ -1,10 +1,10 @@
-"""Validate staged sign-in resources and optionally export for native compiler tests."""
+"""Validate staged account resources and optionally export for native compiler tests."""
 import argparse
 import json
 from pathlib import Path
 from xml.sax.saxutils import escape
 
-from resources import ROOT, DESKTOP, read, registry, android_units, digest, findings
+from resources import ROOT, DESKTOP, read, registry, android_units, digest, findings, ios_units
 
 STAGING = ROOT / "localization/staging"
 DESKTOP_KEYS = (
@@ -14,18 +14,64 @@ DESKTOP_KEYS = (
     "native.accountChat.saving", "native.accountChat.codeLabel", "cloudBuy.signIn.codeLabel",
     "cloudBuy.signIn.invalidEmail", "onboarding.meet.sendCode", "native.accountChat.terms",
     "native.accountChat.change", "native.accountChat.sign", "native.accountChat.emailLabel",
+    "native.accountChat.heading", "native.accountChat.intro",
+    "native.accountChat.loginButton", "native.accountChat.phoneOnly",
+    "native.accountChat.historyFull", "native.accountChat.create",
+    "native.accountChat.budget", "native.accountChat.quota",
+    "native.accountChat.full", "native.accountChat.refresh",
+    "native.accountChat.logout", "native.accountChat.older",
+    "native.accountChat.send", "native.accountChat.prompt",
+    "native.accountChat.threads", "native.accountChat.loading",
+    "native.accountChat.sending", "native.accountChat.waiting",
+    "native.accountChat.invalid", "native.accountChat.tooLong",
+    "native.accountChat.code", "native.accountChat.denied",
+    "native.accountChat.expired", "native.accountChat.balance",
+    "native.accountChat.limit", "native.accountChat.unavailable",
+    "native.accountChat.uncertain", "native.accountChat.conflict",
+    "native.accountChat.removed", "native.accountChat.offline",
+    "native.accountChat.confirm", "native.accountChat.opening",
+    "native.accountChat.empty", "native.menu.accountChat",
+    "native.accountChat.reportTokens", "native.accountChat.reportInput",
+    "native.accountChat.reportOutput", "native.accountChat.reportModels",
+    "native.accountChat.reportPeriod", "native.accountChat.reportLifetime",
+    "native.accountChat.reportToday", "native.accountChat.closeReport",
+    "native.accountChat.reportTitle", "native.accountChat.reportAvailable",
+    "native.accountChat.reportExpires", "native.accountChat.reportSettled",
+    "native.accountChat.reportPending", "native.accountChat.reportOwn",
+    "native.accountChat.reportPrior", "native.accountChat.reportMissing",
 )
 MOBILE_KEYS = (
     "mobile_email", "mobile_change_email", "mobile_invalid_email", "mobile_send_code",
     "mobile_legacy_code", "mobile_code_help", "ui_onboardingcopy_welcome_subtitle", "mobile_device_login",
     "mobile_device_open", "mobile_device_match", "mobile_device_expired", "mobile_device_pending",
     "mobile_account_security", "mobile_sign_in", "mobile_save_history", "mobile_otp",
+    "mobile_computer_options", "mobile_copy_link", "mobile_computer_needed",
+    "mobile_standalone_chat", "mobile_browser_unavailable",
+    "mobile_code_uncertain", "mobile_sign_in_again",
+    "mobile_allow_drafts", "mobile_sign_out",
+    "mobile_logout_confirmation", "mobile_logout_unconfirmed",
+    "mobile_logout_local_failed", "mobile_logout_previous_unconfirmed",
+    "mobile_logout_replacement_retained", "mobile_erase_history",
+    "mobile_erase_history_confirm", "mobile_wait_for_turn",
+    "mobile_auth_rate_limited", "mobile_auth_unavailable",
+    "mobile_auth_unverified_code", "mobile_auth_failed",
+    "mobile_use_existing_code", "mobile_routines_unavailable",
+    "mobile_routines_connect_host", "mobile_routines_notifications_unavailable",
+    "mobile_routines_background_limits", "mobile_import_text",
+    "mobile_import_text_description", "mobile_import_text_format",
+    "mobile_import_text_limit", "mobile_import_text_failed",
 )
 
 
 def source():
     desktop = read(DESKTOP / "en.json")
+    missing = [k for k in desktop if k.startswith("native.accountChat.") and k not in DESKTOP_KEYS]
+    if missing:
+        raise ValueError(f"New account messages require staged translations {missing}")
     mobile = android_units("values")
+    added = [k for k in mobile if k.startswith("main/mobile_") and k[5:] not in MOBILE_KEYS]
+    if added:
+        raise ValueError(f"New mobile messages require staged translations {added}")
     return {"desktop": {k: desktop[k] for k in DESKTOP_KEYS},
             "mobile": {k: mobile["main/" + k] for k in MOBILE_KEYS}}
 
@@ -40,7 +86,15 @@ def check(data, english):
             errors = findings(surface, original, data[surface][k])
             if errors:
                 raise ValueError(f"{k} {errors}")
-    mobile = data["mobile"]
+    mobile, desktop = data["mobile"], data["desktop"]
+    if desktop["native.menu.accountChat"] not in desktop["native.accountChat.expired"]:
+        raise ValueError("Session recovery references the wrong menu")
+    if mobile["mobile_device_pending"] != desktop["native.accountChat.devicePending"]:
+        raise ValueError("Device approval retry instructions differ")
+    if any(desktop[k] != mobile["mobile_sign_in"] for k in ("personalInbox.signIn", "native.accountChat.sign")):
+        raise ValueError("Device approval references the wrong action")
+    if mobile["mobile_sign_in"] not in mobile["mobile_device_pending"]:
+        raise ValueError("Device approval references the wrong action")
     if data["desktop"]["brand.slogan"] != mobile["ui_onboardingcopy_welcome_subtitle"]:
         raise ValueError("Slogan mismatch")
     for key in ["mobile_change_email", "mobile_send_code"]:
@@ -52,6 +106,19 @@ def export(directory, rows, batches):
     directory.mkdir(parents=True, exist_ok=True)
     english = batches["en"]["mobile"]
     tables = {"StartupBotMobile": {}, "Localizable": {}}
+    ios = ios_units()["en"]
+    shared = {
+        "ui_onboardingcopy_welcome_subtitle": "App/Localizable/Build Your AI Team",
+        "mobile_wait_for_turn": "App/Localizable/Wait for this turn to finish",
+        "mobile_import_text": "App/Localizable/Import text",
+        "mobile_import_text_limit": "App/Localizable/The file and draft together must fit within 8 KiB.",
+    }
+    android_only = {
+        "mobile_browser_unavailable", "mobile_sign_out", "mobile_logout_confirmation",
+        "mobile_logout_unconfirmed", "mobile_logout_local_failed", "mobile_logout_previous_unconfirmed",
+        "mobile_logout_replacement_retained", "mobile_routines_background_limits",
+        "mobile_import_text_description", "mobile_import_text_format", "mobile_import_text_failed",
+    }
     for code, batch in batches.items():
         row = rows[code]
         folder = directory / "res" / row["folder"]
@@ -60,8 +127,13 @@ def export(directory, rows, batches):
         for key, value in batch["mobile"].items():
             escaped = escape(value).replace("'", "\\'").replace('"', '\\"')
             xml.append(f'    <string name="{key}">{escaped}</string>')
-            table = tables["Localizable" if key == "ui_onboardingcopy_welcome_subtitle" else "StartupBotMobile"]
-            entry = table.setdefault(english[key], {"localizations": {}})
+            if key in android_only:
+                continue
+            message = shared.get(key, "App/StartupBotMobile/" + english[key])
+            if ios.get(message) != english[key]:
+                raise ValueError("Different iOS context or source for " + key)
+            _, table, identity = message.split("/", 2)
+            entry = tables[table].setdefault(identity, {"localizations": {}})
             entry["localizations"][row["ios"]] = {"stringUnit": {"state": "translated", "value": value}}
         (folder / "strings.xml").write_text("\n".join(xml + ["</resources>"]) + "\n", encoding="utf-8")
     for name, table in tables.items():

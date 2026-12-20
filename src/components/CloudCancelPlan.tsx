@@ -6,7 +6,7 @@ import { X } from "lucide-react";
 import type { CloudCancelAnswer, CloudCancelSurvey, CloudRenewalResult } from "../../electron/cloud-account.mjs";
 import type { CloudRenewal } from "../../electron/cloud-list.mjs";
 import { cn } from "@/lib/cn";
-import { activeLocale, t } from "@/lib/i18n";
+import { intlLocale, t } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
 
 const ANSWERS: readonly CloudCancelAnswer[] = ["feature", "price", "setup", "broken", "later", "other"];
@@ -22,7 +22,7 @@ export interface CloudRenewalActions {
   keep(): Promise<CloudRenewalResult>;
 }
 
-const day = (value: number) => new Intl.DateTimeFormat(activeLocale(), { dateStyle: "medium" }).format(new Date(value));
+const day = (value: number) => new Intl.DateTimeFormat(intlLocale(), { dateStyle: "medium" }).format(new Date(value));
 const endsAt = (renewal: CloudRenewal) => renewal.endsAt ?? renewal.renewsAt;
 
 export function endedLine(renewal: CloudRenewal): string {
@@ -33,16 +33,20 @@ export function endedLine(renewal: CloudRenewal): string {
 
 export function stopsLine(renewal: CloudRenewal): string {
   const stops = renewal.team ? t("cloudCancel.teamStops", { team: renewal.team }) : t("cloudCancel.stops");
+  return [stops, retentionLine(renewal)].filter(Boolean).join(" ");
+}
+
+function retentionLine(renewal: CloudRenewal): string | null {
   const kept = renewal.keptDays;
-  if (kept === null) return stops;
-  const files = kept <= 0 ? t("cloudCancel.keptNone") : !Number.isInteger(kept) ? t("cloudCancel.keptHours", { hours: Math.max(1, Math.round(kept * 24)) })
-    : kept === 1 ? t("cloudCancel.keptDay") : t("cloudCancel.keptDays", { days: kept });
-  return `${stops} ${files}`;
+  if (kept === null) return null;
+  const count = new Intl.NumberFormat(intlLocale());
+  return kept <= 0 ? t("cloudCancel.keptNone") : !Number.isInteger(kept) ? t("cloudCancel.keptHours", { hours: count.format(Math.max(1, Math.round(kept * 24))) })
+    : kept === 1 ? t("cloudCancel.keptDay") : t("cloudCancel.keptDays", { days: count.format(kept) });
 }
 
 function leadLine(renewal: CloudRenewal): string {
   const runs = renewal.renewsAt ? t(renewal.trial ? "cloudCancel.runsTrial" : "cloudCancel.runsPlan", { date: day(renewal.renewsAt) }) : null;
-  return [runs, t(renewal.trial ? "cloudCancel.nothingCharged" : "cloudCancel.noMoreCharges"), renewal.team ? t("cloudCancel.teamStops", { team: renewal.team }) : null]
+  return [runs, t(renewal.trial ? "cloudCancel.nothingCharged" : "cloudCancel.noMoreCharges"), renewal.team ? t("cloudCancel.teamStops", { team: renewal.team }) : null, retentionLine(renewal)]
     .filter(Boolean).join(" ");
 }
 
@@ -61,7 +65,7 @@ export function CloudCancelPlan({ renewal, actions, onChanged }: { renewal: Clou
     {renewal.cancelled
       ? <div data-cloud-cancel="cancelled" className="flex flex-col items-start gap-2 self-start">
         <p role="status" className="text-[13px] text-ink">{endedLine(renewal)}</p>
-        <button type="button" className="ui-button" disabled={keeping} onClick={keep}>{t(keeping ? "cloudCancel.keeping" : "cloudCancel.keep")}</button>
+        <button type="button" className="ui-button" disabled={keeping} onClick={keep}>{t(keeping ? "cloudCancel.keeping" : "cloudCancel.resume")}</button>
         {note && <p role={note === "failed" ? "alert" : "status"} className={cn("text-[13px]", note === "failed" ? "text-danger" : "text-ink-secondary")}>
           {t(note === "failed" ? "cloudCancel.failed" : "cloudCancel.browser")}</p>}
       </div>
@@ -82,9 +86,15 @@ export function CloudCancelSheet({ renewal, actions, onClose }: { renewal: Cloud
   const close = () => { if (!busy) onClose(changed.current); };
   useEffect(() => {
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    dialog.current?.querySelector<HTMLElement>("button[aria-pressed]")?.focus();
     return () => { if (opener?.isConnected) opener.focus(); };
   }, []);
+  useEffect(() => {
+    const panel = dialog.current;
+    if (!panel) return;
+    const body = panel.querySelector<HTMLElement>("[data-cancel-body]");
+    if (body) body.scrollTop = 0;
+    panel.focus({ preventScroll: true });
+  }, [state.step]);
   const run = (work: () => Promise<void>) => {
     setBusy(true); setFailed(false);
     void work().catch(() => setFailed(true)).finally(() => setBusy(false));
@@ -109,26 +119,26 @@ export function CloudCancelSheet({ renewal, actions, onClose }: { renewal: Cloud
   const alert = failed && <p role="alert" className="mt-3 text-[13px] text-danger">{t("cloudCancel.failed")}</p>;
   return createPortal(
     <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/55 p-4" onMouseDown={event => { if (event.target === event.currentTarget) close(); }}>
-      <div ref={dialog} role="dialog" aria-modal="true" aria-labelledby="cloud-cancel-title" aria-busy={busy} tabIndex={-1} data-cloud-cancel-sheet={state.step}
-        className="flex max-h-[90vh] w-full max-w-[480px] flex-col overflow-hidden rounded-2xl border border-hairline/50 bg-panel text-ink shadow-2xl outline-none"
+      <div ref={dialog} role="dialog" aria-modal="true" aria-labelledby="cloud-cancel-title" aria-describedby={state.step === "ask" ? "cloud-cancel-warning" : undefined} aria-busy={busy} tabIndex={-1} data-cloud-cancel-sheet={state.step}
+        className="flex [overflow-wrap:anywhere] max-sm:[&_button]:min-h-11 max-sm:[&_textarea]:text-base max-h-[90vh] w-full max-w-[480px] flex-col overflow-hidden rounded-2xl border border-hairline/50 bg-panel text-ink shadow-2xl outline-none"
         onKeyDown={event => {
           if (event.key === "Escape") { event.stopPropagation(); close(); }
           if (event.key === "Tab") {
             const controls = dialog.current?.querySelectorAll<HTMLElement>("a[href], textarea:enabled, button:enabled");
             if (!controls?.length) return;
             const first = controls[0]!, last = controls[controls.length - 1]!;
-            if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+            if (event.shiftKey && (document.activeElement === first || document.activeElement === dialog.current)) { event.preventDefault(); last.focus(); }
             else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
           }
         }}>
-        <header className="flex items-start justify-between gap-3 px-6 pb-1 pt-5">
+        <header className="flex items-start justify-between gap-3 px-6 pb-1 pt-5 max-sm:px-4">
           <h2 id="cloud-cancel-title" className="text-[17px] font-semibold">{title}</h2>
-          <button type="button" aria-label={t("cloudCancel.close")} disabled={busy} onClick={close} className="rounded-lg p-1.5 text-ink-secondary hover:bg-raised"><X size={18} /></button>
+          <button type="button" aria-label={t("cloudCancel.close")} disabled={busy} onClick={close} className="flex shrink-0 items-center justify-center rounded-lg p-1.5 text-ink-secondary hover:bg-raised max-sm:min-w-11"><X size={18} /></button>
         </header>
-        <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-5 pt-1">
+        <div data-cancel-body="" className="min-h-0 flex-1 overflow-y-auto px-6 pb-5 pt-1 max-sm:px-4">
           {state.step === "ask" && <>
-            <p className="text-[13px] leading-relaxed text-ink-secondary">{leadLine(renewal)}</p>
-            <fieldset className="mt-4" disabled={busy}>
+            <p id="cloud-cancel-warning" className="text-[13px] leading-relaxed text-ink-secondary">{leadLine(renewal)}</p>
+            <fieldset className="mt-4 min-w-0" disabled={busy}>
               <legend className="text-[14px] font-medium text-ink">{t("cloudCancel.question")}</legend>
               <div className="mt-2.5 flex flex-wrap gap-2">
                 {ANSWERS.map(answer => <button key={answer} type="button" aria-pressed={picked === answer} onClick={() => setPicked(current => current === answer ? null : answer)}
@@ -153,7 +163,7 @@ export function CloudCancelSheet({ renewal, actions, onClose }: { renewal: Cloud
             {alert}
             <div className="mt-5 flex flex-wrap items-center gap-2">
               <span className="text-[13px] text-ink-secondary">{t("cloudCancel.changedMind")}</span>
-              <button type="button" className="ui-button" disabled={busy} onClick={keep}>{t(busy ? "cloudCancel.keeping" : "cloudCancel.keep")}</button>
+              <button type="button" className="ui-button" disabled={busy} onClick={keep}>{t(busy ? "cloudCancel.keeping" : "cloudCancel.resume")}</button>
               <button type="button" className="ui-button ui-button-primary ms-auto" disabled={busy} onClick={close}>{t("cloudCancel.done")}</button>
             </div>
           </>}

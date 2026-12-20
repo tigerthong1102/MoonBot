@@ -7,14 +7,71 @@ import unittest
 from unittest.mock import patch
 
 from swift_audit import extracted, TARGETS
-from progress import independent_mobile
+from progress import desktop_sections, independent_mobile
+from record import missing_records
+from pilot import check as check_account, source as account_source, export as export_account, STAGING
 from audit import MODEL, evidence, source_delta
-from resources import digest, findings, unique, sensitive, foreign_scripts
+from resources import registry, read, digest, findings, unique, sensitive, foreign_scripts
 from review import validate as validate_coverage
 from work import assignment, batches, invoke, validate
 
 
 class OfflineTests(unittest.TestCase):
+    def test_record_missing_only_on_current_complete_review(self):
+        source = {"plan.a": "a", "plan.b": "b"}
+        target = {"plan.a": "A", "plan.b": "B"}
+        result = {"result": digest(target), "profile": digest("p"), "reviewed": 2}
+        section = {"source": digest(source), "units": 2, "locales": {"vi": result}}
+        proof = {"modelRequested": MODEL, "reasoningEffort": "high", "sections": {"plan.": section}}
+        def candidates(profile="p", original=source, translated=target):
+            return missing_records(proof, "vi", {**original, "other.a": "x"},
+                                   {**translated, "other.a": "X"}, profile, {"plan.a": "stale"})
+        self.assertEqual(candidates(), {"plan.b": digest("b")})
+        self.assertFalse(candidates(profile="new"))
+        self.assertFalse(candidates(original={**source, "plan.a": "changed"}))
+        self.assertFalse(candidates(translated={**target, "plan.b": "changed"}))
+        self.assertFalse(candidates(translated={}))
+        result["reviewed"] = 1
+        self.assertFalse(candidates())
+
+    def test_account_instructions_match_visible_actions(self):
+        english = account_source()
+        for surface, key, error in (
+            ("desktop", "native.menu.accountChat", "wrong menu"),
+            ("mobile", "mobile_sign_in", "wrong action"),
+            ("desktop", "native.accountChat.sign", "wrong action"),
+            ("desktop", "personalInbox.signIn", "wrong action"),
+            ("mobile", "mobile_device_pending", "instructions differ"),
+        ):
+            with self.subTest(key=key):
+                sample = read(STAGING / "ar.json")
+                check_account(sample, english)
+                sample[surface][key] = "unrelated"
+                with self.assertRaisesRegex(ValueError, error):
+                    check_account(sample, english)
+
+    def test_native_account_exports_respect_platform_and_table(self):
+        english = account_source()
+        samples = {"en": english, "ar": read(STAGING / "ar.json")}
+        with TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            rows = registry()
+            export_account(out, rows, samples)
+            local = read(out / "Localizable.xcstrings")["strings"]
+            account = read(out / "StartupBotMobile.xcstrings")["strings"]
+            arabic = samples["ar"]["mobile"]
+            self.assertEqual(
+                local["The file and draft together must fit within 8 KiB."]["localizations"]["ar"]["stringUnit"]["value"],
+                arabic["mobile_import_text_limit"],
+            )
+            self.assertIn(english["mobile"]["mobile_erase_history_confirm"], account)
+            self.assertNotIn(english["mobile"]["mobile_logout_confirmation"], account)
+            xml = out / "res" / rows["ar"]["folder"] / "strings.xml"
+            self.assertIn('name="mobile_logout_confirmation"', xml.read_text())
+            english["mobile"]["mobile_import_text"] = "Different English text"
+            with self.assertRaisesRegex(ValueError, "Different iOS context"):
+                export_account(out, rows, samples)
+
     def test_dictionary_integrity(self):
         with self.assertRaises(ValueError):
             unique([("x", 1), ("x", 2)])
@@ -62,6 +119,20 @@ class OfflineTests(unittest.TestCase):
             validate(job, {"b": "{foo}"})
         with self.assertRaises(ValueError):
             validate({**job, "mode": "semantic"}, {"a": {"severity": "none", "finding": "ok"}})
+
+    def test_desktop_pass_tracks_changed_and_new_keys_in_its_namespace(self):
+        sample = {"a.example": "example"}
+        record = {"result": digest(sample), "profile": digest("p")}
+        section = {"source": digest(sample), "units": 1, "locales": {"en": record}}
+        proof = {"modelRequested": MODEL, "reasoningEffort": "high", "sections": {"a.": section}}
+        def status(source=sample, target=sample, profile="p", code="en"):
+            return desktop_sections(proof, code, source, target, profile)["a."]
+        self.assertEqual(status(target={**sample, "b.other": "another"}), "reviewed-awaiting-verification")
+        self.assertEqual(status(code="vi"), "pending")
+        self.assertEqual(status(profile="new"), "changed")
+        self.assertEqual(status(source={**sample, "a.new": "new"}), "changed")
+        self.assertEqual(status(target={"a.example": "different"}), "changed")
+        self.assertEqual(status(target={}), "changed")
 
     def test_no_evidence_does_not_qualify(self):
         self.assertFalse(any(evidence("en", "old", "stale").values()))

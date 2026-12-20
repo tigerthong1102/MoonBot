@@ -516,7 +516,7 @@
     <string name="mobile_device_open">เปิดในเบราว์เซอร์</string>
     <string name="mobile_device_match">ป้อนรหัสนี้ในเบราว์เซอร์ แล้วกลับมาที่นี่เพื่อเข้าสู่ระบบ</string>
     <string name="mobile_device_expired">รหัสอุปกรณ์นี้ใช้ไม่ได้แล้ว โปรดเริ่มเข้าสู่ระบบใหม่</string>
-    <string name="mobile_device_pending">กำลังรอการอนุมัติในเบราว์เซอร์</string>
+    <string name="mobile_device_pending">อนุมัติอุปกรณ์ในเบราว์เซอร์ แล้วกลับมาที่นี่และกดปุ่มเข้าสู่ระบบอีกครั้ง</string>
     <string name="mobile_account_security">ความปลอดภัยของบัญชี</string>
     <string name="mobile_standalone_chat">แชตโดยไม่ใช้คอมพิวเตอร์</string>
     <string name="mobile_browser_unavailable">ติดตั้งเบราว์เซอร์เพื่อเปิดแชท</string>
@@ -528,7 +528,7 @@
     <string name="mobile_sign_in">เข้าสู่ระบบ</string>
     <string name="mobile_send_code">ส่งรหัสทางอีเมล</string>
     <string name="mobile_sign_in_again">เข้าสู่ระบบอีกครั้งเพื่อแชทต่อ</string>
-    <string name="mobile_save_history">บันทึกแชทไว้ในบัญชีของฉัน (จำเป็น)</string>
+    <string name="mobile_save_history">ระบบจะบันทึกแชตไว้ในบัญชีของคุณโดยอัตโนมัติ การบันทึกนี้เป็นข้อบังคับ</string>
     <string name="mobile_allow_drafts">ส่งงานเดสก์ท็อปไปยังคอมพิวเตอร์รับงานของฉัน</string>
     <string name="mobile_sign_out">ออกจากระบบ</string>
     <string name="mobile_logout_confirmation">นำบัญชีนี้ออกจากโทรศัพท์เครื่องนี้และขอให้เซิร์ฟเวอร์ยุติเซสชันการเข้าสู่ระบบนี้ไหม</string>
@@ -635,6 +635,6 @@
     <string name="usage_detail_period">รอบปัจจุบัน</string>
     <string name="usage_detail_lifetime">ทั้งหมด</string>
     <string name="usage_detail_today">วันนี้ (UTC)</string>
-    <string name="share_google_analytics">แชร์ข้อมูลการใช้งานกับ Google Analytics</string>
-    <string name="google_analytics_details">Google จะได้รับข้อมูลการใช้ฟีเจอร์ รหัสการติดตั้งแบบสุ่ม และรหัสบัญชีแฝงเมื่อเข้าสู่ระบบ โดยไม่ส่งข้อความ ไฟล์ หรือคีย์</string>
+    <string name="share_google_analytics">ช่วยปรับปรุง StartupBot</string>
+    <string name="google_analytics_details">Google Analytics จะได้รับข้อมูลการใช้ฟีเจอร์ รหัสการติดตั้งแบบสุ่ม และรหัสบัญชีแฝงเมื่อเข้าสู่ระบบ โดยไม่ส่งข้อความ ไฟล์ หรือคีย์</string>
 </resources>

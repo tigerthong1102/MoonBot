@@ -20,7 +20,7 @@ Workflow Internal package verification chỉ lấy bốn GitHub Actions Secrets 
 - Android Release đọc production, Preview đọc qa. APK Debug không nhận cấu hình. Gradle kiểm tra mã dự án, ứng dụng và tên gói.
 - iOS chạy xcodegen generate trước build. Release cho thiết bị đọc production. Debug và Simulator đọc qa. Muốn gửi thử cần STARTUPBOT_GA4_QA=1 và bật chia sẻ. Dùng -FIRDebugEnabled để xem DebugView.
 - Thiếu cấu hình production thì build Release dừng. Ngoại lệ cho bản nội bộ chưa ký khi STARTUPBOT_INTERNAL_OFFLINE=1. STARTUPBOT_FIREBASE_REQUIRED=1 bắt buộc cấu hình kể cả bản nội bộ. Workflow kiểm tra trực tiếp tệp đã đóng gói trước khi tải lên. Chạy python3 scripts/test-firebase-build.py để kiểm tra cách chọn tệp. Không dùng hồ sơ cá nhân hoặc bật thu thập production để thử.
-- Tắt chia sẻ mặc định. Desktop dùng Settings → Privacy, chịu thêm hạn chế của máy và máy chủ. Android và iOS dùng Settings trên thiết bị. Khi tắt, SDK ngừng thu thập và đặt lại dữ liệu Analytics cục bộ. Dữ liệu đã gửi tuân theo thời hạn giữ dữ liệu trên GA4.
+- Tắt chia sẻ mặc định. Desktop dùng Settings → Privacy, chịu thêm hạn chế của máy và máy chủ. Android và iOS dùng Settings → Privacy trên thiết bị. Khi tắt, SDK ngừng thu thập và đặt lại dữ liệu Analytics cục bộ. Dữ liệu đã gửi tuân theo thời hạn giữ dữ liệu trên GA4.
 
 ## Từ điển sự kiện
 

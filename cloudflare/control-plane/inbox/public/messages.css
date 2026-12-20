@@ -54,7 +54,7 @@ aside h2 { padding: 4px 0; margin: 0; padding-inline: 10px 48px; }
 .avatar[data-tone="1"] { --tone: color-mix(in srgb, var(--color-accent-text) 50%, var(--color-danger)); }
 .avatar[data-tone="2"] { --tone: var(--color-warning); }
 .avatar[data-tone="3"] { --tone: var(--color-success); }
-#open-saved, #profile > summary { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 40px; padding: 8px 10px; font-size: 14px; font-weight: 400; color: var(--color-ink); border-radius: var(--radius-lg); }
+#open-saved, #profile > summary { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 8px 10px; font-size: 14px; font-weight: 400; color: var(--color-ink); border-radius: var(--radius-lg); }
 #open-saved { justify-content: start; height: auto; white-space: normal; }
 #profile { margin-top: -8px; }
 #profile > summary { list-style: none; }

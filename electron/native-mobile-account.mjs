@@ -47,6 +47,7 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
     ...(token ? { authorization: "Bearer " + token } : {}),
   });
   async function request(path, body, timeout = 15000, method = body ? "POST" : "GET") {
+    const sentToken = token;
     const response = await http(origin + path, {
       method,
       redirect: "error",
@@ -65,7 +66,7 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
         throw Error("unavailable");
       const failure = await response.json().catch(() => null);
       const detail = failure?.error?.code ?? failure?.error;
-      if (response.status === 401 && token) {
+      if (response.status === 401 && sentToken && sentToken === token) {
         dispose();
         throw Error("expired");
       }
@@ -73,7 +74,11 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
       // response bodies, which can contain provider diagnostics.
       if (
         response.status === 429 &&
-        ["managed_budget_exhausted", "The shared AI budget has reached its limit."].includes(detail)
+        [
+          "managed_budget_exhausted",
+          "The shared AI budget has reached its limit.",
+          "This request would exceed the shared AI budget.",
+        ].includes(detail)
       )
         throw Error("budget");
       if (response.status === 429 && ["account_rate_limit", "Too many requests. Try again later."].includes(detail))
@@ -239,6 +244,14 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
   async function run(op, args = {}) {
     if (lifetime.signal.aborted) return { error: "expired" };
     const interrupt = op === "task" && args?.action === "stop";
+    if (op === "browserAvailable" && !token) {
+      try {
+        const { issuer } = await request("/mobile/device/issuer", { client: "companion" }, 5000);
+        return { available: !!accountOrigin(issuer) && issuer === trustedIssuer };
+      } catch (error) {
+        return { available: !["code", "removed"].includes(error.message) };
+      }
+    }
     const independent = op === "planner" || (op === "task" && args?.action === "models") ||
       (sending !== undefined && (op === "progress" || interrupt));
     if (busy && !independent) return { error: "busy" };

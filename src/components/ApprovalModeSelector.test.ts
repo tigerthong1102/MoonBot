@@ -25,7 +25,7 @@ describe("approval mode selector", () => {
       {
         mode: "auto",
         label: "Approve for me",
-        description: "Uses the provider's automatic review to approve routine actions and ask about others. Web search is allowed without asking.",
+        description: "When available, the provider’s automatic review can approve routine actions and may ask you about others. Web searches usually run without asking you.",
       },
       {
         mode: "full",
@@ -67,7 +67,7 @@ describe("approval mode selector", () => {
       { mode: "edits", label: "Auto-accept edits" },
       { mode: "full", label: "Auto (full access)" },
     ]);
-    expect(options[2].chip).toBe("Auto");
+    expect(options[2].chip).toBe("Full access");
     expect(options[2].description).toContain("Automatically approve tool requests");
     expect(approvalModeOptionsFor("antigravityAgent", false).map((option) => option.mode)).toEqual(["ask", "edits", "full"]);
   });
@@ -82,11 +82,12 @@ describe("approval mode selector", () => {
       expect(html).not.toContain('aria-label="Auto (full access)');
     }
     expect(render("full")).toContain('aria-label="Auto (full access) for Antigravity"');
+    expect(render("full")).toContain('title="Auto (full access)"');
     expect(render("full", false, false)).toContain('aria-label="Auto (full access) for Antigravity"');
   });
 
   it("explains Auto fallbacks and offers Full, the default level, on every provider", () => {
-    expect(approvalModeOptionsFor("grokBuild").find((option) => option.mode === "auto")?.description).toContain("automatic review to approve routine actions");
+    expect(approvalModeOptionsFor("grokBuild").find((option) => option.mode === "auto")?.description).toContain("the provider’s automatic review can approve routine actions");
     expect(approvalModeOptionsFor("customAgent").find((option) => option.mode === "auto")?.description).toContain("behaves like Ask");
     expect(approvalModeOptionsFor("customAgent").map((option) => option.mode)).toEqual(["ask", "auto", "full"]);
   });

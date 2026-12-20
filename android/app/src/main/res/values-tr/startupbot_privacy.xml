@@ -1,4 +1,12 @@
 <resources>
+    <string name="startupbot_privacy_title">Gizlilik</string>
     <string name="startupbot_privacy_delete">Gizlilik ve hesap silme</string>
     <string name="startupbot_privacy_edition">tr</string>
+    <string name="startupbot_privacy_inactive">Bu sürümde analiz kapalıdır. Tercihiniz kaydedilir.</string>
+    <string name="startupbot_account_terms">Devam ederek StartupBot Koşullarını kabul edersiniz.</string>
+    <string name="startupbot_sign_in_with_ai">Yapay zekâya izin ver ve giriş yap</string>
+    <string name="startupbot_sign_in_without_ai">Yapay zekâ olmadan giriş yap</string>
+    <string name="startupbot_chat_disclosure">StartupBot, yanıt vermek için mesajlarınızı ve son sohbet geçmişinizi üçüncü taraf yapay zekâ sağlayıcılarına gönderir. Kredi harcanabilir. Bu seçimi Gizlilik bölümünden değiştirebilirsiniz.</string>
+    <string name="startupbot_sharing">Yapay zekâ sağlayıcıları ve araçlarıyla veri paylaşımına izin ver</string>
+    <string name="startupbot_allow_and_send">İzin ver ve gönder</string>
 </resources>

@@ -516,7 +516,7 @@
     <string name="mobile_device_open">在浏览器中打开</string>
     <string name="mobile_device_match">在浏览器中输入此代码，然后返回此处登录。</string>
     <string name="mobile_device_expired">此设备代码已失效。请重新开始登录。</string>
-    <string name="mobile_device_pending">正在等待你在浏览器中确认…</string>
+    <string name="mobile_device_pending">请在浏览器中批准此设备的登录请求，然后回到这里再次点击“登录”。</string>
     <string name="mobile_account_security">账号安全</string>
     <string name="mobile_standalone_chat">无需电脑即可聊天</string>
     <string name="mobile_browser_unavailable">请先安装浏览器，再打开聊天。</string>
@@ -528,7 +528,7 @@
     <string name="mobile_sign_in">登录</string>
     <string name="mobile_send_code">发送邮箱验证码</string>
     <string name="mobile_sign_in_again">请重新登录以继续聊天</string>
-    <string name="mobile_save_history">将聊天记录保存到我的账号（必选）</string>
+    <string name="mobile_save_history">聊天记录会自动保存到你的账号。这是强制要求。</string>
     <string name="mobile_allow_drafts">将桌面任务发送到我指定的接收电脑</string>
     <string name="mobile_sign_out">退出登录</string>
     <string name="mobile_logout_confirmation">要从这部手机移除账号，并请求服务器结束本次登录会话吗？</string>
@@ -635,6 +635,6 @@
     <string name="usage_detail_period">当前周期</string>
     <string name="usage_detail_lifetime">全部时间</string>
     <string name="usage_detail_today">今天（UTC）</string>
-    <string name="share_google_analytics">与 Google Analytics 分享使用数据</string>
-    <string name="google_analytics_details">Google 会收到功能使用情况、随机安装 ID 和登录后的假名化账号 ID。不会发送消息、文件或密钥。</string>
+    <string name="share_google_analytics">帮助改进 StartupBot</string>
+    <string name="google_analytics_details">Google Analytics 会收到功能使用情况、随机安装 ID 和登录后的假名化账号 ID。不会发送消息、文件或密钥。</string>
 </resources>

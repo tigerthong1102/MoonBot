@@ -516,7 +516,7 @@
     <string name="mobile_device_open">ブラウザで開く</string>
     <string name="mobile_device_match">このコードをブラウザに入力し、ここに戻ってサインインしてください。</string>
     <string name="mobile_device_expired">このデバイスコードは無効です。サインインを最初からやり直してください。</string>
-    <string name="mobile_device_pending">ブラウザでの承認を待っています…</string>
+    <string name="mobile_device_pending">ブラウザでデバイスを承認してから、ここでもう一度「サインイン」を選択してください。</string>
     <string name="mobile_account_security">アカウントのセキュリティ</string>
     <string name="mobile_standalone_chat">パソコンなしでチャット</string>
     <string name="mobile_browser_unavailable">チャットを開くにはブラウザをインストールしてください。</string>
@@ -528,7 +528,7 @@
     <string name="mobile_sign_in">サインイン</string>
     <string name="mobile_send_code">確認コードをメールで送信</string>
     <string name="mobile_sign_in_again">チャットを続けるには再度サインインしてください</string>
-    <string name="mobile_save_history">チャットを自分のアカウントに保存（必須）</string>
+    <string name="mobile_save_history">チャットはご利用のアカウントに自動的に保存されます。保存は必須です。</string>
     <string name="mobile_allow_drafts">デスクトップのタスクを受信先のパソコンに送信</string>
     <string name="mobile_sign_out">サインアウト</string>
     <string name="mobile_logout_confirmation">このスマートフォンからアカウントを削除し、サーバーにセッション終了を依頼しますか？</string>
@@ -635,6 +635,6 @@
     <string name="usage_detail_period">現在の期間</string>
     <string name="usage_detail_lifetime">全期間</string>
     <string name="usage_detail_today">今日（UTC）</string>
-    <string name="share_google_analytics">使用状況データを Google Analytics と共有</string>
-    <string name="google_analytics_details">Google に機能の使用状況、ランダムなインストール ID、ログイン時には仮名化したアカウント ID を送信します。メッセージ、ファイル、キーは送りません。</string>
+    <string name="share_google_analytics">StartupBot の改善に協力する</string>
+    <string name="google_analytics_details">Google Analytics に機能の使用状況、ランダムなインストール ID、ログイン時には仮名化したアカウント ID を送信します。メッセージ、ファイル、キーは送りません。</string>
 </resources>

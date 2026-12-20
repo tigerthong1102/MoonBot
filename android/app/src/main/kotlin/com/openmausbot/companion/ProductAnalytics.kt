@@ -19,7 +19,7 @@ internal object ProductAnalytics {
     private fun preferences(context: Context) =
         context.getSharedPreferences("startupbot.analytics", Context.MODE_PRIVATE)
 
-    fun needsChoice(context: Context) = !preferences(context).contains("enabled")
+    val active: Boolean get() = sdk != null
 
     fun choice(context: Context) = preferences(context).getBoolean("enabled", false)
 

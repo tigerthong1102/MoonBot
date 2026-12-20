@@ -35,7 +35,7 @@ it("one step on the menu that keeps Add a Cloud, with Skip; nothing when not ask
   const html = render();
   expect(html).toContain('data-spotlight="server-switcher"'); expect(html).toContain('data-placement="below"');
   expect(html).toContain("Add a Cloud from here");
-  expect(html).toContain("Click this menu, then choose Add a Cloud. It&#x27;s also where you switch between this computer and the Cloud.");
+  expect(html).toContain("Open this menu and choose “Add a Cloud…”. You can also switch between this computer and the Cloud here.");
   expect(html).toContain(">Skip<");
   f.state = { cloudHowTo: false }; expect(render()).toBe("");
 });
@@ -46,5 +46,5 @@ it("with the menu off screen, the dialog opens instead and says where the menu i
   expect(f.dispatch).toHaveBeenCalledWith({ type: "openCloudAdd", source: "app_howto" });
   expect(track).toHaveBeenCalledWith("cloud_howto", { result: "no_button" });
   f.state = { cloudHowTo: false };
-  expect(render()).toContain("Next time, Add a Cloud is in the menu on the left of the app.");
+  expect(render()).toContain("Next time, look for “Add a Cloud…” in the menu on the left of the app.");
 });

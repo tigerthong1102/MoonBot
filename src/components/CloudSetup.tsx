@@ -35,8 +35,8 @@ function storeCollapsed(collapsed: boolean) {
   try { globalThis.localStorage?.setItem(COLLAPSED_KEY, collapsed ? "1" : "0"); } catch {}
 }
 
-const CARD = "fixed bottom-4 left-[calc(var(--rail-beside,0px)_+_1rem)] z-40 max-h-[calc(100dvh-32px)] w-[300px] max-w-[calc(100vw_-_var(--rail-beside,0px)_-_32px)] origin-bottom-left overflow-y-auto rounded-2xl border border-hairline/50 bg-menu text-ink shadow-[0_18px_48px_-16px_rgba(0,0,0,0.55),0_4px_12px_-6px_rgba(0,0,0,0.3)]";
-const PRIMARY = "ui-button ui-button-primary shrink-0 gap-1.5 text-[13px] transition-transform duration-150 ease-out active:scale-[0.97] motion-reduce:transition-none";
+const CARD = "fixed bottom-4 start-[calc(var(--rail-beside,0px)_+_1rem)] z-40 max-h-[calc(100dvh-2rem)] w-[300px] max-w-[calc(100vw_-_var(--rail-beside,0px)_-_2rem)] origin-bottom-left rtl:origin-bottom-right overflow-y-auto [overflow-wrap:anywhere] max-sm:[&_button]:min-h-11 max-sm:[&_button]:min-w-11 rounded-2xl border border-hairline/50 bg-menu text-ink shadow-[0_18px_48px_-16px_rgba(0,0,0,0.55),0_4px_12px_-6px_rgba(0,0,0,0.3)]";
+const PRIMARY = "ui-button ui-button-primary max-w-full whitespace-normal gap-1.5 text-[13px] transition-transform duration-150 ease-out active:scale-[0.97] motion-reduce:transition-none";
 
 function nextRunLabel(at: number | null, now = Date.now()): string | null {
   if (!at) return null;
@@ -45,7 +45,7 @@ function nextRunLabel(at: number | null, now = Date.now()): string | null {
   const time = when.toLocaleTimeString(intlLocale(), { hour: "numeric", minute: "2-digit" });
   if (days === 0) return t("cloudSetup.ready.today", { time });
   if (days === 1) return t("cloudSetup.ready.tomorrow", { time });
-  return t("cloudSetup.ready.on", { day: when.toLocaleDateString(intlLocale(), { weekday: "long" }), time });
+  return t("cloudSetup.ready.on", { day: when.toLocaleDateString(intlLocale(), { dateStyle: "full" }), time });
 }
 
 function CloudReady({ routine, onDone }: { routine?: Routine; onDone: () => void }) {
@@ -93,7 +93,7 @@ function CloudReady({ routine, onDone }: { routine?: Routine; onDone: () => void
       ? <div className="relative mt-4 flex w-full flex-col gap-2">
           <button type="button" onClick={runNow} disabled={run === "starting" || run === "started"}
             className={run === "started"
-              ? "inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-lg bg-success/15 text-[13px] font-medium text-success"
+              ? "inline-flex min-h-9 w-full items-center justify-center gap-1.5 rounded-lg bg-success/15 text-[13px] font-medium text-success"
               : cn(PRIMARY, "min-h-9 w-full justify-center")}>
             {run === "started" ? <><Check size={14} strokeWidth={2.5} aria-hidden="true" />{t("cloudSetup.ready.running")}</> : t("cloudSetup.ready.runNow")}
           </button>
@@ -164,7 +164,7 @@ export function CloudSetup({ viewer, welcomeShown = false }: { viewer: WelcomeVi
     if (bot) openBot(dispatch, bot, showThreads);
   };
   const hint = (key: LocaleKey) => <p className="mt-1 text-[13px] leading-relaxed text-ink-secondary">{t(key)}</p>;
-  const action = (label: LocaleKey, onClick: () => void) => <button type="button" className={PRIMARY} onClick={onClick}>{t(label)}<ArrowRight size={13} aria-hidden="true" /></button>;
+  const action = (label: LocaleKey, onClick: () => void) => <button type="button" className={PRIMARY} onClick={onClick}>{t(label)}<ArrowRight className="shrink-0 rtl:rotate-180" size={13} aria-hidden="true" /></button>;
 
   const details = (id: CloudSetupStep): { body: ReactNode; act?: ReactNode } => {
     const welcomeHint = WELCOME_HINT[id];
@@ -198,8 +198,8 @@ export function CloudSetup({ viewer, welcomeShown = false }: { viewer: WelcomeVi
     </span>;
     return <li key={item.id} data-cloud-setup-step={item.id} data-status={item.status} className="animate-rise" style={staggerIndex(index)}>
       {pending
-        ? <button type="button" onClick={() => setChosen(item.id)} className="-mx-2 flex w-[calc(100%+16px)] items-start gap-2.5 rounded-lg px-2 py-1.5 text-left text-ink transition-colors hover:bg-raised/70">{mark(item)}{title}</button>
-        : <div className="-mx-2 flex items-start gap-2.5 px-2 py-1.5 text-ink-secondary">{mark(item)}{title}</div>}
+        ? <button type="button" onClick={() => setChosen(item.id)} className="flex w-full items-start gap-2.5 rounded-lg px-2 py-1.5 text-start text-ink transition-colors hover:bg-raised/70">{mark(item)}{title}</button>
+        : <div className="flex items-start gap-2.5 px-2 py-1.5 text-ink-secondary">{mark(item)}{title}</div>}
     </li>;
   };
   const inChat = state.activeView === "chat" && !asking;
@@ -223,12 +223,12 @@ export function CloudSetup({ viewer, welcomeShown = false }: { viewer: WelcomeVi
   const others = items.filter((item) => item.id !== current);
 
   return <aside aria-labelledby="cloud-setup-title" data-cloud-setup className={cn(CARD, "animate-spot-in p-4")}>
-    <div className="flex items-center gap-2">
+    <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2">
       <Cloud size={14} aria-hidden="true" className="shrink-0 text-ink-secondary" />
-      <h2 id="cloud-setup-title" className="min-w-0 flex-1 truncate text-[13px] font-semibold">{t("cloudSetup.title")}</h2>
-      <span aria-hidden="true" className="shrink-0 text-[12px] tabular-nums text-ink-secondary">{progress}</span>
+      <h2 id="cloud-setup-title" className="min-w-0 text-[13px] font-semibold">{t("cloudSetup.title")}</h2>
+      <span aria-hidden="true" className="col-start-2 row-start-2 min-w-0 text-[12px] tabular-nums text-ink-secondary">{progress}</span>
       <button type="button" aria-label={t(collapsed ? "cloudSetup.expand" : "cloudSetup.collapse")} aria-expanded={!collapsed} aria-controls="cloud-setup-body" onClick={toggle}
-        className={cn("ui-icon-button -mr-1.5 size-6 min-h-0 shrink-0 p-0", collapsed && "after:absolute after:inset-0 after:content-['']")}>
+        className={cn("ui-icon-button col-start-3 row-start-1 row-span-2 -me-1.5 size-6 min-h-0 shrink-0 p-0", collapsed && "after:absolute after:inset-0 after:content-['']")}>
         <ChevronDown size={14} aria-hidden="true" className={cn("transition-transform duration-200 ease-out", collapsed && "rotate-180")} />
       </button>
     </div>

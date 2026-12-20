@@ -38,7 +38,7 @@ export function LocalComputerAutoWarning({
         aria-modal="true"
         aria-labelledby="local-auto-warning-title"
         aria-describedby="local-auto-warning-body"
-        className="w-full max-w-[420px] rounded-2xl border border-hairline/50 bg-panel p-5 shadow-2xl"
+        className="max-h-full w-full max-w-[420px] overflow-y-auto rounded-2xl [overflow-wrap:anywhere] border border-hairline/50 bg-panel p-5 shadow-2xl"
       >
         <div className="flex items-start gap-3">
           <AlertTriangle size={18} className="mt-0.5 shrink-0 text-warning" />
@@ -51,11 +51,11 @@ export function LocalComputerAutoWarning({
             </p>
           </div>
         </div>
-        <div className="mt-4 flex justify-end gap-2">
+        <div className="mt-4 flex flex-wrap justify-end gap-2">
           <button
             type="button"
             onClick={onCancel}
-            className="rounded-xl px-4 py-2 text-[13px] text-ink-secondary hover:bg-raised hover:text-ink"
+            className="min-h-11 rounded-xl px-4 py-2 text-[13px] text-ink-secondary hover:bg-raised hover:text-ink"
           >
             {t("common.cancel")}
           </button>
@@ -63,7 +63,7 @@ export function LocalComputerAutoWarning({
             ref={confirmRef}
             type="button"
             onClick={onConfirm}
-            className="rounded-xl bg-accent px-4 py-2 text-[13px] font-medium text-white hover:brightness-110"
+            className="min-h-11 rounded-xl bg-accent px-4 py-2 text-[13px] font-medium text-white hover:brightness-110"
           >
             {t("common.ok")}
           </button>

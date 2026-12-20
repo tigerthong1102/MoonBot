@@ -25,6 +25,8 @@ it("shows each saved phone grant and submits its version with the owner's choice
     const button = () => host.querySelector<HTMLButtonElement>('button[role="switch"]');
     await vi.waitFor(() => expect(button()?.getAttribute("aria-checked")).toBe("false"));
     expect(button()?.getAttribute("aria-label")).toContain("Ada");
+    const detail = document.getElementById(button()!.getAttribute("aria-describedby") ?? "");
+    expect(detail?.textContent).toContain("AI Twin stops using data from this phone");
     button()!.click();
     await vi.waitFor(() => expect(button()?.getAttribute("aria-checked")).toBe("true"));
     expect(requests).toEqual([{ scope: "scope", version: null, enabled: true }]);

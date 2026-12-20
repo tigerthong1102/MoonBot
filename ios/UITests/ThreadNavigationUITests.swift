@@ -225,6 +225,27 @@ final class ThreadNavigationUITests: XCTestCase {
     }
 
     @MainActor
+    func testPrivacyControlsAreGroupedOutsideTheMainSettingsList() {
+        let app = launchPreview(standalone: true)
+        app.buttons["Settings"].tap()
+        let privacy = app.buttons["settings-privacy"]
+        for _ in 0..<8 {
+            if privacy.waitForExistence(timeout: 1) && privacy.isHittable { break }
+            app.swipeUp()
+        }
+        XCTAssertTrue(privacy.isHittable)
+        XCTAssertFalse(app.switches["privacy-ai-sharing"].exists)
+        XCTAssertFalse(app.switches["privacy-analytics"].exists)
+        XCTAssertFalse(app.buttons["Notifications"].exists)
+        privacy.tap()
+        XCTAssertTrue(app.navigationBars["Privacy"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.switches["privacy-ai-sharing"].exists)
+        XCTAssertTrue(app.switches["privacy-analytics"].exists)
+        XCTAssertEqual(app.switches["privacy-analytics"].firstMatch.label, "Help improve StartupBot")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Google Analytics")).firstMatch.exists)
+    }
+
+    @MainActor
     func testStandaloneRosterAndComposerOnlyOfferAccountActions() {
         let app = launchPreview(standalone: true)
         XCTAssertTrue(app.staticTexts["Threads"].exists)

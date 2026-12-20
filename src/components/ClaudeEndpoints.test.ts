@@ -64,7 +64,7 @@ describe("Claude custom endpoints settings", () => {
       dispatch: vi.fn(), flushBotPatches: vi.fn(), refreshInstances: vi.fn(), refreshModels: vi.fn(),
     } as unknown as ReturnType<typeof store.useStore>);
     const html = renderToStaticMarkup(createElement(ClaudeEndpoints));
-    expect(html).toContain("1 bot(s) use this account");
+    expect(html).toContain("Bots using this account: 1. Choose another model for them first.");
   });
 
   it("counts a task that still points at the endpoint", () => {
@@ -76,7 +76,7 @@ describe("Claude custom endpoints settings", () => {
       dispatch: vi.fn(), flushBotPatches: vi.fn(), refreshInstances: vi.fn(), refreshModels: vi.fn(),
     } as unknown as ReturnType<typeof store.useStore>);
     const html = renderToStaticMarkup(createElement(ClaudeEndpoints));
-    expect(html).toContain("1 bot(s) use this account");
+    expect(html).toContain("Bots using this account: 1. Choose another model for them first.");
   });
 
   it("waits for bots to move off an endpoint before offering its removal", () => {
@@ -87,7 +87,7 @@ describe("Claude custom endpoints settings", () => {
       dispatch: vi.fn(), flushBotPatches: vi.fn(), refreshInstances: vi.fn(), refreshModels: vi.fn(),
     } as unknown as ReturnType<typeof store.useStore>);
     const html = renderToStaticMarkup(createElement(ClaudeEndpoints));
-    expect(html).toContain("1 bot(s) use this account");
+    expect(html).toContain("Bots using this account: 1. Choose another model for them first.");
     expect(html).toContain("disabled");
   });
 });

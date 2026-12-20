@@ -36,7 +36,7 @@ describe("the note's way to My Cloud", () => {
     vi.doMock("@/lib/brand", () => ({ brandStatus: () => ({ source: "default" }), productName: () => "StartupBot" }));
     const { RoutineScheduleNote } = await import("./RoutineScheduleNote");
     const html = renderToStaticMarkup(createElement(RoutineScheduleNote));
-    expect(html.replace(/<[^>]+>/g, "")).toContain("To run routines 24/7, create them in the Cloud. Open the Cloud");
+    expect(html.replace(/<[^>]+>/g, "")).toContain("Create routines in the Cloud so they can run while this computer is off. Leave it on for tasks that need it. Open the Cloud");
     expect(html.match(/<button[^>]*>([^<]*)<\/button>/)?.[1]).toBe("Open the Cloud");
     const tree = RoutineScheduleNote() as { props: { children: unknown } };
     const find = (node: unknown): { props: { onClick(): void } } | undefined => {

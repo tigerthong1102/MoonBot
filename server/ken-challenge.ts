@@ -37,7 +37,6 @@ export function evidenceReview(b: Books, a: ReturnType<typeof opportunities>, ow
       Number((noAction + p.margin + (p.cover ? gains.get(p.cover)! : 0)).toFixed(6)));
     return { noAction: Number(noAction.toFixed(6)), withoutOrders, byPick };
   }
-  // This is an additional sensitivity, never a replacement for the original forecast.
   const combined = horizons.flatMap((days, i) => {
     const rows = a.risks.filter(r => r.local?.days === days && r.local.condition === "confirmed");
     if (rows.length < 2 || new Set(rows.map(r => r.signal)).size !== rows.length) return [];

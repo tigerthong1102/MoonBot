@@ -256,7 +256,7 @@ it("prices losing all orders separately from also skipping protection, including
   expect(scenario()).toMatchObject({ noAction: -150, withoutOrders: { cover: null, expected: -150 } });
 });
 
-it("shows the combined sensitivity only for distinct confirmed ledger signals in the same period", async () => {
+it("preserves the original forecast when combining distinct confirmed signals in the same period", async () => {
   const b = statement();
   const r = b.risks[0]!;
   r.local = { source: "Inspector", asOf: first, condition: "confirmed", days: 30, trials: 100, affected: 90 };
@@ -264,11 +264,14 @@ it("shows the combined sensitivity only for distinct confirmed ledger signals in
     local: { ...r.local, affected: 10, source: "Carrier" } };
   b.risks.push(other);
   const a = opportunities(b);
+  const original = structuredClone(a);
   const joint = evidenceReview(b, a).combined;
+  expect(a).toEqual(original);
   const pick = a.options.findIndex(p => p.cover === "M" && p.jobs.includes("A"));
   expect(joint).toHaveLength(1);
   expect(joint[0]).toMatchObject({ days: 30, ids: ["M", "T"], noAction: -100, withoutOrders: { cover: "M", expected: -59 } });
   expect(joint[0]!.byPick[pick]).toBe(-24);
+  expect(a.options[pick]!.expected[0]).toBe(29.5);
   const { s, host, calls } = fixture();
   ingest(s, b, first);
   await processDue(s, first, host);

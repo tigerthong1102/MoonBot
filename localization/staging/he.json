@@ -1,5 +1,5 @@
 {
-  "source": "972910dec8c1bbbe1ee8882e7a7879a936301c99e8c996642eb573cf5e873daf",
+  "source": "690417a9137640fec58b942e59ae6e285d615f4f1c3bc8467a1974772c537c71",
   "desktop": {
     "brand.slogan": "בנו את צוות ה־AI שלכם",
     "native.accountChat.deviceLogin": "יצירת חשבון או כניסה לחשבון",
@@ -42,7 +42,7 @@
     "native.accountChat.code": "בדקו את הקוד או בקשו קוד חדש.",
     "native.accountChat.denied": "לחשבון הזה אין הרשאת גישה.",
     "native.accountChat.expired": "תוקף ההתחברות פג. סגרו את החלון הזה ופתחו שוב את \"החשבון בנייד\" כדי להיכנס לחשבון.",
-    "native.accountChat.balance": "היתרה אינה מספיקה. בדקו את נתוני השימוש בטלפון.",
+    "native.accountChat.balance": "אין לכם מספיק קרדיט ב-StartupBot לשיחה הזו. היתרה בחשבון ה-API האישי שלכם נפרדת.",
     "native.accountChat.limit": "נשלחו יותר מדי בקשות. נסו שוב מאוחר יותר.",
     "native.accountChat.unavailable": "החיבור נכשל. בדקו את החיבור לרשת ונסו שוב.",
     "native.accountChat.uncertain": "אין אישור שההודעה נמסרה. רעננו תחילה. שלחו שוב את אותה ההודעה רק אם היא לא מופיעה.",

@@ -1,5 +1,5 @@
 {
-  "source": "972910dec8c1bbbe1ee8882e7a7879a936301c99e8c996642eb573cf5e873daf",
+  "source": "690417a9137640fec58b942e59ae6e285d615f4f1c3bc8467a1974772c537c71",
   "desktop": {
     "brand.slogan": "Állítsa össze saját AI-csapatát",
     "native.accountChat.deviceLogin": "Regisztráció vagy bejelentkezés",
@@ -42,7 +42,7 @@
     "native.accountChat.code": "Ellenőrizze a kódot, vagy kérjen újat.",
     "native.accountChat.denied": "Ez a fiók nem rendelkezik hozzáféréssel.",
     "native.accountChat.expired": "A munkamenet véget ért. A bejelentkezéshez zárja be ezt az ablakot, majd nyissa meg újra a „Mobilfiók” menüpontot.",
-    "native.accountChat.balance": "Nem elegendő az egyenleg. Ellenőrizze a használati adatokat a telefonján.",
+    "native.accountChat.balance": "Ehhez a beszélgetéshez nincs elég kreditje a StartupBot alkalmazásban. Személyes API-fiókjának egyenlege ettől független.",
     "native.accountChat.limit": "Túl sok kérés érkezett. Próbálja újra később.",
     "native.accountChat.unavailable": "Nem sikerült csatlakozni. Ellenőrizze a hálózati kapcsolatot, és próbálja újra.",
     "native.accountChat.uncertain": "A kézbesítésről nem érkezett visszaigazolás. Frissítsen, és csak akkor küldje el újra ugyanazt az üzenetet, ha nem látja.",

@@ -1,5 +1,5 @@
 {
-  "source": "972910dec8c1bbbe1ee8882e7a7879a936301c99e8c996642eb573cf5e873daf",
+  "source": "690417a9137640fec58b942e59ae6e285d615f4f1c3bc8467a1974772c537c71",
   "desktop": {
     "brand.slogan": "Sammensæt dit eget AI-team",
     "native.accountChat.deviceLogin": "Opret en konto eller log ind",
@@ -42,7 +42,7 @@
     "native.accountChat.code": "Tjek koden, eller bed om en ny.",
     "native.accountChat.denied": "Denne konto har ikke adgang.",
     "native.accountChat.expired": "Sessionen er slut. Luk dette vindue, og åbn »Mobilkonto« igen for at logge ind.",
-    "native.accountChat.balance": "Saldoen er for lav. Tjek dit forbrug på din telefon.",
+    "native.accountChat.balance": "Du har ikke nok kredit hos StartupBot til denne chat. Saldoen på din personlige API-konto er separat.",
     "native.accountChat.limit": "For mange anmodninger. Prøv igen senere.",
     "native.accountChat.unavailable": "Der kunne ikke oprettes forbindelse. Tjek din netværksforbindelse, og prøv igen.",
     "native.accountChat.uncertain": "Levering er ikke bekræftet. Opdater, og send kun den samme besked igen, hvis den mangler.",

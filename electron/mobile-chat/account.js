@@ -19,6 +19,7 @@ const drafts = new Map();
 const receipts = new Map();
 let sendError, flight, eraseUnconfirmed = false;
 let preferencesOpen = false;
+let offersBrowser = true;
 function expire() {
   if (ended) return;
   ended = true;
@@ -42,6 +43,7 @@ function controls() {
     $(id).disabled = busy;
   $("refreshReport").disabled = $("reportTitle").disabled = busy || !signed;
   $("email").readOnly = busy || !$("verify").hidden;
+  $("loginButton").hidden = !offersBrowser && $("verify").hidden;
   $("loginButton").disabled = busy || ($("otp").required && !$("otp").value.trim());
   $("toolsTitle").disabled = $("create").disabled = busy || !view;
   const active = view?.threads.find(row => row.id === view.id);
@@ -206,7 +208,7 @@ $("login").onsubmit = (event) => {
   event.preventDefault();
   run(async () => {
     if ($("verify").hidden) {
-      const legacy = event.submitter === $("legacyCode");
+      const legacy = !offersBrowser || event.submitter === $("legacyCode");
       const result = await call(legacy ? "code" : "device", { email: $("email").value.trim() });
       $("verify").hidden = $("change").hidden = false;
       $("legacyCode").hidden = true;
@@ -222,7 +224,8 @@ $("login").onsubmit = (event) => {
       $("otp").value = $("email").value = "";
       signed = true;
       $("login").hidden = true;
-      main.hidden = $("reportTitle").hidden = $("accountSecurity").hidden = $("logout").hidden = false;
+      main.hidden = $("reportTitle").hidden = $("logout").hidden = false;
+      $("accountSecurity").hidden = !offersBrowser;
       await read();
       if (!view && !ended) await loadUsage();
     }
@@ -341,7 +344,10 @@ $("logout").onclick = () => {
 };
 $("refresh").onclick = () => run(() => { eraseUnconfirmed = false; return read(view?.id); });
 $("older").onclick = () => run(() => read(view.id, view.before));
-$("otp").oninput = controls;
+$("otp").oninput = () => {
+  if (!busy) status();
+  controls();
+};
 $("preferences").onclick = () => {
   preferencesOpen = !preferencesOpen || (!$("consent").checked && Boolean($("prompt").value.trim()));
   controls();
@@ -405,4 +411,10 @@ call("info").then(({ language, host, settingsLabel, toolLabels, labels: catalog,
   $("login").hidden = false;
   controls();
   $("email").focus();
+  void call("browserAvailable").then(({ available }) => {
+    if (ended || available !== false) return;
+    offersBrowser = false;
+    $("accountSecurity").hidden = true;
+    controls();
+  }).catch(() => {});
 });

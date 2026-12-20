@@ -1,5 +1,5 @@
 {
-  "source": "972910dec8c1bbbe1ee8882e7a7879a936301c99e8c996642eb573cf5e873daf",
+  "source": "690417a9137640fec58b942e59ae6e285d615f4f1c3bc8467a1974772c537c71",
   "desktop": {
     "brand.slogan": "اپنی اے آئی ٹیم بنائیں",
     "native.accountChat.deviceLogin": "اکاؤنٹ بنائیں یا سائن ان کریں",
@@ -42,7 +42,7 @@
     "native.accountChat.code": "کوڈ چیک کریں یا نئے کوڈ کی درخواست کریں۔",
     "native.accountChat.denied": "اس اکاؤنٹ کو رسائی حاصل نہیں ہے۔",
     "native.accountChat.expired": "سیشن ختم ہو گیا ہے۔ سائن ان کرنے کے لیے یہ ونڈو بند کریں اور ”موبائل اکاؤنٹ“ دوبارہ کھولیں۔",
-    "native.accountChat.balance": "بیلنس ناکافی ہے۔ اپنے فون پر استعمال کی تفصیل دیکھیں۔",
+    "native.accountChat.balance": "اس چیٹ کے لیے آپ کے پاس کافی StartupBot کریڈٹ نہیں ہے۔ آپ کے ذاتی API اکاؤنٹ کا بیلنس الگ ہے۔",
     "native.accountChat.limit": "بہت زیادہ درخواستیں موصول ہوئی ہیں۔ بعد میں دوبارہ کوشش کریں۔",
     "native.accountChat.unavailable": "رابطہ نہیں ہو سکا۔ اپنا نیٹ ورک کنکشن چیک کریں اور دوبارہ کوشش کریں۔",
     "native.accountChat.uncertain": "پیغام پہنچنے کی تصدیق نہیں ہوئی۔ پہلے ریفریش کریں۔ اگر پیغام نظر نہ آئے تو ہی وہی پیغام دوبارہ بھیجیں۔",

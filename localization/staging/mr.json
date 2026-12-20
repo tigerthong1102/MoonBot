@@ -1,5 +1,5 @@
 {
-  "source": "972910dec8c1bbbe1ee8882e7a7879a936301c99e8c996642eb573cf5e873daf",
+  "source": "690417a9137640fec58b942e59ae6e285d615f4f1c3bc8467a1974772c537c71",
   "desktop": {
     "brand.slogan": "तुमची AI टीम तयार करा",
     "native.accountChat.deviceLogin": "नोंदणी करा किंवा साइन इन करा",
@@ -42,7 +42,7 @@
     "native.accountChat.code": "कोड तपासा किंवा नवीन कोडची विनंती करा.",
     "native.accountChat.denied": "या खात्याला प्रवेशाची परवानगी नाही.",
     "native.accountChat.expired": "सत्र संपले आहे. साइन इन करण्यासाठी ही विंडो बंद करा आणि “मोबाइल खाते” पुन्हा उघडा.",
-    "native.accountChat.balance": "खात्यात पुरेशी शिल्लक नाही. तुमचा वापर फोनवर तपासा.",
+    "native.accountChat.balance": "या चॅटसाठी तुमच्याकडे पुरेसे StartupBot क्रेडिट नाही. तुमच्या वैयक्तिक API खात्यातील शिल्लक वेगळी आहे.",
     "native.accountChat.limit": "खूप जास्त विनंत्या आल्या आहेत. नंतर पुन्हा प्रयत्न करा.",
     "native.accountChat.unavailable": "जोडणी झाली नाही. तुमचे नेटवर्क कनेक्शन तपासा आणि पुन्हा प्रयत्न करा.",
     "native.accountChat.uncertain": "संदेश पोहोचल्याची पुष्टी झालेली नाही. आधी रिफ्रेश करा. संदेश दिसत नसेल तरच तोच संदेश पुन्हा पाठवा.",

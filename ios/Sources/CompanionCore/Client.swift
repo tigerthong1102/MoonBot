@@ -712,6 +712,19 @@ public struct CompanionClient: Sendable {
         return try await send(request, as: MobileIssuer.self, mobileAuth: .verifyCode).accountURL()
     }
 
+    public func offersBrowserSignIn() async -> Bool {
+        do {
+            _ = try await mobileSecurityURL()
+            return true
+        } catch let error as MobileAuthError {
+            return ![401, 404].contains(error.status)
+        } catch APIError.badURL {
+            return false
+        } catch {
+            return true
+        }
+    }
+
     public func startMobileDevice(email: String) async throws -> MobileDevice {
         let request = try mobileRequest("/mobile/device/start", body: ["client": "companion", "email": email])
         let device = try await send(request, as: MobileDevice.self, mobileAuth: .verifyCode)
@@ -1744,7 +1757,7 @@ public struct CompanionClient: Sendable {
             let threadId: String
         }
         let (data, response) = try await perform(request)
-        if let draftScope, (response as? HTTPURLResponse)?.statusCode == 409 {
+        if let draftScope, let status = (response as? HTTPURLResponse)?.statusCode, status == 409 || status == 402 {
             struct Refusal: Decodable {
                 struct Evidence: Decodable {
                     let sendId: String

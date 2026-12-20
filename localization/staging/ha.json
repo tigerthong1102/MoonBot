@@ -1,5 +1,5 @@
 {
-  "source": "972910dec8c1bbbe1ee8882e7a7879a936301c99e8c996642eb573cf5e873daf",
+  "source": "690417a9137640fec58b942e59ae6e285d615f4f1c3bc8467a1974772c537c71",
   "desktop": {
     "brand.slogan": "Ku kafa tawagarku ta AI",
     "native.accountChat.deviceLogin": "A buɗe asusu ko a shiga",
@@ -42,7 +42,7 @@
     "native.accountChat.code": "Ku duba lambar ko ku nemi wata.",
     "native.accountChat.denied": "Wannan asusun ba shi da izinin shiga.",
     "native.accountChat.expired": "Lokacin zamanku ya ƙare. Ku rufe wannan taga ku sake buɗe “Asusun wayar hannu” don shiga.",
-    "native.accountChat.balance": "Ragowar kuɗin asusunku bai isa ba. Ku duba yadda kuka yi amfani da sabis ɗin a wayarku.",
+    "native.accountChat.balance": "Kuɗin da ke asusunku na StartupBot bai isa wannan tattaunawar ba. Kuɗin asusunku na API na kashin kanku daban yake.",
     "native.accountChat.limit": "Buƙatu sun yi yawa. Ku sake gwadawa daga baya.",
     "native.accountChat.unavailable": "An kasa haɗawa. Ku duba haɗin intanet ɗinku ku sake gwadawa.",
     "native.accountChat.uncertain": "Ba a tabbatar da isar saƙon ba. Ku zaɓi “A sabunta”. Sai idan saƙon bai bayyana ba ku sake aika wannan saƙon.",

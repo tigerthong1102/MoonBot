@@ -1,5 +1,5 @@
 {
-  "source": "972910dec8c1bbbe1ee8882e7a7879a936301c99e8c996642eb573cf5e873daf",
+  "source": "690417a9137640fec58b942e59ae6e285d615f4f1c3bc8467a1974772c537c71",
   "desktop": {
     "brand.slogan": "د مصنوعي ځیرکتیا خپله ډله جوړه کړئ",
     "native.accountChat.deviceLogin": "کارن حساب جوړ کړئ یا ننوځئ",
@@ -42,7 +42,7 @@
     "native.accountChat.code": "کوډ وګورئ یا د بل کوډ غوښتنه وکړئ.",
     "native.accountChat.denied": "دا حساب د لاسرسي اجازه نه لري.",
     "native.accountChat.expired": "ناسته پای ته ورسېده. د ننوتلو لپاره دا کړکۍ وتړئ او «د ټیلیفون حساب» بیا پرانیزئ.",
-    "native.accountChat.balance": "ستاسو په حساب کې پاتې پیسې بسنه نه کوي. په خپل ټیلیفون کې وګورئ چې څومره مو کارولي دي.",
+    "native.accountChat.balance": "د دې خبرو اترو لپاره ستاسو د StartupBot په حساب کې کافي پیسې نشته. ستاسو د شخصي API حساب پاتې پیسې جلا دي.",
     "native.accountChat.limit": "غوښتنې ډېرې دي. وروسته بیا هڅه وکړئ.",
     "native.accountChat.unavailable": "اړیکه ټینګه نه شوه. خپله شبکه وګورئ او بیا هڅه وکړئ.",
     "native.accountChat.uncertain": "د پیغام رسېدل تایید شوي نه دي. خبرې اترې تازه کړئ. که پیغام نه ښکاري، هماغه پیغام بیا ولېږئ.",

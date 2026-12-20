@@ -1,5 +1,5 @@
 {
-  "source": "972910dec8c1bbbe1ee8882e7a7879a936301c99e8c996642eb573cf5e873daf",
+  "source": "690417a9137640fec58b942e59ae6e285d615f4f1c3bc8467a1974772c537c71",
   "desktop": {
     "brand.slogan": "Bygg ditt eget AI-team",
     "native.accountChat.deviceLogin": "Skapa konto eller logga in",
@@ -42,7 +42,7 @@
     "native.accountChat.code": "Kontrollera koden eller begär en ny.",
     "native.accountChat.denied": "Det här kontot har inte åtkomst.",
     "native.accountChat.expired": "Sessionen har avslutats. Stäng det här fönstret och öppna ”Mobilkonto” igen för att logga in.",
-    "native.accountChat.balance": "Saldot räcker inte. Kontrollera din användning på mobilen.",
+    "native.accountChat.balance": "Ditt saldo hos StartupBot räcker inte för den här chatten. Ditt personliga API-konto har ett separat saldo.",
     "native.accountChat.limit": "För många förfrågningar. Försök igen senare.",
     "native.accountChat.unavailable": "Det går inte att ansluta. Kontrollera nätverksanslutningen och försök igen.",
     "native.accountChat.uncertain": "Leveransen har inte bekräftats. Uppdatera först. Skicka bara samma meddelande igen om det saknas.",

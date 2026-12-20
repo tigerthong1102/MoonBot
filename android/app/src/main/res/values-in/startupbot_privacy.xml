@@ -1,4 +1,12 @@
 <resources>
+    <string name="startupbot_privacy_title">Privasi</string>
     <string name="startupbot_privacy_delete">Privasi dan penghapusan akun</string>
     <string name="startupbot_privacy_edition">id</string>
+    <string name="startupbot_privacy_inactive">Analitik dinonaktifkan di versi ini. Pilihan Anda tetap disimpan.</string>
+    <string name="startupbot_account_terms">Dengan melanjutkan, Anda menyetujui Ketentuan StartupBot.</string>
+    <string name="startupbot_sign_in_with_ai">Izinkan AI dan masuk</string>
+    <string name="startupbot_sign_in_without_ai">Masuk tanpa AI</string>
+    <string name="startupbot_chat_disclosure">Untuk memberikan jawaban, StartupBot mengirim pesan dan riwayat obrolan terbaru Anda ke penyedia AI pihak ketiga. Penggunaan AI dapat menghabiskan kredit. Ubah pilihan di Privasi.</string>
+    <string name="startupbot_sharing">Izinkan berbagi data dengan penyedia AI dan alat</string>
+    <string name="startupbot_allow_and_send">Izinkan dan kirim</string>
 </resources>

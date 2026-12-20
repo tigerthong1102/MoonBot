@@ -146,6 +146,31 @@ input {
   min-height: 44px;
   font-size: 16px;
 }
+.terms {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  cursor: pointer;
+  font-size: 14px;
+}
+.terms input {
+  flex: 0 0 20px;
+  min-height: 20px;
+  height: 20px;
+  padding: 0;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.legal {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.legal a {
+  color: var(--accent);
+  padding-block: 10px;
+}
 input:focus {
   border-color: var(--focus);
 }
@@ -673,6 +698,10 @@ function render() {
         : t("Reset password", "Đặt lại mật khẩu"),
       async (d) => {
         if (signup) {
+          if (d.terms !== "accepted") {
+            f.elements.namedItem("terms").reportValidity();
+            return;
+          }
           await api("/api/auth/sign-in/email-otp", {
             email,
             otp: d.code,
@@ -697,7 +726,26 @@ function render() {
     );
     codeField(f, "otp");
     passwordField(f, "password", true);
-    if (!signup)
+    if (signup) {
+      const terms = el("input");
+      terms.name = "terms";
+      terms.type = "checkbox";
+      terms.required = true;
+      terms.value = "accepted";
+      const legal = el("div", undefined, "legal");
+      for (const [path, label] of [
+        ["terms", t("Terms of Service", "Điều khoản dịch vụ")],
+        ["privacy", t("Privacy Policy", "Chính sách quyền riêng tư")],
+      ]) {
+        const link = el("a", label);
+        link.href = "https://startupbot.ai/" + lang + "/" + path + "/";
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        legal.append(link);
+      }
+      f.append(legal, add(el("label", undefined, "terms"), terms,
+        el("span", t("I agree to the StartupBot Terms of Service.", "Tôi đồng ý với Điều khoản dịch vụ của StartupBot."))));
+    } else
       field(
         f,
         t(

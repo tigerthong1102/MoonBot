@@ -1,5 +1,5 @@
 {
-  "source": "972910dec8c1bbbe1ee8882e7a7879a936301c99e8c996642eb573cf5e873daf",
+  "source": "690417a9137640fec58b942e59ae6e285d615f4f1c3bc8467a1974772c537c71",
   "desktop": {
     "brand.slogan": "Sestavte si vlastní tým agentů AI",
     "native.accountChat.deviceLogin": "Vytvořit účet nebo se přihlásit",
@@ -42,7 +42,7 @@
     "native.accountChat.code": "Zkontrolujte kód nebo požádejte o nový.",
     "native.accountChat.denied": "Tento účet nemá přístup.",
     "native.accountChat.expired": "Platnost relace skončila. Zavřete toto okno a znovu otevřete „Mobilní účet“, abyste se mohli přihlásit.",
-    "native.accountChat.balance": "Zůstatek na účtu nestačí. Údaje o využití zkontrolujte v telefonu.",
+    "native.accountChat.balance": "Na tento chat nemáte dostatek kreditu v aplikaci StartupBot. Zůstatek na vašem osobním účtu API se počítá zvlášť.",
     "native.accountChat.limit": "Příliš mnoho požadavků. Zkuste to znovu později.",
     "native.accountChat.unavailable": "Připojení se nezdařilo. Zkontrolujte připojení k síti a zkuste to znovu.",
     "native.accountChat.uncertain": "Doručení se nepodařilo potvrdit. Nejprve obnovte chat. Stejnou zprávu odešlete znovu jen tehdy, pokud v chatu chybí.",

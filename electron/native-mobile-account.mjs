@@ -47,6 +47,7 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
     ...(token ? { authorization: "Bearer " + token } : {}),
   });
   async function request(path, body, timeout = 15000, method = body ? "POST" : "GET") {
+    const sentToken = token;
     const response = await http(origin + path, {
       method,
       redirect: "error",
@@ -63,7 +64,7 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
       }
       const failure = await response.json().catch(() => null);
       const detail = failure?.error?.code ?? failure?.error;
-      if (response.status === 401 && token) {
+      if (response.status === 401 && sentToken && sentToken === token) {
         dispose();
         throw Error("expired");
       }
@@ -241,6 +242,14 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
   async function run(op, args = {}) {
     if (lifetime.signal.aborted) return { error: "expired" };
     const interrupt = op === "task" && args?.action === "stop";
+    if (op === "browserAvailable" && !token) {
+      try {
+        const { issuer } = await request("/mobile/device/issuer", { client: "companion" }, 5000);
+        return { available: !!accountOrigin(issuer) && issuer === trustedIssuer };
+      } catch (error) {
+        return { available: !["code", "removed"].includes(error.message) };
+      }
+    }
     const independent = op === "planner" || (op === "task" && args?.action === "models") ||
       (sending !== undefined && (op === "progress" || interrupt));
     if (busy && !independent) return { error: "busy" };

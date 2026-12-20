@@ -103,7 +103,7 @@ private fun UsageSnapshot(session: Session, connectionId: String, lifecycle: Lif
             key(connectionId, plan.period) { PlanDraft(session, connectionId, plan, locale, isOpen, loaded) }
         }
         if (current.commercial == null || current.available != 0L || current.expires != null) {
-            if (current.commercial != null) Text("StartupBot · Pilot", Modifier.semantics { heading() })
+            Text(if (current.commercial == null) "StartupBot" else "StartupBot · Pilot", Modifier.semantics { heading() })
             UsageValue(R.string.usage_available, usageAmount(current.available, locale))
             current.expires?.let {
                 val format = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.LONG, locale)

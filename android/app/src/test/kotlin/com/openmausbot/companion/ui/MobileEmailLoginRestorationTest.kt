@@ -102,13 +102,17 @@ class MobileEmailLoginRestorationTest {
             }
         }
         compose.onNodeWithText("Chat without a computer").performClick()
+        compose.onNodeWithText(compose.activity.getString(R.string.startupbot_account_terms)).assertHasClickAction()
         compose.onNodeWithText("Email").performTextInput("test@example.com")
         compose.onNodeWithText("Send email code").performClick()
+        compose.onNodeWithText(compose.activity.getString(R.string.startupbot_chat_disclosure)).assertExists()
         compose.onNodeWithText("Email code").performTextInput("123456")
-        compose.onNodeWithText("Sign in").assertIsEnabled()
+        compose.onNodeWithText("Allow AI and sign in").assertIsEnabled()
+        compose.onNodeWithText("Sign in without AI").assertIsEnabled()
         compose.onNodeWithText("Chats are automatically saved to your account. This is required.").assertHasNoClickAction()
         compose.onNodeWithText("Send desktop tasks to my receiving computer").performClick()
-        compose.onNodeWithText("Sign in").assertIsEnabled()
+        compose.onNodeWithText("Allow AI and sign in").assertIsEnabled()
+        compose.onNodeWithText("Sign in without AI").assertIsEnabled()
 
         restoration.emulateSavedInstanceStateRestore()
 
@@ -117,7 +121,8 @@ class MobileEmailLoginRestorationTest {
         compose.onNodeWithText("123456").assertDoesNotExist()
         compose.onNodeWithText("Chats are automatically saved to your account. This is required.").assertHasNoClickAction()
         compose.onNodeWithText("Send desktop tasks to my receiving computer").assertIsOff()
-        compose.onNodeWithText("Sign in").assertIsNotEnabled()
+        compose.onNodeWithText("Allow AI and sign in").assertIsNotEnabled()
+        compose.onNodeWithText("Sign in without AI").assertIsNotEnabled()
         assertEquals(1, requests)
 
     }
@@ -145,7 +150,8 @@ class MobileEmailLoginRestorationTest {
         compose.onNodeWithText("Email code").assertExists().assertIsNotEnabled()
         compose.onNodeWithText("Send desktop tasks to my receiving computer").assertDoesNotExist()
         compose.onNodeWithText("Chats are automatically saved to your account. This is required.").assertHasNoClickAction()
-        compose.onNodeWithText("Sign in").assertIsNotEnabled()
+        compose.onNodeWithText("Allow AI and sign in").assertIsNotEnabled()
+        compose.onNodeWithText("Sign in without AI").assertIsNotEnabled()
         assertEquals(1, requests)
 
         response.complete(true)

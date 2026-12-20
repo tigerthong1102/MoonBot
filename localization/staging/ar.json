@@ -1,5 +1,5 @@
 {
-  "source": "972910dec8c1bbbe1ee8882e7a7879a936301c99e8c996642eb573cf5e873daf",
+  "source": "690417a9137640fec58b942e59ae6e285d615f4f1c3bc8467a1974772c537c71",
   "desktop": {
     "brand.slogan": "أنشئ فريق الذكاء الاصطناعي الخاص بك",
     "native.accountChat.deviceLogin": "إنشاء حساب أو تسجيل الدخول",
@@ -42,7 +42,7 @@
     "native.accountChat.code": "تحقق من الرمز أو اطلب رمزًا آخر.",
     "native.accountChat.denied": "ليس لهذا الحساب إذن بالوصول.",
     "native.accountChat.expired": "انتهت الجلسة. أغلق هذه النافذة ثم افتح «حساب الهاتف» من جديد لتسجيل الدخول.",
-    "native.accountChat.balance": "الرصيد غير كافٍ. راجع استهلاكك على هاتفك.",
+    "native.accountChat.balance": "رصيد StartupBot غير كافٍ لهذه المحادثة. رصيد حسابك الشخصي لدى مزوّد API منفصل.",
     "native.accountChat.limit": "عدد الطلبات كبير جدًا. حاول مرة أخرى لاحقًا.",
     "native.accountChat.unavailable": "تعذّر الاتصال. تحقق من اتصالك بالشبكة ثم حاول مرة أخرى.",
     "native.accountChat.uncertain": "لم يتأكد وصول الرسالة. حدّث المحادثة أولًا، ثم أعد إرسال الرسالة نفسها فقط إذا لم تظهر.",

@@ -635,6 +635,6 @@
     <string name="usage_detail_period">Текущий период</string>
     <string name="usage_detail_lifetime">За всё время</string>
     <string name="usage_detail_today">Сегодня (UTC)</string>
-    <string name="share_google_analytics">Делиться данными об использовании с Google Analytics</string>
-    <string name="google_analytics_details">Google получает сведения об использовании функций, случайный ID установки и после входа псевдонимный ID аккаунта. Без сообщений, файлов и ключей.</string>
+    <string name="share_google_analytics">Помочь улучшить StartupBot</string>
+    <string name="google_analytics_details">Google Analytics получает сведения об использовании функций, случайный ID установки и после входа псевдонимный ID аккаунта. Без сообщений, файлов и ключей.</string>
 </resources>

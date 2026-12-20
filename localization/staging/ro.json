@@ -1,5 +1,5 @@
 {
-  "source": "972910dec8c1bbbe1ee8882e7a7879a936301c99e8c996642eb573cf5e873daf",
+  "source": "690417a9137640fec58b942e59ae6e285d615f4f1c3bc8467a1974772c537c71",
   "desktop": {
     "brand.slogan": "Creează-ți propria echipă de agenți AI",
     "native.accountChat.deviceLogin": "Creează un cont sau conectează-te",
@@ -42,7 +42,7 @@
     "native.accountChat.code": "Verifică acest cod sau solicită altul.",
     "native.accountChat.denied": "Acest cont nu are acces.",
     "native.accountChat.expired": "Sesiunea s-a încheiat. Închide această fereastră și redeschide „Cont mobil” pentru a te conecta.",
-    "native.accountChat.balance": "Sold insuficient. Verifică datele de utilizare pe telefon.",
+    "native.accountChat.balance": "Nu aveți suficient credit în StartupBot pentru această conversație. Soldul contului API personal este separat.",
     "native.accountChat.limit": "Prea multe solicitări. Încearcă din nou mai târziu.",
     "native.accountChat.unavailable": "Nu se poate stabili conexiunea. Verifică conexiunea la rețea și încearcă din nou.",
     "native.accountChat.uncertain": "Livrarea nu este confirmată. Actualizează conversația, apoi retrimite același mesaj doar dacă lipsește.",

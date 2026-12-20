@@ -1,5 +1,5 @@
 {
-  "source": "972910dec8c1bbbe1ee8882e7a7879a936301c99e8c996642eb573cf5e873daf",
+  "source": "690417a9137640fec58b942e59ae6e285d615f4f1c3bc8467a1974772c537c71",
   "desktop": {
     "brand.slogan": "Ẹ dá ẹgbẹ́ AI yín sílẹ̀",
     "native.accountChat.deviceLogin": "Ṣí àkọọ́lẹ̀ tàbí wọlé",
@@ -42,7 +42,7 @@
     "native.accountChat.code": "Ẹ ṣàyẹ̀wò kóòdù náà tàbí kí ẹ béèrè fún òmíràn.",
     "native.accountChat.denied": "Àkọọ́lẹ̀ yìí kò ní àṣẹ láti lo iṣẹ́ náà.",
     "native.accountChat.expired": "Àkókò tí ẹ fi wọlé ti parí. Ẹ ti fèrèsé yìí, kí ẹ sì tún “Àkọọ́lẹ̀ fóònù” ṣí láti wọlé.",
-    "native.accountChat.balance": "Owó tó kù nínú àkọọ́lẹ̀ yín kò tó. Ẹ fi fóònù yín ṣàyẹ̀wò bí ẹ ṣe lo iṣẹ́ náà.",
+    "native.accountChat.balance": "Owo tó wà nínú àkọọ́lẹ̀ StartupBot yín kò tó fún ìjíròrò yìí. Àṣẹ́kù owó inú àkọọ́lẹ̀ API ti ara yín wà lọ́tọ̀.",
     "native.accountChat.limit": "Àwọn ìbéèrè ti pọ̀ jù. Ẹ tún gbìyànjú nígbà míì.",
     "native.accountChat.unavailable": "A kò lè sopọ̀. Ẹ ṣàyẹ̀wò ìsopọ̀ nẹ́tíwọ́ọ̀kì yín, kí ẹ sì tún gbìyànjú.",
     "native.accountChat.uncertain": "A kò tíì rí ìmúdájú pé ìfiránṣẹ́ náà dé. Ẹ yan “Tún ojú ìwé ṣí”. Kìkì tí ẹ kò bá rí i ni kí ẹ tún fi ìfiránṣẹ́ kan náà ránṣẹ́.",

@@ -1,5 +1,5 @@
 {
-  "source": "972910dec8c1bbbe1ee8882e7a7879a936301c99e8c996642eb573cf5e873daf",
+  "source": "690417a9137640fec58b942e59ae6e285d615f4f1c3bc8467a1974772c537c71",
   "desktop": {
     "brand.slogan": "Zostavte si vlastný tím AI agentov",
     "native.accountChat.deviceLogin": "Vytvoriť konto alebo sa prihlásiť",
@@ -42,7 +42,7 @@
     "native.accountChat.code": "Skontrolujte kód alebo požiadajte o nový.",
     "native.accountChat.denied": "Toto konto nemá prístup.",
     "native.accountChat.expired": "Relácia sa skončila. Ak sa chcete prihlásiť, zatvorte toto okno a znova otvorte položku „Mobilné konto“.",
-    "native.accountChat.balance": "Zostatok je nedostatočný. Skontrolujte spotrebu v telefóne.",
+    "native.accountChat.balance": "Na tento rozhovor nemáte dostatok kreditu v aplikácii StartupBot. Zostatok na vašom osobnom účte API sa počíta osobitne.",
     "native.accountChat.limit": "Príliš veľa požiadaviek. Skúste to znova neskôr.",
     "native.accountChat.unavailable": "Pripojenie sa nepodarilo. Skontrolujte sieťové pripojenie a skúste to znova.",
     "native.accountChat.uncertain": "Doručenie nie je potvrdené. Obnovte zobrazenie a tú istú správu odošlite znova len vtedy, ak chýba.",

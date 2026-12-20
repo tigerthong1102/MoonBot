@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
@@ -86,6 +87,53 @@ internal fun openLanguageSettings(context: Context) {
 }
 
 @Composable
+private fun PrivacyDialog(close: () -> Unit) {
+    val context = LocalContext.current
+    var analytics by remember { mutableStateOf(ProductAnalytics.choice(context)) }
+    AlertDialog(
+        onDismissRequest = close,
+        title = { Text(stringResource(R.string.startupbot_privacy_title)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                val sharing = LocalCompanion.current.session.mobileSharing
+                val permission by sharing.choice.collectAsState()
+                permission?.let { choice ->
+                    Row(
+                        Modifier.fillMaxWidth().toggleable(
+                            value = choice.allowed,
+                            role = androidx.compose.ui.semantics.Role.Switch,
+                            onValueChange = { sharing.set(choice, it) },
+                        ),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(stringResource(R.string.startupbot_sharing), modifier = Modifier.weight(1f))
+                        androidx.compose.material3.Switch(checked = choice.allowed, onCheckedChange = null)
+                    }
+                    Footnote(stringResource(R.string.startupbot_chat_disclosure))
+                }
+                Row(
+                    Modifier.fillMaxWidth().toggleable(
+                        value = analytics,
+                        role = androidx.compose.ui.semantics.Role.Switch,
+                        onValueChange = {
+                            ProductAnalytics.setChoice(context, it)
+                            analytics = ProductAnalytics.choice(context)
+                        },
+                    ),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(stringResource(R.string.share_google_analytics), modifier = Modifier.weight(1f))
+                    androidx.compose.material3.Switch(checked = analytics, onCheckedChange = null)
+                }
+                if (analytics && !ProductAnalytics.active) Footnote(stringResource(R.string.startupbot_privacy_inactive))
+                Footnote(stringResource(R.string.google_analytics_details))
+            }
+        },
+        confirmButton = { TextButton(onClick = close) { Text(stringResource(R.string.ui_done)) } },
+    )
+}
+
+@Composable
 fun SettingsScreen(
     onBack: () -> Unit,
     onOpenRoutines: (() -> Unit)? = null,
@@ -101,7 +149,6 @@ fun SettingsScreen(
     val connections by session.connections.collectAsState()
     val mobileAccount = connection?.isMobileAccount == true
     val status by session.status.collectAsState()
-    val notifications by environment.notifications.access.collectAsState()
     val activityDetail by environment.chatPreferences.activityDetail.collectAsState()
     val scope = rememberCoroutineScope()
     val clipboard = LocalClipboard.current
@@ -240,22 +287,6 @@ fun SettingsScreen(
                 }
             }
 
-            SettingsSection(stringResource(R.string.ui_notifications)) {
-                SettingsRow(
-                    stringResource(R.string.ui_status),
-                    NotificationPermissionController.statusText(resources, notifications),
-                )
-                SettingsButton(
-                    text = NotificationPermissionController.buttonText(resources, notifications),
-                    enabled = NotificationPermissionController.buttonEnabled(notifications),
-                    onClick = environment.notifications::act,
-                )
-                Footnote(stringResource(
-                    if (isStandalone) R.string.mobile_routines_notifications_unavailable
-                    else R.string.ui_settingspolicy_notifications_footer,
-                ))
-            }
-
             SettingsSection(stringResource(R.string.ui_background_connection)) {
                 val alwaysOnEnabled by environment.alwaysOnEnabled.collectAsState()
                 SettingsRow(
@@ -266,7 +297,10 @@ fun SettingsScreen(
                     text = if (alwaysOnEnabled) stringResource(R.string.ui_turn_off) else stringResource(R.string.ui_turn_on),
                     onClick = environment.onToggleAlwaysOn,
                 )
-                if (isStandalone) Footnote(stringResource(R.string.today_open_receipts))
+                if (isStandalone) {
+                    Footnote(stringResource(R.string.today_open_receipts))
+                    Footnote(stringResource(R.string.mobile_routines_notifications_unavailable))
+                }
                 Footnote(
                     if (isStandalone) {
                         stringResource(R.string.mobile_routines_background_limits)
@@ -349,6 +383,12 @@ fun SettingsScreen(
             }
 
             SettingsSection(null) {
+                var privacyOpen by rememberSaveable { mutableStateOf(false) }
+                SettingsButton(stringResource(R.string.startupbot_privacy_title)) { privacyOpen = true }
+                if (privacyOpen) PrivacyDialog { privacyOpen = false }
+            }
+
+            SettingsSection(null) {
                 val context = LocalContext.current
                 val edition = stringResource(R.string.startupbot_privacy_edition)
                 val privacy = "https://startupbot.ai/$edition/privacy/#delete-account"
@@ -366,18 +406,6 @@ fun SettingsScreen(
                 if (showAddress) SelectionContainer { Text(privacy) }
             }
 
-            SettingsSection(null) {
-                val analyticsContext = LocalContext.current
-                var analytics by remember { mutableStateOf(ProductAnalytics.choice(analyticsContext)) }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.share_google_analytics), modifier = Modifier.weight(1f))
-                    androidx.compose.material3.Switch(checked = analytics, onCheckedChange = {
-                        analytics = it
-                        ProductAnalytics.setChoice(analyticsContext, it)
-                    })
-                }
-                Footnote(stringResource(R.string.google_analytics_details))
-            }
             SettingsSection(stringResource(R.string.ui_not_here)) {
                 Footnote(stringResource(R.string.ui_settingspolicy_not_here))
             }

@@ -1,4 +1,12 @@
 <resources>
+    <string name="startupbot_privacy_title">Конфиденциальность</string>
     <string name="startupbot_privacy_delete">Конфиденциальность и удаление аккаунта</string>
     <string name="startupbot_privacy_edition">ru</string>
+    <string name="startupbot_privacy_inactive">В этой версии аналитика отключена. Ваш выбор сохраняется.</string>
+    <string name="startupbot_account_terms">Продолжая, вы принимаете условия StartupBot.</string>
+    <string name="startupbot_sign_in_with_ai">Разрешить ИИ и войти</string>
+    <string name="startupbot_sign_in_without_ai">Войти без ИИ</string>
+    <string name="startupbot_chat_disclosure">Для ответа StartupBot отправляет ваши сообщения и недавнюю историю чата сторонним поставщикам ИИ. Работа ИИ может расходовать кредиты. Изменить выбор можно в настройках конфиденциальности.</string>
+    <string name="startupbot_sharing">Разрешить передачу данных поставщикам ИИ и инструментам</string>
+    <string name="startupbot_allow_and_send">Разрешить и отправить</string>
 </resources>

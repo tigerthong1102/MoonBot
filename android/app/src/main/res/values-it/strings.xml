@@ -635,6 +635,6 @@
     <string name="usage_detail_period">Periodo corrente</string>
     <string name="usage_detail_lifetime">Dall’inizio</string>
     <string name="usage_detail_today">Oggi (UTC)</string>
-    <string name="share_google_analytics">Condividi i dati di utilizzo con Google Analytics</string>
-    <string name="google_analytics_details">Google riceve dati sulle funzioni usate, un ID di installazione casuale e, dopo l’accesso, un ID account pseudonimizzato. Nessun messaggio, file o chiave.</string>
+    <string name="share_google_analytics">Contribuisci a migliorare StartupBot</string>
+    <string name="google_analytics_details">Google Analytics riceve dati sulle funzioni usate, un ID di installazione casuale e, dopo l’accesso, un ID account pseudonimizzato. Nessun messaggio, file o chiave.</string>
 </resources>

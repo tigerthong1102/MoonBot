@@ -1,15 +1,7 @@
 // Modified for StartupBot.
 import { useEffect, useRef } from "react";
 
-import {
-  APP_REPOSITORY,
-  DOCS_URL,
-  LICENSE_URL,
-  RELEASES_URL,
-  appVersion,
-  openExternalLink,
-  platformLabel,
-} from "@/lib/app-links";
+import { appVersion, platformLabel } from "@/lib/app-links";
 import { brand, productName } from "@/lib/brand";
 import { t } from "@/lib/i18n";
 import { useOtherServerName } from "@/lib/other-server";
@@ -66,12 +58,6 @@ export function AboutDialog({ open, onClose }: { open: boolean; onClose: () => v
         <p className="mt-1 text-[17px] font-semibold leading-6 text-ink">{brand().tagline || t("brand.slogan")}</p>
         <p className="mt-1 text-[13px] text-ink-secondary">{version}</p>
         {connected && <p className="mt-0.5 text-[13px] text-ink-secondary">{connected}</p>}
-        <div className="mt-4 flex flex-wrap justify-center gap-x-4 gap-y-1.5 text-[13px]">
-          <AboutLink href={APP_REPOSITORY} label="GitHub" />
-          <AboutLink href={DOCS_URL} label={t("about.docs")} />
-          <AboutLink href={RELEASES_URL} label={t("about.releases")} />
-          <AboutLink href={LICENSE_URL} label={t("about.license") + " Apache 2.0"} />
-        </div>
         <button
           ref={closeRef}
           type="button"
@@ -82,17 +68,5 @@ export function AboutDialog({ open, onClose }: { open: boolean; onClose: () => v
         </button>
       </div>
     </div>
-  );
-}
-
-function AboutLink({ href, label }: { href: string; label: string }) {
-  return (
-    <button
-      type="button"
-      onClick={() => void openExternalLink(href)}
-      className="text-accent hover:underline"
-    >
-      {label}
-    </button>
   );
 }

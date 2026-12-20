@@ -23,7 +23,7 @@ import { SettingRow, Switch } from "./SettingsPrimitives";
 export function NotificationRows({ simple = false, advanced = false }: { simple?: boolean; advanced?: boolean }) {
   return (
     <>
-      <NotificationStatusRow />
+      {(typeof window === "undefined" || !window.ogb?.desktopNotifications) && <NotificationStatusRow />}
       <DeviceNotificationsRow simple={simple} besideStatus />
       {advanced && <ReportNotificationsRow simple={simple} />}
       <NotificationSoundsRow simple={simple} />

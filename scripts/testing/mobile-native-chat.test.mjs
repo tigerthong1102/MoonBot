@@ -1067,6 +1067,29 @@ it.each(["interrupted","stopped"])("does not infer a legacy preference from a ne
   expect(fixture.generations.map(g => g.model)).toEqual([alternate.model,fixture.config.model]);
 });
 
+it("confirms only a scoped pre-admission credit refusal, then accepts one explicit retry after funding", async () => {
+  const token = await signIn("alice");
+  const {bots:[bot]} = await (await request(token,"/api/bots")).json();
+  const threadId = bot.threadId;
+  const path = "/api/bots/"+bot.id+"/scoped-messages";
+  const page = await (await request(token,"/api/threads/"+threadId+"/messages?limit=1")).json();
+  const scope = {account:page.account,historyGeneration:page.historyGeneration,threadInstance:page.threadInstance};
+  const body = {...scope,threadId,sendId:randomUUID(),text:"Keep this draft"};
+  const wrong = await request(token,path,{...body,threadInstance:randomUUID()});
+  expect(wrong.status).toBe(409);
+  expect(await wrong.json()).not.toHaveProperty("unadmitted");
+  const refusal = await request(token,path,body);
+  expect(refusal.status).toBe(402);
+  expect(await refusal.json()).toMatchObject({error:expect.stringContaining("StartupBot"),unadmitted:{sendId:body.sendId,threadId,scope}});
+  const turn = fixture.ledger.db.prepare("SELECT state FROM mobile_turns WHERE owner=? AND id=?");
+  expect(turn.get("alice",body.sendId)).toBeUndefined();
+  expect(fixture.generations).toHaveLength(0);
+  fixture.grant("alice");
+  expect((await request(token,path,body)).status).toBe(200);
+  expect((await request(token,path,body)).status).toBe(200);
+  expect(fixture.generations).toHaveLength(1);
+});
+
 it("proves busy and full scoped sends were not admitted without certifying a lost acknowledgement", async () => {
   const alice = await signIn("alice");
   fixture.grant("alice");

@@ -5,13 +5,6 @@ import UserNotifications
 
 @main
 struct CompanionApp: App {
-    @State private var askAnalytics = UserDefaults.standard.object(forKey: ProductAnalytics.preference) == nil
-
-    private func chooseAnalytics(_ enabled: Bool) {
-        UserDefaults.standard.set(enabled, forKey: ProductAnalytics.preference)
-        ProductAnalytics.configure(enabled)
-    }
-
     @StateObject private var session = Session()
     @Environment(\.scenePhase) private var scenePhase
     @State private var liveActivities = LiveActivityCoordinator()
@@ -32,12 +25,6 @@ struct CompanionApp: App {
         WindowGroup {
             RootView()
                 .dynamicTypeSize(readingSize.adjusted(deviceTextSize))
-                .alert("Share usage data with Google Analytics", isPresented: $askAnalytics) {
-                    Button("OK") { chooseAnalytics(true) }
-                    Button("Cancel", role: .cancel) { chooseAnalytics(false) }
-                } message: {
-                    Text("Google receives feature usage, a random installation ID and a coded account ID when signed in. No messages, files or keys.")
-                }
                 .environmentObject(session)
                 .environment(\.locale, AppLanguage.resolved(language).locale ?? .autoupdatingCurrent)
                 .environment(\.layoutDirection, AppLanguage.resolved(language).layoutDirection(preferredLanguage: Bundle.main.preferredLocalizations.first))

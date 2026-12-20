@@ -320,8 +320,8 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
       const current = await accounts.me(session.token,{requireVerifiedEmail:true});
       if (current.id !== owner) throw new Fault(401,"signed_out");
     }
-    function unadmitted(code) {
-      const error = new Fault(409, code);
+    function unadmitted(code, status = 409) {
+      const error = new Fault(status, code);
       if (scope) error.unadmitted = {sendId:body.id,threadId:scope.threadId,scope:{
         account:scope.account,historyGeneration:scope.historyGeneration,threadInstance:scope.threadInstance,
       }};
@@ -946,7 +946,11 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
         if (!config.managedLimits?.enabled) throw new Fault(503, "managed_ai_paused");
         ledger.claimMobileTrialInTransaction(owner,config);
         if (!db.prepare("SELECT 1 FROM users WHERE id=?").get(owner) ||
-            !ledger.balances(owner).some(b => b.available > 0)) throw new Fault(402, "personal_credit_exhausted");
+            !ledger.balances(owner).some(b => b.available > 0)) {
+          // Only this pre-insert refusal proves that the scoped turn never started.
+          // A downstream 402 alone cannot establish that it is safe to restore a draft.
+          throw unadmitted("personal_credit_exhausted", 402);
+        }
       }
       if (!existingThread) {
         if (lists.all(owner).length >= 50) throw new Fault(409, "history_full");

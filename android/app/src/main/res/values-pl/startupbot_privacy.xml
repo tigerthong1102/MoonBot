@@ -1,4 +1,6 @@
 <resources>
+    <string name="startupbot_privacy_title">Prywatność</string>
     <string name="startupbot_privacy_delete">Prywatność i usuwanie konta</string>
     <string name="startupbot_privacy_edition">pl</string>
+    <string name="startupbot_privacy_inactive">W tej wersji analityka jest wyłączona. Twój wybór jest zapisywany.</string>
 </resources>

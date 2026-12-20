@@ -1,4 +1,6 @@
 <resources>
+    <string name="startupbot_privacy_title">Конфиденциальность</string>
     <string name="startupbot_privacy_delete">Конфиденциальность и удаление аккаунта</string>
     <string name="startupbot_privacy_edition">ru</string>
+    <string name="startupbot_privacy_inactive">В этой версии аналитика отключена. Ваш выбор сохраняется.</string>
 </resources>

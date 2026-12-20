@@ -1,4 +1,6 @@
 <resources>
+    <string name="startupbot_privacy_title">プライバシー</string>
     <string name="startupbot_privacy_delete">プライバシーとアカウント削除</string>
     <string name="startupbot_privacy_edition">ja</string>
+    <string name="startupbot_privacy_inactive">このビルドでは分析は無効です。設定は保存されます。</string>
 </resources>

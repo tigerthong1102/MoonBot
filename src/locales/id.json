@@ -10925,7 +10925,7 @@
   "native.accountChat.code": "Periksa kode atau minta kode baru.",
   "native.accountChat.denied": "Akun ini tidak memiliki akses.",
   "native.accountChat.expired": "Sesi berakhir. Buka kembali akun seluler untuk masuk.",
-  "native.accountChat.balance": "Saldo tidak cukup. Periksa penggunaan di ponsel.",
+  "native.accountChat.balance": "Saldo StartupBot tidak cukup untuk obrolan ini. Saldo API pribadi Anda terpisah.",
   "native.accountChat.limit": "Terlalu banyak permintaan. Coba lagi nanti.",
   "native.accountChat.unavailable": "Tidak dapat terhubung. Periksa jaringan dan coba lagi.",
   "native.accountChat.uncertain": "Pengiriman belum dikonfirmasi. Muat ulang dan kirim ulang pesan yang sama jika belum muncul.",

@@ -508,7 +508,7 @@
   "native.accountChat.code": "کد را بررسی کنید یا کد تازه بگیرید.",
   "native.accountChat.denied": "این حساب دسترسی ندارد.",
   "native.accountChat.expired": "نشست پایان یافت. برای ورود حساب همراه را دوباره باز کنید.",
-  "native.accountChat.balance": "اعتبار کافی نیست. مصرف را روی گوشی بررسی کنید.",
+  "native.accountChat.balance": "اعتبار StartupBot برای این گفتگو کافی نیست. موجودی API شخصی شما جداست.",
   "native.accountChat.limit": "درخواست‌ها زیاد است. بعداً تلاش کنید.",
   "native.accountChat.unavailable": "اتصال برقرار نشد. شبکه را بررسی و دوباره تلاش کنید.",
   "native.accountChat.uncertain": "ارسال تأیید نشده است. تازه‌سازی کنید و اگر پیام نبود همان پیام را دوباره بفرستید.",

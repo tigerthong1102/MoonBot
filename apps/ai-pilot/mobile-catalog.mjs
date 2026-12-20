@@ -3,6 +3,7 @@ import { catalogLanguage, catalogTranslator } from "../../cloudflare/control-pla
 import languageNames from "../../shared/app-language-names.json" with { type: "json" };
 
 const sharedKeys = {
+  personal_credit_exhausted: "native.accountChat.balance",
   reportTokens: "native.accountChat.reportTokens",
   reportInput: "native.accountChat.reportInput",
   reportOutput: "native.accountChat.reportOutput",

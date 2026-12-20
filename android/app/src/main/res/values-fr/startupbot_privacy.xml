@@ -1,4 +1,6 @@
 <resources>
+    <string name="startupbot_privacy_title">Confidentialité</string>
     <string name="startupbot_privacy_delete">Confidentialité et suppression du compte</string>
     <string name="startupbot_privacy_edition">fr</string>
+    <string name="startupbot_privacy_inactive">Les statistiques sont désactivées dans cette version. Votre choix est enregistré.</string>
 </resources>

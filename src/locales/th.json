@@ -10555,7 +10555,7 @@
   "native.accountChat.code": "ตรวจสอบรหัสหรือขอรหัสใหม่",
   "native.accountChat.denied": "บัญชีนี้ไม่มีสิทธิ์เข้าถึง",
   "native.accountChat.expired": "เซสชันสิ้นสุดแล้ว เปิดบัญชีมือถืออีกครั้งเพื่อเข้าสู่ระบบ",
-  "native.accountChat.balance": "ยอดเงินไม่พอ ตรวจสอบการใช้งานในโทรศัพท์",
+  "native.accountChat.balance": "ยอดเครดิต StartupBot ไม่เพียงพอสำหรับแชทนี้ ยอดเงิน API ส่วนตัวของคุณแยกต่างหาก",
   "native.accountChat.limit": "มีคำขอมากเกินไป ลองอีกครั้งภายหลัง",
   "native.accountChat.unavailable": "เชื่อมต่อไม่ได้ ตรวจสอบเครือข่ายแล้วลองอีกครั้ง",
   "native.accountChat.uncertain": "ยังไม่ยืนยันการส่ง รีเฟรชแล้วส่งข้อความเดิมอีกครั้งหากไม่พบข้อความ",

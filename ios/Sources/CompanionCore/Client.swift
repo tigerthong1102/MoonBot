@@ -1757,7 +1757,7 @@ public struct CompanionClient: Sendable {
             let threadId: String
         }
         let (data, response) = try await perform(request)
-        if let draftScope, (response as? HTTPURLResponse)?.statusCode == 409 {
+        if let draftScope, let status = (response as? HTTPURLResponse)?.statusCode, status == 409 || status == 402 {
             struct Refusal: Decodable {
                 struct Evidence: Decodable {
                     let sendId: String

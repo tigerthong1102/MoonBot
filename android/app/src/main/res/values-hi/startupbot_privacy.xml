@@ -1,4 +1,6 @@
 <resources>
+    <string name="startupbot_privacy_title">निजता</string>
     <string name="startupbot_privacy_delete">निजता और खाता हटाना</string>
     <string name="startupbot_privacy_edition">hi</string>
+    <string name="startupbot_privacy_inactive">इस संस्करण में ऐनलिटिक्स बंद है। आपकी पसंद सहेजी जाती है।</string>
 </resources>

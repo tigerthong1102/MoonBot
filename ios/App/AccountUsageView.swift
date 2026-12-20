@@ -53,7 +53,7 @@ private struct UsageSnapshot: View {
                             } label: { Text("Next credit expires", tableName: "StartupBotMobile") }
                         }
                     } header: {
-                        if usage.commercial != nil { Text(verbatim: "StartupBot · Pilot") }
+                        Text(verbatim: usage.commercial == nil ? "StartupBot" : "StartupBot · Pilot")
                     }
                 }
                 AccountModelUsage(usage: usage)

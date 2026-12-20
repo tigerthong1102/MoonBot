@@ -6,6 +6,7 @@ import registry from "../shared/localization/registry.json" with { type: "json" 
 export function verifyDesktopRuntime(archive, sourceRoot) {
   for (const module of [
     "shared/provider-terminal.mjs", "shared/service-hosts.mjs", "shared/startupbot-release.mjs",
+    "electron/main.mjs", "electron/ga4.mjs", "electron/desktop-privacy.mjs", "electron/startup-cache-eviction.mjs",
     "electron/mobile-account-chat-window.mjs", "electron/native-mobile-account.mjs",
     "electron/mobile-chat/index.html", "electron/mobile-chat/account.css",
     "electron/mobile-chat/account.js", "electron/mobile-chat/tools.js", "electron/mobile-chat/preload.cjs",

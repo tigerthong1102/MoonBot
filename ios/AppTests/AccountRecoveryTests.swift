@@ -147,6 +147,12 @@ final class AccountRecoveryTests: XCTestCase {
         }
         revoked.allowAI(true, for: revoked.clientRevision)
         sessions.forEach { $0.connect() }
+        func allAccountsConnected() -> Bool { traces.allSatisfy { $0.contains(.live) } }
+        for _ in 0..<200 {
+            if allAccountsConnected() { break }
+            try await Task.sleep(for: .milliseconds(75))
+        }
+        guard allAccountsConnected() else { return XCTFail("Each account must connect before recovery is tested") }
         for _ in 0..<200 {
             if case .offline = outage.status, revoked.status == .unauthorized,
                traces.prefix(2).allSatisfy({ $0.filter { $0 == .live }.count >= 2 }) { break }

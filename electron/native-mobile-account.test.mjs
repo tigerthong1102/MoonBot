@@ -612,3 +612,12 @@ it("retires lost receipts on a confirmed history change and preserves current pe
     expect(sibling.validViews).toContain(original.viewId);
   } finally {client.dispose();}
 });
+
+it.each([401, 404])("a device start failure (%i) is neither a bad OTP nor a removed chat", async status => {
+  const http = vi.fn(async () => new Response(null, {status}));
+  const client = nativeAccount(origin, notify, http, openBrowser);
+  expect(await client.run("device", {email})).toEqual({error:"unavailable"});
+  expect(http).toHaveBeenCalledTimes(1);
+  expect(openBrowser).not.toHaveBeenCalled();
+  client.dispose();
+});

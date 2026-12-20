@@ -482,3 +482,22 @@ it("checks a deletion code only on the original session, including after TOTP en
   expect(results.map(result => result.status).sort()).toEqual([200, 401]);
   expect(await (await call("security", undefined, "", headers)).json()).toMatchObject({twoFactorEnabled:true});
 });
+
+it("allows private mail only for an existing verified user until password enrollment", async () => {
+  const { legacyCode } = await import("../../startupbot-accounts/legacy");
+  const issue = async () => {
+    const ctx = createExecutionContext();
+    const res = await legacyCode({ ...env, EMAIL: { async send(m: {text: string}) { messages.push(m.text); } } } as unknown as Env, ctx, email);
+    await waitOnExecutionContext(ctx);
+    return res.status;
+  };
+  expect(await issue()).toBe(403);
+  await signup(true);
+  await expireCooldown();
+  expect(await issue()).toBe(200);
+  const login = await call("sign-in/email-otp", {email, otp:otp()}, "", {}, true);
+  expect(login.status).toBe(200);
+  expect((await call("set-password", {newPassword}, cookies(login))).status).toBe(200);
+  expect(await issue()).toBe(403);
+  expect(messages).toHaveLength(2);
+});

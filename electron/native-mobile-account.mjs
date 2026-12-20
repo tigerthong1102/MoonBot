@@ -61,6 +61,8 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
         email = device = undefined;
         throw Error("deviceExpired");
       }
+      if (path === "/mobile/device/start" && [401, 404].includes(response.status))
+        throw Error("unavailable");
       const failure = await response.json().catch(() => null);
       const detail = failure?.error?.code ?? failure?.error;
       if (response.status === 401 && token) {

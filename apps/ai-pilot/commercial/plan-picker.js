@@ -477,6 +477,9 @@ export function planPicker({ node, t, price, modal, api, checkout, navigate, ref
       "Mức dùng tùy mô hình và tác vụ. Gói chỉ áp dụng trong StartupBot, không bao gồm máy chủ đám mây.",
       "Usage depends on the model and task. Plans apply only in StartupBot and exclude cloud hosting.",
     ));
+    Object.assign(node(root, "a", t("Hỗ trợ thanh toán", "Get billing help")), {
+      href: "mailto:support@startupbot.ai", referrerPolicy: "no-referrer",
+    });
   }
   return { review, show, cards, close };
 }

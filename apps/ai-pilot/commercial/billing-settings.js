@@ -223,6 +223,10 @@ export function renderBillingSettings({ root, a, node, t, price, modal, checkout
     ? t("Kiểm tra liên kết trên biên lai Dodo.", "Check the link on your Dodo receipt.")
     : t("Chưa có phương thức thanh toán.", "No payment method yet."));
 
+  const support = node(root, "p", "");
+  Object.assign(node(support, "a", t("Hỗ trợ thanh toán", "Get billing help")), {
+    href: "mailto:support@startupbot.ai", referrerPolicy: "no-referrer",
+  });
   if (!a.subscribed || a.admin || a.billingProvider !== "dodo") return;
   const footer = node(root, "div", "");
   footer.className = "billing-row billing-end";

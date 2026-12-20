@@ -894,13 +894,21 @@ async function refresh(checkedUpgrade) {
         (g.frozen ? t("Tạm giữ để kiểm tra", "On hold for review") : renewal),
     );
     const bar = node(summary, "progress", "");
+    const share = (n, total = g.allowance) => {
+      if (!Number.isSafeInteger(n) || n < 0 || !Number.isSafeInteger(total) || total <= 0) return "—";
+      const bps = Number(BigInt(n) * 10000n / BigInt(total));
+      return (bps === 0 && n > 0 ? "<" : "") +
+        ((bps === 0 && n > 0 ? 1 : bps) / 100).toLocaleString(t("vi-VN", "en-US")) + "%";
+    };
     bar.max = isDodo ? 100 : g.allowance;
+    if (isDodo) bar.setAttribute("aria-valuetext", share(committed));
     bar.value = isDodo ? pct : committed;
     bar.setAttribute("aria-label", t("Đã sử dụng hoặc đang giữ", "Used or on hold"));
     node(
       summary,
       "p",
-      isDodo ? t("Đã dùng hoặc đang giữ ", "Used or on hold ") + pct + "%" : t("Đã chốt ", "Used ") +
+      isDodo ? t("Đã dùng hoặc đang giữ ", "Used or on hold ") + share(committed) +
+        t(" · Còn lại trong tháng ", " · Remaining this month ") + share(g.remaining) : t("Đã chốt ", "Used ") +
         usd(g.used) +
         t(" · Đang giữ ", " · On hold ") +
         usd(pending) +
@@ -920,7 +928,7 @@ async function refresh(checkedUpgrade) {
       const recovery = w.nextAt
         ? (w.fixed ? t(" · Đặt lại ", " · Resets ") : t(" · Bắt đầu phục hồi ", " · Starts to recover ")) + new Date(w.nextAt).toLocaleString(t("vi-VN", "en-US"))
         : "";
-      const remaining = isDodo ? Math.floor(100 * w.remaining / Math.max(1, w.limit)) + "%" : usd(w.remaining) + " / " + usd(w.limit);
+      const remaining = isDodo ? share(w.remaining, w.limit ?? null) : usd(w.remaining) + " / " + usd(w.limit);
       node(summary, "p", windowLabel + remaining + recovery);
     }
     const available = g.spendable ?? g.remaining;
@@ -928,12 +936,12 @@ async function refresh(checkedUpgrade) {
       summary,
       "p",
       isDodo ? t("Dùng được ngay · ", "Available now · ") +
-        Math.floor(100 * (g.frozen || a.state !== "active" ? 0 : available) / g.allowance) + t("% hạn mức tháng", "% of monthly allowance") :
+        share(g.frozen || a.state !== "active" ? 0 : available) + t(" hạn mức tháng", " of monthly allowance") :
       (a.environment === "live" ? t("Hạn mức còn dùng được · ", "Available now · ") : "Có thể dùng trong bản thử sau các giới hạn cá nhân và thử nghiệm · ") +
         usd(g.frozen || a.state !== "active" ? 0 : available),
     );
-    if (g.pending && !isDodo)
-      node(summary, "p", t("Đang đối soát ", "Reconciling ") + usd(g.pending) + t(". Phần này đang tạm giữ trong hạn mức.", ". This amount is on hold."));
+    if (g.pending)
+      node(summary, "p", t("Đang đối soát ", "Reconciling ") + (isDodo ? share(g.pending) : usd(g.pending)) + t(". Phần này đang tạm giữ trong hạn mức.", ". This amount is on hold."));
     renderAllowanceNotice(summary, pct, node, g.noticeAt);
     if (a.planChangePending) node(summary, "p", errors.change_pending);
     else if (a.renew && !a.cancellationPending && !a.upgradePending) {

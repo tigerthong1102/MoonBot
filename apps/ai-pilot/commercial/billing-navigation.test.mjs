@@ -337,3 +337,20 @@ test("a changed subscription still refreshes the account and cannot reuse the ol
   assert.deepEqual(f.paths(), ["/account", "/upgrade-quote", "/manage", "/account"]);
   assert.match(f.el("notice").textContent, /subscription changed/);
 });
+
+test("billing help carries no identity and small pending amounts do not look like zero usage", async t => {
+  const { el } = await setup(t, { hash: "#account", flags: {
+    period: { id: "period", plan: "pro", start, end, used: 1, pending: 3, remaining: 99996, allowance: 100000,
+      spendable: 2, windows: [{ hours: 168, fixed: true, limit: 15000, remaining: 1 }] },
+  } });
+  const summary = el("summary").textContent;
+  assert.match(summary, /Used or on hold <0.01% · Remaining this month 99.99%/);
+  assert.match(summary, /Current interval · Remaining <0.01%/);
+  assert.match(summary, /Available now · <0.01% of monthly allowance/);
+  assert.match(summary, /Reconciling <0.01%/);
+  for (const id of ["billingHub", "planHub"]) {
+    const link = el(id).querySelector('a[href^="mailto:"]');
+    assert.equal(link.href, "mailto:support@startupbot.ai");
+    assert.equal(link.referrerPolicy, "no-referrer");
+  }
+});

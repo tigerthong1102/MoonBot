@@ -298,3 +298,82 @@ it("activates with one switch, preserves the question and requires a successful 
     container.remove();
   }
 });
+
+it("counts distinct adviser models against the chosen panel size and shows the projected cash warning", async () => {
+  const node = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(node);
+  try {
+    vi.stubGlobal("ogb", { platform: "darwin" });
+    const seats = ["ken", "finance", "ops", "a", "b", "same", "c"].map(id => ({
+      id, name: id, specialty: id, chair: id === "ken", model: id === "same" ? "vendor/A" : id, instance: "source",
+    }));
+    save.mockResolvedValue({ seats, schedule: {
+      state: "waiting", due: Date.now(), members: seats, ratings: [], count: 1,
+      config: { chair: "ken", staff: ["finance", "ops"], advisers: ["a", "b", "same"], goal: "Margin",
+        unit: "USD", warning: 10, everyDays: 14, seats: 3 },
+      last: { asOf: Date.now(), headroom: 70, accounts: {}, operations: {}, decision: { pick: 0 }, advice: [],
+        evidence: { checks: [], options: [{ pick: 0, spareCash: 10 }] },
+        analysis: { options: [{ jobs: ["A"], expected: [1, 2, 3] }], risks: [], costsOfInaction: [0, 0, 0] } },
+    } });
+    flushSync(() => root.render(createElement(KenCycle, { group: { id: "team" } as Group, threadId: "demo", closed: false })));
+    const review = node.querySelector("details")!;
+    flushSync(() => { review.open = true; review.dispatchEvent(new Event("toggle")); });
+    await vi.waitFor(() => expect(node.querySelector('[role="status"]')?.textContent).toContain("10 USD"));
+    flushSync(() => node.querySelector("button")!.click());
+    const submit = node.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    expect(submit.disabled).toBe(true);
+    expect(node.querySelector('form [role="status"]')?.textContent).toContain("2/3");
+    const adviser = [...node.querySelectorAll("form section")[1]!.querySelectorAll("label")]
+      .find(l => l.querySelector("bdi")?.textContent === "c")!;
+    flushSync(() => adviser.querySelector("input")!.click());
+    expect(submit.disabled).toBe(false);
+  } finally {
+    root.unmount();
+    node.remove();
+    vi.unstubAllGlobals();
+    save.mockReset();
+  }
+});
+
+it("marks the last report as historical when a newer statement is blocked and distinguishes local scenarios", async () => {
+  const node = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(node);
+  try {
+    vi.stubGlobal("ogb", { platform: "darwin" });
+    save.mockResolvedValue({ seats: [], schedule: {
+      state: "blocked", failure: "expired", pending: true, due: Date.now(), ratings: [], count: 1,
+      config: { goal: "Margin", warning: 20, unit: "USD" },
+      last: { asOf: Date.now(), headroom: 90, accounts: {}, operations: {}, decision: { pick: 0, basis: "Previous advice" }, advice: [],
+        evidence: { combined: [{ ids: ["H7", "T"], days: 30, byPick: [34, -50], noAction: -210, withoutOrders: { cover: "H7", expected: -86 } }],
+          checks: [{ id: "H7", days: 30, protect: 0, alternative: 1, cases: [
+          { origin: "ledger", source: "Latest", trials: 100, affected: 80, net: 69, noAction: -160, withoutOrders: { cover: "H7", expected: -67 } },
+        ] }] },
+        analysis: { options: [{ jobs: ["Y"], cover: "H7", expected: [81, 73, 67] }, { jobs: ["X"], cover: null, expected: [124, 84, 54] }],
+          risks: [{ id: "H7", loss: [20,60,90], exposure: [200,200,200], avoidedBps: 8000, probabilityBps: [1000,3000,4500] }],
+          costsOfInaction: [144,144,157] } },
+    } });
+    flushSync(() => root.render(createElement(KenCycle, { group: { id: "team" } as Group, threadId: "job", closed: false })));
+    const review = node.querySelector("details")!;
+    flushSync(() => { review.open = true; review.dispatchEvent(new Event("toggle")); });
+    await vi.waitFor(() => expect(node.textContent).toContain("Previous advice"));
+    expect(node.querySelector('[role="alert"]')?.textContent).toContain("24");
+    expect(node.querySelector("button")!.disabled).toBe(true);
+    const historical = node.querySelector<HTMLDetailsElement>("details details")!;
+    expect(historical.open).toBe(false);
+    expect(historical.textContent).toContain("Previous advice");
+    expect(historical.textContent).toContain("H7 + T");
+    expect(historical.querySelector("details")?.open).toBe(false);
+    expect(historical.textContent).toContain("34 USD");
+    expect(historical.textContent).toContain("-86 USD");
+    expect(historical.textContent).toContain("-210 USD");
+    expect(historical.textContent).toContain("53 USD");
+    expect(historical.textContent).toContain("69 USD");
+    expect(historical.textContent).toContain("-67 USD");
+    expect(historical.textContent).toContain("-160 USD");
+  } finally {
+    root.unmount();
+    node.remove();
+    vi.unstubAllGlobals();
+    save.mockReset();
+  }
+});

@@ -42,7 +42,7 @@ export function reconcile(b: Books) {
   return { variance, available, headroom: available - b.floor };
 }
 
-export function opportunities(b: Books) {
+export function opportunities(b: Books, warning?: number) {
   const { available, variance, headroom } = reconcile(b);
   if (variance || b.restricted > b.statement || headroom < 0) throw new Error("Reconciliation required");
   const risks = b.risks.map(r => {
@@ -73,10 +73,13 @@ export function opportunities(b: Books) {
     b.expected[0]! - a.expected[0]! || b.cash - a.cash);
   const idle = ranked.find(p => p.jobs.length === 0 && !p.cover)!;
   // A short-term winner or a cash-preserving fallback can disappear from the annual top six.
-  const best = horizons.map((_, i) => ranked.reduce((x, y) => y.expected[i]! > x.expected[i]! ? y : x));
+  const winners = (plans: Plan[]) => plans.length ? horizons.map((_, i) =>
+    plans.reduce((x, y) => y.expected[i]! > x.expected[i]! ? y : x)) : [];
+  const best = winners(ranked);
+  const buffered = warning === undefined ? [] : winners(ranked.filter(p => p.cash - b.floor > warning));
   const reserve = ranked.reduce((x, y) => y.cash > x.cash ? y : x);
   const shortlist = [...new Set([ranked[0]!, idle, ...best, reserve, ...[null, ...risks.map(r => r.id)]
-    .map(id => ranked.find(p => p.cover === id)).filter((x): x is Plan => !!x), ...ranked.slice(0, 6)])];
+    .map(id => ranked.find(p => p.cover === id)).filter((x): x is Plan => !!x), ...ranked.slice(0, 6), ...buffered])];
   return { baseline, costsOfInaction: idle.expected.map((v, i) => Number((best[i]!.expected[i]! - v).toFixed(6))),
     risks, options: shortlist, feasible: ranked.length };
 }

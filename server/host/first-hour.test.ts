@@ -744,3 +744,10 @@ describe("the name it greets with", () => {
     expect(firstName({})).toBeUndefined();
   });
 });
+
+it.each([
+  ["zh", "Simplified Chinese"], ["zh-CN", "Simplified Chinese"], ["zh-tw", "Traditional Chinese"],
+  ["zh-Hans-TW", "Simplified Chinese"], ["zh_Hant_HK", "Traditional Chinese"], ["zh-MO", "Traditional Chinese"],
+])("uses Chinese script names in first look for %s", (language, label) => {
+  expect(lookPrompt({ apps: ["gmail"], language })).toContain(`message in ${label}:`);
+});

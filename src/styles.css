@@ -2042,6 +2042,71 @@ body {
   left: 14px;
   background: var(--switch-knob-on);
 }
+[data-voice-hearing] {
+  overflow-wrap: anywhere;
+}
+[data-hearing-language] {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  align-items: center;
+  gap: 8px 16px;
+}
+[data-voice-hearing] [data-settings-control] {
+  min-width: 0;
+  max-width: 100%;
+}
+[data-voice-hearing] [data-settings-select] {
+  min-width: min(100%, 160px);
+  max-width: 100%;
+}
+[data-voice-hearing] [data-settings-select] > select {
+  max-width: 100%;
+}
+[data-voice-hearing] :is([data-select-trigger], select) {
+  padding-inline: 8px 20px;
+}
+[data-voice-hearing] :is([data-look="select"], [data-select-native]) ~ svg {
+  right: auto;
+  inset-inline-end: 4px;
+}
+[data-voice-hearing] [data-switch]:dir(rtl) {
+  transform: scaleX(-1);
+}
+@container rows (max-width: 360px) {
+  [data-voice-hearing] [data-setting-row] {
+    padding-inline: 12px;
+  }
+  [data-voice-hearing] [data-settings-slot] {
+    display: none;
+  }
+}
+@media (width < 640px), (pointer: coarse) {
+  [data-hearing-language] {
+    padding-inline: 12px;
+  }
+  [data-voice-hearing] :is([data-select-trigger], select) {
+    min-height: 44px;
+  }
+  [data-voice-hearing] [data-switch] {
+    width: 44px;
+    height: 44px;
+    border-block: 10px solid transparent;
+    background-clip: padding-box;
+  }
+  [data-settings-look] [data-voice-hearing] [data-switch] {
+    border: solid transparent;
+    border-width: 12px 6px;
+    box-shadow: none;
+    background-clip: padding-box;
+  }
+  [data-settings-look] [data-voice-hearing] [data-switch][aria-checked="false"]::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: inset 0 0 0 1px var(--switch-outline);
+  }
+}
 /* One button family in Settings: 28 tall pills, 13/20 500; secondary on a 5% ink fill. */
 [data-settings-look] .ui-button {
   height: 28px;

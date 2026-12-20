@@ -53,10 +53,10 @@ it.each([
   expect(input.dir).toBe("ltr");
 });
 
-it("ships complete sign-in, onboarding, permissions, paired-device, chat and Inbox catalogs in every enabled language", () => {
+it("ships complete sign-in, onboarding, permissions, paired-device, Cloud plan, chat and Inbox catalogs in every enabled language", () => {
   const readPack = id => JSON.parse(readFileSync(new URL("../../src/locales/" + id + ".json", import.meta.url), "utf8"));
   const english = readPack("en");
-  const keys = Object.keys(english).filter(key => /^(common|accounts|permissions|approvalMode|onboarding|signIn|cloudBuy\.signIn|mobileChat|personalInbox|remote\.devices|native\.accountChat)\./.test(key));
+  const keys = Object.keys(english).filter(key => /^(common|accounts|permissions|approvalMode|onboarding|signIn|cloudAdd|cloudBuy|cloudAccount|cloudTrial|cloudCancel|cloudCredit|mobileChat|personalInbox|remote\.devices|native\.accountChat)\./.test(key));
   const aliases = Object.values(sharedKeys);
   expect(aliases).toContain("native.accountChat.deviceLogin");
   for (const row of registry.filter(item => item.shipping)) {
@@ -64,6 +64,18 @@ it("ships complete sign-in, onboarding, permissions, paired-device, chat and Inb
     const missing = [...keys, ...aliases].filter(key => !current[key]?.trim());
     expect(missing, row.id).toEqual([]);
     expect(mobileCatalog(row.tag).messages.nextTime, row.id).toBe(current["mobileChat.nextTime"]);
+    for (const [message, control] of [
+      ["cloudAccount.onCloudSignIn", "cloudAccount.signInAgain"],
+      ["cloudAccount.storageFailed", "settings.account.signOutShort"],
+      ["cloudAccount.storageFailed", "cloudAccount.resetSaved"],
+      ["cloudAccount.codeExpired", "settings.account.signIn"],
+      ["cloudTrial.active", "cloudTrial.manage"],
+      ["cloudTrial.activeNoPrice", "cloudTrial.manage"],
+    ]) {
+      expect(current[control], row.id + " " + control).toBeTruthy();
+      expect(current[message], row.id + " " + message).toContain(current[control]);
+    }
+    expect(current["cloudCancel.resume"], row.id).not.toBe(current["cloudCancel.keep"]);
     expect(current["native.accountChat.sign"], row.id).toBe(current["personalInbox.signIn"]);
   }
 });

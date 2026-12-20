@@ -10,7 +10,7 @@ const { WhatsNewPopup } = await import("./WhatsNewPopup");
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const BOTH: WhatsNewView = { slides: ["pro", "team"], audience: "none", signedIn: true, staging: false,
-  plans: { pro: { name: "Pro", terms: "Pro · $49/month + tax · 14-day money-back" }, team: { name: "Team", terms: "Free for 3 days, then $40/month + tax" } } };
+  plans: { pro: { name: "Pro", terms: "Pro · $49/month + tax · 14-day refund request window for eligible purchases" }, team: { name: "Team", terms: "Free for 3 days, then $40/month + tax" } } };
 const TEAM_ONLY: WhatsNewView = { ...BOTH, slides: ["team"], audience: "own", plans: { team: BOTH.plans.team } };
 const PRO = "Meet the new StartupBot Cloud", TEAM = "Shared bots for your whole team";
 
@@ -66,7 +66,7 @@ describe("the What's new popup", () => {
     await show();
     const slide = live();
     expect(slide.textContent).toContain("Your bots keep working when this computer is off. The new Cloud website puts your Clouds, team, billing and usage in one place.");
-    expect(slide.textContent).toContain("Pro · $49/month + tax · 14-day money-back");
+    expect(slide.textContent).toContain("Pro · $49/month + tax · 14-day refund request window for eligible purchases");
     expect(slide.textContent).not.toMatch(/trial/i);
     expect(slide.querySelector('[data-whats-new-picture="pro"]')!.textContent).toBe("My Cloud");
     expect(host.querySelectorAll("video"), "no plans clip on the Cloud slide").toHaveLength(0);

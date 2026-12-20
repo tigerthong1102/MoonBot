@@ -6,7 +6,7 @@ import type { CloudCredit, CloudOffer, CloudOfferPlan, CloudTeam, CloudTrial } f
 import { buyOfferAllowed, cardRows, CLOUD_SOURCES, cloudAddView, cloudCreditLine, cloudIntroView, cloudNoticeKind, cloudPlanLine, cloudPlanView, cloudTrialNotice, cloudTrialView,
   dueToday, moneyBackLine, moneyBackShort, offerPlan, offerTrialDays, planCardRows, planCards, sameTerms, sharedTrialDays, trialTimeline, usd,
   type CloudSignInPhase } from "./cloud-plan";
-import { setLocale } from "./i18n";
+import { loadLocale, setLocale } from "./i18n";
 
 const DAY = 86_400_000;
 const ENDS = new Date(2026, 9, 15, 12).getTime();
@@ -21,47 +21,47 @@ describe("a free trial, in one message and at most one next step per state", () 
   it("active: when it ends, what is charged and when, how to cancel, and nothing to do", () => {
     const view = cloudTrialView(trial("active", { chargeAt: ENDS }), credit);
     expect(view.title).toBe("Your free trial ends on Oct 15");
-    expect(view.body).toBe("Then Pro is $49/month plus tax, charged on Oct 15. The Cloud keeps running, so there's nothing to do. To cancel, choose Manage subscription before then.");
+    expect(view.body).toBe("You'll be charged $49/month plus tax for Pro starting on Oct 15. To avoid the first charge, choose Manage subscription and cancel before the trial ends.");
     expect(view.credit).toBe("Includes $5 of Claude credit: $3.20 left.");
     expect(view.action).toEqual({ kind: "manage", label: "Manage subscription" });
     expect(view.body).toContain(view.action!.label);
     const unpriced = cloudTrialView(trial("active", { amount: null, tier: "max" }));
-    expect(unpriced.body).toBe("Then Max is charged monthly, plus tax, from Oct 15. The Cloud keeps running, so there's nothing to do. To cancel, choose Manage subscription before then.");
+    expect(unpriced.body).toBe("You'll be charged monthly for Max, plus tax, starting on Oct 15. To avoid the first charge, choose Manage subscription and cancel before the trial ends.");
     expect(unpriced.credit).toBeUndefined();
     expect(cloudTrialView(trial("active"), { ...credit, remainingUsd: 0, state: "used_up" }).credit).toBeUndefined();
-    expect(cloudTrialView(trial("active", { tier: "team-2027" })).body).toContain("Then Cloud is $49/month");
-    expect(cloudTrialView(trial("active", { tier: undefined })).body).toContain("Then your plan is $49/month");
+    expect(cloudTrialView(trial("active", { tier: "team-2027" })).body).toContain("$49/month plus tax for Cloud");
+    expect(cloudTrialView(trial("active", { tier: undefined })).body).toContain("$49/month plus tax for your plan");
     expect(cloudTrialView(trial("active", { amount: 5831 })).body).toContain("$58.31/month");
   });
 
   it("ending with renewal off: when it stops, when its files go, and Subscribe to keep it", () => {
     const view = cloudTrialView(trial("ending", { deleteAt: ENDS + 3 * DAY, keep: "portal" }), credit);
     expect(view).toEqual({ state: "ending", title: "Your free trial ends on Oct 15",
-      body: "Renewal is off, so the Cloud stops then and its files are deleted on Oct 18.", action: { kind: "subscribe", label: "Subscribe to keep it" } });
-    expect(cloudTrialView(trial("ending", { keep: "portal" })).body).toBe("Renewal is off, so the Cloud stops then, and its files are deleted a few days later.");
+      body: "Renewal is off. The Cloud stops when the trial ends. Its files will be deleted on Oct 18.", action: { kind: "subscribe", label: "Subscribe to keep it" } });
+    expect(cloudTrialView(trial("ending", { keep: "portal" })).body).toBe("Renewal is off. The Cloud stops when the trial ends and its files will be deleted. Save what you need before the trial ends.");
   });
 
   it("cancelled outright before it ends: nothing to buy until it has stopped (a checkout now would stop the running Cloud)", () => {
     for (const keep of ["none", "checkout"] as const) {
       const view = cloudTrialView(trial("ending", { deleteAt: ENDS + 3 * DAY, keep }));
-      expect(view.body, keep).toBe("Your subscription was cancelled, so the Cloud stops then and its files are deleted on Oct 18. To keep it, subscribe again once it has stopped.");
+      expect(view.body, keep).toBe("Your subscription was cancelled. The Cloud stops when the trial ends. Save what you need now. Its files will be deleted on Oct 18 unless you subscribe again after the Cloud stops and before deletion.");
       expect(view.action, keep).toBeNull();
     }
   });
 
   it("processing, late and ended each say what happens to My Cloud and its files", () => {
     expect(cloudTrialView(trial("processing", { chargeAt: ENDS, holdUntil: ENDS + 3 * DAY }))).toEqual({ state: "processing",
-      title: "Your first payment is processing", body: "The Cloud keeps running meanwhile, so there's nothing to do.", action: null });
+      title: "Your first payment is processing", body: "Your first payment is still being processed. Don't pay again while you wait.", action: null });
     expect(cloudTrialView(trial("late", { deleteAt: ENDS + 6 * DAY, keep: "portal" }))).toEqual({ state: "late",
       title: "Your first payment is taking longer",
-      body: "The Cloud is paused until it goes through, and comes back by itself. Its files are kept until Oct 21.",
+      body: "Check your payment status. The Cloud may be paused, and its files will be deleted on Oct 21 if payment is still outstanding.",
       action: { kind: "status", label: "Check payment status" } });
     for (const keep of ["portal", "checkout"] as const) {
       expect(cloudTrialView(trial("ended", { deleteAt: ENDS + 3 * DAY, keep }))).toEqual({ state: "ended", title: "Your free trial has ended",
         body: "The Cloud is stopped. Its files are kept until Oct 18, then deleted.", action: { kind: "subscribe", label: "Subscribe to keep it" } });
     }
-    expect(cloudTrialView(trial("ended")).body).toBe("The Cloud is stopped, and its files are deleted soon.");
-    expect(cloudTrialView(trial("late")).body).toBe("The Cloud is paused until it goes through, and comes back by itself.");
+    expect(cloudTrialView(trial("ended")).body).toBe("The Cloud has stopped. Its files will be deleted unless you subscribe again in time. No deletion date is available.");
+    expect(cloudTrialView(trial("late")).body).toBe("Check your payment status. The Cloud may be paused and its files may be deleted if payment remains outstanding.");
   });
 
   it("the notice shows only the state main says is due, never another or an older one", () => {
@@ -86,19 +86,19 @@ describe("the plan line and the credit", () => {
   });
 
   it("says what is left, or that it is used up and what to do", () => {
-    expect(cloudCreditLine(credit)).toBe("Trial Claude credit: $3.20 of $5 left. Cloud bots use it until you sign in there with your own Claude or ChatGPT account, or add an API key.");
+    expect(cloudCreditLine(credit)).toBe("Claude trial credit remaining · $3.20 of $5. If you sign in to Claude or ChatGPT in the Cloud or add an API key there, bots and chats using this credit switch automatically to your own AI account. Separate charges may apply.");
     expect(cloudCreditLine({ grantedUsd: 5, remainingUsd: 0, state: "used_up" }))
-      .toBe("Your $5 trial Claude credit is used up. To keep your bots working, sign in with your own Claude or ChatGPT account in the Cloud, or add an API key there.");
+      .toBe("You've used all $5 of your Claude trial credit. To continue, sign in to Claude or ChatGPT in the Cloud or add an API key there. Separate charges may apply.");
     expect([usd(5), usd(3.2), usd(0.004), usd(49), usd(58.31)]).toEqual(["$5", "$3.20", "$0", "$49", "$58.31"]);
   });
 
   it("in its last two days, a trial says how to step down to the plan the Admin names, with its price", () => {
     const active = trial("active", { chargeAt: ENDS }), starter = { tier: "starter" as const, amount: 1500 };
-    expect(cloudTrialView({ ...active, switchTo: starter }).switchPlan).toBe("Prefer Starter at $15? Tell us from your Plan page before Oct 15, and we'll switch your plan.");
+    expect(cloudTrialView({ ...active, switchTo: starter }).switchPlan).toBe("Prefer Starter at $15/month plus tax? Request the change on your Plan page before Oct 15.");
     expect(cloudTrialView({ ...active, tier: "max", switchTo: starter, personalAmount: 2900 }).switchPlan, "the Admin's switchTo wins")
-      .toBe("Prefer Starter at $15? Tell us from your Plan page before Oct 15, and we'll switch your plan.");
-    expect(cloudTrialView({ ...active, tier: "personal", switchTo: starter }).switchPlan).toBe("Prefer Starter at $15? Tell us from your Plan page before Oct 15, and we'll switch your plan.");
-    expect(cloudTrialView({ ...active, personalAmount: 2900 }).switchPlan, "an older Admin names only Personal's price: Personal is the way down").toBe("Prefer Personal at $29? Tell us from your Plan page before Oct 15, and we'll switch your plan.");
+      .toBe("Prefer Starter at $15/month plus tax? Request the change on your Plan page before Oct 15.");
+    expect(cloudTrialView({ ...active, tier: "personal", switchTo: starter }).switchPlan).toBe("Prefer Starter at $15/month plus tax? Request the change on your Plan page before Oct 15.");
+    expect(cloudTrialView({ ...active, personalAmount: 2900 }).switchPlan, "an older Admin names only Personal's price: Personal is the way down").toBe("Prefer Personal at $29/month plus tax? Request the change on your Plan page before Oct 15.");
     expect(cloudTrialView(active).switchPlan, "no plan named, no switch to offer").toBeUndefined();
     for (const quiet of [{ ...active, tier: "personal", personalAmount: 2900 }, { ...active, tier: "starter", switchTo: starter }, { ...active, switchTo: { tier: "max" as const, amount: 9900 } },
       { ...active, tier: undefined, switchTo: starter }, { ...active, tier: "team-2027", switchTo: starter }, trial("ending", { keep: "portal", switchTo: starter })]) {
@@ -112,7 +112,7 @@ describe("the plan line and the credit", () => {
     expect(cloudPlanLine(cloudPlanView(connected({ entitlement: { ...personal, status: "inactive" } })))).toBe("Personal · not active right now");
     expect(cloudPlanLine(cloudPlanView({ status: "unavailable", lastPlan: { tier: "personal", active: true } }))).toBe("Personal · checking with StartupBot Cloud…");
     expect(cloudPlanLine(cloudPlanView({ status: "reauth-required", message: "expired", lastPlan: { tier: "personal", active: true } }))).toBe("Personal plan");
-    expect(cloudTrialView(trial("active", { tier: "personal", amount: 2900 })).body).toContain("Then Personal is $29/month plus tax");
+    expect(cloudTrialView(trial("active", { tier: "personal", amount: 2900 })).body).toContain("$29/month plus tax for Personal");
   });
 
 });
@@ -137,13 +137,13 @@ describe("what is for sale, as the Admin says", () => {
     expect(CLOUD_SOURCES, "the welcome's Cloud beat").toContain("app_onboarding");
   });
 
-  it("one card per plan on sale, in the Admin's order: name, price, promise, its own button and the money in one line; Most popular is the Admin's recommended plan", () => {
+  it("one card per plan on sale, in the Admin's order: name, price, promise, its own button and the money in one line; Featured is the Admin's recommended plan", () => {
     expect(planCards(OFFER).map(({ rows: _rows, ...card }) => card)).toEqual([
-      { tier: "starter", name: "Starter", price: "$15", popular: false, current: false, promise: "Your bots keep working with your laptop closed, at the lowest price.",
+      { tier: "starter", name: "Starter", price: "$15", popular: false, current: false, promise: "Run your bots with your laptop closed.",
         action: "Start free trial", terms: "Free for 7 days, then $15/month + tax" },
-      { tier: "pro", name: "Pro", price: "$49", popular: true, current: false, promise: "Your bots keep working 24/7, even when your laptop is closed.",
+      { tier: "pro", name: "Pro", price: "$49", popular: true, current: false, promise: "Run routines and longer tasks even when your laptop is closed.",
         action: "Start free trial", terms: "Free for 7 days, then $49/month + tax" },
-      { tier: "max", name: "Max", price: "$99", popular: false, current: false, promise: "The biggest cloud machine, for bots that use computers all day.",
+      { tier: "max", name: "Max", price: "$99", popular: false, current: false, promise: "For bots that use cloud desktops for demanding tasks.",
         action: "Start free trial", terms: "Free for 7 days, then $99/month + tax" },
     ]);
     expect(planCards({ ...OFFER, recommended: "max" }).map(card => card.popular), "never Pro by itself").toEqual([false, false, true]);
@@ -162,7 +162,7 @@ describe("what is for sale, as the Admin says", () => {
     const mine = planCards(OFFER, { current: "personal", own: personal });
     expect(mine.map(card => [card.name, card.price, card.current, card.action])).toEqual([["Starter", "$15", false, "Start free trial"], ["Personal", "$29", true, null],
       ["Pro", "$49", false, "Start free trial"], ["Max", "$99", false, "Start free trial"]]);
-    expect(mine[1]!.rows.map(row => row.text)).toContain("100 cloud desktop hours a month");
+    expect(mine[1]!.rows.map(row => row.text)).toContain("Cloud desktop time per month · 100 h");
     expect(planCards(OFFER, { own: personal }).map(card => card.tier), "nobody else sees Personal").toEqual(["starter", "pro", "max"]);
     expect(planCards(OFFER, { current: "max", own: personal }).map(card => card.tier), "nor a subscriber on another plan").toEqual(["starter", "pro", "max"]);
     expect(planCards(OFFER, { current: "personal" }).map(card => card.tier), "with no plan to show, no card").toEqual(["starter", "pro", "max"]);
@@ -178,23 +178,23 @@ describe("what is for sale, as the Admin says", () => {
     expect(cards.map(card => card.rows.map(row => row.key))).toEqual(Array(3).fill(["power", "desktops", "hours", "machine", "storage", "voice", "backups"]));
     expect(cards[0]!.rows).toEqual([
       { key: "power", text: "Always on, around the clock" },
-      { key: "desktops", text: "Cloud desktops: as many as your bots need", note: "Fair use: up to 15 at once" },
-      { key: "hours", text: "100 cloud desktop hours a month" },
-      { key: "machine", text: "2 shared CPUs · 2 GB memory", note: "Plus 3 GB of swap" },
+      { key: "desktops", text: "Cloud desktops", note: "Fair use: up to 15 at once" },
+      { key: "hours", text: "Cloud desktop time per month · 100 h" },
+      { key: "machine", text: "Shared CPUs · 2 · 2 GB memory", note: "Plus 3 GB of swap" },
       { key: "storage", text: "10 GB storage, grows to 20 GB" },
-      { key: "voice", text: "Voice replies: about 30 minutes of speech a month" },
-      { key: "backups", text: "Daily backups, kept 14 days" },
+      { key: "voice", text: "Voice replies · about 30 min of speech a month" },
+      { key: "backups", text: "Daily backups with a 14-day retention period" },
     ]);
-    expect(cards.map(card => card.rows[2]!.text)).toEqual(["100 cloud desktop hours a month", "300 cloud desktop hours a month", "800 cloud desktop hours a month"]);
-    expect(cards.map(card => card.rows[5]!.text)).toEqual(["Voice replies: about 30 minutes of speech a month", "Voice replies: about an hour of speech a month",
+    expect(cards.map(card => card.rows[2]!.text)).toEqual(["Cloud desktop time per month · 100 h", "Cloud desktop time per month · 300 h", "Cloud desktop time per month · 800 h"]);
+    expect(cards.map(card => card.rows[5]!.text)).toEqual(["Voice replies · about 30 min of speech a month", "Voice replies: about an hour of speech a month",
       "Voice replies: about 3 hours of speech a month"]);
     // Another catalog's numbers show as such; an older Admin without swap, backup days or the CPU kind leaves them unsaid, and a plan it says sleeps says so.
     expect(planCardRows({ ...pro.allowances, computers: 6, computerHours: 450 }).slice(1, 3)).toEqual([
-      { key: "desktops", text: "Cloud desktops: as many as your bots need", note: "Fair use: up to 6 at once" }, { key: "hours", text: "450 cloud desktop hours a month" }]);
+      { key: "desktops", text: "Cloud desktops", note: "Fair use: up to 6 at once" }, { key: "hours", text: "Cloud desktop time per month · 450 h" }]);
     expect(planCardRows({ cpus: 8, memoryMb: 8192, diskGb: 10, maxDiskGb: 10, computers: 4, computerHours: 500, voiceCharacters: 90_000 }).map(row => row.text)).toEqual([
-      "Always on, around the clock", "Cloud desktops: as many as your bots need", "500 cloud desktop hours a month", "8 CPUs · 8 GB memory", "10 GB storage",
+      "Always on, around the clock", "Cloud desktops", "Cloud desktop time per month · 500 h", "CPUs · 8 · 8 GB memory", "10 GB storage",
       "Voice replies: about 1.5 hours of speech a month"]);
-    expect(planCardRows(SLEEPS.allowances!)[0]!.text).toBe("Sleeps when idle, wakes in about a second");
+    expect(planCardRows(SLEEPS.allowances!)[0]!.text).toBe("Sleeps when idle and wakes when needed");
     expect(JSON.stringify(cards)).not.toMatch(/a day|credit|Everything in/);
   });
 
@@ -212,7 +212,7 @@ describe("what is for sale, as the Admin says", () => {
     const asleep = (plan: typeof pro) => ({ ...plan, allowances: { ...plan.allowances, sleeps: true as const } });
     const one = cardRows(planCards({ plans: [asleep(starter), pro, max], recommended: "pro" }));
     expect(one.map(card => card.shown[0]!.text), "one plan sleeps: every card says how it runs")
-      .toEqual(["Sleeps when idle, wakes in about a second", "Always on, around the clock", "Always on, around the clock"]);
+      .toEqual(["Sleeps when idle and wakes when needed", "Always on, around the clock", "Always on, around the clock"]);
     expect(one.map(card => keys(card.details))).toEqual(Array(3).fill(["desktops", "machine", "backups"]));
     const all = cardRows(planCards({ plans: [starter, pro, max].map(asleep), recommended: "pro" }));
     expect(all.map(card => keys(card.shown)), "every plan sleeps: nothing sets them apart there").toEqual(Array(3).fill(["hours", "storage", "voice"]));
@@ -223,12 +223,12 @@ describe("what is for sale, as the Admin says", () => {
   it("says a team plan is for the whole team, never a seat count the app would have to know, and nothing it can't back", () => {
     const allowances = { cpus: 4, cpuKind: "shared" as const, memoryMb: 4096, diskGb: 10, maxDiskGb: 100, computers: 4, computerHours: 300, voiceCharacters: 180_000 };
     const promise = (seats?: number) => planCards({ plans: [{ tier: "team", amount: 4000, allowances: { ...allowances, ...(seats ? { seats } : {}) } }], recommended: "team" })[0]!.promise;
-    expect(promise(2)).toBe("One shared Cloud for your whole team: bots, group chats and roles everyone uses. Add people any time.");
+    expect(promise(2)).toBe("Share bots and group chats with your team. Invite people and assign roles. The seat limit includes you.");
     expect(promise(50), "the same words whatever seats the Admin sends").toBe(promise(2));
     expect(promise(5)).not.toMatch(/\d/);
     expect(promise()).toBeNull();
     const pro = planCards({ plans: [{ tier: "pro", amount: 4900, allowances: { ...allowances, seats: 5 } }], recommended: "pro" })[0]!.promise;
-    expect(pro, "a plan with its own words keeps them").toBe("Your bots keep working 24/7, even when your laptop is closed.");
+    expect(pro, "a plan with its own words keeps them").toBe("Run routines and longer tasks even when your laptop is closed.");
   });
 
   it("says a 1-day trial in the singular, in English and every language, and leaves other lengths as they read", () => {
@@ -240,22 +240,33 @@ describe("what is for sale, as the Admin says", () => {
     expect(badge(1)).toBe("Free for 1 day");
     expect(badge(3)).toBe("Free for 3 days");
     setLocale("de");
-    expect(terms(1)).toBe("1 Tag kostenlos, dann $40/Monat zzgl. Steuern");
+    expect(terms(1)).toBe("1 Tag kostenlos, dann 40\u00a0$/Monat zzgl. Steuern");
     expect(badge(3)).toBe("3 Tage kostenlos");
     setLocale("en");
+  });
+
+  it("formats USD in the UI locale without converting prices or dropping checkout cents", async () => {
+    for (const lang of ["fr", "de", "pt-br", "vi", "fa", "zh-tw"]) {
+      expect(await loadLocale(lang)).toBe(lang);
+      const format = new Intl.NumberFormat(lang, { style: "currency", currency: "USD", minimumFractionDigits: 2 });
+      const isolate = (s: string) => lang === "fa" ? "\u2066" + s + "\u2069" : s;
+      expect(dueToday(0), lang).toBe(isolate(format.format(0)));
+      expect(dueToday(4900), lang).toBe(isolate(format.format(49)));
+      expect(usd(1234.56), lang).toBe(isolate(format.format(1234.56)));
+    }
   });
 
   it("speaks the reader's language, numbers included", () => {
     setLocale("de");
     const [card] = planCards({ plans: [{ tier: "max", amount: 9900, trialDays: 3, allowances: { cpus: 8, cpuKind: "shared", memoryMb: 8192, diskGb: 10, maxDiskGb: 100, computers: 15,
       computerHours: 800, voiceCharacters: 90_000, snapshotDays: 14 } }], recommended: "max" });
-    expect(card!.rows.map(row => row.text)).toEqual(["Immer an, rund um die Uhr", "Cloud-Desktops: so viele, wie deine Bots brauchen", "800 Cloud-Desktop-Stunden im Monat",
-      "8 geteilte CPUs · 8 GB Arbeitsspeicher", "10 GB Speicher, wächst bis 100 GB", "Sprachantworten: etwa 1,5 Stunden Sprache im Monat", "Tägliche Backups, 14 Tage aufbewahrt"]);
-    expect([card!.action, card!.terms]).toEqual(["Kostenlos testen", "3 Tage kostenlos, dann $99/Monat zzgl. Steuern"]);
+    expect(card!.rows.map(row => row.text)).toEqual(["Immer an, rund um die Uhr", "Cloud-Desktops", "Cloud-Desktop-Zeit pro Monat · 800\u00a0h",
+      "Gemeinsam genutzte CPUs · 8 · 8 GB Arbeitsspeicher", "10\u00a0GB Speicher, wächst auf bis zu 100\u00a0GB", "Sprachantworten · ca. 1,5\u00a0h Sprechzeit pro Monat", "Tägliche Backups mit 14-tägiger Aufbewahrungsfrist"]);
+    expect([card!.action, card!.terms]).toEqual(["Kostenlos testen", "3 Tage kostenlos, dann 99\u00a0$/Monat zzgl. Steuern"]);
   });
 
   it("money-back only while the Admin offers it; due today in cents", () => {
-    expect(moneyBackShort(OFFER)).toBe("14-day money-back");
+    expect(moneyBackShort(OFFER)).toBe("14-day refund request window for eligible purchases");
     expect(moneyBackShort({ ...OFFER, refundDays: undefined })).toBeNull();
     expect(dueToday(0)).toBe("$0.00"); expect(dueToday(4900)).toBe("$49.00");
   });
@@ -266,7 +277,7 @@ describe("what is for sale, as the Admin says", () => {
     expect(offerTrialDays(noTrial(OFFER))).toBeNull();
     expect(offerTrialDays(null)).toBeNull();
     expect(offerPlan(OFFER).tier).toBe("pro"); expect(offerPlan(OFFER, "max").tier).toBe("max"); expect(offerPlan(OFFER, "team").tier).toBe("pro");
-    expect(moneyBackLine(OFFER)).toBe("14-day money-back on every plan.");
+    expect(moneyBackLine(OFFER)).toBe("A 14-day refund window applies to eligible purchases.");
     expect(moneyBackLine({ ...OFFER, refundDays: undefined })).toBeNull();
   });
 
@@ -300,7 +311,11 @@ describe("what is for sale, as the Admin says", () => {
   it("the card after the update needs a trial, and says only the Admin's numbers: never a launch price or a later one", () => {
     expect(cloudIntroView(OFFER)).toEqual({ badge: "Free for 7 days",
       points: ["Routines run on time, day and night", "Reach your bots from your phone, even with this computer off", "$5 of Claude credit to start"],
-      price: "Then from $15/month + tax. Cancel any time.", moneyBack: "14-day money-back on every plan." });
+      price: "Then from $15/month + tax. Cancel any time.", moneyBack: "A 14-day refund window applies to eligible purchases." });
+    const differentDays = cloudIntroView({ ...OFFER, plans: [{ ...PLANS[0]!, trialDays: 1 }, PLANS[1]!] })!;
+    expect(differentDays.badge).toBe("Free for 7 days");
+    expect(differentDays.price).toContain("$49/month");
+    expect(differentDays.price).not.toContain("$15");
     const bare = cloudIntroView({ ...OFFER, creditUsd: undefined, refundDays: undefined })!;
     expect(bare.points[2]).toBe("Voice and cloud desktops by Boat included"); expect(bare.moneyBack).toBeNull();
     expect(cloudIntroView(noTrial(OFFER))).toBeNull(); expect(cloudIntroView(null)).toBeNull(); expect(cloudIntroView(undefined)).toBeNull();

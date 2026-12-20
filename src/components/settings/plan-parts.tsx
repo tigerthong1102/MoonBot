@@ -64,16 +64,16 @@ export function renewalLine(renewal?: CloudRenewal | null): string | undefined {
 /** Keep my plan: the page's one primary while the plan is cancelled. */
 export function KeepPlanButton({ actions, onChanged }: { actions: CloudRenewalActions; onChanged?: () => void }) {
   const [busy, setBusy] = useState(false), [note, setNote] = useState<string | null>(null);
-  return <>
-    <button type="button" className="ui-button ui-button-primary" data-cloud-cancel="cancelled" disabled={busy} onClick={() => {
+  return <div className="flex min-w-0 max-w-full flex-col items-end gap-1">
+    <button type="button" className="ui-button ui-button-primary max-w-full whitespace-normal" data-settings-drop="" data-cloud-cancel="cancelled" disabled={busy} onClick={() => {
       setBusy(true); setNote(null);
       void actions.keep().then((result) => {
         if (result.outcome === "kept") onChanged?.();
         else setNote(t(result.outcome === "browser" ? "cloudCancel.browser" : "cloudCancel.failed"));
       }, () => setNote(t("cloudCancel.failed"))).finally(() => setBusy(false));
-    }}>{t(busy ? "cloudCancel.keeping" : "cloudCancel.keep")}</button>
-    {note && <span className="sr-only" role="status">{note}</span>}
-  </>;
+    }}>{t(busy ? "cloudCancel.keeping" : "cloudCancel.resume")}</button>
+    {note && <span className="max-w-sm text-start text-[13px] text-ink-secondary [overflow-wrap:anywhere]" role="status">{note}</span>}
+  </div>;
 }
 
 /** One Plan & billing page on every rail: one Plan card (the plan with its one primary, Compare plans, the way to My

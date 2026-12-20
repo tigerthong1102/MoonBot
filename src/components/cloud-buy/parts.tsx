@@ -21,8 +21,8 @@ export const FIELD = "h-9 w-full rounded-[8px] border border-ink/15 bg-transpare
 const TAG = "inline-flex min-h-5 items-center gap-1 rounded-full bg-ink/[0.06] px-2 text-[12px] font-medium leading-4 text-ink-secondary";
 
 export function Heading({ title, sub }: { title: string; sub?: ReactNode }) {
-  return <div className="flex flex-col gap-1 pe-10">
-    <h2 id="cloud-add-title" tabIndex={-1} className="text-[17px] font-medium leading-6 tracking-[-0.008em] text-ink outline-none! [text-wrap:balance]">{title}</h2>
+  return <div className="flex flex-col gap-1">
+    <h2 id="cloud-add-title" tabIndex={-1} className="min-h-8 pe-10 text-[17px] font-medium leading-6 tracking-[-0.008em] text-ink outline-none! [text-wrap:balance]">{title}</h2>
     {sub && <p className="text-[14px] leading-5 text-ink-secondary [text-wrap:pretty]">{sub}</p>}
   </div>;
 }
@@ -46,7 +46,7 @@ export function StepMark({ state, size = 20 }: { state: "done" | "now" | "next";
     className={cn("block shrink-0 rounded-full border-[1.5px]", state === "now" ? "animate-spin border-ink/15 border-t-ink motion-reduce:animate-none" : "border-ink/20")} />;
 }
 
-export function Checklist({ items, label }: { label?: string; items: Array<{ key: string; state: "done" | "now" | "next"; title: string; detail?: string | null }> }) {
+export function Checklist({ items, label }: { label?: string; items: Array<{ key: string; state: "done" | "now" | "next"; title: string; detail?: ReactNode }> }) {
   return <ol aria-label={label} className="flex flex-col gap-0.5">
     {items.map(item => <li key={item.key} aria-current={item.state === "now" ? "step" : undefined}
       className={cn("grid grid-cols-[20px_minmax(0,1fr)] items-start gap-3 rounded-[12px] px-3 py-2.5", item.state === "now" && "bg-ink/[0.04]")}>

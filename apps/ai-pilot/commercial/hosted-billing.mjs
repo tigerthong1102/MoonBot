@@ -68,8 +68,6 @@ export function hostedBilling(s, adapter) {
       s.catalog.sale(plan, revision);
       if (pending && prior.url) return await resume(prior, authorize, revision);
       const restart = s.restartable(prior) ? prior.orderId : null;
-      // A failed checkout POST can leave a reservation without a URL. Retry the
-      // same product and idempotency key, subject to the current sale controls.
       const pinned = pending ? prior.revision : revision;
       const offer = s.catalog.read(pinned).plans.find((p) => p.id === plan);
       check(offer?.available, "sale_paused");
@@ -87,8 +85,6 @@ export function hostedBilling(s, adapter) {
       check(!c.url && (!c.customer || c.customer.startsWith(provider + ":")), "wrong_merchant");
       const customerId = c.customer?.slice(provider.length + 1);
       const session = await adapter.start({ order: c.orderId, email, product, customerId });
-      // Authorize against the pending view before attaching the new session,
-      // which changes the view stamp even when the order itself is unchanged.
       await authorize();
       s.enabled("checkout", owner);
       s.catalog.sale(plan, revision);

@@ -635,6 +635,6 @@
     <string name="usage_detail_period">当前周期</string>
     <string name="usage_detail_lifetime">全部时间</string>
     <string name="usage_detail_today">今天（UTC）</string>
-    <string name="share_google_analytics">与 Google Analytics 分享使用数据</string>
-    <string name="google_analytics_details">Google 会收到功能使用情况、随机安装 ID 和登录后的假名化账号 ID。不会发送消息、文件或密钥。</string>
+    <string name="share_google_analytics">帮助改进 StartupBot</string>
+    <string name="google_analytics_details">Google Analytics 会收到功能使用情况、随机安装 ID 和登录后的假名化账号 ID。不会发送消息、文件或密钥。</string>
 </resources>

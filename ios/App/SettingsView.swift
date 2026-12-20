@@ -110,6 +110,7 @@ struct SettingsView: View {
                     }
                 } footer: {
                     Text("Save chats to my account (required)", tableName: "StartupBotMobile")
+                    Text("View personal AI results in Scheduled AI. Push notifications for these runs are unavailable.", tableName: "StartupBotMobile")
                 }
             }
             Section {
@@ -605,7 +606,7 @@ private struct PrivacySettingsView: View {
                         ProductAnalytics.configure(enabled)
                     }
                 )
-                let label = Text("Share usage data with Google Analytics")
+                let label = Text("Help improve StartupBot")
                 HStack(spacing: 12) {
                     Button { consent.wrappedValue.toggle() } label: {
                         label.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
@@ -622,7 +623,7 @@ private struct PrivacySettingsView: View {
                     if !ProductAnalytics.isAvailable {
                         Text("inactive", tableName: "ProductPrivacy")
                     }
-                    Text("Google receives feature usage, a random installation ID and a coded account ID when signed in. No messages, files or keys.")
+                    Text("Google Analytics receives feature usage, a random installation ID and a coded account ID when signed in. No messages, files or keys.")
                 }
             }
         }

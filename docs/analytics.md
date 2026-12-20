@@ -1,6 +1,6 @@
 # Usage analytics
 
-Usage sharing is optional. You can turn it on or off in **Settings → Privacy** on desktop, iPhone and Android. Google Analytics stays off until you agree. You can use StartupBot without sharing usage data.
+Usage sharing is optional. You can turn **Help improve StartupBot** on or off in **Settings → Privacy** on desktop, iPhone and Android. Google Analytics stays off until you agree. You can use StartupBot without sharing usage data.
 
 ## Data shared
 

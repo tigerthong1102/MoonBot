@@ -635,6 +635,6 @@
     <string name="usage_detail_period">現在の期間</string>
     <string name="usage_detail_lifetime">全期間</string>
     <string name="usage_detail_today">今日（UTC）</string>
-    <string name="share_google_analytics">使用状況データを Google Analytics と共有</string>
-    <string name="google_analytics_details">Google に機能の使用状況、ランダムなインストール ID、ログイン時には仮名化したアカウント ID を送信します。メッセージ、ファイル、キーは送りません。</string>
+    <string name="share_google_analytics">StartupBot の改善に協力する</string>
+    <string name="google_analytics_details">Google Analytics に機能の使用状況、ランダムなインストール ID、ログイン時には仮名化したアカウント ID を送信します。メッセージ、ファイル、キーは送りません。</string>
 </resources>

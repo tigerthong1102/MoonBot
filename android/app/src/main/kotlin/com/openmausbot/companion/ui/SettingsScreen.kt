@@ -281,7 +281,10 @@ fun SettingsScreen(
                     text = if (alwaysOnEnabled) stringResource(R.string.ui_turn_off) else stringResource(R.string.ui_turn_on),
                     onClick = environment.onToggleAlwaysOn,
                 )
-                if (isStandalone) Footnote(stringResource(R.string.today_open_receipts))
+                if (isStandalone) {
+                    Footnote(stringResource(R.string.today_open_receipts))
+                    Footnote(stringResource(R.string.mobile_routines_notifications_unavailable))
+                }
                 Footnote(
                     if (isStandalone) {
                         stringResource(R.string.mobile_routines_background_limits)

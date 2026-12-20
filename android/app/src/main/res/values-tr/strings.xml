@@ -635,6 +635,6 @@
     <string name="usage_detail_period">Geçerli dönem</string>
     <string name="usage_detail_lifetime">Tüm zamanlar</string>
     <string name="usage_detail_today">Bugün (UTC)</string>
-    <string name="share_google_analytics">Kullanım verilerini Google Analytics ile paylaş</string>
-    <string name="google_analytics_details">Google, özellik kullanım bilgilerini, rastgele kurulum kimliğini ve giriş yapıldığında takma hesap kimliğini alır. Mesaj, dosya veya anahtar gönderilmez.</string>
+    <string name="share_google_analytics">StartupBot’u geliştirmeye yardımcı ol</string>
+    <string name="google_analytics_details">Google Analytics, özellik kullanım bilgilerini, rastgele kurulum kimliğini ve giriş yapıldığında takma hesap kimliğini alır. Mesaj, dosya veya anahtar gönderilmez.</string>
 </resources>

@@ -590,6 +590,6 @@
     <string name="usage_detail_period">Período atual</string>
     <string name="usage_detail_lifetime">Todo o período</string>
     <string name="usage_detail_today">Hoje (UTC)</string>
-    <string name="share_google_analytics">Compartilhar dados de uso com o Google Analytics</string>
-    <string name="google_analytics_details">O Google recebe o uso dos recursos, um ID aleatório de instalação e, após o login, um ID de conta pseudonimizado. Sem mensagens, arquivos ou chaves.</string>
+    <string name="share_google_analytics">Ajudar a melhorar o StartupBot</string>
+    <string name="google_analytics_details">O Google Analytics recebe o uso dos recursos, um ID aleatório de instalação e, após o login, um ID de conta pseudonimizado. Sem mensagens, arquivos ou chaves.</string>
 </resources>

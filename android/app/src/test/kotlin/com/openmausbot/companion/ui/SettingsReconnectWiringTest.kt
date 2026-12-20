@@ -105,6 +105,7 @@ class SettingsReconnectWiringTest {
     fun `analytics consent is optional and reversible inside Privacy`() {
         val scene = WiringScene(connection = mac)
         val analytics = compose.activity.getString(R.string.share_google_analytics)
+        assertEquals("Help improve StartupBot", analytics)
         val privacy = compose.activity.getString(R.string.startupbot_privacy_title)
         compose.setContent {
             CompositionLocalProvider(LocalCompanion provides scene.environment) {
@@ -113,6 +114,9 @@ class SettingsReconnectWiringTest {
         }
         compose.onNodeWithText(analytics).assertDoesNotExist()
         compose.onNodeWithText(privacy).performScrollTo().performClick()
+        val disclosure = compose.activity.getString(R.string.google_analytics_details)
+        assertTrue(disclosure.contains("Google Analytics"))
+        compose.onNodeWithText(disclosure).assertExists()
         compose.onNodeWithText(analytics).assertIsOff().performClick()
         compose.onNodeWithText(analytics).assertIsOn()
         compose.onNodeWithText(compose.activity.getString(R.string.ui_done)).performClick()

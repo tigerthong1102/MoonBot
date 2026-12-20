@@ -241,6 +241,8 @@ final class ThreadNavigationUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Privacy"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.switches["privacy-ai-sharing"].exists)
         XCTAssertTrue(app.switches["privacy-analytics"].exists)
+        XCTAssertEqual(app.switches["privacy-analytics"].firstMatch.label, "Help improve StartupBot")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Google Analytics")).firstMatch.exists)
     }
 
     @MainActor

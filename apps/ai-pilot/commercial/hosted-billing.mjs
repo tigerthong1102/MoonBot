@@ -29,7 +29,7 @@ export function hostedBilling(s, adapter) {
     return () => { listener = undefined; };
   }
 
-  async function resume(c, authorize) {
+  async function resume(c, authorize, revision) {
     const order = get("SELECT session FROM hosted_orders WHERE orderId=?", c.orderId);
     check(order?.session && c.session === ref(order.session), "checkout_in_review");
     const status = await adapter.session(order.session);
@@ -51,6 +51,7 @@ export function hostedBilling(s, adapter) {
       check(false, "checkout_expired");
     }
     s.enabled("checkout", c.owner);
+    s.catalog.sale(c.sku, revision);
     check(s.contract(c.owner)?.state === "pending", "subscription_changed");
     return c.url;
   }
@@ -62,19 +63,22 @@ export function hostedBilling(s, adapter) {
     try {
       s.enabled("checkout", owner);
       const prior = s.contract(owner);
-      if (prior?.state === "pending" && prior.url) {
-        check(prior.sku === plan, "checkout_in_review");
-        return await resume(prior, authorize);
-      }
+      const pending = prior?.state === "pending";
+      if (pending) check(prior.sku === plan, "checkout_in_review");
+      s.catalog.sale(plan, revision);
+      if (pending && prior.url) return await resume(prior, authorize, revision);
       const restart = s.restartable(prior) ? prior.orderId : null;
-      const offer = s.catalog.read(revision).plans.find((p) => p.id === plan);
+      // A failed checkout POST can leave a reservation without a URL. Retry the
+      // same product and idempotency key, subject to the current sale controls.
+      const pinned = pending ? prior.revision : revision;
+      const offer = s.catalog.read(pinned).plans.find((p) => p.id === plan);
       check(offer?.available, "sale_paused");
       const product = await adapter.offer(offer);
       await authorize();
       const c = tx(() => {
         check(s.contract(owner)?.orderId === prior?.orderId, "subscription_changed");
         const row = s.order(owner, plan, revision, restart);
-        check(row.revision === revision, "stale_catalog");
+        check(row.revision === pinned, "stale_catalog");
         run("INSERT OR IGNORE INTO hosted_orders(orderId,product) VALUES(?,?)", row.orderId, product);
         check(get("SELECT 1 FROM hosted_orders WHERE orderId=? AND product=?", row.orderId, product),
           "subscription_changed");
@@ -83,14 +87,17 @@ export function hostedBilling(s, adapter) {
       check(!c.url && (!c.customer || c.customer.startsWith(provider + ":")), "wrong_merchant");
       const customerId = c.customer?.slice(provider.length + 1);
       const session = await adapter.start({ order: c.orderId, email, product, customerId });
+      // Authorize against the pending view before attaching the new session,
+      // which changes the view stamp even when the order itself is unchanged.
+      await authorize();
+      s.enabled("checkout", owner);
+      s.catalog.sale(plan, revision);
       tx(() => {
         check(run("UPDATE hosted_orders SET session=? WHERE orderId=? AND session IS NULL",
           session.id, c.orderId).changes, "checkout_in_review");
         check(run("UPDATE orders SET session=?,url=?,state='dispatching' WHERE id=? AND state='pending'",
           ref(session.id), session.url, c.orderId).changes, "checkout_in_review");
       });
-      await authorize();
-      s.enabled("checkout", owner);
       const current = s.contract(owner);
       check(current?.orderId === c.orderId && current.state === "pending", "subscription_changed");
       return session.url;

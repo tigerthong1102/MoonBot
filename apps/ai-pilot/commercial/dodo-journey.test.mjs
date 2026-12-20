@@ -44,6 +44,7 @@ function provider(plan) {
   };
   const checkoutStatus = { id: session, created_at: new Date().toISOString(), payment_id: null, payment_status: null };
   const checkouts = [];
+  const failures = [];
   const priceOverride = {};
   const api = createDodoApi({
     businessId, apiKey: "fixture", webhookSecret: "whsec_" + key.toString("base64"),
@@ -52,6 +53,7 @@ function provider(plan) {
       if (path === "/checkouts" && init.method === "POST") {
         const order = JSON.parse(init.body);
         checkouts.push(order);
+        if (failures.length) return new Response(null, { status: failures.shift() });
         payment.metadata = subscription.metadata = order.metadata;
         return Response.json({ session_id: session, checkout_url: checkoutUrl });
       }
@@ -82,7 +84,7 @@ function provider(plan) {
       },
     };
   }
-  return { api, checkoutStatus, payment, subscription, checkouts, delivery, priceOverride };
+  return { api, failures, checkoutStatus, payment, subscription, checkouts, delivery, priceOverride };
 }
 
 async function setup(t, plan = commercialPlans[0]) {
@@ -140,7 +142,7 @@ async function setup(t, plan = commercialPlans[0]) {
     assert.equal(response.status, expected, await response.text());
     await flush();
   }
-  return { ...dodo, billing, ai, url, s, keys, calls, buyer, other, profile, checkout, draft, success, webhook };
+  return { ...dodo, post, billing, ai, url, s, keys, calls, buyer, other, profile, checkout, draft, success, webhook };
 }
 
 for (const plan of commercialPlans) {
@@ -381,3 +383,30 @@ for (const status of ["failed", "cancelled"]) {
     assert.equal(s.contract("buyer"), undefined);
   });
 }
+
+test("retry after a Dodo outage keeps the original order and price across catalog changes", async t => {
+  const { checkout, post, profile, buyer, failures, checkouts, billing, webhook, success, s } = await setup(t);
+  failures.push(503);
+  assert.equal((await checkout()).status, 503);
+  const order = s.contract("buyer").orderId;
+  await billing.reprice("admin", 1, { plan: "starter", price: "pdt_starter2", amount: 1100 }, async () => {});
+  const resume = async () => {
+    const { checkoutView, revision, plans } = await profile(buyer);
+    assert.equal(plans[0].amount, 1000);
+    return post("/checkout", buyer, { checkoutView, revision, plan: "starter" });
+  };
+  const { plans } = s.catalog.read();
+  s.catalog.publish("admin", 2, plans.map(p => ({ ...p, available: false })));
+  assert.equal((await resume()).status, 409);
+  assert.equal(checkouts.length, 1);
+  s.catalog.publish("admin", 3, plans);
+  const retried = await resume();
+  assert.equal(retried.status, 200);
+  assert.equal((await retried.json()).url, checkoutUrl);
+  assert.equal(checkouts.length, 2);
+  assert.equal(checkouts[1].metadata.order, order);
+  assert.deepEqual(checkouts[1], checkouts[0]);
+  await webhook(success());
+  assert.equal(s.active("buyer").credits, 8000000);
+  assert.equal(s.contract("buyer").revision, 1);
+});

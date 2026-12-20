@@ -77,6 +77,26 @@ it.each(["text", "file", "task", "skill"])("right-click actions for %s respect t
   expect(reply).toHaveBeenLastCalledWith("❤️");
 });
 
+it("allows selecting and copying a document excerpt while protecting action buttons", () => {
+  const { open } = setup("file");
+  open();
+  const dialog = document.querySelector("dialog");
+  const content = node("div", "");
+  content.className = "document-content";
+  content.append(node("pre", "Summarize this paragraph."));
+  dialog.append(content);
+  for (const type of ["selectstart", "contextmenu"]) {
+    const event = target => {
+      const e = new Event(type, { bubbles: true, cancelable: true });
+      target.dispatchEvent(e);
+      return e;
+    };
+    expect(event(content.firstChild).defaultPrevented).toBe(false);
+    expect(event(content.firstChild.firstChild).defaultPrevented).toBe(false);
+    expect(event(dialog.querySelector("button")).defaultPrevented).toBe(true);
+  }
+});
+
 it("does not forward or delete from a stale selection after membership changes", async () => {
   const remove = { click: vi.fn() };
   const { open, find, actions, row, select, stageFiles } = setup("file", remove);

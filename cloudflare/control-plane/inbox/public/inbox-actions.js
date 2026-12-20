@@ -70,8 +70,11 @@ export function messageActions({ copyText, el, icon, node, button, status, accou
     restore = active = null;
     dialog.replaceChildren();
   };
-  dialog.onselectstart = event => event.preventDefault();
-  dialog.oncontextmenu = event => event.preventDefault();
+  const protectControls = event => {
+    if (!dialog.querySelector(".document-content")?.contains(event.target)) event.preventDefault();
+  };
+  dialog.onselectstart = protectControls;
+  dialog.oncontextmenu = protectControls;
   dialog.oncancel = event => { event.preventDefault(); close(); };
   dialog.onclick = event => { if (event.target === dialog) close(); };
   function open(item, kind, label) {

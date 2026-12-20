@@ -109,8 +109,8 @@ aside h2 { padding: 4px 0; margin: 0; padding-inline: 10px 48px; }
 .bubble small { color: inherit; }
 .quoted span { display: block; border-inline-start: 2px solid currentColor; padding-inline-start: 8px; font-size: 13px; margin-bottom: 5px; }
 .error-text { color: color-mix(in srgb, var(--color-danger) 78%, var(--color-ink)); }
-.bubble, .bubble *, .message-dialog, .message-dialog * { -webkit-touch-callout: none; }
-.message-dialog, .message-dialog * { -webkit-user-select: none; user-select: none; }
+.bubble, .bubble *, .message-dialog:not(.document-viewer), .message-dialog:not(.document-viewer) * { -webkit-touch-callout: none; }
+.message-dialog:not(.document-viewer), .message-dialog:not(.document-viewer) * { -webkit-user-select: none; user-select: none; }
 @media (pointer: coarse) { .bubble, .bubble * { -webkit-user-select: none; user-select: none; } }
 .file-row { width: min(300px, 100%); gap: 12px; padding: 14px 16px; text-align: start; }
 .file-row .file-details { flex: 1; }

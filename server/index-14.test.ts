@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Part 14 of the server's HTTP API suite; the fixture (one server per file) is server/testing/index-fixture.ts.
 import { EMAIL_TOOLS } from "./email/tools.ts";
 import { readFileSync, rmSync, statSync } from "node:fs";

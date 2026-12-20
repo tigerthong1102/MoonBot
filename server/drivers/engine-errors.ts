@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Plain words for an engine's failure, shared by every driver: an account out of credits, a usage or rate limit, an
 // overloaded or failing service, or any other HTTP refusal names the provider and keeps its own short reason. Each
 // sentence keeps the words classifyError (retry.ts) reads, so retries, account switching and health codes are unchanged.

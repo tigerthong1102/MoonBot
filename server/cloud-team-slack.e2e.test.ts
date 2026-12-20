@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Slack for Team Clouds on a real Team Cloud (docs/team-slack.md). The Admin's part is played here: a session opened
 // for each member through the signed pairing (label "Slack (MausBot Cloud)"), the three routes called with it, and a
 // stand-in Admin that takes the Cloud's signed reports and checks them as the real one does. A channel message becomes

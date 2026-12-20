@@ -1,14 +1,20 @@
-body { overflow: auto; overflow-wrap: anywhere; font-size: 15px; line-height: 1.5; }
+body { margin: 0; overflow: auto; overflow-wrap: anywhere; font-size: 15px; line-height: 1.5; }
 main { max-width: 760px; padding: 24px clamp(16px, 5vw, 48px); margin: auto; }
-header { display:flex; align-items:baseline; flex-wrap:wrap; gap: 12px; padding-bottom: 20px; }
+main:has(> #opc[open]:not([hidden])) {
+  display: flex; flex-direction: column; box-sizing: border-box; height: 100dvh;
+}
+header { flex: none; display:flex; align-items:baseline; flex-wrap:wrap; gap: 12px; padding-bottom: 20px; }
 header span { color: var(--color-ink-secondary); font-size: 13px; }
 summary { cursor: pointer; font-weight: 550; padding-block: 10px; }
-#opc { max-height: calc(100vh - 100px); overflow: auto; padding: 4px; }
+#opc { overflow: auto; padding: 4px; }
+#opc[open] { min-height: min(10rem, 45vh); }
 #opcTitle { font-size: 22px; letter-spacing: -.02em; }
 #opcStatus:empty { display:none; }
 h3,h4 { margin: 12px 0; }
 p { margin-block: 10px; }
 label { display:block; margin: 12px 0; }
+label:has(> input[type=checkbox]) { min-height: 28px; padding-block: 3px; }
+input[type=checkbox] { width: 16px; height: 16px; vertical-align: middle; }
 opc-picker { display:block; margin-top:5px; }
 textarea,input:not([type=checkbox]),select:not([data-select-native],[data-look]) { display:block; font:inherit; color:inherit; width:100%;
   border:1px solid var(--color-hairline); background:var(--color-inset); border-radius:10px; padding:9px 12px; margin-top:5px; }
@@ -60,6 +66,7 @@ pre { white-space:pre-wrap; font:inherit; background:var(--color-raised); paddin
 [data-ken-text] > [data-ken-grid] { overflow:auto; border:1px solid var(--color-hairline); border-radius:9px; font-size:14px; }
 [data-ken-grid] [role=table] { display:table; width:100%; border-collapse:collapse; white-space:nowrap; }
 [data-ken-grid] [role=row] { display:table-row; }
+[data-ken-grid] [role=columnheader] { white-space:normal; overflow-wrap:normal; }
 [data-ken-grid] [role=cell], [data-ken-grid] [role=columnheader] { display:table-cell; padding:7px 6px; }
 [data-ken-grid] [role=row]:nth-of-type(odd) > [role=cell] { background:color-mix(in srgb,var(--color-ink) 3%,transparent); }
 [data-ken-grid] [role=cell]:first-of-type { font-weight:600; }

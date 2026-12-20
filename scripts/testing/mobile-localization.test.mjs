@@ -63,6 +63,7 @@ it("ships complete sign-in, onboarding, permissions, paired-device, chat and Inb
     const current = readPack(row.id);
     const missing = [...keys, ...aliases].filter(key => !current[key]?.trim());
     expect(missing, row.id).toEqual([]);
+    expect(mobileCatalog(row.tag).messages.nextTime, row.id).toBe(current["mobileChat.nextTime"]);
     expect(current["native.accountChat.sign"], row.id).toBe(current["personalInbox.signIn"]);
   }
 });

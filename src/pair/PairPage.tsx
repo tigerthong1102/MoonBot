@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { useEffect, useRef, useState } from "react";
 import { DesktopWorkspaceSwitcher } from "../components/DesktopWorkspaceSwitcher";
 import { productName } from "../lib/brand";

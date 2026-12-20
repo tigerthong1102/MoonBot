@@ -52,9 +52,13 @@ internal fun MausAvatar(
     animated: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
+    if (bodyId != null && bodyId.startsWith("animal-") && AnimalCatalog.contains(androidx.compose.ui.platform.LocalContext.current, bodyId)) {
+        AnimalArt(bodyId, null, modifier.size(size))
+        return
+    }
     if (MausBodies.body(bodyId).id == MausBodies.DEFAULT_ID) {
         androidx.compose.foundation.Image(
-            painter = androidx.compose.ui.res.painterResource(com.openmausbot.companion.R.drawable.startupbot_logo),
+            painter = androidx.compose.ui.res.painterResource(com.openmausbot.companion.R.drawable.startupbot_mascot),
             contentDescription = null,
             modifier = modifier.size(size),
             contentScale = androidx.compose.ui.layout.ContentScale.Fit,

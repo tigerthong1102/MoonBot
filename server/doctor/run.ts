@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Only the data directory owner holding its lease may apply repairs. Unsupported data formats block all repairs.
 import { statSync } from "node:fs";
 

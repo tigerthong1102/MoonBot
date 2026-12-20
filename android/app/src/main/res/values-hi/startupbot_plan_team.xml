@@ -21,6 +21,6 @@
     <string name="team_wait">काम जारी है…</string>
     <string name="team_note">पाँच समीक्षाएँ और एक सारांश। हर चरण खुद शुरू करें।</string>
     <string name="team_auto">Ken टीम और मॉडल चुनता है</string>
-    <string name="team_auto_note">हर चरण को मंज़ूरी दें। अधिकतम सात चरण।</string>
+    <string name="team_auto_note">हर चरण को मंज़ूरी दें। अधिकतम 11 चरण।</string>
     <string name="team_audit">स्वतंत्र जाँच</string>
 </resources>

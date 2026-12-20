@@ -1,4 +1,5 @@
 #!/bin/sh
+# Modified for StartupBot.
 # StartupBot on a server of your own: checks the server, then installs the StartupBot server with HTTPS on your domain.
 # Running it again repairs or updates the install and never touches your data.
 #

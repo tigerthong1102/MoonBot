@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { Check, ChevronRight, Users } from "lucide-react";
 import { useState, type KeyboardEvent } from "react";
 

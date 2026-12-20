@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The full server in each place a Live call starts from, with Azure chosen: who gets through to Azure, who is refused and
 // what they read. A disposable home and a made-up key. The server's fetch is a stub that notes where it would have gone,
 // so nothing leaves this machine, and a caller who gets through ends at the stub's 503. A shared company workspace has its

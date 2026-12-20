@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import type { CompanionAccountState } from "../types/ogb";
 import { t } from "./i18n";
 import { companionPairingRoute, type CompanionEndpoint, type CompanionPairingRouteMode, type CompanionPairingRouteSource } from "./companion-pairing";

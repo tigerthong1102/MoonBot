@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Windows CUA smoke: the staged win32 SDK bundle loads through the packaged
 // app's env-var redirect, and one embedded driver host starts and stops. Run it
 // after `pnpm build:cua:win`.

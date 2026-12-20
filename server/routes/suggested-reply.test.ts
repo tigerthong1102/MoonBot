@@ -57,6 +57,26 @@ function deps(jobs: ReturnType<typeof sideJobs>["jobs"], over: Partial<Suggested
 }
 
 describe("POST /api/suggested-reply", () => {
+  it("checks the bot and task before reading even an ordinary follow-up in a private lesson", async () => {
+    const { jobs } = sideJobs([]);
+    const { context, sent } = request({ botId: "claude", threadId: "t", after: "b1" });
+    await createSuggestedReplyRoutes(deps(jobs, {
+      enabled: (botId, threadId) => botId !== "claude" || threadId !== "t",
+      messages: () => { throw new Error("read a private lesson"); },
+    }))(context);
+    expect(sent).toEqual({ status: 200, body: { text: null } });
+  });
+
+  it("keeps a lesson step out of the suggestion model even before a binding is saved", async () => {
+    const { jobs } = sideJobs([]);
+    const { context, sent } = request({ botId: "claude", threadId: "t", after: "b1" });
+    await createSuggestedReplyRoutes(deps(jobs, {
+      messages: () => rows.map(row => row.id === "u1" ? { ...row, text: " /learn --step Pack every parcel twice" } : row),
+      writer: () => { throw new Error("requested a suggestion for a lesson"); },
+    }))(context);
+    expect(sent).toEqual({ status: 200, body: { text: null } });
+  });
+
   it("asks the bot's own engine on its smallest model, with only the last exchange", async () => {
     const claude = engine("claude", "claudeAgent", { default: "claude-opus-5-5", options: [{ id: "claude-opus-5-5", label: "Opus" }, { id: "claude-haiku-5-5", label: "Haiku" }] });
     const { jobs } = sideJobs([claude.instance]);

@@ -1,4 +1,4 @@
-// No computer and no shell: a fake command runner answers the fixed commands, and a clock that only moves when told.
+/* Modified for StartupBot. */ // No computer and no shell: a fake command runner answers the fixed commands, and a clock that only moves when told.
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

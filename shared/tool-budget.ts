@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 /** The most tools one Chat Completions request may carry: OpenAI-compatible endpoints refuse more than 128. */
 export const CHAT_TOOL_LIMIT = 128;
 

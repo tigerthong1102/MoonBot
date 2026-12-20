@@ -1,5 +1,5 @@
 {
-  "source": "1ba3985aa9cac1058b63f9852510e88103649cc7c9adede25a45b86706598c01",
+  "source": "c812389535b91123b46681b7f5b92a8beea9790c4caf74199e5e185c734bbb85",
   "desktop": {
     "brand.slogan": "Ẹ dá ẹgbẹ́ AI yín sílẹ̀",
     "native.accountChat.deviceLogin": "Ṣí àkọọ́lẹ̀ tàbí wọlé",
@@ -10,7 +10,7 @@
     "native.accountChat.legacyCode": "Fi kóòdù ránṣẹ́ nípasẹ̀ ímeèlì (fún àwọn àkọọ́lẹ̀ tí kò ní ọ̀rọ̀ aṣínà nìkan)",
     "native.accountChat.accountSecurity": "Ààbò àkọọ́lẹ̀",
     "personalInbox.signIn": "Wọlé",
-    "native.accountChat.saving": "Fi àwọn ìjíròrò pamọ́ sínú àkọọ́lẹ̀ mi (ó pọn dandan)",
+    "native.accountChat.saving": "A máa ń fi àwọn ìjíròrò yín pamọ́ sínú àkọọ́lẹ̀ yín láìfọwọ́ṣe. Èyí jẹ́ dandan.",
     "native.accountChat.codeLabel": "Kóòdù ímeèlì",
     "cloudBuy.signIn.codeLabel": "Ẹ tẹ kóòdù oníǹkà 8 tí a fi ránṣẹ́ sí {email}",
     "cloudBuy.signIn.invalidEmail": "Ẹ tẹ àdírẹ́sì ímeèlì bíi name@example.com.",
@@ -42,7 +42,7 @@
     "native.accountChat.code": "Ẹ ṣàyẹ̀wò kóòdù náà tàbí kí ẹ béèrè fún òmíràn.",
     "native.accountChat.denied": "Àkọọ́lẹ̀ yìí kò ní àṣẹ láti lo iṣẹ́ náà.",
     "native.accountChat.expired": "Àkókò tí ẹ fi wọlé ti parí. Ẹ ti fèrèsé yìí, kí ẹ sì tún “Àkọọ́lẹ̀ fóònù” ṣí láti wọlé.",
-    "native.accountChat.balance": "Owó tó kù nínú àkọọ́lẹ̀ yín kò tó. Ẹ fi fóònù yín ṣàyẹ̀wò bí ẹ ṣe lo iṣẹ́ náà.",
+    "native.accountChat.balance": "Owo tó wà nínú àkọọ́lẹ̀ StartupBot yín kò tó fún ìjíròrò yìí. Àṣẹ́kù owó inú àkọọ́lẹ̀ API ti ara yín wà lọ́tọ̀.",
     "native.accountChat.limit": "Àwọn ìbéèrè ti pọ̀ jù. Ẹ tún gbìyànjú nígbà míì.",
     "native.accountChat.unavailable": "A kò lè sopọ̀. Ẹ ṣàyẹ̀wò ìsopọ̀ nẹ́tíwọ́ọ̀kì yín, kí ẹ sì tún gbìyànjú.",
     "native.accountChat.uncertain": "A kò tíì rí ìmúdájú pé ìfiránṣẹ́ náà dé. Ẹ yan “Tún ojú ìwé ṣí”. Kìkì tí ẹ kò bá rí i ni kí ẹ tún fi ìfiránṣẹ́ kan náà ránṣẹ́.",
@@ -52,7 +52,23 @@
     "native.accountChat.confirm": "Ṣé ẹ fẹ́ jáde kúrò nínú àkọọ́lẹ̀ yín lórí kọ̀ǹpútà yìí? Èyí lè dá àwọn iṣẹ́ AI tí a ti ṣètò àkókò fún nínú àkọọ́lẹ̀ yín dúró fún ìgbà díẹ̀. Láti parí àkókò lílò yìí nìkan lórí kọ̀ǹpútà yìí, ẹ ti fèrèsé náà láìjáde kúrò nínú àkọọ́lẹ̀ yín.",
     "native.accountChat.opening": "Ẹ ṣí iṣẹ́ yìí lórí fóònù yín.",
     "native.accountChat.empty": "Ẹ bẹ̀rẹ̀ ìjíròrò níbí tàbí lórí fóònù yín.",
-    "native.menu.accountChat": "Àkọọ́lẹ̀ fóònù"
+    "native.menu.accountChat": "Àkọọ́lẹ̀ fóònù",
+    "native.accountChat.reportTokens": "Àpapọ̀ àwọn token",
+    "native.accountChat.reportInput": "Token ìwọlé",
+    "native.accountChat.reportOutput": "Token ìjáde",
+    "native.accountChat.reportModels": "Gẹ́gẹ́ bí àwòṣe AI",
+    "native.accountChat.reportPeriod": "Àkókò yìí",
+    "native.accountChat.reportLifetime": "Láti ìbẹ̀rẹ̀",
+    "native.accountChat.reportToday": "Òní (UTC)",
+    "native.accountChat.closeReport": "Pa dé",
+    "native.accountChat.reportTitle": "Owó tó kù àti ìlò",
+    "native.accountChat.reportAvailable": "Owó tó wà fún lílo AI",
+    "native.accountChat.reportExpires": "Ìgbà tí owó tó kàn yóò pàdánù ìwúlò rẹ̀",
+    "native.accountChat.reportSettled": "Owó ìlò tí a ti fìdí rẹ̀ múlẹ̀",
+    "native.accountChat.reportPending": "Owó tí a dá dúró fún ìgbà díẹ̀",
+    "native.accountChat.reportOwn": "Lílo kọ́kọ́rọ́ API ti yín fúnra yín lónìí (UTC)",
+    "native.accountChat.reportPrior": "Owó tí OpenRouter ṣì dá dúró láti ṣáájú òní (UTC)",
+    "native.accountChat.reportMissing": "A kò lè gba dátà náà"
   },
   "mobile": {
     "mobile_email": "Ímeèlì",
@@ -69,7 +85,7 @@
     "mobile_device_pending": "Ẹ fọwọ́ sí lílo ẹ̀rọ náà nínú aṣàwákiri yín, kí ẹ sì padà síbí láti tún yan “Wọlé”.",
     "mobile_account_security": "Ààbò àkọọ́lẹ̀",
     "mobile_sign_in": "Wọlé",
-    "mobile_save_history": "Fi àwọn ìjíròrò pamọ́ sínú àkọọ́lẹ̀ mi (ó pọn dandan)",
+    "mobile_save_history": "A máa ń fi àwọn ìjíròrò yín pamọ́ sínú àkọọ́lẹ̀ yín láìfọwọ́ṣe. Èyí jẹ́ dandan.",
     "mobile_otp": "Kóòdù ímeèlì",
     "mobile_standalone_chat": "Ẹ ṣe ìjíròrò láìsí kọ̀ǹpútà",
     "mobile_browser_unavailable": "Ẹ fi aṣàwákiri sórí fóònù yín láti ṣí ìjíròrò.",
@@ -98,6 +114,9 @@
     "mobile_import_text_description": "Fi ọ̀rọ̀ láti inú fáìlì .txt, .md tàbí .csv kún ìfiránṣẹ́ tí ẹ ń kọ",
     "mobile_import_text_format": "Ẹ yan fáìlì .txt, .md tàbí .csv tó ní ọ̀rọ̀ tó bá ìlànà UTF-8 mu.",
     "mobile_import_text_limit": "Ìwọ̀n ìfiránṣẹ́ tí ẹ ń kọ, pẹ̀lú ọ̀rọ̀ tí ẹ gbé wọlé, kò gbọ́dọ̀ ju 8 KiB lọ.",
-    "mobile_import_text_failed": "A kò lè ka fáìlì yìí."
+    "mobile_import_text_failed": "A kò lè ka fáìlì yìí.",
+    "mobile_computer_options": "Ẹ lè lo kọ̀ǹpútà tí a ti so pọ̀ (títí kan kọ̀ǹpútà orí àwọsánmà) tàbí kí ẹ gba StartupBot Desktop sílẹ̀.",
+    "mobile_copy_link": "Da ìjápọ̀ náà kọ",
+    "mobile_computer_needed": "Ẹ nílò kọ̀ǹpútà láti ṣe iṣẹ́ yìí."
   }
 }

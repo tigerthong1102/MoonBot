@@ -14,28 +14,14 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Compare upstream
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Inspect original objects in a separate store without merging or running them
         run: |
-          git fetch --no-tags https://github.com/milind-soni/OpenMausBot.git main:refs/remotes/upstream/main
-          base=$(git merge-base HEAD upstream/main)
-          {
-            echo '## Upstream changes'
-            echo "Common ancestor: $base"
-            echo "Commits ahead of this branch: $(git rev-list --count HEAD..upstream/main)"
-            echo '### Commits'
-            git log --oneline "$base"..upstream/main
-            echo '### License and dependency changes'
-            git diff --stat "$base" upstream/main -- LICENSE LICENSING.md NOTICE third_party enterprise pnpm-lock.yaml package.json
-            echo '### Merge conflict preview'
-            if preview=$(git merge-tree --write-tree HEAD upstream/main); then
-              echo 'No merge conflicts detected.'
-            else
-              status=$?
-              if [ "$status" -ne 1 ]; then exit "$status"; fi
-              printf '%s\n' "$preview"
-            fi
-            echo '### Recent releases'
-            gh api repos/milind-soni/OpenMausBot/releases --jq '.[0:5][] | [.tag_name,.published_at,.html_url] | @tsv'
-          } >> "$GITHUB_STEP_SUMMARY"
+          set -euo pipefail
+          src=$(mktemp -d)
+          git init --bare "$src"
+          url=https://github.com/milind-soni/OpenMausBot.git
+          prior=$(python3 -c 'import json; print(json.load(open("compliance/policy.json"))["previousOriginal"])')
+          git -C "$src" fetch --no-tags --depth=1 "$url" main:refs/heads/incoming "$prior"
+          git -C "$src" diff -l20000 -M -C --find-copies-harder --name-status "$prior" incoming > "$RUNNER_TEMP/paths"
+          echo "Incoming $(git -C "$src" rev-parse incoming), $(wc -l < "$RUNNER_TEMP/paths") changed paths." >> "$GITHUB_STEP_SUMMARY"
+          python3 -I -B compliance/guard.py watch --repo "$src" --head incoming

@@ -6,8 +6,8 @@ export const EVENTS = "/api/events";
 export function allowed(method, target) {
   if (typeof target !== "string" || target.length > 2048 || /[^!-~]|[#\\]/.test(target)) return false;
   const [path] = target.split("?");
-  if (method === "POST") return target === PAIR || /^\/api\/(bots|groups)\/[\w-]+\/(messages|interrupt)$/.test(target);
-  return method === "GET" && (/^\/api\/(health|config|bots|events|companion\/endpoints|team-map)$/.test(path)
+  if (method === "POST") return target === PAIR || /^\/api\/(bots|groups)\/[\w-]+\/(messages|interrupt|read)$/.test(target);
+  return method === "GET" && (/^\/api\/(health|config|instances|routines|bots|events|companion\/endpoints|team-map)$/.test(path)
     || /^\/api\/threads\/[\w-]+\/messages$/.test(path));
 }
 export const validBearer = value => typeof value === "string" && /^Bearer omb_[\w-]{43}$/.test(value);

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // pi's MCP client: pi core ships none ("does not include built-in MCP"), so this extension, loaded with
 // `-e`, mounts every server in the OMB_MCP_CONFIG file as pi tools. OpenMausBot's proxies speak raw
 // JSON-RPC 2.0 over stdio, one frame per line, without Content-Length framing.

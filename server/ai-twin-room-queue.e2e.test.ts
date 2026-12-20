@@ -4,10 +4,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { expect, it } from "vitest";
+import { openSse } from "./testing/sse.ts";
 import { launchVerificationServer } from "../scripts/control-omb.ts";
 import { AI_TWIN_DELEGATION_PATH, AI_TWIN_FORGET_MANY_PATH, AI_TWIN_LESSONS_PATH, AI_TWIN_PATH, type AiTwinView } from "../shared/ai-twin.ts";
 
-it.each(["grant", "lessons"])("queues an approved Twin reply and cancels it when %s is revoked", async (revocation) => {
+it.each(["grant", "lessons", "checkpoint"])("queues an approved Twin reply and cancels it when %s changes", async (revocation) => {
   const work = mkdtempSync(join(tmpdir(), "startupbot-twin-room-"));
   const gate = join(work, "finish");
   const prompts = join(work, "prompts");
@@ -95,12 +96,21 @@ it.each(["grant", "lessons"])("queues an approved Twin reply and cancels it when
 
     rmSync(gate);
     await hold("Hold the room before the revoked Twin reply");
+    const combinedId = randomUUID();
+    const share = () => send("/council --board-twin Check the brief", combinedId);
+    const ticketForBoard = await (await share()).json() as { queueId: string };
+    expect(ticketForBoard).toMatchObject({ queued: true, queueId: expect.any(String) });
+    expect(await (await share()).json()).toMatchObject({ queued: true, queueId: ticketForBoard.queueId });
     const revokedSendId = randomUUID();
     const pending = await send(`@AI Twin ${otherQuestion}`, revokedSendId);
     expect(pending.status).toBe(202);
     expect(await pending.json()).toMatchObject({ queued: true, queueId: expect.any(String) });
     const revokedLesson = current.lessons!.find((lesson) => lesson.question === otherQuestion)!.id;
-    if (revocation === "grant") await view(AI_TWIN_DELEGATION_PATH, "PATCH", {
+    if (revocation === "checkpoint") {
+      expect((await request(groupPath + "/tasks/" + group.threadId, "PATCH", {
+        kenBrief: { at: 0, progress: "Updated quote", blocker: "Expired bid", next: "Get a fresh quote" },
+      })).status).toBe(200);
+    } else if (revocation === "grant") await view(AI_TWIN_DELEGATION_PATH, "PATCH", {
       ...revisions(), room: group.id, lesson: revokedLesson, enabled: false,
     });
     else await view(AI_TWIN_FORGET_MANY_PATH, "DELETE", {
@@ -112,6 +122,19 @@ it.each(["grant", "lessons"])("queues an approved Twin reply and cancels it when
     expect(after.filter((row) => row.from?.name === "AI Twin")).toHaveLength(1);
     expect(after.some((row) => row.text?.includes(otherQuestion) || row.text === otherAnswer)).toBe(false);
     expect(startedPrompts()).not.toContain(otherQuestion);
+    if (revocation === "checkpoint") {
+      const stream = await openSse(fixture.info.url + "/api/events", { origin: fixture.info.url });
+      try {
+        const sent = await send(`@AI Twin ${question}`);
+        const { message } = await sent.json() as { message: { id: string } };
+        expect(message.id).toBeTruthy();
+        await stream.until(frame => frame.kind === "message" && frame.message.replyToId === message.id);
+        const reply = stream.frames.findIndex(frame => frame.kind === "message" && frame.message.replyToId === message.id);
+        await expect.poll(() => stream.frames.slice(reply + 1).some(frame => frame.kind === "group" &&
+          frame.group.id === group.id && frame.group.tasks.some((task: { threadId: string; kenPulse?: string }) =>
+            task.threadId === group.threadId && task.kenPulse === "reply")), { timeout: 5000 }).toBe(true);
+      } finally { stream.close(); }
+    }
   } finally {
     await fixture.close();
     rmSync(work, { recursive: true, force: true });

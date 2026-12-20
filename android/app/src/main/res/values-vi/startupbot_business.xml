@@ -36,4 +36,8 @@
     <string name="ken_expires">Hết hạn</string>
     <string name="ken_forget">Xóa bản lưu và dừng các bước tiếp theo?</string>
     <string name="ken_unavailable">Không thể mở tác vụ đã lưu. Hãy làm mới rồi thử lại.</string>
+    <string name="ken_market_area">Vùng phục vụ · quốc gia, địa phương và phạm vi giao hàng</string>
+    <string name="ken_market_title">Đối thủ</string>
+    <string name="ken_market_ask">Nhờ Ken đề xuất</string>
+    <string name="ken_market_prompt">Chỉ đề xuất bên bán phục vụ khu vực này. Với mỗi bên, trích một dòng từ đề bài (? Tên | ◇ | bằng chứng về khu vực phục vụ). Chưa rõ thì hỏi lại.</string>
 </resources>

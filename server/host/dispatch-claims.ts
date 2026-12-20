@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 export type DispatchClaims<Claim extends { id: string }> = Map<string, Claim> & {
   released(threadId: string): Promise<void>;
 };

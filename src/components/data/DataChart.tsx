@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { useEffect, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
 import type { Result } from "vega-embed";

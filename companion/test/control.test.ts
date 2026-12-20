@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { request, type Server } from "node:http";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 

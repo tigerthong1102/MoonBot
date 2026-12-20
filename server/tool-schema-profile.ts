@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A provider's limits on one tool's parameters schema. Fitting keeps the schema the model reads under them; the server
 // still validates every call against its own full schema.
 import { SHORT_DESCRIPTIONS } from "./drivers/agents-media-short-descriptions.ts";

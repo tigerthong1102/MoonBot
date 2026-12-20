@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A turn may write only into its audience and read only what that entire audience may read.
 // A process shared by conversations must respect the same audience boundary.
 import { mayRead, TEAM_AUDIENCE, type Audience } from "../audience.ts";

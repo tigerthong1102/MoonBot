@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { SnoozeBotNotifications } from "../SnoozeBotNotifications";
 import { requestNotificationPermission } from "@/lib/notify";
 import { t } from "@/lib/i18n";

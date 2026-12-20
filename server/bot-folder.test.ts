@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Test isolation is provided by server/testing/setup.ts's per-file throwaway HOME.
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";

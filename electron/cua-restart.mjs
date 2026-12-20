@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Computer control's helper can die while the app runs. It is started again by itself a bounded number of times, and
 // what is true meanwhile is what readiness says.
 export const HELPER_RESTARTING = "Computer control stopped because its helper crashed. StartupBot is restarting it.";

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // bots.json and groups.json (registry-store.ts). The Store takes one it cannot read for an empty list, and the next save
 // writes over it. Fixed only from a whole copy the server itself wrote after the damaged file: the temp file of a save
 // that was interrupted after it was written and before it was renamed. Otherwise a copy of the damaged

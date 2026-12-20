@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A customer-run server: everything MausBot's control plane (the Admin) may run on it, ask of it and learn from it.
 // This one file is the whole list, for a security reviewer to read. The connector enforces it on the server itself,
 // whatever the Admin sends: a job, a request or a reported field that is not written here does not exist in this mode.

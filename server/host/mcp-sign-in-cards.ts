@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A chat's Sign in card for an MCP server: the connector card every client already draws, with source "mcp". The
 // sign-in's owner is the card (cardOwner), so any device that can see the card may follow it and a second tap reuses the
 // waiting sign-in. Its end settles the card and resumes the bot even when nobody polls. The authorization URL carries the

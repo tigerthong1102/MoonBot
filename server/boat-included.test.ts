@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Cloud Pro's included Boat computers, over HTTP against one stub that plays
 // both Boat (/boat) and the Admin's relay (/relay). The relay knows only the
 // Admin's account, so the person's own key must never reach it and the

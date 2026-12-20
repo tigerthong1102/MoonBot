@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A stub executable records the environment the CLI probe and the Claude update hand it. Disposable home; no network.
 import { randomBytes } from "node:crypto";
 import { spawn, type ChildProcess } from "node:child_process";

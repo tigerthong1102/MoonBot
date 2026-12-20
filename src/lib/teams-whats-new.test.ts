@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { describe, expect, it } from "vitest";
 import type { CloudAccountState } from "../../electron/cloud-account.mjs";
 import { createTeamAction } from "./teams-whats-new";

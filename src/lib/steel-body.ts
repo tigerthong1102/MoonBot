@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 const files = import.meta.glob<string>("../assets/startupbot/*.{webp,png}", { eager: true, query: "?url", import: "default" });
 
 export interface SteelImage { body: string; px: number; url: string }

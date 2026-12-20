@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // @vitest-environment happy-dom
 // happy-dom runs no script in the frame, so the View is played by message events whose source is its window.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

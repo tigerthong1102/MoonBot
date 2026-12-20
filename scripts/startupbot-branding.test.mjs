@@ -1,4 +1,5 @@
-import { readFileSync } from "node:fs";
+// Modified for StartupBot.
+import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
 import { createHash } from "node:crypto";
@@ -7,9 +8,27 @@ import { inflateSync } from "node:zlib";
 const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url));
 
 describe("StartupBot distribution branding", () => {
+  it("keeps attribution distinct from product copy, sponsorship and account service routing", () => {
+    const readme = read("README.md").toString();
+    expect(readme).toContain("OpenMausBot contributors");
+    expect(readme).not.toMatch(/SupaMaus cursor|MausBot mascots/i);
+    expect(JSON.parse(read("connector/package.json")).description).not.toMatch(/mausbot|supamaus/i);
+    expect(read("apps/docs/README.md").toString()).not.toMatch(/openmausbot\.com/i);
+    const funding = new URL("../.well-known/funding-manifest-urls", import.meta.url);
+    if (existsSync(funding)) expect(readFileSync(funding, "utf8")).not.toMatch(/mausbot|supamaus/i);
+    expect(read("apps/ai-pilot/cloudflare-pilot-handoff.mjs").toString()).not.toMatch(/https?:\/\/[^/]*mausbot/i);
+  });
+
   it("retains the exact artwork supplied by the owner", () => {
     expect(createHash("sha256").update(read("branding/startupbot-original.png")).digest("hex"))
       .toBe("50cbd625f00cebbd62a565be45897b1ef0f365a2b12472d298e42faf840bc310");
+  });
+
+  it("keeps the mascot distinct from the launcher and preserves the owner artwork", () => {
+    expect(createHash("sha256").update(read("branding/startupbot-mascot.png")).digest("hex"))
+      .toBe("43dac864d40aea6f6aa6b7036be66fc2b39c35222f212f6ed3286a5296918634");
+    expect(read("public/startupbot-mascot-192.png")).toEqual(read("src/assets/startupbot/cursor-192.png"));
+    expect(read("public/startupbot-mascot-192.png")).not.toEqual(read("public/startupbot-icon-192.png"));
   });
 
   const expectPng = (bytes, size) => {

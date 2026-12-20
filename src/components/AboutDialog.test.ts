@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -17,13 +18,15 @@ afterEach(() => {
 });
 
 describe("About", () => {
-  it("shows the localized slogan and the license", () => {
+  it("shows the localized slogan and only the close action", () => {
     const page = { location: { host: "127.0.0.1:8799" } };
     expect(about(page)).toContain("Build Your AI Team");
     setLocale("vi");
     const html = about(page);
     expect(html).toContain("Xây dựng đội ngũ AI của bạn");
-    expect(html).toContain("Apache 2.0");
+    expect(html).not.toMatch(/GitHub|Tài liệu|Phát hành|Apache 2\.0|<a\b/);
+    expect(html.match(/<button\b/g)).toHaveLength(1);
+    expect(html).toContain(">Đóng</button>");
   });
 
   it("in the app on this computer, shows the app's own version on one line", () => {

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The one-time move that makes the person's own Cloud their only home. cloud-send.mjs carries everything; this runs it
 // once, in phases, and keeps where it is in one journal (userData/one-home.json), so each launch goes on from there:
 //

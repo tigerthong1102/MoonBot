@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -231,21 +232,38 @@ async function connect(url: string) {
       await toggleWrap(index);
       await expect.poll(wraps).toEqual(snippets.map(() => "false"));
     }
-    const feedbackLayout = () => evaluate(`(() => { const card=${blocks}[0]; const button=card.querySelector(${JSON.stringify(MENU)}); const c=card.getBoundingClientRect(), b=button.getBoundingClientRect(); return {height:c.height,buttonWidth:b.width,buttonHeight:b.height,left:b.left-c.left,top:b.top-c.top}; })()`);
-    const beforeFeedback = await feedbackLayout();
+    const feedbackLayout = `(() => { const card=${blocks}[0]; const button=card.querySelector(${JSON.stringify(MENU)}); const c=card.getBoundingClientRect(), b=button.getBoundingClientRect(); return {height:c.height,buttonWidth:b.width,buttonHeight:b.height,left:b.left-c.left,top:b.top-c.top}; })()`;
+    const beforeFeedback = await evaluate(feedbackLayout);
+    const checkFeedback = async (expected: string) => {
+      await evaluate(`(() => {
+        const card = ${blocks}[0];
+        const copy = card.querySelector(${JSON.stringify(COPY)});
+        window.fixtureFeedback = null;
+        copy.addEventListener('click', () => {
+          const observer = new MutationObserver(() => {
+            const status = card.querySelector('[role="status"]');
+            if (!status) return;
+            window.fixtureFeedback = {
+              text: status.textContent, label: copy.getAttribute('aria-label'), layout: ${feedbackLayout}
+            };
+            observer.disconnect();
+          });
+          observer.observe(card, { childList: true, characterData: true, subtree: true });
+        }, { capture: true, once: true });
+      })()`);
+      await tap(0, "copy");
+      await expect.poll(() => evaluate("window.fixtureFeedback"), { timeout: 5_000 })
+        .toEqual({ text: expected, label: expected, layout: beforeFeedback });
+    };
     // Both ways to copy refuse: the clipboard API, and the legacy execCommand a phone on plain http falls back to.
     await evaluate(`Object.defineProperty(navigator.clipboard, 'writeText', { configurable:true,value:async()=>{throw new Error('fixture denial');} }); Object.defineProperty(document, 'execCommand', { configurable:true,value:()=>false }); true`);
-    await tap(0, "copy");
-    await expect.poll(() => evaluate(`${blocks}[0].querySelector('[role="status"]')?.textContent`)).toBe("Could not copy");
-    expect(await feedbackLayout()).toEqual(beforeFeedback);
+    await checkFeedback("Could not copy");
     receipts.failureFeedback = true;
     await evaluate(`Object.defineProperty(navigator.clipboard, 'writeText', { configurable:true,value:window.fixtureClipboardWrite }); delete document.execCommand; true`);
-    await tap(0, "copy");
-    await expect.poll(() => evaluate(`${blocks}[0].querySelector('[role="status"]')?.textContent`)).toBe("Copied to clipboard");
-    expect(await feedbackLayout()).toEqual(beforeFeedback);
+    await checkFeedback("Copied to clipboard");
     receipts.successFeedback = true;
     await expect.poll(() => evaluate(`${blocks}[0].querySelector('[role="status"]')?.textContent ?? null`), { timeout: 5_000 }).toBe(null);
-    expect(await feedbackLayout()).toEqual(beforeFeedback);
+    expect(await evaluate(feedbackLayout)).toEqual(beforeFeedback);
     receipts.feedbackLayoutStable = true;
     await request("Emulation.setTouchEmulationEnabled", { enabled: false });
     await request("Emulation.setDeviceMetricsOverride", { width: 1100, height: 900, deviceScaleFactor: 1, mobile: false });

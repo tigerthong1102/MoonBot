@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A real server booted as a Cloud home with no maintainer flag, and the real outbound connector on the Mac side. No guest
 // can connect, so what a guest left behind is written into the records while the server is stopped.
 import { randomBytes, randomUUID } from "node:crypto";

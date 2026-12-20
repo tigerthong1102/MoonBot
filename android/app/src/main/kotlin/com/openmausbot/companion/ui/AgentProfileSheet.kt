@@ -1,6 +1,8 @@
 // Modified for StartupBot; original copyright and license retained.
 package com.openmausbot.companion.ui
 
+import com.openmausbot.companion.ProductAnalytics
+
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -86,6 +88,7 @@ import kotlinx.coroutines.withContext
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun AgentProfileSheet(bot: Bot, modelOnly: Boolean = false, onDismiss: () -> Unit, onOpenOverview: (String) -> Unit) {
+    androidx.compose.runtime.LaunchedEffect(Unit) { ProductAnalytics.log(ProductAnalytics.Event.Agent) }
     val environment = LocalCompanion.current
     val session = environment.session
     val state by session.state.collectAsState()
@@ -344,6 +347,27 @@ internal fun AgentProfileSheet(bot: Bot, modelOnly: Boolean = false, onDismiss: 
                             state = MausState.HAPPY,
                             contentDescription = stringResource(R.string.ui_avatar_96, current.name),
                         )
+                    }
+
+                    AnimalSelector(
+                        selected = current.mascotBody.takeIf { current.avatarCrop == null || current.avatarCrop == AvatarCrop.MASCOT },
+                        enabled = !busy,
+                    ) { id ->
+                        busy = true
+                        scope.launch {
+                            try {
+                                val updated = session.updateProfile(
+                                    BotProfilePatch(avatarCrop = AvatarCrop.MASCOT, mascotBody = id), liveBot(),
+                                )
+                                if (updated != null) {
+                                    val pickedCrop = updated.avatarCrop ?: AvatarCrop.MASCOT
+                                    form = form.copy(crop = pickedCrop)
+                                    baseline = baseline.copy(crop = pickedCrop)
+                                }
+                            } finally {
+                                busy = false
+                            }
+                        }
                     }
 
                     SingleChoiceSegmentedButtonRow(

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { createContext, useContext, useId, useState, type ComponentProps, type ReactNode } from "react";
 import { ArrowUpRight, Check, ChevronRight, Copy, X } from "lucide-react";
 import { cn } from "@/lib/cn";

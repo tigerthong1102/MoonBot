@@ -1,5 +1,5 @@
 {
-  "source": "1ba3985aa9cac1058b63f9852510e88103649cc7c9adede25a45b86706598c01",
+  "source": "c812389535b91123b46681b7f5b92a8beea9790c4caf74199e5e185c734bbb85",
   "desktop": {
     "brand.slogan": "Ku kafa tawagarku ta AI",
     "native.accountChat.deviceLogin": "A buɗe asusu ko a shiga",
@@ -10,7 +10,7 @@
     "native.accountChat.legacyCode": "A aika da lamba ta imel (ga asusun da ba su da kalmar sirri kawai)",
     "native.accountChat.accountSecurity": "Tsaron asusu",
     "personalInbox.signIn": "A shiga",
-    "native.accountChat.saving": "A adana tattaunawa a asusuna (wajibi ne)",
+    "native.accountChat.saving": "Ana adana hirarraki a asusunku ta atomatik. Wannan wajibi ne.",
     "native.accountChat.codeLabel": "Lamba ta imel",
     "cloudBuy.signIn.codeLabel": "Ku shigar da lamba mai lambobi 8 da aka aika zuwa {email}",
     "cloudBuy.signIn.invalidEmail": "Ku shigar da adireshin imel kamar name@example.com.",
@@ -42,7 +42,7 @@
     "native.accountChat.code": "Ku duba lambar ko ku nemi wata.",
     "native.accountChat.denied": "Wannan asusun ba shi da izinin shiga.",
     "native.accountChat.expired": "Lokacin zamanku ya ƙare. Ku rufe wannan taga ku sake buɗe “Asusun wayar hannu” don shiga.",
-    "native.accountChat.balance": "Ragowar kuɗin asusunku bai isa ba. Ku duba yadda kuka yi amfani da sabis ɗin a wayarku.",
+    "native.accountChat.balance": "Kuɗin da ke asusunku na StartupBot bai isa wannan tattaunawar ba. Kuɗin asusunku na API na kashin kanku daban yake.",
     "native.accountChat.limit": "Buƙatu sun yi yawa. Ku sake gwadawa daga baya.",
     "native.accountChat.unavailable": "An kasa haɗawa. Ku duba haɗin intanet ɗinku ku sake gwadawa.",
     "native.accountChat.uncertain": "Ba a tabbatar da isar saƙon ba. Ku zaɓi “A sabunta”. Sai idan saƙon bai bayyana ba ku sake aika wannan saƙon.",
@@ -52,7 +52,23 @@
     "native.accountChat.confirm": "Kuna son fita daga asusunku a wannan kwamfutar? Hakan na iya sa ayyukan AI da aka saita lokacin gudanar da su a asusunku su tsaya na ɗan lokaci. Don kawo ƙarshen wannan zaman kaɗai a kwamfutar nan, ku rufe tagar ba tare da fita daga asusun ba.",
     "native.accountChat.opening": "Ku buɗe wannan aikin a wayarku.",
     "native.accountChat.empty": "Ku fara tattaunawa a nan ko a wayarku.",
-    "native.menu.accountChat": "Asusun wayar hannu"
+    "native.menu.accountChat": "Asusun wayar hannu",
+    "native.accountChat.reportTokens": "Jimillar token",
+    "native.accountChat.reportInput": "Token na shigarwa",
+    "native.accountChat.reportOutput": "Token na fitarwa",
+    "native.accountChat.reportModels": "Bisa samfurin AI",
+    "native.accountChat.reportPeriod": "Wannan zangon",
+    "native.accountChat.reportLifetime": "Tun daga farko",
+    "native.accountChat.reportToday": "Yau (UTC)",
+    "native.accountChat.closeReport": "Rufe",
+    "native.accountChat.reportTitle": "Ragowar kuɗi da amfani",
+    "native.accountChat.reportAvailable": "Kuɗin da ake da su don AI",
+    "native.accountChat.reportExpires": "Wa’adin kuɗi na gaba zai ƙare",
+    "native.accountChat.reportSettled": "Kuɗin amfani da aka tabbatar",
+    "native.accountChat.reportPending": "Kuɗin da aka riƙe na ɗan lokaci",
+    "native.accountChat.reportOwn": "Amfani da makullin API naku na kanku yau (UTC)",
+    "native.accountChat.reportPrior": "Kuɗin da OpenRouter ke riƙe da su har yanzu tun kafin yau (UTC)",
+    "native.accountChat.reportMissing": "Ba a samun bayanai"
   },
   "mobile": {
     "mobile_email": "Imel",
@@ -69,7 +85,7 @@
     "mobile_device_pending": "Ku amince da na’urar a burauzarku, sa’an nan ku dawo nan ku sake zaɓar “A shiga”.",
     "mobile_account_security": "Tsaron asusu",
     "mobile_sign_in": "A shiga",
-    "mobile_save_history": "A adana tattaunawa a asusuna (wajibi ne)",
+    "mobile_save_history": "Ana adana hirarraki a asusunku ta atomatik. Wannan wajibi ne.",
     "mobile_otp": "Lamba ta imel",
     "mobile_standalone_chat": "Tattaunawa ba tare da kwamfuta ba",
     "mobile_browser_unavailable": "Ku girka burauza don buɗe tattaunawa.",
@@ -98,6 +114,9 @@
     "mobile_import_text_description": "A ƙara rubutu daga fayil ɗin .txt, .md ko .csv zuwa daftarin saƙonku",
     "mobile_import_text_format": "Ku zaɓi fayil ɗin .txt, .md ko .csv mai rubutu a ingantaccen tsarin UTF-8.",
     "mobile_import_text_limit": "Girman daftarin saƙonku, har da rubutun da aka shigo da shi, kada ya wuce 8 KiB.",
-    "mobile_import_text_failed": "Ba a iya karanta wannan fayil ɗin ba."
+    "mobile_import_text_failed": "Ba a iya karanta wannan fayil ɗin ba.",
+    "mobile_computer_options": "Za ku iya amfani da kwamfutar da aka haɗa (har da kwamfuta ta girgije) ko ku sauke StartupBot Desktop.",
+    "mobile_copy_link": "Kwafi hanyar haɗi",
+    "mobile_computer_needed": "Ana buƙatar kwamfuta don yin wannan aikin."
   }
 }

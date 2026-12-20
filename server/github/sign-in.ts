@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // GitHub sign-in for the server's own git and GitHub actions: GitHub CLI's device-code login (the person types a code on
 // github.com; nothing is registered by the person or by OpenMausBot), or a pasted fine-grained token, or on This computer
 // the person's own GitHub CLI sign-in, which is only ever read.

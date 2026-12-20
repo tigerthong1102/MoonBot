@@ -1,9 +1,11 @@
+// Modified for StartupBot.
 import { approvalModeFor, type ApprovalMode } from "../shared/approval-mode.ts";
 import { sameModelSelection } from "../shared/thread-model.ts";
 import type { TaskOpenedBy, WireTask } from "../shared/wire.ts";
 import { newId, type ModelSelection } from "./contracts.ts";
 import { mainThread } from "./main-thread.ts";
 import type { BotRecord } from "./store.ts";
+import type { LessonBinding } from "./ken-lesson.ts";
 import type { HandedState } from "./delta-context.ts";
 
 export interface TaskRecord extends Omit<WireTask, TaskWireDerivedKeys> {
@@ -19,9 +21,10 @@ export interface TaskRecord extends Omit<WireTask, TaskWireDerivedKeys> {
   surfaceSource?: "user" | "auto";
   /** Epoch ms a person last wrote here: never a teammate, routine, webhook, the bot itself or a Slack relay. */
   askedAt?: number;
+  kenLesson?: LessonBinding;
 }
 
-export type TaskWirePrivateKeys = "hasStrictTurns" | "strictVariant" | "resumeCursors" | "lastInstanceId" | "handedMessages" | "appliedCompactionId" | "contextFloor" | "lastContextModel" | "surfaceSource" | "askedAt";
+export type TaskWirePrivateKeys = "hasStrictTurns" | "strictVariant" | "resumeCursors" | "lastInstanceId" | "handedMessages" | "appliedCompactionId" | "contextFloor" | "lastContextModel" | "surfaceSource" | "askedAt" | "kenLesson";
 export type TaskWireDerivedKeys = "strictModelVariant" | "surfaceAuto" | "followsBotModel";
 export type TaskWireProjection = Pick<TaskRecord, Exclude<keyof TaskRecord, TaskWirePrivateKeys>> & Pick<WireTask, TaskWireDerivedKeys>;
 export type AssertExact<A, B> = [A] extends [B] ? ([B] extends [A] ? true : never) : never;
@@ -31,7 +34,7 @@ export type TaskWireProjectionIsExact = AssertExact<WireTask, TaskWireProjection
 export const taskWireProjectionIsExact: TaskWireProjectionIsExact = true;
 
 export const TASK_PATCH_FIELDS = [
-  "hasStrictTurns",
+  "hasStrictTurns", "kenLesson",
   "title", "titleMode", "projectId", "modelSelection", "approvalMode", "autoApprove", "alwaysAllow",
   "unread", "heldUnread", "lastReadMessageId", "rewound", "archivedAt", "pinned", "pinnedMessageId", "resumeCursors", "lastInstanceId", "cwd",
   "routineRunId", "surface", "surfaceSource", "snoozedUntil", "link", "linkAuto", "doneWhen", "dueDate", "appliedCompactionId", "contextFloor", "lastContextModel", "usage", "setupRequest", "botApi", "botApiAsOwner", "outside",
@@ -41,7 +44,7 @@ export type TaskPatch = Partial<Pick<TaskRecord, typeof TASK_PATCH_FIELDS[number
 export function toWireTask(task: TaskRecord, botModel: ModelSelection, strictDefault?: ModelSelection): WireTask {
   const { resumeCursors: _resumeCursors, lastInstanceId: _lastInstanceId, handedMessages: _handedMessages,
     appliedCompactionId: _appliedCompactionId, contextFloor: _contextFloor, lastContextModel: _lastContextModel,
-    surfaceSource, hasStrictTurns: _hasStrictTurns, strictVariant: _strictVariant, askedAt: _askedAt, ...stored } = task;
+    surfaceSource, hasStrictTurns: _hasStrictTurns, strictVariant: _strictVariant, askedAt: _askedAt, kenLesson: _kenLesson, ...stored } = task;
   const wire: WireTask = { ...stored, modelSelection: structuredClone(task.modelSelection ?? botModel), followsBotModel: task.modelSelection === undefined };
   if (sameModelSelection(wire.modelSelection, task.modelSelection ? task.strictVariant : strictDefault)) wire.strictModelVariant = true;
   return surfaceSource === "auto" && wire.surface !== undefined ? { ...wire, surfaceAuto: true } : wire;

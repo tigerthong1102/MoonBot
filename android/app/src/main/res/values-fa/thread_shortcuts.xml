@@ -1,0 +1,11 @@
+<resources>
+    <string name="switch_title">جابه‌جایی سریع</string>
+    <string name="switch_saved">برگزیده‌های این دستگاه</string>
+    <string name="switch_recent">اخیراً بازشده</string>
+    <string name="switch_save">افزودن به برگزیده‌ها</string>
+    <string name="switch_remove">حذف از برگزیده‌ها</string>
+    <string name="switch_clear">پاک کردن فهرست اخیر</string>
+    <string name="switch_empty">هنوز گفت‌وگویی نیست</string>
+    <string name="switch_no_match">نتیجه‌ای پیدا نشد</string>
+    <string name="switch_more">گفت‌وگوهای دیگر</string>
+</resources>

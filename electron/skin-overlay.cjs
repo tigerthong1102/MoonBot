@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The native chrome CSS cannot reach (the Windows caption-button overlay accepts no alpha, so opaque hex).
 // Keep in step with src/styles.css and src/lib/skins.ts.
 "use strict";

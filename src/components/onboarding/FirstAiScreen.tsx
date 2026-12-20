@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { useActiveLocale } from "@/lib/use-active-locale";
 import { Globe } from "lucide-react";
 import { ProviderGrid, ProviderPills } from "./ProviderGrid";
@@ -149,7 +150,7 @@ export function FirstAiScreen({ onConnected, onLater, usageData, onUsageData }: 
         {usageData !== null && <label className="mt-8 flex max-w-[420px] cursor-pointer items-start gap-2 text-left text-[12px] leading-[18px] text-ink-secondary">
           <input type="checkbox" data-welcome-usage-data="" checked={usageData} onChange={(event) => onUsageData(event.target.checked)} className="mt-0.5 size-3.5 shrink-0 accent-accent" />
           <span>
-            {t("onboarding.welcome.usageData")}{" · "}
+            {t("onboarding.welcome.usageData")}<br />{t("settings.privacy.usageData.subtitle")}{" · "}
             <a href={PRIVACY_DOCS_URL} target="_blank" rel="noopener noreferrer" className="text-accent-text hover:underline">{t("onboarding.welcome.usageDataLink")}</a>
           </span>
         </label>}

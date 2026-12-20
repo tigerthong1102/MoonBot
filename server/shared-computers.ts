@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { randomUUID, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import type { DeviceLinks, LinkedComputer } from "./device-links.ts";

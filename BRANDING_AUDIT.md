@@ -51,3 +51,46 @@ claimed here. Existing copyright/trademark/distribution gaps remain in LICENSE_G
 HPKE v1 keeps its original domain separator, pinned by both an exact-value
 regression and the independent Apple CryptoKit ciphertext test. Packaging gates
 run credential-envelope compatibility tests before building installers.
+
+## Follow-up on the commercial license review
+
+The earlier table is a historical snapshot. The following findings supersede its rows about display names, artwork and distribution metadata.
+
+- Upstream identifies its names and mascot as marks in [LICENSING.md](https://github.com/milind-soni/OpenMausBot/blob/571c8cf2bbdb72f4e283d05080562d521ce77cb2/LICENSING.md). Apache 2.0 section 6 reserves trademark rights while allowing customary descriptions of origin and reproduction of NOTICE. Preserve copyright, authorship, required notices and accurate statements of origin.
+- StartupBot uses owner-provided robot art. The gradient catalog uses the local launch pod outline and expression geometry. The twenty seasonal IDs now select original helmet drawings with independent silhouettes, accessories and visor geometry. The generic renderer, path algorithms and wire IDs remain under their existing licenses. Older release packages may still contain the previous seasonal drawings. Review each release independently.
+- The artwork register records source commits, original paths, Git object IDs and SHA-256 for upstream visuals, store screenshots, avatar definitions and excluded provider logos. Source and unpacked artifact checks block exact copies even under new paths. Re-encoded graphics, bundled vector data and lookalike imagery still need visual review. Keep the register outside the commercial payload.
+- Localized display strings and distribution assets have automated checks. The README uses StartupBot for its avatars. The upstream sponsorship pointer was removed. The private connector description names StartupBot. The existing connector package identifier, CLI, service records, Chrome extension identity, cache ownership signatures, old storage locations and wire-protocol names support compatibility or identify the other product.
+- Control-plane mail defaults to StartupBot. The optional pilot handoff requires an explicitly configured account origin. An unconfigured or upstream account service fails closed. Confirm the operated HTTPS account origin before deploying that Worker.
+- Review account communications, installers, desktop icons, web previews and native store submissions again against the exact release. Passing these checks does not establish registered trademark rights, exclusive ownership of generated artwork or approval for commercial distribution.
+
+### Orange helper artwork
+
+The owner requested a distinct robot mascot for StartupBot. The built-in image generator produced the transparent master in `branding/startupbot-mascot.png` on 2026-12-18 using the previous StartupBot robot tile as the only visual reference. The tangerine shell, mint wink, raised hand and yellow star antenna distinguish the helper from the official launcher. No upstream imagery was supplied to the generator. The master SHA-256 is `43dac864d40aea6f6aa6b7036be66fc2b39c35222f212f6ed3286a5296918634`. Run `node scripts/build-startupbot-mascot.mjs` to generate the web, desktop and native avatar resources. Preserve the existing app icons and user-selected avatars. The owner's prior attestation concerns the reference. This record makes no assertion of exclusivity, trademark registration or commercial clearance for the new illustration.
+
+## Animal gallery, 18 December 2026
+
+The gallery adds 132 transparent full-body animal illustrations for bot profiles. Each featured animal has three illustrated variants. New bots receive a random choice from a language-specific set with a cat or a rabbit. The remaining 87 species have 93 variants. The gallery does not replace the application icon or any copyright attribution.
+
+Nine new sheets were generated with OpenAI image generation for StartupBot. The project owner requested an animal family inspired by the StartupBot robot. No upstream mascot, upstream logo or downloaded stock image was supplied as an input for these tiles. The internal evidence bundle records prompts and extraction coordinates. A build uses only the local 240 by 240 PNGs and metadata. The compliance policy records each output digest, source sheet number and crop rectangle in pixels.
+
+| Sheet | SHA-256 of the generated source PNG |
+| --- | --- |
+| 1 | `66391a821d1a41660fe5def108220bec88f50d9bd2153da57bdc9fec5978eab4` |
+| 2 | `55437f11ae99207ffc9aa74d8255a9a463ae9eae8398b0e42f4c59110246be2c` |
+| 3 | `b87900a46c1531a1fe972c6c26cca55f19210ad25051e58a734cf1cd9823e04c` |
+| 4 | `d3669e995d2782d0d8da6e268f6d2142a278f4282a48f9e23e4abf2c2b691099` |
+| 5 | `b5490a252faa2aa01c542a95db17ef29e87ae453a128eac5591a8ee7460c8b3d` |
+| 6 | `4348153b5c7ca9cef32e4bebec6d2da7e2aeb6711f7393928067da25f19e0f9a` |
+| 7 | `676fbf8d5c93cc390b2a0fe3f00abfb4d93a500074f716c36959d296cbb7ff38` |
+| 8 | `cbda50d32a9b36b1cc41c7e83d04b6520b62f0b3b9a959f7d696dcd9b3c0265f` |
+| 9 | `7588149b744f11869a6a175a62b540ed44d3a3ae0f3d7fcb6555fac72bbf2292` |
+
+These records support technical provenance. They do not establish exclusive rights, trademark clearance or authorization to distribute a release. Preserve the upstream license and notices. Uploaded images remain separate from bundled assets.
+
+### Localized animal search
+
+The gallery uses 100 species with three options each. It displays the 132 original illustrations above and applies a hue rotation to the base illustration for the other 168 options. These transformations happen at display time. The bot profile stores a stable selection identifier. It does not need a regenerated image when the UI language changes.
+
+The shared dictionary covers the 69 language identifiers in the localization registry. The app still controls which complete interface packs are available. Labels, alternate search terms and the six gallery controls are stored locally. The gallery does not send queries to a translation service.
+
+The starting vocabulary included data from [Unicode CLDR](https://cldr.unicode.org/) via cldr-annotations-full 49.0.0 and [Wikidata structured labels](https://www.wikidata.org/wiki/Wikidata:Licensing) under CC0. The names and search aliases were edited and supplemented for this gallery. The [Unicode license](https://www.unicode.org/license.txt) for the data is included unchanged in public/animals/UNICODE-LICENSE.txt and must accompany copies of the dictionary. No Unicode standards text or external artwork is included. The licensing review records the hashes in compliance/policy.json. Automated language checks verify retrieval. A model reviewed the wording across all 69 languages. Regional terms and loanwords have not received native-speaker certification.

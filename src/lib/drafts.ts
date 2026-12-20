@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import type { SourceLineReference } from "../../shared/source-line-reference.ts";
 import { useCallback, useEffect, useState, useSyncExternalStore, type SetStateAction } from "react";
 import type { DataContext } from "../../shared/data-context.ts";

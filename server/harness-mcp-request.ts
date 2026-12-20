@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // One MCP request to OpenMausBot's own browser, computer, data, Email or phone tools, made with a turn's capability: the
 // stdio proxy an engine starts and the HTTP endpoint an engine reaches both answer through it.
 import { DATA_INSTRUCTIONS } from "./data/instructions.ts";

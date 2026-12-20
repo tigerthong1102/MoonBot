@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A 2 GB Starter-sized machine that fits one turn at a time, on the fake engine: whose turn goes next, and what a stop does.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

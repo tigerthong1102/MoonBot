@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The `e2e` pairing descriptor: in the QR link's `e2e` parameter, in the pair response and in the endpoint list.
 // Wire spec: companion/src/e2e/README.md, "Pairing payload and descriptors".
 import { b64u, fromB64u, HOST_ID_BYTES } from "./credentials.ts";

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // What a bot sends a connected-app tool, put in the shape the tool's listed schema asks for when the bot plainly meant
 // that shape, and a plain note on how to call again when the call is still refused over its arguments. Composio checks
 // each call against the tool's schema and refuses the whole call over one argument ("Invalid request for

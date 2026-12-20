@@ -1,5 +1,5 @@
 {
-  "source": "1ba3985aa9cac1058b63f9852510e88103649cc7c9adede25a45b86706598c01",
+  "source": "c812389535b91123b46681b7f5b92a8beea9790c4caf74199e5e185c734bbb85",
   "desktop": {
     "brand.slogan": "Okupite svoj tim AI agenata",
     "native.accountChat.deviceLogin": "Registracija ili prijava",
@@ -10,7 +10,7 @@
     "native.accountChat.legacyCode": "Pošalji kod e-poštom (samo za račune bez lozinke)",
     "native.accountChat.accountSecurity": "Sigurnost korisničkog računa",
     "personalInbox.signIn": "Prijava",
-    "native.accountChat.saving": "Spremi razgovore na moj korisnički račun (obavezno)",
+    "native.accountChat.saving": "Razgovori se automatski spremaju na vaš korisnički račun. Spremanje je obvezno.",
     "native.accountChat.codeLabel": "Kod iz e-poruke",
     "cloudBuy.signIn.codeLabel": "Unesite kod od 8 znamenki poslan na adresu {email}",
     "cloudBuy.signIn.invalidEmail": "Unesite adresu e-pošte, primjerice name@example.com.",
@@ -42,7 +42,7 @@
     "native.accountChat.code": "Provjerite kod ili zatražite novi.",
     "native.accountChat.denied": "Ovaj korisnički račun nema pristup.",
     "native.accountChat.expired": "Sesija je završila. Za prijavu zatvorite ovaj prozor i ponovno otvorite „Mobilni korisnički račun“.",
-    "native.accountChat.balance": "Nema dovoljno sredstava. Provjerite potrošnju na telefonu.",
+    "native.accountChat.balance": "Nemate dovoljno kredita na računu za StartupBot za ovaj razgovor. Stanje vašeg osobnog API računa vodi se zasebno.",
     "native.accountChat.limit": "Previše zahtjeva. Pokušajte ponovno poslije.",
     "native.accountChat.unavailable": "Povezivanje nije uspjelo. Provjerite mrežnu vezu i pokušajte ponovno.",
     "native.accountChat.uncertain": "Isporuka nije potvrđena. Osvježite prikaz i ponovno pošaljite istu poruku samo ako je nema.",
@@ -52,7 +52,23 @@
     "native.accountChat.confirm": "Želite li se odjaviti na ovom računalu? Time se mogu privremeno zaustaviti zakazani AI zadaci na vašem korisničkom računu. Ako želite završiti samo ovu lokalnu sesiju, zatvorite prozor bez odjave.",
     "native.accountChat.opening": "Otvorite ovu radnju na telefonu.",
     "native.accountChat.empty": "Započnite razgovor ovdje ili na telefonu.",
-    "native.menu.accountChat": "Mobilni korisnički račun"
+    "native.menu.accountChat": "Mobilni korisnički račun",
+    "native.accountChat.reportTokens": "Ukupno tokena",
+    "native.accountChat.reportInput": "Ulazni tokeni",
+    "native.accountChat.reportOutput": "Izlazni tokeni",
+    "native.accountChat.reportModels": "Po modelu",
+    "native.accountChat.reportPeriod": "Trenutačno razdoblje",
+    "native.accountChat.reportLifetime": "Od početka",
+    "native.accountChat.reportToday": "Danas (UTC)",
+    "native.accountChat.closeReport": "Zatvori",
+    "native.accountChat.reportTitle": "Stanje i potrošnja",
+    "native.accountChat.reportAvailable": "Dostupno za umjetnu inteligenciju",
+    "native.accountChat.reportExpires": "Sljedeći istek kredita",
+    "native.accountChat.reportSettled": "Obračunata potrošnja",
+    "native.accountChat.reportPending": "Privremeno rezerviran iznos",
+    "native.accountChat.reportOwn": "Današnja potrošnja s vlastitim API ključem (UTC)",
+    "native.accountChat.reportPrior": "Iznosi iz prethodnih dana (UTC) koje OpenRouter još drži rezerviranima",
+    "native.accountChat.reportMissing": "Podaci nisu dostupni"
   },
   "mobile": {
     "mobile_legacy_code": "Kod poslan e-poštom možete upotrijebiti samo za korisničke račune bez lozinke.",
@@ -69,7 +85,7 @@
     "mobile_device_pending": "Odobrite uređaj u pregledniku, a zatim se vratite ovamo i ponovno odaberite „Prijava“.",
     "mobile_account_security": "Sigurnost korisničkog računa",
     "mobile_sign_in": "Prijava",
-    "mobile_save_history": "Spremi razgovore na moj korisnički račun (obavezno)",
+    "mobile_save_history": "Razgovori se automatski spremaju na vaš korisnički račun. Spremanje je obvezno.",
     "mobile_otp": "Kod iz e-poruke",
     "mobile_standalone_chat": "Razgovor bez računala",
     "mobile_browser_unavailable": "Instalirajte preglednik da biste otvorili razgovor.",
@@ -98,6 +114,9 @@
     "mobile_import_text_description": "Dodajte tekst iz datoteke .txt, .md ili .csv u skicu",
     "mobile_import_text_format": "Odaberite datoteku .txt, .md ili .csv s tekstom u valjanom kodiranju UTF-8.",
     "mobile_import_text_limit": "Skica zajedno s uvezenim tekstom ne smije biti veća od 8 KiB.",
-    "mobile_import_text_failed": "Čitanje ove datoteke nije uspjelo."
+    "mobile_import_text_failed": "Čitanje ove datoteke nije uspjelo.",
+    "mobile_computer_options": "Možete koristiti povezano računalo (uključujući računalo u oblaku) ili preuzeti StartupBot Desktop.",
+    "mobile_copy_link": "Kopiraj poveznicu",
+    "mobile_computer_needed": "Za ovaj je zadatak potrebno računalo."
   }
 }

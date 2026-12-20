@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { setTimeout as delay } from "node:timers/promises";
 import { elementPath, treeDegraded, treeElements, wholeTree, type WireElement, slimResponse, windowScopedTree } from "./driver-wire.ts";
 import { KEY_TOOLS, holdsTypedText, type AppIdentity, type ElementIdentity, type RecipeStep, windowButtonClick } from "./rules.ts";

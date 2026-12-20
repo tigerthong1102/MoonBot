@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Reading an engine CLI's `--version` probe and comparing dotted versions.
 import { execCliProbe } from "../../cli-probe-cache.ts";
 import { inconclusiveMark } from "../../harness/probe-hold.ts";

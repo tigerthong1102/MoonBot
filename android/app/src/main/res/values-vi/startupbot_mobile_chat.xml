@@ -18,7 +18,7 @@
     <string name="mobile_sign_in">Đăng nhập</string>
     <string name="mobile_send_code">Gửi mã qua email</string>
     <string name="mobile_sign_in_again">Đăng nhập lại để tiếp tục trò chuyện</string>
-    <string name="mobile_save_history">Lưu các cuộc trò chuyện vào tài khoản của tôi (bắt buộc)</string>
+    <string name="mobile_save_history">Các cuộc trò chuyện được tự động lưu vào tài khoản của bạn. Đây là yêu cầu bắt buộc.</string>
     <string name="mobile_allow_drafts">Gửi tác vụ cần máy tính đến máy nhận việc của tôi dưới dạng bản nháp</string>
     <string name="mobile_sign_out">Đăng xuất</string>
     <string name="mobile_logout_confirmation">Gỡ tài khoản khỏi điện thoại này và yêu cầu máy chủ kết thúc phiên đăng nhập này?</string>
@@ -34,4 +34,7 @@
     <string name="mobile_auth_unverified_code">Không xác minh được mã. Hãy kiểm tra lại mã hoặc yêu cầu mã mới.</string>
     <string name="mobile_auth_failed">Đăng nhập thất bại. Hãy kiểm tra lại mã và thử lại.</string>
     <string name="mobile_use_existing_code">Tôi đã có mã</string>
+    <string name="mobile_computer_options">Bạn có thể dùng máy tính đã kết nối, kể cả máy tính trên đám mây, hoặc tải StartupBot Desktop.</string>
+    <string name="mobile_copy_link">Sao chép liên kết</string>
+    <string name="mobile_computer_needed">Việc này cần có máy tính.</string>
 </resources>

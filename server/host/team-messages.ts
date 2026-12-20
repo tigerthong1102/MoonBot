@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { userErrorThrown } from "../user-errors.ts";
 // A Team Cloud's people as people a bot can name. Whatever is addressed to a teammate reaches their inbox
 // (person-inbox.ts): a tag of @Bob anywhere a teammate writes it, or in a bot's reply where Bob can see it, and

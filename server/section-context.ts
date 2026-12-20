@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { readTemplateIndex } from "./template-fs.ts";
 import { userErrorThrown } from "./user-errors.ts";
 // Never writable by agents: a compromised or mistaken bot must not persist instructions into every teammate's turns.

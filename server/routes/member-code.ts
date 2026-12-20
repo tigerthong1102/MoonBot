@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // POST /api/auth/member-code from a self-hosted member's email session: a code for that member's own copy of MausBot.
 // Security: it names the copy's installation (required, and only that copy redeems it), lives three minutes, and opens a
 // chat device's access (client) for that member's address, never more, whatever the member's role. The session it opens

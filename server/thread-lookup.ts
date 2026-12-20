@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 type Thread = { threadId: string };
 const positions = new WeakMap<readonly Thread[], Map<string, number>>();
 

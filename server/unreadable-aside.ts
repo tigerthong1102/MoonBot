@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { createHash } from "node:crypto";
 import { chmodSync, constants, copyFileSync, existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, dirname } from "node:path";

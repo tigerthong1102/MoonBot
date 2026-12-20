@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { ROUTINE_DEFERRAL_NOTICE_MS } from "./routine-execution.ts";
 import { codedLine, type RoutineLine, type RoutineLineKey } from "./routine-lines.ts";
 import type { RoutineRun } from "./routines.ts";

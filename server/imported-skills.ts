@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Skills brought in from this computer's other AI tools (the welcome flow's "Bring what you already use"): one copy of
 // each in <data>/imported-skills, offered to every bot at each of its turns, after its own and its library skills, so a
 // bot made later gets them as the first one does. Past FIT_MAX_SKILLS a bot's prompt lists only the ones that fit it

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import RFB from "@novnc/novnc";
 import { openDesktop, socketUrl, typeOnDesktop } from "@/lib/desktop-connection";

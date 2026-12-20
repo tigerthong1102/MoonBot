@@ -18,6 +18,7 @@ public struct PersonalRouter: Decodable, Sendable {
         }
     }
 
+    public struct ComputerNeeded: Error {}
     public enum Operation: Sendable {
         case status, start, complete(authorization: URL, callback: URL), disconnect, models
         case ask(Model, generation: Int, prompt: String, id: UUID)

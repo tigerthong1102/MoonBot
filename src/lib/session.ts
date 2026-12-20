@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { isWorkspaceMaintenanceCode, type WorkspaceMaintenanceCode } from "../../shared/workspace-backup";
 import { productName } from "./brand";
 import { t } from "./i18n";

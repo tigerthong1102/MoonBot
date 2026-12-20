@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { rmSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";

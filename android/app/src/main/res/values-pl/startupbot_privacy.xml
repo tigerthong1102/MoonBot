@@ -3,4 +3,10 @@
     <string name="startupbot_privacy_delete">Prywatność i usuwanie konta</string>
     <string name="startupbot_privacy_edition">pl</string>
     <string name="startupbot_privacy_inactive">W tej wersji analityka jest wyłączona. Twój wybór jest zapisywany.</string>
+    <string name="startupbot_account_terms">Kontynuując, akceptujesz warunki StartupBot.</string>
+    <string name="startupbot_sign_in_with_ai">Zezwól na AI i zaloguj się</string>
+    <string name="startupbot_sign_in_without_ai">Zaloguj się bez AI</string>
+    <string name="startupbot_chat_disclosure">Aby uzyskać odpowiedź, StartupBot przesyła Twoje wiadomości i ostatnią historię czatu zewnętrznym dostawcom AI. Korzystanie z AI może zużywać kredyty. Zmień wybór w ustawieniach prywatności.</string>
+    <string name="startupbot_sharing">Zezwól na udostępnianie danych dostawcom AI i narzędziom</string>
+    <string name="startupbot_allow_and_send">Zezwól i wyślij</string>
 </resources>

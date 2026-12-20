@@ -87,7 +87,7 @@ internal fun openLanguageSettings(context: Context) {
 }
 
 @Composable
-private fun AnalyticsPrivacyDialog(close: () -> Unit) {
+private fun PrivacyDialog(close: () -> Unit) {
     val context = LocalContext.current
     var analytics by remember { mutableStateOf(ProductAnalytics.choice(context)) }
     AlertDialog(
@@ -95,6 +95,22 @@ private fun AnalyticsPrivacyDialog(close: () -> Unit) {
         title = { Text(stringResource(R.string.startupbot_privacy_title)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                val sharing = LocalCompanion.current.session.mobileSharing
+                val permission by sharing.choice.collectAsState()
+                permission?.let { choice ->
+                    Row(
+                        Modifier.fillMaxWidth().toggleable(
+                            value = choice.allowed,
+                            role = androidx.compose.ui.semantics.Role.Switch,
+                            onValueChange = { sharing.set(choice, it) },
+                        ),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(stringResource(R.string.startupbot_sharing), modifier = Modifier.weight(1f))
+                        androidx.compose.material3.Switch(checked = choice.allowed, onCheckedChange = null)
+                    }
+                    Footnote(stringResource(R.string.startupbot_chat_disclosure))
+                }
                 Row(
                     Modifier.fillMaxWidth().toggleable(
                         value = analytics,
@@ -369,7 +385,7 @@ fun SettingsScreen(
             SettingsSection(null) {
                 var privacyOpen by rememberSaveable { mutableStateOf(false) }
                 SettingsButton(stringResource(R.string.startupbot_privacy_title)) { privacyOpen = true }
-                if (privacyOpen) AnalyticsPrivacyDialog { privacyOpen = false }
+                if (privacyOpen) PrivacyDialog { privacyOpen = false }
             }
 
             SettingsSection(null) {

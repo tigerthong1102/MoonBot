@@ -1393,7 +1393,7 @@ struct ChatView: View {
     }
 
     private var sharingDisclosure: some View {
-        Text("sendDisclosure", tableName: "ProductPrivacy")
+        Text(session.isMobileAccount ? "chat_disclosure" : "sendDisclosure", tableName: "ProductPrivacy")
             .font(.footnote)
             .fixedSize(horizontal: false, vertical: true)
     }

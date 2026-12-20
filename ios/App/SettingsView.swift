@@ -591,7 +591,7 @@ private struct PrivacySettingsView: View {
                     }
                     .accessibilityIdentifier("privacy-ai-sharing")
                 } footer: {
-                    Text("disclosure", tableName: "ProductPrivacy")
+                    Text(session.isMobileAccount ? "chat_disclosure" : "disclosure", tableName: "ProductPrivacy")
                 }
             }
             if let drafts = session.localDrafts {

@@ -3,4 +3,10 @@
     <string name="startupbot_privacy_delete">Quyền riêng tư và xóa tài khoản</string>
     <string name="startupbot_privacy_edition">vi</string>
     <string name="startupbot_privacy_inactive">Bản này không gửi dữ liệu phân tích. Lựa chọn của bạn vẫn được lưu.</string>
+    <string name="startupbot_account_terms">Khi tiếp tục, bạn đồng ý với Điều khoản của StartupBot.</string>
+    <string name="startupbot_sign_in_with_ai">Cho phép AI và đăng nhập</string>
+    <string name="startupbot_sign_in_without_ai">Đăng nhập không dùng AI</string>
+    <string name="startupbot_chat_disclosure">Để trả lời, StartupBot gửi tin nhắn và lịch sử trò chuyện gần đây của bạn cho nhà cung cấp AI bên thứ ba. Dùng AI có thể tốn tín dụng. Bạn có thể thay đổi trong Quyền riêng tư.</string>
+    <string name="startupbot_sharing">Cho phép chia sẻ dữ liệu với nhà cung cấp AI và công cụ</string>
+    <string name="startupbot_allow_and_send">Cho phép và gửi</string>
 </resources>

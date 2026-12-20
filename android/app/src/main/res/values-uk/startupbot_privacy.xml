@@ -3,4 +3,10 @@
     <string name="startupbot_privacy_delete">Конфіденційність і видалення облікового запису</string>
     <string name="startupbot_privacy_edition">uk</string>
     <string name="startupbot_privacy_inactive">У цій версії аналітику вимкнено. Ваш вибір зберігається.</string>
+    <string name="startupbot_account_terms">Продовжуючи, ви приймаєте умови StartupBot.</string>
+    <string name="startupbot_sign_in_with_ai">Дозволити ШІ й увійти</string>
+    <string name="startupbot_sign_in_without_ai">Увійти без ШІ</string>
+    <string name="startupbot_chat_disclosure">Для відповідей StartupBot надсилає ваші повідомлення та нещодавню історію чату стороннім постачальникам ШІ. Використання ШІ може витрачати кредити. Змініть вибір у налаштуваннях приватності.</string>
+    <string name="startupbot_sharing">Дозволити передавання даних постачальникам ШІ та інструментам</string>
+    <string name="startupbot_allow_and_send">Дозволити й надіслати</string>
 </resources>

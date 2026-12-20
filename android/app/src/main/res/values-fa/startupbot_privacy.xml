@@ -3,4 +3,10 @@
     <string name="startupbot_privacy_delete">حریم خصوصی و حذف حساب</string>
     <string name="startupbot_privacy_edition">fa</string>
     <string name="startupbot_privacy_inactive">تحلیل داده‌ها در این نسخه غیرفعال است. انتخاب شما ذخیره می‌شود.</string>
+    <string name="startupbot_account_terms">با ادامه، شرایط StartupBot را می‌پذیرید.</string>
+    <string name="startupbot_sign_in_with_ai">اجازه به هوش مصنوعی و ورود</string>
+    <string name="startupbot_sign_in_without_ai">ورود بدون هوش مصنوعی</string>
+    <string name="startupbot_chat_disclosure">برای پاسخ، StartupBot پیام‌ها و سابقهٔ اخیر گفت‌وگوی شما را به ارائه‌دهندگان هوش مصنوعی شخص ثالث می‌فرستد. استفاده از هوش مصنوعی ممکن است اعتبار مصرف کند. این انتخاب در حریم خصوصی قابل تغییر است.</string>
+    <string name="startupbot_sharing">اجازهٔ اشتراک‌گذاری داده‌ها با ارائه‌دهندگان هوش مصنوعی و ابزارها</string>
+    <string name="startupbot_allow_and_send">اجازه و ارسال</string>
 </resources>

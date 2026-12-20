@@ -109,6 +109,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           OMB_CI_LINUX_IN_STATIC: ${{ runner.environment == 'self-hosted' }}
         run: node scripts/ci-scope.mjs
+      - name: Confirm complete PR integration on ${{ github.event.pull_request.base.sha }}
+        if: github.event_name == 'pull_request' && steps.scope.outputs.integrated_pr == 'true'
+        env:
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: git diff --exit-code --quiet HEAD "$PR_HEAD" --
       - run: pnpm install --frozen-lockfile
       - name: Verify CI selection and documentation references
         run: pnpm exec vitest run scripts/ci-assurance.test.mjs scripts/ci-scope.test.ts scripts/ci-linux-lanes.test.ts scripts/ci-workflow.test.ts scripts/testing/verification-docs.test.ts

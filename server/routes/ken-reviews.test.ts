@@ -23,7 +23,7 @@ function make() {
     unit: "CAD", warning: 5, language: "en", first, everyDays: 7 };
   const statement = { asOf: first, source: "Bank A", unit: "CAD", opening: 60, receipts: 40, payments: 20, statement: 80,
     restricted: 10, due: 30, receivables: 900, floor: 25, capacity: [1], limit: 1, offers: [], risks: [], context: "Internal" };
-  const control = { connection: "connection1", capped: false, closed: false, archived: false, paused: false, shared: "Earlier case", cap: 1000, now: first };
+  const control = { defer: false, connection: "connection1", capped: false, closed: false, archived: false, paused: false, shared: "Earlier case", cap: 1000, now: first };
   const room = { id: "group", name: "One", get memberIds() { return people.map(a => a.id); } };
   const missing = new Set<string>();
   let emit = (_event: StoreChange) => {};
@@ -55,7 +55,7 @@ function make() {
           if (id === "ops") return JSON.stringify({ pick: 0, constraint: "Available" });
           if (id === "cfo") return JSON.stringify({ available: 40, variance: 0, warning: "Balance reconciled" });
           if (prompt.includes("As Ken delegate")) return JSON.stringify({ finance: "cfo", operations: "ops", instructions: "Review" });
-          return JSON.stringify({ pick: 0, basis: "No offers", next: "Check demand", reverse: "New offer" });
+          return JSON.stringify({ pick: control.defer ? null : 0, basis: "No offers", next: "Check demand", reverse: "New offer" });
         } };
     }) as Meter["eligible"],
   });
@@ -280,4 +280,52 @@ it.each(["seat", "model", "close", "lesson", "cap", "crash", "unattended"] as co
   await x.tick();
   expect(x.calls).toHaveLength(reason === "cap" ? 1 : 0);
   expect(JSON.parse(readFileSync(x.file, "utf8"))[0].state).toBe("blocked");
+});
+
+it.each(["reconcile", "expired", "liquidity"])("keeps a corrected %s statement paused until the owner resumes", async reason => {
+  const x = make();
+  await x.request(x.setup);
+  const wrong = reason === "liquidity" ? { floor: 41 } : reason === "reconcile" ? { receipts: 41 } : {};
+  await x.submit("statement", { ...x.statement, ...wrong });
+  if (reason === "expired") x.control.now += 86_400_001;
+  await x.tick();
+  expect((await x.request()).schedule).toMatchObject({ state: "blocked", failure: reason });
+  expect((await x.submit("statement", { ...x.statement, asOf: x.control.now })).code).toBe(200);
+  x.restart();
+  await x.tick();
+  expect(x.calls).toHaveLength(0);
+  const snapshot = (await x.request()).schedule!;
+  expect(snapshot).toMatchObject({ state: "paused", pending: true, count: 0 });
+  expect(snapshot.failure).toBeUndefined();
+  await x.submit("resume");
+  await Promise.all([x.tick(), x.tick()]);
+  expect(x.calls).toHaveLength(4);
+  expect((await x.request()).schedule).toMatchObject({ state: "waiting", count: 1, pending: false });
+});
+
+it("allows fresh evidence after deferral only on explicit resume, keeping the next regular date", async () => {
+  const x = make();
+  x.control.defer = true;
+  await x.request(x.setup);
+  await x.submit("statement", x.statement);
+  await x.tick();
+  const due = x.control.now + 7 * 86_400_000;
+  expect((await x.request()).schedule).toMatchObject({ state: "paused", due, count: 1 });
+  x.control.now += 2 * 86_400_000;
+  const update = { ...x.statement, asOf: x.control.now, source: "Inspection" };
+  expect((await x.submit("statement", { ...update, asOf: x.control.now - 86_400_001 })).code).toBe(409);
+  expect((await x.submit("statement", update)).code).toBe(200);
+  x.restart();
+  await x.tick();
+  expect(x.calls).toHaveLength(4);
+  await x.submit("discard");
+  expect((await x.request()).schedule).toMatchObject({ state: "paused", due, pending: false });
+  await x.submit("statement", update);
+  x.control.defer = false;
+  expect((await x.submit("resume")).code).toBe(200);
+  await Promise.all([x.tick(), x.tick()]);
+  expect(x.calls).toHaveLength(7);
+  expect((await x.request()).schedule).toMatchObject({ state: "waiting", due, pending: false, count: 2 });
+  await x.submit("pause");
+  expect((await x.submit("statement", { ...update, asOf: ++x.control.now, source: "Unscheduled" })).code).toBe(409);
 });

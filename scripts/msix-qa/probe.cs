@@ -16,6 +16,10 @@ static class Probe {
       var input=new TextBox {AccessibleName="Trial input",Width=300,Left=20,Top=15};
       var submit=new Button {Text="Check entry",AccessibleName="Check entry",Left=20,Top=75,Width=160};
       submit.Click+=delegate { f.Text=args[1]+" clicked "+input.Text; };
+      f.KeyPreview=true;
+      f.KeyDown+=delegate(object sender,KeyEventArgs e) {
+        if(e.KeyCode==Keys.F6)f.Text=args[1]+" key F6";
+      };
       f.Controls.Add(input);
       f.Controls.Add(submit);
       f.Shown+=delegate { f.Activate();input.Focus(); };

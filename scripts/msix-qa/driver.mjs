@@ -54,14 +54,31 @@ export async function probe(profile, resources, electronPid) {
     const edit=await find('Trial input');
     assert(edit?.element_token,'editable field missing');
     const text='Trial714';
-    const typed=await call('type_text',{...target,text,delivery_mode:'foreground'});
+    const schema=(await rpc('tools/list',{})).tools.filter(t=>['type_text','press_key'].includes(t.name));
+    console.log('QA advertised keyboard',JSON.stringify(schema.map(t=>[t.name,Object.keys(t.inputSchema.properties),t.inputSchema.required,t.inputSchema.properties.delivery_mode?.enum])));
+    const diagnostic=r=>[r.isError,r.structuredContent?.effect,r.content?.find(c=>c.type==='text')?.text?.slice(0,350)];
+    const typed=await call('type_text',{...target,element_token:edit.element_token,text,delivery_mode:'background'});
     await delay(350);
     let field=await find('Trial input');
-    const keyboard=field?.value===text;
-    console.log('QA type_text',keyboard,typed.isError,typed.structuredContent?.effect);
+    let keyboard=field?.value===text;
+    console.log('QA type_text targeted',keyboard,...diagnostic(typed));
+    if(!keyboard&&field?.value===''){
+      const second=await call('type_text',{...target,text,element_token:field.element_token});
+      await delay(300);
+      field=await find('Trial input');
+      keyboard=field?.value===text;
+      console.log('QA type_text default',keyboard,...diagnostic(second));
+    }
     if(!keyboard && field?.element_token){
       await call('set_value',{...target,element_token:field.element_token,value:text,delivery_mode:'background'});
       field=await find('Trial input');
+    }
+    for(const delivery_mode of ['background','foreground']){
+      const key=await call('press_key',{...target,key:'F6',delivery_mode});
+      await delay(300);
+      const received=(await windows()).some(w=>w.title===title+' key F6');
+      console.log('QA key F6',delivery_mode,received,...diagnostic(key));
+      if(received)break;
     }
     const button=await find('Check entry');
     assert(button?.element_token);

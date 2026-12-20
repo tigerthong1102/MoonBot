@@ -74,6 +74,11 @@ jobs:
         shell: pwsh
         run: |
           $env:APPDIR="$env:RUNNER_TEMP\unpacked"
+          $store=Join-Path $HOME ([IO.Path]::GetRandomFileName())
+          pnpm install --offline --frozen-lockfile --virtual-store-dir $store --config.confirmModulesPurge=false
+          if($LASTEXITCODE){throw 'private fixture setup failed'}
+          node scripts/testing/check-source-claude-sdk.mjs $store
+          if($LASTEXITCODE){throw 'private fixture ownership failed'}
           $root = (Get-Location).Path
           $stage = Join-Path $root 'dist-native\cua-win32-x64'
           $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'

@@ -10,3 +10,15 @@ writeFileSync(file,source.replace(hook,hook+`
     writeFileSync('control.pass','ok');
   } catch (error) { console.error('QA driver probe failed',error); }
 `));
+const inbox='scripts/smoke-packaged-inbox-identity.mjs';
+const check='  assert.equal(await evaluate(inspector, "process.pid"), child.pid, "The main debugger must belong to the fixture application");';
+const code=readFileSync(inbox,'utf8');
+if(!code.includes(check))throw Error('missing inbox hook');
+writeFileSync(inbox,code.replace(check,check+`
+  if (!process.getBuiltinModule('fs').existsSync('control.pass')) {
+    try {
+      await (await import('./msix-qa/driver.mjs')).probe(profile,path.join(path.dirname(executable),'resources'),child.pid);
+      writeFileSync('control.pass','ok');
+    } catch (error) { console.error('QA second driver probe failed',error); }
+  }
+`));

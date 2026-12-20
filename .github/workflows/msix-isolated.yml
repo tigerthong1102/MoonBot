@@ -55,8 +55,7 @@ jobs:
         if: always() && env.APPDIR != ''
         id: prep
         run: |
-          $store=Join-Path $HOME ([IO.Path]::GetRandomFileName())
-          pnpm install --frozen-lockfile --virtual-store-dir $store
+          pnpm install --frozen-lockfile
           if($LASTEXITCODE){throw 'install'}
           node --input-type=module -e "import build from './scripts/package-inbox-origin.mjs'; await build({packager:{config:{}}})"
           if($LASTEXITCODE){throw 'build'}
@@ -64,11 +63,17 @@ jobs:
           New-Item -ItemType Directory -Path $stage -Force
           $file='scripts/smoke-cua-win-embedded.mjs'
           (Get-Content $file -Raw) -replace 'const stage = join[^;]+;', 'const stage = join(process.env.APPDIR, "resources");' | Set-Content $file
+          $env:APPDIR="$env:RUNNER_TEMP\unpacked"
           node $file
+      - name: Embedded SDK in MSIX context
+        if: always() && steps.install.outcome == 'success'
+        shell: powershell
+        run: ./scripts/msix-qa/context.ps1 driver
       - name: WinForms control and replay
         if: always() && steps.prep.outcome == 'success' && matrix.arch == 'x64'
         shell: pwsh
         run: |
+          $env:APPDIR="$env:RUNNER_TEMP\unpacked"
           $root = (Get-Location).Path
           $stage = Join-Path $root 'dist-native\cua-win32-x64'
           $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
@@ -100,25 +105,27 @@ jobs:
         if: always() && env.APPDIR != ''
         timeout-minutes: 6
         run: |
-          & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:exe /r:System.Windows.Forms.dll /r:System.Drawing.dll /out:probe.exe scripts/msix-qa/probe.cs
+          & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:exe /r:System.Windows.Forms.dll /r:System.Drawing.dll /out:probe.exe "$pwd\scripts\msix-qa\probe.cs"
           node scripts/msix-qa/extend.mjs
           node scripts/smoke-internal-desktop.mjs --app "$env:APPDIR/StartupBot.exe" --output release/internal/smoke
           if($LASTEXITCODE){throw 'desktop smoke failed'}
-      - name: Require application-owned control
-        if: always() && env.APPDIR != ''
-        run: if(!(Test-Path control.pass)){throw 'control not verified'}
       - name: Inbox
         if: always() && env.APPDIR != ''
         timeout-minutes: 3
         run: node scripts/smoke-packaged-inbox-identity.mjs --app "$env:APPDIR/StartupBot.exe" --output release/internal/smoke
-      - name: Browser and packaged server
+      - name: Require application-owned control
         if: always() && env.APPDIR != ''
+        run: if(!(Test-Path control.pass)){throw 'control not verified'}
+      - name: browser in package context
+        if: always() && steps.install.outcome == 'success'
         timeout-minutes: 4
-        run: |
-          $env:OMB_SMOKE_DIST="$env:APPDIR/resources/server"
-          node scripts/smoke-browser-bundle.mjs --resources "$env:APPDIR/resources"
-          if($LASTEXITCODE){throw 'browser'}
-          node scripts/smoke-packaged-server.mjs --browser-bundle "$env:APPDIR/resources/browser-automation" --template-evidence release/internal/smoke
+        shell: powershell
+        run: ./scripts/msix-qa/context.ps1 browser
+      - name: server in package context
+        if: always() && steps.install.outcome == 'success'
+        timeout-minutes: 4
+        shell: powershell
+        run: ./scripts/msix-qa/context.ps1 server
       - name: Remove test identity
         if: always() && env.THUMB != ''
         shell: powershell

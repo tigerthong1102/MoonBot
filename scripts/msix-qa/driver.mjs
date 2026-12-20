@@ -12,7 +12,10 @@ export async function probe(profile, resources, electronPid) {
   assert.equal(resolve(conn.mcpCommand).toLowerCase(),resolve(resources,'cua-driver.exe').toLowerCase());
   const title='QA '+randomUUID();
   const fixture=spawn(resolve('probe.exe'),[String(electronPid),title],{stdio:'inherit'});
-  const client=spawn(conn.mcpCommand,conn.mcpArgs,{env:{...process.env,...conn.mcpEnv},windowsHide:true});
+  const proxy=join(process.env.RUNNER_TEMP,'unpacked','resources','cua-driver.exe');
+  assert(readFileSync(proxy).equals(readFileSync(conn.mcpCommand)));
+  const client=spawn(proxy,conn.mcpArgs,{env:{...process.env,...conn.mcpEnv},windowsHide:true});
+  client.on('error',err=>console.error('client failed',err.message));
   const lines=createInterface({input:client.stdout});
   let id=0;
   const send=data=>client.stdin.write(JSON.stringify({jsonrpc:'2.0',...data})+'\n');

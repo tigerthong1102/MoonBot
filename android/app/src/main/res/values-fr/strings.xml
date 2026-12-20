@@ -498,6 +498,9 @@
     <string name="twin_profile_revised">Réponse révisée</string>
     <string name="twin_profile_review">Enregistrer pour révision</string>
     <string name="phone_twin_sensitive">Retirez les identifiants ou les données de paiement avant d’enregistrer. Le contenu bloqué n’a pas été enregistré.</string>
+    <string name="usage_account">Compte</string>
+    <string name="usage_see_plans">Voir les offres d’IA</string>
+    <string name="usage_plans_account">Connectez-vous au même compte StartupBot dans votre navigateur.</string>
     <string name="usage_title">Solde et consommation</string>
     <string name="usage_available">Disponible pour l’IA</string>
     <string name="usage_expiry">Prochaine expiration de crédit</string>

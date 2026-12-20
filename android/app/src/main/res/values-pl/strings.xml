@@ -498,6 +498,9 @@
     <string name="twin_profile_revised">Poprawiona odpowiedź</string>
     <string name="twin_profile_review">Zapisz do sprawdzenia</string>
     <string name="phone_twin_sensitive">Przed zapisaniem usuń dane logowania lub płatności. Zablokowanej treści nie zapisano.</string>
+    <string name="usage_account">Konto</string>
+    <string name="usage_see_plans">Zobacz plany AI</string>
+    <string name="usage_plans_account">W przeglądarce zaloguj się na to samo konto StartupBot.</string>
     <string name="usage_title">Saldo i zużycie</string>
     <string name="usage_available">Dostępne dla AI</string>
     <string name="usage_expiry">Najbliższy termin wygaśnięcia środków</string>

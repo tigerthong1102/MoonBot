@@ -22,6 +22,7 @@ export async function verifyDodoOffer(api, config, plan) {
   const id = plan.price ?? dodoCatalog(config)[plan.id];
   const product = await api.product(id);
   check(product.product_id === id && product.business_id === config.dodo.businessId &&
+    (product.metadata?.plan === undefined || product.metadata.plan === plan.id) &&
     product.is_recurring && product.pricing_mode == null && !product.is_archived && product.price?.type === "recurring_price" &&
     subscriptionTerms(product.price) && !product.price.purchasing_power_parity &&
     product.price.price === plan.amount && plan.version === "ai-v2", "price_review");
@@ -30,7 +31,7 @@ export async function verifyDodoOffer(api, config, plan) {
 
 function delivery(api, raw, headers) {
   const { type, data } = api.verify(raw, headers, Date.now());
-  const id = headers["webhook-id"];
+  const id = headers instanceof Headers ? headers.get("webhook-id") : headers?.["webhook-id"];
   const kind = type === "payment.succeeded" ? "payment" :
     type.startsWith("subscription.") ? "subscription" :
     type.startsWith("dispute.") || ["refund.succeeded", "refund.pending"].includes(type) ? "hold" : null;
@@ -46,17 +47,21 @@ async function payment(api, id) {
   const [period] = p.service_periods ?? [];
   const subscription = p.subscription_id;
   const tax = p.tax ?? 0;
-  check(typeof subscription === "string" && p.status === "succeeded" && p.currency === "USD" && !p.is_update_payment_method &&
-    ["new", "renewal"].includes(p.charge_type) && !p.includes_usage && !p.is_multi_subscription &&
-    !p.product_cart?.length && Number(period?.proration_factor) === 1 && p.refunds?.length === 0 && p.disputes?.length === 0 &&
+  const fraction = period?.proration_factor;
+  check(p.payment_id === id && p.business_id === api.businessId &&
+    typeof subscription === "string" && p.status === "succeeded" && p.currency === "USD" && !p.is_update_payment_method &&
+    ["new", "renewal", "plan_change"].includes(p.charge_type) && !p.includes_usage && !p.is_multi_subscription &&
+    !p.product_cart?.length && (fraction === 1 || (typeof fraction === "string" && /^1(?:\.0+)?$/.test(fraction))) &&
+    p.refunds?.length === 0 && p.disputes?.length === 0 &&
     p.subscription_ids?.length === 1 && p.subscription_ids[0] === subscription &&
     p.service_periods?.length === 1 && period.subscription_id === subscription &&
     p.customer?.customer_id && Number.isSafeInteger(p.total_amount) && Number.isSafeInteger(tax) && tax >= 0,
   "payment_review");
   return {
-    subscription, customer: p.customer.customer_id, session: p.checkout_session_id, order: p.metadata?.order,
+    id: p.payment_id, currency: p.currency, subscription, customer: p.customer.customer_id,
+    session: p.checkout_session_id, order: p.metadata?.order,
     amount: p.total_amount - tax, tax, start: Date.parse(period.starts_at), end: Date.parse(period.ends_at),
-    renewal: p.charge_type === "renewal",
+    renewal: p.charge_type !== "new", planChange: p.charge_type === "plan_change",
   };
 }
 
@@ -64,21 +69,47 @@ async function subscription(api, id) {
   const sub = await api.subscription(id);
   const active = sub.status === "active";
   const terminated = ["cancelled", "expired"].includes(sub.status);
-  check(sub.customer?.customer_id && (!active || (subscriptionTerms(sub) && sub.quantity === 1 &&
-    !sub.addons?.length && !sub.meters?.length && !sub.discount_id)), "subscription_changed");
+  check(sub.subscription_id === id && sub.customer?.customer_id && (!active || (subscriptionTerms(sub) &&
+    sub.quantity === 1 && typeof sub.cancel_at_next_billing_date === "boolean" &&
+    !sub.addons?.length && !sub.meters?.length && !sub.discount_id && !sub.discounts?.length)), "subscription_changed");
+  const change = sub.scheduled_change;
+  if (active && change != null) {
+    check(typeof change.id === "string" && change.id && change.quantity === 1 &&
+      change.tax_inclusive === false && change.payment_frequency_count === 1 &&
+      change.payment_frequency_interval === "Month" && Array.isArray(change.addons) && !change.addons.length &&
+      Date.parse(change.effective_at) === Date.parse(sub.next_billing_date), "subscription_changed");
+  }
   return {
-    id, customer: sub.customer.customer_id, product: sub.product_id, amount: sub.recurring_pre_tax_amount,
+    id, order: sub.metadata?.order, customer: sub.customer.customer_id, product: sub.product_id,
+    amount: sub.recurring_pre_tax_amount,
+    scheduled: active && change ? {
+      id: change.id, product: change.product_id, amount: change.recurring_pre_tax_amount,
+    } : null,
     state: active ? "active" : terminated ? "canceled" : "paused",
     previousAt: Date.parse(sub.previous_billing_date) || null,
     renews: active && !sub.cancel_at_next_billing_date, nextAt: Date.parse(sub.next_billing_date) || null,
   };
 }
 
+export function dodoReceipts(config, api) {
+  check(["sandbox", "live"].includes(config.environment) && api.environment === config.environment, "wrong_environment");
+  check(config.billingProvider === "dodo" && api.businessId && api.businessId === config.dodo?.businessId, "wrong_merchant");
+  return {
+    provider: "dodo", merchant: api.businessId, environment: api.environment,
+    delivery: (raw, headers) => delivery(api, raw, headers),
+    payment: (id) => payment(api, id),
+    subscription: (id) => subscription(api, id),
+  };
+}
+
 export function dodoBilling(s, config, api) {
-  check(s.environment === config.environment && (api.environment ?? "sandbox") === s.environment, "wrong_environment");
+  check(s.environment === config.environment, "wrong_environment");
   dodoCatalog(config);
   const billing = hostedBilling(s, {
-    provider: "dodo", merchant: config.dodo.businessId,
+    ...dodoReceipts(config, api),
+    // A legacy unpriced target may have a different amount under today's product map.
+    canSchedule: plan => plan.version === "ai-v2" && (!!plan.price ||
+      commercialPlans.some(p => p.id === plan.id && p.amount === plan.amount)),
     offer: (plan) => verifyDodoOffer(api, config, plan),
     start: ({ order, email, product, customerId }) => api.checkout({
       productId: product, metadata: { order }, email, customerId, idempotencyKey: order,
@@ -92,9 +123,8 @@ export function dodoBilling(s, config, api) {
         expired: Date.now() >= Date.parse(status.created_at) + 25 * 3600000,
       };
     },
-    delivery: (raw, headers) => delivery(api, raw, headers),
-    payment: (id) => payment(api, id),
-    subscription: (id) => subscription(api, id),
+    schedule: (id, product, key) => api.schedulePlan(id, product, key),
+    keep: (id, key) => api.keepPlan(id, key),
   });
   async function reprice(actor, expected, rate, authorize) {
     const base = s.catalog.read().plans.find(p => p.id === rate?.plan);

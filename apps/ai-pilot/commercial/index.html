@@ -16,6 +16,7 @@
     <main>
       <p id="notice" role="status"></p>
       <section id="login">
+        <p id="matchAccount" hidden data-en="Use the email shown in your app. If you have already paid, use the account on your receipt.">Dùng email hiển thị trong ứng dụng. Nếu đã thanh toán, hãy dùng tài khoản trên biên lai.</p>
         <h1 data-en="Sign in to StartupBot">Đăng nhập StartupBot</h1>
         <p id="emailHelp">Nhập email được mời. Tiếp tục để xác minh tài khoản StartupBot.</p>
         <form id="sign">
@@ -45,7 +46,9 @@
           khóa và 10 yêu cầu mỗi phút.<!--end-sandbox-->
         </p>
       </div>
+      <dialog id="orderReview" aria-labelledby="reviewHeading"></dialog>
       <article id="member" hidden>
+        <div id="planHub" hidden></div>
         <div class="row">
           <h1 data-en="Your AI plan">Gói AI của bạn</h1>
           <button id="refresh" data-en="Refresh">Cập nhật</button>
@@ -198,6 +201,7 @@
           </form>
           <div id="schedules"></div>
         </details>
+        <div id="standardPlans">
         <h2 id="monthly" data-en="Choose a monthly plan">Chọn gói hằng tháng</h2>
         <p data-en="Paddle bills in USD before tax. Your plan renews monthly until you cancel. Your AI allowance is for StartupBot only. It cannot be transferred or carried forward. Cloud hosting is not included.">
           Thanh toán<!--sandbox--> thử<!--end-sandbox--> qua Paddle tính bằng USD chưa gồm thuế và tự gia hạn hằng tháng cho đến khi hủy.<!--sandbox--> Nếu payOS được bật cho gói,
@@ -210,6 +214,7 @@
           dụng. Không tự chuyển nguồn thanh toán.<!--sandbox--> Bản thử giới hạn thêm $0,20 mỗi khóa, 10 yêu cầu mỗi phút và số
           lượt đồng thời ghi ở từng gói.<!--end-sandbox-->
         </p>
+        </div>
         <section>
           <h2>Giới thiệu bạn bè</h2>
           <div id="referral"></div>

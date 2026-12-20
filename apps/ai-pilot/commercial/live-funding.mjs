@@ -3,14 +3,18 @@ import { Fault } from "../ledger.mjs";
 import { settled, usdMicros, fundingHistory, fundingDebit, providerAmounts } from "./funding.mjs";
 
 function renewalReserve(s) {
+  const hosted = s.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='hosted_plan_changes'");
+  // A network timeout can leave a change scheduled before its read-back is available.
+  const target = hosted ? "coalesce(c.nextPlan,h.plan)" : "c.nextPlan";
   const groups = s.all(
-    `SELECT c.revision,c.nextPlan,g.credits,count(*) n FROM ai_contracts c
+    `SELECT c.revision,${target} AS nextPlan,g.credits,count(*) n FROM ai_contracts c
      JOIN orders o ON o.id=c.orderId JOIN grants g ON g.orderId=c.orderId
+     ${hosted ? "LEFT JOIN hosted_plan_changes h ON h.orderId=c.orderId AND h.grantId=g.id" : ""}
      WHERE c.retired=0 AND c.subscription IS NOT NULL AND o.currency='USD'
        AND c.state<>'canceled'
        AND NOT (c.state='active' AND c.renew IS 0 AND c.scheduledAction IS 'cancel')
        AND g.start=(SELECT max(start) FROM grants WHERE orderId=c.orderId AND end IS NOT NULL)
-     GROUP BY c.revision,c.nextPlan,g.credits`,
+     GROUP BY c.revision,${target},g.credits`,
   );
   const catalogs = new Map();
   let total = 0;

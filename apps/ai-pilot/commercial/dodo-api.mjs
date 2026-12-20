@@ -5,6 +5,7 @@ const record = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 const matches = (v, pattern) => typeof v === "string" && pattern.test(v);
 const identifier = (v) => matches(v, /^[A-Za-z0-9_-]{1,128}$/);
 const productIdPattern = /^pdt_[A-Za-z0-9_-]{1,124}$/;
+const subscriptionIdPattern = /^sub_[A-Za-z0-9_-]{1,124}$/;
 const sessionIdPattern = /^cks_[A-Za-z0-9_-]{1,124}$/;
 const paymentIdPattern = /^pay_[A-Za-z0-9_-]{1,124}$/;
 const paymentStatuses = new Set([
@@ -79,21 +80,26 @@ export function createDodoApi({ environment = "sandbox", apiKey, webhookSecret, 
   const hosted = live ? "https://checkout.dodopayments.com/session/" : "https://test.checkout.dodopayments.com/session/";
   const key = signingKey(webhookSecret);
 
-  async function request(path, body, idempotencyKey) {
+  async function request(path, body, idempotencyKey, method = body ? "POST" : "GET") {
     let data;
     try {
       const headers = { Authorization: "Bearer " + apiKey, "Content-Type": "application/json" };
       if (idempotencyKey) headers["Idempotency-Key"] = idempotencyKey;
       const response = await fetchImpl(base + path, {
-        method: body ? "POST" : "GET",
+        method,
         headers,
         body: body ? JSON.stringify(body) : undefined,
         signal: AbortSignal.timeout(12000),
         redirect: "error",
       });
+      if (idempotencyKey && path.startsWith("/subscriptions/") &&
+          [400, 401, 403, 404, 409, 422].includes(response.status))
+        throw new Fault(409, "change_rejected");
       if (!response.ok) throw new Error();
+      if (method === "DELETE" && response.status === 204) return;
       data = await response.json();
-    } catch {
+    } catch (error) {
+      if (error instanceof Fault && error.message === "change_rejected") throw error;
       throw new Fault(503, "dodo_unavailable");
     }
     if (!record(data)) throw new Fault(503, "dodo_response");
@@ -120,6 +126,7 @@ export function createDodoApi({ environment = "sandbox", apiKey, webhookSecret, 
 
   return Object.freeze({
     environment,
+    businessId,
     webhook,
     async verifyWebhook({ id, url, events } = {}) {
       input(returnAddress(url) && Array.isArray(events) && events.length > 0);
@@ -169,7 +176,21 @@ export function createDodoApi({ environment = "sandbox", apiKey, webhookSecret, 
     },
     product: (id) => retrieve("product", id, productIdPattern),
     payment: (id) => retrieve("payment", id, paymentIdPattern),
-    subscription: (id) => retrieve("subscription", id, /^sub_[A-Za-z0-9_-]{1,124}$/),
+    subscription: (id) => retrieve("subscription", id, subscriptionIdPattern),
+    async schedulePlan(id, product, key) {
+      input(matches(id, subscriptionIdPattern) && matches(product, productIdPattern) && identifier(key));
+      // Dodo requires full_immediately with next_billing_date. The latter defers both the switch and charge.
+      const result = await request("/subscriptions/" + id + "/change-plan", {
+        product_id: product, quantity: 1, effective_at: "next_billing_date",
+        proration_billing_mode: "full_immediately", on_payment_failure: "prevent_change",
+      }, key);
+      if (result.payment_id || result.invoice_id || result.payment_link || result.refund_id || result.client_secret)
+        throw new Fault(409, "payment_review");
+    },
+    async keepPlan(id, key) {
+      input(matches(id, subscriptionIdPattern) && identifier(key));
+      await request("/subscriptions/" + id + "/change-plan/scheduled", undefined, key, "DELETE");
+    },
     verify(rawBody, headers, nowMs = Date.now()) {
       verifyDelivery(key, rawBody, headers, nowMs);
       let event;

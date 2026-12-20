@@ -12,18 +12,20 @@ export const plans = Object.freeze([
 })));
 
 const aiBps = 8000;
-export const commercialPlans = Object.freeze([
+const commercialEdition = (tiers) => Object.freeze([
   ["Starter", 1000],
   ["Plus", 2000],
   ["Pro", 5000],
   ["Super", 10000],
-  ["Ultra", 20000],
-  ["Max", 50000],
+  ...tiers,
 ].map(([name, amount]) => Object.freeze({
   id: name.toLowerCase(), name: "StartupBot " + name, version: "ai-v2",
   currency: "USD", interval: "month", amount, aiBps, allowance: amount * aiBps,
   managedCloud: false, weekReset: "period",
 })));
+
+export const commercialPlans = commercialEdition([["Max", 20000], ["Ultra", 50000]]);
+export const previousCommercialPlans = commercialEdition([["Ultra", 20000], ["Max", 50000]]);
 
 export function hasCommercialPlans(config) {
   return commercialPlans.some(({ id }) => !plans.some(p => p.id === id) && Object.hasOwn(config, id));

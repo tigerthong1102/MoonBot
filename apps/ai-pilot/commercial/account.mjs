@@ -1,4 +1,5 @@
 import { acceptTerms, acceptedTerms, managedTermsRevision, requireTerms } from "./managed-terms.mjs";
+import { planChoices } from "./plan-picker.js";
 import { prepareLiveAccount } from "./live-account.mjs";
 import { SandboxInvitations } from "./enrollment.mjs";
 import { payosBilling } from "./payos.mjs";
@@ -32,9 +33,11 @@ function visiblePlan(s, p) {
   const selected = enabledModels(s, p.models);
   return { ...p, models: selected, available: p.available && selected.length > 0 };
 }
-function subscriptionView(c, g) {
+function subscriptionView(c, g, provider) {
   if (c?.currency !== "USD" || !c.subscription || !c.renew || c.state !== "active") return;
-  return digest(JSON.stringify([c.orderId, c.revision, c.nextPlan, c.nextAt, g?.id]));
+  const values = [c.orderId, c.revision, c.nextPlan, c.nextAt, g?.id];
+  if (provider === "dodo") values.push(c.updated);
+  return digest(JSON.stringify(values));
 }
 function historicalPlans(s) {
   const terms = new Map();
@@ -54,8 +57,11 @@ function account(s, owner, billing) {
   const restart = s.restartable(c);
   const pinned = restart ? latest : s.catalog.read(c?.revision);
   const limit = s.environment === "live" && (!c || restart) ? billing.newOrderLimit() : Infinity;
-  const visible = pinned.plans.map((p) =>
-    visiblePlan(s, { ...p, available: latest.plans.some((row) => row.id === p.id && row.available) && p.allowance <= limit }));
+  const visible = pinned.plans.map((p) => {
+    const compatible = !c?.subscription || restart || p.id === g?.plan || (billing.canSchedule?.(p) ?? true);
+    return visiblePlan(s, { ...p, available: compatible &&
+      latest.plans.some((row) => row.id === p.id && row.available) && p.allowance <= limit });
+  });
   const choices = g ? visible.find((p) => p.id === g.plan).models : enabledModels(s, s.availableModels?.() ?? models);
   const routines = !!s.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='ai_schedule_runs'");
   const routineJoin = routines ? "LEFT JOIN ai_schedule_runs z ON z.owner=r.owner AND z.id=r.id" : "";
@@ -78,7 +84,8 @@ function account(s, owner, billing) {
     renew: c?.renew,
     scheduledAction: c?.scheduledAction,
     nextAt: c?.nextAt,
-    subscriptionView: subscriptionView(c, g),
+    subscriptionView: subscriptionView(c, g, billing.provider),
+    planChangePending: c?.subscription ? billing.changePending?.(c) : undefined,
     nextPlan: c?.renew ? c.nextPlan : null,
     subscribed: !!c?.subscription,
     checkoutView: confirming ? undefined : checkoutView(c),
@@ -220,6 +227,7 @@ function createAccount(
   const files = new Map([
     ["/", "index.html"],
     ["/account.js", "account.js"],
+    ["/plan-picker.js", "plan-picker.js"],
     ["/dodo-checkout-ui.js", "dodo-checkout-ui.js"],
     ["/managed-terms-ui.js", "managed-terms-ui.js"],
     ["/billing-login.js", "billing-login.js"],
@@ -316,7 +324,7 @@ function createAccount(
         }
         let data = readFileSync(new URL(file, import.meta.url), "utf8");
         if (billing.provider === "dodo" && file === "index.html")
-          data = data.replaceAll("Paddle", live ? "Dodo Payments" : "Dodo Payments (Test)");
+          data = data.replace("<body>", '<body data-merchant="dodo">').replaceAll("Paddle", live ? "Dodo Payments" : "Dodo Payments (Test)");
         res.setHeader(
           "Content-Type",
           { html: "text/html", js: "text/javascript", css: "text/css" }[file.split(".")[1]] +
@@ -350,7 +358,7 @@ function createAccount(
           ...p, available: open && p.available && p.allowance <= limit,
         }));
         const publicCheckout = live && open && plans.some((p) => p.available);
-        return json({ revision: catalog.revision, publicCheckout, plans });
+        return json({ revision: catalog.revision, publicCheckout, plans: billing.provider === "dodo" ? planChoices(plans) : plans });
       }
       if (req.method === "GET" && path === "/health") return json({ ok: true, environment: s.environment });
       if (req.method !== "POST") return json({ error: "not_found" }, 404);
@@ -664,9 +672,9 @@ function createAccount(
         const verifySelection = () => {
           if (body.action === "portal") return;
           const c = s.contract(owner);
-          const stamp = subscriptionView(c, s.current(owner));
+          const stamp = subscriptionView(c, s.current(owner), billing.provider);
           check(stamp && body.subscriptionView === stamp, "subscription_changed");
-          if (body.action === "change") {
+          if (body.action === "change" || body.action === "keep") {
             const plan = s.catalog.read(c.revision).plans.find((p) => p.id === body.plan);
             check(plan && plan.amount === body.amount, "subscription_changed");
           }

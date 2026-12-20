@@ -1,19 +1,26 @@
 // Modified for StartupBot; original copyright and license retained.
 package com.openmausbot.companion.ui
 
+import android.content.ActivityNotFoundException
+import android.content.ComponentName
+import android.content.ContextWrapper
 import android.content.Intent
 import android.content.res.Configuration
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.lifecycle.Lifecycle
+import com.openmausbot.companion.BuildConfig
 import com.openmausbot.companion.R
 import com.openmausbot.companion.core.Connection
 import com.openmausbot.companion.core.Frame
@@ -29,12 +36,18 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class SettingsReconnectWiringTest {
+
+    init {
+        val app = RuntimeEnvironment.getApplication()
+        shadowOf(app.packageManager).addActivityIfNotPresent(ComponentName(app, ComponentActivity::class.java))
+    }
 
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()
@@ -99,6 +112,83 @@ class SettingsReconnectWiringTest {
         }
     }
 
+    private fun setInstaller(installer: String) {
+        val activity = compose.activity
+        shadowOf(activity.packageManager).setInstallSourceInfo(
+            activity.packageName, installer, null, null, installer, null, 0,
+        )
+    }
+
+    private fun showAccount(installer: String) {
+        setInstaller(installer)
+        val scene = WiringScene(connection = mac.copy(port = 1, serverEnvironmentId = "startupbot-mobile:fixture"))
+        compose.setContent {
+            CompositionLocalProvider(LocalCompanion provides scene.environment) {
+                CompanionTheme(darkTheme = false) { SettingsScreen(onBack = {}) }
+            }
+        }
+        compose.waitUntil(5_000) { scene.session.connection.value != null }
+    }
+
+    @Test
+    @Config(qualifiers = "vi-w390dp-h800dp")
+    fun `account settings keep browser plans exclusive to direct distribution`() {
+        showAccount("com.android.packageinstaller")
+        compose.onNodeWithText("TÀI KHOẢN").assertIsDisplayed()
+        val usage = compose.onNodeWithText("Số dư và mức sử dụng").assertIsEnabled()
+        val plans = compose.onNodeWithText("Xem các gói AI")
+        val guidance = compose.onNodeWithText(compose.activity.getString(R.string.usage_plans_account))
+        if (BuildConfig.BUILD_TYPE == "direct") {
+            guidance.assertIsDisplayed()
+            plans.assertIsDisplayed().assertIsEnabled().performClick()
+            val intent = shadowOf(compose.activity).nextStartedActivity
+            assertEquals(Intent.ACTION_VIEW, intent.action)
+            assertEquals(setOf(Intent.CATEGORY_BROWSABLE), intent.categories)
+            assertEquals(BuildConfig.AI_BILLING_ORIGIN + "/?lang=vi#plans", intent.dataString)
+            assertEquals(null, intent.extras)
+            assertEquals(null, intent.clipData)
+            compose.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
+            compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+            assertEquals(null, shadowOf(compose.activity).nextStartedActivity)
+        } else {
+            plans.assertDoesNotExist()
+            guidance.assertDoesNotExist()
+        }
+        usage.performScrollTo().performClick()
+        compose.onNodeWithText(compose.activity.getString(R.string.usage_close)).performScrollTo().performClick()
+    }
+
+    @Test
+    fun `Google Play installs never show an external purchase link`() {
+        showAccount("com.android.vending")
+        compose.onNodeWithText("Balance and usage").assertExists()
+        compose.onNodeWithText("View AI plans").assertDoesNotExist()
+        compose.onNodeWithText(compose.activity.getString(R.string.usage_plans_account)).assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "de-w320dp-h600dp-night")
+    fun `missing browser offers the public address only in the direct APK`() {
+        setInstaller("com.android.packageinstaller")
+        val noBrowser = object : ContextWrapper(compose.activity) {
+            override fun startActivity(intent: Intent) = throw ActivityNotFoundException()
+        }
+        compose.setContent {
+            CompositionLocalProvider(LocalContext provides noBrowser) {
+                CompanionTheme(darkTheme = true) { AiPlansButton() }
+            }
+        }
+        val plans = compose.onNodeWithText("KI-Tarife ansehen")
+        val address = compose.onNodeWithText(BuildConfig.AI_BILLING_ORIGIN + "/?lang=en#plans")
+        address.assertDoesNotExist()
+        if (BuildConfig.BUILD_TYPE == "direct") {
+            plans.assertIsDisplayed().performClick()
+            address.assertIsDisplayed()
+        } else {
+            plans.assertDoesNotExist()
+        }
+    }
+
     private fun openSetting(label: String): Intent {
         val scene = WiringScene(connection = mac)
         compose.setContent {
@@ -155,6 +245,7 @@ class SettingsReconnectWiringTest {
             }
         }
         compose.waitUntil(5_000) { scene.session.connection.value?.id == mac.id }
+        compose.onNodeWithText("View AI plans").assertDoesNotExist()
         compose.onNodeWithText("Remove this computer").performScrollTo().performClick()
         compose.onNodeWithText("Cancel").assertExists()
         compose.runOnIdle { scene.session.switchComputer(mobile.id) }

@@ -40,7 +40,12 @@ test("Dodo does not take over a Paddle ledger or accept competing modes or unapp
   assert.throws(() => configuredPeriods(s.ledger, { ...raw, dodo: { businessId: "bus_changed" } }), /wrong_merchant/);
 });
 
-test("Dodo Live contract with isolated providers enforces consent, fresh prices and actual key limits", async t => {
+for (const [tier, cents, budget] of [["max", 20000, 160], ["ultra", 50000, 400]]) {
+  test("Dodo Live " + tier + " enforces consent, product identity, fresh prices and actual key limits",
+    t => verifyLiveTier(t, tier, cents, budget));
+}
+
+async function verifyLiveTier(t, tier, cents, budget) {
   const s = configuredPeriods(new Ledger(":memory:"),raw);
   const fixture = inferenceFixture();
   const { api, config, options, keys } = fixture;
@@ -53,7 +58,7 @@ test("Dodo Live contract with isolated providers enforces consent, fresh prices 
   s.availableModels = () => models;
   await ai.funding();
   s.run("UPDATE ai_controls SET paused=0");
-  let drift = 0, order, attempts = 0;
+  let drift = 0, order, attempts = 0, metadataPlan = tier;
   const monthly = { subscription_period_count: 20, subscription_period_interval: "Year", currency: "USD", payment_frequency_interval: "Month", payment_frequency_count: 1, tax_inclusive: false };
   const customer = { customer_id: "cus_buyer" };
   const sid = "sub_one";
@@ -77,23 +82,27 @@ test("Dodo Live contract with isolated providers enforces consent, fresh prices 
     if (path === "/webhooks/" + webhookId + "/secret") return Response.json({ secret: env.DODO_LIVE_WEBHOOK_SECRET });
     if (path === "/checkouts") {
       attempts++;
-      order = JSON.parse(init.body).metadata.order;
+      const checkout = JSON.parse(init.body);
+      assert.deepEqual(checkout.product_cart, [{ product_id: products[tier], quantity: 1 }]);
+      order = checkout.metadata.order;
       return Response.json({ session_id: "cks_one", checkout_url: url });
     }
     if (path === "/subscriptions/" + sid) return Response.json({
-      ...monthly, subscription_id: sid, customer, product_id: products.max, quantity: 1,
-      status: "active", recurring_pre_tax_amount: 50000, next_billing_date: ends,
+      ...monthly, subscription_id: sid, customer, product_id: products[tier], quantity: 1,
+      metadata: { order }, previous_billing_date: new Date(start).toISOString(), cancel_at_next_billing_date: false,
+      status: "active", recurring_pre_tax_amount: cents, next_billing_date: ends,
     });
     if (path === "/payments/pay_one") return Response.json({
       payment_id: "pay_one", business_id: businessId, currency: "USD", status: "succeeded",
       checkout_session_id: "cks_one", subscription_id: sid, customer, metadata: { order },
-      subscription_ids: [sid], charge_type: "new", tax: 3000, total_amount: 53000, refunds: [], disputes: [],
+      subscription_ids: [sid], charge_type: "new", tax: 3000, total_amount: cents + 3000, refunds: [], disputes: [],
       service_periods: [{ subscription_id: sid, starts_at: new Date(start).toISOString(), ends_at: ends, proration_factor: "1" }],
     });
     const plan = commercialPlans.find(p => path === "/products/" + products[p.id]);
     assert.ok(plan);
     return Response.json({ product_id: products[plan.id], business_id: businessId, is_recurring: true,
-      price: { ...monthly, type: "recurring_price", price: plan.amount + drift } });
+      metadata: { plan: plan.id === tier ? metadataPlan : plan.id },
+      price: { ...monthly, type: "recurring_price", price: plan.id === tier ? cents + drift : plan.amount } });
   }
   const { server, payments } = await liveAccountServer(s, raw, env, ai, { client, http });
   server.listen(0, "127.0.0.1");
@@ -114,9 +123,14 @@ test("Dodo Live contract with isolated providers enforces consent, fresh prices 
   const account = await (await post("/account")).json();
   view = account.view;
   assert.equal(account.billingProvider, "dodo");
-  const checkout = () => post("/checkout", { plan: "max", revision: account.revision });
+  const checkout = () => post("/checkout", { plan: tier, revision: account.revision });
   assert.equal((await checkout()).status, 409);
   assert.equal((await post("/model-terms", { agree: true, language: "en", revision: managedTermsRevision })).status, 200);
+  metadataPlan = tier === "max" ? "ultra" : "max";
+  assert.equal((await checkout()).status, 409);
+  metadataPlan = tier;
+  drift = tier === "max" ? 30000 : -30000;
+  assert.equal((await checkout()).status, 409);
   drift = 1;
   assert.equal((await checkout()).status, 409);
   assert.equal(attempts, 0);
@@ -133,7 +147,7 @@ test("Dodo Live contract with isolated providers enforces consent, fresh prices 
   } });
   assert.equal(result.status, 200);
   await stop();
-  assert.equal(s.active("buyer").credits, 400000000);
+  assert.equal(s.active("buyer").credits, budget * 1000000);
   assert.equal(keys.length, 1);
-  assert.equal(keys[0].limit, 400);
-});
+  assert.equal(keys[0].limit, budget);
+}

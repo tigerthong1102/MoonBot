@@ -261,6 +261,7 @@ final class Session: ObservableObject {
                 name: standalone ? "Fixture account" : "MacBook Pro",
                 host: standalone ? "mobile.example.invalid" : "preview.tailnet.ts.net",
                 port: standalone ? 443 : 8810,
+                activeEndpoint: standalone ? Connection.parse("https://mobile.example.invalid")?.activeEndpoint : nil,
                 serverEnvironmentId: standalone ? "startupbot-mobile:https://mobile.example.invalid" : nil
             )
             connection = preview

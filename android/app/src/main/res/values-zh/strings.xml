@@ -498,6 +498,9 @@
     <string name="twin_profile_revised">修改后的答案</string>
     <string name="twin_profile_review">保存以供审核</string>
     <string name="phone_twin_sensitive">保存前请移除登录凭据或付款信息。被拦截的内容未保存。</string>
+    <string name="usage_account">账号</string>
+    <string name="usage_see_plans">查看 AI 套餐</string>
+    <string name="usage_plans_account">请在浏览器中登录同一个 StartupBot 账号。</string>
     <string name="usage_title">余额与用量</string>
     <string name="usage_available">AI 可用余额</string>
     <string name="usage_expiry">下次额度到期时间</string>

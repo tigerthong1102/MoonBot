@@ -141,6 +141,45 @@ keys out of `project.yml` — `NSLocalNetworkUsageDescription` and
 `NSBonjourServices` especially. Without them `NWBrowser` returns no results at
 all, *silently*, which looks exactly like "no computers on this network".
 
+### AI plans in standalone accounts
+
+Leave `STARTUPBOT_AI_BILLING_ORIGIN` unset to keep the external plans link
+off. Before enabling it, verify the destination and the applicable purchase
+rules for this build. [Apple's App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/#business)
+address external links in 3.1.1(a) and multiplatform purchases in 3.1.3(b).
+Review in-app purchase requirements separately before distribution.
+
+The app target maps the build setting to `StartupBotAIBillingOrigin`. It accepts
+only `https://<label>.startupbot.ai` with a single lowercase ASCII DNS label,
+excluding punycode. Omit the trailing slash, port, query and fragment.
+Settings → Standalone account shows **See AI plans** only for a live session
+on the configured mobile gateway when StoreKit reports the US storefront.
+The app rechecks the storefront on tap. The system browser receives only
+`/?lang=vi#plans` or `/?lang=en#plans`. Its sign-in is independent, so verify
+the same account in the browser before continuing. Returning to the app
+reloads the signed-in account's managed AI plan. Only the billing service can
+confirm an existing subscription or authorize a new checkout. An unavailable
+status clears the previous plan name. Opening a browser never grants access.
+
+To exercise the button from `ios/`, set `SIMULATOR_ID` to a dedicated simulator
+UDID and run the focused UI tests.
+
+```sh
+xcodegen generate
+xcodebuild test -project StartupBot.xcodeproj -scheme StartupBot -configuration Debug \
+  -destination "platform=iOS Simulator,id=${SIMULATOR_ID:?}" -parallel-testing-enabled NO \
+  -only-testing:StartupBotUITests/AIPlanUITests \
+  STARTUPBOT_MOBILE_ORIGIN=https://mobile.example.invalid \
+  STARTUPBOT_AI_BILLING_ORIGIN=https://ai-plans.startupbot.ai \
+  'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) DEBUG AI_PLAN_FIXTURE'
+```
+
+The simulator fixture supplies a StoreKit country code and serves account
+status on loopback. Safari receives a loopback URL with the same language
+and fragment. The tests cover returning with a refreshed plan or unavailable
+status, an unexpected storefront change on tap and hidden actions when
+offline or outside the US storefront. They do not perform checkout.
+
 ## Regenerating the fixtures
 
 Whenever the companion API changes:

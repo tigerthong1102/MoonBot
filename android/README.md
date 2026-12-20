@@ -78,6 +78,33 @@ signed build writes `app-release.apk` instead.
 The APK is already zip-aligned by the Android Gradle Plugin, and `apksigner`
 preserves that alignment. **Do not run `zipalign` or `jarsigner`.**
 
+## AI plans on a directly distributed APK
+
+The optional `direct` build type uses release signing and Firebase requirements.
+Set `STARTUPBOT_AI_BILLING_ORIGIN` to the approved HTTPS origin before requesting
+`./gradlew -PstartupbotDirectApk=true :app:assembleDirect`. Use one lowercase
+ASCII DNS label under `startupbot.ai`, without a port, path or trailing slash.
+Configure the standalone mobile origin separately for account sign-in.
+
+Only this APK offers **Settings → Account → View AI plans**. It opens the public
+page in the browser. Sign in there with the same account, then check **Balance
+and usage** in the app. Returning to the app does not confirm a purchase.
+
+Keep this APK out of Google Play. The direct variant blocks bundle packaging
+and hides the link if Android reports a Google Play installation.
+Use `:app:bundleRelease` for Play. Release, debug and preview builds ignore the
+billing origin even when it is set. See the
+[Google Play payments policy](https://support.google.com/googleplay/android-developer/answer/9858738?hl=en).
+
+Run the Compose tests without a real checkout or signing key from `android/`.
+
+```sh
+STARTUPBOT_AI_BILLING_ORIGIN=https://test-billing.startupbot.ai \
+STARTUPBOT_INTERNAL_OFFLINE=1 ./gradlew -PstartupbotDirectApk=true \
+  :app:testDirectUnitTest --tests '*AiPlansButtonTest' --tests '*SettingsReconnectWiringTest' \
+  :app:testDebugUnitTest --tests '*AiPlansButtonTest' --tests '*SettingsReconnectWiringTest'
+```
+
 ## Signing it
 
 The signing key belongs to the maintainer and never enters this repository.

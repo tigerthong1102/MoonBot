@@ -285,3 +285,31 @@ test("authenticated malformed payloads and events for another business cannot pa
     assert.throws(() => api.verify(payload, signed, now), { message: "invalid_dodo_webhook", status: 400 });
   }
 });
+
+test("Dodo schedule and keep use only subscription endpoints, no immediate payment and no checkout", async () => {
+  const { api, calls } = fixture({ payment_id: null }, new Response(null, { status: 204 }));
+  await api.schedulePlan("sub_A", "pdt_B", "change_1");
+  await api.keepPlan("sub_A", "keep_1");
+  const path = "https://test.dodopayments.com/subscriptions/sub_A/change-plan";
+  assert.deepEqual(calls.map(c => [c.method, c.url, c.headers["Idempotency-Key"]]), [
+    ["POST", path, "change_1"], ["DELETE", path + "/scheduled", "keep_1"],
+  ]);
+  assert.deepEqual(JSON.parse(calls[0].body), {
+    product_id: "pdt_B", quantity: 1, proration_billing_mode: "full_immediately",
+    effective_at: "next_billing_date", on_payment_failure: "prevent_change",
+  });
+  assert.equal(calls[1].body, undefined);
+  await assert.rejects(api.keepPlan("sub_A/../B", "key"), /invalid_dodo_request/);
+  await assert.rejects(api.schedulePlan("sub_A", "pay_B", "key"), /invalid_dodo_request/);
+  await assert.rejects(api.schedulePlan("sub_A", "pdt_B", "bad key"), /invalid_dodo_request/);
+  assert.equal(calls.length, 2);
+});
+
+test("Dodo rejects immediate payment evidence and never repeats a change request on transport errors", async () => {
+  const { api, calls } = fixture({ payment_id: "pay_unexpected" }, new Response(null, { status: 422 }), new Error());
+  const schedule = () => api.schedulePlan("sub_A", "pdt_B", "key");
+  await assert.rejects(schedule(), /payment_review/);
+  await assert.rejects(schedule(), /change_rejected/);
+  await assert.rejects(schedule(), /dodo_unavailable/);
+  assert.equal(calls.length, 3);
+});

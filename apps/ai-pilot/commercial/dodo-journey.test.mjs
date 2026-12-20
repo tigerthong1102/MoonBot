@@ -5,10 +5,11 @@ import test from "node:test";
 import { setImmediate as flush } from "node:timers/promises";
 import { Ledger } from "../ledger.mjs";
 import { accountServer } from "./account.mjs";
-import { commercialPlans } from "./catalog.mjs";
+import { commercialPlans, previousCommercialPlans } from "./catalog.mjs";
 import { createDodoApi } from "./dodo-api.mjs";
 import { dodoBilling } from "./dodo.mjs";
 import { inferenceFixture } from "./inference-fixture.mjs";
+import { liveFunding } from "./live-funding.mjs";
 import { models } from "./inference.mjs";
 import { periods } from "./periods.mjs";
 import { startWorkers } from "./runtime.mjs";
@@ -44,6 +45,8 @@ function provider(plan) {
   };
   const checkoutStatus = { id: session, created_at: new Date().toISOString(), payment_id: null, payment_status: null };
   const checkouts = [];
+  const changes = [];
+  const behavior = {};
   const failures = [];
   const priceOverride = {};
   const api = createDodoApi({
@@ -58,7 +61,29 @@ function provider(plan) {
         return Response.json({ session_id: session, checkout_url: checkoutUrl });
       }
       if (path === "/checkouts/" + session) return Response.json(checkoutStatus);
-      if (path === "/subscriptions/" + subscription.subscription_id) return Response.json(subscription);
+      if (path === "/subscriptions/" + subscription.subscription_id) {
+        if (behavior.readOutage && changes.length) return new Response(null, { status: 503 });
+        return Response.json(subscription);
+      }
+      const change = "/subscriptions/" + subscription.subscription_id + "/change-plan";
+      if (path === change || path === change + "/scheduled") {
+        const body = init.body && JSON.parse(init.body);
+        changes.push({ path, method: init.method, body, key: init.headers["Idempotency-Key"] });
+        if (behavior.status) return new Response(null, { status: behavior.status });
+        if (init.method === "DELETE") {
+          subscription.scheduled_change = null;
+          return new Response(null, { status: 204 });
+        }
+        const next = commercialPlans.find(p => products[p.id] === body.product_id);
+        subscription.scheduled_change = {
+          id: randomUUID(), quantity: 1, product_id: body.product_id, addons: [],
+          recurring_pre_tax_amount: next.amount, effective_at: subscription.next_billing_date,
+          payment_frequency_count: 1, payment_frequency_interval: "Month", tax_inclusive: false,
+          ...behavior.override,
+        };
+        if (behavior.timeout) throw new Error("lost response");
+        return Response.json({ payment_id: null });
+      }
       if (path === "/payments/" + payment.payment_id) return Response.json(payment);
       if (path === "/products/pdt_starter2")
         return Response.json({ product_id: "pdt_starter2", business_id: businessId, is_recurring: true,
@@ -84,12 +109,12 @@ function provider(plan) {
       },
     };
   }
-  return { api, failures, checkoutStatus, payment, subscription, checkouts, delivery, priceOverride };
+  return { api, failures, checkoutStatus, payment, subscription, checkouts, delivery, priceOverride, changes, behavior };
 }
 
-async function setup(t, plan = commercialPlans[0]) {
-  const s = periods(new Ledger(":memory:"), "sandbox", { commercial: true });
-  const { ai, keys, calls, config } = inferenceFixture(s);
+async function setup(t, plan = commercialPlans[0], followWorkspace = false) {
+  const s = periods(new Ledger(":memory:"), "sandbox", { commercial: true, followWorkspace });
+  const { ai, keys, calls, config } = inferenceFixture(s, undefined, followWorkspace);
   s.funding = ai.fundingGuard;
   await ai.funding();
   const settings = {
@@ -132,6 +157,7 @@ async function setup(t, plan = commercialPlans[0]) {
   const buyer = await login(customer.email);
   const other = await login("other@example.org");
   const { revision, plans } = await (await fetch(url + "/plans")).json();
+  assert.deepEqual(plans.map(p => p.id), ["starter", "plus", "pro", "super", "max", "ultra"]);
   assert.deepEqual(plans.map(p => p.amount), [1000, 2000, 5000, 10000, 20000, 50000]);
   const checkout = (user = buyer) => post("/checkout", user, { plan: plan.id, revision });
   const draft = (user = buyer) =>
@@ -142,7 +168,7 @@ async function setup(t, plan = commercialPlans[0]) {
     assert.equal(response.status, expected, await response.text());
     await flush();
   }
-  return { ...dodo, post, billing, ai, url, s, keys, calls, buyer, other, profile, checkout, draft, success, webhook };
+  return { ...dodo, post, billing, ai, url, s, keys, calls, buyer, other, login, profile, checkout, draft, success, webhook };
 }
 
 for (const plan of commercialPlans) {
@@ -478,4 +504,352 @@ test("status-only readback reconciles a delayed successful payment after sales c
   assert.equal(keys.length, 1);
   assert.equal(checkouts.length, 1);
   assert.equal((await post("/checkout-status", buyer, { checkoutView })).status, 409);
+});
+
+async function subscribed(t, plan = commercialPlans[0]) {
+  const f = await setup(t, plan);
+  assert.equal((await f.checkout()).status, 200);
+  f.payment.tax = plan.amount / 10;
+  f.payment.total_amount = plan.amount + f.payment.tax;
+  await f.webhook(f.success());
+  const account = () => f.profile(f.buyer);
+  const original = await account();
+  const selection = (target, { revision, subscriptionView } = original, action = "change") =>
+    ({ action, plan: target.id, amount: target.amount, revision, subscriptionView });
+  const manage = (body, who = f.buyer) => f.post("/manage", who, body);
+  return { ...f, account, original, selection, manage };
+}
+
+function renewal(f, plan, charge_type = "plan_change") {
+  const { payment, subscription: sub } = f;
+  const starts_at = sub.next_billing_date;
+  const ends_at = new Date(Date.parse(starts_at) + 30 * 86400000).toISOString();
+  Object.assign(sub, {
+    previous_billing_date: starts_at, next_billing_date: ends_at, product_id: products[plan.id],
+    scheduled_change: null, recurring_pre_tax_amount: plan.amount,
+  });
+  Object.assign(payment, {
+    payment_id: "pay_" + randomUUID(), charge_type, checkout_session_id: null,
+    tax: plan.amount / 10, total_amount: plan.amount + plan.amount / 10,
+  });
+  Object.assign(payment.service_periods[0], { starts_at, ends_at });
+}
+
+for (const [from, to] of [[0, 1], [2, 4], [5, 4]]) {
+  const initial = commercialPlans[from], target = commercialPlans[to];
+  test("Dodo switches " + initial.id + " to " + target.id + " once at the verified paid renewal", async t => {
+    t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
+    const f = await subscribed(t, initial);
+    const { changes, checkouts, keys, manage, selection, account, original, payment, s, webhook, success } = f;
+    const firstReceipt = success();
+    const request = selection(target);
+    const responses = await Promise.all([manage(request), manage(request)]);
+    assert.deepEqual(responses.map(r => r.status).sort(), [200, 409]);
+    assert.equal(changes.length, 1);
+    assert.equal(changes[0].body.product_id, products[target.id]);
+    assert.equal(checkouts.length, 1);
+    assert.equal(keys.length, 1);
+    const scheduled = await account();
+    assert.equal(scheduled.nextPlan, target.id);
+    assert.equal(scheduled.nextAt, original.period.end);
+    assert.deepEqual(scheduled.period, original.period);
+    assert.equal((await manage(selection(target, scheduled))).status, 409);
+    assert.equal(changes.length, 1);
+    await webhook(f.delivery("subscription.updated", f.subscription));
+    await webhook(firstReceipt);
+    assert.equal((await account()).nextPlan, target.id);
+
+    t.mock.timers.setTime(original.period.end + 1000);
+    renewal(f, target);
+    await webhook(f.delivery("subscription.plan_changed", f.subscription));
+    assert.equal(s.current("buyer"), undefined);
+    assert.equal(keys.length, 1);
+    payment.total_amount--;
+    await webhook(success());
+    assert.equal(s.current("buyer"), undefined);
+    payment.total_amount++;
+    await webhook(success());
+    await webhook(success());
+    await webhook(f.delivery("payment.succeeded", { payment_id: "pay_fixture" }));
+    const paid = await f.profile(await f.login(customer.email));
+    assert.equal(paid.nextPlan, null);
+    assert.equal(paid.period.start, original.period.end);
+    assert.equal(paid.period.plan, target.id);
+    assert.equal(paid.period.allowance, target.allowance);
+    assert.deepEqual(paid.payments.map(row => row.amount), [target.amount, initial.amount]);
+    assert.deepEqual(paid.payments.map(row => row.tax), [target.amount / 10, initial.amount / 10]);
+    assert.equal(s.contract("buyer").subscription, "dodo:sub_fixture");
+    assert.equal(s.get("SELECT count(*) n FROM grants").n, 2);
+    assert.equal(keys.length, 2);
+    assert.equal(checkouts.length, 1);
+
+    t.mock.timers.setTime(paid.period.end + 1000);
+    renewal(f, target, "renewal");
+    await webhook(success());
+    assert.equal((await f.profile(await f.login(customer.email))).period.plan, target.id);
+    assert.equal(s.get("SELECT count(*) n FROM grants").n, 3);
+  });
+}
+
+test("Dodo keep cancels the exact pending change and invalidates old forms even if the same offer returns", async t => {
+  const { manage, selection, changes, checkouts, account, original, behavior, s } = await subscribed(t);
+  const request = selection(commercialPlans[1]);
+  behavior.timeout = true;
+  assert.equal((await manage(request)).status, 200);
+  const pending = await account();
+  const keep = selection(commercialPlans[0], pending, "keep");
+  assert.equal((await manage({ ...keep, amount: 0 })).status, 409);
+  assert.equal((await manage(selection(commercialPlans[1], pending, "keep"))).status, 409);
+  assert.equal(changes.length, 1);
+  s.run("UPDATE ai_controls SET paused=1 WHERE scope='checkout'");
+  assert.equal((await manage(keep)).status, 200);
+  assert.equal(changes[1].method, "DELETE");
+  const after = await account();
+  assert.deepEqual(after.period, original.period);
+  assert.equal(after.nextPlan, null);
+  s.run("UPDATE ai_controls SET paused=0 WHERE scope='checkout'");
+  assert.equal((await manage(request)).status, 409);
+  assert.equal((await manage(selection(commercialPlans[1], after))).status, 200);
+  assert.equal((await manage(keep)).status, 409);
+  assert.equal(changes.length, 3);
+  assert.equal(checkouts.length, 1);
+  assert.equal(new Set(changes.map(c => c.key)).size, 3);
+});
+
+test("Dodo blocks wrong amounts, outdated authorization, foreign subscriptions, crossed views and held periods", async t => {
+  const f = await subscribed(t);
+  const { manage, selection, subscription: sub, changes, other, billing, s, original, priceOverride } = f;
+  const request = selection(commercialPlans[1]);
+  assert.equal((await manage(request, other)).status, 409);
+  for (const patch of [{ amount: 1 }, { revision: 0 }, { subscriptionView: "stale" }, selection(commercialPlans[0])])
+    assert.equal((await manage({ ...request, ...patch })).status, 409);
+  for (const patch of [
+    { customer: { customer_id: "cus_other" } }, { metadata: { order: "other" } }, { product_id: "pdt_other" },
+    { recurring_pre_tax_amount: 500 }, { previous_billing_date: sub.next_billing_date }, { cancel_at_next_billing_date: true },
+    { next_billing_date: sub.previous_billing_date }, { status: "on_hold" }, { quantity: 2 },
+  ]) {
+    const before = { ...sub };
+    Object.assign(sub, patch);
+    assert.equal((await manage(request)).status, 409);
+    Object.assign(sub, before);
+  }
+  priceOverride.price = 1;
+  assert.equal((await manage(request)).status, 409);
+  delete priceOverride.price;
+  await assert.rejects(billing.manage("buyer", "change", request.plan, async () => { throw Error("revoked"); },
+    original.revision), /revoked/);
+  await assert.rejects(billing.manage("buyer", "change", request.plan, async () => {
+    s.freeze("dodo:pay_fixture", "hold");
+  }, original.revision), /subscription_changed/);
+  assert.equal((await manage(request)).status, 409);
+  assert.equal(changes.length, 0);
+  assert.equal(s.contract("buyer").nextPlan, null);
+});
+
+test("Dodo declines release a reservation, ambiguous changes reconcile by GET alone", async t => {
+  const { manage, selection, subscription, behavior, account, changes, s, billing } = await subscribed(t);
+  const request = selection(commercialPlans[1]);
+  behavior.status = 422;
+  assert.equal((await manage(request)).status, 409);
+  assert.equal(s.get("SELECT count(*) n FROM hosted_plan_changes").n, 0);
+  delete behavior.status;
+  behavior.override = { recurring_pre_tax_amount: 3 };
+  assert.equal((await manage(request)).status, 409);
+  assert.equal((await account()).nextPlan, null);
+  assert.equal((await manage(request)).status, 409);
+  subscription.scheduled_change.recurring_pre_tax_amount = request.amount;
+  s.run("UPDATE hosted_events SET nextAt=0 WHERE state='queued'");
+  await billing.drain();
+  assert.equal((await account()).nextPlan, request.plan);
+  assert.equal(changes.length, 2);
+});
+
+test("Dodo prevent_change accepts a verified fallback renewal on the paid tier and releases the old request", async t => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
+  const f = await subscribed(t);
+  assert.equal((await f.manage(f.selection(commercialPlans[1]))).status, 200);
+  t.mock.timers.setTime(f.original.period.end + 500);
+  renewal(f, commercialPlans[0], "renewal");
+  await f.webhook(f.success());
+  assert.equal((await f.profile(await f.login(customer.email))).nextPlan, null);
+  assert.equal(f.s.current("buyer").plan, "starter");
+  assert.equal(f.s.get("SELECT count(*) n FROM hosted_plan_changes").n, 0);
+});
+
+test("Dodo Live reserves upgrades before dispatch, keeps uncertain holds and permits cancellation during an outage", async t => {
+  const s = periods(new Ledger(":memory:"), "live", { commercial: true });
+  t.after(() => s.db.close());
+  const dodo = provider(commercialPlans[0]);
+  const billing = dodoBilling(s, {
+    billingProvider: "dodo", environment: "live", origin: "https://billing.example.org", dodo: { businessId, products },
+  }, { ...dodo.api, environment: "live" });
+  s.run("UPDATE ai_controls SET paused=0");
+  s.ledger.issue("buyer");
+  const data = { total_credits: 17, total_usage: 0 };
+  const workspace = "ws";
+  s.funding = liveFunding(s, async path => {
+    if (data.offline) throw Error("offline");
+    return path === "credits" ? { data } : { data: { workspace_id: workspace, reset_interval: null, limit_usd: 100 } };
+  }, "test", workspace, { workspace, ceilingMicros: 100000000, reserveMicros: 1000000 });
+  const authorize = async () => {};
+  await s.funding.refresh();
+  await billing.checkout("buyer", customer.email, "starter", authorize, 1);
+  const event = dodo.delivery("payment.succeeded", { payment_id: "pay_fixture" });
+  billing.accept(event.body, event.headers);
+  await billing.drain();
+  assert.equal(s.funding.snapshot().renewals, 8000000);
+  const upgrade = () => billing.manage("buyer", "change", "plus", authorize, 1);
+  await assert.rejects(upgrade(), /renewal_shortfall/);
+  assert.equal(dodo.changes.length, 0);
+  assert.equal(s.funding.snapshot().renewals, 8000000);
+  data.total_credits = 25;
+  dodo.behavior.override = { quantity: 2 };
+  await assert.rejects(upgrade(), /subscription_changed/);
+  assert.equal(dodo.changes.length, 1);
+  assert.equal(s.contract("buyer").nextPlan, null);
+  assert.equal(s.funding.snapshot().renewals, 16000000);
+  dodo.subscription.scheduled_change.quantity = 1;
+  s.run("UPDATE hosted_events SET nextAt=0");
+  await billing.drain();
+  assert.equal(s.contract("buyer").nextPlan, "plus");
+  data.offline = true;
+  await billing.manage("buyer", "keep", "starter", authorize, 1);
+  assert.equal(s.funding.snapshot().renewals, 8000000);
+  assert.equal(s.current("buyer").credits, 8000000);
+});
+
+test("Dodo never deletes a different pending change, even one with the same product and date", async t => {
+  const f = await subscribed(t);
+  assert.equal((await f.manage(f.selection(commercialPlans[1]))).status, 200);
+  const pending = await f.account();
+  f.subscription.scheduled_change.id = randomUUID();
+  assert.equal((await f.manage(f.selection(commercialPlans[0], pending, "keep"))).status, 409);
+  assert.equal(f.changes.length, 1);
+  assert.equal((await f.account()).nextPlan, "plus");
+});
+
+test("Dodo holds a disputed switch and refuses incorrect product, customer, order, proration or renewal window", async t => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
+  const f = await subscribed(t);
+  const { payment, subscription: sub, webhook, success, delivery, s, keys } = f;
+  assert.equal((await f.manage(f.selection(commercialPlans[1]))).status, 200);
+  t.mock.timers.setTime(f.original.period.end + 500);
+  renewal(f, commercialPlans[1]);
+  const period = payment.service_periods[0];
+  for (const [object, patch] of [
+    [payment, { customer: { customer_id: "cus_other" } }], [payment, { metadata: { order: "wrong" } }],
+    [payment, { checkout_session_id: "cks_other" }], [sub, { product_id: "pdt_pro" }],
+    [sub, { metadata: { order: "other" } }], [sub, { previous_billing_date: sub.next_billing_date }],
+    [period, { proration_factor: "0.5" }], [period, { ends_at: period.starts_at }],
+  ]) {
+    const before = { ...object };
+    Object.assign(object, patch);
+    await webhook(success());
+    assert.equal(s.current("buyer"), undefined);
+    assert.equal(s.contract("buyer").nextPlan, "plus");
+    Object.assign(object, before);
+  }
+  await webhook(delivery("dispute.opened", { payment_id: payment.payment_id }));
+  await webhook(success());
+  assert.equal(s.current("buyer").frozen, 1);
+  assert.equal(keys.length, 1);
+  assert.throws(() => s.active("buyer"), /no_active_period/);
+});
+
+test("Dodo can recover a paid switch without an intermediate schedule read or a second POST", async t => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
+  const f = await subscribed(t);
+  const next = commercialPlans[1];
+  t.mock.timers.setTime(f.original.period.end - 10000);
+  const session = await f.login(customer.email);
+  const request = f.selection(next, await f.profile(session));
+  f.behavior.readOutage = true;
+  assert.ok(!(await f.manage(request, session)).ok);
+  assert.equal(f.changes.length, 1);
+  assert.equal((await f.profile(session)).planChangePending, true);
+  assert.equal(f.s.contract("buyer").nextPlan, null);
+  t.mock.timers.setTime(f.original.period.end + 60000);
+  f.behavior.readOutage = false;
+  renewal(f, next);
+  await f.webhook(f.delivery("subscription.plan_changed", f.subscription));
+  assert.equal(f.s.current("buyer"), undefined);
+  f.subscription.product_id = products.pro;
+  await f.webhook(f.success());
+  assert.equal(f.s.current("buyer"), undefined);
+  assert.equal(f.s.contract("buyer").nextPlan, null);
+  f.subscription.product_id = products.plus;
+  await f.webhook(f.success());
+  await f.webhook(f.success());
+  assert.equal(f.s.current("buyer").plan, "plus");
+  assert.equal(f.s.get("SELECT count(*) n FROM grants").n, 2);
+  assert.equal(f.s.get("SELECT count(*) n FROM hosted_plan_changes").n, 0);
+  assert.equal(f.changes.length, 1);
+  assert.equal(f.keys.length, 2);
+});
+
+test("one absent schedule read cannot remove a confirmed switch before paid renewal", async t => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
+  const f = await subscribed(t);
+  assert.equal((await f.manage(f.selection(commercialPlans[1]))).status, 200);
+  f.subscription.scheduled_change = null;
+  await f.webhook(f.delivery("subscription.updated", f.subscription));
+  assert.equal((await f.account()).nextPlan, "plus");
+  assert.equal(f.s.get("SELECT count(*) n FROM hosted_plan_changes").n, 1);
+  t.mock.timers.setTime(f.original.period.end + 1000);
+  renewal(f, commercialPlans[1]);
+  await f.webhook(f.success());
+  assert.equal(f.s.current("buyer").plan, "plus");
+});
+
+for (const alreadyRemoved of [true, false]) {
+  test("retry Keep safely after an ambiguous DELETE, removal already applied = " + alreadyRemoved, async t => {
+    const f = await subscribed(t);
+    assert.equal((await f.manage(f.selection(commercialPlans[1]))).status, 200);
+    const keep = f.selection(commercialPlans[0], await f.account(), "keep");
+    f.behavior.status = 503;
+    assert.equal((await f.manage(keep)).ok, false);
+    delete f.behavior.status;
+    f.s.run("UPDATE hosted_events SET nextAt=0 WHERE state='queued'");
+    await f.billing.drain();
+    assert.equal(f.changes.length, 2);
+    assert.equal((await f.account()).planChangePending, true);
+    if (alreadyRemoved) f.subscription.scheduled_change = null;
+    assert.equal((await f.manage(keep)).status, 200);
+    assert.equal((await f.account()).nextPlan, null);
+    assert.equal((await f.account()).planChangePending, false);
+    assert.equal(f.changes.length, alreadyRemoved ? 2 : 3);
+    if (!alreadyRemoved) assert.equal(f.changes[1].key, f.changes[2].key);
+  });
+}
+
+test("prior catalog cannot offer switched Max or Ultra prices under an incompatible product", async t => {
+  const f = await subscribed(t);
+  const current = f.s.catalog.read().plans;
+  const previous = previousCommercialPlans.map(p => ({ ...current.find(x => x.id === p.id), ...p }));
+  f.s.run("UPDATE ai_catalog SET terms=? WHERE revision=1", JSON.stringify(previous));
+  periods(f.s.ledger, "sandbox", { commercial: true });
+  const a = await f.account();
+  assert.equal(a.revision, 2);
+  assert.equal(a.contractRevision, 1);
+  for (const p of a.plans.filter(p => ["max", "ultra"].includes(p.id))) {
+    assert.equal(p.available, false);
+    assert.equal((await f.manage(f.selection(p, a))).status, 409);
+  }
+  assert.equal(f.changes.length, 0);
+  assert.equal((await f.manage(f.selection(commercialPlans[1], a))).status, 200);
+  assert.equal((await f.manage(f.selection(commercialPlans[0], await f.account(), "keep"))).status, 200);
+});
+
+test("all six Dodo offers count workspace models, exclude paused routes and omit internal budgets", async t => {
+  const { url, s } = await setup(t, commercialPlans[0], true);
+  const roster = Array.from({ length: 23 }, (_, i) => "vendor/chat-" + i);
+  s.availableModels = () => roster;
+  s.run("INSERT OR REPLACE INTO ai_controls(scope,paused) VALUES(?,1)", "model:" + roster[0]);
+  const { plans } = await (await fetch(url + "/plans")).json();
+  assert.equal(plans.length, 6);
+  for (const plan of plans) {
+    assert.equal(plan.modelCount, 22);
+    assert.equal(plan.available, true);
+    for (const key of ["allowance", "aiBps", "models", "price"]) assert.ok(!(key in plan));
+  }
 });

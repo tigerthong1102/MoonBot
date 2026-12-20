@@ -24,6 +24,69 @@ function open(t) {
   return s;
 }
 
+function previousCatalog(s) {
+  const items = s.catalog.read().plans;
+  const [max, ultra] = items.splice(4);
+  items.push({ ...ultra, amount: 20000, allowance: 160000000, concurrency: 3 },
+    { ...max, amount: 50000, allowance: 400000000, weekly: 300000000 });
+  s.run("UPDATE ai_catalog SET terms=? WHERE revision=1", JSON.stringify(items));
+  return s.catalog.read(1);
+}
+
+test("a six-plan upgrade preserves paid terms on renewal and applies new prices only to new orders", (t) => {
+  const s = open(t);
+  const old = previousCatalog(s);
+  const boundary = Date.now() - 1000;
+  const receipt = (plan, start) => ({
+    payment: start < boundary ? plan : plan + "-renewal", subscription: plan, plan,
+    start, end: start + 30 * day, tax: 0, fee: null, invoice: null,
+  });
+  for (const plan of ["max", "ultra"]) {
+    s.ledger.issue(plan);
+    s.order(plan, plan, 1);
+    s.run("UPDATE ai_customers SET customer=? WHERE owner=?", plan, plan);
+    s.run("UPDATE orders SET session=? WHERE owner=?", plan, plan);
+    s.grant(s.contract(plan), receipt(plan, boundary - 30 * day));
+    s.run("UPDATE ai_contracts SET state='active' WHERE owner=?", plan);
+  }
+  const migrated = configuredPeriods(s.ledger, config);
+  const { revision, plans: current } = migrated.catalog.read();
+  assert.equal(revision, 2);
+  assert.equal(configuredPeriods(s.ledger, config).catalog.read().revision, 2);
+  assert.deepEqual(migrated.catalog.read(1), old);
+  assert.deepEqual(current.map(p => p.id), ["starter", "plus", "pro", "super", "max", "ultra"]);
+  assert.equal(current[4].weekly, 160000000);
+  assert.equal(current[5].concurrency, 3);
+  for (const [plan, oldAmount, newAmount] of [["max", 50000, 20000], ["ultra", 20000, 50000]]) {
+    migrated.grant(migrated.contract(plan), receipt(plan, boundary));
+    assert.equal(migrated.active(plan).revision, 1);
+    assert.equal(migrated.active(plan).credits, oldAmount * 8000);
+    const buyer = "new-" + plan;
+    s.ledger.issue(buyer);
+    assert.throws(() => migrated.order(buyer, plan, 1), /stale_catalog/);
+    const c = migrated.order(buyer, plan, revision);
+    const order = migrated.get("SELECT amount,credits FROM orders WHERE id=?", c.orderId);
+    assert.equal(order.amount, newAmount);
+    assert.equal(order.credits, newAmount * 8000);
+  }
+});
+
+test("upgrading a six-plan ledger preserves explicit rates and sale controls by plan ID", (t) => {
+  const s = open(t);
+  const old = previousCatalog(s);
+  old.plans[4].available = false;
+  s.catalog.publish("admin", 1, old.plans);
+  const price = id("pri", 98);
+  s.catalog.recordRate("admin", 2, { plan: "ultra", price, amount: 51000 });
+  const migrated = configuredPeriods(s.ledger, config);
+  const current = migrated.catalog.read();
+  assert.equal(current.revision, 4);
+  assert.deepEqual(current.plans.at(-1), migrated.catalog.read(3).plans[4]);
+  assert.equal(current.plans.at(-1).price, price);
+  assert.throws(() => migrated.catalog.sale("ultra", 4), /sale_paused/);
+  assert.equal(migrated.catalog.sale("max", 4), 4);
+});
+
 test("commercial startup binds all six plans and rejects incomplete configuration before migration", (t) => {
   const ledger = new Ledger(":memory:");
   t.after(() => ledger.db.close());
@@ -55,7 +118,8 @@ test("rate changes derive the allowance in integer micros and keep existing orde
   assert.throws(() => s.order("later", "max", 1), /stale_catalog/);
   const next = s.order("later", "max", 2);
   const order = (c) => s.get("SELECT * FROM orders WHERE id=?", c.orderId);
-  assert.equal(order(first).credits, 400000000);
+  assert.equal(order(first).amount, 20000);
+  assert.equal(order(first).credits, 160000000);
   assert.equal(order(next).credits, 11032000);
   assert.equal(order(next).amount, 1379);
   const rows = s.catalog.read().plans;

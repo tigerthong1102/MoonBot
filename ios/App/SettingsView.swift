@@ -22,6 +22,15 @@ struct SettingsView: View {
 
     var body: some View {
         Form {
+            if session.isMobileAccount, let connection = session.connection {
+                StandaloneAccountSection(connectionID: connection.id, revision: session.clientRevision) {
+                    NavigationLink { ConnectionSecurityView() } label: {
+                        ComputerSettingsRow(name: Text(verbatim: connection.name), status: statusText,
+                                            connected: session.status == .live, symbol: "iphone")
+                    }
+                }
+                .id(session.clientRevision)
+            }
             if session.connection != nil {
                 Section {
                     Toggle(isOn: Binding(get: { session.allowsAI }, set: { session.allowAI($0, for: session.clientRevision) })) {
@@ -44,15 +53,7 @@ struct SettingsView: View {
                     Label("Messages", systemImage: "bubble.left.and.bubble.right")
                 }
             }
-            if session.isMobileAccount, let connection = session.connection {
-                Section {
-                    NavigationLink { ConnectionSecurityView() } label: {
-                        ComputerSettingsRow(name: Text(verbatim: connection.name), status: statusText,
-                                            connected: session.status == .live, symbol: "iphone")
-                    }
-                } header: {
-                    Text("Standalone account", tableName: "StartupBotMobile")
-                }
+            if session.isMobileAccount {
                 Section {
                     NavigationLink { ConnectedComputersView() } label: {
                         Label("Computers", systemImage: "laptopcomputer")

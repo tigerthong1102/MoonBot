@@ -498,6 +498,9 @@
     <string name="twin_profile_revised">修正後の回答</string>
     <string name="twin_profile_review">確認用に保存</string>
     <string name="phone_twin_sensitive">保存する前に認証情報や支払い情報を削除してください。ブロックされた内容は保存されていません。</string>
+    <string name="usage_account">アカウント</string>
+    <string name="usage_see_plans">AIプランを見る</string>
+    <string name="usage_plans_account">ブラウザでも同じStartupBotアカウントでログインしてください。</string>
     <string name="usage_title">残高と利用状況</string>
     <string name="usage_available">AIに利用できる金額</string>
     <string name="usage_expiry">次のクレジット有効期限</string>

@@ -70,9 +70,10 @@ describe("AI plan access in Account settings", () => {
         vi.stubGlobal("window", surface);
         const html = render("account");
         expect(html).toContain(block);
-        expect(html).toContain('href="' + origin + '" target="_blank" rel="noopener noreferrer"');
+        expect(html).toContain('data-plan-browser=""');
         expect(html).toContain("Compare plans");
         expect(html).toContain(">billing-test.startupbot.ai<");
+        expect(html).toContain('href="' + origin + '/?lang=en#plans" target="_blank" rel="noopener noreferrer"');
         expect(html).not.toContain("127.0.0.1:8537");
       }
     }
@@ -100,6 +101,11 @@ describe("AI plan access in Account settings", () => {
       expect(render("account")).not.toContain(block);
     }
     fixture.config = {};
+    for (const admin of [null, false]) {
+      fixture.admin = admin;
+      expect(render("account")).not.toContain(block);
+    }
+    fixture.admin = true;
     vi.stubGlobal("window", { ogb: { platform: "darwin" } });
     expect(render("account")).not.toContain(block);
     vi.stubGlobal("window", desktopHere({ remoteClient: { active: true } }));

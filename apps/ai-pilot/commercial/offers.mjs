@@ -1,5 +1,5 @@
 import { Fault } from "../ledger.mjs";
-import { commercialPlans, plans, planFor } from "./catalog.mjs";
+import { commercialPlans, previousCommercialPlans, plans, planFor } from "./catalog.mjs";
 import { models, originalModels } from "./model-routes.mjs";
 import { routeId } from "./live-routes.mjs";
 export { models };
@@ -44,7 +44,20 @@ export function planWindows(p) {
 }
 
 function editionOf(items) {
-  return items?.[0]?.version === "ai-v2" ? commercialPlans : plans;
+  if (items?.[0]?.version !== "ai-v2") return plans;
+  return previousCommercialPlans.every((p, i) => p.id === items[i]?.id) ? previousCommercialPlans : commercialPlans;
+}
+
+export function commercialUpgrade(items, followWorkspace) {
+  if (editionOf(items) === commercialPlans) return;
+  return initial(followWorkspace, commercialPlans).map((p) => {
+    const old = items.find((x) => x.id === p.id);
+    if (!old) return p;
+    if (old.version === p.version && old.price) return old;
+    const { name, available, models, daily, weekly, concurrency } = old;
+    const cap = limit => limit === null ? null : Math.min(limit, p.allowance);
+    return { ...p, name, available, models, daily: cap(daily), weekly: cap(weekly), concurrency };
+  });
 }
 
 export function offers({ ledger, get, run, audit, followWorkspace, commercial }) {
@@ -57,15 +70,8 @@ export function offers({ ledger, get, run, audit, followWorkspace, commercial })
   const { rates, read } = catalogReader(get);
   ledger.tx(function migrateCatalog() {
     const current = read();
-    if (commercial && editionOf(current.plans) === plans) {
-      const next = initial(followWorkspace, commercialPlans).map((p) => {
-        const old = current.plans.find((x) => x.id === p.id);
-        if (!old) return p;
-        const { name, available, models, daily, weekly, concurrency } = old;
-        return { ...p, name, available, models, daily, weekly, concurrency };
-      });
-      return publishInside("system", current.revision, next, commercialPlans);
-    }
+    const next = commercial && commercialUpgrade(current.plans, followWorkspace);
+    if (next) return publishInside("system", current.revision, next, commercialPlans);
     if (current.plans[0].weekReset !== undefined) return;
     const bases = rates(current.revision + 1);
     publishInside("system", current.revision, current.plans.map((item, i) => ({

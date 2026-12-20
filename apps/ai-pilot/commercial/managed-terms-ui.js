@@ -1,4 +1,4 @@
-export function renderManagedTerms({ box, terms, models, t, node, accept, notify }) {
+export function renderManagedTerms({ box, terms, models, t, node, accept, notify, defer = false }) {
   box.replaceChildren();
   box.hidden = !terms;
   if (!terms) return;
@@ -41,6 +41,7 @@ export function renderManagedTerms({ box, terms, models, t, node, accept, notify
     " Tôi đồng ý với điều khoản AI của StartupBot, OpenRouter và các điều kiện áp dụng cho từng mô hình tôi sử dụng.",
     " I agree to the StartupBot AI terms, the OpenRouter terms and the applicable terms for each model I use."
   ));
+  if (defer) return agree;
   const confirm = node(box, "button", t("Xác nhận", "Confirm"));
   confirm.type = "button";
   confirm.disabled = true;

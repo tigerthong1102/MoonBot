@@ -26,6 +26,9 @@ export function periods(ledger, environment, { followWorkspace = false, commerci
   const run = (sql, ...args) => db.prepare(sql).run(...args);
   const all = (sql, ...args) => db.prepare(sql).all(...args);
   requireState(["sandbox", "live"].includes(environment));
+  const requireIndividualLedger = () =>
+    requireState(!get("SELECT 1 FROM sqlite_master WHERE name='bundle_authority'"), "separate_ledger_required");
+  requireIndividualLedger();
   db.exec("PRAGMA synchronous=FULL");
   const audit = (action, subject, detail) =>
     run(
@@ -36,6 +39,8 @@ export function periods(ledger, environment, { followWorkspace = false, commerci
       JSON.stringify(detail),
     );
   ledger.tx(() => {
+    // A competing initializer can claim a fresh database before BEGIN IMMEDIATE.
+    requireIndividualLedger();
     db.exec(`
       CREATE TABLE IF NOT EXISTS ai_authority(singleton INTEGER PRIMARY KEY CHECK(singleton=1), environment TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS ai_usage_notices(version INTEGER PRIMARY KEY, first INTEGER NOT NULL,

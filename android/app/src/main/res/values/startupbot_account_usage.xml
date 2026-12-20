@@ -1,4 +1,7 @@
 <resources>
+    <string name="usage_account">Account</string>
+    <string name="usage_see_plans">View AI plans</string>
+    <string name="usage_plans_account">Sign in to the same StartupBot account in your browser.</string>
     <string name="usage_title">Balance and usage</string>
     <string name="usage_available">Available for AI</string>
     <string name="usage_expiry">Next credit expires</string>

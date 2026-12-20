@@ -10,6 +10,7 @@ import { expect, it } from "vitest";
 import { itemKey } from "../electron/cloud-send-parts.mjs";
 import type { CloudSendOutcome } from "../electron/cloud-send.mjs";
 import { launchCloudSendFixture, type CloudSendFixture } from "../scripts/testing/cloud-send-fixture.ts";
+import { WATCH_FILE } from "./host/proactive.ts";
 import { startBrokerFake } from "./testing/broker-fake.ts";
 import { hostTimeout } from "./testing/host-timeout.ts";
 
@@ -223,7 +224,11 @@ it("moves automations, files, memory, fields and skills and verifies an unchange
   for (const where of [...fx.answers, fx.logs()]) expect(where).not.toContain(HOME_MODEL_KEY);
 
   const manifest = async () => (await fx.onCloud("GET", "/api/cloud-send/manifest")).body;
+  const watchFile = join(dataDir("cloud"), WATCH_FILE);
+  const watchId = () => existsSync(watchFile) ? JSON.parse(readFileSync(watchFile, "utf8")).routineId as string | undefined : undefined;
+  await expect.poll(watchId, { timeout: hostTimeout(90_000), interval: 250 }).toMatch(/.+/);
   const before = await manifest();
+  expect(before.automations).toContainEqual({ key: `routine:${watchId()}`, on: true });
   const again = await fx.move({ final: true });
   expect(again.result).toMatchObject({ bots: [], updatedBots: [], skills: 0, logins: 0, onePassword: false, settings: [], failed: [], moved: 0, memory: 0,
     files: { sent: 0, kept: 0 }, conversationSettings: 0, chats: { conversations: 0, messages: 0, left: 0 } });

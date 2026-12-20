@@ -4,7 +4,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, wr
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { removeTempDir, waitForExit } from "./testing/cleanup.ts";
 import { splitLaunchNote } from "./testing/launch-note.ts";
 import { withoutTurnClock } from "./testing/turn-clock-text.ts";
@@ -367,8 +367,12 @@ posixOnly("mid-turn steering e2e", () => {
       "bot:hello from fake claude",
       "bot:reply to: and also this",
     ]);
-    const events = readFileSync(join(home, ".startupbot", "events", `${created.threadId}.ndjson`), "utf8")
-      .trim().split("\n").map((line) => JSON.parse(line));
+    const eventLog = join(home, ".startupbot", "events", `${created.threadId}.ndjson`);
+    const events = await vi.waitFor(() => {
+      const rows = readFileSync(eventLog, "utf8").trim().split("\n").map((line) => JSON.parse(line));
+      expect(rows.some((e) => e.type === "turn.completed")).toBe(true);
+      return rows;
+    }, { timeout: 5_000 });
     const completed = events.filter((e) => e.type === "turn.completed");
     expect(completed).toHaveLength(1);
     const answered = events.findIndex((e) => e.type === "item.completed" && e.itemType === "assistant_text" && e.text === "reply to: and also this");

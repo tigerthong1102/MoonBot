@@ -1,5 +1,5 @@
 {
-  "source": "972910dec8c1bbbe1ee8882e7a7879a936301c99e8c996642eb573cf5e873daf",
+  "source": "690417a9137640fec58b942e59ae6e285d615f4f1c3bc8467a1974772c537c71",
   "desktop": {
     "brand.slogan": "Crea el teu equip d’IA",
     "native.accountChat.deviceLogin": "Crea un compte o inicia la sessió",
@@ -42,7 +42,7 @@
     "native.accountChat.code": "Comprova el codi o demana’n un altre.",
     "native.accountChat.denied": "Aquest compte no hi té accés.",
     "native.accountChat.expired": "La sessió ha finalitzat. Per iniciar la sessió, tanca aquesta finestra i torna a obrir «Compte del mòbil».",
-    "native.accountChat.balance": "No tens prou saldo. Consulta el consum al mòbil.",
+    "native.accountChat.balance": "No tens prou crèdit de StartupBot per a aquest xat. El saldo del teu compte personal d’API és independent.",
     "native.accountChat.limit": "Hi ha massa sol·licituds. Torna-ho a provar més tard.",
     "native.accountChat.unavailable": "No s’ha pogut establir la connexió. Comprova la xarxa i torna-ho a provar.",
     "native.accountChat.uncertain": "No s’ha confirmat el lliurament. Actualitza la conversa i, si el missatge no hi apareix, torna a enviar el mateix missatge.",

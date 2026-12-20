@@ -1,5 +1,5 @@
 {
-  "source": "972910dec8c1bbbe1ee8882e7a7879a936301c99e8c996642eb573cf5e873daf",
+  "source": "690417a9137640fec58b942e59ae6e285d615f4f1c3bc8467a1974772c537c71",
   "desktop": {
     "brand.slogan": "Hibe otu AI gị",
     "native.accountChat.deviceLogin": "Mepee akaụntụ ma ọ bụ banye",
@@ -42,7 +42,7 @@
     "native.accountChat.code": "Lelee koodu ahụ ma ọ bụ rịọ maka nke ọzọ.",
     "native.accountChat.denied": "Akaụntụ a enweghị ikike iji ọrụ a.",
     "native.accountChat.expired": "Oge ị banyere n’akaụntụ a agwụla. Mechie mpio a ma mepee “Akaụntụ ekwentị” ọzọ ka ị banye.",
-    "native.accountChat.balance": "Ego fọdụrụ n’akaụntụ gị ezughị. Jiri ekwentị gị lelee otu i si jiri ọrụ a.",
+    "native.accountChat.balance": "Ego dị na akaụntụ StartupBot gị ezughị maka mkparịta ụka a. Ego dị na akaụntụ API nke gị dị iche.",
     "native.accountChat.limit": "Arịrịọ karịrị akarị. Nwaa ọzọ ma e mechaa.",
     "native.accountChat.unavailable": "Enweghị ike ijikọ. Lelee njikọ netwọkụ gị ma nwaa ọzọ.",
     "native.accountChat.uncertain": "Enwebeghị nkwenye na ozi ahụ eruola. Họrọ “Megharịa peeji”. Naanị ma ọ bụrụ na ị hụghị ozi ahụ ka ị ga-ezipụ otu ozi ahụ ọzọ.",

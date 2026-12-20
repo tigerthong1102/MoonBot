@@ -1,5 +1,5 @@
 {
-  "source": "972910dec8c1bbbe1ee8882e7a7879a936301c99e8c996642eb573cf5e873daf",
+  "source": "690417a9137640fec58b942e59ae6e285d615f4f1c3bc8467a1974772c537c71",
   "desktop": {
     "brand.slogan": "Sett sammen ditt eget KI-team",
     "native.accountChat.deviceLogin": "Opprett konto eller logg inn",
@@ -42,7 +42,7 @@
     "native.accountChat.code": "Sjekk koden eller be om en ny.",
     "native.accountChat.denied": "Denne kontoen har ikke tilgang.",
     "native.accountChat.expired": "Økten er avsluttet. Lukk dette vinduet og åpne «Mobilkonto» på nytt for å logge inn.",
-    "native.accountChat.balance": "Saldoen er for lav. Sjekk forbruket på telefonen.",
+    "native.accountChat.balance": "Du har ikke nok kreditt hos StartupBot til denne samtalen. Den personlige API-kontoen din har en egen saldo.",
     "native.accountChat.limit": "For mange forespørsler. Prøv igjen senere.",
     "native.accountChat.unavailable": "Kunne ikke koble til. Sjekk nettverkstilkoblingen og prøv på nytt.",
     "native.accountChat.uncertain": "Det er ikke bekreftet at meldingen er levert. Oppdater og send den samme meldingen på nytt bare hvis den mangler.",

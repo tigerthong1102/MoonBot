@@ -1,5 +1,5 @@
 {
-  "source": "972910dec8c1bbbe1ee8882e7a7879a936301c99e8c996642eb573cf5e873daf",
+  "source": "690417a9137640fec58b942e59ae6e285d615f4f1c3bc8467a1974772c537c71",
   "desktop": {
     "brand.slogan": "Oʻz AI jamoangizni tuzing",
     "native.accountChat.deviceLogin": "Roʻyxatdan oʻtish yoki kirish",
@@ -42,7 +42,7 @@
     "native.accountChat.code": "Kodni tekshiring yoki boshqa kod soʻrang.",
     "native.accountChat.denied": "Bu akkauntda kirish huquqi yoʻq.",
     "native.accountChat.expired": "Seans tugadi. Akkauntga kirish uchun bu oynani yoping va «Mobil akkaunt» bandini qayta oching.",
-    "native.accountChat.balance": "Hisobingizdagi mablagʻ yetarli emas. Qancha foydalanganingizni telefoningizdan tekshiring.",
+    "native.accountChat.balance": "Bu suhbat uchun StartupBot hisobingizda mablagʻ yetarli emas. Shaxsiy API hisobingizdagi qoldiq alohida hisoblanadi.",
     "native.accountChat.limit": "Soʻrovlar juda koʻp. Keyinroq qayta urinib koʻring.",
     "native.accountChat.unavailable": "Ulanib boʻlmadi. Tarmoqni tekshirib, qayta urinib koʻring.",
     "native.accountChat.uncertain": "Xabar yetkazilgani tasdiqlanmadi. Suhbatni yangilang. Xabar koʻrinmasa, aynan shu xabarni qayta yuboring.",

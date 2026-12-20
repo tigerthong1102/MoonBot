@@ -1,5 +1,5 @@
 {
-  "source": "972910dec8c1bbbe1ee8882e7a7879a936301c99e8c996642eb573cf5e873daf",
+  "source": "690417a9137640fec58b942e59ae6e285d615f4f1c3bc8467a1974772c537c71",
   "desktop": {
     "brand.slogan": "Bina pasukan AI anda",
     "native.accountChat.deviceLogin": "Daftar atau log masuk",
@@ -42,7 +42,7 @@
     "native.accountChat.code": "Semak kod atau minta kod baharu.",
     "native.accountChat.denied": "Akaun ini tidak mempunyai akses.",
     "native.accountChat.expired": "Sesi telah tamat. Tutup tetingkap ini dan buka semula “Akaun mudah alih” untuk log masuk.",
-    "native.accountChat.balance": "Baki tidak mencukupi. Semak penggunaan anda di telefon.",
+    "native.accountChat.balance": "Kredit StartupBot anda tidak mencukupi untuk sembang ini. Baki akaun API peribadi anda dikira secara berasingan.",
     "native.accountChat.limit": "Terlalu banyak permintaan. Cuba lagi kemudian.",
     "native.accountChat.unavailable": "Tidak dapat menyambung. Semak sambungan rangkaian anda dan cuba lagi.",
     "native.accountChat.uncertain": "Penghantaran belum disahkan. Muat semula dahulu. Hantar semula mesej yang sama hanya jika mesej itu tidak muncul.",

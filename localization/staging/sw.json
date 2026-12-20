@@ -1,5 +1,5 @@
 {
-  "source": "972910dec8c1bbbe1ee8882e7a7879a936301c99e8c996642eb573cf5e873daf",
+  "source": "690417a9137640fec58b942e59ae6e285d615f4f1c3bc8467a1974772c537c71",
   "desktop": {
     "brand.slogan": "Unda timu yako ya AI",
     "native.accountChat.deviceLogin": "Fungua akaunti au ingia",
@@ -42,7 +42,7 @@
     "native.accountChat.code": "Angalia msimbo au uombe mwingine.",
     "native.accountChat.denied": "Akaunti hii haina ruhusa ya kufikia huduma hii.",
     "native.accountChat.expired": "Kipindi chako cha kuingia kimeisha. Funga dirisha hili na ufungue “Akaunti ya simu” tena ili uingie.",
-    "native.accountChat.balance": "Salio halitoshi. Angalia matumizi yako kwenye simu yako.",
+    "native.accountChat.balance": "Salio lako la StartupBot halitoshi kwa mazungumzo haya. Salio la akaunti yako binafsi ya API huhesabiwa kando.",
     "native.accountChat.limit": "Maombi ni mengi mno. Jaribu tena baadaye.",
     "native.accountChat.unavailable": "Imeshindikana kuunganisha. Angalia muunganisho wa mtandao kisha ujaribu tena.",
     "native.accountChat.uncertain": "Haijathibitishwa ikiwa ujumbe umefika. Chagua “Onyesha upya”. Tuma ujumbe uleule tena ikiwa tu hauonekani.",

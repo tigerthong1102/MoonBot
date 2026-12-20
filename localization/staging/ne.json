@@ -1,5 +1,5 @@
 {
-  "source": "972910dec8c1bbbe1ee8882e7a7879a936301c99e8c996642eb573cf5e873daf",
+  "source": "690417a9137640fec58b942e59ae6e285d615f4f1c3bc8467a1974772c537c71",
   "desktop": {
     "brand.slogan": "आफ्नो AI टोली बनाउनुहोस्",
     "native.accountChat.deviceLogin": "दर्ता गर्नुहोस् वा साइन इन गर्नुहोस्",
@@ -42,7 +42,7 @@
     "native.accountChat.code": "कोड जाँच्नुहोस् वा अर्को कोड माग्नुहोस्।",
     "native.accountChat.denied": "यो खातालाई पहुँच छैन।",
     "native.accountChat.expired": "सत्र सकिएको छ। साइन इन गर्न यो विन्डो बन्द गरेर “मोबाइल खाता” फेरि खोल्नुहोस्।",
-    "native.accountChat.balance": "खातामा पर्याप्त रकम छैन। आफ्नो फोनमा प्रयोगको विवरण हेर्नुहोस्।",
+    "native.accountChat.balance": "यो च्याटका लागि तपाईंसँग पर्याप्त StartupBot क्रेडिट छैन। तपाईंको व्यक्तिगत API खाताको मौज्दात छुट्टै छ।",
     "native.accountChat.limit": "धेरै अनुरोध आएका छन्। पछि फेरि प्रयास गर्नुहोस्।",
     "native.accountChat.unavailable": "जडान हुन सकेन। आफ्नो नेटवर्क जाँचेर फेरि प्रयास गर्नुहोस्।",
     "native.accountChat.uncertain": "सन्देश पुगेको पुष्टि भएको छैन। रिफ्रेस गर्नुहोस्। सन्देश नदेखिएमा उही सन्देश फेरि पठाउनुहोस्।",

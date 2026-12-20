@@ -1,5 +1,5 @@
 {
-  "source": "972910dec8c1bbbe1ee8882e7a7879a936301c99e8c996642eb573cf5e873daf",
+  "source": "690417a9137640fec58b942e59ae6e285d615f4f1c3bc8467a1974772c537c71",
   "desktop": {
     "brand.slogan": "Kokoa oma tekoälytiimisi",
     "native.accountChat.deviceLogin": "Luo tili tai kirjaudu sisään",
@@ -42,7 +42,7 @@
     "native.accountChat.code": "Tarkista koodi tai pyydä uusi.",
     "native.accountChat.denied": "Tällä tilillä ei ole käyttöoikeutta.",
     "native.accountChat.expired": "Istunto päättyi. Sulje tämä ikkuna ja avaa ”Mobiilitili” uudelleen, jotta voit kirjautua sisään.",
-    "native.accountChat.balance": "Saldo ei riitä. Tarkista käyttömääräsi puhelimellasi.",
+    "native.accountChat.balance": "StartupBot-saldosi ei riitä tähän keskusteluun. Henkilökohtaisella API-tililläsi on erillinen saldo.",
     "native.accountChat.limit": "Liikaa pyyntöjä. Yritä myöhemmin uudelleen.",
     "native.accountChat.unavailable": "Yhteyden muodostaminen epäonnistui. Tarkista verkkoyhteys ja yritä uudelleen.",
     "native.accountChat.uncertain": "Viestin perillemenoa ei ole vahvistettu. Päivitä näkymä ja lähetä sama viesti uudelleen vain, jos se puuttuu.",

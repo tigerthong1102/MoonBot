@@ -1,5 +1,5 @@
 {
-  "source": "972910dec8c1bbbe1ee8882e7a7879a936301c99e8c996642eb573cf5e873daf",
+  "source": "690417a9137640fec58b942e59ae6e285d615f4f1c3bc8467a1974772c537c71",
   "desktop": {
     "brand.slogan": "તમારી AI ટીમ બનાવો",
     "native.accountChat.deviceLogin": "નોંધણી કરો અથવા સાઇન ઇન કરો",
@@ -42,7 +42,7 @@
     "native.accountChat.code": "કોડ તપાસો અથવા નવા કોડની વિનંતી કરો.",
     "native.accountChat.denied": "આ એકાઉન્ટને ઍક્સેસ નથી.",
     "native.accountChat.expired": "સેશન સમાપ્ત થયું છે. સાઇન ઇન કરવા માટે આ વિન્ડો બંધ કરો અને “મોબાઇલ એકાઉન્ટ” ફરી ખોલો.",
-    "native.accountChat.balance": "ઉપલબ્ધ બૅલેન્સ પૂરતું નથી. તમારો વપરાશ ફોન પર તપાસો.",
+    "native.accountChat.balance": "આ ચૅટ માટે તમારી પાસે પૂરતી StartupBot ક્રેડિટ નથી. તમારા વ્યક્તિગત API ખાતાનું બૅલેન્સ અલગ છે.",
     "native.accountChat.limit": "ઘણી બધી વિનંતીઓ આવી છે. પછીથી ફરી પ્રયાસ કરો.",
     "native.accountChat.unavailable": "કનેક્ટ થઈ શક્યું નથી. તમારું નેટવર્ક કનેક્શન તપાસો અને ફરી પ્રયાસ કરો.",
     "native.accountChat.uncertain": "સંદેશ પહોંચ્યાની પુષ્ટિ થઈ નથી. પહેલાં રિફ્રેશ કરો. સંદેશ ન દેખાય તો જ એ જ સંદેશ ફરી મોકલો.",

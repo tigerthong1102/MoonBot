@@ -1,5 +1,5 @@
 {
-  "source": "972910dec8c1bbbe1ee8882e7a7879a936301c99e8c996642eb573cf5e873daf",
+  "source": "690417a9137640fec58b942e59ae6e285d615f4f1c3bc8467a1974772c537c71",
   "desktop": {
     "brand.slogan": "Okupite svoj tim AI agenata",
     "native.accountChat.deviceLogin": "Registracija ili prijava",
@@ -42,7 +42,7 @@
     "native.accountChat.code": "Provjerite kod ili zatražite novi.",
     "native.accountChat.denied": "Ovaj korisnički račun nema pristup.",
     "native.accountChat.expired": "Sesija je završila. Za prijavu zatvorite ovaj prozor i ponovno otvorite „Mobilni korisnički račun“.",
-    "native.accountChat.balance": "Nema dovoljno sredstava. Provjerite potrošnju na telefonu.",
+    "native.accountChat.balance": "Nemate dovoljno kredita na računu za StartupBot za ovaj razgovor. Stanje vašeg osobnog API računa vodi se zasebno.",
     "native.accountChat.limit": "Previše zahtjeva. Pokušajte ponovno poslije.",
     "native.accountChat.unavailable": "Povezivanje nije uspjelo. Provjerite mrežnu vezu i pokušajte ponovno.",
     "native.accountChat.uncertain": "Isporuka nije potvrđena. Osvježite prikaz i ponovno pošaljite istu poruku samo ako je nema.",

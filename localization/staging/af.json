@@ -1,5 +1,5 @@
 {
-  "source": "972910dec8c1bbbe1ee8882e7a7879a936301c99e8c996642eb573cf5e873daf",
+  "source": "690417a9137640fec58b942e59ae6e285d615f4f1c3bc8467a1974772c537c71",
   "desktop": {
     "brand.slogan": "Bou jou KI-span",
     "native.accountChat.deviceLogin": "Registreer of meld aan",
@@ -42,7 +42,7 @@
     "native.accountChat.code": "Gaan die kode na of vra ’n nuwe een aan.",
     "native.accountChat.denied": "Hierdie gebruikersrekening het nie toegang nie.",
     "native.accountChat.expired": "Jou sessie is verby. Maak hierdie venster toe en maak “Mobiele gebruikersrekening” weer oop om aan te meld.",
-    "native.accountChat.balance": "Jou rekeningsaldo is te laag. Gaan jou gebruik op jou foon na.",
+    "native.accountChat.balance": "Jy het nie genoeg StartupBot-krediet vir hierdie gesprek nie. Jou persoonlike API-saldo is apart.",
     "native.accountChat.limit": "Te veel versoeke. Probeer later weer.",
     "native.accountChat.unavailable": "Kan nie verbind nie. Gaan jou netwerk na en probeer weer.",
     "native.accountChat.uncertain": "Aflewering is nie bevestig nie. Verfris en stuur dieselfde boodskap weer as dit ontbreek.",

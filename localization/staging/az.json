@@ -1,5 +1,5 @@
 {
-  "source": "972910dec8c1bbbe1ee8882e7a7879a936301c99e8c996642eb573cf5e873daf",
+  "source": "690417a9137640fec58b942e59ae6e285d615f4f1c3bc8467a1974772c537c71",
   "desktop": {
     "brand.slogan": "Öz AI komandanızı yaradın",
     "native.accountChat.deviceLogin": "Qeydiyyatdan keç və ya daxil ol",
@@ -42,7 +42,7 @@
     "native.accountChat.code": "Kodu yoxlayın və ya başqa kod istəyin.",
     "native.accountChat.denied": "Bu hesabın giriş icazəsi yoxdur.",
     "native.accountChat.expired": "Sessiya başa çatdı. Daxil olmaq üçün bu pəncərəni bağlayın və «Mobil hesab» bölməsini yenidən açın.",
-    "native.accountChat.balance": "Hesabınızdakı vəsait kifayət etmir. İstifadə göstəricilərinizi telefonunuzda yoxlayın.",
+    "native.accountChat.balance": "Bu söhbət üçün StartupBot balansınız kifayət etmir. Şəxsi API balansınız ayrıdır.",
     "native.accountChat.limit": "Həddindən çox sorğu var. Sonra yenidən cəhd edin.",
     "native.accountChat.unavailable": "Bağlantı qurmaq olmur. Şəbəkənizi yoxlayıb yenidən cəhd edin.",
     "native.accountChat.uncertain": "Mesajın çatdırıldığı təsdiqlənməyib. Söhbəti yeniləyin. Mesaj görünmürsə, həmin mesajı yenidən göndərin.",

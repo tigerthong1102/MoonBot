@@ -1,5 +1,5 @@
 {
-  "source": "972910dec8c1bbbe1ee8882e7a7879a936301c99e8c996642eb573cf5e873daf",
+  "source": "690417a9137640fec58b942e59ae6e285d615f4f1c3bc8467a1974772c537c71",
   "desktop": {
     "brand.slogan": "የራስዎን የAI ቡድን ይገንቡ",
     "native.accountChat.deviceLogin": "ይመዝገቡ ወይም ይግቡ",
@@ -42,7 +42,7 @@
     "native.accountChat.code": "ኮዱን ይፈትሹ ወይም ሌላ ኮድ ይጠይቁ።",
     "native.accountChat.denied": "ይህ መለያ የመዳረሻ ፈቃድ የለውም።",
     "native.accountChat.expired": "ክፍለ ጊዜዎ አብቅቷል። ለመግባት ይህን መስኮት ይዝጉና «የሞባይል መለያ» የሚለውን እንደገና ይክፈቱ።",
-    "native.accountChat.balance": "በመለያዎ የቀረው ገንዘብ በቂ አይደለም። አጠቃቀምዎን በስልክዎ ይፈትሹ።",
+    "native.accountChat.balance": "ለዚህ ውይይት በቂ የStartupBot ክሬዲት የለዎትም። የግል የAPI ቀሪ ሂሳብዎ የተለየ ነው።",
     "native.accountChat.limit": "በጣም ብዙ ጥያቄዎች ቀርበዋል። ቆይተው እንደገና ይሞክሩ።",
     "native.accountChat.unavailable": "መገናኘት አልተቻለም። የአውታረ መረብ ግንኙነትዎን ይፈትሹና እንደገና ይሞክሩ።",
     "native.accountChat.uncertain": "መልዕክቱ መድረሱ አልተረጋገጠም። ያድሱ፣ መልዕክቱ ካልታየ ያንኑ መልዕክት እንደገና ይላኩ።",

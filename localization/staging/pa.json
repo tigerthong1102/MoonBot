@@ -1,5 +1,5 @@
 {
-  "source": "972910dec8c1bbbe1ee8882e7a7879a936301c99e8c996642eb573cf5e873daf",
+  "source": "690417a9137640fec58b942e59ae6e285d615f4f1c3bc8467a1974772c537c71",
   "desktop": {
     "brand.slogan": "ਆਪਣੀ AI ਟੀਮ ਬਣਾਓ",
     "native.accountChat.deviceLogin": "ਖਾਤਾ ਬਣਾਓ ਜਾਂ ਸਾਈਨ ਇਨ ਕਰੋ",
@@ -42,7 +42,7 @@
     "native.accountChat.code": "ਕੋਡ ਦੀ ਜਾਂਚ ਕਰੋ ਜਾਂ ਨਵਾਂ ਕੋਡ ਮੰਗਵਾਓ।",
     "native.accountChat.denied": "ਇਸ ਖਾਤੇ ਨੂੰ ਪਹੁੰਚ ਦੀ ਇਜਾਜ਼ਤ ਨਹੀਂ ਹੈ।",
     "native.accountChat.expired": "ਸੈਸ਼ਨ ਖ਼ਤਮ ਹੋ ਗਿਆ ਹੈ। ਸਾਈਨ ਇਨ ਕਰਨ ਲਈ ਇਹ ਵਿੰਡੋ ਬੰਦ ਕਰੋ ਅਤੇ “ਮੋਬਾਈਲ ਖਾਤਾ” ਦੁਬਾਰਾ ਖੋਲ੍ਹੋ।",
-    "native.accountChat.balance": "ਖਾਤੇ ਵਿੱਚ ਕਾਫ਼ੀ ਰਕਮ ਨਹੀਂ ਹੈ। ਆਪਣੇ ਫ਼ੋਨ ’ਤੇ ਵਰਤੋਂ ਦੇਖੋ।",
+    "native.accountChat.balance": "ਇਸ ਚੈਟ ਲਈ ਤੁਹਾਡੇ ਕੋਲ ਲੋੜੀਂਦਾ StartupBot ਕ੍ਰੈਡਿਟ ਨਹੀਂ ਹੈ। ਤੁਹਾਡੇ ਨਿੱਜੀ API ਖਾਤੇ ਦਾ ਬਕਾਇਆ ਵੱਖਰਾ ਹੈ।",
     "native.accountChat.limit": "ਬਹੁਤ ਜ਼ਿਆਦਾ ਬੇਨਤੀਆਂ ਆਈਆਂ ਹਨ। ਬਾਅਦ ਵਿੱਚ ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ।",
     "native.accountChat.unavailable": "ਕਨੈਕਸ਼ਨ ਨਹੀਂ ਬਣ ਸਕਿਆ। ਆਪਣਾ ਨੈੱਟਵਰਕ ਜਾਂਚੋ ਅਤੇ ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ।",
     "native.accountChat.uncertain": "ਸੁਨੇਹਾ ਪਹੁੰਚਣ ਦੀ ਪੁਸ਼ਟੀ ਨਹੀਂ ਹੋਈ। ਰੀਫ਼੍ਰੈਸ਼ ਕਰੋ। ਜੇ ਸੁਨੇਹਾ ਨਾ ਦਿਸੇ ਤਾਂ ਉਹੀ ਸੁਨੇਹਾ ਦੁਬਾਰਾ ਭੇਜੋ।",

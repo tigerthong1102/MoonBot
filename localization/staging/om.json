@@ -1,5 +1,5 @@
 {
-  "source": "972910dec8c1bbbe1ee8882e7a7879a936301c99e8c996642eb573cf5e873daf",
+  "source": "690417a9137640fec58b942e59ae6e285d615f4f1c3bc8467a1974772c537c71",
   "desktop": {
     "brand.slogan": "Garee AI keessan ijaaraa",
     "native.accountChat.deviceLogin": "Galmaaʼaa ykn herrega keessan seenaa",
@@ -42,7 +42,7 @@
     "native.accountChat.code": "Koodii mirkaneeffadhaa ykn kan biraa gaafadhaa.",
     "native.accountChat.denied": "Herregni kun hayyama seensaa hin qabu.",
     "native.accountChat.expired": "Yeroon itti fayyadama keessanii xumurameera. Herrega keessan seenuuf foddaa kana cufaatii “Herrega appii bilbilaa” irra deebiʼaa banaa.",
-    "native.accountChat.balance": "Hafteen herrega keessanii gahaa miti. Hammam akka fayyadamtan bilbila keessan irratti ilaalaa.",
+    "native.accountChat.balance": "Maallaqni herrega StartupBot keessan keessa jiru marii kanaaf hin gaʼu. Hafteen herrega API dhuunfaa keessanii adda.",
     "native.accountChat.limit": "Gaaffiiwwan baayʼataniiru. Booda irra deebiʼaa yaalaa.",
     "native.accountChat.unavailable": "Wal qunnamuun hin dandaʼamne. Neetworkii keessan mirkaneeffadhaatii irra deebiʼaa yaalaa.",
     "native.accountChat.uncertain": "Ergaan gahuun isaa hin mirkanoofne. Haaromsaa. Yoo hin mulʼanne ergaa sanuma irra deebiʼaa ergaa.",

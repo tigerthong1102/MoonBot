@@ -1,5 +1,5 @@
 {
-  "source": "972910dec8c1bbbe1ee8882e7a7879a936301c99e8c996642eb573cf5e873daf",
+  "source": "690417a9137640fec58b942e59ae6e285d615f4f1c3bc8467a1974772c537c71",
   "desktop": {
     "brand.slogan": "ඔබේ AI කණ්ඩායම ගොඩනඟන්න",
     "native.accountChat.deviceLogin": "ලියාපදිංචි වන්න හෝ ඇතුළු වන්න",
@@ -42,7 +42,7 @@
     "native.accountChat.code": "කේතය පරීක්ෂා කරන්න හෝ වෙනත් කේතයක් ඉල්ලන්න.",
     "native.accountChat.denied": "මෙම ගිණුමට ප්‍රවේශ අවසර නැත.",
     "native.accountChat.expired": "සැසිය අවසන් විය. ගිණුමට ඇතුළු වීමට මෙම කවුළුව වසා “දුරකථනයේ ගිණුම” නැවත විවෘත කරන්න.",
-    "native.accountChat.balance": "ගිණුමේ ශේෂය ප්‍රමාණවත් නැත. ඔබේ දුරකථනයෙන් භාවිතය පරීක්ෂා කරන්න.",
+    "native.accountChat.balance": "මෙම කතාබහ සඳහා ඔබට ප්‍රමාණවත් StartupBot බැර නැත. ඔබේ පුද්ගලික API ගිණුමේ ශේෂය වෙනම ගණනය කෙරේ.",
     "native.accountChat.limit": "ඉල්ලීම් වැඩියි. පසුව නැවත උත්සාහ කරන්න.",
     "native.accountChat.unavailable": "සම්බන්ධ වීමට නොහැකි විය. ජාල සම්බන්ධතාව පරීක්ෂා කර නැවත උත්සාහ කරන්න.",
     "native.accountChat.uncertain": "පණිවිඩය ලැබුණු බව තහවුරු වී නැත. නැවුම් කරන්න. පණිවිඩය නොපෙනේ නම් එම පණිවිඩයම නැවත යවන්න.",

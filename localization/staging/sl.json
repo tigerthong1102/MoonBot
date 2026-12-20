@@ -1,5 +1,5 @@
 {
-  "source": "972910dec8c1bbbe1ee8882e7a7879a936301c99e8c996642eb573cf5e873daf",
+  "source": "690417a9137640fec58b942e59ae6e285d615f4f1c3bc8467a1974772c537c71",
   "desktop": {
     "brand.slogan": "Sestavite svojo ekipo agentov umetne inteligence",
     "native.accountChat.deviceLogin": "Registracija ali prijava",
@@ -42,7 +42,7 @@
     "native.accountChat.code": "Preverite kodo ali zahtevajte novo.",
     "native.accountChat.denied": "Ta uporabniški račun nima dostopa.",
     "native.accountChat.expired": "Seja se je končala. Za prijavo zaprite to okno in znova odprite »Mobilni uporabniški račun«.",
-    "native.accountChat.balance": "Dobroimetja ni dovolj. Preverite porabo v telefonu.",
+    "native.accountChat.balance": "Za ta klepet nimate dovolj dobroimetja v aplikaciji StartupBot. Stanje na vašem osebnem računu API se vodi ločeno.",
     "native.accountChat.limit": "Preveč zahtev. Poskusite znova pozneje.",
     "native.accountChat.unavailable": "Povezava ni uspela. Preverite omrežno povezavo in poskusite znova.",
     "native.accountChat.uncertain": "Dostava ni potrjena. Osvežite prikaz in znova pošljite isto sporočilo le, če ga ni.",

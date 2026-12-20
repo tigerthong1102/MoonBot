@@ -1,6 +1,11 @@
 import CompanionCore
 import SwiftUI
 
+func approvalCostLimit(_ micros: Int64, locale: Locale) -> String {
+    let amount = usageAmount(micros, locale: locale).replacingOccurrences(of: " ", with: "\u{00A0}")
+    return "\u{2066}≤\u{00A0}\(amount)\u{2069}"
+}
+
 struct PlanTeamView: View {
     @EnvironmentObject private var session: Session
     @Environment(\.locale) private var locale
@@ -173,7 +178,7 @@ struct PlanTeamView: View {
                         }
                         Button("Cancel", role: .cancel) {}
                     } message: {
-                        Text("business.internalOnly") + Text(verbatim: " ≤ " + usageAmount(team.limit - team.cost, locale: locale))
+                        Text("business.internalOnly") + Text(verbatim: " " + approvalCostLimit(team.limit - team.cost, locale: locale))
                     }
                 }
             }

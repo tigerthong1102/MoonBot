@@ -193,10 +193,11 @@ const __APP_VERSION__: string;
         confirmTwinPairing?(id: string, fingerprint: string): Promise<boolean>;
         create(draft: { id: string; title: string; emails: string[]; mail?: boolean }): Promise<"contact_unavailable" | "ok" | "unauthorized" | "rate_limited" | "room_limit_or_conflict" | "invalid_request" | "unavailable">;
         close(): Promise<void>;
-        bounds(rect: { x: number; y: number; width: number; height: number } | null): Promise<void>;
+        bounds(rect: { x: number; y: number; width: number; height: number; text?: string; column?: string; paper?: boolean } | null): Promise<void>;
         onVisibility(callback: (shown: boolean) => void): () => void;
       };
       app?: { version: string; ownPage: boolean };
+      appZoom?(percent?: number): number;
       organization?: import("../../electron/managed-desktop.mjs").ManagedDesktopBridge;
       cloudAccount?: import("../../electron/cloud-account.mjs").CloudAccountBridge;
       accounts?: import("../../electron/cloud-account.mjs").AccountsBridge;
@@ -532,7 +533,7 @@ const __APP_VERSION__: string;
        * app Settings. Every server's page in the window receives it, and the
        * bridge is absent in the browser. "cloud" is the
        * openmausbot://cloud link (Settings → OMB Cloud, opened by the link). */
-      onOpenAppSettings?(cb: (section?: "organization" | "cloud" | "cloud-settings" | "cloud-add" | "cloud-add-howto" | "phone" | import("../state/store").SettingsPageId) => void): () => void;
+      onOpenAppSettings?(cb: (section?: "ken-plugins" | "ken-mcp" | "organization" | "cloud" | "cloud-settings" | "cloud-add" | "cloud-add-howto" | "phone" | import("../state/store").SettingsPageId) => void): () => void;
       /** Updates the native Dock/taskbar unread indicator. */
       setUnreadCount?(count: number): void;
       /** Opens a live desktop as a sandboxed window owned by OpenMausBot. */
@@ -715,6 +716,7 @@ export interface UpdaterState {
     | "handed-off"
     | "error";
   version?: string;
+  websiteVersion?: string;
   /** the release's notes as published (HTML or Markdown), when the feed has them */
   releaseNotes?: string;
   percent?: number;

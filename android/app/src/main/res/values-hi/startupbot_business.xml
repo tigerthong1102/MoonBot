@@ -39,5 +39,5 @@
     <string name="ken_market_area">सेवा क्षेत्र · देश, इलाका और डिलीवरी सीमा</string>
     <string name="ken_market_title">प्रतिस्पर्धी</string>
     <string name="ken_market_ask">Ken से सुझाव माँगें</string>
-    <string name="ken_market_prompt">केवल इस इलाके में सेवा देने वाले प्रतिस्पर्धी सुझाएँ। विवरण से प्रमाण दें (? नाम | ◇ | सेवा का प्रमाण)। जानकारी कम हो तो पूछें।</string>
+    <string name="ken_market_prompt">सिर्फ़ इस इलाके में सेवा देने वाले विक्रेता सुझाएँ। हर विक्रेता के लिए विवरण से एक पंक्ति उद्धृत करें (? नाम | ◇ | सेवा क्षेत्र का प्रमाण)। संदेह हो तो पूछें।</string>
 </resources>

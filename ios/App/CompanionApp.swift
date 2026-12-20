@@ -15,6 +15,9 @@ struct CompanionApp: App {
     @StateObject private var session = Session()
     @Environment(\.scenePhase) private var scenePhase
     @State private var liveActivities = LiveActivityCoordinator()
+    @AppStorage("reading.size") private var readingSize = ReadingSize.system
+    @Environment(\.dynamicTypeSize) private var deviceTextSize
+    @State private var inboxRecovery = InboxTransferRecovery()
     @AppStorage(PrefKey.language) private var language = AppLanguage.system.rawValue
 
     #if DEBUG
@@ -28,6 +31,7 @@ struct CompanionApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
+                .dynamicTypeSize(readingSize.adjusted(deviceTextSize))
                 .alert("Share usage data with Google Analytics", isPresented: $askAnalytics) {
                     Button("OK") { chooseAnalytics(true) }
                     Button("Cancel", role: .cancel) { chooseAnalytics(false) }
@@ -46,6 +50,7 @@ struct CompanionApp: App {
                     LocalChatDrafts.sweep()
                     session.connect()
                     liveActivities.attach(to: session)
+                    inboxRecovery.start()
                 }
                 .onOpenURL { session.receivePairingURL($0) }
                 .onChange(of: session.connection?.id, initial: true) { _, id in
@@ -58,6 +63,7 @@ struct CompanionApp: App {
                         OpenMausSharedInbox.removeDirectories(olderThan: 60 * 60)
                         LocalChatDrafts.sweep()
                         session.connect()
+                        inboxRecovery.start()
                         Task { await session.refreshNotificationAuthorization() }
                     case .background: session.linger()
                     case .inactive: break

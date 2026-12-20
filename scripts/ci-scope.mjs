@@ -323,7 +323,9 @@ export const DOCS = /^(?:[^/]+\.md|docs\/.+\.md|\.github\/FUNDING\.yml)$/;
 
 // The first matching rule names a path's area; a path no rule names can affect
 // anything. English is the source every test reads, so en.json is web.
+const REVIEW_LEDGER = /^shared\/localization\/(?:desktop-reviews|review-progress)\.json$/;
 const AREAS = [
+  [REVIEW_LEDGER, "locales"],
   [DOCS, "docs"],
   [/^(?:apps\/)?docs\//, "docs"],
   [/^scripts\/.+\.test\.[cm]?[jt]sx?$/, "script-tests"],
@@ -767,12 +769,15 @@ async function passedMergeQueue(sha) {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const { canRecordPr, checkPrBase, testedMerge } = await import("./ci-pr-base.mjs");
   const lane = laneOf(process.env.GITHUB_EVENT_NAME);
   let scope = lane === "main" ? MAIN_SCOPE : FULL_SCOPE;
   let vitestOs = lane === "main" ? WINDOWS_OS : ALL_OS;
   let draft = false;
   let deferred = [];
+  let integratedPr = false;
   if (lane === "pr") {
+    checkPrBase();
     try {
       const { pull_request: pr } = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, "utf8"));
       const base = pr?.base?.sha;
@@ -792,7 +797,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       }
       scope = selectCiScope(files, { reach });
       vitestOs = LINUX_OS;
-      const critical = files.some(file => /^(?:apps\/ai-pilot\/|shared\/|packages\/phone-protocol\/|cloudflare\/(?:control-plane|startupbot-accounts)\/|electron\/opc-|scripts\/ci-|\.github\/workflows\/|(?:server|src)\/.*(?:auth|payment|billing|credential|tenant|migration|entitlement|permission|revocation|memory|computer-use|update))/.test(file));
+      const critical = files.some(file => !REVIEW_LEDGER.test(file) && /^(?:apps\/ai-pilot\/|shared\/|packages\/phone-protocol\/|cloudflare\/(?:control-plane|startupbot-accounts)\/|electron\/opc-|scripts\/ci-|\.github\/workflows\/|(?:server|src)\/.*(?:auth|payment|billing|credential|tenant|migration|entitlement|permission|revocation|memory|computer-use|update))/.test(file));
       if (state.labels.includes(FULL_CI_LABEL) || (critical && !state.draft)) {
         scope = FULL_SCOPE;
         vitestOs = WINDOWS_OS;
@@ -818,6 +823,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
         deferred = prDeferredE2e(files, graph).filter((file) => tracked.includes(file));
         if (deferred.length > 0) console.log(`CI scope: ${deferred.length} slow e2e file(s) this change does not reach run on main, not here (label the PR "${FULL_CI_LABEL}" to run them): ${deferred.join(" ")}`);
       }
+      integratedPr = scope === FULL_SCOPE && !state.draft && process.env.GITHUB_RUN_ATTEMPT === "1"
+        && canRecordPr(git, pr, process.env.GITHUB_SHA);
     } catch (error) {
       deferred = [];
       console.warn(`CI scope: using all checks because the pull request diff is unavailable: ${error.message}`);
@@ -832,9 +839,20 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       }
       git(["merge-base", "--is-ancestor", before, after]);
       const revs = { before, after };
-      const selected = selectPushScope(changedFiles(`${before}..${after}`), (rev, path) => git(["show", `${revs[rev]}:${path}`]));
+      const files = changedFiles(`${before}..${after}`);
+      const selected = selectPushScope(files, (rev, path) => git(["show", `${revs[rev]}:${path}`]));
       if (await passedMergeQueue(after)) {
         scope = QUEUED_SCOPE;
+      } else if (selected.runtime && process.env.GITHUB_REPOSITORY === "tigerthong1102/MoonBot"
+        && process.env.GITHUB_REF === "refs/heads/main" && process.env.GITHUB_RUN_ATTEMPT === "1"
+        && after === process.env.GITHUB_SHA && await testedMerge({
+          before, after, files, git, api: github, passed: jobs => integrationPassed(jobs, false),
+          recentBase: async sha => verifiedCommit(sha, ["push", ...FULL_LANE_EVENTS], (await ciRuns(sha)).filter(run => {
+            const elapsed = Date.now() - Date.parse(run.created_at);
+            return elapsed >= 0 && elapsed < 6 * 3600_000;
+          })),
+        })) {
+        scope = { areas: ["identical verified PR integration"], checks: ["build", "control-plane"] };
       } else if (!selected.runtime && !(await previousCommitGreen(before))) {
         console.warn(`CI scope: using main's checks because ${before} has no green CI run of its own`);
       } else if (!selected.runtime) {
@@ -855,6 +873,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   // The gate fails a draft's run: its green would stay on the commit after the draft is marked ready, until that run's
   // gate reports, and the pull request could merge on the static checks alone.
   if (draft) outputs.draft = true;
+  if (integratedPr && !linuxInStatic && JSON.stringify(outputs.vitest_matrix) === JSON.stringify(vitestMatrix(WINDOWS_OS))) {
+    outputs.integrated_pr = true;
+  }
   appendFileSync(
     process.env.GITHUB_OUTPUT,
     Object.entries(outputs).map(([key, value]) => `${key}=${typeof value === "boolean" ? value : JSON.stringify(value)}\n`).join(""),

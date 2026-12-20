@@ -278,6 +278,10 @@ fun SettingsScreen(
                 )
             }
 
+            if (LocalReading.current != null) {
+                SettingsSection(stringResource(R.string.reading_title)) { ReadingSettings() }
+            }
+
             SettingsSection(stringResource(R.string.ui_chat)) {
                 if (inboxOrigin != null) SettingsButton(stringResource(R.string.ui_messages)) { showingInbox = true }
                 SettingsRow(stringResource(R.string.ui_activity), activityDetail.label)

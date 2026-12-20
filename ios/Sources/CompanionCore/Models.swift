@@ -261,6 +261,15 @@ public struct ThreadOpener: Codable, Hashable, Sendable {
     public var at: Double
 }
 
+/// Bot tasks use botId and at. Room tasks use kind and id, with closedAt on the task.
+public struct ThreadCloser: Codable, Hashable, Sendable {
+    public var name: String
+    public var botId: String?
+    public var at: Double?
+    public var kind: String?
+    public var id: String?
+}
+
 /// A folder within one bot, in the order saved by the desktop.
 public struct BotProject: Codable, Hashable, Identifiable, Sendable {
     public var id: String
@@ -297,6 +306,8 @@ public struct BotTask: Codable, Hashable, Sendable {
     public var alwaysAllow: [String]?
     public var projectId: String?
     public var openedBy: ThreadOpener?
+    public var closedBy: ThreadCloser?
+    public var snoozedUntil: Double?
     /// Bot-only internal execution. Keep it addressable, but out of thread pickers.
     public var routineRunId: String?
 

@@ -1,0 +1,19 @@
+<resources>
+    <string name="reading_text">Schriftgröße</string>
+    <string name="reading_width">Chatbreite</string>
+    <string name="reading_standard">Standard</string>
+    <string name="reading_wide">Breit</string>
+    <string name="reading_full">Volle Breite</string>
+    <string name="reading_canvas">Hintergrund</string>
+    <string name="reading_photo">Foto auswählen</string>
+    <string name="reading_error">Foto konnte nicht gespeichert werden.</string>
+    <string name="reading_blue">Blau</string>
+    <string name="reading_pink">Pink</string>
+    <string name="reading_purple">Lila</string>
+    <string name="reading_green">Grün</string>
+    <string name="reading_reset">Zurücksetzen</string>
+    <string name="reading_preview">Passe die Textgröße auf diesem Gerät an.</string>
+    <string name="reading_default">Standard</string>
+    <string name="reading_large">Groß</string>
+    <string name="reading_title">Darstellung</string>
+</resources>

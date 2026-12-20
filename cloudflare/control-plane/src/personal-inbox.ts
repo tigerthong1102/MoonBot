@@ -150,6 +150,7 @@ async function roomDetail(db: D1Database, user: string, room: string, before: nu
     })),
     posts: posts.results.slice(0, pageSize).reverse().map(p => ({
       seq: p.seq, kind: p.shownKind, fileSize: p.fileSize, body: p.body, created: p.created,
+      ...(p.author === user && z.uuid().safeParse(p.nonce).success && {clientNonce:p.nonce}),
       ...(p.replyTo && {replyTo:p.replyTo}),
       ...(p.questionId && {routineQuestion: {id:p.questionId,owner:p.questionOwner,choices:JSON.parse(String(p.questionChoices)),expires:p.questionExpires,picked:p.questionPicked}}),
       botName: p.bot_name, author: p.authorEmail,

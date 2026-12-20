@@ -1,0 +1,11 @@
+<resources>
+    <string name="switch_title">Швидкий перехід</string>
+    <string name="switch_saved">Вибране на цьому пристрої</string>
+    <string name="switch_recent">Нещодавно відкриті</string>
+    <string name="switch_save">Додати до вибраного</string>
+    <string name="switch_remove">Вилучити з вибраного</string>
+    <string name="switch_clear">Очистити список</string>
+    <string name="switch_empty">Ще немає чатів</string>
+    <string name="switch_no_match">Збігів немає</string>
+    <string name="switch_more">Інші чати</string>
+</resources>

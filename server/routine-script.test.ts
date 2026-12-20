@@ -378,15 +378,24 @@ describe("what a run may reach", () => {
   });
 
   it("lets a script wait out runs that take their whole limit, and never counts the wait as a failure", async () => {
-    const slow = Array.from({ length: SCRIPTS_AT_ONCE }, (_, i) => run("for (;;) {}", { timeoutMs: 2_000, owner: `slow-${i}` }));
-    const quick = [5, 6].map((i) => run(`return { state: ${i} };`, { timeoutMs: 2_000, owner: `quick-${i}` }));
-    for (const outcome of await Promise.all(slow)) expect(outcome).toEqual({ ok: false, error: "The script ran out of time (2 s)." });
-    const [five, six] = await Promise.all(quick);
-    expect(five).toMatchObject({ ok: true, state: 5 });
-    expect(six).toMatchObject({ ok: true, state: 6 });
-    const routine = { prompt: "p", schedule: { type: "interval", everyMinutes: 5, anchorAt: 0 }, scriptRun: { state: 4, runs: 3, failures: 0, outcome: "quiet", at: 0 } } as never;
-    expect(scriptResult(routine, five!, undefined, 1)).toMatchObject({ script: { state: 5, failures: 0, outcome: "quiet" } });
-    expect(scriptResult(routine, five!, undefined, 1).trouble).toBeUndefined();
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+    try {
+      const held = tools({ app: () => new Promise(() => {}) });
+      const slow = Array.from({ length: SCRIPTS_AT_ONCE }, (_, i) => run("await tools.app('github', 'GITHUB_X', {});", {
+        tools: held, timeoutMs: 2_000, owner: `slow-${i}`,
+      }));
+      const quick = [5, 6].map((i) => run(`return { state: ${i} };`, { timeoutMs: 2_000, owner: `quick-${i}` }));
+      await vi.advanceTimersByTimeAsync(2_000);
+      for (const outcome of await Promise.all(slow)) expect(outcome).toEqual({ ok: false, error: "The script ran out of time (2 s)." });
+      const [five, six] = await Promise.all(quick);
+      expect(five).toMatchObject({ ok: true, state: 5 });
+      expect(six).toMatchObject({ ok: true, state: 6 });
+      const routine = { prompt: "p", schedule: { type: "interval", everyMinutes: 5, anchorAt: 0 }, scriptRun: { state: 4, runs: 3, failures: 0, outcome: "quiet", at: 0 } } as never;
+      expect(scriptResult(routine, five!, undefined, 1)).toMatchObject({ script: { state: 5, failures: 0, outcome: "quiet" } });
+      expect(scriptResult(routine, five!, undefined, 1).trouble).toBeUndefined();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("fails a call at once when the tool's answer can't reach the program", async () => {

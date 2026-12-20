@@ -582,8 +582,8 @@
     <string name="always_on_notification_text">बैकग्राउंड कनेक्शन चालू है।</string>
     <string name="ui_room_council">AI परिषद</string>
     <string name="ui_council_setup">एक CEO और 2–3 सलाहकार चुनें। हर मॉडल अलग हो। सेव करने पर बॉट इस समूह में जुड़ेंगे।</string>
-    <string name="ui_council_twin">AI Twin इस समूह के लिए केवल स्वीकृत उत्तर देता है। इन्हें AI Twin → समूहों में उत्तर दें में सेट करें।</string>
-    <string name="ui_council_missing">Ken और कम से कम दो सलाहकार जोड़ें। उनके सक्रिय मॉडल Claude, GPT और Grok में से अलग-अलग परिवारों के हों। अभी कोई AI कॉल नहीं हुई।</string>
+    <string name="ui_council_twin">AI Twin सिर्फ़ उन जवाबों का इस्तेमाल करता है जिन्हें इस समूह के लिए मंज़ूरी मिली है। इन्हें अपने कंप्यूटर पर AI Twin में सेट करें।</string>
+    <string name="ui_council_missing">एक CEO और 2–3 सलाहकार चुनें। हर बॉट का सक्रिय मॉडल अलग होना चाहिए। कोई AI कॉल नहीं हुई।</string>
     <string name="ui_ken_status_notes">नोट्स</string>
     <string name="ui_ken_status_source">स्रोत</string>
     <string name="ui_ken_status_title">स्थिति</string>

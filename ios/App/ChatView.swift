@@ -8,6 +8,7 @@ import UIKit
 import AVFoundation
 
 struct ChatView: View {
+    @AppStorage("reading.width") private var readingWidth = ReadingWidth.standard
     let chat: Chat
     @State private var selectedThreadId: String
     @EnvironmentObject private var session: Session
@@ -281,11 +282,12 @@ struct ChatView: View {
                         }
 
                     }
-                    .padding(.horizontal, 16)
+                    .padding(.horizontal, readingWidth.inset)
                     .padding(.vertical, 12)
-                    .frame(maxWidth: CompanionLayout.chatWidth, alignment: .leading)
+                    .frame(maxWidth: readingWidth.maximum, alignment: .leading)
                     .frame(maxWidth: .infinity)
                 }
+                .background { ChatPaperView().opacity(0.26) }
                 .safeAreaInset(edge: .top, spacing: 0) { headerBar }
                 .overlay(alignment: .top) { headerFace }
                 .overlay(alignment: .top) {
@@ -416,6 +418,7 @@ struct ChatView: View {
         .task(id: threadId) {
             if selectedThreadWasRemoved { dismiss(); return }
             let openedChat = current
+            if let connection = session.connection { ThreadShortcuts(connection).visited(openedChat) }
             await session.loadThreadIfNeeded(openedChat.threadId)
             if openedChat.unread { await session.markRead(openedChat) }
 #if DEBUG
@@ -709,7 +712,7 @@ struct ChatView: View {
                     }
                 }
                 .padding(.vertical, 10)
-                .frame(maxWidth: CompanionLayout.chatWidth, alignment: .leading)
+                .frame(maxWidth: readingWidth.maximum, alignment: .leading)
                 .glassSheet(cornerRadius: 30)
                 .padding(.horizontal, 12)
                 .padding(.bottom, 70)
@@ -1572,7 +1575,7 @@ struct ChatView: View {
                             axis: .vertical
                         )
                             .lineLimit(1...5)
-                            .font(.system(size: 17))
+                            .font(.body)
                             .padding(.vertical, 11)
                             .focused($composerFocused)
                             .accessibilityIdentifier("message-input")
@@ -1646,7 +1649,7 @@ struct ChatView: View {
         .padding(.horizontal, 12)
         .padding(.top, 6)
         .padding(.bottom, 8)
-        .frame(maxWidth: CompanionLayout.chatWidth)
+        .frame(maxWidth: readingWidth.maximum)
         .frame(maxWidth: .infinity)
     }
 }
@@ -1836,6 +1839,7 @@ private struct ActivityShareSheet: UIViewControllerRepresentable {
 }
 
 struct TextBubble: View {
+    @AppStorage("reading.width") private var readingWidth = ReadingWidth.standard
     let message: Message
     let chat: Chat
     var tailed = true
@@ -1926,7 +1930,7 @@ struct TextBubble: View {
         let customCard = parsedDiff != nil || parsedTable != nil
         let speaker = message.from
         HStack(alignment: .bottom, spacing: 0) {
-            if mine { Spacer(minLength: 56) }
+            if mine { Spacer(minLength: readingWidth.gap(56)) }
 
             VStack(alignment: .leading, spacing: 4) {
                 if let speaker, !mine {
@@ -1949,7 +1953,7 @@ struct TextBubble: View {
                     }
                     if !shared.text.isEmpty {
                         Text(shared.text)
-                            .font(.system(size: 17))
+                            .font(.body)
                             .foregroundStyle(BubbleColor.mineText)
                             .textSelection(.enabled)
                             .fixedSize(horizontal: false, vertical: true)
@@ -1980,7 +1984,7 @@ struct TextBubble: View {
             )
             .padding(.bottom, !customCard && tailed ? SpeechBubble.tailDrop() : 0)
 
-            if !mine { Spacer(minLength: 44) }
+            if !mine { Spacer(minLength: readingWidth.gap(44)) }
         }
     }
 }
@@ -2676,6 +2680,7 @@ struct ScreenShot: View {
 }
 
 struct StreamingBubble: View {
+    @AppStorage("reading.width") private var readingWidth = ReadingWidth.standard
     let text: String?
     let reasoning: String?
     var color: String = "blue"
@@ -2700,7 +2705,7 @@ struct StreamingBubble: View {
             .padding(.vertical, 11)
             .background(SpeechBubble(tail: .leading).fill(BubbleColor.theirs))
             .padding(.bottom, SpeechBubble.tailDrop())
-            Spacer(minLength: 44)
+            Spacer(minLength: readingWidth.gap(44))
         }
     }
 }

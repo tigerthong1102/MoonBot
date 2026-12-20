@@ -582,8 +582,8 @@
     <string name="always_on_notification_text">Arka plan bağlantısı açık.</string>
     <string name="ui_room_council">Yapay zekâ konseyi</string>
     <string name="ui_council_setup">Farklı modeller kullanan bir CEO ve 2–3 danışman seçin. Kaydedince botlar gruba eklenir.</string>
-    <string name="ui_council_twin">AI Twin yalnızca bu grup için onaylı yanıtları kullanır. AI Twin → Gruplarda yanıtla bölümünden ayarlayın.</string>
-    <string name="ui_council_missing">Ken ile Claude, GPT veya Grok ailelerinden ayrı etkin modeller kullanan en az iki danışman ekleyin. Henüz yapay zekâ çağrısı yapılmadı.</string>
+    <string name="ui_council_twin">AI Twin yalnızca bu grup için onaylanmış yanıtları kullanır. Yanıtları bilgisayarınızda AI Twin’den ayarlayın.</string>
+    <string name="ui_council_missing">Bir CEO ve 2–3 danışman seçin. Her bot farklı bir etkin model kullanmalıdır. Yapay zekâ çağrısı yapılmadı.</string>
     <string name="ui_ken_status_notes">Notlar</string>
     <string name="ui_ken_status_source">Kaynak</string>
     <string name="ui_ken_status_title">Durum</string>
@@ -597,7 +597,7 @@
     <string name="ui_ken_status_blocked">Engellendi</string>
     <string name="ui_ken_status_issue">Sorun</string>
     <string name="ui_ken_status_reply">Yanıtlandı</string>
-    <string name="ui_ken_status_open">Aç</string>
+    <string name="ui_ken_status_open">Açık</string>
     <string name="ui_ken_status_close">Kapat</string>
     <string name="ui_room_ken_board">Ken’in danışma kurulu · 5–7 yapay zekâ çağrısı, ek token</string>
     <string name="ui_room_council_critique">Eleştiri turunu dahil et</string>
@@ -636,5 +636,5 @@
     <string name="usage_detail_lifetime">Tüm zamanlar</string>
     <string name="usage_detail_today">Bugün (UTC)</string>
     <string name="share_google_analytics">Kullanım verilerini Google Analytics ile paylaş</string>
-    <string name="google_analytics_details">Google, özellik kullanım bilgilerini, rastgele kurulum kimliğini ve giriş yapıldığında takma hesap kimliğini alır. Mesaj, dosya veya anahtar gönderilmez.</string>
+    <string name="google_analytics_details">Google hangi özellikleri kullandığınızı, rastgele bir kurulum kimliğini ve oturumunuz açıksa kodlanmış bir hesap kimliğini alır. Mesaj, dosya veya anahtar gönderilmez.</string>
 </resources>

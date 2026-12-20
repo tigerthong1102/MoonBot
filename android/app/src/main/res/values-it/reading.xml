@@ -1,0 +1,19 @@
+<resources>
+    <string name="reading_text">Dimensione del testo della chat</string>
+    <string name="reading_width">Larghezza della chat</string>
+    <string name="reading_standard">Standard</string>
+    <string name="reading_wide">Ampia</string>
+    <string name="reading_full">Larghezza piena</string>
+    <string name="reading_canvas">Sfondo</string>
+    <string name="reading_photo">Scegli foto</string>
+    <string name="reading_error">Impossibile salvare questa foto.</string>
+    <string name="reading_blue">Blu</string>
+    <string name="reading_pink">Rosa</string>
+    <string name="reading_purple">Viola</string>
+    <string name="reading_green">Verde</string>
+    <string name="reading_reset">Reimposta</string>
+    <string name="reading_preview">Ingrandisci o riduci il testo dei messaggi su questo dispositivo.</string>
+    <string name="reading_default">Predefinito</string>
+    <string name="reading_large">Grande</string>
+    <string name="reading_title">Aspetto</string>
+</resources>

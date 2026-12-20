@@ -1,4 +1,5 @@
 // Modified for StartupBot.
+import { chineseScript } from "../../shared/localization/languages.ts";
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -141,7 +142,8 @@ export function greetingMessage(bot: Pick<BotRecord, "name"> & Partial<Pick<BotR
 
 const languageName = (language: string | undefined): string => {
   try {
-    return (language && new Intl.DisplayNames(["en"], { type: "language" }).of(language)) || "the language they write to you in";
+    return chineseScript(language)?.english || (language && new Intl.DisplayNames(["en"], { type: "language" }).of(language))
+      || "the language they write to you in";
   } catch {
     return "the language they write to you in";
   }

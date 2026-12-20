@@ -78,7 +78,7 @@ struct BotThreadTree: View {
                                 }
                                 .font(.system(size: 13, weight: .medium))
                                 .foregroundStyle(.secondary)
-                                .frame(minHeight: 40)
+                                .frame(minHeight: 44)
                             }
                         } else {
                             threadLinks(group.tasks, bot: bot)

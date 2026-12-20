@@ -353,10 +353,10 @@ it("a server on a release from before it moved one bot: no move, and the page is
   await placesKnown([garageKey, oldKey]);
   const { bot } = await seeded("Waiter");
   expect((await main.page("place-move:state")).places).toContainEqual({ key: oldKey, name: "Old server", state: "update" });
-  await expect(main.page("place-move:start", bot.id, oldKey)).rejects.toThrow("Update Old server to move bots here.");
+  await expect(main.page("place-move:start", bot.id, oldKey)).rejects.toThrow("To move the bot, update Old server first.");
   await main.moves.start({ bot: { id: bot.id, name: bot.name }, key: oldKey });
   await settled(bot.id, ["refused", "done", "failed"]);
-  expect(view(bot.id)).toMatchObject({ state: "refused", code: "update", error: "Update Old server to move bots here." });
+  expect(view(bot.id)).toMatchObject({ state: "refused", code: "update", error: "To move the bot, update Old server first." });
   expect(live(await botOn(fx.local, bot.id)), "still here, never held").toBe(true);
   main.moves.cancel(bot.id);
   await expect.poll(() => view(bot.id), { timeout: 20_000, interval: 50 }).toBeNull();

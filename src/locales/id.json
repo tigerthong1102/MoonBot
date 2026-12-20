@@ -464,7 +464,7 @@
   "kenGoal.company.marketRemove": "Berhenti memantau",
   "kenGoal.company.marketDelete": "Hapus beserta semua catatan",
   "kenGoal.company.marketAsk": "Minta saran Ken",
-  "kenGoal.company.marketPrompt": "Hanya pesaing yang melayani wilayah ini. Kutip dari tugas (? Nama | ◇ | bukti jangkauan). Tanyakan jika data kurang.",
+  "kenGoal.company.marketPrompt": "Hanya penjual yang melayani wilayah ini. Untuk tiap penjual, kutip satu baris dari deskripsi tugas (? Nama | ◇ | bukti jangkauan). Tanyakan jika kurang jelas.",
   "kenGoal.company.businessLabel": "Jelaskan jenis usaha Anda",
   "kenGoal.company.useBusiness": "Sertakan jenis usaha dalam informasi untuk Ken",
   "kenGoal.company.template": "Jenis usaha",
@@ -11743,7 +11743,7 @@
   "native.placeMove.refused.alreadyThere": "{place} sudah punya salinan {bot} sendiri, jadi tidak ada yang dipindahkan. Hapus salinan di {place}, lalu coba lagi.",
   "native.placeMove.refused.shared": "Ada orang lain di {place}, jadi bot tidak pindah ke sana.",
   "native.placeMove.refused.sharedHere": "Orang lain bisa masuk ke komputer ini, jadi bot di sini tidak pindah. Hapus akses mereka di Pengaturan, lalu coba lagi.",
-  "native.placeMove.refused.update": "Perbarui {place} untuk memindahkan bot ke sana.",
+  "native.placeMove.refused.update": "Untuk memindahkan bot, perbarui {place} terlebih dahulu.",
   "native.placeMove.refused.changed": "{place} bukan lagi server yang sama seperti saat pemindahan ini dimulai. Mulai lagi pemindahannya.",
   "native.placeMove.refused.tooBig": "{bot} punya {size} untuk dibawa (file, lampiran obrolan, dan memori). Satu pemindahan membawa hingga {limit}. Hapus beberapa file dari foldernya, lalu coba lagi.",
   "native.placeMove.refused.tooManyFiles": "{bot} punya {count} file. Satu pemindahan membawa hingga {limit}. Hapus beberapa dari foldernya, lalu coba lagi.",
@@ -14638,5 +14638,6 @@
   "personalInbox.hidePreview": "Sembunyikan",
   "personalInbox.plainPaper": "Tanpa latar belakang",
   "personalInbox.localSettings": "Hanya di perangkat ini. Setiap percakapan dapat memiliki pengaturan sendiri.",
-  "personalInbox.settingsError": "Tidak dapat menyimpan pengaturan di perangkat ini."
+  "personalInbox.settingsError": "Tidak dapat menyimpan pengaturan di perangkat ini.",
+  "settings.aiTwin.delegation": "Jawab di grup"
 }

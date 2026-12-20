@@ -86,7 +86,7 @@
         "it": { "stringUnit": { "state": "translated", "value": "Ampia" } },
         "ja": { "stringUnit": { "state": "translated", "value": "ワイド" } },
         "ko": { "stringUnit": { "state": "translated", "value": "넓게" } },
-        "pl": { "stringUnit": { "state": "translated", "value": "Szeroki" } },
+        "pl": { "stringUnit": { "state": "translated", "value": "Szeroka" } },
         "pt-BR": { "stringUnit": { "state": "translated", "value": "Larga" } },
         "ru": { "stringUnit": { "state": "translated", "value": "Широкая" } },
         "th": { "stringUnit": { "state": "translated", "value": "กว้าง" } },

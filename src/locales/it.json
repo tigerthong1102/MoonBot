@@ -399,7 +399,7 @@
   "kenGoal.company.marketRemove": "Smetti di seguire",
   "kenGoal.company.marketDelete": "Elimina con tutte le note",
   "kenGoal.company.marketAsk": "Chiedi suggerimenti a Ken",
-  "kenGoal.company.marketPrompt": "Solo concorrenti che servono questa zona. Cita la richiesta (? Nome | ◇ | prova di copertura). Se mancano dati, chiedi.",
+  "kenGoal.company.marketPrompt": "Solo venditori che servono questa zona. Per ciascuno cita una riga della richiesta (? Nome | ◇ | prova di copertura). Se hai dubbi, chiedi.",
   "kenGoal.company.businessLabel": "Descrivi il tipo di attività",
   "kenGoal.company.useBusiness": "Includi il tipo di attività nelle informazioni fornite a Ken",
   "kenGoal.company.template": "Tipo di attività",
@@ -11695,7 +11695,7 @@
   "native.placeMove.refused.alreadyThere": "{place} ha già una sua copia di {bot}, quindi non è stato spostato nulla. Rimuovi la copia su {place}, poi riprova.",
   "native.placeMove.refused.shared": "Su {place} ci sono altre persone, quindi i bot non si spostano lì.",
   "native.placeMove.refused.sharedHere": "Altre persone possono accedere a questo computer, quindi i suoi bot non si spostano. Rimuovi il loro accesso nelle Impostazioni, poi riprova.",
-  "native.placeMove.refused.update": "Aggiorna {place} per spostarci i bot.",
+  "native.placeMove.refused.update": "Per spostare il bot, aggiorna prima {place}.",
   "native.placeMove.refused.changed": "{place} non è più lo stesso server di quando è iniziato questo spostamento. Avvia di nuovo lo spostamento.",
   "native.placeMove.refused.tooBig": "{bot} ha {size} da portare con sé (file, allegati delle chat e memoria). Uno spostamento porta fino a {limit}. Rimuovi alcuni file dalla sua cartella, poi riprova.",
   "native.placeMove.refused.tooManyFiles": "{bot} ha {count} file. Uno spostamento ne porta fino a {limit}. Rimuovine alcuni dalla sua cartella, poi riprova.",
@@ -14908,5 +14908,6 @@
   "personalInbox.hidePreview": "Nascondi",
   "personalInbox.plainPaper": "Senza sfondo",
   "personalInbox.localSettings": "Solo su questo dispositivo. Ogni conversazione può avere impostazioni proprie.",
-  "personalInbox.settingsError": "Impossibile salvare le impostazioni su questo dispositivo."
+  "personalInbox.settingsError": "Impossibile salvare le impostazioni su questo dispositivo.",
+  "settings.aiTwin.delegation": "Rispondi nei gruppi"
 }

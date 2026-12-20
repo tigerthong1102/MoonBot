@@ -39,5 +39,5 @@
     <string name="ken_market_area">Zone desservie · pays, localité et rayon de livraison</string>
     <string name="ken_market_title">Concurrents</string>
     <string name="ken_market_ask">Demander des suggestions à Ken</string>
-    <string name="ken_market_prompt">Seuls les concurrents qui desservent la zone comptent. Cite la demande (? Nom | ◇ | preuve de couverture). Au besoin, pose une question.</string>
+    <string name="ken_market_prompt">Uniquement les vendeurs qui desservent cette zone. Pour chacun, cite une ligne de la demande (? Nom | ◇ | preuve de couverture). En cas de doute, pose une question.</string>
 </resources>

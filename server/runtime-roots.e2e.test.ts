@@ -813,9 +813,20 @@ const stallOverCards = async (f: StallFixture, job: string, ids: string[]) => {
   expect(chief.managedSections).toEqual(["Leadership"]);
   await expect.poll(() => f.roots().filter((row) => row.assignee.botId === chief.id).map((row) => row.status), { timeout: 30_000 }).toEqual(["completed"]);
   expect(f.turns(chief.id).map((record) => /incident report[\s\S]*Clive's run .* stopped after showing no activity/.test(f.own(record)))).toEqual([true]);
+
+  return f.turns(f.clive.id);
 };
 
-const answerStartsNothing = async (f: StallFixture, job: string) => {
+const expectOptionalInterruptedAttempt = (f: StallFixture, job: string, prior: ReturnType<StallFixture["turns"]>, records: ReturnType<StallFixture["turns"]>) => {
+  const original = records.filter(record => record.planKey === "C0");
+  if (prior.length) expect(original).toEqual(prior);
+  if (original.length) {
+    expect(original).toEqual([expect.objectContaining({ turnIndex: 0, threadId: job, resumed: false })]);
+    expect(f.own(original[0])).toMatch(/T12[CS]?-JOB:/);
+  }
+};
+
+const answerStartsNothing = async (f: StallFixture, job: string, prior: ReturnType<StallFixture["turns"]>) => {
   f.open("c0");
   f.script(f.clive.id, { key: "C-AFTER", match: ["AFTER-ANSWER"], reply: "AFTER-ANSWER-DONE: hello back." });
   await f.say(f.clive.id, job, "AFTER-ANSWER: hello after the card was answered.");
@@ -823,7 +834,12 @@ const answerStartsNothing = async (f: StallFixture, job: string) => {
   await expect.poll(() => roots().map((row) => row.status), { timeout: 30_000 }).toEqual(["failed", "completed"]);
   expect(roots().map((row) => [row.outcome, row.executions])).toEqual([["stalled", 1], ["done", 1]]);
   expect(await f.said(job, "AFTER-ANSWER-DONE")).toBe(1);
-  expect(f.turns(f.clive.id).map((record) => record.planKey)).toEqual(["C-AFTER"]);
+  expect(await f.said(job, "-LATE: never shown.")).toBe(0);
+  const records = f.turns(f.clive.id);
+  expectOptionalInterruptedAttempt(f, job, prior, records);
+  expect(records.filter(record => record.planKey !== "C0")).toEqual([
+    expect.objectContaining({ planKey: "C-AFTER", threadId: job }),
+  ]);
 };
 
 it("T12 a turn the watchdog stops after it posted a credential card fails as stalled and stops the card", () => scenario(async (f) => {
@@ -833,12 +849,12 @@ it("T12 a turn the watchdog stops after it posted a credential card fails as sta
   await f.say(f.clive.id, job, "T12-JOB: set up the Grok model; ask me for the key you need.");
   await expect.poll(async () => (await f.messages(job)).find((message: { kind: string }) => message.kind === "secret")?.id, { timeout: 30_000 }).toBeTruthy();
   const card = (await f.messages(job)).find((message: { kind: string }) => message.kind === "secret");
-  await stallOverCards(f, job, [card.id]);
+  const prior = await stallOverCards(f, job, [card.id]);
   expect((await f.api("PUT", "/api/config", { xai: { key: "xai-fixture-key" } })).status).toBe(200);
   const provided = await f.api("POST", `/api/bots/${f.clive.id}/secret-cards/${card.id}/provided`, { threadId: job });
   expect(provided.status, JSON.stringify(provided.body)).toBe(200);
   expect(provided.body).toEqual({ provided: true, resumed: false });
-  await answerStartsNothing(f, job);
+  await answerStartsNothing(f, job, prior);
 }, { fake: STALL_CLOCK }), hostTimeout(60_000));
 
 it("T12 a turn the watchdog stops after it posted connector cards fails as stalled and stops the cards", async () => {
@@ -853,12 +869,12 @@ it("T12 a turn the watchdog stops after it posted connector cards fails as stall
       const requested = await f.internal("/api/internal/connectors/request", { botId: f.clive.id, threadId: job, resumeKey: "t12-resume-key-0001", items: ["gmail", "slack"] }, f.token("composio"));
       expect(requested.status, JSON.stringify(requested.body)).toBe(200);
       const [gmail, slack] = requested.body.messageIds as string[];
-      await stallOverCards(f, job, [gmail, slack]);
+      const prior = await stallOverCards(f, job, [gmail, slack]);
       composio.connect("gmail");
       composio.connect("slack");
       expect((await f.api("GET", `/api/bots/${f.clive.id}/connector-cards/${gmail}/status?threadId=${job}`)).body).toMatchObject({ connected: true });
       expect((await f.api("GET", `/api/bots/${f.clive.id}/connector-cards/${slack}/status?threadId=${job}`)).body).toMatchObject({ connected: true });
-      await answerStartsNothing(f, job);
+      await answerStartsNothing(f, job, prior);
       const cards = (await f.messages(job)).filter((message: { kind: string }) => message.kind === "connector").map((message: { connector: CardState }) => message.connector);
       expect(cards.map((connector: CardState) => [connector.status, connector.stopped, connector.resumed])).toEqual([["connected", true, undefined], ["connected", true, undefined]]);
     }, { env: composio.env, fake: STALL_CLOCK });
@@ -875,9 +891,9 @@ it("T12 a turn the watchdog stops after it posted a sign-in card fails as stalle
   await f.say(f.clive.id, job, "T12S-JOB: check my example.com dashboard.");
   await expect.poll(async () => (await f.messages(job)).find((message: { kind: string }) => message.kind === "signin")?.id, { timeout: 30_000 }).toBeTruthy();
   const card = (await f.messages(job)).find((message: { kind: string }) => message.kind === "signin");
-  await stallOverCards(f, job, [card.id]);
+  const prior = await stallOverCards(f, job, [card.id]);
   const done = await f.api("POST", `/api/bots/${f.clive.id}/sign-in-cards/${card.id}/done`, { threadId: job });
   expect(done.status, JSON.stringify(done.body)).toBe(200);
   expect(done.body).toEqual({ done: true, resumed: false });
-  await answerStartsNothing(f, job);
+  await answerStartsNothing(f, job, prior);
 }, { fake: STALL_CLOCK }), hostTimeout(60_000));

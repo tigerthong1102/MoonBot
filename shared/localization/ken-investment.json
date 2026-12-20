@@ -19,11 +19,11 @@
     "assets": "Loại tài sản hoặc cổ phiếu",
     "style": "Phong cách đầu tư",
     "risk": "Mức chịu rủi ro và giới hạn lỗ",
-    "hint": "Ken sẽ đề xuất phần bạn để trống. Chỉ mô phỏng.",
+    "hint": "Ken có thể gợi ý cho những mục bạn để trống. Chỉ mô phỏng.",
     "region": "Gợi ý theo khu vực",
     "reuse": "Dùng lại thiết lập trước",
     "connect": "Kết nối ứng dụng giao dịch",
-    "access": "Trên máy tính, chọn plugin hoặc MCP chính thức của nhà cung cấp. Bắt đầu với quyền chỉ đọc. Cài skill không cấp quyền đặt lệnh."
+    "access": "Trên máy tính, chọn plugin hoặc MCP chính thức của nhà cung cấp. Bắt đầu với quyền chỉ đọc. Skill không thể cấp quyền đặt lệnh."
   },
   "de": {
     "title": "Anlegen und Handeln",
@@ -32,7 +32,7 @@
     "assets": "Anlagen oder Aktienarten",
     "style": "Anlagestil",
     "risk": "Risikobereitschaft und Verlustgrenze",
-    "hint": "Ken ergänzt leere Felder mit Vorschlägen. Nur eine Simulation.",
+    "hint": "Ken kann Vorschläge für leere Felder machen. Nur eine Simulation.",
     "region": "Regionaler Vorschlag",
     "reuse": "Bisherige Einstellungen übernehmen",
     "connect": "Handelsplattform verbinden",
@@ -53,12 +53,12 @@
   },
   "fr": {
     "title": "Investissement et trading",
-    "market": "Quel marché ?",
+    "market": "Quel marché ?",
     "goal": "Objectif et horizon",
     "assets": "Actifs ou types d’actions",
     "style": "Style d’investissement",
     "risk": "Tolérance au risque et perte maximale",
-    "hint": "Ken peut compléter les champs vides. Simulation uniquement.",
+    "hint": "Ken peut proposer des réponses pour les champs vides. Simulation uniquement.",
     "region": "Suggestion régionale",
     "reuse": "Reprendre les réglages précédents",
     "connect": "Connecter une plateforme de trading",
@@ -84,11 +84,11 @@
     "assets": "資産や株式の種類",
     "style": "投資スタイル",
     "risk": "リスク許容度と損失上限",
-    "hint": "空欄の項目は Ken が提案します。シミュレーション専用です。",
+    "hint": "空欄の項目については Ken が提案できます。シミュレーション専用です。",
     "region": "地域に基づく候補",
     "reuse": "前回の設定を使う",
     "connect": "取引アプリを接続",
-    "access": "パソコンで取引先の公式プラグインまたは MCP を選び、まずは読み取り専用にしてください。スキルの追加だけでは売買は許可されません。"
+    "access": "パソコンでサービス提供元の公式プラグインまたは MCP を選び、まずは読み取り専用にしてください。スキルに取引を許可する権限はありません。"
   },
   "pt-br": {
     "title": "Investimento e negociação",
@@ -110,11 +110,11 @@
     "assets": "资产或股票类型",
     "style": "投资风格",
     "risk": "风险承受能力与亏损上限",
-    "hint": "留空的部分由 Ken 提出建议。仅限模拟。",
+    "hint": "Ken 可以为留空的部分提供建议。仅限模拟。",
     "region": "地区建议",
     "reuse": "沿用上次设置",
     "connect": "连接交易应用",
-    "access": "在电脑上选择服务商的官方插件或 MCP 服务。先授予只读权限。安装技能不会授权交易。"
+    "access": "在电脑上选择服务商的官方插件或 MCP 服务。先授予只读权限。技能无法授权交易。"
   },
   "zh-tw": {
     "title": "投資與交易",
@@ -123,11 +123,11 @@
     "assets": "資產或股票類型",
     "style": "投資風格",
     "risk": "風險承受度與虧損上限",
-    "hint": "留白的部分由 Ken 提供建議。僅供模擬。",
+    "hint": "Ken 可以為留白的部分提供建議。僅供模擬。",
     "region": "地區建議",
     "reuse": "沿用上次設定",
     "connect": "連接交易應用程式",
-    "access": "請在電腦上選擇服務商的官方外掛或 MCP 服務，先授予唯讀權限。安裝技能不代表授權交易。"
+    "access": "請在電腦上選擇服務商的官方外掛或 MCP 服務，先授予唯讀權限。技能無法授權交易。"
   },
   "uk": {
     "title": "Інвестиції та торгівля",
@@ -136,7 +136,7 @@
     "assets": "Активи або типи акцій",
     "style": "Стиль інвестування",
     "risk": "Ставлення до ризику та межа втрат",
-    "hint": "Ken запропонує варіанти для порожніх полів. Лише симуляція.",
+    "hint": "Ken може запропонувати варіанти для порожніх полів. Лише симуляція.",
     "region": "Пропозиція за регіоном",
     "reuse": "Використати попередні налаштування",
     "connect": "Під’єднати торговий застосунок",
@@ -162,7 +162,7 @@
     "assets": "Aktywa lub rodzaje akcji",
     "style": "Styl inwestowania",
     "risk": "Tolerancja ryzyka i limit strat",
-    "hint": "Ken zaproponuje opcje dla pustych pól. Tylko symulacja.",
+    "hint": "Ken może zaproponować opcje dla pustych pól. Tylko symulacja.",
     "region": "Sugestia regionalna",
     "reuse": "Użyj poprzednich ustawień",
     "connect": "Połącz aplikację do inwestowania",
@@ -175,7 +175,7 @@
     "assets": "Активы или типы акций",
     "style": "Стиль инвестирования",
     "risk": "Допустимый риск и предел убытков",
-    "hint": "Ken предложит варианты для пустых полей. Только симуляция.",
+    "hint": "Ken может предложить варианты для пустых полей. Только симуляция.",
     "region": "Предложение по региону",
     "reuse": "Использовать прежние настройки",
     "connect": "Подключить торговое приложение",
@@ -201,11 +201,11 @@
     "assets": "자산 또는 주식 유형",
     "style": "투자 스타일",
     "risk": "위험 감수 수준 및 손실 한도",
-    "hint": "빈 항목은 Ken이 제안합니다. 모의 투자 전용입니다.",
+    "hint": "빈 항목은 Ken이 제안할 수 있습니다. 모의 투자 전용입니다.",
     "region": "지역별 제안",
     "reuse": "이전 설정 사용",
     "connect": "거래 앱 연결",
-    "access": "컴퓨터에서 제공업체의 공식 플러그인이나 MCP를 선택하세요. 먼저 읽기 전용으로 연결하세요. 스킬을 추가해도 거래 권한은 부여되지 않습니다."
+    "access": "컴퓨터에서 제공업체의 공식 플러그인이나 MCP를 선택하세요. 먼저 읽기 전용으로 연결하세요. 스킬은 거래를 승인할 수 없습니다."
   },
   "id": {
     "title": "Investasi dan perdagangan",
@@ -227,11 +227,11 @@
     "assets": "สินทรัพย์หรือประเภทหุ้น",
     "style": "รูปแบบการลงทุน",
     "risk": "ความเสี่ยงที่รับได้และขีดจำกัดการขาดทุน",
-    "hint": "Ken จะแนะนำส่วนที่เว้นว่างไว้ ใช้เพื่อจำลองเท่านั้น",
+    "hint": "Ken สามารถแนะนำส่วนที่เว้นว่างไว้ได้ ใช้เพื่อจำลองเท่านั้น",
     "region": "คำแนะนำตามภูมิภาค",
     "reuse": "ใช้การตั้งค่าก่อนหน้า",
     "connect": "เชื่อมต่อแอปซื้อขาย",
-    "access": "เลือกปลั๊กอินหรือ MCP อย่างเป็นทางการของผู้ให้บริการบนคอมพิวเตอร์ เริ่มด้วยสิทธิ์อ่านอย่างเดียว การเพิ่มสกิลไม่ได้ให้สิทธิ์ส่งคำสั่งซื้อขาย"
+    "access": "เลือกปลั๊กอินหรือ MCP อย่างเป็นทางการของผู้ให้บริการบนคอมพิวเตอร์ เริ่มด้วยสิทธิ์อ่านอย่างเดียว สกิลไม่สามารถอนุมัติคำสั่งซื้อขายได้"
   },
   "fa": {
     "title": "سرمایه‌گذاری و معامله",
@@ -240,7 +240,7 @@
     "assets": "دارایی‌ها یا انواع سهام",
     "style": "سبک سرمایه‌گذاری",
     "risk": "ریسک‌پذیری و سقف زیان",
-    "hint": "Ken برای موارد خالی پیشنهاد می‌دهد. فقط شبیه‌سازی است.",
+    "hint": "برای موارد خالی، Ken می‌تواند پیشنهاد بدهد. فقط شبیه‌سازی است.",
     "region": "پیشنهاد منطقه‌ای",
     "reuse": "استفاده از تنظیمات قبلی",
     "connect": "اتصال برنامهٔ معاملاتی",

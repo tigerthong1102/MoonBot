@@ -11800,7 +11800,7 @@
   "native.placeMove.refused.alreadyThere": "{place} already has its own copy of {bot}, so nothing was moved. Remove the copy on {place}, then try again.",
   "native.placeMove.refused.shared": "{place} has other people on it, so bots don't move there.",
   "native.placeMove.refused.sharedHere": "Other people can sign in to this computer, so its bots don't move. Remove their access in Settings, then try again.",
-  "native.placeMove.refused.update": "Update {place} to move bots here.",
+  "native.placeMove.refused.update": "To move the bot, update {place} first.",
   "native.placeMove.refused.changed": "{place} is not the same server it was when this move started. Start the move again.",
   "native.placeMove.refused.tooBig": "{bot} has {size} to carry (files, chat attachments and memory). A move carries up to {limit}. Remove some files from its folder, then try again.",
   "native.placeMove.refused.tooManyFiles": "{bot} has {count} files. A move carries up to {limit}. Remove some from its folder, then try again.",

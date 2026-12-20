@@ -582,8 +582,8 @@
     <string name="always_on_notification_text">백그라운드 연결이 켜져 있습니다.</string>
     <string name="ui_room_council">AI 협의회</string>
     <string name="ui_council_setup">모델이 서로 다른 CEO 한 명과 자문 2~3명을 선택하세요. 저장하면 봇이 그룹에 추가됩니다.</string>
-    <string name="ui_council_twin">AI Twin은 이 그룹에서 승인된 답변만 사용합니다. AI Twin → 그룹에서 답변에서 설정하세요.</string>
-    <string name="ui_council_missing">Ken과 함께 Claude, GPT, Grok 중 서로 다른 계열의 활성 모델을 쓰는 자문 봇을 두 개 이상 추가하세요. 아직 AI를 호출하지 않았습니다.</string>
+    <string name="ui_council_twin">AI Twin은 이 그룹에 공유하도록 승인된 답변만 사용합니다. 컴퓨터의 AI Twin에서 설정하세요.</string>
+    <string name="ui_council_missing">CEO 한 명과 자문 2~3명을 선택하세요. 각 봇은 서로 다른 활성 모델을 사용해야 합니다. 아직 AI를 호출하지 않았습니다.</string>
     <string name="ui_ken_status_notes">메모</string>
     <string name="ui_ken_status_source">출처</string>
     <string name="ui_ken_status_title">상태</string>
@@ -592,12 +592,12 @@
     <string name="ui_ken_status_next">다음 단계</string>
     <string name="ui_ken_status_updated">업데이트됨</string>
     <string name="ui_ken_status_closed">닫힘</string>
-    <string name="ui_ken_status_waiting">응답 대기 중</string>
+    <string name="ui_ken_status_waiting">사용자 조치 대기 중</string>
     <string name="ui_ken_status_working">작업 중</string>
-    <string name="ui_ken_status_blocked">차단됨</string>
+    <string name="ui_ken_status_blocked">진행이 막힘</string>
     <string name="ui_ken_status_issue">문제</string>
     <string name="ui_ken_status_reply">답변함</string>
-    <string name="ui_ken_status_open">열기</string>
+    <string name="ui_ken_status_open">열려 있음</string>
     <string name="ui_ken_status_close">닫기</string>
     <string name="ui_room_ken_board">Ken 자문단 · AI 호출 5~7회, 추가 토큰 사용</string>
     <string name="ui_room_council_critique">비판적 검토 단계 포함</string>

@@ -60,5 +60,5 @@
     <string name="settings_always_on">Bật</string>
     <string name="usage_plan_draft">Soạn phản hồi bằng hạn mức của gói</string>
     <string name="share_google_analytics">Giúp cải thiện StartupBot</string>
-    <string name="google_analytics_details">Google Analytics nhận thông tin về tính năng bạn dùng, mã cài đặt ngẫu nhiên và mã tài khoản đã băm khi đăng nhập. Không gửi tin nhắn, tệp hay khóa.</string>
+    <string name="google_analytics_details">Google Analytics nhận thông tin về các tính năng bạn dùng và mã cài đặt ngẫu nhiên. Khi bạn đăng nhập, Google Analytics còn nhận một mã đại diện cho tài khoản của bạn. Không gửi tin nhắn, tệp hay khóa.</string>
 </resources>

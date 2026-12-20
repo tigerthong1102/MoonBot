@@ -53,10 +53,10 @@ it.each([
   expect(input.dir).toBe("ltr");
 });
 
-it("ships the full sign-in, paired-device, chat and Inbox catalog in every enabled language", () => {
+it("ships complete sign-in, onboarding, permissions, paired-device, chat and Inbox catalogs in every enabled language", () => {
   const readPack = id => JSON.parse(readFileSync(new URL("../../src/locales/" + id + ".json", import.meta.url), "utf8"));
   const english = readPack("en");
-  const keys = Object.keys(english).filter(key => /^(mobileChat|personalInbox|remote\.devices|native\.accountChat)\./.test(key));
+  const keys = Object.keys(english).filter(key => /^(common|accounts|permissions|approvalMode|onboarding|signIn|cloudBuy\.signIn|mobileChat|personalInbox|remote\.devices|native\.accountChat)\./.test(key));
   const aliases = Object.values(sharedKeys);
   expect(aliases).toContain("native.accountChat.deviceLogin");
   for (const row of registry.filter(item => item.shipping)) {

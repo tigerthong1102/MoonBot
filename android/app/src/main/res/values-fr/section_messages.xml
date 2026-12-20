@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_section_chief">Chef de cabinet</string>
+    <string name="ui_section_chief_conflict">Chaque section ne peut avoir qu’un chef de cabinet. Sélectionnez-en un au maximum. Si cette section en a déjà un autre, choisissez une section sans chef de cabinet.</string>
+    <string name="ui_section_pinned_stay">Les bots épinglés restent dans « Épinglés » jusqu’à ce que vous les désépingliez.</string>
+    <string name="ui_section_at_limit">Vous avez sélectionné 100 bots. C’est la limite par section.</string>
+    <string name="ui_section_under_limit">Choisissez jusqu’à 100 bots par section.</string>
+</resources>

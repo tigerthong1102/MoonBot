@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_section_chief">幕僚長</string>
+    <string name="ui_section_chief_conflict">每個部門只能有一位幕僚長。請最多選取一位。如果這個部門已有其他幕僚長，請改選尚未指派幕僚長的部門。</string>
+    <string name="ui_section_pinned_stay">釘選的機器人會留在「已釘選」中，直到你取消釘選。</string>
+    <string name="ui_section_at_limit">已選取 100 個機器人，這是每個部門可選取的數量上限。</string>
+    <string name="ui_section_under_limit">每個部門最多可選擇 100 個機器人。</string>
+</resources>

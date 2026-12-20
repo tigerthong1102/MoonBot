@@ -139,11 +139,24 @@ summary::-webkit-details-marker { display: none; }
 .list-back { display: none; }
 @media (max-width: 640px) {
   header { gap: 8px; padding: 6px 10px; }
-  #language-control { min-width: 0; max-width: min(10rem, 50%); }
+  #language-control { min-width: 0; max-width: min(15rem, 78%); flex-shrink: 0; }
+  #mail-lang { field-sizing: content; min-width: 7rem; padding-inline-end: 1.65rem; min-height: 44px; font-size: max(16px, 1rem); }
+  #logout { flex: none; white-space: normal; word-break: normal; overflow-wrap: normal; min-height: 44px; height: auto; }
+  #account { direction: ltr; unicode-bidi: isolate; }
+  header:has(#account:not(:empty)) { flex-wrap: wrap; justify-content: space-between; }
+  header:has(#account:not(:empty)) #account { flex: 1 0 100%; margin: 0; text-align: center; }
   header strong { display: none; }
   header button, header a { white-space: normal; overflow-wrap: anywhere; min-height: 44px; }
   #signin { padding: 16px 12px; margin-block: 2vh; }
   #inbox { display: block; overflow: hidden; }
+  #inbox > aside { border-inline-end: 0; overflow-wrap: anywhere; }
+  aside h2 { margin-inline-end: 52px; }
+  #new-room > summary { width: 44px; height: 44px; top: 10px; }
+  aside summary { min-height: 44px; padding-block: 11px; }
+  aside form, aside label { grid-template-columns: minmax(0, 1fr); min-width: 0; }
+  aside :is(input:not([type=checkbox]), textarea, select) { min-height: 44px; min-width: 0; font-size: max(16px, 1rem); }
+  aside .ui-button { min-height: 44px; height: auto; white-space: normal; overflow-wrap: anywhere; }
+  aside :lang(ko) { word-break: keep-all; }
   #inbox > aside, #inbox > section { height: 100%; }
   body:not([data-thread]) #room, body:not([data-thread]) #saved, body[data-thread] aside { display: none; }
   .list-back { display: block; align-self: flex-start; padding: 5px 12px; border: 0; color: var(--color-accent-text); background: transparent; }

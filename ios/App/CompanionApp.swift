@@ -9,7 +9,6 @@ struct CompanionApp: App {
     @Environment(\.scenePhase) private var scenePhase
     @State private var liveActivities = LiveActivityCoordinator()
     @AppStorage("reading.size") private var readingSize = ReadingSize.system
-    @Environment(\.dynamicTypeSize) private var deviceTextSize
     @State private var inboxRecovery = InboxTransferRecovery()
     @AppStorage(PrefKey.language) private var language = AppLanguage.system.rawValue
 
@@ -24,7 +23,10 @@ struct CompanionApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
-                .dynamicTypeSize(readingSize.adjusted(deviceTextSize))
+                // Read the window's text size before applying the app's reading preference.
+                .transformEnvironment(\.dynamicTypeSize) { [readingSize] size in
+                    size = readingSize.adjusted(size)
+                }
                 .environmentObject(session)
                 .environment(\.locale, AppLanguage.resolved(language).locale ?? .autoupdatingCurrent)
                 .environment(\.layoutDirection, AppLanguage.resolved(language).layoutDirection(preferredLanguage: Bundle.main.preferredLocalizations.first))

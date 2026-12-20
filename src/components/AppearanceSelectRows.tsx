@@ -68,7 +68,7 @@ export function ChatTextSizeRow() {
         }}
       >
         {CHAT_TEXT_SIZE_IDS.map((id) => (
-          <option key={id} value={id}>{t(`settings.chatTextSize.${id}`)}</option>
+          <option key={id} value={id}>{id === "xl" ? "20 px" : id === "xxl" ? "24 px" : t(`settings.chatTextSize.${id}`)}</option>
         ))}
       </Select>
     </SettingRow>

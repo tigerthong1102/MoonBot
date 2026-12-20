@@ -7,7 +7,7 @@
   {"id":"ja","tag":"ja","english":"Japanese","native":"日本語","script":"Jpan","dir":"ltr","aliases":[],"ios":"ja","android":"ja","folder":"values-ja","shipping":true},
   {"id":"pt-br","tag":"pt-BR","english":"Brazilian Portuguese","native":"Português (Brasil)","script":"Latn","dir":"ltr","aliases":["pt"],"ios":"pt-BR","android":"pt-BR","folder":"values-pt-rBR","shipping":true},
   {"id":"zh","tag":"zh-Hans","english":"Simplified Chinese","native":"简体中文","script":"Hans","dir":"ltr","aliases":[],"ios":"zh-Hans","android":"zh","folder":"values-zh","shipping":true},
-  {"id":"zh-tw","tag":"zh-Hant","english":"Traditional Chinese","native":"繁體中文（台灣）","script":"Hant","dir":"ltr","aliases":["zh-hant","zh-hk","zh-mo"],"ios":"zh-Hant","android":"zh-TW","folder":"values-zh-rTW","shipping":true},
+  {"id":"zh-tw","tag":"zh-Hant","english":"Traditional Chinese","native":"繁體中文","script":"Hant","dir":"ltr","aliases":["zh-hant","zh-hk","zh-mo"],"ios":"zh-Hant","android":"zh-TW","folder":"values-zh-rTW","shipping":true},
   {"id":"uk","tag":"uk","english":"Ukrainian","native":"Українська","script":"Cyrl","dir":"ltr","aliases":[],"ios":"uk","android":"uk","folder":"values-uk","shipping":true},
   {"id":"vi","tag":"vi","english":"Vietnamese","native":"Tiếng Việt","script":"Latn","dir":"ltr","aliases":[],"ios":"vi","android":"vi","folder":"values-vi","shipping":true},
   {"id":"tr","tag":"tr","english":"Turkish","native":"Türkçe","script":"Latn","dir":"ltr","aliases":[],"ios":"tr","android":"tr","folder":"values-tr","shipping":true},

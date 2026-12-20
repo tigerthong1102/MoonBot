@@ -1,6 +1,10 @@
 /** Render the account window offline in a disposable Chrome profile, with a synthetic bridge. */
-import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, existsSync } from "node:fs";
+import { build } from "esbuild";
+import { tmpdir } from "node:os";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { join } from "node:path";
+import { removeTempDir } from "../../server/testing/cleanup.ts";
 import { launchChrome, type Page } from "../testing/bench-desktop-page.ts";
 import { inboxSkinCSS } from "../../cloudflare/control-plane/inbox/skin-css.mjs";
 import registry from "../../shared/localization/registry.json" with { type: "json" };
@@ -10,10 +14,15 @@ if (!executable) throw Error("Pass a Chrome executable and an optional screensho
 if (output) mkdirSync(output, { recursive: true });
 const root = new URL("../../", import.meta.url);
 const read = (path: string) => readFileSync(new URL(path, root), "utf8");
+// A file URL cannot import other ES modules in Chrome. Load the bundled entry
+// as a classic deferred script in a disposable copy of the account window.
+const script = await build({
+  entryPoints: [fileURLToPath(new URL("electron/mobile-chat/account.js", root))],
+  bundle: true, platform: "browser", format: "iife", write: false,
+});
 const styles = inboxSkinCSS(read("src/styles.css"));
 const fallback = JSON.parse(read("src/locales/en.json"));
 const checks: { locale: string; width: number; stage: string; defects: string[] }[] = [];
-const chrome = await launchChrome(executable);
 
 async function measure(page: Page, locale: string, width: number, stage: string, direction: string) {
   const defects = await page.evaluate<string[]>(`(async () => {
@@ -61,7 +70,8 @@ async function checkNotice(page: Page, locale: string, stage: string, label: str
       if ("${stage}" === "expired") {
         if (get("login") || get("prompt") || !get("logout").hidden) failures.push("stale session controls");
       } else if ("${stage}" === "devicePending") {
-        if (get("loginButton").disabled || !get("save").checked) failures.push("approval retry");
+        if (get("loginButton").disabled || get("saving").offsetHeight === 0 ||
+            get("loginButton").getAttribute("aria-describedby") !== "saving") failures.push("approval retry");
       } else {
         if (get("prompt").value !== "draft" || get("send").disabled) failures.push("lost retry");
         if (get("send").getBoundingClientRect().bottom > innerHeight + 1) failures.push("retry offscreen");
@@ -80,9 +90,9 @@ async function checkNotice(page: Page, locale: string, stage: string, label: str
 async function chat(page: Page, locale: string, direction: string, labels: Record<string, string>) {
   await page.evaluate(`document.getElementById("email").value = "reader@example.invalid";
     document.getElementById("loginButton").click();`);
-  if (!await page.waitFor("!document.getElementById('verify').hidden && !document.getElementById('save').disabled", 2000))
-    throw Error(locale + " missing account storage control");
-  await page.evaluate(`document.getElementById("save").click(); document.getElementById("loginButton").click();`);
+  if (!await page.waitFor("!document.getElementById('verify').hidden && document.getElementById('saving').offsetHeight > 0", 2000))
+    throw Error(locale + " missing account storage notice");
+  await page.evaluate(`document.getElementById("loginButton").click();`);
   await checkNotice(page, locale, "devicePending", labels.devicePending);
   await page.evaluate(`document.getElementById("loginButton").click()`);
   if (!await page.waitFor("document.querySelectorAll('article').length === 3", 2000)) throw Error(locale + " chat not ready");
@@ -102,17 +112,31 @@ async function chat(page: Page, locale: string, direction: string, labels: Recor
       }
       if (document.documentElement.scrollWidth > innerWidth + 1) failures.push("horizontal scroll");
       if (get("history").clientHeight < 60) failures.push("no room to read");
-      for (const node of document.querySelectorAll("header button,nav button,#threads,#terms,#prompt,#send,#older,article")) {
+      for (const node of document.querySelectorAll("header button,nav button,#threads,#prompt,#preferences,#send,#older,article")) {
         const box = node.getBoundingClientRect();
         const key = node.id || node.tagName;
         if (box.left < 8 || box.right > innerWidth - 8) failures.push(key + " gutter");
         if (node.matches("button") && box.height < 44) failures.push(key + " touch");
-        if (node.matches("button,article,#terms") && node.scrollWidth > node.clientWidth + 1) failures.push(key + " overflow");
+        if (node.matches("button,article") && node.scrollWidth > node.clientWidth + 1) failures.push(key + " overflow");
         if (node.matches("button") && node.scrollHeight > node.clientHeight + 1) failures.push(key + " height");
       }
       if (get("send").getBoundingClientRect().bottom > innerHeight + 1) failures.push("send offscreen");
       if (get("prompt").clientWidth < 96) failures.push("composer too narrow");
       if (get("consent").checked || !get("send").disabled) failures.push("consent state");
+      const target = node => {
+        if (node.offsetWidth < 44 || node.offsetHeight < 44) failures.push(node.id + " target");
+      };
+      target(get("send"));
+      get("preferences").click();
+      target(get("sharing"));
+      const terms = get("terms");
+      const box = terms.getBoundingClientRect();
+      if (!terms.textContent || box.left < 8 || box.right > innerWidth - 8) failures.push("terms gutter");
+      if (terms.scrollWidth > terms.clientWidth + 1 || terms.scrollHeight > terms.clientHeight + 1)
+        failures.push("terms overflow");
+      get("preferences").click();
+      if (!get("sharing").hidden || get("consent").checked) failures.push("consent changed");
+      if (!get("stopTurn").hidden) failures.push("unexpected stop control");
       return failures;
     })()`);
     checks.push({ locale, width, stage: "chat", defects });
@@ -126,6 +150,23 @@ async function chat(page: Page, locale: string, direction: string, labels: Recor
     document.getElementById("create").click();`);
   if (!await page.waitFor("document.getElementById('threads').value === 'second' && document.getElementById('prompt').value === ''", 2000))
     throw Error(locale + " new conversation");
+  for (const width of [320, 390, 800]) {
+    await page.send("Emulation.setDeviceMetricsOverride", { width, height: width === 320 ? 568 : 844, deviceScaleFactor: 1, mobile: false });
+    const defects = await page.evaluate<string[]>(`(() => {
+      const get = id => document.getElementById(id);
+      const failures = [];
+      if (get("stopTurn").disabled || !get("stopTurn").textContent || !get("send").disabled) failures.push("busy controls");
+      for (const node of [get("stopTurn"), get("send")]) {
+        if (node.offsetWidth < 44 || node.offsetHeight < 44) failures.push(node.id + " target");
+        if (node.scrollWidth > node.clientWidth + 1 || node.scrollHeight > node.clientHeight + 1) failures.push(node.id + " overflow");
+      }
+      if (get("prompt").clientWidth < 96) failures.push("busy composer too narrow");
+      if (get("compose").scrollWidth > get("compose").clientWidth + 1 || get("compose").getBoundingClientRect().bottom > innerHeight + 1)
+        failures.push("busy overflow");
+      return failures;
+    })()`);
+    checks.push({ locale, width, stage: "busy", defects });
+  }
   await page.evaluate(`document.getElementById("threads").value = "first";
     document.getElementById("threads").dispatchEvent(new Event("change"));`);
   if (!await page.waitFor("document.getElementById('prompt').value === 'draft'", 2000)) throw Error(locale + " draft lost");
@@ -145,15 +186,27 @@ async function chat(page: Page, locale: string, direction: string, labels: Recor
   await checkNotice(page, locale, "expired", labels.expired);
 }
 
+let chrome: Awaited<ReturnType<typeof launchChrome>> | undefined;
+const fixture = mkdtempSync(join(tmpdir(), "account-window-"));
 try {
+  chrome = await launchChrome(executable);
+  writeFileSync(join(fixture, "index.html"), read("electron/mobile-chat/index.html")
+    .replace('<script type="module" src="account.js">', '<script defer src="account.js">'));
+  writeFileSync(join(fixture, "account.css"), read("electron/mobile-chat/account.css"));
+  writeFileSync(join(fixture, "account.js"), script.outputFiles[0].text);
   for (const row of registry) {
     const staged = "localization/staging/" + row.id + ".json";
     if (!row.shipping && !existsSync(new URL(staged, root))) continue;
     const strings = row.shipping ? JSON.parse(read("src/locales/" + row.id + ".json")) : JSON.parse(read(staged)).desktop;
-    const labels = Object.fromEntries(Object.entries({ ...fallback, ...strings })
+    const catalog = { ...fallback, ...strings };
+    const labels = Object.fromEntries(Object.entries(catalog)
       .filter(([key]) => key.startsWith("native.accountChat."))
       .map(([key, text]) => [key.slice("native.accountChat.".length), text]));
-    const info = { language: row.tag, host: "mobile.example.invalid", labels, styles, maxMessageBytes: 1024, skin: "daylight" };
+    const toolLabels = { tools: catalog["sidebar.tools"], stop: catalog["kenGoal.stop"] };
+    const info = {
+      language: row.tag, toolLabels, settingsLabel: catalog["native.menu.settings"],
+      host: "mobile.example.invalid", labels, styles, maxMessageBytes: 1024, skin: "daylight",
+    };
     const page = await chrome.newPage({ storage: {} });
     try {
       await page.send("Network.enable");
@@ -165,19 +218,21 @@ try {
           window.account = {listen(handler) { window.fixtureEvent = handler; }, async request(op, args) {
           if (op === "info") return ${JSON.stringify(info)};
           if (op === "device") return {code:"1234-5678"};
-          if (op === "login") return attempts++ === 0 ? {error: "devicePending"} : {};
+          if (op === "login" && args.save === true) return attempts++ === 0 ? {error: "devicePending"} : {};
           if (op === "send" && args.consent && args.text === "draft") return {error: failures.shift()};
           if (op === "code") return {};
+          if (op === "task" && args.action === "select" && args.target === "first") return {};
           if (op === "create") return {id:"second"};
           if (op === "read") {
             const id = args.threadId || "first";
-            return {id, viewId:id, before:true, threads:[{id:"first",title:"Test 42"},{id:"second",title:"Test 43"}],
+            return {id, viewId:id, validViews:["first","second"], before:true,
+              threads:[{id:"first",title:"Test 42"},{id:"second",title:"Test 43",busy:true,turnId:"turn-2"}],
               messages:[{role:"user",text:"StartupBot 42"},{role:"bot",text:"ABC".repeat(40)},{role:"user",text:"سلام ۱۲۳"}]};
           }
           throw Error("unexpected operation");
         }}; })();`,
       });
-      await page.send("Page.navigate", { url: new URL("electron/mobile-chat/index.html", root).href });
+      await page.send("Page.navigate", { url: pathToFileURL(join(fixture, "index.html")).href });
       if (!await page.waitFor("document.querySelector('#login')?.hidden === false", 8000)) throw Error(row.id + " not ready");
       for (const width of [320, 390, 800]) {
         await page.send("Emulation.setDeviceMetricsOverride", { width, height: width === 320 ? 568 : 844, deviceScaleFactor: 1, mobile: false });
@@ -194,7 +249,9 @@ try {
       await chat(page, row.id, row.dir, labels as Record<string, string>);
     } finally { await page.close(); }
   }
-} finally { await chrome.close(); }
+} finally {
+  try { await chrome?.close(); } finally { await removeTempDir(fixture); }
+}
 
 const failures = checks.filter(check => check.defects.length);
 console.log(JSON.stringify({ checks: checks.length, failures }, null, 2));

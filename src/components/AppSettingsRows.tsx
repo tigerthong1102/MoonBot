@@ -197,10 +197,14 @@ export function ReplayTourRow() {
 }
 
 export function LanguageRow({ simple = false }: { simple?: boolean }) {
+  const english = activeLocale() === "en";
+  const subtitle = simple && english ? undefined : english || activePackComplete()
+    ? t("settings.language.subtitleComplete")
+    : t(simple ? "settings.simple.language.partial" : "settings.language.subtitle");
   return (
     <SettingRow
       title={t("settings.language.title")}
-      subtitle={activePackComplete() ? t("settings.language.subtitleComplete") : simple ? activeLocale() === "en" ? undefined : t("settings.simple.language.partial") : t("settings.language.subtitle")}
+      subtitle={subtitle}
     >
       <LanguageSelect simple={simple} />
     </SettingRow>

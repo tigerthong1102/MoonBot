@@ -1,4 +1,4 @@
-import { estimatePeriod } from "./economics.js";
+import { breakEvenCommission, estimatePeriod } from "./economics.js";
 
 const planNames = ["Starter", "Plus", "Pro", "Super", "Max", "Ultra"];
 const maxUses = 2147483647;
@@ -19,7 +19,7 @@ function percentage(input) {
   return match ? Number(match[1]) * 100 + Number((match[2] ?? "").padEnd(2, "0")) : 0;
 }
 
-export function renderPromotionAdmin({ root, policy, aiBps, commissionBps = 1000, node, t, submit, notify }) {
+export function renderPromotionAdmin({ root, policy, catalog = [], aiBps, commissionBps = 1000, node, t, submit, notify }) {
   if (!policy) return;
   const { revision, campaigns } = policy;
   const section = node(root, "details", "");
@@ -137,33 +137,67 @@ export function renderPromotionAdmin({ root, policy, aiBps, commissionBps = 1000
     node(box, "small", t("Nếu bỏ chọn, hạn mức AI tính theo tỷ lệ của hợp đồng trên giá gói sau giảm giá, trước thuế.",
       "When unchecked, the plan’s AI budget rate applies to its price after promotional discounts, before tax."));
     if (Number.isSafeInteger(aiBps)) {
+      const warning = node(box, "small", "");
+      warning.setAttribute("role", "status");
+      warning.hidden = true;
       const model = node(box, "details", "");
+      model.className = "rate-preview campaign-preview";
       node(model, "summary", t("Ước tính lãi lỗ khi dùng mã", "Estimate campaign margin"));
       const subtotal = field(model, "sampleSubtotal", t("Số tiền trước ưu đãi sau khi trừ gói cũ (USD)",
         "Subtotal after any plan credit (USD)"), "number", 150);
       subtotal.step = "0.01";
       const result = node(model, "output", "");
       result.setAttribute("aria-live", "polite");
+      const headroom = node(model, "small", "");
       node(model, "small", t(
-        "Ví dụ dùng hết hạn mức, ngân sách AI " + aiBps / 100 + "%, thuế minh họa 10%, phí thẻ 6% + $0.40, phí nạp AI 5,5%. Chưa tính chi phí vận hành. Số thử này không được lưu.",
-        "Assumes full use, a " + aiBps / 100 + "% AI budget, sample tax of 10%, card fees of 6% + $0.40 and 5.5% AI funding fees. Excludes overhead. This example is not saved."));
+        "Giả định dùng hết ngân sách AI " + aiBps / 100 + "% theo giá hiện tại, thuế 10%, phí thẻ quốc tế 6% + $0.40 và phí nạp AI 5,5%. Chưa tính chi phí vận hành. Số thử này không được lưu.",
+        "Assumes full use of the current " + aiBps / 100 + "% AI budget, sample tax of 10%, international card fees of 6% + $0.40 and 5.5% AI funding fees. Excludes overhead. This example is not saved."));
       const money = n => (n < 0 ? "−" : "") + "$" + (Math.abs(n) / 100).toFixed(2);
-      const recalculate = () => {
-        const base = Math.round(subtotal.valueAsNumber * 100);
+      const breakdown = node(model, "dl", "");
+      const estimate = base => {
         const deduction = kind.value === "bps" ? Math.floor(base * percentage(discount) / 10000) : whole(discount, 99999999);
         const net = base - deduction;
-        if (!Number.isSafeInteger(base) || base > 99999999 || deduction < 1 || net < 100) {
-          result.textContent = t("Nhập số tiền và mức giảm hợp lệ.", "Enter a valid subtotal and discount.");
-          return;
-        }
+        if (!Number.isSafeInteger(base) || base > 99999999 || deduction < 1 || net < 100) return;
         const tax = Math.round(net / 10);
-        const cost = estimatePeriod({ amount: net + tax, allowance: (funded.checked ? base : net) * aiBps },
+        return estimatePeriod({ amount: net + tax, allowance: (funded.checked ? base : net) * aiBps },
           { provider: "dodo", tax, commissionBps });
-        const margin = cost.contribution + cost.referral;
+      };
+      const limitLabel = cost => {
+        const limit = breakEvenCommission(cost);
+        return limit === null ? t("Lỗ cả khi không có hoa hồng", "Loss even without commission")
+          : t("Hoa hồng tối đa để hòa vốn ", "Break-even commission ceiling ") + (limit / 100).toFixed(2) + "%";
+      };
+      const marginOf = cost => cost.contribution + (referral.checked ? 0 : cost.referral);
+      const recalculate = () => {
+        const cost = estimate(Math.round(subtotal.valueAsNumber * 100));
         const percent = commissionBps / 100 + "%";
-        result.textContent = t("Thực thu trước thuế ", "Before tax ") + money(net) +
-          t(" · Còn lại ", " · Margin ") + money(margin) +
-          (referral.checked ? t(" · Nếu trả hoa hồng " + percent + " còn ", " · With a " + percent + " referral fee ") + money(cost.contribution) : "");
+        result.textContent = cost ? t("Thực thu trước thuế ", "Before tax ") + money(cost.eligible) +
+          t(" · Còn lại ", " · Margin ") + money(cost.contribution + cost.referral) +
+          (referral.checked ? t(" · Nếu trả hoa hồng " + percent + " còn ", " · With a " + percent + " referral fee ") + money(cost.contribution) : "")
+          : t("Nhập số tiền và mức giảm hợp lệ.", "Enter a valid subtotal and discount.");
+        result.classList.toggle("warning", !!cost && marginOf(cost) <= 0);
+        headroom.textContent = cost && referral.checked ? limitLabel(cost) : "";
+        breakdown.replaceChildren();
+        const risk = [];
+        const scope = actions.read();
+        const selected = plans.read();
+        if (scope.includes("checkout")) {
+          for (const plan of catalog.filter(p => selected.includes(p.id))) {
+            const sale = estimate(plan.amount);
+            node(breakdown, "dt", t("Mua mới ", "New ") + plan.name);
+            const label = sale ? money(marginOf(sale)) + (referral.checked ? " · " + limitLabel(sale) : "")
+              : t("Không đủ điều kiện giảm", "Discount unavailable");
+            const amountLine = node(breakdown, "dd", label);
+            if (sale && marginOf(sale) <= 0) amountLine.className = "warning";
+            if (sale && marginOf(sale) <= 0) risk.push(plan.name);
+          }
+        }
+        if (scope.includes("upgrade") && cost && marginOf(cost) <= 0)
+          risk.push(t("ví dụ nâng gói", "sample upgrade"));
+        warning.hidden = !risk.length;
+        warning.className = "campaign-warning";
+        warning.textContent = risk.length ? t("Ước tính không còn lãi khi dùng hết AI cho ", "Estimated margin is zero or negative at full usage for ") +
+          risk.join(", ") + t(". Xem chi phí bên dưới trước khi bật mã.", ". Review estimated costs before enabling.") : "";
       };
       for (const event of ["input", "change"]) {
         box.addEventListener(event, recalculate);

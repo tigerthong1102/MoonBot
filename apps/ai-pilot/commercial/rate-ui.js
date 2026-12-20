@@ -1,4 +1,4 @@
-import { estimatePeriod } from "./economics.js";
+import { breakEvenCommission, estimatePeriod } from "./economics.js";
 
 const currency = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 const money = (cents) => currency.format(cents / 100);
@@ -101,6 +101,11 @@ export function rateEditor(group, plan, publish, { node, action, provider, commi
       };
       for (const use of [25, 50, 75, 100])
         line("Dùng " + use + "% AI", loss(estimate({ use }).contribution));
+      if (dodo && aiBps !== null) {
+        const limit = breakEvenCommission(full);
+        line("Hoa hồng tối đa để hòa vốn theo giả định trên", limit === null
+          ? "Lỗ cả khi không trả hoa hồng" : (limit / 100).toLocaleString("vi-VN") + "%");
+      }
       line("Cần trả trước cho AI", money(full.inference + full.funding));
       line("Nếu hoàn toàn bộ", loss(estimate({ refund: full.amount }).contribution));
     } catch (error) {

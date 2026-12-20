@@ -221,6 +221,31 @@ fieldset {
   font-size: 1.22rem;
   font-variant-numeric: tabular-nums;
 }
+.campaign-preview output,
+.campaign-preview small {
+  display: block;
+  margin-block: 6px;
+}
+.campaign-preview output {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.campaign-preview dl {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.75fr);
+  overflow-wrap: anywhere;
+}
+.campaign-preview dd {
+  text-wrap: balance;
+}
+.campaign-warning {
+  display: block;
+  font-weight: 600;
+  margin-block: 8px;
+}
+.campaign-warning[hidden] {
+  display: none;
+}
+.campaign-warning,
 .rate-preview .warning {
   color: #914905;
 }

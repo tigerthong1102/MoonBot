@@ -102,6 +102,12 @@ set a unique code, a start and end in local time, eligible plans, new sales
 and/or upgrades, total uses and a per-buyer cap. Set a percent or a fixed
 number of US cents. The final subtotal must be at least $1. Save a paused
 campaign first and check its estimated margin. Reopen to activate or pause.
+The editor shows the estimated margin for each selected new subscription
+and a sample upgrade, using current catalog rates and sample tax. The
+break-even commission ceiling includes rounding down to whole cents per
+payment. Prepaid funding assumes pooled purchases. Past contracts may
+have different rates. Leave room for foreign exchange, support, chargebacks
+and infrastructure. The estimate never changes the customer quote.
 A new revision preserves past redemptions. An upgrade quote holds no slot
 until confirmation. Checkout reserves a slot when creating the order.
 Reservations survive retries. Only a verified failure or expiration releases

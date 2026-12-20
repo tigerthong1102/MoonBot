@@ -224,3 +224,55 @@ test("campaign editor forecasts net revenue, funding and commission without publ
   assert.equal(output(), "Before tax $135.00 · Margin −$0.91");
   assert.deepEqual(calls, []);
 });
+
+test("campaign warning compares actual selected catalog prices and does not alter the offer", t => {
+  const catalog = [{ id: "starter", name: "Starter", amount: 1000 }, { id: "max", name: "Max", amount: 20000 }];
+  const { root, enter, field, toggle, calls } = setup(t, { aiBps: 8000, commissionBps: 625, catalog });
+  const warning = () => root.querySelector(".campaign-warning");
+  enter("discount", "10");
+  toggle("actions", "checkout");
+  toggle("plans", "starter");
+  toggle("plans", "max");
+  assert.equal(warning().hidden, false);
+  assert.match(warning().textContent, /Starter/);
+  assert.doesNotMatch(warning().textContent, /Max/);
+  assert.match(root.querySelector("dl").textContent, /Starter−\$0\.16.*4\.55%.*Max\$4\.55.*8\.78%/);
+  field("allowReferral").click();
+  assert.equal(warning().hidden, true);
+  field("funded").click();
+  assert.match(warning().textContent, /Starter, Max/);
+  toggle("actions", "checkout");
+  assert.equal(root.querySelector("dl").childElementCount, 0);
+  assert.equal(warning().hidden, true);
+  toggle("actions", "upgrade");
+  assert.match(warning().textContent, /sample upgrade/);
+  enter("sampleSubtotal", "0.50");
+  assert.equal(warning().hidden, true);
+  assert.match(root.querySelector("output").textContent, /valid subtotal/);
+  assert.deepEqual(calls, []);
+});
+
+test("the displayed ceiling is the last nonnegative whole basis point after actual referral rounding", async () => {
+  const { breakEvenCommission, estimatePeriod } = await import("./economics.js");
+  const { commissionAmount } = await import("./commissions.mjs");
+  for (const eligible of [100, 101, 899, 900, 991, 1800, 4500, 9000, 13500, 18000, 45000, 99999999]) {
+    for (const rate of [1, 7425, 8000, 10000]) {
+      for (const bps of [1, 625, 1000, 10000]) {
+        const tax = Math.round(eligible / 10);
+        const cost = estimatePeriod({ amount: eligible + tax, allowance: eligible * rate },
+          { provider: "dodo", tax, commissionBps: bps });
+        const limit = breakEvenCommission(cost);
+        const available = cost.contribution + cost.referral;
+        if (limit === null) assert.ok(available < 0);
+        else {
+          assert.ok(limit >= 0 && limit <= 10000);
+          if (limit) assert.ok(commissionAmount(eligible, limit) <= available);
+          if (limit < 10000) assert.ok(commissionAmount(eligible, limit + 1) > available);
+        }
+      }
+    }
+  }
+  assert.equal(breakEvenCommission({ eligible: 0, contribution: 0, referral: 0 }), null);
+  assert.equal(breakEvenCommission({ eligible: 100, contribution: 100, referral: 0 }), 10000);
+  assert.equal(breakEvenCommission({ eligible: 10000, contribution: 0, referral: 0 }), 0);
+});

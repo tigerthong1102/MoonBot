@@ -711,7 +711,7 @@ function renderAdmin(data) {
     const actionName = item.paused ? "resume" : "pause";
     action(root, (item.paused ? "Bật " : "Tạm dừng ") + item.scope, () => control(actionName, item.scope));
   }
-  renderPromotionAdmin({ root, commissionBps: data.policy?.basisPoints, policy: data.promotions, aiBps: data.catalog.plans[0]?.aiBps, node, t, notify: msg,
+  renderPromotionAdmin({ root, catalog: data.catalog.plans, commissionBps: data.policy?.basisPoints, policy: data.promotions, aiBps: data.catalog.plans[0]?.aiBps, node, t, notify: msg,
     submit: ({ revision, campaigns }) => control("promotions", revision, { campaigns }) });
   catalogSettings(root, data, control);
   if (data.payosRates) payosRateSettings(root, data.payosRates, data.catalog.revision, control, node, action);

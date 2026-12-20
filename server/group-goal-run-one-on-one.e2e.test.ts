@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A one-on-one /goal runs on the room goal-run engine as a room of one, against the isolated fake engine.
 import { spawn, type ChildProcess } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";

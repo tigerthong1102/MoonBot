@@ -28,6 +28,8 @@ import com.openmausbot.companion.ui.CameraPermissionController
 import com.openmausbot.companion.ui.ChatDraftHolder
 import com.openmausbot.companion.ui.CompanionEnvironment
 import com.openmausbot.companion.ui.CompanionRoot
+import com.openmausbot.companion.ui.ResumeInboxTransfers
+import com.openmausbot.companion.ui.ReadingProvider
 import com.openmausbot.companion.ui.LocalCompanion
 import com.openmausbot.companion.ui.MicPermissionController
 import com.openmausbot.companion.ui.NotificationAccess
@@ -177,13 +179,26 @@ class MainActivity : ComponentActivity() {
 
         handleIntent(intent)
 
+        if (ProductAnalytics.needsChoice(this)) {
+            android.app.AlertDialog.Builder(this)
+                .setTitle(R.string.share_google_analytics)
+                .setMessage(R.string.google_analytics_details)
+                .setPositiveButton(android.R.string.ok) { _, _ -> ProductAnalytics.setChoice(this, true) }
+                .setNegativeButton(android.R.string.cancel) { _, _ -> ProductAnalytics.setChoice(this, false) }
+                .setOnCancelListener { ProductAnalytics.setChoice(this, false) }
+                .show()
+        }
+
         setContent {
+            ResumeInboxTransfers()
             val pendingTarget by notificationNavigation.pending.collectAsState()
             CompositionLocalProvider(LocalCompanion provides environment) {
-                CompanionRoot(
-                    pendingNotification = pendingTarget,
-                    onPendingTargetConsumed = notificationNavigation::consume,
-                )
+                ReadingProvider {
+                    CompanionRoot(
+                        pendingNotification = pendingTarget,
+                        onPendingTargetConsumed = notificationNavigation::consume,
+                    )
+                }
             }
         }
     }

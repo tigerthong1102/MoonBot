@@ -1,5 +1,5 @@
 {
-  "source": "1384e7d494d2a870715fbcc377cdabe3dc0d5e4f27a03c1bad9ece9f2244c5f9",
+  "source": "972910dec8c1bbbe1ee8882e7a7879a936301c99e8c996642eb573cf5e873daf",
   "desktop": {
     "brand.slogan": "আপনার এআই দল গড়ুন",
     "native.accountChat.deviceLogin": "অ্যাকাউন্ট খুলুন বা সাইন ইন করুন",
@@ -10,7 +10,7 @@
     "native.accountChat.legacyCode": "ইমেলে কোড পাঠান (শুধু যেসব অ্যাকাউন্টে পাসওয়ার্ড নেই সেগুলোর জন্য)",
     "native.accountChat.accountSecurity": "অ্যাকাউন্টের নিরাপত্তা",
     "personalInbox.signIn": "সাইন ইন করুন",
-    "native.accountChat.saving": "আমার অ্যাকাউন্টে চ্যাটগুলো সংরক্ষণ করুন (আবশ্যক)",
+    "native.accountChat.saving": "চ্যাটগুলো আপনার অ্যাকাউন্টে স্বয়ংক্রিয়ভাবে সেভ হয়। এটি বাধ্যতামূলক।",
     "native.accountChat.codeLabel": "ইমেল কোড",
     "cloudBuy.signIn.codeLabel": "{email} ঠিকানায় পাঠানো ৮ অঙ্কের কোডটি দিন",
     "cloudBuy.signIn.invalidEmail": "name@example.com-এর মতো একটি ইমেল ঠিকানা দিন।",
@@ -52,7 +52,23 @@
     "native.accountChat.confirm": "এই কম্পিউটারে সাইন আউট করবেন? এতে আপনার অ্যাকাউন্টে নির্ধারিত সময়ে চলা এআইয়ের কাজগুলো সাময়িকভাবে বন্ধ হতে পারে। শুধু এই কম্পিউটারের বর্তমান সেশন শেষ করতে সাইন আউট না করে উইন্ডোটি বন্ধ করুন।",
     "native.accountChat.opening": "এই কাজটি ফোনে খুলুন।",
     "native.accountChat.empty": "এখানে বা ফোনে চ্যাট শুরু করুন।",
-    "native.menu.accountChat": "মোবাইল অ্যাকাউন্ট"
+    "native.menu.accountChat": "মোবাইল অ্যাকাউন্ট",
+    "native.accountChat.reportTokens": "মোট টোকেন",
+    "native.accountChat.reportInput": "ইনপুট টোকেন",
+    "native.accountChat.reportOutput": "আউটপুট টোকেন",
+    "native.accountChat.reportModels": "মডেল অনুযায়ী",
+    "native.accountChat.reportPeriod": "চলতি সময়কাল",
+    "native.accountChat.reportLifetime": "শুরু থেকে",
+    "native.accountChat.reportToday": "আজ (UTC)",
+    "native.accountChat.closeReport": "বন্ধ করুন",
+    "native.accountChat.reportTitle": "ব্যালেন্স ও ব্যবহার",
+    "native.accountChat.reportAvailable": "এআই ব্যবহারের জন্য উপলব্ধ ব্যালেন্স",
+    "native.accountChat.reportExpires": "ক্রেডিটের মেয়াদ শেষ হওয়ার পরবর্তী সময়",
+    "native.accountChat.reportSettled": "ব্যবহারের চূড়ান্ত খরচ",
+    "native.accountChat.reportPending": "সাময়িকভাবে আটকে রাখা অর্থ",
+    "native.accountChat.reportOwn": "আজ আপনার নিজস্ব API কী দিয়ে ব্যবহার (UTC)",
+    "native.accountChat.reportPrior": "আজকের আগ থেকে OpenRouter-এ এখনও আটকে থাকা অর্থ (UTC)",
+    "native.accountChat.reportMissing": "তথ্য পাওয়া যাচ্ছে না"
   },
   "mobile": {
     "mobile_legacy_code": "শুধু যেসব অ্যাকাউন্টে পাসওয়ার্ড নেই সেগুলোর জন্য ইমেল কোড ব্যবহার করা যাবে।",
@@ -69,7 +85,10 @@
     "mobile_device_pending": "ব্রাউজারে ডিভাইসটির অনুমোদন দিন। তারপর এখানে ফিরে এসে আবার “সাইন ইন করুন” বেছে নিন।",
     "mobile_account_security": "অ্যাকাউন্টের নিরাপত্তা",
     "mobile_sign_in": "সাইন ইন করুন",
-    "mobile_save_history": "আমার অ্যাকাউন্টে চ্যাটগুলো সংরক্ষণ করুন (আবশ্যক)",
-    "mobile_otp": "ইমেল কোড"
+    "mobile_save_history": "চ্যাটগুলো আপনার অ্যাকাউন্টে স্বয়ংক্রিয়ভাবে সেভ হয়। এটি বাধ্যতামূলক।",
+    "mobile_otp": "ইমেল কোড",
+    "mobile_computer_options": "সংযুক্ত কম্পিউটার (যেমন ক্লাউড পিসি) ব্যবহার করতে পারেন অথবা StartupBot Desktop ডাউনলোড করতে পারেন।",
+    "mobile_copy_link": "লিঙ্ক কপি করুন",
+    "mobile_computer_needed": "এই কাজের জন্য কম্পিউটার প্রয়োজন।"
   }
 }

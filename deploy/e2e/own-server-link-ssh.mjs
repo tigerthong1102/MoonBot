@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// Modified for StartupBot.
 // This computer links a server of the person's own over a real SSH tunnel, end to end, against a throwaway Linux
 // container running sshd: the app's own ssh client and tunnels (electron/ssh-client.mjs, electron/ssh-tunnels.mjs) and
 // main's link wiring (electron/bot-link-main.mjs, electron/own-server-links.mjs) between this computer's server and a

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { useEffect, useRef, useState } from "react";
 import { Check, Copy, Laptop, Pause, Pencil, Play, RotateCw, Trash2, X } from "lucide-react";
 

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // These tests require Linux with unprivileged bubblewrap.
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { afterEach, expect, it, vi } from "vitest";
 import { OpenAICompatDriver, advertisedContextWindow } from "./openai-compat.ts";
 import { recordEvents } from "../testing/events.ts";

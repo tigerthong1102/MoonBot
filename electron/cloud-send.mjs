@@ -1,4 +1,4 @@
-// Send to My Cloud: this computer's bots, their skills, logins, saved secrets, 1Password, settings and chats go to the person's own
+/* Modified for StartupBot. */ // Send to My Cloud: this computer's bots, their skills, logins, saved secrets, 1Password, settings and chats go to the person's own
 // Cloud. One direction; added and updated, never deleted; one action for every entry point. Chats go by row
 // (server/cloud-send-chats.ts): each conversation's rows after the last one My Cloud took, so its history goes once. A
 // Cloud too old for that gets Bring newer chats' copy, only from a send the person asked for.

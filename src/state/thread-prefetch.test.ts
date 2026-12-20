@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { describe, expect, it } from "vitest";
 import { createThreadPrefetch, PREFETCH_AT_ONCE, PREFETCH_DELAY_MS, PREFETCH_KEEP_MS, PREFETCH_MAX_PAGES, type PrefetchedPage } from "./thread-prefetch";
 import { mayReadAhead, ownerMayReadAhead } from "./use-thread-prefetch";

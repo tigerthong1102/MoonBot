@@ -1,4 +1,5 @@
 import { t } from "@/lib/i18n";
+import { needsTwinContext } from "@/lib/room-advisors";
 import { openFeedThread } from "@/lib/room-feed";
 import { ApiError } from "@/state/api";
 import { api, type Action, type Group } from "@/state/store";
@@ -16,6 +17,11 @@ export const feedDraftThread = (groupId: string) => `feed-${groupId}`;
  * everyone's), opens it beside the feed, and is sent there; the room's usual responder answers it. Resolves to the new
  * thread, or null when it couldn't be made. */
 export async function startFeedThread(send: SendGroup, dispatch: (action: Action) => void, request: typeof api = api): Promise<string | null> {
+  if (needsTwinContext(send.text)) {
+    send.onError?.();
+    dispatch({ type: "error", message: t("server.roomCouncil.shareTwin") });
+    return null;
+  }
   let threadId = send.sendId ? started.get(send.sendId) : undefined;
   if (!threadId) {
     try {

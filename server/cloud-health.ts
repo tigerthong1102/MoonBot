@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A Cloud home's health for the Admin's signed poll (server/routes/cloud-signed.ts). Privacy invariant: the report carries
 // only fixed codes, counts, times, versions, engine kinds, random ids, connector slugs, booleans and machine numbers. Never
 // a failure's words, a bot's name, a thread's title, a prompt, a URL, an address, a token or an engine's account.

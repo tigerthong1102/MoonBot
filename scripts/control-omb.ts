@@ -1,4 +1,5 @@
 #!/usr/bin/env -S node --experimental-strip-types
+// Modified for StartupBot.
 // The openmausbot headless verbs for verifying an isolated fixture. A verb that
 // changes something never runs on a server it merely found.
 import { spawn, type ChildProcess } from "node:child_process";
@@ -310,6 +311,7 @@ export function verificationServerArgs(childEnv: NodeJS.ProcessEnv): string[] {
     ...(childEnv.OMB_TEST_CHECK_BACK_CLOCK === "1" ? hook("check-back-clock-hooks.mjs") : []),
     ...(childEnv.OMB_TEST_MEMORY_GATE === "1" ? hook("memory-gate-hooks.mjs") : []),
     ...(childEnv.OMB_TEST_FAKE_MEDIA === "1" ? hook("fake-media-hooks.mjs") : []),
+    ...(childEnv.OMB_TEST_LICENSE_FIXTURE_DIR ? hook("license-fixture-hooks.mjs") : []),
     join(ROOT, "server", "index.ts"),
   ];
 }
@@ -323,7 +325,7 @@ export async function launchVerificationServer(
   /** A stand-in enterprise layer (the folder shape core loads) and the key
    * it should accept, so a recipe can prove entitled behaviour offline. */
   enterprise?: { dir: string; licenseKey: string },
-  room?: { scripted: boolean },
+  room?: { scripted: boolean; emptySkillCatalog?: boolean },
   /** Optional repository-owned fake providers for multi-engine setup checks. */
   extraProviders: Array<"codex" | "cline" | "copilot" | "customAcp" | "opencode" | "kimi" | "omp"> = [],
   /** Programmatic tests only: an owned loopback Boat provider, never a live account. */
@@ -435,7 +437,8 @@ export async function launchVerificationServer(
     CONTAINER_SSHKEY: localVm.sshKey,
     OMB_STATIC_DIR: localVm.staticDir,
   });
-  if (enterprise) Object.assign(childEnv, { OMB_ENTERPRISE_DIR: enterprise.dir, OMB_LICENSE_KEY: enterprise.licenseKey });
+  if (room?.emptySkillCatalog) childEnv.OMB_SKILLS_DIR = join(dataDir, "empty-skills");
+  if (enterprise) Object.assign(childEnv, { OMB_TEST_LICENSE_FIXTURE_DIR: enterprise.dir, OMB_LICENSE_KEY: enterprise.licenseKey });
   if (browser) Object.assign(childEnv, {
     OMB_AGENT_BROWSER_PATH: browser.binaryPath,
     AGENT_BROWSER_EXECUTABLE_PATH: browser.executablePath,

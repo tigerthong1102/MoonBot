@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Dev-only gallery of saved apps, served at /local-apps-preview.html; not in the packaged app. It mounts the real apps
 // page, app view and page toolbar over a fake store and answers every /api request itself, so nothing reaches a server.
 // ?view=list|empty|app|toolbar|window|icons &place=computer|cloud &skin=midnight|daylight &long=1 (long names) &desktop=1 (the desktop

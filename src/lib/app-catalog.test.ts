@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { describe, expect, it } from "vitest";
 import { CATEGORY_SECTION_SIZE, catalogSections, inCategory, listedConnection, rankCategories, withConnectedCards } from "./app-catalog";
 

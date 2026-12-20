@@ -1,5 +1,5 @@
 {
-  "source": "1384e7d494d2a870715fbcc377cdabe3dc0d5e4f27a03c1bad9ece9f2244c5f9",
+  "source": "972910dec8c1bbbe1ee8882e7a7879a936301c99e8c996642eb573cf5e873daf",
   "desktop": {
     "brand.slogan": "ඔබේ AI කණ්ඩායම ගොඩනඟන්න",
     "native.accountChat.deviceLogin": "ලියාපදිංචි වන්න හෝ ඇතුළු වන්න",
@@ -10,7 +10,7 @@
     "native.accountChat.legacyCode": "ඊමේල් මඟින් කේතය යවන්න (මුරපදයක් නැති ගිණුම් සඳහා පමණි)",
     "native.accountChat.accountSecurity": "ගිණුමේ ආරක්ෂාව",
     "personalInbox.signIn": "ඇතුළු වන්න",
-    "native.accountChat.saving": "මගේ ගිණුමේ කතාබස් සුරකින්න (අනිවාර්යයි)",
+    "native.accountChat.saving": "චැට් ඔබේ ගිණුමේ ස්වයංක්‍රීයව සුරැකේ. මෙය අනිවාර්යයි.",
     "native.accountChat.codeLabel": "ඊමේල් කේතය",
     "cloudBuy.signIn.codeLabel": "{email} වෙත යැවූ ඉලක්කම් 8ක කේතය ඇතුළත් කරන්න",
     "cloudBuy.signIn.invalidEmail": "name@example.com වැනි ඊමේල් ලිපිනයක් ඇතුළත් කරන්න.",
@@ -52,7 +52,23 @@
     "native.accountChat.confirm": "මෙම පරිගණකයේදී ගිණුමෙන් ඉවත් වන්නද? එවිට ඔබේ ගිණුමේ කාලසටහනකට අනුව සිදු වන AI කාර්යයන් තාවකාලිකව නතර විය හැක. මෙම පරිගණකයේ මේ සැසිය පමණක් අවසන් කිරීමට ගිණුමෙන් ඉවත් නොවී කවුළුව වසන්න.",
     "native.accountChat.opening": "මෙම ක්‍රියාව ඔබේ දුරකථනයෙන් විවෘත කරන්න.",
     "native.accountChat.empty": "මෙහි හෝ ඔබේ දුරකථනයේ කතාබසක් අරඹන්න.",
-    "native.menu.accountChat": "දුරකථනයේ ගිණුම"
+    "native.menu.accountChat": "දුරකථනයේ ගිණුම",
+    "native.accountChat.reportTokens": "මුළු ටෝකන ගණන",
+    "native.accountChat.reportInput": "ආදාන ටෝකන",
+    "native.accountChat.reportOutput": "ප්‍රතිදාන ටෝකන",
+    "native.accountChat.reportModels": "AI මාදිලිය අනුව",
+    "native.accountChat.reportPeriod": "වත්මන් කාලසීමාව",
+    "native.accountChat.reportLifetime": "ආරම්භයේ සිට මේ දක්වා",
+    "native.accountChat.reportToday": "අද (UTC)",
+    "native.accountChat.closeReport": "වසන්න",
+    "native.accountChat.reportTitle": "ශේෂය සහ භාවිතය",
+    "native.accountChat.reportAvailable": "AI සඳහා භාවිත කළ හැකි ශේෂය",
+    "native.accountChat.reportExpires": "ක්‍රෙඩිට් කල් ඉකුත් වන ඊළඟ දිනය සහ වේලාව",
+    "native.accountChat.reportSettled": "අවසන් වශයෙන් ගණනය කළ භාවිත ගාස්තුව",
+    "native.accountChat.reportPending": "තාවකාලිකව රඳවා ඇති මුදල",
+    "native.accountChat.reportOwn": "ඔබේම API යතුරෙන් අද කළ භාවිතය (UTC)",
+    "native.accountChat.reportPrior": "අද (UTC) ආරම්භයට පෙර සිට OpenRouter සඳහා තවමත් රඳවා ඇති මුදල",
+    "native.accountChat.reportMissing": "දත්ත ලබාගත නොහැක"
   },
   "mobile": {
     "mobile_email": "ඊමේල් ලිපිනය",
@@ -69,7 +85,10 @@
     "mobile_device_pending": "බ්‍රවුසරයේදී මෙම උපාංගයට අනුමැතිය දෙන්න. ඉන්පසු මෙතැනට ආපසු පැමිණ නැවත “ඇතුළු වන්න” තෝරන්න.",
     "mobile_account_security": "ගිණුමේ ආරක්ෂාව",
     "mobile_sign_in": "ඇතුළු වන්න",
-    "mobile_save_history": "මගේ ගිණුමේ කතාබස් සුරකින්න (අනිවාර්යයි)",
-    "mobile_otp": "ඊමේල් කේතය"
+    "mobile_save_history": "චැට් ඔබේ ගිණුමේ ස්වයංක්‍රීයව සුරැකේ. මෙය අනිවාර්යයි.",
+    "mobile_otp": "ඊමේල් කේතය",
+    "mobile_computer_options": "සම්බන්ධ කර ඇති පරිගණකයක් (උදා. ක්ලවුඩ් පරිගණකයක්) භාවිත කළ හැකියි. නැතිනම් StartupBot Desktop බාගත කළ හැකියි.",
+    "mobile_copy_link": "සබැඳිය පිටපත් කරන්න",
+    "mobile_computer_needed": "මෙම කාර්යයට පරිගණකයක් අවශ්‍යයි."
   }
 }

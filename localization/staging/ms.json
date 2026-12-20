@@ -1,5 +1,5 @@
 {
-  "source": "1384e7d494d2a870715fbcc377cdabe3dc0d5e4f27a03c1bad9ece9f2244c5f9",
+  "source": "972910dec8c1bbbe1ee8882e7a7879a936301c99e8c996642eb573cf5e873daf",
   "desktop": {
     "brand.slogan": "Bina pasukan AI anda",
     "native.accountChat.deviceLogin": "Daftar atau log masuk",
@@ -10,7 +10,7 @@
     "native.accountChat.legacyCode": "Hantar kod melalui e-mel (untuk akaun tanpa kata laluan sahaja)",
     "native.accountChat.accountSecurity": "Keselamatan akaun",
     "personalInbox.signIn": "Log masuk",
-    "native.accountChat.saving": "Simpan perbualan dalam akaun saya (wajib)",
+    "native.accountChat.saving": "Sembang disimpan secara automatik dalam akaun anda. Penyimpanan ini wajib.",
     "native.accountChat.codeLabel": "Kod melalui e-mel",
     "cloudBuy.signIn.codeLabel": "Masukkan kod 8 digit yang dihantar ke {email}",
     "cloudBuy.signIn.invalidEmail": "Masukkan alamat e-mel seperti name@example.com.",
@@ -52,7 +52,23 @@
     "native.accountChat.confirm": "Log keluar pada komputer ini? Tindakan ini mungkin menjeda tugas AI yang dijadualkan dalam akaun anda. Untuk menamatkan sesi pada komputer ini sahaja, tutup tetingkap tanpa log keluar.",
     "native.accountChat.opening": "Buka tindakan ini di telefon anda.",
     "native.accountChat.empty": "Mulakan perbualan di sini atau di telefon anda.",
-    "native.menu.accountChat": "Akaun mudah alih"
+    "native.menu.accountChat": "Akaun mudah alih",
+    "native.accountChat.reportTokens": "Jumlah token",
+    "native.accountChat.reportInput": "Token input",
+    "native.accountChat.reportOutput": "Token output",
+    "native.accountChat.reportModels": "Mengikut model",
+    "native.accountChat.reportPeriod": "Tempoh semasa",
+    "native.accountChat.reportLifetime": "Sepanjang masa",
+    "native.accountChat.reportToday": "Hari ini (UTC)",
+    "native.accountChat.closeReport": "Tutup",
+    "native.accountChat.reportTitle": "Baki dan penggunaan",
+    "native.accountChat.reportAvailable": "Baki tersedia untuk AI",
+    "native.accountChat.reportExpires": "Tarikh luput kredit seterusnya",
+    "native.accountChat.reportSettled": "Kos penggunaan yang dimuktamadkan",
+    "native.accountChat.reportPending": "Amaun yang ditahan sementara",
+    "native.accountChat.reportOwn": "Penggunaan dengan kunci API anda sendiri hari ini (UTC)",
+    "native.accountChat.reportPrior": "Amaun yang masih ditahan oleh OpenRouter sejak sebelum hari ini (UTC)",
+    "native.accountChat.reportMissing": "Data tidak tersedia"
   },
   "mobile": {
     "mobile_legacy_code": "Kod melalui e-mel hanya untuk akaun tanpa kata laluan.",
@@ -69,7 +85,10 @@
     "mobile_device_pending": "Luluskan peranti dalam pelayar anda, kemudian kembali ke sini dan pilih “Log masuk” sekali lagi.",
     "mobile_account_security": "Keselamatan akaun",
     "mobile_sign_in": "Log masuk",
-    "mobile_save_history": "Simpan perbualan dalam akaun saya (wajib)",
-    "mobile_otp": "Kod melalui e-mel"
+    "mobile_save_history": "Sembang disimpan secara automatik dalam akaun anda. Penyimpanan ini wajib.",
+    "mobile_otp": "Kod melalui e-mel",
+    "mobile_computer_options": "Anda boleh menggunakan komputer yang disambungkan, termasuk PC awan, atau memuat turun StartupBot Desktop.",
+    "mobile_copy_link": "Salin pautan",
+    "mobile_computer_needed": "Tugas ini memerlukan komputer."
   }
 }

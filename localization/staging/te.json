@@ -1,5 +1,5 @@
 {
-  "source": "1384e7d494d2a870715fbcc377cdabe3dc0d5e4f27a03c1bad9ece9f2244c5f9",
+  "source": "972910dec8c1bbbe1ee8882e7a7879a936301c99e8c996642eb573cf5e873daf",
   "desktop": {
     "brand.slogan": "మీ AI బృందాన్ని ఏర్పరచుకోండి",
     "native.accountChat.deviceLogin": "నమోదు చేసుకోండి లేదా సైన్ ఇన్ చేయండి",
@@ -10,7 +10,7 @@
     "native.accountChat.legacyCode": "ఈమెయిల్ ద్వారా కోడ్ పంపండి (పాస్‌వర్డ్ లేని ఖాతాలకు మాత్రమే)",
     "native.accountChat.accountSecurity": "ఖాతా భద్రత",
     "personalInbox.signIn": "సైన్ ఇన్ చేయండి",
-    "native.accountChat.saving": "చాట్‌లను నా ఖాతాలో సేవ్ చేయండి (తప్పనిసరి)",
+    "native.accountChat.saving": "చాట్‌లు మీ ఖాతాలో ఆటోమేటిక్‌గా సేవ్ అవుతాయి. ఇది తప్పనిసరి.",
     "native.accountChat.codeLabel": "ఈమెయిల్ కోడ్",
     "cloudBuy.signIn.codeLabel": "{email} చిరునామాకు పంపిన 8 అంకెల కోడ్‌ను నమోదు చేయండి",
     "cloudBuy.signIn.invalidEmail": "name@example.com వంటి ఈమెయిల్ చిరునామాను నమోదు చేయండి.",
@@ -52,7 +52,23 @@
     "native.accountChat.confirm": "ఈ కంప్యూటర్‌లో సైన్ అవుట్ చేయాలా? ఇలా చేస్తే మీ ఖాతాలో షెడ్యూల్ చేసిన AI పనులు తాత్కాలికంగా ఆగిపోవచ్చు. ఈ కంప్యూటర్‌లో ప్రస్తుత సెషన్‌ను మాత్రమే ముగించాలంటే, సైన్ అవుట్ చేయకుండా విండోను మూసివేయండి.",
     "native.accountChat.opening": "ఈ చర్యను మీ ఫోన్‌లో తెరవండి.",
     "native.accountChat.empty": "ఇక్కడ లేదా మీ ఫోన్‌లో చాట్ ప్రారంభించండి.",
-    "native.menu.accountChat": "మొబైల్ ఖాతా"
+    "native.menu.accountChat": "మొబైల్ ఖాతా",
+    "native.accountChat.reportTokens": "మొత్తం టోకెన్లు",
+    "native.accountChat.reportInput": "ఇన్‌పుట్ టోకెన్లు",
+    "native.accountChat.reportOutput": "అవుట్‌పుట్ టోకెన్లు",
+    "native.accountChat.reportModels": "AI మోడల్ వారీగా",
+    "native.accountChat.reportPeriod": "ప్రస్తుత వ్యవధి",
+    "native.accountChat.reportLifetime": "మొదటి నుంచి ఇప్పటివరకు",
+    "native.accountChat.reportToday": "ఈ రోజు (UTC)",
+    "native.accountChat.closeReport": "మూసివేయండి",
+    "native.accountChat.reportTitle": "ఖాతా నిల్వ మరియు వినియోగం",
+    "native.accountChat.reportAvailable": "AI కోసం అందుబాటులో ఉన్న మొత్తం",
+    "native.accountChat.reportExpires": "క్రెడిట్ గడువు తదుపరిసారి ముగిసే సమయం",
+    "native.accountChat.reportSettled": "ఖరారైన వినియోగ రుసుము",
+    "native.accountChat.reportPending": "తాత్కాలికంగా నిలిపి ఉంచిన మొత్తం",
+    "native.accountChat.reportOwn": "మీ సొంత API కీతో ఈ రోజు వినియోగం (UTC)",
+    "native.accountChat.reportPrior": "ఈ రోజు (UTC) మొదలవడానికి ముందే OpenRouter కోసం నిలిపి ఇంకా విడుదల చేయని మొత్తం",
+    "native.accountChat.reportMissing": "డేటా అందుబాటులో లేదు"
   },
   "mobile": {
     "mobile_email": "ఈమెయిల్",
@@ -69,7 +85,10 @@
     "mobile_device_pending": "మీ బ్రౌజర్‌లో పరికరాన్ని ఆమోదించండి. తర్వాత ఇక్కడికి తిరిగి వచ్చి “సైన్ ఇన్ చేయండి”ని మళ్లీ ఎంచుకోండి.",
     "mobile_account_security": "ఖాతా భద్రత",
     "mobile_sign_in": "సైన్ ఇన్ చేయండి",
-    "mobile_save_history": "చాట్‌లను నా ఖాతాలో సేవ్ చేయండి (తప్పనిసరి)",
-    "mobile_otp": "ఈమెయిల్ కోడ్"
+    "mobile_save_history": "చాట్‌లు మీ ఖాతాలో ఆటోమేటిక్‌గా సేవ్ అవుతాయి. ఇది తప్పనిసరి.",
+    "mobile_otp": "ఈమెయిల్ కోడ్",
+    "mobile_computer_options": "క్లౌడ్ పీసీతో సహా కనెక్ట్ చేసిన కంప్యూటర్‌ను ఉపయోగించవచ్చు లేదా StartupBot Desktop డౌన్‌లోడ్ చేసుకోవచ్చు.",
+    "mobile_copy_link": "లింక్‌ను కాపీ చేయండి",
+    "mobile_computer_needed": "ఈ పనికి కంప్యూటర్ అవసరం."
   }
 }

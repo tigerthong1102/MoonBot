@@ -1,5 +1,5 @@
 {
-  "source": "1384e7d494d2a870715fbcc377cdabe3dc0d5e4f27a03c1bad9ece9f2244c5f9",
+  "source": "972910dec8c1bbbe1ee8882e7a7879a936301c99e8c996642eb573cf5e873daf",
   "desktop": {
     "brand.slogan": "შექმენით თქვენი AI გუნდი",
     "native.accountChat.deviceLogin": "რეგისტრაცია ან შესვლა",
@@ -10,7 +10,7 @@
     "native.accountChat.legacyCode": "კოდის ელფოსტით გაგზავნა (მხოლოდ უპაროლო ანგარიშებისთვის)",
     "native.accountChat.accountSecurity": "ანგარიშის უსაფრთხოება",
     "personalInbox.signIn": "შესვლა",
-    "native.accountChat.saving": "ჩატების შენახვა ჩემს ანგარიშში (სავალდებულოა)",
+    "native.accountChat.saving": "ჩატები ავტომატურად ინახება თქვენს ანგარიშზე. მათი შენახვა სავალდებულოა.",
     "native.accountChat.codeLabel": "ელფოსტით მიღებული კოდი",
     "cloudBuy.signIn.codeLabel": "შეიყვანეთ მისამართზე {email} გაგზავნილი 8-ციფრიანი კოდი",
     "cloudBuy.signIn.invalidEmail": "შეიყვანეთ ელფოსტის მისამართი, მაგალითად, name@example.com.",
@@ -52,7 +52,23 @@
     "native.accountChat.confirm": "გსურთ ამ კომპიუტერზე ანგარიშიდან გასვლა? ამან შეიძლება დროებით შეაჩეროს თქვენს ანგარიშში დაგეგმილი AI დავალებები. თუ მხოლოდ ამ კომპიუტერზე მიმდინარე სესიის დასრულება გსურთ, დახურეთ ფანჯარა.",
     "native.accountChat.opening": "გახსენით ეს მოქმედება ტელეფონზე.",
     "native.accountChat.empty": "დაიწყეთ ჩატი აქ ან ტელეფონზე.",
-    "native.menu.accountChat": "მობილური ანგარიში"
+    "native.menu.accountChat": "მობილური ანგარიში",
+    "native.accountChat.reportTokens": "ტოკენების საერთო რაოდენობა",
+    "native.accountChat.reportInput": "შემავალი ტოკენები",
+    "native.accountChat.reportOutput": "გამომავალი ტოკენები",
+    "native.accountChat.reportModels": "მოდელების მიხედვით",
+    "native.accountChat.reportPeriod": "მიმდინარე პერიოდი",
+    "native.accountChat.reportLifetime": "მთელი პერიოდი",
+    "native.accountChat.reportToday": "დღეს (UTC)",
+    "native.accountChat.closeReport": "დახურვა",
+    "native.accountChat.reportTitle": "ბალანსი და გამოყენება",
+    "native.accountChat.reportAvailable": "ხელოვნური ინტელექტისთვის ხელმისაწვდომი თანხა",
+    "native.accountChat.reportExpires": "მომდევნო კრედიტის ვადის გასვლის დრო",
+    "native.accountChat.reportSettled": "გამოყენების საბოლოო ღირებულება",
+    "native.accountChat.reportPending": "დროებით დაბლოკილი თანხა",
+    "native.accountChat.reportOwn": "დღეს საკუთარი API გასაღებით გამოყენება (UTC)",
+    "native.accountChat.reportPrior": "OpenRouter-ში წინა დღეებიდან (UTC) ჯერ კიდევ დაბლოკილი თანხა",
+    "native.accountChat.reportMissing": "მონაცემები მიუწვდომელია"
   },
   "mobile": {
     "mobile_email": "ელფოსტა",
@@ -69,7 +85,10 @@
     "mobile_device_pending": "ბრაუზერში დაადასტურეთ მოწყობილობის წვდომა, შემდეგ აქ დაბრუნდით და ისევ აირჩიეთ „შესვლა“.",
     "mobile_account_security": "ანგარიშის უსაფრთხოება",
     "mobile_sign_in": "შესვლა",
-    "mobile_save_history": "ჩატების შენახვა ჩემს ანგარიშში (სავალდებულოა)",
-    "mobile_otp": "ელფოსტით მიღებული კოდი"
+    "mobile_save_history": "ჩატები ავტომატურად ინახება თქვენს ანგარიშზე. მათი შენახვა სავალდებულოა.",
+    "mobile_otp": "ელფოსტით მიღებული კოდი",
+    "mobile_computer_options": "შეგიძლიათ გამოიყენოთ დაკავშირებული კომპიუტერი (მათ შორის ღრუბლოვანი კომპიუტერი) ან ჩამოტვირთოთ StartupBot Desktop.",
+    "mobile_copy_link": "ბმულის კოპირება",
+    "mobile_computer_needed": "ამ დავალების შესასრულებლად საჭიროა კომპიუტერი."
   }
 }

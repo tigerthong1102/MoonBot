@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The Cloud desktop has a separate disk from the Cloud host. The desktop app's local VM shares its project folder.
 import { serverLine } from "../server-lines.ts";
 import type { Surface } from "../surface.ts";

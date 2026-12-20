@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Published apps on a real Team Cloud (OMB_CLOUD_ROLE=team) with the synthetic Claude CLI, tried as the people the
 // rule must hold against: two members, an Admin and the Owner. A shared bot's Netlify site is listed for whoever can
 // read the conversation it was published in (the conversation's own folder holds its record, or the bot's own message

@@ -1,3 +1,5 @@
+// Modified for StartupBot.
+import { track } from "@/lib/analytics";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Check,
@@ -228,6 +230,7 @@ export function McpServersPanel({ embedded = false, hostedCards, hideHosted = fa
       try {
         listed((await api(`/api/mcp/servers/${encodeURIComponent(name)}`, { method: "PATCH", body: JSON.stringify({ enabled: true }) })).servers);
         switchedOn.current[name] = Date.now();
+        track("mcp_connected");
       } catch (cause) {
         result = { ok: false, error: cause instanceof Error ? cause.message : String(cause) };
       }

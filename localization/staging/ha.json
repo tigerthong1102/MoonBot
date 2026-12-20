@@ -1,5 +1,5 @@
 {
-  "source": "1384e7d494d2a870715fbcc377cdabe3dc0d5e4f27a03c1bad9ece9f2244c5f9",
+  "source": "972910dec8c1bbbe1ee8882e7a7879a936301c99e8c996642eb573cf5e873daf",
   "desktop": {
     "brand.slogan": "Ku kafa tawagarku ta AI",
     "native.accountChat.deviceLogin": "A buɗe asusu ko a shiga",
@@ -10,7 +10,7 @@
     "native.accountChat.legacyCode": "A aika da lamba ta imel (ga asusun da ba su da kalmar sirri kawai)",
     "native.accountChat.accountSecurity": "Tsaron asusu",
     "personalInbox.signIn": "A shiga",
-    "native.accountChat.saving": "A adana tattaunawa a asusuna (wajibi ne)",
+    "native.accountChat.saving": "Ana adana hirarraki a asusunku ta atomatik. Wannan wajibi ne.",
     "native.accountChat.codeLabel": "Lamba ta imel",
     "cloudBuy.signIn.codeLabel": "Ku shigar da lamba mai lambobi 8 da aka aika zuwa {email}",
     "cloudBuy.signIn.invalidEmail": "Ku shigar da adireshin imel kamar name@example.com.",
@@ -52,7 +52,23 @@
     "native.accountChat.confirm": "Kuna son fita daga asusunku a wannan kwamfutar? Hakan na iya sa ayyukan AI da aka saita lokacin gudanar da su a asusunku su tsaya na ɗan lokaci. Don kawo ƙarshen wannan zaman kaɗai a kwamfutar nan, ku rufe tagar ba tare da fita daga asusun ba.",
     "native.accountChat.opening": "Ku buɗe wannan aikin a wayarku.",
     "native.accountChat.empty": "Ku fara tattaunawa a nan ko a wayarku.",
-    "native.menu.accountChat": "Asusun wayar hannu"
+    "native.menu.accountChat": "Asusun wayar hannu",
+    "native.accountChat.reportTokens": "Jimillar token",
+    "native.accountChat.reportInput": "Token na shigarwa",
+    "native.accountChat.reportOutput": "Token na fitarwa",
+    "native.accountChat.reportModels": "Bisa samfurin AI",
+    "native.accountChat.reportPeriod": "Wannan zangon",
+    "native.accountChat.reportLifetime": "Tun daga farko",
+    "native.accountChat.reportToday": "Yau (UTC)",
+    "native.accountChat.closeReport": "Rufe",
+    "native.accountChat.reportTitle": "Ragowar kuɗi da amfani",
+    "native.accountChat.reportAvailable": "Kuɗin da ake da su don AI",
+    "native.accountChat.reportExpires": "Wa’adin kuɗi na gaba zai ƙare",
+    "native.accountChat.reportSettled": "Kuɗin amfani da aka tabbatar",
+    "native.accountChat.reportPending": "Kuɗin da aka riƙe na ɗan lokaci",
+    "native.accountChat.reportOwn": "Amfani da makullin API naku na kanku yau (UTC)",
+    "native.accountChat.reportPrior": "Kuɗin da OpenRouter ke riƙe da su har yanzu tun kafin yau (UTC)",
+    "native.accountChat.reportMissing": "Ba a samun bayanai"
   },
   "mobile": {
     "mobile_email": "Imel",
@@ -69,7 +85,10 @@
     "mobile_device_pending": "Ku amince da na’urar a burauzarku, sa’an nan ku dawo nan ku sake zaɓar “A shiga”.",
     "mobile_account_security": "Tsaron asusu",
     "mobile_sign_in": "A shiga",
-    "mobile_save_history": "A adana tattaunawa a asusuna (wajibi ne)",
-    "mobile_otp": "Lamba ta imel"
+    "mobile_save_history": "Ana adana hirarraki a asusunku ta atomatik. Wannan wajibi ne.",
+    "mobile_otp": "Lamba ta imel",
+    "mobile_computer_options": "Za ku iya amfani da kwamfutar da aka haɗa (har da kwamfuta ta girgije) ko ku sauke StartupBot Desktop.",
+    "mobile_copy_link": "Kwafi hanyar haɗi",
+    "mobile_computer_needed": "Ana buƙatar kwamfuta don yin wannan aikin."
   }
 }

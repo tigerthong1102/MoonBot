@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Lent folders while the computer is away, end to end: the full server as a Cloud home over its real HTTP boundary, the
 // desktop's lending connector and Files service driving it (the owner's pairing token stands in for the window's Cloud
 // cookie), and a bot's real agents MCP tools. The Mac lends a folder with editing, goes away, the bot reads the folder

@@ -1,5 +1,5 @@
 {
-  "source": "1384e7d494d2a870715fbcc377cdabe3dc0d5e4f27a03c1bad9ece9f2244c5f9",
+  "source": "972910dec8c1bbbe1ee8882e7a7879a936301c99e8c996642eb573cf5e873daf",
   "desktop": {
     "brand.slogan": "اپنی اے آئی ٹیم بنائیں",
     "native.accountChat.deviceLogin": "اکاؤنٹ بنائیں یا سائن ان کریں",
@@ -10,7 +10,7 @@
     "native.accountChat.legacyCode": "ای میل سے کوڈ بھیجیں (صرف ان اکاؤنٹس کے لیے جن کا پاس ورڈ نہیں ہے)",
     "native.accountChat.accountSecurity": "اکاؤنٹ کی سیکیورٹی",
     "personalInbox.signIn": "سائن ان کریں",
-    "native.accountChat.saving": "چیٹس میرے اکاؤنٹ میں محفوظ کریں (لازمی)",
+    "native.accountChat.saving": "چیٹس خود بخود آپ کے اکاؤنٹ میں محفوظ ہو جاتی ہیں۔ یہ لازمی ہے۔",
     "native.accountChat.codeLabel": "ای میل کوڈ",
     "cloudBuy.signIn.codeLabel": "{email} پر بھیجا گیا 8 ہندسوں کا کوڈ درج کریں",
     "cloudBuy.signIn.invalidEmail": "name@example.com جیسا ای میل پتہ درج کریں۔",
@@ -52,7 +52,23 @@
     "native.accountChat.confirm": "اس کمپیوٹر پر سائن آؤٹ کریں؟ اس سے آپ کے اکاؤنٹ میں مقررہ وقت پر چلنے والے اے آئی کے کام عارضی طور پر رک سکتے ہیں۔ صرف اس کمپیوٹر کا موجودہ سیشن ختم کرنے کے لیے سائن آؤٹ کیے بغیر ونڈو بند کر دیں۔",
     "native.accountChat.opening": "یہ کارروائی اپنے فون پر کھولیں۔",
     "native.accountChat.empty": "یہاں یا اپنے فون پر چیٹ شروع کریں۔",
-    "native.menu.accountChat": "موبائل اکاؤنٹ"
+    "native.menu.accountChat": "موبائل اکاؤنٹ",
+    "native.accountChat.reportTokens": "ٹوکنز کی کل تعداد",
+    "native.accountChat.reportInput": "ان پٹ ٹوکنز",
+    "native.accountChat.reportOutput": "آؤٹ پٹ ٹوکنز",
+    "native.accountChat.reportModels": "ماڈل کے لحاظ سے",
+    "native.accountChat.reportPeriod": "موجودہ مدت",
+    "native.accountChat.reportLifetime": "شروع سے اب تک",
+    "native.accountChat.reportToday": "آج (UTC)",
+    "native.accountChat.closeReport": "بند کریں",
+    "native.accountChat.reportTitle": "بیلنس اور استعمال",
+    "native.accountChat.reportAvailable": "اے آئی کے لیے دستیاب بیلنس",
+    "native.accountChat.reportExpires": "کریڈٹ کی میعاد ختم ہونے کا اگلا وقت",
+    "native.accountChat.reportSettled": "استعمال کی حتمی لاگت",
+    "native.accountChat.reportPending": "عارضی طور پر روکی گئی رقم",
+    "native.accountChat.reportOwn": "آج آپ کی اپنی API کلید سے استعمال (UTC)",
+    "native.accountChat.reportPrior": "آج سے پہلے کی وہ رقم جو OpenRouter پر اب بھی روکی ہوئی ہے (UTC)",
+    "native.accountChat.reportMissing": "ڈیٹا دستیاب نہیں ہے"
   },
   "mobile": {
     "mobile_email": "ای میل",
@@ -69,7 +85,10 @@
     "mobile_device_pending": "اپنے براؤزر میں ڈیوائس کی منظوری دیں، پھر یہاں واپس آ کر دوبارہ ”سائن ان کریں“ منتخب کریں۔",
     "mobile_account_security": "اکاؤنٹ کی سیکیورٹی",
     "mobile_sign_in": "سائن ان کریں",
-    "mobile_save_history": "چیٹس میرے اکاؤنٹ میں محفوظ کریں (لازمی)",
-    "mobile_otp": "ای میل کوڈ"
+    "mobile_save_history": "چیٹس خود بخود آپ کے اکاؤنٹ میں محفوظ ہو جاتی ہیں۔ یہ لازمی ہے۔",
+    "mobile_otp": "ای میل کوڈ",
+    "mobile_computer_options": "آپ منسلک کمپیوٹر (جیسے کلاؤڈ پی سی) استعمال کر سکتے ہیں یا StartupBot Desktop ڈاؤن لوڈ کر سکتے ہیں۔",
+    "mobile_copy_link": "لنک کاپی کریں",
+    "mobile_computer_needed": "اس کام کے لیے کمپیوٹر درکار ہے۔"
   }
 }

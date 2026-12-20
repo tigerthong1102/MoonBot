@@ -1,5 +1,5 @@
 {
-  "source": "1384e7d494d2a870715fbcc377cdabe3dc0d5e4f27a03c1bad9ece9f2244c5f9",
+  "source": "972910dec8c1bbbe1ee8882e7a7879a936301c99e8c996642eb573cf5e873daf",
   "desktop": {
     "brand.slogan": "तुमची AI टीम तयार करा",
     "native.accountChat.deviceLogin": "नोंदणी करा किंवा साइन इन करा",
@@ -10,7 +10,7 @@
     "native.accountChat.legacyCode": "ईमेलने कोड पाठवा (फक्त पासवर्ड नसलेल्या खात्यांसाठी)",
     "native.accountChat.accountSecurity": "खात्याची सुरक्षितता",
     "personalInbox.signIn": "साइन इन करा",
-    "native.accountChat.saving": "माझ्या खात्यात चॅट जतन करा (आवश्यक)",
+    "native.accountChat.saving": "चॅट तुमच्या खात्यात आपोआप सेव्ह होतात. हे अनिवार्य आहे.",
     "native.accountChat.codeLabel": "ईमेलवर आलेला कोड",
     "cloudBuy.signIn.codeLabel": "{email} वर पाठवलेला ८ अंकी कोड टाका",
     "cloudBuy.signIn.invalidEmail": "name@example.com सारखा ईमेल पत्ता टाका.",
@@ -52,7 +52,23 @@
     "native.accountChat.confirm": "या कॉम्प्युटरवर साइन आउट करायचे आहे का? यामुळे तुमच्या खात्यात ठरलेल्या वेळी चालणारी AI ची कामे तात्पुरती थांबू शकतात. फक्त या कॉम्प्युटरवरील सध्याचे सत्र संपवण्यासाठी साइन आउट न करता विंडो बंद करा.",
     "native.accountChat.opening": "ही कृती तुमच्या फोनवर उघडा.",
     "native.accountChat.empty": "इथे किंवा तुमच्या फोनवर चॅट सुरू करा.",
-    "native.menu.accountChat": "मोबाइल खाते"
+    "native.menu.accountChat": "मोबाइल खाते",
+    "native.accountChat.reportTokens": "एकूण टोकन",
+    "native.accountChat.reportInput": "इनपुट टोकन",
+    "native.accountChat.reportOutput": "आउटपुट टोकन",
+    "native.accountChat.reportModels": "AI मॉडेलनुसार",
+    "native.accountChat.reportPeriod": "चालू कालावधी",
+    "native.accountChat.reportLifetime": "सुरुवातीपासून आतापर्यंत",
+    "native.accountChat.reportToday": "आज (UTC)",
+    "native.accountChat.closeReport": "बंद करा",
+    "native.accountChat.reportTitle": "शिल्लक आणि वापर",
+    "native.accountChat.reportAvailable": "AI साठी उपलब्ध शिल्लक",
+    "native.accountChat.reportExpires": "क्रेडिटची मुदत संपण्याची पुढील वेळ",
+    "native.accountChat.reportSettled": "वापराचे अंतिम शुल्क",
+    "native.accountChat.reportPending": "तात्पुरती राखून ठेवलेली रक्कम",
+    "native.accountChat.reportOwn": "तुमच्या स्वतःच्या API कीने आज केलेला वापर (UTC)",
+    "native.accountChat.reportPrior": "आजचा दिवस (UTC) सुरू होण्यापूर्वीपासून OpenRouter साठी अजूनही राखून ठेवलेली रक्कम",
+    "native.accountChat.reportMissing": "माहिती उपलब्ध नाही"
   },
   "mobile": {
     "mobile_email": "ईमेल",
@@ -69,7 +85,10 @@
     "mobile_device_pending": "ब्राउझरमध्ये डिव्हाइसला मंजुरी द्या. त्यानंतर इथे परत या आणि पुन्हा “साइन इन करा” निवडा.",
     "mobile_account_security": "खात्याची सुरक्षितता",
     "mobile_sign_in": "साइन इन करा",
-    "mobile_save_history": "माझ्या खात्यात चॅट जतन करा (आवश्यक)",
-    "mobile_otp": "ईमेलवर आलेला कोड"
+    "mobile_save_history": "चॅट तुमच्या खात्यात आपोआप सेव्ह होतात. हे अनिवार्य आहे.",
+    "mobile_otp": "ईमेलवर आलेला कोड",
+    "mobile_computer_options": "तुम्ही जोडलेला संगणक (उदा. क्लाउड पीसी) वापरू शकता किंवा StartupBot Desktop डाउनलोड करू शकता.",
+    "mobile_copy_link": "लिंक कॉपी करा",
+    "mobile_computer_needed": "या कामासाठी संगणक आवश्यक आहे."
   }
 }

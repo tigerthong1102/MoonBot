@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from "node:fs";
+/* Modified for StartupBot. */ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 

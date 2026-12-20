@@ -1,5 +1,5 @@
 {
-  "source": "1384e7d494d2a870715fbcc377cdabe3dc0d5e4f27a03c1bad9ece9f2244c5f9",
+  "source": "972910dec8c1bbbe1ee8882e7a7879a936301c99e8c996642eb573cf5e873daf",
   "desktop": {
     "brand.slogan": "Өөрийн AI багаа бүрдүүлээрэй",
     "native.accountChat.deviceLogin": "Бүртгүүлэх эсвэл нэвтрэх",
@@ -10,7 +10,7 @@
     "native.accountChat.legacyCode": "Кодыг имэйлээр илгээх (зөвхөн нууц үггүй бүртгэлд)",
     "native.accountChat.accountSecurity": "Бүртгэлийн аюулгүй байдал",
     "personalInbox.signIn": "Нэвтрэх",
-    "native.accountChat.saving": "Чатуудыг миний бүртгэлд хадгалах (заавал)",
+    "native.accountChat.saving": "Чатууд Таны бүртгэлд автоматаар хадгалагдана. Энэ нь зайлшгүй шаардлагатай.",
     "native.accountChat.codeLabel": "Имэйлээр ирсэн код",
     "cloudBuy.signIn.codeLabel": "{email} хаяг руу илгээсэн 8 оронтой кодыг оруулна уу",
     "cloudBuy.signIn.invalidEmail": "name@example.com гэх мэт имэйл хаяг оруулна уу.",
@@ -52,7 +52,23 @@
     "native.accountChat.confirm": "Энэ компьютер дээр бүртгэлээсээ гарах уу? Ингэвэл таны бүртгэлд хуваарийн дагуу ажиллах AI даалгаврууд түр зогсож болзошгүй. Зөвхөн энэ компьютер дээрх одоогийн нэвтрэлтийг дуусгах бол цонхыг хаана уу.",
     "native.accountChat.opening": "Энэ үйлдлийг утсан дээрээ нээнэ үү.",
     "native.accountChat.empty": "Энд эсвэл утсан дээрээ чат эхлүүлнэ үү.",
-    "native.menu.accountChat": "Гар утасны бүртгэл"
+    "native.menu.accountChat": "Гар утасны бүртгэл",
+    "native.accountChat.reportTokens": "Нийт токены тоо",
+    "native.accountChat.reportInput": "Оролтын токен",
+    "native.accountChat.reportOutput": "Гаралтын токен",
+    "native.accountChat.reportModels": "Загвар тус бүрээр",
+    "native.accountChat.reportPeriod": "Одоогийн хугацаа",
+    "native.accountChat.reportLifetime": "Бүх хугацаа",
+    "native.accountChat.reportToday": "Өнөөдөр (UTC)",
+    "native.accountChat.closeReport": "Хаах",
+    "native.accountChat.reportTitle": "Үлдэгдэл ба хэрэглээ",
+    "native.accountChat.reportAvailable": "Хиймэл оюун ухаанд ашиглах боломжтой үлдэгдэл",
+    "native.accountChat.reportExpires": "Дараагийн кредитийн хугацаа дуусах огноо, цаг",
+    "native.accountChat.reportSettled": "Хэрэглээний эцсийн зардал",
+    "native.accountChat.reportPending": "Түр түгжсэн дүн",
+    "native.accountChat.reportOwn": "Өнөөдөр өөрийн API түлхүүрээр хийсэн хэрэглээ (UTC)",
+    "native.accountChat.reportPrior": "Өмнөх өдрүүдээс (UTC) хойш OpenRouter дээр түгжээтэй хэвээр байгаа дүн",
+    "native.accountChat.reportMissing": "Мэдээлэл авах боломжгүй"
   },
   "mobile": {
     "mobile_email": "Имэйл хаяг",
@@ -69,7 +85,10 @@
     "mobile_device_pending": "Хөтөч дээрээ энэ төхөөрөмжид зөвшөөрөл өгнө үү. Дараа нь энд буцаж ирээд “Нэвтрэх” товчийг дахин дарна уу.",
     "mobile_account_security": "Бүртгэлийн аюулгүй байдал",
     "mobile_sign_in": "Нэвтрэх",
-    "mobile_save_history": "Чатуудыг миний бүртгэлд хадгалах (заавал)",
-    "mobile_otp": "Имэйлээр ирсэн код"
+    "mobile_save_history": "Чатууд Таны бүртгэлд автоматаар хадгалагдана. Энэ нь зайлшгүй шаардлагатай.",
+    "mobile_otp": "Имэйлээр ирсэн код",
+    "mobile_computer_options": "Та холбогдсон компьютер (үүлэн компьютер ч байж болно) ашиглах эсвэл StartupBot Desktop аппыг татаж авах боломжтой.",
+    "mobile_copy_link": "Холбоос хуулах",
+    "mobile_computer_needed": "Энэ даалгаврыг гүйцэтгэхэд компьютер хэрэгтэй."
   }
 }

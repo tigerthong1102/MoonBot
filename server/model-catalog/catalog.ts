@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 /*! Adapted from anomalyco/opencode@2fa3363c924c5c3e367b84a87ae478296a0ed59b
  * packages/core/src/models-dev.ts:160-258, MIT; modified.
  *

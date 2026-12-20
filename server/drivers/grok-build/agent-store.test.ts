@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Concurrency, legacy migration, and corrupt-checkpoint recovery tests for Grok Build isolated agent stores.
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, utimesSync, writeFileSync } from "node:fs";

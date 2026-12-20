@@ -1,6 +1,8 @@
 // Modified for StartupBot; original copyright and license retained.
 package com.openmausbot.companion.ui
 
+import com.openmausbot.companion.ProductAnalytics
+
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.Context
@@ -111,7 +113,7 @@ fun SettingsScreen(
         return
     }
     var showingTwin by remember(connection?.id) { mutableStateOf(false) }
-    if (showingTwin && connection != null) {
+    if (showingTwin && connection != null && !mobileAccount) {
         key(connection?.id) { AiTwinScreen { showingTwin = false } }
         return
     }
@@ -276,6 +278,10 @@ fun SettingsScreen(
                 )
             }
 
+            if (LocalReading.current != null) {
+                SettingsSection(stringResource(R.string.reading_title)) { ReadingSettings() }
+            }
+
             SettingsSection(stringResource(R.string.ui_chat)) {
                 if (inboxOrigin != null) SettingsButton(stringResource(R.string.ui_messages)) { showingInbox = true }
                 SettingsRow(stringResource(R.string.ui_activity), activityDetail.label)
@@ -297,9 +303,9 @@ fun SettingsScreen(
                 }
             }
 
-            if (onOpenRoutines != null || onOpenConnectedApps != null || onOpenVoice != null) {
+            if (onOpenRoutines != null || (!mobileAccount && (onOpenConnectedApps != null || onOpenVoice != null))) {
                 SettingsSection(stringResource(R.string.ui_workspace)) {
-                    if (connection != null) {
+                    if (connection != null && !mobileAccount) {
                         SettingsButton(stringResource(R.string.ai_twin_title)) { showingTwin = true }
                     }
                     onOpenRoutines?.let { openRoutines ->
@@ -309,20 +315,22 @@ fun SettingsScreen(
                             onClick = openRoutines,
                         )
                     }
-                    onOpenConnectedApps?.let { openConnectedApps ->
-                        SettingsButton(
-                            text = stringResource(R.string.ui_connected_apps),
-                            onClick = openConnectedApps,
-                        )
+                    if (!mobileAccount) {
+                        onOpenConnectedApps?.let { openConnectedApps ->
+                            SettingsButton(
+                                text = stringResource(R.string.ui_connected_apps),
+                                onClick = openConnectedApps,
+                            )
+                        }
+                        onOpenVoice?.let { openVoice ->
+                            SettingsButton(
+                                text = stringResource(R.string.ui_voice),
+                                icon = R.drawable.ic_phone,
+                                onClick = openVoice,
+                            )
+                        }
+                        Footnote(stringResource(R.string.ui_settingspolicy_workspace_footer))
                     }
-                    onOpenVoice?.let { openVoice ->
-                        SettingsButton(
-                            text = stringResource(R.string.ui_voice),
-                            icon = R.drawable.ic_phone,
-                            onClick = openVoice,
-                        )
-                    }
-                    Footnote(stringResource(R.string.ui_settingspolicy_workspace_footer))
                 }
             }
 
@@ -340,6 +348,36 @@ fun SettingsScreen(
                 }
             }
 
+            SettingsSection(null) {
+                val context = LocalContext.current
+                val edition = stringResource(R.string.startupbot_privacy_edition)
+                val privacy = "https://startupbot.ai/$edition/privacy/#delete-account"
+                var showAddress by remember(privacy) { mutableStateOf(false) }
+                SettingsButton(stringResource(R.string.startupbot_privacy_delete)) {
+                    showAddress = try {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(privacy)))
+                        false
+                    } catch (_: ActivityNotFoundException) {
+                        true
+                    } catch (_: SecurityException) {
+                        true
+                    }
+                }
+                if (showAddress) SelectionContainer { Text(privacy) }
+            }
+
+            SettingsSection(null) {
+                val analyticsContext = LocalContext.current
+                var analytics by remember { mutableStateOf(ProductAnalytics.choice(analyticsContext)) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.share_google_analytics), modifier = Modifier.weight(1f))
+                    androidx.compose.material3.Switch(checked = analytics, onCheckedChange = {
+                        analytics = it
+                        ProductAnalytics.setChoice(analyticsContext, it)
+                    })
+                }
+                Footnote(stringResource(R.string.google_analytics_details))
+            }
             SettingsSection(stringResource(R.string.ui_not_here)) {
                 Footnote(stringResource(R.string.ui_settingspolicy_not_here))
             }
@@ -643,6 +681,7 @@ private fun EraseMobileHistoryButton(session: Session) {
     val language = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].toLanguageTag()
     var busy by remember { mutableStateOf(false) }
     var erase by remember { mutableStateOf<(suspend () -> Unit)?>(null) }
+    Text(stringResource(R.string.mobile_save_history), style = MaterialTheme.typography.bodySmall)
     TextButton(enabled = !busy, onClick = {
         busy = true
         scope.launch {

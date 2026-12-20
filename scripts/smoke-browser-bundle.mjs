@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// Modified for StartupBot.
 // Run against an unpacked/signed app's Resources (macOS) or resources directory.
 // Nothing is installed or downloaded. All browser state belongs to this fixture.
 import assert from "node:assert/strict";

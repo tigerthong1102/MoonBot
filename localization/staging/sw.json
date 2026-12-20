@@ -1,5 +1,5 @@
 {
-  "source": "1384e7d494d2a870715fbcc377cdabe3dc0d5e4f27a03c1bad9ece9f2244c5f9",
+  "source": "972910dec8c1bbbe1ee8882e7a7879a936301c99e8c996642eb573cf5e873daf",
   "desktop": {
     "brand.slogan": "Unda timu yako ya AI",
     "native.accountChat.deviceLogin": "Fungua akaunti au ingia",
@@ -10,7 +10,7 @@
     "native.accountChat.legacyCode": "Tuma msimbo kwa barua pepe (kwa akaunti zisizo na nenosiri pekee)",
     "native.accountChat.accountSecurity": "Usalama wa akaunti",
     "personalInbox.signIn": "Ingia",
-    "native.accountChat.saving": "Hifadhi mazungumzo kwenye akaunti yangu (lazima)",
+    "native.accountChat.saving": "Mazungumzo huhifadhiwa kiotomatiki kwenye akaunti yako. Hili ni sharti.",
     "native.accountChat.codeLabel": "Msimbo wa barua pepe",
     "cloudBuy.signIn.codeLabel": "Weka msimbo wa tarakimu 8 uliotumwa kwa {email}",
     "cloudBuy.signIn.invalidEmail": "Weka anwani ya barua pepe kama vile name@example.com.",
@@ -52,7 +52,23 @@
     "native.accountChat.confirm": "Ungependa kuondoka kwenye akaunti katika kompyuta hii? Huenda kazi za AI zilizoratibiwa kwenye akaunti yako zikasimama kwa muda. Ili kumaliza kipindi hiki pekee kwenye kompyuta hii, funga dirisha bila kuondoka kwenye akaunti.",
     "native.accountChat.opening": "Fungua kitendo hiki kwenye simu yako.",
     "native.accountChat.empty": "Anzisha mazungumzo hapa au kwenye simu yako.",
-    "native.menu.accountChat": "Akaunti ya simu"
+    "native.menu.accountChat": "Akaunti ya simu",
+    "native.accountChat.reportTokens": "Jumla ya tokeni",
+    "native.accountChat.reportInput": "Tokeni za ingizo",
+    "native.accountChat.reportOutput": "Tokeni za tokeo",
+    "native.accountChat.reportModels": "Kwa kila modeli ya AI",
+    "native.accountChat.reportPeriod": "Kipindi cha sasa",
+    "native.accountChat.reportLifetime": "Tangu mwanzo",
+    "native.accountChat.reportToday": "Leo (UTC)",
+    "native.accountChat.closeReport": "Funga",
+    "native.accountChat.reportTitle": "Salio na matumizi",
+    "native.accountChat.reportAvailable": "Salio la kutumia kwa AI",
+    "native.accountChat.reportExpires": "Salio linalofuata litaisha muda wake",
+    "native.accountChat.reportSettled": "Gharama za matumizi zilizothibitishwa",
+    "native.accountChat.reportPending": "Fedha zilizoshikiliwa kwa muda",
+    "native.accountChat.reportOwn": "Matumizi ya leo kwa ufunguo wako binafsi wa API (UTC)",
+    "native.accountChat.reportPrior": "Fedha ambazo OpenRouter bado imeshikilia tangu kabla ya leo (UTC)",
+    "native.accountChat.reportMissing": "Data haipatikani"
   },
   "mobile": {
     "mobile_legacy_code": "Msimbo wa barua pepe ni kwa akaunti zisizo na nenosiri pekee.",
@@ -69,7 +85,10 @@
     "mobile_device_pending": "Idhinisha kifaa kwenye kivinjari, kisha urudi hapa na uchague “Ingia” tena.",
     "mobile_account_security": "Usalama wa akaunti",
     "mobile_sign_in": "Ingia",
-    "mobile_save_history": "Hifadhi mazungumzo kwenye akaunti yangu (lazima)",
-    "mobile_otp": "Msimbo wa barua pepe"
+    "mobile_save_history": "Mazungumzo huhifadhiwa kiotomatiki kwenye akaunti yako. Hili ni sharti.",
+    "mobile_otp": "Msimbo wa barua pepe",
+    "mobile_computer_options": "Unaweza kutumia kompyuta iliyounganishwa, ikiwemo kompyuta ya wingu, au kupakua StartupBot Desktop.",
+    "mobile_copy_link": "Nakili kiungo",
+    "mobile_computer_needed": "Kazi hii inahitaji kompyuta."
   }
 }

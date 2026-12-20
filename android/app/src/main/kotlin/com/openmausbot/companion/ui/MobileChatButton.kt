@@ -185,7 +185,6 @@ internal fun MobileEmailLogin(
     var code by remember { mutableStateOf("") }
     var handoffAvailable by rememberSaveable { mutableStateOf(false) }
     var allowDrafts by remember { mutableStateOf(false) }
-    var saveHistory by remember { mutableStateOf(false) }
     val browser = LocalUriHandler.current
     var sent by rememberSaveable { mutableStateOf(false) }
     var recoveryEmails by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
@@ -243,7 +242,6 @@ internal fun MobileEmailLogin(
                         } else {
                             error = null
                             allowDrafts = false
-                            saveHistory = false
                             codeRequest.startDevice(attemptId, email.trim(), requestDevice)
                         }
                     }) { Text(stringResource(R.string.mobile_device_login), textAlign = TextAlign.Center) }
@@ -254,7 +252,6 @@ internal fun MobileEmailLogin(
                         sent = true
                         handoffAvailable = existingHandoff
                         allowDrafts = false
-                        saveHistory = false
                         error = null
                     }) {
                         Text(stringResource(R.string.mobile_use_existing_code), textAlign = TextAlign.Center)
@@ -265,7 +262,11 @@ internal fun MobileEmailLogin(
                     if (device?.desktopHandoff ?: handoffAvailable) {
                         LoginConsent(allowDrafts, stringResource(R.string.mobile_allow_drafts)) { allowDrafts = it }
                     }
-                    LoginConsent(saveHistory, stringResource(R.string.mobile_save_history)) { saveHistory = it }
+                    Text(
+                        stringResource(R.string.mobile_save_history),
+                        modifier = Modifier.fillMaxWidth(),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
                     val grant = device
                     if (grant != null) {
                         Text(stringResource(R.string.mobile_device_match))
@@ -290,7 +291,7 @@ internal fun MobileEmailLogin(
         {
             val grant = device
             val signingIn = sent || grant != null
-            val canSubmit = !signingIn || (saveHistory && (grant != null || code.isNotBlank()))
+            val canSubmit = !signingIn || grant != null || code.isNotBlank()
             TextButton(modifier = actionSize, enabled = !busy && email.isNotBlank() && canSubmit, onClick = click@{
                 if (verifying || codeRequest.state(attemptId) == MobileCodeRequestState.Pending || email.isBlank() || !canSubmit) return@click
                 if (!signingIn && (email.length > 254 || !EMAIL_PATTERN.matches(email.trim()))) {
@@ -302,7 +303,6 @@ internal fun MobileEmailLogin(
                     if (MobileCodeRecovery.handoff(recoveryEmails, email) == null) rememberRecovery(email, false)
                     handoffAvailable = false
                     allowDrafts = false
-                    saveHistory = false
                     sent = true
                     codeRequest.start(attemptId, email.trim(), requestCode)
                 } else {

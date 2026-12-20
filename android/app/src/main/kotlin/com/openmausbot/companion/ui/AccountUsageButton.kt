@@ -24,6 +24,7 @@ import com.openmausbot.companion.core.PlanNotice
 import com.openmausbot.companion.core.committedPercent
 import com.openmausbot.companion.core.notice
 import com.openmausbot.companion.core.Session
+import com.openmausbot.companion.core.UsageSection
 import java.math.BigDecimal
 import java.text.DateFormat
 import java.text.NumberFormat
@@ -109,11 +110,14 @@ private fun UsageSnapshot(session: Session, connectionId: String, lifecycle: Lif
                 UsageValue(R.string.usage_expiry, format.format(Date(it)))
             }
         }
+        AccountModelUsage(current, locale)
+        Text("OpenRouter · " + stringResource(R.string.usage_byok), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+        if (current.breakdown?.none { it.source == "openrouter" } != false) {
+            UsageValue(R.string.usage_settled, usageAmount(current.settled, locale))
+        }
+        UsageValue(R.string.usage_pending, usageAmount(current.pending, locale))
         UsageValue(R.string.usage_prior, current.pendingBeforeToday?.let { usageAmount(it, locale) }
             ?: stringResource(R.string.usage_missing))
-        Text(stringResource(R.string.usage_byok), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-        UsageValue(R.string.usage_settled, usageAmount(current.settled, locale))
-        UsageValue(R.string.usage_pending, usageAmount(current.pending, locale))
     } else Text(stringResource(if (loading) R.string.usage_loading else R.string.usage_failed))
     TextButton(onClick = { refresh++ }, enabled = !loading) { Text(stringResource(R.string.usage_refresh)) }
 }
@@ -124,6 +128,49 @@ private fun UsageValue(label: Int, value: String) {
         Text(stringResource(label))
         Text(value, style = MaterialTheme.typography.titleMedium)
     }
+}
+
+@Composable
+internal fun AccountModelUsage(usage: CompanionClient.AccountUsage, locale: Locale) {
+    val sections = usage.breakdown
+    if (sections == null) {
+        UsageValue(R.string.usage_detail_models, stringResource(R.string.usage_missing))
+        return
+    }
+    for (section in sections) {
+        val name = when (section.source) {
+            "wallet" -> "StartupBot"
+            "plan" -> usage.commercial?.name ?: "StartupBot"
+            "openrouter" -> "OpenRouter"
+            else -> "OpenAI"
+        }
+        val period = when (section.source) {
+            "plan" -> R.string.usage_detail_period
+            "wallet" -> R.string.usage_detail_lifetime
+            else -> R.string.usage_detail_today
+        }
+        Text(name + " · " + stringResource(period), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+        ModelMetrics(section.total, locale)
+        if (section.models.isNotEmpty()) {
+            var expanded by remember(section.source, usage.commercial?.period) { mutableStateOf(false) }
+            TextButton(onClick = { expanded = !expanded }) { Text(stringResource(R.string.usage_detail_models)) }
+            if (expanded) section.models.forEach { row ->
+                HorizontalDivider()
+                Text(row.model ?: "—", style = MaterialTheme.typography.titleSmall)
+                ModelMetrics(row, locale)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ModelMetrics(row: UsageSection.Metrics, locale: Locale) {
+    val numbers = remember(locale) { NumberFormat.getIntegerInstance(locale) }
+    fun count(value: Long?) = value?.let { numbers.format(it) } ?: "—"
+    UsageValue(R.string.usage_settled, usageAmount(row.cost, locale))
+    UsageValue(R.string.usage_detail_tokens, count(row.tokens))
+    UsageValue(R.string.usage_detail_input, count(row.input))
+    UsageValue(R.string.usage_detail_output, count(row.output))
 }
 
 @Composable

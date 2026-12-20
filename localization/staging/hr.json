@@ -1,5 +1,5 @@
 {
-  "source": "1384e7d494d2a870715fbcc377cdabe3dc0d5e4f27a03c1bad9ece9f2244c5f9",
+  "source": "972910dec8c1bbbe1ee8882e7a7879a936301c99e8c996642eb573cf5e873daf",
   "desktop": {
     "brand.slogan": "Okupite svoj tim AI agenata",
     "native.accountChat.deviceLogin": "Registracija ili prijava",
@@ -10,7 +10,7 @@
     "native.accountChat.legacyCode": "Pošalji kod e-poštom (samo za račune bez lozinke)",
     "native.accountChat.accountSecurity": "Sigurnost korisničkog računa",
     "personalInbox.signIn": "Prijava",
-    "native.accountChat.saving": "Spremi razgovore na moj korisnički račun (obavezno)",
+    "native.accountChat.saving": "Razgovori se automatski spremaju na vaš korisnički račun. Spremanje je obvezno.",
     "native.accountChat.codeLabel": "Kod iz e-poruke",
     "cloudBuy.signIn.codeLabel": "Unesite kod od 8 znamenki poslan na adresu {email}",
     "cloudBuy.signIn.invalidEmail": "Unesite adresu e-pošte, primjerice name@example.com.",
@@ -52,7 +52,23 @@
     "native.accountChat.confirm": "Želite li se odjaviti na ovom računalu? Time se mogu privremeno zaustaviti zakazani AI zadaci na vašem korisničkom računu. Ako želite završiti samo ovu lokalnu sesiju, zatvorite prozor bez odjave.",
     "native.accountChat.opening": "Otvorite ovu radnju na telefonu.",
     "native.accountChat.empty": "Započnite razgovor ovdje ili na telefonu.",
-    "native.menu.accountChat": "Mobilni korisnički račun"
+    "native.menu.accountChat": "Mobilni korisnički račun",
+    "native.accountChat.reportTokens": "Ukupno tokena",
+    "native.accountChat.reportInput": "Ulazni tokeni",
+    "native.accountChat.reportOutput": "Izlazni tokeni",
+    "native.accountChat.reportModels": "Po modelu",
+    "native.accountChat.reportPeriod": "Trenutačno razdoblje",
+    "native.accountChat.reportLifetime": "Od početka",
+    "native.accountChat.reportToday": "Danas (UTC)",
+    "native.accountChat.closeReport": "Zatvori",
+    "native.accountChat.reportTitle": "Stanje i potrošnja",
+    "native.accountChat.reportAvailable": "Dostupno za umjetnu inteligenciju",
+    "native.accountChat.reportExpires": "Sljedeći istek kredita",
+    "native.accountChat.reportSettled": "Obračunata potrošnja",
+    "native.accountChat.reportPending": "Privremeno rezerviran iznos",
+    "native.accountChat.reportOwn": "Današnja potrošnja s vlastitim API ključem (UTC)",
+    "native.accountChat.reportPrior": "Iznosi iz prethodnih dana (UTC) koje OpenRouter još drži rezerviranima",
+    "native.accountChat.reportMissing": "Podaci nisu dostupni"
   },
   "mobile": {
     "mobile_legacy_code": "Kod poslan e-poštom možete upotrijebiti samo za korisničke račune bez lozinke.",
@@ -69,7 +85,10 @@
     "mobile_device_pending": "Odobrite uređaj u pregledniku, a zatim se vratite ovamo i ponovno odaberite „Prijava“.",
     "mobile_account_security": "Sigurnost korisničkog računa",
     "mobile_sign_in": "Prijava",
-    "mobile_save_history": "Spremi razgovore na moj korisnički račun (obavezno)",
-    "mobile_otp": "Kod iz e-poruke"
+    "mobile_save_history": "Razgovori se automatski spremaju na vaš korisnički račun. Spremanje je obvezno.",
+    "mobile_otp": "Kod iz e-poruke",
+    "mobile_computer_options": "Možete koristiti povezano računalo (uključujući računalo u oblaku) ili preuzeti StartupBot Desktop.",
+    "mobile_copy_link": "Kopiraj poveznicu",
+    "mobile_computer_needed": "Za ovaj je zadatak potrebno računalo."
   }
 }

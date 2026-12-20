@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A new member's first look at a Team Cloud: the list that makes their own MausBot shows it whole, its main chat
 // included, the first time. Disposable homes and a synthetic Claude CLI; nothing leaves this machine.
 import { randomBytes } from "node:crypto";

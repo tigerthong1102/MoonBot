@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+/* Modified for StartupBot. */ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import worker, {
   authorize,

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The MCP Settings Test reaches a URL server the way a bot's turn does. Where turns are boxed, a turn's engine never holds
 // a server's headers: it asks the credential broker at a grant made for its conversation (server/bot-box/broker-mcp.ts),
 // and the broker adds the headers and forwards. So the test asks the broker too, through its socket, with a grant made

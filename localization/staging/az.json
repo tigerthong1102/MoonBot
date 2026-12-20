@@ -1,5 +1,5 @@
 {
-  "source": "1384e7d494d2a870715fbcc377cdabe3dc0d5e4f27a03c1bad9ece9f2244c5f9",
+  "source": "972910dec8c1bbbe1ee8882e7a7879a936301c99e8c996642eb573cf5e873daf",
   "desktop": {
     "brand.slogan": "Öz AI komandanızı yaradın",
     "native.accountChat.deviceLogin": "Qeydiyyatdan keç və ya daxil ol",
@@ -10,7 +10,7 @@
     "native.accountChat.legacyCode": "Kodu e-poçtla göndər (yalnız parolsuz hesablar üçün)",
     "native.accountChat.accountSecurity": "Hesabın təhlükəsizliyi",
     "personalInbox.signIn": "Daxil ol",
-    "native.accountChat.saving": "Söhbətləri hesabımda saxla (məcburidir)",
+    "native.accountChat.saving": "Söhbətlər avtomatik olaraq hesabınızda saxlanılır. Onların saxlanılması məcburidir.",
     "native.accountChat.codeLabel": "E-poçtla gələn kod",
     "cloudBuy.signIn.codeLabel": "{email} ünvanına göndərilən 8 rəqəmli kodu daxil edin",
     "cloudBuy.signIn.invalidEmail": "name@example.com kimi bir e-poçt ünvanı daxil edin.",
@@ -52,7 +52,23 @@
     "native.accountChat.confirm": "Bu kompüterdə hesabınızdan çıxmaq istəyirsiniz? Bu, hesabınızda planlaşdırılmış AI tapşırıqlarını müvəqqəti dayandıra bilər. Yalnız bu kompüterdəki cari sessiyanı bitirmək üçün pəncərəni bağlayın.",
     "native.accountChat.opening": "Bu əməliyyatı telefonunuzda açın.",
     "native.accountChat.empty": "Burada və ya telefonunuzda söhbət başladın.",
-    "native.menu.accountChat": "Mobil hesab"
+    "native.menu.accountChat": "Mobil hesab",
+    "native.accountChat.reportTokens": "Ümumi token sayı",
+    "native.accountChat.reportInput": "Giriş tokenləri",
+    "native.accountChat.reportOutput": "Çıxış tokenləri",
+    "native.accountChat.reportModels": "Modellər üzrə",
+    "native.accountChat.reportPeriod": "Cari dövr",
+    "native.accountChat.reportLifetime": "Bütün dövr",
+    "native.accountChat.reportToday": "Bu gün (UTC)",
+    "native.accountChat.closeReport": "Bağla",
+    "native.accountChat.reportTitle": "Balans və istifadə",
+    "native.accountChat.reportAvailable": "Süni intellekt üçün mövcud vəsait",
+    "native.accountChat.reportExpires": "Növbəti kreditin bitmə vaxtı",
+    "native.accountChat.reportSettled": "Yekun istifadə xərci",
+    "native.accountChat.reportPending": "Müvəqqəti bloklanmış məbləğ",
+    "native.accountChat.reportOwn": "Bu gün öz API açarınızla istifadə (UTC)",
+    "native.accountChat.reportPrior": "OpenRouter üzrə əvvəlki günlərdən (UTC) bəri blokda qalan məbləğ",
+    "native.accountChat.reportMissing": "Məlumat əlçatan deyil"
   },
   "mobile": {
     "mobile_email": "E-poçt",
@@ -69,7 +85,10 @@
     "mobile_device_pending": "Brauzerinizdə cihaza icazə verin. Sonra bura qayıdıb yenidən «Daxil ol» düyməsini seçin.",
     "mobile_account_security": "Hesabın təhlükəsizliyi",
     "mobile_sign_in": "Daxil ol",
-    "mobile_save_history": "Söhbətləri hesabımda saxla (məcburidir)",
-    "mobile_otp": "E-poçtla gələn kod"
+    "mobile_save_history": "Söhbətlər avtomatik olaraq hesabınızda saxlanılır. Onların saxlanılması məcburidir.",
+    "mobile_otp": "E-poçtla gələn kod",
+    "mobile_computer_options": "Qoşulmuş kompüterdən (o cümlədən bulud kompüterindən) istifadə edə və ya StartupBot Desktop tətbiqini endirə bilərsiniz.",
+    "mobile_copy_link": "Keçidi kopyala",
+    "mobile_computer_needed": "Bu tapşırığı yerinə yetirmək üçün kompüter lazımdır."
   }
 }

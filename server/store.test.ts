@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+/* Modified for StartupBot. */ import { createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

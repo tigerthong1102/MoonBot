@@ -1,5 +1,5 @@
 {
-  "source": "1384e7d494d2a870715fbcc377cdabe3dc0d5e4f27a03c1bad9ece9f2244c5f9",
+  "source": "972910dec8c1bbbe1ee8882e7a7879a936301c99e8c996642eb573cf5e873daf",
   "desktop": {
     "brand.slogan": "Sett sammen ditt eget KI-team",
     "native.accountChat.deviceLogin": "Opprett konto eller logg inn",
@@ -10,7 +10,7 @@
     "native.accountChat.legacyCode": "Send kode på e-post (kun for kontoer uten passord)",
     "native.accountChat.accountSecurity": "Kontosikkerhet",
     "personalInbox.signIn": "Logg inn",
-    "native.accountChat.saving": "Lagre samtaler på kontoen min (obligatorisk)",
+    "native.accountChat.saving": "Chatter lagres automatisk på kontoen din. Dette er obligatorisk.",
     "native.accountChat.codeLabel": "Kode fra e-posten",
     "cloudBuy.signIn.codeLabel": "Skriv inn den åttesifrede koden som ble sendt til {email}",
     "cloudBuy.signIn.invalidEmail": "Skriv inn en e-postadresse, for eksempel name@example.com.",
@@ -52,7 +52,23 @@
     "native.accountChat.confirm": "Vil du logge ut på denne datamaskinen? Det kan sette planlagte KI-oppgaver på kontoen din på pause. Lukk heller vinduet hvis du bare vil avslutte denne lokale økten.",
     "native.accountChat.opening": "Åpne denne handlingen på telefonen.",
     "native.accountChat.empty": "Start en samtale her eller på telefonen.",
-    "native.menu.accountChat": "Mobilkonto"
+    "native.menu.accountChat": "Mobilkonto",
+    "native.accountChat.reportTokens": "Totalt antall tokener",
+    "native.accountChat.reportInput": "Inngående tokener",
+    "native.accountChat.reportOutput": "Utgående tokener",
+    "native.accountChat.reportModels": "Per modell",
+    "native.accountChat.reportPeriod": "Gjeldende periode",
+    "native.accountChat.reportLifetime": "Hele tidsrommet",
+    "native.accountChat.reportToday": "I dag (UTC)",
+    "native.accountChat.closeReport": "Lukk",
+    "native.accountChat.reportTitle": "Saldo og forbruk",
+    "native.accountChat.reportAvailable": "Tilgjengelig for KI",
+    "native.accountChat.reportExpires": "Neste kreditt utløper",
+    "native.accountChat.reportSettled": "Avregnet forbruk",
+    "native.accountChat.reportPending": "Midlertidig reservert",
+    "native.accountChat.reportOwn": "Forbruk med egen API-nøkkel i dag (UTC)",
+    "native.accountChat.reportPrior": "Beløp fra tidligere dager (UTC) som OpenRouter fortsatt har reservert",
+    "native.accountChat.reportMissing": "Data er ikke tilgjengelige"
   },
   "mobile": {
     "mobile_legacy_code": "Du kan bare bruke en kode sendt på e-post hvis kontoen din ikke har passord.",
@@ -69,7 +85,10 @@
     "mobile_device_pending": "Godkjenn enheten i nettleseren, gå tilbake hit og velg «Logg inn» på nytt.",
     "mobile_account_security": "Kontosikkerhet",
     "mobile_sign_in": "Logg inn",
-    "mobile_save_history": "Lagre samtaler på kontoen min (obligatorisk)",
-    "mobile_otp": "Kode fra e-posten"
+    "mobile_save_history": "Chatter lagres automatisk på kontoen din. Dette er obligatorisk.",
+    "mobile_otp": "Kode fra e-posten",
+    "mobile_computer_options": "Du kan bruke en tilkoblet datamaskin, også en sky-PC, eller laste ned StartupBot Desktop.",
+    "mobile_copy_link": "Kopier lenke",
+    "mobile_computer_needed": "Denne oppgaven krever en datamaskin."
   }
 }

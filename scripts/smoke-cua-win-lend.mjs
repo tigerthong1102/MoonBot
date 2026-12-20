@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Windows lend smoke: computer control starts as the installed app starts it, then a Cloud takes its first look at
 // this PC through the lend path, both in Electron's main process. Run after `pnpm build:cua:win`. It reads the
 // screen's size and the list of apps and sends no input. On a pull request (GITHUB_BASE_REF) it runs the base branch's

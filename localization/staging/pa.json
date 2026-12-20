@@ -1,5 +1,5 @@
 {
-  "source": "1384e7d494d2a870715fbcc377cdabe3dc0d5e4f27a03c1bad9ece9f2244c5f9",
+  "source": "972910dec8c1bbbe1ee8882e7a7879a936301c99e8c996642eb573cf5e873daf",
   "desktop": {
     "brand.slogan": "ਆਪਣੀ AI ਟੀਮ ਬਣਾਓ",
     "native.accountChat.deviceLogin": "ਖਾਤਾ ਬਣਾਓ ਜਾਂ ਸਾਈਨ ਇਨ ਕਰੋ",
@@ -10,7 +10,7 @@
     "native.accountChat.legacyCode": "ਈਮੇਲ ਰਾਹੀਂ ਕੋਡ ਭੇਜੋ (ਸਿਰਫ਼ ਬਿਨਾਂ ਪਾਸਵਰਡ ਵਾਲੇ ਖਾਤਿਆਂ ਲਈ)",
     "native.accountChat.accountSecurity": "ਖਾਤੇ ਦੀ ਸੁਰੱਖਿਆ",
     "personalInbox.signIn": "ਸਾਈਨ ਇਨ ਕਰੋ",
-    "native.accountChat.saving": "ਮੇਰੀਆਂ ਚੈਟਾਂ ਮੇਰੇ ਖਾਤੇ ਵਿੱਚ ਸੇਵ ਕਰੋ (ਲਾਜ਼ਮੀ)",
+    "native.accountChat.saving": "ਚੈਟਾਂ ਤੁਹਾਡੇ ਖਾਤੇ ਵਿੱਚ ਆਪਣੇ ਆਪ ਸੇਵ ਹੋ ਜਾਂਦੀਆਂ ਹਨ। ਇਹ ਲਾਜ਼ਮੀ ਹੈ।",
     "native.accountChat.codeLabel": "ਈਮੇਲ ਰਾਹੀਂ ਮਿਲਿਆ ਕੋਡ",
     "cloudBuy.signIn.codeLabel": "{email} ’ਤੇ ਭੇਜਿਆ 8 ਅੰਕਾਂ ਦਾ ਕੋਡ ਦਾਖਲ ਕਰੋ",
     "cloudBuy.signIn.invalidEmail": "name@example.com ਵਰਗਾ ਈਮੇਲ ਪਤਾ ਦਾਖਲ ਕਰੋ।",
@@ -52,7 +52,23 @@
     "native.accountChat.confirm": "ਇਸ ਕੰਪਿਊਟਰ ਤੋਂ ਸਾਈਨ ਆਊਟ ਕਰਨਾ ਹੈ? ਇਸ ਨਾਲ ਤੁਹਾਡੇ ਖਾਤੇ ਵਿੱਚ ਤੈਅ ਸਮੇਂ ’ਤੇ ਚੱਲਣ ਵਾਲੇ AI ਦੇ ਕੰਮ ਕੁਝ ਸਮੇਂ ਲਈ ਰੁਕ ਸਕਦੇ ਹਨ। ਸਿਰਫ਼ ਇਸ ਕੰਪਿਊਟਰ ’ਤੇ ਇਹ ਸੈਸ਼ਨ ਖ਼ਤਮ ਕਰਨ ਲਈ ਸਾਈਨ ਆਊਟ ਕਰਨ ਦੀ ਥਾਂ ਵਿੰਡੋ ਬੰਦ ਕਰੋ।",
     "native.accountChat.opening": "ਇਹ ਕਾਰਵਾਈ ਆਪਣੇ ਫ਼ੋਨ ’ਤੇ ਖੋਲ੍ਹੋ।",
     "native.accountChat.empty": "ਇੱਥੇ ਜਾਂ ਆਪਣੇ ਫ਼ੋਨ ’ਤੇ ਚੈਟ ਸ਼ੁਰੂ ਕਰੋ।",
-    "native.menu.accountChat": "ਮੋਬਾਈਲ ਖਾਤਾ"
+    "native.menu.accountChat": "ਮੋਬਾਈਲ ਖਾਤਾ",
+    "native.accountChat.reportTokens": "ਕੁੱਲ ਟੋਕਨ",
+    "native.accountChat.reportInput": "ਇਨਪੁੱਟ ਟੋਕਨ",
+    "native.accountChat.reportOutput": "ਆਉਟਪੁੱਟ ਟੋਕਨ",
+    "native.accountChat.reportModels": "AI ਮਾਡਲ ਅਨੁਸਾਰ",
+    "native.accountChat.reportPeriod": "ਮੌਜੂਦਾ ਮਿਆਦ",
+    "native.accountChat.reportLifetime": "ਸ਼ੁਰੂ ਤੋਂ ਹੁਣ ਤੱਕ",
+    "native.accountChat.reportToday": "ਅੱਜ (UTC)",
+    "native.accountChat.closeReport": "ਬੰਦ ਕਰੋ",
+    "native.accountChat.reportTitle": "ਬਕਾਇਆ ਅਤੇ ਵਰਤੋਂ",
+    "native.accountChat.reportAvailable": "AI ਲਈ ਉਪਲਬਧ ਰਕਮ",
+    "native.accountChat.reportExpires": "ਅਗਲੀ ਵਾਰ ਕ੍ਰੈਡਿਟ ਦੀ ਮਿਆਦ ਮੁੱਕਣ ਦਾ ਸਮਾਂ",
+    "native.accountChat.reportSettled": "ਵਰਤੋਂ ਦਾ ਅੰਤਿਮ ਖ਼ਰਚਾ",
+    "native.accountChat.reportPending": "ਆਰਜ਼ੀ ਤੌਰ ’ਤੇ ਰੋਕੀ ਹੋਈ ਰਕਮ",
+    "native.accountChat.reportOwn": "ਤੁਹਾਡੀ ਆਪਣੀ API ਕੁੰਜੀ ਨਾਲ ਅੱਜ ਦੀ ਵਰਤੋਂ (UTC)",
+    "native.accountChat.reportPrior": "OpenRouter ਦੇ ਬਜਟ ਵਿੱਚ ਪਿਛਲੇ ਦਿਨਾਂ (UTC) ਤੋਂ ਹਾਲੇ ਵੀ ਰੋਕੀ ਹੋਈ ਰਕਮ",
+    "native.accountChat.reportMissing": "ਡਾਟਾ ਉਪਲਬਧ ਨਹੀਂ ਹੈ"
   },
   "mobile": {
     "mobile_email": "ਈਮੇਲ",
@@ -69,7 +85,10 @@
     "mobile_device_pending": "ਬ੍ਰਾਊਜ਼ਰ ਵਿੱਚ ਡੀਵਾਈਸ ਨੂੰ ਮਨਜ਼ੂਰੀ ਦਿਓ। ਫਿਰ ਇੱਥੇ ਵਾਪਸ ਆ ਕੇ “ਸਾਈਨ ਇਨ ਕਰੋ” ਦੁਬਾਰਾ ਚੁਣੋ।",
     "mobile_account_security": "ਖਾਤੇ ਦੀ ਸੁਰੱਖਿਆ",
     "mobile_sign_in": "ਸਾਈਨ ਇਨ ਕਰੋ",
-    "mobile_save_history": "ਮੇਰੀਆਂ ਚੈਟਾਂ ਮੇਰੇ ਖਾਤੇ ਵਿੱਚ ਸੇਵ ਕਰੋ (ਲਾਜ਼ਮੀ)",
-    "mobile_otp": "ਈਮੇਲ ਰਾਹੀਂ ਮਿਲਿਆ ਕੋਡ"
+    "mobile_save_history": "ਚੈਟਾਂ ਤੁਹਾਡੇ ਖਾਤੇ ਵਿੱਚ ਆਪਣੇ ਆਪ ਸੇਵ ਹੋ ਜਾਂਦੀਆਂ ਹਨ। ਇਹ ਲਾਜ਼ਮੀ ਹੈ।",
+    "mobile_otp": "ਈਮੇਲ ਰਾਹੀਂ ਮਿਲਿਆ ਕੋਡ",
+    "mobile_computer_options": "ਤੁਸੀਂ ਜੁੜਿਆ ਹੋਇਆ ਕੰਪਿਊਟਰ (ਜਿਵੇਂ ਕਿ ਕਲਾਊਡ ਪੀਸੀ) ਵਰਤ ਸਕਦੇ ਹੋ ਜਾਂ StartupBot Desktop ਡਾਊਨਲੋਡ ਕਰ ਸਕਦੇ ਹੋ।",
+    "mobile_copy_link": "ਲਿੰਕ ਕਾਪੀ ਕਰੋ",
+    "mobile_computer_needed": "ਇਸ ਕੰਮ ਲਈ ਕੰਪਿਊਟਰ ਦੀ ਲੋੜ ਹੈ।"
   }
 }

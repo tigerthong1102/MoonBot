@@ -1,5 +1,5 @@
 {
-  "source": "1384e7d494d2a870715fbcc377cdabe3dc0d5e4f27a03c1bad9ece9f2244c5f9",
+  "source": "972910dec8c1bbbe1ee8882e7a7879a936301c99e8c996642eb573cf5e873daf",
   "desktop": {
     "brand.slogan": "Yakha ithimba lakho le-AI",
     "native.accountChat.deviceLogin": "Bhalisa noma ungene ngemvume",
@@ -10,7 +10,7 @@
     "native.accountChat.legacyCode": "Thumela ikhodi nge-imeyili (kuma-akhawunti angenayo iphasiwedi kuphela)",
     "native.accountChat.accountSecurity": "Ukuvikeleka kwe-akhawunti",
     "personalInbox.signIn": "Ngena ngemvume",
-    "native.accountChat.saving": "Londoloza izingxoxo ku-akhawunti yami (kuyadingeka)",
+    "native.accountChat.saving": "Izingxoxo zigcinwa ngokuzenzakalelayo ku-akhawunti yakho. Lokhu kuyimpoqo.",
     "native.accountChat.codeLabel": "Ikhodi ye-imeyili",
     "cloudBuy.signIn.codeLabel": "Faka ikhodi enamadijithi angu-8 ethunyelwe ekhelini elithi {email}",
     "cloudBuy.signIn.invalidEmail": "Faka ikheli le-imeyili elifana nelithi name@example.com.",
@@ -52,7 +52,23 @@
     "native.accountChat.confirm": "Uyafuna ukuphuma ngemvume kule khompuyutha? Lokhu kungamisa okwesikhashana imisebenzi ye-AI ehlelelwe izikhathi ezithile ku-akhawunti yakho. Uma ufuna ukuqeda le seshini ekule khompuyutha kuphela, vala iwindi.",
     "native.accountChat.opening": "Vula lesi senzo efonini yakho.",
     "native.accountChat.empty": "Qala ingxoxo lapha noma efonini yakho.",
-    "native.menu.accountChat": "I-akhawunti yeselula"
+    "native.menu.accountChat": "I-akhawunti yeselula",
+    "native.accountChat.reportTokens": "Amathokheni esewonke",
+    "native.accountChat.reportInput": "Amathokheni angenayo",
+    "native.accountChat.reportOutput": "Amathokheni aphumayo",
+    "native.accountChat.reportModels": "Ngemodeli ye-AI",
+    "native.accountChat.reportPeriod": "Isikhathi samanje",
+    "native.accountChat.reportLifetime": "Kusukela ekuqaleni",
+    "native.accountChat.reportToday": "Namuhla (UTC)",
+    "native.accountChat.closeReport": "Vala",
+    "native.accountChat.reportTitle": "Ibhalansi nokusetshenziswa",
+    "native.accountChat.reportAvailable": "Imali etholakalayo yokusebenzisa i-AI",
+    "native.accountChat.reportExpires": "Ikhredithi elandelayo izophelelwa yisikhathi",
+    "native.accountChat.reportSettled": "Izindleko zokusetshenziswa eziqinisekisiwe",
+    "native.accountChat.reportPending": "Imali ebanjwe okwesikhashana",
+    "native.accountChat.reportOwn": "Ukusetshenziswa kokhiye wakho we-API namuhla (UTC)",
+    "native.accountChat.reportPrior": "Imali esabanjwe yi-OpenRouter kusukela ngaphambi kwanamuhla (UTC)",
+    "native.accountChat.reportMissing": "Idatha ayitholakali"
   },
   "mobile": {
     "mobile_email": "I-imeyili",
@@ -69,7 +85,10 @@
     "mobile_device_pending": "Gunyaza idivayisi esipheqululini sakho, bese ubuyela lapha ukhethe okuthi “Ngena ngemvume” futhi.",
     "mobile_account_security": "Ukuvikeleka kwe-akhawunti",
     "mobile_sign_in": "Ngena ngemvume",
-    "mobile_save_history": "Londoloza izingxoxo ku-akhawunti yami (kuyadingeka)",
-    "mobile_otp": "Ikhodi ye-imeyili"
+    "mobile_save_history": "Izingxoxo zigcinwa ngokuzenzakalelayo ku-akhawunti yakho. Lokhu kuyimpoqo.",
+    "mobile_otp": "Ikhodi ye-imeyili",
+    "mobile_computer_options": "Ungasebenzisa ikhompyutha exhunyiwe (kuhlanganise nekhompyutha esefwini) noma ulande i-StartupBot Desktop.",
+    "mobile_copy_link": "Kopisha isixhumanisi",
+    "mobile_computer_needed": "Lo msebenzi udinga ikhompyutha."
   }
 }

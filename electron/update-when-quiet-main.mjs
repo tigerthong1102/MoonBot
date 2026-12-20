@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // What tells a quiet moment for a downloaded update, from Electron and from the servers this app's window talks to.
 import { BACKGROUND_HEADERS } from "./cloud-power.mjs";
 

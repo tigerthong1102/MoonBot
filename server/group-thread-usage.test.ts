@@ -154,8 +154,16 @@ describe("group thread accounting", () => {
     const usage = load(dir).forThread("room")!;
     expect(usage.cachedInput).toBeUndefined();
     expect(usage.lastTurn?.cachedInput).toBe(80);
-    expect(usage.costUsd).toBe(0.02);
+    expect(usage.costUsd).toBeNull();
     expect(usage.input).toBe(300);
+  });
+
+  it("does not advertise a partial amount across months or after a restart", () => {
+    write("2026-09", [row("2026-09-01", { costUsd: null })]);
+    write("2026-10", [row("2026-10-01")]);
+    for (const reader of [load(dir), load(dir)]) {
+      expect(reader.forThread("room")).toMatchObject({ costUsd: null, turns: 2, lastTurn: { costUsd: 0.01 } });
+    }
   });
 
   it("returns independent snapshots and handles absent ledgers", () => {

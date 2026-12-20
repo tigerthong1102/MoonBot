@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { addHeldSecretScrubber, HELD_SECRET_MASK } from "../../shared/redact.ts";
 import { describe, expect, it } from "vitest";
 

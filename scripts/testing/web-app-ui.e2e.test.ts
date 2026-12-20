@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Production UI and browser installability, in an owned disposable profile.
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";

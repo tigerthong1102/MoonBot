@@ -358,6 +358,125 @@
         }
       }
     },
+    "sendDisclosure": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share messages, files and context with your AI providers and tools for this connection?"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cho phép chia sẻ tin nhắn, tệp và ngữ cảnh với nhà cung cấp AI và công cụ của bạn trong kết nối này?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nachrichten, Dateien und Kontext für diese Verbindung mit deinen KI-Anbietern und Tools teilen?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Compartir mensajes, archivos y contexto con tus proveedores y herramientas de IA durante esta conexión?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Partager les messages, les fichiers et le contexte avec vos fournisseurs et outils d’IA pour cette connexion ?"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Condividere messaggi, file e contesto con i tuoi fornitori e strumenti di IA per questa connessione?"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Udostępnić wiadomości, pliki i kontekst Twoim dostawcom usług AI i narzędziom w ramach tego połączenia?"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compartilhar mensagens, arquivos e contexto com seus provedores e ferramentas de IA nesta conexão?"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Передавати повідомлення, файли й контекст вашим постачальникам послуг ШІ та інструментам для цього з’єднання?"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Передавать сообщения, файлы и контекст вашим поставщикам ИИ и инструментам в рамках этого подключения?"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu bağlantıda mesajlar, dosyalar ve bağlam yapay zekâ sağlayıcılarınız ve araçlarınızla paylaşılsın mı?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この接続のために、ご利用のAIプロバイダーおよびツールとメッセージ、ファイル、コンテキストを共有しますか？"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이번 연결에 한해 이용 중인 AI 제공업체 및 도구와 메시지, 파일, 컨텍스트를 공유할까요?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "允许在此次连接中与所用的 AI 提供商和工具共享消息、文件和上下文吗？"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "允許在此次連線中與所用的 AI 供應商和工具分享訊息、檔案和上下文嗎？"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bagikan pesan, file, dan konteks kepada penyedia dan alat AI Anda selama koneksi ini?"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "इस कनेक्शन के लिए अपने एआई प्रदाताओं और टूल के साथ संदेश, फ़ाइलें और संदर्भ शेयर करें?"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "แชร์ข้อความ ไฟล์ และบริบทกับผู้ให้บริการและเครื่องมือ AI ของคุณสำหรับการเชื่อมต่อนี้ไหม"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "آیا اجازه می‌دهید فقط برای این اتصال، پیام‌ها، فایل‌ها و اطلاعات زمینه‌ای با ارائه‌دهندگان و ابزارهای هوش مصنوعی شما به اشتراک گذاشته شوند؟"
+          }
+        }
+      }
+    },
     "allowAndSend": {
       "extractionState": "manual",
       "localizations": {

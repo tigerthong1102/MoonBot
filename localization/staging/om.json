@@ -1,5 +1,5 @@
 {
-  "source": "1384e7d494d2a870715fbcc377cdabe3dc0d5e4f27a03c1bad9ece9f2244c5f9",
+  "source": "972910dec8c1bbbe1ee8882e7a7879a936301c99e8c996642eb573cf5e873daf",
   "desktop": {
     "brand.slogan": "Garee AI keessan ijaaraa",
     "native.accountChat.deviceLogin": "Galmaaʼaa ykn herrega keessan seenaa",
@@ -10,7 +10,7 @@
     "native.accountChat.legacyCode": "Koodii imeeliidhaan ergaa (herregoota jecha iccitii hin qabne qofaaf)",
     "native.accountChat.accountSecurity": "Nageenya herregaa",
     "personalInbox.signIn": "Herrega keessan seenaa",
-    "native.accountChat.saving": "Haasawwan herrega koo keessatti olkaaʼaa (dirqama)",
+    "native.accountChat.saving": "Haasawwan ofumaan herrega keessan keessatti kuufamu. Kun dirqama.",
     "native.accountChat.codeLabel": "Koodii imeelii",
     "cloudBuy.signIn.codeLabel": "Koodii dijiitii 8 qabu kan gara {email} ergame galchaa",
     "cloudBuy.signIn.invalidEmail": "Teessoo imeelii akka name@example.com galchaa.",
@@ -52,7 +52,23 @@
     "native.accountChat.confirm": "Kompiitara kana irratti herrega keessan keessaa baʼuu barbaadduu? Kun hojiiwwan AI herrega keessan irratti yeroon isaanii saganteeffame yeroodhaaf dhaabuu dandaʼa. Kompiitara kana irratti yeroo itti fayyadamaa kana qofa xumuruuf foddaa cufaa.",
     "native.accountChat.opening": "Gocha kana bilbila keessan irratti banaa.",
     "native.accountChat.empty": "Asitti ykn bilbila keessan irratti haasawa jalqabaa.",
-    "native.menu.accountChat": "Herrega appii bilbilaa"
+    "native.menu.accountChat": "Herrega appii bilbilaa",
+    "native.accountChat.reportTokens": "Idaʼama tookanootaa",
+    "native.accountChat.reportInput": "Tookanoota galtee",
+    "native.accountChat.reportOutput": "Tookanoota baʼii",
+    "native.accountChat.reportModels": "Akka moodeela AItti",
+    "native.accountChat.reportPeriod": "Yeroo ammaa",
+    "native.accountChat.reportLifetime": "Jalqabaa kaasee",
+    "native.accountChat.reportToday": "Harʼa (UTC)",
+    "native.accountChat.closeReport": "Cufaa",
+    "native.accountChat.reportTitle": "Haftee fi itti fayyadama",
+    "native.accountChat.reportAvailable": "Maallaqa sammuu namtolcheef jiru",
+    "native.accountChat.reportExpires": "Yeroo itti aanu kan kiriiditiin itti dhumu",
+    "native.accountChat.reportSettled": "Baasii itti fayyadamaa mirkanaaʼe",
+    "native.accountChat.reportPending": "Maallaqa yeroo muraasaaf qabame",
+    "native.accountChat.reportOwn": "Itti fayyadama harʼaa furtuu API mataa keessaniin (UTC)",
+    "native.accountChat.reportPrior": "Maallaqa OpenRouter harʼa dura (UTC) qabee hanga ammaatti hin gadhiifne",
+    "native.accountChat.reportMissing": "Daataan hin argamu"
   },
   "mobile": {
     "mobile_email": "Imeelii",
@@ -69,7 +85,10 @@
     "mobile_device_pending": "Biraawzarii keessan keessatti meeshaa kanaaf hayyama kennaa. Achiis asitti deebiʼaatii “Herrega keessan seenaa” irra deebiʼaa filadhaa.",
     "mobile_account_security": "Nageenya herregaa",
     "mobile_sign_in": "Herrega keessan seenaa",
-    "mobile_save_history": "Haasawwan herrega koo keessatti olkaaʼaa (dirqama)",
-    "mobile_otp": "Koodii imeelii"
+    "mobile_save_history": "Haasawwan ofumaan herrega keessan keessatti kuufamu. Kun dirqama.",
+    "mobile_otp": "Koodii imeelii",
+    "mobile_computer_options": "Kompiitara walqabate (kompiitara duumessaa dabalatee) fayyadamuu ykn StartupBot Desktop buufachuu dandeessu.",
+    "mobile_copy_link": "Geessituu garagalchaa",
+    "mobile_computer_needed": "Hojii kanaaf kompiitarri barbaachisa."
   }
 }

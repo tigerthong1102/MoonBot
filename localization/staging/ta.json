@@ -1,5 +1,5 @@
 {
-  "source": "1384e7d494d2a870715fbcc377cdabe3dc0d5e4f27a03c1bad9ece9f2244c5f9",
+  "source": "972910dec8c1bbbe1ee8882e7a7879a936301c99e8c996642eb573cf5e873daf",
   "desktop": {
     "brand.slogan": "உங்கள் AI குழுவை உருவாக்குங்கள்",
     "native.accountChat.deviceLogin": "பதிவு செய்யவும் அல்லது உள்நுழையவும்",
@@ -10,7 +10,7 @@
     "native.accountChat.legacyCode": "மின்னஞ்சலில் குறியீட்டை அனுப்பவும் (கடவுச்சொல் இல்லாத கணக்குகளுக்கு மட்டும்)",
     "native.accountChat.accountSecurity": "கணக்குப் பாதுகாப்பு",
     "personalInbox.signIn": "உள்நுழையவும்",
-    "native.accountChat.saving": "என் கணக்கில் அரட்டைகளைச் சேமிக்கவும் (கட்டாயம்)",
+    "native.accountChat.saving": "உரையாடல்கள் உங்கள் கணக்கில் தானாகச் சேமிக்கப்படும். இது கட்டாயம்.",
     "native.accountChat.codeLabel": "மின்னஞ்சல் குறியீடு",
     "cloudBuy.signIn.codeLabel": "{email} முகவரிக்கு அனுப்பிய 8 இலக்கக் குறியீட்டை உள்ளிடவும்",
     "cloudBuy.signIn.invalidEmail": "name@example.com போன்ற மின்னஞ்சல் முகவரியை உள்ளிடவும்.",
@@ -52,7 +52,23 @@
     "native.accountChat.confirm": "இந்தக் கணினியில் கணக்கிலிருந்து வெளியேற வேண்டுமா? இதனால் உங்கள் கணக்கில் திட்டமிடப்பட்ட AI பணிகள் தற்காலிகமாக நிறுத்தப்படலாம். இந்தக் கணினியில் தற்போதைய அமர்வை மட்டும் முடிக்க, கணக்கிலிருந்து வெளியேறாமல் சாளரத்தை மூடவும்.",
     "native.accountChat.opening": "இந்தச் செயலை மொபைலில் திறக்கவும்.",
     "native.accountChat.empty": "இங்கே அல்லது மொபைலில் அரட்டையைத் தொடங்கவும்.",
-    "native.menu.accountChat": "மொபைல் கணக்கு"
+    "native.menu.accountChat": "மொபைல் கணக்கு",
+    "native.accountChat.reportTokens": "மொத்த டோக்கன்கள்",
+    "native.accountChat.reportInput": "உள்ளீட்டு டோக்கன்கள்",
+    "native.accountChat.reportOutput": "வெளியீட்டு டோக்கன்கள்",
+    "native.accountChat.reportModels": "AI மாதிரி வாரியாக",
+    "native.accountChat.reportPeriod": "நடப்புக் காலம்",
+    "native.accountChat.reportLifetime": "தொடக்கம் முதல்",
+    "native.accountChat.reportToday": "இன்று (UTC)",
+    "native.accountChat.closeReport": "மூடவும்",
+    "native.accountChat.reportTitle": "இருப்பும் பயன்பாடும்",
+    "native.accountChat.reportAvailable": "AI பயன்பாட்டுக்கான இருப்பு",
+    "native.accountChat.reportExpires": "கிரெடிட் அடுத்து காலாவதியாகும் நேரம்",
+    "native.accountChat.reportSettled": "இறுதி செய்யப்பட்ட பயன்பாட்டுக் கட்டணம்",
+    "native.accountChat.reportPending": "தற்காலிகமாக நிறுத்தி வைக்கப்பட்ட தொகை",
+    "native.accountChat.reportOwn": "உங்கள் சொந்த API விசையின் இன்றைய பயன்பாடு (UTC)",
+    "native.accountChat.reportPrior": "இன்று (UTC) தொடங்கும் முன்பே OpenRouter-க்காக ஒதுக்கப்பட்டு இன்னும் விடுவிக்கப்படாத தொகை",
+    "native.accountChat.reportMissing": "தரவு கிடைக்கவில்லை"
   },
   "mobile": {
     "mobile_email": "மின்னஞ்சல்",
@@ -69,7 +85,10 @@
     "mobile_device_pending": "உலாவியில் சாதனத்திற்கு ஒப்புதல் அளிக்கவும். பிறகு இங்கே திரும்பி வந்து “உள்நுழையவும்” என்பதை மீண்டும் தேர்ந்தெடுக்கவும்.",
     "mobile_account_security": "கணக்குப் பாதுகாப்பு",
     "mobile_sign_in": "உள்நுழையவும்",
-    "mobile_save_history": "என் கணக்கில் அரட்டைகளைச் சேமிக்கவும் (கட்டாயம்)",
-    "mobile_otp": "மின்னஞ்சல் குறியீடு"
+    "mobile_save_history": "உரையாடல்கள் உங்கள் கணக்கில் தானாகச் சேமிக்கப்படும். இது கட்டாயம்.",
+    "mobile_otp": "மின்னஞ்சல் குறியீடு",
+    "mobile_computer_options": "கிளவுட் பிசி உட்பட இணைக்கப்பட்ட கணினியைப் பயன்படுத்தலாம் அல்லது StartupBot Desktop செயலியைப் பதிவிறக்கலாம்.",
+    "mobile_copy_link": "இணைப்பை நகலெடுக்கவும்",
+    "mobile_computer_needed": "இந்தப் பணிக்குக் கணினி தேவை."
   }
 }

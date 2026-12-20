@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Adapted from packages/client-runtime/src/connection/diagnosis.ts at commit abc0fde5, MIT License, Copyright (c) 2026
 // T3 Tools Inc. (full text in third_party/t3-code/LICENSE); modified: the steps are this computer's own (phone link,
 // account, relay, the phone's way in) read from the state the desktop already holds, every line is localised, and the

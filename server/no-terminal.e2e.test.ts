@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A real server booted as a Cloud home, with a chat-only model (openai-compat, against an in-process stub that records
 // what it is sent) beside Claude (the fake CLI, which dumps its turn). Case A as it happened: a bot moved to a chat-only
 // model runs its routine, tries to run its script, and tells the person in its own words; the app says the real reason.

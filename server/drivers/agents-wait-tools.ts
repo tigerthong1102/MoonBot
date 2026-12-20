@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { WAIT_HOURS, WAIT_KINDS } from "../../shared/waits.ts";
 import type { ToolCallContext, ToolCallResult } from "./agents-call.ts";
 import type { Json } from "./agents-client.ts";

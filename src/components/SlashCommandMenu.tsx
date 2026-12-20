@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import type { RefObject } from "react";
 import { BookOpen, GitFork, MessageCircleQuestion, Sparkles, Target } from "lucide-react";
 import { cn } from "@/lib/cn";

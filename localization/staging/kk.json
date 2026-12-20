@@ -1,5 +1,5 @@
 {
-  "source": "1384e7d494d2a870715fbcc377cdabe3dc0d5e4f27a03c1bad9ece9f2244c5f9",
+  "source": "972910dec8c1bbbe1ee8882e7a7879a936301c99e8c996642eb573cf5e873daf",
   "desktop": {
     "brand.slogan": "Жасанды интеллект командаңызды құрыңыз",
     "native.accountChat.deviceLogin": "Тіркелу немесе кіру",
@@ -10,7 +10,7 @@
     "native.accountChat.legacyCode": "Кодты эл. поштаға жіберу (құпиясөзі жоқ есептік жазбаларға ғана)",
     "native.accountChat.accountSecurity": "Есептік жазба қауіпсіздігі",
     "personalInbox.signIn": "Кіру",
-    "native.accountChat.saving": "Чаттарды есептік жазбамда сақтау (міндетті)",
+    "native.accountChat.saving": "Чаттар аккаунтыңызда автоматты түрде сақталады. Оларды сақтау міндетті.",
     "native.accountChat.codeLabel": "Электрондық поштаға келген код",
     "cloudBuy.signIn.codeLabel": "{email} мекенжайына жіберілген 8 цифрдан тұратын кодты енгізіңіз",
     "cloudBuy.signIn.invalidEmail": "Электрондық пошта мекенжайын енгізіңіз. Мысалы, name@example.com.",
@@ -52,7 +52,23 @@
     "native.accountChat.confirm": "Осы компьютерде есептік жазбаңыздан шығасыз ба? Бұл есептік жазбаңыздағы жоспарланған ЖИ тапсырмаларын уақытша тоқтатуы мүмкін. Осы компьютердегі ағымдағы сеансты ғана аяқтағыңыз келсе, терезені жабыңыз.",
     "native.accountChat.opening": "Бұл әрекетті телефоныңызда ашыңыз.",
     "native.accountChat.empty": "Чатты осында немесе телефоныңызда бастаңыз.",
-    "native.menu.accountChat": "Мобильді есептік жазба"
+    "native.menu.accountChat": "Мобильді есептік жазба",
+    "native.accountChat.reportTokens": "Жалпы токен саны",
+    "native.accountChat.reportInput": "Кіріс токендері",
+    "native.accountChat.reportOutput": "Шығыс токендері",
+    "native.accountChat.reportModels": "Модель бойынша",
+    "native.accountChat.reportPeriod": "Ағымдағы кезең",
+    "native.accountChat.reportLifetime": "Барлық уақыт",
+    "native.accountChat.reportToday": "Бүгін (UTC)",
+    "native.accountChat.closeReport": "Жабу",
+    "native.accountChat.reportTitle": "Қаражат қалдығы мен пайдалану",
+    "native.accountChat.reportAvailable": "Жасанды интеллектке қолжетімді қаражат",
+    "native.accountChat.reportExpires": "Келесі кредиттің мерзімі аяқталатын уақыт",
+    "native.accountChat.reportSettled": "Пайдаланудың түпкілікті құны",
+    "native.accountChat.reportPending": "Уақытша бұғатталған сома",
+    "native.accountChat.reportOwn": "Бүгін өз API кілтіңізбен пайдалану (UTC)",
+    "native.accountChat.reportPrior": "OpenRouter жүйесінде алдыңғы күндерден (UTC) бері бұғаттаулы тұрған сома",
+    "native.accountChat.reportMissing": "Деректер қолжетімсіз"
   },
   "mobile": {
     "mobile_email": "Электрондық пошта",
@@ -69,7 +85,10 @@
     "mobile_device_pending": "Браузерде құрылғыға рұқсат беріңіз. Содан кейін осында оралып, «Кіру» түймесін қайта басыңыз.",
     "mobile_account_security": "Есептік жазба қауіпсіздігі",
     "mobile_sign_in": "Кіру",
-    "mobile_save_history": "Чаттарды есептік жазбамда сақтау (міндетті)",
-    "mobile_otp": "Электрондық поштаға келген код"
+    "mobile_save_history": "Чаттар аккаунтыңызда автоматты түрде сақталады. Оларды сақтау міндетті.",
+    "mobile_otp": "Электрондық поштаға келген код",
+    "mobile_computer_options": "Қосылған компьютерді (соның ішінде бұлттық компьютерді) пайдалана аласыз немесе StartupBot Desktop қолданбасын жүктеп ала аласыз.",
+    "mobile_copy_link": "Сілтемені көшіру",
+    "mobile_computer_needed": "Бұл тапсырманы орындау үшін компьютер қажет."
   }
 }

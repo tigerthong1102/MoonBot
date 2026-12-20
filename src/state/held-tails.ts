@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { useCallback, useSyncExternalStore } from "react";
 import { selectedOwner, shortHeld } from "./message-history";
 import type { Action, AppState, Message } from "./store";

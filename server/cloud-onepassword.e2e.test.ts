@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A real server started the way a Cloud home's root supervisor starts it: the environment is what cloudHomeChildEnvironments
 // hands the server from the image's ENV, and the secrets come over the launcher's pipe. The 1Password SDK is a fake kept
 // where the image keeps the real one, in the native-module tree OMB_DUCKDB_DIR names. Disposable home; no network.

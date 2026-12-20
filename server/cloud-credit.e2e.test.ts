@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // One stub plays the Admin's relay: an OpenAI-compatible API (chat completions and models), nothing Anthropic-shaped.
 // Disposable home; a synthetic Claude CLI for the person's own engine; no network.
 import { randomBytes } from "node:crypto";

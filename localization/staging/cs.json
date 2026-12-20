@@ -1,5 +1,5 @@
 {
-  "source": "1384e7d494d2a870715fbcc377cdabe3dc0d5e4f27a03c1bad9ece9f2244c5f9",
+  "source": "972910dec8c1bbbe1ee8882e7a7879a936301c99e8c996642eb573cf5e873daf",
   "desktop": {
     "brand.slogan": "Sestavte si vlastní tým agentů AI",
     "native.accountChat.deviceLogin": "Vytvořit účet nebo se přihlásit",
@@ -10,7 +10,7 @@
     "native.accountChat.legacyCode": "Odeslat kód e-mailem (jen pro účty bez hesla)",
     "native.accountChat.accountSecurity": "Zabezpečení účtu",
     "personalInbox.signIn": "Přihlásit se",
-    "native.accountChat.saving": "Ukládat chaty na můj účet (povinné)",
+    "native.accountChat.saving": "Chaty se automaticky ukládají do vašeho účtu. Ukládání je povinné.",
     "native.accountChat.codeLabel": "Kód z e-mailu",
     "cloudBuy.signIn.codeLabel": "Zadejte osmimístný číselný kód zaslaný na adresu {email}",
     "cloudBuy.signIn.invalidEmail": "Zadejte e-mailovou adresu, například name@example.com.",
@@ -52,7 +52,23 @@
     "native.accountChat.confirm": "Odhlásit se na tomto počítači? Tím se můžou pozastavit naplánované úlohy AI na vašem účtu. Pokud chcete ukončit jen tuto místní relaci, zavřete okno bez odhlášení.",
     "native.accountChat.opening": "Otevřete tuto akci v telefonu.",
     "native.accountChat.empty": "Začněte chat tady nebo v telefonu.",
-    "native.menu.accountChat": "Mobilní účet"
+    "native.menu.accountChat": "Mobilní účet",
+    "native.accountChat.reportTokens": "Celkem tokenů",
+    "native.accountChat.reportInput": "Vstupní tokeny",
+    "native.accountChat.reportOutput": "Výstupní tokeny",
+    "native.accountChat.reportModels": "Podle modelu",
+    "native.accountChat.reportPeriod": "Aktuální období",
+    "native.accountChat.reportLifetime": "Od začátku",
+    "native.accountChat.reportToday": "Dnes (UTC)",
+    "native.accountChat.closeReport": "Zavřít",
+    "native.accountChat.reportTitle": "Zůstatek a využití",
+    "native.accountChat.reportAvailable": "Dostupný zůstatek pro AI",
+    "native.accountChat.reportExpires": "Nejbližší konec platnosti kreditu",
+    "native.accountChat.reportSettled": "Vyúčtované náklady na využití",
+    "native.accountChat.reportPending": "Dočasně blokovaná částka",
+    "native.accountChat.reportOwn": "Dnešní využití s vlastním klíčem API (UTC)",
+    "native.accountChat.reportPrior": "Částky z doby před dneškem (UTC), které OpenRouter stále blokuje",
+    "native.accountChat.reportMissing": "Údaje nejsou k dispozici"
   },
   "mobile": {
     "mobile_legacy_code": "Kód zaslaný e-mailem lze použít jen u účtů bez hesla.",
@@ -69,7 +85,10 @@
     "mobile_device_pending": "Schvalte zařízení v prohlížeči, pak se sem vraťte a znovu vyberte „Přihlásit se“.",
     "mobile_account_security": "Zabezpečení účtu",
     "mobile_sign_in": "Přihlásit se",
-    "mobile_save_history": "Ukládat chaty na můj účet (povinné)",
-    "mobile_otp": "Kód z e-mailu"
+    "mobile_save_history": "Chaty se automaticky ukládají do vašeho účtu. Ukládání je povinné.",
+    "mobile_otp": "Kód z e-mailu",
+    "mobile_computer_options": "Můžete použít připojený počítač, včetně počítače v cloudu, nebo si stáhnout StartupBot Desktop.",
+    "mobile_copy_link": "Kopírovat odkaz",
+    "mobile_computer_needed": "K této úloze potřebujete počítač."
   }
 }

@@ -1,5 +1,5 @@
 {
-  "source": "1384e7d494d2a870715fbcc377cdabe3dc0d5e4f27a03c1bad9ece9f2244c5f9",
+  "source": "972910dec8c1bbbe1ee8882e7a7879a936301c99e8c996642eb573cf5e873daf",
   "desktop": {
     "brand.slogan": "أنشئ فريق الذكاء الاصطناعي الخاص بك",
     "native.accountChat.deviceLogin": "إنشاء حساب أو تسجيل الدخول",
@@ -10,7 +10,7 @@
     "native.accountChat.legacyCode": "إرسال رمز عبر البريد الإلكتروني (فقط للحسابات التي ليس لها كلمة مرور)",
     "native.accountChat.accountSecurity": "أمان الحساب",
     "personalInbox.signIn": "تسجيل الدخول",
-    "native.accountChat.saving": "حفظ المحادثات في حسابي (مطلوب)",
+    "native.accountChat.saving": "تُحفظ المحادثات تلقائيًا في حسابك. الحفظ إلزامي.",
     "native.accountChat.codeLabel": "رمز عبر البريد الإلكتروني",
     "cloudBuy.signIn.codeLabel": "أدخل الرمز المكوّن من 8 أرقام المُرسَل إلى {email}",
     "cloudBuy.signIn.invalidEmail": "أدخل عنوان بريد إلكتروني مثل name@example.com.",
@@ -52,7 +52,23 @@
     "native.accountChat.confirm": "هل تريد تسجيل الخروج من هذا الكمبيوتر؟ قد يؤدي ذلك إلى إيقاف مهام الذكاء الاصطناعي المجدولة في حسابك مؤقتًا. لإنهاء هذه الجلسة المحلية فقط، أغلق النافذة بدلًا من تسجيل الخروج.",
     "native.accountChat.opening": "افتح هذا الإجراء على هاتفك.",
     "native.accountChat.empty": "ابدأ محادثة هنا أو على هاتفك.",
-    "native.menu.accountChat": "حساب الهاتف"
+    "native.menu.accountChat": "حساب الهاتف",
+    "native.accountChat.reportTokens": "إجمالي الرموز",
+    "native.accountChat.reportInput": "رموز الإدخال",
+    "native.accountChat.reportOutput": "رموز الإخراج",
+    "native.accountChat.reportModels": "حسب النموذج",
+    "native.accountChat.reportPeriod": "الفترة الحالية",
+    "native.accountChat.reportLifetime": "منذ البداية",
+    "native.accountChat.reportToday": "اليوم (UTC)",
+    "native.accountChat.closeReport": "إغلاق",
+    "native.accountChat.reportTitle": "الرصيد والاستهلاك",
+    "native.accountChat.reportAvailable": "الرصيد المتاح للذكاء الاصطناعي",
+    "native.accountChat.reportExpires": "أقرب موعد لانتهاء صلاحية الرصيد",
+    "native.accountChat.reportSettled": "تكلفة الاستخدام النهائية",
+    "native.accountChat.reportPending": "مبلغ محجوز مؤقتًا",
+    "native.accountChat.reportOwn": "استخدام مفتاح API الخاص بك اليوم (UTC)",
+    "native.accountChat.reportPrior": "مبالغ لا تزال محجوزة لدى OpenRouter منذ ما قبل اليوم (UTC)",
+    "native.accountChat.reportMissing": "البيانات غير متاحة"
   },
   "mobile": {
     "mobile_legacy_code": "الرمز عبر البريد الإلكتروني متاح فقط للحسابات التي ليس لها كلمة مرور.",
@@ -69,7 +85,10 @@
     "mobile_device_pending": "وافِق في المتصفح على طلب تسجيل الدخول من هذا الجهاز، ثم عُد إلى هنا واختر «تسجيل الدخول» مرة أخرى.",
     "mobile_account_security": "أمان الحساب",
     "mobile_sign_in": "تسجيل الدخول",
-    "mobile_save_history": "حفظ المحادثات في حسابي (مطلوب)",
-    "mobile_otp": "رمز عبر البريد الإلكتروني"
+    "mobile_save_history": "تُحفظ المحادثات تلقائيًا في حسابك. الحفظ إلزامي.",
+    "mobile_otp": "رمز عبر البريد الإلكتروني",
+    "mobile_computer_options": "يمكنك استخدام كمبيوتر متصل، بما في ذلك كمبيوتر سحابي، أو تنزيل StartupBot Desktop.",
+    "mobile_copy_link": "نسخ الرابط",
+    "mobile_computer_needed": "تتطلب هذه المهمة كمبيوترًا."
   }
 }

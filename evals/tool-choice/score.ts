@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 export interface ToolChoiceCase {
   id: string;
   /** Any of these counts: picking one directly, or reaching it through use_tool. */

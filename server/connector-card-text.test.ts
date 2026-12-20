@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { describe, expect, it } from "vitest";
 
 import { connectorCardDescription, connectorCardText, signInCardText } from "./connector-card-text.ts";

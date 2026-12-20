@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { chiefRole } from "@/lib/chief-role";
 import { Crown } from "lucide-react";
 import type { Bot } from "@/state/store";

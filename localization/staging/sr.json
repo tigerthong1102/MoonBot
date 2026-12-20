@@ -1,5 +1,5 @@
 {
-  "source": "1384e7d494d2a870715fbcc377cdabe3dc0d5e4f27a03c1bad9ece9f2244c5f9",
+  "source": "972910dec8c1bbbe1ee8882e7a7879a936301c99e8c996642eb573cf5e873daf",
   "desktop": {
     "brand.slogan": "Саставите свој тим агената вештачке интелигенције",
     "native.accountChat.deviceLogin": "Регистрација или пријава",
@@ -10,7 +10,7 @@
     "native.accountChat.legacyCode": "Пошаљи код имејлом (само за налоге без лозинке)",
     "native.accountChat.accountSecurity": "Безбедност корисничког налога",
     "personalInbox.signIn": "Пријава",
-    "native.accountChat.saving": "Сачувај разговоре на мом налогу (обавезно)",
+    "native.accountChat.saving": "Разговори се аутоматски чувају на вашем налогу. Чување је обавезно.",
     "native.accountChat.codeLabel": "Код из имејла",
     "cloudBuy.signIn.codeLabel": "Унесите осмоцифрени код послат на адресу {email}",
     "cloudBuy.signIn.invalidEmail": "Унесите имејл адресу, на пример name@example.com.",
@@ -52,7 +52,23 @@
     "native.accountChat.confirm": "Желите ли да се одјавите на овом рачунару? То може привремено да заустави заказане задатке вештачке интелигенције на вашем налогу. Ако желите да завршите само ову локалну сесију, затворите прозор без одјаве.",
     "native.accountChat.opening": "Отворите ову радњу на телефону.",
     "native.accountChat.empty": "Започните разговор овде или на телефону.",
-    "native.menu.accountChat": "Мобилни налог"
+    "native.menu.accountChat": "Мобилни налог",
+    "native.accountChat.reportTokens": "Укупно токена",
+    "native.accountChat.reportInput": "Улазни токени",
+    "native.accountChat.reportOutput": "Излазни токени",
+    "native.accountChat.reportModels": "По моделу",
+    "native.accountChat.reportPeriod": "Текући период",
+    "native.accountChat.reportLifetime": "Од почетка",
+    "native.accountChat.reportToday": "Данас (UTC)",
+    "native.accountChat.closeReport": "Затвори",
+    "native.accountChat.reportTitle": "Стање и потрошња",
+    "native.accountChat.reportAvailable": "Доступно за вештачку интелигенцију",
+    "native.accountChat.reportExpires": "Следећи истек кредита",
+    "native.accountChat.reportSettled": "Обрачуната потрошња",
+    "native.accountChat.reportPending": "Привремено резервисан износ",
+    "native.accountChat.reportOwn": "Данашња потрошња са сопственим API кључем (UTC)",
+    "native.accountChat.reportPrior": "Износи из претходних дана (UTC) које OpenRouter још држи резервисаним",
+    "native.accountChat.reportMissing": "Подаци нису доступни"
   },
   "mobile": {
     "mobile_legacy_code": "Код послат имејлом можете да користите само за налоге без лозинке.",
@@ -69,7 +85,10 @@
     "mobile_device_pending": "Одобрите уређај у прегледачу, па се вратите овде и поново изаберите „Пријава“.",
     "mobile_account_security": "Безбедност корисничког налога",
     "mobile_sign_in": "Пријава",
-    "mobile_save_history": "Сачувај разговоре на мом налогу (обавезно)",
-    "mobile_otp": "Код из имејла"
+    "mobile_save_history": "Разговори се аутоматски чувају на вашем налогу. Чување је обавезно.",
+    "mobile_otp": "Код из имејла",
+    "mobile_computer_options": "Можете да користите повезани рачунар (укључујући рачунар у облаку) или да преузмете StartupBot Desktop.",
+    "mobile_copy_link": "Копирај везу",
+    "mobile_computer_needed": "За овај задатак је потребан рачунар."
   }
 }

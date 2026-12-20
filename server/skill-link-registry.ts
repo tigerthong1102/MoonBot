@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { lstatSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { z } from "zod";

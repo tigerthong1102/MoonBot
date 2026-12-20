@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Run with `pnpm exec electron scripts/smoke-approval-modes.cjs`.
 // Exercises the real private Electron utility-process grant protocol using
 // only a disposable home and fake Claude/Antigravity/Codex/Qwen CLIs. Never uses the live app.

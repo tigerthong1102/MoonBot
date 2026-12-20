@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { openUserSignIn } from "@/lib/user-sign-in";
 import { aiTwinAvailable } from "@/lib/ai-twin";
 import { t } from "@/lib/i18n";
@@ -22,6 +23,13 @@ import { useSettingsShell } from "../settings-shell";
 import { SpentRow } from "../plan-parts";
 import { profileLabel } from "@/lib/profile-name";
 
+function aiBillingOrigin() {
+  const origin = import.meta.env.VITE_STARTUPBOT_AI_BILLING_ORIGIN;
+  if (typeof origin !== "string" || import.meta.env.VITE_STARTUPBOT_AI_PILOT === "sandbox") return;
+  // Only a build-pinned first-party origin may receive a customer. Never use a workspace or session URL.
+  if (/^https:\/\/(?!xn--)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.startupbot\.ai$/.test(origin)) return origin;
+}
+
 export function AccountPage() {
   const { ctx, place, go } = useSettingsShell();
   const linkRequest = useStoreSelector((state) => state.appSettingsCloudLink), dispatch = useStoreDispatch();
@@ -36,6 +44,7 @@ export function AccountPage() {
   // shares it (S2). The same `home` decides This app's rows, so the two never disagree.
   const elsewhere = ctx.desktop && !ctx.client && !ctx.here && !ctx.home && !bridge;
   const email = summary.email ?? (summary.plan ? profile?.email ?? null : null);
+  const billing = !ctx.client && !ctx.team && !ctx.cloud && (!ctx.desktop || ctx.here) && aiBillingOrigin();
   const sheet = window.ogb?.accountSheet;
   // Main refuses the sheet on a page that isn't the person's own (a self-hosted VPS), and the click would do nothing.
   const sheetOffered = useSheetOffered(elsewhere);
@@ -48,6 +57,13 @@ export function AccountPage() {
           : <SettingsLinkRow title={t("settings.account.nameRow")} badge={<PlaceBadge place={place} size={14} />} value={profileLabel(profile)} onClick={() => go("bots", "about-you")} data={{ "data-account-name-row": "" }} />}
       </SettingsRows>
     </SettingsGroup>
+    {billing && (
+      <SettingsGroup block="ai-billing" label={t("settings.group.ai")}><SettingsRows>
+        <SettingRow title={t("settings.page.plan")} subtitle={<bdi dir="ltr">{new URL(billing).hostname}</bdi>}>
+          <a className="ui-button" href={billing} target="_blank" rel="noopener noreferrer">{t("pro.seePlans")}</a>
+        </SettingRow>
+      </SettingsRows></SettingsGroup>
+    )}
     {import.meta.env.VITE_STARTUPBOT_AI_PILOT === "sandbox" && !ctx.client && !ctx.cloud && !config?.team && (
       <SettingsGroup block="ai-pilot"><SettingsRows><SettingRow title={t("pilot.wallet")}>
         <a className="ui-button" href="http://127.0.0.1:8537/" target="_blank" rel="noreferrer">{t("pilot.open")}</a>
@@ -66,11 +82,17 @@ export function AccountPage() {
         {summary.email && personal.browser && <SettingsLinkRow title={t("native.accountChat.accountSecurity")} external onClick={() => {
           void personal.browser?.open().catch(() => dispatch({ type: "error", message: t("settings.account.connectionFailed") }));
         }} />}
-        {summary.usernameRequired && <SettingsLinkRow title={t("personalInbox.twinUsernameChoose")} onClick={() => {
+        {(summary.usernameRequired || summary.username) && <SettingsLinkRow title={t("personalInbox.twinUsernameChoose")} onClick={() => {
           void window.ogb?.openPersonalInbox?.().catch(() => dispatch({ type: "error", message: t("settings.account.connectionFailed") }));
         }} />}
         {summary.username && <SettingRow title={t("settings.aiTwin.title")}>
           <span className="select-all" dir="ltr">@Twin.{summary.username}</span>
+        </SettingRow>}
+        {summary.username && <SettingRow title="AI Council · AI Twin">
+          <div className="grid gap-1 break-all" dir="ltr">
+            <span className="select-all">@AICouncil.{summary.username}</span>
+            <span className="select-all">@AITwin.{summary.username}</span>
+          </div>
         </SettingRow>}</SettingsRows>
       {signingOut && <SignOutConfirm here={place.name} onConfirm={() => personal.signOut()} onClose={() => setSigningOut(false)} />}
     </SettingsGroup>}

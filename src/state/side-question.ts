@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { useSyncExternalStore } from "react";
 import type { SideQuestionAnswer, SideTurn } from "../../shared/side-question";
 import { api } from "./api";

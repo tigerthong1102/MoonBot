@@ -12,6 +12,25 @@
     <string name="always_on_notification_title">StartupBot is running in the background</string>
     <string name="always_on_notification_text">Background connection is on.</string>
     <string name="ui_room_council">AI council</string>
+    <string name="ui_council_setup">Choose one CEO and 2–3 advisors with different models. Saving adds the selected bots to this group.</string>
+    <string name="ui_council_twin">AI Twin uses only answers approved for this group. Set them up in AI Twin on your computer.</string>
+    <string name="ui_council_missing">Choose one CEO and 2–3 advisors. Each bot must use a different active model. No AI calls were made.</string>
+    <string name="ui_ken_status_notes">Notes</string>
+    <string name="ui_ken_status_source">Source</string>
+    <string name="ui_ken_status_title">Status</string>
+    <string name="ui_ken_status_progress">Progress</string>
+    <string name="ui_ken_status_blocker">Blocker</string>
+    <string name="ui_ken_status_next">Next step</string>
+    <string name="ui_ken_status_updated">Updated</string>
+    <string name="ui_ken_status_closed">Closed</string>
+    <string name="ui_ken_status_waiting">Waiting on you</string>
+    <string name="ui_ken_status_working">Working</string>
+    <string name="ui_ken_status_blocked">Blocked</string>
+    <string name="ui_ken_status_issue">Problem</string>
+    <string name="ui_ken_status_reply">Answered</string>
+    <string name="ui_ken_status_open">Open</string>
+    <string name="ui_ken_status_close">Close</string>
+    <string name="ui_room_ken_board">Ken’s board · 5–7 AI calls, extra tokens</string>
     <string name="ui_room_council_critique">Include critique round</string>
     <string name="ai_twin_title">AI Twin</string>
     <string name="ai_twin_question">Ask AI Twin</string>
@@ -39,4 +58,6 @@
     <string name="settings_removed">This phone was removed from the computer. Pair it again to reconnect.</string>
     <string name="settings_unpaired">This phone is not paired with a computer.</string>
     <string name="settings_always_on">On</string>
+    <string name="share_google_analytics">Share usage data with Google Analytics</string>
+    <string name="google_analytics_details">Google receives feature usage, a random installation ID and a coded account ID when signed in. No messages, files or keys.</string>
 </resources>

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A saved app in a window of its own (/local-app?id=…): only the app and its slim header, without the chat app's store,
 // stream or sidebar. The frame is the same one the chat mounts.
 import { useEffect, useMemo } from "react";

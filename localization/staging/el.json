@@ -1,5 +1,5 @@
 {
-  "source": "1384e7d494d2a870715fbcc377cdabe3dc0d5e4f27a03c1bad9ece9f2244c5f9",
+  "source": "972910dec8c1bbbe1ee8882e7a7879a936301c99e8c996642eb573cf5e873daf",
   "desktop": {
     "brand.slogan": "Δημιουργήστε τη δική σας ομάδα AI",
     "native.accountChat.deviceLogin": "Εγγραφή ή σύνδεση",
@@ -10,7 +10,7 @@
     "native.accountChat.legacyCode": "Αποστολή κωδικού μέσω email (μόνο για λογαριασμούς χωρίς κωδικό πρόσβασης)",
     "native.accountChat.accountSecurity": "Ασφάλεια λογαριασμού",
     "personalInbox.signIn": "Σύνδεση",
-    "native.accountChat.saving": "Αποθήκευση συνομιλιών στον λογαριασμό μου (υποχρεωτική)",
+    "native.accountChat.saving": "Οι συνομιλίες αποθηκεύονται αυτόματα στον λογαριασμό σας. Η αποθήκευση είναι υποχρεωτική.",
     "native.accountChat.codeLabel": "Κωδικός από το email",
     "cloudBuy.signIn.codeLabel": "Εισαγάγετε τον οκταψήφιο κωδικό που στάλθηκε στη διεύθυνση {email}",
     "cloudBuy.signIn.invalidEmail": "Εισαγάγετε μια διεύθυνση email, π.χ. name@example.com.",
@@ -52,7 +52,23 @@
     "native.accountChat.confirm": "Θέλετε να αποσυνδεθείτε σε αυτόν τον υπολογιστή; Ενδέχεται να διακοπούν προσωρινά οι προγραμματισμένες εργασίες AI του λογαριασμού σας. Για να τερματίσετε μόνο αυτή την τοπική περίοδο σύνδεσης, κλείστε το παράθυρο χωρίς να αποσυνδεθείτε.",
     "native.accountChat.opening": "Ανοίξτε αυτή την ενέργεια στο κινητό σας.",
     "native.accountChat.empty": "Ξεκινήστε μια συνομιλία εδώ ή στο κινητό σας.",
-    "native.menu.accountChat": "Λογαριασμός στο κινητό"
+    "native.menu.accountChat": "Λογαριασμός στο κινητό",
+    "native.accountChat.reportTokens": "Σύνολο token",
+    "native.accountChat.reportInput": "Token εισόδου",
+    "native.accountChat.reportOutput": "Token εξόδου",
+    "native.accountChat.reportModels": "Ανά μοντέλο",
+    "native.accountChat.reportPeriod": "Τρέχουσα περίοδος",
+    "native.accountChat.reportLifetime": "Από την αρχή",
+    "native.accountChat.reportToday": "Σήμερα (UTC)",
+    "native.accountChat.closeReport": "Κλείσιμο",
+    "native.accountChat.reportTitle": "Υπόλοιπο και χρήση",
+    "native.accountChat.reportAvailable": "Διαθέσιμο για τεχνητή νοημοσύνη",
+    "native.accountChat.reportExpires": "Επόμενη λήξη πίστωσης",
+    "native.accountChat.reportSettled": "Οριστικές χρεώσεις χρήσης",
+    "native.accountChat.reportPending": "Προσωρινά δεσμευμένο ποσό",
+    "native.accountChat.reportOwn": "Χρήση με δικό σας κλειδί API σήμερα (UTC)",
+    "native.accountChat.reportPrior": "Ποσά προηγούμενων ημερών (UTC) που παραμένουν δεσμευμένα από το OpenRouter",
+    "native.accountChat.reportMissing": "Δεν υπάρχουν διαθέσιμα δεδομένα"
   },
   "mobile": {
     "mobile_legacy_code": "Μπορείτε να χρησιμοποιήσετε κωδικό που λάβατε μέσω email μόνο αν ο λογαριασμός σας δεν έχει κωδικό πρόσβασης.",
@@ -69,7 +85,10 @@
     "mobile_device_pending": "Εγκρίνετε τη συσκευή στο πρόγραμμα περιήγησης, επιστρέψτε εδώ και επιλέξτε ξανά «Σύνδεση».",
     "mobile_account_security": "Ασφάλεια λογαριασμού",
     "mobile_sign_in": "Σύνδεση",
-    "mobile_save_history": "Αποθήκευση συνομιλιών στον λογαριασμό μου (υποχρεωτική)",
-    "mobile_otp": "Κωδικός από το email"
+    "mobile_save_history": "Οι συνομιλίες αποθηκεύονται αυτόματα στον λογαριασμό σας. Η αποθήκευση είναι υποχρεωτική.",
+    "mobile_otp": "Κωδικός από το email",
+    "mobile_computer_options": "Μπορείτε να χρησιμοποιήσετε έναν συνδεδεμένο υπολογιστή, ακόμη και στο cloud, ή να κατεβάσετε το StartupBot Desktop.",
+    "mobile_copy_link": "Αντιγραφή συνδέσμου",
+    "mobile_computer_needed": "Για αυτή την εργασία απαιτείται υπολογιστής."
   }
 }

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { jsonPayload } from "../../server/memory-capture.ts";
 import { parseDream, type DreamConversation, type DreamLine } from "../../server/memory-dream.ts";
 import { foldForMatch, passageMatcher } from "../../server/memory-entries.ts";

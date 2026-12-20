@@ -1,5 +1,5 @@
 {
-  "source": "1384e7d494d2a870715fbcc377cdabe3dc0d5e4f27a03c1bad9ece9f2244c5f9",
+  "source": "972910dec8c1bbbe1ee8882e7a7879a936301c99e8c996642eb573cf5e873daf",
   "desktop": {
     "brand.slogan": "Bygg ditt eget AI-team",
     "native.accountChat.deviceLogin": "Skapa konto eller logga in",
@@ -10,7 +10,7 @@
     "native.accountChat.legacyCode": "Skicka kod via e-post (endast för konton utan lösenord)",
     "native.accountChat.accountSecurity": "Kontosäkerhet",
     "personalInbox.signIn": "Logga in",
-    "native.accountChat.saving": "Spara chattar på mitt konto (obligatoriskt)",
+    "native.accountChat.saving": "Chattar sparas automatiskt på ditt konto. Det är obligatoriskt.",
     "native.accountChat.codeLabel": "Kod via e-post",
     "cloudBuy.signIn.codeLabel": "Ange den åttasiffriga koden som skickades till {email}",
     "cloudBuy.signIn.invalidEmail": "Ange en e-postadress, till exempel name@example.com.",
@@ -52,7 +52,23 @@
     "native.accountChat.confirm": "Vill du logga ut på den här datorn? Då kan schemalagda AI-uppgifter på ditt konto pausas. Om du bara vill avsluta den här lokala sessionen stänger du fönstret utan att logga ut.",
     "native.accountChat.opening": "Öppna den här åtgärden på mobilen.",
     "native.accountChat.empty": "Starta en chatt här eller på mobilen.",
-    "native.menu.accountChat": "Mobilkonto"
+    "native.menu.accountChat": "Mobilkonto",
+    "native.accountChat.reportTokens": "Totalt antal token",
+    "native.accountChat.reportInput": "Token för indata",
+    "native.accountChat.reportOutput": "Token för utdata",
+    "native.accountChat.reportModels": "Per modell",
+    "native.accountChat.reportPeriod": "Aktuell period",
+    "native.accountChat.reportLifetime": "Sedan start",
+    "native.accountChat.reportToday": "I dag (UTC)",
+    "native.accountChat.closeReport": "Stäng",
+    "native.accountChat.reportTitle": "Saldo och användning",
+    "native.accountChat.reportAvailable": "Tillgängligt för AI",
+    "native.accountChat.reportExpires": "Nästa gång kredit löper ut",
+    "native.accountChat.reportSettled": "Slutlig kostnad för användning",
+    "native.accountChat.reportPending": "Tillfälligt reserverat belopp",
+    "native.accountChat.reportOwn": "Användning med din egen API-nyckel i dag (UTC)",
+    "native.accountChat.reportPrior": "Kvarstående reservationer hos OpenRouter från före dagens början (UTC)",
+    "native.accountChat.reportMissing": "Uppgifter saknas"
   },
   "mobile": {
     "mobile_legacy_code": "En kod som skickas via e-post kan bara användas för konton utan lösenord.",
@@ -69,7 +85,10 @@
     "mobile_device_pending": "Godkänn enheten i webbläsaren, gå tillbaka hit och välj ”Logga in” igen.",
     "mobile_account_security": "Kontosäkerhet",
     "mobile_sign_in": "Logga in",
-    "mobile_save_history": "Spara chattar på mitt konto (obligatoriskt)",
-    "mobile_otp": "Kod via e-post"
+    "mobile_save_history": "Chattar sparas automatiskt på ditt konto. Det är obligatoriskt.",
+    "mobile_otp": "Kod via e-post",
+    "mobile_computer_options": "Du kan använda en ansluten dator, även en molndator, eller ladda ner StartupBot Desktop.",
+    "mobile_copy_link": "Kopiera länk",
+    "mobile_computer_needed": "Den här uppgiften kräver en dator."
   }
 }

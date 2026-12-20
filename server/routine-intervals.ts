@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Interval day and hour restrictions use the host's local time.
 import type { RoutineIntervalSchedule } from "./routine-schedules.ts";
 

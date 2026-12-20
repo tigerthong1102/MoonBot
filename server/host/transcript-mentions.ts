@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { existsSync } from "node:fs";
 import { Worker } from "node:worker_threads";
 

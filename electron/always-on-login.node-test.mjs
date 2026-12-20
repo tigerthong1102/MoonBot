@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The always-on home's switch with the real login item (open-at-login.mjs) and lending's own use of it, against fakes of
 // each system's login items: macOS keeps one item with no arguments, Windows one Run entry per name (read as on only for
 // the app's own default entry with the arguments asked about), Linux one autostart file.

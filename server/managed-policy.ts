@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { z } from "zod";
 import { serviceSlugFor, serviceSlugForCandidates } from "./connector-verdict.ts";
 import { appLabel } from "./team-connections.ts";

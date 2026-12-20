@@ -1,5 +1,5 @@
 {
-  "source": "1384e7d494d2a870715fbcc377cdabe3dc0d5e4f27a03c1bad9ece9f2244c5f9",
+  "source": "972910dec8c1bbbe1ee8882e7a7879a936301c99e8c996642eb573cf5e873daf",
   "desktop": {
     "brand.slogan": "Dhis kooxdaada AI",
     "native.accountChat.deviceLogin": "Isdiiwaangeli ama soo gal",
@@ -10,7 +10,7 @@
     "native.accountChat.legacyCode": "Koodh ku dir iimayl (keliya akoonnada aan lahayn erayga sirta ah)",
     "native.accountChat.accountSecurity": "Amniga akoonka",
     "personalInbox.signIn": "Soo gal",
-    "native.accountChat.saving": "Wada sheekeysiyada ku kaydi akoonkayga (waa qasab)",
+    "native.accountChat.saving": "Wadahadallada si toos ah ayaa loogu kaydiyaa akoonkaaga. Tani waa qasab.",
     "native.accountChat.codeLabel": "Koodhka iimaylka",
     "cloudBuy.signIn.codeLabel": "Geli koodhka 8-da lambar ah ee loo diray {email}",
     "cloudBuy.signIn.invalidEmail": "Geli cinwaan iimayl sida name@example.com.",
@@ -52,7 +52,23 @@
     "native.accountChat.confirm": "Ma ka baxaysaa akoonkaaga kombiyuutarkan? Tani waxay si ku meel gaar ah u hakin kartaa hawlaha AI ee ku jadwalaysan akoonkaaga. Haddii aad rabto inaad soo afjarto kalfadhigan kombiyuutarkan oo keliya, xir daaqadda.",
     "native.accountChat.opening": "Falkan ka fur taleefankaaga.",
     "native.accountChat.empty": "Halkan ama taleefankaaga ka bilow wada sheekeysi.",
-    "native.menu.accountChat": "Akoonka taleefanka"
+    "native.menu.accountChat": "Akoonka taleefanka",
+    "native.accountChat.reportTokens": "Wadarta tokennada",
+    "native.accountChat.reportInput": "Tokennada gelinta",
+    "native.accountChat.reportOutput": "Tokennada soo saarka",
+    "native.accountChat.reportModels": "Moodeel kasta oo AI ah",
+    "native.accountChat.reportPeriod": "Muddada hadda",
+    "native.accountChat.reportLifetime": "Tan iyo bilowgii",
+    "native.accountChat.reportToday": "Maanta (UTC)",
+    "native.accountChat.closeReport": "Xir",
+    "native.accountChat.reportTitle": "Haraaga iyo isticmaalka",
+    "native.accountChat.reportAvailable": "Haraaga loo isticmaali karo AI",
+    "native.accountChat.reportExpires": "Waqtiga xiga ee lacagtu dhacayso",
+    "native.accountChat.reportSettled": "Kharashka isticmaalka ee la xaqiijiyey",
+    "native.accountChat.reportPending": "Lacagta si ku meel gaar ah loo hayo",
+    "native.accountChat.reportOwn": "Isticmaalka maanta ee furahaaga API ee gaarka ah (UTC)",
+    "native.accountChat.reportPrior": "Lacagta ay OpenRouter weli hayso tan iyo ka hor maanta (UTC)",
+    "native.accountChat.reportMissing": "Xogta lama heli karo"
   },
   "mobile": {
     "mobile_email": "Iimayl",
@@ -69,7 +85,10 @@
     "mobile_device_pending": "Ku oggolow qalabka biraawsarkaaga, ka dibna halkan ku soo noqo oo mar kale dooro “Soo gal”.",
     "mobile_account_security": "Amniga akoonka",
     "mobile_sign_in": "Soo gal",
-    "mobile_save_history": "Wada sheekeysiyada ku kaydi akoonkayga (waa qasab)",
-    "mobile_otp": "Koodhka iimaylka"
+    "mobile_save_history": "Wadahadallada si toos ah ayaa loogu kaydiyaa akoonkaaga. Tani waa qasab.",
+    "mobile_otp": "Koodhka iimaylka",
+    "mobile_computer_options": "Waxaad isticmaali kartaa kombiyuutar ku xiran (oo uu ku jiro kombiyuutar daruureed) ama waxaad soo dejisan kartaa StartupBot Desktop.",
+    "mobile_copy_link": "Nuqul ka samee xiriiriyaha",
+    "mobile_computer_needed": "Hawshan waxay u baahan tahay kombiyuutar."
   }
 }

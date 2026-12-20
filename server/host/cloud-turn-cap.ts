@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The Admin's signed plan can override the local Cloud turn cap except when the operator disables it.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";

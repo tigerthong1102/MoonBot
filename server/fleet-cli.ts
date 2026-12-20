@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Runs fleet.ts plans as root with fixed argument lists, or prints them for a root shell; never a shell command from user input.
 import { execFileSync, spawn } from "node:child_process";
 import { appendFileSync, closeSync, existsSync, fsyncSync, lstatSync, mkdirSync, openSync, readFileSync, rmSync } from "node:fs";
@@ -288,7 +289,7 @@ function failed(io: FleetIo, what: string, output: string): number {
 
 export function loadRegistry(layout: FleetLayout, deps: FleetDeps): FleetRegistry {
   const text = deps.readText(layout.registryFile);
-  if (text === null) throw new Error(`no fleet on this server yet: run \`openmausbot fleet init --domain your.domain\` first`);
+  if (text === null) throw new Error(`no fleet on this server yet: run \`startupbot fleet init --domain your.domain\` first`);
   return parseRegistry(text);
 }
 
@@ -426,7 +427,7 @@ export async function runFleetCommand(input: FleetInput, io: FleetIo, deps: Flee
       const registry = loadRegistry(layout, deps);
       const rows = Object.values(registry.workspaces).sort((a, b) => a.slug.localeCompare(b.slug));
       if (!rows.length) {
-        io.log(`no workspaces yet on ${registry.domain}; create one with: openmausbot fleet create NAME --admin you@example.com`);
+        io.log(`no workspaces yet on ${registry.domain}; create one with: startupbot fleet create NAME --admin you@example.com`);
         return 0;
       }
       for (const workspace of rows) {

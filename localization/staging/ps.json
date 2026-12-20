@@ -1,5 +1,5 @@
 {
-  "source": "1384e7d494d2a870715fbcc377cdabe3dc0d5e4f27a03c1bad9ece9f2244c5f9",
+  "source": "972910dec8c1bbbe1ee8882e7a7879a936301c99e8c996642eb573cf5e873daf",
   "desktop": {
     "brand.slogan": "د مصنوعي ځیرکتیا خپله ډله جوړه کړئ",
     "native.accountChat.deviceLogin": "کارن حساب جوړ کړئ یا ننوځئ",
@@ -10,7 +10,7 @@
     "native.accountChat.legacyCode": "کوډ په برېښنالیک ولېږئ (یوازې د هغو حسابونو لپاره چې پټنوم نه لري)",
     "native.accountChat.accountSecurity": "د کارن حساب خوندیتوب",
     "personalInbox.signIn": "ننوځئ",
-    "native.accountChat.saving": "خبرې اترې زما په حساب کې خوندي کړئ (حتمي ده)",
+    "native.accountChat.saving": "خبرې اترې ستاسو په حساب کې په اوتومات ډول خوندي کېږي. خوندي کول یې لازمي دي.",
     "native.accountChat.codeLabel": "د برېښنالیک کوډ",
     "cloudBuy.signIn.codeLabel": "هغه ۸ رقمي کوډ ولیکئ چې {email} ته لېږل شوی",
     "cloudBuy.signIn.invalidEmail": "د name@example.com په څېر د برېښنالیک پته ولیکئ.",
@@ -52,7 +52,23 @@
     "native.accountChat.confirm": "غواړئ په دې کمپیوټر کې له خپل حسابه ووځئ؟ کېدای شي په دې سره ستاسو په حساب کې د AI مهالوېش شوي کارونه د لنډ وخت لپاره ودرېږي. که غواړئ یوازې په دې کمپیوټر کې اوسنۍ ناسته پای ته ورسوئ، کړکۍ وتړئ.",
     "native.accountChat.opening": "دا کړنه په خپل ټیلیفون کې پرانیزئ.",
     "native.accountChat.empty": "دلته یا په خپل ټیلیفون کې خبرې اترې پیل کړئ.",
-    "native.menu.accountChat": "د ټیلیفون حساب"
+    "native.menu.accountChat": "د ټیلیفون حساب",
+    "native.accountChat.reportTokens": "د ټوکنونو ټول شمېر",
+    "native.accountChat.reportInput": "د ننوتنې ټوکنونه",
+    "native.accountChat.reportOutput": "د وتنې ټوکنونه",
+    "native.accountChat.reportModels": "د ماډل له مخې",
+    "native.accountChat.reportPeriod": "اوسنۍ موده",
+    "native.accountChat.reportLifetime": "ټوله موده",
+    "native.accountChat.reportToday": "نن (UTC)",
+    "native.accountChat.closeReport": "وتړئ",
+    "native.accountChat.reportTitle": "پاتې پیسې او کارونه",
+    "native.accountChat.reportAvailable": "د مصنوعي ځیرکتیا لپاره شته پیسې",
+    "native.accountChat.reportExpires": "د راتلونکي کریډیټ د پای نېټه او وخت",
+    "native.accountChat.reportSettled": "د کارونې وروستی ټاکل شوی لګښت",
+    "native.accountChat.reportPending": "په لنډمهاله توګه بندې شوې پیسې",
+    "native.accountChat.reportOwn": "نن ستاسو د خپلې API کیلي له لارې کارونه (UTC)",
+    "native.accountChat.reportPrior": "هغه پیسې چې OpenRouter له تېرو ورځو (UTC) راهیسې لا هم بندې ساتلې دي",
+    "native.accountChat.reportMissing": "معلومات نشته"
   },
   "mobile": {
     "mobile_email": "برېښنالیک",
@@ -69,7 +85,10 @@
     "mobile_device_pending": "په خپل براوزر کې دې وسیلې ته اجازه ورکړئ، بیا بېرته دلته راشئ او «ننوځئ» یو ځل بیا وټاکئ.",
     "mobile_account_security": "د کارن حساب خوندیتوب",
     "mobile_sign_in": "ننوځئ",
-    "mobile_save_history": "خبرې اترې زما په حساب کې خوندي کړئ (حتمي ده)",
-    "mobile_otp": "د برېښنالیک کوډ"
+    "mobile_save_history": "خبرې اترې ستاسو په حساب کې په اوتومات ډول خوندي کېږي. خوندي کول یې لازمي دي.",
+    "mobile_otp": "د برېښنالیک کوډ",
+    "mobile_computer_options": "تاسو کولی شئ له نښلول شوي کمپیوټر (د کلاوډ کمپیوټر په ګډون) څخه کار واخلئ یا StartupBot Desktop ډاونلوډ کړئ.",
+    "mobile_copy_link": "لینک کاپي کړئ",
+    "mobile_computer_needed": "د دې کار لپاره کمپیوټر ته اړتیا ده."
   }
 }

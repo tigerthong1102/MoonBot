@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // One stub plays the Admin's Boat relay and records every request, so each journey can say which calls a person's action cost.
 import { randomUUID } from "node:crypto";
 import { spawn, type ChildProcess } from "node:child_process";

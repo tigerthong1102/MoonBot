@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // How a Claude account signs in and how its sign-in is read.
 //
 // Reading: the installed CLI through the official Claude Agent SDK. A query whose prompt never yields starts the CLI,

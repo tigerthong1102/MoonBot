@@ -119,10 +119,11 @@ private struct MobileEmailLogin: View {
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
-                    Toggle(isOn: $form.saveHistory) {
-                        Text("Save chats to my account (required)", tableName: "StartupBotMobile")
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
+                    Text("Chats are automatically saved to your account. This is required.", tableName: "StartupBotMobile")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("account-history-notice")
                     if let device, let url = try? device.browserURL() {
                         Text("Enter this code in your browser, then return here to sign in.", tableName: "StartupBotMobile")
                         Text(verbatim: device.code).monospaced()
@@ -151,7 +152,7 @@ private struct MobileEmailLogin: View {
                     else { Text("Send email code", tableName: "StartupBotMobile") }
                 }
                 .accessibilityIdentifier("mobile-login-send")
-                .disabled(submitting || email.isEmpty || (form.acceptsCode && ((device == nil && form.code.isEmpty) || !form.saveHistory)))
+                .disabled(submitting || email.isEmpty || !form.canSubmit(hasDeviceApproval: device != nil))
             }
             .multilineTextAlignment(.leading)
             .lineLimit(nil)

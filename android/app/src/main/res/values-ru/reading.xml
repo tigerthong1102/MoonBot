@@ -1,0 +1,19 @@
+<resources>
+    <string name="reading_text">Размер текста</string>
+    <string name="reading_width">Ширина чата</string>
+    <string name="reading_standard">Стандартная</string>
+    <string name="reading_wide">Широкая</string>
+    <string name="reading_full">На всю ширину</string>
+    <string name="reading_canvas">Фон</string>
+    <string name="reading_photo">Выбрать фото</string>
+    <string name="reading_error">Не удалось сохранить это фото.</string>
+    <string name="reading_blue">Синий</string>
+    <string name="reading_pink">Розовый</string>
+    <string name="reading_purple">Фиолетовый</string>
+    <string name="reading_green">Зелёный</string>
+    <string name="reading_reset">Сбросить</string>
+    <string name="reading_preview">Настройте размер текста на этом устройстве.</string>
+    <string name="reading_default">По умолчанию</string>
+    <string name="reading_large">Крупный</string>
+    <string name="reading_title">Внешний вид</string>
+</resources>

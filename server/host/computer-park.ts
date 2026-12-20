@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 type ParkedRoot = { id: string; botId: string; threadId: string };
 
 export function endParkedRoot(parkedSeats: Map<string, string>, root: ParkedRoot,

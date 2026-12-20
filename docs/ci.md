@@ -3,7 +3,34 @@
 StartupBot operators should use [verification and recovery](startupbot-assurance.md) for the active policy. Historical upstream release instructions do not authorize publishing.
 
 
-Every PR still runs the workflow, its `static` job and the `CI` gate: locale
+## Keeping the PR queue short
+
+On MoonBot, update the next ready branch only. Main requires both checks on a
+current branch. The CI and native selectors stop a ready PR targeting main if
+its head lacks the event base or the fetched main tip. That run cannot merge.
+Refresh the branch once, after the previous merge. To investigate an older
+branch, include the `full-ci` label when triggering the event. A historical
+rerun retains its original event. Stacked branches still test against their
+own parent.
+
+Only `shared/localization/desktop-reviews.json` and
+`shared/localization/review-progress.json` contain review evidence handled as
+locale changes. Runtime catalogs and any other shared code still trigger the
+full PR suite. Native verification is unchanged for current branches.
+
+After a merge, CI still runs preflight, build, control-plane checks and its
+gate. It can reuse the other integration results only for an unchanged Git
+tree with the same two parents, a complete Linux and Windows PR matrix
+without deferred tests, and one successful first attempt from this repository.
+The previous main commit needs an independent complete run. Both runs must
+have started within six hours. Reuse covers recognized application files only.
+Changes to CI, test configuration, unknown paths, ambiguous evidence or a
+missing check run the normal main suite. Rerun the main push to force fresh integration
+for a runtime change. Reuse never counts as a new full checkpoint or release.
+
+## Selecting checks
+
+Each current PR runs the workflow, its `static` job and the `CI` gate. Locale
 validation, lint, the announcements file's check
 (`scripts/check-announcements.mjs`, which installs download from main within
 the hour, so it fails on any invalid edit), the CI-selection tests, the
@@ -318,7 +345,7 @@ checks its change selects. The static job reads the draft state and labels
 from GitHub when it runs, so a re-run after marking it ready sees it.
 
 To run every check a pull request can run (every job, the eight Linux and
-eight Windows shards) whatever it changes, a draft or not, add the `full-ci`
+sixteen Windows shards) whatever it changes, a draft or not, add the `full-ci`
 label and re-run the CI workflow (or push). As with `windows`, adding the label
 alone starts nothing.
 

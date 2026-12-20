@@ -132,14 +132,14 @@ export function SettingRow({
         {/* The text column holds the title, its description, and the status or reason line; the control sits centred
             on the whole block, so an inert row's 40% control lines up with the row, not its first line. */}
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-6 gap-y-3">
-          <div className="flex min-w-[min(100%,7rem)] flex-1 flex-col">
-            <div id={titleId} className={cn("flex min-w-0 items-center gap-1.5 text-[14px] leading-5", quiet ? "text-ink-secondary" : "text-ink")}>{title}{tag && <SettingsTag>{tag}</SettingsTag>}</div>
+          <div className="flex min-w-[min(100%,7rem)] flex-1 flex-col @max-[320px]/rows:basis-40">
+            <div id={titleId} className={cn("flex min-w-0 items-center gap-1.5 wrap-anywhere text-[14px] leading-5", quiet ? "text-ink-secondary" : "text-ink")}>{title}{tag && <SettingsTag>{tag}</SettingsTag>}</div>
             {subtitle && <div className="mt-0.5 min-w-0 text-pretty break-words text-[13px] leading-[18px] text-ink-secondary">{subtitle}</div>}
             {message && <div className="mt-1 min-w-0 text-pretty break-words text-[12px] leading-4 text-ink-secondary">{message}</div>}
-            {quiet && <div data-settings-reason="" className="mt-1 text-[12px] leading-4 text-ink-secondary">{inert}</div>}
+            {quiet && <div data-settings-reason="" className="mt-1 wrap-anywhere text-[12px] leading-4 text-ink-secondary">{inert}</div>}
           </div>
           {children != null && children !== false && (
-            <div data-settings-control="" className={cn("ml-auto flex shrink-0 items-center gap-2 self-center", CONTROL_FIT, quiet && "pointer-events-none opacity-40")} {...(quiet ? { inert: true } : {})}>{children}</div>
+            <div data-settings-control="" className={cn("ms-auto flex shrink-0 items-center gap-2 self-center", CONTROL_FIT, quiet && "pointer-events-none opacity-40")} {...(quiet ? { inert: true } : {})}>{children}</div>
           )}
         </div>
       </div>

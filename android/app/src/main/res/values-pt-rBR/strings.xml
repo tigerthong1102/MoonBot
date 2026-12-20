@@ -491,7 +491,7 @@
     <string name="mobile_device_open">Abrir no navegador</string>
     <string name="mobile_device_match">Digite este código no navegador e volte aqui para entrar.</string>
     <string name="mobile_device_expired">Este código do dispositivo não é mais válido. Reinicie o processo de login.</string>
-    <string name="mobile_device_pending">Aguardando aprovação no navegador.</string>
+    <string name="mobile_device_pending">Aprove o dispositivo no navegador, volte aqui e selecione “Entrar” de novo.</string>
     <string name="mobile_account_security">Segurança da conta</string>
     <string name="mobile_standalone_chat">Conversar sem computador</string>
     <string name="mobile_browser_unavailable">Instale um navegador para abrir a conversa.</string>
@@ -503,7 +503,7 @@
     <string name="mobile_sign_in">Entrar</string>
     <string name="mobile_send_code">Enviar código por e-mail</string>
     <string name="mobile_sign_in_again">Entre novamente para continuar conversando</string>
-    <string name="mobile_save_history">Salvar conversas na minha conta (obrigatório)</string>
+    <string name="mobile_save_history">As conversas são salvas automaticamente na sua conta. Isso é obrigatório.</string>
     <string name="mobile_allow_drafts">Enviar tarefas de desktop ao meu computador de destino</string>
     <string name="mobile_sign_out">Sair</string>
     <string name="mobile_logout_confirmation">Remover esta conta deste celular e pedir ao servidor que encerre esta sessão de login?</string>
@@ -537,8 +537,8 @@
     <string name="always_on_notification_text">A conexão em segundo plano está ativada.</string>
     <string name="ui_room_council">Conselho de IA</string>
     <string name="ui_council_setup">Escolha um CEO e 2 a 3 consultores com modelos distintos. Ao salvar, os bots entrarão no grupo.</string>
-    <string name="ui_council_twin">O AI Twin só usa respostas aprovadas para o grupo. Configure em AI Twin → Responder em grupos.</string>
-    <string name="ui_council_missing">Adicione Ken e pelo menos dois consultores com modelos ativos de famílias distintas entre Claude, GPT e Grok. Nenhuma chamada de IA foi feita.</string>
+    <string name="ui_council_twin">O AI Twin só usa respostas aprovadas para este grupo. Configure-as no AI Twin pelo computador.</string>
+    <string name="ui_council_missing">Escolha um CEO e 2 a 3 consultores. Cada bot deve usar um modelo ativo diferente. Nenhuma chamada de IA foi feita.</string>
     <string name="ui_ken_status_notes">Notas</string>
     <string name="ui_ken_status_source">Fonte</string>
     <string name="ui_ken_status_title">Status</string>
@@ -549,10 +549,10 @@
     <string name="ui_ken_status_closed">Encerrada</string>
     <string name="ui_ken_status_waiting">Aguardando você</string>
     <string name="ui_ken_status_working">Trabalhando</string>
-    <string name="ui_ken_status_blocked">Bloqueado</string>
+    <string name="ui_ken_status_blocked">Bloqueada</string>
     <string name="ui_ken_status_issue">Problema</string>
     <string name="ui_ken_status_reply">Respondida</string>
-    <string name="ui_ken_status_open">Abrir</string>
+    <string name="ui_ken_status_open">Aberta</string>
     <string name="ui_ken_status_close">Fechar</string>
     <string name="ui_room_ken_board">Conselho do Ken · 5 a 7 chamadas de IA, tokens extras</string>
     <string name="ui_room_council_critique">Incluir rodada de críticas</string>
@@ -591,5 +591,5 @@
     <string name="usage_detail_lifetime">Todo o período</string>
     <string name="usage_detail_today">Hoje (UTC)</string>
     <string name="share_google_analytics">Ajudar a melhorar o StartupBot</string>
-    <string name="google_analytics_details">O Google Analytics recebe o uso dos recursos, um ID aleatório de instalação e, após o login, um ID de conta pseudonimizado. Sem mensagens, arquivos ou chaves.</string>
+    <string name="google_analytics_details">O Google Analytics recebe dados de uso dos recursos, um ID aleatório de instalação e, após o login, um ID de conta pseudonimizado. Sem mensagens, arquivos ou chaves.</string>
 </resources>

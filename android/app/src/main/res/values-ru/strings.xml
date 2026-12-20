@@ -516,7 +516,7 @@
     <string name="mobile_device_open">Открыть в браузере</string>
     <string name="mobile_device_match">Введите этот код в браузере и вернитесь сюда, чтобы войти.</string>
     <string name="mobile_device_expired">Этот код устройства больше не действителен. Начните вход заново.</string>
-    <string name="mobile_device_pending">Ожидание подтверждения в браузере.</string>
+    <string name="mobile_device_pending">Подтвердите устройство в браузере, затем вернитесь сюда и снова нажмите «Войти».</string>
     <string name="mobile_account_security">Безопасность аккаунта</string>
     <string name="mobile_standalone_chat">Чат без компьютера</string>
     <string name="mobile_browser_unavailable">Чтобы открыть чат, установите браузер.</string>
@@ -528,7 +528,7 @@
     <string name="mobile_sign_in">Войти</string>
     <string name="mobile_send_code">Отправить код на почту</string>
     <string name="mobile_sign_in_again">Войдите снова, чтобы продолжить общение</string>
-    <string name="mobile_save_history">Сохранять чаты в моём аккаунте (обязательно)</string>
+    <string name="mobile_save_history">Чаты автоматически сохраняются в вашем аккаунте. Это обязательно.</string>
     <string name="mobile_allow_drafts">Отправлять задачи для ПК на мой компьютер, настроенный для их приёма</string>
     <string name="mobile_sign_out">Выйти</string>
     <string name="mobile_logout_confirmation">Удалить этот аккаунт с телефона и запросить у сервера завершение текущего сеанса входа?</string>
@@ -582,8 +582,8 @@
     <string name="always_on_notification_text">Фоновое подключение включено.</string>
     <string name="ui_room_council">Совет ИИ</string>
     <string name="ui_council_setup">Выберите директора и 2–3 советников с разными моделями. После сохранения боты войдут в группу.</string>
-    <string name="ui_council_twin">AI Twin использует только одобренные для этой группы ответы. Настройте их в AI Twin → Ответы в группах.</string>
-    <string name="ui_council_missing">Добавьте Кена и хотя бы двух советников с активными моделями из разных семейств Claude, GPT или Grok. Вызовов ИИ не было.</string>
+    <string name="ui_council_twin">AI Twin использует только ответы, одобренные для этой группы. Настройте их в AI Twin на компьютере.</string>
+    <string name="ui_council_missing">Выберите одного директора и 2–3 советников. У всех ботов должны быть разные активные модели. Вызовов ИИ не было.</string>
     <string name="ui_ken_status_notes">Заметки</string>
     <string name="ui_ken_status_source">Источник</string>
     <string name="ui_ken_status_title">Статус</string>
@@ -594,10 +594,10 @@
     <string name="ui_ken_status_closed">Закрыта</string>
     <string name="ui_ken_status_waiting">Ожидает вашего ответа</string>
     <string name="ui_ken_status_working">Работает</string>
-    <string name="ui_ken_status_blocked">Блокировано</string>
+    <string name="ui_ken_status_blocked">Заблокирована</string>
     <string name="ui_ken_status_issue">Проблема</string>
     <string name="ui_ken_status_reply">Отвечено</string>
-    <string name="ui_ken_status_open">Открыть</string>
+    <string name="ui_ken_status_open">Открыта</string>
     <string name="ui_ken_status_close">Закрыть</string>
     <string name="ui_room_ken_board">Совет Кена · 5–7 вызовов ИИ, дополнительные токены</string>
     <string name="ui_room_council_critique">Добавить этап критического разбора</string>

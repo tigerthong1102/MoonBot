@@ -388,7 +388,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Partager les messages, fichiers et le contexte avec vos fournisseurs et outils d’IA pour cette connexion ?"
+            "value": "Partager les messages, les fichiers et le contexte avec vos fournisseurs et outils d’IA pour cette connexion ?"
           }
         },
         "it": {
@@ -400,7 +400,7 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Udostępnić wiadomości, pliki i kontekst dostawcom i narzędziom AI na czas tego połączenia?"
+            "value": "Udostępnić wiadomości, pliki i kontekst Twoim dostawcom usług AI i narzędziom w ramach tego połączenia?"
           }
         },
         "pt-BR": {
@@ -412,7 +412,7 @@
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Надати вашим постачальникам і інструментам ШІ доступ до повідомлень, файлів і контексту на час цього з’єднання?"
+            "value": "Передавати повідомлення, файли й контекст вашим постачальникам послуг ШІ та інструментам для цього з’єднання?"
           }
         },
         "ru": {
@@ -430,13 +430,13 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "この接続で、メッセージ、ファイル、会話の文脈を利用中のAIプロバイダやツールと共有しますか？"
+            "value": "この接続のために、ご利用のAIプロバイダーおよびツールとメッセージ、ファイル、コンテキストを共有しますか？"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "이 연결에서 메시지, 파일, 대화 맥락을 사용 중인 AI 제공업체 및 도구와 공유할까요?"
+            "value": "이번 연결에 한해 이용 중인 AI 제공업체 및 도구와 메시지, 파일, 컨텍스트를 공유할까요?"
           }
         },
         "zh-Hans": {
@@ -472,7 +472,7 @@
         "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "پیام‌ها، فایل‌ها و زمینهٔ گفتگو در این اتصال با ارائه‌دهندگان و ابزارهای هوش مصنوعی شما به اشتراک گذاشته شوند؟"
+            "value": "آیا اجازه می‌دهید فقط برای این اتصال، پیام‌ها، فایل‌ها و اطلاعات زمینه‌ای با ارائه‌دهندگان و ابزارهای هوش مصنوعی شما به اشتراک گذاشته شوند؟"
           }
         }
       }

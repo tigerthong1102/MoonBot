@@ -60,7 +60,7 @@ it("keeps the polling secret out of browser links and requires device approval",
   await vi.waitFor(() => expect(el("browserOpen").href).toBe(issuer + "/account#code=" + code));
   expect(document.body.innerHTML).not.toContain(secret);
   el("login").requestSubmit();
-  await vi.waitFor(() => expect(el("status").textContent).toBe("Waiting for browser approval."));
+  await vi.waitFor(() => expect(el("status").textContent).toBe("Approve the device in your browser, then return here and select “Sign in” again."));
   expect(el("chat").hidden).toBe(true);
   pollStatus = 503;
   el("login").requestSubmit();
@@ -491,7 +491,7 @@ it("shows exhausted runs and uncertain receipts without offering another stop",a
   await el("aiRoutinePanel").ontoggle();
   await vi.waitFor(()=>expect(el("aiRoutineList").textContent).toContain("Outcome unconfirmed"));
   expect(el("aiRoutineList").textContent).toContain("Runs remaining 0");
-  expect(el("aiRoutineList").textContent).toContain("Maximum per run $0.0031");
+  expect(el("aiRoutineList").textContent).toContain("Maximum cost per run $0.0031");
   expect(el("aiRoutineList").textContent).toContain(new Date(Date.UTC(2026,0,15,9)).toLocaleString("en",{timeZone:"UTC"}));
   expect(el("aiRoutineList").textContent).not.toContain("Unsettled text");
   expect(el("aiRoutineList").querySelector("button")).toBeNull();
@@ -588,7 +588,7 @@ it("explains a pending personal charge without retrying closure or displaying pr
 it.each([
   ["en","may continue and incur charges","cannot recall drafts or other copies"],
   ["vi","có thể tiếp tục và phát sinh phí","không thể thu hồi bản nháp hoặc bản sao"],
-  ["pt-BR","podem continuar e gerar cobranças","não pode recuperar nem apagar rascunhos"],
+  ["pt-BR","podem continuar e gerar cobranças","não permite retirar rascunhos nem outras cópias já enviadas a outro dispositivo"],
 ])("warns about ongoing work, charges and transferred copies before confirmation in %s",async(language,work,copies)=>{
   mountPage(language);
   const requests=[];

@@ -56,6 +56,7 @@ const assets = new Map([
   ["/mobile/mobile-model-picker.js", ["./mobile-model-picker.js", "application/javascript"]],
   ["/mobile/usage-view.js", ["./usage-view.js", "application/javascript"]],
   ["/mobile/app.js", ["./mobile-ui.js", "application/javascript"]],
+  ["/mobile/catalog-i18n.js", [inboxPublic + "catalog-i18n.js", "application/javascript"]],
   ["/mobile/inbox-select.js", [inboxPublic + "inbox-select.js", "application/javascript"]],
   ["/mobile/inbox-select-template.js", [inboxPublic + "inbox-select-template.js", "application/javascript"]],
   ["/mobile/inbox-select.css", [inboxPublic + "inbox-select.css", "text/css"]],

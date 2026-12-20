@@ -516,7 +516,7 @@
     <string name="mobile_device_open">Im Browser öffnen</string>
     <string name="mobile_device_match">Gib diesen Code im Browser ein. Kehre dann hierher zurück, um dich anzumelden.</string>
     <string name="mobile_device_expired">Dieser Gerätecode ist nicht mehr gültig. Starte die Anmeldung erneut.</string>
-    <string name="mobile_device_pending">Warten auf Bestätigung im Browser…</string>
+    <string name="mobile_device_pending">Bestätige das Gerät im Browser und wähle dann hier erneut „Anmelden“.</string>
     <string name="mobile_account_security">Kontosicherheit</string>
     <string name="mobile_standalone_chat">Ohne Computer chatten</string>
     <string name="mobile_browser_unavailable">Installiere einen Browser, um den Chat zu öffnen.</string>
@@ -528,7 +528,7 @@
     <string name="mobile_sign_in">Anmelden</string>
     <string name="mobile_send_code">Code per E-Mail senden</string>
     <string name="mobile_sign_in_again">Melde dich erneut an, um weiterzuchatten</string>
-    <string name="mobile_save_history">Chats in meinem Konto speichern (erforderlich)</string>
+    <string name="mobile_save_history">Chats werden automatisch in deinem Konto gespeichert. Das ist erforderlich.</string>
     <string name="mobile_allow_drafts">Desktop-Aufgaben an meinen Empfangscomputer senden</string>
     <string name="mobile_sign_out">Abmelden</string>
     <string name="mobile_logout_confirmation">Dieses Konto vom Smartphone entfernen und den Server auffordern, diese Anmeldesitzung zu beenden?</string>
@@ -581,9 +581,9 @@
     <string name="always_on_notification_title">StartupBot läuft im Hintergrund</string>
     <string name="always_on_notification_text">Die Hintergrundverbindung ist aktiviert.</string>
     <string name="ui_room_council">KI-Rat</string>
-    <string name="ui_council_setup">Wähle einen CEO und 2–3 Berater mit jeweils eigenen Modellen. Speichern fügt die Bots der Gruppe hinzu.</string>
-    <string name="ui_council_twin">AI Twin nutzt nur für diese Gruppe freigegebene Antworten. Richte sie unter AI Twin → In Gruppen antworten ein.</string>
-    <string name="ui_council_missing">Füge Ken und mindestens zwei Berater mit aktiven Modellen aus verschiedenen Familien hinzu (Claude, GPT oder Grok). Keine KI-Aufrufe erfolgt.</string>
+    <string name="ui_council_setup">Wähle einen CEO und 2–3 Berater mit jeweils unterschiedlichen Modellen. Beim Speichern werden die ausgewählten Bots der Gruppe hinzugefügt.</string>
+    <string name="ui_council_twin">AI Twin nutzt nur Antworten, die für diese Gruppe freigegeben sind. Richte sie am Computer in AI Twin ein.</string>
+    <string name="ui_council_missing">Wähle einen CEO und 2–3 Berater. Jeder Bot muss ein anderes aktives Modell nutzen. Es gab keine KI-Aufrufe.</string>
     <string name="ui_ken_status_notes">Notizen</string>
     <string name="ui_ken_status_source">Quelle</string>
     <string name="ui_ken_status_title">Status</string>

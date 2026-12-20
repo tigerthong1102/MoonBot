@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
-import { catalogLanguage, catalogTranslator } from "../../cloudflare/control-plane/inbox/public/catalog-i18n.js";
+import { catalogDirection, catalogLanguage, catalogTranslator } from "../../cloudflare/control-plane/inbox/public/catalog-i18n.js";
 import languageNames from "../../shared/app-language-names.json" with { type: "json" };
 
-const sharedKeys = {
+export const sharedKeys = {
   personal_credit_exhausted: "native.accountChat.balance",
   reportTokens: "native.accountChat.reportTokens",
   reportInput: "native.accountChat.reportInput",
@@ -37,13 +37,12 @@ const sharedKeys = {
   cancel: "common.cancel",
   retry: "connectors.action.reconnect",
   email: "email.address",
-  login: "settings.account.signIn",
+  login: "personalInbox.signIn",
   logout: "accounts.signOut",
   history: "personalInbox.conversations",
   new: "personalInbox.newConversation",
   empty: "personalInbox.newConversation",
   rename: "rail.rename",
-  nextTime: "alwaysOn.next",
   edit: "native.role.edit",
   save: "common.save",
   remove: "common.delete",
@@ -89,7 +88,8 @@ export function renderMobilePage(template, catalog) {
   // Even inert script data ends at an HTML closing script tag. Escape '<' before inserting JSON.
   const data = JSON.stringify(catalog).replaceAll("<", "\\u003c");
   const retry = catalog.messages.retry.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
-  return template.replace('<html lang="en">', () => '<html lang="' + catalog.locale + '">')
+  const direction = catalogDirection(catalog.locale) === "rtl" ? ' dir="rtl"' : "";
+  return template.replace('<html lang="en">', () => '<html lang="' + catalog.locale + '"' + direction + '>')
     .replace('id="startupRetry" href="/mobile"', () => 'id="startupRetry" href="/mobile?lang=' + encodeURIComponent(catalog.locale) + '"')
     .replace("<!--mobile-retry-label-->", () => retry)
     .replace("<!--mobile-catalog-->", () => data);

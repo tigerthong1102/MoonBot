@@ -1,0 +1,69 @@
+// @vitest-environment happy-dom
+import { readFileSync } from "node:fs";
+import { afterEach, expect, it } from "vitest";
+import { mobileCatalog, renderMobilePage, sharedKeys } from "../../apps/ai-pilot/mobile-catalog.mjs";
+import html from "../../apps/ai-pilot/mobile.html?raw";
+import inbox from "../../cloudflare/control-plane/inbox/public/index.html?raw";
+import { catalogDirection, localizeCodeField } from "../../cloudflare/control-plane/inbox/public/catalog-i18n.js";
+import registry from "../../shared/localization/registry.json" with { type: "json" };
+
+afterEach(() => { document.body.replaceChildren(); });
+
+function parseOffline(template) {
+  return new DOMParser().parseFromString(template.replace(/<link\b[^>]*>|<script\b[^>]*>[\s\S]*?<\/script>/gi, ""), "text/html");
+}
+
+it("uses the registered reading direction on initial render", () => {
+  for (const row of registry) {
+    expect(catalogDirection(row.tag), row.tag).toBe(row.dir);
+    if (!row.shipping) continue;
+    const page = renderMobilePage(html, mobileCatalog(row.tag));
+    const doc = parseOffline(page);
+    expect(doc.documentElement.dir || "ltr", row.tag).toBe(row.dir);
+    for (const key of ["email", "deviceCode", "otp", "deletionOtp"]) {
+      expect(doc.getElementById(key).dir, row.tag + " " + key).toBe("ltr");
+    }
+    expect(doc.getElementById("prompt").dir).toBe("auto");
+  }
+});
+
+it.each([
+  ["inbox", inbox, 'input[name="otp"]'],
+  ["sign-in", html, "#otp"],
+  ["deletion", html, "#deletionOtp"],
+])("normalizes decimal keyboards only in the intended field (%s)", (_, template, selector) => {
+  const doc = parseOffline(template);
+  const input = doc.querySelector(selector);
+  document.body.append(input);
+  localizeCodeField(input);
+  function enter(value, isComposing = false) {
+    input.value = value;
+    input.dispatchEvent(new InputEvent("input", { isComposing }));
+    return input.value;
+  }
+  expect(enter("۱۲۳٤٥६７８")).toBe("12345678");
+  expect(enter("๐๑๒๓๔๕๖๗")).toBe("01234567");
+  expect(enter("𝟘𝟙𝟚𝟛𝟜𝟝𝟞𝟟")).toBe("01234567");
+  expect(enter("۱۲۳", true)).toBe("۱۲۳");
+  input.dispatchEvent(new Event("compositionend"));
+  expect(input.value).toBe("123");
+  expect(enter("۱۲—۳۴۵۶۷۸")).toBe("12—345678");
+  expect(enter("۱۲۳۴۵۶۷۸۹")).toBe("123456789");
+  expect(input.pattern).toBe("[0-9]{8}");
+  expect(input.dir).toBe("ltr");
+});
+
+it("ships the full sign-in, paired-device, chat and Inbox catalog in every enabled language", () => {
+  const readPack = id => JSON.parse(readFileSync(new URL("../../src/locales/" + id + ".json", import.meta.url), "utf8"));
+  const english = readPack("en");
+  const keys = Object.keys(english).filter(key => /^(mobileChat|personalInbox|remote\.devices|native\.accountChat)\./.test(key));
+  const aliases = Object.values(sharedKeys);
+  expect(aliases).toContain("native.accountChat.deviceLogin");
+  for (const row of registry.filter(item => item.shipping)) {
+    const current = readPack(row.id);
+    const missing = [...keys, ...aliases].filter(key => !current[key]?.trim());
+    expect(missing, row.id).toEqual([]);
+    expect(mobileCatalog(row.tag).messages.nextTime, row.id).toBe(current["mobileChat.nextTime"]);
+    expect(current["native.accountChat.sign"], row.id).toBe(current["personalInbox.signIn"]);
+  }
+});

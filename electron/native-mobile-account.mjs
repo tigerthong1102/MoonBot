@@ -72,7 +72,11 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
       // response bodies, which can contain provider diagnostics.
       if (
         response.status === 429 &&
-        ["managed_budget_exhausted", "The shared AI budget has reached its limit."].includes(detail)
+        [
+          "managed_budget_exhausted",
+          "The shared AI budget has reached its limit.",
+          "This request would exceed the shared AI budget.",
+        ].includes(detail)
       )
         throw Error("budget");
       if (response.status === 429 && ["account_rate_limit", "Too many requests. Try again later."].includes(detail))

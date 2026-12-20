@@ -267,7 +267,11 @@ internal fun MobileEmailLogin(
                     if (device?.desktopHandoff ?: handoffAvailable) {
                         LoginConsent(allowDrafts, stringResource(R.string.mobile_allow_drafts)) { allowDrafts = it }
                     }
-                    Text(stringResource(R.string.mobile_save_history), style = MaterialTheme.typography.bodySmall)
+                    Text(
+                        stringResource(R.string.mobile_save_history),
+                        modifier = Modifier.fillMaxWidth(),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
                     val grant = device
                     if (grant != null) {
                         Text(stringResource(R.string.mobile_device_match))

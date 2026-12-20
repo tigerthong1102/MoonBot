@@ -516,7 +516,7 @@
     <string name="mobile_device_open">Buka di browser</string>
     <string name="mobile_device_match">Masukkan kode ini di browser, lalu kembali ke sini untuk masuk.</string>
     <string name="mobile_device_expired">Kode perangkat ini sudah tidak berlaku. Mulai lagi proses masuk.</string>
-    <string name="mobile_device_pending">Menunggu persetujuan di browser.</string>
+    <string name="mobile_device_pending">Setujui perangkat ini di browser, lalu pilih “Masuk” lagi di sini.</string>
     <string name="mobile_account_security">Keamanan akun</string>
     <string name="mobile_standalone_chat">Mengobrol tanpa komputer</string>
     <string name="mobile_browser_unavailable">Instal browser untuk membuka chat.</string>
@@ -528,7 +528,7 @@
     <string name="mobile_sign_in">Masuk</string>
     <string name="mobile_send_code">Kirim kode lewat email</string>
     <string name="mobile_sign_in_again">Masuk lagi untuk melanjutkan chat</string>
-    <string name="mobile_save_history">Simpan chat di akun saya (wajib)</string>
+    <string name="mobile_save_history">Percakapan otomatis disimpan di akun Anda. Penyimpanan ini wajib.</string>
     <string name="mobile_allow_drafts">Kirim tugas desktop ke komputer penerima saya</string>
     <string name="mobile_sign_out">Keluar</string>
     <string name="mobile_logout_confirmation">Hapus akun ini dari ponsel ini dan minta server mengakhiri sesi masuk ini?</string>
@@ -582,8 +582,8 @@
     <string name="always_on_notification_text">Koneksi latar belakang aktif.</string>
     <string name="ui_room_council">Dewan AI</string>
     <string name="ui_council_setup">Pilih satu CEO dan 2–3 penasihat dengan model berbeda. Bot terpilih ditambahkan ke grup saat disimpan.</string>
-    <string name="ui_council_twin">AI Twin hanya memakai jawaban yang disetujui untuk grup ini. Atur di AI Twin → Jawab di grup.</string>
-    <string name="ui_council_missing">Tambahkan Ken dan minimal dua penasihat dengan model aktif dari keluarga yang berbeda di antara Claude, GPT, dan Grok. Belum ada panggilan AI.</string>
+    <string name="ui_council_twin">AI Twin hanya menggunakan jawaban yang disetujui untuk grup ini. Atur jawaban di AI Twin pada komputer Anda.</string>
+    <string name="ui_council_missing">Pilih satu CEO dan 2–3 penasihat. Setiap bot harus menggunakan model aktif yang berbeda. Tidak ada panggilan AI yang dilakukan.</string>
     <string name="ui_ken_status_notes">Catatan</string>
     <string name="ui_ken_status_source">Sumber</string>
     <string name="ui_ken_status_title">Status</string>
@@ -597,7 +597,7 @@
     <string name="ui_ken_status_blocked">Terhambat</string>
     <string name="ui_ken_status_issue">Masalah</string>
     <string name="ui_ken_status_reply">Terjawab</string>
-    <string name="ui_ken_status_open">Buka</string>
+    <string name="ui_ken_status_open">Terbuka</string>
     <string name="ui_ken_status_close">Tutup</string>
     <string name="ui_room_ken_board">Dewan Ken · 5–7 panggilan AI, token tambahan</string>
     <string name="ui_room_council_critique">Sertakan sesi kritik</string>

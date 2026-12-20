@@ -516,7 +516,7 @@
     <string name="mobile_device_open">在浏览器中打开</string>
     <string name="mobile_device_match">在浏览器中输入此代码，然后返回此处登录。</string>
     <string name="mobile_device_expired">此设备代码已失效。请重新开始登录。</string>
-    <string name="mobile_device_pending">正在等待你在浏览器中确认…</string>
+    <string name="mobile_device_pending">请在浏览器中批准此设备的登录请求，然后回到这里再次点击“登录”。</string>
     <string name="mobile_account_security">账号安全</string>
     <string name="mobile_standalone_chat">无需电脑即可聊天</string>
     <string name="mobile_browser_unavailable">请先安装浏览器，再打开聊天。</string>
@@ -528,7 +528,7 @@
     <string name="mobile_sign_in">登录</string>
     <string name="mobile_send_code">发送邮箱验证码</string>
     <string name="mobile_sign_in_again">请重新登录以继续聊天</string>
-    <string name="mobile_save_history">将聊天记录保存到我的账号（必选）</string>
+    <string name="mobile_save_history">聊天记录会自动保存到你的账号。这是强制要求。</string>
     <string name="mobile_allow_drafts">将桌面任务发送到我指定的接收电脑</string>
     <string name="mobile_sign_out">退出登录</string>
     <string name="mobile_logout_confirmation">要从这部手机移除账号，并请求服务器结束本次登录会话吗？</string>
@@ -582,8 +582,8 @@
     <string name="always_on_notification_text">已开启后台连接。</string>
     <string name="ui_room_council">AI 委员会</string>
     <string name="ui_council_setup">选择一位 CEO 和两到三位顾问，每人使用不同的模型。保存后会将机器人加入本群。</string>
-    <string name="ui_council_twin">AI Twin 仅使用本群已批准的回答。请前往 AI Twin → 群组回复设置。</string>
-    <string name="ui_council_missing">请添加 Ken 和至少两名顾问，分别使用 Claude、GPT 或 Grok 中不同系列的可用模型。尚未调用 AI。</string>
+    <string name="ui_council_twin">AI Twin 仅使用获准在本群分享的回答。请在电脑上的 AI Twin 中设置。</string>
+    <string name="ui_council_missing">请选择一位 CEO 和两到三位顾问，每人须使用不同的可用模型。尚未调用 AI。</string>
     <string name="ui_ken_status_notes">备注</string>
     <string name="ui_ken_status_source">来源</string>
     <string name="ui_ken_status_title">状态</string>
@@ -597,7 +597,7 @@
     <string name="ui_ken_status_blocked">已阻塞</string>
     <string name="ui_ken_status_issue">问题</string>
     <string name="ui_ken_status_reply">已回答</string>
-    <string name="ui_ken_status_open">打开</string>
+    <string name="ui_ken_status_open">未关闭</string>
     <string name="ui_ken_status_close">关闭</string>
     <string name="ui_room_ken_board">Ken 顾问团 · 调用 AI 5–7 次，额外消耗令牌</string>
     <string name="ui_room_council_critique">增加一轮评议</string>

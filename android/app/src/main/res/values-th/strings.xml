@@ -516,7 +516,7 @@
     <string name="mobile_device_open">เปิดในเบราว์เซอร์</string>
     <string name="mobile_device_match">ป้อนรหัสนี้ในเบราว์เซอร์ แล้วกลับมาที่นี่เพื่อเข้าสู่ระบบ</string>
     <string name="mobile_device_expired">รหัสอุปกรณ์นี้ใช้ไม่ได้แล้ว โปรดเริ่มเข้าสู่ระบบใหม่</string>
-    <string name="mobile_device_pending">กำลังรอการอนุมัติในเบราว์เซอร์</string>
+    <string name="mobile_device_pending">อนุมัติอุปกรณ์ในเบราว์เซอร์ แล้วกลับมาที่นี่และกดปุ่มเข้าสู่ระบบอีกครั้ง</string>
     <string name="mobile_account_security">ความปลอดภัยของบัญชี</string>
     <string name="mobile_standalone_chat">แชตโดยไม่ใช้คอมพิวเตอร์</string>
     <string name="mobile_browser_unavailable">ติดตั้งเบราว์เซอร์เพื่อเปิดแชท</string>
@@ -528,7 +528,7 @@
     <string name="mobile_sign_in">เข้าสู่ระบบ</string>
     <string name="mobile_send_code">ส่งรหัสทางอีเมล</string>
     <string name="mobile_sign_in_again">เข้าสู่ระบบอีกครั้งเพื่อแชทต่อ</string>
-    <string name="mobile_save_history">บันทึกแชทไว้ในบัญชีของฉัน (จำเป็น)</string>
+    <string name="mobile_save_history">ระบบจะบันทึกแชตไว้ในบัญชีของคุณโดยอัตโนมัติ การบันทึกนี้เป็นข้อบังคับ</string>
     <string name="mobile_allow_drafts">ส่งงานเดสก์ท็อปไปยังคอมพิวเตอร์รับงานของฉัน</string>
     <string name="mobile_sign_out">ออกจากระบบ</string>
     <string name="mobile_logout_confirmation">นำบัญชีนี้ออกจากโทรศัพท์เครื่องนี้และขอให้เซิร์ฟเวอร์ยุติเซสชันการเข้าสู่ระบบนี้ไหม</string>
@@ -582,8 +582,8 @@
     <string name="always_on_notification_text">เปิดการเชื่อมต่อในเบื้องหลังแล้ว</string>
     <string name="ui_room_council">คณะที่ปรึกษา AI</string>
     <string name="ui_council_setup">เลือก CEO หนึ่งคนและที่ปรึกษา 2–3 คนที่ใช้โมเดลต่างกัน เมื่อบันทึกจะเพิ่มบอตเข้ากลุ่ม</string>
-    <string name="ui_council_twin">AI Twin ใช้เฉพาะคำตอบที่อนุมัติสำหรับกลุ่มนี้ ตั้งค่าที่ AI Twin → ตอบในกลุ่ม</string>
-    <string name="ui_council_missing">เพิ่ม Ken และที่ปรึกษาอย่างน้อยสองรายที่ใช้โมเดลที่เปิดใช้งานจากคนละตระกูลใน Claude, GPT หรือ Grok ยังไม่มีการเรียก AI</string>
+    <string name="ui_council_twin">AI Twin ใช้เฉพาะคำตอบที่อนุมัติสำหรับกลุ่มนี้ ตั้งค่าใน AI Twin บนคอมพิวเตอร์</string>
+    <string name="ui_council_missing">เลือก CEO หนึ่งคนและที่ปรึกษา 2–3 คน แต่ละคนต้องใช้โมเดลที่เปิดใช้งานและไม่ซ้ำกัน ยังไม่มีการเรียก AI</string>
     <string name="ui_ken_status_notes">บันทึก</string>
     <string name="ui_ken_status_source">แหล่งข้อมูล</string>
     <string name="ui_ken_status_title">สถานะ</string>
@@ -594,10 +594,10 @@
     <string name="ui_ken_status_closed">ปิดแล้ว</string>
     <string name="ui_ken_status_waiting">รอคุณ</string>
     <string name="ui_ken_status_working">กำลังทำงาน</string>
-    <string name="ui_ken_status_blocked">ถูกบล็อก</string>
+    <string name="ui_ken_status_blocked">ติดอุปสรรค</string>
     <string name="ui_ken_status_issue">มีปัญหา</string>
     <string name="ui_ken_status_reply">ตอบแล้ว</string>
-    <string name="ui_ken_status_open">เปิด</string>
+    <string name="ui_ken_status_open">เปิดอยู่</string>
     <string name="ui_ken_status_close">ปิด</string>
     <string name="ui_room_ken_board">คณะที่ปรึกษาของ Ken · เรียก AI 5–7 ครั้ง ใช้โทเคนเพิ่ม</string>
     <string name="ui_room_council_critique">เพิ่มรอบวิจารณ์</string>

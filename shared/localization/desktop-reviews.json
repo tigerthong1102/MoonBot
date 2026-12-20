@@ -1,0 +1,228 @@
+{
+  "modelRequested": "gpt-6.3-astra",
+  "reasoningEffort": "high",
+  "status": "Independent AI review and corrections. Release verification pending.",
+  "sections": {
+    "mobileChat.": {
+      "source": "de41ed2d8485f8ff690ce5c3a6bd79b918e942a309b84a3b156220cf8144d7b1",
+      "units": 168,
+      "locales": {
+        "en": {
+          "result": "de41ed2d8485f8ff690ce5c3a6bd79b918e942a309b84a3b156220cf8144d7b1",
+          "profile": "d034b9e200036a86d871cddec355dec6c31e75de5c101e16c6e81d6ed6843ddf",
+          "reviewed": 168
+        },
+        "vi": {
+          "result": "dc0e589f41f53f83086f5e0cd81b83f6e618a48b4cb42f3efd2d8735b88a2a7f",
+          "profile": "374c933c611326cd681bf73aaf2eea1522cccb277990fb44e84ae191a13e0ad4",
+          "reviewed": 168
+        },
+        "fr": {
+          "result": "aa0241c5653a3a2365f246a144d5e07f56e207ac15233d15287055c09269ba01",
+          "profile": "55359d929f6d1b81e6c1dd043ea550c8bddd7d4605900c1cb2fea0b8ed65f1ba",
+          "reviewed": 168
+        },
+        "es": {
+          "result": "207b7100217059bcf3bbacc9396b6363e12cb06b891aea62ce636e1e0dacaaf2",
+          "profile": "42fb60d41ac4f60d99621975f381f4507987f692b304c9700cf9d1b76503b1c5",
+          "reviewed": 168
+        },
+        "pt-br": {
+          "result": "931ed5a1d7e1026062a538307f08826ad8ee6374d9dcf0641968dc3bbe9a1670",
+          "profile": "637020c03d2331bd1250f6ec9a775cc075d4f10c3171b80b526b2b08adc1946e",
+          "reviewed": 168
+        },
+        "it": {
+          "result": "02e886c9917f5d8051d0aa7355fcb81975dc8485868cf013cc9e5d35de346ac9",
+          "profile": "1f7b50281bfa98ed3634ef7ae6592d28be45c38b75d01e0d3cad3f79e39e3678",
+          "reviewed": 168
+        },
+        "de": {
+          "result": "ef1fc5a235d350c7441470744b9e05f4f53c79ade574730baa12309770b30338",
+          "profile": "d0286b5fc8d0be4771d75c1f83789af2ad5ae64b3eff23cd4c82d87dea7be226",
+          "reviewed": 168
+        },
+        "zh-tw": {
+          "result": "843c91550899c9c9cfba13652658c798861d8593e75395629abab0dd2d7f5308",
+          "profile": "6795bdf6adda02a24955b0ccc82f5194f2986fa7c2de956438a4c030a192887a",
+          "reviewed": 168
+        },
+        "zh": {
+          "result": "27832fdd11e05aa7803a6a48528b64fc1f982d46b9308163d1101d114ac7f590",
+          "profile": "5a43374f8f9015d468020e3f01a721bf8207a88d68e56c0e10276f7e8d2a7c65",
+          "reviewed": 168
+        },
+        "ja": {
+          "result": "df4f8ec45b25986c70653586c88bc4b1cefde1ffccdb05cb45278701be17cd94",
+          "profile": "4c22e9bc5f77b3533bb1e156e5b9da56e07904217c024658e7549d485571f6db",
+          "reviewed": 168
+        },
+        "hi": {
+          "result": "633874ce81d2e006dc05aa823d9f82660634473940489e1ceebafb34408f7c81",
+          "profile": "f4ef29ac0f72e37fd9d22b4109a8f2987c259433dfc16fc882022e9f5995ab62",
+          "reviewed": 168
+        },
+        "ko": {
+          "result": "2f42d24c2067a1bcdb1243f60ac915ff26fad53b4d6e0143ab289b52b4c23787",
+          "profile": "0df22bb93dfdb8f4694f18a7e2224f9c4291f923b8fe0f87dc24be6ff3853798",
+          "reviewed": 168
+        },
+        "th": {
+          "result": "ac4f72dcb3da0a9c19b59fcc15512f40876165612987bbc7fcb8e11a90faf5a2",
+          "profile": "46e8b19704d4e86bb45e00406afc9ec3b157614fc10831a8961b4787c202f06e",
+          "reviewed": 168
+        },
+        "tr": {
+          "result": "2ba2c32816a5dbf37a2a109cf5d3a3e25cd96cc04a64eea235499c883b6a3e9b",
+          "profile": "fe2ad26587bef74c26a9d6f903c18249de65c30fe0ce4339870cc59eb86506cd",
+          "reviewed": 168
+        },
+        "fa": {
+          "result": "27b841abaa5a7dc8dd4fac7224a4d001078b077f2c41f1a0b901163e18ea2ac0",
+          "profile": "8de3ae2d0383364cad36b1613f51d772ffd7f0a324fd3e0d5dcf2367c512fe87",
+          "reviewed": 168
+        },
+        "id": {
+          "result": "1058e28a639b7b4d174be69c4e83c72bebd18aaf24d67a5110d37233b8aa9c73",
+          "profile": "d2b3ef2aaad0d7bf48e16675057095ad9a67d4dbdca1a6e19a310f0d8cd62634",
+          "reviewed": 168
+        },
+        "pl": {
+          "result": "39df6a03b1c76342de0d13aff912b532d8148d39db8b8bbf1ffd23b090880bac",
+          "profile": "0448e67c63d5d18a3633557ab665226b425bc47eda4784de107022659e6cfb7b",
+          "reviewed": 168
+        },
+        "ru": {
+          "result": "303a8404bb6b85ba4a2038519a3ba8e6e8edc83fb5bc99f3656093055fb21452",
+          "profile": "881c788150fc0d628a3d3833e1dd640c64aed70a13e6bcdcd76ade749b24ae80",
+          "reviewed": 168
+        },
+        "uk": {
+          "result": "9a735b2437d3ef90292aeb0c95ade5b9de0a73a56f7fc76d2ece5322fe8a235d",
+          "profile": "80ab03bd432870cb9ca170b01b43aa2296b4a592bfb0555d7ace911fcd203843",
+          "reviewed": 168
+        }
+      }
+    },
+    "personalInbox.": {
+      "source": "043ec4d30a032d88fec04c249bf5331103066e78023572150f4aac02f9afdad7",
+      "units": 361,
+      "locales": {
+        "en": {
+          "result": "043ec4d30a032d88fec04c249bf5331103066e78023572150f4aac02f9afdad7",
+          "profile": "d034b9e200036a86d871cddec355dec6c31e75de5c101e16c6e81d6ed6843ddf",
+          "reviewed": 361,
+          "findingsBeforeAdjudication": 49
+        },
+        "de": {
+          "result": "5533990a4eaca581c810751716f3e5ef8164822acd9ab2870133e541b269b93e",
+          "profile": "d0286b5fc8d0be4771d75c1f83789af2ad5ae64b3eff23cd4c82d87dea7be226",
+          "reviewed": 361,
+          "findingsBeforeAdjudication": 82
+        },
+        "es": {
+          "result": "816134829c4c98073cf56913913e8b937aaf581a64a40ac2a84e092f6d97188e",
+          "profile": "42fb60d41ac4f60d99621975f381f4507987f692b304c9700cf9d1b76503b1c5",
+          "reviewed": 361,
+          "findingsBeforeAdjudication": 65
+        },
+        "fr": {
+          "result": "05ae72a6480ed446ae96fc90ea6d340aaa87fbd1efe885a7db0efc16f0f77e99",
+          "profile": "55359d929f6d1b81e6c1dd043ea550c8bddd7d4605900c1cb2fea0b8ed65f1ba",
+          "reviewed": 361,
+          "findingsBeforeAdjudication": 110
+        },
+        "hi": {
+          "result": "71a79bf043e848310da22ee55d2d9e55e31bb74d3002995f33957799a109b726",
+          "profile": "f4ef29ac0f72e37fd9d22b4109a8f2987c259433dfc16fc882022e9f5995ab62",
+          "reviewed": 361,
+          "findingsBeforeAdjudication": 79
+        },
+        "ja": {
+          "result": "2ea75b5af712f4d16125f307323deef37823e3f18d6c7989c7bce128041461d6",
+          "profile": "4c22e9bc5f77b3533bb1e156e5b9da56e07904217c024658e7549d485571f6db",
+          "reviewed": 361,
+          "findingsBeforeAdjudication": 50
+        },
+        "pt-br": {
+          "result": "795f4ae7306fa483d84ed8dd7dc4bf1b0547886e2ebb4139bc819268e9543cb7",
+          "profile": "637020c03d2331bd1250f6ec9a775cc075d4f10c3171b80b526b2b08adc1946e",
+          "reviewed": 361,
+          "findingsBeforeAdjudication": 72
+        },
+        "zh": {
+          "result": "54479ae81fcb1dcef4b83a470849ecf7d6bc65c8722f95fbe07b5d89afbb3242",
+          "profile": "5a43374f8f9015d468020e3f01a721bf8207a88d68e56c0e10276f7e8d2a7c65",
+          "reviewed": 361,
+          "findingsBeforeAdjudication": 67
+        },
+        "zh-tw": {
+          "result": "26135cff6859f6d9d1d4b77ce8034c9b1c6204feeb11d83287227b71ac0a56ff",
+          "profile": "6795bdf6adda02a24955b0ccc82f5194f2986fa7c2de956438a4c030a192887a",
+          "reviewed": 361,
+          "findingsBeforeAdjudication": 85
+        },
+        "uk": {
+          "result": "e31190383239f33f1a21d45aabf6091c963e9403d2c284c0571d74677c428bc1",
+          "profile": "80ab03bd432870cb9ca170b01b43aa2296b4a592bfb0555d7ace911fcd203843",
+          "reviewed": 361,
+          "findingsBeforeAdjudication": 104
+        },
+        "vi": {
+          "result": "5aba2f40f29259f95e3709b134c32a05d49912db615e0103b9acc6c1fbb0466b",
+          "profile": "374c933c611326cd681bf73aaf2eea1522cccb277990fb44e84ae191a13e0ad4",
+          "reviewed": 361,
+          "findingsBeforeAdjudication": 76
+        },
+        "tr": {
+          "result": "3b917915035649ae6f94d8ce289efb8d5d8086a9db7e335b308a916b154e1d2e",
+          "profile": "fe2ad26587bef74c26a9d6f903c18249de65c30fe0ce4339870cc59eb86506cd",
+          "reviewed": 361,
+          "findingsBeforeAdjudication": 96
+        },
+        "pl": {
+          "result": "55267d14569ea494909a70e11a073a12e6458aedeec03cdaeda03478d9de33cc",
+          "profile": "0448e67c63d5d18a3633557ab665226b425bc47eda4784de107022659e6cfb7b",
+          "reviewed": 361,
+          "findingsBeforeAdjudication": 89
+        },
+        "ru": {
+          "result": "8041516ebb607927ecaa7c33f41c323f7846d415720b315f0e2ef0dc8ac2dba5",
+          "profile": "881c788150fc0d628a3d3833e1dd640c64aed70a13e6bcdcd76ade749b24ae80",
+          "reviewed": 361,
+          "findingsBeforeAdjudication": 90
+        },
+        "it": {
+          "result": "5d0a7b607d59e0fa6e8a8da10ac445b7c3f5271bbaa6d40d76175c5722f85334",
+          "profile": "1f7b50281bfa98ed3634ef7ae6592d28be45c38b75d01e0d3cad3f79e39e3678",
+          "reviewed": 361,
+          "findingsBeforeAdjudication": 74
+        },
+        "ko": {
+          "result": "166e70c6aaa05566de55dd6d2ca95d5d64fa77fe3a6cdb743164c0d67b37ed16",
+          "profile": "0df22bb93dfdb8f4694f18a7e2224f9c4291f923b8fe0f87dc24be6ff3853798",
+          "reviewed": 361,
+          "findingsBeforeAdjudication": 86
+        },
+        "id": {
+          "result": "2a88be5a095effe1ae7070b6898326f1f690d05e296e7c638c3a7e442d418230",
+          "profile": "d2b3ef2aaad0d7bf48e16675057095ad9a67d4dbdca1a6e19a310f0d8cd62634",
+          "reviewed": 361,
+          "findingsBeforeAdjudication": 32
+        },
+        "th": {
+          "result": "7cc57da1021f263b90de3a47eaa096b0e9502d12403aa53d4979d15aebfe9b97",
+          "profile": "46e8b19704d4e86bb45e00406afc9ec3b157614fc10831a8961b4787c202f06e",
+          "reviewed": 361,
+          "findingsBeforeAdjudication": 21
+        },
+        "fa": {
+          "result": "0c171d7851e6aa9606106880f7dd83f281126a7f5852b34628f349a61accf991",
+          "profile": "8de3ae2d0383364cad36b1613f51d772ffd7f0a324fd3e0d5dcf2367c512fe87",
+          "reviewed": 361,
+          "findingsBeforeAdjudication": 27
+        }
+      }
+    }
+  }
+}

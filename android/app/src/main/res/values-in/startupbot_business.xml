@@ -39,5 +39,5 @@
     <string name="ken_market_area">Wilayah layanan · negara, daerah, dan jangkauan pengiriman</string>
     <string name="ken_market_title">Pesaing</string>
     <string name="ken_market_ask">Minta saran Ken</string>
-    <string name="ken_market_prompt">Hanya pesaing yang melayani wilayah ini. Kutip dari tugas (? Nama | ◇ | bukti jangkauan). Tanyakan jika data kurang.</string>
+    <string name="ken_market_prompt">Hanya penjual yang melayani wilayah ini. Untuk tiap penjual, kutip satu baris dari deskripsi tugas (? Nama | ◇ | bukti jangkauan). Tanyakan jika kurang jelas.</string>
 </resources>

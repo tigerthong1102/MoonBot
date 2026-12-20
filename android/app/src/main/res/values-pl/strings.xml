@@ -516,7 +516,7 @@
     <string name="mobile_device_open">Otwórz w przeglądarce</string>
     <string name="mobile_device_match">Wpisz ten kod w przeglądarce i wróć tutaj, aby się zalogować.</string>
     <string name="mobile_device_expired">Ten kod urządzenia nie jest już ważny. Rozpocznij logowanie od nowa.</string>
-    <string name="mobile_device_pending">Oczekiwanie na zatwierdzenie w przeglądarce.</string>
+    <string name="mobile_device_pending">Zatwierdź urządzenie w przeglądarce, a następnie ponownie wybierz tutaj „Zaloguj się”.</string>
     <string name="mobile_account_security">Bezpieczeństwo konta</string>
     <string name="mobile_standalone_chat">Czat bez komputera</string>
     <string name="mobile_browser_unavailable">Zainstaluj przeglądarkę, aby otworzyć czat.</string>
@@ -528,7 +528,7 @@
     <string name="mobile_sign_in">Zaloguj się</string>
     <string name="mobile_send_code">Wyślij kod e-mailem</string>
     <string name="mobile_sign_in_again">Zaloguj się ponownie, aby kontynuować rozmowę</string>
-    <string name="mobile_save_history">Zapisuj czaty na moim koncie (wymagane)</string>
+    <string name="mobile_save_history">Czaty są automatycznie zapisywane na Twoim koncie. Zapisywanie jest obowiązkowe.</string>
     <string name="mobile_allow_drafts">Wysyłaj zadania na mój komputer wyznaczony do ich odbioru</string>
     <string name="mobile_sign_out">Wyloguj się</string>
     <string name="mobile_logout_confirmation">Usunąć konto z telefonu i poprosić serwer o zakończenie tej sesji?</string>
@@ -582,8 +582,8 @@
     <string name="always_on_notification_text">Połączenie w tle jest włączone.</string>
     <string name="ui_room_council">Rada AI</string>
     <string name="ui_council_setup">Wybierz prezesa i 2–3 doradców z różnymi modelami. Zapisanie doda boty do grupy.</string>
-    <string name="ui_council_twin">AI Twin używa tylko odpowiedzi zatwierdzonych dla tej grupy. Ustaw je w AI Twin → Odpowiadanie w grupach.</string>
-    <string name="ui_council_missing">Dodaj Kena i co najmniej dwóch doradców z aktywnymi modelami z różnych rodzin spośród Claude, GPT i Grok. Nie wywołano AI.</string>
+    <string name="ui_council_twin">AI Twin używa tylko odpowiedzi zatwierdzonych dla tej grupy. Skonfiguruj je w AI Twin na komputerze.</string>
+    <string name="ui_council_missing">Wybierz jednego prezesa i 2–3 doradców. Każdy bot musi używać innego aktywnego modelu. Nie wywołano AI.</string>
     <string name="ui_ken_status_notes">Notatki</string>
     <string name="ui_ken_status_source">Źródło</string>
     <string name="ui_ken_status_title">Status</string>
@@ -591,13 +591,13 @@
     <string name="ui_ken_status_blocker">Przeszkoda</string>
     <string name="ui_ken_status_next">Kolejny krok</string>
     <string name="ui_ken_status_updated">Zaktualizowano</string>
-    <string name="ui_ken_status_closed">Zamknięty</string>
+    <string name="ui_ken_status_closed">Zamknięte</string>
     <string name="ui_ken_status_waiting">Czeka na Ciebie</string>
-    <string name="ui_ken_status_working">Praca</string>
+    <string name="ui_ken_status_working">W toku</string>
     <string name="ui_ken_status_blocked">Zablokowane</string>
     <string name="ui_ken_status_issue">Problem</string>
     <string name="ui_ken_status_reply">Odpowiedziano</string>
-    <string name="ui_ken_status_open">Otwórz</string>
+    <string name="ui_ken_status_open">Otwarte</string>
     <string name="ui_ken_status_close">Zamknij</string>
     <string name="ui_room_ken_board">Rada Kena · 5–7 wywołań AI, dodatkowe tokeny</string>
     <string name="ui_room_council_critique">Dodaj rundę krytycznej oceny</string>

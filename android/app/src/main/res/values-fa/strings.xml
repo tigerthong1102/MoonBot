@@ -516,7 +516,7 @@
     <string name="mobile_device_open">باز کردن در مرورگر</string>
     <string name="mobile_device_match">این کد را در مرورگر وارد کنید، سپس برای ورود به اینجا برگردید.</string>
     <string name="mobile_device_expired">این کد دستگاه دیگر معتبر نیست. فرایند ورود را از نو شروع کنید.</string>
-    <string name="mobile_device_pending">در انتظار تأیید در مرورگر.</string>
+    <string name="mobile_device_pending">دستگاه را در مرورگر تأیید کنید و سپس اینجا دوباره «ورود» را انتخاب کنید.</string>
     <string name="mobile_account_security">امنیت حساب</string>
     <string name="mobile_standalone_chat">گفت‌وگو بدون رایانه</string>
     <string name="mobile_browser_unavailable">برای باز کردن گفت‌وگو، یک مرورگر نصب کنید.</string>
@@ -528,7 +528,7 @@
     <string name="mobile_sign_in">ورود</string>
     <string name="mobile_send_code">ارسال کد با ایمیل</string>
     <string name="mobile_sign_in_again">برای ادامهٔ گفت‌وگو دوباره وارد شوید</string>
-    <string name="mobile_save_history">ذخیرهٔ گفت‌وگوها در حساب من (الزامی)</string>
+    <string name="mobile_save_history">گفت‌وگوها به‌طور خودکار در حساب شما ذخیره می‌شوند. ذخیره‌سازی آن‌ها الزامی است.</string>
     <string name="mobile_allow_drafts">ارسال وظایف دسکتاپ به رایانهٔ گیرندهٔ من</string>
     <string name="mobile_sign_out">خروج</string>
     <string name="mobile_logout_confirmation">حساب از این تلفن حذف شود و از سرور درخواست شود این نشست ورود را پایان دهد؟</string>
@@ -582,8 +582,8 @@
     <string name="always_on_notification_text">اتصال در پس‌زمینه روشن است.</string>
     <string name="ui_room_council">شورای هوش مصنوعی</string>
     <string name="ui_council_setup">یک مدیرعامل و ۲ تا ۳ مشاور با مدل‌های متفاوت انتخاب کنید. با ذخیره، ربات‌ها به گروه افزوده می‌شوند.</string>
-    <string name="ui_council_twin">AI Twin فقط پاسخ‌های تأییدشده برای این گروه را به کار می‌برد. تنظیمات در AI Twin ← پاسخ در گروه‌ها است.</string>
-    <string name="ui_council_missing">Ken و دست‌کم دو مشاور با مدل‌های فعال از خانواده‌های متفاوت Claude، GPT یا Grok اضافه کنید. هنوز هیچ مدل هوش مصنوعی فراخوانی نشده است.</string>
+    <string name="ui_council_twin">در این گروه، AI Twin فقط از پاسخ‌های تأییدشده برای همین گروه استفاده می‌کند. پاسخ‌ها را در AI Twin روی رایانه‌تان تنظیم کنید.</string>
+    <string name="ui_council_missing">یک مدیرعامل و ۲ تا ۳ مشاور انتخاب کنید. مدل فعال هر ربات باید با بقیه متفاوت باشد. هیچ مدل هوش مصنوعی فراخوانی نشد.</string>
     <string name="ui_ken_status_notes">یادداشت‌ها</string>
     <string name="ui_ken_status_source">منبع</string>
     <string name="ui_ken_status_title">وضعیت</string>

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { LanguageSelect } from "./LanguageSelect";
 import { useState } from "react";
 import { api, type ConfigStatus } from "@/state/store";

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { Monitor } from "lucide-react";
 import type { Message } from "@/state/store";
 import { useStoreDispatch, useStoreSelector } from "@/state/store-select";

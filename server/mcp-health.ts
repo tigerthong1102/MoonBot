@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Whether each command MCP server starts, started the way a bot's AI would start it. One that does not start is left
 // out of turns (an engine that mounts it anyway fails it on every session, and Claude Code then repeats the failure
 // under every tool search), the person hears about it once, and it is tried again on its own. A check that only ran out

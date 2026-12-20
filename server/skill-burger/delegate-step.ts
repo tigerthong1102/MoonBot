@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { delegateMessage, HANDOFF_TOO_LONG, handoffFits, resultContractError, type ResultContract } from "../../shared/skill-burger/result-contract.ts";
 import type { WorkflowRef, WorkflowStep, WorkflowText } from "../../shared/skill-burger/format.ts";
 import { teammateNames } from "../../shared/skill-burger/format.ts";

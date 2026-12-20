@@ -24,16 +24,20 @@ export function languageOptions(saved = ""): Array<{ code: string; name: string 
   }
   const codes: string[] = [...HEAR_LANGUAGES];
   if (saved && !codes.includes(saved)) {
-    const equivalent = codes.indexOf(chineseScript(saved)?.id ?? "");
+    const equivalent = chineseScript(saved) ? codes.indexOf("zh") : -1;
     if (equivalent >= 0) codes[equivalent] = saved;
     else codes.push(saved);
   }
   return codes.map((code) => {
-    const script = chineseScript(code);
+    const script = code === "zh" ? undefined : chineseScript(code);
     if (script && /^zh(?:-|$)/i.test(locale)) return { code, name: script.native };
     if (script && /^en(?:-|$)/i.test(locale)) return { code, name: script.english };
     return { code, name: names?.of(script?.tag ?? code) ?? script?.native ?? code };
   }).sort((a, b) => a.name.localeCompare(b.name, locale));
+}
+
+export function hearingCode(choice: string): string {
+  return chineseScript(choice) ? "zh" : choice;
 }
 
 /** "Hear me with ElevenLabs": dictation and Take turns go to Scribe with the person's own key, in the language they pick.
@@ -59,7 +63,7 @@ export function VoiceHearingSetting() {
   };
   const toggle = <Switch checked={on} disabled={saving} aria-label={t("voice.hearWithEleven")} onClick={() => save({ hearWith: on ? "device" : "elevenlabs" })} />;
   const picker = (
-    <Select size="sm" aria-label={t("voice.hearLanguage")} value={language} disabled={saving} onChange={(event) => save({ hearLanguage: event.target.value })}>
+    <Select size="sm" aria-label={t("voice.hearLanguage")} value={language} disabled={saving} onChange={(event) => save({ hearLanguage: hearingCode(event.target.value) })}>
       <option value="">{t("voice.hearLanguage.auto")}</option>
       {languageOptions(language).map(({ code, name }) => <option key={code} value={code}>{name}</option>)}
     </Select>

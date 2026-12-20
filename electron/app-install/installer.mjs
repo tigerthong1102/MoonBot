@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Installs a saved app as a launcher of its own on this computer: a bundle in ~/Applications/MausBot Apps on macOS, a
 // Start menu shortcut in "MausBot Apps" on Windows, a desktop entry in ~/.local/share/applications on Linux, and, when
 // asked, a copy of it on the Desktop. Each one opens openmausbot://app/<id>?window=1: the app in a window of its own.

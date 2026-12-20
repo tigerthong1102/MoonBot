@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Not atomic: a refused step stops the run, says what was already done, and exits 1; running it again carries on.
 import { createHash } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";

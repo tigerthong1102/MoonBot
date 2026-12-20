@@ -34,6 +34,13 @@ public struct Connection: Codable, Hashable, Identifiable, Sendable {
     /// servers could be paired directly.
     public var serverEnvironmentId: String?
     public var serverScopes: [String]?
+    public private(set) var localPairingId: String?
+
+    public func forNewPairing() -> Connection {
+        var stored = self
+        stored.localPairingId = UUID().uuidString
+        return stored
+    }
 
     public init(
         id: String = UUID().uuidString,
@@ -741,11 +748,11 @@ public struct CompanionClient: Sendable {
     public func companies(account: String) async throws -> CompanyIndex {
         try await send(makeRequest("POST", "/api/opc", body: ["action": "list", "account": account]), as: CompanyIndex.self)
     }
-
     public func company(account: String, action: CompanyAction) async throws -> CompanyRecord {
         var request = try makeRequest("POST", "/api/opc", body: action.body(account: account))
         if case .kenPlan = action { request.timeoutInterval = 180 }
         let result = try await send(request, as: CompanyRecord.self)
+        try action.verifyMarketChange(result)
         if case let .kenOutcome(source, id, text) = action {
             guard result.id == source.id, result.revision > source.revision,
                   let draft = result.tasks.first(where: { $0.ken == true }), draft.id == id,
@@ -1439,8 +1446,10 @@ public struct CompanionClient: Sendable {
         return try await send(try makeRequest("GET", "/api/bots/\(botId)/overview"), as: BotOverview.self)
     }
 
-    public func createBot() async throws -> Bot {
-        try await send(try makeRequest("POST", "/api/bots"), as: CreatedBot.self).bot
+    public func createBot(language: String? = nil) async throws -> Bot {
+        var request = try makeRequest("POST", "/api/bots")
+        if let language { request.setValue(language, forHTTPHeaderField: "Accept-Language") }
+        return try await send(request, as: CreatedBot.self).bot
     }
 
     /// The paired-device profile contract is deliberately narrower than the
@@ -1632,6 +1641,12 @@ public struct CompanionClient: Sendable {
         else if input.clearTimeout { body["timeoutMinutes"] = NSNull() }
         if let enabled = input.enabled { body["enabled"] = enabled }
         return body
+    }
+
+    public func addAdvisors(to room: Room, ids: [String]) async throws -> Room {
+        let body = ["expectedMemberIds": room.memberIds, "memberIds": room.memberIds + ids.filter { !room.memberIds.contains($0) },
+                    "expectedKenBoardIds": room.kenBoardIds ?? [], "kenBoardIds": ids]
+        return try await send(try makeRequest("PATCH", "/api/groups/\(room.id)", body: body), as: RoomResponse.self).group
     }
 
     public func createRoom(name: String?, memberIds: [String]) async throws -> Room {

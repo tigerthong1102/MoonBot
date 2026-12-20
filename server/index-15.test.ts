@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Part 15 of the server's HTTP API suite; the fixture (one server per file) is server/testing/index-fixture.ts.
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";

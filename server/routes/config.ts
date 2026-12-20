@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { seedStartupBotSkillCatalog } from "../startupbot-skill-catalog.ts";
 import { liveSavePatch } from "../live-config.ts";
 import { signInEnvRefusal } from "../sign-in-env.ts";

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { lazyScreen } from "./lazy-screens";
 
 // Mode-specific, onboarding, and preview views kept out of the initial App chunk and loaded on demand when shown.

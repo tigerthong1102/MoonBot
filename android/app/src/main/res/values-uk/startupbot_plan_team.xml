@@ -21,6 +21,6 @@
     <string name="team_wait">Обробка…</string>
     <string name="team_note">П’ять аналізів і підсумок. Запускайте кожен крок вручну.</string>
     <string name="team_auto">Ken обирає команду й моделі</string>
-    <string name="team_auto_note">Схвалюйте кожен крок. До семи кроків.</string>
+    <string name="team_auto_note">Схвалюйте кожен крок. До 11 кроків.</string>
     <string name="team_audit">Незалежна перевірка</string>
 </resources>

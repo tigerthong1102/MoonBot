@@ -3,11 +3,16 @@ import {isCompanyDraft,readyFor,workKinds} from "./opc-roles.js";
 
 export function nativeCompany(company,owner,body) {
   const {action}=body;
-  if (!["list","read","visit","create","draft","accept","reject","kenOutcome","pause","resume"].includes(action))
+  if (!["list","read","visit","create","draft","accept","reject","kenOutcome","competitorArea","competitorAdd","competitorNote","competitorRemove","pause","resume"].includes(action))
     throw new Fault(400,"opc_invalid");
   const result=company(owner,body,{freshDraft:true});
   if (action==="list") return result;
   const view=nativeRecord(result);
+  if (!view.revoked) {
+    if (result.marketArea) view.marketArea=result.marketArea;
+    view.competitors=result.competitors??[];
+    view.competitorIdeas=result.competitorIdeas??[];
+  }
   if (!view.revoked && result.pastOutcomes) {
     const {modelCalls,providerCostMicros}=result.pastOutcomes;
     view.earlierUsage={modelCalls,providerCostMicros};

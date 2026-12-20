@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { groupDisplayName } from "@/lib/group-name";
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useAdvancedMode } from "@/lib/interface-mode";

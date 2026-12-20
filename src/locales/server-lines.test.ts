@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The lines the server writes for a person to read come from the language packs (the "server." keys, through
 // serverLine in server/server-lines.ts), in the language of the person they are for. This guard reads the server's
 // code and fails on an English line written straight into one. It starts where a line is made: a bot line's text

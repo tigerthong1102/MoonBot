@@ -44,6 +44,12 @@ def restore_prompt(text, path):
     lookup = ("(language && " if first_hour else "") + display + f"({code})"
     guard = f"chineseScript({code})?.english " + ("|| " if first_hour else "?? ")
     raw = prefix + lookup
+    compact = re.sub(r"\s+", "", text).replace("'", '"')
+    # Match a language formatter even when upstream changes its arguments or wraps the expression.
+    formatters = re.findall(r'newIntl\.DisplayNames\([^;{}]*\{[^{};]*?type:"language"', compact)
+    protected = re.sub(r"\s+", "", guard + lookup)
+    if len(formatters) - compact.count(protected) != text.count(raw):
+        raise ValueError(f"Inspect the language prompt in {path}")
     if raw not in text:
         return text
     module = ("../../" if first_hour else "../") + "shared/localization/languages.ts"

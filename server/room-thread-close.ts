@@ -1,13 +1,24 @@
 import type { RoomThreadCloser, RoomThreadOwner } from "../shared/room-threads.ts";
 import { endHeldUnread, isReply } from "./held-unread.ts";
-import type { Store } from "./store.ts";
+import { boardChair, boardLeader } from "./room-council.ts";
+import type { BotRecord, GroupRecord, GroupTaskRecord, Store } from "./store.ts";
 
 type Line = { role: string; kind?: string };
 type CloseStore = Pick<Store, "groupByThread" | "groupTaskByThread" | "patchGroupTask">;
 
 /** A bot's close of the room thread its turn speaks in waits for that turn to end, so its own reply does not open the
  * thread again. Keyed by thread: a room thread has one speaker at a time. */
-const closesAtTurnEnd = new Map<string, RoomThreadCloser>();
+const closesAtTurnEnd = new Map<string, { by: RoomThreadCloser; revision?: number }>();
+
+export function mayFinishRoomTask(store: Pick<Store, "bot">, room: GroupRecord, task: GroupTaskRecord, botId: string) {
+  if (!room.memberIds.includes(botId) || task.archivedAt !== undefined) return false;
+  if (!task.kenBrief?.next && !task.kenBrief?.blocker) return true;
+  const leaders = room.memberIds.map(id => store.bot(id)).filter((b): b is BotRecord => !!b && boardLeader(b));
+  if (!leaders.length) return true;
+  const chairs = leaders.filter(leader => room.kenBoardIds?.includes(leader.id));
+  const selected = room.defaultResponder.kind === "member" ? room.defaultResponder.botId : undefined;
+  return boardChair(chairs.length ? chairs : leaders, selected)?.id === botId;
+}
 
 export function setRoomThreadClosed(store: Pick<Store, "patchGroupTask">, groupId: string, threadId: string, by: RoomThreadCloser | null) {
   return store.patchGroupTask(groupId, threadId, { closed: by ? { at: Date.now(), by } : null });
@@ -20,16 +31,19 @@ export function onBotThreadClose(listener: typeof botClosed): void {
   botClosed = listener;
 }
 
-export function closeRoomThreadAtTurnEnd(threadId: string, bot: { id: string; name: string }): void {
-  closesAtTurnEnd.set(threadId, { kind: "bot", id: bot.id, name: bot.name });
+export function closeRoomThreadAtTurnEnd(threadId: string, bot: { id: string; name: string }, revision?: number): void {
+  closesAtTurnEnd.set(threadId, { by: { kind: "bot", id: bot.id, name: bot.name }, revision });
 }
 
-export function settleRoomThreadClose(store: Pick<Store, "groupTaskByThread" | "patchGroupTask">, groupId: string, threadId: string): void {
-  const by = closesAtTurnEnd.get(threadId);
-  if (!by) return;
+export function settleRoomThreadClose(store: Pick<Store, "groupTaskByThread" | "patchGroupTask" | "groupByThread" | "bot">, groupId: string, threadId: string): void {
+  const pending = closesAtTurnEnd.get(threadId);
+  if (!pending) return;
+  const { by, revision } = pending;
   closesAtTurnEnd.delete(threadId);
   const task = store.groupTaskByThread(groupId, threadId);
-  if (!task || task.closedAt !== undefined) return;
+  const room = store.groupByThread(threadId);
+  if (!room || room.id !== groupId || !task || task.closedAt !== undefined || task.kenBrief?.at !== revision ||
+      !mayFinishRoomTask(store, room, task, by.id)) return;
   const closed = setRoomThreadClosed(store, groupId, threadId, by);
   if (closed?.closedAt !== undefined) botClosed?.(threadId, by, closed.owner, closed.closedAt);
 }

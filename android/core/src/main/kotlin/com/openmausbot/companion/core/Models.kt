@@ -242,6 +242,7 @@ data class Message(
     val turnId: String? = null,
     val turnTerminal: Boolean? = null,
     val computerNeeded: Boolean? = null,
+    val kenDecision: String? = null,
 ) {
     @Serializable(with = MessageKindSerializer::class)
     enum class Kind { TEXT, OPTIONS, ACTIVITY, SCREEN, DIGEST, COMPACTION, UNKNOWN }
@@ -307,20 +308,25 @@ data class ThreadOpener(
 )
 
 /**
- * The bot that closed a thread with close_thread, once its result was read.
+ * Bot tasks use botId and at. Room tasks use kind and id, with closedAt on the task.
  * Absent means the thread is open; the computer clears it the moment a new
  * turn starts there, so a reopened thread simply loses the stamp.
  */
 @Serializable
 data class ThreadCloser(
-    val botId: String,
+    val botId: String? = null,
     val name: String,
-    val at: Double,
+    val at: Double? = null,
+    val kind: String? = null,
+    val id: String? = null,
 )
 
 /** A folder within one bot, in the order saved on the computer. */
 @Serializable
 data class BotProject(val id: String, val name: String, val emoji: String? = null)
+
+@Serializable
+data class KenBrief(val at: Double, val progress: String, val blocker: String, val next: String)
 
 @Serializable
 data class BotTask(
@@ -356,6 +362,10 @@ data class BotTask(
      */
     val snoozedUntil: Double? = null,
     val mobileTurnId: String? = null,
+    val kenBrief: KenBrief? = null,
+    val kenPulse: String? = null,
+    val working: Boolean? = null,
+    val closedAt: Double? = null,
 )
 
 /** The time the thread list sorts and stamps by. */
@@ -366,9 +376,9 @@ val BotTask.listStamp: Double
 val BotTask.openedByLabel: String?
     get() = openedBy?.let { "opened by ${it.name}" }
 
-/** A bot closed this thread and nothing has happened there since. */
+/** A bot or person closed this thread and nothing has happened there since. */
 val BotTask.isClosed: Boolean
-    get() = closedBy != null
+    get() = closedBy != null || closedAt != null
 
 /** Archived is the presence of the stamp, not its value: archivedAt 0 counts. */
 val BotTask.isArchived: Boolean
@@ -410,6 +420,7 @@ data class Bot(
     /** Desktop sidebar section. Missing or blank means the built-in Bots area. */
     val section: String? = null,
     val chiefOfStaff: Boolean? = null,
+    val councilRole: String? = null,
     /** ask, auto, full, or custom; null when paired to an older harness. */
     val approvalMode: String? = null,
     val autoApprove: Boolean? = null,
@@ -491,6 +502,10 @@ data class Room(
     val messages: List<Message>? = null,
     val hasMore: Boolean? = null,
     val councilAvailable: Boolean = false,
+    val kenBoardAvailable: Boolean = false,
+    val kenBoardState: String? = null,
+    val kenBoardIds: List<String>? = null,
+    val description: String? = null,
 )
 
 @Serializable(with = FleetSerializer::class)
@@ -907,6 +922,7 @@ data class BotProfilePatch(
     val avatarCrop: AvatarCrop? = null,
     val voice: String? = null,
     val speakReplies: Boolean? = null,
+    val mascotBody: String? = null,
 ) {
     sealed interface AvatarURL {
         data class Set(val path: String) : AvatarURL
@@ -922,6 +938,7 @@ object BotProfilePatchSerializer : KSerializer<BotProfilePatch> {
         "notifications",
         "avatarUrl",
         "avatarCrop",
+        "mascotBody",
         "voice",
         "speakReplies",
     )
@@ -933,6 +950,7 @@ object BotProfilePatchSerializer : KSerializer<BotProfilePatch> {
         element<Boolean>("notifications", isOptional = true)
         element<JsonElement>("avatarUrl", isOptional = true)
         element<String>("avatarCrop", isOptional = true)
+        element<String>("mascotBody", isOptional = true)
         element<String>("voice", isOptional = true)
         element<Boolean>("speakReplies", isOptional = true)
     }
@@ -951,6 +969,7 @@ object BotProfilePatchSerializer : KSerializer<BotProfilePatch> {
                 null -> Unit
             }
             value.avatarCrop?.let { put("avatarCrop", it.name.lowercase()) }
+            value.mascotBody?.let { put("mascotBody", it) }
             value.voice?.let { put("voice", it) }
             value.speakReplies?.let { put("speakReplies", it) }
         })
@@ -998,6 +1017,7 @@ object BotProfilePatchSerializer : KSerializer<BotProfilePatch> {
             notifications = boolean("notifications"),
             avatarUrl = avatarUrl,
             avatarCrop = crop,
+            mascotBody = string("mascotBody"),
             voice = string("voice"),
             speakReplies = boolean("speakReplies"),
         )

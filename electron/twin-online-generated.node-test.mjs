@@ -105,6 +105,14 @@ test("an Inbox notice cannot authorize a prior draft, another grant or another r
   input("");input("again");assert.equal(notice.forDraft(),"grant2");room="two";assert.equal(notice.forDraft(),undefined);
 });
 
+test("the AI Twin address uses the established named recipient and one send receipt", () => {
+  const post = { room: "room", kind: "text", body: "@AITwin.ExampleOwner Hello", generatedNotice: "consent" };
+  const first = prepareInboxPost(null, post);
+  assert.equal(first.body, "@Twin.ExampleOwner Hello");
+  assert.deepEqual(prepareInboxPost(first, post), first);
+  assert.equal(prepareInboxPost(null, { ...post, body: "Ask @AITwin.ExampleOwner" }).body, "Ask @AITwin.ExampleOwner");
+});
+
 test("an uncertain text send preserves its nonce and loses its provider marker if an attachment is added or notice changes", () => {
   const text = { room: "room", kind: "text", body: "Fixture caption" };
   const initial = prepareInboxPost(null, { ...text, generatedNotice: "first" });

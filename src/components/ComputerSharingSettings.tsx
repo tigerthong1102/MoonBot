@@ -1,3 +1,4 @@
+import { track } from "@/lib/analytics";
 import { useEffect, useRef, useState } from "react";
 import { FolderPlus, X } from "lucide-react";
 import { Card } from "./SettingsPrimitives";
@@ -86,6 +87,7 @@ export function ComputerSharingSettings({ workspace, own = false, onClose }: { w
       <div className="flex flex-wrap gap-2">
         <button type="button" disabled={busy || !state || (!folders.length && !terminal && !computer)} onClick={() => void perform(async () => {
           const next = await bridge.save(workspace.id, { folders, terminal, computer });
+          if (computer) track("computer_sharing_enabled");
           if (mounted.current && next) apply(next);
         })} className="rounded-lg bg-accent px-3 py-2 font-medium text-accent-ink disabled:opacity-50">{t(state?.enabled ? "computerSharing.save" : "computerSharing.share")}</button>
         {state?.enabled && <button type="button" disabled={busy} onClick={() => void perform(async () => {

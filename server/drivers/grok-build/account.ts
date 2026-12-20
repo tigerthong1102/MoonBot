@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Account reads for a Grok Build key, on the same HTTP routes `@cursor/sdk` 1.5.4 uses, so no engine has to start:
 // the model list and identity (`Cursor.models.list()`, `Cursor.me()`). The key only ever rides in request headers,
 // and no redirect is followed with it. Account usage is available on the provider's dashboard.

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { replaceUrl } from "./replace-url";
 
 export interface ThreadRefCandidate {

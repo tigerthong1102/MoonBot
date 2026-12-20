@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { appendFileSync } from "node:fs";
 import type { RunnerTask, RunnerTestCase } from "vitest";
 import { TestRunner } from "vitest";

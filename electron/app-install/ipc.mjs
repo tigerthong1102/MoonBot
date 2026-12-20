@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The channels behind installing a saved app on this computer (`guard`: this computer's own page only, never a Cloud
 // or server page). The page names the app; the installer checks the id and cleans the name itself.
 import { execFile } from "node:child_process";

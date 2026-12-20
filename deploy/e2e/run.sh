@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Modified for StartupBot.
 # The server installer (deploy/install.sh) on a stock Ubuntu 24.04 host with Docker, run as a person runs it: the checks
 # alone, then a real install of the published image, a second run, an uninstall that keeps the data, and an install on
 # top of that data. The host has no domain of its own, so the DNS check is shown to fail and is then skipped, and no

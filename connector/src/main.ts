@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // mausbot-connector: `run` (the service), `enroll` (the code on stdin), `status`, `probe`, `job` (one job from root on this
 // server), `audit` (the audit log, checked), `pause` and `resume` (remote management, by the server's admin), `version`.
 import { existsSync, readFileSync, statfsSync } from "node:fs";

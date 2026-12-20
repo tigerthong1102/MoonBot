@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Proves the install line the app puts on the clipboard (it never installs the
 // .deb itself) works as pasted, quoting included, as root on a clean Ubuntu,
 // and that a bare `dpkg -i` does not.

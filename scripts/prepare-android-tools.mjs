@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Optional local SDK staging for developers who have obtained the tools under Google's terms.
 // Set OMB_ADB_PATH to the resulting adb to use it. Release packages do not copy this tree.
 import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";

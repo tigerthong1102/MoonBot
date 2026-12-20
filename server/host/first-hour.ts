@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { chineseScript } from "../../shared/localization/languages.ts";
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";

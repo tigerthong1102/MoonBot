@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Invariants: a share never changes the skills index of a conversation that started before it (the provider's
 // cached prefix survives; the conversation gets a one-time note instead), and a skill reaches only teammates
 // that no more people can see than could see where it was learned.

@@ -1,0 +1,11 @@
+<resources>
+    <string name="switch_title">Quick switch</string>
+    <string name="switch_saved">Favorites on this device</string>
+    <string name="switch_recent">Recently opened</string>
+    <string name="switch_save">Add to favorites</string>
+    <string name="switch_remove">Remove from favorites</string>
+    <string name="switch_clear">Clear recents</string>
+    <string name="switch_empty">No threads yet</string>
+    <string name="switch_no_match">No matches</string>
+    <string name="switch_more">More threads</string>
+</resources>

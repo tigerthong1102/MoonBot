@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { describe, expect, it, vi } from "vitest";
 
 import { createReadAndDraft, draftReply, READ_AND_DRAFT_REFUSAL, readAppOf, recordsAnswer, refusedConnectorCall, wrongAccountCall } from "./read-and-draft.ts";

@@ -1,4 +1,4 @@
-// Per-bot Agent Skills: imports keep their whole folder and land disabled; learned skills may add reviewed references/<topic>.md files.
+/* Modified for StartupBot. */ // Per-bot Agent Skills: imports keep their whole folder and land disabled; learned skills may add reviewed references/<topic>.md files.
 import { readBoundedRegularFile } from "./template-fs.ts";
 import { createHash, randomUUID } from "node:crypto";
 import {

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { LookupFunction } from "node:net";

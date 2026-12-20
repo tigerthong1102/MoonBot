@@ -1,5 +1,7 @@
 # Synchronizing the StartupBot fork
 
+**Required first step** — follow [the commercial import and release policy](../../compliance/README.md). The v0.1.201 commands below document a historical import. A new import must use the last filtered parent and its own reviewed plan.
+
 Prepare a new local worktree at the verified destination commit and fetch one approved upstream commit into a separate bare repository. Pin the source with the original SHA and the tag's peeled commit. Keep the original repository remote out of the product checkout. On the source remote set the push URL to `file:///dev/null`. Inspect the pinned license, notices, packaged dependencies, assets and embedded graphics before creating the exclusion policy. Each row of the policy identifies one original path and blob.
 
 For v0.1.201 the approved commit is `3597bf62b61c40ea6adf7b5c9ced599ddf7118b3` and the initial destination was `266e2d5f8191201a0fbcf9990584305745316f25`. PR #327 then advanced the frozen destination to `3500479f095e3e87889b63f83e081c177daede59`. Both revisions have the same merge base. Git identified `676c29f63c400f79184ca131b00aad666eccf9cd` as their single common ancestor. See [vendor metadata](v0.1.201/vendor.json), the [original-source exclusion policy](../../scripts/upstream-sync/policy/v0.1.201.json), the [qualification report](../../scripts/upstream-sync/policy/qualification-v0.1.201.md) and [historical object audit](v0.1.201/history.json).

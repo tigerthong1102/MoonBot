@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createTeamJoin, createTeamLanding, takeTeamLink, TEAM_JOIN_WAIT_MS, teamIdFromLink } from "./team-join.mjs";

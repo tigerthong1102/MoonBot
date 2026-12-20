@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { expect, it } from "vitest";

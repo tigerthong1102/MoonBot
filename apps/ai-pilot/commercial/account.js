@@ -1,3 +1,4 @@
+import { renderManagedTerms } from "./managed-terms-ui.js";
 import { commissionQueue } from "./commission-ui.js";
 import { billingLogin } from "./billing-login.js";
 import { rateEditor } from "./rate-ui.js";
@@ -22,6 +23,7 @@ const node = (parent, tag, text) => {
   return e;
 };
 const errors = {
+  model_terms_required: t("Xem và xác nhận điều khoản dùng AI ở đầu trang.", "Review the AI terms at the top of this page."),
   subscription_changed: t("Thông tin thuê bao đã thay đổi. Hãy cập nhật và xem lại trước khi xác nhận.", "Your subscription changed. Refresh and review it before confirming."),
   stale_notices: t("Mốc cảnh báo vừa thay đổi. Hãy tải lại trước khi lưu.", "Your alert thresholds changed. Refresh before saving."),
   invalid_notices: t("Nhập ba số nguyên tăng dần từ 1 đến 99.", "Enter three increasing whole numbers from 1 to 99."),
@@ -86,6 +88,7 @@ function clearView() {
   latestRefresh++;
   epoch++;
   view = undefined;
+  el("managedTerms").replaceChildren();
   el("member").hidden = true;
   el("preview").hidden = true;
   el("logout").hidden = true;
@@ -686,6 +689,16 @@ async function refresh() {
   el("member").hidden = false;
   el("logout").hidden = false;
   el("identity").textContent = a.email;
+  const ticket = epoch, accountView = view;
+  renderManagedTerms({
+    box: el("managedTerms"), terms: a.modelTerms, t, node, notify: msg,
+    models: [...a.models, ...a.plans.filter(p => p.available).flatMap(p => p.models)],
+    accept: async (choice) => {
+      if (ticket !== epoch || accountView !== view) return;
+      await api("model-terms", choice);
+      await refresh();
+    },
+  });
   const summary = el("summary"),
     g = a.period;
   summary.replaceChildren();

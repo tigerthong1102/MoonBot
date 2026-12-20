@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Warm summaries for direct conversations (server/warm-summary.ts decides when): what may delay one, how each engine
 // writes one, and what the conversation keeps word for word afterwards.
 //

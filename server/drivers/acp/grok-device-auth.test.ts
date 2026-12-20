@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Every process here is the offline fake grok in a disposable HOME: no real Grok, no xAI call, no credentials.
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

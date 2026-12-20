@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Wires app-event automations into the server: the manager over the managed connected-apps service, the routes the
 // app and the bot tools use, and the chat receipts. index.ts builds it once and hands it what it needs.
 import { createHash } from "node:crypto";

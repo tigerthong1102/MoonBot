@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A person's own Composio project already holds connected apps under Composio users this app did not make (the dashboard's
 // `default`, the CLI's `pg-test-…`, their own ids). This computer uses them without connecting each app again, never on a
 // server several people share, and never deletes or revokes the person's own accounts.

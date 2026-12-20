@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, rmSync } from "node:fs";
+/* Modified for StartupBot. */ import { existsSync, mkdirSync, rmSync } from "node:fs";
 import { createStoreThreadReads } from "./store-thread-reads.ts";
 import { createHash } from "node:crypto";
 import { activeMessagePath, boundedActivePath, boundedCompleteEvidence, chargeCachedTwinHistory } from "./bounded-active-path.ts";
@@ -92,7 +92,7 @@ export function isProjectEmoji(value: unknown): value is string {
 
 const ASK_NOW = { approvalMode: "ask" as const, autoApprove: false, alwaysAllow: [] as string[] };
 
-export type GroupTaskPatch = Partial<Pick<GroupTaskRecord, "title" | "titleMode" | "pinned">> & { turnTimeoutMinutes?: number | null; archivedAt?: number | null; activity?: "waiting-on-you" | null; closed?: { at: number; by: NonNullable<GroupTaskRecord["closedBy"]> } | null; owner?: NonNullable<GroupTaskRecord["owner"]> | null };
+export type GroupTaskPatch = Partial<Pick<GroupTaskRecord, "title" | "titleMode" | "pinned" | "kenBrief">> & { turnTimeoutMinutes?: number | null; archivedAt?: number | null; activity?: "waiting-on-you" | null; closed?: { at: number; by: NonNullable<GroupTaskRecord["closedBy"]> } | null; owner?: NonNullable<GroupTaskRecord["owner"]> | null };
 
 
 export { ACTIVITY_BUSY };
@@ -735,7 +735,7 @@ export class Store {
     );
   }
 
-  patchGroup(id: string, patch: Partial<Pick<GroupRecord, "name" | "memberIds" | "defaultResponder" | "bulletin" | "description" | "unread" | "lastReadMessageId" | "busyBotId" | "cwd" | "pinnedMessageId" | "section" | "defaultKind" | "crossDepartment" | "setupCompletedAt" | "setupSkippedAt" | "audienceFloor" | "installedPackage" | "turnTimeoutMinutes" | "turnsPerMember" | "holds" | "heldMessages">>): GroupRecord | null {
+  patchGroup(id: string, patch: Partial<Pick<GroupRecord, "kenBoardIds" | "name" | "memberIds" | "defaultResponder" | "bulletin" | "description" | "unread" | "lastReadMessageId" | "busyBotId" | "cwd" | "pinnedMessageId" | "section" | "defaultKind" | "crossDepartment" | "setupCompletedAt" | "setupSkippedAt" | "audienceFloor" | "installedPackage" | "turnTimeoutMinutes" | "turnsPerMember" | "holds" | "heldMessages">>): GroupRecord | null {
     const group = this.group(id);
     if (!group) return null;
     if (Object.prototype.hasOwnProperty.call(patch, "section")) {
@@ -890,6 +890,7 @@ export class Store {
       if (patch.pinned) task.pinned = true; else if (patch.pinned === false) delete task.pinned; if (patch.activity) task.activity = patch.activity; else if (patch.activity === null) delete task.activity;
       for (const key of ["turnTimeoutMinutes", "archivedAt"] as const) if (patch[key] === null) delete task[key]; else if (patch[key] !== undefined) task[key] = patch[key];
       if (patch.closed) Object.assign(task, { closedAt: patch.closed.at, closedBy: structuredClone(patch.closed.by) }); else if (patch.closed === null) { delete task.closedAt; delete task.closedBy; }
+      if (patch.kenBrief) task.kenBrief = { ...patch.kenBrief };
       if (patch.owner) task.owner = structuredClone(patch.owner); else if (patch.owner === null) delete task.owner;
     });
     this.emit({ type: "group", groupId });
@@ -964,6 +965,13 @@ export class Store {
   }
 
   messagesFor(threadId: string): Message[] { return this.thread(threadId).messages; }
+  roomPulse(threadId: string, before?: string): GroupTaskRecord["kenPulse"] {
+    const state = this.threads.get(threadId), rows = state?.messages;
+    if (!rows?.length || rows.at(-1)?.id !== state?.activeLeafId) return mdb.readRoomPulse(threadId, before);
+    const event = before && rows.at(-1)?.id === before ? (rows.at(-1)?.parentId === rows.at(-2)?.id ? rows.at(-2) : undefined) : rows.at(-1);
+    if (!event) return mdb.readRoomPulse(threadId, before); if (event.kind === "activity" && event.tool?.ok === false) return "issue";
+    return event?.kind === "text" ? event.role === "user" ? "request" : "reply" : undefined;
+  }
   newestMessageId(threadId: string): string | undefined { return newestMessageId(threadId, this.threads.get(threadId)); }
 
   messagesBefore(threadId: string, before: string, limit: number) {
@@ -995,7 +1003,8 @@ export class Store {
   }
   readonly savedSourcePath = mdb.readSavedSourcePath;
 
-  boundedActivePath(threadId: string, limit: number, maxRowBytes: number, requireComplete = false, onHistory?: (history: Message[]) => void, omitBotText = false, budget?: { rows: number; bytes: number }): Message[] | null {
+  boundedActivePath(threadId: string, limit: number, maxRowBytes: number, mode: boolean | "suffix" = false, onHistory?: (history: Message[]) => void, omitBotText = false, budget?: { rows: number; bytes: number }): Message[] | null {
+    const requireComplete = mode === true;
     if (budget && (budget.rows <= 0 || budget.bytes <= 0)) return null;
     const cached = this.threads.get(threadId);
     const state = cached ?? mdb.readBoundedThreadTail(threadId, messagesFile(threadId), limit, maxRowBytes, budget);
@@ -1006,8 +1015,8 @@ export class Store {
       if (complete) onHistory(complete.history);
       return complete?.path ?? null;
     }
-    return boundedActivePath(state, limit, maxRowBytes, requireComplete, omitBotText) ??
-      (!requireComplete && state.activeLeafId ? mdb.readBoundedActivePath(threadId, state.activeLeafId, limit, maxRowBytes, omitBotText, undefined, undefined, budget) : null);
+    return boundedActivePath(state, limit, maxRowBytes, mode, omitBotText) ??
+      (!requireComplete && state.activeLeafId ? mdb.readBoundedActivePath(threadId, state.activeLeafId, limit, maxRowBytes, omitBotText, undefined, undefined, budget, mode === "suffix") : null);
   }
 
   markTerminalAssistantMessage(threadId: string, turnId: string): Message | null {
@@ -2224,8 +2233,8 @@ export class Store {
   needsSeed() { return this.bots.length === 0; }
 
   /** A new place's first bot is its MausBot and its Chief; a Team Cloud's (`defaultBot: false`) is the team's Chief only. */
-  seedIfEmpty({ defaultBot = true, intro }: { defaultBot?: boolean; intro?: DefaultBotIntro } = {}) {
+  seedIfEmpty({ defaultBot = true, intro, language }: { language?: string; defaultBot?: boolean; intro?: DefaultBotIntro } = {}) {
     if (!this.needsSeed()) return;
-    if (defaultBot) createDefaultBot(this, { chief: (id) => this.setChiefOfStaff(id), ...(intro ? { intro } : {}) }); else this.setChiefOfStaff(this.createBot({ name: DEFAULT_BOT_NAME, title: CEO_TITLE, visibility: "everyone" }).id);
+    if (defaultBot) createDefaultBot(this, { language, chief: (id) => this.setChiefOfStaff(id), ...(intro ? { intro } : {}) }); else this.setChiefOfStaff(this.createBot({ name: DEFAULT_BOT_NAME, title: CEO_TITLE, visibility: "everyone" }).id);
   }
 }

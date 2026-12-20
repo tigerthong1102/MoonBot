@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // DeepSeek Harness support — DeepSeek's `dsh` (github.com/deepseek-ai/deepseek-harness)
 // over ACP stdio (`dsh --profile acp`). The generic protocol runtime lives in
 // acp/core.ts; this file is only the per-harness quirks. Verified against

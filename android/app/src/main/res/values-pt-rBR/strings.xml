@@ -536,6 +536,25 @@
     <string name="always_on_notification_title">O StartupBot está em segundo plano</string>
     <string name="always_on_notification_text">A conexão em segundo plano está ativada.</string>
     <string name="ui_room_council">Conselho de IA</string>
+    <string name="ui_council_setup">Escolha um CEO e 2 a 3 consultores com modelos distintos. Ao salvar, os bots entrarão no grupo.</string>
+    <string name="ui_council_twin">O AI Twin só usa respostas aprovadas para este grupo. Configure-as no AI Twin pelo computador.</string>
+    <string name="ui_council_missing">Escolha um CEO e 2 a 3 consultores. Cada bot deve usar um modelo ativo diferente. Nenhuma chamada de IA foi feita.</string>
+    <string name="ui_ken_status_notes">Notas</string>
+    <string name="ui_ken_status_source">Fonte</string>
+    <string name="ui_ken_status_title">Status</string>
+    <string name="ui_ken_status_progress">Progresso</string>
+    <string name="ui_ken_status_blocker">Obstáculo</string>
+    <string name="ui_ken_status_next">Próximo passo</string>
+    <string name="ui_ken_status_updated">Atualizada</string>
+    <string name="ui_ken_status_closed">Encerrada</string>
+    <string name="ui_ken_status_waiting">Aguardando você</string>
+    <string name="ui_ken_status_working">Trabalhando</string>
+    <string name="ui_ken_status_blocked">Bloqueada</string>
+    <string name="ui_ken_status_issue">Problema</string>
+    <string name="ui_ken_status_reply">Respondida</string>
+    <string name="ui_ken_status_open">Aberta</string>
+    <string name="ui_ken_status_close">Fechar</string>
+    <string name="ui_room_ken_board">Conselho do Ken · 5 a 7 chamadas de IA, tokens extras</string>
     <string name="ui_room_council_critique">Incluir rodada de críticas</string>
     <string name="ai_twin_title">AI Twin</string>
     <string name="ai_twin_question">Perguntar ao AI Twin</string>
@@ -571,4 +590,6 @@
     <string name="usage_detail_period">Período atual</string>
     <string name="usage_detail_lifetime">Todo o período</string>
     <string name="usage_detail_today">Hoje (UTC)</string>
+    <string name="share_google_analytics">Compartilhar dados de uso com o Google Analytics</string>
+    <string name="google_analytics_details">O Google recebe dados de uso dos recursos, um ID aleatório de instalação e, após o login, um ID de conta pseudonimizado. Sem mensagens, arquivos ou chaves.</string>
 </resources>

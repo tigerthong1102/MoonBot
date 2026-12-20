@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Security invariant: a Team Cloud person's own MausBot reaches past its audience only
 // to the team bots that person may chat with, only from a chat private to them, and only with their own request behind
 // the turn. The work opens in a thread private to that same person, so nothing of it reaches a shared chat, a room, the

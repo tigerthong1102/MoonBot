@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import * as actions from "./actions.ts";
 import type { ActionContext, Target } from "./actions.ts";
 import { sessionKindOf, type CdpSession, type Params } from "./connection.ts";

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // What one @devs report carries to the MausBot team's endpoint (POST /api/bug-reports on the Cloud origin): the person's
 // message, the bot's summary when it wrote one, and facts the server gathers itself. Never the conversation, never a
 // file. Everything passes redactReportText, and every field stays inside the endpoint's limits.

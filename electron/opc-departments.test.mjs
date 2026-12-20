@@ -38,6 +38,7 @@ async function setup(lead="film",request=goal,post,matches,extra,company=profile
     const input=JSON.parse(opts.body);
     if (url.endsWith("show")) return Response.json({details:{format:"gguf"},model_info:{"general.architecture":"llama"}});
     const data=JSON.parse(input.messages[1].content);
+    page.lastSystem=input.messages[0].content;
     calls.push({model:input.model,data,keys:Object.keys(input.format.properties)});
     if (data.skillReference) calls.at(-1).brief=input.messages[0].content;
     const answer=Object.fromEntries(Object.entries(input.format.properties).map(([key,field])=>
@@ -1426,6 +1427,44 @@ it("can quote a follow-up commitment explicitly supplied by the owner",async()=>
   expect(job.summary.decision).toBe(promise);
 });
 
+it("checks a new balance against this question without trusting the draft or polluting later turns",async()=>{
+  const {store,execute,job,page}=await setup("ken","Write a welcome.");
+  let data={objective:job,revision:execute.revision};
+  async function ask(question,answer) {
+    page.reply=answer;
+    data=(await store.run({...execute,action:"kenMeet",target:"ken",limit:data.objective.limit+1,
+      question,revision:data.revision})).data;
+    return data.objective.room.at(-1);
+  }
+  const count=await ask("We had 18 boxes of mangoes, shipped 6 boxes, received 4. How many boxes are there?","16 boxes of mangoes.");
+  expect(count).toMatchObject({status:"answered",answer:"18 − 6 + 4 = 16 boxes"});
+  const reconcile=await ask("Which records should I reconcile for that count?","Compare the expected 16 boxes with a physical count.");
+  expect(reconcile.status).toBe("answered");
+  expect((await ask("How many labels?","16 labels.")).status).toBe("unverified");
+  const shares=await ask("I held 40 shares of ABC, bought 6, sold 2. How many shares remain?","40 shares.");
+  expect(shares).toMatchObject({status:"answered",answer:"40 + 6 − 2 = 44 shares"});
+});
+
+it("uses owner market history for provider follow-ups without promoting assistant answers",async()=>{
+  const {store,execute,job,page}=await setup("ken","Write a welcome.");
+  let data={objective:job,revision:execute.revision};
+  async function ask(question,answer) {
+    page.reply=answer;
+    data=(await store.run({...execute,action:"kenMeet",target:"ken",limit:data.objective.limit+1,
+      question,revision:data.revision})).data;
+    return page.lastSystem;
+  }
+  await ask("Suggest a topic.","US stocks");
+  expect(await ask("Please explain.","Clarify the scope.")).not.toContain("official broker");
+  await ask("Help me start investing for retirement.","Consider the risks.");
+  expect(await ask("Which provider should I connect?","Choose a demo.")).toContain("official broker");
+  expect(await ask("What access is needed?","Only read access.")).toContain("never authorizes real orders");
+  expect(page.lastSystem).not.toContain("Help me start investing");
+  expect(await ask("Compare stock prices from our wholesale suppliers.","Compare equivalent units.")).not.toContain("official broker");
+  const separate=await setup("ken","Which provider should I connect?");
+  expect(separate.page.lastSystem).not.toContain("official broker");
+});
+
 it("validates continued edits against owner facts without resending the full conversation",async()=>{
   const {store,execute,job,calls,page}=await setup("ken","Write a welcome.");
   async function edit(data,question,reply) {
@@ -1920,8 +1959,84 @@ it("uses the selected local model once to interpret constraints and computes the
   expect(job.status).toBe("review");
   expect(job.summary.decision).toContain("X + Z");
   expect(job.summary.decision).toContain("Fully used");
+  expect(job.summary.decision).toContain("Expected benefit 11");
+  expect(job.summary.decision).toContain("seats 5/5");
+  expect(job.summary.decision).toContain("time 9/9");
   expect(calls).toHaveLength(1);
   expect(calls[0].model).toBe(model);
   expect(calls[0].keys).toEqual(["rule0"]);
   expect(job.providerCostMicros).toBe(0);
+});
+
+it("lets the owner revise the original selection count and track the corrected decision",async()=>{
+  const request="Maximize benefit. Seats/time caps 5/9. X 3/4/6 Y 4/2/7 Z 2/5/5. Choose at most one option.";
+  const {store,execute,job,calls}=await setup("ken",request,undefined,undefined,{direct:true});
+  expect(job.summary.decision.split("\n")[0]).toContain("· Y");
+  const ask={...execute,action:"kenMeet",target:"ken",limit:2,question:"Choose at most two options."};
+  const revised=(await store.run(ask)).data;
+  expect(revised.objective.room[0].answer.split("\n")[0]).toContain("· X + Z");
+  expect(revised.objective.room[0].answer).toContain("Expected benefit 11");
+  expect(revised.objective.room[0].answer).toContain("seats 5/5");
+  expect(revised.objective.room[0].answer).toContain("time 9/9");
+  expect(revised.objective.summary.decision).toContain("Expected benefit 7");
+  expect(revised.objective.summary.decision).toContain("time 2/9");
+  const accepted=await store.run({...execute,action:"kenAccept",revision:revised.revision,checkedFacts:true,trackTurn:1});
+  expect(accepted.data.objective.trackTurn).toBe(1);
+  expect(calls).toHaveLength(2);
+});
+
+it("requires a resolved selection before a direct decision can be tracked",async()=>{
+  const request="Maximize benefit. Seats/time caps 5/9. X 3/4/6 Y 4/2/7 Z 2/5/5.";
+  const {store,execute}=await setup("ken",request,undefined,undefined,{direct:true});
+  const ask={...execute,action:"kenMeet",target:"ken",limit:2,question:"Time cap 4. Time cap 9."};
+  const first=(await store.run(ask)).data;
+  expect(first.objective.room[0].answer).toContain("conflicting values");
+  expect(first.objective.room[0].answer).not.toContain("Expected benefit");
+  const approve={...execute,action:"kenAccept",revision:first.revision,checkedFacts:true};
+  for (const trackTurn of [undefined,1]) expect((await store.run({...approve,trackTurn})).error).toBe("opc_invalid");
+  const second=(await store.run({...ask,revision:first.revision,limit:3,question:"Time cap 4."})).data;
+  expect(second.objective.room[1].answer).toContain("· Y");
+  const accepted=await store.run({...approve,revision:second.revision,trackTurn:2});
+  expect(accepted.data.objective.trackTurn).toBe(2);
+});
+
+it("blocks tracking for impossible choices and recalculates when the owner relaxes the count",async()=>{
+  const request="Maximize benefit. Seats/time caps 5/9. X 3/4/6 Y 4/2/7 Z 2/5/5. Choose exactly three items.";
+  const {store,execute,job}=await setup("ken",request,undefined,undefined,{direct:true});
+  expect(job.summary.needsClarification).toBe(true);
+  expect(job.summary.decision).not.toContain("Expected benefit");
+  expect((await store.run({...execute,action:"kenAccept",checkedFacts:true})).error).toBe("opc_invalid");
+  const fix=await store.run({...execute,action:"kenMeet",limit:2,target:"ken",question:"Choose exactly two items."});
+  expect(fix.data.objective.room[0].answer).toContain("Expected benefit 11");
+  const approved=await store.run({...execute,action:"kenAccept",checkedFacts:true,revision:fix.data.revision,trackTurn:1});
+  expect(approved.data.objective.trackTurn).toBe(1);
+});
+
+it("keeps a request to correct ambiguous table values out of tracking without spending an inference",async()=>{
+  const goal="Maximize benefit. Seats/time caps 5/9. X 3/4/6 Y 4/2/7.5 Z 2/5/5.";
+  const {store,execute,calls,job}=await setup("ken",goal,undefined,undefined,{direct:true});
+  expect(job.summary.decision).toContain("whole numbers");
+  expect(calls).toHaveLength(0);
+  expect((await store.run({...execute,action:"kenAccept",checkedFacts:true})).error).toBe("opc_invalid");
+});
+
+it("adapts the direct answer the owner confirmed even after another discussion",async()=>{
+  const {store,execute,plan,calls,page}=await setup("ken","How should I check demand?",undefined,undefined,{direct:true});
+  page.reply="Compare requests at the counter.";
+  const turn={...execute,action:"kenMeet",target:"ken",question:"Use only the counter.",limit:2};
+  const first=(await store.run(turn)).data;
+  expect(first.objective.room[0]).toMatchObject({answer:page.reply,status:"answered"});
+  const approve={...execute,revision:first.revision,action:"kenAccept",checkedFacts:true};
+  for(const trackTurn of [undefined,0,-1,2,"1"]) expect((await store.run({...approve,trackTurn})).error).toBe("opc_invalid");
+  const accepted=(await store.run({...approve,trackTurn:1})).data;
+  expect(accepted.objective.trackTurn).toBe(1);
+  page.reply="Keep a separate note.";
+  const later=(await store.run({...turn,question:"How should I log a complaint?",revision:accepted.revision,limit:3})).data;
+  const sample={...execute,action:"kenMeasure",metric:"leads",target:9,source:"Desk",confirmMeasurement:true};
+  const measured=(await store.run({...sample,revision:later.revision,actual:0,reach:27})).data;
+  const follow=await store.run({...plan,direct:undefined,revision:measured.revision,followUp:execute.objective});
+  expect(follow.error).toBeUndefined();
+  expect(calls.at(-1).data.previousDecision).toContain("Compare requests at the counter.");
+  expect(calls.at(-1).data.previousDecision).toContain("Use only the counter.");
+  expect(JSON.stringify(calls.at(-1).data)).not.toContain("Keep a separate note.");
 });

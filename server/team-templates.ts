@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A Team Cloud's own templates: each a template folder at <dataDir>/team-files/templates/<slug>/, in the team's shared
 // files, with who added it and when kept apart in share/team-library.json. Adding a template with a slug already there
 // keeps the one it replaces as <slug>.previous/, and so does removing one.

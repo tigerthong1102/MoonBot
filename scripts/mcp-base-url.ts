@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { allowedServerOrigin, EXAMPLE_ADDRESS } from "../electron/server-address.mjs";
 import { defaultDataDir } from "../server/data-dir.ts";
 import { readListenUrl } from "../server/listen-url.ts";

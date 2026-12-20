@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // messages.db: every conversation's messages. SQLite's own check says whether the file is sound; a damaged one is for a
 // person (the doctor never rewrites it). A write-ahead log grown large while no server folds it back makes each start
 // slower; folding it in (a checkpoint) is SQLite's own step, taken after both files are copied into the backup. A file

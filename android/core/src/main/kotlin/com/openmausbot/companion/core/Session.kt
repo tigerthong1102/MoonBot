@@ -251,7 +251,7 @@ class Session(
     }
 
     private suspend fun commitConnectionLocked(pairedConnection: Connection, pairedToken: String, qr: Boolean) {
-        var stored = pairedConnection
+        var stored = pairedConnection.forNewPairing()
         val winner = stored.activeEndpoint
             ?: CompanionEndpoint.direct(stored.host, stored.port, priority = 10_000)
         if (!pairedToken.startsWith("sb_mobile_")) {
@@ -1579,9 +1579,13 @@ class Session(
         }
     }
 
-    suspend fun createBot(): Bot? = requestCurrent(apply = { bot ->
+    suspend fun createBot(language: String = java.util.Locale.getDefault().toLanguageTag()): Bot? = requestCurrent(apply = { bot ->
         _state.update { it.apply(Frame.Bot(bot)) }
-    }) { it.createBot() }
+    }) { it.createBot(language) }
+
+    suspend fun addAdvisors(current: Room, ids: List<String>): Room? = requestCurrent(apply = { room ->
+        _state.update { it.apply(Frame.Room(room)) }
+    }) { it.addAdvisors(current, ids) }
 
     suspend fun createRoom(name: String?, memberIds: List<String>): Room? = requestCurrent(apply = { room ->
         _state.update { it.apply(Frame.Room(room)) }

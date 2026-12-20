@@ -1,6 +1,8 @@
 // Modified for StartupBot; original copyright and license retained.
 package com.openmausbot.companion.ui
 
+import com.openmausbot.companion.ProductAnalytics
+
 import android.content.ActivityNotFoundException
 import android.view.KeyCharacterMap
 import androidx.activity.compose.BackHandler
@@ -53,7 +55,6 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
@@ -420,6 +421,7 @@ private fun LoadedChat(
     }
     val draft = composer.text
     val supportsCouncil = (chat as? Chat.RoomChat)?.room?.let { it.councilAvailable && it.dm != true } == true
+    val supportsBoard = supportsCouncil && (chat as? Chat.RoomChat)?.room?.kenBoardAvailable == true
     val connection by session.connection.collectAsState()
     val desktopControls = connection?.serverEnvironmentId?.startsWith("startupbot-mobile:") != true
     val canAddAttachment = desktopControls &&
@@ -538,6 +540,7 @@ private fun LoadedChat(
     LaunchedEffect(showingCall) { if (showingCall) dictation.stop() }
 
     LaunchedEffect(chatId, threadId, connection?.id) {
+        connection?.let { environment.chatPreferences.shortcuts(it).visited(chat) }
         environment.chatPreferences.rememberThread(chat, connection?.id)
     }
 
@@ -664,6 +667,9 @@ private fun LoadedChat(
         dictation.stop()
         val text = (explicitText ?: draft).trim()
         val council = if (explicitText == null && supportsCouncil) composer.council else RoomCouncilMode.OFF
+        if (explicitText == null && composer.council != RoomCouncilMode.OFF && !supportsCouncil) return
+        if (explicitText == null && composer.council.hasTwin && (chat as? Chat.RoomChat)?.room?.kenBoardState == null) return
+        if (explicitText == null && composer.council.hasBoard && !supportsBoard) return
         if (council != RoomCouncilMode.OFF && attachments.isNotEmpty()) return
         if (text.isEmpty() && (council != RoomCouncilMode.OFF || attachments.isEmpty())) return
         if (preparingAttachments || sendingMessage || (!desktopControls && chat.busy)) return
@@ -679,6 +685,7 @@ private fun LoadedChat(
             } finally {
                 sendingMessage = false
             }
+            if (sent) ProductAnalytics.log(ProductAnalytics.Event.Message)
             if (composer.onSendResult(sent, draftAtSend)) publishFrom(composer)
             if (!sent) {
                 attachmentError = session.actionError ?: context.getString(R.string.ui_send_failure)
@@ -740,15 +747,17 @@ private fun LoadedChat(
                         detectTapGestures { focusManager.clearFocus() }
                     },
             ) {
+                val reading = LocalReading.current
+                ReadingPaper(0.26f)
                 LazyColumn(
                     state = listState,
                     modifier = Modifier
                         .align(Alignment.Center)
-                        .widthIn(max = CHAT_CONTENT_MAX_WIDTH)
+                        .widthIn(max = LocalReading.current?.maximum ?: CHAT_CONTENT_MAX_WIDTH)
                         .fillMaxSize(),
                     contentPadding = PaddingValues(
-                        start = 16.dp,
-                        end = 16.dp,
+                        start = reading?.inset ?: 16.dp,
+                        end = reading?.inset ?: 16.dp,
                         top = HEADER_CLEARANCE,
                         bottom = 12.dp,
                     ),
@@ -875,17 +884,18 @@ private fun LoadedChat(
                     },
                     modifier = Modifier
                         .align(Alignment.TopCenter)
-                        .widthIn(max = CHAT_CONTENT_MAX_WIDTH),
+                        .widthIn(max = LocalReading.current?.maximum ?: CHAT_CONTENT_MAX_WIDTH),
                 )
             }
 
             Composer(
                 modifier = Modifier
                     .align(Alignment.CenterHorizontally)
-                    .widthIn(max = CHAT_CONTENT_MAX_WIDTH),
+                    .widthIn(max = LocalReading.current?.maximum ?: CHAT_CONTENT_MAX_WIDTH),
                 name = chat.name,
                 draft = draft,
                 council = composer.council.takeIf { supportsCouncil },
+                councilRoom = (chat as? Chat.RoomChat)?.room,
                 onCouncilChange = { composer.council = it },
                 accessory = ComposerAccessories.accessory(
                     hudOpen = hudOpen,
@@ -1351,6 +1361,7 @@ private fun Composer(
     name: String,
     draft: String,
     council: RoomCouncilMode?,
+    councilRoom: com.openmausbot.companion.core.Room?,
     onCouncilChange: (RoomCouncilMode) -> Unit,
     accessory: ComposerAccessory,
     commands: List<SlashCommand>,
@@ -1397,26 +1408,8 @@ private fun Composer(
             .padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 8.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        if (council != null) {
-            Row(
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                FilterChip(
-                    selected = council != RoomCouncilMode.OFF,
-                    onClick = { onCouncilChange(if (council == RoomCouncilMode.OFF) RoomCouncilMode.INDEPENDENT else RoomCouncilMode.OFF) },
-                    label = { Text(stringResource(R.string.ui_room_council)) },
-                    enabled = !inFlight && (council != RoomCouncilMode.OFF || attachments.isEmpty()),
-                )
-                if (council != RoomCouncilMode.OFF) {
-                    FilterChip(
-                        selected = council == RoomCouncilMode.CRITIQUE,
-                        onClick = { onCouncilChange(if (council == RoomCouncilMode.CRITIQUE) RoomCouncilMode.INDEPENDENT else RoomCouncilMode.CRITIQUE) },
-                        label = { Text(stringResource(R.string.ui_room_council_critique)) },
-                        enabled = !inFlight,
-                    )
-                }
-            }
+        if (council != null && councilRoom != null) {
+            KenCouncilControls(councilRoom, council, !inFlight && (council != RoomCouncilMode.OFF || attachments.isEmpty()), onCouncilChange)
         }
         if (dictationError != null) {
             Text(

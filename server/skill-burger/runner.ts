@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { resultContractError } from "../../shared/skill-burger/result-contract.ts";
 import { createHash, randomUUID } from "node:crypto";
 import { posix, win32 } from "node:path";

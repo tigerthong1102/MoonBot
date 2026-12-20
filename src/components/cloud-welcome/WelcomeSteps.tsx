@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { useEffect, useRef, useState, type Ref } from "react";
 import { Check, ChevronDown, CircleAlert, FolderOpen, Plug } from "lucide-react";
 import { cloudEngineChoices, useCloudEngineChoices } from "@/components/CloudEngineSignIn";

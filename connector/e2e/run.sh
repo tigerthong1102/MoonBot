@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Modified for StartupBot.
 # The connector end to end on a stock Ubuntu 24.04 host with Docker and AppArmor on, installed as a person installs it:
 # a fake Admin (connector/test/fake-admin.ts) mints a one-time code; install.sh checks the host, installs the profiles,
 # starts the connector and enrols; then start (the box passes every check), update to another digest, an unclean kill

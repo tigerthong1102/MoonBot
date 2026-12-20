@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // agent_browser_script on the pinned agent-browser and its Chrome: a form filled, submitted and read in one call
 // through the router, against the same steps as single calls; the page view a script answers with; and a person
 // taking the browser mid-script. Runs when agent-browser resolves (tools directory, OMB_AGENT_BROWSER_PATH or PATH) or

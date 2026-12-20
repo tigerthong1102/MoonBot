@@ -581,6 +581,25 @@
     <string name="always_on_notification_title">StartupBot läuft im Hintergrund</string>
     <string name="always_on_notification_text">Die Hintergrundverbindung ist aktiviert.</string>
     <string name="ui_room_council">KI-Rat</string>
+    <string name="ui_council_setup">Wähle einen CEO und 2–3 Berater mit jeweils unterschiedlichen Modellen. Beim Speichern werden die ausgewählten Bots der Gruppe hinzugefügt.</string>
+    <string name="ui_council_twin">AI Twin nutzt nur Antworten, die für diese Gruppe freigegeben sind. Richte sie am Computer in AI Twin ein.</string>
+    <string name="ui_council_missing">Wähle einen CEO und 2–3 Berater. Jeder Bot muss ein anderes aktives Modell nutzen. Es gab keine KI-Aufrufe.</string>
+    <string name="ui_ken_status_notes">Notizen</string>
+    <string name="ui_ken_status_source">Quelle</string>
+    <string name="ui_ken_status_title">Status</string>
+    <string name="ui_ken_status_progress">Fortschritt</string>
+    <string name="ui_ken_status_blocker">Hindernis</string>
+    <string name="ui_ken_status_next">Nächster Schritt</string>
+    <string name="ui_ken_status_updated">Aktualisiert</string>
+    <string name="ui_ken_status_closed">Geschlossen</string>
+    <string name="ui_ken_status_waiting">Wartet auf dich</string>
+    <string name="ui_ken_status_working">Arbeitet</string>
+    <string name="ui_ken_status_blocked">Blockiert</string>
+    <string name="ui_ken_status_issue">Problem</string>
+    <string name="ui_ken_status_reply">Beantwortet</string>
+    <string name="ui_ken_status_open">Offen</string>
+    <string name="ui_ken_status_close">Schließen</string>
+    <string name="ui_room_ken_board">Kens Beirat · 5–7 KI-Aufrufe, zusätzliche Token</string>
     <string name="ui_room_council_critique">Kritikrunde einbeziehen</string>
     <string name="ai_twin_title">AI Twin</string>
     <string name="ai_twin_question">AI Twin fragen</string>
@@ -616,4 +635,6 @@
     <string name="usage_detail_period">Aktueller Zeitraum</string>
     <string name="usage_detail_lifetime">Gesamter Zeitraum</string>
     <string name="usage_detail_today">Heute (UTC)</string>
+    <string name="share_google_analytics">Nutzungsdaten mit Google Analytics teilen</string>
+    <string name="google_analytics_details">Google erhält Daten zur Funktionsnutzung, eine zufällige Installations-ID und bei Anmeldung eine pseudonyme Konto-ID. Keine Nachrichten, Dateien oder Schlüssel.</string>
 </resources>

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The client of the plan's included app hosting: a Cloud home asks the Admin's relay to publish a bot's site on
 // MausBot's hosting account, a number of apps per plan, so the person needs no hosting account of their own.
 //

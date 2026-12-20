@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { redactSecretsInText } from "../redact.ts";
 import { COMPUTER_MAX_ACTIONS, DELEGATE_MAX_ROUNDS, textLine, type ComputerAction, type Workflow, type WorkflowRef, type WorkflowStep, type WorkflowTeammate, type WorkflowText } from "./format.ts";
 import { appLabel, BARE_READ } from "./apps.ts";

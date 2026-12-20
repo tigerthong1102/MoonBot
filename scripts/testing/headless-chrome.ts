@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // One page of a headless Chrome in a throwaway profile, driven over the DevTools protocol, for the verify-* scripts that
 // photograph a Vite preview.
 import { spawn } from "node:child_process";

@@ -17,6 +17,7 @@ extension Bot {
 struct BotThreadRow: View {
     let task: BotTask
     var selected = false
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var runtime: (title: LocalizedStringKey, icon: String, color: Color)? {
         switch task.activity {
@@ -28,14 +29,34 @@ struct BotThreadRow: View {
         }
     }
 
-    @ViewBuilder private var status: some View {
+    private func status(_ title: LocalizedStringKey, icon: String, color: Color) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
+            Image(systemName: icon).foregroundStyle(color).accessibilityHidden(true)
+            Text(title)
+        }
+        .font(.caption.weight(.medium))
+        .foregroundStyle(Color.primary.opacity(0.78))
+    }
+
+    @ViewBuilder private var details: some View {
         if let runtime {
-            Label(runtime.title, systemImage: runtime.icon)
-                .foregroundStyle(runtime.color)
+            status(runtime.title, icon: runtime.icon, color: runtime.color)
         }
         if task.unread == true {
-            Label("Unread", systemImage: "circle.fill")
-                .foregroundStyle(Color.accentColor)
+            status("Unread", icon: "circle.fill", color: .accentColor)
+        }
+        if task.createdAt > 0 || task.openedBy != nil {
+            HStack(alignment: .firstTextBaseline, spacing: 5) {
+                if task.createdAt > 0 {
+                    Text(RelativeStamp.list(task.createdAt))
+                }
+                if let opener = task.openedBy {
+                    if task.createdAt > 0 { Text("·").accessibilityHidden(true) }
+                    Text("opened by \(opener.name)")
+                }
+            }
+            .font(.caption)
+            .foregroundStyle(Color.primary.opacity(0.68))
         }
     }
 
@@ -51,29 +72,15 @@ struct BotThreadRow: View {
                     Text(verbatim: task.localizedDisplayTitle)
                         .font(.body.weight(task.unread == true ? .semibold : .regular))
                         .foregroundStyle(Color.primary)
-                        .lineLimit(2)
+                        .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                 }
 
-                if runtime != nil || task.unread == true {
-                    ViewThatFits(in: .horizontal) {
-                        HStack(spacing: 10) { status }.fixedSize(horizontal: true, vertical: false)
-                        VStack(alignment: .leading, spacing: 4) { status }
-                    }
-                    .font(.caption.weight(.medium))
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .firstTextBaseline, spacing: 12) { details }
+                        .fixedSize(horizontal: true, vertical: false)
+                    VStack(alignment: .leading, spacing: 4) { details }
                 }
-
-                HStack(spacing: 5) {
-                    if task.createdAt > 0 {
-                        Text(RelativeStamp.list(task.createdAt))
-                    }
-                    if let opener = task.openedBy {
-                        if task.createdAt > 0 { Text("·") }
-                        Text("opened by \(opener.name)")
-                    }
-                }
-                .font(.caption)
-                .foregroundStyle(Color.secondary)
-                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
@@ -84,6 +91,7 @@ struct BotThreadRow: View {
             }
         }
         .padding(.vertical, 3)
+        .frame(minHeight: 44)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(selected ? .isSelected : [])

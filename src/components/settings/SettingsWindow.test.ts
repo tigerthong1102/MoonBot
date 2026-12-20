@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { createElement, type ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -167,15 +168,25 @@ describe("the Settings window", () => {
     });
   });
 
-  it("adds rows in Advanced on the pages both modes show", () => {
-    fixture.advanced = false;
+  it("keeps reading controls available in both modes and reserves interface fonts and usage for Advanced", () => {
+    vi.stubGlobal("window", desktopHere({ appZoom: () => 100 }));
     const simple = render("appearance");
     fixture.advanced = true;
     const advanced = render("appearance");
-    expect(simple).not.toContain("Chat width");
-    expect(advanced).toContain("Chat width");
-    expect(simple).toContain("Light or dark");
-    expect(simple).toContain("Browse themes");
+    for (const html of [simple, advanced]) {
+      for (const label of ["Zoom", "Chat width", "Chat text size", "Background", "Light or dark", "Browse themes"]) {
+        expect(html).toContain(label);
+      }
+      expect(html).toContain("data-reading-preview");
+    }
+    for (const label of ["Interface font", "Usage beside the model"]) {
+      expect(simple).not.toContain(label);
+      expect(advanced).toContain(label);
+    }
+  });
+
+  it("omits app zoom when the host does not provide it", () => {
+    expect(render("appearance")).not.toContain('aria-label="Zoom"');
   });
 
   it("keeps the Advanced mode switch in the nav footer on every page, and flips it from there", () => {

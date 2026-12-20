@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+/* Modified for StartupBot. */ import { createHash } from "node:crypto";
 import { EventEmitter } from "node:events";
 import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";

@@ -64,6 +64,22 @@ class ScriptNames(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "prompt"):
                 restore_prompt(source + "\n" + line, path)
 
+    def test_unrecognized_wrap_cannot_silently_remove_the_script_guard(self):
+        for name in ("server/host/first-hour.ts", "server/setup-suggestions.ts"):
+            path = ROOT / name
+            source = path.read_text(encoding="utf-8")
+            guard = ("chineseScript(language)?.english || " if name.endswith("first-hour.ts")
+                     else "chineseScript(place.languageCode)?.english ?? ")
+            self.assertIn(guard, source)
+            wrapped = source.replace("new Intl.DisplayNames", "new\n      Intl.DisplayNames")
+            self.assertEqual(restore_prompt(wrapped, path), wrapped)
+            with self.assertRaisesRegex(ValueError, "prompt"):
+                restore_prompt(wrapped.replace(guard, ""), path)
+            for options in ('{ type: "language", }', "{ fallback: 'code', type: 'language' }"):
+                changed = source.replace(guard, "").replace('{ type: "language" }', options)
+                with self.assertRaisesRegex(ValueError, "prompt"):
+                    restore_prompt(changed, path)
+
     def test_prompt_sync_leaves_unknown_fallback_for_review(self):
         for name, suffix in [("first-hour.ts", ' ?? "English";'), ("setup-suggestions.ts", ' || "English";'),
                              ("quick-actions.ts", ' || "English";')]:

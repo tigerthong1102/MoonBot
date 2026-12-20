@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { expect, it } from "vitest";
 
 import { workflowSchema } from "../../shared/skill-burger/format.ts";

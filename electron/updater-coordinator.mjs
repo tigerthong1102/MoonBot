@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { UPDATE_TEXT, updateErrorCode, updateErrorMessage, updateErrorNeedsPerson } from "./update-errors.mjs";
 import { detailFields, updateWords } from "./update-words.mjs";
 

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Personal answers for a new bot's setup card, written by the bot's own engine (or the helper) as a side job. A new
 // card waits for them for at most 6 s, and renaming the bot while its card is unanswered writes them again for the new
 // name. While they are written the card takes no pick, and they change only in the change that ends that wait, so a

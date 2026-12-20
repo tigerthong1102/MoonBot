@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Claude turns on the fake CLI, part 5; the fixture is server/testing/claude-driver-turns.ts.
 import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";

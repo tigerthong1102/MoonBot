@@ -322,6 +322,7 @@ final class Session: ObservableObject {
             return
         }
         guard let stored else {
+            ThreadShortcuts(saved).forget()
             AccountSharingPreference.forget(saved.id)
             LocalChatDrafts.forget(saved.id)
             registry.remove(id: saved.id)
@@ -425,8 +426,12 @@ final class Session: ObservableObject {
     }
 
     /// Device tokens must remain in Keychain, separate from backed-up connection metadata.
-    private func commitPairing(_ stored: Connection, token: String, winner: CompanionEndpoint? = nil) throws {
+    private func commitPairing(_ paired: Connection, token: String, winner: CompanionEndpoint? = nil) throws {
+        let stored = paired.forNewPairing()
         try Keychain.save(token, for: stored.id)
+        if let previous = registry.connections.first(where: { $0.id == stored.id }) {
+            ThreadShortcuts(previous).forget()
+        }
         AccountSharingPreference.forget(stored.id)
         LocalChatDrafts.forget(stored.id)
         let firstPairing = registry.connections.isEmpty
@@ -548,6 +553,7 @@ final class Session: ObservableObject {
         }
         if wasActive { stopActiveRuntime() }
         preparedPhoneCredentials = preparedPhoneCredentials.filter { $0.value.connectionID != id }
+        ThreadShortcuts(forgotten).forget()
         AccountSharingPreference.forget(id)
         LocalChatDrafts.forget(id)
         Keychain.remove(id)
@@ -1751,7 +1757,7 @@ final class Session: ObservableObject {
         let requestGeneration = runtimeGeneration
         guard let client else { return nil }
         do {
-            let bot = try currentResult(try await client.createBot(), using: client, generation: requestGeneration)
+            let bot = try currentResult(try await client.createBot(language: AppLanguage.currentLocale.identifier.replacingOccurrences(of: "_", with: "-")), using: client, generation: requestGeneration)
             state.apply(.bot(bot))
             return bot
         } catch {
@@ -1766,6 +1772,19 @@ final class Session: ObservableObject {
         guard let client else { return nil }
         do {
             let room = try currentResult(try await client.createRoom(name: name, memberIds: memberIds), using: client, generation: requestGeneration)
+            state.apply(.room(room))
+            return room
+        } catch {
+            if isCurrent(client, generation: requestGeneration) { actionError = error.localizedDescription }
+            return nil
+        }
+    }
+
+    func addAdvisors(to current: Room, ids: [String]) async -> Room? {
+        let requestGeneration = runtimeGeneration
+        guard let client else { return nil }
+        do {
+            let room = try currentResult(try await client.addAdvisors(to: current, ids: ids), using: client, generation: requestGeneration)
             state.apply(.room(room))
             return room
         } catch {

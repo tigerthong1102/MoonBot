@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { BOT_PROFILE_LIMITS } from "../../shared/bot-profile.ts";
 import type { WireBot } from "../../shared/wire.ts";
 import { readSoulDrift, soulFile, writeSoulMirror } from "../bot-folder.ts";

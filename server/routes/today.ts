@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { routineRunVisible, routineVisible, type VisibleSet } from "../bot-visibility.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import type { NeedsYouItem } from "../../shared/today.ts";

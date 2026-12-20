@@ -273,6 +273,8 @@ async function api(path, data = {}, onDelta, signal) {
     } finally {
       await reader.cancel().catch(() => {});
     }
+  } else if (path === "invoice" && response.ok && response.headers.get("content-type") === "application/pdf") {
+    result = await response.blob();
   } else result = await response.json();
   if (ticket !== epoch || signal?.aborted) throw new Error(t("Phiên đã thay đổi.", "Your session has changed."));
   if (result.error === "view_changed") {

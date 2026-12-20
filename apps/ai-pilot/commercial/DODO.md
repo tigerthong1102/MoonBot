@@ -54,6 +54,19 @@ The browser return performs one authenticated status check and polls the
 account. A paid response queues reconciliation. An expired session may be
 retired only after a provider check. Never treat a return URL as a receipt.
 
+The authenticated billing page at `#billing` lists payments, displays the
+settled tax and total, and links to the correct Dodo customer portal for
+card and billing edits. Customers sign in there with their purchase email.
+Card fields stay on Dodo. Keep the hosted order summary visible on mobile.
+
+Allow [payment invoice downloads](https://docs.dodopayments.com/api-reference/payments/get-invoice)
+on the runtime credential. The browser posts an opaque session-specific
+reference to `/invoice`. The service resolves an owned payment, checks the
+merchant, subscription and buyer, retrieves a PDF up to 4 MiB from Dodo,
+then revalidates the session before serving an uncached attachment. Verify
+one original invoice and one upgrade invoice in Test. An unavailable PDF
+must leave the receipt visible and allow a retry without a new checkout.
+
 Allow the service to read subscriptions and to call these endpoints on the
 same Dodo business only.
 

@@ -154,5 +154,20 @@ export function dodoBilling(s, config, api) {
     await authorize();
     return s.catalog.recordRate(actor, expected, rate, "dodo");
   }
-  return { ...billing, reprice };
+  async function invoice(owner, paymentRef) {
+    const row = s.get(
+      "SELECT g.orderId,k.subscription,c.customer FROM grants g JOIN ai_contracts k ON k.orderId=g.orderId AND k.owner=g.owner " +
+      "JOIN ai_customers c ON c.owner=g.owner WHERE g.owner=? AND g.payment=?", owner, paymentRef,
+    );
+    check(row && paymentRef.startsWith("dodo:pay_"), "invoice_unavailable");
+    const id = paymentRef.slice(5);
+    const p = await api.payment(id);
+    check(p.payment_id === id && p.business_id === api.businessId && p.status === "succeeded" &&
+      p.currency === "USD" && (p.metadata?.order === row.orderId ||
+        (p.metadata?.order == null && ["renewal", "plan_change"].includes(p.charge_type))) &&
+      "dodo:" + p.subscription_id === row.subscription &&
+      "dodo:" + p.customer?.customer_id === row.customer, "invoice_unavailable");
+    return api.invoice(id);
+  }
+  return { ...billing, reprice, invoice };
 }

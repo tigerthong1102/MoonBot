@@ -293,3 +293,51 @@ test("upgrades separate unused credit and campaign discounts, including receipts
   f.root.querySelector("tbody button").click();
   assert.match(f.modal.textContent, /Trừ phần còn lại của StartupBot Pro−\$25 USDƯu đãi−\$10 USDTrước thuế\$165 USDThuế\$16.5 USDSố tiền\$181.5 USD/);
 });
+
+test("invoice download is single-flight and cannot deliver into a replaced dialog", async t => {
+  let deliver, requests = 0;
+  const f = setup(t, { payments: [{ ...paid, invoiceView: "receipt" }] }, {
+    api: (path, data) => {
+      assert.equal(path, "invoice");
+      assert.deepEqual(data, { invoiceView: "receipt" });
+      requests++;
+      return new Promise(resolve => { deliver = resolve; });
+    },
+  });
+  const win = f.doc.defaultView;
+  const downloads = [];
+  let release;
+  const winTimer = win.setTimeout.bind(win);
+  win.setTimeout = (fn, ms, ...args) => {
+    if (ms !== 30000) return winTimer(fn, ms, ...args);
+    release = fn;
+  };
+  const pdf = new win.Blob(["%PDF-1.7\n%%EOF"], { type: "application/pdf" });
+  win.HTMLAnchorElement.prototype.click = function() { downloads.push([this.href, this.download]); };
+  const open = () => {
+    f.root.querySelector("tbody button").click();
+    return f.modal.querySelector(".billing-download");
+  };
+  const button = open();
+  const pending = button.onclick();
+  await button.onclick();
+  assert.equal(requests, 1);
+  f.modal.querySelector("button").click();
+  const retry = open();
+  deliver(pdf);
+  await pending;
+  assert.deepEqual(downloads, []);
+  const failed = retry.onclick();
+  deliver({});
+  await failed;
+  assert.ok(!retry.disabled);
+  assert.match(f.modal.textContent, /try again/);
+  const ready = retry.onclick();
+  deliver(pdf);
+  await ready;
+  assert.equal(downloads.length, 1);
+  assert.match(downloads[0][0], /^blob:/);
+  assert.equal(downloads[0][1], "StartupBot-invoice.pdf");
+  assert.equal(f.modal.querySelector("a"), null);
+  release();
+});

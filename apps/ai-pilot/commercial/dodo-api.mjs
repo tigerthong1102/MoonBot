@@ -157,6 +157,18 @@ export function createDodoApi({ environment = "sandbox", apiKey, webhookSecret, 
         metadata,
         billing_currency: "USD",
         ...(discountCode ? { discount_codes: [discountCode] } : {}),
+        customization: {
+          show_order_details: true,
+          theme: "light",
+          theme_config: {
+            radius: "12px",
+            light: {
+              bg_primary: "#ffffff", bg_secondary: "#f9f9f9", border_primary: "#e5e5e5",
+              button_primary: "#0d0d0d", button_primary_hover: "#292929", button_text_primary: "#ffffff",
+              input_focus_border: "#0d0d0d", text_primary: "#0d0d0d",
+            },
+          },
+        },
         feature_flags: {
           allow_currency_selection: false,
           allow_customer_editing_email: false,
@@ -181,6 +193,36 @@ export function createDodoApi({ environment = "sandbox", apiKey, webhookSecret, 
     },
     product: (id) => retrieve("product", id, productIdPattern),
     payment: (id) => retrieve("payment", id, paymentIdPattern),
+    async invoice(id) {
+      input(matches(id, paymentIdPattern));
+      const limit = 4 * 1024 * 1024;
+      let reader;
+      try {
+        const response = await fetchImpl(base + "/invoices/payments/" + id, {
+          method: "GET", redirect: "error", signal: AbortSignal.timeout(12000),
+          headers: { Authorization: "Bearer " + apiKey, Accept: "application/pdf" },
+        });
+        reader = response.body.getReader();
+        if (response.status !== 200 || response.headers.get("content-type")?.split(";")[0].trim() !== "application/pdf" ||
+            Number(response.headers.get("content-length")) > limit) throw new Error();
+        const chunks = [];
+        let size = 0;
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          size += value.length;
+          if (size > limit) throw new Error();
+          chunks.push(value);
+        }
+        const pdf = Buffer.concat(chunks, size);
+        if (pdf.toString("latin1", 0, 5) !== "%PDF-" ||
+            !pdf.toString("latin1", Math.max(0, size - 1024)).trimEnd().endsWith("%%EOF")) throw new Error();
+        return pdf;
+      } catch {
+        await reader?.cancel().catch(() => {});
+        throw new Fault(503, "invoice_unavailable");
+      }
+    },
     subscription: (id) => retrieve("subscription", id, subscriptionIdPattern),
     async schedulePlan(id, product, key) {
       input(matches(id, subscriptionIdPattern) && matches(product, productIdPattern) && identifier(key));

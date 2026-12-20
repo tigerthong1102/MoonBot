@@ -454,3 +454,25 @@ test("a 10% campaign on the $150 upgrade balance deducts $15 and shows $135 befo
   assert.deepEqual(f.actions, [["manage", { action: "upgrade", plan: "max", amount: 20000,
     subscriptionView: "s1", revision: 7, quote: "discounted", total: 14850 }]]);
 });
+
+test("the labeled close control only dismisses its own idle review", async t => {
+  const payment = Promise.withResolvers();
+  const f = setup(t, {}, { checkout: () => payment.promise });
+  f.select("Choose Plus");
+  const close = f.modal.querySelector(".review-close");
+  assert.equal(close.getAttribute("aria-label"), "Close");
+  close.click();
+  f.select("Choose Pro");
+  close.onclick();
+  assert.ok(f.modal.open);
+  const current = f.modal.querySelector(".review-close");
+  const pending = f.go().onclick();
+  assert.equal(current.disabled, true);
+  current.onclick();
+  assert.ok(f.modal.open);
+  payment.reject(new Error("try again"));
+  await pending;
+  assert.equal(current.disabled, false);
+  current.click();
+  assert.ok(!f.modal.open);
+});

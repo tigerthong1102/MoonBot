@@ -82,10 +82,19 @@ export function planPicker({ node, t, price, modal, api, checkout, navigate, ref
       t("Kiểm tra gói đăng ký", "Review subscription"));
     title.id = "reviewHeading";
     title.tabIndex = -1;
-    node(modal, "p", p.name).className = "review-plan";
-    node(modal, "strong", month(p) + t(" · USD trước thuế", " · USD before tax"));
-    node(modal, "p", t("Gói sẽ được cấp cho", "This plan is for"));
-    node(modal, "bdi", a.email).className = "account-email";
+    const dismiss = button(modal, "×", () => {
+      if (!pending && modal.contains(dismiss)) close();
+    });
+    dismiss.className = "review-close";
+    dismiss.setAttribute("aria-label", t("Đóng", "Close"));
+    const summary = node(modal, "div", "");
+    summary.className = "review-plan";
+    node(summary, "strong", p.name);
+    node(summary, "span", month(p) + t(" · USD trước thuế", " · USD before tax"));
+    const recipient = node(modal, "div", "");
+    recipient.className = "review-recipient";
+    node(recipient, "span", t("Gói sẽ được cấp cho", "This plan is for"));
+    node(recipient, "bdi", a.email).className = "account-email";
     const upgrade = change === "upgrade";
     const eligible = !resume && (upgrade ? a.marketing?.upgrade : !change && a.marketing?.checkout);
     const promo = eligible === true ? promotionField() : null;
@@ -122,7 +131,8 @@ export function planPicker({ node, t, price, modal, api, checkout, navigate, ref
         "Renews monthly until canceled. " + service + " calculates tax for your billing location and shows the total before you pay.",
       ));
     }
-    if (a.environment === "sandbox") node(modal, "strong", t("Chỉ dùng thông tin thanh toán thử.", "Use test payment details only."));
+    if (a.environment === "sandbox") node(modal, "strong", t("Chỉ dùng thông tin thanh toán thử.",
+      "Use test payment details only.")).className = "review-test";
     const terms = change === "keep" ? null : a.modelTerms;
     const box = node(modal, "div", "");
     const consent = renderManagedTerms({ box, terms, models: p.models, node, t, defer: true });
@@ -141,6 +151,7 @@ export function planPicker({ node, t, price, modal, api, checkout, navigate, ref
     const active = () => modal.open && current() && controls.isConnected;
     const ready = () => !loading && quotedCode === code() && (!upgrade || !!quote) && (!consent || consent.checked);
     function sync() {
+      dismiss.disabled = pending;
       go.disabled = pending || !ready();
       if (!pending) go.textContent = upgrade && quote ? t("Thanh toán ", "Pay ") + price(quote.total) : label;
       if (promo) {
@@ -327,7 +338,7 @@ export function planPicker({ node, t, price, modal, api, checkout, navigate, ref
       }
     }
     modal.scrollTop = 0;
-    title.focus();
+    title.focus({ preventScroll: true });
   }
 
   function feature(list, label, path) {
@@ -432,7 +443,9 @@ export function planPicker({ node, t, price, modal, api, checkout, navigate, ref
           "Scheduled to switch to " + next.name + " on " + when(a) + ".",
         ) : t("Đang kiểm tra lịch đổi gói.", "Checking your scheduled change.");
       } else if (state === "manage" && a.state === "active" && plan) {
-        status.textContent = plan.name + t(" đang hoạt động. Bạn có thể quay lại ứng dụng.", " is active. You can return to the app.");
+        box.className = "plan-status";
+        status.textContent = plan.name + t(" đang hoạt động.", " is active.") +
+          (returned ? t(" Bạn có thể quay lại ứng dụng.", " You can return to the app.") : "");
         if (a.renew && a.nextAt) node(box, "p", t("Gia hạn ", "Renews ") + when(a));
         else if (!a.renew) node(box, "p", t("Đã tắt gia hạn", "Auto-renewal off"));
       } else if (state === "manage") status.textContent = t("Kiểm tra thuê bao hiện tại trước khi mua gói khác.", "Check your existing subscription before buying another plan.");

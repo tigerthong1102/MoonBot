@@ -18,10 +18,9 @@ export function planBrowser(
 
   const lang = activeLocale() === "vi" ? "vi" : "en";
   const url = new URL(`${origin}/?lang=${lang}#plans`);
-  return {
-    url,
-    open() {
-      void openExternalLink(url.href).catch(() => onFailure(t("notice.openFailed")));
-    },
+  const billingUrl = new URL("#billing", url);
+  const open = (target: URL) => {
+    void openExternalLink(target.href).catch(() => onFailure(t("notice.openFailed")));
   };
+  return { url, open: () => open(url), billingUrl, openBilling: () => open(billingUrl) };
 }

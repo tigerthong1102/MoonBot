@@ -46,7 +46,11 @@ function historicalPlans(s) {
     return terms.get(revision).find((p) => p.id === plan);
   };
 }
-function account(s, owner, billing) {
+function invoiceView(view, payment) {
+  return digest(JSON.stringify(["invoice", view, payment]));
+}
+
+function account(s, owner, billing, view) {
   const historical = historicalPlans(s);
   const g = s.current(owner);
   const windows=g && windowsFor(s,g);
@@ -131,7 +135,7 @@ function account(s, owner, billing) {
     ),
     payments: s
       .all(
-        `SELECT u.grantId AS upgradeId,o.currency,o.amount,coalesce(u.amount,m.subtotal-m.amount) AS upgradeAmount,m.code promoCode,m.amount promoAmount,k.revision,p.plan,g.start,coalesce(n.previousEnd,g.end) AS end,p.invoice,p.tax,p.frozen,r.resolution,r.subtotal,r.tax AS retainedTax
+        `SELECT g.payment AS paymentRef,u.grantId AS upgradeId,o.currency,o.amount,coalesce(u.amount,m.subtotal-m.amount) AS upgradeAmount,m.code promoCode,m.amount promoAmount,k.revision,p.plan,g.start,coalesce(n.previousEnd,g.end) AS end,p.invoice,p.tax,p.frozen,r.resolution,r.subtotal,r.tax AS retainedTax
        FROM grants g JOIN orders o ON o.id=g.orderId JOIN ai_contracts k ON k.orderId=g.orderId
        JOIN ai_periods p ON g.id=p.grantId LEFT JOIN ai_retained r ON r.payment=g.payment
        LEFT JOIN ai_paid_upgrades u ON u.grantId=g.id LEFT JOIN ai_paid_upgrades n ON n.previousGrantId=g.id
@@ -140,8 +144,10 @@ function account(s, owner, billing) {
         owner,
       )
       .map((row) => {
-        const { upgradeId, upgradeAmount, promoCode, promoAmount, ...receipt } = row;
+        const { paymentRef, upgradeId, upgradeAmount, promoCode, promoAmount, ...receipt } = row;
         if (row.currency !== "USD") return receipt;
+        if (billing.provider === "dodo" && billing.invoice && paymentRef?.startsWith("dodo:pay_"))
+          receipt.invoiceView = invoiceView(view, paymentRef);
         const { name, amount } = historical(row);
         return { ...receipt, name, amount: upgradeAmount ?? amount, ...(upgradeId
           ? { upgrade: true, breakdown: billing.upgradeBreakdown?.(upgradeId) }
@@ -478,6 +484,18 @@ function createAccount(
         if (!prior || s.restartable(prior)) await billing.refreshOffers();
       }
       const user = await authorize();
+      if (path === "/invoice" && billing.provider === "dodo" && billing.invoice) {
+        const row = s.all("SELECT payment FROM grants WHERE owner=?", owner)
+          .find(r => r.payment?.startsWith("dodo:pay_") && invoiceView(view, r.payment) === body.invoiceView);
+        if (!row) throw new Fault(404, "invoice_unavailable");
+        const pdf = await billing.invoice(owner, row.payment);
+        await authorize();
+        res.writeHead(200, {
+          "Content-Type": "application/pdf",
+          "Content-Disposition": 'attachment; filename="StartupBot-invoice.pdf"',
+        });
+        return res.end(pdf);
+      }
       if (path === "/account") {
         const contract = s.contract(owner);
         const managed = contract?.subscription && !s.restartable(contract);
@@ -485,7 +503,7 @@ function createAccount(
           environment: s.environment,
           accepting: accepting() && (!live || !!managed || config.owners.canCheckout(owner)),
           payos: vn?.view(owner),
-          ...account(s, owner, billing),
+          ...account(s, owner, billing, view),
           marketing: billing.provider === "dodo" ? s.promotions.available(owner) : undefined,
           billingBusiness: billing.provider === "dodo" && contract?.subscription?.startsWith("dodo:") &&
             /^bus_[A-Za-z0-9_-]{1,124}$/.test(config.dodo?.businessId) ? config.dodo.businessId : undefined,

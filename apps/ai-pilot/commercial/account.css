@@ -298,10 +298,10 @@ body[data-merchant="dodo"] #accountLinks a:hover {
   background: rgba(13, 13, 13, .1);
 }
 body[data-merchant="dodo"] {
-  --ink: #192129;
-  --muted: #53606a;
+  --ink: #0d0d0d;
+  --muted: #5d5d5d;
   --surface: #fff;
-  --line: #d9dee4;
+  --line: #dedede;
   --cta: #0d0d0d;
   --opposite: #fff;
   --accent: #075bb5;
@@ -397,6 +397,17 @@ body[data-merchant="dodo"] #preview small {
 }
 #planHub > section > * {
   margin: 0;
+}
+#planHub .plan-status button {
+  color: var(--ink);
+  background: #f2f2f2;
+  border: 0;
+  font-size: .875rem;
+  font-weight: 450;
+}
+#planHub .plan-status button:hover {
+  background: #e8e8e8;
+  filter: none;
 }
 .account-email {
   font-weight: 550;
@@ -514,13 +525,9 @@ body[data-merchant="dodo"] .plan-grid button.downgrade:is(:hover, :focus-visible
   border-color: #8d9baa;
   filter: none;
 }
-body[data-merchant="dodo"] .plan-grid section:focus-within button:not(.downgrade) {
-  background: #0764cd;
-  border-color: transparent;
-}
 @media (hover: hover) {
   body[data-merchant="dodo"] .plan-grid button:not(.downgrade):enabled:hover {
-    background: #0764cd;
+    background: #292929;
     border-color: transparent;
     filter: none;
   }
@@ -531,22 +538,82 @@ body[data-merchant="dodo"] .plan-grid section:focus-within button:not(.downgrade
   border: 1px solid var(--line);
   border-radius: 22px;
   width: min(490px, calc(100% - 32px));
-  padding: 24px;
-  max-height: 90dvh;
+  padding: 24px 24px 0;
+  max-height: 92dvh;
+  box-shadow: 0 16px 64px rgb(0 0 0 / 14%);
   overflow-y: auto;
   overscroll-behavior: contain;
   overflow-wrap: anywhere;
 }
 #orderReview::backdrop {
-  background: rgb(12 20 32 / 45%);
+  background: rgb(0 0 0 / 38%);
 }
 #orderReview h2 {
-  margin-top: 0;
-  font-size: 1.4rem;
+  margin: 0 0 20px;
+  padding-inline-end: 32px;
+  font-weight: 550;
+  letter-spacing: -.025em;
+  font-size: 1.35rem;
+  line-height: 1.35;
 }
-#orderReview .review-plan {
+#orderReview #reviewHeading:focus,
+body[data-merchant="dodo"] :is(#planHub, .billing-settings) h1[tabindex="-1"]:focus {
+  outline: none;
+}
+#orderReview .review-close {
+  position: absolute;
+  inset: 14px 12px auto auto;
+  width: 44px;
+  margin: 0;
+  padding: 0;
   color: var(--ink);
-  margin-bottom: 0;
+  background: transparent;
+  border: 0;
+  font: 400 24px/1 system-ui;
+}
+#orderReview .review-close:enabled:hover { background: #eee; filter: none; }
+#orderReview :is(.review-plan, .review-recipient) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 12px;
+  font-size: .9375rem;
+}
+#orderReview .review-recipient {
+  font-size: .875rem;
+  padding: 4px 0 14px;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+}
+#orderReview .review-recipient bdi { color: var(--ink); font-weight: 450; }
+#orderReview .review-test {
+  display: block;
+  font-size: .8125rem;
+  font-weight: 500;
+  color: #93500c;
+}
+#orderReview [role="alert"]:empty { display: none; }
+#orderReview :is(.review-controls, .billing-actions) {
+  position: sticky;
+  bottom: 0;
+  background: var(--surface);
+  padding: 12px 0 max(18px, env(safe-area-inset-bottom));
+  margin-top: 6px;
+}
+#orderReview { scroll-padding-bottom: 90px; }
+#orderReview .billing-review .billing-download {
+  background: var(--cta);
+  color: var(--opposite);
+}
+#orderReview .billing-review dl {
+  font-variant-numeric: tabular-nums;
+  margin-bottom: 10px;
+}
+#orderReview .billing-review dl > :nth-last-child(-n+2) {
+  border-top: var(--billing-divider);
+  padding-top: 12px;
+  font-weight: 600;
 }
 #orderReview label {
   display: block;
@@ -654,8 +721,19 @@ body[data-merchant="dodo"] #preview > p {
   body[data-merchant="dodo"] #login {
     margin: 6px auto 18px;
   }
+  #planHub .plan-status {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 6px;
+    font-size: .8125rem;
+  }
+  #planHub .plan-status button {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    padding-inline: 12px;
+  }
   .plan-grid section {
-    padding: 12px;
+    padding: 10px;
   }
   .plan-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -685,10 +763,13 @@ body[data-merchant="dodo"] #preview > p {
   .plan-grid .plan-price strong {
     font-size: 1.65rem;
   }
-  .plan-grid .plan-price small {
-    flex-basis: 100%;
+  body[data-merchant="dodo"] .plan-grid .plan-price small {
+    font-size: .6875rem;
     margin: 0;
   }
+  .plan-grid .plan-price { margin: 3px 0; }
+  .plan-grid :is(button, .plan-label) { margin-top: 6px; }
+  .plan-grid .plan-price sup { font-size: .9rem; }
   body[data-merchant="dodo"] :is(header, main) {
     padding-inline: 10px;
   }
@@ -707,7 +788,7 @@ body[data-merchant="dodo"] #preview > p {
     margin: auto 0 0;
     width: 100%;
     max-width: none;
-    padding: 20px 18px calc(20px + env(safe-area-inset-bottom));
+    padding: 20px 18px 0;
     border-radius: 20px 20px 0 0;
   }
 }
@@ -940,6 +1021,14 @@ body[data-merchant="dodo"] :is(.billing-settings, .billing-review) .billing-pill
 }
 #orderReview .promo-field button {
   font-size: .875rem;
+  padding-inline: 16px;
+  color: var(--ink);
+  background: #f2f2f2;
+  border: 0;
+}
+#orderReview .promo-field button:enabled:hover {
+  background: #e8e8e8;
+  filter: none;
 }
 #orderReview .promo-field .remove-promo {
   justify-self: start;
@@ -948,6 +1037,15 @@ body[data-merchant="dodo"] :is(.billing-settings, .billing-review) .billing-pill
   color: var(--ink);
   border: none;
 }
-#orderReview .promo-field button:not([hidden]) + .remove-promo {
-  grid-column: 1 / -1;
+#orderReview .promo-field:has(button:not([hidden]) + .remove-promo:not([hidden])) {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+}
+@media (max-width: 370px) {
+  #orderReview .promo-field:has(button:not([hidden]) + .remove-promo:not([hidden])) {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  #orderReview .promo-field button:not([hidden]) + .remove-promo { grid-column: 1 / -1; }
+}
+@media (max-height: 430px) {
+  #orderReview :is(.review-controls, .billing-actions) { position: static; }
 }

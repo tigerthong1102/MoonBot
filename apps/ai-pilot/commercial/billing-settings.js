@@ -82,7 +82,7 @@ function paymentHistory(root, payments, { node, t, price, date, button, review }
           if (Number.isSafeInteger(row.retainedTax)) line(t("Sau điều chỉnh", "Adjusted total"), money(row.subtotal + row.retainedTax));
           else line(t("Sau điều chỉnh, trước thuế", "Adjusted before tax"), money(row.subtotal));
         }
-      });
+      }, undefined, row.invoiceView);
     });
     show.setAttribute("aria-label", [details, name, paidOn].join(" · "));
     show.setAttribute("aria-haspopup", "dialog");
@@ -114,18 +114,57 @@ export function renderBillingSettings({ root, a, node, t, price, modal, checkout
     "Review your subscription and billing information")).className = "billing-intro";
   const active = () => current() && title.isConnected && !root.hidden;
   const cancel = t("Huỷ gói", "Cancel plan");
-  function review(label, fill, confirm) {
+  function review(label, fill, confirm, invoiceView) {
     if (!active() || modal.open) return;
     modal.replaceChildren();
     const box = node(modal, "div", "");
     box.className = "billing-review";
-    node(box, "h2", label).id = "reviewHeading";
+    const heading = node(box, "h2", label);
+    heading.id = "reviewHeading";
+    if (!confirm) {
+      heading.tabIndex = -1;
+      heading.autofocus = true;
+    }
     fill(box);
     const actions = node(box, "div", "");
     actions.className = "billing-actions";
     const back = button(actions, t("Quay lại", "Back"), () => {
       if (modal.contains(box)) close();
     });
+    if (invoiceView) {
+      const label = t("Tải hóa đơn PDF", "Download invoice PDF");
+      const error = node(box, "p", "");
+      error.setAttribute("role", "alert");
+      const available = () => active() && modal.open && modal.contains(box);
+      const download = button(actions, label, async () => {
+        if (download.disabled || !available()) return;
+        download.disabled = true;
+        download.textContent = t("Đang tải…", "Downloading…");
+        error.textContent = "";
+        try {
+          const pdf = await api("invoice", { invoiceView });
+          if (!available() || pdf?.type !== "application/pdf") throw new Error();
+          const win = box.ownerDocument.defaultView;
+          const url = win.URL.createObjectURL(pdf);
+          const anchor = node(box, "a", "");
+          try {
+            anchor.href = url;
+            anchor.download = "StartupBot-invoice.pdf";
+            anchor.click();
+          } finally {
+            anchor.remove();
+            win.setTimeout(() => win.URL.revokeObjectURL(url), 30000);
+          }
+        } catch {
+          if (available()) error.textContent = t("Chưa tải được hóa đơn. Vui lòng thử lại.",
+            "Unable to download this invoice. Please try again.");
+        } finally {
+          download.disabled = false;
+          download.textContent = label;
+        }
+      });
+      download.classList.add("billing-download");
+    }
     if (confirm) {
       const submit = button(actions, cancel, async () => {
         if (submit.disabled || !modal.open || !modal.contains(box) || !active()) return;
@@ -136,8 +175,8 @@ export function renderBillingSettings({ root, a, node, t, price, modal, checkout
       submit.classList.add("billing-cancel");
     }
     modal.showModal();
+    (confirm ? back : heading).focus({ preventScroll: true });
     modal.scrollTop = 0;
-    back.focus();
   }
 
   const p = a.plans.find(plan => plan.id === a.period?.plan);

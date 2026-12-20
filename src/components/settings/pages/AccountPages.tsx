@@ -56,14 +56,24 @@ export function AccountPage() {
       <SettingsGroup block="ai-billing"><SettingsRows>
         <SettingRow title={t("settings.page.plan")} subtitle={<bdi dir="ltr">{billing.url.hostname}</bdi>}
           message={billingError && <span role="alert" className="text-danger">{billingError}</span>}>
-          <a className="ui-button ui-button-pill ui-button-primary" data-plan-browser=""
-            href={billing.url.href} target="_blank" rel="noopener noreferrer"
-            title={t("html.openInBrowser", { name: billing.url.hostname })}
-            onClick={ctx.desktop ? event => {
-              event.preventDefault();
-              setBillingError(null);
-              billing.open();
-            } : undefined}>{t("pro.seePlans")}</a>
+          <div className="flex max-w-full flex-wrap justify-end gap-2">
+            <a className="ui-button ui-button-pill" data-billing-browser=""
+              href={billing.billingUrl.href} target="_blank" rel="noopener noreferrer"
+              title={t("html.openInBrowser", { name: billing.billingUrl.hostname })}
+              onClick={ctx.desktop ? event => {
+                event.preventDefault();
+                setBillingError(null);
+                billing.openBilling();
+              } : undefined}>{t("settings.plan.browserTitle")}</a>
+            <a className="ui-button ui-button-pill ui-button-primary" data-plan-browser=""
+              href={billing.url.href} target="_blank" rel="noopener noreferrer"
+              title={t("html.openInBrowser", { name: billing.url.hostname })}
+              onClick={ctx.desktop ? event => {
+                event.preventDefault();
+                setBillingError(null);
+                billing.open();
+              } : undefined}>{t("pro.seePlans")}</a>
+          </div>
         </SettingRow>
       </SettingsRows></SettingsGroup>
     )}

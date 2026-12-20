@@ -124,6 +124,18 @@ test("checkout pins one USD item and the original email on Dodo's test host", as
     billing_currency: "USD",
     metadata: order.metadata,
     return_url: order.returnUrl,
+    customization: {
+      show_order_details: true,
+      theme: "light",
+      theme_config: {
+        radius: "12px",
+        light: {
+          bg_primary: "#ffffff", bg_secondary: "#f9f9f9", border_primary: "#e5e5e5",
+          button_primary: "#0d0d0d", button_primary_hover: "#292929", button_text_primary: "#ffffff",
+          input_focus_border: "#0d0d0d", text_primary: "#0d0d0d",
+        },
+      },
+    },
     feature_flags: {
       allow_customer_editing_email: false,
       allow_currency_selection: false,
@@ -334,4 +346,30 @@ test("Dodo sends only a period-end cancellation flag for the exact subscription 
   for (const message of ["dodo_unavailable", "dodo_unavailable", "change_rejected", "dodo_response", "dodo_response"])
     await assert.rejects(cancel(), { message });
   assert.equal(calls.length, 6);
+});
+
+test("Dodo invoice transport pins its endpoint, bounds decoded bytes and rejects incomplete files", async () => {
+  const pdf = "%PDF-1.7\nfixture\n%%EOF\n";
+  const type = { "Content-Type": "application/pdf" };
+  let reply, calls = 0;
+  const api = createDodoApi({ ...config, async fetchImpl(url, options) {
+    calls++;
+    assert.equal(url, "https://test.dodopayments.com/invoices/payments/pay_A");
+    assert.equal(options.redirect, "error");
+    assert.equal(options.headers.Authorization, "Bearer " + config.apiKey);
+    assert.equal(options.headers.Accept, "application/pdf");
+    assert.ok(options.signal instanceof AbortSignal);
+    return reply;
+  } });
+  await assert.rejects(api.invoice("../pay_A"), /invalid_dodo_request/);
+  assert.equal(calls, 0);
+  for (reply of [
+    new Response(pdf, { headers: type, status: 206 }),
+    new Response(pdf), new Response("<html>login</html>", { headers: type }),
+    new Response(pdf.slice(0, 11), { headers: type }),
+    new Response(pdf, { headers: { ...type, "Content-Length": "5000000" } }),
+    new Response("%PDF-" + " ".repeat(4194304) + "%%EOF", { headers: type }),
+  ]) await assert.rejects(api.invoice("pay_A"), /invoice_unavailable/);
+  reply = new Response(pdf, { headers: type });
+  assert.equal((await api.invoice("pay_A")).toString(), pdf);
 });

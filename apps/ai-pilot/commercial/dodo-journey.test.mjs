@@ -1875,3 +1875,61 @@ test("the worker only returns abandoned campaign slots after confirmed unpaid ch
   assert.equal(f.s.get("SELECT state FROM hosted_events WHERE kind='promotion'").state, "processed");
   assert.equal(f.s.promotions.available("buyer").checkout, true);
 });
+
+test("downloaded invoices require a current session, an owned grant and matching Dodo identities", async t => {
+  const { post, profile, buyer, other, behavior, payment, checkout, success, webhook } = await setup(t);
+  const pdf = "%PDF-1.7\nreceipt\n%%EOF\n";
+  let reads = 0;
+  behavior.immediate = url => {
+    if (url.pathname !== "/invoices/payments/pay_fixture") return;
+    reads++;
+    return new Response(pdf, { headers: { "Content-Type": "application/pdf" } });
+  };
+  await checkout();
+  await webhook(success());
+  const [row] = (await profile(buyer)).payments;
+  assert.ok(row.invoiceView);
+  assert.doesNotMatch(JSON.stringify(row), /pay_fixture|paymentRef|cus_fixture/);
+  const request = { invoiceView: row.invoiceView };
+  assert.equal((await post("/invoice", {}, request)).status, 401);
+  assert.equal((await post("/invoice", other, request)).status, 404);
+  assert.equal((await post("/invoice", buyer, { invoiceView: "dodo:pay_fixture" })).status, 404);
+  const original = { ...payment };
+  for (const patch of [{ customer: { customer_id: "cus_wrong" } }, { metadata: { order: "another" } },
+    { subscription_id: "sub_other" }, { status: "processing" }, { business_id: "bus_other" }]) {
+    Object.assign(payment, patch);
+    assert.equal((await post("/invoice", buyer, request)).ok, false);
+    Object.assign(payment, original);
+  }
+  assert.equal(reads, 0);
+  const response = await post("/invoice", buyer, request);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("cache-control"), "no-store");
+  assert.equal(response.headers.get("content-type"), "application/pdf");
+  assert.match(response.headers.get("content-disposition"), /^attachment;/);
+  assert.equal(await response.text(), pdf);
+  assert.equal(reads, 1);
+});
+
+test("a signed-out session cannot receive a PDF requested before logout", async t => {
+  const { buyer, post, profile, checkout, success, webhook, behavior } = await setup(t);
+  await checkout();
+  await webhook(success());
+  const { invoiceView } = (await profile(buyer)).payments[0];
+  const started = Promise.withResolvers();
+  const download = Promise.withResolvers();
+  behavior.immediate = url => {
+    if (url.pathname === "/invoices/payments/pay_fixture") {
+      started.resolve();
+      return download.promise;
+    }
+  };
+  const request = post("/invoice", buyer, { invoiceView });
+  await Promise.race([started.promise, request.then(() => assert.fail("did not start invoice download"))]);
+  const logout = await post("/logout", buyer);
+  download.resolve(new Response("%PDF-1.7\nprivate\n%%EOF", { headers: { "Content-Type": "application/pdf" } }));
+  assert.equal(logout.status, 200);
+  const response = await request;
+  assert.equal(response.status, 401);
+  assert.doesNotMatch(await response.text(), /private|%PDF/);
+});

@@ -44,6 +44,15 @@ describe("the personal AI plan shortcut", () => {
     expect(open).not.toHaveBeenCalled();
   });
 
+  it("opens the separate billing history without leaking data or changing the plan link", () => {
+    const openExternal = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal("window", { ogb: { companion: {}, openExternal } });
+    const link = planBrowser({}, true, onFailure)!;
+    link.openBilling();
+    expect(openExternal).toHaveBeenCalledExactlyOnceWith(origin + "/?lang=en#billing");
+    expect(link.url.href).toBe(origin + "/?lang=en#plans");
+  });
+
   it("waits for a personal workspace, local desktop and owner access", () => {
     vi.stubGlobal("window", {});
     expect(planBrowser(null, true, onFailure)).toBeUndefined();

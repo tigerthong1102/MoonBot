@@ -86,8 +86,8 @@ Set `STARTUPBOT_AI_BILLING_ORIGIN` to the approved HTTPS origin before requestin
 ASCII DNS label under `startupbot.ai`, without a port, path or trailing slash.
 Configure the standalone mobile origin separately for account sign-in.
 
-Only this APK offers **Settings → Account → View AI plans**. It opens the public
-page in the browser. Sign in there with the same account, then check **Balance
+Only this APK offers **View AI plans** and **Billing** in **Settings → Account**.
+They open the system browser at `#plans` and `#billing` respectively. Sign in there with the same account, then check **Balance
 and usage** in the app. Returning to the app does not confirm a purchase.
 
 Keep this APK out of Google Play. The direct variant blocks bundle packaging

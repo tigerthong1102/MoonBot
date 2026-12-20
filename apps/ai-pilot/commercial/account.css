@@ -954,6 +954,20 @@ body[data-merchant="dodo"] :is(.billing-settings, .billing-review) .billing-pill
   }
 }
 @media (max-width: 600px) {
+  /* Leave room to scroll the last action above floating browser controls. */
+  .billing-settings {
+    padding-bottom: calc(80px + env(safe-area-inset-bottom, 0px));
+  }
+  .billing-settings h1 {
+    margin-top: 14px;
+  }
+  .billing-settings .billing-row {
+    margin-top: 12px;
+  }
+  .billing-settings .billing-end {
+    padding-top: 12px;
+    margin-top: 18px;
+  }
   .billing-settings tbody,
   .billing-settings table {
     display: block;

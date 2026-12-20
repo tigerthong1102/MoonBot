@@ -41,6 +41,16 @@ class AiPlansButtonTest {
     }
 
     @Test
+    fun billingIsAlsoDirectOnlyAndNeverAcceptsAnUntrustedDestination() {
+        val section = AiAccountSection.Billing
+        assertNull(aiPlansIntent("direct", "$origin?redirect=example.org", "vi", section))
+        assertNull(aiPlansIntent("release", origin, "vi", section))
+        val intent = assertNotNull(aiPlansIntent("direct", origin, "vi&email=test", section))
+        assertEquals("$origin/?lang=en#billing", intent.dataString)
+        assertNull(intent.extras)
+    }
+
+    @Test
     fun onlyOneAsciiDnsLabelMayPrecedeStartupBot() {
         for (label in listOf("a", "0", "a-b", "x".repeat(63))) {
             assertNotNull(aiPlansIntent("direct", "https://$label.startupbot.ai", "vi"))

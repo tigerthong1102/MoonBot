@@ -499,6 +499,7 @@
     <string name="twin_profile_review">Salva per la revisione</string>
     <string name="phone_twin_sensitive">Rimuovi credenziali o dati di pagamento prima di salvare. Il contenuto bloccato non è stato salvato.</string>
     <string name="usage_account">Account</string>
+    <string name="usage_billing">Fatturazione</string>
     <string name="usage_see_plans">Vedi i piani IA</string>
     <string name="usage_plans_account">Accedi dal browser con lo stesso account StartupBot.</string>
     <string name="usage_title">Saldo e utilizzo</string>

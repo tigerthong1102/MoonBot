@@ -19,6 +19,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,10 +40,17 @@ import com.openmausbot.companion.R
 
 private val billingOrigin = Regex("""https://(?!xn--)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.startupbot\.ai""")
 
-internal fun aiPlansIntent(buildType: String, origin: String, language: String): Intent? {
+internal enum class AiAccountSection(val anchor: String) { Plans("plans"), Billing("billing") }
+
+internal fun aiPlansIntent(
+    buildType: String,
+    origin: String,
+    language: String,
+    section: AiAccountSection = AiAccountSection.Plans,
+): Intent? {
     if (buildType != "direct" || !billingOrigin.matches(origin)) return null
     val lang = if (language == "vi") "vi" else "en"
-    return Intent(Intent.ACTION_VIEW, Uri.parse("$origin/?lang=$lang#plans"))
+    return Intent(Intent.ACTION_VIEW, Uri.parse("$origin/?lang=$lang#${section.anchor}"))
         .addCategory(Intent.CATEGORY_BROWSABLE)
 }
 
@@ -69,34 +77,47 @@ internal fun AiPlansButton() {
     val intent = remember(language) {
         aiPlansIntent(BuildConfig.BUILD_TYPE, BuildConfig.AI_BILLING_ORIGIN, language)
     } ?: return
+    val billing = remember(language) {
+        aiPlansIntent(BuildConfig.BUILD_TYPE, BuildConfig.AI_BILLING_ORIGIN, language, AiAccountSection.Billing)
+    } ?: return
     val context = LocalContext.current
     if (!remember(context) { context.permitsDirectPlans() }) return
-    var showAddress by remember(intent) { mutableStateOf(false) }
-    val openPlans = {
-        showAddress = try {
-            context.startActivity(intent)
-            false
+    var address by remember(intent) { mutableStateOf<String?>(null) }
+    fun open(target: Intent) {
+        if (!context.permitsDirectPlans()) return
+        address = try {
+            context.startActivity(target)
+            null
         } catch (_: ActivityNotFoundException) {
-            true
+            target.dataString
         } catch (_: SecurityException) {
-            true
+            target.dataString
         }
     }
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        if (maxWidth < 300.dp || LocalDensity.current.fontScale > 1.2f) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                PlansContext()
-                PlansAction(openPlans)
-            }
-        } else {
-            val actionWidth = maxWidth / 2
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                PlansContext(Modifier.weight(1f))
-                PlansAction(openPlans, Modifier.widthIn(max = actionWidth))
+    val openPlans = { open(intent) }
+    Column(Modifier.fillMaxWidth()) {
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            if (maxWidth < 300.dp || LocalDensity.current.fontScale > 1.2f) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PlansContext()
+                    PlansAction(openPlans)
+                }
+            } else {
+                val actionWidth = maxWidth / 2
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    PlansContext(Modifier.weight(1f))
+                    PlansAction(openPlans, Modifier.widthIn(max = actionWidth))
+                }
             }
         }
+        TextButton(
+            onClick = { open(billing) },
+            modifier = Modifier.heightIn(min = MIN_TOUCH_TARGET),
+        ) {
+            Text(stringResource(R.string.usage_billing))
+        }
+        address?.let { SelectionContainer { Text(it) } }
     }
-    if (showAddress) SelectionContainer { Text(intent.dataString.orEmpty()) }
 }
 
 @Composable

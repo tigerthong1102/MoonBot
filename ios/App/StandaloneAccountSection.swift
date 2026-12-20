@@ -3,6 +3,10 @@ import StoreKit
 import SwiftUI
 
 struct AIPlanLink {
+    enum Section: String {
+        case plans, billing
+    }
+
     private let origin: String
 
     init?(_ setting: String?) {
@@ -16,10 +20,10 @@ struct AIPlanLink {
         return connection.activeEndpoint?.url == origin && connection.serverEnvironmentId == "startupbot-mobile:" + origin
     }
 
-    func destination(locale: Locale, storefront: () async -> String? = { await Storefront.current?.countryCode }) async -> URL? {
+    func destination(locale: Locale, section: Section = .plans, storefront: () async -> String? = { await Storefront.current?.countryCode }) async -> URL? {
         guard await storefront() == "USA", !Task.isCancelled else { return nil }
         let language = locale.language.languageCode?.identifier == "vi" ? "vi" : "en"
-        return URL(string: origin + "/?lang=" + language + "#plans")
+        return URL(string: origin + "/?lang=" + language + "#" + section.rawValue)
     }
 }
 
@@ -71,6 +75,17 @@ struct StandaloneAccountSection<Profile: View>: View {
                         failed = false
                         plan = .loading
                     }
+                Button { open(.billing) } label: {
+                    HStack {
+                        Text("Billing", tableName: "StartupBotMobile")
+                        Spacer()
+                        Image(systemName: "arrow.up.right").accessibilityHidden(true)
+                    }
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .accessibilityIdentifier("account-ai-billing")
+                .disabled(opening != nil)
             }
         } header: {
             Text("Standalone account", tableName: "StartupBotMobile")
@@ -107,7 +122,7 @@ struct StandaloneAccountSection<Profile: View>: View {
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
 
-            Button(action: openPlans) {
+            Button(action: { open(.plans) }) {
                 Text("See AI plans", tableName: "StartupBotMobile")
                     .font(.subheadline.weight(.semibold))
                     .multilineTextAlignment(.center)
@@ -149,11 +164,11 @@ struct StandaloneAccountSection<Profile: View>: View {
         #endif
     }
 
-    private func destination(_ link: AIPlanLink, onTap: Bool) async -> URL? {
+    private func destination(_ link: AIPlanLink, section: AIPlanLink.Section = .plans, onTap: Bool) async -> URL? {
         #if DEBUG && AI_PLAN_FIXTURE && targetEnvironment(simulator)
-        return await AIPlanPreview.current?.destination(link, locale: locale, onTap: onTap)
+        return await AIPlanPreview.current?.destination(link, locale: locale, section: section, onTap: onTap)
         #else
-        return await link.destination(locale: locale)
+        return await link.destination(locale: locale, section: section)
         #endif
     }
 
@@ -163,12 +178,12 @@ struct StandaloneAccountSection<Profile: View>: View {
         eligible = allowed
     }
 
-    private func openPlans() {
+    private func open(_ section: AIPlanLink.Section) {
         guard opening == nil, current, eligible, let link else { return }
         failed = false
         opening = Task {
             defer { if !Task.isCancelled { opening = nil } }
-            let url = await destination(link, onTap: true)
+            let url = await destination(link, section: section, onTap: true)
             guard !Task.isCancelled, current, eligible else { return }
             guard let url else { eligible = false; return }
             let opened = await UIApplication.shared.open(url)

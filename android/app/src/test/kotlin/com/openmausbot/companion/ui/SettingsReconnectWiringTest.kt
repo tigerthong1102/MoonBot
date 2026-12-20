@@ -137,6 +137,7 @@ class SettingsReconnectWiringTest {
         compose.onNodeWithText("TÀI KHOẢN").assertIsDisplayed()
         val usage = compose.onNodeWithText("Số dư và mức sử dụng").assertIsEnabled()
         val plans = compose.onNodeWithText("Xem các gói AI")
+        val billing = compose.onNodeWithText("Thanh toán")
         val guidance = compose.onNodeWithText(compose.activity.getString(R.string.usage_plans_account))
         if (BuildConfig.BUILD_TYPE == "direct") {
             guidance.assertIsDisplayed()
@@ -147,12 +148,20 @@ class SettingsReconnectWiringTest {
             assertEquals(BuildConfig.AI_BILLING_ORIGIN + "/?lang=vi#plans", intent.dataString)
             assertEquals(null, intent.extras)
             assertEquals(null, intent.clipData)
+            billing.assertIsEnabled().performScrollTo().performClick()
+            val opened = shadowOf(compose.activity).nextStartedActivity
+            assertEquals(Intent.ACTION_VIEW, opened.action)
+            assertEquals(setOf(Intent.CATEGORY_BROWSABLE), opened.categories)
+            assertEquals(BuildConfig.AI_BILLING_ORIGIN + "/?lang=vi#billing", opened.dataString)
+            assertEquals(null, opened.extras)
+            assertEquals(null, opened.clipData)
             compose.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
             compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
             assertEquals(null, shadowOf(compose.activity).nextStartedActivity)
         } else {
             plans.assertDoesNotExist()
             guidance.assertDoesNotExist()
+            billing.assertDoesNotExist()
         }
         usage.performScrollTo().performClick()
         compose.onNodeWithText(compose.activity.getString(R.string.usage_close)).performScrollTo().performClick()
@@ -161,6 +170,7 @@ class SettingsReconnectWiringTest {
     @Test
     fun `Google Play installs never show an external purchase link`() {
         showAccount("com.android.vending")
+        compose.onNodeWithText("Billing").assertDoesNotExist()
         compose.onNodeWithText("Balance and usage").assertExists()
         compose.onNodeWithText("View AI plans").assertDoesNotExist()
         compose.onNodeWithText(compose.activity.getString(R.string.usage_plans_account)).assertDoesNotExist()
@@ -184,6 +194,9 @@ class SettingsReconnectWiringTest {
         if (BuildConfig.BUILD_TYPE == "direct") {
             plans.assertIsDisplayed().performClick()
             address.assertIsDisplayed()
+            compose.onNodeWithText("Abrechnung").assertIsDisplayed().performClick()
+            address.assertDoesNotExist()
+            compose.onNodeWithText(BuildConfig.AI_BILLING_ORIGIN + "/?lang=en#billing").assertIsDisplayed()
         } else {
             plans.assertDoesNotExist()
         }

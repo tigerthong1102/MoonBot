@@ -499,6 +499,7 @@
     <string name="twin_profile_review">समीक्षा के लिए सहेजें</string>
     <string name="phone_twin_sensitive">सेव करने से पहले लॉगिन या भुगतान की जानकारी हटाएँ। रोकी गई सामग्री सेव नहीं की गई।</string>
     <string name="usage_account">खाता</string>
+    <string name="usage_billing">बिलिंग</string>
     <string name="usage_see_plans">AI प्लान देखें</string>
     <string name="usage_plans_account">ब्राउज़र में उसी StartupBot खाते से साइन इन करें।</string>
     <string name="usage_title">शेष राशि और इस्तेमाल का ब्योरा</string>

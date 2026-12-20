@@ -15,8 +15,8 @@ struct AIPlanPreview {
         return Self(port: port, scenario: scenario)
     }
 
-    func destination(_ link: AIPlanLink, locale: Locale, onTap: Bool) async -> URL? {
-        let destination = await link.destination(locale: locale) {
+    func destination(_ link: AIPlanLink, locale: Locale, section: AIPlanLink.Section, onTap: Bool) async -> URL? {
+        let destination = await link.destination(locale: locale, section: section) {
             switch scenario {
             case "unknown": return nil
             case "abroad": return "VNM"

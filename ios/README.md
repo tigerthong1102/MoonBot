@@ -152,10 +152,10 @@ Review in-app purchase requirements separately before distribution.
 The app target maps the build setting to `StartupBotAIBillingOrigin`. It accepts
 only `https://<label>.startupbot.ai` with a single lowercase ASCII DNS label,
 excluding punycode. Omit the trailing slash, port, query and fragment.
-Settings → Standalone account shows **See AI plans** only for a live session
+Settings → Standalone account shows **See AI plans** and **Billing** only for a live session
 on the configured mobile gateway when StoreKit reports the US storefront.
 The app rechecks the storefront on tap. The system browser receives only
-`/?lang=vi#plans` or `/?lang=en#plans`. Its sign-in is independent, so verify
+the language (`vi` or `en`) and the section (`#plans` or `#billing`). Its sign-in is independent, so verify
 the same account in the browser before continuing. Returning to the app
 reloads the signed-in account's managed AI plan. Only the billing service can
 confirm an existing subscription or authorize a new checkout. An unavailable

@@ -1563,6 +1563,27 @@
         "th": {"stringUnit": {"state": "translated", "value": "ยอดที่กันไว้รอสรุปค่าใช้จ่าย"}},
         "fa": {"stringUnit": {"state": "translated", "value": "مبلغ رزروشده در انتظار تسویه"}}
       }},
+    "Billing": {"localizations": {
+      "en": {"stringUnit": {"state": "translated", "value": "Billing"}},
+      "de": {"stringUnit": {"state": "translated", "value": "Abrechnung"}},
+      "es": {"stringUnit": {"state": "translated", "value": "Facturación"}},
+      "fr": {"stringUnit": {"state": "translated", "value": "Facturation"}},
+      "hi": {"stringUnit": {"state": "translated", "value": "बिलिंग"}},
+      "ja": {"stringUnit": {"state": "translated", "value": "お支払い"}},
+      "pt-BR": {"stringUnit": {"state": "translated", "value": "Faturamento"}},
+      "zh-Hans": {"stringUnit": {"state": "translated", "value": "账单"}},
+      "zh-Hant": {"stringUnit": {"state": "translated", "value": "帳單"}},
+      "uk": {"stringUnit": {"state": "translated", "value": "Оплата"}},
+      "vi": {"stringUnit": {"state": "translated", "value": "Thanh toán"}},
+      "tr": {"stringUnit": {"state": "translated", "value": "Faturalandırma"}},
+      "pl": {"stringUnit": {"state": "translated", "value": "Rozliczenia"}},
+      "ru": {"stringUnit": {"state": "translated", "value": "Оплата"}},
+      "it": {"stringUnit": {"state": "translated", "value": "Fatturazione"}},
+      "ko": {"stringUnit": {"state": "translated", "value": "결제"}},
+      "id": {"stringUnit": {"state": "translated", "value": "Penagihan"}},
+      "th": {"stringUnit": {"state": "translated", "value": "การเรียกเก็บเงิน"}},
+      "fa": {"stringUnit": {"state": "translated", "value": "صورت‌حساب"}}
+    }},
     "See AI plans": {"localizations": {
       "en": {"stringUnit": {"state": "translated", "value": "See AI plans"}},
       "de": {"stringUnit": {"state": "translated", "value": "KI-Tarife ansehen"}},

@@ -499,6 +499,7 @@
     <string name="twin_profile_review">Зберегти для перевірки</string>
     <string name="phone_twin_sensitive">Перед збереженням видаліть облікові або платіжні дані. Заблокований вміст не збережено.</string>
     <string name="usage_account">Обліковий запис</string>
+    <string name="usage_billing">Оплата</string>
     <string name="usage_see_plans">Переглянути тарифи ШІ</string>
     <string name="usage_plans_account">У браузері ввійдіть у той самий обліковий запис StartupBot.</string>
     <string name="usage_title">Баланс і використання</string>

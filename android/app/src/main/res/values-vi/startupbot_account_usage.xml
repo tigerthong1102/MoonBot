@@ -1,5 +1,6 @@
 <resources>
     <string name="usage_account">Tài khoản</string>
+    <string name="usage_billing">Thanh toán</string>
     <string name="usage_see_plans">Xem các gói AI</string>
     <string name="usage_plans_account">Đăng nhập trên trình duyệt bằng cùng tài khoản StartupBot.</string>
     <string name="usage_title">Số dư và mức sử dụng</string>

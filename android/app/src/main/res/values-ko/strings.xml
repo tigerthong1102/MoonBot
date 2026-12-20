@@ -499,6 +499,7 @@
     <string name="twin_profile_review">검토용으로 저장</string>
     <string name="phone_twin_sensitive">저장하기 전에 인증 정보나 결제 정보를 삭제하세요. 차단된 내용은 저장되지 않았습니다.</string>
     <string name="usage_account">계정</string>
+    <string name="usage_billing">결제</string>
     <string name="usage_see_plans">AI 요금제 보기</string>
     <string name="usage_plans_account">브라우저에서 같은 StartupBot 계정으로 로그인하세요.</string>
     <string name="usage_title">잔액 및 사용량</string>

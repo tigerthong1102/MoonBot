@@ -13,6 +13,9 @@ final class AIPlanUITests: XCTestCase {
             "-companion.prefs.islandIntro", "never", "-companion.onboarding.welcomeSeen", "YES",
             "-companion.onboarding.notificationsSeen", "YES"
         ]
+        if scenario == "signedOut" {
+            app.launchArguments.removeAll { ["-store-preview", "-threads-preview", "-standalone-threads-preview"].contains($0) }
+        }
         if scenario == "offline" { app.launchArguments.append("-offline-computer-preview") }
         if language == "vi" { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXXL"] }
         app.launchEnvironment = ["PLAN_TEST_PORT": String(port), "PLAN_TEST_SCENARIO": scenario]
@@ -20,6 +23,10 @@ final class AIPlanUITests: XCTestCase {
         let settings = language == "vi" ? "Cài đặt" : "Settings"
         let button = app.buttons[settings]
         XCTAssertTrue(button.waitForExistence(timeout: 20))
+        let privacy = app.alerts.matching(NSPredicate(format: "label CONTAINS 'Google Analytics'")).firstMatch
+        if privacy.exists {
+            privacy.buttons[language == "vi" ? "Hủy" : "Cancel"].tap()
+        }
         button.tap()
         XCTAssertTrue(app.navigationBars[settings].waitForExistence(timeout: 10))
         return app
@@ -68,6 +75,29 @@ final class AIPlanUITests: XCTestCase {
         capture(app, name: "vi-unavailable")
     }
 
+    func testBillingOpensInSafariAndDoesNotChangeThePlan() throws {
+        // Visit the signed-out settings first to check that a cold launch has no purchase links.
+        let signedOut = openSettings("signedOut", port: 1, language: "vi")
+        XCTAssertFalse(signedOut.buttons["account-ai-billing"].exists)
+        XCTAssertFalse(signedOut.buttons["account-ai-plans"].exists)
+        signedOut.terminate()
+
+        let server = try PlanServer(language: "vi", updatedPlan: "Starter", section: .billing)
+        defer { server.listener.cancel() }
+        let app = openSettings("allowed", port: try server.start(), language: "vi")
+        let button = app.buttons["account-ai-billing"]
+        XCTAssertTrue(button.waitForExistence(timeout: 10))
+        XCTAssertEqual(button.label, "Thanh toán")
+        if !button.isHittable { app.swipeUp() }
+        XCTAssertTrue(button.isHittable)
+        button.tap()
+        let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+        XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 15))
+        XCTAssertEqual(XCTWaiter.wait(for: [server.visited], timeout: 45), .completed)
+        app.activate()
+        assertName("Starter", in: app)
+    }
+
     func testStorefrontChangesBetweenDisplayAndTap() throws {
         let server = try PlanServer(language: "en", updatedPlan: nil)
         defer { server.listener.cancel() }
@@ -83,6 +113,7 @@ final class AIPlanUITests: XCTestCase {
         for scenario in ["unknown", "abroad", "offline"] {
             let app = openSettings(scenario, port: 1)
             XCTAssertFalse(app.buttons["account-ai-plans"].waitForExistence(timeout: 2), scenario)
+            XCTAssertFalse(app.buttons["account-ai-billing"].exists)
             app.terminate()
         }
     }
@@ -96,14 +127,17 @@ final class AIPlanUITests: XCTestCase {
 }
 
 private final class PlanServer {
+    enum Section: String { case plans, billing }
+    private let section: Section
     let listener: NWListener
-    let visited = XCTestExpectation(description: "Safari loaded the localized plans anchor")
+    let visited = XCTestExpectation(description: "Safari loaded the expected account section")
     private let queue = DispatchQueue(label: "ai-plans.local-test")
     private let language: String
     private let updatedPlan: String?
     private var didVisit = false
 
-    init(language: String, updatedPlan: String?) throws {
+    init(language: String, updatedPlan: String?, section: Section = .plans) throws {
+        self.section = section
         self.language = language
         self.updatedPlan = updatedPlan
         let parameters = NWParameters.tcp
@@ -141,7 +175,7 @@ private final class PlanServer {
             return ("200 OK", """
                 <meta charset="utf-8"><meta name="viewport" content="width=device-width">
                 <h1 id="plans">\(title)</h1>
-                <script>if(location.hash==='#plans') fetch('/visited')</script>
+                <script>if(location.hash==='#\(section.rawValue)') fetch('/visited')</script>
                 """)
         case "/visited":
             if !didVisit {

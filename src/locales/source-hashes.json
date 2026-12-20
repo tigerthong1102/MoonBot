@@ -5648,7 +5648,12 @@
       "personalInbox.localSettings": "4eab6d3f5bad345bf8461595737445c63b6303448097d726d33a1d0efb8367b9",
       "personalInbox.settingsError": "2f6366eeb545b17fcc4056b530e696b593ca3f922bbea1b4d7c8d22adf6b34c6",
       "cloudSend.strip.close": "7d9eb7acb13e24625c404401d8e88b2350e32162455885f18276cf802f7701ed",
-      "cloudSend.strip.retry": "d8b8392e2c542950ca64867168e4ef87d4ad606882d5898f826b51c6d553988f"
+      "cloudSend.strip.retry": "d8b8392e2c542950ca64867168e4ef87d4ad606882d5898f826b51c6d553988f",
+      "settings.aiTwin.delegation": "60f481022a1dcec088e4e7e6581282c385591bd2c28ca08d05024e6b7e946db6",
+      "room.councilTwin": "878d6a8896f962519246e6a8b6815ff95cbcf37e5d4b9419b9a94f148b16bcd3",
+      "room.councilSetup": "1837efd452a04664386df49b1d5fa9780e1bd68f7445aca2013df239e350f8f9",
+      "kenGoal.company.marketPrompt": "54e5348809e0415e5cde5d98c787562b16c173985dd019fa02d5f0e48f9bb89d",
+      "kenGoal.invest.hint": "403656c2330c5d30710726005607921077d27abb0b5003dcd8f0d64ae3132014"
     },
     "es": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -13401,7 +13406,12 @@
       "personalInbox.hidePreview": "ac20a57bfde0bbc40bfe70895eb1cfacc944aaff06ca784053623c569b3e1b3d",
       "personalInbox.plainPaper": "2207b41e4ed0c53707a976404f6dd8ac88eab0d6dd4b0987c6f28ffc08465409",
       "personalInbox.localSettings": "4eab6d3f5bad345bf8461595737445c63b6303448097d726d33a1d0efb8367b9",
-      "personalInbox.settingsError": "2f6366eeb545b17fcc4056b530e696b593ca3f922bbea1b4d7c8d22adf6b34c6"
+      "personalInbox.settingsError": "2f6366eeb545b17fcc4056b530e696b593ca3f922bbea1b4d7c8d22adf6b34c6",
+      "settings.aiTwin.delegation": "60f481022a1dcec088e4e7e6581282c385591bd2c28ca08d05024e6b7e946db6",
+      "room.councilTwin": "878d6a8896f962519246e6a8b6815ff95cbcf37e5d4b9419b9a94f148b16bcd3",
+      "room.councilSetup": "1837efd452a04664386df49b1d5fa9780e1bd68f7445aca2013df239e350f8f9",
+      "kenGoal.company.marketPrompt": "54e5348809e0415e5cde5d98c787562b16c173985dd019fa02d5f0e48f9bb89d",
+      "kenGoal.company.marketArea": "24c31312bf3a844996099653b3e355db8f04377721a07f411034fe1d5d11b7ab"
     },
     "fa": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -16483,7 +16493,14 @@
       "personalInbox.localSettings": "4eab6d3f5bad345bf8461595737445c63b6303448097d726d33a1d0efb8367b9",
       "personalInbox.settingsError": "2f6366eeb545b17fcc4056b530e696b593ca3f922bbea1b4d7c8d22adf6b34c6",
       "cloudSend.strip.close": "7d9eb7acb13e24625c404401d8e88b2350e32162455885f18276cf802f7701ed",
-      "cloudSend.strip.retry": "d8b8392e2c542950ca64867168e4ef87d4ad606882d5898f826b51c6d553988f"
+      "cloudSend.strip.retry": "d8b8392e2c542950ca64867168e4ef87d4ad606882d5898f826b51c6d553988f",
+      "settings.aiTwin.delegation": "60f481022a1dcec088e4e7e6581282c385591bd2c28ca08d05024e6b7e946db6",
+      "room.councilTwin": "878d6a8896f962519246e6a8b6815ff95cbcf37e5d4b9419b9a94f148b16bcd3",
+      "room.councilSetup": "1837efd452a04664386df49b1d5fa9780e1bd68f7445aca2013df239e350f8f9",
+      "room.councilCritique": "b077cba9d80c7c66af215287d78f31633dc259f6f6af31e1bb5ae210df38c129",
+      "server.roomCouncil.textOnly": "511bc65921b5e38918e3b377202f6d342613e36317f82760a89a63a86103e6f2",
+      "kenGoal.company.marketPrompt": "54e5348809e0415e5cde5d98c787562b16c173985dd019fa02d5f0e48f9bb89d",
+      "kenGoal.invest.hint": "403656c2330c5d30710726005607921077d27abb0b5003dcd8f0d64ae3132014"
     },
     "fr": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -21670,7 +21687,13 @@
       "personalInbox.localSettings": "4eab6d3f5bad345bf8461595737445c63b6303448097d726d33a1d0efb8367b9",
       "personalInbox.settingsError": "2f6366eeb545b17fcc4056b530e696b593ca3f922bbea1b4d7c8d22adf6b34c6",
       "cloudSend.strip.close": "7d9eb7acb13e24625c404401d8e88b2350e32162455885f18276cf802f7701ed",
-      "cloudSend.strip.retry": "d8b8392e2c542950ca64867168e4ef87d4ad606882d5898f826b51c6d553988f"
+      "cloudSend.strip.retry": "d8b8392e2c542950ca64867168e4ef87d4ad606882d5898f826b51c6d553988f",
+      "settings.aiTwin.delegation": "60f481022a1dcec088e4e7e6581282c385591bd2c28ca08d05024e6b7e946db6",
+      "room.councilTwin": "878d6a8896f962519246e6a8b6815ff95cbcf37e5d4b9419b9a94f148b16bcd3",
+      "room.councilSetup": "1837efd452a04664386df49b1d5fa9780e1bd68f7445aca2013df239e350f8f9",
+      "kenGoal.company.marketPrompt": "54e5348809e0415e5cde5d98c787562b16c173985dd019fa02d5f0e48f9bb89d",
+      "kenGoal.invest.hint": "403656c2330c5d30710726005607921077d27abb0b5003dcd8f0d64ae3132014",
+      "kenGoal.invest.market": "56d695d973113bacd61e30a7042681ae5bd77e30e2260b93c0077e005b76f787"
     },
     "hi": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -26715,7 +26738,12 @@
       "personalInbox.localSettings": "4eab6d3f5bad345bf8461595737445c63b6303448097d726d33a1d0efb8367b9",
       "personalInbox.settingsError": "2f6366eeb545b17fcc4056b530e696b593ca3f922bbea1b4d7c8d22adf6b34c6",
       "cloudSend.strip.close": "7d9eb7acb13e24625c404401d8e88b2350e32162455885f18276cf802f7701ed",
-      "cloudSend.strip.retry": "d8b8392e2c542950ca64867168e4ef87d4ad606882d5898f826b51c6d553988f"
+      "cloudSend.strip.retry": "d8b8392e2c542950ca64867168e4ef87d4ad606882d5898f826b51c6d553988f",
+      "settings.aiTwin.delegation": "60f481022a1dcec088e4e7e6581282c385591bd2c28ca08d05024e6b7e946db6",
+      "room.councilTwin": "878d6a8896f962519246e6a8b6815ff95cbcf37e5d4b9419b9a94f148b16bcd3",
+      "room.councilSetup": "1837efd452a04664386df49b1d5fa9780e1bd68f7445aca2013df239e350f8f9",
+      "kenGoal.company.marketPrompt": "54e5348809e0415e5cde5d98c787562b16c173985dd019fa02d5f0e48f9bb89d",
+      "kenGoal.company.marketDelete": "ce759cf6fd3a13718f57409f3a5805d3776cdf2f3299c57ab9718b29998c193d"
     },
     "id": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -40724,7 +40752,12 @@
       "personalInbox.hidePreview": "ac20a57bfde0bbc40bfe70895eb1cfacc944aaff06ca784053623c569b3e1b3d",
       "personalInbox.plainPaper": "2207b41e4ed0c53707a976404f6dd8ac88eab0d6dd4b0987c6f28ffc08465409",
       "personalInbox.localSettings": "4eab6d3f5bad345bf8461595737445c63b6303448097d726d33a1d0efb8367b9",
-      "personalInbox.settingsError": "2f6366eeb545b17fcc4056b530e696b593ca3f922bbea1b4d7c8d22adf6b34c6"
+      "personalInbox.settingsError": "2f6366eeb545b17fcc4056b530e696b593ca3f922bbea1b4d7c8d22adf6b34c6",
+      "settings.aiTwin.delegation": "60f481022a1dcec088e4e7e6581282c385591bd2c28ca08d05024e6b7e946db6",
+      "room.councilTwin": "878d6a8896f962519246e6a8b6815ff95cbcf37e5d4b9419b9a94f148b16bcd3",
+      "room.councilSetup": "1837efd452a04664386df49b1d5fa9780e1bd68f7445aca2013df239e350f8f9",
+      "server.roomCouncil.textOnly": "511bc65921b5e38918e3b377202f6d342613e36317f82760a89a63a86103e6f2",
+      "kenGoal.company.marketPrompt": "54e5348809e0415e5cde5d98c787562b16c173985dd019fa02d5f0e48f9bb89d"
     },
     "it": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -54611,7 +54644,11 @@
       "personalInbox.hidePreview": "ac20a57bfde0bbc40bfe70895eb1cfacc944aaff06ca784053623c569b3e1b3d",
       "personalInbox.plainPaper": "2207b41e4ed0c53707a976404f6dd8ac88eab0d6dd4b0987c6f28ffc08465409",
       "personalInbox.localSettings": "4eab6d3f5bad345bf8461595737445c63b6303448097d726d33a1d0efb8367b9",
-      "personalInbox.settingsError": "2f6366eeb545b17fcc4056b530e696b593ca3f922bbea1b4d7c8d22adf6b34c6"
+      "personalInbox.settingsError": "2f6366eeb545b17fcc4056b530e696b593ca3f922bbea1b4d7c8d22adf6b34c6",
+      "settings.aiTwin.delegation": "60f481022a1dcec088e4e7e6581282c385591bd2c28ca08d05024e6b7e946db6",
+      "room.councilTwin": "878d6a8896f962519246e6a8b6815ff95cbcf37e5d4b9419b9a94f148b16bcd3",
+      "room.councilSetup": "1837efd452a04664386df49b1d5fa9780e1bd68f7445aca2013df239e350f8f9",
+      "kenGoal.company.marketPrompt": "54e5348809e0415e5cde5d98c787562b16c173985dd019fa02d5f0e48f9bb89d"
     },
     "ja": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -68322,7 +68359,13 @@
       "personalInbox.hidePreview": "ac20a57bfde0bbc40bfe70895eb1cfacc944aaff06ca784053623c569b3e1b3d",
       "personalInbox.plainPaper": "2207b41e4ed0c53707a976404f6dd8ac88eab0d6dd4b0987c6f28ffc08465409",
       "personalInbox.localSettings": "4eab6d3f5bad345bf8461595737445c63b6303448097d726d33a1d0efb8367b9",
-      "personalInbox.settingsError": "2f6366eeb545b17fcc4056b530e696b593ca3f922bbea1b4d7c8d22adf6b34c6"
+      "personalInbox.settingsError": "2f6366eeb545b17fcc4056b530e696b593ca3f922bbea1b4d7c8d22adf6b34c6",
+      "settings.aiTwin.delegation": "60f481022a1dcec088e4e7e6581282c385591bd2c28ca08d05024e6b7e946db6",
+      "room.councilTwin": "878d6a8896f962519246e6a8b6815ff95cbcf37e5d4b9419b9a94f148b16bcd3",
+      "room.councilSetup": "1837efd452a04664386df49b1d5fa9780e1bd68f7445aca2013df239e350f8f9",
+      "kenGoal.company.marketPrompt": "54e5348809e0415e5cde5d98c787562b16c173985dd019fa02d5f0e48f9bb89d",
+      "kenGoal.invest.hint": "403656c2330c5d30710726005607921077d27abb0b5003dcd8f0d64ae3132014",
+      "kenGoal.invest.access": "662a69f102edbdc032c96142643a55944f8d31258899b130daa4a2bf7c22d1ce"
     },
     "ko": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -77277,7 +77320,13 @@
       "personalInbox.hidePreview": "ac20a57bfde0bbc40bfe70895eb1cfacc944aaff06ca784053623c569b3e1b3d",
       "personalInbox.plainPaper": "2207b41e4ed0c53707a976404f6dd8ac88eab0d6dd4b0987c6f28ffc08465409",
       "personalInbox.localSettings": "4eab6d3f5bad345bf8461595737445c63b6303448097d726d33a1d0efb8367b9",
-      "personalInbox.settingsError": "2f6366eeb545b17fcc4056b530e696b593ca3f922bbea1b4d7c8d22adf6b34c6"
+      "personalInbox.settingsError": "2f6366eeb545b17fcc4056b530e696b593ca3f922bbea1b4d7c8d22adf6b34c6",
+      "settings.aiTwin.delegation": "60f481022a1dcec088e4e7e6581282c385591bd2c28ca08d05024e6b7e946db6",
+      "room.councilTwin": "878d6a8896f962519246e6a8b6815ff95cbcf37e5d4b9419b9a94f148b16bcd3",
+      "room.councilSetup": "1837efd452a04664386df49b1d5fa9780e1bd68f7445aca2013df239e350f8f9",
+      "kenGoal.company.marketPrompt": "54e5348809e0415e5cde5d98c787562b16c173985dd019fa02d5f0e48f9bb89d",
+      "kenGoal.invest.hint": "403656c2330c5d30710726005607921077d27abb0b5003dcd8f0d64ae3132014",
+      "kenGoal.invest.access": "662a69f102edbdc032c96142643a55944f8d31258899b130daa4a2bf7c22d1ce"
     },
     "pl": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -85714,7 +85763,14 @@
       "personalInbox.hidePreview": "ac20a57bfde0bbc40bfe70895eb1cfacc944aaff06ca784053623c569b3e1b3d",
       "personalInbox.plainPaper": "2207b41e4ed0c53707a976404f6dd8ac88eab0d6dd4b0987c6f28ffc08465409",
       "personalInbox.localSettings": "4eab6d3f5bad345bf8461595737445c63b6303448097d726d33a1d0efb8367b9",
-      "personalInbox.settingsError": "2f6366eeb545b17fcc4056b530e696b593ca3f922bbea1b4d7c8d22adf6b34c6"
+      "personalInbox.settingsError": "2f6366eeb545b17fcc4056b530e696b593ca3f922bbea1b4d7c8d22adf6b34c6",
+      "settings.aiTwin.delegation": "60f481022a1dcec088e4e7e6581282c385591bd2c28ca08d05024e6b7e946db6",
+      "room.councilTwin": "878d6a8896f962519246e6a8b6815ff95cbcf37e5d4b9419b9a94f148b16bcd3",
+      "room.councilSetup": "1837efd452a04664386df49b1d5fa9780e1bd68f7445aca2013df239e350f8f9",
+      "kenGoal.company.marketPrompt": "54e5348809e0415e5cde5d98c787562b16c173985dd019fa02d5f0e48f9bb89d",
+      "kenGoal.company.marketAsk": "e52024bc264fcefd86fb4501a3e97f325145c1fd58d9983106e925d2db768942",
+      "kenGoal.company.marketIdeas": "58fb1aa947c39a364b65e95aa6781c90d7c1494ba6260388707fa36ea0b67201",
+      "kenGoal.invest.hint": "403656c2330c5d30710726005607921077d27abb0b5003dcd8f0d64ae3132014"
     },
     "pt-br": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -100027,7 +100083,10 @@
       "personalInbox.hidePreview": "ac20a57bfde0bbc40bfe70895eb1cfacc944aaff06ca784053623c569b3e1b3d",
       "personalInbox.plainPaper": "2207b41e4ed0c53707a976404f6dd8ac88eab0d6dd4b0987c6f28ffc08465409",
       "personalInbox.localSettings": "4eab6d3f5bad345bf8461595737445c63b6303448097d726d33a1d0efb8367b9",
-      "personalInbox.settingsError": "2f6366eeb545b17fcc4056b530e696b593ca3f922bbea1b4d7c8d22adf6b34c6"
+      "personalInbox.settingsError": "2f6366eeb545b17fcc4056b530e696b593ca3f922bbea1b4d7c8d22adf6b34c6",
+      "room.councilTwin": "878d6a8896f962519246e6a8b6815ff95cbcf37e5d4b9419b9a94f148b16bcd3",
+      "room.councilSetup": "1837efd452a04664386df49b1d5fa9780e1bd68f7445aca2013df239e350f8f9",
+      "kenGoal.company.marketPrompt": "54e5348809e0415e5cde5d98c787562b16c173985dd019fa02d5f0e48f9bb89d"
     },
     "ru": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -108517,7 +108576,14 @@
       "personalInbox.hidePreview": "ac20a57bfde0bbc40bfe70895eb1cfacc944aaff06ca784053623c569b3e1b3d",
       "personalInbox.plainPaper": "2207b41e4ed0c53707a976404f6dd8ac88eab0d6dd4b0987c6f28ffc08465409",
       "personalInbox.localSettings": "4eab6d3f5bad345bf8461595737445c63b6303448097d726d33a1d0efb8367b9",
-      "personalInbox.settingsError": "2f6366eeb545b17fcc4056b530e696b593ca3f922bbea1b4d7c8d22adf6b34c6"
+      "personalInbox.settingsError": "2f6366eeb545b17fcc4056b530e696b593ca3f922bbea1b4d7c8d22adf6b34c6",
+      "settings.aiTwin.delegation": "60f481022a1dcec088e4e7e6581282c385591bd2c28ca08d05024e6b7e946db6",
+      "room.councilTwin": "878d6a8896f962519246e6a8b6815ff95cbcf37e5d4b9419b9a94f148b16bcd3",
+      "room.councilSetup": "1837efd452a04664386df49b1d5fa9780e1bd68f7445aca2013df239e350f8f9",
+      "kenGoal.company.marketPrompt": "54e5348809e0415e5cde5d98c787562b16c173985dd019fa02d5f0e48f9bb89d",
+      "kenGoal.company.marketAsk": "e52024bc264fcefd86fb4501a3e97f325145c1fd58d9983106e925d2db768942",
+      "kenGoal.company.marketIdeas": "58fb1aa947c39a364b65e95aa6781c90d7c1494ba6260388707fa36ea0b67201",
+      "kenGoal.invest.hint": "403656c2330c5d30710726005607921077d27abb0b5003dcd8f0d64ae3132014"
     },
     "th": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -121907,7 +121973,13 @@
       "personalInbox.hidePreview": "ac20a57bfde0bbc40bfe70895eb1cfacc944aaff06ca784053623c569b3e1b3d",
       "personalInbox.plainPaper": "2207b41e4ed0c53707a976404f6dd8ac88eab0d6dd4b0987c6f28ffc08465409",
       "personalInbox.localSettings": "4eab6d3f5bad345bf8461595737445c63b6303448097d726d33a1d0efb8367b9",
-      "personalInbox.settingsError": "2f6366eeb545b17fcc4056b530e696b593ca3f922bbea1b4d7c8d22adf6b34c6"
+      "personalInbox.settingsError": "2f6366eeb545b17fcc4056b530e696b593ca3f922bbea1b4d7c8d22adf6b34c6",
+      "settings.aiTwin.delegation": "60f481022a1dcec088e4e7e6581282c385591bd2c28ca08d05024e6b7e946db6",
+      "room.councilTwin": "878d6a8896f962519246e6a8b6815ff95cbcf37e5d4b9419b9a94f148b16bcd3",
+      "room.councilSetup": "1837efd452a04664386df49b1d5fa9780e1bd68f7445aca2013df239e350f8f9",
+      "kenGoal.company.marketPrompt": "54e5348809e0415e5cde5d98c787562b16c173985dd019fa02d5f0e48f9bb89d",
+      "kenGoal.invest.hint": "403656c2330c5d30710726005607921077d27abb0b5003dcd8f0d64ae3132014",
+      "kenGoal.invest.access": "662a69f102edbdc032c96142643a55944f8d31258899b130daa4a2bf7c22d1ce"
     },
     "tr": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -129153,7 +129225,11 @@
       "personalInbox.localSettings": "4eab6d3f5bad345bf8461595737445c63b6303448097d726d33a1d0efb8367b9",
       "personalInbox.settingsError": "2f6366eeb545b17fcc4056b530e696b593ca3f922bbea1b4d7c8d22adf6b34c6",
       "cloudSend.strip.close": "7d9eb7acb13e24625c404401d8e88b2350e32162455885f18276cf802f7701ed",
-      "cloudSend.strip.retry": "d8b8392e2c542950ca64867168e4ef87d4ad606882d5898f826b51c6d553988f"
+      "cloudSend.strip.retry": "d8b8392e2c542950ca64867168e4ef87d4ad606882d5898f826b51c6d553988f",
+      "settings.aiTwin.delegation": "60f481022a1dcec088e4e7e6581282c385591bd2c28ca08d05024e6b7e946db6",
+      "room.councilTwin": "878d6a8896f962519246e6a8b6815ff95cbcf37e5d4b9419b9a94f148b16bcd3",
+      "room.councilSetup": "1837efd452a04664386df49b1d5fa9780e1bd68f7445aca2013df239e350f8f9",
+      "kenGoal.company.marketPrompt": "54e5348809e0415e5cde5d98c787562b16c173985dd019fa02d5f0e48f9bb89d"
     },
     "uk": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -134614,7 +134690,14 @@
       "personalInbox.localSettings": "4eab6d3f5bad345bf8461595737445c63b6303448097d726d33a1d0efb8367b9",
       "personalInbox.settingsError": "2f6366eeb545b17fcc4056b530e696b593ca3f922bbea1b4d7c8d22adf6b34c6",
       "cloudSend.strip.close": "7d9eb7acb13e24625c404401d8e88b2350e32162455885f18276cf802f7701ed",
-      "cloudSend.strip.retry": "d8b8392e2c542950ca64867168e4ef87d4ad606882d5898f826b51c6d553988f"
+      "cloudSend.strip.retry": "d8b8392e2c542950ca64867168e4ef87d4ad606882d5898f826b51c6d553988f",
+      "settings.aiTwin.delegation": "60f481022a1dcec088e4e7e6581282c385591bd2c28ca08d05024e6b7e946db6",
+      "room.councilTwin": "878d6a8896f962519246e6a8b6815ff95cbcf37e5d4b9419b9a94f148b16bcd3",
+      "room.councilSetup": "1837efd452a04664386df49b1d5fa9780e1bd68f7445aca2013df239e350f8f9",
+      "kenGoal.company.marketPrompt": "54e5348809e0415e5cde5d98c787562b16c173985dd019fa02d5f0e48f9bb89d",
+      "kenGoal.company.marketAsk": "e52024bc264fcefd86fb4501a3e97f325145c1fd58d9983106e925d2db768942",
+      "kenGoal.company.marketIdeas": "58fb1aa947c39a364b65e95aa6781c90d7c1494ba6260388707fa36ea0b67201",
+      "kenGoal.invest.hint": "403656c2330c5d30710726005607921077d27abb0b5003dcd8f0d64ae3132014"
     },
     "vi": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -148890,7 +148973,12 @@
       "personalInbox.hidePreview": "ac20a57bfde0bbc40bfe70895eb1cfacc944aaff06ca784053623c569b3e1b3d",
       "personalInbox.plainPaper": "2207b41e4ed0c53707a976404f6dd8ac88eab0d6dd4b0987c6f28ffc08465409",
       "personalInbox.localSettings": "4eab6d3f5bad345bf8461595737445c63b6303448097d726d33a1d0efb8367b9",
-      "personalInbox.settingsError": "2f6366eeb545b17fcc4056b530e696b593ca3f922bbea1b4d7c8d22adf6b34c6"
+      "personalInbox.settingsError": "2f6366eeb545b17fcc4056b530e696b593ca3f922bbea1b4d7c8d22adf6b34c6",
+      "room.councilTwin": "878d6a8896f962519246e6a8b6815ff95cbcf37e5d4b9419b9a94f148b16bcd3",
+      "room.councilSetup": "1837efd452a04664386df49b1d5fa9780e1bd68f7445aca2013df239e350f8f9",
+      "kenGoal.company.marketPrompt": "54e5348809e0415e5cde5d98c787562b16c173985dd019fa02d5f0e48f9bb89d",
+      "kenGoal.invest.hint": "403656c2330c5d30710726005607921077d27abb0b5003dcd8f0d64ae3132014",
+      "kenGoal.invest.access": "662a69f102edbdc032c96142643a55944f8d31258899b130daa4a2bf7c22d1ce"
     },
     "zh": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -162127,7 +162215,13 @@
       "personalInbox.hidePreview": "ac20a57bfde0bbc40bfe70895eb1cfacc944aaff06ca784053623c569b3e1b3d",
       "personalInbox.plainPaper": "2207b41e4ed0c53707a976404f6dd8ac88eab0d6dd4b0987c6f28ffc08465409",
       "personalInbox.localSettings": "4eab6d3f5bad345bf8461595737445c63b6303448097d726d33a1d0efb8367b9",
-      "personalInbox.settingsError": "2f6366eeb545b17fcc4056b530e696b593ca3f922bbea1b4d7c8d22adf6b34c6"
+      "personalInbox.settingsError": "2f6366eeb545b17fcc4056b530e696b593ca3f922bbea1b4d7c8d22adf6b34c6",
+      "settings.aiTwin.delegation": "60f481022a1dcec088e4e7e6581282c385591bd2c28ca08d05024e6b7e946db6",
+      "room.councilTwin": "878d6a8896f962519246e6a8b6815ff95cbcf37e5d4b9419b9a94f148b16bcd3",
+      "room.councilSetup": "1837efd452a04664386df49b1d5fa9780e1bd68f7445aca2013df239e350f8f9",
+      "kenGoal.company.marketPrompt": "54e5348809e0415e5cde5d98c787562b16c173985dd019fa02d5f0e48f9bb89d",
+      "kenGoal.invest.hint": "403656c2330c5d30710726005607921077d27abb0b5003dcd8f0d64ae3132014",
+      "kenGoal.invest.access": "662a69f102edbdc032c96142643a55944f8d31258899b130daa4a2bf7c22d1ce"
     },
     "zh-tw": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -176079,7 +176173,13 @@
       "personalInbox.hidePreview": "ac20a57bfde0bbc40bfe70895eb1cfacc944aaff06ca784053623c569b3e1b3d",
       "personalInbox.plainPaper": "2207b41e4ed0c53707a976404f6dd8ac88eab0d6dd4b0987c6f28ffc08465409",
       "personalInbox.localSettings": "4eab6d3f5bad345bf8461595737445c63b6303448097d726d33a1d0efb8367b9",
-      "personalInbox.settingsError": "2f6366eeb545b17fcc4056b530e696b593ca3f922bbea1b4d7c8d22adf6b34c6"
+      "personalInbox.settingsError": "2f6366eeb545b17fcc4056b530e696b593ca3f922bbea1b4d7c8d22adf6b34c6",
+      "settings.aiTwin.delegation": "60f481022a1dcec088e4e7e6581282c385591bd2c28ca08d05024e6b7e946db6",
+      "room.councilTwin": "878d6a8896f962519246e6a8b6815ff95cbcf37e5d4b9419b9a94f148b16bcd3",
+      "room.councilSetup": "1837efd452a04664386df49b1d5fa9780e1bd68f7445aca2013df239e350f8f9",
+      "kenGoal.company.marketPrompt": "54e5348809e0415e5cde5d98c787562b16c173985dd019fa02d5f0e48f9bb89d",
+      "kenGoal.invest.hint": "403656c2330c5d30710726005607921077d27abb0b5003dcd8f0d64ae3132014",
+      "kenGoal.invest.access": "662a69f102edbdc032c96142643a55944f8d31258899b130daa4a2bf7c22d1ce"
     }
   }
 }

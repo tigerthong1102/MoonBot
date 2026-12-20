@@ -401,7 +401,7 @@
   "kenGoal.company.marketRemove": "Takibi bırak",
   "kenGoal.company.marketDelete": "Tüm notlarla birlikte sil",
   "kenGoal.company.marketAsk": "Ken’den öneri iste",
-  "kenGoal.company.marketPrompt": "Yalnızca bu alana hizmet veren rakipleri öner. Görevden alıntı yap (? Ad | ◇ | hizmet kanıtı). Bilgi eksikse sor.",
+  "kenGoal.company.marketPrompt": "Yalnızca bu bölgeye hizmet veren satıcıları öner. Her biri için görevden bir satır alıntıla (? Ad | ◇ | hizmet bölgesi kanıtı). Emin değilsen sor.",
   "kenGoal.company.businessLabel": "İşletme türünü açıklayın",
   "kenGoal.company.useBusiness": "Ken’in kullanacağı bilgilere işletme türünü ekle",
   "kenGoal.company.template": "İşletme türü",
@@ -7927,8 +7927,8 @@
   "personalInbox.previewImage": "Görseli önizle",
   "personalInbox.waiting": "Bekliyor",
   "personalInbox.keepOpen": "Gönderim bitene kadar Mesajlar açık kalsın. Bu cihaz yüklemeye devam etmek için dosyayı kaydedemedi.",
-  "personalInbox.stickerLimit": "Bu cihazda 12 çıkartma saklayabilirsin. Yenisini eklemek için birini kaldır.",
-  "personalInbox.invalidSticker": "En fazla 10 MB boyutunda bir PNG, JPEG veya WebP görseli seç.",
+  "personalInbox.stickerLimit": "Bu cihazda 12 çıkartma saklayabilirsiniz. Yenisini eklemek için birini kaldırın.",
+  "personalInbox.invalidSticker": "En fazla 10 MB boyutunda bir PNG, JPEG veya WebP görseli seçin.",
   "personalInbox.messages": "Mesajlar",
   "personalInbox.mute": "Yayınları kısıtla",
   "personalInbox.mutedSuffix": " · Sadece okuma",
@@ -8269,5 +8269,6 @@
   "personalInbox.localSettings": "Yalnızca bu cihazda. Her sohbetin kendi ayarları olabilir.",
   "personalInbox.settingsError": "Ayarlar bu cihaza kaydedilemedi.",
   "cloudSend.strip.close": "Kapat",
-  "cloudSend.strip.retry": "Tekrar dene"
+  "cloudSend.strip.retry": "Tekrar dene",
+  "settings.aiTwin.delegation": "Gruplarda yanıtla"
 }

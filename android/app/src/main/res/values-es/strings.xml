@@ -582,8 +582,8 @@
     <string name="always_on_notification_text">La conexión en segundo plano está activada.</string>
     <string name="ui_room_council">Consejo de IA</string>
     <string name="ui_council_setup">Elige un CEO y 2–3 asesores con modelos distintos. Al guardar se añadirán los bots al grupo.</string>
-    <string name="ui_council_twin">AI Twin solo usa respuestas aprobadas para este grupo. Configúralas en AI Twin → Responder en grupos.</string>
-    <string name="ui_council_missing">Añade a Ken y al menos a dos asesores con modelos activos de familias distintas entre Claude, GPT y Grok. No se ha llamado a la IA.</string>
+    <string name="ui_council_twin">AI Twin solo usa respuestas aprobadas para este grupo. Configúralas en AI Twin desde tu equipo.</string>
+    <string name="ui_council_missing">Elige a un CEO y a 2–3 asesores. Cada bot debe usar un modelo activo distinto. No se ha llamado a la IA.</string>
     <string name="ui_ken_status_notes">Notas</string>
     <string name="ui_ken_status_source">Fuente</string>
     <string name="ui_ken_status_title">Estado</string>
@@ -596,8 +596,8 @@
     <string name="ui_ken_status_working">Trabajando</string>
     <string name="ui_ken_status_blocked">Bloqueado</string>
     <string name="ui_ken_status_issue">Problema</string>
-    <string name="ui_ken_status_reply">Respondida</string>
-    <string name="ui_ken_status_open">Abrir</string>
+    <string name="ui_ken_status_reply">Con respuesta</string>
+    <string name="ui_ken_status_open">Abierto</string>
     <string name="ui_ken_status_close">Cerrar</string>
     <string name="ui_room_ken_board">Consejo de Ken · 5–7 llamadas a la IA, más tokens</string>
     <string name="ui_room_council_critique">Incluir una ronda de evaluación</string>
@@ -636,5 +636,5 @@
     <string name="usage_detail_lifetime">Todo el tiempo</string>
     <string name="usage_detail_today">Hoy (UTC)</string>
     <string name="share_google_analytics">Compartir datos de uso con Google Analytics</string>
-    <string name="google_analytics_details">Google recibe el uso de funciones, un ID de instalación aleatorio y, al iniciar sesión, un ID de cuenta seudónimo. Sin mensajes, archivos ni claves.</string>
+    <string name="google_analytics_details">Google recibe datos sobre el uso de las funciones, un ID de instalación aleatorio y, mientras tengas la sesión iniciada, un ID de cuenta seudónimo. Sin mensajes, archivos ni claves.</string>
 </resources>

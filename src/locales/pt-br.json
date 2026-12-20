@@ -135,7 +135,7 @@
   "kenGoal.company.marketRemove": "Parar de acompanhar",
   "kenGoal.company.marketDelete": "Excluir com todas as notas",
   "kenGoal.company.marketAsk": "Pedir sugestões ao Ken",
-  "kenGoal.company.marketPrompt": "Somente concorrentes que atendam a região. Cite o pedido (? Nome | ◇ | prova de cobertura). Se faltarem dados, pergunte.",
+  "kenGoal.company.marketPrompt": "Só vendedores que atendam a região. Para cada um, cite uma linha do pedido (? Nome | ◇ | prova de cobertura). Em caso de dúvida, pergunte.",
   "kenGoal.company.businessLabel": "Descreva seu tipo de negócio",
   "kenGoal.company.useBusiness": "Incluir o tipo de negócio no contexto do Ken",
   "kenGoal.company.template": "Tipo de negócio",

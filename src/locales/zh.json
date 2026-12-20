@@ -1,13 +1,13 @@
 {
   "kenGoal.invest.connect": "连接交易应用",
-  "kenGoal.invest.access": "在电脑上选择服务商的官方插件或 MCP 服务。先授予只读权限。安装技能不会授权交易。",
+  "kenGoal.invest.access": "在电脑上选择服务商的官方插件或 MCP 服务。先授予只读权限。技能无法授权交易。",
   "kenGoal.invest.title": "投资与交易",
   "kenGoal.invest.market": "你想投资哪个市场？",
   "kenGoal.invest.goal": "目标与期限",
   "kenGoal.invest.assets": "资产或股票类型",
   "kenGoal.invest.style": "投资风格",
   "kenGoal.invest.risk": "风险承受能力与亏损上限",
-  "kenGoal.invest.hint": "留空的部分由 Ken 提出建议。仅限模拟。",
+  "kenGoal.invest.hint": "Ken 可以为留空的部分提供建议。仅限模拟。",
   "kenGoal.invest.region": "地区建议",
   "kenGoal.invest.reuse": "沿用上次设置",
   "native.accountChat.legacyCode": "发送邮箱验证码（仅限未设置密码的账号）",
@@ -399,7 +399,7 @@
   "kenGoal.company.marketRemove": "停止跟踪",
   "kenGoal.company.marketDelete": "连同全部记录一起删除",
   "kenGoal.company.marketAsk": "请 Ken 推荐",
-  "kenGoal.company.marketPrompt": "仅推荐在本地提供服务的竞争对手。逐行引用任务中的证据（? 名称 | ◇ | 服务范围证据）。信息不足时先询问。",
+  "kenGoal.company.marketPrompt": "仅推荐服务该地区的商家。针对每家商家从需求说明中引用一行原文（? 名称 | ◇ | 服务范围证据）。信息不足时先询问。",
   "kenGoal.company.businessLabel": "请描述业务类型",
   "kenGoal.company.useBusiness": "向 Ken 提供业务类型",
   "kenGoal.company.template": "业务类型",
@@ -13649,7 +13649,7 @@
   "room.council": "人工智能委员会",
   "room.councilSetup": "选择一位 CEO 和两到三位顾问，每人使用不同的模型。保存后会将机器人加入本群。",
   "server.roomCouncil.shareTwin": "此任务没有可与 AI Council 分享的已获批准的 AI Twin 回答。",
-  "room.councilTwin": "AI Twin 仅使用本群已批准的回答。请前往 AI Twin → 群组回复设置。",
+  "room.councilTwin": "AI Twin 仅使用获准在本群分享的回答。请在 AI Twin → “群组回复”中设置。",
   "room.kenNotes": "备注",
   "room.kenSource": "来源",
   "room.kenStatus": "状态",
@@ -14257,5 +14257,6 @@
   "personalInbox.hidePreview": "隐藏",
   "personalInbox.plainPaper": "无背景",
   "personalInbox.localSettings": "仅在此设备上生效。每个会话均可单独设置。",
-  "personalInbox.settingsError": "无法在此设备上保存设置。"
+  "personalInbox.settingsError": "无法在此设备上保存设置。",
+  "settings.aiTwin.delegation": "群组回复"
 }

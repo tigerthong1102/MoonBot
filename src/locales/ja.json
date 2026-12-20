@@ -1,13 +1,13 @@
 {
   "kenGoal.invest.connect": "取引アプリを接続",
-  "kenGoal.invest.access": "パソコンで取引先の公式プラグインまたは MCP を選び、まずは読み取り専用にしてください。スキルの追加だけでは売買は許可されません。",
+  "kenGoal.invest.access": "パソコンでサービス提供元の公式プラグインまたは MCP を選び、まずは読み取り専用にしてください。スキルに取引を許可する権限はありません。",
   "kenGoal.invest.title": "投資と取引",
   "kenGoal.invest.market": "どの市場ですか？",
   "kenGoal.invest.goal": "目標と投資期間",
   "kenGoal.invest.assets": "資産や株式の種類",
   "kenGoal.invest.style": "投資スタイル",
   "kenGoal.invest.risk": "リスク許容度と損失上限",
-  "kenGoal.invest.hint": "空欄の項目は Ken が提案します。シミュレーション専用です。",
+  "kenGoal.invest.hint": "空欄の項目については Ken が提案できます。シミュレーション専用です。",
   "kenGoal.invest.region": "地域に基づく候補",
   "kenGoal.invest.reuse": "前回の設定を使う",
   "native.accountChat.legacyCode": "メールで確認コードを送信（パスワード未設定のアカウントのみ）",
@@ -399,7 +399,7 @@
   "kenGoal.company.marketRemove": "追跡をやめる",
   "kenGoal.company.marketDelete": "すべてのメモと一緒に削除",
   "kenGoal.company.marketAsk": "Ken に候補を聞く",
-  "kenGoal.company.marketPrompt": "この地域に対応する競合のみを挙げ、依頼文から根拠を引用してください（? 名前 | ◇ | 対応の根拠）。情報不足なら質問してください。",
+  "kenGoal.company.marketPrompt": "この地域に対応する事業者のみを挙げ、各事業者の対応地域の根拠を依頼文から1行ずつ引用してください（? 名前 | ◇ | 対応地域の根拠）。不明な点は質問してください。",
   "kenGoal.company.businessLabel": "業種を入力",
   "kenGoal.company.useBusiness": "Ken に業種を伝える",
   "kenGoal.company.template": "業種",
@@ -14132,7 +14132,7 @@
   "room.council": "AI協議会",
   "room.councilSetup": "それぞれ異なるモデルの CEO 1 人と顧問 2～3 人を選択してください。保存するとボットがグループに加わります。",
   "server.roomCouncil.shareTwin": "このタスクには AI Council と共有できる承認済みの AI Twin の回答がありません。",
-  "room.councilTwin": "AI Twin はこのグループで承認された回答のみを使います。AI Twin → グループで回答 で設定してください。",
+  "room.councilTwin": "AI Twin はこのグループへの共有が承認された回答のみを使います。AI Twin →「グループで回答」で設定してください。",
   "room.kenNotes": "メモ",
   "room.kenSource": "出典",
   "room.kenStatus": "ステータス",
@@ -14721,5 +14721,6 @@
   "personalInbox.hidePreview": "非表示",
   "personalInbox.plainPaper": "背景なし",
   "personalInbox.localSettings": "この端末にのみ適用されます。会話ごとに個別の設定もできます。",
-  "personalInbox.settingsError": "この端末に設定を保存できませんでした。"
+  "personalInbox.settingsError": "この端末に設定を保存できませんでした。",
+  "settings.aiTwin.delegation": "グループで回答"
 }

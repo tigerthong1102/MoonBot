@@ -582,8 +582,8 @@
     <string name="always_on_notification_text">La connessione in background è attiva.</string>
     <string name="ui_room_council">Consiglio di agenti IA</string>
     <string name="ui_council_setup">Scegli un CEO e 2–3 consulenti con modelli diversi. Salvando aggiungi i bot al gruppo.</string>
-    <string name="ui_council_twin">AI Twin usa solo risposte approvate per questo gruppo. Configurale in AI Twin → Rispondi nei gruppi.</string>
-    <string name="ui_council_missing">Aggiungi Ken e almeno due consulenti con modelli attivi di famiglie diverse tra Claude, GPT e Grok. Nessuna chiamata IA effettuata.</string>
+    <string name="ui_council_twin">AI Twin usa solo le risposte approvate per questo gruppo. Configurale in AI Twin sul computer.</string>
+    <string name="ui_council_missing">Scegli un CEO e 2–3 consulenti. Ogni bot deve usare un modello attivo diverso. Nessuna chiamata all’IA effettuata.</string>
     <string name="ui_ken_status_notes">Note</string>
     <string name="ui_ken_status_source">Fonte</string>
     <string name="ui_ken_status_title">Stato</string>
@@ -594,10 +594,10 @@
     <string name="ui_ken_status_closed">Chiusa</string>
     <string name="ui_ken_status_waiting">In attesa di te</string>
     <string name="ui_ken_status_working">Al lavoro</string>
-    <string name="ui_ken_status_blocked">Bloccato</string>
+    <string name="ui_ken_status_blocked">Bloccata</string>
     <string name="ui_ken_status_issue">Problema</string>
     <string name="ui_ken_status_reply">Risposta inviata</string>
-    <string name="ui_ken_status_open">Apri</string>
+    <string name="ui_ken_status_open">Aperta</string>
     <string name="ui_ken_status_close">Chiudi</string>
     <string name="ui_room_ken_board">Consiglio di Ken · 5–7 chiamate IA, token extra</string>
     <string name="ui_room_council_critique">Includi una fase di revisione critica</string>

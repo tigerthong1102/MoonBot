@@ -7,7 +7,7 @@
   "kenGoal.invest.assets": "دارایی‌ها یا انواع سهام",
   "kenGoal.invest.style": "سبک سرمایه‌گذاری",
   "kenGoal.invest.risk": "ریسک‌پذیری و سقف زیان",
-  "kenGoal.invest.hint": "Ken برای موارد خالی پیشنهاد می‌دهد. فقط شبیه‌سازی است.",
+  "kenGoal.invest.hint": "برای موارد خالی، Ken می‌تواند پیشنهاد بدهد. فقط شبیه‌سازی است.",
   "kenGoal.invest.region": "پیشنهاد منطقه‌ای",
   "kenGoal.invest.reuse": "استفاده از تنظیمات قبلی",
   "room.council": "شورای هوش مصنوعی",
@@ -461,7 +461,7 @@
   "kenGoal.company.marketRemove": "توقف پیگیری",
   "kenGoal.company.marketDelete": "حذف همراه با همه یادداشت‌ها",
   "kenGoal.company.marketAsk": "درخواست پیشنهاد از Ken",
-  "kenGoal.company.marketPrompt": "فقط رقبای فعال در این منطقه را پیشنهاد بده. از متن درخواست نقل کن (? نام | ◇ | مدرک پوشش). اگر اطلاعات کافی نیست بپرس.",
+  "kenGoal.company.marketPrompt": "فقط فروشندگانی را پیشنهاد بده که به این منطقه خدمات می‌دهند. برای هر فروشنده یک خط از شرح درخواست نقل کن (? نام | ◇ | مدرک پوشش منطقه). اگر مبهم است، بپرس.",
   "kenGoal.company.businessLabel": "نوع کسب‌وکار را شرح دهید",
   "kenGoal.company.useBusiness": "افزودن نوع کسب‌وکار به اطلاعات ارسالی برای Ken",
   "kenGoal.company.template": "نوع کسب‌وکار",
@@ -3721,5 +3721,6 @@
   "personalInbox.localSettings": "فقط در این دستگاه. می‌توانید برای هر گفتگو تنظیمات جداگانه داشته باشید.",
   "personalInbox.settingsError": "ذخیرهٔ تنظیمات در این دستگاه ممکن نشد.",
   "cloudSend.strip.close": "بستن",
-  "cloudSend.strip.retry": "تلاش دوباره"
+  "cloudSend.strip.retry": "تلاش دوباره",
+  "settings.aiTwin.delegation": "پاسخ در گروه‌ها"
 }

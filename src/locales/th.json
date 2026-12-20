@@ -1,13 +1,13 @@
 {
   "kenGoal.invest.connect": "เชื่อมต่อแอปซื้อขาย",
-  "kenGoal.invest.access": "เลือกปลั๊กอินหรือ MCP อย่างเป็นทางการของผู้ให้บริการบนคอมพิวเตอร์ เริ่มด้วยสิทธิ์อ่านอย่างเดียว การเพิ่มสกิลไม่ได้ให้สิทธิ์ส่งคำสั่งซื้อขาย",
+  "kenGoal.invest.access": "เลือกปลั๊กอินหรือ MCP อย่างเป็นทางการของผู้ให้บริการบนคอมพิวเตอร์ เริ่มด้วยสิทธิ์อ่านอย่างเดียว สกิลไม่สามารถอนุมัติคำสั่งซื้อขายได้",
   "kenGoal.invest.title": "การลงทุนและการซื้อขาย",
   "kenGoal.invest.market": "ต้องการลงทุนในตลาดใด",
   "kenGoal.invest.goal": "เป้าหมายและระยะเวลา",
   "kenGoal.invest.assets": "สินทรัพย์หรือประเภทหุ้น",
   "kenGoal.invest.style": "รูปแบบการลงทุน",
   "kenGoal.invest.risk": "ความเสี่ยงที่รับได้และขีดจำกัดการขาดทุน",
-  "kenGoal.invest.hint": "Ken จะแนะนำส่วนที่เว้นว่างไว้ ใช้เพื่อจำลองเท่านั้น",
+  "kenGoal.invest.hint": "Ken สามารถแนะนำส่วนที่เว้นว่างไว้ได้ ใช้เพื่อจำลองเท่านั้น",
   "kenGoal.invest.region": "คำแนะนำตามภูมิภาค",
   "kenGoal.invest.reuse": "ใช้การตั้งค่าก่อนหน้า",
   "room.council": "สภา AI",
@@ -453,7 +453,7 @@
   "kenGoal.company.marketRemove": "เลิกติดตาม",
   "kenGoal.company.marketDelete": "ลบพร้อมบันทึกทั้งหมด",
   "kenGoal.company.marketAsk": "ขอคำแนะนำจาก Ken",
-  "kenGoal.company.marketPrompt": "เสนอเฉพาะคู่แข่งที่ให้บริการในพื้นที่นี้ อ้างจากโจทย์ (? ชื่อ | ◇ | หลักฐานการให้บริการ) หากข้อมูลไม่พอให้ถามก่อน",
+  "kenGoal.company.marketPrompt": "เสนอเฉพาะผู้ขายที่ให้บริการในพื้นที่นี้ อ้างข้อความจากโจทย์รายละหนึ่งบรรทัด (? ชื่อ | ◇ | หลักฐานพื้นที่ให้บริการ) หากไม่ชัดเจนให้ถามก่อน",
   "kenGoal.company.businessLabel": "ระบุประเภทธุรกิจของคุณ",
   "kenGoal.company.useBusiness": "ให้ Ken ใช้ประเภทธุรกิจเป็นข้อมูลประกอบ",
   "kenGoal.company.template": "ประเภทธุรกิจ",
@@ -13789,7 +13789,7 @@
   "personalInbox.quote": "อ้างอิงข้อความ",
   "personalInbox.previewImage": "ดูตัวอย่างรูปภาพ",
   "personalInbox.waiting": "กำลังรอ",
-  "personalInbox.keepOpen": "เปิดหน้าข้อความไว้จนกว่าจะส่งเสร็จ อุปกรณ์นี้บันทึกไฟล์เพื่อส่งต่อในภายหลังไม่ได้",
+  "personalInbox.keepOpen": "เปิดหน้าข้อความไว้จนกว่าจะส่งเสร็จ อุปกรณ์นี้บันทึกไฟล์ไว้เพื่อส่งในภายหลังไม่ได้",
   "personalInbox.stickerLimit": "คุณเก็บสติกเกอร์ได้ 12 รายการในอุปกรณ์นี้ ลบหนึ่งรายการเพื่อเพิ่มรายการใหม่",
   "personalInbox.invalidSticker": "เลือกรูปภาพ PNG, JPEG หรือ WebP ขนาดไม่เกิน 10 MB",
   "personalInbox.messages": "ข้อความ",
@@ -14008,5 +14008,6 @@
   "personalInbox.hidePreview": "ซ่อน",
   "personalInbox.plainPaper": "ไม่ใช้พื้นหลัง",
   "personalInbox.localSettings": "ใช้เฉพาะอุปกรณ์นี้ ตั้งค่าแยกสำหรับแต่ละแชตได้",
-  "personalInbox.settingsError": "บันทึกการตั้งค่าบนอุปกรณ์นี้ไม่ได้"
+  "personalInbox.settingsError": "บันทึกการตั้งค่าบนอุปกรณ์นี้ไม่ได้",
+  "settings.aiTwin.delegation": "ตอบในกลุ่ม"
 }

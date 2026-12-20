@@ -399,7 +399,7 @@
   "kenGoal.company.marketRemove": "Smetti di seguire",
   "kenGoal.company.marketDelete": "Elimina con tutte le note",
   "kenGoal.company.marketAsk": "Chiedi suggerimenti a Ken",
-  "kenGoal.company.marketPrompt": "Solo concorrenti che servono questa zona. Cita la richiesta (? Nome | ◇ | prova di copertura). Se mancano dati, chiedi.",
+  "kenGoal.company.marketPrompt": "Solo venditori che servono questa zona. Per ciascuno cita una riga della richiesta (? Nome | ◇ | prova di copertura). Se hai dubbi, chiedi.",
   "kenGoal.company.businessLabel": "Descrivi il tipo di attività",
   "kenGoal.company.useBusiness": "Includi il tipo di attività nelle informazioni fornite a Ken",
   "kenGoal.company.template": "Tipo di attività",
@@ -14897,5 +14897,6 @@
   "personalInbox.hidePreview": "Nascondi",
   "personalInbox.plainPaper": "Senza sfondo",
   "personalInbox.localSettings": "Solo su questo dispositivo. Ogni conversazione può avere impostazioni proprie.",
-  "personalInbox.settingsError": "Impossibile salvare le impostazioni su questo dispositivo."
+  "personalInbox.settingsError": "Impossibile salvare le impostazioni su questo dispositivo.",
+  "settings.aiTwin.delegation": "Rispondi nei gruppi"
 }

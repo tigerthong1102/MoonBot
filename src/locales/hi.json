@@ -399,9 +399,9 @@
   "kenGoal.company.marketNote": "क्या बदला है?",
   "kenGoal.company.marketSave": "जानकारी सहेजें",
   "kenGoal.company.marketRemove": "नज़र रखना बंद करें",
-  "kenGoal.company.marketDelete": "सभी नोट के साथ हटाएँ",
+  "kenGoal.company.marketDelete": "सभी नोट्स के साथ हटाएँ",
   "kenGoal.company.marketAsk": "Ken से सुझाव माँगें",
-  "kenGoal.company.marketPrompt": "केवल इस इलाके में सेवा देने वाले प्रतिस्पर्धी सुझाएँ। विवरण से प्रमाण दें (? नाम | ◇ | सेवा का प्रमाण)। जानकारी कम हो तो पूछें।",
+  "kenGoal.company.marketPrompt": "सिर्फ़ इस इलाके में सेवा देने वाले विक्रेता सुझाएँ। हर विक्रेता के लिए विवरण से एक पंक्ति उद्धृत करें (? नाम | ◇ | सेवा क्षेत्र का प्रमाण)। संदेह हो तो पूछें।",
   "kenGoal.company.businessLabel": "अपने कारोबार का प्रकार लिखें",
   "kenGoal.company.useBusiness": "Ken को दी जाने वाली जानकारी में कारोबार का प्रकार शामिल करें",
   "kenGoal.company.template": "कारोबार का प्रकार",
@@ -5456,7 +5456,7 @@
   "room.council": "एआई परिषद",
   "room.councilSetup": "एक CEO और 2–3 सलाहकार चुनें। हर मॉडल अलग हो। सेव करने पर बॉट इस समूह में जुड़ेंगे।",
   "server.roomCouncil.shareTwin": "इस काम के लिए AI Council के साथ साझा करने हेतु AI Twin का कोई स्वीकृत उत्तर उपलब्ध नहीं है।",
-  "room.councilTwin": "AI Twin इस समूह के लिए केवल स्वीकृत उत्तर देता है। इन्हें AI Twin → समूहों में उत्तर दें में सेट करें।",
+  "room.councilTwin": "AI Twin केवल इस समूह के लिए स्वीकृत उत्तरों का इस्तेमाल करता है। इन्हें AI Twin → “समूहों में उत्तर दें” में सेट करें।",
   "widget.progress": "प्रगति",
   "task.closed": "बंद",
   "chat.handoff.waitingOnYou": "आपके जवाब का इंतज़ार है",
@@ -6076,8 +6076,9 @@
   "personalInbox.showPreview": "दिखाएँ",
   "personalInbox.hidePreview": "छिपाएँ",
   "personalInbox.plainPaper": "बिना बैकग्राउंड",
-  "personalInbox.localSettings": "सिर्फ़ इस डिवाइस पर लागू होता है। हर चैट की सेटिंग अलग रख सकते हैं।",
+  "personalInbox.localSettings": "ये सेटिंग सिर्फ़ इस डिवाइस पर लागू होती हैं। हर चैट की सेटिंग अलग रख सकते हैं।",
   "personalInbox.settingsError": "इस डिवाइस पर सेटिंग सेव नहीं हो सकी।",
   "cloudSend.strip.close": "बंद करें",
-  "cloudSend.strip.retry": "फिर से कोशिश करें"
+  "cloudSend.strip.retry": "फिर से कोशिश करें",
+  "settings.aiTwin.delegation": "समूहों में उत्तर दें"
 }

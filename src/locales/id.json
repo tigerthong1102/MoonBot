@@ -453,7 +453,7 @@
   "kenGoal.company.marketRemove": "Berhenti memantau",
   "kenGoal.company.marketDelete": "Hapus beserta semua catatan",
   "kenGoal.company.marketAsk": "Minta saran Ken",
-  "kenGoal.company.marketPrompt": "Hanya pesaing yang melayani wilayah ini. Kutip dari tugas (? Nama | ◇ | bukti jangkauan). Tanyakan jika data kurang.",
+  "kenGoal.company.marketPrompt": "Hanya penjual yang melayani wilayah ini. Untuk tiap penjual, kutip satu baris dari deskripsi tugas (? Nama | ◇ | bukti jangkauan). Tanyakan jika kurang jelas.",
   "kenGoal.company.businessLabel": "Jelaskan jenis usaha Anda",
   "kenGoal.company.useBusiness": "Sertakan jenis usaha dalam informasi untuk Ken",
   "kenGoal.company.template": "Jenis usaha",
@@ -14627,5 +14627,6 @@
   "personalInbox.hidePreview": "Sembunyikan",
   "personalInbox.plainPaper": "Tanpa latar belakang",
   "personalInbox.localSettings": "Hanya di perangkat ini. Setiap percakapan dapat memiliki pengaturan sendiri.",
-  "personalInbox.settingsError": "Tidak dapat menyimpan pengaturan di perangkat ini."
+  "personalInbox.settingsError": "Tidak dapat menyimpan pengaturan di perangkat ini.",
+  "settings.aiTwin.delegation": "Jawab di grup"
 }

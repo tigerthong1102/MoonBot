@@ -7,7 +7,7 @@
   "kenGoal.invest.assets": "Активы или типы акций",
   "kenGoal.invest.style": "Стиль инвестирования",
   "kenGoal.invest.risk": "Допустимый риск и предел убытков",
-  "kenGoal.invest.hint": "Ken предложит варианты для пустых полей. Только симуляция.",
+  "kenGoal.invest.hint": "Ken может предложить варианты для пустых полей. Только симуляция.",
   "kenGoal.invest.region": "Предложение по региону",
   "kenGoal.invest.reuse": "Использовать прежние настройки",
   "native.accountChat.legacyCode": "Отправить код на почту (только для аккаунтов без пароля)",
@@ -393,13 +393,13 @@
   "kenGoal.company.marketHelp": "Проверяйте раз в неделю. Сохраняются шесть последних заметок. Автоматического поиска в интернете нет.",
   "kenGoal.company.marketName": "Название конкурента",
   "kenGoal.company.marketAdd": "Отслеживать",
-  "kenGoal.company.marketIdeas": "Предложения Ken · не проверены",
+  "kenGoal.company.marketIdeas": "Предложения Кена · не проверены",
   "kenGoal.company.marketNote": "Что изменилось?",
   "kenGoal.company.marketSave": "Сохранить наблюдение",
   "kenGoal.company.marketRemove": "Не отслеживать",
   "kenGoal.company.marketDelete": "Удалить со всеми заметками",
-  "kenGoal.company.marketAsk": "Запросить предложения у Ken",
-  "kenGoal.company.marketPrompt": "Только конкуренты, работающие в этой зоне. Приведи цитату из задания (? Название | ◇ | подтверждение охвата). Уточни, если данных мало.",
+  "kenGoal.company.marketAsk": "Запросить предложения у Кена",
+  "kenGoal.company.marketPrompt": "Только продавцы, обслуживающие эту зону. Для каждого процитируй одну строку из задания (? Название | ◇ | подтверждение охвата). Если что-то неясно, уточни.",
   "kenGoal.company.businessLabel": "Опишите вид деятельности",
   "kenGoal.company.useBusiness": "Добавить вид деятельности в запрос к Ken",
   "kenGoal.company.template": "Вид деятельности",
@@ -9514,5 +9514,6 @@
   "personalInbox.hidePreview": "Скрыть",
   "personalInbox.plainPaper": "Без фона",
   "personalInbox.localSettings": "Только на этом устройстве. Для каждой беседы можно задать свои настройки.",
-  "personalInbox.settingsError": "Не удалось сохранить настройки на этом устройстве."
+  "personalInbox.settingsError": "Не удалось сохранить настройки на этом устройстве.",
+  "settings.aiTwin.delegation": "Ответы в группах"
 }

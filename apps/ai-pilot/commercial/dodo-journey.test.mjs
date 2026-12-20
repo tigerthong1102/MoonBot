@@ -410,3 +410,25 @@ test("retry after a Dodo outage keeps the original order and price across catalo
   assert.equal(s.active("buyer").credits, 8000000);
   assert.equal(s.contract("buyer").revision, 1);
 });
+
+for (const [delay, confirmed, accepted] of [[2645, true, true], [2645, false, false], [300001, true, false]]) {
+  test(`Dodo initial processing delay ${delay}ms with matching billing dates ${confirmed}`, async t => {
+    const { checkout, payment, subscription, success, webhook, s, keys } = await setup(t);
+    assert.equal((await checkout()).status, 200);
+    const period = payment.service_periods[0];
+    const end = Date.parse(period.starts_at) + 31 * 86400000 + delay;
+    period.ends_at = new Date(end).toISOString();
+    if (confirmed) subscription.next_billing_date = period.ends_at;
+    await webhook(success());
+    await webhook(success());
+    assert.equal(keys.length, Number(accepted));
+    assert.equal(s.get("SELECT count(*) n FROM grants").n, Number(accepted));
+    if (accepted) {
+      const g = s.active("buyer");
+      assert.equal(g.start, Date.parse(period.starts_at));
+      assert.equal(g.end, end);
+      assert.equal(g.credits, 8000000);
+      assert.equal(s.current("buyer", end), undefined);
+    }
+  });
+}

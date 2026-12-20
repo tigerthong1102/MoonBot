@@ -157,6 +157,7 @@ export function hostedBilling(s, adapter) {
       const grantId = s.grant(s.contract(c.owner, c.orderId), {
         payment, subscription: ref(sub.id), plan: c.sku, start: p.start, end: p.end,
         tax: p.tax, fee: null, invoice: null,
+        confirmedInitialWindow: !p.renewal && sub.previousAt === p.start && sub.nextAt === p.end,
       });
       applyState(c, sub);
       return grantId;

@@ -69,6 +69,7 @@ async function subscription(api, id) {
   return {
     id, customer: sub.customer.customer_id, product: sub.product_id, amount: sub.recurring_pre_tax_amount,
     state: active ? "active" : terminated ? "canceled" : "paused",
+    previousAt: Date.parse(sub.previous_billing_date) || null,
     renews: active && !sub.cancel_at_next_billing_date, nextAt: Date.parse(sub.next_billing_date) || null,
   };
 }

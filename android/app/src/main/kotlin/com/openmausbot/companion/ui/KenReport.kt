@@ -6,7 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -28,12 +28,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.openmausbot.companion.R
@@ -111,18 +113,38 @@ internal fun kenParagraphs(source: String): List<KenParagraph> = buildList {
 @Composable
 private fun KenTable(rows: List<List<String>>) {
     val colors = MaterialTheme.colorScheme
-    Row(Modifier.horizontalScroll(rememberScrollState())) {
-        for (j in rows.first().indices) {
-            Column(Modifier.width(IntrinsicSize.Max)) {
-                for (i in rows.indices) {
-                    val shade = when {
-                        i == 0 -> colors.primary.copy(alpha = 0.10f)
-                        i % 2 == 0 -> colors.onSurface.copy(alpha = 0.06f)
-                        else -> colors.surface
+    val style = MaterialTheme.typography.bodyMedium
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val widths = remember(rows, style, measurer, density) {
+        rows.first().indices.map { j ->
+            val dataWidth = (1 until rows.size).maxOf { i ->
+                val weight = if (j == 0) FontWeight.SemiBold else FontWeight.Normal
+                measurer.measure(rows[i][j], style.copy(fontWeight = weight), softWrap = false).size.width
+            }
+            val heading = measurer.measure(rows[0][j], style.copy(fontWeight = FontWeight.SemiBold)).size.width
+            with(density) { dataWidth.toDp() to heading.toDp() }
+        }
+    }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val compact = widths.fold(0.dp) { sum, (body, header) -> sum + maxOf(body, header) + 17.dp } > maxWidth
+        val padding = if (compact) 5.dp else 8.dp
+        Column(Modifier.horizontalScroll(rememberScrollState())) {
+            for (i in rows.indices) {
+                val shade = when {
+                    i == 0 -> colors.primary.copy(alpha = 0.10f)
+                    i % 2 == 0 -> colors.onSurface.copy(alpha = 0.06f)
+                    else -> colors.surface
+                }
+                Row(Modifier.background(shade), verticalAlignment = Alignment.CenterVertically) {
+                    for (j in rows[i].indices) {
+                        val (body, header) = widths[j]
+                        val cap = if (compact) 60.dp * density.fontScale else header
+                        val width = maxOf(body, minOf(header, cap)) + padding * 2 + 1.dp
+                        Text(rows[i][j], modifier = Modifier.width(width).padding(horizontal = padding, vertical = 8.dp),
+                            fontWeight = if (i == 0 || j == 0) FontWeight.SemiBold else FontWeight.Normal,
+                            softWrap = i == 0, style = style)
                     }
-                    Text(rows[i][j], modifier = Modifier.fillMaxWidth().background(shade).padding(8.dp),
-                        fontWeight = if (i == 0 || j == 0) FontWeight.SemiBold else FontWeight.Normal,
-                        softWrap = false, style = MaterialTheme.typography.bodyMedium)
                 }
             }
         }

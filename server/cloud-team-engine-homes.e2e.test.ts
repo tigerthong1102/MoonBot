@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A real Team Cloud uses an explicit provider API key while keeping conversation transcripts in each audience's home.
 // The fixture only talks to local fake engines. Linux namespace confinement has its own test in engine-homes/box.linux.test.ts.
 import { randomBytes } from "node:crypto";

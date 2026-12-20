@@ -74,7 +74,7 @@ self.onmessage = ({ data }) => {
     Module._FPDFBitmap_FillRect(bitmap, 0, 0, w, h, 0xffffffff);
     Module._FPDF_RenderPageBitmap(bitmap, page, 0, 0, w, h, 0, 0);
     const ptr = Module._FPDFBitmap_GetBuffer(bitmap), stride = Module._FPDFBitmap_GetStride(bitmap);
-    if (!ptr || stride < w * 4 || ptr + stride * h > Module.HEAPU8.length) throw 'invalid';
+    if (!ptr || ptr % 4 || stride % 4 || stride < w * 4 || ptr + stride * h > Module.HEAPU8.length) throw 'invalid';
     const original = Module.HEAPU8.slice(ptr, ptr + stride * h);
 
     // Reconstruct the visible characters with default graphics state and
@@ -151,16 +151,16 @@ self.onmessage = ({ data }) => {
     }
     Module._FPDFBitmap_FillRect(bitmap, 0, 0, w, h, 0xffffffff);
     Module._FPDF_RenderPageBitmap(bitmap, reference, 0, 0, w, h, 0, 0);
-    for (let i = 0; i < original.length; i++) if (original[i] !== Module.HEAPU8[ptr + i]) throw 'unsupportedPage';
-    const rgba = new Uint8ClampedArray(w * h * 4);
-    for (let y = 0; y < h; y++) {
-      let src = y * stride, dest = y * w * 4;
-      for (let x = 0; x < w; x++, src += 4, dest += 4) {
-        rgba[dest] = original[src + 2]; rgba[dest + 1] = original[src + 1];
-        rgba[dest + 2] = original[src]; rgba[dest + 3] = original[src + 3];
-      }
+    const expected = new Uint32Array(original.buffer);
+    const rendered = new Uint32Array(Module.HEAPU8.buffer, ptr, expected.length);
+    for (let i = 0; i < expected.length; i++) {
+      if (expected[i] !== rendered[i]) throw 'unsupportedPage';
     }
-    postMessage({ count, text, width: w, height: h, rgba }, [rgba.buffer]);
+    if (stride !== w * 4) {
+      for (let y = 1; y < h; y++) original.copyWithin(y * w * 4, y * stride, y * stride + w * 4);
+    }
+    const bgra = original.subarray(0, w * h * 4);
+    postMessage({ count, text, width: w, height: h, bgra }, [bgra.buffer]);
   } catch (error) {
     postMessage({ error: ['invalid', 'limit', 'unsupportedPage'].includes(error) ? error : 'invalid' });
   } finally {

@@ -1,4 +1,4 @@
-import { randomBytes, randomUUID } from "node:crypto";
+/* Modified for StartupBot. */ import { randomBytes, randomUUID } from "node:crypto";
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer, type ServerResponse } from "node:http";
 import { tmpdir } from "node:os";

@@ -1,6 +1,6 @@
-# 繁體中文（台灣） (zh-tw)
+# 繁體中文 (zh-tw)
 
-Traditional Han, Taiwan · LTR · Working draft · 2026-12-16
+Traditional Chinese · LTR · Working draft · 2026-12-16
 
 For Taiwanese phone users and small teams, use 請 with direct instructions. Omit the subject in buttons. Use 「」 and ，。 with no trailing stop on labels. Use 設定 and 資料. Reserve API for technical fields.
 

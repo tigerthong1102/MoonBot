@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Structured chat-completions calls. Assistant content becomes a tool call only for a local model, in chat-text-tool-calls.ts.
 import { randomUUID } from "node:crypto";
 import type { AskQuestion } from "../../shared/ask-question.ts";

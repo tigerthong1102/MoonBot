@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { createHash } from "node:crypto";
 import { once } from "node:events";
 import { createServer, request, type IncomingHttpHeaders, type Server } from "node:http";

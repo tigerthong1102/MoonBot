@@ -1,4 +1,4 @@
-import { instructionsUpdateRefusal } from "./automation-instructions.ts";
+/* Modified for StartupBot. */ import { instructionsUpdateRefusal } from "./automation-instructions.ts";
 import { requestScript, scriptCadenceLine, scriptCardSection, scriptNeedsApproval, withoutSavedScript } from "./routine-request-script.ts";
 import { asSchedule, restorePatch } from "./routine-request-restore.ts";
 import type { RoutineScript } from "../shared/routines.ts";

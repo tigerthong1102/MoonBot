@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Pure identifiers and wire types for app_settings without zod schemas, so light boot entries can read SKIN_IDS / FONT_IDS
 // without bundling zod.
 

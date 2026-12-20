@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // In-process MCP transport for OpenMausBot's own built-in proxies (agents and harnessMcp) in the Chat Completions
 // runtime: avoids spawning and tearing down up to six Node/Electron child processes per turn while invoking the exact
 // same capability-authenticated request handlers (agentsMcp / harnessMcpRequest) with identical timeout, abort and

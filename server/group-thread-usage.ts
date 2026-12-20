@@ -16,7 +16,8 @@ function addRow(totals: Map<string, Summary>, row: Row) {
   total.input += input; total.output += output; total.turns++;
   if (cached === undefined) delete total.cachedInput;
   else if (total.cachedInput !== undefined) total.cachedInput += cached;
-  if (finite(row.costUsd)) total.costUsd = (total.costUsd ?? 0) + row.costUsd;
+  total.costUsd = finite(row.costUsd) && (total.turns === 1 || total.costUsd !== null)
+    ? (total.costUsd ?? 0) + row.costUsd : null;
   const at = Date.parse(row.at);
   if (at >= summary.lastAt) {
     summary.lastAt = at;
@@ -33,7 +34,8 @@ function combine(total: Summary, part: Summary) {
   total.usage.turns += part.usage.turns;
   if (total.usage.cachedInput === undefined || part.usage.cachedInput === undefined) delete total.usage.cachedInput;
   else total.usage.cachedInput += part.usage.cachedInput;
-  if (part.usage.costUsd !== null) total.usage.costUsd = (total.usage.costUsd ?? 0) + part.usage.costUsd;
+  total.usage.costUsd = total.usage.costUsd === null || part.usage.costUsd === null
+    ? null : total.usage.costUsd + part.usage.costUsd;
   if (part.lastAt >= total.lastAt) {
     total.lastAt = part.lastAt;
     total.usage.lastTurn = part.usage.lastTurn;
@@ -103,7 +105,7 @@ function readMonth(file: string, stat: Stats, stamp: string, entry: FileState | 
 export const ROOM_USAGE_FILE = "room-usage.json";
 /** A month read on from its saved place is saved again at most this often; one read whole is saved at once. */
 export const ROOM_USAGE_SAVE_MS = 5 * 60_000;
-type Saved = { v: 1; files: Array<{ name: string; ino: number; offset: number; tail: string; totals: Array<[string, Summary]> }> };
+type Saved = { v: 2; files: Array<{ name: string; ino: number; offset: number; tail: string; totals: Array<[string, Summary]> }> };
 
 const count = (value: unknown) => typeof value === "number" && Number.isFinite(value) && value >= 0;
 const savedSummary = (value: unknown): value is [string, Summary] => {
@@ -116,14 +118,14 @@ const savedSummary = (value: unknown): value is [string, Summary] => {
 function loadSaved(file: string): Map<string, FileState> {
   try {
     const saved = JSON.parse(readFileSync(file, "utf8")) as Saved;
-    if (saved?.v !== 1 || !Array.isArray(saved.files)) return new Map();
+    if (saved?.v !== 2 || !Array.isArray(saved.files)) return new Map();
     if (!saved.files.every((one) => typeof one?.name === "string" && count(one.ino) && count(one.offset) && typeof one.tail === "string" && Array.isArray(one.totals) && one.totals.every(savedSummary))) return new Map();
     return new Map(saved.files.map((one) => [one.name, { stamp: "", ino: one.ino, offset: one.offset, tail: Buffer.from(one.tail, "base64"), totals: new Map(one.totals), fragment: new Map() }]));
   } catch { return new Map(); }
 }
 
 function save(file: string, files: ReadonlyMap<string, FileState>): void {
-  const saved: Saved = { v: 1, files: [...files].map(([name, entry]) => ({ name, ino: entry.ino, offset: entry.offset, tail: entry.tail.toString("base64"), totals: [...entry.totals] })) };
+  const saved: Saved = { v: 2, files: [...files].map(([name, entry]) => ({ name, ino: entry.ino, offset: entry.offset, tail: entry.tail.toString("base64"), totals: [...entry.totals] })) };
   try { writeFileAtomic(file, JSON.stringify(saved), { mode: 0o600, durable: false }); } catch {}
 }
 

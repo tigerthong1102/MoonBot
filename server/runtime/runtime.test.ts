@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+/* Modified for StartupBot. */ import { describe, expect, it, vi } from "vitest";
 import { addHeldSecretScrubber, HELD_SECRET_MASK } from "../../shared/redact.ts";
 
 import { checkInvariants } from "./invariants.ts";

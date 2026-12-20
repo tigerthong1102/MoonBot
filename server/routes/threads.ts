@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { readSourceLines, SOURCE_FILE_MAX } from "../message-source-lines.ts";
 import { userError } from "../user-errors.ts";
 import { basename, join } from "node:path";

@@ -1,6 +1,8 @@
 // Modified for StartupBot; original copyright and license retained.
 package com.openmausbot.companion.ui
 
+import com.openmausbot.companion.ProductAnalytics
+
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
@@ -55,6 +57,7 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ConnectedAppsScreen(onBack: () -> Unit) {
+    androidx.compose.runtime.LaunchedEffect(Unit) { ProductAnalytics.log(ProductAnalytics.Event.Connectors) }
     val environment = LocalCompanion.current
     val session = environment.session
     val context = LocalContext.current

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Fish Audio Live 3 calls. The Fish key never leaves the harness: the client gets only Fish's single-use session token,
 // and Fish has no server sideband, so the client relays what was said and the harness answers through FishRelay.
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";

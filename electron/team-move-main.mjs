@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Main's side of moving a bot from My Cloud into one of its person's teams (team-move.mjs): for each run, one owner
 // session at My Cloud and one move-in sign-in at the team (through the Admin's team pairing, as the window signs in
 // there), the send kept to that one bot (cloud-send.mjs), and the move's channels for My Cloud's own page. The teams come

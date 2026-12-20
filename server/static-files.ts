@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The desktop bundle served from OMB_STATIC_DIR: content types, cache rules and the SPA fallback.
 import { readFileSync, statSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";

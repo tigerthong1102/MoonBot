@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+/* Modified for StartupBot. */ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import vm from "node:vm";
 import { Children, createElement, isValidElement, type EffectCallback, type ReactElement, type ReactNode } from "react";

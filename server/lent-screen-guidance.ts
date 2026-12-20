@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // What a bot is told when it uses the apps and screen of a computer lent to this server. The desktop relays cua-driver's
 // answers unchanged and older desktops send raw failures, so the plain fix is added here, on the server.
 import { textOnlyErrorResult } from "./mcp-error-result.ts";

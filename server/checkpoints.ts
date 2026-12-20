@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Per-turn workspace checkpoints: a shadow git repository per bot+folder.
 // The user's own .git is never read, written or locked: every git call sets GIT_DIR to the shadow repo and GIT_WORK_TREE to the folder.
 // Best-effort: nothing here throws into the turn path; a git failure turns checkpoints off for that bot, a timeout for that folder.

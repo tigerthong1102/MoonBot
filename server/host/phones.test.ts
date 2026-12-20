@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Where the person is comes from where the turn came from, never from asking them: a send one of the owner's phones made
 // is the phone's, the person at the computer works the usual way, and a run nobody typed is unattended. Shared servers
 // and other people's sessions get no phone.

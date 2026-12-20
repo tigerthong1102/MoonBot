@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 /**
  * Bakes the mascot body catalog into `packages/phone-protocol/src/mascot-bodies.ts`. Run with `pnpm gen:bodies`.
  *

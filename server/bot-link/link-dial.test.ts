@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A server of the person's own links My Cloud itself, with a one-time pairing the owner's app got there
 // (server/routes/bot-link.ts DIAL_PATH and the pairing's `invite`): real links, routes and dialers over HTTP on this
 // machine, as in multi-link.test.ts. Only the sign-ins are stand-ins, one per kind of session.

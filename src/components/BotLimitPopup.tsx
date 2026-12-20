@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowUpRight, X } from "lucide-react";

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import type { ModelSelection } from "../contracts.ts";
 import { ENGINE_LIST_REUSE_MS } from "../harness/registry.ts";
 

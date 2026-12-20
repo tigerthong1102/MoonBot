@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Where an automation's runs report: the chat a routine chose, else the bot's main chat; every outside event, into a
 // chat of its own. On a Cloud home a chat the owner writes in never gets words they did not choose, so a Mac they lend
 // stays theirs there: a routine someone else wrote reports into a chat of its own too.

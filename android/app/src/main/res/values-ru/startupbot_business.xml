@@ -36,4 +36,8 @@
     <string name="ken_expires">Хранится до</string>
     <string name="ken_forget">Удалить сохранённую копию и отменить все оставшиеся шаги?</string>
     <string name="ken_unavailable">Не удалось открыть сохранённую задачу. Обновите список и повторите попытку.</string>
+    <string name="ken_market_area">Зона обслуживания · страна, местность и границы доставки</string>
+    <string name="ken_market_title">Конкуренты</string>
+    <string name="ken_market_ask">Запросить предложения у Кена</string>
+    <string name="ken_market_prompt">Только продавцы, обслуживающие эту зону. Для каждого процитируй одну строку из задания (? Название | ◇ | подтверждение охвата). Если что-то неясно, уточни.</string>
 </resources>

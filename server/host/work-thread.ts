@@ -16,10 +16,10 @@ export function workThreadFor(store: Pick<Store, "workThread" | "taskByThread">,
   any?: boolean }): TaskRecord | undefined {
   const { botId, thread, also, reach } = input;
   if (thread === "new") return undefined;
-  if (thread === "standing") return store.workThread(botId, input.fromBotId, input.fromThreadId, false, (task) => also(task) && reach(task));
+  if (thread === "standing") return store.workThread(botId, input.fromBotId, input.fromThreadId, false, (task) => !task.kenLesson && also(task) && reach(task));
   const task = store.taskByThread(botId, thread);
   if (task && !reach(task)) throw new Error(OUTSIDE_STAYS_HERE);
-  const allowed = task !== undefined && also(task);
+  const allowed = task !== undefined && !task.kenLesson && also(task);
   const usable = allowed && task.archivedAt === undefined;
   const reusable = usable || (allowed && archivedOnResult(task));
   if (input.any) {
@@ -41,6 +41,6 @@ export function workThreadFor(store: Pick<Store, "workThread" | "taskByThread">,
 export function besideBusy(store: Pick<Store, "workThread">, standing: TaskRecord, input: { botId: string; fromBotId: string; fromThreadId: string;
   fits: (task: TaskRecord) => boolean; busy: (threadId: string) => boolean; idle: (threadId: string) => boolean; full: boolean;
   keeps: (threadId: string) => boolean }): TaskRecord | undefined {
-  const pick = (more: (task: TaskRecord) => boolean) => store.workThread(input.botId, input.fromBotId, input.fromThreadId, false, (task) => input.fits(task) && more(task));
+  const pick = (more: (task: TaskRecord) => boolean) => store.workThread(input.botId, input.fromBotId, input.fromThreadId, false, (task) => !task.kenLesson && input.fits(task) && more(task));
   return pick((task) => input.keeps(task.threadId)) ?? (input.full || !input.busy(standing.threadId) ? standing : pick((task) => input.idle(task.threadId)));
 }

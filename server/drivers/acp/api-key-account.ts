@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // What an ACP engine's snapshot says about a provider key it runs on: a key in one of its credentialEnv variables
 // (pasted in Connections or set in the server's environment) signs the engine in whatever its own login says, so
 // signing that login out cannot disconnect it. Settings reads `account.method === "api-key"` and offers no Sign out.

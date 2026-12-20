@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 /**
  * A bot asking the person to sign in to a website themselves, in the place the
  * bot works. OpenMausBot never receives a website password: the person types it

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { isPlaceId } from "@/lib/place-chat";
 import { jevRoomRoutingOn } from "@/lib/group-routing";
 import { newRoomName, newRoomResponder } from "../../shared/new-room";

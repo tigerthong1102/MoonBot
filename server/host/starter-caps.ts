@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // How much work a Starter Cloud runs at once. Its machine is the smallest and shares its CPU, so past a few turns at once it
 // slows until nothing answers: the limit holds turns back before memory or CPU run out, whatever the bots ask for.
 import type { EngineCap } from "../engine-memory.ts";

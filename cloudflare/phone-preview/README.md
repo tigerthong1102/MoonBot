@@ -62,6 +62,39 @@ in STOP_AT. Pass openPairing as a host-only callback that opens a fresh window w
 cancelPairing must close only the expected token. Render the returned link in memory as a QR without
 logging or persisting it. Stop the connector, revoke the test device and close the isolated host when done.
 
+## Disposable iPhone workspace test over HTTPS
+
+This second test uses a temporary Cloudflare Quick Tunnel. It creates a public test address and
+sends synthetic data through Cloudflare. Run only with permission for that network test, an isolated
+iOS QA build from this branch and no personal data. Leave production credentials and workspaces out.
+Use a Mac with the repository dependencies installed, then run from the repository root.
+
+```sh
+pnpm build:server && pnpm build:companion && node scripts/prepare-cloudflared.mjs --current
+node --test cloudflare/phone-preview/tunnel.test.mjs
+pnpm exec electron scripts/smoke-phone-relay-auth.cjs --disposable-https-preview
+```
+
+1. Leave the Mac online. Turn Wi-Fi and Tailscale off on the iPhone. Open Connect computer and
+   scan the test QR before it expires. The timer starts at invitation creation. Rerun for a fresh invite.
+2. Find Studio Atlas, Orbit, Aster and Live sprint. Open Atlas research under Orbit. Check for
+   Desktop note, send one synthetic message, and verify Desktop response arrives without refreshing.
+3. Move between Wi-Fi and cellular, reopen the app and verify history. Close the Mac test window.
+   The preview stops after 15 minutes at most. Remove the test connection from the phone when done.
+   Stopping the tunnel first can show Offline. To check an in-session revocation, revoke from the
+   isolated sidecar while the tunnel is still up and verify the phone returns to pairing after relaunch.
+
+Quick Tunnels do not stream SSE. The iPhone advertises batch support on HTTPS event requests.
+For these tests the bridge reads the private stream and returns at most 48 frames or 8 MiB,
+waiting up to 12 seconds when idle. The cursor follows the last event delivered in a partial replay.
+Existing SSE hosts keep streaming. The gateway serves one phone and never retries a write.
+The test covers chat, recent task pages and read receipts. No screen, browser control, provider
+configuration, attachments, admin access or real inference is included. The fixture is disposable
+and has no stable reconnect address. Never distribute this URL or use it as a customer endpoint.
+
+For a durable operator-owned address, see [self-hosted HTTPS and phone pairing](../../docs/self-hosting.md#using-it-from-your-phone).
+That runs a separate server workspace. It does not publish a local desktop or merge standalone mobile data.
+
 ## Before any public trial
 
 Require approval for a dedicated test account, route and cost limits. Provision CONNECTOR_KEY as an

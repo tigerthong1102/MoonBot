@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The server's one performance recorder: turn timings from the bus and the store, the process sampler, rate-limited log
 // lines for slow events, and the views the health read, a @devs report and the desktop's diagnostics take from them.
 import { join } from "node:path";

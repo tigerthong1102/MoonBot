@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { userErrorThrown } from "./user-errors.ts";
 // "This computer" is the desktop app's own computer, and only the server the app launched may drive it. The app proves
 // that by handing the driver connection to that one child over Electron's private utility-process port, which only the

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import type { CloudSwatch } from "./cloud-list.mjs";
 import type { CleanWorkspace } from "./clean-workspace.mjs";
 

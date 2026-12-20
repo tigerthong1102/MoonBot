@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject } from "react";
 import { ChevronDown, ChevronUp, LoaderCircle, Minus, Plus, Search, X } from "lucide-react";
 import { flushSync } from "react-dom";

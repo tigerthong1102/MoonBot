@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { createServer, request, type IncomingHttpHeaders, type IncomingMessage, type Server } from "node:http";
 import { once } from "node:events";
 import type { Duplex } from "node:stream";

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { APP_EXTENSION_KEY } from "../shared/app.ts";
 import { augmentedPath } from "./env-path.ts";
 import {

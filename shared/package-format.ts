@@ -1,4 +1,4 @@
-// The OpenMausBot package file ("openmaus.package"), v1, v2 or v3 (v2 with
+/* Modified for StartupBot. */ // The OpenMausBot package file ("openmaus.package"), v1, v2 or v3 (v2 with
 // more skills); every reader returns v2 or v3. The single validation gate for
 // the server, the renderer and the Admin upload, so it imports only zod, yaml,
 // croner and pure shared modules (no Buffer, no node:*). The schema has no

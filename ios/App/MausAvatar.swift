@@ -50,8 +50,11 @@ struct MausAvatar: View {
     @State private var engine = MausFaceEngine()
 
     var body: some View {
-        if MausSilhouette.usesDefaultBody(bodyId) {
-            Image("StartupBotLogo").resizable().scaledToFit().frame(width: size, height: size).accessibilityHidden(true)
+        if let bodyId, let image = AnimalCatalog.image(for: bodyId) {
+            Image(uiImage: image).resizable().scaledToFit().hueRotation(.degrees(AnimalCatalog.hue(bodyId)))
+                .frame(width: size, height: size).accessibilityHidden(true)
+        } else if MausSilhouette.usesDefaultBody(bodyId) {
+            Image("StartupBotMascot").resizable().scaledToFit().frame(width: size, height: size).accessibilityHidden(true)
         } else {
         let live = animated && !reduceMotion && scenePhase == .active
         TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !live)) { timeline in
@@ -76,8 +79,11 @@ struct MausFaceStill: View {
     var at: Date = Date()
 
     var body: some View {
-        if MausSilhouette.usesDefaultBody(bodyId) {
-            Image("StartupBotLogo").resizable().scaledToFit().frame(width: size, height: size).accessibilityHidden(true)
+        if let bodyId, let image = AnimalCatalog.image(for: bodyId) {
+            Image(uiImage: image).resizable().scaledToFit().hueRotation(.degrees(AnimalCatalog.hue(bodyId)))
+                .frame(width: size, height: size).accessibilityHidden(true)
+        } else if MausSilhouette.usesDefaultBody(bodyId) {
+            Image("StartupBotMascot").resizable().scaledToFit().frame(width: size, height: size).accessibilityHidden(true)
         } else {
         Canvas { context, canvasSize in
             let engine = MausFaceEngine()

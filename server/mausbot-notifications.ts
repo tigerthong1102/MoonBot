@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import type { NotificationLogEntry, NotifyKind } from "../shared/notification.ts";
 import { holdsMausBotTools } from "./chief-level.ts";
 import type { BotRecord } from "./store.ts";

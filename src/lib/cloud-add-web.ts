@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { track } from "@/lib/analytics";
 import { openExternalLink, safeHttpUrl, withSource } from "@/lib/app-links";
 import type { CloudSource } from "@/lib/cloud-plan";

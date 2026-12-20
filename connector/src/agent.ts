@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The connector's one connection to the Admin: outbound, held open, re-opened with backoff and jitter. Each connection
 // starts with both sides proving their keys. Then the Admin's jobs arrive on it, each signed for this box, and their
 // replies go back, again on each new connection until the Admin acknowledges them; the Admin's requests to the home

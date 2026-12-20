@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 /** Full, encrypted workspace snapshots are distinct from additive team copies. */
 export const TEAM_APP_EVENT_OMISSION = "App automations and their event history are not included. Existing app event data stays on the destination; restore only to a workspace without existing app automation definitions or held events.";
 export interface WorkspaceBackupSummary {

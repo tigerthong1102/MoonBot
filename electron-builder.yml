@@ -40,6 +40,9 @@ files:
   - shared/startupbot-release.mjs
   - electron/**
   - apps/ai-pilot/opc-*.js
+  - apps/ai-pilot/usage-view.js
+  - apps/ai-pilot/mobile-ai-routine-ui.js
+  - apps/ai-pilot/mobile-reminder-ui.js
   - dist-electron/opc-store.mjs
   - dist-electron/opc-renderer.js
   - "!electron/**/*.test.*"
@@ -66,6 +69,8 @@ asar: true
 
 extraResources:
   # Ship the app's own license terms in every desktop distribution.
+  - from: dist-server/licenses/THIRD_PARTY_NOTICES.txt
+    to: licenses/THIRD_PARTY_NOTICES.txt
   - from: NOTICE
     to: licenses/StartupBot-NOTICE.txt
   - from: LICENSE

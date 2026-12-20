@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { once } from "node:events";
 import { chmodSync, existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";

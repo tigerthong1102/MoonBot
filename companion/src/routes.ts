@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // What a paired device may ask for. Default deny: a route the harness adds
 // later stays closed to phones until it is listed here.
 

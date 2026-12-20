@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The native Antigravity CLI's session budget over every server of a session: StartupBot's own, the connected apps and
 // the person's own servers behind StartupBot's relays. The CLI leaves out a session's largest tools first once their
 // definitions pass its budget (kept about 58,700 bytes of ~100 tools on 1.5.16 to 1.5.18), which reads as "every tool

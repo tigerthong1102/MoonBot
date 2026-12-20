@@ -361,11 +361,10 @@ out of its commits and screenshots.
 
 - No DCO sign-off is required. Submit only code you wrote or have the right
   to contribute under the applicable project license.
-- Changes under `enterprise/` (source-available, see [LICENSING.md](LICENSING.md))
-  need the [CLA](CLA.md), signed once by commenting on the pull request
-  when the bot asks. Changes outside `enterprise/` do not require a CLA.
-- `enterprise/`, the cloud seam and the licensing files have code owners; a
-  maintainer review is required there.
+- Do not import the upstream Enterprise layer, its derivatives, or assets
+  without documented rights. Record third-party origins, versions, changes
+  and license texts with your PR. The upstream Enterprise CLA does not apply
+  to this fork. See [LICENSING.md](LICENSING.md).
 
 ## CI, in one glance
 

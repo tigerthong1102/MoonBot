@@ -28,6 +28,25 @@ function rasterType(bytes: Uint8Array) {
   return null;
 }
 
+function isSticker(name: string, bytes: Uint8Array) {
+  if (!/^sticker-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.png$/i.test(name) ||
+      bytes.length < 45 || bytes.length > 131072 || rasterType(bytes) !== "image/png") return false;
+  const data = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const chunk = (offset: number) => String.fromCharCode(...bytes.subarray(offset + 4, offset + 8));
+  if (data.getUint32(8) !== 13 || chunk(8) !== "IHDR") return false;
+  const width = data.getUint32(16), height = data.getUint32(20);
+  if (!width || !height || width > 160 || height > 160) return false;
+  let image = false;
+  for (let offset = 33; offset + 12 <= bytes.length;) {
+    const size = data.getUint32(offset), tag = chunk(offset);
+    if (tag === "acTL" || tag === "IHDR") return false;
+    if (tag === "IDAT") image = true;
+    offset += 12 + size;
+    if (tag === "IEND") return image && size === 0 && offset === bytes.length;
+  }
+  return false;
+}
+
 function voiceType(name: string, bytes: Uint8Array) {
   if (name === "startupbot-voice.webm" && bytes[0] === 0x1a && bytes[1] === 0x45 && bytes[2] === 0xdf && bytes[3] === 0xa3) return "audio/webm";
   if (name === "startupbot-voice.m4a" && Buffer.from(bytes.subarray(4, 8)).toString("ascii") === "ftyp") return "audio/mp4";
@@ -172,6 +191,7 @@ export async function inboxFilePart(req: Request, db: D1Database, user: string, 
       throw new HTTPError(400, "invalid_request");
     const { size, hashes } = manifest.data;
     const entry = await reserveUpload(db, room, user, nonce, fileName(req), "parts:" + hashes.join(","), size);
+    if (entry.created) return json({ published: false, received: [] });
     const stored = await db.prepare("SELECT part FROM inbox_upload_parts WHERE upload=? ORDER BY part")
       .bind(entry.id).all<{part: number}>();
     return json({ published: entry.published, received: stored.results.map((r) => r.part) });
@@ -218,6 +238,22 @@ export async function inboxFilePart(req: Request, db: D1Database, user: string, 
       SELECT id,?4,?5 FROM inbox_uploads WHERE id=?3 AND ready=0 AND EXISTS (${canPost})
       ON CONFLICT(upload,part) DO NOTHING`).bind(room, user, entry.id, part + i, data));
   }
+  if (req.headers.get("x-inbox-publish") === "1") {
+    if (!entry.post) {
+      const stored = await db.batch<{data: string}>([
+        ...inserts,
+        db.prepare(`SELECT data FROM inbox_upload_parts WHERE upload=?1 AND part=0
+          AND (SELECT count(*) FROM inbox_upload_parts WHERE upload=?1)=?2`).bind(entry.id, hashes.length),
+      ]);
+      const first = stored.at(-1)?.results[0];
+      if (!first) return json({ ok: true });
+      checkAttachmentBytes(decodePart(first.data));
+      await publishUpload(db, room, user, nonce, entry.id, hashes.length);
+    }
+    const result = json({ ok: true });
+    result.headers.set("x-inbox-published", "1");
+    return result;
+  }
   if (inserts.length) await db.batch(inserts);
   return json({ ok: true });
 }
@@ -246,6 +282,8 @@ export async function inboxFile(
     if (!row) throw new HTTPError(404, "unavailable");
     checkAttachmentName(row.name);
     const query = new URL(req.url).searchParams;
+    const sticker = query.get("sticker") === "1";
+    if (sticker && row.size > 131072) throw new HTTPError(415, "unavailable");
     const isVoice = query.get("play") === "1";
     if (isVoice && row.size > voiceFileBytes) throw new HTTPError(415, "unavailable");
     const upload = row.id;
@@ -254,6 +292,11 @@ export async function inboxFile(
     const first = upload ? decodePart(firstPage[0]!.data) : new Uint8Array(row.bytes);
     checkAttachmentBytes(first);
     const headers = new Headers({ "content-type": "application/octet-stream", "x-content-type-options": "nosniff" });
+    if (sticker) {
+      if (!isSticker(row.name, first)) throw new HTTPError(415, "unavailable");
+      headers.set("content-type", "image/png");
+      return new Response(first, { headers });
+    }
     if (isVoice) {
       const type = voiceType(row.name, first);
       if (!type) throw new HTTPError(415, "unavailable");
@@ -301,7 +344,7 @@ export async function inboxFile(
   if (!bytes.length) throw new HTTPError(400, "empty_file");
   checkAttachmentBytes(bytes);
   const digest = await sha256(bytes);
-  if (bytes.length <= partBytes * 2) {
+  if (bytes.length <= partBytes * maxRawBatchParts) {
     const parts = [];
     for (let offset = 0; offset < bytes.length; offset += partBytes) {
       const raw = bytes.subarray(offset, offset + partBytes);

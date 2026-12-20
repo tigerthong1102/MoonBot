@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { describe, expect, it } from "vitest";
 import { firstUnreadMessageId, threadOpensUnread, unreadMessageIds } from "./unread-divider";
 import { initialState, reducer, type AppState, type Bot, type Group, type Message } from "@/state/store";

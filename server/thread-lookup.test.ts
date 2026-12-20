@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { rmSync } from "node:fs";
 import { beforeEach, describe, expect, it } from "vitest";
 import { admit } from "./admission.ts";

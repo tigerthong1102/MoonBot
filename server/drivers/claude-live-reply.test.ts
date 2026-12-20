@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The Claude adapter against the fake CLI for each streamed reply case: each message's words and completion share one
 // id, and nothing is doubled, lost, glued to another message or shown from thinking.
 import { chmodSync, mkdtempSync, writeFileSync } from "node:fs";

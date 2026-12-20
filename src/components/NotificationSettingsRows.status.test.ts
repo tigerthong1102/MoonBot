@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // @vitest-environment happy-dom
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -75,6 +76,10 @@ async function mount(advanced = false) {
   const { NotificationRows } = await import("./NotificationSettingsRows");
   await act(async () => root!.render(createElement(NotificationRows, { simple: true, advanced })));
 }
+async function mountDiagnostics() {
+  const { NotificationStatusRow } = await import("./NotificationSettingsRows");
+  await act(async () => root!.render(createElement(NotificationStatusRow)));
+}
 const button = (name: string) => [...container.querySelectorAll("button")].find((each) => each.textContent === name);
 const click = async (name: string) => { await act(async () => button(name)!.click()); };
 
@@ -109,7 +114,7 @@ it("in a browser that blocks the site, says so with no button that can't help", 
 it("in the desktop app, reads what macOS said without showing anything, and opens its settings when blocked", async () => {
   const bridge = desktopBridge({ state: "blocked", settings: true });
   permission = "granted";
-  await mount();
+  await mountDiagnostics();
   expect(bridge.status).toHaveBeenCalled();
   expect(bridge.test).not.toHaveBeenCalled();
   expect(container.textContent).toContain("macOS isn't showing StartupBot's notifications");
@@ -129,7 +134,7 @@ it("in the desktop app, reads what macOS said without showing anything, and open
 it("in the desktop app, a test the system showed turns the row on, and one it refused turns it blocked, with its words", async () => {
   const bridge = desktopBridge({ state: "unasked", settings: true }, { state: "on", settings: true, tested: "shown" });
   permission = "granted";
-  await mount();
+  await mountDiagnostics();
   expect(container.textContent).toContain("Check that notifications reach you");
   expect(container.textContent).not.toContain("aren't on yet");
   await click("Send a test");
@@ -148,7 +153,7 @@ it("in the desktop app, a test the system showed turns the row on, and one it re
 it("on macOS, a first refusal says to answer macOS's question", async () => {
   desktopBridge({ state: "asking", settings: true });
   permission = "granted";
-  await mount();
+  await mountDiagnostics();
   expect(container.textContent).toContain("Choose Allow when macOS asks");
   expect(button("Send a test")).toBeDefined();
   expect(button("Open System Settings")).toBeUndefined();

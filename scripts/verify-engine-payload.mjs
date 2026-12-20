@@ -3,10 +3,17 @@ import { readFileSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
 import { pathToFileURL } from "node:url";
 
+function rejectRestrictedPath(file) {
+  if (file.replaceAll("\\", "/").toLowerCase().split("/").includes("enterprise")) {
+    throw new Error(`Restricted module in build: ${file}`);
+  }
+}
+
 const packages = /^(?:@anthropic-ai\/claude-(?:agent-sdk|code)(?:-|$)|@cursor\/sdk(?:-|$))/i;
 const packagePath = /(?:^|[\\/])(?:@cursor[\\/+]sdk(?:$|[-@\\/])|(?:@anthropic-ai[\\/+])?claude-(?:agent-sdk|code)(?:$|[-@\\/]))/i;
 
 export function verifyEngineEntry(file, readManifest, isDirectory = false) {
+  rejectRestrictedPath(file);
   const name = basename(file.replaceAll("\\", "/"));
   if (packagePath.test(file) || (!isDirectory && /^(?:claude|cursor-agent)(?:\.exe|\.cmd)?$/i.test(name))) {
     throw new Error(`External engine payload in distribution: ${file}`);
@@ -18,6 +25,7 @@ export function verifyEngineEntry(file, readManifest, isDirectory = false) {
 
 export function verifyEngineModule(id) {
   const file = id.split("?")[0];
+  rejectRestrictedPath(file);
   if (file.includes("node_modules/") || file.includes("node_modules\\")) {
     verifyEngineEntry(file, () => readFileSync(file, "utf8"));
   }

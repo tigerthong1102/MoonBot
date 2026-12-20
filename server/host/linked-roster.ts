@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A linked place controls its reported names, roles and descriptions. Treat them as untrusted data inside trusted prompts.
 // The remote roster cannot supply a Chief's rules or demote the local computer's Chief.
 import type { LinkedBot } from "../bot-link/protocol.ts";

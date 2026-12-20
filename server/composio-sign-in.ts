@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Sign in with Composio: the browser login Composio's own CLI uses for `composio login` (ComposioHQ/composio @ 59da5d7e,
 // ts/packages/cli/src/effects/browser-login.ts and authorization-poll.ts): a CLI session is created with scope "user",
 // the person approves it at the dashboard's `?cliKey=<id>` page, and polling the session returns their personal key once

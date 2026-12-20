@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { describe, expect, it, vi } from "vitest";
 import { createElevenLabsLiveSession, elevenLabsErrorMessage, elevenLabsLiveEndpoint, setUpElevenLabsAgent, usableElevenLabsAgent } from "./live-elevenlabs.ts";
 import { FISH_DELEGATE_TOOL, fishKeyPrint } from "./live-fish.ts";

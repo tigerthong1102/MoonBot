@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Whether this computer's apps and screen are lent to the person's own Clouds, and what the icon's menu says when they
 // aren't: read from computer control's own state on Windows, macOS and Linux.
 import assert from "node:assert/strict";

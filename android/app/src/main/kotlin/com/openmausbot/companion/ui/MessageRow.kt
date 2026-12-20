@@ -86,6 +86,7 @@ import androidx.compose.ui.unit.sp
 import com.openmausbot.companion.R
 import com.openmausbot.companion.core.AttachedMessageContent
 import com.openmausbot.companion.core.Chat
+import com.openmausbot.companion.core.RoomCouncilMode
 import com.openmausbot.companion.core.DisplayedMessageAttachment
 import com.openmausbot.companion.core.DownloadedFile
 import com.openmausbot.companion.core.Message
@@ -160,6 +161,10 @@ fun MessageRow(
                 openAttachment = openAttachment,
                 openThread = openThread,
             )
+
+            if (connection?.isMobileAccount == true && message.needsComputerHelp(stringResource(R.string.mobile_computer_needed))) {
+                ComputerHelp(message.id)
+            }
 
             message.comm?.let {
                 Text(
@@ -387,7 +392,8 @@ private fun MessageContent(
     openThread: ((ThreadRef) -> Unit)?,
 ) {
     when (message.kind) {
-        Message.Kind.TEXT -> TextBubble(chat.threadId, message, endsRun, openLink, openAttachment)
+        Message.Kind.TEXT -> TextBubble(chat.threadId, message, endsRun, openLink, openAttachment,
+            chat is Chat.RoomChat && chat.room.councilAvailable)
         Message.Kind.OPTIONS -> if (QuestionCardRules.drawsQuestionCard(message)) {
             QuestionCardView(chat, message, haptics)
         } else {
@@ -421,11 +427,15 @@ private fun TextBubble(
     endsRun: Boolean,
     openLink: ((String, Message) -> Unit)?,
     openAttachment: ((DisplayedMessageAttachment, Message, DownloadedFile?) -> Unit)?,
+    room: Boolean = false,
 ) {
     val mine = message.role == Message.Role.USER
     val tail = TranscriptLayout.tail(message, endsRun)
     val card = remember(message.id, message.role, message.text) { TranscriptCards.of(message) }
-    val attached = remember(message.id, message.text) { AttachedMessageContent.parse(message.text.orEmpty()) }
+    val attached = remember(message.id, message.text, room, mine) {
+        val text = message.text.orEmpty()
+        AttachedMessageContent.parse(if (room && mine) RoomCouncilMode.question(text) else text)
+    }
     val webhook = remember(message) { message.webhookContent }
     val bubble = card == null
     Row(

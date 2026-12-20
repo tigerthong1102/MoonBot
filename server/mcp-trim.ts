@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 export const DEFAULT_RESULT_BUDGET = 8_000;
 
 export function normalizeResultBudget(value: number): number {

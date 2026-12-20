@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Sending against a local mail submission server (server/testing/fake-smtp.ts) the way mail hosts run theirs: STARTTLS on
 // a submission port with AUTH only once TLS is up, TLS from the first byte, AUTH LOGIN or PLAIN alone. Made-up names on
 // loopback with a certificate for them; made-up passwords.

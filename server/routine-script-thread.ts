@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Script tools must run outside user conversations. A private script thread has no person to answer an approval
 // request.
 const PREFIX = "routine-script-";

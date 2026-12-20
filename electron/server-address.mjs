@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // What a person types or pastes to reach a MausBot server: a pairing link, an address, an address and a code typed
 // apart, or a code on its own. One reader for the desktop's Connect sheet, `openmausbot connect` and the MCP bridge.
 import { isTailnetHost, isTailnetName, sameTailnet, tailnetSuffix } from "./tailnet.mjs";

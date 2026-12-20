@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Where each bot turn's time went, from the runtime events the server already has: no timer of its own beyond one
 // debounced save, no process, no network. O(1) work per event; bounded memory (RING_CAP finished turns, LIVE_CAP live
 // ones, the day ledger's fixed slots). Privacy invariant: only a TurnTiming's checked fields leave it.

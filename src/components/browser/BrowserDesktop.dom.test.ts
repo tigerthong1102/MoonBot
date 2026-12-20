@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // @vitest-environment happy-dom
 // The browser's window on a Cloud's private display: one noVNC client on the desktop route, view-only unless the person
 // holds the browser, and the picture view kept where the browser runs without a display.

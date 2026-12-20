@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { useEffect, useState, type ReactNode } from "react";
 import { ArrowUpRight, Check,  KeyRound, RefreshCw } from "lucide-react";
 import { MausAvatar } from "@/components/Avatar";

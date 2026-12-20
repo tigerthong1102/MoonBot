@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A model missing from its engine's catalog is no reason to fall back: engines run IDs their catalog does not list.
 import type { Store } from "./store.ts";
 import type { ModelSelection } from "./contracts.ts";

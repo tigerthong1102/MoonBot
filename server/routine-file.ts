@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // routines.json as it is read at start, and again while it cannot be read. A file that is there but unreadable is never
 // taken for an empty one: the caller refuses every save while it stays so, a copy is set aside the first time each
 // unreadable content is seen, and the read is tried again until it works.

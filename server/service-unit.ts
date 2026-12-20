@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { activateWithLegacy, legacyCleanup, legacyUnitManifest, shellArg, unitArguments } from "./service-legacy.ts";
 import { homedir, userInfo } from "node:os";
 import { posix } from "node:path";

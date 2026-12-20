@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The bots' sandbox row in Settings, Updates, on a self-hosted server (src/components/BotSandboxRow.tsx): its words.
 import { mustPassFailures, type BotSandboxStatus } from "../../shared/bot-sandbox";
 import { appVersion } from "./app-links";

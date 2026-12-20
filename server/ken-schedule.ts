@@ -12,6 +12,7 @@ export type Schedule = {
   state: "waiting" | "running" | "paused" | "blocked";
   failure?: string;
   latest?: Books;
+  followUp?: boolean;
   observations: Review[];
   results: Result[];
 };
@@ -44,13 +45,32 @@ export function recordClose(s: Schedule, input: unknown, now: number) {
   s.revision++;
 }
 
+function statementFailure(b: Books, now: number) {
+  if (b.asOf > now || now - b.asOf > DAY) return "expired";
+  const { variance, headroom } = reconcile(b);
+  if (variance || b.restricted > b.statement) return "reconcile";
+  if (headroom < 0) return "liquidity";
+}
+
+export function nextReviewAt(s: Schedule) {
+  return s.followUp && s.latest ? Math.min(s.due, s.latest.asOf) : s.due;
+}
+
 export function ingest(s: Schedule, input: unknown, now: number) {
   if (s.state === "running") throw new Error("Review running");
   const b = books.parse(input);
-  if (b.asOf > now || b.asOf < s.due - DAY || b.asOf <= (records(s).at(-1)?.asOf ?? 0) ||
+  const followUp = (s.state === "paused" || s.state === "blocked") && now < s.due &&
+    !s.reassign && s.results.at(-1)?.decision.pick === null;
+  const earliest = (followUp ? now : s.due) - DAY;
+  if (b.asOf > now || b.asOf < earliest || b.asOf <= (records(s).at(-1)?.asOf ?? 0) ||
       b.unit !== s.config.unit || records(s).some(r => r.source === b.source)) throw new Error("Stale or duplicate statement");
   if (s.latest && s.state === "waiting") throw new Error("Statement pending");
+  if (s.state === "blocked") {
+    s.failure = statementFailure(b, now);
+    if (!s.failure) s.state = "paused";
+  }
   s.latest = b;
+  s.followUp = followUp;
   s.revision++;
 }
 
@@ -60,7 +80,7 @@ export interface ScheduleHost {
   publish?(result: Result): void;
 }
 export async function processDue(s: Schedule, now: number, host: ScheduleHost) {
-  if (s.state !== "waiting" || now < s.due || !s.latest) return;
+  if (s.state !== "waiting" || now < nextReviewAt(s) || !s.latest) return;
   const b = s.latest;
   const block = (message: string) => {
     s.state = "blocked";
@@ -68,10 +88,8 @@ export async function processDue(s: Schedule, now: number, host: ScheduleHost) {
     s.revision++;
     host.save();
   };
-  if (b.asOf > now || now - b.asOf > DAY) return block("expired");
-  const { variance, headroom } = reconcile(b);
-  if (variance || b.restricted > b.statement) return block("reconcile");
-  if (headroom < 0) return block("liquidity");
+  const problem = statementFailure(b, now);
+  if (problem) return block(problem);
   s.state = "running";
   const revision = ++s.revision;
   try {
@@ -87,9 +105,10 @@ export async function processDue(s: Schedule, now: number, host: ScheduleHost) {
     const before = { ...s, reassign: s.reassign };
     s.results = [...s.results, result];
     s.latest = undefined;
+    s.followUp = false;
     s.reassign = false;
     const period = s.config.everyDays * DAY;
-    s.due += (Math.floor((now - s.due) / period) + 1) * period;
+    if (now >= s.due) s.due += (Math.floor((now - s.due) / period) + 1) * period;
     s.state = result.decision.pick === null ? "paused" : "waiting";
     s.failure = undefined;
     s.revision++;

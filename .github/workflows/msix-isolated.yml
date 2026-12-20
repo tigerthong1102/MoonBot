@@ -44,12 +44,15 @@ jobs:
           if(!$pkg -or $pkg.Status -ne 'Ok'){throw 'not installed'}
           $pkg | Format-List Name,PackageFullName,Status,SignatureKind
           "APPDIR=$($pkg.InstallLocation)" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
-      - uses: pnpm/action-setup@ff378ebe6b225b0680b81c1ad4498ae0d1d3a5e3
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+      - if: always() && env.APPDIR != ''
+        uses: pnpm/action-setup@ff378ebe6b225b0680b81c1ad4498ae0d1d3a5e3
+      - if: always() && env.APPDIR != ''
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
         with:
           node-version: 24
           cache: pnpm
       - name: Prepare fixture
+        if: always() && env.APPDIR != ''
         id: prep
         run: |
           $store=Join-Path $HOME ([IO.Path]::GetRandomFileName())
@@ -94,15 +97,22 @@ jobs:
             throw 'Native Windows chat smoke did not emit the expected PASS result'
           }
       - name: Installed desktop and restart
-        if: always() && steps.install.outcome == 'success'
+        if: always() && env.APPDIR != ''
         timeout-minutes: 6
-        run: node scripts/smoke-internal-desktop.mjs --app "$env:APPDIR/StartupBot.exe" --output release/internal/smoke
+        run: |
+          & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:exe /r:System.Windows.Forms.dll /r:System.Drawing.dll /out:probe.exe scripts/msix-qa/probe.cs
+          node scripts/msix-qa/extend.mjs
+          node scripts/smoke-internal-desktop.mjs --app "$env:APPDIR/StartupBot.exe" --output release/internal/smoke
+          if($LASTEXITCODE){throw 'desktop smoke failed'}
+      - name: Require application-owned control
+        if: always() && env.APPDIR != ''
+        run: if(!(Test-Path control.pass)){throw 'control not verified'}
       - name: Inbox
-        if: always() && steps.install.outcome == 'success'
+        if: always() && env.APPDIR != ''
         timeout-minutes: 3
         run: node scripts/smoke-packaged-inbox-identity.mjs --app "$env:APPDIR/StartupBot.exe" --output release/internal/smoke
       - name: Browser and packaged server
-        if: always() && steps.install.outcome == 'success'
+        if: always() && env.APPDIR != ''
         timeout-minutes: 4
         run: |
           $env:OMB_SMOKE_DIST="$env:APPDIR/resources/server"

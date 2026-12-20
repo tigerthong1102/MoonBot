@@ -20,7 +20,7 @@ Expand-Archive "$work\input.zip" "$work\original"
 $src="$work\original\release\internal"
 $meta=Get-Content "$src\build-metadata.json" -Raw|ConvertFrom-Json
 $exe=(Get-ChildItem "$src\*Setup.exe").FullName
-if($meta.commit -ne '54311c0a8d275253a3c957ecb7b6844b33c568a5' -or $meta.smoke.arch -ne $arch -or (Get-FileHash $exe).Hash -ne $hash -or !(Select-String "$src\SHA256SUMS.txt" $hash -Quiet)){throw 'invalid package'}
+if($meta.commit -ne '54311c0a8d275253a3c957ecb7b6844b33c568a5' -or $meta.smoke.arch -ne $arch -or (Get-FileHash $exe).Hash -ne $hash -or !(Select-String -LiteralPath "$src\SHA256SUMS.txt" -Pattern $hash -SimpleMatch -Quiet)){throw 'invalid package'}
 $env:GH_TOKEN=$null
 if((Start-Process $exe -ArgumentList '/S',"/D=$dest" -Wait -PassThru).ExitCode){throw 'extract failed'}
 Get-ChildItem $dest -Filter 'Uninstall*.exe' | Remove-Item
@@ -56,3 +56,10 @@ Import-Certificate -FilePath "$work\test.cer" -CertStoreLocation Cert:\LocalMach
 & "$bin\signtool.exe" verify /pa $file
 if($LASTEXITCODE){throw 'signature invalid'}
 "THUMB=$($cert.Thumbprint)" >> $env:GITHUB_ENV
+& "$bin\makeappx.exe" unpack /p $file /d "$work\unpacked" /o *> "$work\unpack.log"
+if($LASTEXITCODE){throw 'cannot unpack'}
+foreach($item in (Get-ChildItem -File -Recurse $dest)){
+ $copy=Join-Path "$work\unpacked" $item.FullName.Substring($dest.Length+1)
+ if((Get-FileHash -LiteralPath $item.FullName).Hash -ne (Get-FileHash -LiteralPath $copy).Hash){throw "content changed: $copy"}
+}
+"APPDIR=$work\unpacked" >> $env:GITHUB_ENV

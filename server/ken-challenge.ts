@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { DAY, horizons, note, type Books, type opportunities } from "./ken-economics.ts";
+import { DAY, horizons, note, reconcile, type Books, type opportunities } from "./ken-economics.ts";
 
 const study = z.strictObject({
   signal: note(140), source: note(120), asOf: z.number().int().positive(),
@@ -16,6 +16,34 @@ export const ownerPolicy = z.strictObject({
 // Keep company assumptions and the owner's comparable cases distinct. A historical
 // frequency isn't a new forecast. Only compare like signals over the same horizon.
 export function evidenceReview(b: Books, a: ReturnType<typeof opportunities>, owner?: z.infer<typeof ownerPolicy>) {
+  const cash = reconcile(b).headroom;
+  function sensitivity(i: number, rates: Map<string, number>) {
+    let noAction = 0;
+    const gains = new Map<string, number>();
+    const withoutOrders: { cover: string | null; expected: number } = { cover: null, expected: 0 };
+    for (const r of a.risks) {
+      const rate = rates.get(r.id);
+      const loss = rate === undefined ? r.loss[i]! : rate * r.exposure[i]!;
+      noAction -= loss;
+      const gain = loss * (r.avoidedBps / 10000) - r.cost;
+      gains.set(r.id, gain);
+      if (r.cost <= cash && gain > withoutOrders.expected) {
+        withoutOrders.cover = r.id;
+        withoutOrders.expected = gain;
+      }
+    }
+    withoutOrders.expected = Number((noAction + withoutOrders.expected).toFixed(6));
+    const byPick = () => a.options.map(p =>
+      Number((noAction + p.margin + (p.cover ? gains.get(p.cover)! : 0)).toFixed(6)));
+    return { noAction: Number(noAction.toFixed(6)), withoutOrders, byPick };
+  }
+  const combined = horizons.flatMap((days, i) => {
+    const rows = a.risks.filter(r => r.local?.days === days && r.local.condition === "confirmed");
+    if (rows.length < 2 || new Set(rows.map(r => r.signal)).size !== rows.length) return [];
+    const rates = new Map(rows.map(r => [r.id, r.local!.affected / r.local!.trials]));
+    const { noAction, withoutOrders, byPick } = sensitivity(i, rates);
+    return [{ days, ids: [...rates.keys()], noAction, withoutOrders, byPick: byPick() }];
+  });
   const matched = owner?.precedents?.filter(v => v.asOf <= b.asOf && b.asOf - v.asOf <= 365 * DAY &&
     a.risks.filter(r => r.signal === v.signal).length === 1) ?? [];
   const checks = a.risks.flatMap(r => horizons.map((days, i) => {
@@ -45,7 +73,8 @@ export function evidenceReview(b: Books, a: ReturnType<typeof opportunities>, ow
       const advantage = r.net[i]! - (displaced ?? 0);
       const overturns = !!netRange && ((netRange[0]! > 0 && advantage < 0) || (netRange[1]! < 0 && advantage > 0));
       const net = hurdle === null ? null : Number((rate * avoidable - hurdle).toFixed(4));
-      return { ...v, netRange, net, overturns,
+      const { noAction, withoutOrders } = sensitivity(i, new Map([[r.id, rate]]));
+      return { ...v, netRange, net, overturns, noAction, withoutOrders,
         triggerThresholdPct: rate > 0 && criticalPct !== null ? Number((criticalPct / rate).toFixed(3)) : null };
     });
     return { id: r.id, days, protect: protect < 0 ? null : protect, alternative,
@@ -56,7 +85,7 @@ export function evidenceReview(b: Books, a: ReturnType<typeof opportunities>, ow
       .reduce((sum, o) => sum + o.requires[d]!, 0));
     return { pick, spareCash: p.cash - b.floor, slacks };
   });
-  return { checks, options };
+  return { checks, options, combined };
 }
 
 export const challenges = [

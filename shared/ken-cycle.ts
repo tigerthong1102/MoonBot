@@ -18,18 +18,23 @@ export type Mandate = {
   };
 };
 
+export type Inaction = { noAction?: number; withoutOrders?: { cover: string | null; expected: number } };
 type Report = {
   asOf: number; source: string; headroom: number;
   decision: { pick: number | null; basis: string; next: string; reverse: string };
   analysis: {
     options: { jobs: string[]; cover: string | null; expected: number[] }[];
     costsOfInaction: number[];
-    risks: { id: string; signal: string; source: string; loss: number[]; probabilityBps: number[] }[];
+    risks: { id: string; signal: string; source: string; exposure?: number[]; avoidedBps?: number; loss: number[]; probabilityBps: number[] }[];
   };
-  evidence: { checks: {
-    id: string; days: number; protect: number | null; alternative: number;
-    cases: (Observation & { origin: string; net: number | null })[];
-  }[] };
+  evidence: {
+    combined?: (Inaction & { ids: string[]; days: number; byPick: number[] })[];
+    options?: { pick: number; spareCash: number }[];
+    checks: {
+      id: string; days: number; protect: number | null; alternative: number;
+      cases: (Observation & Inaction & { origin: string; net: number | null })[];
+    }[];
+  };
   accounts: { warning: string };
   operations: { constraint: string };
   forecasts: Pick<Adviser, "id" | "model">[];

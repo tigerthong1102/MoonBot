@@ -40,6 +40,21 @@ export function configuredPeriods(ledger, config) {
   return periods(ledger, config.environment, { followWorkspace: true, commercial });
 }
 
+// Keep the account's quoted total and request identity intact across the
+// staging preflight. Status, Keep and cancellation must remain read-accessible.
+export function stagingPlanChanges(payments, verify) {
+  return {
+    async upgradeQuote(owner, plan, authorize, revision, promo) {
+      await verify(plan, owner);
+      return payments.upgradeQuote(owner, plan, authorize, revision, promo);
+    },
+    async manage(owner, action, plan, authorize, revision, selection) {
+      if (action === "change" || action === "upgrade") await verify(plan, owner);
+      return payments.manage(owner, action, plan, authorize, revision, selection);
+    },
+  };
+}
+
 export function serveCommercial(env, mobile) {
   requireState(billingEnvironment(env) === "sandbox", "sandbox_only");
   const authority = commercialLedger(env, "serve");
@@ -106,11 +121,8 @@ export function serveCommercial(env, mobile) {
         ...payments,
         payos: payosVerifier(env),
         preflight: verify,
-        async manage(owner, action, plan, authorize, revision) {
-          if (action === "change") await verify(plan, owner);
-          return payments.manage(owner, action, plan, authorize, revision);
-        },
-        async checkout(owner, email, plan, authorize, revision) {
+        ...stagingPlanChanges(payments, verify),
+        async checkout(owner, email, plan, authorize, revision, promotion) {
           s.enabled("checkout", owner);
           await verify(plan, owner);
           const funded = async () => {
@@ -118,7 +130,7 @@ export function serveCommercial(env, mobile) {
             await authorize();
             s.funding.requireCoverage("checkout");
           };
-          return payments.checkout(owner, email, plan, funded, revision);
+          return payments.checkout(owner, email, plan, funded, revision, promotion);
         },
       },
       ai,

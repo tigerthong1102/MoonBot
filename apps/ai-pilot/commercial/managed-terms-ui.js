@@ -8,7 +8,6 @@ export function renderManagedTerms({ box, terms, models, t, node, accept, notify
   for (const [title, href] of [
     [t("Điều khoản AI", "AI terms"), site + "/terms/#managed-ai"],
     [t("Quyền riêng tư", "Privacy"), site + "/privacy/"],
-    [t("Hủy và hoàn tiền", "Cancellation and refunds"), site + "/refunds/"],
     ["OpenRouter", "https://openrouter.ai/terms"],
     [t("Điều kiện nhà cung cấp", "Provider terms"), "https://openrouter.ai/docs/guides/routing/provider-selection#terms-of-service"],
     [t("Mô hình", "Models"), "https://openrouter.ai/models"],

@@ -74,7 +74,14 @@ it("checks a Dodo return once and displays the verified tax and total without cr
   expect(activeButtons("button.downgrade")).toHaveLength(2);
   expect(activeButtons("button.upgrade")).toHaveLength(3);
   expect(get("planHub").querySelector(".current-plan button")).toBeNull();
-  expect([...get("history").querySelectorAll(".receipt dd")].map(e => e.textContent)).toEqual(["$50", "$5", "$55"]);
+  expect(get("planHub").querySelector('a[href="#billing"]')).toBeTruthy();
+  history.replaceState(null, "", "/?lang=en#billing");
+  window.dispatchEvent(new Event("hashchange"));
+  expect(get("billingHub").hidden).toBe(false);
+  get("billingHub").querySelector("tbody button").click();
+  expect(get("orderReview").open).toBe(true);
+  expect([...get("orderReview").querySelectorAll("dd")].slice(-3).map(e => e.textContent))
+    .toEqual(["$50 USD", "$5 USD", "$55 USD"]);
   expect(get("planHub").textContent).not.toMatch(/\$40\b|\$160\b|\$400\b/);
   await vi.advanceTimersByTimeAsync(60000);
   expect(calls).toHaveLength(3);

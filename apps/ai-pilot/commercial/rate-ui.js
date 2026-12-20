@@ -12,7 +12,7 @@ function hundredths(input) {
   return Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
 }
 
-export function rateEditor(group, plan, publish, { node, action, provider }) {
+export function rateEditor(group, plan, publish, { node, action, provider, commissionBps = 1000 }) {
   const dodo = provider === "dodo";
   const rate = node(group, "details", "");
   node(rate, "summary", "Đổi giá và hạn mức cho khách mới");
@@ -41,7 +41,10 @@ export function rateEditor(group, plan, publish, { node, action, provider }) {
   const note = node(preview, "small", "");
   const more = node(preview, "details", "");
   node(more, "summary", "Thử chi phí và mức sử dụng");
-  node(more, "p", dodo ? "Giả định thẻ ngoài Mỹ, phí Dodo 6% + $0.40 và hoa hồng 10%. Hãy kiểm tra phí thực tế trước khi bán." : "Giả định cho một đơn có hoa hồng 10%, phí Paddle 5% + $0.50. Chi phí thử chỉ dùng ở đây.");
+  const commission = (commissionBps / 100).toLocaleString("vi-VN") + "%";
+  node(more, "p", dodo
+    ? "Giả định thẻ ngoài Mỹ, phí Dodo 6% + $0.40 và hoa hồng " + commission + ". Hãy kiểm tra phí thực tế trước khi bán."
+    : "Giả định cho một đơn có hoa hồng " + commission + ", phí Paddle 5% + $0.50. Chi phí thử chỉ dùng ở đây.");
   const funding = node(node(more, "label", "Phí nạp OpenRouter"), "select", "");
   node(funding, "option", "Standard · 5,5%").value = "550";
   node(funding, "option", "Business · 8%").value = "800";
@@ -62,6 +65,7 @@ export function rateEditor(group, plan, publish, { node, action, provider }) {
     const costs = {
       fundingBps: Number(funding.value),
       provider,
+      commissionBps,
       fxBps,
       support: hundredths(support),
       gateway: hundredths(gateway),
@@ -84,7 +88,7 @@ export function rateEditor(group, plan, publish, { node, action, provider }) {
       note.textContent = [
         ...(aiBps === null ? [] : [
           "Bán trực tiếp · " + loss(full.contribution + full.referral),
-          "Có giới thiệu 10% · " + loss(full.contribution),
+          "Có giới thiệu " + commission + " · " + loss(full.contribution),
         ]),
         "Phí thanh toán " + money(full.processing),
         "Phí nạp AI " + money(full.funding),

@@ -11,7 +11,8 @@ export const plans = Object.freeze([
   weekReset: "period",
 })));
 
-const aiBps = 8000;
+export const defaultAiBps = 8000;
+export const validAiBps = value => Number.isSafeInteger(value) && value > 0 && value <= 10000;
 const commercialEdition = (tiers) => Object.freeze([
   ["Starter", 1000],
   ["Plus", 2000],
@@ -20,7 +21,7 @@ const commercialEdition = (tiers) => Object.freeze([
   ...tiers,
 ].map(([name, amount]) => Object.freeze({
   id: name.toLowerCase(), name: "StartupBot " + name, version: "ai-v2",
-  currency: "USD", interval: "month", amount, aiBps, allowance: amount * aiBps,
+  currency: "USD", interval: "month", amount, aiBps: defaultAiBps, allowance: amount * defaultAiBps,
   managedCloud: false, weekReset: "period",
 })));
 

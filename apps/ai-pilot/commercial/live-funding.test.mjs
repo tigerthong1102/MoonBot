@@ -10,6 +10,7 @@ import { billing } from "./paddle.mjs";
 import { fixture, id, config as paddle } from "./paddle-fixture.mjs";
 import { plans } from "./catalog.mjs";
 import { inference } from "./inference.mjs";
+import { applyPaidUpgrade, upgradeCarryUsed } from "./upgrade-allowance.mjs";
 
 const workspace = "11111111-1111-1111-1111-111111111111";
 const policy = { workspace, ceilingMicros: 350000000, reserveMicros: 1000000 };
@@ -245,6 +246,123 @@ test("only a fully covered upgrade reaches Paddle, using the contract price revi
   assert.equal(s.active("buyer").credits, 15000000);
   assert.equal(s.get("SELECT count(*) n FROM grants").n, 1);
 });
+
+async function immediateUpgrade(t, aiBps) {
+  const { s: old, data, api, config } = setup(t);
+  const s = periods(old.ledger, "live", { commercial: true });
+  const funds = inference(s, { ...config, liveFunding: policy }, api).fundingGuard;
+  data.total_credits = 41;
+  await funds.refresh();
+  const catalog = s.catalog.read();
+  const revision = aiBps === undefined ? catalog.revision : s.catalog.publish("admin", catalog.revision, catalog.plans, aiBps);
+  const { orderId } = s.order("buyer", "starter", revision);
+  s.run("UPDATE ai_customers SET customer='dodo:cus_buy'");
+  s.run("UPDATE orders SET session='dodo:pay_original'");
+  const start = Date.now() - 86400000;
+  const subscription = "dodo:sub_buy";
+  const grantId = s.grant(s.contract("buyer"), {
+    subscription, payment: "dodo:pay_original", plan: "starter", tax: 100, fee: null, invoice: null,
+    start, end: start + 30 * 86400000,
+  });
+  s.run("UPDATE ai_contracts SET state='active',renew=1");
+  s.db.exec(`CREATE TABLE hosted_plan_changes(orderId TEXT PRIMARY KEY,grantId TEXT,plan TEXT);
+    CREATE TABLE hosted_upgrades(request TEXT PRIMARY KEY,orderId TEXT,grantId TEXT,plan TEXT,
+      amount INTEGER,tax INTEGER,credit INTEGER,expiresAt INTEGER,state TEXT)`);
+  const pending = (amount = 1033) => s.run(
+    "INSERT INTO hosted_upgrades VALUES('request',?,?,'plus',?,103,967,1,'pending')", orderId, grantId, amount,
+  );
+  return { s, funds, data, pending, grantId, subscription, revision };
+}
+
+test("an uncertain immediate charge reserves both full Plus periods without counting any expected customer funds", async t => {
+  const { s, funds, data, pending, revision } = await immediateUpgrade(t);
+  const before = funds.snapshot();
+  s.catalog.recordRate("admin", revision, { plan: "plus", price: "pdt_new_plus", amount: 3000 }, "dodo");
+  pending();
+  const during = funds.snapshot();
+  assert.equal(during.capacity, before.capacity);
+  assert.equal(during.paid, 8000000);
+  assert.equal(during.pending, 16000000);
+  assert.equal(during.committed, 24000000);
+  assert.equal(during.renewals, 16000000);
+  assert.equal(during.headroom, 0);
+  funds.requireCoverage("upgrade");
+  s.ledger.issue("second");
+  assert.throws(() => s.order("second", "starter", revision + 1), /funding_low|renewal_shortfall/);
+  assert.equal(s.contract("second"), undefined);
+  data.total_credits = 40.999999;
+  await funds.refresh();
+  assert.equal(funds.snapshot().shortfall, 1);
+  assert.throws(() => funds.requireCoverage("upgrade"), /renewal_shortfall/);
+  data.total_credits = 24.999999;
+  await funds.refresh();
+  assert.throws(() => funds.requireCoverage("upgrade"), /funding_low/);
+  s.run("UPDATE hosted_upgrades SET state='failed'");
+  assert.equal(funds.snapshot().pending, 0);
+  assert.equal(funds.snapshot().renewals, before.renewals);
+  assert.equal(funds.snapshot().paid, before.paid);
+});
+
+test("discounted upgrades reserve the full pinned renewal even after a budget change", async t => {
+  const aiBps = 7459, payment = "dodo:pay_extra";
+  const { s, funds, pending, grantId, subscription, revision } = await immediateUpgrade(t, aiBps);
+  s.catalog.publish("admin", revision, s.catalog.read().plans, 9501);
+  const start = Date.now(), end = start + 30 * 86400000;
+  s.promotions.publish("admin", 1, [{ code: "PLUS", active: true, start, end,
+    plans: ["plus"], actions: ["upgrade"], cents: 100, maxUses: 10, perBuyer: 1,
+    allowReferral: false, funded: false }]);
+  s.promotions.reserve("buyer", "upgrade", "plus", 1033, "PLUS", 100, "request");
+  pending(933);
+  assert.equal(funds.snapshot().paid, 1000 * aiBps);
+  assert.equal(funds.snapshot().pending, 2000 * aiBps);
+  assert.equal(funds.snapshot().renewals, 2000 * aiBps);
+  s.ledger.tx(() => {
+    s.promotions.redeem("request", payment);
+    applyPaidUpgrade(s, { grantId, subscription, plan: "plus", payment, amount: 933, tax: 103, start, end });
+    s.run("UPDATE hosted_upgrades SET state='paid'");
+  });
+  const { paid, renewals } = funds.snapshot();
+  assert.equal(paid, 1900 * aiBps);
+  assert.equal(renewals, 2000 * aiBps);
+});
+
+test("a pending immediate upgrade cannot use an unknown plan or release its reserve on a timeout", async t => {
+  const { s, data, funds, pending } = await immediateUpgrade(t);
+  pending();
+  data.offline = true;
+  await assert.rejects(funds.refresh(), /router_403/);
+  assert.equal(funds.snapshot().pending, 16000000);
+  assert.equal(funds.snapshot().renewals, 16000000);
+  assert.throws(() => funds.requireCoverage("upgrade"), /funding_unknown/);
+  s.run("UPDATE hosted_upgrades SET plan='missing'");
+  assert.throws(() => funds.snapshot(), /funding_unknown/);
+});
+
+for (const spent of [0, 900000])
+  test("settled immediate upgrade releases the old balance and protects a full renewal after " + spent + " micros used", async t => {
+    const { s, funds, pending, grantId, subscription } = await immediateUpgrade(t);
+    if (spent) {
+      s.reserve("buyer", grantId, "work", "openai/gpt-4.1-nano", spent, 8000000);
+      s.ledger.settle("buyer", "work", "gen-upgrade", spent);
+    }
+    pending();
+    const before = funds.snapshot();
+    const target = s.catalog.read().plans.find(p => p.id === "plus");
+    const carryUsed = upgradeCarryUsed(s.active("buyer"), target, 1033);
+    const start = Date.now();
+    s.ledger.tx(() => {
+      applyPaidUpgrade(s, { grantId, subscription, plan: "plus", payment: "dodo:pay_extra", amount: 1033,
+        tax: 103, start, end: start + 30 * 86400000, carryUsed });
+      s.run("UPDATE hosted_upgrades SET state='paid'");
+    });
+    const after = funds.snapshot();
+    assert.equal(after.capacity, before.capacity);
+    assert.equal(after.pending, 0);
+    assert.equal(after.paid, 16000000 - carryUsed);
+    assert.equal(after.committed, after.paid);
+    assert.equal(after.renewals, 16000000);
+    assert.equal(after.headroom, after.capacity - after.paid - after.renewals);
+  });
 
 test("downgrades remain available during an outage and retain the original reserve until payment", async (t) => {
   const { s, data, funds, change, patches } = await renewing(t, plans[2]);

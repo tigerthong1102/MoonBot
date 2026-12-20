@@ -173,3 +173,20 @@ test("affiliate statement separates approved batches by original policy and refl
     [3, "approved", null], [2, "paid", 190], [2, "recover", 190],
   ]);
 });
+
+test("rate changes only affect new attributions and cents are rounded down after applying the rate", () => {
+  const { s, code, terms, pay } = fixture();
+  try {
+    for (const basisPoints of [-1, 0, 0.25, NaN, "625", 10001])
+      assert.throws(() => s.referrals.publish("admin", 1, { ...terms, basisPoints }), /invalid_referral_policy/);
+    assert.equal(s.referrals.policy(1).basisPoints, 1000);
+    s.referrals.attribute("a", code, 1);
+    s.referrals.publish("admin", 1, { ...terms, basisPoints: 625 });
+    s.referrals.attribute("b", code, 2);
+    s.referrals.publish("admin", 2, { ...terms, basisPoints: 500 });
+    pay("a");
+    pay("b");
+    pay("b", 1);
+    assert.deepEqual(s.all("SELECT amount FROM ai_commissions ORDER BY payment").map(r => r.amount), [190,118,118]);
+  } finally { s.db.close(); }
+});

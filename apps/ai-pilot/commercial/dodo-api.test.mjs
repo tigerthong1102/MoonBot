@@ -306,10 +306,32 @@ test("Dodo schedule and keep use only subscription endpoints, no immediate payme
 });
 
 test("Dodo rejects immediate payment evidence and never repeats a change request on transport errors", async () => {
-  const { api, calls } = fixture({ payment_id: "pay_unexpected" }, new Response(null, { status: 422 }), new Error());
+  const { api, calls } = fixture({ payment_id: "pay_unexpected" }, new Response(null, { status: 422 }),
+    new Response(null, { status: 409 }), new Error());
   const schedule = () => api.schedulePlan("sub_A", "pdt_B", "key");
   await assert.rejects(schedule(), /payment_review/);
   await assert.rejects(schedule(), /change_rejected/);
   await assert.rejects(schedule(), /dodo_unavailable/);
-  assert.equal(calls.length, 3);
+  await assert.rejects(schedule(), /dodo_unavailable/);
+  assert.equal(calls.length, 4);
+});
+
+test("Dodo sends only a period-end cancellation flag for the exact subscription and never retries PATCH", async () => {
+  const { api, calls } = fixture(subscription, new Error(config.apiKey), new Response(null, { status: 409 }),
+    new Response(null, { status: 422 }), { ...subscription, subscription_id: "sub_B" },
+    { ...subscription, business_id: "bus_wrong" });
+  const cancel = () => api.cancelAtPeriodEnd("sub_A", "cancel_1");
+  for (const args of [["sub_A/../B", "id"], ["pay_A", "id"], ["sub_A", "bad key"], ["sub_A"]])
+    await assert.rejects(api.cancelAtPeriodEnd(...args), /invalid_dodo_request/);
+  assert.equal(calls.length, 0);
+  await cancel();
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].method, "PATCH");
+  assert.equal(calls[0].url, "https://test.dodopayments.com/subscriptions/sub_A");
+  assert.equal(calls[0].headers["Idempotency-Key"], "cancel_1");
+  assert.equal(calls[0].redirect, "error");
+  assert.deepEqual(JSON.parse(calls[0].body), { cancel_at_next_billing_date: true });
+  for (const message of ["dodo_unavailable", "dodo_unavailable", "change_rejected", "dodo_response", "dodo_response"])
+    await assert.rejects(cancel(), { message });
+  assert.equal(calls.length, 6);
 });

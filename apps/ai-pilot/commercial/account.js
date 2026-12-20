@@ -10,6 +10,8 @@ import { workPanel, populateModels } from "./work-ui.js";
 import { accountLookup } from "./account-lookup-ui.js";
 import { checkoutActionLabel, checkoutDestination, checkoutPendingCopy, checkoutProviderName, checkoutResumeLabel } from "./dodo-checkout-ui.js";
 import { planPicker } from "./plan-picker.js";
+import { renderPromotionAdmin } from "./promotion-admin.js";
+import { renderBillingSettings } from "./billing-settings.js";
 billingLanguage();
 const el = (id) => document.getElementById(id);
 const usd = (n) =>
@@ -41,6 +43,9 @@ const errors = {
   work_changed: t("Bước này đã gửi hoặc trạng thái công việc thay đổi.", "This step was already submitted or the task changed."),
   rate_limit: t("Đã đạt giới hạn lượt gọi trong một phút. Hãy chờ trước khi tiếp tục.", "You have reached the request limit. Wait a minute and try again."),
   invalid_draft: t("Nội dung quá dài hoặc chưa hợp lệ. Rút ngắn yêu cầu hoặc bắt đầu việc mới.", "Shorten the request or start a new task."),
+  promo_unavailable: t("Mã ưu đãi đã thay đổi hoặc hết hiệu lực. Hãy kiểm tra lại.", "This promotion changed or expired. Review your code."),
+  invalid_promotions: t("Hãy kiểm tra mã, thời gian và giới hạn của từng chiến dịch.", "Check each campaign’s code, dates and limits."),
+  stale_promotions: t("Chiến dịch đã thay đổi. Hãy tải lại trước khi lưu.", "Campaigns changed. Refresh before saving."),
   stale_catalog: t("Danh mục đã thay đổi. Hãy cập nhật và kiểm tra lại trước khi chọn gói.", "Pricing has changed. Refresh and review the new terms before choosing a plan."),
   renewal_shortfall: t("Tạm ngừng nhận đơn mới và nâng gói. Hạn mức đã mua không thay đổi.", "New orders and upgrades are paused. Your existing allowance is unchanged."),
   sale_paused: t("Gói đang tạm dừng bán.", "This plan is temporarily unavailable."),
@@ -78,6 +83,11 @@ const errors = {
   dodo_unavailable: t("Chưa kết nối được với Dodo. Kiểm tra lại trạng thái trước khi thử tiếp.", "Dodo is unavailable. Check your subscription before retrying."),
   change_pending: t("Đang xác nhận thay đổi với Dodo. Hãy cập nhật trạng thái.", "Confirming the change with Dodo. Refresh to check its status."),
   change_rejected: t("Dodo từ chối thay đổi này. Hãy cập nhật và kiểm tra lại thuê bao.", "Dodo declined this change. Refresh and check your subscription."),
+  cancellation_pending: t("Đang chờ Dodo xác nhận huỷ gói. Kiểm tra trạng thái trong mục Thanh toán.", "Waiting for Dodo to confirm cancellation. Check the status in Billing."),
+  keep_plan_first: t("Chọn Giữ gói trước khi huỷ gói.", "Choose Keep before cancelling your plan."),
+  upgrade_quote_changed: t("Số tiền đã thay đổi. Hãy xem lại báo giá mới trước khi xác nhận.", "The price changed. Review the updated quote before confirming."),
+  upgrade_pending: t("Đang chờ Dodo xác nhận nâng cấp. Hãy cập nhật trạng thái trước khi thử lại.", "Waiting for Dodo to confirm the upgrade. Refresh to check the status before retrying."),
+  upgrade_review: t("Chưa xác minh được tổng tiền nâng cấp. Hãy cập nhật trạng thái.", "We couldn’t verify the upgrade total. Refresh to check the status."),
   checkout_domain: t("Chưa mở được trang thanh toán. Kiểm tra đơn trước khi tiếp tục.", "Checkout could not open. Check your order before continuing."),
   checkout_in_review: t("Đơn đang chờ kiểm tra. Không thanh toán lại.", "Your payment is under review. Do not pay again."),
 };
@@ -95,20 +105,69 @@ const picker = planPicker({
   node, t, price: planPrice, modal: el("orderReview"), api, checkout: checkoutRequest,
   navigate: url => location.assign(url), refresh, notify: msg, invalid: errors.checkout_domain,
 });
+let pendingUpgrade, upgradeCheck;
+function stopUpgradeChecks() {
+  if (!upgradeCheck) return;
+  clearTimeout(upgradeCheck.timer);
+  upgradeCheck.controller.abort();
+  upgradeCheck = undefined;
+}
+function watchUpgrade() {
+  stopUpgradeChecks();
+  if (!pendingUpgrade || !view || el("logout").disabled || el("member").hidden ||
+      (el("planHub").hidden && el("billingHub").hidden)) return;
+  const subscriptionView = pendingUpgrade;
+  const hash = location.hash;
+  const watch = { controller: new AbortController() };
+  upgradeCheck = watch;
+  const current = () => upgradeCheck === watch && hash === location.hash && view && !el("member").hidden;
+  // Dodo can confirm a plan change more than a minute after its POST.
+  const delays = [1500, 2500, 4000, 6000, 10000, 15000, 15000, 20000, 30000, 30000];
+  function schedule(attempt) {
+    watch.timer = setTimeout(async () => {
+      if (!current()) return;
+      let settled = false;
+      try {
+        const result = await api("upgrade-status", { subscriptionView }, undefined, watch.controller.signal);
+        settled = result.pending === false;
+      } catch (error) {
+        if (!current()) return;
+        settled = error.code === "subscription_changed";
+        if (error.code === "upgrade_review") return msg(error.message);
+      }
+      if (!current()) return;
+      if (settled) {
+        const ticket = epoch;
+        try { await refresh(subscriptionView); }
+        catch (error) { if (ticket === epoch && hash === location.hash) msg(error.message); }
+      } else if (attempt + 1 < delays.length) schedule(attempt + 1);
+      else msg(errors.upgrade_pending);
+    }, delays[attempt]);
+  }
+  schedule(0);
+}
 function planScreen() {
   const hub = el("planHub");
+  const billing = el("billingHub");
   const visible = hub.hasChildNodes() && (location.hash === "#plans" || (returned && !location.hash));
   hub.hidden = !visible;
+  billing.hidden = !(billing.hasChildNodes() && location.hash === "#billing");
   el("member").classList.toggle("show-plans", visible);
+  el("member").classList.toggle("show-billing", !billing.hidden);
+  watchUpgrade();
 }
 window.addEventListener("hashchange", () => {
   if (!dodoPage || el("member").hidden) return;
+  picker.close();
   planScreen();
-  const heading = el("member").querySelector(el("planHub").hidden ? ".row h1" : "#planHub h1");
+  if (location.hash === "#history") return;
+  const heading = el("member").querySelector(!el("planHub").hidden ? "#planHub h1" :
+    !el("billingHub").hidden ? "#billingHub h1" : ".row h1");
   heading.tabIndex = -1;
   heading.focus();
   window.scrollTo(0, 0);
 });
+window.addEventListener("pagehide", stopUpgradeChecks);
 let checkoutTimer,
   polls = 0,
   latestRefresh = 0;
@@ -117,12 +176,16 @@ let view,
 const channel = typeof BroadcastChannel === "function" ? new BroadcastChannel("startupbot-commercial") : null;
 function clearView() {
   clearTimeout(checkoutTimer);
+  pendingUpgrade = undefined;
+  stopUpgradeChecks();
   checkingCheckout = false;
   latestRefresh++;
   epoch++;
   view = undefined;
   picker.close();
   el("planHub").replaceChildren();
+  el("billingHub").replaceChildren();
+  el("billingLink").hidden = true;
   planScreen();
   el("managedTerms").replaceChildren();
   el("member").hidden = true;
@@ -158,23 +221,30 @@ function handleExpired(error) {
 }
 async function checkoutRequest(path, data) {
   const ticket = epoch;
+  const hash = location.hash;
+  let result;
   try {
-    return await api(path, data);
+    result = await api(path, data);
   } catch (error) {
+    if (error.code === "promo_unavailable" || (path === "manage" && data.action === "upgrade" &&
+        error.code === "upgrade_quote_changed")) throw error;
     if (ticket === epoch && view) {
       handleExpired(error);
       await refresh();
     }
     throw error;
   }
+  if (path === "manage" && ticket === epoch && view && hash !== location.hash) await refresh();
+  return result;
 }
-async function api(path, data = {}, onDelta) {
+async function api(path, data = {}, onDelta, signal) {
   const ticket = epoch;
   const response = await fetch("/" + path, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ ...data, view }),
     redirect: "error",
+    signal,
   });
   let result;
   if (onDelta && response.headers.get("content-type")?.startsWith("application/x-ndjson")) {
@@ -204,7 +274,7 @@ async function api(path, data = {}, onDelta) {
       await reader.cancel().catch(() => {});
     }
   } else result = await response.json();
-  if (ticket !== epoch) throw new Error(t("Phiên đã thay đổi.", "Your session has changed."));
+  if (ticket !== epoch || signal?.aborted) throw new Error(t("Phiên đã thay đổi.", "Your session has changed."));
   if (result.error === "view_changed") {
     clearView();
     location.reload();
@@ -248,6 +318,7 @@ const fields = (id) => Object.fromEntries(new FormData(el(id)));
 const authNotice = el("loginStatus");
 billingLogin({ el, api, channel, authNotice });
 bind(el("logout"), async () => {
+  stopUpgradeChecks();
   const result = await api("logout");
   clearView();
   channel?.postMessage("changed");
@@ -390,7 +461,7 @@ function referralSettings(root, terms, plans, control) {
   node(
     section,
     "p",
-    "10% giá chưa thuế. Thay đổi áp dụng cho lượt xác nhận mới. Bỏ chọn phương thức để dừng ghi nhận chi trả theo phương thức đó.",
+    "Hoa hồng tính trên số tiền thực trả trước thuế sau khi trừ phần gói cũ và khuyến mãi. Thay đổi áp dụng cho lượt xác nhận mới. Bỏ chọn phương thức để dừng ghi nhận chi trả theo phương thức đó.",
   );
   function field(label, value, kind = "number") {
     const input = node(node(section, "label", label), "input", "");
@@ -399,7 +470,14 @@ function referralSettings(root, terms, plans, control) {
     else input.value = value;
     return input;
   }
-  const periodCount = field("Số kỳ tính từ lần trả đầu tiên, gồm gia hạn (1–120)", terms.periods);
+  if (terms.version === 1) node(section, "p", t(
+    "Trên hệ thống thật, hãy chọn gói và lưu chính sách trước khi nhận lượt giới thiệu đầu tiên.",
+    "For live referrals, select eligible plans and publish the policy before accepting the first referral."));
+  node(section, "small", t("Chi phí có thể vượt doanh thu nếu cộng hoa hồng, ngân sách AI, phí thanh toán và ưu đãi. Chỉ ghi nhận khoản đã chi ngoài hệ thống.",
+    "Commissions, AI costs, payment fees and promotions can exceed revenue. Record only payouts already made externally."));
+  const rate = field("Hoa hồng cho lượt giới thiệu mới (%)", (terms.basisPoints ?? 1000) / 100);
+  Object.assign(rate, { name: "referralPercent", min: "0.01", max: "100", step: "0.01", required: true });
+  const periodCount = field("Số kỳ tính từ lần trả đầu tiên, gồm nâng gói và gia hạn (1–120)", terms.periods);
   const days = field("Số ngày chờ xét duyệt", terms.holdDays);
   const minimum = field("Chi trả tối thiểu mỗi đợt (cent USD)", terms.minimumCents);
   const review = field("Yêu cầu xác nhận kiểm tra gian lận", terms.fraudReview, "checkbox");
@@ -415,8 +493,9 @@ function referralSettings(root, terms, plans, control) {
   const eligible = selects(plans.map(({ id, name }) => [id, name]), terms.eligiblePlans);
   const selected = (entries) => entries.filter(([, input]) => input.checked).map(([id]) => id);
   action(section, "Lưu phiên bản mới", () =>
-    control("policy", terms.version, {
+    rate.reportValidity() && control("policy", terms.version, {
       terms: {
+        basisPoints: Math.round(rate.valueAsNumber * 100),
         periods: periodCount.valueAsNumber,
         renewals: periodCount.valueAsNumber > 1,
         holdDays: days.valueAsNumber,
@@ -438,6 +517,14 @@ function catalogSettings(root, data, control) {
     data.billingProvider === "dodo" ? "Giá tháng bằng USD được đối chiếu với sản phẩm trên Dodo. Thay đổi chỉ áp dụng cho hợp đồng mới." :
     "Điều kiện mới chỉ áp dụng cho hợp đồng mới. Dừng bán cũng chặn chuyển vào gói. Tạo giá tháng USD mới trên cùng sản phẩm Paddle trước khi đổi giá. Giữ giá cũ cho hợp đồng hiện tại. Không bao gồm cloud.",
   );
+  let budget;
+  if (plans.length && plans.every(p => p.version === "ai-v2" && Number.isSafeInteger(p.aiBps))) {
+    budget = node(node(section, "label", t("Ngân sách AI cho hợp đồng mới (%)", "AI budget for new contracts (%)")), "input", "");
+    Object.assign(budget, { type: "number", name: "aiPercent", step: "0.01", min: "0.01", max: "100",
+      required: true, value: String(plans[0].aiBps / 100) });
+    node(section, "small", t("Tính trên giá sau ưu đãi trước thuế, trừ chiến dịch được bù ngân sách. Phí và hoa hồng sẽ trừ vào phần còn lại.",
+      "Based on the discounted subtotal before tax, except for funded campaigns. Fees and commissions come from the remainder."));
+  }
   const rows = plans.map((p) => {
     const group = node(section, "fieldset", "");
     node(group, "legend", p.id + " · $" + p.amount / 100 + "/tháng · AI " + usd(p.allowance));
@@ -448,7 +535,7 @@ function catalogSettings(root, data, control) {
       else input.value = value ?? "";
       return input;
     }
-    rateEditor(group, p, (rate) => control("rate", revision, { rate }), { node, action, provider: data.billingProvider });
+    rateEditor(group, p, (rate) => control("rate", revision, { rate }), { node, action, provider: data.billingProvider, commissionBps: data.policy?.basisPoints });
     const name = field("Tên gói", p.name, "text");
     const available = field("Mở bán", p.available, "checkbox");
     const follow = field("Tất cả mô hình tương thích của workspace, kể cả mô hình mới", p.models.includes("*"), "checkbox");
@@ -484,9 +571,11 @@ function catalogSettings(root, data, control) {
       weekly: weekly(),
     });
   });
-  action(section, "Lưu phiên bản danh mục mới", () =>
-    control("catalog", revision, { plans: rows.map((read) => read()) }),
-  );
+  action(section, "Lưu phiên bản danh mục mới", () => {
+    if (budget && !budget.reportValidity()) return;
+    return control("catalog", revision, { plans: rows.map(read => read()),
+      ...(budget ? { aiBps: Math.round(budget.valueAsNumber * 100) } : {}) });
+  });
 }
 function renderAdmin(data) {
   const root = el("admin");
@@ -622,10 +711,12 @@ function renderAdmin(data) {
     const actionName = item.paused ? "resume" : "pause";
     action(root, (item.paused ? "Bật " : "Tạm dừng ") + item.scope, () => control(actionName, item.scope));
   }
+  renderPromotionAdmin({ root, commissionBps: data.policy?.basisPoints, policy: data.promotions, aiBps: data.catalog.plans[0]?.aiBps, node, t, notify: msg,
+    submit: ({ revision, campaigns }) => control("promotions", revision, { campaigns }) });
   catalogSettings(root, data, control);
   if (data.payosRates) payosRateSettings(root, data.payosRates, data.catalog.revision, control, node, action);
   if (data.notices) noticeSettings(root, data.notices, { node, action, control });
-  if (data.environment !== "live" && data.policy) {
+  if (data.policy) {
     referralSettings(root, data.policy, data.catalog.plans, control);
     commissionQueue(root, { node, action, bind, api, control, cents });
   }
@@ -726,12 +817,16 @@ function offerCard(parent, p) {
   if (!p.available) node(card, "p", t("Tạm dừng bán mới", "Unavailable for new orders"));
   return card;
 }
-async function refresh() {
+async function refresh(checkedUpgrade) {
   clearTimeout(checkoutTimer);
+  stopUpgradeChecks();
+  pendingUpgrade = undefined;
   const request = ++latestRefresh;
   const a = await api("account");
   if (request !== latestRefresh) return;
   picker.close();
+  if (!a.upgradePending && [errors.upgrade_pending, errors.upgrade_review].includes(el("notice").textContent)) msg("");
+  if (!a.cancellationPending && el("notice").textContent === errors.cancellation_pending) msg("");
   const isDodo = a.billingProvider === "dodo";
   const paymentProvider = checkoutProviderName(a.billingProvider, a.environment);
   if (!a.paddlePending) checkingCheckout = false;
@@ -768,7 +863,9 @@ async function refresh() {
       none: t("Chưa đăng ký", "No subscription"),
     }[a.state] ?? a.state,
   );
-  const renewal = a.payos?.prepaid || a.subscribed === false || a.state === "canceled" || (a.state === "active" && a.scheduledAction === "cancel")
+  const renewal = a.cancellationPending ? errors.cancellation_pending
+    : a.upgradePending ? errors.upgrade_pending
+    : a.payos?.prepaid || a.subscribed === false || a.state === "canceled" || (a.state === "active" && a.scheduledAction === "cancel" && !a.renew)
     ? t("Không tự gia hạn", "Auto-renewal off")
     : a.scheduledAction === "pause"
       ? t("Đã hẹn tạm dừng. Gói có thể tự hoạt động lại.", "A pause is scheduled. Your plan may resume automatically.")
@@ -837,7 +934,7 @@ async function refresh() {
       node(summary, "p", t("Đang đối soát ", "Reconciling ") + usd(g.pending) + t(". Phần này đang tạm giữ trong hạn mức.", ". This amount is on hold."));
     renderAllowanceNotice(summary, pct, node, g.noticeAt);
     if (a.planChangePending) node(summary, "p", errors.change_pending);
-    else if (a.renew) {
+    else if (a.renew && !a.cancellationPending && !a.upgradePending) {
       const next = a.plans.find(p => p.id === (a.nextPlan ?? g.plan));
       const label = a.nextPlan ? t("Đã yêu cầu chuyển sang ", "Requested for next period · ") : t("Gia hạn với ", "Renew with ");
       if (next) node(summary, "p", label + monthlyTerms(next));
@@ -861,12 +958,21 @@ async function refresh() {
   el("choose").hidden = !!waiting || (a.subscribed && !a.restart) || a.accepting === false || !a.plans.some(p => p.available);
   const current = () => ticket === epoch && accountView === view;
   const hub = el("planHub");
+  const billing = el("billingHub");
   hub.replaceChildren();
+  billing.replaceChildren();
+  el("billingLink").hidden = true;
   if (isDodo) el("choose").hidden = true;
   if (isDodo && !waiting && !a.admin) {
-    picker.show(hub, a, current, returned);
+    picker.show(hub, a, () => current() && !hub.hidden, returned);
+    renderBillingSettings({
+      root: billing, a, node, t, price: planPrice, modal: el("orderReview"), api, checkout: checkoutRequest,
+      refresh, current: () => current() && !billing.hidden && location.hash === "#billing", notify: msg,
+    });
+    if (a.upgradePending && a.subscriptionView !== checkedUpgrade) pendingUpgrade = a.subscriptionView;
     el("choose").hidden = false;
-    el("choose").textContent = t("Gói AI và thanh toán", "AI plans and billing");
+    el("choose").textContent = t("Gói AI", "AI plans");
+    el("billingLink").hidden = false;
   }
   planScreen();
   if (waiting) {
@@ -924,8 +1030,6 @@ async function refresh() {
   }
   const payosPending = a.payos?.pending;
   const payosPrepaid = a.payos?.prepaid === true;
-  if (isDodo && a.subscribed && !payosPrepaid)
-    node(summary, "p", t("Quản lý hoặc hủy thuê bao từ biên lai do " + paymentProvider + " gửi.", "Manage or cancel your subscription from the receipt sent by " + paymentProvider + "."));
   const paddlePayments = a.payments.some((payment) => payment.currency !== "VND");
   const hasPaddleBilling = !isDodo && a.subscribed && (!a.payments.length || paddlePayments);
   if (!isDodo && !payosPending && !payosPrepaid && (hasPaddleBilling || paddlePayments)) {
@@ -999,15 +1103,16 @@ async function refresh() {
   }
   const ref = el("referral");
   ref.replaceChildren();
-  ref.parentElement.hidden = a.environment === "live";
+  ref.parentElement.hidden = a.environment === "live" && !a.code && !a.referrals.length;
   if (a.code) node(ref, "p", location.origin + "/?ref=" + a.code);
+  if (!a.code && a.referrals.length) node(ref, "p", t("Đang tạm dừng giới thiệu mới.", "New referrals are paused."));
   const terms = a.referralTerms;
-  node(
+  if (a.code) node(
     ref,
     "p",
     "Lượt giới thiệu mới · Chính sách " +
       terms.version +
-      " · 10% doanh thu đủ điều kiện trong " +
+      " · " + (terms.basisPoints ?? 1000) / 100 + "% số tiền thực trả đủ điều kiện trước thuế trong " +
       terms.periods +
       " kỳ đầu. Gói áp dụng · " +
       (terms.eligiblePlans.join(", ") || "tạm dừng") +
@@ -1020,14 +1125,16 @@ async function refresh() {
   if (a.referrals.length) node(ref, "p", "Mỗi đợt chi chỉ cộng các khoản đã duyệt cùng phiên bản chính sách.");
   for (const row of a.referrals) commissionRow(ref, row);
   const code = new URLSearchParams(location.search).get("ref");
-  if (a.environment !== "live" && code && !a.attributed && a.state === "none")
+  if (a.code && code && !a.attributed && a.state === "none")
     action(ref, "Xác nhận người giới thiệu", async () => {
       await api("referral", { code, version: terms.version });
       await refresh();
     });
   const history = el("history");
   history.replaceChildren();
-  for (const p of a.payments) renderReceipt(history, p);
+  el("historyTitle").textContent = billing.hasChildNodes() ? t("Lịch sử sử dụng", "Usage history")
+    : t("Lịch sử thanh toán và sử dụng", "Payments and usage");
+  if (!billing.hasChildNodes()) for (const p of a.payments) renderReceipt(history, p);
   renderUsage(node(history, "section", ""), a.usage, { node, usd, date });
   el("ops").hidden = !a.admin;
   if (a.admin) renderAdmin(await api("admin"));

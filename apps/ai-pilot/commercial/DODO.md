@@ -4,9 +4,9 @@ The service defaults to Paddle for legacy configurations. A Dodo deployment need
 
 ## Six monthly products
 
-Use one recurring SaaS product per plan, in the same Dodo business and environment. Set USD prices before tax, billing frequency 1 Month and subscription duration 20 Year (Dodo's long-running subscription setting). Disable trials, discounts, purchasing power parity, localized pricing and add-ons. Keep the actual product IDs in the private AI configuration. These example IDs are placeholders.
+Use one recurring SaaS product per plan, in the same Dodo business and environment. Set USD prices before tax, billing frequency 1 Month and subscription duration 20 Year (Dodo's long-running subscription setting). Disable trials, standing product discounts, purchasing power parity, localized pricing and add-ons. Keep the actual product IDs in the private AI configuration. These example IDs are placeholders.
 
-| Plan | USD per month | Internal AI cost ceiling in USD |
+| Plan | USD per month | Initial AI ceiling at 80% (USD) |
 | --- | ---: | ---: |
 | Starter | 10 | 8 |
 | Plus | 20 | 16 |
@@ -57,18 +57,148 @@ retired only after a provider check. Never treat a return URL as a receipt.
 Allow the service to read subscriptions and to call these endpoints on the
 same Dodo business only.
 
-- `POST /subscriptions/{id}/change-plan` schedules both upgrades and
-  downgrades at `next_billing_date`. Pair it with `full_immediately` and
+- A higher monthly price starts a fresh month upon successful payment. Use
+  the [Dodo preview](https://docs.dodopayments.com/api-reference/subscriptions/preview-change-plan)
+  before showing the bill and again before confirmation. Send the identical
+  plan and discount using `effective_at=immediately`, `full_immediately` and
+  `prevent_change` to the existing subscription.
+- A lower price takes effect on the next successful renewal only.
+  `POST /subscriptions/{id}/change-plan` schedules a downgrade at
+  `next_billing_date`. Pair it with `full_immediately` and
   `prevent_change` as specified in the [Dodo API](https://docs.dodopayments.com/api-reference/subscriptions/change-plan).
   Nothing is charged at selection. A failed change can renew the old plan.
 - `DELETE /subscriptions/{id}/change-plan/scheduled` keeps the current
   product. The customer must explicitly confirm Keep. An uncertain Keep can
   be retried by the customer after a fresh read of that exact schedule.
   The background worker only reads the provider.
+- Grant the runtime credential permission to
+  [update a subscription](https://docs.dodopayments.com/api-reference/subscriptions/patch-subscriptions).
+  For end-of-period cancellation, `PATCH /subscriptions/{id}` sends only
+  `{"cancel_at_next_billing_date":true}`. The service checks the exact
+  subscription, customer, order, product, price and paid window before
+  sending and again with an independent GET. It issues no refund or
+  immediate termination. A scheduled switch requires an explicit Keep
+  first. Resolve an unconfirmed switch before cancellation.
 
-Reserve the larger budget before scheduling. Keep the original key until
-the paid period ends. The next key requires a verified, contiguous payment
-for the same subscription and product or the exact saved switch target.
+Existing subscribers can stop renewal while sales are paused or updated
+usage terms await acceptance. A confirmed cancellation leaves the current
+allowance and key usable through the paid period and releases the next
+renewal reserve. Continue processing `subscription.updated`,
+`subscription.cancelled` and `subscription.expired` notifications.
+
+If confirmation is unavailable, the account shows a pending cancellation.
+Renewal may still occur. Keep the reserve and check status with the signed-in
+account's `POST /cancellation-status`. This endpoint and the worker only
+read Dodo. An explicit retry requires a fresh account view, checks the same
+paid period and reuses the request key. Dodo [keeps PATCH keys for 24 hours](https://docs.dodopayments.com/api-reference/idempotency).
+Verify the current subscription before every retry. A paid renewal supersedes any
+unconfirmed request for the previous period. Review that payment and its
+renewal status before taking further action.
+
+## Configure a promotion
+
+Start with all campaigns disabled. In the operator account open **Promo codes**,
+set a unique code, a start and end in local time, eligible plans, new sales
+and/or upgrades, total uses and a per-buyer cap. Set a percent or a fixed
+number of US cents. The final subtotal must be at least $1. Save a paused
+campaign first and check its estimated margin. Reopen to activate or pause.
+A new revision preserves past redemptions. An upgrade quote holds no slot
+until confirmation. Checkout reserves a slot when creating the order.
+Reservations survive retries. Only a verified failure or expiration releases
+a slot. An unresolved charge stays reserved while the worker reads it back.
+
+The provider receives a unique single-use discount for the initial invoice,
+restricted to the product and to the customer when a provider customer ID
+exists. On a first purchase without an existing ID, the hosted form can show
+the provider-generated code. The service verifies the order, session, code
+ID, subscription and exact paid amount before issuing the allowance.
+A renewal uses the pinned monthly price with no promotion. The marketing
+code stays in StartupBot. Keep provider IDs and codes out of public pages.
+
+The catalog editor sets the AI percentage for new contracts. Existing contracts
+retain their revision, including at renewal and on a plan change. By default
+the first allowance uses the monthly list price less the marketing discount
+at the contract rate. The transferred credit has already funded its share.
+The marketing funding option covers the discount from a separate company
+budget and lets the customer use the full allowance. Neither option gives
+credit for the marketing discount on a later upgrade.
+
+Live Dodo referrals default to off. To offer them set the private configuration
+field `dodo.referrals` to true and publish an operator referral policy.
+Select a commission percentage, eligible plans, paid periods, review delay and payout
+methods. One eligible period covers only the first charge. Renewals and
+immediate upgrades each count as another paid period. A campaign permits
+a referral by default. Uncheck that option to exclude referred buyers from
+the campaign. The signed-up referral keeps its policy and percentage even
+if the operator changes the rate later. The commission defaults to 10%
+and uses the actual subtotal after both
+deductions and before tax. It never increases the buyer’s price.
+Review and record external payments separately. No money is sent by the app.
+
+For example, $200 less $50 in unused value leaves $150. A 10% promotion
+takes off $15. At a sample tax rate of 10% the total is $148.50 and the
+eligible commission is $13.50. At an 80% AI rate the first allowance is
+$148, comprising $40 of previously funded value and $108 newly funded.
+The next full renewal restores $160. Verify the campaign estimate with
+actual fees before publishing. Enabling both incentives can cause a loss.
+
+## How an immediate upgrade is billed
+
+Use the price and allowance of the customer's current catalog revision.
+Compute both remaining fractions using the exact period timestamps and
+settled usage across all seven-day windows. Wait for in-flight AI requests
+to settle. Opening a new week has no charge of its own. Different models
+consume different amounts of the same metered allowance.
+
+```text
+unused_time  = (end - quoted_at) / (end - start)
+unused_AI    = (monthly_allowance - consumed) / monthly_allowance
+paid_value   = old_price_cents - prior_campaign_discount
+credit_cents = floor(paid_value × min(unused_time, unused_AI))
+remainder    = new_price_cents - credit_cents
+discount     = floor(remainder × campaign_bps / 10000) or fixed cents
+subtotal     = remainder - discount
+due_today    = subtotal + provider_tax_on_subtotal
+```
+
+With Pro at $50, half of its $40 internal allowance consumed and 8 days
+elapsed out of 28, the unused portion is $25. Max costs $200 for a fresh
+month. The buyer pays $175 before tax, or $192.50 where Dodo returns 10%
+tax. Its next renewal is $200 plus applicable tax. The $20 remaining AI
+budget and 80% of the $175 subtotal fund $160 for the new month. Each
+previous period is closed exactly once. The same rule applies to every
+upgrade in a chain. The prior grant's original end is retained for receipts.
+
+Grant the service permission to verify and create a [flat discount](https://docs.dodopayments.com/api-reference/discounts/create-discount)
+when either deduction is positive. An upgrade combines both deductions in
+one private discount scoped to the existing customer, one product, one
+redemption and one cycle. The billing UI shows each deduction separately.
+Disable general coupon entry in [hosted checkout](https://docs.dodopayments.com/api-reference/checkout-sessions/create). The two-minute review shows the monthly price, credit, tax,
+total and expected renewal. If usage, tax or price changes, show a fresh
+bill and obtain a new confirmation. The preview's future amount includes
+tax. The actual recurring subscription amount excludes it.
+
+Reserve the new allowance and its renewal before dispatch. A timeout
+leaves the request pending. Check the payment and subscription via signed
+notifications or read-only status queries. Reconcile the merchant, customer,
+order, transaction, discount, charge, tax, plan and period before switching
+keys. Do not retry a charge from a worker. A refund or dispute on the
+original payment also freezes dependent discounted grants up to the first
+independent payment.
+
+The private contribution estimate uses [Dodo card pricing](https://dodopayments.com/pricing)
+and [pooled OpenRouter card funding](https://openrouter.ai/docs/faq).
+It assumes 6% of the tax-inclusive charge plus $0.40 and a 5.5% funding fee
+on the incremental AI budget. Keep funding purchases large enough to avoid
+the $0.80 minimum affecting this estimate. The estimate excludes support,
+foreign exchange, chargebacks and other overhead. It never changes a quote
+or restricts a buyer. Recurring 10% commissions can exceed the remaining
+margin at full utilization. Inspect actual fees and referral policy before
+enabling additional recurring incentives.
+
+For a downgrade the original key remains valid until the paid period
+ends. The next key requires a verified, contiguous payment for the same
+subscription and product or the exact saved switch target.
 After timeouts, inspect pending changes and review events before retrying.
 A missing schedule by itself cannot release the reservation. Do not remove
 a pending intent or create a second subscription to repair a failed read.
@@ -89,6 +219,6 @@ Pause checkout for rollback. Keep webhook ingestion and reconciliation available
 
 When upgrading the previous six-plan catalog, create fresh monthly products for Max at $200 and Ultra at $500. Set each product’s `metadata.plan` to its lowercase plan ID and replace the corresponding IDs in `dodo.products`. Keep the old products for subscriptions already sold. A subscriber with an earlier catalog can keep or renew the current product. A target without a matching product and price is unavailable for a new switch. A mismatched plan tag or price blocks checkout. Run `node check-staging.mjs` against an existing Test ledger to verify the incoming offers before startup. Startup creates one new catalog revision, preserving historical contracts, custom rates and sale controls.
 
-Create a fresh product ID for each price change, then publish the new ID and price in the admin catalog. Read-back checks happen before publication. The 80% budget is computed from the verified price and historical terms stay pinned. The ledger supplies seven-day windows including a prorated last interval. Keep provider IDs, URLs and secrets out of user-editable application settings.
+Create a fresh product ID for each price change, then publish the new ID and price in the admin catalog. Read-back checks happen before publication. The configured budget percentage defaults to 80% of the verified price. Historical terms stay pinned. The ledger supplies seven-day windows including a prorated last interval. Keep provider IDs, URLs and secrets out of user-editable application settings.
 
 A future Stripe adapter can implement the hosted-billing.mjs interface for checkout, session status, signed events, payment facts and subscription facts. Add Stripe's own credential checks, origin allowlist and tests. Keep the existing Dodo ledger and webhooks serving existing subscriptions until migration is verified. Do not retarget a ledger by changing the provider string or bill a customer on both systems. A payment-method transfer requires provider support or new customer authorization.

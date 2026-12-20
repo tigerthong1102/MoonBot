@@ -61,6 +61,11 @@ async function payment(api, id) {
     id: p.payment_id, currency: p.currency, subscription, customer: p.customer.customer_id,
     session: p.checkout_session_id, order: p.metadata?.order,
     amount: p.total_amount - tax, tax, start: Date.parse(period.starts_at), end: Date.parse(period.ends_at),
+    ...(p.charge_type === "plan_change" && p.metadata?.upgrade ? { upgrade: p.metadata.upgrade } : {}),
+    ...(p.charge_type === "plan_change" || p.discount_id || p.discounts?.length ? {
+      discountId: p.discount_id ?? p.discounts?.[0]?.discount_id ?? null,
+      discounts: p.discounts?.map(d => d.discount_id) ?? [],
+    } : {}),
     renewal: p.charge_type !== "new", planChange: p.charge_type === "plan_change",
   };
 }
@@ -111,8 +116,8 @@ export function dodoBilling(s, config, api) {
     canSchedule: plan => plan.version === "ai-v2" && (!!plan.price ||
       commercialPlans.some(p => p.id === plan.id && p.amount === plan.amount)),
     offer: (plan) => verifyDodoOffer(api, config, plan),
-    start: ({ order, email, product, customerId }) => api.checkout({
-      productId: product, metadata: { order }, email, customerId, idempotencyKey: order,
+    start: ({ order, email, product, customerId, discountCode }) => api.checkout({
+      productId: product, metadata: { order }, email, customerId, idempotencyKey: order, discountCode,
       returnUrl: config.origin + "/?checkout=returned",
     }),
     async session(id) {
@@ -123,8 +128,22 @@ export function dodoBilling(s, config, api) {
         expired: Date.now() >= Date.parse(status.created_at) + 25 * 3600000,
       };
     },
+    discount: (q, customer) => api.upgradeDiscount(q, customer),
+    previewUpgrade: (id, q) => api.previewUpgrade(id, q),
+    upgrade: (id, q) => api.upgrade(id, q),
+    upgradePayment: (id, key) => api.upgradePayment(id, key),
+    async failedUpgrade(id, q, customer, subscription) {
+      const p = await api.payment(id);
+      return p.subscription_id === subscription && p.customer?.customer_id === customer &&
+        p.charge_type === "plan_change" && p.metadata?.upgrade === q.request && p.metadata?.order === q.orderId &&
+        p.currency === "USD" && p.total_amount === q.amount + q.tax && (p.tax ?? 0) === q.tax &&
+        (p.discount_id ?? p.discounts?.[0]?.discount_id ?? null) === q.discountId &&
+        !p.is_multi_subscription && p.subscription_ids?.length === 1 && p.subscription_ids[0] === subscription &&
+        ["failed", "cancelled"].includes(p.status);
+    },
     schedule: (id, product, key) => api.schedulePlan(id, product, key),
     keep: (id, key) => api.keepPlan(id, key),
+    cancelAtPeriodEnd: (id, key) => api.cancelAtPeriodEnd(id, key),
   });
   async function reprice(actor, expected, rate, authorize) {
     const base = s.catalog.read().plans.find(p => p.id === rate?.plan);

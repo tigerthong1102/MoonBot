@@ -125,7 +125,7 @@ export async function prepareLiveAccount(s, raw, env, ai, http) {
       preflight,
       refreshOffers,
       newOrderLimit,
-      async checkout(owner, email, plan, authorize, revision) {
+      async checkout(owner, email, plan, authorize, revision, promotion) {
         check(owners.canCheckout(owner), "checkout_restricted");
         canDeliver(owner);
         const prior = s.contract(owner);
@@ -135,9 +135,21 @@ export async function prepareLiveAccount(s, raw, env, ai, http) {
           const user = await confirm();
           check(owners.canCheckout(owner), "checkout_restricted");
           return user;
-        }, revision);
+        }, revision, promotion);
       },
-      async manage(owner, action, plan, authorize, revision) {
+      async upgradeQuote(owner, plan, authorize, revision, promo) {
+        check(hosted, "not_available");
+        canDeliver(owner);
+        await preflight(plan, owner, "upgrade");
+        return payments.upgradeQuote(owner, plan, confirmDelivery(owner, authorize), revision, promo);
+      },
+      async manage(owner, action, plan, authorize, revision, selection) {
+        if (action === "upgrade") {
+          check(hosted, "not_available");
+          canDeliver(owner);
+          await preflight(plan, owner, "upgrade");
+          return payments.manage(owner, action, plan, confirmDelivery(owner, authorize), revision, selection);
+        }
         if (action === "change") {
           canDeliver(owner);
           const downgrade = downgradePeriod(owner, plan);

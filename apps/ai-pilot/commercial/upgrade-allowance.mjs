@@ -1,0 +1,70 @@
+import { randomUUID } from "node:crypto";
+import { Fault } from "../ledger.mjs";
+import { validAiBps } from "./catalog.mjs";
+
+function check(ok) {
+  if (!ok) throw new Fault(409, "upgrade_review");
+}
+
+export function upgradeCarryUsed(g, target, amount) {
+  check(Number.isSafeInteger(g.credits) && g.credits > 0 && Number.isSafeInteger(g.spent) && g.spent >= 0 &&
+    validAiBps(target?.aiBps) && Number.isSafeInteger(target.allowance) &&
+    Number.isSafeInteger(amount) && amount > 0 && Number.isSafeInteger(amount * target.aiBps));
+  return Math.max(0, target.allowance - Math.max(0, g.credits - g.spent) - amount * target.aiBps);
+}
+
+export function applyPaidUpgrade(s, adjustment) {
+  if (!s.db.isTransaction) return s.ledger.tx(() => applyPaidUpgrade(s, adjustment));
+  const { grantId, payment, subscription, plan, amount, tax, start, end, carryUsed = 0 } = adjustment;
+  check(typeof grantId === "string" && typeof payment === "string" && /^\S{1,256}$/.test(payment) &&
+    typeof subscription === "string" && subscription && Number.isSafeInteger(tax) && tax >= 0 &&
+    Number.isSafeInteger(start) && Number.isSafeInteger(end) && Number.isSafeInteger(carryUsed));
+  const prior = s.get(
+    `SELECT g.id,g.start,coalesce(next.previousEnd,g.end) AS end,p.plan,p.tax,c.subscription,
+       u.previousGrantId,u.amount,u.carryUsed
+     FROM grants g JOIN ai_periods p ON p.grantId=g.id JOIN ai_contracts c ON c.orderId=g.orderId
+     LEFT JOIN ai_paid_upgrades u ON u.grantId=g.id
+     LEFT JOIN ai_paid_upgrades next ON next.previousGrantId=g.id WHERE g.payment=?`, payment,
+  );
+  if (prior) {
+    check(prior.previousGrantId === grantId && prior.subscription === subscription && prior.plan === plan &&
+      prior.start === start && prior.end === end && prior.amount === amount && prior.tax === tax &&
+      prior.carryUsed === carryUsed);
+    return prior.id;
+  }
+
+  const now = Date.now();
+  check(start <= now && now < end);
+  const previous = s.get("SELECT owner FROM grants WHERE id=?", grantId);
+  const g = previous && s.current(previous.owner, start);
+  check(g?.id === grantId && g.start < start && !g.frozen && g.state === "active" && !g.pending);
+  const c = s.contract(g.owner);
+  check(c?.orderId === g.orderId && c.phase === "paid" && c.currency === "USD" &&
+    c.subscription === subscription && c.renew !== 0 && !c.scheduledAction &&
+    (!c.nextPlan || c.nextPlan === plan) &&
+    !s.get("SELECT 1 FROM grants WHERE owner=? AND id<>? AND end>?", g.owner, grantId, start));
+  const plans = s.catalog.read(g.revision).plans;
+  const from = plans.find(p => p.id === g.plan);
+  const target = plans.find(p => p.id === plan);
+  const promo = s.get("SELECT * FROM ai_promo_uses WHERE payment=?", payment);
+  const beforePromotion = amount + (promo?.amount ?? 0);
+  const priorPaid = from?.amount - (g.promoAmount ?? 0);
+  check(validAiBps(from?.aiBps) && target?.aiBps === from.aiBps && target.amount > from.amount && priorPaid > 0 &&
+    Number.isSafeInteger(amount) && amount > 0 &&
+    beforePromotion >= target.amount - priorPaid && beforePromotion <= target.amount &&
+    carryUsed === upgradeCarryUsed(g, target, beforePromotion));
+
+  const id = randomUUID();
+  s.run(`INSERT INTO ai_paid_upgrades(grantId,previousGrantId,payment,previousEnd,amount,carryUsed)
+         VALUES(?,?,?,?,?,?)`, id, grantId, payment, g.end, amount, carryUsed);
+  check(s.run("UPDATE grants SET end=? WHERE id=? AND end=?", start, grantId, g.end).changes);
+  const issued = s.grant(c, { payment, subscription, plan, start, end, tax, fee: null, invoice: null });
+  check(issued === id);
+  if (g.ceiling !== null)
+    s.run("UPDATE ai_periods SET ceiling=? WHERE grantId=?", Math.max(0, g.ceiling - g.spent), id);
+  s.audit("paid_upgrade", id, {
+    previousGrantId: grantId, previousEnd: g.end, payment, from: g.plan, plan, amount, carryUsed,
+    credits: target.allowance - carryUsed - (promo && !promo.funded ? promo.amount * target.aiBps : 0),
+  });
+  return id;
+}

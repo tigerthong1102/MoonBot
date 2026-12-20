@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { dodoUpgradeApi } from "./dodo-upgrades.mjs";
 import { Fault } from "../ledger.mjs";
 
 const record = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
@@ -92,11 +93,12 @@ export function createDodoApi({ environment = "sandbox", apiKey, webhookSecret, 
         signal: AbortSignal.timeout(12000),
         redirect: "error",
       });
+      // Dodo may return 409 while a keyed POST or PATCH is still running or its outcome is unknown.
       if (idempotencyKey && path.startsWith("/subscriptions/") &&
-          [400, 401, 403, 404, 409, 422].includes(response.status))
+          ([400, 401, 403, 404, 422].includes(response.status) || (method === "DELETE" && response.status === 409)))
         throw new Fault(409, "change_rejected");
       if (!response.ok) throw new Error();
-      if (method === "DELETE" && response.status === 204) return;
+      if (response.status === 204 && (method === "DELETE" || path.endsWith("/customers"))) return;
       data = await response.json();
     } catch (error) {
       if (error instanceof Fault && error.message === "change_rejected") throw error;
@@ -128,6 +130,7 @@ export function createDodoApi({ environment = "sandbox", apiKey, webhookSecret, 
     environment,
     businessId,
     webhook,
+    ...dodoUpgradeApi(request, businessId),
     async verifyWebhook({ id, url, events } = {}) {
       input(returnAddress(url) && Array.isArray(events) && events.length > 0);
       const required = [...events];
@@ -141,9 +144,10 @@ export function createDodoApi({ environment = "sandbox", apiKey, webhookSecret, 
         throw new Fault(503, "dodo_webhook_config");
       return true;
     },
-    async checkout({ productId, metadata, email, customerId, returnUrl, idempotencyKey } = {}) {
+    async checkout({ productId, metadata, email, customerId, returnUrl, idempotencyKey, discountCode } = {}) {
       input(matches(productId, productIdPattern) && validMetadata(metadata) &&
         (customerId === undefined ? matches(email, /^[^\s@]+@[^\s@]+$/) : matches(customerId, /^cus_[A-Za-z0-9_-]{1,124}$/)) &&
+        (discountCode === undefined || matches(discountCode, /^[A-Za-z0-9_-]{1,128}$/)) &&
         returnAddress(returnUrl) &&
         (idempotencyKey === undefined || matches(idempotencyKey, /^[!-~]{1,255}$/)));
       // Hosted sessions use Dodo's 24h default. confirm:true would shorten validity to 15 minutes.
@@ -152,6 +156,7 @@ export function createDodoApi({ environment = "sandbox", apiKey, webhookSecret, 
         customer: customerId === undefined ? { email } : { customer_id: customerId },
         metadata,
         billing_currency: "USD",
+        ...(discountCode ? { discount_codes: [discountCode] } : {}),
         feature_flags: {
           allow_currency_selection: false,
           allow_customer_editing_email: false,
@@ -190,6 +195,12 @@ export function createDodoApi({ environment = "sandbox", apiKey, webhookSecret, 
     async keepPlan(id, key) {
       input(matches(id, subscriptionIdPattern) && identifier(key));
       await request("/subscriptions/" + id + "/change-plan/scheduled", undefined, key, "DELETE");
+    },
+    async cancelAtPeriodEnd(id, key) {
+      input(matches(id, subscriptionIdPattern) && identifier(key));
+      const result = await request("/subscriptions/" + id, { cancel_at_next_billing_date: true }, key, "PATCH");
+      if (result.subscription_id !== id || ("business_id" in result && result.business_id !== businessId))
+        throw new Fault(503, "dodo_response");
     },
     verify(rawBody, headers, nowMs = Date.now()) {
       verifyDelivery(key, rawBody, headers, nowMs);

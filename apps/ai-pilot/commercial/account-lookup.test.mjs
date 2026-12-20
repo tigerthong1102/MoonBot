@@ -1,11 +1,14 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import test from "node:test";
+import { Ledger } from "../ledger.mjs";
 import { inferenceFixture } from "./inference-fixture.mjs";
 import { accountServer } from "./account.mjs";
+import { periods } from "./periods.mjs";
+import { applyPaidUpgrade } from "./upgrade-allowance.mjs";
 
-async function setup(t) {
-  const { s, ai } = inferenceFixture();
+async function setup(t, store) {
+  const { s, ai } = inferenceFixture(store);
   const origin = "https://stage.example.org";
   const server = accountServer(s, { admin: "admin", owners: ["a", "b", "c"], origin }, {}, ai, {
     verifyOTP: async (email) => ({ accountToken: email }),
@@ -40,6 +43,50 @@ async function setup(t) {
   }
   return { s, admin, find, sign, base, ai };
 }
+
+test("admin receipts show each upgrade payment after credit and restore the full price on renewal", async t => {
+  const store = periods(new Ledger(":memory:"), "sandbox", { commercial: true });
+  const { s, find } = await setup(t, store);
+  const day = 86400000;
+  const start = Date.now() - 3 * day;
+  const subscription = "dodo:sub_buyer";
+  s.ledger.issue("a");
+  const { orderId } = s.order("a", "starter");
+  s.run("UPDATE ai_customers SET customer='dodo:cus_buyer' WHERE owner='a'");
+  s.run("UPDATE orders SET session='dodo:pay_original' WHERE id=?", orderId);
+  const first = s.grant(s.contract("a"), {
+    payment: "dodo:pay_original", subscription, plan: "starter",
+    start, end: start + 30 * day, tax: 100, fee: null, invoice: null,
+  });
+  s.run("UPDATE ai_contracts SET state='active',renew=1 WHERE orderId=?", orderId);
+  const second = applyPaidUpgrade(s, {
+    grantId: first, payment: "dodo:pay_plus", subscription, plan: "plus",
+    amount: 1033, tax: 103, start: start + day, end: start + 31 * day,
+  });
+  const upgrade = {
+    grantId: second, payment: "dodo:pay_pro", subscription, plan: "pro",
+    amount: 3107, tax: 311, start: start + 2 * day, end: start + 32 * day,
+  };
+  applyPaidUpgrade(s, upgrade);
+  applyPaidUpgrade(s, upgrade);
+  s.grant(s.contract("a"), {
+    payment: "dodo:pay_renewal", subscription, plan: "pro",
+    start: upgrade.end, end: upgrade.end + 30 * day, tax: 500, fee: null, invoice: null,
+  });
+  s.run("INSERT INTO ai_retained VALUES('dodo:pay_plus',900,90,'partial','evidence',NULL)");
+  const { rows } = await find("subscription", subscription);
+  assert.deepEqual(rows.map(row => [row.payment, row.amount, row.tax, row.subtotal, row.retainedTax, row.current]), [
+    ["dodo:pay_renewal", 5000, 500, null, null, false],
+    ["dodo:pay_pro", 3107, 311, null, null, true],
+    ["dodo:pay_plus", 1033, 103, 900, 90, false],
+    ["dodo:pay_original", 1000, 100, null, null, false],
+  ]);
+  assert.deepEqual((await find("payment", upgrade.payment)).rows, [rows[1]]);
+  assert.deepEqual((await find("current")).rows, [rows[1]]);
+  assert.equal(rows[1].name, "StartupBot Pro");
+  assert.equal(rows[1].credits, 40000000);
+  assert.doesNotMatch(JSON.stringify(rows), /previousGrantId|carryUsed|previousEnd|evidence/);
+});
 
 test("the administrator can find a low-usage invoice outside the 200 highest cost periods", async (t) => {
   const { s, admin, find, sign, base } = await setup(t);

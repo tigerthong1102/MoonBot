@@ -12,12 +12,13 @@ afterEach(() => {
 });
 
 it("shows a current entitlement only after a same-session server read", async () => {
-  const load = vi.fn(async () => Response.json({ account: "buyer", commercial: plan }));
+  const load = vi.fn(async () => Response.json({ account: "buyer", sessionId: "a", commercial: plan }));
   vi.stubGlobal("fetch", load);
   vi.mocked(readSessionState).mockResolvedValue(user);
   const { signal } = new AbortController();
   expect(await activeWebPlan(user.id, signal)).toEqual({ name: plan.name, end: plan.end });
   expect(load).toHaveBeenCalledExactlyOnceWith("/api/account-usage", {
+    headers: { "x-startupbot-session": user.id },
     signal, credentials: "same-origin", redirect: "error", cache: "no-store", referrerPolicy: "no-referrer",
   });
   expect(readSessionState).toHaveBeenCalledWith(undefined, true);
@@ -28,13 +29,14 @@ it("shows a current entitlement only after a same-session server read", async ()
 });
 
 it("ignores unverified, expired and delayed responses, including responses after leaving the page", async () => {
-  for (const payload of [{}, { commercial: plan }, { account: "buyer", commercial: { ...plan, active: false } },
-    { account: "buyer", commercial: { ...plan, end: 0 } }, { account: "buyer", commercial: { ...plan, name: 1 } }]) {
+  for (const payload of [{}, { commercial: plan }, { account: "buyer", commercial: plan },
+    { account: "buyer", sessionId: "other", commercial: plan }, { account: "buyer", sessionId: "a", commercial: { ...plan, active: false } },
+    { account: "buyer", sessionId: "a", commercial: { ...plan, end: 0 } }, { account: "buyer", sessionId: "a", commercial: { ...plan, name: 1 } }]) {
     vi.stubGlobal("fetch", async () => Response.json(payload));
     expect(await activeWebPlan(user.id, new AbortController().signal)).toBeUndefined();
   }
   const controller = new AbortController();
-  vi.stubGlobal("fetch", async () => Response.json({ account: "buyer", commercial: plan }));
+  vi.stubGlobal("fetch", async () => Response.json({ account: "buyer", sessionId: "a", commercial: plan }));
   const response = activeWebPlan(user.id, controller.signal);
   controller.abort();
   expect(await response).toBeUndefined();

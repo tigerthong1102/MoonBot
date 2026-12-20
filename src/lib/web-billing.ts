@@ -32,16 +32,19 @@ export function openBillingTab(url: URL, session: string) {
   }
 }
 
-// The web gateway serves the existing signed-in /api/account-usage response.
+// The web gateway derives this reduced view from the verified account.
 // This is presentation only. It cannot authorize a charge or a managed AI call.
 export async function activeWebPlan(id: string, signal: AbortSignal) {
+  if (!id || signal.aborted) return;
   const response = await fetch("/api/account-usage", {
+    headers: { "x-startupbot-session": id },
     signal, credentials: "same-origin", redirect: "error", cache: "no-store", referrerPolicy: "no-referrer",
   });
   if (!response.ok || signal.aborted || !response.headers.get("content-type")?.startsWith("application/json")) return;
   const result = await response.json();
   const plan = result?.commercial;
-  if (signal.aborted || typeof result?.account !== "string" || !result.account || plan?.active !== true ||
+  if (signal.aborted || result?.sessionId !== id || typeof result.account !== "string" ||
+      !result.account || plan?.active !== true ||
       !Number.isSafeInteger(plan.end) || plan.end <= Date.now() || typeof plan.name !== "string" ||
       !plan.name.trim() || plan.name.length > 100) return;
   const current = await readSessionState(undefined, true);

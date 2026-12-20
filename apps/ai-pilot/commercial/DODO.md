@@ -43,6 +43,7 @@ Run `node check-staging.mjs initial` before initialization, then use the existin
 ## Customer handoff and plan changes
 
 Open the configured billing origin with `/?lang=en#plans` or `/?lang=vi#plans`.
+The Billing shortcut uses the same language and the `#billing` fragment.
 The app never puts an account identifier, session or key in this URL. Sign in
 in the browser, verify the email and review the monthly price. Dodo hosts the
 payment form. All six prices exclude tax. Show the tax and original total
@@ -63,9 +64,29 @@ never redirected. The Back to StartupBot button closes the separate tab
 on request. Browsers that disallow closing it show a manual return hint.
 
 Expose authenticated `GET /api/account-usage` and `GET /api/auth/session`
-on the app's own gateway. Use the existing standalone account-usage
-contract. Resolve the owner from the verified session on the server and
-disable caching. The settings view reads the current plan on focus and
+on the app's own gateway. After validating the signed-in cookie and
+checking the user with the same account issuer as billing, return
+`via: "cookie"` on the session response. The session ID is the existing
+per-login identifier, never the cookie or the issuer token. Before
+workspace dispatch, use the following handler for the usage route.
+
+```js
+if (path === "/api/account-usage") {
+  return webPlanResponse(request, {
+    session: { id: auth.id, userId: auth.userId, exp: auth.exp },
+    user, owner,
+  }, id => commercial.usage(id));
+}
+```
+
+Import `webPlanResponse` from `web-usage.mjs`. Bind the last argument to
+the private consumption service, in-process or via authenticated service
+RPC. Use the verified issuer ID for the ledger and the opaque workspace ID
+for `owner`. Never take either from request parameters. Keep credentials
+and raw ledger data off the browser. When the private service is missing
+the handler returns 503. Only the plan name, active flag and end date
+accompany the opaque workspace and session identifiers. Responses are
+never cached. The settings view reads the current plan on focus and
 discards late replies on blur, sign-out, account changes and expiry.
 If usage is unavailable, the shortcuts still work without a paid badge.
 Do not infer an entitlement from a URL, message, tab closure or cached

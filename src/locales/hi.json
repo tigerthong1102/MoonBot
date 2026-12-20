@@ -5717,6 +5717,7 @@
   "personalInbox.memberCount": "सदस्य: {count}",
   "personalInbox.messageKind": "संदेश का प्रकार",
   "personalInbox.messageOptions": "संदेश के विकल्प",
+  "personalInbox.openWithPreview": "Preview में खोलें",
   "personalInbox.caption": "कैप्शन जोड़ें…",
   "personalInbox.useDraft": "मैसेज का ड्राफ़्ट इस्तेमाल करें",
   "personalInbox.messagePlaceholder": "संदेश लिखें…",

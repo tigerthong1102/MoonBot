@@ -5859,6 +5859,7 @@
   "personalInbox.memberCount": "Membres : {count}",
   "personalInbox.messageKind": "Type de message",
   "personalInbox.messageOptions": "Options du message",
+  "personalInbox.openWithPreview": "Ouvrir avec Aperçu",
   "personalInbox.caption": "Ajouter une légende…",
   "personalInbox.useDraft": "Utiliser le brouillon du message",
   "personalInbox.messagePlaceholder": "Écrire un message…",

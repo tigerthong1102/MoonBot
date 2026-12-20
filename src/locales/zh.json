@@ -13920,6 +13920,7 @@
   "personalInbox.memberCount": "成员: {count}",
   "personalInbox.messageKind": "消息类型",
   "personalInbox.messageOptions": "消息选项",
+  "personalInbox.openWithPreview": "用“预览”打开",
   "personalInbox.caption": "添加说明…",
   "personalInbox.useDraft": "使用消息草稿",
   "personalInbox.messagePlaceholder": "编写一条消息……",

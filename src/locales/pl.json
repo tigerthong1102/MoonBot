@@ -9121,6 +9121,7 @@
   "personalInbox.memberCount": "Członkowie: {count}",
   "personalInbox.messageKind": "Typ wiadomości",
   "personalInbox.messageOptions": "Opcje wiadomości",
+  "personalInbox.openWithPreview": "Otwórz w Podglądzie",
   "personalInbox.caption": "Dodaj podpis…",
   "personalInbox.useDraft": "Użyj wersji roboczej wiadomości",
   "personalInbox.messagePlaceholder": "Napisz wiadomość…",

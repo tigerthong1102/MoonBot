@@ -6129,6 +6129,7 @@
   "personalInbox.memberCount": "Членів: {count}",
   "personalInbox.messageKind": "Тип повідомлення",
   "personalInbox.messageOptions": "Опції повідомлення",
+  "personalInbox.openWithPreview": "Відкрити в Перегляді",
   "personalInbox.caption": "Додати підпис…",
   "personalInbox.useDraft": "Використати чернетку повідомлення",
   "personalInbox.messagePlaceholder": "Написати повідомлення…",

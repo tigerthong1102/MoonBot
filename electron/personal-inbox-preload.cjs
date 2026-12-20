@@ -4,6 +4,10 @@ const origin = process.argv.find(arg => arg.startsWith("--startupbot-inbox-origi
 if (process.isMainFrame && origin && location.origin === origin) {
   contextBridge.exposeInMainWorld("startupbotInboxFiles", {
     mac: process.platform === "darwin",
+    present: (path, action) => {
+      if (!navigator.userActivation.isActive || process.platform !== "darwin") return Promise.resolve(false);
+      return ipcRenderer.invoke("personal-inbox:present-file", path, action);
+    },
     track: (file, nonce) => {
       if (!(file instanceof File) || typeof nonce !== "string") return;
       const path = webUtils.getPathForFile(file);

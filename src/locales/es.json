@@ -8434,6 +8434,7 @@
   "personalInbox.memberCount": "Miembros: {count}",
   "personalInbox.messageKind": "Tipo de mensaje",
   "personalInbox.messageOptions": "Opciones de mensaje",
+  "personalInbox.openWithPreview": "Abrir con Vista Previa",
   "personalInbox.caption": "Añade una descripción…",
   "personalInbox.useDraft": "Usar borrador del mensaje",
   "personalInbox.messagePlaceholder": "Escribe un mensaje…",

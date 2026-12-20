@@ -156,7 +156,7 @@ aside h2 { padding: 4px 0; margin: 0; padding-inline: 10px 48px; }
 .photo-viewer { background: transparent; color: white; }
 .photo-viewer::backdrop { background: rgb(0 0 0 / 92%); }
 .photo-zoom { width: calc(100vw - 16px); height: calc(100dvh - 16px); cursor: zoom-out; }
-.photo-viewer button { position: absolute; top: max(12px,env(safe-area-inset-top)); inset-inline-end: 12px; border-radius: 24px; background: rgb(0 0 0 / 66%); }
+.photo-viewer > button { position: absolute; top: max(12px,env(safe-area-inset-top)); inset-inline-end: 12px; border-radius: 24px; background: rgb(0 0 0 / 66%); }
 .outgoing > small { display: flex; align-items: center; gap: 6px; max-width: 100%; font-weight: 400; font-size: 12px; }
 .outgoing > small span { overflow-wrap: anywhere; }
 .outgoing > small .icon { width: 15px; height: 15px; }
@@ -395,3 +395,20 @@ span.document-thumb { padding: 4px; font: 4px/1.35 monospace; white-space: pre-w
 .message.automated > small:not(.sr) { font-weight: 600; color: var(--color-accent-text); }
 .message.automated .bubble pre { line-height: 1.55; }
 [data-bots] form small { text-align: end; font-variant-numeric: tabular-nums; }
+
+.file-actions { display: flex; align-items: center; gap: 6px; flex: none; }
+.file-actions:empty { display: none; }
+.file-actions button { justify-content: center; min-width: 44px; }
+.file-actions .icon { width: 21px; height: 21px; }
+.file-actions button + button { border-radius: 22px; background: var(--soft); padding-inline: 16px; }
+.photo-viewer .file-actions { position: absolute; top: max(12px,env(safe-area-inset-top)); inset-inline-start: 12px; border-radius: 24px; background: rgb(0 0 0 / 66%); }
+.document-bar { gap: 4px; padding-inline: 10px; }
+.document-bar strong { flex: 1; }
+.document-bar > button:last-child { font-size: 0; gap: 0; padding: 0; min-width: 44px; justify-content: center; }
+.document-bar > button:last-child .icon { width: 20px; height: 20px; }
+@media (max-width: 620px) {
+  .document-bar { flex-wrap: wrap; }
+  .document-bar > button:first-of-type:not(:last-child) { padding-inline: 6px; }
+  .document-bar > strong { min-width: 54px; }
+}
+.file-action-error { position: absolute; bottom: 64px; inset-inline: 16px; text-align: center; background: var(--color-panel); color: var(--color-ink); padding: 10px; border-radius: 12px; }

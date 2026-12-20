@@ -124,7 +124,47 @@ export function fileIcon(icon, name, size, source) {
   return icon;
 }
 
-export async function showDocument({ dialog, item, exit, save, signal }) {
+export function fileActions(item, icon) {
+  const controls = document.createElement("div");
+  controls.className = "file-actions";
+  const ios = new URLSearchParams(location.search).get("mobile") === "ios";
+  function add(key, action) {
+    const control = document.createElement("button");
+    control.type = "button";
+    control.title = t(key);
+    control.setAttribute("aria-label", t(key));
+    control.append(action === "share" ? icon("share") : t(key));
+    control.onclick = async () => {
+      control.disabled = true;
+      try {
+        if (desktop?.mac) {
+          if (!await desktop.present(item.url, action)) throw Error("unavailable");
+        } else if (ios) {
+          const download = document.createElement("a");
+          download.href = item.url;
+          download.download = item.post.body;
+          download.click();
+        }
+      } catch {
+        if (controls.isConnected) {
+          const dialog = controls.closest("dialog");
+          const error = dialog.querySelector(".file-action-error") ?? document.createElement("div");
+          error.className = "file-action-error";
+          error.setAttribute("role", "alert");
+          error.textContent = t("personalInbox.unavailable");
+          dialog.append(error);
+          setTimeout(() => error.remove(), 4500);
+        }
+      } finally { control.disabled = false; }
+    };
+    controls.append(control);
+  }
+  if (desktop?.mac || ios) add("chat.preview.share", "share");
+  if (desktop?.mac && /\.(?:pdf|png|jpe?g|gif|webp)$/i.test(item.post.body)) add("personalInbox.openWithPreview", "preview");
+  return controls;
+}
+
+export async function showDocument({ dialog, item, exit, save, signal, icon }) {
   const bar = document.createElement("div");
   bar.className = "document-bar";
   const title = document.createElement("strong");
@@ -132,7 +172,7 @@ export async function showDocument({ dialog, item, exit, save, signal }) {
   const body = document.createElement("div");
   body.className = "document-content";
   body.textContent = t("settings.customThemes.loading");
-  bar.append(title, exit);
+  bar.append(title, fileActions(item, icon), exit);
   dialog.append(bar, body);
   dialog.showModal();
   try {
@@ -155,7 +195,7 @@ export async function showDocument({ dialog, item, exit, save, signal }) {
       body.scrollLeft = 0;
       body.scrollTop = enlarged ? body.scrollTop * 2 : body.scrollTop / 2;
     };
-    bar.insertBefore(zoom, exit);
+    bar.insertBefore(zoom, bar.querySelector(".file-actions"));
     let index = 1;
     function step(key, distance) {
       const control = document.createElement("button");

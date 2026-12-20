@@ -13791,6 +13791,7 @@
   "personalInbox.memberCount": "สมาชิก: {count}",
   "personalInbox.messageKind": "ประเภทข้อความ",
   "personalInbox.messageOptions": "ตัวเลือกข้อความ",
+  "personalInbox.openWithPreview": "เปิดด้วยแอปแสดงตัวอย่าง",
   "personalInbox.caption": "เพิ่มคำบรรยาย…",
   "personalInbox.useDraft": "ใช้ข้อความฉบับร่าง",
   "personalInbox.messagePlaceholder": "เขียนข้อความ…",

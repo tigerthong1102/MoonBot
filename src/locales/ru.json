@@ -9174,6 +9174,7 @@
   "personalInbox.memberCount": "Участники: {count}",
   "personalInbox.messageKind": "Тип сообщения",
   "personalInbox.messageOptions": "Опции сообщения",
+  "personalInbox.openWithPreview": "Открыть в Просмотре",
   "personalInbox.caption": "Добавить подпись…",
   "personalInbox.useDraft": "Использовать черновик сообщения",
   "personalInbox.messagePlaceholder": "Напишите сообщение…",

@@ -1,4 +1,4 @@
-import { documentKind, showDocument } from "./inbox-documents.js";
+import { documentKind, fileActions, showDocument } from "./inbox-documents.js";
 import { t } from "./inbox-i18n.js";
 import { requestDownload } from "./inbox-safety.js";
 
@@ -103,7 +103,7 @@ export function messageActions({ copyText, el, icon, node, button, status, accou
     if (selected.size) return toggle(item);
     if (item.post.kind === "file" && documentKind(item.post.body) && open(item, "document-viewer", item.post.body)) {
       pending = new AbortController();
-      return showDocument({ dialog, item, exit: action("common.close", "close", close), save: saveFile(item), signal: pending.signal });
+      return showDocument({ dialog, item, icon, exit: action("common.close", "close", close), save: saveFile(item), signal: pending.signal });
     }
     if (item.target.classList.contains("unavailable")) {
       item.target.classList.remove("unavailable");
@@ -118,7 +118,7 @@ export function messageActions({ copyText, el, icon, node, button, status, accou
     frame.append(item.img);
     restore = () => item.target.append(item.img);
     messageGestures(frame, close, (x, y) => menu(item, x, y));
-    dialog.append(frame, exit);
+    dialog.append(frame, fileActions(item, icon), exit);
     dialog.showModal();
   }
   function pinKey() {

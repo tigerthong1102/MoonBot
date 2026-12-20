@@ -3456,6 +3456,7 @@
   "personalInbox.memberCount": "اعضا: {count}",
   "personalInbox.messageKind": "نوع پیام",
   "personalInbox.messageOptions": "گزینه‌های پیام",
+  "personalInbox.openWithPreview": "باز کردن با Preview",
   "personalInbox.caption": "افزودن توضیح…",
   "personalInbox.useDraft": "استفاده از پیش‌نویس پیام",
   "personalInbox.messagePlaceholder": "پیامی بنویسید…",

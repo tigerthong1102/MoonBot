@@ -9628,6 +9628,7 @@
   "personalInbox.memberCount": "회원: {count}",
   "personalInbox.messageKind": "메시지 유형",
   "personalInbox.messageOptions": "메시지 옵션",
+  "personalInbox.openWithPreview": "미리보기로 열기",
   "personalInbox.caption": "설명 추가…",
   "personalInbox.useDraft": "메시지 초안 사용",
   "personalInbox.messagePlaceholder": "메시지를 작성...",

@@ -15317,6 +15317,7 @@
   "personalInbox.memberCount": "Membros: {count}",
   "personalInbox.messageKind": "Tipo de mensagem",
   "personalInbox.messageOptions": "Opções de mensagem",
+  "personalInbox.openWithPreview": "Abrir com Pré-Visualização",
   "personalInbox.caption": "Adicione uma legenda…",
   "personalInbox.useDraft": "Usar rascunho da mensagem",
   "personalInbox.messagePlaceholder": "Escreva uma mensagem…",

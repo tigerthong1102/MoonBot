@@ -107,7 +107,7 @@ export async function showPersonalInbox(window, origin, language, requestSignIn,
   } });
   const page = view.webContents;
   const workspace = window.webContents;
-  registerInboxFiles(page, origin);
+  registerInboxFiles(page, origin, window);
   if (localWorkspace()) {
     view.setBackgroundColor("#00000000");
     page.on("did-finish-load", () => {

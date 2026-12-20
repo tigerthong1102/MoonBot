@@ -14416,6 +14416,7 @@
   "personalInbox.memberCount": "Anggota: {count}",
   "personalInbox.messageKind": "Jenis pesan",
   "personalInbox.messageOptions": "Opsi pesan",
+  "personalInbox.openWithPreview": "Buka dengan Pratinjau",
   "personalInbox.caption": "Tambahkan keterangan…",
   "personalInbox.useDraft": "Gunakan draf pesan",
   "personalInbox.messagePlaceholder": "Tulis pesan…",

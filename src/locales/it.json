@@ -14565,6 +14565,7 @@
   "personalInbox.memberCount": "Membri: {count}",
   "personalInbox.messageKind": "Tipo di messaggio",
   "personalInbox.messageOptions": "Opzioni di messaggio",
+  "personalInbox.openWithPreview": "Apri con Anteprima",
   "personalInbox.caption": "Aggiungi una didascalia…",
   "personalInbox.useDraft": "Usa la bozza del messaggio",
   "personalInbox.messagePlaceholder": "Scrivi un messaggio…",

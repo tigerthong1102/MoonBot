@@ -148,7 +148,54 @@ def check_gallery(files, policy, product):
                 require(path[:-len('animal-library/words.json')] in roots, 'Missing gallery notice for '+path)
 
 
-def check(product, target, head, output, release=False):
+DESKTOP_FORMATS = {
+    'darwin-arm64': ('dmg', 'zip'), 'darwin-x64': ('dmg', 'zip'),
+    'win32-arm64': ('exe',), 'win32-x64': ('exe',),
+    'linux-x64': ('deb', 'rpm', 'AppImage'),
+}
+
+
+DESKTOP_BINARIES = {
+    'darwin': 'Contents/MacOS/StartupBot', 'win32': 'StartupBot.exe', 'linux': 'startupbot',
+}
+
+
+def verify_architecture(platform, data):
+    system, arch = platform.split('-')
+    if system == 'darwin':
+        cpu = 0x0100000c if arch == 'arm64' else 0x01000007
+        valid = data.startswith(struct.pack('<II', 0xfeedfacf, cpu))
+    elif system == 'win32':
+        cpu = 0xaa64 if arch == 'arm64' else 0x8664
+        pos = int.from_bytes(data[60:64], 'little')
+        valid = (data.startswith(b'MZ') and pos >= 64 and
+                 data[pos:pos+6] == struct.pack('<4sH', b'PE', cpu))
+    else:
+        valid = data.startswith(b'\x7fELF\x02\x01') and data[18:20] == struct.pack('<H', 62)
+    require(valid, 'Unexpected StartupBot executable architecture for '+platform)
+
+
+def desktop_package(platform, installer):
+    require(platform in DESKTOP_FORMATS and installer is not None, 'Specify desktop target and package file')
+    kind = installer.suffix[1:]
+    require(kind in DESKTOP_FORMATS[platform], 'Invalid package format for '+platform)
+    require(installer.is_file() and not installer.is_symlink() and installer.stat().st_size > 0,
+            'Expected a local package file')
+    with installer.open('rb') as stream:
+        return kind, hashlib.file_digest(stream, 'sha256').hexdigest()
+
+
+def check(product, target, head, output, release=False, desktop_target=None, installer=None):
+    details = {}
+    kind = binary = None
+    if desktop_target is not None or installer is not None or (release and product == 'desktop'):
+        require(product == 'desktop', 'Desktop options require a desktop product')
+        kind, package_digest = desktop_package(desktop_target, installer)
+        require(target.is_dir(), 'Review an installed desktop directory')
+        binary = DESKTOP_BINARIES[desktop_target.split('-')[0]]
+        require(installer.resolve() != output.resolve(), 'The inventory cannot replace the installer')
+        details = dict(desktopTarget=desktop_target, format=kind, packageSha256=package_digest)
+
     guard = Guard()
     excluded_names, excluded_bytes = exclusions()
     files, modules, problems = {}, {}, []
@@ -157,6 +204,8 @@ def check(product, target, head, output, release=False):
                 'Ambiguous member '+name)
         digest = sha(data)
         files[name] = digest
+        if name == binary:
+            verify_architecture(desktop_target, data)
         if product == 'android' and (name.lower().endswith('/libbarhopper_v3.so') or
                 (name.endswith('.dex') and b'Lcom/google/mlkit/' in data)):
             problems.append('Review Android SDK terms '+name)
@@ -211,6 +260,8 @@ def check(product, target, head, output, release=False):
     for suffix in REQUIRED[product]:
         if not any((p == suffix or p.endswith('/'+suffix)) and h != sha(b'') for p,h in files.items()):
             problems.append('Missing '+suffix)
+    if binary and binary not in files:
+        problems.append('Missing desktop executable '+binary)
     manifest = sha(json.dumps(files,sort_keys=True).encode())
     artifact = manifest
     if target.is_file():
@@ -230,24 +281,34 @@ def check(product, target, head, output, release=False):
     output.write_bytes(encoded)
     if release:
         try:
-            review = release_review(product,head)
+            approved = release_review(product, head, desktop_target, kind)
+            verify_review(approved, artifact, sha(encoded), details.get('packageSha256'))
         except (ValueError, subprocess.CalledProcessError):
-            review = {}
-        if not (review.get('digest') == artifact and review.get('source') == head and
-                review.get('bom') == sha(encoded) and review.get('decision') == 'GO' and
-                review.get('evidence') and review.get('unresolved') == []):
             problems.append('No exact cleared source, rights review and artifact SBOM for '+product)
     enforce(problems)
     # A blocked inventory still helps investigation, but must never claim approval.
     print(json.dumps(dict(product=product,source=head,files=len(files),packages=len(modules),
-                          digest=artifact,manifest=manifest,bom=sha(encoded),commercial=release)))
+                          digest=artifact,manifest=manifest,bom=sha(encoded),commercial=release,**details)))
 
 
-def release_review(product, head):
+def verify_review(review, digest, bom, package_digest):
+    require(review['digest'] == digest and review['bom'] == bom, 'Payload or inventory changed')
+    if package_digest is not None:
+        require(review.get('packageSha256') == package_digest, 'Installer changed')
+
+
+def release_review(product, head, desktop_target=None, kind=None):
     # Approval can land after the build without a circular commit hash.
     policy = json.loads(subprocess.check_output(
         ['git', '-C', ROOT, 'show', 'refs/remotes/origin/main:compliance/policy.json'], stderr=subprocess.PIPE))
     review = policy['releaseProducts'].get(product,{})
+    if product == 'desktop':
+        require(desktop_target in DESKTOP_FORMATS and kind in ('sign', *DESKTOP_FORMATS[desktop_target]),
+                'Desktop review requires a target and a stage or format')
+        # Approval to sign an internal candidate never authorizes distribution.
+        review = review.get(desktop_target, {}).get(kind, {})
+    else:
+        require(desktop_target is None and kind is None, 'Unexpected desktop options')
     require(review.get('source') == head and review.get('evidence') and review.get('decision') == 'GO'
             and all(re.fullmatch(r'[a-f0-9]{64}', review.get(field, '')) for field in ('bom','digest'))
             and review.get('unresolved') == [], 'Commercial build blocked pending rights review: ' + product)
@@ -260,5 +321,8 @@ if __name__ == '__main__':
     cli.add_argument('target',type=Path)
     cli.add_argument('output',type=Path)
     cli.add_argument('--release',action='store_true')
+    cli.add_argument('--desktop-target', choices=DESKTOP_FORMATS)
+    cli.add_argument('--installer', type=Path)
     args = cli.parse_args()
-    check(args.product,args.target,git(ROOT,'rev-parse','HEAD').decode().strip(),args.output,args.release)
+    check(args.product,args.target,git(ROOT,'rev-parse','HEAD').decode().strip(),args.output,args.release,
+          args.desktop_target,args.installer)

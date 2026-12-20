@@ -142,7 +142,6 @@ export function DeviceNotificationsRow({ simple = false, besideStatus = false }:
   const enabled = useFinishedNotifications();
   if (typeof Notification === "undefined") return null;
 
-  // Desktop settings only control categories of messages the app can already deliver.
   const native = usesNativeNotifications();
   if (native && permission !== "granted") return null;
   const blocked = permission === "denied";

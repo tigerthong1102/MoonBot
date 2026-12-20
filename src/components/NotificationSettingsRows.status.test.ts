@@ -76,8 +76,6 @@ async function mount(advanced = false) {
   const { NotificationRows } = await import("./NotificationSettingsRows");
   await act(async () => root!.render(createElement(NotificationRows, { simple: true, advanced })));
 }
-// Exercise the standalone diagnostics and bridge even though native Settings
-// no longer mounts these controls. Browser tests below cover the composed page.
 async function mountDiagnostics() {
   const { NotificationStatusRow } = await import("./NotificationSettingsRows");
   await act(async () => root!.render(createElement(NotificationStatusRow)));

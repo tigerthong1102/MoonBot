@@ -39,7 +39,7 @@ struct SettingsView: View {
             }
             if let origin = PersonalInboxView.origin {
                 NavigationLink {
-                    PersonalInboxView(origin: origin).navigationTitle("Messages").navigationBarTitleDisplayMode(.inline)
+                    PersonalInboxView(origin: origin).background { ChatPaperView() }.navigationTitle("Messages").navigationBarTitleDisplayMode(.inline)
                 } label: {
                     Label("Messages", systemImage: "bubble.left.and.bubble.right")
                 }
@@ -200,6 +200,8 @@ struct SettingsView: View {
             } footer: {
                 Text(LocalizedStringKey(ActivityDetail(rawValue: activityDetail)?.caption ?? ""))
             }
+
+            ReadingSettings()
 
             Section {
                 Picker(selection: $language) {

@@ -354,3 +354,29 @@ test("billing help carries no identity and small pending amounts do not look lik
     assert.equal(link.referrerPolicy, "no-referrer");
   }
 });
+
+test("web app handoff accepts only the two navigation messages and never overrides confirmation", async t => {
+  const { win, el, paths } = await setup(t, { hash: "&entry=web#plans" });
+  assert.equal(el("returnWeb").textContent, "Back to StartupBot");
+  const send = (origin, section) => win.dispatchEvent(new win.MessageEvent("message", {
+    origin, data: { type: "startupbot-billing-section", section },
+  }));
+  const origin = "https://app.startupbot.ai";
+  send(origin + ".invalid", "#billing");
+  send(origin, "https://other.example.com");
+  assert.equal(el("planHub").hidden, false);
+  el("planHub").querySelector("button.downgrade").click();
+  assert.ok(el("orderReview").open);
+  send(origin, "#billing");
+  assert.ok(el("orderReview").open);
+  el("orderReview").querySelector(".review-close").click();
+  send(origin, "#billing");
+  win.dispatchEvent(new win.Event("hashchange"));
+  assert.equal(el("billingHub").hidden, false);
+  assert.deepEqual(paths(), ["/account"]);
+});
+
+test("unknown return parameters cannot add a link to an untrusted app", async t => {
+  const { el } = await setup(t, { hash: "&entry=https://other.example.org/#plans" });
+  assert.equal(el("returnWeb"), null);
+});

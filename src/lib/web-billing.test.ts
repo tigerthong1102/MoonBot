@@ -1,0 +1,42 @@
+import { afterEach, expect, it, vi } from "vitest";
+import { activeWebPlan } from "./web-billing";
+import { readSessionState } from "./session";
+
+vi.mock("./session", () => ({ readSessionState: vi.fn() }));
+const user = { kind: "session" as const, label: "Me", scopes: ["admin"], expiresAt: Date.now() + 300000, id: "a" };
+const plan = { name: "StartupBot Max", active: true, end: Date.now() + 60000 };
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.clearAllMocks();
+});
+
+it("shows a current entitlement only after a same-session server read", async () => {
+  const load = vi.fn(async () => Response.json({ account: "buyer", commercial: plan }));
+  vi.stubGlobal("fetch", load);
+  vi.mocked(readSessionState).mockResolvedValue(user);
+  const { signal } = new AbortController();
+  expect(await activeWebPlan(user.id, signal)).toEqual({ name: plan.name, end: plan.end });
+  expect(load).toHaveBeenCalledExactlyOnceWith("/api/account-usage", {
+    signal, credentials: "same-origin", redirect: "error", cache: "no-store", referrerPolicy: "no-referrer",
+  });
+  expect(readSessionState).toHaveBeenCalledWith(undefined, true);
+  for (const change of [{ id: "b" }, { expiresAt: 0 }, { cloudGuest: true as const }, { scopes: ["client"] }]) {
+    vi.mocked(readSessionState).mockResolvedValue({ ...user, ...change });
+    expect(await activeWebPlan(user.id, signal)).toBeUndefined();
+  }
+});
+
+it("ignores unverified, expired and delayed responses, including responses after leaving the page", async () => {
+  for (const payload of [{}, { commercial: plan }, { account: "buyer", commercial: { ...plan, active: false } },
+    { account: "buyer", commercial: { ...plan, end: 0 } }, { account: "buyer", commercial: { ...plan, name: 1 } }]) {
+    vi.stubGlobal("fetch", async () => Response.json(payload));
+    expect(await activeWebPlan(user.id, new AbortController().signal)).toBeUndefined();
+  }
+  const controller = new AbortController();
+  vi.stubGlobal("fetch", async () => Response.json({ account: "buyer", commercial: plan }));
+  const response = activeWebPlan(user.id, controller.signal);
+  controller.abort();
+  expect(await response).toBeUndefined();
+  expect(readSessionState).not.toHaveBeenCalled();
+});

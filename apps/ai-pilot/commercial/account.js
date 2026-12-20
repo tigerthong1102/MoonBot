@@ -100,6 +100,37 @@ if (dodoPage) {
   el("offers").classList.add("plan-grid");
   el("standardPlans").hidden = true;
   el("choose").href = "#plans";
+  setupWebReturn();
+}
+
+// A return hint can change navigation only. Entitlements always come from /account.
+function setupWebReturn() {
+  const query = new URLSearchParams(location.search);
+  const key = "startupbot-billing-web-return";
+  let fromWeb = query.get("entry") === "web";
+  try {
+    const deadline = Number(sessionStorage.getItem(key));
+    if (fromWeb) sessionStorage.setItem(key, String(Date.now() + 86400000));
+    else if (returned && deadline > Date.now()) fromWeb = true;
+    else sessionStorage.removeItem(key);
+  } catch { /* The initial link still works without storage. */ }
+  if (!fromWeb) return;
+  const back = node(document.querySelector("header"), "button", t("Quay lại StartupBot", "Back to StartupBot"));
+  back.id = "returnWeb";
+  back.type = "button";
+  back.onclick = () => {
+    window.close();
+    // Some browsers disallow closing a manually opened tab.
+    setTimeout(() => {
+      if (!back.isConnected) return;
+      msg(t("Quay lại thẻ StartupBot đã mở để tiếp tục.", "Switch back to your open StartupBot tab to continue."));
+    }, 300);
+  };
+  window.addEventListener("message", event => {
+    if (event.origin !== "https://app.startupbot.ai" || event.data?.type !== "startupbot-billing-section" ||
+        el("member").hidden || el("orderReview").open || !["#plans", "#billing"].includes(location.hash)) return;
+    if (event.data.section === "#plans" || event.data.section === "#billing") location.hash = event.data.section;
+  });
 }
 const picker = planPicker({
   node, t, price: planPrice, modal: el("orderReview"), api, checkout: checkoutRequest,

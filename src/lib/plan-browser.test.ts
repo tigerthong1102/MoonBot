@@ -65,3 +65,36 @@ describe("the personal AI plan shortcut", () => {
     }
   });
 });
+
+it("keeps hosted app work in place and reuses its isolated billing tab", () => {
+  const anchor = { click: vi.fn(), href: "", target: "", referrerPolicy: "", rel: "" };
+  const tab = {
+    closed: false, focus: vi.fn(), postMessage: vi.fn(), close: vi.fn(), opener: {},
+    document: { createElement: () => anchor, body: { append: vi.fn() } },
+  };
+  const open = vi.fn(() => tab);
+  vi.stubGlobal("window", { open, location: { origin: "https://app.startupbot.ai" } });
+  expect(planBrowser({}, true, onFailure)).toBeUndefined();
+  const link = planBrowser({}, true, onFailure, "private-session")!;
+  link.open();
+  expect(tab.opener).toBeNull();
+  expect(anchor.href).toBe(origin + "/?lang=en&entry=web#plans");
+  expect(anchor.referrerPolicy).toBe("no-referrer");
+  expect(anchor.rel).toContain("noreferrer");
+  expect(anchor.click).toHaveBeenCalledTimes(1);
+  link.openBilling();
+  expect(open).toHaveBeenCalledTimes(1);
+  expect(tab.focus).toHaveBeenCalledTimes(1);
+  expect(tab.postMessage).toHaveBeenCalledWith({ type: "startupbot-billing-section", section: "#billing" }, origin);
+  tab.closed = true;
+  vi.stubEnv("VITE_STARTUPBOT_AI_BILLING_ORIGIN", "https://app.startupbot.ai");
+  expect(planBrowser({}, true, onFailure, "private-session")).toBeUndefined();
+});
+
+it("reports blocked tabs and does not send a browser session on fallback", () => {
+  const open = vi.fn(() => null);
+  vi.stubGlobal("window", { open, location: { origin: "https://app.startupbot.ai" } });
+  planBrowser({}, true, onFailure, "another-session")!.openBilling();
+  expect(open).toHaveBeenCalledExactlyOnceWith("about:blank", "_blank");
+  expect(onFailure).toHaveBeenCalledTimes(1);
+});

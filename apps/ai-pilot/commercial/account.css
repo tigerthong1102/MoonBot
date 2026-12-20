@@ -335,6 +335,13 @@ body[data-merchant="dodo"] :is(#logout, .review-controls button:first-child, #ed
   background: var(--surface);
   border: 1px solid var(--line);
 }
+body[data-merchant="dodo"] #returnWeb {
+  margin: 0;
+  background: #f2f2f2;
+  color: var(--ink);
+  border: 0;
+  font-size: .875rem;
+}
 body[data-merchant="dodo"] #login {
   margin: 3rem auto;
   padding: clamp(1rem, 4vw, 2rem);

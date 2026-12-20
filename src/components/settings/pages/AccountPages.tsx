@@ -3,6 +3,7 @@ import { openUserSignIn } from "@/lib/user-sign-in";
 import { aiTwinAvailable } from "@/lib/ai-twin";
 import { t } from "@/lib/i18n";
 import { planBrowser } from "@/lib/plan-browser";
+import { useWebPlan } from "@/lib/web-billing";
 import { allPlacesEnabled, placesWorkTogetherEnabled } from "@/lib/feature-flags";
 import { productName } from "@/lib/brand";
 import { api } from "@/state/store";
@@ -39,7 +40,9 @@ export function AccountPage() {
   const elsewhere = ctx.desktop && !ctx.client && !ctx.here && !ctx.home && !bridge;
   const email = summary.email ?? (summary.plan ? profile?.email ?? null : null);
   const [billingError, setBillingError] = useState<string | null>(null);
-  const billing = planBrowser(config, ctx.admin, setBillingError);
+  const billing = planBrowser(config, ctx.admin, setBillingError,
+    session?.kind === "session" && !session.cloudGuest && !session.team ? session.id : undefined);
+  const webPlan = useWebPlan(billing?.hosted === true, session);
   const sheet = window.ogb?.accountSheet;
   // Main refuses the sheet on a page that isn't the person's own (a self-hosted VPS), and the click would do nothing.
   const sheetOffered = useSheetOffered(elsewhere);
@@ -54,13 +57,13 @@ export function AccountPage() {
     </SettingsGroup>
     {billing && (
       <SettingsGroup block="ai-billing"><SettingsRows>
-        <SettingRow title={t("settings.page.plan")} subtitle={<bdi dir="ltr">{billing.url.hostname}</bdi>}
+        <SettingRow title={t("settings.page.plan")} subtitle={<bdi dir="ltr">{webPlan ?? billing.url.hostname}</bdi>}
           message={billingError && <span role="alert" className="text-danger">{billingError}</span>}>
           <div className="flex max-w-full flex-wrap justify-end gap-2">
             <a className="ui-button ui-button-pill" data-billing-browser=""
               href={billing.billingUrl.href} target="_blank" rel="noopener noreferrer"
               title={t("html.openInBrowser", { name: billing.billingUrl.hostname })}
-              onClick={ctx.desktop ? event => {
+              onClick={ctx.desktop || billing.hosted ? event => {
                 event.preventDefault();
                 setBillingError(null);
                 billing.openBilling();
@@ -68,7 +71,7 @@ export function AccountPage() {
             <a className="ui-button ui-button-pill ui-button-primary" data-plan-browser=""
               href={billing.url.href} target="_blank" rel="noopener noreferrer"
               title={t("html.openInBrowser", { name: billing.url.hostname })}
-              onClick={ctx.desktop ? event => {
+              onClick={ctx.desktop || billing.hosted ? event => {
                 event.preventDefault();
                 setBillingError(null);
                 billing.open();

@@ -50,6 +50,31 @@ from the verified receipt. For example, a $50 Pro charge with $5 tax totals
 $55 and funds the same $40 AI budget as a $50 charge with no tax. Never add
 another fixed VAT fee on top of the provider tax.
 
+### Using the hosted web app
+
+Build the personal web workspace with the approved
+`VITE_STARTUPBOT_AI_BILLING_ORIGIN` on a separate first-party hostname.
+Only `https://app.startupbot.ai` adds the fixed `entry=web` hint. Keep the
+original chat tab open, sever the opener and suppress the referrer before
+navigation. A repeat click focuses the outstanding tab when the browser
+permits it. The account page accepts only section changes from the app
+origin and ignores them during confirmation. A bank or provider page is
+never redirected. The Back to StartupBot button closes the separate tab
+on request. Browsers that disallow closing it show a manual return hint.
+
+Expose authenticated `GET /api/account-usage` and `GET /api/auth/session`
+on the app's own gateway. Use the existing standalone account-usage
+contract. Resolve the owner from the verified session on the server and
+disable caching. The settings view reads the current plan on focus and
+discards late replies on blur, sign-out, account changes and expiry.
+If usage is unavailable, the shortcuts still work without a paid badge.
+Do not infer an entitlement from a URL, message, tab closure or cached
+plan name. Every managed request still needs server-side admission.
+The browser signs in to billing independently. Never forward a session,
+a workspace identifier, an email address or a chat URL to the portal.
+
+### Verifying payment
+
 The browser return performs one authenticated status check and polls the
 account. A paid response queues reconciliation. An expired session may be
 retired only after a provider check. Never treat a return URL as a receipt.

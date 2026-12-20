@@ -669,7 +669,8 @@ export function SidebarProfileMenu({ iconOnly = false, rail = false, circle = fa
   const help = useHelpActions(() => triggerRef.current?.closest("button")?.focus());
   const config = useStoreSelector(state => state.config);
   const plan = usePlanEntry(session);
-  const billing = planBrowser(config, isOwnerOrAdmin(session), message => dispatch({ type: "error", message }));
+  const billing = planBrowser(config, isOwnerOrAdmin(session), message => dispatch({ type: "error", message }),
+    session?.kind === "session" && !session.cloudGuest && !session.team ? session.id : undefined);
 
   const profile = profileForSession(configProfile, session);
   const name = profileLabel(profile);

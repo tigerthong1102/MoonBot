@@ -66,14 +66,34 @@ enum ChatPaper: String, CaseIterable {
     static var folder: URL { URL.applicationSupportDirectory.appending(path: "ChatPaper", directoryHint: .isDirectory) }
     static var url: URL { folder.appending(path: "background.jpg") }
 
+    @MainActor static let cache: NSCache<NSNumber, UIImage> = {
+        let cache = NSCache<NSNumber, UIImage>()
+        cache.countLimit = 1
+        return cache
+    }()
+
+    static func pixelLimit(width: Double, height: Double) -> Int {
+        let longest = max(width, height)
+        let scale = min(1, 3840 / longest, sqrt(8_294_400 / (width * height)))
+        return max(1, Int(longest * scale))
+    }
+
+    static func displaySize(_ pixels: CGSize, in bounds: CGSize) -> CGSize {
+        let scale = min(1, max(bounds.width / pixels.width, bounds.height / pixels.height))
+        return CGSize(width: pixels.width * scale, height: pixels.height * scale)
+    }
+
     static func save(_ data: Data) throws {
         guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+              let info = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let width = info[kCGImagePropertyPixelWidth] as? NSNumber, width.doubleValue > 0,
+              let height = info[kCGImagePropertyPixelHeight] as? NSNumber, height.doubleValue > 0,
               let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
                 kCGImageSourceCreateThumbnailFromImageAlways: true,
                 kCGImageSourceCreateThumbnailWithTransform: true,
-                kCGImageSourceThumbnailMaxPixelSize: 1600,
+                kCGImageSourceThumbnailMaxPixelSize: pixelLimit(width: width.doubleValue, height: height.doubleValue),
             ] as CFDictionary),
-              let jpg = UIImage(cgImage: image).jpegData(compressionQuality: 0.85) else { throw CocoaError(.fileReadCorruptFile) }
+              let jpg = UIImage(cgImage: image).jpegData(compressionQuality: 0.92) else { throw CocoaError(.fileReadCorruptFile) }
         var directory = folder
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         var flags = URLResourceValues()
@@ -86,7 +106,12 @@ enum ChatPaper: String, CaseIterable {
 struct ChatPaperView: View {
     @AppStorage("reading.paper") private var paper = ChatPaper.standard
     @AppStorage("reading.revision") private var revision = 0
-    @State private var image: UIImage?
+    @State private var loaded: (revision: Int, image: UIImage)?
+
+    private var image: UIImage? {
+        if let loaded, loaded.revision == revision { return loaded.image }
+        return ChatPaper.cache.object(forKey: NSNumber(value: revision))
+    }
 
     var body: some View {
         if paper != .standard {
@@ -94,7 +119,9 @@ struct ChatPaperView: View {
                 ZStack {
                     Color(uiColor: .systemBackground)
                     if paper == .photo, let image {
-                        Image(uiImage: image).resizable().scaledToFill()
+                        let size = ChatPaper.displaySize(image.size, in: proxy.size)
+                        Image(uiImage: image).resizable().interpolation(.high)
+                            .frame(width: size.width, height: size.height)
                             .frame(width: proxy.size.width, height: proxy.size.height)
                             .clipped()
                     } else {
@@ -105,9 +132,19 @@ struct ChatPaperView: View {
             .accessibilityHidden(true)
             .allowsHitTesting(false)
             .task(id: revision) {
-                guard paper == .photo else { image = nil; return }
-                let loaded = await Task.detached { UIImage(contentsOfFile: ChatPaper.url.path) }.value
-                if !Task.isCancelled { image = loaded }
+                guard paper == .photo else { loaded = nil; return }
+                let key = revision
+                if let cached = ChatPaper.cache.object(forKey: NSNumber(value: key)) {
+                    loaded = (key, cached)
+                    return
+                }
+                let decoded = await Task.detached {
+                    guard let photo = UIImage(contentsOfFile: ChatPaper.url.path) else { return nil as UIImage? }
+                    return photo.preparingForDisplay() ?? photo
+                }.value
+                guard !Task.isCancelled, key == revision, paper == .photo, let decoded else { return }
+                ChatPaper.cache.setObject(decoded, forKey: NSNumber(value: key))
+                loaded = (key, decoded)
             }
         }
     }
@@ -186,6 +223,7 @@ struct ReadingSettings: View {
 
     private func select(_ value: ChatPaper) {
         if value != .photo { try? FileManager.default.removeItem(at: ChatPaper.url) }
+        ChatPaper.cache.removeAllObjects()
         paper = value
         revision += 1
         failed = false

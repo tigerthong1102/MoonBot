@@ -74,7 +74,7 @@ aside h2 { padding-inline-end: 94px; overflow-wrap: anywhere; }
 #preferences-sample[data-inbox-width="wide"] span { max-width: 88%; }
 #preferences-sample[data-inbox-width="full"] span { max-width: 100%; }
 #conversation-paper, #preview-paper {
-  position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; object-fit: cover; opacity: .28; pointer-events: none;
+  position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; margin: auto; object-fit: cover; opacity: .28; pointer-events: none;
 }
 #timeline[data-paper] .message:not(.mine) .bubble:not(.emotes, :has(.sticker-card .thumbnail)) { background: var(--color-panel); }
 #timeline[data-paper] :is(.message > time, .message > small:not(.sr), #posts > .day) {

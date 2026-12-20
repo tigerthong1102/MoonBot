@@ -291,7 +291,7 @@
   --chat-text-line-height: 36px;
 }
 :root[data-chat-paper] :is([data-chat-canvas], [data-personal-inbox-pane], [data-reading-preview]) {
-  background: linear-gradient(var(--paper-shade), var(--paper-shade)), var(--chat-paper) center / cover no-repeat var(--color-app);
+  background: linear-gradient(var(--paper-shade), var(--paper-shade)), var(--chat-paper) center / var(--chat-paper-fit, cover) no-repeat var(--color-app);
   --paper-shade: color-mix(in srgb, var(--color-app) 82%, transparent);
 }
 :root[data-chat-paper] [data-personal-inbox-pane] {

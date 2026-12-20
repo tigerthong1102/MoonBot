@@ -401,7 +401,7 @@
   "kenGoal.company.marketRemove": "Takibi bırak",
   "kenGoal.company.marketDelete": "Tüm notlarla birlikte sil",
   "kenGoal.company.marketAsk": "Ken’den öneri iste",
-  "kenGoal.company.marketPrompt": "Yalnızca bu alana hizmet veren rakipleri öner. Görevden alıntı yap (? Ad | ◇ | hizmet kanıtı). Bilgi eksikse sor.",
+  "kenGoal.company.marketPrompt": "Yalnızca bu bölgeye hizmet veren satıcıları öner. Her biri için görevden bir satır alıntıla (? Ad | ◇ | hizmet bölgesi kanıtı). Emin değilsen sor.",
   "kenGoal.company.businessLabel": "İşletme türünü açıklayın",
   "kenGoal.company.useBusiness": "Ken’in kullanacağı bilgilere işletme türünü ekle",
   "kenGoal.company.template": "İşletme türü",
@@ -6214,7 +6214,7 @@
   "native.placeMove.refused.alreadyThere": "{place} sunucusunda {bot} botunun kendi kopyası zaten var, bu yüzden hiçbir şey taşınmadı. {place} sunucusundaki kopyayı kaldır, sonra tekrar dene.",
   "native.placeMove.refused.shared": "{place} sunucusunu başkaları da kullanıyor, bu yüzden botlar oraya taşınmaz.",
   "native.placeMove.refused.sharedHere": "Bu bilgisayara başkaları da giriş yapabiliyor, bu yüzden buradaki botlar taşınmaz. Ayarlar'dan erişimlerini kaldır, sonra tekrar dene.",
-  "native.placeMove.refused.update": "Botları oraya taşımak için {place} sunucusunu güncelle.",
+  "native.placeMove.refused.update": "Botu taşımak için önce {place} güncellenmeli.",
   "native.placeMove.refused.changed": "{place} artık bu taşıma başladığındaki sunucu değil. Taşımayı yeniden başlat.",
   "native.placeMove.refused.tooBig": "{bot} botunun taşıyacağı {size} var (dosyalar, sohbet ekleri ve hafıza). Bir taşımada en fazla {limit} taşınır. Klasöründen birkaç dosya kaldır, sonra tekrar dene.",
   "native.placeMove.refused.tooManyFiles": "{bot} botunun {count} dosyası var. Bir taşımada en fazla {limit} dosya taşınır. Klasöründen birkaçını kaldır, sonra tekrar dene.",
@@ -7938,8 +7938,8 @@
   "personalInbox.previewImage": "Görseli önizle",
   "personalInbox.waiting": "Bekliyor",
   "personalInbox.keepOpen": "Gönderim bitene kadar Mesajlar açık kalsın. Bu cihaz yüklemeye devam etmek için dosyayı kaydedemedi.",
-  "personalInbox.stickerLimit": "Bu cihazda 12 çıkartma saklayabilirsin. Yenisini eklemek için birini kaldır.",
-  "personalInbox.invalidSticker": "En fazla 10 MB boyutunda bir PNG, JPEG veya WebP görseli seç.",
+  "personalInbox.stickerLimit": "Bu cihazda 12 çıkartma saklayabilirsiniz. Yenisini eklemek için birini kaldırın.",
+  "personalInbox.invalidSticker": "En fazla 10 MB boyutunda bir PNG, JPEG veya WebP görseli seçin.",
   "personalInbox.messages": "Mesajlar",
   "personalInbox.mute": "Yayınları kısıtla",
   "personalInbox.mutedSuffix": " · Sadece okuma",
@@ -8278,5 +8278,8 @@
   "personalInbox.hidePreview": "Gizle",
   "personalInbox.plainPaper": "Arka plan yok",
   "personalInbox.localSettings": "Yalnızca bu cihazda. Her sohbetin kendi ayarları olabilir.",
-  "personalInbox.settingsError": "Ayarlar bu cihaza kaydedilemedi."
+  "personalInbox.settingsError": "Ayarlar bu cihaza kaydedilemedi.",
+  "cloudSend.strip.close": "Kapat",
+  "cloudSend.strip.retry": "Tekrar dene",
+  "settings.aiTwin.delegation": "Gruplarda yanıtla"
 }

@@ -39,5 +39,5 @@
     <string name="ken_market_area">服務範圍 · 國家、地區和配送範圍</string>
     <string name="ken_market_title">競爭對手</string>
     <string name="ken_market_ask">請 Ken 推薦</string>
-    <string name="ken_market_prompt">僅推薦在當地提供服務的競爭對手。逐行引用任務中的證據（? 名稱 | ◇ | 服務範圍證據）。資訊不足時先詢問。</string>
+    <string name="ken_market_prompt">僅推薦服務該地區的商家。請針對每家商家從需求說明中引用一行原文（? 名稱 | ◇ | 服務範圍證據）。資訊不足時先詢問。</string>
 </resources>

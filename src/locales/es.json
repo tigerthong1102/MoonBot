@@ -387,7 +387,7 @@
   "kenGoal.company.homeServices": "Servicios a domicilio y reparaciones",
   "kenGoal.company.events": "Eventos y entretenimiento",
   "kenGoal.company.nonprofit": "Entidades sin ánimo de lucro y comunidad",
-  "kenGoal.company.marketArea": "Zona de servicio · país, localidad y alcance",
+  "kenGoal.company.marketArea": "Zona de servicio · país, localidad y límites de entrega",
   "kenGoal.company.marketTitle": "Competidores",
   "kenGoal.company.marketDue": "Revisión pendiente",
   "kenGoal.company.marketHelp": "Revisa cada semana. Se guardan las seis últimas notas. No se consulta la web automáticamente.",
@@ -399,7 +399,7 @@
   "kenGoal.company.marketRemove": "Dejar de seguir",
   "kenGoal.company.marketDelete": "Eliminar con todas las notas",
   "kenGoal.company.marketAsk": "Pedir sugerencias a Ken",
-  "kenGoal.company.marketPrompt": "Solo competidores que atienden esta zona. Cita el encargo (? Nombre | ◇ | prueba de cobertura). Pregunta si faltan datos.",
+  "kenGoal.company.marketPrompt": "Solo vendedores que atiendan esta zona. Cita una línea del encargo por cada uno (? Nombre | ◇ | prueba de cobertura). Si tienes dudas, pregunta.",
   "kenGoal.company.businessLabel": "Describe tu tipo de negocio",
   "kenGoal.company.useBusiness": "Incluir el tipo de negocio en el contexto de Ken",
   "kenGoal.company.template": "Tipo de negocio",
@@ -6720,7 +6720,7 @@
   "native.placeMove.refused.alreadyThere": "{place} ya tiene su propia copia de {bot}, así que no se movió nada. Quita la copia de {place} e inténtalo de nuevo.",
   "native.placeMove.refused.shared": "En {place} hay otras personas, así que los bots no se mueven allí.",
   "native.placeMove.refused.sharedHere": "Otras personas pueden iniciar sesión en este equipo, así que sus bots no se mueven. Quita su acceso en Ajustes e inténtalo de nuevo.",
-  "native.placeMove.refused.update": "Actualiza {place} para mover bots allí.",
+  "native.placeMove.refused.update": "Para mover el bot, actualiza primero {place}.",
   "native.placeMove.refused.changed": "{place} ya no es el mismo servidor que cuando empezó este traslado. Empieza el traslado de nuevo.",
   "native.placeMove.refused.tooBig": "{bot} tiene {size} que llevar (archivos, adjuntos de chats y memoria). Un traslado lleva hasta {limit}. Quita algunos archivos de su carpeta e inténtalo de nuevo.",
   "native.placeMove.refused.tooManyFiles": "{bot} tiene {count} archivos. Un traslado lleva hasta {limit}. Quita algunos de su carpeta e inténtalo de nuevo.",
@@ -8788,5 +8788,6 @@
   "personalInbox.hidePreview": "Ocultar",
   "personalInbox.plainPaper": "Sin fondo",
   "personalInbox.localSettings": "Solo en este dispositivo. Cada conversación puede tener sus propios ajustes.",
-  "personalInbox.settingsError": "No se pudieron guardar los ajustes en este dispositivo."
+  "personalInbox.settingsError": "No se pudieron guardar los ajustes en este dispositivo.",
+  "settings.aiTwin.delegation": "Responder en grupos"
 }

@@ -39,5 +39,5 @@
     <string name="ken_market_area">พื้นที่ให้บริการ · ประเทศ ท้องถิ่น และระยะจัดส่ง</string>
     <string name="ken_market_title">คู่แข่ง</string>
     <string name="ken_market_ask">ขอคำแนะนำจาก Ken</string>
-    <string name="ken_market_prompt">เสนอเฉพาะคู่แข่งที่ให้บริการในพื้นที่นี้ อ้างจากโจทย์ (? ชื่อ | ◇ | หลักฐานการให้บริการ) หากข้อมูลไม่พอให้ถามก่อน</string>
+    <string name="ken_market_prompt">เสนอเฉพาะผู้ขายที่ให้บริการในพื้นที่นี้ อ้างข้อความจากโจทย์รายละหนึ่งบรรทัด (? ชื่อ | ◇ | หลักฐานพื้นที่ให้บริการ) หากไม่ชัดเจนให้ถามก่อน</string>
 </resources>

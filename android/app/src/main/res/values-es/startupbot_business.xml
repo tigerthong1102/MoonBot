@@ -36,8 +36,8 @@
     <string name="ken_expires">Caduca</string>
     <string name="ken_forget">¿Eliminar la copia guardada y detener los pasos siguientes?</string>
     <string name="ken_unavailable">No se puede abrir la tarea guardada. Actualiza y vuelve a intentarlo.</string>
-    <string name="ken_market_area">Zona de servicio · país, localidad y alcance</string>
+    <string name="ken_market_area">Zona de servicio · país, localidad y límites de entrega</string>
     <string name="ken_market_title">Competidores</string>
     <string name="ken_market_ask">Pedir sugerencias a Ken</string>
-    <string name="ken_market_prompt">Solo competidores que atienden esta zona. Cita el encargo (? Nombre | ◇ | prueba de cobertura). Pregunta si faltan datos.</string>
+    <string name="ken_market_prompt">Solo vendedores que atiendan esta zona. Cita una línea del encargo por cada uno (? Nombre | ◇ | prueba de cobertura). Si tienes dudas, pregunta.</string>
 </resources>

@@ -7,7 +7,7 @@
   "kenGoal.invest.assets": "دارایی‌ها یا انواع سهام",
   "kenGoal.invest.style": "سبک سرمایه‌گذاری",
   "kenGoal.invest.risk": "ریسک‌پذیری و سقف زیان",
-  "kenGoal.invest.hint": "Ken برای موارد خالی پیشنهاد می‌دهد. فقط شبیه‌سازی است.",
+  "kenGoal.invest.hint": "برای موارد خالی، Ken می‌تواند پیشنهاد بدهد. فقط شبیه‌سازی است.",
   "kenGoal.invest.region": "پیشنهاد منطقه‌ای",
   "kenGoal.invest.reuse": "استفاده از تنظیمات قبلی",
   "room.council": "شورای هوش مصنوعی",
@@ -472,7 +472,7 @@
   "kenGoal.company.marketRemove": "توقف پیگیری",
   "kenGoal.company.marketDelete": "حذف همراه با همه یادداشت‌ها",
   "kenGoal.company.marketAsk": "درخواست پیشنهاد از Ken",
-  "kenGoal.company.marketPrompt": "فقط رقبای فعال در این منطقه را پیشنهاد بده. از متن درخواست نقل کن (? نام | ◇ | مدرک پوشش). اگر اطلاعات کافی نیست بپرس.",
+  "kenGoal.company.marketPrompt": "فقط فروشندگانی را پیشنهاد بده که به این منطقه خدمات می‌دهند. برای هر فروشنده یک خط از شرح درخواست نقل کن (? نام | ◇ | مدرک پوشش منطقه). اگر مبهم است، بپرس.",
   "kenGoal.company.businessLabel": "نوع کسب‌وکار را شرح دهید",
   "kenGoal.company.useBusiness": "افزودن نوع کسب‌وکار به اطلاعات ارسالی برای Ken",
   "kenGoal.company.template": "نوع کسب‌وکار",
@@ -2438,7 +2438,7 @@
   "native.placeMove.refused.alreadyThere": "{place} از قبل نسخه خودش از {bot} را دارد، برای همین چیزی منتقل نشد. آن نسخه را از {place} بردارید و دوباره تلاش کنید.",
   "native.placeMove.refused.shared": "افراد دیگری هم از {place} استفاده می‌کنند، برای همین ربات‌ها به آنجا منتقل نمی‌شوند.",
   "native.placeMove.refused.sharedHere": "افراد دیگری هم می‌توانند وارد این کامپیوتر شوند، برای همین ربات‌هایش منتقل نمی‌شوند. دسترسی آن‌ها را در تنظیمات بردارید و دوباره تلاش کنید.",
-  "native.placeMove.refused.update": "برای انتقال ربات‌ها به {place}، آن را به‌روزرسانی کنید.",
+  "native.placeMove.refused.update": "برای انتقال ربات، ابتدا {place} را به‌روزرسانی کنید.",
   "native.placeMove.refused.changed": "{place} دیگر همان سروری نیست که هنگام شروع این انتقال بود. انتقال را از نو شروع کنید.",
   "native.placeMove.refused.tooBig": "{bot} باید {size} با خودش ببرد (فایل‌ها، پیوست‌های چت و حافظه). هر انتقال تا {limit} را می‌برد. چند فایل را از پوشه‌اش بردارید و دوباره تلاش کنید.",
   "native.placeMove.refused.tooManyFiles": "{bot} {count} فایل دارد. هر انتقال تا {limit} را می‌برد. چند فایل را از پوشه‌اش بردارید و دوباره تلاش کنید.",
@@ -3730,5 +3730,8 @@
   "personalInbox.hidePreview": "پنهان کردن",
   "personalInbox.plainPaper": "بدون پس‌زمینه",
   "personalInbox.localSettings": "فقط در این دستگاه. می‌توانید برای هر گفتگو تنظیمات جداگانه داشته باشید.",
-  "personalInbox.settingsError": "ذخیرهٔ تنظیمات در این دستگاه ممکن نشد."
+  "personalInbox.settingsError": "ذخیرهٔ تنظیمات در این دستگاه ممکن نشد.",
+  "cloudSend.strip.close": "بستن",
+  "cloudSend.strip.retry": "تلاش دوباره",
+  "settings.aiTwin.delegation": "پاسخ در گروه‌ها"
 }

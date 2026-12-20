@@ -582,8 +582,8 @@
     <string name="always_on_notification_text">اتصال در پس‌زمینه روشن است.</string>
     <string name="ui_room_council">شورای هوش مصنوعی</string>
     <string name="ui_council_setup">یک مدیرعامل و ۲ تا ۳ مشاور با مدل‌های متفاوت انتخاب کنید. با ذخیره، ربات‌ها به گروه افزوده می‌شوند.</string>
-    <string name="ui_council_twin">AI Twin فقط پاسخ‌های تأییدشده برای این گروه را به کار می‌برد. تنظیمات در AI Twin ← پاسخ در گروه‌ها است.</string>
-    <string name="ui_council_missing">Ken و دست‌کم دو مشاور با مدل‌های فعال از خانواده‌های متفاوت Claude، GPT یا Grok اضافه کنید. هنوز هیچ مدل هوش مصنوعی فراخوانی نشده است.</string>
+    <string name="ui_council_twin">در این گروه، AI Twin فقط از پاسخ‌های تأییدشده برای همین گروه استفاده می‌کند. پاسخ‌ها را در AI Twin روی رایانه‌تان تنظیم کنید.</string>
+    <string name="ui_council_missing">یک مدیرعامل و ۲ تا ۳ مشاور انتخاب کنید. مدل فعال هر ربات باید با بقیه متفاوت باشد. هیچ مدل هوش مصنوعی فراخوانی نشد.</string>
     <string name="ui_ken_status_notes">یادداشت‌ها</string>
     <string name="ui_ken_status_source">منبع</string>
     <string name="ui_ken_status_title">وضعیت</string>

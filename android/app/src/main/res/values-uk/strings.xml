@@ -582,8 +582,8 @@
     <string name="always_on_notification_text">Фонове підключення ввімкнено.</string>
     <string name="ui_room_council">Рада ШІ</string>
     <string name="ui_council_setup">Виберіть директора та 2–3 радників із різними моделями. Після збереження боти приєднаються до групи.</string>
-    <string name="ui_council_twin">AI Twin використовує лише схвалені для цієї групи відповіді. Налаштуйте їх в AI Twin → Відповіді у групах.</string>
-    <string name="ui_council_missing">Додайте Кена та щонайменше двох радників з активними моделями з різних сімейств Claude, GPT або Grok. Викликів ШІ не було.</string>
+    <string name="ui_council_twin">AI Twin використовує лише відповіді, схвалені для цієї групи. Налаштуйте їх в AI Twin на комп’ютері.</string>
+    <string name="ui_council_missing">Виберіть одного директора і 2–3 радників. У кожного бота має бути інша активна модель. Викликів ШІ не було.</string>
     <string name="ui_ken_status_notes">Нотатки</string>
     <string name="ui_ken_status_source">Джерело</string>
     <string name="ui_ken_status_title">Статус</string>

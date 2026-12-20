@@ -101,13 +101,13 @@ describe("when it comes to someone who pays for a plan", () => {
 
   it("says what the next plan raises, each with the catalog's number, and its price", () => {
     expect(upgradePopupView(usage(), PLANS, null)).toEqual({ tier: "pro", title: "Give your bots more room with Pro",
-      points: ["4 GB of memory and 2 CPUs, so more bots can work at once", "2 cloud desktops running at once", "50 cloud desktop hours a month", "Storage that grows to 100 GB"],
+      points: ["4 GB of memory and 2 CPUs for your bots", "2 cloud desktops running at once", "50 cloud desktop hours a month", "Up to 100 GB of storage"],
       price: "$49 a month. Today you pay only for the rest of this month.", action: "Upgrade to Pro" });
   });
 
   it("leaves out what the next plan doesn't raise, and says nothing at all without the catalog", () => {
     const same = [PLANS[0]!, { tier: "pro", amount: 4900, allowances: sizes({ memoryMb: 4096 }) }];
-    expect(upgradePopupView(usage(), same)?.points).toEqual(["4 GB of memory, so more bots can work at once"]);
+    expect(upgradePopupView(usage(), same)?.points).toEqual(["4 GB of memory for your bots"]);
     const room = { id: "r", cause: { kind: "memory" as const, waits: 1, waitMinutes: 2, stopped: 0 }, plan: { tier: "pro" as const, amount: 4900, memoryMb: 4096, fromMemoryMb: 2048, diskGb: 100, fromDiskGb: 10 } };
     expect(upgradePopupView(usage(), [])).toBeNull();
     expect(upgradePopupView(usage(), null, room), "the catalog still loading, an organization's desktop, an app without one").toBeNull();

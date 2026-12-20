@@ -65,7 +65,7 @@ describe("the What's new popup", () => {
   it("the first slide: My Cloud drawn, the new Cloud's words and price with no trial, Get Pro and See the new Cloud", async () => {
     await show();
     const slide = live();
-    expect(slide.textContent).toContain("Your bots keep working when this computer is off. The new Cloud website puts your Clouds, team, billing and usage in one place.");
+    expect(slide.textContent).toContain("Cloud bots can work even when this computer is off. Manage your Clouds, team, billing and usage on the Cloud website.");
     expect(slide.textContent).toContain("Pro · $49/month + tax · 14-day refund request window for eligible purchases");
     expect(slide.textContent).not.toMatch(/trial/i);
     expect(slide.querySelector('[data-whats-new-picture="pro"]')!.textContent).toBe("My Cloud");
@@ -104,21 +104,21 @@ describe("the What's new popup", () => {
     expect(props.onDone).not.toHaveBeenCalled();
   });
 
-  it("the Team slide: shared bots first, each person's own StartupBot as their inbox, what the team shares, its loop and Start a Team", async () => {
+  it("the Team slide: shared bots first, each person's own StartupBot as their inbox, what the team shares, its loop and View team plans", async () => {
     await show(TEAM_ONLY);
     const slide = live();
     expect(title()).toBe(TEAM);
-    expect(slide.textContent).toContain("Everyone chats with the same bots, like one Support bot and one Sales bot, and hands them work. Each person's own StartupBot is their inbox: anything for them lands there.");
-    for (const point of ["Connected apps, set up once for everyone", "Group chats with teammates and bots together", "Team memory the bots share",
+    expect(slide.textContent).toContain("Teammates can chat with shared bots they have access to, such as Support or Sales. Each person receives work in their own StartupBot inbox.");
+    for (const point of ["Share app connections with your team", "Group chats with teammates and bots together", "Team memory the bots share",
       "Bots hand work to each other across the team", "Choose who can use each bot"]) expect(slide.textContent).toContain(point);
     expect(slide.textContent).toContain("Free for 3 days, then $40/month + tax");
     expect(slide.querySelector("[data-whats-new-picture] svg")).toBeTruthy();
-    expect([...slide.querySelectorAll("button")].map(item => item.textContent)).toEqual(["Start a Team"]);
+    expect([...slide.querySelectorAll("button")].map(item => item.textContent)).toEqual(["View team plans"]);
     expect(button("Next")).toBeUndefined(); expect(button("Back")).toBeUndefined(); expect(button("Slide 1 of 1"), "one slide has no dots").toBeUndefined();
     expect(steps).toEqual([["seen", "team"]]);
   });
 
-  it("Get Pro opens the buy flow; See the new Cloud and Start a Team open the Cloud website with the slide's tag; each ends it", async () => {
+  it("Get Pro opens the buy flow; See the new Cloud and View team plans open the Cloud website with the slide's tag; each ends it", async () => {
     await show();
     await click("Get Pro");
     expect(props.onBuy).toHaveBeenCalledExactlyOnceWith("pro"); expect(props.onDone).toHaveBeenCalledOnce();
@@ -130,7 +130,7 @@ describe("the What's new popup", () => {
 
   it("someone with a plan of their own starts a Team in the app's own Add a Cloud, never the website's Get Team, which would only tell them to write in", async () => {
     await show(TEAM_ONLY);
-    await click("Start a Team"); await flush();
+    await click("View team plans"); await flush();
     expect(props.onBuy).toHaveBeenCalledExactlyOnceWith("team"); expect(props.onDone).toHaveBeenCalledOnce();
     expect(window.ogb!.openExternal).not.toHaveBeenCalled();
     expect(steps.at(-1)).toEqual(["start_team", "team"]);
@@ -173,7 +173,7 @@ describe("the What's new popup", () => {
     await show(NEW);
     const slide = live();
     expect(title()).toBe(SERVER); expect(live().getAttribute("aria-label")).toBe("Slide 1 of 4");
-    expect(slide.textContent).toContain("Pick a Mac or Linux machine you can sign in to with SSH, like a Mac mini at home or one you rent. StartupBot installs itself there and stays connected. It's in Settings → Devices → Add a device → Your own server.");
+    expect(slide.textContent).toContain("Choose a Mac or Linux machine you can access over SSH. To install StartupBot there and connect remotely, go to Settings → Devices → Add a device → Your own server.");
     expect(button("Not now"), "a slide with a button of its own has Not now").toBeTruthy();
     await click("Add your own server");
     expect(props.onSetUpServer).toHaveBeenCalledOnce(); expect(props.onDone).toHaveBeenCalledOnce(); expect(steps.at(-1)).toEqual(["set_up_server", "server"]);
@@ -227,7 +227,7 @@ describe("the What's new popup", () => {
 
   it("omits the checkout button when no in-app purchase is available", async () => {
     await show({ ...BOTH, slides: ["team"], audience: "other", team: { kind: "start", inApp: false } });
-    expect(button("Start a Team")).toBeUndefined();
+    expect(button("View team plans")).toBeUndefined();
     expect(window.ogb!.openExternal).not.toHaveBeenCalled();
   });
 });

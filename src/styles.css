@@ -2118,13 +2118,15 @@ body {
   line-height: 20px;
   font-weight: 500;
 }
+[data-settings-block="this-week"] :has(> [data-settings-actions]) { flex-wrap: wrap; }
+[data-settings-block="this-week"] [data-settings-actions] { max-width: 100%; margin-inline: auto 0; }
 [data-settings-block="mausbot-account"] [data-settings-control],
 [data-settings-control]:has([data-cloud-reset], [data-cloud-cancel]) {
   max-width: 100%;
   flex-wrap: wrap;
   margin-block: 0;
 }
-[data-settings-look] :is([data-settings-block="mausbot-account"] .ui-button, [data-cloud-reset], [data-cloud-cancel].ui-button, [data-cloud-cancel] .ui-button, [data-cloud-replace] .ui-button) {
+[data-settings-look] :is([data-get-cloud], [data-plan-upgrade], [data-settings-block="mausbot-account"] .ui-button, [data-cloud-reset], [data-cloud-cancel].ui-button, [data-cloud-cancel] .ui-button, [data-cloud-replace] .ui-button) {
   max-width: 100%;
   height: auto;
   padding-block: 3px;
@@ -2139,13 +2141,15 @@ body {
     overflow-wrap: anywhere;
   }
 }
-[data-cloud-add-dialog]:lang(ko), [data-cloud-cancel-sheet]:lang(ko), [data-settings-dialog]:lang(ko) {
+[data-cloud-add-dialog]:lang(ko), [data-cloud-cancel-sheet]:lang(ko), [data-settings-dialog]:lang(ko),
+:is([data-cloud-intent], [data-cloud-setup], [data-cloud-welcome], [data-cloud-sign-in], [data-cloud-usage], [data-cloud-usage-card], [role="alertdialog"]):lang(ko) {
   word-break: keep-all;
   overflow-wrap: anywhere;
 }
 @media (width < 40rem) {
-  [data-settings-look] :is([data-settings-block="mausbot-account"] button, [data-cloud-reset], [data-cloud-cancel].ui-button, [data-cloud-cancel] .ui-button, [data-cloud-replace] .ui-button) {
+  [data-settings-look] :is([data-get-cloud], [data-plan-upgrade], [data-settings-block="mausbot-account"] button, [data-cloud-reset], [data-cloud-cancel].ui-button, [data-cloud-cancel] .ui-button, [data-cloud-replace] .ui-button) {
     min-height: 44px;
+    min-width: 44px;
   }
 }
 [data-settings-look] .ui-button:not(.ui-button-primary) {

@@ -310,18 +310,18 @@ describe("what is for sale, as the Admin says", () => {
 
   it("the card after the update needs a trial, and says only the Admin's numbers: never a launch price or a later one", () => {
     expect(cloudIntroView(OFFER)).toEqual({ badge: "Free for 7 days",
-      points: ["Routines run on time, day and night", "Reach your bots from your phone, even with this computer off", "$5 of Claude credit to start"],
-      price: "Then from $15/month + tax. Cancel any time.", moneyBack: "A 14-day refund window applies to eligible purchases." });
+      points: ["Schedule routines for any time of day", "Reach your bots from your phone, even with this computer off", "$5 in Claude credit for eligible trials"],
+      price: "Card required. Plans start at $15/month plus tax. Billing starts automatically unless you cancel before the trial ends. Check your trial terms at checkout.", moneyBack: "A 14-day refund window applies to eligible purchases." });
     const differentDays = cloudIntroView({ ...OFFER, plans: [{ ...PLANS[0]!, trialDays: 1 }, PLANS[1]!] })!;
     expect(differentDays.badge).toBe("Free for 7 days");
     expect(differentDays.price).toContain("$49/month");
     expect(differentDays.price).not.toContain("$15");
     const bare = cloudIntroView({ ...OFFER, creditUsd: undefined, refundDays: undefined })!;
-    expect(bare.points[2]).toBe("Voice and cloud desktops by Boat included"); expect(bare.moneyBack).toBeNull();
+    expect(bare.points[2]).toBe("Check your plan for limits on voice and cloud desktops from Boat"); expect(bare.moneyBack).toBeNull();
     expect(cloudIntroView(noTrial(OFFER))).toBeNull(); expect(cloudIntroView(null)).toBeNull(); expect(cloudIntroView(undefined)).toBeNull();
     expect(JSON.stringify(cloudIntroView(OFFER))).not.toMatch(/launch|\$89|first 100/i);
     const partial: CloudOffer = { ...OFFER, plans: OFFER.plans.map(plan => plan.tier === "starter" ? { ...plan, trialDays: undefined } : plan) };
-    expect(cloudIntroView(partial)!.price).toBe("Then from $49/month + tax. Cancel any time.");
+    expect(cloudIntroView(partial)!.price).toBe("Card required. Plans start at $49/month plus tax. Billing starts automatically unless you cancel before the trial ends. Check your trial terms at checkout.");
   });
 });
 

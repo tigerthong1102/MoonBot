@@ -56,7 +56,14 @@ it.each([
 it("ships complete sign-in, onboarding, permissions, paired-device, Cloud plan, chat and Inbox catalogs in every enabled language", () => {
   const readPack = id => JSON.parse(readFileSync(new URL("../../src/locales/" + id + ".json", import.meta.url), "utf8"));
   const english = readPack("en");
-  const keys = Object.keys(english).filter(key => /^(common|accounts|permissions|approvalMode|onboarding|signIn|cloudAdd|cloudBuy|cloudAccount|cloudTrial|cloudCancel|cloudCredit|mobileChat|personalInbox|remote\.devices|native\.accountChat)\./.test(key));
+  const keys = Object.keys(english).filter(key => /^(common|accounts|permissions|approvalMode|onboarding|signIn|cloudAdd|cloudBuy|cloudAccount|cloudTrial|cloudCancel|cloudCredit|cloudIntro|cloudOffer|cloudPopup|cloudHowTo|pro|whatsNew|cloudNotice|cloudPhone|cloudPower|cloudWork|cloudSignIn|cloudIntent|cloudSetup|cloudWelcome|cloudHome|usageMeter|devicesPage\.add|mobileChat|personalInbox|remote\.devices|native\.accountChat)\./.test(key));
+  keys.push("native.menu.addCloud", "native.switcher.addCloudSub", "native.cloud.ready.body", "files.title",
+    "routines.scheduleNote.addCloud", "routines.scheduleNote.openCloud", "routines.scheduleNote.cloud",
+    "botSettings.simple.routines", "routines.title", "sidebar.nav.routines", "devicesPage.add.server", "rail.add", "settings.title", "settings.page.devices", "devicesPage.add");
+  keys.push("devicesPage.addFlow.chooseLede", "devicesPage.addFlow.phoneLede", "devicesPage.addFlow.computerLede",
+    "devicesPage.addFlow.serverLede", "devicesPage.addFlow.cloudLede", "devicesPage.addFlow.backToChoose",
+    "devicesPage.addFlow.backToList", "devicesPage.addFlow.seePlans", "devicesPage.addFlow.cloudLine",
+    "devicesPage.addFlow.cloudLeaves");
   const aliases = Object.values(sharedKeys);
   expect(aliases).toContain("native.accountChat.deviceLogin");
   for (const row of registry.filter(item => item.shipping)) {

@@ -82,7 +82,7 @@ it("says plainly when the move can't start", async () => {
   expect(host.querySelector('[role="alert"]')?.textContent).toBeTruthy();
 });
 
-it("is on the team's Bring your stuff in the desktop app, and nowhere else", async () => {
+it("is on the team's Bots and data in the desktop app, and nowhere else", async () => {
   page([ATLAS, BEACON]);
   const bring = async (team: boolean, desktop: boolean) => {
     await act(async () => { root.render(createElement(WelcomeBring, { name: "Acme", desktop, cloudHasWork: true, team, headingRef: { current: null }, onTeam: () => {}, onFinish: () => {} })); });

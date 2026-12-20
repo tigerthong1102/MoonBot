@@ -895,6 +895,61 @@ describe("the renderer's tests on a renderer change", () => {
 });
 
 describe("CI scope CLI", () => {
+  it.each(["ci-scope.mjs", "ci-native.mjs"])("stops %s before starting obsolete jobs on protected main", (file) => {
+    const { directory, git, base } = fixture("server/original.ts");
+    writeFileSync(join(directory, "server/original.ts"), "main changed\n");
+    git("commit", "--quiet", "-am", "update main");
+    const latest = git("rev-parse", "HEAD");
+    git("update-ref", "refs/remotes/origin/main", latest);
+    git("checkout", "--quiet", "--detach", base);
+    writeFileSync(join(directory, "docs/guide.md"), "guide\n");
+    git("add", "--", "docs/guide.md");
+    git("commit", "--quiet", "-m", "guide");
+    const head = git("rev-parse", "HEAD");
+    git("merge", "--quiet", "--no-edit", latest);
+    const merged = git("rev-parse", "HEAD");
+    const event = join(directory, "pr.json");
+    const output = join(directory, "out");
+    function check(sha: string, ref = "main", branch = head, labels: string[] = []) {
+      writeFileSync(event, JSON.stringify({ pull_request: {
+        base: { sha, ref }, head: { sha: branch }, labels: labels.map(name => ({ name })),
+      } }));
+      const env = { ...process.env, GITHUB_EVENT_NAME: "pull_request", GITHUB_EVENT_PATH: event, GITHUB_OUTPUT: output,
+        GITHUB_REPOSITORY: "tigerthong1102/MoonBot", GITHUB_BASE_REF: ref, BASE: sha, HEAD: branch, GH_TOKEN: "" };
+      return spawnSync(process.execPath, [join(ROOT, "scripts", file)], { cwd: directory, env, encoding: "utf8", timeout: 10_000 });
+    }
+    for (const sha of [base, latest]) {
+      const result = check(sha);
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain("PR is behind main");
+      expect(result.stdout).toBe("");
+      expect(existsSync(output)).toBe(false);
+    }
+    expect(check(latest, "main", merged).status).toBe(0);
+    expect(check(base, "parent-pr").status).toBe(0);
+    expect(check(latest, "main", head, ["full-ci"]).status).toBe(0);
+  }, 30_000);
+
+  it.each(["desktop-reviews", "review-progress"])("runs the locale suite for %s evidence and expands on a runtime edit", (name) => {
+    const source = "shared/localization/" + name + ".json";
+    const { directory, git, base } = fixture(source);
+    writeFileSync(join(directory, source), "{}\n");
+    git("commit", "--quiet", "-am", "review evidence");
+    const select = () => run(directory, "pull_request", {
+      pull_request: { base: { sha: base }, head: { sha: git("rev-parse", "HEAD") } },
+    }).output;
+    expect(select()).toEqual(ciOutputs({ checks: ["build", "locale-tests"] }, LINUX));
+    expect(selectPushScope([source], () => "")).toEqual({ runtime: true });
+    for (const file of ["registry.json", "desktop-reviews.js", "review-progress.json.bak", "ken-investment.json"]) {
+      expect(selectCiScope(["shared/localization/" + file]).areas).toEqual(["server"]);
+    }
+    writeFileSync(join(directory, "shared/localization/registry.json"), "{}\n");
+    git("add", "--", "shared/localization/registry.json");
+    git("commit", "--quiet", "-m", "new runtime catalog");
+    rmSync(join(directory, "output.txt"));
+    expect(select()).toEqual(everything(PR));
+  }, 20_000);
+
   it("runs only the docs tests, without the build, for a docs-only pull request", () => {
     const { directory, git, base } = fixture("docs/guide.md");
     writeFileSync(join(directory, "docs/guide.md"), "updated guide\n");
@@ -1040,11 +1095,12 @@ async function fakeRunsApi(runs: Record<string, FakeRun[]>, jobs: Record<number,
     requests.push(`${request.method} ${request.url} ${request.headers.authorization}`);
     const url = new URL(request.url!, "http://x");
     const sha = url.searchParams.get("head_sha") ?? "";
-    const runId = /^\/repos\/o\/r\/actions\/runs\/(\d+)\/attempts\/1\/jobs$/.exec(url.pathname)?.[1];
+    const runId = /^\/repos\/(?:o\/r|tigerthong1102\/MoonBot)\/actions\/runs\/(\d+)\/attempts\/1\/jobs$/.exec(url.pathname)?.[1];
     response.setHeader("content-type", "application/json");
     const commit = Object.keys(runs).find(key => runs[key].some(run => run.id === Number(runId)));
     const rows = (jobs[Number(runId)] ?? []).map(job => ({ ...job, head_sha: commit, status: "completed", run_attempt: 1, run_id: Number(runId) }));
     response.end(JSON.stringify(runId ? { total_count: rows.length, jobs: rows } : {
+      total_count: (runs[sha] ?? []).length,
       workflow_runs: (runs[sha] ?? []).map(run => ({ head_sha: sha, head_branch: "main", path: ".github/workflows/ci.yml", run_attempt: 1, ...run })),
     }));
   });
@@ -1085,6 +1141,51 @@ describe("CI scope CLI on a push to main", () => {
   const green = [{ id: 76, event: "push", status: "completed", conclusion: "success" }];
   const runsOf = (sha: string) => `GET /repos/o/r/actions/workflows/ci.yml/runs?head_sha=${sha}&per_page=100 Bearer t`;
   const github = (api: { url: string }) => ({ GITHUB_API_URL: api.url, GH_TOKEN: "t", GITHUB_REPOSITORY: "o/r" });
+
+  it("recognizes a tested main merge, runs a fresh checkpoint after reuse and supports forced reruns", async () => {
+    const { directory, git, base: before } = fixture("shared/plan.ts");
+    writeFileSync(join(directory, "shared/plan.ts"), "new plan\n");
+    git("commit", "--quiet", "-am", "plan");
+    const head = git("rev-parse", "HEAD");
+    const tree = git("rev-parse", "HEAD^{tree}");
+    const merge = (message: string) => git("commit-tree", tree, "-p", before, "-p", head, "-m", message);
+    const testMerge = merge("test merge");
+    const after = merge("real merge");
+    const repo = { full_name: "tigerthong1102/MoonBot" };
+    const event = join(directory, "pr.json");
+    const output = join(directory, "output.txt");
+    writeFileSync(event, JSON.stringify({ pull_request: {
+      draft: false, base: { sha: before, ref: "main", repo }, head: { sha: head, repo },
+    } }));
+    const result = spawnSync(process.execPath, [script], {
+      cwd: directory, encoding: "utf8", timeout: 10_000,
+      env: { ...process.env, GITHUB_EVENT_NAME: "pull_request", GITHUB_EVENT_PATH: event, GITHUB_OUTPUT: output,
+        GITHUB_REPOSITORY: repo.full_name, GITHUB_BASE_REF: "main", GITHUB_SHA: testMerge,
+        GITHUB_RUN_ATTEMPT: "1", OMB_CI_LINUX_IN_STATIC: "false", GH_TOKEN: "" },
+    });
+    expect(result.status, result.stderr).toBe(0);
+    expect(outputs(readFileSync(output, "utf8"))).toEqual({ ...everything(PR), integrated_pr: true });
+    const proof = { name: "Confirm complete PR integration on " + before, conclusion: "success" };
+    const jobs = passed.map(job => ({ ...job, steps: job.name === "preflight" ? [proof] : [] }));
+    const created_at = new Date().toISOString();
+    const prior = { ...green[0], created_at };
+    const pr = { ...prior, event: "pull_request", id: 77, head_repository: repo };
+    for (const scenario of ["verified", "rerun", "incomplete base", "missing proof"]) {
+      const api = await fakeRunsApi({ [head]: [pr], [before]: [prior] }, {
+        76: scenario === "incomplete base" ? passed.slice(0, 3) : passed, 77: scenario === "missing proof" ? passed : jobs,
+      });
+      try {
+        rmSync(output);
+        const checked = await runPush(directory, { before, after }, { ...github(api), GITHUB_REPOSITORY: repo.full_name,
+          GITHUB_RUN_ATTEMPT: scenario === "rerun" ? "2" : "1", GITHUB_REF: "refs/heads/main", GITHUB_SHA: after });
+        expect(checked.stderr).toBe("");
+        expect(checked.output, scenario).toEqual(scenario === "verified"
+          ? ciOutputs({ checks: ["build", "control-plane"] }, MAIN) : mainLane());
+      } finally {
+        await api.close();
+      }
+    }
+  }, 30_000);
 
   it.each([["the version bump", bump], ["a docs-only merge", docs]])("skips the runtime jobs for %s after a green commit", async (_, change) => {
     const { directory, before, after } = pushFixture(change);

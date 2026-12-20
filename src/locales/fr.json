@@ -5614,6 +5614,8 @@
   "room.review.consent": "Quand l’app est ouverte, les modèles choisis examinent les nouveaux relevés et l’avancement. Des frais d’IA sont possibles. Fichier local non chiffré.",
   "room.review.unit": "Devise et unité",
   "room.review.warning": "Alerte si la marge de trésorerie tombe à",
+  "room.review.buffer": "Trésorerie prévue au-dessus du minimum",
+  "room.review.models": "Modèles distincts des conseillers, hors modèle du PDG · {count}/{total}",
   "room.review.staff": "Comptabilité et opérations",
   "room.review.growth": "Objectif de croissance",
   "room.review.risk": "Limites de risque",

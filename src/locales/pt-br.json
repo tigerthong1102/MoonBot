@@ -14944,6 +14944,8 @@
   "room.review.consent": "Com o app aberto, os modelos escolhidos analisam novos demonstrativos e o andamento. Pode haver custos de IA. Arquivo local sem criptografia.",
   "room.review.unit": "Moeda e escala",
   "room.review.warning": "Avisar quando a folga de caixa cair para",
+  "room.review.buffer": "Caixa previsto acima do mínimo",
+  "room.review.models": "Modelos distintos dos conselheiros, sem contar o do CEO · {count}/{total}",
   "room.review.staff": "Contabilidade e operações",
   "room.review.growth": "Meta de crescimento",
   "room.review.risk": "Limites de risco",

@@ -13660,6 +13660,8 @@
   "room.review.consent": "应用开启时，所选模型会查看新报表和任务进度。使用 AI 可能产生费用。记录保存在本地未加密文件中。",
   "room.review.unit": "币种和单位",
   "room.review.warning": "高于现金底线的余额降至此值时提醒",
+  "room.review.buffer": "预计超出现金底线的余额",
+  "room.review.models": "不同的顾问模型数，不含 CEO 使用的模型 · {count}/{total}",
   "room.review.staff": "财务与运营",
   "room.review.growth": "增长目标",
   "room.review.risk": "风险限额",

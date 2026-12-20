@@ -9383,6 +9383,8 @@
   "room.review.consent": "앱이 열려 있을 때 선택한 모델이 새 명세서와 진행 상황을 검토합니다. AI 비용이 발생할 수 있습니다. 로컬 파일은 암호화되지 않습니다.",
   "room.review.unit": "통화 및 단위",
   "room.review.warning": "현금 여유분이 이 값 이하가 되면 알림",
+  "room.review.buffer": "최소 잔액을 초과하는 예상 여유 자금",
+  "room.review.models": "CEO 모델을 제외한 서로 다른 자문 모델 수 · {count}/{total}",
   "room.review.staff": "회계 및 운영",
   "room.review.growth": "성장 목표",
   "room.review.risk": "위험 한도",

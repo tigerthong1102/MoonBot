@@ -33,6 +33,8 @@
   "room.review.consent": "Saat aplikasi terbuka, model terpilih meninjau laporan baru dan kemajuan tugas. Biaya AI mungkin berlaku. File lokal tanpa enkripsi.",
   "room.review.unit": "Mata uang dan skala",
   "room.review.warning": "Peringatkan saat cadangan kas turun ke",
+  "room.review.buffer": "Perkiraan kas di atas batas minimum",
+  "room.review.models": "Model penasihat yang berbeda, di luar model CEO · {count}/{total}",
   "room.review.staff": "Akuntansi dan operasi",
   "room.review.growth": "Target pertumbuhan",
   "room.review.risk": "Batas risiko",

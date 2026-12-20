@@ -8876,6 +8876,8 @@
   "room.review.consent": "Gdy aplikacja jest otwarta, wybrane modele sprawdzają nowe zestawienia i postęp. AI może generować koszty. Plik lokalny bez szyfrowania.",
   "room.review.unit": "Waluta i skala",
   "room.review.warning": "Alarm, gdy nadwyżka gotówki spadnie do",
+  "room.review.buffer": "Prognozowana nadwyżka gotówki ponad minimum",
+  "room.review.models": "Różne modele doradców, bez modelu prezesa · {count}/{total}",
   "room.review.staff": "Księgowość i operacje",
   "room.review.growth": "Cel wzrostu",
   "room.review.risk": "Limity ryzyka",

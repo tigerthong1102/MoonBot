@@ -26,7 +26,7 @@ type Report = {
     costsOfInaction: number[];
     risks: { id: string; signal: string; source: string; loss: number[]; probabilityBps: number[] }[];
   };
-  evidence: { checks: {
+  evidence: { options?: { pick: number; spareCash: number }[]; checks: {
     id: string; days: number; protect: number | null; alternative: number;
     cases: (Observation & { origin: string; net: number | null })[];
   }[] };

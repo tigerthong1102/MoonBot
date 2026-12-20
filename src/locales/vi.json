@@ -14962,6 +14962,8 @@
   "room.review.consent": "Khi app đang mở, các model đã chọn sẽ đọc báo cáo mới và tiến độ công việc. Có thể phát sinh phí AI. Hồ sơ lưu trên máy trong tệp không mã hóa.",
   "room.review.unit": "Loại tiền và đơn vị tính",
   "room.review.warning": "Cảnh báo khi tiền dư trên mức sàn giảm còn",
+  "room.review.buffer": "Tiền dự kiến còn dư trên mức sàn",
+  "room.review.models": "Số mô hình cố vấn khác nhau, không tính mô hình của CEO · {count}/{total}",
   "room.review.staff": "Kế toán và vận hành",
   "room.review.growth": "Mục tiêu tăng trưởng",
   "room.review.risk": "Giới hạn rủi ro",

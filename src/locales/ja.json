@@ -14143,6 +14143,8 @@
   "room.review.consent": "アプリの起動中に選択したモデルが新しい明細と進捗を確認します。AI利用料がかかる場合があります。端末に暗号化せず保存します。",
   "room.review.unit": "通貨と単位",
   "room.review.warning": "最低残高からの余裕がこの値以下で通知",
+  "room.review.buffer": "最低残高を上回る予想余裕額",
+  "room.review.models": "CEOのモデルを除く顧問のモデルの種類 · {count}/{total}",
   "room.review.staff": "経理と業務",
   "room.review.growth": "成長目標",
   "room.review.risk": "リスクの上限",

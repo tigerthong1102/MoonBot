@@ -14382,6 +14382,8 @@
   "room.review.consent": "應用程式開啟時，所選模型會檢視新報表和任務進度。使用 AI 可能產生費用。紀錄保存在本機未加密檔案中。",
   "room.review.unit": "幣別與單位",
   "room.review.warning": "高於現金底線的餘額降至此值時提醒",
+  "room.review.buffer": "預計超過現金下限的餘額",
+  "room.review.models": "不同的顧問模型數，不含執行長使用的模型 · {count}/{total}",
   "room.review.staff": "財務與營運",
   "room.review.growth": "成長目標",
   "room.review.risk": "風險上限",

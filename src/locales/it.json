@@ -14320,6 +14320,8 @@
   "room.review.consent": "Con l’app aperta, i modelli scelti esaminano i nuovi rendiconti e lo stato del lavoro. Possibili costi IA. File locale non cifrato.",
   "room.review.unit": "Valuta e unità",
   "room.review.warning": "Avvisa se il margine di cassa scende a",
+  "room.review.buffer": "Liquidità prevista oltre la soglia minima",
+  "room.review.models": "Modelli distinti dei consulenti, escluso quello del CEO · {count}/{total}",
   "room.review.staff": "Contabilità e operazioni",
   "room.review.growth": "Obiettivo di crescita",
   "room.review.risk": "Limiti di rischio",

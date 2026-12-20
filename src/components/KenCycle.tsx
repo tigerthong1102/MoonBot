@@ -26,6 +26,7 @@ function Setup({ snapshot, group, submit, busy, cancel }: {
   const [staff, setStaff] = useState(() => available(old?.staff ?? []));
   const [council, setCouncil] = useState(Boolean(old?.advisers.length));
   const [advisers, setAdvisers] = useState(() => available(old?.advisers ?? group.kenBoardIds ?? []));
+  const [seatCount, setSeatCount] = useState(old?.seats ?? 2);
   const [cases, setCases] = useState(JSON.stringify(old?.twin?.precedents ?? []));
   const [twin, setTwin] = useState(Boolean(old?.twin));
   const selected = council ? advisers : [];
@@ -33,8 +34,9 @@ function Setup({ snapshot, group, submit, busy, cancel }: {
   const model = (id: string) => seats.find(p => p.id === id)?.model.split("/").pop()?.toLowerCase();
   let precedents: NonNullable<Mandate["twin"]>["precedents"];
   try { precedents = cases.trim() ? JSON.parse(cases) : []; } catch { /* Keep invalid draft visible. */ }
+  const distinct = new Set(selected.map(model).filter(m => m && m !== model(chair))).size;
   const valid = (!twin || Array.isArray(precedents)) && ids.every(id => model(id)) && new Set(ids).size === ids.length && staff.length >= 2 &&
-    (!council || new Set(selected.map(model).filter(m => m !== model(chair))).size >= 2);
+    (!council || distinct >= seatCount);
   const save = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!valid || busy) return;
@@ -43,7 +45,7 @@ function Setup({ snapshot, group, submit, busy, cancel }: {
     submit({
       goal: str("goal"), language: intlLocale(), unit: old?.unit ?? str("unit"), warning: old?.warning ?? Number(str("warning")),
       everyDays: Number(str("everyDays")), first: new Date(str("first")).getTime(), chair, staff, advisers: selected,
-      seats: council && selected.length >= 3 && str("seats") === "3" ? 3 : 2,
+      seats: council ? seatCount : 2,
       twin: twin ? { growth: str("growth"), risk: str("risk"), lessons: str("lessons").split(/\r?\n/).map(x => x.trim()).filter(Boolean),
         sharedId: str("share") ? shared : undefined, precedents } : undefined,
     });
@@ -72,7 +74,11 @@ function Setup({ snapshot, group, submit, busy, cancel }: {
       <label className="flex items-center gap-2"><input type="checkbox" checked={council} onChange={() => setCouncil(!council)}/>AI Council</label>
       {council && <section>
         {choices(advisers, staff, setAdvisers, 12)}
-        <label>{t("room.panel.members")}<Select className="mt-1 w-full" name="seats" defaultValue={old?.seats ?? 2}><option>2</option><option disabled={advisers.length < 3}>3</option></Select></label>
+        <label>{t("room.panel.members")}<Select className="mt-1 w-full" name="seats" value={seatCount}
+          onChange={e => setSeatCount(Number(e.target.value))}><option>2</option><option>3</option></Select></label>
+        {distinct < seatCount && <p className="text-sm text-ink-secondary" role="status">
+          {t("room.review.models", { count: distinct, total: seatCount })}
+        </p>}
       </section>}
       <label className="flex items-center gap-2"><input type="checkbox" checked={twin} onChange={() => setTwin(!twin)}/>AI Twin</label>
       {twin && <section className="space-y-2">
@@ -99,6 +105,7 @@ function Report({ data }: { data: NonNullable<Snapshot["schedule"]> }) {
   if (!r) return null;
   const fmt = (v: number) => v.toLocaleString(intlLocale(), { maximumFractionDigits: 2 });
   const plan = r.decision.pick == null ? null : r.analysis.options[r.decision.pick];
+  const projected = r.evidence.options?.find(option => option.pick === r.decision.pick)?.spareCash;
   const describePlan = (index: number) => {
     const option = r.analysis.options[index]!;
     return [...option.jobs, option.cover].filter(Boolean).join(" + ") || "—";
@@ -107,6 +114,12 @@ function Report({ data }: { data: NonNullable<Snapshot["schedule"]> }) {
     <strong>Ken · {data.count} · {new Date(r.asOf).toLocaleDateString()}</strong>
     {r.headroom <= data.config.warning && <p role="status" className="text-warning">
       {t("room.review.warning")} · {fmt(r.headroom)} ≤ {fmt(data.config.warning)} {data.config.unit}
+    </p>}
+    {plan && projected != null && <p className="break-words tabular-nums">
+      {t("room.review.buffer")} · <bdi>{describePlan(r.decision.pick!)}</bdi> · {fmt(projected)} {data.config.unit}
+      {projected <= data.config.warning && <strong className="block text-warning" role="status">
+        {t("room.review.warning")} {fmt(data.config.warning)} {data.config.unit}
+      </strong>}
     </p>}
     <p className="leading-relaxed">{r.decision.basis}</p>
     <p><strong>{t("kenGoal.next")}</strong> · {r.decision.next}</p>

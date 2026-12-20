@@ -298,3 +298,39 @@ it("activates with one switch, preserves the question and requires a successful 
     container.remove();
   }
 });
+
+it("counts distinct adviser models against the chosen panel size and shows the projected cash warning", async () => {
+  const node = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(node);
+  try {
+    vi.stubGlobal("ogb", { platform: "darwin" });
+    const seats = ["ken", "finance", "ops", "a", "b", "same", "c"].map(id => ({
+      id, name: id, specialty: id, chair: id === "ken", model: id === "same" ? "vendor/A" : id, instance: "source",
+    }));
+    save.mockResolvedValue({ seats, schedule: {
+      state: "waiting", due: Date.now(), members: seats, ratings: [], count: 1,
+      config: { chair: "ken", staff: ["finance", "ops"], advisers: ["a", "b", "same"], goal: "Margin",
+        unit: "USD", warning: 10, everyDays: 14, seats: 3 },
+      last: { asOf: Date.now(), headroom: 70, accounts: {}, operations: {}, decision: { pick: 0 }, advice: [],
+        evidence: { checks: [], options: [{ pick: 0, spareCash: 10 }] },
+        analysis: { options: [{ jobs: ["A"], expected: [1, 2, 3] }], risks: [], costsOfInaction: [0, 0, 0] } },
+    } });
+    flushSync(() => root.render(createElement(KenCycle, { group: { id: "team" } as Group, threadId: "demo", closed: false })));
+    const review = node.querySelector("details")!;
+    flushSync(() => { review.open = true; review.dispatchEvent(new Event("toggle")); });
+    await vi.waitFor(() => expect(node.querySelector('[role="status"]')?.textContent).toContain("10 USD"));
+    flushSync(() => node.querySelector("button")!.click());
+    const submit = node.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    expect(submit.disabled).toBe(true);
+    expect(node.querySelector('form [role="status"]')?.textContent).toContain("2/3");
+    const adviser = [...node.querySelectorAll("form section")[1]!.querySelectorAll("label")]
+      .find(l => l.querySelector("bdi")?.textContent === "c")!;
+    flushSync(() => adviser.querySelector("input")!.click());
+    expect(submit.disabled).toBe(false);
+  } finally {
+    root.unmount();
+    node.remove();
+    vi.unstubAllGlobals();
+    save.mockReset();
+  }
+});

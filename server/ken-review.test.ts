@@ -194,3 +194,24 @@ describe("Ken operating review", () => {
     }
   });
 });
+
+it("keeps the best profitable cash-buffer alternative for operations, advisers and Ken", async () => {
+  const { s, host, calls } = fixture();
+  s.config.warning = 10;
+  const b = statement();
+  b.limit = 1;
+  b.risks = [];
+  b.offers = Array.from("ABCDEFG", (id, i) => ({
+    id, revenue: i === 6 ? 60 : 130 - i, cost: i === 6 ? 10 : 30, credit: 0, advance: 0, requires: [1, 1], eligible: true,
+  }));
+  ingest(s, b, first);
+  const review = await processDue(s, first, host);
+  expect(review?.analysis.options[0]?.jobs).toEqual(["A"]);
+  expect(review?.analysis.options.find(p => p.jobs[0] === "G")).toMatchObject({ cash: 60, margin: 50 });
+  for (const call of calls) expect(call.prompt).toContain('"reviewIntervalDays":30');
+  for (const stage of ["operations", "answer", "decision"]) {
+    const packet = JSON.parse(calls.find(c => c.stage === stage)!.prompt.split("\n").at(-1)!).data;
+    expect(packet.table).toContainEqual(expect.objectContaining({ jobs: ["G"], cashAboveFloor: 30, cashWarning: false }));
+    expect(packet.table).toContainEqual(expect.objectContaining({ jobs: ["A"], cashAboveFloor: 10, cashWarning: true }));
+  }
+});

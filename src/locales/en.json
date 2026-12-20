@@ -14962,6 +14962,8 @@
   "room.review.consent": "While the app is open, the selected models review new statements and task status. AI usage may cost money. Records stay in a local file without encryption.",
   "room.review.unit": "Currency and scale",
   "room.review.warning": "Alert when cash above the floor falls to",
+  "room.review.buffer": "Projected cash above the floor",
+  "room.review.models": "Distinct advisor models excluding the CEO’s model · {count}/{total}",
   "room.review.staff": "Accounting and operations",
   "room.review.growth": "Growth target",
   "room.review.risk": "Risk limits",

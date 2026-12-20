@@ -61,7 +61,7 @@ async function complete<T extends unknown[]>(tasks: [...T]) {
 export async function reviewPeriod(m: Mandate, b: Books, history: Result[], dispatch: Dispatch): Promise<Result> {
   if (m.twin?.sharedId && !dispatch.shared) throw new Error("Approved lesson missing");
   const numbers = reconcile(b);
-  const analysis = opportunities(b);
+  const analysis = opportunities(b, m.warning);
   const person = (id: string) => {
     const member = dispatch.people.find(p => p.id === id);
     if (!member) throw new Error("Missing member");
@@ -83,7 +83,7 @@ export async function reviewPeriod(m: Mandate, b: Books, history: Result[], disp
   const previous = history.at(-1);
   const context = {
     cashWarning: numbers.headroom <= m.warning, warningThresholdAboveFloor: m.warning,
-    goal: m.goal, unit: m.unit, day: new Date(b.asOf).toISOString().slice(0, 10), status: dispatch.status,
+    reviewIntervalDays: m.everyDays, goal: m.goal, unit: m.unit, day: new Date(b.asOf).toISOString().slice(0, 10), status: dispatch.status,
     last: previous && { asOf: previous.asOf, cashAboveFloor: previous.headroom, plan: previous.decision.pick === null ? null : previous.analysis.options[previous.decision.pick] },
     daysSince: previous && (b.asOf - previous.asOf) / DAY,
   };
@@ -104,10 +104,14 @@ export async function reviewPeriod(m: Mandate, b: Books, history: Result[], disp
   };
   const prior = dispatch.reassign ? undefined : previous?.assignment;
   const team = prior && m.staff.includes(prior.finance) && m.staff.includes(prior.operations) ? prior : await call(chair, "assign", assignment,
-    'As Ken delegate recurring accounting and operating reviews to two different listed staff by specialty. Set standing duties and escalation thresholds. {"finance":"staff id","operations":"other staff id","instructions":"under 200 characters"}',
+    'As Ken delegate recurring accounting and operating reviews to two different listed staff by specialty. Set duties for each review and escalation thresholds. Use only the approved reviewIntervalDays cadence. Do not invent a daily routine. {"finance":"staff id","operations":"other staff id","instructions":"under 200 characters"}',
     staff.map(({ id, model, specialty }) => ({ id, model, specialty })), a => a.finance !== a.operations && m.staff.includes(a.finance) && m.staff.includes(a.operations));
   const { offers, risks: _risks, ...ledger } = b;
-  const table = analysis.options.map((v, pick) => ({ pick, ...v }));
+  const table = analysis.options.map((v, pick) => ({
+    pick, ...v, cashAboveFloor: v.cash - b.floor, cashWarning: v.cash - b.floor <= m.warning,
+  }));
+  const liquidity = "Compare the best profitable option outside the cash warning zone when available. " +
+    "A warning is advisory, not a veto. If accepting one, quantify the trade-off and explain why. ";
   const data = { offers, capacity: b.capacity, risks: analysis.risks, floor: b.floor, context: b.context, table,
     horizons, costOfInaction: analysis.costsOfInaction };
   const valid = (p: { pick: number }) => p.pick < table.length;
@@ -116,7 +120,7 @@ export async function reviewPeriod(m: Mandate, b: Books, history: Result[], disp
       'Send Ken the treasury report. Compute variance = statement - (opening + receipts - payments), available = statement - restricted - due. Do not add receivables. Report only reconciliation and treasury issues. No operational judgments from the partial ledger. No inferred classification. {"available":0,"variance":0,"warning":"under 180 characters"}',
       { ledger, duty: team.instructions }, a => a.variance === numbers.variance && a.available === numbers.available),
     call(person(team.operations), "operations", operating,
-      'Report the bottleneck, risk of delay and a feasible option to Ken. Choose one numeric pick from table (expected = net contribution after cumulative expected losses and prevention). {"pick":0,"constraint":"under 180 characters"}',
+      liquidity + 'Report the bottleneck, risk of delay and a feasible option to Ken. Choose one numeric pick from table (expected = net contribution after cumulative expected losses and prevention). {"pick":0,"constraint":"under 180 characters"}',
       { ...data, duty: team.instructions }, valid),
   ]);
   const evidence = evidenceReview(b, analysis, m.twin);
@@ -124,7 +128,7 @@ export async function reviewPeriod(m: Mandate, b: Books, history: Result[], disp
     ...(m.twin ? { approvedOwner: {
     growth: m.twin.growth, risk: m.twin.risk, lessons: m.twin.lessons, excerpt: dispatch.shared,
   } } : {}) };
-  const policy = directorMandate + (m.twin ? " " + twinMandate : "") +
+  const policy = liquidity + directorMandate + (m.twin ? " " + twinMandate : "") +
     " Pick only an existing pick ID (not row position). expected is contribution less modeled risk and intervention cost at each horizon, not a guaranteed result. The table has already excluded offers without eligibility, sufficient capacity or available funds. Flag specific contradictions rather than assuming the ledger should include all operating documents. Prefer robust net value over unproductive idle cash. Treat assumptions as estimates. " +
     "For each horizon compare protect and alternative pick IDs. If protect is null it is infeasible. criticalPct is the break-even loss probability. Case net and netRange compare these feasible plans after prevention cost AND displaced margin or rival protection. Positive favors protect. Do not subtract displaced again. These are conditional sensitivities, never new forecasts. " +
     "A risk label alone is not a verified trigger. For confirmed local conditions compare the net intervention benefit to baseline and the best competing intervention. " +
@@ -153,7 +157,7 @@ export async function reviewPeriod(m: Mandate, b: Books, history: Result[], disp
       { ...packet, operations, own: v.id, votes: debate.records }, valid),
   })));
   const decision = await call(chair, "decision", ruling, policy + chairMandate +
-    ' Choose null if evidence is insufficient. Use job and protection names instead of indexes. Cite numbers, explain any rejection and give next owner/KPI and stop condition. {"pick":0,"basis":"under 320 characters","next":"under 150 characters","reverse":"under 150 characters"}',
+    ' You are Ken. Escalate to the human owner, never back to yourself. Choose null if evidence is insufficient. Use job and protection names instead of indexes. Cite numbers, explain any rejection and give next owner/KPI and stop condition. {"pick":0,"basis":"under 320 characters","next":"under 150 characters","reverse":"under 150 characters"}',
     { ...packet, operations, advice, performance: panel.map(p => ({ id: p.person.id, record: p.record })) },
     d => d.pick === null || d.pick < table.length);
   const from = table[operations.pick]!, to = decision.pick === null ? null : table[decision.pick]!;

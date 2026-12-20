@@ -7683,6 +7683,8 @@
   "room.review.consent": "Uygulama açıkken seçilen modeller yeni hesap özetlerini ve ilerlemeyi inceler. Yapay zekâ ücreti oluşabilir. Yerel dosya şifresizdir.",
   "room.review.unit": "Para birimi ve ölçek",
   "room.review.warning": "Nakit tamponu bu düzeye düşünce uyar",
+  "room.review.buffer": "Alt sınırın üzerinde kalması beklenen nakit",
+  "room.review.models": "CEO modeli hariç farklı danışman modelleri · {count}/{total}",
   "room.review.staff": "Muhasebe ve operasyon",
   "room.review.growth": "Büyüme hedefi",
   "room.review.risk": "Risk sınırları",

@@ -53,7 +53,7 @@ private struct PhoneStartActions: View {
             .accessibilityIdentifier("open-personal-inbox")
             .sheet(isPresented: $showingInbox) {
                 NavigationStack {
-                    PersonalInboxView(origin: origin)
+                    PersonalInboxView(origin: origin).background { ChatPaperView() }
                         .navigationTitle("Messages")
                         .navigationBarTitleDisplayMode(.inline)
                         .toolbar {

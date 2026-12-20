@@ -37,12 +37,12 @@ struct MarkdownText: View {
         switch block {
         case let .paragraph(text):
             inline(text, tail: tail)
-                .font(.system(size: 17))
+                .font(.body)
                 .fixedSize(horizontal: false, vertical: true)
 
         case let .heading(level, text):
             inline(text, tail: tail)
-                .font(.system(size: level <= 1 ? 21 : level == 2 ? 19 : 17, weight: .semibold))
+                .font((level <= 1 ? Font.title2 : level == 2 ? .title3 : .body).weight(.semibold))
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 2)
 
@@ -58,7 +58,7 @@ struct MarkdownText: View {
                     .fill(Color.secondary.opacity(0.4))
                     .frame(width: 3)
                 inline(text, tail: tail)
-                    .font(.system(size: 17))
+                    .font(.body)
                     .foregroundStyle(Color.secondary)
             }
             .fixedSize(horizontal: false, vertical: true)
@@ -72,7 +72,7 @@ struct MarkdownText: View {
                 }
                 ScrollView(.horizontal, showsIndicators: false) {
                     (Text(text) + caretText(tail))
-                        .font(.system(size: 14, design: .monospaced))
+                        .font(.callout.monospaced())
                         .textSelection(.enabled)
                 }
             }
@@ -91,10 +91,10 @@ struct MarkdownText: View {
     private func marker(_ symbol: String, indent: Int, text: String, tail: Bool) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
             Text(symbol)
-                .font(.system(size: 17))
+                .font(.body)
                 .foregroundStyle(Color.secondary)
                 .frame(minWidth: 16, alignment: .trailing)
-            inline(text, tail: tail).font(.system(size: 17))
+            inline(text, tail: tail).font(.body)
         }
         .padding(.leading, CGFloat(indent) * 14)
         .fixedSize(horizontal: false, vertical: true)

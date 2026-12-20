@@ -6,6 +6,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { usePopoverDismiss } from "@/hooks/use-popover-dismiss";
 import { TOUCH_SCREEN } from "@/lib/use-media-query";
 import { menuOptions, openSelect, pickOption, selectBehind, selectTrigger } from "@/testing/select";
+import { LANGUAGE_KEY } from "@/lib/language-preference";
+import * as state from "@/state/store-select";
+import { LanguageSelect } from "./LanguageSelect";
 import { Select } from "./Select";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -251,6 +254,52 @@ describe("Select on a touch screen", () => {
     })) as typeof window.matchMedia;
   });
   afterEach(() => { window.matchMedia = original; });
+
+  it("searches the language picker by script and saves the original IDs above the keyboard", async () => {
+    const config = vi.spyOn(state, "useStoreSelector").mockReturnValue({ config: undefined });
+    const viewport = Object.assign(new EventTarget(), { height: 160, width: 568, offsetTop: 24, offsetLeft: 0 });
+    vi.stubGlobal("visualViewport", viewport);
+    try {
+      await mount(createElement(LanguageSelect));
+      vi.spyOn(trigger(), "getBoundingClientRect").mockReturnValue(new DOMRect(30, 82, 180, 44));
+      for (const [id, name, english, hint] of [
+        ["zh-tw", "繁體中文", "Traditional Chinese", "zh-Hant"],
+        ["zh", "简体中文", "Simplified Chinese", "zh-Hans"],
+      ] as const) {
+        await act(async () => trigger().click());
+        await act(async () => { host.dispatchEvent(new Event("scroll")); });
+        const field = menu()!.querySelector<HTMLInputElement>("input[role=combobox]")!;
+        for (const term of [english, name]) {
+          await act(async () => {
+            Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field, term);
+            field.dispatchEvent(new Event("input", { bubbles: true }));
+          });
+          expect(active()).toBe(id);
+          expect(menu()!.querySelector("[data-active] bdi")?.textContent).toBe(hint);
+        }
+        const row = menu()!.querySelector<HTMLElement>("[data-active]")!;
+        const popup = menu()!;
+        vi.spyOn(popup, "getBoundingClientRect").mockImplementation(() =>
+          new DOMRect(parseFloat(popup.style.left), parseFloat(popup.style.top), 200, 120));
+        const reveal = vi.fn();
+        row.scrollIntoView = reveal;
+        viewport.height = 150;
+        await act(async () => { viewport.dispatchEvent(new Event("resize")); });
+        expect(reveal).toHaveBeenCalledWith({ block: "nearest" });
+        const { top, maxHeight } = menu()!.style;
+        expect(parseFloat(maxHeight)).toBeGreaterThanOrEqual(120);
+        expect(parseFloat(top) + parseFloat(maxHeight)).toBeLessThanOrEqual(viewport.offsetTop + viewport.height - 8);
+        expect(document.activeElement).toBe(field);
+        await act(async () => menu()!.querySelector<HTMLElement>("[data-active]")!.click());
+        expect(window.localStorage.getItem(LANGUAGE_KEY)).toBe(id);
+        expect(trigger().textContent).toBe(name);
+      }
+    } finally {
+      config.mockRestore();
+      vi.unstubAllGlobals();
+      window.localStorage.removeItem(LANGUAGE_KEY);
+    }
+  });
 
   it("keeps the platform's own picker, in the skin's light or dark scheme", async () => {
     const picked: string[] = [];

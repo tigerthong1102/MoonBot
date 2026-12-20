@@ -27,7 +27,7 @@ const SIZES = {
   sm: { select: "py-1.5 pl-2.5 pr-8 text-[13px]", chevron: "right-1.5" },
 } as const;
 
-type Search = { label: string; empty: string; terms: ReadonlyMap<string, readonly string[]> };
+type Search = { label: string; empty: string; terms: ReadonlyMap<string, readonly string[]>; hints?: ReadonlyMap<string, string> };
 
 function fold(text: string): string {
   return text.normalize("NFD").replace(/(\p{Script=Latin})\p{M}+/gu, "$1").toLowerCase().trim();
@@ -46,10 +46,10 @@ export function Select({ className, variant = "field", size = "md", native = fal
   const touch = useMediaQuery(TOUCH_SCREEN);
   const ghost = variant === "ghost";
   const look: Look = {
-    box: cn(VARIANTS[variant], ghost ? GHOST.select : SIZES[size].select),
+    box: cn(VARIANTS[variant], ghost ? GHOST.select : SIZES[size].select, search && "max-sm:min-h-11 pointer-coarse:min-h-11 pl-2 rtl:pl-[18px] rtl:pr-2"),
     width: settings ? "w-auto min-w-full max-w-[min(240px,var(--settings-select-width,240px))]" : "w-full",
-    wrapper: cn("relative inline-flex min-w-0", settings ? "min-w-[160px] max-w-[240px] [width:var(--settings-select-width,auto)]" : className),
-    chevron: cn("pointer-events-none absolute top-1/2 -translate-y-1/2 text-ink-secondary peer-disabled:opacity-50", ghost ? GHOST.chevron : SIZES[size].chevron),
+    wrapper: cn("relative min-w-0", search ? "inline-grid grid-cols-1" : "inline-flex", settings ? "min-w-[160px] max-w-[240px] [width:var(--settings-select-width,auto)]" : className),
+    chevron: cn("pointer-events-none absolute top-1/2 -translate-y-1/2 text-ink-secondary peer-disabled:opacity-50", ghost ? GHOST.chevron : SIZES[size].chevron, search && "rtl:left-1 rtl:right-auto"),
     chevronSize: ghost ? 12 : 14,
     settings,
   };
@@ -226,9 +226,17 @@ function MenuSelect({ look, props, search }: { look: Look; search?: Search; prop
     const list = listRef.current, trigger = triggerRef.current;
     if (!open || !list || !trigger) return;
     const rtl = menu.rtl;
+    const visible = search ? window.visualViewport : null;
+    let placedAt: DOMRect;
     const place = () => {
-      const anchor = trigger.getBoundingClientRect();
-      const viewport = { width: window.innerWidth, height: window.innerHeight };
+      const rect = trigger.getBoundingClientRect();
+      placedAt = rect;
+      const x = visible?.offsetLeft ?? 0, y = visible?.offsetTop ?? 0;
+      const viewport = { width: visible?.width || window.innerWidth, height: visible?.height || window.innerHeight };
+      const anchor = {
+        left: rect.left - x, right: rect.right - x, top: rect.top - y, bottom: rect.bottom - y,
+        width: search ? Math.min(rect.width, Math.max(0, viewport.width - 2 * EDGE_MARGIN)) : rect.width,
+      };
       list.style.minWidth = `${anchor.width}px`;
       list.style.maxWidth = `${Math.max(anchor.width, Math.min(MENU_MAX_WIDTH, viewport.width - 2 * EDGE_MARGIN))}px`;
       list.style.maxHeight = `${MENU_MAX_HEIGHT}px`;
@@ -237,25 +245,48 @@ function MenuSelect({ look, props, search }: { look: Look; search?: Search; prop
       // The menu is fixed, but a transformed ancestor (an animating dialog) moves where its 0,0 is.
       const originLeft = box.left - (parseFloat(list.style.left) || 0);
       const originTop = box.top - (parseFloat(list.style.top) || 0);
-      const at = dropdownPosition(anchor, { width: list.offsetWidth, height: list.offsetHeight }, viewport, rtl);
-      list.style.left = `${at.left - originLeft}px`;
-      list.style.top = `${at.top - originTop}px`;
+      // Clearing the search can restore the full list while the keyboard stays open.
+      const height = search ? MENU_MAX_HEIGHT : list.offsetHeight;
+      const at = dropdownPosition(anchor, { width: list.offsetWidth, height }, viewport, rtl);
+      if (search && (at.maxHeight < 140 || at.top < EDGE_MARGIN || at.top + at.maxHeight > viewport.height - EDGE_MARGIN)) {
+        at.maxHeight = Math.max(0, Math.min(MENU_MAX_HEIGHT, viewport.height - 2 * EDGE_MARGIN));
+        at.top = Math.max(EDGE_MARGIN, (viewport.height - at.maxHeight) / 2);
+      }
+      list.style.left = `${x + at.left - originLeft}px`;
+      list.style.top = `${y + at.top - originTop}px`;
       list.style.maxHeight = `${at.maxHeight}px`;
     };
     place();
     setPlaced(true);
-    (list.querySelector("input") ?? list).focus({ preventScroll: true });
     // Only a scroll that moves the button: a transcript streaming beside it leaves the menu where it is.
     const onScroll = (event: Event) => {
-      if (event.target instanceof Node && event.target.contains(trigger)) close(null);
+      if (!(event.target instanceof Node) || !event.target.contains(trigger)) return;
+      if (search) {
+        const rect = trigger.getBoundingClientRect();
+        if (rect.top === placedAt.top && rect.left === placedAt.left) return;
+      }
+      close(null);
     };
-    window.addEventListener("resize", place);
+    const resize = () => {
+      place();
+      if (search) list.querySelector<HTMLElement>("[data-active]")?.scrollIntoView?.({ block: "nearest" });
+    };
+    visible?.addEventListener("resize", resize);
+    visible?.addEventListener("scroll", place);
+    window.addEventListener("resize", resize);
     window.addEventListener("scroll", onScroll, true);
     return () => {
-      window.removeEventListener("resize", place);
+      visible?.removeEventListener("resize", resize);
+      visible?.removeEventListener("scroll", place);
+      window.removeEventListener("resize", resize);
       window.removeEventListener("scroll", onScroll, true);
     };
   }, [open]);
+
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    if (open && placed && list) (list.querySelector("input") ?? list).focus({ preventScroll: true });
+  }, [open, placed]);
 
   useLayoutEffect(() => {
     if (open && placed && active >= 0) document.getElementById(optionId(active))?.scrollIntoView?.({ block: "nearest" });
@@ -306,13 +337,13 @@ function MenuSelect({ look, props, search }: { look: Look; search?: Search; prop
     return (
       <div key={index} id={optionId(index)} role="option" aria-selected={index === menu!.selected} aria-disabled={choice.disabled || undefined}
         data-value={choice.value} data-active={current ? "" : undefined}
-        className={cn(MENU_ROW, "h-auto min-h-[30px] cursor-default py-1", current && "bg-ink/[0.06]", choice.disabled && "opacity-50 hover:bg-transparent")}
+        className={cn(MENU_ROW, "h-auto min-h-[30px] cursor-default py-1", search && "max-sm:min-h-11 pointer-coarse:min-h-11 rtl:text-right", current && "bg-ink/[0.06]", choice.disabled && "opacity-50 hover:bg-transparent")}
         onMouseDown={search ? event => event.preventDefault() : undefined}
         onMouseMove={() => { if (!choice.disabled && !current) setActive(index); }}
         onClick={() => pick(index, "pointer")}>
         <span className={MENU_GUTTER}>{index === menu!.selected && <Check size={14} aria-hidden />}</span>
         <span className="min-w-0 flex-1 break-words" dir={search ? "auto" : undefined}>{choice.label}</span>
-        {search && choice.value && <bdi className="text-xs text-ink-secondary">{choice.value}</bdi>}
+        {search && choice.value && <bdi className="text-xs text-ink-secondary">{search.hints?.get(choice.value) ?? choice.value}</bdi>}
       </div>
     );
   });
@@ -345,9 +376,10 @@ function MenuSelect({ look, props, search }: { look: Look; search?: Search; prop
         aria-haspopup="listbox" aria-expanded={open} aria-controls={open ? listId : undefined}
         aria-label={ariaLabel} aria-labelledby={labelledBy} aria-describedby={describedBy} aria-invalid={invalid}
         data-look="select" data-select-trigger=""
-        className={cn("peer absolute inset-0 flex min-w-0 cursor-pointer items-center text-start disabled:cursor-default disabled:opacity-50", look.box)}
+        className={cn("peer flex min-w-0 cursor-pointer items-center text-start disabled:cursor-default disabled:opacity-50", look.box,
+          search ? "col-start-1 row-start-1 h-auto w-full" : "absolute inset-0")}
         {...press.triggerProps} onKeyDown={onTriggerKey}>
-        <span className="min-w-0 flex-1 truncate">{shown}</span>
+        <span className={cn("min-w-0 flex-1", search ? "whitespace-normal [overflow-wrap:anywhere]" : "truncate")}>{shown}</span>
       </button>
       <select
         {...native}
@@ -357,7 +389,7 @@ function MenuSelect({ look, props, search }: { look: Look; search?: Search; prop
           triggerRef.current?.focus({ preventScroll: true });
           onFocus?.(event);
         }}
-        className={cn("pointer-events-none min-w-0 appearance-none truncate opacity-0", look.width, look.box)}
+        className={cn("pointer-events-none min-w-0 appearance-none truncate opacity-0", look.width, look.box, search && "col-start-1 row-start-1")}
       />
       <ChevronDown size={look.chevronSize} aria-hidden className={look.chevron} />
       {motion.shown && menu && createPortal(
@@ -365,21 +397,22 @@ function MenuSelect({ look, props, search }: { look: Look; search?: Search; prop
           aria-label={ariaLabel} aria-labelledby={ariaLabel ? undefined : labelledBy}
           aria-activedescendant={!search && active >= 0 ? optionId(active) : undefined} data-select-menu="" data-native-view-overlay=""
           style={placed ? undefined : HIDDEN}
-          className={cn("fixed z-[100] overflow-y-auto overscroll-contain outline-none", MENU_SHEET, placed && motion.className)}
+          className={cn("fixed z-[100] overscroll-contain outline-none overflow-y-auto", MENU_SHEET, placed && motion.className)}
           onKeyDown={onListKey} onBlur={onListBlur} onPointerDown={stop} onMouseDown={stop} onClick={stop}>
           {search && original ? <>
-            <div className="sticky top-0 z-10 bg-menu px-2 py-1">
+            <div className="shrink-0 bg-menu px-2 py-1">
               <input type="text" role="combobox" aria-autocomplete="list" aria-expanded aria-controls={listId}
-                aria-label={search.label} placeholder={search.label} dir="auto"
+                aria-label={search.label} placeholder={search.label} dir={query ? "auto" : menu.rtl ? "rtl" : "ltr"}
                 aria-activedescendant={active >= 0 ? optionId(active) : undefined}
-                className="w-full rounded-md bg-control px-2 py-1.5 text-sm text-ink focus-visible:ring-1 focus-visible:ring-focus"
+                className="w-full rounded-md bg-control px-2 py-1.5 text-sm text-ink placeholder:text-ink/80 max-sm:min-h-11 pointer-coarse:min-h-11 focus-visible:ring-1 focus-visible:ring-focus"
                 value={query} onChange={event => {
                   setQuery(event.target.value);
                   setActive(nextEnabled(filter(original, event.target.value).choices, -1, 1));
-                  if (listRef.current) listRef.current.scrollTop = 0;
+                  const options = listRef.current?.querySelector("[role=listbox]");
+                  if (options) options.scrollTop = 0;
                 }} />
             </div>
-            <div id={listId} role="listbox" aria-label={ariaLabel} className="flex flex-col gap-1 [&_[role=option]]:scroll-mt-12">
+            <div id={listId} role="listbox" aria-label={ariaLabel} className="flex min-h-11 flex-col gap-1 overflow-y-auto overscroll-contain empty:hidden">
               {sections()}
             </div>
             {!menu.choices.length && <div role="status" className={MENU_LABEL}>{search.empty}</div>}

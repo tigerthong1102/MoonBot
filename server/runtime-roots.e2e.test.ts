@@ -817,6 +817,15 @@ const stallOverCards = async (f: StallFixture, job: string, ids: string[]) => {
   return f.turns(f.clive.id);
 };
 
+const expectOptionalInterruptedAttempt = (f: StallFixture, job: string, prior: ReturnType<StallFixture["turns"]>, records: ReturnType<StallFixture["turns"]>) => {
+  const original = records.filter(record => record.planKey === "C0");
+  if (prior.length) expect(original).toEqual(prior);
+  if (original.length) {
+    expect(original).toEqual([expect.objectContaining({ turnIndex: 0, threadId: job, resumed: false })]);
+    expect(f.own(original[0])).toMatch(/T12[CS]?-JOB:/);
+  }
+};
+
 const answerStartsNothing = async (f: StallFixture, job: string, prior: ReturnType<StallFixture["turns"]>) => {
   f.open("c0");
   f.script(f.clive.id, { key: "C-AFTER", match: ["AFTER-ANSWER"], reply: "AFTER-ANSWER-DONE: hello back." });
@@ -826,14 +835,8 @@ const answerStartsNothing = async (f: StallFixture, job: string, prior: ReturnTy
   expect(roots().map((row) => [row.outcome, row.executions])).toEqual([["stalled", 1], ["done", 1]]);
   expect(await f.said(job, "AFTER-ANSWER-DONE")).toBe(1);
   expect(await f.said(job, "-LATE: never shown.")).toBe(0);
-  // The interrupted CLI can append its original record in finally, even after the gate opens.
   const records = f.turns(f.clive.id);
-  const original = records.filter(record => record.planKey === "C0");
-  if (prior.length) expect(original).toEqual(prior);
-  if (original.length) {
-    expect(original).toEqual([expect.objectContaining({ turnIndex: 0, threadId: job, resumed: false })]);
-    expect(f.own(original[0])).toMatch(/T12[CS]?-JOB:/);
-  }
+  expectOptionalInterruptedAttempt(f, job, prior, records);
   expect(records.filter(record => record.planKey !== "C0")).toEqual([
     expect.objectContaining({ planKey: "C-AFTER", threadId: job }),
   ]);

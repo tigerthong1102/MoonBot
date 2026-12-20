@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { createHash } from "node:crypto";
 import type { RequestAuth } from "./request-auth.ts";
 import type { Message } from "./store.ts";

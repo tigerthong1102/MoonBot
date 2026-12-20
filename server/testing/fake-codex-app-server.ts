@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Fake of the codex CLI's `app-server` JSON-RPC surface (NDJSON on stdio) for driver tests; like
+/* Modified for StartupBot. */ // Fake of the codex CLI's `app-server` JSON-RPC surface (NDJSON on stdio) for driver tests; like
 // the real one it never exits on its own. Env knobs:
 //   FAKE_CODEX_MODE  happy (default) | approval | resume | stream | windows-command | mcp-elicitation |
 //     mcp-app-approval | mcp-form | permissions-approval | question | multi-question | mixed-question |

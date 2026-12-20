@@ -1,5 +1,5 @@
 {
-  "source": "1ba3985aa9cac1058b63f9852510e88103649cc7c9adede25a45b86706598c01",
+  "source": "c812389535b91123b46681b7f5b92a8beea9790c4caf74199e5e185c734bbb85",
   "desktop": {
     "brand.slogan": "Hibe otu AI gị",
     "native.accountChat.deviceLogin": "Mepee akaụntụ ma ọ bụ banye",
@@ -10,7 +10,7 @@
     "native.accountChat.legacyCode": "Jiri email zipụ koodu (naanị maka akaụntụ na-enweghị okwuntughe)",
     "native.accountChat.accountSecurity": "Nchekwa akaụntụ",
     "personalInbox.signIn": "Banye",
-    "native.accountChat.saving": "Chekwaa mkparịta ụka n’akaụntụ m (a ga-emerịrị nke a)",
+    "native.accountChat.saving": "A na-echekwa mkparịta ụka gị n’akaụntụ gị na-akpaghị aka. A ga-echekwarịrị ha.",
     "native.accountChat.codeLabel": "Koodu e ji email ziga",
     "cloudBuy.signIn.codeLabel": "Tinye koodu nwere mkpụrụọnụọgụ 8 e zigara na {email}",
     "cloudBuy.signIn.invalidEmail": "Tinye adreesị email dịka name@example.com.",
@@ -42,7 +42,7 @@
     "native.accountChat.code": "Lelee koodu ahụ ma ọ bụ rịọ maka nke ọzọ.",
     "native.accountChat.denied": "Akaụntụ a enweghị ikike iji ọrụ a.",
     "native.accountChat.expired": "Oge ị banyere n’akaụntụ a agwụla. Mechie mpio a ma mepee “Akaụntụ ekwentị” ọzọ ka ị banye.",
-    "native.accountChat.balance": "Ego fọdụrụ n’akaụntụ gị ezughị. Jiri ekwentị gị lelee otu i si jiri ọrụ a.",
+    "native.accountChat.balance": "Ego dị na akaụntụ StartupBot gị ezughị maka mkparịta ụka a. Ego dị na akaụntụ API nke gị dị iche.",
     "native.accountChat.limit": "Arịrịọ karịrị akarị. Nwaa ọzọ ma e mechaa.",
     "native.accountChat.unavailable": "Enweghị ike ijikọ. Lelee njikọ netwọkụ gị ma nwaa ọzọ.",
     "native.accountChat.uncertain": "Enwebeghị nkwenye na ozi ahụ eruola. Họrọ “Megharịa peeji”. Naanị ma ọ bụrụ na ị hụghị ozi ahụ ka ị ga-ezipụ otu ozi ahụ ọzọ.",
@@ -52,7 +52,23 @@
     "native.accountChat.confirm": "Ị chọrọ ịpụ n’akaụntụ gị na kọmputa a? Nke a nwere ike ịkwụsịtụ ọrụ AI e debere oge ha n’akaụntụ gị. Ọ bụrụ na ị chọrọ ịkwụsị naanị oge iji akaụntụ a na kọmputa a ugbu a, mechie mpio ahụ n’apụghị n’akaụntụ gị.",
     "native.accountChat.opening": "Mepee ọrụ a n’ekwentị gị.",
     "native.accountChat.empty": "Malite mkparịta ụka ebe a ma ọ bụ n’ekwentị gị.",
-    "native.menu.accountChat": "Akaụntụ ekwentị"
+    "native.menu.accountChat": "Akaụntụ ekwentị",
+    "native.accountChat.reportTokens": "Ngụkọta token",
+    "native.accountChat.reportInput": "Token ntinye",
+    "native.accountChat.reportOutput": "Token mmepụta",
+    "native.accountChat.reportModels": "Dị ka ụdị AI si dị",
+    "native.accountChat.reportPeriod": "Oge ugbu a",
+    "native.accountChat.reportLifetime": "Kemgbe mmalite",
+    "native.accountChat.reportToday": "Taa (UTC)",
+    "native.accountChat.closeReport": "Mechie",
+    "native.accountChat.reportTitle": "Ego fọdụrụ na ojiji",
+    "native.accountChat.reportAvailable": "Ego dị maka iji AI",
+    "native.accountChat.reportExpires": "Mgbe ego na-esote ga-akwụsị ịdị irè",
+    "native.accountChat.reportSettled": "Ọnụ ego ojiji a kwadoro",
+    "native.accountChat.reportPending": "Ego e jidere nwa oge",
+    "native.accountChat.reportOwn": "Ojiji igodo API nke gị taa (UTC)",
+    "native.accountChat.reportPrior": "Ego OpenRouter jidere tupu taa (UTC) nke ọ ka ji",
+    "native.accountChat.reportMissing": "Enweghị ike inweta data"
   },
   "mobile": {
     "mobile_email": "Adreesị email",
@@ -69,7 +85,7 @@
     "mobile_device_pending": "Kwado ngwaọrụ ahụ n’ihe nchọgharị gị, laghachizie ebe a ma họrọ “Banye” ọzọ.",
     "mobile_account_security": "Nchekwa akaụntụ",
     "mobile_sign_in": "Banye",
-    "mobile_save_history": "Chekwaa mkparịta ụka n’akaụntụ m (a ga-emerịrị nke a)",
+    "mobile_save_history": "A na-echekwa mkparịta ụka gị n’akaụntụ gị na-akpaghị aka. A ga-echekwarịrị ha.",
     "mobile_otp": "Koodu e ji email ziga",
     "mobile_standalone_chat": "Kpaa nkata n’enweghị kọmputa",
     "mobile_browser_unavailable": "Wụnye ihe nchọgharị ka ị mepee mkparịta ụka.",
@@ -98,6 +114,9 @@
     "mobile_import_text_description": "Tinye ederede sitere na faịlụ .txt, .md ma ọ bụ .csv n’ozi ị na-ede",
     "mobile_import_text_format": "Họrọ faịlụ .txt, .md ma ọ bụ .csv nwere ederede dabara n’usoro UTF-8.",
     "mobile_import_text_limit": "Ozi ị na-ede, ya na ederede ị bubatara, agaghị akarị 8 KiB.",
-    "mobile_import_text_failed": "Anyị enweghị ike ịgụ faịlụ a."
+    "mobile_import_text_failed": "Anyị enweghị ike ịgụ faịlụ a.",
+    "mobile_computer_options": "Ị nwere ike iji kọmputa ejikọrọ (gụnyere kọmputa igwe ojii) ma ọ bụ ibudata StartupBot Desktop.",
+    "mobile_copy_link": "Detuo njikọ",
+    "mobile_computer_needed": "A chọrọ kọmputa iji rụọ ọrụ a."
   }
 }

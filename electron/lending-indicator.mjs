@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import nativeText from "./native-text.cjs";
 import { namedDevice, screenFixLabel, screenLine } from "./screen-words.mjs";
 import { dotIcons } from "./color-dot.mjs";

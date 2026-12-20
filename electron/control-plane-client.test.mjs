@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { runInNewContext } from "node:vm";
 
 import { describe, expect, it, vi } from "vitest";

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { HEAR_LANGUAGES, languageOptions } from "./VoiceHearingSetting";
+import { hearingConfigShape } from "../../server/tts/hearing-config";
+import { HEAR_LANGUAGES, hearingCode, languageOptions } from "./VoiceHearingSetting";
 
 describe("languageOptions", () => {
   it("offers the listed languages once each", () => {
@@ -16,4 +17,20 @@ describe("languageOptions", () => {
   it("adds nothing for automatic detection", () => {
     expect(languageOptions("")).toHaveLength(HEAR_LANGUAGES.length);
   });
+});
+
+it.each([["zh-TW", "Traditional Chinese"], ["zh-CN", "Simplified Chinese"], ["zh_Hans", "Simplified Chinese"], ["zh-SG", "Simplified Chinese"]])(
+  "uses Chinese script names for the saved speech locale %s", (code, name) => {
+    const options = languageOptions(code);
+    expect(options.filter(option => option.name === name)).toEqual([{ code, name }]);
+    expect(options).toHaveLength(HEAR_LANGUAGES.length);
+    expect(hearingConfigShape.hearLanguage.parse(hearingCode(code))).toBe("zh");
+  },
+);
+
+it("keeps the spoken language independent of the writing system", () => {
+  expect(languageOptions().find(option => option.code === "zh")?.name).toBe("Chinese");
+  for (const code of [...HEAR_LANGUAGES, "", "spa"]) {
+    expect(hearingConfigShape.hearLanguage.parse(hearingCode(code))).toBe(code);
+  }
 });

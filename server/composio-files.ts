@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { z } from "zod";
 
 import type { AppConfig } from "./config.ts";

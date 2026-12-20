@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { mkdtempSync, realpathSync } from "node:fs";
 import { homedir, tmpdir, userInfo } from "node:os";
 import { join, resolve } from "node:path";

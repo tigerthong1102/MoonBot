@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { request } from "node:http";
 import { tmpdir } from "node:os";

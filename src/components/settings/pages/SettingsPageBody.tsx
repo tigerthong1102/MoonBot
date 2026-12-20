@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { Suspense, use, useEffect, type ReactNode } from "react";
 import type { SettingsPageId } from "../settings-index";
 import { useSettingsShell } from "../settings-shell";

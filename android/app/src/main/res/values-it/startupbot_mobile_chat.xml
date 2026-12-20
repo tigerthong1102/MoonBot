@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mobile_computer_options">Puoi usare un computer collegato, anche nel cloud, oppure scaricare StartupBot Desktop.</string>
+    <string name="mobile_copy_link">Copia link</string>
+    <string name="mobile_computer_needed">Per questa attività serve un computer.</string>
+</resources>

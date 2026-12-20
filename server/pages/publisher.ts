@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { randomBytes } from "node:crypto";
 import { PAGE_ID, type PublishedPageCard, type PublishedPageVisibility } from "../../shared/published-page.ts";
 import { redactSecretsInText } from "../../shared/redact.ts";

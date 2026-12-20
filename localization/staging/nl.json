@@ -1,5 +1,5 @@
 {
-  "source": "1ba3985aa9cac1058b63f9852510e88103649cc7c9adede25a45b86706598c01",
+  "source": "c812389535b91123b46681b7f5b92a8beea9790c4caf74199e5e185c734bbb85",
   "desktop": {
     "brand.slogan": "Stel je eigen AI-team samen",
     "native.accountChat.deviceLogin": "Account aanmaken of inloggen",
@@ -10,7 +10,7 @@
     "native.accountChat.legacyCode": "Code per e-mail versturen (alleen voor accounts zonder wachtwoord)",
     "native.accountChat.accountSecurity": "Accountbeveiliging",
     "personalInbox.signIn": "Inloggen",
-    "native.accountChat.saving": "Chats opslaan in mijn account (verplicht)",
+    "native.accountChat.saving": "Chats worden automatisch opgeslagen in je account. Dit is verplicht.",
     "native.accountChat.codeLabel": "Code uit de e-mail",
     "cloudBuy.signIn.codeLabel": "Voer de 8-cijferige code in die naar {email} is gestuurd",
     "cloudBuy.signIn.invalidEmail": "Voer een e-mailadres in, bijvoorbeeld name@example.com.",
@@ -42,7 +42,7 @@
     "native.accountChat.code": "Controleer de code of vraag een nieuwe aan.",
     "native.accountChat.denied": "Dit account heeft geen toegang.",
     "native.accountChat.expired": "Je sessie is afgelopen. Sluit dit venster en open ‘Mobiel account’ opnieuw om in te loggen.",
-    "native.accountChat.balance": "Je hebt onvoldoende tegoed. Controleer je verbruik op je telefoon.",
+    "native.accountChat.balance": "Je hebt niet genoeg StartupBot-tegoed voor deze chat. Je persoonlijke API-account heeft een apart saldo.",
     "native.accountChat.limit": "Te veel verzoeken. Probeer het later opnieuw.",
     "native.accountChat.unavailable": "Verbinding maken is mislukt. Controleer je netwerkverbinding en probeer het opnieuw.",
     "native.accountChat.uncertain": "De bezorging is nog niet bevestigd. Kies eerst ‘Vernieuwen’. Verzend hetzelfde bericht alleen opnieuw als het ontbreekt.",
@@ -52,7 +52,23 @@
     "native.accountChat.confirm": "Wil je uitloggen op deze computer? Hierdoor kunnen geplande AI-taken in je account worden gepauzeerd. Wil je alleen deze lokale sessie beëindigen? Sluit dan het venster zonder uit te loggen.",
     "native.accountChat.opening": "Open deze actie op je telefoon.",
     "native.accountChat.empty": "Start hier of op je telefoon een chat.",
-    "native.menu.accountChat": "Mobiel account"
+    "native.menu.accountChat": "Mobiel account",
+    "native.accountChat.reportTokens": "Totaal aantal tokens",
+    "native.accountChat.reportInput": "Invoertokens",
+    "native.accountChat.reportOutput": "Uitvoertokens",
+    "native.accountChat.reportModels": "Per model",
+    "native.accountChat.reportPeriod": "Huidige periode",
+    "native.accountChat.reportLifetime": "Sinds het begin",
+    "native.accountChat.reportToday": "Vandaag (UTC)",
+    "native.accountChat.closeReport": "Sluiten",
+    "native.accountChat.reportTitle": "Tegoed en verbruik",
+    "native.accountChat.reportAvailable": "Beschikbaar voor AI",
+    "native.accountChat.reportExpires": "Eerstvolgende vervaldatum van tegoed",
+    "native.accountChat.reportSettled": "Verrekende gebruikskosten",
+    "native.accountChat.reportPending": "Tijdelijk gereserveerd bedrag",
+    "native.accountChat.reportOwn": "Verbruik met je eigen API-sleutel vandaag (UTC)",
+    "native.accountChat.reportPrior": "Nog openstaande OpenRouter-reserveringen van vóór vandaag (UTC)",
+    "native.accountChat.reportMissing": "Gegevens niet beschikbaar"
   },
   "mobile": {
     "mobile_legacy_code": "Je kunt alleen een code per e-mail gebruiken als je account geen wachtwoord heeft.",
@@ -69,7 +85,7 @@
     "mobile_device_pending": "Geef in je browser toestemming voor dit apparaat. Ga dan terug naar dit venster en kies opnieuw ‘Inloggen’.",
     "mobile_account_security": "Accountbeveiliging",
     "mobile_sign_in": "Inloggen",
-    "mobile_save_history": "Chats opslaan in mijn account (verplicht)",
+    "mobile_save_history": "Chats worden automatisch opgeslagen in je account. Dit is verplicht.",
     "mobile_otp": "Code uit de e-mail",
     "mobile_standalone_chat": "Chatten zonder computer",
     "mobile_browser_unavailable": "Installeer een browser om de chat te openen.",
@@ -98,6 +114,9 @@
     "mobile_import_text_description": "Tekst uit een .txt-, .md- of .csv-bestand aan je concept toevoegen",
     "mobile_import_text_format": "Kies een .txt-, .md- of .csv-bestand met geldige UTF-8-tekst.",
     "mobile_import_text_limit": "Je concept mag inclusief de geïmporteerde tekst maximaal 8 KiB groot zijn.",
-    "mobile_import_text_failed": "Dit bestand kon niet worden gelezen."
+    "mobile_import_text_failed": "Dit bestand kon niet worden gelezen.",
+    "mobile_computer_options": "Je kunt een verbonden computer gebruiken, ook een cloud-pc, of StartupBot Desktop downloaden.",
+    "mobile_copy_link": "Link kopiëren",
+    "mobile_computer_needed": "Voor deze taak heb je een computer nodig."
   }
 }

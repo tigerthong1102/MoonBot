@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A Claude turn where the bot box is on (every Cloud home): the engine and the helpers it starts see only what the box puts
 // back, and the data folder is empty in there. The question tool's helper reaches the broker through a socket the driver
 // makes in the data folder, and the hook helper reads its bearer from a file there, so the box must put both back. Off a

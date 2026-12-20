@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A pretend Chrome on the CDP wire, for the browser service's unit tests: pages are lists of elements, windows have a
 // size, screencasts send small JPEGs, and every command sent is recorded. Real-Chrome suites cover the real thing.
 import type { Backend, BackendCaps, OpenedBrowser, OpenRequest } from "../backends.ts";

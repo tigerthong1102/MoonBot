@@ -1,6 +1,6 @@
-# 中文（简体） (zh)
+# 简体中文 (zh)
 
-Simplified Han, mainland China · LTR · Working draft · 2026-12-16
+Simplified Chinese · LTR · Working draft · 2026-12-16
 
 For first-time users and shop owners, lead with the task. Omit pronouns on buttons, use 请 for requests and avoid switching between 你 and 您 in one flow. Use Chinese ，。 and place “ ” around controls. Leave API intact. Prefer 邮箱 in a compact field, 电子邮件地址 in full guidance.
 

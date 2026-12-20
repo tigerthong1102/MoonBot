@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // POSIX only: the fake engines are shebang scripts.
 import { spawn, type ChildProcess } from "node:child_process";
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";

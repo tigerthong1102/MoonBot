@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { useSharedClock } from "@/lib/shared-clock";
 import { useCallback, useEffect, useState } from "react";
 

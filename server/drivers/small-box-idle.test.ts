@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Two conversations on a small box with little memory free: the one idle longest gives back its engine as soon as the
 // other goes idle, and its next turn resumes by session id.
 import { randomUUID } from "node:crypto";

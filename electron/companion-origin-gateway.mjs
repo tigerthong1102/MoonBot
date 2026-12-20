@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The hosted connector never reaches the LAN listener on :8810, only this guardian-owned gateway to the exact sidecar's socket.
 import fs from "node:fs";
 import http from "node:http";

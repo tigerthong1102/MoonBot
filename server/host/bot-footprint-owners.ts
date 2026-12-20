@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { engineOwners as allEngineOwners, type EngineOwners } from "../engine-owners.ts";
 import type { FootprintOwner } from "../perf/bot-footprint.ts";
 

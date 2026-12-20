@@ -1,5 +1,5 @@
 {
-  "source": "1ba3985aa9cac1058b63f9852510e88103649cc7c9adede25a45b86706598c01",
+  "source": "c812389535b91123b46681b7f5b92a8beea9790c4caf74199e5e185c734bbb85",
   "desktop": {
     "brand.slogan": "Buuin ang iyong AI team",
     "native.accountChat.deviceLogin": "Mag-sign up o mag-sign in",
@@ -10,7 +10,7 @@
     "native.accountChat.legacyCode": "Magpadala ng code sa email (para lang sa mga account na walang password)",
     "native.accountChat.accountSecurity": "Seguridad ng account",
     "personalInbox.signIn": "Mag-sign in",
-    "native.accountChat.saving": "I-save ang mga chat sa account ko (kailangan)",
+    "native.accountChat.saving": "Awtomatikong sine-save ang mga chat sa account mo. Kailangan ito.",
     "native.accountChat.codeLabel": "Code sa email",
     "cloudBuy.signIn.codeLabel": "Ilagay ang 8-digit na code na ipinadala sa {email}",
     "cloudBuy.signIn.invalidEmail": "Maglagay ng email address gaya ng name@example.com.",
@@ -42,7 +42,7 @@
     "native.accountChat.code": "Suriin ang code o humiling ng bago.",
     "native.accountChat.denied": "Walang access ang account na ito.",
     "native.accountChat.expired": "Tapos na ang session. Isara ang window na ito at buksan ulit ang “Account sa telepono” para mag-sign in.",
-    "native.accountChat.balance": "Kulang ang balanse. Tingnan sa telepono mo ang mga detalye ng paggamit mo.",
+    "native.accountChat.balance": "Kulang ang credit mo sa StartupBot para sa chat na ito. Hiwalay ang balanse ng personal mong API account.",
     "native.accountChat.limit": "Masyadong maraming kahilingan. Subukan ulit mamaya.",
     "native.accountChat.unavailable": "Hindi makakonekta. Suriin ang koneksyon mo sa network at subukan ulit.",
     "native.accountChat.uncertain": "Hindi pa kumpirmado kung nakarating ang mensahe. I-refresh muna. Kung wala ang mensahe, ipadala ulit ang mismong mensaheng iyon.",
@@ -52,7 +52,23 @@
     "native.accountChat.confirm": "Mag-sign out sa computer na ito? Maaaring pansamantalang huminto ang mga nakaiskedyul na gawain ng AI sa account mo. Kung ang session lang sa computer na ito ang gusto mong tapusin, isara ang window nang hindi nagsa-sign out.",
     "native.accountChat.opening": "Buksan ang aksyong ito sa telepono mo.",
     "native.accountChat.empty": "Magsimula ng chat dito o sa telepono mo.",
-    "native.menu.accountChat": "Account sa telepono"
+    "native.menu.accountChat": "Account sa telepono",
+    "native.accountChat.reportTokens": "Kabuuang bilang ng token",
+    "native.accountChat.reportInput": "Mga input token",
+    "native.accountChat.reportOutput": "Mga output token",
+    "native.accountChat.reportModels": "Ayon sa modelo",
+    "native.accountChat.reportPeriod": "Kasalukuyang panahon",
+    "native.accountChat.reportLifetime": "Mula sa simula",
+    "native.accountChat.reportToday": "Ngayong araw (UTC)",
+    "native.accountChat.closeReport": "Isara",
+    "native.accountChat.reportTitle": "Balanse at paggamit",
+    "native.accountChat.reportAvailable": "Balanseng magagamit para sa AI",
+    "native.accountChat.reportExpires": "Susunod na pag-expire ng credit",
+    "native.accountChat.reportSettled": "Pinal na singil sa paggamit",
+    "native.accountChat.reportPending": "Halagang pansamantalang naka-hold",
+    "native.accountChat.reportOwn": "Paggamit ng sarili mong API key ngayong araw (UTC)",
+    "native.accountChat.reportPrior": "Mga halagang naka-hold pa rin sa OpenRouter mula bago magsimula ang araw na ito (UTC)",
+    "native.accountChat.reportMissing": "Hindi available ang data"
   },
   "mobile": {
     "mobile_legacy_code": "Para lang sa mga account na walang password ang code sa email.",
@@ -69,7 +85,7 @@
     "mobile_device_pending": "Aprubahan ang device sa browser mo, pagkatapos ay bumalik dito at piliin ulit ang “Mag-sign in”.",
     "mobile_account_security": "Seguridad ng account",
     "mobile_sign_in": "Mag-sign in",
-    "mobile_save_history": "I-save ang mga chat sa account ko (kailangan)",
+    "mobile_save_history": "Awtomatikong sine-save ang mga chat sa account mo. Kailangan ito.",
     "mobile_otp": "Code sa email",
     "mobile_standalone_chat": "Mag-chat nang walang computer",
     "mobile_browser_unavailable": "Mag-install ng browser para mabuksan ang chat.",
@@ -98,6 +114,9 @@
     "mobile_import_text_description": "Magdagdag ng text mula sa .txt, .md o .csv file sa draft mo",
     "mobile_import_text_format": "Pumili ng .txt, .md o .csv file na may valid na UTF-8 na text.",
     "mobile_import_text_limit": "Hindi dapat lumampas sa 8 KiB ang draft mo, kasama ang na-import na text.",
-    "mobile_import_text_failed": "Hindi mabasa ang file na ito."
+    "mobile_import_text_failed": "Hindi mabasa ang file na ito.",
+    "mobile_computer_options": "Puwede kang gumamit ng nakakonektang computer, kasama na ang cloud PC, o mag-download ng StartupBot Desktop.",
+    "mobile_copy_link": "Kopyahin ang link",
+    "mobile_computer_needed": "Kailangan ng computer para sa gawaing ito."
   }
 }

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A self-hosted server cannot replace itself, so this only says whether a newer version exists and how this install is updated.
 import { startupbotRelease } from "../shared/startupbot-release.ts";
 import { existsSync } from "node:fs";

@@ -70,6 +70,7 @@ it("ships complete sign-in, onboarding, permissions, paired-device, Cloud plan, 
     const current = readPack(row.id);
     const missing = [...keys, ...aliases].filter(key => !current[key]?.trim());
     expect(missing, row.id).toEqual([]);
+    expect(mobileCatalog(row.tag).messages.nextTime, row.id).toBe(current["mobileChat.nextTime"]);
     for (const [message, control] of [
       ["cloudAccount.onCloudSignIn", "cloudAccount.signInAgain"],
       ["cloudAccount.storageFailed", "settings.account.signOutShort"],

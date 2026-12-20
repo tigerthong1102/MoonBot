@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { chiefRole } from "@/lib/chief-role";
 import { Crown, Loader2, Phone } from "lucide-react";
 import { memo, useEffect, useLayoutEffect, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent } from "react";

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // First-party Android phone MCP server: physical USB devices, plus the one paired wireless phone PH_ANDROID_SERIAL names (no emulators or plain network ADB).
 import { isPhoneTransport } from "../../electron/android-transport.mjs";
 import { spawn } from "node:child_process";

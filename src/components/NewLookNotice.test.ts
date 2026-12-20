@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // @vitest-environment happy-dom
 // The word about the new look: no switch, closed for good by Done, ×, Escape or a click outside.
 import { act, createElement } from "react";

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Boat's deletion operation: DELETE /sandboxes/{id} answers 202 with one, polled at GET /deletion-operations/{id}
 // (https://docs.boat.dev/data-retention/delete, https://docs.boat.dev/api/reference/account/get-deletion-operation).
 // The sandbox leaves every list, restore and fork at once, a delete can never be cancelled, and Boat retries the purge

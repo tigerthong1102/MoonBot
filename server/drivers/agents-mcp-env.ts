@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { TOOL_BRIDGE_ENV } from "./agents-bridge.ts";
 import { TOOL_LIMIT_ENV } from "../tool-count-limit.ts";
 import { TOOL_SCHEMA_PROFILE_ENV } from "../tool-schema-profile.ts";

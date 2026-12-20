@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // This computer works for each Cloud of the person's own by itself: what it lends, to whom, Pause, the move from the
 // switches, the protections that still hold through the home folder, the menu-bar item and its activity window.
 import assert from "node:assert/strict";

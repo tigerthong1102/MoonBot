@@ -1,5 +1,5 @@
 {
-  "source": "1ba3985aa9cac1058b63f9852510e88103649cc7c9adede25a45b86706598c01",
+  "source": "c812389535b91123b46681b7f5b92a8beea9790c4caf74199e5e185c734bbb85",
   "desktop": {
     "brand.slogan": "ສ້າງທີມ AI ຂອງທ່ານ",
     "native.accountChat.deviceLogin": "ສະໝັກ ຫຼື ເຂົ້າສູ່ລະບົບ",
@@ -10,7 +10,7 @@
     "native.accountChat.legacyCode": "ສົ່ງລະຫັດທາງອີເມວ (ສະເພາະບັນຊີທີ່ບໍ່ມີລະຫັດຜ່ານ)",
     "native.accountChat.accountSecurity": "ຄວາມປອດໄພຂອງບັນຊີ",
     "personalInbox.signIn": "ເຂົ້າສູ່ລະບົບ",
-    "native.accountChat.saving": "ບັນທຶກການສົນທະນາໄວ້ໃນບັນຊີຂອງຂ້ອຍ (ຈຳເປັນ)",
+    "native.accountChat.saving": "ການສົນທະນາຈະຖືກບັນທຶກໄວ້ໃນບັນຊີຂອງທ່ານໂດຍອັດຕະໂນມັດ. ການບັນທຶກນີ້ເປັນຂໍ້ບັງຄັບ.",
     "native.accountChat.codeLabel": "ລະຫັດທາງອີເມວ",
     "cloudBuy.signIn.codeLabel": "ປ້ອນລະຫັດ 8 ຕົວເລກທີ່ສົ່ງໄປຫາ {email}",
     "cloudBuy.signIn.invalidEmail": "ປ້ອນທີ່ຢູ່ອີເມວ ເຊັ່ນ name@example.com.",
@@ -42,7 +42,7 @@
     "native.accountChat.code": "ກວດເບິ່ງລະຫັດ ຫຼື ຂໍລະຫັດໃໝ່.",
     "native.accountChat.denied": "ບັນຊີນີ້ບໍ່ມີສິດເຂົ້າເຖິງ.",
     "native.accountChat.expired": "ໄລຍະເວລາເຂົ້າໃຊ້ງານສິ້ນສຸດແລ້ວ. ປິດປ່ອງຢ້ຽມນີ້ ແລ້ວເປີດ “ບັນຊີໃນໂທລະສັບ” ຄືນໃໝ່ເພື່ອເຂົ້າສູ່ລະບົບ.",
-    "native.accountChat.balance": "ຍອດເງິນຄົງເຫຼືອບໍ່ພຽງພໍ. ກວດເບິ່ງການໃຊ້ງານໃນໂທລະສັບຂອງທ່ານ.",
+    "native.accountChat.balance": "ທ່ານມີເຄຣດິດ StartupBot ບໍ່ພໍສຳລັບການສົນທະນານີ້. ຍອດເງິນໃນບັນຊີ API ສ່ວນຕົວຂອງທ່ານແຍກຕ່າງຫາກ.",
     "native.accountChat.limit": "ມີຄຳຂໍຫຼາຍເກີນໄປ. ລອງອີກຄັ້ງໃນພາຍຫຼັງ.",
     "native.accountChat.unavailable": "ເຊື່ອມຕໍ່ບໍ່ໄດ້. ກວດເບິ່ງການເຊື່ອມຕໍ່ເຄືອຂ່າຍ ແລ້ວລອງອີກຄັ້ງ.",
     "native.accountChat.uncertain": "ຍັງບໍ່ມີການຢືນຢັນວ່າຂໍ້ຄວາມໄປຮອດແລ້ວ. ໂຫຼດຄືນໃໝ່ກ່ອນ. ສົ່ງຂໍ້ຄວາມເດີມອີກຄັ້ງ ສະເພາະເມື່ອບໍ່ເຫັນຂໍ້ຄວາມນັ້ນ.",
@@ -52,7 +52,23 @@
     "native.accountChat.confirm": "ອອກຈາກລະບົບໃນຄອມພິວເຕີນີ້ບໍ? ວຽກ AI ທີ່ຕັ້ງເວລາໄວ້ໃນບັນຊີຂອງທ່ານອາດຢຸດຊົ່ວຄາວ. ຖ້າຕ້ອງການສິ້ນສຸດສະເພາະການເຂົ້າໃຊ້ຄັ້ງນີ້ໃນຄອມພິວເຕີນີ້ ໃຫ້ປິດປ່ອງຢ້ຽມໂດຍບໍ່ຕ້ອງອອກຈາກລະບົບ.",
     "native.accountChat.opening": "ເປີດການດຳເນີນການນີ້ໃນໂທລະສັບຂອງທ່ານ.",
     "native.accountChat.empty": "ເລີ່ມສົນທະນາຢູ່ນີ້ ຫຼື ໃນໂທລະສັບຂອງທ່ານ.",
-    "native.menu.accountChat": "ບັນຊີໃນໂທລະສັບ"
+    "native.menu.accountChat": "ບັນຊີໃນໂທລະສັບ",
+    "native.accountChat.reportTokens": "ຈຳນວນໂທເຄັນທັງໝົດ",
+    "native.accountChat.reportInput": "ໂທເຄັນຂາເຂົ້າ",
+    "native.accountChat.reportOutput": "ໂທເຄັນຂາອອກ",
+    "native.accountChat.reportModels": "ແຍກຕາມໂມເດວ AI",
+    "native.accountChat.reportPeriod": "ຮອບປັດຈຸບັນ",
+    "native.accountChat.reportLifetime": "ຕັ້ງແຕ່ເລີ່ມໃຊ້",
+    "native.accountChat.reportToday": "ມື້ນີ້ (UTC)",
+    "native.accountChat.closeReport": "ປິດ",
+    "native.accountChat.reportTitle": "ຍອດເງິນຄົງເຫຼືອ ແລະ ການໃຊ້ງານ",
+    "native.accountChat.reportAvailable": "ຍອດເງິນທີ່ໃຊ້ໄດ້ສຳລັບ AI",
+    "native.accountChat.reportExpires": "ເວລາເຄຣດິດໝົດອາຍຸຄັ້ງຕໍ່ໄປ",
+    "native.accountChat.reportSettled": "ຄ່າໃຊ້ງານທີ່ຄິດໄລ່ຂັ້ນສຸດທ້າຍ",
+    "native.accountChat.reportPending": "ຍອດເງິນທີ່ກັນໄວ້ຊົ່ວຄາວ",
+    "native.accountChat.reportOwn": "ການໃຊ້ງານດ້ວຍຄີ API ຂອງທ່ານເອງມື້ນີ້ (UTC)",
+    "native.accountChat.reportPrior": "ຍອດເງິນສຳລັບ OpenRouter ທີ່ຍັງກັນໄວ້ຕັ້ງແຕ່ກ່ອນມື້ນີ້ (UTC)",
+    "native.accountChat.reportMissing": "ບໍ່ສາມາດເອົາຂໍ້ມູນໄດ້"
   },
   "mobile": {
     "mobile_email": "ອີເມວ",
@@ -69,7 +85,7 @@
     "mobile_device_pending": "ອະນຸມັດອຸປະກອນໃນບຣາວເຊີ ແລ້ວກັບມາທີ່ນີ້ ແລະ ເລືອກ “ເຂົ້າສູ່ລະບົບ” ອີກຄັ້ງ.",
     "mobile_account_security": "ຄວາມປອດໄພຂອງບັນຊີ",
     "mobile_sign_in": "ເຂົ້າສູ່ລະບົບ",
-    "mobile_save_history": "ບັນທຶກການສົນທະນາໄວ້ໃນບັນຊີຂອງຂ້ອຍ (ຈຳເປັນ)",
+    "mobile_save_history": "ການສົນທະນາຈະຖືກບັນທຶກໄວ້ໃນບັນຊີຂອງທ່ານໂດຍອັດຕະໂນມັດ. ການບັນທຶກນີ້ເປັນຂໍ້ບັງຄັບ.",
     "mobile_otp": "ລະຫັດທາງອີເມວ",
     "mobile_standalone_chat": "ສົນທະນາໂດຍບໍ່ໃຊ້ຄອມພິວເຕີ",
     "mobile_browser_unavailable": "ຕິດຕັ້ງບຣາວເຊີເພື່ອເປີດການສົນທະນາ.",
@@ -98,6 +114,9 @@
     "mobile_import_text_description": "ເພີ່ມຂໍ້ຄວາມຈາກໄຟລ໌ .txt, .md ຫຼື .csv ໃສ່ສະບັບຮ່າງ",
     "mobile_import_text_format": "ເລືອກໄຟລ໌ .txt, .md ຫຼື .csv ທີ່ມີຂໍ້ຄວາມໃນຮູບແບບ UTF-8 ທີ່ຖືກຕ້ອງ.",
     "mobile_import_text_limit": "ສະບັບຮ່າງລວມທັງຂໍ້ຄວາມທີ່ນຳເຂົ້າ ຕ້ອງມີຂະໜາດບໍ່ເກີນ 8 KiB.",
-    "mobile_import_text_failed": "ອ່ານໄຟລ໌ນີ້ບໍ່ໄດ້."
+    "mobile_import_text_failed": "ອ່ານໄຟລ໌ນີ້ບໍ່ໄດ້.",
+    "mobile_computer_options": "ທ່ານສາມາດໃຊ້ຄອມພິວເຕີທີ່ເຊື່ອມຕໍ່ແລ້ວ ລວມທັງຄອມພິວເຕີເທິງຄລາວ ຫຼື ດາວໂຫຼດ StartupBot Desktop.",
+    "mobile_copy_link": "ຄັດລອກລິ້ງ",
+    "mobile_computer_needed": "ວຽກນີ້ຕ້ອງໃຊ້ຄອມພິວເຕີ."
   }
 }

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // One session's MCP tool budget shared out among every server in it, not only OpenMausBot's own: connected apps and the
 // person's own servers reach the engine through OpenMausBot's relays, and each relay fits what it lists into the share
 // it is given here. Their lists are known only once they answer, so each relay records the list it relayed and the next

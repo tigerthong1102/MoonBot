@@ -20,6 +20,12 @@ Review accuracy, completeness, fluency, terminology, locale conventions, style, 
 
 Collect evidence for each stage in a locale record in `shared/localization/acceptance/<id>.json` only after performing the work. Fields `source` and `translation` are the full SHA-256 values in the audit report, `profile` hashes the profile text and `model` is the requested model. Record `openBlockingFindings` as an integer. For every stage in `scripts/l10n/audit.py` supply an evidence reference to the reviewed artifact. The evidence must identify the exact revision, environment, result and limitations. A maintainer must verify those references. Never populate missing stages with placeholders or imply a human sign-off from model reviews.
 
+## Chinese script names and review evidence
+
+The native labels are 简体中文 and 繁體中文. Their English names are Simplified Chinese and Traditional Chinese. Resolve explicit scripts before region aliases. Keep the company identifiers `zh` and `zh-tw` stable in storage, network traffic, platform resources and existing links.
+
+The display names in the first and third lines of the two Chinese profiles changed. No instructions, vocabulary, samples or regional formatting guidance changed. `review_versions` accepts the two exact before-and-after profile digest pairs for reusing matching independent review receipts. A change anywhere else in either profile invalidates that equivalence. New receipts use the current profile digest. Source text, translations, model, rubric and final release evidence still require their own checks.
+
 ## Website
 
 Reuse canonical tags, aliases, script and direction, style references, protected terms, source fingerprints, review receipts and offline checks. Keep website copy in its own namespace. Account eligibility, price, cancellation, SEO description and store disclosures need website-specific context. Preserve explicit language selection across visits, serve a matching localized document with the correct lang and dir, generate canonical and reciprocal alternate URLs only for published pages, and avoid indexing untranslated fallback pages as new languages. Verify sharing previews, mixed-script titles, fonts, legal links and narrow layouts separately. No live site or domain change is part of the application audit.

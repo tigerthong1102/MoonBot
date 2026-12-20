@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { env } from "cloudflare:workers";
 import { applyD1Migrations, createExecutionContext, createScheduledController, waitOnExecutionContext } from "cloudflare:test";
 import { describe, expect, it } from "vitest";

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { describe, expect, it } from "vitest";
 
 import { RESULTS_JUST_ME } from "../../shared/routines.ts";

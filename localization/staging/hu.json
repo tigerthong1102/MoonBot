@@ -1,5 +1,5 @@
 {
-  "source": "1ba3985aa9cac1058b63f9852510e88103649cc7c9adede25a45b86706598c01",
+  "source": "c812389535b91123b46681b7f5b92a8beea9790c4caf74199e5e185c734bbb85",
   "desktop": {
     "brand.slogan": "Állítsa össze saját AI-csapatát",
     "native.accountChat.deviceLogin": "Regisztráció vagy bejelentkezés",
@@ -10,7 +10,7 @@
     "native.accountChat.legacyCode": "Kód küldése e-mailben (csak jelszó nélküli fiókokhoz)",
     "native.accountChat.accountSecurity": "A fiók biztonsága",
     "personalInbox.signIn": "Bejelentkezés",
-    "native.accountChat.saving": "Beszélgetések mentése a fiókomba (kötelező)",
+    "native.accountChat.saving": "A beszélgetéseket automatikusan mentjük a fiókjába. A mentés kötelező.",
     "native.accountChat.codeLabel": "E-mailben kapott kód",
     "cloudBuy.signIn.codeLabel": "Írja be a következő címre küldött 8 számjegyű kódot: {email}",
     "cloudBuy.signIn.invalidEmail": "Adjon meg egy e-mail-címet, például name@example.com.",
@@ -42,7 +42,7 @@
     "native.accountChat.code": "Ellenőrizze a kódot, vagy kérjen újat.",
     "native.accountChat.denied": "Ez a fiók nem rendelkezik hozzáféréssel.",
     "native.accountChat.expired": "A munkamenet véget ért. A bejelentkezéshez zárja be ezt az ablakot, majd nyissa meg újra a „Mobilfiók” menüpontot.",
-    "native.accountChat.balance": "Nem elegendő az egyenleg. Ellenőrizze a használati adatokat a telefonján.",
+    "native.accountChat.balance": "Ehhez a beszélgetéshez nincs elég kreditje a StartupBot alkalmazásban. Személyes API-fiókjának egyenlege ettől független.",
     "native.accountChat.limit": "Túl sok kérés érkezett. Próbálja újra később.",
     "native.accountChat.unavailable": "Nem sikerült csatlakozni. Ellenőrizze a hálózati kapcsolatot, és próbálja újra.",
     "native.accountChat.uncertain": "A kézbesítésről nem érkezett visszaigazolás. Frissítsen, és csak akkor küldje el újra ugyanazt az üzenetet, ha nem látja.",
@@ -52,7 +52,23 @@
     "native.accountChat.confirm": "Kijelentkezik ezen a számítógépen? Ezzel átmenetileg leállhatnak a fiókjához tartozó ütemezett AI-feladatok. Ha csak ezt a helyi munkamenetet szeretné lezárni, kijelentkezés helyett zárja be az ablakot.",
     "native.accountChat.opening": "Nyissa meg ezt a műveletet a telefonján.",
     "native.accountChat.empty": "Kezdjen beszélgetést itt vagy a telefonján.",
-    "native.menu.accountChat": "Mobilfiók"
+    "native.menu.accountChat": "Mobilfiók",
+    "native.accountChat.reportTokens": "Összes token",
+    "native.accountChat.reportInput": "Bemeneti tokenek",
+    "native.accountChat.reportOutput": "Kimeneti tokenek",
+    "native.accountChat.reportModels": "Modellenként",
+    "native.accountChat.reportPeriod": "Aktuális időszak",
+    "native.accountChat.reportLifetime": "Kezdettől fogva",
+    "native.accountChat.reportToday": "Ma (UTC)",
+    "native.accountChat.closeReport": "Bezárás",
+    "native.accountChat.reportTitle": "Egyenleg és használat",
+    "native.accountChat.reportAvailable": "AI-ra felhasználható egyenleg",
+    "native.accountChat.reportExpires": "A következő kredit lejárata",
+    "native.accountChat.reportSettled": "Elszámolt használati díj",
+    "native.accountChat.reportPending": "Ideiglenesen zárolt összeg",
+    "native.accountChat.reportOwn": "Mai használat saját API-kulccsal (UTC)",
+    "native.accountChat.reportPrior": "Korábbi napokról (UTC) még érvényben lévő OpenRouter-zárolások",
+    "native.accountChat.reportMissing": "Az adatok nem érhetők el"
   },
   "mobile": {
     "mobile_legacy_code": "Az e-mailben kapott kód csak jelszó nélküli fiókokhoz használható.",
@@ -69,7 +85,7 @@
     "mobile_device_pending": "Hagyja jóvá az eszközt a böngészőben, majd térjen vissza ide, és válassza újra a „Bejelentkezés” lehetőséget.",
     "mobile_account_security": "A fiók biztonsága",
     "mobile_sign_in": "Bejelentkezés",
-    "mobile_save_history": "Beszélgetések mentése a fiókomba (kötelező)",
+    "mobile_save_history": "A beszélgetéseket automatikusan mentjük a fiókjába. A mentés kötelező.",
     "mobile_otp": "E-mailben kapott kód",
     "mobile_standalone_chat": "Beszélgetés számítógép nélkül",
     "mobile_browser_unavailable": "A beszélgetés megnyitásához telepítsen egy böngészőt.",
@@ -98,6 +114,9 @@
     "mobile_import_text_description": "Szöveg hozzáadása a piszkozathoz .txt, .md vagy .csv fájlból",
     "mobile_import_text_format": "Válasszon érvényes UTF-8 kódolású szöveget tartalmazó .txt, .md vagy .csv fájlt.",
     "mobile_import_text_limit": "A piszkozat mérete az importált szöveggel együtt legfeljebb 8 KiB lehet.",
-    "mobile_import_text_failed": "Nem sikerült beolvasni a fájlt."
+    "mobile_import_text_failed": "Nem sikerült beolvasni a fájlt.",
+    "mobile_computer_options": "Használhat csatlakoztatott számítógépet, akár felhőalapú PC-t is, vagy letöltheti a StartupBot Desktop alkalmazást.",
+    "mobile_copy_link": "Hivatkozás másolása",
+    "mobile_computer_needed": "Ehhez a feladathoz számítógép szükséges."
   }
 }

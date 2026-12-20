@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // config.json: a server that cannot read it starts on defaults, without its keys and connections. Putting back a dated
 // copy is the settings' own command (config-backup.ts), which keeps the file it replaces; the doctor only says so.
 import { readdirSync, readFileSync } from "node:fs";

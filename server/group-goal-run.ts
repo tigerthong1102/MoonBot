@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { noticeFailure } from "./chat-notices.ts";
 import { runGoalRun as runSharedGoal, type GoalRunDeps, type GoalRunMember } from "../shared/goal-runner.ts";
 

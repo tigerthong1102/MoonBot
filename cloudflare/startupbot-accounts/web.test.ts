@@ -139,6 +139,17 @@ test("signup, password reset and legacy email setup use their respective endpoin
   });
   await f.click("Create account");
   await f.submit({ email: "test@example.com" });
+  const terms = f.window.document.querySelector('input[name="terms"]');
+  assert.ok(terms instanceof f.window.HTMLInputElement);
+  assert.equal(terms.required, true);
+  assert.equal(terms.checked, false);
+  for (const path of ["terms", "privacy"]) {
+    const link = f.window.document.querySelector('a[href="https://startupbot.ai/en/' + path + '/"]');
+    assert.equal(link?.getAttribute("rel"), "noopener noreferrer");
+  }
+  await f.submit({ code: "12345678", password: "a long test password" });
+  assert.ok(!f.calls.some(c => c.path === "/api/auth/sign-in/email-otp"));
+  terms.click();
   await f.submit({ code: "12345678", password: "a long test password" });
   assert.deepEqual(
     f.calls.find((c) => c.path === "/api/auth/sign-in/email-otp")?.body,
@@ -166,6 +177,9 @@ test("signup, password reset and legacy email setup use their respective endpoin
   );
   await f.click("Set up with email");
   await f.submit({ email: "legacy@example.com" });
+  const legacyTerms = f.window.document.querySelector('input[name="terms"]');
+  assert.ok(legacyTerms instanceof f.window.HTMLInputElement);
+  legacyTerms.click();
   await f.submit({ code: "12345678", password: "a long test password" });
   assert.ok(f.calls.some((c) => c.path === "/api/auth/sign-in/email-otp" && c.body.email === "legacy@example.com" && c.body.password === "a long test password"));
   await f.close();

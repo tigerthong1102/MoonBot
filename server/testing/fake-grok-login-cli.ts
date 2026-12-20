@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// Modified for StartupBot.
 // Offline stand-in for xAI's `grok` CLI sign-in (`--version`, `login --device-auth` printing grok 1.0.25's
 // device instructions): no network, no real credential; needs explicit opt-in and a disposable HOME.
 //   FAKE_GROK_MODE  success | approve (once HOME/.omb-fake-grok-approved exists) | waiting | complete |

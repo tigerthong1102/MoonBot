@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // POST /api/auth/pairing: an admin makes a one-time code (and the links that carry it) for a device. Security: a code for a
 // copy of MausBot that is not a renewal is that admin's own fresh sign-in of it, so it lifts a removal of that copy here
 // (the desktop card's typed Connect asks exactly this with the owner's window sign-in); a renewal never does.

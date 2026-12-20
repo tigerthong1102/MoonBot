@@ -29,6 +29,7 @@ final class LocalizationLayoutTests: XCTestCase {
         for (tag, slogan, chat) in samples {
             let app = XCUIApplication()
             app.launchArguments = [
+                "-startupbot.ga4.optIn", "NO",
                 "-AppleLanguages", "(\(tag))", "-companion.prefs.language", tag,
                 "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXXL",
                 "--startupbot-test-fresh-welcome"
@@ -55,6 +56,8 @@ final class LocalizationLayoutTests: XCTestCase {
             XCTAssertGreaterThanOrEqual(entry.frame.height, 44, tag)
             let skip = app.buttons["welcome-skip"]
             XCTAssertTrue(skip.exists, tag)
+            XCTAssertTrue(skip.isHittable, tag)
+            XCTAssertLessThanOrEqual(skip.frame.maxY, screen.maxY + 1, tag)
             XCTAssertGreaterThanOrEqual(skip.frame.height, 44, tag)
             XCTAssertEqual(skip.frame.midX, screen.midX, accuracy: 2, tag)
             let inbox = app.buttons["open-personal-inbox"]

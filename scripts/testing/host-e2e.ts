@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { globSync } from "node:fs";
 import path from "node:path";
 

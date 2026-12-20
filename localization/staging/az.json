@@ -1,5 +1,5 @@
 {
-  "source": "1ba3985aa9cac1058b63f9852510e88103649cc7c9adede25a45b86706598c01",
+  "source": "c812389535b91123b46681b7f5b92a8beea9790c4caf74199e5e185c734bbb85",
   "desktop": {
     "brand.slogan": "Öz AI komandanızı yaradın",
     "native.accountChat.deviceLogin": "Qeydiyyatdan keç və ya daxil ol",
@@ -10,7 +10,7 @@
     "native.accountChat.legacyCode": "Kodu e-poçtla göndər (yalnız parolsuz hesablar üçün)",
     "native.accountChat.accountSecurity": "Hesabın təhlükəsizliyi",
     "personalInbox.signIn": "Daxil ol",
-    "native.accountChat.saving": "Söhbətləri hesabımda saxla (məcburidir)",
+    "native.accountChat.saving": "Söhbətlər avtomatik olaraq hesabınızda saxlanılır. Onların saxlanılması məcburidir.",
     "native.accountChat.codeLabel": "E-poçtla gələn kod",
     "cloudBuy.signIn.codeLabel": "{email} ünvanına göndərilən 8 rəqəmli kodu daxil edin",
     "cloudBuy.signIn.invalidEmail": "name@example.com kimi bir e-poçt ünvanı daxil edin.",
@@ -42,7 +42,7 @@
     "native.accountChat.code": "Kodu yoxlayın və ya başqa kod istəyin.",
     "native.accountChat.denied": "Bu hesabın giriş icazəsi yoxdur.",
     "native.accountChat.expired": "Sessiya başa çatdı. Daxil olmaq üçün bu pəncərəni bağlayın və «Mobil hesab» bölməsini yenidən açın.",
-    "native.accountChat.balance": "Hesabınızdakı vəsait kifayət etmir. İstifadə göstəricilərinizi telefonunuzda yoxlayın.",
+    "native.accountChat.balance": "Bu söhbət üçün StartupBot balansınız kifayət etmir. Şəxsi API balansınız ayrıdır.",
     "native.accountChat.limit": "Həddindən çox sorğu var. Sonra yenidən cəhd edin.",
     "native.accountChat.unavailable": "Bağlantı qurmaq olmur. Şəbəkənizi yoxlayıb yenidən cəhd edin.",
     "native.accountChat.uncertain": "Mesajın çatdırıldığı təsdiqlənməyib. Söhbəti yeniləyin. Mesaj görünmürsə, həmin mesajı yenidən göndərin.",
@@ -52,7 +52,23 @@
     "native.accountChat.confirm": "Bu kompüterdə hesabınızdan çıxmaq istəyirsiniz? Bu, hesabınızda planlaşdırılmış AI tapşırıqlarını müvəqqəti dayandıra bilər. Yalnız bu kompüterdəki cari sessiyanı bitirmək üçün pəncərəni bağlayın.",
     "native.accountChat.opening": "Bu əməliyyatı telefonunuzda açın.",
     "native.accountChat.empty": "Burada və ya telefonunuzda söhbət başladın.",
-    "native.menu.accountChat": "Mobil hesab"
+    "native.menu.accountChat": "Mobil hesab",
+    "native.accountChat.reportTokens": "Ümumi token sayı",
+    "native.accountChat.reportInput": "Giriş tokenləri",
+    "native.accountChat.reportOutput": "Çıxış tokenləri",
+    "native.accountChat.reportModels": "Modellər üzrə",
+    "native.accountChat.reportPeriod": "Cari dövr",
+    "native.accountChat.reportLifetime": "Bütün dövr",
+    "native.accountChat.reportToday": "Bu gün (UTC)",
+    "native.accountChat.closeReport": "Bağla",
+    "native.accountChat.reportTitle": "Balans və istifadə",
+    "native.accountChat.reportAvailable": "Süni intellekt üçün mövcud vəsait",
+    "native.accountChat.reportExpires": "Növbəti kreditin bitmə vaxtı",
+    "native.accountChat.reportSettled": "Yekun istifadə xərci",
+    "native.accountChat.reportPending": "Müvəqqəti bloklanmış məbləğ",
+    "native.accountChat.reportOwn": "Bu gün öz API açarınızla istifadə (UTC)",
+    "native.accountChat.reportPrior": "OpenRouter üzrə əvvəlki günlərdən (UTC) bəri blokda qalan məbləğ",
+    "native.accountChat.reportMissing": "Məlumat əlçatan deyil"
   },
   "mobile": {
     "mobile_email": "E-poçt",
@@ -69,7 +85,7 @@
     "mobile_device_pending": "Brauzerinizdə cihaza icazə verin. Sonra bura qayıdıb yenidən «Daxil ol» düyməsini seçin.",
     "mobile_account_security": "Hesabın təhlükəsizliyi",
     "mobile_sign_in": "Daxil ol",
-    "mobile_save_history": "Söhbətləri hesabımda saxla (məcburidir)",
+    "mobile_save_history": "Söhbətlər avtomatik olaraq hesabınızda saxlanılır. Onların saxlanılması məcburidir.",
     "mobile_otp": "E-poçtla gələn kod",
     "mobile_standalone_chat": "Kompütersiz söhbət et",
     "mobile_browser_unavailable": "Söhbəti açmaq üçün brauzer quraşdırın.",
@@ -98,6 +114,9 @@
     "mobile_import_text_description": "Qaralamaya .txt, .md və ya .csv faylından mətn əlavə et",
     "mobile_import_text_format": "Mətni UTF-8 formatında düzgün kodlaşdırılmış .txt, .md və ya .csv faylı seçin.",
     "mobile_import_text_limit": "İdxal edilən mətn də daxil olmaqla, qaralamanızın həcmi 8 KiB həddini keçməməlidir.",
-    "mobile_import_text_failed": "Bu faylı oxumaq mümkün olmadı."
+    "mobile_import_text_failed": "Bu faylı oxumaq mümkün olmadı.",
+    "mobile_computer_options": "Qoşulmuş kompüterdən (o cümlədən bulud kompüterindən) istifadə edə və ya StartupBot Desktop tətbiqini endirə bilərsiniz.",
+    "mobile_copy_link": "Keçidi kopyala",
+    "mobile_computer_needed": "Bu tapşırığı yerinə yetirmək üçün kompüter lazımdır."
   }
 }

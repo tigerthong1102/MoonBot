@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The fixture of drivers/claude.test.ts's turn tests, which are split over claude-turns.test.ts and its numbered siblings.
 import { chmodSync, existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";

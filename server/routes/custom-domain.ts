@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import type { RequestAuth } from "../request-auth.ts";
 import { PASS, type RouteHandler } from "./table.ts";
 

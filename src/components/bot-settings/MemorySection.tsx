@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { FileText, FolderOpen, RotateCcw, Trash2 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 

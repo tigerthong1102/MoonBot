@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { expect, it, vi } from "vitest";
 import type { InstanceConfig } from "./contracts.ts";
 import { discoverAgentEndpointModels, officialModels } from "./agent-endpoint-models.ts";

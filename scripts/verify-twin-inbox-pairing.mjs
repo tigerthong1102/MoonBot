@@ -158,6 +158,7 @@ try {
         BETTER_AUTH_URL: origin,
         BETTER_AUTH_SECRET: randomBytes(32).toString("hex"),
         INBOX_PILOT_EMAILS: "owner@example.test,peer@example.test",
+        INBOX_TRUSTED_ROSTER: "owner@example.test,peer@example.test",
         ...(exact && { INBOX_EXACT_ANSWER: "1" }),
         ...(generated && { INBOX_GENERATED_ANSWER: "1" }),
         EMAIL_FROM: "service@example.test",

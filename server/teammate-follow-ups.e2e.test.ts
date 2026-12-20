@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // What a Chief sends a teammate that already has its work goes into that work, on one server of the person's own with the
 // scripted fake engine (docs/runtime-contract.md §2 and §9). Clive, a Chief of Staff, hands Mira work. A question Mira ends
 // on comes back to Clive, and Clive's reply to her thread, in any later turn and without naming the question, answers it:

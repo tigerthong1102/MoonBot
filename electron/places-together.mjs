@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Only this computer's own page and its personal Cloud may receive the linked-bot list.
 // The list must not expose messages, addresses or credentials, or authorize arbitrary destinations.
 // Background lookups must not wake a sleeping Cloud and incur usage charges.

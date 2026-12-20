@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A bot's own threads: list_models, start_thread and the thread's turn start share one check, so a model the list offers
 // always opens, and a second opinion never quietly comes from the opener's own model.
 import type { ModelSelection } from "../../shared/wire.ts";

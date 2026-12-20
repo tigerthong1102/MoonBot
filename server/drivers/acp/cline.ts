@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Cline owns its saved provider/model configuration. Its free and ClinePass models run on Cline's own `cline` and
 // `cline-pass` providers, which a turn switches the session to.
 import { mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";

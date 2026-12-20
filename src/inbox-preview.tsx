@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Dev-only gallery of the Inbox panel with every kind of line, served at /inbox-preview.html; not in the packaged app. It
 // mounts the real sidebar Inbox row and the real panel over a fixed store, with no server behind it.
 // ?scope=team|personal&skin=midnight|daylight&mode=simple|advanced&lang=de&reading=<line id>&only=activity

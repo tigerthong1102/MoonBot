@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { checkTailscale } from "./tailscale-check.mjs";
 import { phoneLinkShouldSleep, ROUTES } from "./companion-settings.mjs";
 

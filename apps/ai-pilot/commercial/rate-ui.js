@@ -12,10 +12,11 @@ function hundredths(input) {
   return Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
 }
 
-export function rateEditor(group, plan, publish, { node, action }) {
+export function rateEditor(group, plan, publish, { node, action, provider }) {
+  const dodo = provider === "dodo";
   const rate = node(group, "details", "");
   node(rate, "summary", "Đổi giá và hạn mức cho khách mới");
-  const price = node(node(rate, "label", "Mã giá Paddle mới (pri_…)"), "input", "");
+  const price = node(node(rate, "label", dodo ? "Mã sản phẩm Dodo mới (pdt_…)" : "Mã giá Paddle mới (pri_…)"), "input", "");
   const decimal = (parent, label, value) => {
     const input = node(node(parent, "label", label), "input", "");
     input.inputMode = "decimal";
@@ -40,7 +41,7 @@ export function rateEditor(group, plan, publish, { node, action }) {
   const note = node(preview, "small", "");
   const more = node(preview, "details", "");
   node(more, "summary", "Thử chi phí và mức sử dụng");
-  node(more, "p", "Giả định cho một đơn có hoa hồng 10%, phí Paddle 5% + $0.50. Chi phí thử chỉ dùng ở đây.");
+  node(more, "p", dodo ? "Giả định thẻ ngoài Mỹ, phí Dodo 6% + $0.40 và hoa hồng 10%. Hãy kiểm tra phí thực tế trước khi bán." : "Giả định cho một đơn có hoa hồng 10%, phí Paddle 5% + $0.50. Chi phí thử chỉ dùng ở đây.");
   const funding = node(node(more, "label", "Phí nạp OpenRouter"), "select", "");
   node(funding, "option", "Standard · 5,5%").value = "550";
   node(funding, "option", "Business · 8%").value = "800";
@@ -60,6 +61,7 @@ export function rateEditor(group, plan, publish, { node, action }) {
     if (fxBps > 10000) throw Error("Phí đổi tiền tối đa 100%.");
     const costs = {
       fundingBps: Number(funding.value),
+      provider,
       fxBps,
       support: hundredths(support),
       gateway: hundredths(gateway),
@@ -108,7 +110,8 @@ export function rateEditor(group, plan, publish, { node, action }) {
   action(rate, "Xác nhận riêng giá và hạn mức", async () => {
     const { amount, allowance, summary } = calculate();
     const proposed = { plan: plan.id, price: price.value.trim(), amount, allowance, ...(aiBps === null ? {} : { aiBps }) };
-    if (!/^pri_[a-z0-9]{26}$/.test(proposed.price)) throw Error("Kiểm tra mã giá Paddle mới.");
+    if (dodo && !/^pdt_[A-Za-z0-9_-]{1,124}$/.test(proposed.price)) throw Error("Kiểm tra mã sản phẩm Dodo mới.");
+    if (!dodo && !/^pri_[a-z0-9]{26}$/.test(proposed.price)) throw Error("Kiểm tra mã giá Paddle mới.");
     const confirm = [
       plan.name + " · " + proposed.price,
       "Giá tháng " + money(plan.amount) + " → " + money(amount),

@@ -2,17 +2,18 @@
 import SwiftUI
 
 private struct OnboardingActions<Content: View>: View {
+    var compact = false
     @State private var contentHeight: CGFloat?
     @ViewBuilder let content: () -> Content
 
     var body: some View {
         let measuredHeight = contentHeight
         ScrollView {
-            VStack(spacing: 10, content: content)
+            VStack(spacing: compact ? 8 : 10, content: content)
                 .multilineTextAlignment(.center)
                 .lineLimit(nil)
                 .padding(.horizontal, 24)
-                .padding(.vertical, 12)
+                .padding(.vertical, compact ? 6 : 12)
                 .frame(maxWidth: 560)
                 .frame(maxWidth: .infinity)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
@@ -44,9 +45,13 @@ private struct PhoneStartActions: View {
         }
         if let origin = PersonalInboxView.origin {
             Button { showingInbox = true } label: {
-                Label("Messages", systemImage: "bubble.left.and.bubble.right")
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity)
+                ViewThatFits(in: .horizontal) {
+                    Label("Messages", systemImage: "bubble.left.and.bubble.right")
+                        .fixedSize()
+                    Text("Messages")
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity)
             }
             .controlSize(.large)
             .buttonStyle(.bordered)
@@ -82,6 +87,25 @@ struct CompanionWelcomeView: View {
     let onConnect: () -> Void
     let onSkip: () -> Void
 
+    private var languageMenu: some View {
+        Menu {
+            Picker("Language", selection: $language) {
+                ForEach(AppLanguage.allCases) { option in
+                    Text(option.label).tag(option.rawValue)
+                }
+            }
+        } label: {
+            let name = AppLanguage.resolved(language).label
+            ViewThatFits(in: .horizontal) {
+                Label(name, systemImage: "globe").fixedSize()
+                Text(name).fixedSize(horizontal: false, vertical: true)
+            }
+            .font(.subheadline)
+            .frame(minHeight: 44)
+        }
+        .accessibilityIdentifier("welcome-language")
+    }
+
     private func welcomeAvatar(size: CGFloat) -> some View {
         ZStack {
             RoundedRectangle(cornerRadius: size * 0.27, style: .continuous)
@@ -93,34 +117,33 @@ struct CompanionWelcomeView: View {
     }
 
     var body: some View {
-        let compactHeader = typeSize >= .xxLarge
-        ScrollView {
-            VStack(spacing: compactHeader ? 10 : 20) {
-                Menu {
-                    Picker("Language", selection: $language) {
-                        ForEach(AppLanguage.allCases) { option in
-                            Text(option.label).tag(option.rawValue)
-                        }
-                    }
-                } label: {
-                    Label(AppLanguage.resolved(language).label, systemImage: "globe")
-                        .font(.subheadline)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(minHeight: 44)
-                }
-                .accessibilityIdentifier("welcome-language")
+        GeometryReader { viewport in
+            // Reserve space for wrapped introductions above the fixed actions on short screens.
+            welcome(avatarSize: min(120, max(56, viewport.size.height * 0.14)))
+        }
+    }
 
-                if compactHeader {
+    private func welcome(avatarSize: CGFloat) -> some View {
+        let compactHeader = typeSize >= .xxLarge
+        return ScrollView {
+            VStack(spacing: compactHeader ? 10 : 20) {
+                if typeSize.isAccessibilitySize {
+                    languageMenu
+                    Text(verbatim: "StartupBot")
+                        .font(.title.bold())
+                        .multilineTextAlignment(.center)
+                } else if compactHeader {
                     HStack(spacing: 12) {
-                        if !typeSize.isAccessibilitySize {
-                            welcomeAvatar(size: 56)
-                        }
                         Text(verbatim: "StartupBot")
-                            .font(.title.bold())
+                            .font(.title2.bold())
                             .multilineTextAlignment(.center)
+                        Spacer(minLength: 0)
+                        languageMenu
                     }
+                    .frame(maxWidth: 420)
                 } else {
-                    welcomeAvatar(size: 120)
+                    languageMenu
+                    welcomeAvatar(size: avatarSize)
                 }
 
                 VStack(spacing: compactHeader ? 8 : 12) {
@@ -180,7 +203,7 @@ struct CompanionWelcomeView: View {
             .ignoresSafeArea()
         }
         .safeAreaInset(edge: .bottom) {
-            OnboardingActions {
+            OnboardingActions(compact: compactHeader && !typeSize.isAccessibilitySize) {
                 PhoneStartActions(computerTitle: "Connect my computer", onConnect: onConnect)
                 Button(action: onSkip) {
                     Text("Not now")

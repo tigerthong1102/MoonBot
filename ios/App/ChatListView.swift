@@ -203,7 +203,7 @@ struct ChatListView: View {
 
             if let origin = PersonalInboxView.origin {
                 NavigationLink {
-                    PersonalInboxView(origin: origin).navigationTitle("Messages").navigationBarTitleDisplayMode(.inline)
+                    PersonalInboxView(origin: origin).background { ChatPaperView() }.navigationTitle("Messages").navigationBarTitleDisplayMode(.inline)
                 } label: {
                     Image(systemName: "bubble.left.and.bubble.right").frame(width: 44, height: 44)
                 }

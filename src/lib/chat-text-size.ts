@@ -1,4 +1,4 @@
-export const CHAT_TEXT_SIZE_IDS = ["small", "medium", "large"] as const;
+export const CHAT_TEXT_SIZE_IDS = ["small", "medium", "large", "xl", "xxl"] as const;
 export type ChatTextSizeId = (typeof CHAT_TEXT_SIZE_IDS)[number];
 
 const DEFAULT_CHAT_TEXT_SIZE: ChatTextSizeId = "medium";

@@ -19,11 +19,13 @@ import {
 import { requestNotificationPermission } from "@/lib/notify";
 import { SettingRow, Switch } from "./SettingsPrimitives";
 
+const usesNativeNotifications = () => typeof window !== "undefined" && !!window.ogb?.desktopNotifications;
+
 /** `advanced` adds the finer switches: scheduled reports and the feed. */
 export function NotificationRows({ simple = false, advanced = false }: { simple?: boolean; advanced?: boolean }) {
   return (
     <>
-      {(typeof window === "undefined" || !window.ogb?.desktopNotifications) && <NotificationStatusRow />}
+      {!usesNativeNotifications() && <NotificationStatusRow />}
       <DeviceNotificationsRow simple={simple} besideStatus />
       {advanced && <ReportNotificationsRow simple={simple} />}
       <NotificationSoundsRow simple={simple} />
@@ -140,6 +142,9 @@ export function DeviceNotificationsRow({ simple = false, besideStatus = false }:
   const enabled = useFinishedNotifications();
   if (typeof Notification === "undefined") return null;
 
+  // Desktop settings only control categories of messages the app can already deliver.
+  const native = usesNativeNotifications();
+  if (native && permission !== "granted") return null;
   const blocked = permission === "denied";
   const toggle = async () => {
     if (permission === "granted") return setFinishedNotifications(!enabled);
@@ -151,7 +156,7 @@ export function DeviceNotificationsRow({ simple = false, besideStatus = false }:
 
   return (
     <SettingRow
-      title={t("settings.deviceNotifications.title")}
+      title={t(native ? "settings.deviceNotifications.show" : "settings.deviceNotifications.title")}
       subtitle={t(blocked && !besideStatus ? "settings.deviceNotifications.blocked" : simple ? "settings.simple.deviceNotifications" : "settings.deviceNotifications.subtitle")}
     >
       <Switch
@@ -170,6 +175,7 @@ export function ReportNotificationsRow({ simple = false }: { simple?: boolean })
   const enabled = useReportNotifications();
   if (typeof Notification === "undefined") return null;
   const allowed = permission === "granted";
+  if (usesNativeNotifications() && !allowed) return null;
   return (
     <SettingRow title={t("settings.reportNotifications.title")} subtitle={t(simple ? "settings.simple.reportNotifications" : "settings.reportNotifications.subtitle")}>
       <Switch

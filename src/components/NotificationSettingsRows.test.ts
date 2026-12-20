@@ -139,6 +139,31 @@ it("leaves permission controls to the native OS and keeps app notification choic
   vi.stubGlobal("ogb", { desktopNotifications: { status } });
   await act(async () => root!.render(createElement(NotificationRows, { advanced: true })));
   expect(status).not.toHaveBeenCalled();
-  expect(container.querySelectorAll('[role="switch"]').length).toBeGreaterThan(0);
+  expect(container.querySelector('[data-settings-block="notification-status"]')).toBeNull();
+  expect(container.querySelectorAll('[role="switch"]')).toHaveLength(4);
+  expect(container.textContent).toContain("Notify me when a bot finishes");
+  await act(async () => toggle().click());
+  expect(fixture.setFinishedNotifications).toHaveBeenCalledWith(false);
   expect(requestPermission).not.toHaveBeenCalled();
+});
+
+it.each(["default", "denied"] as const)("does not offer browser permission actions on desktop when permission is %s", async (initial) => {
+  permission = initial;
+  const bridge = { status: vi.fn(), test: vi.fn(), openSettings: vi.fn() };
+  vi.stubGlobal("ogb", { platform: "darwin", desktopNotifications: bridge });
+  await act(async () => root!.render(createElement(NotificationRows, { simple: true, advanced: true })));
+  expect(container.querySelector('[data-settings-block="notification-status"]')).toBeNull();
+  expect(container.querySelectorAll('[role="switch"]')).toHaveLength(2);
+  expect(container.textContent).toContain("Notification sounds");
+  expect(container.textContent).toContain("Notification feed");
+  expect(container.textContent).not.toContain("Scheduled report notifications");
+  permission = "granted";
+  await resume("focus");
+  expect(container.querySelectorAll('[role="switch"]')).toHaveLength(4);
+  expect(container.textContent).toContain("Scheduled report notifications");
+  expect(bridge.status).not.toHaveBeenCalled();
+  expect(bridge.test).not.toHaveBeenCalled();
+  expect(bridge.openSettings).not.toHaveBeenCalled();
+  expect(requestPermission).not.toHaveBeenCalled();
+  expect(fixture.setFinishedNotifications).not.toHaveBeenCalled();
 });

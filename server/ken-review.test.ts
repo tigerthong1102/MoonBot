@@ -215,3 +215,74 @@ it("keeps the best profitable cash-buffer alternative for operations, advisers a
     expect(packet.table).toContainEqual(expect.objectContaining({ jobs: ["A"], cashAboveFloor: 10, cashWarning: true }));
   }
 });
+
+it("gives only the continuing chair the last rationale and measured thresholds for the same mandate", async () => {
+  const { s, host, calls } = fixture();
+  const b = statement();
+  b.risks[0].local = { source: "Sample one", asOf: first, condition: "confirmed", trials: 100, affected: 80, days: 30 };
+  ingest(s, b, first);
+  const firstResult = (await processDue(s, first, host))!;
+  firstResult.decision.reverse = "Private chair checkpoint";
+  const next = statement(1);
+  next.risks[0].cost = 12;
+  ingest(s, next, next.asOf);
+  calls.length = 0;
+  await processDue(s, next.asOf, host);
+  const ruling = calls.find(c => c.stage === "decision")!;
+  const packet = JSON.parse(ruling.prompt.split("\n").at(-1)!).data;
+  expect(packet.previousReview).toMatchObject({
+    reverse: "Private chair checkpoint", basis: firstResult.decision.basis, next: firstResult.decision.next,
+    comparisons: [{ id: "M", days: 30, criticalPct: 8, cost: 4, displaced: 0, affected: 80, trials: 100 }],
+  });
+  expect(calls.filter(c => c.stage !== "decision").every(c => !c.prompt.includes("previousReview") &&
+    !c.prompt.includes("Private chair checkpoint"))).toBe(true);
+  calls.length = 0;
+  s.reassign = true;
+  ingest(s, statement(2), statement(2).asOf);
+  await processDue(s, statement(2).asOf, host);
+  expect(calls.some(c => c.stage === "decision")).toBe(true);
+  expect(calls.some(c => c.prompt.includes("previousReview"))).toBe(false);
+});
+
+it("prices losing all orders separately from also skipping protection, including competing covers and cash limits", () => {
+  const b = statement();
+  const risk = b.risks[0];
+  risk.local = { source: "Operator", asOf: first, condition: "confirmed", days: 30, trials: 100, affected: 90 };
+  const scenario = () => evidenceReview(b, opportunities(b)).checks[0]!.cases[0];
+  expect(scenario()).toMatchObject({ noAction: -90, withoutOrders: { cover: "M", expected: -49 } });
+  b.risks.push({ ...risk, id: "D", local: undefined, cost: 3, avoidedBps: 10000, probabilityBps: [6000, 6000, 6000] });
+  expect(scenario()).toMatchObject({ noAction: -150, withoutOrders: { cover: "D", expected: -93 } });
+  b.floor = 68;
+  expect(scenario()).toMatchObject({ noAction: -150, withoutOrders: { cover: null, expected: -150 } });
+});
+
+it("shows the combined sensitivity only for distinct confirmed ledger signals in the same period", async () => {
+  const b = statement();
+  const r = b.risks[0]!;
+  r.local = { source: "Inspector", asOf: first, condition: "confirmed", days: 30, trials: 100, affected: 90 };
+  const other = { ...r, id: "T", signal: "Transit", cost: 3, avoidedBps: 10000,
+    local: { ...r.local, affected: 10, source: "Carrier" } };
+  b.risks.push(other);
+  const a = opportunities(b);
+  const joint = evidenceReview(b, a).combined;
+  const pick = a.options.findIndex(p => p.cover === "M" && p.jobs.includes("A"));
+  expect(joint).toHaveLength(1);
+  expect(joint[0]).toMatchObject({ days: 30, ids: ["M", "T"], noAction: -100, withoutOrders: { cover: "M", expected: -59 } });
+  expect(joint[0]!.byPick[pick]).toBe(-24);
+  const { s, host, calls } = fixture();
+  ingest(s, b, first);
+  await processDue(s, first, host);
+  for (const c of calls.filter(c => ["finance", "operations", "decision"].includes(c.stage))) {
+    expect(c.prompt).toContain('"warningAt":90,"aboveWarningBy":-20');
+    expect(c.prompt.includes('"combined":')).toBe(c.stage !== "finance");
+  }
+  const check = () => evidenceReview(b, opportunities(b)).combined;
+  other.local.condition = "uncertain";
+  expect(check()).toEqual([]);
+  other.local.condition = "confirmed";
+  other.local.days = 90;
+  expect(check()).toEqual([]);
+  other.local.days = 30;
+  other.signal = r.signal;
+  expect(check()).toEqual([]);
+});

@@ -3,7 +3,7 @@ import { intlLocale, t } from "@/lib/i18n";
 import { Select } from "./Select";
 import { api } from "@/state/api";
 import type { Group } from "@/state/store";
-import type { Adviser, Mandate, Snapshot } from "../../shared/ken-cycle";
+import type { Adviser, Inaction, Mandate, Snapshot } from "../../shared/ken-cycle";
 
 const chip = "ui-button touch:min-h-11 text-sm";
 const field = "ui-input block w-full min-w-0 mt-1 p-2 bg-control rounded-lg";
@@ -100,23 +100,46 @@ function Setup({ snapshot, group, submit, busy, cancel }: {
   </form>;
 }
 
+function blockedReason(failure?: string) {
+  switch (failure) {
+    case "expired": return t("room.review.expired");
+    case "reconcile": return t("room.review.reconcile");
+    case "liquidity": return t("room.review.liquidity");
+    case "interrupted": return t("room.review.interrupted");
+    default: return t("room.review.check");
+  }
+}
+
 function Report({ data }: { data: NonNullable<Snapshot["schedule"]> }) {
   const r = data.last;
   if (!r) return null;
   const fmt = (v: number) => v.toLocaleString(intlLocale(), { maximumFractionDigits: 2 });
   const plan = r.decision.pick == null ? null : r.analysis.options[r.decision.pick];
   const projected = r.evidence.options?.find(option => option.pick === r.decision.pick)?.spareCash;
+  const scenario = (id: string, days: number, rate: number) => {
+    const risk = r.analysis.risks.find(v => v.id === id);
+    const i = [30, 90, 365].indexOf(days);
+    const exposure = risk?.exposure?.[i];
+    if (!risk || !plan || i < 0 || exposure == null || risk.avoidedBps == null || !Number.isFinite(rate)) return null;
+    const residual = plan.cover === id ? 1 - risk.avoidedBps / 10000 : 1;
+    return plan.expected[i]! + (risk.loss[i]! - rate * exposure) * residual;
+  };
   const describePlan = (index: number) => {
     const option = r.analysis.options[index]!;
     return [...option.jobs, option.cover].filter(Boolean).join(" + ") || "—";
   };
+  const inaction = (c: Inaction) =>
+    c.withoutOrders?.cover && c.noAction != null && <>
+      <span className="mt-1 block tabular-nums">{t("room.review.noOrders")} · <bdi>{c.withoutOrders.cover}</bdi> · <bdi className="inline-block">{fmt(c.withoutOrders.expected)} {data.config.unit}</bdi></span>
+      <span className="block tabular-nums">{t("room.review.noAction")} · <bdi className="inline-block">{fmt(c.noAction)} {data.config.unit}</bdi></span>
+    </>;
   return <section className="space-y-2 rounded-lg bg-control p-3">
     <strong>Ken · {data.count} · {new Date(r.asOf).toLocaleDateString()}</strong>
     {r.headroom <= data.config.warning && <p role="status" className="text-warning">
       {t("room.review.warning")} · {fmt(r.headroom)} ≤ {fmt(data.config.warning)} {data.config.unit}
     </p>}
     {plan && projected != null && <p className="break-words tabular-nums">
-      {t("room.review.buffer")} · <bdi>{describePlan(r.decision.pick!)}</bdi> · {fmt(projected)} {data.config.unit}
+      {t("room.review.buffer")} · <bdi>{describePlan(r.decision.pick!)}</bdi> · <bdi className="inline-block">{fmt(projected)} {data.config.unit}</bdi>
       {projected <= data.config.warning && <strong className="block text-warning" role="status">
         {t("room.review.warning")} {fmt(data.config.warning)} {data.config.unit}
       </strong>}
@@ -124,27 +147,47 @@ function Report({ data }: { data: NonNullable<Snapshot["schedule"]> }) {
     <p className="leading-relaxed">{r.decision.basis}</p>
     <p><strong>{t("kenGoal.next")}</strong> · {r.decision.next}</p>
     <p><strong>{t("room.review.risk")}</strong> · {r.decision.reverse}</p>
-    {r.evidence.checks.flatMap(v => v.cases.map((c, i) =>
-      <p className="rounded-md border border-hairline p-2 text-xs" key={v.id + "-" + v.days + "-" + i}>
-        <strong>{c.origin === "owner" ? "AI Twin" : t("room.kenSource")} · {c.source}</strong>
-        <br/>{c.signal} · {v.days} {t("settings.threadCleanup.retention.unit")} · {c.affected}/{c.trials}
-        {" (" + fmt(100 * c.affected / c.trials) + "%)"}
-        {v.protect != null && c.net != null && <span className="mt-1 block tabular-nums">
-          {t("room.review.delta")} · {describePlan(v.protect)} − ({describePlan(v.alternative)}) = {fmt(c.net)} {data.config.unit}
+    {r.evidence.combined?.map(c => {
+      const pick = r.decision.pick;
+      if (pick == null || c.byPick[pick] == null) return null;
+      return <p className="rounded-md border border-hairline p-2 text-sm" key={c.days}>
+        <strong>{t("room.review.combined")} · <bdi>{c.ids.join(" + ")}</bdi> · <span className="inline-block">{c.days} {t("settings.threadCleanup.retention.unit")}</span></strong>
+        <span className="mt-1 block tabular-nums"><bdi>{describePlan(pick)}</bdi> · <bdi className="inline-block">{fmt(c.byPick[pick])} {data.config.unit}</bdi></span>
+        {inaction(c)}
+      </p>;
+    })}
+    {r.evidence.checks.flatMap(v => v.cases.map((c, i) => {
+      const value = scenario(v.id, v.days, c.affected / c.trials);
+      const joint = r.decision.pick != null && c.origin === "ledger" &&
+        r.evidence.combined?.some(group => group.days === v.days && group.ids.includes(v.id));
+      return <details open={!joint} className="rounded-md border border-hairline p-2 text-xs" key={v.id + "-" + v.days + "-" + i}>
+        <summary className="cursor-pointer py-1">
+          <strong><bdi>{v.id}</bdi> · {c.signal} · {fmt(100 * c.affected / c.trials)}%</strong>
+          <span className="mt-1 block">{c.origin === "owner" ? "AI Twin" : t("room.kenSource")} · {c.source} · {v.days} {t("settings.threadCleanup.retention.unit")} · {c.affected}/{c.trials}</span>
+        </summary>
+        {value != null && r.decision.pick != null && <span className="mt-1 block tabular-nums">
+          {t("room.review.scenario")} · <bdi>{describePlan(r.decision.pick)}</bdi> · <bdi className="inline-block">{fmt(value)} {data.config.unit}</bdi>
         </span>}
-      </p>))}
+        {inaction(c)}
+        {v.protect != null && c.net != null && <span className="mt-1 block tabular-nums">
+          {t("room.review.delta")} · {describePlan(v.protect)} − ({describePlan(v.alternative)}) = <bdi className="inline-block">{fmt(c.net)} {data.config.unit}</bdi>
+        </span>}
+      </details>;
+    }))}
 
     <details><summary className="cursor-pointer">{t("room.kenSource")} · {r.source}</summary>
       <p>{r.accounts.warning}</p><p>{r.operations.constraint}</p>
       {r.advice.map(a => <p key={a.id} className="my-2"><strong>{r.forecasts.find(f => f.id === a.id)?.model}</strong> · {a.reason} {a.critique?.reason}</p>)}
     </details>
-    <div className="overflow-auto"><table className="w-full text-end text-xs tabular-nums">
-      <caption className="text-start font-medium">{t("room.review.baseline")}</caption><thead><tr>
+    <details open={!r.evidence.checks.some(v => v.cases.length)}>
+      <summary className="cursor-pointer py-1">{t("room.review.baseline")}</summary>
+      <div className="overflow-auto"><table className="w-full text-end text-xs tabular-nums" aria-label={t("room.review.baseline")}><thead><tr>
       <th className="text-start">{data.config.unit}</th>{[30,90,365].map(d => <th className="p-1" key={d}>{d} {t("settings.threadCleanup.retention.unit")}</th>)}</tr></thead><tbody>
       {plan && <tr><td className="text-start">{[...plan.jobs, plan.cover].filter(Boolean).join(" + ") || "—"}</td>{plan.expected.map((v,i) => <td className="p-1" key={i}>{fmt(v)}</td>)}</tr>}
       <tr><td className="text-start">{t("room.review.inaction")}</td>{r.analysis.costsOfInaction.map((v,i) => <td className="p-1" key={i}>{fmt(v)}</td>)}</tr>
       {r.analysis.risks.map(v => <tr key={v.id}><td className="text-start">{v.signal} · {v.source}</td>{v.loss.map((loss,i) => <td key={i} className="p-1">{fmt(v.probabilityBps[i]! / 100)}% · {fmt(loss)}</td>)}</tr>)}
-    </tbody></table></div>
+      </tbody></table></div>
+    </details>
     {data.ratings.length > 0 && <details><summary className="cursor-pointer">{t("room.review.accuracy")} · 30 / 90 / 365</summary>
       {data.ratings.map(a => <p key={a.id} className="my-1 text-xs">{data.members.find(m => m.id === a.id)?.model} · {a.scores.map(v => v.score == null ? "—" : fmt(v.score) + " (" + v.samples + ")").join(" / ")}</p>)}
     </details>}
@@ -160,6 +203,7 @@ export function KenCycle({ group, threadId, closed }: { group: Group; threadId: 
   const [confirm, removing] = useState<"remove" | "discard">();
   const s = snapshot?.schedule;
   const archived = closed || snapshot?.closed;
+  const needsStatement = s?.state === "blocked" && ["expired", "reconcile", "liquidity"].includes(s.failure ?? "");
   useEffect(() => { removing(undefined); }, [s?.key, s?.revision]);
   const url = "/api/ken-reviews/" + group.id + "/" + threadId;
   const load = async () => set(await api<Snapshot>(url));
@@ -193,8 +237,14 @@ export function KenCycle({ group, threadId, closed }: { group: Group; threadId: 
       : <fieldset disabled={busy} className="mt-3 space-y-3">
         {archived && !s && <p>{t("task.closed")}</p>}
         {s && <>
-          {!archived && <p>{t(stateLabel[s.state])} · {t("routines.nextRun", { time: new Date(s.due).toLocaleString() })}</p>}
-          <Report data={s}/>
+          {!archived && <p>{t(stateLabel[s.state])}
+            {s.state === "waiting" && <> · {t("routines.nextRun", { time: new Date(s.due).toLocaleString() })}</>}
+          </p>}
+          {!archived && s.state === "blocked" && <p role="alert" className="text-sm text-warning">{blockedReason(s.failure)}</p>}
+          {s.last && (s.pending || s.state === "blocked" ? <details>
+            <summary className="cursor-pointer text-sm">{t("room.review.previous")} · {new Date(s.last.asOf).toLocaleDateString()}</summary>
+            <Report data={s}/>
+          </details> : <Report data={s}/>)}
           {!archived && s.state !== "running" && (!s.pending || s.state !== "waiting") && (["statement", "close"] as const).map(kind =>
             kind === "close" && (s.pending || !s.last) ? null : <label className="block" key={kind}>
               {t(kind === "statement" ? "room.review.ledger" : "room.review.closing")} · JSON
@@ -208,14 +258,14 @@ export function KenCycle({ group, threadId, closed }: { group: Group; threadId: 
         <div className="flex flex-wrap gap-2">
           {!archived && (s || snapshot.seats.some(p => p.chair)) && !s?.pending && s?.state !== "running" && <button type="button" className={chip} onClick={() => editing(true)}>{t(s ? "routines.edit" : "common.add")} · {t("room.review.cycle")}</button>}
           {!archived && s && (s.state === "blocked" || s.state === "paused"
-            ? <button type="button" className={chip} onClick={() => void post("resume")}>{t("routines.resume")}</button>
+            ? <button type="button" className={chip} disabled={needsStatement} onClick={() => void post("resume")}>{t("routines.resume")}</button>
             : <button type="button" className={chip} onClick={() => void post("pause")}>{t("routines.pause")}</button>)}
           {!archived && s && s.pending && (s.state === "paused" || s.state === "blocked") &&
             <button type="button" className={chip} onClick={() => confirm === "discard" ? void post("discard") : removing("discard")}>
               {confirm === "discard" ? t("routines.event.deleteConfirm", {title: t("room.review.ledger")})
                 : t("common.delete") + " · " + t("room.review.ledger")}</button>}
           {s && <button type="button" className={chip} onClick={() => confirm === "remove" ? void post("remove") : removing("remove")}>
-            {confirm === "remove" ? t("routines.event.deleteConfirm", {title: s.config.goal}) : t("common.delete")}</button>}
+            {confirm === "remove" ? t("routines.event.deleteConfirm", {title: s.config.goal}) : t("common.delete") + " · " + t("room.review.cycle")}</button>}
           {confirm && <button type="button" className={chip} onClick={() => removing(undefined)}>{t("common.cancel")}</button>}
         </div>
       </fieldset>)}

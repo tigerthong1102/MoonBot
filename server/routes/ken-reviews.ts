@@ -6,7 +6,7 @@ import { z } from "zod";
 import { writeFileAtomic } from "../atomic.ts";
 import { DAY, performance, type Adviser } from "../ken-economics.ts";
 import { mandate } from "../ken-review.ts";
-import { ingest, processDue, recordClose, records, startSchedule, type Schedule } from "../ken-schedule.ts";
+import { ingest, nextReviewAt, processDue, recordClose, records, startSchedule, type Schedule } from "../ken-schedule.ts";
 import { configIdentity } from "../tested-ai.ts";
 import { kenRoomStatus } from "../ken-room-status.ts";
 import { meteredCouncil, type Meter } from "../host/room-council.ts";
@@ -115,7 +115,7 @@ export function kenReviews(input: Host) {
     // A deletion during a request must not skip the next task.
     const waiting = list.filter(s => s.state === "waiting" && s.latest);
     for (const s of waiting) {
-      if (!list.includes(s) || s.due > now() || running.size) continue;
+      if (!list.includes(s) || nextReviewAt(s) > now() || running.size) continue;
       const controller = new AbortController();
       running.set(s, controller);
       let meter: Meter | undefined;
@@ -173,7 +173,7 @@ export function kenReviews(input: Host) {
         const c = closed ? undefined : current(groupId, threadId);
         const shared = c?.shared(s?.config.twin?.sharedId) ?? c?.shared();
         return json(res, 200, { seats: c?.seats ?? [], closed, shared: shared?.id, excerpt: shared?.text, schedule: s && {
-          key: s.key, revision: s.revision, state: s.state, due: s.due, config: s.config, failure: s.failure,
+          key: s.key, revision: s.revision, state: s.state, due: nextReviewAt(s), config: s.config, failure: s.failure,
           pending: !!s.latest, members: s.people, count: s.results.length, last: s.results.at(-1),
           ratings: s.people.filter(p => s.config.advisers.includes(p.id)).map(p => ({
             id: p.id, scores: performance(records(s), p, s.config.warning),
@@ -212,6 +212,7 @@ export function kenReviews(input: Host) {
         if (type === "discard") {
           if (!copy.latest || (s.state !== "blocked" && s.state !== "paused")) throw new Error("Pause first");
           copy.latest = undefined;
+          copy.followUp = false;
           copy.state = "paused";
           copy.failure = undefined;
           copy.revision++;

@@ -334,3 +334,46 @@ it("counts distinct adviser models against the chosen panel size and shows the p
     save.mockReset();
   }
 });
+
+it("marks the last report as historical when a newer statement is blocked and distinguishes local scenarios", async () => {
+  const node = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(node);
+  try {
+    vi.stubGlobal("ogb", { platform: "darwin" });
+    save.mockResolvedValue({ seats: [], schedule: {
+      state: "blocked", failure: "expired", pending: true, due: Date.now(), ratings: [], count: 1,
+      config: { goal: "Margin", warning: 20, unit: "USD" },
+      last: { asOf: Date.now(), headroom: 90, accounts: {}, operations: {}, decision: { pick: 0, basis: "Previous advice" }, advice: [],
+        evidence: { combined: [{ ids: ["H7", "T"], days: 30, byPick: [34, -50], noAction: -210, withoutOrders: { cover: "H7", expected: -86 } }],
+          checks: [{ id: "H7", days: 30, protect: 0, alternative: 1, cases: [
+          { origin: "ledger", source: "Latest", trials: 100, affected: 80, net: 69, noAction: -160, withoutOrders: { cover: "H7", expected: -67 } },
+        ] }] },
+        analysis: { options: [{ jobs: ["Y"], cover: "H7", expected: [81, 73, 67] }, { jobs: ["X"], cover: null, expected: [124, 84, 54] }],
+          risks: [{ id: "H7", loss: [20,60,90], exposure: [200,200,200], avoidedBps: 8000, probabilityBps: [1000,3000,4500] }],
+          costsOfInaction: [144,144,157] } },
+    } });
+    flushSync(() => root.render(createElement(KenCycle, { group: { id: "team" } as Group, threadId: "job", closed: false })));
+    const review = node.querySelector("details")!;
+    flushSync(() => { review.open = true; review.dispatchEvent(new Event("toggle")); });
+    await vi.waitFor(() => expect(node.textContent).toContain("Previous advice"));
+    expect(node.querySelector('[role="alert"]')?.textContent).toContain("24");
+    expect(node.querySelector("button")!.disabled).toBe(true);
+    const historical = node.querySelector<HTMLDetailsElement>("details details")!;
+    expect(historical.open).toBe(false);
+    expect(historical.textContent).toContain("Previous advice");
+    expect(historical.textContent).toContain("H7 + T");
+    expect(historical.querySelector("details")?.open).toBe(false);
+    expect(historical.textContent).toContain("34 USD");
+    expect(historical.textContent).toContain("-86 USD");
+    expect(historical.textContent).toContain("-210 USD");
+    expect(historical.textContent).toContain("53 USD");
+    expect(historical.textContent).toContain("69 USD");
+    expect(historical.textContent).toContain("-67 USD");
+    expect(historical.textContent).toContain("-160 USD");
+  } finally {
+    root.unmount();
+    node.remove();
+    vi.unstubAllGlobals();
+    save.mockReset();
+  }
+});

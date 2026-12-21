@@ -4,6 +4,7 @@ import {
   constantTimeEqual, digest, enrollment, hashPassword, matchingCounter, recoveryCodes, verifyPassword, z,
 } from "../control-plane/src/standalone-crypto";
 import { type Challenge, attempt, challenge, cleanup, commit, consume, invalid, limit, releaseValidAttempt } from "./challenge";
+import { checkMobileTurnstile } from "./mobile-turnstile";
 import { deletionCode } from "./deletion-code";
 import { issueSession } from "./session";
 import { trusted, remember, trustedDevices } from "./trusted-devices";
@@ -335,8 +336,11 @@ export async function handleSecurity(req: Request, env: Env, auth: ControlPlaneA
   if (!result.success) badRequest();
   const body = result.data;
   const { email, otp, password, code, challengeId } = body;
-  await limit(env, "ip", req.headers.get("cf-connecting-ip") || "local", 30);
+  const source = req.headers.get("cf-connecting-ip") || "local";
+  await limit(env, "ip", source, 30);
   ctx.waitUntil(cleanup(env));
+  if (path === "mobile/send-code" || path === "mobile/password") await checkMobileTurnstile(req, env);
+  if (path === "mobile/send-code") await limit(env, "signup-source", source, 30, 60 * 60_000);
   switch (path) {
     case "mobile/send-code":
     case "mobile/confirm":
@@ -345,8 +349,10 @@ export async function handleSecurity(req: Request, env: Env, auth: ControlPlaneA
     case "email-otp/send-verification-otp":
     case "email-otp/request-password-reset": {
       if (!email) badRequest();
-      const account = await security(env, email);
       const reset = path === "email-otp/request-password-reset";
+      // Keep recovery available to other sources even during a flood of unknown addresses.
+      await limit(env, reset ? "reset-source" : "signup-source", source, 30, 60 * 60_000);
+      const account = await security(env, email);
       await challenge(env, ctx, reset ? "reset" : "signup", email, account?.revision ?? null, reset === !!account, language);
       return json({ success: true });
     }

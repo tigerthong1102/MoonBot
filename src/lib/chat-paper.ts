@@ -32,12 +32,18 @@ function paperStore(value?: Blob | Paper): Promise<unknown> {
   });
 }
 
-function show(value: unknown) {
+async function show(value: unknown, action: number) {
   const root = document.documentElement;
-  if (objectUrl) URL.revokeObjectURL(objectUrl);
-  objectUrl = undefined;
+  const previous = objectUrl;
   if (value instanceof Blob && value.type === "image/jpeg") {
-    objectUrl = URL.createObjectURL(value);
+    const url = URL.createObjectURL(value);
+    const image = new Image();
+    image.src = url;
+    try { await image.decode(); }
+    catch (error) { URL.revokeObjectURL(url); throw error; }
+    if (action !== revision) { URL.revokeObjectURL(url); return; }
+    objectUrl = url;
+    root.style.setProperty("--chat-paper-fit", Math.max(image.naturalWidth, image.naturalHeight) < 640 ? "auto" : "cover");
     root.style.setProperty("--chat-paper", 'url("' + objectUrl + '")');
     root.dataset.chatPaper = "photo";
   } else if (typeof value === "string" && Object.hasOwn(paperColors, value)) {
@@ -48,13 +54,18 @@ function show(value: unknown) {
     root.style.removeProperty("--chat-paper");
     delete root.dataset.chatPaper;
   }
+  if (root.dataset.chatPaper !== "photo") {
+    root.style.removeProperty("--chat-paper-fit");
+    objectUrl = undefined;
+  }
+  if (previous) URL.revokeObjectURL(previous);
   window.dispatchEvent(new Event("startupbot-reading"));
 }
 
 export function restoreReading() {
   try { applyZoom(Number(localStorage.getItem("startupbot-app-zoom"))); } catch { /* Use the current window zoom. */ }
   const opening = revision;
-  void paperStore().then(value => { if (opening === revision) show(value); }).catch(() => {});
+  void paperStore().then(value => { if (opening === revision) return show(value, opening); }).catch(() => {});
 }
 
 export async function choosePaper(value: Exclude<Paper, "photo"> | File) {
@@ -66,17 +77,18 @@ export async function choosePaper(value: Exclude<Paper, "photo"> | File) {
     const image = await createImageBitmap(value);
     try {
       if (Math.max(image.width, image.height) > 8192) throw Error("tooLargeDimensions");
-      const scale = Math.min(1, 1600 / Math.max(image.width, image.height));
+      const scale = Math.min(1, 3840 / Math.max(image.width, image.height), Math.sqrt(8_294_400 / (image.width * image.height)));
       const canvas = document.createElement("canvas");
       canvas.width = Math.max(1, Math.round(image.width * scale));
       canvas.height = Math.max(1, Math.round(image.height * scale));
       const context = canvas.getContext("2d");
       if (!context) throw Error("canvas");
+      context.imageSmoothingQuality = "high";
       context.drawImage(image, 0, 0, canvas.width, canvas.height);
-      paper = await new Promise<Blob>((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(Error("encode")), "image/jpeg", 0.85));
+      paper = await new Promise<Blob>((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(Error("encode")), "image/jpeg", 0.92));
     } finally { image.close(); }
   }
   if (action !== revision) return;
   await paperStore(paper);
-  if (action === revision) show(paper);
+  if (action === revision) await show(paper, action);
 }

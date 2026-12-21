@@ -1,3 +1,4 @@
+import { livePost } from "./inbox-history";
 import { z } from "zod";
 import { holdsCredential, redactSecretsInText } from "../../../shared/redact";
 import { HTTPError, json } from "./http";
@@ -62,9 +63,11 @@ export const historySnapshot = `SELECT json_group_array(json_object('seq',seq,'t
    SELECT p.seq,p.body FROM inbox_posts source JOIN inbox_posts p ON p.room=source.room AND p.seq<source.seq
    JOIN inbox_mandate_history consent ON consent.grant_id=?2 AND consent.room=p.room AND consent.person=p.author
    JOIN inbox_members author ON author.room=p.room AND author.person=p.author AND author.state='active' AND author.muted=0
-   WHERE source.seq=?5 AND p.kind='text' AND p.bot_name IS NULL AND p.exact_reply=0 AND p.generated_reply=0
+   WHERE source.seq=?5 AND p.kind='text' AND p.bot_name IS NULL AND ${livePost} AND p.exact_reply=0 AND p.generated_reply=0
    AND length(p.body) BETWEEN 1 AND 4800 AND p.created>=${dbNow}-2592000000
-   AND p.seq>(SELECT COALESCE(MAX(after_seq),0) FROM inbox_members WHERE room=p.room AND state='active')
+   AND NOT EXISTS(SELECT 1 FROM inbox_hidden_posts hidden JOIN inbox_members viewer ON viewer.person=hidden.person AND viewer.room=p.room
+      WHERE hidden.post=p.seq AND viewer.state='active')
+   AND p.seq>(SELECT COALESCE(MAX(max(after_seq,cleared_through)),0) FROM inbox_members WHERE room=p.room AND state='active')
    AND NOT EXISTS(SELECT 1 FROM inbox_blocks b JOIN inbox_members m ON m.room=p.room AND m.state='active'
      WHERE (b.person=p.author AND b.sender=m.person) OR (b.sender=p.author AND b.person=m.person))
    AND NOT EXISTS(SELECT 1 FROM inbox_files f WHERE f.post=p.seq)

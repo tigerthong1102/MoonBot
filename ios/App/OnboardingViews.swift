@@ -44,7 +44,7 @@ private struct InboxAction: View {
         if let origin = PersonalInboxView.origin {
             Button { showingInbox = true } label: {
                 ViewThatFits(in: .horizontal) {
-                    Label("Messages", systemImage: "bubble.left.and.bubble.right")
+                    Label("Messages", image: "MessagesCrest")
                         .fixedSize()
                     Text("Messages")
                         .fixedSize(horizontal: false, vertical: true)

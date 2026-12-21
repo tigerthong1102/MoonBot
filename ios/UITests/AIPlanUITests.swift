@@ -70,7 +70,7 @@ final class AIPlanUITests: XCTestCase {
         let app = openSettings("allowed", port: try server.start(), language: "vi")
         assertName("Starter", in: app)
         openPlans(app, server: server, language: "vi")
-        XCTAssertTrue(app.staticTexts["Chưa có số liệu"].waitForExistence(timeout: 12))
+        XCTAssertTrue(app.staticTexts["Không xem được dữ liệu"].waitForExistence(timeout: 12))
         XCTAssertFalse(app.staticTexts["Starter"].exists)
         capture(app, name: "vi-unavailable")
     }

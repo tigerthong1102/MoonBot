@@ -50,7 +50,7 @@ async function presentFile(session, url, action, win, current) {
     }, createWriteStream(path, { flags: "wx", mode: 0o600 }));
     if (!size || !current() || win.isDestroyed()) return false;
     if (action === "preview") {
-      await promisify(execFile)("/usr/bin/open", ["-b", "com.apple.Preview", path], { timeout: 10_000 });
+      await promisify(execFile)("/usr/bin/open", ["-b", "com.apple.Preview", path], { timeout: 10_000, windowsHide: true });
     } else {
       new ShareMenu({ filePaths: [path] }).popup({ window: win });
     }

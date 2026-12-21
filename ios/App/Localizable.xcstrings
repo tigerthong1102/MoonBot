@@ -7740,7 +7740,7 @@
     "Connect computer": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Connect computer"}},
         "pt-BR": {"stringUnit": {"state": "translated", "value": "Conectar computador"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Kết nối máy tính"}},
+        "vi": {"stringUnit": {"state": "translated", "value": "Kết nối với máy tính"}},
         "de": {"stringUnit": {"state": "translated", "value": "Computer verbinden"}},
         "es": {"stringUnit": {"state": "translated", "value": "Conectar equipo"}},
         "fr": {"stringUnit": {"state": "translated", "value": "Connecter un ordinateur"}},
@@ -7757,27 +7757,6 @@
         "id": {"stringUnit": {"state": "translated", "value": "Hubungkan komputer"}},
         "th": {"stringUnit": {"state": "translated", "value": "เชื่อมต่อคอมพิวเตอร์"}},
         "fa": {"stringUnit": {"state": "translated", "value": "اتصال رایانه"}}
-      }},
-    "Connect my computer": {"localizations": {
-        "en": {"stringUnit": {"state": "translated", "value": "Connect my computer"}},
-        "pt-BR": {"stringUnit": {"state": "translated", "value": "Conectar meu computador"}},
-        "vi": {"stringUnit": {"state": "translated", "value": "Kết nối với máy tính của tôi"}},
-        "de": {"stringUnit": {"state": "translated", "value": "Computer verbinden"}},
-        "es": {"stringUnit": {"state": "translated", "value": "Conectar mi equipo"}},
-        "fr": {"stringUnit": {"state": "translated", "value": "Connecter mon ordinateur"}},
-        "hi": {"stringUnit": {"state": "translated", "value": "मेरा कंप्यूटर कनेक्ट करें"}},
-        "ja": {"stringUnit": {"state": "translated", "value": "パソコンを接続"}},
-        "zh-Hans": {"stringUnit": {"state": "translated", "value": "连接我的电脑"}},
-        "zh-Hant": {"stringUnit": {"state": "translated", "value": "連接我的電腦"}},
-        "uk": {"stringUnit": {"state": "translated", "value": "Підключити комп’ютер"}},
-        "tr": {"stringUnit": {"state": "translated", "value": "Bilgisayarımı bağla"}},
-        "pl": {"stringUnit": {"state": "translated", "value": "Połącz z komputerem"}},
-        "ru": {"stringUnit": {"state": "translated", "value": "Подключить компьютер"}},
-        "it": {"stringUnit": {"state": "translated", "value": "Collega il mio computer"}},
-        "ko": {"stringUnit": {"state": "translated", "value": "내 컴퓨터 연결"}},
-        "id": {"stringUnit": {"state": "translated", "value": "Hubungkan komputer saya"}},
-        "th": {"stringUnit": {"state": "translated", "value": "เชื่อมต่อคอมพิวเตอร์ของฉัน"}},
-        "fa": {"stringUnit": {"state": "translated", "value": "اتصال رایانهٔ من"}}
       }},
     "Connect to your computer": {"localizations": {
         "en": {"stringUnit": {"state": "translated", "value": "Connect to your computer"}},

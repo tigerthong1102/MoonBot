@@ -18,6 +18,12 @@ struct NewGroupSheet: View {
                 Section {
                     TextField("Group name (optional)", text: $name)
                         .autocorrectionDisabled()
+                } header: {
+                    Text("New group")
+                        .font(CompanionType.title)
+                        .foregroundStyle(.primary)
+                        .textCase(nil)
+                        .accessibilityAddTraits(.isHeader)
                 }
                 Section("Bots") {
                     ForEach(bots) { bot in
@@ -43,7 +49,6 @@ struct NewGroupSheet: View {
                     }
                 }
             }
-            .navigationTitle("New group")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

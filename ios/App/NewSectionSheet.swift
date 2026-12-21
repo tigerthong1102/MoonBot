@@ -126,8 +126,48 @@ struct NewSectionSheet: View {
     }
 
 
-    private var botPicker: some View {
-        VStack(spacing: 0) {
+    @ViewBuilder private var botPicker: some View {
+        if bots.isEmpty {
+            ContentUnavailableView(
+                "No bots yet",
+                systemImage: "square.grid.2x2",
+                description: Text("Create a bot first, then come back to group it into a section.")
+            )
+        } else {
+            botGrid.safeAreaInset(edge: .bottom) { continueButton }
+        }
+    }
+
+    private var continueButton: some View {
+        VStack(spacing: 8) {
+            if selection.selectedIDs.isEmpty {
+                Text("Tap bots individually, or hold and swipe through the grid.")
+                    .font(CompanionType.detail)
+                    .foregroundStyle(Color.secondary)
+            }
+            Button {
+                endDrawing()
+                step = .name
+                nameFocused = true
+            } label: {
+                Text("Continue with \(selection.selectedIDs.count) bots")
+                    .font(CompanionType.title)
+                    .frame(maxWidth: .infinity)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(minHeight: 52)
+            }
+            .buttonStyle(.borderedProminent)
+            .buttonBorderShape(.capsule)
+            .disabled(selection.selectedIDs.isEmpty)
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 10)
+        .padding(.bottom, 6)
+        .background(.ultraThinMaterial)
+    }
+
+    private var botGrid: some View {
+        ScrollView {
             if let lastCreatedName {
                 successBanner(name: lastCreatedName)
                     .padding(.horizontal, 16)
@@ -179,48 +219,6 @@ struct NewSectionSheet: View {
                 .padding(.bottom, 10)
             }
 
-            if bots.isEmpty {
-                ContentUnavailableView(
-                    "No bots yet",
-                    systemImage: "square.grid.2x2",
-                    description: Text("Create a bot first, then come back to group it into a section.")
-                )
-                .frame(maxHeight: .infinity)
-            } else {
-                botGrid
-            }
-        }
-        .safeAreaInset(edge: .bottom) {
-            VStack(spacing: 8) {
-                if selection.selectedIDs.isEmpty {
-                    Text("Tap bots individually, or hold and swipe through the grid.")
-                        .font(CompanionType.detail)
-                        .foregroundStyle(Color.secondary)
-                }
-                Button {
-                    endDrawing()
-                    step = .name
-                    nameFocused = true
-                } label: {
-                    Text("Continue with \(selection.selectedIDs.count) bots")
-                        .font(CompanionType.title)
-                        .frame(maxWidth: .infinity)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(minHeight: 52)
-                }
-                .buttonStyle(.borderedProminent)
-                .buttonBorderShape(.capsule)
-                .disabled(selection.selectedIDs.isEmpty)
-            }
-            .padding(.horizontal, 16)
-            .padding(.top, 10)
-            .padding(.bottom, 6)
-            .background(.ultraThinMaterial)
-        }
-    }
-
-    private var botGrid: some View {
-        ScrollView {
             ZStack(alignment: .topLeading) {
                 trail
                 LazyVGrid(

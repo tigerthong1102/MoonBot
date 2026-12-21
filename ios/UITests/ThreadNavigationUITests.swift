@@ -337,7 +337,11 @@ final class ThreadNavigationUITests: XCTestCase {
     @MainActor
     func testUpdatesKeepSiblingThreadsSeparate() {
         let app = launchPreview()
-        app.buttons["updates-button"].tap()
+        let updates = app.buttons["updates-button"]
+        XCTAssertTrue(updates.waitForExistence(timeout: 5))
+        XCTAssertGreaterThanOrEqual(updates.frame.height, 44)
+        XCTAssertLessThan(updates.frame.height, 96, "The Updates control must leave space for the thread list")
+        updates.tap()
         let gmail = app.buttons["update-preview-gmail"]
         let iCloud = app.buttons["update-preview-icloud"]
         let weekend = app.buttons["update-preview-weekend"]

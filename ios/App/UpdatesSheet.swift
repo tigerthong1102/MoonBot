@@ -12,14 +12,22 @@ struct UpdatesSheet: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text("Updates")
-                        .font(CompanionType.title)
-                    Spacer()
-                    Text(updates.isEmpty ? "All quiet" : "\(updates.count) active")
-                        .font(CompanionType.detail)
-                        .foregroundStyle(Color.secondary)
+                let title = Text("Updates").font(CompanionType.title)
+                let status = Text(updates.isEmpty ? "All quiet" : "\(updates.count) active")
+                    .font(CompanionType.detail)
+                    .foregroundStyle(Color.secondary)
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .firstTextBaseline) {
+                        title.fixedSize()
+                        Spacer()
+                        status.fixedSize()
+                    }
+                    VStack(alignment: .leading, spacing: CompanionSpacing.tight) {
+                        title
+                        status
+                    }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 20)
                 .padding(.top, 22)
                 .padding(.bottom, 6)

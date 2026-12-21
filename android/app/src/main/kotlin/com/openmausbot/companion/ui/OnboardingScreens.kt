@@ -50,7 +50,6 @@ import com.openmausbot.companion.R
 object OnboardingCopy {
     const val WELCOME_TITLE = "StartupBot"
     const val WELCOME_SUBTITLE = "Build Your AI Team"
-    const val WELCOME_CONNECT = "Connect my computer"
     const val NOT_NOW = "Not now"
 
     const val UNPAIRED_HOME_TITLE = "Connect when you're ready"
@@ -83,7 +82,7 @@ fun WelcomeScreen(onConnect: () -> Unit, onSkip: () -> Unit) {
         actions = {
             PersonalInboxButton(Modifier.fillMaxWidth())
             Button(onClick = onConnect, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.ui_onboardingcopy_welcome_connect), textAlign = TextAlign.Center)
+                Text(stringResource(R.string.ui_onboardingcopy_unpaired_home_connect), textAlign = TextAlign.Center)
             }
             TextButton(onClick = onSkip, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.ui_not_now), textAlign = TextAlign.Center)

@@ -511,7 +511,6 @@ struct ChatListView: View {
             Haptics.selection()
             showingUpdates = true
         }
-        .frame(minHeight: 52)
     }
 
     private var searchButton: some View {
@@ -778,12 +777,14 @@ struct UpdatesPill: View {
                     }
                     .font(CompanionType.content.weight(.semibold))
                     .foregroundStyle(updates.isEmpty ? Color.secondary : Color.primary)
-                    .lineLimit(1)
+                    .lineLimit(updates.isEmpty ? 2 : 1)
 
-                    subline
-                        .font(CompanionType.detail)
-                        .foregroundStyle(Color.secondary)
-                        .lineLimit(1)
+                    if !updates.isEmpty {
+                        subline
+                            .font(CompanionType.detail)
+                            .foregroundStyle(Color.secondary)
+                            .lineLimit(1)
+                    }
                 }
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.up")
@@ -792,7 +793,8 @@ struct UpdatesPill: View {
             }
             .padding(.leading, updates.isEmpty ? 16 : 7)
             .padding(.trailing, 12)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .padding(.vertical, CompanionSpacing.tight)
+            .frame(maxWidth: .infinity, minHeight: 52)
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)

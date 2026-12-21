@@ -62,15 +62,15 @@ final class VietnameseOnboardingTests: XCTestCase {
         #if MOBILE_CHAT_FIXTURE
         checkAccountOptions(app)
         let computer = app.buttons["mobile-connect-computer"]
-        XCTAssertEqual(computer.label, "Kết nối với máy tính của tôi")
+        XCTAssertEqual(computer.label, "Kết nối với máy tính")
         XCTAssertLessThan(app.buttons["mobile-login-send"].frame.midY, computer.frame.midY)
         XCTAssertEqual(app.textFields["mobile-login-email"].label, "Email")
         app.buttons["welcome-skip"].tap()
         XCTAssertTrue(computer.waitForExistence(timeout: 8))
         checkAccountOptions(app)
         #else
-        let computer = app.buttons["Kết nối máy tính"]
-        XCTAssertTrue(app.buttons["Kết nối với máy tính của tôi"].exists)
+        let computer = app.buttons["Kết nối với máy tính"]
+        XCTAssertTrue(computer.exists)
         app.buttons["Để sau"].tap()
         XCTAssertTrue(computer.waitForExistence(timeout: 8))
         #endif

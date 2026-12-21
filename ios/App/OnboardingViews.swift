@@ -27,11 +27,10 @@ private struct OnboardingActions<Content: View>: View {
 }
 
 private struct PhoneStartActions: View {
-    let computerTitle: LocalizedStringKey
     let onConnect: () -> Void
     var body: some View {
         Button(action: onConnect) {
-            Text(computerTitle).bold()
+            Text("Connect computer").bold()
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity)
         }.controlSize(.large).buttonStyle(.borderedProminent)
@@ -210,7 +209,7 @@ struct CompanionWelcomeView: View {
         }
         .safeAreaInset(edge: .bottom) {
             OnboardingActions(compact: compactHeader && !typeSize.isAccessibilitySize) {
-                PhoneStartActions(computerTitle: "Connect my computer", onConnect: onConnect)
+                PhoneStartActions(onConnect: onConnect)
                 Button(action: onSkip) {
                     Text("Not now")
                         .fixedSize(horizontal: false, vertical: true)
@@ -301,7 +300,7 @@ struct UnpairedHomeView: View {
             .safeAreaInset(edge: .bottom) {
                 if MobileChatButton.connection == nil {
                     OnboardingActions {
-                        PhoneStartActions(computerTitle: "Connect computer", onConnect: onConnect)
+                        PhoneStartActions(onConnect: onConnect)
                     }
                 }
             }

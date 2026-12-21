@@ -64,7 +64,7 @@ struct ProviderChoices: View {
                     expanded = false
                     onConnect()
                 } label: {
-                    Text("Connect my computer").bold().frame(maxWidth: .infinity, minHeight: 44)
+                    Text("Connect computer").bold().frame(maxWidth: .infinity, minHeight: 44)
                 }.buttonStyle(.bordered)
             }.padding(CompanionSpacing.section)
         }
@@ -107,7 +107,7 @@ struct ProviderChoices: View {
             Button(action: onConnect) {
                 HStack(spacing: CompanionSpacing.small) {
                     Image(systemName: "laptopcomputer").accessibilityHidden(true)
-                    Text("Connect my computer").fixedSize(horizontal: false, vertical: true)
+                    Text("Connect computer").fixedSize(horizontal: false, vertical: true)
                 }
                     .font(CompanionType.title)
                     .foregroundStyle(.white)

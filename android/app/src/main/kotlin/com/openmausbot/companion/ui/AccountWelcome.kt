@@ -146,7 +146,7 @@ internal fun ProviderChoices(connect: () -> Unit, signIn: () -> Unit) {
             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0A5CC7), contentColor = Color.White)) {
             Icon(painterResource(R.drawable.account_laptop), null, Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
-            Text(stringResource(R.string.ui_onboardingcopy_welcome_connect), fontWeight = FontWeight.Bold,
+            Text(stringResource(R.string.ui_onboardingcopy_unpaired_home_connect), fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center, fontSize = CompanionType.title)
         }
     }
@@ -183,7 +183,7 @@ internal fun ProviderChoices(connect: () -> Unit, signIn: () -> Unit) {
                 }
             },
             confirmButton = { TextButton(onClick = { selected = null; connect() }) {
-                Text(stringResource(R.string.ui_onboardingcopy_welcome_connect), fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.ui_onboardingcopy_unpaired_home_connect), fontWeight = FontWeight.Bold)
             } },
             dismissButton = { TextButton(onClick = { selected = null }) { Text(stringResource(android.R.string.cancel)) } })
     }

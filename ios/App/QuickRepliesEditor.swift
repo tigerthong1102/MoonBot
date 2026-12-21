@@ -32,7 +32,8 @@ struct QuickRepliesEditor: View {
                                 Text(reply.prompt)
                                     .font(CompanionType.detail)
                                     .foregroundStyle(Color.secondary)
-                                    .lineLimit(1)
+                                    .lineLimit(3)
+                                    .fixedSize(horizontal: false, vertical: true)
                             }
                             Spacer()
                             Image(systemName: "chevron.right")

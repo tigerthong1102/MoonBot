@@ -94,15 +94,15 @@ class OnboardingRoutingTest {
             compose.onNodeWithText("ChatGPT").performScrollTo().assertIsDisplayed()
             assertNull(org.robolectric.Shadows.shadowOf(compose.activity).nextStartedActivity)
         } else mobileEntry.assertDoesNotExist()
-        compose.onNodeWithText("Kết nối với máy tính của tôi").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Kết nối với máy tính").performScrollTo().assertIsDisplayed()
         if (mobile) compose.onNodeWithContentDescription("Để sau").performScrollTo().performClick()
         else compose.onNodeWithText("Để sau").performClick()
-        compose.onNodeWithText(if (mobile) "Kết nối với máy tính của tôi" else "Kết nối máy tính").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Kết nối với máy tính").performScrollTo().assertIsDisplayed()
     }
 
     private val mobile get() = compose.activity.getString(com.openmausbot.companion.R.string.startupbot_mobile_origin).isNotEmpty()
     private val homeTitle get() = if (mobile) "Sign up or sign in" else OnboardingCopy.UNPAIRED_HOME_TITLE
-    private val homeConnect get() = if (mobile) OnboardingCopy.WELCOME_CONNECT else OnboardingCopy.UNPAIRED_HOME_CONNECT
+    private val homeConnect get() = OnboardingCopy.UNPAIRED_HOME_CONNECT
 
     @Test
     fun `a first launch says what the app is before it asks the system for anything`() {

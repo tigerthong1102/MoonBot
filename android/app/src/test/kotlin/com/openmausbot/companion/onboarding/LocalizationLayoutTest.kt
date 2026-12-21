@@ -303,12 +303,12 @@ class LocalizationLayoutTest {
                 assertTrue(width <= layout.size.width + 1f, "$tag $text $width vs ${layout.size.width}")
             }
         }
-        val actions = mutableListOf(R.string.ui_onboardingcopy_welcome_connect, R.string.ui_not_now)
+        val actions = mutableListOf(R.string.ui_onboardingcopy_unpaired_home_connect, R.string.ui_not_now)
         val mobile = localized.getString(R.string.startupbot_mobile_origin).isNotEmpty()
         if (mobile) {
             listOf(R.string.ui_language, R.string.ui_onboardingcopy_welcome_subtitle, R.string.ui_login_signup_email,
                 R.string.ui_login_your_email, R.string.mobile_device_login, R.string.ui_login_connect_with,
-                R.string.ui_login_see_more, R.string.ui_onboardingcopy_welcome_connect).forEach(::assertCompleteText)
+                R.string.ui_login_see_more, R.string.ui_onboardingcopy_unpaired_home_connect).forEach(::assertCompleteText)
             val tiles = listOf("ChatGPT", "Claude", "Gemini", "OpenRouter", "Grok", "DeepSeek").map { name ->
                 val button = compose.onNodeWithText(name)
                 button.assertHasClickAction()
@@ -331,7 +331,7 @@ class LocalizationLayoutTest {
             for (row in rows) {
                 assertTrue(row.sortedBy { it.left }.zipWithNext().all { (a, b) -> a.right <= b.left }, "$tag $row")
             }
-            for (id in listOf(R.string.mobile_device_login, R.string.ui_onboardingcopy_welcome_connect)) {
+            for (id in listOf(R.string.mobile_device_login, R.string.ui_onboardingcopy_unpaired_home_connect)) {
                 val button = compose.onNodeWithText(localized.getString(id))
                 button.performScrollTo().assertIsDisplayed()
                 if (id == R.string.mobile_device_login) button.assertIsNotEnabled()

@@ -53,7 +53,6 @@ struct PairingView: View {
                 .frame(maxWidth: .infinity)
             }
             .background(Color(uiColor: .systemGroupedBackground).ignoresSafeArea())
-            .navigationTitle("Connect computer")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -102,8 +101,9 @@ struct PairingView: View {
             .accessibilityHidden(true)
 
             VStack(spacing: 8) {
-                Text("Connect to your computer")
+                Text("Connect computer")
                     .font(CompanionType.title)
+                    .accessibilityAddTraits(.isHeader)
                     .multilineTextAlignment(.center)
                 Text("Scan the QR code in StartupBot. We'll securely choose the best way to connect.")
                     .font(CompanionType.content)

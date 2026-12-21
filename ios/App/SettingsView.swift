@@ -255,7 +255,8 @@ private struct ComputerSettingsRow: View {
             VStack(alignment: .leading, spacing: 3) {
                 name
                     .foregroundStyle(.primary)
-                    .lineLimit(1)
+                    .lineLimit(3)
+                    .fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 5) {
                     Circle()
                         .fill(connected ? Color.green : Color.secondary)
@@ -263,7 +264,7 @@ private struct ComputerSettingsRow: View {
                     status
                         .font(CompanionType.detail)
                         .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
         }

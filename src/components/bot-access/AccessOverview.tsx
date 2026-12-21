@@ -5,13 +5,13 @@ import { sharedLevel, type BotAccess } from "../../../shared/bot-access";
 import { botOwner } from "../../../shared/bot-owner";
 import { openExternalLink } from "@/lib/app-links";
 import { cn } from "@/lib/cn";
-import { t } from "@/lib/i18n";
+import { intlLocale, t } from "@/lib/i18n";
 import { type Bot } from "@/state/store";
 import { ownerOf, useTeamPeople, type TeamPeople, type TeamPerson } from "@/state/team-people";
 import { BotAvatar } from "../Avatar";
 import { useTeamInviteLink } from "../InvitePeople";
 import { PersonFace } from "../TeamOwner";
-import { accessOfBot, saveAccess, withPerson } from "./access";
+import { accessOfBot, saveAccess, teamAccessLabel, teamAccessSummary, withPerson } from "./access";
 import { UndoToast, useTeamName } from "./ShareBotButton";
 import { ShareBotDialog } from "./ShareBotDialog";
 import { PeopleStack } from "./PeopleStack";
@@ -104,6 +104,7 @@ export function AccessOverview() {
           : <PeopleList people={members.filter((member) => !wanted || includes(wanted, member.name, member.email))} anyPeople={members.length > 0} bots={bots} onOpen={setPersonEmail} />}
         <p className="ps-4 text-[12px] text-ink-secondary">{t("botAccess.admins")}</p>
       </>}
+      {(person || listing === "person") && <p className="ps-4 text-[12px] text-ink-secondary">{t("botAccess.overview.inherited")}</p>}
       {error && <p role="alert" className="text-[13px] text-danger">{error}</p>}
       {sharing && <ShareBotDialog bot={sharing} teamName={teamName} onClose={() => setSharingId(null)}
         onChanged={(next) => setChange({ botId: sharing.id, ...next })} />}
@@ -129,7 +130,7 @@ function BotList({ bots, anyBots, team, onOpen }: { bots: Bot[]; anyBots: boolea
                 <span className="block truncate text-[14px] leading-[18px] text-ink">{bot.name}</span>
                 <span className="block truncate text-[12px] leading-4 text-ink-secondary">{ownerLine(bot, team)}</span>
               </span>
-              <span className="min-w-0 max-w-[40%] truncate text-[13px] text-ink-secondary" data-access-summary>{access.everyone === "none" ? t("botAccess.onlyAdded") : t("botAccess.overview.everyoneUses")}</span>
+              <span className="min-w-0 max-w-[40%] text-[13px] [overflow-wrap:anywhere] text-ink-secondary" data-access-summary>{teamAccessSummary(access.everyone)}</span>
               <PeopleStack entries={Object.keys(access.people).filter((entry) => entry !== owner)} team={team} />
             </button>
           </li>
@@ -155,6 +156,9 @@ function NoPeople() {
 }
 
 function PeopleList({ people, anyPeople, bots, onOpen }: { people: TeamPerson[]; anyPeople: boolean; bots: Bot[]; onOpen: (email: string) => void }) {
+  const locale = intlLocale();
+  const units = new Intl.PluralRules(locale);
+  const numbers = new Intl.NumberFormat(locale);
   if (!anyPeople) return <NoPeople />;
   if (!people.length) return <p className="text-[13px] text-ink-secondary">{t("botAccess.noMatch")}</p>;
   return (
@@ -169,7 +173,7 @@ function PeopleList({ people, anyPeople, bots, onOpen }: { people: TeamPerson[];
                 <span className="block truncate text-[14px] leading-[18px] text-ink">{person.name}</span>
                 <span className="block truncate text-[12px] leading-4 text-ink-secondary">{person.email}</span>
               </span>
-              <span className="shrink-0 text-[13px] text-ink-secondary">{count === 1 ? t("botAccess.overview.botCount.one") : t("botAccess.overview.botCount.other", { count })}</span>
+              <span className="shrink-0 text-[13px] text-ink-secondary">{t(units.select(count) === "one" ? "botAccess.overview.botCount.one" : "botAccess.overview.botCount.other", { count: numbers.format(count) })}</span>
             </button>
           </li>
         );
@@ -217,7 +221,7 @@ function PersonBotRow({ bot, person, team, teamName, apply }: {
       <BotAvatar bot={bot} size={32} />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[14px] leading-[18px] text-ink">{bot.name}</span>
-        <span className="block truncate text-[12px] leading-4 text-ink-secondary">{!own && !owns && level === access.everyone ? t("botAccess.everyoneUse", { team: teamName }) : ownerLine(bot, team)}</span>
+        <span className="block text-[12px] leading-4 text-ink-secondary [overflow-wrap:anywhere]">{!own && !owns && level !== "none" && level === access.everyone ? teamAccessLabel(level, teamName) : ownerLine(bot, team)}</span>
       </span>
       <span className="min-w-0 shrink-0 text-[13px] text-ink-secondary">
         {owns ? <span className="px-2">{t("lookedAfter.owner")}</span> : own ? (

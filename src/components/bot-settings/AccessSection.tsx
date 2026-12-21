@@ -569,7 +569,7 @@ export function CloudPreference({ bot, patch }: { bot: Bot; patch: ReturnType<ty
     <>
       {!bot.computer && !draft && (
         <div className="mt-3 rounded-lg bg-inset px-3 py-2.5 text-[12px] leading-relaxed text-ink-secondary">
-          <span className="font-medium text-ink">{t("botAccess.cloud.autoTitle")}</span>{" "}
+          <span className="block font-medium text-ink">{t("botAccess.cloud.autoTitle")}</span>
           {t("botAccess.cloud.autoDescription")}
         </div>
       )}

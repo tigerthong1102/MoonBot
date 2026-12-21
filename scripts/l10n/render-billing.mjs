@@ -13,7 +13,7 @@ const cssPath = entry.match(/<link rel="stylesheet"[^>]*href="\/([^"]+)"/)[1];
 const css = readFileSync(join(dist, cssPath), "utf8").replace(/url\(\/?assets\/([\w.-]+\.woff2)\)/g,
   (_, font) => "url(data:font/woff2;base64," + readFileSync(join(dist, "assets", font)).toString("base64") + ")");
 const bundle = await build({
-  entryPoints: ["scripts/l10n/billing-scenes.jsx"], bundle: true, platform: "browser", format: "iife", loader: { ".css": "empty", ".png": "dataurl" },
+  entryPoints: [process.env.ACCESS_SCENES ? "scripts/l10n/access-scenes.jsx" : "scripts/l10n/billing-scenes.jsx"], bundle: true, platform: "browser", format: "iife", loader: { ".css": "empty", ".png": "dataurl" },
   plugins: [{ name: "offline-scenes", setup(build) {
     build.onResolve({ filter: /.*/ }, args => args.kind === "dynamic-import" && !args.path.endsWith(".json")
       ? { path: args.path, external: true } : undefined);
@@ -22,7 +22,7 @@ const bundle = await build({
   banner: { js: "var fixtureImages = () => ({});" },
   define: { "process.env.NODE_ENV": '"production"', "import.meta.env": "{}", "import.meta.glob": "fixtureImages" },
 });
-const views = process.env.SETUP_SCENES ? ["pending", "limits", "devices", "addCloud", "checklist", "intent", "signin", "files", "lent", "welcome", "usage", "usageCard", "paidUpgrade", "trialUpgrade"] : ["choose", "pay", "late", "cancel", "done", "resume", "reset", "code", "replace"];
+const views = process.env.ACCESS_SCENES ? ["none", "view", "chat", "edit", "phone", "suggest", "department"] : process.env.SETUP_SCENES ? ["pending", "limits", "devices", "addCloud", "checklist", "intent", "signin", "files", "lent", "welcome", "usage", "usageCard", "paidUpgrade", "trialUpgrade"] : ["choose", "pay", "late", "cancel", "done", "resume", "reset", "code", "replace"];
 const screens = [[320, 568, 16], [390, 780, 16], [568, 320, 16], [640, 780, 16], [1024, 800, 16], [320, 568, 20], [568, 320, 20]];
 const chrome = await launchChrome(executable);
 const failures = [];
@@ -50,6 +50,7 @@ try {
         await window.renderScene("${row.id}", "${view}");
         const root = document.querySelector("[role=dialog],[role=alertdialog]") ?? document.getElementById("root");
         const failures = [];
+        if (root.matches("[data-share-bot]") && /(botAccess|lookedAfter)[.][a-zA-Z]/.test(root.textContent)) failures.push("untranslated key");
         if (root.scrollWidth > innerWidth + 1) failures.push("page overflow");
         if (root.closest(".ui-scrim") && Number(getComputedStyle(root.closest(".ui-scrim")).opacity) < 1) failures.push("opening transition");
         const night = root.querySelector("[data-night-card]");
@@ -65,14 +66,14 @@ try {
         if (heading && heading.getBoundingClientRect().top < root.getBoundingClientRect().top) failures.push("hidden title");
         const warning = root.querySelector("#cloud-cancel-warning, p[data-autofocus]");
         if (warning && (warning.getBoundingClientRect().top < root.getBoundingClientRect().top || warning.getBoundingClientRect().top > innerHeight - 20)) failures.push("warning above viewport");
-        const nodes = root.querySelectorAll("button,textarea,p,h1,h2,h3,li,#confirm-dialog-body,legend,code,[role=status],[data-dialog-title],[data-setting-row]");
+        const nodes = root.querySelectorAll("button,textarea,p,h1,h2,h3,li,[data-share-bot] label,[data-share-bot] bdi,[data-share-bot] input,#confirm-dialog-body,legend,code,[role=status],[data-dialog-title],[data-setting-row]");
         for (const node of nodes) {
           if (!node.getClientRects().length || node.closest(".sr-only")) continue;
           const name = node.id || node.tagName;
           const box = node.getBoundingClientRect();
           if (box.left < 10 || box.right > innerWidth - 10) failures.push(name + " outside gutter");
           if (node.scrollWidth > node.clientWidth + 1 || (node.scrollHeight > node.clientHeight + 1 && !(node.matches("textarea") && node.value && getComputedStyle(node).overflowY === "auto"))) failures.push(name + " clipped " + node.className + " " + [node.clientWidth,node.scrollWidth,node.clientHeight,node.scrollHeight].join(","));
-          if (innerWidth < 640 && node.matches("button,textarea") && box.height < 44) failures.push(name + " touch height");
+          if (innerWidth < 640 && node.matches("button,textarea,input,[data-share-suggestion]") && box.height < 44) failures.push(name + " touch height");
           if (innerWidth < 640 && node.matches("button") && box.width < 44) failures.push(name + " touch width " + node.className);
           if (node.matches("code") && getComputedStyle(node).direction !== "ltr") failures.push("code direction");
           if (node.matches("[role=status]") && (box.width < 5 || box.height < 5)) failures.push("hidden status");
@@ -94,7 +95,8 @@ try {
         const panel = root.matches("[data-settings-dialog]") ? root.firstElementChild : root;
         const rect = panel.getBoundingClientRect();
         if (rect.top < -1 || rect.bottom > innerHeight + 1) failures.push("unreachable dialog");
-        for (const action of root.querySelectorAll("button,textarea,[role=switch]")) {
+        const options = root.querySelector("[data-share-suggestion]");
+        for (const action of root.querySelectorAll(options ? "[data-share-suggestion],input" : "button,textarea,[role=switch],[data-share-bot] input")) {
           if (!action.getClientRects().length || action.closest(".sr-only")) continue;
           const offsets = [];
           for (let p = action.parentElement; p; p = p.parentElement) offsets.push([p,p.scrollTop,p.scrollLeft]);
@@ -114,7 +116,7 @@ try {
       if (output && width === 320 && font === 16) {
         const { data } = await page.send("Page.captureScreenshot", { format: "png" });
         writeFileSync(join(output, row.id + "-" + view + ".png"), Buffer.from(data, "base64"));
-        if (["cancel", "replace", "late", "pending", "devices", "intent", "signin", "files", "lent", "welcome", "usage"].includes(view)) {
+        if (["phone", "edit", "cancel", "replace", "late", "pending", "devices", "intent", "signin", "files", "lent", "welcome", "usage"].includes(view)) {
           const bottom = await page.evaluate(`(() => {
             const root = document.querySelector("[role=dialog],[role=alertdialog]") ?? document.getElementById("root");
             const target = root.querySelector("[data-welcome-files=folders]") ?? root.querySelector("[role=alert]") ?? Array.from(root.querySelectorAll("button")).at(-1);

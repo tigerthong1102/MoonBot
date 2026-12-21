@@ -1,4 +1,5 @@
 import { accessFromVisibility, type BotAccess, type BotAccessLevel, type GrantedLevel } from "../../../shared/bot-access";
+import { t } from "@/lib/i18n";
 import { api, type Bot } from "@/state/store";
 import type { TeamPeople, TeamPerson } from "@/state/team-people";
 
@@ -20,6 +21,21 @@ export function addablePeople(team: Pick<TeamPeople, "people">, access: BotAcces
     .filter((person) => person.role === "member" && person.email !== owner && !Object.hasOwn(access.people, person.email))
     .filter((person) => !wanted || person.name.toLowerCase().includes(wanted) || person.email.includes(wanted))
     .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export function teamAccessLabel(level: GrantedLevel, team: string): string {
+  if (level === "view") return t("botAccess.everyoneView", { team });
+  if (level === "edit") return t("botAccess.everyoneEdit", { team });
+  return t("botAccess.everyoneUse", { team });
+}
+
+export function teamAccessSummary(level: BotAccessLevel): string {
+  switch (level) {
+    case "none": return t("botAccess.onlyAdded");
+    case "view": return t("botAccess.overview.everyoneViews");
+    case "chat": return t("botAccess.overview.everyoneUses");
+    case "edit": return t("botAccess.overview.everyoneEdits");
+  }
 }
 
 export function withPerson(access: BotAccess, email: string, level: GrantedLevel | null): BotAccess {

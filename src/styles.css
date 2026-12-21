@@ -2146,6 +2146,12 @@ body {
   word-break: keep-all;
   overflow-wrap: anywhere;
 }
+@media (width < 40rem), (pointer: coarse) {
+  :is([data-share-bot], [data-access-overview], [data-phone-permissions]) :is(button, input) {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
 @media (width < 40rem) {
   [data-settings-look] :is([data-get-cloud], [data-plan-upgrade], [data-settings-block="mausbot-account"] button, [data-cloud-reset], [data-cloud-cancel].ui-button, [data-cloud-cancel] .ui-button, [data-cloud-replace] .ui-button) {
     min-height: 44px;

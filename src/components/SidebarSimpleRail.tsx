@@ -7,7 +7,7 @@ import { SidebarConnectApps } from "./SidebarConnectApps";
 import { SidebarPlaceStatus, useSimplePlace } from "./SidebarFooter";
 import { SidebarInboxButton } from "./SidebarInboxRow";
 import { SidebarProfileMenu, useSimpleAccount, type ArchivedBots } from "./SidebarProfileMenu";
-import { SIMPLE_TOP_BUTTON } from "./SidebarSimpleTop";
+import { SidebarMessagesButton, SIMPLE_TOP_BUTTON } from "./SidebarSimpleTop";
 import { UpdateIndicator } from "./UpdateIndicator";
 
 export function SidebarRailSeparator() {
@@ -19,6 +19,7 @@ export function SidebarRailTop({ onSearch, plus, running, style }: { onSearch: (
   return (
     <div data-sidebar-rail-top className="flex flex-col items-center gap-1 pt-1" style={style}>
       <SidebarInboxButton className={SIMPLE_TOP_BUTTON} iconSize={16} running={running} />
+      <SidebarMessagesButton />
       <button type="button" onClick={onSearch} aria-label={t("sidebar.searchAria")} title={t("sidebar.searchAria")} className={SIMPLE_TOP_BUTTON}>
         <Search size={16} aria-hidden="true" />
       </button>

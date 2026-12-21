@@ -2,139 +2,139 @@
   "modelRequested": "gpt-6.3-astra",
   "reasoningEffort": "high",
   "review": "Independent mobile review and follow-up of additional strings and source corrections. Final release verification remains separate.",
-  "mobileSource": "d35066035e76bd371f574681fd8461f1f0b388c8a797a8f3df613dc68b2d6712",
-  "mobileUnits": 1946,
+  "mobileSource": "433a5a7d4ef410c8c44ee3f806e4816e61e4cf91ddada67377cd1b9190e69fbf",
+  "mobileUnits": 1949,
   "stagedSignInSource": "c507f1558a10d3a342a9c93d879e1f861dcbb3b05be7efc8169a168f6d0d1b5f",
   "initialMobileUnits": 1637,
   "mobile": {
     "en": {
-      "result": "d35066035e76bd371f574681fd8461f1f0b388c8a797a8f3df613dc68b2d6712",
+      "result": "433a5a7d4ef410c8c44ee3f806e4816e61e4cf91ddada67377cd1b9190e69fbf",
       "profile": "d034b9e200036a86d871cddec355dec6c31e75de5c101e16c6e81d6ed6843ddf",
       "changes": 1,
       "followUp": 28,
       "connectionReview": 2
     },
     "de": {
-      "result": "e9e2bc74a64361348dd5e4227e21f7a4916f7a1f9feea231231707eea004338d",
+      "result": "826b6a480dcb41258f90b1cb4c2a8148711cfda8fa9507c822937286cbcd4da5",
       "profile": "d0286b5fc8d0be4771d75c1f83789af2ad5ae64b3eff23cd4c82d87dea7be226",
       "changes": 710,
       "followUp": 28,
       "connectionReview": 2
     },
     "es": {
-      "result": "723b8b526fb78437c1c7597505d4bcabcf5bf33463ba1caefe41234d179f3f13",
+      "result": "2ac90f2d091a621ce25c55198fab01c3fa7a46e6d37f2b8d06b779f1bd049a2f",
       "profile": "42fb60d41ac4f60d99621975f381f4507987f692b304c9700cf9d1b76503b1c5",
       "changes": 718,
       "followUp": 29,
       "connectionReview": 2
     },
     "fr": {
-      "result": "fd5efec8f823fbcc822203e37bc7d67ff4e45b8d18d23cb85798b984d6a83790",
+      "result": "20c178d202fc0a7fb11451cc005a4258ccf239c6d9ea15996090163ba2740e5c",
       "profile": "55359d929f6d1b81e6c1dd043ea550c8bddd7d4605900c1cb2fea0b8ed65f1ba",
       "changes": 730,
       "followUp": 27,
       "connectionReview": 2
     },
     "hi": {
-      "result": "4e15ed007d81ff4279c0f2fc78307244601a36a2878f154c6691e5fdd17bbfd1",
+      "result": "fd46cff0d89bdc98b48e2a86bac58a5bfb179745c6240d8324aed57c2d5b91bc",
       "profile": "f4ef29ac0f72e37fd9d22b4109a8f2987c259433dfc16fc882022e9f5995ab62",
       "changes": 738,
       "followUp": 29,
       "connectionReview": 2
     },
     "ja": {
-      "result": "f891bd5428c114812491dae0f12292c7e28e4335968ee458430722df75659ef1",
+      "result": "1fc79611547b2ae4fe5a6193cbce5b0fff1805aa9ffa691dcd1d82bdd051273f",
       "profile": "4c22e9bc5f77b3533bb1e156e5b9da56e07904217c024658e7549d485571f6db",
       "changes": 675,
       "followUp": 26,
       "connectionReview": 2
     },
     "pt-br": {
-      "result": "bc144c41f330e091c7a76bee6201b8250447398e4a2f87bb499dcf4c0152ef76",
+      "result": "6f86bf68dcb86281d1a1eb24e0271ce8ecb20ce5adbac7f2049d3317061c9cdb",
       "profile": "637020c03d2331bd1250f6ec9a775cc075d4f10c3171b80b526b2b08adc1946e",
       "changes": 468,
       "followUp": 28,
       "connectionReview": 2
     },
     "zh": {
-      "result": "ad655b45afae5cad69201ad62d65b0249149dd258eae648cc0b6f9d20394b729",
+      "result": "e98d32306c603ec46194f841848c557334bc39e1005d0d1f37f924b312aa5793",
       "profile": "5a43374f8f9015d468020e3f01a721bf8207a88d68e56c0e10276f7e8d2a7c65",
       "changes": 635,
       "followUp": 26,
       "connectionReview": 2
     },
     "zh-tw": {
-      "result": "d306873914837fedc409b4c432bf2c05495f9ee6d3026476fb954943c893ce68",
+      "result": "3325fcdb22fe03ff6237923737949e7dbbcbed915a91c553bcca5f503e0a64e3",
       "profile": "6795bdf6adda02a24955b0ccc82f5194f2986fa7c2de956438a4c030a192887a",
       "changes": 666,
       "followUp": 26,
       "connectionReview": 2
     },
     "uk": {
-      "result": "8d8cac7e5709e1fb3f09acb00ec303cab7a1a3eeeecd8ee434b4248569199bc8",
+      "result": "12ed2b687d4c9552fd386c42d50f97cb3ece4987a675a63d9210e6ce1009c32a",
       "profile": "80ab03bd432870cb9ca170b01b43aa2296b4a592bfb0555d7ace911fcd203843",
       "changes": 734,
       "followUp": 27,
       "connectionReview": 2
     },
     "vi": {
-      "result": "d68d85053144fd466e2eb2a13b12c7c7e699e4fcb923eb870389f3dc3d24b4c5",
+      "result": "a26f370a8c2a3447d0a531fdfe074557a75adf5169e3d3391abe94260ca77321",
       "profile": "374c933c611326cd681bf73aaf2eea1522cccb277990fb44e84ae191a13e0ad4",
       "changes": 261,
       "followUp": 31,
       "connectionReview": 2
     },
     "tr": {
-      "result": "550b2b5d2696f3bcdf24fde22da66f64b64b389c838e44dc1829f33d2ba55f3a",
+      "result": "8d06ec0ffc48427cc6cb13871576778e9761005df22057fb5d3630681c485497",
       "profile": "fe2ad26587bef74c26a9d6f903c18249de65c30fe0ce4339870cc59eb86506cd",
       "changes": 712,
       "followUp": 27,
       "connectionReview": 2
     },
     "pl": {
-      "result": "7b0b3de09afe11bba596cd3d51478e7966e2433aa892d89e9f6ef59bab01039a",
+      "result": "d86cf5c615e29f75767815da3195683604cd615dee86718316c60b665843b824",
       "profile": "0448e67c63d5d18a3633557ab665226b425bc47eda4784de107022659e6cfb7b",
       "changes": 652,
       "followUp": 27,
       "connectionReview": 2
     },
     "ru": {
-      "result": "17ec898ec8594bb97252f5b3605b28a2bd91167fc54c706d9814909ed1cf56dc",
+      "result": "46ed431537d421b31b3c150c62452d3653906308f3c11d229affc5c3f6ce9952",
       "profile": "881c788150fc0d628a3d3833e1dd640c64aed70a13e6bcdcd76ade749b24ae80",
       "changes": 682,
       "followUp": 26,
       "connectionReview": 2
     },
     "it": {
-      "result": "05e505411ff386c08358b57869753e010fe441625b24d755ef8a89f737df589d",
+      "result": "98cf17f1c8f0d576153046f4f534d201fdd10f29945331f07e7600b30249c629",
       "profile": "1f7b50281bfa98ed3634ef7ae6592d28be45c38b75d01e0d3cad3f79e39e3678",
       "changes": 604,
       "followUp": 28,
       "connectionReview": 2
     },
     "ko": {
-      "result": "ae05084b802c0f7a48591bd805f1fb5a2a268ac506e2b4e2012967af09bf9560",
+      "result": "342e4197b29d8bd5bb6f6adcc375a615e110cde6f47946d7ae5eb9d9a6d9b4f2",
       "profile": "0df22bb93dfdb8f4694f18a7e2224f9c4291f923b8fe0f87dc24be6ff3853798",
       "changes": 608,
       "followUp": 27,
       "connectionReview": 2
     },
     "id": {
-      "result": "fbeca59616f4caa4807405b63513e8d7cb3b440ff5cd95587dba2d619f8c37e0",
+      "result": "c9a6c5c5abaa75d9b862b404b5bbe81dc0fce43d0c51762f3b62cb9950c79845",
       "profile": "d2b3ef2aaad0d7bf48e16675057095ad9a67d4dbdca1a6e19a310f0d8cd62634",
       "changes": 610,
       "followUp": 28,
       "connectionReview": 2
     },
     "th": {
-      "result": "d4b5e3ea4efcd8deed918273c185acd402ff80f7dbb731492de93aaa2885a4db",
+      "result": "96e9b5c1734adabef9a3d83266e69b4aeb141e8c6b296eeb3b22b47b68a4528e",
       "profile": "46e8b19704d4e86bb45e00406afc9ec3b157614fc10831a8961b4787c202f06e",
       "changes": 649,
       "followUp": 27,
       "connectionReview": 2
     },
     "fa": {
-      "result": "c2b061a35efa180615693d46c3f26ea2511843b2f8c3dd39b088d024688410ad",
+      "result": "7dad125a59a13487c3e1508178059a23ac354157f602ad6197a2c071f53aaae4",
       "profile": "8de3ae2d0383364cad36b1613f51d772ffd7f0a324fd3e0d5dcf2367c512fe87",
       "changes": 709,
       "followUp": 27,

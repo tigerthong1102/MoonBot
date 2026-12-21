@@ -1,5 +1,5 @@
 {
-  "source": "e47e517c5d68f5d4041eb772222184eacd32f7160feefd2391314fe277074df6",
+  "source": "5382ee7943a046d86620bdb0e7a84cf9133389be8732ff67c324adb9befc683b",
   "desktop": {
     "brand.slogan": "ನಿಮ್ಮ AI ತಂಡವನ್ನು ಕಟ್ಟಿಕೊಳ್ಳಿ",
     "native.accountChat.deviceLogin": "ಖಾತೆ ತೆರೆಯಿರಿ ಅಥವಾ ಸೈನ್ ಇನ್ ಮಾಡಿ",
@@ -117,6 +117,10 @@
     "mobile_import_text_failed": "ಈ ಫೈಲ್ ಓದಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.",
     "mobile_computer_options": "ನೀವು ಸಂಪರ್ಕಗೊಂಡಿರುವ ಕಂಪ್ಯೂಟರ್ (ಕ್ಲೌಡ್ ಪಿಸಿ ಸೇರಿದಂತೆ) ಬಳಸಬಹುದು ಅಥವಾ StartupBot Desktop ಡೌನ್‌ಲೋಡ್ ಮಾಡಬಹುದು.",
     "mobile_copy_link": "ಲಿಂಕ್ ನಕಲಿಸಿ",
-    "mobile_computer_needed": "ಈ ಕಾರ್ಯಕ್ಕೆ ಕಂಪ್ಯೂಟರ್ ಅಗತ್ಯವಿದೆ."
+    "mobile_computer_needed": "ಈ ಕಾರ್ಯಕ್ಕೆ ಕಂಪ್ಯೂಟರ್ ಅಗತ್ಯವಿದೆ.",
+    "mobile_native_factor": "ದೃಢೀಕರಣ ಆ್ಯಪ್ ಕೋಡ್",
+    "mobile_native_credentials": "ನಿಮ್ಮ ಇಮೇಲ್ ಮತ್ತು ಪಾಸ್‌ವರ್ಡ್ ಪರಿಶೀಲಿಸಿ.",
+    "mobile_native_password": "ಪಾಸ್‌ವರ್ಡ್",
+    "mobile_native_retry": "ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ"
   }
 }

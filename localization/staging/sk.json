@@ -1,5 +1,5 @@
 {
-  "source": "e47e517c5d68f5d4041eb772222184eacd32f7160feefd2391314fe277074df6",
+  "source": "5382ee7943a046d86620bdb0e7a84cf9133389be8732ff67c324adb9befc683b",
   "desktop": {
     "brand.slogan": "Zostavte si vlastný tím AI agentov",
     "native.accountChat.deviceLogin": "Vytvoriť konto alebo sa prihlásiť",
@@ -117,6 +117,10 @@
     "mobile_import_text_failed": "Tento súbor sa nepodarilo prečítať.",
     "mobile_computer_options": "Môžete použiť pripojený počítač (aj cloudový) alebo si stiahnuť StartupBot Desktop.",
     "mobile_copy_link": "Kopírovať odkaz",
-    "mobile_computer_needed": "Na túto úlohu potrebujete počítač."
+    "mobile_computer_needed": "Na túto úlohu potrebujete počítač.",
+    "mobile_native_factor": "Kód z overovacej aplikácie",
+    "mobile_native_credentials": "Skontrolujte e-mail a heslo.",
+    "mobile_native_password": "Heslo",
+    "mobile_native_retry": "Skúsiť znova"
   }
 }

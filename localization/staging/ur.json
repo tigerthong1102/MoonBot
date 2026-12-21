@@ -1,5 +1,5 @@
 {
-  "source": "e47e517c5d68f5d4041eb772222184eacd32f7160feefd2391314fe277074df6",
+  "source": "5382ee7943a046d86620bdb0e7a84cf9133389be8732ff67c324adb9befc683b",
   "desktop": {
     "brand.slogan": "اپنی اے آئی ٹیم بنائیں",
     "native.accountChat.deviceLogin": "اکاؤنٹ بنائیں یا سائن ان کریں",
@@ -117,6 +117,10 @@
     "mobile_import_text_failed": "یہ فائل پڑھی نہیں جا سکی۔",
     "mobile_computer_options": "آپ منسلک کمپیوٹر (جیسے کلاؤڈ پی سی) استعمال کر سکتے ہیں یا StartupBot Desktop ڈاؤن لوڈ کر سکتے ہیں۔",
     "mobile_copy_link": "لنک کاپی کریں",
-    "mobile_computer_needed": "اس کام کے لیے کمپیوٹر درکار ہے۔"
+    "mobile_computer_needed": "اس کام کے لیے کمپیوٹر درکار ہے۔",
+    "mobile_native_factor": "تصدیقی ایپ کا کوڈ",
+    "mobile_native_credentials": "اپنا ای میل اور پاس ورڈ چیک کریں۔",
+    "mobile_native_password": "پاس ورڈ",
+    "mobile_native_retry": "دوبارہ کوشش کریں"
   }
 }

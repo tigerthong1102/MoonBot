@@ -1,5 +1,5 @@
 {
-  "source": "e47e517c5d68f5d4041eb772222184eacd32f7160feefd2391314fe277074df6",
+  "source": "5382ee7943a046d86620bdb0e7a84cf9133389be8732ff67c324adb9befc683b",
   "desktop": {
     "brand.slogan": "ඔබේ AI කණ්ඩායම ගොඩනඟන්න",
     "native.accountChat.deviceLogin": "ලියාපදිංචි වන්න හෝ ඇතුළු වන්න",
@@ -117,6 +117,10 @@
     "mobile_import_text_failed": "මෙම ගොනුව කියවීමට නොහැකි විය.",
     "mobile_computer_options": "සම්බන්ධ කර ඇති පරිගණකයක් (උදා. ක්ලවුඩ් පරිගණකයක්) භාවිත කළ හැකියි. නැතිනම් StartupBot Desktop බාගත කළ හැකියි.",
     "mobile_copy_link": "සබැඳිය පිටපත් කරන්න",
-    "mobile_computer_needed": "මෙම කාර්යයට පරිගණකයක් අවශ්‍යයි."
+    "mobile_computer_needed": "මෙම කාර්යයට පරිගණකයක් අවශ්‍යයි.",
+    "mobile_native_factor": "සත්‍යාපන යෙදුමේ කේතය",
+    "mobile_native_credentials": "ඔබේ ඊමේල් ලිපිනය සහ මුරපදය පරීක්ෂා කරන්න.",
+    "mobile_native_password": "මුරපදය",
+    "mobile_native_retry": "නැවත උත්සාහ කරන්න"
   }
 }

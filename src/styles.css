@@ -1408,7 +1408,7 @@
 /* Not `* + *`: a rule ending in "any element after a sibling" restyles all of a parent's children when one is put in front
    of them (see the settings rows' hairlines below). */
 [data-chat-bubble="simple"] .chat-md > :where(:not(:first-child)) {
-  margin-top: 10px;
+  margin-top: var(--space-row);
 }
 /* No lone last word in a bubble or a reply's paragraphs. */
 [data-chat-bubble="simple"],
@@ -1416,7 +1416,7 @@
   text-wrap: pretty;
 }
 .chat-md > * + .md-heading {
-  margin-top: 18px;
+  margin-top: var(--space-panel);
 }
 .chat-md > .md-heading:first-child {
   margin-top: 0;
@@ -1424,7 +1424,7 @@
 /* A short line keeps the tight chat bubble; a structured reply gets room to breathe. */
 [data-chat-bubble="simple"]:has(> .chat-md > :is(.md-heading, ul, ol, blockquote), > .chat-md pre),
 [data-reply-bubble] {
-  padding: 12px 16px;
+  padding: var(--space-row) var(--space-panel);
 }
 /* A table inside a reply is drawn in lines on the bubble, not as another grey box: a hairline edge, a faint header. */
 [data-reply-bubble] [data-table-card] {
@@ -4366,3 +4366,75 @@ button:disabled.bg-danger {
 [data-composer-actions] > [data-composer-end="mic"] { order: var(--composer-order-mic, 0); }
 [data-composer-actions] > [data-call-root] { order: var(--composer-order-call, 0); }
 [data-composer-actions] > :is([data-composer-send], [data-composer-follow-up]) { order: var(--composer-order-send, 0); }
+
+/* Keep dense controls and reading preferences independent of the rhythm.
+   Three steps per golden ratio interval, rounded to the native type roles.
+   13, 15, 17 at the default size. Spacing follows 5, 8, 13, 21, 34, 55. */
+:root {
+  --sb-detail: 0.8125rem;
+  --sb-content: 0.9375rem;
+  --sb-title: 1.0625rem;
+  --space-tight: 0.3125rem;
+  --space-small: 0.5rem;
+  --space-row: 0.8125rem;
+  --space-panel: 1.3125rem;
+  --size-compact: 2.125rem;
+  --size-primary: 3.4375rem;
+}
+#welcome-title {
+  font-size: var(--sb-title);
+  line-height: 1.5rem;
+}
+[data-account-entry] form {
+  gap: var(--space-small);
+}
+[data-account-entry] form :is(label, input, button[data-primary]) {
+  font-size: var(--sb-content);
+  line-height: 1.375rem;
+}
+[data-account-entry] form :is(input, button[data-primary]) {
+  min-height: var(--size-primary);
+}
+[data-account-entry] > p, [data-provider-grid] + .ui-button {
+  font-size: var(--sb-detail);
+  line-height: 1.25rem;
+}
+[data-provider-grid] {
+  gap: var(--space-small);
+  max-width: 23.75rem;
+}
+[data-provider-grid] .ui-button-pill {
+  font-size: var(--sb-detail);
+  line-height: 1.125rem;
+  min-height: var(--size-compact);
+  padding-inline: var(--space-small);
+  gap: var(--space-tight);
+}
+[data-chathead-identity], [data-settings-look] [data-settings-actions] {
+  gap: var(--space-small);
+}
+[data-settings-look] [data-settings-field] {
+  gap: var(--space-tight);
+}
+[data-settings-rows] > [data-setting-row] {
+  gap: var(--space-row);
+  padding-block: var(--space-row);
+}
+[data-settings-look] :is([data-settings-reason], [data-settings-empty]) {
+  font-size: var(--sb-detail);
+  line-height: 1.25rem;
+}
+[data-sidebar-folder-row], [data-sidebar-group-row] {
+  column-gap: var(--space-tight);
+}
+[data-composer-row] {
+  row-gap: var(--space-tight);
+}
+@media (pointer: coarse) {
+  [data-provider-grid] .ui-button-pill, [data-provider-grid] + .ui-button {
+    min-height: max(44px, 2.75rem);
+  }
+  [data-account-entry] form input {
+    font-size: max(16px, var(--sb-content));
+  }
+}

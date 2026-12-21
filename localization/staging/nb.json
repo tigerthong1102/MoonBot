@@ -1,5 +1,5 @@
 {
-  "source": "e47e517c5d68f5d4041eb772222184eacd32f7160feefd2391314fe277074df6",
+  "source": "5382ee7943a046d86620bdb0e7a84cf9133389be8732ff67c324adb9befc683b",
   "desktop": {
     "brand.slogan": "Sett sammen ditt eget KI-team",
     "native.accountChat.deviceLogin": "Opprett konto eller logg inn",
@@ -117,6 +117,10 @@
     "mobile_import_text_failed": "Kunne ikke lese denne filen.",
     "mobile_computer_options": "Du kan bruke en tilkoblet datamaskin, også en sky-PC, eller laste ned StartupBot Desktop.",
     "mobile_copy_link": "Kopier lenke",
-    "mobile_computer_needed": "Denne oppgaven krever en datamaskin."
+    "mobile_computer_needed": "Denne oppgaven krever en datamaskin.",
+    "mobile_native_factor": "Kode fra autentiseringsappen",
+    "mobile_native_credentials": "Sjekk e-postadressen og passordet ditt.",
+    "mobile_native_password": "Passord",
+    "mobile_native_retry": "Prøv igjen"
   }
 }

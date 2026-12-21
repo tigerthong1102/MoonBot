@@ -1,5 +1,5 @@
 {
-  "source": "e47e517c5d68f5d4041eb772222184eacd32f7160feefd2391314fe277074df6",
+  "source": "5382ee7943a046d86620bdb0e7a84cf9133389be8732ff67c324adb9befc683b",
   "desktop": {
     "brand.slogan": "Жасанды интеллект командаңызды құрыңыз",
     "native.accountChat.deviceLogin": "Тіркелу немесе кіру",
@@ -117,6 +117,10 @@
     "mobile_import_text_failed": "Бұл файлды оқу мүмкін болмады.",
     "mobile_computer_options": "Қосылған компьютерді (соның ішінде бұлттық компьютерді) пайдалана аласыз немесе StartupBot Desktop қолданбасын жүктеп ала аласыз.",
     "mobile_copy_link": "Сілтемені көшіру",
-    "mobile_computer_needed": "Бұл тапсырманы орындау үшін компьютер қажет."
+    "mobile_computer_needed": "Бұл тапсырманы орындау үшін компьютер қажет.",
+    "mobile_native_factor": "Аутентификатор коды",
+    "mobile_native_credentials": "Электрондық пошта мекенжайы мен құпиясөзді тексеріңіз.",
+    "mobile_native_password": "Құпиясөз",
+    "mobile_native_retry": "Қайталап көру"
   }
 }

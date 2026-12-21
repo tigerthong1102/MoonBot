@@ -1,5 +1,5 @@
 {
-  "source": "e47e517c5d68f5d4041eb772222184eacd32f7160feefd2391314fe277074df6",
+  "source": "5382ee7943a046d86620bdb0e7a84cf9133389be8732ff67c324adb9befc683b",
   "desktop": {
     "brand.slogan": "Okupite svoj tim AI agenata",
     "native.accountChat.deviceLogin": "Registracija ili prijava",
@@ -117,6 +117,10 @@
     "mobile_import_text_failed": "Čitanje ove datoteke nije uspjelo.",
     "mobile_computer_options": "Možete koristiti povezano računalo (uključujući računalo u oblaku) ili preuzeti StartupBot Desktop.",
     "mobile_copy_link": "Kopiraj poveznicu",
-    "mobile_computer_needed": "Za ovaj je zadatak potrebno računalo."
+    "mobile_computer_needed": "Za ovaj je zadatak potrebno računalo.",
+    "mobile_native_factor": "Kôd iz aplikacije za autentifikaciju",
+    "mobile_native_credentials": "Provjerite adresu e-pošte i lozinku.",
+    "mobile_native_password": "Lozinka",
+    "mobile_native_retry": "Pokušaj ponovno"
   }
 }

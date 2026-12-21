@@ -1,5 +1,5 @@
 {
-  "source": "e47e517c5d68f5d4041eb772222184eacd32f7160feefd2391314fe277074df6",
+  "source": "5382ee7943a046d86620bdb0e7a84cf9133389be8732ff67c324adb9befc683b",
   "desktop": {
     "brand.slogan": "בנו את צוות ה־AI שלכם",
     "native.accountChat.deviceLogin": "יצירת חשבון או כניסה לחשבון",
@@ -117,6 +117,10 @@
     "mobile_import_text_failed": "לא ניתן לקרוא את הקובץ הזה.",
     "mobile_computer_options": "אפשר להשתמש במחשב מחובר, כולל מחשב בענן, או להוריד את StartupBot Desktop.",
     "mobile_copy_link": "העתקת קישור",
-    "mobile_computer_needed": "נדרש מחשב לביצוע המשימה הזו."
+    "mobile_computer_needed": "נדרש מחשב לביצוע המשימה הזו.",
+    "mobile_native_factor": "קוד מאפליקציית האימות",
+    "mobile_native_credentials": "יש לבדוק את כתובת האימייל והסיסמה.",
+    "mobile_native_password": "סיסמה",
+    "mobile_native_retry": "ניסיון נוסף"
   }
 }

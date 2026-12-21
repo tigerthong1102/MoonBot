@@ -1,5 +1,5 @@
 {
-  "source": "e47e517c5d68f5d4041eb772222184eacd32f7160feefd2391314fe277074df6",
+  "source": "5382ee7943a046d86620bdb0e7a84cf9133389be8732ff67c324adb9befc683b",
   "desktop": {
     "brand.slogan": "Sestavite svojo ekipo agentov umetne inteligence",
     "native.accountChat.deviceLogin": "Registracija ali prijava",
@@ -117,6 +117,10 @@
     "mobile_import_text_failed": "Te datoteke ni bilo mogoče prebrati.",
     "mobile_computer_options": "Uporabite lahko povezan računalnik (tudi računalnik v oblaku) ali prenesete StartupBot Desktop.",
     "mobile_copy_link": "Kopiraj povezavo",
-    "mobile_computer_needed": "Za to opravilo potrebujete računalnik."
+    "mobile_computer_needed": "Za to opravilo potrebujete računalnik.",
+    "mobile_native_factor": "Koda iz aplikacije za preverjanje pristnosti",
+    "mobile_native_credentials": "Preverite e-poštni naslov in geslo.",
+    "mobile_native_password": "Geslo",
+    "mobile_native_retry": "Poskusi znova"
   }
 }

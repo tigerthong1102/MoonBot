@@ -1,5 +1,5 @@
 {
-  "source": "e47e517c5d68f5d4041eb772222184eacd32f7160feefd2391314fe277074df6",
+  "source": "5382ee7943a046d86620bdb0e7a84cf9133389be8732ff67c324adb9befc683b",
   "desktop": {
     "brand.slogan": "Саставите свој тим агената вештачке интелигенције",
     "native.accountChat.deviceLogin": "Регистрација или пријава",
@@ -117,6 +117,10 @@
     "mobile_import_text_failed": "Нисмо успели да прочитамо ову датотеку.",
     "mobile_computer_options": "Можете да користите повезани рачунар (укључујући рачунар у облаку) или да преузмете StartupBot Desktop.",
     "mobile_copy_link": "Копирај везу",
-    "mobile_computer_needed": "За овај задатак је потребан рачунар."
+    "mobile_computer_needed": "За овај задатак је потребан рачунар.",
+    "mobile_native_factor": "Код из апликације за потврду идентитета",
+    "mobile_native_credentials": "Проверите имејл адресу и лозинку.",
+    "mobile_native_password": "Лозинка",
+    "mobile_native_retry": "Покушај поново"
   }
 }

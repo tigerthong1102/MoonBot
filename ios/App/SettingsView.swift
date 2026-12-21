@@ -68,7 +68,7 @@ struct SettingsView: View {
             }
             }
 
-            MobileChatButton(title: session.isMobileAccount ? "Sign in to another account" : "Chat without a computer")
+            MobileChatButton(title: session.isMobileAccount ? "Sign in to another account" : "Sign up or sign in")
             if session.isMobileAccount, let id = session.connection?.id {
                 Section {
                     if let gateway = MobileChatButton.connection, gateway.activeEndpoint?.url == session.connection?.activeEndpoint?.url {
@@ -242,7 +242,7 @@ private struct ComputerSettingsRow: View {
     var symbol = "laptopcomputer"
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: CompanionSpacing.row) {
             ZStack {
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
                     .fill(MausPalette.color("blue").opacity(0.14))
@@ -261,7 +261,7 @@ private struct ComputerSettingsRow: View {
                         .fill(connected ? Color.green : Color.secondary)
                         .frame(width: 7, height: 7)
                     status
-                        .font(.footnote)
+                        .font(CompanionType.detail)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
@@ -278,7 +278,7 @@ private struct SettingsIcon: View {
 
     var body: some View {
         Image(systemName: symbol)
-            .font(.system(size: 15, weight: .semibold))
+            .font(CompanionType.content.weight(.semibold))
             .foregroundStyle(.white)
             .frame(width: 28, height: 28)
             .background(color, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
@@ -326,19 +326,19 @@ struct ConnectedComputersView: View {
                             Haptics.selection()
                             session.switchComputer(to: computer.id)
                         } label: {
-                            HStack(spacing: 12) {
+                            HStack(spacing: CompanionSpacing.row) {
                                 ProfileAvatar(name: computer.name, size: 38)
                                 VStack(alignment: .leading, spacing: 3) {
                                     Text(computer.name)
                                         .foregroundStyle(.primary)
                                         .lineLimit(1)
                                     Text("Tap to switch")
-                                        .font(.footnote)
+                                        .font(CompanionType.detail)
                                         .foregroundStyle(.secondary)
                                 }
                                 Spacer()
                                 Text("Use")
-                                    .font(.subheadline.weight(.semibold))
+                                    .font(CompanionType.content.weight(.semibold))
                                     .foregroundStyle(MausPalette.color("blue"))
                             }
                             .contentShape(Rectangle())
@@ -417,17 +417,17 @@ struct ConnectionSecurityView: View {
         Form {
             if let connection = session.connection {
                 Section {
-                    HStack(spacing: 14) {
+                    HStack(spacing: CompanionSpacing.row) {
                         ProfileAvatar(name: connection.name, size: 46)
-                        VStack(alignment: .leading, spacing: 4) {
+                        VStack(alignment: .leading, spacing: CompanionSpacing.tight) {
                             Text(connection.name)
-                                .font(.headline)
+                                .font(CompanionType.title)
                             Label {
                                 session.status.settingsText
                             } icon: {
                                 Image(systemName: session.status == .live ? "checkmark.circle.fill" : "circle.dotted")
                             }
-                                .font(.subheadline)
+                                .font(CompanionType.content)
                                 .foregroundStyle(session.status == .live ? Color.green : Color.secondary)
                         }
                     }
@@ -448,7 +448,7 @@ struct ConnectionSecurityView: View {
                                         .truncationMode(.middle)
                                 }
                             }
-                            .font(.footnote.monospaced())
+                            .font(CompanionType.detail.monospaced())
                             .foregroundStyle(.secondary)
 
                             HStack(spacing: 16) {
@@ -464,7 +464,7 @@ struct ConnectionSecurityView: View {
                                     }
                                 }
                             }
-                            .font(.subheadline.weight(.medium))
+                            .font(CompanionType.content.weight(.medium))
                         }
                         .padding(.top, 10)
                     }
@@ -479,7 +479,7 @@ struct ConnectionSecurityView: View {
 
                 Section("Troubleshooting") {
                     (session.isMobileAccount ? session.status.settingsText : troubleshootingText)
-                        .font(.subheadline)
+                        .font(CompanionType.content)
                         .foregroundStyle(.secondary)
 
                     Button {
@@ -607,7 +607,7 @@ private struct PrivacySettingsView: View {
                     }
                 )
                 let label = Text("Help improve StartupBot")
-                HStack(spacing: 12) {
+                HStack(spacing: CompanionSpacing.row) {
                     Button { consent.wrappedValue.toggle() } label: {
                         label.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
                     }

@@ -1,5 +1,5 @@
 {
-  "source": "e47e517c5d68f5d4041eb772222184eacd32f7160feefd2391314fe277074df6",
+  "source": "5382ee7943a046d86620bdb0e7a84cf9133389be8732ff67c324adb9befc683b",
   "desktop": {
     "brand.slogan": "Yakha ithimba lakho le-AI",
     "native.accountChat.deviceLogin": "Bhalisa noma ungene ngemvume",
@@ -117,6 +117,10 @@
     "mobile_import_text_failed": "Asikwazanga ukufunda leli fayela.",
     "mobile_computer_options": "Ungasebenzisa ikhompyutha exhunyiwe (kuhlanganise nekhompyutha esefwini) noma ulande i-StartupBot Desktop.",
     "mobile_copy_link": "Kopisha isixhumanisi",
-    "mobile_computer_needed": "Lo msebenzi udinga ikhompyutha."
+    "mobile_computer_needed": "Lo msebenzi udinga ikhompyutha.",
+    "mobile_native_factor": "Ikhodi yohlelo lokuqinisekisa",
+    "mobile_native_credentials": "Hlola i-imeyili nephasiwedi yakho.",
+    "mobile_native_password": "Iphasiwedi",
+    "mobile_native_retry": "Zama futhi"
   }
 }

@@ -28,9 +28,9 @@ struct NewGroupSheet: View {
                             HStack(spacing: 12) {
                                 BotAvatarView(bot: bot, size: 36, state: .idle, animated: false)
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(bot.name).font(.system(size: 16, weight: .semibold)).foregroundStyle(Color.primary)
+                                    Text(bot.name).font(CompanionType.content.weight(.semibold)).foregroundStyle(Color.primary)
                                     if !bot.title.isEmpty {
-                                        Text(bot.title).font(.system(size: 13)).foregroundStyle(Color.secondary)
+                                        Text(bot.title).font(CompanionType.detail).foregroundStyle(Color.secondary)
                                     }
                                 }
                                 Spacer()

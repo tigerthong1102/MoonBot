@@ -1,5 +1,5 @@
 {
-  "source": "e47e517c5d68f5d4041eb772222184eacd32f7160feefd2391314fe277074df6",
+  "source": "5382ee7943a046d86620bdb0e7a84cf9133389be8732ff67c324adb9befc683b",
   "desktop": {
     "brand.slogan": "ສ້າງທີມ AI ຂອງທ່ານ",
     "native.accountChat.deviceLogin": "ສະໝັກ ຫຼື ເຂົ້າສູ່ລະບົບ",
@@ -117,6 +117,10 @@
     "mobile_import_text_failed": "ອ່ານໄຟລ໌ນີ້ບໍ່ໄດ້.",
     "mobile_computer_options": "ທ່ານສາມາດໃຊ້ຄອມພິວເຕີທີ່ເຊື່ອມຕໍ່ແລ້ວ ລວມທັງຄອມພິວເຕີເທິງຄລາວ ຫຼື ດາວໂຫຼດ StartupBot Desktop.",
     "mobile_copy_link": "ຄັດລອກລິ້ງ",
-    "mobile_computer_needed": "ວຽກນີ້ຕ້ອງໃຊ້ຄອມພິວເຕີ."
+    "mobile_computer_needed": "ວຽກນີ້ຕ້ອງໃຊ້ຄອມພິວເຕີ.",
+    "mobile_native_factor": "ລະຫັດຈາກແອັບຢືນຢັນ",
+    "mobile_native_credentials": "ກວດສອບອີເມວ ແລະ ລະຫັດຜ່ານຂອງທ່ານ.",
+    "mobile_native_password": "ລະຫັດຜ່ານ",
+    "mobile_native_retry": "ລອງໃໝ່"
   }
 }

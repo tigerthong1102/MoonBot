@@ -522,3 +522,104 @@ it("rejects pending private codes and new sends after password enrollment", asyn
   expect((await legacy("code", email)).status).toBe(403);
   expect(messages).toHaveLength(2);
 });
+
+it.each(["signup", "login"])("exchanges native %s for a revocable chat-only device session", async flow => {
+  const started = await call("/v1/device/start", { email });
+  const { code, secret } = await started.json<{ code: string; secret: string }>();
+  let verified: Response;
+  if (flow === "signup") {
+    expect((await call("email-otp/send-verification-otp", { email, type: "sign-in" }, "", {}, true)).status).toBe(200);
+    expect((await call("/v1/device/poll", { code, secret })).status).toBe(202);
+    verified = await call("sign-in/email-otp", { email, password, otp: otp() }, "", {}, true);
+  } else {
+    await signup();
+    await expireCooldown();
+    const { challengeId, challenge } = await beginLogin();
+    expect(challenge).toBe("email-otp");
+    verified = await call("two-factor/verify", { challengeId, code: otp() });
+  }
+  expect(verified.status).toBe(200);
+  const profile = await verified.json<{ user: { email: string; emailVerified: boolean } }>();
+  expect(profile.user).toMatchObject({ email, emailVerified: true });
+  const signed = verified.headers.get("set-auth-token");
+  expect(signed).toBeTruthy();
+  const authority = { authorization: "Bearer " + signed };
+  const approved = await call("/v1/device/approve", {code}, "", authority);
+  expect(approved.status).toBe(200);
+  expect(await approved.json()).toEqual({ok:true});
+  const issued = await call("/v1/device/poll", {code, secret});
+  expect(issued.status).toBe(200);
+  const delegated = { authorization: "Bearer " + issued.headers.get("set-auth-token") };
+  expect((await call("sign-out", {}, "", authority)).status).toBe(200);
+  expect((await call("/v1/me", undefined, "", authority)).status).toBe(401);
+  expect((await call("/v1/me", undefined, "", delegated)).status).toBe(200);
+  expect((await call("/v1/device/approve", {code}, "", delegated)).status).toBe(403);
+  expect((await call("/v1/device/poll", {code, secret})).status).toBe(410);
+  expect((await call("sign-out", {}, "", delegated)).status).toBe(200);
+  expect((await call("/v1/me", undefined, "", delegated)).status).toBe(401);
+});
+
+describe("native email sign-in", () => {
+  async function start() {
+    const response = await call("/v1/device/start", { email });
+    const { code, secret } = await response.json<{ code: string; secret: string }>();
+    return { email, device: code, secret };
+  }
+
+  it("creates a verified chat account only after proof and grants one matching device", async () => {
+    const first = await start();
+    const other = await start();
+    expect((await call("mobile/send-code", { ...first, email: "other@example.test" })).status).toBe(410);
+    expect(messages).toHaveLength(0);
+    expect((await call("mobile/send-code", first, "", {}, true)).status).toBe(200);
+    expect((await call("mobile/send-code", first)).status).toBe(429);
+    expect(messages).toHaveLength(1);
+    const proof = otp();
+    expect((await call("mobile/confirm", { ...other, otp: proof })).status).toBe(401);
+    expect((await call("mobile/confirm", { ...first, otp: proof, secret: other.secret })).status).toBe(410);
+    expect(await env.DB.prepare("SELECT id FROM user WHERE email=?").bind(email).first()).toBeNull();
+    const approved = await call("mobile/confirm", { ...first, otp: proof }, "", {}, true);
+    expect(approved.status).toBe(200);
+    expect(approved.headers.has("set-auth-token")).toBe(false);
+    expect(approved.headers.has("set-cookie")).toBe(false);
+    expect((await call("mobile/confirm", { ...first, otp: proof })).status).toBe(410);
+    const poll = { code: first.device, secret: first.secret };
+    expect((await call("/v1/device/poll", poll)).status).toBe(200);
+    expect((await call("/v1/device/poll", poll)).status).toBe(410);
+    expect((await call("/v1/device/poll", { code: other.device, secret: other.secret })).status).toBe(202);
+    expect(await env.DB.prepare("SELECT * FROM sb_security").first()).toBeNull();
+    await expireCooldown();
+    expect((await call("mobile/send-code", other)).status).toBe(200);
+    expect((await call("mobile/confirm", { ...other, otp: otp() })).status).toBe(200);
+  });
+
+  it("accepts either proof for chat and requires the enrolled authenticator on both paths", async () => {
+    const cookie = await signup();
+    const device = await start();
+    expect((await call("mobile/password", { ...device, password: newPassword })).status).toBe(401);
+    expect((await call("mobile/password", { ...device, password })).status).toBe(200);
+    const { backupCodes } = await totpSetup(cookie);
+    const next = await start();
+    await expireCooldown();
+    expect((await call("mobile/send-code", next)).status).toBe(200);
+    const protectedBody = { ...next, otp: otp() };
+    expect(await (await call("mobile/confirm", protectedBody)).json()).toEqual({ challenge: "totp" });
+    expect((await call("mobile/confirm", { ...protectedBody, code: "invalid" })).status).toBe(401);
+    expect((await call("/v1/device/poll", { code: next.device, secret: next.secret })).status).toBe(202);
+    expect((await call("mobile/confirm", { ...protectedBody, code: backupCodes[0] })).status).toBe(200);
+    const third = { ...await start(), password };
+    expect(await (await call("mobile/password", third)).json()).toEqual({ challenge: "totp" });
+    expect((await call("mobile/password", { ...third, code: backupCodes[0] })).status).toBe(401);
+    expect((await call("mobile/password", { ...third, code: backupCodes[1] })).status).toBe(200);
+  });
+
+  it("never approves a stale code after credential changes", async () => {
+    const cookie = await signup();
+    const device = await start();
+    await expireCooldown();
+    expect((await call("mobile/send-code", device)).status).toBe(200);
+    const proof = otp();
+    await totpSetup(cookie);
+    expect((await call("mobile/confirm", { ...device, otp: proof })).status).toBe(401);
+  });
+});

@@ -1,0 +1,99 @@
+import Foundation
+import XCTest
+@testable import CompanionCore
+
+private final class LoginProtocol: URLProtocol {
+    static let lock = NSLock()
+    static var paths = [String]()
+    static var profile = "user@example.invalid"
+    static func reset(profile: String) {
+        lock.lock()
+        defer { lock.unlock() }
+        paths.removeAll()
+        Self.profile = profile
+    }
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func stopLoading() {}
+    override func startLoading() {
+        Self.lock.lock()
+        defer { Self.lock.unlock() }
+        let url = request.url!
+        let issuer = NativeAccountLogin.issuer
+        Self.paths.append(url.path)
+        XCTAssertEqual(url.absoluteString, issuer + url.path)
+        XCTAssertEqual(request.value(forHTTPHeaderField: "Origin"), issuer)
+        XCTAssertNil(request.value(forHTTPHeaderField: "Cookie"))
+        XCTAssertNil(request.value(forHTTPHeaderField: "Authorization"))
+        let proof = request.value(forHTTPHeaderField: "x-startupbot-challenge")
+        let body: String
+        switch url.path {
+        case "/api/auth/mobile/send-code":
+            XCTAssertEqual(proof, "test-human")
+            body = #"{"success":true}"#
+        case "/api/auth/mobile/password":
+            XCTAssertEqual(proof, "test-human")
+            body = Self.profile
+        case "/api/auth/mobile/confirm":
+            XCTAssertNil(proof)
+            body = Self.profile
+        default:
+            XCTFail("Unexpected endpoint")
+            body = "{}"
+        }
+        client?.urlProtocol(self, didReceive: HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil)!, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: Data(body.utf8))
+        client?.urlProtocolDidFinishLoading(self)
+    }
+}
+
+final class NativeAccountLoginTests: XCTestCase {
+    private func login() -> NativeAccountLogin {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [LoginProtocol.self]
+        return NativeAccountLogin(session: URLSession(configuration: configuration))
+    }
+    private func device() throws -> CompanionClient.MobileDevice {
+        let raw = #"{"issuer":"\#(NativeAccountLogin.issuer)","code":"AA11BB22CC","secret":"\#(String(repeating: "a", count: 64))","desktopHandoff":false}"#
+        return try JSONDecoder().decode(CompanionClient.MobileDevice.self, from: Data(raw.utf8))
+    }
+
+    func testBothMethodsSupportAnAdditionalFactorAndReceiveNoAccountSession() async throws {
+        let api = login()
+        let email = "user@example.invalid"
+        for password in ["", "test-password"] {
+            LoginProtocol.reset(profile: #"{"challenge":"totp"}"#)
+            if password.isEmpty {
+                try await api.send(email: email, device: device(), check: "test-human")
+            }
+            let check = password.isEmpty ? nil : "test-human"
+            let first = try await api.confirm(email: email, device: device(), otp: "12345678",
+                                              password: password, check: check)
+            XCTAssertEqual(first, .authenticator)
+            LoginProtocol.reset(profile: #"{"ok":true}"#)
+            let final = try await api.confirm(email: email, device: device(), otp: "12345678",
+                                              password: password, factor: "123456", check: check)
+            XCTAssertEqual(final, .approved)
+            XCTAssertEqual(LoginProtocol.paths, [password.isEmpty ? "/api/auth/mobile/confirm" : "/api/auth/mobile/password"])
+        }
+    }
+
+    func testMalformedReplyAndMissingProofFailClosed() async throws {
+        LoginProtocol.reset(profile: #"{"challenge":"unsupported","ok":true}"#)
+        let api = login()
+        let email = "user@example.invalid"
+        do {
+            try await api.send(email: email, device: device(), check: "untrusted\nvalue")
+            XCTFail("Invalid proof accepted")
+        } catch NativeAccountLogin.Failure.unavailable {}
+        do {
+            _ = try await api.confirm(email: email, device: device(), otp: "", password: "example")
+            XCTFail("No human check")
+        } catch NativeAccountLogin.Failure.unavailable {}
+        XCTAssertEqual(LoginProtocol.paths, [])
+        do {
+            _ = try await api.confirm(email: email, device: device(), otp: "12345678")
+            XCTFail("Unrecognized response accepted")
+        } catch NativeAccountLogin.Failure.unavailable {}
+    }
+}

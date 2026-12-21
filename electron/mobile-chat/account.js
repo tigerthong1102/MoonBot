@@ -208,8 +208,16 @@ $("login").onsubmit = (event) => {
   event.preventDefault();
   run(async () => {
     if ($("verify").hidden) {
-      const legacy = !offersBrowser || event.submitter === $("legacyCode");
-      const result = await call(legacy ? "code" : "device", { email: $("email").value.trim() });
+      let legacy = !offersBrowser || event.submitter === $("legacyCode");
+      const args = { email: $("email").value.trim() };
+      let result;
+      try {
+        result = await call(legacy ? "code" : "device", args);
+      } catch (error) {
+        if (!legacy || error.message !== "browserRequired" || !offersBrowser || ended) throw error;
+        legacy = false;
+        result = await call("device", args);
+      }
       $("verify").hidden = $("change").hidden = false;
       $("legacyCode").hidden = true;
       $("device").hidden = $("otp").required = legacy;

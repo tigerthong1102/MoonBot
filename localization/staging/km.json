@@ -1,5 +1,5 @@
 {
-  "source": "e47e517c5d68f5d4041eb772222184eacd32f7160feefd2391314fe277074df6",
+  "source": "5382ee7943a046d86620bdb0e7a84cf9133389be8732ff67c324adb9befc683b",
   "desktop": {
     "brand.slogan": "បង្កើតក្រុម AI របស់អ្នក",
     "native.accountChat.deviceLogin": "បង្កើតគណនី ឬចូលគណនី",
@@ -117,6 +117,10 @@
     "mobile_import_text_failed": "មិនអាចអានឯកសារនេះបានទេ។",
     "mobile_computer_options": "អ្នកអាចប្រើកុំព្យូទ័រដែលបានភ្ជាប់ រួមទាំងកុំព្យូទ័រលើ Cloud ឬទាញយក StartupBot Desktop។",
     "mobile_copy_link": "ចម្លងតំណ",
-    "mobile_computer_needed": "កិច្ចការនេះត្រូវការកុំព្យូទ័រ។"
+    "mobile_computer_needed": "កិច្ចការនេះត្រូវការកុំព្យូទ័រ។",
+    "mobile_native_factor": "លេខកូដពីកម្មវិធីផ្ទៀងផ្ទាត់",
+    "mobile_native_credentials": "ពិនិត្យអ៊ីមែល និងពាក្យសម្ងាត់របស់អ្នក។",
+    "mobile_native_password": "ពាក្យសម្ងាត់",
+    "mobile_native_retry": "ព្យាយាមម្តងទៀត"
   }
 }

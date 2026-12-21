@@ -336,3 +336,25 @@ it("only retries the original exchange with both secrets while the same delegate
   expect((await call("/v1/sessions",{id},jar)).status).toBe(200);
   expect((await poll()).status).toBe(410);
 });
+
+it("serves an isolated human check without forms, credentials or a session", async () => {
+  const settings = { ...env, TURNSTILE_SITE_KEY: "public-test-key", TURNSTILE_SECRET: "fixture-secret" };
+  const url = origin + "/account/mobile-check";
+  const get = () => worker.fetch(new Request(url), settings, createExecutionContext());
+  const page = await get();
+  expect(page.status).toBe(200);
+  const html = await page.text();
+  expect(html).toContain("public-test-key");
+  expect(html).toContain('action: "account"');
+  expect(html).not.toMatch(/fixture-secret|<form|<input|document.cookie|fetch\(|localStorage|\/api\/auth\//);
+  expect(page.headers.get("set-cookie")).toBeNull();
+  expect(page.headers.get("cache-control")).toBe("no-store");
+  const csp = page.headers.get("content-security-policy")!;
+  expect(csp).toContain("frame-ancestors 'none'");
+  expect(csp).toContain("form-action 'none'");
+  expect(csp).toContain("frame-src https://challenges.cloudflare.com");
+  expect(csp).not.toBe((await get()).headers.get("content-security-policy"));
+  const misconfigured = { ...settings, TURNSTILE_SECRET: "" };
+  expect((await worker.fetch(new Request(url), misconfigured, createExecutionContext())).status).toBe(503);
+  expect((await worker.fetch(new Request(url, { method:"POST" }), settings, createExecutionContext())).status).toBe(404);
+});

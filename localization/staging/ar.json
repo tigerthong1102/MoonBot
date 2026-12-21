@@ -1,5 +1,5 @@
 {
-  "source": "e47e517c5d68f5d4041eb772222184eacd32f7160feefd2391314fe277074df6",
+  "source": "5382ee7943a046d86620bdb0e7a84cf9133389be8732ff67c324adb9befc683b",
   "desktop": {
     "brand.slogan": "أنشئ فريق الذكاء الاصطناعي الخاص بك",
     "native.accountChat.deviceLogin": "إنشاء حساب أو تسجيل الدخول",
@@ -117,6 +117,10 @@
     "mobile_import_text_failed": "تعذّرت قراءة هذا الملف.",
     "mobile_computer_options": "يمكنك استخدام كمبيوتر متصل، بما في ذلك كمبيوتر سحابي، أو تنزيل StartupBot Desktop.",
     "mobile_copy_link": "نسخ الرابط",
-    "mobile_computer_needed": "تتطلب هذه المهمة كمبيوترًا."
+    "mobile_computer_needed": "تتطلب هذه المهمة كمبيوترًا.",
+    "mobile_native_factor": "رمز تطبيق المصادقة",
+    "mobile_native_credentials": "تحقق من بريدك الإلكتروني وكلمة المرور.",
+    "mobile_native_password": "كلمة المرور",
+    "mobile_native_retry": "إعادة المحاولة"
   }
 }

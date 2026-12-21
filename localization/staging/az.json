@@ -1,5 +1,5 @@
 {
-  "source": "e47e517c5d68f5d4041eb772222184eacd32f7160feefd2391314fe277074df6",
+  "source": "5382ee7943a046d86620bdb0e7a84cf9133389be8732ff67c324adb9befc683b",
   "desktop": {
     "brand.slogan": "Öz AI komandanızı yaradın",
     "native.accountChat.deviceLogin": "Qeydiyyatdan keç və ya daxil ol",
@@ -117,6 +117,10 @@
     "mobile_import_text_failed": "Bu faylı oxumaq mümkün olmadı.",
     "mobile_computer_options": "Qoşulmuş kompüterdən (o cümlədən bulud kompüterindən) istifadə edə və ya StartupBot Desktop tətbiqini endirə bilərsiniz.",
     "mobile_copy_link": "Keçidi kopyala",
-    "mobile_computer_needed": "Bu tapşırığı yerinə yetirmək üçün kompüter lazımdır."
+    "mobile_computer_needed": "Bu tapşırığı yerinə yetirmək üçün kompüter lazımdır.",
+    "mobile_native_factor": "Autentifikator kodu",
+    "mobile_native_credentials": "E-poçt ünvanınızı və parolunuzu yoxlayın.",
+    "mobile_native_password": "Parol",
+    "mobile_native_retry": "Yenidən cəhd et"
   }
 }

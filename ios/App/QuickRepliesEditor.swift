@@ -23,14 +23,14 @@ struct QuickRepliesEditor: View {
                     } label: {
                         HStack(spacing: 12) {
                             Image(systemName: reply.icon)
-                                .font(.system(size: 13, weight: .semibold))
+                                .font(CompanionType.detail.weight(.semibold))
                                 .foregroundStyle(Color.accentColor)
                                 .frame(width: 22)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(reply.title)
-                                    .font(.body)
+                                    .font(CompanionType.content)
                                 Text(reply.prompt)
-                                    .font(.caption)
+                                    .font(CompanionType.detail)
                                     .foregroundStyle(Color.secondary)
                                     .lineLimit(1)
                             }
@@ -76,6 +76,7 @@ struct QuickRepliesEditor: View {
             }
         }
         .navigationTitle("Quick Replies")
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar { EditButton() }
         .sheet(item: $editing) { reply in
             QuickReplyForm(reply: reply) { updated in
@@ -133,7 +134,7 @@ private struct QuickReplyForm: View {
                                 Haptics.selection()
                             } label: {
                                 Image(systemName: icon)
-                                    .font(.system(size: 16, weight: .semibold))
+                                    .font(CompanionType.content.weight(.semibold))
                                     .frame(width: 38, height: 34)
                                     .foregroundStyle(reply.icon == icon ? Color.white : Color.accentColor)
                                     .background(

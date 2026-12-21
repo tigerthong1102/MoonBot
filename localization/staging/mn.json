@@ -1,5 +1,5 @@
 {
-  "source": "e47e517c5d68f5d4041eb772222184eacd32f7160feefd2391314fe277074df6",
+  "source": "5382ee7943a046d86620bdb0e7a84cf9133389be8732ff67c324adb9befc683b",
   "desktop": {
     "brand.slogan": "Өөрийн AI багаа бүрдүүлээрэй",
     "native.accountChat.deviceLogin": "Бүртгүүлэх эсвэл нэвтрэх",
@@ -117,6 +117,10 @@
     "mobile_import_text_failed": "Энэ файлыг уншиж чадсангүй.",
     "mobile_computer_options": "Та холбогдсон компьютер (үүлэн компьютер ч байж болно) ашиглах эсвэл StartupBot Desktop аппыг татаж авах боломжтой.",
     "mobile_copy_link": "Холбоос хуулах",
-    "mobile_computer_needed": "Энэ даалгаврыг гүйцэтгэхэд компьютер хэрэгтэй."
+    "mobile_computer_needed": "Энэ даалгаврыг гүйцэтгэхэд компьютер хэрэгтэй.",
+    "mobile_native_factor": "Баталгаажуулагчийн код",
+    "mobile_native_credentials": "Имэйл хаяг, нууц үгээ шалгана уу.",
+    "mobile_native_password": "Нууц үг",
+    "mobile_native_retry": "Дахин оролдох"
   }
 }

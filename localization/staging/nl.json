@@ -1,5 +1,5 @@
 {
-  "source": "e47e517c5d68f5d4041eb772222184eacd32f7160feefd2391314fe277074df6",
+  "source": "5382ee7943a046d86620bdb0e7a84cf9133389be8732ff67c324adb9befc683b",
   "desktop": {
     "brand.slogan": "Stel je eigen AI-team samen",
     "native.accountChat.deviceLogin": "Account aanmaken of inloggen",
@@ -117,6 +117,10 @@
     "mobile_import_text_failed": "Dit bestand kon niet worden gelezen.",
     "mobile_computer_options": "Je kunt een verbonden computer gebruiken, ook een cloud-pc, of StartupBot Desktop downloaden.",
     "mobile_copy_link": "Link kopiëren",
-    "mobile_computer_needed": "Voor deze taak heb je een computer nodig."
+    "mobile_computer_needed": "Voor deze taak heb je een computer nodig.",
+    "mobile_native_factor": "Code uit de verificatie-app",
+    "mobile_native_credentials": "Controleer je e-mailadres en wachtwoord.",
+    "mobile_native_password": "Wachtwoord",
+    "mobile_native_retry": "Opnieuw proberen"
   }
 }

@@ -1,5 +1,5 @@
 {
-  "source": "e47e517c5d68f5d4041eb772222184eacd32f7160feefd2391314fe277074df6",
+  "source": "5382ee7943a046d86620bdb0e7a84cf9133389be8732ff67c324adb9befc683b",
   "desktop": {
     "brand.slogan": "আপনার এআই দল গড়ুন",
     "native.accountChat.deviceLogin": "অ্যাকাউন্ট খুলুন বা সাইন ইন করুন",
@@ -117,6 +117,10 @@
     "mobile_import_text_failed": "এই ফাইলটি পড়া যায়নি।",
     "mobile_computer_options": "সংযুক্ত কম্পিউটার (যেমন ক্লাউড পিসি) ব্যবহার করতে পারেন অথবা StartupBot Desktop ডাউনলোড করতে পারেন।",
     "mobile_copy_link": "লিঙ্ক কপি করুন",
-    "mobile_computer_needed": "এই কাজের জন্য কম্পিউটার প্রয়োজন।"
+    "mobile_computer_needed": "এই কাজের জন্য কম্পিউটার প্রয়োজন।",
+    "mobile_native_factor": "অথেন্টিকেটর অ্যাপের কোড",
+    "mobile_native_credentials": "ইমেল ও পাসওয়ার্ড যাচাই করুন।",
+    "mobile_native_password": "পাসওয়ার্ড",
+    "mobile_native_retry": "আবার চেষ্টা করুন"
   }
 }

@@ -52,7 +52,7 @@ fun MarkdownText(
 ) {
     val blocks = Markdown.blocks(source, preserveLineBreaks)
     CompositionLocalProvider(LocalLinkOpener provides openLink) {
-        Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(CompanionSpacing.row)) {
             blocks.forEachIndexed { index, block ->
                 MarkdownBlockView(block, tail = caret && index == blocks.lastIndex)
             }
@@ -67,16 +67,17 @@ private fun MarkdownBlockView(block: MarkdownBlock, tail: Boolean) {
     val muted = secondaryTint
     when (block) {
         is MarkdownBlock.Paragraph ->
-            Text(inline(block.text, tail, muted), fontSize = 17.sp)
+            Text(inline(block.text, tail, muted), fontSize = CompanionType.content)
 
         is MarkdownBlock.Heading ->
             Text(
                 text = inline(block.text, tail, muted),
                 fontSize = when {
-                    block.level <= 1 -> 21.sp
-                    block.level == 2 -> 19.sp
-                    else -> 17.sp
+                    block.level <= 1 -> CompanionType.documentTitle
+                    block.level == 2 -> CompanionType.title
+                    else -> CompanionType.content
                 },
+                lineHeight = if (block.level <= 1) 26.sp else 24.sp,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.padding(top = 2.dp),
             )
@@ -96,7 +97,7 @@ private fun MarkdownBlockView(block: MarkdownBlock, tail: Boolean) {
                         .fillMaxHeight()
                         .background(muted.copy(alpha = 0.4f), RoundedCornerShape(1.5.dp)),
                 )
-                Text(inline(block.text, tail, muted), fontSize = 17.sp, color = muted)
+                Text(inline(block.text, tail, muted), fontSize = CompanionType.content, color = muted)
             }
 
         is MarkdownBlock.Code ->
@@ -110,7 +111,7 @@ private fun MarkdownBlockView(block: MarkdownBlock, tail: Boolean) {
                 block.language?.takeIf { it.isNotEmpty() }?.let {
                     Text(
                         text = it,
-                        fontSize = 11.sp,
+                        fontSize = CompanionType.detail,
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Medium,
                         color = muted,
@@ -126,7 +127,7 @@ private fun MarkdownBlockView(block: MarkdownBlock, tail: Boolean) {
                         append(block.text)
                         appendCaret(tail, muted)
                     },
-                    fontSize = 14.sp,
+                    fontSize = CompanionType.detail,
                     fontFamily = FontFamily.Monospace,
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                 )
@@ -145,11 +146,11 @@ private fun MarkerRow(symbol: String, indent: Int, text: String, tail: Boolean, 
     ) {
         Text(
             text = symbol,
-            fontSize = 17.sp,
+            fontSize = CompanionType.content,
             color = muted,
             modifier = Modifier.widthIn(min = 16.dp),
         )
-        Text(inline(text, tail, muted), fontSize = 17.sp)
+        Text(inline(text, tail, muted), fontSize = CompanionType.content)
     }
 }
 

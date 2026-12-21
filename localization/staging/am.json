@@ -1,5 +1,5 @@
 {
-  "source": "e47e517c5d68f5d4041eb772222184eacd32f7160feefd2391314fe277074df6",
+  "source": "5382ee7943a046d86620bdb0e7a84cf9133389be8732ff67c324adb9befc683b",
   "desktop": {
     "brand.slogan": "የራስዎን የAI ቡድን ይገንቡ",
     "native.accountChat.deviceLogin": "ይመዝገቡ ወይም ይግቡ",
@@ -117,6 +117,10 @@
     "mobile_import_text_failed": "ይህን ፋይል ማንበብ አልተቻለም።",
     "mobile_computer_options": "የተገናኘ ኮምፒውተር (የክላውድ ኮምፒውተርን ጨምሮ) መጠቀም ወይም StartupBot Desktop ማውረድ ይችላሉ።",
     "mobile_copy_link": "አገናኝ መቅዳት",
-    "mobile_computer_needed": "ለዚህ ተግባር ኮምፒውተር ያስፈልጋል።"
+    "mobile_computer_needed": "ለዚህ ተግባር ኮምፒውተር ያስፈልጋል።",
+    "mobile_native_factor": "የማረጋገጫ መተግበሪያ ኮድ",
+    "mobile_native_credentials": "ኢሜይልዎን እና የይለፍ ቃልዎን ያረጋግጡ።",
+    "mobile_native_password": "የይለፍ ቃል",
+    "mobile_native_retry": "እንደገና ይሞክሩ"
   }
 }

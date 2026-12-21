@@ -1,5 +1,5 @@
 {
-  "source": "e47e517c5d68f5d4041eb772222184eacd32f7160feefd2391314fe277074df6",
+  "source": "5382ee7943a046d86620bdb0e7a84cf9133389be8732ff67c324adb9befc683b",
   "desktop": {
     "brand.slogan": "Bina pasukan AI anda",
     "native.accountChat.deviceLogin": "Daftar atau log masuk",
@@ -117,6 +117,10 @@
     "mobile_import_text_failed": "Fail ini tidak dapat dibaca.",
     "mobile_computer_options": "Anda boleh menggunakan komputer yang disambungkan, termasuk PC awan, atau memuat turun StartupBot Desktop.",
     "mobile_copy_link": "Salin pautan",
-    "mobile_computer_needed": "Tugas ini memerlukan komputer."
+    "mobile_computer_needed": "Tugas ini memerlukan komputer.",
+    "mobile_native_factor": "Kod aplikasi pengesah",
+    "mobile_native_credentials": "Semak e-mel dan kata laluan anda.",
+    "mobile_native_password": "Kata laluan",
+    "mobile_native_retry": "Cuba lagi"
   }
 }

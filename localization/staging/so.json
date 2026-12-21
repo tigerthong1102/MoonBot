@@ -1,5 +1,5 @@
 {
-  "source": "e47e517c5d68f5d4041eb772222184eacd32f7160feefd2391314fe277074df6",
+  "source": "5382ee7943a046d86620bdb0e7a84cf9133389be8732ff67c324adb9befc683b",
   "desktop": {
     "brand.slogan": "Dhis kooxdaada AI",
     "native.accountChat.deviceLogin": "Isdiiwaangeli ama soo gal",
@@ -117,6 +117,10 @@
     "mobile_import_text_failed": "Faylkan lama akhrin karin.",
     "mobile_computer_options": "Waxaad isticmaali kartaa kombiyuutar ku xiran (oo uu ku jiro kombiyuutar daruureed) ama waxaad soo dejisan kartaa StartupBot Desktop.",
     "mobile_copy_link": "Nuqul ka samee xiriiriyaha",
-    "mobile_computer_needed": "Hawshan waxay u baahan tahay kombiyuutar."
+    "mobile_computer_needed": "Hawshan waxay u baahan tahay kombiyuutar.",
+    "mobile_native_factor": "Koodhka abka xaqiijinta",
+    "mobile_native_credentials": "Hubi iimaylkaaga iyo eraygaaga sirta ah.",
+    "mobile_native_password": "Erayga sirta ah",
+    "mobile_native_retry": "Mar kale isku day"
   }
 }

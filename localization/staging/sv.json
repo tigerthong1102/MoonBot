@@ -1,5 +1,5 @@
 {
-  "source": "e47e517c5d68f5d4041eb772222184eacd32f7160feefd2391314fe277074df6",
+  "source": "5382ee7943a046d86620bdb0e7a84cf9133389be8732ff67c324adb9befc683b",
   "desktop": {
     "brand.slogan": "Bygg ditt eget AI-team",
     "native.accountChat.deviceLogin": "Skapa konto eller logga in",
@@ -117,6 +117,10 @@
     "mobile_import_text_failed": "Det gick inte att läsa den här filen.",
     "mobile_computer_options": "Du kan använda en ansluten dator, även en molndator, eller ladda ner StartupBot Desktop.",
     "mobile_copy_link": "Kopiera länk",
-    "mobile_computer_needed": "Den här uppgiften kräver en dator."
+    "mobile_computer_needed": "Den här uppgiften kräver en dator.",
+    "mobile_native_factor": "Kod från autentiseringsappen",
+    "mobile_native_credentials": "Kontrollera din e-postadress och ditt lösenord.",
+    "mobile_native_password": "Lösenord",
+    "mobile_native_retry": "Försök igen"
   }
 }

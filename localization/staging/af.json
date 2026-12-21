@@ -1,5 +1,5 @@
 {
-  "source": "e47e517c5d68f5d4041eb772222184eacd32f7160feefd2391314fe277074df6",
+  "source": "5382ee7943a046d86620bdb0e7a84cf9133389be8732ff67c324adb9befc683b",
   "desktop": {
     "brand.slogan": "Bou jou KI-span",
     "native.accountChat.deviceLogin": "Registreer of meld aan",
@@ -117,6 +117,10 @@
     "mobile_import_text_failed": "Hierdie lêer kon nie gelees word nie.",
     "mobile_computer_options": "Jy kan ’n gekoppelde rekenaar (ook ’n wolkrekenaar) gebruik of StartupBot Desktop aflaai.",
     "mobile_copy_link": "Kopieer skakel",
-    "mobile_computer_needed": "Jy het ’n rekenaar nodig vir hierdie taak."
+    "mobile_computer_needed": "Jy het ’n rekenaar nodig vir hierdie taak.",
+    "mobile_native_factor": "Kode uit staafprogram",
+    "mobile_native_credentials": "Gaan jou e-posadres en wagwoord na.",
+    "mobile_native_password": "Wagwoord",
+    "mobile_native_retry": "Probeer weer"
   }
 }

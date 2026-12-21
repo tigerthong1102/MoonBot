@@ -1,5 +1,5 @@
 {
-  "source": "e47e517c5d68f5d4041eb772222184eacd32f7160feefd2391314fe277074df6",
+  "source": "5382ee7943a046d86620bdb0e7a84cf9133389be8732ff67c324adb9befc683b",
   "desktop": {
     "brand.slogan": "Unda timu yako ya AI",
     "native.accountChat.deviceLogin": "Fungua akaunti au ingia",
@@ -117,6 +117,10 @@
     "mobile_import_text_failed": "Haikuwezekana kusoma faili hili.",
     "mobile_computer_options": "Unaweza kutumia kompyuta iliyounganishwa, ikiwemo kompyuta ya wingu, au kupakua StartupBot Desktop.",
     "mobile_copy_link": "Nakili kiungo",
-    "mobile_computer_needed": "Kazi hii inahitaji kompyuta."
+    "mobile_computer_needed": "Kazi hii inahitaji kompyuta.",
+    "mobile_native_factor": "Msimbo wa programu ya uthibitishaji",
+    "mobile_native_credentials": "Angalia barua pepe na nenosiri lako.",
+    "mobile_native_password": "Nenosiri",
+    "mobile_native_retry": "Jaribu tena"
   }
 }

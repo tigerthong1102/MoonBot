@@ -136,9 +136,9 @@ struct NewSectionSheet: View {
 
             VStack(alignment: .leading, spacing: 6) {
                 Text("Swipe a section together")
-                    .font(.system(size: 24, weight: .bold, design: .rounded))
+                    .font(CompanionType.title)
                 Text("Touch a bot, then glide. Pause briefly on each bot until it clicks.")
-                    .font(.system(size: 15))
+                    .font(CompanionType.content)
                     .foregroundStyle(Color.secondary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -148,7 +148,7 @@ struct NewSectionSheet: View {
 
             HStack {
                 Text(selection.selectedIDs.isEmpty ? "Choose bots" : "\(selection.selectedIDs.count) selected")
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(CompanionType.content.weight(.semibold))
                     .foregroundStyle(Color.secondary)
                 Spacer()
                 let selectableCount = min(bots.count, maximumBotsPerSection)
@@ -160,7 +160,7 @@ struct NewSectionSheet: View {
                     }
                     selectionFeedback += 1
                 }
-                .font(.system(size: 14, weight: .semibold))
+                .font(CompanionType.content.weight(.semibold))
                 .disabled(bots.isEmpty || selection.isDragging)
             }
             .padding(.horizontal, 20)
@@ -172,7 +172,7 @@ struct NewSectionSheet: View {
                         ? "100 selected — that’s the section limit."
                         : "Choose up to 100 bots for one section."
                 )
-                .font(.system(size: 12, weight: .medium))
+                .font(CompanionType.detail.weight(.medium))
                 .foregroundStyle(Color.secondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 20)
@@ -194,7 +194,7 @@ struct NewSectionSheet: View {
             VStack(spacing: 8) {
                 if selection.selectedIDs.isEmpty {
                     Text("Tap bots individually, or hold and swipe through the grid.")
-                        .font(.system(size: 13))
+                        .font(CompanionType.detail)
                         .foregroundStyle(Color.secondary)
                 }
                 Button {
@@ -203,7 +203,7 @@ struct NewSectionSheet: View {
                     nameFocused = true
                 } label: {
                     Text("Continue with \(selection.selectedIDs.count) bots")
-                        .font(.system(size: 17, weight: .semibold))
+                        .font(CompanionType.title)
                         .frame(maxWidth: .infinity)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(minHeight: 52)
@@ -278,7 +278,7 @@ struct NewSectionSheet: View {
 
                 VStack(spacing: 3) {
                     Text(bot.name)
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(CompanionType.content.weight(.semibold))
                         .foregroundStyle(Color.primary)
                         .lineLimit(1)
                     Text(botContext(bot))
@@ -435,15 +435,15 @@ struct NewSectionSheet: View {
                     step = .bots
                 } label: {
                     Label("Back to bots", systemImage: "chevron.left")
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(CompanionType.content.weight(.semibold))
                 }
                 .disabled(saving)
 
                 VStack(alignment: .leading, spacing: 7) {
                     Text("What should this section be called?")
-                        .font(.system(size: 24, weight: .bold, design: .rounded))
+                        .font(CompanionType.title)
                     Text("It will appear on both this device and your computer.")
-                        .font(.system(size: 15))
+                        .font(CompanionType.content)
                         .foregroundStyle(Color.secondary)
                 }
 
@@ -474,14 +474,14 @@ struct NewSectionSheet: View {
                     Text("\(trimmedName.utf16.count)/60")
                         .foregroundStyle(trimmedName.utf16.count > 60 ? Color.red : Color.secondary)
                 }
-                .font(.system(size: 13, weight: .medium))
+                .font(CompanionType.detail.weight(.medium))
 
                 if hasChiefConflict {
                     Label(
                         "A section can have one Chief. Go back and choose one Chief, or use a section without one.",
                         systemImage: "person.crop.circle.badge.exclamationmark"
                     )
-                    .font(.system(size: 13, weight: .medium))
+                    .font(CompanionType.detail.weight(.medium))
                     .foregroundStyle(.primary)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(12)
@@ -494,13 +494,13 @@ struct NewSectionSheet: View {
                         "Pinned bots stay in Pinned until you unpin them.",
                         systemImage: "pin.fill"
                     )
-                    .font(.system(size: 13, weight: .medium))
+                    .font(CompanionType.detail.weight(.medium))
                     .foregroundStyle(Color.secondary)
                 }
 
                 VStack(alignment: .leading, spacing: 10) {
                     Text("\(selection.selectedIDs.count) bots")
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(CompanionType.content.weight(.semibold))
                         .foregroundStyle(Color.secondary)
                     selectedBotChips
                 }
@@ -512,7 +512,7 @@ struct NewSectionSheet: View {
                 HStack(spacing: 8) {
                     if saving { ProgressView().tint(.white) }
                     Text(saving ? "Creating…" : (joinsExistingSection ? "Add to section" : "Create section"))
-                        .font(.system(size: 17, weight: .semibold))
+                        .font(CompanionType.title)
                 }
                 .frame(maxWidth: .infinity)
                 .fixedSize(horizontal: false, vertical: true)
@@ -536,7 +536,7 @@ struct NewSectionSheet: View {
                     HStack(spacing: 7) {
                         BotAvatarView(bot: bot, size: 26, animated: false)
                         Text("\(index + 1). \(bot.name)")
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(CompanionType.detail.weight(.semibold))
                             .lineLimit(1)
                         Spacer(minLength: 0)
                     }
@@ -582,9 +582,9 @@ struct NewSectionSheet: View {
                 .foregroundStyle(Color.green)
             VStack(alignment: .leading, spacing: 2) {
                 Text("\(name) is ready")
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(CompanionType.content.weight(.semibold))
                 Text("Swipe another section together, or tap Done.")
-                    .font(.system(size: 12))
+                    .font(CompanionType.detail)
                     .foregroundStyle(Color.secondary)
             }
             Spacer()

@@ -1,5 +1,5 @@
 {
-  "source": "e47e517c5d68f5d4041eb772222184eacd32f7160feefd2391314fe277074df6",
+  "source": "5382ee7943a046d86620bdb0e7a84cf9133389be8732ff67c324adb9befc683b",
   "desktop": {
     "brand.slogan": "შექმენით თქვენი AI გუნდი",
     "native.accountChat.deviceLogin": "რეგისტრაცია ან შესვლა",
@@ -117,6 +117,10 @@
     "mobile_import_text_failed": "ამ ფაილის წაკითხვა ვერ მოხერხდა.",
     "mobile_computer_options": "შეგიძლიათ გამოიყენოთ დაკავშირებული კომპიუტერი (მათ შორის ღრუბლოვანი კომპიუტერი) ან ჩამოტვირთოთ StartupBot Desktop.",
     "mobile_copy_link": "ბმულის კოპირება",
-    "mobile_computer_needed": "ამ დავალების შესასრულებლად საჭიროა კომპიუტერი."
+    "mobile_computer_needed": "ამ დავალების შესასრულებლად საჭიროა კომპიუტერი.",
+    "mobile_native_factor": "ავთენტიფიკატორის კოდი",
+    "mobile_native_credentials": "შეამოწმეთ ელფოსტა და პაროლი.",
+    "mobile_native_password": "პაროლი",
+    "mobile_native_retry": "ხელახლა ცდა"
   }
 }

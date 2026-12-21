@@ -1,5 +1,5 @@
 {
-  "source": "e47e517c5d68f5d4041eb772222184eacd32f7160feefd2391314fe277074df6",
+  "source": "5382ee7943a046d86620bdb0e7a84cf9133389be8732ff67c324adb9befc683b",
   "desktop": {
     "brand.slogan": "د مصنوعي ځیرکتیا خپله ډله جوړه کړئ",
     "native.accountChat.deviceLogin": "کارن حساب جوړ کړئ یا ننوځئ",
@@ -117,6 +117,10 @@
     "mobile_import_text_failed": "دا فایل مو ونه شو لوستلی.",
     "mobile_computer_options": "تاسو کولی شئ له نښلول شوي کمپیوټر (د کلاوډ کمپیوټر په ګډون) څخه کار واخلئ یا StartupBot Desktop ډاونلوډ کړئ.",
     "mobile_copy_link": "لینک کاپي کړئ",
-    "mobile_computer_needed": "د دې کار لپاره کمپیوټر ته اړتیا ده."
+    "mobile_computer_needed": "د دې کار لپاره کمپیوټر ته اړتیا ده.",
+    "mobile_native_factor": "د تایید اپلېکېشن کوډ",
+    "mobile_native_credentials": "خپل برېښنالیک او پټنوم وګورئ.",
+    "mobile_native_password": "پټنوم",
+    "mobile_native_retry": "بیا هڅه وکړئ"
   }
 }

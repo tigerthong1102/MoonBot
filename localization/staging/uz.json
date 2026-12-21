@@ -1,5 +1,5 @@
 {
-  "source": "e47e517c5d68f5d4041eb772222184eacd32f7160feefd2391314fe277074df6",
+  "source": "5382ee7943a046d86620bdb0e7a84cf9133389be8732ff67c324adb9befc683b",
   "desktop": {
     "brand.slogan": "Oʻz AI jamoangizni tuzing",
     "native.accountChat.deviceLogin": "Roʻyxatdan oʻtish yoki kirish",
@@ -117,6 +117,10 @@
     "mobile_import_text_failed": "Bu faylni oʻqib boʻlmadi.",
     "mobile_computer_options": "Ulangan kompyuterdan (jumladan, bulutli kompyuterdan) foydalanishingiz yoki StartupBot Desktop ilovasini yuklab olishingiz mumkin.",
     "mobile_copy_link": "Havolani nusxalash",
-    "mobile_computer_needed": "Bu vazifani bajarish uchun kompyuter kerak."
+    "mobile_computer_needed": "Bu vazifani bajarish uchun kompyuter kerak.",
+    "mobile_native_factor": "Autentifikator kodi",
+    "mobile_native_credentials": "Email va parolingizni tekshiring.",
+    "mobile_native_password": "Parol",
+    "mobile_native_retry": "Qayta urinish"
   }
 }

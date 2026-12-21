@@ -1,0 +1,157 @@
+package com.openmausbot.companion.ui
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.openmausbot.companion.R
+import com.openmausbot.companion.core.CompanionClient
+import com.openmausbot.companion.core.Connection
+import java.util.UUID
+
+@Composable
+internal fun AccountWelcome(
+    connection: Connection, onConnect: () -> Unit, onSkip: (() -> Unit)? = null,
+    header: @Composable () -> Unit, footer: @Composable () -> Unit = {},
+) {
+    val attempt = rememberSaveable { UUID.randomUUID().toString() }
+    val requests: MobileCodeRequestModel = viewModel()
+    MobileEmailLogin(connection, null, { CompanionClient(connection, null).startMobileDevice(it) },
+        requests, attempt, { _, body, confirm, _ ->
+            LoginViewport(Modifier.fillMaxSize(), confirm = confirm) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = CompanionSpacing.small),
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    header()
+                    val shape = RoundedCornerShape(CompanionSpacing.section)
+                    Box(Modifier.widthIn(max = 460.dp).fillMaxWidth().background(MaterialTheme.colorScheme.surface, shape)
+                        .border(2.dp, Color(0xFF409EFA), shape)) {
+                        Column(Modifier.padding(horizontal = CompanionSpacing.section, vertical = CompanionSpacing.section), horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Image(painterResource(R.drawable.startupbot_logo), null, Modifier.size(CompanionSpacing.primaryControl))
+                            Text(stringResource(R.string.ui_startupbot), fontSize = CompanionType.title, fontWeight = FontWeight.SemiBold)
+                            Text(stringResource(R.string.ui_onboardingcopy_welcome_subtitle),
+                                textAlign = TextAlign.Center, fontSize = CompanionType.content, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            body()
+                        }
+                        if (onSkip != null) {
+                            IconButton(onClick = onSkip, modifier = Modifier.align(Alignment.TopEnd)) {
+                                Icon(Icons.Filled.Close, stringResource(R.string.ui_not_now))
+                            }
+                        }
+                    }
+                    footer()
+                }
+            }
+        }, onConnect = onConnect) { requests.reset(attempt) }
+}
+
+private data class Provider(val name: String, val mark: Int? = null, val color: Color = Color.Unspecified)
+private val providers = listOf(
+    listOf(Provider("ChatGPT", R.drawable.provider_chatgpt), Provider("Claude", R.drawable.provider_claude, Color(0xFFDB704D)),
+        Provider("Gemini", R.drawable.provider_gemini)),
+    listOf(Provider("OpenRouter", R.drawable.provider_openrouter), Provider("Grok", R.drawable.provider_grok),
+        Provider("DeepSeek", R.drawable.provider_deepseek, Color(0xFF4376FF))),
+)
+private val catalog = providers.flatten().map { it.name } + listOf(
+    "MiniMax", "Mistral", "Qwen Code", "Kimi", "Groq",
+    "Z.ai", "OpenAI", "GitHub Copilot", "Antigravity", "Cerebras",
+    "Cline", "Command Code", "Devin", "Droid", "Fireworks AI",
+    "Greenference", "Grok Build", "Hermes Agent", "Kiro", "Meta",
+    "Mistral Vibe", "ModelGo", "Muse Code", "OMP", "OpenCode Go",
+    "OpenCode Zen", "Pi", "Qoder CLI", "Wallaby", "OpenAI-compatible",
+)
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun ProviderChoices(connect: () -> Unit, signIn: () -> Unit) {
+    var more by rememberSaveable { mutableStateOf(false) }
+    var selected by remember { mutableStateOf<String?>(null) }
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(stringResource(R.string.ui_login_connect_with), style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = CompanionSpacing.tight))
+        for (row in providers) {
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(CompanionSpacing.tight, Alignment.CenterHorizontally)) {
+                for (provider in row) {
+                    OutlinedButton(onClick = { selected = provider.name },
+                        modifier = Modifier.defaultMinSize(minHeight = CompanionSpacing.compactControl),
+                        contentPadding = PaddingValues(horizontal = CompanionSpacing.small, vertical = CompanionSpacing.tight)) {
+                        val ink = MaterialTheme.colorScheme.onSurface
+                        provider.mark?.let {
+                            Icon(painterResource(it), null, Modifier.size(14.dp),
+                                tint = if (provider.color == Color.Unspecified) ink else provider.color)
+                            Spacer(Modifier.width(CompanionSpacing.tight))
+                        }
+                        Text(provider.name, color = ink, fontSize = CompanionType.detail)
+                    }
+                }
+            }
+        }
+        TextButton(onClick = { more = true }) {
+            Text(stringResource(R.string.ui_login_see_more), style = MaterialTheme.typography.bodySmall)
+        }
+        Button(onClick = connect, modifier = Modifier.fillMaxWidth().heightIn(min = CompanionSpacing.primaryControl),
+            shape = RoundedCornerShape(CompanionSpacing.row),
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0A5CC7), contentColor = Color.White)) {
+            Icon(painterResource(R.drawable.account_laptop), null, Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.ui_onboardingcopy_welcome_connect), fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center, fontSize = CompanionType.content)
+        }
+    }
+    if (more) {
+        var query by rememberSaveable { mutableStateOf("") }
+        AlertDialog(onDismissRequest = { more = false },
+            title = { Text(stringResource(R.string.ui_login_connect_with), fontSize = CompanionType.title) },
+            text = {
+                Column {
+                    OutlinedTextField(query, { query = it }, label = { Text(stringResource(R.string.ui_search)) },
+                        singleLine = true, modifier = Modifier.fillMaxWidth())
+                    LazyColumn(Modifier.heightIn(max = 420.dp)) {
+                        items(catalog.filter { it.contains(query.trim(), ignoreCase = true) }, key = { it }) { name ->
+                            TextButton(onClick = { selected = name; more = false }, modifier = Modifier.fillMaxWidth()) {
+                                Text(name, textAlign = TextAlign.Start, modifier = Modifier.fillMaxWidth())
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { more = false }) { Text(stringResource(android.R.string.cancel)) }
+            })
+    }
+    selected?.let { provider ->
+        AlertDialog(onDismissRequest = { selected = null }, title = { Text(provider) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    if (provider == "OpenRouter") {
+                        Text(stringResource(R.string.ui_settings) + " → OpenRouter")
+                        TextButton(onClick = { selected = null; signIn() }) { Text(stringResource(R.string.mobile_device_login)) }
+                    }
+                    ComputerHelp("onboarding")
+                }
+            },
+            confirmButton = { TextButton(onClick = { selected = null; connect() }) {
+                Text(stringResource(R.string.ui_onboardingcopy_welcome_connect), fontWeight = FontWeight.Bold)
+            } },
+            dismissButton = { TextButton(onClick = { selected = null }) { Text(stringResource(android.R.string.cancel)) } })
+    }
+}

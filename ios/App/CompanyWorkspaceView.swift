@@ -61,6 +61,7 @@ struct CompanyWorkspaceView: View {
             }
             .disabled(busy)
             .navigationTitle("My company")
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     if editing {

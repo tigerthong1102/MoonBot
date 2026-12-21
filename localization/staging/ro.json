@@ -1,5 +1,5 @@
 {
-  "source": "e47e517c5d68f5d4041eb772222184eacd32f7160feefd2391314fe277074df6",
+  "source": "5382ee7943a046d86620bdb0e7a84cf9133389be8732ff67c324adb9befc683b",
   "desktop": {
     "brand.slogan": "Creează-ți propria echipă de agenți AI",
     "native.accountChat.deviceLogin": "Creează un cont sau conectează-te",
@@ -117,6 +117,10 @@
     "mobile_import_text_failed": "Nu am putut citi acest fișier.",
     "mobile_computer_options": "Poți folosi un computer conectat, inclusiv un PC în cloud, sau poți descărca StartupBot Desktop.",
     "mobile_copy_link": "Copiază linkul",
-    "mobile_computer_needed": "Ai nevoie de un computer pentru această sarcină."
+    "mobile_computer_needed": "Ai nevoie de un computer pentru această sarcină.",
+    "mobile_native_factor": "Cod din aplicația de autentificare",
+    "mobile_native_credentials": "Verifică adresa de e-mail și parola.",
+    "mobile_native_password": "Parolă",
+    "mobile_native_retry": "Încearcă din nou"
   }
 }

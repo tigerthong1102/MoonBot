@@ -1,5 +1,5 @@
 {
-  "source": "e47e517c5d68f5d4041eb772222184eacd32f7160feefd2391314fe277074df6",
+  "source": "5382ee7943a046d86620bdb0e7a84cf9133389be8732ff67c324adb9befc683b",
   "desktop": {
     "brand.slogan": "Garee AI keessan ijaaraa",
     "native.accountChat.deviceLogin": "Galmaaʼaa ykn herrega keessan seenaa",
@@ -117,6 +117,10 @@
     "mobile_import_text_failed": "Faayila kana dubbisuun hin dandaʼamne.",
     "mobile_computer_options": "Kompiitara walqabate (kompiitara duumessaa dabalatee) fayyadamuu ykn StartupBot Desktop buufachuu dandeessu.",
     "mobile_copy_link": "Geessituu garagalchaa",
-    "mobile_computer_needed": "Hojii kanaaf kompiitarri barbaachisa."
+    "mobile_computer_needed": "Hojii kanaaf kompiitarri barbaachisa.",
+    "mobile_native_factor": "Koodii appii mirkaneessaa",
+    "mobile_native_credentials": "Imeelii fi jecha icciitii kee mirkaneessi.",
+    "mobile_native_password": "Jecha icciitii",
+    "mobile_native_retry": "Irra deebi’ii yaali"
   }
 }

@@ -1,5 +1,5 @@
 {
-  "source": "e47e517c5d68f5d4041eb772222184eacd32f7160feefd2391314fe277074df6",
+  "source": "5382ee7943a046d86620bdb0e7a84cf9133389be8732ff67c324adb9befc683b",
   "desktop": {
     "brand.slogan": "Ẹ dá ẹgbẹ́ AI yín sílẹ̀",
     "native.accountChat.deviceLogin": "Ṣí àkọọ́lẹ̀ tàbí wọlé",
@@ -117,6 +117,10 @@
     "mobile_import_text_failed": "A kò lè ka fáìlì yìí.",
     "mobile_computer_options": "Ẹ lè lo kọ̀ǹpútà tí a ti so pọ̀ (títí kan kọ̀ǹpútà orí àwọsánmà) tàbí kí ẹ gba StartupBot Desktop sílẹ̀.",
     "mobile_copy_link": "Da ìjápọ̀ náà kọ",
-    "mobile_computer_needed": "Ẹ nílò kọ̀ǹpútà láti ṣe iṣẹ́ yìí."
+    "mobile_computer_needed": "Ẹ nílò kọ̀ǹpútà láti ṣe iṣẹ́ yìí.",
+    "mobile_native_factor": "Kóòdù àpù ìmúdájú",
+    "mobile_native_credentials": "Ṣàyẹ̀wò ímeèlì àti ọ̀rọ̀ aṣínà rẹ.",
+    "mobile_native_password": "Ọ̀rọ̀ aṣínà",
+    "mobile_native_retry": "Gbìyànjú lẹ́ẹ̀kan sí i"
   }
 }

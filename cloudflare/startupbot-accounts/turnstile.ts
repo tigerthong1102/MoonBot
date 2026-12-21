@@ -5,6 +5,8 @@ const protectedPaths = new Set([
   "/api/auth/email-otp/send-verification-otp",
   "/api/auth/email-otp/request-password-reset",
   "/api/auth/sign-in/email",
+  "/api/auth/mobile/send-code",
+  "/api/auth/mobile/password",
 ]);
 
 export function widgetKey(env: Env & Config) {

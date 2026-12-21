@@ -1,5 +1,5 @@
 {
-  "source": "e47e517c5d68f5d4041eb772222184eacd32f7160feefd2391314fe277074df6",
+  "source": "5382ee7943a046d86620bdb0e7a84cf9133389be8732ff67c324adb9befc683b",
   "desktop": {
     "brand.slogan": "Δημιουργήστε τη δική σας ομάδα AI",
     "native.accountChat.deviceLogin": "Εγγραφή ή σύνδεση",
@@ -117,6 +117,10 @@
     "mobile_import_text_failed": "Δεν ήταν δυνατή η ανάγνωση αυτού του αρχείου.",
     "mobile_computer_options": "Μπορείτε να χρησιμοποιήσετε έναν συνδεδεμένο υπολογιστή, ακόμη και στο cloud, ή να κατεβάσετε το StartupBot Desktop.",
     "mobile_copy_link": "Αντιγραφή συνδέσμου",
-    "mobile_computer_needed": "Για αυτή την εργασία απαιτείται υπολογιστής."
+    "mobile_computer_needed": "Για αυτή την εργασία απαιτείται υπολογιστής.",
+    "mobile_native_factor": "Κωδικός εφαρμογής ελέγχου ταυτότητας",
+    "mobile_native_credentials": "Ελέγξτε το email και τον κωδικό πρόσβασής σας.",
+    "mobile_native_password": "Κωδικός πρόσβασης",
+    "mobile_native_retry": "Δοκιμάστε ξανά"
   }
 }

@@ -1,5 +1,5 @@
 {
-  "source": "e47e517c5d68f5d4041eb772222184eacd32f7160feefd2391314fe277074df6",
+  "source": "5382ee7943a046d86620bdb0e7a84cf9133389be8732ff67c324adb9befc683b",
   "desktop": {
     "brand.slogan": "Sammensæt dit eget AI-team",
     "native.accountChat.deviceLogin": "Opret en konto eller log ind",
@@ -117,6 +117,10 @@
     "mobile_import_text_failed": "Filen kunne ikke læses.",
     "mobile_computer_options": "Du kan bruge en tilsluttet computer, herunder en cloud-pc, eller downloade StartupBot Desktop.",
     "mobile_copy_link": "Kopiér link",
-    "mobile_computer_needed": "Denne opgave kræver en computer."
+    "mobile_computer_needed": "Denne opgave kræver en computer.",
+    "mobile_native_factor": "Kode fra godkendelsesappen",
+    "mobile_native_credentials": "Tjek din e-mail og adgangskode.",
+    "mobile_native_password": "Adgangskode",
+    "mobile_native_retry": "Prøv igen"
   }
 }

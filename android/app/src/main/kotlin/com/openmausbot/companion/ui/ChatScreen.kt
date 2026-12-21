@@ -168,7 +168,7 @@ private fun OpeningThread(onBack: () -> Unit) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 4.dp),
+                .padding(horizontal = CompanionSpacing.row, vertical = CompanionSpacing.tight),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             BackPill(unreadElsewhere = 0, onBack = onBack)
@@ -817,7 +817,7 @@ private fun LoadedChat(
                                 },
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
-                                Text(stringResource(R.string.ui_load_earlier_messages), fontSize = 13.sp)
+                                Text(stringResource(R.string.ui_load_earlier_messages), fontSize = CompanionType.detail)
                             }
                         }
                     }
@@ -831,7 +831,7 @@ private fun LoadedChat(
                                         System.currentTimeMillis(),
                                         locale = LocalConfiguration.current.locales[0],
                                     ),
-                                    fontSize = 13.sp,
+                                    fontSize = CompanionType.detail,
                                     color = secondaryTint,
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -1116,7 +1116,7 @@ private fun ChatHeader(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 4.dp),
+                .padding(horizontal = CompanionSpacing.row, vertical = CompanionSpacing.tight),
             verticalAlignment = Alignment.Top,
         ) {
             BackPill(unreadElsewhere = unreadElsewhere, onBack = onBack)
@@ -1188,7 +1188,7 @@ private fun BackPill(unreadElsewhere: Int, onBack: () -> Unit) {
         if (unreadElsewhere > 0) {
             Text(
                 text = "$unreadElsewhere",
-                fontSize = 13.sp,
+                fontSize = CompanionType.detail,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSecondaryContainer,
                 modifier = Modifier
@@ -1224,7 +1224,7 @@ private fun NamePill(chat: Chat, onOpen: () -> Unit) {
     ) {
         Text(
             text = chat.name,
-            fontSize = 15.sp,
+            fontSize = CompanionType.content,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -1234,7 +1234,7 @@ private fun NamePill(chat: Chat, onOpen: () -> Unit) {
         if (subtitle.isNotEmpty()) {
             Text(
                 text = subtitle,
-                fontSize = 13.sp,
+                fontSize = CompanionType.detail,
                 color = secondaryTint,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -1327,13 +1327,13 @@ private fun BoxScope.PlusSheet(
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
                             text = stringResource(action.title),
-                            fontSize = 18.sp,
+                            fontSize = CompanionType.content,
                             fontWeight = FontWeight.Medium,
                             color = tint.copy(alpha = alpha),
                         )
                         Text(
                             text = action.subject?.let { stringResource(action.subtitle, it) } ?: stringResource(action.subtitle),
-                            fontSize = 13.sp,
+                            fontSize = CompanionType.detail,
                             color = secondaryTint.copy(alpha = alpha),
                         )
                     }
@@ -1359,7 +1359,7 @@ private fun ComposerStatusLine(text: String) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
-        Text(text = text, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = secondaryTint, maxLines = 1)
+        Text(text = text, fontSize = CompanionType.detail, fontWeight = FontWeight.Medium, color = secondaryTint, maxLines = 1)
     }
 }
 
@@ -1445,7 +1445,7 @@ private fun Composer(
         if (dictationError != null) {
             Text(
                 text = dictationError,
-                fontSize = 13.sp,
+                fontSize = CompanionType.detail,
                 color = Color(0xFFFF9800),
                 modifier = Modifier.padding(horizontal = 4.dp),
             )
@@ -1472,10 +1472,10 @@ private fun Composer(
                     tint = Color(0xFFFF9800),
                     modifier = Modifier.size(18.dp),
                 )
-                Text(text = attachmentError, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                Text(text = attachmentError, fontSize = CompanionType.detail, modifier = Modifier.weight(1f))
                 Text(
                     text = stringResource(R.string.ui_dismiss),
-                    fontSize = 13.sp,
+                    fontSize = CompanionType.detail,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier
@@ -1594,7 +1594,7 @@ private fun Composer(
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .padding(top = 13.dp, bottom = 13.dp),
+                        .padding(vertical = CompanionSpacing.row),
                 ) {
                     if (draft.isEmpty()) {
                         Text(
@@ -1607,7 +1607,7 @@ private fun Composer(
                                 sending = sending,
                                 listening = dictationListening,
                             ),
-                            fontSize = 17.sp,
+                            fontSize = CompanionType.content,
                             color = secondaryTint,
                         )
                     }
@@ -1617,7 +1617,7 @@ private fun Composer(
                         readOnly = dictationLocked,
                         maxLines = 5,
                         textStyle = LocalTextStyle.current.copy(
-                            fontSize = 17.sp,
+                            fontSize = CompanionType.content,
                             color = MaterialTheme.colorScheme.onSurface,
                         ),
                         cursorBrush = SolidColor(MaterialTheme.colorScheme.onSurface),

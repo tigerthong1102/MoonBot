@@ -1,5 +1,5 @@
 {
-  "source": "e47e517c5d68f5d4041eb772222184eacd32f7160feefd2391314fe277074df6",
+  "source": "5382ee7943a046d86620bdb0e7a84cf9133389be8732ff67c324adb9befc683b",
   "desktop": {
     "brand.slogan": "Shyiraho itsinda ryawe rya AI",
     "native.accountChat.deviceLogin": "Iyandikishe cyangwa winjire",
@@ -117,6 +117,10 @@
     "mobile_import_text_failed": "Gusoma iyi dosiye byanze.",
     "mobile_computer_options": "Ushobora gukoresha mudasobwa ihujwe (harimo na mudasobwa yo mu gicu) cyangwa ugakuramo StartupBot Desktop.",
     "mobile_copy_link": "Koporora ihuza",
-    "mobile_computer_needed": "Gukora uyu murimo bisaba mudasobwa."
+    "mobile_computer_needed": "Gukora uyu murimo bisaba mudasobwa.",
+    "mobile_native_factor": "Kode ya porogaramu yo kwemeza umwirondoro",
+    "mobile_native_credentials": "Reba niba imeli n’ijambobanga byawe ari byo.",
+    "mobile_native_password": "Ijambobanga",
+    "mobile_native_retry": "Ongera ugerageze"
   }
 }

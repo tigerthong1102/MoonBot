@@ -1,5 +1,5 @@
 {
-  "source": "e47e517c5d68f5d4041eb772222184eacd32f7160feefd2391314fe277074df6",
+  "source": "5382ee7943a046d86620bdb0e7a84cf9133389be8732ff67c324adb9befc683b",
   "desktop": {
     "brand.slogan": "Създайте свой екип от ИИ агенти",
     "native.accountChat.deviceLogin": "Регистрация или вход",
@@ -117,6 +117,10 @@
     "mobile_import_text_failed": "Не успяхме да прочетем този файл.",
     "mobile_computer_options": "Можете да използвате свързан компютър (включително облачен) или да изтеглите StartupBot Desktop.",
     "mobile_copy_link": "Копиране на връзката",
-    "mobile_computer_needed": "За тази задача е необходим компютър."
+    "mobile_computer_needed": "За тази задача е необходим компютър.",
+    "mobile_native_factor": "Код от приложението за удостоверяване",
+    "mobile_native_credentials": "Проверете имейла и паролата си.",
+    "mobile_native_password": "Парола",
+    "mobile_native_retry": "Нов опит"
   }
 }

@@ -14,10 +14,10 @@ struct UpdatesSheet: View {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .firstTextBaseline) {
                     Text("Updates")
-                        .font(.system(size: 22, weight: .bold))
+                        .font(CompanionType.title)
                     Spacer()
                     Text(updates.isEmpty ? "All quiet" : "\(updates.count) active")
-                        .font(.system(size: 13))
+                        .font(CompanionType.detail)
                         .foregroundStyle(Color.secondary)
                 }
                 .padding(.horizontal, 20)
@@ -52,7 +52,7 @@ struct UpdatesSheet: View {
             let color = kind == .needsYou ? MausPalette.color(items[0].chat.color) : Color.secondary
             Text(title)
                 .textCase(.uppercase)
-                .font(.system(size: 12, weight: .bold))
+                .font(CompanionType.detail.weight(.bold))
                 .tracking(0.5)
                 .foregroundStyle(color)
                 .padding(.horizontal, 20)
@@ -79,14 +79,14 @@ private struct UpdateRow: View {
 
                 VStack(alignment: .leading, spacing: 3) {
                     Text(update.chat.name)
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(CompanionType.content.weight(.semibold))
                         .foregroundStyle(Color.primary)
                     Text(update.chat.threadTitle)
-                        .font(.system(size: 12, weight: .medium))
+                        .font(CompanionType.detail.weight(.medium))
                         .foregroundStyle(Color.secondary)
                         .lineLimit(1)
                     Text(update.line.isEmpty ? " " : update.line)
-                        .font(.system(size: 14))
+                        .font(CompanionType.content)
                         .foregroundStyle(Color.secondary)
                         .lineLimit(update.kind == .needsYou ? 3 : 1)
                         .multilineTextAlignment(.leading)
@@ -96,7 +96,7 @@ private struct UpdateRow: View {
                             Label("Open chat to review", systemImage: "doc.text.magnifyingglass")
                         } else if card.skillRequest != nil {
                             Label("Open the chat to review SKILL.md", systemImage: "doc.text.magnifyingglass")
-                                .font(.system(size: 12, weight: .medium))
+                                .font(CompanionType.detail.weight(.medium))
                                 .foregroundStyle(Color.secondary)
                                 .padding(.top, 6)
                         } else {
@@ -111,7 +111,7 @@ private struct UpdateRow: View {
                                         }
                                     } label: {
                                         Text(option)
-                                            .font(.system(size: 13, weight: .semibold))
+                                            .font(CompanionType.detail.weight(.semibold))
                                             .foregroundStyle(CardStyle.isRefusal(option) ? Color.primary : .white)
                                             .padding(.horizontal, 14)
                                             .frame(height: 32)
@@ -143,7 +143,7 @@ private struct UpdateRow: View {
                     HStack(spacing: 6) {
                         Circle().fill(MausPalette.color(update.chat.color)).frame(width: 10, height: 10)
                         Image(systemName: "chevron.right")
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(CompanionType.detail.weight(.semibold))
                             .foregroundStyle(Color.secondary.opacity(0.5))
                     }
                     .padding(.top, 12)

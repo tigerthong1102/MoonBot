@@ -72,6 +72,7 @@ struct AiTwinView: View {
         }
         .onAppear { ProductAnalytics.log(.twin) }
         .navigationTitle("AI Twin")
+        .navigationBarTitleDisplayMode(.inline)
         .task(id: scenePhase == .background ? nil : retry) {
             guard scenePhase != .background else { return }
             loading = true

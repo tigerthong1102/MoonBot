@@ -1,0 +1,85 @@
+package com.openmausbot.companion.core
+
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+
+class NativeAccountLogin internal constructor(private val http: OkHttpClient) {
+    constructor() : this(isolated)
+    companion object {
+        const val ISSUER = "https://startupbot-accounts.startupbot-pilot-038904.workers.dev"
+        const val CHECK = "$ISSUER/account/mobile-check"
+        private val isolated = OkHttpClient.Builder()
+            .followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false)
+            .callTimeout(20, TimeUnit.SECONDS).build()
+    }
+
+    enum class Reason { CREDENTIALS, CODE, LIMITED, EXPIRED, UNAVAILABLE }
+    class Failure(val reason: Reason) : IOException()
+    enum class Challenge { AUTHENTICATOR, APPROVED }
+
+    private suspend fun post(
+        path: String, body: Map<String, String>, check: String? = null,
+    ): JsonObject = withContext(Dispatchers.IO) {
+        val payload = CompanionJson.encodeToString(kotlinx.serialization.serializer<Map<String, String>>(), body)
+        val builder = Request.Builder().url(ISSUER + path)
+            .header("Origin", ISSUER)
+            .header("x-inbox-language", if (java.util.Locale.getDefault().language == "vi") "vi" else "en")
+            .post(payload.toRequestBody("application/json".toMediaType()))
+        if (check != null) {
+            require(check.length in 1..2048 && check.all { it.code in 33..126 })
+            builder.header("x-startupbot-challenge", check)
+        }
+        http.newCall(builder.build()).execute().use { response ->
+            when (response.code) {
+                200 -> {
+                    val source = response.body?.source() ?: throw Failure(Reason.UNAVAILABLE)
+                    if (source.request(65536)) throw Failure(Reason.UNAVAILABLE)
+                    CompanionJson.parseToJsonElement(source.readUtf8()).jsonObject
+                }
+                429 -> throw Failure(Reason.LIMITED)
+                410 -> throw Failure(Reason.EXPIRED)
+                400, 401 -> throw Failure(if ("password" in body) Reason.CREDENTIALS else Reason.CODE)
+                else -> throw Failure(Reason.UNAVAILABLE)
+            }
+        }
+    }
+
+    suspend fun send(email: String, device: CompanionClient.MobileDevice, check: String) {
+        device.browserURL()
+        val result = post("/api/auth/mobile/send-code", mapOf(
+            "email" to email, "device" to device.code, "secret" to device.secret,
+        ), check)
+        if (result["success"]?.jsonPrimitive?.booleanOrNull != true) throw Failure(Reason.UNAVAILABLE)
+    }
+
+    suspend fun confirm(
+        email: String, device: CompanionClient.MobileDevice, otp: String,
+        password: String = "", factor: String = "", check: String? = null,
+    ): Challenge {
+        device.browserURL()
+        val data = mutableMapOf("email" to email, "device" to device.code, "secret" to device.secret)
+        if (password.isEmpty()) data["otp"] = otp
+        else {
+            requireNotNull(check)
+            data["password"] = password
+        }
+        if (factor.isNotEmpty()) data["code"] = factor
+        val result = post(if (password.isEmpty()) "/api/auth/mobile/confirm" else "/api/auth/mobile/password", data, check)
+        return when {
+            result["challenge"]?.jsonPrimitive?.content == "totp" && "ok" !in result -> Challenge.AUTHENTICATOR
+            result["ok"]?.jsonPrimitive?.booleanOrNull == true && "challenge" !in result -> Challenge.APPROVED
+            else -> throw Failure(Reason.UNAVAILABLE)
+        }
+    }
+}

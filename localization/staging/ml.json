@@ -1,5 +1,5 @@
 {
-  "source": "e47e517c5d68f5d4041eb772222184eacd32f7160feefd2391314fe277074df6",
+  "source": "5382ee7943a046d86620bdb0e7a84cf9133389be8732ff67c324adb9befc683b",
   "desktop": {
     "brand.slogan": "നിങ്ങളുടെ AI ടീം രൂപീകരിക്കുക",
     "native.accountChat.deviceLogin": "അക്കൗണ്ട് തുടങ്ങുക അല്ലെങ്കിൽ സൈൻ ഇൻ ചെയ്യുക",
@@ -117,6 +117,10 @@
     "mobile_import_text_failed": "ഈ ഫയൽ വായിക്കാനായില്ല.",
     "mobile_computer_options": "കണക്റ്റ് ചെയ്ത കമ്പ്യൂട്ടർ (ക്ലൗഡ് പിസി ഉൾപ്പെടെ) ഉപയോഗിക്കാം അല്ലെങ്കിൽ StartupBot Desktop ഡൗൺലോഡ് ചെയ്യാം.",
     "mobile_copy_link": "ലിങ്ക് പകർത്തുക",
-    "mobile_computer_needed": "ഈ ജോലി ചെയ്യാൻ കമ്പ്യൂട്ടർ ആവശ്യമാണ്."
+    "mobile_computer_needed": "ഈ ജോലി ചെയ്യാൻ കമ്പ്യൂട്ടർ ആവശ്യമാണ്.",
+    "mobile_native_factor": "ഓതന്റിക്കേറ്റർ ആപ്പിലെ കോഡ്",
+    "mobile_native_credentials": "ഇമെയിലും പാസ്‌വേഡും പരിശോധിക്കുക.",
+    "mobile_native_password": "പാസ്‌വേഡ്",
+    "mobile_native_retry": "വീണ്ടും ശ്രമിക്കുക"
   }
 }

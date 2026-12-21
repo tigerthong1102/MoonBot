@@ -1,5 +1,5 @@
 {
-  "source": "e47e517c5d68f5d4041eb772222184eacd32f7160feefd2391314fe277074df6",
+  "source": "5382ee7943a046d86620bdb0e7a84cf9133389be8732ff67c324adb9befc683b",
   "desktop": {
     "brand.slogan": "Crea el teu equip d’IA",
     "native.accountChat.deviceLogin": "Crea un compte o inicia la sessió",
@@ -117,6 +117,10 @@
     "mobile_import_text_failed": "No s’ha pogut llegir aquest fitxer.",
     "mobile_computer_options": "Pots fer servir un ordinador connectat (també pot ser al núvol) o baixar StartupBot Desktop.",
     "mobile_copy_link": "Copia l’enllaç",
-    "mobile_computer_needed": "Per a aquesta tasca necessites un ordinador."
+    "mobile_computer_needed": "Per a aquesta tasca necessites un ordinador.",
+    "mobile_native_factor": "Codi de l’aplicació d’autenticació",
+    "mobile_native_credentials": "Comprova el correu electrònic i la contrasenya.",
+    "mobile_native_password": "Contrasenya",
+    "mobile_native_retry": "Torna-ho a provar"
   }
 }

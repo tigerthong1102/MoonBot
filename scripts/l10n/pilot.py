@@ -41,6 +41,8 @@ DESKTOP_KEYS = (
     "native.accountChat.reportPrior", "native.accountChat.reportMissing",
 )
 MOBILE_KEYS = (
+    "mobile_native_factor", "mobile_native_credentials",
+    "mobile_native_password", "mobile_native_retry",
     "mobile_email", "mobile_change_email", "mobile_invalid_email", "mobile_send_code",
     "mobile_legacy_code", "mobile_code_help", "ui_onboardingcopy_welcome_subtitle", "mobile_device_login",
     "mobile_device_open", "mobile_device_match", "mobile_device_expired", "mobile_device_pending",
@@ -117,6 +119,7 @@ def export(directory, rows, batches):
         "mobile_import_text_limit": "App/Localizable/The file and draft together must fit within 8 KiB.",
     }
     android_only = {
+        "mobile_native_retry",
         "mobile_browser_unavailable", "mobile_sign_out", "mobile_logout_confirmation",
         "mobile_logout_unconfirmed", "mobile_logout_local_failed", "mobile_logout_previous_unconfirmed",
         "mobile_logout_replacement_retained", "mobile_routines_background_limits",

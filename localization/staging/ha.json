@@ -1,5 +1,5 @@
 {
-  "source": "e47e517c5d68f5d4041eb772222184eacd32f7160feefd2391314fe277074df6",
+  "source": "5382ee7943a046d86620bdb0e7a84cf9133389be8732ff67c324adb9befc683b",
   "desktop": {
     "brand.slogan": "Ku kafa tawagarku ta AI",
     "native.accountChat.deviceLogin": "A buɗe asusu ko a shiga",
@@ -117,6 +117,10 @@
     "mobile_import_text_failed": "Ba a iya karanta wannan fayil ɗin ba.",
     "mobile_computer_options": "Za ku iya amfani da kwamfutar da aka haɗa (har da kwamfuta ta girgije) ko ku sauke StartupBot Desktop.",
     "mobile_copy_link": "Kwafi hanyar haɗi",
-    "mobile_computer_needed": "Ana buƙatar kwamfuta don yin wannan aikin."
+    "mobile_computer_needed": "Ana buƙatar kwamfuta don yin wannan aikin.",
+    "mobile_native_factor": "Lambar manhajar tabbatarwa",
+    "mobile_native_credentials": "Duba imel da kalmar sirrinka.",
+    "mobile_native_password": "Kalmar sirri",
+    "mobile_native_retry": "Sake gwadawa"
   }
 }

@@ -1,5 +1,5 @@
 {
-  "source": "e47e517c5d68f5d4041eb772222184eacd32f7160feefd2391314fe277074df6",
+  "source": "5382ee7943a046d86620bdb0e7a84cf9133389be8732ff67c324adb9befc683b",
   "desktop": {
     "brand.slogan": "Kokoa oma tekoälytiimisi",
     "native.accountChat.deviceLogin": "Luo tili tai kirjaudu sisään",
@@ -117,6 +117,10 @@
     "mobile_import_text_failed": "Tiedostoa ei voitu lukea.",
     "mobile_computer_options": "Voit käyttää yhdistettyä tietokonetta, kuten pilvitietokonetta, tai ladata StartupBot Desktop -sovelluksen.",
     "mobile_copy_link": "Kopioi linkki",
-    "mobile_computer_needed": "Tähän tehtävään tarvitset tietokoneen."
+    "mobile_computer_needed": "Tähän tehtävään tarvitset tietokoneen.",
+    "mobile_native_factor": "Todennussovelluksen koodi",
+    "mobile_native_credentials": "Tarkista sähköpostiosoitteesi ja salasanasi.",
+    "mobile_native_password": "Salasana",
+    "mobile_native_retry": "Yritä uudelleen"
   }
 }

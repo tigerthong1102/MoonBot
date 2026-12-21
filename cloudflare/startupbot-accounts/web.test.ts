@@ -404,3 +404,14 @@ test("a slow verification script renders once on the current form without shadow
   assert.equal(count, 1);
   await win.happyDOM.close();
 });
+
+test("account security shows the current enrollment level and next step", async () => {
+  for (const [hasPassword, twoFactorEnabled, level] of [
+    [false, false, 1], [true, false, 2], [true, true, 3],
+  ] as const) {
+    const f = await fixture(path => ({ data: path === "/api/auth/get-session"
+      ? { user: { email: "test@example.com" } } : { hasPassword, twoFactorEnabled } }));
+    assert.ok(f.window.document.body.textContent.includes("Protection " + level + " of 3"));
+    await f.close();
+  }
+});

@@ -1,0 +1,62 @@
+package com.openmausbot.companion.core
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlinx.coroutines.runBlocking
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
+
+class NativeAccountLoginTest {
+    private val address = "new@example.invalid"
+    private val grant = CompanionClient.MobileDevice(NativeAccountLogin.ISSUER, "012345ABCD", "a".repeat(64), false)
+    private val paths = mutableListOf<String>()
+
+    private fun login(reply: String = """{"ok":true}"""): NativeAccountLogin {
+        val http = OkHttpClient.Builder().addInterceptor { chain ->
+            val request = chain.request()
+            val path = request.url.encodedPath
+            paths.add(path)
+            assertEquals(NativeAccountLogin.ISSUER + path, request.url.toString())
+            assertEquals(NativeAccountLogin.ISSUER, request.header("Origin"))
+            assertNull(request.header("Cookie"))
+            assertNull(request.header("Authorization"))
+            val initial = path == "/api/auth/mobile/send-code" || path == "/api/auth/mobile/password"
+            assertEquals(if (initial) "test-check" else null, request.header("x-startupbot-challenge"))
+            val response = Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("OK")
+            val body = when (path) {
+                "/api/auth/mobile/send-code" -> """{"success":true}"""
+                "/api/auth/mobile/confirm", "/api/auth/mobile/password" -> reply
+                else -> error("Unexpected request")
+            }
+            response.body(body.toResponseBody()).build()
+        }.build()
+        return NativeAccountLogin(http)
+    }
+
+    @Test fun eitherProofMayRequireAFactor() = runBlocking {
+        login().send(address, grant, "test-check")
+        for (password in listOf("", "test-password")) {
+            val proof = if (password.isEmpty()) null else "test-check"
+            val first = login("""{"challenge":"totp"}""").confirm(address, grant, "12345678", password, check = proof)
+            assertEquals(NativeAccountLogin.Challenge.AUTHENTICATOR, first)
+            val final = login().confirm(address, grant, "12345678", password, factor = "123456", check = proof)
+            assertEquals(NativeAccountLogin.Challenge.APPROVED, final)
+        }
+        assertEquals(5, paths.size)
+    }
+
+    @Test fun rejectsMissingProofAndConflictingResults() = runBlocking {
+        assertFailsWith<IllegalArgumentException> { login().confirm(address, grant, "", "test-password") }
+        assertFailsWith<IllegalArgumentException> { login().send(address, grant, "bad\nvalue") }
+        assertTrue(paths.isEmpty())
+        assertFailsWith<NativeAccountLogin.Failure> {
+            login("""{"ok":true,"challenge":"unknown"}""").confirm(address, grant, "12345678")
+        }
+        Unit
+    }
+}

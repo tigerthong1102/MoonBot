@@ -11,11 +11,11 @@ struct QueuedSendRow: View {
     var body: some View {
         HStack(spacing: 8) {
             Image(systemName: "arrow.turn.down.right")
-                .font(.system(size: 12, weight: .semibold))
+                .font(CompanionType.detail.weight(.semibold))
                 .foregroundStyle(Color.secondary)
 
             Text(send.text)
-                .font(.system(size: 15))
+                .font(CompanionType.content)
                 .foregroundStyle(Color.primary)
                 .lineLimit(2)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -26,12 +26,12 @@ struct QueuedSendRow: View {
                         if isSteering {
                             ProgressView().controlSize(.mini)
                             Text("Steering…")
-                                .font(.system(size: 14, weight: .medium))
+                                .font(CompanionType.content.weight(.medium))
                         } else {
                             Image(systemName: "arrow.turn.down.right")
                                 .font(.system(size: 11, weight: .bold))
                             Text("Steer")
-                                .font(.system(size: 14, weight: .medium))
+                                .font(CompanionType.content.weight(.medium))
                         }
                     }
                     .foregroundStyle(Color.primary)
@@ -47,7 +47,7 @@ struct QueuedSendRow: View {
 
             Button(action: onCancel) {
                 Image(systemName: "trash")
-                    .font(.system(size: 14))
+                    .font(CompanionType.content)
                     .foregroundStyle(Color.secondary)
                     .frame(width: 28, height: 28)
                     .contentShape(Rectangle())

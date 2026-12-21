@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_login_signup_email">สมัครด้วยอีเมล</string>
+    <string name="ui_login_your_email">อีเมลของคุณ</string>
+    <string name="ui_login_connect_with">หรือเชื่อมต่อด้วย</string>
+    <string name="ui_login_see_more">ดูเพิ่มเติม</string>
+</resources>

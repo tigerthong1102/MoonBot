@@ -1,5 +1,5 @@
 {
-  "source": "e47e517c5d68f5d4041eb772222184eacd32f7160feefd2391314fe277074df6",
+  "source": "5382ee7943a046d86620bdb0e7a84cf9133389be8732ff67c324adb9befc683b",
   "desktop": {
     "brand.slogan": "Buuin ang iyong AI team",
     "native.accountChat.deviceLogin": "Mag-sign up o mag-sign in",
@@ -117,6 +117,10 @@
     "mobile_import_text_failed": "Hindi mabasa ang file na ito.",
     "mobile_computer_options": "Puwede kang gumamit ng nakakonektang computer, kasama na ang cloud PC, o mag-download ng StartupBot Desktop.",
     "mobile_copy_link": "Kopyahin ang link",
-    "mobile_computer_needed": "Kailangan ng computer para sa gawaing ito."
+    "mobile_computer_needed": "Kailangan ng computer para sa gawaing ito.",
+    "mobile_native_factor": "Code mula sa authenticator app",
+    "mobile_native_credentials": "Tingnan kung tama ang email at password mo.",
+    "mobile_native_password": "Password",
+    "mobile_native_retry": "Subukan ulit"
   }
 }

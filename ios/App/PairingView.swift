@@ -103,10 +103,10 @@ struct PairingView: View {
 
             VStack(spacing: 8) {
                 Text("Connect to your computer")
-                    .font(.title.bold())
+                    .font(CompanionType.title)
                     .multilineTextAlignment(.center)
                 Text("Scan the QR code in StartupBot. We'll securely choose the best way to connect.")
-                    .font(.body)
+                    .font(CompanionType.content)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
@@ -122,14 +122,14 @@ struct PairingView: View {
                 showingScanner = true
             } label: {
                 Label("Scan QR code", systemImage: "qrcode.viewfinder")
-                    .font(.headline)
+                    .font(CompanionType.title)
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
 
             Text("On your computer, open Settings → Phone → Set up a phone.")
-                .font(.footnote)
+                .font(CompanionType.detail)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
         }
@@ -148,13 +148,13 @@ struct PairingView: View {
                             .padding(.top, 12)
                     } label: {
                         Label("Enter address and code", systemImage: "keyboard")
-                            .font(.subheadline.weight(.semibold))
+                            .font(CompanionType.content.weight(.semibold))
                     }
                 }
                 .padding(.top, 18)
             } label: {
                 Text("Other ways to connect")
-                    .font(.headline)
+                    .font(CompanionType.title)
             }
         }
         .padding(18)
@@ -167,7 +167,7 @@ struct PairingView: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Label("Nearby computers", systemImage: "desktopcomputer")
-                    .font(.subheadline.weight(.semibold))
+                    .font(CompanionType.content.weight(.semibold))
                 Spacer()
                 if discovery.browsing && discovery.found.isEmpty {
                     ProgressView()
@@ -178,12 +178,12 @@ struct PairingView: View {
 
             if let discoveryFailure = discovery.failure {
                 Text(discoveryFailure)
-                    .font(.footnote)
+                    .font(CompanionType.detail)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             } else if discovery.found.isEmpty {
                 Text("Computers ready to pair will appear here.")
-                    .font(.footnote)
+                    .font(CompanionType.detail)
                     .foregroundStyle(.secondary)
             } else {
                 ForEach(discovery.found) { service in
@@ -196,11 +196,11 @@ struct PairingView: View {
                                 .foregroundStyle(MausPalette.color("blue"))
                                 .frame(width: 30, height: 30)
                             Text(service.name)
-                                .font(.body.weight(.medium))
+                                .font(CompanionType.content.weight(.medium))
                                 .foregroundStyle(.primary)
                             Spacer()
                             Image(systemName: "chevron.right")
-                                .font(.footnote.weight(.semibold))
+                                .font(CompanionType.detail.weight(.semibold))
                                 .foregroundStyle(.tertiary)
                         }
                         .contentShape(Rectangle())
@@ -225,7 +225,7 @@ struct PairingView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
 
             Text("Use the address shown in Phone settings on your computer.")
-                .font(.footnote)
+                .font(CompanionType.detail)
                 .foregroundStyle(.secondary)
 
             Button("Continue") {
@@ -268,24 +268,24 @@ struct PairingView: View {
 
             VStack(spacing: 8) {
                 Text(connection.name)
-                    .font(.title2.bold())
+                    .font(CompanionType.title)
                     .multilineTextAlignment(.center)
                 Label(badge.title, systemImage: badge.systemImage)
-                    .font(.subheadline.weight(.medium))
+                    .font(CompanionType.content.weight(.medium))
                     .foregroundStyle(MausPalette.color("green"))
             }
 
             VStack(alignment: .leading, spacing: 7) {
                 Text("Computer address")
-                    .font(.subheadline.weight(.semibold))
+                    .font(CompanionType.content.weight(.semibold))
                 Text(verbatim: connection.pairingConsentOrigin)
                     .environment(\.layoutDirection, .leftToRight)
-                    .font(.footnote.monospaced())
+                    .font(CompanionType.detail.monospaced())
                     .foregroundStyle(.secondary)
                     .textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
                 Text("Make sure this is the computer you expect before connecting.")
-                    .font(.footnote)
+                    .font(CompanionType.detail)
                     .foregroundStyle(.secondary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -297,7 +297,7 @@ struct PairingView: View {
             if let credential = scannedCredential {
                 if !connectionIsProtected(connection) {
                     Text("Only continue on a network you trust. Local connections are authenticated but are not encrypted by StartupBot.")
-                        .font(.footnote)
+                        .font(CompanionType.detail)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
@@ -319,7 +319,7 @@ struct PairingView: View {
             } else {
                 VStack(spacing: 12) {
                     Text("Enter the code shown on your computer")
-                        .font(.subheadline)
+                        .font(CompanionType.content)
                         .foregroundStyle(.secondary)
 
                     TextField("000000", text: $code)
@@ -339,7 +339,7 @@ struct PairingView: View {
 
                     if code.count >= 12, !Self.codeLooksComplete(code) {
                         Text("A server's code is 12 letters and digits, never 0, O, 1 or I.")
-                            .font(.footnote)
+                            .font(CompanionType.detail)
                             .foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)
                     }
@@ -383,7 +383,7 @@ struct PairingView: View {
         } icon: {
             Image(systemName: "exclamationmark.triangle.fill")
         }
-        .font(.footnote)
+        .font(CompanionType.detail)
         .foregroundStyle(.red)
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)

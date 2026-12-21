@@ -1,5 +1,5 @@
 {
-  "source": "e47e517c5d68f5d4041eb772222184eacd32f7160feefd2391314fe277074df6",
+  "source": "5382ee7943a046d86620bdb0e7a84cf9133389be8732ff67c324adb9befc683b",
   "desktop": {
     "brand.slogan": "உங்கள் AI குழுவை உருவாக்குங்கள்",
     "native.accountChat.deviceLogin": "பதிவு செய்யவும் அல்லது உள்நுழையவும்",
@@ -117,6 +117,10 @@
     "mobile_import_text_failed": "இந்தக் கோப்பைப் படிக்க முடியவில்லை.",
     "mobile_computer_options": "கிளவுட் பிசி உட்பட இணைக்கப்பட்ட கணினியைப் பயன்படுத்தலாம் அல்லது StartupBot Desktop செயலியைப் பதிவிறக்கலாம்.",
     "mobile_copy_link": "இணைப்பை நகலெடுக்கவும்",
-    "mobile_computer_needed": "இந்தப் பணிக்குக் கணினி தேவை."
+    "mobile_computer_needed": "இந்தப் பணிக்குக் கணினி தேவை.",
+    "mobile_native_factor": "அங்கீகாரச் செயலியின் குறியீடு",
+    "mobile_native_credentials": "உங்கள் மின்னஞ்சலையும் கடவுச்சொல்லையும் சரிபார்க்கவும்.",
+    "mobile_native_password": "கடவுச்சொல்",
+    "mobile_native_retry": "மீண்டும் முயலவும்"
   }
 }

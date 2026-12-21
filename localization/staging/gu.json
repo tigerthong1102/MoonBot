@@ -1,5 +1,5 @@
 {
-  "source": "e47e517c5d68f5d4041eb772222184eacd32f7160feefd2391314fe277074df6",
+  "source": "5382ee7943a046d86620bdb0e7a84cf9133389be8732ff67c324adb9befc683b",
   "desktop": {
     "brand.slogan": "તમારી AI ટીમ બનાવો",
     "native.accountChat.deviceLogin": "નોંધણી કરો અથવા સાઇન ઇન કરો",
@@ -117,6 +117,10 @@
     "mobile_import_text_failed": "આ ફાઇલ વાંચી શકાઈ નથી.",
     "mobile_computer_options": "તમે જોડાયેલું કમ્પ્યુટર (જેમ કે ક્લાઉડ પીસી) વાપરી શકો છો અથવા StartupBot Desktop ડાઉનલોડ કરી શકો છો.",
     "mobile_copy_link": "લિંક કૉપિ કરો",
-    "mobile_computer_needed": "આ કામ માટે કમ્પ્યુટર જરૂરી છે."
+    "mobile_computer_needed": "આ કામ માટે કમ્પ્યુટર જરૂરી છે.",
+    "mobile_native_factor": "પ્રમાણક ઍપનો કોડ",
+    "mobile_native_credentials": "તમારો ઈમેલ અને પાસવર્ડ તપાસો.",
+    "mobile_native_password": "પાસવર્ડ",
+    "mobile_native_retry": "ફરી પ્રયાસ કરો"
   }
 }

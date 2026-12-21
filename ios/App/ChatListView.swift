@@ -42,7 +42,7 @@ struct ChatListView: View {
                                     ProgressView("Connecting…").frame(maxWidth: .infinity).padding()
                                 }
                                 ForEach(Array(session.loadingWork.enumerated()), id: \.offset) { _, label in
-                                    Text(verbatim: label).lineLimit(2).padding(.vertical, 6).padding(.horizontal, 20)
+                                    Text(verbatim: label).lineLimit(2).padding(.vertical, 6).padding(.horizontal, CompanionSpacing.section)
                                 }
                             } else {
                                 rosterSections
@@ -188,11 +188,11 @@ struct ChatListView: View {
 
             VStack(spacing: 2) {
                 Text("Threads")
-                    .font(.system(size: 17, weight: .semibold))
+                    .font(CompanionType.title)
                     .foregroundStyle(Color.primary)
                 if !session.isMobileAccount {
                     headerSubtitle
-                        .font(.system(size: 13))
+                        .font(CompanionType.detail)
                         .foregroundStyle(Color.secondary)
                         .lineLimit(1)
                         .accessibilityIdentifier("paired-computer-status")
@@ -221,9 +221,9 @@ struct ChatListView: View {
             .glassCapsule()
             .accessibilityLabel("Settings")
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 4)
-        .padding(.bottom, 12)
+        .padding(.horizontal, CompanionSpacing.row)
+        .padding(.top, CompanionSpacing.tight)
+        .padding(.bottom, CompanionSpacing.row)
     }
 
     private var offerStandalone: Bool {
@@ -262,15 +262,15 @@ struct ChatListView: View {
                         .padding(.vertical, 6)
                     ForEach(items) { update in
                         NavigationLink(value: update.chat) {
-                            HStack(spacing: 12) {
+                            HStack(spacing: CompanionSpacing.row) {
                                 VStack(alignment: .leading, spacing: 3) {
                                     let title = update.chat.threadTitle
                                     Text(verbatim: title.isEmpty ? update.chat.name : title)
-                                        .font(.body.weight(.medium))
+                                        .font(CompanionType.content.weight(.medium))
                                         .lineLimit(2)
                                     if !title.isEmpty && title != update.chat.name {
                                         Text(verbatim: update.chat.name)
-                                            .font(.subheadline)
+                                            .font(CompanionType.content)
                                             .foregroundStyle(Color.primary.opacity(0.68))
                                             .lineLimit(1)
                                     }
@@ -278,7 +278,7 @@ struct ChatListView: View {
                                 .multilineTextAlignment(.leading)
                                 Spacer(minLength: 0)
                                 Image(systemName: "chevron.forward")
-                                    .font(.caption.weight(.semibold))
+                                    .font(CompanionType.detail.weight(.semibold))
                                     .foregroundStyle(Color.secondary)
                                     .accessibilityHidden(true)
                             }
@@ -287,7 +287,7 @@ struct ChatListView: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                        .padding(.horizontal, 20)
+                        .padding(.horizontal, CompanionSpacing.section)
                     }
                 }
             }
@@ -319,7 +319,7 @@ struct ChatListView: View {
         let unsectioned = summaries(for: session.state.unsectionedBots)
         if !unsectioned.isEmpty {
             sectionLabel(Text("Bots"))
-                .padding(.top, 18)
+                .padding(.top, CompanionSpacing.section)
                 .padding(.bottom, 4)
             botRows(unsectioned)
         }
@@ -327,7 +327,7 @@ struct ChatListView: View {
         ForEach(session.state.sidebarSections) { section in
             VStack(alignment: .leading, spacing: 0) {
                 sectionLabel(Text(verbatim: section.name))
-                    .padding(.top, 18)
+                    .padding(.top, CompanionSpacing.section)
                     .padding(.bottom, section.chiefs.isEmpty && !section.channels.isEmpty ? 10 : 4)
                 if !section.chiefs.isEmpty {
                     botRows(summaries(for: section.chiefs))
@@ -422,10 +422,10 @@ struct ChatListView: View {
                 if searchOpen {
                     HStack(spacing: 8) {
                         Image(systemName: "magnifyingglass")
-                            .font(.system(size: 15, weight: .semibold))
+                            .font(CompanionType.content.weight(.semibold))
                             .foregroundStyle(Color.secondary)
                         TextField("Search threads", text: $query)
-                            .font(.system(size: 17))
+                            .font(CompanionType.content)
                             .submitLabel(.search)
                             .onSubmit { searchFocused = false }
                             .autocorrectionDisabled()
@@ -440,7 +440,7 @@ struct ChatListView: View {
                         }
                     }
                     .padding(.horizontal, 16)
-                    .frame(height: 52)
+                    .frame(minHeight: 52)
                     .glassCapsule()
 
                     Button("Cancel") {
@@ -448,10 +448,10 @@ struct ChatListView: View {
                         searchOpen = false
                         searchFocused = false
                     }
-                    .font(.system(size: 17))
+                    .font(CompanionType.content)
                     .foregroundStyle(Color.primary)
                     .padding(.horizontal, 16)
-                    .frame(height: 52)
+                    .frame(minHeight: 52)
                     .glassCapsule()
                 } else {
                     ViewThatFits(in: .horizontal) {
@@ -511,7 +511,7 @@ struct ChatListView: View {
             Haptics.selection()
             showingUpdates = true
         }
-        .frame(height: 52)
+        .frame(minHeight: 52)
     }
 
     private var searchButton: some View {
@@ -599,10 +599,10 @@ struct ChatListView: View {
     private func sectionLabel(_ text: Text) -> some View {
         text
             .textCase(.uppercase)
-            .font(.system(size: 13, weight: .semibold))
+            .font(CompanionType.detail.weight(.semibold))
             .tracking(0.4)
             .foregroundStyle(Color.secondary)
-            .padding(.horizontal, 20)
+            .padding(.horizontal, CompanionSpacing.section)
     }
 }
 
@@ -646,7 +646,7 @@ struct GroupTile: View {
             .frame(width: 64, height: 64)
 
             (room.map { Text(verbatim: $0.name) } ?? Text("New group"))
-                .font(.system(size: 12, weight: .medium))
+                .font(CompanionType.detail.weight(.medium))
                 .foregroundStyle(room == nil ? Color.secondary : Color.primary)
                 .lineLimit(1)
         }
@@ -679,21 +679,21 @@ struct ChatRow: View {
             .frame(width: 22)
             .frame(maxHeight: .infinity)
 
-            HStack(alignment: .top, spacing: 14) {
+            HStack(alignment: .top, spacing: CompanionSpacing.row) {
                 ChatAvatarView(chat: chat, size: 52, state: state, animated: state.showsActivity)
                     .padding(.top, 12)
 
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 8) {
                         Text(chat.name)
-                            .font(.system(size: 17, weight: .semibold))
+                            .font(CompanionType.title)
                             .foregroundStyle(Color.primary)
                             .lineLimit(1)
                             .layoutPriority(1)
 
                         if !chat.subtitle.isEmpty {
                             Text(chat.subtitle)
-                                .font(.system(size: 13))
+                                .font(CompanionType.detail)
                                 .foregroundStyle(Color.secondary)
                                 .lineLimit(1)
                                 .padding(.horizontal, 8)
@@ -704,17 +704,17 @@ struct ChatRow: View {
                         Spacer(minLength: 4)
 
                         Text(RelativeStamp.list(at))
-                            .font(.system(size: 15))
+                            .font(CompanionType.detail)
                             .foregroundStyle(Color.secondary)
                             .fixedSize()
                         Image(systemName: "chevron.right")
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(CompanionType.detail.weight(.semibold))
                             .foregroundStyle(Color.secondary.opacity(0.5))
                     }
 
                     HStack(alignment: .top, spacing: 8) {
                         Text(preview.isEmpty ? " " : preview)
-                            .font(.system(size: 15))
+                            .font(CompanionType.content)
                             .foregroundStyle(Color.secondary)
                             .lineLimit(1)
 
@@ -727,7 +727,7 @@ struct ChatRow: View {
 
                     if waiting {
                         Label("Waiting on you", systemImage: "hand.raised.fill")
-                            .font(.system(size: 12, weight: .semibold))
+                            .font(CompanionType.detail.weight(.semibold))
                             .foregroundStyle(.white)
                             .padding(.horizontal, 9)
                             .padding(.vertical, 4)
@@ -776,18 +776,18 @@ struct UpdatesPill: View {
                             Text("All quiet")
                         }
                     }
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(CompanionType.content.weight(.semibold))
                     .foregroundStyle(updates.isEmpty ? Color.secondary : Color.primary)
                     .lineLimit(1)
 
                     subline
-                        .font(.system(size: 12))
+                        .font(CompanionType.detail)
                         .foregroundStyle(Color.secondary)
                         .lineLimit(1)
                 }
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.up")
-                    .font(.system(size: 12, weight: .bold))
+                    .font(CompanionType.detail.weight(.bold))
                     .foregroundStyle(Color.secondary)
             }
             .padding(.leading, updates.isEmpty ? 16 : 7)
@@ -846,7 +846,7 @@ struct StatusBanner: View {
 
     private func banner(_ text: String, systemImage: String, tint: Color) -> some View {
         Label(text, systemImage: systemImage)
-            .font(.footnote)
+            .font(CompanionType.detail)
             .foregroundStyle(tint)
             .padding(.horizontal, 12)
             .padding(.vertical, 6)
@@ -867,17 +867,17 @@ struct SearchHitRow: View {
 
             VStack(alignment: .leading, spacing: 4) {
                 HStack {
-                    Text(hit.name).font(.system(size: 15, weight: .semibold))
+                    Text(hit.name).font(CompanionType.content.weight(.semibold))
                     if let task = hit.task, !task.isEmpty {
-                        Text(task).font(.system(size: 12)).foregroundStyle(Color.secondary)
+                        Text(task).font(CompanionType.detail).foregroundStyle(Color.secondary)
                     }
                     Spacer()
                     Text(RelativeStamp.list(hit.at))
-                        .font(.system(size: 12))
+                        .font(CompanionType.detail)
                         .foregroundStyle(Color.secondary)
                 }
                 Text(hit.snippet)
-                    .font(.system(size: 14))
+                    .font(CompanionType.content)
                     .foregroundStyle(Color.secondary)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)

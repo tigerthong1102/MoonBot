@@ -279,6 +279,33 @@ Rules:
 - **Numbers that change in place** (timers, counts, usage) use
   `tabular-nums` so they don't jitter.
 
+### Account and companion typography
+
+Keep the same hierarchy when switching from sign-in to Threads, the composer,
+a transcript, pairing or Settings. Use `CompanionType` on the phone and the
+account type roles in `src/styles.css` on desktop. Three intervals span
+approximately one golden ratio. Round to the established native sizes.
+
+| Role | Default size | Examples |
+| --- | ---: | --- |
+| Detail | 13 | Time, help, secondary provider choices |
+| Content | 15 | Form labels, primary actions, drafts, messages and lists |
+| Title | 17 | Screen and section titles, short thread names, Markdown H2 |
+| Document title | 20 | Markdown H1 |
+
+Use inline navigation titles on iOS. Preserve Dynamic Type, Android font scale,
+reading preferences, zoom and native text direction. Give mobile browser inputs
+at least 16 CSS pixels at default zoom. Keep icon, avatar and badge sizes
+independent of the text scale. The final reply and its streaming preview must
+use the same metrics.
+
+Use 5, 8, 13, 21 and 34 for increasing separation in the shared account and
+companion layouts. Primary sign-in and computer connection actions start at
+55. A provider chip may look 34 high while retaining a target of at least
+44 points on iOS, 48 dp on Android and 44 CSS pixels on touch browsers.
+Wrap long labels, allow vertical scrolling and preserve the keyboard inset.
+Keep dense editor controls on the existing control scale.
+
 ## 5. Shape
 
 Midnight and Daylight share one radius scale. Other skins, and phone-width

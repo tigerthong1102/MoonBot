@@ -1,5 +1,5 @@
 {
-  "source": "e47e517c5d68f5d4041eb772222184eacd32f7160feefd2391314fe277074df6",
+  "source": "5382ee7943a046d86620bdb0e7a84cf9133389be8732ff67c324adb9befc683b",
   "desktop": {
     "brand.slogan": "Ստեղծեք ձեր ԱԲ թիմը",
     "native.accountChat.deviceLogin": "Գրանցվել կամ մուտք գործել",
@@ -117,6 +117,10 @@
     "mobile_import_text_failed": "Չհաջողվեց կարդալ այս ֆայլը։",
     "mobile_computer_options": "Կարող եք օգտվել միացված համակարգչից (այդ թվում՝ ամպային համակարգչից) կամ ներբեռնել StartupBot Desktop հավելվածը։",
     "mobile_copy_link": "Պատճենել հղումը",
-    "mobile_computer_needed": "Այս առաջադրանքը կատարելու համար համակարգիչ է անհրաժեշտ։"
+    "mobile_computer_needed": "Այս առաջադրանքը կատարելու համար համակարգիչ է անհրաժեշտ։",
+    "mobile_native_factor": "Նույնականացման հավելվածի կոդ",
+    "mobile_native_credentials": "Ստուգեք էլ․ հասցեն և գաղտնաբառը։",
+    "mobile_native_password": "Գաղտնաբառ",
+    "mobile_native_retry": "Կրկին փորձել"
   }
 }

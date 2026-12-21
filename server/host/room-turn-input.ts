@@ -8,6 +8,7 @@ import type { UsageTrigger } from "../usage-ledger.ts";
 
 export type StartGroupTurnOptions = {
   threadId?: string;
+  sharedTwinId?: string;
   goalCoordinatorBotId?: string;
   goalRunId?: string; mentions?: string[];
   via?: "api";

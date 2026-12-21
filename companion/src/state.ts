@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The sidecar's own state directory, never the harness's ~/.openmausbot.
 import { randomUUID } from "node:crypto";
 import {

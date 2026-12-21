@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // One bot moving between three places of one person's: this computer, a server of their own and My Cloud, each with its
 // own bot-moves keeper (bot-moves.ts), and the test standing in for the app's main process that runs the move.
 import { mkdtempSync, rmSync } from "node:fs";

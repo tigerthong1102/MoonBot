@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { cloudflareTest, readD1Migrations } from "@cloudflare/vitest-plugin";
 import { fileURLToPath } from "node:url";
 import { readFileSync } from "node:fs";

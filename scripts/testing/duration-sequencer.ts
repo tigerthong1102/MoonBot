@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { BaseSequencer, type TestSpecification } from "vitest/node";

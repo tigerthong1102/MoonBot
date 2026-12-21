@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// Modified for StartupBot.
 // "Add your own server" end to end in the real desktop app: this checkout's Electron main module in packaged mode (its
 // built pages and server), a throwaway profile, HOME, data folder and mock keychain, driven through its own window
 // against a throwaway Ubuntu machine with systemd and sshd in Docker (deploy/e2e/ssh-box.mjs).

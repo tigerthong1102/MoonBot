@@ -43,8 +43,12 @@ try {
   const html = '<!DOCTYPE html><html data-skin="daylight"><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>' +
     css + '</style></head><body><div id="root" style="height:100dvh;overflow-y:auto"></div></body></html>';
   await page.evaluate(`document.open();document.write(${JSON.stringify(html)});document.close()`);
-  const avatar = readFileSync("public/startupbot-icon-192.png").toString("base64");
-  await page.evaluate(bundle.outputFiles[0].text.replaceAll("/startupbot-icon-192.png", "data:image/png;base64," + avatar));
+  let script = bundle.outputFiles[0].text;
+  for (const path of ["/startupbot-icon-192.png", "/startupbot-mascot-192.png"]) {
+    const image = readFileSync("public" + path).toString("base64");
+    script = script.replaceAll(path, "data:image/png;base64," + image);
+  }
+  await page.evaluate(script);
   for (const [width, height, font] of screens) {
     await page.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: true });
     for (const row of rows) for (const view of views) {

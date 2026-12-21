@@ -1,5 +1,5 @@
 {
-  "source": "6ccf73adf4468c2ecb61ef53edc1a62b5eda52319199dffb4842a50c473a82f4",
+  "source": "c507f1558a10d3a342a9c93d879e1f861dcbb3b05be7efc8169a168f6d0d1b5f",
   "desktop": {
     "brand.slogan": "أنشئ فريق الذكاء الاصطناعي الخاص بك",
     "native.accountChat.deviceLogin": "إنشاء حساب أو تسجيل الدخول",
@@ -10,7 +10,7 @@
     "native.accountChat.legacyCode": "إرسال رمز عبر البريد الإلكتروني (فقط للحسابات التي ليس لها كلمة مرور)",
     "native.accountChat.accountSecurity": "أمان الحساب",
     "personalInbox.signIn": "تسجيل الدخول",
-    "native.accountChat.saving": "حفظ المحادثات في حسابي (مطلوب)",
+    "native.accountChat.saving": "تُحفظ المحادثات تلقائيًا في حسابك. الحفظ إلزامي.",
     "native.accountChat.codeLabel": "رمز عبر البريد الإلكتروني",
     "cloudBuy.signIn.codeLabel": "أدخل الرمز المكوّن من 8 أرقام المُرسَل إلى {email}",
     "cloudBuy.signIn.invalidEmail": "أدخل عنوان بريد إلكتروني مثل name@example.com.",
@@ -42,7 +42,7 @@
     "native.accountChat.code": "تحقق من الرمز أو اطلب رمزًا آخر.",
     "native.accountChat.denied": "ليس لهذا الحساب إذن بالوصول.",
     "native.accountChat.expired": "انتهت الجلسة. أغلق هذه النافذة ثم افتح «حساب الهاتف» من جديد لتسجيل الدخول.",
-    "native.accountChat.balance": "الرصيد غير كافٍ. راجع استهلاكك على هاتفك.",
+    "native.accountChat.balance": "رصيد StartupBot غير كافٍ لهذه المحادثة. رصيد حسابك الشخصي لدى مزوّد API منفصل.",
     "native.accountChat.limit": "عدد الطلبات كبير جدًا. حاول مرة أخرى لاحقًا.",
     "native.accountChat.unavailable": "تعذّر الاتصال. تحقق من اتصالك بالشبكة ثم حاول مرة أخرى.",
     "native.accountChat.uncertain": "لم يتأكد وصول الرسالة. حدّث المحادثة أولًا، ثم أعد إرسال الرسالة نفسها فقط إذا لم تظهر.",
@@ -52,7 +52,23 @@
     "native.accountChat.confirm": "هل تريد تسجيل الخروج من هذا الكمبيوتر؟ قد يؤدي ذلك إلى إيقاف مهام الذكاء الاصطناعي المجدولة في حسابك مؤقتًا. لإنهاء هذه الجلسة المحلية فقط، أغلق النافذة بدلًا من تسجيل الخروج.",
     "native.accountChat.opening": "افتح هذا الإجراء على هاتفك.",
     "native.accountChat.empty": "ابدأ محادثة هنا أو على هاتفك.",
-    "native.menu.accountChat": "حساب الهاتف"
+    "native.menu.accountChat": "حساب الهاتف",
+    "native.accountChat.reportTokens": "إجمالي الرموز",
+    "native.accountChat.reportInput": "رموز الإدخال",
+    "native.accountChat.reportOutput": "رموز الإخراج",
+    "native.accountChat.reportModels": "حسب النموذج",
+    "native.accountChat.reportPeriod": "الفترة الحالية",
+    "native.accountChat.reportLifetime": "منذ البداية",
+    "native.accountChat.reportToday": "اليوم (UTC)",
+    "native.accountChat.closeReport": "إغلاق",
+    "native.accountChat.reportTitle": "الرصيد والاستهلاك",
+    "native.accountChat.reportAvailable": "الرصيد المتاح للذكاء الاصطناعي",
+    "native.accountChat.reportExpires": "أقرب موعد لانتهاء صلاحية الرصيد",
+    "native.accountChat.reportSettled": "تكلفة الاستخدام النهائية",
+    "native.accountChat.reportPending": "مبلغ محجوز مؤقتًا",
+    "native.accountChat.reportOwn": "استخدام مفتاح API الخاص بك اليوم (UTC)",
+    "native.accountChat.reportPrior": "مبالغ لا تزال محجوزة لدى OpenRouter منذ ما قبل اليوم (UTC)",
+    "native.accountChat.reportMissing": "البيانات غير متاحة"
   },
   "mobile": {
     "mobile_legacy_code": "الرمز عبر البريد الإلكتروني متاح فقط للحسابات التي ليس لها كلمة مرور.",
@@ -69,7 +85,7 @@
     "mobile_device_pending": "وافِق في المتصفح على طلب تسجيل الدخول من هذا الجهاز، ثم عُد إلى هنا واختر «تسجيل الدخول» مرة أخرى.",
     "mobile_account_security": "أمان الحساب",
     "mobile_sign_in": "تسجيل الدخول",
-    "mobile_save_history": "حفظ المحادثات في حسابي (مطلوب)",
+    "mobile_save_history": "تُحفظ المحادثات تلقائيًا في حسابك. الحفظ إلزامي.",
     "mobile_otp": "رمز عبر البريد الإلكتروني",
     "mobile_standalone_chat": "المحادثة بدون كمبيوتر",
     "mobile_browser_unavailable": "ثبّت متصفحًا لفتح المحادثة.",
@@ -130,6 +146,11 @@
     "share_unavailable": "لم يعد هذا الاتصال المحفوظ متاحًا على هذا الهاتف. أزِله وأعِد الإقران.",
     "share_ignored_count": "عناصر غير مدعومة تم تخطّيها: %1$d",
     "share_link_count": "عدد الروابط: %1$d",
-    "share_text_count": "عدد المقاطع النصية المحدّدة: %1$d"
+    "share_text_count": "عدد المقاطع النصية المحدّدة: %1$d",
+    "mobile_computer_options": "يمكنك استخدام كمبيوتر متصل، بما في ذلك كمبيوتر سحابي، أو تنزيل StartupBot Desktop.",
+    "mobile_copy_link": "نسخ الرابط",
+    "mobile_computer_needed": "تتطلب هذه المهمة كمبيوترًا.",
+    "share_google_analytics": "المساعدة في تحسين StartupBot",
+    "google_analytics_details": "تتلقى Google Analytics معلومات عن الميزات التي تستخدمها ومعرّفًا عشوائيًا للتثبيت. وفقط عند تسجيل الدخول، تتلقى أيضًا معرّفًا مستعارًا للحساب. ولا تتلقى أي رسائل أو ملفات أو مفاتيح."
   }
 }

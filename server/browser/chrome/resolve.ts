@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Which Chrome the bots' browser runs. The person's installed Google Chrome comes first, unless an organization manages it:
 // its policies can switch off remote debugging or force extensions in. Then Chrome for Testing, pinned and downloaded once.
 // A machine with neither keeps the engine's own browser, and that stays its choice; nothing switches browsers mid-session.

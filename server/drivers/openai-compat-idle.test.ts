@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { createServer } from "node:http";
 import { afterEach, expect, it, vi } from "vitest";
 import { OpenAICompatDriver, onThisNetwork } from "./openai-compat.ts";
@@ -71,6 +72,20 @@ async function localServer(handle: (req: import("node:http").IncomingMessage, re
     },
   };
 }
+
+it("honors the scheduled text timeout even when the usual connection is quicker", async () => {
+  vi.stubEnv("OPENMAUS_OPENAI_COMPAT_IDLE_TIMEOUT_MS", "1000");
+  const fixture = await localServer((req, res) => {
+    res.setHeader("content-type", "application/json");
+    if (req.url === "/v1/models") { res.end(JSON.stringify({ data: [] })); return; }
+    setTimeout(() => res.end(JSON.stringify({ choices: [{ message: { role: "assistant", content: "Reviewed" }, finish_reason: "stop" }] })), 1300);
+  });
+  try {
+    await expect(fixture.inst.generateText!("Review", { timeoutMs: 8000, requireIsolatedText: true })).resolves.toBe("Reviewed");
+  } finally {
+    await fixture.close();
+  }
+}, 15000);
 
 it.each([["60000", 307], ["60000", 308], ["360000", 307], ["360000", 308]] as const)(
   "pins isolated text to the selected endpoint with timeout %s and HTTP %i",

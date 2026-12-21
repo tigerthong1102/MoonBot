@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // What turns end-to-end on: the transport key, and the relay identity once the computer holds a relay token. The
 // desktop app sends both over its private port; a standalone sidecar keeps its own key file.
 import { authorizedRelayHost } from "../../../shared/service-hosts.mjs";

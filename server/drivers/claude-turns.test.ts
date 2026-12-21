@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Claude turns on the fake CLI, part 1; the fixture is server/testing/claude-driver-turns.ts.
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer as createHttpServer, type IncomingHttpHeaders } from "node:http";
@@ -571,6 +572,17 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     await fx.instance.adapter.sendTurn({ threadId: "t-link-kept", text: "hello", approvalMode: "edits", linkLimited: true, confinedWhy: "Commands are off." });
     await fx.recorder.until((e) => e.type === "turn.completed");
     expect(JSON.stringify(fx.recorder.events)).toContain("kept its shell, so it can't run this turn. Update Claude Code. Commands are off.");
+    expect(fx.recorder.events.find((e) => e.type === "turn.completed")).toMatchObject({ ok: false });
+  });
+
+  it("requires an empty tool inventory for a private lesson", async () => {
+    await fx.create(undefined, { FAKE_CLAUDE_VERSION: "2.1.284", FAKE_CLAUDE_KEEP_BASH: "1" });
+    await fx.instance.adapter.sendTurn({
+      threadId: "lesson", text: "Teach me", noTools: true, guestConfined: true, approvalMode: "ask",
+      toolScope: { allow: [] }, mcpFromUserConfig: false,
+    });
+    await fx.recorder.until((e) => e.type === "turn.completed");
+    expect(JSON.stringify(fx.recorder.events)).toContain("did not confirm a tool-free session");
     expect(fx.recorder.events.find((e) => e.type === "turn.completed")).toMatchObject({ ok: false });
   });
 

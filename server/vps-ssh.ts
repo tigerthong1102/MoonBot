@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // An ssh_config and an `ssh` shim that add connection sharing and fail-fast timeouts to every VPS command, whatever the user's alias sets; the live-desktop tunnel opts out of sharing.
 import { execFile, spawn } from "node:child_process";
 import { createHash } from "node:crypto";

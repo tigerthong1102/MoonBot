@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The doctor's parts: a check looks at one thing in a server's data folder and says ok or what is wrong; a check whose
 // problem has a repair that cannot lose data also has `fix`, which the runner calls only after the data is this
 // process's (it holds the folder's lease) and after the backup has taken a copy of what the repair changes.

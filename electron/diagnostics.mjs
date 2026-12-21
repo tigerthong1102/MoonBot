@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The bundle is pasted into public issues: the collector never reads secrets, and everything is scrubbed again here.
 import fs from "node:fs";
 import path from "node:path";

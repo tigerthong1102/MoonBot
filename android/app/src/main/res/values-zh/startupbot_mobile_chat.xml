@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mobile_computer_options">你可以使用已连接的电脑（包括云电脑），也可以下载 StartupBot Desktop。</string>
+    <string name="mobile_copy_link">拷贝链接</string>
+    <string name="mobile_computer_needed">这项任务需要一台电脑。</string>
+</resources>

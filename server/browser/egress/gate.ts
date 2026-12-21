@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A SOCKS5 server on loopback that a bot's Chrome sends every connection through. It resolves names itself and
 // connects only to addresses its policy allows, so neither redirects nor DNS rebinding reach anything else, and it
 // carries bytes only: TLS, HTTP/2 and WebSockets pass through unchanged. A public destination the caller picks may go

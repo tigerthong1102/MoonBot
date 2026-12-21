@@ -1,3 +1,4 @@
+import { billingEnvironment } from "./billing-provider.mjs";
 import { commercialLedger, recoveryCommand } from "./checkpoint.mjs";
 import { periods, requireState } from "./periods.mjs";
 import { serveCommercial } from "./runtime.mjs";
@@ -6,7 +7,7 @@ const env = process.env;
 const command = process.argv[2];
 requireState(
   ["init-empty", "serve", "recover-interrupted", "restore-new", "recovery-status", "recover-cold", "approve-recovery"].includes(command) &&
-    env.PADDLE_ENVIRONMENT === "sandbox",
+    billingEnvironment(env) === "sandbox",
   "sandbox_only",
 );
 if (["recovery-status", "recover-cold", "approve-recovery"].includes(command)) {
@@ -25,7 +26,7 @@ if (["recovery-status", "recover-cold", "approve-recovery"].includes(command)) {
 } else {
   const authority = commercialLedger(env, command);
   try {
-    periods(authority.ledger, env.PADDLE_ENVIRONMENT, { followWorkspace: true });
+    periods(authority.ledger, billingEnvironment(env), { followWorkspace: true });
   } finally {
     authority.finish();
   }

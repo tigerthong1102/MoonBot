@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The fake ACP CLI in "permission" mode (every turn asks to run `echo hi`), and an email sign-in list naming one admin and
 // two members whose sessions are issued before boot.
 import { spawn, type ChildProcess } from "node:child_process";

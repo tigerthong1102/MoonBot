@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // X research: the x_* agents tools' only way out, through treg (treg.to). With the person's own treg key it calls treg
 // directly, billed to their treg balance; otherwise it calls the MausBot Cloud Admin's relay, which calls treg on our
 // account for paying Cloud plans within each plan's monthly calls. It hands back compact posts and profiles, never a

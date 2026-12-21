@@ -1,5 +1,5 @@
 {
-  "source": "6ccf73adf4468c2ecb61ef53edc1a62b5eda52319199dffb4842a50c473a82f4",
+  "source": "c507f1558a10d3a342a9c93d879e1f861dcbb3b05be7efc8169a168f6d0d1b5f",
   "desktop": {
     "brand.slogan": "Δημιουργήστε τη δική σας ομάδα AI",
     "native.accountChat.deviceLogin": "Εγγραφή ή σύνδεση",
@@ -10,7 +10,7 @@
     "native.accountChat.legacyCode": "Αποστολή κωδικού μέσω email (μόνο για λογαριασμούς χωρίς κωδικό πρόσβασης)",
     "native.accountChat.accountSecurity": "Ασφάλεια λογαριασμού",
     "personalInbox.signIn": "Σύνδεση",
-    "native.accountChat.saving": "Αποθήκευση συνομιλιών στον λογαριασμό μου (υποχρεωτική)",
+    "native.accountChat.saving": "Οι συνομιλίες αποθηκεύονται αυτόματα στον λογαριασμό σας. Η αποθήκευση είναι υποχρεωτική.",
     "native.accountChat.codeLabel": "Κωδικός από το email",
     "cloudBuy.signIn.codeLabel": "Εισαγάγετε τον οκταψήφιο κωδικό που στάλθηκε στη διεύθυνση {email}",
     "cloudBuy.signIn.invalidEmail": "Εισαγάγετε μια διεύθυνση email, π.χ. name@example.com.",
@@ -42,7 +42,7 @@
     "native.accountChat.code": "Ελέγξτε τον κωδικό ή ζητήστε έναν νέο.",
     "native.accountChat.denied": "Αυτός ο λογαριασμός δεν έχει πρόσβαση.",
     "native.accountChat.expired": "Η περίοδος σύνδεσης έληξε. Κλείστε αυτό το παράθυρο και ανοίξτε ξανά την επιλογή «Λογαριασμός στο κινητό» για να συνδεθείτε.",
-    "native.accountChat.balance": "Το υπόλοιπο δεν επαρκεί. Ελέγξτε τη χρήση σας στο κινητό σας.",
+    "native.accountChat.balance": "Δεν έχετε αρκετές μονάδες στο StartupBot για αυτή τη συνομιλία. Το υπόλοιπο του προσωπικού σας λογαριασμού API είναι ξεχωριστό.",
     "native.accountChat.limit": "Πάρα πολλά αιτήματα. Δοκιμάστε ξανά αργότερα.",
     "native.accountChat.unavailable": "Η σύνδεση απέτυχε. Ελέγξτε τη σύνδεση δικτύου και δοκιμάστε ξανά.",
     "native.accountChat.uncertain": "Η παράδοση δεν έχει επιβεβαιωθεί. Κάντε ανανέωση και στείλτε ξανά το ίδιο μήνυμα μόνο αν δεν εμφανίζεται.",
@@ -52,7 +52,23 @@
     "native.accountChat.confirm": "Θέλετε να αποσυνδεθείτε σε αυτόν τον υπολογιστή; Ενδέχεται να διακοπούν προσωρινά οι προγραμματισμένες εργασίες AI του λογαριασμού σας. Για να τερματίσετε μόνο αυτή την τοπική περίοδο σύνδεσης, κλείστε το παράθυρο χωρίς να αποσυνδεθείτε.",
     "native.accountChat.opening": "Ανοίξτε αυτή την ενέργεια στο κινητό σας.",
     "native.accountChat.empty": "Ξεκινήστε μια συνομιλία εδώ ή στο κινητό σας.",
-    "native.menu.accountChat": "Λογαριασμός στο κινητό"
+    "native.menu.accountChat": "Λογαριασμός στο κινητό",
+    "native.accountChat.reportTokens": "Σύνολο token",
+    "native.accountChat.reportInput": "Token εισόδου",
+    "native.accountChat.reportOutput": "Token εξόδου",
+    "native.accountChat.reportModels": "Ανά μοντέλο",
+    "native.accountChat.reportPeriod": "Τρέχουσα περίοδος",
+    "native.accountChat.reportLifetime": "Από την αρχή",
+    "native.accountChat.reportToday": "Σήμερα (UTC)",
+    "native.accountChat.closeReport": "Κλείσιμο",
+    "native.accountChat.reportTitle": "Υπόλοιπο και χρήση",
+    "native.accountChat.reportAvailable": "Διαθέσιμο για τεχνητή νοημοσύνη",
+    "native.accountChat.reportExpires": "Επόμενη λήξη πίστωσης",
+    "native.accountChat.reportSettled": "Οριστικές χρεώσεις χρήσης",
+    "native.accountChat.reportPending": "Προσωρινά δεσμευμένο ποσό",
+    "native.accountChat.reportOwn": "Χρήση με δικό σας κλειδί API σήμερα (UTC)",
+    "native.accountChat.reportPrior": "Ποσά προηγούμενων ημερών (UTC) που παραμένουν δεσμευμένα από το OpenRouter",
+    "native.accountChat.reportMissing": "Δεν υπάρχουν διαθέσιμα δεδομένα"
   },
   "mobile": {
     "mobile_legacy_code": "Μπορείτε να χρησιμοποιήσετε κωδικό που λάβατε μέσω email μόνο αν ο λογαριασμός σας δεν έχει κωδικό πρόσβασης.",
@@ -69,7 +85,7 @@
     "mobile_device_pending": "Εγκρίνετε τη συσκευή στο πρόγραμμα περιήγησης, επιστρέψτε εδώ και επιλέξτε ξανά «Σύνδεση».",
     "mobile_account_security": "Ασφάλεια λογαριασμού",
     "mobile_sign_in": "Σύνδεση",
-    "mobile_save_history": "Αποθήκευση συνομιλιών στον λογαριασμό μου (υποχρεωτική)",
+    "mobile_save_history": "Οι συνομιλίες αποθηκεύονται αυτόματα στον λογαριασμό σας. Η αποθήκευση είναι υποχρεωτική.",
     "mobile_otp": "Κωδικός από το email",
     "mobile_standalone_chat": "Συνομιλία χωρίς υπολογιστή",
     "mobile_browser_unavailable": "Εγκαταστήστε ένα πρόγραμμα περιήγησης για να ανοίξετε τη συνομιλία.",
@@ -130,6 +146,11 @@
     "share_unavailable": "Αυτή η αποθηκευμένη σύνδεση δεν είναι πλέον διαθέσιμη σε αυτό το τηλέφωνο. Καταργήστε τη και κάντε ξανά σύζευξη.",
     "share_ignored_count": "Μη υποστηριζόμενα στοιχεία που παραλείφθηκαν: %1$d",
     "share_link_count": "Σύνδεσμοι: %1$d",
-    "share_text_count": "Επιλεγμένα αποσπάσματα κειμένου: %1$d"
+    "share_text_count": "Επιλεγμένα αποσπάσματα κειμένου: %1$d",
+    "mobile_computer_options": "Μπορείτε να χρησιμοποιήσετε έναν συνδεδεμένο υπολογιστή, ακόμη και στο cloud, ή να κατεβάσετε το StartupBot Desktop.",
+    "mobile_copy_link": "Αντιγραφή συνδέσμου",
+    "mobile_computer_needed": "Για αυτή την εργασία απαιτείται υπολογιστής.",
+    "share_google_analytics": "Βοηθήστε μας να βελτιώσουμε το StartupBot",
+    "google_analytics_details": "Το Google Analytics λαμβάνει πληροφορίες για τις λειτουργίες που χρησιμοποιείτε και ένα τυχαίο αναγνωριστικό εγκατάστασης. Μόνο όταν είστε συνδεδεμένοι λαμβάνει και ένα ψευδωνυμοποιημένο αναγνωριστικό λογαριασμού. Δεν λαμβάνει μηνύματα, αρχεία ή κλειδιά."
   }
 }

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Deletion requires positive evidence from both the conversation records and transcripts. On ambiguous ownership,
 // unreadable records or an implausible orphan count, retain the files. Only removal-mode sightings on this machine
 // count toward the observation window. Preserve generated files and active backup, restore and frozen state. Never follow links.

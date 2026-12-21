@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 const reviewPolicy = `REVIEW_POLICY
 You are the final authorization reviewer for exactly one pending sandbox escalation. This tool call asks to run once with full host access instead of inside the workspace-write file sandbox, usually because the sandbox denied it. Your decision replaces human approval for this call. If you allow it, this one call executes immediately without sandbox restrictions or further confirmation.
 

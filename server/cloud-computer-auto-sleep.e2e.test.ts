@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A cloud computer turns itself off after use. One stub plays the Admin's Boat relay and records every call, and the
 // server's idle window is cut from ten minutes to IDLE_MS, so each journey can say exactly when a computer went to sleep.
 import { randomUUID } from "node:crypto";

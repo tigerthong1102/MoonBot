@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A routine's script: a JavaScript program run on each tick with no AI. It calls the bot's tools and returns nothing to
 // stay quiet, or { state?, done?, send? }: `state` is kept for the next run, `done: true` ends the routine, and
 // `send: { prompt }` starts one ordinary AI run of the routine. Programs run in psychoscript's confined VM, in a worker

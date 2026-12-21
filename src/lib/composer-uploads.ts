@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { appendDraftAttachments, cancelDraftSendRequest, replaceDraftAttachment } from "./drafts";
 import { discardUnsentUpload, handoffAttachmentImagePreview, imageAttachmentFromFile, optimisticImageAttachment, releaseAttachmentImagePreview, type Attachment } from "./composer-attachments";
 

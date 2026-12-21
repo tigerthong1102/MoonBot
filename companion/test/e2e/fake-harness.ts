@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A harness for the sidecar to front in tests: health, an event stream with resume, uploads, a Range download and a
 // long wait before headers.
 import { createHash } from "node:crypto";

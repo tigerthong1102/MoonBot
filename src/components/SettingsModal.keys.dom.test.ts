@@ -54,6 +54,7 @@ vi.mock("./BrowserSettingsRows", () => ({ BuiltInBrowserRow: marker("browser"), 
 vi.mock("./WindowPlaceTitle", () => ({ useWindowPlace: () => null, windowPlaceName: () => "This computer" }));
 
 const { SettingsModal } = await import("./SettingsModal");
+const { preloadSettingsPage } = await import("./settings/pages/SettingsPageBody");
 
 let host: HTMLDivElement;
 let root: Root;
@@ -84,6 +85,7 @@ beforeEach(() => {
     publish();
   });
   vi.stubGlobal("ogb", undefined);
+  vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 404 })));
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -105,6 +107,7 @@ describe("searching Settings for a key", () => {
     flushSync(() => found.click());
     expect(search().value).toBe("");
     expect(fx.section).toBe("connections");
+    await preloadSettingsPage("ai");
     const input = () => row("fishAudio").querySelector<HTMLInputElement>("[data-key-input]");
     await vi.waitFor(() => expect(document.activeElement).toBe(input()));
     expect(row("fishAudio").hasAttribute("data-key-highlight")).toBe(true);

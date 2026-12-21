@@ -1,0 +1,12 @@
+<resources>
+    <string name="startupbot_privacy_title">プライバシー</string>
+    <string name="startupbot_privacy_delete">プライバシーとアカウント削除</string>
+    <string name="startupbot_privacy_edition">ja</string>
+    <string name="startupbot_privacy_inactive">このビルドでは分析は無効です。設定は保存されます。</string>
+    <string name="startupbot_account_terms">続行すると StartupBot の利用規約に同意したことになります。</string>
+    <string name="startupbot_sign_in_with_ai">AI を許可してサインイン</string>
+    <string name="startupbot_sign_in_without_ai">AI を使わずにサインイン</string>
+    <string name="startupbot_chat_disclosure">回答を得るため、StartupBot はメッセージと直近の会話履歴を外部の AI 提供元に送信します。AI の利用でクレジットを消費する場合があります。プライバシーから変更できます。</string>
+    <string name="startupbot_sharing">AIプロバイダーやツールとの共有を許可</string>
+    <string name="startupbot_allow_and_send">許可して送信</string>
+</resources>

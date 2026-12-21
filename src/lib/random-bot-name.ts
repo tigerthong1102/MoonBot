@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { DEFAULT_BOT_NAME, MEMBER_BOT_NAME } from "../../shared/default-bot";
 import { READY_BOTS } from "./ready-bots";
 import female from "../data/given-names/female.json";

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A failed read of config.json must never authorize overwriting credentials or connections.
 import { existsSync, readdirSync, readFileSync, statSync, unlinkSync } from "node:fs";
 import { dirname, join } from "node:path";

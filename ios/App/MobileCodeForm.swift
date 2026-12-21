@@ -29,9 +29,12 @@ struct MobileCodeForm {
 
     var code = ""
     var allowDrafts = false
-    var saveHistory = false
     private(set) var acceptsCode = false
     private(set) var handoffAvailable = false
+
+    func canSubmit(hasDeviceApproval: Bool) -> Bool {
+        !acceptsCode || hasDeviceApproval || !code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
 
     mutating func receivedCodeResponse(desktopHandoff: Bool) {
         self = Self()

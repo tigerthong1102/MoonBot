@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The apps a person already connected in their own Composio project, under whichever Composio user holds them (Composio's
 // dashboard and CLI make their own, such as `default` or `pg-test-…`), and the switch that makes this computer use them.
 // Connections belong to a Composio user and can't be moved to another one, so using them means using that user:

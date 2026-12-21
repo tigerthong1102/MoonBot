@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { betterAuth } from "better-auth";
 import { bearer, emailOTP } from "better-auth/plugins";
 
@@ -9,7 +10,7 @@ export function createAuth(
   ctx: ExecutionContext,
   config: Pick<ControlPlaneConfig, "authBaseURL" | "allowedOrigins" | "emailFrom">,
   requestId: string,
-  brand: "OpenMausBot" | "StartupBot" = "OpenMausBot",
+  brand: "StartupBot" = "StartupBot",
   language = "en",
 ) {
   return betterAuth({

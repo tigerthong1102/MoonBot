@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // "Also use on My Cloud": the desktop app's main process asks this server for one login's secrets, or a saved secret, to
 // send to the person's own Cloud. The ask and the answer travel only over Electron's private utility-process port, which no page,
 // bot, browser or other local process can reach (a plain Node server has no such port, so this never answers there).

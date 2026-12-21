@@ -3,6 +3,13 @@ import { t } from "./i18n";
 import { peerLine } from "./peer-message";
 import { citationPreviewText } from "./citations";
 
+export const advisoryPrefix = (text: string) => /^\/(?:council --board(?:-twin)?|twin) /i.exec(text)?.[0] ?? "";
+
+export function roomQuestion(text: string) {
+  const question = text.slice(advisoryPrefix(text).length);
+  return question.trim() ? question : text;
+}
+
 export function replySnippet(text: string, limit = 160): string {
   const clean = citationPreviewText(text)
     .replace(

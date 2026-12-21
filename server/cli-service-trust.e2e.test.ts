@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The real CLI starts the real server in a disposable home with OMB_LOOPBACK_TRUST=service.
 import { execFile, spawn, type ChildProcess } from "node:child_process";
 import { mkdtempSync } from "node:fs";

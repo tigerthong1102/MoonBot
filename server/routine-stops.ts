@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 /** Pausing or deleting a routine ends its runs that have not started, and those waiting for the person, whose turns end too. */
 import type { RoutineManagerOptions, RoutineRun } from "./routines.ts";
 

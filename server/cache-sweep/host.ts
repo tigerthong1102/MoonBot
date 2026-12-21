@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The server's one cache sweeper: the only place that reads HOME, the environment, the bot box and the running server's
 // compile cache folder for it (sweeper.ts and units.ts take every path as an argument). Making it reads nothing from disk.
 import { getCompileCacheDir } from "node:module";

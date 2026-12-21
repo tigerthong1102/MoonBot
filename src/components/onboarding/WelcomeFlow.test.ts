@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // @vitest-environment happy-dom
 // The first run: straight into MausBot's chat, unless no AI works yet, when one screen asks for one first. What it saves,
 // where it lands, and that someone new gets no What's new.

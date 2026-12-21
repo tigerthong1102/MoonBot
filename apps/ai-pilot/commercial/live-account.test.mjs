@@ -42,6 +42,14 @@ function liveFixture(t, plan) {
       writes.push(url.pathname);
       if (url.pathname === "/customers")
         return Response.json({ data: { id: transaction.customer_id, email: body.email } });
+      if (url.pathname === "/customers/" + transaction.customer_id + "/portal-sessions") {
+        assert.deepEqual(body.subscription_ids, [upstream.sub.id]);
+        return Response.json({ data: { urls: { general: { overview: "https://customer.paddle.com/example" } } } });
+      }
+      if (url.pathname === "/subscriptions/" + upstream.sub.id + "/cancel") {
+        assert.equal(body.effective_from, "next_billing_period");
+        return Response.json({ data: upstream.sub });
+      }
       assert.equal(url.pathname, "/transactions");
       transaction.custom_data = body.custom_data;
       return Response.json({ data: { ...transaction, status: "ready" } });
@@ -89,6 +97,7 @@ test("a verified downgrade survives AI outages without admitting upgrades or byp
   const { c, s, serve, ai, funds, writes, upstream, live } = liveFixture(t, plans[1]);
   const { login, post, payments } = await serve();
   const cookie = (await login("a")).headers.get("set-cookie").split(";")[0];
+  await agreeToModels(post, cookie);
   const { view } = await (await post("/account", cookie)).json();
   s.run("UPDATE ai_controls SET paused=0");
   assert.equal((await post("/checkout", cookie, { view, plan: "super", revision: 1 })).status, 200);
@@ -124,6 +133,7 @@ test("delisted buyers keep history but cannot restart an expired Live subscripti
   c.liveAccess = "verified";
   const first = await serve();
   const cookie = (await first.login("former")).headers.get("set-cookie").split(";")[0];
+  await agreeToModels(first.post, cookie);
   const { view } = await (await first.post("/account", cookie)).json();
   s.run("UPDATE ai_controls SET paused=0");
   const input = { view, plan: "plus", revision: 1 };
@@ -185,6 +195,7 @@ test("listed buyers use the Live page and receive one grant only after verified 
   const { origin, post, login, payments } = await serve();
   assert.equal((await login("other")).status, 409);
   const cookie = (await login("a")).headers.get("set-cookie").split(";")[0];
+  await agreeToModels(post, cookie);
   const profile = () => post("/account", cookie).then((r) => r.json());
   const { view, environment, code } = await profile();
   assert.equal(environment, "live");
@@ -350,6 +361,7 @@ test("a changed price or missing model blocks a new order before provider writes
   const { drift, s, ai, serve, writes } = liveFixture(t);
   const { login, post } = await serve();
   const cookie = (await login("a")).headers.get("set-cookie").split(";")[0];
+  await agreeToModels(post, cookie);
   const { view } = await (await post("/account", cookie)).json();
   const buy = () => post("/checkout", cookie, { view, plan: "plus", revision: 1 });
   s.run("UPDATE ai_controls SET paused=0");
@@ -373,6 +385,7 @@ test("public and signed-in offers reserve the purchased period plus a renewal be
   const { origin, login, post } = await serve();
   s.run("UPDATE ai_controls SET paused=0");
   const cookie = (await login("first")).headers.get("set-cookie").split(";")[0];
+  await agreeToModels(post, cookie);
   const plans = async () => (await fetch(origin + "/plans")).json();
   const profile = () => post("/account", cookie).then(r => r.json());
   const offered = data => data.plans.filter(p => p.available).map(p => p.id);
@@ -539,4 +552,87 @@ test("the referral review queue stays closed on live accounts", async (t) => {
   const result = await post("/admin", cookie, { view, action: "commissionQueue", state: "pending" });
   assert.equal(result.status, 403);
   assert.equal((await result.json()).error, "not_available");
+});
+
+async function agreeToModels(post, cookie) {
+  const { view, modelTerms } = await (await post("/account", cookie)).json();
+  const reply = await post("/model-terms", cookie, { view, revision: modelTerms.revision, agree: true, language: "vi" });
+  assert.equal(reply.status, 200);
+}
+
+test("managed AI requires the current account's affirmative choice before an order or work", async (t) => {
+  const { s, serve, writes } = liveFixture(t);
+  const { login, post, origin } = await serve();
+  const js = await fetch(origin + "/managed-terms-ui.js");
+  assert.equal(js.status, 200);
+  assert.match(js.headers.get("content-type"), /javascript/);
+  assert.match(await js.text(), /renderManagedTerms/);
+  const signIn = async (id) => (await login(id)).headers.get("set-cookie").split(";")[0];
+  const cookie = await signIn("a");
+  const other = await signIn("b");
+  const profile = async (session) => (await post("/account", session)).json();
+  const { view, modelTerms } = await profile(cookie);
+  assert.equal(modelTerms.accepted, false);
+  const choice = { view, revision: modelTerms.revision, agree: true, language: "en" };
+  for (const invalid of [{ agree: false }, { agree: "true" }, { revision: "old" }, { language: "other" }]) {
+    assert.equal((await post("/model-terms", cookie, { ...choice, ...invalid })).status, 409);
+  }
+  assert.equal((await post("/model-terms", other, choice)).status, 409);
+  for (const [path, operation] of [["/checkout"], ["/work", "step"], ["/draft"], ["/routine", "enable"]]) {
+    const denied = await post(path, cookie, { view, operation, plan: "plus", revision: 1 });
+    assert.equal(denied.status, 409);
+    assert.equal((await denied.json()).error, "model_terms_required");
+  }
+  assert.deepEqual(writes, []);
+  for (let i = 0; i < 2; i++) assert.equal((await post("/model-terms", cookie, choice)).status, 200);
+  const receipts = s.all("SELECT * FROM ai_history WHERE action='managed_model_terms'");
+  assert.equal(receipts.length, 1);
+  assert.deepEqual(JSON.parse(receipts[0].detail), { revision: choice.revision, language: "en" });
+  assert.doesNotMatch(JSON.stringify(receipts), /@example/);
+  assert.equal((await profile(cookie)).modelTerms.accepted, true);
+  assert.equal((await profile(other)).modelTerms.accepted, false);
+  assert.equal((await post("/logout", other, { view: (await profile(other)).view })).status, 200);
+});
+
+test("the shared paid-model check accepts only an exact live account receipt", async (t) => {
+  const { requireTerms, acceptTerms, managedTermsRevision } = await import("./managed-terms.mjs");
+  const { s } = liveFixture(t);
+  const choice = { revision: managedTermsRevision, language: "vi", agree: true };
+  const pilot = { ...s, environment: "sandbox" };
+  acceptTerms(pilot, "a", choice);
+  assert.throws(() => requireTerms(s, "a"), /model_terms_required/);
+  acceptTerms(s, "a", choice);
+  assert.doesNotThrow(() => requireTerms(s, "a"));
+  assert.throws(() => requireTerms(s, "b"), /model_terms_required/);
+});
+
+test("renewed AI conditions protect plan changes without gating receipts or cancellations", async (t) => {
+  const { s, serve, writes, upstream } = liveFixture(t);
+  const { login, post, payments } = await serve();
+  const cookie = (await login("a")).headers.get("set-cookie").split(";")[0];
+  await agreeToModels(post, cookie);
+  const profile = async () => (await post("/account", cookie)).json();
+  const { view } = await profile();
+  s.run("UPDATE ai_controls SET paused=0");
+  assert.equal((await post("/checkout", cookie, { view, plan: "plus", revision: 1 })).status, 200);
+  await payments.reconcile(upstream.t.id);
+  // Simulate an existing subscriber with no receipt for the new version in the in-memory database.
+  s.run("UPDATE ai_history SET subject='older' WHERE action='managed_model_terms'");
+  const { subscriptionView, modelTerms } = await profile();
+  assert.equal(modelTerms.accepted, false);
+  assert.ok(subscriptionView);
+  const manage = (action) => post("/manage", cookie, { view, subscriptionView, action, plan: "super" });
+  const before = writes.length;
+  const change = await manage("change");
+  assert.equal((await change.json()).error, "model_terms_required");
+  assert.equal(writes.length, before);
+  const portal = await manage("portal");
+  assert.equal((await portal.json()).url, "https://customer.paddle.com/example");
+  const cancel = await manage("cancel");
+  assert.equal(cancel.status, 200);
+  assert.deepEqual(writes.slice(before), [
+    "/customers/" + upstream.t.customer_id + "/portal-sessions",
+    "/subscriptions/" + upstream.sub.id + "/cancel",
+  ]);
+  assert.equal((await profile()).modelTerms.accepted, false);
 });

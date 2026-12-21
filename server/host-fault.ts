@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A failure whose cause is this server, one of its tool servers or a sign-in, not the AI's work: starting the same work
 // again meets it again and spends the person's AI budget for nothing. Read from the failure's own words, so every caller
 // (a routine's second start, a Chief's incident, a hand-off's resume, the turn admission) judges one failure one way.

@@ -1,0 +1,116 @@
+const a = args;
+const id = x => typeof x === "string" && /^[A-Za-z0-9_-]{1,80}$/.test(x);
+const count = x => Number.isSafeInteger(x) && x >= 0 && x <= 10000000;
+const rate = x => count(x) && x > 0 && x <= 10000;
+if (!a || !id(a.watch) || !Number.isSafeInteger(a.endsAt)) throw Error("Invalid watch");
+if (now >= a.endsAt) return { done: true, state: null };
+const { reviewDays, firstReviewAt } = a;
+if (!Number.isInteger(reviewDays) || reviewDays < 1 || reviewDays > 90 ||
+    !Number.isSafeInteger(firstReviewAt) || firstReviewAt <= 0 || firstReviewAt >= a.endsAt ||
+    a.endsAt > 8640000000000000) throw Error("Ask the owner for a review interval and first close");
+const period = reviewDays * 86400000;
+if (!id(a.company) || !id(a.job) || typeof a.account !== "string" || !a.account.trim() ||
+    typeof a.sheet !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(a.sheet) ||
+    typeof a.currency !== "string" || !/^[A-Z]{3}$/.test(a.currency) ||
+    !["review", "manage"].includes(a.kenStaffing) || !Array.isArray(a.team) ||
+    !a.team.length || a.team.length > 12 || typeof a.range !== "string" ||
+    !/^[A-Za-z0-9_ ]{1,60}!A[1-9][0-9]{0,5}:R[1-9][0-9]{0,5}$/.test(a.range)) throw Error("Invalid scope");
+const bounds = a.range.split("!")[1].split(":");
+if (Number(bounds[1].slice(1)) - Number(bounds[0].slice(1)) + 1 !== a.team.length) throw Error("Need one row per bot");
+const ids = a.team.map(b => b?.bot);
+if (!id(a.reviewer) || ids.includes(a.reviewer)) throw Error("Use a reviewer outside the team");
+for (const b of a.team) {
+  if (!id(b?.bot) || ids.indexOf(b.bot) !== ids.lastIndexOf(b.bot) ||
+      !rate(b.qualityBps) || !rate(b.onTimeBps) || !count(b.minChecks) || b.minChecks < 5 ||
+      !count(b.maxBacklog) || typeof b.protected !== "boolean" ||
+      (b.backup !== undefined && (b.backup === b.bot || !ids.includes(b.backup)))) throw Error("Invalid KPI or backup");
+}
+const scope = JSON.stringify([a.watch, a.company, a.job, a.account, a.sheet, a.range, a.currency, a.reviewer,
+  a.kenStaffing, a.endsAt, a.team.map(b => [b.bot, b.qualityBps, b.onTimeBps, b.minChecks, b.maxBacklog, b.protected, b.backup ?? null])]);
+if (state && state.scope !== scope) throw Error("Start a new watch for changed scope");
+const last = state?.checkedAt;
+const close = firstReviewAt + Math.floor((now - firstReviewAt) / period) * period;
+const nextReviewAt = Math.max(firstReviewAt, close + period);
+if (now < firstReviewAt || (last && close < last + period)) {
+  const next = last && nextReviewAt < last + period
+    ? nextReviewAt + Math.ceil((last + period - nextReviewAt) / period) * period : nextReviewAt;
+  return { state: { ...state, scope, nextReviewAt: next < a.endsAt ? next : null, eligible: [], until: 0 } };
+}
+const cycle = { scope, checkedAt: close, reviewDays, nextReviewAt: nextReviewAt < a.endsAt ? nextReviewAt : null };
+const hold = reason => {
+  const next = { state: { ...state, ...cycle, hold: reason, eligible: [], until: 0 } };
+  return { ...next, send: { prompt: JSON.stringify({ staffing: "hold", reason, close, nextReviewAt: cycle.nextReviewAt, reviewDays }) } };
+};
+let read;
+try {
+  read = await tools.app("googlesheets", "GOOGLESHEETS_VALUES_GET", {
+    spreadsheet_id: a.sheet, range: a.range
+  }, a.account);
+} catch {
+  return hold("unavailable");
+}
+if (!Array.isArray(read?.values) || read.values.length !== ids.length) return hold("coverage");
+const number = x => typeof x === "string" && /^-?(0|[1-9][0-9]{0,15})$/.test(x) ? Number(x) : x;
+const rows = [];
+for (const row of read.values) {
+  if (!Array.isArray(row) || row.length !== 18 || row[0] !== a.company || row[1] !== a.job ||
+      !ids.includes(row[2]) || rows.some(r => r.bot === row[2]) || row[4] !== a.currency) return hold("scope");
+  const bot = row[2], at = number(row[3]);
+  if (at !== close) return hold("freshness");
+  const [due, blocked, checked, passed, onTime, open, backlog, spare, lift, saving, revised, handover] = row.slice(5, 17).map(number);
+  if (![due, blocked, checked, passed, onTime, open, backlog, spare].every(count) ||
+      checked + blocked !== due || passed > checked || onTime > checked || (spare && backlog) ||
+      !Number.isSafeInteger(lift) || !Number.isSafeInteger(saving) || saving < 0 ||
+      ![0, 1].includes(revised) || ![0, 1].includes(handover) || row[17] !== a.reviewer) return hold("evidence");
+  const k = a.team.find(b => b.bot === bot);
+  const quality = passed * 10000 >= k.qualityBps * checked;
+  const timely = onTime * 10000 >= k.onTimeBps * checked;
+  const result = blocked ? "source" : !due && !open && !backlog && saving > 0 && lift <= 0 ? "idle" :
+    checked < k.minChecks ? "sample" : !quality || !timely ? "diagnose" : lift < 0 ? "cost" :
+    backlog > k.maxBacklog && lift > 0 ? "pressure" : "keep";
+  rows.push({ bot, at, due, blocked, checked, passed, onTime, quality, timely, open, backlog, spare, lift, saving, revised, handover, result });
+}
+rows.sort((x, y) => ids.indexOf(x.bot) - ids.indexOf(y.bot));
+const at = rows[0].at;
+const consecutive = state?.reviewDays === reviewDays && !state.hold && at - state.at === period;
+const benched = [...(state?.benched ?? [])];
+const needsProof = [];
+const actions = [];
+const capacity = rows.map(r => r.spare);
+for (const r of rows) {
+  const k = a.team.find(b => b.bot === r.bot);
+  const prior = consecutive && state.rows.find(x => x.bot === r.bot);
+  const repeated = prior && prior.result === r.result;
+  const recovering = state?.needsProof?.includes(r.bot);
+  const validated = r.revised && ["keep", "pressure"].includes(r.result);
+  let action = r.result;
+  let backup = null;
+  if (benched.includes(r.bot)) {
+    action = repeated && r.result === "keep" && r.revised ? "reinstatement_review" : "paused";
+  } else if (r.result === "diagnose" || (recovering && !validated)) {
+    needsProof.push(r.bot);
+    action = r.result === "source" ? "source" : !recovering ? "diagnose" :
+      r.result === "diagnose" && r.revised ? "compare_workflows" : "verify_fix";
+  } else if (r.result === "pressure" && repeated) {
+    action = rows.some((x, i) => x.result === "keep" && capacity[i] && !benched.includes(x.bot) &&
+      (!state?.needsProof?.includes(x.bot) || x.revised)) ? "rebalance" : "pilot_one";
+  } else if (repeated && r.result === "idle") {
+    const index = ids.indexOf(k.backup);
+    const cover = rows[index];
+    if (!k.protected && !r.open && r.handover && cover && cover.result === "keep" &&
+        !benched.includes(cover.bot) && (!state?.needsProof?.includes(cover.bot) || cover.revised) && capacity[index] >= 1) {
+      backup = cover.bot;
+      capacity[index]--;
+      action = a.kenStaffing === "manage" ? "pause" : "propose_pause";
+      if (action === "pause") benched.push(r.bot);
+    } else action = "handover_review";
+  }
+  actions.push({ bot: r.bot, action, backup });
+}
+const eligible = rows.filter(r => !benched.includes(r.bot) && !needsProof.includes(r.bot) && r.result !== "source").map(r => r.bot);
+const until = Math.min(nextReviewAt, a.endsAt);
+return {
+  state: { ...cycle, at, until, rows, benched, eligible, needsProof },
+  send: { prompt: JSON.stringify({ staffing: a.kenStaffing, company: a.company, job: a.job, currency: a.currency,
+    reviewer: a.reviewer, at, until, reviewDays, nextReviewAt: cycle.nextReviewAt, actions, eligible, needsProof, rows }) }
+};

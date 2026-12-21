@@ -1,4 +1,5 @@
 #!/bin/sh
+# Modified for StartupBot.
 # Runs on a customer-run server, as root, outside every container: systemd starts it when the MausBot connector leaves
 # an update request (mausbot-update.path watches for the file). It hands the request to the server's own updater,
 # update.sh in the install's folder, the same command its owner runs by hand, and writes down how that ended.

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { useEffect, useId, useRef, useState } from "react";
 import { FolderDown, Github, Globe, Library, Loader2 } from "lucide-react";
 

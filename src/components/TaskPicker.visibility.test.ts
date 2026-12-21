@@ -74,6 +74,45 @@ describe("task picker IME keyboard handling", () => {
     delete document.documentElement.dataset.reducedMotion;
   });
 
+  it("fits the entire menu under the trigger and inside narrow windows", () => {
+    const item = host.querySelector<HTMLButtonElement>("[data-thread-status]")!;
+    const menu = item.parentElement!;
+    const rect = vi.spyOn(menu.parentElement!, "getBoundingClientRect").mockReturnValue(new DOMRect(120, 40, 100, 44));
+    try {
+      vi.stubGlobal("innerWidth", 560);
+      vi.stubGlobal("innerHeight", 520);
+      window.dispatchEvent(new Event("resize"));
+      expect(menu.style.maxHeight).toBe("424px");
+      expect(menu.style.right).toBe("-88px");
+      vi.stubGlobal("innerWidth", 300);
+      window.dispatchEvent(new Event("resize"));
+      expect(menu.style.width).toBe("284px");
+    } finally {
+      rect.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("returns focus to All threads after dismissing Status", () => {
+    const trigger = host.querySelector<HTMLButtonElement>("button")!;
+    const item = host.querySelector<HTMLButtonElement>("[data-thread-status]")!;
+    item.focus();
+    flushSync(() => item.click());
+    press(document.querySelector("dialog footer button")!, "Escape");
+    expect(document.querySelector("dialog")).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it("opens only the current room's Status inside the thread picker and dismisses it on switch", () => {
+    const status = host.querySelector<HTMLButtonElement>("[data-thread-status]")!;
+    expect(status.textContent?.trim()).toBe("Status");
+    flushSync(() => status.click());
+    expect(document.querySelector("dialog")?.textContent).toContain("Current chat");
+    expect(document.querySelector("dialog")?.textContent).not.toContain("Other chat");
+    flushSync(() => root.render(createElement(GroupTaskPicker, { group: { ...group, threadId: "other" } })));
+    expect(document.querySelector("dialog")).toBeNull();
+  });
+
   it.each(composing)("does not select or close on a composing search Enter: %j", (init) => {
     type(search()!, "Other");
     expect(press(search()!, "Enter", init).defaultPrevented).toBe(false);

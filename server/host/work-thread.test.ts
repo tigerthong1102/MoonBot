@@ -24,6 +24,14 @@ const fromLiaison = (thread: string, notice: boolean, also: (task: TaskRecord) =
   { botId: "bugfixer", botName: "Bugfixer", fromBotId: "liaison", fromThreadId: "liaison-work", thread, notice, answering, also, reach: () => true });
 
 describe("workThreadFor", () => {
+  it("excludes private lessons even when the sender previously opened the thread", () => {
+    const lesson = task("lesson", by("liaison", "Liaison", "liaison-chat"), { kenLesson: { owner: "teacher" } });
+    for (const any of [true, false]) expect(() => workThreadFor({ ...store, taskByThread: () => lesson }, {
+      botId: "bugfixer", botName: "Bugfixer", fromBotId: "liaison", fromThreadId: "liaison-chat", thread: "lesson",
+      notice: true, answering: undefined, also: () => true, reach: () => true, any,
+    })).toThrow(/is not/);
+  });
+
   it("keeps a thread the sender opened", () => {
     expect(fromLiaison("opened-by-liaison", false)?.threadId).toBe("opened-by-liaison");
   });

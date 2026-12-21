@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { execFileSync } from "node:child_process";
 import { appendFileSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
@@ -178,6 +179,7 @@ export const VITEST_SUBSETS = {
       "server/host/brief-words.test.ts",
       "server/host/lending-lifts.test.ts",
       "server/skill-burger/cloud-team.e2e.test.ts",
+      "server/ken-lesson-team.e2e.test.ts",
       "server/lent-folders.e2e.test.ts",
       "server/move-back.e2e.test.ts",
       "server/move-chosen-bots.e2e.test.ts",
@@ -327,7 +329,9 @@ export const DOCS = /^(?:[^/]+\.md|docs\/.+\.md|\.github\/FUNDING\.yml)$/;
 
 // The first matching rule names a path's area; a path no rule names can affect
 // anything. English is the source every test reads, so en.json is web.
+const REVIEW_LEDGER = /^shared\/localization\/(?:desktop-reviews|review-progress)\.json$/;
 const AREAS = [
+  [REVIEW_LEDGER, "locales"],
   [DOCS, "docs"],
   [/^(?:apps\/)?docs\//, "docs"],
   [/^scripts\/.+\.test\.[cm]?[jt]sx?$/, "script-tests"],
@@ -563,22 +567,13 @@ export function laneOf(event) {
 export const VITEST_SHARDS = { "macos-latest": 5, "ubuntu-latest": 8, "windows-latest": 16 };
 export const VITEST_WORKERS = { "macos-latest": 1, "ubuntu-latest": 4, "windows-latest": 1 };
 
-// A pull request that runs Windows runs it on half the shards, four files at once like a Linux shard on the same
-// 4 vCPU: eight shards of two cost about 122 runner-minutes (a main push on Dec 6 2026), 15 of them setting up. Main,
-// merge groups and the full lane keep eight shards of two.
-export const PR_VITEST_SHARDS = { "windows-latest": 4 };
-export const PR_VITEST_WORKERS = { "windows-latest": 4 };
-
-/** ci.yml's vitest matrix: every shard of every selected platform, and which e2e files that platform runs. A pull
- * request's (`lane` "pr") has fewer Windows shards, and leaves out the test files in `skip` (prDeferredE2e). */
-export function vitestMatrix(oses, { lane = "main", skip = [] } = {}) {
-  const pr = lane === "pr";
+export function vitestMatrix(oses, { skip = [] } = {}) {
   return {
     include: oses.flatMap((os) => {
-      const shards = (pr && PR_VITEST_SHARDS[os]) || VITEST_SHARDS[os];
+      const shards = VITEST_SHARDS[os];
       return Array.from({ length: shards }, (_, i) => ({
         os, part: `shard ${i + 1}/${shards}`, shard: i + 1, shards, files: "", skip: skip.join(" "),
-        e2e: os === "ubuntu-latest" ? "all" : "host", node_tests: i === 0, workers: (pr && PR_VITEST_WORKERS[os]) || VITEST_WORKERS[os],
+        e2e: os === "ubuntu-latest" ? "all" : "host", node_tests: i === 0, workers: VITEST_WORKERS[os],
       }));
     }),
   };
@@ -626,9 +621,9 @@ export function prDeferredE2e(files, graph, deferred = PR_DEFERRED_E2E) {
 
 /** What ci.yml runs for a scope on an event whose suite covers `oses`: the
  * selected job ids and the vitest matrix. */
-export function ciOutputs({ checks }, oses, { lane = "main", skip = [] } = {}) {
+export function ciOutputs({ checks }, oses, { skip = [] } = {}) {
   const platforms = oses.filter((os) => checks.includes(os === "ubuntu-latest" ? "linux-tests" : "host-tests"));
-  const { include } = vitestMatrix(platforms, { lane, skip });
+  const { include } = vitestMatrix(platforms, { skip });
   for (const [check, { part, files, shards, nodeTests }] of Object.entries(VITEST_SUBSETS)) {
     if (platforms.includes("ubuntu-latest") || !checks.includes(check)) continue;
     for (let shard = 1; shard <= shards; shard++) {
@@ -780,15 +775,15 @@ async function passedMergeQueue(sha) {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const { canRecordPr, checkPrBase, testedMerge } = await import("./ci-pr-base.mjs");
   const lane = laneOf(process.env.GITHUB_EVENT_NAME);
   let scope = lane === "main" ? MAIN_SCOPE : FULL_SCOPE;
   let vitestOs = lane === "main" ? WINDOWS_OS : ALL_OS;
   let draft = false;
-  // A pull request's slow e2e files that its change does not reach (prDeferredE2e), and its fewer Windows shards: not
-  // for the full-ci label.
   let deferred = [];
-  let fewerShards = lane === "pr";
+  let integratedPr = false;
   if (lane === "pr") {
+    checkPrBase();
     try {
       const { pull_request: pr } = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, "utf8"));
       const base = pr?.base?.sha;
@@ -808,9 +803,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       }
       scope = selectCiScope(files, { reach });
       vitestOs = LINUX_OS;
-      const critical = files.some(file => /^(?:apps\/ai-pilot\/|shared\/|packages\/phone-protocol\/|cloudflare\/(?:control-plane|startupbot-accounts)\/|electron\/opc-|scripts\/ci-|\.github\/workflows\/|(?:server|src)\/.*(?:auth|payment|billing|credential|tenant|migration|entitlement|permission|revocation|memory|computer-use|update))/.test(file));
+      const critical = files.some(file => !REVIEW_LEDGER.test(file) && /^(?:apps\/ai-pilot\/|shared\/|packages\/phone-protocol\/|cloudflare\/(?:control-plane|startupbot-accounts)\/|electron\/opc-|scripts\/ci-|\.github\/workflows\/|(?:server|src)\/.*(?:auth|payment|billing|credential|tenant|migration|entitlement|permission|revocation|memory|computer-use|update))/.test(file));
       if (state.labels.includes(FULL_CI_LABEL) || (critical && !state.draft)) {
-        fewerShards = false;
         scope = FULL_SCOPE;
         vitestOs = WINDOWS_OS;
         console.log(`CI scope: every check, Linux and Windows, for ${state.labels.includes(FULL_CI_LABEL) ? `the "${FULL_CI_LABEL}" label` : "sensitive changes"}`);
@@ -835,8 +829,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
         deferred = prDeferredE2e(files, graph).filter((file) => tracked.includes(file));
         if (deferred.length > 0) console.log(`CI scope: ${deferred.length} slow e2e file(s) this change does not reach run on main, not here (label the PR "${FULL_CI_LABEL}" to run them): ${deferred.join(" ")}`);
       }
+      integratedPr = scope === FULL_SCOPE && !state.draft && process.env.GITHUB_RUN_ATTEMPT === "1"
+        && canRecordPr(git, pr, process.env.GITHUB_SHA);
     } catch (error) {
-      fewerShards = false;
       deferred = [];
       console.warn(`CI scope: using all checks because the pull request diff is unavailable: ${error.message}`);
     }
@@ -850,9 +845,20 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       }
       git(["merge-base", "--is-ancestor", before, after]);
       const revs = { before, after };
-      const selected = selectPushScope(changedFiles(`${before}..${after}`), (rev, path) => git(["show", `${revs[rev]}:${path}`]));
+      const files = changedFiles(`${before}..${after}`);
+      const selected = selectPushScope(files, (rev, path) => git(["show", `${revs[rev]}:${path}`]));
       if (await passedMergeQueue(after)) {
         scope = QUEUED_SCOPE;
+      } else if (selected.runtime && process.env.GITHUB_REPOSITORY === "tigerthong1102/MoonBot"
+        && process.env.GITHUB_REF === "refs/heads/main" && process.env.GITHUB_RUN_ATTEMPT === "1"
+        && after === process.env.GITHUB_SHA && await testedMerge({
+          before, after, files, git, api: github, passed: jobs => integrationPassed(jobs, false),
+          recentBase: async sha => verifiedCommit(sha, ["push", ...FULL_LANE_EVENTS], (await ciRuns(sha)).filter(run => {
+            const elapsed = Date.now() - Date.parse(run.created_at);
+            return elapsed >= 0 && elapsed < 6 * 3600_000;
+          })),
+        })) {
+        scope = { areas: ["identical verified PR integration"], checks: ["build", "control-plane"] };
       } else if (!selected.runtime && !(await previousCommitGreen(before))) {
         console.warn(`CI scope: using main's checks because ${before} has no green CI run of its own`);
       } else if (!selected.runtime) {
@@ -863,7 +869,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     }
   }
   const linuxInStatic = process.env.OMB_CI_LINUX_IN_STATIC === "true";
-  const options = fewerShards ? { lane, skip: deferred } : {};
+  const options = { skip: deferred };
   const outputs = linuxInStatic ? moveLinuxIntoStatic(ciOutputs(scope, vitestOs, options)) : ciOutputs(scope, vitestOs, options);
   console.log(`CI scope: ${scope.areas.join(", ")} -> ${outputs.jobs.join(", ") || "static checks only"}`);
   if (linuxInStatic) {
@@ -873,6 +879,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   // The gate fails a draft's run: its green would stay on the commit after the draft is marked ready, until that run's
   // gate reports, and the pull request could merge on the static checks alone.
   if (draft) outputs.draft = true;
+  if (integratedPr && !linuxInStatic && JSON.stringify(outputs.vitest_matrix) === JSON.stringify(vitestMatrix(WINDOWS_OS))) {
+    outputs.integrated_pr = true;
+  }
   appendFileSync(
     process.env.GITHUB_OUTPUT,
     Object.entries(outputs).map(([key, value]) => `${key}=${typeof value === "boolean" ? value : JSON.stringify(value)}\n`).join(""),

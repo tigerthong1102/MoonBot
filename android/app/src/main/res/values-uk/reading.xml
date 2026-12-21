@@ -1,0 +1,19 @@
+<resources>
+    <string name="reading_text">Розмір тексту</string>
+    <string name="reading_width">Ширина чату</string>
+    <string name="reading_standard">Стандартна</string>
+    <string name="reading_wide">Широка</string>
+    <string name="reading_full">На всю ширину</string>
+    <string name="reading_canvas">Тло</string>
+    <string name="reading_photo">Вибрати фото</string>
+    <string name="reading_error">Не вдалося зберегти фото.</string>
+    <string name="reading_blue">Синій</string>
+    <string name="reading_pink">Рожевий</string>
+    <string name="reading_purple">Фіолетовий</string>
+    <string name="reading_green">Зелений</string>
+    <string name="reading_reset">Скинути</string>
+    <string name="reading_preview">Змініть розмір тексту на цьому пристрої.</string>
+    <string name="reading_default">Типово</string>
+    <string name="reading_large">Великий</string>
+    <string name="reading_title">Вигляд</string>
+</resources>

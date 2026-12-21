@@ -1,3 +1,4 @@
+import { billingEnvironment, dodoConnection, providerFor } from "./billing-provider.mjs";
 import { readFileSync } from "node:fs";
 import { companionServer, companionSettings } from "./live-companion.mjs";
 import { listenLive } from "./live-listeners.mjs";
@@ -31,7 +32,7 @@ export async function inspectDelivery(s, ai) {
 }
 
 export function liveSettings(env) {
-  check(env.PADDLE_ENVIRONMENT === "live" && env.STARTUPBOT_LIVE_ORIGIN && env.AI_CONFIG &&
+  check(billingEnvironment(env) === "live" && env.STARTUPBOT_LIVE_ORIGIN && env.AI_CONFIG &&
     env.AI_RECOVERY_DIR && env.AI_AUTHORITY && env.AI_EXPORT && !env.PAYOS_MODE &&
     env.STARTUPBOT_COMMERCIAL_SANDBOX !== "1", "live_configuration");
   const config = JSON.parse(readFileSync(env.AI_CONFIG, "utf8"));
@@ -44,11 +45,12 @@ export function liveSettings(env) {
   check(config.accounts !== config.origin, "live_origin");
   const management = env.OPENROUTER_MANAGEMENT_KEY;
   const master = Buffer.from(env.STARTUPBOT_AI_ENCRYPTION_KEY ?? "", "base64");
+  const hosted = providerFor(config) === "dodo" ? dodoConnection(config, env) : null;
   check(master.length === 32 && master.toString("base64") === env.STARTUPBOT_AI_ENCRYPTION_KEY &&
     management && config.liveFunding?.workspace && config.liveFunding.workspace === config.workspace &&
-    env.PADDLE_API_KEY?.startsWith("pdl_live_apikey_") &&
+    (hosted || (env.PADDLE_API_KEY?.startsWith("pdl_live_apikey_") &&
     env.PADDLE_WEBHOOK_SECRET?.startsWith("pdl_ntfset_") &&
-    /^live_[a-zA-Z0-9]+$/.test(config.clientToken), "live_credentials");
+    /^live_[a-zA-Z0-9]+$/.test(config.clientToken))), "live_credentials");
   const port = Number(env.AI_COMMERCIAL_PORT ?? 8719);
   check(Number.isInteger(port) && port >= 0 && port <= 65535, "live_port");
   return { config, management, master, port, native: companionSettings(config, env, port) };
@@ -83,6 +85,14 @@ export async function openLive(env, command) {
       return { ...summary, models: routes.length, listening: false };
     }
 
+    if (payments.provider === "dodo") {
+      try {
+        await payments.preflight();
+      } catch {
+        s.run("UPDATE ai_controls SET paused=1 WHERE scope='checkout'");
+        s.audit("pause", "checkout", { reason: "merchant_preflight" });
+      }
+    }
     const initial = await inspectDelivery(s, ai);
     const { checkoutPaused } = initial;
     let { routes, expires } = initial;

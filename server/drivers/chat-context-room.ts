@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { createHash } from "node:crypto";
 // Room in a local model's context window: a prompt that leaves space for the reply, and what to do when a reply ran out.
 import type { ChatToolDefinition } from "./chat-mcp-tools.ts";

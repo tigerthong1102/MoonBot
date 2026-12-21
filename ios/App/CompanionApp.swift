@@ -8,6 +8,8 @@ struct CompanionApp: App {
     @StateObject private var session = Session()
     @Environment(\.scenePhase) private var scenePhase
     @State private var liveActivities = LiveActivityCoordinator()
+    @AppStorage("reading.size") private var readingSize = ReadingSize.system
+    @State private var inboxRecovery = InboxTransferRecovery()
     @AppStorage(PrefKey.language) private var language = AppLanguage.system.rawValue
 
     #if DEBUG
@@ -21,6 +23,10 @@ struct CompanionApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
+                // Read the window's text size before applying the app's reading preference.
+                .transformEnvironment(\.dynamicTypeSize) { [readingSize] size in
+                    size = readingSize.adjusted(size)
+                }
                 .environmentObject(session)
                 .environment(\.locale, AppLanguage.resolved(language).locale ?? .autoupdatingCurrent)
                 .environment(\.layoutDirection, AppLanguage.resolved(language).layoutDirection(preferredLanguage: Bundle.main.preferredLocalizations.first))
@@ -33,14 +39,20 @@ struct CompanionApp: App {
                     LocalChatDrafts.sweep()
                     session.connect()
                     liveActivities.attach(to: session)
+                    inboxRecovery.start()
                 }
                 .onOpenURL { session.receivePairingURL($0) }
+                .onChange(of: session.connection?.id, initial: true) { _, id in
+                    ProductAnalytics.updateAccount(session.isMobileAccount ? id : nil)
+                    ProductAnalytics.configure(UserDefaults.standard.bool(forKey: ProductAnalytics.preference))
+                }
                 .onChange(of: scenePhase) { _, phase in
                     switch phase {
                     case .active:
                         OpenMausSharedInbox.removeDirectories(olderThan: 60 * 60)
                         LocalChatDrafts.sweep()
                         session.connect()
+                        inboxRecovery.start()
                         Task { await session.refreshNotificationAuthorization() }
                     case .background: session.linger()
                     case .inactive: break

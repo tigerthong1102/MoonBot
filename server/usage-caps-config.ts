@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { z } from "zod";
 
 const amount = z.number().finite().min(0).max(1_000_000);

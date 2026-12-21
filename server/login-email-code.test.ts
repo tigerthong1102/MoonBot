@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { afterEach, describe, expect, it } from "vitest";
 
 import { loginPlace } from "../shared/logins.ts";

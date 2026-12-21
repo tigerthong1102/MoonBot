@@ -36,4 +36,8 @@
     <string name="ken_expires">Scadenza</string>
     <string name="ken_forget">Vuoi eliminare la copia salvata e interrompere i passaggi successivi?</string>
     <string name="ken_unavailable">Impossibile aprire l’attività salvata. Aggiorna e riprova.</string>
+    <string name="ken_market_area">Area servita · paese, località e raggio di consegna</string>
+    <string name="ken_market_title">Concorrenti</string>
+    <string name="ken_market_ask">Chiedi suggerimenti a Ken</string>
+    <string name="ken_market_prompt">Solo venditori che servono questa zona. Per ciascuno cita una riga della richiesta (? Nome | ◇ | prova di copertura). Se hai dubbi, chiedi.</string>
 </resources>

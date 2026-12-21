@@ -1,0 +1,19 @@
+<resources>
+    <string name="reading_text">チャットの文字サイズ</string>
+    <string name="reading_width">チャットの幅</string>
+    <string name="reading_standard">標準</string>
+    <string name="reading_wide">ワイド</string>
+    <string name="reading_full">全幅</string>
+    <string name="reading_canvas">背景</string>
+    <string name="reading_photo">写真を選択</string>
+    <string name="reading_error">この写真を保存できませんでした。</string>
+    <string name="reading_blue">ブルー</string>
+    <string name="reading_pink">ピンク</string>
+    <string name="reading_purple">パープル</string>
+    <string name="reading_green">グリーン</string>
+    <string name="reading_reset">リセット</string>
+    <string name="reading_preview">このデバイスで、メッセージの文字を大きくしたり小さくしたりします。</string>
+    <string name="reading_default">既定</string>
+    <string name="reading_large">大</string>
+    <string name="reading_title">外観</string>
+</resources>

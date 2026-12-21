@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { Check, TriangleAlert } from "lucide-react";
 
 import { AUTOMATION_FIX_LABEL, runAwaitingAnswer, type Automation, type AutomationStatus } from "@/lib/automations";

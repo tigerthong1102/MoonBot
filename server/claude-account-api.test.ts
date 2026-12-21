@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Real HTTP boundary, disposable home/data, synthetic Claude accounts only.
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";

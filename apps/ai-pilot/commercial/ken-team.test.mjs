@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import test from "node:test";
 import { consumption } from "./consumption.mjs";
 import { inferenceFixture, routeFixture } from "./inference-fixture.mjs";
-import { chooseTeamModel, kenTurn, teamOptions } from "./ken-team.mjs";
+import { acceptTeamTurn, chooseTeamModel, kenTurn, teamOptions } from "./ken-team.mjs";
 
 const roles = [
   {name:"Capacity",task:"Find the bottleneck",level:"analysis"},
@@ -283,7 +283,7 @@ test("task memory preserves original instructions, corrections in order and assi
   for (const call of calls.slice(2)) {
     const content = JSON.parse(call.body.messages.at(-1).content);
     assert.equal(content.brief,start.text);
-    assert.equal(content.focus,"Optimize output");
+    assert.equal(content.focus,call === calls[3] ? undefined : "Optimize output");
     assert.deepEqual(content.corrections,[{beforeStep:2,text:first},{beforeStep:3,text:second}]);
     assert.equal(content.handoffs[0].task,roles[0].task);
     assert.match(call.body.messages[0].content,/corrections in order/);
@@ -308,6 +308,7 @@ test("a long decision keeps the entire brief, corrections and answers without ch
   const {body} = kenTurn(state, 3);
   const context = JSON.parse(body.messages.at(-1).content);
   assert.ok(Buffer.byteLength(JSON.stringify(body)) <= 13000);
+  assert.deepEqual(context.taskStatus, {stage:"coordinator", reports:1, expected:1});
   assert.equal(context.brief,state.text);
   assert.deepEqual(context.corrections,state.corrections);
   assert.equal(context.focus,undefined);
@@ -488,4 +489,387 @@ test("independent turns stay isolated when over the context limit",()=>{
   const {body}=kenTurn(state,2);
   assert.deepEqual(JSON.parse(body.messages[1].content).handoffs,[]);
   assert.doesNotMatch(JSON.stringify(body),/opinion/);
+});
+
+test("a lead sees the arithmetic objection before using a handoff, without influencing blind peers",async t=>{
+  const {run,calls}=await setup(t);
+  const team=[{...roles[0],independent:true},{...roles[0],name:"Review",independent:true},
+    {...roles[0],name:"Delivery",task:"Reconcile the constraints",independent:false}];
+  let r=await run({...start,saveProgress:true},proposal(team));
+  async function next(answer,extra={}) {
+    r=await run({operation:"step",step:r.steps,continuation:r.continuation,...extra},answer);
+    return JSON.parse(calls.at(-1).body.messages[1].content);
+  }
+  const disputed="Tiền chi A+B = 48 + 29 + 5 = 72";
+  await next(disputed);
+  const blind=await next("Original recommendation based on the old terms.");
+  assert.deepEqual(blind.handoffs,[]);
+  assert.equal(blind.rechecks,undefined);
+  assert.equal(blind.recheckSteps,undefined);
+  assert.equal(blind.focus,undefined);
+  const lead=await next("Use the new terms.",{correction:"A now requires a refundable deposit of 6."});
+  assert.equal(lead.handoffs[0].answer,disputed);
+  assert.deepEqual(lead.rechecks,[{step:2,expression:"48+29+5",reported:72,calculated:82}]);
+  assert.equal(lead.corrections[0].beforeStep,4);
+  assert.equal(calls.length,4);
+  const review=await next("The updated cash floor binds.");
+  const final=await next("Wait for the owner.");
+  assert.deepEqual(review.rechecks,lead.rechecks);
+  assert.deepEqual(final.rechecks,lead.rechecks);
+  assert.equal(r.done,true);
+  assert.equal(calls.length,6);
+});
+
+test("no single department can crowd out warnings about another department or the audit",async()=>{
+  const {recheckHandoffs}=await import("./ken-arithmetic.mjs");
+  const noisy="2+2=5\n2+2=6\n2+2=7\n2+2=8\n2+2=9";
+  const rows=[noisy,"7-2=8","4*5=7","12+6=15","4+4=7"].map(answer=>({answer}));
+  const checks=recheckHandoffs(rows);
+  assert.deepEqual(checks.map(c=>c.step),[2,3,4,5,6]);
+  assert.equal(checks.at(-1).calculated,8);
+  assert.equal(recheckHandoffs([{answer:"A+B = 8−1 = 7\nLabel: 2+2=5\nA + 1 = 3+2=4"}]).length,0);
+});
+
+test("checks labeled combinations before review without treating quoted figures as calculations",async()=>{
+  const {recheckHandoffs}=await import("./ken-arithmetic.mjs");
+  const answer="A+B: tiền thấp nhất = 90 - 48 - 29 - 5 = 18.";
+  const check={step:3,expression:"90-48-29-5",reported:18,calculated:8};
+  const state={text:"Check capacity.",roles:roles.slice(0,2),history:[
+    {role:"specialist",answer:"Calculate the cash floor."}, {role:"specialist",answer},
+  ]};
+  const review=kenTurn(state,3);
+  assert.deepEqual(JSON.parse(review.body.messages[1].content).rechecks,[check]);
+  assert.equal(acceptTeamTurn(state,kenTurn(state,4),answer,true,"vendor/large"),undefined);
+  assert.deepEqual(recheckHandoffs([{step:3,answer:"East + West：Balance = 90−48−29−5 = 18"}]),[check]);
+  assert.deepEqual(recheckHandoffs([{answer:[
+    "The manager said: Balance = 90-48-29-5=18", "A+B: 90-48-29-5=18",
+    "A+B: Balance = 9.5-2=8", "A+B: Balance = 90-48-29-5=8",
+  ].join("\n")}]),[]);
+});
+
+test("a rejected handoff cannot change what the next lead sees",()=>{
+  const state={text:"Review options.",roles,history:[]};
+  const before=structuredClone(state);
+  assert.equal(acceptTeamTurn(state,kenTurn(state,1),"x".repeat(13000),true,"vendor/large"),undefined);
+  assert.deepEqual(state,before);
+});
+
+test("a tight brief preserves the original and identifies each step that needs a fresh calculation",()=>{
+  const handoff=answer=>({role:"specialist",name:"Analyst",task:"Verify",model:"vendor/large",answer});
+  const state={text:"Compare the options.",roles:[roles[0],roles[1],roles[0]],
+    corrections:[{beforeStep:4,text:"Revised terms apply."}],
+    history:[handoff("2+3=6\n".repeat(5)+"x".repeat(10400)),handoff("4+5=8")]};
+  const {body}=kenTurn(state,3);
+  const context=JSON.parse(body.messages[1].content);
+  assert.ok(Buffer.byteLength(JSON.stringify(body))<=13000);
+  assert.deepEqual(context.recheckSteps,[2,3]);
+  assert.equal(context.rechecks,undefined);
+  assert.deepEqual(context.corrections,state.corrections);
+  assert.deepEqual(context.handoffs.map(x=>x.answer),state.history.map(x=>x.answer));
+  assert.match(body.messages[0].content,/Handoffs start at step 2/);
+});
+
+test("independently checks the arithmetic of specialists and the reviewer without leaking it to blind peers",async t=>{
+  const {run,calls}=await setup(t);
+  const team=roles.map(role=>({...role,independent:true}));
+  let r=await run({...start,saveProgress:true},proposal(team));
+  async function next(answer,extra={}) {
+    r=await run({operation:"step",step:r.steps,continuation:r.continuation,...extra},answer);
+    return JSON.parse(calls.at(-1).body.messages[1].content);
+  }
+  await next("| B | 240−161−12=79 | 300−161−12=139 |");
+  const peer=await next("240-143-12=85");
+  assert.deepEqual(peer.handoffs,[]);
+  assert.equal(peer.rechecks,undefined);
+  const before=await next("1+2×3=9",{correction:"Only one option. Capacity 16."});
+  assert.deepEqual(before.rechecks,[
+    {step:2,expression:"240-161-12",reported:79,calculated:67},
+    {step:2,expression:"300-161-12",reported:139,calculated:127},
+  ]);
+  const after=await next("Hold for fresh evidence.");
+  assert.deepEqual(after.rechecks.at(-1),{step:4,expression:"1+2*3",reported:9,calculated:7});
+  assert.equal(after.handoffs[0].answer,"| B | 240−161−12=79 | 300−161−12=139 |");
+  assert.deepEqual(after.corrections,[{beforeStep:4,text:"Only one option. Capacity 16."}]);
+  assert.equal(r.done,true);
+  assert.equal(calls.length,5);
+  assert.equal((await run({operation:"restore"})).log.at(-1).reply,r.reply);
+});
+
+test("do not infer corrections from fragments, unit conversions, dates, rounding or unsafe products",()=>{
+  const answers=["2+3=5","1,500−2=5","8+1=4.5","2026-04-03","3.5-1=0","1+2=3%","-7+8=1","2*3+4=10",
+    "11−4≈2","100000000*100000000=1","draft: 3+3=7","4+2=8+1","2+4=6 • may change"];
+  const state={text:"Review independently",roles:[roles[0]],history:[{role:"specialist",answer:answers.join("\n")}]};
+  for (const step of [2,3]) assert.equal(JSON.parse(kenTurn(state,step).body.messages[1].content).rechecks,undefined);
+});
+
+test("withhold an incorrect final equality without retry, preserve the charge and protect the owner's authority",async t=>{
+  const {run,calls}=await setup(t);
+  let r=await run({...start,saveProgress:true},proposal([roles[0]]));
+  for (const reply of ["240−161−12=67","Verify cash independently.","Tiền còn = 240−161−12=79"]) {
+    r=await run({operation:"step",step:r.steps,continuation:r.continuation},reply);
+  }
+  assert.match(calls.at(-1).body.messages[0].content,/You are Ken/);
+  assert.match(calls.at(-1).body.messages[0].content,/Never name Ken as approver/);
+  assert.equal(r.stopped,true);
+  assert.equal(r.incomplete,true);
+  assert.equal(r.reply,undefined);
+  assert.equal(calls.length,4);
+  assert.equal(r.cost,16);
+  assert.equal((await run({operation:"restore"})).log.some(row=>row.reply?.includes("=79")),false);
+});
+
+test("rechecks control-adjusted counts and net contribution, including terminal punctuation",async()=>{
+  const {recheckHandoffs}=await import("./ken-arithmetic.mjs");
+  const answer=[
+    "Đơn tăng thêm = 82−18−600×10% = 12.",
+    "Tăng thêm ròng = 4×800−4200 = 1000.",
+    "Đơn tăng thêm = 58−6−400×10% = 12.",
+    "Tiền = 600×10%−4×5 = 40.",
+    "71×10% = 7.", "200−10% = 180.", "800−4.200 = 10.", "10+2=12.5",
+  ].join("\n");
+  assert.deepEqual(recheckHandoffs([{answer}]),[
+    {step:2,expression:"82-18-600*10%",reported:12,calculated:4},
+    {step:2,expression:"4*800-4200",reported:1000,calculated:-1000},
+  ]);
+});
+const deputy = {name:"Analyst",task:"Enumerate options",level:"analysis",independent:true,
+  model:"vendor/basic",reason:"Tabulate the supplied data"};
+const division = (name, independent = true) => ({...roles[0],name,independent,staff:[deputy]});
+
+test("four departments isolate staff, verify original step numbers and restore all eleven receipts",async t=>{
+  t.mock.timers.enable({apis:["Date","setTimeout"],now:Date.now()});
+  const {run,calls,s}=await setup(t);
+  const team=[division("Cash"),division("Delivery"),division("Supply"),division("Operations",false)];
+  await assert.rejects(run({...start,maxTeamSteps:12}),/invalid_work/);
+  await assert.rejects(run({...start,maxTeamSteps:11,budget:200001}),/invalid_work/);
+  let r=await run({...start,maxTeamSteps:11,saveProgress:true},proposal(team));
+  assert.match(r.reply,/Cash › Analyst/);
+  assert.match(calls[0].body.messages[0].content,/strongest available reasoning model suited to all constraints/);
+  assert.equal(r.total,11);
+  assert.equal(calls.length,1);
+  const next=()=>({operation:"step",step:r.steps,continuation:r.continuation});
+  await assert.rejects(run({...next(),maxTeamSteps:11}),/invalid_work/);
+  async function send(text,extra={}) {
+    r=await run({...next(),...extra},text);
+    assert.equal(r.total,11);
+    return JSON.parse(calls.at(-1).body.messages[1].content);
+  }
+  for (const [i,unit] of team.entries()) {
+    const worker=await send("48 + 29 + 5 = 72");
+    assert.equal(r.model,"vendor/basic");
+    assert.equal(r.department,unit.name+" › Analyst");
+    assert.deepEqual(worker.handoffs,[]);
+    assert.equal(worker.focus,undefined);
+    assert.equal(worker.rechecks,undefined);
+    const head=await send("48 + 29 + 5 = 82",i===1?{correction:"Require an additional deposit."}:{});
+    assert.match(calls.at(-1).body.messages[0].content,/owner's objective before local targets/);
+    assert.match(calls.at(-1).body.messages[0].content,/remaining plus used equals available/);
+    assert.equal(r.model,"vendor/large");
+    assert.equal(r.department,unit.name);
+    assert.deepEqual(head.handoffs.map(h=>h.step),i===3?[3,5,7,8]:[2*i+2]);
+    assert.deepEqual(head.rechecks,[{step:2*i+2,expression:"48+29+5",reported:72,calculated:82}]);
+    if (i>0) assert.equal(head.corrections[0].beforeStep,5);
+    if (i===2) {
+      const restored=await run({operation:"restore"});
+      assert.equal(restored.steps,7);
+      assert.equal(restored.log[5].department,"Supply › Analyst");
+      r=restored;
+    }
+  }
+  const review=await send("5+5=11");
+  assert.match(calls.at(-1).body.messages[0].content,/tradeoffs against the owner's objective/);
+  assert.deepEqual(review.rechecks.map(c=>c.step),[2,4,6,8]);
+  const pending=send("Hold for the owner.");
+  await new Promise(resolve=>setImmediate(resolve));
+  t.mock.timers.tick(59999);
+  assert.equal(calls.length,10);
+  t.mock.timers.tick(1);
+  const final=await pending;
+  assert.deepEqual(final.rechecks.map(c=>c.step),[2,4,6,8,10]);
+  assert.equal(final.handoffs.length,9);
+  assert.equal(r.done,true);
+  assert.equal(r.cost,44);
+  assert.equal(r.pending,0);
+  assert.equal(s.active("b").spent,0);
+  assert.equal((await run({operation:"restore"})).log.length,11);
+  assert.equal(calls.length,11);
+});
+
+test("legacy clients never schedule extra staff and the owner can stop at the roster",async t=>{
+  const legacy=await setup(t);
+  const stopped=await legacy.run(start,proposal([division("Sales")]));
+  assert.equal(stopped.stopped,true);
+  assert.equal(stopped.continuation,undefined);
+  assert.equal(legacy.calls.length,1);
+  const {run,calls}=await setup(t);
+  const r=await run({...start,maxTeamSteps:11},proposal([division("Sales")]));
+  assert.equal(r.total,5);
+  await run({operation:"stop"});
+  await assert.rejects(run({operation:"step",step:1,continuation:r.continuation}),/work_changed/);
+  assert.equal(calls.length,1);
+});
+
+test("only recover unambiguous missing separators before staff and validate every assignment",()=>{
+  const state={text:"Plan",history:[],supportTeams:true};
+  const opts=[{id:"vendor/basic"}];
+  const accept=text=>acceptTeamTurn({...state},kenTurn(state,0,opts),text,true,opts[0].id);
+  const head={...deputy,name:"Production",staff:[deputy]};
+  const malformed=JSON.stringify({focus:"Plan",team:[head]},null,2).replace('data",\n      "staff"', 'data"\n      "staff"');
+  assert.throws(()=>JSON.parse(malformed));
+  assert.equal(accept(malformed).total,5);
+  assert.equal(accept(malformed.replace('"staff"', '"staff": [], "staff"')),undefined);
+  assert.equal(accept(malformed.replace('"staff"', '"misc"')),undefined);
+  assert.equal(accept(malformed.slice(0,-1)),undefined);
+  for (const staff of [null,{},[deputy,deputy],[{...deputy,name:"production"}],
+    [{...deputy,staff:[]}],[{...deputy,independent:false}],[{...deputy,model:"unknown"}],
+    [{...deputy,name:"A › B"}],[deputy,{...deputy,name:"B"},{...deputy,name:"C"}]]) {
+    assert.equal(accept(proposal([{...head,staff}])),undefined);
+  }
+  const pair={...head,staff:[deputy,{...deputy,name:"Second"}]};
+  assert.equal(accept(proposal([pair])).total,6);
+  assert.equal(accept(proposal([pair,division("B"),division("C"),division("D")])),undefined);
+});
+
+test("stopping an approved team during the account wait prevents any new charge",async t=>{
+  t.mock.timers.enable({apis:["Date","setTimeout"],now:Date.now()});
+  const {run,calls,s}=await setup(t);
+  const team=["Cash","Delivery","Supply","Quality"].map(name=>division(name));
+  let r=await run({...start,maxTeamSteps:11},proposal(team));
+  const next=()=>run({operation:"step",step:r.steps,continuation:r.continuation});
+  for(let step=1;step<10;step++) r=await next();
+  const pending=next();
+  await new Promise(resolve=>setImmediate(resolve));
+  const stopped=await run({operation:"stop"});
+  assert.equal(stopped.stopped,true);
+  t.mock.timers.tick(60000);
+  await assert.rejects(pending,/work_changed/);
+  assert.equal(calls.length,10);
+  assert.equal(s.active("a").spent,40);
+  assert.equal(s.active("a").pending,0);
+});
+
+test("reserve the approved lead's actual rate and both reviews before paying an analyst",async t=>{
+  const {s}=await setup(t);
+  const model="vendor/large", basic="vendor/basic";
+  s.modelRates=()=>[{id:basic,prompt:0.5,completion:1},{id:model,prompt:2,completion:10}];
+  const text="Rank bids.";
+  const state={text,history:[],supportTeams:true};
+  const options=[{id:model},{id:basic}];
+  const plan=proposal([{...division("Finance"),model,reason:"Reconcile conflicting evidence"}]);
+  assert.equal(acceptTeamTurn(state,kenTurn(state,0,options),plan,true,model).total,5);
+  const turn=kenTurn(state,1);
+  assert.deepEqual(turn.laterModels,[model]);
+  const floor=2*(14200*0.5+768)+(14200*2+1536*10);
+  const required=floor+Math.ceil((Buffer.byteLength(JSON.stringify(turn.body))+1200)*0.5+768);
+  assert.throws(()=>chooseTeamModel(s,"a",required-1,turn),/model_unavailable/);
+  assert.equal(chooseTeamModel(s,"a",required,turn).model,basic);
+  s.modelRates=()=>[{id:basic,prompt:0.5,completion:1}];
+  assert.throws(()=>chooseTeamModel(s,"a",200000,turn),/model_unavailable/);
+});
+
+test("ask for source verification when independent tables disagree on the same quantity",()=>{
+  const left="Item | Hours | Cash\n---|---:|---:\nNorth | 7 | 12\nSouth | 2 | -4";
+  const right="| Item | Cash | Units |\n|---|---:|---:|\n| South | −4 | 45 |\n| North | 17 | 8 |";
+  const state={text:"Select the best region.",roles:[{name:"Ops"},{name:"Sales"},{name:"Blind",independent:true}],
+    history:[{answer:left},{answer:right}]};
+  const read=step=>JSON.parse(kenTurn(state,step).body.messages[1].content);
+  assert.equal(read(3).tableDifferences,undefined);
+  for (const step of [4,5]) {
+    const body=read(step);
+    assert.deepEqual(body.tableDifferences,[{steps:[2,3],row:"North",column:"Cash"}]);
+    assert.equal(body.rechecks,undefined);
+    assert.equal(body.handoffs[1].answer,right);
+  }
+  for (const report of [right.replace("Cash","Cash USD"),right.replace("Item","Route"),
+    right.replace("17","12"),right.replace("17","1.7"),right.replace("17","17%"),
+    right.replace("---:","abc"),right+"\n| North | 18 | 1 |",right.replace("North","East")]) {
+    state.history[1].answer=report;
+    assert.equal(read(4).tableDifferences,undefined);
+  }
+  state.history[1].answer=right;
+  const before=Buffer.byteLength(JSON.stringify(kenTurn(state,4).body));
+  state.text+="z".repeat(13001-before);
+  assert.equal(read(4).tableDifferences,undefined);
+  assert.equal(read(4).brief,state.text);
+  assert.deepEqual(read(4).handoffs.map(r=>r.answer),[left,right]);
+  state.text="Select the best region.";
+  state.corrections=[{beforeStep:3,text:"New figures."}];
+  assert.equal(read(4).tableDifferences,undefined);
+});
+
+test("distinguish a possible headline conflict from a proven calculation error",()=>{
+  const answer="Amount=5\nFirst = 109 - 41 - 16 = 52\nSecond = 52 - 25 - 8 = 19\nMinimum = max(0, 12 - 19) = 0";
+  const roles=[{name:"Revenue"},{name:"Cash › Analyst",reportsTo:"Cash",independent:true},
+    {name:"Cash",staffCount:1,independent:true},{name:"Blind",independent:true}];
+  const state={text:"Verify the floor.",roles,history:[{answer:"Other"}, {answer}]};
+  function check(step){
+    const turn=kenTurn(state,step);
+    return JSON.parse(turn.body.messages[1].content);
+  }
+  assert.deepEqual(check(3).verifyHeadlines,[3]);
+  assert.equal(check(3).rechecks,undefined);
+  assert.equal(check(4).verifyHeadlines,undefined);
+  for (const i of [5,6]) {
+    assert.deepEqual(check(i).verifyHeadlines,[3]);
+    assert.equal(check(i).handoffs[1].answer,answer);
+  }
+  for (const value of ["Amount=0","Budget = 20.5","3+2=5","Amount = 15%"]) {
+    state.history[1].answer=answer.replace("Amount=5",value);
+    assert.equal(check(3).verifyHeadlines,undefined);
+  }
+  state.history[1].answer="Con số = −19\n1 - 20 = -19";
+  assert.equal(check(3).verifyHeadlines,undefined);
+  const report="KQ=0\nBiên = 19 - 12 = 7\nVốn = max(0, 12 - 19) = **0**";
+  for (const formatted of [report, report.replace("Vốn =", "| Vốn |").concat(" |")]) {
+    state.history[1].answer=formatted;
+    assert.equal(check(3).verifyHeadlines,undefined);
+    state.history[1].answer=formatted.replace("KQ=0","KQ=5");
+    assert.deepEqual(check(3).verifyHeadlines,[3]);
+  }
+});
+
+test("simple and missing-evidence requests can finish without analysts or paid review",async t=>{
+  const {run,calls}=await setup(t);
+  const response=await run({...start,maxTeamSteps:11},proposal([]));
+  assert.equal(response.total,1);
+  assert.equal(response.done,true);
+  assert.equal(calls.length,1);
+  assert.match(calls[0].body.messages[0].content,/Solve routine internal requests directly/);
+  assert.match(calls[0].body.messages[0].content,/Missing critical evidence/);
+  assert.match(calls[0].body.messages[0].content,/requested quantity, unit, scope and period/);
+  assert.match(calls[0].body.messages[0].content,/extracting a value, copy it/);
+  const staff=kenTurn({text:"Kiểm tra giờ máy",roles:[{independent:true,name:"X",reportsTo:"Y"}],history:[]},1);
+  assert.match(staff.body.messages[0].content,/report in the owner's language/);
+});
+
+test("refresh specialists by measured fit even when a provider already has a seat", async t => {
+  const {s} = await setup(t);
+  const scores = new Map([["a/ceo", {intelligence:92}],["a/ledger",{intelligence:85,finance_and_accounting:94}]]);
+  for (let n=0; n<7; n++) scores.set("vendor"+n+"/cheap",{intelligence:54,finance_and_accounting:42});
+  s.modelRates = () => [...scores.keys()].map(id => ({id, prompt:1, completion:2}));
+  s.kenCapabilities = id => ({scores:scores.get(id),reasoning:true,maxOutput:8192});
+  const options = () => teamOptions(s,"a",200000).map(r=>r.id);
+  assert.equal(options()[0],"a/ceo");
+  assert.ok(options().includes("a/ledger"));
+  scores.set("a/new",{intelligence:98});
+  assert.equal(options()[0],"a/new");
+  scores.set("a/new",{intelligence:46});
+  assert.equal(options()[0],"a/ceo");
+});
+
+test("use a comparably strong independent reviewer within the same allowance without an extra turn", async t => {
+  const {s} = await setup(t);
+  const scores = new Map([["a/ceo",90],["b/reviewer",89],["c/fast",50]]);
+  s.modelRates = () => [...scores.keys()].map(id => ({id, prompt:1, completion:id==="c/fast"?1:2}));
+  s.kenCapabilities = id => ({scores:{intelligence:scores.get(id)},reasoning:true,maxOutput:8192});
+  const state = { text: "Choose a plan", focus: "I prefer A", roles: [roles[0]],
+    history: [{name:"Finance",role:"specialist",model:"a/ceo",answer:"Check B."}] };
+  const turn = kenTurn(state,2);
+  const route = () => chooseTeamModel(s,"a",200000,turn).model;
+  assert.equal(turn.role,"audit");
+  assert.equal(JSON.parse(turn.body.messages[1].content).focus,undefined);
+  assert.equal(route(),"b/reviewer");
+  scores.set("b/reviewer",80);
+  assert.equal(route(),"a/ceo");
+  assert.equal(chooseTeamModel(s,"a",200000,{body:turn.body,job:{model:"c/fast",level:"analysis"}}).model,"c/fast");
 });

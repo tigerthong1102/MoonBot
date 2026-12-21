@@ -1,0 +1,19 @@
+<resources>
+    <string name="reading_text">Kích thước văn bản tin nhắn</string>
+    <string name="reading_width">Độ rộng khung chat</string>
+    <string name="reading_standard">Tiêu chuẩn</string>
+    <string name="reading_wide">Rộng</string>
+    <string name="reading_full">Toàn chiều rộng</string>
+    <string name="reading_canvas">Nền</string>
+    <string name="reading_photo">Chọn ảnh</string>
+    <string name="reading_error">Không thể lưu ảnh này.</string>
+    <string name="reading_blue">Xanh dương</string>
+    <string name="reading_pink">Hồng</string>
+    <string name="reading_purple">Tím</string>
+    <string name="reading_green">Xanh lá</string>
+    <string name="reading_reset">Đặt lại</string>
+    <string name="reading_preview">Tăng hoặc giảm cỡ chữ tin nhắn trên thiết bị này.</string>
+    <string name="reading_default">Mặc định</string>
+    <string name="reading_large">Lớn</string>
+    <string name="reading_title">Giao diện</string>
+</resources>

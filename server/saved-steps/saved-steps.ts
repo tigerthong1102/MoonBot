@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { randomUUID } from "node:crypto";
 import { botFolder } from "../bot-folder.ts";
 import type { AppConfig } from "../config.ts";

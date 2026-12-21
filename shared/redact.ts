@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Keeping secrets out of text that crosses a trust boundary: the native
 // protocol log, tool titles, activity chips. The log keeps the shape (the
 // name, the length) and loses the values.

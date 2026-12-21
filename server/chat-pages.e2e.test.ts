@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // End-to-end on the fakes: a scripted bot on a real server and a real agents proxy shows a React page, the person
 // points at part of it and asks for a change, the bot replaces it with update_html, and the person shares it from the
 // page's card. One loopback stub stands in for the Admin's token route and the pages Worker; no model is called and

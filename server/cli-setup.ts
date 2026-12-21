@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Guided setup stays outside server/index: no server, store, or bot is started
 // until the user has saved a connection and explicitly starts the application.
 import { spawn } from "node:child_process";

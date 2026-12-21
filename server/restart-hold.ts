@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The hold an update takes on this server just before it restarts it: taken only while nothing runs here, it refuses every
 // new turn from then until the restart ends this process. An update that does not go ahead lets it go, or it ends by
 // itself unless renewed.

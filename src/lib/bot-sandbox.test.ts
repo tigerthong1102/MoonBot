@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { botSandboxLines, sandboxInstallCommand } from "./bot-sandbox";

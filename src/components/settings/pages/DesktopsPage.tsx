@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { track } from "@/lib/analytics";
+import { useEffect, useState } from "react";
 import { t } from "@/lib/i18n";
 import { AdminOnly } from "../../AdminOnly";
 import { BrowserProfilesRow } from "../../AppSettingsRows";
@@ -11,6 +12,7 @@ import { DesktopKinds } from "../DesktopKinds";
 import { useSettingsShell } from "../settings-shell";
 
 export function DesktopsPage() {
+  useEffect(() => { track("computer_use_opened"); }, []);
   const { ctx, anchor } = useSettingsShell();
   const [details, setDetails] = useState(anchor === "desktop-details");
   return <>

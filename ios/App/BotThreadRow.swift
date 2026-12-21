@@ -34,7 +34,7 @@ struct BotThreadRow: View {
             Image(systemName: icon).foregroundStyle(color).accessibilityHidden(true)
             Text(title)
         }
-        .font(.caption.weight(.medium))
+        .font(CompanionType.detail.weight(.medium))
         .foregroundStyle(Color.primary.opacity(0.78))
     }
 
@@ -55,7 +55,7 @@ struct BotThreadRow: View {
                     Text("opened by \(opener.name)")
                 }
             }
-            .font(.caption)
+            .font(CompanionType.detail)
             .foregroundStyle(Color.primary.opacity(0.68))
         }
     }
@@ -70,7 +70,7 @@ struct BotThreadRow: View {
                         Image(systemName: "pin.fill").accessibilityLabel(Text("Pinned"))
                     }
                     Text(verbatim: task.localizedDisplayTitle)
-                        .font(.body.weight(task.unread == true ? .semibold : .regular))
+                        .font(CompanionType.content.weight(task.unread == true ? .semibold : .regular))
                         .foregroundStyle(Color.primary)
                         .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                 }

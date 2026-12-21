@@ -158,7 +158,6 @@
     <string name="ui_onboardingcopy_unpaired_home_connect">パソコンを接続</string>
     <string name="ui_onboardingcopy_unpaired_home_hint">パソコンで StartupBot のアカウントメニューを開き、「スマートフォンを接続」を選びます。</string>
     <string name="ui_onboardingcopy_unpaired_home_title">準備ができたらパソコンを接続</string>
-    <string name="ui_onboardingcopy_welcome_connect">パソコンを接続</string>
     <string name="ui_onboardingcopy_welcome_subtitle">自分だけのAIチームをつくろう</string>
     <string name="ui_one_time">1回のみ</string>
     <string name="ui_open">開く</string>

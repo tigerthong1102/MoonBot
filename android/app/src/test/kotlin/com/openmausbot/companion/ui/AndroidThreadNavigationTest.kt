@@ -898,6 +898,38 @@ class AndroidThreadNavigationTest {
     }
 
     @Test
+    @Config(qualifiers = "w390dp-h844dp")
+    fun `account privacy is user opened and enabling sharing never sends the draft`() {
+        val destination = Destination.Chat(ChatTarget.Bot(fixture.id, "first"))
+        mount(mobile = true) {
+            val state by scene.session.state.collectAsState()
+            if (state.bot(fixture.id) != null) {
+                ChatScreen(destination, onResolved = {}, onBack = {}, onOpenComputer = {}, onOpenOverview = {})
+            }
+        }
+        compose.runOnIdle { scene.session.connect() }
+        compose.waitUntil(5_000) {
+            compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty()
+        }
+        val text = "Unsent until I send"
+        compose.onNode(hasSetTextAction()).performTextInput(text)
+        compose.onNodeWithText("Allow and send").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Send").assertDoesNotExist()
+        val settings = compose.onNodeWithContentDescription("Privacy")
+        settings.performClick()
+        val allow = compose.onNodeWithText("Allow sharing with AI providers and tools")
+        allow.assertExists()
+        compose.onNodeWithText("Done").performClick()
+        compose.onNode(hasSetTextAction()).assertTextContains(text)
+        settings.performClick()
+        allow.performClick()
+        compose.onNodeWithText("Done").performClick()
+        compose.onNodeWithContentDescription("Send").assertIsEnabled()
+        compose.onNode(hasSetTextAction()).assertTextContains(text)
+        assertTrue(requests.none { it.method == "POST" })
+    }
+
+    @Test
     fun `an open nonactive thread reloads its history after a full reconnect`() {
         val reads = AtomicInteger()
         answerHistory = {

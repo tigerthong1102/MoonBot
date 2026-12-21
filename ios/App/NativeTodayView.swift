@@ -126,6 +126,7 @@ struct NativeTodayView: View {
             }
         }
         .navigationTitle("Today and reminders")
+        .navigationBarTitleDisplayMode(.inline)
         .sheet(item: $company) { scope in
             CompanyWorkspaceView(connectionID: connectionID, revision: scope.id, account: scope.account)
         }

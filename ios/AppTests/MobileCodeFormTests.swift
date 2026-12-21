@@ -46,6 +46,25 @@ final class MobileCodeFormTests: XCTestCase {
         XCTAssertTrue(MobileCodeForm.validEmail(" user@example.com "))
     }
 
+    func testDeniedRequestCannotRestoreAnEmailCodeOrCarryOverHandoff() {
+        for reason in [MobileAuthFailure.browserRequired, .codeDenied] {
+            var form = MobileCodeForm()
+            var recovery = MobileCodeRecovery()
+            recovery.remember("a@example.com", handoff: true)
+            recovery.remember("b@example.com", handoff: false)
+            form.receivedCodeResponse(desktopHandoff: true)
+            form.allowDrafts = true
+            form.code = "12345678"
+            form.failedCodeRequest(reason)
+            recovery.forget(" A@EXAMPLE.COM ")
+            XCTAssertFalse(form.acceptsCode)
+            XCTAssertFalse(form.allowDrafts)
+            XCTAssertTrue(form.code.isEmpty)
+            XCTAssertNil(recovery.handoff(for: "a@example.com"))
+            XCTAssertEqual(recovery.handoff(for: "b@example.com"), false)
+        }
+    }
+
     func testRateLimitedRequestReturnsToEmail() {
         var form = MobileCodeForm()
         form.receivedCodeResponse(desktopHandoff: true)

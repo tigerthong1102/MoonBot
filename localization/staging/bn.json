@@ -1,5 +1,5 @@
 {
-  "source": "c507f1558a10d3a342a9c93d879e1f861dcbb3b05be7efc8169a168f6d0d1b5f",
+  "source": "578575ebb906e30c18a09d5bec7949a35735fcc097c4d91752aeb3dbe38b8a2b",
   "desktop": {
     "brand.slogan": "আপনার এআই দল গড়ুন",
     "native.accountChat.deviceLogin": "অ্যাকাউন্ট খুলুন বা সাইন ইন করুন",
@@ -151,6 +151,10 @@
     "mobile_copy_link": "লিঙ্ক কপি করুন",
     "mobile_computer_needed": "এই কাজের জন্য কম্পিউটার প্রয়োজন।",
     "share_google_analytics": "StartupBot আরও ভালো করতে সাহায্য করুন",
-    "google_analytics_details": "Google Analytics আপনার ব্যবহৃত ফিচারগুলোর তথ্য এবং দৈবভাবে তৈরি একটি ইনস্টলেশন আইডি পায়। শুধু সাইন ইন করা অবস্থায় এটি কোড দিয়ে প্রকাশ করা একটি অ্যাকাউন্ট আইডিও পায়। এটি কোনো মেসেজ, ফাইল বা কী পায় না।"
+    "google_analytics_details": "Google Analytics আপনার ব্যবহৃত ফিচারগুলোর তথ্য এবং দৈবভাবে তৈরি একটি ইনস্টলেশন আইডি পায়। শুধু সাইন ইন করা অবস্থায় এটি কোড দিয়ে প্রকাশ করা একটি অ্যাকাউন্ট আইডিও পায়। এটি কোনো মেসেজ, ফাইল বা কী পায় না।",
+    "mobile_native_factor": "অথেন্টিকেটর অ্যাপের কোড",
+    "mobile_native_credentials": "ইমেল ও পাসওয়ার্ড যাচাই করুন।",
+    "mobile_native_password": "পাসওয়ার্ড",
+    "mobile_native_retry": "আবার চেষ্টা করুন"
   }
 }

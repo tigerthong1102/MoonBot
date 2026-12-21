@@ -536,7 +536,7 @@ public struct CompanionClient: Sendable {
                                     recoverConflict: ((APIErrorBody) throws -> T?)? = nil) async throws -> T {
         let (data, response) = try await perform(request)
         if let mobileAuth, let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
-            throw mobileAuth.error(status: http.statusCode)
+            throw mobileAuth.error(status: http.statusCode, body: data)
         }
         if let recoverConflict, (response as? HTTPURLResponse)?.statusCode == 409,
            let body = try? JSONDecoder().decode(APIErrorBody.self, from: data), let result = try recoverConflict(body) {
@@ -684,7 +684,7 @@ public struct CompanionClient: Sendable {
     private struct MobileIssuer: Decodable {
         let issuer: String
         func accountURL() throws -> URL {
-            guard issuer == "https://startupbot-accounts.startupbot-pilot-038904.workers.dev",
+            guard issuer == NativeAccountLogin.issuer,
                   let parts = URLComponents(string: issuer), parts.scheme == "https",
                   let host = parts.host, !host.isEmpty, parts.user == nil, parts.password == nil,
                   parts.path.isEmpty, parts.query == nil, parts.fragment == nil,
@@ -694,7 +694,8 @@ public struct CompanionClient: Sendable {
     }
 
     public struct MobileDevice: Decodable, Sendable {
-        fileprivate let issuer, secret: String
+        fileprivate let issuer: String
+        let secret: String
         public let code: String
         public let desktopHandoff: Bool
 
@@ -712,17 +713,19 @@ public struct CompanionClient: Sendable {
         return try await send(request, as: MobileIssuer.self, mobileAuth: .verifyCode).accountURL()
     }
 
-    public func offersBrowserSignIn() async -> Bool {
+    // Probe without an email. Only an old gateway's absent issuer route
+    // permits private codes. Never downgrade on invalid metadata or outages.
+    public func usesPrivateEmailCodes() async throws -> Bool {
         do {
             _ = try await mobileSecurityURL()
-            return true
-        } catch let error as MobileAuthError {
-            return ![401, 404].contains(error.status)
-        } catch APIError.badURL {
             return false
-        } catch {
+        } catch let error as MobileAuthError where [401, 404].contains(error.status) {
             return true
         }
+    }
+
+    public func offersBrowserSignIn() async -> Bool {
+        (try? await usesPrivateEmailCodes()) != true
     }
 
     public func startMobileDevice(email: String) async throws -> MobileDevice {

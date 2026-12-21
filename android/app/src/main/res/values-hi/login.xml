@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_login_signup_email">ईमेल से साइन अप करें</string>
+    <string name="ui_login_your_email">आपका ईमेल पता</string>
+    <string name="ui_login_connect_with">या इनसे कनेक्ट करें</string>
+    <string name="ui_login_see_more">और देखें</string>
+</resources>

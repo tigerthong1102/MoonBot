@@ -64,7 +64,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.openmausbot.companion.R
 import com.openmausbot.companion.avatar.AvatarImagePicker
@@ -205,7 +204,7 @@ internal fun AgentProfileSheet(bot: Bot, modelOnly: Boolean = false, onDismiss: 
                     }
                     Text(
                         text = stringResource(if (modelOnly) R.string.ui_model else R.string.ui_bot_settings),
-                        fontSize = 17.sp,
+                        fontSize = CompanionType.title,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.align(Alignment.Center),
                     )
@@ -226,7 +225,7 @@ internal fun AgentProfileSheet(bot: Bot, modelOnly: Boolean = false, onDismiss: 
                             modifier = Modifier.fillMaxWidth().heightIn(min = MIN_TOUCH_TARGET),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text(if (modelOnly) stringResource(R.string.chat_models_loading) else ModelRules.LOADING, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                            Text(if (modelOnly) stringResource(R.string.chat_models_loading) else ModelRules.LOADING, fontSize = CompanionType.content, modifier = Modifier.weight(1f))
                             CircularProgressIndicator(modifier = Modifier.size(20.dp))
                         }
                     } else if (instanceChoices.isEmpty()) {
@@ -638,7 +637,7 @@ internal fun ChoicePicker(
                         Column {
                             Text(choice.label)
                             choice.detail?.let {
-                                Text(it, fontSize = 13.sp, color = secondaryTint)
+                                Text(it, fontSize = CompanionType.detail, color = secondaryTint)
                             }
                         }
                     },
@@ -691,14 +690,14 @@ internal fun FormSection(
         header?.let {
             Text(
                 text = it.uppercase(),
-                fontSize = 12.sp,
+                fontSize = CompanionType.detail,
                 fontWeight = FontWeight.SemiBold,
                 color = secondaryTint,
             )
         }
         HorizontalDivider()
         content()
-        footer?.let { Text(text = it, fontSize = 13.sp, color = secondaryTint) }
+        footer?.let { Text(text = it, fontSize = CompanionType.detail, color = secondaryTint) }
     }
 }
 
@@ -738,7 +737,7 @@ internal fun ActionRow(
                 modifier = Modifier.size(20.dp),
             )
         }
-        Text(text = text, fontSize = 15.sp, color = tint)
+        Text(text = text, fontSize = CompanionType.content, color = tint)
     }
 }
 
@@ -763,7 +762,7 @@ internal fun SwitchRow(
     ) {
         Text(
             text = label,
-            fontSize = 15.sp,
+            fontSize = CompanionType.content,
             color = if (enabled) Color.Unspecified else secondaryTint.copy(alpha = 0.5f),
             modifier = Modifier.weight(1f),
         )
@@ -798,7 +797,7 @@ internal fun IconNote(
                 modifier = Modifier.size(18.dp),
             )
         }
-        Text(text = text, fontSize = 13.sp, color = resolved)
+        Text(text = text, fontSize = CompanionType.detail, color = resolved)
     }
 }
 

@@ -17,9 +17,9 @@ Shared sign-in uses a separate cookie partition per issuer. Desktop sign-out end
 Use one stable HTTPS issuer for desktop, gateway and phone. The exact hostname is the WebAuthn relying party ID. Changing hostnames after enrollment requires users to register new passkeys. Native iOS and Android clients pin the exact production Worker origin. For a staging build, update the pinned issuer in both CompanionCore clients and their local tests. Electron uses the packaged issuer or the production default. Never accept a replacement login hostname from a gateway response. The hosted page at `/account` is the security center. It works in a system browser, including on a standalone phone.
 
 1. Deploy to an isolated staging issuer with a fresh signing secret, test D1 and a test mailbox. Use the same migration order as production. For an existing standalone database, confirm 0022 is installed, back up the database and apply **only** `migrations/0023_account_security.sql` followed by `migrations/0024_account_devices.sql` once. Do not apply these two migrations to the shared control plane. Preserve the production issuer, account IDs and signing secret.
-2. Keep the gateway, UI and issuer versions compatible. Before requiring a password for all new accounts, distribute clients which can open browser sign-in. The checked-in standalone configuration sets `STARTUPBOT_REQUIRE_PASSWORD=on`. Direct OTP clients can request codes only for existing unenrolled accounts. Upgrade those clients before setting a password. Once enrolled, the user must use a passkey or password. Old OTP-only builds cannot sign in as that user. Previously issued OTPs may need to be requested again.
+2. Keep the gateway, UI and issuer versions compatible. Before requiring a password for all new accounts, distribute clients that support protected sign-in. The checked-in standalone configuration sets `STARTUPBOT_REQUIRE_PASSWORD=on`. Legacy OTP clients can request codes only for existing unenrolled accounts. Upgrade those clients before setting a password. After enrollment, full browser sessions require a passkey or password. Native delegated sessions follow the separate policy below. Old OTP-only builds cannot sign in as that user. Previously issued OTPs may need to be requested again.
 3. `STARTUPBOT_PWNED_PASSWORDS=on` checks new passwords with the Pwned Passwords range API. Only the first five SHA-1 hex characters leave the Worker. The local check compares the remaining digest with a padded response. If unavailable, password creation and changes fail closed. Existing logins continue to work. Password storage uses Better Auth scrypt. Verify production-equivalent CPU usage before rollout. Do not weaken hashing to fit the Workers Free CPU budget. Verify outbound mail eligibility and the actual account quota before enabling public signup.
-4. The account page uses no human verification widget. Password, email code, second factor, passkey and device approval checks still apply. Email delivery is limited to one request per address per minute and three per 15 minutes. Signup and password recovery each allow 30 requests per source IP per hour, including requests without browser headers. Signup also has a deployment-wide D1 limit of 30 requests per minute and 300 per hour. All admitted requests count equally, even when no mail is sent. A full window returns HTTP 429 regardless of whether the address is registered. Recovery only sends to existing accounts and uses source and recipient limits so unrelated addresses cannot exhaust a shared recovery pool. Password-authenticated second factors have separate capacity. The issuer ignores legacy widget bindings, including those retained by Wrangler. After rollout, verify signup, login, recovery and device approval before retiring unused bindings.
+4. The account page uses no human verification widget. Password, email code, second factor, passkey and device approval checks still apply. Email delivery is limited to one request per address per minute and three per 15 minutes. Signup and password recovery each allow 30 requests per source IP per hour, including requests without browser headers. Signup also has a deployment-wide D1 limit of 30 requests per minute and 300 per hour. All admitted requests count equally, even when no mail is sent. A full window returns HTTP 429 regardless of whether the address is registered. Recovery only sends to existing accounts and uses source and recipient limits so unrelated addresses cannot exhaust a shared recovery pool. Password-authenticated second factors have separate capacity. Browser routes ignore widget bindings. Native email code requests share the browser signup limits per source, per recipient and across the deployment.
 5. Register a passkey and an authenticator on staging, save the one-use recovery codes offline, and test recovery and session revocation from a second browser. Exercise desktop and phone separately. The authenticator uses the manual setup key. Never log passwords, codes, cookies, grant secrets or authenticator URIs.
 6. To enforce second factors for a privileged identity, first enroll its authenticator and confirm recovery codes. Before granting privileges, insert its verified issuer user ID into `sb_require_mfa(userId)` using a bound parameter. The trigger rejects unenrolled accounts, clears existing sessions, schedule grants and browser trust, and blocks disabling TOTP. This policy grants no permissions. Local team roles belong to a different identity system. Do not map administrator identities by email. Remove the policy only after withdrawing privileges.
 7. On rollback, preserve the security tables and use a version enforcing the same password and MFA checks. If such a version is unavailable, pause new logins. An older OTP-only Worker would bypass enrollment.
@@ -43,6 +43,45 @@ Update the gateway together with the issuer when account deletion review is enab
 
 Upgrade the commercial account server and its web assets before enabling the new issuer. The billing page starts approval on the configured HTTPS issuer. It displays a code and opens the account page in another tab. After approval, the buyer returns to the original tab and selects Sign in. Only the short-lived HttpOnly cookie carries the poll secret. Starting another approval replaces the pending one in that browser. Successful approval goes through the same verified buyer, invitation and ledger checks as the original sign-in. The billing cookie is separate from the companion session. A 404 from an older issuer's device start endpoint enables the original email form. Other failures do not switch login methods.
 
+### Public mobile sign-in
+
+On iOS and Android select **Sign up or sign in**. A new email address
+requires proof by email. A returning user can use email proof or their existing
+password. Both methods require an enrolled authenticator or recovery code when
+enabled. The app asks separately about AI use. No plan, credit or computer
+access is issued at signup.
+
+The companion starts a ten-minute grant through its configured gateway.
+The pinned issuer hosts an isolated Turnstile check at `GET /account/mobile-check`.
+Configure the public `TURNSTILE_SITE_KEY` for the issuer hostname and store
+`TURNSTILE_SECRET` as a Worker secret. Keep both bindings for native clients.
+Missing or partial configuration blocks native code requests and password
+sign-in with HTTP 503. Confirmation of an issued code needs no second widget.
+It never receives credentials through WebKit. The app posts the human check
+and device proof directly to the issuer at /api/auth/mobile/send-code or
+/api/auth/mobile/password. The first route sends an eight-digit code bound
+to the grant, account email and security revision. The app submits that proof
+to /api/auth/mobile/confirm. Passwords, factors and grant secrets must never
+be logged. Approval consumes proofs in the same transaction and the existing
+poll endpoint exchanges the grant for a delegated session. These routes do
+not return an account bearer or create browser trust.
+
+This is a separate sign-in policy for delegated sessions. A password is an
+alternative to email, not a second factor. Turn on two-step verification to
+protect both paths. Consent, billing, full browser sign-in and fresh-session
+requirements still apply. In **Settings → Account security**, the issuer
+shows the current setup (1 email only, 2 password set, 3 two-step verification).
+This describes enrollment, not an estimate of compromise probability. Adding
+or rotating credentials requires fresh authentication and revokes older grants.
+
+Deploy the issuer route before the mobile client. Check the live sender domain,
+recipient mode and remaining daily quota in Cloudflare Email Sending before a
+public rollout. Test a new address outside the legacy invitation list, a cold
+app launch, password sign-in, MFA and revocation on each target. Verify the same
+account on desktop via its device approval. Do not grant a plan as a side
+effect of creating an account. Roll back the client first if needed and retain
+the widget route while installed clients need it.
+
 ### Migrating previously invited native users
 
 The signed-in device exchange uses the same
@@ -51,7 +90,7 @@ the invitation-checking gateway can call the private service binding to the name
 `LegacySignIn` entrypoint. Bind it only to the gateway that enforces invitation and
 per-address limits. Do not expose it as a public route. It can request mail only
 for a verified user without credentials. New users and users who enabled passwords
-must use the browser. Send a JSON email string to `POST https://legacy.internal/code`
+use the protected sign-in flow. Send a JSON email string to `POST https://legacy.internal/code`
 and a JSON object with `email` and `otp` to `POST https://legacy.internal/verify`
 through the same binding. Both endpoints are private. Legacy codes and send limits
 are independent of public signup. Upgrade the gateway with the issuer, after

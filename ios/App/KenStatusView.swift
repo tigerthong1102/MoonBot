@@ -51,6 +51,7 @@ struct KenStatusView: View {
                                 .frame(maxWidth: .infinity, alignment: .leading).padding()
                         }
                         .navigationTitle("Source")
+                        .navigationBarTitleDisplayMode(.inline)
                         .textSelection(.enabled)
                     } label: {
                         Label("Source", systemImage: "text.bubble")

@@ -1090,7 +1090,7 @@ class CompanionClient(
     @Serializable
     private class MobileIssuer(private val issuer: String) {
         fun accountURL(): String {
-            require(issuer == "https://startupbot-accounts.startupbot-pilot-038904.workers.dev")
+            require(issuer == NativeAccountLogin.ISSUER)
             val url = URI(issuer)
             require(url.scheme == "https" && !url.host.isNullOrEmpty() && url.userInfo == null &&
                 url.rawPath.isEmpty() && url.query == null && url.fragment == null)
@@ -1203,7 +1203,7 @@ class CompanionClient(
         noinline recoverConflict: ((APIErrorBody) -> T?)? = null,
     ): T {
         val raw = perform(request, requestClient)
-        if (mobileAuth != null && raw.code !in 200..299) throw mobileAuth.error(raw.code)
+        if (mobileAuth != null && raw.code !in 200..299) throw mobileAuth.error(raw.code, raw.data)
         if (raw.code == 409 && recoverConflict != null) {
             val body = try {
                 CompanionJson.decodeFromString<APIErrorBody>(raw.data.toString(Charsets.UTF_8))

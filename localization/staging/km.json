@@ -1,5 +1,5 @@
 {
-  "source": "c507f1558a10d3a342a9c93d879e1f861dcbb3b05be7efc8169a168f6d0d1b5f",
+  "source": "578575ebb906e30c18a09d5bec7949a35735fcc097c4d91752aeb3dbe38b8a2b",
   "desktop": {
     "brand.slogan": "បង្កើតក្រុម AI របស់អ្នក",
     "native.accountChat.deviceLogin": "បង្កើតគណនី ឬចូលគណនី",
@@ -151,6 +151,10 @@
     "mobile_copy_link": "ចម្លងតំណ",
     "mobile_computer_needed": "កិច្ចការនេះត្រូវការកុំព្យូទ័រ។",
     "share_google_analytics": "ជួយកែលម្អ StartupBot",
-    "google_analytics_details": "Google Analytics ទទួលបានព័ត៌មានអំពីមុខងារដែលអ្នកប្រើ និងលេខសម្គាល់ការដំឡើងដែលបង្កើតដោយចៃដន្យ។ លុះត្រាតែអ្នកបានចូលគណនី ទើប Google Analytics ទទួលបានលេខសម្គាល់គណនីជាទម្រង់កូដផងដែរ។ Google Analytics មិនទទួលបានសារ ឯកសារ ឬសោទេ។"
+    "google_analytics_details": "Google Analytics ទទួលបានព័ត៌មានអំពីមុខងារដែលអ្នកប្រើ និងលេខសម្គាល់ការដំឡើងដែលបង្កើតដោយចៃដន្យ។ លុះត្រាតែអ្នកបានចូលគណនី ទើប Google Analytics ទទួលបានលេខសម្គាល់គណនីជាទម្រង់កូដផងដែរ។ Google Analytics មិនទទួលបានសារ ឯកសារ ឬសោទេ។",
+    "mobile_native_factor": "លេខកូដពីកម្មវិធីផ្ទៀងផ្ទាត់",
+    "mobile_native_credentials": "ពិនិត្យអ៊ីមែល និងពាក្យសម្ងាត់របស់អ្នក។",
+    "mobile_native_password": "ពាក្យសម្ងាត់",
+    "mobile_native_retry": "ព្យាយាមម្តងទៀត"
   }
 }

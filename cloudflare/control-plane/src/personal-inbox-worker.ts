@@ -1,3 +1,4 @@
+import type { ScanConfig } from "./inbox-scanner";
 import { maxShareRequest, shareWork } from "./inbox-share";
 import { attachmentExtensions } from "./inbox-safety";
 import { cleanupGrants, retainOnlinePairings, hasOnlineSchema, canManageOnline } from "./inbox-generated-authority";
@@ -18,7 +19,7 @@ import { selectTwinUsername, twinUsername } from "./inbox-twin-username";
 import { limitedOTPResponse } from "./otp-rate-limit";
 import { inboxRetention, inboxRoutes, limitInboxAction, maxPostBytes } from "./personal-inbox";
 
-export type InboxEnv = Pick<Env, "DB" | "EMAIL" | "BETTER_AUTH_SECRET"> & {
+export type InboxEnv = Pick<Env, "DB" | "EMAIL" | "BETTER_AUTH_SECRET"> & ScanConfig & {
   INBOX_EXACT_ANSWER?: string;
   INBOX_GENERATED_ANSWER?: string;
   SIGNALS?: DurableObjectNamespace<InboxSignals>;
@@ -173,8 +174,8 @@ async function handle(request: Request, env: InboxEnv, ctx: ExecutionContext) {
   if (file) {
     const action = file[3];
     const result = action && action !== "gzip"
-      ? await inboxFilePart(req, env.DB, session.user.id, file[1], file[2], action)
-      : await inboxFile(req, env.DB, session.user.id, file[1], file[2], inboxRetention, Boolean(action));
+      ? await inboxFilePart(req, env.DB, session.user.id, file[1], file[2], action, env)
+      : await inboxFile(req, env.DB, session.user.id, file[1], file[2], inboxRetention, Boolean(action), env);
     if (env.SIGNALS && req.method === "POST" && result.ok && (!action || action === "gzip" || action === "complete" || result.headers.get("x-inbox-published") === "1"))
       ctx.waitUntil(notifyRoom(env, file[1]).catch(() => console.error("inbox file notification failed")));
     return result;
@@ -195,7 +196,7 @@ async function handle(request: Request, env: InboxEnv, ctx: ExecutionContext) {
   if (share) {
     if (req.method !== "POST") return errorResponse(405, "method_not_allowed");
     await limitInboxAction(env.DB, session.user.id, "inbox_post", 60, 60_000);
-    const response = await shareWork(req, env.DB, share[1], session.user.id);
+    const response = await shareWork(req, env.DB, share[1], session.user.id, env);
     if (env.SIGNALS && response.ok) ctx.waitUntil(notifyRoom(env, share[1]).catch(() => console.error("inbox notification failed")));
     return response;
   }
@@ -226,7 +227,9 @@ export default {
       response =
         error instanceof HTTPError
           ? errorResponse(error.status, error.code)
-          : errorResponse(500, "internal_error");
+          : error instanceof Error && error.message.includes("inbox_flood_limit")
+            ? errorResponse(429, "rate_limited")
+            : errorResponse(500, "internal_error");
     }
     if (response.webSocket) return response;
     const headers = new Headers(response.headers);

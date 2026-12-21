@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { redactSecretsInText } from "../../../shared/redact";
 import { contact, openContact } from "./inbox-contact";
-import { checkOutreach, day, firstMessageLink } from "./inbox-safety";
+import { checkOutreach, day, unsafeIntroduction } from "./inbox-safety";
 import { HTTPError, json, readBoundedJSON } from "./http";
 
 const safeLine = z
@@ -10,7 +10,7 @@ const safeLine = z
   .min(1)
   .max(500)
   .refine(
-    (s) => !firstMessageLink.test(s.normalize("NFKC").replace(/\p{Cf}/gu, "")) && redactSecretsInText(s) === s,
+    (s) => !unsafeIntroduction(s) && redactSecretsInText(s) === s,
   );
 const base = z.strictObject({ id: z.uuid(), actor: z.uuid() });
 const command = z.discriminatedUnion("action", [

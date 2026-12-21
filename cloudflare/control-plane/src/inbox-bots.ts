@@ -1,3 +1,4 @@
+import { inspectSkill, type ScanConfig } from "./inbox-scanner";
 import { shareContent } from "../../../shared/inbox-share";
 import { groupAuthorUsername } from "./inbox-twin-username";
 import { z } from "zod";
@@ -80,6 +81,7 @@ export async function roomBots(
   db: D1Database,
   room: string,
   user: string,
+  config: ScanConfig,
 ) {
   if (req.method === "GET") {
     if (new URL(req.url).searchParams.get("available") === "1") {
@@ -287,7 +289,8 @@ export async function roomBots(
       data = shareContent(job.artifact === "plugin" ? "plugin" : "skill",text);
     } catch { throw new HTTPError(400,"invalid_request"); }
     if (job.artifact !== "skill") return publishSharedFile(db,room,user,a.claim,
-      job.artifact === "file" ? "Report.txt" : data.name,data.body,{bot:a.bot,afterSeq:job.afterSeq,round:a.round});
+      job.artifact === "file" ? "Report.txt" : data.name,data.body,{bot:a.bot,afterSeq:job.afterSeq,round:a.round},config);
+    await inspectSkill(config, text);
   }
   const [post] = await db.batch<BotRow>([
     db

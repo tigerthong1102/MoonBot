@@ -1,7 +1,8 @@
+import { inspectAttachment, requiresScan, type ScanConfig } from "./inbox-scanner";
 import { twinCanReceive } from "./inbox-twin-direct";
 import { visiblePost } from "./inbox-history";
 import { pluginFile } from "../../../shared/inbox-share";
-import { checkAttachmentBytes, checkAttachmentName } from "./inbox-safety";
+import { checkAttachmentBytes, checkAttachmentName, limit } from "./inbox-safety";
 import { Buffer } from "node:buffer";
 import { brotliDecompressSync, gzipSync, gunzipSync } from "node:zlib";
 import { z } from "zod";
@@ -71,19 +72,51 @@ function playVoice(request: Request, headers: Headers, type: string, bytes: Uint
 }
 
 const downloadPage = 3;
+// A 50 MB cache miss needs both passes within D1's 50-query free-tier limit.
+const inspectionPage = 5;
 
 function decodePart(data: string) {
   if (!data.startsWith("gz:")) return Buffer.from(data, "base64");
   return gunzipSync(Buffer.from(data.slice(3), "base64"), { maxOutputLength: partBytes });
 }
 
-async function readParts(db: D1Database, upload: string, start: number, count: number) {
+type ReadAccess = { sql: string; params: (string | number)[] };
+
+async function readParts(db: D1Database, upload: string, start: number, count: number, access?: ReadAccess) {
   const { results } = await db.prepare(
-    "SELECT part,data FROM inbox_upload_parts WHERE upload=? AND part>=? ORDER BY part LIMIT ?",
-  ).bind(upload, start, count).all<{ part: number; data: string }>();
+    `SELECT part,data FROM inbox_upload_parts WHERE upload=? AND part>=?
+     ${access ? "AND EXISTS (" + access.sql + ")" : ""} ORDER BY part LIMIT ?`,
+  ).bind(upload, start, ...(access?.params ?? []), count).all<{ part: number; data: string }>();
+  if (access && !results.length) throw new HTTPError(404, "unavailable");
   if (results.length !== count || results.some((r, i) => r.part !== start + i))
     throw new HTTPError(500, "incomplete_file");
   return results;
+}
+
+async function* storedBytes(db: D1Database, upload: string, count: number, access?: ReadAccess) {
+  for (let start = 0; start < count; start += inspectionPage) {
+    const page = await readParts(db, upload, start, Math.min(count - start, inspectionPage), access);
+    for (const { data } of page) yield decodePart(data);
+  }
+}
+
+// A denial is sticky for this immutable object, even if the scanner later goes offline.
+// A timeout is retryable. Never mark it as either clean or infected.
+async function inspectStored(
+  db: D1Database, config: ScanConfig, object: string | number, name: string, size: number,
+  source: AsyncIterable<Uint8Array> | Uint8Array,
+) {
+  try {
+    return await inspectAttachment(config, name, size, source);
+  } catch (error) {
+    if (error instanceof HTTPError && error.code === "attachment_blocked") {
+      const query = typeof object === "string"
+        ? "UPDATE inbox_uploads SET quarantined=1 WHERE id=?"
+        : "UPDATE inbox_files SET quarantined=1 WHERE post=?";
+      await db.prepare(query).bind(object).run();
+    }
+    throw error;
+  }
 }
 
 function unpackUpload(wire: Uint8Array<ArrayBuffer>, limit = singleRequestBytes, brotli = false) {
@@ -158,18 +191,19 @@ function reserveUploadInsert(db: D1Database, room: string, user: string, key: st
 }
 
 async function reserveUpload(db: D1Database, room: string, user: string, key: string, name: string, digest: string, size: number, share?: Share) {
-  const [insert, result] = await db.batch<{id: string; post: number | null}>([
+  const [insert, result] = await db.batch<{id: string; post: number | null; quarantined: number}>([
     reserveUploadInsert(db, room, user, key, name, digest, size, share),
-    db.prepare(`SELECT id,post FROM inbox_uploads WHERE room=?1 AND author=?2 AND nonce=?3 AND name=?4 AND digest=?5 AND size=?6
+    db.prepare(`SELECT id,post,quarantined FROM inbox_uploads WHERE room=?1 AND author=?2 AND nonce=?3 AND name=?4 AND digest=?5 AND size=?6
       AND bot_id IS ?7 AND EXISTS (${canPost}) ${share ? "AND "+shareAccess("?7","?8") : ""}`).bind(room, user, key, name, digest, size, share?.bot ?? null, ...share ? [share.afterSeq] : []),
   ]);
   const entry = result.results[0];
   if (!entry) throw new HTTPError(409, "upload_unavailable");
+  if (entry.quarantined) throw new HTTPError(415, "attachment_blocked");
   return { id: entry.id, published: Boolean(entry.post), created: Boolean(insert.meta.changes) };
 }
 
 async function publishSmallUpload(
-  db: D1Database, room: string, user: string, key: string, name: string, digest: string, size: number, parts: string[],
+  db: D1Database, room: string, user: string, key: string, name: string, digest: string, size: number, parts: string[], scanned: number,
 ) {
   const match = "room=?1 AND author=?2 AND nonce=?3 AND name=?4 AND digest=?5";
   const inputs = [room, user, key, name, digest, size] as const;
@@ -178,8 +212,8 @@ async function publishSmallUpload(
     ...parts.map((data, part) => db.prepare(`INSERT INTO inbox_upload_parts(upload,part,data) SELECT id,?7,?8 FROM inbox_uploads
       WHERE ${match} AND size=?6 AND bot_id IS NULL AND ready=0 AND EXISTS (${canPost})
       ON CONFLICT(upload,part) DO NOTHING`).bind(...inputs, part, data)),
-    db.prepare(`UPDATE inbox_uploads SET ready=1 WHERE ${match} AND size=?6 AND bot_id IS NULL AND ready=0
-      AND EXISTS (${canPost}) AND (SELECT count(*) FROM inbox_upload_parts WHERE upload=inbox_uploads.id)=?7`).bind(...inputs, parts.length),
+    db.prepare(`UPDATE inbox_uploads SET ready=1,scanned_at=?8 WHERE ${match} AND size=?6 AND bot_id IS NULL AND ready=0
+      AND EXISTS (${canPost}) AND (SELECT count(*) FROM inbox_upload_parts WHERE upload=inbox_uploads.id)=?7`).bind(...inputs, parts.length, scanned),
     db.prepare(`SELECT 1 FROM inbox_uploads WHERE ${match} AND size=?6 AND bot_id IS NULL AND post IS NOT NULL AND EXISTS (${canPost})
       UNION ALL SELECT 1 FROM inbox_files WHERE ${match} AND length(bytes)=?6 AND EXISTS (${canPost})`).bind(...inputs),
   ]);
@@ -188,10 +222,10 @@ async function publishSmallUpload(
 }
 
 export async function publishSharedFile(
-  db: D1Database, room: string, user: string, nonce: string, name: string, body: string, share: Share,
+  db: D1Database, room: string, user: string, nonce: string, name: string, body: string, share: Share, config: ScanConfig,
 ) {
   const bytes = new TextEncoder().encode(body);
-  checkAttachmentBytes(bytes);
+  const scanned = await inspectAttachment(config, name, bytes.length, bytes);
   const upload = crypto.randomUUID();
   const digest = await sha256(bytes);
   const inputs = [room, user, nonce, name, digest, bytes.length] as const;
@@ -200,7 +234,7 @@ export async function publishSharedFile(
     reserveUploadInsert(db, ...inputs, share, upload),
     db.prepare("INSERT INTO inbox_upload_parts(upload,part,data) SELECT id,0,? FROM inbox_uploads WHERE id=?")
       .bind(Buffer.from(bytes).toString("base64"), upload),
-    db.prepare("UPDATE inbox_uploads SET ready=1 WHERE id=?").bind(upload),
+    db.prepare("UPDATE inbox_uploads SET ready=1,scanned_at=? WHERE id=?").bind(scanned, upload),
     db.prepare(`SELECT 1 FROM inbox_uploads u JOIN inbox_posts p ON p.seq=u.post
       WHERE u.room=?1 AND u.author=?2 AND u.nonce=?3 AND u.name=?4 AND u.digest=?5 AND u.size=?6
       AND p.bot_id IS ?7
@@ -212,13 +246,13 @@ export async function publishSharedFile(
   return json({ ok: true }, created.meta.changes ? 201 : 200);
 }
 
-async function publishUpload(db: D1Database, room: string, user: string, key: string, upload: string, count: number) {
+async function publishUpload(db: D1Database, room: string, user: string, key: string, upload: string, count: number, scanned: number) {
   const [, published] = await db.batch([
-    db.prepare(`UPDATE inbox_uploads SET ready=1 WHERE id=?3 AND ready=0 AND EXISTS (${canPost})
+    db.prepare(`UPDATE inbox_uploads SET ready=1,scanned_at=?6 WHERE id=?3 AND ready=0 AND quarantined=0 AND EXISTS (${canPost})
       AND (SELECT count(*) FROM inbox_upload_parts WHERE upload=?3)=?4
       AND NOT EXISTS (SELECT 1 FROM inbox_posts WHERE room=?1 AND author=?2 AND nonce=?5)`)
-      .bind(room, user, upload, count, key),
-    db.prepare(`SELECT post FROM inbox_uploads WHERE id=?3 AND post IS NOT NULL AND EXISTS (${canPost})`)
+      .bind(room, user, upload, count, key, scanned),
+    db.prepare(`SELECT post FROM inbox_uploads WHERE id=?3 AND post IS NOT NULL AND quarantined=0 AND EXISTS (${canPost})`)
       .bind(room, user, upload),
   ]);
   if (!published.results.length) throw new HTTPError(409, "upload_unavailable");
@@ -229,7 +263,7 @@ const manifestSchema = z.object({
   hashes: z.array(z.string().regex(/^[a-f0-9]{64}$/)).min(1).max(Math.ceil(maxFileBytes / partBytes)),
 });
 
-export async function inboxFilePart(req: Request, db: D1Database, user: string, room: string, nonce: string, action: string) {
+export async function inboxFilePart(req: Request, db: D1Database, user: string, room: string, nonce: string, action: string, config: ScanConfig) {
   if (req.method !== "POST" || !z.uuid().safeParse(nonce).success) throw new HTTPError(405, "method_not_allowed");
   const share = uploadSender(req,user);
   if (action === "start") {
@@ -243,19 +277,28 @@ export async function inboxFilePart(req: Request, db: D1Database, user: string, 
       .bind(entry.id).all<{part: number}>();
     return json({ published: entry.published, received: stored.results.map((r) => r.part) });
   }
-  const entry = await db.prepare(`SELECT id,digest,size,post,name FROM inbox_uploads
+  const entry = await db.prepare(`SELECT id,digest,size,post,name,quarantined FROM inbox_uploads
     WHERE room=?1 AND author=?2 AND nonce=?3 AND bot_id IS ?4 AND EXISTS (${canPost}) ${share ? "AND "+shareAccess("?4","?5") : ""}`)
-    .bind(room, user, nonce, share?.bot ?? null, ...share ? [share.afterSeq] : []).first<{id: string; name: string; digest: string; size: number; post: number | null}>();
+    .bind(room, user, nonce, share?.bot ?? null, ...share ? [share.afterSeq] : []).first<{id: string; name: string; digest: string; size: number; post: number | null; quarantined: number}>();
   if (!entry || !entry.digest.startsWith("parts:")) throw new HTTPError(404, "unavailable");
+  if (entry.quarantined) throw new HTTPError(415, "attachment_blocked");
   checkAttachmentName(entry.name);
   const hashes = entry.digest.slice(6).split(",");
+  const finish = async () => {
+    await limit(db, user, "inbox_file_publish", 30, 60_000);
+    const source = storedBytes(db, entry.id, hashes.length);
+    await limit(db, user, "inbox_file_scan_bytes", 150_000_000, 60_000, entry.size);
+    const scanned = await inspectStored(db, config, entry.id, entry.name, entry.size, source);
+    await publishUpload(db, room, user, nonce, entry.id, hashes.length, scanned);
+  };
   if (action === "complete") {
     const started = Date.now();
-    const first = await db.prepare("SELECT data FROM inbox_upload_parts WHERE upload=? AND part=0")
-      .bind(entry.id).first<string>("data");
-    if (!first) throw new HTTPError(409, "upload_unavailable");
-    checkAttachmentBytes(decodePart(first));
-    await publishUpload(db, room, user, nonce, entry.id, hashes.length);
+    if (!entry.post) {
+      const received = await db.prepare("SELECT count(*) AS n FROM inbox_upload_parts WHERE upload=?")
+        .bind(entry.id).first<number>("n");
+      if (received !== hashes.length) throw new HTTPError(409, "upload_unavailable");
+      await finish();
+    }
     const result = json({ ok: true });
     result.headers.set("server-timing", "store;dur=" + (Date.now() - started));
     return result;
@@ -287,15 +330,12 @@ export async function inboxFilePart(req: Request, db: D1Database, user: string, 
   }
   if (req.headers.get("x-inbox-publish") === "1") {
     if (!entry.post) {
-      const stored = await db.batch<{data: string}>([
+      const stored = await db.batch<{ n: number }>([
         ...inserts,
-        db.prepare(`SELECT data FROM inbox_upload_parts WHERE upload=?1 AND part=0
-          AND (SELECT count(*) FROM inbox_upload_parts WHERE upload=?1)=?2`).bind(entry.id, hashes.length),
+        db.prepare("SELECT count(*) AS n FROM inbox_upload_parts WHERE upload=?").bind(entry.id),
       ]);
-      const first = stored.at(-1)?.results[0];
-      if (!first) return json({ ok: true });
-      checkAttachmentBytes(decodePart(first.data));
-      await publishUpload(db, room, user, nonce, entry.id, hashes.length);
+      if (stored.at(-1)?.results[0]?.n !== hashes.length) return json({ ok: true });
+      await finish();
     }
     const result = json({ ok: true });
     result.headers.set("x-inbox-published", "1");
@@ -316,17 +356,19 @@ export async function inboxFile(
   room: string,
   key: string,
   retention: number,
-  compressed = false,
+  compressed: boolean,
+  config: ScanConfig,
 ) {
   if (req.method === "GET" && /^[1-9]\d{0,15}$/.test(key)) {
     const access = `JOIN inbox_posts p ON p.seq=f.post JOIN inbox_members m ON m.room=f.room AND m.person=? AND m.state='active'
       WHERE f.room=? AND f.post=? AND ${visiblePost} AND f.created>=?`;
     const params = [user, room, Number(key), Date.now() - retention];
     const row = await db.prepare(
-      `SELECT f.id,f.size,f.name,NULL AS bytes FROM inbox_uploads f ${access}
-       UNION ALL SELECT NULL,length(f.bytes),f.name,f.bytes FROM inbox_files f ${access}`,
-    ).bind(...params, ...params).first<{id: string | null; size: number; name: string; bytes: number[]}>();
+      `SELECT f.id,f.size,f.name,f.scanned_at AS scanned,f.quarantined,NULL AS bytes FROM inbox_uploads f ${access}
+       UNION ALL SELECT NULL,length(f.bytes),f.name,f.scanned_at,f.quarantined,f.bytes FROM inbox_files f ${access}`,
+    ).bind(...params, ...params).first<{id: string | null; size: number; name: string; scanned: number; quarantined: number; bytes: number[]}>();
     if (!row) throw new HTTPError(404, "unavailable");
+    if (row.quarantined) throw new HTTPError(415, "attachment_blocked");
     if (!pluginFile.test(row.name)) checkAttachmentName(row.name);
     const query = new URL(req.url).searchParams;
     const sticker = query.get("sticker") === "1";
@@ -335,7 +377,20 @@ export async function inboxFile(
     if (isVoice && row.size > voiceFileBytes) throw new HTTPError(415, "unavailable");
     const upload = row.id;
     const count = Math.ceil(row.size / partBytes);
-    const firstPage = upload ? await readParts(db, upload, 0, Math.min(count, downloadPage)) : [];
+    const guard = { sql: `SELECT 1 FROM ${upload ? "inbox_uploads" : "inbox_files"} f ${access} AND f.quarantined=0`, params };
+    if (requiresScan(config, row.scanned)) {
+      const source = upload ? storedBytes(db, upload, count, guard) : new Uint8Array(row.bytes);
+      const object = upload ?? Number(key);
+      const scanned = await inspectStored(db, config, object, row.name, row.size, source);
+      const update = upload
+        ? "UPDATE inbox_uploads SET scanned_at=? WHERE id=? AND scanned_at=? AND quarantined=0"
+        : "UPDATE inbox_files SET scanned_at=? WHERE post=? AND scanned_at=? AND quarantined=0";
+      await db.prepare(update).bind(scanned, object, row.scanned).run();
+      if (!upload && !(await db.prepare(guard.sql).bind(...params).first())) {
+        throw new HTTPError(404, "unavailable");
+      }
+    }
+    const firstPage = upload ? await readParts(db, upload, 0, Math.min(count, downloadPage), guard) : [];
     const first = upload ? decodePart(firstPage[0]!.data) : new Uint8Array(row.bytes);
     checkAttachmentBytes(first);
     const headers = new Headers({ "content-type": "application/octet-stream", "x-content-type-options": "nosniff" });
@@ -369,7 +424,7 @@ export async function inboxFile(
         if (next === count) controller.close();
       },
       async pull(controller) {
-        const page = await readParts(db, upload, next, Math.min(downloadPage, count - next));
+        const page = await readParts(db, upload, next, Math.min(downloadPage, count - next), guard);
         for (const r of page) controller.enqueue(decodePart(r.data));
         next += page.length;
         if (next === count) controller.close();
@@ -384,12 +439,14 @@ export async function inboxFile(
   }
   if (req.method !== "POST" || !z.uuid().safeParse(key).success) throw new HTTPError(404, "unavailable");
   if (!(await db.prepare(canPost).bind(room, user).first())) throw new HTTPError(404, "unavailable");
+  await limit(db, user, "inbox_file_publish", 30, 60_000);
   const name = fileName(req);
   const wire = await readBoundedBody(req, singleRequestBytes);
   const receivedAt = Date.now();
   const bytes = compressed ? unpackUpload(wire) : wire;
   if (!bytes.length) throw new HTTPError(400, "empty_file");
-  checkAttachmentBytes(bytes);
+  await limit(db, user, "inbox_file_scan_bytes", 150_000_000, 60_000, bytes.length);
+  const scanned = await inspectAttachment(config, name, bytes.length, bytes);
   const digest = await sha256(bytes);
   const share = uploadSender(req,user);
   if (!share && bytes.length <= partBytes * maxRawBatchParts) {
@@ -400,7 +457,7 @@ export async function inboxFile(
       parts.push(packed && packed.length < raw.length * 0.95
         ? "gz:" + Buffer.from(packed).toString("base64") : Buffer.from(raw).toString("base64"));
     }
-    const status = await publishSmallUpload(db, room, user, key, name, digest, bytes.length, parts);
+    const status = await publishSmallUpload(db, room, user, key, name, digest, bytes.length, parts, scanned);
     const response = json({ ok: true }, status);
     response.headers.set("server-timing", "store;dur=" + (Date.now() - receivedAt));
     return response;
@@ -433,7 +490,7 @@ export async function inboxFile(
       batchChars = 0;
     }
   }
-  await publishUpload(db, room, user, key, entry.id, count);
+  await publishUpload(db, room, user, key, entry.id, count, scanned);
   const response = json({ ok: true }, entry.created ? 201 : 200);
   response.headers.set("server-timing", "store;dur=" + (Date.now() - receivedAt));
   return response;

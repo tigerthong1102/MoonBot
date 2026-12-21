@@ -1,5 +1,6 @@
+import { inspectSkill } from "./inbox-scanner";
 import { exportHistory, searchHistory, visiblePost } from "./inbox-history";
-import { checkOutreach, day, firstMessageLink, requestBanner, spamReport } from "./inbox-safety";
+import { checkOutreach, day, limit, unsafeIntroduction, requestBanner, spamReport } from "./inbox-safety";
 import { contact, introduction, openContact, requireAccounts } from "./inbox-contact";
 import { groupAuthorUsername } from "./inbox-twin-username";
 import { grantedNoticeAtPost } from "./inbox-generated-scope";
@@ -50,22 +51,6 @@ async function body<T>(req: Request, schema: z.ZodType<T>, maxBytes?: number) {
   const parsed = schema.safeParse(await readBoundedJSON(req, maxBytes));
   if (!parsed.success) throw new HTTPError(400, "invalid_request");
   return parsed.data;
-}
-
-async function limit(db: D1Database, user: string, action: string, max: number, window: number) {
-  const now = Date.now();
-  const result = await db
-    .prepare(
-      `INSERT INTO control_action_rate_limits
-    (user_id, action, window_started_at, attempts, updated_at) VALUES (?, ?, ?, 1, ?)
-    ON CONFLICT(user_id, action) DO UPDATE SET
-      attempts = CASE WHEN window_started_at <= ? THEN 1 ELSE attempts+1 END,
-      window_started_at = CASE WHEN window_started_at <= ? THEN excluded.updated_at ELSE window_started_at END,
-      updated_at = excluded.updated_at WHERE window_started_at <= ? OR attempts < ?`,
-    )
-    .bind(user, action, now, now, now - window, now - window, now - window, max)
-    .run();
-  if (!result.meta.changes) throw new HTTPError(429, "rate_limited");
 }
 
 export { limit as limitInboxAction };
@@ -176,8 +161,13 @@ async function roomDetail(db: D1Database, user: string, room: string, before: nu
 export async function inboxRoutes(req: Request, env: InboxEnv, user: string, ctx: ExecutionContext, senderEmail: string) {
   const roster = new Set(env.INBOX_TRUSTED_ROSTER?.split(",").map(value => value.trim().toLowerCase()));
   const trusted = (email: string) => roster.has(senderEmail) && roster.has(email);
-  const beforeOutreach = async () => {
-    await checkOutreach(env.DB,user);
+  const reserveRecipients = async (cost: number) => {
+    await checkOutreach(env.DB, user);
+    await limit(env.DB, user, "inbox_recipient_window", 12, 600_000, cost);
+    await limit(env.DB, user, "inbox_recipient_day", 24, day, cost);
+  };
+  const beforeOutreach = async (cost = 1) => {
+    await reserveRecipients(cost);
     await limit(env.DB,user,"inbox_new_contact",4,60_000);
     await limit(env.DB,user,"inbox_new_contact_day",12,day);
   };
@@ -204,6 +194,8 @@ export async function inboxRoutes(req: Request, env: InboxEnv, user: string, ctx
     const skill = await db.prepare("SELECT body FROM inbox_saved WHERE person=? AND source_seq=? AND kind='skill'")
       .bind(user, seq).first<string>("body");
     if (skill === null) throw new HTTPError(404, "unavailable");
+    await limit(db, user, "inbox_saved_skill", 30, 60_000);
+    await inspectSkill(env, skill);
     return new Response(skill, { headers: {
       "content-type": "text/markdown; charset=utf-8",
       "content-disposition": 'attachment; filename="SKILL.md"',
@@ -227,7 +219,7 @@ export async function inboxRoutes(req: Request, env: InboxEnv, user: string, ctx
       if (input?.action === "start" || input?.action === "create") await limit(db,user,"inbox_bot_discussions",8,86400_000);
       if (input?.action === "challenge" || (input?.action === "invite" && typeof input.username === "string")) await limit(db,user,"inbox_bot_claim",30,60_000);
     }
-    return roomBots(req,db,botRoom[1],user);
+    return roomBots(req,db,botRoom[1],user,env);
   }
   if (url.pathname === "/api/join" && req.method === "POST") {
     await limit(db, user, "inbox_join", 60, 86400_000);
@@ -279,20 +271,22 @@ export async function inboxRoutes(req: Request, env: InboxEnv, user: string, ctx
           .bind(user, input.seq)
           .run(),
       );
-    return changed(
-      await db
-        .prepare(
-          `INSERT INTO inbox_saved(person,source_seq,kind,body)
-      SELECT ?,p.seq,p.kind,p.body FROM inbox_posts p JOIN inbox_members m ON m.room=p.room
-      WHERE p.seq=? AND p.kind IN ('skill','task') AND m.person=? AND m.state='active'
-      AND ${visiblePost} AND p.created>=? AND
-      ((SELECT count(*) FROM inbox_saved WHERE person=?)<200 OR EXISTS
-        (SELECT 1 FROM inbox_saved WHERE person=? AND source_seq=p.seq))
-      ON CONFLICT(person,source_seq) DO UPDATE SET source_seq=excluded.source_seq`,
-        )
-        .bind(user, input.seq, user, Date.now() - inboxRetention, user, user)
-        .run(),
-    );
+    const source = `FROM inbox_posts p JOIN inbox_members m ON m.room=p.room
+      WHERE p.seq=?2 AND p.kind IN ('skill','task') AND m.person=?1 AND m.state='active'
+      AND ${visiblePost} AND p.created>=?3`;
+    const item = await db.prepare(`SELECT p.kind,p.body ${source}`)
+      .bind(user, input.seq, Date.now() - inboxRetention).first<{ kind: string; body: string }>();
+    if (!item) throw new HTTPError(404, "unavailable");
+    if (item.kind === "skill") {
+      await limit(db, user, "inbox_saved_skill", 30, 60_000);
+      await inspectSkill(env, item.body);
+    }
+    return changed(await db.prepare(`INSERT INTO inbox_saved(person,source_seq,kind,body)
+      SELECT ?1,p.seq,p.kind,p.body ${source} AND p.kind=?4 AND p.body=?5
+      AND ((SELECT count(*) FROM inbox_saved WHERE person=?1)<200 OR EXISTS
+        (SELECT 1 FROM inbox_saved WHERE person=?1 AND source_seq=p.seq))
+      ON CONFLICT(person,source_seq) DO UPDATE SET source_seq=excluded.source_seq`)
+      .bind(user, input.seq, Date.now() - inboxRetention, item.kind, item.body).run());
   }
   if (url.pathname === "/api/rooms") {
     if (req.method === "GET") {
@@ -336,10 +330,11 @@ export async function inboxRoutes(req: Request, env: InboxEnv, user: string, ctx
     }
     if (req.method !== "POST") throw new HTTPError(405, "method_not_allowed");
     const input = await body(req, create);
+    if ("guest" in input && input.guest && unsafeIntroduction(input.guest.note)) throw new HTTPError(400, "intro_restricted");
     await limit(db, user, "inbox_create", 20, 86400_000);
     if (input.kind === "twin") return openTwin(db,user,input,beforeOutreach);
     if (input.kind === "contact") return openContact(db,user,input,beforeOutreach);
-    if (input.kind === "group" && input.invitees.length) await beforeOutreach();
+    if (input.kind === "group" && input.invitees.length) await beforeOutreach(new Set(input.invitees).size);
     if (input.kind === "group" && input.accountsOnly) {
       if (input.guest) throw new HTTPError(400,"invalid_request");
       await requireAccounts(db,input.invitees);
@@ -428,6 +423,7 @@ export async function inboxRoutes(req: Request, env: InboxEnv, user: string, ctx
   }
   if (action === "invite") {
     const input = await body(req, invite);
+    if (input.guest && unsafeIntroduction(input.guest.note)) throw new HTTPError(400, "intro_restricted");
     await limit(db, user, "inbox_invite", 40, 86400_000);
     if (
       !(await db
@@ -440,7 +436,7 @@ export async function inboxRoutes(req: Request, env: InboxEnv, user: string, ctx
       if (input.guest) throw new HTTPError(400,"invalid_request");
       await requireAccounts(db,[input.email]);
     }
-    await checkOutreach(db,user);
+    await reserveRecipients(1);
     await inviteToGroup(env, ctx, user, room, [input.email], email => input.instant && trusted(email), input.guest);
     return json({ ok: true });
   }
@@ -520,6 +516,10 @@ export async function inboxRoutes(req: Request, env: InboxEnv, user: string, ctx
     const input = await body(req, post, maxPostBytes);
     if (redactSecretsInText(input.body) !== input.body) throw new HTTPError(400, "contains_secret");
     await limit(db, user, "inbox_post", 60, 60000);
+    if (input.kind === "skill") {
+      if (!(await db.prepare(canPost).bind(room, user).first())) throw new HTTPError(404, "unavailable");
+      await inspectSkill(env, input.body);
+    }
     if (input.bot) {
       if (input.afterSeq === undefined || input.generatedNotice) throw new HTTPError(400,"invalid_request");
       return changed(await db.prepare(`INSERT INTO inbox_posts(room,author,nonce,kind,body,created,bot_name,bot_id)
@@ -530,14 +530,14 @@ export async function inboxRoutes(req: Request, env: InboxEnv, user: string, ctx
         .bind(room,user,input.nonce,input.kind,input.body,now,input.bot,input.afterSeq).run());
     }
     const km = input.kind==="text" ? taxiDistance(input.body) : null;
-    const noLink = input.body.length <= 500 && !firstMessageLink.test(input.body.normalize("NFKC").replace(/\p{Cf}/gu,""));
+    const safeIntro = input.kind === "text" && input.body.length <= 500 && !unsafeIntroduction(input.body);
     const generated = env.INBOX_GENERATED_ANSWER === "1";
     const result = await db
       .prepare(
         `INSERT INTO inbox_posts(room,author,nonce,kind,body,created,twin_prompt,twin_km,author_username${generated?",generated_notice":""})
       SELECT ?1,?2,?3,?4,?5,?6,CASE WHEN (SELECT twin_dm FROM inbox_rooms WHERE id=?1)=1 THEN 1
         WHEN EXISTS(SELECT 1 FROM inbox_twin_missions x WHERE x.room=?1 AND x.peer=?2 AND x.expires>?6 AND x.phase IN ('waiting','review'))
-        THEN ${generated?"?9":"?7"} ELSE 0 END,${generated?"?10":"?8"},${groupAuthorUsername("?1","?2")}${generated ? ","+grantedNoticeAtPost : ""} WHERE EXISTS (${canPost}) ${noLink ? `OR EXISTS (${introduction})` : ""}
+        THEN ${generated?"?9":"?7"} ELSE 0 END,${generated?"?10":"?8"},${groupAuthorUsername("?1","?2")}${generated ? ","+grantedNoticeAtPost : ""} WHERE EXISTS (${canPost}) ${safeIntro ? `OR EXISTS (${introduction})` : ""}
       ON CONFLICT(room,author,nonce) DO UPDATE SET nonce=excluded.nonce
       WHERE kind=excluded.kind AND body=excluded.body AND bot_id IS NULL`,
       )
@@ -552,7 +552,7 @@ export async function inboxRoutes(req: Request, env: InboxEnv, user: string, ctx
       "SELECT 1 FROM inbox_rooms WHERE id=? AND owner=? AND contact_peer IS NOT NULL AND twin_dm=0 AND intro_nonce IS NULL",
     ).bind(room,user).first()) {
       await checkOutreach(db,user);
-      if (!noLink) throw new HTTPError(400,"intro_restricted");
+      if (!safeIntro) throw new HTTPError(400,"intro_restricted");
     }
     return changed(result);
   }

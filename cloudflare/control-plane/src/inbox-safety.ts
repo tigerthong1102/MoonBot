@@ -60,4 +60,28 @@ export function checkAttachmentBytes(bytes: Uint8Array) {
     throw new HTTPError(415, "attachment_blocked");
 }
 
-export const firstMessageLink = /(?:[a-z][a-z0-9+.-]*:\/\/|www\.|(?:^|[^\p{L}\p{N}_])(?:[\p{L}\p{N}-]+\.)+[a-z]{2,}(?:\b|\/))/iu;
+const firstMessageLink = /(?:[a-z][a-z0-9+.-]*:\/\/|www\.|(?:^|[^\p{L}\p{N}_])(?:[\p{L}\p{N}-]+\.)+[a-z]{2,}(?:\b|\/))/iu;
+
+export function unsafeIntroduction(value: string) {
+  const text = value.normalize("NFKC").replace(/\p{Cf}/gu, "").replace(/。|\[\.\]|\(\.\)/gu, ".");
+  if (firstMessageLink.test(text) || /\b(?:https?|ftp|javascript|file):|\bdata:(?:\w+\/|,)|\b(?:\d{1,3}\.){3}\d{1,3}\b/iu.test(text)) return true;
+  const request = /(?:^|[.!?]\s*)(?:(?:please|kindly|(?:can|could|would) you(?: please)?)\s+)?(?:send|give|tell|share|forward|reply with)\s+(?:me\s+|us\s+)?(?:your\s+|the\s+)?(?:otp|(?:login|verification|2fa|one[- ]time) code|password|seed phrase|recovery phrase)\b/iu;
+  return request.test(text) || /(?:^|[.!?]\s*)(?:vui lòng |hãy )?gửi (?:cho )?(?:tôi |mình )?(?:mã (?:otp|xác minh|đăng nhập)|mật khẩu)/iu.test(text);
+}
+
+export async function limit(db: D1Database, user: string, action: string, max: number, window: number, cost = 1) {
+  if (cost < 1 || cost > max) throw new HTTPError(429, "rate_limited");
+  const now = Date.now();
+  const result = await db
+    .prepare(
+      `INSERT INTO control_action_rate_limits
+    (user_id, action, window_started_at, attempts, updated_at) VALUES (?, ?, ?, ?, ?)
+    ON CONFLICT(user_id, action) DO UPDATE SET
+      attempts = CASE WHEN window_started_at <= ? THEN excluded.attempts ELSE attempts+excluded.attempts END,
+      window_started_at = CASE WHEN window_started_at <= ? THEN excluded.updated_at ELSE window_started_at END,
+      updated_at = excluded.updated_at WHERE window_started_at <= ? OR attempts+excluded.attempts <= ?`,
+    )
+    .bind(user, action, now, cost, now, now - window, now - window, now - window, max)
+    .run();
+  if (!result.meta.changes) throw new HTTPError(429, "rate_limited");
+}

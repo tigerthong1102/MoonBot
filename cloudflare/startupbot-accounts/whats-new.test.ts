@@ -170,6 +170,7 @@ test("one mixed guest list, one localized pin and no visitor headers on the pin 
       fetch: async (req) => {
         assert.equal(new URL(req.url).search, "?lang=vi");
         assert.equal(req.method, "GET");
+        assert.equal(req.redirect, "manual");
         assert.deepEqual([...req.headers], []);
         return Response.json({ href: pinned });
       },

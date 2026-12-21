@@ -27,6 +27,12 @@ const hasPrivacy = (await readFile(join(dest, "src/lib/usage-data.ts"), "utf8"))
 );
 const privacyHook = (args) => execFileSync("git", ["apply", ...args, privacy], { cwd: dest, stdio: "inherit" });
 privacyHook(["--check", ...(hasPrivacy ? ["--reverse"] : [])]);
+const feed = join(root, "scripts/discovery/public-feed.patch");
+const hasFeed = (await readFile(join(dest, "src/lib/relay-server.ts"), "utf8")).includes(
+  'input.startsWith("/api/web/whats-new?")',
+);
+const feedHook = (args) => execFileSync("git", ["apply", ...args, feed], { cwd: dest, stdio: "inherit" });
+feedHook(["--check", ...(hasFeed ? ["--reverse"] : [])]);
 const files = [
   "src/components/TwinSuggestions.tsx",
   "cloudflare/browser-app/discovery-proxy.mjs",
@@ -75,6 +81,7 @@ if (!installed) apply([]);
 if (!hasEvents) hooks([]);
 if (!hasQuestions) questionHooks([]);
 if (!hasPrivacy) privacyHook([]);
+if (!hasFeed) feedHook([]);
 await Promise.all(files.map((file, i) => writeFile(join(dest, file), inputs[i])));
 await Promise.all(
   catalogs.map(([lang, pack]) => writeFile(filename(dest, lang), JSON.stringify(pack, null, 2) + "\n")),

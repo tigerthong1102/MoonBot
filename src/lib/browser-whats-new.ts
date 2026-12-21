@@ -1,4 +1,5 @@
 import { discoveryRequest, type Profile, type Subject } from "./discovery";
+import { serverFetch } from "./relay-server";
 import { edition } from "../../shared/browser-edition.mjs";
 import languages from "../../shared/localization/registry.json";
 import regions from "../../shared/browser-regions.json";
@@ -109,7 +110,7 @@ export async function getBulletin(lang: Edition, region: string, signal: AbortSi
   if (!web) return { signIn: true, stories: [], detected: null };
   const url = "/api/web/whats-new?lang=" + lang + "&region=" + encodeURIComponent(region);
   if (last && last.url === url && last.until > Date.now()) return last.data;
-  const response = await fetch(url, { signal, credentials: "omit", redirect: "error" });
+  const response = await serverFetch(url, { signal, credentials: "omit", redirect: "error" });
   if (!response.ok) throw Error("Unavailable");
   const body = await response.json();
   const data = {

@@ -176,7 +176,8 @@ async function publicPin(env, lang) {
     const url =
       "https://startupbot-accounts.startupbot-pilot-038904.workers.dev/v1/discovery/pin?lang=" +
       encodeURIComponent(lang);
-    const res = await env.ACCOUNTS.fetch(new Request(url, { redirect: "error", signal: AbortSignal.timeout(2500) }));
+    // Workers supports manual and follow. A redirect is not a valid pin response.
+    const res = await env.ACCOUNTS.fetch(new Request(url, { redirect: "manual", signal: AbortSignal.timeout(2500) }));
     if (res.ok) return (await res.json()).href;
   } catch {
     // The public feeds work without a pin during an issuer rollout.

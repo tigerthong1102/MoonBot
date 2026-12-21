@@ -47,6 +47,7 @@ afterEach(() => {
   act(() => root.unmount());
   host.remove();
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
   vi.restoreAllMocks();
   vi.useRealTimers();
   discovery.mockReset();
@@ -271,4 +272,25 @@ it("keeps a failed profile read separate from a signed-out feed", async () => {
   await expect(read()).rejects.toThrow("offline");
   await expect(read()).rejects.toThrow("Invalid updates response");
   await expect(read()).resolves.toMatchObject({ signIn: true, stories: [] });
+});
+
+it("uses the relay client for an anonymous browser edition only after a signed-out response", async () => {
+  vi.stubEnv("VITE_STARTUPBOT_BROWSER_APP", "1");
+  const client = await import("@/lib/relay-server");
+  const request = vi
+    .spyOn(client, "serverFetch")
+    .mockResolvedValueOnce(new Response(null, { status: 503 }))
+    .mockResolvedValueOnce(new Response(null, { status: 428 }))
+    .mockResolvedValueOnce(Response.json({ stories: [story] }));
+  const { getBulletin } = await import("@/lib/browser-whats-new");
+  const signal = new AbortController().signal;
+  await expect(getBulletin("en", "world", signal)).rejects.toThrow("Refresh updates");
+  expect(request).toHaveBeenCalledTimes(1);
+  await expect(getBulletin("en", "world", signal)).resolves.toMatchObject({ stories: [story] });
+  expect(request).toHaveBeenCalledTimes(3);
+  expect(request).toHaveBeenLastCalledWith("/api/web/whats-new?lang=en&region=world", {
+    signal,
+    credentials: "omit",
+    redirect: "error",
+  });
 });

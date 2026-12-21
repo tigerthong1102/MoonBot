@@ -14905,5 +14905,11 @@
   "personalInbox.autoDelete": "Hapus pesan baru secara otomatis",
   "personalInbox.media": "Media",
   "personalInbox.links": "Tautan",
-  "personalInbox.createBot": "Buat dengan bot"
+  "personalInbox.createBot": "Buat dengan bot",
+  "personalUpdates.panel.title": "Kabar terbaru",
+  "personalUpdates.panel.country": "Negara",
+  "personalUpdates.panel.auto": "Otomatis",
+  "personalUpdates.panel.blog": "Blog",
+  "personalUpdates.panel.news": "Berita AI",
+  "personalUpdates.panel.world": "Dunia"
 }

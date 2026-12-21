@@ -4868,5 +4868,11 @@
   "personalInbox.autoDelete": "حذف خودکار پیام‌های جدید",
   "personalInbox.media": "رسانه",
   "personalInbox.links": "پیوندها",
-  "personalInbox.createBot": "ساخت با ربات"
+  "personalInbox.createBot": "ساخت با ربات",
+  "personalUpdates.panel.title": "تازه‌ها",
+  "personalUpdates.panel.country": "کشور",
+  "personalUpdates.panel.auto": "خودکار",
+  "personalUpdates.panel.blog": "وبلاگ",
+  "personalUpdates.panel.news": "اخبار هوش مصنوعی",
+  "personalUpdates.panel.world": "جهان"
 }

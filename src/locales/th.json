@@ -14297,5 +14297,11 @@
   "personalInbox.autoDelete": "ลบข้อความใหม่อัตโนมัติ",
   "personalInbox.media": "สื่อ",
   "personalInbox.links": "ลิงก์",
-  "personalInbox.createBot": "สร้างด้วยบอต"
+  "personalInbox.createBot": "สร้างด้วยบอต",
+  "personalUpdates.panel.title": "มีอะไรใหม่",
+  "personalUpdates.panel.country": "ประเทศ",
+  "personalUpdates.panel.auto": "อัตโนมัติ",
+  "personalUpdates.panel.blog": "บล็อก",
+  "personalUpdates.panel.news": "ข่าว AI",
+  "personalUpdates.panel.world": "โลก"
 }

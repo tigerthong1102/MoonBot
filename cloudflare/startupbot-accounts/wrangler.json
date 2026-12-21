@@ -8,6 +8,11 @@
   ],
   "workers_dev": true,
   "keep_vars": true,
+  "triggers": { "crons": ["17 0 * * *"] },
+  "services": [
+    { "binding": "NEWS_PUBLIC", "service": "startupbot-site-news" },
+    { "binding": "BLOG_PUBLIC", "service": "startupbot-site-blog" }
+  ],
   "d1_databases": [
     {
       "binding": "DB",

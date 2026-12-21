@@ -10,6 +10,22 @@ function fixture() {
 }
 
 describe("StartupBot shared email account", () => {
+  it("keeps discovery in the signed account partition and rejects stale changes", async () => {
+    const { account, storage } = fixture();
+    const body = { action:"read", lang:"en", region:"auto" };
+    expect(await account.discovery(body)).toBeNull();
+    expect(storage.fetch).not.toHaveBeenCalled();
+    storage.cookies.get.mockResolvedValue([{}]);
+    const me = () => Response.json({ user, session:{ userId:user.id } });
+    storage.fetch.mockResolvedValueOnce(me()).mockResolvedValueOnce(Response.json({ revision:"v1" }))
+      .mockResolvedValueOnce(me()).mockResolvedValueOnce(new Response(null, { status:409 }));
+    expect(await account.discovery(body)).toEqual({ revision:"v1" });
+    expect(storage.fetch.mock.calls[1]).toMatchObject([origin+"/v1/discovery", {
+      method:"POST", body:JSON.stringify(body), credentials:"include", cache:"no-store", redirect:"error",
+    }]);
+    await expect(account.discovery({action:"clear",owner:user.id,revision:"old"})).rejects.toThrow("Refresh updates");
+  });
+
   it("restricts the packaged issuer to canonical HTTPS", () => {
     expect(sharedIssuer("")).toBeNull();
     expect(sharedIssuer(origin)).toBe(origin);

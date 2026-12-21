@@ -8954,5 +8954,11 @@
   "personalInbox.autoDelete": "Yeni mesajları otomatik sil",
   "personalInbox.media": "Medya",
   "personalInbox.links": "Bağlantılar",
-  "personalInbox.createBot": "Botla oluştur"
+  "personalInbox.createBot": "Botla oluştur",
+  "personalUpdates.panel.title": "Yenilikler",
+  "personalUpdates.panel.country": "Ülke",
+  "personalUpdates.panel.auto": "Otomatik",
+  "personalUpdates.panel.blog": "Blog",
+  "personalUpdates.panel.news": "Yapay zekâ haberleri",
+  "personalUpdates.panel.world": "Dünya"
 }

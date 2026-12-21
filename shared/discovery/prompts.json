@@ -1,0 +1,825 @@
+[
+  {
+    "id": "compare",
+    "topic": "shopping",
+    "terms": [
+      "compare prices",
+      "price comparison",
+      "so sánh giá",
+      "so giá",
+      "giá tốt nhất",
+      "comparer les prix",
+      "comparar precios",
+      "比价",
+      "価格比較"
+    ],
+    "en": "Compare the checkout total, warranty and delivery date for the same variant.",
+    "vi": "So cùng phiên bản sản phẩm theo tổng tiền thanh toán, bảo hành và ngày giao."
+  },
+  {
+    "id": "sale",
+    "topic": "shopping",
+    "terms": [
+      "săn sale",
+      "săn deal",
+      "giảm giá sốc",
+      "flash sale",
+      "black friday",
+      "price drop",
+      "buen fin",
+      "soldes",
+      "セール",
+      "双十一",
+      "canh sale",
+      "săn giảm giá",
+      "săn giá rẻ",
+      "deal hunting",
+      "giờ vàng giảm giá",
+      "giá thấp nhất",
+      "săn flash sale"
+    ],
+    "en": "Check the usual price before judging a sale. Set a target price and a date to check again.",
+    "vi": "Đối chiếu giá bán thường ngày trước khi tin mức giảm. Đặt giá muốn mua và ngày kiểm tra lại."
+  },
+  {
+    "id": "coupon",
+    "topic": "shopping",
+    "terms": [
+      "mã giảm giá",
+      "mã freeship",
+      "voucher",
+      "coupon",
+      "promo code",
+      "discount code",
+      "优惠券",
+      "クーポン",
+      "cupón",
+      "săn mã",
+      "săn voucher",
+      "mã khuyến mãi",
+      "áp mã",
+      "mã giảm",
+      "stack coupons"
+    ],
+    "en": "Test each coupon against the same basket, including minimum spend and the maximum discount.",
+    "vi": "Thử từng mã trên cùng một giỏ hàng, có tính mức chi tối thiểu và trần giảm giá."
+  },
+  {
+    "id": "unit",
+    "topic": "shopping",
+    "terms": [
+      "unit price",
+      "bulk buy",
+      "price per",
+      "giá mỗi",
+      "mua sỉ",
+      "mua combo"
+    ],
+    "en": "Compare the cost per usable item, including delivery and anything likely to expire.",
+    "vi": "Tính giá mỗi món thực sự dùng được, cộng phí giao và trừ phần có thể hết hạn."
+  },
+  {
+    "id": "seller",
+    "topic": "shopping",
+    "terms": [
+      "seller rating",
+      "shop uy tín",
+      "người bán uy tín",
+      "đánh giá shop",
+      "marketplace reviews"
+    ],
+    "en": "Check recent low ratings for repeated faults and how the seller handled them.",
+    "vi": "Đọc đánh giá thấp gần đây, tìm lỗi lặp lại và xem cách shop xử lý."
+  },
+  {
+    "id": "returns",
+    "topic": "shopping",
+    "terms": [
+      "return policy",
+      "đổi trả",
+      "hoàn hàng",
+      "return window",
+      "refund policy"
+    ],
+    "en": "Check the return deadline, who pays postage and whether opening the box affects eligibility.",
+    "vi": "Kiểm tra hạn đổi trả, bên chịu phí vận chuyển và điều kiện sau khi mở hộp."
+  },
+  {
+    "id": "buy",
+    "topic": "shopping",
+    "terms": [
+      "nên mua",
+      "có nên mua",
+      "tư vấn mua",
+      "which should i buy",
+      "buying guide",
+      "worth buying",
+      "qué comprar",
+      "acheter",
+      "值得买吗",
+      "mua ở đâu",
+      "mua online",
+      "đáng mua",
+      "which one to buy",
+      "shop online"
+    ],
+    "en": "List three must-have features and drop options that charge extra for things you rarely use.",
+    "vi": "Liệt kê ba tính năng cần nhất rồi bỏ những lựa chọn tính thêm tiền cho thứ bạn ít dùng."
+  },
+  {
+    "id": "tracking",
+    "topic": "shopping",
+    "terms": [
+      "track price",
+      "theo dõi giá",
+      "báo giá khi",
+      "price tracker"
+    ],
+    "en": "Keep one row per offer with the date, exact model and final price so price drops are easy to verify.",
+    "vi": "Ghi ngày, đúng mã sản phẩm và giá cuối cho từng nơi bán để nhận ra lúc giá thực sự giảm."
+  },
+  {
+    "id": "bundle",
+    "topic": "sales",
+    "terms": [
+      "mua 2 tặng",
+      "bundle pricing",
+      "bán combo",
+      "upsell",
+      "bán kèm"
+    ],
+    "en": "Compare profit per order for single items and bundles after packaging and shipping.",
+    "vi": "So lợi nhuận mỗi đơn bán lẻ và bán theo bộ sau phí đóng gói và giao hàng."
+  },
+  {
+    "id": "margin",
+    "topic": "sales",
+    "terms": [
+      "lãi gộp",
+      "biên lợi nhuận",
+      "gross margin",
+      "profit margin",
+      "bán giảm giá",
+      "seller fees",
+      "phí sàn",
+      "vẫn có lãi",
+      "lãi mỗi đơn",
+      "bán có lời",
+      "vẫn có lời",
+      "sau khi trừ phí",
+      "lãi trên mỗi đơn",
+      "giảm giá bao nhiêu",
+      "profit per order",
+      "break even price",
+      "lãi bao nhiêu",
+      "vẫn còn lời"
+    ],
+    "en": "Model three discount levels after platform fees, returns and shipping. Show the break-even price.",
+    "vi": "Thử ba mức giảm sau phí sàn, hoàn hàng và vận chuyển. Ghi rõ giá hòa vốn."
+  },
+  {
+    "id": "listing",
+    "topic": "sales",
+    "terms": [
+      "mô tả sản phẩm",
+      "product listing",
+      "product description",
+      "đăng bán",
+      "shopee",
+      "lazada",
+      "tiktok shop",
+      "mở gian hàng",
+      "đăng sản phẩm",
+      "viết bài bán hàng",
+      "livestream bán hàng",
+      "sell online"
+    ],
+    "en": "Lead with what the buyer gets, then specify dimensions, included items and exclusions.",
+    "vi": "Mở đầu bằng lợi ích cho người mua rồi ghi kích thước, phụ kiện đi kèm và những gì không bao gồm."
+  },
+  {
+    "id": "closing",
+    "topic": "sales",
+    "terms": [
+      "chốt đơn",
+      "kịch bản bán hàng",
+      "sales script",
+      "sales pitch",
+      "close a deal",
+      "bán hàng",
+      "vendre en ligne",
+      "vender online",
+      "卖货",
+      "chốt sale",
+      "khách chưa mua",
+      "khách chê đắt",
+      "khách chê giá cao",
+      "khách hỏi giá",
+      "xử lý từ chối",
+      "khách do dự",
+      "chốt khách",
+      "handle objections"
+    ],
+    "en": "Draft a short reply that answers one objection and ends with a clear next step.",
+    "vi": "Soạn câu trả lời ngắn giải quyết một băn khoăn của khách, rồi đề nghị một bước cụ thể."
+  },
+  {
+    "id": "stock",
+    "topic": "sales",
+    "terms": [
+      "tồn kho",
+      "nhập hàng",
+      "inventory",
+      "stockout",
+      "restock",
+      "kiểm hàng",
+      "hết hàng",
+      "nhập thêm hàng",
+      "quản lý kho"
+    ],
+    "en": "Compare units sold per day with supplier lead time before setting a reorder point.",
+    "vi": "Đối chiếu số bán mỗi ngày với thời gian giao của nhà cung cấp để chọn lúc đặt thêm hàng."
+  },
+  {
+    "id": "leads",
+    "topic": "sales",
+    "terms": [
+      "khách hàng tiềm năng",
+      "sales lead",
+      "prospecting",
+      "lead generation",
+      "crm"
+    ],
+    "en": "Group leads by the next useful action. Give each follow-up an owner and a date.",
+    "vi": "Nhóm khách theo bước tiếp theo, giao người phụ trách và chốt ngày liên hệ lại."
+  },
+  {
+    "id": "quotes",
+    "topic": "sales",
+    "terms": [
+      "gửi báo giá",
+      "làm báo giá",
+      "price quote",
+      "sales proposal",
+      "soạn báo giá"
+    ],
+    "en": "Separate one-time charges from recurring costs and state when the quote expires.",
+    "vi": "Tách phí một lần khỏi phí định kỳ và ghi ngày hết hiệu lực của báo giá."
+  },
+  {
+    "id": "care",
+    "topic": "sales",
+    "terms": [
+      "chăm sóc khách hàng",
+      "khiếu nại",
+      "customer support",
+      "customer complaint"
+    ],
+    "en": "Acknowledge the specific issue, explain the next check and give a realistic response time.",
+    "vi": "Xác nhận đúng vấn đề, nói rõ bước kiểm tra tiếp theo và hẹn thời gian trả lời khả thi."
+  },
+  {
+    "id": "delivery",
+    "topic": "sales",
+    "terms": [
+      "phí vận chuyển",
+      "shipping fee",
+      "delivery cost",
+      "giao hàng"
+    ],
+    "en": "Compare delivery options using weight, promised date, remote-area fees and failed-delivery costs.",
+    "vi": "So các cách giao theo cân nặng, ngày hẹn, phụ phí vùng xa và phí giao thất bại."
+  },
+  {
+    "id": "ads",
+    "topic": "marketing",
+    "terms": [
+      "chạy quảng cáo",
+      "ad copy",
+      "facebook ads",
+      "google ads",
+      "roas"
+    ],
+    "en": "Test one change at a time and compare cost per completed order instead of clicks alone.",
+    "vi": "Mỗi lần chỉ đổi một yếu tố rồi so chi phí cho mỗi đơn thành công cùng với lượt nhấp."
+  },
+  {
+    "id": "seo",
+    "topic": "marketing",
+    "terms": [
+      "seo",
+      "search intent",
+      "từ khóa",
+      "keyword research"
+    ],
+    "en": "Group keywords by the question a reader needs answered before planning a page.",
+    "vi": "Nhóm từ khóa theo câu hỏi người đọc cần giải đáp trước khi lập dàn ý."
+  },
+  {
+    "id": "launch",
+    "topic": "marketing",
+    "terms": [
+      "ra mắt sản phẩm",
+      "product launch",
+      "launch plan"
+    ],
+    "en": "Write one launch promise and attach a demo or reproducible example that backs it up.",
+    "vi": "Chọn một lợi ích chính khi ra mắt và gắn ví dụ hoặc bản demo để người xem kiểm chứng."
+  },
+  {
+    "id": "social",
+    "topic": "marketing",
+    "terms": [
+      "mạng xã hội",
+      "social media",
+      "caption facebook",
+      "instagram post",
+      "linkedin post"
+    ],
+    "en": "Adapt one example into a short post, a visual and a question suited to each audience.",
+    "vi": "Từ một ví dụ, viết bài ngắn, chọn hình và đặt câu hỏi hợp với từng nhóm độc giả."
+  },
+  {
+    "id": "newsletter",
+    "topic": "marketing",
+    "terms": [
+      "newsletter",
+      "email marketing",
+      "bản tin email",
+      "chiến dịch email"
+    ],
+    "en": "Test subject lines with the same body and compare useful clicks and unsubscribes.",
+    "vi": "Giữ nguyên nội dung, thử các tiêu đề khác nhau rồi so lượt nhấp có ích và lượt hủy nhận."
+  },
+  {
+    "id": "brand",
+    "topic": "creative",
+    "terms": [
+      "brand kit",
+      "brand identity",
+      "nhận diện thương hiệu",
+      "bảng màu"
+    ],
+    "en": "Keep a reference sheet with colors, typography and one approved sample before creating variants.",
+    "vi": "Lưu bảng màu, kiểu chữ và một mẫu đã duyệt để đối chiếu khi tạo biến thể."
+  },
+  {
+    "id": "short",
+    "topic": "creative",
+    "terms": [
+      "youtube shorts",
+      "short video",
+      "video ngắn",
+      "reels",
+      "tiktok"
+    ],
+    "en": "Show the result in the first shot and check that the key detail remains visible in a vertical crop.",
+    "vi": "Cho xem kết quả ngay cảnh đầu rồi kiểm tra chi tiết chính còn rõ khi cắt khung dọc."
+  },
+  {
+    "id": "story",
+    "topic": "creative",
+    "terms": [
+      "storyboard",
+      "kịch bản video",
+      "video script",
+      "phân cảnh"
+    ],
+    "en": "Pair each sentence with one visible action and time a read-through before rendering.",
+    "vi": "Ghép mỗi câu với một hành động trên hình rồi đọc thử và đo thời lượng trước khi dựng."
+  },
+  {
+    "id": "photo",
+    "topic": "creative",
+    "terms": [
+      "tạo ảnh",
+      "generate image",
+      "generate an image",
+      "product photo",
+      "ảnh sản phẩm"
+    ],
+    "en": "Keep camera angle and lighting fixed when comparing product color variants.",
+    "vi": "Giữ góc máy và ánh sáng cố định khi so các màu của cùng sản phẩm."
+  },
+  {
+    "id": "audio",
+    "topic": "creative",
+    "terms": [
+      "voiceover",
+      "voice over",
+      "podcast",
+      "giọng đọc",
+      "thu âm"
+    ],
+    "en": "Record a short passage with product names and numbers to check pronunciation before the full take.",
+    "vi": "Đọc thử một đoạn có tên sản phẩm và con số để kiểm tra phát âm trước khi thu cả bài."
+  },
+  {
+    "id": "slide",
+    "topic": "creative",
+    "terms": [
+      "slides",
+      "powerpoint",
+      "presentation",
+      "thuyết trình"
+    ],
+    "en": "Turn each slide title into a takeaway and support it with one example or chart.",
+    "vi": "Viết tiêu đề slide thành ý chính rồi minh họa bằng một ví dụ hoặc biểu đồ."
+  },
+  {
+    "id": "subtitles",
+    "topic": "creative",
+    "terms": [
+      "subtitles",
+      "captions",
+      "phụ đề",
+      "srt"
+    ],
+    "en": "Check subtitle timing at scene changes and review names and numbers against the audio.",
+    "vi": "Kiểm tra thời điểm hiện phụ đề khi chuyển cảnh, nghe lại tên riêng và con số."
+  },
+  {
+    "id": "debug",
+    "topic": "coding",
+    "terms": [
+      "debug",
+      "fix bug",
+      "stack trace",
+      "sửa lỗi code",
+      "lỗi lập trình"
+    ],
+    "en": "Reproduce the failure with the smallest input and save it as a regression test.",
+    "vi": "Tái hiện lỗi với đầu vào nhỏ nhất và lưu thành kiểm thử chống tái phát."
+  },
+  {
+    "id": "testing",
+    "topic": "coding",
+    "terms": [
+      "unit test",
+      "smoke test",
+      "kiểm thử",
+      "test case",
+      "playwright"
+    ],
+    "en": "Cover success, invalid input and recovery after interruption with separate tests.",
+    "vi": "Tách ba ca kiểm thử cho luồng thành công, đầu vào sai và khôi phục sau gián đoạn."
+  },
+  {
+    "id": "review",
+    "topic": "coding",
+    "terms": [
+      "pull request",
+      "review code",
+      "code review",
+      "rà mã"
+    ],
+    "en": "Ask for findings ordered by user impact, with a reproduction step for each.",
+    "vi": "Yêu cầu xếp lỗi theo mức ảnh hưởng đến người dùng và nêu cách tái hiện từng lỗi."
+  },
+  {
+    "id": "data",
+    "topic": "coding",
+    "terms": [
+      "sql",
+      "database",
+      "cơ sở dữ liệu",
+      "postgres"
+    ],
+    "en": "Check a sample result and query plan before running a report on a full dataset.",
+    "vi": "Kiểm tra mẫu kết quả và kế hoạch truy vấn trước khi chạy báo cáo trên toàn bộ dữ liệu."
+  },
+  {
+    "id": "deploy",
+    "topic": "coding",
+    "terms": [
+      "deploy",
+      "triển khai web",
+      "ci/cd",
+      "docker"
+    ],
+    "en": "Prepare a health check and rollback command before making the release live.",
+    "vi": "Chuẩn bị cách kiểm tra dịch vụ và lệnh quay lại bản trước khi phát hành."
+  },
+  {
+    "id": "speed",
+    "topic": "coding",
+    "terms": [
+      "tối ưu tốc độ",
+      "performance",
+      "latency",
+      "load time"
+    ],
+    "en": "Measure the same task before and after a change on a slow connection as well as a fast one.",
+    "vi": "Đo cùng thao tác trước và sau khi sửa, trên cả kết nối chậm và nhanh."
+  },
+  {
+    "id": "api",
+    "topic": "coding",
+    "terms": [
+      "api integration",
+      "webhook",
+      "tích hợp api",
+      "rest api"
+    ],
+    "en": "Test timeouts and repeated deliveries so a retry cannot create duplicate orders.",
+    "vi": "Thử tình huống quá hạn và gửi lại để một lần thử lại không tạo hai đơn hàng."
+  },
+  {
+    "id": "local",
+    "topic": "local",
+    "terms": [
+      "ollama",
+      "lm studio",
+      "local ai",
+      "chạy local",
+      "ai cục bộ",
+      "llama.cpp"
+    ],
+    "en": "Compare memory use and time to first token for two local models with the same task.",
+    "vi": "So mức dùng bộ nhớ và thời gian bắt đầu phản hồi của hai mô hình trên cùng tác vụ."
+  },
+  {
+    "id": "hardware",
+    "topic": "local",
+    "terms": [
+      "vram",
+      "gpu memory",
+      "chọn gpu",
+      "model quantization",
+      "lượng tử hóa"
+    ],
+    "en": "Budget memory for context as well as model weights, then test a representative document.",
+    "vi": "Tính bộ nhớ cho cả ngữ cảnh và trọng số mô hình rồi thử với một tài liệu điển hình."
+  },
+  {
+    "id": "model",
+    "topic": "models",
+    "terms": [
+      "chọn model",
+      "chọn mô hình",
+      "best model",
+      "which model",
+      "model comparison"
+    ],
+    "en": "Use three everyday tasks to compare models for accuracy, latency and cost.",
+    "vi": "Dùng ba việc thường ngày để so độ chính xác, độ trễ và chi phí giữa các mô hình."
+  },
+  {
+    "id": "prompt",
+    "topic": "models",
+    "terms": [
+      "viết prompt",
+      "prompt engineering",
+      "system prompt",
+      "câu lệnh ai"
+    ],
+    "en": "Specify the goal, constraints and one example of a good answer. Test an edge case too.",
+    "vi": "Ghi mục tiêu, giới hạn và một câu trả lời mẫu. Thử thêm một tình huống ngoại lệ."
+  },
+  {
+    "id": "budget",
+    "topic": "cost",
+    "terms": [
+      "token cost",
+      "chi phí api",
+      "tiết kiệm token",
+      "api cost",
+      "cost per token"
+    ],
+    "en": "Compare cost per finished task, including retries and corrections.",
+    "vi": "So chi phí cho một việc hoàn thành, tính cả những lần chạy lại và sửa kết quả."
+  },
+  {
+    "id": "team",
+    "topic": "agents",
+    "terms": [
+      "đội ngũ ai",
+      "nhóm bot",
+      "ai team",
+      "multi-agent",
+      "multi agent"
+    ],
+    "en": "Define who drafts, who checks and what must be handed over at each step.",
+    "vi": "Xác định ai viết, ai kiểm tra và cần bàn giao gì sau mỗi bước."
+  },
+  {
+    "id": "council",
+    "topic": "agents",
+    "terms": [
+      "ai council",
+      "hội đồng ai",
+      "phản biện"
+    ],
+    "en": "Collect independent proposals first, then compare where they disagree and what evidence is missing.",
+    "vi": "Lấy ý kiến độc lập trước, rồi đối chiếu điểm bất đồng và bằng chứng còn thiếu."
+  },
+  {
+    "id": "twin",
+    "topic": "agents",
+    "terms": [
+      "ai twin",
+      "bản sao ai"
+    ],
+    "en": "Write a short preference for how replies should be structured, then review a sample response.",
+    "vi": "Ghi ngắn cách bạn muốn trình bày câu trả lời rồi xem thử một phản hồi."
+  },
+  {
+    "id": "tasks",
+    "topic": "agents",
+    "terms": [
+      "phân công",
+      "giao việc",
+      "delegate",
+      "task assignment"
+    ],
+    "en": "For each task name the owner, output format and acceptance check.",
+    "vi": "Ghi người phụ trách, mẫu đầu ra và cách nghiệm thu cho từng việc."
+  },
+  {
+    "id": "calendar",
+    "topic": "automation",
+    "terms": [
+      "đặt lịch",
+      "nhắc việc",
+      "schedule",
+      "recurring",
+      "hàng ngày"
+    ],
+    "en": "Confirm the time zone, frequency and stop date before turning on a recurring task.",
+    "vi": "Kiểm tra múi giờ, tần suất và ngày kết thúc trước khi bật tác vụ lặp lại."
+  },
+  {
+    "id": "flow",
+    "topic": "automation",
+    "terms": [
+      "tự động hóa",
+      "tự động hoá",
+      "automation",
+      "workflow"
+    ],
+    "en": "Map the trigger, each action and what happens if one step fails. Run a dry test first.",
+    "vi": "Vẽ luồng kích hoạt, từng bước và cách xử lý nếu một bước lỗi. Chạy thử trước."
+  },
+  {
+    "id": "sheet",
+    "topic": "automation",
+    "terms": [
+      "excel",
+      "spreadsheet",
+      "google sheets",
+      "bảng tính"
+    ],
+    "en": "Test a formula on a blank row, a duplicate and an unusually large value before filling the column.",
+    "vi": "Thử công thức với dòng trống, dữ liệu trùng và giá trị rất lớn trước khi áp dụng cả cột."
+  },
+  {
+    "id": "reports",
+    "topic": "automation",
+    "terms": [
+      "báo cáo tuần",
+      "weekly report",
+      "daily summary",
+      "tổng hợp báo cáo"
+    ],
+    "en": "Compare the same time intervals and separate confirmed results from open questions.",
+    "vi": "So các khoảng thời gian tương đương và tách kết quả đã xác nhận khỏi câu hỏi còn bỏ ngỏ."
+  },
+  {
+    "id": "skills",
+    "topic": "skills",
+    "terms": [
+      "cài skill",
+      "skill library",
+      "skills library",
+      "thư viện kỹ năng",
+      "skill.md"
+    ],
+    "en": "Test a skill on a sample task and check the permissions it needs before assigning it.",
+    "vi": "Thử kỹ năng trên một việc mẫu và xem quyền cần dùng trước khi gán cho trợ lý."
+  },
+  {
+    "id": "robot",
+    "topic": "robotics",
+    "terms": [
+      "robotaxi",
+      "humanoid",
+      "robot hình người",
+      "robot lau sàn"
+    ],
+    "en": "Check which steps in a demo were autonomous and which needed a human operator.",
+    "vi": "Kiểm tra bước nào trong bản demo do robot tự làm và bước nào cần người điều khiển."
+  },
+  {
+    "id": "fund",
+    "topic": "funding",
+    "terms": [
+      "gọi vốn",
+      "funding round",
+      "series a",
+      "series b",
+      "seed round"
+    ],
+    "en": "Separate new capital from total funding and note the date of the announcement.",
+    "vi": "Tách số vốn mới khỏi tổng vốn đã huy động và ghi ngày công bố."
+  },
+  {
+    "id": "writing",
+    "topic": "work",
+    "terms": [
+      "viết email",
+      "soạn email",
+      "write an email",
+      "draft an email"
+    ],
+    "en": "Start with the decision or action needed and put supporting details below it.",
+    "vi": "Mở đầu bằng quyết định hoặc hành động cần người nhận thực hiện rồi mới nêu chi tiết."
+  },
+  {
+    "id": "summarize",
+    "topic": "work",
+    "terms": [
+      "tóm tắt",
+      "summarize",
+      "résumer",
+      "zusammenfassen",
+      "resumir",
+      "要約"
+    ],
+    "en": "Separate conclusions from evidence and list what still needs verification.",
+    "vi": "Tách kết luận khỏi bằng chứng rồi liệt kê điều còn cần kiểm chứng."
+  },
+  {
+    "id": "meeting",
+    "topic": "work",
+    "terms": [
+      "biên bản họp",
+      "meeting notes",
+      "meeting minutes",
+      "cuộc họp"
+    ],
+    "en": "End each meeting summary with decisions, owners and deadlines.",
+    "vi": "Kết thúc biên bản bằng quyết định, người chịu trách nhiệm và hạn hoàn thành."
+  },
+  {
+    "id": "research",
+    "topic": "work",
+    "terms": [
+      "nguồn gốc",
+      "kiểm chứng",
+      "fact check",
+      "research sources",
+      "trích nguồn"
+    ],
+    "en": "Trace each figure to the original release and check the period and unit it covers.",
+    "vi": "Truy từng số liệu về nguồn gốc, kiểm tra giai đoạn và đơn vị đo."
+  },
+  {
+    "id": "translate",
+    "topic": "work",
+    "terms": [
+      "dịch sang",
+      "translate",
+      "translation",
+      "localize",
+      "bản địa hóa"
+    ],
+    "en": "Keep a glossary of product names and review units, dates and tone for each audience.",
+    "vi": "Lưu thuật ngữ sản phẩm và soát đơn vị, ngày tháng, giọng văn theo từng nhóm độc giả."
+  },
+  {
+    "id": "learn",
+    "topic": "work",
+    "terms": [
+      "học tiếng anh",
+      "learn english",
+      "study plan",
+      "ôn tập"
+    ],
+    "en": "Practice a short real situation, get corrections and retry without the sample answer.",
+    "vi": "Luyện một tình huống thực tế ngắn, xem phần sửa rồi thử lại mà không nhìn đáp án mẫu."
+  },
+  {
+    "id": "project",
+    "topic": "work",
+    "terms": [
+      "project plan",
+      "kế hoạch dự án",
+      "roadmap",
+      "milestone"
+    ],
+    "en": "Work backward from the delivery date and mark dependencies that could delay it.",
+    "vi": "Lập kế hoạch ngược từ ngày bàn giao và đánh dấu những việc có thể gây chậm tiến độ."
+  },
+  {
+    "id": "docs",
+    "topic": "work",
+    "terms": [
+      "tài liệu hướng dẫn",
+      "user manual",
+      "how-to guide",
+      "viết hướng dẫn"
+    ],
+    "en": "Test the guide from a blank account and add a check after each important step.",
+    "vi": "Thử làm theo hướng dẫn từ tài khoản mới và thêm cách kiểm tra sau mỗi bước quan trọng."
+  }
+]

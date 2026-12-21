@@ -7334,5 +7334,11 @@
   "personalInbox.autoDelete": "Автовидалення нових повідомлень",
   "personalInbox.media": "Медіа",
   "personalInbox.links": "Посилання",
-  "personalInbox.createBot": "Створити з ботом"
+  "personalInbox.createBot": "Створити з ботом",
+  "personalUpdates.panel.title": "Що нового",
+  "personalUpdates.panel.country": "Країна",
+  "personalUpdates.panel.auto": "Автоматично",
+  "personalUpdates.panel.blog": "Блог",
+  "personalUpdates.panel.news": "Новини ШІ",
+  "personalUpdates.panel.world": "Світ"
 }

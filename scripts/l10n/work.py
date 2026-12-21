@@ -7,7 +7,8 @@ import tempfile
 from pathlib import Path
 
 from audit import MODEL, PROFILES, HARD, source_delta
-from resources import ROOT, DESKTOP, registry, read, digest, findings, sensitive, unique, catalogs, ios_units
+from pilot import STAGING, check as check_staged, ios_identities, reviewed_draft, source as staged_source
+from resources import ROOT, DATA, DESKTOP, registry, read, digest, findings, foreign_scripts, sensitive, unique, catalogs, ios_units
 
 CACHE = ROOT / ".omb-scratch/l10n"
 INSTRUCTIONS = {
@@ -96,6 +97,27 @@ def invoke(instruction, job):
                 "usage": events[-1].get("usage"), "response": answer}
 
 
+def staged_candidates(surface, proof, code, english, sample, profile, ios):
+    if not reviewed_draft(proof, code, english, sample, profile):
+        raise ValueError("Review staged source, translation and profile for " + code)
+    check_staged(sample, english)
+    if surface == "desktop":
+        return sample["desktop"]
+    mobile = sample["mobile"]
+    if surface == "android":
+        return {"main/" + k: v for k, v in mobile.items()}
+    identities = ios_identities(english["mobile"], ios["en"])
+    return {identity: mobile[k] for k, identity in identities.items()}
+
+
+def needs_translation(surface, text, value, previous, changed, script):
+    if value is None or set(findings(surface, text, value)) & HARD or foreign_scripts(script, text, value):
+        return True
+    if previous is None:
+        return changed
+    return previous != digest(text)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mode", choices=INSTRUCTIONS)
@@ -135,7 +157,11 @@ def main():
         if (draft.get("requestedModel") != MODEL or draft.get("requestedEffort") != "high" or not draft.get("thread")
                 or (draft["mode"], draft["locale"], draft["surface"]) != ("translate", selected[0], args.surface)):
             parser.error("Draft belongs to a different task")
-    totals = {"units": 0, "sourceWords": 0, "reusedBatches": 0, "pendingBatches": 0, "executed": 0}
+    staging = any(not rows[code]["shipping"] for code in selected)
+    if staging:
+        proof = read(DATA / "review-progress.json")
+        english = staged_source()
+    totals = {"units": 0, "stagedMatches": 0, "sourceWords": 0, "reusedBatches": 0, "pendingBatches": 0, "executed": 0}
     for code in selected:
         if args.mode == "translate" and code == "en":
             continue
@@ -144,6 +170,15 @@ def main():
             raise ValueError(f"{code} has no locale profile")
         style = profile.read_text(encoding="utf-8") if profile.is_file() else ""
         current = catalogs(rows[code], ios)[args.surface]
+        reused = set()
+        if not rows[code]["shipping"]:
+            path = STAGING / (code + ".json")
+            if not path.exists() and code in proof.get("stagedSignIn", {}):
+                raise ValueError("Missing reviewed draft for " + code)
+            if path.exists():
+                staged = staged_candidates(args.surface, proof, code, english, read(path), style, ios)
+                reused = staged.keys() - current.keys()
+                current = {**staged, **current}
         candidates = draft["response"] if draft else current
         units = []
         for key, text in source.items():
@@ -155,8 +190,12 @@ def main():
             value = candidates.get(key)
             if args.mode == "translate":
                 previous = hashes.get(code, {}).get(key) if args.surface == "desktop" else None
-                stale = previous and previous != digest(text)
-                if value is not None and not stale and not args.base and not (set(findings(args.surface, text, value)) & HARD):
+                if key in reused:
+                    if foreign_scripts(rows[code]["script"], text, value):
+                        raise ValueError(f"Review mixed script in {code} {key}")
+                    totals["stagedMatches"] += 1
+                    continue
+                if not needs_translation(args.surface, text, value, previous, key in changed, rows[code]["script"]):
                     continue
             elif value is None:
                 continue

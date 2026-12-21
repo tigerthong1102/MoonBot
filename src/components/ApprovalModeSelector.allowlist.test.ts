@@ -75,7 +75,7 @@ describe("command allowlist menu access", () => {
     expect(trigger.props.disabled).toBeUndefined();
     trigger.props.onClick!();
     const open = render(select, undefined, true, true);
-    expect(open.html).toContain("The bot is working. A change applies from its next step");
+    expect(open.html).toContain("The bot is working. Changes take effect at the next step");
     const modes = open.nodes.filter((node) => node.props.role === "menuitemradio");
     expect(modes.length).toBeGreaterThan(0);
     expect(modes.every((mode) => !mode.props.disabled)).toBe(true);

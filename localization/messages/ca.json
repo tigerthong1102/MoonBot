@@ -1,5 +1,5 @@
 {
-  "source": "3f1f1da031d9db2663b53091d6a1e4abdab9aed281b7b2324f118ddbd6db837a",
+  "source": "7edd8cbd1c53b8e0f299831b021e94271e22b5932260fdd7317231e585b61a94",
   "desktop": {
     "composer.dictation.macOnly": "De moment, el dictat només està disponible a macOS.",
     "composer.dictation.permission": "El dictat necessita accés al micròfon i al reconeixement de veu. Activa tots dos permisos a Configuració del Sistema → Privacitat i seguretat.",
@@ -32,7 +32,7 @@
     "personalInbox.taskFirst": "Primer missatge",
     "personalInbox.taskFollow": "Preguntes de seguiment · fins a 3, una per línia",
     "personalInbox.taskFare": "Informació sobre tarifes que accepto compartir (opcional)",
-    "personalInbox.taskRules": "Durant 24 hores només es poden enviar els missatges següents. Si et responen amb un sí clar, et diuen una hora o trien com anar-hi, es passa a la pregunta següent. Si et demanen el preu, es pot utilitzar la teva informació sobre tarifes una sola vegada. En qualsevol altre cas, se’t consulta. Sense reserves ni pagaments.",
+    "personalInbox.taskRules": "Durant 24 hores només es poden enviar al destinatari que aprovis els missatges que aprovis a continuació, sense cap canvi. Si et responen amb un sí clar, et diuen una hora o trien com anar-hi, es passa a la pregunta següent. Si et demanen el preu, es pot utilitzar la teva informació sobre el preu del trajecte una sola vegada. En qualsevol altre cas, se’t consulta. Sense reserves ni pagaments.",
     "personalInbox.taskBlocked": "Primer activa les tasques de contacte extern a la configuració de la bústia de l’AI Twin.",
     "personalInbox.taskSend": "Envia en nom del meu AI Twin",
     "personalInbox.taskPrivate": "Les teves instruccions són privades. Revisa i aprova el destinatari i el text exacte abans d’enviar el missatge.",

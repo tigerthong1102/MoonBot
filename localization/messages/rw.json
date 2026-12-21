@@ -1,5 +1,5 @@
 {
-  "source": "3f1f1da031d9db2663b53091d6a1e4abdab9aed281b7b2324f118ddbd6db837a",
+  "source": "7edd8cbd1c53b8e0f299831b021e94271e22b5932260fdd7317231e585b61a94",
   "desktop": {
     "composer.dictation.macOnly": "Kuri ubu, kwandika uvuga birashoboka kuri macOS gusa.",
     "composer.dictation.permission": "Kwandika uvuga bisaba uburenganzira bwo gukoresha mikoro no kumenya amagambo avuzwe. Byombi bifungure mu Igenamiterere rya sisitemu → Ubuzima bwite n'umutekano.",
@@ -32,7 +32,7 @@
     "personalInbox.taskFirst": "Ubutumwa bwa mbere",
     "personalInbox.taskFollow": "Ibibazo bikurikiraho · bitarenze 3, kimwe ku murongo",
     "personalInbox.taskFare": "Amakuru ku giciro cy'urugendo nemera ko ahabwa uwo nandikira (si ngombwa)",
-    "personalInbox.taskRules": "Mu masaha 24, ubutumwa buri hasi aha ni bwo bwonyine bushobora koherezwa. Iyo uwo wandikiye avuze yego ku buryo bweruye, atanze isaha cyangwa ahisemo uko azagenda, hakurikiraho ikibazo kimwe. Iyo abajije igiciro, amakuru watanze ku giciro cy'urugendo ashobora gukoreshwa rimwe. Ibindi byose bigarurwa kuri wowe. Nta kubika imyanya cyangwa kwishyura.",
+    "personalInbox.taskRules": "Mu masaha 24, uwo wemeje ko yakira ubutumwa ashobora kohererezwa gusa ubutumwa wemeje hano hasi, nta cyo buhinduweho. Iyo uwo wandikiye avuze yego ku buryo bweruye, atanze isaha cyangwa ahisemo uko azagenda, habazwa ikibazo gikurikira. Iyo abajije igiciro, amakuru watanze ku giciro cy'urugendo ashobora gukoreshwa rimwe. Ibindi byose bigarurwa kuri wowe. Nta kubika imyanya cyangwa kwishyura.",
     "personalInbox.taskBlocked": "Banza wemerere AI Twin gukora imirimo yo koherereza abandi ubutumwa mu igenamiterere ry'ubutumwa yakira.",
     "personalInbox.taskSend": "Ohereza mu izina rya AI Twin yanjye",
     "personalInbox.taskPrivate": "Amabwiriza yawe aguma ari ibanga. Mbere yo kohereza, suzuma kandi wemeze uzakira ubutumwa n'amagambo yabwo uko yakabaye.",

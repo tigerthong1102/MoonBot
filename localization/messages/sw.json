@@ -1,5 +1,5 @@
 {
-  "source": "3f1f1da031d9db2663b53091d6a1e4abdab9aed281b7b2324f118ddbd6db837a",
+  "source": "7edd8cbd1c53b8e0f299831b021e94271e22b5932260fdd7317231e585b61a94",
   "desktop": {
     "composer.dictation.macOnly": "Kwa sasa, kuandika kwa sauti kunapatikana kwenye macOS pekee.",
     "composer.dictation.permission": "Kuandika kwa sauti kunahitaji ruhusa ya kutumia Mikrofoni na Utambuzi wa Matamshi. Washa zote mbili katika Mipangilio ya Mfumo → Faragha na Usalama.",
@@ -32,7 +32,7 @@
     "personalInbox.taskFirst": "Ujumbe wa kwanza",
     "personalInbox.taskFollow": "Maswali ya kufuatilia · hadi 3, moja kwa kila mstari",
     "personalInbox.taskFare": "Maelezo ya nauli ninayoruhusu yatumwe (si lazima)",
-    "personalInbox.taskRules": "Ni ujumbe ulio hapa chini pekee unaoweza kutumwa kwa saa 24. Jibu la wazi la “ndiyo”, muda uliobainishwa au chaguo la usafiri hupeleka mazungumzo kwenye swali linalofuata. Mtu akiuliza bei, maelezo yako ya nauli yanaweza kutumika mara moja. Mengine yote yanarejeshwa kwako. Hakuna kuweka nafasi wala kufanya malipo.",
+    "personalInbox.taskRules": "Kwa saa 24, ni ujumbe unaoidhinisha hapa chini pekee unaoweza kutumwa bila mabadiliko kwa mpokeaji unayemwidhinisha. Jibu la wazi la “ndiyo”, muda uliobainishwa au chaguo la usafiri hupeleka mazungumzo kwenye swali linalofuata. Mpokeaji akiuliza bei, maelezo yako ya nauli yanaweza kutumika mara moja. Mengine yote yanarejeshwa kwako. Hakuna kuweka nafasi wala kufanya malipo.",
     "personalInbox.taskBlocked": "Kwanza, washa kazi za kuwasiliana na wengine katika mipangilio ya kikasha cha AI Twin.",
     "personalInbox.taskSend": "Tuma kwa jina la AI Twin yangu",
     "personalInbox.taskPrivate": "Maagizo yako yanabaki kuwa ya faragha. Kagua na uidhinishe mpokeaji na maneno halisi ya ujumbe kabla ya kutuma.",

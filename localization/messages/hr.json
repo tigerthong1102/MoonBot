@@ -1,5 +1,5 @@
 {
-  "source": "3f1f1da031d9db2663b53091d6a1e4abdab9aed281b7b2324f118ddbd6db837a",
+  "source": "7edd8cbd1c53b8e0f299831b021e94271e22b5932260fdd7317231e585b61a94",
   "desktop": {
     "composer.dictation.macOnly": "Diktiranje je zasad dostupno samo na sustavu macOS.",
     "composer.dictation.permission": "Za diktiranje je potreban pristup mikrofonu i prepoznavanju govora. Omogućite oboje u odjeljku Postavke sustava → Privatnost i sigurnost.",
@@ -32,7 +32,7 @@
     "personalInbox.taskFirst": "Prva poruka",
     "personalInbox.taskFollow": "Dodatna pitanja · najviše 3, svako u zasebnom retku",
     "personalInbox.taskFare": "Podaci o cijeni vožnje koje odobravam za dijeljenje (neobavezno)",
-    "personalInbox.taskRules": "Tijekom 24 sata mogu se slati samo poruke u nastavku. Nakon jasnog odgovora „da“, navođenja vremena ili odabira prijevoza prelazi se na sljedeće pitanje. Za upit o cijeni vaši se podaci o cijeni vožnje mogu upotrijebiti jednom. Sve ostalo prepušta se vama. Bez rezervacija i plaćanja.",
+    "personalInbox.taskRules": "Tijekom 24 sata primatelju kojeg odobrite mogu se slati samo poruke koje odobrite u nastavku, bez izmjena. Nakon jasnog odgovora „da“, navođenja vremena ili odabira prijevoza prelazi se na sljedeće pitanje. Za upit o cijeni vaši se podaci o cijeni vožnje mogu upotrijebiti jednom. Sve ostalo prepušta se vama. Bez rezervacija i plaćanja.",
     "personalInbox.taskBlocked": "Najprije u postavkama ulazne pošte za AI Twin uključite zadatke za kontaktiranje drugih.",
     "personalInbox.taskSend": "Pošalji kao moj AI Twin",
     "personalInbox.taskPrivate": "Vaše upute ostaju privatne. Prije slanja provjerite i odobrite primatelja i točan tekst poruke.",

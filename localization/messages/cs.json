@@ -1,5 +1,5 @@
 {
-  "source": "3f1f1da031d9db2663b53091d6a1e4abdab9aed281b7b2324f118ddbd6db837a",
+  "source": "7edd8cbd1c53b8e0f299831b021e94271e22b5932260fdd7317231e585b61a94",
   "desktop": {
     "composer.dictation.macOnly": "Diktování je zatím dostupné jen v macOS.",
     "composer.dictation.permission": "Diktování potřebuje přístup k mikrofonu a rozpoznávání řeči. Obojí povolte v Nastavení systému → Soukromí a zabezpečení.",
@@ -32,7 +32,7 @@
     "personalInbox.taskFirst": "První zpráva",
     "personalInbox.taskFollow": "Navazující otázky · nejvýše 3, každá na samostatném řádku",
     "personalInbox.taskFare": "Údaje o jízdném, které schvaluji ke sdílení (volitelné)",
-    "personalInbox.taskRules": "Po dobu 24 hodin lze odesílat jen níže uvedené zprávy. Po jasném souhlasu, uvedení času nebo výběru dopravy následuje vždy jedna další otázka. Při dotazu na cenu lze vaše údaje o jízdném použít jednou. Vše ostatní se vám vrátí k rozhodnutí. Žádné rezervace ani platby.",
+    "personalInbox.taskRules": "Po dobu 24 hodin lze odesílat pouze zprávy, které níže schválíte, a to beze změn a jen příjemci, kterého schválíte. Po jasném souhlasu, uvedení času nebo výběru dopravy se přejde k následující otázce. Při dotazu na cenu lze vaše údaje o jízdném použít jednou. Vše ostatní se vám vrátí k rozhodnutí. Žádné rezervace ani platby.",
     "personalInbox.taskBlocked": "Nejdřív v nastavení schránky AI Twin povolte úkoly s odesíláním zpráv.",
     "personalInbox.taskSend": "Odeslat jako můj AI Twin",
     "personalInbox.taskPrivate": "Vaše pokyny zůstanou soukromé. Před odesláním zkontrolujte a schvalte příjemce i přesné znění zprávy.",

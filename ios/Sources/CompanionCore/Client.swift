@@ -499,7 +499,7 @@ public struct CompanionClient: Sendable {
         var request = URLRequest(url: url)
         request.httpShouldHandleCookies = false
         request.httpMethod = method
-        let chatSend = method == "POST" && (path.hasSuffix("/messages") || path.hasSuffix("/scoped-messages"))
+        let chatSend = method == "POST" && (path.hasSuffix("/messages") || path.hasSuffix("/scoped-messages") || path.hasSuffix("/personal-messages"))
         request.timeoutInterval = token?.hasPrefix("sb_mobile_") == true && chatSend ? 120 : requestTimeout
         if chatSend, token?.hasPrefix("sb_mobile_") == true {
             request.setValue(String(Int64(Date().timeIntervalSince1970)), forHTTPHeaderField: "X-StartupBot-Phone-Time")
@@ -1873,6 +1873,34 @@ public struct CompanionClient: Sendable {
             throw APIError.transport("The computer sent something this app couldn't read.")
         }
         return .sent(threadId: threadId, steered: false)
+    }
+
+    /// This endpoint only accepts a server-bound credential. The phone never receives the key.
+    public func sendPersonalText(_ text: String, bot: String, thread: String, id: String,
+                                 scope: DraftScope?, authorize: @MainActor @Sendable () -> Bool) async throws -> SendReceipt {
+        guard Self.validRouteID(bot), Self.validRouteID(thread), UUID(uuidString: id) != nil,
+              text.utf8.count <= 8192, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            throw APIError.badURL
+        }
+        let target: DraftScope
+        if let scope { target = scope } else { target = try await draftScope(threadId: thread) }
+        let path = "/api/bots/\(bot)/personal-"
+        let model = "gpt-4o-mini-2024-07-18"
+        var body: [String: Any] = [
+            "account": target.account, "threadId": thread, "threadInstance": target.threadInstance.uuidString.lowercased(),
+            "historyGeneration": target.historyGeneration, "id": id.lowercased(), "prompt": text,
+            "model": model, "provider": "openai-direct", "payer": "personal", "storedKey": true
+        ]
+        let quote = try await send(makeRequest("POST", path + "quote", body: body), as: PersonalQuote.self)
+        guard quote.matches(model), await authorize(), quote.matches(model) else { throw CancellationError() }
+        try Task.checkCancellation()
+        body["confirmation"] = quote.confirmation
+        let receipt = try await send(makeRequest("POST", path + "messages", body: body), as: PersonalReceipt.self)
+        guard receipt.ok, receipt.threadId == thread, receipt.id == id.lowercased(),
+              receipt.payer == "personal", receipt.provider == "openai-direct", receipt.model == model else {
+            throw APIError.transport("Check chat history before sending again.")
+        }
+        return .sent(threadId: thread, steered: false)
     }
 
     private static func validRouteID(_ value: String) -> Bool {

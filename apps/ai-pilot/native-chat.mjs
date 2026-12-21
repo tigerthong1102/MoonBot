@@ -10,7 +10,7 @@ export function nativePath(path) {
 
 const threadRoute = /^\/api\/(bots|threads)\/([\da-fA-F-]{36})\/(read|messages|tasks|respond|export|interrupt|model)(?:\/([\da-fA-F-]{36}))?$/;
 
-export function nativeChat(ledger, lists, origin, historyGeneration, models) {
+export function nativeChat(ledger, lists, origin, historyGeneration, models, personalBinding) {
   const { db } = ledger;
   const transaction = work => db.isTransaction ? work() : ledger.tx(work);
   const environment = { label:"StartupBot", platform:"cloud", environmentId:"startupbot-mobile:" + origin };
@@ -171,10 +171,10 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models) {
       notifications:false, unread:false, color:"cyan", createdAt:root.updated, busy:Boolean(visibleTurn(owner,thread.id)),
       tasks:threads.map(t => {
         const turn = visibleTurn(owner,t.id);
-        const selection = t.provider === "openai-direct"
+        const selection = personalBinding?.selection(owner,t.id) ?? (t.provider === "openai-direct"
           ? {provider:t.provider,payer:"personal",modelReadOnly:true,
               modelSelection:{instanceId:t.provider,model:latestDirect.get(owner,t.id)?.model ?? ""}}
-          : {modelSelection:models.selection(owner,t.id,config)};
+          : {modelSelection:models.selection(owner,t.id,config)});
         return {threadId:t.id,title:t.title,createdAt:t.updated,...t.preferences,...selection,busy:Boolean(turn),mobileTurnId:turn?.id};
       }),
       modelSelection:{instanceId:models.instanceId,model:botDefault(owner,id,config)},
@@ -293,7 +293,7 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models) {
         db.prepare("DELETE FROM mobile_threads WHERE owner=? AND id=?").run(owner,taskId);
         threads.splice(threads.indexOf(task),1);
       } else if ("modelSelection" in body) {
-        if (task.provider === "openai-direct") throw new Fault(409,"provider_conflict");
+        if (personalBinding?.matches(owner,task.id) || task.provider === "openai-direct") throw new Fault(409,"provider_conflict");
         if (body.requireAvailableModel !== true || Object.keys(body).some(k => !["modelSelection","requireAvailableModel"].includes(k)))
           throw new Fault(400,"invalid_model");
         models.change(owner,task.id,body.modelSelection,models.readCatalog());
@@ -334,7 +334,7 @@ export function nativeChat(ledger, lists, origin, historyGeneration, models) {
       return;
     }
     if (thread && action === "messages") {
-      if (thread.provider === "openai-direct") throw new Fault(409,"provider_conflict");
+      if (personalBinding?.matches(owner,thread.id) || thread.provider === "openai-direct") throw new Fault(409,"provider_conflict");
       const previous = db.prepare("SELECT thread,prompt,state FROM mobile_turns WHERE owner=? AND id=?").get(owner,body.sendId ?? "");
       if (previous?.state === "desktop") {
         const receipt = db.prepare("SELECT fingerprint FROM mobile_native_receipts WHERE owner=? AND id=? AND session=?").get(owner,body.sendId,session.hash);

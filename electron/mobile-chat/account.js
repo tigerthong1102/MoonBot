@@ -311,7 +311,12 @@ $("compose").onsubmit = (event) => {
     flight = {scope:{viewId:view.viewId,threadId:view.id},stopping:false};
     monitor(flight);
     try {
-      await call("send", { viewId: view.viewId, threadId: view.id, model: view.threads.find(row => row.id === view.id)?.model || undefined, text, consent: $("consent").checked });
+      const result = await call("send", { viewId: view.viewId, threadId: view.id, model: view.threads.find(row => row.id === view.id)?.model || undefined, text, consent: $("consent").checked });
+      if (result?.cancelled) {
+        if (view) receipts.delete(view.viewId);
+        status();
+        return;
+      }
     } catch (error) {
       if (error.message !== "uncertain" && view) receipts.delete(view.viewId);
       sendError = error.message;

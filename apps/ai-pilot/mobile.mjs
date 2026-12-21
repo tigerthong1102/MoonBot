@@ -24,6 +24,7 @@ import { inboxSkinCSS } from "../../cloudflare/control-plane/inbox/skin-css.mjs"
 import { personalReconciliation } from "./mobile-byok-reconcile.mjs";
 import { personalBreakdown, settledUsage } from "./account-usage.mjs";
 import { personalUsage } from "./mobile-byok-ledger.mjs";
+import { accountOpenAI } from "./account-openai.mjs";
 import { personalText } from "./mobile-personal-text.mjs";
 import { providerRegistry } from "./mobile-provider-registry.mjs";
 import { mobileOpenRouter } from "./mobile-openrouter.mjs";
@@ -196,7 +197,8 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
   }
   const historyGeneration = owner => db.prepare("SELECT generation FROM mobile_history_generations WHERE owner=?").get(owner)?.generation ?? 0;
   const models = mobileModels(db,() => catalog(settings.catalog));
-  const native = nativeChat(ledger, lists, origin.origin, historyGeneration, models);
+  const personalBinding = accountOpenAI(settings.personalOpenAI);
+  const native = nativeChat(ledger, lists, origin.origin, historyGeneration, models,personalBinding);
   const releaseWriter = db.prepare("DELETE FROM mobile_history_writers WHERE id=?");
   function beginHandoff(owner, thread, companion, authorize) {
     return ledger.tx(() => {
@@ -678,7 +680,10 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
     recover(owner);
     if (personal) {
       if (catalog(settings.catalog).disabledMobileSkills?.includes("chat")) throw new Fault(409,"skill_paused");
-      return json(200,await personalText({ledger,profile:settings.openAITextPolicy,session,scope,body,
+      const profile = personalBinding?.matches(owner,scope.threadId)
+        ? personalBinding.resolve(owner,scope.threadId,body,personal[2]==="messages")
+        : {profile:settings.openAITextPolicy,body};
+      return json(200,await personalText({ledger,...profile,session,scope,
         send:personal[2]==="messages",http,native,verifyIssuer,recordCompletion:reminders.recordCompletion,
         check() { requireCurrentSession(); requireThreadScope(); }}));
     }
@@ -818,7 +823,7 @@ export function mobileService(ledger, settings, gateway, http, readObject, remin
     if (!uuid.test(body.id) || typeof body.prompt !== "string" || !body.prompt.trim() ||
         Buffer.byteLength(body.prompt) > 8192 || body.save !== true) throw new Fault(400, "invalid_message");
     ledger.assertNoUuidAlias(owner,body.id);
-    if (threadProvider.get(owner,thread)?.provider === "openai-direct") throw new Fault(409,"provider_conflict");
+    if (personalBinding?.matches(owner,thread) || threadProvider.get(owner,thread)?.provider === "openai-direct") throw new Fault(409,"provider_conflict");
     const skill = body.skill ?? "chat";
     const config = catalog(settings.catalog);
     if (!["desktop","text"].includes(body.runtime ?? "text")) throw new Fault(409,"runtime_unavailable");

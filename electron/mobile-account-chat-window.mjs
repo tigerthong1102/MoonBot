@@ -253,6 +253,14 @@ export function createMobileAccountChatWindow(environment, unavailable, packaged
         buttons:[labels.cancel,labels.eraseHistory], defaultId:0, cancelId:0, noLink:true,
       });
       return response === 1 && !window.isDestroyed() && current === entry;
+    }, async () => {
+      if (window.isDestroyed() || current !== entry) return false;
+      const {response} = await dialog.showMessageBox(window, {
+        type:"question", message:"Use your OpenAI key?",
+        detail:"GPT-4o mini will receive this message and up to four recent exchanges. OpenAI bills your key, up to $0.020122 per send. StartupBot credits stay unchanged. Standard rate through Jan 11, 2027 UTC. Usage may remain pending.",
+        buttons:[accountText(language).toolLabels.cancel,"Send with OpenAI"], defaultId:0, cancelId:0, noLink:true,
+      });
+      return response === 1 && !window.isDestroyed() && current === entry;
     });
     window.once("closed", client.dispose);
     // A reload must not leave a signed-in main process behind a new login form.

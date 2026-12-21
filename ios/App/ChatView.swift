@@ -32,6 +32,7 @@ struct ChatView: View {
     @State private var draftRetry = 0
     @State private var verifiedDraft: DraftRequest?
     @State private var permissionRequest: SendApproval?
+    @State private var personalApproval: SendApproval?
     @State private var deferredSharing = false
     @State private var showingPrivacy = false
     @State private var draftScope: CompanionClient.DraftScope?
@@ -482,7 +483,7 @@ struct ChatView: View {
         }
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { dictation.stop() }
-            if phase == .background { permissionRequest = nil; textImport = nil }
+            if phase == .background { permissionRequest = nil; personalApproval = nil; textImport = nil }
         }
         .onChange(of: showingComputer) { _, shown in
             if shown { dictation.stop() }
@@ -516,6 +517,19 @@ struct ChatView: View {
 
     var body: some View {
         conversation
+        .alert(Text(verbatim: "Use your OpenAI key?"), isPresented: Binding(
+            get: { personalApproval != nil }, set: { if !$0 { personalApproval = nil } }
+        ), presenting: personalApproval) { pending in
+            Button("Cancel", role: .cancel) { personalApproval = nil }
+            Button(String("Send with OpenAI")) {
+                guard pending.context == sendContext, pending.context.request.active,
+                      current.personalOpenAI, session.isMobileAccount, session.allowsAI else { return }
+                personalApproval = nil
+                submit(pending.explicitText, commandQuery: pending.commandQuery, personalApproved: true)
+            }
+        } message: { _ in
+            Text(verbatim: PersonalQuote.notice)
+        }
         .sheet(isPresented: $showingPrivacy) {
             NavigationStack {
                 PrivacySettingsView()
@@ -989,7 +1003,7 @@ struct ChatView: View {
               draft: Data(draft.utf8), attachments: attachments, council: supportsCouncil ? council : .off)
     }
 
-    private func submit(_ explicitText: String? = nil, commandQuery: String? = nil, approving revision: UUID? = nil) {
+    private func submit(_ explicitText: String? = nil, commandQuery: String? = nil, approving revision: UUID? = nil, personalApproved: Bool = false) {
         // This also cancels an in-flight permission prompt before it can
         // open the microphone after the message has already been sent.
         dictation.stop()
@@ -1029,6 +1043,12 @@ struct ChatView: View {
             permissionRequest = SendApproval(context: sendContext, explicitText: explicitText, commandQuery: commandQuery)
             return
         }
+        if session.isMobileAccount && chatAtSend.personalOpenAI && !personalApproved {
+            guard outgoingAttachments.isEmpty else { attachmentError = "This chat supports text only."; return }
+            personalApproval = SendApproval(context: sendContext, explicitText: explicitText, commandQuery: commandQuery)
+            return
+        }
+        guard !personalApproved || (session.isMobileAccount && chatAtSend.personalOpenAI) else { return }
         sendingMessage = true
         attachmentError = nil
         showCommandHUD = false
@@ -1055,6 +1075,7 @@ struct ChatView: View {
                     verifiedDraft = nil
                     draftUnavailable = true
                 },
+                personalApproved: personalApproved,
                 sendUnadmitted: {
                     guard let submittedDraft, let excludedSubmission, let scope, let store = request.store,
                           session.clientRevision == request.revision, session.localDrafts == store else { return }

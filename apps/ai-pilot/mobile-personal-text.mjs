@@ -1,3 +1,4 @@
+import { personalMessages, hostedContext } from "./account-openai.mjs";
 import { randomUUID } from "node:crypto";
 import { digest, Fault } from "./ledger.mjs";
 import { usageSession } from "./mobile-byok-reconcile.mjs";
@@ -19,9 +20,10 @@ export async function personalText({ledger,profile,session,scope,body,send,http,
       typeof project!=="string" || !/^proj_[A-Za-z0-9_-]{1,100}$/.test(project) ||
       !Number.isSafeInteger(contextTokens) || contextTokens<1 || Number(policy.maxInput)!==contextTokens)
     throw new Fault(409,"provider_conflict");
-  const messages=[{role:"user",content:prompt}];
+  const context=profile.hosted ? hostedContext : "current-prompt-only";
+  const messages=profile.hosted ? personalMessages(db,owner,thread,prompt) : [{role:"user",content:prompt}];
   const {price,fingerprint,tariff}=quoteOpenAI(policy,current,messages,project);
-  const expected=digest(JSON.stringify([scope,project,fingerprint,"current-prompt-only"]));
+  const expected=digest(JSON.stringify([scope,project,fingerprint,context]));
   function eligible() {
     check();
     if (db.prepare("SELECT 1 FROM mobile_history_writers WHERE owner=? AND expires>?").get(owner,Date.now()))
@@ -36,8 +38,8 @@ export async function personalText({ledger,profile,session,scope,body,send,http,
   if (!send) {
     ledger.tx(()=>{ eligible(); checkOpenAIExposure(ledger,current,fingerprint,price.ceilingMicros); });
     if (quoteOpenAI(policy,current,messages,project).fingerprint!==fingerprint) throw new Fault(409,"confirmation_changed");
-    return {provider,payer,model,project,tariff,terms:policy,reservedMicros:price.ceilingMicros,confirmation:expected,
-      context:"current-prompt-only",billing:"requires-reconciliation"};
+    return {provider,payer,model,...(profile.hosted ? {} : {project}),tariff,terms:policy,reservedMicros:price.ceilingMicros,confirmation:expected,
+      context,billing:"requires-reconciliation"};
   }
   if (confirmation!==expected) throw new Fault(409,"confirmation_changed");
   const controller=new AbortController(), instance=randomUUID();

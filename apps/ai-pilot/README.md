@@ -585,3 +585,13 @@ Dữ liệu không được mã hóa riêng, không tải lên gateway và khôn
 Không nhập thông tin khách hàng thật. Dùng chức năng xóa công ty để gỡ dữ liệu thử, xóa riêng các tệp đã xuất.
 Cửa sổ chỉ mở khi người dùng chọn. Tạo bản nháp dùng mẫu trên máy. Lịch chạy khi mở công ty.
 Muốn dùng cùng dữ liệu gateway với điện thoại, mở **Tài khoản di động** khi có cấu hình pilot và quyền truy cập.
+
+### Private account chat trial
+
+The optional server-side `personalOpenAI` binding is for one owner's existing empty chat on a trusted deployment. It is separate from the transient-key interface above. Normal builds have no approved project digest and cannot authorize this tariff. An operator must verify the provider project and bind its SHA-256 digest in a separately reviewed build. Keep the credential, project, key digest, owner digest and thread together in a secret binding outside the repository. Never use a platform key or configure the same binding for multiple owners. The binding has no client-facing enrollment API.
+
+The native client sends `storedKey: true` instead of a key. The server checks the session owner, thread and generation. The quote commits to the current prompt and up to four previous complete exchanges from this personal chat, with a total text budget of 16 KiB. The iOS and desktop pilot clients require confirmation for each send. An old client cannot submit a managed turn to the bound thread. Other threads keep their existing provider.
+
+The [GPT-4o mini snapshot](https://developers.openai.com/api/docs/models/gpt-4o-mini) uses standard USD rates per million tokens of 0.15 input, 0.075 cached input and 0.60 output. Reserve at most 128,000 input and 1,536 output tokens, or 20,122 micro-USD. The private tariff expires at 00:00 UTC on January 12, 2027, ahead of [model retirement](https://developers.openai.com/api/docs/deprecations/). Unsettled reservations count towards the existing exposure limit. This trial has no automatic reconciliation, Android sender or general availability. If delivery is uncertain, check the transcript and provider usage before retrying.
+
+To roll back, restore the previous Worker version, remove the private binding from future builds and revoke the provider key if needed. Preserve thread pins, usage and pending reservations. Verify history remains readable and managed sends to a pinned personal thread still fail.

@@ -6949,5 +6949,11 @@
   "personalInbox.autoDelete": "नए संदेश अपने आप मिटाएँ",
   "personalInbox.media": "मीडिया",
   "personalInbox.links": "लिंक",
-  "personalInbox.createBot": "बॉट के साथ बनाएँ"
+  "personalInbox.createBot": "बॉट के साथ बनाएँ",
+  "personalUpdates.panel.title": "नया क्या है",
+  "personalUpdates.panel.country": "देश",
+  "personalUpdates.panel.auto": "अपने आप",
+  "personalUpdates.panel.blog": "ब्लॉग",
+  "personalUpdates.panel.news": "AI समाचार",
+  "personalUpdates.panel.world": "विश्व"
 }

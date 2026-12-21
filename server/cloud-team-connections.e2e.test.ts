@@ -15,6 +15,7 @@ import { startBrokerFake, type BrokerFake } from "./testing/broker-fake.ts";
 import { startFakeHttpMcp, type FakeHttpMcp } from "./testing/fake-http-mcp-server.ts";
 import { startFakeOAuth, type FakeOAuth } from "./testing/fake-oauth-server.ts";
 import { hostTimeout } from "./testing/host-timeout.ts";
+import { withFreeSignInPort } from "./testing/ports.ts";
 import { readRegistry } from "./testing/registry.ts";
 
 const TOKEN = `ops_fake-team-${randomBytes(8).toString("hex")}`;
@@ -480,7 +481,7 @@ it.each([false, true])("tests a person-scoped OAuth server after panel sign-in (
   const path = "/api/mcp/servers/panel_oauth";
   try {
     expect((await team.as(owner, "POST", "/api/mcp/servers", {
-      name: "panel_oauth", type: "http", url: server.url,
+      name: "panel_oauth", type: "http", url: await withFreeSignInPort(server.url),
       ...(registered ? { oauth: { clientId: "panel-client" }, headers: { "X-Workspace": "acme" } } : {}),
     })).status).toBe(201);
     expect((await team.as(owner, "PUT", "/api/team/connection-scopes", { kind: "mcp", id: "panel_oauth", scope: "person" })).status).toBe(200);

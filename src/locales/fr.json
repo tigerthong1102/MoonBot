@@ -7091,5 +7091,11 @@
   "personalInbox.autoDelete": "Supprimer automatiquement les nouveaux messages",
   "personalInbox.media": "Médias",
   "personalInbox.links": "Liens",
-  "personalInbox.createBot": "Créer avec un bot"
+  "personalInbox.createBot": "Créer avec un bot",
+  "personalUpdates.panel.title": "Nouveautés",
+  "personalUpdates.panel.country": "Pays",
+  "personalUpdates.panel.auto": "Automatique",
+  "personalUpdates.panel.blog": "Blog",
+  "personalUpdates.panel.news": "Actualité de l’IA",
+  "personalUpdates.panel.world": "Monde"
 }

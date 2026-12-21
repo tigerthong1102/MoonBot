@@ -1023,6 +1023,96 @@ public struct CompanionClient: Sendable {
         }
     }
 
+    public struct UpdateItem: Decodable, Sendable {
+        public let pinned: Bool?
+        public let reason: String?
+        public let guide: Int64?
+        public let title: String
+        public let href: String
+        public let topic: String
+    }
+
+    public struct ArticleAlert: Decodable, Sendable {
+        public let profile: UpdateProfile?
+        public let subscribed: Bool
+        public let story: UpdateItem?
+    }
+
+    public struct UpdateProfile: Decodable, Sendable {
+        public let owner: String
+        public let revision: String
+        public let settings: UpdatePreferences
+    }
+
+    public func recordQuestion(_ code: String, profile: UpdateProfile) async throws {
+        struct Receipt: Decodable { let ok: Bool }
+        let body = ["action":"pulse","key":"q." + code,"owner":profile.owner,"revision":profile.revision]
+        let result = try await send(makeRequest("POST", "/api/discovery", body: body), as: Receipt.self)
+        guard result.ok else { throw URLError(.cannotParseResponse) }
+    }
+
+    public func nextArticle(language: String) async throws -> ArticleAlert {
+        try await send(makeRequest("POST", "/api/discovery", body: ["action":"next","lang":language]), as: ArticleAlert.self)
+    }
+
+    public struct UpdatePreferences: Codable, Sendable {
+        public var questions: Bool?
+        public var less: [String]?
+        public var alerts: Bool
+        public var follow: [String]
+        public var mute: [String]
+        public var learn: Bool
+        public var measure: Bool
+        public var enabled: Bool
+    }
+
+    public struct Updates: Decodable, Sendable {
+        public let owner: String
+        public let revision: String
+        public let settings: UpdatePreferences
+        public let blog: [UpdateItem]
+        public let news: [UpdateItem]
+        public let edition: String?
+        private let stories: [UpdateItem]?
+        public var headlines: [UpdateItem] {
+            if let stories { return Array(stories.prefix(5)) }
+            var results: [UpdateItem] = []
+            for index in 0..<5 {
+                if news.indices.contains(index) { results.append(news[index]) }
+                if blog.indices.contains(index) { results.append(blog[index]) }
+            }
+            return Array(results.prefix(5))
+        }
+        public let topics: [String: String]
+        public let tip: String?
+        public var profile: UpdateProfile {
+            UpdateProfile(owner: owner, revision: revision, settings: settings)
+        }
+    }
+
+    public func updates(language: String) async throws -> Updates {
+        let body = ["action": "read", "lang": language, "region": "auto"]
+        return try await send(makeRequest("POST", "/api/discovery", body: body), as: Updates.self)
+    }
+
+    public func changeUpdates(_ snapshot: Updates, action: String, choices: UpdatePreferences? = nil, topic: String? = nil, guide: Int64? = nil, language: String? = nil) async throws {
+        struct Result: Decodable { let ok: Bool }
+        var body: [String: Any] = ["owner": snapshot.owner, "revision": snapshot.revision, "action": action]
+        if let choices {
+            body["preferences"] = ["follow": choices.follow, "mute": choices.mute, "less": choices.less ?? [], "questions": choices.questions ?? false, "learn": choices.learn, "measure": choices.measure, "alerts": choices.alerts] as [String: Any]
+        }
+        if let guide, let language {
+            body["lang"] = language
+            body["stamp"] = guide
+        }
+        if let topic {
+            body["kind"] = "open"
+            body["topic"] = topic
+        }
+        let result = try await send(makeRequest("POST", "/api/discovery", body: body), as: Result.self)
+        guard result.ok else { throw URLError(.cannotParseResponse) }
+    }
+
     public func accountUsage(_ account: String) async throws -> AccountUsage {
         var request = try makeRequest("GET", "/api/account-usage")
         request.setValue("models-v1", forHTTPHeaderField: "X-StartupBot-Usage")

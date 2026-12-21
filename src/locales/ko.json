@@ -10355,5 +10355,11 @@
   "personalInbox.autoDelete": "새 메시지 자동 삭제",
   "personalInbox.media": "미디어",
   "personalInbox.links": "링크",
-  "personalInbox.createBot": "봇으로 만들기"
+  "personalInbox.createBot": "봇으로 만들기",
+  "personalUpdates.panel.title": "새 소식",
+  "personalUpdates.panel.country": "국가 또는 지역",
+  "personalUpdates.panel.auto": "자동",
+  "personalUpdates.panel.blog": "블로그",
+  "personalUpdates.panel.news": "AI 뉴스",
+  "personalUpdates.panel.world": "세계"
 }

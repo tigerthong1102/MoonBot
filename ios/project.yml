@@ -42,6 +42,9 @@ targets:
       - path: ../shared/localization/ken-investment.json
       - path: AppShared
       - path: Shared
+      - path: ../shared/discovery
+        type: folder
+        buildPhase: resources
       - path: ../shared/animal-library
         type: folder
         buildPhase: resources

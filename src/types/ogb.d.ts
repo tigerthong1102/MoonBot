@@ -162,6 +162,7 @@ const __APP_VERSION__: string;
         report(id: string, result: { text: string } | { status: "done" | "failed" | "unavailable" }): Promise<void>;
       };
       personalAccount?: {
+        discovery?(body: unknown): Promise<unknown>;
         browser?: {
           open(code?: string): Promise<void>;
           device(email: string, code?: string): Promise<{ code: string } | "pending" | "ok" | "invalid" | "limited" | "unavailable">;

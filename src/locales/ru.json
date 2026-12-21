@@ -9920,5 +9920,11 @@
   "personalInbox.autoDelete": "Автоудаление новых сообщений",
   "personalInbox.media": "Медиа",
   "personalInbox.links": "Ссылки",
-  "personalInbox.createBot": "Создать с ботом"
+  "personalInbox.createBot": "Создать с ботом",
+  "personalUpdates.panel.title": "Что нового",
+  "personalUpdates.panel.country": "Страна",
+  "personalUpdates.panel.auto": "Автоматически",
+  "personalUpdates.panel.blog": "Блог",
+  "personalUpdates.panel.news": "Новости ИИ",
+  "personalUpdates.panel.world": "Весь мир"
 }

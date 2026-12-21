@@ -162,6 +162,7 @@ final class Session: ObservableObject {
     }
 
     private var endpointRefreshTask: Task<Void, Never>?
+    var questionConsent: (revision: UUID, profile: CompanionClient.UpdateProfile)?
     private var streamGeneration = 0
     private var runtimeGeneration = 0
     private var reconnectDelay: UInt64 = 0
@@ -1185,6 +1186,7 @@ final class Session: ObservableObject {
     ) async -> Bool {
         let revision = clientRevision
         guard allowsAI else { return false }
+        let hintRevision = questionConsent?.profile.revision
         let mobileSend = isMobileAccount || draftScope != nil
         guard expectedRevision == nil || expectedRevision == clientRevision else { return false }
         guard let client else {
@@ -1314,6 +1316,17 @@ final class Session: ObservableObject {
             if mobileSend { refreshBufferedAccount(using: client, revision: revision, delay: 1) }
             let receipt = try await client.send(text: message, to: destination, sendId: sendID, draftScope: draftScope, requireAcknowledgement: mobileSend)
             try requireCurrent(client, generation: generation)
+            if mobileSend, chat.isBot, attachments.isEmpty, let consent = questionConsent,
+               consent.revision == clientRevision, consent.profile.revision == hintRevision, consent.profile.settings.questions == true,
+               let code = QuestionHints.current?.match(trimmed), let id = connection?.id {
+                Task { [weak self] in
+                    guard let self, self.questionConsent?.profile.revision == consent.profile.revision,
+                          self.clientRevision == consent.revision else { return }
+                    try? await self.mobileAccountRequest(connectionID: id) { api in
+                        try await api.recordQuestion(code, profile: consent.profile)
+                    }
+                }
+            }
             record(
                 receipt,
                 text: trimmed.isEmpty ? message : trimmed,

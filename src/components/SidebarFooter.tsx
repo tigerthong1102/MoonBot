@@ -1,5 +1,6 @@
 import { ChevronDown, ChevronRight, Sparkles } from "lucide-react";
 import { useRef } from "react";
+import { DesktopUpdates } from "./DesktopUpdates";
 
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
@@ -66,6 +67,7 @@ function SimpleSidebarFooter({ owner, archived }: { owner: string | null; archiv
       <AccountMoveStatus kind={move.kind} place={move.place} retry={move.retry} onOpen={openAccount} className="ps-1" />
       <div className="flex items-center gap-2 not-first:mt-2">
         <SidebarProfileMenu simple={account} />
+        <DesktopUpdates />
         <SidebarConnectApps />
         <SimpleSkillsButton />
         <UpdateIndicator />
@@ -129,6 +131,7 @@ export function SidebarFooter({ density, simple = false, owner = null, archived,
             <div className="min-w-0 flex-1">
               <SidebarProfileMenu />
             </div>
+            <DesktopUpdates />
             <SidebarBottomButtons />
           </div>
         </>

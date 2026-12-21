@@ -1,6 +1,7 @@
 // Modified for StartupBot; original copyright and license retained.
 import Foundation
 import UserNotifications
+import UIKit
 import CompanionCore
 
 final class NotificationCoordinator: NSObject, UNUserNotificationCenterDelegate {
@@ -67,7 +68,9 @@ final class NotificationCoordinator: NSObject, UNUserNotificationCenterDelegate 
             guard let key = pair.key as? String, let value = pair.value as? String else { return }
             result[key] = value
         }
-        if let target = NotificationTarget(payload: strings) { responseHandler?(target) }
+        if let href = strings["startupbotArticle"], let url = articleURL(href) {
+            Task { @MainActor in UIApplication.shared.open(url) }
+        } else if let target = NotificationTarget(payload: strings) { responseHandler?(target) }
         completionHandler()
     }
 }

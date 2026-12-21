@@ -14921,5 +14921,11 @@
   "personalInbox.autoDelete": "新しいメッセージを自動削除",
   "personalInbox.media": "メディア",
   "personalInbox.links": "リンク",
-  "personalInbox.createBot": "ボットで作成"
+  "personalInbox.createBot": "ボットで作成",
+  "personalUpdates.panel.title": "新着情報",
+  "personalUpdates.panel.country": "国・地域",
+  "personalUpdates.panel.auto": "自動",
+  "personalUpdates.panel.blog": "ブログ",
+  "personalUpdates.panel.news": "AIニュース",
+  "personalUpdates.panel.world": "世界"
 }

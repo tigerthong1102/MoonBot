@@ -373,3 +373,34 @@ test("Dodo invoice transport pins its endpoint, bounds decoded bytes and rejects
   reply = new Response(pdf, { headers: type });
   assert.equal((await api.invoice("pay_A")).toString(), pdf);
 });
+
+test("invoice downloads retry one transient gateway error without extending the deadline", async () => {
+  for (const status of [502, 503, 504, 403, 429, 200]) {
+    const calls = [];
+    const pdf = "%PDF-1.7\nreceipt\n%%EOF";
+    const api = createDodoApi({ ...config, async fetchImpl(url, options) {
+      calls.push({ url, ...options });
+      return calls.length === 1 ? new Response("unavailable", { status })
+        : new Response(pdf, { headers: { "Content-Type": "application/pdf" } });
+    } });
+    if (status < 500) {
+      await assert.rejects(api.invoice("pay_A"), /invoice_unavailable/);
+      assert.equal(calls.length, 1);
+    } else {
+      assert.equal((await api.invoice("pay_A")).toString(), pdf);
+      assert.equal(calls.length, 2);
+      assert.equal(calls[0].method, "GET");
+      assert.equal(calls[0].url, calls[1].url);
+      assert.equal(calls[0].signal, calls[1].signal);
+    }
+  }
+  for (const headers of [{}, { "Retry-After": "30" }]) {
+    let calls = 0;
+    const api = createDodoApi({ ...config, async fetchImpl() {
+      calls++;
+      return new Response(null, { status: 503, headers });
+    } });
+    await assert.rejects(api.invoice("pay_A"), /invoice_unavailable/);
+    assert.equal(calls, headers["Retry-After"] ? 1 : 2);
+  }
+});

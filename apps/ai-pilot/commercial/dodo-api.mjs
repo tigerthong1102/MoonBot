@@ -198,10 +198,18 @@ export function createDodoApi({ environment = "sandbox", apiKey, webhookSecret, 
       const limit = 4 * 1024 * 1024;
       let reader;
       try {
-        const response = await fetchImpl(base + "/invoices/payments/" + id, {
+        // A transient gateway error need not send the buyer back through the
+        // dialog. Only retry this read, with one shared deadline for both attempts.
+        const options = {
           method: "GET", redirect: "error", signal: AbortSignal.timeout(12000),
           headers: { Authorization: "Bearer " + apiKey, Accept: "application/pdf" },
-        });
+        };
+        const download = () => fetchImpl(base + "/invoices/payments/" + id, options);
+        let response = await download();
+        if ([502, 503, 504].includes(response.status) && !response.headers.has("retry-after")) {
+          await response.body?.cancel().catch(() => {});
+          response = await download();
+        }
         reader = response.body.getReader();
         if (response.status !== 200 || response.headers.get("content-type")?.split(";")[0].trim() !== "application/pdf" ||
             Number(response.headers.get("content-length")) > limit) throw new Error();

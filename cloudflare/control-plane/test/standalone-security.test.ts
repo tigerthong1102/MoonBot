@@ -85,36 +85,56 @@ async function totpSetup(cookie: string) {
 
 describe("standalone account protection", () => {
   it.each([["public-mail-minute", 30], ["public-mail-hour", 300]] as const)(
-    "reserves the last %s recovery email for a registered account without revealing eligibility",
+    "a later signup from another source cannot detect account existence at the %s boundary",
     async (name, maximum) => {
       await signup();
       await expireCooldown();
-      messages.length = 0;
-      const key = await digest(env, "limit", name, "reset");
-      await env.DB.prepare("INSERT OR REPLACE INTO sb_auth_limit VALUES (?,?,?)")
-        .bind(key, maximum - 1, Date.now() + 600000).run();
-      const reset = (address: string) => call("email-otp/request-password-reset", { email: address });
-      const remaining = async () => maximum - (await env.DB.prepare("SELECT attempts FROM sb_auth_limit WHERE bucket=?")
-        .bind(key).first<number>("attempts"))!;
-      const unknown = await reset("unknown@example.test");
-      expect(unknown.status).toBe(200);
-      expect((await reset("another@example.test")).status).toBe(200);
-      expect(await remaining()).toBe(1);
+      const key = await digest(env, "limit", name, "signup");
+      const request = (address: string, ip: string) => call("email-otp/send-verification-otp",
+        { email: address, type: "sign-in" }, "", { "CF-Connecting-IP": ip });
+      const lastSlot = async (address: string, probe: string) => {
+        messages.length = 0;
+        await env.DB.prepare("INSERT OR REPLACE INTO sb_auth_limit VALUES (?,?,?)")
+          .bind(key, maximum - 1, Date.now() + 600000).run();
+        const first = await request(address, "192.0.2.1");
+        const next = await request(probe, "192.0.2.2");
+        expect(first.status).toBe(200);
+        expect(next.status).toBe(429);
+        return [await first.json(), await next.json()];
+      };
+      const known = await lastSlot(email, "one@example.test");
       expect(messages).toHaveLength(0);
-      const known = await reset(email);
-      expect(known.status).toBe(200);
-      expect(await known.json()).toEqual(await unknown.json());
+      const unknown = await lastSlot("new@example.test", "two@example.test");
       expect(messages).toHaveLength(1);
-      expect(await remaining()).toBe(0);
-      await expireCooldown();
-      const blocked = await reset(email);
-      const decoy = await reset("unused@example.test");
-      expect(blocked.status).toBe(429);
-      expect(decoy.status).toBe(429);
-      expect(await blocked.json()).toEqual(await decoy.json());
-      expect(messages).toHaveLength(1);
+      expect(known).toEqual(unknown);
     },
   );
+
+  it("limits recovery by source regardless of eligibility and keeps other sources independent", async () => {
+    await signup();
+    await expireCooldown();
+    messages.length = 0;
+    const reset = (address: string, ip: string) => call("email-otp/request-password-reset",
+      { email: address }, "", { "CF-Connecting-IP": ip });
+    const sources = ["192.0.2.1", "192.0.2.2"];
+    for (const ip of sources) {
+      const key = await digest(env, "limit", "reset-source", ip);
+      await env.DB.prepare("INSERT OR REPLACE INTO sb_auth_limit VALUES (?,?,?)")
+        .bind(key, 29, Date.now() + 600000).run();
+    }
+    const unknown = await reset("unknown@example.test", sources[0]);
+    expect(unknown.status).toBe(200);
+    expect(messages).toHaveLength(0);
+    const blocked = await reset(email, sources[0]);
+    expect(blocked.status).toBe(429);
+    const known = await reset(email, sources[1]);
+    expect(known.status).toBe(200);
+    expect(messages).toHaveLength(1);
+    const decoy = await reset("unused@example.test", sources[1]);
+    expect(decoy.status).toBe(429);
+    expect(await blocked.json()).toEqual(await decoy.json());
+    expect(await known.json()).toEqual(await unknown.json());
+  });
 
   it("throttles resends, bounds attempts and rejects reused, expired and cross-origin codes", async () => {
     expect((await requestCode()).status).toBe(200);

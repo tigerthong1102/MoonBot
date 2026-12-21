@@ -28,9 +28,7 @@ it.each([["public-mail-minute", 30], ["public-mail-hour", 300]] as const)(
     expect((await Promise.all([send(1), send(2)])).sort()).toEqual([200, 429]);
     expect(recipients).toHaveLength(1);
     expect(await send(3, true)).toBe(200);
-    const recovery = await digest(env, "limit", name, "reset");
-    expect(await env.DB.prepare("SELECT attempts FROM sb_auth_limit WHERE bucket=?")
-      .bind(recovery).first("attempts")).toBe(0);
+    expect(recipients).toHaveLength(1);
     await env.DB.prepare("UPDATE sb_auth_limit SET expires=0 WHERE bucket=?").bind(key).run();
     expect(await send(4)).toBe(200);
     expect(recipients).toHaveLength(2);

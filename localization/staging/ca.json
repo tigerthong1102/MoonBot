@@ -1,5 +1,5 @@
 {
-  "source": "c812389535b91123b46681b7f5b92a8beea9790c4caf74199e5e185c734bbb85",
+  "source": "e47e517c5d68f5d4041eb772222184eacd32f7160feefd2391314fe277074df6",
   "desktop": {
     "brand.slogan": "Crea el teu equip d’IA",
     "native.accountChat.deviceLogin": "Crea un compte o inicia la sessió",
@@ -89,9 +89,9 @@
     "mobile_otp": "Codi del correu electrònic",
     "mobile_standalone_chat": "Xateja sense ordinador",
     "mobile_browser_unavailable": "Instal·la un navegador per obrir el xat.",
-    "mobile_code_uncertain": "No hem pogut confirmar que s’hagi enviat el codi. Consulta el correu electrònic o demana’n un altre.",
+    "mobile_code_uncertain": "No hem pogut confirmar que s’hagi enviat el codi. Consulta el correu electrònic abans de demanar un altre codi.",
     "mobile_sign_in_again": "Torna a iniciar la sessió per continuar xatejant",
-    "mobile_allow_drafts": "Envia les tasques d’escriptori al meu ordinador receptor",
+    "mobile_allow_drafts": "Envia les tasques d’escriptori com a esborranys al meu ordinador receptor",
     "mobile_sign_out": "Tanca la sessió",
     "mobile_logout_confirmation": "Vols treure aquest compte d’aquest mòbil i demanar al servidor que tanqui aquesta sessió?",
     "mobile_logout_unconfirmed": "S’ha tret el compte d’aquest mòbil. El servidor no ha confirmat que s’hagi tancat la sessió.",
@@ -99,7 +99,7 @@
     "mobile_logout_previous_unconfirmed": "El servidor no ha confirmat que s’hagi tancat la sessió anterior. Aquesta connexió continua al mòbil.",
     "mobile_logout_replacement_retained": "Aquesta connexió continua al mòbil. Revisa-la abans de tornar a intentar treure-la.",
     "mobile_erase_history": "Esborra l’historial de converses sense ordinador",
-    "mobile_erase_history_confirm": "Vols suprimir definitivament totes les converses d’aquest compte en mode «Xateja sense ordinador»? Se suprimiran de la base de dades de xat en ús. Això no afecta la safata d’entrada, els registres de la cartera ni les còpies de seguretat.",
+    "mobile_erase_history_confirm": "Vols suprimir definitivament totes les converses d’aquest compte en mode «Xateja sense ordinador»? Se suprimiran de la base de dades de xat en ús. No se suprimiran els missatges de la safata d’entrada, els registres de la cartera ni les còpies de seguretat.",
     "mobile_wait_for_turn": "Espera que acabi aquest torn",
     "mobile_auth_rate_limited": "Has provat d’iniciar la sessió massa vegades. Espera una mica abans de tornar-ho a provar.",
     "mobile_auth_unavailable": "El servei d’inici de sessió no està disponible. Torna-ho a provar més tard.",

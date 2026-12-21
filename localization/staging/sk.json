@@ -1,5 +1,5 @@
 {
-  "source": "c812389535b91123b46681b7f5b92a8beea9790c4caf74199e5e185c734bbb85",
+  "source": "e47e517c5d68f5d4041eb772222184eacd32f7160feefd2391314fe277074df6",
   "desktop": {
     "brand.slogan": "Zostavte si vlastný tím AI agentov",
     "native.accountChat.deviceLogin": "Vytvoriť konto alebo sa prihlásiť",
@@ -89,9 +89,9 @@
     "mobile_otp": "Kód z e-mailu",
     "mobile_standalone_chat": "Čet bez počítača",
     "mobile_browser_unavailable": "Na otvorenie četu si nainštalujte prehliadač.",
-    "mobile_code_uncertain": "Nepodarilo sa nám potvrdiť odoslanie kódu. Skontrolujte si e-mail alebo požiadajte o ďalší kód.",
+    "mobile_code_uncertain": "Nepodarilo sa nám potvrdiť odoslanie kódu. Skôr než požiadate o ďalší kód, skontrolujte si e-mail.",
     "mobile_sign_in_again": "Ak chcete pokračovať v čete, znova sa prihláste",
-    "mobile_allow_drafts": "Odosielať úlohy pre počítač na môj cieľový počítač",
+    "mobile_allow_drafts": "Odosielať úlohy pre počítač ako koncepty na môj cieľový počítač",
     "mobile_sign_out": "Odhlásiť sa",
     "mobile_logout_confirmation": "Odstrániť toto konto z tohto telefónu a požiadať server o ukončenie aktuálnej prihlasovacej relácie?",
     "mobile_logout_unconfirmed": "Konto sa z tohto telefónu odstránilo. Server nepotvrdil ukončenie relácie.",
@@ -99,7 +99,7 @@
     "mobile_logout_previous_unconfirmed": "Server nepotvrdil ukončenie predchádzajúcej relácie. Toto pripojenie zostáva v telefóne.",
     "mobile_logout_replacement_retained": "Toto pripojenie zostáva v telefóne. Pred ďalším pokusom o odstránenie ho skontrolujte.",
     "mobile_erase_history": "Vymazať históriu v režime „Čet bez počítača“",
-    "mobile_erase_history_confirm": "Natrvalo odstrániť z aktívnej databázy četov všetky čety tohto konta v režime „Čet bez počítača“? Obsah priečinka „Doručené“, záznamy v peňaženke a zálohy sa nezmenia.",
+    "mobile_erase_history_confirm": "Natrvalo odstrániť z aktívnej databázy četov všetky čety tohto konta v režime „Čet bez počítača“? Správy v priečinku „Doručené“, záznamy v peňaženke ani zálohy sa neodstránia.",
     "mobile_wait_for_turn": "Počkajte na dokončenie tejto výmeny správ",
     "mobile_auth_rate_limited": "Príliš veľa pokusov o prihlásenie. Chvíľu počkajte a skúste to znova.",
     "mobile_auth_unavailable": "Služba prihlasovania nie je dostupná. Skúste to znova neskôr.",

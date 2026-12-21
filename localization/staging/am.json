@@ -1,5 +1,5 @@
 {
-  "source": "c812389535b91123b46681b7f5b92a8beea9790c4caf74199e5e185c734bbb85",
+  "source": "e47e517c5d68f5d4041eb772222184eacd32f7160feefd2391314fe277074df6",
   "desktop": {
     "brand.slogan": "የራስዎን የAI ቡድን ይገንቡ",
     "native.accountChat.deviceLogin": "ይመዝገቡ ወይም ይግቡ",
@@ -89,9 +89,9 @@
     "mobile_otp": "በኢሜይል የተላከ ኮድ",
     "mobile_standalone_chat": "ያለ ኮምፒውተር ይወያዩ",
     "mobile_browser_unavailable": "ውይይት ለመክፈት አሳሽ ይጫኑ።",
-    "mobile_code_uncertain": "ኮዱ መላኩን ማረጋገጥ አልቻልንም። ኢሜይልዎን ይመልከቱ ወይም ሌላ ኮድ ይጠይቁ።",
+    "mobile_code_uncertain": "ኮዱ መላኩን ማረጋገጥ አልቻልንም። ሌላ ኮድ ከመጠየቅዎ በፊት ኢሜይልዎን ይመልከቱ።",
     "mobile_sign_in_again": "ውይይቱን ለመቀጠል እንደገና ይግቡ",
-    "mobile_allow_drafts": "የዴስክቶፕ ሥራዎችን ወደ ተቀባዩ ኮምፒውተሬ ይላኩ",
+    "mobile_allow_drafts": "የዴስክቶፕ ሥራዎችን በረቂቅ መልክ ወደ ተቀባዩ ኮምፒውተሬ ይላኩ",
     "mobile_sign_out": "ከመለያዎ ይውጡ",
     "mobile_logout_confirmation": "ይህ መለያ ከዚህ ስልክ ይወገድና አገልጋዩ ይህን የመግቢያ ክፍለ ጊዜ እንዲያቋርጥ ይጠየቅ?",
     "mobile_logout_unconfirmed": "መለያው ከዚህ ስልክ ተወግዷል። አገልጋዩ የመግቢያ ክፍለ ጊዜው ማብቃቱን አላረጋገጠም።",
@@ -99,7 +99,7 @@
     "mobile_logout_previous_unconfirmed": "አገልጋዩ የቀድሞው የመግቢያ ክፍለ ጊዜ ማብቃቱን አላረጋገጠም። ይህ ግንኙነት አሁንም በስልኩ ላይ አለ።",
     "mobile_logout_replacement_retained": "ይህ ግንኙነት አሁንም በስልኩ ላይ አለ። ለማስወገድ እንደገና ከመሞከርዎ በፊት ይፈትሹት።",
     "mobile_erase_history": "ያለ ኮምፒውተር የተደረጉ ውይይቶች ታሪክን ይሰርዙ",
-    "mobile_erase_history_confirm": "በዚህ መለያ ያለ ኮምፒውተር የተደረጉ ውይይቶች በሙሉ አሁን ጥቅም ላይ ካለው የውይይት ውሂብ ጎታ ለዘለቄታው ይሰረዙ? ይህ እርምጃ «ገቢ መልዕክቶች»ን፣ የገንዘብ ቦርሳ መዝገቦችንና ምትኬዎችን አይነካም።",
+    "mobile_erase_history_confirm": "በዚህ መለያ ያለ ኮምፒውተር የተደረጉ ውይይቶች በሙሉ አሁን ጥቅም ላይ ካለው የውይይት ውሂብ ጎታ ለዘለቄታው ይሰረዙ? በ«ገቢ መልዕክቶች» ውስጥ ያሉ መልዕክቶች፣ የገንዘብ ቦርሳ መዝገቦችና ምትኬዎች አይሰረዙም።",
     "mobile_wait_for_turn": "ይህ የውይይት ዙር እስኪያልቅ ይጠብቁ",
     "mobile_auth_rate_limited": "ለመግባት ከመጠን በላይ ሞክረዋል። እንደገና ከመሞከርዎ በፊት ትንሽ ይጠብቁ።",
     "mobile_auth_unavailable": "የመግቢያ አገልግሎቱ አሁን አይገኝም። ቆይተው እንደገና ይሞክሩ።",

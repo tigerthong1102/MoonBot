@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="share_instruction_limit">คำสั่ง (ไม่บังคับ) มีความยาวได้ไม่เกิน 20,000 อักขระ</string>
+    <string name="share_channel_images">บอตทุกตัวที่อาจตอบในช่องนี้ต้องใช้โมเดลที่รองรับรูปภาพ</string>
+    <string name="share_bot_images">โมเดลที่ %1$s ใช้อยู่ไม่รองรับรูปภาพ เลือกบอตอื่นหรือแชร์โดยไม่แนบรูปภาพ</string>
+    <string name="share_automatic">อัตโนมัติ</string>
+    <string name="share_https">HTTPS ที่ปลอดภัย</string>
+    <string name="share_tailscale">Tailscale</string>
+    <string name="share_local_network">เครือข่ายภายใน</string>
+    <string name="share_bot">บอต</string>
+    <string name="share_channel">ช่อง</string>
+    <string name="share_bot_task">บอต · %1$s</string>
+    <string name="share_channel_task">ช่อง · %1$s</string>
+    <string name="share_not_paired">หลังอัปเดต ให้เปิดแอป StartupBot หนึ่งครั้ง หากโทรศัพท์เครื่องนี้ยังไม่ได้เชื่อมต่อ ให้จับคู่ก่อนแชร์</string>
+    <string name="share_no_destinations">ยังไม่มีบอตหรือช่องสำหรับรับเนื้อหานี้ โปรดสร้างบอตหรือช่องบนคอมพิวเตอร์ก่อน</string>
+    <string name="share_image_update">อัปเดต StartupBot บนคอมพิวเตอร์เครื่องนี้ก่อนแชร์รูปภาพ</string>
+    <string name="share_offline">ติดต่อ %1$s ไม่ได้ โปรดเปิด StartupBot ทิ้งไว้และเปิดสิทธิ์เข้าถึงจากโทรศัพท์ แล้วลองอีกครั้ง</string>
+    <string name="share_offline_unknown">ติดต่อคอมพิวเตอร์ไม่ได้ โปรดเปิด StartupBot ทิ้งไว้และเปิดสิทธิ์เข้าถึงจากโทรศัพท์ แล้วลองอีกครั้ง</string>
+    <string name="share_empty">ไม่มีข้อความ ลิงก์ รูปภาพ หรือเอกสารที่รองรับให้ส่ง</string>
+    <string name="share_too_many">ส่งได้ครั้งละไม่เกิน %1$d รายการ</string>
+    <string name="share_too_much_text">ข้อความยาวเกินกว่าจะแชร์ได้ โปรดเลือกข้อความที่สั้นลงแล้วส่ง</string>
+    <string name="share_file_limit">%1$s มีขนาดเกิน %2$d MB</string>
+    <string name="share_total_limit">ไฟล์มีขนาดรวมกันเกิน %1$d MB</string>
+    <string name="share_unsupported">ไม่รองรับเอกสาร %1$s ลองใช้ไฟล์ PDF, ไฟล์ข้อความ, Word, Excel หรือ PowerPoint</string>
+    <string name="share_unreadable">StartupBot อ่านไฟล์ %1$s ไม่ได้ ให้บันทึกสำเนาไว้ในโทรศัพท์แล้วแชร์สำเนานั้น</string>
+    <string name="share_upload_timeout">การอัปโหลดใช้เวลานานเกินไป โปรดตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง</string>
+    <string name="share_unconfirmed">ยังยืนยันไม่ได้ว่าข้อความถึงปลายทางแล้วหรือไม่ โปรดตรวจสอบแชทที่เลือกก่อนลองอีกครั้ง</string>
+    <string name="share_generic">StartupBot ส่งเนื้อหานี้ไม่ได้</string>
+    <string name="share_expired">การจับคู่ของโทรศัพท์เครื่องนี้หมดอายุแล้ว เปิด StartupBot แล้วจับคู่ใหม่</string>
+    <string name="share_unlock">ปลดล็อกโทรศัพท์เครื่องนี้แล้วลองแชร์อีกครั้ง</string>
+    <string name="share_unavailable">การเชื่อมต่อที่บันทึกไว้นี้ใช้บนโทรศัพท์เครื่องนี้ไม่ได้แล้ว โปรดนำออกแล้วจับคู่ใหม่</string>
+    <string name="share_ignored_count">รายการที่ข้ามเพราะไม่รองรับ: %1$d</string>
+    <string name="share_link_count">ลิงก์: %1$d</string>
+    <string name="share_text_count">ข้อความที่เลือก: %1$d ส่วน</string>
+</resources>

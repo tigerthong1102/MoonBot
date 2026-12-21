@@ -1,5 +1,5 @@
 {
-  "source": "c812389535b91123b46681b7f5b92a8beea9790c4caf74199e5e185c734bbb85",
+  "source": "e47e517c5d68f5d4041eb772222184eacd32f7160feefd2391314fe277074df6",
   "desktop": {
     "brand.slogan": "Állítsa össze saját AI-csapatát",
     "native.accountChat.deviceLogin": "Regisztráció vagy bejelentkezés",
@@ -89,9 +89,9 @@
     "mobile_otp": "E-mailben kapott kód",
     "mobile_standalone_chat": "Beszélgetés számítógép nélkül",
     "mobile_browser_unavailable": "A beszélgetés megnyitásához telepítsen egy böngészőt.",
-    "mobile_code_uncertain": "Nem tudtuk megerősíteni a kód elküldését. Ellenőrizze a levelezését, vagy kérjen új kódot.",
+    "mobile_code_uncertain": "Nem tudtuk megerősíteni a kód elküldését. Mielőtt új kódot kérne, ellenőrizze a levelezését.",
     "mobile_sign_in_again": "A beszélgetés folytatásához jelentkezzen be újra",
-    "mobile_allow_drafts": "Asztali feladatok küldése a fogadó számítógépemre",
+    "mobile_allow_drafts": "Asztali feladatok küldése piszkozatként a fogadó számítógépemre",
     "mobile_sign_out": "Kijelentkezés",
     "mobile_logout_confirmation": "Eltávolítja ezt a fiókot erről a telefonról, és megkéri a szervert, hogy zárja le a jelenlegi bejelentkezési munkamenetet?",
     "mobile_logout_unconfirmed": "A fiókot eltávolítottuk erről a telefonról. A szerver nem erősítette meg, hogy a munkamenet véget ért.",
@@ -99,7 +99,7 @@
     "mobile_logout_previous_unconfirmed": "A szerver nem erősítette meg, hogy az előző munkamenet véget ért. Ez a kapcsolat megmaradt a telefonon.",
     "mobile_logout_replacement_retained": "Ez a kapcsolat megmaradt a telefonon. Ellenőrizze, mielőtt újra megpróbálná eltávolítani.",
     "mobile_erase_history": "A számítógép nélküli beszélgetések előzményeinek törlése",
-    "mobile_erase_history_confirm": "Végleg törli az aktív csevegési adatbázisból a fiókhoz tartozó összes, számítógép nélkül folytatott beszélgetést? A törlés nem érinti a „Beérkezett üzenetek” tartalmát, a pénztárca bejegyzéseit és a biztonsági mentéseket.",
+    "mobile_erase_history_confirm": "Végleg törli az aktív csevegési adatbázisból a fiókhoz tartozó összes, számítógép nélkül folytatott beszélgetést? A „Beérkezett üzenetek” mappában lévő üzenetek, a pénztárca bejegyzései és a biztonsági mentések megmaradnak.",
     "mobile_wait_for_turn": "Várja meg az aktuális üzenetváltás végét",
     "mobile_auth_rate_limited": "Túl sok bejelentkezési kísérlet történt. Várjon egy kicsit, majd próbálja újra.",
     "mobile_auth_unavailable": "A bejelentkezési szolgáltatás nem érhető el. Próbálja újra később.",

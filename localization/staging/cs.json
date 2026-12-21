@@ -1,5 +1,5 @@
 {
-  "source": "c812389535b91123b46681b7f5b92a8beea9790c4caf74199e5e185c734bbb85",
+  "source": "e47e517c5d68f5d4041eb772222184eacd32f7160feefd2391314fe277074df6",
   "desktop": {
     "brand.slogan": "Sestavte si vlastní tým agentů AI",
     "native.accountChat.deviceLogin": "Vytvořit účet nebo se přihlásit",
@@ -89,9 +89,9 @@
     "mobile_otp": "Kód z e-mailu",
     "mobile_standalone_chat": "Chatovat bez počítače",
     "mobile_browser_unavailable": "K otevření chatu si nainstalujte prohlížeč.",
-    "mobile_code_uncertain": "Nepodařilo se nám potvrdit odeslání kódu. Zkontrolujte e-mail nebo požádejte o další kód.",
+    "mobile_code_uncertain": "Nepodařilo se nám potvrdit odeslání kódu. Než požádáte o další kód, zkontrolujte si e-mail.",
     "mobile_sign_in_again": "Přihlaste se znovu a pokračujte v chatu",
-    "mobile_allow_drafts": "Odesílat desktopové úlohy na můj cílový počítač",
+    "mobile_allow_drafts": "Odesílat desktopové úlohy jako koncepty na můj cílový počítač",
     "mobile_sign_out": "Odhlásit se",
     "mobile_logout_confirmation": "Odebrat tento účet z tohoto telefonu a požádat server o ukončení aktuální relace?",
     "mobile_logout_unconfirmed": "Účet byl z tohoto telefonu odebrán. Server nepotvrdil ukončení relace.",
@@ -99,7 +99,7 @@
     "mobile_logout_previous_unconfirmed": "Server nepotvrdil ukončení předchozí relace. Toto připojení zůstává v telefonu.",
     "mobile_logout_replacement_retained": "Toto připojení zůstává v telefonu. Než ho zkusíte znovu odebrat, zkontrolujte ho.",
     "mobile_erase_history": "Smazat historii chatů bez počítače",
-    "mobile_erase_history_confirm": "Trvale smazat z aktivní databáze chatů všechny chaty bez počítače pro tento účet? Na obsah složky „Doručené“, záznamy v peněžence ani zálohy to nebude mít vliv.",
+    "mobile_erase_history_confirm": "Trvale smazat z aktivní databáze chatů všechny chaty bez počítače pro tento účet? Zprávy ve složce „Doručené“, záznamy v peněžence ani zálohy se nesmažou.",
     "mobile_wait_for_turn": "Počkejte na dokončení této výměny zpráv",
     "mobile_auth_rate_limited": "Příliš mnoho pokusů o přihlášení. Chvíli počkejte a zkuste to znovu.",
     "mobile_auth_unavailable": "Přihlašovací služba není dostupná. Zkuste to později.",

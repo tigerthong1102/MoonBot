@@ -1,6 +1,6 @@
 <resources>
-    <string name="team_title">Teamanalyse</string>
-    <string name="team_start">Teamanalyse starten</string>
+    <string name="team_title">Prüfung im Team</string>
+    <string name="team_start">Prüfung im Team starten</string>
     <string name="team_next">Nächster Schritt</string>
     <string name="team_check">Status prüfen</string>
     <string name="team_stop">Weitere Schritte stoppen</string>

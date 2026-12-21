@@ -1,5 +1,5 @@
 {
-  "source": "c812389535b91123b46681b7f5b92a8beea9790c4caf74199e5e185c734bbb85",
+  "source": "e47e517c5d68f5d4041eb772222184eacd32f7160feefd2391314fe277074df6",
   "desktop": {
     "brand.slogan": "Bou jou KI-span",
     "native.accountChat.deviceLogin": "Registreer of meld aan",
@@ -89,9 +89,9 @@
     "mobile_otp": "Kode per e-pos",
     "mobile_standalone_chat": "Gesels sonder ’n rekenaar",
     "mobile_browser_unavailable": "Installeer ’n blaaier om die gesprek oop te maak.",
-    "mobile_code_uncertain": "Ons kon nie bevestig dat die kode gestuur is nie. Gaan jou e-pos na of vra nog ’n kode aan.",
+    "mobile_code_uncertain": "Ons kon nie bevestig dat die kode gestuur is nie. Gaan jou e-pos na voordat jy nog ’n kode aanvra.",
     "mobile_sign_in_again": "Meld weer aan om verder te gesels",
-    "mobile_allow_drafts": "Stuur rekenaartake na my ontvangende rekenaar",
+    "mobile_allow_drafts": "Stuur rekenaartake as konsepte na my ontvangende rekenaar",
     "mobile_sign_out": "Meld af",
     "mobile_logout_confirmation": "Wil jy hierdie gebruikersrekening van dié foon verwyder en die bediener vra om hierdie aanmeldsessie te beëindig?",
     "mobile_logout_unconfirmed": "Die gebruikersrekening is van dié foon verwyder. Die bediener het nie bevestig dat die sessie geëindig het nie.",
@@ -99,7 +99,7 @@
     "mobile_logout_previous_unconfirmed": "Die bediener het nie bevestig dat die vorige sessie geëindig het nie. Hierdie verbinding bly op die foon.",
     "mobile_logout_replacement_retained": "Hierdie verbinding bly op die foon. Gaan dit na voordat jy dit weer probeer verwyder.",
     "mobile_erase_history": "Skrap die geskiedenis van gesprekke sonder ’n rekenaar",
-    "mobile_erase_history_confirm": "Wil jy alle gesprekke van hierdie gebruikersrekening in die modus “Gesels sonder ’n rekenaar” permanent uit die aktiewe gespreksdatabasis skrap? Dit raak nie die Inkassie, beursierekords of rugsteunkopieë nie.",
+    "mobile_erase_history_confirm": "Wil jy alle gesprekke van hierdie gebruikersrekening in die modus “Gesels sonder ’n rekenaar” permanent uit die aktiewe gespreksdatabasis skrap? Boodskappe in die Inkassie, beursierekords en rugsteunkopieë word nie geskrap nie.",
     "mobile_wait_for_turn": "Wag tot hierdie beurt verby is",
     "mobile_auth_rate_limited": "Jy het te veel keer probeer aanmeld. Wag ’n rukkie en probeer weer.",
     "mobile_auth_unavailable": "Die aanmelddiens is nie beskikbaar nie. Probeer later weer.",

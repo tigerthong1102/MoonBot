@@ -1,6 +1,7 @@
 // Modified for StartupBot; original copyright and license retained.
 package com.openmausbot.companion.ui
 
+import com.openmausbot.companion.R
 import com.openmausbot.companion.core.APIError
 import com.openmausbot.companion.core.BotTask
 import com.openmausbot.companion.core.CompanionEndpoint
@@ -17,6 +18,23 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class SharePolicyTest {
+    @Test
+    fun uncertainDeliveryWarnsBeforeTryingAgainAndKeepsThePreparedSend() {
+        val timeout = APIError.Transport("timeout")
+        assertEquals(ShareText(R.string.share_upload_timeout), SharePolicy.sendTimedOut(false))
+        assertEquals(ShareText(R.string.share_unconfirmed), SharePolicy.sendTimedOut(true))
+        assertTrue(SharePolicy.shouldPreservePreparedDelivery(timeout))
+        assertEquals(SharePolicy.sendTimedOut(true), SharePolicy.friendlyMessage(timeout, "Air", deliveryPending = true))
+        assertEquals(ShareText(R.string.share_offline_unknown), SharePolicy.friendlyMessage(timeout, null))
+        assertEquals(ShareText(R.string.share_offline, listOf("Air")), SharePolicy.friendlyMessage(
+            APIError.Transport("Couldn't reach unexpected data. Keep StartupBot open and Phone access on, then try again."),
+            "Air",
+        ))
+        assertNull(SharePolicy.instructionValidationMessage("x".repeat(20_000)))
+        assertEquals(ShareText(R.string.share_total_limit, listOf(50)), SharePolicy.totalLimit())
+    }
+
+
     @Test
     fun imageSupportFollowsTheDestinationThreadOverrideInBothDirections() {
         val textDefault = bot("vision-thread").copy(
@@ -60,7 +78,7 @@ class SharePolicyTest {
         )
         val destinations = SharePolicy.destinations(Fleet(listOf(older, newer), emptyList()), emptySet())
         assertEquals(listOf("bot:alpha", "bot:zeta"), destinations.map { it.id })
-        assertEquals("Bot · Research", destinations.first().subtitle)
+        assertEquals(ShareText(R.string.share_bot_task, listOf("Research")), destinations.first().subtitle)
     }
 
     @Test
@@ -106,14 +124,14 @@ class SharePolicyTest {
         val preview = SharePolicy.SharePreview(imageCount = 1, attachmentNames = listOf("photo.png"))
         assertNull(SharePolicy.imageCompatibilityMessage(preview, vision))
         assertEquals(
-            "Text's current model doesn't support images. Choose another bot or share without the image.",
+            ShareText(R.string.share_bot_images, listOf("Text")),
             SharePolicy.imageCompatibilityMessage(preview, text),
         )
         assertTrue(SharePolicy.canSend(true, preview, vision, ""))
         assertFalse(SharePolicy.canSend(true, preview, text, ""))
         assertFalse(SharePolicy.canSend(true, SharePolicy.SharePreview(), vision, ""))
         assertEquals(
-            "Keep the optional instruction under 20,000 characters.",
+            ShareText(R.string.share_instruction_limit),
             SharePolicy.instructionValidationMessage("x".repeat(20_001)),
         )
     }
@@ -139,28 +157,28 @@ class SharePolicyTest {
     fun hostedRouteLabelAndAmbiguousErrorsStaySpecific() {
         val hosted = CompanionEndpoint.create("https://pair.example", CompanionEndpointKind.HOSTED, 0)!!
         val connection = Connection(id = "air", name = "Air", host = "air.local", port = 8810, activeEndpoint = hosted)
-        assertEquals("Secure HTTPS", SharePolicy.routeLabel(connection))
+        assertEquals(ShareText(R.string.share_https), SharePolicy.routeLabel(connection))
         assertEquals(
-            "Automatic",
+            ShareText(R.string.share_automatic),
             SharePolicy.routeLabel(Connection(id = "lan", name = "Lan", host = "10.0.0.2", port = 8810)),
         )
         assertEquals(
-            "This phone's pairing has expired. Open StartupBot and pair it again.",
+            ShareText(R.string.share_expired),
             SharePolicy.friendlyMessage(APIError.Status(401, "revoked"), "Air"),
         )
         assertEquals(
-            "Couldn't reach Air. Keep StartupBot open and Phone access on, then try again.",
+            ShareText(R.string.share_offline, listOf("Air")),
             SharePolicy.friendlyMessage(APIError.Transport("timeout"), "Air"),
         )
         assertEquals(
-            "Unlock this phone, then try sharing again.",
+            ShareText(R.string.share_unlock),
             SharePolicy.friendlyMessage(
                 APIError.Transport("Unlock this phone, then try sharing again."),
                 "Air",
             ),
         )
         assertEquals(
-            "This saved connection is no longer available on this phone. Remove it and pair again.",
+            ShareText(R.string.share_unavailable),
             SharePolicy.friendlyMessage(
                 APIError.Transport(
                     "This saved connection is no longer available on this phone. Remove it and pair again.",

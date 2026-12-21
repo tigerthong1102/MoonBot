@@ -108,6 +108,9 @@ def export(directory, rows, batches):
     tables = {"StartupBotMobile": {}, "Localizable": {}}
     ios = ios_units()["en"]
     shared = {
+        "mobile_code_uncertain": "App/StartupBotMobile/We could not confirm that the code was sent. Check your email, or request another code.",
+        "mobile_allow_drafts": "App/StartupBotMobile/Send desktop tasks to my receiving computer",
+        "mobile_erase_history_confirm": "App/StartupBotMobile/Permanently erase all standalone chats for this account from the active chat database? Inbox, wallet records and backups are outside this action.",
         "ui_onboardingcopy_welcome_subtitle": "App/Localizable/Build Your AI Team",
         "mobile_wait_for_turn": "App/Localizable/Wait for this turn to finish",
         "mobile_import_text": "App/Localizable/Import text",

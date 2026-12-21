@@ -63,6 +63,7 @@ private struct LoginField: View {
     let label: Text
     @Binding var value: String
     var sensitive = false
+    @FocusState private var editing: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -76,8 +77,12 @@ private struct LoginField: View {
             }
                 .accessibilityLabel(label)
                 .textFieldStyle(.roundedBorder)
+                .focused($editing)
+                .frame(minHeight: 44)
                 .environment(\.layoutDirection, .leftToRight)
         }
+        .contentShape(Rectangle())
+        .onTapGesture { editing = true }
     }
 }
 
@@ -192,6 +197,7 @@ private struct MobileEmailLogin: View {
             .multilineTextAlignment(.leading)
             .lineLimit(nil)
             .scrollDismissesKeyboard(.interactively)
+            .safeAreaPadding(.bottom, 24)
             .navigationTitle(Text("Sign in", tableName: "StartupBotMobile"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { Button("Cancel") { dismiss() }.accessibilityIdentifier("mobile-login-cancel") }

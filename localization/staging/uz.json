@@ -1,5 +1,5 @@
 {
-  "source": "c812389535b91123b46681b7f5b92a8beea9790c4caf74199e5e185c734bbb85",
+  "source": "e47e517c5d68f5d4041eb772222184eacd32f7160feefd2391314fe277074df6",
   "desktop": {
     "brand.slogan": "Oʻz AI jamoangizni tuzing",
     "native.accountChat.deviceLogin": "Roʻyxatdan oʻtish yoki kirish",
@@ -89,9 +89,9 @@
     "mobile_otp": "Elektron pochtaga kelgan kod",
     "mobile_standalone_chat": "Kompyutersiz suhbatlashish",
     "mobile_browser_unavailable": "Suhbatni ochish uchun brauzer oʻrnating.",
-    "mobile_code_uncertain": "Kod yuborilganini tasdiqlay olmadik. Elektron pochtangizni tekshiring yoki boshqa kod soʻrang.",
+    "mobile_code_uncertain": "Kod yuborilganini tasdiqlay olmadik. Boshqa kod soʻrashdan oldin elektron pochtangizni tekshiring.",
     "mobile_sign_in_again": "Suhbatni davom ettirish uchun qayta kiring",
-    "mobile_allow_drafts": "Kompyuter vazifalarini qabul qiluvchi kompyuterimga yuborish",
+    "mobile_allow_drafts": "Kompyuter vazifalarini qabul qiluvchi kompyuterimga qoralama sifatida yuborish",
     "mobile_sign_out": "Akkauntdan chiqish",
     "mobile_logout_confirmation": "Bu akkauntni shu telefondan olib tashlab, serverdan joriy kirish seansini yakunlashni soʻraysizmi?",
     "mobile_logout_unconfirmed": "Akkaunt shu telefondan olib tashlandi. Server seans yakunlanganini tasdiqlamadi.",
@@ -99,7 +99,7 @@
     "mobile_logout_previous_unconfirmed": "Server avvalgi seans yakunlanganini tasdiqlamadi. Bu ulanish telefonda saqlanib qoldi.",
     "mobile_logout_replacement_retained": "Bu ulanish telefonda saqlanib qoldi. Uni olib tashlashga qayta urinishdan oldin tekshiring.",
     "mobile_erase_history": "Kompyutersiz suhbatlar tarixini oʻchirish",
-    "mobile_erase_history_confirm": "Bu akkauntdagi barcha kompyutersiz suhbatlar amaldagi suhbatlar bazasidan butunlay oʻchirilsinmi? Bu amal «Kiruvchi xabarlar» boʻlimiga, hamyon qaydlariga va zaxira nusxalariga taʼsir qilmaydi.",
+    "mobile_erase_history_confirm": "Bu akkauntdagi barcha kompyutersiz suhbatlar amaldagi suhbatlar bazasidan butunlay oʻchirilsinmi? «Kiruvchi xabarlar» boʻlimidagi xabarlar, hamyon qaydlari va zaxira nusxalari oʻchirilmaydi.",
     "mobile_wait_for_turn": "Suhbatning joriy bosqichi tugashini kuting",
     "mobile_auth_rate_limited": "Kirishga juda koʻp marta urinildi. Biroz kutib, qayta urinib koʻring.",
     "mobile_auth_unavailable": "Kirish xizmati hozir ishlamayapti. Keyinroq qayta urinib koʻring.",

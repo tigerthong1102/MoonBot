@@ -1230,7 +1230,7 @@ private fun NamePill(chat: Chat, onOpen: () -> Unit) {
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = false),
         )
-        val subtitle = if (hasThreads) chat.threadTitle else chat.subtitle
+        val subtitle = if (hasThreads) chat.localizedThreadTitle() else chat.subtitle
         if (subtitle.isNotEmpty()) {
             Text(
                 text = subtitle,

@@ -1,5 +1,5 @@
 {
-  "source": "c812389535b91123b46681b7f5b92a8beea9790c4caf74199e5e185c734bbb85",
+  "source": "e47e517c5d68f5d4041eb772222184eacd32f7160feefd2391314fe277074df6",
   "desktop": {
     "brand.slogan": "Ẹ dá ẹgbẹ́ AI yín sílẹ̀",
     "native.accountChat.deviceLogin": "Ṣí àkọọ́lẹ̀ tàbí wọlé",
@@ -89,9 +89,9 @@
     "mobile_otp": "Kóòdù ímeèlì",
     "mobile_standalone_chat": "Ẹ ṣe ìjíròrò láìsí kọ̀ǹpútà",
     "mobile_browser_unavailable": "Ẹ fi aṣàwákiri sórí fóònù yín láti ṣí ìjíròrò.",
-    "mobile_code_uncertain": "A kò lè fìdí rẹ̀ múlẹ̀ pé a ti fi kóòdù náà ránṣẹ́. Ẹ ṣàyẹ̀wò ímeèlì yín tàbí kí ẹ béèrè fún kóòdù míì.",
+    "mobile_code_uncertain": "A kò lè fìdí rẹ̀ múlẹ̀ pé a ti fi kóòdù náà ránṣẹ́. Ẹ ṣàyẹ̀wò ímeèlì yín kí ẹ tó béèrè fún kóòdù míì.",
     "mobile_sign_in_again": "Ẹ tún wọlé láti tẹ̀ síwájú pẹ̀lú ìjíròrò",
-    "mobile_allow_drafts": "Fi àwọn iṣẹ́ desktop ránṣẹ́ sí kọ̀ǹpútà mi tó ń gbà wọ́n",
+    "mobile_allow_drafts": "Fi àwọn iṣẹ́ desktop ránṣẹ́ gẹ́gẹ́ bí àwọn àkọsílẹ̀ àkọ́kọ́ sí kọ̀ǹpútà mi tó ń gbà wọ́n",
     "mobile_sign_out": "Jáde kúrò nínú àkọọ́lẹ̀",
     "mobile_logout_confirmation": "Ṣé ká yọ àkọọ́lẹ̀ yìí kúrò lórí fóònù yìí, ká sì bẹ sávà pé kó fòpin sí ìwọlé yìí?",
     "mobile_logout_unconfirmed": "A ti yọ àkọọ́lẹ̀ náà kúrò lórí fóònù yìí. Sávà kò fìdí rẹ̀ múlẹ̀ pé ìwọlé náà ti parí.",
@@ -99,7 +99,7 @@
     "mobile_logout_previous_unconfirmed": "Sávà kò fìdí rẹ̀ múlẹ̀ pé ìwọlé tó ṣáájú ti parí. Ìsopọ̀ yìí ṣì wà lórí fóònù náà.",
     "mobile_logout_replacement_retained": "Ìsopọ̀ yìí ṣì wà lórí fóònù náà. Ẹ ṣàyẹ̀wò rẹ̀ kí ẹ tó tún gbìyànjú láti yọ ọ́ kúrò.",
     "mobile_erase_history": "Pa ìtàn “Ẹ ṣe ìjíròrò láìsí kọ̀ǹpútà” rẹ́",
-    "mobile_erase_history_confirm": "Ṣé ká pa gbogbo ìjíròrò àkọọ́lẹ̀ yìí nínú “Ẹ ṣe ìjíròrò láìsí kọ̀ǹpútà” rẹ́ pátápátá kúrò nínú ibi ìpamọ́ dátà ìjíròrò tí a ń lò báyìí? Èyí kò ní kan “Àwọn ìfiránṣẹ́ tó wọlé”, àwọn àkọsílẹ̀ àpò owó tàbí àwọn ẹ̀dà àfẹ́yìntì.",
+    "mobile_erase_history_confirm": "Ṣé ká pa gbogbo ìjíròrò àkọọ́lẹ̀ yìí nínú “Ẹ ṣe ìjíròrò láìsí kọ̀ǹpútà” rẹ́ pátápátá kúrò nínú ibi ìpamọ́ dátà ìjíròrò tí a ń lò báyìí? A ò ní pa àwọn ìfiránṣẹ́ inú “Àwọn ìfiránṣẹ́ tó wọlé”, àwọn àkọsílẹ̀ àpò owó tàbí àwọn ẹ̀dà àfẹ́yìntì rẹ́.",
     "mobile_wait_for_turn": "Ẹ dúró kí ìyí ìjíròrò yìí parí",
     "mobile_auth_rate_limited": "Ẹ ti gbìyànjú láti wọlé lọ́pọ̀ ìgbà jù. Ẹ dúró díẹ̀ kí ẹ tó tún gbìyànjú.",
     "mobile_auth_unavailable": "Iṣẹ́ ìwọlé kò sí nílẹ̀ báyìí. Ẹ tún gbìyànjú nígbà tó bá yá.",

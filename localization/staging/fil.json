@@ -1,5 +1,5 @@
 {
-  "source": "c812389535b91123b46681b7f5b92a8beea9790c4caf74199e5e185c734bbb85",
+  "source": "e47e517c5d68f5d4041eb772222184eacd32f7160feefd2391314fe277074df6",
   "desktop": {
     "brand.slogan": "Buuin ang iyong AI team",
     "native.accountChat.deviceLogin": "Mag-sign up o mag-sign in",
@@ -89,9 +89,9 @@
     "mobile_otp": "Code sa email",
     "mobile_standalone_chat": "Mag-chat nang walang computer",
     "mobile_browser_unavailable": "Mag-install ng browser para mabuksan ang chat.",
-    "mobile_code_uncertain": "Hindi namin makumpirma kung naipadala ang code. Tingnan ang email mo o humiling ng isa pang code.",
+    "mobile_code_uncertain": "Hindi namin makumpirma kung naipadala ang code. Tingnan ang email mo bago humiling ng isa pang code.",
     "mobile_sign_in_again": "Mag-sign in ulit para magpatuloy sa pag-chat",
-    "mobile_allow_drafts": "Ipadala ang mga desktop task sa computer na pinili ko bilang tagatanggap",
+    "mobile_allow_drafts": "Ipadala ang mga desktop task bilang mga draft sa computer kong tatanggap ng mga ito",
     "mobile_sign_out": "Mag-sign out",
     "mobile_logout_confirmation": "Alisin ang account na ito sa teleponong ito at hilingin sa server na tapusin ang sign-in session na ito?",
     "mobile_logout_unconfirmed": "Naalis na ang account sa teleponong ito. Hindi kinumpirma ng server na natapos na ang session.",
@@ -99,7 +99,7 @@
     "mobile_logout_previous_unconfirmed": "Hindi kinumpirma ng server na natapos na ang nakaraang session. Nasa telepono pa rin ang koneksyong ito.",
     "mobile_logout_replacement_retained": "Nasa telepono pa rin ang koneksyong ito. Suriin muna ito bago subukang alisin ulit.",
     "mobile_erase_history": "Burahin ang history ng “Mag-chat nang walang computer”",
-    "mobile_erase_history_confirm": "Permanenteng burahin sa aktibong database ng chat ang lahat ng chat ng account na ito sa mode na “Mag-chat nang walang computer”? Hindi kasama ang Inbox, mga rekord ng wallet, at mga backup.",
+    "mobile_erase_history_confirm": "Permanenteng burahin sa aktibong database ng chat ang lahat ng chat ng account na ito sa mode na “Mag-chat nang walang computer”? Hindi mabubura ang mga mensahe sa Inbox, mga rekord ng wallet, o mga backup.",
     "mobile_wait_for_turn": "Hintaying matapos ang palitang ito ng mensahe",
     "mobile_auth_rate_limited": "Napakaraming pagtatangkang mag-sign in. Maghintay muna bago subukan ulit.",
     "mobile_auth_unavailable": "Hindi available ang serbisyo sa pag-sign in. Subukan ulit mamaya.",

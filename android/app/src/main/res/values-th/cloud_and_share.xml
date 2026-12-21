@@ -7,12 +7,12 @@
     <string name="ui_desktop_reason">ระบบจะจับภาพหน้าจอคอมพิวเตอร์ของบอตนี้เฉพาะตอนที่บอตกำลังทำงาน</string>
     <string name="ui_desktop_open">เปิดเดสก์ท็อปบนคลาวด์แบบสด</string>
     <string name="ui_desktop_title">เปิดเดสก์ท็อปบนคลาวด์แบบสดไหม</string>
-    <string name="ui_desktop_control">อุปกรณ์นี้จะควบคุมคอมพิวเตอร์บนคลาวด์ได้อย่างเต็มที่ และเข้าถึงทุกบัญชี แอป และบริการที่ลงชื่อเข้าใช้ไว้ในเครื่องนั้นได้</string>
+    <string name="ui_desktop_control">อุปกรณ์นี้จะควบคุมคอมพิวเตอร์บนคลาวด์ได้อย่างเต็มที่ และเข้าถึงทุกบัญชีที่เข้าสู่ระบบไว้ในเครื่องนั้นได้</string>
     <string name="ui_desktop_access">หากต้องการควบคุมเดสก์ท็อปบนคลาวด์ผ่าน VNC ให้เปิด “การตั้งค่า” → “อุปกรณ์” บนคอมพิวเตอร์ แล้วอนุญาตให้อุปกรณ์นี้เข้าถึงเดสก์ท็อปบนคลาวด์</string>
     <string name="ui_share_loading">กำลังเตรียมเนื้อหาที่จะแชร์…</string>
     <string name="ui_share_ready">เลือกปลายทางที่จะส่ง</string>
     <string name="ui_share_sending">กำลังส่ง…</string>
     <string name="ui_share_sent">ส่งแล้ว</string>
-    <string name="ui_share_failed">ต้องการให้คุณดำเนินการ</string>
+    <string name="ui_share_failed">โปรดตรวจสอบ</string>
     <string name="ui_desktop_error">เปิดเดสก์ท็อปบนคลาวด์ไม่ได้</string>
 </resources>

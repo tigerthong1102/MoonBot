@@ -4,11 +4,11 @@
     <string name="ui_desktop_idle">待機中</string>
     <string name="ui_desktop_wait">画面の受信待ち…</string>
     <string name="ui_desktop_empty">表示する項目はまだありません</string>
-    <string name="ui_desktop_reason">このボットが作業している間だけ、パソコンの画面をキャプチャします。</string>
+    <string name="ui_desktop_reason">このボットの画面は、ボットが作業している間だけキャプチャされます。</string>
     <string name="ui_desktop_open">クラウドデスクトップを開いて操作</string>
     <string name="ui_desktop_title">クラウドデスクトップを開いて操作しますか？</string>
     <string name="ui_desktop_control">このデバイスからクラウド上のパソコンを全面的に操作できるようになります。そのパソコンでサインイン中のすべてのアカウントやサービスも操作できます。</string>
-    <string name="ui_desktop_access">VNC でクラウドデスクトップを操作するには、パソコンの「設定」→「デバイス」で、このデバイスからのアクセスを許可してください。</string>
+    <string name="ui_desktop_access">VNCで操作するには、パソコンの「設定」→「デバイス」で、このデバイスからクラウドデスクトップへのアクセスを許可してください。</string>
     <string name="ui_share_loading">共有の準備中…</string>
     <string name="ui_share_ready">送信先を選択</string>
     <string name="ui_share_sending">送信中…</string>

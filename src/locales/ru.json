@@ -401,7 +401,7 @@
   "kenGoal.company.marketAsk": "Запросить предложения у Кена",
   "kenGoal.company.marketPrompt": "Только продавцы, обслуживающие эту зону. Для каждого процитируй одну строку из задания (? Название | ◇ | подтверждение охвата). Если что-то неясно, уточни.",
   "kenGoal.company.businessLabel": "Опишите вид деятельности",
-  "kenGoal.company.useBusiness": "Добавить вид деятельности в запрос к Ken",
+  "kenGoal.company.useBusiness": "Добавить вид деятельности в контекст Ken",
   "kenGoal.company.template": "Вид деятельности",
   "kenGoal.company.shop": "Интернет-магазин",
   "kenGoal.company.goal": "Цель",

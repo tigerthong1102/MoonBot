@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="ui_section_chief">Koordynator</string>
-    <string name="ui_section_chief_conflict">Każda sekcja może mieć tylko jednego koordynatora. Wybierz najwyżej jednego. Jeśli ta sekcja ma już innego koordynatora, wybierz sekcję bez koordynatora.</string>
+    <string name="ui_section_chief">Szef</string>
+    <string name="ui_section_chief_conflict">Sekcja może mieć tylko jednego szefa. Wybierz najwyżej jednego. Jeśli ta sekcja ma już innego szefa, wybierz sekcję bez szefa.</string>
     <string name="ui_section_pinned_stay">Przypięte boty pozostaną w sekcji „Przypięte”, dopóki ich nie odepniesz.</string>
     <string name="ui_section_at_limit">Wybrano 100 botów. To limit dla jednej sekcji.</string>
     <string name="ui_section_under_limit">Wybierz maksymalnie 100 botów do jednej sekcji.</string>

@@ -1,5 +1,5 @@
 {
-  "source": "c812389535b91123b46681b7f5b92a8beea9790c4caf74199e5e185c734bbb85",
+  "source": "e47e517c5d68f5d4041eb772222184eacd32f7160feefd2391314fe277074df6",
   "desktop": {
     "brand.slogan": "Garee AI keessan ijaaraa",
     "native.accountChat.deviceLogin": "Galmaaʼaa ykn herrega keessan seenaa",
@@ -89,9 +89,9 @@
     "mobile_otp": "Koodii imeelii",
     "mobile_standalone_chat": "Kompiitara malee haasaʼaa",
     "mobile_browser_unavailable": "Haasawa banuuf biraawzarii feʼaa.",
-    "mobile_code_uncertain": "Koodiin ergamuu isaa mirkaneessuu hin dandeenye. Imeelii keessan ilaalaa ykn koodii biraa gaafadhaa.",
+    "mobile_code_uncertain": "Koodiin ergamuu isaa mirkaneessuu hin dandeenye. Koodii biraa gaafachuu keessan dura imeelii keessan ilaalaa.",
     "mobile_sign_in_again": "Haasawa itti fufuuf irra deebiʼaa herrega keessan seenaa",
-    "mobile_allow_drafts": "Hojiiwwan kompiitaraa gara kompiitara koo isa isaan fudhatuutti ergaa",
+    "mobile_allow_drafts": "Hojiiwwan kompiitaraa akka wixineetti gara kompiitara koo isa isaan fudhatuutti ergaa",
     "mobile_sign_out": "Herrega keessaa baʼaa",
     "mobile_logout_confirmation": "Herrega kana bilbila kana irraa kaasnee sarvaricha seeshinii seensaa kana akka xumuru gaafannuu?",
     "mobile_logout_unconfirmed": "Herregni bilbila kana irraa kaafameera. Sarvarichi seeshinichi xumuramuu isaa hin mirkaneessine.",
@@ -99,7 +99,7 @@
     "mobile_logout_previous_unconfirmed": "Sarvarichi seeshiniin kanaan duraa xumuramuu isaa hin mirkaneessine. Walqunnamtiin kun amma illee bilbila irra jirti.",
     "mobile_logout_replacement_retained": "Walqunnamtiin kun amma illee bilbila irra jirti. Ishee kaasuuf irra deebiʼanii yaaluu dura ishee sakattaʼaa.",
     "mobile_erase_history": "Seenaa haasawwan kompiitara hin barbaannee haqaa",
-    "mobile_erase_history_confirm": "Haasawwan herrega kanaa kanneen kompiitara hin barbaanne hunda kuusaa deetaa haasawaa amma hojii irra jiru keessaa bara baraaf haquu barbaadduu? Kun “Ergaawwan galan”, galmeewwan boorsaa fi garagalchoota kuusaa hin tuqu.",
+    "mobile_erase_history_confirm": "Haasawwan herrega kanaa kanneen kompiitara hin barbaanne hunda kuusaa deetaa haasawaa amma hojii irra jiru keessaa bara baraaf haquu barbaadduu? Ergaawwan “Ergaawwan galan” keessa jiran, galmeewwan boorsaa fi garagalchoonni kuusaa hin haqaman.",
     "mobile_wait_for_turn": "Hanga dabareen kun xumuramutti eegaa",
     "mobile_auth_rate_limited": "Herrega seenuuf hamma hayyamame caalaa yaaltaniittu. Xiqqoo eegaatii irra deebiʼaa yaalaa.",
     "mobile_auth_unavailable": "Tajaajilli herrega seenuu hin argamu. Booda irra deebiʼaa yaalaa.",

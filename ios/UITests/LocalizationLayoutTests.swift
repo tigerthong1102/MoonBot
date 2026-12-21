@@ -4,11 +4,11 @@ import XCTest
 #if MOBILE_CHAT_FIXTURE
 final class LocalizationLayoutTests: XCTestCase {
     @MainActor
-    func testWelcomeAndEmailAtLargeType() throws {
+    func testWelcomeAndEmailAtLargeType() async throws {
         let samples = [
             ("en", "Build Your AI Team", "Chat without a computer"),
             ("de", "Stell dein KI-Team zusammen", "Ohne Computer chatten"),
-            ("es", "Crea tu equipo de IA", "Chatear sin ordenador"),
+            ("es", "Crea tu equipo de IA", "Chatear sin conectar un equipo"),
             ("fr", "Créez votre équipe d’IA", "Discuter sans ordinateur"),
             ("hi", "अपनी AI टीम बनाएँ", "कंप्यूटर के बिना चैट करें"),
             ("ja", "自分だけのAIチームをつくろう", "パソコンなしでチャット"),
@@ -17,7 +17,7 @@ final class LocalizationLayoutTests: XCTestCase {
             ("zh-Hant", "打造你的 AI 團隊", "不用電腦也能聊天"),
             ("uk", "Створіть свою команду ШІ", "Чат без комп’ютера"),
             ("vi", "Xây dựng đội ngũ AI của bạn", "Trò chuyện không cần máy tính"),
-            ("tr", "Kendi yapay zekâ ekibini kur", "Bilgisayarsız sohbet et"),
+            ("tr", "Kendi yapay zekâ ekibinizi kurun", "Bilgisayarsız sohbet et"),
             ("pl", "Zbuduj swój zespół AI", "Czat bez komputera"),
             ("ru", "Создайте свою команду ИИ", "Чат без компьютера"),
             ("it", "Crea il tuo team di IA", "Chatta senza computer"),
@@ -84,6 +84,57 @@ final class LocalizationLayoutTests: XCTestCase {
             XCTAssertLessThanOrEqual(send.frame.maxX, screen.maxX, tag)
             XCTAssertTrue(app.buttons["mobile-login-cancel"].isHittable, tag)
             snapshot(app, "\(tag)-email")
+            guard email.wait(for: \.isHittable, toEqual: true, timeout: 5) else {
+                XCTFail("Email field is not ready for input (\(tag))")
+                continue
+            }
+            email.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25)).tap()
+            let address = "layout@example.invalid"
+            email.typeText(address)
+            let typed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", address), object: email)
+            XCTAssertEqual(XCTWaiter.wait(for: [typed], timeout: 15), .completed, tag)
+            let cancel = app.buttons["mobile-login-cancel"]
+            XCTAssertEqual(email.value as? String, address, tag)
+            XCTAssertTrue(send.isEnabled, tag)
+            XCTAssertTrue(email.isHittable, tag)
+            XCTAssertTrue(cancel.isHittable, tag)
+            XCTAssertLessThanOrEqual(email.frame.maxX, screen.maxX - 12, tag)
+            let keyboard = app.keyboards.firstMatch
+            if keyboard.exists {
+                let tutorial = app.buttons["Continue"].firstMatch
+                // This system prompt is optional. Avoid XCTest's failure diagnostics when it is absent.
+                let deadline = ContinuousClock.now.advanced(by: .seconds(1))
+                while !tutorial.exists && ContinuousClock.now < deadline {
+                    try await Task.sleep(for: .milliseconds(200))
+                }
+                if tutorial.exists, tutorial.isHittable, tutorial.frame.minY >= email.frame.maxY {
+                    tutorial.tap()
+                    if !tutorial.waitForNonExistence(timeout: 1), tutorial.isHittable, tutorial.frame.minY >= keyboard.frame.minY {
+                        tutorial.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+                    }
+                    XCTAssertTrue(tutorial.waitForNonExistence(timeout: 4), tag)
+                }
+                XCTAssertLessThanOrEqual(email.frame.maxY, keyboard.frame.minY + 1, tag)
+                snapshot(app, "\(tag)-keyboard")
+            }
+            // XCTest can exclude the 45-point input candidate bar from the keyboard frame.
+            var visibleBottom: CGFloat { keyboard.exists ? keyboard.frame.minY - 48 : screen.maxY }
+            for _ in 0..<2 {
+                if send.isHittable && send.frame.maxY <= visibleBottom { break }
+                let origin = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0))
+                let top = cancel.frame.maxY + 15
+                let bottom = keyboard.exists ? keyboard.frame.minY - 82 : screen.maxY - 32
+                origin.withOffset(CGVector(dx: 0, dy: bottom)).press(
+                    forDuration: 0.04, thenDragTo: origin.withOffset(CGVector(dx: 0, dy: top))
+                )
+            }
+            XCTAssertTrue(send.isHittable, tag)
+            XCTAssertLessThanOrEqual(send.frame.maxY, visibleBottom, tag)
+            XCTAssertGreaterThanOrEqual(send.frame.minX, screen.minX + 12, tag)
+            XCTAssertLessThanOrEqual(send.frame.maxX, screen.maxX - 12, tag)
+            snapshot(app, "\(tag)-send")
+            cancel.tap()
+            XCTAssertTrue(entry.waitForExistence(timeout: 5), tag)
         }
     }
 

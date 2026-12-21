@@ -43,7 +43,7 @@
     <string name="ai_twin_refresh">Refresh</string>
     <string name="ai_twin_match">Possible lesson match</string>
     <string name="ai_twin_approved">Approved lesson</string>
-    <string name="ai_twin_scanning">Checking saved lessons. Try lookup again.</string>
+    <string name="ai_twin_scanning">Saved lessons are still being checked. Try looking up the lesson again.</string>
     <string name="ai_twin_workspace_changed">The workspace changed. Refresh and try again.</string>
     <string name="ai_twin_incomplete">Saved lessons could not be fully verified.</string>
     <string name="ai_twin_missing">No matching lesson.</string>

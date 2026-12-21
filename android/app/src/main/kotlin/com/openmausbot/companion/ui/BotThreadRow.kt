@@ -27,6 +27,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.openmausbot.companion.R
 import com.openmausbot.companion.core.BotTask
+import com.openmausbot.companion.core.Chat
+import com.openmausbot.companion.core.displayTitle
 import com.openmausbot.companion.core.isArchived
 import com.openmausbot.companion.core.isClosed
 import com.openmausbot.companion.core.isSnoozed
@@ -35,7 +37,11 @@ import com.openmausbot.companion.core.isWorking
 import com.openmausbot.companion.core.listStamp
 
 @Composable
-internal fun BotTask.localizedTitle(): String = title.trim().ifEmpty { stringResource(R.string.ui_thread_untitled) }
+internal fun BotTask.localizedTitle(): String = displayTitle(stringResource(R.string.ui_thread_untitled))
+
+@Composable
+internal fun Chat.localizedThreadTitle(): String =
+    threadTitle(stringResource(R.string.ui_thread_untitled), stringResource(R.string.ui_chat))
 
 internal fun BotTask.runtimeLabel(queued: Boolean = false): Int? = when {
     activity == "waiting-on-you" -> R.string.ui_waiting_on_you

@@ -23,7 +23,7 @@
     <string name="ui_allow_camera_access_to_scan_the_pairing_qr_code_shown_by_startup">Izinkan akses kamera untuk memindai kode QR penyandingan yang ditampilkan StartupBot.</string>
     <string name="ui_an_alias_makes_the_account_explicit_when_an_agent_uses_more_than">Alias membantu membedakan akun saat agen menggunakan lebih dari satu akun %1$s.</string>
     <string name="ui_answered">Terjawab</string>
-    <string name="chat_models_loading">Memuat model</string>
+    <string name="chat_models_loading">Memuat model…</string>
     <string name="chat_models_unavailable">Tidak ada model yang tersedia</string>
     <string name="chat_models_busy">Hentikan giliran ini sebelum mengubah modelnya.</string>
     <string name="chat_choose_thread_model">Pilih model untuk percakapan ini</string>
@@ -184,11 +184,11 @@
     <string name="ui_preparing_attachments">Menyiapkan lampiran…</string>
     <string name="ui_preview_voice">Dengarkan contoh suara</string>
     <string name="ui_previous_version">Versi sebelumnya</string>
-    <string name="ui_private_by_design">Privasi terjaga</string>
+    <string name="ui_private_by_design">Dirancang untuk menjaga privasi</string>
     <string name="ui_prompt">Perintah</string>
     <string name="ui_provider">Penyedia</string>
     <string name="ui_quick_replies">Balasan cepat</string>
-    <string name="ui_reading_shared_content">Membaca konten yang dibagikan</string>
+    <string name="ui_reading_shared_content">Membaca konten yang dibagikan…</string>
     <string name="ui_reasoning_effort">Tingkat penalaran</string>
     <string name="ui_refresh">Muat ulang</string>
     <string name="ui_refreshing">Memuat ulang…</string>
@@ -282,7 +282,7 @@
     <string name="ui_this_conversation_will_be_deleted_generated_files_are_kept">Percakapan ini akan dihapus. File yang dihasilkan tetap disimpan.</string>
     <string name="ui_this_creates_a_new_version_and_continues_from_there">Versi baru akan dibuat dan pekerjaan dilanjutkan dari versi tersebut.</string>
     <string name="ui_this_image_couldn_t_be_displayed">Gambar ini tidak dapat ditampilkan.</string>
-    <string name="ui_this_model_needs_a_newer_claude_code_i_can_update_claude_for_you">Model ini memerlukan Claude Code yang lebih baru. Saya dapat memperbarui Claude untuk Anda.</string>
+    <string name="ui_this_model_needs_a_newer_claude_code_i_can_update_claude_for_you">Model ini memerlukan versi Claude Code yang lebih baru. Saya dapat memperbaruinya untuk Anda.</string>
     <string name="ui_this_phone_was_unpaired">Penyandingan ponsel ini telah diputus</string>
     <string name="ui_this_question_format_is_not_supported_open_it_on_your_computer">Format pertanyaan ini tidak didukung. Buka di komputer Anda.</string>
     <string name="ui_this_removes_the_saved_connection_from_this_phone_only">Koneksi tersimpan hanya dihapus dari ponsel ini.</string>
@@ -290,7 +290,7 @@
     <string name="ui_this_restores_the_four_chips_the_app_came_with_and_discards_your">Empat balasan cepat bawaan aplikasi akan dipulihkan dan balasan cepat buatan Anda akan dihapus.</string>
     <string name="ui_thought_process">Proses berpikir</string>
     <string name="ui_threads">Percakapan</string>
-    <string name="ui_threads_routines">Percakapan dan rutinitas</string>
+    <string name="ui_threads_routines">Utas dan rutinitas</string>
     <string name="ui_time">Waktu</string>
     <string name="ui_title">Judul</string>
     <string name="ui_touch_and_hold_the_text_to_select_part_of_it">Sentuh dan tahan untuk memilih sebagian teks.</string>
@@ -304,7 +304,7 @@
     <string name="ui_unpair">Putuskan penyandingan</string>
     <string name="ui_unpair_this_phone">Putuskan penyandingan ponsel ini</string>
     <string name="ui_unread">Belum dibaca</string>
-    <string name="ui_update_claude_for_me">Perbarui Claude untuk saya</string>
+    <string name="ui_update_claude_for_me">Perbarui Claude Code</string>
     <string name="ui_updates">Pembaruan</string>
     <string name="ui_updating_claude_code_this_can_take_a_minute">Memperbarui Claude Code… ini bisa memakan waktu sekitar satu menit.</string>
     <string name="ui_upload_image">Unggah gambar</string>
@@ -316,7 +316,7 @@
     <string name="ui_view_diff">Lihat perubahan</string>
     <string name="ui_voice">Suara</string>
     <string name="ui_voice_engine">Mesin suara</string>
-    <string name="ui_attention_working">Sedang diproses</string>
+    <string name="ui_attention_working">Sedang bekerja</string>
     <string name="ui_attention_queued">Dalam antrean</string>
     <string name="ui_waiting_on_you">Menunggu Anda</string>
     <string name="ui_watch_s_computer">Lihat layar komputer %1$s</string>
@@ -329,7 +329,7 @@
     <string name="ui_work">Pekerjaan</string>
     <string name="ui_work_personal_client">Pekerjaan, Pribadi, Klien…</string>
     <string name="ui_workspace">Ruang kerja</string>
-    <string name="ui_you_choose_which_trusted_computer_this_phone_connects_to">Anda memilih komputer tepercaya yang akan terhubung ke ponsel ini.</string>
+    <string name="ui_you_choose_which_trusted_computer_this_phone_connects_to">Ponsel ini terhubung ke komputer tepercaya pilihan Anda.</string>
     <string name="ui_your_chats_in_your_pocket">Chat dalam genggaman</string>
     <string name="ui_your_computer_could_not_open_its_credential_store_so_it_cannot_s">Komputer Anda tidak bisa membuka penyimpanan kredensial sehingga tidak dapat menentukan akun mana yang terhubung. Tidak ada koneksi yang diputus. Biasanya masalah ini teratasi setelah Anda memulai ulang StartupBot di komputer.</string>
     <string name="pairing_invalid_code">Ini bukan kode QR untuk penyandingan dengan StartupBot.</string>
@@ -339,7 +339,7 @@
     <string name="pairing_scan_instructions">Pindai kode QR, periksa nama komputer, lalu konfirmasikan. Alamat dan kredensial sekali pakai akan diisi otomatis dengan aman.</string>
     <string name="pairing_wifi_help">Belum ada perangkat yang ditemukan. Pastikan ponsel dan komputer terhubung ke jaringan Wi-Fi yang sama. Jaringan tamu sering kali mencegah perangkat saling mendeteksi. Anda juga bisa memasukkan alamat di bawah.</string>
     <string name="pairing_tailscale_help">Jika komputer belum muncul, instal Tailscale di kedua perangkat dan masuk dengan akun yang sama. Masukkan nama komputer yang berakhiran .ts.net di bawah ini.</string>
-    <string name="pairing_invalid_address">Masukkan alamat https:// yang aman, 192.168.1.42:8810, atau nama seperti macbook.tail1234.ts.net.</string>
+    <string name="pairing_invalid_address">Masukkan alamat https:// komputer Anda, alamat lokal seperti 192.168.1.42:8810, atau nama Tailscale seperti macbook.tail1234.ts.net.</string>
     <string name="pairing_manual_help">Gunakan alamat di samping kode QR pada komputer. Alamat ini bisa berupa alamat https:// yang aman, alamat jaringan lokal, atau nama Tailscale seperti macbook.tail1234.ts.net:8810.</string>
     <string name="chat_photo_library">Perpustakaan foto</string>
     <string name="chat_add_a_photo_to_this_message">Tambahkan foto ke pesan ini</string>
@@ -423,7 +423,7 @@
     <string name="ai_run_planned">Terjadwal</string>
     <string name="ai_run_reserved">Dana dicadangkan</string>
     <string name="ai_run_dispatched">Dikirim ke penyedia</string>
-    <string name="ai_run_received">Menunggu penetapan biaya akhir</string>
+    <string name="ai_run_received">Menunggu penyelesaian transaksi</string>
     <string name="ai_run_skipped">Dilewati</string>
     <string name="ai_run_completed">Selesai</string>
     <string name="ai_run_incomplete">Belum selesai</string>
@@ -460,7 +460,7 @@
     <string name="phone_twin_delete">Hapus pesan</string>
     <string name="phone_twin_message">Pesan</string>
     <string name="phone_twin_send">Kirim</string>
-    <string name="phone_twin_help">Obrolan ini tetap tersimpan di ponsel Anda. Jawab pertanyaan dalam obrolan, lalu setujui pelajarannya. Kirim lagi pertanyaan yang sama untuk melihat jawaban yang sudah Anda setujui.</string>
+    <string name="phone_twin_help">Chat ini tetap di ponsel Anda. Jawab pertanyaan di chat, lalu setujui pelajarannya. Kirim lagi pertanyaan yang sama untuk melihat jawaban yang sudah Anda setujui.</string>
     <string name="phone_twin_answer">Jawab pertanyaan ini</string>
     <string name="phone_twin_cancel_reply">Batalkan balasan</string>
     <string name="phone_twin_unlock">Buka kunci obrolan</string>
@@ -502,11 +502,11 @@
     <string name="usage_available">Tersedia untuk AI</string>
     <string name="usage_expiry">Tanggal kedaluwarsa kredit terdekat</string>
     <string name="usage_byok">Penggunaan kunci API Anda sendiri hari ini (UTC)</string>
-    <string name="usage_settled">Biaya penggunaan yang sudah ditetapkan</string>
+    <string name="usage_settled">Penggunaan yang sudah dibukukan</string>
     <string name="usage_pending">Dana yang masih dicadangkan</string>
     <string name="usage_failed">Saldo dan penggunaan tidak tersedia. Coba muat ulang.</string>
     <string name="usage_refresh">Muat ulang saldo dan penggunaan</string>
-    <string name="usage_loading">Memuat saldo dan penggunaan</string>
+    <string name="usage_loading">Memuat saldo dan penggunaan…</string>
     <string name="usage_close">Tutup</string>
     <string name="usage_prior">Dana yang masih dicadangkan untuk OpenRouter sejak sebelum hari ini (UTC)</string>
     <string name="usage_missing">Data tidak tersedia</string>
@@ -523,13 +523,13 @@
     <string name="mobile_otp">Kode dari email</string>
     <string name="mobile_code_help">Jika Anda menerima kode, masukkan di sini. Untuk meminta kode baru, pilih “Ubah email”, lalu “Kirim kode lewat email”.</string>
     <string name="mobile_invalid_email">Masukkan alamat email yang valid.</string>
-    <string name="mobile_code_uncertain">Kami belum dapat memastikan apakah kode sudah dikirim. Periksa email Anda atau minta kode baru.</string>
+    <string name="mobile_code_uncertain">Kami belum dapat memastikan apakah kode sudah dikirim. Periksa email Anda sebelum meminta kode baru.</string>
     <string name="mobile_change_email">Ubah email</string>
     <string name="mobile_sign_in">Masuk</string>
     <string name="mobile_send_code">Kirim kode lewat email</string>
     <string name="mobile_sign_in_again">Masuk lagi untuk melanjutkan chat</string>
     <string name="mobile_save_history">Percakapan otomatis disimpan di akun Anda. Penyimpanan ini wajib.</string>
-    <string name="mobile_allow_drafts">Kirim tugas desktop ke komputer penerima saya</string>
+    <string name="mobile_allow_drafts">Kirim tugas desktop sebagai draf ke komputer penerima saya</string>
     <string name="mobile_sign_out">Keluar</string>
     <string name="mobile_logout_confirmation">Hapus akun ini dari ponsel ini dan minta server mengakhiri sesi masuk ini?</string>
     <string name="mobile_logout_unconfirmed">Akun telah dihapus dari ponsel ini. Server tidak mengonfirmasi bahwa sesi berakhir.</string>
@@ -537,7 +537,7 @@
     <string name="mobile_logout_previous_unconfirmed">Server tidak mengonfirmasi bahwa sesi sebelumnya berakhir. Koneksi ini tetap ada di ponsel.</string>
     <string name="mobile_logout_replacement_retained">Koneksi ini masih tersimpan di ponsel. Periksa koneksi sebelum mencoba menghapusnya lagi.</string>
     <string name="mobile_erase_history">Hapus riwayat chat mandiri</string>
-    <string name="mobile_erase_history_confirm">Hapus permanen semua chat mandiri akun ini dari basis data chat aktif? Isi kotak masuk, catatan dompet, dan cadangan tidak ikut dihapus.</string>
+    <string name="mobile_erase_history_confirm">Hapus permanen semua chat mandiri di akun ini dari basis data chat yang sedang digunakan? Pesan di kotak masuk, catatan dompet, dan cadangan tidak ikut dihapus.</string>
     <string name="mobile_wait_for_turn">Tunggu hingga giliran ini selesai</string>
     <string name="mobile_auth_rate_limited">Terlalu banyak percobaan masuk. Tunggu sebelum mencoba lagi.</string>
     <string name="mobile_auth_unavailable">Layanan untuk masuk tidak tersedia. Coba lagi nanti.</string>
@@ -573,7 +573,7 @@
     <string name="notification_channel_blocking">Persetujuan dan pertanyaan</string>
     <string name="notification_channel_blocking_desc">Permintaan yang perlu segera dijawab</string>
     <string name="notification_channel_done">Pesan bot</string>
-    <string name="notification_channel_done_desc">Notifikasi berbunyi seperti pesan biasa saat bot membalas atau menyelesaikan giliran</string>
+    <string name="notification_channel_done_desc">Saat bot membalas atau menyelesaikan gilirannya, notifikasi muncul di layar dan berbunyi seperti pesan biasa</string>
     <string name="notification_channel_routine">Kegagalan rutinitas</string>
     <string name="notification_channel_routine_desc">Saat rutinitas terjadwal gagal</string>
     <string name="notification_channel_always_on">Koneksi latar belakang</string>
@@ -607,12 +607,12 @@
     <string name="ai_twin_semantic">Cari berdasarkan makna</string>
     <string name="ai_twin_draft">Buat draf dengan memori</string>
     <string name="ai_twin_disclosure">AI menggunakan %1$s (%2$s). Saat mencari, pertanyaan dari pelajaran yang Anda aktifkan dapat dibagikan kepada penyedia. Saat menyusun draf, jawaban yang sesuai dan kebiasaan menulis Anda juga dapat dibagikan.</string>
-    <string name="ai_twin_unavailable">Hubungkan melalui HTTPS atau Tailscale. Izinkan akses dari ponsel di komputer yang disandingkan, atau buat AI Twin di cloud pribadi Anda.</string>
+    <string name="ai_twin_unavailable">Hubungkan melalui HTTPS atau Tailscale. Izinkan akses dari ponsel di komputer yang disandingkan atau buat AI Twin di Cloud pribadi Anda.</string>
     <string name="ai_twin_failed">AI Twin tidak bisa menjawab. Muat ulang dan coba lagi.</string>
     <string name="ai_twin_refresh">Muat ulang</string>
     <string name="ai_twin_match">Pelajaran yang mungkin cocok</string>
     <string name="ai_twin_approved">Pelajaran yang disetujui</string>
-    <string name="ai_twin_scanning">Memeriksa pelajaran yang tersimpan. Coba cari lagi.</string>
+    <string name="ai_twin_scanning">Pelajaran yang tersimpan masih diperiksa. Coba cari lagi pelajaran tersebut.</string>
     <string name="ai_twin_workspace_changed">Ruang kerja berubah. Muat ulang dan coba lagi.</string>
     <string name="ai_twin_incomplete">Tidak semua pelajaran yang tersimpan berhasil diverifikasi.</string>
     <string name="ai_twin_missing">Tidak ada pelajaran yang cocok.</string>

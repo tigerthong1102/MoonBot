@@ -1,5 +1,5 @@
 {
-  "source": "c812389535b91123b46681b7f5b92a8beea9790c4caf74199e5e185c734bbb85",
+  "source": "e47e517c5d68f5d4041eb772222184eacd32f7160feefd2391314fe277074df6",
   "desktop": {
     "brand.slogan": "Sestavite svojo ekipo agentov umetne inteligence",
     "native.accountChat.deviceLogin": "Registracija ali prijava",
@@ -89,9 +89,9 @@
     "mobile_otp": "Koda iz e-pošte",
     "mobile_standalone_chat": "Klepet brez računalnika",
     "mobile_browser_unavailable": "Če želite odpreti klepet, namestite brskalnik.",
-    "mobile_code_uncertain": "Nismo mogli potrditi, da je bila koda poslana. Preverite e-pošto ali zahtevajte drugo kodo.",
+    "mobile_code_uncertain": "Nismo mogli potrditi, da je bila koda poslana. Preden zahtevate drugo kodo, preverite e-pošto.",
     "mobile_sign_in_again": "Za nadaljevanje klepeta se znova prijavite",
-    "mobile_allow_drafts": "Pošiljaj namizna opravila na moj ciljni računalnik",
+    "mobile_allow_drafts": "Pošiljaj namizna opravila kot osnutke na moj ciljni računalnik",
     "mobile_sign_out": "Odjava",
     "mobile_logout_confirmation": "Želite odstraniti ta uporabniški račun iz tega telefona in strežnik zaprositi, naj konča to prijavno sejo?",
     "mobile_logout_unconfirmed": "Uporabniški račun je bil odstranjen iz tega telefona. Strežnik ni potrdil, da se je seja končala.",
@@ -99,7 +99,7 @@
     "mobile_logout_previous_unconfirmed": "Strežnik ni potrdil, da se je prejšnja seja končala. Ta povezava ostaja v telefonu.",
     "mobile_logout_replacement_retained": "Ta povezava ostaja v telefonu. Preverite jo, preden jo znova poskusite odstraniti.",
     "mobile_erase_history": "Izbriši zgodovino v načinu »Klepet brez računalnika«",
-    "mobile_erase_history_confirm": "Želite trajno izbrisati vse klepete tega uporabniškega računa v načinu »Klepet brez računalnika« iz aktivne zbirke podatkov o klepetih? Izbris ne vpliva na razdelek »Prejeto«, zapise v denarnici ali varnostne kopije.",
+    "mobile_erase_history_confirm": "Želite trajno izbrisati vse klepete tega uporabniškega računa v načinu »Klepet brez računalnika« iz aktivne zbirke podatkov o klepetih? Sporočila v razdelku »Prejeto«, zapisi v denarnici in varnostne kopije se ne bodo izbrisali.",
     "mobile_wait_for_turn": "Počakajte, da se ta izmenjava sporočil konča",
     "mobile_auth_rate_limited": "Preveč poskusov prijave. Malo počakajte in poskusite znova.",
     "mobile_auth_unavailable": "Storitev za prijavo ni na voljo. Poskusite znova pozneje.",

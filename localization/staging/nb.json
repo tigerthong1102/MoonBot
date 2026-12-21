@@ -1,5 +1,5 @@
 {
-  "source": "c812389535b91123b46681b7f5b92a8beea9790c4caf74199e5e185c734bbb85",
+  "source": "e47e517c5d68f5d4041eb772222184eacd32f7160feefd2391314fe277074df6",
   "desktop": {
     "brand.slogan": "Sett sammen ditt eget KI-team",
     "native.accountChat.deviceLogin": "Opprett konto eller logg inn",
@@ -89,9 +89,9 @@
     "mobile_otp": "Kode fra e-posten",
     "mobile_standalone_chat": "Chatt uten datamaskin",
     "mobile_browser_unavailable": "Installer en nettleser for å åpne chatten.",
-    "mobile_code_uncertain": "Vi kunne ikke bekrefte at koden ble sendt. Sjekk e-posten din eller be om en ny kode.",
+    "mobile_code_uncertain": "Vi kunne ikke bekrefte at koden ble sendt. Sjekk e-posten din før du ber om en ny kode.",
     "mobile_sign_in_again": "Logg inn igjen for å fortsette samtalen",
-    "mobile_allow_drafts": "Send skrivebordsoppgaver til mottakermaskinen min",
+    "mobile_allow_drafts": "Send skrivebordsoppgaver som utkast til mottakermaskinen min",
     "mobile_sign_out": "Logg ut",
     "mobile_logout_confirmation": "Vil du fjerne denne kontoen fra denne telefonen og be serveren avslutte denne innloggingsøkten?",
     "mobile_logout_unconfirmed": "Kontoen er fjernet fra denne telefonen. Serveren har ikke bekreftet at økten er avsluttet.",
@@ -99,7 +99,7 @@
     "mobile_logout_previous_unconfirmed": "Serveren har ikke bekreftet at den forrige økten er avsluttet. Denne tilkoblingen er fortsatt på telefonen.",
     "mobile_logout_replacement_retained": "Denne tilkoblingen er fortsatt på telefonen. Sjekk den før du prøver å fjerne den igjen.",
     "mobile_erase_history": "Slett historikken for samtaler uten datamaskin",
-    "mobile_erase_history_confirm": "Vil du slette alle samtaler uten datamaskin for denne kontoen permanent fra den aktive samtaledatabasen? Dette påvirker ikke «Innboks», oppføringer i lommeboken eller sikkerhetskopier.",
+    "mobile_erase_history_confirm": "Vil du slette alle samtaler uten datamaskin for denne kontoen permanent fra den aktive samtaledatabasen? Meldinger i «Innboks», oppføringer i lommeboken og sikkerhetskopier blir ikke slettet.",
     "mobile_wait_for_turn": "Vent til denne runden i samtalen er over",
     "mobile_auth_rate_limited": "For mange innloggingsforsøk. Vent litt før du prøver igjen.",
     "mobile_auth_unavailable": "Innloggingstjenesten er ikke tilgjengelig. Prøv igjen senere.",

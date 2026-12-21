@@ -17,7 +17,7 @@ internal object ShareHandoff {
         val payload = withContext(Dispatchers.IO) {
             runCatching(copy).getOrElse { error ->
                 SharePayload.Failed(
-                    message = (error as? ShareLoadException)?.message
+                    message = (error as? ShareLoadException)?.notice
                         ?: SharePolicy.generic(),
                 )
             }

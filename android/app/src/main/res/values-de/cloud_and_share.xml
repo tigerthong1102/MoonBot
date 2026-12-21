@@ -4,10 +4,10 @@
     <string name="ui_desktop_idle">Im Leerlauf</string>
     <string name="ui_desktop_wait">Warten auf das nächste Bild…</string>
     <string name="ui_desktop_empty">Noch nichts anzuzeigen</string>
-    <string name="ui_desktop_reason">Der Bildschirm des Computers wird nur erfasst, während dieser Bot arbeitet.</string>
+    <string name="ui_desktop_reason">Nur während der Bot arbeitet, wird sein Bildschirm erfasst.</string>
     <string name="ui_desktop_open">Cloud-Desktop live öffnen</string>
     <string name="ui_desktop_title">Cloud-Desktop live öffnen?</string>
-    <string name="ui_desktop_control">Dieses Gerät erhält die volle Kontrolle über den Cloud-Computer und damit auch Zugriff auf alle dort angemeldeten Konten und Dienste.</string>
+    <string name="ui_desktop_control">Dieses Gerät erhält die volle Kontrolle über den Cloud-Computer und damit auch Zugriff auf alle dort angemeldeten Konten.</string>
     <string name="ui_desktop_access">Um den Cloud-Desktop per VNC zu steuern, erlaube diesem Gerät auf deinem Computer unter „Einstellungen“ → „Geräte“ den Zugriff auf den Cloud-Desktop.</string>
     <string name="ui_share_loading">Teilen wird vorbereitet…</string>
     <string name="ui_share_ready">Wähle ein Ziel</string>

@@ -38,12 +38,12 @@
     <string name="ai_twin_semantic">Tra cứu theo nghĩa</string>
     <string name="ai_twin_draft">Soạn nháp bằng bộ nhớ</string>
     <string name="ai_twin_disclosure">AI sử dụng %1$s (%2$s). Khi tra cứu, ứng dụng có thể chia sẻ câu hỏi trong các bài học bạn đã bật với nhà cung cấp. Khi soạn bản nháp, ứng dụng cũng có thể chia sẻ câu trả lời phù hợp và thói quen viết của bạn.</string>
-    <string name="ai_twin_unavailable">Kết nối qua HTTPS hoặc Tailscale. Trên máy tính đã ghép nối, hãy cho phép điện thoại truy cập. Bạn cũng có thể tạo AI Twin trên đám mây cá nhân.</string>
+    <string name="ai_twin_unavailable">Kết nối qua HTTPS hoặc Tailscale. Trên máy tính đã ghép nối, hãy cho phép điện thoại truy cập. Bạn cũng có thể tạo AI Twin trong Cloud cá nhân của mình.</string>
     <string name="ai_twin_failed">AI Twin chưa trả lời được. Hãy tải lại và thử lại.</string>
     <string name="ai_twin_refresh">Làm mới</string>
     <string name="ai_twin_match">Bài học có thể phù hợp</string>
     <string name="ai_twin_approved">Bài học đã duyệt</string>
-    <string name="ai_twin_scanning">Đang kiểm tra bài học đã lưu. Hãy tra cứu lại.</string>
+    <string name="ai_twin_scanning">Các bài học đã lưu vẫn đang được kiểm tra. Hãy tra cứu lại bài học.</string>
     <string name="ai_twin_workspace_changed">Không gian làm việc đã thay đổi. Hãy làm mới rồi thử lại.</string>
     <string name="ai_twin_incomplete">Chưa thể xác minh đầy đủ các bài học đã lưu.</string>
     <string name="ai_twin_missing">Không có bài học phù hợp.</string>
@@ -55,7 +55,7 @@
     <string name="settings_background_off">Bạn có thể nhận thông báo khi mở ứng dụng và trong chốc lát sau khi chuyển sang ứng dụng khác. Bật tùy chọn này để duy trì kết nối nền. Một thông báo có mức ưu tiên thấp sẽ luôn hiển thị và thiết bị có thể tốn pin hơn.</string>
     <string name="settings_connected">Máy tính này đã kết nối và phản hồi bình thường.</string>
     <string name="settings_connecting">StartupBot đang tự động thử kết nối đã lưu.</string>
-    <string name="settings_removed">Điện thoại này đã bị gỡ khỏi máy tính. Hãy ghép nối lại để tiếp tục sử dụng.</string>
+    <string name="settings_removed">Điện thoại này đã bị gỡ khỏi máy tính. Để kết nối lại, hãy ghép nối hai thiết bị.</string>
     <string name="settings_unpaired">Điện thoại này chưa ghép nối với máy tính nào.</string>
     <string name="settings_always_on">Bật</string>
     <string name="usage_plan_draft">Soạn phản hồi bằng hạn mức của gói</string>

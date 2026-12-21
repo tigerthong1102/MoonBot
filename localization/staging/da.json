@@ -1,5 +1,5 @@
 {
-  "source": "c812389535b91123b46681b7f5b92a8beea9790c4caf74199e5e185c734bbb85",
+  "source": "e47e517c5d68f5d4041eb772222184eacd32f7160feefd2391314fe277074df6",
   "desktop": {
     "brand.slogan": "Sammensæt dit eget AI-team",
     "native.accountChat.deviceLogin": "Opret en konto eller log ind",
@@ -89,9 +89,9 @@
     "mobile_otp": "Kode fra e-mail",
     "mobile_standalone_chat": "Chat uden computer",
     "mobile_browser_unavailable": "Installer en browser for at åbne chatten.",
-    "mobile_code_uncertain": "Vi kunne ikke bekræfte, at koden blev sendt. Tjek din e-mail, eller bed om en ny kode.",
+    "mobile_code_uncertain": "Vi kunne ikke bekræfte, at koden blev sendt. Tjek din e-mail, før du beder om en ny kode.",
     "mobile_sign_in_again": "Log ind igen for at chatte videre",
-    "mobile_allow_drafts": "Send desktopopgaver til min modtagercomputer",
+    "mobile_allow_drafts": "Send desktopopgaver som kladder til min modtagercomputer",
     "mobile_sign_out": "Log ud",
     "mobile_logout_confirmation": "Vil du fjerne denne konto fra telefonen og bede serveren afslutte den aktuelle loginsession?",
     "mobile_logout_unconfirmed": "Kontoen er fjernet fra denne telefon. Serveren har ikke bekræftet, at sessionen er afsluttet.",
@@ -99,7 +99,7 @@
     "mobile_logout_previous_unconfirmed": "Serveren har ikke bekræftet, at den forrige session er afsluttet. Denne forbindelse er stadig på telefonen.",
     "mobile_logout_replacement_retained": "Denne forbindelse er stadig på telefonen. Tjek den, før du prøver at fjerne den igen.",
     "mobile_erase_history": "Slet historikken for chats uden computer",
-    "mobile_erase_history_confirm": "Vil du permanent slette alle chats uden computer for denne konto fra den aktive chatdatabase? Det påvirker ikke »Indbakke«, posteringer i din digitale tegnebog eller sikkerhedskopier.",
+    "mobile_erase_history_confirm": "Vil du permanent slette alle chats uden computer for denne konto fra den aktive chatdatabase? Beskeder i »Indbakke«, posteringer i din digitale tegnebog og sikkerhedskopier bliver ikke slettet.",
     "mobile_wait_for_turn": "Vent, til denne runde i chatten er slut",
     "mobile_auth_rate_limited": "For mange loginforsøg. Vent lidt, før du prøver igen.",
     "mobile_auth_unavailable": "Logintjenesten er ikke tilgængelig. Prøv igen senere.",

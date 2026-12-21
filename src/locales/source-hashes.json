@@ -6694,7 +6694,11 @@
       "native.screen.paused": "574d2a086d4f718c8f912b841c7e37b0bf78a1292471a5de48e75cc23bc2181b",
       "native.screen.terminalOff": "b050af39d7f38a96e507550a46447691f1ed2fb644efe98270dd2a6c3861fd36",
       "native.screen.allowMac": "74b68c544e2e2760f8c58f3f07382856d992625e235dbafb50026d52bfb35273",
-      "native.screen.askTitle": "6830d23dba2178d3ba7d22bf8e45d3ff45a2f82c1618e1406770c08ff96b23ca"
+      "native.screen.askTitle": "6830d23dba2178d3ba7d22bf8e45d3ff45a2f82c1618e1406770c08ff96b23ca",
+      "kenGoal.company.homeServices": "9b56589b637c101608094105b7c460f1c99100369e6e21d9731e3d582f63862f",
+      "kenGoal.company.unknown": "42ebd6c8ac2a3ab95b2c72321955150f2e6510131db9074e7a273f196438ba31",
+      "kenGoal.company.useBusiness": "d5f9db564f05620b2771453872c39e9964ff045622b8d3e3aaeff05b2feac1a8",
+      "kenGoal.company.nonprofit": "1bb6bf8f56fb1f1dacf35bef8f97d417c4216aa57cdc45978559f3374fd898bb"
     },
     "es": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -15173,7 +15177,11 @@
       "native.screen.paused": "574d2a086d4f718c8f912b841c7e37b0bf78a1292471a5de48e75cc23bc2181b",
       "native.screen.terminalOff": "b050af39d7f38a96e507550a46447691f1ed2fb644efe98270dd2a6c3861fd36",
       "native.screen.allowMac": "74b68c544e2e2760f8c58f3f07382856d992625e235dbafb50026d52bfb35273",
-      "native.screen.askTitle": "6830d23dba2178d3ba7d22bf8e45d3ff45a2f82c1618e1406770c08ff96b23ca"
+      "native.screen.askTitle": "6830d23dba2178d3ba7d22bf8e45d3ff45a2f82c1618e1406770c08ff96b23ca",
+      "kenGoal.company.homeServices": "9b56589b637c101608094105b7c460f1c99100369e6e21d9731e3d582f63862f",
+      "kenGoal.company.nonprofit": "1bb6bf8f56fb1f1dacf35bef8f97d417c4216aa57cdc45978559f3374fd898bb",
+      "kenGoal.company.unknown": "42ebd6c8ac2a3ab95b2c72321955150f2e6510131db9074e7a273f196438ba31",
+      "kenGoal.company.useBusiness": "d5f9db564f05620b2771453872c39e9964ff045622b8d3e3aaeff05b2feac1a8"
     },
     "fa": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -19046,7 +19054,11 @@
       "native.screen.paused": "574d2a086d4f718c8f912b841c7e37b0bf78a1292471a5de48e75cc23bc2181b",
       "native.screen.terminalOff": "b050af39d7f38a96e507550a46447691f1ed2fb644efe98270dd2a6c3861fd36",
       "native.screen.allowMac": "74b68c544e2e2760f8c58f3f07382856d992625e235dbafb50026d52bfb35273",
-      "native.screen.askTitle": "6830d23dba2178d3ba7d22bf8e45d3ff45a2f82c1618e1406770c08ff96b23ca"
+      "native.screen.askTitle": "6830d23dba2178d3ba7d22bf8e45d3ff45a2f82c1618e1406770c08ff96b23ca",
+      "kenGoal.company.homeServices": "9b56589b637c101608094105b7c460f1c99100369e6e21d9731e3d582f63862f",
+      "kenGoal.company.nonprofit": "1bb6bf8f56fb1f1dacf35bef8f97d417c4216aa57cdc45978559f3374fd898bb",
+      "kenGoal.company.unknown": "42ebd6c8ac2a3ab95b2c72321955150f2e6510131db9074e7a273f196438ba31",
+      "kenGoal.company.useBusiness": "d5f9db564f05620b2771453872c39e9964ff045622b8d3e3aaeff05b2feac1a8"
     },
     "fr": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -25282,7 +25294,11 @@
       "native.screen.paused": "574d2a086d4f718c8f912b841c7e37b0bf78a1292471a5de48e75cc23bc2181b",
       "native.screen.terminalOff": "b050af39d7f38a96e507550a46447691f1ed2fb644efe98270dd2a6c3861fd36",
       "native.screen.allowMac": "74b68c544e2e2760f8c58f3f07382856d992625e235dbafb50026d52bfb35273",
-      "native.screen.askTitle": "6830d23dba2178d3ba7d22bf8e45d3ff45a2f82c1618e1406770c08ff96b23ca"
+      "native.screen.askTitle": "6830d23dba2178d3ba7d22bf8e45d3ff45a2f82c1618e1406770c08ff96b23ca",
+      "kenGoal.company.homeServices": "9b56589b637c101608094105b7c460f1c99100369e6e21d9731e3d582f63862f",
+      "kenGoal.company.nonprofit": "1bb6bf8f56fb1f1dacf35bef8f97d417c4216aa57cdc45978559f3374fd898bb",
+      "kenGoal.company.unknown": "42ebd6c8ac2a3ab95b2c72321955150f2e6510131db9074e7a273f196438ba31",
+      "kenGoal.company.useBusiness": "d5f9db564f05620b2771453872c39e9964ff045622b8d3e3aaeff05b2feac1a8"
     },
     "hi": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -31375,7 +31391,11 @@
       "native.screen.paused": "574d2a086d4f718c8f912b841c7e37b0bf78a1292471a5de48e75cc23bc2181b",
       "native.screen.terminalOff": "b050af39d7f38a96e507550a46447691f1ed2fb644efe98270dd2a6c3861fd36",
       "native.screen.allowMac": "74b68c544e2e2760f8c58f3f07382856d992625e235dbafb50026d52bfb35273",
-      "native.screen.askTitle": "6830d23dba2178d3ba7d22bf8e45d3ff45a2f82c1618e1406770c08ff96b23ca"
+      "native.screen.askTitle": "6830d23dba2178d3ba7d22bf8e45d3ff45a2f82c1618e1406770c08ff96b23ca",
+      "kenGoal.company.homeServices": "9b56589b637c101608094105b7c460f1c99100369e6e21d9731e3d582f63862f",
+      "kenGoal.company.nonprofit": "1bb6bf8f56fb1f1dacf35bef8f97d417c4216aa57cdc45978559f3374fd898bb",
+      "kenGoal.company.unknown": "42ebd6c8ac2a3ab95b2c72321955150f2e6510131db9074e7a273f196438ba31",
+      "kenGoal.company.useBusiness": "d5f9db564f05620b2771453872c39e9964ff045622b8d3e3aaeff05b2feac1a8"
     },
     "id": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -45597,7 +45617,11 @@
       "cloudWork.line": "d3f7faadb7635cc4151cbf898265f0f27a36644df3911bf2f94a927cdd2763ba",
       "usageMeter.err.trialCharge": "a1bc2458cb298a7b50c120960758d4a64bf633b2aef0a35536e2022aeb5e280b",
       "whatsNew.team.picture": "2c906d919fc2360d5c53ee8eacbf3ef3f6454f9a03d5588587c8fd03d0ed3c40",
-      "cloudWelcome.invite.body": "fd1036245d07090b4e21c07597b75567ba6c14359fac74a44c47e7ffc5724721"
+      "cloudWelcome.invite.body": "fd1036245d07090b4e21c07597b75567ba6c14359fac74a44c47e7ffc5724721",
+      "kenGoal.company.homeServices": "9b56589b637c101608094105b7c460f1c99100369e6e21d9731e3d582f63862f",
+      "kenGoal.company.nonprofit": "1bb6bf8f56fb1f1dacf35bef8f97d417c4216aa57cdc45978559f3374fd898bb",
+      "kenGoal.company.useBusiness": "d5f9db564f05620b2771453872c39e9964ff045622b8d3e3aaeff05b2feac1a8",
+      "kenGoal.company.unknown": "42ebd6c8ac2a3ab95b2c72321955150f2e6510131db9074e7a273f196438ba31"
     },
     "it": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -60006,7 +60030,11 @@
       "mobileChat.turn_changed": "df5af068283f42fef1ba7ffddf8f02e4c06a2bd3db29acffe537fccc603a0d62",
       "cloudWork.line": "d3f7faadb7635cc4151cbf898265f0f27a36644df3911bf2f94a927cdd2763ba",
       "usageMeter.err.trialCharge": "a1bc2458cb298a7b50c120960758d4a64bf633b2aef0a35536e2022aeb5e280b",
-      "cloudWelcome.invite.body": "fd1036245d07090b4e21c07597b75567ba6c14359fac74a44c47e7ffc5724721"
+      "cloudWelcome.invite.body": "fd1036245d07090b4e21c07597b75567ba6c14359fac74a44c47e7ffc5724721",
+      "kenGoal.company.nonprofit": "1bb6bf8f56fb1f1dacf35bef8f97d417c4216aa57cdc45978559f3374fd898bb",
+      "kenGoal.company.unknown": "42ebd6c8ac2a3ab95b2c72321955150f2e6510131db9074e7a273f196438ba31",
+      "kenGoal.company.useBusiness": "d5f9db564f05620b2771453872c39e9964ff045622b8d3e3aaeff05b2feac1a8",
+      "kenGoal.company.homeServices": "9b56589b637c101608094105b7c460f1c99100369e6e21d9731e3d582f63862f"
     },
     "ja": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -74246,7 +74274,11 @@
       "cloudSignIn.superGrok": "3a6c7fd3b9edc784056c307ba2823e556eff334bf0fa882f9ef4936e31d1003c",
       "cloudSignIn.superGrokHint": "dc9a6c3c0cad8efda4f265c66241b8b98c64a9983ae0b645a28c680706a82429",
       "usageMeter.err.trialCharge": "a1bc2458cb298a7b50c120960758d4a64bf633b2aef0a35536e2022aeb5e280b",
-      "cloudWelcome.invite.body": "fd1036245d07090b4e21c07597b75567ba6c14359fac74a44c47e7ffc5724721"
+      "cloudWelcome.invite.body": "fd1036245d07090b4e21c07597b75567ba6c14359fac74a44c47e7ffc5724721",
+      "kenGoal.company.homeServices": "9b56589b637c101608094105b7c460f1c99100369e6e21d9731e3d582f63862f",
+      "kenGoal.company.nonprofit": "1bb6bf8f56fb1f1dacf35bef8f97d417c4216aa57cdc45978559f3374fd898bb",
+      "kenGoal.company.unknown": "42ebd6c8ac2a3ab95b2c72321955150f2e6510131db9074e7a273f196438ba31",
+      "kenGoal.company.useBusiness": "d5f9db564f05620b2771453872c39e9964ff045622b8d3e3aaeff05b2feac1a8"
     },
     "ko": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -83866,7 +83898,11 @@
       "native.screen.paused": "574d2a086d4f718c8f912b841c7e37b0bf78a1292471a5de48e75cc23bc2181b",
       "native.screen.terminalOff": "b050af39d7f38a96e507550a46447691f1ed2fb644efe98270dd2a6c3861fd36",
       "native.screen.allowMac": "74b68c544e2e2760f8c58f3f07382856d992625e235dbafb50026d52bfb35273",
-      "native.screen.askTitle": "6830d23dba2178d3ba7d22bf8e45d3ff45a2f82c1618e1406770c08ff96b23ca"
+      "native.screen.askTitle": "6830d23dba2178d3ba7d22bf8e45d3ff45a2f82c1618e1406770c08ff96b23ca",
+      "kenGoal.company.homeServices": "9b56589b637c101608094105b7c460f1c99100369e6e21d9731e3d582f63862f",
+      "kenGoal.company.nonprofit": "1bb6bf8f56fb1f1dacf35bef8f97d417c4216aa57cdc45978559f3374fd898bb",
+      "kenGoal.company.unknown": "42ebd6c8ac2a3ab95b2c72321955150f2e6510131db9074e7a273f196438ba31",
+      "kenGoal.company.useBusiness": "d5f9db564f05620b2771453872c39e9964ff045622b8d3e3aaeff05b2feac1a8"
     },
     "pl": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -92988,7 +93024,11 @@
       "native.screen.paused": "574d2a086d4f718c8f912b841c7e37b0bf78a1292471a5de48e75cc23bc2181b",
       "native.screen.terminalOff": "b050af39d7f38a96e507550a46447691f1ed2fb644efe98270dd2a6c3861fd36",
       "native.screen.allowMac": "74b68c544e2e2760f8c58f3f07382856d992625e235dbafb50026d52bfb35273",
-      "native.screen.askTitle": "6830d23dba2178d3ba7d22bf8e45d3ff45a2f82c1618e1406770c08ff96b23ca"
+      "native.screen.askTitle": "6830d23dba2178d3ba7d22bf8e45d3ff45a2f82c1618e1406770c08ff96b23ca",
+      "kenGoal.company.homeServices": "9b56589b637c101608094105b7c460f1c99100369e6e21d9731e3d582f63862f",
+      "kenGoal.company.unknown": "42ebd6c8ac2a3ab95b2c72321955150f2e6510131db9074e7a273f196438ba31",
+      "kenGoal.company.useBusiness": "d5f9db564f05620b2771453872c39e9964ff045622b8d3e3aaeff05b2feac1a8",
+      "kenGoal.company.nonprofit": "1bb6bf8f56fb1f1dacf35bef8f97d417c4216aa57cdc45978559f3374fd898bb"
     },
     "pt-br": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -107821,7 +107861,11 @@
       "mobileChat.request_attempt_expired": "eaeaa2e4d0f063eac3ff2cc2ab7258eb757c9f044c19111cde6070e036d13876",
       "mobileChat.turn_changed": "df5af068283f42fef1ba7ffddf8f02e4c06a2bd3db29acffe537fccc603a0d62",
       "cloudWork.line": "d3f7faadb7635cc4151cbf898265f0f27a36644df3911bf2f94a927cdd2763ba",
-      "usageMeter.err.trialCharge": "a1bc2458cb298a7b50c120960758d4a64bf633b2aef0a35536e2022aeb5e280b"
+      "usageMeter.err.trialCharge": "a1bc2458cb298a7b50c120960758d4a64bf633b2aef0a35536e2022aeb5e280b",
+      "kenGoal.company.homeServices": "9b56589b637c101608094105b7c460f1c99100369e6e21d9731e3d582f63862f",
+      "kenGoal.company.nonprofit": "1bb6bf8f56fb1f1dacf35bef8f97d417c4216aa57cdc45978559f3374fd898bb",
+      "kenGoal.company.unknown": "42ebd6c8ac2a3ab95b2c72321955150f2e6510131db9074e7a273f196438ba31",
+      "kenGoal.company.useBusiness": "d5f9db564f05620b2771453872c39e9964ff045622b8d3e3aaeff05b2feac1a8"
     },
     "ru": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -117000,7 +117044,11 @@
       "native.screen.paused": "574d2a086d4f718c8f912b841c7e37b0bf78a1292471a5de48e75cc23bc2181b",
       "native.screen.terminalOff": "b050af39d7f38a96e507550a46447691f1ed2fb644efe98270dd2a6c3861fd36",
       "native.screen.allowMac": "74b68c544e2e2760f8c58f3f07382856d992625e235dbafb50026d52bfb35273",
-      "native.screen.askTitle": "6830d23dba2178d3ba7d22bf8e45d3ff45a2f82c1618e1406770c08ff96b23ca"
+      "native.screen.askTitle": "6830d23dba2178d3ba7d22bf8e45d3ff45a2f82c1618e1406770c08ff96b23ca",
+      "kenGoal.company.homeServices": "9b56589b637c101608094105b7c460f1c99100369e6e21d9731e3d582f63862f",
+      "kenGoal.company.nonprofit": "1bb6bf8f56fb1f1dacf35bef8f97d417c4216aa57cdc45978559f3374fd898bb",
+      "kenGoal.company.unknown": "42ebd6c8ac2a3ab95b2c72321955150f2e6510131db9074e7a273f196438ba31",
+      "kenGoal.company.useBusiness": "d5f9db564f05620b2771453872c39e9964ff045622b8d3e3aaeff05b2feac1a8"
     },
     "th": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -130609,7 +130657,11 @@
       "cloudSignIn.superGrokHint": "dc9a6c3c0cad8efda4f265c66241b8b98c64a9983ae0b645a28c680706a82429",
       "usageMeter.err.trialCharge": "a1bc2458cb298a7b50c120960758d4a64bf633b2aef0a35536e2022aeb5e280b",
       "whatsNew.team.picture": "2c906d919fc2360d5c53ee8eacbf3ef3f6454f9a03d5588587c8fd03d0ed3c40",
-      "cloudWelcome.invite.body": "fd1036245d07090b4e21c07597b75567ba6c14359fac74a44c47e7ffc5724721"
+      "cloudWelcome.invite.body": "fd1036245d07090b4e21c07597b75567ba6c14359fac74a44c47e7ffc5724721",
+      "kenGoal.company.homeServices": "9b56589b637c101608094105b7c460f1c99100369e6e21d9731e3d582f63862f",
+      "kenGoal.company.nonprofit": "1bb6bf8f56fb1f1dacf35bef8f97d417c4216aa57cdc45978559f3374fd898bb",
+      "kenGoal.company.unknown": "42ebd6c8ac2a3ab95b2c72321955150f2e6510131db9074e7a273f196438ba31",
+      "kenGoal.company.useBusiness": "d5f9db564f05620b2771453872c39e9964ff045622b8d3e3aaeff05b2feac1a8"
     },
     "tr": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -138748,7 +138800,11 @@
       "native.screen.paused": "574d2a086d4f718c8f912b841c7e37b0bf78a1292471a5de48e75cc23bc2181b",
       "native.screen.terminalOff": "b050af39d7f38a96e507550a46447691f1ed2fb644efe98270dd2a6c3861fd36",
       "native.screen.allowMac": "74b68c544e2e2760f8c58f3f07382856d992625e235dbafb50026d52bfb35273",
-      "native.screen.askTitle": "6830d23dba2178d3ba7d22bf8e45d3ff45a2f82c1618e1406770c08ff96b23ca"
+      "native.screen.askTitle": "6830d23dba2178d3ba7d22bf8e45d3ff45a2f82c1618e1406770c08ff96b23ca",
+      "kenGoal.company.homeServices": "9b56589b637c101608094105b7c460f1c99100369e6e21d9731e3d582f63862f",
+      "kenGoal.company.nonprofit": "1bb6bf8f56fb1f1dacf35bef8f97d417c4216aa57cdc45978559f3374fd898bb",
+      "kenGoal.company.unknown": "42ebd6c8ac2a3ab95b2c72321955150f2e6510131db9074e7a273f196438ba31",
+      "kenGoal.company.useBusiness": "d5f9db564f05620b2771453872c39e9964ff045622b8d3e3aaeff05b2feac1a8"
     },
     "uk": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -145242,7 +145298,11 @@
       "native.screen.paused": "574d2a086d4f718c8f912b841c7e37b0bf78a1292471a5de48e75cc23bc2181b",
       "native.screen.terminalOff": "b050af39d7f38a96e507550a46447691f1ed2fb644efe98270dd2a6c3861fd36",
       "native.screen.allowMac": "74b68c544e2e2760f8c58f3f07382856d992625e235dbafb50026d52bfb35273",
-      "native.screen.askTitle": "6830d23dba2178d3ba7d22bf8e45d3ff45a2f82c1618e1406770c08ff96b23ca"
+      "native.screen.askTitle": "6830d23dba2178d3ba7d22bf8e45d3ff45a2f82c1618e1406770c08ff96b23ca",
+      "kenGoal.company.homeServices": "9b56589b637c101608094105b7c460f1c99100369e6e21d9731e3d582f63862f",
+      "kenGoal.company.nonprofit": "1bb6bf8f56fb1f1dacf35bef8f97d417c4216aa57cdc45978559f3374fd898bb",
+      "kenGoal.company.unknown": "42ebd6c8ac2a3ab95b2c72321955150f2e6510131db9074e7a273f196438ba31",
+      "kenGoal.company.useBusiness": "d5f9db564f05620b2771453872c39e9964ff045622b8d3e3aaeff05b2feac1a8"
     },
     "vi": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -160037,7 +160097,11 @@
       "mobileChat.request_attempt_expired": "eaeaa2e4d0f063eac3ff2cc2ab7258eb757c9f044c19111cde6070e036d13876",
       "mobileChat.turn_changed": "df5af068283f42fef1ba7ffddf8f02e4c06a2bd3db29acffe537fccc603a0d62",
       "cloudWork.line": "d3f7faadb7635cc4151cbf898265f0f27a36644df3911bf2f94a927cdd2763ba",
-      "usageMeter.err.trialCharge": "a1bc2458cb298a7b50c120960758d4a64bf633b2aef0a35536e2022aeb5e280b"
+      "usageMeter.err.trialCharge": "a1bc2458cb298a7b50c120960758d4a64bf633b2aef0a35536e2022aeb5e280b",
+      "kenGoal.company.homeServices": "9b56589b637c101608094105b7c460f1c99100369e6e21d9731e3d582f63862f",
+      "kenGoal.company.nonprofit": "1bb6bf8f56fb1f1dacf35bef8f97d417c4216aa57cdc45978559f3374fd898bb",
+      "kenGoal.company.unknown": "42ebd6c8ac2a3ab95b2c72321955150f2e6510131db9074e7a273f196438ba31",
+      "kenGoal.company.useBusiness": "d5f9db564f05620b2771453872c39e9964ff045622b8d3e3aaeff05b2feac1a8"
     },
     "zh": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -173805,7 +173869,11 @@
       "cloudSignIn.superGrok": "3a6c7fd3b9edc784056c307ba2823e556eff334bf0fa882f9ef4936e31d1003c",
       "cloudSignIn.superGrokHint": "dc9a6c3c0cad8efda4f265c66241b8b98c64a9983ae0b645a28c680706a82429",
       "usageMeter.err.trialCharge": "a1bc2458cb298a7b50c120960758d4a64bf633b2aef0a35536e2022aeb5e280b",
-      "cloudWelcome.invite.body": "fd1036245d07090b4e21c07597b75567ba6c14359fac74a44c47e7ffc5724721"
+      "cloudWelcome.invite.body": "fd1036245d07090b4e21c07597b75567ba6c14359fac74a44c47e7ffc5724721",
+      "kenGoal.company.homeServices": "9b56589b637c101608094105b7c460f1c99100369e6e21d9731e3d582f63862f",
+      "kenGoal.company.nonprofit": "1bb6bf8f56fb1f1dacf35bef8f97d417c4216aa57cdc45978559f3374fd898bb",
+      "kenGoal.company.unknown": "42ebd6c8ac2a3ab95b2c72321955150f2e6510131db9074e7a273f196438ba31",
+      "kenGoal.company.useBusiness": "d5f9db564f05620b2771453872c39e9964ff045622b8d3e3aaeff05b2feac1a8"
     },
     "zh-tw": {
       "brand.slogan": "ed684463a584aa3567fe73b5077ab5592e55ce584c84242f4406cb38b7ee11fc",
@@ -188281,7 +188349,11 @@
       "mobileChat.turn_changed": "df5af068283f42fef1ba7ffddf8f02e4c06a2bd3db29acffe537fccc603a0d62",
       "cloudWork.line": "d3f7faadb7635cc4151cbf898265f0f27a36644df3911bf2f94a927cdd2763ba",
       "usageMeter.err.trialCharge": "a1bc2458cb298a7b50c120960758d4a64bf633b2aef0a35536e2022aeb5e280b",
-      "cloudWelcome.invite.body": "fd1036245d07090b4e21c07597b75567ba6c14359fac74a44c47e7ffc5724721"
+      "cloudWelcome.invite.body": "fd1036245d07090b4e21c07597b75567ba6c14359fac74a44c47e7ffc5724721",
+      "kenGoal.company.homeServices": "9b56589b637c101608094105b7c460f1c99100369e6e21d9731e3d582f63862f",
+      "kenGoal.company.nonprofit": "1bb6bf8f56fb1f1dacf35bef8f97d417c4216aa57cdc45978559f3374fd898bb",
+      "kenGoal.company.unknown": "42ebd6c8ac2a3ab95b2c72321955150f2e6510131db9074e7a273f196438ba31",
+      "kenGoal.company.useBusiness": "d5f9db564f05620b2771453872c39e9964ff045622b8d3e3aaeff05b2feac1a8"
     }
   }
 }

@@ -18,13 +18,13 @@
     <string name="ui_thread_untitled">未命名对话</string>
     <string name="ui_run_deleted">已删除的智能体</string>
     <string name="ui_run_maus">这台电脑</string>
-    <string name="ui_run_cloud">云端虚拟机</string>
+    <string name="ui_run_cloud">Cloud 虚拟机</string>
     <string name="ui_run_paused">已暂停</string>
     <string name="ui_run_needs_you">待你处理</string>
     <string name="ui_run_completed">已完成</string>
     <string name="ui_run_maus_note">使用已配对电脑上为此智能体选定的模型和电脑设置。</string>
     <string name="ui_run_cloud_note">智能体及其工具在专属 Box 虚拟机中运行。每次运行时，虚拟机会自动唤醒。请保持 StartupBot 运行，以便调度程序启动任务。</string>
-    <string name="ui_run_blocked_note">已保留原来的云端虚拟机选项。只有在已配对的电脑上配置好 Box API 密钥并有可用的 Box 智能体后，任务才能运行。</string>
+    <string name="ui_run_blocked_note">已保留原来的 Cloud 虚拟机选项。只有在已配对的电脑上配置好 Box API 密钥并有可用的 Box 智能体后，任务才能运行。</string>
     <string name="ui_run_limit">最长 %1$s 分钟</string>
     <string name="ui_run_limit_info">可选。每次运行达到时限后会自动停止。此设置不会改变例行任务的运行频率。</string>
     <string name="ui_desktop_browser">这台手机上没有可用于打开云桌面的浏览器。</string>

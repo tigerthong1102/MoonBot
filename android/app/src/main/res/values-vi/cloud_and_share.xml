@@ -8,7 +8,7 @@
     <string name="ui_desktop_open">Mở màn hình trực tiếp của máy tính trên đám mây</string>
     <string name="ui_desktop_title">Mở màn hình trực tiếp của máy tính trên đám mây?</string>
     <string name="ui_desktop_control">Thiết bị này sẽ có toàn quyền điều khiển máy tính trên đám mây, kể cả quyền truy cập mọi tài khoản đang đăng nhập trên máy tính đó.</string>
-    <string name="ui_desktop_access">Để điều khiển máy tính trên đám mây qua VNC, hãy vào Cài đặt → Thiết bị trên máy tính và bật quyền truy cập cho thiết bị này.</string>
+    <string name="ui_desktop_access">Để điều khiển qua VNC, hãy mở Cài đặt → Thiết bị trên máy tính rồi cho phép thiết bị này truy cập máy tính trên đám mây.</string>
     <string name="ui_share_loading">Đang chuẩn bị nội dung chia sẻ…</string>
     <string name="ui_share_ready">Chọn nơi gửi nội dung</string>
     <string name="ui_share_sending">Đang gửi…</string>

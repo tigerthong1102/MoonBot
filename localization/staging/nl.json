@@ -1,5 +1,5 @@
 {
-  "source": "c812389535b91123b46681b7f5b92a8beea9790c4caf74199e5e185c734bbb85",
+  "source": "e47e517c5d68f5d4041eb772222184eacd32f7160feefd2391314fe277074df6",
   "desktop": {
     "brand.slogan": "Stel je eigen AI-team samen",
     "native.accountChat.deviceLogin": "Account aanmaken of inloggen",
@@ -89,9 +89,9 @@
     "mobile_otp": "Code uit de e-mail",
     "mobile_standalone_chat": "Chatten zonder computer",
     "mobile_browser_unavailable": "Installeer een browser om de chat te openen.",
-    "mobile_code_uncertain": "We konden niet bevestigen dat de code is verstuurd. Controleer je e-mail of vraag een nieuwe code aan.",
+    "mobile_code_uncertain": "We konden niet bevestigen dat de code is verstuurd. Controleer je e-mail voordat je een nieuwe code aanvraagt.",
     "mobile_sign_in_again": "Log opnieuw in om verder te chatten",
-    "mobile_allow_drafts": "Desktoptaken naar mijn doelcomputer sturen",
+    "mobile_allow_drafts": "Desktoptaken als concepten naar mijn doelcomputer sturen",
     "mobile_sign_out": "Uitloggen",
     "mobile_logout_confirmation": "Wil je dit account van deze telefoon verwijderen en de server vragen om deze inlogsessie te beëindigen?",
     "mobile_logout_unconfirmed": "Het account is van deze telefoon verwijderd. De server heeft niet bevestigd dat de sessie is beëindigd.",
@@ -99,7 +99,7 @@
     "mobile_logout_previous_unconfirmed": "De server heeft niet bevestigd dat de vorige sessie is beëindigd. Deze verbinding staat nog op de telefoon.",
     "mobile_logout_replacement_retained": "Deze verbinding staat nog op de telefoon. Controleer de verbinding voordat je die opnieuw probeert te verwijderen.",
     "mobile_erase_history": "Geschiedenis van chats zonder computer wissen",
-    "mobile_erase_history_confirm": "Wil je alle chats zonder computer van dit account definitief uit de actieve chatdatabase wissen? ‘Postvak in’, je walletgegevens en back-ups blijven ongewijzigd.",
+    "mobile_erase_history_confirm": "Wil je alle chats zonder computer van dit account definitief uit de actieve chatdatabase wissen? Berichten in ‘Postvak in’, de vermeldingen in je wallet en back-ups worden niet gewist.",
     "mobile_wait_for_turn": "Wacht tot deze gespreksronde is afgerond",
     "mobile_auth_rate_limited": "Je hebt te vaak geprobeerd in te loggen. Wacht even en probeer het opnieuw.",
     "mobile_auth_unavailable": "De inlogservice is niet beschikbaar. Probeer het later opnieuw.",

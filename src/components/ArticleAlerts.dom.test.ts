@@ -66,6 +66,8 @@ it("only the explicit save requests OS permission, independent of activity conse
   click(".ui-button-primary");
   expect(permission).toHaveBeenCalledTimes(1);
   expect(save).toHaveBeenCalledWith("save", {
+    questions: false,
+    less: [],
     alerts: true,
     learn: false,
     measure: false,
@@ -126,4 +128,35 @@ it("drops replies from an old account and links from the wrong origin or edition
   await tick(60000);
   expect(discovery).toHaveBeenCalledTimes(3);
   expect(banner()).toBeNull();
+});
+
+it("presents only reviewed hints to an AI Twin owner and never silently edits their draft", async () => {
+  const { TwinSuggestions } = await import("./TwinSuggestions");
+  discovery.mockResolvedValueOnce({
+    ids: ["margin", "margin", "evil.id"],
+    style: "Never use this",
+    text: "Never use this",
+  });
+  const onChange = vi.fn();
+  const render = (value: string, limit = 2000) =>
+    act(() => root.render(createElement(TwinSuggestions, { value, limit, onChange, disabled: false })));
+  render("Keep this");
+  expect(discovery).not.toHaveBeenCalled();
+  await act(async () => {
+    host.querySelector("button")!.click();
+  });
+  expect(discovery).toHaveBeenCalledWith({ action: "ideas" });
+  expect(host.textContent).not.toContain("Never use this");
+  expect(host.querySelectorAll("button")).toHaveLength(2);
+  expect(onChange).not.toHaveBeenCalled();
+  act(() => host.querySelectorAll("button")[1].click());
+  expect(onChange).toHaveBeenCalledTimes(1);
+  const draft = onChange.mock.calls[0][0];
+  expect(draft).toMatch(/^Keep this\nWhen I ask about sales/);
+  render(draft);
+  expect(host.querySelectorAll("button")[1].disabled).toBe(true);
+  render("Keep this", 9);
+  expect(host.querySelectorAll("button")[1].disabled).toBe(true);
+  act(() => change());
+  expect(host.querySelectorAll("button")).toHaveLength(1);
 });

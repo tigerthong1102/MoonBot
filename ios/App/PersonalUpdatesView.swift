@@ -75,7 +75,14 @@ private struct UpdateList: View {
                     Text(copy("News","Tin tức")).tag("news")
                 }.pickerStyle(.segmented)
                 if site == "blog", let tip = snapshot.tip {
-                    DisclosureGroup(copy("Tip for you","Mẹo cho bạn")) { Text(tip).font(.subheadline) }
+                    DisclosureGroup(copy("Tip for you","Mẹo cho bạn")) {
+                        Text(tip).font(.subheadline).textSelection(.enabled)
+                        if snapshot.settings.questions == true {
+                            Button(copy("Copy tip for AI Twin", "Sao chép gợi ý cho AI Twin")) {
+                                UIPasteboard.general.string = tip
+                            }.buttonStyle(.borderless)
+                        }
+                    }
                 }
                 ForEach(site == "blog" ? snapshot.blog : snapshot.news, id: \.href) { item in
                     if let url = URL(string: item.href), url.scheme == "https", url.host == "\(site).startupbot.ai",
@@ -87,11 +94,22 @@ private struct UpdateList: View {
                                 Task {
                                     try? await session.mobileAccountRequest(connectionID: connectionID) { client in
                                         try await client.changeUpdates(snapshot, action: "signal", topic: item.topic)
+                                        if consent.measure, let stamp = item.guide {
+                                            try await client.changeUpdates(snapshot, action: "guide", guide: stamp, language: language)
+                                        }
                                     }
                                 }
                             }
                             openURL(url)
                         }.foregroundStyle(.primary).lineLimit(2).font(.subheadline)
+                        .contextMenu {
+                            if snapshot.settings.enabled, let label = snapshot.topics[item.topic] {
+                                Text(label + " · " + (item.reason == "activity" ? copy("Recent activity","Hoạt động gần đây") : item.reason == "follow" ? copy("Following","Đang theo dõi") : item.reason == "explore" ? copy("Discover","Khám phá") : copy("Recent","Mới đăng")))
+                                Button(copy("More like this","Xem thêm")) { adjust(snapshot.settings, item.topic, 1) }
+                                Button(copy("Less like this","Xem ít hơn")) { adjust(snapshot.settings, item.topic, 3) }
+                                Button(copy("Hide topic","Ẩn chủ đề")) { adjust(snapshot.settings, item.topic, 2) }
+                            }
+                        }
                     }
                 }
                 Button {
@@ -103,8 +121,9 @@ private struct UpdateList: View {
                     Section(copy("Topics on this account","Chủ đề của tài khoản")) {
                         ForEach(snapshot.topics.keys.sorted(), id: \.self) { topic in
                             Picker(snapshot.topics[topic] ?? topic, selection: Binding(get: {
-                                preferences.follow.contains(topic) ? 1 : preferences.mute.contains(topic) ? 2 : 0
+                                preferences.follow.contains(topic) ? 1 : preferences.mute.contains(topic) ? 2 : preferences.less?.contains(topic) == true ? 3 : 0
                             }, set: { value in
+                                edit?.less = (preferences.less ?? []).filter { $0 != topic } + (value == 3 ? [topic] : [])
                                 edit?.follow.removeAll { $0 == topic }
                                 edit?.mute.removeAll { $0 == topic }
                                 if value == 1 { edit?.follow.append(topic) }
@@ -113,6 +132,7 @@ private struct UpdateList: View {
                                 edit?.alerts = hasTopics && (preferences.alerts || !decided)
                             })) {
                                 Text(copy("Default","Mặc định")).tag(0)
+                                Text(copy("Less","Xem ít hơn")).tag(3)
                                 Text(copy("Follow","Theo dõi")).tag(1)
                                 Text(copy("Hide","Ẩn")).tag(2)
                             }
@@ -124,12 +144,15 @@ private struct UpdateList: View {
                                         "Báo tôi khi có bài mới về chủ đề đã theo dõi trong lúc dùng StartupBot"),
                                    isOn: Binding(get: { preferences.alerts }, set: { decided = true; edit?.alerts = $0 }))
                         }
+                        Toggle(copy("Match short questions on this device. Sync only topic counts for 30 days. Turn off to erase.",
+                                    "Nhận diện chủ đề câu hỏi ngắn trên thiết bị này. Chỉ đồng bộ số lần theo chủ đề trong 30 ngày. Tắt để xóa."),
+                               isOn: Binding(get: { preferences.questions == true }, set: { edit?.questions = $0 }))
                         Toggle(copy("Learn from article opens and feature use","Học từ bài tôi mở và tính năng tôi dùng"),
                                isOn: Binding(get: { preferences.learn }, set: { edit?.learn = $0 }))
-                        Toggle(copy("Include my activity in editorial statistics","Góp hoạt động vào thống kê biên tập"),
+                        Toggle(copy("Include my region, guides and feature usage in group statistics","Góp dữ liệu khu vực, hướng dẫn và tính năng tôi dùng vào thống kê tổng hợp"),
                                isOn: Binding(get: { preferences.measure }, set: { edit?.measure = $0 }))
-                        Text(copy("Each option syncs daily topic signals for 30 days. No chats, files or keys. Turning off erases them.",
-                                  "Mỗi lựa chọn đồng bộ tín hiệu chủ đề theo ngày trong 30 ngày. Không dùng nội dung chat, tệp hay khóa. Tắt để xóa."))
+                        Text(copy("Each option syncs daily topic signals for 30 days. No chat text, files or keys are synced for suggestions. Turning off erases them.",
+                                  "Mỗi lựa chọn đồng bộ tín hiệu chủ đề theo ngày trong 30 ngày. Không đồng bộ nội dung chat, tệp hay khóa cho gợi ý. Tắt để xóa."))
                             .font(.footnote).foregroundStyle(.secondary)
                         Button(preferences.alerts ? copy("Save and enable alerts","Lưu và bật thông báo") : copy("Save and sync","Lưu và đồng bộ")) { perform("save") }
                         if snapshot.settings.enabled {
@@ -145,6 +168,16 @@ private struct UpdateList: View {
         .onDisappear { operation?.cancel() }
     }
 
+    private func adjust(_ current: CompanionClient.UpdatePreferences, _ key: String, _ choice: Int) {
+        var next = current
+        next.follow = current.follow.filter { $0 != key } + (choice == 1 ? [key] : [])
+        next.less = (current.less ?? []).filter { $0 != key } + (choice == 3 ? [key] : [])
+        next.mute = current.mute.filter { $0 != key } + (choice == 2 ? [key] : [])
+        if next.follow.isEmpty { next.alerts = false }
+        edit = next
+        perform("save")
+    }
+
     private func perform(_ action: String?) {
         guard !busy else { return }
         operation = Task { await load(action) }
@@ -157,6 +190,7 @@ private struct UpdateList: View {
         failed = false
         do {
             if let action, let data {
+                session.questionConsent = nil
                 let choices = action == "save" ? edit : nil
                 try await session.mobileAccountRequest(connectionID: connectionID) { client in
                     try await client.changeUpdates(data, action: action, choices: choices)
@@ -165,6 +199,10 @@ private struct UpdateList: View {
             let result = try await session.mobileAccountRequest(connectionID: connectionID) { client in
                 try await client.updates(language: language)
             }
+            guard !Task.isCancelled, session.connection?.id == connectionID else { return }
+            if result.settings.enabled && result.settings.questions == true {
+                session.questionConsent = (session.clientRevision, result.profile)
+            } else { session.questionConsent = nil }
             let decidedAtStart = data?.settings.alerts == true
             data = result
             let requestPermission = action == "save" && result.settings.alerts && !decidedAtStart
@@ -208,9 +246,11 @@ struct ArticleAlertDelivery: ViewModifier {
                     if !Task.isCancelled { self.story = nil }
                  }
             }
-        }.task(id: phase == .active && session.isMobileAccount && session.status != .unauthorized ? session.connection?.id : nil) {
+        }.task(id: phase == .active && session.isMobileAccount && session.status != .unauthorized ? session.clientRevision : nil) {
             story = nil
             guard phase == .active, session.isMobileAccount, let id = session.connection?.id, session.status != .unauthorized else { return }
+            let revision = session.clientRevision
+            defer { if session.questionConsent?.revision == revision { session.questionConsent = nil } }
             while !Task.isCancelled {
                 do {
                     try await Task.sleep(for: .seconds(5))
@@ -219,6 +259,11 @@ struct ArticleAlertDelivery: ViewModifier {
                         try await client.nextArticle(language: language)
                     }
                     try Task.checkCancellation()
+                    guard session.connection?.id == id, revision == session.clientRevision else { return }
+                    session.questionConsent = nil
+                    if let profile = alert.profile, profile.settings.enabled, profile.settings.questions == true {
+                        session.questionConsent = (revision, profile)
+                    }
                     if let item = alert.story, let url = articleURL(item.href) {
                         let center = UNUserNotificationCenter.current()
                         let status = await center.notificationSettings().authorizationStatus
@@ -233,7 +278,7 @@ struct ArticleAlertDelivery: ViewModifier {
                             } catch { story = item }
                         } else { story = item }
                     }
-                } catch is CancellationError { return } catch { }
+                } catch is CancellationError { return } catch { if session.questionConsent?.revision == revision { session.questionConsent = nil } }
                 do { try await Task.sleep(for: .seconds(55)) } catch { return }
             }
         }

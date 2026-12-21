@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { parseFeed, selectStories, whatsNew } from "./whats-new.mjs";
 import languages from "../../shared/localization/registry.json" with { type: "json" };
-import labels from "../../src/lib/browser-whats-new.json" with { type: "json" };
+import labels from "../../shared/browser-whats-new.json" with { type: "json" };
 
 const base = "https://news.startupbot.ai/vi/news/";
 const item = (href, title) => "<item><title>" + title + "</title><link>" + href + "</link></item>";

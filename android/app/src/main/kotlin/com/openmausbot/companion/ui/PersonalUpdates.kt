@@ -24,7 +24,7 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun PersonalUpdates(session: Session, connectionId: String) {
+internal fun PersonalUpdates(session: Session, connectionId: String, settings: Boolean = false) {
     val epoch by session.clientEpoch.collectAsState()
     val status by session.status.collectAsState()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -32,7 +32,9 @@ internal fun PersonalUpdates(session: Session, connectionId: String) {
     val title = if (locale.language == "vi") "Có gì mới" else "What’s new"
     var open by remember(connectionId, epoch) { mutableStateOf(false) }
     if (status == Session.Status.Unauthorized) return
-    IconButton(onClick = { open = !open }) { Icon(Icons.Filled.MoreVert, contentDescription = title, modifier = Modifier.rotate(90f)) }
+    if (settings) TextButton(onClick = { open = true }) {
+        Text(if (locale.language == "vi") "Cá nhân hóa Có gì mới" else "Personalize What’s new")
+    } else IconButton(onClick = { open = !open }) { Icon(Icons.Filled.MoreVert, contentDescription = title, modifier = Modifier.rotate(90f)) }
     if (!open) return
     DisposableEffect(lifecycle, epoch, connectionId) {
         val observer = LifecycleEventObserver { _, event ->
@@ -59,6 +61,7 @@ private fun UpdatePanel(session: Session, id: String, lang: String) {
     val links = LocalUriHandler.current
     fun copy(en: String, vi: String) = if (lang.startsWith("vi")) vi else en
     val scope = rememberCoroutineScope()
+    val context = androidx.compose.ui.platform.LocalContext.current
     var data by remember { mutableStateOf<CompanionClient.Updates?>(null) }
     var draft by remember { mutableStateOf<CompanionClient.UpdateSettings?>(null) }
     val notificationPermission = LocalCompanion.current.notifications
@@ -76,11 +79,18 @@ private fun UpdatePanel(session: Session, id: String, lang: String) {
         try {
             val snapshot = data
             if (snapshot != null && action != null) {
+                session.questionConsent = null
                 session.mobileAccountRequest(id) {
                     it.changeUpdates(snapshot, action, if (action == "save") draft else null)
                 }
             }
+            val epoch = session.clientEpoch.value
             val result = requireNotNull(session.mobileAccountRequest(id) { it.updates(lang) })
+            if (session.clientEpoch.value != epoch) return
+            session.questionConsent = if (result.settings.enabled && result.settings.questions) {
+                val profile = CompanionClient.UpdateProfile(result.owner, result.revision, result.settings)
+                Session.QuestionConsent(epoch, profile, QuestionHints.load(context.assets)::match)
+            } else null
             data = result
             draft = result.settings
             decided = result.settings.follow.isNotEmpty()
@@ -116,22 +126,61 @@ private fun UpdatePanel(session: Session, id: String, lang: String) {
     if (site == "blog" && tip != null) {
         var revealed by remember(tip) { mutableStateOf(false) }
         TextButton(onClick = { revealed = !revealed }) { Text(copy("Tip for you", "Mẹo cho bạn")) }
-        if (revealed) Text(tip, style = MaterialTheme.typography.bodyMedium)
+        if (revealed) {
+            Text(tip, style = MaterialTheme.typography.bodyMedium)
+            if (result.settings.questions) TextButton(onClick = {
+                context.getSystemService(android.content.ClipboardManager::class.java)
+                    ?.setPrimaryClip(android.content.ClipData.newPlainText("AI Twin", tip))
+            }) { Text(copy("Copy tip for AI Twin", "Sao chép gợi ý cho AI Twin")) }
+        }
     }
     for (article in if (site == "news") result.news else result.blog) {
         val url = runCatching { URI(article.href) }.getOrNull() ?: continue
         if (url.scheme != "https" || url.rawAuthority != site + ".startupbot.ai" ||
             url.query != null || url.fragment != null || !url.path.matches(Regex("/[^/]+/" + site + "/[^/]+/?"))) continue
-        TextButton(onClick = {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+        TextButton(modifier = Modifier.weight(1f), onClick = {
             if (result.settings.enabled && (result.settings.learn || result.settings.measure) && article.topic in result.topics) {
                 scope.launch {
                     try {
-                        session.mobileAccountRequest(id) { it.changeUpdates(result, "signal", topic = article.topic) }
+                        session.mobileAccountRequest(id) {
+                            it.changeUpdates(result, "signal", topic = article.topic)
+                            if (result.settings.measure && article.guide != null)
+                                it.changeUpdates(result, "guide", guide = article.guide, language = lang)
+                        }
                     } catch (e: CancellationException) { throw e } catch (_: Exception) { return@launch }
                 }
             }
             try { links.openUri(article.href) } catch (_: IllegalArgumentException) { failed = true }
         }) { Text(article.title, modifier = Modifier.fillMaxWidth(), maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
+        if (result.settings.enabled && article.topic in result.topics) {
+            var more by remember(article.href) { mutableStateOf(false) }
+            Box {
+                IconButton(onClick = { more = true }) {
+                    Icon(Icons.Filled.MoreVert, contentDescription = copy("Why this article?","Vì sao tôi thấy bài này?"))
+                }
+                DropdownMenu(expanded = more, onDismissRequest = { more = false }) {
+                    val reason = when(article.reason) {
+                        "activity" -> copy("Recent activity","Hoạt động gần đây")
+                        "follow" -> copy("Following","Đang theo dõi")
+                        "explore" -> copy("Discover","Khám phá")
+                        else -> copy("Recent","Mới đăng")
+                    }
+                    Text(reason + " · " + result.topics[article.topic], modifier=Modifier.padding(12.dp))
+                    listOf(copy("More like this","Xem thêm"),copy("Less like this","Xem ít hơn"),copy("Hide topic","Ẩn chủ đề")).forEachIndexed { index, label ->
+                        DropdownMenuItem(text={ Text(label) },onClick={
+                            val key=article.topic
+                            val next=(selected.follow-key)+listOfNotNull(key.takeIf{index==0})
+                            draft=selected.copy(follow=next,less=(selected.less-key)+listOfNotNull(key.takeIf{index==1}),
+                                mute=(selected.mute-key)+listOfNotNull(key.takeIf{index==2}),alerts=selected.alerts && next.isNotEmpty())
+                            more=false
+                            scope.launch { run("save") }
+                        })
+                    }
+                }
+            }
+        }
+        }
     }
     HorizontalDivider()
     TextButton(onClick = { personalizing = !personalizing }) { Text(copy("Personalize","Cá nhân hóa")) }
@@ -139,8 +188,8 @@ private fun UpdatePanel(session: Session, id: String, lang: String) {
     Text(copy("Topics on this account","Chủ đề của tài khoản"), style = MaterialTheme.typography.titleMedium)
     for ((key, label) in result.topics.toSortedMap()) {
         var menu by remember(key) { mutableStateOf(false) }
-        val options = listOf(copy("Default","Mặc định"),copy("Follow","Theo dõi"),copy("Hide","Ẩn"))
-        val value = when (key) { in selected.follow -> 1; in selected.mute -> 2; else -> 0 }
+        val options = listOf(copy("Default","Mặc định"),copy("Follow","Theo dõi"),copy("Hide","Ẩn"),copy("Less","Xem ít hơn"))
+        val value = when (key) { in selected.follow -> 1; in selected.mute -> 2; in selected.less -> 3; else -> 0 }
         Box {
             TextButton(onClick = { menu = true }, modifier = Modifier.fillMaxWidth()) {
                 Text(label, modifier = Modifier.weight(1f))
@@ -153,6 +202,7 @@ private fun UpdatePanel(session: Session, id: String, lang: String) {
                         draft = selected.copy(
                             alerts = next.isNotEmpty() && (selected.alerts || !decided),
                             follow = next,
+                            less = (selected.less - key) + listOfNotNull(key.takeIf { idx == 3 }),
                             mute = (selected.mute - key) + listOfNotNull(key.takeIf { idx == 2 }),
                         )
                         menu = false
@@ -169,15 +219,20 @@ private fun UpdatePanel(session: Session, id: String, lang: String) {
         }
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(copy("Match short questions on this device. Sync only topic counts for 30 days. Turn off to erase.",
+            "Nhận diện chủ đề câu hỏi ngắn trên thiết bị này. Chỉ đồng bộ số lần theo chủ đề trong 30 ngày. Tắt để xóa."), Modifier.weight(1f))
+        Switch(selected.questions, { draft = selected.copy(questions = it) })
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
         Text(copy("Learn from article opens and feature use","Học từ bài tôi mở và tính năng tôi dùng"), Modifier.weight(1f))
         Switch(selected.learn, { draft = selected.copy(learn = it) })
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(copy("Include my activity in editorial statistics","Góp hoạt động vào thống kê biên tập"), Modifier.weight(1f))
+        Text(copy("Include my region, guides and feature usage in group statistics","Góp dữ liệu khu vực, hướng dẫn và tính năng tôi dùng vào thống kê tổng hợp"), Modifier.weight(1f))
         Switch(selected.measure, { draft = selected.copy(measure = it) })
     }
-    Text(copy("Each option syncs daily topic signals for 30 days. No chats, files or keys. Turning off erases them.",
-        "Mỗi lựa chọn đồng bộ tín hiệu chủ đề theo ngày trong 30 ngày. Không dùng nội dung chat, tệp hay khóa. Tắt để xóa."),
+    Text(copy("Each option syncs daily topic signals for 30 days. No chat text, files or keys are synced for suggestions. Turning off erases them.",
+        "Mỗi lựa chọn đồng bộ tín hiệu chủ đề theo ngày trong 30 ngày. Không đồng bộ nội dung chat, tệp hay khóa cho gợi ý. Tắt để xóa."),
         style = MaterialTheme.typography.bodySmall)
     Button(onClick = { scope.launch { run("save") } }) { Text(if (selected.alerts) copy("Save and enable alerts","Lưu và bật thông báo") else copy("Save and sync","Lưu và đồng bộ")) }
     if (result.settings.enabled) {

@@ -49,6 +49,19 @@ class OverviewClientTest {
     }
 
     @Test
+    fun questionConsentDoesNotSubscribeToAlerts() = runBlocking {
+        server.enqueue(json("""{"subscribed":false,"profile":{"owner":"acct","revision":"v1","settings":{"questions":true,"enabled":true,"follow":[],"mute":[],"learn":false,"measure":false,"alerts":false}}}"""))
+        val result = client.nextArticle("vi")
+        server.takeRequest()
+        val profile = requireNotNull(result.profile)
+        assertEquals(true, profile.settings.questions)
+        assertEquals(false, result.subscribed)
+        server.enqueue(json("""{"ok":true}"""))
+        client.recordQuestion("margin", profile)
+        assertEquals("""{"owner":"acct","revision":"v1","action":"pulse","key":"q.margin"}""", server.takeRequest().body.readUtf8())
+    }
+
+    @Test
     fun fetchesABotOverview() = runBlocking {
         server.enqueue(json(fixtureText("bot-overview")))
 

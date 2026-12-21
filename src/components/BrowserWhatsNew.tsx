@@ -1,6 +1,15 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { UpdateChoices } from "./UpdateChoices";
-import { activate, forgetUpdates, logSubject, updateChoices, type Choices, type Action } from "@/lib/discovery";
+import { UpdateFeedback } from "./UpdateFeedback";
+import {
+  trackGuide,
+  activate,
+  forgetUpdates,
+  logSubject,
+  updateChoices,
+  type Choices,
+  type Action,
+} from "@/lib/discovery";
 import {
   MoreHorizontal,
   SlidersHorizontal,
@@ -16,6 +25,7 @@ import {
   X,
 } from "lucide-react";
 import { usePopoverDismiss } from "@/hooks/use-popover-dismiss";
+import { CopyTwinTip } from "./TwinSuggestions";
 import { activeLocale, subscribeLocale, t } from "@/lib/i18n";
 import {
   copyFor,
@@ -26,7 +36,7 @@ import {
   type Bulletin,
   type Edition,
 } from "@/lib/browser-whats-new";
-import labels from "@/lib/browser-whats-new.json";
+import labels from "../../shared/browser-whats-new.json";
 import regions from "../../shared/browser-regions.json";
 
 const icon = "ui-icon-button ui-button-ghost shrink-0 touch:size-11!";
@@ -104,6 +114,8 @@ function RegionList({
 type Site = "blog" | "news";
 
 function Feed({
+  busy,
+  save,
   lang,
   data,
   retry,
@@ -112,6 +124,8 @@ function Feed({
 }: {
   lang: Edition;
   data?: Bulletin;
+  busy: boolean;
+  save: (action: Action, choices?: Choices) => void;
   retry: () => void;
   site: Site;
   select: (site: Site) => void;
@@ -161,6 +175,9 @@ function Feed({
             {lang === "vi" ? "Mẹo cho bạn" : "Tip for you"}
           </summary>
           <p className="pb-1">{data.tip}</p>
+          {data.profile?.settings.questions && data.questionHint && data.tipKind && (
+            <CopyTwinTip key={data.tipKind} id={data.tipKind} vi={lang === "vi"} />
+          )}
         </details>
       )}
       {(["blog", "news"] as const).map((key) => (
@@ -184,7 +201,7 @@ function Feed({
           ) : data[key].length ? (
             <ul className="divide-y divide-hairline">
               {data[key].map((story) => (
-                <li key={story.href}>
+                <li key={story.href} className="group grid grid-cols-[minmax(0,1fr)_auto] items-center">
                   <a
                     className={row + " -mx-1 py-1.5 text-sm font-medium leading-5"}
                     href={story.href}
@@ -201,6 +218,7 @@ function Feed({
                     }
                     onClick={() => {
                       if (story.topic) logSubject(story.topic, "open");
+                      if (story.guide) trackGuide(story.guide, lang);
                     }}
                     {...external}
                   >
@@ -208,6 +226,9 @@ function Feed({
                       {story.title}
                     </span>
                   </a>
+                  {data.profile?.settings.enabled && (
+                    <UpdateFeedback story={story} profile={data.profile} vi={lang === "vi"} busy={busy} save={save} />
+                  )}
                 </li>
               ))}
             </ul>
@@ -494,10 +515,15 @@ export function BrowserWhatsNew({ mobile = false }: { mobile?: boolean }) {
               {lang === "vi" ? "Chưa lưu được. Kiểm tra lại tùy chọn." : "Could not save. Review your choices."}
             </p>
           )}
-          {!editing && !choosing && !mobile && data?.profile && !data.profile.settings.dismissed && (
-            <button type="button" onClick={() => edit(true)} className="ui-button ui-button-ghost mx-2 text-accent">
-              {lang === "vi" ? "Chọn chủ đề bạn quan tâm" : "Choose your interests"}
-            </button>
+          {!editing && !choosing && data?.profile && !data.profile.settings.dismissed && (
+            <div className="flex flex-wrap items-center justify-center">
+              <button type="button" onClick={() => edit(true)} className="ui-button ui-button-ghost mx-2 text-accent">
+                {lang === "vi" ? "Chọn chủ đề bạn quan tâm" : "Choose your interests"}
+              </button>
+              <button type="button" disabled={busy} onClick={() => save("later")} className="ui-button ui-button-ghost">
+                {lang === "vi" ? "Để sau" : "Not now"}
+              </button>
+            </div>
           )}
           {editing && data?.profile ? (
             <UpdateChoices
@@ -510,7 +536,15 @@ export function BrowserWhatsNew({ mobile = false }: { mobile?: boolean }) {
           ) : choosing ? (
             <RegionList lang={lang} region={region} detected={detected} choose={changeRegion} />
           ) : (
-            <Feed site={site} select={setSite} lang={lang} data={data} retry={() => setRevision((n) => n + 1)} />
+            <Feed
+              save={save}
+              busy={busy}
+              site={site}
+              select={setSite}
+              lang={lang}
+              data={data}
+              retry={() => setRevision((n) => n + 1)}
+            />
           )}
         </div>
       )}

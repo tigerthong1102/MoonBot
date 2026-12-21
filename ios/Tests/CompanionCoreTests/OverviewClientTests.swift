@@ -53,6 +53,17 @@ final class OverviewClientTests: XCTestCase {
         super.tearDown()
     }
 
+    func testQuestionOptInSyncsWithoutAlertSubscription() async throws {
+        OverviewRequestStub.responseBody = Data(#"{"subscribed":false,"profile":{"owner":"acct","revision":"v1","settings":{"questions":true,"enabled":true,"follow":[],"mute":[],"learn":false,"measure":false,"alerts":false}}}"#.utf8)
+        let alert = try await client.nextArticle(language: "vi")
+        let profile = try XCTUnwrap(alert.profile)
+        XCTAssertEqual(profile.settings.questions, true)
+        XCTAssertNil(alert.story)
+        OverviewRequestStub.responseBody = Data(#"{"ok":true}"#.utf8)
+        try await client.recordQuestion("margin", profile: profile)
+        XCTAssertEqual(OverviewRequestStub.capturedRequest?.url?.path, "/api/discovery")
+    }
+
     func testFollowedArticlesAndAlertsUseTheAccountConnection() async throws {
         OverviewRequestStub.responseBody = Data(#"{"owner":"account-1","revision":"version-1","settings":{"follow":["coding"],"mute":["marketing"],"learn":false,"measure":false,"enabled":true,"alerts":true,"dismissed":true},"news":[{"title":"New coding article","href":"https://news.startupbot.ai/en/news/code/","topic":"coding","reason":"follow"}],"blog":[],"topics":{"coding":"Coding"},"tip":"Test the change."}"#.utf8)
         let snapshot = try await client.updates(language: "en-US")

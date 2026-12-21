@@ -69,21 +69,53 @@ from the verified session. A stale change requires a refresh. Changes appear
 when another device next opens the panel. Account deletion cascades to the
 preferences row.
 
-Activity-based recommendations and editorial metrics have independent
-switches. Each has its own 30 UTC-day map of topic flags. One flag records a
-link open and one records a sustained visit to a relevant settings page
-on web or desktop once the panel has loaded that account's consent.
-Native clients contribute link opens. A click is not proof of reading.
-A settings visit is not proof of task completion. The half-life for ranking
-signals is seven days. Clear removes the two maps while preserving follows.
-Disabling a switch deletes its map. Turning the feature off removes the
-profile contents and keeps an empty revision marker to reject late writes.
+Activity, question-based recommendations and editorial measurement each
+have their own opt-in. All three start off. Opening a story, visiting a
+settings page and using a feature contribute different signals. Web and
+desktop also recognize starts, model families, skill groups, agent creation
+and automation. The seven built-in usage tips cover repeated model changes,
+multiple agents, brand consistency for image generation, API costs, local
+models, recurring work and first use of skills. A click does not prove a
+reader finished an article. Settings visits do not prove task completion.
+
+### How question suggestions work
+
+Desktop, web and the two mobile clients share 60 sets of cues and reviewed
+tips in shared/discovery/prompts.json. Seventeen focus on shopping and sales.
+A user can compare prices, look for a discount and run a store without being
+assigned a permanent identity. A device checks new, accepted short messages
+in direct bot chats after the reader opts in. It skips attachments, long or
+multiline messages, commands and known sensitive markers. The exclusions are
+heuristics. No history scan or remote analysis runs. Language coverage of
+cues varies. The chat provider still receives the request to answer it.
+
+A match sends one allowed code such as q.margin through the existing account
+connection. The issuer counts up to twelve matches per code per UTC day in
+a private 30-day window. A recurring question or two closely related cues can
+qualify a tip. Scores halve every seven days. These counters are excluded
+from editorial analytics, support responses and notification eligibility.
+Only explicitly followed topics can trigger notifications. An account
+revision prevents stale devices from recording signals after revocation.
+Changes take effect on the other device at the next successful refresh.
+
+A collapsed tip can be copied for AI Twin. Where the Twin editor is present,
+a user can request up to five suggestions, select one and edit it in the
+existing style draft. Only local allowlisted text can be inserted. The
+existing save button commits the change. Neither model weights nor personal
+instructions are modified automatically. Manually saved Twin instructions
+are independent of suggestion history. To remove them, edit the Twin.
+
+Clear removes learned activity while preserving follows. Muting a subject
+or asking for fewer suggestions erases its question counters. Switching off
+question suggestions deletes those counters without deleting ordinary usage
+preferences. Turning the entire feature off removes the profile contents
+and keeps an empty revision marker to reject late writes.
 The issuer ignores expired buckets immediately. A daily sweep prunes up
 to 1,000 due profiles per invocation. Monitor the backlog and increase
 capacity before growing beyond this. Activity stored in the issuer is
 account-linked, even though the report is aggregated.
 
-No chat text, filenames, prompts, keys, article URLs, IP addresses, or raw
+No chat text, filenames, prompts, keys, article URLs, IP addresses or raw
 event timelines enter discovery storage. No advertising, newsletter,
 third-party analytics or model call is made by the recommender. Topic flags
 must be covered by the product privacy disclosure before enabling the feature.
@@ -93,14 +125,32 @@ must be covered by the product privacy disclosure before enabling the feature.
 The daily job at 00:17 UTC replaces the aggregate briefing atomically.
 Each account contributes at most once per topic and metric in the window.
 Every metric with fewer than ten consenting accounts is suppressed. No
-per-user drill down, region filters, identifiers or raw events are exported.
+individual account data or raw events appear in the report. The offline
+dashboard includes model families, skill groups, broad markets where available,
+feature starts and observed use, guides opened before the first observed use
+in seven days, and D7/D30 return cohorts measured from the consent date.
+These are associations. They do not establish causation. Feature use can
+precede a start in the window. A guide is represented by its topic and
+publication timestamp. Read the market as the region available to the issuer,
+which can be absent for a proxied request. Rates require at least ten accounts
+on each side of the outcome.
+
+Support access is disabled unless the issuer has DISCOVERY_SUPPORT_IDS set
+to a comma-separated allowlist of verified operator IDs. A user can generate
+or revoke a ten-minute single-use ticket. The authenticated operator posts
+an assist action to /v1/discovery with that ticket and a reason of topics,
+alerts or reset. The server atomically logs the operator, purpose, receipt and
+time and consumes the grant before returning manual choices and switches.
+No question codes, messages or measured activity are returned. Audit records
+expire after 90 days. No support interaction changes a reader's settings.
+
 With an authorized D1 operator profile, render the most recent briefing locally.
 
 ```sh
 node scripts/discovery/report.mjs --remote "$HOME/.startupbot/private/editorial"
 ```
 
-The output directory contains an offline index.html and a brief.json for
+The output directory contains an offline index.html, metrics.json and brief.json for
 editorial planning. Keep it private. Review the suggestions as leads, check
 sources, apply the publication rules and deduplicate independently. A briefing
 is never itself a source for a news claim. The command also accepts a local
@@ -110,7 +160,7 @@ are normal when there are few participants.
 ## Order of rollout and rollback
 
 1. Check issuer origin, session verification, D1 backups and privacy copy.
-   Apply the new D1 migration once, then deploy the issuer and its Cron trigger.
+   Apply D1 migrations 0025 and 0026 in order, then deploy the issuer and its Cron trigger.
 2. Roll out the companion gateway before the native clients. Package desktop
    with the existing shared StartupBot account issuer. Local-only, paired-host
    and guest workspaces do not inherit another user's account preferences.
@@ -141,7 +191,7 @@ VITE_STARTUPBOT_BROWSER_APP=1 pnpm exec vite build
 
 ```sh
 node --test cloudflare/startupbot-accounts/discovery.test.mjs cloudflare/browser-app/whats-new.test.mjs apps/ai-pilot/commercial/live-companion.test.mjs
-pnpm exec vitest run electron/shared-account.test.mjs electron/control-plane-client.test.mjs src/components/SidebarProfileMenu.test.ts src/lib/whats-new.test.ts
+pnpm exec vitest run src/lib/question-hints.test.ts src/components/ArticleAlerts.dom.test.ts electron/shared-account.test.mjs electron/control-plane-client.test.mjs src/components/SidebarProfileMenu.test.ts src/lib/whats-new.test.ts
 pnpm typecheck
 (cd ios && swift test --filter OverviewClientTests)
 (cd android && ./gradlew :core:test --tests '*OverviewClientTest' :app:compileDebugKotlin)

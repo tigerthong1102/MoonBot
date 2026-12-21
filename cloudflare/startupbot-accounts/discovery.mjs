@@ -1,3 +1,6 @@
+import { assist } from "./discovery-support.mjs";
+import { questionSuggestions, questionTopic, recordGuide, recordPulse, timely, validPulse } from "./timely.mjs";
+import regions from "../../shared/browser-regions.json" with { type: "json" };
 import topics from "../../shared/discovery-topics.json" with { type: "json" };
 import { bulletin } from "../browser-app/whats-new.mjs";
 
@@ -38,6 +41,20 @@ const exact = (obj, keys) =>
   keys.every((k) => Object.hasOwn(obj, k));
 function preferences(value) {
   const fields = ["follow", "mute", "learn", "measure"];
+  if (value && Object.hasOwn(value, "questions")) {
+    if (typeof value.questions !== "boolean") return null;
+    fields.push("questions");
+  }
+  if (value && Object.hasOwn(value, "less")) {
+    if (
+      !list(value.less) ||
+      !list(value.follow) ||
+      !list(value.mute) ||
+      value.less.some((t) => value.follow.includes(t) || value.mute.includes(t))
+    )
+      return null;
+    fields.push("less");
+  }
   if (value && Object.hasOwn(value, "alerts")) fields.push("alerts");
   if (
     !exact(value, fields) ||
@@ -54,6 +71,9 @@ function preferences(value) {
 }
 
 const matchers = [
+  ["shopping", /shopping|coupon|deal alert|price comparison|checkout|săn sale|mua sắm/i],
+  ["sales", /retail|\bsellers?\b|sales team|\borders?\b|customer service|bán hàng|đơn hàng/i],
+  ["work", /meeting notes|spreadsheet|translation|weekly report|biên bản|bảng tính/i],
   ["funding", /funding|series [a-e]\b|gọi vốn|financement|融资|資金調達/i],
   ["robotics", /robot|humanoid|机器人|機器人|ロボット|로봇/i],
   ["creative", /video|slides|image|audio|voice|giọng nói|tạo ảnh|hình ảnh|视频|影片|画像|音声/i],
@@ -75,17 +95,38 @@ export function classify(item) {
     .toLowerCase()
     .replace(/^startupbot:/, "");
   if (topic(tag)) return tag;
-  for (const text of [item.reference?.title, item.reference?.description, item.title, item.description]) {
-    if (!text) continue;
-    for (const [key, re] of matchers) if (re.test(text)) return key;
-  }
-  return "other";
+  return topicsFor(item)[0] ?? "other";
 }
 
-export function rank(items, settings, signals, day) {
+const topicCache = new Map();
+export function topicsFor(item) {
+  const tag = item.category
+    ?.trim()
+    .toLowerCase()
+    .replace(/^startupbot:/, "");
+  const { title, description } = item.reference ?? item;
+  const id = JSON.stringify([tag, title, description]);
+  const cached = topicCache.get(id);
+  if (cached) return cached;
+  const keys = new Set(topic(tag) ? [tag] : []);
+  for (const text of [title, description]) {
+    if (!text) continue;
+    for (const [key, re] of matchers) if (re.test(text)) keys.add(key);
+  }
+  const result = [...keys].slice(0, 4);
+  if (topicCache.size >= 512) topicCache.delete(topicCache.keys().next().value);
+  topicCache.set(id, result);
+  return result;
+}
+
+export function rank(items, settings, signals, day, guideTopic) {
   const scored = items
     .map((item, index) => {
-      const key = classify(item),
+      const tags = topicsFor(item);
+      const key =
+          tags.find((t) => settings.follow.includes(t)) ??
+          (tags.includes(guideTopic) ? guideTopic : tags[0]) ??
+          "other",
         follow = settings.follow.includes(key);
       const activity = Object.entries(signals[key] ?? {}).reduce((sum, [d, flags]) => {
         const age = day - Number(d);
@@ -97,13 +138,16 @@ export function rank(items, settings, signals, day) {
           title: item.title,
           href: item.href,
           topic: key,
-          reason: follow ? "follow" : activity > 0 ? "activity" : "recent",
+          ...(item.published > 0 && item.href.includes("://blog.startupbot.ai/") ? { guide: item.published } : {}),
+          reason: follow ? "follow" : key === guideTopic || activity > 0 ? "activity" : "recent",
         },
-        score: follow ? 50 + activity : activity,
+        hidden: tags.some((t) => settings.mute.includes(t)),
+        score: settings.less?.includes(key) ? -1 : (key === guideTopic ? 100 : 0) + (follow ? 50 : 0) + activity,
         index,
       };
     })
-    .filter((r) => !settings.mute.includes(r.item.topic));
+    .filter((r) => !r.hidden)
+    .sort((a, b) => Number(a.score < 0) - Number(b.score < 0));
   if (!scored.length) return [];
   const first = scored.shift();
   const picked = [{ ...first.item, reason: "recent" }];
@@ -125,6 +169,18 @@ export function rank(items, settings, signals, day) {
 // Handwritten tips are served only inside the panel, never as notifications.
 // Keep these independent of article titles and any user-provided content.
 const tips = {
+  shopping: [
+    "Compare the final basket price after coupons and shipping.",
+    "So giá giỏ hàng sau khi trừ mã giảm giá và cộng phí giao hàng.",
+  ],
+  sales: [
+    "Calculate the profit per order after fees before choosing a discount.",
+    "Tính lãi mỗi đơn sau các loại phí trước khi chọn mức giảm giá.",
+  ],
+  work: [
+    "End each meeting with decisions, owners and deadlines.",
+    "Chốt mỗi cuộc họp bằng việc cần làm, người phụ trách và thời hạn.",
+  ],
   cost: [
     "To compare costs, run the same short task on two models and check usage before committing a larger job.",
     "Hãy thử cùng một việc nhỏ với hai mô hình rồi so sánh chi phí trước khi giao việc lớn.",
@@ -174,7 +230,7 @@ function suggestion(settings, signals, lang) {
   if (!settings.enabled) return;
   const eligible = Object.keys(tips).filter((key) => !settings.mute.includes(key));
   const recent = eligible
-    .filter((key) => signals[key])
+    .filter((key) => signals[key] && !settings.less?.includes(key))
     .sort(
       (a, b) => Math.max(...Object.keys(signals[b]).map(Number)) - Math.max(...Object.keys(signals[a]).map(Number)),
     );
@@ -198,18 +254,24 @@ function mark(map, key, day, bit) {
 
 // A single account cursor lets the first active client claim a publication once.
 // Claiming before delivery favors a missed alert over a duplicate after a network failure.
-async function nextAlert(db, owner, lang, feed, reply) {
-  const row = await db
-    .prepare("SELECT settings,revision,alert_after FROM discovery_preferences WHERE owner=?")
-    .bind(owner)
-    .first();
-  if (!row?.alert_after) return reply(200, { subscribed: false });
+async function nextAlert(db, owner, lang, feed, reply, row) {
+  if (!row) return reply(200, { subscribed: false });
+  const respond = reply;
+  reply = (status, data) => respond(status, { ...data, profile: { owner, revision: row.revision, settings } });
+
   const settings = JSON.parse(row.settings);
-  if (!settings.enabled || !settings.alerts || !settings.follow.length) return reply(200, { subscribed: false });
+  if (!row.alert_after || !settings.enabled || !settings.alerts || !settings.follow.length)
+    return reply(200, { subscribed: false });
   const now = Date.now();
   const from = Math.max(row.alert_after, now - 86400000);
   const data = await feed(lang, "world", null, (items) =>
-    items.filter((item) => item.published > from && item.published <= now && settings.follow.includes(classify(item))),
+    items.filter(
+      (item) =>
+        item.published > from &&
+        item.published <= now &&
+        topicsFor(item).some((t) => settings.follow.includes(t)) &&
+        !topicsFor(item).some((t) => settings.mute.includes(t)),
+    ),
   );
   const matches = [...(data?.news ?? []), ...(data?.blog ?? [])].sort((a, b) => b.published - a.published);
   if (!matches.length) return reply(200, { subscribed: true });
@@ -221,12 +283,16 @@ async function nextAlert(db, owner, lang, feed, reply) {
     .bind(story.published, owner, row.revision, row.alert_after)
     .run();
   if (claim.meta.changes !== 1) return reply(200, { subscribed: true });
-  return reply(200, { subscribed: true, story: { title: story.title, href: story.href, topic: classify(story) } });
+  return reply(200, {
+    subscribed: true,
+    story: { title: story.title, href: story.href, topic: topicsFor(story).find((t) => settings.follow.includes(t)) },
+  });
 }
 
 // The account worker and both publications share a zone. Use the same
 // public service bindings as the browser worker, with fresh anonymous GETs.
 export function accountDiscovery(env, owner, body, country) {
+  if (body?.action === "assist") return assist(env, owner, body);
   function publicFeed(url, init) {
     const host = new URL(url).hostname;
     const service =
@@ -251,18 +317,71 @@ export async function discovery(db, owner, body, country, feed = bulletin, day =
   const { action } = body;
   if (action === "next") {
     if (!exact(body, ["action", "lang"]) || typeof body.lang !== "string" || body.lang.length > 48) return invalid();
-    return nextAlert(db, owner, edition(body.lang), feed, reply);
+    const row = await db
+      .prepare("SELECT revision,settings,alert_after,signals,measured FROM discovery_preferences WHERE owner=?")
+      .bind(owner)
+      .first();
+    if (row) {
+      const { learn, measure } = JSON.parse(row.settings);
+      if ((learn && !JSON.parse(row.signals).$active?.[day]) || (measure && !JSON.parse(row.measured).$active?.[day]))
+        await discovery(
+          db,
+          owner,
+          { action: "pulse", key: "active", owner, revision: row.revision },
+          country,
+          feed,
+          day,
+        );
+    }
+    return nextAlert(db, owner, edition(body.lang), feed, reply, row);
+  }
+  if (action === "ideas" && exact(body, ["action"])) {
+    const row = await db
+      .prepare("SELECT settings,signals FROM discovery_preferences WHERE owner=?")
+      .bind(owner)
+      .first();
+    const ideas = row ? questionSuggestions(JSON.parse(row.settings), JSON.parse(row.signals), day, "en") : [];
+    return reply(200, { ids: ideas.map(({ id }) => id) });
+  }
+  if (action === "profile" && exact(body, ["action"])) {
+    const row = await db
+      .prepare("SELECT settings,revision FROM discovery_preferences WHERE owner=?")
+      .bind(owner)
+      .first();
+    return reply(200, { owner, revision: row?.revision ?? "", settings: row ? JSON.parse(row.settings) : blank() });
   }
   const read = action === "read",
-    event = action === "signal";
+    pulse = action === "pulse",
+    guide = action === "guide",
+    event = action === "signal" || pulse || guide;
   const expected = read ? ["action", "lang", "region"] : ["action", "owner", "revision"];
   if (action === "save") expected.push("preferences");
+  else if (pulse) expected.push("key");
+  else if (guide) expected.push("lang", "stamp");
+  else if (action === "help") expected.push("grant");
   else if (event) expected.push("kind", "topic");
   else if (!read && !["clear", "disable", "later"].includes(action)) return invalid();
   if (!exact(body, expected)) return invalid();
   if (!read && body.owner !== owner) return conflict();
-  if (event && (!topic(body.topic) || !["open", "use"].includes(body.kind))) return invalid();
+  if (action === "signal" && (!topic(body.topic) || !["open", "use"].includes(body.kind))) return invalid();
   if (read && (typeof body.lang !== "string" || typeof body.region !== "string")) return invalid();
+  if (pulse && !validPulse(body.key)) return invalid();
+  if (guide && (typeof body.lang !== "string" || !Number.isSafeInteger(body.stamp))) return invalid();
+  if (action === "help") {
+    if (typeof body.grant !== "boolean") return invalid();
+    if (!body.grant) {
+      await db.prepare("DELETE FROM discovery_help WHERE owner=?").bind(owner).run();
+      return reply(200, { ok: true });
+    }
+    const ticket = crypto.randomUUID();
+    const res = await db
+      .prepare(
+        "INSERT OR REPLACE INTO discovery_help(owner,ticket,revision,expires) SELECT owner,?,revision,unixepoch()+600 FROM discovery_preferences WHERE owner=? AND revision=? AND json_extract(settings,'$.enabled')=1",
+      )
+      .bind(ticket, owner, body.revision)
+      .run();
+    return res.meta.changes ? reply(200, { ok: true, ticket }) : conflict();
+  }
   for (let attempts = 0; attempts < 3; attempts++) {
     const row = await db.prepare("SELECT * FROM discovery_preferences WHERE owner=?").bind(owner).first();
     let settings = row ? JSON.parse(row.settings) : blank();
@@ -271,7 +390,20 @@ export async function discovery(db, owner, body, country, feed = bulletin, day =
     let measured = trim(JSON.parse(row?.measured ?? "{}"), day);
     if (read) {
       const lang = edition(body.lang);
-      const data = await feed(lang, body.region, country, (items) => rank(items, settings, signals, day));
+      const ideas = questionSuggestions(settings, signals, day, lang);
+      const practical = timely(settings, signals, day, lang);
+      const ordered = ideas.slice(0, 3);
+      if (practical) ordered.push(practical);
+      const hint = ordered.length ? ordered[day % ordered.length] : undefined;
+      const data = await feed(lang, body.region, country, (items) =>
+        rank(
+          items,
+          settings,
+          signals,
+          day,
+          items[0]?.href.includes("://blog.startupbot.ai/") ? hint?.topic : ideas[0]?.topic,
+        ),
+      );
       if (!data) return invalid();
       const labels = Object.fromEntries(Object.entries(topics).map(([id, text]) => [id, text[lang === "vi" ? 1 : 0]]));
       return reply(200, {
@@ -280,20 +412,52 @@ export async function discovery(db, owner, body, country, feed = bulletin, day =
         revision: old,
         settings,
         topics: labels,
-        tip: suggestion(settings, signals, lang),
+        tip: hint?.text ?? suggestion(settings, signals, lang),
+        tipKind: hint?.id,
+        questionHint: ideas.includes(hint),
+        ideas: ideas.map(({ id, topic, text }) => ({ id, topic, text })),
       });
     }
     if (body.revision !== old) return conflict();
     if (event) {
-      if (!settings.enabled || !(settings.learn || settings.measure)) return conflict();
-      const bit = body.kind === "open" ? 1 : 2;
-      const a = settings.learn && mark(signals, body.topic, day, bit);
-      const b = settings.measure && mark(measured, body.topic, day, bit);
-      if (!a && !b) return reply(200, { ok: true });
+      const question = pulse && body.key.startsWith("q.");
+      if (!settings.enabled || (question ? !settings.questions : !(settings.learn || settings.measure)))
+        return conflict();
+      if (pulse) {
+        if (
+          question &&
+          (settings.mute.includes(questionTopic(body.key)) || settings.less?.includes(questionTopic(body.key)))
+        )
+          return reply(200, { ok: true });
+        const a = (question || settings.learn) && recordPulse(signals, body.key, day, false);
+        const b = !question && settings.measure && recordPulse(measured, body.key, day, true);
+        if (!a && !b) return reply(200, { ok: true });
+      } else if (guide) {
+        if (!settings.measure) return conflict();
+        const data = await feed(edition(body.lang), "world", null, (items) =>
+          items.filter((i) => i.published === body.stamp),
+        );
+        if (data?.blog.length !== 1 || !topic(classify(data.blog[0]))) return invalid();
+        if (!recordGuide(measured, classify(data.blog[0]), body.stamp, day)) return reply(200, { ok: true });
+      } else {
+        const bit = body.kind === "open" ? 1 : 2;
+        const a = settings.learn && mark(signals, body.topic, day, bit);
+        const b = settings.measure && mark(measured, body.topic, day, bit);
+        if (!a && !b) return reply(200, { ok: true });
+      }
     } else if (action === "save") {
       settings = preferences(body.preferences);
       if (!settings) return invalid();
-      if (!settings.learn) signals = {};
+      for (const key of Object.keys(signals)) {
+        if (
+          key.startsWith("$q.")
+            ? !settings.questions ||
+              settings.mute.includes(questionTopic(key.slice(1))) ||
+              settings.less?.includes(questionTopic(key.slice(1)))
+            : !settings.learn
+        )
+          delete signals[key];
+      }
       if (!settings.measure) measured = {};
     } else if (action === "clear" && settings.enabled) {
       signals = {};
@@ -315,6 +479,8 @@ export async function discovery(db, owner, body, country, feed = bulletin, day =
       before.follow.every((t) => settings.follow.includes(t));
     const cursor = settings.alerts ? (sameTopics ? row.alert_after : Date.now()) : null;
     const args = [
+      settings.measure ? (action === "clear" ? day : (row?.measure_start ?? day)) : null,
+      settings.measure ? (row?.market ?? (regions.includes(country) ? country : null)) : null,
       cursor,
       revision,
       event ? row.consent_day : day,
@@ -327,13 +493,13 @@ export async function discovery(db, owner, body, country, feed = bulletin, day =
     const result = row
       ? await db
           .prepare(
-            "UPDATE discovery_preferences SET alert_after=?,revision=?,consent_day=?,settings=?,signals=?,measured=?,expires_day=?,sequence=sequence+1 WHERE owner=? AND sequence=? AND revision=?",
+            "UPDATE discovery_preferences SET measure_start=?,market=?,alert_after=?,revision=?,consent_day=?,settings=?,signals=?,measured=?,expires_day=?,sequence=sequence+1 WHERE owner=? AND sequence=? AND revision=?",
           )
           .bind(...args, row.sequence, old)
           .run()
       : await db
           .prepare(
-            "INSERT INTO discovery_preferences(alert_after,revision,consent_day,settings,signals,measured,expires_day,owner) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(owner) DO NOTHING",
+            "INSERT INTO discovery_preferences(measure_start,market,alert_after,revision,consent_day,settings,signals,measured,expires_day,owner) VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(owner) DO NOTHING",
           )
           .bind(...args)
           .run();
@@ -374,12 +540,18 @@ export async function expireDiscovery(db, day = Math.floor(Date.now() / dayMS)) 
 
 export async function refreshBrief(db) {
   await db.batch([
+    db.prepare("DELETE FROM discovery_help WHERE expires<=unixepoch()"),
+    db.prepare("DELETE FROM discovery_access_log WHERE accessed<unixepoch()-7776000"),
+    db.prepare("DELETE FROM discovery_metrics"),
+    db.prepare(
+      "INSERT INTO discovery_metrics SELECT dimension,label,accounts,successes,unixepoch() FROM discovery_rollup",
+    ),
     db.prepare("DELETE FROM discovery_brief"),
     db.prepare(`INSERT INTO discovery_brief(topic,opens,visits,repeat_days,pitch,updated_at)
       SELECT topic,opens,visits,repeat_days,
         CASE WHEN visits IS NOT NULL AND (opens IS NULL OR visits>opens) THEN 'walkthrough'
              WHEN repeat_days IS NOT NULL THEN 'experiment'
              ELSE 'explainer' END, unixepoch()
-      FROM discovery_trends`),
+      FROM discovery_trends WHERE topic NOT GLOB '$*'`),
   ]);
 }

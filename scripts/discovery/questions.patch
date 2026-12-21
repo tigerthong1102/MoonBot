@@ -1,0 +1,21 @@
+--- a/src/components/Composer.tsx
++++ b/src/components/Composer.tsx
+@@ -1 +1,2 @@
++import { whenQuestionAccepted } from "@/lib/update-events";
+ /* Modified for StartupBot. */ import { Phone as DesktopCallIcon } from "lucide-react";
+@@ -655,3 +656,3 @@
+         ...(pointed ? { pointed } : {}), ...(page ? { openPage: page } : {}), ...(followUp ? { followUp } : {}), ...appsField(body, appChoices, bots),
+-        onAccepted: () => recordSlashSkillUse(effectiveText, sentDraft.sendId),
++        onAccepted: whenQuestionAccepted(!attachments.length && !group && !replyTo && effectiveChannelMode === "chat" ? text : "", () => recordSlashSkillUse(effectiveText, sentDraft.sendId)),
+         onError: () => { if (restoreDraft(sending, points ? !points.fits() : false) === "restored") points?.restore(); },
+--- a/src/components/AiTwinSettings.tsx
++++ b/src/components/AiTwinSettings.tsx
+@@ -10,2 +10,3 @@
+ import { TWIN_REVIEW_TIMEOUT_MS } from "@/lib/ai-twin-deadlines";
++import { TwinSuggestions } from "./TwinSuggestions";
+ import { AiTwinControls } from "./AiTwinControls";
+@@ -260,2 +261,4 @@
+           )}
++          {twin && <TwinSuggestions key={version} value={activeDraft.style} limit={AI_TWIN_STYLE_MAX} disabled={pending}
++            onChange={style => setDraft({ ...activeDraft, style })} />}
+           <div className="flex flex-wrap gap-2">

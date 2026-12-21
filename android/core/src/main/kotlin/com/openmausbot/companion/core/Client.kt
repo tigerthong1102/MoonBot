@@ -964,10 +964,23 @@ class CompanionClient(
     )
 
     @Serializable
-    data class UpdateItem(val title: String, val href: String, val topic: String)
+    data class UpdateItem(val title: String, val href: String, val topic: String, val guide: Long? = null, val reason: String? = null)
 
     @Serializable
-    data class ArticleAlert(val subscribed: Boolean, val story: UpdateItem? = null)
+    data class UpdateProfile(val owner: String, val revision: String, val settings: UpdateSettings)
+
+    suspend fun recordQuestion(code: String, profile: UpdateProfile) {
+        val body = buildJsonObject {
+            put("owner", profile.owner)
+            put("revision", profile.revision)
+            put("action", "pulse")
+            put("key", "q.$code")
+        }
+        send<JsonObject>(makeRequest("POST", "/api/discovery", body = body))
+    }
+
+    @Serializable
+    data class ArticleAlert(val subscribed: Boolean, val profile: UpdateProfile? = null, val story: UpdateItem? = null)
 
     suspend fun nextArticle(language: String): ArticleAlert {
         val body = buildJsonObject {
@@ -979,6 +992,8 @@ class CompanionClient(
 
     @Serializable
     data class UpdateSettings(
+        val questions: Boolean = false,
+        val less: List<String> = emptyList(),
         val alerts: Boolean = false,
         val enabled: Boolean,
         val follow: List<String>, val mute: List<String>,
@@ -1001,7 +1016,7 @@ class CompanionClient(
         return send(makeRequest("POST", "/api/discovery", body = body))
     }
 
-    suspend fun changeUpdates(data: Updates, action: String, choices: UpdateSettings? = null, topic: String? = null) {
+    suspend fun changeUpdates(data: Updates, action: String, choices: UpdateSettings? = null, topic: String? = null, guide: Long? = null, language: String? = null) {
         val body = buildJsonObject {
             put("action", action)
             put("owner", data.owner)
@@ -1009,10 +1024,16 @@ class CompanionClient(
             if (choices != null) put("preferences", buildJsonObject {
                 put("follow", JsonArray(choices.follow.map { JsonPrimitive(it) }))
                 put("mute", JsonArray(choices.mute.map { JsonPrimitive(it) }))
+                put("less", JsonArray(choices.less.map { JsonPrimitive(it) }))
+                put("questions", choices.questions)
                 put("learn", choices.learn)
                 put("measure", choices.measure)
                 put("alerts", choices.alerts)
             })
+            if (guide != null && language != null) {
+                put("stamp", guide)
+                put("lang", language)
+            }
             if (topic != null) {
                 put("kind", "open")
                 put("topic", topic)

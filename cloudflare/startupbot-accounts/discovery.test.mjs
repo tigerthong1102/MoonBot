@@ -231,3 +231,216 @@ test("issuer sends only anonymous public GETs and never forwards reader preferen
   await accountDiscovery(env, "account", { action: "next", lang: "vi" }, "VN");
   assert.equal(calls.length, 0);
 });
+
+test("all seven timely tips, repeat actions across days, dismissal and expiry", async () => {
+  const { timely, recordPulse } = await import("./timely.mjs");
+  for (const [expected, action, n] of [
+    ["switch", "switch", 3],
+    ["bot", "bot", 2],
+    ["image", "image", 3],
+    ["api", "api", 4],
+    ["local", "local", 1],
+    ["repeat", "skill.coding", 5],
+    ["firstSkill", "active", 3],
+  ]) {
+    const signals = {};
+    const settings = { enabled: true, learn: true, mute: [], follow: [] };
+    for (let i = 0; i < n; i++)
+      recordPulse(signals, action, today - (["active", "skill.coding"].includes(action) ? i : 0), false);
+    const tip = timely(settings, signals, today, "vi");
+    assert.equal(tip?.id, expected);
+    assert.notEqual(tip.text, timely(settings, signals, today, "en").text);
+    assert.equal(timely({ ...settings, learn: false }, signals, today, "vi"), undefined);
+    assert.equal(timely({ ...settings, mute: [tip.topic] }, signals, today, "vi"), undefined);
+    assert.equal(timely(settings, signals, today + 30, "vi"), undefined);
+    if (expected === "firstSkill") {
+      recordPulse(signals, "skill.creative", today, false);
+      assert.equal(timely(settings, signals, today, "vi"), undefined);
+    }
+  }
+});
+
+test("real trigger selects a relevant Blog guide, ignores private inputs and resets activity", async () => {
+  const db = database(),
+    run = client(db);
+  await run({ ...session(await run()), action: "save", preferences: { ...preferences, follow: [], learn: true } });
+  const pulse = { ...session(await run()), action: "pulse", key: "image" };
+  for (const key of ["model.customer-project", "skill.sensitive", "__proto__", "toString"])
+    await run({ ...pulse, key }, 400);
+  await run({ ...pulse, prompt: "no" }, 400);
+  for (let i = 0; i < 3; i++) await run(pulse);
+  const result = await run();
+  assert.equal(result.tipKind, "image");
+  assert.equal(result.blog[1].title, "Video");
+  assert.equal(stored(db).measured, "{}");
+  await run({ ...session(result), action: "clear" });
+  assert.equal((await run()).tip, undefined);
+  await run(pulse, 409);
+  assert.equal(stored(db).signals, "{}");
+});
+
+test("topic controls demote, exclude related tags and preserve alerts consent", async () => {
+  const db = database(),
+    run = client(db);
+  await run({ ...session(await run()), action: "save", preferences: { ...preferences, less: ["models"] } });
+  const view = await run();
+  assert.equal(
+    view.news.some((x) => x.topic === "models"),
+    false,
+  );
+  assert.deepEqual(view.settings.less, ["models"]);
+  await run({ ...session(view), action: "save", preferences: { ...preferences, less: ["coding"] } }, 400);
+  const visible = rank(
+    [
+      { title: "New", href: "a" },
+      { title: "Coding with a robot", href: "b" },
+    ],
+    preferences,
+    {},
+    today,
+  );
+  assert.equal(visible.length, 1);
+});
+
+test("staff access requires an explicit short-lived code, allowlisted account and logged purpose", async () => {
+  const db = database(),
+    run = client(db);
+  await run({ ...session(await run()), action: "save", preferences });
+  const owner = session(await run());
+  const help = { ...owner, action: "help", grant: true };
+  const env = { DB: db, DISCOVERY_SUPPORT_IDS: "staff,account" };
+  const assist = (ticket, actor = "staff", reason = "topics") =>
+    accountDiscovery(env, actor, { action: "assist", ticket, reason });
+  const { ticket } = await run(help);
+  assert.equal((await assist(ticket, "outsider")).status, 403);
+  assert.equal((await assist(ticket, "staff", "export")).status, 400);
+  assert.equal((await assist(ticket, "account")).status, 404);
+  const result = await (await assist(ticket)).json();
+  assert.deepEqual(result.follow, ["coding"]);
+  for (const key of ["owner", "signals", "market", "measured"]) assert.equal(result[key], undefined);
+  assert.equal((await assist(ticket)).status, 404);
+  const replacement = await run(help);
+  await run({ ...help, grant: false });
+  assert.equal((await assist(replacement.ticket)).status, 404);
+  const expired = await run(help);
+  db.sql.exec("UPDATE discovery_help SET expires=0");
+  assert.equal((await assist(expired.ticket)).status, 404);
+  const removed = await run(help);
+  await run({ ...owner, action: "disable" });
+  assert.equal((await assist(removed.ticket)).status, 404);
+  assert.deepEqual(
+    db.sql
+      .prepare("SELECT operator,reason FROM discovery_access_log")
+      .all()
+      .map((x) => ({ ...x })),
+    [{ operator: "staff", reason: "topics" }],
+  );
+});
+
+test("editorial rollups measure guide adoption, model families, skills and mature cohorts with independent thresholds", async () => {
+  const { metrics } = await import("../../scripts/discovery/report.mjs");
+  const db = database();
+  const stamp = Date.now() - 30000;
+  const tagged = async (_lang, _region, _market, ranked) => ({
+    blog: ranked([{ title: "Create a video", published: stamp, href: "https://blog.startupbot.ai/en/blog/test/" }]),
+    news: [],
+  });
+  for (let i = 0; i < 40; i++) {
+    const id = "reader" + i,
+      run = client(db, id);
+    await run(
+      { ...session(await run()), action: "save", preferences: { ...preferences, measure: true } },
+      200,
+      today - (i < 20 ? 8 : 31),
+    );
+    const auth = session(await run());
+    const pulse = (key, d = today) => run({ ...auth, action: "pulse", key }, 200, d);
+    await pulse("start.creative");
+    await pulse("model.gpt");
+    await pulse("skill.coding");
+    assert.equal((await discovery(db, id, { ...auth, action: "guide", lang: "en", stamp }, null, tagged)).status, 200);
+    if (i % 2 === 0) {
+      await pulse("image");
+      await pulse("active", today - 1);
+    }
+    if (i < 9) await pulse("model.grok");
+  }
+  await refreshBrief(db);
+  const rows = db.sql.prepare("SELECT * FROM discovery_metrics").all();
+  const output = metrics(rows);
+  assert.equal(output.filter((x) => x.dimension === "retention" && x.rate === 50).length, 2);
+  assert.equal(output.find((x) => x.dimension === "guides").rate, 50);
+  assert.equal(output.find((x) => x.dimension === "features").rate, 50);
+  assert.equal(output.find((x) => x.dimension === "models").label, "gpt");
+  assert.equal(
+    output.some((x) => x.label === "grok"),
+    false,
+  );
+  assert.equal(output.find((x) => x.dimension === "skills").label, "coding");
+  assert.ok(output.some((x) => x.label === "VN / creative"));
+  const html = dashboard([], rows);
+  assert.ok(html.includes("50%") && !html.includes("reader0"));
+  assert.equal(stored(db).signals, "{}");
+});
+
+test("private question topics require separate consent, repeat, expire and never enter reports or another account", async () => {
+  const db = database(),
+    a = client(db),
+    b = client(db, "other");
+  const pulse = { action: "pulse", key: "q.margin" };
+  const configure = async (fields) =>
+    a({
+      ...session(await a()),
+      action: "save",
+      preferences: { ...preferences, learn: true, measure: true, ...fields },
+    });
+  await configure({});
+  await a({ ...session(await a()), ...pulse }, 409);
+  await configure({ questions: true, learn: false });
+  const token = session(await a());
+  await a({ ...token, ...pulse, key: "q.customer@email.test" }, 400);
+  await a({ ...token, ...pulse, raw: "no" }, 400);
+  await a({ ...token, ...pulse });
+  assert.deepEqual((await a()).ideas, []);
+  await a({ ...token, ...pulse });
+  assert.equal((await a()).ideas[0].topic, "sales");
+  assert.deepEqual(await a({ action: "ideas" }), { ids: ["margin"] });
+  assert.deepEqual(await b({ action: "ideas" }), { ids: [] });
+  assert.deepEqual(await a({ action: "ideas" }, 200, today + 7), { ids: [] });
+  assert.equal(stored(db).measured, "{}");
+  assert.deepEqual(Object.keys(JSON.parse(stored(db).signals)), ["$q.margin"]);
+  await configure({ questions: true, mute: ["sales"] });
+  assert.equal(stored(db).signals, "{}");
+  await a({ ...session(await a()), ...pulse });
+  assert.equal(stored(db).signals, "{}");
+  await configure({ questions: true });
+  await a({ ...session(await a()), action: "pulse", key: "switch" });
+  await a({ ...session(await a()), ...pulse });
+  await configure({ questions: false });
+  assert.ok(JSON.parse(stored(db).signals).$switch);
+  assert.ok(!stored(db).signals.includes("margin"));
+  await a({ ...token, ...pulse }, 409);
+  assert.deepEqual(await a({ action: "ideas" }), { ids: [] });
+});
+
+test("related shopping turns establish interest without assigning the reader a seller profile", async () => {
+  const db = database(),
+    a = client(db);
+  await a({ ...session(await a()), action: "save", preferences: { ...preferences, questions: true } });
+  const state = session(await a());
+  const pulse = (key) => a({ ...state, action: "pulse", key: "q." + key });
+  await pulse("sale");
+  await pulse("margin");
+  assert.deepEqual((await a()).ideas, []);
+  await pulse("coupon");
+  const view = await a();
+  assert.deepEqual(
+    view.ideas.map((i) => i.id),
+    ["sale", "coupon"],
+  );
+  assert.ok(view.ideas.every((i) => i.topic === "shopping"));
+  assert.ok(view.ideas.some((i) => i.text === view.tip));
+  await a({ ...state, action: "clear" });
+  assert.equal(stored(db).signals, "{}");
+  assert.deepEqual((await a()).ideas, []);
+});

@@ -14,8 +14,8 @@
     <string name="share_not_paired">Buka aplikasi StartupBot sekali setelah memperbaruinya. Jika ponsel ini masih belum terhubung, sandingkan ponsel sebelum berbagi.</string>
     <string name="share_no_destinations">Belum ada bot atau saluran tujuan. Buat bot atau saluran di komputer terlebih dahulu.</string>
     <string name="share_image_update">Perbarui StartupBot di komputer ini sebelum membagikan gambar.</string>
-    <string name="share_offline">Tidak dapat terhubung ke %1$s. Biarkan StartupBot tetap terbuka dan pastikan akses dari ponsel aktif, lalu coba lagi.</string>
-    <string name="share_offline_unknown">Tidak dapat terhubung ke komputer Anda. Biarkan StartupBot tetap terbuka dan pastikan akses dari ponsel aktif, lalu coba lagi.</string>
+    <string name="share_offline">Tidak dapat terhubung ke %1$s. Biarkan StartupBot tetap terbuka di komputer dan pastikan komputer mengizinkan koneksi dari ponsel Anda. Lalu coba lagi.</string>
+    <string name="share_offline_unknown">Tidak dapat terhubung ke komputer Anda. Biarkan StartupBot tetap terbuka di komputer dan pastikan komputer mengizinkan koneksi dari ponsel Anda. Lalu coba lagi.</string>
     <string name="share_empty">Tidak ada teks, tautan, gambar, atau dokumen yang didukung untuk dikirim.</string>
     <string name="share_too_many">Kirim maksimal %1$d item sekaligus.</string>
     <string name="share_too_much_text">Teks terlalu panjang untuk dibagikan. Kirim bagian yang lebih pendek.</string>

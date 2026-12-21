@@ -9,7 +9,7 @@ from unittest.mock import patch
 from swift_audit import extracted, TARGETS
 from progress import desktop_sections, independent_mobile
 from record import missing_records
-from pilot import check as check_account, source as account_source, export as export_account, STAGING
+from pilot import check as check_account, source as account_source, export as export_account, reviewed_draft, check_instruction_limit, STAGING
 from audit import MODEL, evidence, source_delta
 from resources import registry, read, digest, findings, unique, sensitive, foreign_scripts
 from review import validate as validate_coverage
@@ -50,6 +50,43 @@ class OfflineTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, error):
                     check_account(sample, english)
 
+    def test_share_instruction_limit_allows_localized_digits_and_separators(self):
+        check_instruction_limit("۲۰٬۰۰۰")
+        check_instruction_limit("20 000")
+        with self.assertRaisesRegex(ValueError, "share_instruction_limit"):
+            check_instruction_limit("2,000")
+
+    def test_analytics_consent_names_the_product_and_recipient(self):
+        english = account_source()
+        title, details = "share_google_analytics", "google_analytics_details"
+        self.assertIn("StartupBot", english["mobile"][title])
+        self.assertIn("Google Analytics", english["mobile"][details])
+        sample = read(STAGING / "ar.json")
+        check_account(sample, english)
+        sample["mobile"][title] = sample["mobile"][title].replace("StartupBot", "Example")
+        with self.assertRaisesRegex(ValueError, "share_google_analytics.*brand"):
+            check_account(sample, english)
+        for replacement in ("Google", "Example"):
+            with self.subTest(replacement=replacement):
+                sample = read(STAGING / "ar.json")
+                sample["mobile"][details] = sample["mobile"][details].replace("Google Analytics", replacement)
+                with self.assertRaisesRegex(ValueError, "analytics consent"):
+                    check_account(sample, english)
+
+    def test_staged_share_review_requires_current_source_target_and_profile(self):
+        english = account_source()
+        sample = read(STAGING / "ar.json")
+        proof = {"modelRequested": MODEL, "reasoningEffort": "high", "stagedSignInSource": digest(english),
+                 "stagedSignIn": {"ar": digest(sample)}, "stagedProfiles": {"ar": digest("profile")}}
+        self.assertTrue(reviewed_draft(proof, "ar", english, sample, "profile"))
+        self.assertFalse(reviewed_draft(proof, "ar", english, sample, "different"))
+        self.assertFalse(reviewed_draft(proof, "ar", {}, sample, "profile"))
+        self.assertFalse(reviewed_draft(proof, "ar", english, {**sample, "source": "x"}, "profile"))
+        sample["mobile"]["share_file_limit"] = "Too large"
+        self.assertFalse(reviewed_draft(proof, "ar", english, sample, "profile"))
+        with self.assertRaisesRegex(ValueError, "share_file_limit.*format"):
+            check_account(sample, english)
+
     def test_native_account_exports_respect_platform_and_table(self):
         english = account_source()
         samples = {"en": english, "ar": read(STAGING / "ar.json")}
@@ -60,6 +97,11 @@ class OfflineTests(unittest.TestCase):
             local = read(out / "Localizable.xcstrings")["strings"]
             account = read(out / "StartupBotMobile.xcstrings")["strings"]
             arabic = samples["ar"]["mobile"]
+            for key in ("share_google_analytics", "google_analytics_details"):
+                name = english["mobile"][key]
+                self.assertEqual(local[name]["localizations"]["ar"]["stringUnit"]["value"], arabic[key])
+                self.assertNotIn(name, account)
+                self.assertIn(f'name="{key}"', (out / "res" / rows["ar"]["folder"] / "strings.xml").read_text())
             self.assertEqual(
                 local["The file and draft together must fit within 8 KiB."]["localizations"]["ar"]["stringUnit"]["value"],
                 arabic["mobile_import_text_limit"],
@@ -75,6 +117,10 @@ class OfflineTests(unittest.TestCase):
             self.assertNotIn(english["mobile"]["mobile_logout_confirmation"], account)
             xml = out / "res" / rows["ar"]["folder"] / "strings.xml"
             self.assertIn('name="mobile_logout_confirmation"', xml.read_text())
+            self.assertIn('name="share_unconfirmed"', xml.read_text())
+            self.assertIn("%2$d", xml.read_text())
+            self.assertNotIn(english["mobile"]["share_unconfirmed"], account)
+            self.assertNotIn(english["mobile"]["share_unconfirmed"], local)
             english["mobile"]["mobile_import_text"] = "Different English text"
             with self.assertRaisesRegex(ValueError, "Different iOS context"):
                 export_account(out, rows, samples)

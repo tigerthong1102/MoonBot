@@ -14,8 +14,8 @@
     <string name="share_not_paired">After updating, open the StartupBot app once. If this phone still isn’t connected, pair it before sharing.</string>
     <string name="share_no_destinations">There are no bots or channels to send this to yet. Create a bot or channel on your computer first.</string>
     <string name="share_image_update">Update StartupBot on this computer before sharing images.</string>
-    <string name="share_offline">Couldn’t reach %1$s. Keep StartupBot open and Phone access on, then try again.</string>
-    <string name="share_offline_unknown">Couldn’t reach your computer. Keep StartupBot open and Phone access on, then try again.</string>
+    <string name="share_offline">Couldn’t reach %1$s. Keep StartupBot open on the computer and make sure it allows connections from your phone. Then try again.</string>
+    <string name="share_offline_unknown">Couldn’t reach your computer. Keep StartupBot open on the computer and make sure it allows connections from your phone. Then try again.</string>
     <string name="share_empty">There’s no text, link, image, or supported document to send.</string>
     <string name="share_too_many">Send up to %1$d items at a time.</string>
     <string name="share_too_much_text">This text is too long to share. Send a shorter selection.</string>

@@ -14,8 +14,8 @@
     <string name="share_not_paired">Abre StartupBot una vez después de actualizar la app. Si este teléfono sigue sin conectarse al equipo, vincúlalo antes de compartir.</string>
     <string name="share_no_destinations">Aún no hay bots ni canales a los que enviar el contenido. Crea uno en tu equipo primero.</string>
     <string name="share_image_update">Actualiza StartupBot en este equipo antes de compartir imágenes.</string>
-    <string name="share_offline">No se pudo conectar con %1$s. Mantén StartupBot abierto y el acceso desde el teléfono activado. Vuelve a intentarlo.</string>
-    <string name="share_offline_unknown">No se pudo conectar con tu equipo. Mantén StartupBot abierto y el acceso desde el teléfono activado. Vuelve a intentarlo.</string>
+    <string name="share_offline">No se pudo conectar con %1$s. Deja StartupBot abierto en el equipo y comprueba que se permitan las conexiones desde tu teléfono. Luego vuelve a intentarlo.</string>
+    <string name="share_offline_unknown">No se pudo conectar con tu equipo. Deja StartupBot abierto en el equipo y comprueba que se permitan las conexiones desde tu teléfono. Luego vuelve a intentarlo.</string>
     <string name="share_empty">No hay texto, enlaces, imágenes ni documentos compatibles para enviar.</string>
     <string name="share_too_many">Envía hasta %1$d elementos a la vez.</string>
     <string name="share_too_much_text">El texto es demasiado largo para compartirlo. Envía una selección más corta.</string>

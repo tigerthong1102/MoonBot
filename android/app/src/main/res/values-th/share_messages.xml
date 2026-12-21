@@ -14,8 +14,8 @@
     <string name="share_not_paired">หลังอัปเดต ให้เปิดแอป StartupBot หนึ่งครั้ง หากโทรศัพท์เครื่องนี้ยังไม่ได้เชื่อมต่อ ให้จับคู่ก่อนแชร์</string>
     <string name="share_no_destinations">ยังไม่มีบอตหรือช่องสำหรับรับเนื้อหานี้ โปรดสร้างบอตหรือช่องบนคอมพิวเตอร์ก่อน</string>
     <string name="share_image_update">อัปเดต StartupBot บนคอมพิวเตอร์เครื่องนี้ก่อนแชร์รูปภาพ</string>
-    <string name="share_offline">ติดต่อ %1$s ไม่ได้ โปรดเปิด StartupBot ทิ้งไว้และเปิดสิทธิ์เข้าถึงจากโทรศัพท์ แล้วลองอีกครั้ง</string>
-    <string name="share_offline_unknown">ติดต่อคอมพิวเตอร์ไม่ได้ โปรดเปิด StartupBot ทิ้งไว้และเปิดสิทธิ์เข้าถึงจากโทรศัพท์ แล้วลองอีกครั้ง</string>
+    <string name="share_offline">ติดต่อ %1$s ไม่ได้ เปิด StartupBot ทิ้งไว้บนคอมพิวเตอร์และตรวจสอบว่าคอมพิวเตอร์อนุญาตให้โทรศัพท์เชื่อมต่อได้ แล้วลองอีกครั้ง</string>
+    <string name="share_offline_unknown">ติดต่อคอมพิวเตอร์ไม่ได้ เปิด StartupBot ทิ้งไว้บนคอมพิวเตอร์และตรวจสอบว่าคอมพิวเตอร์อนุญาตให้โทรศัพท์เชื่อมต่อได้ แล้วลองอีกครั้ง</string>
     <string name="share_empty">ไม่มีข้อความ ลิงก์ รูปภาพ หรือเอกสารที่รองรับให้ส่ง</string>
     <string name="share_too_many">ส่งได้ครั้งละไม่เกิน %1$d รายการ</string>
     <string name="share_too_much_text">ข้อความยาวเกินกว่าจะแชร์ได้ โปรดเลือกข้อความที่สั้นลงแล้วส่ง</string>

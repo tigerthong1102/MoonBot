@@ -14,8 +14,8 @@
     <string name="share_not_paired">Po aktualizacji otwórz raz aplikację StartupBot. Jeśli telefon nadal nie jest połączony, sparuj go przed udostępnieniem treści.</string>
     <string name="share_no_destinations">Nie ma jeszcze bota ani kanału, do którego można wysłać te treści. Najpierw utwórz bota lub kanał na komputerze.</string>
     <string name="share_image_update">Przed udostępnieniem obrazów zaktualizuj aplikację StartupBot na tym komputerze.</string>
-    <string name="share_offline">Nie udało się połączyć z komputerem %1$s. Sprawdź, czy aplikacja StartupBot jest otwarta, a dostęp z telefonu włączony. Spróbuj ponownie.</string>
-    <string name="share_offline_unknown">Nie udało się połączyć z komputerem. Sprawdź, czy aplikacja StartupBot jest otwarta, a dostęp z telefonu włączony. Spróbuj ponownie.</string>
+    <string name="share_offline">Nie udało się połączyć z komputerem %1$s. Zostaw aplikację StartupBot otwartą na komputerze i sprawdź, czy zezwala on na połączenia z telefonu. Następnie spróbuj ponownie.</string>
+    <string name="share_offline_unknown">Nie udało się połączyć z komputerem. Zostaw aplikację StartupBot otwartą na komputerze i sprawdź, czy zezwala on na połączenia z telefonu. Następnie spróbuj ponownie.</string>
     <string name="share_empty">Nie ma tekstu, linku, obrazu ani obsługiwanego dokumentu do wysłania.</string>
     <string name="share_too_many">Maksymalna liczba elementów w jednej wysyłce: %1$d.</string>
     <string name="share_too_much_text">Tekst jest za długi do udostępnienia. Wyślij krótszy fragment.</string>

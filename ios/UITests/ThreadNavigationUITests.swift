@@ -165,7 +165,7 @@ final class ThreadNavigationUITests: XCTestCase {
     }
 
     @MainActor
-    func testFirstSendOffersInlineSharingWithoutAModalAndPreservesDeclinedDraft() async throws {
+    func testAccountChatKeepsPermissionInPrivacyAndNeverReplaysDraft() async throws {
         let app = launchPreview(standalone: true)
         app.buttons["threads-toggle.preview-pepper"].tap()
         app.buttons["thread.preview-icloud"].tap()
@@ -177,14 +177,26 @@ final class ThreadNavigationUITests: XCTestCase {
         let draft = "Review the orchard notes"
         enterDraft(draft, into: input, in: app)
         try await waitForDraft(draft, in: input)
-        XCTAssertTrue(action.waitForExistence(timeout: 5))
-        XCTAssertTrue(action.isHittable)
-        XCTAssertFalse(app.alerts.firstMatch.exists)
-        app.buttons["Not now"].tap()
         XCTAssertFalse(action.exists)
+        XCTAssertFalse(app.alerts.firstMatch.exists)
+        XCTAssertFalse(app.buttons["Send message"].exists)
+        let privacy = app.buttons["composer-privacy"]
+        XCTAssertTrue(privacy.isHittable)
+        privacy.tap()
+        let toggle = app.switches["privacy-ai-sharing"]
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+        XCTAssertEqual(toggle.value as? String, "0")
+        app.buttons["Done"].tap()
         try await waitForDraft(draft, in: input)
-        app.buttons["Send message"].tap()
-        XCTAssertTrue(action.waitForExistence(timeout: 5))
+        XCTAssertFalse(action.exists)
+        XCTAssertTrue(privacy.waitForExistence(timeout: 5))
+        privacy.tap()
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+        XCTAssertEqual(toggle.value as? String, "0")
+        app.buttons["Done"].tap()
+        XCTAssertTrue(privacy.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Send message"].exists)
+        XCTAssertFalse(action.exists)
         XCTAssertFalse(app.alerts.firstMatch.exists)
         try await waitForDraft(draft, in: input)
     }

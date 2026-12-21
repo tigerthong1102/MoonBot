@@ -128,13 +128,13 @@ async function read(threadId, before) {
   const oldHeight = scroller.scrollHeight;
   if (!changed && view?.threads.find(r => r.id === data.id)?.model !== data.threads.find(r => r.id === data.id)?.model) {
     $("consent").checked = false;
-    preferencesOpen = Boolean($("prompt").value.trim());
+    preferencesOpen = false;
   }
   if (changed) {
     sendError = undefined;
     $("prompt").value = drafts.get(data.viewId) || "";
     $("consent").checked = false;
-    preferencesOpen = Boolean($("prompt").value.trim());
+    preferencesOpen = false;
   }
   if (!changed && view) {
     const first = view.messages.findIndex((m) => m.id === data.messages[0]?.id);
@@ -357,7 +357,7 @@ $("otp").oninput = () => {
   controls();
 };
 $("preferences").onclick = () => {
-  preferencesOpen = !preferencesOpen || (!$("consent").checked && Boolean($("prompt").value.trim()));
+  preferencesOpen = !preferencesOpen;
   controls();
   if (preferencesOpen) $("consent").focus();
 };
@@ -372,7 +372,6 @@ $("prompt").oninput = () => {
     status();
   }
   if (view) drafts.set(view.viewId, $("prompt").value);
-  if (!$("consent").checked) preferencesOpen = Boolean($("prompt").value.trim());
   controls();
 };
 window.account.listen((event) => {

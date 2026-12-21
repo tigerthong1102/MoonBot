@@ -50,6 +50,19 @@ class NativeAccountLoginTest {
         assertEquals(5, paths.size)
     }
 
+    @Test fun lostSendResponseKeepsTheGrantAndDoesNotResend() = runBlocking {
+        var sends = 0
+        val api = NativeAccountLogin(OkHttpClient.Builder().addInterceptor {
+            sends++
+            throw java.net.SocketTimeoutException()
+        }.build())
+        assertEquals(NativeAccountLogin.Delivery.UNCONFIRMED, api.send(address, grant, "test-check"))
+        assertEquals(1, sends)
+        val next = login("""{"challenge":"totp"}""").confirm(address, grant, "12345678")
+        assertEquals(NativeAccountLogin.Challenge.AUTHENTICATOR, next)
+        assertEquals(listOf("/api/auth/mobile/confirm"), paths)
+    }
+
     @Test fun rejectsMissingProofAndConflictingResults() = runBlocking {
         assertFailsWith<IllegalArgumentException> { login().confirm(address, grant, "", "test-password") }
         assertFailsWith<IllegalArgumentException> { login().send(address, grant, "bad\nvalue") }

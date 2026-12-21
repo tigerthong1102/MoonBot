@@ -33,6 +33,7 @@ struct ChatView: View {
     @State private var verifiedDraft: DraftRequest?
     @State private var permissionRequest: SendApproval?
     @State private var deferredSharing = false
+    @State private var showingPrivacy = false
     @State private var draftScope: CompanionClient.DraftScope?
     @State private var draftUnavailable = false
     @State private var excludedDraft: String?
@@ -459,6 +460,7 @@ struct ChatView: View {
             cancelThreadOpen()
         }
         .onChange(of: session.clientRevision) { _, _ in
+            showingPrivacy = false
             deferredSharing = false
             permissionRequest = nil
             textImport = nil
@@ -514,6 +516,16 @@ struct ChatView: View {
 
     var body: some View {
         conversation
+        .sheet(isPresented: $showingPrivacy) {
+            NavigationStack {
+                PrivacySettingsView()
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Done") { showingPrivacy = false }
+                        }
+                    }
+            }
+        }
         .sheet(isPresented: $showingTasks) {
             if current.supportsTasks {
                 TaskManagerView(chat: current) { selectedThreadId = $0 }
@@ -1006,8 +1018,10 @@ struct ChatView: View {
                 return
             }
         }
+        // Account chat never grants sharing or replays a draft from a permission change.
+        if session.isMobileAccount && !session.allowsAI { return }
         if let revision {
-            guard revision == request.revision else { return }
+            guard !session.isMobileAccount, revision == request.revision else { return }
             session.allowAI(true, for: revision)
             guard session.allowsAI else { return }
         } else if !session.allowsAI {
@@ -1349,7 +1363,7 @@ struct ChatView: View {
     }
 
     private var showsSharingAction: Bool {
-        !session.allowsAI && !deferredSharing && (canSend || permissionRequest != nil)
+        !session.isMobileAccount && !session.allowsAI && !deferredSharing && (canSend || permissionRequest != nil)
     }
 
     private var sharingAction: some View {
@@ -1492,6 +1506,7 @@ struct ChatView: View {
                 }
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             } else if draft.isEmpty && attachments.isEmpty && !current.busy
+                        && (!session.isMobileAccount || session.allowsAI)
                         && !hasPendingApproval && !storedChips.isEmpty {
                 PredictiveActionChipsView(chips: storedChips, accentColor: MausPalette.color(current.color)) { chip in
                     submit(chip.prompt)
@@ -1618,7 +1633,22 @@ struct ChatView: View {
                         .padding(.bottom, 6)
                         .accessibilityLabel(dictation.isListening ? "Stop dictation" : "Start dictation")
 
-                        if !showsSharingAction {
+                        if session.isMobileAccount && !session.allowsAI && !current.busy {
+                            Button {
+                                dictation.stop()
+                                composerFocused = false
+                                showingPrivacy = true
+                            } label: {
+                                Image(systemName: "lock.shield")
+                                    .font(CompanionType.title)
+                                    .frame(width: 44, height: 44)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(Text("privacy", tableName: "ProductPrivacy"))
+                            .accessibilityHint(Text("sharing", tableName: "ProductPrivacy"))
+                            .accessibilityIdentifier("composer-privacy")
+                        } else if !showsSharingAction {
                             Button { submit() } label: {
                                 Image(systemName: "arrow.up")
                                     .font(CompanionType.content.weight(.bold))

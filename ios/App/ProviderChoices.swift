@@ -18,11 +18,11 @@ struct ProviderChoices: View {
         }
     }
 
-    private static let groups = [
-        [Provider("ChatGPT"), Provider("Claude", Color(red: 0.86, green: 0.44, blue: 0.30)), Provider("Gemini")],
-        [Provider("OpenRouter"), Provider("Grok"), Provider("DeepSeek", .blue)]
+    private static let featured = [
+        Provider("ChatGPT"), Provider("Claude", Color(red: 0.86, green: 0.44, blue: 0.30)), Provider("Gemini"),
+        Provider("OpenRouter"), Provider("Grok"), Provider("DeepSeek", .blue)
     ]
-    private static let catalog = groups.flatMap { $0 } + [
+    private static let catalog = featured + [
         Provider("MiniMax"), Provider("Mistral"),
         Provider("Qwen Code"), Provider("Kimi"),
         Provider("Groq"), Provider("Z.ai"),
@@ -77,27 +77,26 @@ struct ProviderChoices: View {
                     .resizable().scaledToFit().frame(width: 14, height: 14)
                     .foregroundStyle(provider.tint).accessibilityHidden(true)
                 Text(verbatim: provider.id).font(CompanionType.detail)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .foregroundStyle(.primary)
-            .padding(.horizontal, CompanionSpacing.small)
-            .frame(minHeight: CompanionSpacing.compactControl)
+            .padding(.horizontal, CompanionSpacing.tight)
+            .padding(.vertical, CompanionSpacing.tight)
+            .frame(maxWidth: .infinity, minHeight: CompanionSpacing.compactControl)
             .background(.primary.opacity(0.045), in: Capsule())
             .overlay(Capsule().strokeBorder(.primary.opacity(0.13)))
             .frame(minHeight: 44)
-            .contentShape(Capsule())
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }
 
     var body: some View {
-        VStack(spacing: CompanionSpacing.tight) {
-            Text("Or connect with").font(CompanionType.detail).foregroundStyle(.secondary).padding(.bottom, CompanionSpacing.tight)
-            ForEach(Self.groups.indices, id: \.self) { index in
-                let group = Self.groups[index]
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: CompanionSpacing.small) { ForEach(group) { pill($0) } }.fixedSize()
-                    VStack(spacing: CompanionSpacing.tight) { ForEach(group) { pill($0) } }
-                }
+        VStack(spacing: 0) {
+            Text("Or connect with").font(CompanionType.detail).foregroundStyle(.secondary)
+                .padding(.bottom, CompanionSpacing.small)
+            ProviderGridLayout {
+                ForEach(Self.featured) { pill($0) }
             }
             Button { query = ""; expanded = true } label: {
                 Text("See more")
@@ -107,8 +106,11 @@ struct ProviderChoices: View {
                     .contentShape(Rectangle())
             }.buttonStyle(.plain)
             Button(action: onConnect) {
-                Label("Connect my computer", systemImage: "laptopcomputer")
-                    .font(CompanionType.content.weight(.bold))
+                HStack(spacing: CompanionSpacing.small) {
+                    Image(systemName: "laptopcomputer").accessibilityHidden(true)
+                    Text("Connect my computer").fixedSize(horizontal: false, vertical: true)
+                }
+                    .font(CompanionType.title)
                     .foregroundStyle(.white)
                     .padding(.horizontal, CompanionSpacing.small).padding(.vertical, 8)
                     .frame(maxWidth: .infinity, minHeight: CompanionSpacing.primaryControl)
@@ -116,7 +118,7 @@ struct ProviderChoices: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .padding(.top, 2)
+            .padding(.top, CompanionSpacing.tight)
             .accessibilityIdentifier("mobile-connect-computer")
         }
         .multilineTextAlignment(.center)
@@ -142,6 +144,43 @@ struct ProviderChoices: View {
                     }
                 }
             }
+        }
+    }
+}
+
+// Pick one column count for the entire set. Measuring the widest label
+// also accounts for Bold Text, Dynamic Type and substituted fonts.
+struct ProviderGridLayout: Layout {
+    static func columns(width: CGFloat, item: CGFloat) -> Int {
+        for count in [3, 2] {
+            let gaps = CGFloat(count - 1) * CompanionSpacing.small
+            if CGFloat(count) * ceil(item) + gaps <= width { return count }
+        }
+        return 1
+    }
+
+    private func metrics(_ width: CGFloat, _ views: Subviews) -> (columns: Int, cell: CGSize) {
+        let widest = views.map { $0.sizeThatFits(.unspecified).width }.max() ?? 0
+        let columns = Self.columns(width: width, item: widest)
+        let available = width - CGFloat(columns - 1) * CompanionSpacing.small
+        let cellWidth = max(0, available / CGFloat(columns))
+        let proposal = ProposedViewSize(width: cellWidth, height: nil)
+        let height = views.map { $0.sizeThatFits(proposal).height }.max() ?? 0
+        return (columns, CGSize(width: cellWidth, height: height))
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? 460
+        let (columns, cell) = metrics(width, subviews)
+        return CGSize(width: width, height: cell.height * CGFloat((subviews.count + columns - 1) / columns))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let (columns, cell) = metrics(bounds.width, subviews)
+        for (index, view) in subviews.enumerated() {
+            let x = bounds.minX + CGFloat(index % columns) * (cell.width + CompanionSpacing.small)
+            let y = bounds.minY + CGFloat(index / columns) * cell.height
+            view.place(at: CGPoint(x: x, y: y), anchor: .topLeading, proposal: ProposedViewSize(cell))
         }
     }
 }

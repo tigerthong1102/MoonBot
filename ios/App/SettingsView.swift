@@ -577,7 +577,7 @@ private extension Session.Status {
     }
 }
 
-private struct PrivacySettingsView: View {
+struct PrivacySettingsView: View {
     @EnvironmentObject private var session: Session
     @AppStorage(ProductAnalytics.preference) private var shareAnalytics = false
 

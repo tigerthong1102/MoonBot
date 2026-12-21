@@ -186,6 +186,10 @@ article.user {
   justify-content: center;
   padding: 0;
 }
+#compose:has(#consent:checked) #preferences .locked,
+#compose:has(#consent:not(:checked)) #preferences svg:not(.locked) {
+  display: none;
+}
 #compose :is(#send, #stopTurn) {
   min-width: 44px;
 }

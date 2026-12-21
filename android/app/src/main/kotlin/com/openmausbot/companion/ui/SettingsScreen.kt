@@ -86,7 +86,7 @@ internal fun openLanguageSettings(context: Context) {
 }
 
 @Composable
-private fun PrivacyDialog(close: () -> Unit) {
+internal fun PrivacyDialog(close: () -> Unit) {
     val context = LocalContext.current
     var analytics by remember { mutableStateOf(ProductAnalytics.choice(context)) }
     AlertDialog(

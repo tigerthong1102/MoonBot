@@ -56,12 +56,20 @@ public struct NativeAccountLogin: Sendable {
         }
     }
 
-    public func send(email: String, device: CompanionClient.MobileDevice, check: String) async throws {
+    public enum Delivery: Sendable, Equatable { case sent, unconfirmed }
+
+    public func send(email: String, device: CompanionClient.MobileDevice, check: String) async throws -> Delivery {
         _ = try device.browserURL()
-        let result = try await post("/api/auth/mobile/send-code", [
-            "email": email, "device": device.code, "secret": device.secret
-        ], check: check)
-        guard result.success == true else { throw Failure.unavailable }
+        do {
+            let result = try await post("/api/auth/mobile/send-code", [
+                "email": email, "device": device.code, "secret": device.secret
+            ], check: check)
+            guard result.success == true else { throw Failure.unavailable }
+            return .sent
+        } catch let error as URLError where [.timedOut, .networkConnectionLost].contains(error.code) {
+            try Task.checkCancellation()
+            return .unconfirmed
+        }
     }
 
     public func confirm(email: String, device: CompanionClient.MobileDevice,

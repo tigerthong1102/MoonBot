@@ -274,10 +274,15 @@ async function smoke() {
         await js("document.documentElement.dataset.skin === 'midnight'") && await background() !== day,
       );
       assert.equal(await js("document.querySelector('#prompt').value"), "Draft on Mac");
-      assert.ok(await js("document.querySelector('#send').disabled && !document.querySelector('#sharing').hidden"));
+      assert.ok(await js("document.querySelector('#send').disabled && document.querySelector('#sharing').hidden && document.querySelector('#preferences .locked').checkVisibility()"));
+      await js("document.querySelector('#preferences').click()");
+      assert.ok(await js("document.querySelector('#send').disabled && !document.querySelector('#sharing').hidden && document.activeElement.id === 'consent'"));
+      await js("document.querySelector('#preferences').click()");
+      assert.ok(await js("document.querySelector('#sharing').hidden && !document.querySelector('#consent').checked && document.querySelector('#prompt').value === 'Draft on Mac'"));
+      await js("document.querySelector('#preferences').click()");
       assert.equal(await js("document.querySelector('#preferences').title"), text.t("native.menu.settings"));
       await js("document.querySelector('#consent').click()");
-      assert.ok(await js("document.querySelector('#sharing').hidden && !document.querySelector('#send').disabled"));
+      assert.ok(await js("document.querySelector('#sharing').hidden && !document.querySelector('#send').disabled && !document.querySelector('#preferences .locked').checkVisibility()"));
       await js("document.querySelector('#preferences').click(); document.querySelector('#consent').click()");
       assert.ok(await js("document.querySelector('#send').disabled"));
       await js("document.querySelector('#consent').click()");
@@ -407,6 +412,7 @@ async function smoke() {
       await js(`
         document.getElementById('prompt').value='Slow response for cancellation';
         document.getElementById('prompt').dispatchEvent(new Event('input'));
+        document.getElementById('preferences').click();
         document.getElementById('consent').click();
         document.getElementById('send').click()
       `);

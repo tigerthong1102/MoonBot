@@ -30,6 +30,10 @@ private final class LoginProtocol: URLProtocol {
         switch url.path {
         case "/api/auth/mobile/send-code":
             XCTAssertEqual(proof, "test-human")
+            if Self.profile == "lost" {
+                client?.urlProtocol(self, didFailWithError: URLError(.networkConnectionLost))
+                return
+            }
             body = #"{"success":true}"#
         case "/api/auth/mobile/password":
             XCTAssertEqual(proof, "test-human")
@@ -64,7 +68,8 @@ final class NativeAccountLoginTests: XCTestCase {
         for password in ["", "test-password"] {
             LoginProtocol.reset(profile: #"{"challenge":"totp"}"#)
             if password.isEmpty {
-                try await api.send(email: email, device: device(), check: "test-human")
+                let delivery = try await api.send(email: email, device: device(), check: "test-human")
+                XCTAssertEqual(delivery, .sent)
             }
             let check = password.isEmpty ? nil : "test-human"
             let first = try await api.confirm(email: email, device: device(), otp: "12345678",
@@ -78,12 +83,26 @@ final class NativeAccountLoginTests: XCTestCase {
         }
     }
 
+    func testLostSendResponseStillAllowsVerificationWithoutResending() async throws {
+        let api = login()
+        let grant = try device()
+        let email = "user@example.invalid"
+        LoginProtocol.reset(profile: "lost")
+        let result = try await api.send(email: email, device: grant, check: "test-human")
+        XCTAssertEqual(result, .unconfirmed)
+        XCTAssertEqual(LoginProtocol.paths, ["/api/auth/mobile/send-code"])
+        LoginProtocol.reset(profile: #"{"challenge":"totp"}"#)
+        let next = try await api.confirm(email: email, device: grant, otp: "12345678")
+        XCTAssertEqual(next, .authenticator)
+        XCTAssertEqual(LoginProtocol.paths, ["/api/auth/mobile/confirm"])
+    }
+
     func testMalformedReplyAndMissingProofFailClosed() async throws {
         LoginProtocol.reset(profile: #"{"challenge":"unsupported","ok":true}"#)
         let api = login()
         let email = "user@example.invalid"
         do {
-            try await api.send(email: email, device: device(), check: "untrusted\nvalue")
+            _ = try await api.send(email: email, device: device(), check: "untrusted\nvalue")
             XCTFail("Invalid proof accepted")
         } catch NativeAccountLogin.Failure.unavailable {}
         do {

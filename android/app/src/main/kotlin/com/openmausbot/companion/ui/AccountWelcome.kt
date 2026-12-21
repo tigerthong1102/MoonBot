@@ -40,22 +40,34 @@ internal fun AccountWelcome(
             LoginViewport(Modifier.fillMaxSize(), confirm = confirm) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = CompanionSpacing.small),
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    header()
                     val shape = RoundedCornerShape(CompanionSpacing.section)
-                    Box(Modifier.widthIn(max = 460.dp).fillMaxWidth().background(MaterialTheme.colorScheme.surface, shape)
-                        .border(2.dp, Color(0xFF409EFA), shape)) {
-                        Column(Modifier.padding(horizontal = CompanionSpacing.section, vertical = CompanionSpacing.section), horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Image(painterResource(R.drawable.startupbot_logo), null, Modifier.size(CompanionSpacing.primaryControl))
-                            Text(stringResource(R.string.ui_startupbot), fontSize = CompanionType.title, fontWeight = FontWeight.SemiBold)
-                            Text(stringResource(R.string.ui_onboardingcopy_welcome_subtitle),
-                                textAlign = TextAlign.Center, fontSize = CompanionType.content, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            body()
-                        }
-                        if (onSkip != null) {
-                            IconButton(onClick = onSkip, modifier = Modifier.align(Alignment.TopEnd)) {
-                                Icon(Icons.Filled.Close, stringResource(R.string.ui_not_now))
+                    Column(Modifier.widthIn(max = 460.dp).fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.surface, shape)
+                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
+                        .padding(vertical = CompanionSpacing.row),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(CompanionSpacing.small)) {
+                        Row(Modifier.fillMaxWidth().padding(horizontal = CompanionSpacing.small),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.weight(1f)) { header() }
+                            Image(painterResource(R.drawable.startupbot_logo), null, Modifier.size(44.dp))
+                            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                                if (onSkip != null) {
+                                    IconButton(onClick = onSkip) {
+                                        Icon(Icons.Filled.Close, stringResource(R.string.ui_not_now))
+                                    }
+                                }
                             }
+                        }
+                        Column(Modifier.padding(horizontal = CompanionSpacing.section),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(CompanionSpacing.small)) {
+                            Text(stringResource(R.string.ui_startupbot), fontSize = CompanionType.documentTitle,
+                                fontWeight = FontWeight.SemiBold)
+                            Text(stringResource(R.string.ui_onboardingcopy_welcome_subtitle),
+                                textAlign = TextAlign.Center, fontSize = CompanionType.content,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            body()
                         }
                     }
                     footer()
@@ -66,12 +78,14 @@ internal fun AccountWelcome(
 
 private data class Provider(val name: String, val mark: Int? = null, val color: Color = Color.Unspecified)
 private val providers = listOf(
-    listOf(Provider("ChatGPT", R.drawable.provider_chatgpt), Provider("Claude", R.drawable.provider_claude, Color(0xFFDB704D)),
-        Provider("Gemini", R.drawable.provider_gemini)),
-    listOf(Provider("OpenRouter", R.drawable.provider_openrouter), Provider("Grok", R.drawable.provider_grok),
-        Provider("DeepSeek", R.drawable.provider_deepseek, Color(0xFF4376FF))),
+    Provider("ChatGPT", R.drawable.provider_chatgpt),
+    Provider("Claude", R.drawable.provider_claude, Color(0xFFDB704D)),
+    Provider("Gemini", R.drawable.provider_gemini),
+    Provider("OpenRouter", R.drawable.provider_openrouter),
+    Provider("Grok", R.drawable.provider_grok),
+    Provider("DeepSeek", R.drawable.provider_deepseek, Color(0xFF4376FF)),
 )
-private val catalog = providers.flatten().map { it.name } + listOf(
+private val catalog = providers.map { it.name } + listOf(
     "MiniMax", "Mistral", "Qwen Code", "Kimi", "Groq",
     "Z.ai", "OpenAI", "GitHub Copilot", "Antigravity", "Cerebras",
     "Cline", "Command Code", "Devin", "Droid", "Fireworks AI",
@@ -80,7 +94,6 @@ private val catalog = providers.flatten().map { it.name } + listOf(
     "OpenCode Zen", "Pi", "Qoder CLI", "Wallaby", "OpenAI-compatible",
 )
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ProviderChoices(connect: () -> Unit, signIn: () -> Unit) {
     var more by rememberSaveable { mutableStateOf(false) }
@@ -88,19 +101,39 @@ internal fun ProviderChoices(connect: () -> Unit, signIn: () -> Unit) {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(stringResource(R.string.ui_login_connect_with), style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = CompanionSpacing.tight))
-        for (row in providers) {
-            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(CompanionSpacing.tight, Alignment.CenterHorizontally)) {
-                for (provider in row) {
-                    OutlinedButton(onClick = { selected = provider.name },
-                        modifier = Modifier.defaultMinSize(minHeight = CompanionSpacing.compactControl),
-                        contentPadding = PaddingValues(horizontal = CompanionSpacing.small, vertical = CompanionSpacing.tight)) {
-                        val ink = MaterialTheme.colorScheme.onSurface
-                        provider.mark?.let {
-                            Icon(painterResource(it), null, Modifier.size(14.dp),
-                                tint = if (provider.color == Color.Unspecified) ink else provider.color)
-                            Spacer(Modifier.width(CompanionSpacing.tight))
+        val label = MaterialTheme.typography.labelLarge.copy(fontSize = CompanionType.detail)
+        val measure = androidx.compose.ui.text.rememberTextMeasurer()
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        val widest = providers.maxOf { measure.measure(it.name, label, softWrap = false).size.width }
+        val textWidth = with(density) { widest.toDp() }
+        val gap = CompanionSpacing.small
+        val pad = CompanionSpacing.tight
+        val markSize = 14.dp
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            // All six buttons must use the same grid, even when only one label is wide.
+            val cell = textWidth + markSize + pad * 3
+            val columns = when {
+                cell * 3 + gap * 2 <= maxWidth -> 3
+                (textWidth + pad * 2) * 2 + gap <= maxWidth -> 2
+                else -> 1
+            }
+            val showMarks = columns == 1 || cell * 2 + gap <= maxWidth
+            Column {
+                for (row in providers.chunked(columns)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
+                        for (provider in row) {
+                            OutlinedButton(onClick = { selected = provider.name },
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                                contentPadding = PaddingValues(horizontal = pad, vertical = pad)) {
+                                val ink = MaterialTheme.colorScheme.onSurface
+                                if (showMarks) provider.mark?.let {
+                                    Icon(painterResource(it), null, Modifier.size(markSize),
+                                        tint = if (provider.color == Color.Unspecified) ink else provider.color)
+                                    Spacer(Modifier.width(pad))
+                                }
+                                Text(provider.name, color = ink, style = label, textAlign = TextAlign.Center)
+                            }
                         }
-                        Text(provider.name, color = ink, fontSize = CompanionType.detail)
                     }
                 }
             }
@@ -114,7 +147,7 @@ internal fun ProviderChoices(connect: () -> Unit, signIn: () -> Unit) {
             Icon(painterResource(R.drawable.account_laptop), null, Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
             Text(stringResource(R.string.ui_onboardingcopy_welcome_connect), fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center, fontSize = CompanionType.content)
+                textAlign = TextAlign.Center, fontSize = CompanionType.title)
         }
     }
     if (more) {

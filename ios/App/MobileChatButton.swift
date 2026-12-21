@@ -270,9 +270,11 @@ struct MobileEmailLogin<Header: View, Footer: View>: View {
                     else if choosing { Text("Send email code", tableName: "StartupBotMobile") }
                     else { Text("Sign up or sign in", tableName: "StartupBotMobile") }
                 }
-                .font(CompanionType.content.weight(.semibold))
+                .font(CompanionType.title)
                 .multilineTextAlignment(.center)
-                .padding(.horizontal, 8)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, CompanionSpacing.small)
+                .padding(.vertical, CompanionSpacing.tight)
                 .frame(maxWidth: .infinity, minHeight: CompanionSpacing.primaryControl)
                 .foregroundStyle(Color(uiColor: .systemBackground))
                 .background(Color.primary, in: Capsule())
@@ -287,10 +289,11 @@ struct MobileEmailLogin<Header: View, Footer: View>: View {
         VStack(alignment: .leading, spacing: CompanionSpacing.small) {
             if !verifying {
                 VStack(spacing: CompanionSpacing.tight) {
-                    Image("StartupBotLogo").resizable().scaledToFit().frame(width: CompanionSpacing.primaryControl, height: CompanionSpacing.primaryControl)
-                        .clipShape(RoundedRectangle(cornerRadius: 11)).accessibilityHidden(true).padding(.bottom, CompanionSpacing.small)
-                    Text(verbatim: "StartupBot").font(CompanionType.title)
-                    Text("Build Your AI Team").font(CompanionType.content.weight(.medium)).foregroundStyle(.secondary)
+                    Image("StartupBotLogo").resizable().scaledToFit().frame(width: 44, height: 44)
+                        .clipShape(RoundedRectangle(cornerRadius: 11)).accessibilityHidden(true)
+                    Text(verbatim: "StartupBot").font(CompanionType.documentTitle)
+                    Text("Build Your AI Team").font(CompanionType.content).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }.multilineTextAlignment(.center).frame(maxWidth: .infinity)
             }
             addressField
@@ -311,10 +314,13 @@ struct MobileEmailLogin<Header: View, Footer: View>: View {
         }
         .font(CompanionType.content)
         .disabled(submitting)
-        .padding(.horizontal, CompanionSpacing.section).padding(.top, verifying && onClose == nil ? CompanionSpacing.row : CompanionSpacing.compactControl)
-        .padding(.bottom, CompanionSpacing.section)
+        .padding(.horizontal, CompanionSpacing.row)
+        .padding(.bottom, CompanionSpacing.row).padding(.top, verifying && onClose != nil ? CompanionSpacing.primaryControl : CompanionSpacing.row)
         .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: CompanionSpacing.section))
-        .overlay(RoundedRectangle(cornerRadius: CompanionSpacing.section).strokeBorder(.blue, lineWidth: 2))
+        .overlay(RoundedRectangle(cornerRadius: CompanionSpacing.section).strokeBorder(.primary.opacity(0.12)))
+        .overlay(alignment: .topLeading) {
+            header().padding(6)
+        }
         .overlay(alignment: .topTrailing) {
             if let onClose {
                 Button(action: onClose) {
@@ -355,14 +361,14 @@ struct MobileEmailLogin<Header: View, Footer: View>: View {
     private var page: some View {
         GeometryReader { viewport in
             let pinned = verifying && !checking && viewport.size.height >= minimumViewport
-            ScrollView {
+            let page = ScrollView {
                 VStack(spacing: CompanionSpacing.small) {
-                    header()
                     content(pinned: pinned)
                     footer()
                 }
                 .padding(.horizontal, onConnect == nil ? CompanionSpacing.row : CompanionSpacing.small)
                 .frame(maxWidth: 480).frame(maxWidth: .infinity)
+                .frame(minHeight: !choosing && onConnect != nil ? max(0, viewport.size.height - 24) : 0)
             }
             .scrollDismissesKeyboard(.interactively)
             .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -381,6 +387,12 @@ struct MobileEmailLogin<Header: View, Footer: View>: View {
                 } else {
                     Color.clear.frame(height: 24).allowsHitTesting(false)
                 }
+            }
+            // The welcome panel has its own top controls, with no overlaid toolbar.
+            if #available(iOS 26.0, *), onConnect != nil {
+                page.scrollEdgeEffectHidden(true, for: .top)
+            } else {
+                page
             }
         }
     }
@@ -408,7 +420,7 @@ struct MobileEmailLogin<Header: View, Footer: View>: View {
         }.frame(maxWidth: 460).frame(maxWidth: .infinity)
     }
 
-    // Account terms cover sign-in. ChatView requests provider sharing before the first send.
+    // Signing in must never grant permission to forward chat content.
     private func submit() async {
         do {
             let client = CompanionClient(connection: connection, token: nil)
@@ -429,8 +441,12 @@ struct MobileEmailLogin<Header: View, Footer: View>: View {
                 }
                 let login = NativeAccountLogin()
                 if !verifying {
-                    try await login.send(email: address, device: device, check: answer)
+                    let delivery = try await login.send(email: address, device: device, check: answer)
+                    try Task.checkCancellation()
                     form.receivedCodeResponse(desktopHandoff: device.desktopHandoff)
+                    if delivery == .unconfirmed {
+                        error = AppLanguage.message(MobileAuthFailure.sendUnconfirmed.loginMessage)
+                    }
                     return
                 }
                 if !approved {

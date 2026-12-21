@@ -63,6 +63,25 @@ final class LocalizationLayoutTests: XCTestCase {
             XCTAssertGreaterThanOrEqual(skip.frame.width, 44, tag)
             XCTAssertTrue(screen.contains(skip.frame), tag)
             XCTAssertTrue(app.buttons["mobile-connect-computer"].exists, tag)
+            if ["en", "tr", "fa"].contains(tag) {
+                let language = app.buttons["welcome-language"]
+                XCTAssertTrue(language.isHittable, tag)
+                XCTAssertFalse(skip.frame.intersects(language.frame), tag)
+                let tiles = ["ChatGPT", "Claude", "Gemini", "OpenRouter", "Grok", "DeepSeek"].map {
+                    app.buttons[$0].frame
+                }
+                let rows = Dictionary(grouping: tiles) { Int($0.midY.rounded()) }
+                XCTAssertTrue((2...3).contains(rows.count), tag)
+                XCTAssertEqual(Set(rows.values.map(\.count)).count, 1, tag)
+                for (index, tile) in tiles.enumerated() {
+                    XCTAssertGreaterThanOrEqual(tile.height, 44, tag)
+                    XCTAssertGreaterThanOrEqual(tile.minX, screen.minX + 12, tag)
+                    XCTAssertLessThanOrEqual(tile.maxX, screen.maxX - 12, tag)
+                    for other in tiles.prefix(index) {
+                        XCTAssertFalse(tile.insetBy(dx: 1, dy: 1).intersects(other), tag)
+                    }
+                }
+            }
             snapshot(app, "\(tag)-welcome")
             XCTAssertFalse(app.buttons["open-personal-inbox"].exists, tag)
             for _ in 0..<6 where !skip.isHittable { app.swipeDown() }

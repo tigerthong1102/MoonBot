@@ -279,6 +279,28 @@ class LocalizationLayoutTest {
             listOf(R.string.ui_language, R.string.ui_onboardingcopy_welcome_subtitle, R.string.ui_login_signup_email,
                 R.string.ui_login_your_email, R.string.mobile_device_login, R.string.ui_login_connect_with,
                 R.string.ui_login_see_more, R.string.ui_onboardingcopy_welcome_connect).forEach(::assertCompleteText)
+            val tiles = listOf("ChatGPT", "Claude", "Gemini", "OpenRouter", "Grok", "DeepSeek").map { name ->
+                val button = compose.onNodeWithText(name)
+                button.assertHasClickAction()
+                val lines = mutableListOf<TextLayoutResult>()
+                compose.onNodeWithText(name, useUnmergedTree = true)
+                    .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(lines) }
+                val shaped = lines.single()
+                // Compose may report the full button width as the paragraph width.
+                // Check the actual glyphs and final character against the label bounds.
+                assertEquals(1, shaped.lineCount, "$tag $name")
+                assertEquals(name.length, shaped.getLineEnd(0, visibleEnd = true), "$tag $name")
+                assertFalse(shaped.isLineEllipsized(0) || shaped.didOverflowHeight, "$tag $name")
+                assertTrue(shaped.getLineRight(0) - shaped.getLineLeft(0) <= shaped.size.width + 1, "$tag $name")
+                button.getUnclippedBoundsInRoot().also {
+                    assertTrue(it.bottom - it.top >= 48.dp && it.right - it.left >= 48.dp, "$tag $name $it")
+                }
+            }
+            val rows = tiles.groupBy { it.top }.values
+            assertTrue(rows.size in 2..3 && rows.map { it.size }.distinct().size == 1, "$tag unbalanced provider rows $rows")
+            for (row in rows) {
+                assertTrue(row.sortedBy { it.left }.zipWithNext().all { (a, b) -> a.right <= b.left }, "$tag $row")
+            }
             for (id in listOf(R.string.mobile_device_login, R.string.ui_onboardingcopy_welcome_connect)) {
                 val button = compose.onNodeWithText(localized.getString(id))
                 button.performScrollTo().assertIsDisplayed()

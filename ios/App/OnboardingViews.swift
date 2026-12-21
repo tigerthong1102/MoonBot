@@ -77,7 +77,9 @@ struct CompanionWelcomeView: View {
     let onConnect: () -> Void
     let onSkip: () -> Void
 
-    private var languageMenu: some View {
+    private var languageMenu: some View { languageMenu(iconOnly: false) }
+
+    private func languageMenu(iconOnly: Bool) -> some View {
         Menu {
             Picker("Language", selection: $language) {
                 ForEach(AppLanguage.allCases) { option in
@@ -86,12 +88,21 @@ struct CompanionWelcomeView: View {
             }
         } label: {
             let name = AppLanguage.resolved(language).label
-            ViewThatFits(in: .horizontal) {
-                Label(name, systemImage: "globe").fixedSize()
-                Text(name).fixedSize(horizontal: false, vertical: true)
+            if iconOnly {
+                Image(systemName: "globe")
+                    .font(CompanionType.title)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+                    .accessibilityLabel("Language")
+                    .accessibilityValue(Text(name))
+            } else {
+                ViewThatFits(in: .horizontal) {
+                    Label(name, systemImage: "globe").fixedSize()
+                    Text(name).fixedSize(horizontal: false, vertical: true)
+                }
+                .font(CompanionType.content)
+                .frame(minHeight: 44)
             }
-            .font(CompanionType.content)
-            .frame(minHeight: 44)
         }
         .accessibilityIdentifier("welcome-language")
     }
@@ -108,9 +119,9 @@ struct CompanionWelcomeView: View {
 
     var body: some View {
         if let connection = MobileChatButton.connection {
-            MobileEmailLogin(connection: connection, onConnect: onConnect, onClose: onSkip) {
-                languageMenu.frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 12)
-            }
+            MobileEmailLogin(connection: connection, onConnect: onConnect, onClose: onSkip, header: {
+                languageMenu(iconOnly: true)
+            })
             .background(Color(uiColor: .systemGroupedBackground))
         } else {
             pairingWelcome

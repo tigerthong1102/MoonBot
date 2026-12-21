@@ -25,8 +25,9 @@ cancellation using controlled transports. They do not contact a paid provider.
 ## On-device acceptance
 
 1. Start with a signed test build and no paired computer. Sign in and verify
-   that Threads has no computer status subtitle. Decline AI sharing once and
-   verify the unsent draft remains. No provider call should occur.
+   that Threads has no computer status subtitle. Leave sharing off, type a draft
+   and verify it remains unsent. No provider call should occur. Enable
+   sharing in Settings → Privacy before testing a send.
 2. On a normal streaming route, leave both clients idle for five minutes.
    Expect one feed per client with heartbeats. A healthy feed should not
    restart on a four-minute timer. Check deltas and the final reply separately.
@@ -85,19 +86,23 @@ deadline and identity checks in place throughout.
 
 ## Account storage and first send
 
-Use an English QA build and an isolated account. Complete an email login and
-a browser-approved login. Both show the required account storage notice.
-Neither requires a separate history checkbox. Desktop handoff stays off unless
-chosen. Account history and permission to send a prompt to AI are independent.
+Use an English QA build and an isolated account. Try an email code and a
+password on a supported issuer. Verify the enrolled second factor is still
+required. Interrupt the response after the issuer sends a code. Enter that
+code with the original device grant and verify no second email is requested.
+An explicit rejection or rate limit must still block the attempt.
 
-On iOS, open an idle conversation with default appearance settings. The avatar
-should remain in the header. Verify no sharing alert on open. Type a draft and
-choose Not now. Verify no request was sent and the draft remains. Reopen the
-inline control, then choose Allow and send once. Confirm one question and one
-answer. Relaunch with the same login. Sending should use the ordinary send
-button. Turn sharing off in Settings and confirm that the next draft requires
-a new decision. Also check a new login, a different account and a rejected
-session. A paired host must never inherit a standalone grant.
+On iOS and Android, confirm a single Sign in action stays above the keyboard.
+Sign-in and account history do not authorize forwarding messages to AI.
+Opening a chat, typing a draft or returning from the background must not
+show a sharing prompt. When sharing is off, open Privacy from the lock in
+the composer and close it. The switch should remain off and the draft intact.
+Enable sharing in Settings → Privacy. No request should leave the device
+until the user taps Send. Verify one question and one answer. Reopen the
+same session and confirm Send is available. Turn sharing off again, including
+during an active turn. Verify that Stop still works and a second turn cannot
+start. Check a new login, another account and an expired session. A paired
+host must never inherit a standalone grant.
 
 ## Idle Threads and computer suggestions
 

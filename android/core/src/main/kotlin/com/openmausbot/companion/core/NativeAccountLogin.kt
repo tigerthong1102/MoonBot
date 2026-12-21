@@ -55,12 +55,24 @@ class NativeAccountLogin internal constructor(private val http: OkHttpClient) {
         }
     }
 
-    suspend fun send(email: String, device: CompanionClient.MobileDevice, check: String) {
+    enum class Delivery { SENT, UNCONFIRMED }
+
+    suspend fun send(email: String, device: CompanionClient.MobileDevice, check: String): Delivery {
         device.browserURL()
-        val result = post("/api/auth/mobile/send-code", mapOf(
-            "email" to email, "device" to device.code, "secret" to device.secret,
-        ), check)
+        val result = try {
+            post("/api/auth/mobile/send-code", mapOf(
+                "email" to email, "device" to device.code, "secret" to device.secret,
+            ), check)
+        } catch (e: IOException) {
+            if (e is java.io.InterruptedIOException || e is java.io.EOFException ||
+                e.cause is java.io.EOFException || e is java.net.SocketException
+            ) {
+                return Delivery.UNCONFIRMED
+            }
+            throw e
+        }
         if (result["success"]?.jsonPrimitive?.booleanOrNull != true) throw Failure(Reason.UNAVAILABLE)
+        return Delivery.SENT
     }
 
     suspend fun confirm(

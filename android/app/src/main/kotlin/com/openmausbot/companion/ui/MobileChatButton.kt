@@ -304,7 +304,7 @@ internal fun MobileEmailLogin(
                         }
                     }, colors = androidx.compose.material3.ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.onSurface, contentColor = MaterialTheme.colorScheme.surface)) {
-                        Text(stringResource(R.string.mobile_device_login), textAlign = TextAlign.Center)
+                        Text(stringResource(R.string.mobile_device_login), textAlign = TextAlign.Center, fontSize = CompanionType.title)
                     }
                     if (onConnect != null) ProviderChoices(onConnect) { emailFocus.requestFocus() }
                     accountTerms()
@@ -376,7 +376,10 @@ internal fun MobileEmailLogin(
                             else code = it
                             error = null
                         }, enabled = !busy, singleLine = true, modifier = Modifier.fillMaxWidth(), textStyle = inputStyle,
-                            visualTransformation = PasswordVisualTransformation(), label = { Text(stringResource(label)) },
+                            visualTransformation = PasswordVisualTransformation(),
+                            // Keep long labels at their floating size so entering a code
+                            // cannot collapse a line and move the action under a finger.
+                            label = { Text(stringResource(label), style = MaterialTheme.typography.bodySmall) },
                             keyboardOptions = KeyboardOptions(keyboardType =
                                 if (!account.needsFactor && !passwordMode) KeyboardType.NumberPassword else KeyboardType.Password))
                     }
@@ -399,7 +402,7 @@ internal fun MobileEmailLogin(
                 else -> code.isNotBlank()
             }
             val enabled = !busy && canSubmit
-            // The chat composer obtains AI sharing permission independently of account terms.
+            // Only Privacy can enable account AI sharing. Sign-in never grants it.
             fun submit() {
                 if (verifying || !enabled || (!signingIn && grant == null)) return
                 verifying = true
@@ -412,7 +415,10 @@ internal fun MobileEmailLogin(
                         } else {
                             val login = NativeAccountLogin()
                             if (!signingIn) {
-                                login.send(email.trim(), grant, account.answer)
+                                val delivery = login.send(email.trim(), grant, account.answer)
+                                if (delivery == NativeAccountLogin.Delivery.UNCONFIRMED) {
+                                    error = context.getString(R.string.mobile_code_uncertain)
+                                }
                                 nativeSent = true
                                 account.resetCheck()
                                 return@launch

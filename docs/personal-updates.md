@@ -9,9 +9,10 @@ Closing the panel leaves the current conversation and draft intact. The native
 clients place the same two sources in a sheet. No startup popup, unread badge
 or interruption on account creation.
 
-Each tab shows up to five headlines in the requested edition. A region can
-promote a local article on the desktop or web. This setting stays on the
-device. A supported language controls article selection. The extra controls
+A single list shows up to five distinct headlines from News and Blog. The
+app language selects the article edition and its native permalinks. On the
+desktop and web the country selector only adjusts ranking in that language.
+The country setting stays on the device. The extra controls
 and tips currently have English and Vietnamese copy, with English fallback.
 Desktop and browser also localize the controls and question-based tips in
 Brazilian Portuguese.
@@ -25,12 +26,35 @@ both feeds. This is a heuristic. Titles and destinations always come from
 the reader’s edition. Unclassified stories remain eligible for recent
 slots but cannot trigger interest alerts.
 
-A signed-in reader can follow and hide topics. The newest eligible story
-always leads. Three positions can prefer followed subjects and recent
-activity, with at most two results per topic in that step. One position can
-introduce a different subject. Fill unused positions from the latest items.
-Hiding a topic wins over any score. The Blog tab offers a collapsed tip for a
-followed or recently used topic. There is no automatic posting or generation.
+A signed-in reader can follow and hide topics. Each source ranks recent
+articles, followed subjects and recent activity before the two lists are
+interleaved. A current editorial pin takes the first of five positions.
+Hidden topics stay hidden even when pinned. The list can offer a collapsed
+tip for a followed or recently used topic.
+
+## Pin a product announcement
+
+Publish a localized article on StartupBot News or Blog. Copy its canonical
+English permalink. From the repository root, preview its alternate links
+and a future expiry in UTC. Only a release operator with the accounts D1
+permission can change the pin. The clients have read access only.
+
+```sh
+node scripts/discovery/pin.mjs set "$ENGLISH_ARTICLE_URL" "$EXPIRES_AT_UTC"
+node scripts/discovery/pin.mjs set "$ENGLISH_ARTICLE_URL" "$EXPIRES_AT_UTC" --remote
+node scripts/discovery/pin.mjs clear --remote
+```
+
+Use the format `YYYY-MM-DDTHH:mm:ssZ` for expiry. The first command only
+previews. The second replaces the single global pin. Run the last command
+only to unpin early. Recheck the panel in two languages after refreshing
+the feed. A guest cache may take a minute to refresh.
+
+The operator tool reads the English page's alternate links. Each client
+gets the localized title from its own feed. The pin cannot promote an
+article missing from the first 60 eligible feed entries or a missing
+translation. It never creates another alert or bypasses a hidden topic.
+When the pin expires the article can still appear in its normal position.
 
 ## Consent and delivery
 
@@ -171,7 +195,7 @@ are normal when there are few participants.
 ## Order of rollout and rollback
 
 1. Check issuer origin, session verification, D1 backups and privacy copy.
-   Apply D1 migrations 0025 and 0026 in order, then deploy the issuer and its Cron trigger.
+   Apply D1 migrations 0025 through 0027 in order, then deploy the issuer and its Cron trigger.
 2. Roll out the companion gateway before the native clients. Package desktop
    with the existing shared StartupBot account issuer. Local-only, paired-host
    and guest workspaces do not inherit another user's account preferences.
@@ -190,7 +214,7 @@ VITE_STARTUPBOT_BROWSER_APP=1 pnpm exec vite build
    If the private source has drifted, reconcile the patch in a staging copy.
    Do not apply the adapter to a working tree with unsaved changes.
 4. Smoke test a dedicated verified account and an unrelated account. Confirm
-   no alerts before acceptance, both tabs, hide and follow, opt out, indicator
+   no alerts before acceptance, pin placement, language changes, hide and follow, opt out, indicator
    visibility, keyboard and touch dismissal, foreground alerts, and logout.
    Confirm no duplicate on two active clients and no cross-account updates.
 5. To roll back, remove client entry points and stop alert polling before

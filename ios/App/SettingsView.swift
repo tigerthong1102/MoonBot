@@ -578,6 +578,7 @@ private extension Session.Status {
 }
 
 private struct PrivacySettingsView: View {
+    @Environment(\.locale) private var locale
     @EnvironmentObject private var session: Session
     @AppStorage(ProductAnalytics.preference) private var shareAnalytics = false
 
@@ -587,7 +588,7 @@ private struct PrivacySettingsView: View {
                 NavigationLink {
                     PersonalUpdatesView(connectionID: id)
                 } label: {
-                    Label(Locale.current.language.languageCode?.identifier == "vi" ? "Cá nhân hóa Có gì mới" : "Personalize What’s new", systemImage: "slider.horizontal.3")
+                    Label(UpdatesTitle.localized(locale), systemImage: "slider.horizontal.3")
                 }
             }
 

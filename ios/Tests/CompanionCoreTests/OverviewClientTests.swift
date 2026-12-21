@@ -65,8 +65,13 @@ final class OverviewClientTests: XCTestCase {
     }
 
     func testFollowedArticlesAndAlertsUseTheAccountConnection() async throws {
-        OverviewRequestStub.responseBody = Data(#"{"owner":"account-1","revision":"version-1","settings":{"follow":["coding"],"mute":["marketing"],"learn":false,"measure":false,"enabled":true,"alerts":true,"dismissed":true},"news":[{"title":"New coding article","href":"https://news.startupbot.ai/en/news/code/","topic":"coding","reason":"follow"}],"blog":[],"topics":{"coding":"Coding"},"tip":"Test the change."}"#.utf8)
+        OverviewRequestStub.responseBody = Data(#"{"owner":"account-1","revision":"version-1","settings":{"follow":["coding"],"mute":["marketing"],"learn":false,"measure":false,"enabled":true,"alerts":true,"dismissed":true},"edition":"en","stories":[{"title":"Meet the new feature","href":"https://blog.startupbot.ai/en/blog/release/","topic":"coding","pinned":true},{"title":"New coding article","href":"https://news.startupbot.ai/en/news/code/","topic":"coding"}],"news":[{"title":"New coding article","href":"https://news.startupbot.ai/en/news/code/","topic":"coding","reason":"follow"}],"blog":[],"topics":{"coding":"Coding"},"tip":"Test the change."}"#.utf8)
         let snapshot = try await client.updates(language: "en-US")
+        XCTAssertEqual(snapshot.edition, "en")
+        XCTAssertEqual(snapshot.headlines.count, 2)
+        XCTAssertEqual(snapshot.headlines.first?.pinned, true)
+        XCTAssertEqual(snapshot.headlines.first?.title, "Meet the new feature")
+        XCTAssertEqual(snapshot.news.first?.href, snapshot.headlines.last?.href)
         XCTAssertEqual(snapshot.news.first?.topic, "coding")
         XCTAssertEqual(snapshot.tip, "Test the change.")
         XCTAssertTrue(snapshot.settings.alerts)

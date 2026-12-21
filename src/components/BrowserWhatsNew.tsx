@@ -15,11 +15,10 @@ import {
   SlidersHorizontal,
   ArrowLeft,
   ArrowUpRight,
-  BookOpenText,
+  Pin,
   Check,
-  Globe2,
+  MapPin,
   Newspaper,
-  Radio,
   RefreshCw,
   Search,
   X,
@@ -29,6 +28,8 @@ import { CopyTwinTip, questionGuidance } from "./TwinSuggestions";
 import { activeLocale, subscribeLocale, t } from "@/lib/i18n";
 import {
   copyFor,
+  editionName,
+  publicationLabels,
   getBulletin,
   readRegion,
   rememberRegion,
@@ -39,13 +40,14 @@ import {
 import regions from "../../shared/browser-regions.json";
 
 function panelCopy() {
+  const lang = copyFor(activeLocale());
+  if (lang !== "en" && t("personalUpdates.panel.title") === publicationLabels("en").title)
+    return publicationLabels(lang);
   return {
     title: t("personalUpdates.panel.title"),
     country: t("personalUpdates.panel.country"),
     auto: t("personalUpdates.panel.auto"),
     world: t("personalUpdates.panel.world"),
-    news: t("personalUpdates.panel.news"),
-    blog: t("personalUpdates.panel.blog"),
   };
 }
 
@@ -121,65 +123,22 @@ function RegionList({
   );
 }
 
-type Site = "blog" | "news";
-
 function Feed({
   busy,
   save,
   lang,
   data,
   retry,
-  site,
-  select,
 }: {
   lang: Edition;
   data?: Bulletin;
   busy: boolean;
   save: (action: Action, choices?: Choices) => void;
   retry: () => void;
-  site: Site;
-  select: (site: Site) => void;
 }) {
-  const id = useId();
-  const tabs = useRef<HTMLDivElement>(null);
-  const copy = panelCopy();
   return (
     <>
-      <div
-        ref={tabs}
-        role="tablist"
-        aria-label={copy.title}
-        className="mx-3 flex shrink-0 items-stretch gap-1 rounded-lg bg-ink/[0.05] p-1"
-        onKeyDown={(event) => {
-          if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
-          event.preventDefault();
-          const next = event.key === "Home" ? "blog" : event.key === "End" ? "news" : site === "blog" ? "news" : "blog";
-          select(next);
-          tabs.current?.querySelector<HTMLButtonElement>('[data-site="' + next + '"]')?.focus();
-        }}
-      >
-        {(["blog", "news"] as const).map((key) => {
-          const Icon = key === "blog" ? BookOpenText : Radio;
-          return (
-            <button
-              type="button"
-              role="tab"
-              data-site={key}
-              key={key}
-              id={id + key}
-              aria-selected={key === site}
-              aria-controls={id + key + "-stories"}
-              tabIndex={key === site ? 0 : -1}
-              onClick={() => select(key)}
-              className="flex min-h-8 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-md px-1 py-1 text-[13px] font-medium leading-4 text-ink-secondary hover:text-ink aria-selected:bg-app aria-selected:text-ink touch:min-h-11"
-            >
-              <Icon size={15} className={key === site ? "shrink-0 text-accent" : "shrink-0"} aria-hidden="true" />
-              <span className="[overflow-wrap:anywhere]">{copy[key]}</span>
-            </button>
-          );
-        })}
-      </div>
-      {site === "blog" && data?.tip && (
+      {data?.tip && (
         <details className="mx-3 mt-1 max-h-[40%] shrink-0 overflow-auto rounded-lg px-2 py-1 text-sm">
           <summary className="cursor-pointer py-1 font-medium text-accent">{t("personalUpdates.tipForYou")}</summary>
           <p className="pb-1">{data.questionHint ? (questionGuidance(data.tipKind)?.tip ?? data.tip) : data.tip}</p>
@@ -188,81 +147,86 @@ function Feed({
           )}
         </details>
       )}
-      {(["blog", "news"] as const).map((key) => (
-        <div
-          hidden={key !== site}
-          key={key}
-          role="tabpanel"
-          aria-labelledby={id + key}
-          id={id + key + "-stories"}
-          className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-1"
-          aria-busy={!data}
-          aria-live="polite"
-          data-feed={key}
-        >
-          {key !== site ? null : !data ? (
-            <div className="space-y-4 px-1 py-3" aria-hidden="true">
-              {[0, 1, 2, 3, 4].map((n) => (
-                <div key={n} className="h-3 w-11/12 rounded bg-ink/[0.06] even:w-3/4" />
-              ))}
-            </div>
-          ) : data[key].length ? (
-            <ul className="divide-y divide-hairline">
-              {data[key].map((story) => (
-                <li key={story.href} className="group grid grid-cols-[minmax(0,1fr)_auto] items-center">
-                  <a
-                    className={row + " -mx-1 py-1.5 text-sm font-medium leading-5"}
-                    href={story.href}
-                    title={
-                      story.reason === "activity"
-                        ? t("personalUpdates.basedOnRecentActivity")
-                        : story.reason === "follow"
-                          ? t("personalUpdates.topicYouFollow")
-                          : story.title
-                    }
-                    onClick={() => {
-                      if (story.topic) logSubject(story.topic, "open");
-                      if (story.guide) trackGuide(story.guide, lang);
-                    }}
-                    {...external}
-                  >
-                    <span dir="auto" className="line-clamp-2 [overflow-wrap:anywhere]">
-                      {story.title}
-                    </span>
-                  </a>
-                  {data.profile?.settings.enabled && (
-                    <UpdateFeedback story={story} profile={data.profile} busy={busy} save={save} />
+      <div
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-1"
+        aria-busy={!data}
+        aria-live="polite"
+        data-feed="news"
+      >
+        {!data ? (
+          <div className="space-y-4 px-1 py-3" aria-hidden="true">
+            {[0, 1, 2, 3, 4].map((n) => (
+              <div key={n} className="h-3 w-11/12 rounded bg-ink/[0.06] even:w-3/4" />
+            ))}
+          </div>
+        ) : data.stories.length ? (
+          <ul className="divide-y divide-hairline">
+            {data.stories.map((story) => (
+              <li key={story.href} className="group grid grid-cols-[minmax(0,1fr)_auto] items-center">
+                <a
+                  data-pinned={story.pinned || undefined}
+                  className={row + " -mx-1 py-1.5 text-sm leading-5 " + (story.pinned ? "font-bold" : "font-medium")}
+                  href={story.href}
+                  title={
+                    story.reason === "activity"
+                      ? t("personalUpdates.basedOnRecentActivity")
+                      : story.reason === "follow"
+                        ? t("personalUpdates.topicYouFollow")
+                        : story.title
+                  }
+                  onClick={() => {
+                    if (story.topic) logSubject(story.topic, "open");
+                    if (story.guide) trackGuide(story.guide, lang);
+                  }}
+                  {...external}
+                >
+                  {story.pinned && (
+                    <>
+                      <Pin size={15} className="shrink-0 text-accent" fill="currentColor" aria-hidden="true" />
+                      <span className="sr-only">{t("task.pinned")} </span>
+                    </>
                   )}
-                </li>
-              ))}
-            </ul>
-          ) : data.signIn ? (
-            <button
-              type="button"
-              className={row + " w-full justify-center text-sm"}
-              onClick={() => {
-                void window.ogb?.personalAccount?.open();
-              }}
-            >
-              {t("personalUpdates.signInToStartupbot")}
-            </button>
-          ) : data.profile?.settings.mute.length ? (
-            <p className="py-4 text-sm">{t("personalUpdates.noMatchesAdjustYourTopics")}</p>
-          ) : (
-            <button type="button" onClick={retry} className={row + " w-full justify-center text-sm text-ink-secondary"}>
-              <RefreshCw size={14} aria-hidden="true" />
-              {t("settings.profile.retry")}
-            </button>
-          )}
-        </div>
-      ))}
+                  <span
+                    dir="auto"
+                    className={
+                      story.pinned ? "line-clamp-3 [overflow-wrap:anywhere]" : "line-clamp-2 [overflow-wrap:anywhere]"
+                    }
+                  >
+                    {story.title}
+                  </span>
+                </a>
+                {data.profile?.settings.enabled && (
+                  <UpdateFeedback story={story} profile={data.profile} busy={busy} save={save} />
+                )}
+              </li>
+            ))}
+          </ul>
+        ) : data.signIn ? (
+          <button
+            type="button"
+            className={row + " w-full justify-center text-sm"}
+            onClick={() => {
+              void window.ogb?.personalAccount?.open();
+            }}
+          >
+            {t("personalUpdates.signInToStartupbot")}
+          </button>
+        ) : data.profile?.settings.mute.length ? (
+          <p className="py-4 text-sm">{t("personalUpdates.noMatchesAdjustYourTopics")}</p>
+        ) : (
+          <button type="button" onClick={retry} className={row + " w-full justify-center text-sm text-ink-secondary"}>
+            <RefreshCw size={14} aria-hidden="true" />
+            {t("settings.profile.retry")}
+          </button>
+        )}
+      </div>
       <a
         className="flex min-h-9 shrink-0 items-center justify-center gap-1 border-t border-hairline text-[13px] font-medium text-ink-secondary hover:text-ink hover:underline touch:min-h-11"
         {...external}
-        href={siteHome(site, lang)}
+        href={siteHome("news", lang)}
         dir="ltr"
       >
-        {site}.startupbot.ai
+        news.startupbot.ai · <bdi>{editionName(lang)}</bdi>
         <ArrowUpRight size={14} aria-hidden="true" />
       </a>
     </>
@@ -281,7 +245,6 @@ export function BrowserWhatsNew({ mobile = false }: { mobile?: boolean }) {
   const tabbing = useRef(false);
   const timer = useRef<number | undefined>(undefined);
   const [open, setOpen] = useState(false);
-  const [site, setSite] = useState<Site>("blog");
   const [editing, edit] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
@@ -352,7 +315,7 @@ export function BrowserWhatsNew({ mobile = false }: { mobile?: boolean }) {
       .catch(() => {
         if (!controller.signal.aborted) {
           forgetUpdates();
-          setResult({ key, data: { blog: [], news: [], detected: null } });
+          setResult({ key, data: { stories: [], detected: null } });
         }
       });
     return () => controller.abort();
@@ -495,7 +458,7 @@ export function BrowserWhatsNew({ mobile = false }: { mobile?: boolean }) {
                 <ArrowLeft className="rtl:rotate-180" size={15} aria-hidden="true" />
               ) : (
                 <>
-                  <Globe2 size={14} className="shrink-0" aria-hidden="true" />
+                  <MapPin size={14} className="shrink-0" aria-hidden="true" />
                   <span className="truncate">{country}</span>
                 </>
               )}
@@ -532,15 +495,7 @@ export function BrowserWhatsNew({ mobile = false }: { mobile?: boolean }) {
           ) : choosing ? (
             <RegionList lang={lang} region={region} detected={detected} choose={changeRegion} />
           ) : (
-            <Feed
-              save={save}
-              busy={busy}
-              site={site}
-              select={setSite}
-              lang={lang}
-              data={data}
-              retry={() => setRevision((n) => n + 1)}
-            />
+            <Feed save={save} busy={busy} lang={lang} data={data} retry={() => setRevision((n) => n + 1)} />
           )}
         </div>
       )}

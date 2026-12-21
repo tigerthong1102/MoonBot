@@ -61,3 +61,20 @@ it("runs the discovery rollup on D1 and only reports groups with ten participati
     { dimension: "skills", label: "coding", accounts: 10 },
   ]);
 });
+
+it("only serves the active official pin in the requested edition on D1", async () => {
+  const href = "https://blog.startupbot.ai/vi/blog/thu-nghiem/";
+  const get = async (lang: string) => {
+    const ctx = createExecutionContext();
+    const response = await accounts.fetch(new Request(env.BETTER_AUTH_URL + "/v1/discovery/pin?lang=" + lang), env, ctx);
+    await waitOnExecutionContext(ctx);
+    expect(response.status).toBe(200);
+    return response.json();
+  };
+  await env.DB.prepare("INSERT INTO discovery_pin VALUES(1,?,unixepoch()+3600)")
+    .bind(JSON.stringify({ vi: href, en: href, fr: "https://outside.example/fr/blog/article/" })).run();
+  expect(await get("vi")).toEqual({ href });
+  for (const lang of ["en", "fr", "ar", "invalid"]) expect(await get(lang)).toEqual({ href: null });
+  await env.DB.prepare("UPDATE discovery_pin SET expires=unixepoch()").run();
+  expect(await get("vi")).toEqual({ href: null });
+});

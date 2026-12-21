@@ -6,6 +6,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -13,6 +14,8 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.painterResource
+import com.openmausbot.companion.R
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -29,11 +32,20 @@ internal fun PersonalUpdates(session: Session, connectionId: String, settings: B
     val status by session.status.collectAsState()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val locale = LocalConfiguration.current.locales[0]
-    val title = if (locale.language == "vi") "Có gì mới" else "What’s new"
+    val assets = androidx.compose.ui.platform.LocalContext.current.assets
+    val titles = remember(assets) {
+        runCatching { assets.open("discovery/titles.json").bufferedReader().use { org.json.JSONObject(it.readText()) } }
+            .getOrNull()
+    }
+    val title = remember(titles, locale) {
+        generateSequence(locale.toLanguageTag().lowercase()) { tag ->
+            tag.substringBeforeLast('-', "").ifEmpty { null }
+        }.firstNotNullOfOrNull { tag -> titles?.optString(tag)?.takeIf { it.isNotBlank() } } ?: "What's new"
+    }
     var open by remember(connectionId, epoch) { mutableStateOf(false) }
     if (status == Session.Status.Unauthorized) return
     if (settings) TextButton(onClick = { open = true }) {
-        Text(if (locale.language == "vi") "Cá nhân hóa Có gì mới" else "Personalize What’s new")
+        Text(title)
     } else IconButton(onClick = { open = !open }) { Icon(Icons.Filled.MoreVert, contentDescription = title, modifier = Modifier.rotate(90f)) }
     if (!open) return
     DisposableEffect(lifecycle, epoch, connectionId) {
@@ -70,7 +82,6 @@ private fun UpdatePanel(session: Session, id: String, lang: String) {
     var personalizing by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
-    var site by remember { mutableStateOf("blog") }
 
     suspend fun run(action: String?) {
         if (busy) return
@@ -118,12 +129,8 @@ private fun UpdatePanel(session: Session, id: String, lang: String) {
         return
     }
     if (result == null || selected == null) return
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilterChip(site == "blog", { site = "blog" }, label = { Text("Blog") })
-        FilterChip(site == "news", { site = "news" }, label = { Text(copy("News","Tin tức")) })
-    }
     val tip = result.tip
-    if (site == "blog" && tip != null) {
+    if (tip != null) {
         var revealed by remember(tip) { mutableStateOf(false) }
         TextButton(onClick = { revealed = !revealed }) { Text(copy("Tip for you", "Mẹo cho bạn")) }
         if (revealed) {
@@ -134,9 +141,14 @@ private fun UpdatePanel(session: Session, id: String, lang: String) {
             }) { Text(copy("Copy tip for AI Twin", "Sao chép gợi ý cho AI Twin")) }
         }
     }
-    for (article in if (site == "news") result.news else result.blog) {
+    for (article in result.headlines) {
         val url = runCatching { URI(article.href) }.getOrNull() ?: continue
-        if (url.scheme != "https" || url.rawAuthority != site + ".startupbot.ai" ||
+        val site = when (url.rawAuthority) {
+            "blog.startupbot.ai" -> "blog"
+            "news.startupbot.ai" -> "news"
+            else -> continue
+        }
+        if (url.scheme != "https" || (result.edition != null && !url.path.startsWith("/" + result.edition + "/")) ||
             url.query != null || url.fragment != null || !url.path.matches(Regex("/[^/]+/" + site + "/[^/]+/?"))) continue
         Row(verticalAlignment = Alignment.CenterVertically) {
         TextButton(modifier = Modifier.weight(1f), onClick = {
@@ -152,7 +164,17 @@ private fun UpdatePanel(session: Session, id: String, lang: String) {
                 }
             }
             try { links.openUri(article.href) } catch (_: IllegalArgumentException) { failed = true }
-        }) { Text(article.title, modifier = Modifier.fillMaxWidth(), maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
+        }) {
+            if (article.pinned) {
+                Icon(painterResource(R.drawable.ic_pinned_update), contentDescription = copy("Pinned", "Đã ghim"),
+                    modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
+                Spacer(Modifier.width(6.dp))
+            }
+            Text(article.title, modifier = Modifier.fillMaxWidth(), maxLines = if (article.pinned) 3 else 2,
+                color = MaterialTheme.colorScheme.onSurface,
+                fontWeight = if (article.pinned) FontWeight.Bold else FontWeight.Normal,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        }
         if (result.settings.enabled && article.topic in result.topics) {
             var more by remember(article.href) { mutableStateOf(false) }
             Box {

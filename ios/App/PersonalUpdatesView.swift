@@ -2,6 +2,23 @@ import UserNotifications
 import CompanionCore
 import SwiftUI
 
+enum UpdatesTitle {
+    private static let titles: [String: String] = {
+        guard let file = Bundle.main.url(forResource: "titles", withExtension: "json", subdirectory: "discovery"),
+              let data = try? Data(contentsOf: file) else { return [:] }
+        return (try? JSONDecoder().decode([String: String].self, from: data)) ?? [:]
+    }()
+
+    static func localized(_ locale: Locale) -> String {
+        var tag = locale.identifier.replacingOccurrences(of: "_", with: "-").lowercased()
+        while true {
+            if let title = titles[tag] { return title }
+            guard let dash = tag.lastIndex(of: "-") else { return titles["en"] ?? "What's new" }
+            tag.removeSubrange(dash...)
+        }
+    }
+}
+
 struct UpdatesShortcut: View {
     let connectionID: String
     @Environment(\.locale) private var locale
@@ -13,7 +30,7 @@ struct UpdatesShortcut: View {
             Image(systemName: "ellipsis").frame(width: 44, height: 44).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(vietnamese ? "Có gì mới" : "What’s new")
+        .accessibilityLabel(UpdatesTitle.localized(locale))
         .accessibilityIdentifier("updates-shortcut")
         .sheet(isPresented: $expanded) {
             NavigationStack {
@@ -43,9 +60,9 @@ struct PersonalUpdatesView: View {
         Group {
             if phase == .active && session.isMobileAccount && session.connection?.id == connectionID && session.status != .unauthorized {
                 UpdateList(connectionID: connectionID, language: locale.identifier.replacingOccurrences(of: "_", with: "-"))
-                    .id(session.clientRevision).id(session.credentialEntryResetGeneration)
+                    .id(session.clientRevision).id(session.credentialEntryResetGeneration).id(locale.identifier)
             }
-        }.navigationTitle(locale.language.languageCode?.identifier == "vi" ? "Có gì mới" : "What’s new")
+        }.navigationTitle(UpdatesTitle.localized(locale))
     }
 }
 
@@ -56,7 +73,6 @@ private struct UpdateList: View {
     let language: String
     @State private var data: CompanionClient.Updates?
     @State private var edit: CompanionClient.UpdatePreferences?
-    @State private var site = "blog"
     @State private var personalizing = false
     @State private var decided = false
     @State private var failed = false
@@ -70,11 +86,7 @@ private struct UpdateList: View {
             if failed {
                 Button(copy("Refresh updates", "Tải lại bản tin")) { perform(nil) }
             } else if let snapshot = data {
-                Picker(copy("Source", "Nguồn"), selection: $site) {
-                    Text("Blog").tag("blog")
-                    Text(copy("News","Tin tức")).tag("news")
-                }.pickerStyle(.segmented)
-                if site == "blog", let tip = snapshot.tip {
+                if let tip = snapshot.tip {
                     DisclosureGroup(copy("Tip for you","Mẹo cho bạn")) {
                         Text(tip).font(.subheadline).textSelection(.enabled)
                         if snapshot.settings.questions == true {
@@ -84,11 +96,9 @@ private struct UpdateList: View {
                         }
                     }
                 }
-                ForEach(site == "blog" ? snapshot.blog : snapshot.news, id: \.href) { item in
-                    if let url = URL(string: item.href), url.scheme == "https", url.host == "\(site).startupbot.ai",
-                       url.user == nil, url.password == nil, url.port == nil, url.query == nil, url.fragment == nil,
-                       url.pathComponents.count == 4, url.pathComponents[2] == site {
-                        Button(item.title) {
+                ForEach(snapshot.headlines, id: \.href) { item in
+                    if let url = articleURL(item.href), snapshot.edition == nil || snapshot.edition == url.pathComponents[1] {
+                        Button {
                             let consent = snapshot.settings
                             if consent.enabled && (consent.learn || consent.measure) && snapshot.topics[item.topic] != nil {
                                 Task {
@@ -101,6 +111,16 @@ private struct UpdateList: View {
                                 }
                             }
                             openURL(url)
+                        } label: {
+                            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                                if item.pinned == true {
+                                    Image(systemName: "pin.fill").foregroundStyle(.tint)
+                                        .accessibilityLabel(copy("Pinned", "Đã ghim"))
+                                }
+                                Text(item.title).fontWeight(item.pinned == true ? .bold : .regular)
+                                    .lineLimit(item.pinned == true ? 3 : 2)
+                                    .multilineTextAlignment(.leading)
+                            }
                         }.foregroundStyle(.primary).lineLimit(2).font(.subheadline)
                         .contextMenu {
                             if snapshot.settings.enabled, let label = snapshot.topics[item.topic] {

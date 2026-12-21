@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import prompts from "../../shared/discovery/prompts.json";
+import titles from "../../shared/discovery/titles.json";
+import androidTitles from "../../android/app/src/main/assets/discovery/titles.json";
+import publications from "../../shared/browser-whats-new.json";
 import androidRules from "../../android/app/src/main/assets/discovery/prompts.json";
 import androidExcluded from "../../android/app/src/main/assets/discovery/exclude.json";
 import excluded from "../../shared/discovery/exclude.json";
@@ -8,6 +11,11 @@ import { whenQuestionAccepted, onQuestionHint } from "./update-events";
 
 const acceptedQuestion = (text: string) => whenQuestionAccepted(text, () => {})();
 describe("question recommendations", () => {
+  it("shares each edition heading with the two native clients", () => {
+    expect(androidTitles).toEqual(titles);
+    expect(Object.keys(publications).length).toBe(69);
+    for (const [id, labels] of Object.entries(publications)) expect(titles[id as keyof typeof titles]).toBe(labels.title);
+  });
   it("ships identical local matching rules in Android assets", () => {
     expect(androidRules).toEqual(prompts.map(({ id, terms }) => ({ id, terms })));
     expect(androidExcluded).toEqual(excluded);

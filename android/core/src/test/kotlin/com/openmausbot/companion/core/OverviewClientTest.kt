@@ -28,10 +28,15 @@ class OverviewClientTest {
 
     @Test
     fun followedTopicsAndAlertsUseTheAccountConnection() = runBlocking {
-        server.enqueue(json("""{"owner":"account-1","revision":"version-1","settings":{"follow":["coding"],"mute":["marketing"],"learn":false,"measure":false,"enabled":true,"alerts":true,"dismissed":true},"news":[{"title":"New coding article","href":"https://news.startupbot.ai/en/news/code/","topic":"coding","reason":"follow"}],"blog":[],"topics":{"coding":"Coding"},"tip":"Test the change."}"""))
+        server.enqueue(json("""{"owner":"account-1","revision":"version-1","settings":{"follow":["coding"],"mute":["marketing"],"learn":false,"measure":false,"enabled":true,"alerts":true,"dismissed":true},"edition":"en","stories":[{"title":"Meet the new feature","href":"https://blog.startupbot.ai/en/blog/release/","topic":"coding","pinned":true},{"title":"New coding article","href":"https://news.startupbot.ai/en/news/code/","topic":"coding"}],"news":[{"title":"New coding article","href":"https://news.startupbot.ai/en/news/code/","topic":"coding","reason":"follow"}],"blog":[],"topics":{"coding":"Coding"},"tip":"Test the change."}"""))
         val snapshot = client.updates("en-US")
         assertEquals(true, snapshot.settings.alerts)
         assertEquals(false, snapshot.settings.learn)
+        assertEquals("en", snapshot.edition)
+        assertEquals(2, snapshot.headlines.size)
+        assertEquals(true, snapshot.headlines.first().pinned)
+        assertEquals("Meet the new feature", snapshot.headlines.first().title)
+        assertEquals(snapshot.news.first().href, snapshot.headlines.last().href)
         assertEquals("coding", snapshot.news.first().topic)
         val first = server.takeRequest()
         assertEquals("POST", first.method)

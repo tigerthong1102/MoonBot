@@ -154,3 +154,44 @@ test("same-zone bindings get independent anonymous requests only to public feeds
     ["blog", "news"].map((s) => [s, "https://" + s + ".startupbot.ai/vi/" + s + "/feed.xml", "GET", []]),
   );
 });
+
+test("one mixed guest list, one localized pin and no visitor headers on the pin request", async () => {
+  const pinned = "https://blog.startupbot.ai/vi/blog/7/";
+  const source = (url) =>
+    new Response(
+      xml(
+        Array.from({ length: 8 }, (_, i) =>
+          item(url.replace("feed.xml", i + "/"), new URL(url).hostname.split(".")[0] + i),
+        ).join(""),
+      ),
+    );
+  const env = {
+    ACCOUNTS: {
+      fetch: async (req) => {
+        assert.equal(new URL(req.url).search, "?lang=vi");
+        assert.equal(req.method, "GET");
+        assert.deepEqual([...req.headers], []);
+        return Response.json({ href: pinned });
+      },
+    },
+  };
+  const result = await (await whatsNew(request("vi", "US"), env, source)).json();
+  assert.deepEqual(
+    result.stories.map((r) => r.title),
+    ["blog7", "news0", "news1", "blog0", "news2"],
+  );
+  assert.deepEqual(
+    result.stories.filter((r) => r.pinned),
+    [{ title: "blog7", href: pinned, pinned: true }],
+  );
+  for (const href of [null, pinned.replace("/vi/", "/en/"), pinned + "expired/", "https://example.org/"]) {
+    const res = await (
+      await whatsNew(request("vi", "world"), { ACCOUNTS: { fetch: () => Response.json({ href }) } }, source)
+    ).json();
+    assert.deepEqual(
+      res.stories.map((r) => r.title),
+      ["news0", "blog0", "news1", "blog1", "news2"],
+    );
+    assert.ok(!res.stories.some((r) => r.pinned));
+  }
+});

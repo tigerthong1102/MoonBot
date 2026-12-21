@@ -6,6 +6,7 @@ export function database() {
   sql.exec('PRAGMA foreign_keys=ON; CREATE TABLE "user" (id TEXT PRIMARY KEY);');
   sql.exec(readFileSync(new URL("./migrations/0025_discovery.sql", import.meta.url), "utf8"));
   sql.exec(readFileSync(new URL("./migrations/0026_discovery_metrics.sql", import.meta.url), "utf8"));
+  sql.exec(readFileSync(new URL("./migrations/0027_discovery_pin.sql", import.meta.url), "utf8"));
   return {
     sql,
     account(id) {

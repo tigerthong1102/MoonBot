@@ -30,6 +30,7 @@ privacyHook(["--check", ...(hasPrivacy ? ["--reverse"] : [])]);
 const files = [
   "src/components/TwinSuggestions.tsx",
   "cloudflare/browser-app/discovery-proxy.mjs",
+  "cloudflare/browser-app/whats-new.mjs",
   "src/components/BrowserWhatsNew.tsx",
   "src/components/UpdateChoices.tsx",
   "src/components/ArticleAlerts.tsx",
@@ -43,6 +44,8 @@ const files = [
   "src/lib/browser-whats-new.ts",
   "shared/discovery-topics.json",
   "shared/browser-whats-new.json",
+  "shared/browser-edition.mjs",
+  "shared/browser-edition.d.mts",
 ];
 await mkdir(join(dest, "shared/discovery"), { recursive: true });
 const inputs = await Promise.all(files.map((file) => readFile(join(root, file))));

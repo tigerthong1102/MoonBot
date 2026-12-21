@@ -1021,6 +1021,7 @@ public struct CompanionClient: Sendable {
     }
 
     public struct UpdateItem: Decodable, Sendable {
+        public let pinned: Bool?
         public let reason: String?
         public let guide: Int64?
         public let title: String
@@ -1068,6 +1069,17 @@ public struct CompanionClient: Sendable {
         public let settings: UpdatePreferences
         public let blog: [UpdateItem]
         public let news: [UpdateItem]
+        public let edition: String?
+        private let stories: [UpdateItem]?
+        public var headlines: [UpdateItem] {
+            if let stories { return Array(stories.prefix(5)) }
+            var results: [UpdateItem] = []
+            for index in 0..<5 {
+                if news.indices.contains(index) { results.append(news[index]) }
+                if blog.indices.contains(index) { results.append(blog[index]) }
+            }
+            return Array(results.prefix(5))
+        }
         public let topics: [String: String]
         public let tip: String?
         public var profile: UpdateProfile {

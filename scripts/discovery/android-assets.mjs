@@ -10,3 +10,15 @@ await writeFile(
   "[\n" + prompts.map(({ id, terms }) => JSON.stringify({ id, terms })).join(",\n") + "\n]\n",
 );
 await writeFile(new URL("exclude.json", dir), JSON.stringify(excluded, null, 2) + "\n");
+
+// Use the same publication headings on both native clients, including aliases
+// returned by older Android versions and script-specific iOS locales.
+const { default: labels } = await import("../../shared/browser-whats-new.json", { with: { type: "json" } });
+const { default: registry } = await import("../../shared/localization/registry.json", { with: { type: "json" } });
+const titles = {};
+for (const { id, tag, aliases } of registry) {
+  for (const code of [id, tag, ...aliases]) titles[code.toLowerCase()] = labels[id].title;
+}
+const json = JSON.stringify(titles, null, 2) + "\n";
+await writeFile(new URL("titles.json", dir), json);
+await writeFile(new URL("../../shared/discovery/titles.json", import.meta.url), json);

@@ -247,3 +247,28 @@ it("shows the same localized shopping tip in What’s new and the Brazilian Port
   expect(twinHint("sale")).toContain("compras e ofertas");
   expect(questionGuidance("evil.id")).toBeUndefined();
 });
+
+it("follows the UI edition and rejects stale, duplicate or foreign shortcuts on mixed and legacy feeds", async () => {
+  const { copyFor, editionName, headlinesFor } = await import("@/lib/browser-whats-new");
+  const { default: languages } = await import("../../shared/localization/registry.json");
+  for (const entry of languages) {
+    expect(copyFor(entry.tag)).toBe(entry.id);
+    expect(editionName(copyFor(entry.tag))).toBe(entry.native);
+  }
+  expect(["fr_FR", "vi-VN", "zh-Hant-HK", "pt-PT", "en-GB"].map(copyFor)).toEqual(["fr", "vi", "zh-tw", "pt-br", "en"]);
+  const pin = { title: "Mới", href: "https://blog.startupbot.ai/vi/blog/moi/", pinned: true };
+  const news = { title: "Tin", href: "https://news.startupbot.ai/vi/news/tin/" };
+  expect(
+    headlinesFor({ stories: [story, pin, pin, { ...news, pinned: true }, { ...pin, title: "Khác" }] }, "vi"),
+  ).toEqual([pin, { ...news, pinned: false }]);
+  expect(headlinesFor({ news: [story, news], blog: [pin] }, "vi").map((x) => x.href)).toEqual([pin.href, news.href]);
+});
+
+it("keeps a failed profile read separate from a signed-out feed", async () => {
+  const { getBulletin } = await import("@/lib/browser-whats-new");
+  const read = () => getBulletin("vi", "auto", new AbortController().signal);
+  discovery.mockRejectedValueOnce(Error("offline")).mockResolvedValueOnce({}).mockResolvedValueOnce(null);
+  await expect(read()).rejects.toThrow("offline");
+  await expect(read()).rejects.toThrow("Invalid updates response");
+  await expect(read()).resolves.toMatchObject({ signIn: true, stories: [] });
+});

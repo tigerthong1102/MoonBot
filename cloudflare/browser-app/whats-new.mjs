@@ -13,7 +13,7 @@ const clean = (text) =>
 
 // Only a local article in the requested edition can be opened. Some editions
 // include English fallback items in their RSS feed.
-function articleUrl(link, base) {
+export function articleUrl(link, base) {
   if (!link.startsWith(base) || link.length > 4096) return;
   try {
     const url = new URL(link);
@@ -146,6 +146,43 @@ export function selectStories(items, region, tag, rules) {
   return ranked.slice(0, 5).map(({ href, title }) => ({ href, title }));
 }
 
+// The identity of a release is its exact localized permalink, never its
+// translated title or an ambiguous publication time. Ranking can still mute it.
+function prioritize(items, href) {
+  const target = href && items.find((item) => item.href === href);
+  return target ? [target, ...items.filter((item) => item !== target)] : items;
+}
+
+export function headlines(news, blog, pin) {
+  const picked = [];
+  const seen = new Set();
+  function add(item) {
+    if (!item || seen.has(item.href) || seen.has(item.title) || picked.length >= 5) return;
+    seen.add(item.href);
+    seen.add(item.title);
+    picked.push(item.href === pin ? { ...item, pinned: true } : item);
+  }
+  if (pin) add([...news, ...blog].find((item) => item.href === pin));
+  for (let i = 0; i < Math.max(news.length, blog.length) && picked.length < 5; i++) {
+    add(news[i]);
+    add(blog[i]);
+  }
+  return picked;
+}
+
+async function publicPin(env, lang) {
+  if (!env.ACCOUNTS) return;
+  try {
+    const url =
+      "https://startupbot-accounts.startupbot-pilot-038904.workers.dev/v1/discovery/pin?lang=" +
+      encodeURIComponent(lang);
+    const res = await env.ACCOUNTS.fetch(new Request(url, { redirect: "error", signal: AbortSignal.timeout(2500) }));
+    if (res.ok) return (await res.json()).href;
+  } catch {
+    // The public feeds work without a pin during an issuer rollout.
+  }
+}
+
 export async function whatsNew(request, env, fetcher = fetch, cache = globalThis.caches?.default) {
   const params = new URL(request.url).searchParams;
   const edition = editions.get(params.get("lang"));
@@ -155,6 +192,7 @@ export async function whatsNew(request, env, fetcher = fetch, cache = globalThis
   }
   const detected = regions.includes(request.cf?.country) ? request.cf.country : null;
   const region = choice === "auto" ? detected : choice === "world" ? null : choice;
+  const pinRequest = publicPin(env, params.get("lang"));
   const rules = env.WHATS_NEW_MARKETS?.[region] ?? markets[region];
   const load = async (site) => {
     const url = "https://" + site + ".startupbot.ai/" + edition.path + "/" + site + "/feed.xml";
@@ -163,11 +201,11 @@ export async function whatsNew(request, env, fetcher = fetch, cache = globalThis
     const service = site === "blog" ? env.BLOG_PUBLIC : env.NEWS_PUBLIC;
     const get = service ? (address, init) => service.fetch(new Request(address, init)) : fetcher;
     const items = await readFeed(url, get, cache);
-    return selectStories(items, region, edition.tag, rules?.[site]);
+    return selectStories(prioritize(items, await pinRequest), region, edition.tag, rules?.[site]);
   };
   const [blog, news] = await Promise.all([load("blog"), load("news")]);
   return Response.json(
-    { detected, blog, news },
+    { detected, blog, news, stories: headlines(news, blog, await pinRequest) },
     {
       headers: {
         "Cache-Control": "private, no-store",
@@ -198,7 +236,7 @@ function addReferences(items, english) {
   });
 }
 
-export async function bulletin(lang, choice, country, rank, fetcher = fetch, cache = globalThis.caches?.default) {
+export async function bulletin(lang, choice, country, rank, fetcher = fetch, cache = globalThis.caches?.default, pin) {
   const edition = editions.get(lang);
   if (!edition || !(choice === "auto" || choice === "world" || regions.includes(choice))) return null;
   const detected = regions.includes(country) ? country : null;
@@ -214,8 +252,8 @@ export async function bulletin(lang, choice, country, rank, fetcher = fetch, cac
     const idx = items.findIndex((x) => x.href === promoted?.href);
     const ordered = items.slice();
     if (idx > 1) ordered.splice(1, 0, ...ordered.splice(idx, 1));
-    return rank(ordered);
+    return rank(prioritize(ordered, pin));
   }
   const [news, blog] = await Promise.all([load("news"), load("blog")]);
-  return { news, blog, detected };
+  return { news, blog, detected, edition: edition.path, stories: headlines(news, blog, pin) };
 }

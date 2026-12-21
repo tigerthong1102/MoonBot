@@ -2,20 +2,12 @@ import { assist } from "./discovery-support.mjs";
 import { questionSuggestions, questionTopic, recordGuide, recordPulse, timely, validPulse } from "./timely.mjs";
 import regions from "../../shared/browser-regions.json" with { type: "json" };
 import topics from "../../shared/discovery-topics.json" with { type: "json" };
-import { bulletin } from "../browser-app/whats-new.mjs";
+import { articleUrl, bulletin } from "../browser-app/whats-new.mjs";
 
 import languages from "../../shared/localization/registry.json" with { type: "json" };
 
-export function edition(tag) {
-  const code = tag.toLowerCase().replaceAll("_", "-");
-  if (/^zh-(hant|tw|hk|mo)\b/.test(code)) return "zh-tw";
-  if (code.startsWith("pt-") || code === "pt") return "pt-br";
-  return (
-    languages.find((l) => [l.id, l.tag, ...l.aliases].some((a) => a.toLowerCase() === code))?.id ??
-    languages.find((l) => l.id === code.split("-")[0])?.id ??
-    "en"
-  );
-}
+import { edition } from "../../shared/browser-edition.mjs";
+export { edition };
 
 const dayMS = 86400000;
 const blank = () => ({
@@ -291,6 +283,25 @@ async function nextAlert(db, owner, lang, feed, reply, row) {
 
 // The account worker and both publications share a zone. Use the same
 // public service bindings as the browser worker, with fresh anonymous GETs.
+export async function readPin(db, lang) {
+  if (!languages.some((l) => l.id === lang)) return null;
+  try {
+    const row = await db
+      .prepare("SELECT json_extract(links, ?) AS href FROM discovery_pin WHERE singleton=1 AND expires>unixepoch()")
+      .bind('$."' + lang + '"')
+      .first();
+    if (typeof row?.href !== "string") return null;
+    const path = lang === "zh" ? "zh-cn" : lang;
+    for (const site of ["news", "blog"]) {
+      const url = articleUrl(row.href, "https://" + site + ".startupbot.ai/" + path + "/" + site + "/");
+      if (url) return url;
+    }
+  } catch {
+    // No pin until the optional publication table is available.
+  }
+  return null;
+}
+
 export function accountDiscovery(env, owner, body, country) {
   if (body?.action === "assist") return assist(env, owner, body);
   function publicFeed(url, init) {
@@ -300,8 +311,16 @@ export function accountDiscovery(env, owner, body, country) {
     if (!service) throw Error("Missing publication binding");
     return service.fetch(new Request(url, init));
   }
-  return discovery(env.DB, owner, body, country, (lang, region, detected, rankItems) =>
-    bulletin(lang, region, detected, rankItems, publicFeed),
+  return discovery(env.DB, owner, body, country, async (lang, region, detected, rankItems) =>
+    bulletin(
+      lang,
+      region,
+      detected,
+      rankItems,
+      publicFeed,
+      undefined,
+      body?.action === "read" ? await readPin(env.DB, lang) : undefined,
+    ),
   );
 }
 

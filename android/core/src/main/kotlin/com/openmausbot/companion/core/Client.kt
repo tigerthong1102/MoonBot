@@ -964,7 +964,7 @@ class CompanionClient(
     )
 
     @Serializable
-    data class UpdateItem(val title: String, val href: String, val topic: String, val guide: Long? = null, val reason: String? = null)
+    data class UpdateItem(val title: String, val href: String, val topic: String, val guide: Long? = null, val reason: String? = null, val pinned: Boolean = false)
 
     @Serializable
     data class UpdateProfile(val owner: String, val revision: String, val settings: UpdateSettings)
@@ -1005,7 +1005,12 @@ class CompanionClient(
         val owner: String, val revision: String, val settings: UpdateSettings,
         val news: List<UpdateItem>, val blog: List<UpdateItem>, val topics: Map<String,String>,
         val tip: String? = null,
-    )
+        val edition: String? = null,
+        private val stories: List<UpdateItem>? = null,
+    ) {
+        val headlines: List<UpdateItem>
+            get() = (stories ?: (0..4).flatMap { listOfNotNull(news.getOrNull(it), blog.getOrNull(it)) }).take(5)
+    }
 
     suspend fun updates(language: String): Updates {
         val body = buildJsonObject {

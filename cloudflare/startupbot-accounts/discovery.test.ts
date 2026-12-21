@@ -28,6 +28,10 @@ test("69 locale tags and classification, no tracking on read or manual preferenc
   for (const l of languages) assert.equal(edition(l.tag), l.id);
   assert.equal(edition("zh-Hant-HK"), "zh-tw");
   assert.equal(edition("fr_CA"), "fr");
+  assert.equal(edition("iw_IL"), "he");
+  assert.equal(edition("tl-PH"), "fil");
+  assert.equal(edition("no-NO"), "nb");
+  assert.equal(edition("zh_Hant_TW@calendar=roc"), "zh-tw");
   assert.equal(classify({ category: "startupbot:coding", title: "Robot" }), "coding");
   const db = database(),
     desktop = client(db),
@@ -443,4 +447,46 @@ test("related shopping turns establish interest without assigning the reader a s
   await a({ ...state, action: "clear" });
   assert.equal(stored(db).signals, "{}");
   assert.deepEqual((await a()).ideas, []);
+});
+
+test("a release maps native slugs, respects a muted topic and never fills missing editions in English", async () => {
+  const { alternates, pinStatement } = await import("../../scripts/discovery/pin.mjs");
+  const en = "https://blog.startupbot.ai/en/blog/robots/";
+  const vi = "https://blog.startupbot.ai/vi/blog/nguoi-may/";
+  const link = (lang, url) => '<link rel="alternate" hreflang="' + lang + '" href="' + url + '">';
+  const page = link("en", en) + link("vi", vi);
+  const links = alternates(en, page + "</head>" + link("fr", en));
+  assert.deepEqual(links, { en, vi });
+  assert.throws(() => alternates(en, page + link("vi", vi + "another/")));
+  assert.throws(() => alternates(en, page + link("fr", "https://example.org/fr/blog/robots/")));
+  assert.throws(() => pinStatement(links, "2000-01-01T00:00:00Z"));
+  const db = database();
+  const clientRead = client(db);
+  db.sql.exec(pinStatement(links, "2099-02-10T12:00:00Z"));
+  const pub = {
+    fetch: async (req) => {
+      const prefix = req.url.replace(/feed.xml$/, "");
+      const site = new URL(req.url).hostname.split(".")[0];
+      const posts = Array.from(
+        { length: 8 },
+        (_, i) => "<item><link>" + prefix + i + "/</link><title>" + site + i + "</title></item>",
+      );
+      if (site === "blog")
+        posts.push("<item><link>" + (prefix.includes("/vi/") ? vi : en) + "</link><title>Robot</title></item>");
+      return new Response("<rss><channel>" + posts.join("") + "</channel></rss>");
+    },
+  };
+  const load = async (lang) =>
+    (await accountDiscovery({ DB: db, BLOG_PUBLIC: pub, NEWS_PUBLIC: pub }, "account", { ...read, lang }, "US")).json();
+  const initial = await load("vi_VN");
+  assert.equal(initial.edition, "vi");
+  assert.equal(initial.stories.length, 5);
+  assert.equal(initial.stories[0].href, vi);
+  assert.equal(initial.stories[0].pinned, true);
+  assert.equal((await load("en-US")).stories[0].href, en);
+  assert.ok((await load("fr-FR")).stories.every((x) => !x.pinned && x.href.includes("/fr/")));
+  await clientRead({ action: "save", ...session(initial), preferences });
+  const muted = await load("vi");
+  assert.equal(muted.stories.length, 5);
+  assert.ok(muted.stories.every((x) => x.href !== vi && !x.pinned));
 });

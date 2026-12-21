@@ -1,4 +1,6 @@
 import { useEffect } from "react";
+import { EmailCodeForm } from "@/components/EmailCodeForm";
+import { ProviderGrid } from "@/components/onboarding/ProviderGrid";
 import { StoreContext } from "@/state/store";
 import { t } from "@/lib/i18n";
 import { CloudSetup } from "@/components/CloudSetup";
@@ -50,6 +52,18 @@ export function setupScene(view) {
       start={start} onBack={noop} onConnected={noop} phoneSteps={null} canConnectServer={false} onGetCloud={noop} />
   </div>;
   const views = {
+    accountEntry: <div className="flex min-h-full flex-col items-center justify-center px-4 py-6 text-center">
+      <div data-account-entry="" className="mt-5 w-[380px] max-w-full">
+        <EmailCodeForm inlineSignup sendCode={noop} verifyCode={noop} complete={noop} />
+        <p className="mt-3">{t("onboarding.meet.orConnect")}</p>
+      </div>
+      <ProviderGrid onChoose={noop} instances={[
+        "codex", "claudeAgent", "geminiAgent", "openai-compat", "grokAgent", "deepseekAgent",
+      ].map(driverKind => ({
+        instanceId: driverKind === "openai-compat" ? "openrouter" : driverKind,
+        driverKind, install: true, snapshot: { state: "missing" },
+      }))} />
+    </div>,
     devices: addDevice(null), addCloud: addDevice("cloud"),
     checklist: <CloudSetup viewer={{ hosted: false, canSave: true, cloudHome: true }} />,
     pending: <CloudIntent />, intent: <CloudIntent />, signin: <CloudEngineSignIn />,

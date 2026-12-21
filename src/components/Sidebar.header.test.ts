@@ -94,6 +94,26 @@ describe("sidebar top row", () => {
     location: { protocol: "http:", search: "" },
     ogb: { workspaces: { state: () => new Promise(() => {}), menu: () => Promise.resolve() } },
   });
+  it.each([
+    [false, "comfortable"], [false, "icons"], [true, "comfortable"], [true, "icons"],
+  ] as const)("shows one Messages control next to search when enabled, advanced=%s, density=%s", (advanced, density) => {
+    fixture.advanced = advanced;
+    fixture.density = density;
+    desktop();
+    expect(render()).not.toContain("data-sidebar-messages");
+    Object.assign(window.ogb!, { openPersonalInbox: vi.fn() });
+    const html = render();
+    expect(html.match(/data-sidebar-messages=/g)).toHaveLength(1);
+    const messages = html.indexOf("data-sidebar-messages");
+    const search = html.indexOf('aria-label="Search bots and messages"', messages);
+    expect(search).toBeGreaterThan(messages);
+    const control = html.slice(messages, search);
+    expect(control.match(/<\/button>/g)).toHaveLength(1);
+    const glyph = control.match(/<svg\b[^>]*>/)?.[0];
+    expect(glyph).toContain("lucide-messages-crest");
+    expect(glyph).toContain('stroke="currentColor"');
+    expect(glyph).toContain('aria-hidden="true"');
+  });
   const topRow = (html: string) => {
     const start = html.indexOf("data-sidebar-top-row");
     const end = html.indexOf('aria-label="New or share"');

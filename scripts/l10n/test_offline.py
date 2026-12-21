@@ -128,7 +128,11 @@ class OfflineTests(unittest.TestCase):
         self.assertEqual(reuse("desktop"), sample["desktop"])
         self.assertEqual(reuse("android"), {"main/" + k: v for k, v in sample["mobile"].items()})
         mobile = reuse("ios")
-        self.assertEqual(len(mobile), 38)
+        self.assertEqual(len(mobile), 41)
+        for key in ("mobile_native_factor", "mobile_native_credentials", "mobile_native_password"):
+            identity = "App/StartupBotMobile/" + english["mobile"][key]
+            self.assertEqual(mobile[identity], sample["mobile"][key])
+        self.assertNotIn("App/StartupBotMobile/" + english["mobile"]["mobile_native_retry"], mobile)
         self.assertIn("App/Localizable/Build Your AI Team", mobile)
         self.assertEqual(mobile["App/StartupBotMobile/Send desktop tasks to my receiving computer"],
                          sample["mobile"]["mobile_allow_drafts"])

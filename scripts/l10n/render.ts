@@ -196,7 +196,16 @@ async function chat(page: Page, locale: string, direction: string, labels: Recor
     return message;
   })()`);
   if (dialog !== labels.confirm) throw Error(locale + " incorrect logout confirmation");
-  await page.evaluate(`document.getElementById("consent").click()`);
+  await page.evaluate(`(() => {
+    const get = id => document.getElementById(id);
+    if (!get("sharing").hidden || get("consent").checked || !get("send").disabled)
+      throw Error("Restoring a draft must keep sharing closed and off");
+    get("preferences").click();
+    if (get("sharing").hidden || !get("consent").checkVisibility()) throw Error("Sharing setting not reachable");
+    get("consent").click();
+    if (get("prompt").value !== "draft" || get("send").disabled) throw Error("Draft not ready after enabling sharing");
+  })()`);
+
   for (const stage of ["budget", "balance", "quota"]) {
     await page.evaluate(`document.getElementById("send").click()`);
     await checkNotice(page, locale, stage, labels[stage]);

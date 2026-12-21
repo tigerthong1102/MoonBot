@@ -11,7 +11,9 @@ import nativeText from "../../electron/native-text.cjs";
 import { createMobileAccountChatWindow } from "../../electron/mobile-account-chat-window.mjs";
 import { startMobileFixture } from "./mobile-chat-fixture.mjs";
 
-const deviceMode = process.argv.includes("--device");
+const outsideInvitation = process.argv.includes("--outside-invitation");
+const browserRequired = outsideInvitation || process.argv.includes("--browser-required");
+const deviceMode = browserRequired || process.argv.includes("--device");
 const reportOnly = process.argv.includes("--plan-only");
 const nativeMode = reportOnly || deviceMode || process.argv.includes("--email");
 const language = process.argv.find(arg => arg.startsWith("--lang="))?.slice(7) ?? "vi";
@@ -66,11 +68,13 @@ async function smoke() {
     let failed = false;
     const code = "12AB34CD56";
     let approved = false;
+    let attempts = 0, starts = 0;
     if (deviceMode) {
       const secret = "b".repeat(64);
       const grant = randomUUID();
       fixture.behavior.device = (path, body) => {
         if (path.endsWith("/start")) {
+          starts++;
           assert.deepEqual(body, { email });
           return Response.json({ code, secret });
         }
@@ -99,6 +103,10 @@ async function smoke() {
           assert.equal(init.redirect, "error");
           assert.equal(init.headers["x-startupbot-client"], "companion");
           assert.ok(!init.headers.authorization || init.headers.authorization.startsWith("Bearer sb_mobile_"));
+        }
+        if (browserRequired && url === origin + "/mobile/code") {
+          attempts++;
+          return Promise.resolve(Response.json({ error: outsideInvitation ? "not_invited" : "browser_required" }, { status: 403 }));
         }
         return originalFetch(fixture.url + url.slice(origin.length), init);
       }
@@ -172,10 +180,23 @@ async function smoke() {
       }
       assert.equal(await js("document.querySelector('#saving').textContent"), text.t("native.accountChat.saving"));
       assert.equal(await js("document.querySelector('#save') === null && !document.querySelector('#consent').checked"), true);
+      const layout = await js(`(() => {
+        const form = document.getElementById("login");
+        const items = ["heading", "intro", "emailLabel", "email", "loginButton"].map(id => document.getElementById(id));
+        return {
+          fonts: items.map(node => parseFloat(getComputedStyle(node).fontSize)),
+          controls: items.slice(-2).map(node => node.getBoundingClientRect().height),
+          fits: form.scrollWidth <= form.clientWidth + 1,
+        };
+      })()`);
+      assert.deepEqual(layout.fonts, [17, 13, 15, 15, 15]);
+      assert.equal(layout.fits, true);
+      assert.ok(layout.controls.every(height => height >= 55));
+      console.log("Account layout", layout.fonts.join("/"), "PASS");
       console.log("Account language " + text.language(), "PASS");
       await js("document.querySelector('#email').value='alice@example.test'");
       if (deviceMode) {
-        await js("document.querySelector('#loginButton').click()");
+        await js(browserRequired ? "document.querySelector('#legacyCode').click()" : "document.querySelector('#loginButton').click()");
         await check("Device code shown", () => js(
           `!document.querySelector('#verify').hidden && !document.querySelector('#device').hidden &&
            document.querySelector('#deviceCode').textContent === "${code}" &&
@@ -186,6 +207,8 @@ async function smoke() {
           await js("document.querySelector('#status').textContent") === text.t("native.accountChat.devicePending") &&
           await js("document.querySelector('main').hidden && !document.querySelector('#loginButton').disabled"),
         );
+        assert.equal(attempts, browserRequired ? 1 : 0);
+        assert.equal(starts, 1);
         approved = true;
         await js("document.querySelector('#loginButton').click()");
       } else {
@@ -235,6 +258,9 @@ async function smoke() {
       w.focus();
       await check("Account restored", visible);
     }
+    // Exercise real hide/restore first. Only then keep the foreground
+    // fixture visible when macOS covers it during the planner checks.
+    if (nativeMode && process.argv.includes("--foreground")) w.webContents.setBackgroundThrottling(false);
     await check("Live sync", () =>
       js("document.querySelector('#transcript').innerText.includes('Phone while Mac active')"),
     );
@@ -248,10 +274,15 @@ async function smoke() {
         await js("document.documentElement.dataset.skin === 'midnight'") && await background() !== day,
       );
       assert.equal(await js("document.querySelector('#prompt').value"), "Draft on Mac");
-      assert.ok(await js("document.querySelector('#send').disabled && !document.querySelector('#sharing').hidden"));
+      assert.ok(await js("document.querySelector('#send').disabled && document.querySelector('#sharing').hidden && document.querySelector('#preferences .locked').checkVisibility()"));
+      await js("document.querySelector('#preferences').click()");
+      assert.ok(await js("document.querySelector('#send').disabled && !document.querySelector('#sharing').hidden && document.activeElement.id === 'consent'"));
+      await js("document.querySelector('#preferences').click()");
+      assert.ok(await js("document.querySelector('#sharing').hidden && !document.querySelector('#consent').checked && document.querySelector('#prompt').value === 'Draft on Mac'"));
+      await js("document.querySelector('#preferences').click()");
       assert.equal(await js("document.querySelector('#preferences').title"), text.t("native.menu.settings"));
       await js("document.querySelector('#consent').click()");
-      assert.ok(await js("document.querySelector('#sharing').hidden && !document.querySelector('#send').disabled"));
+      assert.ok(await js("document.querySelector('#sharing').hidden && !document.querySelector('#send').disabled && !document.querySelector('#preferences .locked').checkVisibility()"));
       await js("document.querySelector('#preferences').click(); document.querySelector('#consent').click()");
       assert.ok(await js("document.querySelector('#send').disabled"));
       await js("document.querySelector('#consent').click()");
@@ -381,6 +412,7 @@ async function smoke() {
       await js(`
         document.getElementById('prompt').value='Slow response for cancellation';
         document.getElementById('prompt').dispatchEvent(new Event('input'));
+        document.getElementById('preferences').click();
         document.getElementById('consent').click();
         document.getElementById('send').click()
       `);

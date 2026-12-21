@@ -8,6 +8,11 @@
   ],
   "workers_dev": true,
   "keep_vars": true,
+  "triggers": { "crons": ["17 0 * * *"] },
+  "services": [
+    { "binding": "NEWS_PUBLIC", "service": "startupbot-site-news" },
+    { "binding": "BLOG_PUBLIC", "service": "startupbot-site-blog" }
+  ],
   "d1_databases": [
     {
       "binding": "DB",
@@ -26,7 +31,6 @@
   "vars": {
     "BETTER_AUTH_URL": "https://startupbot-accounts.startupbot-pilot-038904.workers.dev",
     "STARTUPBOT_REQUIRE_PASSWORD": "on",
-    "STARTUPBOT_REQUIRE_TURNSTILE": "on",
     "STARTUPBOT_PWNED_PASSWORDS": "on",
     "EMAIL_FROM": "no-reply@startupbot.ai"
   }

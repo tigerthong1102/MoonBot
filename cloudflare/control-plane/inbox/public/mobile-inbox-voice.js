@@ -1,3 +1,14 @@
+async function captionSamples(file) {
+  const decoder = new OfflineAudioContext(1, 1, 16000);
+  const audio = await decoder.decodeAudioData(await file.arrayBuffer());
+  if (audio.sampleRate !== 16000 || !audio.length || audio.duration > 62) throw Error("dictation_failed");
+  const samples = Int16Array.from(audio.getChannelData(0), x => Math.round(Math.max(-1, Math.min(1, x)) * 32767));
+  const bytes = new Uint8Array(samples.buffer);
+  let data = "";
+  for (let i = 0; i < bytes.length; i += 16384) data += String.fromCharCode(...bytes.subarray(i, i + 16384));
+  return btoa(data);
+}
+
 export function connectMobileVoice(receive, available) {
   const platform = new URLSearchParams(location.search).get("mobile");
   function bind(send) {
@@ -12,7 +23,14 @@ export function connectMobileVoice(receive, available) {
   }
   if (platform === "ios" && window.webkit?.messageHandlers?.startupbotVoice) {
     window.addEventListener("startupbot-mobile-dictation", event => receive(event.detail));
-    return bind(message => window.webkit.messageHandlers.startupbotVoice.postMessage(message));
+    const bridge = bind(message => window.webkit.messageHandlers.startupbotVoice.postMessage(message));
+    const caption = window.webkit.messageHandlers.startupbotVoiceCaption;
+    if (caption) bridge.caption = async (file, id, current) => {
+      const language = document.documentElement.lang;
+      const pcm = await captionSamples(file);
+      if (current()) caption.postMessage({ action: "caption", id, language, pcm });
+    };
+    return bridge;
   }
   if (platform !== "android") return null;
   window.addEventListener("message", function connect(event) {

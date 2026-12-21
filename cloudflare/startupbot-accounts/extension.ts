@@ -5,8 +5,9 @@ import { requireSecureSession } from "./security";
 import { issueSession, sessionResponse } from "../control-plane/src/standalone-session";
 import { limit } from "./challenge";
 import { digest } from "../control-plane/src/standalone-crypto";
-import { checkTurnstile, widgetKey } from "./turnstile";
 import { accountPage } from "./web";
+import { widgetKey } from "./mobile-turnstile";
+import { mobileCheck } from "./mobile-check";
 
 const hex = (bytes: Uint8Array) => Array.from(bytes, (n) => n.toString(16).padStart(2, "0")).join("");
 const pending = () => json({ pending: true }, 202);
@@ -81,7 +82,7 @@ const extensionPosts = new Set([
 ]);
 export function isExtensionRoute(path: string, method: string) {
   return method === "POST" ? extensionPosts.has(path) :
-    method === "GET" && ["/account", "/v1/sessions", "/v1/passkey/list"].includes(path);
+    method === "GET" && ["/account", "/account/mobile-check", "/v1/sessions", "/v1/passkey/list"].includes(path);
 }
 
 type PollBindings = { DEVICE_POLL_LIMITER?: { limit(options: { key: string }): Promise<{ success: boolean }> } };
@@ -89,11 +90,11 @@ type PollBindings = { DEVICE_POLL_LIMITER?: { limit(options: { key: string }): P
 export async function handleExtension(request: Request, env: Env & PollBindings, auth: ControlPlaneAuth) {
   const { pathname: path, origin } = new URL(request.url);
   const post = request.method === "POST";
-  if (path === "/account" && request.method === "GET") {
+  if (path === "/account/mobile-check" && request.method === "GET") {
     const key = widgetKey(env);
-    return accountPage(key ?? "", key === null);
+    return key ? mobileCheck(key) : errorResponse(503, "verification_unavailable");
   }
-  await checkTurnstile(request, env);
+  if (path === "/account" && request.method === "GET") return accountPage();
   if (!isExtensionRoute(path, request.method)) return null;
   if (path === "/v1/device/poll") {
     const key = request.headers.get("cf-connecting-ip") || "local";

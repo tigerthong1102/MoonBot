@@ -1,4 +1,4 @@
-import { refreshTransferMarker, transferStore } from "./inbox-transfers.js";
+import { postPayload, refreshTransferMarker, transferStore } from "./inbox-transfers.js";
 import { uploadFile } from "./inbox-upload.js";
 
 async function resume() {
@@ -26,7 +26,7 @@ async function resume() {
           if (item.file) return uploadFile(room, item, me, signal, () => controller.abort());
           const result = await fetch("/api/rooms/" + room + "/posts", {
             method:"POST", signal, headers:{ ...headers, "content-type":"application/json" },
-            body:JSON.stringify({ nonce:item.nonce, kind:"text", body:item.body }),
+            body:JSON.stringify(postPayload(item)),
           });
           if (!result.ok) throw Error("caption_failed");
         });

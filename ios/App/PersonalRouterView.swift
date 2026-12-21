@@ -216,6 +216,7 @@ private struct RouterModels: View {
             }
         }
         .navigationTitle("Model")
+        .navigationBarTitleDisplayMode(.inline)
         .searchable(text: $query)
     }
 }

@@ -1,3 +1,4 @@
+import { used } from "@/lib/update-events";
 import { useRef, useState, type PointerEvent as ReactPointerEvent, type WheelEvent as ReactWheelEvent } from "react";
 
 import { type Bot } from "@/state/store";
@@ -172,6 +173,7 @@ export function useAvatarImage(bot: Bot, onPatch: (patch: AvatarPatch) => void) 
 
   const generate = async (direction: string) => {
     if (busy) return;
+    used("start.creative");
     setGenerating(true);
     setError(null);
     try {
@@ -183,6 +185,7 @@ export function useAvatarImage(bot: Bot, onPatch: (patch: AvatarPatch) => void) 
         method: "POST",
         body: JSON.stringify({ prompt: direction.trim() }),
       });
+      used("image");
       const latestCrop = cropRef.current;
       onPatch({
         avatarUrl: result.avatarUrl,

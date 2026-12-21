@@ -45,6 +45,8 @@ DESKTOP_KEYS = (
 # This share_ label belongs to a consent dialog on both platforms.
 ANALYTICS_KEYS = ("share_google_analytics", "google_analytics_details")
 MOBILE_KEYS = (
+    "mobile_native_factor", "mobile_native_credentials",
+    "mobile_native_password", "mobile_native_retry",
     *ANALYTICS_KEYS,
     "mobile_email", "mobile_change_email", "mobile_invalid_email", "mobile_send_code",
     "mobile_legacy_code", "mobile_code_help", "ui_onboardingcopy_welcome_subtitle", "mobile_device_login",
@@ -134,6 +136,7 @@ def ios_identities(english, ios):
         "mobile_import_text_limit": "App/Localizable/The file and draft together must fit within 8 KiB.",
     }
     android_only = {
+        "mobile_native_retry",
         "mobile_browser_unavailable", "mobile_sign_out", "mobile_logout_confirmation",
         "mobile_logout_unconfirmed", "mobile_logout_local_failed", "mobile_logout_previous_unconfirmed",
         "mobile_logout_replacement_retained", "mobile_routines_background_limits",

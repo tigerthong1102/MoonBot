@@ -58,7 +58,7 @@ struct StructuredQuestionCardView: View {
                 let revision = session.clientRevision
                 let needsConsent = !session.allowsAI
                 if needsConsent && !sent {
-                    Text("disclosure", tableName: "ProductPrivacy")
+                    ProductPrivacyCopy.disclosure
                         .font(.footnote).foregroundStyle(.secondary)
                 }
                 Button {
@@ -76,7 +76,7 @@ struct StructuredQuestionCardView: View {
                     }
                 } label: {
                     if sent { Text("Answer sent") }
-                    else if needsConsent { Text("allowAndSend", tableName: "ProductPrivacy") }
+                    else if needsConsent { ProductPrivacyCopy.allowAndSend }
                     else { Text("Send answers") }
                 }
                 .buttonStyle(.borderedProminent)

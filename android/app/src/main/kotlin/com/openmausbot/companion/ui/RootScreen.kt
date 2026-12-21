@@ -243,7 +243,7 @@ fun CompanionRoot(
                                 connections.filter { it.id != connection?.id }.forEach { other ->
                                     TextButton(onClick = { session.switchComputer(other.id) }) { Text(other.name) }
                                 }
-                                TextButton(onClick = { session.signOut(); startPairing() }) { Text(stringResource(R.string.ui_onboardingcopy_welcome_connect)) }
+                                TextButton(onClick = { session.signOut(); startPairing() }) { Text(stringResource(R.string.ui_onboardingcopy_unpaired_home_connect)) }
                             }
                         } else UnpairedScreen(
                             onPairAgain = {
@@ -253,6 +253,9 @@ fun CompanionRoot(
                             onChooseAnother = connections.firstOrNull { it.id != connection?.id }
                                 ?.let { other -> { session.switchComputer(other.id) } },
                         )
+                    }
+                    if (route == OnboardingRoute.CHATS) {
+                        connection?.takeIf { it.isMobileAccount }?.let { ArticleAlertDelivery(session, it.id) }
                     }
                     val pendingShare by environment.shareInbox.pending.collectAsState()
                     pendingShare?.let { share ->

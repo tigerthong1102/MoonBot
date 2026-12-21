@@ -87,7 +87,7 @@ internal fun UpdatesBar(updates: List<ChatUpdate>, onOpen: () -> Unit, modifier:
                 }
                 Text(
                     text = UpdatesSummary.headline(updates),
-                    fontSize = 14.sp,
+                    fontSize = CompanionType.content,
                     fontWeight = FontWeight.SemiBold,
                     color = if (first == null) secondaryTint else MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
@@ -96,7 +96,7 @@ internal fun UpdatesBar(updates: List<ChatUpdate>, onOpen: () -> Unit, modifier:
             }
             Text(
                 text = UpdatesSummary.subline(updates),
-                fontSize = 12.sp,
+                fontSize = CompanionType.detail,
                 color = secondaryTint,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -153,9 +153,9 @@ internal fun UpdatesSheet(onOpen: (Chat) -> Unit, onDismiss: () -> Unit) {
                         .padding(start = 20.dp, end = 20.dp, top = 2.dp, bottom = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(stringResource(R.string.ui_updates), fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.ui_updates), fontSize = CompanionType.title, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.weight(1f))
-                    Text(UpdatesSummary.count(updates), fontSize = 13.sp, color = secondaryTint)
+                    Text(UpdatesSummary.count(updates), fontSize = CompanionType.detail, color = secondaryTint)
                 }
             }
 
@@ -173,7 +173,7 @@ internal fun UpdatesSheet(onOpen: (Chat) -> Unit, onDismiss: () -> Unit) {
                 item(key = "section-$kind") {
                     Text(
                         text = UpdatesSummary.sectionLabel(kind),
-                        fontSize = 12.sp,
+                        fontSize = CompanionType.detail,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 0.5.sp,
                         color = if (kind == UpdateKind.NEEDS_YOU) {
@@ -218,10 +218,10 @@ private fun UpdateRow(update: ChatUpdate, face: MausState, onOpen: () -> Unit) {
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {
-            Text(update.chat.name, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Text(update.chat.name, fontSize = CompanionType.content, fontWeight = FontWeight.SemiBold)
             Text(
                 text = update.chat.localizedThreadTitle(),
-                fontSize = 12.sp,
+                fontSize = CompanionType.detail,
                 fontWeight = FontWeight.Medium,
                 color = secondaryTint,
                 maxLines = 1,
@@ -229,7 +229,7 @@ private fun UpdateRow(update: ChatUpdate, face: MausState, onOpen: () -> Unit) {
             )
             Text(
                 text = update.line.ifEmpty { " " },
-                fontSize = 14.sp,
+                fontSize = CompanionType.content,
                 color = secondaryTint,
                 maxLines = if (update.kind == UpdateKind.NEEDS_YOU) 3 else 1,
                 overflow = TextOverflow.Ellipsis,
@@ -239,7 +239,7 @@ private fun UpdateRow(update: ChatUpdate, face: MausState, onOpen: () -> Unit) {
                 if (card.skillRequest != null) {
                     Text(
                         stringResource(R.string.ui_open_the_chat_to_review_skill_md),
-                        fontSize = 12.sp,
+                        fontSize = CompanionType.detail,
                         fontWeight = FontWeight.Medium,
                         color = secondaryTint,
                         modifier = Modifier.padding(top = 6.dp),
@@ -267,7 +267,7 @@ private fun UpdateRow(update: ChatUpdate, face: MausState, onOpen: () -> Unit) {
                                     ButtonDefaults.buttonColors()
                                 },
                             ) {
-                                Text(option, fontSize = 13.sp)
+                                Text(option, fontSize = CompanionType.detail)
                             }
                         }
                     }

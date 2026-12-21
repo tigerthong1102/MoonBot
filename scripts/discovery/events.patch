@@ -1,0 +1,89 @@
+--- a/src/state/store.tsx
++++ b/src/state/store.tsx
+@@ -1 +1,2 @@
++import { used, acceptedModel } from "@/lib/update-events";
+ /* Modified for StartupBot. */ import type { AppSettingsSection, BotSettingsSection } from "./settings-sections";
+@@ -2166,2 +2167,3 @@
+           : undefined;
++      if (action.type==="setModel" && botBeforeUpdate?.modelSelection?.model !== action.selection.model) used("switch");
+       const botBeforeSend = action.type === "send" ? stateRef.current.bots.find((candidate) => candidate.id === action.botId) : undefined;
+@@ -2230,5 +2232,6 @@
+         case "runRoutine":
++          used("start.automation");
+           void waitForExecutionSettings(executionBotsBeforeAction)
+             .then(() => api(`/api/routines/${action.routineId}/run`, { method: "POST" }))
+-            .then(({ run }) => action.onStarted?.(run))
++            .then(({ run }) => { used("routine"); action.onStarted?.(run); })
+             .catch((error) => {
+@@ -2304,2 +2307,4 @@
+             .then((sent) => {
++              const choice = botBeforeSend?.tasks?.find(t=>t.threadId===threadId)?.modelSelection ?? botBeforeSend?.modelSelection;
++              acceptedModel(choice?.model,stateRef.current.instances.find(i=>i.instanceId===choice?.instanceId)?.access);
+               action.onAccepted?.();
+@@ -2459,2 +2464,3 @@
+           if (creatingBot || stateRef.current.botCreationPending) break;
++          used("start.agents");
+           creatingBot = true;
+--- a/src/lib/new-bot.ts
++++ b/src/lib/new-bot.ts
+@@ -1 +1,2 @@
++import { used } from "@/lib/update-events";
+ import type { NewBotDefaults } from "../../shared/new-bot-defaults";
+@@ -43,2 +44,3 @@
+   { preserveSelection = false, showThreads, source, role, paused }: { preserveSelection?: boolean; showThreads: boolean; source: BotSource; role?: string; paused?: boolean }) {
++  used("bot");
+   botCreated(source, role);
+--- a/src/lib/slash-skill-usage.ts
++++ b/src/lib/slash-skill-usage.ts
+@@ -1 +1,2 @@
++import { usedSkill } from "@/lib/update-events";
+ import { offersSkillCommand, skillMentions } from "../../shared/skill-command";
+@@ -32,2 +33,3 @@
+   if (sends.includes(sendId)) return;
++  usedSkill(names);
+   const usage = new Map(counts);
+--- a/src/components/ModelPicker.tsx
++++ b/src/components/ModelPicker.tsx
+@@ -1 +1,2 @@
++import { used } from "@/lib/update-events";
+ // Modified for StartupBot.
+@@ -391,2 +392,3 @@
+   const openLocalModels = (instance: InstanceInfo) => {
++    used("local");
+     setPane("custom");
+--- a/src/components/avatar-editing.tsx
++++ b/src/components/avatar-editing.tsx
+@@ -1 +1,2 @@
++import { used } from "@/lib/update-events";
+ import { useRef, useState, type PointerEvent as ReactPointerEvent, type WheelEvent as ReactWheelEvent } from "react";
+@@ -175,2 +176,3 @@
+     if (busy) return;
++    used("start.creative");
+     setGenerating(true);
+@@ -186,2 +188,3 @@
+       });
++      used("image");
+       const latestCrop = cropRef.current;
+--- a/src/components/BrowserMedia.tsx
++++ b/src/components/BrowserMedia.tsx
+@@ -1 +1,2 @@
++import { used } from "@/lib/update-events";
+ import { useRef, useEffect, useState, useSyncExternalStore } from "react";
+@@ -32,2 +33,3 @@
+       if(state.busy)return;
++      if (!resume) used("start.creative");
+       let job=resume;
+@@ -52,2 +54,3 @@
+           if(!src)throw Error();
++          used(choice.type==="video"?"video":"image");
+           update({src,choice});
+--- a/src/components/settings/pages/AppPages.tsx
++++ b/src/components/settings/pages/AppPages.tsx
+@@ -1 +1,2 @@
++import { UpdatePrivacy } from "@/components/UpdatePrivacy";
+ import { useState } from "react";
+@@ -156,3 +157,3 @@
+   return <SettingsGroup label={t("settings.general.privacy")} block="privacy">
+-    <SettingsRows><OffTheGridRow /><UsageDataRow /></SettingsRows>
++    <SettingsRows><OffTheGridRow /><UsageDataRow /><UpdatePrivacy /></SettingsRows>
+   </SettingsGroup>;

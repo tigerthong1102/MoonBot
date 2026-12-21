@@ -28,10 +28,11 @@ const views = {
   composer: ["commands", "mention", "unmatched", "retry", "excerpt", "stop", "stopping", "next", "capacity", "context", "roomContext"],
   approval: ["menuWide", "menuCompact", "session", "key", "command", "computer", "longSite", "outbound"],
   access: ["none", "view", "chat", "edit", "phone", "suggest", "department"],
-  setup: ["pending", "limits", "devices", "addCloud", "checklist", "intent", "signin", "files", "lent", "welcome", "usage", "usageCard", "paidUpgrade", "trialUpgrade"],
+  setup: ["accountEntry", "pending", "limits", "devices", "addCloud", "checklist", "intent", "signin", "files", "lent", "welcome", "usage", "usageCard", "paidUpgrade", "trialUpgrade"],
   billing: ["choose", "pay", "late", "cancel", "done", "resume", "reset", "code", "replace"],
 }[mode];
 const screens = [[320, 568, 16], [390, 780, 16], [568, 320, 16], [640, 780, 16], [1024, 800, 16], [320, 568, 20], [568, 320, 20]];
+if (mode === "composer") screens.push([667, 375, 20], [844, 390, 20]);
 const chrome = await launchChrome(executable);
 const failures = [];
 let checks = 0;
@@ -58,6 +59,17 @@ try {
         await window.renderScene("${row.id}", "${view}");
         const root = document.querySelector("[role=dialog],[role=alertdialog]") ?? document.getElementById("root");
         const failures = [];
+        if ("${view}" === "accountEntry") {
+          const email = root.querySelector('input[type="email"]');
+          const tiles = [...root.querySelectorAll("[data-provider-grid] button")];
+          const rows = new Map();
+          for (const tile of tiles) {
+            const y = Math.round(tile.getBoundingClientRect().top);
+            rows.set(y, (rows.get(y) ?? 0) + 1);
+          }
+          if (!email || email.clientWidth < 140 || email.scrollWidth > email.clientWidth + 1) failures.push("email width");
+          if (tiles.length !== 6 || new Set(rows.values()).size !== 1) failures.push("uneven provider grid");
+        }
         if (root.matches("[data-share-bot]") && /(botAccess|lookedAfter)[.][a-zA-Z]/.test(root.textContent)) failures.push("untranslated key");
         if (root.scrollWidth > innerWidth + 1) failures.push("page overflow");
         if (root.closest(".ui-scrim") && Number(getComputedStyle(root.closest(".ui-scrim")).opacity) < 1) failures.push("opening transition");

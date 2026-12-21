@@ -14,8 +14,8 @@
     <string name="share_not_paired">Sau khi cập nhật, hãy mở StartupBot một lần. Nếu điện thoại vẫn chưa kết nối, hãy ghép nối trước khi chia sẻ.</string>
     <string name="share_no_destinations">Chưa có bot hoặc kênh nào để nhận nội dung này. Hãy tạo bot hoặc kênh trên máy tính trước.</string>
     <string name="share_image_update">Hãy cập nhật StartupBot trên máy tính này trước khi chia sẻ ảnh.</string>
-    <string name="share_offline">Không thể kết nối với %1$s. Đảm bảo StartupBot vẫn mở và quyền truy cập từ điện thoại đã bật, rồi thử lại.</string>
-    <string name="share_offline_unknown">Không thể kết nối với máy tính. Đảm bảo StartupBot vẫn mở và quyền truy cập từ điện thoại đã bật, rồi thử lại.</string>
+    <string name="share_offline">Không thể kết nối với %1$s. Trên máy tính, hãy để StartupBot mở và kiểm tra xem máy tính có cho phép điện thoại kết nối không. Sau đó thử lại.</string>
+    <string name="share_offline_unknown">Không thể kết nối với máy tính. Trên máy tính, hãy để StartupBot mở và kiểm tra xem máy tính có cho phép điện thoại kết nối không. Sau đó thử lại.</string>
     <string name="share_empty">Không có văn bản, liên kết, hình ảnh hoặc tài liệu được hỗ trợ để gửi.</string>
     <string name="share_too_many">Mỗi lần bạn có thể gửi tối đa %1$d mục.</string>
     <string name="share_too_much_text">Văn bản quá dài để chia sẻ. Hãy chọn một đoạn ngắn hơn rồi gửi.</string>

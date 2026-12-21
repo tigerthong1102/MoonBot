@@ -14,8 +14,8 @@
     <string name="share_not_paired">پس از به‌روزرسانی، StartupBot را یک بار باز کنید. اگر این تلفن هنوز متصل نیست، پیش از اشتراک‌گذاری آن را جفت کنید.</string>
     <string name="share_no_destinations">هنوز ربات یا کانالی برای ارسال وجود ندارد. ابتدا در رایانه یک ربات یا کانال بسازید.</string>
     <string name="share_image_update">پیش از اشتراک‌گذاری تصاویر، StartupBot را روی این رایانه به‌روز کنید.</string>
-    <string name="share_offline">اتصال به %1$s برقرار نشد. StartupBot را باز و دسترسی از طریق تلفن را فعال نگه دارید، سپس دوباره تلاش کنید.</string>
-    <string name="share_offline_unknown">اتصال به رایانهٔ شما برقرار نشد. StartupBot را باز و دسترسی از طریق تلفن را فعال نگه دارید، سپس دوباره تلاش کنید.</string>
+    <string name="share_offline">اتصال به %1$s برقرار نشد. در رایانه، StartupBot را باز نگه دارید و مطمئن شوید که اتصال از تلفن مجاز است. سپس دوباره تلاش کنید.</string>
+    <string name="share_offline_unknown">اتصال به رایانهٔ شما برقرار نشد. در رایانه، StartupBot را باز نگه دارید و مطمئن شوید که اتصال از تلفن مجاز است. سپس دوباره تلاش کنید.</string>
     <string name="share_empty">متن، پیوند، تصویر یا سند پشتیبانی‌شده‌ای برای ارسال وجود ندارد.</string>
     <string name="share_too_many">هر بار حداکثر %1$d مورد بفرستید.</string>
     <string name="share_too_much_text">این متن برای اشتراک‌گذاری بیش از حد طولانی است. بخش کوتاه‌تری را انتخاب و ارسال کنید.</string>

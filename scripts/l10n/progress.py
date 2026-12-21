@@ -6,7 +6,7 @@ import argparse
 from audit import PROFILES, MODEL
 from chinese_names import review_versions
 from resources import DATA, catalogs, ios_units, registry, digest, read
-from pilot import STAGING, source as sign_in_source
+from pilot import STAGING, reviewed_draft, source as staged_source
 from review import TASK
 from work import CACHE
 
@@ -100,7 +100,7 @@ def main():
     results = {}
     proof = read(DATA / "review-progress.json")
     sections = read(DATA / "desktop-reviews.json")
-    sign_in = digest(sign_in_source())
+    staged = staged_source()
     for code in selected:
         profile = (PROFILES / (code + ".md")).read_text(encoding="utf-8")
         current = catalogs(rows[code], ios)
@@ -110,9 +110,7 @@ def main():
             sections, code, english["desktop"], current["desktop"], profile)
         draft = STAGING / (code + ".json")
         if draft.is_file():
-            reviewed = proof["stagedSignIn"].get(code)
-            matches = (proof["stagedSignInSource"] == sign_in and digest(read(draft)) == reviewed
-                       and proof["modelRequested"] == MODEL and proof["reasoningEffort"] == "high")
+            matches = reviewed_draft(proof, code, staged, read(draft), profile)
             results[code]["signInDraft"] = "reviewed-awaiting-verification" if matches else "changed"
     print(json.dumps({"source": digest(english), "modelRequested": MODEL, "effort": "high",
                       "rubric": digest(TASK), "locales": results}, indent=2))

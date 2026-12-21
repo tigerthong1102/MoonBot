@@ -14,8 +14,8 @@
     <string name="share_not_paired">更新后，请先打开一次 StartupBot。如果手机仍未连接，请先配对再分享。</string>
     <string name="share_no_destinations">暂无可接收分享内容的机器人或频道。请先在电脑上创建一个。</string>
     <string name="share_image_update">分享图片前，请先更新这台电脑上的 StartupBot。</string>
-    <string name="share_offline">无法连接到 %1$s。请保持 StartupBot 运行并允许从手机访问，然后重试。</string>
-    <string name="share_offline_unknown">无法连接到电脑。请保持 StartupBot 运行并允许从手机访问，然后重试。</string>
+    <string name="share_offline">无法连接到 %1$s。请在电脑上保持 StartupBot 运行，确认电脑允许手机连接后重试。</string>
+    <string name="share_offline_unknown">无法连接到电脑。请在电脑上保持 StartupBot 运行，确认电脑允许手机连接后重试。</string>
     <string name="share_empty">没有可发送的文字、链接、图片或支持的文档。</string>
     <string name="share_too_many">每次最多可发送 %1$d 项。</string>
     <string name="share_too_much_text">这段文字太长，无法分享。请缩短所选内容后再发送。</string>

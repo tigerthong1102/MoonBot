@@ -14,8 +14,8 @@
     <string name="share_not_paired">アップデート後に一度StartupBotアプリを開いてください。このスマートフォンがまだ接続されていない場合は、共有する前にペアリングしてください。</string>
     <string name="share_no_destinations">送信先のボットやチャンネルがまだありません。まずパソコンで作成してください。</string>
     <string name="share_image_update">画像を共有する前に、このパソコンでStartupBotを更新してください。</string>
-    <string name="share_offline">%1$sに接続できません。StartupBotを開いたまま、スマートフォンからのアクセスを有効にして再試行してください。</string>
-    <string name="share_offline_unknown">パソコンに接続できません。StartupBotを開いたまま、スマートフォンからのアクセスを有効にして再試行してください。</string>
+    <string name="share_offline">%1$sに接続できません。パソコンでStartupBotを開いたままにし、スマートフォンからの接続が許可されていることを確認して、もう一度お試しください。</string>
+    <string name="share_offline_unknown">パソコンに接続できません。パソコンでStartupBotを開いたままにし、スマートフォンからの接続が許可されていることを確認して、もう一度お試しください。</string>
     <string name="share_empty">送信できるテキスト、リンク、画像、対応形式の書類がありません。</string>
     <string name="share_too_many">一度に送信できるのは%1$d件までです。</string>
     <string name="share_too_much_text">テキストが長すぎて共有できません。選択範囲を短くして送信してください。</string>

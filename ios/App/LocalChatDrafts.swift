@@ -262,6 +262,11 @@ struct MobileSendIDs<Message: Hashable> {
             || pending.values.contains { $0.state == .unadmitted }
     }
 
+    func isRetry(_ message: Message, scope: CompanionClient.DraftScope?, revision: UUID) -> Bool {
+        guard let entry = pending[Key(revision: revision, scope: scope, message: message)] else { return false }
+        return entry.state != .unadmitted
+    }
+
     mutating func reserve(_ message: Message, scope: CompanionClient.DraftScope?, revision: UUID,
                           attempt: UUID = UUID()) -> String? {
         let key = Key(revision: revision, scope: scope, message: message)

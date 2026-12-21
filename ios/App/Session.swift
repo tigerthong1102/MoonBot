@@ -1292,6 +1292,7 @@ final class Session: ObservableObject {
                 guard revision == clientRevision, (localDrafts?.enabled == true) == (draftScope != nil) else { return false }
             }
             let sendID: String
+            let reconcilePersonal = personalApproved && mobileSendIDs.isRetry(draftKey, scope: draftScope, revision: revision)
             if mobileSend {
                 guard revision == clientRevision else { return false }
                 switch mobileSendIDs.admission(text: message, message: draftKey, scope: draftScope, revision: revision) {
@@ -1318,7 +1319,7 @@ final class Session: ObservableObject {
             if personalApproved {
                 guard isMobileAccount, case let .bot(bot) = chat, chat.personalOpenAI, attachments.isEmpty else { return false }
                 receipt = try await client.sendPersonalText(message, bot: bot.id, thread: bot.threadId, id: sendID,
-                    scope: draftScope, authorize: { [weak self] in
+                    scope: draftScope, retry: reconcilePersonal, authorize: { [weak self] in
                         guard let self else { return false }
                         return self.allowsAI && self.clientRevision == revision && self.isCurrent(client, generation: generation)
                     })

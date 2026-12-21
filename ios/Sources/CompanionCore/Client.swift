@@ -1877,13 +1877,27 @@ public struct CompanionClient: Sendable {
 
     /// This endpoint only accepts a server-bound credential. The phone never receives the key.
     public func sendPersonalText(_ text: String, bot: String, thread: String, id: String,
-                                 scope: DraftScope?, authorize: @MainActor @Sendable () -> Bool) async throws -> SendReceipt {
+                                 scope: DraftScope?, retry: Bool, authorize: @MainActor @Sendable () -> Bool) async throws -> SendReceipt {
         guard Self.validRouteID(bot), Self.validRouteID(thread), UUID(uuidString: id) != nil,
               text.utf8.count <= 8192, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             throw APIError.badURL
         }
         let target: DraftScope
         if let scope { target = scope } else { target = try await draftScope(threadId: thread) }
+        if retry {
+            let query = [URLQueryItem(name: "around", value: id.lowercased()), URLQueryItem(name: "limit", value: "1")]
+            let lookup = try makeRequest("GET", "/api/threads/\(thread)/messages", query: query)
+            do {
+                let page = try await send(lookup, as: PersonalDelivery.self)
+                guard page.matches(scope: target, id: id, text: text), await authorize() else {
+                    throw APIError.status(code: 409, message: nil)
+                }
+                return .sent(threadId: thread, steered: false)
+            } catch APIError.status(code: 404, message: _) {
+                // An absent anchor can still race admission. Reuse the exact send ID.
+                guard await authorize() else { throw CancellationError() }
+            }
+        }
         let path = "/api/bots/\(bot)/personal-"
         let model = "gpt-4o-mini-2024-07-18"
         var body: [String: Any] = [

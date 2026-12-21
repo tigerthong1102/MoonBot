@@ -20,3 +20,23 @@ struct PersonalReceipt: Decodable {
     let ok: Bool
     let threadId, id, model, provider, payer: String
 }
+
+// Decode the scope and the anchored message from a single history snapshot.
+struct PersonalDelivery: Decodable {
+    struct Turn: Decodable {
+        let id, role, kind: String
+        let provider, payer, model, text: String?
+    }
+    let account: String
+    let historyGeneration: Int
+    let threadInstance: UUID
+    let messages: [Turn]
+
+    func matches(scope: CompanionClient.DraftScope, id: String, text: String) -> Bool {
+        guard account == scope.account, historyGeneration == scope.historyGeneration,
+              threadInstance == scope.threadInstance, messages.count == 1, let turn = messages.first else { return false }
+        return turn.id == id.lowercased() && turn.role == "user" && turn.kind == "text"
+            && turn.provider == "openai-direct" && turn.payer == "personal"
+            && turn.model == "gpt-4o-mini-2024-07-18" && turn.text?.utf8.elementsEqual(text.utf8) == true
+    }
+}

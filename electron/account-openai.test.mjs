@@ -75,6 +75,9 @@ it("round trips two consented turns between sessions, with no wallet, key export
   await f.reopen();
   const no=await login(async()=>false);
   expect(no.view.threads.find(row=>row.id===view.id)?.personal).toBe(true);
+  const selection={viewId:no.view.viewId,threadId:no.view.id};
+  expect(await no.app.run("task",{...selection,action:"models"})).toEqual({models:[]});
+  expect((await no.app.run("task",{...selection,action:"model",model:"managed"})).error).toBeTruthy();
   expect(await no.send("Decline")).toEqual({cancelled:true});
   expect(no.wire).toHaveLength(1);
   expect((await login(async()=>true,"bob")).view.threads.every(row=>!row.personal)).toBe(true);

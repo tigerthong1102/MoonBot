@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { useEffect, useLayoutEffect, useMemo, useSyncExternalStore, type FocusEvent, type PointerEvent } from "react";
 import { isPlaceId } from "../../shared/place-ids";
 import { meteredConnection } from "@/lib/connection";

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Append-only usage rows under <data>/usage/ (0600): bookkeeping never fails the turn, and rows never carry message text.
 import { personOf } from "./usage-attribution.ts";
 import { closeSync, fstatSync, openSync, readdirSync, readFileSync } from "node:fs";
@@ -219,8 +220,9 @@ function monthRows(file: string, requireReadable: boolean): ParsedFile["rows"] {
     return [];
   }
   try {
-    const stat = fstatSync(fd);
-    const stamp = `${stat.size}:${stat.mtimeMs}:${stat.ctimeMs}:${stat.ino}`;
+    // Windows file IDs can differ below the precision of a JavaScript number.
+    const stat = fstatSync(fd, { bigint: true });
+    const stamp = `${stat.dev}:${stat.ino}:${stat.size}:${stat.mtimeNs}:${stat.ctimeNs}`;
     const held = parsedFiles.get(file);
     if (held?.stamp === stamp) return held.rows;
     const rows = parseMonth(readFileSync(fd, "utf8"));

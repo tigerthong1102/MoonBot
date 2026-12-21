@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // `accept` stands in for the server's direct send: the app context goes in front of the composed prompt on
 // every path, and `fromApp` is stored on the line, whether it starts a turn, is steered in, or waits in the
 // queue and drains later.

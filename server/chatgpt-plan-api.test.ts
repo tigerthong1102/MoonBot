@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Real HTTP server, disposable home, fake CLI; OAuth stops before its callback.
 import { spawn, type ChildProcess } from "node:child_process";
 import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, writeFileSync } from "node:fs";

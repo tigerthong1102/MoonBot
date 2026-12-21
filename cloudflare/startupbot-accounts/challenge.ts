@@ -3,7 +3,8 @@ import { HTTPError } from "../control-plane/src/http";
 import { constantTimeEqual, digest, generateRandomString } from "../control-plane/src/standalone-crypto";
 
 const minute = 60_000;
-type Purpose = "signup" | "reset" | "email-otp" | "totp";
+type EmailPurpose = "signup" | "reset" | "legacy";
+type Purpose = EmailPurpose | "email-otp" | "totp";
 export interface Challenge {
   subject: string;
   challengeId: string;
@@ -38,12 +39,13 @@ export async function challenge(env: Env, ctx: ExecutionContext, purpose: Purpos
   email: string, revision: string | null, eligible = true, language = "vi") {
   const mail = purpose !== "totp";
   if (mail) {
-    await limit(env, "send", email, 1);
-    await limit(env, "mail", email, 3, 15 * minute);
+    const prefix = purpose === "legacy" ? "legacy-" : "";
+    await limit(env, prefix + "send", email, 1);
+    await limit(env, prefix + "mail", email, 3, 15 * minute);
   }
   const challengeId = generateRandomString(40);
   const id = await digest(env, "challenge", challengeId);
-  const subject = purpose === "signup" || purpose === "reset" ? await digest(env, purpose, email) : id;
+  const subject = purpose === "signup" || purpose === "reset" || purpose === "legacy" ? await digest(env, purpose, email) : id;
   const otp = mail ? generateRandomString(8, "0-9") : "";
   const hash = mail ? await digest(env, "otp", subject, id, otp) : null;
   // Even ineligible addresses take the same path, with an unusable challenge.
@@ -72,7 +74,7 @@ export function invalid(): never {
   throw new HTTPError(401, "invalid_credentials");
 }
 
-export async function attempt(env: Env, input: { purpose: "signup" | "reset"; email: string } | { challengeId: string }, code: string) {
+export async function attempt(env: Env, input: { purpose: EmailPurpose; email: string } | { challengeId: string }, code: string) {
   const byId = "challengeId" in input;
   const key = byId ? await digest(env, "challenge", input.challengeId) : await digest(env, input.purpose, input.email);
   const row = await env.DB.prepare(`UPDATE sb_challenge SET attempts=attempts+1

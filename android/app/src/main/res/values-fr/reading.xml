@@ -1,0 +1,19 @@
+<resources>
+    <string name="reading_text">Taille du texte</string>
+    <string name="reading_width">Largeur de la discussion</string>
+    <string name="reading_standard">Standard</string>
+    <string name="reading_wide">Large</string>
+    <string name="reading_full">Pleine largeur</string>
+    <string name="reading_canvas">Arrière-plan</string>
+    <string name="reading_photo">Choisir une photo</string>
+    <string name="reading_error">Impossible d’enregistrer cette photo.</string>
+    <string name="reading_blue">Bleu</string>
+    <string name="reading_pink">Rose</string>
+    <string name="reading_purple">Violet</string>
+    <string name="reading_green">Vert</string>
+    <string name="reading_reset">Réinitialiser</string>
+    <string name="reading_preview">Réglez la taille du texte sur cet appareil.</string>
+    <string name="reading_default">Par défaut</string>
+    <string name="reading_large">Grande</string>
+    <string name="reading_title">Apparence</string>
+</resources>

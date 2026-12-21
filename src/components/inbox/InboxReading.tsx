@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { isSourceAnswer, SourceAnswerText } from "../knowledge/SourceAnswerText";
 import { Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ExternalLink, MoreHorizontal, UserRound, X } from "lucide-react";
 import type { InboxRow, InboxView } from "../../../shared/inbox";

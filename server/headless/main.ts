@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { importOpenClaw } from "./team-import-local.ts";
 import { hostCommand } from "../dev-workspace/hosts.ts";
 import { attemptCommand } from "../dev-workspace/attempts.ts";

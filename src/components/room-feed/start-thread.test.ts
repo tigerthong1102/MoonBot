@@ -7,6 +7,14 @@ type SendGroup = Extract<Action, { type: "sendGroup" }>;
 const send = (extra: Partial<SendGroup> = {}): SendGroup => ({ type: "sendGroup", groupId: "room", text: "Plan the launch", sendId: `s-${Math.random()}`, threadId: "feed-room", mode: "chat", ...extra });
 
 describe("a line sent from the room feed", () => {
+  it.each(["/council --board-twin Compare", "@AICouncil @AITwin Compare", "@AICouncil.alice @AITwin.alice Compare"])(
+    "restores %s without creating an empty task or sharing another task's memory", async text => {
+      const request = vi.fn(), dispatch = vi.fn(), onError = vi.fn();
+      expect(await startFeedThread(send({ text, onError }), dispatch, request)).toBeNull();
+      expect(request).not.toHaveBeenCalled();
+      expect(onError).toHaveBeenCalledOnce();
+      expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "error" }));
+    });
   it("makes a thread without making it the room's current one, opens it beside the feed, then sends there", async () => {
     const request = vi.fn(async () => ({ group: { id: "room", threadId: "current" }, task: { threadId: "new" } }));
     const dispatch = vi.fn();

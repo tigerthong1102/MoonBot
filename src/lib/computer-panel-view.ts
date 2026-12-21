@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 export type ComputerPanelView = "computer" | "android" | "browser" | "routines" | "files" | "data";
 
 type PanelTabsContext = { advanced: boolean; androidConnected: boolean };

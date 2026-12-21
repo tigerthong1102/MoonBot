@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { chmodSync, lstatSync, mkdirSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import { fromMarkdown } from "mdast-util-from-markdown";

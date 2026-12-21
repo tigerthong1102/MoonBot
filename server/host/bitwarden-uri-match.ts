@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Bitwarden's URI match detection (https://bitwarden.com/help/uri-match-detection/). `match` is the number `bw`
 // stores on a login URI: 0 base domain, 1 host, 2 starts with, 3 exact, 4 regular expression, 5 never. Null uses the
 // account default. `bw list items` and `bw status` do not include that setting, and Bitwarden's own default is base domain.

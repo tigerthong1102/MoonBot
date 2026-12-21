@@ -2,7 +2,10 @@ import { inboxSkinCSS } from "./skin-css.mjs";
 import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { AudioLines, Mic, Paperclip, Send, FileText, Download, Users, Search, SquarePen, Ellipsis, X, MessageCircle, Info } from "lucide-react";
+import {
+  AudioLines, Mic, Paperclip, ArrowUp, ArrowDown, ArrowLeft, Smile, Image, Copy, Check, Reply, ChevronDown, ChevronUp,
+  Settings, UserRound, RotateCcw, Bookmark, Plus, Clock, CircleAlert, LoaderCircle, FileText, Download, Users, Search, SquarePen, Ellipsis, X, MessageCircle, Info,
+} from "lucide-react";
 import { createServer } from "vite";
 import { build } from "esbuild";
 import { createRequire } from "node:module";
@@ -18,6 +21,16 @@ for (const name of ["brotli_wasm.js", "brotli_wasm_bg.wasm"]) {
 }
 await copyFile(join(pkg, "LICENSE"), join(out, "LICENSE"));
 
+const sharedKeys = new Set([
+  "model.effort.default", "engines.reset", "settings.profile.avatar.choose", "settings.profile.avatar.saveError",
+  "settings.chatTextSize.title", "settings.chatTextSize.small", "settings.chatTextSize.medium", "settings.chatTextSize.large",
+  "settings.chatWidth.title", "settings.chatWidth.standard", "settings.chatWidth.wide", "settings.chatWidth.full",
+  "settings.customThemes.canvas", "settings.chatTextSize.line", "mascotColor.blue", "mascotColor.green", "mascotColor.purple", "mascotColor.pink",
+  "common.cancel", "common.close", "attach.image", "chat.retry", "chat.copyMessage", "chat.copyMessageDone", "chat.copyMessageFailed",
+  "chat.jumpToLatestAria", "chat.day.today", "chat.day.yesterday", "chat.draftBlock.title", "chat.find",
+  "chat.find.placeholder", "chat.find.position", "chat.find.noResults", "chat.find.previous", "chat.find.next", "chat.find.close",
+  "fileComments.sent", "people.remove", "composer.failed.dismissAria",
+]);
 const messages = {};
 const mail = {};
 const mailKeys = ["emailSubject", "emailIntro", "emailOpen", "emailStop", "otpSubject", "otpBody"];
@@ -31,7 +44,7 @@ for (const locale of Object.keys(languageNames)) {
     return [key, value];
   }));
   messages[locale] = Object.fromEntries(Object.entries(catalog).filter(([key]) =>
-    (key.startsWith("personalInbox.") && !mailKeys.includes(key.slice("personalInbox.".length))) || key.startsWith("composer.dictation.") || key === "common.cancel" || key === "chat.find.noResults"));
+    (key.startsWith("personalInbox.") && !mailKeys.includes(key.slice("personalInbox.".length))) || key.startsWith("composer.dictation.") || sharedKeys.has(key)));
 
 }
 const mailPath = new URL("../src/inbox-mail-text.json", import.meta.url);
@@ -64,7 +77,9 @@ await writeFile(new URL("./public/inbox-messages.js", import.meta.url), [
 ].map(([name, value]) => "export const " + name + " = " + JSON.stringify(value) + ";").join("\n") + "\n");
 
 
-const icons = { clip: Paperclip, send: Send, file: FileText, down: Download, group: Users, search: Search, new: SquarePen, more: Ellipsis, close: X, chat: MessageCircle, info: Info, mic: Mic, "audio-lines": AudioLines };
+const icons = { clip: Paperclip, send: ArrowUp, latest: ArrowDown, back: ArrowLeft, smile: Smile, image: Image, copy: Copy, sent: Check,
+  quote: Reply, previous: ChevronUp, next: ChevronDown, settings: Settings, account: UserRound, reset: RotateCcw, bookmark: Bookmark,
+  add: Plus, wait: Clock, error: CircleAlert, sending: LoaderCircle, file: FileText, down: Download, group: Users, search: Search, new: SquarePen, more: Ellipsis, close: X, chat: MessageCircle, info: Info, mic: Mic, "audio-lines": AudioLines };
 const symbols = Object.entries(icons).map(([name, Icon]) => {
   const svg = renderToStaticMarkup(createElement(Icon));
   return svg.replace(/^<svg[^>]*>/, '<symbol id="i-' + name + '" viewBox="0 0 24 24">').replace(/<\/svg>$/, "</symbol>");

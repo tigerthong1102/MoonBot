@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { statfsSync } from "node:fs";
 
 /** Docker defaults /dev/shm to 64 MB; Chrome tabs can crash when images or video exhaust it (crbug.com/736452). */

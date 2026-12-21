@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The timings as the Admin's health read carries them (compact JSON under PERF_HEALTH_MAX_BYTES) and as people read them
 // (plain lines for a @devs report and the desktop's diagnostics). Built only from the turn records' checked fields, the
 // process buckets and the limit clock's driver kinds, windows and times: nothing else reaches either.

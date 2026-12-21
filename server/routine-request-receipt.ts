@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Replaying the same approval card must never apply a routine change twice.
 import type { RoutineRequestOperation } from "../shared/routine-request.ts";
 

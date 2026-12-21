@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { describeSkillScanWarnings } from "../../shared/skill-md.ts";
 import { rankSkills } from "../../shared/skill-fit.ts";
 import { isSkillSwitchAction, skillSwitchVerb } from "../../shared/skill-request.ts";

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Buttons are pressed by calling handlers off the rendered tree; the calls are observed through the call and Live media
 // modules.
 import { Children, createElement, isValidElement, type ReactElement, type ReactNode } from "react";

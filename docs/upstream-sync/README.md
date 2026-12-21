@@ -1,5 +1,7 @@
 # Synchronizing the StartupBot fork
 
+**Required first step** — follow [the commercial import and release policy](../../compliance/README.md). The v0.1.201 commands below document a historical import. A new import must use the last filtered parent and its own reviewed plan.
+
 Prepare a new local worktree at the verified destination commit and fetch one approved upstream commit into a separate bare repository. Pin the source with the original SHA and the tag's peeled commit. Keep the original repository remote out of the product checkout. On the source remote set the push URL to `file:///dev/null`. Inspect the pinned license, notices, packaged dependencies, assets and embedded graphics before creating the exclusion policy. Each row of the policy identifies one original path and blob.
 
 For v0.1.201 the approved commit is `3597bf62b61c40ea6adf7b5c9ced599ddf7118b3` and the initial destination was `266e2d5f8191201a0fbcf9990584305745316f25`. PR #327 then advanced the frozen destination to `3500479f095e3e87889b63f83e081c177daede59`. Both revisions have the same merge base. Git identified `676c29f63c400f79184ca131b00aad666eccf9cd` as their single common ancestor. See [vendor metadata](v0.1.201/vendor.json), the [original-source exclusion policy](../../scripts/upstream-sync/policy/v0.1.201.json), the [qualification report](../../scripts/upstream-sync/policy/qualification-v0.1.201.md) and [historical object audit](v0.1.201/history.json).
@@ -25,6 +27,19 @@ git -c rerere.enabled=true -c rerere.autoupdate=false -c merge.conflictStyle=dif
 ```
 
 The builder uses a temporary Git index. It compares the entire filtered tree to the declared original-minus-exclusions set, transfers objects reachable from that tree alone, and creates a single-parent commit with a reproducible identity and timestamp. The vendor commit records the policy digest. A repeat run with the same inputs must produce the same commit ID. The product merge preserves both parents. During a merge, `git ls-files --unmerged` lists the outstanding index stages. Re-running the vendor merge in an existing unresolved checkout discards the benefit of the saved work.
+
+## Preserve language names
+
+After resolving conflicts and before creating the product merge commit, restore the script labels in the product checkout. Keep the vendor tree intact.
+
+```sh
+python3 -B scripts/l10n/chinese_names.py --write
+git diff
+pnpm i18n:verify
+pnpm exec vitest run src/locales/registry.test.ts src/components/VoiceHearingSetting.test.ts server/host/first-hour.test.ts server/setup-suggestions.test.ts
+```
+
+Use 简体中文 and 繁體中文 as the native names. Use Simplified Chinese and Traditional Chinese for the corresponding English names. Keep `zh`, `zh-tw`, the platform mappings and regional aliases for saved choices and fallback. The command also restores the known English prompt lookups in first-hour setup, suggestions and quick actions when present. Check new language lists, `Intl.DisplayNames` calls and model prompts for regional labels. Prefer the shipping registry and `chineseScript` for Chinese script choices. Preserve genuine territory names in settings for billing, currency, time zones and service regions. Stage the reviewed changes along with the merge.
 
 ## Verify the result
 

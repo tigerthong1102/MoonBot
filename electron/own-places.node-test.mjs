@@ -32,6 +32,7 @@ function setup(over = {}) {
     cloud: () => ({ origin: CLOUD, account: "acct-a", asleep: false }), computer: () => f.computer, powerChecked: async () => true,
     local: async (route) => {
       f.local.push(route);
+      if (over.unavailable?.(route)) return response(503, {});
       if (route === "/api/config") return response(200, { features: { allPlaces: f.flag } });
       if (route === "/.well-known/openmausbot/environment") return response(200, { environmentId: SELF });
       return response(200, { bots: [bot("here", "Here")] });
@@ -221,6 +222,36 @@ test("a sign-in that ended there reads as signed out and keeps the rows; a serve
   f.servers[A].botsBody = { ok: true };
   f.later();
   assert.equal(f.servers_(await f.look())[0].state, "outdated");
+});
+
+for (const route of ["/api/config", "/.well-known/openmausbot/environment"]) {
+  test(`an unavailable first ${route} after a restart can recover before the next minute`, async () => {
+    let attempts = 0;
+    const f = setup({ unavailable: (path) => path === route && ++attempts === 1 });
+    assert.deepEqual(f.servers_(await f.look()), []);
+    f.later(1_999);
+    await f.look();
+    assert.equal(attempts, 1);
+    assert.equal(f.asked.length, 0, "no remote lookup before the local checks pass");
+    f.later(1);
+    assert.deepEqual(f.servers_(await f.look()).map((server) => server.key), [KEY_A]);
+    assert.equal(attempts, 2);
+    const reads = f.asked.length;
+    f.later(2_000);
+    await f.look();
+    assert.equal(attempts, 2);
+    assert.equal(f.asked.length, reads);
+  });
+}
+
+test("only one early local retry, and none for a disabled flag", async () => {
+  for (const unavailable of [true, false]) {
+    const f = setup({ flag: false, unavailable: (path) => unavailable && path === "/api/config" });
+    for (let n = 0; n < 5; n++) { await f.look(); f.later(2_000); }
+    assert.equal(f.local.filter((route) => route === "/api/config").length, unavailable ? 2 : 1);
+    assert.equal(f.asked.length, 0);
+    assert.equal(f.seenReads, 0);
+  }
 });
 
 test("with the flag off nothing new is read, kept or sent, and the state is today's", async () => {

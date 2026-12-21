@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The MCP servers a Cloud of the person's own keeps for this computer: each started, or reached, exactly as that Cloud's
 // job gives it, only as this computer's lending allows, and kept running between calls. Security: no other address is
 // fetched and no other program started, a URL server is sent MCP messages only, and its keys are never written down

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Every model- or person-written field passes quoteInNote or escapeEnvelope; the result is also
 // JSON-encoded, so it cannot start a line that reads as the harness or the user.
 import { HOST_FAULT_WHY, type HostFault } from "../host-fault.ts";

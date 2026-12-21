@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 export type { CommandsBetween } from "./place-commands.mjs";
 
 /** Where a bot lives: this computer, or the person's My Cloud. */

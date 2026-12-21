@@ -123,6 +123,18 @@ describe("compactConversation", () => {
     return { run, folds, notes, asked, checks, deps, summarizing, patches };
   }
 
+  it("does not pass an owner's private lesson to manual or automatic compaction", async () => {
+    for (const manual of [false, true]) {
+      const f = setup({ tokens: 196_000, nativeCompaction: manual, engineCompact: true });
+      const lookup = f.deps.store.taskByThread;
+      f.deps.store.taskByThread = (...args) => ({ ...lookup(...args)!, kenLesson: { owner: "teacher" } });
+      await f.run(manual);
+      expect(f.asked).toEqual([]);
+      expect(f.folds()).toEqual([]);
+      expect(f.summarizing).toEqual([]);
+    }
+  });
+
   it("writes no fold before a turn at 164k on an engine that compacts itself, and one on an engine that does not", async () => {
     const own = setup({ tokens: 164_274 });
     await own.run(false);

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // status, bots get|delete|pause|resume|stop, stop, threads and computers. Each change is the request the app makes, so
 // the server's own refusals stand: the StartupBot bot is never deleted, and a busy bot or conversation answers "busy".
 import { EXIT, flag, HeadlessError, usageError } from "./args.ts";

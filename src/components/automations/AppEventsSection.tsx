@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { attemptLine, skippedToday } from "@/lib/app-automations";
 import { useAppTriggers, type AppTrigger } from "@/lib/app-triggers";
 import { lastWhen } from "@/lib/automations";

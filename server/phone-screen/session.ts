@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { randomInt } from "node:crypto";
 import { once } from "node:events";
 import { connect, type Socket } from "node:net";

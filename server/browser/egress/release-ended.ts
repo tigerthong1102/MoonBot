@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 export interface EndedGateChecks {
   sessions(): Iterable<string>;
   env(session: string): NodeJS.ProcessEnv | null;

@@ -122,10 +122,6 @@ The browser desktop viewer bundles the unmodified noVNC 1.7.0 library,
 Copyright the noVNC authors, under MPL-2.0 and its accompanying licenses.
 Attribution, license terms and the corresponding source location are in
 public/novnc-NOTICE.txt (novnc-NOTICE.txt in the built UI).
-The iOS companion app bundles a prebuilt WebRTC library for Live calls
-(stasel/WebRTC), built from the WebRTC project, Copyright (c) 2011, The WebRTC
-project authors, used under the BSD 3-Clause License. WebRTC includes
-third-party components under their own licenses, listed with the library.
 
 The meeting bot (server/meetings/meetbot.ts) adapts parts of the Google Meet and
 Microsoft Teams page handling of Vexa, https://github.com/vexa-ai/vexa (its
@@ -239,3 +235,10 @@ SDK (0.3.321) is copyright Anthropic PBC, all rights reserved. Its use in
 customer products is governed by Anthropic's Commercial Terms of Service
 (https://www.anthropic.com/legal/commercial-terms) and the official
 SDK documentation (https://code.claude.com/docs/en/agent-sdk/overview).
+
+StartupBot is an independent adaptation of the open-source portions of
+OpenMausBot (https://github.com/milind-soni/OpenMausBot), under Apache-2.0.
+StartupBot changed product identity, user interfaces, authentication and
+deployment integrations, device clients, automation, billing and packaging.
+The upstream Enterprise adapter is excluded. The upstream names and mascot
+remain their owners’ marks. No sponsorship or endorsement is implied.

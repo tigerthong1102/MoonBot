@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { describe, expect, it, vi } from "vitest";
 
 import { secureStoreAvailable, installCredentialStoreIpc, readSecureCredentials, resetUnreadableCredentials } from "./secure-credentials.mjs";

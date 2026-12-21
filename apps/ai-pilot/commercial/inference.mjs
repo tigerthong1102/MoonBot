@@ -12,6 +12,7 @@ import { digest, Fault } from "../ledger.mjs";
 import { boundedRequest, maximumCost } from "../router.mjs";
 import { requireState as check } from "./periods.mjs";
 
+import { requireTerms } from "./managed-terms.mjs";
 import { canonical, matchesPolicy, models, workspaceModels } from "./model-routes.mjs";
 import { liveCatalog, liveRoute, policyFor, routeId } from "./live-routes.mjs";
 export { models };
@@ -125,7 +126,7 @@ export async function workspaceRoutes(api, config, key, remember, verifyCandidat
     key,
   );
   if (!approved) {
-    const policy = policyFor(data, config.guardrail);
+    const policy = policyFor(data, config.guardrail, config.environment);
     const { data: rows } = await api("models");
     const catalog = liveCatalog(rows, policy);
     if (verifyCandidate) {
@@ -366,7 +367,7 @@ export function inference(s, config, api = openRouter()) {
     if (approved)
       check(approved.includes(model) && matchesPolicy(policy.data, guardrail, approved), "guardrail_review");
     else {
-      const active = policyFor(policy.data, guardrail);
+      const active = policyFor(policy.data, guardrail, s.environment);
       check(active.version(selected.pin) && active.provider(selected.tag), "guardrail_review");
     }
     return open(master, scope(g, k), k.sealed);
@@ -489,6 +490,8 @@ export function inference(s, config, api = openRouter()) {
     }
   }
   async function generate(owner, { id, model, ...content }, authorize, record, onDelta, scheduled = false) {
+    // Shared provider boundary for the browser, linked devices and scheduled jobs.
+    requireTerms(s, owner);
     check(routeId(model) && (!approved || approved.includes(model)), "model_unavailable");
     check(!sandbox || owners.includes(owner), "staging_only");
     const g = s.active(owner);
@@ -530,7 +533,7 @@ export function inference(s, config, api = openRouter()) {
         output: 2,
       };
     } else {
-      const allowed = policyFor(policy, guardrail);
+      const allowed = policyFor(policy, guardrail, s.environment);
       const item = liveCatalog(rows, allowed).get(model);
       const previous = prices.get(model);
       check(item && (!previous || item.pin === previous.pin), "model_unavailable");

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A shareable template of a bot or a department: its card (in the chat, in a department's Share and after a bot's Publish),
 // what it brings (the Details sheet, also Import's preview), and the card's actions.
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";

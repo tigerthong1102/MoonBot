@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 
 import { cn } from "@/lib/cn";

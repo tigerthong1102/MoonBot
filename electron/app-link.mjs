@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // openmausbot://app/<id>: the one parser of a saved app's link, for main (open-url, argv), the launchers it writes and
 // the page. A launcher's link adds `?window=1`: it opens the app in a window of its own, not in the main window.
 

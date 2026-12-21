@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The agents catalog's app_settings tool. The tiers and every guard live in server/app-settings/; this is only the
 // schema a model sees, kept short because setting details come back from find and get.
 import { SETTINGS_CARD_IDS } from "../../shared/app-settings.ts";

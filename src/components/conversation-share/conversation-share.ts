@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A Team Cloud's conversation actions: sharing a private conversation (with the team, or with one person) and saving a
 // message to a bot's team memory. Which actions show follows the server's answer on the task; the server refuses
 // anything else in any case.

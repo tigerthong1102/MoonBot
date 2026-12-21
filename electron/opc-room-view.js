@@ -1,11 +1,12 @@
+import {investmentPanel} from "./opc-investment.js";
 import {reading} from "./opc-reading.js";
 import {companySelect} from "./opc-select.js";
 export function speaker(name,turn,t) {
-  const key=turn.fact==="reach"?"reached":turn.fact;
+  const key=turn.fact==="summary"?"reported":turn.fact==="reach"?"reached":turn.fact;
   return key?name+" · "+t("kenGoal."+key):name;
 }
 
-export function roomPanel(job,{node,t,names,scope,button,request,launch}) {
+export function roomPanel(job,{node,t,locale,names,scope,button,request,launch}) {
   const panel=node("details");
   const room=job.room??[];
   panel.open=room.length>0;
@@ -42,11 +43,14 @@ export function roomPanel(job,{node,t,names,scope,button,request,launch}) {
   question.maxLength=400;
   label.append(question);
   panel.append(label);
+  const investment=investmentPanel(panel,{node,t,locale,onChange:()=>update(),previous:room.at(-1)?.question??job.goal});
+  const brief=()=>investment.compose(question.value);
   const send=button(t("kenGoal.askRoom"),()=>{
     const target=job.advisory?"ken":recipient.value;
-    return launch("kenMeet",{target,model:model(target),question:question.value.trim(),limit:job.limit+1});
+    return launch("kenMeet",{target,model:model(target),question:brief(),limit:job.limit+1});
   },panel);
-  send.disabled=true;
-  question.oninput=()=>{send.disabled=!question.value.trim();};
+  const update=()=>{const value=brief();send.disabled=!value||value.length>400;};
+  question.oninput=update;
+  update();
   return panel;
 }

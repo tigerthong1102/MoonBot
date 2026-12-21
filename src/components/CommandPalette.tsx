@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { groupDisplayName } from "@/lib/group-name";
 import { t } from "@/lib/i18n";
 import { memo, useEffect, useMemo, useRef, useState } from "react";

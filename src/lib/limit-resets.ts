@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The engines' usage limits as the app shows them: "Claude: 92% used · resets 3:40 PM", the calendar's reset markers,
 // and the automations due before a reset. One shared poll of /api/limit-resets feeds every place that shows them.
 import { useEffect, useState } from "react";

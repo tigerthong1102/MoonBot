@@ -117,6 +117,24 @@ final class MobilePDFPageTests: XCTestCase {
         XCTAssertTrue(stride(from: 0, to: pixels.count, by: 4).contains { pixels[$0] < 200 })
     }
 
+    func testPreviewPreservesRedAndBlueInk() async throws {
+        let document = try await open(pdf(["0.6 0 0 rg " + words, "0 0 0.6 rg " + words]))
+        for index in 0...1 {
+            let image = try await document.preview(index: index).image
+            let w = image.width, h = image.height
+            var pixels = [UInt8](repeating: 255, count: w * h * 4)
+            try pixels.withUnsafeMutableBytes { buffer in
+                let canvas = try XCTUnwrap(CGContext(data: buffer.baseAddress, width: w, height: h,
+                    bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpaceCreateDeviceRGB(),
+                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue))
+                canvas.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+            }
+            let ink = try XCTUnwrap(stride(from: 0, to: pixels.count, by: 4).first { pixels[$0 + 1] < 20 })
+            XCTAssertGreaterThan(pixels[ink + index * 2], 100)
+            XCTAssertLessThan(pixels[ink + (1 - index) * 2], 30)
+        }
+    }
+
     func testType3FontCannotHideAnImageBehindDifferentText() async throws {
         let url = try XCTUnwrap(Bundle.module.url(forResource: "pdf-type3-mismatch", withExtension: "pdf", subdirectory: "Fixtures"))
         let doc = try await open(Data(contentsOf: url))

@@ -4,6 +4,7 @@ import { DRESS_UP_KEY, readDressUp, setDressUp, wornBody } from "./festival-dres
 
 describe("festival dress-up", () => {
   it("leaves bots alone unless dressed", () => {
+    expect(wornBody("animal-snake-3", "orange", "halloween")).toBe("animal-snake-3");
     expect(wornBody("star", "orange", null)).toBe("star");
     expect(wornBody(null, "orange", null)).toBeUndefined();
   });

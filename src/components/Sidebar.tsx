@@ -1,4 +1,4 @@
-import { chiefRole } from "@/lib/chief-role";
+/* Modified for StartupBot. */ import { chiefRole } from "@/lib/chief-role";
 import { groupDisplayName } from "@/lib/group-name";
 import { OrganizationIdentity } from "./OrganizationIdentity";
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type Dispatch } from "react";

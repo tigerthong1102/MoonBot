@@ -1,5 +1,5 @@
 {
-  "source": "61dc9a6d12a2725e9adc3b59b13fbda530f4c7e3034dc9d769329e20f62331d3",
+  "source": "e47e517c5d68f5d4041eb772222184eacd32f7160feefd2391314fe277074df6",
   "desktop": {
     "brand.slogan": "আপনার এআই দল গড়ুন",
     "native.accountChat.deviceLogin": "অ্যাকাউন্ট খুলুন বা সাইন ইন করুন",
@@ -10,7 +10,7 @@
     "native.accountChat.legacyCode": "ইমেলে কোড পাঠান (শুধু যেসব অ্যাকাউন্টে পাসওয়ার্ড নেই সেগুলোর জন্য)",
     "native.accountChat.accountSecurity": "অ্যাকাউন্টের নিরাপত্তা",
     "personalInbox.signIn": "সাইন ইন করুন",
-    "native.accountChat.saving": "আমার অ্যাকাউন্টে চ্যাটগুলো সংরক্ষণ করুন (আবশ্যক)",
+    "native.accountChat.saving": "চ্যাটগুলো আপনার অ্যাকাউন্টে স্বয়ংক্রিয়ভাবে সেভ হয়। এটি বাধ্যতামূলক।",
     "native.accountChat.codeLabel": "ইমেল কোড",
     "cloudBuy.signIn.codeLabel": "{email} ঠিকানায় পাঠানো ৮ অঙ্কের কোডটি দিন",
     "cloudBuy.signIn.invalidEmail": "name@example.com-এর মতো একটি ইমেল ঠিকানা দিন।",
@@ -42,7 +42,7 @@
     "native.accountChat.code": "কোডটি যাচাই করুন অথবা নতুন কোডের অনুরোধ করুন।",
     "native.accountChat.denied": "এই অ্যাকাউন্ট থেকে প্রবেশের অনুমতি নেই।",
     "native.accountChat.expired": "সেশন শেষ হয়েছে। সাইন ইন করতে এই উইন্ডোটি বন্ধ করে “মোবাইল অ্যাকাউন্ট” আবার খুলুন।",
-    "native.accountChat.balance": "পর্যাপ্ত ব্যালেন্স নেই। কতটা ব্যবহার করেছেন তা ফোনে দেখুন।",
+    "native.accountChat.balance": "এই চ্যাটের জন্য আপনার StartupBot ক্রেডিট যথেষ্ট নয়। আপনার ব্যক্তিগত API ব্যালেন্স আলাদা।",
     "native.accountChat.limit": "অনেক বেশি অনুরোধ এসেছে। পরে আবার চেষ্টা করুন।",
     "native.accountChat.unavailable": "সংযোগ করা যাচ্ছে না। নেটওয়ার্ক সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।",
     "native.accountChat.uncertain": "বার্তাটি পৌঁছেছে কি না নিশ্চিত হওয়া যায়নি। আগে রিফ্রেশ করুন। বার্তাটি দেখা না গেলেই শুধু একই বার্তা আবার পাঠান।",
@@ -52,7 +52,23 @@
     "native.accountChat.confirm": "এই কম্পিউটারে সাইন আউট করবেন? এতে আপনার অ্যাকাউন্টে নির্ধারিত সময়ে চলা এআইয়ের কাজগুলো সাময়িকভাবে বন্ধ হতে পারে। শুধু এই কম্পিউটারের বর্তমান সেশন শেষ করতে সাইন আউট না করে উইন্ডোটি বন্ধ করুন।",
     "native.accountChat.opening": "এই কাজটি ফোনে খুলুন।",
     "native.accountChat.empty": "এখানে বা ফোনে চ্যাট শুরু করুন।",
-    "native.menu.accountChat": "মোবাইল অ্যাকাউন্ট"
+    "native.menu.accountChat": "মোবাইল অ্যাকাউন্ট",
+    "native.accountChat.reportTokens": "মোট টোকেন",
+    "native.accountChat.reportInput": "ইনপুট টোকেন",
+    "native.accountChat.reportOutput": "আউটপুট টোকেন",
+    "native.accountChat.reportModels": "মডেল অনুযায়ী",
+    "native.accountChat.reportPeriod": "চলতি সময়কাল",
+    "native.accountChat.reportLifetime": "শুরু থেকে",
+    "native.accountChat.reportToday": "আজ (UTC)",
+    "native.accountChat.closeReport": "বন্ধ করুন",
+    "native.accountChat.reportTitle": "ব্যালেন্স ও ব্যবহার",
+    "native.accountChat.reportAvailable": "এআই ব্যবহারের জন্য উপলব্ধ ব্যালেন্স",
+    "native.accountChat.reportExpires": "ক্রেডিটের মেয়াদ শেষ হওয়ার পরবর্তী সময়",
+    "native.accountChat.reportSettled": "ব্যবহারের চূড়ান্ত খরচ",
+    "native.accountChat.reportPending": "সাময়িকভাবে আটকে রাখা অর্থ",
+    "native.accountChat.reportOwn": "আজ আপনার নিজস্ব API কী দিয়ে ব্যবহার (UTC)",
+    "native.accountChat.reportPrior": "আজকের আগ থেকে OpenRouter-এ এখনও আটকে থাকা অর্থ (UTC)",
+    "native.accountChat.reportMissing": "তথ্য পাওয়া যাচ্ছে না"
   },
   "mobile": {
     "mobile_legacy_code": "শুধু যেসব অ্যাকাউন্টে পাসওয়ার্ড নেই সেগুলোর জন্য ইমেল কোড ব্যবহার করা যাবে।",
@@ -69,7 +85,7 @@
     "mobile_device_pending": "ব্রাউজারে ডিভাইসটির অনুমোদন দিন। তারপর এখানে ফিরে এসে আবার “সাইন ইন করুন” বেছে নিন।",
     "mobile_account_security": "অ্যাকাউন্টের নিরাপত্তা",
     "mobile_sign_in": "সাইন ইন করুন",
-    "mobile_save_history": "আমার অ্যাকাউন্টে চ্যাটগুলো সংরক্ষণ করুন (আবশ্যক)",
+    "mobile_save_history": "চ্যাটগুলো আপনার অ্যাকাউন্টে স্বয়ংক্রিয়ভাবে সেভ হয়। এটি বাধ্যতামূলক।",
     "mobile_otp": "ইমেল কোড",
     "mobile_standalone_chat": "কম্পিউটার ছাড়া চ্যাট করুন",
     "mobile_browser_unavailable": "চ্যাট খুলতে একটি ব্রাউজার ইনস্টল করুন।",
@@ -98,6 +114,9 @@
     "mobile_import_text_description": ".txt, .md বা .csv ফাইল থেকে আপনার খসড়ায় টেক্সট যোগ করুন",
     "mobile_import_text_format": "সঠিক UTF-8 এনকোডিংয়ে লেখা টেক্সট আছে এমন একটি .txt, .md বা .csv ফাইল বেছে নিন।",
     "mobile_import_text_limit": "ইমপোর্ট করা টেক্সটসহ আপনার খসড়ার আকার 8 KiB-এর বেশি হতে পারবে না।",
-    "mobile_import_text_failed": "এই ফাইলটি পড়া যায়নি।"
+    "mobile_import_text_failed": "এই ফাইলটি পড়া যায়নি।",
+    "mobile_computer_options": "সংযুক্ত কম্পিউটার (যেমন ক্লাউড পিসি) ব্যবহার করতে পারেন অথবা StartupBot Desktop ডাউনলোড করতে পারেন।",
+    "mobile_copy_link": "লিঙ্ক কপি করুন",
+    "mobile_computer_needed": "এই কাজের জন্য কম্পিউটার প্রয়োজন।"
   }
 }

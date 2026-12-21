@@ -139,6 +139,17 @@ test("signup, password reset and legacy email setup use their respective endpoin
   });
   await f.click("Create account");
   await f.submit({ email: "test@example.com" });
+  const terms = f.window.document.querySelector('input[name="terms"]');
+  assert.ok(terms instanceof f.window.HTMLInputElement);
+  assert.equal(terms.required, true);
+  assert.equal(terms.checked, false);
+  for (const path of ["terms", "privacy"]) {
+    const link = f.window.document.querySelector('a[href="https://startupbot.ai/en/' + path + '/"]');
+    assert.equal(link?.getAttribute("rel"), "noopener noreferrer");
+  }
+  await f.submit({ code: "12345678", password: "a long test password" });
+  assert.ok(!f.calls.some(c => c.path === "/api/auth/sign-in/email-otp"));
+  terms.click();
   await f.submit({ code: "12345678", password: "a long test password" });
   assert.deepEqual(
     f.calls.find((c) => c.path === "/api/auth/sign-in/email-otp")?.body,
@@ -166,6 +177,9 @@ test("signup, password reset and legacy email setup use their respective endpoin
   );
   await f.click("Set up with email");
   await f.submit({ email: "legacy@example.com" });
+  const legacyTerms = f.window.document.querySelector('input[name="terms"]');
+  assert.ok(legacyTerms instanceof f.window.HTMLInputElement);
+  legacyTerms.click();
   await f.submit({ code: "12345678", password: "a long test password" });
   assert.ok(f.calls.some((c) => c.path === "/api/auth/sign-in/email-otp" && c.body.email === "legacy@example.com" && c.body.password === "a long test password"));
   await f.close();
@@ -366,4 +380,27 @@ test("reauthentication returns to trusted browsers without retrying the stale se
   assert.equal(f.calls.filter(c => c.path === "/api/auth/trusted-devices").length, 2);
   assert.ok(f.window.document.body.textContent.includes("No trusted browsers yet."));
   await f.close();
+});
+
+test("a slow verification script renders once on the current form without shadowing the widget API", async () => {
+  const html = await accountPage("fixture").text();
+  assert.doesNotMatch(html, /id="turnstile"/);
+  const win = new Window({ url: "https://accounts.example/account" });
+  const scripts = [...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)];
+  win.fetch = (async () => new win.Response("null")) as typeof win.fetch;
+  win.document.write(html.replace(/<script[^>]*>[\s\S]*?<\/script>/g, ""));
+  const loader = win.document.createElement("script");
+  loader.id = "account-verification-script";
+  win.document.body.append(loader);
+  win.eval(scripts.at(-1)![1]);
+  await win.happyDOM.waitUntilComplete();
+  const signup = [...win.document.querySelectorAll("button")].find(b => b.textContent === "Create account");
+  assert.ok(signup);
+  signup.click();
+  await win.happyDOM.waitUntilComplete();
+  let count = 0;
+  Object.assign(win, { turnstile: { render() { count++; return "test"; } } });
+  loader.dispatchEvent(new win.Event("load"));
+  assert.equal(count, 1);
+  await win.happyDOM.close();
 });

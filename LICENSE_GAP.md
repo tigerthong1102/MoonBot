@@ -43,8 +43,8 @@ resources. No Enterprise tree, upstream compiled app or store marketing assets
 are imported. New install identifiers/default launcher and avatar use the
 owner-supplied robot; implementation/protocol identifiers and attribution remain.
 
-Android's bundled ML Kit QR scanner has Google's separate terms and potential
-SDK metrics/model communication; it is not covered by the root Apache license.
+Android pairing uses ZXing Core on the CameraX luminance plane.
+Older builds with ML Kit retain their own SDK and data disclosure review.
 Native localization, store privacy disclosures and full third-party review remain
 release gates. The owner subsequently confirmed the ChatGPT image's origin and authorized distribution
 with StartupBot on 2026-11-19. See BRANDING_AUDIT.md. The review of retained Enterprise history is separate. No signing

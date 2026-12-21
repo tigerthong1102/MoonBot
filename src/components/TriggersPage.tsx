@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Pause, Play, Plus, Search, Zap } from "lucide-react";
 

@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+/* Modified for StartupBot. */ import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { z } from "zod";
 import { retainDisabledPin, shareCatalogRefresh, withInventory } from "./account-catalog.ts";
 import type { ModelCatalog, ProviderDriver } from "../contracts.ts";

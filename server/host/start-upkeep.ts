@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Task workspace retention can remove a hand-written node_modules or a venv containing a person's script.
 // A desktop workspace can also be the person's project. Destructive retention requires an explicit opt-in.
 import { cleanupStaleAttachmentPartials } from "../attachments.ts";

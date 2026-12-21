@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { useEffect, useSyncExternalStore } from "react";
 import { Loader2 } from "lucide-react";
 import type { DataCard } from "../../../shared/data-surface";

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The routes of the link between a person's computers and their Cloud (server/bot-link/link.ts).
 //
 // On a computer, /api/bot-link is the one switch, for the app on that computer alone: on (with the Cloud's address, the

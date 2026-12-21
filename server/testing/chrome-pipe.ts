@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A bare CDP client over --remote-debugging-pipe for tests that need a real Chrome: no debugging port to find or
 // leave open, and a throwaway profile removed on close.
 import { spawn } from "node:child_process";

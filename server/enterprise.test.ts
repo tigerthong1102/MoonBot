@@ -1,9 +1,10 @@
+// Modified for StartupBot.
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { createWorkspaceAccess, describeEdition, editionForMembers, editionStatus, enterpriseLayerDirs, entitled, hostedWorkspaceConfiguration, hostedWorkspaceConfigured, LICENSE_GRACE_DAYS, licenseWarning, sharedWorkspaceFullAccessConfigured, loadEnterpriseLayer } from "./enterprise.ts";
+import { createWorkspaceAccess, describeEdition, editionForMembers, editionStatus, entitled, hostedWorkspaceConfiguration, hostedWorkspaceConfigured, LICENSE_GRACE_DAYS, licenseWarning, sharedWorkspaceFullAccessConfigured, loadEnterpriseLayer } from "./enterprise.ts";
 import { SessionRegistry } from "./sessions.ts";
 
 const dirs: string[] = [];
@@ -151,31 +152,11 @@ describe("enterprise hook point", () => {
     expect(licenseWarning({ edition: "oss", features: [] })).toBeNull();
   });
 
-  it("finds the layer beside the server root, then inside it (the Docker and desktop layout), unless OMB_ENTERPRISE_DIR says where", async () => {
-    const root = mkdtempSync(join(tmpdir(), "omb-layout-"));
-    dirs.push(root);
-    const serverRoot = join(root, "dist-server");
-    const layer = (dir: string, customer: string) => {
-      mkdirSync(join(dir, "server"), { recursive: true });
-      writeFileSync(join(dir, "server", "index.js"), `export function register() { return { customer: "${customer}", features: ["admin"], expiresAt: null }; }`);
-    };
-    expect(enterpriseLayerDirs({}, serverRoot)).toEqual([join(root, "enterprise"), join(serverRoot, "enterprise")]);
-    expect(enterpriseLayerDirs({ OMB_ENTERPRISE_DIR: "/opt/layer" }, serverRoot)).toEqual(["/opt/layer"]);
-    // nothing anywhere: the notice names every place it looked
-    const none = await loadEnterpriseLayer({ env: {}, serverRoot, licenseKey: "k" });
-    expect(none.notice).toBe(`OMB_LICENSE_KEY is set but no enterprise layer exists at ${join(root, "enterprise")} or ${join(serverRoot, "enterprise")}`);
-    // the image: only dist-server/enterprise exists
-    layer(join(serverRoot, "enterprise"), "Inside");
-    expect(await loadEnterpriseLayer({ env: {}, serverRoot, licenseKey: "k" })).toMatchObject({ edition: "enterprise", customer: "Inside" });
-    // a checkout or the npm package: the sibling wins
-    layer(join(root, "enterprise"), "Sibling");
-    expect(await loadEnterpriseLayer({ env: {}, serverRoot, licenseKey: "k" })).toMatchObject({ customer: "Sibling" });
-    // an explicit directory is the only place looked at
-    const explicit = join(root, "elsewhere");
-    expect((await loadEnterpriseLayer({ env: { OMB_ENTERPRISE_DIR: explicit }, serverRoot, licenseKey: "k" })).notice)
-      .toBe(`OMB_LICENSE_KEY is set but no enterprise layer exists at ${explicit}`);
-    layer(explicit, "Explicit");
-    expect(await loadEnterpriseLayer({ env: { OMB_ENTERPRISE_DIR: explicit }, serverRoot, licenseKey: "k" })).toMatchObject({ customer: "Explicit" });
+  it("does not register adapters from the environment even with a key", async () => {
+    const dir = fakeLayer('export function register() { return { customer: "Test", features: ["admin"], expiresAt: null }; }');
+    const env = { OMB_ENTERPRISE_DIR: dir, OMB_ADMIN_WORKSPACE: "fixture" };
+    expect(await loadEnterpriseLayer({ env, licenseKey: "fixture" })).toMatchObject({ edition: "oss", features: [] });
+    expect(entitled("admin")).toBe(false);
   });
 
   it("degrades to open-source with the layer's own message when the key is refused", async () => {

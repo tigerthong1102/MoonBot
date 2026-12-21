@@ -1,4 +1,4 @@
-// Two places, each with a real coordinator over its own data folder, joined by the real routes and the real dialer over
+/* Modified for StartupBot. */ // Two places, each with a real coordinator over its own data folder, joined by the real routes and the real dialer over
 // HTTP on this machine: "the computer" asks, "the Cloud" answers. Only the engines are fake.
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";

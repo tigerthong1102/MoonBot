@@ -14,4 +14,6 @@
     <exclude
         domain="sharedpref"
         path="openmaus.onboarding.xml" />
+    <exclude domain="sharedpref" path="startupbot.analytics.xml" />
+    <exclude domain="sharedpref" path="com.google.android.gms.measurement.prefs.xml" />
 </full-backup-content>

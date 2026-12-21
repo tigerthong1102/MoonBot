@@ -232,7 +232,8 @@ object RosterLayout {
     fun memberBots(state: CompanionState, room: Room): List<Bot> =
         room.memberIds.mapNotNull { state.bot(it) }
 
-    fun headerSubtitle(connectionName: String?, status: Session.Status): String {
+    fun headerSubtitle(connectionName: String?, status: Session.Status, standalone: Boolean = false): String? {
+        if (standalone) return null
         val name = connectionName ?: NOT_PAIRED
         return when (status) {
             Session.Status.Live -> "$name · connected"

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { Check, FileText, Globe, Monitor, Signpost, Sparkles, Terminal, Users, X, XCircle } from "lucide-react";
 import { useEffect, useId, useRef, useState, type CSSProperties, type FocusEvent, type KeyboardEvent } from "react";
 

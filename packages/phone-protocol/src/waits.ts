@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 /** What a wait (wait_until) can wait for. */
 export const WAIT_KINDS = ["url_contains", "url_missing", "file_exists", "file_missing", "file_changed", "process_running", "process_gone", "bot_idle", "run_finished"] as const;
 export type WaitKind = (typeof WAIT_KINDS)[number];

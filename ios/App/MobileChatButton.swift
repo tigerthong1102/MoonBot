@@ -62,6 +62,7 @@ struct MobileChatButton: View {
 private struct LoginField: View {
     let label: Text
     @Binding var value: String
+    var sensitive = false
     @FocusState private var editing: Bool
 
     var body: some View {
@@ -70,7 +71,10 @@ private struct LoginField: View {
                 .font(.subheadline)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityHidden(true)
-            TextField(text: $value, prompt: Text(verbatim: "")) { label }
+            Group {
+                if sensitive { SecureField(text: $value, prompt: Text(verbatim: "")) { label } }
+                else { TextField(text: $value, prompt: Text(verbatim: "")) { label } }
+            }
                 .accessibilityLabel(label)
                 .textFieldStyle(.roundedBorder)
                 .focused($editing)
@@ -92,7 +96,9 @@ private struct MobileEmailLogin: View {
     @State private var recovery = MobileCodeRecovery()
     @State private var error: String?
     @State private var submitting = false
+    @State private var signInWithAI = false
     @State private var startingDevice = false
+    @State private var offersBrowser = true
     @State private var device: CompanionClient.MobileDevice?
 
     var body: some View {
@@ -107,12 +113,18 @@ private struct MobileEmailLogin: View {
                     .textInputAutocapitalization(.never).autocorrectionDisabled()
                     .keyboardType(.emailAddress).textContentType(.emailAddress)
                     .disabled(form.acceptsCode || submitting)
+                if !form.acceptsCode {
+                    let edition = AppLanguage.message(LocalizedStringResource("terms_edition", table: "ProductPrivacy"))
+                    if let terms = URL(string: "https://startupbot.ai/\(edition)/terms/") {
+                        Link(destination: terms) { Text("account_terms", tableName: "ProductPrivacy").font(.footnote) }
+                    }
+                }
                 if !form.acceptsCode, let handoff = recovery.handoff(for: email.trimmingCharacters(in: .whitespacesAndNewlines)) {
                     Button { form.receivedCodeResponse(desktopHandoff: handoff); error = nil } label: {
                         Text("I already have a code", tableName: "StartupBotMobile")
                     }.disabled(submitting)
                 }
-                if !form.acceptsCode {
+                if !form.acceptsCode && offersBrowser {
                     Button { startingDevice = true; submitting = true } label: {
                         Text("Sign up or sign in", tableName: "StartupBotMobile")
                     }.disabled(submitting || email.isEmpty)
@@ -124,19 +136,24 @@ private struct MobileEmailLogin: View {
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
-                    Toggle(isOn: $form.saveHistory) {
-                        Text("Save chats to my account (required)", tableName: "StartupBotMobile")
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
+                    Text("Chats are automatically saved to your account. This is required.", tableName: "StartupBotMobile")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("account-history-notice")
                     if let device, let url = try? device.browserURL() {
                         Text("Enter this code in your browser, then return here to sign in.", tableName: "StartupBotMobile")
                         Text(verbatim: device.code).monospaced()
                             .environment(\.layoutDirection, .leftToRight)
                         Link(destination: url) { Text("Open in browser", tableName: "StartupBotMobile") }
                     } else {
-                        LoginField(label: Text("Email code", tableName: "StartupBotMobile"), value: $form.code)
+                        LoginField(label: Text("Email code", tableName: "StartupBotMobile"), value: $form.code, sensitive: true)
                             .accessibilityIdentifier("mobile-login-code")
                             .keyboardType(.numberPad).textContentType(.oneTimeCode)
+                            .disabled(submitting)
+                            .onChange(of: form.code) { prior, _ in
+                                if !submitting && !prior.isEmpty { error = nil }
+                            }
                         Text("If you get a code, enter it here. To request another code, select “Change email”, then “Send email code”.", tableName: "StartupBotMobile")
                             .font(.footnote).foregroundStyle(Color.primary.opacity(0.78))
                             .fixedSize(horizontal: false, vertical: true)
@@ -150,13 +167,32 @@ private struct MobileEmailLogin: View {
                     Text("Only accounts without a password can use a code sent by email.", tableName: "StartupBotMobile")
                         .font(.footnote).foregroundStyle(Color.primary.opacity(0.78))
                 }
-                Button { submitting = true } label: {
+                if form.acceptsCode {
+                    Text("chat_disclosure", tableName: "ProductPrivacy")
+                        .font(.footnote)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("mobile-login-disclosure")
+                }
+                Button {
+                    signInWithAI = form.acceptsCode
+                    submitting = true
+                } label: {
                     if submitting { ProgressView() }
-                    else if form.acceptsCode { Text("Sign in", tableName: "StartupBotMobile") }
+                    else if form.acceptsCode { Text("sign_in_with_ai", tableName: "ProductPrivacy") }
                     else { Text("Send email code", tableName: "StartupBotMobile") }
                 }
                 .accessibilityIdentifier("mobile-login-send")
-                .disabled(submitting || email.isEmpty || (form.acceptsCode && ((device == nil && form.code.isEmpty) || !form.saveHistory)))
+                .disabled(submitting || email.isEmpty || !form.canSubmit(hasDeviceApproval: device != nil))
+                if form.acceptsCode {
+                    Button {
+                        signInWithAI = false
+                        submitting = true
+                    } label: {
+                        Text("sign_in_without_ai", tableName: "ProductPrivacy")
+                    }
+                    .accessibilityIdentifier("mobile-login-without-ai")
+                    .disabled(submitting || email.isEmpty || !form.canSubmit(hasDeviceApproval: device != nil))
+                }
             }
             .multilineTextAlignment(.leading)
             .lineLimit(nil)
@@ -165,21 +201,25 @@ private struct MobileEmailLogin: View {
             .navigationTitle(Text("Sign in", tableName: "StartupBotMobile"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { Button("Cancel") { dismiss() }.accessibilityIdentifier("mobile-login-cancel") }
+            .task {
+                let supported = await CompanionClient(connection: connection, token: nil, requestTimeout: 5).offersBrowserSignIn()
+                if !Task.isCancelled { offersBrowser = supported }
+            }
             .task(id: submitting) {
                 guard submitting else { return }
-                defer { submitting = false; startingDevice = false }
+                defer { submitting = false; startingDevice = false; signInWithAI = false }
                 error = nil
                 let verifying = form.acceptsCode
                 do {
                     let address = email.trimmingCharacters(in: .whitespacesAndNewlines)
                     if let device {
-                        if try await session.finishMobileDevice(connection, email: address, device: device, allowDrafts: form.allowDrafts) {
+                        if try await session.finishMobileDevice(connection, email: address, device: device, allowDrafts: form.allowDrafts, aiSharing: signInWithAI) {
                             dismiss()
                         } else {
                             error = AppLanguage.message(LocalizedStringResource("Approve the device in your browser, then return here and select “Sign in” again.", table: "StartupBotMobile"))
                         }
                     } else if verifying {
-                        try await session.signInToMobile(connection, email: address, code: form.code, allowDrafts: form.allowDrafts)
+                        try await session.signInToMobile(connection, email: address, code: form.code, allowDrafts: form.allowDrafts, aiSharing: signInWithAI)
                         dismiss()
                     } else {
                         guard MobileCodeForm.validEmail(address) else {

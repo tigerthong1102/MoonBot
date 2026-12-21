@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { describe, expect, it } from "vitest";
 
 import { acpPromptSteering, acpRequestSteering, acpTurnSteering, advertisedCommands, turnSteering, type AcpCommandSteer as AcpSteerSupport, type AcpSteerIo } from "./steer.ts";

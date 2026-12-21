@@ -57,7 +57,7 @@ export function refreshGroupUnread(group: GroupRecord): void {
 }
 
 /** A turn's end, however it ended: a close its bot asked for takes effect now, and the thread stays unread until read. */
-export function markGroupThreadUnreadAfterTurn(store: Pick<Store, "patchGroup" | "markGroupThreadUnread" | "groupTaskByThread" | "patchGroupTask">,
+export function markGroupThreadUnreadAfterTurn(store: Pick<Store, "patchGroup" | "markGroupThreadUnread" | "groupTaskByThread" | "patchGroupTask" | "groupByThread" | "bot">,
   groupId: string, threadId: string, busyBotId: string | null): void {
   store.patchGroup(groupId, { busyBotId });
   store.markGroupThreadUnread(groupId, threadId, true);

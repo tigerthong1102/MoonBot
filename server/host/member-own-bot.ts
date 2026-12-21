@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A Team Cloud member's own MausBot when they leave (team-member-left.ts `stopBot` and `deleteBot`): every turn of it
 // stops, then it is deleted the app's own way.
 import type { RoutineManager } from "../routines.ts";

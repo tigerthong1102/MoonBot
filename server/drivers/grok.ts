@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // xAI API driver over the OpenAI chat-completions contract, with the shared retry policy.
 import { xaiAccount } from "./account-catalog.ts";
 import type { ModelCatalog, ProviderDriver } from "../contracts.ts";

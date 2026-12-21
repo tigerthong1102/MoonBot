@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // @vitest-environment happy-dom
 // Take control where the person watches: the real panel, its real control requests, a stand-in for the live desktop.
 import { createElement } from "react";

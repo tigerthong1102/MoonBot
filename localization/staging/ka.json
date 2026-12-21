@@ -1,5 +1,5 @@
 {
-  "source": "61dc9a6d12a2725e9adc3b59b13fbda530f4c7e3034dc9d769329e20f62331d3",
+  "source": "e47e517c5d68f5d4041eb772222184eacd32f7160feefd2391314fe277074df6",
   "desktop": {
     "brand.slogan": "შექმენით თქვენი AI გუნდი",
     "native.accountChat.deviceLogin": "რეგისტრაცია ან შესვლა",
@@ -10,7 +10,7 @@
     "native.accountChat.legacyCode": "კოდის ელფოსტით გაგზავნა (მხოლოდ უპაროლო ანგარიშებისთვის)",
     "native.accountChat.accountSecurity": "ანგარიშის უსაფრთხოება",
     "personalInbox.signIn": "შესვლა",
-    "native.accountChat.saving": "ჩატების შენახვა ჩემს ანგარიშში (სავალდებულოა)",
+    "native.accountChat.saving": "ჩატები ავტომატურად ინახება თქვენს ანგარიშზე. მათი შენახვა სავალდებულოა.",
     "native.accountChat.codeLabel": "ელფოსტით მიღებული კოდი",
     "cloudBuy.signIn.codeLabel": "შეიყვანეთ მისამართზე {email} გაგზავნილი 8-ციფრიანი კოდი",
     "cloudBuy.signIn.invalidEmail": "შეიყვანეთ ელფოსტის მისამართი, მაგალითად, name@example.com.",
@@ -42,7 +42,7 @@
     "native.accountChat.code": "შეამოწმეთ კოდი ან მოითხოვეთ სხვა.",
     "native.accountChat.denied": "ამ ანგარიშს წვდომა არ აქვს.",
     "native.accountChat.expired": "სესია დასრულდა. ანგარიშში შესასვლელად დახურეთ ეს ფანჯარა და ხელახლა გახსენით „მობილური ანგარიში“.",
-    "native.accountChat.balance": "ანგარიშზე თანხა არ არის საკმარისი. გამოყენების მონაცემები ტელეფონზე შეამოწმეთ.",
+    "native.accountChat.balance": "ამ ჩატისთვის StartupBot-ის ანგარიშზე საკმარისი კრედიტი არ გაქვთ. თქვენს პირად API ანგარიშს ცალკე ბალანსი აქვს.",
     "native.accountChat.limit": "მოთხოვნა მეტისმეტად ბევრია. მოგვიანებით სცადეთ ხელახლა.",
     "native.accountChat.unavailable": "დაკავშირება ვერ მოხერხდა. შეამოწმეთ ქსელი და ხელახლა სცადეთ.",
     "native.accountChat.uncertain": "შეტყობინების მიწოდება არ დადასტურდა. განაახლეთ ჩატი. თუ შეტყობინება არ ჩანს, ხელახლა გაგზავნეთ იგივე შეტყობინება.",
@@ -52,7 +52,23 @@
     "native.accountChat.confirm": "გსურთ ამ კომპიუტერზე ანგარიშიდან გასვლა? ამან შეიძლება დროებით შეაჩეროს თქვენს ანგარიშში დაგეგმილი AI დავალებები. თუ მხოლოდ ამ კომპიუტერზე მიმდინარე სესიის დასრულება გსურთ, დახურეთ ფანჯარა.",
     "native.accountChat.opening": "გახსენით ეს მოქმედება ტელეფონზე.",
     "native.accountChat.empty": "დაიწყეთ ჩატი აქ ან ტელეფონზე.",
-    "native.menu.accountChat": "მობილური ანგარიში"
+    "native.menu.accountChat": "მობილური ანგარიში",
+    "native.accountChat.reportTokens": "ტოკენების საერთო რაოდენობა",
+    "native.accountChat.reportInput": "შემავალი ტოკენები",
+    "native.accountChat.reportOutput": "გამომავალი ტოკენები",
+    "native.accountChat.reportModels": "მოდელების მიხედვით",
+    "native.accountChat.reportPeriod": "მიმდინარე პერიოდი",
+    "native.accountChat.reportLifetime": "მთელი პერიოდი",
+    "native.accountChat.reportToday": "დღეს (UTC)",
+    "native.accountChat.closeReport": "დახურვა",
+    "native.accountChat.reportTitle": "ბალანსი და გამოყენება",
+    "native.accountChat.reportAvailable": "ხელოვნური ინტელექტისთვის ხელმისაწვდომი თანხა",
+    "native.accountChat.reportExpires": "მომდევნო კრედიტის ვადის გასვლის დრო",
+    "native.accountChat.reportSettled": "გამოყენების საბოლოო ღირებულება",
+    "native.accountChat.reportPending": "დროებით დაბლოკილი თანხა",
+    "native.accountChat.reportOwn": "დღეს საკუთარი API გასაღებით გამოყენება (UTC)",
+    "native.accountChat.reportPrior": "OpenRouter-ში წინა დღეებიდან (UTC) ჯერ კიდევ დაბლოკილი თანხა",
+    "native.accountChat.reportMissing": "მონაცემები მიუწვდომელია"
   },
   "mobile": {
     "mobile_email": "ელფოსტა",
@@ -69,7 +85,7 @@
     "mobile_device_pending": "ბრაუზერში დაადასტურეთ მოწყობილობის წვდომა, შემდეგ აქ დაბრუნდით და ისევ აირჩიეთ „შესვლა“.",
     "mobile_account_security": "ანგარიშის უსაფრთხოება",
     "mobile_sign_in": "შესვლა",
-    "mobile_save_history": "ჩატების შენახვა ჩემს ანგარიშში (სავალდებულოა)",
+    "mobile_save_history": "ჩატები ავტომატურად ინახება თქვენს ანგარიშზე. მათი შენახვა სავალდებულოა.",
     "mobile_otp": "ელფოსტით მიღებული კოდი",
     "mobile_standalone_chat": "ჩატი კომპიუტერის გარეშე",
     "mobile_browser_unavailable": "ჩატის გასახსნელად დააყენეთ ბრაუზერი.",
@@ -98,6 +114,9 @@
     "mobile_import_text_description": "მონახაზში ტექსტის დამატება .txt, .md ან .csv ფაილიდან",
     "mobile_import_text_format": "აირჩიეთ .txt, .md ან .csv ფაილი, რომელშიც ტექსტი UTF-8 ფორმატში სწორადაა კოდირებული.",
     "mobile_import_text_limit": "მონახაზის ზომა იმპორტირებული ტექსტის ჩათვლით არ უნდა აღემატებოდეს 8 KiB-ს.",
-    "mobile_import_text_failed": "ამ ფაილის წაკითხვა ვერ მოხერხდა."
+    "mobile_import_text_failed": "ამ ფაილის წაკითხვა ვერ მოხერხდა.",
+    "mobile_computer_options": "შეგიძლიათ გამოიყენოთ დაკავშირებული კომპიუტერი (მათ შორის ღრუბლოვანი კომპიუტერი) ან ჩამოტვირთოთ StartupBot Desktop.",
+    "mobile_copy_link": "ბმულის კოპირება",
+    "mobile_computer_needed": "ამ დავალების შესასრულებლად საჭიროა კომპიუტერი."
   }
 }

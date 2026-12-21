@@ -122,6 +122,10 @@ test("compare verified catalog dimensions before names, recency or cost, preserv
     assert.equal(kenRecommendation(rows,{budget:900,selected:"d/image"}),"d/image");
     assert.equal(kenRecommendation(rows,{budget:900,history:[{ken:true,model:"b/peer",incomplete:true}]}),"a/expensive");
   }
+  const agent = kenCapabilities({ benchmarks:{artificial_analysis:{coding_agent_index:75,coding_index:null}} });
+  assert.deepEqual(agent.scores,{coding_agent:75});
+  assert.equal(kenRecommendation([...list,{...agent,id:"new/agent",limit:750,maxOutput:4096}],
+    {budget:900,dimension:"coding_agent"}),"new/agent");
   assert.deepEqual(list[5].scores,{});
   assert.deepEqual(list[6].scores,{});
 });

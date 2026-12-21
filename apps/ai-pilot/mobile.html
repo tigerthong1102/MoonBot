@@ -19,6 +19,7 @@
 .controls{display:flex;flex-wrap:wrap;gap:.4rem}#compose{padding-bottom:max(.7rem,env(safe-area-inset-bottom));overflow:auto}
 #prompt{flex:1;min-width:0;border:0;background:transparent;resize:vertical;font-size:max(16px,1rem)}
 #send,#stop{min-height:44px}
+[data-computer-options] .ui-button{max-width:100%;height:auto;min-height:44px;white-space:normal;overflow-wrap:anywhere}
 #usageReview p{width:100%;white-space:pre-wrap;overflow-wrap:anywhere}#usageReview textarea,#usageReview select{box-sizing:border-box;width:100%;min-height:44px;min-width:0;font-size:max(16px,1rem)}
 #usageReview button{max-width:100%;height:auto;min-height:44px;white-space:normal;overflow-wrap:anywhere}
 #opc{padding:.4rem 1rem;overflow:auto;max-height:65dvh;overflow-wrap:anywhere}
@@ -36,6 +37,10 @@
 #login input{width:100%;font-size:max(16px,1rem);min-height:44px}
 #login button,#browserOpen{white-space:normal;line-height:1.4;height:auto;min-height:44px;max-width:100%}
 #posts pre{white-space:pre-wrap;overflow-wrap:anywhere}header #logout{margin-inline-start:auto}#status{overflow-wrap:anywhere}
+.usage-figure{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.25rem 1rem;padding:.25rem 0;font-variant-numeric:tabular-nums}
+.usage-figure bdi{font-weight:600}
+#usageText{overflow-wrap:anywhere}
+#usageText summary{cursor:pointer;min-height:44px;padding-block:.65rem}
 </style></head><body><header><b>StartupBot</b><button class="ui-button" hidden id="logout" data-t="logout"></button></header>
 <main><a id="startupRetry" href="/mobile"><!--mobile-retry-label--></a><form id="login" hidden>
 <label for="email" data-t="email"></label><input type="email" id="email" dir="ltr" autocomplete="email" required maxlength="254">
@@ -68,7 +73,7 @@
 <input required id="reminderTitle" dir="auto" maxlength="120"><label for="reminderTime" data-t="dailyAt"></label>
 <input required id="reminderTime" dir="ltr" type="time"><span id="reminderZone"></span>
 <button type="submit" class="ui-button" data-t="addReminder"></button></form></details>
-<details id="usage"><summary data-t="usage"></summary><p id="usageReceipt" role="status"></p><p id="usageText"></p><div class="controls" id="usageReview"></div></details>
+<details id="usage"><summary data-t="reportTitle"></summary><p id="usageReceipt" role="status"></p><div id="usageText"></div><div class="controls" id="usageReview"></div></details>
 <a class="ui-button" href="/mobile/account-security" target="_blank" rel="noopener noreferrer" data-t="accountSecurity"></a>
 <details id="sessions"><summary data-t="sessions"></summary><ul id="sessionList"></ul><button class="ui-button" id="logoutAll" data-t="logoutAll"></button></details>
 <details id="devices"><summary data-t="devices"></summary><p data-t="deviceNote"></p><ul id="deviceList"></ul></details>

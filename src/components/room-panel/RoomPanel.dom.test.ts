@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // @vitest-environment happy-dom
 // The Room panel in a real DOM, where effects run and focus moves: each row's value and write, its pages and Escape.
 import { createElement } from "react";

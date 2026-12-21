@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Credit fallback is available only until a personal engine has been connected. Losing that sign-in must never
 // resume spending the trial credit automatically.
 import { readFileSync } from "node:fs";

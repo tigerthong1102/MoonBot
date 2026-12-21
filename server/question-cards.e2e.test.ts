@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A teammate's question as a card on a Team Cloud, end to end (docs/team-cloud.md "One inbox per person"): Cleo asks
 // Scout, her Chief, whose chat is her inbox, to have Ledger fix something. Ledger asks a decision with set answers through
 // the synthetic Claude CLI's real ask_user server; the card is in Ledger's chat and its copy in Cleo's inbox has the

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 /**
  * Durable payload carried by a chat routine confirmation card. Tool input
  * arrives normalized (milliseconds, numeric weekdays, credential-scrubbed

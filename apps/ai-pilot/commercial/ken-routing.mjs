@@ -1,6 +1,6 @@
 const dimensions = [
   "intelligence", "finance_and_accounting", "strategy_and_ops", "economics", "engineering",
-  "multilingual", "coding", "agentic", "decision", "legal", "healthcare_and_medical",
+  "multilingual", "coding", "coding_agent", "agentic", "decision", "legal", "healthcare_and_medical",
 ];
 
 function catalogScores(row) {

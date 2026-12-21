@@ -1,4 +1,5 @@
 import { useContext, useState } from "react";
+import { chineseScript } from "../../shared/localization/languages";
 import { api, type ConfigStatus } from "@/state/store";
 import { sameFields, useStoreDispatch, useStoreSelector } from "@/state/store-select";
 import { intlLocale, t } from "@/lib/i18n";
@@ -14,14 +15,29 @@ export const HEAR_LANGUAGES = [
 
 /** The picker's languages, plus the saved code when it is one the list does not offer, so the picker never shows "automatic" for it. */
 export function languageOptions(saved = ""): Array<{ code: string; name: string }> {
+  const locale = intlLocale();
   let names: Intl.DisplayNames | null = null;
   try {
-    names = new Intl.DisplayNames([intlLocale()], { type: "language" });
+    names = new Intl.DisplayNames([locale], { type: "language" });
   } catch {
     // Without display names the codes themselves are shown.
   }
-  const codes: readonly string[] = saved && !(HEAR_LANGUAGES as readonly string[]).includes(saved) ? [...HEAR_LANGUAGES, saved] : HEAR_LANGUAGES;
-  return codes.map((code) => ({ code, name: names?.of(code) ?? code })).sort((a, b) => a.name.localeCompare(b.name, intlLocale()));
+  const codes: string[] = [...HEAR_LANGUAGES];
+  if (saved && !codes.includes(saved)) {
+    const equivalent = chineseScript(saved) ? codes.indexOf("zh") : -1;
+    if (equivalent >= 0) codes[equivalent] = saved;
+    else codes.push(saved);
+  }
+  return codes.map((code) => {
+    const script = code === "zh" ? undefined : chineseScript(code);
+    if (script && /^zh(?:-|$)/i.test(locale)) return { code, name: script.native };
+    if (script && /^en(?:-|$)/i.test(locale)) return { code, name: script.english };
+    return { code, name: names?.of(script?.tag ?? code) ?? script?.native ?? code };
+  }).sort((a, b) => a.name.localeCompare(b.name, locale));
+}
+
+export function hearingCode(choice: string): string {
+  return chineseScript(choice) ? "zh" : choice;
 }
 
 /** "Hear me with ElevenLabs": dictation and Take turns go to Scribe with the person's own key, in the language they pick.
@@ -47,7 +63,7 @@ export function VoiceHearingSetting() {
   };
   const toggle = <Switch checked={on} disabled={saving} aria-label={t("voice.hearWithEleven")} onClick={() => save({ hearWith: on ? "device" : "elevenlabs" })} />;
   const picker = (
-    <Select size="sm" aria-label={t("voice.hearLanguage")} value={language} disabled={saving} onChange={(event) => save({ hearLanguage: event.target.value })}>
+    <Select size="sm" aria-label={t("voice.hearLanguage")} value={language} disabled={saving} onChange={(event) => save({ hearLanguage: hearingCode(event.target.value) })}>
       <option value="">{t("voice.hearLanguage.auto")}</option>
       {languageOptions(language).map(({ code, name }) => <option key={code} value={code}>{name}</option>)}
     </Select>
@@ -74,7 +90,7 @@ export function VoiceHearingSetting() {
         {toggle}
       </div>
       {on && (
-        <div className="flex items-center justify-between gap-4 px-3 py-2.5">
+        <div data-hearing-language="" className="px-3 py-2.5">
           <div className="min-w-0">
             <div className="text-[14px] font-medium leading-5 text-ink">{t("voice.hearLanguage")}</div>
             <div className="mt-0.5 text-[12px] leading-4 text-ink-secondary">{t("voice.hearLanguage.help")}</div>

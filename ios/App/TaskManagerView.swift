@@ -21,8 +21,15 @@ struct TaskManagerView: View {
             guard let live = session.state.bot(bot.id) else { return chat }
             return .bot(live.projected(forThread: bot.threadId) ?? live)
         case let .room(room):
-            return session.state.rooms.first(where: { $0.id == room.id }).map(Chat.room) ?? chat
+            guard let live = session.state.rooms.first(where: { $0.id == room.id }) else { return chat }
+            return .room(live.projected(forThread: room.threadId) ?? live)
         }
+    }
+
+    private var statusRoom: Room? {
+        guard case let .room(room) = chat,
+              let live = session.state.rooms.first(where: { $0.id == room.id && $0.dm != true }) else { return nil }
+        return live.projected(forThread: room.threadId)
     }
 
     private var tasks: [BotTask] {
@@ -61,7 +68,25 @@ struct TaskManagerView: View {
                     }
                 }
 
+                if let room = statusRoom, taskToRename == nil, search.isEmpty,
+                   let task = room.tasks?.first(where: { $0.threadId == room.threadId && $0.archivedAt == nil }) {
+                    Section {
+                        NavigationLink(value: task.threadId) {
+                            Label("Status", systemImage: "waveform.path.ecg")
+                        }
+                        .accessibilityIdentifier("ken-task-status")
+                        .disabled(isMutating)
+                    }
+                }
                 threadSections
+            }
+            .navigationDestination(for: String.self) { threadId in
+                if let room = statusRoom, room.threadId == threadId,
+                   let task = room.tasks?.first(where: { $0.threadId == threadId && $0.archivedAt == nil }) {
+                    KenStatusView(room: room, task: task)
+                } else {
+                    ContentUnavailableView("This thread is no longer available. Choose another thread.", systemImage: "text.bubble")
+                }
             }
             .safeAreaInset(edge: .top, spacing: 0) {
                 if let errorMessage {
@@ -182,10 +207,18 @@ struct TaskManagerView: View {
         .disabled(isMutating || (!current.isBot && current.busy && task.threadId != current.threadId))
         .accessibilityIdentifier("thread-\(task.threadId)")
         .contextMenu {
+            if session.isMobileAccount, case let .bot(bot) = current {
+                preferenceButtons(task, bot)
+            }
             Button("Rename", systemImage: "pencil") { beginRename(task) }
                 .disabled(isMutating)
             Button("Delete", systemImage: "trash", role: .destructive) { taskToDelete = task }
                 .disabled(!canDelete(task))
+        }
+        .swipeActions(edge: .leading, allowsFullSwipe: false) {
+            if session.isMobileAccount, case let .bot(bot) = current {
+                preferenceButtons(task, bot)
+            }
         }
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
             Button(role: .destructive) { taskToDelete = task } label: {
@@ -197,6 +230,35 @@ struct TaskManagerView: View {
             }
             .tint(.accentColor)
             .disabled(isMutating)
+        }
+    }
+
+    @ViewBuilder private func preferenceButtons(_ task: BotTask, _ bot: Bot) -> some View {
+        let pinned = task.pinned == true
+        let archived = task.archivedAt != nil
+        if !archived {
+            Button { update(.pin(!pinned), task, bot) } label: {
+                Label {
+                    if pinned { Text("Unpin", tableName: "StartupBotMobile") }
+                    else { Text("Pin", tableName: "StartupBotMobile") }
+                } icon: { Image(systemName: pinned ? "pin.slash" : "pin") }
+            }
+            .disabled(isMutating)
+        }
+        Button { update(.archive(!archived), task, bot) } label: {
+            Label {
+                if archived { Text("Unarchive", tableName: "StartupBotMobile") }
+                else { Text("Archive", tableName: "StartupBotMobile") }
+            } icon: { Image(systemName: archived ? "tray.and.arrow.up" : "archivebox") }
+        }
+        .disabled(isMutating || (!archived && task.busy == true))
+    }
+
+    private func update(_ preference: ThreadPreference, _ task: BotTask, _ bot: Bot) {
+        perform {
+            if !(await session.setThreadPreference(preference, for: task, bot: bot)) {
+                showError("The workspace changed. Refresh and try again.")
+            }
         }
     }
 

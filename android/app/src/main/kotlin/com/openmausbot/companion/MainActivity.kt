@@ -28,6 +28,8 @@ import com.openmausbot.companion.ui.CameraPermissionController
 import com.openmausbot.companion.ui.ChatDraftHolder
 import com.openmausbot.companion.ui.CompanionEnvironment
 import com.openmausbot.companion.ui.CompanionRoot
+import com.openmausbot.companion.ui.ResumeInboxTransfers
+import com.openmausbot.companion.ui.ReadingProvider
 import com.openmausbot.companion.ui.LocalCompanion
 import com.openmausbot.companion.ui.MicPermissionController
 import com.openmausbot.companion.ui.NotificationAccess
@@ -178,12 +180,15 @@ class MainActivity : ComponentActivity() {
         handleIntent(intent)
 
         setContent {
+            ResumeInboxTransfers()
             val pendingTarget by notificationNavigation.pending.collectAsState()
             CompositionLocalProvider(LocalCompanion provides environment) {
-                CompanionRoot(
-                    pendingNotification = pendingTarget,
-                    onPendingTargetConsumed = notificationNavigation::consume,
-                )
+                ReadingProvider {
+                    CompanionRoot(
+                        pendingNotification = pendingTarget,
+                        onPendingTargetConsumed = notificationNavigation::consume,
+                    )
+                }
             }
         }
     }

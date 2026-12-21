@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { readBotActivity } from "../activity.ts";
 import { activityCsv, activityEntries, flushAdminActivity, parseActivityWhat, readAdminActivityRange } from "../admin-activity.ts";
 import { loadBrand } from "../brand.ts";

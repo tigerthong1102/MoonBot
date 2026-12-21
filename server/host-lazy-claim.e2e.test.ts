@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -94,6 +95,8 @@ describe("lazy host claim and pin on use (issue #1650)", () => {
         OMB_USER_DATA: join(home, "user-data"), OMB_TEST_DESKTOP_CUA_CONNECTION: join(home, "user-data", "cua-connection.json"),
         // The env is built from scratch, so the suite's own switches are repeated: no boot downloads the model list or the announcements.
         OMB_DISABLE_MODEL_MANIFEST_FETCH: "1", OMB_DISABLE_ANNOUNCEMENTS: "1",
+        // Avoid seeding the entire bundled catalog on each isolated server boot.
+        OMB_SKILLS_DIR: join(data, "empty-skills"),
         OMB_COMPUTER_CALL_WAIT_MS: String(CALL_WAIT_MS),
         OMB_COMPUTER_CALL_ACT_WITHIN_MS: String(ACT_WITHIN_MS), ...env,
       }, stdio: ["ignore", "pipe", "pipe"],

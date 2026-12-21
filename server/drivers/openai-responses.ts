@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // OpenAI's Responses API, for the models that refuse function tools over Chat Completions. The turn keeps its
 // Chat-shaped messages; this file translates them on the way out and reads the event stream on the way in.
 // https://developers.openai.com/api/docs/guides/migrate-to-responses

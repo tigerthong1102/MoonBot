@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { fromMarkdown } from "mdast-util-from-markdown";
 import { BOT_LIBRARY_MAX, type BotLibrary, type BotLibraryApp, type BotLibraryFileMessage, type BotLibraryPage } from "../shared/bot-library.ts";
 import { windowsPathDestinations } from "../shared/markdown-windows-paths.ts";

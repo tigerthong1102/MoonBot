@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Real processes stand in for agent-browser's: node with Chrome's telltale
 // arguments, in a process group of its own, with the environment a daemon
 // hands its Chrome.
@@ -458,6 +459,10 @@ describe("a browser on Windows", () => {
     const exited = new Promise((resolve) => shell.once("exit", resolve));
     try {
       await vi.waitFor(() => expect(existsSync(ready)).toBe(true), { timeout: 15_000 });
+      const visible = execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command",
+        `(Get-CimInstance Win32_Process -Filter "ParentProcessId = ${shell.pid}" -ErrorAction Stop).Name`],
+        { encoding: "utf8", windowsHide: true, timeout: 30_000 });
+      expect(visible.trim().toLowerCase().split(/\r?\n/)).toContain(basename(process.execPath).toLowerCase());
       const killed = () => vi.mocked(execFile).mock.calls.filter(([file]) => file === "taskkill");
       vi.mocked(execFile).mockClear();
       const listed = () => vi.mocked(execFile).mock.calls.filter(([file, args]) => file === "powershell.exe" && String((args as string[]).at(-1)).includes("OMB_BROWSER_PROFILE"));
@@ -474,5 +479,5 @@ describe("a browser on Windows", () => {
     } finally {
       try { execFileSync("taskkill", ["/PID", String(shell.pid), "/T", "/F"], { stdio: "ignore" }); } catch {}
     }
-  }, 60_000);
+  }, 90_000);
 });

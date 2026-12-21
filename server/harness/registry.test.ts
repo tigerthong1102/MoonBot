@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A config written by a newer or differently built app must load as an unavailable shadow, never crash the fleet.
 import { execFileSync } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";

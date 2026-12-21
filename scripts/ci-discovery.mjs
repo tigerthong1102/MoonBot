@@ -10,6 +10,7 @@ export function commercialLane(relativePath) {
 }
 
 const special = {
+  "cloudflare/phone-preview/tunnel.test.mjs": "static",
   "cloudflare/startupbot-accounts/**/*.test.ts": "account-page",
   "cloudflare/composio-broker/src/**/*.test.ts": "broker",
   "cloudflare/control-plane/test/**/*.test.ts": "control-plane",

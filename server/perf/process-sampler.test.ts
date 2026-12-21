@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { classifyProcesses, parseCgroupCpuMs, parseProcStat, parsePsLine, parsePsTime, parseReapedChildrenMs, type ProcessRow } from "./process-buckets.ts";
 import { createProcessSampler, LATE_TIMER_MS, linuxProcessList, MAX_SAMPLED_PROCESSES, pausedNotStalled, type ProcessList } from "./process-sampler.ts";

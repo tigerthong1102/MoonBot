@@ -36,4 +36,8 @@
     <string name="ken_expires">Дійсне до</string>
     <string name="ken_forget">Видалити збережену копію та зупинити подальші кроки?</string>
     <string name="ken_unavailable">Не вдалося відкрити збережене завдання. Оновіть список і спробуйте ще раз.</string>
+    <string name="ken_market_area">Зона обслуговування · країна, місцевість і межі доставки</string>
+    <string name="ken_market_title">Конкуренти</string>
+    <string name="ken_market_ask">Попросити поради в Кена</string>
+    <string name="ken_market_prompt">Лише продавці, які обслуговують цю зону. Для кожного наведи цитату з одного рядка опису завдання (? Назва | ◇ | підтвердження обслуговування). Якщо щось неясно, запитай.</string>
 </resources>

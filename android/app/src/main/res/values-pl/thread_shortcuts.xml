@@ -1,0 +1,11 @@
+<resources>
+    <string name="switch_title">Szybkie przełączanie</string>
+    <string name="switch_saved">Ulubione na tym urządzeniu</string>
+    <string name="switch_recent">Ostatnio otwierane</string>
+    <string name="switch_save">Dodaj do ulubionych</string>
+    <string name="switch_remove">Usuń z ulubionych</string>
+    <string name="switch_clear">Wyczyść listę</string>
+    <string name="switch_empty">Brak rozmów</string>
+    <string name="switch_no_match">Brak wyników</string>
+    <string name="switch_more">Inne rozmowy</string>
+</resources>

@@ -1,4 +1,5 @@
 #!/bin/bash
+# Modified for StartupBot.
 # Run as root in a disposable Linux systemd VM with Node 24, npm, curl and jq.
 set -euo pipefail
 [[ ${OMB_NPM_UPDATE_TEST_VM:-} == 1 && $EUID == 0 ]] ||

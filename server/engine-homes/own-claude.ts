@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A Claude account on a Team Cloud that signs in with a Claude subscription: each person's own (own-sign-ins.ts). Each
 // person signs in and out in their own engine home, Settings reads each person's own status, and a turn in a
 // conversation that is not its person's own, or whose person has not signed in, is refused before it starts with the

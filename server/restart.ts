@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The exit code a server uses to ask its launcher for a fresh start (after a restore commits).
 export const RESTART_EXIT_CODE = 75;
 export const CRASH_EXIT_CODE = 70;

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { spawn } from "node:child_process";
 import { appendFileSync, mkdirSync, openSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -34,7 +35,10 @@ printf '%s\\n' "$output" | grep -q "live tier skipped"
   ],
 };
 
-export const PACKAGED_SERVER_LANE = { name: "packaged server smoke (ubuntu-latest)", env: {}, commands: ["pnpm test:packaged-server"] };
+export const PACKAGED_SERVER_LANE = { name: "packaged server smoke (ubuntu-latest)", env: {}, commands: [
+  "pnpm test:packaged-server",
+  'python3 -B compliance/artifact.py server dist-server "$RUNNER_TEMP/server.cdx.json"',
+] };
 
 /** Every lane of ci-scope's `linux_lanes` plan. Each GitHub job had a machine of its own; here the lanes share one
  * loopback, and every shard's vitest workers are numbered from 1, so OMB_TEST_WORKER_BASE numbers each lane's workers

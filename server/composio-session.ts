@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // A Composio project key (ak_…) creates or reuses one Tool Router Session, which owns connection state, auth links and the
 // MCP endpoint. A PATCH replaces a Session's whole `auth_configs` map and keeps its id and MCP URL (API v3.1, Oct 2026):
 // https://docs.composio.dev/reference/sdk-reference/python/session

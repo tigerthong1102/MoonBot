@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Dev-only gallery of "This computer and My Cloud together" on by default, served at /together-preview.html; not in the
 // packaged app. It mounts the real rail, sidebar and notice over fake bridges, with no server behind them.
 // ?view=before|after|notice|notice-cloud-home|notice-off|rail-before|rail-after|rail-cloud-home&mode=simple|advanced&skin=midnight|daylight&lang=pt-br

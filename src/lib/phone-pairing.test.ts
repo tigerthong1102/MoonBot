@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { setLocale, t } from "@/lib/i18n";

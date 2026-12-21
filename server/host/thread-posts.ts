@@ -93,7 +93,7 @@ export async function postToThread(body: unknown, deps: { senderId: string; from
   const badId = deliveryIdProblem(deliveryId);
   if (badId) return refuse(400, badId);
   const owner = deps.store.botByThread(threadId);
-  if (!owner || deps.store.groupByThread(threadId) || deps.prepared?.(threadId)) return refuse(404, "No open thread with that id: use a thread id list_threads shows. Rooms take post_to_room.");
+  if (!owner || owner.tasks?.some(task => task.threadId === threadId && task.kenLesson) || deps.store.groupByThread(threadId) || deps.prepared?.(threadId)) return refuse(404, "No open thread with that id: use a thread id list_threads shows. Rooms take post_to_room.");
   if (threadId === deps.fromThreadId) return refuse(409, "That is this conversation: say it in your reply instead.");
   if (deps.waitsOn(threadId)) return refuse(403, "That thread is waiting on this one: end your turn and your reply reaches it.");
   const key = `${deps.senderId}\u0000${deliveryId}`, sentTo = deliveries.get(key), sending = pending.get(key), usedFor = sentTo ?? sending;

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // App-event automations on the client: one shared copy of /api/app-triggers, kept current by the app-trigger live
 // frames, for the Automations page, its panel and the chat card.
 import { useEffect, useSyncExternalStore } from "react";

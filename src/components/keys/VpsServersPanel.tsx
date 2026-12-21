@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { useContext, useId, useState } from "react";
 import { ChevronRight, Loader2 } from "lucide-react";
 import { useStoreDispatch, useStoreSelector } from "@/state/store-select";

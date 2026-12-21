@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { SKINS, SKIN_IDS, DEFAULT_SKIN_CHOICE, PRIOR_INSTALL_SKIN, THEME_SKINS, resolveSkin } from "./skins";
+import { paperColors } from "./chat-paper";
 import en from "@/locales/en.json";
 
 const css = readFileSync(
@@ -35,6 +36,11 @@ describe("skins", () => {
     const reference = tokensOf(PRIOR_INSTALL_SKIN);
     expect(reference.size).toBeGreaterThan(15);
     expect(reference).toContain("--color-composer-ring");
+    for (const [name, color] of Object.entries(paperColors)) {
+      const token = `--color-chat-paper-${name}`;
+      expect(color).toBe(`var(${token})`);
+      expect(reference).toContain(token);
+    }
     for (const id of SKIN_IDS) {
       expect([...reference].filter((t) => !tokensOf(id).has(t))).toEqual([]);
     }

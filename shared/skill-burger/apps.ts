@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The connected apps a burger layer can name, with the site its icon comes from. Composio's own slugs, lowercase.
 const APPS: Record<string, { label: string; domain: string }> = {
   gmail: { label: "Gmail", domain: "gmail.com" },
@@ -11,7 +12,6 @@ const APPS: Record<string, { label: string; domain: string }> = {
   notion: { label: "Notion", domain: "notion.so" },
   linear: { label: "Linear", domain: "linear.app" },
   sentry: { label: "Sentry", domain: "sentry.io" },
-  posthog: { label: "PostHog", domain: "posthog.com" },
   discord: { label: "Discord", domain: "discord.com" },
   twitter: { label: "X", domain: "x.com" },
   reddit: { label: "Reddit", domain: "reddit.com" },

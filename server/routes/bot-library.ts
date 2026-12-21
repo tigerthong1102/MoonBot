@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { join } from "node:path";
 
 import type { BotLibrary } from "../../shared/bot-library.ts";

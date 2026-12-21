@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 package com.openmausbot.companion.ui
 
 import androidx.compose.ui.test.assertIsDisplayed

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The saved servers' file (environments.json): read back with each local environment's folder checked, written whole
 // through a temporary file so a crash never leaves half a list.
 import environmentsModule from "./environments.cjs";

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import type { ExecFileOptions } from "node:child_process";
 import { describe, expect, it } from "vitest";
 

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The person's own computer (their screen, their apps, the browsers they are signed in to) is never covered by an approval
 // level, Full access included: before a bot first touches it in a turn, the person is asked once, in these words. The
 // English mirrors src/locales/en.json `approval.yourComputer.*` exactly (a test holds them together): the server has no i18n.

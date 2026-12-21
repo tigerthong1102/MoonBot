@@ -1,5 +1,5 @@
 {
-  "source": "1ba3985aa9cac1058b63f9852510e88103649cc7c9adede25a45b86706598c01",
+  "source": "c812389535b91123b46681b7f5b92a8beea9790c4caf74199e5e185c734bbb85",
   "desktop": {
     "brand.slogan": "የራስዎን የAI ቡድን ይገንቡ",
     "native.accountChat.deviceLogin": "ይመዝገቡ ወይም ይግቡ",
@@ -10,7 +10,7 @@
     "native.accountChat.legacyCode": "ኮድ በኢሜይል ይላኩ (የይለፍ ቃል ለሌላቸው መለያዎች ብቻ)",
     "native.accountChat.accountSecurity": "የመለያ ደህንነት",
     "personalInbox.signIn": "ይግቡ",
-    "native.accountChat.saving": "ውይይቶችን በመለያዬ ያስቀምጡ (ግዴታ ነው)",
+    "native.accountChat.saving": "ውይይቶችዎ በመለያዎ ውስጥ በራስ-ሰር ይቀመጣሉ። ይህ ግዴታ ነው።",
     "native.accountChat.codeLabel": "በኢሜይል የተላከ ኮድ",
     "cloudBuy.signIn.codeLabel": "ወደ {email} የተላከውን ባለ 8 አሃዝ ኮድ ያስገቡ",
     "cloudBuy.signIn.invalidEmail": "እንደ name@example.com ያለ የኢሜይል አድራሻ ያስገቡ።",
@@ -42,7 +42,7 @@
     "native.accountChat.code": "ኮዱን ይፈትሹ ወይም ሌላ ኮድ ይጠይቁ።",
     "native.accountChat.denied": "ይህ መለያ የመዳረሻ ፈቃድ የለውም።",
     "native.accountChat.expired": "ክፍለ ጊዜዎ አብቅቷል። ለመግባት ይህን መስኮት ይዝጉና «የሞባይል መለያ» የሚለውን እንደገና ይክፈቱ።",
-    "native.accountChat.balance": "በመለያዎ የቀረው ገንዘብ በቂ አይደለም። አጠቃቀምዎን በስልክዎ ይፈትሹ።",
+    "native.accountChat.balance": "ለዚህ ውይይት በቂ የStartupBot ክሬዲት የለዎትም። የግል የAPI ቀሪ ሂሳብዎ የተለየ ነው።",
     "native.accountChat.limit": "በጣም ብዙ ጥያቄዎች ቀርበዋል። ቆይተው እንደገና ይሞክሩ።",
     "native.accountChat.unavailable": "መገናኘት አልተቻለም። የአውታረ መረብ ግንኙነትዎን ይፈትሹና እንደገና ይሞክሩ።",
     "native.accountChat.uncertain": "መልዕክቱ መድረሱ አልተረጋገጠም። ያድሱ፣ መልዕክቱ ካልታየ ያንኑ መልዕክት እንደገና ይላኩ።",
@@ -52,7 +52,23 @@
     "native.accountChat.confirm": "በዚህ ኮምፒውተር ላይ ከመለያዎ መውጣት ይፈልጋሉ? ይህ በመለያዎ ላይ በጊዜ ሰሌዳ የተያዙ የAI ሥራዎችን ለጊዜው ሊያቆም ይችላል። በዚህ ኮምፒውተር ያለውን ይህን ክፍለ ጊዜ ብቻ ለማብቃት መስኮቱን ይዝጉ።",
     "native.accountChat.opening": "ይህን ተግባር በስልክዎ ይክፈቱ።",
     "native.accountChat.empty": "እዚህ ወይም በስልክዎ ውይይት ይጀምሩ።",
-    "native.menu.accountChat": "የሞባይል መለያ"
+    "native.menu.accountChat": "የሞባይል መለያ",
+    "native.accountChat.reportTokens": "ጠቅላላ ቶከኖች",
+    "native.accountChat.reportInput": "የግብዓት ቶከኖች",
+    "native.accountChat.reportOutput": "የውጤት ቶከኖች",
+    "native.accountChat.reportModels": "በAI ሞዴል",
+    "native.accountChat.reportPeriod": "የአሁኑ ጊዜ",
+    "native.accountChat.reportLifetime": "ከመጀመሪያ ጀምሮ",
+    "native.accountChat.reportToday": "ዛሬ (UTC)",
+    "native.accountChat.closeReport": "ዝጋ",
+    "native.accountChat.reportTitle": "ቀሪ ሂሳብ እና አጠቃቀም",
+    "native.accountChat.reportAvailable": "ለAI የሚውል ቀሪ ሂሳብ",
+    "native.accountChat.reportExpires": "ቀጣዩ የክሬዲት ማብቂያ ጊዜ",
+    "native.accountChat.reportSettled": "የተረጋገጠ የአጠቃቀም ወጪ",
+    "native.accountChat.reportPending": "ለጊዜው የተያዘ ገንዘብ",
+    "native.accountChat.reportOwn": "ዛሬ በራስዎ የAPI ቁልፍ የተጠቀሙት (UTC)",
+    "native.accountChat.reportPrior": "ከዛሬ በፊት (UTC) ጀምሮ በOpenRouter ተይዞ ያለ ገንዘብ",
+    "native.accountChat.reportMissing": "ውሂብ አይገኝም"
   },
   "mobile": {
     "mobile_email": "ኢሜይል",
@@ -69,7 +85,7 @@
     "mobile_device_pending": "በአሳሽዎ ለመሣሪያው ፈቃድ ይስጡ፣ ከዚያም ወደዚህ ተመልሰው «ይግቡ» የሚለውን እንደገና ይምረጡ።",
     "mobile_account_security": "የመለያ ደህንነት",
     "mobile_sign_in": "ይግቡ",
-    "mobile_save_history": "ውይይቶችን በመለያዬ ያስቀምጡ (ግዴታ ነው)",
+    "mobile_save_history": "ውይይቶችዎ በመለያዎ ውስጥ በራስ-ሰር ይቀመጣሉ። ይህ ግዴታ ነው።",
     "mobile_otp": "በኢሜይል የተላከ ኮድ",
     "mobile_standalone_chat": "ያለ ኮምፒውተር ይወያዩ",
     "mobile_browser_unavailable": "ውይይት ለመክፈት አሳሽ ይጫኑ።",
@@ -98,6 +114,9 @@
     "mobile_import_text_description": "ከ .txt፣ .md ወይም .csv ፋይል ጽሑፍ ወደ ረቂቅዎ ያክሉ",
     "mobile_import_text_format": "ትክክለኛ የUTF-8 ጽሑፍ የያዘ .txt፣ .md ወይም .csv ፋይል ይምረጡ።",
     "mobile_import_text_limit": "ያስመጡትን ጽሑፍ ጨምሮ የረቂቅዎ መጠን ከ8 KiB መብለጥ የለበትም።",
-    "mobile_import_text_failed": "ይህን ፋይል ማንበብ አልተቻለም።"
+    "mobile_import_text_failed": "ይህን ፋይል ማንበብ አልተቻለም።",
+    "mobile_computer_options": "የተገናኘ ኮምፒውተር (የክላውድ ኮምፒውተርን ጨምሮ) መጠቀም ወይም StartupBot Desktop ማውረድ ይችላሉ።",
+    "mobile_copy_link": "አገናኝ መቅዳት",
+    "mobile_computer_needed": "ለዚህ ተግባር ኮምፒውተር ያስፈልጋል።"
   }
 }

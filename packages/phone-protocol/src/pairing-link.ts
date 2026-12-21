@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 export type CompanionEndpointKind = "hosted" | "tailnet" | "lan" | "bonjour";
 
 export interface CompanionEndpoint {

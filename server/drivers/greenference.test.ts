@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { createServer, type Server, type ServerResponse } from "node:http";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ProviderInstance } from "../contracts.ts";

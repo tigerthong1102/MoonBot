@@ -16,6 +16,7 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -52,7 +53,9 @@ import java.net.URI
 import java.util.Locale
 import java.util.UUID
 import javax.net.ssl.HttpsURLConnection
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -69,6 +72,44 @@ internal fun personalInboxOrigin(setting: String): Uri? {
 private fun Uri.matchesInbox(candidate: Uri): Boolean =
     candidate.scheme == scheme && candidate.host == host && candidate.userInfo == null &&
         (if (candidate.port == -1) 443 else candidate.port) == (if (port == -1) 443 else port)
+
+@Composable
+internal fun ResumeInboxTransfers() {
+    val origin = personalInboxOrigin(stringResource(R.string.startupbot_inbox_origin)) ?: return
+    val context = LocalContext.current
+    LaunchedEffect(origin) {
+        val pending = withContext(Dispatchers.IO) {
+            runCatching {
+                CookieManager.getInstance().getCookie(origin.toString())?.split(';')
+                    ?.any { it.trim() == "__Host-inbox-pending=1" } == true
+            }.getOrDefault(false)
+        }
+        if (!pending) return@LaunchedEffect
+        val done = CompletableDeferred<Unit>()
+        val view = runCatching { WebView(context) }.getOrNull() ?: return@LaunchedEffect
+        try {
+            view.settings.javaScriptEnabled = true
+            view.settings.domStorageEnabled = true
+            view.settings.allowContentAccess = false
+            view.settings.allowFileAccess = false
+            view.webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                    if (request.isForMainFrame) done.complete(Unit)
+                    return true
+                }
+
+                override fun onReceivedError(view: WebView, request: WebResourceRequest, error: android.webkit.WebResourceError) {
+                    if (request.isForMainFrame) done.complete(Unit)
+                }
+            }
+            view.loadUrl(origin.buildUpon().path("/").appendQueryParameter("resumeUploads", "1").build().toString())
+            withTimeoutOrNull(600_000L) { done.await() }
+        } finally {
+            view.stopLoading()
+            view.destroy()
+        }
+    }
+}
 
 private data class InboxDownload(val url: String, val name: String)
 
@@ -167,17 +208,21 @@ internal fun PersonalInboxScreen(origin: Uri, onBack: () -> Unit) {
             Text(stringResource(R.string.ui_messages))
         }
         HorizontalDivider()
-        AndroidView(
-            modifier = Modifier.weight(1f),
-            factory = {
-                controller.open(context, language, { picker.launch(arrayOf("*/*")) }) { download ->
-                    if (pendingDownload == null) {
-                        pendingDownload = download
-                        downloadPicker.launch(download.name)
+        val reading = LocalReading.current
+        Box(Modifier.weight(1f)) {
+            ReadingPaper(1f)
+            AndroidView(
+                modifier = Modifier.fillMaxSize(),
+                factory = {
+                    controller.open(context, language, reading, { picker.launch(arrayOf("*/*")) }) { download ->
+                        if (pendingDownload == null) {
+                            pendingDownload = download
+                            downloadPicker.launch(download.name)
+                        }
                     }
-                }
-            },
-        )
+                },
+            )
+        }
     }
 }
 
@@ -196,7 +241,7 @@ private class InboxWebView(
 
     private fun trusted(url: String?): Boolean = url != null && origin.matchesInbox(Uri.parse(url))
 
-    fun open(context: Context, language: String, choose: () -> Unit, download: (InboxDownload) -> Unit): WebView = WebView(context).apply {
+    fun open(context: Context, language: String, reading: ReadingPreferences?, choose: () -> Unit, download: (InboxDownload) -> Unit): WebView = WebView(context).apply {
         page = this
         settings.javaScriptEnabled = true
         settings.domStorageEnabled = true
@@ -257,7 +302,8 @@ private class InboxWebView(
             if (!trusted(url)) return@setDownloadListener
             download(InboxDownload(url, URLUtil.guessFileName(url, disposition, mime)))
         }
-        loadUrl(origin.buildUpon().path("/").appendQueryParameter("mobile", "android").appendQueryParameter("lang", language).build().toString())
+        if (!reading?.paper.isNullOrEmpty()) setBackgroundColor(android.graphics.Color.TRANSPARENT)
+        loadUrl((reading?.inbox(origin) ?: origin).buildUpon().path("/").appendQueryParameter("mobile", "android").appendQueryParameter("lang", language).build().toString())
     }
 
     private fun command(raw: String?) {

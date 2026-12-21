@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Publishes a folder a bot built to the plan's included app hosting, for the bot's publish_app tool: the server reads
 // the folder, sends it through the relay, waits for it to be live and leaves the record the Published apps page lists.
 //

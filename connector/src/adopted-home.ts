@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The home on a customer-run server: the MausBot server its owner installed with Docker Compose (deploy/install.sh:
 // project `openmausbot`, service `omb`, Caddy in front, the data in a folder beside the Compose file). The connector
 // attaches to it and never makes a second one: it starts and stops those containers, copies that folder, and hands an

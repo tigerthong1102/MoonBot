@@ -173,7 +173,17 @@ article.user {
   border-top: 1px solid var(--color-hairline);
 }
 #compose label {
+  min-height: 44px;
   margin: 0 0 10px;
+}
+#preferences {
+  flex: 0 0 44px;
+  min-height: 44px;
+  justify-content: center;
+  padding: 0;
+}
+#compose :is(#send, #stopTurn) {
+  min-width: 44px;
 }
 #send {
   align-self: stretch;
@@ -212,6 +222,75 @@ article.user {
     gap: 8px;
   }
 }
+@media (max-width: 375px) {
+  #compose div:has(#stopTurn:not([hidden])) {
+    display: grid;
+    grid-template-columns: 44px repeat(2, minmax(0, 1fr));
+  }
+  #compose textarea {
+    grid-column: span 2;
+    min-width: 0;
+  }
+  #stopTurn {
+    grid-column: 2;
+  }
+}
+
+dialog {
+  color: var(--color-ink);
+  background: var(--color-app);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-lg);
+  width: min(34rem, 94vw);
+  max-height: 86dvh;
+  overflow-wrap: anywhere;
+  padding: 0 1.25rem 1rem;
+}
+dialog::backdrop { background: var(--color-scrim); }
+.report-top {
+  background: var(--color-app);
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  border-bottom: 1px solid var(--color-hairline);
+  padding: 12px 0;
+}
+.report-top h2 { font-size: 1.125rem; flex: 1; margin: 0; }
+#report .ui-button {
+  min-inline-size: 44px;
+  max-inline-size: 100%;
+  height: auto;
+  white-space: normal;
+}
+@media (max-width: 33rem) {
+  #reportHeading {
+    flex-basis: 100%;
+  }
+  #report .ui-button {
+    flex: 1 1 auto;
+  }
+}
+dialog summary { min-height: 44px; padding-block: .65rem; cursor: pointer; }
+#report h3, #report h4 { font-size: 1rem; margin-block: 1rem .5rem; }
+#report section + section { border-top: 1px solid var(--color-hairline); margin-top: 1rem; }
+.usage-figure{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.25rem 1rem;padding:.25rem 0;font-variant-numeric:tabular-nums}
+.usage-figure bdi{font-weight:600}
+
+#tools form, .tool-actions { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; margin-block: .75rem; }
+#tools form label { flex: 0 0 100%; margin: 0; }
+#tools form :is(select, input, textarea) { flex: 1 1 12rem; min-width: 0; max-width: 100%; }
+#tools details + details { border-top: 1px solid var(--color-hairline); }
+#tools li { margin-block: .6rem; }
+#tools ul { padding-inline-start: 1rem; }
+#tools .ui-button { max-width: 100%; white-space: normal; overflow-wrap: anywhere; height: auto; min-height: 44px; }
+#manualCopy { width: 100%; }
+#toolStatus:empty { display: none; }
+#tools .report-top { z-index: 1; }
+@media (max-width: 530px) { #toolsTitle { grid-column: 1 / -1; } }
+
 @media (max-width: 530px) and (max-height: 640px) {
   header,
   nav {

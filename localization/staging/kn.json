@@ -1,5 +1,5 @@
 {
-  "source": "1ba3985aa9cac1058b63f9852510e88103649cc7c9adede25a45b86706598c01",
+  "source": "c812389535b91123b46681b7f5b92a8beea9790c4caf74199e5e185c734bbb85",
   "desktop": {
     "brand.slogan": "ನಿಮ್ಮ AI ತಂಡವನ್ನು ಕಟ್ಟಿಕೊಳ್ಳಿ",
     "native.accountChat.deviceLogin": "ಖಾತೆ ತೆರೆಯಿರಿ ಅಥವಾ ಸೈನ್ ಇನ್ ಮಾಡಿ",
@@ -10,7 +10,7 @@
     "native.accountChat.legacyCode": "ಇಮೇಲ್ ಮೂಲಕ ಕೋಡ್ ಕಳುಹಿಸಿ (ಪಾಸ್‌ವರ್ಡ್ ಇಲ್ಲದ ಖಾತೆಗಳಿಗೆ ಮಾತ್ರ)",
     "native.accountChat.accountSecurity": "ಖಾತೆಯ ಭದ್ರತೆ",
     "personalInbox.signIn": "ಸೈನ್ ಇನ್ ಮಾಡಿ",
-    "native.accountChat.saving": "ಚಾಟ್‌ಗಳನ್ನು ನನ್ನ ಖಾತೆಯಲ್ಲಿ ಉಳಿಸಿ (ಕಡ್ಡಾಯ)",
+    "native.accountChat.saving": "ಚಾಟ್‌ಗಳು ನಿಮ್ಮ ಖಾತೆಯಲ್ಲಿ ಸ್ವಯಂಚಾಲಿತವಾಗಿ ಸಂಗ್ರಹವಾಗುತ್ತವೆ. ಇದು ಕಡ್ಡಾಯ.",
     "native.accountChat.codeLabel": "ಇಮೇಲ್ ಮೂಲಕ ಬಂದ ಕೋಡ್",
     "cloudBuy.signIn.codeLabel": "{email} ಗೆ ಕಳುಹಿಸಿದ 8 ಅಂಕಿಗಳ ಕೋಡ್ ನಮೂದಿಸಿ",
     "cloudBuy.signIn.invalidEmail": "name@example.com ನಂತಹ ಇಮೇಲ್ ವಿಳಾಸ ನಮೂದಿಸಿ.",
@@ -42,7 +42,7 @@
     "native.accountChat.code": "ಕೋಡ್ ಪರಿಶೀಲಿಸಿ ಅಥವಾ ಇನ್ನೊಂದು ಕೋಡ್ ವಿನಂತಿಸಿ.",
     "native.accountChat.denied": "ಈ ಖಾತೆಗೆ ಪ್ರವೇಶ ಅನುಮತಿ ಇಲ್ಲ.",
     "native.accountChat.expired": "ಸೆಷನ್ ಮುಗಿದಿದೆ. ಸೈನ್ ಇನ್ ಮಾಡಲು ಈ ವಿಂಡೋ ಮುಚ್ಚಿ, “ಮೊಬೈಲ್ ಖಾತೆ” ಅನ್ನು ಮತ್ತೆ ತೆರೆಯಿರಿ.",
-    "native.accountChat.balance": "ನಿಮ್ಮ ಖಾತೆಯಲ್ಲಿ ಲಭ್ಯವಿರುವ ಮೊತ್ತ ಸಾಕಾಗುವುದಿಲ್ಲ. ನಿಮ್ಮ ಫೋನ್‌ನಲ್ಲಿ ಬಳಕೆಯನ್ನು ಪರಿಶೀಲಿಸಿ.",
+    "native.accountChat.balance": "ಈ ಚಾಟ್‌ಗೆ ನಿಮ್ಮ StartupBot ಕ್ರೆಡಿಟ್ ಸಾಕಾಗುವುದಿಲ್ಲ. ನಿಮ್ಮ ವೈಯಕ್ತಿಕ API ಖಾತೆಯ ಬಾಕಿ ಮೊತ್ತ ಪ್ರತ್ಯೇಕವಾಗಿದೆ.",
     "native.accountChat.limit": "ವಿನಂತಿಗಳು ತುಂಬಾ ಹೆಚ್ಚಾಗಿವೆ. ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
     "native.accountChat.unavailable": "ಸಂಪರ್ಕಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ನಿಮ್ಮ ನೆಟ್‌ವರ್ಕ್ ಪರಿಶೀಲಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
     "native.accountChat.uncertain": "ಸಂದೇಶ ತಲುಪಿರುವುದು ದೃಢಪಟ್ಟಿಲ್ಲ. ರಿಫ್ರೆಶ್ ಮಾಡಿ. ಸಂದೇಶ ಕಾಣಿಸದಿದ್ದರೆ ಅದೇ ಸಂದೇಶವನ್ನು ಮತ್ತೆ ಕಳುಹಿಸಿ.",
@@ -52,7 +52,23 @@
     "native.accountChat.confirm": "ಈ ಕಂಪ್ಯೂಟರ್‌ನಲ್ಲಿ ಸೈನ್ ಔಟ್ ಮಾಡಬೇಕೇ? ಇದರಿಂದ ನಿಮ್ಮ ಖಾತೆಯಲ್ಲಿ ನಿಗದಿಪಡಿಸಿದ AI ಕಾರ್ಯಗಳು ತಾತ್ಕಾಲಿಕವಾಗಿ ನಿಲ್ಲಬಹುದು. ಈ ಕಂಪ್ಯೂಟರ್‌ನಲ್ಲಿನ ಪ್ರಸ್ತುತ ಸೆಷನ್ ಮಾತ್ರ ಕೊನೆಗೊಳಿಸಲು ವಿಂಡೋ ಮುಚ್ಚಿ.",
     "native.accountChat.opening": "ಈ ಕ್ರಿಯೆಯನ್ನು ನಿಮ್ಮ ಫೋನ್‌ನಲ್ಲಿ ತೆರೆಯಿರಿ.",
     "native.accountChat.empty": "ಇಲ್ಲಿ ಅಥವಾ ನಿಮ್ಮ ಫೋನ್‌ನಲ್ಲಿ ಚಾಟ್ ಪ್ರಾರಂಭಿಸಿ.",
-    "native.menu.accountChat": "ಮೊಬೈಲ್ ಖಾತೆ"
+    "native.menu.accountChat": "ಮೊಬೈಲ್ ಖಾತೆ",
+    "native.accountChat.reportTokens": "ಒಟ್ಟು ಟೋಕನ್‌ಗಳು",
+    "native.accountChat.reportInput": "ಇನ್‌ಪುಟ್ ಟೋಕನ್‌ಗಳು",
+    "native.accountChat.reportOutput": "ಔಟ್‌ಪುಟ್ ಟೋಕನ್‌ಗಳು",
+    "native.accountChat.reportModels": "ಮಾದರಿವಾರು",
+    "native.accountChat.reportPeriod": "ಪ್ರಸ್ತುತ ಅವಧಿ",
+    "native.accountChat.reportLifetime": "ಸಂಪೂರ್ಣ ಅವಧಿ",
+    "native.accountChat.reportToday": "ಇಂದು (UTC)",
+    "native.accountChat.closeReport": "ಮುಚ್ಚಿ",
+    "native.accountChat.reportTitle": "ಖಾತೆಯ ಉಳಿಕೆ ಮತ್ತು ಬಳಕೆ",
+    "native.accountChat.reportAvailable": "ಕೃತಕ ಬುದ್ಧಿಮತ್ತೆಗೆ ಲಭ್ಯವಿರುವ ಮೊತ್ತ",
+    "native.accountChat.reportExpires": "ಮುಂದಿನ ಕ್ರೆಡಿಟ್ ಅವಧಿ ಮುಗಿಯುವ ದಿನಾಂಕ ಮತ್ತು ಸಮಯ",
+    "native.accountChat.reportSettled": "ಬಳಕೆಯ ಅಂತಿಮ ವೆಚ್ಚ",
+    "native.accountChat.reportPending": "ತಾತ್ಕಾಲಿಕವಾಗಿ ತಡೆಹಿಡಿದ ಮೊತ್ತ",
+    "native.accountChat.reportOwn": "ಇಂದು ನಿಮ್ಮ ಸ್ವಂತ API ಕೀ ಮೂಲಕ ಬಳಕೆ (UTC)",
+    "native.accountChat.reportPrior": "ಹಿಂದಿನ ದಿನಗಳಿಂದ (UTC) OpenRouter ಇನ್ನೂ ತಡೆಹಿಡಿದಿರುವ ಮೊತ್ತ",
+    "native.accountChat.reportMissing": "ಮಾಹಿತಿ ಲಭ್ಯವಿಲ್ಲ"
   },
   "mobile": {
     "mobile_email": "ಇಮೇಲ್",
@@ -69,7 +85,7 @@
     "mobile_device_pending": "ನಿಮ್ಮ ಬ್ರೌಸರ್‌ನಲ್ಲಿ ಈ ಸಾಧನಕ್ಕೆ ಅನುಮತಿ ನೀಡಿ. ನಂತರ ಇಲ್ಲಿಗೆ ಹಿಂತಿರುಗಿ “ಸೈನ್ ಇನ್ ಮಾಡಿ” ಆಯ್ಕೆಯನ್ನು ಮತ್ತೆ ಆರಿಸಿ.",
     "mobile_account_security": "ಖಾತೆಯ ಭದ್ರತೆ",
     "mobile_sign_in": "ಸೈನ್ ಇನ್ ಮಾಡಿ",
-    "mobile_save_history": "ಚಾಟ್‌ಗಳನ್ನು ನನ್ನ ಖಾತೆಯಲ್ಲಿ ಉಳಿಸಿ (ಕಡ್ಡಾಯ)",
+    "mobile_save_history": "ಚಾಟ್‌ಗಳು ನಿಮ್ಮ ಖಾತೆಯಲ್ಲಿ ಸ್ವಯಂಚಾಲಿತವಾಗಿ ಸಂಗ್ರಹವಾಗುತ್ತವೆ. ಇದು ಕಡ್ಡಾಯ.",
     "mobile_otp": "ಇಮೇಲ್ ಮೂಲಕ ಬಂದ ಕೋಡ್",
     "mobile_standalone_chat": "ಕಂಪ್ಯೂಟರ್ ಇಲ್ಲದೆ ಚಾಟ್ ಮಾಡಿ",
     "mobile_browser_unavailable": "ಚಾಟ್ ತೆರೆಯಲು ಬ್ರೌಸರ್ ಸ್ಥಾಪಿಸಿ.",
@@ -98,6 +114,9 @@
     "mobile_import_text_description": ".txt, .md ಅಥವಾ .csv ಫೈಲ್‌ನಿಂದ ನಿಮ್ಮ ಕರಡಿಗೆ ಪಠ್ಯ ಸೇರಿಸಿ",
     "mobile_import_text_format": "ಮಾನ್ಯವಾದ UTF-8 ಪಠ್ಯವಿರುವ .txt, .md ಅಥವಾ .csv ಫೈಲ್ ಆಯ್ಕೆಮಾಡಿ.",
     "mobile_import_text_limit": "ಆಮದು ಮಾಡಿದ ಪಠ್ಯವೂ ಸೇರಿ ನಿಮ್ಮ ಕರಡಿನ ಒಟ್ಟು ಗಾತ್ರ 8 KiB ಮೀರಬಾರದು.",
-    "mobile_import_text_failed": "ಈ ಫೈಲ್ ಓದಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ."
+    "mobile_import_text_failed": "ಈ ಫೈಲ್ ಓದಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.",
+    "mobile_computer_options": "ನೀವು ಸಂಪರ್ಕಗೊಂಡಿರುವ ಕಂಪ್ಯೂಟರ್ (ಕ್ಲೌಡ್ ಪಿಸಿ ಸೇರಿದಂತೆ) ಬಳಸಬಹುದು ಅಥವಾ StartupBot Desktop ಡೌನ್‌ಲೋಡ್ ಮಾಡಬಹುದು.",
+    "mobile_copy_link": "ಲಿಂಕ್ ನಕಲಿಸಿ",
+    "mobile_computer_needed": "ಈ ಕಾರ್ಯಕ್ಕೆ ಕಂಪ್ಯೂಟರ್ ಅಗತ್ಯವಿದೆ."
   }
 }

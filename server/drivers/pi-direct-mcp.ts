@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // In-process MCP client for OpenMausBot's own agents and harnessMcp proxies inside Pi's extension process:
 // avoids spawning up to six Node/Electron child processes per Pi turn while invoking the exact same capability-checked
 // handlers (agentsMcp / harnessMcpRequest) with identical timeouts, aborts, and result conversion.

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { mkdtempSync, rmSync } from "node:fs";
 import { createServer, request as httpRequest, type RequestOptions, type Server } from "node:http";
 import type { AddressInfo } from "node:net";

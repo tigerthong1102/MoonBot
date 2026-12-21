@@ -6,6 +6,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import assert from "node:assert/strict";
+import linuxDriver from "../electron/cua-linux.cjs";
+import linuxRuntime from "../electron/cua-linux-runtime.cjs";
 import { slimResponse } from "../server/saved-steps/driver-wire.ts";
 import { buildRecipe } from "../server/saved-steps/rules.ts";
 import { recordedWindowsDestination } from "../server/saved-steps/windows-destination.ts";
@@ -247,7 +249,11 @@ try {
     },
     "the overlay-free driver handshake",
   );
-  if (metadata.driver_version !== "0.41.3" || metadata.embedded !== true) {
+  if (
+    metadata.driver_version !== linuxDriver.CERTIFIED_DRIVER_VERSION ||
+    metadata.contract_version !== linuxRuntime.CERTIFIED_CONTRACT_VERSION ||
+    metadata.embedded !== true
+  ) {
     throw new Error(`unexpected driver metadata: ${JSON.stringify(metadata)}`);
   }
 
@@ -258,7 +264,7 @@ try {
 
   const rpc = createMcpClient();
   await rpc("initialize", {
-    protocolVersion: "2024-11-05",
+    protocolVersion: linuxRuntime.CERTIFIED_MCP_PROTOCOL_VERSION,
     capabilities: {},
     clientInfo: { name: "openmausbot-x11-input-smoke", version: "1" },
   });

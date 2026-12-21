@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // OpenRouter refuses every paid model with HTTP 402 for an account that never bought credit (its /key reports
 // `is_free_tier`), so such a key defaults to a free model that can call tools. OpenRouter names free models "<id>:free".
 import { createHash } from "node:crypto";

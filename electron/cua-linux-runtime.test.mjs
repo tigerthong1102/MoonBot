@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { EventEmitter } from "node:events";
 import { createRequire } from "node:module";
 import fs from "node:fs";

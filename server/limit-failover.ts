@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { type ServerText } from "../shared/server-text.ts";
 // A conversation whose engine hit its usage limit, or was signed out, continues on the configured backup, and goes back to
 // its own engine once that limit has reset or it is signed in again.

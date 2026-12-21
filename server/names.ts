@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 const NAMES = [
   "Jack", "Sophie", "Luke", "Grace", "Tom", "Ruby", "Noah", "Ella",
   "Ben", "Rose", "Eric", "Alice", "Liam", "Kate", "Finn", "Lucy",

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { reactionAnswer } from "../shared/reactions.ts";
 import type { WidgetAction } from "../shared/widget.ts";
 import { withoutCitationMarkers } from "../src/lib/citations.ts";

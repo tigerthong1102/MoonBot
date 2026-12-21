@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 import { ListChecks, Table2, ListTodo, Workflow, Notebook, MessagesSquare, Blocks, Clapperboard, CreditCard, Mail, PhoneCall, RadioTower, Smartphone, type LucideIcon } from "lucide-react";
 
 import whopLogo from "@/assets/whop/logo.png";

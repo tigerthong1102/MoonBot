@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mobile_computer_options">می‌توانید از رایانهٔ متصل، از جمله رایانهٔ ابری، استفاده کنید یا StartupBot Desktop را دانلود کنید.</string>
+    <string name="mobile_copy_link">کپی پیوند</string>
+    <string name="mobile_computer_needed">این کار به رایانه نیاز دارد.</string>
+</resources>

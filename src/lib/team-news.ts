@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 /** New in Team mode (src/components/whats-new/TeamNewsPopup.tsx): once per person on a Team Cloud, after What's new. */
 export type TeamNewsSlide = "ownApps" | "departments" | "officeNetwork";
 

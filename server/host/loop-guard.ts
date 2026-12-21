@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // The chip at 5, 10 and 20 repeats shows whatever the setting. Switched on, the guard acts only on one shell command
 // failing the same way back to back: it steers one note at steerAt, and stops the turn at stopAt only when that is set,
 // because a wait that fails until ready (`curl -f …/health`) is the same failure repeated. A turn waiting on a person

@@ -1,3 +1,4 @@
+// Modified for StartupBot.
 // Grok Build: the official `@cursor/sdk` agent, run in an engine process of its own (bridge.ts) that speaks ACP, so
 // StartupBot's ACP runtime drives it like its other engines. The sign-in is the SDK's own login, kept per instance.
 import { renameSync, rmSync } from "node:fs";

@@ -490,8 +490,8 @@ function challengeWidget(f) {
       sitekey, action: "account", size: "flexible", "response-field": false,
     });
   };
-  if (window.turnstile) queueMicrotask(renderWidget);
-  else document.getElementById("turnstile").addEventListener("load", renderWidget, {once:true});
+  if (typeof window.turnstile?.render === "function") queueMicrotask(renderWidget);
+  else document.getElementById("account-verification-script").addEventListener("load", renderWidget, {once:true});
 }
 const protectedPaths = ["/api/auth/sign-in/email", "/api/auth/email-otp/send-verification-otp", "/api/auth/email-otp/request-password-reset"];
 async function api(path, body, guard = true) {
@@ -1244,7 +1244,7 @@ init();
 
 const html = (nonce: string, key: string, verificationUnavailable: boolean) => `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="no-referrer"><title>StartupBot account</title><style nonce="${nonce}">${styles}</style></head>
-<body data-sitekey="${key}" data-verification-unavailable="${verificationUnavailable}">${key ? `<script id="turnstile" nonce="${nonce}" src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async></script>` : ""}<header><div class="brand"><span class="mark" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8h10a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3v-6a3 3 0 0 1 3-3Z"/><path d="M12 8V4m-3 10h.01m6 0h.01M9 17h6"/></svg></span>StartupBot</div><button id="language" class="lang" type="button">Tiếng Việt</button></header>
+<body data-sitekey="${key}" data-verification-unavailable="${verificationUnavailable}">${key ? `<script id="account-verification-script" nonce="${nonce}" src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async></script>` : ""}<header><div class="brand"><span class="mark" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8h10a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3v-6a3 3 0 0 1 3-3Z"/><path d="M12 8V4m-3 10h.01m6 0h.01M9 17h6"/></svg></span>StartupBot</div><button id="language" class="lang" type="button">Tiếng Việt</button></header>
 <main><div class="intro"><p class="eyebrow">StartupBot ID</p><h1 id="heading">StartupBot account</h1><p class="muted" id="subtitle">Build Your AI Team</p></div><div id="status" role="status" aria-live="polite"></div><div id="content"></div><p class="foot">StartupBot</p></main>
 <script nonce="${nonce}">${script}</script></body></html>`;
 

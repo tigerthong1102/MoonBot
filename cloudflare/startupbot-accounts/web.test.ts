@@ -381,3 +381,26 @@ test("reauthentication returns to trusted browsers without retrying the stale se
   assert.ok(f.window.document.body.textContent.includes("No trusted browsers yet."));
   await f.close();
 });
+
+test("a slow verification script renders once on the current form without shadowing the widget API", async () => {
+  const html = await accountPage("fixture").text();
+  assert.doesNotMatch(html, /id="turnstile"/);
+  const win = new Window({ url: "https://accounts.example/account" });
+  const scripts = [...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)];
+  win.fetch = (async () => new win.Response("null")) as typeof win.fetch;
+  win.document.write(html.replace(/<script[^>]*>[\s\S]*?<\/script>/g, ""));
+  const loader = win.document.createElement("script");
+  loader.id = "account-verification-script";
+  win.document.body.append(loader);
+  win.eval(scripts.at(-1)![1]);
+  await win.happyDOM.waitUntilComplete();
+  const signup = [...win.document.querySelectorAll("button")].find(b => b.textContent === "Create account");
+  assert.ok(signup);
+  signup.click();
+  await win.happyDOM.waitUntilComplete();
+  let count = 0;
+  Object.assign(win, { turnstile: { render() { count++; return "test"; } } });
+  loader.dispatchEvent(new win.Event("load"));
+  assert.equal(count, 1);
+  await win.happyDOM.close();
+});

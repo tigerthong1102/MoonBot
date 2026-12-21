@@ -16,7 +16,7 @@ describe("shortcut hints", () => {
     expect(shortcutLabel("shortcuts-cheat-sheet")).toBe(help);
     expect(shortcutLabel("close-panel")).toBe("Esc");
     const html = renderToStaticMarkup(createElement(ShortcutHint, { id: "new-bot" }));
-    expect(html).toContain('<kbd aria-hidden="true"');
+    expect(html).toContain('<kbd aria-hidden="true" dir="ltr"');
     expect(html).toContain(newBot);
   });
 

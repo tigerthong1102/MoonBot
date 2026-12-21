@@ -640,4 +640,6 @@
     <string name="usage_detail_today">วันนี้ (UTC)</string>
     <string name="share_google_analytics">ช่วยปรับปรุง StartupBot</string>
     <string name="google_analytics_details">Google Analytics จะได้รับข้อมูลการใช้ฟีเจอร์ รหัสการติดตั้งแบบสุ่ม และรหัสบัญชีแฝงเมื่อเข้าสู่ระบบ โดยไม่ส่งข้อความ ไฟล์ หรือคีย์</string>
+    <string name="pairing_camera_denied">อนุญาตให้ใช้กล้องเพื่อสแกนรหัส QR ที่ StartupBot แสดงสำหรับจับคู่อุปกรณ์ หรือย้อนกลับไปป้อนที่อยู่และรหัสด้วยตนเอง</string>
+    <string name="pairing_camera_failed">เปิดกล้องไม่ได้ ลองใช้แอปกล้องในโทรศัพท์สแกนรหัส QR หรือป้อนที่อยู่และรหัสด้วยตนเอง</string>
 </resources>

@@ -640,4 +640,6 @@
     <string name="usage_detail_today">今天（UTC）</string>
     <string name="share_google_analytics">帮助改进 StartupBot</string>
     <string name="google_analytics_details">Google Analytics 会收到功能使用情况、随机安装 ID 和登录后的假名化账号 ID。不会发送消息、文件或密钥。</string>
+    <string name="pairing_camera_denied">请允许访问相机，以扫描 StartupBot 显示的配对二维码。也可以返回上一步，手动输入地址和配对码。</string>
+    <string name="pairing_camera_failed">无法启动相机。请尝试用手机的相机应用扫描二维码，或手动输入地址和配对码。</string>
 </resources>

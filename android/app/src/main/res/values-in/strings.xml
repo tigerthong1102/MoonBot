@@ -640,4 +640,6 @@
     <string name="usage_detail_today">Hari ini (UTC)</string>
     <string name="share_google_analytics">Bantu tingkatkan StartupBot</string>
     <string name="google_analytics_details">Google Analytics menerima data penggunaan fitur, ID instalasi acak, dan ID akun tersamar saat masuk. Pesan, file, dan kunci tidak dikirim.</string>
+    <string name="pairing_camera_denied">Izinkan akses kamera untuk memindai kode QR penyandingan yang ditampilkan StartupBot. Anda juga bisa kembali dan memasukkan alamat serta kode secara manual.</string>
+    <string name="pairing_camera_failed">Kamera tidak dapat dibuka di sini. Coba pindai kode QR dengan aplikasi Kamera di ponsel Anda atau masukkan alamat dan kode secara manual.</string>
 </resources>

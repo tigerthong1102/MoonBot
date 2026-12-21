@@ -16,7 +16,7 @@ it("keeps the description on its own direction and the kind tag at the logical e
     "data-mention-index": 0,
   } as ComponentProps<typeof ComposerMenuRow>;
   const html = renderToStaticMarkup(createElement(ComposerMenuRow, props));
-  expect(html).toContain('dir="auto"');
+  expect(html.match(/dir="auto"/g)).toHaveLength(2);
   expect(html).toContain("مسؤول الهجرة");
   expect(html).toContain("Agent");
   expect(html).toContain('id="composer-mention-atlas"');
@@ -27,7 +27,8 @@ it("keeps the description on its own direction and the kind tag at the logical e
   expect(html).toContain("text-end");
   expect(html).not.toContain("text-left");
   expect(html).not.toContain("text-right");
-  expect(html).toContain("truncate");
+  expect(html).not.toContain("truncate");
+  expect(html).toContain("overflow-wrap:anywhere");
   expect(html).toContain("bg-raised-hover");
 });
 
@@ -37,7 +38,7 @@ it("omits the description line when a bot has no title", () => {
     name: "everyone",
     kind: "Group chat",
   }));
-  expect(html).not.toContain('dir="auto"');
+  expect(html.match(/dir="auto"/g)).toHaveLength(1);
   expect(html).toContain("everyone");
   expect(html).toContain("Group chat");
 });

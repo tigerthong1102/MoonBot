@@ -1,11 +1,11 @@
 {
-  "source": "7edd8cbd1c53b8e0f299831b021e94271e22b5932260fdd7317231e585b61a94",
+  "source": "440ec4cef3d78ed8cac6192eb318bd48d1a2fd2e4014e14de5cee589cf88c63b",
   "desktop": {
-    "composer.dictation.macOnly": "Hadda cod ku qorista waxaa laga heli karaa macOS oo keliya.",
+    "composer.dictation.macOnly": "Halkan lagama heli karo cod ku qorista ku dhex jirta abka.",
     "composer.dictation.permission": "Cod ku qoristu waxay u baahan tahay oggolaanshaha isticmaalka makarafoonka iyo aqoonsiga hadalka. Labadaba ka daar Dejimaha nidaamka → Asturnaanta iyo amniga.",
     "composer.dictation.disabled": "Ka daar Cod ku qorista qaybta Dejimaha nidaamka → Kiiboodhka, dabadeed mar kale isku day.",
     "composer.dictation.failed": "Cod ku qoristu ma bilaaban. Mar kale isku day.",
-    "composer.dictation.languageMissing": "Windows ma laha adeeg aqoonsada hadalka luqaddaada oo loo adeegsan karo cod ku qorista. Si aad halkan cod ugu qorto, ku dar furaha Fish Audio ama ElevenLabs qaybta Dejimaha → AI → Adeegyada kale, ama isticmaal cod ku qorista Windows (furaha Windows + H).",
+    "composer.dictation.languageMissing": "StartupBot uma adeegsan karo luqaddaada nidaamka aqoonsiga hadalka ee Windows. Tijaabi cod ku qorista Windows (furaha Windows + H) ama ku dar furaha API ee Fish Audio ama ElevenLabs qaybta Dejimaha → AI → Adeegyada kale. Markaad isticmaasho furaha API, codkaaga waxaa loo diraa bixiyaha adeeggaas si uu qoraal ugu beddelo.",
     "composer.dictation.unavailable": "Cod ku qorista lagama heli karo noocan.",
     "composer.dictation.start": "Bilow cod ku qorista",
     "composer.dictation.stop": "Jooji cod ku qorista",

@@ -1,11 +1,11 @@
 {
-  "source": "7edd8cbd1c53b8e0f299831b021e94271e22b5932260fdd7317231e585b61a94",
+  "source": "440ec4cef3d78ed8cac6192eb318bd48d1a2fd2e4014e14de5cee589cf88c63b",
   "desktop": {
-    "composer.dictation.macOnly": "Диктирање је за сада доступно само на систему macOS.",
+    "composer.dictation.macOnly": "Уграђено диктирање овде није доступно.",
     "composer.dictation.permission": "За диктирање је потребан приступ микрофону и препознавању говора. Укључите обе опције у одељку Подешавања система → Приватност и безбедност.",
     "composer.dictation.disabled": "Укључите диктирање у одељку Подешавања система → Тастатура, па покушајте поново.",
     "composer.dictation.failed": "Покретање диктирања није успело. Покушајте поново.",
-    "composer.dictation.languageMissing": "Windows нема алатку за препознавање говора на вашем језику коју диктирање може да користи. Да бисте овде диктирали, додајте кључ за Fish Audio или ElevenLabs у одељку Подешавања → ВИ → Остале услуге или користите гласовно куцање у систему Windows (тастер Windows + H).",
+    "composer.dictation.languageMissing": "StartupBot за ваш језик не може да користи препознавање говора у систему Windows. Испробајте гласовно куцање у систему Windows (тастер Windows + H) или додајте API кључ за Fish Audio или ElevenLabs у одељку Подешавања → ВИ → Остале услуге. Када користите кључ, ваш аудио-снимак се шаље пружаоцу услуге ради претварања говора у текст.",
     "composer.dictation.unavailable": "Диктирање није доступно у овој верзији.",
     "composer.dictation.start": "Покрени диктирање",
     "composer.dictation.stop": "Заустави диктирање",

@@ -1,11 +1,11 @@
 {
-  "source": "7edd8cbd1c53b8e0f299831b021e94271e22b5932260fdd7317231e585b61a94",
+  "source": "440ec4cef3d78ed8cac6192eb318bd48d1a2fd2e4014e14de5cee589cf88c63b",
   "desktop": {
-    "composer.dictation.macOnly": "A yanzu, a macOS kawai ake iya mayar da magana zuwa rubutu.",
+    "composer.dictation.macOnly": "Ba za ku iya amfani da tsarin rubutu da murya da aka haɗa tun asali a nan ba.",
     "composer.dictation.permission": "Mayar da magana zuwa rubutu na buƙatar izinin amfani da Makirufo da Gane Magana. Ku kunna su duka a Saitunan Na'ura → Sirri da Tsaro.",
     "composer.dictation.disabled": "Ku kunna Mayar da Magana zuwa Rubutu a Saitunan Na'ura → Madannai, sannan ku sake gwadawa.",
     "composer.dictation.failed": "An kasa fara mayar da magana zuwa rubutu. Ku sake gwadawa.",
-    "composer.dictation.languageMissing": "Windows ba shi da tsarin gane magana a yarenku da za a iya amfani da shi wajen mayar da magana zuwa rubutu. Don yin hakan a nan, ku ƙara maɓallin Fish Audio ko ElevenLabs a Saituna → AI → Sauran ayyuka, ko ku yi amfani da rubutu da murya na Windows (maɓallin Windows + H).",
+    "composer.dictation.languageMissing": "StartupBot ba zai iya amfani da tsarin Windows na gane magana a yarenku ba. Ku gwada rubutu da murya a Windows (maɓallin Windows + H), ko ku ƙara maɓallin API na Fish Audio ko ElevenLabs a Saituna → AI → Sauran ayyuka. Idan kuka yi amfani da maɓallin API, za a tura muryarku ga mai ba da sabis ɗin don ya mayar da ita rubutu.",
     "composer.dictation.unavailable": "Ba a samun damar mayar da magana zuwa rubutu a wannan sigar.",
     "composer.dictation.start": "A fara mayar da magana zuwa rubutu",
     "composer.dictation.stop": "A dakatar da mayar da magana zuwa rubutu",

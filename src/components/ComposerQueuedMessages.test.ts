@@ -172,7 +172,7 @@ describe("QueuedComposerMessages", () => {
     const interruptMarkup = renderToStaticMarkup(
       createElement(QueuedComposerMessages, { ...base, steerInterrupts: true }),
     );
-    expect(interruptMarkup).toContain(">Stop and send</button>");
+    expect(interruptMarkup).toContain(">Stop and send</span></button>");
     expect(interruptMarkup).toContain('aria-label="Stop and send"');
     expect(interruptMarkup).toContain('title="Stop the running turn and any work it handed to other bots, then send this message now"');
     expect(interruptMarkup).not.toContain("aria-label=\"Steer queued message now\"");
@@ -207,7 +207,7 @@ describe("QueuedComposerMessages", () => {
         onCancel: () => undefined,
       }),
     );
-    expect(markup).toContain(">Stop and send next</button>");
+    expect(markup).toContain(">Stop and send next</span></button>");
     expect(markup).toContain('aria-label="Stop and send next"');
     expect(markup).toContain('title="Stop the running turn and any work it handed to other bots, then send the next queued message now"');
     expect(markup).not.toContain("aria-label=\"Steer the next queued message now\"");
@@ -220,7 +220,7 @@ describe("QueuedComposerMessages", () => {
       onCancel: () => undefined,
       steerInterrupts: true,
     }));
-    expect(markup).toContain(">Stop and send all</button>");
+    expect(markup).toContain(">Stop and send all</span></button>");
     expect(markup).toContain('aria-label="Stop and send all"');
     expect(markup).toContain('title="Stop the running turn and any work it handed to other bots, then send all 2 queued messages now"');
   });

@@ -1,11 +1,11 @@
 {
-  "source": "7edd8cbd1c53b8e0f299831b021e94271e22b5932260fdd7317231e585b61a94",
+  "source": "440ec4cef3d78ed8cac6192eb318bd48d1a2fd2e4014e14de5cee589cf88c63b",
   "desktop": {
-    "composer.dictation.macOnly": "De moment, el dictat només està disponible a macOS.",
+    "composer.dictation.macOnly": "El dictat integrat no està disponible aquí.",
     "composer.dictation.permission": "El dictat necessita accés al micròfon i al reconeixement de veu. Activa tots dos permisos a Configuració del Sistema → Privacitat i seguretat.",
     "composer.dictation.disabled": "Activa el dictat a Configuració del Sistema → Teclat i torna-ho a provar.",
     "composer.dictation.failed": "No s’ha pogut iniciar el dictat. Torna-ho a provar.",
-    "composer.dictation.languageMissing": "El Windows no té cap sistema de reconeixement de veu per al teu idioma que el dictat pugui utilitzar. Per dictar aquí, afegeix una clau de Fish Audio o ElevenLabs a Configuració → IA → Altres serveis, o utilitza l’escriptura per veu del Windows (tecla de Windows + H).",
+    "composer.dictation.languageMissing": "StartupBot no pot utilitzar el reconeixement de veu del Windows en el teu idioma. Prova l’escriptura per veu del Windows (tecla de Windows + H) o afegeix una clau d’API de Fish Audio o d’ElevenLabs a Configuració → IA → Altres serveis. Quan fas servir la clau, el teu àudio s’envia al proveïdor perquè el transcrigui.",
     "composer.dictation.unavailable": "El dictat no està disponible en aquesta versió.",
     "composer.dictation.start": "Inicia el dictat",
     "composer.dictation.stop": "Atura el dictat",

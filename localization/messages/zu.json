@@ -1,11 +1,11 @@
 {
-  "source": "7edd8cbd1c53b8e0f299831b021e94271e22b5932260fdd7317231e585b61a94",
+  "source": "440ec4cef3d78ed8cac6192eb318bd48d1a2fd2e4014e14de5cee589cf88c63b",
   "desktop": {
-    "composer.dictation.macOnly": "Okwamanje ukubhala ngezwi kutholakala ku-macOS kuphela.",
+    "composer.dictation.macOnly": "Isici esakhelwe ngaphakathi sokubhala ngezwi asitholakali lapha.",
     "composer.dictation.permission": "Ukubhala ngezwi kudinga imvume yokusebenzisa imakrofoni nokubonwa kwenkulumo. Kuvule kokubili kokuthi Izilungiselelo zesistimu → Ubumfihlo nokuvikeleka.",
     "composer.dictation.disabled": "Vula Ukubhala ngezwi kokuthi Izilungiselelo zesistimu → Ikhibhodi, bese uzama futhi.",
     "composer.dictation.failed": "Ukubhala ngezwi akukwazanga ukuqala. Zama futhi.",
-    "composer.dictation.languageMissing": "I-Windows ayinalo uhlelo lokubona inkulumo yolimi lwakho olungasetshenziswa ekubhaleni ngezwi. Ukuze ubhale ngezwi lapha, engeza ukhiye we-Fish Audio noma we-ElevenLabs kokuthi Izilungiselelo → AI → Amanye amasevisi, noma usebenzise ukuthayipha ngezwi kwe-Windows (ukhiye we-Windows + H).",
+    "composer.dictation.languageMissing": "I-StartupBot ayikwazi ukusebenzisa uhlelo lwe-Windows lokubona inkulumo ngolimi lwakho. Zama ukuthayipha ngezwi ku-Windows (ukhiye we-Windows + H) noma wengeze ukhiye we-API we-Fish Audio noma we-ElevenLabs kokuthi Izilungiselelo → AI → Amanye amasevisi. Uma usebenzisa ukhiye we-API, izwi lakho lithunyelwa kumhlinzeki waleyo sevisi ukuze aliguqule libe umbhalo.",
     "composer.dictation.unavailable": "Ukubhala ngezwi akutholakali kule nguqulo.",
     "composer.dictation.start": "Qala ukubhala ngezwi",
     "composer.dictation.stop": "Misa ukubhala ngezwi",

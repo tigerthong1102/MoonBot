@@ -1,11 +1,11 @@
 {
-  "source": "7edd8cbd1c53b8e0f299831b021e94271e22b5932260fdd7317231e585b61a94",
+  "source": "440ec4cef3d78ed8cac6192eb318bd48d1a2fd2e4014e14de5cee589cf88c63b",
   "desktop": {
-    "composer.dictation.macOnly": "Diktiranje je zasad dostupno samo na sustavu macOS.",
+    "composer.dictation.macOnly": "Ugrađeno diktiranje ovdje nije dostupno.",
     "composer.dictation.permission": "Za diktiranje je potreban pristup mikrofonu i prepoznavanju govora. Omogućite oboje u odjeljku Postavke sustava → Privatnost i sigurnost.",
     "composer.dictation.disabled": "Uključite diktiranje u odjeljku Postavke sustava → Tipkovnica pa pokušajte ponovno.",
     "composer.dictation.failed": "Pokretanje diktiranja nije uspjelo. Pokušajte ponovno.",
-    "composer.dictation.languageMissing": "Windows nema sustav za prepoznavanje govora na vašem jeziku koji se može koristiti za diktiranje. Da biste ovdje diktirali, dodajte ključ za Fish Audio ili ElevenLabs u odjeljku Postavke → AI → Ostale usluge ili upotrijebite glasovno pisanje u sustavu Windows (tipka Windows + H).",
+    "composer.dictation.languageMissing": "StartupBot za vaš jezik ne može koristiti prepoznavanje govora u sustavu Windows. Isprobajte glasovno pisanje u sustavu Windows (tipka Windows + H) ili dodajte API ključ za Fish Audio ili ElevenLabs u odjeljku Postavke → AI → Ostale usluge. Kad koristite ključ, vaša se zvučna snimka šalje pružatelju usluge radi prijepisa.",
     "composer.dictation.unavailable": "Diktiranje nije dostupno u ovoj verziji.",
     "composer.dictation.start": "Pokreni diktiranje",
     "composer.dictation.stop": "Zaustavi diktiranje",

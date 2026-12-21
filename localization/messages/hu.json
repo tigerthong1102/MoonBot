@@ -1,11 +1,11 @@
 {
-  "source": "7edd8cbd1c53b8e0f299831b021e94271e22b5932260fdd7317231e585b61a94",
+  "source": "440ec4cef3d78ed8cac6192eb318bd48d1a2fd2e4014e14de5cee589cf88c63b",
   "desktop": {
-    "composer.dictation.macOnly": "A diktálás egyelőre csak macOS-en érhető el.",
+    "composer.dictation.macOnly": "A beépített diktálás itt nem érhető el.",
     "composer.dictation.permission": "A diktáláshoz hozzáférés szükséges a mikrofonhoz és a beszédfelismeréshez. Engedélyezze mindkettőt a Rendszerbeállítások → Adatvédelem és biztonság menüben.",
     "composer.dictation.disabled": "Kapcsolja be a diktálást a Rendszerbeállítások → Billentyűzet menüben, majd próbálja újra.",
     "composer.dictation.failed": "Nem sikerült elindítani a diktálást. Próbálja újra.",
-    "composer.dictation.languageMissing": "A Windowsban nincs a kiválasztott nyelvhez olyan beszédfelismerő, amelyet a diktálás használhatna. Az itteni diktáláshoz adjon meg egy Fish Audio- vagy ElevenLabs-kulcsot a Beállítások → AI → Egyéb szolgáltatások menüben, vagy használja a Windows hangalapú gépelését (Windows billentyű + H).",
+    "composer.dictation.languageMissing": "A StartupBot nem tudja használni a Windows beszédfelismerését az Ön nyelvén. Próbálja ki a Windows hangalapú gépelését (Windows billentyű + H), vagy adjon hozzá egy API-kulcsot a Fish Audio vagy az ElevenLabs szolgáltatáshoz a Beállítások → AI → Egyéb szolgáltatások menüben. A kulcs használatakor a hangfelvétele az adott szolgáltatóhoz kerül átírásra.",
     "composer.dictation.unavailable": "Ebben a verzióban nem érhető el a diktálás.",
     "composer.dictation.start": "Diktálás indítása",
     "composer.dictation.stop": "Diktálás leállítása",

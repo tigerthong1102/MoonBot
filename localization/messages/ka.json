@@ -1,11 +1,11 @@
 {
-  "source": "7edd8cbd1c53b8e0f299831b021e94271e22b5932260fdd7317231e585b61a94",
+  "source": "440ec4cef3d78ed8cac6192eb318bd48d1a2fd2e4014e14de5cee589cf88c63b",
   "desktop": {
-    "composer.dictation.macOnly": "კარნახი ჯერჯერობით მხოლოდ macOS-ზეა ხელმისაწვდომი.",
+    "composer.dictation.macOnly": "კარნახის ჩაშენებული ფუნქცია აქ მიუწვდომელია.",
     "composer.dictation.permission": "კარნახისთვის საჭიროა მიკროფონსა და მეტყველების ამოცნობაზე წვდომა. ორივე ნებართვა ჩართეთ მენიუში „სისტემის პარამეტრები → კონფიდენციალურობა და უსაფრთხოება“.",
     "composer.dictation.disabled": "ჩართეთ კარნახი მენიუში „სისტემის პარამეტრები → კლავიატურა“ და ხელახლა სცადეთ.",
     "composer.dictation.failed": "კარნახი ვერ დაიწყო. ხელახლა სცადეთ.",
-    "composer.dictation.languageMissing": "Windows-ში თქვენი ენისთვის არ არის მეტყველების ამოცნობის საშუალება, რომელსაც კარნახი გამოიყენებს. აქ კარნახისთვის დაამატეთ Fish Audio-ს ან ElevenLabs-ის გასაღები მენიუში „პარამეტრები → AI → სხვა სერვისები“ ან გამოიყენეთ Windows-ის ხმოვანი აკრეფა (Windows key + H).",
+    "composer.dictation.languageMissing": "StartupBot თქვენს ენაზე ვერ იყენებს Windows-ის მეტყველების ამოცნობის ფუნქციას. სცადეთ Windows-ის ხმოვანი აკრეფა (Windows-ის ღილაკი + H) ან მენიუში „პარამეტრები → AI → სხვა სერვისები“ დაამატეთ Fish Audio-ს ან ElevenLabs-ის API გასაღები. როცა გასაღებს იყენებთ, თქვენი აუდიოჩანაწერი სერვისის მომწოდებელს ეგზავნება ტექსტად გადასაყვანად.",
     "composer.dictation.unavailable": "ამ ვერსიაში კარნახი მიუწვდომელია.",
     "composer.dictation.start": "კარნახის დაწყება",
     "composer.dictation.stop": "კარნახის შეწყვეტა",

@@ -17,7 +17,8 @@ if (args[0] === "--version") {
 const input = args[2];
 const output = args[0] === "-c" ? args[4] : args[args.indexOf("--output") + 1];
 const text = fs.readFileSync(input, "utf8");
-fs.writeFileSync(output + ".started", input);
+fs.writeFileSync(output + ".started.tmp", input);
+fs.renameSync(output + ".started.tmp", output + ".started");
 const finish = () => {
   if (text === "slow" && !fs.existsSync(process.env.RELEASE_FILE)) {
     setTimeout(finish, 5);

@@ -1,4 +1,4 @@
-import { t } from "./i18n";
+import { intlLocale, t } from "./i18n";
 import { MAUS_COLORS, type MausColor } from "./mascot";
 import { isMentionBoundary, isMentionNameContinuation } from "../../shared/mention-boundary";
 import { personTagAt, personTagNames } from "../../shared/person-mention";
@@ -88,9 +88,9 @@ export function mentionRowDescription(detail: MentionRowDetail): string {
     case "app":
       return t("composer.mention.appUse");
     case "team":
-      return detail.count === 1 ? t("composer.mention.teamOne") : t("composer.mention.teamMany", { count: detail.count });
+      return detail.count === 1 ? t("composer.mention.teamOne") : t("composer.mention.teamMany", { count: detail.count.toLocaleString(intlLocale()) });
     case "all":
-      return detail.count === 1 ? t("composer.mention.allOne") : t("composer.mention.allMany", { count: detail.count });
+      return detail.count === 1 ? t("composer.mention.allOne") : t("composer.mention.allMany", { count: detail.count.toLocaleString(intlLocale()) });
     default: {
       const unreachable: never = detail;
       return unreachable;

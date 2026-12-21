@@ -248,12 +248,20 @@ describe("the Advanced composer in a bot chat", () => {
       instanceId: ENGINE, driverKind: "claudeAgent", displayName: "Claude",
       capabilities: { queueing: true, steerImages: false }, snapshot: { state: "available" }, models: { default: "fake", options: [] },
     }];
+    render({ bot: { ...bot, busy: true } });
     fixture.queued = { [bot.threadId]: [{ queueId: "q-image", text: 'Check this\n\n<attached-image path="/tmp/shot.png" name="shot.png" />' }] };
     render({ bot: { ...bot, busy: true } });
     const stop = [...container.querySelectorAll("button")].find((button) => button.textContent === "Stop and send");
     expect(stop).not.toBeNull();
     expect(container.querySelector('button[aria-label="Steer queued message now"]')).toBeNull();
+    const warning = container.querySelector("[data-composer-queue] p");
+    expect(warning?.textContent).toContain("any work it handed to other bots");
+    expect(stop!.getAttribute("aria-describedby")).toEqual(warning?.id);
+    const field = container.querySelector("textarea")!;
+    flushSync(() => field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })));
+    expect(fixture.dispatch.mock.calls.map(([action]) => action.type)).not.toContain("interrupt");
     click(stop!);
+    expect(stop!.textContent).toBe("Stopping…");
     expect(fixture.dispatch.mock.calls.map(([action]) => action)).toContainEqual(expect.objectContaining({
       type: "interrupt", botId: bot.id, threadId: bot.threadId,
     }));

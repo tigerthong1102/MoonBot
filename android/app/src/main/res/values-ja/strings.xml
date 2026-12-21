@@ -640,4 +640,6 @@
     <string name="usage_detail_today">今日（UTC）</string>
     <string name="share_google_analytics">StartupBot の改善に協力する</string>
     <string name="google_analytics_details">Google Analytics に機能の使用状況、ランダムなインストール ID、ログイン時には仮名化したアカウント ID を送信します。メッセージ、ファイル、キーは送りません。</string>
+    <string name="pairing_camera_denied">StartupBot に表示されたペアリング用 QR コードを読み取るには、カメラへのアクセスを許可してください。前の画面に戻ってアドレスとコードを手入力することもできます。</string>
+    <string name="pairing_camera_failed">カメラを起動できませんでした。スマートフォンのカメラアプリで QR コードを読み取るか、アドレスとコードを手入力してください。</string>
 </resources>

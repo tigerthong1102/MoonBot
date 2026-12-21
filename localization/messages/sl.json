@@ -1,11 +1,11 @@
 {
-  "source": "7edd8cbd1c53b8e0f299831b021e94271e22b5932260fdd7317231e585b61a94",
+  "source": "440ec4cef3d78ed8cac6192eb318bd48d1a2fd2e4014e14de5cee589cf88c63b",
   "desktop": {
-    "composer.dictation.macOnly": "Narekovanje je za zdaj na voljo samo v sistemu macOS.",
+    "composer.dictation.macOnly": "Vgrajeno narekovanje tukaj ni na voljo.",
     "composer.dictation.permission": "Za narekovanje je potreben dostop do mikrofona in prepoznavanja govora. Oboje omogočite v razdelku Sistemske nastavitve → Zasebnost in varnost.",
     "composer.dictation.disabled": "Vklopite narekovanje v razdelku Sistemske nastavitve → Tipkovnica in poskusite znova.",
     "composer.dictation.failed": "Narekovanja ni bilo mogoče začeti. Poskusite znova.",
-    "composer.dictation.languageMissing": "Windows za vaš jezik nima sistema za prepoznavanje govora, ki bi ga bilo mogoče uporabiti za narekovanje. Če želite narekovati tukaj, dodajte ključ za Fish Audio ali ElevenLabs v razdelku Nastavitve → Umetna inteligenca → Druge storitve ali uporabite glasovno tipkanje v sistemu Windows (tipka Windows + H).",
+    "composer.dictation.languageMissing": "StartupBot za vaš jezik ne more uporabiti prepoznavanja govora v sistemu Windows. Preizkusite glasovno tipkanje v sistemu Windows (tipka Windows + H) ali v razdelku Nastavitve → Umetna inteligenca → Druge storitve dodajte ključ API za Fish Audio ali ElevenLabs. Ko uporabite ključ, se vaš zvočni posnetek pošlje ponudniku storitve v prepis.",
     "composer.dictation.unavailable": "Narekovanje v tej različici ni na voljo.",
     "composer.dictation.start": "Začni narekovanje",
     "composer.dictation.stop": "Ustavi narekovanje",

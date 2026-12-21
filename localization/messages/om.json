@@ -1,11 +1,11 @@
 {
-  "source": "7edd8cbd1c53b8e0f299831b021e94271e22b5932260fdd7317231e585b61a94",
+  "source": "440ec4cef3d78ed8cac6192eb318bd48d1a2fd2e4014e14de5cee589cf88c63b",
   "desktop": {
-    "composer.dictation.macOnly": "Yeroo ammaa dubbachuun barreessuun macOS irratti qofa ni dandaʼama.",
+    "composer.dictation.macOnly": "Asitti tajaajila dubbachuun barreessuu kan duraanuu keessa jiru fayyadamuu hin dandeessan.",
     "composer.dictation.permission": "Dubbachuun barreessuuf hayyamni Maayikiroofonii fi Dubbii Adda Baasuu barbaachisa. Qindaaʼinoota Sirnaa → Iccitii Dhuunfaa fi Nageenya keessatti lamaan isaanii iyyuu banaa.",
     "composer.dictation.disabled": "Qindaaʼinoota Sirnaa → Gabatee Furtuu keessatti Dubbachuun Barreessuu banaa, achiis irra deebiʼaa yaalaa.",
     "composer.dictation.failed": "Dubbachuun barreessuu jalqabuun hin dandaʼamne. Irra deebiʼaa yaalaa.",
-    "composer.dictation.languageMissing": "Windows sirna dubbii afaan keessanii adda baasu kan dubbachuun barreessuuf oolu hin qabu. Asitti dubbachuun barreessuuf Qindaaʼinoota → AI → Tajaajiloota biroo keessatti furtuu Fish Audio ykn ElevenLabs dabalaa, yookaan Windows irratti sagaleedhaan barreessuu fayyadamaa (furtuu Windows + H).",
+    "composer.dictation.languageMissing": "StartupBot sirna Windows kan dubbii afaan keessanii adda baasu fayyadamuu hin dandaʼu. Windows irratti sagaleedhaan barreessuu yaalaa (furtuu Windows + H) yookaan Qindaaʼinoota → AI → Tajaajiloota biroo keessatti furtuu API kan Fish Audio ykn ElevenLabs dabalaa. Furtuu API yeroo fayyadamtan, sagaleen keessan gara barreeffamaatti akka jijjiiramuuf dhiyeessaa tajaajila sanaatti ergama.",
     "composer.dictation.unavailable": "Maxxansa sagantaa kana keessatti dubbachuun barreessuun hin dandaʼamu.",
     "composer.dictation.start": "Dubbachuun barreessuu jalqabaa",
     "composer.dictation.stop": "Dubbachuun barreessuu dhaabaa",

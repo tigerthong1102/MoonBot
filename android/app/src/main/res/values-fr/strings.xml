@@ -640,4 +640,6 @@
     <string name="usage_detail_today">Aujourd’hui (UTC)</string>
     <string name="share_google_analytics">Aider à améliorer StartupBot</string>
     <string name="google_analytics_details">Google Analytics reçoit des données sur l’utilisation des fonctionnalités, un identifiant d’installation aléatoire et, après connexion, un identifiant de compte pseudonyme. Aucun message, fichier ou clé.</string>
+    <string name="pairing_camera_denied">Autorisez l’accès à la caméra pour scanner le code QR d’association affiché par StartupBot. Vous pouvez aussi revenir en arrière et saisir l’adresse et le code à la main.</string>
+    <string name="pairing_camera_failed">Impossible d’activer la caméra ici. Essayez de scanner le code QR avec l’appli Appareil photo du téléphone ou saisissez l’adresse et le code à la main.</string>
 </resources>

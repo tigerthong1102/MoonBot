@@ -25,6 +25,29 @@ export async function limit(env: Env, name: string, subject: string, max: number
   if (!result.meta.changes) throw new HTTPError(429, "rate_limited");
 }
 
+async function reservePublicMail(env: Env, purpose: "signup" | "reset", eligible: boolean) {
+  const [short, long] = await Promise.all([
+    digest(env, "limit", "public-mail-minute", purpose),
+    digest(env, "limit", "public-mail-hour", purpose),
+  ]);
+  // Reserve both windows atomically. A decoy checks the same capacity and returns
+  // the same status as a delivery, but must not consume another user's mail budget.
+  const result = await env.DB.prepare(`WITH windows(bucket, ceiling, duration) AS (
+      VALUES (?1, 30, ?3), (?2, 300, ?4)
+    )
+    INSERT INTO sb_auth_limit (bucket, attempts, expires)
+      SELECT bucket, ?5, ?6 + duration FROM windows
+      WHERE NOT EXISTS (
+        SELECT 1 FROM sb_auth_limit l JOIN windows w USING (bucket)
+        WHERE l.expires > ?6 AND l.attempts >= w.ceiling
+      )
+    ON CONFLICT(bucket) DO UPDATE SET
+      attempts=CASE WHEN expires<=?6 THEN excluded.attempts ELSE attempts+excluded.attempts END,
+      expires=CASE WHEN expires<=?6 THEN excluded.expires ELSE expires END`)
+    .bind(short, long, minute, 60 * minute, Number(eligible), Date.now()).run();
+  if (result.meta.changes !== 2) throw new HTTPError(429, "rate_limited");
+}
+
 export async function cleanup(env: Env) {
   const now = Date.now();
   await env.DB.batch([
@@ -42,12 +65,7 @@ export async function challenge(env: Env, ctx: ExecutionContext, purpose: Purpos
     const prefix = purpose === "legacy" ? "legacy-" : "";
     await limit(env, prefix + "send", email, 1);
     await limit(env, prefix + "mail", email, 3, 15 * minute);
-    // Count eligible and ineligible public requests alike, even when the source and recipient rotate.
-    // Keep password-authenticated second factors outside the public mail budgets.
-    if (purpose === "signup" || purpose === "reset") {
-      await limit(env, "public-mail-minute", purpose, 30);
-      await limit(env, "public-mail-hour", purpose, 300, 60 * minute);
-    }
+    if (purpose === "signup" || purpose === "reset") await reservePublicMail(env, purpose, eligible);
   }
   const challengeId = generateRandomString(40);
   const id = await digest(env, "challenge", challengeId);

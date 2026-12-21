@@ -6,6 +6,7 @@ import { applyD1Migrations, createExecutionContext, waitOnExecutionContext } fro
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { checkBreach } from "../../startupbot-accounts/password";
 import worker from "../../startupbot-accounts/index";
+import { digest } from "../src/standalone-crypto";
 
 const origin = "https://auth.openmausbot.test";
 const email = "person@example.test";
@@ -83,6 +84,38 @@ async function totpSetup(cookie: string) {
 }
 
 describe("standalone account protection", () => {
+  it.each([["public-mail-minute", 30], ["public-mail-hour", 300]] as const)(
+    "reserves the last %s recovery email for a registered account without revealing eligibility",
+    async (name, maximum) => {
+      await signup();
+      await expireCooldown();
+      messages.length = 0;
+      const key = await digest(env, "limit", name, "reset");
+      await env.DB.prepare("INSERT OR REPLACE INTO sb_auth_limit VALUES (?,?,?)")
+        .bind(key, maximum - 1, Date.now() + 600000).run();
+      const reset = (address: string) => call("email-otp/request-password-reset", { email: address });
+      const remaining = async () => maximum - (await env.DB.prepare("SELECT attempts FROM sb_auth_limit WHERE bucket=?")
+        .bind(key).first<number>("attempts"))!;
+      const unknown = await reset("unknown@example.test");
+      expect(unknown.status).toBe(200);
+      expect((await reset("another@example.test")).status).toBe(200);
+      expect(await remaining()).toBe(1);
+      expect(messages).toHaveLength(0);
+      const known = await reset(email);
+      expect(known.status).toBe(200);
+      expect(await known.json()).toEqual(await unknown.json());
+      expect(messages).toHaveLength(1);
+      expect(await remaining()).toBe(0);
+      await expireCooldown();
+      const blocked = await reset(email);
+      const decoy = await reset("unused@example.test");
+      expect(blocked.status).toBe(429);
+      expect(decoy.status).toBe(429);
+      expect(await blocked.json()).toEqual(await decoy.json());
+      expect(messages).toHaveLength(1);
+    },
+  );
+
   it("throttles resends, bounds attempts and rejects reused, expired and cross-origin codes", async () => {
     expect((await requestCode()).status).toBe(200);
     expect((await requestCode()).status).toBe(429);

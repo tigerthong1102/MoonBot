@@ -115,6 +115,13 @@ final class LocalizationLayoutTests: XCTestCase {
                 continue
             }
             email.tap()
+            let keyboard = app.keyboards.firstMatch
+            // The simulator can dismiss the keyboard and drop focus during its first presentation.
+            // Reacquire the empty field once, before typing. Hardware keyboards may have no visible keys.
+            if !keyboard.exists, !email.hasFocus, !keyboard.waitForExistence(timeout: 2),
+               !email.hasFocus, email.isHittable {
+                email.tap()
+            }
             let address = "layout@example.invalid"
             email.typeText(address)
             // A failed predicate can spend the input deadline taking an accessibility snapshot.
@@ -132,7 +139,6 @@ final class LocalizationLayoutTests: XCTestCase {
             XCTAssertTrue(email.isHittable, tag)
             XCTAssertTrue(cancel.exists, tag)
             XCTAssertLessThanOrEqual(email.frame.maxX, screen.maxX - 12, tag)
-            let keyboard = app.keyboards.firstMatch
             if keyboard.exists {
                 let tutorial = app.buttons["Continue"].firstMatch
                 // This system prompt is optional. Avoid XCTest's failure diagnostics when it is absent.

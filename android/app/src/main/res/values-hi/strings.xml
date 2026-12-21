@@ -636,4 +636,6 @@
     <string name="usage_detail_today">आज (UTC)</string>
     <string name="share_google_analytics">StartupBot को बेहतर बनाने में मदद करें</string>
     <string name="google_analytics_details">Google Analytics को सुविधाओं के उपयोग की जानकारी, एक रैंडम इंस्टॉलेशन आईडी और लॉग इन होने पर खाते की छद्म आईडी मिलती है। संदेश, फ़ाइलें या कुंजियाँ नहीं भेजी जातीं।</string>
+    <string name="pairing_camera_denied">StartupBot में दिख रहा पेयरिंग QR कोड स्कैन करने के लिए कैमरे की अनुमति दें। या वापस जाकर पता और कोड खुद दर्ज करें।</string>
+    <string name="pairing_camera_failed">यहाँ कैमरा चालू नहीं हो सका। फ़ोन के कैमरा ऐप से QR कोड स्कैन करके देखें या पता और कोड खुद दर्ज करें।</string>
 </resources>

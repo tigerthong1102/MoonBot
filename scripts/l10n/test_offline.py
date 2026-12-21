@@ -126,13 +126,25 @@ class OfflineTests(unittest.TestCase):
         def reuse(surface, profile="profile"):
             return staged_candidates(surface, proof, "ar", english, sample, profile, ios)
         self.assertEqual(reuse("desktop"), sample["desktop"])
-        self.assertEqual(reuse("android"), {"main/" + k: v for k, v in sample["mobile"].items()})
+        phone = "ui_you_choose_which_trusted_computer_this_phone_connects_to"
+        self.assertEqual(reuse("android"), {"main/" + k: v for k, v in sample["mobile"].items() if k != "ios_trusted_computer"})
+        self.assertEqual(len(reuse("android")), 143)
+        self.assertEqual(reuse("android")["main/mobile_native_retry"], sample["mobile"]["mobile_native_retry"])
+        self.assertNotIn("main/ui_onboardingcopy_welcome_connect", reuse("android"))
         mobile = reuse("ios")
-        self.assertEqual(len(mobile), 41)
+        self.assertEqual(len(mobile), 97)
         for key in ("mobile_native_factor", "mobile_native_credentials", "mobile_native_password"):
             identity = "App/StartupBotMobile/" + english["mobile"][key]
             self.assertEqual(mobile[identity], sample["mobile"][key])
         self.assertNotIn("App/StartupBotMobile/" + english["mobile"]["mobile_native_retry"], mobile)
+        self.assertEqual(mobile["App/Localizable/Messages"], sample["mobile"]["ui_messages"])
+        self.assertEqual(mobile["App/Localizable/You choose which trusted computer this device connects to."],
+                         sample["mobile"]["ios_trusted_computer"])
+        self.assertNotIn("App/Localizable/" + english["mobile"][phone], mobile)
+        self.assertEqual(mobile["App/Localizable/Scan QR code"], sample["mobile"]["ui_scan_qr_code"])
+        for key in ("pairing_camera_denied", "pairing_camera_failed"):
+            self.assertNotIn("App/Localizable/" + english["mobile"][key], mobile)
+            self.assertIn("main/" + key, reuse("android"))
         self.assertIn("App/Localizable/Build Your AI Team", mobile)
         self.assertEqual(mobile["App/StartupBotMobile/Send desktop tasks to my receiving computer"],
                          sample["mobile"]["mobile_allow_drafts"])
@@ -175,6 +187,10 @@ class OfflineTests(unittest.TestCase):
             self.assertIn('name="mobile_logout_confirmation"', xml.read_text())
             self.assertIn('name="share_unconfirmed"', xml.read_text())
             self.assertIn("%2$d", xml.read_text())
+            self.assertNotIn("ios_trusted_computer", xml.read_text())
+            self.assertIn("ui_you_choose_which_trusted_computer_this_phone_connects_to", xml.read_text())
+            self.assertEqual(local["You choose which trusted computer this device connects to."]["localizations"]["ar"]["stringUnit"]["value"],
+                             arabic["ios_trusted_computer"])
             self.assertNotIn(english["mobile"]["share_unconfirmed"], account)
             self.assertNotIn(english["mobile"]["share_unconfirmed"], local)
             english["mobile"]["mobile_import_text"] = "Different English text"

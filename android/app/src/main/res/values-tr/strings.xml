@@ -158,7 +158,6 @@
     <string name="ui_onboardingcopy_unpaired_home_connect">Bilgisayar bağla</string>
     <string name="ui_onboardingcopy_unpaired_home_hint">Bilgisayarınızda StartupBot hesap menüsünü açın ve “Telefonunuzu bağlayın” seçeneğini belirleyin.</string>
     <string name="ui_onboardingcopy_unpaired_home_title">Hazır olduğunuzda bağlanın</string>
-    <string name="ui_onboardingcopy_welcome_connect">Bilgisayarımı bağla</string>
     <string name="ui_onboardingcopy_welcome_subtitle">Kendi yapay zekâ ekibinizi kurun</string>
     <string name="ui_one_time">Bir kez</string>
     <string name="ui_open">Aç</string>

@@ -1,5 +1,5 @@
 {
-  "source": "c507f1558a10d3a342a9c93d879e1f861dcbb3b05be7efc8169a168f6d0d1b5f",
+  "source": "578575ebb906e30c18a09d5bec7949a35735fcc097c4d91752aeb3dbe38b8a2b",
   "desktop": {
     "brand.slogan": "ສ້າງທີມ AI ຂອງທ່ານ",
     "native.accountChat.deviceLogin": "ສະໝັກ ຫຼື ເຂົ້າສູ່ລະບົບ",
@@ -151,6 +151,10 @@
     "mobile_copy_link": "ຄັດລອກລິ້ງ",
     "mobile_computer_needed": "ວຽກນີ້ຕ້ອງໃຊ້ຄອມພິວເຕີ.",
     "share_google_analytics": "ຊ່ວຍປັບປຸງ StartupBot",
-    "google_analytics_details": "Google Analytics ໄດ້ຮັບຂໍ້ມູນວ່າທ່ານໃຊ້ຟັງຊັນໃດແດ່ ແລະ ID ການຕິດຕັ້ງທີ່ສ້າງຂຶ້ນແບບສຸ່ມ. ສະເພາະເວລາທີ່ທ່ານເຂົ້າສູ່ລະບົບຢູ່ ຈຶ່ງຈະໄດ້ຮັບ ID ບັນຊີໃນຮູບແບບລະຫັດນຳ. ບໍ່ໄດ້ຮັບຂໍ້ຄວາມ, ໄຟລ໌ ຫຼື ກະແຈ."
+    "google_analytics_details": "Google Analytics ໄດ້ຮັບຂໍ້ມູນວ່າທ່ານໃຊ້ຟັງຊັນໃດແດ່ ແລະ ID ການຕິດຕັ້ງທີ່ສ້າງຂຶ້ນແບບສຸ່ມ. ສະເພາະເວລາທີ່ທ່ານເຂົ້າສູ່ລະບົບຢູ່ ຈຶ່ງຈະໄດ້ຮັບ ID ບັນຊີໃນຮູບແບບລະຫັດນຳ. ບໍ່ໄດ້ຮັບຂໍ້ຄວາມ, ໄຟລ໌ ຫຼື ກະແຈ.",
+    "mobile_native_factor": "ລະຫັດຈາກແອັບຢືນຢັນ",
+    "mobile_native_credentials": "ກວດສອບອີເມວ ແລະ ລະຫັດຜ່ານຂອງທ່ານ.",
+    "mobile_native_password": "ລະຫັດຜ່ານ",
+    "mobile_native_retry": "ລອງໃໝ່"
   }
 }

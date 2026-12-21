@@ -9,6 +9,12 @@ struct MobileCodeRecovery {
 
     func handoff(for address: String) -> Bool? { emails[key(address)] }
 
+    mutating func forget(_ address: String) {
+        let normalized = key(address)
+        emails.removeValue(forKey: normalized)
+        order.removeAll { $0 == normalized }
+    }
+
     mutating func remember(_ address: String, handoff: Bool) {
         let normalized = key(address)
         order.removeAll { $0 == normalized }
@@ -44,6 +50,6 @@ struct MobileCodeForm {
 
     mutating func failedCodeRequest(_ failure: MobileAuthFailure?) {
         self = Self()
-        acceptsCode = failure != .rateLimited
+        acceptsCode = failure != .rateLimited && failure != .browserRequired && failure != .codeDenied
     }
 }

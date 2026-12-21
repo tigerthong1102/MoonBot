@@ -1,5 +1,5 @@
 {
-  "source": "c507f1558a10d3a342a9c93d879e1f861dcbb3b05be7efc8169a168f6d0d1b5f",
+  "source": "578575ebb906e30c18a09d5bec7949a35735fcc097c4d91752aeb3dbe38b8a2b",
   "desktop": {
     "brand.slogan": "Öz AI komandanızı yaradın",
     "native.accountChat.deviceLogin": "Qeydiyyatdan keç və ya daxil ol",
@@ -151,6 +151,10 @@
     "mobile_copy_link": "Keçidi kopyala",
     "mobile_computer_needed": "Bu tapşırığı yerinə yetirmək üçün kompüter lazımdır.",
     "share_google_analytics": "StartupBot tətbiqini təkmilləşdirməyə kömək edin",
-    "google_analytics_details": "Google Analytics hansı funksiyalardan istifadə etdiyiniz barədə məlumat və təsadüfi yaradılmış quraşdırma identifikatoru alır. Yalnız hesaba daxil olduğunuz zaman kodlaşdırılmış hesab identifikatorunu da alır. Mesajları, faylları və ya açarları almır."
+    "google_analytics_details": "Google Analytics hansı funksiyalardan istifadə etdiyiniz barədə məlumat və təsadüfi yaradılmış quraşdırma identifikatoru alır. Yalnız hesaba daxil olduğunuz zaman kodlaşdırılmış hesab identifikatorunu da alır. Mesajları, faylları və ya açarları almır.",
+    "mobile_native_factor": "Autentifikator kodu",
+    "mobile_native_credentials": "E-poçt ünvanınızı və parolunuzu yoxlayın.",
+    "mobile_native_password": "Parol",
+    "mobile_native_retry": "Yenidən cəhd et"
   }
 }

@@ -3,4 +3,8 @@
     <string name="mobile_computer_options">你可以使用已连接的电脑（包括云电脑），也可以下载 StartupBot Desktop。</string>
     <string name="mobile_copy_link">拷贝链接</string>
     <string name="mobile_computer_needed">这项任务需要一台电脑。</string>
+    <string name="mobile_native_factor">身份验证器代码</string>
+    <string name="mobile_native_credentials">请检查邮箱地址和密码。</string>
+    <string name="mobile_native_password">密码</string>
+    <string name="mobile_native_retry">重试</string>
 </resources>

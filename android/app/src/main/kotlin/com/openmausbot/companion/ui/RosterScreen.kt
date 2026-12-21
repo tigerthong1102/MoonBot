@@ -240,7 +240,7 @@ fun RosterScreen(navigator: CompanionNavigator) {
                     if (awaitingWorkspace) {
                         if (status == Session.Status.Connecting) {
                             item { CircularProgressIndicator(Modifier.padding(20.dp)) }
-                            items(loadingWork) { label -> Text(label, Modifier.padding(horizontal = 20.dp, vertical = 6.dp), maxLines = 2) }
+                            items(loadingWork) { label -> Text(label, Modifier.padding(horizontal = CompanionSpacing.section, vertical = 6.dp), maxLines = 2) }
                         }
                     } else if (RosterLayout.showsGroups(query)) {
                         if (attention.isNotEmpty()) {
@@ -295,7 +295,7 @@ fun RosterScreen(navigator: CompanionNavigator) {
                         val unsectioned = state.unsectionedBots.mapNotNull { summariesById[it.id] }
                         if (unsectioned.isNotEmpty()) {
                             item(key = "bots-label") {
-                                SectionLabel(stringResource(R.string.ui_bots), Modifier.padding(top = 18.dp, bottom = 4.dp))
+                                SectionLabel(stringResource(R.string.ui_bots), Modifier.padding(top = CompanionSpacing.section, bottom = CompanionSpacing.tight))
                             }
                             itemsIndexed(unsectioned, key = { _, summary -> "bot-${summary.id}" }) { index, summary ->
                                 entry(summary, index == unsectioned.lastIndex)
@@ -303,7 +303,7 @@ fun RosterScreen(navigator: CompanionNavigator) {
                         }
                         state.sidebarSections.forEach { section ->
                             item(key = "section-${section.id}") {
-                                SectionLabel(section.name, Modifier.padding(top = 18.dp, bottom = 4.dp))
+                                SectionLabel(section.name, Modifier.padding(top = CompanionSpacing.section, bottom = CompanionSpacing.tight))
                             }
                             val sectionChiefs = section.chiefs.mapNotNull { summariesById[it.id] }
                             val sectionBots = section.bots.mapNotNull { summariesById[it.id] }
@@ -475,7 +475,7 @@ private fun RosterHeader(onOpen: (Chat) -> Unit, subtitle: String?, onSettings: 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 12.dp),
+            .padding(start = CompanionSpacing.row, end = CompanionSpacing.row, top = CompanionSpacing.tight, bottom = CompanionSpacing.row),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -486,11 +486,11 @@ private fun RosterHeader(onOpen: (Chat) -> Unit, subtitle: String?, onSettings: 
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            Text(stringResource(R.string.ui_threads), fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.ui_threads), fontSize = CompanionType.title, fontWeight = FontWeight.SemiBold)
             if (subtitle != null) {
                 Text(
                     text = subtitle,
-                    fontSize = 13.sp,
+                    fontSize = CompanionType.detail,
                     color = secondaryTint,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -511,11 +511,11 @@ private fun RosterHeader(onOpen: (Chat) -> Unit, subtitle: String?, onSettings: 
 private fun SectionLabel(text: String, modifier: Modifier = Modifier) {
     Text(
         text = RosterLayout.sectionLabel(text),
-        fontSize = 13.sp,
+        fontSize = CompanionType.detail,
         fontWeight = FontWeight.SemiBold,
         letterSpacing = 0.4.sp,
         color = secondaryTint,
-        modifier = modifier.padding(horizontal = 20.dp),
+        modifier = modifier.padding(horizontal = CompanionSpacing.section),
     )
 }
 
@@ -641,7 +641,7 @@ private fun GroupTileFrame(
         Box(modifier = Modifier.size(64.dp), contentAlignment = Alignment.Center, content = content)
         Text(
             text = label,
-            fontSize = 12.sp,
+            fontSize = CompanionType.detail,
             fontWeight = FontWeight.Medium,
             color = labelColor,
             maxLines = 1,
@@ -683,7 +683,7 @@ private fun ChatRow(
             modifier = Modifier
                 .weight(1f)
                 .padding(end = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(CompanionSpacing.row),
             verticalAlignment = Alignment.Top,
         ) {
             ChatAvatar(
@@ -709,7 +709,7 @@ private fun ChatRow(
                         ) {
                             Text(
                                 text = chat.name,
-                                fontSize = 17.sp,
+                                fontSize = CompanionType.title,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -718,7 +718,7 @@ private fun ChatRow(
                             if (chat.subtitle.isNotEmpty()) {
                                 Text(
                                     text = chat.subtitle,
-                                    fontSize = 13.sp,
+                                    fontSize = CompanionType.detail,
                                     color = secondaryTint,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
@@ -738,7 +738,7 @@ private fun ChatRow(
                                 now,
                                 locale = LocalConfiguration.current.locales[0],
                             ),
-                            fontSize = 15.sp,
+                            fontSize = CompanionType.detail,
                             color = secondaryTint,
                             maxLines = 1,
                         )
@@ -756,7 +756,7 @@ private fun ChatRow(
                     ) {
                         Text(
                             text = summary.preview.ifEmpty { " " },
-                            fontSize = 15.sp,
+                            fontSize = CompanionType.content,
                             color = secondaryTint,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -789,7 +789,7 @@ private fun ChatRow(
                             )
                             Text(
                                 text = stringResource(R.string.ui_waiting_on_you),
-                                fontSize = 12.sp,
+                                fontSize = CompanionType.detail,
                                 fontWeight = FontWeight.SemiBold,
                                 color = Color.White,
                             )
@@ -848,14 +848,14 @@ private fun RosterBottomBar(
                 )
                 Box(modifier = Modifier.weight(1f)) {
                     if (bar.query.isEmpty()) {
-                        Text(stringResource(R.string.ui_search_threads), fontSize = 17.sp, color = secondaryTint)
+                        Text(stringResource(R.string.ui_search_threads), fontSize = CompanionType.title, color = secondaryTint)
                     }
                     BasicTextField(
                         value = bar.query,
                         onValueChange = { onBar(bar.typed(it)) },
                         singleLine = true,
                         textStyle = LocalTextStyle.current.copy(
-                            fontSize = 17.sp,
+                            fontSize = CompanionType.title,
                             color = MaterialTheme.colorScheme.onSurface,
                         ),
                         cursorBrush = SolidColor(MaterialTheme.colorScheme.onSurface),
@@ -886,7 +886,7 @@ private fun RosterBottomBar(
                     .padding(horizontal = 16.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(stringResource(R.string.ui_cancel), fontSize = 17.sp)
+                Text(stringResource(R.string.ui_cancel), fontSize = CompanionType.title)
             }
         } else {
             UpdatesBar(
@@ -928,7 +928,7 @@ private fun SearchHitRow(hit: SearchHit, onClick: () -> Unit) {
             .fillMaxWidth()
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(CompanionSpacing.row),
         verticalAlignment = Alignment.Top,
     ) {
         Icon(
@@ -951,20 +951,20 @@ private fun SearchHitRow(hit: SearchHit, onClick: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Text(hit.name, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text(hit.name, fontSize = CompanionType.content, fontWeight = FontWeight.SemiBold)
                 hit.task?.takeIf { it.isNotEmpty() }?.let {
-                    Text(it, fontSize = 12.sp, color = secondaryTint)
+                    Text(it, fontSize = CompanionType.detail, color = secondaryTint)
                 }
                 Spacer(Modifier.weight(1f))
                 Text(
                     text = RelativeStamp.list(hit.at, now, locale = LocalConfiguration.current.locales[0]),
-                    fontSize = 12.sp,
+                    fontSize = CompanionType.detail,
                     color = secondaryTint,
                 )
             }
             Text(
                 text = hit.snippet,
-                fontSize = 14.sp,
+                fontSize = CompanionType.content,
                 color = secondaryTint,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -987,7 +987,7 @@ fun StatusBanner() {
     val (text, tint) = banner ?: return
     Text(
         text = text,
-        fontSize = 13.sp,
+        fontSize = CompanionType.detail,
         color = tint,
         modifier = Modifier
             .padding(horizontal = 16.dp, vertical = 4.dp)

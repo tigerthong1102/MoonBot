@@ -1,5 +1,5 @@
 {
-  "source": "c507f1558a10d3a342a9c93d879e1f861dcbb3b05be7efc8169a168f6d0d1b5f",
+  "source": "578575ebb906e30c18a09d5bec7949a35735fcc097c4d91752aeb3dbe38b8a2b",
   "desktop": {
     "brand.slogan": "Ku kafa tawagarku ta AI",
     "native.accountChat.deviceLogin": "A buɗe asusu ko a shiga",
@@ -151,6 +151,10 @@
     "mobile_copy_link": "Kwafi hanyar haɗi",
     "mobile_computer_needed": "Ana buƙatar kwamfuta don yin wannan aikin.",
     "share_google_analytics": "Ku taimaka wajen inganta StartupBot",
-    "google_analytics_details": "Google Analytics yana karɓar bayanai kan fasalolin manhajar da kuke amfani da su da kuma ID na girka manhajar da aka samar ba tare da bin wani tsari na musamman ba. Sai lokacin da kuke cikin asusunku ne yake kuma karɓar ID na asusun a sigar kodi. Ba ya karɓar saƙonni, fayiloli ko maɓallai."
+    "google_analytics_details": "Google Analytics yana karɓar bayanai kan fasalolin manhajar da kuke amfani da su da kuma ID na girka manhajar da aka samar ba tare da bin wani tsari na musamman ba. Sai lokacin da kuke cikin asusunku ne yake kuma karɓar ID na asusun a sigar kodi. Ba ya karɓar saƙonni, fayiloli ko maɓallai.",
+    "mobile_native_factor": "Lambar manhajar tabbatarwa",
+    "mobile_native_credentials": "Ku duba adireshin imel da kalmar sirrinku.",
+    "mobile_native_password": "Kalmar sirri",
+    "mobile_native_retry": "A sake gwadawa"
   }
 }

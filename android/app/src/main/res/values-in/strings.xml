@@ -158,7 +158,6 @@
     <string name="ui_onboardingcopy_unpaired_home_connect">Hubungkan komputer</string>
     <string name="ui_onboardingcopy_unpaired_home_hint">Di komputer, buka menu akun Anda di StartupBot lalu pilih “Hubungkan ponsel Anda”.</string>
     <string name="ui_onboardingcopy_unpaired_home_title">Hubungkan saat Anda siap</string>
-    <string name="ui_onboardingcopy_welcome_connect">Hubungkan komputer saya</string>
     <string name="ui_onboardingcopy_welcome_subtitle">Bangun tim AI Anda</string>
     <string name="ui_one_time">Satu kali</string>
     <string name="ui_open">Buka</string>

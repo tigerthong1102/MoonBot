@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_login_signup_email">Зареєструватися через електронну пошту</string>
+    <string name="ui_login_your_email">Ваша електронна пошта</string>
+    <string name="ui_login_connect_with">Або підключіть</string>
+    <string name="ui_login_see_more">Показати більше</string>
+</resources>

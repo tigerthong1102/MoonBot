@@ -3,7 +3,8 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { beforeEach, afterEach, vi, it, expect } from "vitest";
 import prompts from "../../shared/discovery/prompts.json";
-import { twinHint } from "./TwinSuggestions";
+import { questionGuidance, twinHint } from "./TwinSuggestions";
+import { serverPrivacyArrived } from "@/lib/usage-data";
 import { ArticleAlerts } from "./ArticleAlerts";
 import { UpdateChoices } from "./UpdateChoices";
 import { loadLocale, setLocale } from "@/lib/i18n";
@@ -37,6 +38,7 @@ beforeEach(() => {
   vi.spyOn(document, "hasFocus").mockReturnValue(true);
   vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
   setLocale("en");
+  serverPrivacyArrived(undefined);
   host = document.createElement("div");
   document.body.appendChild(host);
   root = createRoot(host);
@@ -187,4 +189,61 @@ it.each(["en", "vi"] as const)("keeps all %s Twin draft tips in sync with the mo
     expect(hint).not.toMatch(/personalUpdates\.|\{(?:subject|tip)\}/);
   }
   expect(twinHint("unregistered tip")).toBeUndefined();
+});
+
+it("blocks background polls while off the grid and ignores responses from before a privacy change", async () => {
+  const privacy = (offTheGrid: boolean) =>
+    act(() => serverPrivacyArrived({ offTheGrid, usageData: false, dailyCheckin: false }));
+  privacy(true);
+  let done!: (result: unknown) => void;
+  discovery
+    .mockReturnValueOnce(
+      new Promise((resolve) => {
+        done = resolve;
+      }),
+    )
+    .mockResolvedValue({ subscribed: true, story });
+  act(() => root.render(createElement(ArticleAlerts)));
+  await tick(180000);
+  act(() => {
+    change();
+    window.dispatchEvent(new Event("focus"));
+    window.dispatchEvent(new Event("startupbot:updates-changed"));
+  });
+  expect(discovery).not.toHaveBeenCalled();
+  privacy(false);
+  expect(discovery).toHaveBeenCalledTimes(1);
+  privacy(true);
+  await act(async () => {
+    done({ subscribed: true, story });
+  });
+  await tick(180000);
+  expect(banner()).toBeNull();
+  expect(discovery).toHaveBeenCalledTimes(1);
+  privacy(false);
+  await tick(1);
+  expect(banner()?.href).toBe(story.href);
+  privacy(true);
+  expect(banner()).toBeNull();
+  await tick(180000);
+  expect(discovery).toHaveBeenCalledTimes(2);
+});
+
+it("waits for the privacy configuration before allowing account activity", async () => {
+  vi.resetModules();
+  const privacy = await import("@/lib/usage-data");
+  expect(privacy.accountActivityAllowed()).toBe(false);
+  privacy.serverPrivacyArrived({ offTheGrid: true, usageData: false, dailyCheckin: false });
+  expect(privacy.accountActivityAllowed()).toBe(false);
+  privacy.serverPrivacyArrived({ offTheGrid: false, usageData: false, dailyCheckin: false });
+  expect(privacy.accountActivityAllowed()).toBe(true);
+});
+
+it("shows the same localized shopping tip in What’s new and the Brazilian Portuguese Twin draft", async () => {
+  await loadLocale("pt-br");
+  const guidance = questionGuidance("sale");
+  expect(guidance?.tip).toContain("Confira o preço habitual");
+  expect(twinHint("sale")).toContain(guidance?.tip);
+  expect(twinHint("sale")).toContain("compras e ofertas");
+  expect(questionGuidance("evil.id")).toBeUndefined();
 });

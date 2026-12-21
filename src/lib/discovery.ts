@@ -1,6 +1,6 @@
 import { t } from "./i18n";
 import { onUpdateActivity, onQuestionHint } from "./update-events";
-import { offTheGrid } from "./usage-data";
+import { accountActivityAllowed } from "./usage-data";
 import { serverFetch } from "./relay-server";
 import topics from "../../shared/discovery-topics.json";
 
@@ -58,7 +58,7 @@ export function activate(profile?: Profile) {
   if (profile?.owner !== current?.owner || profile?.revision !== current?.revision) forgetUpdates();
   current = profile;
   onQuestionHint(
-    profile?.settings.enabled && profile.settings.questions && !offTheGrid()
+    profile?.settings.enabled && profile.settings.questions && accountActivityAllowed()
       ? (key) => queue({ action: "pulse", key })
       : undefined,
   );
@@ -92,11 +92,11 @@ function queue(body: Record<string, unknown>) {
   if (
     !data?.settings.enabled ||
     (question ? !data.settings.questions : !(data.settings.learn || data.settings.measure)) ||
-    offTheGrid()
+    !accountActivityAllowed()
   )
     return;
   chain = chain.then(async () => {
-    if (generation !== start || offTheGrid()) return;
+    if (generation !== start || !accountActivityAllowed()) return;
     try {
       const result = await discoveryRequest({ ...body, owner: data.owner, revision: data.revision });
       if (!result?.ok && generation === start) forgetUpdates();

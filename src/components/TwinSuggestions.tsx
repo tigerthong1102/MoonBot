@@ -7,13 +7,18 @@ import { discoveryRequest, topicLabel } from "@/lib/discovery";
 
 // Only allow checked-in guidance into the draft. No feed text, user messages
 // or server generated instructions can be inserted here.
-export function twinHint(id: unknown) {
+export function questionGuidance(id: unknown) {
   const prompt = prompts.find((p) => p.id === id);
   if (!prompt) return;
-  return t("personalUpdates.twinInstruction", {
+  return {
     subject: topicLabel(prompt.topic).toLocaleLowerCase(activeLocale()),
     tip: t(("personalUpdates.tip." + prompt.id) as LocaleKey),
-  });
+  };
+}
+
+export function twinHint(id: unknown) {
+  const guidance = questionGuidance(id);
+  return guidance && t("personalUpdates.twinInstruction", guidance);
 }
 
 export function CopyTwinTip({ id }: { id: string }) {

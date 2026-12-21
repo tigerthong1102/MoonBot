@@ -21,6 +21,12 @@ const hasQuestions = (await readFile(join(dest, "src/components/Composer.tsx"), 
 );
 const questionHooks = (args) => execFileSync("git", ["apply", ...args, questions], { cwd: dest, stdio: "inherit" });
 questionHooks(["--check", ...(hasQuestions ? ["--reverse"] : [])]);
+const privacy = join(root, "scripts/discovery/privacy.patch");
+const hasPrivacy = (await readFile(join(dest, "src/lib/usage-data.ts"), "utf8")).includes(
+  "export const accountActivityAllowed",
+);
+const privacyHook = (args) => execFileSync("git", ["apply", ...args, privacy], { cwd: dest, stdio: "inherit" });
+privacyHook(["--check", ...(hasPrivacy ? ["--reverse"] : [])]);
 const files = [
   "src/components/TwinSuggestions.tsx",
   "cloudflare/browser-app/discovery-proxy.mjs",
@@ -65,6 +71,7 @@ catalogs.push(["source-hashes", stagedHashes]);
 if (!installed) apply([]);
 if (!hasEvents) hooks([]);
 if (!hasQuestions) questionHooks([]);
+if (!hasPrivacy) privacyHook([]);
 await Promise.all(files.map((file, i) => writeFile(join(dest, file), inputs[i])));
 await Promise.all(
   catalogs.map(([lang, pack]) => writeFile(filename(dest, lang), JSON.stringify(pack, null, 2) + "\n")),

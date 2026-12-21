@@ -13,6 +13,8 @@ Each tab shows up to five headlines in the requested edition. A region can
 promote a local article on the desktop or web. This setting stays on the
 device. A supported language controls article selection. The extra controls
 and tips currently have English and Vietnamese copy, with English fallback.
+Desktop and browser also localize the controls and question-based tips in
+Brazilian Portuguese.
 Article URLs must be HTTPS on the exact News or Blog host. Feeds carry no
 account cookie, topic list, device ID or prompt. Where possible, publish an
 RSS category such as `startupbot:coding` on each translation of a story.
@@ -38,6 +40,11 @@ save action enables them. Readers can uncheck alerts while following topics.
 Turning off all follows clears alerts. Existing email subscriptions and
 marketing permissions do not authorize device notifications. Neither analytics
 nor activity-based ranking is enabled by this choice.
+
+Desktop and browser clients wait for the server privacy settings. Off the
+grid pauses background checks and activity signals even if the account has
+opted in. Turning it on clears pending notices and discards late replies.
+Turning it off resumes checks without changing the account's choices.
 
 Only active signed-in clients check for a new article. The account service
 checks enabled subscriptions against both feeds, with a shared short edge

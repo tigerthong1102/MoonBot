@@ -25,7 +25,7 @@ import {
   X,
 } from "lucide-react";
 import { usePopoverDismiss } from "@/hooks/use-popover-dismiss";
-import { CopyTwinTip } from "./TwinSuggestions";
+import { CopyTwinTip, questionGuidance } from "./TwinSuggestions";
 import { activeLocale, subscribeLocale, t } from "@/lib/i18n";
 import {
   copyFor,
@@ -182,7 +182,7 @@ function Feed({
       {site === "blog" && data?.tip && (
         <details className="mx-3 mt-1 max-h-[40%] shrink-0 overflow-auto rounded-lg px-2 py-1 text-sm">
           <summary className="cursor-pointer py-1 font-medium text-accent">{t("personalUpdates.tipForYou")}</summary>
-          <p className="pb-1">{data.tip}</p>
+          <p className="pb-1">{data.questionHint ? (questionGuidance(data.tipKind)?.tip ?? data.tip) : data.tip}</p>
           {data.profile?.settings.questions && data.questionHint && data.tipKind && (
             <CopyTwinTip key={data.tipKind} id={data.tipKind} />
           )}

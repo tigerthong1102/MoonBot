@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { activeLocale, subscribeLocale, t } from "@/lib/i18n";
 import { copyFor, isArticle, siteHome, type Story } from "@/lib/browser-whats-new";
+import { accountActivityAllowed, onUsageDataChange } from "@/lib/usage-data";
 import { discoveryRequest, syncActivity, forgetUpdates, type Profile } from "@/lib/discovery";
 
 // Keep delivery separate from the popover. Collapsing the rail must not change a subscription.
@@ -21,7 +22,12 @@ export function ArticleAlerts() {
       pending = undefined;
       window.clearTimeout(timer);
       window.clearTimeout(hide);
-      notification?.close();
+      if (notification) {
+        notification.onerror = null;
+        notification.onclick = null;
+        notification.close();
+        notification = undefined;
+      }
       setAlert(undefined);
     }
     function show(story: Story) {
@@ -48,7 +54,8 @@ export function ArticleAlerts() {
       fallback();
     }
     async function poll() {
-      if (document.visibilityState !== "visible" || !document.hasFocus() || pending) return;
+      if (!accountActivityAllowed() || document.visibilityState !== "visible" || !document.hasFocus() || pending)
+        return;
       window.clearTimeout(timer);
       const wait = last + 60000 - Date.now();
       if (wait > 0) {
@@ -91,6 +98,13 @@ export function ArticleAlerts() {
         cancel();
       } else void poll();
     }
+    // The issuer counts active days on "next" even without an alert subscription.
+    let allowed = accountActivityAllowed();
+    const unsubscribePrivacy = onUsageDataChange(() => {
+      if (allowed === accountActivityAllowed()) return;
+      allowed = accountActivityAllowed();
+      restart();
+    });
     const off = window.ogb?.personalAccount?.onChange?.(restart);
     window.addEventListener("startupbot:updates-changed", restart);
     window.addEventListener("focus", poll);
@@ -99,6 +113,7 @@ export function ArticleAlerts() {
     timer = window.setTimeout(poll, 3500);
     return () => {
       forgetUpdates();
+      unsubscribePrivacy();
       off?.();
       cancel();
       window.removeEventListener("startupbot:updates-changed", restart);

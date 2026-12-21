@@ -208,13 +208,13 @@ fun TaskSheet(
                 ) {
                     ChatAvatar(chat = current, size = 48.dp, state = MausState.IDLE, animated = false)
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(current.name, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                        Text(TaskRules.subtitle(current), fontSize = 14.sp, color = secondaryTint)
+                        Text(current.name, fontSize = CompanionType.content, fontWeight = FontWeight.SemiBold)
+                        Text(TaskRules.subtitle(current), fontSize = CompanionType.content, color = secondaryTint)
                     }
                 }
                 Text(
                     text = TaskRules.CONTEXT_FOOTER,
-                    fontSize = 13.sp,
+                    fontSize = CompanionType.detail,
                     color = secondaryTint,
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp),
                 )
@@ -271,7 +271,7 @@ fun TaskSheet(
                         item(key = "archived") {
                             Text(
                                 stringResource(R.string.ui_archived),
-                                fontSize = 13.sp,
+                                fontSize = CompanionType.detail,
                                 fontWeight = FontWeight.SemiBold,
                                 color = secondaryTint,
                                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),

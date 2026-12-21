@@ -158,7 +158,6 @@
     <string name="ui_onboardingcopy_unpaired_home_connect">เชื่อมต่อคอมพิวเตอร์</string>
     <string name="ui_onboardingcopy_unpaired_home_hint">เปิดเมนูบัญชีใน StartupBot บนคอมพิวเตอร์ แล้วเลือก “เชื่อมต่อโทรศัพท์”</string>
     <string name="ui_onboardingcopy_unpaired_home_title">เชื่อมต่อเมื่อพร้อม</string>
-    <string name="ui_onboardingcopy_welcome_connect">เชื่อมต่อคอมพิวเตอร์ของฉัน</string>
     <string name="ui_onboardingcopy_welcome_subtitle">สร้างทีม AI ของคุณ</string>
     <string name="ui_one_time">หนึ่งครั้ง</string>
     <string name="ui_open">เปิด</string>

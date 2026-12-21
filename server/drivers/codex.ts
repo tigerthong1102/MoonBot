@@ -1126,16 +1126,16 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
             if (msg.error) pend.reject(new CodexRpcError(msg.error));
             else pend.resolve(msg.result);
           }
-        } else if (msg.id !== undefined && msg.method) {
-          handleServerRequest(msg);
-        } else if (msg.method) {
-          handleNotification(msg);
-        }
+        } else if (msg.id !== undefined && msg.method) handleServerRequest(msg);
+        else if (msg.method) handleNotification(msg);
       };
-      const error = (e: Error) => {
-        if (abandoned) return;
-        emit({ ...base(threadId, turnId), type: "runtime.error", ...describeSpawnFailure(e, config.cli, turn.cwd ?? homedir()) });
-        void settle(false, "spawn_error");
+      const error = (e: Error, source: "process" | "stdin") => {
+        if (abandoned || state.settled) return;
+        if (stopRequested) return void settle(false, "interrupted");
+        const failure = source === "stdin" ? { message: "Codex stopped accepting input." }
+          : describeSpawnFailure(e, config.cli, turn.cwd ?? homedir());
+        emit({ ...base(threadId, turnId), type: "runtime.error", ...failure });
+        void settle(false, source === "stdin" ? "exit_before_result" : "spawn_error");
       };
       const close = (code: number | null, signal: NodeJS.Signals | null) => {
         if (abandoned) return;

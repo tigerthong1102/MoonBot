@@ -1,5 +1,5 @@
 {
-  "source": "c507f1558a10d3a342a9c93d879e1f861dcbb3b05be7efc8169a168f6d0d1b5f",
+  "source": "578575ebb906e30c18a09d5bec7949a35735fcc097c4d91752aeb3dbe38b8a2b",
   "desktop": {
     "brand.slogan": "የራስዎን የAI ቡድን ይገንቡ",
     "native.accountChat.deviceLogin": "ይመዝገቡ ወይም ይግቡ",
@@ -151,6 +151,10 @@
     "mobile_copy_link": "አገናኝ መቅዳት",
     "mobile_computer_needed": "ለዚህ ተግባር ኮምፒውተር ያስፈልጋል።",
     "share_google_analytics": "StartupBot እንዲሻሻል ያግዙ",
-    "google_analytics_details": "Google Analytics የትኞቹን ባህሪያት እንደሚጠቀሙ የሚገልጽ መረጃና በዘፈቀደ የተፈጠረ የጭነት መለያ ይቀበላል። ወደ መለያዎ በገቡበት ጊዜ ብቻ በኮድ የተወከለ የመለያዎ መለያ ቁጥርም ይቀበላል። መልዕክቶችን፣ ፋይሎችን ወይም ቁልፎችን አይቀበልም።"
+    "google_analytics_details": "Google Analytics የትኞቹን ባህሪያት እንደሚጠቀሙ የሚገልጽ መረጃና በዘፈቀደ የተፈጠረ የጭነት መለያ ይቀበላል። ወደ መለያዎ በገቡበት ጊዜ ብቻ በኮድ የተወከለ የመለያዎ መለያ ቁጥርም ይቀበላል። መልዕክቶችን፣ ፋይሎችን ወይም ቁልፎችን አይቀበልም።",
+    "mobile_native_factor": "የማረጋገጫ መተግበሪያ ኮድ",
+    "mobile_native_credentials": "ኢሜይልዎን እና የይለፍ ቃልዎን ያረጋግጡ።",
+    "mobile_native_password": "የይለፍ ቃል",
+    "mobile_native_retry": "እንደገና ይሞክሩ"
   }
 }

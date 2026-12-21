@@ -158,7 +158,6 @@
     <string name="ui_onboardingcopy_unpaired_home_connect">Conectar computador</string>
     <string name="ui_onboardingcopy_unpaired_home_hint">No computador, abra o menu da sua conta no StartupBot e selecione “Conectar seu celular”.</string>
     <string name="ui_onboardingcopy_unpaired_home_title">Conecte o computador quando quiser</string>
-    <string name="ui_onboardingcopy_welcome_connect">Conectar meu computador</string>
     <string name="ui_onboardingcopy_welcome_subtitle">Crie sua equipe de IA</string>
     <string name="ui_one_time">Uma vez</string>
     <string name="ui_open">Abrir</string>

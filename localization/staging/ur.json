@@ -1,5 +1,5 @@
 {
-  "source": "c507f1558a10d3a342a9c93d879e1f861dcbb3b05be7efc8169a168f6d0d1b5f",
+  "source": "578575ebb906e30c18a09d5bec7949a35735fcc097c4d91752aeb3dbe38b8a2b",
   "desktop": {
     "brand.slogan": "اپنی اے آئی ٹیم بنائیں",
     "native.accountChat.deviceLogin": "اکاؤنٹ بنائیں یا سائن ان کریں",
@@ -151,6 +151,10 @@
     "mobile_copy_link": "لنک کاپی کریں",
     "mobile_computer_needed": "اس کام کے لیے کمپیوٹر درکار ہے۔",
     "share_google_analytics": "StartupBot کو بہتر بنانے میں مدد کریں",
-    "google_analytics_details": "Google Analytics کو آپ کے زیر استعمال فیچرز کی معلومات اور بے ترتیب طور پر بنائی گئی انسٹالیشن آئی ڈی ملتی ہے۔ صرف سائن ان ہونے کی صورت میں اسے کوڈ کی شکل میں اکاؤنٹ آئی ڈی بھی ملتی ہے۔ اسے کوئی پیغامات، فائلیں یا کلیدیں نہیں ملتیں۔"
+    "google_analytics_details": "Google Analytics کو آپ کے زیر استعمال فیچرز کی معلومات اور بے ترتیب طور پر بنائی گئی انسٹالیشن آئی ڈی ملتی ہے۔ صرف سائن ان ہونے کی صورت میں اسے کوڈ کی شکل میں اکاؤنٹ آئی ڈی بھی ملتی ہے۔ اسے کوئی پیغامات، فائلیں یا کلیدیں نہیں ملتیں۔",
+    "mobile_native_factor": "تصدیقی ایپ کا کوڈ",
+    "mobile_native_credentials": "اپنا ای میل اور پاس ورڈ چیک کریں۔",
+    "mobile_native_password": "پاس ورڈ",
+    "mobile_native_retry": "دوبارہ کوشش کریں"
   }
 }

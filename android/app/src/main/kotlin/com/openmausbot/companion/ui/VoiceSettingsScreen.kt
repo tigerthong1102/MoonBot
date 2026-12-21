@@ -35,7 +35,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.openmausbot.companion.R
 import com.openmausbot.companion.core.ConfigStatus
 import com.openmausbot.companion.core.VoiceProvider
@@ -104,7 +103,7 @@ fun VoiceSettingsScreen(onBack: () -> Unit) {
             IconButton(onClick = onBack) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.ui_back))
             }
-            Text(stringResource(R.string.ui_voice), fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.ui_voice), fontSize = CompanionType.title, fontWeight = FontWeight.SemiBold)
         }
         Column(
             modifier = Modifier
@@ -115,33 +114,33 @@ fun VoiceSettingsScreen(onBack: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(stringResource(R.string.ui_voice_header), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = secondaryTint)
+                Text(stringResource(R.string.ui_voice_header), fontSize = CompanionType.detail, fontWeight = FontWeight.SemiBold, color = secondaryTint)
                 HorizontalDivider()
                 Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.ui_status), fontSize = 15.sp, color = secondaryTint, modifier = Modifier.weight(1f))
+                    Text(stringResource(R.string.ui_status), fontSize = CompanionType.content, color = secondaryTint, modifier = Modifier.weight(1f))
                     val text = VoiceSettingsRules.statusText(status)
                     if (text == null) {
                         CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                     } else {
                         Text(
                             text = stringResource(text),
-                            fontSize = 15.sp,
+                            fontSize = CompanionType.content,
                             color = if (status?.isTTSConfigured == true) Color(0xFF009957) else secondaryTint,
                         )
                     }
                 }
                 if (VoiceSettingsRules.usesSystemVoices(status)) {
-                    Text(stringResource(R.string.ui_voice_system_note), fontSize = 13.sp, color = secondaryTint)
+                    Text(stringResource(R.string.ui_voice_system_note), fontSize = CompanionType.detail, color = secondaryTint)
                     ActionRow(text = stringResource(R.string.ui_use_elevenlabs), enabled = !saving) {
                         run({ session.updateVoiceProvider("elevenlabs") }, success = null)
                     }
                 }
-                Text(stringResource(R.string.ui_voice_header_footer), fontSize = 13.sp, color = secondaryTint)
+                Text(stringResource(R.string.ui_voice_header_footer), fontSize = CompanionType.detail, color = secondaryTint)
             }
 
             if (VoiceSettingsRules.showsKeyField(status)) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("ELEVENLABS", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = secondaryTint)
+                    Text("ELEVENLABS", fontSize = CompanionType.detail, fontWeight = FontWeight.SemiBold, color = secondaryTint)
                     HorizontalDivider()
                     OutlinedTextField(
                         value = key,
@@ -179,14 +178,14 @@ fun VoiceSettingsScreen(onBack: () -> Unit) {
                     message?.let {
                         Text(
                             text = it,
-                            fontSize = 13.sp,
+                            fontSize = CompanionType.detail,
                             color = if (messageIsError) Color(0xFFFF9800) else Color(0xFF009957),
                         )
                     }
-                    Text(stringResource(R.string.ui_voice_key_footer), fontSize = 13.sp, color = secondaryTint)
+                    Text(stringResource(R.string.ui_voice_key_footer), fontSize = CompanionType.detail, color = secondaryTint)
                 }
             } else {
-                message?.let { Text(text = it, fontSize = 13.sp, color = Color(0xFFFF9800)) }
+                message?.let { Text(text = it, fontSize = CompanionType.detail, color = Color(0xFFFF9800)) }
             }
         }
     }

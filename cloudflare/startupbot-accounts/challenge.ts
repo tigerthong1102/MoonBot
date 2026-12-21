@@ -3,7 +3,7 @@ import { HTTPError } from "../control-plane/src/http";
 import { constantTimeEqual, digest, generateRandomString } from "../control-plane/src/standalone-crypto";
 
 const minute = 60_000;
-type EmailPurpose = "signup" | "reset" | "legacy";
+type EmailPurpose = "signup" | "reset" | "legacy" | "mobile";
 type Purpose = EmailPurpose | "email-otp" | "totp";
 export interface Challenge {
   subject: string;
@@ -65,11 +65,11 @@ export async function challenge(env: Env, ctx: ExecutionContext, purpose: Purpos
     const prefix = purpose === "legacy" ? "legacy-" : "";
     await limit(env, prefix + "send", email, 1);
     await limit(env, prefix + "mail", email, 3, 15 * minute);
-    if (purpose === "signup") await reserveSignup(env);
+    if (purpose === "signup" || purpose === "mobile") await reserveSignup(env);
   }
   const challengeId = generateRandomString(40);
   const id = await digest(env, "challenge", challengeId);
-  const subject = purpose === "signup" || purpose === "reset" || purpose === "legacy" ? await digest(env, purpose, email) : id;
+  const subject = purpose === "signup" || purpose === "reset" || purpose === "legacy" || purpose === "mobile" ? await digest(env, purpose, email) : id;
   const otp = mail ? generateRandomString(8, "0-9") : "";
   const hash = mail ? await digest(env, "otp", subject, id, otp) : null;
   // Even ineligible addresses take the same path, with an unusable challenge.

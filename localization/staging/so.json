@@ -1,5 +1,5 @@
 {
-  "source": "c507f1558a10d3a342a9c93d879e1f861dcbb3b05be7efc8169a168f6d0d1b5f",
+  "source": "578575ebb906e30c18a09d5bec7949a35735fcc097c4d91752aeb3dbe38b8a2b",
   "desktop": {
     "brand.slogan": "Dhis kooxdaada AI",
     "native.accountChat.deviceLogin": "Isdiiwaangeli ama soo gal",
@@ -151,6 +151,10 @@
     "mobile_copy_link": "Nuqul ka samee xiriiriyaha",
     "mobile_computer_needed": "Hawshan waxay u baahan tahay kombiyuutar.",
     "share_google_analytics": "Gacan ka geyso horumarinta StartupBot",
-    "google_analytics_details": "Google Analytics waxay heshaa macluumaad ku saabsan sifooyinka aad isticmaasho iyo aqoonsi rakibid oo si aan kala sooc lahayn loo sameeyay. Keliya marka aad akoonkaaga ku jirto ayay sidoo kale heshaa aqoonsiga akoonka oo kood lagu matalay. Ma hesho farriimo, faylal ama furayaal."
+    "google_analytics_details": "Google Analytics waxay heshaa macluumaad ku saabsan sifooyinka aad isticmaasho iyo aqoonsi rakibid oo si aan kala sooc lahayn loo sameeyay. Keliya marka aad akoonkaaga ku jirto ayay sidoo kale heshaa aqoonsiga akoonka oo kood lagu matalay. Ma hesho farriimo, faylal ama furayaal.",
+    "mobile_native_factor": "Koodhka abka xaqiijinta",
+    "mobile_native_credentials": "Hubi iimaylkaaga iyo eraygaaga sirta ah.",
+    "mobile_native_password": "Erayga sirta ah",
+    "mobile_native_retry": "Mar kale isku day"
   }
 }

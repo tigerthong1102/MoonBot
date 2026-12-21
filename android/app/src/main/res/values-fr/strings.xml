@@ -158,7 +158,6 @@
     <string name="ui_onboardingcopy_unpaired_home_connect">Connecter un ordinateur</string>
     <string name="ui_onboardingcopy_unpaired_home_hint">Sur votre ordinateur, ouvrez le menu de votre compte dans StartupBot et choisissez « Connecter votre téléphone ».</string>
     <string name="ui_onboardingcopy_unpaired_home_title">Connectez votre ordinateur quand vous le souhaitez</string>
-    <string name="ui_onboardingcopy_welcome_connect">Connecter mon ordinateur</string>
     <string name="ui_onboardingcopy_welcome_subtitle">Créez votre équipe d’IA</string>
     <string name="ui_one_time">Une fois</string>
     <string name="ui_open">Ouvrir</string>

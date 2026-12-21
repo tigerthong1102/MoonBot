@@ -1,5 +1,5 @@
 {
-  "source": "c507f1558a10d3a342a9c93d879e1f861dcbb3b05be7efc8169a168f6d0d1b5f",
+  "source": "578575ebb906e30c18a09d5bec7949a35735fcc097c4d91752aeb3dbe38b8a2b",
   "desktop": {
     "brand.slogan": "د مصنوعي ځیرکتیا خپله ډله جوړه کړئ",
     "native.accountChat.deviceLogin": "کارن حساب جوړ کړئ یا ننوځئ",
@@ -151,6 +151,10 @@
     "mobile_copy_link": "لینک کاپي کړئ",
     "mobile_computer_needed": "د دې کار لپاره کمپیوټر ته اړتیا ده.",
     "share_google_analytics": "د StartupBot په ښه کولو کې مرسته وکړئ",
-    "google_analytics_details": "Google Analytics دا معلومات ترلاسه کوي چې تاسو کومې ځانګړنې کاروئ او د نصبولو یو په تصادفي ډول جوړ شوی پېژند هم ترلاسه کوي. یوازې هغه مهال چې خپل حساب ته ننوتلي یاست، د حساب پېژند هم د کوډ په بڼه ترلاسه کوي. پیغامونه، فایلونه یا کیلي نه ترلاسه کوي."
+    "google_analytics_details": "Google Analytics دا معلومات ترلاسه کوي چې تاسو کومې ځانګړنې کاروئ او د نصبولو یو په تصادفي ډول جوړ شوی پېژند هم ترلاسه کوي. یوازې هغه مهال چې خپل حساب ته ننوتلي یاست، د حساب پېژند هم د کوډ په بڼه ترلاسه کوي. پیغامونه، فایلونه یا کیلي نه ترلاسه کوي.",
+    "mobile_native_factor": "د تایید اپلېکېشن کوډ",
+    "mobile_native_credentials": "خپل برېښنالیک او پټنوم وګورئ.",
+    "mobile_native_password": "پټنوم",
+    "mobile_native_retry": "بیا هڅه وکړئ"
   }
 }

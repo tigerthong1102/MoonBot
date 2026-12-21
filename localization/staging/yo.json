@@ -1,5 +1,5 @@
 {
-  "source": "c507f1558a10d3a342a9c93d879e1f861dcbb3b05be7efc8169a168f6d0d1b5f",
+  "source": "578575ebb906e30c18a09d5bec7949a35735fcc097c4d91752aeb3dbe38b8a2b",
   "desktop": {
     "brand.slogan": "Ẹ dá ẹgbẹ́ AI yín sílẹ̀",
     "native.accountChat.deviceLogin": "Ṣí àkọọ́lẹ̀ tàbí wọlé",
@@ -151,6 +151,10 @@
     "mobile_copy_link": "Da ìjápọ̀ náà kọ",
     "mobile_computer_needed": "Ẹ nílò kọ̀ǹpútà láti ṣe iṣẹ́ yìí.",
     "share_google_analytics": "Ẹ ṣèrànwọ́ láti mú StartupBot sunwọ̀n sí i",
-    "google_analytics_details": "Google Analytics ń gba ìsọfúnni nípa àwọn ẹ̀yà ìṣàfilọ́lẹ̀ tí ẹ ń lò àti ID ìfìsórí tí a dá sílẹ̀ láìtẹ̀ lé ìlànà pàtó. Ìgbà tí ẹ bá ti wọlé sí àkọọ́lẹ̀ yín nìkan ló tún ń gba ID àkọọ́lẹ̀ tí a fi kóòdù ṣojú fún. Kì í gba ìfiránṣẹ́, fáìlì tàbí kọ́kọ́rọ́."
+    "google_analytics_details": "Google Analytics ń gba ìsọfúnni nípa àwọn ẹ̀yà ìṣàfilọ́lẹ̀ tí ẹ ń lò àti ID ìfìsórí tí a dá sílẹ̀ láìtẹ̀ lé ìlànà pàtó. Ìgbà tí ẹ bá ti wọlé sí àkọọ́lẹ̀ yín nìkan ló tún ń gba ID àkọọ́lẹ̀ tí a fi kóòdù ṣojú fún. Kì í gba ìfiránṣẹ́, fáìlì tàbí kọ́kọ́rọ́.",
+    "mobile_native_factor": "Kóòdù àpù ìmúdájú",
+    "mobile_native_credentials": "Ẹ ṣàyẹ̀wò àdírẹ́sì ímeèlì àti ọ̀rọ̀ aṣínà yín.",
+    "mobile_native_password": "Ọ̀rọ̀ aṣínà",
+    "mobile_native_retry": "Gbìyànjú lẹ́ẹ̀kan sí i"
   }
 }

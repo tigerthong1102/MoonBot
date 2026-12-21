@@ -66,6 +66,8 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
         throw Error("unavailable");
       const failure = await response.json().catch(() => null);
       const detail = failure?.error?.code ?? failure?.error;
+      if (path === "/mobile/code" && response.status === 403 && ["browser_required", "not_invited"].includes(detail))
+        throw Error("browserRequired");
       if (response.status === 401 && sentToken && sentToken === token) {
         dispose();
         throw Error("expired");
@@ -425,6 +427,7 @@ export function nativeAccount(origin, changed, http = fetch, openBrowser, truste
         "historyFull",
         "full",
         "code",
+        "browserRequired",
         "limit",
         "denied",
         "conflict",

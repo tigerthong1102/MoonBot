@@ -3,4 +3,8 @@
     <string name="mobile_computer_options">Можно использовать подключённый компьютер, в том числе облачный, или скачать StartupBot Desktop.</string>
     <string name="mobile_copy_link">Копировать ссылку</string>
     <string name="mobile_computer_needed">Для этой задачи нужен компьютер.</string>
+    <string name="mobile_native_factor">Код из приложения для аутентификации</string>
+    <string name="mobile_native_credentials">Проверьте адрес электронной почты и пароль.</string>
+    <string name="mobile_native_password">Пароль</string>
+    <string name="mobile_native_retry">Повторить</string>
 </resources>

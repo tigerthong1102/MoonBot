@@ -1,5 +1,5 @@
 {
-  "source": "c507f1558a10d3a342a9c93d879e1f861dcbb3b05be7efc8169a168f6d0d1b5f",
+  "source": "578575ebb906e30c18a09d5bec7949a35735fcc097c4d91752aeb3dbe38b8a2b",
   "desktop": {
     "brand.slogan": "Buuin ang iyong AI team",
     "native.accountChat.deviceLogin": "Mag-sign up o mag-sign in",
@@ -151,6 +151,10 @@
     "mobile_copy_link": "Kopyahin ang link",
     "mobile_computer_needed": "Kailangan ng computer para sa gawaing ito.",
     "share_google_analytics": "Tumulong na mapahusay ang StartupBot",
-    "google_analytics_details": "Natatanggap ng Google Analytics ang impormasyon tungkol sa mga feature na ginagamit mo at isang random na installation ID. Kapag naka-sign in ka lang, natatanggap din nito ang account ID na kinakatawan ng isang code. Hindi ito nakakatanggap ng mga mensahe, file o key."
+    "google_analytics_details": "Natatanggap ng Google Analytics ang impormasyon tungkol sa mga feature na ginagamit mo at isang random na installation ID. Kapag naka-sign in ka lang, natatanggap din nito ang account ID na kinakatawan ng isang code. Hindi ito nakakatanggap ng mga mensahe, file o key.",
+    "mobile_native_factor": "Code mula sa authenticator app",
+    "mobile_native_credentials": "Tingnan kung tama ang email at password mo.",
+    "mobile_native_password": "Password",
+    "mobile_native_retry": "Subukan ulit"
   }
 }

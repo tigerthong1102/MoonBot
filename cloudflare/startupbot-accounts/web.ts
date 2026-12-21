@@ -10,6 +10,10 @@ const styles = `
   --soft: #edf1ff;
   --danger: #a02b37;
   --focus: #5276ec;
+  --detail: 0.8125rem;
+  --content: 0.9375rem;
+  --title: 1.0625rem;
+  --control: 3.4375rem;
 }
 * {
   box-sizing: border-box;
@@ -19,7 +23,7 @@ body {
   background: var(--bg);
   color: var(--ink);
   font:
-    415 15px/1.5 system-ui,
+    415 var(--content)/1.5 system-ui,
     -apple-system,
     BlinkMacSystemFont,
     "Segoe UI",
@@ -45,17 +49,17 @@ a:focus-visible {
 header {
   max-width: 1120px;
   margin: auto;
-  padding: 20px 24px;
+  padding: 13px 21px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 13px;
 }
 .brand {
   display: flex;
   align-items: center;
-  gap: 10px;
-  font-size: 20px;
+  gap: 8px;
+  font-size: var(--title);
   font-weight: 600;
   letter-spacing: -0.04em;
 }
@@ -92,7 +96,7 @@ main {
 }
 .eyebrow {
   color: var(--accent);
-  font-size: 12px;
+  font-size: var(--detail);
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -103,14 +107,14 @@ p {
   margin: 0;
 }
 h1 {
-  font-size: 28px;
+  font-size: var(--title);
   line-height: 1.2;
   font-weight: 600;
   letter-spacing: -0.035em;
   margin: 6px 0;
 }
 h2 {
-  font-size: 17px;
+  font-size: var(--title);
   font-weight: 600;
   letter-spacing: -0.01em;
 }
@@ -121,19 +125,19 @@ h2 {
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: 18px;
-  padding: 24px;
+  padding: 21px;
   overflow-wrap: anywhere;
 }
 .stack,
 form {
   display: grid;
-  gap: 16px;
+  gap: 13px;
 }
 .field {
   display: grid;
-  gap: 6px;
+  gap: 5px;
   font-weight: 500;
-  font-size: 14px;
+  font-size: var(--content);
 }
 input {
   width: 100%;
@@ -143,16 +147,16 @@ input {
   background: var(--panel);
   color: var(--ink);
   padding: 11px 12px;
-  min-height: 44px;
-  font-size: 16px;
+  min-height: var(--control);
+  font-size: max(16px, var(--content));
 }
 .terms {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   min-height: 44px;
   cursor: pointer;
-  font-size: 14px;
+  font-size: var(--content);
 }
 .terms input {
   flex: 0 0 20px;
@@ -164,7 +168,7 @@ input {
 }
 .legal {
   display: flex;
-  gap: 16px;
+  gap: 13px;
   flex-wrap: wrap;
 }
 .legal a {
@@ -182,6 +186,7 @@ input:focus {
   font-weight: 600;
 }
 .primary {
+  min-height: var(--control);
   background: var(--accent);
   color: white;
   border: 1px solid var(--accent);
@@ -211,7 +216,7 @@ input:focus {
   border-radius: 12px;
   padding: 12px;
   color: var(--ink);
-  font-size: 14px;
+  font-size: var(--content);
 }
 .error {
   color: var(--danger);
@@ -232,7 +237,7 @@ input:focus {
 }
 .section {
   display: grid;
-  gap: 10px;
+  gap: 8px;
 }
 .mono {
   font:
@@ -244,7 +249,7 @@ input:focus {
 .foot {
   text-align: center;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--detail);
   margin-top: 18px;
 }
 .danger {
@@ -261,7 +266,7 @@ input:focus {
 .password-guidance {
   display: grid;
   gap: 4px;
-  font-size: 12px;
+  font-size: var(--detail);
 }
 .password-guidance meter {
   width: 100%;
@@ -273,7 +278,7 @@ input:focus {
     margin-top: 64px;
   }
   .panel {
-    padding: 28px;
+    padding: 34px;
   }
 }
 @media (prefers-color-scheme: dark) {
@@ -573,6 +578,19 @@ function finish(panel, f, end) {
   end();
   panel.append(f);
 }
+function protection(panel) {
+  // Describe enrollment, not an inferred probability of compromise.
+  if (!security.hasPassword) {
+    note(panel, t("Protection 1 of 3 · Email only. Add a password, then enable two-step verification.",
+      "Bảo vệ mức 1/3 · Chỉ có email. Hãy thêm mật khẩu rồi bật xác minh hai bước."));
+  } else if (!security.twoFactorEnabled) {
+    note(panel, t("Protection 2 of 3 · Password set. Enable two-step verification for both sign-in methods.",
+      "Bảo vệ mức 2/3 · Đã đặt mật khẩu. Hãy bật xác minh hai bước cho cả hai cách đăng nhập."));
+  } else {
+    note(panel, t("Protection 3 of 3 · Two-step verification is on. Keep your recovery codes safe.",
+      "Bảo vệ mức 3/3 · Đã bật xác minh hai bước. Hãy giữ mã khôi phục ở nơi an toàn."));
+  }
+}
 function render() {
   document.documentElement.lang = lang;
   langButton.textContent = lang === "vi" ? "English" : "Tiếng Việt";
@@ -823,6 +841,7 @@ function render() {
       el("h2", t("Account", "Tài khoản")),
       el("p", user?.email || "", "muted"),
     );
+    protection(p);
     if (!security.twoFactorEnabled && security.hasPassword)
       note(p, t("Add an authenticator to protect your account and save your recovery codes.",
         "Nên bật xác thực hai bước bằng ứng dụng và lưu mã khôi phục ở nơi an toàn."));
@@ -851,6 +870,7 @@ function render() {
       }),
     );
   } else if (page === "password") {
+    protection(p);
     p.append(el("h2", security.hasPassword ? t("Change password", "Đổi mật khẩu") : t("Set password", "Đặt mật khẩu")));
     const [f, end] = form(t("Save password", "Lưu mật khẩu"), async (d) => {
       if (d.newPassword !== d.confirm)

@@ -1,5 +1,5 @@
 {
-  "source": "c507f1558a10d3a342a9c93d879e1f861dcbb3b05be7efc8169a168f6d0d1b5f",
+  "source": "578575ebb906e30c18a09d5bec7949a35735fcc097c4d91752aeb3dbe38b8a2b",
   "desktop": {
     "brand.slogan": "Kokoa oma tekoälytiimisi",
     "native.accountChat.deviceLogin": "Luo tili tai kirjaudu sisään",
@@ -151,6 +151,10 @@
     "mobile_copy_link": "Kopioi linkki",
     "mobile_computer_needed": "Tähän tehtävään tarvitset tietokoneen.",
     "share_google_analytics": "Auta kehittämään StartupBot-sovellusta",
-    "google_analytics_details": "Google Analytics saa tiedot käyttämistäsi toiminnoista ja satunnaisen asennustunnisteen. Vain kirjautuneena ollessasi se saa myös pseudonymisoidun tilitunnisteen. Se ei saa viestejä, tiedostoja eikä avaimia."
+    "google_analytics_details": "Google Analytics saa tiedot käyttämistäsi toiminnoista ja satunnaisen asennustunnisteen. Vain kirjautuneena ollessasi se saa myös pseudonymisoidun tilitunnisteen. Se ei saa viestejä, tiedostoja eikä avaimia.",
+    "mobile_native_factor": "Todennussovelluksen koodi",
+    "mobile_native_credentials": "Tarkista sähköpostiosoitteesi ja salasanasi.",
+    "mobile_native_password": "Salasana",
+    "mobile_native_retry": "Yritä uudelleen"
   }
 }

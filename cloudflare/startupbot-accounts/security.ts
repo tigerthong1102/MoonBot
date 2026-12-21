@@ -4,6 +4,7 @@ import {
   constantTimeEqual, digest, enrollment, hashPassword, matchingCounter, recoveryCodes, verifyPassword, z,
 } from "../control-plane/src/standalone-crypto";
 import { type Challenge, attempt, challenge, cleanup, commit, consume, invalid, limit, releaseValidAttempt } from "./challenge";
+import { checkMobileTurnstile } from "./mobile-turnstile";
 import { deletionCode } from "./deletion-code";
 import { issueSession } from "./session";
 import { trusted, remember, trustedDevices } from "./trusted-devices";
@@ -11,6 +12,7 @@ import { type AccountEnv, checkBreach, validatePassword } from "./password";
 
 const freshWindow = 10 * 60_000;
 const paths = new Set([
+  "mobile/send-code", "mobile/confirm", "mobile/password",
   "account-deletion/request-code", "account-deletion/verify-code",
   "email-otp/send-verification-otp", "sign-in/email-otp", "sign-in/email", "two-factor/verify",
   "email-otp/request-password-reset", "email-otp/reset-password", "set-password", "change-password",
@@ -23,6 +25,8 @@ export function isSecurityRoute(path: string, method: string): boolean {
 }
 
 const requestSchema = z.object({
+  device: z.string().regex(/^[A-F0-9]{10}$/).optional(),
+  secret: z.string().regex(/^[a-f0-9]{64}$/).optional(),
   email: z.string().trim().toLowerCase().max(254).pipe(z.email()).optional(),
   name: z.string().trim().max(128).optional(),
   type: z.literal("sign-in").optional(),
@@ -145,6 +149,56 @@ async function rotate(env: Env, userId: string, writes: D1PreparedStatement[],
 function credentials(env: Env, userId: string, hash: string, revision: string) {
   return env.DB.prepare("INSERT OR IGNORE INTO sb_security (userId,password,revision) VALUES (?,?,?)")
     .bind(userId, hash, revision);
+}
+
+// This flow can approve only the original short-lived chat grant. It never
+// creates a full account session, a password, a trusted device or a plan.
+async function mobileCode(env: Env, ctx: ExecutionContext, body: Body, language: string, path: string) {
+  const { email, device, secret, otp } = body;
+  if (!email || !device || !secret) badRequest();
+  const address = await digest(env, "device", email);
+  const poll = await digest(env, "poll", secret);
+  const match = "code=? AND email=? AND digest=? AND expires>? AND approvedBy IS NULL AND completedSession IS NULL";
+  if (!await env.DB.prepare("SELECT 1 FROM sb_device WHERE " + match).bind(device, address, poll, Date.now()).first())
+    return json({ error: "device_expired" }, 410);
+  const account = await security(env, email);
+  const binding = await digest(env, "mobile-proof", device, poll, account?.revision ?? "");
+  if (path === "mobile/send-code") {
+    await challenge(env, ctx, "mobile", email, binding, true, language);
+    return json({ success: true });
+  }
+  const writes: D1PreparedStatement[] = [];
+  if (path === "mobile/password") {
+    await passwordMatches(env, email, account, body.password);
+  } else {
+    if (!otp) badRequest();
+    const row = await attempt(env, { purpose: "mobile", email }, otp);
+    if (row.revision !== binding) invalid();
+    if (account?.totp && !body.code) await releaseValidAttempt(env, row);
+    writes.push(consume(env, row));
+  }
+  if (account?.totp) {
+    if (!body.code) return json({ challenge: "totp" });
+    writes.push(await prepareFactor(env, account, body.code));
+  }
+  const existing = await env.DB.prepare("SELECT id,emailVerified FROM user WHERE email=?")
+    .bind(email).first<{ id: string; emailVerified: number }>();
+  if (existing && !existing.emailVerified) invalid();
+  if (account && existing?.id !== account.userId) invalid();
+  const userId = existing?.id ?? crypto.randomUUID();
+  if (!existing) {
+    const now = new Date().toISOString();
+    writes.push(env.DB.prepare("INSERT OR IGNORE INTO user (id,name,email,emailVerified,createdAt,updatedAt) VALUES (?,'',?,1,?,?)")
+      .bind(userId, email, now, now));
+  }
+  // Enrollment, mandatory MFA, and account state can change between verification and commit.
+  writes.push(env.DB.prepare(`UPDATE sb_device SET approvedBy=? WHERE ${match}
+    AND EXISTS (SELECT 1 FROM user u LEFT JOIN sb_security a ON u.id=a.userId
+      WHERE u.id=? AND u.email=? AND u.emailVerified=1 AND a.revision IS ?
+        AND (a.totp IS NOT NULL OR NOT EXISTS (SELECT 1 FROM sb_require_mfa m WHERE m.userId=u.id)))`)
+    .bind(userId, device, address, poll, Date.now(), userId, email, account?.revision ?? null));
+  await commit(env, writes);
+  return json({ ok: true });
 }
 
 async function signup(req: Request, env: AccountEnv, auth: ControlPlaneAuth, body: Body) {
@@ -285,7 +339,13 @@ export async function handleSecurity(req: Request, env: Env, auth: ControlPlaneA
   const source = req.headers.get("cf-connecting-ip") || "local";
   await limit(env, "ip", source, 30);
   ctx.waitUntil(cleanup(env));
+  if (path === "mobile/send-code" || path === "mobile/password") await checkMobileTurnstile(req, env);
+  if (path === "mobile/send-code") await limit(env, "signup-source", source, 30, 60 * 60_000);
   switch (path) {
+    case "mobile/send-code":
+    case "mobile/confirm":
+    case "mobile/password":
+      return mobileCode(env, ctx, body, language, path);
     case "email-otp/send-verification-otp":
     case "email-otp/request-password-reset": {
       if (!email) badRequest();

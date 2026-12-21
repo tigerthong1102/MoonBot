@@ -102,6 +102,7 @@ struct ManagedAiSchedulesView: View {
         .disabled(busy)
         .onAppear { ProductAnalytics.log(.automation) }
         .navigationTitle("Scheduled AI")
+        .navigationBarTitleDisplayMode(.inline)
         .sheet(item:$review) { item in
             NavigationStack {
                 Form {

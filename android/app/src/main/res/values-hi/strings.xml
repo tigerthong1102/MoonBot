@@ -158,7 +158,6 @@
     <string name="ui_onboardingcopy_unpaired_home_connect">कंप्यूटर कनेक्ट करें</string>
     <string name="ui_onboardingcopy_unpaired_home_hint">कंप्यूटर पर StartupBot में अपने खाते का मेन्यू खोलें और “अपना फ़ोन कनेक्ट करें” चुनें।</string>
     <string name="ui_onboardingcopy_unpaired_home_title">तैयार होने पर कंप्यूटर कनेक्ट करें</string>
-    <string name="ui_onboardingcopy_welcome_connect">मेरा कंप्यूटर कनेक्ट करें</string>
     <string name="ui_onboardingcopy_welcome_subtitle">अपनी AI टीम बनाएँ</string>
     <string name="ui_one_time">एक बार</string>
     <string name="ui_open">खोलें</string>

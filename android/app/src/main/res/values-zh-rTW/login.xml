@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_login_signup_email">使用電子郵件註冊</string>
+    <string name="ui_login_your_email">你的電子郵件</string>
+    <string name="ui_login_connect_with">或連接以下服務</string>
+    <string name="ui_login_see_more">查看更多</string>
+</resources>

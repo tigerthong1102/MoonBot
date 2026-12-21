@@ -123,7 +123,7 @@ fun ConnectedAppsScreen(onBack: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             HeaderBackButton(onBack)
-            Text(stringResource(R.string.ui_connected_apps), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            Text(stringResource(R.string.ui_connected_apps), fontSize = CompanionType.title, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             TextButton(
                 onClick = { scope.launch { refresh(showProgress = true) } },
                 enabled = !refreshing,
@@ -165,7 +165,7 @@ fun ConnectedAppsScreen(onBack: () -> Unit) {
                             Text(
                                 stringResource(R.string.ui_configure_composio_on_your_computer_first_provider_credentials_a),
                                 color = secondaryTint,
-                                fontSize = 13.sp,
+                                fontSize = CompanionType.detail,
                             )
                         }
                     }
@@ -215,7 +215,7 @@ fun ConnectedAppsScreen(onBack: () -> Unit) {
                     Text(
                         stringResource(R.string.ui_an_alias_makes_the_account_explicit_when_an_agent_uses_more_than, target.label),
                         color = secondaryTint,
-                        fontSize = 13.sp,
+                        fontSize = CompanionType.detail,
                     )
                 }
             },
@@ -253,7 +253,7 @@ private fun CredentialStoreWarning(hasLastKnownInventory: Boolean) {
                     stringResource(R.string.ui_your_computer_could_not_open_its_credential_store_so_it_cannot_s)
                 },
                 color = secondaryTint,
-                fontSize = 13.sp,
+                fontSize = CompanionType.detail,
             )
         }
     }
@@ -277,9 +277,9 @@ private fun ConnectorCardView(
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(card.label, fontWeight = FontWeight.SemiBold)
-                    Text(card.blurb, color = secondaryTint, fontSize = 13.sp)
+                    Text(card.blurb, color = secondaryTint, fontSize = CompanionType.detail)
                 }
-                if (pending) Text(stringResource(R.string.ui_connecting), color = secondaryTint, fontSize = 13.sp)
+                if (pending) Text(stringResource(R.string.ui_connecting), color = secondaryTint, fontSize = CompanionType.detail)
             }
 
             when {
@@ -292,7 +292,7 @@ private fun ConnectorCardView(
                     Text(
                         stringResource(R.string.ui_account_details_are_unavailable_from_this_provider_refresh_after),
                         color = secondaryTint,
-                        fontSize = 13.sp,
+                        fontSize = CompanionType.detail,
                     )
                 }
                 else -> {
@@ -312,10 +312,10 @@ private fun ConnectorAccountRow(account: ConnectorAccount) {
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(modifier = Modifier.weight(1f)) {
             Text(account.displayName)
-            Text(ConnectedAppsPolicy.statusLabel(account.status), color = secondaryTint, fontSize = 12.sp)
+            Text(ConnectedAppsPolicy.statusLabel(account.status), color = secondaryTint, fontSize = CompanionType.detail)
             SelectionContainer { Text(account.id, color = secondaryTint, fontSize = 11.sp) }
         }
-        Text(if (account.isActive) stringResource(R.string.ui_active) else stringResource(R.string.ui_pending), color = secondaryTint, fontSize = 12.sp)
+        Text(if (account.isActive) stringResource(R.string.ui_active) else stringResource(R.string.ui_pending), color = secondaryTint, fontSize = CompanionType.detail)
     }
 }
 

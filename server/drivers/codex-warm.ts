@@ -34,7 +34,7 @@ export interface CodexUsageTotal {
 /** What the turn that owns an app-server hears from it. */
 export interface CodexTurnLink {
   message(message: any): void;
-  error(error: Error): void;
+  error(error: Error, source: "process" | "stdin"): void;
   close(code: number | null, signal: NodeJS.Signals | null): void;
 }
 
@@ -51,7 +51,7 @@ export class CodexConnection {
   usageTotal: CodexUsageTotal | undefined;
   /** The native thread a kept process has loaded. */
   nativeThreadId: string | null = null;
-  /** Called once when the process exits with no turn attached. */
+  /** Called once when an idle process exits or its input pipe fails. */
   exitedIdle: (() => void) | null = null;
   private link: CodexTurnLink | null = null;
   private buffer = "";
@@ -66,13 +66,23 @@ export class CodexConnection {
       this.stderr = (this.stderr + chunk).slice(-8192);
       this.stderrSinceOutput = (this.stderrSinceOutput + chunk).slice(-2048);
     });
-    child.on("error", (error) => this.link?.error(error));
+    child.on("error", (error) => this.link?.error(error, "process"));
     child.on("close", (code, signal) => this.link?.close(code, signal));
-    child.once("exit", () => { if (!this.link) this.exitedIdle?.(); });
+    const retireIdle = () => {
+      const retire = this.exitedIdle;
+      this.exitedIdle = null;
+      retire?.();
+    };
+    // A pipe can fail asynchronously before the child emits exit or close.
+    child.stdin.on("error", (error) => {
+      if (!this.link) retireIdle();
+      else if (child.exitCode === null && child.signalCode === null && !child.killed) this.link.error(error, "stdin");
+    });
+    child.once("exit", () => { if (!this.link) retireIdle(); });
   }
 
   get alive(): boolean {
-    return this.child.exitCode === null && this.child.signalCode === null;
+    return this.child.stdin.writable && this.child.exitCode === null && this.child.signalCode === null;
   }
 
   attach(link: CodexTurnLink): void {
@@ -97,6 +107,7 @@ export class CodexConnection {
   }
 
   write(message: unknown): void {
+    if (!this.alive) return;
     try {
       this.child.stdin.write(JSON.stringify(message) + "\n");
     } catch {}

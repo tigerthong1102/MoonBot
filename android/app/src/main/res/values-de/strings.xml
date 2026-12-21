@@ -158,7 +158,6 @@
     <string name="ui_onboardingcopy_unpaired_home_connect">Computer verbinden</string>
     <string name="ui_onboardingcopy_unpaired_home_hint">Öffne auf deinem Computer das Kontomenü in StartupBot und wähle „Telefon verbinden“.</string>
     <string name="ui_onboardingcopy_unpaired_home_title">Verbinde deinen Computer, wenn du bereit bist</string>
-    <string name="ui_onboardingcopy_welcome_connect">Computer verbinden</string>
     <string name="ui_onboardingcopy_welcome_subtitle">Stell dein KI-Team zusammen</string>
     <string name="ui_one_time">Einmal</string>
     <string name="ui_open">Öffnen</string>

@@ -158,7 +158,6 @@
     <string name="ui_onboardingcopy_unpaired_home_connect">اتصال رایانه</string>
     <string name="ui_onboardingcopy_unpaired_home_hint">در رایانه، منوی حساب کاربری خود را در StartupBot باز کنید و «اتصال گوشی» را انتخاب کنید.</string>
     <string name="ui_onboardingcopy_unpaired_home_title">هر زمان آماده بودید، رایانه را متصل کنید</string>
-    <string name="ui_onboardingcopy_welcome_connect">اتصال رایانهٔ من</string>
     <string name="ui_onboardingcopy_welcome_subtitle">تیم هوش مصنوعی خود را بسازید</string>
     <string name="ui_one_time">یک بار</string>
     <string name="ui_open">باز کردن</string>

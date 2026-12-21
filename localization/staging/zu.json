@@ -1,5 +1,5 @@
 {
-  "source": "c507f1558a10d3a342a9c93d879e1f861dcbb3b05be7efc8169a168f6d0d1b5f",
+  "source": "578575ebb906e30c18a09d5bec7949a35735fcc097c4d91752aeb3dbe38b8a2b",
   "desktop": {
     "brand.slogan": "Yakha ithimba lakho le-AI",
     "native.accountChat.deviceLogin": "Bhalisa noma ungene ngemvume",
@@ -151,6 +151,10 @@
     "mobile_copy_link": "Kopisha isixhumanisi",
     "mobile_computer_needed": "Lo msebenzi udinga ikhompyutha.",
     "share_google_analytics": "Siza ukuthuthukisa i-StartupBot",
-    "google_analytics_details": "I-Google Analytics ithola ulwazi lokuthi yiziphi izici ozisebenzisayo kanye ne-ID yokufaka uhlelo eyenziwe ngokungahleliwe. Ithola ne-ID ye-akhawunti emelelwe yikhodi kuphela uma ungene ngemvume. Ayitholi imilayezo, amafayela noma okhiye."
+    "google_analytics_details": "I-Google Analytics ithola ulwazi lokuthi yiziphi izici ozisebenzisayo kanye ne-ID yokufaka uhlelo eyenziwe ngokungahleliwe. Ithola ne-ID ye-akhawunti emelelwe yikhodi kuphela uma ungene ngemvume. Ayitholi imilayezo, amafayela noma okhiye.",
+    "mobile_native_factor": "Ikhodi yohlelo lokuqinisekisa",
+    "mobile_native_credentials": "Hlola i-imeyili nephasiwedi yakho.",
+    "mobile_native_password": "Iphasiwedi",
+    "mobile_native_retry": "Zama futhi"
   }
 }
